@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.seo",
+  "name": "SEO",
+  "version": "0.0.0",
+  "description": "页面标题、meta、canonical、robots 与 schema.org 注册表。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Modules.Seo.dll",
+  "category": "seo"
+}

@@ -1,0 +1,6 @@
+<Project>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="$(MSBuildThisFileDirectory)NetPress.Plugin.Common.targets" />
+
+</Project>

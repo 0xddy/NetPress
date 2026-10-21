@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Host</RootNamespace>
+    <Description>NetPress Web 宿主：组合根、安装向导。</Description>
+    <UserSecretsId>netpress-host</UserSecretsId>
+    <!-- 宿主以容器镜像和自包含包发布，不打 NuGet 包；dotnet pack 整个解决方案时不要为此告警 -->
+    <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
+  </PropertyGroup>
+
+  <ItemGroup Label="内核与子系统">
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+    <ProjectReference Include="../NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
+    <ProjectReference Include="../NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <ProjectReference Include="../NetPress.Content/NetPress.Content.csproj" />
+    <ProjectReference Include="../NetPress.Routing/NetPress.Routing.csproj" />
+    <ProjectReference Include="../NetPress.Theming/NetPress.Theming.csproj" />
+    <ProjectReference Include="../NetPress.Blocks/NetPress.Blocks.csproj" />
+    <ProjectReference Include="../NetPress.Identity/NetPress.Identity.csproj" />
+    <ProjectReference Include="../NetPress.Media/NetPress.Media.csproj" />
+    <ProjectReference Include="../NetPress.Jobs/NetPress.Jobs.csproj" />
+    <ProjectReference Include="../NetPress.Api/NetPress.Api.csproj" />
+    <ProjectReference Include="../NetPress.Admin/NetPress.Admin.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Label="编译期引用的内置模块">
+    <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Menus/NetPress.Modules.Menus.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Feeds/NetPress.Modules.Feeds.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Sitemaps/NetPress.Modules.Sitemaps.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
+  </ItemGroup>
+
+</Project>

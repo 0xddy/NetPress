@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.search",
+  "name": "搜索",
+  "version": "0.0.0",
+  "description": "内置搜索：应用侧分词，PostgreSQL tsvector / SQLite FTS5。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Modules.Search.dll",
+  "category": "content"
+}

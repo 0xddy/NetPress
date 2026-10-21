@@ -1,0 +1,60 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+    <File Path="Dockerfile" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+    <File Path="eng/BannedSymbols.txt" />
+    <File Path="eng/verify-template.ps1" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/NetPress.Sdk/NetPress.Sdk.csproj" />
+    <Project Path="src/NetPress.Sdk.Data/NetPress.Sdk.Data.csproj" />
+    <Project Path="src/NetPress.Sdk.Generators/NetPress.Sdk.Generators.csproj" />
+    <Project Path="src/NetPress.Kernel/NetPress.Kernel.csproj" />
+    <Project Path="src/NetPress.Data/NetPress.Data.csproj" />
+    <Project Path="src/NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
+    <Project Path="src/NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <Project Path="src/NetPress.Content/NetPress.Content.csproj" />
+    <Project Path="src/NetPress.Routing/NetPress.Routing.csproj" />
+    <Project Path="src/NetPress.Theming/NetPress.Theming.csproj" />
+    <Project Path="src/NetPress.Blocks/NetPress.Blocks.csproj" />
+    <Project Path="src/NetPress.Identity/NetPress.Identity.csproj" />
+    <Project Path="src/NetPress.Media/NetPress.Media.csproj" />
+    <Project Path="src/NetPress.Jobs/NetPress.Jobs.csproj" />
+    <Project Path="src/NetPress.Api/NetPress.Api.csproj" />
+    <Project Path="src/NetPress.Admin/NetPress.Admin.csproj" />
+    <Project Path="src/NetPress.Host/NetPress.Host.csproj" />
+    <Project Path="src/NetPress.Cli/NetPress.Cli.csproj" />
+    <Project Path="src/NetPress.Testing/NetPress.Testing.csproj" />
+    <Project Path="src/NetPress.AppHost/NetPress.AppHost.csproj" />
+  </Folder>
+  <Folder Name="/modules/">
+    <Project Path="modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
+    <Project Path="modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
+    <Project Path="modules/NetPress.Modules.Menus/NetPress.Modules.Menus.csproj" />
+    <Project Path="modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
+    <Project Path="modules/NetPress.Modules.Feeds/NetPress.Modules.Feeds.csproj" />
+    <Project Path="modules/NetPress.Modules.Sitemaps/NetPress.Modules.Sitemaps.csproj" />
+    <Project Path="modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
+    <Project Path="modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
+  </Folder>
+  <Folder Name="/build/">
+    <Project Path="build/NetPress.Plugin.Sdk/NetPress.Plugin.Sdk.csproj" />
+  </Folder>
+  <Folder Name="/templates/">
+    <Project Path="templates/NetPress.Templates.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NetPress.Architecture.Tests/NetPress.Architecture.Tests.csproj" />
+    <Project Path="tests/NetPress.Kernel.Tests/NetPress.Kernel.Tests.csproj" />
+    <Project Path="tests/NetPress.Integration.Tests/NetPress.Integration.Tests.csproj" />
+  </Folder>
+</Solution>

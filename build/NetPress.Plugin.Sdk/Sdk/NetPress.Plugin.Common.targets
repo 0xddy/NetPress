@@ -1,0 +1,121 @@
+<Project>
+
+  <PropertyGroup>
+    <NetPressSdkVersion Condition="'$(NetPressSdkVersion)' == ''">0.1.0-preview.1</NetPressSdkVersion>
+    <_NetPressSyncedManifest>$(IntermediateOutputPath)plugin.json</_NetPressSyncedManifest>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);NetPressIncludePrivateDependencies</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- SDK：包方式（发布后）或项目方式（仓库内）。运行期由宿主提供，不复制到输出 -->
+    <PackageReference Include="NetPress.Sdk" Version="$(NetPressSdkVersion)" ExcludeAssets="runtime" Condition="'$(NetPressSdkProjectPath)' == ''" />
+    <ProjectReference Include="$(NetPressSdkProjectPath)" Private="false" Condition="'$(NetPressSdkProjectPath)' != ''" />
+    <ProjectReference Include="$(NetPressSdkGeneratorsProjectPath)" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(NetPressSdkGeneratorsProjectPath)' != ''" />
+    <None Include="$(NetPressPluginManifest)" Condition="Exists('$(NetPressPluginManifest)')" />
+  </ItemGroup>
+
+  <!-- 共享程序集：宿主已加载，插件输出目录与包里都不放副本 -->
+  <ItemGroup>
+    <NetPressSharedAssemblyPrefix Include="NetPress.Sdk" />
+    <NetPressSharedAssemblyPrefix Include="NetPress.Testing" />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.AspNetCore." />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.Extensions." />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.EntityFrameworkCore" />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.Data.Sqlite" />
+    <NetPressSharedAssemblyPrefix Include="Npgsql" />
+    <NetPressSharedAssemblyPrefix Include="Fluid" />
+    <NetPressSharedAssemblyPrefix Include="NuGet.Versioning" />
+    <NetPressSharedAssemblyPrefix Include="System." />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.CodeAnalysis" />
+  </ItemGroup>
+
+  <!-- 包的 copy-local 项由 ResolveLockFileCopyLocalFiles 在 RAR 之前加入，所以挂在 RAR 之后一次处理完 -->
+  <Target Name="NetPressRemoveSharedAssemblies" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('NetPress.Sdk'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('NetPress.Testing'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.AspNetCore.'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.Extensions.'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.EntityFrameworkCore'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.Data.Sqlite'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Npgsql'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Fluid'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('NuGet.Versioning'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('System.'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.CodeAnalysis'))" />
+      <ReferenceCopyLocalPaths Remove="@(_NetPressSharedCopyLocal)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- 清单：校验 id，按项目文件同步 version 与 assembly，写到 obj/ 后作为 Content 复制与打包 -->
+  <UsingTask TaskName="NetPressSyncManifest" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ManifestPath ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+      <AssemblyFileName ParameterType="System.String" Required="true" />
+      <OutputPath ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+var json = File.ReadAllText(ManifestPath);
+var id = Regex.Match(json, "\"id\"\\s*:\\s*\"([^\"]*)\"");
+if (!id.Success || !Regex.IsMatch(id.Groups[1].Value, "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"))
+{
+    Log.LogError(null, "NP1002", null, ManifestPath, 0, 0, 0, 0, "插件清单的 id 缺失或不合法：应为反向域名风格的小写标识，如 acme.events。");
+    return false;
+}
+json = Regex.IsMatch(json, "\"version\"\\s*:")
+    ? Regex.Replace(json, "\"version\"\\s*:\\s*\"[^\"]*\"", "\"version\": \"" + Version + "\"")
+    : Regex.Replace(json, "^\\s*\\{", "{\n  \"version\": \"" + Version + "\",");
+json = Regex.IsMatch(json, "\"assembly\"\\s*:")
+    ? Regex.Replace(json, "\"assembly\"\\s*:\\s*\"[^\"]*\"", "\"assembly\": \"" + AssemblyFileName + "\"")
+    : Regex.Replace(json, "^\\s*\\{", "{\n  \"assembly\": \"" + AssemblyFileName + "\",");
+Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
+if (!File.Exists(OutputPath) || File.ReadAllText(OutputPath) != json)
+{
+    File.WriteAllText(OutputPath, json);
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!--
+    同步后的清单有三个去处：
+      1. 嵌入程序集（逻辑名 plugin.json）——编译期引用的内置模块由内核从资源里读；
+      2. 复制到插件自己的输出目录根部——开发目录加载与 Plugins:DevPaths 用；用 Copy 任务而不是 Content 项，
+         否则会随项目引用流到宿主的输出 / 发布目录，八个模块的 plugin.json 互相冲突（NETSDK1152）；
+      3. 打进 nupkg 根部——插件包格式。
+  -->
+  <Target Name="NetPressValidateManifest" BeforeTargets="AssignTargetPaths" DependsOnTargets="$(NetPressManifestDependsOn)">
+    <Error Condition="!Exists('$(NetPressPluginManifest)')" Code="NP1001" Text="找不到插件清单 $(NetPressPluginManifest)。每个插件项目根目录需要一个 plugin.json。" />
+    <NetPressSyncManifest ManifestPath="$(NetPressPluginManifest)" Version="$(PackageVersion)" AssemblyFileName="$(TargetFileName)" OutputPath="$(_NetPressSyncedManifest)" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(_NetPressSyncedManifest)" LogicalName="plugin.json" Visible="false" />
+      <FileWrites Include="$(_NetPressSyncedManifest)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="NetPressCopyManifestToOutput" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="NetPressValidateManifest">
+    <Copy SourceFiles="$(_NetPressSyncedManifest)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="$(OutDir)plugin.json" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="NetPressCopyManifestToPublish" AfterTargets="CopyFilesToPublishDirectory" DependsOnTargets="NetPressValidateManifest">
+    <Copy SourceFiles="$(_NetPressSyncedManifest)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- 进包：清单放根部；私有依赖进 lib/（共享程序集已在上面移除，剩下的都是插件自己的） -->
+  <Target Name="NetPressIncludePrivateDependencies" DependsOnTargets="ResolveReferences;NetPressValidateManifest">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(_NetPressSyncedManifest)" PackagePath="/" />
+      <TfmSpecificPackageFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'" PackagePath="lib/$(TargetFramework)/%(ReferenceCopyLocalPaths.DestinationSubDirectory)%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

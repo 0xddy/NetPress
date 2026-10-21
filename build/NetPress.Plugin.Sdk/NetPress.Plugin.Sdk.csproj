@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.Build.NoTargets">
+
+  <!--
+    插件用的 MSBuild SDK。插件项目写一行 <Project Sdk="NetPress.Plugin.Sdk/版本"> 即可：
+    动态加载属性、共享程序集排除、清单校验与版本同步、私有依赖打进 nupkg。
+    仓库内的内置模块与示例不走包，而是直接导入 Sdk/NetPress.Plugin.Common.props|targets。
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>NetPress.Plugin.Sdk</PackageId>
+    <PackageType>MSBuildSdk</PackageType>
+    <Description>编写 NetPress 插件用的 MSBuild SDK：一行 Sdk 引用搞定动态加载属性、共享程序集排除、清单校验和打包。</Description>
+    <PackageTags>netpress;cms;plugin;msbuild;sdk</PackageTags>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="Sdk/**" Pack="true" PackagePath="Sdk/" />
+  </ItemGroup>
+
+  <!-- 把本包的版本写进 Sdk/NetPress.Plugin.Sdk.Version.props，插件据此引用同版本的 NetPress.Sdk 包 -->
+  <Target Name="NetPressWriteVersionProps" DependsOnTargets="MinVer" BeforeTargets="_GetPackageFiles;GenerateNuspec">
+    <PropertyGroup>
+      <_NetPressVersionProps>$(IntermediateOutputPath)NetPress.Plugin.Sdk.Version.props</_NetPressVersionProps>
+      <_NetPressVersionPropsContent><![CDATA[<Project>
+  <PropertyGroup>
+    <NetPressSdkVersion Condition="'$(NetPressSdkVersion)' == ''">__VERSION__</NetPressSdkVersion>
+  </PropertyGroup>
+</Project>
+]]></_NetPressVersionPropsContent>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_NetPressVersionProps)" Lines="$(_NetPressVersionPropsContent.Replace('__VERSION__', '$(PackageVersion)'))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <None Include="$(_NetPressVersionProps)" Pack="true" PackagePath="Sdk/" />
+    </ItemGroup>
+  </Target>
+
+</Project>

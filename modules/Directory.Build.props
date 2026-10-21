@@ -1,0 +1,15 @@
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- 内置模块与第三方插件走同一套机制：仓库内用项目引用代替 NetPress.Sdk 包 -->
+  <PropertyGroup>
+    <NetPressSdkProjectPath>$(MSBuildThisFileDirectory)../src/NetPress.Sdk/NetPress.Sdk.csproj</NetPressSdkProjectPath>
+    <NetPressSdkGeneratorsProjectPath>$(MSBuildThisFileDirectory)../src/NetPress.Sdk.Generators/NetPress.Sdk.Generators.csproj</NetPressSdkGeneratorsProjectPath>
+    <NetPressManifestDependsOn>MinVer</NetPressManifestDependsOn>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)../build/NetPress.Plugin.Sdk/Sdk/NetPress.Plugin.Common.props" />
+
+</Project>

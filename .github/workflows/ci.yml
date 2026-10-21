@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+env:
+  CI: "true"
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  dotnet:
+    name: .NET：检查、构建、测试、打包
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # MinVer 需要完整历史与标签
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: 还原
+        run: dotnet restore
+
+      - name: 格式与代码风格检查
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: 构建（警告即错误）
+        run: dotnet build -c Release --no-restore
+
+      - name: 测试（单元、快照、架构、集成：PostgreSQL + SQLite）
+        run: dotnet test -c Release --no-build --report-trx --results-directory artifacts/test-results
+
+      - name: 打包（SDK、插件 SDK、模板、内置模块、命令行）
+        run: dotnet pack -c Release --no-build -o artifacts/packages
+
+      - name: 验证 dotnet new 模板生成的插件可编译
+        shell: pwsh
+        run: ./eng/verify-template.ps1 -Configuration Release -PackagesDir artifacts/packages -SkipPack
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: artifacts/test-results
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/packages/*.nupkg
+
+  frontend:
+    name: 前端：lint、类型检查、构建
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: client/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+
+  docker:
+    name: 容器镜像：构建并验证 Hello
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 构建镜像
+        run: docker build -t netpress:ci --build-arg VERSION=0.1.0-ci.${{ github.run_number }} .
+
+      - name: 运行并访问首页
+        run: |
+          docker run -d --name netpress -p 8080:8080 netpress:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/ | tee /tmp/index.html | grep -q "Hello"
+          docker logs netpress
+
+      - name: 清理
+        if: always()
+        run: docker rm -f netpress || true

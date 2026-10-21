@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <NetPressPublicApi>true</NetPressPublicApi>
+    <Description>NetPress 插件 SDK：钩子键、注册表接口、内容契约、清单模型。插件和内置模块只引用这个包。</Description>
+    <PackageTags>netpress;cms;plugin;sdk</PackageTags>
+    <!-- 1.0 之后加基线版本，破坏性变更在构建期报错 -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="NuGet.Versioning" />
+  </ItemGroup>
+
+  <!-- 源生成器与分析器随 SDK 包分发到 analyzers/dotnet/cs -->
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Sdk.Generators/NetPress.Sdk.Generators.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);NetPressPackAnalyzers</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <Target Name="NetPressPackAnalyzers" DependsOnTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(Analyzer)" Condition="'%(Filename)' == 'NetPress.Sdk.Generators'" PackagePath="analyzers/dotnet/cs" />
+    </ItemGroup>
+  </Target>
+
+</Project>

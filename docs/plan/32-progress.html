@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实施日志 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/32-progress.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 32</p>
+<h1>实施日志</h1>
+<p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
+
+<h2>2026-10-22 · 阶段 1「项目基座」完成</h2>
+<p>从只有文档的仓库到可编译、可测试、可打包、可容器化的空骨架。全部项目按 <a href="../design/12-foundation.html">12 · 项目基座</a> 的解决方案结构建好，引用方向由架构测试锁住，插件 SDK 的边界从第一天起由分析器强制。还没有任何业务功能：<code>/</code> 只返回一个 Hello 页。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>验收标准</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>空仓库到可编译的骨架，全部项目建好</td><td>通过</td><td>35 个项目：src 20、modules 8、tests 3、build / templates / samples 各 1。<code>dotnet build</code> 0 警告 0 错误</td></tr>
+  <tr><td>引用方向被架构测试锁住</td><td>通过</td><td><code>tests/NetPress.Architecture.Tests</code>：程序集引用检查（SDK 只引用框架；Kernel / Data 只引用 SDK；子系统互不引用；内置模块与示例只引用 SDK）+ ArchUnitNET 类型级规则</td></tr>
+  <tr><td>零警告构建，格式检查通过</td><td>通过</td><td><code>TreatWarningsAsErrors</code> + <code>latest-recommended</code> + <code>EnforceCodeStyleInBuild</code>；<code>dotnet format --verify-no-changes</code> 通过</td></tr>
+  <tr><td>测试：单元、快照、架构、集成（双数据库）</td><td>通过</td><td>59 个测试全部通过；集成测试同一组用例在 SQLite（临时文件）与 PostgreSQL（Testcontainers，postgres:17-alpine）上各跑一遍</td></tr>
+  <tr><td>CI 全绿</td><td>待首次推送验证</td><td><code>.github/workflows/ci.yml</code>：.NET（格式、构建、测试、打包、模板验证）、前端（lint、类型检查、构建）、容器（构建并访问 Hello）三个作业。本地已逐项跑过</td></tr>
+  <tr><td><code>docker run</code> 返回 Hello</td><td>通过</td><td>多阶段 Dockerfile，运行时为 chiseled 镜像、非 root；<code>/data</code> 数据卷。见下方「容器镜像」</td></tr>
+  <tr><td><code>dotnet new netpress-plugin</code> 生成的空插件可编译</td><td>通过</td><td><code>eng/verify-template.ps1</code>：打包 SDK、插件 SDK、模板 → 安装模板 → 生成 <code>Acme.Events</code> → 用本地包源构建、打包 → 检查 <code>plugin.json</code> 已同步版本、包内无共享程序集；再生成一个主题</td></tr>
+  <tr><td>Aspire AppHost（PostgreSQL、Redis、Mailpit）</td><td>可编译，未实际拉起</td><td>Aspire 13，<code>AspireUseCliBundle=false</code>（DCP 与仪表盘走 NuGet 包，不依赖 Aspire CLI）。<code>dotnet run --project src/NetPress.AppHost</code> 需要 Docker</td></tr>
+  <tr><td>前端工作区（pnpm、Vite、TypeScript）</td><td>通过</td><td><code>client/</code>：editor（React 19，自定义元素 <code>&lt;np-block-editor&gt;</code> 占位）、editor-sdk（区块树类型）、admin-assets（设计令牌、Ctrl+K）。lint、typecheck、build、prettier 全过；产物输出到 <code>src/NetPress.Admin/wwwroot/</code>（不入库）</td></tr>
+</table></div>
+
+<h3>容器镜像</h3>
+<p>本机 <code>docker build -t netpress:local --build-arg VERSION=0.1.0-local .</code> 后 <code>docker run -p 8080:8080 netpress:local</code>：<code>/health</code> 返回 Healthy，首页返回 Hello 并显示版本 0.1.0-local、运行时 .NET 10.0.13、数据库 sqlite、数据目录 <code>/data</code>。镜像 245 MB（<code>aspnet:10.0-noble-chiseled</code>），以 uid 1654 运行，<code>/data</code> 声明为卷并归该用户所有。首次构建踩到 NETSDK1152（八个模块的 <code>plugin.json</code> 作为内容项流到宿主发布目录根部互相冲突），已改为嵌入资源 + Copy 任务，见下表。</p>
+
+<h3>本阶段做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>ADR 与待定项</td><td>ADR-001 到 ADR-012 按「建议采纳」执行，等你确认后改为「已采纳」。D1 许可证先按建议用 Apache-2.0（仓库已放 LICENSE），D4、D5、D7、D8、D9 仍待拍板，D2、D3、D6 等阶段 0 原型数据。阶段 0 的五个原型尚未做——基座不依赖它们的结论，先搭基座不影响后续调整</td></tr>
+  <tr><td>SDK 命名空间</td><td>根命名空间是 <code>NetPress</code>（<code>Plugin</code>、<code>IShellBuilder</code>），钩子在 <code>NetPress.Hooks</code>，清单在 <code>NetPress.Plugins</code>，站点描述在 <code>NetPress.Shells</code>。程序集边界由分析器 NP0001 守，命名空间不承担隔离职责</td></tr>
+  <tr><td>插件入口发现</td><td>SDK 自带源生成器：找到唯一的 <code>Plugin</code> 非抽象子类，生成程序集级 <code>[PluginEntry]</code>；多个入口报 NP0003。内核加载时直接读特性，不做反射扫描</td></tr>
+  <tr><td>插件分析器</td><td>NP0001 引用内核程序集报错（允许 NetPress.Sdk、NetPress.Sdk.Data、NetPress.Testing、*.Contracts；<code>*.Tests</code> 项目与 <code>NetPressAllowInternalReferences=true</code> 豁免）；NP0002 可变静态字段 / 可写静态属性告警</td></tr>
+  <tr><td>插件 MSBuild SDK</td><td><code>build/NetPress.Plugin.Sdk</code>：<code>EnableDynamicLoading</code>、共享程序集不复制、<code>plugin.json</code> 校验并按项目版本同步 <code>version</code> / <code>assembly</code>、私有依赖打进 <code>lib/</code>、不写 NuGet 依赖。仓库内的内置模块与示例直接导入同一份 props / targets，用项目引用代替包</td></tr>
+  <tr><td>System.Text.Json 源生成的坑</td><td><code>init</code> 属性会让源生成器走「参数化构造」路径：JSON 里缺省的集合被显式赋成 <code>null</code>，属性初始化器给的空集合被覆盖。反序列化 DTO 一律用 <code>set</code>（<code>PluginManifest</code> 已改），或在读取后归一化。写阶段 2 的设置记录类型时注意</td></tr>
+  <tr><td>测试运行器</td><td>xunit v3 4.x 在 .NET 10 SDK 上只支持 Microsoft.Testing.Platform：<code>global.json</code> 里 <code>"test": { "runner": "Microsoft.Testing.Platform" }</code>，测试项目是 Exe，不再引用 Microsoft.NET.Test.Sdk。<code>dotnet test</code> 的 trx 参数改为 <code>--report-trx</code></td></tr>
+  <tr><td>Verify 维护费</td><td>Verify 33 要求声明赞助或豁免。NetPress 是不产生收入的开源项目，按 OpenSource 豁免声明到 2027-10（<code>tests/Directory.Build.props</code>）；到期前更新，项目产生收入后改为赞助</td></tr>
+  <tr><td>禁用 API</td><td><code>eng/BannedSymbols.txt</code>：<code>DateTime.Now / UtcNow</code>、<code>Assembly.LoadFrom / LoadFile</code>、<code>Task.Result / Wait / GetAwaiter</code>、<code>Thread.Sleep</code>。xunit 自动生成的入口点会调用 <code>GetAwaiter().GetResult()</code>，测试项目对 RS0030 放行</td></tr>
+  <tr><td>版本号</td><td>MinVer，标签前缀 <code>v</code>，无标签时为 <code>0.1.0-preview.0</code>。容器构建不带 .git，用 <code>--build-arg VERSION</code> 覆盖</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ol>
+  <li>你确认 ADR-001 到 ADR-012，回答 D1、D4、D5、D7、D8、D9（见 <a href="31-decisions.html">31</a>）；</li>
+  <li>阶段 0 原型里与基座无关、可独立做的三个：S1 插件加载（可回收上下文、版本共存）、S2 Shell 切换压测、S3 Liquid 渲染吞吐——结论写回 31，关闭 D6；S4 编辑器与 S5 后台组件库涉及产品判断，等你定时间；</li>
+  <li>阶段 2 第 1 周：钩子表实现（四种钩子、带键、ID 与移除、优先级与 before / after、冻结、异常策略、熔断计数、BenchmarkDotNet 基准）与核心 DbContext 的两套初始迁移。</li>
+</ol>
+
+</article></main>
+</body>
+</html>

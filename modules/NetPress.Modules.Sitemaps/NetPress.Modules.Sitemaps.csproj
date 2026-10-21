@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Modules.Sitemaps</RootNamespace>
+    <Description>NetPress 内置模块：站点地图。</Description>
+  </PropertyGroup>
+
+</Project>

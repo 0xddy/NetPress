@@ -1,0 +1,7 @@
+<Project>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="$(MSBuildThisFileDirectory)NetPress.Plugin.Sdk.Version.props" Condition="Exists('$(MSBuildThisFileDirectory)NetPress.Plugin.Sdk.Version.props')" />
+  <Import Project="$(MSBuildThisFileDirectory)NetPress.Plugin.Common.props" />
+
+</Project>

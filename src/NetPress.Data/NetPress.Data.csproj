@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Data</RootNamespace>
+    <Description>NetPress 核心数据层：核心 DbContext、迁移运行器、数据库提供者抽象。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Sdk.Data/NetPress.Sdk.Data.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+
+</Project>

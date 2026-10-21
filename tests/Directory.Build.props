@@ -1,0 +1,30 @@
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <!-- xunit v3 原生跑在 Microsoft.Testing.Platform 上；dotnet test 的运行器在 global.json 里指定 -->
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <!-- 测试类必须公开；测试方法名允许中文；xunit 自动生成的入口点会调用 GetAwaiter().GetResult()（RS0030） -->
+    <NoWarn>$(NoWarn);CA1515;CA1707;CA1861;RS0030</NoWarn>
+    <!--
+      Verify 的维护费声明（SponsorCheck）：NetPress 是不产生收入的开源项目，适用 OpenSource 豁免。
+      豁免最长 12 个月，到期前更新；项目产生收入后改为赞助。见 https://github.com/VerifyTests/Verify/blob/main/docs/maintenance-fee.md
+    -->
+    <Verify_SponsorshipExemption>OpenSource</Verify_SponsorshipExemption>
+    <Verify_SponsorshipExemptionUntil>2027-10</Verify_SponsorshipExemptionUntil>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

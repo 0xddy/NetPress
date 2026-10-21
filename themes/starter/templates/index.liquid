@@ -1,0 +1,8 @@
+{% layout 'base' %}
+{% for item in contents %}
+  <article>
+    <h2><a href="{{ item.url }}">{{ item.title }}</a></h2>
+    <p>{{ item.excerpt }}</p>
+  </article>
+{% endfor %}
+{% paginate %}

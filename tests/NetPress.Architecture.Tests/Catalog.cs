@@ -1,0 +1,73 @@
+using System.Reflection;
+
+namespace NetPress.Architecture.Tests;
+
+/// <summary>被检查的程序集清单。按 typeof 强制加载，保证 GetReferencedAssemblies 看到的是真实的元数据引用。</summary>
+internal static class Catalog
+{
+    public static readonly string[] SdkAssemblies = ["NetPress.Sdk", "NetPress.Sdk.Data"];
+
+    public static readonly string[] Subsystems =
+    [
+        "NetPress.Content",
+        "NetPress.Routing",
+        "NetPress.Theming",
+        "NetPress.Blocks",
+        "NetPress.Identity",
+        "NetPress.Media",
+        "NetPress.Jobs",
+        "NetPress.Api",
+        "NetPress.Admin",
+    ];
+
+    public static readonly string[] Modules =
+    [
+        "NetPress.Modules.Posts",
+        "NetPress.Modules.Comments",
+        "NetPress.Modules.Menus",
+        "NetPress.Modules.Seo",
+        "NetPress.Modules.Feeds",
+        "NetPress.Modules.Sitemaps",
+        "NetPress.Modules.Search",
+        "NetPress.Modules.Webhooks",
+        "NetPress.Samples.HelloHooks",
+    ];
+
+    private static readonly Dictionary<string, Assembly> ByName = new(StringComparer.Ordinal)
+    {
+        ["NetPress.Sdk"] = typeof(Plugin).Assembly,
+        ["NetPress.Sdk.Data"] = typeof(Data.PluginDbContext).Assembly,
+        ["NetPress.Kernel"] = typeof(Kernel.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Data"] = typeof(Data.NetPressDbContext).Assembly,
+        ["NetPress.Data.PostgreSql"] = typeof(Data.PostgreSql.PostgreSqlDatabaseProvider).Assembly,
+        ["NetPress.Data.Sqlite"] = typeof(Data.Sqlite.SqliteDatabaseProvider).Assembly,
+        ["NetPress.Content"] = typeof(Content.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Routing"] = typeof(Routing.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Theming"] = typeof(Theming.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Blocks"] = typeof(Blocks.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Identity"] = typeof(Identity.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Media"] = typeof(Media.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Jobs"] = typeof(Jobs.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Api"] = typeof(Api.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Admin"] = typeof(Admin.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Testing"] = typeof(Testing.ShellFixture).Assembly,
+        ["NetPress.Modules.Posts"] = typeof(Modules.Posts.PostsPlugin).Assembly,
+        ["NetPress.Modules.Comments"] = typeof(Modules.Comments.CommentsPlugin).Assembly,
+        ["NetPress.Modules.Menus"] = typeof(Modules.Menus.MenusPlugin).Assembly,
+        ["NetPress.Modules.Seo"] = typeof(Modules.Seo.SeoPlugin).Assembly,
+        ["NetPress.Modules.Feeds"] = typeof(Modules.Feeds.FeedsPlugin).Assembly,
+        ["NetPress.Modules.Sitemaps"] = typeof(Modules.Sitemaps.SitemapsPlugin).Assembly,
+        ["NetPress.Modules.Search"] = typeof(Modules.Search.SearchPlugin).Assembly,
+        ["NetPress.Modules.Webhooks"] = typeof(Modules.Webhooks.WebhooksPlugin).Assembly,
+        ["NetPress.Samples.HelloHooks"] = typeof(Samples.HelloHooks.HelloHooksPlugin).Assembly,
+    };
+
+    public static Assembly Get(string name) => ByName[name];
+
+    /// <summary>某程序集直接引用的全部 NetPress.* 程序集名，按序排列。</summary>
+    public static string[] NetPressReferences(string name) =>
+        [.. Get(name).GetReferencedAssemblies()
+            .Select(static r => r.Name!)
+            .Where(static n => n.StartsWith("NetPress.", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)];
+}

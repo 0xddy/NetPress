@@ -1,0 +1,36 @@
+{
+  "$schema": "https://netpress.dev/schemas/theme.v1.json",
+  "id": "aurora",
+  "name": "Aurora",
+  "version": "0.1.0",
+  "description": "NetPress 默认主题。",
+  "parent": null,
+  "requires": { "netpress": ">=0.1.0" },
+  "supports": [ "featured-image", "custom-logo", "dark-mode" ],
+  "menus": { "primary": "主导航", "footer": "页脚链接" },
+  "regions": { "sidebar": "侧栏", "footer-widgets": "页脚区块" },
+  "imageSizes": { "card": { "width": 640, "height": 360, "crop": true } },
+  "settings": {
+    "color": {
+      "palette": [
+        { "slug": "primary", "name": "主色", "value": "#2f5fd0" },
+        { "slug": "surface", "name": "底色", "value": "#ffffff" },
+        { "slug": "text", "name": "文字", "value": "#1f2328" }
+      ],
+      "custom": true
+    },
+    "typography": {
+      "fontFamilies": [ { "slug": "body", "value": "\"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif" } ],
+      "fontSizes": [ { "slug": "md", "value": "1rem" }, { "slug": "xl", "value": "1.75rem" } ]
+    },
+    "layout": { "contentSize": "720px", "wideSize": "1200px" },
+    "spacing": { "scale": [ "0.25rem", "0.5rem", "1rem", "2rem", "4rem" ] }
+  },
+  "styles": {
+    "color": { "background": "surface", "text": "text" },
+    "elements": { "link": { "color": "primary" }, "h1": { "fontSize": "xl" } }
+  },
+  "options": {
+    "showAuthorBox": { "type": "boolean", "default": true, "label": "文章底部显示作者" }
+  }
+}

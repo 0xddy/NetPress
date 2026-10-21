@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Testing</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <NetPressPublicApi>true</NetPressPublicApi>
+    <Description>NetPress 插件测试夹具：一行代码起一个带指定插件的内存站点，断言钩子、渲染、API 输出。随 SDK 一起发布。</Description>
+    <PackageTags>netpress;cms;plugin;testing</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+</Project>

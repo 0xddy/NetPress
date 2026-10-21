@@ -1,0 +1,13 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.comments",
+  "name": "评论",
+  "version": "0.0.0",
+  "description": "评论、审核与评论模板标签。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "dependencies": { "netpress.posts": ">=0.1.0" },
+  "assembly": "NetPress.Modules.Comments.dll",
+  "category": "content"
+}

@@ -1,0 +1,11 @@
+body {
+  margin: 0 auto;
+  max-width: var(--np-layout-content, 720px);
+  padding: 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--np-color-primary, #2f5fd0);
+}

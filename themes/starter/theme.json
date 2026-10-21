@@ -1,0 +1,10 @@
+{
+  "$schema": "https://netpress.dev/schemas/theme.v1.json",
+  "id": "starter",
+  "name": "Starter",
+  "version": "0.1.0",
+  "description": "主题开发模板：只有一个布局和一个 index 模板，缺的模板由核心兜底。",
+  "parent": null,
+  "requires": { "netpress": ">=0.1.0" },
+  "menus": { "primary": "主导航" }
+}

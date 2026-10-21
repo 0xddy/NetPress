@@ -1,0 +1,49 @@
+using NetPress.Data.PostgreSql;
+using Testcontainers.PostgreSql;
+
+namespace NetPress.Integration.Tests;
+
+public sealed class PostgreSqlTests : IAsyncLifetime
+{
+    private PostgreSqlContainer? _container;
+
+    public async ValueTask InitializeAsync()
+    {
+        if (!DockerProbe.IsAvailable)
+        {
+            return;
+        }
+
+        _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await _container.StartAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task 能连接并初始化()
+    {
+        if (_container is null)
+        {
+            Assert.Skip("Docker 不可用，跳过 PostgreSQL 集成测试。");
+        }
+
+        await DatabaseAssertions.能连接并初始化(new PostgreSqlDatabaseProvider(), _container.GetConnectionString(), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void 能力描述()
+    {
+        var features = new PostgreSqlDatabaseProvider().Features;
+
+        Assert.True(features.SupportsJsonContainment);
+        Assert.True(features.SupportsSkipLocked);
+        Assert.True(features.SupportsConcurrentWriters);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_container is not null)
+        {
+            await _container.DisposeAsync();
+        }
+    }
+}

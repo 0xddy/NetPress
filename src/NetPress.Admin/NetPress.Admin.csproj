@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Admin</RootNamespace>
+    <Description>NetPress 后台外壳：Blazor 组件库与声明式界面。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+  </ItemGroup>
+
+</Project>

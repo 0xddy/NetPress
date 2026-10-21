@@ -1,0 +1,27 @@
+<Project>
+
+  <!--
+    插件项目的公共属性。通过 NetPress.Plugin.Sdk 包（Sdk.props）或仓库内 Directory.Build.props 导入。
+    可覆盖的属性：
+      NetPressPluginManifest        清单路径，默认 plugin.json
+      NetPressSdkVersion            引用的 NetPress.Sdk 包版本（包方式）
+      NetPressSdkProjectPath        仓库内：改用项目引用 NetPress.Sdk
+      NetPressSdkGeneratorsProjectPath  仓库内：以分析器方式引用源生成器项目
+  -->
+  <PropertyGroup>
+    <IsNetPressPlugin>true</IsNetPressPlugin>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net10.0</TargetFramework>
+    <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
+    <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>
+    <ImplicitUsings Condition="'$(ImplicitUsings)' == ''">enable</ImplicitUsings>
+    <!-- 插件由宿主的 AssemblyLoadContext 加载 -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDependencyFile>true</GenerateDependencyFile>
+    <NetPressPluginManifest Condition="'$(NetPressPluginManifest)' == ''">$(MSBuildProjectDirectory)/plugin.json</NetPressPluginManifest>
+    <!-- 插件包 = nupkg：私有依赖一并打进 lib/，不写 NuGet 依赖（NU5128 抱怨没有依赖组，是有意的） -->
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <IncludeSymbols Condition="'$(IncludeSymbols)' == ''">false</IncludeSymbols>
+  </PropertyGroup>
+
+</Project>

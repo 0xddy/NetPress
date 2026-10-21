@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Theming</RootNamespace>
+    <Description>NetPress 主题子系统：主题加载、模板解析、Liquid 渲染、设计令牌、资源排队。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+    <PackageReference Include="Fluid.Core" />
+  </ItemGroup>
+
+</Project>

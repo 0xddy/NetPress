@@ -1,0 +1,9 @@
+.git
+.github
+artifacts
+**/bin
+**/obj
+**/node_modules
+client
+docs
+data

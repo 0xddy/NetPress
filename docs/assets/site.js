@@ -33,6 +33,7 @@
     { group: "三、实施", items: [
       { href: "plan/30-roadmap.html", num: "30", title: "分步路线图" },
       { href: "plan/31-decisions.html", num: "31", title: "决策记录与待定项" },
+      { href: "plan/32-progress.html", num: "32", title: "实施日志" },
     ]},
   ];
 

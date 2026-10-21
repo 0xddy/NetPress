@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>NetPress.Cli</RootNamespace>
+    <AssemblyName>netpress</AssemblyName>
+    <Description>NetPress 命令行：安装、迁移、用户管理、插件启停、主题切换、缓存清除。</Description>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>netpress</ToolCommandName>
+    <PackageId>NetPress.Cli</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+    <ProjectReference Include="../NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
+    <ProjectReference Include="../NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+</Project>

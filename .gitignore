@@ -1,0 +1,27 @@
+# .NET
+artifacts/
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.received.*
+TestResults/
+
+# Node
+node_modules/
+client/**/dist/
+src/NetPress.Admin/wwwroot/editor/
+src/NetPress.Admin/wwwroot/admin/
+
+# 本地数据与密钥
+/data/
+*.db
+*.db-shm
+*.db-wal
+appsettings.*.local.json
+
+# 编辑器与系统
+.idea/
+.DS_Store
+Thumbs.db

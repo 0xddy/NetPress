@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- 公开 API 程序集（NetPress.Sdk*）强制 XML 注释：把 Directory.Build.props 里放行的 CS1591 收回 -->
+  <PropertyGroup Condition="'$(NetPressPublicApi)' == 'true'">
+    <NoWarn>$(NoWarn.Replace('CS1591', ''))</NoWarn>
+  </PropertyGroup>
+
+  <!-- 可打包项目附带 README -->
+  <ItemGroup Condition="'$(IsPackable)' == 'true' And Exists('$(MSBuildProjectDirectory)/README.md')">
+    <None Include="$(MSBuildProjectDirectory)/README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(IsPackable)' == 'true' And Exists('$(MSBuildProjectDirectory)/README.md')">
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.samples.hello-hooks",
+  "name": "HelloHooks 示例",
+  "version": "0.0.0",
+  "description": "最小的示例插件：订阅 Shell 生命周期、给文章标题加后缀。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Samples.HelloHooks.dll",
+  "category": "sample"
+}

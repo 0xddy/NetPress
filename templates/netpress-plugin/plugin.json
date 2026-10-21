@@ -1,0 +1,13 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "acme.sample",
+  "name": "Acme.Sample",
+  "version": "0.1.0",
+  "description": "一个 NetPress 插件。",
+  "authors": [ "你的名字" ],
+  "license": "MIT",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "Acme.Sample.dll",
+  "permissions": [],
+  "category": "other"
+}

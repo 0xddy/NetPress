@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Modules.Seo</RootNamespace>
+    <Description>NetPress 内置模块：SEO（标题、meta、canonical、robots）。</Description>
+  </PropertyGroup>
+
+</Project>

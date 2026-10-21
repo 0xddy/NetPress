@@ -1,0 +1,15 @@
+np-block-editor {
+  display: block;
+}
+
+.np-editor-placeholder {
+  padding: 2rem;
+  border: 1px dashed var(--np-admin-border, #d0d7de);
+  border-radius: 0.75rem;
+  color: var(--np-admin-muted, #656d76);
+  text-align: center;
+}
+
+.np-editor-placeholder__meta {
+  font-size: 0.875rem;
+}

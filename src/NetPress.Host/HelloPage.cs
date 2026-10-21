@@ -1,0 +1,56 @@
+using System.Net;
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+namespace NetPress.Host;
+
+/// <summary>阶段 1 的占位首页：证明宿主能启动、能回应。阶段 2 由前端控制器与默认主题取代。</summary>
+internal static class HelloPage
+{
+    private static readonly string Version =
+        typeof(HelloPage).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
+
+    public static string Render(string databaseProvider, string dataDirectory)
+    {
+        var version = WebUtility.HtmlEncode(Version);
+        var runtime = WebUtility.HtmlEncode(RuntimeInformation.FrameworkDescription);
+        var database = WebUtility.HtmlEncode(databaseProvider);
+        var data = WebUtility.HtmlEncode(dataDirectory);
+
+        return $$"""
+            <!doctype html>
+            <html lang="zh-CN">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Hello · NetPress</title>
+            <style>
+              :root { color-scheme: light dark; --fg: #1f2328; --muted: #656d76; --bg: #fff; --card: #f6f8fa; --accent: #2f5fd0; }
+              @media (prefers-color-scheme: dark) { :root { --fg: #e6edf3; --muted: #9da7b3; --bg: #0d1117; --card: #161b22; --accent: #7aa2ff; } }
+              body { margin: 0; font: 16px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--fg); background: var(--bg); }
+              main { max-width: 36rem; margin: 12vh auto; padding: 0 1.25rem; }
+              h1 { font-size: 2.5rem; margin: 0 0 .5rem; }
+              h1 small { font-size: 1rem; color: var(--muted); font-weight: 400; margin-left: .75rem; }
+              p { margin: 0 0 1.25rem; color: var(--muted); }
+              dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.25rem; padding: 1rem 1.25rem; border-radius: .75rem; background: var(--card); }
+              dt { color: var(--muted); }
+              dd { margin: 0; font-family: ui-monospace, Consolas, monospace; font-size: .9rem; word-break: break-all; }
+              a { color: var(--accent); }
+            </style>
+            </head>
+            <body>
+            <main>
+              <h1>Hello<small>NetPress {{version}}</small></h1>
+              <p>宿主已启动。这是阶段 1「项目基座」的占位页；内容、主题与插件从阶段 2 开始接入。</p>
+              <dl>
+                <dt>运行时</dt><dd>{{runtime}}</dd>
+                <dt>数据库</dt><dd>{{database}}</dd>
+                <dt>数据目录</dt><dd>{{data}}</dd>
+                <dt>健康检查</dt><dd><a href="/health">/health</a></dd>
+              </dl>
+            </main>
+            </body>
+            </html>
+            """;
+    }
+}

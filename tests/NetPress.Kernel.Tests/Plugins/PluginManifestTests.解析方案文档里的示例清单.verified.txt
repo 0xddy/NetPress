@@ -1,0 +1,36 @@
+﻿{
+  Schema: https://netpress.dev/schemas/plugin.v1.json,
+  Id: acme.events,
+  Name: 活动,
+  Version: 1.2.0,
+  Description: 发布和管理线下活动，支持报名。,
+  Authors: [
+    Acme
+  ],
+  License: MIT,
+  Homepage: https://acme.example/events,
+  Requires: {
+    netpress: >=1.0.0 <2.0.0
+  },
+  Dependencies: {
+    netpress.seo: ^1.2.0
+  },
+  OptionalDependencies: {
+    netpress.search: ^1.0.0
+  },
+  Conflicts: {
+    other.events: *
+  },
+  Assembly: Acme.Events.dll,
+  Exports: [
+    Acme.Events.Contracts
+  ],
+  Permissions: [
+    sdk:http.outbound,
+    sdk:db.schema,
+    sdk:jobs,
+    sdk:files.write
+  ],
+  TextDomain: acme.events,
+  Category: content
+}

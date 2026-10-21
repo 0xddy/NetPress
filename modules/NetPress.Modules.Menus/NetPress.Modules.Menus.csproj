@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Modules.Menus</RootNamespace>
+    <Description>NetPress 内置模块：菜单。</Description>
+  </PropertyGroup>
+
+</Project>

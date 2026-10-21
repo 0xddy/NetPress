@@ -1,0 +1,18 @@
+# 禁用 API 列表（Microsoft.CodeAnalysis.BannedApiAnalyzers，RS0030）。
+# 格式：<文档 ID>;<提示>。方法省略参数列表即禁用全部重载。
+P:System.DateTime.Now;时间一律通过 TimeProvider 获取（GetLocalNow），便于测试
+P:System.DateTime.UtcNow;时间一律通过 TimeProvider 获取（GetUtcNow），便于测试
+P:System.DateTime.Today;时间一律通过 TimeProvider 获取，便于测试
+P:System.DateTimeOffset.Now;时间一律通过 TimeProvider 获取（GetLocalNow），便于测试
+P:System.DateTimeOffset.UtcNow;时间一律通过 TimeProvider 获取（GetUtcNow），便于测试
+M:System.Reflection.Assembly.LoadFrom;插件程序集只能由内核的 AssemblyLoadContext 加载
+M:System.Reflection.Assembly.LoadFile;插件程序集只能由内核的 AssemblyLoadContext 加载
+M:System.Reflection.Assembly.Load(System.Byte[]);插件程序集只能由内核的 AssemblyLoadContext 加载
+M:System.Reflection.Assembly.Load(System.Byte[],System.Byte[]);插件程序集只能由内核的 AssemblyLoadContext 加载
+M:System.Reflection.Assembly.LoadWithPartialName;插件程序集只能由内核的 AssemblyLoadContext 加载
+P:System.Threading.Tasks.Task`1.Result;不要同步阻塞，使用 await
+M:System.Threading.Tasks.Task.Wait;不要同步阻塞，使用 await
+M:System.Threading.Tasks.Task`1.GetAwaiter;不要手动调用 GetAwaiter().GetResult()，使用 await
+M:System.Threading.Tasks.Task.GetAwaiter;不要手动调用 GetAwaiter().GetResult()，使用 await
+M:System.Threading.Tasks.ValueTask`1.GetAwaiter;不要手动调用 GetAwaiter().GetResult()，使用 await
+M:System.Threading.Thread.Sleep;不要阻塞线程，使用 Task.Delay 或 TimeProvider

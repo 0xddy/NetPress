@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Blocks</RootNamespace>
+    <Description>NetPress 区块子系统：区块注册、区块树、服务端渲染管线。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+  </ItemGroup>
+
+</Project>

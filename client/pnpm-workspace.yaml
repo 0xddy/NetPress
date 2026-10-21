@@ -1,0 +1,8 @@
+packages:
+  - editor
+  - editor-sdk
+  - admin-assets
+
+# pnpm 默认不运行依赖的安装脚本；esbuild 需要用它校验平台二进制
+allowBuilds:
+  esbuild: true

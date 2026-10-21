@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Kernel.Tests</RootNamespace>
+    <Description>内核与 SDK 的单元测试与快照测试。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Verify.XunitV3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
+    <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
+  </ItemGroup>
+
+</Project>

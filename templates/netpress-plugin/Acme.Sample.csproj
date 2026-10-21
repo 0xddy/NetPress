@@ -1,0 +1,15 @@
+<Project Sdk="NetPress.Plugin.Sdk/NETPRESS_VERSION">
+
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Description>一个 NetPress 插件。</Description>
+  </PropertyGroup>
+
+  <!--
+    私有依赖直接 PackageReference，各插件互不可见：
+    <ItemGroup>
+      <PackageReference Include="Ical.Net" Version="5.0.0" />
+    </ItemGroup>
+  -->
+
+</Project>

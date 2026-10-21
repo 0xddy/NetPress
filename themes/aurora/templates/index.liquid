@@ -1,0 +1,5 @@
+{% layout 'base' %}
+{% for item in contents %}
+  {% render 'parts/card', item: item %}
+{% endfor %}
+{% paginate %}

@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace NetPress.Data;
+
+/// <summary>数据库提供者：PostgreSQL 与 SQLite 的差异都收敛在实现里，上层按 <see cref="Features"/> 选择做法。</summary>
+public interface IDatabaseProvider
+{
+    /// <summary>提供者名，如 <c>postgresql</c>、<c>sqlite</c>。</summary>
+    string Name { get; }
+
+    /// <summary>能力描述。</summary>
+    IDatabaseFeatures Features { get; }
+
+    /// <summary>配置 EF Core 选项（连接、迁移程序集、提供者特有设置）。</summary>
+    /// <param name="options">选项构建器。</param>
+    /// <param name="connectionString">连接串。</param>
+    void Configure(DbContextOptionsBuilder options, string connectionString);
+}
+
+/// <summary>数据库能力。</summary>
+public interface IDatabaseFeatures
+{
+    /// <summary>是否支持 JSON 包含查询（PostgreSQL jsonb <c>@&gt;</c>）。</summary>
+    bool SupportsJsonContainment { get; }
+
+    /// <summary>是否支持 <c>FOR UPDATE SKIP LOCKED</c>，任务队列据此选择租约实现。</summary>
+    bool SupportsSkipLocked { get; }
+
+    /// <summary>是否支持多个并发写入者；SQLite 为单写者。</summary>
+    bool SupportsConcurrentWriters { get; }
+}

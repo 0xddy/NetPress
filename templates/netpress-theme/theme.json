@@ -1,0 +1,16 @@
+{
+  "$schema": "https://netpress.dev/schemas/theme.v1.json",
+  "id": "my-theme",
+  "name": "My Theme",
+  "version": "0.1.0",
+  "parent": null,
+  "requires": { "netpress": ">=0.1.0" },
+  "menus": { "primary": "主导航" },
+  "settings": {
+    "color": {
+      "palette": [
+        { "slug": "primary", "name": "主色", "value": "#2f5fd0" }
+      ]
+    }
+  }
+}

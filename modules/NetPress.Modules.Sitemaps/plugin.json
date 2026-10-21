@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.sitemaps",
+  "name": "站点地图",
+  "version": "0.0.0",
+  "description": "XML 站点地图与索引。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Modules.Sitemaps.dll",
+  "category": "seo"
+}

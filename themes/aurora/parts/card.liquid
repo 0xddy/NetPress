@@ -1,0 +1,5 @@
+<article class="card">
+  <h2><a href="{{ item.url }}">{{ item.title }}</a></h2>
+  <p class="meta">{{ item.published_at | date: '%Y年%-m月%-d日' }}</p>
+  <p>{{ item.excerpt }}</p>
+</article>

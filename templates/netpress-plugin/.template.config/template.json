@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "NetPress",
+  "classifications": [ "NetPress", "CMS", "Plugin" ],
+  "identity": "NetPress.Plugin.CSharp",
+  "groupIdentity": "NetPress.Plugin",
+  "name": "NetPress 插件",
+  "shortName": "netpress-plugin",
+  "description": "一个空的 NetPress 插件：项目文件、plugin.json 清单、入口类和一个示例钩子。",
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "sourceName": "Acme.Sample",
+  "preferNameDirectory": true,
+  "symbols": {
+    "netpressVersion": {
+      "type": "parameter",
+      "datatype": "string",
+      "description": "NetPress 插件 SDK 的版本。",
+      "defaultValue": "0.1.0-preview.1",
+      "replaces": "NETPRESS_VERSION"
+    },
+    "pluginId": {
+      "type": "parameter",
+      "datatype": "string",
+      "description": "插件 ID（反向域名风格、全小写，如 acme.events）。默认由项目名小写得到。",
+      "defaultValue": ""
+    },
+    "nameLower": {
+      "type": "generated",
+      "generator": "casing",
+      "parameters": {
+        "source": "name",
+        "toLower": true
+      }
+    },
+    "pluginIdValue": {
+      "type": "generated",
+      "generator": "coalesce",
+      "parameters": {
+        "sourceVariableName": "pluginId",
+        "fallbackVariableName": "nameLower"
+      },
+      "replaces": "acme.sample"
+    },
+    "pluginClassName": {
+      "type": "generated",
+      "generator": "regex",
+      "dataType": "string",
+      "parameters": {
+        "source": "name",
+        "steps": [
+          { "regex": "[^A-Za-z0-9_]", "replacement": "" },
+          { "regex": "$", "replacement": "Plugin" }
+        ]
+      },
+      "replaces": "SamplePlugin",
+      "fileRename": "SamplePlugin"
+    }
+  },
+  "primaryOutputs": [
+    { "path": "Acme.Sample.csproj" }
+  ]
+}

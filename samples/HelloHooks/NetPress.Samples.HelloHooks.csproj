@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Samples.HelloHooks</RootNamespace>
+    <Description>NetPress 示例插件：用 Filter 改标题、用 Action 记日志。</Description>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Data</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <NetPressPublicApi>true</NetPressPublicApi>
+    <Description>NetPress 插件数据层 SDK：插件 DbContext 基类、中立列类型辅助方法。只有需要自建表的插件才引用。</Description>
+    <PackageTags>netpress;cms;plugin;sdk;efcore</PackageTags>
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+
+</Project>

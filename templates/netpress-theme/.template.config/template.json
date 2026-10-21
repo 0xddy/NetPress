@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "NetPress",
+  "classifications": [ "NetPress", "CMS", "Theme" ],
+  "identity": "NetPress.Theme",
+  "groupIdentity": "NetPress.Theme",
+  "name": "NetPress 主题",
+  "shortName": "netpress-theme",
+  "description": "一个极简的 NetPress 主题：theme.json、一个布局和一个 index 模板，缺的模板由核心兜底。",
+  "tags": {
+    "language": "Liquid",
+    "type": "project"
+  },
+  "sourceName": "my-theme",
+  "preferNameDirectory": true,
+  "symbols": {
+    "themeName": {
+      "type": "parameter",
+      "datatype": "string",
+      "description": "显示名。",
+      "defaultValue": "My Theme",
+      "replaces": "My Theme"
+    }
+  }
+}
