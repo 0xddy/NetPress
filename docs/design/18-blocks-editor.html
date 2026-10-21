@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>区块与编辑器 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="design/18-blocks-editor.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">二、.NET 方案设计 · 18</p>
+<h1>区块与编辑器</h1>
+<p class="lead">区块是内容和版面的通用单位。保留 WordPress 区块体系的精华（block.json、supports、动态渲染、上下文、样板、区块钩子），换掉它的存储格式：内容存成 JSON 区块树，所有区块都在服务端渲染。另外让只会 C# 的插件作者也能做区块——编辑界面可以由属性 schema 自动生成。</p>
+
+<h2>存储格式：JSON 区块树</h2>
+<pre data-title="contents.body"><code class="json">{
+  "v": 1,
+  "blocks": [
+    { "id": "h1x", "type": "core/heading", "attrs": { "level": 2, "text": "报名须知" } },
+    { "id": "p7k", "type": "core/paragraph", "attrs": { "text": "请提前 &lt;strong&gt;15 分钟&lt;/strong&gt;到场。" } },
+    { "id": "c2m", "type": "core/columns", "attrs": { "align": "wide" }, "children": [
+      { "id": "c2a", "type": "core/column", "children": [
+        { "id": "i9q", "type": "core/image", "attrs": { "media": 42, "size": "large", "alt": "会场" } }
+      ] },
+      { "id": "c2b", "type": "core/column", "children": [
+        { "id": "e3d", "type": "acme/event-card", "attrs": { "event": 1024, "showMap": true } }
+      ] }
+    ] }
+  ]
+}</code></pre>
+<ul>
+  <li>每个区块：<code>id</code>（稳定，用于修订对比、协作、锚点）、<code>type</code>、<code>attrs</code>（按区块的 schema 校验）、<code>children</code>（可选）。</li>
+  <li><strong>行内富文本</strong>用受限的 HTML 字符串（<code>strong</code>、<code>em</code>、<code>a</code>、<code>code</code>、<code>mark</code>、<code>sub</code>/<code>sup</code>……），保存时按区块声明的白名单和用户能力清洗。比起把行内格式也拆成 JSON 标记，这样渲染简单、编辑器库导入导出方便。</li>
+  <li>存在 <code>jsonb</code> 里，可以直接查询：“哪些内容用到了媒体 42”“哪些页面用了 <code>acme/event-card</code>”。</li>
+</ul>
+
+<div class="tbl-wrap"><table>
+  <tr><th></th><th>WordPress（HTML + 注释）</th><th>NetPress（JSON 树）</th></tr>
+  <tr><td>改区块的 HTML 结构</td><td>已存内容不变，要写 deprecations 迁移</td><td>改渲染器即全站生效，内容不用动</td></tr>
+  <tr><td>编辑器打开旧内容</td><td>可能“区块校验失败”</td><td>只校验属性 schema，属性有版本迁移函数</td></tr>
+  <tr><td>结构化查询</td><td>全文搜 HTML</td><td>JSON 路径查询</td></tr>
+  <tr><td>不认识区块的消费者</td><td>能看到 HTML</td><td>需要渲染——通过 API 拿渲染后的 HTML，或用缓存的渲染结果</td></tr>
+  <tr><td>渲染成本</td><td>静态区块零成本</td><td>每个区块都要渲染——用区块级缓存抵消</td></tr>
+</table></div>
+
+<h2>区块定义</h2>
+<pre data-title="blocks/event-card/block.json"><code class="json">{
+  "$schema": "https://netpress.dev/schemas/block.v1.json",
+  "name": "acme/event-card",
+  "title": "活动卡片",
+  "category": "widgets",
+  "icon": "calendar",
+  "version": 2,
+  "attributes": {
+    "event":   { "type": "ref", "to": "content:event", "title": "活动" },
+    "showMap": { "type": "boolean", "default": false, "title": "显示地图" }
+  },
+  "supports": {
+    "align": [ "wide", "full" ],
+    "color": { "background": true, "text": true },
+    "spacing": { "padding": true, "margin": [ "top", "bottom" ] },
+    "anchor": true
+  },
+  "usesContext": [ "contentId" ],
+  "parent": null,
+  "allowedChildren": [],
+  "cache": { "vary": [ "attrs" ], "tags": [ "content:{attrs.event}" ] },
+  "render": "render.liquid",
+  "editor": null,
+  "style": "wwwroot/event-card.css",
+  "viewModule": null
+}</code></pre>
+<ul>
+  <li><strong>attributes</strong>：JSON Schema 子集 + CMS 专用类型（<code>ref</code>、<code>media</code>、<code>richtext</code>、<code>color</code>）。服务端用它校验，编辑器用它生成控件。</li>
+  <li><strong>supports</strong>：与 WordPress 同样的思路——声明通用能力，核心自动生成编辑控件，并在渲染时自动包上 class 和 style（颜色走主题令牌）。</li>
+  <li><strong>version + 迁移</strong>：属性结构变了就升版本，提供一个 <code>Migrate(JsonObject attrs, int fromVersion)</code> 函数，读取时自动升级。</li>
+  <li><strong>cache</strong>：声明区块输出按什么变化、带什么失效标签。</li>
+  <li><strong>editor</strong>：为空时编辑界面自动生成；需要所见即所得的复杂交互时，指向一个 JS 模块。</li>
+</ul>
+
+<h2>服务端渲染</h2>
+<p>两种渲染方式，二选一（15 篇的示例选了 C# 渲染器，所以那份清单里没有 <code>render</code>）：</p>
+<pre data-title="方式一：Liquid 模板（blocks/event-card/render.liquid，与 block.json 同目录）"><code class="liquid">{% assign e = attrs.event | load %}
+&lt;div {{ block.wrapper_attributes }}&gt;
+  &lt;h3&gt;&lt;a href="{{ e.url }}"&gt;{{ e.title }}&lt;/a&gt;&lt;/h3&gt;
+  &lt;p&gt;{{ e.fields.starts_at | date: '%-m月%-d日 %H:%M' }} · {{ e.fields.venue }}&lt;/p&gt;
+  {% if attrs.showMap %}{% render 'parts/map', place: e.fields.venue %}{% endif %}
+&lt;/div&gt;</code></pre>
+<pre data-title="方式二：C# 渲染器"><code class="cs">public sealed record EventCardAttrs(ContentLink? Event, bool ShowMap);
+
+public sealed class EventCardBlock(IContentStore contents) : BlockRenderer&lt;EventCardAttrs&gt;
+{
+    public override async ValueTask RenderAsync(BlockRenderContext&lt;EventCardAttrs&gt; ctx)
+    {
+        if (ctx.Attrs.Event is not { } link)
+            return;                                              // 未选择活动：前台什么都不输出
+        var e = await contents.GetViewAsync(link, ctx.CancellationToken);
+        ctx.AddCacheTag($"content:{link.Id}");
+        await ctx.RenderTemplateAsync("blocks/event-card", new { e, ctx.Attrs.ShowMap });
+    }
+}</code></pre>
+<p>主题可以用 <code>themes/{id}/blocks/acme/event-card.liquid</code> 覆盖任何区块的渲染模板（同样走模板层叠）。</p>
+
+<h3>渲染管线</h3>
+<div class="vflow">
+  <div class="st"><span class="hook">—</span><b>解析</b>：JSON → 区块树；未知类型交给 <code>Blocks.Unknown</code>（默认前台不输出、后台显示占位）</div>
+  <div class="st"><span class="hook">Blocks.Attributes（Filter）</span><b>属性</b>：按 schema 填默认值、执行版本迁移；插件可改属性</div>
+  <div class="st"><span class="hook">—</span><b>上下文</b>：父区块提供的上下文（如查询循环的 <code>contentId</code>）下传</div>
+  <div class="st"><span class="hook">Blocks.Takeover（接管）</span><b>缓存 / 接管</b>：命中区块缓存直接输出；或由插件接管整个区块的输出</div>
+  <div class="st"><span class="hook">—</span><b>渲染</b>：Liquid 模板或 C# 渲染器；子区块递归渲染后作为 <code>children</code> 交给父区块</div>
+  <div class="st"><span class="hook">Blocks.Rendered（Filter）</span><b>包装与过滤</b>：按 supports 加 class / style；插件可改输出 HTML</div>
+  <div class="st"><span class="hook">—</span><b>资源</b>：该区块的样式和前台模块进入资源队列</div>
+</div>
+
+<h2>区块体系的其他部件</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>部件</th><th>说明</th></tr>
+  <tr><td>上下文</td><td><code>providesContext</code> / <code>usesContext</code>，查询循环 → 文章标题、文章日期等区块</td></tr>
+  <tr><td>变体</td><td>同一区块的预设属性组合，插入器里显示为独立条目</td></tr>
+  <tr><td>样式</td><td>可选外观（附加 class），主题和插件都能注册</td></tr>
+  <tr><td>样板</td><td>预制区块树（JSON），按分类出现在插入器里</td></tr>
+  <tr><td>同步样板</td><td>一个 <code>core/pattern-ref</code> 区块引用一份共享区块树，改一处处处更新</td></tr>
+  <tr><td>区块钩子</td><td>插件声明“在 <code>core/content-body</code> 之后自动插入 <code>acme/share</code>”，渲染时插入，编辑器里可见可移除</td></tr>
+  <tr><td>绑定</td><td>区块属性绑定到数据源：<code>"bindings": { "text": { "source": "field", "key": "venue" } }</code>；数据源也是注册表</td></tr>
+  <tr><td>锁定与约束</td><td>模板锁定、允许的子区块、父级限制</td></tr>
+  <tr><td>前台交互</td><td><code>viewModule</code>：区块在前台需要的 ES 模块，只在区块出现时加载</td></tr>
+</table></div>
+
+<h2>编辑器架构</h2>
+<div class="layers">
+  <div class="ly"><div class="n">宿主页面</div><div class="d">Blazor 后台的内容编辑页；字段面板、发布面板、分类选择是 Blazor 组件，正文区域挂载编辑器自定义元素 <code>&lt;np-block-editor&gt;</code></div></div>
+  <div class="ly hl"><div class="n">编辑器应用</div><div class="d">TypeScript + React：画布、插入器、列表视图、工具栏、检查器、撤销重做、键盘操作、粘贴转换</div></div>
+  <div class="ly"><div class="n">富文本内核</div><div class="d">段落、标题、列表等文本区块内部的行内编辑（TipTap / ProseMirror 或 Lexical，待定）</div></div>
+  <div class="ly"><div class="n">区块注册表（前端）</div><div class="d">启动时请求 <code>/api/v1/blocks</code> 拿到所有区块定义；有 <code>editor</code> 模块的按需动态导入</div></div>
+  <div class="ly"><div class="n">数据</div><div class="d">REST：加载 / 保存内容、自动保存、媒体库、区块预览渲染；SignalR：编辑锁、他人编辑提醒</div></div>
+</div>
+
+<h3>自动生成的区块编辑界面</h3>
+<p>这是降低插件门槛的关键。区块没有提供 JS 编辑模块时：</p>
+<ul>
+  <li>画布里显示<strong>服务端渲染的预览</strong>（<code>POST /api/v1/blocks/render</code>，带防抖）；</li>
+  <li>侧边检查器按属性 schema 生成表单：<code>ref</code> → 内容搜索选择器，<code>media</code> → 媒体库，<code>boolean</code> → 开关，<code>enum</code> → 下拉，<code>color</code> → 主题调色板；</li>
+  <li>supports 声明的颜色、间距、对齐控件照常出现。</li>
+</ul>
+<p>这样 <code>acme/event-card</code> 这类“配置 + 展示”型区块（实际中占大多数）完全不用写 JS。WordPress 的 <code>ServerSideRender</code> 是同一思路，但仍要写一点 JS 去接线；NetPress 把这一步也省掉。</p>
+
+<h3>JS 编辑模块</h3>
+<pre data-title="插件的编辑器模块（editor/event-card.tsx）"><code class="ts">import { defineBlockEditor, InspectorPanel, ContentPicker } from "@netpress/editor-sdk";
+
+export default defineBlockEditor&lt;{ event?: { id: number }; showMap: boolean }&gt;({
+  edit({ attrs, setAttrs, preview }) {
+    return (
+      &lt;&gt;
+        &lt;InspectorPanel title="活动"&gt;
+          &lt;ContentPicker type="event" value={attrs.event} onChange={(event) =&gt; setAttrs({ event })} /&gt;
+        &lt;/InspectorPanel&gt;
+        {preview()}{/* 仍可复用服务端预览，只定制部分交互 */}
+      &lt;/&gt;
+    );
+  },
+});</code></pre>
+<ul>
+  <li><code>@netpress/editor-sdk</code> 提供类型、组件和 Vite 预设；React 等共享依赖通过 import map 由宿主提供，插件包里不重复打包。</li>
+  <li>编辑器的扩展点：区块编辑模块、侧栏面板插槽、工具栏插槽、文档设置面板、粘贴转换器、<code>@netpress/hooks</code> 过滤器（与服务端钩子同名约定）。</li>
+</ul>
+
+<h2>编辑内核选型</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>方案</th><th>优点</th><th>缺点</th></tr>
+  <tr><td><strong>自研外壳 + TipTap/ProseMirror</strong></td><td>格式、交互、许可证完全自主；ProseMirror 成熟、可扩展，协作有成熟方案（Yjs）</td><td>区块外壳（选择、拖拽、嵌套、撤销）工作量大</td></tr>
+  <tr><td>自研外壳 + Lexical</td><td>轻、性能好、Meta 维护</td><td>生态比 ProseMirror 小</td></tr>
+  <tr><td>嵌入 Gutenberg</td><td>最成熟的区块编辑体验，有脱离 WordPress 使用的先例</td><td>GPL；内部假设 WordPress 的数据形状和 REST；存储格式会被它带回 HTML + 注释；体量大、难以深度定制</td></tr>
+</table></div>
+<p><strong>建议</strong>：自研外壳 + TipTap/ProseMirror。阶段 0 用两周做原型（嵌套列、拖拽、撤销、行内格式、自动生成的检查器），用实际工作量数据定案。见 <a href="../plan/31-decisions.html">31</a>。</p>
+
+<h2>分期</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>期</th><th>范围</th></tr>
+  <tr><td>第一期</td><td>核心区块：段落、标题、列表、引用、图片、图集、视频、嵌入、代码、表格、分隔线、按钮、列、分组、HTML、Markdown；自动生成的检查器；插入器；列表视图；自动保存；修订对比；预览</td></tr>
+  <tr><td>第二期</td><td>样板与同步样板、区块钩子、绑定、查询循环、区域（侧栏 / 页脚）可视化编辑</td></tr>
+  <tr><td>第三期</td><td>站点编辑器（区块模板）、全局样式可视化编辑</td></tr>
+  <tr><td>远期</td><td>多人实时协作。吸取 WordPress 7.0 的教训：协作同步数据从一开始就放在专用表 / 专用通道（SignalR + Yjs 更新流），不借用内容表或字段存储</td></tr>
+</table></div>
+
+</article></main>
+</body>
+</html>

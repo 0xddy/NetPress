@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据与内容模型 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="wordpress/02-content-model.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">一、WordPress 拆解 · 02</p>
+<h1>数据与内容模型</h1>
+<p class="lead">WordPress 用十来张通用表装下了几乎所有东西：文章、页面、附件、菜单项、模板、全局样式都是一行 post；任何附加数据都塞进 meta 表的键值对。插件不用建表、不用迁移就能存数据——这是它自由度的一大来源，也是它在大数据量下变慢的根源。</p>
+
+<h2>核心表</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>表</th><th>装什么</th><th>要点</th></tr>
+  <tr><td><code>wp_posts</code></td><td>所有“内容类”对象</td><td>用 <code>post_type</code> 区分；有父子（<code>post_parent</code>）、排序（<code>menu_order</code>）、状态、作者、两套日期（本地 + GMT）</td></tr>
+  <tr><td><code>wp_postmeta</code></td><td>文章的任意附加数据</td><td>EAV：<code>meta_id, post_id, meta_key, meta_value(longtext)</code>；值常是 PHP 序列化数组</td></tr>
+  <tr><td><code>wp_terms</code> / <code>wp_term_taxonomy</code> / <code>wp_term_relationships</code> / <code>wp_termmeta</code></td><td>分类法与术语</td><td>术语本身、它属于哪个分类法（含父级与计数）、与对象的多对多关系、术语元数据</td></tr>
+  <tr><td><code>wp_users</code> / <code>wp_usermeta</code></td><td>用户</td><td>角色和能力以序列化数组存在 usermeta 的 <code>wp_capabilities</code> 里</td></tr>
+  <tr><td><code>wp_comments</code> / <code>wp_commentmeta</code></td><td>评论</td><td>用 <code>comment_type</code> 区分，也被插件借去存别的（如 WooCommerce 的订单备注）</td></tr>
+  <tr><td><code>wp_options</code></td><td>站点设置、插件设置、瞬态缓存、Cron 队列、角色定义</td><td>键值对 + <code>autoload</code> 标记；autoload 的选项每个请求一次性全读进内存</td></tr>
+  <tr><td><code>wp_links</code></td><td>旧的“链接管理器”</td><td>3.5 起默认隐藏，历史遗留</td></tr>
+</table></div>
+<p>多站点再加 <code>wp_blogs</code>、<code>wp_site</code>、<code>wp_sitemeta</code>、<code>wp_signups</code> 等网络表，每个子站有自己的一套 <code>wp_2_posts</code>、<code>wp_2_options</code>……用户表全网共享。</p>
+
+<h2>万物皆 post</h2>
+<p><code>wp_posts</code> 一张表承载了核心的大部分内容对象，靠 <code>post_type</code> 区分：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>post_type</th><th>用途</th></tr>
+  <tr><td><code>post</code> / <code>page</code></td><td>文章、页面</td></tr>
+  <tr><td><code>attachment</code></td><td>媒体文件（文件信息在 meta 的 <code>_wp_attached_file</code>、<code>_wp_attachment_metadata</code>）</td></tr>
+  <tr><td><code>revision</code></td><td>修订与自动保存，<code>post_parent</code> 指向原文</td></tr>
+  <tr><td><code>nav_menu_item</code></td><td>菜单项，目标对象与链接都在 meta 里</td></tr>
+  <tr><td><code>wp_block</code></td><td>同步样板（可复用区块）</td></tr>
+  <tr><td><code>wp_template</code> / <code>wp_template_part</code></td><td>站点编辑器里改过的模板与模板片段</td></tr>
+  <tr><td><code>wp_global_styles</code> / <code>wp_navigation</code> / <code>wp_font_family</code> / <code>wp_font_face</code></td><td>用户的全局样式、导航、字体库</td></tr>
+  <tr><td><code>custom_css</code> / <code>customize_changeset</code> / <code>oembed_cache</code> / <code>user_request</code></td><td>自定义 CSS、自定义器草稿、嵌入缓存、隐私请求</td></tr>
+</table></div>
+<p>好处：所有这些对象天然拥有状态、作者、修订、REST 端点、权限检查、钩子。坏处：一张表承担太多职责，通用列（如 <code>to_ping</code>、<code>pinged</code>、<code>post_content_filtered</code>、<code>guid</code>）对大多数类型毫无意义。</p>
+
+<h2>文章类型与状态</h2>
+<p>插件用 <code>register_post_type()</code> 在 <code>init</code> 时注册自定义类型，注册信息只在内存里，不落库。主要参数：</p>
+<pre data-title="register_post_type 示例"><code class="php">register_post_type( 'event', [
+    'label'         =&gt; '活动',
+    'public'        =&gt; true,            // 前台可见、可查询
+    'show_in_rest'  =&gt; true,            // 暴露 REST，区块编辑器需要它
+    'has_archive'   =&gt; 'events',        // /events/ 归档页
+    'rewrite'       =&gt; [ 'slug' =&gt; 'event' ],
+    'supports'      =&gt; [ 'title', 'editor', 'thumbnail', 'excerpt', 'revisions', 'custom-fields' ],
+    'taxonomies'    =&gt; [ 'event_category' ],
+    'capability_type' =&gt; 'post',       // 复用 post 的能力，或给自己的一套
+    'map_meta_cap'  =&gt; true,
+    'template'      =&gt; [ [ 'core/paragraph' ] ],   // 新建时的初始区块
+] );</code></pre>
+<ul>
+  <li><strong>supports</strong> 决定编辑界面有哪些部件，也是其他功能（修订、评论、缩略图）是否启用的开关。</li>
+  <li><strong>状态</strong>：<code>publish</code>、<code>future</code>（定时）、<code>draft</code>、<code>pending</code>、<code>private</code>、<code>trash</code>、<code>auto-draft</code>、<code>inherit</code>（修订和附件随父）。可用 <code>register_post_status()</code> 加自定义状态，但后台 UI 对自定义状态支持很弱。</li>
+  <li><strong>状态迁移</strong>触发 <code>transition_post_status</code> 和 <code>{new}_{post_type}</code> 等钩子，是“发布时做点什么”的标准挂点。</li>
+</ul>
+
+<h2>分类法</h2>
+<ul>
+  <li><code>register_taxonomy()</code> 定义分类法，可分层（像“分类”）或扁平（像“标签”），可挂到多个文章类型上。</li>
+  <li>核心自带：<code>category</code>、<code>post_tag</code>、<code>post_format</code>、<code>nav_menu</code>（菜单本身是术语）、<code>wp_theme</code>、<code>wp_template_part_area</code>、<code>wp_pattern_category</code>。可见分类法也被核心当作“给对象打标签”的通用机制。</li>
+  <li>术语和分类法关系分两张表，是历史设计（4.2 之前同一术语可跨分类法共享），现在多半只增加了 JOIN。</li>
+</ul>
+
+<h2>元数据：自由的代价</h2>
+<p>任何插件都可以 <code>update_post_meta( $id, 'price', 99 )</code>，不需要建表。ACF、Pods、WooCommerce 早期全部建立在这个机制上。代价：</p>
+<ul>
+  <li><strong>查询慢</strong>：<code>meta_query</code> 每个条件一次自连接 <code>wp_postmeta</code>，值是 <code>longtext</code>，按数值或日期比较要 <code>CAST</code>，用不上索引。</li>
+  <li><strong>没有类型</strong>：存进去是字符串或 PHP 序列化串，读出来要自己转；序列化数据被别的语言读不了，搬域名时连带长度字段一起坏。</li>
+  <li><strong>没有结构</strong>：<code>register_meta()</code> 可以声明类型和 schema（主要为了 REST），但不是强制的，绝大多数插件不声明。</li>
+  <li><strong>证据</strong>：WooCommerce 订单量一大，postmeta 就扛不住，最终做了 HPOS（高性能订单存储），把订单迁到专用表，8.2 起成为默认。</li>
+</ul>
+<div class="callout key">
+  <div class="ct">取长补短</div>
+  <p>“插件不用建表就能存结构化数据”这个体验要保留；存储方式要换：字段要有类型和 schema，存成 JSON 文档，要查询的字段单独建索引。见 <a href="../design/17-content-data.html">17 · 内容模型与数据层</a>。</p>
+</div>
+
+<h2>选项与设置</h2>
+<ul>
+  <li><code>get_option</code> / <code>update_option</code>：全站键值对，值可以是数组（序列化存）。</li>
+  <li><code>autoload=yes</code> 的选项启动时一次全读进内存。插件滥用 autoload 是常见的性能问题，6.6 起核心会对超大的 autoload 选项告警并默认不自动加载。</li>
+  <li><strong>设置 API</strong>（<code>register_setting</code> + <code>add_settings_section</code> + <code>add_settings_field</code>）把“一个设置项”与“后台表单字段”绑在一起，带校验回调。</li>
+  <li>选项钩子很细：<code>pre_option_{name}</code>（短路读取）、<code>option_{name}</code>（改读出值）、<code>pre_update_option_{name}</code>、<code>update_option_{name}</code>。</li>
+</ul>
+
+<h2>查询层</h2>
+<p><code>WP_Query</code> 是一个参数驱动的查询构造器，前台主查询、后台列表、区块“查询循环”都用它。</p>
+<pre data-title="WP_Query 参数示例"><code class="php">new WP_Query( [
+    'post_type'      =&gt; 'event',
+    'posts_per_page' =&gt; 10,
+    'tax_query'      =&gt; [ [ 'taxonomy' =&gt; 'event_category', 'field' =&gt; 'slug', 'terms' =&gt; 'meetup' ] ],
+    'meta_query'     =&gt; [ [ 'key' =&gt; 'starts_at', 'value' =&gt; date( 'Y-m-d' ), 'compare' =&gt; '&gt;=', 'type' =&gt; 'DATE' ] ],
+    'orderby'        =&gt; 'meta_value',
+    'meta_key'       =&gt; 'starts_at',
+    'order'          =&gt; 'ASC',
+] );</code></pre>
+<ul>
+  <li>两层扩展：<code>pre_get_posts</code> 改“查询意图”（参数），<code>posts_where</code> / <code>posts_join</code> / <code>posts_orderby</code> / <code>posts_clauses</code> 改“生成的 SQL 字符串”。后者非常强大，也非常脆弱。</li>
+  <li>同族查询类：<code>WP_Term_Query</code>、<code>WP_User_Query</code>、<code>WP_Comment_Query</code>、<code>WP_Meta_Query</code>、<code>WP_Date_Query</code>、<code>WP_Tax_Query</code>。</li>
+  <li>查询后会批量预热 meta 和术语缓存（<code>update_post_caches</code>），避免 N+1；6.1 起查询结果本身也进对象缓存。</li>
+</ul>
+
+<h2>小结</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>设计</th><th>长处</th><th>短处</th></tr>
+  <tr><td>万物皆 post</td><td>新对象自动拥有状态、修订、权限、REST、钩子</td><td>一张表承担太多，通用列大量浪费</td></tr>
+  <tr><td>EAV 元数据</td><td>插件零迁移即可存数据</td><td>无类型、难查询、大数据量下慢</td></tr>
+  <tr><td>注册即用（类型、分类法不落库）</td><td>代码即配置，部署简单</td><td>停用插件后数据成为孤儿，后台看不到</td></tr>
+  <tr><td>参数式查询 + SQL 片段过滤器</td><td>任何查询都能被插件改</td><td>直接拼 SQL 字符串，容易互相破坏，无法换数据库</td></tr>
+  <tr><td>序列化 PHP 存储</td><td>存数组方便</td><td>跨语言不可读，改域名易坏</td></tr>
+</table></div>
+
+</article></main>
+</body>
+</html>

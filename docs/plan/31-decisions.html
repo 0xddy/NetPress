@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>决策记录与待定项 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/31-decisions.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 31</p>
+<h1>决策记录与待定项</h1>
+<p class="lead">已经有明确方向的决策写成 ADR（架构决策记录），状态为“建议采纳”，你确认后改为“已采纳”。还需要你拍板或需要原型数据才能定的，列在待定项里，每项给出选项和建议。最后是风险清单。</p>
+
+<h2>建议采纳的决策</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>编号</th><th>决策</th><th>理由</th><th>详见</th></tr>
+  <tr><td>ADR-001</td><td>运行时 .NET 10 LTS；宿主不用 Native AOT</td><td>当前 LTS；AOT 与运行期加载插件冲突</td><td><a href="../design/11-tech-stack.html">11</a></td></tr>
+  <tr><td>ADR-002</td><td>宿主 + Shell 两层结构；插件或带程序集的主题变化时重建 Shell 并原子切换</td><td>常驻进程里实现“启停即生效”且不重启</td><td><a href="../design/13-kernel.html">13</a></td></tr>
+  <tr><td>ADR-003</td><td>类型化钩子（Action、同步 / 异步 Filter、接管），只在 Shell 构建期注册，之后冻结</td><td>类型安全、无锁调度、确定顺序、干净撤销</td><td><a href="../design/14-hooks.html">14</a></td></tr>
+  <tr><td>ADR-004</td><td>插件 = nupkg + <code>plugin.json</code>，每个插件独立 <code>AssemblyLoadContext</code>，共享程序集白名单</td><td>私有依赖隔离；复用 NuGet 的版本与分发</td><td><a href="../design/15-plugins.html">15</a></td></tr>
+  <tr><td>ADR-005</td><td>核心功能以内置模块实现，只能使用公开 SDK</td><td>保证 SDK 的能力上限等于核心</td><td><a href="../design/10-principles.html">10</a></td></tr>
+  <tr><td>ADR-006</td><td>前台模板用 Liquid（Fluid）；主题程序集只能做呈现相关注册</td><td>沙箱、可在线编辑；杜绝主题绑架功能</td><td><a href="../design/16-themes.html">16</a></td></tr>
+  <tr><td>ADR-007</td><td>EF Core 10；PostgreSQL 为主、SQLite 为辅；字段存 JSON + 可查询字段索引表；所有表预留 <code>site_id</code></td><td>兼顾易部署与可扩展；避免 EAV 性能墙</td><td><a href="../design/17-content-data.html">17</a></td></tr>
+  <tr><td>ADR-008</td><td>区块内容存 JSON 树，全部服务端渲染</td><td>改标记即全站生效；可查询；无校验失败问题</td><td><a href="../design/18-blocks-editor.html">18</a></td></tr>
+  <tr><td>ADR-009</td><td>后台用 Blazor（静态 SSR + 交互式服务端），声明式界面优先</td><td>插件携带后台组件；大多数插件零 UI 代码</td><td><a href="../design/19-admin-api.html">19</a></td></tr>
+  <tr><td>ADR-010</td><td>自研数据库任务队列（租约、重试、Cron），接口可替换</td><td>插件归属、Shell 生命周期、SQLite 单机可用</td><td><a href="../design/20-crosscutting.html">20</a></td></tr>
+  <tr><td>ADR-011</td><td>图像处理用 NetVips</td><td>性能与许可</td><td><a href="../design/11-tech-stack.html">11</a></td></tr>
+  <tr><td>ADR-012</td><td>不兼容 WordPress 的插件、主题、API，不做 WordPress 数据迁移</td><td>以 WordPress 为参照取长补短，不背兼容包袱</td><td><a href="../index.html">总览</a></td></tr>
+</table></div>
+
+<h2>待定项</h2>
+<p>标“你定”的是产品层面的选择；标“原型定”的在阶段 0 用数据决定。</p>
+
+<h3 data-toc="1">D1 · 项目名称与许可证（你定）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>选项</th><th>影响</th></tr>
+  <tr><td><strong>Apache-2.0</strong>（建议）</td><td>宽松、含专利授权；允许商业插件和商业主题，有利于生态；不能嵌入 Gutenberg</td></tr>
+  <tr><td>MIT</td><td>最宽松，与 Apache-2.0 类似，无专利条款</td></tr>
+  <tr><td>GPL-3.0 / AGPL-3.0</td><td>与 WordPress 同类的 copyleft；可以嵌入 Gutenberg；商业闭源插件的法律地位会有争议</td></tr>
+</table></div>
+<p>名称：NetPress 是占位名，正式名称需要检索商标和包名占用。</p>
+
+<h3 data-toc="1">D2 · 编辑内核（原型定）</h3>
+<p>选项：自研外壳 + TipTap / ProseMirror（建议）｜自研外壳 + Lexical｜嵌入 Gutenberg（需 D1 选 GPL）。由原型 S4 的工作量数据决定。</p>
+
+<h3 data-toc="1">D3 · 后台组件库（原型定）</h3>
+<p>选项：MudBlazor｜Fluent UI Blazor｜自研薄组件层。由原型 S5 决定。倾向于“现成组件库 + 自己的设计令牌”，后台视觉统一由令牌控制。</p>
+
+<h3 data-toc="1">D4 · 是否支持 MySQL（你定）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>选项</th><th>影响</th></tr>
+  <tr><td><strong>v1 不支持，留接口</strong>（建议）</td><td>少一套迁移和测试矩阵；EF Core 的 MySQL 提供者跟进新版本通常滞后</td></tr>
+  <tr><td>v1 支持</td><td>覆盖国内虚拟主机、宝塔等面板环境的常见配置；测试和维护成本增加约三分之一</td></tr>
+</table></div>
+
+<h3 data-toc="1">D5 · 多站点做到什么程度（你定）</h3>
+<p>建议：v1 单站点，但数据表、站点解析中间件、Shell 管理器按多站点设计（已含在 ADR-002、ADR-007）；多站点功能在阶段 9 之后按需求开放。若你的目标场景是“一个实例托管很多站点”（SaaS），应提前到阶段 6 之后。</p>
+
+<h3 data-toc="1">D6 · 插件自建表的迁移写法（原型定）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>选项</th><th>影响</th></tr>
+  <tr><td><strong>EF 迁移，一套，使用中立列类型辅助方法，测试工具双库验证</strong>（建议）</td><td>插件作者只学 EF；需要 SDK 提供辅助方法和测试工具</td></tr>
+  <tr><td>EF 迁移，按数据库各一套</td><td>最“标准”，但插件作者负担翻倍</td></tr>
+  <tr><td>FluentMigrator</td><td>天然跨库；插件作者要多学一个工具，与核心的 EF 迁移是两套体系</td></tr>
+</table></div>
+
+<h3 data-toc="1">D7 · 后台运行期安装插件默认开还是关（你定）</h3>
+<p>建议：<strong>默认开</strong>（这是 WordPress 式自由度的核心体验），并默认只允许签名包；提供 <code>AllowRuntimeInstall=false</code> 的不可变部署模式给企业和容器环境。</p>
+
+<h3 data-toc="1">D8 · 插件源的形态（你定）</h3>
+<p>选项：官方公共源 + 可添加私有源（建议，阶段 8 上线）｜只支持私有源｜暂不做源，只支持上传安装。官方源意味着审核、签名、运营成本。</p>
+
+<h3 data-toc="1">D9 · 首要目标场景（你定）</h3>
+<p>同样是“WordPress 式 CMS”，不同场景决定后续功能的先后：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>场景</th><th>会提前的功能</th></tr>
+  <tr><td>个人博客 / 内容站</td><td>默认主题打磨、评论、Feed、SEO、一键部署</td></tr>
+  <tr><td>企业官网</td><td>内容多语言、表单、审批工作流、站点编辑器</td></tr>
+  <tr><td>内容平台 / 社区</td><td>会员、多作者工作流、搜索、性能与横向扩展</td></tr>
+  <tr><td>无头 CMS</td><td>API 完整度、预览、Webhook、GraphQL</td></tr>
+  <tr><td>SaaS（一实例多站点）</td><td>多站点、配额、计费钩子</td></tr>
+</table></div>
+
+<h3 data-toc="1">D10 · 中文搜索的默认方案（建议即可）</h3>
+<p>建议：内置搜索在应用侧分词，开箱可用；推荐有搜索需求的站点装 Meilisearch 插件。</p>
+
+<h3 data-toc="1">D11 · 是否提供 Razor 作为第二模板引擎（建议即可）</h3>
+<p>建议：核心不提供，保留 <code>ITemplateEngine</code> 接口，需要时由插件实现。避免主题生态分裂成两种写法。</p>
+
+<h2>风险</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>风险</th><th>影响</th><th>应对</th></tr>
+  <tr><td>区块编辑器工作量失控</td><td>里程碑 C 延期</td><td>阶段 0 原型估算；严格分期；自动生成检查器降低每个区块的成本</td></tr>
+  <tr><td>插件程序集卸不掉</td><td>反复升级、停用后内存增长；带 Blazor 组件的插件基本不可能卸载</td><td>不以“能卸载”为前提设计：分析器限制静态状态、缓存放进 Shell 只是减少泄漏；泄漏检测 + “建议重启”提示；容器环境滚动重启</td></tr>
+  <tr><td>Blazor 服务端连接体验</td><td>弱网下后台卡顿或断线</td><td>默认静态渲染，只在需要交互处用交互式组件；断线重连体验专项打磨</td></tr>
+  <tr><td>双数据库维护成本</td><td>功能开发变慢</td><td>同一组测试跑两库；差异收敛到提供者程序集与能力接口</td></tr>
+  <tr><td>SDK 早期频繁变化</td><td>插件作者流失</td><td>1.0 之前明确标注预览；1.0 后包验证保证 1.x 不破坏</td></tr>
+  <tr><td><strong>生态冷启动</strong></td><td>WordPress 的价值一半在生态；没有插件和主题就没有用户</td><td>内置模块覆盖常见需求；极致的开发体验（模板、测试工具、零 JS 区块、声明式后台）；完整的中文文档和示例</td></tr>
+  <tr><td>范围蔓延</td><td>迟迟不能发布</td><td>三个里程碑各自可发布；新需求先进待定项，不直接进当前阶段</td></tr>
+</table></div>
+
+<h2>下一步</h2>
+<ol>
+  <li>你确认 ADR-001 到 ADR-012，回答 D1、D4、D5、D7、D8、D9（D10、D11 无异议就按建议执行）；</li>
+  <li>进入阶段 0，做五个原型，用结果关闭 D2、D3、D6；</li>
+  <li>原型结论写回本文档，进入阶段 1 搭建项目基座。</li>
+</ol>
+
+</article></main>
+</body>
+</html>

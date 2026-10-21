@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>总体架构与请求生命周期 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="wordpress/01-architecture.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">一、WordPress 拆解 · 01</p>
+<h1>总体架构与请求生命周期</h1>
+<p class="lead">WordPress 的核心是一个“每次请求都从头启动一遍”的 PHP 程序：加载配置、连数据库、include 所有启用的插件和当前主题，再根据 URL 查出内容、挑一个模板、输出 HTML。理解这条启动链，就理解了插件和主题在什么时候、以什么方式介入。</p>
+
+<h2>代码组织</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>位置</th><th>内容</th><th>谁能改</th></tr>
+  <tr><td><code>wp-config.php</code></td><td>数据库连接、密钥盐、表前缀、调试开关、常量（如 <code>DISALLOW_FILE_EDIT</code>）</td><td>站长</td></tr>
+  <tr><td><code>wp-load.php</code> / <code>wp-settings.php</code></td><td>启动入口与启动序列：常量 → 数据库 → 缓存 → 核心文件 → 插件 → 主题 → <code>init</code></td><td>核心</td></tr>
+  <tr><td><code>wp-includes/</code></td><td>核心库：查询（<code>WP_Query</code>）、钩子（<code>WP_Hook</code>）、重写（<code>WP_Rewrite</code>）、REST、区块、模板标签、格式化、HTTP、i18n……以过程式函数为主，辅以类</td><td>核心</td></tr>
+  <tr><td><code>wp-admin/</code></td><td>后台：菜单、列表、编辑页、设置页、安装与升级</td><td>核心</td></tr>
+  <tr><td><code>wp-content/plugins/</code></td><td>普通插件（可在后台启停）</td><td>插件作者</td></tr>
+  <tr><td><code>wp-content/mu-plugins/</code></td><td>必用插件：目录里的 PHP 文件总是加载，后台不能停用</td><td>站长 / 托管商</td></tr>
+  <tr><td><code>wp-content/themes/</code></td><td>主题</td><td>主题作者</td></tr>
+  <tr><td><code>wp-content/*.php</code></td><td>drop-in：<code>object-cache.php</code>、<code>advanced-cache.php</code>、<code>db.php</code> 等，整块替换核心子系统</td><td>站长 / 托管商</td></tr>
+  <tr><td><code>wp-content/uploads/</code></td><td>上传的媒体，按 年/月 分目录</td><td>运行时写入</td></tr>
+  <tr><td><code>wp-content/languages/</code></td><td>核心、插件、主题的翻译包</td><td>自动下载</td></tr>
+</table></div>
+<p>运行时状态大多挂在全局变量上：<code>$wpdb</code>（数据库）、<code>$wp_query</code>（主查询）、<code>$wp</code>（请求解析）、<code>$wp_rewrite</code>（重写规则）、<code>$wp_filter</code>（钩子表）、<code>$post</code>（循环里的当前文章）。插件和主题直接读写这些全局变量，这既是灵活性的来源，也是混乱的来源。</p>
+
+<h2>模块全景</h2>
+<p>按职责把 WordPress 的功能分成六组。后面各篇会逐一展开，带 <span class="tag">→</span> 的是独立成篇的。</p>
+<div class="layers">
+  <div class="ly hl"><div class="n">扩展机制</div><div class="d">钩子（Action / Filter）<span class="tag">→ 03</span>、插件 <span class="tag">→ 04</span>、主题 <span class="tag">→ 05</span>、短代码、可插拔函数、drop-in</div></div>
+  <div class="ly"><div class="n">内容</div><div class="d">文章 / 页面 / 附件 / 修订 / 自定义文章类型、分类法与术语、元数据、评论、菜单、可复用样板 <span class="tag">→ 02</span></div></div>
+  <div class="ly"><div class="n">呈现</div><div class="d">模板层级、模板标签、The Loop、小工具与侧栏、自定义器、区块编辑器与站点编辑器 <span class="tag">→ 06</span>、全局样式</div></div>
+  <div class="ly"><div class="n">管理</div><div class="d">后台菜单与页面、列表表格（7.0 起文章 / 页面 / 媒体列表换成 DataViews，其余仍是 <code>WP_List_Table</code>）、设置 API、元框、仪表盘、命令面板、站点健康、隐私工具</div></div>
+  <div class="ly"><div class="n">接口</div><div class="d">REST API、admin-ajax、XML-RPC、Heartbeat、Feeds、Sitemaps、oEmbed、Abilities API（6.9）、AI Client（7.0）</div></div>
+  <div class="ly"><div class="n">基础设施</div><div class="d">用户 / 角色 / 能力、认证与 nonce、选项、对象缓存与瞬态、WP-Cron、媒体与图像处理、HTTP API、文件系统 API、邮件、i18n、多站点、自动更新 <span class="tag">→ 07</span></div></div>
+</div>
+
+<h2>启动序列（每个请求都跑一遍）</h2>
+<p><code>wp-settings.php</code> 决定了谁先谁后。右侧是这一阶段结束时触发的钩子，插件靠它们“在正确的时机做事”。</p>
+<div class="vflow">
+  <div class="st"><span class="hook">—</span>定义常量、读 <code>wp-config.php</code>、检查 PHP 版本与维护模式（<code>maintenance.php</code> drop-in）</div>
+  <div class="st"><span class="hook">—</span>载入 <code>$wpdb</code>（可被 <code>db.php</code> drop-in 替换）、对象缓存（可被 <code>object-cache.php</code> 替换）</div>
+  <div class="st"><span class="hook">—</span>载入核心文件（<code>wp-includes/*.php</code>），挂上 <code>default-filters.php</code> 里核心自己的默认钩子</div>
+  <div class="st hl"><span class="hook">muplugins_loaded</span>include <code>mu-plugins/</code> 下的全部文件</div>
+  <div class="st hl"><span class="hook">—</span>include 网络启用的插件（多站点），再按 <code>active_plugins</code> 选项逐个 include 已启用插件</div>
+  <div class="st hl"><span class="hook">plugins_loaded</span>载入 <code>pluggable.php</code>：只定义插件还没定义过的函数（<code>wp_mail</code>、<code>wp_authenticate</code>……），所以插件能整体替换它们——但必须在插件主文件顶层定义，挂到 <code>plugins_loaded</code> 里已经晚了</div>
+  <div class="st"><span class="hook">setup_theme</span>创建 <code>$wp_query</code>、<code>$wp_rewrite</code>、<code>$wp</code>、<code>$wp_roles</code> 等全局对象</div>
+  <div class="st hl"><span class="hook">after_setup_theme</span>include 子主题的 <code>functions.php</code>，再 include 父主题的</div>
+  <div class="st"><span class="hook">set_current_user</span>根据 cookie 识别当前用户</div>
+  <div class="st hl"><span class="hook">init</span>大多数注册发生在这里：文章类型、分类法、区块、短代码、重写规则、REST 字段</div>
+  <div class="st"><span class="hook">wp_loaded</span>WordPress、所有插件和主题都已就绪</div>
+</div>
+
+<div class="callout warn">
+  <div class="ct">关键事实：PHP 的“无共享”模型</div>
+  <p>每个请求都重新 include 一遍所有插件，请求结束全部丢弃。所以“启用插件”只是改一个选项，下个请求就生效；“停用插件”也不存在卸载代码的问题。<strong>.NET 是常驻进程，这一点完全不同</strong>：启用、停用、升级插件都要在运行中的进程里替换代码和注册信息。这是 .NET 版最大的结构性差异，见 <a href="../design/13-kernel.html">13 · 核心骨架</a> 的 Shell 设计。</p>
+</div>
+
+<h2>前台请求：从 URL 到 HTML</h2>
+<p><code>wp_loaded</code> 之后，前台请求进入 <code>wp()</code>，也就是 <code>WP::main()</code>，然后由 <code>template-loader.php</code> 挑模板输出。</p>
+<div class="vflow">
+  <div class="st hl"><span class="hook">parse_request</span><b>解析请求</b>：用重写规则把 <code>/2026/10/hello-world/</code> 匹配成查询变量 <code>year=2026&amp;monthnum=10&amp;name=hello-world</code>；过滤器 <code>query_vars</code>、<code>request</code> 可以增改变量</div>
+  <div class="st"><span class="hook">send_headers</span>发送缓存、内容类型等响应头</div>
+  <div class="st hl"><span class="hook">pre_get_posts</span><b>主查询</b>：用查询变量构造 <code>WP_Query</code>。插件在 <code>pre_get_posts</code> 里改查询对象，或用 <code>posts_where</code>、<code>posts_join</code>、<code>posts_clauses</code> 直接改 SQL 片段</div>
+  <div class="st"><span class="hook">wp</span>主查询完成，<code>is_single()</code>、<code>is_archive()</code> 等条件标签可用</div>
+  <div class="st hl"><span class="hook">template_redirect</span><b>重定向时机</b>：跳转、输出 feed / sitemap / robots.txt、做访问控制都在这里，插件可以直接输出并 <code>exit</code></div>
+  <div class="st hl"><span class="hook">template_include</span><b>挑模板</b>：按模板层级生成候选文件名（<code>single-product.php</code> → <code>single.php</code> → <code>singular.php</code> → <code>index.php</code>），在子主题、父主题中找第一个存在的；每一类都有 <code>{type}_template_hierarchy</code> 过滤器</div>
+  <div class="st"><span class="hook">wp_head / the_content / wp_footer</span><b>渲染</b>：模板 include 头部、跑 The Loop、调用模板标签；内容经过 <code>the_content</code> 过滤器链（区块渲染、自动分段、短代码、嵌入……）</div>
+  <div class="st"><span class="hook">shutdown</span>输出结束、PHP 进程回收</div>
+</div>
+
+<h2>其他入口</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>入口</th><th>流程</th><th>扩展点</th></tr>
+  <tr><td>后台 <code>wp-admin/*.php</code></td><td>启动序列 → 鉴权 → 构建菜单 → 渲染当前屏</td><td><code>admin_init</code>、<code>admin_menu</code>、<code>load-{page}</code>、<code>admin_enqueue_scripts</code>、<code>admin_notices</code>、<code>current_screen</code></td></tr>
+  <tr><td>REST <code>/wp-json/…</code></td><td>启动序列 → <code>rest_api_init</code> 注册路由 → 匹配 → 参数校验 → <code>permission_callback</code> → 回调 → 序列化</td><td><code>register_rest_route</code>、<code>rest_prepare_{type}</code>、<code>rest_pre_dispatch</code>、<code>register_rest_field</code></td></tr>
+  <tr><td>AJAX <code>admin-ajax.php</code></td><td>启动序列 → 按 <code>action</code> 参数分发</td><td><code>wp_ajax_{action}</code>、<code>wp_ajax_nopriv_{action}</code>（已逐渐被 REST 取代）</td></tr>
+  <tr><td>Cron <code>wp-cron.php</code></td><td>页面访问时检查到期任务，发一个回环请求去执行</td><td><code>wp_schedule_event</code>、<code>cron_schedules</code></td></tr>
+  <tr><td>XML-RPC <code>xmlrpc.php</code></td><td>旧的远程发布协议，移动端和 Jetpack 曾依赖</td><td><code>xmlrpc_methods</code></td></tr>
+  <tr><td>WP-CLI</td><td>命令行加载 WordPress 后执行命令（非核心，但运维离不开）</td><td><code>WP_CLI::add_command</code></td></tr>
+</table></div>
+
+<h2>值得带走的结构</h2>
+<ul>
+  <li><strong>启动阶段明确、用钩子命名</strong>：插件不需要关心加载顺序，只要“在 <code>init</code> 时注册、在 <code>template_redirect</code> 时跳转”。.NET 版要保留一组同样清楚的生命周期钩子。</li>
+  <li><strong>请求 → 查询变量 → 主查询 → 模板</strong>这条主线非常好用：URL 解析和模板选择都可以被插件改，条件标签让模板知道“我在什么页面”。</li>
+  <li><strong>核心自己也走钩子</strong>：<code>default-filters.php</code> 把核心的默认行为（<code>wpautop</code>、<code>wptexturize</code>、区块渲染）挂到钩子上，所以插件能把核心行为摘掉换掉。</li>
+  <li><strong>需要改掉的</strong>：全局变量传状态、每请求重启的假设、admin-ajax 和 XML-RPC 这类历史入口。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

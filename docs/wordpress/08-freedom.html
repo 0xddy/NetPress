@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自由度从哪来，代价是什么 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="wordpress/08-freedom.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">一、WordPress 拆解 · 08</p>
+<h1>自由度从哪来，代价是什么</h1>
+<p class="lead">前七篇的总结。WordPress 的灵活不是某一个机制带来的，而是几个机制叠在一起：处处可挂的钩子、处处可登记的注册表、按约定生效的文件、可整块替换的子系统、什么都能装的通用存储，再加上“核心自己也只用这些机制”。NetPress 要达到同样的自由度，就要把这几样都做出来；要比它好用，就要把每一样的代价降下来。</p>
+
+<h2>自由度的七个来源</h2>
+<div class="cards">
+  <div class="card"><div class="k">1 · 钩子</div><div class="h">处处可挂</div><p>核心在几乎每个决策点留 Action / Filter，插件能在任何时机插手、改任何值。</p></div>
+  <div class="card"><div class="k">2 · 狗粮</div><div class="h">核心没有特权</div><p>核心默认行为也挂在钩子上、也用注册表，插件能摘掉、替换核心行为。</p></div>
+  <div class="card"><div class="k">3 · 注册表</div><div class="h">声明意图，核心接线</div><p>注册一个文章类型，就自动得到后台菜单、列表、编辑页、REST、权限、URL。</p></div>
+  <div class="card"><div class="k">4 · 约定</div><div class="h">放对文件就生效</div><p>模板层级、子主题覆盖、插件默认模板 + 主题覆盖，不需要写配置。</p></div>
+  <div class="card"><div class="k">5 · 可替换</div><div class="h">三种力度的替换</div><p>短路钩子接管一段行为，可插拔函数替换一个函数，drop-in 替换一个子系统。</p></div>
+  <div class="card"><div class="k">6 · 通用存储</div><div class="h">零迁移存数据</div><p>posts + meta + terms + options，插件不用建表就能保存任何东西。</p></div>
+  <div class="card"><div class="k">7 · 生态</div><div class="h">一键装、自动更新</div><p>插件和主题的分发、安装、更新、翻译全部内建，普通用户也能扩展站点。</p></div>
+</div>
+<p>另外有两条“环境因素”：PHP 每请求重启，所以启停插件没有卸载问题；PHP 是解释执行，改文件刷新即生效。.NET 没有这两条，需要用架构补上（见 <a href="../design/13-kernel.html">13 · 核心骨架</a>）。</p>
+
+<h2>代价</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>代价</th><th>根源</th><th>后果</th></tr>
+  <tr><td>无类型</td><td>钩子名、参数、元数据、选项全是字符串和松散数组</td><td>拼错不报错；改个参数顺序全生态受影响；IDE 帮不上忙</td></tr>
+  <tr><td>全局可变状态</td><td><code>$post</code>、<code>$wp_query</code>、<code>$wp_filter</code> 全局共享，随时可改</td><td>嵌套查询要手动重置；行为取决于谁先执行；难测试</td></tr>
+  <tr><td>无隔离</td><td>所有插件在同一进程同一命名空间，完全信任</td><td>一个插件崩全站；同名库冲突；安全漏洞集中在插件</td></tr>
+  <tr><td>不可撤销</td><td>注册了就留着，钩子挂了只有原引用能摘</td><td>停用插件留下孤儿数据、残留能力和选项</td></tr>
+  <tr><td>通用存储的性能墙</td><td>EAV meta、options 里塞队列和缓存</td><td>WooCommerce HPOS、7.0 实时协作被撤，都是撞到这堵墙</td></tr>
+  <tr><td>职责混淆</td><td>主题的 <code>functions.php</code> 能做插件的一切事</td><td>换主题丢功能、丢内容类型</td></tr>
+  <tr><td>历史包袱</td><td>强向后兼容承诺</td><td>两代主题、两代编辑器、XML-RPC、短代码、链接管理器长期共存</td></tr>
+  <tr><td>运行模型局限</td><td>每请求重启、无常驻进程</td><td>伪 Cron、没有队列、没有推送、缓存只能靠外挂</td></tr>
+</table></div>
+
+<h2>三张清单</h2>
+<p>NetPress 的设计按这三张清单取舍。后面的设计篇会反复引用。</p>
+
+<h3>保留：学它的长处</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>机制</th><th>在 NetPress 里</th></tr>
+  <tr><td>Action / Filter 两种钩子 + 优先级</td><td>保留语义，改成类型化（<a href="../design/14-hooks.html">14</a>）</td></tr>
+  <tr><td>短路钩子</td><td>保留为专门的“接管钩子”类型</td></tr>
+  <tr><td>按对象类型订阅的动态钩子</td><td>保留为“带键的钩子”：<code>Saved.For("event")</code></td></tr>
+  <tr><td>核心自己也走扩展机制</td><td>升级为原则：文章、页面、评论、菜单、SEO 都是内置模块，用同一套 SDK（<a href="../design/10-principles.html">10</a>）</td></tr>
+  <tr><td>注册即得一切</td><td>注册内容类型 → 自动得到后台、API、权限、路由</td></tr>
+  <tr><td>模板层级 + 子主题文件覆盖 + 插件默认模板</td><td>完整保留（<a href="../design/16-themes.html">16</a>）</td></tr>
+  <tr><td>theme.json 设计令牌分层</td><td>保留并简化</td></tr>
+  <tr><td>原始能力 + 元能力</td><td>映射到 ASP.NET Core 的策略 + 资源授权（<a href="../design/19-admin-api.html">19</a>）</td></tr>
+  <tr><td>block.json、supports、动态区块、上下文</td><td>保留思想，全部服务端渲染（<a href="../design/18-blocks-editor.html">18</a>）</td></tr>
+  <tr><td>启用 / 停用 / 卸载生命周期、恢复模式</td><td>保留并加上迁移和自动隔离（<a href="../design/15-plugins.html">15</a>）</td></tr>
+  <tr><td>一键安装、更新、回滚</td><td>保留（插件包 + 插件源）</td></tr>
+  <tr><td>每个扩展自带 text domain 和翻译文件</td><td>保留（PO 文件）</td></tr>
+  <tr><td>Abilities API 的思路</td><td>扩展以机器可读方式声明能力，供自动化和 AI 代理调用</td></tr>
+</table></div>
+
+<h3>改造：补它的短处</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress</th><th>NetPress</th></tr>
+  <tr><td>字符串钩子名、无类型参数</td><td>类型化钩子键，参数是记录类型；字符串名只用于诊断和跨进程桥接</td></tr>
+  <tr><td>任何时候都能 <code>add_filter</code></td><td>钩子只在站点运行时构建期注册，之后冻结；运行期无锁、可推理</td></tr>
+  <tr><td>闭包摘不掉、只能靠数字排序</td><td>每个注册有 ID（带插件命名空间）；可声明 before / after</td></tr>
+  <tr><td>插件抛异常整站挂</td><td>每次钩子调用有异常隔离策略，反复出错的插件自动暂停</td></tr>
+  <tr><td>全局状态</td><td>依赖注入 + 请求作用域；没有全局 <code>$post</code></td></tr>
+  <tr><td>同进程同命名空间</td><td>每个插件独立 <code>AssemblyLoadContext</code>，私有依赖互不冲突</td></tr>
+  <tr><td>停用 = 下次请求不 include</td><td>站点运行时（Shell）整体重建并原子切换，注册信息随插件一起撤销</td></tr>
+  <tr><td>EAV 元数据</td><td>有类型的字段定义 + JSON 文档存储 + 可查询字段的索引表</td></tr>
+  <tr><td>插件自己写升级逻辑</td><td>内建迁移：插件声明迁移，启用和升级时自动执行</td></tr>
+  <tr><td><code>Requires Plugins</code> 无版本</td><td>语义化版本约束 + 拓扑排序加载</td></tr>
+  <tr><td>可插拔函数、drop-in</td><td>依赖注入替换服务、提供者接口；冲突在构建期报告</td></tr>
+  <tr><td>PHP 模板能执行任意代码</td><td>Liquid 模板：沙箱、自动转义、可在线编辑；主题代码只能做呈现相关的事</td></tr>
+  <tr><td>HTML + 注释存区块</td><td>JSON 区块树存内容，渲染全在服务端，改标记即全站生效</td></tr>
+  <tr><td>WP-Cron、Heartbeat 轮询</td><td>真正的后台任务队列；SignalR 推送</td></tr>
+  <tr><td>手写表单的设置 API</td><td>声明字段 / 设置 / 列表，后台自动生成界面</td></tr>
+  <tr><td><code>switch_to_blog</code> 切全局变量</td><td>每个站点一个隔离的运行时容器</td></tr>
+</table></div>
+
+<h3>舍弃：不继承的包袱</h3>
+<p>XML-RPC、Pingback / Trackback、链接管理器、短代码、经典小工具、自定义器、admin-ajax、后台编辑代码文件、PHP 序列化、本地 + GMT 双日期列、<code>guid</code> 等无用列、经典编辑器与区块编辑器并存、两代主题体系并存。</p>
+
+<div class="callout key">
+  <div class="ct">一句话</div>
+  <p>扩展点要和 WordPress 一样多、一样开放；每个扩展点都要有类型、有归属、可撤销、出了错不连累别人。</p>
+</div>
+
+</article></main>
+</body>
+</html>

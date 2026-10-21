@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>核心骨架 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="design/13-kernel.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">二、.NET 方案设计 · 13</p>
+<h1>核心骨架</h1>
+<p class="lead">WordPress 每个请求都重新启动一遍，所以启停插件天然生效。.NET 是常驻进程，NetPress 用“宿主 + 站点运行时（Shell）”两层结构解决这个问题：宿主常驻不变，Shell 是一个可以整体重建、原子切换的站点运行时。插件的一切注册都装在 Shell 里，换插件就是换 Shell。</p>
+
+<h2>两层结构 + 请求作用域</h2>
+<div class="layers">
+  <div class="ly"><div class="n">宿主（Host）</div><div class="d">进程级、常驻：配置、日志、Kestrel、插件包目录、程序集加载上下文管理、数据库连接工厂、Shell 管理器。进程生命周期内基本不变。</div></div>
+  <div class="ly hl"><div class="n">站点运行时（Shell）</div><div class="d">站点级、可替换：DI 容器、冻结的钩子表、全部注册表（内容类型、区块、路由、菜单……）、自己的请求管线、当前主题、设置快照。插件或主题程序集变化时重建。</div></div>
+  <div class="ly"><div class="n">请求作用域</div><div class="d">请求级：当前用户、主查询结果、模板上下文、资源队列。从所属 Shell 的容器里创建。</div></div>
+</div>
+<p>这个模式借自 Orchard Core 的租户外壳。多站点时，每个站点各有一个 Shell，互不影响（见 <a href="20-crosscutting.html">20</a>）。</p>
+
+<h2>Shell 里有什么</h2>
+<pre data-title="ShellContext（示意）"><code class="cs">public sealed class ShellContext : IAsyncDisposable
+{
+    public required ShellDescriptor Descriptor { get; init; }   // 站点 ID、启用的插件及版本、当前主题、描述版本号
+    public required IServiceProvider Services { get; init; }    // 本 Shell 的 DI 容器
+    public required HookTable Hooks { get; init; }              // 冻结后的钩子表
+    public required RegistrySet Registries { get; init; }       // 冻结后的各注册表
+    public required RequestDelegate Pipeline { get; init; }     // 本 Shell 自己构建的请求管线
+    public required ThemeRuntime Theme { get; init; }
+
+    // 进行中的请求计数：切换后旧 Shell 等它归零再释放
+    internal int ActiveRequests;
+}</code></pre>
+
+<h2>Shell 构建流程</h2>
+<p>相当于 WordPress 的 <code>wp-settings.php</code>，但只在<strong>启动时</strong>和<strong>插件 / 主题变更时</strong>执行，不是每个请求。右侧是本阶段结束时触发的生命周期钩子。</p>
+<div class="vflow">
+  <div class="st"><span class="hook">—</span><b>1. 读站点描述</b>：从数据库读 ShellDescriptor（启用了哪些插件、什么版本、哪个主题）</div>
+  <div class="st"><span class="hook">—</span><b>2. 解析依赖</b>：校验版本约束，拓扑排序；内置模块在前，同层按 ID 排序，保证顺序确定</div>
+  <div class="st"><span class="hook">—</span><b>3. 加载程序集</b>：每个插件进自己的 <code>AssemblyLoadContext</code>（已加载过的同版本复用）</div>
+  <div class="st"><span class="hook">—</span><b>4. 组装容器</b>：按顺序调用每个插件的 <code>ConfigureServices</code>，检查服务替换冲突，构建 Shell 的 DI 容器</div>
+  <div class="st"><span class="hook">—</span><b>5. 执行迁移</b>：有待执行的数据迁移就按依赖顺序执行（加分布式锁）</div>
+  <div class="st hl"><span class="hook">Shell.PluginsConfigured</span><b>6. 插件配置</b>：按顺序调用每个插件的 <code>Configure</code>，注册钩子和注册表项</div>
+  <div class="st hl"><span class="hook">Shell.ThemeConfigured</span><b>7. 主题配置</b>：读主题清单与设计令牌，有主题程序集就调用其 <code>Configure</code>（父主题先、子主题后）</div>
+  <div class="st"><span class="hook">—</span><b>8. 冻结</b>：钩子表、注册表变为只读结构；检查冲突（两个插件注册了同名类型等），有冲突则构建失败</div>
+  <div class="st"><span class="hook">—</span><b>9. 生成派生结构</b>：固定链接路由表、后台菜单树、区块定义清单、OpenAPI 文档、import map</div>
+  <div class="st hl"><span class="hook">Shell.Ready</span><b>10. 预热</b>：载入设置快照、预编译常用模板；插件在这个钩子里做自己的预热</div>
+  <div class="st hl"><span class="hook">Shell.Activated</span><b>11. 切换</b>：原子替换为当前 Shell；启动属于本 Shell 的后台服务</div>
+</div>
+
+<h3>切换与回收</h3>
+<pre data-title="ShellHost：构建失败不影响线上，成功则原子切换"><code class="cs">public sealed class ShellHost(IShellContextBuilder builder, ILogger&lt;ShellHost&gt; log)
+{
+    private ShellContext? _current;
+    private readonly SemaphoreSlim _reload = new(1, 1);
+
+    public ShellContext Current =&gt; Volatile.Read(ref _current) ?? throw new ShellNotReadyException();
+
+    public async Task&lt;ShellReloadResult&gt; ReloadAsync(ShellDescriptor next, CancellationToken ct)
+    {
+        await _reload.WaitAsync(ct);
+        try
+        {
+            ShellContext candidate;
+            try
+            {
+                candidate = await builder.BuildAsync(next, ct);
+            }
+            catch (ShellBuildException ex)
+            {
+                // 旧 Shell 继续服务；错误带着插件 ID 返回给后台
+                log.ShellBuildFailed(ex.PluginId, ex);
+                return ShellReloadResult.Failed(ex);
+            }
+
+            var old = Interlocked.Exchange(ref _current, candidate);
+            await candidate.Hooks.DoAsync(ShellHooks.Activated, new(candidate.Descriptor), ct);
+            if (old is not null)
+                _ = old.RetireAsync();          // 停后台服务 → 等进行中的请求归零 → 释放容器 → 尝试卸载可回收的加载上下文
+            return ShellReloadResult.Succeeded(candidate);
+        }
+        finally
+        {
+            _reload.Release();
+        }
+    }
+}</code></pre>
+<ul>
+  <li><strong>构建失败</strong>：旧 Shell 照常服务，后台显示是哪个插件、哪一步失败。WordPress 在这种情况下会白屏，NetPress 不会。</li>
+  <li><strong>启动时构建失败</strong>（没有旧 Shell 可退）：自动用“仅内置模块 + 默认主题”构建<strong>安全模式</strong> Shell，管理员登录后台能看到原因并停用问题插件。</li>
+  <li><strong>多实例</strong>：ShellDescriptor 带递增版本号。某个节点变更后写库并发通知（数据库轮询或 Redis 发布订阅），其他节点各自重建。</li>
+  <li><strong>哪些变化需要重建</strong>：启停插件、升级插件、切换带程序集的主题。<strong>不需要重建</strong>的：改设置、改内容、切换纯模板主题、改模板文件（只刷新模板缓存）。</li>
+</ul>
+
+<h2>插件入口</h2>
+<pre data-title="插件的入口方法"><code class="cs">public abstract class Plugin
+{
+    /// 注册服务；可以替换核心服务（比如换掉文件存储）
+    public virtual void ConfigureServices(IServiceCollection services, PluginContext context) { }
+
+    /// 注册钩子和注册表项
+    public virtual void Configure(IShellBuilder shell) { }
+
+    /// 生命周期回调（详见 15）：启用、升级、停用、卸载
+    public virtual Task OnActivatedAsync(PluginLifecycleContext ctx) =&gt; Task.CompletedTask;
+    public virtual Task OnUpgradedAsync(PluginLifecycleContext ctx, SemanticVersion from, SemanticVersion to) =&gt; Task.CompletedTask;
+    public virtual Task OnDeactivatingAsync(PluginLifecycleContext ctx) =&gt; Task.CompletedTask;
+    public virtual Task OnUninstallingAsync(PluginLifecycleContext ctx, bool deleteData) =&gt; Task.CompletedTask;
+}
+
+public interface IShellBuilder
+{
+    PluginContext Plugin { get; }                 // 当前插件的 ID、版本、目录；所有注册自动记到它名下
+    IHookRegistrar Hooks { get; }
+    IContentTypeRegistry ContentTypes { get; }
+    ITaxonomyRegistry Taxonomies { get; }
+    IFieldTypeRegistry FieldTypes { get; }
+    IBlockRegistry Blocks { get; }
+    IPermalinkRegistry Permalinks { get; }
+    IApiRegistry Api { get; }
+    IAdminRegistry Admin { get; }
+    ISettingsRegistry Settings { get; }
+    ICapabilityRegistry Capabilities { get; }
+    IJobRegistry Jobs { get; }
+    IAssetRegistry Assets { get; }
+    IMiddlewareRegistry Middleware { get; }
+    // …… 节选。内容状态、图像尺寸、健康检查项、区块绑定数据源、命令面板等注册表略
+
+    /// 其他插件提供的注册表（插件扩展插件）
+    TRegistry Registry&lt;TRegistry&gt;() where TRegistry : class, IRegistry;
+}</code></pre>
+<p>一个最小插件：</p>
+<pre data-title="HelloPlugin.cs"><code class="cs">public sealed class HelloPlugin : Plugin
+{
+    public override void Configure(IShellBuilder shell)
+    {
+        // 所有文章标题后面加一个符号
+        shell.Hooks.Filter(ContentHooks.Title, (title, args) =&gt; title + " ✦", id: "suffix");
+
+        // 发布时写日志；ctx 提供请求作用域的服务和取消令牌
+        shell.Hooks.On(ContentHooks.Published.For("post"), (e, ctx) =&gt;
+        {
+            ctx.Services.GetRequiredService&lt;ILogger&lt;HelloPlugin&gt;&gt;().LogInformation("已发布 {Id}", e.Content.Id);
+            return ValueTask.CompletedTask;
+        }, id: "log-publish");
+    }
+}</code></pre>
+
+<h2>注册表的统一规则</h2>
+<ul>
+  <li><strong>两个阶段</strong>：构建期可写（只能在 <code>Configure</code> 里），冻结后只读，运行期读取无锁。</li>
+  <li><strong>归属</strong>：每个条目记录注册它的插件，诊断页能看到“这个内容类型来自哪个插件”。</li>
+  <li><strong>冲突</strong>：两个插件注册同一个键，构建失败并报出双方；想覆盖必须显式写 <code>Replace(key, …)</code>，并在诊断页标出“被谁覆盖”。</li>
+  <li><strong>修改别人的条目</strong>：<code>shell.ContentTypes.Modify("post", t =&gt; t.Supports(ContentFeature.Comments, false))</code>，相当于 WordPress 的 <code>register_post_type_args</code> 过滤器。依赖排序保证原条目先注册；目标不存在时只告警。</li>
+  <li><strong>插件也能开注册表</strong>：插件在 SDK 契约程序集里定义 <code>IRegistry</code> 实现，依赖它的插件通过 <code>shell.Registry&lt;T&gt;()</code> 往里登记。比如一个“表单”插件开放“字段校验器”注册表，供其他插件扩展。</li>
+</ul>
+
+<h2>DI 容器的组装</h2>
+<p>微软的 DI 没有子容器，所以每个 Shell 都从一个新的 <code>ServiceCollection</code> 构建：</p>
+<ol>
+  <li>转发宿主级单例（日志、配置、程序集加载管理、数据库连接工厂、<code>TimeProvider</code>）——以工厂形式从宿主容器取，不复制实例；</li>
+  <li>注册核心子系统服务（内容、路由、主题、区块、身份……），全部以接口注册；</li>
+  <li>依次调用插件的 <code>ConfigureServices</code>。插件用 <code>services.Replace(...)</code> 替换核心服务时，内核记录替换者；两个插件替换同一个服务则构建失败，除非一方在清单里声明了 <code>"replaces"</code> 并且另一方没有；</li>
+  <li><code>BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true })</code>，依赖缺失在构建期暴露。</li>
+</ol>
+
+<h2>请求管线</h2>
+<div class="vflow">
+  <div class="st"><b>宿主中间件</b>：转发头、HSTS、静态资源（核心 <code>/_np/</code>、插件 <code>/_plugins/{id}/{ver}/</code>、主题 <code>/_themes/{id}/{ver}/</code>、上传文件）</div>
+  <div class="st"><b>站点解析</b>：按域名 / 路径前缀找到 Shell（v1 只有一个站点）</div>
+  <div class="st hl"><b>Shell 中间件</b>：取当前 Shell、请求计数 +1、从 Shell 容器创建请求作用域并设为 <code>HttpContext.RequestServices</code>，然后把请求交给该 Shell 的管线</div>
+  <div class="st"><b>Shell 管线</b>（每个 Shell 构建一次）：认证 → 授权 → 防伪 → 速率限制 → 输出缓存 → 插件中间件（按声明的顺序）→ 端点</div>
+  <div class="st"><b>端点</b>：<code>/api/**</code>（核心与插件 API）、<code>/admin/**</code>（Blazor 后台）、插件自定义端点，最后是兜底的 <code>/{**path}</code> 前端控制器</div>
+</div>
+
+<h2>前端控制器：从 URL 到 HTML</h2>
+<p>前台页面请求全部落到这里。主线和 WordPress 相同（请求 → 查询变量 → 主查询 → 模板），每一步都有钩子：</p>
+<div class="vflow">
+  <div class="st hl"><span class="hook">Request.Routing（Filter）</span><b>1. 解析</b>：固定链接路由器把路径匹配成 <code>RouteValues</code>（类型、slug、分类、分页……）。路由表由注册表自动生成，插件改注册就改了路由，不需要“刷新重写规则”</div>
+  <div class="st hl"><span class="hook">Query.Building（Filter）</span><b>2. 主查询</b>：由路由值构造 <code>ContentQuery</code>；插件可改查询意图（参数里的 <code>IsMain</code> 标明这是主查询），也可通过 <code>Query.Expression</code> 给 <code>IQueryable</code> 追加条件</div>
+  <div class="st"><span class="hook">Request.Resolved（Action）</span><b>3. 请求上下文就绪</b>：<code>IRequestContext</code> 提供 <code>IsSingular</code>、<code>IsArchive</code>、<code>IsFrontPage</code>、<code>IsSearch</code>、<code>Is404</code>、<code>QueriedObject</code>（相当于条件标签）</div>
+  <div class="st hl"><span class="hook">Request.Intercept（接管）</span><b>4. 拦截</b>：插件可以直接返回结果——跳转、Feed、站点地图、私有内容的登录要求。返回了结果就不再渲染模板</div>
+  <div class="st hl"><span class="hook">Template.Candidates（Filter）</span><b>5. 选模板</b>：模板解析器按层级生成候选名，在“用户覆盖 → 子主题 → 父主题 → 插件默认模板 → 核心兜底”里找第一个存在的</div>
+  <div class="st"><span class="hook">Render.Head / Render.Footer</span><b>6. 渲染</b>：Fluid 以流的方式写响应；模板中的 <code>{% head %}</code>、<code>{% footer %}</code> 标签输出资源队列和这两个钩子的内容</div>
+  <div class="st"><span class="hook">Request.Completed（Action）</span><b>7. 收尾</b>：按本次渲染涉及的内容、术语、菜单生成缓存标签，写入输出缓存</div>
+</div>
+<pre data-title="FrontController（骨架）"><code class="cs">internal sealed class FrontController(
+    IPermalinkRouter router, IContentStore contents, ITemplateResolver templates,
+    ITemplateRenderer renderer, IHooks hooks, IRequestContext request)
+{
+    public async Task HandleAsync(HttpContext http)
+    {
+        var ct = http.RequestAborted;
+
+        var route = hooks.Apply(RequestHooks.Routing, router.Match(http.Request.Path), http);
+        var query = hooks.Apply(QueryHooks.Building, ContentQuery.FromRoute(route), new QueryBuildArgs(route, IsMain: true));
+        request.SetMain(route, await contents.QueryAsync(query, ct));
+        await hooks.DoAsync(RequestHooks.Resolved, new(request), ct);
+
+        var intercepted = await hooks.TakeoverAsync(RequestHooks.Intercept, request, ct);
+        if (intercepted.Handled)
+        {
+            await intercepted.Value.ExecuteAsync(http);
+            return;
+        }
+
+        var template = templates.Resolve(request);               // 内部会过 Template.Candidates
+        http.Response.StatusCode = request.Is404 ? 404 : 200;
+        http.Response.ContentType = "text/html; charset=utf-8";
+        await renderer.RenderAsync(template, request, http.Response.BodyWriter, ct);
+
+        await hooks.DoAsync(RequestHooks.Completed, new(request), ct);
+    }
+}</code></pre>
+
+<h2>生命周期钩子一览</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>钩子</th><th>级别</th><th>时机</th><th>WordPress 里的近似</th></tr>
+  <tr><td><code>Shell.PluginsConfigured</code></td><td>Shell</td><td>全部插件 <code>Configure</code> 完毕</td><td><code>plugins_loaded</code></td></tr>
+  <tr><td><code>Shell.ThemeConfigured</code></td><td>Shell</td><td>主题配置完毕</td><td><code>after_setup_theme</code></td></tr>
+  <tr><td><code>Shell.Ready</code></td><td>Shell</td><td>注册表冻结、派生结构生成后</td><td><code>wp_loaded</code></td></tr>
+  <tr><td><code>Shell.Activated</code> / <code>Shell.Retiring</code></td><td>Shell</td><td>成为当前 Shell / 被替换下线</td><td>无</td></tr>
+  <tr><td><code>Request.Routing</code> … <code>Request.Completed</code></td><td>请求</td><td>见上文前端控制器</td><td><code>parse_request</code> … <code>shutdown</code></td></tr>
+  <tr><td><code>Settings.Changed</code></td><td>Shell</td><td>某组设置被修改（带键）</td><td><code>update_option_{name}</code></td></tr>
+</table></div>
+<p>没有 <code>init</code>：WordPress 里在 <code>init</code> 做的注册，在 NetPress 里都在 <code>Configure</code> 里做，时机由内核保证。</p>
+
+<h2>设置</h2>
+<pre data-title="类型化设置"><code class="cs">[SiteSettings("acme.events", Title = "活动")]
+public sealed record EventSettings
+{
+    [Display(Name = "每页数量"), Range(1, 100)]
+    public int PageSize { get; init; } = 10;
+
+    [Display(Name = "报名通知邮箱"), EmailAddress]
+    public string? NotifyEmail { get; init; }
+}
+
+// 使用：注入即可，值随修改即时更新，不需要重建 Shell
+public sealed class EventListing(ISiteSettings&lt;EventSettings&gt; settings)
+{
+    public int PageSize =&gt; settings.Value.PageSize;
+}</code></pre>
+<ul>
+  <li>每组设置以 JSON 存一行（键 = 设置 ID），Shell 构建时全部读入内存，相当于 WordPress 的 autoload，但有类型、有校验、有归属。</li>
+  <li>带 <code>[SiteSettings]</code> 的记录类型自动生成后台设置页（见 <a href="19-admin-api.html">19</a>），自动出现在 REST 的设置端点里（按能力过滤）。</li>
+  <li>修改后触发 <code>Settings.Changed.For("acme.events")</code>，并按标签清掉相关缓存。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

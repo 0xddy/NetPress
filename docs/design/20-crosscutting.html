@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>横切关注点 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="design/20-crosscutting.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">二、.NET 方案设计 · 20</p>
+<h1>横切关注点</h1>
+<p class="lead">缓存、后台任务、媒体、搜索、国际化、多站点、安全、可观测性、部署。这些在 WordPress 里大多靠插件或外部工具补齐；常驻进程的 .NET 可以把它们做成核心能力，而且每一项都留有替换接口。</p>
+
+<h2>缓存</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>层</th><th>实现</th><th>存什么</th><th>失效</th></tr>
+  <tr><td>请求内</td><td>请求作用域字典</td><td>同一请求里重复读取的对象、权限判断</td><td>请求结束</td></tr>
+  <tr><td>对象缓存</td><td>HybridCache（L1 内存，可选 L2 Redis）</td><td>内容、术语、菜单、查询结果、渲染好的区块、设置</td><td>标签</td></tr>
+  <tr><td>整页缓存</td><td>ASP.NET Core 输出缓存（可选 Redis 存储）</td><td>匿名访客看到的完整 HTML</td><td>标签</td></tr>
+  <tr><td>边缘缓存</td><td>CDN / 反向代理</td><td>静态资源（带版本，长期缓存）、可选整页</td><td><code>Cache-Control</code>、可选按代理键清除（插件）</td></tr>
+</table></div>
+<ul>
+  <li><strong>统一的标签词表</strong>：<code>content:{id}</code>、<code>type:{type}</code>、<code>term:{id}</code>、<code>menu:{id}</code>、<code>settings:{key}</code>、<code>theme</code>、<code>shell</code>。渲染页面时自动收集用到的标签；保存内容时按标签精确失效。</li>
+  <li><strong>整页缓存只服务匿名请求</strong>；登录用户、带预览 cookie 的请求绕过。表单等个性化片段用“缓存外”区块延迟加载。</li>
+  <li><strong>Shell 切换</strong>时清除 <code>shell</code> 标签（模板、区块定义可能都变了）。</li>
+  <li>WordPress 的“瞬态”直接对应 <code>HybridCache.GetOrCreateAsync</code>，不再往设置表里塞缓存。</li>
+</ul>
+
+<h2>后台任务</h2>
+<pre data-title="任务表"><code class="sql">CREATE TABLE jobs (
+    id           BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    site_id      BIGINT NOT NULL,
+    plugin_id    TEXT   NOT NULL,           -- 归属，插件停用时其任务暂停
+    type         TEXT   NOT NULL,           -- 处理器名
+    payload      JSONB  NOT NULL,
+    unique_key   TEXT,                      -- 去重：同键只保留一个待执行任务
+    run_at       TIMESTAMPTZ NOT NULL,
+    attempts     INT    NOT NULL DEFAULT 0,
+    max_attempts INT    NOT NULL DEFAULT 5,
+    status       TEXT   NOT NULL,           -- pending / running / succeeded / failed / dead
+    lease_until  TIMESTAMPTZ,               -- 租约：节点崩溃后自动释放
+    last_error   TEXT
+);</code></pre>
+<ul>
+  <li><strong>取任务</strong>：PostgreSQL 用 <code>FOR UPDATE SKIP LOCKED</code> 加租约，多节点并行不重复；SQLite 单进程用进程内锁。</li>
+  <li><strong>重试</strong>：指数退避；超过次数进“死信”，后台可查看、重放、删除。</li>
+  <li><strong>定时</strong>：周期任务用 Cron 表达式（Cronos 解析），由调度器按时生成任务实例。</li>
+  <li><strong>插件接口</strong>：<code>IJobHandler&lt;TPayload&gt;</code>；入队用 <code>IJobQueue.EnqueueAsync(new SendReminder(id), runAt: …)</code>。处理器在 Shell 的作用域里运行，能用钩子和插件服务。</li>
+  <li><strong>内置任务</strong>：定时发布、回收站清理、修订清理、图片多尺寸生成、搜索索引、字段索引回填、站点地图预生成、邮件发送、Webhook 投递、插件更新检查。</li>
+  <li><strong>与 Shell 的关系</strong>：每个 Shell 有自己的工作者；Shell 下线时停止领取新任务并等待在跑的任务结束（有超时）。</li>
+</ul>
+
+<h2>媒体</h2>
+<div class="vflow">
+  <div class="st"><span class="hook">Media.Uploading（Action，可否决）</span><b>接收</b>：分片上传；按魔数识别真实类型（不信扩展名）、大小限制、文件名清洗、允许的类型由能力决定</div>
+  <div class="st"><span class="hook">—</span><b>存储</b>：<code>IFileStore</code> 写原件（本地磁盘 / S3 兼容存储，阿里云 OSS、腾讯云 COS 都走 S3 协议）；记录哈希用于去重</div>
+  <div class="st"><span class="hook">Media.Uploaded（Action）</span><b>入库</b>：建一条 <code>media</code> 类型的内容 + <code>media_files</code> 行；读宽高、EXIF（默认剥离 GPS）</div>
+  <div class="st"><span class="hook">—</span><b>派生</b>：后台任务用 NetVips 生成注册的尺寸，输出 WebP / AVIF；没生成好之前回退到原图</div>
+</div>
+<ul>
+  <li><strong>尺寸</strong>是注册表：核心预置缩略图 / 中 / 大，主题和插件按需添加；新增尺寸时可选择“按需生成”（第一次请求时生成并缓存）而不是批量回填。</li>
+  <li><strong>输出</strong>：模板过滤器 <code>image_tag</code> 自动生成 <code>srcset</code> / <code>sizes</code>、<code>width</code> / <code>height</code>、懒加载、焦点裁剪。</li>
+  <li><strong>安全</strong>：上传目录不执行任何内容；SVG 默认禁止上传，开启时强制清洗；可配置独立的媒体域名。</li>
+</ul>
+
+<h2>搜索</h2>
+<ul>
+  <li><strong>接口</strong>：<code>ISearchProvider</code>（索引文档、删除、查询、建议）。内容保存后由任务更新索引，索引文档由钩子 <code>Search.Document</code> 组装，插件可加字段。</li>
+  <li><strong>内置实现</strong>：PostgreSQL <code>tsvector</code> / SQLite FTS5。</li>
+  <li><strong>中文</strong>：内置实现在应用侧分词后写入索引（不依赖数据库扩展）；分词器本身也是可替换服务。</li>
+  <li><strong>外部引擎</strong>：Meilisearch（中文友好、部署轻）/ Elasticsearch / OpenSearch 插件，实现同一接口即可替换。</li>
+</ul>
+
+<h2>国际化</h2>
+<h3>界面翻译</h3>
+<ul>
+  <li>PO 文件，每个插件 / 主题一个 text domain（默认等于 ID）；支持上下文和复数。</li>
+  <li>C# 用 <code>IStringLocalizer</code>，Blazor 用 <code>T["…"]</code>，Liquid 用 <code>| t</code>，前端用生成的 JSON。</li>
+  <li>提取工具：<code>netpress i18n extract</code> 扫描 C#、Razor、Liquid、TS 生成 POT。</li>
+  <li>界面语言按用户设置，前台按站点设置。</li>
+</ul>
+<h3>内容多语言</h3>
+<ul>
+  <li>核心只提供基础：<code>contents.locale</code> 列、翻译组（同一内容的不同语言版本共享一个 <code>translation_group</code>）、路由支持语言前缀。</li>
+  <li>完整的多语言工作流（翻译状态、语言切换器、按语言的菜单与设置）作为内置模块，后期提供。</li>
+</ul>
+<h3>中文场景的细节</h3>
+<ul>
+  <li><strong>slug</strong>：中文标题默认保留中文（URL 编码），可在设置里切换为拼音或 ID；slug 生成器是可替换服务。</li>
+  <li><strong>时区与日期</strong>：站点时区默认取服务器，可设置；日期格式按区域性。</li>
+  <li><strong>摘要与字数</strong>：按字符而不是空格分词计算。</li>
+</ul>
+
+<h2>多站点（多租户）</h2>
+<ul>
+  <li><strong>模型</strong>：每个站点一个 Shell，各自的插件集合、主题、设置；按域名或路径前缀解析站点。</li>
+  <li><strong>激活</strong>：Shell 按需构建，空闲一段时间后下线，几百个站点的进程内存可控。</li>
+  <li><strong>数据隔离</strong>：默认共享数据库 + <code>site_id</code> 列 + EF 全局过滤；需要强隔离的可配置“每站点一个数据库”。</li>
+  <li><strong>网络管理</strong>：宿主级的超级管理员管理站点列表、全网可用插件、全网用户（可选共享用户）。</li>
+  <li><strong>分期</strong>：v1 只做单站点，但 <code>site_id</code>、站点解析中间件、Shell 管理器从一开始按多站点写。</li>
+</ul>
+
+<h2>安全</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>威胁</th><th>措施</th></tr>
+  <tr><td>XSS</td><td>Liquid 默认编码；字段类型清洗；富文本按能力白名单清洗（HtmlSanitizer）；CSP 头 + 随机数</td></tr>
+  <tr><td>CSRF</td><td>ASP.NET Core 防伪令牌；API 的 cookie 认证必须带防伪头</td></tr>
+  <tr><td>注入</td><td>EF 参数化；分析器禁止字符串拼接的原生 SQL；插件改查询只能改表达式</td></tr>
+  <tr><td>暴力破解</td><td>Identity 锁定 + 登录速率限制 + 两步验证 / 通行密钥</td></tr>
+  <tr><td>SSRF</td><td>出站 HTTP 统一走 <code>IHttpClientFactory</code>，默认禁止访问内网地址段（oEmbed、远程图片抓取都受约束）</td></tr>
+  <tr><td>上传</td><td>魔数校验、禁止执行、SVG 清洗、可选独立域名</td></tr>
+  <tr><td>后台代码执行</td><td>不提供编辑程序代码的功能；在线编辑的只有沙箱化的 Liquid 模板</td></tr>
+  <tr><td>密钥</td><td>Data Protection 密钥多实例时存数据库并加密；连接串走环境变量或密钥服务</td></tr>
+  <tr><td>插件</td><td>见 <a href="15-plugins.html">15</a>：签名、权限声明、依赖审计、不可变部署模式</td></tr>
+  <tr><td>依赖漏洞</td><td>NuGet 审计 + 前端依赖审计进 CI</td></tr>
+</table></div>
+<p>安全响应头（HSTS、<code>X-Content-Type-Options</code>、<code>Referrer-Policy</code>、<code>Permissions-Policy</code>）默认开启。隐私工具对应 WordPress 的个人数据导出 / 擦除：插件注册导出器和擦除器，评论者 IP 默认只存哈希。</p>
+
+<h2>可观测性</h2>
+<ul>
+  <li><strong>OpenTelemetry</strong>：请求、数据库、HTTP 客户端、任务、Shell 构建、（采样的）异步钩子产生 trace；指标包括渲染耗时、缓存命中率、队列长度、各插件钩子耗时和错误数。</li>
+  <li><strong>日志</strong>：结构化日志，类别带插件 ID，便于按插件筛选。</li>
+  <li><strong>开发工具栏</strong>：开发模式下前台底部显示本次请求的查询、钩子、模板候选、区块渲染时间、缓存命中（内建版的 Query Monitor）。</li>
+  <li><strong>站点健康</strong>：检查项注册表（数据库版本、时区、缓存后端、任务积压、插件故障、磁盘空间……），插件可加检查项；<code>/health</code> 供负载均衡探活。</li>
+</ul>
+
+<h2>部署与运维</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>形态</th><th>说明</th></tr>
+  <tr><td>单容器</td><td>一个镜像 + 一个数据卷（<code>/data</code>：SQLite 库、上传文件、插件包、密钥）。<code>docker run</code> 后打开浏览器走安装向导</td></tr>
+  <tr><td>标准生产</td><td>多个应用实例 + PostgreSQL + Redis + 对象存储，前置反向代理或负载均衡</td></tr>
+  <tr><td>无容器</td><td>自包含发布包（Windows / Linux），IIS、systemd 均可托管</td></tr>
+</table></div>
+<ul>
+  <li><strong>安装向导</strong>：选择数据库（默认 SQLite）、建管理员、选语言和时区，完成后进入后台。等价于 WordPress 著名的“五分钟安装”。</li>
+  <li><strong>命令行</strong> <code>netpress</code>：安装、迁移、用户管理、插件安装与启停、主题切换、缓存清除、搜索重建、导入导出、Shell 诊断。对应 WP-CLI，但是核心自带。</li>
+  <li><strong>升级</strong>：换新版本镜像；启动时拿锁执行核心迁移（只进不退、先扩后收），多实例滚动升级不停服。也可用 <code>netpress migrate</code> 先单独跑迁移。</li>
+  <li><strong>备份</strong>：数据库 + 上传文件 + 插件包；<code>netpress export</code> 导出站点内容为可移植的 JSON 包（含区块树和字段），用于站点之间搬迁。</li>
+</ul>
+
+<h2>性能目标（初稿）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>场景</th><th>目标</th></tr>
+  <tr><td>整页缓存命中</td><td>应用内 p95 &lt; 5 ms</td></tr>
+  <tr><td>未缓存的单篇内容页（PostgreSQL，20 个插件）</td><td>p95 &lt; 50 ms</td></tr>
+  <tr><td>后台列表页（1 万条内容）</td><td>p95 &lt; 200 ms</td></tr>
+  <tr><td>冷启动（20 个插件）</td><td>&lt; 3 s 可服务</td></tr>
+  <tr><td>Shell 重建（20 个插件）</td><td>&lt; 1 s，切换期间零失败请求</td></tr>
+</table></div>
+<p>这些数字在阶段 2 有了基准测试之后再校准，之后每晚的性能测试与基线比较，回退超过 10% 视为问题。</p>
+
+</article></main>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>其他子系统 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="wordpress/07-subsystems.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">一、WordPress 拆解 · 07</p>
+<h1>其他子系统</h1>
+<p class="lead">钩子、插件、主题、区块之外，一个能用的 CMS 还需要一整套基础设施。这里逐个过一遍 WordPress 的做法，每节末尾一句话标出值得借鉴或需要改进的地方。</p>
+
+<h2>用户、角色与能力</h2>
+<ul>
+  <li><strong>角色</strong>是能力的集合：管理员、编辑、作者、投稿者、订阅者；多站点另有超级管理员。角色定义存在 <code>wp_user_roles</code> 选项里，插件可以 <code>add_role</code> / <code>add_cap</code>。</li>
+  <li><strong>原始能力</strong>（primitive）：<code>edit_posts</code>、<code>edit_others_posts</code>、<code>publish_posts</code>、<code>manage_options</code>、<code>upload_files</code>……</li>
+  <li><strong>元能力</strong>（meta）：<code>edit_post</code>、<code>delete_post</code>、<code>read_post</code> 这类“针对某个对象”的检查，由 <code>map_meta_cap()</code> 根据对象的作者、状态、类型翻译成一组原始能力。例如编辑别人已发布的文章需要 <code>edit_others_posts</code> + <code>edit_published_posts</code>。</li>
+  <li>统一入口 <code>current_user_can( 'edit_post', $id )</code>；过滤器 <code>map_meta_cap</code>、<code>user_has_cap</code> 可改任何判断。</li>
+</ul>
+<p class="muted small">借鉴：原始能力 + 元能力的两层模型非常好用。改进：能力随文章类型的复数形式拼字符串（<code>edit_events</code>）容易出错；角色存在选项里，插件停用后加的能力还留着。</p>
+
+<h2>认证与会话</h2>
+<ul>
+  <li>登录 cookie：用户名 + 过期时间 + HMAC（密钥盐在 <code>wp-config.php</code>）+ 会话令牌（存 usermeta，可逐个吊销）。</li>
+  <li><strong>nonce</strong>：与用户、动作、时间窗口绑定的一次性令牌，防 CSRF；REST 请求用 <code>X-WP-Nonce</code> 头。</li>
+  <li><strong>应用密码</strong>（5.6）：给脚本和第三方用的长密码，走 HTTP Basic 认证 REST API，可单独吊销。</li>
+  <li>扩展：<code>authenticate</code> 过滤器接入 SSO / LDAP；<code>wp_authenticate</code> 可插拔函数整体替换。6.8 起密码哈希改用 bcrypt。</li>
+</ul>
+<p class="muted small">.NET 有现成的 ASP.NET Core Identity、防伪令牌、Data Protection，不需要自造。</p>
+
+<h2>REST API</h2>
+<ul>
+  <li>入口 <code>/wp-json/</code>，核心资源在 <code>wp/v2</code> 命名空间：posts、pages、media、users、comments、taxonomies、terms、settings、blocks、templates、global-styles、plugins、themes……</li>
+  <li><code>register_rest_route( 'acme/v1', '/events', [ 'methods' =&gt; 'GET', 'callback' =&gt; …, 'permission_callback' =&gt; …, 'args' =&gt; schema ] )</code>：参数按 JSON Schema 自动校验和清洗；不写 <code>permission_callback</code> 会被警告。</li>
+  <li>约定：<code>_fields</code> 裁剪字段、<code>_embed</code> 内嵌关联资源、<code>X-WP-Total</code> 分页头、<code>OPTIONS</code> 返回 schema；<code>register_rest_field</code> 给已有资源加字段。</li>
+  <li>文章类型设了 <code>show_in_rest</code> 就自动获得完整的 CRUD 端点——区块编辑器完全依赖这一点。</li>
+</ul>
+<p class="muted small">借鉴：内容类型注册即得 API；schema 驱动校验。</p>
+
+<h2>后台</h2>
+<ul>
+  <li><strong>菜单</strong>：<code>add_menu_page</code> / <code>add_submenu_page</code>，每项绑定一个能力。</li>
+  <li><strong>屏幕</strong>：<code>WP_Screen</code> 管理“显示选项”和帮助标签；<code>load-{page}</code> 钩子在页面输出前处理表单。</li>
+  <li><strong>列表</strong>：<code>WP_List_Table</code>（列、排序、筛选、批量操作、行内操作），通过 <code>manage_{type}_posts_columns</code> 等钩子扩展；7.0 的后台改版把文章、页面、媒体三个列表页换成 DataViews（React），其余列表仍是 <code>WP_List_Table</code>。</li>
+  <li><strong>编辑页</strong>：经典编辑器时代靠元框（<code>add_meta_box</code>）塞字段；区块编辑器时代靠侧栏面板。</li>
+  <li><strong>设置</strong>：设置 API 把“设置项 + 表单字段 + 校验”绑在一起，但仍要手写大量样板代码，所以 ACF、CMB2、Carbon Fields 这类“声明字段自动出表单”的库非常流行。</li>
+  <li>其他：仪表盘小工具、后台通知、顶部工具栏、命令面板（6.3 起，7.0 扩展到整个后台）。</li>
+</ul>
+<p class="muted small">借鉴：一切后台扩展都是“注册 + 能力”。改进：让字段、设置、列表默认由声明生成，不必手写表单（ACF 的流行说明这是刚需）。</p>
+
+<h2>WP-Cron</h2>
+<ul>
+  <li>计划任务存在 <code>cron</code> 选项里（一个序列化数组）。每次页面访问时检查是否有到期任务，有就发一个回环 HTTP 请求到 <code>wp-cron.php</code> 去执行。</li>
+  <li>低流量站点任务不准时，高流量站点可能重复触发；生产环境通常 <code>DISABLE_WP_CRON</code> 后用系统 cron 定时访问。</li>
+  <li>没有队列、没有重试、没有并发控制。WooCommerce 为此自带了 Action Scheduler（基于自定义表的任务队列），很多插件复用它。</li>
+</ul>
+<p class="muted small">改进：常驻进程的 .NET 可以有真正的后台任务调度和持久化队列。</p>
+
+<h2>缓存</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>层</th><th>机制</th></tr>
+  <tr><td>对象缓存</td><td><code>wp_cache_get/set</code>，按组划分；默认只在本次请求内存中有效，放一个 <code>object-cache.php</code> drop-in 就变成 Redis / Memcached 持久缓存</td></tr>
+  <tr><td>瞬态</td><td><code>set_transient</code>：带过期时间的缓存；有持久对象缓存时进缓存，否则存进 options 表</td></tr>
+  <tr><td>查询缓存</td><td>6.1 起 <code>WP_Query</code> 结果进对象缓存，按“最后修改时间”键失效</td></tr>
+  <tr><td>整页缓存</td><td>核心不做；<code>advanced-cache.php</code> drop-in + 插件（WP Super Cache、W3TC），或交给服务器 / CDN</td></tr>
+</table></div>
+<p class="muted small">借鉴：缓存后端可替换。改进：失效靠插件各自处理，缺少统一的“标签失效”。</p>
+
+<h2>媒体</h2>
+<ul>
+  <li>上传到 <code>uploads/年/月/</code>，每个文件对应一篇 <code>attachment</code> 文章；尺寸、EXIF 等存在 <code>_wp_attachment_metadata</code>。</li>
+  <li>注册的图像尺寸（缩略图、中、大 + 主题和插件 <code>add_image_size</code> 的）在上传时一次性生成；GD 或 Imagick 处理。</li>
+  <li>响应式图片（<code>srcset</code>，4.4）、懒加载（5.5）、超大图自动缩到 2560px（5.3）、WebP（5.8）和 AVIF（6.5）支持。</li>
+  <li>远端存储（S3、OSS）靠插件改写上传路径和 URL。</li>
+</ul>
+<p class="muted small">改进：文件存储从一开始就抽象；尺寸按需生成；处理放进后台任务。</p>
+
+<h2>国际化</h2>
+<ul>
+  <li>gettext：<code>__()</code>、<code>_e()</code>、<code>_x()</code>（带上下文）、<code>_n()</code>（复数）、<code>esc_html__()</code>；每个插件 / 主题有自己的 text domain。</li>
+  <li>翻译文件 <code>.po</code> / <code>.mo</code>，6.5 起改用更快的 <code>.l10n.php</code>；翻译平台 translate.wordpress.org 自动下发语言包。</li>
+  <li>JS 翻译：<code>wp_set_script_translations</code> 输出 JSON。支持 RTL、按用户切换语言。</li>
+  <li>内容多语言不在核心里，靠 WPML、Polylang 等插件。</li>
+</ul>
+<p class="muted small">借鉴：每个扩展自带 text domain 与 PO 文件，翻译和代码解耦。</p>
+
+<h2>多站点</h2>
+<ul>
+  <li>一套代码跑一个“网络”下的多个站点：子域名或子目录；4.5 起原生支持域名映射。</li>
+  <li>每个站点一套表（<code>wp_2_posts</code>…），用户全网共享；网络管理员统一装插件和主题，可“网络启用”。</li>
+  <li><code>switch_to_blog()</code> 通过切换全局表前缀切换站点上下文，开销大、容易漏恢复。</li>
+</ul>
+<p class="muted small">改进：多租户应该是“每站点一个隔离的运行时容器”，而不是切全局变量。</p>
+
+<h2>安全</h2>
+<ul>
+  <li><strong>输出转义</strong>：<code>esc_html</code>、<code>esc_attr</code>、<code>esc_url</code>、<code>wp_kses</code>（白名单 HTML）——全靠开发者自觉调用。</li>
+  <li><strong>输入清洗</strong>：<code>sanitize_text_field</code>、<code>sanitize_email</code>……；SQL 用 <code>$wpdb-&gt;prepare</code>。</li>
+  <li><code>unfiltered_html</code> 能力决定用户能否提交任意 HTML（管理员和编辑默认可以）。</li>
+  <li>后台可直接编辑主题和插件的 PHP 文件（可用 <code>DISALLOW_FILE_EDIT</code> 关掉）——等于给管理员账号配了一个远程代码执行入口。</li>
+  <li>3.7 起小版本后台自动更新，大幅降低了核心漏洞的暴露时间。</li>
+</ul>
+<p class="muted small">改进：模板默认自动转义；字段类型自带清洗；后台不提供编辑代码的能力。</p>
+
+<h2>更新</h2>
+<ul>
+  <li>核心、插件、主题、翻译统一通过 api.wordpress.org 检查更新，<code>WP_Upgrader</code> 执行下载、解压、替换。</li>
+  <li><code>WP_Filesystem</code> 抽象了“直接写 / FTP / SSH”三种写文件方式，适配权限受限的虚拟主机。</li>
+  <li>5.5 起插件主题可开自动更新；6.6 起插件自动更新出错会回滚。</li>
+</ul>
+
+<h2>其余功能一览</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>功能</th><th>说明</th><th>借鉴价值</th></tr>
+  <tr><td>Feeds</td><td>RSS2 / Atom，每种归档都有对应 feed</td><td><span class="tag keep">要</span></td></tr>
+  <tr><td>Sitemaps</td><td>5.5 起核心提供 <code>wp-sitemap.xml</code>，可注册提供者</td><td><span class="tag keep">要</span></td></tr>
+  <tr><td>oEmbed</td><td>粘贴链接自动嵌入（消费者），自身文章也能被别站嵌入（提供者）</td><td><span class="tag keep">要</span></td></tr>
+  <tr><td>修订与自动保存</td><td>修订存为 revision 文章，可比较、恢复</td><td><span class="tag keep">要</span></td></tr>
+  <tr><td>Heartbeat</td><td>编辑器定时轮询：文章锁、会话过期提醒、自动保存</td><td><span class="tag change">改用推送</span></td></tr>
+  <tr><td>评论</td><td>审核队列、垃圾评论（Akismet 等通过钩子接入）、嵌套</td><td><span class="tag keep">要</span></td></tr>
+  <tr><td>隐私工具</td><td>4.9.6 起：个人数据导出 / 擦除请求，插件注册导出器与擦除器</td><td><span class="tag keep">要</span></td></tr>
+  <tr><td>站点健康</td><td>5.2 起：环境检查项注册表、调试信息</td><td><span class="tag keep">要</span></td></tr>
+  <tr><td>HTTP API</td><td><code>wp_remote_get</code> 统一外部请求，可被 <code>pre_http_request</code> 拦截</td><td><span class="tag keep">要</span></td></tr>
+  <tr><td>邮件</td><td><code>wp_mail</code> 可插拔函数</td><td><span class="tag change">换成服务接口</span></td></tr>
+  <tr><td>短代码</td><td><code>[gallery ids="1,2"]</code> 式内联宏</td><td><span class="tag drop">不要，用区块</span></td></tr>
+  <tr><td>Pingback / Trackback</td><td>博客互相通知</td><td><span class="tag drop">不要</span></td></tr>
+  <tr><td>XML-RPC</td><td>旧远程发布协议，常被用来暴力破解</td><td><span class="tag drop">不要</span></td></tr>
+  <tr><td>链接管理器</td><td>友情链接表</td><td><span class="tag drop">不要</span></td></tr>
+  <tr><td>Abilities API / AI Client</td><td>6.9 / 7.0：插件以机器可读方式声明“能力”，AI 代理通过 MCP 适配器调用；AI 服务提供者无关的客户端</td><td><span class="tag keep">思路要</span></td></tr>
+  <tr><td>WP-CLI</td><td>命令行运维（社区项目，事实标准）</td><td><span class="tag keep">要，做进核心</span></td></tr>
+</table></div>
+
+</article></main>
+</body>
+</html>

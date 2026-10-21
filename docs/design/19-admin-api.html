@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后台、API 与权限 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="design/19-admin-api.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">二、.NET 方案设计 · 19</p>
+<h1>后台、API 与权限</h1>
+<p class="lead">后台、REST API 和权限检查都由注册表驱动：注册一个内容类型，后台菜单、列表、编辑页、API 端点、能力全部自动出现；插件声明设置和字段，表单自动生成。手写界面是例外，不是常态。</p>
+
+<h2>后台外壳</h2>
+<div class="layers">
+  <div class="ly"><div class="n">顶栏</div><div class="d">站点切换（多站点时）、全局搜索 / 命令面板（Ctrl+K）、新建菜单、通知、用户菜单</div></div>
+  <div class="ly"><div class="n">侧栏菜单</div><div class="d">由 <code>Admin.Menu</code> 注册表生成，按能力过滤，可带角标（如待审评论数）</div></div>
+  <div class="ly hl"><div class="n">内容区</div><div class="d">路由到核心页面或插件页面（Razor 组件）；通知区显示站点级提示（插件故障、需要重启、待执行迁移）</div></div>
+</div>
+<ul>
+  <li><strong>渲染模式</strong>：页面默认静态服务端渲染 + 增强导航（快、轻）；列表筛选、表单校验、拖拽排序等交互部分用交互式服务端组件。</li>
+  <li><strong>插件页面</strong>：插件程序集里的 Razor 组件，带 <code>[AdminPage("/events/calendar")]</code> 特性，通过 <code>shell.Admin.Menu.Add(...)</code> 挂到菜单。路由靠 Shell 管线里的 <code>MapRazorComponents().AddAdditionalAssemblies(...)</code>（静态 SSR）和 <code>Router.AdditionalAssemblies</code>（交互式）两处登记，都随 Shell 重建。</li>
+  <li><strong>命令面板</strong>：注册表，插件可以加命令（“新建活动”“清除缓存”），也是键盘用户和自动化的入口。</li>
+</ul>
+
+<h2>声明式界面</h2>
+<h3>列表页</h3>
+<p>每个内容类型自动得到一个通用数据视图：表格 / 网格切换、搜索、按状态 / 作者 / 术语 / 可索引字段筛选、排序、分页、批量操作、行内操作、保存的视图。插件通过声明扩展：</p>
+<pre data-title="列表扩展"><code class="cs">shell.Admin.Lists.For("event", list =&gt; list
+    .Column("starts_at", "开始时间", sortable: true)                       // 直接用字段
+    .Column("signups", "报名数", (ContentView c, ISignupCounter counter) =&gt; counter.Count(c.Id), align: Align.End)   // 计算列，参数可注入服务
+    .Filter("upcoming", "未开始", (q, TimeProvider clock) =&gt; q.WhereField("starts_at", FieldOp.GreaterOrEqual, clock.GetUtcNow()))
+    .BulkAction("export-ics", "导出日历", ExportIcs.RunAsync, capability: "content:event:edit")
+    .DefaultSort("starts_at", descending: true));</code></pre>
+
+<h3>编辑页</h3>
+<p>编辑页由三部分组成：标题 + 区块编辑器（正文）、字段面板、侧栏（发布、分类、特色图、模板、修订）。字段面板按字段定义自动生成，插件可以：</p>
+<ul>
+  <li>把字段分组、排进不同的面板和标签页（<code>.Group("报名设置", "capacity", "deadline")</code>）；</li>
+  <li>给字段加条件显示（<code>.ShowWhen("has_signup", true)</code>）；</li>
+  <li>注册一个自定义面板组件（相当于 WordPress 的元框），只有在声明式字段满足不了时才需要。</li>
+</ul>
+
+<h3>设置页</h3>
+<p>带 <code>[SiteSettings]</code> 的记录类型（见 <a href="13-kernel.html">13</a>）自动生成设置页：属性类型决定控件，DataAnnotations 决定校验，<code>[Display]</code> 决定标签和分组，<code>[Description]</code> 进入悬停提示。插件一行 <code>shell.Settings.Add&lt;EventSettings&gt;()</code>，设置页就出现在“设置”菜单下。</p>
+
+<div class="callout key">
+  <div class="ct">为什么这么重要</div>
+  <p>WordPress 生态里 ACF、CMB2、Carbon Fields 这些“声明字段出表单”的库极其流行，说明手写后台表单是插件开发的最大负担之一。NetPress 把这一层做进核心，并且同一份声明同时驱动后台表单、API schema、模板视图和校验。</p>
+</div>
+
+<h3>插件和主题管理</h3>
+<ul>
+  <li>插件页：已安装列表（状态、版本、来源、权限声明、依赖关系图）、从源搜索安装、上传安装、启停、更新、回滚、卸载。启停时显示“将一并启用 / 停用”的依赖项，确认后执行 Shell 重建并显示结果。</li>
+  <li>主题页：预览、切换、主题选项、全局样式、模板覆盖管理（查看哪些模板被在线修改过、可还原）。</li>
+  <li>诊断页：钩子表、注册表（每项来自哪个插件）、Shell 构建日志、任务队列、缓存命中率、站点健康检查项。</li>
+</ul>
+
+<h2>REST API</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>端点</th><th>说明</th></tr>
+  <tr><td><code>/api/v1/content/{type}</code></td><td>任意内容类型的列表与增删改查；类型注册即出现</td></tr>
+  <tr><td><code>/api/v1/content/{type}/{id}/revisions</code></td><td>修订</td></tr>
+  <tr><td><code>/api/v1/terms/{taxonomy}</code></td><td>术语</td></tr>
+  <tr><td><code>/api/v1/media</code></td><td>上传（分片）、列表、元数据</td></tr>
+  <tr><td><code>/api/v1/users</code>、<code>/api/v1/me</code></td><td>用户、当前用户</td></tr>
+  <tr><td><code>/api/v1/comments</code>、<code>/api/v1/menus</code>、<code>/api/v1/settings/{key}</code></td><td>评论、菜单、设置</td></tr>
+  <tr><td><code>/api/v1/blocks</code>、<code>/api/v1/blocks/render</code></td><td>区块定义、服务端预览</td></tr>
+  <tr><td><code>/api/v1/search</code></td><td>跨类型搜索</td></tr>
+  <tr><td><code>/api/v1/admin/plugins</code>、<code>/themes</code>、<code>/jobs</code></td><td>管理端点（需管理能力）</td></tr>
+  <tr><td><code>/api/{pluginId}/{version}/…</code></td><td>插件自己的端点</td></tr>
+</table></div>
+<ul>
+  <li><strong>约定</strong>：JSON（源生成序列化）；错误用 RFC 9457 Problem Details；分页 <code>page</code> / <code>pageSize</code> + <code>Link</code> 头 + 总数头；<code>fields</code> 参数裁剪字段；<code>include</code> 参数内嵌关联（作者、术语、特色图）；ETag + 条件请求。</li>
+  <li><strong>schema</strong>：内容类型的字段定义动态反映到 OpenAPI 文档（每个 Shell 生成一份），客户端可以按站点生成强类型 SDK。</li>
+  <li><strong>插件端点</strong>：</li>
+</ul>
+<pre data-title="插件注册 API"><code class="cs">shell.Api.Map("v1", api =&gt;            // → /api/acme.events/v1/...
+{
+    api.MapGet("/upcoming", async (int? limit, IEventCalendar calendar, CancellationToken ct) =&gt;
+            TypedResults.Ok(await calendar.UpcomingAsync(limit ?? 10, ct)))
+       .AllowAnonymous();                                          // 公开数据
+
+    api.MapPost("/{id:long}/signup", Signup.HandleAsync)
+       .RequireAuthorization()                                     // 登录即可
+       .RequireRateLimiting("signup");
+
+    api.MapDelete("/{id:long}/signups", Signup.ClearAsync)
+       .RequireCapability("content:event:edit_others");            // 按能力
+});
+
+// 改核心资源的响应（异步 Filter，相当于 rest_prepare_{type} / register_rest_field）
+hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&gt;
+    json.With("signups", await ctx.Services.GetRequiredService&lt;ISignupCounter&gt;().CountAsync(e.Content.Id, ctx.CancellationToken)),
+    id: "signups-field");</code></pre>
+<ul>
+  <li><strong>Webhook</strong>：内置模块，管理员选择要外发的事件（发布、删除、新评论……），按 HMAC 签名发送，失败进任务队列重试。</li>
+  <li><strong>GraphQL</strong>：不进核心，可由插件提供（如基于 Hot Chocolate）。</li>
+  <li><strong>能力描述</strong>：借鉴 WordPress 6.9 的 Abilities API，插件可以把一组操作声明为机器可读的“能力”（输入 schema、输出 schema、所需权限），自动化工具和 AI 代理（如通过 MCP）据此发现和调用。</li>
+</ul>
+
+<h2>认证</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>方式</th><th>场景</th></tr>
+  <tr><td>Cookie + 防伪令牌</td><td>后台、编辑器、同源前端</td></tr>
+  <tr><td>个人访问令牌</td><td>脚本、CI、第三方集成（相当于 WordPress 的应用密码）：前缀可识别、只存哈希、可设能力范围和过期时间、可单独吊销</td></tr>
+  <tr><td>OAuth 2 / OIDC（后期，OpenIddict）</td><td>第三方应用代表用户访问</td></tr>
+  <tr><td>外部登录</td><td>OIDC、GitHub、企业 SSO；社区提供者（如微信）</td></tr>
+  <tr><td>通行密钥、TOTP 两步验证</td><td>ASP.NET Core Identity 自带</td></tr>
+</table></div>
+
+<h3>用户数据</h3>
+<p>ASP.NET Core Identity 的默认表（用户、角色、外部登录、令牌、两步验证）原样使用；另加 <code>user_profiles</code>（显示名、简介、头像，以及插件给用户挂的字段）和 <code>access_tokens</code>（个人访问令牌：可识别前缀、哈希、能力范围、过期时间、最后使用时间）。用户对外通过 <code>/api/v1/users</code> 和 <code>IUserDirectory</code> 访问，不直接碰 Identity 的表。</p>
+
+<h2>权限模型</h2>
+<h3>能力</h3>
+<p>能力是字符串，按 <code>领域:对象:动作</code> 命名，由注册表登记（带说明和默认授予的角色）：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>能力</th><th>含义</th></tr>
+  <tr><td><code>content:{type}:create</code> / <code>edit</code> / <code>publish</code> / <code>delete</code></td><td>对自己的内容</td></tr>
+  <tr><td><code>content:{type}:edit_others</code> / <code>delete_others</code></td><td>对他人的内容</td></tr>
+  <tr><td><code>content:{type}:edit_published</code> / <code>read_private</code></td><td>已发布内容、私有内容</td></tr>
+  <tr><td><code>terms:{taxonomy}:manage</code> / <code>assign</code></td><td>管理术语 / 给内容打术语</td></tr>
+  <tr><td><code>media:upload</code>、<code>comments:moderate</code></td><td>上传、审核评论</td></tr>
+  <tr><td><code>users:list</code> / <code>create</code> / <code>edit</code> / <code>delete</code> / <code>promote</code></td><td>用户管理</td></tr>
+  <tr><td><code>site:settings</code>、<code>site:themes</code>、<code>site:plugins</code>、<code>site:diagnostics</code></td><td>站点管理</td></tr>
+  <tr><td><code>html:unfiltered</code></td><td>可提交不经清洗的 HTML（默认只有管理员）</td></tr>
+</table></div>
+<p>注册内容类型时自动生成该类型的一组能力，并按类型声明默认授予给角色。可以让多个类型共用一组能力（相当于 WordPress 的 <code>capability_type</code>）。</p>
+
+<h3>角色</h3>
+<p>角色是能力集合，存数据库，后台可编辑。预置：管理员、编辑、作者、投稿者、订阅者。插件在 <code>OnActivatedAsync</code> 里授予自己的能力；<strong>停用插件时它注册的能力不再生效</strong>（能力注册表里没有了，即使角色表里还留着记录也会被忽略）。</p>
+
+<h3>对象级检查（元能力）</h3>
+<p>“能不能编辑这一篇”取决于作者、状态、类型——这就是 WordPress 的 <code>map_meta_cap</code>。NetPress 映射到 ASP.NET Core 的基于资源的授权：</p>
+<pre data-title="资源授权"><code class="cs">// 调用方
+if (!await auth.CanAsync(user, ContentOperations.Edit, content))
+    return TypedResults.Forbid();
+
+// 核心的处理器：把“编辑这篇”翻译成需要的能力
+internal sealed class ContentOperationHandler(ICapabilityChecker caps, IHooks hooks)
+    : AuthorizationHandler&lt;ContentOperationRequirement, Content&gt;
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext ctx, ContentOperationRequirement op, Content c)
+    {
+        string[] required = op == ContentOperations.Edit ? EditCapabilities(c, ctx.User) : Cap.Map(op, c);
+        required = hooks.Apply(AuthHooks.RequiredCapabilities, required, new(op, c, ctx.User));   // 插件可改映射
+        if (caps.HasAll(ctx.User, required))
+            ctx.Succeed(op);
+        return Task.CompletedTask;
+    }
+
+    private static string[] EditCapabilities(Content c, ClaimsPrincipal user)
+    {
+        List&lt;string&gt; required = [c.AuthorId == user.Id() ? Cap.Edit(c.Type) : Cap.EditOthers(c.Type)];
+        if (c.Status == ContentStatus.Published) required.Add(Cap.EditPublished(c.Type));
+        if (c.Status == ContentStatus.Private) required.Add(Cap.ReadPrivate(c.Type));
+        return [.. required];
+    }
+}</code></pre>
+<ul>
+  <li>API 端点、后台页面、模板（<code>{% if user | can: 'edit', content %}</code>）统一走这一个入口。</li>
+  <li>钩子 <code>Auth.RequiredCapabilities</code>（改映射）和 <code>Auth.UserCapabilities</code>（改用户拥有的能力）对应 WordPress 的 <code>map_meta_cap</code> 和 <code>user_has_cap</code>。</li>
+  <li>检查结果在请求内缓存；角色变更时按标签清除。</li>
+</ul>
+
+<h2>审计</h2>
+<p>后台和 API 的写操作（内容、设置、用户、插件、主题）写入审计日志：谁、何时、对什么、做了什么、改动摘要。审计本身也是 Action 钩子的消费者，插件可以加自己的审计事件。</p>
+
+</article></main>
+</body>
+</html>

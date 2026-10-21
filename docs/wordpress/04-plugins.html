@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>插件系统 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="wordpress/04-plugins.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">一、WordPress 拆解 · 04</p>
+<h1>插件系统</h1>
+<p class="lead">WordPress 插件没有“插件接口”要实现：一个带特定注释头的 PHP 文件，被 include 进来以后，靠挂钩子和调用注册函数来改变站点。门槛极低，能力极大，一个插件能做到的事和核心一样多。</p>
+
+<h2>插件是什么</h2>
+<p><code>wp-content/plugins/</code> 下的一个目录（或单个文件），主文件头部有一段注释：</p>
+<pre data-title="插件头"><code class="php">&lt;?php
+/**
+ * Plugin Name:       活动管理
+ * Description:       发布和管理线下活动。
+ * Version:           1.2.0
+ * Requires at least: 6.5
+ * Requires PHP:      8.1
+ * Requires Plugins:  woocommerce
+ * Author:            Acme
+ * License:           GPL-2.0-or-later
+ * Text Domain:       acme-events
+ * Domain Path:       /languages
+ * Update URI:        https://acme.example/updates
+ */
+
+add_action( 'init', 'acme_events_register' );</code></pre>
+<ul>
+  <li><strong>发现</strong>：<code>get_plugins()</code> 扫描目录、解析注释头，结果缓存。</li>
+  <li><strong>启用状态</strong>：<code>active_plugins</code> 选项保存已启用插件的路径列表。每个请求按这个列表 include。</li>
+  <li><strong>依赖</strong>：6.5 起有 <code>Requires Plugins</code>，只能写插件 slug，<strong>没有版本约束</strong>；被依赖的插件未启用时，依赖方不能启用。</li>
+</ul>
+
+<h2>插件的三种形态</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>形态</th><th>位置</th><th>特点</th></tr>
+  <tr><td>普通插件</td><td><code>plugins/</code></td><td>后台安装、启用、停用、删除、更新</td></tr>
+  <tr><td>必用插件（mu-plugins）</td><td><code>mu-plugins/</code></td><td>总是加载、最先加载、后台不能停用；托管商和站长放“必须存在”的代码</td></tr>
+  <tr><td>drop-in</td><td><code>wp-content/</code> 下固定文件名</td><td>整块替换核心子系统：<code>object-cache.php</code>（对象缓存）、<code>advanced-cache.php</code>（页面缓存）、<code>db.php</code>（数据库层）、<code>sunrise.php</code>（多站点域名映射）、<code>maintenance.php</code>、<code>fatal-error-handler.php</code>、<code>db-error.php</code></td></tr>
+</table></div>
+
+<h2>生命周期</h2>
+<div class="flow">
+  <div class="st"><b>安装</b>上传 zip 或从目录下载，解压到 <code>plugins/</code></div>
+  <div class="st hl"><b>启用</b><code>register_activation_hook</code>：建表（<code>dbDelta</code>）、加角色能力、刷新重写规则</div>
+  <div class="st"><b>每个请求</b>include 主文件，挂钩子</div>
+  <div class="st"><b>停用</b><code>register_deactivation_hook</code>：清计划任务、刷新重写规则</div>
+  <div class="st"><b>删除</b><code>uninstall.php</code> 或 <code>register_uninstall_hook</code>：删表、删选项</div>
+</div>
+<ul>
+  <li><strong>升级没有内建机制</strong>：插件惯用法是在 <code>plugins_loaded</code> 时比较“数据库里记录的版本”与“代码版本”，不一致就自己跑升级逻辑。每个插件各写一套，质量参差。</li>
+  <li><strong>加载顺序</strong>：mu-plugins（按文件名）→ 网络启用插件 → 站点插件（按 <code>active_plugins</code> 顺序，通常是字母序）。插件之间靠 <code>plugins_loaded</code> 之后再动手来规避顺序问题。</li>
+  <li><strong>停用后的数据</strong>：自定义文章类型的数据还在 <code>wp_posts</code> 里，但类型不再注册，后台看不到、前台 404，成为孤儿数据。</li>
+</ul>
+
+<h2>插件能扩展什么</h2>
+<p>除了钩子，核心还提供大量“注册表”，插件往里登记东西，核心负责把它们接入 UI、路由、REST、权限：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>领域</th><th>注册函数</th></tr>
+  <tr><td>内容</td><td><code>register_post_type</code>、<code>register_taxonomy</code>、<code>register_meta</code>、<code>register_post_status</code></td></tr>
+  <tr><td>编辑器</td><td><code>register_block_type</code>、<code>register_block_pattern</code>、<code>register_block_style</code>、<code>register_block_bindings_source</code></td></tr>
+  <tr><td>呈现</td><td><code>add_shortcode</code>、<code>register_widget</code>、<code>register_sidebar</code>、<code>register_nav_menus</code>、<code>add_image_size</code></td></tr>
+  <tr><td>路由</td><td><code>add_rewrite_rule</code>、<code>add_rewrite_endpoint</code>、<code>add_rewrite_tag</code>、<code>query_vars</code> 过滤器</td></tr>
+  <tr><td>接口</td><td><code>register_rest_route</code>、<code>register_rest_field</code>、<code>wp_register_ability</code>（6.9 Abilities API）</td></tr>
+  <tr><td>后台</td><td><code>add_menu_page</code>、<code>add_submenu_page</code>、<code>add_meta_box</code>、<code>register_setting</code>、<code>add_settings_field</code>、<code>wp_add_dashboard_widget</code></td></tr>
+  <tr><td>权限</td><td><code>add_role</code>、<code>WP_Role::add_cap</code>、<code>map_meta_cap</code> 过滤器</td></tr>
+  <tr><td>任务</td><td><code>wp_schedule_event</code>、<code>cron_schedules</code> 过滤器</td></tr>
+  <tr><td>资源</td><td><code>wp_register_script</code> / <code>wp_enqueue_script</code>（带依赖和版本）、<code>wp_register_script_module</code>（6.5 起的 ES 模块与 import map）</td></tr>
+  <tr><td>其他</td><td>站点健康检查、隐私数据导出器 / 擦除器、站点地图提供者、oEmbed 提供者、WP-CLI 命令</td></tr>
+</table></div>
+
+<h2>从微调到替换：四种力度</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>力度</th><th>机制</th><th>例子</th></tr>
+  <tr><td>微调</td><td>Filter 改值</td><td>改标题、改查询、改输出</td></tr>
+  <tr><td>接管一段行为</td><td>短路钩子：返回非 null 就跳过默认实现</td><td><code>pre_wp_mail</code> 自己发信；<code>pre_http_request</code> 拦截外部请求；<code>pre_option_*</code> 从别处读设置</td></tr>
+  <tr><td>替换一个函数</td><td>可插拔函数：<code>pluggable.php</code> 在插件之后加载，只定义尚不存在的函数</td><td><code>wp_mail</code>、<code>wp_hash_password</code>、<code>wp_authenticate</code>、<code>wp_set_auth_cookie</code>、<code>wp_redirect</code></td></tr>
+  <tr><td>替换一个子系统</td><td>drop-in 文件</td><td>Redis 对象缓存、整页缓存、数据库分库</td></tr>
+</table></div>
+<p>可插拔函数只能被替换一次（先到先得），两个插件都想替换 <code>wp_mail</code> 时只有一个生效，且不报错。</p>
+
+<h2>分发与更新</h2>
+<ul>
+  <li>官方插件目录（基于 SVN）托管了数以万计的免费插件，后台一键搜索、安装、更新。</li>
+  <li>更新检查：定时调用 api.wordpress.org，结果存在 <code>update_plugins</code> 瞬态里；商业插件通过过滤这个瞬态或 <code>Update URI</code> 接入自己的更新服务器。</li>
+  <li>5.5 起可按插件开启自动更新；6.6 起插件自动更新后若检测到致命错误会回滚。</li>
+</ul>
+
+<h2>依赖冲突：PHP 的老大难</h2>
+<p>PHP 进程里同名类只能定义一次。两个插件都用 Composer 打包了不同版本的同一个库（比如 Guzzle），先加载的那个赢，另一个插件拿到不兼容的版本后崩溃。社区的解法是用 PHP-Scoper 之类的工具给打包进来的库<strong>重写命名空间前缀</strong>——本质上是在没有隔离机制的语言里手工隔离。</p>
+<div class="callout key">
+  <div class="ct">.NET 在这一点上天然占优</div>
+  <p><code>AssemblyLoadContext</code> 可以让每个插件加载自己版本的私有依赖，只共享约定好的契约程序集。见 <a href="../design/15-plugins.html">15 · 插件系统设计</a>。</p>
+</div>
+
+<h2>信任模型与故障</h2>
+<ul>
+  <li><strong>完全信任</strong>：插件与核心同权，能读写数据库、文件、发任何网络请求。没有权限声明，也没有沙箱。</li>
+  <li><strong>安全</strong>：WordPress 生态的漏洞绝大多数出在插件里（各安全厂商的年度报告里这个比例通常在九成以上）。</li>
+  <li><strong>故障</strong>：插件一个致命错误就能让整站白屏。5.2 加入了恢复模式：捕获致命错误，给管理员发一封带特殊链接的邮件，管理员通过链接登录时会暂停出错的插件或主题，其他访客仍看到错误页。</li>
+</ul>
+
+<h2>小结：插件系统的长处与短处</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>长处（要学）</th><th>短处（要补）</th></tr>
+  <tr><td>门槛极低：一个文件、几行代码就是插件</td><td>没有清单校验，元数据写在注释里</td></tr>
+  <tr><td>插件和核心同等能力，核心没有特权路径</td><td>没有隔离，一个插件能拖垮全站</td></tr>
+  <tr><td>大量注册表，插件声明意图、核心负责接线</td><td>停用后数据成孤儿，类型和设置一起“消失”</td></tr>
+  <tr><td>启用 / 停用 / 卸载的生命周期钩子</td><td>没有内建的数据库迁移和版本升级</td></tr>
+  <tr><td>一键安装、自动更新、回滚</td><td>依赖只有名字没有版本；同名库冲突</td></tr>
+  <tr><td>可插拔函数、短路钩子、drop-in 三种替换力度</td><td>可插拔函数先到先得，冲突静默</td></tr>
+</table></div>
+
+</article></main>
+</body>
+</html>

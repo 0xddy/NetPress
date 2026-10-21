@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分步路线图 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/30-roadmap.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 30</p>
+<h1>分步路线图</h1>
+<p class="lead">从决策到可用产品分十个阶段。前三个阶段（决策与原型、项目基座、核心骨架）写得最细，因为它们决定了后面能不能走得动；后面的阶段给出范围和验收标准，进入时再细化。估时按 2–3 人的小团队计。</p>
+
+<h2>总览</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>阶段</th><th>内容</th><th>估时</th><th>产出</th></tr>
+  <tr><td>0</td><td>决策与原型</td><td>2 周</td><td>五个技术原型的结论，待定项全部关闭</td></tr>
+  <tr><td>1</td><td>项目基座</td><td>1–2 周</td><td>可编译、可测试、可部署的空骨架</td></tr>
+  <tr><td>2</td><td>核心骨架</td><td>4 周</td><td>钩子、Shell、插件加载、最小内容、前端控制器、Liquid 渲染</td></tr>
+  <tr><td>3</td><td>内容系统</td><td>5–6 周</td><td>内容类型、字段、分类法、修订、用户权限、评论、媒体、菜单、REST</td></tr>
+  <tr><td>4</td><td>主题系统</td><td>4 周</td><td>完整模板层级、设计令牌、子主题、默认主题、SEO / Feed / 站点地图</td></tr>
+  <tr><td colspan="4"><strong>里程碑 A：能跑的内容站点</strong>——通过 API / 命令行管理内容，主题完整</td></tr>
+  <tr><td>5</td><td>插件系统完整</td><td>4–5 周</td><td>运行期安装、隔离、生命周期、迁移、故障隔离、多实例</td></tr>
+  <tr><td>6</td><td>后台</td><td>6–8 周</td><td>Blazor 后台与声明式界面</td></tr>
+  <tr><td colspan="4"><strong>里程碑 B：可扩展的 CMS</strong>——第三方可以开始写插件和主题</td></tr>
+  <tr><td>7</td><td>区块编辑器</td><td>10–12 周</td><td>区块体系与编辑器第一期</td></tr>
+  <tr><td colspan="4"><strong>里程碑 C：完整的编辑体验</strong></td></tr>
+  <tr><td>8</td><td>生态与开放</td><td>6–8 周</td><td>插件源、开发者文档、编辑器第二期、令牌与 OAuth、Webhook、能力描述</td></tr>
+  <tr><td>9</td><td>生产化</td><td>持续</td><td>性能、安全审计、多实例压测、运维文档、公测</td></tr>
+</table></div>
+<p>串行合计 42–51 周。阶段 2 完成后可以分两条线并行：后端线（3 → 4 → 5）与前端线（编辑器原型深化 → 6 → 7；6 要等 3 的内容 API）。关键路径是 0、1、3、6、7，合计 24–30 周；3 人团队按 6–7 个月到里程碑 C 计，留出缓冲就是 7–8 个月。</p>
+
+<h2>阶段 0：决策与原型（2 周）</h2>
+<p>目标：用最小代价回答“这条路走不走得通”，并关闭 <a href="31-decisions.html">31</a> 里的待定项。每个原型产出一页结论（数据 + 建议），原型代码不进主仓库。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>原型</th><th>要回答的问题</th><th>通过标准</th></tr>
+  <tr><td>S1 插件加载</td><td>两个插件依赖同一库的不同主版本能否共存？插件里的 Razor 页面能否被后台路由？可回收上下文的卸载成功率如何，常见泄漏点是什么？</td><td>共存成功；页面可路由；列出泄漏点清单及规避方法</td></tr>
+  <tr><td>S2 Shell 切换</td><td>持续压测下重建并切换 Shell，会不会丢请求？耗时多少？</td><td>2000 rps 下零失败请求，切换 &lt; 1 s</td></tr>
+  <tr><td>S3 Liquid 渲染</td><td>模板层级 + 布局 + 自定义标签 + 视图模型懒加载，典型文章页吞吐多少？</td><td>单核渲染 &gt; 2000 页 / 秒（不含数据库）</td></tr>
+  <tr><td>S4 编辑器</td><td>TipTap 外壳做嵌套列、拖拽、撤销、行内格式、自动生成检查器，第一期工作量多大？</td><td>给出可信的工作量估算，确定编辑内核</td></tr>
+  <tr><td>S5 后台组件库</td><td>MudBlazor 与 Fluent UI Blazor 各做一个列表页 + 编辑页，哪个更合适？</td><td>确定组件库或决定自研</td></tr>
+</table></div>
+
+<h2>阶段 1：项目基座（1–2 周）</h2>
+<p>按 <a href="../design/12-foundation.html">12 · 项目基座</a> 搭建。</p>
+<ul>
+  <li>仓库、<code>global.json</code>、<code>.slnx</code>、<code>Directory.Build.props</code>、<code>Directory.Packages.props</code>、<code>.editorconfig</code>、禁用 API 列表；</li>
+  <li>全部项目空壳与引用关系，架构测试锁住依赖方向；</li>
+  <li>测试项目与夹具（xUnit v3、Verify、Testcontainers）；</li>
+  <li>CI：检查、构建、测试、打包；容器镜像；</li>
+  <li>Aspire AppHost（PostgreSQL、Redis、Mailpit）；</li>
+  <li>前端工作区（pnpm、Vite、TypeScript）；</li>
+  <li><code>dotnet new</code> 插件模板空壳。</li>
+</ul>
+<p><strong>验收</strong>：零警告构建；CI 全绿；<code>docker run</code> 返回“Hello”；生成的空插件可编译。</p>
+
+<h2>阶段 2：核心骨架（4 周）</h2>
+<p>目标：用最小的功能面，把<strong>整条主线</strong>打通——插件注册钩子和内容类型 → Shell 构建 → 请求经前端控制器 → 主题模板渲染——并验证启停插件不重启。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>周</th><th>工作</th></tr>
+  <tr><td>1</td><td><strong>钩子</strong>：四种钩子、带键钩子、ID 与移除、优先级与 before / after、冻结表、异常策略与熔断计数、基准测试。<strong>数据</strong>：核心 DbContext、PostgreSQL 与 SQLite 两套初始迁移、设置存储</td></tr>
+  <tr><td>2</td><td><strong>Shell</strong>：站点描述、依赖解析与排序、DI 组装与服务替换冲突检查、注册表冻结、原子切换、旧 Shell 回收、安全模式。<strong>插件</strong>：清单解析，加载编译期引用的内置模块和开发目录下的插件</td></tr>
+  <tr><td>3</td><td><strong>内容最小集</strong>：<code>contents</code> 表、文章与页面类型、<code>IContentStore</code>（含保存钩子）。<strong>路由</strong>：固定链接路由器、前端控制器、请求上下文与条件标志</td></tr>
+  <tr><td>4</td><td><strong>渲染</strong>：模板解析器（候选 + 层叠文件提供者）、Fluid 集成（视图模型、编码、<code>head</code> / <code>footer</code> 标签）、最小默认主题。<strong>命令行</strong>：<code>install</code>、<code>user create</code>、<code>content create</code>、<code>plugin enable / disable</code></td></tr>
+</table></div>
+<p><strong>验收</strong>：</p>
+<ol>
+  <li><code>netpress install</code> 后访问 <code>/hello-world</code>，由默认主题的 <code>single.liquid</code> 渲染；</li>
+  <li>示例插件 HelloHooks 用 Filter 改标题、用 Action 记日志；执行 <code>netpress plugin disable hello</code> 后<strong>不重启进程</strong>，标题恢复原样；</li>
+  <li>让一个插件在 <code>Configure</code> 里抛异常：旧 Shell 继续服务，日志和命令行输出指出该插件；</li>
+  <li>钩子基准达到 <a href="../design/14-hooks.html">14</a> 的目标（无处理器 &lt; 2 ns，无分配）；</li>
+  <li>同一组集成测试在 PostgreSQL 和 SQLite 上都通过。</li>
+</ol>
+
+<h2>阶段 3：内容系统（5–6 周）</h2>
+<ul>
+  <li>内容类型：流式 API 与特性声明、源生成的字段访问、状态注册表与工作流；</li>
+  <li>字段：字段类型注册表、核心字段类型、索引表与回填任务；</li>
+  <li>分类法与术语；修订与自动保存；旧 slug 跳转；</li>
+  <li>用户、角色、能力、资源授权（Identity 集成、个人访问令牌）；</li>
+  <li>评论；菜单；媒体（上传、存储接口、本地与 S3 实现、派生尺寸任务）；</li>
+  <li>任务队列最小版（定时发布、派生图片、清理）；</li>
+  <li><code>ContentQuery</code> 完整版、两层查询钩子、查询缓存与标签失效；</li>
+  <li>REST API v1 全部核心资源 + OpenAPI 文档。</li>
+</ul>
+<p><strong>验收</strong>：所有资源可经 REST 增删改查；能力矩阵测试（每个角色 × 每种操作 × 自己 / 他人 / 各状态）全部通过；10 万条内容下按可索引字段筛选的列表查询 p95 &lt; 100 ms。</p>
+
+<h2>阶段 4：主题系统（4 周）</h2>
+<ul>
+  <li>完整模板层级与五层查找（用户覆盖 → 子主题 → 父主题 → 插件 → 核心）；</li>
+  <li>布局、片段、区域、菜单标签；Liquid 标签与过滤器库；</li>
+  <li><code>theme.json</code> 解析、分层合并、CSS 生成；风格变体；主题选项表单数据；</li>
+  <li>资源排队（依赖、版本、按需、import map、CSP 随机数）；</li>
+  <li>主题程序集、子主题、预览与切换；</li>
+  <li>默认主题 Aurora；SEO、Feed、站点地图三个内置模块。</li>
+</ul>
+<p><strong>验收</strong>：模板层级与典型页面的快照测试；子主题覆盖测试；Liquid 沙箱测试（模板无法访问未放行的成员）；默认主题 Lighthouse 性能与无障碍评分 ≥ 95。</p>
+
+<h2>阶段 5：插件系统完整（4–5 周）</h2>
+<ul>
+  <li>SDK 1.0 预览版冻结公开 API，开启包验证；</li>
+  <li>插件构建 SDK、<code>dotnet new</code> 模板、<code>NetPress.Testing</code>；</li>
+  <li>插件包安装（上传、插件源）、签名与哈希校验、依赖审计；</li>
+  <li>加载隔离、导出程序集、插件间依赖；</li>
+  <li>生命周期回调、插件迁移、插件文档存储；</li>
+  <li>熔断与自动暂停、诊断页数据（钩子表、注册表归属）；</li>
+  <li>多实例同步、更新检查、自动更新与回滚、不可变部署模式。</li>
+</ul>
+<p><strong>验收</strong>：安装 / 升级 / 回滚 / 卸载端到端测试；依赖冲突共存测试；故障插件被自动暂停；开发模式下热替换后旧上下文被回收；三个示例插件只依赖 SDK 完成。</p>
+
+<h2>阶段 6：后台（6–8 周）</h2>
+<ul>
+  <li>后台外壳：菜单注册表、顶栏、命令面板、通知、增强导航；</li>
+  <li>通用数据视图（列表 / 网格、筛选、排序、批量操作、保存的视图）；</li>
+  <li>编辑页：字段面板自动生成、发布面板、分类与特色图；正文暂用 Markdown / 纯文本编辑，等阶段 7 替换；</li>
+  <li>术语、用户、角色、媒体库、评论、菜单、设置页（声明式）；</li>
+  <li>插件与主题管理、诊断页、任务队列页、审计日志。</li>
+</ul>
+<p><strong>验收</strong>：Playwright 覆盖主流程（发文、审核、上传、换主题、装插件）；一个示例插件不写任何 Razor 组件就获得菜单、设置页和列表列；axe 无障碍检查无严重问题。</p>
+
+<h2>阶段 7：区块编辑器（10–12 周）</h2>
+<ul>
+  <li>服务端：区块注册表、block.json 解析、属性 schema 校验与版本迁移、渲染管线（supports、上下文、缓存、接管与过滤钩子）、核心区块的渲染器；</li>
+  <li>编辑器：画布、插入器、列表视图、工具栏、检查器、撤销重做、键盘操作、粘贴转换、媒体集成；</li>
+  <li>自动生成的检查器 + 服务端预览；编辑器 SDK 与 import map 共享依赖；</li>
+  <li>自动保存、修订区块级对比、预览。</li>
+</ul>
+<p><strong>验收</strong>：能排出含多列、图片、嵌套分组的落地页；只写 C# 的插件区块在编辑器里可插入、可配置、可预览；200 个区块的长文输入延迟 &lt; 50 ms。</p>
+
+<h2>阶段 8：生态与开放（6–8 周）</h2>
+<ul>
+  <li>官方插件源与浏览页面；开发者文档站（含自动生成的钩子参考、注册表参考、Liquid 参考）；</li>
+  <li>编辑器第二期：样板与同步样板、区块钩子、绑定、查询循环、区域可视化编辑；</li>
+  <li>更多示例插件：表单、会员、SEO 增强；示例子主题；</li>
+  <li>Webhook 模块、OAuth（OpenIddict）、能力描述 + MCP 适配；</li>
+  <li>i18n 提取工具、简体中文完整翻译；站点导出 / 导入包。</li>
+</ul>
+
+<h2>阶段 9：生产化（持续）</h2>
+<ul>
+  <li>性能调优到 <a href="../design/20-crosscutting.html">20</a> 的目标，每晚基准对比；</li>
+  <li>威胁建模、外部渗透测试；</li>
+  <li>多实例长时间压测（含 Shell 重建、滚动升级）；备份恢复演练；</li>
+  <li>运维文档、公测计划。</li>
+</ul>
+<p>之后的大块功能按需求排序：多站点、内容多语言、站点编辑器（区块模板）、多人实时协作、进程外插件。</p>
+
+<h2>贯穿始终的规则</h2>
+<ul>
+  <li><strong>内置模块先行</strong>：每个新的扩展点先由一个内置模块用起来，证明 SDK 够用，再对外开放。</li>
+  <li><strong>每个注册表、每个钩子都要有测试和文档</strong>，进入钩子目录。</li>
+  <li><strong>SDK 破坏性变更需要决策记录</strong>；1.0 之后 1.x 内只增不破。</li>
+  <li><strong>每阶段结束做一次演示</strong>：按验收标准逐条跑一遍，结论记进文档。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

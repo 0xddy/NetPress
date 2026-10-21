@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目基座 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="design/12-foundation.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">二、.NET 方案设计 · 12</p>
+<h1>项目基座</h1>
+<p class="lead">基座要在写第一行业务代码之前定好：仓库怎么分、项目之间谁能引用谁、编译和分析规则、测试分层、本地怎么跑、CI 做什么。插件系统的成败很大程度取决于“SDK 和内部实现之间的边界”是否从第一天就被工具强制。</p>
+
+<h2>解决方案结构</h2>
+<pre class="tree" data-title="仓库目录"><code>NetPress/
+├─ global.json                     锁定 .NET SDK 版本
+├─ NetPress.slnx                   新格式解决方案文件
+├─ Directory.Build.props           全局编译设置
+├─ Directory.Packages.props        中央包版本管理
+├─ .editorconfig                   代码风格 + 分析器级别
+│
+├─ src/
+│  ├─ NetPress.Sdk/                插件 SDK：钩子键、注册表接口、内容契约、清单模型
+│  ├─ NetPress.Sdk.Data/           插件数据层 SDK：插件 DbContext 基类、迁移辅助
+│  ├─ NetPress.Sdk.Generators/     源生成器与分析器（随 SDK 包分发）
+│  ├─ NetPress.Kernel/             宿主核心：Shell 构建与切换、钩子调度、插件加载、依赖解析
+│  ├─ NetPress.Data/               核心 DbContext、迁移运行器、数据库提供者抽象
+│  ├─ NetPress.Data.PostgreSql/    PostgreSQL 迁移与特有实现
+│  ├─ NetPress.Data.Sqlite/        SQLite 迁移与特有实现
+│  ├─ NetPress.Content/            内容类型、字段、分类法、修订、查询
+│  ├─ NetPress.Routing/            固定链接路由器、前端控制器
+│  ├─ NetPress.Theming/            主题加载、模板解析、Liquid 渲染、设计令牌、资源排队
+│  ├─ NetPress.Blocks/             区块注册、区块树、服务端渲染管线
+│  ├─ NetPress.Identity/           用户、角色、能力、令牌
+│  ├─ NetPress.Media/              上传、图像处理、文件存储
+│  ├─ NetPress.Jobs/               任务队列与调度
+│  ├─ NetPress.Api/                REST 基础设施、OpenAPI
+│  ├─ NetPress.Admin/              后台外壳（Blazor 组件库）
+│  ├─ NetPress.Host/               Web 宿主：Program.cs、组合根、安装向导
+│  ├─ NetPress.Cli/                命令行工具
+│  ├─ NetPress.Testing/            插件测试夹具（内存 Shell），随 SDK 一起发布
+│  └─ NetPress.AppHost/            Aspire 本地编排（仅开发用）
+│
+├─ modules/                        内置模块，与第三方插件同一套机制
+│  ├─ NetPress.Modules.Posts/      文章、页面
+│  ├─ NetPress.Modules.Comments/
+│  ├─ NetPress.Modules.Menus/
+│  ├─ NetPress.Modules.Seo/        标题、meta、canonical、robots
+│  ├─ NetPress.Modules.Feeds/      RSS / Atom
+│  ├─ NetPress.Modules.Sitemaps/
+│  ├─ NetPress.Modules.Search/
+│  └─ NetPress.Modules.Webhooks/   事件外发（阶段 8）
+│
+├─ themes/
+│  ├─ aurora/                      默认主题
+│  └─ starter/                     主题开发模板（极简）
+│
+├─ client/                         前端（pnpm 工作区）
+│  ├─ editor/                      区块编辑器
+│  ├─ editor-sdk/                  插件编辑器扩展用的类型与构建配置
+│  └─ admin-assets/                后台通用脚本与样式
+│
+├─ build/
+│  └─ NetPress.Plugin.Sdk/         插件用的 MSBuild SDK
+├─ templates/                      dotnet new 模板：netpress-plugin、netpress-theme
+├─ samples/                        示例插件：HelloHooks、Events（类型 + 字段 + 区块 + 后台页）、S3Storage（服务替换）
+├─ tests/
+└─ docs/</code></pre>
+
+<h2>依赖规则</h2>
+<p>最重要的一条：<strong>插件只引用 <code>NetPress.Sdk</code>（需要自建表时再加 <code>NetPress.Sdk.Data</code>）</strong>。内置模块也遵守这条规则，这样它们才能证明 SDK 够用。</p>
+<div class="layers">
+  <div class="ly"><div class="n">Host / Cli</div><div class="d">组合根，引用一切；唯一知道“具体用哪个数据库、哪个缓存”的地方</div></div>
+  <div class="ly"><div class="n">子系统</div><div class="d">Content、Routing、Theming、Blocks、Identity、Media、Jobs、Api、Admin —— 引用 Kernel、Data、Sdk；彼此之间只通过 Sdk 里的接口交流</div></div>
+  <div class="ly"><div class="n">Kernel / Data</div><div class="d">引用 Sdk；不引用任何子系统</div></div>
+  <div class="ly hl"><div class="n">Sdk / Sdk.Data</div><div class="d">只引用 ASP.NET Core、EF Core 等框架包；不引用任何 NetPress 内部项目；公开 API 受兼容性检查</div></div>
+  <div class="ly"><div class="n">modules / 插件</div><div class="d">只引用 Sdk（和 Sdk.Data）；可以引用其他插件公开的契约程序集</div></div>
+</div>
+<p>强制手段：</p>
+<ul>
+  <li><strong>架构测试</strong>（ArchUnitNET 或 NetArchTest）：断言上面的引用方向，违反就测试失败。</li>
+  <li><strong>SDK 兼容性</strong>：<code>NetPress.Sdk</code> 开启包验证（<code>EnablePackageValidation</code> + 基线版本），破坏性变更在构建期报错。SDK 遵循语义化版本，1.x 内只增不破。</li>
+  <li><strong>插件构建 SDK</strong> 自带分析器：插件若引用了 <code>NetPress.Kernel</code> 等内部程序集直接报错。</li>
+</ul>
+
+<h2>编译设置</h2>
+<pre data-title="Directory.Build.props（要点）"><code class="xml">&lt;Project&gt;
+  &lt;PropertyGroup&gt;
+    &lt;TargetFramework&gt;net10.0&lt;/TargetFramework&gt;
+    &lt;LangVersion&gt;latest&lt;/LangVersion&gt;
+    &lt;Nullable&gt;enable&lt;/Nullable&gt;
+    &lt;ImplicitUsings&gt;enable&lt;/ImplicitUsings&gt;
+    &lt;TreatWarningsAsErrors&gt;true&lt;/TreatWarningsAsErrors&gt;
+    &lt;AnalysisLevel&gt;latest-recommended&lt;/AnalysisLevel&gt;
+    &lt;EnforceCodeStyleInBuild&gt;true&lt;/EnforceCodeStyleInBuild&gt;
+    &lt;GenerateDocumentationFile&gt;true&lt;/GenerateDocumentationFile&gt;
+    &lt;InvariantGlobalization&gt;false&lt;/InvariantGlobalization&gt;   &lt;!-- CMS 需要完整区域性数据 --&gt;
+    &lt;ManagePackageVersionsCentrally&gt;true&lt;/ManagePackageVersionsCentrally&gt;
+    &lt;NuGetAudit&gt;true&lt;/NuGetAudit&gt;
+    &lt;NuGetAuditMode&gt;all&lt;/NuGetAuditMode&gt;
+  &lt;/PropertyGroup&gt;
+&lt;/Project&gt;</code></pre>
+<ul>
+  <li><strong>禁用 API</strong>（BannedApiAnalyzers）：禁止 <code>DateTime.Now</code> / <code>UtcNow</code>（统一用 <code>TimeProvider</code>，可测试）、禁止 <code>Assembly.LoadFrom</code>（插件加载只能走内核）、禁止 <code>Task.Result</code> / <code>.Wait()</code>。</li>
+  <li><strong>版本号</strong>：从 git 标签生成（MinVer 或 Nerdbank.GitVersioning），宿主、SDK、内置模块统一版本。</li>
+  <li><strong>前端</strong>：pnpm + Vite + TypeScript 严格模式，ESLint；构建产物输出到对应项目的 <code>wwwroot</code>，.NET 构建时检查产物是否最新。</li>
+</ul>
+
+<h2>代码约定</h2>
+<ul>
+  <li>文件作用域命名空间；DTO、事件参数、钩子参数一律 <code>record</code> / <code>readonly record struct</code>。</li>
+  <li>所有 I/O 方法异步并接受 <code>CancellationToken</code>；时间一律 UTC 存储，通过 <code>TimeProvider</code> 获取。</li>
+  <li>没有可变静态状态：一切通过 DI 获取，作用域是宿主、Shell 或请求三者之一（插件可回收加载的前提）。</li>
+  <li>JSON 一律 System.Text.Json 源生成上下文，不用反射序列化。</li>
+  <li>日志用 <code>LoggerMessage</code> 源生成；日志类别带插件 ID。</li>
+</ul>
+
+<h2>测试分层</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>层</th><th>工具</th><th>覆盖什么</th><th>何时跑</th></tr>
+  <tr><td>单元</td><td>xUnit v3</td><td>钩子调度、依赖排序、模板候选生成、权限映射、字段校验</td><td>每次提交</td></tr>
+  <tr><td>快照</td><td>Verify</td><td>模板渲染结果、区块 HTML、OpenAPI 文档、生成的 CSS——输出一变就能看到差异</td><td>每次提交</td></tr>
+  <tr><td>组件</td><td>bUnit</td><td>后台 Blazor 组件、声明式表单生成</td><td>每次提交</td></tr>
+  <tr><td>集成</td><td>Testcontainers（PostgreSQL、Redis）+ SQLite 内存库</td><td>迁移、查询、缓存失效、任务租约；<strong>同一套用例跑两种数据库</strong></td><td>每次提交</td></tr>
+  <tr><td>插件</td><td><code>NetPress.Testing</code>（内存 Shell 夹具）</td><td>插件安装 / 启用 / 停用 / 升级、依赖冲突、故障隔离、可回收卸载</td><td>每次提交</td></tr>
+  <tr><td>端到端</td><td>Playwright for .NET</td><td>安装向导、发文、换主题、装插件、编辑器主流程</td><td>每晚 + 发布前</td></tr>
+  <tr><td>架构</td><td>ArchUnitNET</td><td>引用方向、命名、SDK 不泄漏内部类型</td><td>每次提交</td></tr>
+  <tr><td>性能</td><td>BenchmarkDotNet + 负载脚本</td><td>钩子调度、模板渲染、首页吞吐；与基线比较</td><td>每晚</td></tr>
+</table></div>
+<p><code>NetPress.Testing</code> 同时发布给插件作者：一行代码起一个带指定插件的内存站点，断言钩子、渲染、API 输出。</p>
+
+<h2>本地开发</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>方式</th><th>命令</th><th>适合</th></tr>
+  <tr><td>零依赖</td><td><code>dotnet run --project src/NetPress.Host</code></td><td>SQLite + 内存缓存，开箱即用</td></tr>
+  <tr><td>完整环境</td><td><code>dotnet run --project src/NetPress.AppHost</code></td><td>Aspire 拉起 PostgreSQL、Redis、Mailpit（收测试邮件）、可选 Meilisearch，附带 OpenTelemetry 仪表盘</td></tr>
+  <tr><td>插件开发</td><td>在 <code>appsettings.Development.json</code> 的 <code>Plugins:DevPaths</code> 里指向插件项目输出目录</td><td>插件重新编译后宿主自动重建 Shell，不用重启</td></tr>
+  <tr><td>前端</td><td><code>pnpm dev</code>（client/）</td><td>编辑器热更新，宿主通过开发代理加载</td></tr>
+</table></div>
+
+<h2>CI 与发布</h2>
+<div class="flow">
+  <div class="st"><b>检查</b>格式、分析器、前端 lint</div>
+  <div class="st"><b>构建</b>.NET + 前端，警告即错误</div>
+  <div class="st"><b>测试</b>单元、快照、组件、集成（双数据库）、插件、架构</div>
+  <div class="st"><b>打包</b>宿主镜像、SDK 包、插件 SDK、内置模块包、模板包</div>
+  <div class="st hl"><b>发布</b>标签触发：镜像推仓库、包推源、生成钩子参考文档</div>
+</div>
+<ul>
+  <li>容器镜像基于官方精简（chiseled）ASP.NET 运行时镜像，非 root 运行；数据卷 <code>/data</code> 放上传文件、插件包缓存、SQLite 数据库。</li>
+  <li>同时发布自包含的 Windows / Linux 压缩包，满足不用容器的部署。</li>
+  <li>文档（包括本套方案和自动生成的钩子参考）随仓库版本化，放在 <code>docs/</code>。</li>
+</ul>
+
+<h2>阶段 1 的完成标准</h2>
+<ul>
+  <li>空仓库到可编译的骨架，全部项目建好，引用方向被架构测试锁住；</li>
+  <li><code>dotnet build</code> 零警告，CI 全绿；</li>
+  <li><code>docker run</code> 能启动并返回一个“Hello”页；</li>
+  <li><code>dotnet new netpress-plugin</code> 能生成一个可编译的空插件。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

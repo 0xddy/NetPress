@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>插件系统设计 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="design/15-plugins.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">二、.NET 方案设计 · 15</p>
+<h1>插件系统设计</h1>
+<p class="lead">插件要像 WordPress 一样：后台一键安装、启用即生效、能力和核心一样大。同时补上 WordPress 缺的：清单有 schema、依赖有版本、私有依赖互不冲突、数据迁移内建、停用干净、出错不连累全站。</p>
+
+<h2>插件包</h2>
+<p>插件以 nupkg 分发（本质是 zip），可以从后台上传、从插件源安装，也可以在部署时预置。</p>
+<pre class="tree" data-title="acme.events.1.2.0.nupkg"><code>├─ plugin.json                  清单（必需）
+├─ lib/net10.0/
+│  ├─ Acme.Events.dll            插件主程序集
+│  ├─ Acme.Events.Contracts.dll  对其他插件公开的契约（可选）
+│  └─ Ical.Net.dll               私有依赖，只有本插件看得见
+├─ wwwroot/                      静态资源：前台 CSS / JS、编辑器扩展模块、图标
+├─ blocks/event-card/block.json  区块定义（可选）
+├─ templates/                    插件自带的默认模板，主题可覆盖
+├─ locales/zh_CN.po              翻译
+└─ icon.png / README.md</code></pre>
+
+<h2>清单 plugin.json</h2>
+<pre data-title="plugin.json"><code class="json">{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "acme.events",
+  "name": "活动",
+  "version": "1.2.0",
+  "description": "发布和管理线下活动，支持报名。",
+  "authors": [ "Acme" ],
+  "license": "MIT",
+  "homepage": "https://acme.example/events",
+  "requires": { "netpress": "&gt;=1.0.0 &lt;2.0.0" },
+  "dependencies": { "netpress.seo": "^1.2.0" },
+  "optionalDependencies": { "netpress.search": "^1.0.0" },
+  "conflicts": { "other.events": "*" },
+  "assembly": "Acme.Events.dll",
+  "exports": [ "Acme.Events.Contracts" ],
+  "replaces": [],
+  "permissions": [ "sdk:http.outbound", "sdk:db.schema", "sdk:jobs", "sdk:files.write" ],
+  "textDomain": "acme.events",
+  "category": "content"
+}</code></pre>
+<ul>
+  <li><strong>id</strong>：反向域名风格、全局唯一，同时是钩子 ID 前缀、text domain 默认值、表名前缀、静态资源路径段。</li>
+  <li><strong>版本约束</strong>写 <code>^</code>、<code>~</code>、<code>&gt;=a &lt;b</code> 这类常见写法（NuGet 自己的 <code>[1.0,2.0)</code> 记法也接受）；NetPress 的解析器把它们翻译成 <code>NuGet.Versioning</code> 的 <code>VersionRange</code>，比较和排序交给 NuGet。</li>
+  <li><strong>permissions</strong> 是<strong>插件权限</strong>——声明插件要用到的 SDK 服务（出站 HTTP、建表、任务、写文件），安装时展示给管理员；与用户的“能力”（<code>content:event:edit</code> 那一套，见 19）是两回事，所以用 <code>sdk:</code> 前缀区分。</li>
+  <li><strong>optionalDependencies</strong>：存在时排在其后加载、可以使用其契约；不存在也能启用。</li>
+  <li><strong>exports</strong>：允许其他插件引用的程序集，见下文“插件之间的依赖”。</li>
+  <li><strong>replaces</strong>：声明要替换的核心服务接口，冲突在启用前就能检查。</li>
+  <li><strong>入口类</strong>不写在清单里：插件构建 SDK 的源生成器找到唯一的 <code>Plugin</code> 子类，生成程序集级特性，加载时直接读取，不做反射扫描。</li>
+</ul>
+
+<h2>编写插件</h2>
+<pre data-title="Acme.Events.csproj —— 全部配置就这些"><code class="xml">&lt;Project Sdk="NetPress.Plugin.Sdk/1.0.0"&gt;
+  &lt;PropertyGroup&gt;
+    &lt;Version&gt;1.2.0&lt;/Version&gt;
+  &lt;/PropertyGroup&gt;
+  &lt;ItemGroup&gt;
+    &lt;PackageReference Include="Ical.Net" /&gt;                      &lt;!-- 私有依赖 --&gt;
+    &lt;PluginReference Include="netpress.seo" Version="1.2.0" /&gt;  &lt;!-- 依赖另一个插件的契约 --&gt;
+  &lt;/ItemGroup&gt;
+&lt;/Project&gt;</code></pre>
+<p><code>NetPress.Plugin.Sdk</code> 这个 MSBuild SDK 负责：设置 <code>TargetFramework</code> 与 <code>EnableDynamicLoading</code>；引用 <code>NetPress.Sdk</code> 但不把它和其他共享程序集复制到输出（<code>Private=false</code>、<code>ExcludeAssets=runtime</code>）；校验并补全 <code>plugin.json</code>（版本号以 csproj 为准）；带上分析器（禁止引用内核程序集、禁止可变静态状态）；<code>dotnet pack</code> 产出插件包。</p>
+
+<pre data-title="EventsPlugin.cs —— 一个功能完整的插件"><code class="cs">public sealed class EventsPlugin : Plugin
+{
+    public override void ConfigureServices(IServiceCollection services, PluginContext context)
+    {
+        services.AddScoped&lt;IEventCalendar, EventCalendar&gt;();
+        services.AddPluginDbContext&lt;EventsDbContext&gt;();          // 只有需要自建表时才要
+    }
+
+    public override void Configure(IShellBuilder shell)
+    {
+        // 内容类型 + 字段：自动获得后台列表、编辑页、REST、权限、URL
+        shell.ContentTypes.Add("event", t =&gt; t
+            .Label("活动")
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions)
+            .Public(archive: "events", permalink: "/events/{slug}")
+            .Taxonomies("event-category")
+            .Fields(f =&gt; f
+                .DateTime("starts_at", "开始时间", required: true, indexed: true)
+                .DateTime("ends_at", "结束时间")
+                .Text("venue", "地点")
+                .Integer("capacity", "名额", min: 0)));
+
+        shell.Taxonomies.Add("event-category", t =&gt; t.Label("活动分类").Hierarchical().For("event"));
+
+        // 区块：只写 C# 渲染器，编辑器界面由属性 schema 自动生成
+        shell.Blocks.AddFromManifest("blocks/event-card/block.json").RenderWith&lt;EventCardBlock&gt;();
+
+        // 钩子
+        shell.Hooks.On(ContentHooks.Saving.For("event"), ValidateDates, id: "validate-dates");
+        shell.Hooks.On&lt;ContentPublished, NotifySubscribers&gt;(ContentHooks.Published.For("event"));
+
+        // 扩展另一个插件：SEO 插件开放的注册表
+        shell.Registry&lt;ISchemaOrgRegistry&gt;().Map("event", EventSchema.Build);
+
+        // API、设置、后台、任务
+        shell.Api.Map("v1", api =&gt; api.MapGet("/upcoming", Endpoints.Upcoming).AllowAnonymous());   // 公开数据
+        shell.Settings.Add&lt;EventSettings&gt;();
+        shell.Admin.Menu.Add("events-calendar", "日历视图", parent: "content:event", page: typeof(CalendarPage));
+        shell.Jobs.AddRecurring&lt;SendReminders&gt;("send-reminders", cron: "0 * * * *");
+    }
+
+    public override async Task OnActivatedAsync(PluginLifecycleContext ctx)
+    {
+        if (!ctx.IsFirstActivation) return;
+        // 第一次启用：给编辑角色授予活动相关能力
+        await ctx.Roles.GrantAsync("editor", ctx.Capabilities.ForContentType("event"));
+    }
+}</code></pre>
+
+<h2>加载与隔离</h2>
+<p>每个插件一个 <code>AssemblyLoadContext</code>。解析规则只有三条：</p>
+<ol>
+  <li><strong>共享程序集</strong>（白名单：<code>NetPress.Sdk*</code>、<code>Microsoft.AspNetCore.*</code>、<code>Microsoft.Extensions.*</code>、<code>Microsoft.EntityFrameworkCore*</code>、<code>Fluid*</code>、<code>System.*</code> 等）→ 返回 <code>null</code>，回落到默认上下文。这样插件和宿主看到的 <code>IServiceCollection</code>、<code>Content</code> 是同一个类型。</li>
+  <li><strong>依赖插件导出的程序集</strong> → 交给那个插件的加载上下文解析，保证类型统一。</li>
+  <li><strong>其他</strong> → 用 <code>AssemblyDependencyResolver</code> 从插件自己的目录加载，私有。</li>
+</ol>
+<pre data-title="PluginLoadContext（骨架）"><code class="cs">internal sealed class PluginLoadContext(
+    PluginManifest manifest, string pluginDir, SharedAssemblies shared,
+    IReadOnlyDictionary&lt;string, PluginLoadContext&gt; exportsByAssembly, bool collectible)
+    : AssemblyLoadContext($"plugin:{manifest.Id}@{manifest.Version}", isCollectible: collectible)
+{
+    private readonly AssemblyDependencyResolver _resolver = new(Path.Combine(pluginDir, manifest.Assembly));
+
+    protected override Assembly? Load(AssemblyName name)
+    {
+        if (shared.Contains(name))
+            return null;                                              // 回落到默认上下文：类型统一
+
+        if (exportsByAssembly.TryGetValue(name.Name!, out var owner) &amp;&amp; owner != this)
+            return owner.LoadFromAssemblyName(name);                  // 依赖插件导出的契约
+
+        var path = _resolver.ResolveAssemblyToPath(name);
+        return path is null ? null : LoadFromAssemblyPath(path);      // 私有依赖
+    }
+
+    protected override IntPtr LoadUnmanagedDll(string name)
+    {
+        var path = _resolver.ResolveUnmanagedDllToPath(name);
+        return path is null ? IntPtr.Zero : LoadUnmanagedDllFromPath(path);
+    }
+}</code></pre>
+<div class="callout key">
+  <div class="ct">解决了 WordPress 的同名库冲突</div>
+  <p>插件 A 用 Ical.Net 4.x、插件 B 用 Ical.Net 5.x，各自加载到自己的上下文里，互不可见、互不影响。不需要 PHP-Scoper 那样重写命名空间。</p>
+</div>
+<ul>
+  <li><strong>共享程序集版本</strong>：插件编译时引用的 SDK 版本 ≤ 宿主的 SDK 版本、且主版本相同，即可加载。SDK 有包验证保证 1.x 内不破坏兼容。</li>
+  <li><strong>插件带了共享程序集的私有副本</strong>：构建 SDK 会阻止；万一出现，加载器忽略副本并告警。</li>
+  <li><strong>后台 UI 组件</strong>：每个 Shell 的管线里用 <code>MapRazorComponents&lt;AdminApp&gt;().AddAdditionalAssemblies(插件程序集…)</code> 登记静态 SSR 路由，同一份列表也交给 <code>Router.AdditionalAssemblies</code>（交互式路由），插件里的 Razor 页面即可被路由；两处都随 Shell 重建。</li>
+</ul>
+
+<h2>插件之间的依赖</h2>
+<p>WordPress 生态的大量价值来自“插件扩展插件”（WooCommerce 的上千个扩展）。NetPress 支持三种方式：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>方式</th><th>做法</th><th>耦合</th></tr>
+  <tr><td>挂别人的钩子</td><td>被依赖插件在契约程序集里声明钩子（如 <code>SeoHooks.Title</code>），依赖方挂处理器</td><td>低</td></tr>
+  <tr><td>往别人的注册表登记</td><td>被依赖插件开放注册表（如 <code>ISchemaOrgRegistry</code>）</td><td>低</td></tr>
+  <tr><td>调用别人的服务</td><td>被依赖插件在契约里定义接口，在 DI 里注册实现；依赖方注入使用</td><td>中</td></tr>
+</table></div>
+<p>契约程序集通过清单的 <code>exports</code> 公开，依赖方在 csproj 里用 <code>PluginReference</code> 引用（编译期只拿契约，不复制到输出）。建议把契约放在单独的小程序集里，主程序集的内部实现不对外。</p>
+
+<h2>生命周期</h2>
+<div class="flow">
+  <div class="st"><b>可用</b>包在本地缓存或插件源里</div>
+  <div class="st"><b>已安装</b>包已下载校验，元数据入库</div>
+  <div class="st hl"><b>已启用</b>在站点描述里，参与 Shell 构建</div>
+  <div class="st"><b>已停用</b>不参与构建，数据保留</div>
+  <div class="st"><b>已卸载</b>运行卸载逻辑、按选择删除数据和包</div>
+</div>
+<div class="tbl-wrap"><table>
+  <tr><th>操作</th><th>内核做什么</th><th>插件回调</th></tr>
+  <tr><td>安装</td><td>下载 → 校验签名与哈希 → 解析清单 → 检查宿主版本、依赖、冲突 → 解压到 <code>plugins/{id}/{version}/</code></td><td>无</td></tr>
+  <tr><td>启用</td><td>检查依赖已启用（可一并启用）→ 用新描述构建候选 Shell（构建流程的第 5 步执行迁移）→ 成功则切换</td><td><code>OnActivatedAsync</code>（首次启用时还会收到“首次”标记）</td></tr>
+  <tr><td>升级</td><td>安装新版本 → 执行新增迁移 → 构建并切换 → 旧版本包保留一份用于回滚</td><td><code>OnUpgradedAsync(from, to)</code></td></tr>
+  <tr><td>停用</td><td>检查是否有已启用插件依赖它（提示一并停用）→ 构建不含它的 Shell → 切换</td><td><code>OnDeactivatingAsync</code></td></tr>
+  <tr><td>卸载</td><td>停用 → 询问是否删除数据 → 运行卸载逻辑 → 删除包</td><td><code>OnUninstallingAsync(deleteData)</code></td></tr>
+  <tr><td>回滚</td><td>切回上一版本的包，重建 Shell（迁移只进不退，见下）</td><td>无</td></tr>
+</table></div>
+<p><strong>停用不留孤儿</strong>：内容类型停用后，后台“内容”页仍显示该类型下的内容数量，标注“来自已停用的插件 acme.events”，可选择重新启用、导出或删除。</p>
+
+<h2>数据与迁移</h2>
+<p>按需要从轻到重选择，大多数插件停在前两级：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>级别</th><th>用什么</th><th>迁移</th></tr>
+  <tr><td>1. 设置</td><td><code>ISiteSettings&lt;T&gt;</code></td><td>不需要（JSON，类型自带默认值）</td></tr>
+  <tr><td>2. 内容 + 字段</td><td>注册内容类型和字段，数据进核心内容表</td><td>不需要</td></tr>
+  <tr><td>3. 插件文档存储</td><td><code>IDocumentStore&lt;T&gt;</code>：核心提供的 <code>(插件, 集合, 键) → JSON</code> 存储，可声明少量索引字段</td><td>不需要</td></tr>
+  <tr><td>4. 自建表</td><td><code>PluginDbContext</code>（EF Core），表名自动加插件前缀</td><td>需要，见下</td></tr>
+</table></div>
+<ul>
+  <li><strong>自建表的迁移</strong>：每个插件有独立的迁移历史表。建议写<strong>一套</strong>迁移，使用 <code>NetPress.Sdk.Data</code> 提供的中立列类型辅助方法（<code>Json()</code>、<code>Text()</code>、<code>Timestamp()</code>），由测试工具在 PostgreSQL 和 SQLite 上各跑一遍；也允许按数据库各写一套。<span class="tag change">待定</span> 另一方案是插件迁移统一用 FluentMigrator，见 <a href="../plan/31-decisions.html">31</a>。</li>
+  <li><strong>只进不退</strong>：不依赖 Down 迁移回滚。升级迁移遵循“先扩后收”：新版本只加列加表，下一个大版本再删旧列。这样回滚到旧版本代码时数据库仍兼容。</li>
+  <li><strong>EF Core 的坑</strong>：EF 默认把内部服务容器缓存在静态区，会抓住插件类型导致无法卸载。插件 DbContext 统一关闭这个缓存并使用 Shell 提供的内部服务容器。</li>
+</ul>
+
+<h2>卸载程序集与重启</h2>
+<p>.NET 的可回收加载上下文可以卸载，但前提是没有任何地方还引用着插件的类型（静态缓存、事件订阅、线程、序列化缓存……）。NetPress 的策略是诚实的“尽力而为”：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>场景</th><th>是否需要重启进程</th></tr>
+  <tr><td>启用插件、切换主题</td><td>不需要，重建 Shell</td></tr>
+  <tr><td>停用插件</td><td>不需要。程序集在旧 Shell 回收后尝试卸载；没卸掉也只是占一点内存</td></tr>
+  <tr><td>升级插件</td><td>不需要，新版本进新的加载上下文。旧版本若在若干次 GC 后仍未被回收，后台提示“建议重启以释放内存”</td></tr>
+  <tr><td>宿主升级（共享程序集变化）</td><td>需要，换新版本镜像或程序</td></tr>
+</table></div>
+<p>为提高卸载成功率：SDK 只给插件 Shell 作用域及以下的 API，插件拿不到宿主单例来挂事件；分析器禁止可变静态字段；JSON、Fluid 成员访问策略等缓存都放在 Shell 里随 Shell 释放。但框架自己也有按类型键控的静态缓存——Blazor 的组件属性写入器缓存、DataAnnotations 的 <code>ValidationAttributeStore</code>、EF 的内部服务容器缓存——所以<strong>带 Razor 组件、或有类型经过 DataAnnotations 校验的插件，预期不会被卸载</strong>；可回收上下文主要服务于纯逻辑插件，并在开发期减少泄漏。开发模式始终使用可回收上下文，插件重新编译后自动热替换，旧上下文卸不掉就先留着，重启开发服务器即可。</p>
+
+<h2>多实例部署</h2>
+<ul>
+  <li>插件包存一份在共享存储（数据库或对象存储），每个节点启动时同步到本地缓存目录。</li>
+  <li>任何节点修改站点描述（启停、升级）后递增版本号并广播；其他节点拉取缺失的包，各自重建 Shell。</li>
+  <li>迁移只由拿到分布式锁的那个节点执行，其他节点等待迁移完成再切换。</li>
+</ul>
+
+<h2>信任模型</h2>
+<p>和 WordPress 一样，进程内插件是<strong>完全信任</strong>的——.NET 早已没有代码访问安全（CAS），进程内无法真正限制一个程序集能做什么。NetPress 不假装能做到，而是把能做的做足：</p>
+<ul>
+  <li><strong>权限声明</strong>：清单里的 <code>permissions</code>（<code>sdk:*</code>）在安装时展示给管理员；SDK 提供的服务（出站 HTTP、文件存储、建表）会核对声明，未声明就拒绝并告警。这挡不住恶意插件，但能让正常插件的行为可见、可审计。</li>
+  <li><strong>包签名与来源</strong>：插件源上的包要求签名；后台可配置“只允许受信任发布者”。</li>
+  <li><strong>依赖审计</strong>：安装时用 NuGet 漏洞数据库检查插件的私有依赖。</li>
+  <li><strong>不可变部署模式</strong>：配置 <code>Plugins:AllowRuntimeInstall=false</code> 后，后台不能安装插件，只能启停部署时预置的插件——适合企业和容器化环境。</li>
+  <li><strong>远期</strong>：不可信扩展跑在进程外（gRPC 子进程或 WebAssembly 运行时），只能通过字符串名的钩子和受限 API 交互。</li>
+</ul>
+
+<h2>分发与更新</h2>
+<ul>
+  <li><strong>插件源</strong>就是 NuGet v3 源。官方源之外，可以添加私有源（公司内部插件）。后台的“添加插件”页面搜索已配置的所有源。</li>
+  <li><strong>更新检查</strong>是一个定时任务：比较已安装版本与源上最新的兼容版本（满足宿主版本约束）。</li>
+  <li><strong>自动更新</strong>按插件开启；更新后若熔断器在观察期内触发，自动回滚到上一版本。</li>
+</ul>
+
+<h2>开发体验</h2>
+<ul>
+  <li><code>dotnet new netpress-plugin -n Acme.Events</code> 生成项目、清单、测试项目和一个示例钩子。</li>
+  <li>宿主配置 <code>Plugins:DevPaths</code> 指向插件输出目录，<code>dotnet watch build</code> 编译后宿主自动重建 Shell。</li>
+  <li><code>NetPress.Testing</code>：</li>
+</ul>
+<pre data-title="插件测试"><code class="cs">public class EventsPluginTests(ShellFixture fixture) : IClassFixture&lt;ShellFixture&gt;
+{
+    [Fact]
+    public async Task 结束时间早于开始时间时拒绝保存()
+    {
+        await using var site = await fixture.CreateSiteAsync(plugins: [typeof(EventsPlugin)]);
+
+        var result = await site.Content.SaveAsync(new ContentDraft("event")
+        {
+            Title = "读书会",
+            Fields = { ["starts_at"] = "2026-11-01T19:00:00+08:00", ["ends_at"] = "2026-11-01T18:00:00+08:00" },
+        });
+
+        Assert.True(result.Vetoed);
+        Assert.Contains("结束时间早于开始时间", result.Messages);
+    }
+}</code></pre>
+
+</article></main>
+</body>
+</html>
