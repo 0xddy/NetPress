@@ -65,6 +65,7 @@
   <li><strong>输出</strong>：模板过滤器 <code>image_tag</code> 自动生成 <code>srcset</code> / <code>sizes</code>、<code>width</code> / <code>height</code>、懒加载、焦点裁剪。</li>
   <li><strong>安全</strong>：上传目录不执行任何内容；SVG 默认禁止上传，开启时强制清洗；可配置独立的媒体域名。</li>
 </ul>
+<p><strong>实现状态（阶段 3 第 4 周）</strong>：接收（整文件读入、上限 20 MB、魔数识别、文件名清洗、允许的类型由 <code>Media:AllowedTypes</code> 配置）、本地存储、入库、宽高（只读文件头）、<code>image_url / image_tag</code>（回退原图）、尺寸注册表已落地；分片上传、S3 兼容存储、派生尺寸任务（NetVips）、EXIF 剥离、SVG 清洗、独立媒体域名随后加入。</p>
 
 <h2>搜索</h2>
 <ul>

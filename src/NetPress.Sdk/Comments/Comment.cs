@@ -1,0 +1,356 @@
+using System.Text.Json;
+using NetPress.Contents;
+using NetPress.Hooks;
+
+namespace NetPress.Comments;
+
+/// <summary>评论状态。</summary>
+public static class CommentStatus
+{
+    /// <summary>待审核。</summary>
+    public const string Pending = "pending";
+
+    /// <summary>已通过，前台可见。</summary>
+    public const string Approved = "approved";
+
+    /// <summary>垃圾。</summary>
+    public const string Spam = "spam";
+
+    /// <summary>回收站。</summary>
+    public const string Trashed = "trashed";
+
+    /// <summary>全部状态。</summary>
+    public static IReadOnlyList<string> All { get; } = [Pending, Approved, Spam, Trashed];
+
+    /// <summary>是否已知状态。</summary>
+    /// <param name="status">状态。</param>
+    /// <returns>是则为 <see langword="true"/>。</returns>
+    public static bool IsKnown(string? status) => status is not null && All.Contains(status, StringComparer.Ordinal);
+}
+
+/// <summary>对某条评论的轻量引用。</summary>
+/// <param name="Id">评论 ID。</param>
+/// <param name="ContentId">所属内容。</param>
+public readonly record struct CommentRef(long Id, long ContentId);
+
+/// <summary>一条评论。不可变；修改走 <see cref="ToDraft"/> → <see cref="ICommentStore.SaveAsync"/>。</summary>
+public sealed record Comment
+{
+    /// <summary>内部主键。</summary>
+    public required long Id { get; init; }
+
+    /// <summary>所属内容。</summary>
+    public required long ContentId { get; init; }
+
+    /// <summary>回复的评论；顶层为 <see langword="null"/>。</summary>
+    public long? ParentId { get; init; }
+
+    /// <summary>登录用户的 ID；访客评论为 <see langword="null"/>。</summary>
+    public long? UserId { get; init; }
+
+    /// <summary>作者显示名。</summary>
+    public required string AuthorName { get; init; }
+
+    /// <summary>作者邮箱（访客评论）。</summary>
+    public string? AuthorEmail { get; init; }
+
+    /// <summary>正文：按行内白名单清洗过的受限 HTML，段落用换行表示。</summary>
+    public required string Body { get; init; }
+
+    /// <summary>状态，见 <see cref="CommentStatus"/>。</summary>
+    public required string Status { get; init; }
+
+    /// <summary>作者 IP 的哈希（只存哈希，见 20「安全」）。</summary>
+    public string? IpHash { get; init; }
+
+    /// <summary>插件挂的字段。</summary>
+    public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    /// <summary>创建时间。</summary>
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>最后更新时间。</summary>
+    public required DateTimeOffset UpdatedAt { get; init; }
+
+    /// <summary>乐观并发版本号。</summary>
+    public required int Version { get; init; }
+
+    /// <summary>引用。</summary>
+    public CommentRef Ref => new(Id, ContentId);
+
+    /// <summary>是否前台可见。</summary>
+    public bool IsApproved => Status == CommentStatus.Approved;
+
+    /// <summary>按值比较。</summary>
+    /// <param name="other">另一条评论。</param>
+    /// <returns>相等时为 <see langword="true"/>。</returns>
+    public bool Equals(Comment? other) =>
+        other is not null
+        && Id == other.Id && ContentId == other.ContentId && ParentId == other.ParentId && UserId == other.UserId && AuthorName == other.AuthorName
+        && AuthorEmail == other.AuthorEmail && Body == other.Body && Status == other.Status && IpHash == other.IpHash && ContentFields.Equal(Fields, other.Fields)
+        && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(Id, ContentId, Status, Body, Version);
+
+    /// <summary>转成草稿以便修改后保存。</summary>
+    /// <returns>草稿。</returns>
+    public CommentDraft ToDraft() => new(ContentId)
+    {
+        Id = Id,
+        Version = Version,
+        ParentId = ParentId,
+        UserId = UserId,
+        AuthorName = AuthorName,
+        AuthorEmail = AuthorEmail,
+        Body = Body,
+        Status = Status,
+        Fields = Fields,
+    };
+}
+
+/// <summary>要保存的评论。新评论 <see cref="Id"/> 为 <see langword="null"/>。</summary>
+/// <param name="ContentId">所属内容。</param>
+public sealed record CommentDraft(long ContentId)
+{
+    /// <summary>已有评论的 ID；新评论为 <see langword="null"/>。</summary>
+    public long? Id { get; init; }
+
+    /// <summary>读到的版本号。</summary>
+    public int Version { get; init; }
+
+    /// <summary>回复的评论。</summary>
+    public long? ParentId { get; init; }
+
+    /// <summary>登录用户的 ID；给了就用用户的显示名做作者名。</summary>
+    public long? UserId { get; init; }
+
+    /// <summary>作者显示名（访客评论必填）。</summary>
+    public string AuthorName { get; init; } = "";
+
+    /// <summary>作者邮箱（访客评论必填）。</summary>
+    public string? AuthorEmail { get; init; }
+
+    /// <summary>正文。</summary>
+    public string Body { get; init; } = "";
+
+    /// <summary>状态；新评论为 <see langword="null"/> 时由 <c>Comment.InitialStatus</c> 决定（能审核评论的人直接通过，否则待审核）。</summary>
+    public string? Status { get; init; }
+
+    /// <summary>作者 IP（只存哈希）；修改时忽略。</summary>
+    public string? IpAddress { get; init; }
+
+    /// <summary>字段值。</summary>
+    public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    /// <summary>是否新评论。</summary>
+    public bool IsNew => Id is null;
+}
+
+/// <summary>评论排序。</summary>
+public enum CommentOrder
+{
+    /// <summary>最早的在前（阅读顺序）。</summary>
+    OldestFirst,
+
+    /// <summary>最新的在前（后台）。</summary>
+    NewestFirst,
+}
+
+/// <summary>评论查询。不可变。</summary>
+public sealed record CommentQuery
+{
+    /// <summary>默认每页条数。</summary>
+    public const int DefaultPageSize = 50;
+
+    /// <summary>每页上限。</summary>
+    public const int MaxPageSize = 500;
+
+    /// <summary>所属内容；<see langword="null"/> 不限。</summary>
+    public long? ContentId { get; init; }
+
+    /// <summary>状态；空表示不限。</summary>
+    public IReadOnlyList<string> Statuses { get; init; } = [];
+
+    /// <summary>只要某条评论的直接回复。</summary>
+    public long? ParentId { get; init; }
+
+    /// <summary>只要顶层评论。</summary>
+    public bool TopLevel { get; init; }
+
+    /// <summary>作者名、邮箱或正文包含。</summary>
+    public string? Search { get; init; }
+
+    /// <summary>页码，从 1 起。</summary>
+    public int Page { get; init; } = 1;
+
+    /// <summary>每页条数。</summary>
+    public int PageSize { get; init; } = DefaultPageSize;
+
+    /// <summary>排序。</summary>
+    public CommentOrder Order { get; init; } = CommentOrder.OldestFirst;
+
+    /// <summary>某条内容的评论。</summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <returns>查询。</returns>
+    public static CommentQuery For(long contentId) => new() { ContentId = contentId };
+
+    /// <summary>只要这些状态。</summary>
+    /// <param name="statuses">状态。</param>
+    /// <returns>查询。</returns>
+    public CommentQuery WithStatus(params IReadOnlyList<string> statuses)
+    {
+        ArgumentNullException.ThrowIfNull(statuses);
+        return this with { Statuses = [.. statuses] };
+    }
+
+    /// <summary>分页。</summary>
+    /// <param name="page">页码。</param>
+    /// <param name="size">每页条数。</param>
+    /// <returns>查询。</returns>
+    public CommentQuery Paged(int page, int size = DefaultPageSize)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(size, 1);
+        return this with { Page = page, PageSize = Math.Min(size, MaxPageSize) };
+    }
+}
+
+/// <summary>一页评论。</summary>
+/// <param name="Items">本页评论。</param>
+/// <param name="Page">页码。</param>
+/// <param name="PageSize">每页条数。</param>
+/// <param name="Total">总条数。</param>
+public sealed record CommentPage(IReadOnlyList<Comment> Items, int Page, int PageSize, int Total)
+{
+    /// <summary>总页数。</summary>
+    public int TotalPages => PageSize <= 0 ? 0 : (int)Math.Ceiling(Total / (double)PageSize);
+}
+
+/// <summary>评论树的一个节点：评论与它的回复（按时间）。</summary>
+/// <param name="Comment">评论。</param>
+/// <param name="Replies">回复。</param>
+public sealed record CommentNode(Comment Comment, IReadOnlyList<CommentNode> Replies);
+
+/// <summary>保存评论的结果。</summary>
+public sealed record CommentSaveResult
+{
+    private CommentSaveResult()
+    {
+    }
+
+    /// <summary>是否没存成（校验不通过或被否决）。</summary>
+    public bool Vetoed => Comment is null;
+
+    /// <summary>保存后的评论；没存成为 <see langword="null"/>。</summary>
+    public Comment? Comment { get; private init; }
+
+    /// <summary>原因；成功时为空。</summary>
+    public IReadOnlyList<string> Messages { get; private init; } = [];
+
+    /// <summary>成功。</summary>
+    /// <param name="comment">保存后的评论。</param>
+    /// <returns>结果。</returns>
+    public static CommentSaveResult Saved(Comment comment)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        return new CommentSaveResult { Comment = comment };
+    }
+
+    /// <summary>没存成。</summary>
+    /// <param name="messages">原因。</param>
+    /// <returns>结果。</returns>
+    public static CommentSaveResult Rejected(IReadOnlyList<string> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return new CommentSaveResult { Messages = messages };
+    }
+}
+
+/// <summary>保存评论前，可否决（反垃圾插件在这里拦）。</summary>
+/// <param name="Draft">即将保存的草稿（正文已清洗，状态已定）。</param>
+/// <param name="Before">修改前的评论；新建为 <see langword="null"/>。</param>
+/// <param name="Content">所属内容。</param>
+public sealed record CommentSaving(CommentDraft Draft, Comment? Before, Content Content) : VetoableArgs;
+
+/// <summary>评论保存后。</summary>
+/// <param name="Comment">保存后的评论。</param>
+/// <param name="Before">修改前的评论；新建为 <see langword="null"/>。</param>
+/// <param name="IsNew">是否新建。</param>
+public sealed record CommentSaved(Comment Comment, Comment? Before, bool IsNew);
+
+/// <summary>评论状态迁移。</summary>
+/// <param name="Comment">迁移后的评论。</param>
+/// <param name="From">原状态；新建为 <see langword="null"/>。</param>
+/// <param name="To">新状态。</param>
+public sealed record CommentStatusChanged(Comment Comment, string? From, string To);
+
+/// <summary>评论钩子。带键的钩子以所属内容的类型为键：<c>CommentHooks.Saved.For("post")</c>。</summary>
+public static class CommentHooks
+{
+    /// <summary>新评论的初始状态：缺省是「能审核评论的人直接通过，其他人待审核」；反垃圾插件可改成 spam。</summary>
+    public static readonly KeyedFilterHook<string, CommentDraft> InitialStatus = new("comment.initial-status");
+
+    /// <summary>保存前，可否决。</summary>
+    public static readonly KeyedActionHook<CommentSaving> Saving = new("comment.saving");
+
+    /// <summary>保存后。</summary>
+    public static readonly KeyedActionHook<CommentSaved> Saved = new("comment.saved");
+
+    /// <summary>状态迁移（含新建）。</summary>
+    public static readonly KeyedActionHook<CommentStatusChanged> StatusChanged = new("comment.status-changed");
+
+    /// <summary>彻底删除后。</summary>
+    public static readonly KeyedActionHook<CommentRef> Deleted = new("comment.deleted");
+}
+
+/// <summary>评论的读写入口。请求作用域服务。</summary>
+public interface ICommentStore
+{
+    /// <summary>保存（新建或修改）：内容要存在、已发布且开了评论；访客要有名字和邮箱；正文非空并按行内白名单清洗；<c>Comment.Saving</c> 可否决。</summary>
+    /// <param name="draft">草稿。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    /// <exception cref="ContentNotFoundException">修改的评论不存在。</exception>
+    /// <exception cref="ContentConflictException">版本号已过时。</exception>
+    Task<CommentSaveResult> SaveAsync(CommentDraft draft, CancellationToken cancellationToken = default);
+
+    /// <summary>按 ID 读取。</summary>
+    /// <param name="id">评论 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>评论；不存在为 <see langword="null"/>。</returns>
+    Task<Comment?> GetAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>查询一页。</summary>
+    /// <param name="query">查询。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果页。</returns>
+    Task<CommentPage> QueryAsync(CommentQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>某条内容已通过的评论树（前台用），按时间。</summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>顶层评论及其回复。</returns>
+    Task<IReadOnlyList<CommentNode>> TreeAsync(long contentId, CancellationToken cancellationToken = default);
+
+    /// <summary>一批内容各有多少条已通过的评论。</summary>
+    /// <param name="contentIds">内容 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>内容 ID → 条数；没有评论的不在结果里。</returns>
+    Task<IReadOnlyDictionary<long, int>> CountsAsync(IReadOnlyList<long> contentIds, CancellationToken cancellationToken = default);
+
+    /// <summary>改状态（审核、标垃圾、进回收站、恢复），触发 <c>Comment.StatusChanged</c>。</summary>
+    /// <param name="id">评论 ID。</param>
+    /// <param name="status">新状态。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>改后的评论。</returns>
+    /// <exception cref="ContentNotFoundException">评论不存在。</exception>
+    /// <exception cref="ContentException">状态未知。</exception>
+    Task<Comment> SetStatusAsync(long id, string status, CancellationToken cancellationToken = default);
+
+    /// <summary>彻底删除（回复一并删除），触发 <c>Comment.Deleted</c>。</summary>
+    /// <param name="id">评论 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>是否存在并已删除。</returns>
+    Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
+}

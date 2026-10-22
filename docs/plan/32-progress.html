@@ -14,6 +14,50 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-22 · 阶段 3 第 4 周：评论、菜单、媒体</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 3 第五条的计划：评论（存储、审核、钩子、前台评论区）、菜单（存储、位置、解析、<code>{% menu %}</code> 接真数据）、媒体（上传、魔数识别、本地存储、<code>media</code> 内容类型与 <code>media_files</code>、特色图、<code>image_url / image_tag</code>）。仍是后端；没有碰任何界面。S3 兼容存储与派生尺寸任务留到任务队列那周（派生要图像库与后台任务，S3 要连接配置与凭据管理，一起做）。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（17 / 20）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>评论：内容要开放评论、访客要名字与邮箱、正文清洗、IP 只存哈希；审核状态与钩子</td><td>通过</td><td><code>CommentStoreTests</code>：页面类型不开放评论、草稿不能评论、访客校验、正文去脚本与事件属性、IP 哈希与原文无关；匿名访客待审核、能审核的人直接通过、<code>Comment.InitialStatus</code> 钩子把含「广告」的标为垃圾；回复必须属于同一内容；树与计数只算已通过的；审核触发 <code>StatusChanged</code>；删父评论回复一并删；前台单页渲染评论区，页面类型没有</td></tr>
+  <tr><td>菜单：扁平存储、树形编辑、挂位置；指向内容与术语的项渲染时解析，未发布的不出现</td><td>通过</td><td><code>MenuStoreTests</code>：种类 / 目标 / 地址校验（拒绝 <code>javascript:</code>），内容项取固定链接并回退标题、术语项取归档链接、草稿内容整项不出现，一个位置只挂一个菜单（新菜单抢位置，旧的摘下），往返修改菜单项 ID 稳定；前台 <code>{% menu 'primary' %}</code> 输出嵌套 <code>ul.menu / ul.sub-menu</code>，当前页标 <code>current</code> 与 <code>aria-current</code>，没挂菜单的位置仍是空 <code>nav</code></td></tr>
+  <tr><td>媒体：按魔数识别真实类型、大小限制、文件名清洗、允许的类型可配；<code>IFileStore</code> 写原件、记哈希；建 <code>media</code> 内容 + <code>media_files</code>；读宽高</td><td>通过</td><td><code>MediaSnifferTests</code>（JPEG / PNG / GIF / WebP / AVIF / MP4 / PDF / ZIP / SVG，PNG / GIF / JPEG 宽高）与 <code>MediaLibraryTests</code>：扩展名写错也按内容识别、路径 <code>2026/01/cover-photo.png</code>、同名加 <code>-2</code>、认不出的与空文件拒绝、SVG 默认拒绝、<code>Media.Uploading</code> 可否决（文件没落盘）、查询与修改、删除时文件没了且特色图引用清空</td></tr>
+  <tr><td>特色图与 <code>image_tag</code></td><td>通过</td><td>内容保存校验特色图是一条媒体；Aurora 单页输出 <code>&lt;img src alt width height loading="lazy"&gt;</code>，尺寸还没生成时回退原图并带原图宽高</td></tr>
+  <tr><td>命令行</td><td>通过</td><td><code>CliTests</code>：<code>media upload / list</code>、<code>content create --featured</code>、<code>menu create / add（--content、--url、--term、--parent）/ list</code>、<code>comment create / list / status</code></td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约</td><td><code>NetPress.Comments</code>：<code>CommentStatus / Comment / CommentDraft / CommentQuery / CommentNode / ICommentStore / CommentHooks</code>（<code>InitialStatus / Saving / Saved / StatusChanged / Deleted</code>，以内容类型为键）；<code>NetPress.Menus</code>：<code>MenuItemKinds / MenuItem / Menu / MenuDraft / MenuItemDraft / ResolvedMenuItem / IMenuStore</code>；<code>NetPress.Media</code>：<code>MediaContentType / MediaItem / MediaUpload / MediaQuery / IMediaLibrary / IFileStore / ImageSize / IImageSizeRegistry / ImageSizes / MediaHooks</code>（<code>Uploading / Uploaded / Deleted</code>）；<code>Content.FeaturedMediaId</code> 与 <code>ContentDraft.FeaturedMediaId</code>；<code>IShellBuilder.ImageSizes</code></td></tr>
+  <tr><td>数据层</td><td><code>comments</code>（内容、父评论都级联，<code>(content_id, status, created_at)</code> 索引）、<code>menus</code>（slug 唯一、位置存 JSON 数组）、<code>menu_items</code>（菜单与父项级联，<code>(menu_id, parent_id, sort_order)</code>）、<code>media_files</code>（与 <code>media</code> 内容一对一，哈希与类型索引，焦点、替代文本、说明、派生尺寸 JSON）、<code>contents.featured_media_id</code>；迁移 <code>CommentsMenusMedia</code> 两个提供者各一份</td></tr>
+  <tr><td>内容子系统</td><td><code>CommentStore</code>（登录用户用显示名与邮箱、访客校验、正文行内白名单、初始状态按 <code>comments:moderate</code> 能力再过钩子、IP 以站点 UID 做盐哈希、树 / 计数 / 改状态 / 删除）；<code>MenuStore</code>（校验、slug 唯一、位置独占、菜单项按 ID 对照更新、解析内容与术语项）；<code>ContentStore</code> 校验特色图。模块 <code>netpress.comments</code> / <code>netpress.menus</code> 仍是薄壳：存储在核心（表由核心迁移管理），模块是启停开关与扩展点</td></tr>
+  <tr><td>媒体子系统（<code>NetPress.Media</code>）</td><td><code>MediaOptions</code>（上传目录、公开路径 <code>/media</code>、20 MB 上限、允许的类型、SVG 开关）；<code>MediaSniffer</code>（魔数识别 + 不解码读宽高）；<code>LocalFileStore</code>（根目录内、拒绝 <code>..</code>）；<code>ImageSizeRegistry</code>（缩略图 150×150 裁剪、中 300、大 1024）；<code>MediaLibrary</code>（读入 → 识别 → 校验 → 哈希与宽高 → 否决钩子 → 落盘 → 建内容与文件行 → 钩子）；<code>media</code> 内容类型由子系统注册（不公开，作者能传自己的）；上传目录按公开路径由静态文件中间件出（长期缓存、<code>nosniff</code>）</td></tr>
+  <tr><td>主题</td><td><code>menus.{位置}</code> 全局与 <code>{% menu %}</code> 真渲染（<code>MenuItemView</code>：标签、地址、种类、是否当前、子项、字段）；单页的 <code>comments</code> 全局（<code>CommentView</code> 树）、<code>content.comment_count / comments_open</code>；<code>content.featured_image</code>（<code>ImageView</code> 加说明、类型、各尺寸地址）与 <code>image_url / image_tag</code>（尺寸没生成时回退原图）；Aurora 单页的评论区片段 <code>parts/comments</code> / <code>parts/comment</code></td></tr>
+  <tr><td>命令行</td><td><code>media upload &lt;file&gt; [--title --alt --caption]</code>、<code>media list</code>、<code>content create --featured</code>；<code>menu create --name [--slug] [--location]…</code>、<code>menu add &lt;slug&gt; [--label] [--url | --content type:slug | --term tax:slug] [--parent id]</code>、<code>menu list</code>；<code>comment create --content &lt;id|type:slug&gt; [--name --email | --user] --body [--parent]</code>、<code>comment list [--content] [--status]</code>、<code>comment status &lt;id&gt; &lt;status&gt;</code></td></tr>
+  <tr><td>测试</td><td>新增 <code>CommentMenuMediaTests</code>（评论存储与前台、菜单存储与渲染、魔数识别、媒体库与特色图）、命令行用例；集成测试的表清单加上四张新表。Debug 与 Release 各 319 个测试通过，Release 零警告，<code>dotnet format</code> 干净；命令行与宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>内置模块的存储放哪</td><td>架构测试规定插件与内置模块只引用 SDK，而评论、菜单的表由核心迁移统一管理（17）。所以存储实现（<code>CommentStore / MenuStore</code>）放在核心内容子系统，模块只是启停开关与扩展点——停用评论模块，存储仍在，但前台不会有评论表单与端点（随 API 加入时挂在模块上）。第三方插件要自己的表仍走 <code>NetPress.Sdk.Data</code> 的带前缀自建表</td></tr>
+  <tr><td>评论的初始状态</td><td>先按「当前访客有没有 <code>comments:moderate</code>」定缺省（有就通过，没有就待审核），再过 <code>Comment.InitialStatus</code> 过滤器（反垃圾插件改成 spam）；草稿显式给了状态就用草稿的。命令行是系统身份，发的评论直接通过。评论正文按行内白名单清洗，段落靠换行，主题用 <code>newline_to_br</code></td></tr>
+  <tr><td>菜单项 ID 要稳定</td><td>第一版整体删了重插，命令行加一项、后台拖一下就全换 ID，引用它的东西全失效。改成按 ID 对照更新（带着 ID 的更新、没有的新建、消失的删掉），<code>ToDraft</code> 往返保留 ID。只改菜单项时菜单行本身没变化，显式把它标为已修改，版本号照样递增</td></tr>
+  <tr><td>菜单解析的时机</td><td>每次渲染按主题声明的位置解析（内容项与术语项各一条批量查询），没做缓存——菜单项少、查询便宜，查询缓存那周统一加标签缓存。指向未发布内容的项连同子项整体不出现，而不是只去掉链接</td></tr>
+  <tr><td>媒体是内容</td><td>按 17 的说法做：<code>media</code> 是内容类型（标题、作者、不公开），文件信息在 <code>media_files</code>；上传经 <code>IContentStore.SaveAsync</code> 走内容钩子，<code>Content.Saving</code> 否决时把刚落盘的文件删掉。<code>media</code> 类型由媒体子系统的注册表贡献者注册（不是插件），能力照常生成 <code>content:media:*</code></td></tr>
+  <tr><td>宽高不解码</td><td>只读文件头（PNG IHDR、GIF 头、WebP 三种块、JPEG SOF 帧头），不引入图像库；派生尺寸要解码与缩放，随任务队列引入 NetVips。<code>image_tag</code> 现在总是原图：尺寸没生成时回退原图并带原图宽高，模板不用改</td></tr>
+  <tr><td>过滤器返回可信 HTML</td><td>在过滤器里直接 <code>new ObjectValue(new Html(...))</code> 会被当普通对象 <code>ToString()</code> 后编码；要 <code>FluidValue.Create(html, context.Options)</code> 让注册的值转换器把 <code>Html</code> 变成不编码的字符串值</td></tr>
+  <tr><td>测试里的「匿名访客」</td><td><code>ICurrentUser</code> 没有 HTTP 上下文时是系统身份（命令行、任务都这样），测匿名就给 <code>IHttpContextAccessor</code> 设一个空的 <code>DefaultHttpContext</code>，用完清掉</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 3 第 5 周：任务队列最小版（<code>jobs</code> 表、租约、重试、定时；定时发布、派生尺寸（NetVips）、修订清理、字段索引回填、S3 存储实现）与 <code>ContentQuery</code> 查询缓存（HybridCache、标签失效、两层查询钩子 <code>Query.Expression</code>）、10 万条基准；</li>
+  <li>之后：REST API v1 + OpenAPI（含个人访问令牌、cookie 登录流程与账户页面、评论表单与端点、上传端点、<code>html:unfiltered</code> 与 <code>AuthorId</code> 接当前用户）。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-22 · 阶段 3 第 3 周：用户、角色、能力与资源授权、作者归档</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 3 第四条的计划：ASP.NET Core Identity 的账户与角色表加 <code>user_profiles</code>、用户目录与角色目录、能力注册表（内容类型与分类法的能力自动生成）、能力判定与内容资源授权（<code>map_meta_cap</code> 那一套）、当前用户、作者归档、模板里的 <code>user</code> 与 <code>can</code>、命令行 <code>user create / list / roles</code> 与 <code>install --admin-*</code>。仍是后端；没有碰任何界面。个人访问令牌、登录 / 注册页面与 cookie 登录流程留到 REST API 那周（令牌是 API 的认证方式；账户页面是前台模板，与 API 的 <code>/account</code> 端点一起做）。</p>
 

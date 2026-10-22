@@ -1,16 +1,82 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using NetPress.Contents;
+using NetPress.Kernel.Shells;
+using NetPress.Users;
 
 namespace NetPress.Media;
 
 /// <summary>注册媒体子系统。</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>注册上传、文件存储与图像处理（阶段 3 补全）。</summary>
+    /// <summary>
+    /// 注册 <c>media</c> 内容类型与图片尺寸注册表（每个 Shell 一份）、本地文件存储与媒体库（请求作用域），并把上传目录挂到 <see cref="MediaOptions.PublicPath"/> 下。
+    /// S3 兼容存储、派生尺寸任务、SVG 清洗随后加入。
+    /// </summary>
     /// <param name="services">服务集合。</param>
+    /// <param name="configure">选项：上传目录、公开路径、大小与类型限制。</param>
     /// <returns>同一个服务集合。</returns>
-    public static IServiceCollection AddNetPressMedia(this IServiceCollection services)
+    public static IServiceCollection AddNetPressMedia(this IServiceCollection services, Action<MediaOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        var options = new MediaOptions();
+        configure?.Invoke(options);
+        options.UploadsDirectory ??= Path.Combine(Path.GetTempPath(), "netpress", "uploads");
+        services.AddSingleton(options);
+        services.AddSingleton<IShellRegistryContributor, MediaRegistryContributor>();
+        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
+        {
+            var settings = host.GetRequiredService<MediaOptions>();
+            shell.AddSingleton(settings);
+            shell.AddSingleton<IFileStore>(new LocalFileStore(settings.UploadsDirectory!, settings.PublicPath));
+            shell.AddScoped<IMediaLibrary, MediaLibrary>();
+        }));
+        services.AddSingleton<IShellPipelineContributor, UploadsPipeline>();
         return services;
+    }
+
+    /// <summary><c>media</c> 内容类型（不公开、有标题与作者；作者能上传自己的，编辑与管理员管全部）与图片尺寸注册表。</summary>
+    private sealed class MediaRegistryContributor : IShellRegistryContributor
+    {
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
+            registries.Get<IContentTypeRegistry>().Add(MediaContentType.Name, static t => t
+                .Label("媒体")
+                .Supports(ContentFeature.Title | ContentFeature.Author)
+                .Capabilities(authors: [CoreRoles.Author], contributors: [])
+                .Internal());
+            registries.Add(typeof(IImageSizeRegistry), new ImageSizeRegistry(), RegistrySet.CorePluginId);
+        }
+    }
+
+    /// <summary>上传目录按 <see cref="MediaOptions.PublicPath"/> 对外：只出已知类型、长期缓存、禁嗅探；上传目录里不执行任何内容。</summary>
+    private sealed class UploadsPipeline(MediaOptions options) : IShellPipelineContributor
+    {
+        public int Order => 110;
+
+        public void Configure(IApplicationBuilder app, ShellBuildContext context)
+        {
+            if (context.HostServices.GetService<IWebHostEnvironment>() is null)
+            {
+                return;
+            }
+
+            var root = options.UploadsDirectory!;
+            Directory.CreateDirectory(root);
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                RequestPath = new PathString(options.PublicPath.TrimEnd('/')),
+                FileProvider = new PhysicalFileProvider(root),
+                ServeUnknownFileTypes = false,
+                OnPrepareResponse = static response =>
+                {
+                    response.Context.Response.Headers.CacheControl = "public,max-age=604800";
+                    response.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                },
+            });
+        }
     }
 }

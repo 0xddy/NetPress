@@ -33,6 +33,9 @@ public sealed class ContentRecord : ITimestamped, IVersioned
     /// <summary>字段值 JSON 对象。</summary>
     public required string Fields { get; set; }
 
+    /// <summary>特色图的媒体 ID。</summary>
+    public long? FeaturedMediaId { get; set; }
+
     /// <summary>作者用户 ID。</summary>
     public long? AuthorId { get; set; }
 

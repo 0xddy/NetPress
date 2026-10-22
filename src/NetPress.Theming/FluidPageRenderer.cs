@@ -5,10 +5,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NetPress.Blocks;
+using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
+using NetPress.Media;
+using NetPress.Menus;
 using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Theming.Liquid;
@@ -32,6 +35,9 @@ public sealed class FluidPageRenderer : IPageRenderer
     private readonly IUserDirectory _users;
     private readonly ICurrentUser _currentUser;
     private readonly IContentAuthorizer _authorizer;
+    private readonly IMenuStore _menus;
+    private readonly ICommentStore _comments;
+    private readonly IMediaLibrary _media;
     private readonly SiteSnapshotProvider _site;
     private readonly IOptions<SiteOptions> _siteOptions;
     private readonly IHostEnvironment? _environment;
@@ -46,6 +52,9 @@ public sealed class FluidPageRenderer : IPageRenderer
     /// <param name="users">用户目录。</param>
     /// <param name="currentUser">当前访客。</param>
     /// <param name="authorizer">内容资源授权。</param>
+    /// <param name="menus">菜单存储。</param>
+    /// <param name="comments">评论存储。</param>
+    /// <param name="media">媒体库。</param>
     /// <param name="site">站点快照。</param>
     /// <param name="siteOptions">站点 URL 选项。</param>
     /// <param name="environment">宿主环境。</param>
@@ -59,6 +68,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         IUserDirectory users,
         ICurrentUser currentUser,
         IContentAuthorizer authorizer,
+        IMenuStore menus,
+        ICommentStore comments,
+        IMediaLibrary media,
         SiteSnapshotProvider site,
         IOptions<SiteOptions> siteOptions,
         IHostEnvironment? environment = null)
@@ -72,6 +84,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         ArgumentNullException.ThrowIfNull(users);
         ArgumentNullException.ThrowIfNull(currentUser);
         ArgumentNullException.ThrowIfNull(authorizer);
+        ArgumentNullException.ThrowIfNull(menus);
+        ArgumentNullException.ThrowIfNull(comments);
+        ArgumentNullException.ThrowIfNull(media);
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(siteOptions);
         _theme = theme;
@@ -83,6 +98,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         _users = users;
         _currentUser = currentUser;
         _authorizer = authorizer;
+        _menus = menus;
+        _comments = comments;
+        _media = media;
         _site = site;
         _siteOptions = siteOptions;
         _environment = environment;
@@ -154,6 +172,10 @@ public sealed class FluidPageRenderer : IPageRenderer
         var contents = request.Contents.Items.Select(c => new ContentView(c, _hooks, _blocks, _router.PermalinkFor(c))).ToList();
         await FillTermsAsync(content, contents, request, cancellationToken);
         await FillAuthorsAsync(content, contents, request, cancellationToken);
+        await FillFeaturedImagesAsync(content, contents, request, cancellationToken);
+        await FillCommentCountsAsync(content, contents, request, cancellationToken);
+        var menus = await ResolveMenusAsync(route, cancellationToken);
+        var comments = content is not null && content.CommentsOpen ? await CommentViewsAsync(request.Content!.Id, cancellationToken) : [];
         var pagination = request.IsSingular || request.Is404 ? null : new PaginationView
         {
             Page = request.Contents.Page,
@@ -177,6 +199,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             Pagination = pagination,
             Principal = _currentUser.Principal,
             Authorizer = _authorizer,
+            Menus = menus,
         };
 
         var context = new TemplateContext(_theme.Options.TemplateOptions) { AllowModelMembers = false };
@@ -184,8 +207,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         context.SetValue("request", requestView);
         context.SetValue("theme", _theme.CreateThemeView());
         context.SetValue("user", await UserViewAsync(cancellationToken));
-        context.SetValue("menus", new Dictionary<string, object?>(StringComparer.Ordinal));
+        context.SetValue("menus", menus.ToDictionary(static m => m.Key, static m => (object?)m.Value.ToList(), StringComparer.Ordinal));
         context.SetValue("contents", contents);
+        context.SetValue("comments", comments);
         context.SetValue("pagination", pagination);
         if (content is not null)
         {
@@ -263,6 +287,112 @@ public sealed class FluidPageRenderer : IPageRenderer
             content.Author = AuthorViewOf(currentAuthor);
         }
     }
+
+    /// <summary>特色图一次批量取完。</summary>
+    private async Task FillFeaturedImagesAsync(ContentView? content, List<ContentView> contents, IRequestContext request, CancellationToken cancellationToken)
+    {
+        var ids = request.Contents.Items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).ToList();
+        if (request.Content?.FeaturedMediaId is { } own)
+        {
+            ids.Add(own);
+        }
+
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var items = await _media.ForIdsAsync([.. ids.Distinct()], cancellationToken);
+        for (var i = 0; i < contents.Count; i++)
+        {
+            if (request.Contents.Items[i].FeaturedMediaId is { } mediaId && items.TryGetValue(mediaId, out var item))
+            {
+                contents[i].FeaturedImage = ImageViewOf(item);
+            }
+        }
+
+        if (content is not null && request.Content?.FeaturedMediaId is { } current && items.TryGetValue(current, out var currentItem))
+        {
+            content.FeaturedImage = ImageViewOf(currentItem);
+        }
+    }
+
+    /// <summary>评论数与是否开放评论。</summary>
+    private async Task FillCommentCountsAsync(ContentView? content, List<ContentView> contents, IRequestContext request, CancellationToken cancellationToken)
+    {
+        var ids = request.Contents.Items.Select(static c => c.Id).ToList();
+        if (request.Content is { } own && !ids.Contains(own.Id))
+        {
+            ids.Add(own.Id);
+        }
+
+        var counts = ids.Count == 0 ? new Dictionary<long, int>() : await _comments.CountsAsync(ids, cancellationToken);
+        for (var i = 0; i < contents.Count; i++)
+        {
+            var item = request.Contents.Items[i];
+            contents[i].CommentCount = counts.GetValueOrDefault(item.Id);
+            contents[i].CommentsOpen = _types.Find(item.Type)?.Supports.HasFlag(ContentFeature.Comments) == true;
+        }
+
+        if (content is not null && request.Content is { } current)
+        {
+            content.CommentCount = counts.GetValueOrDefault(current.Id);
+            content.CommentsOpen = _types.Find(current.Type)?.Supports.HasFlag(ContentFeature.Comments) == true;
+        }
+    }
+
+    private async Task<List<CommentView>> CommentViewsAsync(long contentId, CancellationToken cancellationToken)
+    {
+        var tree = await _comments.TreeAsync(contentId, cancellationToken);
+        return [.. tree.Select(Convert)];
+
+        static CommentView Convert(CommentNode node) => new()
+        {
+            Id = node.Comment.Id,
+            ParentId = node.Comment.ParentId,
+            AuthorName = node.Comment.AuthorName,
+            IsByUser = node.Comment.UserId is not null,
+            Body = new Html(node.Comment.Body),
+            CreatedAt = node.Comment.CreatedAt,
+            Replies = [.. node.Replies.Select(Convert)],
+        };
+    }
+
+    /// <summary>主题声明的每个位置都解析一遍；当前页的项标 <c>is_current</c>。</summary>
+    private async Task<Dictionary<string, IReadOnlyList<MenuItemView>>> ResolveMenusAsync(RouteValues route, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, IReadOnlyList<MenuItemView>>(StringComparer.Ordinal);
+        foreach (var location in _theme.CreateThemeView().Menus.Keys)
+        {
+            var items = await _menus.ResolveAsync(location, cancellationToken);
+            result[location] = [.. items.Select(Convert)];
+        }
+
+        return result;
+
+        MenuItemView Convert(ResolvedMenuItem item) => new()
+        {
+            Id = item.Item.Id,
+            Label = item.Label,
+            Url = item.Url,
+            Kind = item.Item.Kind,
+            IsCurrent = item.Url is { } url && string.Equals(url, route.Path, StringComparison.Ordinal),
+            Children = [.. item.Children.Select(Convert)],
+            Fields = item.Item.Fields.ToDictionary(static f => f.Key, static f => JsonValues.ToObject(f.Value), StringComparer.Ordinal),
+        };
+    }
+
+    private ImageView ImageViewOf(MediaItem item) => new()
+    {
+        Id = item.Id,
+        Url = item.Url,
+        Alt = item.Alt,
+        Caption = item.Caption,
+        Width = item.Width ?? 0,
+        Height = item.Height ?? 0,
+        MimeType = item.MimeType,
+        Sizes = item.Variants.Keys.ToDictionary(static k => k, k => _media.UrlFor(item, k), StringComparer.Ordinal),
+    };
 
     private AuthorView AuthorViewOf(User user) => new()
     {

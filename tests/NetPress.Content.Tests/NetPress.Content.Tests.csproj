@@ -15,6 +15,7 @@
     <ProjectReference Include="../../src/NetPress.Theming/NetPress.Theming.csproj" />
     <ProjectReference Include="../../src/NetPress.Blocks/NetPress.Blocks.csproj" />
     <ProjectReference Include="../../src/NetPress.Identity/NetPress.Identity.csproj" />
+    <ProjectReference Include="../../src/NetPress.Media/NetPress.Media.csproj" />
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
     <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />

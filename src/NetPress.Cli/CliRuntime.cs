@@ -11,6 +11,7 @@ using NetPress.Identity;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Media;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Menus;
@@ -129,7 +130,8 @@ internal sealed class CliRuntime : IAsyncDisposable
             .AddNetPressRouting()
             .AddNetPressTheming(configuration)
             .AddNetPressBlocks()
-            .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"));
+            .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
+            .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"));
         services.Configure<ThemingOptions>(options => options.Path ??= FindThemes(contentRoot));
 
         return new CliRuntime(services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }), dataDirectory, provider.Name, output, error);

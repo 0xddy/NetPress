@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetPress.Comments;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Kernel.Shells;
+using NetPress.Menus;
 
 namespace NetPress.Contents;
 
@@ -10,7 +12,7 @@ namespace NetPress.Contents;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// 注册内容类型、字段类型、内容状态、分类法四个注册表（每个 Shell 一份，核心条目先进）、字段校验器、内容存储与术语存储（请求作用域）；
+    /// 注册内容类型、字段类型、内容状态、分类法四个注册表（每个 Shell 一份，核心条目先进）、字段校验器、内容 / 术语 / 评论 / 菜单存储（请求作用域）；
     /// 查询缓存随阶段 3 后几周补全。
     /// </summary>
     /// <param name="services">服务集合。</param>
@@ -25,6 +27,8 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<FieldValidator>();
             shell.AddScoped<IContentStore, ContentStore>();
             shell.AddScoped<ITermStore, TermStore>();
+            shell.AddScoped<ICommentStore, CommentStore>();
+            shell.AddScoped<IMenuStore, MenuStore>();
         }));
         return services;
     }

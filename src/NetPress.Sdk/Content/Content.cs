@@ -42,6 +42,9 @@ public sealed record Content
     /// <summary>挂着的术语：分类法 → 术语 ID（按关联顺序）。术语本身经 <c>ITermStore.ForContentAsync</c> 取。</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<long>> Terms { get; init; } = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
 
+    /// <summary>特色图的媒体 ID。</summary>
+    public long? FeaturedMediaId { get; init; }
+
     /// <summary>作者用户 ID。</summary>
     public long? AuthorId { get; init; }
 
@@ -82,6 +85,7 @@ public sealed record Content
         other is not null
         && Id == other.Id && Uid == other.Uid && Type == other.Type && Status == other.Status && Slug == other.Slug && Title == other.Title
         && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
+        && FeaturedMediaId == other.FeaturedMediaId
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
 
@@ -101,6 +105,7 @@ public sealed record Content
         Body = Body,
         Fields = Fields,
         Terms = Terms,
+        FeaturedMediaId = FeaturedMediaId,
         AuthorId = AuthorId,
         ParentId = ParentId,
         SortOrder = SortOrder,
@@ -141,6 +146,9 @@ public sealed record ContentDraft(string Type)
     /// <summary>挂的术语：分类法 → 术语 ID。保存时校验分类法挂在该类型上、术语属于该分类法；整体替换。</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<long>> Terms { get; init; } = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
 
+    /// <summary>特色图的媒体 ID；保存时校验它是一条媒体。</summary>
+    public long? FeaturedMediaId { get; init; }
+
     /// <summary>
     /// 是否允许原始 HTML 区块不经清洗（对应 <c>html:unfiltered</c> 能力）。调用方在检查过当前用户能力后才设为 <see langword="true"/>；
     /// 为 <see langword="false"/> 时原始 HTML 区块按块级白名单清洗，其它区块的富文本属性始终按行内白名单清洗。
@@ -175,7 +183,7 @@ public sealed record ContentDraft(string Type)
         other is not null
         && Type == other.Type && Id == other.Id && Version == other.Version && Status == other.Status && Slug == other.Slug && Title == other.Title
         && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
-        && AllowUnfilteredHtml == other.AllowUnfilteredHtml
+        && FeaturedMediaId == other.FeaturedMediaId && AllowUnfilteredHtml == other.AllowUnfilteredHtml
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt;
 

@@ -21,7 +21,7 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题", "--admin-user", "admin", "--admin-email", "admin@cli.test", "--admin-password", "admin-pass-1");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 5 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 6 个迁移", install.Output, StringComparison.Ordinal);
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
@@ -69,6 +69,45 @@ public sealed class CliTests : IDisposable
         var tagged = await RunAsync("content", "create", "--title", "带术语", "--status", "published", "--term", "category=dotnet");
         Assert.Equal(0, tagged.ExitCode);
         Assert.Contains("已创建 post #3「带术语」", tagged.Output, StringComparison.Ordinal);
+
+        var pixel = Path.Combine(_dataDirectory, "pixel.png");
+        await File.WriteAllBytesAsync(pixel, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), Ct);
+        var upload = await RunAsync("media", "upload", pixel, "--alt", "像素");
+        Assert.Equal(0, upload.ExitCode);
+        Assert.Contains("已上传媒体 #4「pixel」：image/png，", upload.Output, StringComparison.Ordinal);
+        Assert.Contains("，1×1，地址 /media/", upload.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("media", "upload", Path.Combine(_dataDirectory, "missing.png"))).ExitCode);
+        Assert.Contains("媒体 1 个", (await RunAsync("media", "list")).Output, StringComparison.Ordinal);
+        var withImage = await RunAsync("content", "create", "--title", "带图", "--status", "published", "--featured", "4");
+        Assert.Equal(0, withImage.ExitCode);
+        Assert.Contains("已创建 post #5「带图」", withImage.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("content", "create", "--title", "坏图", "--featured", "99")).ExitCode);
+
+        var menu = await RunAsync("menu", "create", "--name", "主导航", "--location", "primary");
+        Assert.Equal(0, menu.ExitCode);
+        Assert.Contains("已创建菜单 #1「主导航」，slug 主导航，位置 primary", menu.Output, StringComparison.Ordinal);
+        Assert.Contains("现有 1 项", (await RunAsync("menu", "add", "主导航", "--content", "page:about")).Output, StringComparison.Ordinal);
+        Assert.Contains("现有 2 项", (await RunAsync("menu", "add", "主导航", "--label", "搜索", "--url", "/search")).Output, StringComparison.Ordinal);
+        Assert.Contains("现有 3 项", (await RunAsync("menu", "add", "主导航", "--label", "技术", "--term", "category:tech", "--parent", "2")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("menu", "add", "主导航", "--content", "page:nope")).ExitCode);
+        Assert.Equal(1, (await RunAsync("menu", "add", "nope", "--label", "x", "--url", "/x")).ExitCode);
+        var menuList = await RunAsync("menu", "list");
+        Assert.Contains("  #1 主导航 (主导航) 位置 primary，3 项", menuList.Output, StringComparison.Ordinal);
+        Assert.Contains("    #1 （取目标标题） → content #2", menuList.Output, StringComparison.Ordinal);
+        Assert.Contains("      #3 技术 → term #1", menuList.Output, StringComparison.Ordinal);
+
+        var comment = await RunAsync("comment", "create", "--content", "post:hello-world", "--name", "访客", "--email", "guest@cli.test", "--body", "你好");
+        Assert.Equal(0, comment.ExitCode);
+        Assert.Contains("已发表评论 #1（内容 #1，访客），状态 approved", comment.Output, StringComparison.Ordinal);
+        var reply = await RunAsync("comment", "create", "--content", "1", "--user", "admin", "--body", "回复", "--parent", "1");
+        Assert.Equal(0, reply.ExitCode);
+        Assert.Contains("已发表评论 #2（内容 #1，admin），状态 approved", reply.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("comment", "create", "--content", "1", "--user", "nobody", "--body", "x")).ExitCode);
+        Assert.Equal(1, (await RunAsync("comment", "create", "--content", "page:about", "--name", "访客", "--email", "guest@cli.test", "--body", "x")).ExitCode);
+        Assert.Contains("评论 #1 的状态：pending", (await RunAsync("comment", "status", "1", "pending")).Output, StringComparison.Ordinal);
+        Assert.Contains("评论 1 条", (await RunAsync("comment", "list", "--status", "pending")).Output, StringComparison.Ordinal);
+        Assert.Contains("评论 2 条", (await RunAsync("comment", "list", "--content", "post:hello-world")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("comment", "status", "99", "spam")).ExitCode);
 
         var terms = await RunAsync("term", "list", "--taxonomy", "category");
         Assert.Equal(0, terms.ExitCode);
@@ -134,7 +173,10 @@ public sealed class CliTests : IDisposable
         var descriptor = await db.ShellDescriptors.SingleAsync(Ct);
         Assert.Equal(4, descriptor.Version);
         Assert.Equal("starter", descriptor.Theme);
-        Assert.Equal(3, await db.Contents.CountAsync(Ct));
+        Assert.Equal(5, await db.Contents.CountAsync(Ct));
+        Assert.Equal(1, await db.MediaFiles.CountAsync(Ct));
+        Assert.Equal(2, await db.Comments.CountAsync(Ct));
+        Assert.Equal(3, await db.MenuItems.CountAsync(Ct));
         Assert.Equal(2, await db.Terms.CountAsync(Ct));
         Assert.Equal(2, await db.Users.CountAsync(Ct));
         Assert.Equal(5, await db.Roles.CountAsync(Ct));

@@ -42,4 +42,7 @@ public sealed class PageContext
 
     /// <summary>内容资源授权，给 <c>can</c> 过滤器。</summary>
     public IContentAuthorizer? Authorizer { get; init; }
+
+    /// <summary>按位置解析好的菜单，给 <c>{% menu %}</c> 标签。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<MenuItemView>> Menus { get; init; } = new Dictionary<string, IReadOnlyList<MenuItemView>>(StringComparer.Ordinal);
 }

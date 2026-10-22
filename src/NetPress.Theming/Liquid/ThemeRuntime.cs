@@ -27,7 +27,7 @@ public sealed class ThemeRuntime : IDisposable
 
     private static readonly HashSet<Type> ViewTypes =
     [
-        typeof(SiteView), typeof(RequestView), typeof(ContentView), typeof(PaginationView), typeof(ThemeView), typeof(AuthorView), typeof(TermView), typeof(ImageView), typeof(UserView),
+        typeof(SiteView), typeof(RequestView), typeof(ContentView), typeof(PaginationView), typeof(ThemeView), typeof(AuthorView), typeof(TermView), typeof(ImageView), typeof(UserView), typeof(MenuItemView), typeof(CommentView),
     ];
 
     private readonly ILogger _logger;
@@ -298,10 +298,42 @@ public sealed class ThemeRuntime : IDisposable
             filters.AddFilter("permalink", static (input, _, _) => new ValueTask<FluidValue>(input.ToObjectValue() is ContentView view ? StringValue.Create(view.Url) : NilValue.Instance));
             filters.AddFilter("excerpt", Excerpt);
             filters.AddFilter("asset_url", (input, _, _) => new ValueTask<FluidValue>(runtime.FindAssetUrl(input.ToStringValue()) is { } url ? StringValue.Create(url) : NilValue.Instance));
-            filters.AddFilter("image_url", static (_, _, _) => new ValueTask<FluidValue>(NilValue.Instance));
-            filters.AddFilter("image_tag", static (_, _, _) => new ValueTask<FluidValue>(NilValue.Instance));
+            filters.AddFilter("image_url", static (input, arguments, _) => new ValueTask<FluidValue>(input.ToObjectValue() is ImageView image ? StringValue.Create(ImageUrl(image, arguments.Count > 0 ? arguments.At(0).ToStringValue() : null)) : NilValue.Instance));
+            filters.AddFilter("image_tag", ImageTag);
             filters.AddFilter("can", Can);
         }
+
+        /// <summary><c>{{ image | image_tag: 'card', loading: 'lazy', class: 'cover' }}</c>：<c>&lt;img&gt;</c>，带宽高与替代文本；尺寸没生成时用原图。</summary>
+        private static ValueTask<FluidValue> ImageTag(FluidValue input, FilterArguments arguments, TemplateContext context)
+        {
+            if (input.ToObjectValue() is not ImageView image)
+            {
+                return new ValueTask<FluidValue>(NilValue.Instance);
+            }
+
+            var size = arguments.Count > 0 && arguments.Names.Count() < arguments.Count ? arguments.At(0).ToStringValue() : null;
+            var url = ImageUrl(image, size);
+            var builder = new StringBuilder(256);
+            builder.Append("<img src=\"").Append(Encoder.Encode(url)).Append("\" alt=\"").Append(Encoder.Encode(image.Alt)).Append('"');
+            if ((size is null || !image.Sizes.ContainsKey(size)) && image.Width > 0 && image.Height > 0)
+            {
+                builder.Append(" width=\"").Append(image.Width.ToString(CultureInfo.InvariantCulture)).Append("\" height=\"").Append(image.Height.ToString(CultureInfo.InvariantCulture)).Append('"');
+            }
+
+            foreach (var name in arguments.Names)
+            {
+                if (name is "loading" or "class" or "decoding" or "sizes" or "fetchpriority")
+                {
+                    builder.Append(' ').Append(name).Append("=\"").Append(Encoder.Encode(arguments[name].ToStringValue())).Append('"');
+                }
+            }
+
+            builder.Append('>');
+            return new ValueTask<FluidValue>(FluidValue.Create(new Html(builder.ToString()), context.Options));
+        }
+
+        private static string ImageUrl(ImageView image, string? size) =>
+            size is not null && image.Sizes.TryGetValue(size, out var url) ? url : image.Url;
 
         /// <summary><c>{% if user | can: 'edit', content %}</c> / <c>{% if user | can: 'create', 'post' %}</c>：按当前访客的身份做资源授权。</summary>
         private static async ValueTask<FluidValue> Can(FluidValue input, FilterArguments arguments, TemplateContext context)
@@ -358,7 +390,7 @@ public sealed class ThemeRuntime : IDisposable
         }
     }
 
-    /// <summary>核心标签：head、footer、paginate、menu、region（菜单与区域随对应模块加入，现在输出占位容器）。</summary>
+    /// <summary>核心标签：head、footer、paginate、menu、region（区域随区块模块加入，现在输出占位容器）。</summary>
     private static class Tags
     {
         public static void Register(FluidViewParser parser)
@@ -366,7 +398,7 @@ public sealed class ThemeRuntime : IDisposable
             parser.RegisterEmptyTag("head", Head);
             parser.RegisterEmptyTag("footer", Footer);
             parser.RegisterEmptyTag("paginate", Paginate);
-            parser.RegisterExpressionTag("menu", static (expression, writer, encoder, context) => Placeholder("menu", expression, writer, encoder, context));
+            parser.RegisterExpressionTag("menu", Menu);
             parser.RegisterExpressionTag("region", static (expression, writer, encoder, context) => Placeholder("region", expression, writer, encoder, context));
         }
 
@@ -452,6 +484,72 @@ public sealed class ThemeRuntime : IDisposable
 
             writer.Write("</nav>");
             return new ValueTask<Completion>(Completion.Normal);
+        }
+
+        /// <summary><c>{% menu 'primary' %}</c>：<c>&lt;nav class="np-menu np-menu-primary"&gt;</c> 里嵌套的 <c>&lt;ul class="menu"&gt;</c>；位置上没挂菜单就是空容器。</summary>
+        private static async ValueTask<Completion> Menu(Expression expression, TextWriter writer, TextEncoder encoder, TemplateContext context)
+        {
+            var name = (await expression.EvaluateAsync(context)).ToStringValue();
+            var encodedName = encoder.Encode(name);
+            await writer.WriteAsync($"<nav class=\"np-menu np-menu-{encodedName}\" data-menu=\"{encodedName}\">");
+            if (Page(context)?.Menus.TryGetValue(name, out var items) == true && items.Count > 0)
+            {
+                WriteMenuItems(writer, encoder, items, "menu");
+            }
+
+            await writer.WriteAsync("</nav>");
+            return Completion.Normal;
+        }
+
+        private static void WriteMenuItems(TextWriter writer, TextEncoder encoder, IReadOnlyList<MenuItemView> items, string listClass)
+        {
+            writer.Write("<ul class=\"");
+            writer.Write(listClass);
+            writer.Write("\">");
+            foreach (var item in items)
+            {
+                writer.Write("<li class=\"menu-item");
+                if (item.IsCurrent)
+                {
+                    writer.Write(" current");
+                }
+
+                if (item.Children.Count > 0)
+                {
+                    writer.Write(" has-children");
+                }
+
+                writer.Write("\">");
+                if (item.Url is { } url)
+                {
+                    writer.Write("<a href=\"");
+                    writer.Write(encoder.Encode(url));
+                    writer.Write("\"");
+                    if (item.IsCurrent)
+                    {
+                        writer.Write(" aria-current=\"page\"");
+                    }
+
+                    writer.Write(">");
+                    writer.Write(encoder.Encode(item.Label));
+                    writer.Write("</a>");
+                }
+                else
+                {
+                    writer.Write("<span>");
+                    writer.Write(encoder.Encode(item.Label));
+                    writer.Write("</span>");
+                }
+
+                if (item.Children.Count > 0)
+                {
+                    WriteMenuItems(writer, encoder, item.Children, "sub-menu");
+                }
+
+                writer.Write("</li>");
+            }
+
+            writer.Write("</ul>");
         }
 
         private static async ValueTask<Completion> Placeholder(string kind, Expression expression, TextWriter writer, TextEncoder encoder, TemplateContext context)

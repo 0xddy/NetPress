@@ -31,6 +31,7 @@ internal static class ContentCommands
         var bodyFile = new Option<FileInfo?>("--body-file") { Description = "正文文件：.json 按区块树读取，其他按纯文本" };
         var field = new Option<string[]>("--field") { Description = "字段值，name=value；value 是 JSON（数字、true/false、[...]、{...}）或纯文本，可重复", AllowMultipleArgumentsPerToken = false };
         var term = new Option<string[]>("--term") { Description = "挂术语，taxonomy=slug，可重复，如 --term category=tech" };
+        var featured = new Option<long?>("--featured") { Description = "特色图的媒体 ID" };
 
         var command = new Command("create", "创建内容");
         command.Options.Add(type);
@@ -42,6 +43,7 @@ internal static class ContentCommands
         command.Options.Add(bodyFile);
         command.Options.Add(field);
         command.Options.Add(term);
+        command.Options.Add(featured);
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
@@ -89,6 +91,7 @@ internal static class ContentCommands
                     Body = tree,
                     Fields = fields,
                     Terms = terms,
+                    FeaturedMediaId = parse.GetValue(featured),
                 }, cancellationToken);
             }
             catch (ContentException ex)

@@ -1,0 +1,10 @@
+<section class="comments" id="comments">
+  <h2>{{ count }} {{ '条评论' | t }}</h2>
+  {% if comments.size > 0 %}
+  <ol class="comment-list">
+    {% for comment in comments %}{% render 'parts/comment', comment: comment %}{% endfor %}
+  </ol>
+  {% else %}
+  <p class="no-comments">{{ '还没有评论。' | t }}</p>
+  {% endif %}
+</section>

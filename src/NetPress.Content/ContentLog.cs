@@ -28,4 +28,7 @@ internal static partial class ContentLog
 
     [LoggerMessage(EventId = 330, Level = LogLevel.Debug, Message = "内容 {Id} 的 slug 由 {OldSlug} 改为 {NewSlug}，旧地址将跳转")]
     public static partial void SlugChanged(ILogger logger, long id, string oldSlug, string newSlug);
+
+    [LoggerMessage(EventId = 340, Level = LogLevel.Debug, Message = "评论 {Id}（内容 {ContentId}）已保存，状态 {Status}")]
+    public static partial void CommentSaved(ILogger logger, long id, long contentId, string status);
 }

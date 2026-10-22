@@ -9,3 +9,4 @@
   {{ content.body }}
   {% if theme.options.showAuthorBox %}{% render 'parts/author-box', author: content.author %}{% endif %}
 </article>
+{% if content.comments_open %}{% render 'parts/comments', comments: comments, count: content.comment_count %}{% endif %}

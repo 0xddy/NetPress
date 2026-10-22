@@ -10,6 +10,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Media;
 
 namespace NetPress.Contents;
 
@@ -138,10 +139,23 @@ public sealed class ContentStore : IContentStore
 
         var validation = _fields.Validate(type, draft.Fields);
         var (terms, termErrors) = await NormalizeTermsAsync(type, draft.Terms, cancellationToken);
-        if (validation.Errors.Count > 0 || termErrors.Count > 0)
+        var featuredErrors = new List<string>();
+        if (draft.FeaturedMediaId is { } mediaId)
         {
-            ContentLog.FieldsRejected(_logger, type.Name, validation.Errors.Count + termErrors.Count);
-            return ContentSaveResult.Rejected([.. validation.Errors, .. termErrors]);
+            if (!type.Supports.HasFlag(ContentFeature.FeaturedImage))
+            {
+                featuredErrors.Add($"内容类型 {type.Name} 不支持特色图");
+            }
+            else if (!await _db.Contents.AsNoTracking().AnyAsync(c => c.Id == mediaId && c.Type == MediaContentType.Name, cancellationToken))
+            {
+                featuredErrors.Add($"特色图 {mediaId} 不是一条媒体");
+            }
+        }
+
+        if (validation.Errors.Count > 0 || termErrors.Count > 0 || featuredErrors.Count > 0)
+        {
+            ContentLog.FieldsRejected(_logger, type.Name, validation.Errors.Count + termErrors.Count + featuredErrors.Count);
+            return ContentSaveResult.Rejected([.. validation.Errors, .. termErrors, .. featuredErrors]);
         }
 
         draft = draft with
@@ -189,6 +203,7 @@ public sealed class ContentStore : IContentStore
         }
 
         row.Excerpt = string.IsNullOrWhiteSpace(draft.Excerpt) ? null : draft.Excerpt.Trim();
+        row.FeaturedMediaId = draft.FeaturedMediaId;
         row.AuthorId = draft.AuthorId;
         row.ParentId = draft.ParentId;
         row.SortOrder = draft.SortOrder;
@@ -559,6 +574,7 @@ public sealed class ContentStore : IContentStore
             Excerpt = row.Excerpt,
             Body = BlockTree.Parse(row.Body),
             Fields = DeserializeFields(row.Fields),
+            FeaturedMediaId = row.FeaturedMediaId,
             AuthorId = row.AuthorId,
             ParentId = row.ParentId,
             SortOrder = row.SortOrder,

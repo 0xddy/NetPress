@@ -9,6 +9,7 @@ using NetPress.Hooks;
 using NetPress.Identity;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
+using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Testing;
 using NetPress.Theming;
@@ -19,9 +20,13 @@ namespace NetPress.Contents.Tests;
 internal sealed class SiteFactory : IAsyncDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), "netpress-tests", $"content-{Guid.NewGuid():N}.db");
+    private readonly string _uploads = Path.Combine(Path.GetTempPath(), "netpress-tests", $"uploads-{Guid.NewGuid():N}");
     private readonly ShellFixture _fixture = new();
 
     public Recorder Recorder { get; } = new();
+
+    /// <summary>本站点的上传目录。</summary>
+    public string Uploads => _uploads;
 
     public ShellFixture Fixture => _fixture;
 
@@ -56,7 +61,8 @@ internal sealed class SiteFactory : IAsyncDisposable
                     .AddNetPressRouting()
                     .AddNetPressTheming()
                     .AddNetPressBlocks()
-                    .AddNetPressIdentity();
+                    .AddNetPressIdentity()
+                    .AddNetPressMedia(media => media.UploadsDirectory = _uploads);
                 services.Configure<ThemingOptions>(o => o.Path = ThemesPath);
             },
             cancellationToken: cancellationToken);
@@ -70,6 +76,10 @@ internal sealed class SiteFactory : IAsyncDisposable
         try
         {
             File.Delete(_path);
+            if (Directory.Exists(_uploads))
+            {
+                Directory.Delete(_uploads, recursive: true);
+            }
         }
         catch (IOException)
         {

@@ -149,8 +149,14 @@ public sealed class ContentView
     /// <summary>字段值。</summary>
     public Dictionary<string, object?> Fields => _fields ??= _content.Fields.ToDictionary(static f => f.Key, static f => JsonValues.ToObject(f.Value), StringComparer.Ordinal);
 
-    /// <summary>特色图（媒体随阶段 3 加入）。</summary>
-    public ImageView? FeaturedImage { get; init; }
+    /// <summary>特色图；没有为 <see langword="null"/>。</summary>
+    public ImageView? FeaturedImage { get; internal set; }
+
+    /// <summary>已通过的评论数。</summary>
+    public int CommentCount { get; internal set; }
+
+    /// <summary>该类型是否开放评论。</summary>
+    public bool CommentsOpen { get; internal set; }
 
     /// <summary>作者；没有作者或作者已删除为 <see langword="null"/>。</summary>
     public AuthorView? Author { get; internal set; }
@@ -293,7 +299,7 @@ public sealed class UserView
     public string Url { get; init; } = "";
 }
 
-/// <summary>图片（随媒体模块加入）。</summary>
+/// <summary>图片。</summary>
 public sealed class ImageView
 {
     /// <summary>媒体 ID。</summary>
@@ -305,11 +311,70 @@ public sealed class ImageView
     /// <summary>替代文本。</summary>
     public required string Alt { get; init; }
 
+    /// <summary>说明。</summary>
+    public string? Caption { get; init; }
+
     /// <summary>宽。</summary>
     public int Width { get; init; }
 
     /// <summary>高。</summary>
     public int Height { get; init; }
+
+    /// <summary>类型。</summary>
+    public string MimeType { get; init; } = "";
+
+    /// <summary>各尺寸的 URL（只有已生成的派生文件）；<c>image_url: 'card'</c> 没有对应尺寸时回退到原图。</summary>
+    public Dictionary<string, string> Sizes { get; init; } = new(StringComparer.Ordinal);
+}
+
+/// <summary><c>menus.{位置}[]</c>：一个菜单项，地址已解析，子项成树。</summary>
+public sealed class MenuItemView
+{
+    /// <summary>菜单项 ID。</summary>
+    public required long Id { get; init; }
+
+    /// <summary>标签。</summary>
+    public required string Label { get; init; }
+
+    /// <summary>地址；自定义项为 <see langword="null"/>。</summary>
+    public string? Url { get; init; }
+
+    /// <summary>种类：content / term / url / custom。</summary>
+    public required string Kind { get; init; }
+
+    /// <summary>是否当前页。</summary>
+    public bool IsCurrent { get; init; }
+
+    /// <summary>子项。</summary>
+    public List<MenuItemView> Children { get; init; } = [];
+
+    /// <summary>字段值。</summary>
+    public required Dictionary<string, object?> Fields { get; init; }
+}
+
+/// <summary><c>comments[]</c>：单页上一条已通过的评论与它的回复。</summary>
+public sealed class CommentView
+{
+    /// <summary>评论 ID。</summary>
+    public required long Id { get; init; }
+
+    /// <summary>回复的评论 ID。</summary>
+    public long? ParentId { get; init; }
+
+    /// <summary>作者显示名。</summary>
+    public required string AuthorName { get; init; }
+
+    /// <summary>是否登录用户发的。</summary>
+    public bool IsByUser { get; init; }
+
+    /// <summary>正文（受限 HTML，已清洗）。</summary>
+    public required Html Body { get; init; }
+
+    /// <summary>发表时间。</summary>
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>回复。</summary>
+    public List<CommentView> Replies { get; init; } = [];
 }
 
 /// <summary>JSON 值到模板可见对象的转换：字符串、数字、布尔、空、列表、字典。</summary>

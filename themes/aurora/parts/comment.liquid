@@ -1,0 +1,9 @@
+<li class="comment{% if comment.is_by_user %} by-user{% endif %}" id="comment-{{ comment.id }}">
+  <p class="comment-meta"><strong>{{ comment.author_name }}</strong> <time datetime="{{ comment.created_at | date: '%Y-%m-%dT%H:%M:%S%z' }}">{{ comment.created_at | date: '%Y年%-m月%-d日' }}</time></p>
+  <div class="comment-body">{{ comment.body }}</div>
+  {% if comment.replies.size > 0 %}
+  <ol class="children">
+    {% for reply in comment.replies %}{% render 'parts/comment', comment: reply %}{% endfor %}
+  </ol>
+  {% endif %}
+</li>

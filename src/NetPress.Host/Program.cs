@@ -60,7 +60,7 @@ builder.Services
     .AddNetPressTheming(builder.Configuration)
     .AddNetPressBlocks()
     .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
-    .AddNetPressMedia()
+    .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
     .AddNetPressJobs()
     .AddNetPressApi()
     .AddNetPressAdmin();

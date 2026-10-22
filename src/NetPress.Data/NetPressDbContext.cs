@@ -6,8 +6,8 @@ using NetPress.Data.Entities;
 namespace NetPress.Data;
 
 /// <summary>
-/// 核心 <see cref="DbContext"/>：站点设置、设置、站点描述、内容、字段索引、术语与关联、修订、旧 slug、Identity 的用户与角色、用户资料；
-/// 评论、菜单、媒体等表随阶段 3 后几周加入。
+/// 核心 <see cref="DbContext"/>：站点设置、设置、站点描述、内容、字段索引、术语与关联、修订、旧 slug、Identity 的用户与角色、用户资料、
+/// 评论、菜单、媒体文件；任务、插件文档、审计等表随后加入。
 /// 约定：表名与列名 snake_case、时间只存 UTC、JSON 列按提供者选 <c>jsonb</c> 或 <c>TEXT</c>、
 /// 保存时自动填时间戳并递增乐观并发版本号。单站点：没有站点维度的列。
 /// </summary>
@@ -42,6 +42,18 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
     /// <summary>用户资料。</summary>
     public DbSet<UserProfileRecord> UserProfiles => Set<UserProfileRecord>();
+
+    /// <summary>评论。</summary>
+    public DbSet<CommentRecord> Comments => Set<CommentRecord>();
+
+    /// <summary>菜单。</summary>
+    public DbSet<MenuRecord> Menus => Set<MenuRecord>();
+
+    /// <summary>菜单项。</summary>
+    public DbSet<MenuItemRecord> MenuItems => Set<MenuItemRecord>();
+
+    /// <summary>媒体文件。</summary>
+    public DbSet<MediaFileRecord> MediaFiles => Set<MediaFileRecord>();
 
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
@@ -121,6 +133,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             content.HasIndex(static c => new { c.Type, c.Status, c.PublishedAt });
             content.HasIndex(static c => c.ParentId);
             content.HasIndex(static c => c.AuthorId);
+            content.HasIndex(static c => c.FeaturedMediaId);
         });
 
         builder.Entity<ContentFieldIndexRecord>(index =>
@@ -228,6 +241,68 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             profile.Property(static p => p.Version).IsConcurrencyToken();
             profile.HasOne<UserRecord>().WithOne().HasForeignKey<UserProfileRecord>(static p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             profile.HasIndex(static p => p.Slug).IsUnique();
+        });
+
+        builder.Entity<CommentRecord>(comment =>
+        {
+            comment.ToTable("comments");
+            comment.HasKey(static c => c.Id);
+            comment.Property(static c => c.Id).ValueGeneratedOnAdd();
+            comment.Property(static c => c.AuthorName).HasMaxLength(200).IsRequired();
+            comment.Property(static c => c.AuthorEmail).HasMaxLength(320);
+            comment.Property(static c => c.Body).HasMaxLength(20000).IsRequired();
+            comment.Property(static c => c.Status).HasMaxLength(20).IsRequired();
+            comment.Property(static c => c.IpHash).HasMaxLength(64);
+            comment.Property(static c => c.Fields).HasColumnType(json).IsRequired();
+            comment.Property(static c => c.Version).IsConcurrencyToken();
+            comment.HasOne<ContentRecord>().WithMany().HasForeignKey(static c => c.ContentId).OnDelete(DeleteBehavior.Cascade);
+            comment.HasOne<CommentRecord>().WithMany().HasForeignKey(static c => c.ParentId).OnDelete(DeleteBehavior.Cascade);
+            comment.HasIndex(static c => new { c.ContentId, c.Status, c.CreatedAt });
+            comment.HasIndex(static c => c.ParentId);
+            comment.HasIndex(static c => c.UserId);
+        });
+
+        builder.Entity<MenuRecord>(menu =>
+        {
+            menu.ToTable("menus");
+            menu.HasKey(static m => m.Id);
+            menu.Property(static m => m.Id).ValueGeneratedOnAdd();
+            menu.Property(static m => m.Name).HasMaxLength(200).IsRequired();
+            menu.Property(static m => m.Slug).HasMaxLength(200).IsRequired();
+            menu.Property(static m => m.Locations).HasColumnType(json).IsRequired();
+            menu.Property(static m => m.Version).IsConcurrencyToken();
+            menu.HasIndex(static m => m.Slug).IsUnique();
+        });
+
+        builder.Entity<MenuItemRecord>(item =>
+        {
+            item.ToTable("menu_items");
+            item.HasKey(static i => i.Id);
+            item.Property(static i => i.Id).ValueGeneratedOnAdd();
+            item.Property(static i => i.Kind).HasMaxLength(20).IsRequired();
+            item.Property(static i => i.Url).HasMaxLength(2000);
+            item.Property(static i => i.Label).HasMaxLength(200).IsRequired();
+            item.Property(static i => i.Fields).HasColumnType(json).IsRequired();
+            item.HasOne<MenuRecord>().WithMany().HasForeignKey(static i => i.MenuId).OnDelete(DeleteBehavior.Cascade);
+            item.HasOne<MenuItemRecord>().WithMany().HasForeignKey(static i => i.ParentId).OnDelete(DeleteBehavior.Cascade);
+            item.HasIndex(static i => new { i.MenuId, i.ParentId, i.SortOrder });
+        });
+
+        builder.Entity<MediaFileRecord>(file =>
+        {
+            file.ToTable("media_files");
+            file.HasKey(static f => f.ContentId);
+            file.Property(static f => f.FileName).HasMaxLength(255).IsRequired();
+            file.Property(static f => f.Storage).HasMaxLength(50).IsRequired();
+            file.Property(static f => f.Path).HasMaxLength(500).IsRequired();
+            file.Property(static f => f.MimeType).HasMaxLength(100).IsRequired();
+            file.Property(static f => f.Sha256).HasMaxLength(64).IsRequired();
+            file.Property(static f => f.Alt).HasMaxLength(500).IsRequired();
+            file.Property(static f => f.Caption).HasMaxLength(2000);
+            file.Property(static f => f.Variants).HasColumnType(json).IsRequired();
+            file.HasOne<ContentRecord>().WithOne().HasForeignKey<MediaFileRecord>(static f => f.ContentId).OnDelete(DeleteBehavior.Cascade);
+            file.HasIndex(static f => f.Sha256);
+            file.HasIndex(static f => f.MimeType);
         });
 
         builder.UseSnakeCaseNames();

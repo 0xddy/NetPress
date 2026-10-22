@@ -7,6 +7,7 @@ using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Identity;
 using NetPress.Kernel.Shells;
+using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
 using NetPress.Shells;
@@ -24,7 +25,7 @@ internal static class DatabaseAssertions
         await using var fixture = new ShellFixture();
         await using var site = await fixture.CreateSiteAsync(
             plugins: [typeof(PostsPlugin)],
-            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity(),
+            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia(),
             cancellationToken: cancellationToken);
         var slug = $"roundtrip-{Guid.NewGuid():N}";
         await using (var scope = site.CreateScope())
@@ -114,7 +115,7 @@ internal static class DatabaseAssertions
 
                 Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-                Assert.Equal(["content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "role_claims", "roles", "settings", "shell_descriptors", "sites", "terms", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"], db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
+                Assert.Equal(["comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "media_files", "menu_items", "menus", "role_claims", "roles", "settings", "shell_descriptors", "sites", "terms", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"], db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
                 Assert.Equal("primary_url", db.Model.FindEntityType(typeof(SiteRecord))!.FindProperty(nameof(SiteRecord.PrimaryUrl))!.GetColumnName());
 
                 var site = new SiteRecord

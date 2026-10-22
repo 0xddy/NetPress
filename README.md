@@ -6,7 +6,7 @@
 
 ## 状态
 
-阶段 2「核心骨架」完成：钩子表、核心 DbContext 与迁移、Shell 构建与原子切换、插件加载、内容存储（文章与页面）、固定链接路由与前端控制器、模板层级与 Liquid 渲染、默认主题 Aurora、命令行。阶段 3「内容系统」进行中：第 1 周做了内容类型的字段定义、字段类型注册表、保存时校验与索引、按字段查询、富文本白名单清洗、状态注册表；第 2 周做了分类法与术语（分类、标签、术语归档页）、修订与自动保存、旧 slug 跳转；第 3 周做了用户、角色、能力与内容资源授权（ASP.NET Core Identity）、作者归档。还没有后台、登录页面与媒体。
+阶段 2「核心骨架」完成：钩子表、核心 DbContext 与迁移、Shell 构建与原子切换、插件加载、内容存储（文章与页面）、固定链接路由与前端控制器、模板层级与 Liquid 渲染、默认主题 Aurora、命令行。阶段 3「内容系统」进行中：第 1 周做了内容类型的字段定义、字段类型注册表、保存时校验与索引、按字段查询、富文本白名单清洗、状态注册表；第 2 周做了分类法与术语（分类、标签、术语归档页）、修订与自动保存、旧 slug 跳转；第 3 周做了用户、角色、能力与内容资源授权（ASP.NET Core Identity）、作者归档；第 4 周做了评论、菜单与媒体（上传、本地存储、特色图）。还没有后台、登录页面、任务队列与 REST API。
 
 ## 快速开始
 
@@ -42,7 +42,15 @@ dotnet run --project src/NetPress.Cli -- term create --taxonomy category --name 
 dotnet run --project src/NetPress.Cli -- content create --title "第一篇" --status published --term category=tech
 ```
 
-之后 <http://localhost:5080/category/tech> 就是这个分类的归档页。
+之后 <http://localhost:5080/category/tech> 就是这个分类的归档页。菜单、媒体与评论也有命令：
+
+```bash
+dotnet run --project src/NetPress.Cli -- menu create --name 主导航 --location primary
+```
+
+```bash
+dotnet run --project src/NetPress.Cli -- media upload ./cover.jpg --alt "封面"
+```
 
 ```bash
 dotnet run --project src/NetPress.Host

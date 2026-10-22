@@ -50,7 +50,7 @@
   <li><strong>表名前缀</strong>：核心和内置模块（评论、菜单、SEO……）的表由核心迁移统一管理、不加前缀；第三方插件自建表自动加插件前缀（见 <a href="15-plugins.html">15</a>）。</li>
 </ul>
 
-<p>阶段 2 第 3 周已建 <code>contents</code> 表（列同上表，<code>translation_group</code> 等多语言列随对应模块加入），<code>IContentStore</code> 的保存路径（slug、<code>Normalize</code>、<code>Saving</code> 否决、并发检查、<code>Saved / StatusChanged / Published</code>）已实现；阶段 3 第 1 周加上 <code>content_field_index</code> 表、字段校验与归一化、区块树与富文本清洗、按字段过滤 / 排序、状态注册表，第 2 周加上 <code>terms / content_terms</code>、<code>content_revisions</code>、<code>content_slug_history</code> 与对应的存储（见 <a href="../plan/32-progress.html">32</a>）；后台定义的类型、媒体、评论、菜单随后几周加入。</p>
+<p>阶段 2 第 3 周已建 <code>contents</code> 表（列同上表，<code>translation_group</code> 等多语言列随对应模块加入），<code>IContentStore</code> 的保存路径（slug、<code>Normalize</code>、<code>Saving</code> 否决、并发检查、<code>Saved / StatusChanged / Published</code>）已实现；阶段 3 第 1 周加上 <code>content_field_index</code> 表、字段校验与归一化、区块树与富文本清洗、按字段过滤 / 排序、状态注册表，第 2 周加上 <code>terms / content_terms</code>、<code>content_revisions</code>、<code>content_slug_history</code> 与对应的存储，第 3 周加上 Identity 的用户与角色表、<code>user_profiles</code>，第 4 周加上 <code>comments</code>、<code>menus / menu_items</code>、<code>media_files</code> 与 <code>contents.featured_media_id</code>（见 <a href="../plan/32-progress.html">32</a>）；后台定义的类型、<code>plugin_documents</code>、<code>jobs</code>、<code>audit_log</code> 随后加入。</p>
 
 <h2>定义内容类型</h2>
 <h3>代码定义</h3>
@@ -202,8 +202,15 @@ hooks.Filter(QueryHooks.Expression, (source, e) =&gt;
 <h2>旧 slug 跳转</h2>
 <p>改 slug 时旧 slug 记进 <code>content_slug_history</code>；前端控制器单页查不到内容时按旧 slug 找现在的内容，已发布就 301 到新地址（保留查询串）。新内容或改 slug 占用了某条历史里的 slug，那条历史作废，地址归现在拥有它的内容。</p>
 
+<h2>评论、菜单与媒体</h2>
+<ul>
+  <li><strong>评论</strong>（<code>ICommentStore</code>，阶段 3 第 4 周）：只能评开放了评论（<code>ContentFeature.Comments</code>）且已发布的内容；访客要名字与邮箱，登录用户用显示名；正文按行内白名单清洗；IP 只存以站点 UID 做盐的哈希。初始状态：有 <code>comments:moderate</code> 能力的人直接通过，其他人待审核，再过 <code>Comment.InitialStatus</code>（反垃圾插件改成 spam）。<code>Comment.Saving</code> 可否决，<code>Saved / StatusChanged / Deleted</code> 以内容类型为键。前台只渲染已通过的，成树。</li>
+  <li><strong>菜单</strong>（<code>IMenuStore</code>）：扁平存储、树形编辑（<code>MenuDraft.Items</code>），菜单项按 ID 对照更新所以 ID 稳定；种类 <code>content / term / url / custom</code>；一个主题位置只挂一个菜单；渲染时内容项取固定链接（未发布的整项不出现）、术语项取归档链接。模板用 <code>{% menu 'primary' %}</code> 或 <code>menus.primary</code>。</li>
+  <li><strong>媒体</strong>（<code>IMediaLibrary</code>，见 <a href="20-crosscutting.html">20</a>「媒体」）：<code>media</code> 是内容类型（标题、作者、不公开），文件信息在 <code>media_files</code>；上传按魔数识别类型、大小与类型限制、文件名清洗、<code>Media.Uploading</code> 可否决，原件经 <code>IFileStore</code>（本地；S3 随后）写入，建内容与文件行后触发 <code>Media.Uploaded</code>。内容的特色图是 <code>FeaturedMediaId</code>，保存时校验它是一条媒体。派生尺寸由任务生成，没生成前 <code>image_url / image_tag</code> 回退原图。</li>
+</ul>
+
 <h2>数据访问规则</h2>
-<p>插件不直接操作核心的 <code>DbContext</code>，而是通过 SDK 服务：<code>IContentStore</code>、<code>ITermStore</code>、<code>IMediaLibrary</code>、<code>IUserDirectory</code>、<code>ISettingsStore</code>。这保证每次写入都经过校验、清洗、钩子、修订、缓存失效和审计。WordPress 里绕过 <code>wp_insert_post</code> 直接写库会导致钩子不触发、缓存不一致，NetPress 从 API 层面就不提供这条路（插件自建表除外）。</p>
+<p>插件不直接操作核心的 <code>DbContext</code>，而是通过 SDK 服务：<code>IContentStore</code>、<code>ITermStore</code>、<code>ICommentStore</code>、<code>IMenuStore</code>、<code>IMediaLibrary</code>、<code>IUserDirectory</code>、<code>ISettingsStore</code>。这保证每次写入都经过校验、清洗、钩子、修订、缓存失效和审计。WordPress 里绕过 <code>wp_insert_post</code> 直接写库会导致钩子不触发、缓存不一致，NetPress 从 API 层面就不提供这条路（插件自建表除外）。</p>
 
 <h2>两种数据库的差异处理</h2>
 <div class="tbl-wrap"><table>
