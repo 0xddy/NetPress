@@ -45,7 +45,8 @@
   "name": "Aurora",
   "version": "1.0.0",
   "parent": null,
-  "requires": { "netpress": "&gt;=1.0.0 &lt;2.0.0" },
+  "requires": { "netpress": "&gt;=1.0.0 &lt;2.0.0", "plugins": { "acme.membership": "^1.0.0" } },
+  "recommends": { "plugins": [ "netpress.seo" ] },
   "supports": [ "featured-image", "custom-logo", "dark-mode" ],
   "menus":   { "primary": "主导航", "footer": "页脚链接" },
   "regions": { "sidebar": "侧栏", "footer-widgets": "页脚区块" },
@@ -75,14 +76,19 @@
     "blocks": { "core/quote": { "fontStyle": "italic", "borderLeft": "4px solid primary" } }
   },
   "options": {
-    "showAuthorBox": { "type": "boolean", "default": true, "label": "文章底部显示作者" },
-    "heroImage":     { "type": "media", "label": "首页大图" }
+    "showAuthorBox": { "type": "boolean", "default": true, "label": "文章底部显示作者", "group": "文章" },
+    "heroImage":     { "type": "media", "label": "首页大图", "group": "首页" },
+    "listStyle":     { "type": "select", "options": [ "card", "list", "masonry" ], "default": "card", "label": "列表样式", "group": "首页" },
+    "adSlots":       { "type": "list", "label": "广告位", "group": "广告",
+                       "item": { "position": { "type": "select", "options": [ "header", "sidebar", "post-bottom" ], "label": "位置" },
+                                 "html":     { "type": "html", "label": "代码" } } }
   }
 }</code></pre>
 <ul>
   <li><strong>settings</strong> 定义可用的令牌（调色板、字体、字号、间距、布局宽度），也决定编辑器里给用户哪些选项。</li>
   <li><strong>styles</strong> 是默认样式，按全局、元素、区块三级，值可以直接引用令牌名。</li>
-  <li><strong>options</strong>：主题自己的选项，后台自动生成表单，按主题 ID 存储；模板里通过 <code>theme.options.showAuthorBox</code> 读取。</li>
+  <li><strong>options</strong>：主题自己的选项，后台自动生成表单，按主题 ID 存储；模板里通过 <code>theme.options.showAuthorBox</code> 读取。类型与设置页是同一套（见 <a href="19-admin-api.html">19</a>）：<code>boolean</code>、<code>text</code>、<code>number</code>、<code>select</code>、<code>color</code>、<code>media</code>、<code>menu</code>、<code>content</code>、<code>html</code>、<code>list</code>（可重复的一组子选项，如广告位列表）；<code>group</code> 把选项分到标签页。大主题上百个选项也只是声明，不写后台代码。</li>
+  <li><strong>requires.plugins</strong> / <strong>recommends.plugins</strong>：主题依赖或推荐的插件。启用主题时一并安装并启用 <code>requires</code> 里的插件（装不上就不能启用主题），<code>recommends</code> 只提示。主题与插件可以打成一个套件分发，见 <a href="15-plugins.html">15</a>。</li>
   <li>令牌编译成 CSS 自定义属性（<code>--np-color-primary</code>、<code>--np-font-size-xl</code>、<code>--np-layout-content</code>）和一份全局样式表，按内容哈希缓存。</li>
 </ul>
 <h3>分层合并</h3>
@@ -106,6 +112,7 @@
   <tr><td>作者</td><td><code>author-{slug}</code> → <code>author</code> → <code>archive</code> → <code>index</code></td></tr>
   <tr><td>日期</td><td><code>date</code> → <code>archive</code> → <code>index</code></td></tr>
   <tr><td>搜索 / 404</td><td><code>search</code> → <code>index</code>；<code>404</code> → <code>index</code></td></tr>
+  <tr><td>账户页面</td><td><code>account-{action}</code>（<code>login</code>、<code>register</code>、<code>profile</code>、<code>password-reset</code>、<code>two-factor</code>……，由身份模块声明）→ <code>account</code> → <code>index</code>。核心有兜底模板；主题覆盖后就是自己的登录页，不用像 WordPress 那样绕开 <code>wp-login.php</code></td></tr>
   <tr><td>插件的自定义路由</td><td>插件声明的候选列表（如 <code>shop-cart</code>）→ <code>index</code></td></tr>
 </table></div>
 <p>WordPress 把“页面”单独处理，NetPress 里页面就是一个普通内容类型（<code>page</code>），走 <code>single-page-{slug}</code> → <code>single-page</code> → <code>single</code>，规则更一致。</p>
@@ -169,7 +176,7 @@
 <h3>模板能看到什么</h3>
 <div class="tbl-wrap"><table>
   <tr><th>变量</th><th>内容</th></tr>
-  <tr><td><code>site</code></td><td>名称、描述、URL、语言、时区、Logo</td></tr>
+  <tr><td><code>site</code></td><td>名称、描述、URL、语言、时区、Logo。<code>site.url</code> 是本次渲染上下文的基址：有请求时取请求的协议 + 主机名（经反向代理转发头处理，不校验），同一站点绑定多个域名时访客在哪个域名就得到哪个；没有请求时（邮件、后台任务、命令行）取站点设置里的主域名。模板只有这一个 URL 变量，不提供 canonical 之类的第二个，避免主题混用域名；主域名只在核心里用（<code>{% head %}</code> 的 canonical 与 <code>og:url</code>、站点地图、Feed）</td></tr>
   <tr><td><code>request</code></td><td>当前 URL、页码、条件标志（<code>is_singular</code>、<code>is_archive</code>、<code>is_search</code>、<code>is_404</code>……）、<code>body_class</code></td></tr>
   <tr><td><code>content</code> / <code>contents</code></td><td>单页时的当前内容 / 列表页的内容集合与分页信息</td></tr>
   <tr><td><code>term</code> / <code>author</code></td><td>术语归档、作者归档时的对象</td></tr>
@@ -189,6 +196,7 @@
   <tr><td><code>{% menu 'primary' %}</code> / <code>{% region 'sidebar' %}</code></td><td>输出菜单 / 渲染一个区域里用户放置的区块</td></tr>
   <tr><td><code>{% blocks x %}</code></td><td>渲染任意区块树（样板、区域）</td></tr>
   <tr><td><code>{% paginate %}</code> / <code>{% comments %}</code></td><td>分页、评论（由评论模块提供）</td></tr>
+  <tr><td><code>{% form 'comment' %} … {% endform %}</code> / <code>{% csrf %}</code></td><td>前台表单：输出带防伪令牌的 <code>&lt;form&gt;</code>，action 指向声明该表单的插件端点；<code>{% csrf %}</code> 只输出隐藏的令牌字段，给自写的表单或 JS 提交用。评论、登录、注册、前端投稿都走这里，CSRF 由核心统一处理</td></tr>
 </table></div>
 <p>过滤器：<code>t</code>（翻译，按主题的 text domain）、<code>date</code>、<code>image_url</code> / <code>image_tag</code>（按尺寸，自动 <code>srcset</code>）、<code>permalink</code>、<code>excerpt</code>、<code>asset_url</code>、<code>can</code>（能力检查）。插件和主题程序集可以注册自己的标签和过滤器。</p>
 
@@ -227,6 +235,7 @@ hooks.On(RequestHooks.Resolved, (e, ctx) =&gt;
     }
 }</code></pre>
 <p><code>IThemeBuilder</code> 没有内容类型、分类法、API、数据库、任务这些入口，主题<strong>做不到</strong>注册内容类型——从结构上杜绝了 WordPress 里“换主题丢内容类型”的问题。需要功能就写插件，主题可以在清单里声明推荐插件。</p>
+<p>WordPress 里的“大主题”（用户中心、会员、付费内容、圈子、支付、广告位全在一个主题里）在 NetPress 里的形态是<strong>插件套件 + 主题</strong>：功能部分是若干插件（内容类型、自建表、API、任务，后台页与权限自动生成，默认模板放在插件包的 <code>templates/</code>，前端交互用插件自带的 JS 调插件 API），主题提供外观并覆盖这些模板；<code>theme.json</code> 用 <code>requires.plugins</code> 把它们绑在一起，作为套件安装（见 <a href="15-plugins.html">15</a>）。用户得到同样的产品，但换主题不丢功能和数据。代价是功能部分必须用 C# 写插件，模板里不能写逻辑。</p>
 
 <h2>子主题</h2>
 <ul>

@@ -59,13 +59,14 @@
 <h3 data-toc="1">D5 · 多站点做到什么程度（你定）</h3>
 <p>建议：v1 单站点，但数据表、站点解析中间件、Shell 管理器按多站点设计（已含在 ADR-002、ADR-007）；多站点功能在阶段 9 之后按需求开放。若你的目标场景是“一个实例托管很多站点”（SaaS），应提前到阶段 6 之后。</p>
 
-<h3 data-toc="1">D6 · 插件自建表的迁移写法（原型定）</h3>
+<h3 data-toc="1">D6 · 插件自建表的迁移写法（原型定 · 已关闭）</h3>
 <div class="tbl-wrap"><table>
   <tr><th>选项</th><th>影响</th></tr>
-  <tr><td><strong>EF 迁移，一套，使用中立列类型辅助方法，测试工具双库验证</strong>（建议）</td><td>插件作者只学 EF；需要 SDK 提供辅助方法和测试工具</td></tr>
+  <tr><td><strong>EF 迁移，一套，使用中立列类型辅助方法，测试工具双库验证</strong>（已采纳）</td><td>插件作者只学 EF；需要 SDK 提供辅助方法和测试工具</td></tr>
   <tr><td>EF 迁移，按数据库各一套</td><td>最“标准”，但插件作者负担翻倍</td></tr>
   <tr><td>FluentMigrator</td><td>天然跨库；插件作者要多学一个工具，与核心的 EF 迁移是两套体系</td></tr>
 </table></div>
+<p>结论（原型 S1，2026-10-22）：插件在自己的加载上下文里用 EF Core 可行。唯一的技术风险「EF 的静态内部服务容器缓存让插件卸不掉」有干净的解法：<code>UseInternalServiceProvider(Shell 容器)</code>，由 Shell 容器注册 EF 提供者并随 Shell 释放，实测 5/5 可回收（默认配置 0/5；<code>EnableServiceProviderCaching(false)</code> 也 5/5 但每个实例重建内部容器）。前提是共享白名单包含 EF 提供者及其原生绑定（<code>Npgsql*</code>、<code>Microsoft.Data.Sqlite*</code>、<code>SQLitePCLRaw.*</code>），否则插件会私有加载一份提供者导致类型不一致。所以不需要为跨库引入 FluentMigrator，按建议采纳；SDK 的 <code>AddPluginDbContext&lt;T&gt;()</code> 在内部完成这些配置，插件作者不碰 <code>DbContextOptions</code>。中立列类型辅助方法在阶段 3 第一个自建表插件出现时随测试工具一起落地。</p>
 
 <h3 data-toc="1">D7 · 后台运行期安装插件默认开还是关（你定）</h3>
 <p>建议：<strong>默认开</strong>（这是 WordPress 式自由度的核心体验），并默认只允许签名包；提供 <code>AllowRuntimeInstall=false</code> 的不可变部署模式给企业和容器环境。</p>
@@ -90,11 +91,21 @@
 <h3 data-toc="1">D11 · 是否提供 Razor 作为第二模板引擎（建议即可）</h3>
 <p>建议：核心不提供，保留 <code>ITemplateEngine</code> 接口，需要时由插件实现。避免主题生态分裂成两种写法。</p>
 
+<h2>阶段 0 原型结论</h2>
+<p>2026-10-22 完成 S1–S3（纯技术验证），三个都通过；S4、S5 涉及产品判断，待你定时间。原型代码在主仓库之外的 <code>G:\Development\Project\NetPress-prototypes\</code>，每个原型目录有一份 <code>RESULT.md</code>（环境、数据、建议、复现命令）；完整数据表见 <a href="32-progress.html">32 · 实施日志</a>。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>原型</th><th>通过标准</th><th>结果</th><th>关键数据</th><th>决定 / 对设计的修正</th></tr>
+  <tr><td>S1 插件加载</td><td>共存成功；页面可路由；列出泄漏点清单及规避方法</td><td><strong>通过</strong></td><td>Newtonsoft.Json 12.0.3 / 13.0.3 / 13.0.4 三份同时在进程里，各在自己的上下文；插件里的 <code>@page</code> 经 <code>MapRazorComponents().AddAdditionalAssemblies()</code> 路由，200；纯逻辑插件 20/20 卸载成功（1–2 轮 GC），带 Razor 组件只加载不渲染也 20/20；经 Blazor 渲染、<code>Validator</code>、<code>TypeDescriptor</code>、EF 默认缓存、<code>JsonSerializerOptions.Default</code> 处理过的类型 0/N 卸不掉</td><td>关闭 D6；15 的白名单补 EF 提供者与原生绑定；15「卸载程序集与重启」的泄漏点换成实测清单；卸载判定延迟 ≥ 15 s（STJ 访问器缓存滑动过期）；SDK 规则：<code>AddPluginDbContext</code> 用 Shell 容器做 EF 内部服务容器、Shell 自己的 JSON 选项、不对插件类型走 <code>Validator</code> / <code>TypeDescriptor</code></td></tr>
+  <tr><td>S2 Shell 切换</td><td>2000 rps 下零失败请求，切换 &lt; 1 s</td><td><strong>通过</strong></td><td>五个场景 1,300 次切换、520 万请求，失败 0；2000 rps 下切换（构建 + 交换）p50 0.27 ms、p99 0.42 ms，交换本身 0.1–0.6 µs；构建拉到 500 ms 时切换 513 ms 且构建期间请求延迟无变化；16 万 rps 下 281 次切换零失败；每请求 20 ms 的慢请求场景每次下线约 40 个在途请求，排空 20–34 ms；486 个旧 Shell 回收 485 个</td><td>13 的 <code>ShellContext</code>：请求计数与下线标记合并为一个原子量（<code>TryEnter</code> / <code>Exit</code> / <code>RetireAsync</code>）；切换耗时等于构建耗时，阶段 2 把构建各步计时做进 <code>ShellReloadResult</code>；排空与停后台服务加超时；<code>ReloadAsync</code> 不暴露旧 Shell</td></tr>
+  <tr><td>S3 Liquid 渲染</td><td>单核渲染 &gt; 2000 页 / 秒（不含数据库）</td><td><strong>通过</strong></td><td>典型文章页（子主题 + 布局 + 5 个片段 + <code>head</code> / <code>footer</code> 标签 + 懒加载正文）31.4 µs ≈ 31,800 页 / 秒，66 KB 分配，输出 9.6 KB；不访问正文 25.4 µs；<code>{% render %}</code> 裸接 <code>PhysicalFileProvider</code> 慢 8.5 倍；默认编码器把中文编成实体后输出 +21%、慢 13%</td><td>16：布局标签来自 <code>Fluid.ViewEngine</code> 2.40（包版本表要加）；层叠文件提供者缓存查找与内容快照、按层版本失效；编码器用 <code>HtmlEncoder.Create(UnicodeRanges.All)</code>；视图模型只暴露视图类型 / 基元 / 字典 / 列表，<code>AllowModelMembers=false</code>，兜底转换器把未放行类型变 nil；模板超过 <code>MaxSteps</code> 抛异常，按模板错误处理；通过标准改成工程基线「文章页 &lt; 50 µs、&lt; 100 KB」</td></tr>
+  <tr><td>S4 编辑器、S5 后台组件库</td><td>见 <a href="30-roadmap.html">30</a></td><td>待做</td><td>—</td><td>关闭 D2、D3</td></tr>
+</table></div>
+
 <h2>风险</h2>
 <div class="tbl-wrap"><table>
   <tr><th>风险</th><th>影响</th><th>应对</th></tr>
   <tr><td>区块编辑器工作量失控</td><td>里程碑 C 延期</td><td>阶段 0 原型估算；严格分期；自动生成检查器降低每个区块的成本</td></tr>
-  <tr><td>插件程序集卸不掉</td><td>反复升级、停用后内存增长；带 Blazor 组件的插件基本不可能卸载</td><td>不以“能卸载”为前提设计：分析器限制静态状态、缓存放进 Shell 只是减少泄漏；泄漏检测 + “建议重启”提示；容器环境滚动重启</td></tr>
+  <tr><td>插件程序集卸不掉</td><td>反复升级、停用后内存增长；带 Blazor 组件的插件基本不可能卸载</td><td>不以“能卸载”为前提设计：分析器限制静态状态、缓存放进 Shell 只是减少泄漏；泄漏检测 + “建议重启”提示；容器环境滚动重启。S1 实测：纯逻辑插件 20/20 可卸载，泄漏点清单与规避方法见 <a href="32-progress.html">32</a></td></tr>
   <tr><td>Blazor 服务端连接体验</td><td>弱网下后台卡顿或断线</td><td>默认静态渲染，只在需要交互处用交互式组件；断线重连体验专项打磨</td></tr>
   <tr><td>双数据库维护成本</td><td>功能开发变慢</td><td>同一组测试跑两库；差异收敛到提供者程序集与能力接口</td></tr>
   <tr><td>SDK 早期频繁变化</td><td>插件作者流失</td><td>1.0 之前明确标注预览；1.0 后包验证保证 1.x 不破坏</td></tr>
@@ -105,8 +116,8 @@
 <h2>下一步</h2>
 <ol>
   <li>你确认 ADR-001 到 ADR-012，回答 D1、D4、D5、D7、D8、D9（D10、D11 无异议就按建议执行）；</li>
-  <li>进入阶段 0，做五个原型，用结果关闭 D2、D3、D6；</li>
-  <li>原型结论写回本文档，进入阶段 1 搭建项目基座。</li>
+  <li>阶段 0：S1–S3 已完成，D6 已关闭；S4 编辑器与 S5 后台组件库待你定时间，用结果关闭 D2、D3；</li>
+  <li>原型发现的设计修正（13 的原子计数、15 的白名单与泄漏清单、16 的 Fluid 细节、11 的包版本）在阶段 2 实现对应部分时同步更新设计文档。</li>
 </ol>
 
 </article></main>

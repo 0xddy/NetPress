@@ -14,6 +14,86 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-22 · 阶段 0 原型 S1–S3 完成</h2>
+<p>三个纯技术原型都通过了 <a href="30-roadmap.html">30</a> 里的标准。原型代码不进主仓库，放在 <code>G:\Development\Project\NetPress-prototypes\</code>（S1-PluginLoading、S2-ShellSwitch、S3-LiquidRender），每个目录一份 <code>RESULT.md</code>：环境、数据表、建议、复现命令。本机环境：AMD Ryzen 9 7950X3D（16 核 32 线程）、Windows 11、.NET SDK 10.0.402 / 运行时 10.0.13。三个原型在同一台机器上并行做，S2 的延迟与 S3 的多线程数字偏保守。S4 编辑器、S5 后台组件库涉及产品判断，待定时间。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>原型</th><th>通过标准</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>S1 插件加载</td><td>不同主版本共存；Razor 页面可路由；泄漏点清单与规避方法</td><td>通过</td><td>Host 自测：PluginA（Newtonsoft.Json 12.0.3）、PluginB（13.0.3）各进一个可回收 <code>PluginLoadContext</code>（15 的三条解析规则），宿主自己引用 13.0.4，进程里三份并存；<code>MapRazorComponents&lt;App&gt;().AddAdditionalAssemblies(a, b)</code> 后 HttpClient 访问 <code>/plugin-a</code>、<code>/plugin-b</code> 均 200 且页面显示各自版本。UnloadLab：每轮新建上下文 → 加载 → 执行场景 → <code>Unload()</code> → 最多 10 轮 GC → 查 <code>WeakReference</code>；基线 20 次，泄漏场景各 5 次</td></tr>
+  <tr><td>S2 Shell 切换</td><td>2000 rps 零失败，切换 &lt; 1 s</td><td>通过</td><td>最小宿主按 13 的 <code>ShellHost.ReloadAsync</code> 实现（串行化重建、<code>Interlocked.Exchange</code>、在途计数、停后台服务 → 排空 → 释放容器）；每个 Shell 有自己的 DI 容器（<code>ValidateOnBuild</code>）、冻结钩子表、预编译 Fluid 模板、每插件一个后台任务、自己的请求管线，每次切换换一组 8–12 个插件；bombardier 同机压测，服务端同时统计中间件异常与每次切换各阶段耗时</td></tr>
+  <tr><td>S3 Liquid 渲染</td><td>单核 &gt; 2000 页 / 秒（不含数据库）</td><td>通过</td><td>Fluid.Core + Fluid.ViewEngine 2.40.0，按 16 搭父主题 10 个文件 + 子主题覆盖 1 个 + 核心兜底，候选列表解析与层叠文件提供者，<code>head</code> / <code>footer</code> 自定义标签，<code>t</code> / <code>image_tag</code> / <code>date</code> 过滤器，视图模型白名单与懒加载正文；BenchmarkDotNet 默认 job 单线程 + <code>MemoryDiagnoser</code>；<code>sanity</code> 模式 31 项断言（含 7 项沙箱）全部通过</td></tr>
+</table></div>
+
+<h3>S1 · 插件加载</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>加载者</th><th>Newtonsoft.Json 程序集 / 文件版本</th><th>加载上下文</th><th>来源</th></tr>
+  <tr><td>宿主</td><td>13.0.0.0 / 13.0.4</td><td>Default</td><td>Host 输出目录</td></tr>
+  <tr><td>PluginA</td><td>12.0.0.0 / 12.0.3</td><td>plugin:plugin-a</td><td>PluginA 输出目录（私有副本）</td></tr>
+  <tr><td>PluginB</td><td>13.0.0.0 / 13.0.3</td><td>plugin:plugin-b</td><td>PluginB 输出目录（与宿主同主版本仍走私有解析，没有偷用宿主副本）</td></tr>
+</table></div>
+<p>插件是 <code>Microsoft.NET.Sdk.Razor</code> 类库 + <code>FrameworkReference</code> + <code>EnableDynamicLoading</code>；共享契约用 <code>Private=false</code> + <code>ExcludeAssets=runtime</code> 不复制到插件目录；<code>AssemblyDependencyResolver</code> 依赖 <code>EnableDynamicLoading</code> 生成的 <code>deps.json</code>。未验证、留给阶段 2 的一点：<code>MapRazorComponents</code> 的端点数据源是启动时一次性构建的，每个 Shell 要有自己的端点数据源才能随 Shell 重建。</p>
+<p>卸载实验（Release，工作站 GC；「可回收」= 卸载后 <code>WeakReference</code> 失效）：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>场景</th><th>可回收</th><th>根因（实测定位）</th><th>规避</th></tr>
+  <tr><td>纯逻辑插件，私有 Newtonsoft，序列化 <code>[JsonObject]</code> 类型</td><td>20/20（1–2 轮 GC）</td><td>—</td><td>—</td></tr>
+  <tr><td>带 Razor 组件的插件，只加载不渲染</td><td>20/20</td><td>—</td><td>—</td></tr>
+  <tr><td>Newtonsoft 序列化普通 POCO（即使 Newtonsoft 是私有副本）</td><td>0/20</td><td><code>DefaultContractResolver</code> 调 <code>TypeDescriptor.GetConverter</code>，<code>System.ComponentModel</code> 的静态类型缓存抓住插件类型；<code>TypeDescriptor.Refresh</code> 无效</td><td>类型标 <code>[JsonObject]</code> 或自定义 ContractResolver；核心代码不对插件类型用 <code>TypeDescriptor</code>（MVC 模型绑定也走它）</td></tr>
+  <tr><td>宿主 <code>static ConcurrentDictionary&lt;Type, …&gt;</code> 缓存插件类型</td><td>0/5</td><td>静态强引用</td><td>缓存放 Shell 容器；必须静态时用 <code>ConditionalWeakTable</code>（5/5）</td></tr>
+  <tr><td><code>Validator.TryValidateObject</code>（DataAnnotations）</td><td>0/5</td><td><code>ValidationAttributeStore</code> 静态按类型缓存，无清理 API</td><td>核心自己遍历 <code>ValidationAttribute</code> 调 <code>GetValidationResult</code>（5/5）；Blazor <code>DataAnnotationsValidator</code> 与 MVC 也走它，属于「带后台组件的插件不可卸载」的既定范围</td></tr>
+  <tr><td>EF Core <code>DbContext</code> 默认选项</td><td>0/5</td><td><code>ServiceProviderCache.Instance</code> 静态缓存内部服务容器 → 模型 → 实体类型</td><td><code>EnableServiceProviderCaching(false)</code> 5/5 但每个实例重建内部容器；<strong>推荐</strong> <code>UseInternalServiceProvider(Shell 容器)</code>，Shell 容器 <code>AddEntityFramework*()</code> 并随 Shell 释放，5/5</td></tr>
+  <tr><td><code>HtmlRenderer</code> 渲染插件组件一次（渲染器与容器均已释放）</td><td>0/5</td><td><code>ComponentFactory</code>、<code>DefaultComponentActivator</code>、<code>ComponentProperties</code>、<code>CascadingParameterState</code> 四个静态缓存（反射清空后 5/5，仅用于定位）</td><td>无公开 API；带后台组件的插件按「建议重启」处理，不用反射清框架缓存</td></tr>
+  <tr><td><code>JsonSerializer.Serialize</code> 用 <code>JsonSerializerOptions.Default</code></td><td>0/5</td><td>Default 单例的 <code>JsonTypeInfo</code> 缓存永久持有类型</td><td>不对插件类型用 Default</td></tr>
+  <tr><td><code>new JsonSerializerOptions()</code> 每 Shell 一个</td><td>0/5</td><td>与 Default 值相等的选项共享 Default 的缓存上下文，等于上一行</td><td>选项必须与 Default 不相等，见下一行</td></tr>
+  <tr><td><code>new JsonSerializerOptions { TypeInfoResolver = new DefaultJsonTypeInfoResolver() }</code></td><td>立即 0/5，等 11.5 s 后 2/2</td><td>自己的缓存上下文随选项释放；剩余的根是 Reflection.Emit 成员访问器的静态缓存，有滑动过期</td><td>Shell 持有带自己 Resolver 的选项；卸载判定延迟 ≥ 15 s 再查，不要卸载后立刻报泄漏</td></tr>
+  <tr><td>插件内 STJ 源生成 <code>JsonSerializerContext</code></td><td>5/5（1 轮）</td><td>元数据与访问器都在插件程序集里</td><td>首选，插件模板默认开</td></tr>
+  <tr><td><code>Timer</code> 未停 / 后台线程未停 / 订阅宿主静态事件未退订</td><td>各 0/5</td><td>定时器队列、线程栈、委托持有插件实例</td><td>停用回调里 Dispose / 置停止标志并 Join / 退订（各 5/5）；根本办法是 SDK 不暴露宿主单例</td></tr>
+</table></div>
+<p>共享白名单的实际形状：要让 EF Core 以共享程序集工作，除 <code>Microsoft.EntityFrameworkCore*</code> 外必须包含提供者及其原生绑定（<code>Npgsql*</code>、<code>Microsoft.Data.Sqlite*</code>、<code>SQLitePCLRaw.*</code>），还要有 <code>Microsoft.CSharp</code>、<code>Microsoft.Win32.*</code>；插件 csproj 对 EF 包用 <code>ExcludeAssets="runtime;native"</code>，输出目录里就没有副本。</p>
+
+<h3>S2 · Shell 切换</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>场景</th><th>负载</th><th>切换间隔</th><th>切换次数</th><th>请求数</th><th>失败</th><th>切换耗时（构建 + 交换）p50 / p99 / max</th><th>旧 Shell 排空 p50 / max</th><th>请求延迟 p99 / max</th></tr>
+  <tr><td>A 基准</td><td>2000 rps，64 连接，60 s</td><td>250 ms</td><td>233</td><td>120,014</td><td>0</td><td>0.27 / 0.42 / 1.08 ms</td><td>≈ 0 / 0.001 ms</td><td>1.9 / 3.7 ms</td></tr>
+  <tr><td>B 慢请求（每请求 20 ms）</td><td>2000 rps，128 连接，60 s</td><td>250 ms</td><td>222</td><td>120,003</td><td>0</td><td>0.31 / 1.72 / 2.60 ms</td><td>19.7 / 34.2 ms（下线时在途最多 68 个）</td><td>31.3 / 74.5 ms</td></tr>
+  <tr><td>C 构建耗时 500 ms</td><td>2000 rps，64 连接，60 s</td><td>250 ms</td><td>78</td><td>120,020</td><td>0</td><td>513 / 516 / 516 ms</td><td>≈ 0 / 0.001 ms</td><td>1.07 / 4.4 ms</td></tr>
+  <tr><td>D 不限速</td><td>256 连接，30 s → 159,953 rps</td><td>100 ms</td><td>281</td><td>4,799,062</td><td>0</td><td>0.27 / 1.30 / 3.38 ms</td><td>≈ 0 / 1.35 ms</td><td>3.9 / 26.3 ms</td></tr>
+  <tr><td>E 高频切换</td><td>2000 rps，64 连接，30 s</td><td>50 ms</td><td>486</td><td>60,020</td><td>0</td><td>0.27 / 2.28 / 4.66 ms</td><td>≈ 0 / 0.002 ms</td><td>2.1 / 24.6 ms</td></tr>
+</table></div>
+<p>交换本身（<code>Interlocked.Exchange</code>）0.1–0.6 µs；停 8–12 个后台任务约 0.07 ms；释放容器约 0.001 ms。场景 E 后强制 GC：486 个下线 Shell 回收 485 个，托管堆 2 MB（剩下的 1 个被原型入口的顶层 <code>await</code> 临时字段钉住，与 ShellHost 无关，但说明任何拿着旧 Shell 引用的地方都会让它回收不掉）。520 万请求里 <code>enterRetries = 0</code>：「取到 Shell 之后、计数 +1 之前被释放」的窗口实践中碰不到，但合并成一个原子量零成本。</p>
+
+<h3>S3 · Liquid 渲染</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>场景</th><th>Mean</th><th>页 / 秒（单核）</th><th>分配 / 页</th><th>说明</th></tr>
+  <tr><td><strong>文章页</strong>（基线）</td><td>31.44 µs</td><td>31,800</td><td>66 KB</td><td>输出 9,559 字节；层叠文件提供者缓存查找；CJK 友好编码器</td></tr>
+  <tr><td>文章页，不访问 <code>content.body</code></td><td>25.38 µs</td><td>39,400</td><td>47.9 KB</td><td>懒加载省 19% 时间、27% 分配；断言证明区块树只在访问时渲染一次</td></tr>
+  <tr><td>文章页，<code>{% render %}</code> 裸接 <code>PhysicalFileProvider</code></td><td>266.7 µs</td><td>3,750</td><td>85.6 KB</td><td>Fluid 每次渲染都调 <code>GetFileInfo</code> 校验 LastModified，慢 8.5 倍</td></tr>
+  <tr><td>文章页，Fluid 默认 <code>HtmlEncoder.Default</code></td><td>35.42 µs</td><td>28,200</td><td>77.5 KB</td><td>中文全编成 <code>&amp;#x…;</code>，输出 11,534 字节（+21%）</td></tr>
+  <tr><td>首页列表（10 张卡片 + 分页）</td><td>35.87 µs</td><td>27,900</td><td>86.4 KB</td><td>—</td></tr>
+  <tr><td>解析全部 12 个模板</td><td>107.9 µs</td><td>—</td><td>110 KB</td><td>冷启动参考，每个约 9 µs</td></tr>
+</table></div>
+<p>8 线程 <code>Parallel.For</code> 粗测约 54,000 页 / 秒（机器被另外两个原型共享，仅量级参考）。每 Shell 一份：解析器（含自定义标签）、<code>TemplateOptions</code>（过滤器、成员访问策略、值转换器、文件提供者、模板缓存、区域性与时区）、<code>FluidViewRenderer</code>、层叠文件提供者、模板解析缓存、翻译表；每请求一份：<code>TemplateContext</code>、视图模型、页面上下文（资源队列、标题、canonical）、输出写入器。都不是线程亲和的，并发渲染无需加锁。</p>
+
+<h3>本阶段做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>D6 关闭</td><td>插件自建表按「EF 迁移一套 + 中立列类型辅助方法 + 双库验证」采纳（见 <a href="31-decisions.html">31</a>）。S1 证明插件 DbContext 用 <code>UseInternalServiceProvider(Shell 容器)</code> 不阻止卸载，不需要 FluentMigrator</td></tr>
+  <tr><td>13 · ShellContext 的在途计数</td><td>请求计数与「已下线」标记放进同一个 <code>long</code>（高位标记 + 低位计数），<code>TryEnter</code> 一次 <code>Interlocked.Increment</code> 后查标记位，撞上下线中的 Shell 就回退重取；替代文档里「取 Shell → 计数 +1」两步。<code>ReloadAsync</code> 的结果只带新 Shell 与各步计时，不暴露旧 Shell；排空与停后台服务各加超时；Blazor 电路是宿主级连接，不计入 Shell 在途请求，切换时单独通知重连（阶段 6）</td></tr>
+  <tr><td>15 · 白名单与泄漏清单</td><td>白名单补 EF 提供者与原生绑定、<code>Microsoft.CSharp</code>、<code>Microsoft.Win32.*</code>；「卸载程序集与重启」一节的泄漏点改为上面的实测清单，新增 <code>TypeDescriptor</code>（Newtonsoft 普通 POCO 会碰）与「与 Default 相等的 <code>JsonSerializerOptions</code> 共享缓存」两条；卸载判定改为切换后 ≥ 15 s 再查 <code>WeakReference</code></td></tr>
+  <tr><td>SDK 规则（阶段 2、5 实现）</td><td><code>AddPluginDbContext&lt;T&gt;()</code> 内部用 Shell 容器做 EF 内部服务容器；Shell 持有带自己 <code>TypeInfoResolver</code> 的 <code>JsonSerializerOptions</code>，插件模板默认开 STJ 源生成；核心校验插件类型（如 <code>[SiteSettings]</code>）不走 <code>Validator</code>；<code>OnDeactivatingAsync</code> 后内核不再调用插件，文档要求在此停 Timer / 线程 / 订阅；BannedSymbols 对内核代码加 <code>TypeDescriptor.*</code>、<code>Validator.*</code>、<code>JsonSerializerOptions.Default</code>；诊断页记录每个插件的卸载结果与泄漏的旧上下文数</td></tr>
+  <tr><td>16 · Fluid 细节</td><td><code>layout</code> / <code>renderbody</code> / <code>section</code> 来自 <code>Fluid.ViewEngine</code>（Directory.Packages.props 要加 2.40.0）；<code>{% render %}</code> 只看到全局变量与显式参数，看不到调用方 <code>assign</code>；片段查找走 <code>TemplateOptions.FileProvider</code> 且每次渲染都 <code>GetFileInfo</code>，层叠文件提供者自己缓存查找与内容快照、按层版本失效、关掉 <code>TrackFileChanges</code>；编码器 <code>HtmlEncoder.Create(UnicodeRanges.All)</code>（<code>+</code> 固定编成 <code>&amp;#x2B;</code>）；没有 HtmlString 类型，可信 HTML 是 <code>StringValue(encode: false)</code>，用值转换器把核心 <code>Html</code> 类型转过去；沙箱：未注册对象本身会按 <code>ToString()</code> 输出（record 会打印全部成员）、<code>AllowModelMembers</code> 默认 true——视图模型只暴露视图类型 / 基元 / 字典 / 列表并用架构测试锁住，不用 Model，兜底转换器把未放行类型变 nil；<code>MaxSteps</code> / <code>MaxRecursion</code> 超限抛 <code>InvalidOperationException</code>，前端控制器按模板错误处理。通过标准改成工程基线：文章页 &lt; 50 µs、&lt; 100 KB 分配</td></tr>
+  <tr><td>多域名与 <code>site.url</code></td><td>同一站点绑定多个域名时，模板只暴露一个 <code>site.url</code>：有请求时取请求的协议 + 主机名（经转发头处理，不校验、不白名单），无请求时（邮件、任务、命令行）取「主域名」设置；不提供第二个 URL 变量（canonical 之类），避免主题里混用域名。主域名只在核心里用：<code>{% head %}</code> 的 canonical / og:url、站点地图、Feed。反向代理由 nginx 负责，容器里只需 <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code>；输出缓存键含主机名是正确性需要（两个域名渲染出的链接不同）。域名 → 站点映射等 D5 多站点时再加。已写入 16「模板能看到什么」、20 的缓存 / 多站点 / 部署三处</td></tr>
+  <tr><td>插件后台页面与“大主题”</td><td>插件后台界面分三档：声明式（设置、列表、字段面板）、Razor 组件页（S1 验证了路由）、JS 应用页（React / Vue，新增进 19：<code>AdminPage.Module</code>、挂载点与 <code>mount(el, ctx)</code> 约定、关闭增强导航、import map 共享依赖）。7B2、子比这类“大主题”在 NetPress 里是“插件套件 + 主题”，不是主题（ADR-006 刻意如此）；为此补进设计文档四点：账户页面的核心兜底模板与 <code>account-{action}</code> 候选（16、19）、<code>{% form %}</code> / <code>{% csrf %}</code> 防伪标签（16）、theme.json 选项的 <code>select</code> / <code>list</code> / <code>html</code> 类型与 <code>group</code> 分组（16）、<code>requires.plugins</code> 与套件分发（16、15）</td></tr>
+  <tr><td>工具</td><td>压测用 bombardier（<code>go install github.com/codesenberg/bombardier@latest</code>，<code>-p r -o json</code> 输出 JSON）；基准用 BenchmarkDotNet 0.15.8</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ol>
+  <li>S4 编辑器、S5 后台组件库：待你定时间，用结果关闭 D2、D3；</li>
+  <li>阶段 2 第 1 周按计划开始；实现 Shell 与插件加载时把上面 13、15 的修正直接做进去，并同步更新设计文档；</li>
+  <li>今天补进设计文档的几点（<code>site.url</code>、账户模板、<code>{% form %}</code>、主题选项类型、套件、JS 应用页）分别在阶段 4、5、6 实现时落地；S4、S5 做完后再看编辑器与后台组件库对 JS 应用页约定有无影响。</li>
+</ol>
+
 <h2>2026-10-22 · 阶段 1「项目基座」完成</h2>
 <p>从只有文档的仓库到可编译、可测试、可打包、可容器化的空骨架。全部项目按 <a href="../design/12-foundation.html">12 · 项目基座</a> 的解决方案结构建好，引用方向由架构测试锁住，插件 SDK 的边界从第一天起由分析器强制。还没有任何业务功能：<code>/</code> 只返回一个 Hello 页。</p>
 

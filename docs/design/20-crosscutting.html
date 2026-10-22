@@ -26,6 +26,7 @@
   <li><strong>统一的标签词表</strong>：<code>content:{id}</code>、<code>type:{type}</code>、<code>term:{id}</code>、<code>menu:{id}</code>、<code>settings:{key}</code>、<code>theme</code>、<code>shell</code>。渲染页面时自动收集用到的标签；保存内容时按标签精确失效。</li>
   <li><strong>整页缓存只服务匿名请求</strong>；登录用户、带预览 cookie 的请求绕过。表单等个性化片段用“缓存外”区块延迟加载。</li>
   <li><strong>Shell 切换</strong>时清除 <code>shell</code> 标签（模板、区块定义可能都变了）。</li>
+  <li><strong>整页缓存的键包含主机名</strong>：同一站点绑定多个域名时，页面里的链接随请求域名变化（<a href="16-themes.html">16</a> 的 <code>site.url</code>），各域名各存一份。</li>
   <li>WordPress 的“瞬态”直接对应 <code>HybridCache.GetOrCreateAsync</code>，不再往设置表里塞缓存。</li>
 </ul>
 
@@ -101,6 +102,7 @@
   <li><strong>数据隔离</strong>：默认共享数据库 + <code>site_id</code> 列 + EF 全局过滤；需要强隔离的可配置“每站点一个数据库”。</li>
   <li><strong>网络管理</strong>：宿主级的超级管理员管理站点列表、全网可用插件、全网用户（可选共享用户）。</li>
   <li><strong>分期</strong>：v1 只做单站点，但 <code>site_id</code>、站点解析中间件、Shell 管理器从一开始按多站点写。</li>
+  <li><strong>一个站点多个域名</strong>：v1 不校验主机名，请求来的是什么域名就按什么域名渲染（<code>site.url</code> 随请求），站点设置里只有一个“主域名”给无请求的场景用；域名 → 站点的映射表等多站点时再加，那时它是路由需要，不是校验。</li>
 </ul>
 
 <h2>安全</h2>
@@ -138,6 +140,7 @@
   <li><strong>安装向导</strong>：选择数据库（默认 SQLite）、建管理员、选语言和时区，完成后进入后台。等价于 WordPress 著名的“五分钟安装”。</li>
   <li><strong>命令行</strong> <code>netpress</code>：安装、迁移、用户管理、插件安装与启停、主题切换、缓存清除、搜索重建、导入导出、Shell 诊断。对应 WP-CLI，但是核心自带。</li>
   <li><strong>升级</strong>：换新版本镜像；启动时拿锁执行核心迁移（只进不退、先扩后收），多实例滚动升级不停服。也可用 <code>netpress migrate</code> 先单独跑迁移。</li>
+  <li><strong>反向代理</strong>：NetPress 不直接对外，前置 nginx / Caddy 等；主机名与协议从转发头取，本机回环代理零配置，容器里设 <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code>。不做“受信代理”配置项，域名限制交给反向代理。</li>
   <li><strong>备份</strong>：数据库 + 上传文件 + 插件包；<code>netpress export</code> 导出站点内容为可移植的 JSON 包（含区块树和字段），用于站点之间搬迁。</li>
 </ul>
 

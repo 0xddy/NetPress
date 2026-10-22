@@ -23,6 +23,7 @@
 <ul>
   <li><strong>渲染模式</strong>：页面默认静态服务端渲染 + 增强导航（快、轻）；列表筛选、表单校验、拖拽排序等交互部分用交互式服务端组件。</li>
   <li><strong>插件页面</strong>：插件程序集里的 Razor 组件，带 <code>[AdminPage("/events/calendar")]</code> 特性，通过 <code>shell.Admin.Menu.Add(...)</code> 挂到菜单。路由靠 Shell 管线里的 <code>MapRazorComponents().AddAdditionalAssemblies(...)</code>（静态 SSR）和 <code>Router.AdditionalAssemblies</code>（交互式）两处登记，都随 Shell 重建。</li>
+  <li><strong>JS 应用页</strong>：第三种页面类型，给 React / Vue 这类前端应用用。<code>shell.Admin.Menu.Add("acme-dashboard", "仪表盘", page: AdminPage.Module("wwwroot/admin/app.js"))</code>：后台渲染外壳（顶栏、侧栏、通知区）和一个挂载点 <code>&lt;div data-np-mount="acme-dashboard"&gt;</code>，再以 ES 模块加载插件的脚本，页面逻辑全在前端，数据走插件自己的 API。约定：模块默认导出 <code>mount(el, ctx)</code> 并返回 <code>unmount</code>；<code>ctx</code> 带 API 基址、防伪令牌、当前用户与能力、界面语言、设计令牌（CSS 变量）；这类页面关闭增强导航（整页进出，否则 DOM 替换会把应用卸掉）；React 等共享依赖由宿主的 import map 提供，Vue 由插件自带或在清单里声明为共享资源；脚本 URL 带插件版本段，长期缓存。编辑器本身就是以这种方式挂进 Blazor 页的。</li>
   <li><strong>命令面板</strong>：注册表，插件可以加命令（“新建活动”“清除缓存”），也是键盘用户和自动化的入口。</li>
 </ul>
 
@@ -111,6 +112,7 @@ hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&
   <tr><td>外部登录</td><td>OIDC、GitHub、企业 SSO；社区提供者（如微信）</td></tr>
   <tr><td>通行密钥、TOTP 两步验证</td><td>ASP.NET Core Identity 自带</td></tr>
 </table></div>
+<p><strong>前台账户流程</strong>：登录、注册、资料、找回密码、两步验证这些页面由身份模块提供路由与核心兜底模板（候选名 <code>account-{action}</code>，见 <a href="16-themes.html">16</a>），主题可以整体覆盖；表单通过 <code>{% form %}</code> 自动带防伪令牌。前端用弹窗、JS 提交的，用同一组端点 <code>/api/v1/account/…</code>。“主题自带登录弹窗”不需要绕过核心。</p>
 
 <h3>用户数据</h3>
 <p>ASP.NET Core Identity 的默认表（用户、角色、外部登录、令牌、两步验证）原样使用；另加 <code>user_profiles</code>（显示名、简介、头像，以及插件给用户挂的字段）和 <code>access_tokens</code>（个人访问令牌：可识别前缀、哈希、能力范围、过期时间、最后使用时间）。用户对外通过 <code>/api/v1/users</code> 和 <code>IUserDirectory</code> 访问，不直接碰 Identity 的表。</p>
