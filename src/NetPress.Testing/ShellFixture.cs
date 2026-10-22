@@ -137,14 +137,17 @@ public sealed class TestSite : IAsyncDisposable
     public AsyncServiceScope CreateScope() => Shell.CreateScope();
 
     /// <summary>把一个请求送进 Shell 中间件（宿主端点未匹配 → 进入当前 Shell 的管线）。</summary>
-    /// <param name="path">路径。</param>
+    /// <param name="path">路径，可带查询串。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>状态码与响应正文。</returns>
     public async Task<TestResponse> SendAsync(string path, CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var context = new DefaultHttpContext { RequestServices = _host, RequestAborted = cancellationToken };
         context.Request.Method = "GET";
-        context.Request.Path = path;
+        var question = path.IndexOf('?', StringComparison.Ordinal);
+        context.Request.Path = question < 0 ? path : path[..question];
+        context.Request.QueryString = question < 0 ? QueryString.Empty : new QueryString(path[question..]);
         using var body = new MemoryStream();
         context.Response.Body = body;
         var middleware = new ShellMiddleware(static http =>

@@ -41,7 +41,7 @@ internal static class Catalog
         ["NetPress.Data"] = typeof(Data.NetPressDbContext).Assembly,
         ["NetPress.Data.PostgreSql"] = typeof(Data.PostgreSql.PostgreSqlDatabaseProvider).Assembly,
         ["NetPress.Data.Sqlite"] = typeof(Data.Sqlite.SqliteDatabaseProvider).Assembly,
-        ["NetPress.Content"] = typeof(Content.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Content"] = typeof(Contents.ServiceCollectionExtensions).Assembly,
         ["NetPress.Routing"] = typeof(Routing.ServiceCollectionExtensions).Assembly,
         ["NetPress.Theming"] = typeof(Theming.ServiceCollectionExtensions).Assembly,
         ["NetPress.Blocks"] = typeof(Blocks.ServiceCollectionExtensions).Assembly,

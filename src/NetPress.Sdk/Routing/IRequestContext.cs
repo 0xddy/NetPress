@@ -1,0 +1,47 @@
+using NetPress.Contents;
+
+namespace NetPress.Routing;
+
+/// <summary>
+/// 前台请求上下文：路由值、主查询结果、条件标志（相当于 WordPress 的条件标签）。请求作用域；
+/// 在 <c>Request.Resolved</c> 之后可用。
+/// </summary>
+public interface IRequestContext
+{
+    /// <summary>路由值。</summary>
+    RouteValues Route { get; }
+
+    /// <summary>主查询的结果页；404 时为空页。</summary>
+    ContentPage Contents { get; }
+
+    /// <summary>单页时的当前内容。</summary>
+    Content? Content { get; }
+
+    /// <summary>是否单个内容页。</summary>
+    bool IsSingular { get; }
+
+    /// <summary>是否归档（类型归档）。</summary>
+    bool IsArchive { get; }
+
+    /// <summary>是否首页。</summary>
+    bool IsFrontPage { get; }
+
+    /// <summary>是否搜索结果。</summary>
+    bool IsSearch { get; }
+
+    /// <summary>是否 404（没匹配到路由，或单页内容不存在 / 未发布）。</summary>
+    bool Is404 { get; }
+
+    /// <summary>页码。</summary>
+    int Page { get; }
+
+    /// <summary>是否某个类型的单页。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <returns>是则为 <see langword="true"/>。</returns>
+    bool IsSingularOf(string type);
+
+    /// <summary>是否某个类型的归档。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <returns>是则为 <see langword="true"/>。</returns>
+    bool IsArchiveOf(string type);
+}

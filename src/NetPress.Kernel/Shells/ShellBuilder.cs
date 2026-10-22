@@ -45,6 +45,8 @@ public sealed class ShellBuilder : IShellContextBuilder
     private readonly PluginLoader _loader;
     private readonly IOptions<ShellOptions> _options;
     private readonly IReadOnlyList<IShellServiceContributor> _contributors;
+    private readonly IReadOnlyList<IShellRegistryContributor> _registryContributors;
+    private readonly IReadOnlyList<IShellPipelineContributor> _pipelineContributors;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
@@ -55,6 +57,8 @@ public sealed class ShellBuilder : IShellContextBuilder
     /// <param name="loader">插件加载器。</param>
     /// <param name="options">Shell 选项。</param>
     /// <param name="contributors">核心服务贡献者。</param>
+    /// <param name="registryContributors">核心注册表贡献者。</param>
+    /// <param name="pipelineContributors">管线贡献者。</param>
     /// <param name="loggerFactory">日志工厂。</param>
     /// <param name="timeProvider">时钟。</param>
     public ShellBuilder(
@@ -63,9 +67,13 @@ public sealed class ShellBuilder : IShellContextBuilder
         PluginLoader loader,
         IOptions<ShellOptions> options,
         IEnumerable<IShellServiceContributor> contributors,
+        IEnumerable<IShellRegistryContributor> registryContributors,
+        IEnumerable<IShellPipelineContributor> pipelineContributors,
         ILoggerFactory loggerFactory,
         TimeProvider timeProvider)
     {
+        ArgumentNullException.ThrowIfNull(registryContributors);
+        ArgumentNullException.ThrowIfNull(pipelineContributors);
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(loader);
@@ -78,6 +86,8 @@ public sealed class ShellBuilder : IShellContextBuilder
         _loader = loader;
         _options = options;
         _contributors = [.. contributors];
+        _registryContributors = [.. registryContributors];
+        _pipelineContributors = [.. pipelineContributors.OrderBy(static c => c.Order)];
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger("NetPress.Shell");
         _time = timeProvider;
@@ -173,10 +183,22 @@ public sealed class ShellBuilder : IShellContextBuilder
             var replacements = CheckReplacements(tracking, plugins, warnings);
             timings.Add(new ShellBuildStepTiming(ShellBuildStep.ConfigureServices, Stopwatch.GetElapsedTime(step)));
 
-            // 6. 插件配置：钩子与注册表
+            // 6. 插件配置：钩子与注册表。核心注册表先由各子系统加入
             step = Stopwatch.GetTimestamp();
             var hookBuilder = new HookTableBuilder(hookOptions, _loggerFactory, _time);
             var registries = new RegistrySet();
+            foreach (var contributor in _registryContributors)
+            {
+                try
+                {
+                    contributor.AddRegistries(registries, context);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new ShellBuildException(ShellBuildStep.Configure, null, $"核心注册表贡献者 {contributor.GetType().Name} 抛出异常：{ex.Message}", ex);
+                }
+            }
+
             foreach (var plugin in plugins)
             {
                 var facade = new PluginShellBuilder(plugin.Context, hookBuilder.ForPlugin(plugin.Context), registries);
@@ -235,6 +257,11 @@ public sealed class ShellBuilder : IShellContextBuilder
             {
                 // 9. 派生结构：路由表、菜单树等随后续阶段加入；现在只组装管线
                 var app = new ApplicationBuilder(provider);
+                foreach (var contributor in _pipelineContributors)
+                {
+                    contributor.Configure(app, context);
+                }
+
                 options.ConfigurePipeline?.Invoke(app, context);
                 app.Run(static http =>
                 {
@@ -340,15 +367,13 @@ public sealed class ShellBuilder : IShellContextBuilder
 
     private void ForwardHostServices(IServiceCollection services, ShellOptions options)
     {
+        // 以实例注册而不是工厂：工厂创建的 IDisposable 归容器所有，旧 Shell 释放时会把宿主的 LoggerFactory 之类一起释放掉
         foreach (var type in DefaultForwarded.Concat(options.ForwardedServices).Distinct())
         {
-            if (_host.GetService(type) is null)
+            if (_host.GetService(type) is { } instance)
             {
-                continue;
+                services.AddSingleton(type, instance);
             }
-
-            var host = _host;
-            services.AddSingleton(type, _ => host.GetRequiredService(type));
         }
 
         services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));

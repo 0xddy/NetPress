@@ -1,0 +1,46 @@
+using Microsoft.AspNetCore.Http;
+using NetPress.Contents;
+using NetPress.Hooks;
+
+namespace NetPress.Routing;
+
+/// <summary>请求上下文就绪。</summary>
+/// <param name="Request">请求上下文。</param>
+public sealed record RequestResolved(IRequestContext Request);
+
+/// <summary>请求处理完毕。</summary>
+/// <param name="Request">请求上下文。</param>
+/// <param name="StatusCode">响应状态码。</param>
+public sealed record RequestCompleted(IRequestContext Request, int StatusCode);
+
+/// <summary>构造查询时的附带信息。</summary>
+/// <param name="Route">路由值。</param>
+/// <param name="IsMain">是否前端控制器的主查询。</param>
+public readonly record struct QueryBuildArgs(RouteValues Route, bool IsMain)
+{
+    /// <summary>是否搜索。</summary>
+    public bool IsSearch => Route.Kind == RouteKind.Search;
+}
+
+/// <summary>前端控制器的钩子，顺序见 13「前端控制器」。</summary>
+public static class RequestHooks
+{
+    /// <summary>路径匹配成路由值之后。参数：请求上下文。相当于 <c>parse_request</c>。</summary>
+    public static readonly FilterHook<RouteValues, HttpContext> Routing = new("request.routing");
+
+    /// <summary>请求上下文就绪（主查询已执行）。相当于 <c>wp</c> / <c>template_redirect</c> 之前。</summary>
+    public static readonly ActionHook<RequestResolved> Resolved = new("request.resolved");
+
+    /// <summary>拦截：返回结果（跳转、Feed、站点地图、登录要求）就不再渲染模板。相当于 <c>template_redirect</c>。</summary>
+    public static readonly TakeoverHook<RequestResolved, IResult> Intercept = new("request.intercept");
+
+    /// <summary>响应写完之后。相当于 <c>shutdown</c>。</summary>
+    public static readonly ActionHook<RequestCompleted> Completed = new("request.completed");
+}
+
+/// <summary>查询钩子。</summary>
+public static class QueryHooks
+{
+    /// <summary>改查询意图。参数里的 <see cref="QueryBuildArgs.IsMain"/> 标明这是主查询。相当于 <c>pre_get_posts</c>。</summary>
+    public static readonly FilterHook<ContentQuery, QueryBuildArgs> Building = new("query.building");
+}

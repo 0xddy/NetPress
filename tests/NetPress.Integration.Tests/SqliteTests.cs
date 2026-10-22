@@ -12,6 +12,10 @@ public sealed class SqliteTests : IAsyncDisposable
         DatabaseAssertions.迁移后能读写设置与站点描述(new SqliteDatabaseProvider(), $"Data Source={_path}", TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task 内容保存查询与前台请求() =>
+        DatabaseAssertions.内容保存查询与前台请求(new SqliteDatabaseProvider(), $"Data Source={_path}", TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task 站点描述存储往返() =>
         DatabaseAssertions.站点描述存储往返(new SqliteDatabaseProvider(), $"Data Source={_path}", TestContext.Current.CancellationToken);
 

@@ -1,10 +1,16 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
+using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Kernel.Shells;
+using NetPress.Modules.Posts;
+using NetPress.Routing;
 using NetPress.Shells;
+using NetPress.Testing;
+using NetPress.Theming;
 using NuGet.Versioning;
 
 namespace NetPress.Integration.Tests;
@@ -12,6 +18,46 @@ namespace NetPress.Integration.Tests;
 /// <summary>两种数据库共用的用例。新增用例写在这里，SQLite 与 PostgreSQL 的测试类各调用一次。</summary>
 internal static class DatabaseAssertions
 {
+    public static async Task 内容保存查询与前台请求(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
+    {
+        await using var fixture = new ShellFixture();
+        await using var site = await fixture.CreateSiteAsync(
+            plugins: [typeof(PostsPlugin)],
+            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks(),
+            cancellationToken: cancellationToken);
+        var slug = $"roundtrip-{Guid.NewGuid():N}";
+        await using (var scope = site.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var saved = await store.SaveAsync(new ContentDraft("post") { Title = "往返", Slug = slug, Status = ContentStatus.Published, Body = BlockTree.FromText("正文 <b>"), Excerpt = "摘要" }, cancellationToken);
+            Assert.False(saved.Vetoed);
+            var content = saved.Content!;
+            Assert.Equal(DateTimeKind.Utc, content.PublishedAt!.Value.UtcDateTime.Kind);
+
+            var loaded = await store.GetAsync(content.Id, cancellationToken);
+            Assert.Equal(content, loaded);
+            Assert.Equal("正文 &lt;b&gt;", loaded!.Body.Blocks[0].GetString("text"));
+
+            var updated = (await store.SaveAsync(content.ToDraft() with { Title = "往返（改）" }, cancellationToken)).Content!;
+            Assert.Equal(1, updated.Version);
+            await Assert.ThrowsAsync<ContentConflictException>(() => store.SaveAsync(content.ToDraft() with { Title = "过时" }, cancellationToken));
+
+            var found = await store.QueryAsync(ContentQuery.For("post").WithStatus(ContentStatus.Published) with { Slug = slug }, cancellationToken);
+            Assert.Equal(1, found.Total);
+            Assert.Equal("往返（改）", found.Items[0].Title);
+            var searched = await store.QueryAsync(new ContentQuery { Search = "往返（改" }, cancellationToken);
+            Assert.Contains(searched.Items, c => c.Id == content.Id);
+        }
+
+        var response = await site.SendAsync("/" + slug, cancellationToken);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Contains("<h1>往返（改）</h1>", response.Body, StringComparison.Ordinal);
+        Assert.Contains("<p>正文 &lt;b&gt;</p>", response.Body, StringComparison.Ordinal);
+        Assert.Equal(404, (await site.SendAsync("/" + slug + "-missing", cancellationToken)).StatusCode);
+        Assert.NotNull(site.Shell.Services.GetRequiredService<IPermalinkRouter>().PermalinkFor("post", slug));
+    }
+
     public static async Task 站点描述存储往返(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
     {
         var services = new ServiceCollection().AddNetPressData(provider, connectionString).BuildServiceProvider(validateScopes: true);
@@ -67,7 +113,7 @@ internal static class DatabaseAssertions
 
                 Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-                Assert.Equal(["settings", "shell_descriptors", "sites"], db.Model.GetEntityTypes().Select(static e => e.GetTableName()).Order(StringComparer.Ordinal));
+                Assert.Equal(["contents", "settings", "shell_descriptors", "sites"], db.Model.GetEntityTypes().Select(static e => e.GetTableName()).Order(StringComparer.Ordinal));
                 Assert.Equal("primary_url", db.Model.FindEntityType(typeof(SiteRecord))!.FindProperty(nameof(SiteRecord.PrimaryUrl))!.GetColumnName());
 
                 var site = new SiteRecord

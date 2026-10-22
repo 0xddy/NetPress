@@ -27,7 +27,7 @@ public sealed class ShellOptions
     /// <summary>轮询站点描述版本号的间隔（命令行或其他实例改了描述后，本进程据此重建 Shell）；<see cref="TimeSpan.Zero"/> 关闭。</summary>
     public TimeSpan DescriptorPollInterval { get; set; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>除日志、配置、时钟、宿主环境之外还要以工厂形式转发进 Shell 容器的宿主单例类型。</summary>
+    /// <summary>除日志、配置、时钟、宿主环境之外还要转发进 Shell 容器的宿主单例类型（以实例注册，不归 Shell 容器所有）。</summary>
     public IList<Type> ForwardedServices { get; } = [];
 
     /// <summary>组装本 Shell 的请求管线。为空时管线只有一个返回 404 的兜底。</summary>

@@ -1,7 +1,7 @@
 using NetPress.Admin;
 using NetPress.Api;
 using NetPress.Blocks;
-using NetPress.Content;
+using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
@@ -38,6 +38,8 @@ var connectionString = builder.Configuration.GetConnectionString("netpress")
     ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
 
 builder.Services
+    // 数据层先注册：它的启动迁移要在 Shell 引导之前跑
+    .AddNetPressData(database, connectionString)
     .AddNetPressKernel(builder.Configuration, kernel => kernel
         // 编译期引用的内置模块：清单嵌在程序集里，与第三方插件走同一套入口
         .AddBuiltInPlugins(
@@ -53,7 +55,6 @@ builder.Services
         .ConfigureShell(shell => shell.Hooks.ExceptionPolicy = builder.Environment.IsDevelopment() ? HookExceptionPolicy.Throw : HookExceptionPolicy.Isolate)
         // 开发目录插件的影子副本放在数据目录下
         .ConfigurePlugins(plugins => plugins.ShadowCopyDirectory ??= Path.Combine(dataDirectory, "shadow")))
-    .AddNetPressData(database, connectionString)
     .AddNetPressContent()
     .AddNetPressRouting()
     .AddNetPressTheming()

@@ -41,6 +41,7 @@
     public bool TryEnter();
     public void Exit();
 }</code></pre>
+<p>核心注册表（内容类型等）由各子系统的 <code>IShellRegistryContributor</code> 在第 6 步之前加进 <code>RegistrySet</code>，实现 <code>IPluginScopedRegistry</code> 的注册表经 <code>IShellBuilder</code> 取用时自动换成「记到当前插件名下」的视图；请求管线由各子系统的 <code>IShellPipelineContributor</code> 按顺序组装，前端控制器是 <code>int.MaxValue</code> 的兜底。</p>
 <p>实现（阶段 2 第 2 周）与上面流程图的两处差别：<strong>容器在第 8 步「冻结」时才真正构建</strong>——第 4 步只收集服务描述，这样冻结后的钩子表和插件开放的注册表都能作为普通服务注册进容器、运行期直接注入；<strong><code>Shell.PluginsConfigured</code> 与 <code>Shell.Ready</code> 都在冻结之后依次触发</strong>——钩子表冻结前无法调度，而 NetPress 没有 <code>init</code>，钩子里本来就不能再注册，先后对功能没有影响。</p>
 
 <h2>Shell 构建流程</h2>
@@ -224,6 +225,8 @@ public interface IShellBuilder
         await hooks.DoAsync(RequestHooks.Completed, new(request), ct);
     }
 }</code></pre>
+
+<p>阶段 2 第 3 周按上面的流程实现在 <code>NetPress.Routing</code>：钩子就是 <code>RequestHooks.Routing / Resolved / Intercept / Completed</code> 与 <code>QueryHooks.Building</code>（<code>Query.Expression</code> 的 <code>IQueryable</code> 层随阶段 3 的字段与术语过滤加入）；<code>IRequestContext</code> 的条件标志由 <code>RequestContext.SetMain</code> 算出：单页查不到内容、列表页码超出都是 404；模板解析与渲染先由 <code>IPageRenderer</code> 的占位实现顶着，第 4 周换成模板层级 + Liquid。</p>
 
 <h2>生命周期钩子一览</h2>
 <div class="tbl-wrap"><table>

@@ -1,0 +1,52 @@
+namespace NetPress.Routing;
+
+/// <summary>前台请求解析出来的种类。</summary>
+public enum RouteKind
+{
+    /// <summary>什么都没匹配到。</summary>
+    NotFound,
+
+    /// <summary>首页：首页类型的内容列表。</summary>
+    FrontPage,
+
+    /// <summary>单个内容。</summary>
+    Singular,
+
+    /// <summary>类型归档。</summary>
+    Archive,
+
+    /// <summary>搜索结果。</summary>
+    Search,
+}
+
+/// <summary>
+/// 固定链接路由器把路径匹配成的路由值（相当于 WordPress 的查询变量）。术语归档、作者归档、日期归档随阶段 3 加入。
+/// </summary>
+public sealed record RouteValues
+{
+    /// <summary>种类。</summary>
+    public required RouteKind Kind { get; init; }
+
+    /// <summary>请求路径（不含查询串）。</summary>
+    public required string Path { get; init; }
+
+    /// <summary>候选内容类型：单页时是共用同一固定链接模式的全部类型，归档时是一个，首页时是进首页列表的全部类型。</summary>
+    public IReadOnlyList<string> Types { get; init; } = [];
+
+    /// <summary>slug（单页）。</summary>
+    public string? Slug { get; init; }
+
+    /// <summary>页码，从 1 起。</summary>
+    public int Page { get; init; } = 1;
+
+    /// <summary>搜索词（搜索）。</summary>
+    public string? Search { get; init; }
+
+    /// <summary>只有一个候选类型时的类型名。</summary>
+    public string? Type => Types.Count == 1 ? Types[0] : null;
+
+    /// <summary>404。</summary>
+    /// <param name="path">路径。</param>
+    /// <returns>路由值。</returns>
+    public static RouteValues NotFound(string path) => new() { Kind = RouteKind.NotFound, Path = path };
+}

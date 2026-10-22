@@ -1,3 +1,4 @@
+using NetPress.Contents;
 using NetPress.Hooks;
 
 namespace NetPress;
@@ -7,7 +8,7 @@ namespace NetPress;
 /// 只在构建期可写，之后所有注册表冻结为只读结构。
 /// </summary>
 /// <remarks>
-/// 内容类型、分类法、字段类型、区块、固定链接、API、后台、设置、能力、任务、资源、中间件等注册表
+/// 分类法、字段类型、区块、固定链接、API、后台、设置、能力、任务、资源、中间件等注册表
 /// 随后续阶段逐个加入；插件自己开放的注册表通过 <see cref="AddRegistry{TRegistry}"/> 登记、
 /// 由依赖它的插件通过 <see cref="Registry{TRegistry}"/> 取得。
 /// </remarks>
@@ -19,6 +20,9 @@ public interface IShellBuilder
     /// <summary>钩子注册器。</summary>
     IHookRegistrar Hooks { get; }
 
+    /// <summary>内容类型注册表。</summary>
+    IContentTypeRegistry ContentTypes { get; }
+
     /// <summary>
     /// 开放一个注册表给依赖本插件的插件（插件扩展插件）。注册表随 Shell 冻结，并以
     /// <typeparamref name="TRegistry"/> 及它实现的每个 <see cref="IRegistry"/> 子接口注册进 Shell 容器，运行期可直接注入。
@@ -29,7 +33,7 @@ public interface IShellBuilder
     void AddRegistry<TRegistry>(TRegistry registry)
         where TRegistry : class, IRegistry;
 
-    /// <summary>取得其他插件开放的注册表。依赖排序保证开放它的插件先配置。</summary>
+    /// <summary>取得其他插件开放的注册表，或核心注册表。依赖排序保证开放它的插件先配置。</summary>
     /// <typeparam name="TRegistry">注册表接口，定义在被依赖插件的契约程序集里。</typeparam>
     /// <returns>注册表实例。</returns>
     /// <exception cref="KeyNotFoundException">没有任何已启用插件提供该注册表。</exception>

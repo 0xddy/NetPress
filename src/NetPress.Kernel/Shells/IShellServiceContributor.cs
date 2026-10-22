@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Shells;
 
@@ -27,4 +28,19 @@ public sealed class DelegateShellServiceContributor(Action<IServiceCollection, S
 {
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services, ShellBuildContext context) => configure(services, context);
+}
+
+/// <summary>
+/// 往每个 Shell 的请求管线里加中间件或端点的贡献者（认证、授权、防伪、输出缓存、插件中间件、端点、兜底的前端控制器），
+/// 按 <see cref="Order"/> 从小到大依次调用；<see cref="ShellOptions.ConfigurePipeline"/> 在它们之后。
+/// </summary>
+public interface IShellPipelineContributor
+{
+    /// <summary>顺序，越小越靠前。前端控制器是兜底，用 <see cref="int.MaxValue"/>。</summary>
+    int Order { get; }
+
+    /// <summary>组装。</summary>
+    /// <param name="app">本 Shell 的管线。</param>
+    /// <param name="context">构建信息。</param>
+    void Configure(IApplicationBuilder app, ShellBuildContext context);
 }

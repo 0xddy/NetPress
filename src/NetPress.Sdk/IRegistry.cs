@@ -9,3 +9,13 @@ public interface IRegistry
     /// <summary>注册表名字，用于诊断页与冲突报告，如 <c>content-types</c>。</summary>
     string Name { get; }
 }
+
+/// <summary>会在 Shell 冻结时被冻结的注册表。核心注册表都实现它；插件开放的注册表实现它就能在冻结后拒绝写入。</summary>
+public interface IFreezableRegistry : IRegistry
+{
+    /// <summary>是否已冻结。</summary>
+    bool IsFrozen { get; }
+
+    /// <summary>冻结：此后写入抛 <see cref="InvalidOperationException"/>。</summary>
+    void Freeze();
+}

@@ -1,0 +1,252 @@
+using System.Text.Json;
+using NetPress.Blocks;
+
+namespace NetPress.Contents;
+
+/// <summary>对某条内容的轻量引用：ID 与类型。钩子参数里用它，不带整条内容。</summary>
+/// <param name="Id">内容 ID；尚未保存的新内容为 0。</param>
+/// <param name="Type">内容类型。</param>
+public readonly record struct ContentRef(long Id, string Type);
+
+/// <summary>一条内容：文章、页面、媒体、插件类型都是它。不可变；修改走 <see cref="ToDraft"/> → <see cref="IContentStore.SaveAsync"/>。</summary>
+public sealed record Content
+{
+    /// <summary>内部主键。</summary>
+    public required long Id { get; init; }
+
+    /// <summary>对外引用用的 UUID v7。</summary>
+    public required Guid Uid { get; init; }
+
+    /// <summary>内容类型。</summary>
+    public required string Type { get; init; }
+
+    /// <summary>状态，见 <see cref="ContentStatus"/>。</summary>
+    public required string Status { get; init; }
+
+    /// <summary>slug，同一类型内唯一。</summary>
+    public required string Slug { get; init; }
+
+    /// <summary>标题。</summary>
+    public required string Title { get; init; }
+
+    /// <summary>摘要；没有时为 <see langword="null"/>。</summary>
+    public string? Excerpt { get; init; }
+
+    /// <summary>正文区块树。</summary>
+    public BlockTree Body { get; init; } = BlockTree.Empty;
+
+    /// <summary>字段值（字段定义随阶段 3 加入）。</summary>
+    public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    /// <summary>作者用户 ID。</summary>
+    public long? AuthorId { get; init; }
+
+    /// <summary>父内容 ID（层级类型）。</summary>
+    public long? ParentId { get; init; }
+
+    /// <summary>手动排序值。</summary>
+    public int SortOrder { get; init; }
+
+    /// <summary>用户指定的模板名；<see langword="null"/> 走模板层级。</summary>
+    public string? Template { get; init; }
+
+    /// <summary>区域性，如 <c>zh-CN</c>。</summary>
+    public required string Locale { get; init; }
+
+    /// <summary>发布时间；未发布为 <see langword="null"/>。</summary>
+    public DateTimeOffset? PublishedAt { get; init; }
+
+    /// <summary>创建时间。</summary>
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>最后更新时间。</summary>
+    public required DateTimeOffset UpdatedAt { get; init; }
+
+    /// <summary>乐观并发版本号。</summary>
+    public required int Version { get; init; }
+
+    /// <summary>引用。</summary>
+    public ContentRef Ref => new(Id, Type);
+
+    /// <summary>是否已发布。</summary>
+    public bool IsPublished => Status == ContentStatus.Published;
+
+    /// <summary>按值比较：字段值按键与 JSON 文本比较，正文按序列化后的 JSON 比较。</summary>
+    /// <param name="other">另一条内容。</param>
+    /// <returns>相等时为 <see langword="true"/>。</returns>
+    public bool Equals(Content? other) =>
+        other is not null
+        && Id == other.Id && Uid == other.Uid && Type == other.Type && Status == other.Status && Slug == other.Slug && Title == other.Title
+        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields)
+        && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
+        && Locale == other.Locale && PublishedAt == other.PublishedAt && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(Id, Uid, Type, Slug, Title, Version, Body, ContentFields.Hash(Fields));
+
+    /// <summary>转成草稿以便修改后保存：带着 ID 与版本号，保存时做并发检查。</summary>
+    /// <returns>草稿。</returns>
+    public ContentDraft ToDraft() => new(Type)
+    {
+        Id = Id,
+        Version = Version,
+        Status = Status,
+        Slug = Slug,
+        Title = Title,
+        Excerpt = Excerpt,
+        Body = Body,
+        Fields = Fields,
+        AuthorId = AuthorId,
+        ParentId = ParentId,
+        SortOrder = SortOrder,
+        Template = Template,
+        Locale = Locale,
+        PublishedAt = PublishedAt,
+    };
+}
+
+/// <summary>要保存的内容。新内容 <see cref="Id"/> 为 <see langword="null"/>；修改已有内容时带 ID 与读到的版本号。</summary>
+/// <param name="Type">内容类型。</param>
+public sealed record ContentDraft(string Type)
+{
+    /// <summary>已有内容的 ID；新内容为 <see langword="null"/>。</summary>
+    public long? Id { get; init; }
+
+    /// <summary>读到的版本号，保存时做乐观并发检查；新内容忽略。</summary>
+    public int Version { get; init; }
+
+    /// <summary>状态；缺省草稿。</summary>
+    public string Status { get; init; } = ContentStatus.Draft;
+
+    /// <summary>slug；为空时由标题生成并保证同类型内唯一。</summary>
+    public string? Slug { get; init; }
+
+    /// <summary>标题。</summary>
+    public string Title { get; init; } = "";
+
+    /// <summary>摘要。</summary>
+    public string? Excerpt { get; init; }
+
+    /// <summary>正文区块树。</summary>
+    public BlockTree Body { get; init; } = BlockTree.Empty;
+
+    /// <summary>字段值。</summary>
+    public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    /// <summary>作者用户 ID。</summary>
+    public long? AuthorId { get; init; }
+
+    /// <summary>父内容 ID。</summary>
+    public long? ParentId { get; init; }
+
+    /// <summary>手动排序值。</summary>
+    public int SortOrder { get; init; }
+
+    /// <summary>用户指定的模板名。</summary>
+    public string? Template { get; init; }
+
+    /// <summary>区域性；为空时取站点区域性。</summary>
+    public string? Locale { get; init; }
+
+    /// <summary>发布时间；状态变为已发布且这里为空时取当前时间。</summary>
+    public DateTimeOffset? PublishedAt { get; init; }
+
+    /// <summary>是否新内容。</summary>
+    public bool IsNew => Id is null;
+
+    /// <summary>按值比较（见 <see cref="Content.Equals(Content?)"/>）。</summary>
+    /// <param name="other">另一份草稿。</param>
+    /// <returns>相等时为 <see langword="true"/>。</returns>
+    public bool Equals(ContentDraft? other) =>
+        other is not null
+        && Type == other.Type && Id == other.Id && Version == other.Version && Status == other.Status && Slug == other.Slug && Title == other.Title
+        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields)
+        && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
+        && Locale == other.Locale && PublishedAt == other.PublishedAt;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(Type, Id, Version, Slug, Title, Body, ContentFields.Hash(Fields));
+}
+
+/// <summary>字段值字典的比较。</summary>
+public static class ContentFields
+{
+    /// <summary>两组字段值是否相同：键相同，每个值的 JSON 文本相同。</summary>
+    /// <param name="left">一组。</param>
+    /// <param name="right">另一组。</param>
+    /// <returns>相同为 <see langword="true"/>。</returns>
+    public static bool Equal(IReadOnlyDictionary<string, JsonElement> left, IReadOnlyDictionary<string, JsonElement> right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        foreach (var (key, value) in left)
+        {
+            if (!right.TryGetValue(key, out var other) || !string.Equals(value.GetRawText(), other.GetRawText(), StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>与 <see cref="Equal"/> 一致的哈希。</summary>
+    /// <param name="fields">字段值。</param>
+    /// <returns>哈希。</returns>
+    public static int Hash(IReadOnlyDictionary<string, JsonElement> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        var hash = 0;
+        foreach (var (key, value) in fields)
+        {
+            hash ^= HashCode.Combine(key, value.GetRawText());
+        }
+
+        return hash;
+    }
+}
+
+/// <summary>保存结果：成功时带保存后的内容；被 <c>Content.Saving</c> 否决时带原因。</summary>
+public sealed record ContentSaveResult
+{
+    private ContentSaveResult()
+    {
+    }
+
+    /// <summary>是否被否决。</summary>
+    public bool Vetoed => Content is null;
+
+    /// <summary>保存后的内容；被否决时为 <see langword="null"/>。</summary>
+    public Content? Content { get; private init; }
+
+    /// <summary>否决原因；成功时为空。</summary>
+    public IReadOnlyList<string> Messages { get; private init; } = [];
+
+    /// <summary>成功。</summary>
+    /// <param name="content">保存后的内容。</param>
+    /// <returns>结果。</returns>
+    public static ContentSaveResult Saved(Content content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return new ContentSaveResult { Content = content };
+    }
+
+    /// <summary>被否决。</summary>
+    /// <param name="messages">原因。</param>
+    /// <returns>结果。</returns>
+    public static ContentSaveResult Rejected(IReadOnlyList<string> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return new ContentSaveResult { Messages = messages };
+    }
+}

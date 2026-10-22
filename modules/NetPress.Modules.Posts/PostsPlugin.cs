@@ -1,11 +1,31 @@
+using NetPress.Contents;
+
 namespace NetPress.Modules.Posts;
 
-/// <summary>文章与页面。阶段 2 第 3 周注册 post、page 内容类型与正文过滤器。</summary>
+/// <summary>文章与页面：两种核心内容类型。正文过滤器（智能引号、嵌入展开）与归档路由随后续阶段加入。</summary>
 public sealed class PostsPlugin : Plugin
 {
+    /// <summary>文章类型名。</summary>
+    public const string PostType = "post";
+
+    /// <summary>页面类型名。</summary>
+    public const string PageType = "page";
+
     /// <inheritdoc />
     public override void Configure(IShellBuilder shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
+
+        // 文章：固定链接 /{slug}，出现在首页列表；没有单独的归档页（首页就是）
+        shell.ContentTypes.Add(PostType, t => t
+            .Label("文章")
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author)
+            .Public("/{slug}", showOnFrontPage: true));
+
+        // 页面：同样 /{slug}，分层、可排序，不进首页列表
+        shell.ContentTypes.Add(PageType, t => t
+            .Label("页面")
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author)
+            .Public("/{slug}"));
     }
 }

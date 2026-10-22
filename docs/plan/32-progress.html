@@ -14,6 +14,60 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-22 · 阶段 2 第 3 周：内容最小集与路由</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 2 第 3 周的计划：<code>contents</code> 表、文章与页面类型、<code>IContentStore</code>（含保存钩子）、固定链接路由器、前端控制器、请求上下文与条件标志。仍是后端；没有碰任何界面。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>验收标准</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>访问 <code>/hello-world</code> 出页（由 <code>single.liquid</code> 渲染）</td><td>路由与内容通过，模板第 4 周</td><td><code>FrontControllerTests</code>：发布一篇 slug 为 hello-world 的文章后 <code>/hello-world</code> 200，标题与正文都在；草稿 404、没匹配的路径 404、首页列表、搜索、分页链接。渲染现在是 <code>PlaceholderPageRenderer</code> 的最简 HTML，第 4 周换 Liquid</td></tr>
+  <tr><td>HelloHooks 用 Filter 改标题、用 Action 记日志；停用后不重启进程，标题恢复原样</td><td>通过（命令行第 4 周）</td><td><code>FrontControllerTests.停用插件后标题恢复原样不重启进程</code>：启用 HelloHooks 时 <code>/hello-world</code> 的标题是「Hello World ✦」，<code>ReloadAsync</code> 去掉它之后同一请求的标题是「Hello World」。<code>ContentHooks.Published.For("post")</code> 的日志处理器已在示例里</td></tr>
+  <tr><td>同一组集成测试在 PostgreSQL 和 SQLite 上都通过</td><td>通过</td><td><code>DatabaseAssertions.内容保存查询与前台请求</code>：迁移 → 保存已发布文章（正文区块树、摘要）→ 读回相等 → 修改后版本号 +1、过时草稿得到 <code>ContentConflictException</code> → 按 slug 与搜索词查询 → 经 Shell 中间件请求 <code>/{slug}</code> 得到 200 与正文，不存在的 slug 404。两个库各跑一遍</td></tr>
+  <tr><td>宿主能起来并回应</td><td>通过</td><td>空数据目录启动：<code>CoreMigrator</code> 在 Shell 引导前跑完两个迁移（EF 10 自带迁移锁）；<code>/</code> 仍是 Hello 页，<code>/hello-world</code> 由前端控制器回 404 占位页，<code>/search?q=x</code> 200</td></tr>
+  <tr><td>全部测试、零警告构建、格式检查</td><td>通过</td><td>235 个测试（内核 147、内容 45、架构 35、集成 8）；<code>dotnet build -c Release</code> 0 警告；<code>dotnet format --verify-no-changes</code> 通过</td></tr>
+</table></div>
+
+<h3>SDK 契约（src/NetPress.Sdk）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>命名空间</th><th>内容</th></tr>
+  <tr><td><code>NetPress.Contents</code></td><td><code>Content</code>（不可变记录，<code>ToDraft()</code> 改完再存）、<code>ContentDraft</code>、<code>ContentSaveResult</code>（成功带内容 / 被否决带原因）、<code>ContentQuery</code>（类型、状态、slug、ID、父、作者、搜索词、分页、排序；<code>FromRoute</code> 构造主查询）、<code>ContentPage</code>、<code>IContentStore</code>、<code>ISlugGenerator</code>、<code>ContentTypeDefinition</code> / <code>ContentTypeBuilder</code>（<code>Label</code>、<code>Supports</code>、<code>Public(permalink, archive, showOnFrontPage)</code>、<code>Internal</code>、<code>Taxonomies</code>）、<code>IContentTypeRegistry</code>（<code>Add / Replace / Modify / Find / Get</code>）、<code>ContentHooks</code>（<code>Title</code>、<code>Body</code>、<code>Excerpt</code>、<code>Normalize</code>、<code>Saving</code>、<code>Saved</code>、<code>StatusChanged</code>、<code>Published</code>、<code>Deleted</code>，都按类型带键）、<code>ContentStatus</code> 常量、<code>ContentFeature</code> 标志、三个异常</td></tr>
+  <tr><td><code>NetPress.Routing</code></td><td><code>RouteValues</code> / <code>RouteKind</code>、<code>IPermalinkRouter</code>（<code>Match</code>、<code>PermalinkFor</code>、<code>ArchiveFor</code>、<code>FrontPage</code>）、<code>IRequestContext</code>（条件标志）、<code>RequestHooks</code>、<code>QueryHooks.Building</code></td></tr>
+  <tr><td><code>NetPress.Blocks</code></td><td><code>BlockTree</code> / <code>Block</code>（18 的 JSON 形状，源生成上下文，<code>FromText</code>、<code>Paragraph</code>、按 JSON 的值相等）、<code>IBlockRenderer</code></td></tr>
+  <tr><td><code>NetPress.Rendering</code> / <code>NetPress</code></td><td><code>IPageRenderer</code>（第 4 周由主题子系统实现）、<code>Html</code>（可信 HTML）、<code>IFreezableRegistry</code>；<code>IShellBuilder.ContentTypes</code></td></tr>
+</table></div>
+
+<h3>各子系统</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部件</th><th>做法</th></tr>
+  <tr><td>内核扩展点</td><td><code>IShellRegistryContributor</code>（子系统往每个 Shell 加核心注册表）、<code>IPluginScopedRegistry</code>（核心注册表给出「记到当前插件名下」的视图，<code>IShellBuilder.ContentTypes</code> / <code>Registry&lt;T&gt;()</code> 自动换视图）、<code>IShellPipelineContributor</code>（按 <code>Order</code> 组装 Shell 管线，前端控制器是 <code>int.MaxValue</code> 的兜底）；<code>RegistrySet.Freeze</code> 冻结每个 <code>IFreezableRegistry</code></td></tr>
+  <tr><td>数据（<code>NetPress.Data</code>）</td><td><code>contents</code> 表与 <code>Contents</code> 迁移（两套）：唯一索引 (type, slug)、(uid)，索引 (type, status, published_at)、parent_id、author_id；body / fields 在 PostgreSQL 是 jsonb。数据层贡献者把 <code>NetPressDbContext</code>（请求作用域）与数据库提供者注册进每个 Shell 容器；<code>CoreMigrator</code> 在启动时执行待执行迁移（<code>Data:MigrateOnStartup</code>，默认开；宿主把数据层注册在内核之前，所以先于 Shell 引导）</td></tr>
+  <tr><td>内容（<code>NetPress.Content</code>，命名空间 <code>NetPress.Contents</code>）</td><td><code>ContentTypeRegistry</code>：同名类型由别的插件注册即失败，<code>Replace</code> 记「被谁覆盖」，<code>Modify</code> 目标不存在只告警，冻结后写入抛异常。<code>ContentStore</code>：类型与状态校验 → slug（空则由标题生成，生不出用 untitled）→ <code>Normalize</code> → 同类型内唯一（加 -2、-3）→ <code>Saving</code>（否决即返回原因，不写库）→ 发布时间（首次发布取当前时间，之后保留）→ 并发检查（草稿版本号 ≠ 行版本号即冲突）→ 写库 → <code>Saved</code>；状态变了再 <code>StatusChanged</code>，变成已发布再 <code>Published</code>。查询：类型、状态、slug、ID、父、作者、标题 / 摘要 LIKE（通配符已转义）、四种排序、分页。<code>DefaultSlugGenerator</code>：小写、去变音符号、保留任何 Unicode 字母数字（中文保留）</td></tr>
+  <tr><td>路由（<code>NetPress.Routing</code>）</td><td><code>PermalinkRouter</code> 由冻结的注册表生成路由表：<code>/</code> 首页（进首页列表的类型）、<code>/search?q=</code>、<code>/{归档段}</code>、单页按固定链接模式匹配（字面段多的优先；共用一个模式的类型一起作候选，post 与 page 都是 <code>/{slug}</code>，查库才知道是哪种，与 WordPress 一样）、任何列表接受 <code>/page/{n}</code>。<code>RequestContext.SetMain</code> 算条件标志。<code>FrontController</code> 按 13 的七步执行，拦截返回 <code>IResult</code> 直接执行</td></tr>
+  <tr><td>区块（<code>NetPress.Blocks</code>）</td><td><code>CoreBlockRenderer</code>：段落、标题、列表、引用、代码、图片、分隔线、原始 HTML、分栏、分组；未知类型不输出。属性名按 18 用 <code>text</code>（原型 S3 用的是 <code>content</code>）</td></tr>
+  <tr><td>主题（<code>NetPress.Theming</code>）</td><td><code>PlaceholderPageRenderer</code>：单页标题经 <code>Content.Title</code>、正文经区块渲染与 <code>Content.Body</code>；列表页输出链接与分页；404 提示。第 4 周整个换掉</td></tr>
+  <tr><td>内置模块与示例</td><td>Posts 注册 <code>post</code>（<code>/{slug}</code>，进首页）与 <code>page</code>（<code>/{slug}</code>，分层可排序）；HelloHooks 改成验收用例：<code>Title</code> 过滤器加「✦」、<code>Published.For("post")</code> 记日志</td></tr>
+  <tr><td>测试</td><td>新建 <code>tests/NetPress.Content.Tests</code>：路由器、slug、区块渲染、注册表、查询构造的单元测试，以及用 SQLite 临时库起站点的存储与前端控制器用例（<code>SiteFactory</code>）；<code>NetPress.Testing</code> 的 <code>SendAsync</code> 支持查询串</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>转发宿主单例的方式（第 2 周的 bug）</td><td>第 2 周把日志工厂等宿主单例以工厂形式注册进 Shell 容器；工厂创建的 <code>IDisposable</code> 归容器所有，旧 Shell 释放时把宿主的 <code>LoggerFactory</code> 一起释放了，停用插件后新 Shell 一解析 <code>ILogger&lt;T&gt;</code> 就 <code>ObjectDisposedException</code>。改为以实例注册。13 的「以工厂形式从宿主容器取」要理解为「不复制实例」，不是 DI 的工厂注册</td></tr>
+  <tr><td>命名空间</td><td>内容契约放在 <code>NetPress.Contents</code>（复数）：类型叫 <code>Content</code>，若命名空间也叫 <code>NetPress.Content</code>，所有 <code>NetPress.*</code> 下的代码写 <code>Content</code> 都会解析成命名空间。内容子系统项目名不变，根命名空间同样改成 <code>NetPress.Contents</code></td></tr>
+  <tr><td>启动迁移</td><td>20 写的是「启动时拿锁执行核心迁移」：实现为数据层的 <code>CoreMigrator</code>，EF 10 自带迁移锁（<code>__EFMigrationsLock</code>），多实例滚动升级不会并发执行；<code>Data:MigrateOnStartup=false</code> 时交给第 4 周的 <code>netpress migrate</code>。没有它，装完就是空库，前端控制器一查就 500</td></tr>
+  <tr><td>记录的值相等</td><td><code>Content</code> / <code>ContentDraft</code> 显式实现 <code>Equals</code>：正文按序列化后的 JSON、字段值按键与 JSON 文本比较，否则记录的合成相等对 <code>BlockTree</code> 与字典是引用比较，读回的内容永远不等于存进去的</td></tr>
+  <tr><td>首页</td><td><code>/</code> 仍由宿主的 Hello 页接管（CI 的容器作业检查它），前端控制器的首页列表只在测试里跑；第 4 周接主题时把 <code>/</code> 让给前端控制器并改 CI</td></tr>
+  <tr><td>行内富文本清洗</td><td>区块的 <code>text</code> 属性是「保存时按白名单清洗过的受限 HTML」，清洗本身随阶段 3 的字段类型加入；现在只有内核代码经 <code>IContentStore</code> 写入（没有 API、没有后台），<code>BlockTree.FromText</code> 会编码纯文本。阶段 3 开放写入口之前必须补上</td></tr>
+  <tr><td>Query.Expression</td><td>给 <code>IQueryable</code> 追加条件的那一层要先有 SDK 里的行类型与字段扩展，随阶段 3 的字段索引一起做；本周只有改意图的 <code>Query.Building</code></td></tr>
+  <tr><td>slug 唯一性</td><td>同一类型内唯一（分层页面的「同父下唯一」随阶段 3 的层级路由再考虑）；被占用自动加 -2、-3；显式给的 slug 同样处理。数据库唯一索引兜底，并发撞上抛 <code>ContentException</code></td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ol>
+  <li>阶段 2 第 4 周：模板解析器（候选 + 层叠文件提供者）与 Fluid 集成（视图模型、编码、head / footer 标签，按 32 顶部记录的 16 的坑）替换 <code>PlaceholderPageRenderer</code>；最小默认主题；命令行 <code>install</code>、<code>user create</code>、<code>content create</code>、<code>plugin enable / disable</code>（写站点描述，宿主靠轮询重建）；<code>/</code> 让给前端控制器并改 CI 的容器检查；</li>
+  <li>涉及管理后台界面的工作在后台 UI 设计方案定稿前不动。</li>
+</ol>
+
 <h2>2026-10-22 · 阶段 2 第 2 周：Shell 构建与切换、插件加载</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 2 第 2 周的计划：站点描述、依赖解析与排序、DI 组装与服务替换冲突检查、注册表冻结、原子切换、旧 Shell 回收、安全模式；插件清单解析，加载编译期引用的内置模块和开发目录下的插件。全部是后端；没有碰任何界面。</p>
 

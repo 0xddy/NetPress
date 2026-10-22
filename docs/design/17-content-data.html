@@ -50,6 +50,8 @@
   <li><strong>表名前缀</strong>：核心和内置模块（评论、菜单、SEO……）的表由核心迁移统一管理、不加前缀；第三方插件自建表自动加插件前缀（见 <a href="15-plugins.html">15</a>）。</li>
 </ul>
 
+<p>阶段 2 第 3 周已建 <code>contents</code> 表（列同上表，<code>translation_group</code> 等多语言列随对应模块加入），<code>IContentStore</code> 的保存路径（slug、<code>Normalize</code>、<code>Saving</code> 否决、并发检查、<code>Saved / StatusChanged / Published</code>）已实现；字段索引表、修订、术语、文档存储随阶段 3 加入。</p>
+
 <h2>定义内容类型</h2>
 <h3>代码定义</h3>
 <p>插件里用流式 API（见 <a href="15-plugins.html">15</a> 的例子）或特性声明。特性方式同时得到强类型访问：</p>
