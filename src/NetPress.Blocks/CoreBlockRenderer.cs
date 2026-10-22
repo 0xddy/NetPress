@@ -16,6 +16,9 @@ public sealed class CoreBlockRenderer : IBlockRenderer
     private static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
 
     /// <inheritdoc />
+    public IReadOnlyList<string> SupportedTypes { get; } = ["core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code", "core/image", "core/separator", "core/html", "core/columns", "core/column", "core/group"];
+
+    /// <inheritdoc />
     public Html Render(BlockTree tree)
     {
         ArgumentNullException.ThrowIfNull(tree);

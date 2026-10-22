@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using Fluid;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NetPress.Blocks;
@@ -10,6 +13,7 @@ using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
+using NetPress.Kernel.Shells;
 using NetPress.Media;
 using NetPress.Menus;
 using NetPress.Rendering;
@@ -107,11 +111,24 @@ public sealed class FluidPageRenderer : IPageRenderer
     }
 
     /// <inheritdoc />
-    public async Task RenderAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken = default)
+    public Task RenderAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(request);
+        return RenderCoreAsync(http, request, request.Is404 ? StatusCodes.Status404NotFound : StatusCodes.Status200OK, cancellationToken);
+    }
 
+    /// <inheritdoc />
+    public Task RenderPageAsync(HttpContext http, string template, IReadOnlyDictionary<string, object?> data, int statusCode = StatusCodes.Status200OK, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentException.ThrowIfNullOrWhiteSpace(template);
+        ArgumentNullException.ThrowIfNull(data);
+        return RenderCoreAsync(http, new CustomRequest(http.Request.Path.Value ?? "/", template, data), statusCode, cancellationToken);
+    }
+
+    private async Task RenderCoreAsync(HttpContext http, IRequestContext request, int statusCode, CancellationToken cancellationToken)
+    {
         string template;
         string html;
         try
@@ -132,9 +149,47 @@ public sealed class FluidPageRenderer : IPageRenderer
             return;
         }
 
-        http.Response.StatusCode = request.Is404 ? StatusCodes.Status404NotFound : StatusCodes.Status200OK;
+        http.Response.StatusCode = statusCode;
         http.Response.ContentType = "text/html; charset=utf-8";
         await http.Response.WriteAsync(html, Encoding.UTF8, cancellationToken);
+    }
+
+    /// <summary>端点自己渲染的页面的请求上下文：没有主查询，只有模板名与数据。</summary>
+    private sealed class CustomRequest(string path, string template, IReadOnlyDictionary<string, object?> data) : IRequestContext
+    {
+        public RouteValues Route { get; } = new() { Kind = RouteKind.Custom, Path = path, Template = template };
+
+        public ContentPage Contents => ContentPage.Empty;
+
+        public Content? Content => null;
+
+        public Term? Term => null;
+
+        public User? Author => null;
+
+        public bool IsSingular => false;
+
+        public bool IsArchive => false;
+
+        public bool IsTermArchive => false;
+
+        public bool IsAuthorArchive => false;
+
+        public bool IsFrontPage => false;
+
+        public bool IsSearch => false;
+
+        public bool Is404 => false;
+
+        public int Page => 1;
+
+        public IReadOnlyDictionary<string, object?> Data => data;
+
+        public bool IsSingularOf(string type) => false;
+
+        public bool IsArchiveOf(string type) => false;
+
+        public bool IsTermArchiveOf(string taxonomy) => false;
     }
 
     private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken)
@@ -211,6 +266,19 @@ public sealed class FluidPageRenderer : IPageRenderer
         context.SetValue("contents", contents);
         context.SetValue("comments", comments);
         context.SetValue("pagination", pagination);
+        context.SetValue("page", request.Data.ToDictionary(static kv => kv.Key, static kv => kv.Value, StringComparer.Ordinal));
+
+        // 防伪令牌：表单放 {{ csrf_field }}，脚本用 {{ csrf_token }}（头名见 API 的 /account/csrf）
+        if (http.RequestServices.GetService<IAntiforgery>() is { } antiforgery)
+        {
+            var tokens = antiforgery.GetAndStoreTokens(http);
+            context.SetValue("csrf_token", tokens.RequestToken ?? "");
+            context.SetValue("csrf_field", new Html($"<input type=\"hidden\" name=\"{tokens.FormFieldName}\" value=\"{WebUtility.HtmlEncode(tokens.RequestToken ?? "")}\">"));
+        }
+
+        // 评论表单：评论模块启用时才有地址
+        var commentsEnabled = http.RequestServices.GetService<ShellBuildContext>()?.Descriptor.Plugins.Any(static p => p.Id == "netpress.comments") == true;
+        context.SetValue("comment_form", new Dictionary<string, object?>(StringComparer.Ordinal) { ["enabled"] = commentsEnabled, ["action"] = "/api/v1/comments/form" });
         if (content is not null)
         {
             context.SetValue("content", content);

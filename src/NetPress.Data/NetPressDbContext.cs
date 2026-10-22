@@ -58,6 +58,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>任务。</summary>
     public DbSet<JobRecord> Jobs => Set<JobRecord>();
 
+    /// <summary>个人访问令牌。</summary>
+    public DbSet<AccessTokenRecord> AccessTokens => Set<AccessTokenRecord>();
+
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
@@ -244,6 +247,19 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             profile.Property(static p => p.Version).IsConcurrencyToken();
             profile.HasOne<UserRecord>().WithOne().HasForeignKey<UserProfileRecord>(static p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             profile.HasIndex(static p => p.Slug).IsUnique();
+        });
+
+        builder.Entity<AccessTokenRecord>(token =>
+        {
+            token.ToTable("access_tokens");
+            token.HasKey(static t => t.Id);
+            token.Property(static t => t.Name).HasMaxLength(200).IsRequired();
+            token.Property(static t => t.Prefix).HasMaxLength(16).IsRequired();
+            token.Property(static t => t.Hash).HasMaxLength(64).IsRequired();
+            token.Property(static t => t.Scopes).HasColumnType(json);
+            token.HasOne<UserRecord>().WithMany().HasForeignKey(static t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+            token.HasIndex(static t => t.Prefix).IsUnique();
+            token.HasIndex(static t => t.UserId);
         });
 
         builder.Entity<CommentRecord>(comment =>

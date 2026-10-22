@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Data;
 using NetPress.Data.Sqlite;
@@ -64,7 +65,8 @@ internal sealed class SiteFactory : IAsyncDisposable
                     .AddNetPressBlocks()
                     .AddNetPressIdentity()
                     .AddNetPressMedia(media => media.UploadsDirectory = _uploads)
-                    .AddNetPressJobs(jobs => jobs.Worker = false);
+                    .AddNetPressJobs(jobs => jobs.Worker = false)
+                    .AddNetPressApi();
                 services.Configure<ThemingOptions>(o => o.Path = ThemesPath);
             },
             cancellationToken: cancellationToken);

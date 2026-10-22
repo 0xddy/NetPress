@@ -1,0 +1,310 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Primitives;
+using NetPress.Contents;
+using NetPress.Users;
+
+namespace NetPress.Api;
+
+/// <summary>Problem Details（RFC 9457）的统一写法。</summary>
+public static class Problems
+{
+    /// <summary>400：请求不合法，<paramref name="errors"/> 按字段列原因。</summary>
+    /// <param name="detail">说明。</param>
+    /// <param name="errors">各项原因。</param>
+    /// <returns>结果。</returns>
+    public static IResult BadRequest(string detail, IReadOnlyList<string>? errors = null) =>
+        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "请求不合法", detail: detail, extensions: errors is { Count: > 0 } ? new Dictionary<string, object?> { ["errors"] = errors } : null);
+
+    /// <summary>422：校验没通过或被钩子否决。</summary>
+    /// <param name="messages">原因。</param>
+    /// <returns>结果。</returns>
+    public static IResult Rejected(IReadOnlyList<string> messages) =>
+        Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "保存被拒绝", detail: string.Join("；", messages), extensions: new Dictionary<string, object?> { ["errors"] = messages });
+
+    /// <summary>404。</summary>
+    /// <param name="what">没找到的东西。</param>
+    /// <returns>结果。</returns>
+    public static IResult NotFound(string what) => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "不存在", detail: what);
+
+    /// <summary>409：版本冲突。</summary>
+    /// <param name="detail">说明。</param>
+    /// <returns>结果。</returns>
+    public static IResult Conflict(string detail) => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "冲突", detail: detail);
+
+    /// <summary>412：条件请求没满足。</summary>
+    /// <returns>结果。</returns>
+    public static IResult PreconditionFailed() => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "版本已变化", detail: "If-Match 指定的版本不是当前版本，请重新读取后再改");
+}
+
+/// <summary>分页：<c>page / pageSize</c> 参数，响应带 <c>X-Total-Count</c>、<c>X-Total-Pages</c> 与 <c>Link</c> 头。</summary>
+public static class Paging
+{
+    /// <summary>从查询串读分页参数。</summary>
+    /// <param name="http">请求。</param>
+    /// <param name="defaultSize">默认每页条数。</param>
+    /// <param name="maxSize">每页上限。</param>
+    /// <returns>页码与每页条数。</returns>
+    public static (int Page, int PageSize) Read(HttpContext http, int defaultSize, int maxSize)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var page = ReadInt(http.Request.Query["page"], 1);
+        var size = ReadInt(http.Request.Query["pageSize"], defaultSize);
+        return (Math.Max(page, 1), Math.Clamp(size, 1, maxSize));
+    }
+
+    /// <summary>写分页头。</summary>
+    /// <param name="http">请求。</param>
+    /// <param name="page">页码。</param>
+    /// <param name="pageSize">每页条数。</param>
+    /// <param name="total">总条数。</param>
+    public static void WriteHeaders(HttpContext http, int page, int pageSize, int total)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var totalPages = total == 0 ? 0 : (total + pageSize - 1) / pageSize;
+        http.Response.Headers["X-Total-Count"] = total.ToString(CultureInfo.InvariantCulture);
+        http.Response.Headers["X-Total-Pages"] = totalPages.ToString(CultureInfo.InvariantCulture);
+        var links = new List<string>(2);
+        if (page > 1)
+        {
+            links.Add($"<{PageUrl(http, page - 1)}>; rel=\"prev\"");
+        }
+
+        if (page < totalPages)
+        {
+            links.Add($"<{PageUrl(http, page + 1)}>; rel=\"next\"");
+        }
+
+        if (links.Count > 0)
+        {
+            http.Response.Headers.Link = string.Join(", ", links);
+        }
+    }
+
+    /// <summary>读整数查询参数。</summary>
+    /// <param name="value">值。</param>
+    /// <param name="fallback">缺省。</param>
+    /// <returns>整数。</returns>
+    public static int ReadInt(StringValues value, int fallback) =>
+        int.TryParse(value.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : fallback;
+
+    private static string PageUrl(HttpContext http, int page)
+    {
+        var query = new Dictionary<string, StringValues>(http.Request.Query, StringComparer.OrdinalIgnoreCase)
+        {
+            ["page"] = page.ToString(CultureInfo.InvariantCulture),
+        };
+        return http.Request.Path + QueryString.Create(query.SelectMany(static kv => kv.Value.Select(v => new KeyValuePair<string, string?>(kv.Key, v)))).ToUriComponent();
+    }
+}
+
+/// <summary>一页资源的响应体。</summary>
+/// <typeparam name="T">资源。</typeparam>
+/// <param name="Items">本页。</param>
+/// <param name="Page">页码。</param>
+/// <param name="PageSize">每页条数。</param>
+/// <param name="Total">总条数。</param>
+public sealed record PageResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total)
+{
+    /// <summary>总页数。</summary>
+    public int TotalPages => Total == 0 ? 0 : (Total + PageSize - 1) / PageSize;
+}
+
+/// <summary>ETag 与条件请求：ETag 是弱标签 <c>W/"{version}"</c>。</summary>
+public static class Etags
+{
+    /// <summary>由版本号生成 ETag。</summary>
+    /// <param name="version">版本号。</param>
+    /// <returns>ETag。</returns>
+    public static string Of(int version) => $"W/\"{version.ToString(CultureInfo.InvariantCulture)}\"";
+
+    /// <summary><c>If-None-Match</c> 是否命中。</summary>
+    /// <param name="http">请求。</param>
+    /// <param name="version">当前版本。</param>
+    /// <returns>命中为 <see langword="true"/>。</returns>
+    public static bool NotModified(HttpContext http, int version)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var header = http.Request.Headers.IfNoneMatch;
+        return header.Count > 0 && header.Any(h => h is not null && Matches(h, version));
+    }
+
+    /// <summary><c>If-Match</c> 给了且不是当前版本。</summary>
+    /// <param name="http">请求。</param>
+    /// <param name="version">当前版本。</param>
+    /// <returns>不匹配为 <see langword="true"/>。</returns>
+    public static bool PreconditionFails(HttpContext http, int version)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var header = http.Request.Headers.IfMatch;
+        return header.Count > 0 && !header.Any(h => h is not null && (h == "*" || Matches(h, version)));
+    }
+
+    /// <summary>写 ETag 头。</summary>
+    /// <param name="http">请求。</param>
+    /// <param name="version">版本号。</param>
+    public static void Write(HttpContext http, int version)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        http.Response.Headers.ETag = Of(version);
+    }
+
+    private static bool Matches(string header, int version)
+    {
+        foreach (var part in header.Split(','))
+        {
+            var tag = part.Trim();
+            if (tag.StartsWith("W/", StringComparison.Ordinal))
+            {
+                tag = tag[2..];
+            }
+
+            if (tag.Trim('"') == version.ToString(CultureInfo.InvariantCulture))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+/// <summary>请求身份的便捷读法。</summary>
+public static class RequestIdentity
+{
+    /// <summary>当前身份：登录用户、系统或匿名。</summary>
+    /// <param name="http">请求。</param>
+    /// <returns>身份。</returns>
+    public static ClaimsPrincipal Principal(HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        return http.User;
+    }
+
+    /// <summary>是否已登录（或系统身份）。</summary>
+    /// <param name="principal">身份。</param>
+    /// <returns>是则为 <see langword="true"/>。</returns>
+    public static bool IsAuthenticated(ClaimsPrincipal principal)
+    {
+        ArgumentNullException.ThrowIfNull(principal);
+        return principal.Identity?.IsAuthenticated == true || principal.IsSystem();
+    }
+}
+
+/// <summary>JSON 字段字典的读写：请求体里的 <c>fields</c> 是任意 JSON 对象。</summary>
+public static class JsonFields
+{
+    /// <summary>把 JSON 对象转成字段字典。</summary>
+    /// <param name="element">对象；<see langword="null"/> 或非对象为空字典。</param>
+    /// <returns>字典。</returns>
+    public static Dictionary<string, JsonElement> ToDictionary(JsonElement? element)
+    {
+        var result = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (element is { ValueKind: JsonValueKind.Object } obj)
+        {
+            foreach (var property in obj.EnumerateObject())
+            {
+                result[property.Name] = property.Value.Clone();
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>把字段字典转成 JSON 节点。</summary>
+    /// <param name="fields">字典。</param>
+    /// <returns>对象节点。</returns>
+    public static JsonObject ToNode(IReadOnlyDictionary<string, JsonElement> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        var node = new JsonObject();
+        foreach (var (name, value) in fields)
+        {
+            node[name] = JsonValue.Create(value);
+        }
+
+        return node;
+    }
+
+    /// <summary>把术语字典（分类法 → ID 列表）转成 JSON 节点。</summary>
+    /// <param name="terms">字典。</param>
+    /// <returns>对象节点。</returns>
+    public static JsonObject TermsToNode(IReadOnlyDictionary<string, IReadOnlyList<long>> terms)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+        var node = new JsonObject();
+        foreach (var (taxonomy, ids) in terms)
+        {
+            node[taxonomy] = new JsonArray([.. ids.Select(static id => (JsonNode?)JsonValue.Create(id))]);
+        }
+
+        return node;
+    }
+
+    /// <summary>读请求体里的术语对象（分类法 → ID 数组）。</summary>
+    /// <param name="element">对象。</param>
+    /// <returns>字典。</returns>
+    public static Dictionary<string, IReadOnlyList<long>> ToTerms(JsonElement? element)
+    {
+        var result = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        if (element is { ValueKind: JsonValueKind.Object } obj)
+        {
+            foreach (var property in obj.EnumerateObject())
+            {
+                if (property.Value.ValueKind == JsonValueKind.Array)
+                {
+                    result[property.Name] = [.. property.Value.EnumerateArray().Where(static v => v.ValueKind == JsonValueKind.Number).Select(static v => v.GetInt64())];
+                }
+            }
+        }
+
+        return result;
+    }
+}
+
+/// <summary>把 <see cref="ProblemDetails"/> 之外的领域异常翻译成 Problem Details 的端点过滤器。</summary>
+public sealed class DomainExceptionFilter : IEndpointFilter
+{
+    /// <inheritdoc />
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(next);
+        try
+        {
+            return await next(context);
+        }
+        catch (ContentNotFoundException ex)
+        {
+            return Problems.NotFound(ex.Message);
+        }
+        catch (UserNotFoundException ex)
+        {
+            return Problems.NotFound(ex.Message);
+        }
+        catch (ContentConflictException ex)
+        {
+            return Problems.Conflict(ex.Message);
+        }
+        catch (ContentException ex)
+        {
+            return Problems.BadRequest(ex.Message);
+        }
+        catch (UserException ex)
+        {
+            return Problems.BadRequest(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return Problems.BadRequest(ex.Message);
+        }
+        catch (JsonException ex)
+        {
+            return Problems.BadRequest("请求体不是合法的 JSON：" + ex.Message);
+        }
+    }
+}

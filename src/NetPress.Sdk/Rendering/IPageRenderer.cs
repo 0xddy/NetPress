@@ -15,4 +15,13 @@ public interface IPageRenderer
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>完成任务。</returns>
     Task RenderAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken = default);
+
+    /// <summary>渲染一个端点自己的页面（账户页等）：模板候选 <c>{template}</c> → <c>page</c> → <c>index</c>，数据以 <c>page.*</c> 给模板。</summary>
+    /// <param name="http">请求。</param>
+    /// <param name="template">模板名，如 <c>account-login</c>。</param>
+    /// <param name="data">模板数据。</param>
+    /// <param name="statusCode">响应状态码。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>完成渲染。</returns>
+    Task RenderPageAsync(HttpContext http, string template, IReadOnlyDictionary<string, object?> data, int statusCode = StatusCodes.Status200OK, CancellationToken cancellationToken = default);
 }

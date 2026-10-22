@@ -57,10 +57,13 @@ public sealed record SiteSnapshot
 /// <summary>每个 Shell 一份的站点快照持有者：延迟从库里读一次（库还没迁移时给默认值）。</summary>
 public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
 {
-    private readonly Lazy<SiteSnapshot> _snapshot = new(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+    private Lazy<SiteSnapshot> _snapshot = new(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>当前快照。</summary>
     public SiteSnapshot Current => _snapshot.Value;
+
+    /// <summary>设置改过之后重新读。</summary>
+    public void Refresh() => _snapshot = new Lazy<SiteSnapshot>(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
 
     private static SiteSnapshot Load(IServiceScopeFactory scopes)
     {

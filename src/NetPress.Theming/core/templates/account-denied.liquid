@@ -1,0 +1,6 @@
+{% layout 'base' %}
+<section class="account account-denied">
+  <h1>{{ '没有权限' | t }}</h1>
+  <p>{{ '当前账户不能访问这个页面。' | t }}</p>
+  <p><a href="{{ page.return_url | default: '/' }}">{{ '返回' | t }}</a></p>
+</section>

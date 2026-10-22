@@ -1,0 +1,284 @@
+using System.Globalization;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using NetPress.Api.Models;
+using NetPress.Routing;
+using NetPress.Users;
+
+namespace NetPress.Api.Endpoints;
+
+/// <summary><c>/api/v1/users</c>、<c>/api/v1/me</c>（当前用户、改密码、个人访问令牌）、<c>/api/v1/account</c>（cookie 登录 / 登出 / 防伪令牌）。</summary>
+public static class UserEndpoints
+{
+    /// <summary>映射。</summary>
+    /// <param name="api">v1 分组。</param>
+    public static void Map(RouteGroupBuilder api)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+        var users = api.MapGroup("/users").WithTags("用户");
+        users.MapGet("/", ListAsync).WithName("ListUsers").RequireCapability(Capabilities.UsersList);
+        users.MapPost("/", CreateAsync).WithName("CreateUser").RequireCapability(Capabilities.UsersCreate);
+        users.MapGet("/{id:long}", GetAsync).WithName("GetUser");
+        users.MapPut("/{id:long}", UpdateAsync).WithName("UpdateUser");
+        users.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteUser").RequireCapability(Capabilities.UsersDelete);
+
+        var me = api.MapGroup("/me").WithTags("当前用户");
+        me.MapGet("/", MeAsync).WithName("GetMe");
+        me.MapPut("/", UpdateMeAsync).WithName("UpdateMe");
+        me.MapPost("/password", ChangePasswordAsync).WithName("ChangePassword").WithSummary("改密码（要当前密码）");
+        me.MapGet("/tokens", ListTokensAsync).WithName("ListTokens");
+        me.MapPost("/tokens", CreateTokenAsync).WithName("CreateToken").WithSummary("创建个人访问令牌：明文只返回这一次；令牌登录的请求不能再创建令牌");
+        me.MapDelete("/tokens/{id:long}", RevokeTokenAsync).WithName("RevokeToken");
+
+        var account = api.MapGroup("/account").WithTags("账户");
+        account.MapPost("/login", LoginAsync).WithName("Login").WithSummary("cookie 登录");
+        account.MapPost("/logout", (Delegate)LogoutAsync).WithName("Logout");
+        account.MapGet("/csrf", CsrfAsync).WithName("Csrf").WithSummary("取防伪令牌：cookie 登录的写请求把它放在响应里说的头");
+    }
+
+    private static async Task<IResult> ListAsync(HttpContext http, IUserDirectory users, IPermalinkRouter router, ApiOptions options, CancellationToken cancellationToken)
+    {
+        var q = http.Request.Query;
+        var (page, size) = Paging.Read(http, UserQuery.DefaultPageSize, options.MaxPageSize);
+        var result = await users.QueryAsync(new UserQuery
+        {
+            Search = ContentEndpoints.Value(q["search"]) ?? ContentEndpoints.Value(q["q"]),
+            Role = ContentEndpoints.Value(q["role"]),
+            Page = page,
+            PageSize = size,
+        }, cancellationToken);
+        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
+        return Results.Ok(new PageResponse<UserResponse>([.. result.Items.Select(u => Mappers.ToResponse(u, router, includeEmail: true))], result.Page, result.PageSize, result.Total));
+    }
+
+    private static async Task<IResult> GetAsync(HttpContext http, long id, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)
+    {
+        var user = await users.GetAsync(id, cancellationToken);
+        if (user is null)
+        {
+            return Problems.NotFound($"用户 {id} 不存在");
+        }
+
+        var self = http.User.GetUserId() == id;
+        var privileged = self || await checker.HasAsync(http.User, Capabilities.UsersList, cancellationToken);
+        return Results.Ok(Mappers.ToResponse(user, router, includeEmail: privileged));
+    }
+
+    private static async Task<IResult> CreateAsync(HttpContext http, UserWriteRequest body, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)
+    {
+        if (body.Roles is { Length: > 0 } && !await checker.HasAsync(http.User, Capabilities.UsersPromote, cancellationToken))
+        {
+            return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersPromote]);
+        }
+
+        var result = await users.SaveAsync(Apply(new UserDraft(), body), body.Password, cancellationToken);
+        if (result.Vetoed)
+        {
+            return Problems.Rejected(result.Messages);
+        }
+
+        return Results.Created($"/api/v1/users/{result.User!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.User, router, includeEmail: true));
+    }
+
+    private static async Task<IResult> UpdateAsync(HttpContext http, long id, UserWriteRequest body, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)
+    {
+        if (!RequestIdentity.IsAuthenticated(http.User))
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        var existing = await users.GetAsync(id, cancellationToken);
+        if (existing is null)
+        {
+            return Problems.NotFound($"用户 {id} 不存在");
+        }
+
+        var self = http.User.GetUserId() == id;
+        if (!self && !await checker.HasAsync(http.User, Capabilities.UsersEdit, cancellationToken))
+        {
+            return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersEdit]);
+        }
+
+        if (body.Roles is not null && !await checker.HasAsync(http.User, Capabilities.UsersPromote, cancellationToken))
+        {
+            return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersPromote]);
+        }
+
+        if (self && body.UserName is { } userName && userName != existing.UserName && !await checker.HasAsync(http.User, Capabilities.UsersEdit, cancellationToken))
+        {
+            return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersEdit]);
+        }
+
+        if (Etags.PreconditionFails(http, existing.Version))
+        {
+            return Problems.PreconditionFailed();
+        }
+
+        var draft = Apply(existing.ToDraft(), body) with { Version = body.Version ?? existing.Version };
+        var result = await users.SaveAsync(draft, null, cancellationToken);
+        if (result.Vetoed)
+        {
+            return Problems.Rejected(result.Messages);
+        }
+
+        if (body.Password is { Length: > 0 } password)
+        {
+            var changed = await users.SetPasswordAsync(id, password, cancellationToken);
+            if (changed.Vetoed)
+            {
+                return Problems.Rejected(changed.Messages);
+            }
+        }
+
+        return Results.Ok(Mappers.ToResponse(result.User!, router, includeEmail: true));
+    }
+
+    private static async Task<IResult> DeleteAsync(HttpContext http, long id, IUserDirectory users, CancellationToken cancellationToken)
+    {
+        if (http.User.GetUserId() == id)
+        {
+            return Problems.BadRequest("不能删除自己");
+        }
+
+        var reassign = ContentEndpoints.Long(http.Request.Query["reassignTo"]);
+        return await users.DeleteAsync(id, reassign, cancellationToken) ? Results.NoContent() : Problems.NotFound($"用户 {id} 不存在");
+    }
+
+    private static async Task<IResult> MeAsync(HttpContext http, ICurrentUser current, IPermalinkRouter router, CancellationToken cancellationToken)
+    {
+        if (!current.IsAuthenticated)
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        var user = await current.GetUserAsync(cancellationToken);
+        return user is null ? CapabilityEndpointExtensions.Unauthenticated() : Results.Ok(Mappers.ToResponse(user, router, includeEmail: true));
+    }
+
+    private static async Task<IResult> UpdateMeAsync(HttpContext http, UserWriteRequest body, ICurrentUser current, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)
+    {
+        if (current.Id is not { } id)
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        return await UpdateAsync(http, id, body, users, checker, router, cancellationToken);
+    }
+
+    private static async Task<IResult> ChangePasswordAsync(PasswordChangeRequest body, ICurrentUser current, IUserDirectory users, CancellationToken cancellationToken)
+    {
+        if (current.Id is not { } id)
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        var user = await current.GetUserAsync(cancellationToken);
+        if (user is null || await users.CheckPasswordAsync(user.UserName, body.CurrentPassword, cancellationToken) is null)
+        {
+            return Problems.BadRequest("当前密码不对");
+        }
+
+        var result = await users.SetPasswordAsync(id, body.NewPassword, cancellationToken);
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.NoContent();
+    }
+
+    private static async Task<IResult> ListTokensAsync(ICurrentUser current, IAccessTokenService tokens, CancellationToken cancellationToken)
+    {
+        if (current.Id is not { } id)
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        return Results.Ok((await tokens.ListAsync(id, cancellationToken)).Select(Mappers.ToResponse).ToArray());
+    }
+
+    private static async Task<IResult> CreateTokenAsync(HttpContext http, TokenCreateRequest body, ICurrentUser current, IAccessTokenService tokens, CancellationToken cancellationToken)
+    {
+        if (current.Id is not { } id)
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        if (http.User.HasClaim(static c => c.Type == NetPressClaims.TokenId))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "没有权限", detail: "用个人访问令牌登录的请求不能再创建令牌");
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Name))
+        {
+            return Problems.BadRequest("令牌要有名字", ["name"]);
+        }
+
+        var created = await tokens.CreateAsync(id, body.Name, body.Scopes, body.ExpiresAt, cancellationToken);
+        return Results.Created($"/api/v1/me/tokens/{created.Token.Id.ToString(CultureInfo.InvariantCulture)}", new TokenCreatedResponse(Mappers.ToResponse(created.Token), created.Secret));
+    }
+
+    private static async Task<IResult> RevokeTokenAsync(long id, ICurrentUser current, IAccessTokenService tokens, CancellationToken cancellationToken)
+    {
+        if (current.Id is not { } userId)
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        return await tokens.RevokeAsync(id, userId, cancellationToken) ? Results.NoContent() : Problems.NotFound($"令牌 {id} 不存在或已吊销");
+    }
+
+    private static async Task<IResult> LoginAsync(HttpContext http, LoginRequest body, IUserDirectory users, IPermalinkRouter router, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.UserName) || string.IsNullOrEmpty(body.Password))
+        {
+            return Problems.BadRequest("要给登录名与密码");
+        }
+
+        var user = await users.CheckPasswordAsync(body.UserName, body.Password, cancellationToken);
+        if (user is null)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "登录失败", detail: "登录名或密码不对，或账户已锁定");
+        }
+
+        await SignInAsync(http, user, body.Remember);
+        return Results.Ok(Mappers.ToResponse(user, router, includeEmail: true));
+    }
+
+    private static async Task<IResult> LogoutAsync(HttpContext http)
+    {
+        await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return Results.NoContent();
+    }
+
+    private static IResult CsrfAsync(HttpContext http, IAntiforgery antiforgery, ApiOptions options)
+    {
+        var tokens = antiforgery.GetAndStoreTokens(http);
+        return Results.Ok(new CsrfResponse(tokens.RequestToken ?? "", options.CsrfHeaderName));
+    }
+
+    /// <summary>发 cookie：身份只带用户 ID 与登录名，角色每个请求从库里读。</summary>
+    /// <param name="http">请求。</param>
+    /// <param name="user">用户。</param>
+    /// <param name="persistent">是否持久 cookie。</param>
+    /// <returns>完成。</returns>
+    public static Task SignInAsync(HttpContext http, User user, bool persistent)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(user);
+        var identity = new ClaimsIdentity([new Claim(NetPressClaims.UserId, user.Id.ToString(CultureInfo.InvariantCulture)), new Claim(NetPressClaims.UserName, user.UserName)], CookieAuthenticationDefaults.AuthenticationScheme);
+        return http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = persistent });
+    }
+
+    private static UserDraft Apply(UserDraft draft, UserWriteRequest body) => draft with
+    {
+        UserName = body.UserName ?? draft.UserName,
+        Email = body.Email ?? draft.Email,
+        DisplayName = body.DisplayName ?? draft.DisplayName,
+        Slug = body.Slug ?? draft.Slug,
+        Bio = body.Bio ?? draft.Bio,
+        AvatarMediaId = body.AvatarMediaId ?? draft.AvatarMediaId,
+        Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
+        Roles = body.Roles ?? draft.Roles,
+    };
+}

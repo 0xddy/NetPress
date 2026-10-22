@@ -100,6 +100,7 @@ hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&
 <ul>
   <li><strong>Webhook</strong>：内置模块，管理员选择要外发的事件（发布、删除、新评论……），按 HMAC 签名发送，失败进任务队列重试。</li>
   <li><strong>GraphQL</strong>：不进核心，可由插件提供（如基于 Hot Chocolate）。</li>
+  <li><strong>阶段 3 第 6 周的实现</strong>（见 <a href="../plan/32-progress.html">32</a>）：上表除 <code>/api/v1/media</code> 的分片上传、通用 <code>/api/v1/settings/{key}</code>（现在只有 <code>site</code>）外都已落地；约定里的 Problem Details、分页头（<code>X-Total-Count / X-Total-Pages / Link</code>）、<code>include</code>、ETag 与条件请求已做，<code>fields</code> 裁剪未做。端点在 Shell 自己的路由里（每个 Shell 一份端点表，切换即换），没匹配的请求继续到前端控制器；OpenAPI 文档在 <code>/api/openapi/v1.json</code>、交互页在 <code>/api/docs</code>（Scalar），内容类型与分类法的字段定义由 <code>ContentSchemaTransformer</code> 写进 <code>components.schemas</code>（<code>Content_{type}</code>、<code>Term_{taxonomy}</code>）。插件端点按 <code>shell.Api.Map("v1", api =&gt; …)</code> 挂在 <code>/api/{pluginId}/v1</code>，<code>RequireCapability</code> 是端点过滤器（没登录 401、缺能力 403），<code>ApiHooks.ContentResponse.For(type)</code> 拿到的是 <code>JsonObject</code>。评论的端点与前台表单只在评论模块启用时映射。</li>
   <li><strong>能力描述</strong>：借鉴 WordPress 6.9 的 Abilities API，插件可以把一组操作声明为机器可读的“能力”（输入 schema、输出 schema、所需权限），自动化工具和 AI 代理（如通过 MCP）据此发现和调用。</li>
 </ul>
 
@@ -112,11 +113,12 @@ hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&
   <tr><td>外部登录</td><td>OIDC、GitHub、企业 SSO；社区提供者（如微信）</td></tr>
   <tr><td>通行密钥、TOTP 两步验证</td><td>ASP.NET Core Identity 自带</td></tr>
 </table></div>
-<p><strong>前台账户流程</strong>：登录、注册、资料、找回密码、两步验证这些页面由身份模块提供路由与核心兜底模板（候选名 <code>account-{action}</code>，见 <a href="16-themes.html">16</a>），主题可以整体覆盖；表单通过 <code>{% form %}</code> 自动带防伪令牌。前端用弹窗、JS 提交的，用同一组端点 <code>/api/v1/account/…</code>。“主题自带登录弹窗”不需要绕过核心。</p>
+<p><strong>前台账户流程</strong>：登录、注册、资料、找回密码、两步验证这些页面由核心提供路由与兜底模板（候选名 <code>account-{action}</code>，见 <a href="16-themes.html">16</a>），主题可以整体覆盖；表单里放 <code>{{ csrf_field }}</code> 带防伪令牌。前端用弹窗、JS 提交的，用同一组端点 <code>/api/v1/account/…</code>。“主题自带登录弹窗”不需要绕过核心。</p>
+<p><strong>阶段 3 第 6 周的实现</strong>：默认认证方案是策略方案——带 <code>Authorization: Bearer np_…</code> 走个人访问令牌，否则 cookie（<code>np_auth</code>，只带用户 ID 与登录名，角色每请求从库里读）；<code>/api</code> 下未登录给 401、缺能力给 403，不跳登录页。cookie 登录的 API 写请求必须带 <code>X-CSRF-Token</code> 头（令牌从 <code>GET /api/v1/account/csrf</code> 取，随 <code>np_csrf</code> cookie 一起用），令牌登录与匿名请求不查；浏览器表单端点自己校验 <code>__RequestVerificationToken</code>。个人访问令牌形如 <code>np_{8 位前缀}_{32 位随机}</code>，库里只存 SHA-256，可限能力范围（与用户能力取交集）与过期时间，可吊销；令牌登录的请求不能再创建令牌。页面：<code>/account/login</code>（GET 模板 <code>account-login</code>，POST 表单）、<code>/account/logout</code>（POST）、<code>/account/denied</code>（模板 <code>account-denied</code>）；注册、找回密码、两步验证随邮件与后台加入。端点与页面都在 API 子系统（身份子系统只提供方案与服务）。</p>
 
 <h3>用户数据</h3>
 <p>ASP.NET Core Identity 的默认表（用户、角色、外部登录、令牌、两步验证）原样使用；另加 <code>user_profiles</code>（显示名、简介、头像，以及插件给用户挂的字段）和 <code>access_tokens</code>（个人访问令牌：可识别前缀、哈希、能力范围、过期时间、最后使用时间）。用户对外通过 <code>/api/v1/users</code> 和 <code>IUserDirectory</code> 访问，不直接碰 Identity 的表。</p>
-<p>阶段 3 第 3 周的实现（见 <a href="../plan/32-progress.html">32</a>）：核心 <code>DbContext</code> 继承 <code>IdentityDbContext</code>，表名 <code>users / roles / user_roles / user_claims / user_logins / user_tokens / role_claims</code>，加 <code>user_profiles</code>；<code>IUserDirectory</code>（保存、按登录名 / 邮箱 / slug 读、查询、设角色、改密码、核对密码、删除并转移内容）、<code>IRoleDirectory</code>、<code>ICurrentUser</code>；角色的能力存为 <code>role_claims</code> 里类型为 <code>np:capability</code> 的声明。个人访问令牌、登录流程随 REST API 加入。</p>
+<p>阶段 3 第 3 周的实现（见 <a href="../plan/32-progress.html">32</a>）：核心 <code>DbContext</code> 继承 <code>IdentityDbContext</code>，表名 <code>users / roles / user_roles / user_claims / user_logins / user_tokens / role_claims</code>，加 <code>user_profiles</code>；<code>IUserDirectory</code>（保存、按登录名 / 邮箱 / slug 读、查询、设角色、改密码、核对密码、删除并转移内容）、<code>IRoleDirectory</code>、<code>ICurrentUser</code>；角色的能力存为 <code>role_claims</code> 里类型为 <code>np:capability</code> 的声明。第 6 周加了 <code>access_tokens</code>（用户、名字、前缀、哈希、范围、过期、最后使用、吊销时间）与 <code>IAccessTokenService</code>。</p>
 
 <h2>权限模型</h2>
 <h3>能力</h3>

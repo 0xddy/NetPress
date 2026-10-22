@@ -1,3 +1,4 @@
+using NetPress.Api;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
@@ -45,6 +46,9 @@ public interface IShellBuilder
 
     /// <summary>任务注册表。</summary>
     IJobRegistry Jobs { get; }
+
+    /// <summary>API 注册表：<c>shell.Api.Map("v1", api =&gt; …)</c> 挂在 <c>/api/{pluginId}/v1</c> 下。</summary>
+    IApiRegistry Api { get; }
 
     /// <summary>
     /// 开放一个注册表给依赖本插件的插件（插件扩展插件）。注册表随 Shell 冻结，并以

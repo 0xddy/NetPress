@@ -20,6 +20,12 @@ public static class NetPressClaims
     /// <summary>认证类型。</summary>
     public const string AuthenticationType = "NetPress";
 
+    /// <summary>个人访问令牌的 ID。</summary>
+    public const string TokenId = "np:token-id";
+
+    /// <summary>个人访问令牌限定的能力范围（空格分隔）；没有这个声明表示不限。</summary>
+    public const string TokenScopes = "np:token-scopes";
+
     /// <summary>系统身份：拥有全部已注册的能力。</summary>
     public static ClaimsPrincipal SystemPrincipal { get; } = new(new ClaimsIdentity([new Claim(SystemIdentity, "true"), new Claim(UserName, "system")], AuthenticationType));
 

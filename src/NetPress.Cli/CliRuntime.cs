@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
@@ -134,7 +135,9 @@ internal sealed class CliRuntime : IAsyncDisposable
             .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
             .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
             // 命令行进程不跑工作者：job run 手动跑一轮
-            .AddNetPressJobs(jobs => jobs.Worker = false);
+            .AddNetPressJobs(jobs => jobs.Worker = false)
+            // 端点不会被请求到，但注册表与 Shell 管线要和宿主一致（插件的 shell.Api 才能用）
+            .AddNetPressApi(api => api.Docs = false);
         services.Configure<ThemingOptions>(options => options.Path ??= FindThemes(contentRoot));
 
         return new CliRuntime(services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }), dataDirectory, provider.Name, output, error);

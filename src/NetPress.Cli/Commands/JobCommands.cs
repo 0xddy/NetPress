@@ -138,7 +138,7 @@ internal static class JobCommands
             }
 
             await using var scope = runtime.ShellHost.Current.CreateScope();
-            var queue = scope.ServiceProvider.GetRequiredService<JobQueue>();
+            var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();
             try
             {
                 using var document = JsonDocument.Parse(parse.GetValue(payload) ?? "{}");

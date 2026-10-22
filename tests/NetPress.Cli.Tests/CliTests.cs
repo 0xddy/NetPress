@@ -21,7 +21,7 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题", "--admin-user", "admin", "--admin-email", "admin@cli.test", "--admin-password", "admin-pass-1");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 7 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 8 个迁移", install.Output, StringComparison.Ordinal);
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
@@ -125,6 +125,15 @@ public sealed class CliTests : IDisposable
         Assert.Contains("任务 #1（content.reindex-fields）状态：pending", (await RunAsync("job", "retry", "1")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("job", "retry", "99")).ExitCode);
         Assert.Equal(1, (await RunAsync("job", "list", "--status", "weird")).ExitCode);
+
+        var token = await RunAsync("token", "create", "--user", "admin", "--name", "ci", "--scope", "content:post:create");
+        Assert.Equal(0, token.ExitCode);
+        Assert.Contains("已为 admin 创建令牌 #1「ci」，能力：content:post:create", token.Output, StringComparison.Ordinal);
+        Assert.Contains("np_", token.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("token", "create", "--user", "nobody", "--name", "x")).ExitCode);
+        Assert.Contains("admin 的令牌 1 个", (await RunAsync("token", "list", "--user", "admin")).Output, StringComparison.Ordinal);
+        Assert.Contains("已吊销令牌 #1", (await RunAsync("token", "revoke", "1")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("token", "revoke", "1")).ExitCode);
 
         var terms = await RunAsync("term", "list", "--taxonomy", "category");
         Assert.Equal(0, terms.ExitCode);

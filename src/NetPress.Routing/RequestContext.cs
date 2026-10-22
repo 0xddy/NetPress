@@ -47,6 +47,20 @@ public sealed class RequestContext : IRequestContext
     public int Page => Route.Page;
 
     /// <inheritdoc />
+    public IReadOnlyDictionary<string, object?> Data => _data;
+
+    private readonly Dictionary<string, object?> _data = new(StringComparer.Ordinal);
+
+    /// <summary>给模板放一个值（自定义页面的 <c>page.{key}</c>）。</summary>
+    /// <param name="key">键。</param>
+    /// <param name="value">值。</param>
+    public void SetData(string key, object? value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        _data[key] = value;
+    }
+
+    /// <inheritdoc />
     public bool IsSingularOf(string type) => Content is { } content && content.Type == type;
 
     /// <inheritdoc />

@@ -1,0 +1,553 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Api;
+using NetPress.Contents.Taxonomies;
+using NetPress.Modules.Comments;
+using NetPress.Modules.Posts;
+using NetPress.Testing;
+using NetPress.Users;
+
+namespace NetPress.Contents.Tests;
+
+/// <summary>活动类型（两个可索引字段）、一组插件端点（公开 / 按能力）、给文章响应加一个字段的钩子。</summary>
+public sealed class ApiPlugin : Plugin
+{
+    public override void Configure(IShellBuilder shell)
+    {
+        shell.ContentTypes.Add("event", t => t
+            .Label("活动")
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Author)
+            .Public("/events/{slug}")
+            .Fields(f => f
+                .DateTime("starts_at", "开始时间", indexed: true)
+                .Integer("capacity", "名额", indexed: true, min: 0)));
+        shell.Api.Map("v1", api =>
+        {
+            api.MapGet("/ping", static () => Results.Ok(new Dictionary<string, bool> { ["pong"] = true }));
+            api.MapGet("/secret", static () => Results.Ok("ok")).RequireCapability(Capabilities.SiteSettings);
+        });
+        shell.Hooks.FilterAsync(ApiHooks.ContentResponse.For("post"), static (json, _, _) => ValueTask.FromResult(json.With("wordCount", 42)), id: "word-count");
+    }
+}
+
+internal static class ApiClient
+{
+    private static readonly IReadOnlyDictionary<string, string> NoHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    public static Task<TestResponse> GetAsync(TestSite site, string path, ClaimsPrincipal? user = null, IReadOnlyDictionary<string, string>? headers = null, CancellationToken cancellationToken = default) =>
+        site.SendAsync(new TestRequest(path) { User = user, Headers = headers ?? NoHeaders }, cancellationToken);
+
+    public static Task<TestResponse> SendAsync(TestSite site, string method, string path, object? body = null, ClaimsPrincipal? user = null, IReadOnlyDictionary<string, string>? headers = null, CancellationToken cancellationToken = default) =>
+        site.SendAsync(new TestRequest(path) { Method = method, User = user, Body = body is null ? null : JsonSerializer.Serialize(body, body.GetType(), JsonSerializerOptions.Web), ContentType = "application/json", Headers = headers ?? NoHeaders }, cancellationToken);
+
+    public static Task<TestResponse> FormAsync(TestSite site, string path, IReadOnlyDictionary<string, string> fields, IReadOnlyDictionary<string, string>? headers = null, CancellationToken cancellationToken = default) =>
+        site.SendAsync(new TestRequest(path) { Method = "POST", Body = string.Join('&', fields.Select(static kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(kv.Value))), ContentType = "application/x-www-form-urlencoded", Headers = headers ?? NoHeaders }, cancellationToken);
+
+    public static JsonElement Json(TestResponse response) => JsonDocument.Parse(response.Body).RootElement.Clone();
+
+    public static string Cookie(TestResponse response, string name)
+    {
+        foreach (var header in response.Headers.SetCookie)
+        {
+            var pair = header!.Split(';')[0];
+            if (pair.StartsWith(name + "=", StringComparison.Ordinal))
+            {
+                return pair;
+            }
+        }
+
+        throw new InvalidOperationException($"响应没有设 {name} cookie：{string.Join(" | ", response.Headers.SetCookie!)}");
+    }
+
+    public static Dictionary<string, string> Headers(params (string Name, string Value)[] headers) =>
+        headers.ToDictionary(static h => h.Name, static h => h.Value, StringComparer.OrdinalIgnoreCase);
+
+    public static (byte[] Body, string ContentType) Multipart(string fileField, string fileName, byte[] content, string mime, params (string Name, string Value)[] fields)
+    {
+        var boundary = "----np" + Guid.NewGuid().ToString("N");
+        using var stream = new MemoryStream();
+        foreach (var (name, value) in fields)
+        {
+            stream.Write(Encoding.UTF8.GetBytes($"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"));
+        }
+
+        stream.Write(Encoding.UTF8.GetBytes($"--{boundary}\r\nContent-Disposition: form-data; name=\"{fileField}\"; filename=\"{fileName}\"\r\nContent-Type: {mime}\r\n\r\n"));
+        stream.Write(content);
+        stream.Write(Encoding.UTF8.GetBytes($"\r\n--{boundary}--\r\n"));
+        return (stream.ToArray(), $"multipart/form-data; boundary={boundary}");
+    }
+
+    /// <summary>1×1 的 PNG。</summary>
+    public static byte[] Pixel { get; } = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+}
+
+internal sealed record TestUsers(ClaimsPrincipal Admin, ClaimsPrincipal Editor, ClaimsPrincipal Author, ClaimsPrincipal Contributor, ClaimsPrincipal Subscriber)
+{
+    public const string Password = "secret-pass-1";
+
+    public static async Task<TestUsers> CreateAsync(TestSite site, CancellationToken cancellationToken)
+    {
+        await using var scope = site.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+        async Task<ClaimsPrincipal> Create(string name, string role)
+        {
+            var result = await users.SaveAsync(new UserDraft { UserName = name, Email = $"{name}@example.com", Roles = [role] }, Password, cancellationToken);
+            Assert.False(result.Vetoed, string.Join("；", result.Messages));
+            return NetPressClaims.ForUser(result.User!.Id, name);
+        }
+
+        return new TestUsers(await Create("admin", CoreRoles.Administrator), await Create("editor", CoreRoles.Editor), await Create("author", CoreRoles.Author), await Create("contributor", CoreRoles.Contributor), await Create("subscriber", CoreRoles.Subscriber));
+    }
+}
+
+public sealed class ContentApiTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 内容资源的增删改查条件请求与过滤()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var authorId = users.Author.GetUserId()!.Value;
+
+        // 创建：匿名 401；作者 201，作者缺省是自己，slug 自动生成，URL 来自固定链接
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "匿名" }, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/nope", new { title = "x" }, users.Author, cancellationToken: Ct)).StatusCode);
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "Hello API", text = "第一段\n第二段", excerpt = "摘要", status = "published" }, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        var post = ApiClient.Json(created);
+        var postId = post.GetProperty("id").GetInt64();
+        Assert.Equal("hello-api", post.GetProperty("slug").GetString());
+        Assert.Equal(authorId, post.GetProperty("authorId").GetInt64());
+        Assert.Equal("/hello-api", post.GetProperty("url").GetString());
+        Assert.Equal(42, post.GetProperty("wordCount").GetInt32());
+        Assert.Equal("W/\"0\"", created.Headers.ETag.ToString());
+        Assert.Equal($"/api/v1/content/post/{postId}", created.Headers.Location.ToString());
+
+        // 读：匿名可读已发布；ETag 命中 304；include 内嵌作者与术语
+        var read = await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}?include=author,terms", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, read.StatusCode);
+        var detail = ApiClient.Json(read);
+        Assert.Equal("author", detail.GetProperty("author").GetProperty("userName").GetString());
+        Assert.False(detail.GetProperty("author").TryGetProperty("email", out _));
+        Assert.Equal(StatusCodes.Status304NotModified, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}", headers: ApiClient.Headers(("If-None-Match", "W/\"0\"")), cancellationToken: Ct)).StatusCode);
+
+        // 改：作者改自己的已发布（作者有 edit_published）；错的 If-Match 412；版本从 0 涨到 1
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "改" }, users.Author, ApiClient.Headers(("If-Match", "W/\"9\"")), Ct)).StatusCode);
+        var updated = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "Hello API 2" }, users.Author, ApiClient.Headers(("If-Match", "W/\"0\"")), Ct);
+        Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
+        Assert.Equal(1, ApiClient.Json(updated).GetProperty("version").GetInt32());
+        Assert.Equal("Hello API 2", ApiClient.Json(updated).GetProperty("title").GetString());
+
+        // 投稿者：不能改别人的，也不能发布自己的（403 带所缺能力）
+        var forbidden = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "偷改" }, users.Contributor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+        Assert.Contains("content:post:edit_others", ApiClient.Json(forbidden).GetProperty("detail").GetString(), StringComparison.Ordinal);
+        var draft = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "投稿" }, users.Contributor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, draft.StatusCode);
+        var draftId = ApiClient.Json(draft).GetProperty("id").GetInt64();
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{draftId}", new { status = "published" }, users.Contributor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "直接发布", status = "published" }, users.Contributor, cancellationToken: Ct)).StatusCode);
+
+        // 草稿只有能编辑的人看得到：匿名 401 / 404，作者看不到投稿者的，编辑看得到
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{draftId}", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{draftId}", users.Author, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{draftId}", users.Editor, cancellationToken: Ct)).StatusCode);
+
+        // 列表：匿名只有已发布；status=draft 匿名 401；作者只看自己的草稿、编辑看全部；分页头
+        var anonymous = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post", cancellationToken: Ct));
+        Assert.Equal(1, anonymous.GetProperty("total").GetInt32());
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/content/post?status=draft", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?status=draft", users.Author, cancellationToken: Ct)).GetProperty("total").GetInt32());
+        var drafts = await ApiClient.GetAsync(site, "/api/v1/content/post?status=draft,published&pageSize=1", users.Editor, cancellationToken: Ct);
+        Assert.Equal("2", drafts.Headers["X-Total-Count"].ToString());
+        Assert.Contains("rel=\"next\"", drafts.Headers.Link.ToString(), StringComparison.Ordinal);
+
+        // 校验失败 422：活动名额为负；字段与术语过滤
+        long tech;
+        await using (var scope = site.CreateScope())
+        {
+            tech = (await scope.ServiceProvider.GetRequiredService<ITermStore>().SaveAsync(new TermDraft("category") { Name = "技术", Slug = "tech" }, Ct)).Term!.Id;
+        }
+
+        var invalid = await ApiClient.SendAsync(site, "POST", "/api/v1/content/event", new { title = "坏活动", status = "published", fields = new { capacity = -1 } }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, invalid.StatusCode);
+        Assert.Single(ApiClient.Json(invalid).GetProperty("errors").EnumerateArray());
+        foreach (var (title, capacity) in new[] { ("小活动", 10), ("大活动", 500) })
+        {
+            Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/event", new { title, status = "published", fields = new { capacity, starts_at = "2026-12-01T10:00:00Z" } }, users.Editor, cancellationToken: Ct)).StatusCode);
+        }
+
+        Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "带分类", status = "published", terms = new Dictionary<string, long[]> { ["category"] = [tech] } }, users.Editor, cancellationToken: Ct)).StatusCode);
+        var big = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/event?field.capacity=gte:100", cancellationToken: Ct));
+        Assert.Equal(["大活动"], big.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("title").GetString()));
+        var ordered = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/event?orderBy=capacity:desc", cancellationToken: Ct));
+        Assert.Equal(["大活动", "小活动"], ordered.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("title").GetString()));
+        var tagged = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?term.category=tech&include=terms", cancellationToken: Ct));
+        Assert.Equal(1, tagged.GetProperty("total").GetInt32());
+        Assert.Equal("技术", tagged.GetProperty("items")[0].GetProperty("termDetails").GetProperty("category")[0].GetProperty("name").GetString());
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.GetAsync(site, "/api/v1/content/post?field.nope=1", cancellationToken: Ct)).StatusCode);
+
+        // 修订与恢复；删除
+        var revisions = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions", users.Author, cancellationToken: Ct));
+        Assert.Equal(2, revisions.GetProperty("total").GetInt32());
+        var first = revisions.GetProperty("items").EnumerateArray().Last().GetProperty("id").GetInt64();
+        var restored = await ApiClient.SendAsync(site, "POST", $"/api/v1/content/post/{postId}/revisions/{first}/restore", null, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, restored.StatusCode);
+        Assert.Equal("Hello API", ApiClient.Json(restored).GetProperty("title").GetString());
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{postId}", null, users.Contributor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{postId}", null, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}", cancellationToken: Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task 能力矩阵经API()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var editorsPost = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "编辑的文章", status = "published" }, users.Editor, cancellationToken: Ct)).GetProperty("id").GetInt64();
+
+        var roles = new (string Role, ClaimsPrincipal? User, int Create, int PublishOwn, int EditOthersPublished, int DeleteOthersPublished)[]
+        {
+            ("匿名", null, 401, 401, 401, 401),
+            ("订阅者", users.Subscriber, 403, 403, 403, 403),
+            ("投稿者", users.Contributor, 201, 403, 403, 403),
+            ("作者", users.Author, 201, 200, 403, 403),
+            ("编辑", users.Editor, 201, 200, 200, 204),
+            ("管理员", users.Admin, 201, 200, 200, 204),
+        };
+        foreach (var (role, user, create, publishOwn, editOthers, deleteOthers) in roles)
+        {
+            var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = $"{role}的草稿" }, user, cancellationToken: Ct);
+            Assert.True(create == created.StatusCode, $"{role} 创建草稿：期望 {create}，实际 {created.StatusCode}");
+            if (created.StatusCode == 201)
+            {
+                var own = ApiClient.Json(created).GetProperty("id").GetInt64();
+                var published = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{own}", new { status = "published" }, user, cancellationToken: Ct);
+                Assert.True(publishOwn == published.StatusCode, $"{role} 发布自己的：期望 {publishOwn}，实际 {published.StatusCode}");
+            }
+
+            var edited = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{editorsPost}", new { excerpt = $"{role}改的" }, user, cancellationToken: Ct);
+            Assert.True(editOthers == edited.StatusCode, $"{role} 改别人的已发布：期望 {editOthers}，实际 {edited.StatusCode}");
+            if (deleteOthers == 204)
+            {
+                var victim = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = $"给{role}删的", status = "published" }, users.Editor, cancellationToken: Ct)).GetProperty("id").GetInt64();
+                var deleted = await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{victim}", null, user, cancellationToken: Ct);
+                Assert.True(deleteOthers == deleted.StatusCode, $"{role} 删别人的：期望 {deleteOthers}，实际 {deleted.StatusCode}");
+            }
+            else
+            {
+                var deleted = await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{editorsPost}", null, user, cancellationToken: Ct);
+                Assert.True(deleteOthers == deleted.StatusCode, $"{role} 删别人的：期望 {deleteOthers}，实际 {deleted.StatusCode}");
+            }
+        }
+    }
+}
+
+public sealed class AuthApiTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task cookie登录防伪令牌与个人访问令牌()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+
+        // 未登录：/me 401；错密码 401；登录成功发 cookie，响应带邮箱
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = "wrong" }, cancellationToken: Ct)).StatusCode);
+        var login = await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = TestUsers.Password }, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, login.StatusCode);
+        Assert.Equal("author@example.com", ApiClient.Json(login).GetProperty("email").GetString());
+        var auth = ApiClient.Cookie(login, "np_auth");
+
+        // 带 cookie：/me 200、角色从库里来；写请求没防伪头 403；取令牌后带头就行
+        var me = await ApiClient.GetAsync(site, "/api/v1/me", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, me.StatusCode);
+        Assert.Equal(["author"], ApiClient.Json(me).GetProperty("roles").EnumerateArray().Select(static r => r.GetString()));
+        var noCsrf = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "没防伪" }, headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, noCsrf.StatusCode);
+        Assert.Contains("防伪", ApiClient.Json(noCsrf).GetProperty("title").GetString(), StringComparison.Ordinal);
+        var csrf = await ApiClient.GetAsync(site, "/api/v1/account/csrf", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, csrf.StatusCode);
+        var csrfToken = ApiClient.Json(csrf).GetProperty("token").GetString()!;
+        Assert.Equal("X-CSRF-Token", ApiClient.Json(csrf).GetProperty("headerName").GetString());
+        var cookies = auth + "; " + ApiClient.Cookie(csrf, "np_csrf");
+        var withCsrf = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "有防伪" }, headers: ApiClient.Headers(("Cookie", cookies), ("X-CSRF-Token", csrfToken)), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, withCsrf.StatusCode);
+        Assert.Equal(users.Author.GetUserId(), ApiClient.Json(withCsrf).GetProperty("authorId").GetInt64());
+
+        // 个人访问令牌：创建只返回一次明文；Bearer 调用；限定能力的令牌只能做范围内的事；令牌不能再造令牌；吊销后 401
+        var tokenHeaders = ApiClient.Headers(("Cookie", cookies), ("X-CSRF-Token", csrfToken));
+        var createdToken = await ApiClient.SendAsync(site, "POST", "/api/v1/me/tokens", new { name = "ci" }, headers: tokenHeaders, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, createdToken.StatusCode);
+        var secret = ApiClient.Json(createdToken).GetProperty("secret").GetString()!;
+        Assert.StartsWith("np_", secret, StringComparison.Ordinal);
+        var tokenId = ApiClient.Json(createdToken).GetProperty("token").GetProperty("id").GetInt64();
+        var bearer = ApiClient.Headers(("Authorization", "Bearer " + secret));
+        Assert.Equal("author", ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/me", headers: bearer, cancellationToken: Ct)).GetProperty("userName").GetString());
+        Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "令牌发的" }, headers: bearer, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/me/tokens", new { name = "again" }, headers: bearer, cancellationToken: Ct)).StatusCode);
+        var scoped = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/me/tokens", new { name = "只读", scopes = new[] { "content:post:create" } }, headers: tokenHeaders, cancellationToken: Ct)).GetProperty("secret").GetString()!;
+        var scopedBearer = ApiClient.Headers(("Authorization", "Bearer " + scoped));
+        var scopedPost = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "限定令牌发的" }, headers: scopedBearer, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, scopedPost.StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{ApiClient.Json(scopedPost).GetProperty("id").GetInt64()}", headers: scopedBearer, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(2, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/me/tokens", headers: bearer, cancellationToken: Ct)).GetArrayLength());
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/me/tokens/{tokenId}", headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: bearer, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: ApiClient.Headers(("Authorization", "Bearer np_00000000_" + new string('0', 32))), cancellationToken: Ct)).StatusCode);
+
+        // 改密码：旧密码不对 400；改完旧密码登不上；登出
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/me/password", new { currentPassword = "wrong", newPassword = "another-pass-2" }, headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "POST", "/api/v1/me/password", new { currentPassword = TestUsers.Password, newPassword = "another-pass-2" }, headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = TestUsers.Password }, cancellationToken: Ct)).StatusCode);
+        var logout = await ApiClient.SendAsync(site, "POST", "/api/v1/account/logout", null, headers: tokenHeaders, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status204NoContent, logout.StatusCode);
+        Assert.Contains("np_auth=;", ApiClient.Cookie(logout, "np_auth") + ";", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 前台登录页面与表单()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        _ = await TestUsers.CreateAsync(site, Ct);
+
+        var page = await ApiClient.GetAsync(site, "/account/login?returnUrl=/hello", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("name=\"userName\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"__RequestVerificationToken\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"/hello\"", page.Body, StringComparison.Ordinal);
+        var token = System.Text.RegularExpressions.Regex.Match(page.Body, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+        var csrfCookie = ApiClient.Cookie(page, "np_csrf");
+
+        // 没带防伪字段 400；密码错 200 带提示；成功 302 到 returnUrl 并发登录 cookie
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.FormAsync(site, "/account/login", new Dictionary<string, string> { ["userName"] = "editor", ["password"] = TestUsers.Password }, cancellationToken: Ct)).StatusCode);
+        var wrong = await ApiClient.FormAsync(site, "/account/login", new Dictionary<string, string> { ["userName"] = "editor", ["password"] = "nope", ["__RequestVerificationToken"] = token }, ApiClient.Headers(("Cookie", csrfCookie)), Ct);
+        Assert.Equal(StatusCodes.Status200OK, wrong.StatusCode);
+        Assert.Contains("登录名或密码不对", wrong.Body, StringComparison.Ordinal);
+        var ok = await ApiClient.FormAsync(site, "/account/login", new Dictionary<string, string> { ["userName"] = "editor", ["password"] = TestUsers.Password, ["returnUrl"] = "/hello", ["__RequestVerificationToken"] = token }, ApiClient.Headers(("Cookie", csrfCookie)), Ct);
+        Assert.Equal(StatusCodes.Status302Found, ok.StatusCode);
+        Assert.Equal("/hello", ok.Headers.Location.ToString());
+        var auth = ApiClient.Cookie(ok, "np_auth");
+        Assert.Equal(StatusCodes.Status302Found, (await ApiClient.GetAsync(site, "/account/login", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/account/denied", cancellationToken: Ct)).StatusCode);
+
+        // 模板里的 user 反映 cookie 身份与库里的角色
+        var home = await ApiClient.GetAsync(site, "/", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, home.StatusCode);
+    }
+}
+
+public sealed class ResourceApiTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 术语媒体菜单设置区块搜索与管理端点()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+
+        // 术语：匿名可读，写要 terms:category:manage（编辑有，订阅者没有）
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/terms/category", new { name = "技术" }, users.Subscriber, cancellationToken: Ct)).StatusCode);
+        var term = await ApiClient.SendAsync(site, "POST", "/api/v1/terms/category", new { name = "技术", slug = "tech" }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, term.StatusCode);
+        var termId = ApiClient.Json(term).GetProperty("id").GetInt64();
+        Assert.Equal("/category/tech", ApiClient.Json(term).GetProperty("url").GetString());
+        Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/terms/category", new { name = ".NET", parentId = termId }, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/terms/category?topLevel=true", cancellationToken: Ct)).GetProperty("total").GetInt32());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/terms/category/{termId}", new { description = "技术文章" }, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/terms/nope", cancellationToken: Ct)).StatusCode);
+
+        // 媒体：上传要 media:upload（作者有、订阅者没有、匿名 401）；改元数据与删除按资源授权
+        var (body, contentType) = ApiClient.Multipart("file", "pixel.png", ApiClient.Pixel, "image/png", ("alt", "像素"), ("title", "一个像素"));
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = body, ContentType = contentType }, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = body, ContentType = contentType, User = users.Subscriber }, Ct)).StatusCode);
+        var upload = await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = body, ContentType = contentType, User = users.Author }, Ct);
+        Assert.Equal(StatusCodes.Status201Created, upload.StatusCode);
+        var media = ApiClient.Json(upload);
+        var mediaId = media.GetProperty("id").GetInt64();
+        Assert.Equal("像素", media.GetProperty("alt").GetString());
+        Assert.Equal(1, media.GetProperty("width").GetInt32());
+        Assert.StartsWith("/media/", media.GetProperty("url").GetString(), StringComparison.Ordinal);
+        Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?mime=image/", cancellationToken: Ct)).GetProperty("total").GetInt32());
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PATCH", $"/api/v1/media/{mediaId}", new { alt = "偷改" }, users.Contributor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal("新说明", ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", $"/api/v1/media/{mediaId}", new { caption = "新说明" }, users.Author, cancellationToken: Ct)).GetProperty("caption").GetString());
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/media/{mediaId}", null, users.Author, cancellationToken: Ct)).StatusCode);
+
+        // 菜单：写要 site:settings；位置解析
+        var post = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "Hello", status = "published" }, users.Editor, cancellationToken: Ct));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/menus", new { name = "主导航" }, users.Editor, cancellationToken: Ct)).StatusCode);
+        var menu = await ApiClient.SendAsync(site, "POST", "/api/v1/menus", new
+        {
+            name = "主导航",
+            locations = new[] { "primary" },
+            items = new object[]
+            {
+                new { kind = "content", targetId = post.GetProperty("id").GetInt64() },
+                new { kind = "url", label = "外链", url = "https://example.com/", children = new object[] { new { kind = "term", targetId = termId } } },
+            },
+        }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, menu.StatusCode);
+        var menuId = ApiClient.Json(menu).GetProperty("id").GetInt64();
+        var resolved = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/menus/location/primary", cancellationToken: Ct));
+        Assert.Equal(["Hello", "外链"], resolved.EnumerateArray().Select(static i => i.GetProperty("label").GetString()));
+        Assert.Equal("/category/tech", resolved[1].GetProperty("children")[0].GetProperty("url").GetString());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/menus/{menuId}", new { name = "顶部导航" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal("顶部导航", ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/menus", cancellationToken: Ct))[0].GetProperty("name").GetString());
+
+        // 设置：读公开；改要 site:settings；改完立即可读
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/site", new { name = "新名字" }, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/site", new { url = "not-a-url" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/site", new { name = "新名字", url = "https://new.example.com", locale = "zh-CN", timeZone = "Asia/Shanghai" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var settings = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/settings/site", cancellationToken: Ct));
+        Assert.Equal("新名字", settings.GetProperty("name").GetString());
+        Assert.Equal("https://new.example.com", settings.GetProperty("url").GetString());
+
+        // 区块：类型公开；渲染要登录
+        Assert.Contains("core/paragraph", ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/blocks", cancellationToken: Ct)).GetProperty("types").EnumerateArray().Select(static t => t.GetString()));
+        var renderBody = new { body = new { v = 1, blocks = new object[] { new { type = "core/paragraph", attrs = new { text = "你好 <script>x</script>" } } } } };
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", renderBody, cancellationToken: Ct)).StatusCode);
+        var rendered = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", renderBody, users.Subscriber, cancellationToken: Ct)).GetProperty("html").GetString()!;
+        Assert.Contains("<p>", rendered, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script>", rendered, StringComparison.Ordinal);
+
+        // 搜索：q 必填；只搜已发布的公开类型
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.GetAsync(site, "/api/v1/search", cancellationToken: Ct)).StatusCode);
+        var hits = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/search?q=Hello", cancellationToken: Ct));
+        Assert.Equal(1, hits.GetProperty("total").GetInt32());
+        Assert.Equal("/hello", hits.GetProperty("items")[0].GetProperty("url").GetString());
+
+        // 用户：列表要 users:list；自己读自己带邮箱、读别人不带；创建要 users:create，给角色要 users:promote
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/users", users.Author, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(5, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/users", users.Admin, cancellationToken: Ct)).GetProperty("total").GetInt32());
+        var authorId = users.Author.GetUserId()!.Value;
+        Assert.True(ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/users/{authorId}", users.Author, cancellationToken: Ct)).TryGetProperty("email", out _));
+        Assert.False(ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/users/{authorId}", users.Subscriber, cancellationToken: Ct)).TryGetProperty("email", out _));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/users", new { userName = "x", email = "x@example.com", password = "secret-pass-1" }, users.Editor, cancellationToken: Ct)).StatusCode);
+        var newUser = await ApiClient.SendAsync(site, "POST", "/api/v1/users", new { userName = "新人", email = "new@example.com", password = "secret-pass-1", roles = new[] { "author" } }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, newUser.StatusCode);
+        Assert.Equal(["author"], ApiClient.Json(newUser).GetProperty("roles").EnumerateArray().Select(static r => r.GetString()));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/users/{authorId}", new { roles = new[] { "administrator" } }, users.Author, cancellationToken: Ct)).StatusCode);
+        Assert.Equal("作者本人", ApiClient.Json(await ApiClient.SendAsync(site, "PUT", "/api/v1/me", new { displayName = "作者本人" }, users.Author, cancellationToken: Ct)).GetProperty("displayName").GetString());
+
+        // 管理：插件（site:plugins）、主题（site:themes）、任务（site:diagnostics）；订阅者 403
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", users.Subscriber, cancellationToken: Ct)).StatusCode);
+        var plugins = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins", users.Admin, cancellationToken: Ct));
+        Assert.Contains(plugins.GetProperty("plugins").EnumerateArray(), static p => p.GetProperty("id").GetString() == "netpress.posts" && p.GetProperty("enabled").GetBoolean());
+        var themes = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes", users.Admin, cancellationToken: Ct));
+        Assert.Contains(themes.EnumerateArray(), static t => t.GetProperty("id").GetString() == "aurora" && t.GetProperty("active").GetBoolean());
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/nope/activate", null, users.Admin, cancellationToken: Ct)).StatusCode);
+        var enqueued = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/jobs", new { type = "content.reindex-fields", payload = new { type = "post" } }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, enqueued.StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/jobs", new { type = "acme.nope" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var run = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/admin/jobs/run", null, users.Admin, cancellationToken: Ct));
+        Assert.True(run.GetProperty("executed").GetInt32() >= 1);
+        Assert.Equal("succeeded", ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/jobs/{ApiClient.Json(enqueued).GetProperty("id").GetInt64()}", users.Admin, cancellationToken: Ct)).GetProperty("status").GetString());
+        Assert.True(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/jobs?status=succeeded", users.Admin, cancellationToken: Ct)).GetProperty("total").GetInt32() >= 1);
+    }
+
+    [Fact]
+    public async Task 评论端点与表单只在评论模块启用时存在()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var post = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "评论文", status = "published" }, users.Editor, cancellationToken: Ct));
+        var postId = post.GetProperty("id").GetInt64();
+
+        // JSON：匿名访客要名字邮箱，进待审核；树只有已通过的；审核要 comments:moderate
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "POST", "/api/v1/comments", new { contentId = postId, body = "没名字" }, cancellationToken: Ct)).StatusCode);
+        var guest = await ApiClient.SendAsync(site, "POST", "/api/v1/comments", new { contentId = postId, authorName = "访客", authorEmail = "guest@example.com", body = "你好" }, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, guest.StatusCode);
+        var guestId = ApiClient.Json(guest).GetProperty("id").GetInt64();
+        Assert.Equal("pending", ApiClient.Json(guest).GetProperty("status").GetString());
+        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/comments", cancellationToken: Ct)).EnumerateArray());
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/comments?status=pending", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PATCH", $"/api/v1/comments/{guestId}/status", new { status = "approved" }, users.Author, cancellationToken: Ct)).StatusCode);
+        Assert.Equal("approved", ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", $"/api/v1/comments/{guestId}/status", new { status = "approved" }, users.Editor, cancellationToken: Ct)).GetProperty("status").GetString());
+        var reply = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/comments", new { contentId = postId, parentId = guestId, body = "回复" }, users.Editor, cancellationToken: Ct));
+        Assert.Equal("approved", reply.GetProperty("status").GetString());
+        var tree = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/comments", cancellationToken: Ct));
+        Assert.Equal("回复", tree[0].GetProperty("replies")[0].GetProperty("body").GetString());
+        Assert.Equal(2, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/comments?contentId={postId}", cancellationToken: Ct)).GetProperty("total").GetInt32());
+
+        // 前台：单页有评论表单（带防伪字段），表单端点要防伪，成功后跳回内容页
+        var page = await ApiClient.GetAsync(site, "/评论文", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("action=\"/api/v1/comments/form\"", page.Body, StringComparison.Ordinal);
+        var token = System.Text.RegularExpressions.Regex.Match(page.Body, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+        var csrfCookie = ApiClient.Cookie(page, "np_csrf");
+        var fields = new Dictionary<string, string> { ["contentId"] = postId.ToString(CultureInfo.InvariantCulture), ["authorName"] = "表单访客", ["authorEmail"] = "form@example.com", ["body"] = "表单评论", ["returnUrl"] = "/评论文" };
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.FormAsync(site, "/api/v1/comments/form", fields, cancellationToken: Ct)).StatusCode);
+        fields["__RequestVerificationToken"] = token;
+        var submitted = await ApiClient.FormAsync(site, "/api/v1/comments/form", fields, ApiClient.Headers(("Cookie", csrfCookie)), Ct);
+        Assert.Equal(StatusCodes.Status302Found, submitted.StatusCode);
+        Assert.StartsWith("/评论文#comment-", submitted.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/comments/{guestId}", null, users.Editor, cancellationToken: Ct)).StatusCode);
+
+        // 没启用评论模块：端点 404，页面没有表单
+        await using var bare = new SiteFactory();
+        await using var noComments = await bare.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var others = await TestUsers.CreateAsync(noComments, Ct);
+        var plain = ApiClient.Json(await ApiClient.SendAsync(noComments, "POST", "/api/v1/content/post", new { title = "无评论", status = "published" }, others.Editor, cancellationToken: Ct));
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.SendAsync(noComments, "POST", "/api/v1/comments", new { contentId = plain.GetProperty("id").GetInt64(), body = "x" }, others.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.DoesNotContain("/api/v1/comments/form", (await ApiClient.GetAsync(noComments, "/无评论", cancellationToken: Ct)).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OpenAPI文档与插件端点()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+
+        var document = await ApiClient.GetAsync(site, "/api/openapi/v1.json", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, document.StatusCode);
+        var openApi = ApiClient.Json(document);
+        Assert.Equal("NetPress API", openApi.GetProperty("info").GetProperty("title").GetString());
+        var paths = openApi.GetProperty("paths");
+        Assert.True(paths.TryGetProperty("/api/v1/content/{type}", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/me/tokens", out _));
+        var schemas = openApi.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("Content_post", out _));
+        var eventFields = schemas.GetProperty("Content_event").GetProperty("properties").GetProperty("fields").GetProperty("properties");
+        Assert.Equal("integer", eventFields.GetProperty("capacity").GetProperty("type").GetString());
+        Assert.Equal("date-time", eventFields.GetProperty("starts_at").GetProperty("format").GetString());
+        Assert.True(schemas.TryGetProperty("Term_category", out _));
+        var docs = await ApiClient.GetAsync(site, "/api/docs/", cancellationToken: Ct);
+        if (docs.StatusCode == StatusCodes.Status302Found)
+        {
+            docs = await ApiClient.GetAsync(site, new Uri(new Uri("http://localhost/api/docs/"), docs.Headers.Location.ToString()).PathAndQuery, cancellationToken: Ct);
+        }
+
+        Assert.Equal(StatusCodes.Status200OK, docs.StatusCode);
+        Assert.Contains("v1.json", docs.Body, StringComparison.Ordinal);
+
+        // 插件端点：/api/{pluginId}/v1/...，公开的与按能力的
+        var pluginId = site.Shell.Plugins.Single(static p => p.Instance is ApiPlugin).Context.Id;
+        var ping = await ApiClient.GetAsync(site, $"/api/{pluginId}/v1/ping", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, ping.StatusCode);
+        Assert.True(ApiClient.Json(ping).GetProperty("pong").GetBoolean());
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, $"/api/{pluginId}/v1/secret", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, $"/api/{pluginId}/v1/secret", users.Subscriber, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, $"/api/{pluginId}/v1/secret", users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.True(paths.TryGetProperty($"/api/{pluginId}/v1/ping", out _));
+
+        // 没匹配的路径照常进前端控制器
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/nope", cancellationToken: Ct)).StatusCode);
+    }
+}

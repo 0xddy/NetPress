@@ -1,0 +1,285 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
+using NetPress.Blocks;
+using NetPress.Comments;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Hooks;
+using NetPress.Jobs;
+using NetPress.Media;
+using NetPress.Menus;
+using NetPress.Routing;
+using NetPress.Users;
+
+namespace NetPress.Api.Models;
+
+/// <summary>领域对象 → 响应 DTO。</summary>
+public static class Mappers
+{
+    /// <summary>术语。</summary>
+    /// <param name="term">术语。</param>
+    /// <param name="router">固定链接。</param>
+    /// <returns>DTO。</returns>
+    public static TermResponse ToResponse(Term term, IPermalinkRouter router)
+    {
+        ArgumentNullException.ThrowIfNull(term);
+        ArgumentNullException.ThrowIfNull(router);
+        return new TermResponse(term.Id, term.Uid, term.Taxonomy, term.Name, term.Slug, term.Description, term.ParentId, JsonFields.ToNode(term.Fields), term.Count, router.TermArchiveFor(term.Taxonomy, term.Slug), term.CreatedAt, term.UpdatedAt, term.Version);
+    }
+
+    /// <summary>用户。</summary>
+    /// <param name="user">用户。</param>
+    /// <param name="router">固定链接。</param>
+    /// <param name="includeEmail">是否带邮箱（本人与能管理用户的人）。</param>
+    /// <returns>DTO。</returns>
+    public static UserResponse ToResponse(User user, IPermalinkRouter router, bool includeEmail)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(router);
+        return new UserResponse(user.Id, user.UserName, includeEmail ? user.Email : null, user.DisplayName, user.Slug, user.Bio, user.AvatarMediaId, JsonFields.ToNode(user.Fields), user.Roles, user.IsLockedOut, router.AuthorArchiveFor(user.Slug), user.CreatedAt, user.UpdatedAt, user.Version);
+    }
+
+    /// <summary>令牌。</summary>
+    /// <param name="token">令牌。</param>
+    /// <returns>DTO。</returns>
+    public static TokenResponse ToResponse(AccessToken token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        return new TokenResponse(token.Id, token.Name, token.Prefix, token.Scopes, token.ExpiresAt, token.LastUsedAt, token.CreatedAt, token.RevokedAt);
+    }
+
+    /// <summary>媒体。</summary>
+    /// <param name="item">媒体。</param>
+    /// <returns>DTO。</returns>
+    public static MediaResponse ToResponse(MediaItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return new MediaResponse(item.Id, item.Uid, item.Title, item.Alt, item.Caption, item.FileName, item.Path, item.MimeType, item.Size, item.Width, item.Height, item.Url, item.AuthorId, item.CreatedAt);
+    }
+
+    /// <summary>评论。</summary>
+    /// <param name="comment">评论。</param>
+    /// <param name="replies">回复；平铺列表给 <see langword="null"/>。</param>
+    /// <returns>DTO。</returns>
+    public static CommentResponse ToResponse(Comment comment, IReadOnlyList<CommentResponse>? replies = null)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        return new CommentResponse(comment.Id, comment.ContentId, comment.ParentId, comment.UserId, comment.AuthorName, comment.Body, comment.Status, comment.CreatedAt, comment.UpdatedAt, comment.Version, replies);
+    }
+
+    /// <summary>评论树。</summary>
+    /// <param name="node">节点。</param>
+    /// <returns>DTO。</returns>
+    public static CommentResponse ToResponse(CommentNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return ToResponse(node.Comment, [.. node.Replies.Select(ToResponse)]);
+    }
+
+    /// <summary>菜单。</summary>
+    /// <param name="menu">菜单。</param>
+    /// <returns>DTO。</returns>
+    public static MenuResponse ToResponse(Menu menu)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        return new MenuResponse(menu.Id, menu.Name, menu.Slug, menu.Locations, [.. menu.Items.Select(static i => new MenuItemResponse(i.Id, i.ParentId, i.SortOrder, i.Kind, i.TargetId, i.Url, i.Label, JsonFields.ToNode(i.Fields)))], menu.CreatedAt, menu.UpdatedAt, menu.Version);
+    }
+
+    /// <summary>解析后的菜单项。</summary>
+    /// <param name="item">菜单项。</param>
+    /// <returns>DTO。</returns>
+    public static ResolvedMenuItemResponse ToResponse(ResolvedMenuItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return new ResolvedMenuItemResponse(item.Item.Id, item.Label, item.Url, item.Item.Kind, [.. item.Children.Select(ToResponse)]);
+    }
+
+    /// <summary>修订。</summary>
+    /// <param name="revision">修订。</param>
+    /// <returns>DTO。</returns>
+    public static RevisionResponse ToResponse(Revision revision)
+    {
+        ArgumentNullException.ThrowIfNull(revision);
+        return new RevisionResponse(revision.Id, revision.ContentId, revision.Kind.ToString().ToLowerInvariant(), revision.AuthorId, revision.Title, revision.Excerpt, revision.Body, JsonFields.ToNode(revision.Fields), revision.CreatedAt);
+    }
+
+    /// <summary>任务。</summary>
+    /// <param name="job">任务。</param>
+    /// <returns>DTO。</returns>
+    public static JobResponse ToResponse(Job job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return new JobResponse(job.Id, job.PluginId, job.Type, job.Payload, job.UniqueKey, job.RunAt, job.Attempts, job.MaxAttempts, job.Status, job.LeaseUntil, job.LastError, job.CreatedAt, job.CompletedAt);
+    }
+
+    /// <summary>搜索命中。</summary>
+    /// <param name="content">内容。</param>
+    /// <param name="router">固定链接。</param>
+    /// <returns>DTO。</returns>
+    public static SearchHit ToHit(Content content, IPermalinkRouter router)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(router);
+        return new SearchHit(content.Id, content.Type, content.Title, content.Slug, content.Excerpt, router.PermalinkFor(content), content.PublishedAt);
+    }
+
+    /// <summary>菜单请求体 → 草稿。</summary>
+    /// <param name="draft">底稿。</param>
+    /// <param name="body">请求体。</param>
+    /// <returns>草稿。</returns>
+    public static MenuDraft Apply(MenuDraft draft, MenuWriteRequest body)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(body);
+        return draft with
+        {
+            Name = body.Name ?? draft.Name,
+            Slug = body.Slug ?? draft.Slug,
+            Locations = body.Locations ?? draft.Locations,
+            Items = body.Items is { } items ? [.. items.Select(ToDraft)] : draft.Items,
+            Version = body.Version ?? draft.Version,
+        };
+    }
+
+    private static MenuItemDraft ToDraft(MenuItemWriteRequest item) => new(item.Kind)
+    {
+        Id = item.Id,
+        Label = item.Label,
+        TargetId = item.TargetId,
+        Url = item.Url,
+        Fields = JsonFields.ToDictionary(item.Fields),
+        Children = item.Children is { } children ? [.. children.Select(ToDraft)] : [],
+    };
+}
+
+/// <summary>要内嵌的关联（<c>include=author,terms,featured</c>）。</summary>
+/// <param name="Author">作者。</param>
+/// <param name="Terms">术语对象。</param>
+/// <param name="Featured">特色图。</param>
+public readonly record struct IncludeSet(bool Author, bool Terms, bool Featured)
+{
+    /// <summary>什么都不带。</summary>
+    public static IncludeSet None => default;
+
+    /// <summary>从查询串解析。</summary>
+    /// <param name="value">逗号分隔。</param>
+    /// <returns>集合。</returns>
+    public static IncludeSet Parse(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return None;
+        }
+
+        var parts = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return new IncludeSet(parts.Contains("author", StringComparer.OrdinalIgnoreCase), parts.Contains("terms", StringComparer.OrdinalIgnoreCase), parts.Contains("featured", StringComparer.OrdinalIgnoreCase));
+    }
+}
+
+/// <summary>内容 → 响应 JSON（<see cref="JsonObject"/>，让 <c>Api.ContentResponse</c> 钩子能改），关联批量取。请求作用域。</summary>
+public sealed class ContentJson
+{
+    private readonly IPermalinkRouter _router;
+    private readonly IHooks _hooks;
+    private readonly IUserDirectory _users;
+    private readonly ITermStore _terms;
+    private readonly IMediaLibrary _media;
+
+    /// <summary>创建。</summary>
+    /// <param name="router">固定链接。</param>
+    /// <param name="hooks">钩子。</param>
+    /// <param name="users">用户目录。</param>
+    /// <param name="terms">术语存储。</param>
+    /// <param name="media">媒体库。</param>
+    public ContentJson(IPermalinkRouter router, IHooks hooks, IUserDirectory users, ITermStore terms, IMediaLibrary media)
+    {
+        ArgumentNullException.ThrowIfNull(router);
+        ArgumentNullException.ThrowIfNull(hooks);
+        ArgumentNullException.ThrowIfNull(users);
+        ArgumentNullException.ThrowIfNull(terms);
+        ArgumentNullException.ThrowIfNull(media);
+        _router = router;
+        _hooks = hooks;
+        _users = users;
+        _terms = terms;
+        _media = media;
+    }
+
+    /// <summary>一条。</summary>
+    /// <param name="content">内容。</param>
+    /// <param name="include">要内嵌的关联。</param>
+    /// <param name="http">请求。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>JSON。</returns>
+    public async Task<JsonObject> WriteAsync(Content content, IncludeSet include, HttpContext http, CancellationToken cancellationToken) =>
+        (await WriteAsync([content], include, http, cancellationToken))[0];
+
+    /// <summary>一批（关联各一条批量查询）。</summary>
+    /// <param name="items">内容。</param>
+    /// <param name="include">要内嵌的关联。</param>
+    /// <param name="http">请求。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>JSON 列表。</returns>
+    public async Task<IReadOnlyList<JsonObject>> WriteAsync(IReadOnlyList<Content> items, IncludeSet include, HttpContext http, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(http);
+        var authors = include.Author ? await _users.ForIdsAsync([.. items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct()], cancellationToken) : null;
+        var terms = include.Terms && items.Count > 0 ? await _terms.ForContentsAsync([.. items.Select(static c => c.Id)], cancellationToken) : null;
+        var media = include.Featured ? await _media.ForIdsAsync([.. items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).Distinct()], cancellationToken) : null;
+
+        var result = new List<JsonObject>(items.Count);
+        foreach (var content in items)
+        {
+            var json = new JsonObject
+            {
+                ["id"] = content.Id,
+                ["uid"] = content.Uid,
+                ["type"] = content.Type,
+                ["status"] = content.Status,
+                ["slug"] = content.Slug,
+                ["title"] = content.Title,
+                ["excerpt"] = content.Excerpt,
+                ["body"] = JsonSerializer.SerializeToNode(content.Body, BlockTreeJsonContext.Default.BlockTree),
+                ["fields"] = JsonFields.ToNode(content.Fields),
+                ["terms"] = JsonFields.TermsToNode(content.Terms),
+                ["featuredMediaId"] = content.FeaturedMediaId,
+                ["authorId"] = content.AuthorId,
+                ["parentId"] = content.ParentId,
+                ["sortOrder"] = content.SortOrder,
+                ["template"] = content.Template,
+                ["locale"] = content.Locale,
+                ["publishedAt"] = content.PublishedAt,
+                ["createdAt"] = content.CreatedAt,
+                ["updatedAt"] = content.UpdatedAt,
+                ["version"] = content.Version,
+                ["url"] = _router.PermalinkFor(content),
+            };
+            if (authors is not null && content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var author))
+            {
+                json["author"] = JsonSerializer.SerializeToNode(Mappers.ToResponse(author, _router, includeEmail: false), ApiJsonContext.Default.UserResponse);
+            }
+
+            if (terms is not null && terms.TryGetValue(content.Id, out var byTaxonomy))
+            {
+                var node = new JsonObject();
+                foreach (var (taxonomy, list) in byTaxonomy)
+                {
+                    node[taxonomy] = new JsonArray([.. list.Select(t => JsonSerializer.SerializeToNode(Mappers.ToResponse(t, _router), ApiJsonContext.Default.TermResponse))]);
+                }
+
+                json["termDetails"] = node;
+            }
+
+            if (media is not null && content.FeaturedMediaId is { } mediaId && media.TryGetValue(mediaId, out var item))
+            {
+                json["featuredMedia"] = JsonSerializer.SerializeToNode(Mappers.ToResponse(item), ApiJsonContext.Default.MediaResponse);
+            }
+
+            result.Add(await _hooks.ApplyAsync(ApiHooks.ContentResponse.For(content.Type), json, new ContentResponseArgs(content, http), cancellationToken));
+        }
+
+        return result;
+    }
+}

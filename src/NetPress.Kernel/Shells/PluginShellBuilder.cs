@@ -1,3 +1,4 @@
+using NetPress.Api;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
@@ -28,6 +29,9 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
     public IImageSizeRegistry ImageSizes => registries.Get<IImageSizeRegistry>(plugin);
 
     public IJobRegistry Jobs => registries.Get<IJobRegistry>(plugin);
+
+    /// <inheritdoc />
+    public IApiRegistry Api => registries.Get<IApiRegistry>(plugin);
 
     public void AddRegistry<TRegistry>(TRegistry registry)
         where TRegistry : class, IRegistry

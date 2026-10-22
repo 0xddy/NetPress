@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <RootNamespace>NetPress.Api</RootNamespace>
-    <Description>NetPress REST 基础设施与 OpenAPI。</Description>
+    <Description>NetPress REST API v1：核心资源端点、Problem Details、分页与条件请求、OpenAPI 文档、插件端点挂载。</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -10,6 +10,8 @@
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
 
 </Project>

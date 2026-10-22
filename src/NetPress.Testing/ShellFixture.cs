@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -39,6 +42,7 @@ public sealed class ShellFixture : IAsyncDisposable
         services.AddLogging();
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton<IShellDescriptorStore>(store);
+        services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = Environments.Development, ApplicationName = "NetPress.Testing", ContentRootPath = AppContext.BaseDirectory, ContentRootFileProvider = new PhysicalFileProvider(AppContext.BaseDirectory) });
         hostServices?.Invoke(services);
         services.AddNetPressKernel(configure: kernel =>
         {
@@ -148,22 +152,46 @@ public sealed class TestSite : IAsyncDisposable
     /// <param name="user">请求身份；<see langword="null"/> 为匿名。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>状态码与响应正文。</returns>
-    public async Task<TestResponse> SendAsync(string path, System.Security.Claims.ClaimsPrincipal? user, CancellationToken cancellationToken = default)
+    public Task<TestResponse> SendAsync(string path, System.Security.Claims.ClaimsPrincipal? user, CancellationToken cancellationToken = default) =>
+        SendAsync(new TestRequest(path) { User = user }, cancellationToken);
+
+    /// <summary>把一个完整的请求（方法、正文、头、身份）送进 Shell 中间件；宿主里有 <see cref="IHttpContextAccessor"/> 时同时设好它。</summary>
+    /// <param name="request">请求。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>状态码、响应正文与响应头。</returns>
+    public async Task<TestResponse> SendAsync(TestRequest request, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(request);
+        var path = request.Path;
         var context = new DefaultHttpContext { RequestServices = _host, RequestAborted = cancellationToken };
-        if (user is not null)
+        if (request.User is not null)
         {
-            context.User = user;
+            context.User = request.User;
         }
 
         var accessor = _host.GetService<IHttpContextAccessor>();
         accessor?.HttpContext = context;
 
-        context.Request.Method = "GET";
+        context.Request.Method = request.Method;
+        context.Request.Scheme = "http";
+        context.Request.Host = new HostString("localhost");
         var question = path.IndexOf('?', StringComparison.Ordinal);
         context.Request.Path = question < 0 ? path : path[..question];
         context.Request.QueryString = question < 0 ? QueryString.Empty : new QueryString(path[question..]);
+        foreach (var (name, value) in request.Headers)
+        {
+            context.Request.Headers[name] = value;
+        }
+
+        var requestBody = request.RawBody ?? (request.Body is { } text ? System.Text.Encoding.UTF8.GetBytes(text) : null);
+        context.Features.Set<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>(new BodyDetection(requestBody is not null));
+        if (requestBody is not null)
+        {
+            context.Request.Body = new MemoryStream(requestBody);
+            context.Request.ContentLength = requestBody.Length;
+            context.Request.ContentType = request.ContentType;
+        }
+
         using var body = new MemoryStream();
         context.Response.Body = body;
         var middleware = new ShellMiddleware(static http =>
@@ -185,6 +213,35 @@ public sealed class TestSite : IAsyncDisposable
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _host.DisposeAsync();
+
+    /// <summary>最小 API 按这个特性判断请求有没有正文（Kestrel 会提供，内存里的请求要自己给）。</summary>
+    private sealed class BodyDetection(bool canHaveBody) : Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature
+    {
+        public bool CanHaveBody => canHaveBody;
+    }
+}
+
+/// <summary>一次测试请求。</summary>
+/// <param name="Path">路径，可带查询串。</param>
+public sealed record TestRequest(string Path)
+{
+    /// <summary>方法。</summary>
+    public string Method { get; init; } = "GET";
+
+    /// <summary>身份；<see langword="null"/> 为匿名。</summary>
+    public System.Security.Claims.ClaimsPrincipal? User { get; init; }
+
+    /// <summary>文本正文。</summary>
+    public string? Body { get; init; }
+
+    /// <summary>二进制正文（优先于 <see cref="Body"/>）。</summary>
+    public byte[]? RawBody { get; init; }
+
+    /// <summary>正文类型。</summary>
+    public string ContentType { get; init; } = "application/json";
+
+    /// <summary>请求头。</summary>
+    public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>一次测试请求的结果。</summary>

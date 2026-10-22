@@ -25,7 +25,6 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<JobsOptions>());
             shell.AddSingleton<IJobRunner, JobRunner>();
             shell.AddScoped<IJobQueue, JobQueue>();
-            shell.AddScoped<JobQueue>();
         }));
         if (options.Worker)
         {

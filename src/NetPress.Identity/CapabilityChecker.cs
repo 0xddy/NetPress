@@ -69,6 +69,12 @@ public sealed class CapabilityChecker : ICapabilityChecker
             }
         }
 
+        // 个人访问令牌限定了范围：只保留范围内的
+        if (principal.FindFirst(NetPressClaims.TokenScopes)?.Value is { } scopes)
+        {
+            set.IntersectWith(scopes.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+
         var filtered = _hooks.Apply(AuthHooks.UserCapabilities, (ISet<string>)set, principal);
         IReadOnlySet<string> result = filtered as IReadOnlySet<string> ?? new HashSet<string>(filtered, StringComparer.Ordinal);
         _cache[principal] = result;

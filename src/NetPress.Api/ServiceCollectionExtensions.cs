@@ -1,16 +1,162 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Api.Endpoints;
+using NetPress.Api.Models;
+using NetPress.Api.OpenApi;
+using NetPress.Data;
+using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
+using Scalar.AspNetCore;
 
 namespace NetPress.Api;
 
-/// <summary>注册 REST 基础设施。</summary>
+/// <summary>注册 REST 基础设施与核心资源端点。</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>注册 Problem Details、分页、OpenAPI 生成（阶段 3 补全）。</summary>
+    /// <summary>评论模块的 ID：它启用时才映射评论端点与前台评论表单。</summary>
+    public const string CommentsModuleId = "netpress.comments";
+
+    /// <summary>
+    /// 注册 API 注册表（每个 Shell 一份，插件 <c>shell.Api.Map</c>）、Shell 内的路由与授权、防伪、Problem Details、JSON 选项、OpenAPI 文档，
+    /// 以及把核心资源端点、插件端点、账户页面、文档页装进 Shell 管线（在认证之后、前端控制器之前）。
+    /// </summary>
     /// <param name="services">服务集合。</param>
+    /// <param name="configure">选项。</param>
     /// <returns>同一个服务集合。</returns>
-    public static IServiceCollection AddNetPressApi(this IServiceCollection services)
+    public static IServiceCollection AddNetPressApi(this IServiceCollection services, Action<ApiOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        var options = new ApiOptions();
+        configure?.Invoke(options);
+        services.AddSingleton(options);
+        services.AddSingleton<IShellRegistryContributor, ApiRegistryContributor>();
+        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
+        {
+            var settings = host.GetRequiredService<ApiOptions>();
+            shell.AddSingleton(settings);
+            shell.AddSingleton(host.GetRequiredService<ShellHost>());
+            shell.AddSingleton(host.GetRequiredService<IShellDescriptorStore>());
+            shell.AddSingleton(host.GetRequiredService<IPluginCatalog>());
+            shell.AddSingleton(host.GetRequiredService<SiteStore>());
+            // 端点路由中间件要诊断监听器：宿主有就用宿主的，命令行与测试里自建
+            var listener = host.GetService<DiagnosticListener>() ?? new DiagnosticListener("NetPress.Shell");
+            shell.AddSingleton(listener);
+            shell.AddSingleton<DiagnosticSource>(listener);
+            shell.AddRouting();
+            shell.AddAuthorization();
+            shell.AddAntiforgery(antiforgery =>
+            {
+                antiforgery.HeaderName = settings.CsrfHeaderName;
+                antiforgery.Cookie.Name = settings.CsrfCookieName;
+                antiforgery.Cookie.SameSite = SameSiteMode.Lax;
+            });
+            shell.AddProblemDetails();
+            shell.ConfigureHttpJsonOptions(static json => json.SerializerOptions.TypeInfoResolverChain.Insert(0, ApiJsonContext.Default));
+            shell.AddScoped<ContentJson>();
+            if (settings.Docs)
+            {
+                shell.AddEndpointsApiExplorer();
+                shell.AddOpenApi("v1", static openApi => openApi.AddDocumentTransformer<ContentSchemaTransformer>());
+            }
+        }));
+        services.AddSingleton<IShellPipelineContributor, ApiPipeline>();
         return services;
     }
+
+    private sealed class ApiRegistryContributor : IShellRegistryContributor
+    {
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context) =>
+            registries.Add(typeof(IApiRegistry), new ApiRegistry(), RegistrySet.CorePluginId);
+    }
+
+    /// <summary>路由 → 授权 → 防伪 → 端点；没匹配的请求继续往后走到前端控制器。</summary>
+    private sealed class ApiPipeline : IShellPipelineContributor
+    {
+        public int Order => 0;
+
+        public void Configure(IApplicationBuilder app, ShellBuildContext context)
+        {
+            var options = app.ApplicationServices.GetRequiredService<ApiOptions>();
+            var registry = app.ApplicationServices.GetRequiredService<IApiRegistry>();
+            var commentsEnabled = context.Descriptor.Plugins.Any(static p => p.Id == CommentsModuleId);
+            app.UseRouting();
+            app.UseAuthorization();
+            app.UseAntiforgery();
+            app.UseEndpoints(endpoints =>
+            {
+                var api = endpoints.MapGroup("/api/v1").AddEndpointFilter<DomainExceptionFilter>().AddEndpointFilter<CookieCsrfFilter>();
+                ContentEndpoints.Map(api);
+                TermEndpoints.Map(api);
+                MediaEndpoints.Map(api);
+                UserEndpoints.Map(api);
+                MenuEndpoints.Map(api);
+                SiteEndpoints.Map(api);
+                AdminEndpoints.Map(api);
+                if (commentsEnabled)
+                {
+                    CommentEndpoints.Map(api);
+                }
+
+                AccountPages.Map(endpoints);
+                foreach (var mapping in registry.All)
+                {
+                    var group = endpoints.MapGroup(mapping.Prefix).AddEndpointFilter<DomainExceptionFilter>().AddEndpointFilter<CookieCsrfFilter>();
+                    mapping.Configure(group);
+                }
+
+                if (options.Docs)
+                {
+                    endpoints.MapOpenApi("/api/openapi/{documentName}.json");
+                    endpoints.MapScalarApiReference(options.DocsPath, scalar =>
+                    {
+                        scalar.OpenApiRoutePattern = "/api/openapi/{documentName}.json";
+                        scalar.AddDocument("v1", "NetPress API v1");
+                    });
+                }
+            });
+        }
+    }
+}
+
+/// <summary>cookie 登录的写请求必须带防伪头（令牌登录与匿名请求不查；浏览器表单端点自己校验）。</summary>
+public sealed class CookieCsrfFilter : IEndpointFilter
+{
+    private readonly IAntiforgery _antiforgery;
+
+    /// <summary>创建过滤器。</summary>
+    /// <param name="antiforgery">防伪。</param>
+    public CookieCsrfFilter(IAntiforgery antiforgery)
+    {
+        ArgumentNullException.ThrowIfNull(antiforgery);
+        _antiforgery = antiforgery;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(next);
+        var http = context.HttpContext;
+        var method = http.Request.Method;
+        if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method) && IsCookieAuthenticated(http))
+        {
+            try
+            {
+                await _antiforgery.ValidateRequestAsync(http);
+            }
+            catch (AntiforgeryValidationException ex)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "缺少或无效的防伪令牌", detail: ex.Message);
+            }
+        }
+
+        return await next(context);
+    }
+
+    private static bool IsCookieAuthenticated(HttpContext http) =>
+        http.User.Identities.Any(static i => i.IsAuthenticated && i.AuthenticationType == CookieAuthenticationDefaults.AuthenticationScheme);
 }

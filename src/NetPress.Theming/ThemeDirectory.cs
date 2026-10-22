@@ -26,7 +26,7 @@ public sealed record ThemeInfo(ThemeManifest Manifest, string Directory)
 /// <summary>
 /// 主题目录：<c>themes/{id}/theme.json</c>。宿主级单例；<see cref="ResolveChain"/> 给出子 → 父的主题链（带程序集的主题随后续阶段加入）。
 /// </summary>
-public sealed class ThemeDirectory
+public sealed class ThemeDirectory : IThemeCatalog
 {
     private const string ManifestFileName = "theme.json";
 
@@ -72,6 +72,12 @@ public sealed class ThemeDirectory
 
     /// <summary>列出全部主题（清单合法的）。</summary>
     /// <returns>主题列表，按 ID 排序。</returns>
+    IReadOnlyList<ThemeManifest> IThemeCatalog.List() => [.. List().Select(static t => t.Manifest)];
+
+    ThemeManifest? IThemeCatalog.Find(string id) => Find(id)?.Manifest;
+
+    /// <summary>全部主题（带目录）。</summary>
+    /// <returns>主题信息。</returns>
     public IReadOnlyList<ThemeInfo> List()
     {
         if (!System.IO.Directory.Exists(Root))

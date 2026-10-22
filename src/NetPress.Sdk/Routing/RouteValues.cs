@@ -23,6 +23,9 @@ public enum RouteKind
 
     /// <summary>作者归档：某个用户的内容列表。</summary>
     AuthorArchive,
+
+    /// <summary>端点自己渲染的页面（账户页等）：模板名在 <see cref="RouteValues.Template"/>。</summary>
+    Custom,
 }
 
 /// <summary>
@@ -47,6 +50,9 @@ public sealed record RouteValues
 
     /// <summary>搜索词（搜索）。</summary>
     public string? Search { get; init; }
+
+    /// <summary>自定义页面的模板名（<see cref="RouteKind.Custom"/>），如 <c>account-login</c>。</summary>
+    public string? Template { get; init; }
 
     /// <summary>分类法（术语归档）。</summary>
     public string? Taxonomy { get; init; }

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using NetPress.Data;
 using NetPress.Kernel.Shells;
 using NetPress.Rendering;
+using NetPress.Themes;
 using NetPress.Theming.Liquid;
 
 namespace NetPress.Theming;
@@ -35,6 +36,7 @@ public static class ServiceCollectionExtensions
         {
             var host = context.HostServices;
             shell.AddSingleton(host.GetRequiredService<ThemeDirectory>());
+            shell.AddSingleton<IThemeCatalog>(host.GetRequiredService<ThemeDirectory>());
             shell.AddSingleton(host.GetRequiredService<IOptions<ThemingOptions>>());
             shell.AddSingleton(host.GetRequiredService<IOptions<SiteOptions>>());
             shell.AddSingleton(shellServices => CreateRuntime(shellServices, context));

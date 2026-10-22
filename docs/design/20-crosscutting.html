@@ -108,7 +108,7 @@
 <div class="tbl-wrap"><table>
   <tr><th>威胁</th><th>措施</th></tr>
   <tr><td>XSS</td><td>Liquid 默认编码；字段类型清洗；富文本按能力白名单清洗（HtmlSanitizer）；CSP 头 + 随机数</td></tr>
-  <tr><td>CSRF</td><td>ASP.NET Core 防伪令牌；API 的 cookie 认证必须带防伪头</td></tr>
+  <tr><td>CSRF</td><td>ASP.NET Core 防伪令牌；API 的 cookie 认证必须带防伪头（已做：<code>X-CSRF-Token</code> 头 + <code>np_csrf</code> cookie，令牌登录与匿名请求不查；模板 <code>{{ csrf_field }}</code>）</td></tr>
   <tr><td>注入</td><td>EF 参数化；分析器禁止字符串拼接的原生 SQL；插件改查询只能改表达式</td></tr>
   <tr><td>暴力破解</td><td>Identity 锁定 + 登录速率限制 + 两步验证 / 通行密钥</td></tr>
   <tr><td>SSRF</td><td>出站 HTTP 统一走 <code>IHttpClientFactory</code>，默认禁止访问内网地址段（oEmbed、远程图片抓取都受约束）</td></tr>

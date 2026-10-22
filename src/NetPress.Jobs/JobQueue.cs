@@ -57,12 +57,7 @@ public sealed class JobQueue : IJobQueue
         return InsertAsync(definition, "{}", options, cancellationToken);
     }
 
-    /// <summary>用原始 JSON 入队（命令行、API 用）：校验能反序列化成登记的负载类型。</summary>
-    /// <param name="type">任务类型名。</param>
-    /// <param name="payload">负载 JSON。</param>
-    /// <param name="options">选项。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>任务。</returns>
+    /// <inheritdoc />
     public Task<Job> EnqueueJsonAsync(string type, JsonElement payload, JobEnqueueOptions? options = null, CancellationToken cancellationToken = default)
     {
         var definition = Require(type);

@@ -63,4 +63,7 @@ public interface IRequestContext
     /// <param name="taxonomy">分类法。</param>
     /// <returns>是则为 <see langword="true"/>。</returns>
     bool IsTermArchiveOf(string taxonomy);
+
+    /// <summary>端点交给模板的数据（自定义页面的 <c>page.*</c> 变量，如登录页的错误提示）。</summary>
+    IReadOnlyDictionary<string, object?> Data { get; }
 }

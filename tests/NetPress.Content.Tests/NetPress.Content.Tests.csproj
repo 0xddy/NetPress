@@ -17,8 +17,10 @@
     <ProjectReference Include="../../src/NetPress.Identity/NetPress.Identity.csproj" />
     <ProjectReference Include="../../src/NetPress.Media/NetPress.Media.csproj" />
     <ProjectReference Include="../../src/NetPress.Jobs/NetPress.Jobs.csproj" />
+    <ProjectReference Include="../../src/NetPress.Api/NetPress.Api.csproj" />
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
     <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />
   </ItemGroup>
 

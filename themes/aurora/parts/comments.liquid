@@ -7,4 +7,17 @@
   {% else %}
   <p class="no-comments">{{ '还没有评论。' | t }}</p>
   {% endif %}
+  {% if comment_form.enabled and content.comments_open %}
+  <form class="comment-form" method="post" action="{{ comment_form.action }}">
+    {{ csrf_field }}
+    <input type="hidden" name="contentId" value="{{ content.id }}">
+    <input type="hidden" name="returnUrl" value="{{ request.path }}">
+    {% unless user.is_authenticated %}
+    <p><label>{{ '名字' | t }}<br><input name="authorName" required maxlength="100"></label></p>
+    <p><label>{{ '邮箱' | t }}<br><input name="authorEmail" type="email" required></label></p>
+    {% endunless %}
+    <p><label>{{ '评论' | t }}<br><textarea name="body" required rows="4"></textarea></label></p>
+    <p><button type="submit">{{ '发表评论' | t }}</button></p>
+  </form>
+  {% endif %}
 </section>

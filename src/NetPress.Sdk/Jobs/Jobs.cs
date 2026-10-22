@@ -212,6 +212,15 @@ public interface IJobQueue
     /// <returns>任务。</returns>
     Task<Job> EnqueueAsync(string type, JobEnqueueOptions? options = null, CancellationToken cancellationToken = default);
 
+    /// <summary>用原始 JSON 入队（命令行、API 用）：校验能反序列化成登记的负载类型。</summary>
+    /// <param name="type">任务类型名。</param>
+    /// <param name="payload">负载 JSON（不带负载的任务给空对象）。</param>
+    /// <param name="options">选项。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>任务。</returns>
+    /// <exception cref="ArgumentException">类型没登记或负载不合法。</exception>
+    Task<Job> EnqueueJsonAsync(string type, System.Text.Json.JsonElement payload, JobEnqueueOptions? options = null, CancellationToken cancellationToken = default);
+
     /// <summary>按 ID 读取。</summary>
     /// <param name="id">任务 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>

@@ -14,6 +14,66 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 3 第 6 周：REST API v1 + OpenAPI、cookie 登录与防伪、个人访问令牌、账户页面——阶段 3「内容系统」收尾</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 3 第八条（REST API v1 全部核心资源 + OpenAPI 文档）与第 3 周留下的认证部分：核心资源端点、Problem Details、分页头与 ETag、每个 Shell 一份的 OpenAPI 文档与 Scalar 页、插件端点 <code>shell.Api.Map</code>、<code>RequireCapability</code>、<code>Api.ContentResponse</code> 钩子；cookie 登录（JSON 端点与前台页面）、防伪、个人访问令牌（Bearer、能力范围、吊销）、<code>/api/v1/account</code> 与 <code>/api/v1/me</code>；评论表单与端点；上传端点；<code>html:unfiltered</code> 与 <code>AuthorId</code> 接当前用户；能力矩阵经 API 的测试。仍是后端；登录 / 拒绝页面是核心兜底模板（主题可整体覆盖），不是后台界面。至此阶段 3 的八条除「源生成的字段访问」「S3 与派生尺寸」外都已落地，验收对照见下。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（19 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>所有资源可经 REST 增删改查；类型注册即出现</td><td>通过</td><td><code>ContentApiTests.内容资源的增删改查条件请求与过滤</code>：<code>/api/v1/content/{type}</code> 的创建（作者缺省当前用户、slug 自动、URL 来自固定链接、钩子加的字段）、读（匿名读已发布、<code>If-None-Match</code> 304、<code>include=author,terms</code>）、改（<code>If-Match</code> 412 / 200）、删、修订与恢复、422 校验、<code>status / term.{分类法} / field.{字段}=op:value / orderBy / page</code> 过滤与分页头；<code>ResourceApiTests</code>：术语、媒体（multipart 上传）、菜单（含位置解析）、设置、区块类型与预览、搜索、用户与 <code>/me</code>、管理端点（插件、主题、任务）；<code>评论端点与表单只在评论模块启用时存在</code>：JSON 与表单发评论、审核、评论树、模块停用时 404 且页面无表单</td></tr>
+  <tr><td>能力矩阵测试：每个角色 × 每种操作 × 自己 / 他人 / 各状态</td><td>通过</td><td><code>ContentApiTests.能力矩阵经API</code>：匿名 / 订阅者 / 投稿者 / 作者 / 编辑 / 管理员 × 建草稿、发布自己的、改别人的已发布、删别人的，逐格核对状态码（401 / 403 / 201 / 200 / 204）；存储层的矩阵在第 3 周的 <code>能力判定与内容资源授权矩阵</code></td></tr>
+  <tr><td>OpenAPI 文档每个 Shell 一份，内容类型的字段定义反映进去</td><td>通过</td><td><code>OpenAPI文档与插件端点</code>：<code>/api/openapi/v1.json</code> 有全部路径（含插件端点），<code>components.schemas.Content_event.properties.fields.properties.capacity.type == integer</code>、<code>starts_at.format == date-time</code>、<code>Term_category</code>；<code>/api/docs/</code>（Scalar）200</td></tr>
+  <tr><td>认证：cookie + 防伪令牌（API 的 cookie 认证必须带防伪头）；个人访问令牌前缀可识别、只存哈希、可设能力范围与过期、可吊销</td><td>通过</td><td><code>AuthApiTests.cookie登录防伪令牌与个人访问令牌</code>：错密码 401；登录发 <code>np_auth</code>；带 cookie 的写请求没 <code>X-CSRF-Token</code> 403、取 <code>/api/v1/account/csrf</code> 后 201；角色每请求从库里读；令牌明文只返回一次、Bearer 调用、限定 <code>content:post:create</code> 的令牌建得了删不了、令牌不能再造令牌、吊销后 401、伪造令牌 401；改密码与登出。<code>前台登录页面与表单</code>：<code>/account/login</code> 带防伪字段，缺字段 400，密码错带提示，成功 302 到 <code>returnUrl</code> 并发 cookie，已登录再访问跳走，<code>/account/denied</code> 403</td></tr>
+  <tr><td>插件端点 <code>shell.Api.Map("v1", …)</code> 与 <code>RequireCapability</code>；<code>Api.ContentResponse</code> 改响应</td><td>通过</td><td>同上：<code>/api/{pluginId}/v1/ping</code> 匿名 200，<code>/secret</code> 匿名 401、订阅者 403、管理员 200；文章响应里有钩子加的 <code>wordCount</code></td></tr>
+  <tr><td>命令行</td><td>通过</td><td><code>CliTests</code>：<code>token create --user --name [--scope] [--expires]</code>（打印一次明文）、<code>token list</code>、<code>token revoke</code></td></tr>
+  <tr><td>10 万条内容下按可索引字段筛选 p95 &lt; 100 ms</td><td>未达（SQLite，同第 5 周）</td><td>本周没有相关改动；PostgreSQL 基准与「不要总数」选项留到之后</td></tr>
+</table></div>
+
+<h3>阶段 3 验收对照（全部）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>30 的条目</th><th>状态</th></tr>
+  <tr><td>内容类型：流式 API 与特性声明、状态注册表与工作流</td><td>流式 API、特性、状态注册表已做（第 1 周）；「源生成的字段访问」与「允许的状态迁移」未做，随后台编辑页需要时再做</td></tr>
+  <tr><td>字段：字段类型注册表、核心字段类型、索引表与回填任务</td><td>完成（第 1、5 周）</td></tr>
+  <tr><td>分类法与术语；修订与自动保存；旧 slug 跳转</td><td>完成（第 2 周）</td></tr>
+  <tr><td>用户、角色、能力、资源授权（Identity 集成、个人访问令牌）</td><td>完成（第 3、6 周）</td></tr>
+  <tr><td>评论；菜单；媒体（上传、存储接口、本地与 S3 实现、派生尺寸任务）</td><td>评论、菜单、上传、本地存储完成（第 4 周）；S3 与派生尺寸随阶段 4 / 5 的部署形态定</td></tr>
+  <tr><td>任务队列最小版（定时发布、派生图片、清理）</td><td>完成（第 5 周），派生图片随上条</td></tr>
+  <tr><td><code>ContentQuery</code> 完整版、两层查询钩子、查询缓存与标签失效</td><td>完成（第 1、2、5 周）</td></tr>
+  <tr><td>REST API v1 全部核心资源 + OpenAPI 文档</td><td>完成（第 6 周）；<code>fields</code> 裁剪、分片上传、速率限制、通用 <code>settings/{key}</code> 未做</td></tr>
+  <tr><td>验收：REST 增删改查；能力矩阵；10 万条 p95 &lt; 100 ms</td><td>前两条通过；第三条在 SQLite 上为 150 ms 左右，PostgreSQL 未测</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约</td><td><code>NetPress.Api</code>：<code>IApiRegistry / ApiMapping</code>（<code>shell.Api.Map(version, configure)</code> → <code>/api/{pluginId}/{version}</code>）、<code>ApiHooks.ContentResponse</code>（以内容类型为键的异步过滤器，值是 <code>JsonObject</code>）、<code>ContentResponseArgs</code>、<code>RequireCapability</code>（端点过滤器：没登录 401、缺能力 403）、<code>JsonObjectExtensions.With</code>；<code>IShellBuilder.Api</code>；<code>NetPress.Users</code>：<code>AccessToken / AccessTokenCreated / AccessTokenAuthenticated / IAccessTokenService</code>、<code>NetPressClaims.TokenId / TokenScopes</code>；<code>NetPress.Themes.IThemeCatalog</code>；<code>IPageRenderer.RenderPageAsync</code>（端点渲染自己的页面）；<code>RouteKind.Custom</code>、<code>RouteValues.Template</code>、<code>IRequestContext.Data</code>；<code>IBlockRenderer.SupportedTypes</code>；<code>IJobQueue.EnqueueJsonAsync</code></td></tr>
+  <tr><td>数据层</td><td><code>access_tokens</code>（用户级联，前缀唯一索引）；迁移 <code>AccessTokens</code> 两个提供者各一份；<code>SiteSnapshotProvider.Refresh</code></td></tr>
+  <tr><td>身份子系统</td><td>默认认证方案改为策略方案：带 <code>Authorization: Bearer</code> 走令牌方案，否则 cookie；<code>/api</code> 路径下未登录 401、缺能力 403（不跳登录页）；<code>AccessTokenService</code>（<code>np_{8 位前缀}_{32 位随机}</code>，只存 SHA-256，按前缀定位、定时比较，最后使用时间每分钟最多写一次）与 <code>AccessTokenAuthenticationHandler</code>；<code>RoleClaimsTransformation</code> 每请求从库里加角色声明；<code>CapabilityChecker</code> 按令牌范围取交集</td></tr>
+  <tr><td>API 子系统（<code>NetPress.Api</code>）</td><td>Shell 内的路由 / 授权 / 防伪 / Problem Details / JSON（源生成上下文优先，反射兜底）/ OpenAPI（<code>ContentSchemaTransformer</code>）；管线 <code>UseRouting → UseAuthorization → UseAntiforgery → UseEndpoints</code>，Order 0，没匹配的继续到前端控制器；<code>/api/v1</code> 分组挂 <code>DomainExceptionFilter</code>（领域异常 → 400 / 404 / 409）与 <code>CookieCsrfFilter</code>；端点：<code>content/{type}</code>（列表、建、读、改、删、修订、恢复）、<code>terms/{taxonomy}</code>、<code>media</code>（multipart 上传、列表、元数据、删）、<code>users</code>、<code>me</code>（资料、改密码、令牌）、<code>account</code>（login / logout / csrf）、<code>comments</code>（JSON、表单、审核、树；评论模块启用时才映射）、<code>menus</code>（含 <code>location/{位置}</code>）、<code>settings/site</code>、<code>blocks</code>（类型、渲染）、<code>search</code>、<code>admin/plugins | themes | jobs</code>；账户页面 <code>/account/login | logout | denied</code>；插件端点按注册表映射；<code>/api/openapi/v1.json</code> 与 <code>/api/docs</code>（Scalar）；分页头 <code>X-Total-Count / X-Total-Pages / Link</code>、弱 ETag、<code>If-Match / If-None-Match</code></td></tr>
+  <tr><td>主题</td><td>模板全局 <code>csrf_token / csrf_field / page / comment_form</code>；核心模板 <code>account-login</code>、<code>account-denied</code>；Aurora 单页的评论表单（访客填名字邮箱，登录用户不用）；自定义页面的候选 <code>{template} → page → index</code></td></tr>
+  <tr><td>命令行</td><td><code>token create / list / revoke</code>；组合根加 <code>AddNetPressApi</code>（不出文档）</td></tr>
+  <tr><td>测试</td><td>新增 <code>ApiTests</code>（7 个用例：内容、矩阵、认证、登录页、资源与管理、评论、OpenAPI 与插件端点）；<code>NetPress.Testing</code> 的 <code>TestRequest</code>（方法、正文、头、身份）与请求正文探测特性、测试宿主带 <code>IHostEnvironment</code>；集成测试表清单加 <code>access_tokens</code>；命令行用例。Debug 与 Release 各 333 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；命令行与宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>端点在 Shell 里路由</td><td>宿主的路由没匹配的请求进 Shell 中间件，Shell 管线里再 <code>UseRouting / UseAuthorization / UseAntiforgery / UseEndpoints</code>：每个 Shell 自己的 <code>EndpointDataSource</code>，切换 Shell 就换端点，插件启停不重启。Shell 容器里要有 <code>DiagnosticListener</code>（端点路由中间件要）与 <code>IHostEnvironment</code>（API 浏览器要）：宿主有就用宿主的，命令行与测试自建</td></tr>
+  <tr><td>账户页面与端点都在 API 子系统</td><td>子系统只经 SDK 交流：身份子系统提供认证方案与服务（令牌、角色声明），端点统一由 API 子系统映射；页面经 <code>IPageRenderer.RenderPageAsync</code> 渲染核心模板。这条边界逼出了三个 SDK 接口：<code>IThemeCatalog</code>（主题列表）、<code>IJobQueue.EnqueueJsonAsync</code>（原始 JSON 入队）、<code>IPageRenderer.RenderPageAsync</code>（自定义页面）</td></tr>
+  <tr><td>cookie 只带身份不带角色</td><td>cookie 里只有用户 ID 与登录名；角色每个请求由 <code>IClaimsTransformation</code> 从库里加成声明，模板与钩子里的 <code>IsInRole</code> 立刻反映角色变更；能力照旧每次查库</td></tr>
+  <tr><td>防伪的边界</td><td>cookie 登录的 API 写请求必须带 <code>X-CSRF-Token</code>（<code>CookieCsrfFilter</code>），令牌登录与匿名请求不查；浏览器表单端点（登录、评论）自己校验 <code>__RequestVerificationToken</code>；最小 API 的表单端点关掉框架的自动校验（否则 Bearer 上传会被拦）。模板里 <code>{{ csrf_field }}</code> 每次渲染都发 <code>np_csrf</code> cookie，整页缓存落地时它要做缓存外片段</td></tr>
+  <tr><td>令牌的几个规矩</td><td>令牌登录的请求不能再创建令牌（相当于 WordPress 应用密码的限制）；范围 = 用户能力 ∩ 令牌范围；用户被锁定则令牌失效；吊销不删行（审计留痕）</td></tr>
+  <tr><td>读非公开内容的规则</td><td>列表请求非公开状态要登录：有 <code>edit_others</code> 看全部，只有 <code>edit</code> 只看自己的；单条按资源授权 <code>Read</code>（已发布谁都能读、私有要 <code>read_private</code>、其余要能编辑）。非公开列表 <code>NoCache</code></td></tr>
+  <tr><td>内容响应是 <code>JsonObject</code></td><td>为了让 <code>Api.ContentResponse</code> 钩子直接改，内容资源不用固定 DTO 而是 <code>JsonObject</code>（<code>include</code> 的关联一次批量取）；其余资源用源生成的 DTO。新建内容的版本从 0 起，ETag 是 <code>W/"0"</code></td></tr>
+  <tr><td>这周没做的</td><td><code>fields</code> 参数裁剪字段、列表的 ETag、分片上传、速率限制（<code>RequireRateLimiting</code> 留给宿主策略）、通用 <code>settings/{key}</code>、注册 / 找回密码页面（要邮件）、OAuth / OIDC；评论表单被拒时第一版返回 JSON Problem，主题 JS 化时再改</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 4「主题系统」第 1 周：完整模板层级与五层查找（用户覆盖 → 子主题 → 父主题 → 插件 → 核心）、布局 / 片段 / 区域、Liquid 标签与过滤器库；之后 <code>theme.json</code> 分层合并与 CSS 生成、资源排队、主题程序集与子主题、预览与切换、SEO / Feed / 站点地图模块。</li>
+  <li>留到之后：阶段 3 未做项（源生成字段访问、状态迁移、S3 与派生尺寸、<code>fields</code> 裁剪、速率限制、PostgreSQL 基准与「不要总数」选项）。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 3 第 5 周：任务队列最小版、查询缓存与两层查询钩子、10 万条基准</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 3 第六、七条的计划：任务队列最小版（<code>jobs</code> 表、租约、指数退避重试与死信、Cron 周期任务、宿主工作者；内置任务定时发布、回收站清理、字段索引回填）、查询缓存（每个 Shell 一份的对象缓存、按标签失效）、两层查询钩子的第二层 <code>Query.Expression</code>、10 万条内容的查询基准。仍是后端；没有碰任何界面。派生尺寸（NetVips）、S3 存储、修订清理任务这周没做，原因见「决定」。</p>
 

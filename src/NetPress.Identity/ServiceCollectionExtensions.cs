@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
@@ -65,19 +65,52 @@ public static class ServiceCollectionExtensions
                 .AddRoles<RoleRecord>()
                 .AddEntityFrameworkStores<NetPressDbContext>();
 
-            shell.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(cookie =>
-            {
-                cookie.Cookie.Name = settings.CookieName;
-                cookie.Cookie.HttpOnly = true;
-                cookie.Cookie.SameSite = SameSiteMode.Lax;
-                cookie.ExpireTimeSpan = settings.SessionLength;
-                cookie.SlidingExpiration = true;
-                cookie.LoginPath = "/account/login";
-                cookie.LogoutPath = "/account/logout";
-                cookie.AccessDeniedPath = "/account/denied";
-            });
+            // 默认方案按请求选：带 Bearer 令牌走令牌方案，否则 cookie；API 路径下未登录给 401 / 403 而不是跳登录页
+            shell.AddAuthentication(NetPressAuthentication.DefaultScheme)
+                .AddPolicyScheme(NetPressAuthentication.DefaultScheme, "NetPress", static policy =>
+                    policy.ForwardDefaultSelector = static http => NetPressAuthentication.HasBearerToken(http.Request) ? NetPressAuthentication.TokenScheme : NetPressAuthentication.CookieScheme)
+                .AddCookie(cookie =>
+                {
+                    cookie.Cookie.Name = settings.CookieName;
+                    cookie.Cookie.HttpOnly = true;
+                    cookie.Cookie.SameSite = SameSiteMode.Lax;
+                    cookie.ExpireTimeSpan = settings.SessionLength;
+                    cookie.SlidingExpiration = true;
+                    cookie.LoginPath = "/account/login";
+                    cookie.LogoutPath = "/account/logout";
+                    cookie.AccessDeniedPath = "/account/denied";
+                    cookie.Events.OnRedirectToLogin = static context =>
+                    {
+                        if (IsApi(context.Request))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        }
+                        else
+                        {
+                            context.Response.Redirect(context.RedirectUri);
+                        }
+
+                        return Task.CompletedTask;
+                    };
+                    cookie.Events.OnRedirectToAccessDenied = static context =>
+                    {
+                        if (IsApi(context.Request))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        }
+                        else
+                        {
+                            context.Response.Redirect(context.RedirectUri);
+                        }
+
+                        return Task.CompletedTask;
+                    };
+                })
+                .AddScheme<AuthenticationSchemeOptions, AccessTokenAuthenticationHandler>(NetPressAuthentication.TokenScheme, null);
             shell.AddAuthorizationCore();
             shell.AddScoped<IAuthorizationHandler, ContentOperationHandler>();
+            shell.AddScoped<IClaimsTransformation, RoleClaimsTransformation>();
+            shell.AddScoped<IAccessTokenService, AccessTokenService>();
 
             shell.AddScoped<ICurrentUser, CurrentUser>();
             shell.AddScoped<ICapabilityChecker, CapabilityChecker>();
@@ -88,6 +121,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellPipelineContributor, AuthenticationPipeline>();
         return services;
     }
+
+    private static bool IsApi(HttpRequest request) => request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>能力注册表：核心能力先登记，冻结时按内容类型与分类法生成各自的能力。</summary>
     private sealed class IdentityRegistryContributor : IShellRegistryContributor
