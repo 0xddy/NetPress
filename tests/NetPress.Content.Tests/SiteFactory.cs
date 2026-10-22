@@ -18,6 +18,9 @@ internal sealed class SiteFactory : IAsyncDisposable
 
     public Recorder Recorder { get; } = new();
 
+    /// <summary>站点的日志（含插件生命周期回调里记的），断言用。</summary>
+    public LogSink Logs { get; } = new();
+
     /// <summary>本站点的上传目录。</summary>
     public string Uploads => _uploads;
 
@@ -32,8 +35,9 @@ internal sealed class SiteFactory : IAsyncDisposable
     /// <summary>起站点，可指定主题目录（子主题覆盖测试用临时目录）。</summary>
     public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, CancellationToken cancellationToken)
     {
-        // 完整站点由 NetPress.Testing 组合（插件作者用的就是这一行），这里只加记录器与仓库里的主题目录
+        // 完整站点由 NetPress.Testing 组合（插件作者用的就是这一行），这里只加记录器、日志收集与仓库里的主题目录
         var recorder = Recorder;
+        var logs = Logs;
         return await _fixture.CreateSiteAsync(
             new TestSiteOptions { DatabasePath = _path, UploadsDirectory = _uploads, ThemesPath = themesPath ?? ThemesPath, Theme = theme ?? "aurora" },
             plugins,
@@ -42,7 +46,7 @@ internal sealed class SiteFactory : IAsyncDisposable
                 kernel.ConfigureShell(o => o.ForwardedServices.Add(typeof(Recorder)));
                 configure?.Invoke(kernel);
             },
-            hostServices: services => services.AddSingleton(recorder),
+            hostServices: services => services.AddSingleton(recorder).AddLogSink(logs),
             cancellationToken: cancellationToken);
     }
 

@@ -32,7 +32,7 @@ public sealed class ShellBuilderTests
         Assert.Equal([TestPlugin.IdOf<AlphaPlugin>(), TestPlugin.IdOf<BetaPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
         Assert.Equal(site.Shell.Plugins.Select(static p => p.Context.Id), site.Shell.Descriptor.Plugins.Select(static p => p.Id));
         Assert.Equal(
-            [ShellBuildStep.Resolve, ShellBuildStep.Load, ShellBuildStep.ConfigureServices, ShellBuildStep.Configure, ShellBuildStep.Theme, ShellBuildStep.Freeze, ShellBuildStep.Ready],
+            [ShellBuildStep.Resolve, ShellBuildStep.Load, ShellBuildStep.ConfigureServices, ShellBuildStep.Configure, ShellBuildStep.Theme, ShellBuildStep.Freeze, ShellBuildStep.Migrate, ShellBuildStep.Ready],
             site.Shell.Report.Steps.Select(static s => s.Step));
         Assert.Same(site.Shell.Descriptor, scope.ServiceProvider.GetRequiredService<NetPress.Shells.ShellDescriptor>());
         Assert.Same(site.Shell.Hooks, scope.ServiceProvider.GetRequiredService<HookTable>());

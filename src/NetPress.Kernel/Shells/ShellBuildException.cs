@@ -21,6 +21,9 @@ public enum ShellBuildStep
     /// <summary>冻结钩子表与注册表，构建并校验容器。</summary>
     Freeze,
 
+    /// <summary>插件登记的迁移（容器建好之后、分布式锁里）。</summary>
+    Migrate,
+
     /// <summary>预热与就绪钩子。</summary>
     Ready,
 }

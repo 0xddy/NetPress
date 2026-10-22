@@ -303,8 +303,8 @@ public sealed record BlockRenderResponse(string Html);
 /// <summary>搜索命中。</summary>
 public sealed record SearchHit(long Id, string Type, string Title, string Slug, string? Excerpt, string? Url, DateTimeOffset? PublishedAt);
 
-/// <summary>插件。</summary>
-public sealed record PluginResponse(string Id, string Name, string Version, string? Description, string Origin, bool Enabled);
+/// <summary>插件。<c>Dependents</c> 是必需地依赖它的已启用插件（含间接依赖，直接依赖者在前）：非空时停用它要带 <c>withDependents=true</c>；未启用的插件一律为空。</summary>
+public sealed record PluginResponse(string Id, string Name, string Version, string? Description, string Origin, bool Enabled, IReadOnlyList<string> Dependents);
 
 /// <summary>插件发现时的问题。</summary>
 public sealed record PluginProblemResponse(string Path, string Message);

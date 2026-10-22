@@ -16,6 +16,16 @@ public interface IEventCalendar
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>活动；没有即将开始的活动时为空列表。</returns>
     Task<IReadOnlyList<EventSummary>> UpcomingAsync(int take, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 报名：往插件自己的表里写一条（同一活动同一邮箱是幂等的，只更新姓名），返回该活动当前的报名数。
+    /// </summary>
+    /// <param name="eventSlug">活动的 slug。</param>
+    /// <param name="name">报名人姓名。</param>
+    /// <param name="email">报名人邮箱（大小写无关）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>该活动的报名数。</returns>
+    Task<int> RegisterAsync(string eventSlug, string name, string email, CancellationToken cancellationToken = default);
 }
 
 /// <summary>日历给出的一条活动。</summary>

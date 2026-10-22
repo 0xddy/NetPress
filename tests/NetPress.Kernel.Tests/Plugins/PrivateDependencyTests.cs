@@ -78,7 +78,7 @@ public sealed class PrivateDependencyPlugins : IDisposable
     }
 
     /// <summary>编译一份源码为程序集镜像；失败就把错误诊断原样报出来。</summary>
-    private static byte[] Emit(string assemblyName, string source, IReadOnlyList<MetadataReference> references)
+    internal static byte[] Emit(string assemblyName, string source, IReadOnlyList<MetadataReference> references)
     {
         var compilation = CSharpCompilation.Create(
             assemblyName,
@@ -98,7 +98,7 @@ public sealed class PrivateDependencyPlugins : IDisposable
     }
 
     /// <summary>编译用的元数据引用：运行时的全部可信程序集（BCL 与 ASP.NET Core）再加上宿主的 SDK。</summary>
-    private static IReadOnlyList<MetadataReference> PlatformReferences()
+    internal static IReadOnlyList<MetadataReference> PlatformReferences()
     {
         var trusted = AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string;
         Assert.False(string.IsNullOrEmpty(trusted), "测试宿主没有 TRUSTED_PLATFORM_ASSEMBLIES，拿不到编译用的引用");

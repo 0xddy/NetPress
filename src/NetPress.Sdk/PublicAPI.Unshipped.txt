@@ -1,1 +1,58 @@
 #nullable enable
+NetPress.Documents.DocumentEntry<T>
+NetPress.Documents.DocumentEntry<T>.Collection.get -> string!
+NetPress.Documents.DocumentEntry<T>.Collection.init -> void
+NetPress.Documents.DocumentEntry<T>.Deconstruct(out string! Collection, out string! Key, out T! Document, out System.DateTimeOffset UpdatedAt) -> void
+NetPress.Documents.DocumentEntry<T>.Document.get -> T!
+NetPress.Documents.DocumentEntry<T>.Document.init -> void
+NetPress.Documents.DocumentEntry<T>.DocumentEntry(string! Collection, string! Key, T! Document, System.DateTimeOffset UpdatedAt) -> void
+NetPress.Documents.DocumentEntry<T>.Key.get -> string!
+NetPress.Documents.DocumentEntry<T>.Key.init -> void
+NetPress.Documents.DocumentEntry<T>.UpdatedAt.get -> System.DateTimeOffset
+NetPress.Documents.DocumentEntry<T>.UpdatedAt.init -> void
+NetPress.Documents.DocumentIndexes<T>
+NetPress.Documents.DocumentIndexes<T>.Add(string! name, System.Func<T!, string?>! selector) -> NetPress.Documents.DocumentIndexes<T!>!
+NetPress.Documents.DocumentIndexes<T>.DocumentIndexes() -> void
+NetPress.Documents.DocumentIndexes<T>.Fields.get -> System.Collections.Generic.IReadOnlyList<(string! Name, System.Func<T!, string?>! Selector)>!
+NetPress.Documents.DocumentIndexes<T>.SlotOf(string! name) -> int
+NetPress.Documents.DocumentQuery
+NetPress.Documents.DocumentQuery.DocumentQuery() -> void
+NetPress.Documents.DocumentQuery.EqualTo.get -> string?
+NetPress.Documents.DocumentQuery.EqualTo.set -> void
+NetPress.Documents.DocumentQuery.Field.get -> string?
+NetPress.Documents.DocumentQuery.Field.set -> void
+NetPress.Documents.DocumentQuery.OrderByKey.get -> bool
+NetPress.Documents.DocumentQuery.OrderByKey.set -> void
+NetPress.Documents.DocumentQuery.Page.get -> int
+NetPress.Documents.DocumentQuery.Page.set -> void
+NetPress.Documents.DocumentQuery.PageSize.get -> int
+NetPress.Documents.DocumentQuery.PageSize.set -> void
+NetPress.Documents.DocumentQuery.StartsWith.get -> string?
+NetPress.Documents.DocumentQuery.StartsWith.set -> void
+NetPress.Documents.DocumentStoreServiceCollectionExtensions
+NetPress.Documents.IDocumentStore<T>
+NetPress.Documents.IDocumentStore<T>.CountAsync(string! collection, NetPress.Documents.DocumentQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+NetPress.Documents.IDocumentStore<T>.DeleteAsync(string! collection, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Documents.IDocumentStore<T>.GetAsync(string! collection, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+NetPress.Documents.IDocumentStore<T>.QueryAsync(string! collection, NetPress.Documents.DocumentQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Documents.DocumentEntry<T!>!>!>!
+NetPress.Documents.IDocumentStore<T>.SaveAsync(string! collection, string! key, T! document, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Documents.IDocumentStoreFactory
+NetPress.Documents.IDocumentStoreFactory.Create<T>(string! pluginId, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T!>! typeInfo, NetPress.Documents.DocumentIndexes<T!>! indexes) -> NetPress.Documents.IDocumentStore<T!>!
+NetPress.PluginLifecycleContext.DeleteData.get -> bool
+NetPress.PluginLifecycleContext.DeleteData.init -> void
+NetPress.PluginLifecycleContext.PreviousVersion.get -> NuGet.Versioning.SemanticVersion?
+NetPress.PluginLifecycleContext.PreviousVersion.init -> void
+NetPress.Plugins.IDistributedLock
+NetPress.Plugins.IDistributedLock.AcquireAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.IAsyncDisposable!>!
+NetPress.Plugins.IPluginMigrator
+NetPress.Plugins.IPluginMigrator.MigrateAsync(System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Plugins.IPluginMigrator.PluginId.get -> string!
+const NetPress.Documents.DocumentIndexes<T>.MaxIndexes = 3 -> int
+override NetPress.Documents.DocumentEntry<T>.Equals(object? obj) -> bool
+override NetPress.Documents.DocumentEntry<T>.GetHashCode() -> int
+override NetPress.Documents.DocumentEntry<T>.ToString() -> string!
+static NetPress.Documents.DocumentStoreServiceCollectionExtensions.AddDocumentStore<T>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, NetPress.PluginContext! plugin, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T!>! typeInfo, System.Action<NetPress.Documents.DocumentIndexes<T!>!>? indexes = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+~NetPress.Documents.DocumentEntry<T>.<Clone>$() -> NetPress.Documents.DocumentEntry<T>!
+~NetPress.Documents.DocumentEntry<T>.Equals(NetPress.Documents.DocumentEntry<T>? other) -> bool
+~static NetPress.Documents.DocumentEntry<T>.operator !=(NetPress.Documents.DocumentEntry<T>? left, NetPress.Documents.DocumentEntry<T>? right) -> bool
+~static NetPress.Documents.DocumentEntry<T>.operator ==(NetPress.Documents.DocumentEntry<T>? left, NetPress.Documents.DocumentEntry<T>? right) -> bool

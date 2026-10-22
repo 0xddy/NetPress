@@ -1,7 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Routing;
 using NetPress.Samples.Events.Contracts;
+using NetPress.Samples.Events.Data;
 
 namespace NetPress.Samples.Events;
 
@@ -41,5 +43,38 @@ internal sealed class EventCalendar(IServiceProvider services) : IEventCalendar
         var page = await store.QueryAsync(query, cancellationToken);
         var router = services.GetRequiredService<IPermalinkRouter>();
         return [.. page.Items.Select(c => new EventSummary(c.Id, c.Title, router.PermalinkFor(c) ?? "#", UpcomingEvents.Time(c.Fields, EventsPlugin.StartsAtField) ?? c.UpdatedAt))];
+    }
+
+    /// <inheritdoc />
+    public async Task<int> RegisterAsync(string eventSlug, string name, string email, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventSlug);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+
+        // 报名存在插件自己的表里（EventsDbContext），不走内容存储
+        var db = services.GetRequiredService<EventsDbContext>();
+        var slug = eventSlug.Trim();
+        var address = email.Trim().ToLowerInvariant();
+
+        // (活动, 邮箱) 上有唯一索引：重复报名不新增，只更新姓名
+        var existing = await db.Registrations.FirstOrDefaultAsync(r => r.EventSlug == slug && r.Email == address, cancellationToken);
+        if (existing is null)
+        {
+            db.Registrations.Add(new EventRegistration
+            {
+                EventSlug = slug,
+                Name = name.Trim(),
+                Email = address,
+                RegisteredAt = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime,
+            });
+        }
+        else
+        {
+            existing.Name = name.Trim();
+        }
+
+        _ = await db.SaveChangesAsync(cancellationToken);
+        return await db.Registrations.CountAsync(r => r.EventSlug == slug, cancellationToken);
     }
 }

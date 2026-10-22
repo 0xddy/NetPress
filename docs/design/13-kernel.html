@@ -42,7 +42,7 @@
     public void Exit();
 }</code></pre>
 <p>核心注册表（内容类型等）由各子系统的 <code>IShellRegistryContributor</code> 在第 6 步之前加进 <code>RegistrySet</code>，实现 <code>IPluginScopedRegistry</code> 的注册表经 <code>IShellBuilder</code> 取用时自动换成「记到当前插件名下」的视图；请求管线由各子系统的 <code>IShellPipelineContributor</code> 按顺序组装，前端控制器是 <code>int.MaxValue</code> 的兜底。</p>
-<p>实现（阶段 2 第 2 周）与上面流程图的两处差别：<strong>容器在第 8 步「冻结」时才真正构建</strong>——第 4 步只收集服务描述，这样冻结后的钩子表和插件开放的注册表都能作为普通服务注册进容器、运行期直接注入；<strong><code>Shell.PluginsConfigured</code> 与 <code>Shell.Ready</code> 都在冻结之后依次触发</strong>——钩子表冻结前无法调度，而 NetPress 没有 <code>init</code>，钩子里本来就不能再注册，先后对功能没有影响。</p>
+<p>实现（阶段 2 第 2 周）与上面流程图的两处差别：<strong>容器在第 8 步「冻结」时才真正构建</strong>——第 4 步只收集服务描述，这样冻结后的钩子表和插件开放的注册表都能作为普通服务注册进容器、运行期直接注入；<strong>迁移（第 5 步）实际在冻结之后执行</strong>——插件的 <code>DbContext</code> 要从建好的容器里解析，所以「执行迁移」排在第 8 步之后、派生结构之前（阶段 5 第 4 周，构建步骤 <code>Migrate</code>）；<strong><code>Shell.PluginsConfigured</code> 与 <code>Shell.Ready</code> 都在冻结之后依次触发</strong>——钩子表冻结前无法调度，而 NetPress 没有 <code>init</code>，钩子里本来就不能再注册，先后对功能没有影响。</p>
 
 <h2>Shell 构建流程</h2>
 <p>相当于 WordPress 的 <code>wp-settings.php</code>，但只在<strong>启动时</strong>和<strong>插件 / 主题变更时</strong>执行，不是每个请求。右侧是本阶段结束时触发的生命周期钩子。</p>

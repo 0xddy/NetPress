@@ -14,6 +14,49 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 5 第 4 周：生命周期回调、插件迁移、文档存储</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 5 第五条与 <a href="../design/15-plugins.html">15</a> 的「生命周期」「数据与迁移」。调研确认：四个回调里内核只在切换时调 <code>OnActivatedAsync / OnDeactivatingAsync</code>，首次引导（旧 Shell 为空）一个都不调、<code>IsFirstActivation</code> 从没置过真；<code>PluginDbContext</code> 是空壳；文档存储与分布式锁没有。按 <a href="33-collaboration.html">33</a>：主管做激活状态表与生命周期重写、迁移步与分布式锁、文档存储、卸载回调与删数据、依赖者查询；示例插件、核心测试、命令行与 API 分别交三个执行者（Opus），主管验收。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（15 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>首次启用收到带「首次」标记的 <code>OnActivatedAsync</code>；停用、再启用、升级各有回调；重启不回调</td><td>通过</td><td><code>PluginLifecycleTests</code> 7 个：首次启用回调带首次标记并写下状态、带着状态重启时不再回调、停用回调在旧 Shell 里再启用不算首次、状态里的版本更旧时走升级回调、宿主没在跑的时候被拿掉的插件只改记录、回调抛异常不影响切换只记日志、状态存储读不出来时整个跳过并告警；<code>SampleTests.活动插件的自建表报名与生命周期回调</code> 的日志里有「首次启用」；宿主冒烟：空数据目录首次启动，8 个内置模块各收到一次带首次标记的启用回调（日志事件 240）</td></tr>
+  <tr><td>插件迁移在构建流程里执行、拿分布式锁、失败即构建失败</td><td>通过</td><td><code>PluginMigrationStepTests</code> 4 个：登记的迁移在就绪之前依次执行（作用域能解析 <code>ShellDescriptor</code>）、迁移失败时构建失败并指出插件（步骤 <code>Migrate</code>）、启动时迁移失败退回安全模式、分布式锁被占着时构建等到放锁；<code>SqliteTests / PostgreSqlTests.插件自建表的迁移与读写</code>：Events 的一套迁移在两种库上都建出表、没有待执行迁移、自增主键与唯一索引行为一致（PostgreSQL 走 Testcontainers）</td></tr>
+  <tr><td><code>IDocumentStore&lt;T&gt;</code>：按集合与键存取、索引字段过滤、分页</td><td>通过</td><td><code>DocumentStoreTests</code> 7 个：往返 / 覆盖 / 删除 / 计数、按声明的索引字段过滤（未声明的报错、第 4 个索引抛）、分页与排序及每页上限 200、两个插件各自隔离与长度上限、插件状态存储往返与卸载删数据、自建表的前缀与迁移历史表名、中立列类型按提供者选；<code>SampleTests.最小示例用文档存储记一条问候</code></td></tr>
+  <tr><td>卸载时 <code>OnUninstallingAsync(deleteData)</code>，选删数据则文档、设置、状态一起删</td><td>通过</td><td><code>PluginInstallerTests</code> 3 个：Roslyn 现编一个带卸载回调的入口类按已安装包摆好，<code>UninstallAsync(…, deleteData: true)</code> 时回调收到 <code>deleteData</code> 与 <code>context.DeleteData</code>、<code>IPluginDataEraser</code> 收到插件 ID；不删数据时回调照调但不清数据；回调抛异常照样删包只记日志。<code>CliTests.卸载插件包时删除数据</code>（不带开关文档还在，<code>--delete-data</code> 后归零）、<code>PluginInstallApiTests</code> 的 <code>DELETE …/package?deleteData=true</code> 只删该插件的文档</td></tr>
+  <tr><td>停用时提示有插件依赖它，可一并停用</td><td>通过</td><td><code>PluginDependentsTests</code> 3 个（间接依赖者也算且直接依赖者在前、可选依赖不算、没启用的不算）；<code>CliTests.停用被依赖的插件要带一并停用</code>（两份改过 ID 的清单：<code>disable</code> 被依赖者退出码 1 且错误含依赖者，<code>--with-dependents</code> 两个都停用）；<code>PluginInstallApiTests.停用被依赖的插件与删包时删数据</code>（列表里的 <code>dependents</code>、409 带 <code>dependents</code>、<code>withDependents=true</code> 200）</td></tr>
+  <tr><td><code>PluginDbContext</code>：表名加前缀、迁移历史表独立、一套迁移跑两种数据库</td><td>通过</td><td><code>samples/Events</code> 的 <code>EventsDbContext</code>：表 <code>netpress_samples_events_registrations</code>、历史表 <code>__efmigrations_netpress_samples_events</code>（<code>SampleTests</code> 查 <code>sqlite_master</code> 确认）；<code>DocumentStoreTests.插件自建表的前缀与迁移历史表名</code>；两种库的集成测试见上</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK（主管）</td><td><code>PluginLifecycleContext</code> 加 <code>PreviousVersion</code>、<code>DeleteData</code>；<code>NetPress.Documents</code>：<code>IDocumentStore&lt;T&gt;</code>、<code>DocumentQuery</code>、<code>DocumentIndexes&lt;T&gt;</code>（最多 3 个）、<code>IDocumentStoreFactory</code>、<code>AddDocumentStore&lt;T&gt;</code>；<code>NetPress.Plugins</code>：<code>IPluginMigrator</code>、<code>IDistributedLock</code>；<code>NetPress.Sdk.Data</code>：<code>PluginDbContext</code>（前缀、迁移历史表名、<code>OnModelCreating</code> 加前缀）、<code>IPluginDatabase</code>、<code>AddPluginDbContext&lt;TContext&gt;</code>、<code>PluginColumnTypes</code>。新成员都进了 <code>PublicAPI.Unshipped.txt</code></td></tr>
+  <tr><td>内核与数据（主管）</td><td><code>PluginState / IPluginStateStore</code>（内存与 EF 两种）、<code>InProcessLock</code>、<code>IPluginDataEraser</code>；<code>ShellHost.RunLifecycleAsync</code> 重写（以持久化状态为准，见 15 的实现状态）；<code>ShellBuilder</code> 冻结之后的 <code>Migrate</code> 步；<code>PluginInstaller.UninstallAsync(…, deleteData)</code> 临时加载入口类调卸载回调；<code>PluginDependents.Of</code>；<code>IDatabaseProvider</code> 加插件版 <code>Configure</code>（迁移历史表、迁移程序集）与 <code>CreateLock</code>（PostgreSQL 咨询锁 <code>pg_advisory_lock(hashtext(name))</code>）；实体 <code>plugin_states</code>、<code>plugin_documents</code>（唯一索引 <code>(plugin_id, collection, key)</code> 与三个索引列）与迁移 <code>PluginStatesDocuments</code>；<code>DocumentStore&lt;T&gt;</code>（EF）</td></tr>
+  <tr><td>示例插件（执行者 · Opus）</td><td>Events：<code>Data/EventsDbContext.cs</code>（<code>EventRegistration</code>：slug、姓名、邮箱、时间、JSON 附加信息，<code>(slug, email)</code> 唯一）与一套中立迁移（JSON / 时间戳列用 <code>migrationBuilder.Json() / Timestamp()</code>）；<code>AddPluginDbContext&lt;EventsDbContext&gt;</code>；契约 <code>IEventCalendar.RegisterAsync</code> 与 <code>POST /api/netpress.samples.events/v1/events/{slug}/register</code>（重复报名幂等）；三个回调：首次 / 再次启用与升级各记日志，卸载选删数据时用 <code>CreatePluginDbContextOptions</code> 开自己的上下文删表与历史表。HelloHooks：<code>AddDocumentStore&lt;Greeting&gt;</code>（索引 <code>name</code>）记问候。打包确认 Events 包里没有 EF 与 <code>NetPress.Sdk.Data</code>。执行者撞上三件事报回主管（见下表「一套迁移的三处坑」）；迁移用临时启动项目生成（插件项目当不了 <code>dotnet ef</code> 的启动项目），配方记在迁移文件的注释里</td></tr>
+  <tr><td>核心测试（执行者 · Opus）</td><td>上表的 <code>PluginLifecycleTests</code> 7、<code>PluginMigrationStepTests</code> 4、<code>PluginDependentsTests</code> 3、<code>PluginInstallerTests</code> 新增 3、<code>DocumentStoreTests</code> 7（测试项目第一个源生成的 <code>JsonSerializerContext</code>）；<code>PrivateDependencyTests</code> 的 Roslyn 编译辅助改 internal 复用。执行者发现两处：<code>PluginColumnTypes.Json(null)</code> 在扩展方法与按提供者名的重载间二义（主管把后者改名 <code>JsonFor / TextFor / TimestampFor</code>）；停用期间换了版本再启用只收到启用回调（主管改成先 <code>OnUpgradedAsync</code> 再 <code>OnActivatedAsync</code>）</td></tr>
+  <tr><td>命令行与 API（执行者 · Opus）</td><td><code>plugin disable</code> 的依赖提示与 <code>--with-dependents</code>；<code>plugin uninstall --delete-data</code>；API <code>disable</code> 的 409 + <code>dependents</code> 与 <code>withDependents=true</code>、<code>DELETE …/package?deleteData=true</code>、插件列表每项带 <code>dependents</code>；<code>CliTests</code> 2 个、<code>PluginInstallApiTests</code> 1 个，既有的 <code>安装创建内容启停插件切换主题</code> 改成断言新的前置提示。执行者发现命令行里没有当前 Shell、卸载回调会被跳过——主管给 <code>CliRuntime</code> 加 <code>EnsureShellAsync</code>，卸载前先按站点描述建 Shell</td></tr>
+  <tr><td>测试</td><td>新增 31 个：内核 17（生命周期 7、迁移步 4、依赖者 3、卸载回调 3）、内容 10（文档存储 7、示例 2、API 1）、命令行 2、集成 2（SQLite 与 PostgreSQL 各一）。Debug 与 Release 各 438 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>回调以持久化状态为准</td><td>之前按「新旧 Shell 的差集」回调，首次引导没有旧 Shell 就全跳过，重启也分不清「第一次」和「又一次」。现在 <code>plugin_states</code> 记每个插件的版本与启用标记：没记录 → 首次启用，记录为停用 → 再次启用，版本变了 → 升级，记录为启用但新 Shell 里没有且没旧 Shell（宿主没在跑的时候被拿掉）→ 只改记录。回调在 Shell 切换之后、用新 Shell 的作用域；状态表不存在（没装站点）就跳过并记警告，装好后的下一次构建再回调</td></tr>
+  <tr><td>迁移步的位置</td><td>13 的流程图把迁移排在第 5 步（组装容器之后、插件配置之前），但容器在第 8 步冻结时才真正构建，插件的 <code>DbContext</code> 要从容器里解析；所以迁移实际排在冻结之后、<code>Ready</code> 之前。迁移失败容器释放、构建失败在 <code>Migrate</code> 步；锁名固定 <code>netpress:migrations</code>，多实例下只有拿到咨询锁的节点跑</td></tr>
+  <tr><td>插件 DbContext 与可回收性</td><td>D6 原型里 <code>UseInternalServiceProvider(Shell 容器)</code> 与 <code>EnableServiceProviderCaching(false)</code> 都能让插件卸掉；这周先用后者（配置最少，每个上下文实例重建一次 EF 内部容器），把 EF 提供者注册进 Shell 容器的那条路留到性能需要时再走</td></tr>
+  <tr><td>卸载回调的执行方式</td><td>卸载的前提是已停用，插件不在当前 Shell 里；为了还能调 <code>OnUninstallingAsync</code>，安装器用 <code>PluginLoader</code> 临时加载入口类（不 <code>ConfigureServices</code>、不进 Shell），给它当前 Shell 的作用域，调完就释放。回调失败不阻止删包</td></tr>
+  <tr><td>文档存储的索引</td><td>固定三个 <code>index1..3</code> 字符串列、各一条复合索引，插件注册时声明字段名与取值函数，保存时算好写入；查询只允许按声明过的字段等值或前缀匹配。不做任意 JSON 路径查询——要那种就用自建表</td></tr>
+  <tr><td>一套迁移的三处坑</td><td>示例执行者在 PostgreSQL 上撞到、主管收进核心：（1）模型里的 JSON 列类型随提供者变，快照只能记一种，EF 10 的 <code>PendingModelChangesWarning</code> 会让 <code>MigrateAsync</code> 直接抛——<code>PluginDatabase.Configure</code> 统一忽略这条告警；（2）<code>CreateTable</code> 写不出自增主键（<code>Sqlite:Autoincrement</code> 注解 Npgsql 不认）——<code>migrationBuilder.AddIdentity(表, 列)</code> 在 PostgreSQL 补 <code>ADD GENERATED BY DEFAULT AS IDENTITY</code>，SQLite 的整数主键天然自增；（3）核心的 snake_case 约定是 <code>NetPress.Data</code> 内部的，插件表的列名默认 PascalCase——<code>PluginDbContext</code> 自带 <code>UseSnakeCaseNames</code>（显式起过名的不动），<code>ApplyTablePrefix</code> 并成 <code>ApplyConventions</code></td></tr>
+  <tr><td>这周没做的</td><td>插件迁移的设计时生成：插件项目引用 SDK 是 <code>Private=false</code>，当不了 <code>dotnet ef</code> 的启动项目，这周用临时启动项目生成；<code>eng/</code> 脚本或模板里的设计时项目随模板那周补。升级与回滚的包切换（<code>OnUpgradedAsync</code> 已经会在版本变化时调，随第 5 周的自动更新一起做切换）；设置快照与文档存储的缓存；插件迁移的「测试工具双库各跑一遍」只在示例的测试里做了，没有通用的 <code>NetPress.Testing</code> 入口</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 5 第 5 周（收尾）：熔断与自动暂停、诊断页数据、多实例同步（包与站点描述的广播）、更新检查、自动更新与回滚（含 <code>OnUpgradedAsync</code> 的包切换）、不可变部署。</li>
+  <li>之后：阶段 6「管理后台」——碰到后台界面前停下来等界面设计方案。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 5 第 3 周：加载隔离、导出程序集、插件间依赖</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 5 第四条。调研发现加载隔离的三条解析规则与 <code>exports</code> 的运行期解析在阶段 2 就有了，缺的是清单校验、构建 SDK 的 <code>PluginReference</code>、示例契约与验收测试。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交地图，主管做清单校验、加载器与安装器的补齐、构建 SDK 的 <code>PluginReference</code> 与包 ID 规则，示例契约与导出测试、私有依赖共存测试、模板端到端分别交三个执行者（Opus），主管验收。</p>
 

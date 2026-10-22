@@ -97,10 +97,12 @@ internal static class PluginInstallCommands
     {
         var id = new Argument<string>("id") { Description = "插件 ID" };
         var version = new Option<string?>("--version") { Description = "只删这个版本；缺省删全部版本" };
+        var deleteData = new Option<bool>("--delete-data") { Description = "同时删除插件的文档存储、设置与激活状态（插件自己的表由它的卸载回调删）" };
 
         var command = new Command("uninstall", "删除已安装的插件包（已启用的要先停用）");
         command.Arguments.Add(id);
         command.Options.Add(version);
+        command.Options.Add(deleteData);
         command.SetAction(async (parse, cancellationToken) =>
         {
             var pluginId = parse.GetValue(id)!;
@@ -113,7 +115,9 @@ internal static class PluginInstallCommands
 
             await using var runtime = context.CreateRuntime(parse);
             var installer = runtime.Services.GetRequiredService<IPluginInstaller>();
-            var result = await installer.UninstallAsync(pluginId, wanted, cancellationToken);
+            var erase = parse.GetValue(deleteData);
+            await runtime.EnsureShellAsync(cancellationToken);   // 卸载回调要在当前 Shell 的作用域里跑；建不起来就只删包与数据
+            var result = await installer.UninstallAsync(pluginId, wanted, erase, cancellationToken);
             if (!result.Succeeded)
             {
                 var message = result.Message ?? $"没有删除 {pluginId}";
@@ -126,7 +130,7 @@ internal static class PluginInstallCommands
                 return CliApp.Failed;
             }
 
-            await runtime.Output.WriteLineAsync($"已删除插件包 {pluginId} {wanted?.ToNormalizedString() ?? "的全部版本"}。");
+            await runtime.Output.WriteLineAsync($"已删除插件包 {pluginId} {wanted?.ToNormalizedString() ?? "的全部版本"}{(erase ? "，数据已删除" : "")}。");
             return CliApp.Ok;
         });
         return command;

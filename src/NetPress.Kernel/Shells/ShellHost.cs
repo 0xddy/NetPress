@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Plugins;
 using NetPress.Shells;
+using NuGet.Versioning;
 
 namespace NetPress.Kernel.Shells;
 
@@ -73,6 +74,7 @@ public sealed class ShellHost : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _reload = new(1, 1);
     private readonly List<WeakReference> _retired = [];
+    private readonly IPluginStateStore _states;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<ShellContext>>> _previews = new(StringComparer.Ordinal);
     private ShellContext? _current;
     private int _disposed;
@@ -84,9 +86,11 @@ public sealed class ShellHost : IAsyncDisposable
     /// <param name="options">选项。</param>
     /// <param name="logger">日志。</param>
     /// <param name="timeProvider">时钟。</param>
-    public ShellHost(IShellContextBuilder builder, IPluginCatalog catalog, PluginLoader loader, IOptions<ShellOptions> options, ILogger<ShellHost> logger, TimeProvider timeProvider)
+    /// <param name="states">插件激活状态存储；空为内存实现（测试）。</param>
+    public ShellHost(IShellContextBuilder builder, IPluginCatalog catalog, PluginLoader loader, IOptions<ShellOptions> options, ILogger<ShellHost> logger, TimeProvider timeProvider, IPluginStateStore? states = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        _states = states ?? new MemoryPluginStateStore();
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(loader);
         ArgumentNullException.ThrowIfNull(options);
@@ -343,41 +347,106 @@ public sealed class ShellHost : IAsyncDisposable
         }
     }
 
-    /// <summary>新启用的插件收到 <see cref="Plugin.OnActivatedAsync"/>，被停用的收到 <see cref="Plugin.OnDeactivatingAsync"/>（在旧 Shell 的作用域里）。回调失败只记日志。</summary>
+    /// <summary>
+    /// 生命周期回调，以持久化的激活状态为准（跨重启）：没记录过或记录为停用的插件收到 <see cref="Plugin.OnActivatedAsync"/>（从没启用过的带「首次」标记）；
+    /// 记录的版本与现在不同的收到 <see cref="Plugin.OnUpgradedAsync"/>；从新 Shell 里消失的收到 <see cref="Plugin.OnDeactivatingAsync"/>（在旧 Shell 的作用域里）。
+    /// 停用期间换了版本再启用的先收到升级回调再收到启用回调。重启（旧 Shell 为空）时已记录为启用且版本相同的不再回调。回调失败只记日志。
+    /// </summary>
     private async Task RunLifecycleAsync(ShellContext? old, ShellContext current, CancellationToken cancellationToken)
     {
-        if (old is null)
+        IReadOnlyDictionary<string, PluginState> states;
+        try
         {
+            states = await _states.LoadAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ShellLog.LifecycleStateUnavailable(_logger, ex);   // 没装站点、表还没建：这次不回调，下次重建再说
             return;
         }
 
-        var before = old.Plugins.Select(static p => p.Context.Id).ToHashSet(StringComparer.Ordinal);
-        var after = current.Plugins.Select(static p => p.Context.Id).ToHashSet(StringComparer.Ordinal);
+        var now = _time.GetUtcNow();
+        var currentIds = current.Plugins.Select(static p => p.Context.Id).ToHashSet(StringComparer.Ordinal);
+        var oldIds = old?.Plugins.Select(static p => p.Context.Id).ToHashSet(StringComparer.Ordinal);
 
-        foreach (var plugin in current.Plugins.Where(p => !before.Contains(p.Context.Id)))
+        foreach (var plugin in current.Plugins)
         {
-            await using var scope = current.CreateScope();
-            try
+            var id = plugin.Context.Id;
+            var version = plugin.Context.Version;
+            states.TryGetValue(id, out var state);
+            var wasActive = oldIds is not null ? oldIds.Contains(id) : state?.IsActive == true;
+            if (!wasActive)
             {
-                await plugin.Instance.OnActivatedAsync(new PluginLifecycleContext { Plugin = plugin.Context, Services = scope.ServiceProvider, CancellationToken = cancellationToken });
+                var first = state is null;
+                if (state is not null && state.Version != version)
+                {
+                    // 停用期间换了版本：先给它升级的机会（跑升级逻辑），再当作再次启用
+                    var upgradedFrom = state.Version;
+                    await InvokeAsync(current, plugin, "OnUpgradedAsync", context => plugin.Instance.OnUpgradedAsync(context, upgradedFrom, version), cancellationToken, previousVersion: upgradedFrom);
+                    ShellLog.PluginUpgraded(_logger, id, upgradedFrom, version);
+                }
+
+                await InvokeAsync(current, plugin, "OnActivatedAsync", plugin.Instance.OnActivatedAsync, cancellationToken, isFirst: first);
+                ShellLog.PluginActivated(_logger, id, version, first);
+                await SaveStateAsync(new PluginState(id, version, state?.FirstActivatedAt ?? now, now, true), cancellationToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            else if (state is not null && state.Version != version)
             {
-                ShellLog.LifecycleCallbackFailed(_logger, "OnActivatedAsync", plugin.Context.Id, ex);
+                var from = state.Version;
+                await InvokeAsync(current, plugin, "OnUpgradedAsync", context => plugin.Instance.OnUpgradedAsync(context, from, version), cancellationToken, previousVersion: from);
+                ShellLog.PluginUpgraded(_logger, id, from, version);
+                await SaveStateAsync(state with { Version = version, ActivatedAt = now, IsActive = true }, cancellationToken);
+            }
+            else if (state is null || !state.IsActive)
+            {
+                // 旧 Shell 里已经启用但没有记录（这个版本之前的站点）：补记录，不回调
+                await SaveStateAsync(new PluginState(id, version, state?.FirstActivatedAt ?? now, now, true), cancellationToken);
             }
         }
 
-        foreach (var plugin in old.Plugins.Where(p => !after.Contains(p.Context.Id)))
+        if (old is not null)
         {
-            await using var scope = old.CreateScope();
-            try
+            foreach (var plugin in old.Plugins.Where(p => !currentIds.Contains(p.Context.Id)))
             {
-                await plugin.Instance.OnDeactivatingAsync(new PluginLifecycleContext { Plugin = plugin.Context, Services = scope.ServiceProvider, CancellationToken = cancellationToken });
+                await InvokeAsync(old, plugin, "OnDeactivatingAsync", plugin.Instance.OnDeactivatingAsync, cancellationToken);
+                ShellLog.PluginDeactivated(_logger, plugin.Context.Id);
+                if (states.TryGetValue(plugin.Context.Id, out var state))
+                {
+                    await SaveStateAsync(state with { IsActive = false }, cancellationToken);
+                }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        }
+        else
+        {
+            foreach (var state in states.Values.Where(s => s.IsActive && !currentIds.Contains(s.Id)))
             {
-                ShellLog.LifecycleCallbackFailed(_logger, "OnDeactivatingAsync", plugin.Context.Id, ex);
+                await SaveStateAsync(state with { IsActive = false }, cancellationToken);   // 宿主没在跑的时候被拿掉了：没有实例可回调，只改记录
             }
+        }
+    }
+
+    private async Task InvokeAsync(ShellContext shell, ShellPlugin plugin, string callback, Func<PluginLifecycleContext, Task> invoke, CancellationToken cancellationToken, bool isFirst = false, SemanticVersion? previousVersion = null)
+    {
+        await using var scope = shell.CreateScope();
+        try
+        {
+            await invoke(new PluginLifecycleContext { Plugin = plugin.Context, Services = scope.ServiceProvider, IsFirstActivation = isFirst, PreviousVersion = previousVersion, CancellationToken = cancellationToken });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            ShellLog.LifecycleCallbackFailed(_logger, callback, plugin.Context.Id, ex);
+        }
+    }
+
+    private async Task SaveStateAsync(PluginState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _states.SaveAsync(state, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ShellLog.LifecycleStateUnavailable(_logger, ex);
         }
     }
 

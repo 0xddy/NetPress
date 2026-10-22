@@ -33,9 +33,11 @@ public static class AdminEndpoints
         plugins.MapGet("/search", SearchPackagesAsync).WithName("SearchPluginPackages").WithSummary("在配置的插件源里搜索包：q、take");
         plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery();
         plugins.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallPluginPackageFromSource").WithSummary("从插件源安装（id、version、source、sha256、force、enable、audit）");
-        plugins.MapDelete("/{id}/package", UninstallPackageAsync).WithName("UninstallPluginPackage").WithSummary("删除已安装的包（version 指定版本，省略为全部版本）；已启用的先停用");
-        plugins.MapPost("/{id}/enable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: true, catalog, shells, store, context, ct)).WithName("EnablePlugin");
-        plugins.MapPost("/{id}/disable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: false, catalog, shells, store, context, ct)).WithName("DisablePlugin");
+        plugins.MapDelete("/{id}/package", UninstallPackageAsync).WithName("UninstallPluginPackage").WithSummary("删除已安装的包（version 指定版本，省略为全部版本）；已启用的先停用。deleteData=true 时先让插件自己收拾（卸载回调删自己的表），再删它的文档存储、设置与激活状态");
+        plugins.MapPost("/{id}/enable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: true, catalog, shells, store, context, withDependents: false, ct)).WithName("EnablePlugin");
+        plugins.MapPost("/{id}/disable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: false, catalog, shells, store, context, Flag(http, "withDependents"), ct))
+            .WithName("DisablePlugin")
+            .WithSummary("停用插件（重建 Shell，不重启进程）：还有已启用的插件必需地依赖它时 409，detail 里列出它们、extensions.dependents 是 ID 数组；withDependents=true 则把它们一并停用");
 
         var themes = api.MapGroup("/admin/themes").WithTags("管理 · 主题").RequireCapability(Capabilities.SiteThemes);
         themes.MapGet("/", ListThemes).WithName("ListThemes");
@@ -72,12 +74,19 @@ public static class AdminEndpoints
         var enabled = context.Descriptor.Plugins.Select(static p => p.Id).ToHashSet(StringComparer.Ordinal);
         var list = catalog.Plugins
             .OrderBy(static p => p.Id, StringComparer.Ordinal)
-            .Select(p => new PluginResponse(p.Id, p.Manifest.Name, p.Version.ToString(), p.Manifest.Description, p.Origin.ToString().ToLowerInvariant(), enabled.Contains(p.Id)))
+            .Select(p => new PluginResponse(
+                p.Id,
+                p.Manifest.Name,
+                p.Version.ToString(),
+                p.Manifest.Description,
+                p.Origin.ToString().ToLowerInvariant(),
+                enabled.Contains(p.Id),
+                enabled.Contains(p.Id) ? [.. PluginDependents.Of(catalog, context.Descriptor, p.Id)] : []))
             .ToList();
         return Results.Ok(new PluginsResponse(context.Descriptor.Version, list, [.. catalog.Problems.Select(static p => new PluginProblemResponse(p.Path, p.Message))]));
     }
 
-    private static async Task<IResult> TogglePluginAsync(string id, bool enable, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken cancellationToken)
+    private static async Task<IResult> TogglePluginAsync(string id, bool enable, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, bool withDependents, CancellationToken cancellationToken)
     {
         await catalog.RefreshAsync(cancellationToken);
         var descriptor = context.Descriptor;
@@ -105,11 +114,26 @@ public static class AdminEndpoints
                 return Results.Ok(Describe(descriptor));
             }
 
-            plugins.RemoveAt(index);
+            // 依赖它的已启用插件：不一并停用的话，下次构建会在 Resolve 步失败，所以默认拒绝
+            var dependents = PluginDependents.Of(catalog, descriptor, id);
+            if (dependents.Count > 0 && !withDependents)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "冲突",
+                    detail: $"停用 {id} 会让依赖它的插件启动失败：{string.Join("、", dependents)}；加 withDependents=true 一并停用",
+                    extensions: new Dictionary<string, object?> { ["dependents"] = dependents.ToArray() });
+            }
+
+            _ = plugins.RemoveAll(p => p.Id == id || dependents.Contains(p.Id, StringComparer.Ordinal));
         }
 
         return await ApplyAsync(descriptor with { Version = descriptor.Version + 1, Plugins = plugins }, shells, store, cancellationToken);
     }
+
+    /// <summary>查询串里的开关：<c>?name=true</c>（大小写不限）为真。</summary>
+    private static bool Flag(HttpContext http, string name) =>
+        string.Equals(ContentEndpoints.Value(http.Request.Query[name]), "true", StringComparison.OrdinalIgnoreCase);
 
     private static IResult ListInstalledPackages(IPluginInstaller installer) =>
         Results.Ok(installer.Installed().Select(static p => new InstalledPluginResponse(p.Id, p.Version, p.Sha256, p.InstalledAt, p.Source, p.Signer, p.Fingerprint)).ToArray());
@@ -192,7 +216,7 @@ public static class AdminEndpoints
             return Problems.BadRequest($"version 不是合法的语义版本：{raw}");
         }
 
-        var result = await installer.UninstallAsync(id, version, cancellationToken);
+        var result = await installer.UninstallAsync(id, version, Flag(http, "deleteData"), cancellationToken);
         if (result.Succeeded)
         {
             return Results.NoContent();
@@ -233,7 +257,7 @@ public static class AdminEndpoints
             return Results.Ok(response);
         }
 
-        var toggled = await TogglePluginAsync(result.Id!, enable: true, catalog, shells, store, context, cancellationToken);
+        var toggled = await TogglePluginAsync(result.Id!, enable: true, catalog, shells, store, context, withDependents: false, cancellationToken);
         if (toggled is IValueHttpResult<DescriptorResponse> { Value: { } descriptor })
         {
             return Results.Ok(response with { Descriptor = descriptor });

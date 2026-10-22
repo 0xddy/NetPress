@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Data;
+using NetPress.Data.Entities;
 using NetPress.Data.Sqlite;
 
 namespace NetPress.Cli.Tests;
@@ -40,7 +42,7 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题", "--admin-user", "admin", "--admin-email", "admin@cli.test", "--admin-password", "admin-pass-1");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 9 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 10 个迁移", install.Output, StringComparison.Ordinal);
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
@@ -170,10 +172,12 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, disable.ExitCode);
         Assert.Contains("已停用 netpress.seo；描述版本 2，主题 aurora，插件 7 个", disable.Output, StringComparison.Ordinal);
 
+        // 评论模块依赖文章模块：停用前就拦下来（不加 --with-dependents 连候选 Shell 都不构建），描述不动
         var dependency = await RunAsync("plugin", "disable", "netpress.posts");
         Assert.Equal(1, dependency.ExitCode);
-        Assert.Contains("插件 netpress.comments", dependency.Error, StringComparison.Ordinal);
-        Assert.Contains("站点描述未改动", dependency.Error, StringComparison.Ordinal);
+        Assert.Contains("停用 netpress.posts 会让依赖它的插件启动失败：netpress.comments", dependency.Error, StringComparison.Ordinal);
+        Assert.Contains("加 --with-dependents 一并停用", dependency.Error, StringComparison.Ordinal);
+        Assert.Contains("描述版本 2，主题 aurora，插件 7 个", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
 
         var unknown = await RunAsync("plugin", "enable", "acme.missing");
         Assert.Equal(1, unknown.ExitCode);
@@ -312,13 +316,80 @@ public sealed class CliTests : IDisposable
         Assert.Contains($"已停用 {SampleId}", (await RunAsync("plugin", "disable", SampleId)).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("plugin", "uninstall", SampleId, "--version", "坏版本")).ExitCode);
 
-        // 删指定版本；不带 --version 删全部版本的路径见 PluginInstaller.UninstallAsync 的已知问题（FirstOrDefault 在值类型上恒真）
+        // 删指定版本（不带 --version 删全部版本的路径在「卸载插件包时删除数据」里）
         var uninstall = await RunAsync("plugin", "uninstall", SampleId, "--version", version);
         Assert.Equal(0, uninstall.ExitCode);
         Assert.Contains($"已删除插件包 {SampleId} {version}", uninstall.Output, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "卸载后目录仍在");
         Assert.Contains("已安装的插件包 0 个", (await RunAsync("plugin", "installed")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("plugin", "uninstall", SampleId, "--version", version)).ExitCode);
+    }
+
+    [Fact]
+    public async Task 卸载插件包时删除数据()
+    {
+        Assert.Equal(0, (await RunAsync("install", "--name", "删数据站")).ExitCode);
+        var (nupkg, version) = await PackSampleAsync(Path.Combine(_dataDirectory, "packages"));
+        Assert.Equal(0, (await RunAsync("plugin", "install", nupkg)).ExitCode);
+
+        // 插件名下的一份文档（卸载回调删插件自己的表，文档存储、设置与激活状态由核心删）
+        await using (var services = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), ConnectionString).BuildServiceProvider())
+        {
+            await using var scope = services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            db.Documents.Add(new DocumentRecord { PluginId = SampleId, Collection = "notes", Key = "k", Json = """{"a":1}""" });
+            _ = await db.SaveChangesAsync(Ct);
+        }
+
+        // 不带 --delete-data：包删了，数据留着
+        Assert.Equal(0, (await RunAsync("plugin", "install", nupkg)).ExitCode);
+        var kept = await RunAsync("plugin", "uninstall", SampleId, "--version", version);
+        Assert.Equal(0, kept.ExitCode);
+        Assert.DoesNotContain("数据已删除", kept.Output, StringComparison.Ordinal);
+        Assert.Equal(1, await CountDocumentsAsync());
+
+        // 带 --delete-data：输出里说明数据已删除，文档也真的没了
+        Assert.Equal(0, (await RunAsync("plugin", "install", nupkg)).ExitCode);
+        var erased = await RunAsync("plugin", "uninstall", SampleId, "--version", version, "--delete-data");
+        Assert.Equal(0, erased.ExitCode);
+        Assert.Contains($"已删除插件包 {SampleId} {version}，数据已删除", erased.Output, StringComparison.Ordinal);
+        Assert.Equal(0, await CountDocumentsAsync());
+    }
+
+    [Fact]
+    public async Task 停用被依赖的插件要带一并停用()
+    {
+        const string BaseId = "netpress.tests.dep-base";
+        const string DependentId = "netpress.tests.dep-user";
+        Assert.Equal(0, (await RunAsync("install", "--name", "依赖站")).ExitCode);
+        var packages = Path.Combine(_dataDirectory, "packages");
+        var (basePackage, version) = await PackVariantAsync(packages, BaseId, null);
+        var (dependentPackage, _) = await PackVariantAsync(packages, DependentId, BaseId);
+
+        // 依赖者的包要在被依赖者装好之后才通过审计（dependency-missing）
+        var tooEarly = await RunAsync("plugin", "install", dependentPackage);
+        Assert.Equal(1, tooEarly.ExitCode);
+        Assert.Contains("dependency-missing", tooEarly.Error, StringComparison.Ordinal);
+
+        Assert.Equal(0, (await RunAsync("plugin", "install", basePackage, "--enable")).ExitCode);
+        Assert.Equal(0, (await RunAsync("plugin", "install", dependentPackage, "--enable")).ExitCode);
+        var list = await RunAsync("plugin", "list");
+        Assert.Contains($"[启用] {BaseId} {version}", list.Output, StringComparison.Ordinal);
+        Assert.Contains($"[启用] {DependentId} {version}", list.Output, StringComparison.Ordinal);
+
+        // 只停被依赖者：拒绝，站点描述不动
+        var refused = await RunAsync("plugin", "disable", BaseId);
+        Assert.Equal(1, refused.ExitCode);
+        Assert.Contains($"停用 {BaseId} 会让依赖它的插件启动失败：{DependentId}；加 --with-dependents 一并停用", refused.Error, StringComparison.Ordinal);
+        Assert.Contains($"[启用] {BaseId} {version}", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
+
+        // 带 --with-dependents：两个都从描述里去掉，输出里列出一并停用的 ID
+        var disabled = await RunAsync("plugin", "disable", BaseId, "--with-dependents");
+        Assert.Equal(0, disabled.ExitCode);
+        Assert.Contains($"已停用 {BaseId}，一并停用 {DependentId}", disabled.Output, StringComparison.Ordinal);
+        var after = await RunAsync("plugin", "list");
+        Assert.Contains($"[停用] {BaseId} {version}", after.Output, StringComparison.Ordinal);
+        Assert.Contains($"[停用] {DependentId} {version}", after.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -407,11 +478,51 @@ public sealed class CliTests : IDisposable
 
     private string ConnectionString => $"Data Source={Path.Combine(_dataDirectory, "netpress.db")}";
 
-    private static async Task<(string Path, string Version)> PackSampleAsync(string directory)
+    /// <summary>示例插件的清单（构建时版本号会被改写，不能写死）。</summary>
+    private static async Task<string> ReadSampleManifestAsync()
     {
         var sample = SampleDirectory;
         Assert.True(File.Exists(Path.Combine(sample, "plugin.json")), $"示例插件尚未编译：{sample}");
-        var manifest = await File.ReadAllTextAsync(Path.Combine(sample, "plugin.json"), Ct);
+        return await File.ReadAllTextAsync(Path.Combine(sample, "plugin.json"), Ct);
+    }
+
+    /// <summary>用示例插件的程序集拼一个换了 ID（可带一条必需依赖）的包：依赖检查只看清单，不看代码。</summary>
+    /// <param name="directory">放包的目录。</param>
+    /// <param name="pluginId">清单里的插件 ID。</param>
+    /// <param name="dependsOn">必需依赖的插件 ID；<see langword="null"/> 为不依赖别人。</param>
+    /// <returns>包路径与版本。</returns>
+    private static async Task<(string Path, string Version)> PackVariantAsync(string directory, string pluginId, string? dependsOn)
+    {
+        var manifest = JsonNode.Parse(await ReadSampleManifestAsync())!.AsObject();
+        manifest["id"] = pluginId;
+        manifest["name"] = pluginId;
+        if (dependsOn is not null)
+        {
+            manifest["dependencies"] = new JsonObject { [dependsOn] = ">=0.1.0" };
+        }
+
+        var version = manifest["version"]!.GetValue<string>();
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"{pluginId}.{version}.nupkg");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            await WriteEntryAsync(zip, "plugin.json", manifest.ToJsonString());
+            zip.CreateEntryFromFile(Path.Combine(SampleDirectory, $"{SamplePackageId}.dll"), $"lib/net10.0/{SamplePackageId}.dll");
+        }
+
+        return (path, version);
+    }
+
+    private async Task<int> CountDocumentsAsync()
+    {
+        await using var services = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), ConnectionString).BuildServiceProvider();
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Documents.CountAsync(Ct);
+    }
+
+    private static async Task<(string Path, string Version)> PackSampleAsync(string directory)
+    {
+        var manifest = await ReadSampleManifestAsync();
         using var document = JsonDocument.Parse(manifest);
         var version = document.RootElement.GetProperty("version").GetString()!;
 
@@ -432,7 +543,7 @@ public sealed class CliTests : IDisposable
                   </metadata>
                 </package>
                 """);
-            zip.CreateEntryFromFile(Path.Combine(sample, $"{SamplePackageId}.dll"), $"lib/net10.0/{SamplePackageId}.dll");
+            zip.CreateEntryFromFile(Path.Combine(SampleDirectory, $"{SamplePackageId}.dll"), $"lib/net10.0/{SamplePackageId}.dll");
         }
 
         return (path, version);

@@ -18,6 +18,17 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(typeof(PostgreSqlDatabaseProvider).Assembly.GetName().Name));
     }
 
+    /// <inheritdoc />
+    public void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, System.Reflection.Assembly migrationsAssembly)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(migrationsAssembly);
+        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable(migrationsHistoryTable).MigrationsAssembly(migrationsAssembly));
+    }
+
+    /// <inheritdoc />
+    public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => new PostgresAdvisoryLock(connectionString);
+
     private sealed class PostgreSqlFeatures : IDatabaseFeatures
     {
         public bool SupportsJsonContainment => true;

@@ -1,0 +1,97 @@
+using System.Collections.Concurrent;
+using NetPress.Plugins;
+using NuGet.Versioning;
+
+namespace NetPress.Kernel.Plugins;
+
+/// <summary>一个插件的激活状态：首次启用时间、当前版本、是否启用。生命周期回调（首次、升级、停用）靠它判断，跨重启持久。</summary>
+/// <param name="Id">插件 ID。</param>
+/// <param name="Version">最近一次启用 / 升级到的版本。</param>
+/// <param name="FirstActivatedAt">首次启用时间。</param>
+/// <param name="ActivatedAt">最近一次启用或升级时间。</param>
+/// <param name="IsActive">当前是否启用。</param>
+public sealed record PluginState(string Id, SemanticVersion Version, DateTimeOffset FirstActivatedAt, DateTimeOffset ActivatedAt, bool IsActive);
+
+/// <summary>插件状态存储（宿主级）。数据层给 EF 实现；没有数据层时用内存实现。</summary>
+public interface IPluginStateStore
+{
+    /// <summary>全部状态，按插件 ID。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>状态。</returns>
+    Task<IReadOnlyDictionary<string, PluginState>> LoadAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>写入（存在就覆盖）。</summary>
+    /// <param name="state">状态。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task SaveAsync(PluginState state, CancellationToken cancellationToken = default);
+
+    /// <summary>删除（卸载并删数据时）。</summary>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>是否存在并删除。</returns>
+    Task<bool> RemoveAsync(string pluginId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>内存实现：测试与没有数据层的宿主。</summary>
+public sealed class MemoryPluginStateStore : IPluginStateStore
+{
+    private readonly ConcurrentDictionary<string, PluginState> _states = new(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<string, PluginState>> LoadAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyDictionary<string, PluginState>>(new Dictionary<string, PluginState>(_states, StringComparer.Ordinal));
+
+    /// <inheritdoc />
+    public Task SaveAsync(PluginState state, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _states[state.Id] = state;
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<bool> RemoveAsync(string pluginId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pluginId);
+        return Task.FromResult(_states.TryRemove(pluginId, out _));
+    }
+}
+
+/// <summary>卸载插件并选择删除数据时，由数据层清掉它名下的东西（文档存储、设置、状态）。</summary>
+public interface IPluginDataEraser
+{
+    /// <summary>删除该插件的数据。</summary>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task EraseAsync(string pluginId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>进程内的互斥锁：单实例或 SQLite 的缺省实现。</summary>
+public sealed class InProcessLock : IDistributedLock
+{
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public async Task<IAsyncDisposable> AcquireAsync(string name, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var semaphore = _locks.GetOrAdd(name, static _ => new SemaphoreSlim(1, 1));
+        await semaphore.WaitAsync(cancellationToken);
+        return new Handle(semaphore);
+    }
+
+    private sealed class Handle(SemaphoreSlim semaphore) : IAsyncDisposable
+    {
+        private int _released;
+
+        public ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _released, 1) == 0)
+            {
+                semaphore.Release();
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+}

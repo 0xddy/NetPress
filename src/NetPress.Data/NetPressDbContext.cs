@@ -67,6 +67,12 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>区域内容。</summary>
     public DbSet<ThemeRegionRecord> ThemeRegions => Set<ThemeRegionRecord>();
 
+    /// <summary>插件激活状态。</summary>
+    public DbSet<PluginStateRecord> PluginStates => Set<PluginStateRecord>();
+
+    /// <summary>插件文档存储。</summary>
+    public DbSet<DocumentRecord> Documents => Set<DocumentRecord>();
+
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
@@ -112,6 +118,31 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             setting.Property(static s => s.Owner).HasMaxLength(100);
             setting.Property(static s => s.Version).IsConcurrencyToken();
             setting.HasIndex(static s => s.Owner);
+        });
+
+        builder.Entity<PluginStateRecord>(state =>
+        {
+            state.ToTable("plugin_states");
+            state.HasKey(static s => s.Id);
+            state.Property(static s => s.Id).HasMaxLength(100);
+            state.Property(static s => s.Version).HasMaxLength(64).IsRequired();
+        });
+
+        builder.Entity<DocumentRecord>(document =>
+        {
+            document.ToTable("plugin_documents");
+            document.HasKey(static d => d.Id);
+            document.Property(static d => d.PluginId).HasMaxLength(100).IsRequired();
+            document.Property(static d => d.Collection).HasMaxLength(100).IsRequired();
+            document.Property(static d => d.Key).HasMaxLength(200).IsRequired();
+            document.Property(static d => d.Json).HasColumnType(json).IsRequired();
+            document.Property(static d => d.Index1).HasMaxLength(200);
+            document.Property(static d => d.Index2).HasMaxLength(200);
+            document.Property(static d => d.Index3).HasMaxLength(200);
+            document.HasIndex(static d => new { d.PluginId, d.Collection, d.Key }).IsUnique();
+            document.HasIndex(static d => new { d.PluginId, d.Collection, d.Index1 });
+            document.HasIndex(static d => new { d.PluginId, d.Collection, d.Index2 });
+            document.HasIndex(static d => new { d.PluginId, d.Collection, d.Index3 });
         });
 
         builder.Entity<ShellDescriptorRecord>(descriptor =>

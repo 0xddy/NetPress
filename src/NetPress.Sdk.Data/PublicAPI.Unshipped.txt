@@ -1,1 +1,34 @@
 #nullable enable
+NetPress.Data.IPluginDatabase
+NetPress.Data.IPluginDatabase.Configure(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder! options, string! pluginId, System.Reflection.Assembly! migrationsAssembly) -> void
+NetPress.Data.PluginColumnTypes
+NetPress.Data.PluginDbContext.ApplyConventions(Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> void
+NetPress.Data.PluginDbContext.PluginId.get -> string!
+NetPress.Data.PluginDbContext.TablePrefix.get -> string!
+NetPress.Data.PluginDbContextMigrator<TContext>
+NetPress.Data.PluginDbContextMigrator<TContext>.MigrateAsync(System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Data.PluginDbContextMigrator<TContext>.PluginDbContextMigrator(string! pluginId) -> void
+NetPress.Data.PluginDbContextMigrator<TContext>.PluginId.get -> string!
+NetPress.Data.PluginDbContextOptionsExtension
+NetPress.Data.PluginDbContextOptionsExtension.ApplyServices(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+NetPress.Data.PluginDbContextOptionsExtension.Info.get -> Microsoft.EntityFrameworkCore.Infrastructure.DbContextOptionsExtensionInfo!
+NetPress.Data.PluginDbContextOptionsExtension.PluginDbContextOptionsExtension(string! pluginId) -> void
+NetPress.Data.PluginDbContextOptionsExtension.PluginId.get -> string!
+NetPress.Data.PluginDbContextOptionsExtension.Validate(Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptions! options) -> void
+NetPress.Data.PluginDbContextServiceCollectionExtensions
+const NetPress.Data.PluginColumnTypes.PostgreSqlProvider = "Npgsql.EntityFrameworkCore.PostgreSQL" -> string!
+override NetPress.Data.PluginDbContext.OnModelCreating(Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> void
+static NetPress.Data.PluginColumnTypes.AddIdentity(this Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder! migrationBuilder, string! table, string! column = "id") -> void
+static NetPress.Data.PluginColumnTypes.Json(this Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder! migrationBuilder) -> string!
+static NetPress.Data.PluginColumnTypes.JsonColumnType(Microsoft.EntityFrameworkCore.DbContext! context) -> string!
+static NetPress.Data.PluginColumnTypes.JsonFor(string? providerName) -> string!
+static NetPress.Data.PluginColumnTypes.Text(this Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder! migrationBuilder) -> string!
+static NetPress.Data.PluginColumnTypes.TextFor(string? providerName) -> string!
+static NetPress.Data.PluginColumnTypes.Timestamp(this Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder! migrationBuilder) -> string!
+static NetPress.Data.PluginColumnTypes.TimestampFor(string? providerName) -> string!
+static NetPress.Data.PluginDbContext.MigrationsHistoryTableOf(string! pluginId) -> string!
+static NetPress.Data.PluginDbContext.TablePrefixOf(string! pluginId) -> string!
+static NetPress.Data.PluginDbContext.ToSnakeCase(string! name) -> string!
+static NetPress.Data.PluginDbContextServiceCollectionExtensions.AddPluginDbContext<TContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, NetPress.PluginContext! plugin) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static NetPress.Data.PluginDbContextServiceCollectionExtensions.CreatePluginDbContextOptions<TContext>(this System.IServiceProvider! services, NetPress.PluginContext! plugin) -> Microsoft.EntityFrameworkCore.DbContextOptions<TContext!>!
+virtual NetPress.Data.PluginDbContext.UseSnakeCaseNames.get -> bool

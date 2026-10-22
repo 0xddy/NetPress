@@ -152,12 +152,20 @@ public interface IPluginInstaller
     /// <returns>包列表。</returns>
     Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, int take = 20, CancellationToken cancellationToken = default);
 
-    /// <summary>删除已安装的包（某个版本或全部版本）。已启用的不能删，先停用。</summary>
+    /// <summary>删除已安装的包（某个版本或全部版本），不删数据。已启用的不能删，先停用。</summary>
     /// <param name="pluginId">插件 ID。</param>
     /// <param name="version">版本；空为全部版本。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>
     Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version = null, CancellationToken cancellationToken = default);
+
+    /// <summary>卸载：先临时加载入口类调用 <see cref="Plugin.OnUninstallingAsync"/>（给它当前 Shell 的作用域），再删包；<paramref name="deleteData"/> 时核心再删掉它的文档存储、设置与激活状态。</summary>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="version">版本；空为全部版本。</param>
+    /// <param name="deleteData">是否删除数据。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version, bool deleteData, CancellationToken cancellationToken = default);
 
     /// <summary>已安装的包（读各目录的 <c>install.json</c>）。</summary>
     /// <returns>列表。</returns>
@@ -165,7 +173,7 @@ public interface IPluginInstaller
 }
 
 /// <inheritdoc cref="IPluginInstaller"/>
-public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCatalog catalog, IShellDescriptorStore descriptors, TimeProvider time, ILogger<PluginInstaller> logger) : IPluginInstaller
+public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCatalog catalog, IShellDescriptorStore descriptors, TimeProvider time, ILogger<PluginInstaller> logger, PluginLoader loader, ShellHost shells, IEnumerable<IPluginDataEraser> erasers) : IPluginInstaller
 {
     private const string ManifestEntry = "plugin.json";
     private const string MetadataFile = "install.json";
@@ -286,7 +294,11 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
     }
 
     /// <inheritdoc />
-    public async Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version = null, CancellationToken cancellationToken = default)
+    public Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version = null, CancellationToken cancellationToken = default)
+        => UninstallAsync(pluginId, version, deleteData: false, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version, bool deleteData, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         if (options.Value.InstallDirectory is not { Length: > 0 } root)
@@ -311,10 +323,45 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             }
         }
 
+        // 卸载回调：临时加载入口类（不进 Shell、不配置），给它当前 Shell 的作用域，让插件自己收拾（删表、清缓存）
+        await catalog.RefreshAsync(cancellationToken);
+        var descriptor = catalog.Find(pluginId).FirstOrDefault(d => d.Origin == PluginOrigin.Installed && (version is null || d.Version == version));
+        if (descriptor is not null && shells.IsReady)
+        {
+            LoadedPlugin? loaded = null;
+            try
+            {
+                loaded = loader.Acquire(descriptor, []);
+                var instance = loaded.CreateInstance();
+                await using var scope = shells.Current.CreateScope();
+                var context = new PluginLifecycleContext { Plugin = new PluginContext(descriptor.Id, descriptor.Version, descriptor.Directory, IsBuiltIn: false), Services = scope.ServiceProvider, DeleteData = deleteData, CancellationToken = cancellationToken };
+                await instance.OnUninstallingAsync(context, deleteData);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PluginLog.UninstallCallbackFailed(logger, pluginId, ex);
+            }
+            finally
+            {
+                if (loaded is not null)
+                {
+                    loader.Release(loaded);
+                }
+            }
+        }
+
         Directory.Delete(target, recursive: true);
         if (version is not null && Directory.Exists(pluginDirectory) && !Directory.EnumerateFileSystemEntries(pluginDirectory).Any())
         {
             Directory.Delete(pluginDirectory);
+        }
+
+        if (deleteData)
+        {
+            foreach (var eraser in erasers)
+            {
+                await eraser.EraseAsync(pluginId, cancellationToken);
+            }
         }
 
         await catalog.RefreshAsync(cancellationToken);

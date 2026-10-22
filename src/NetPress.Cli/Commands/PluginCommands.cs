@@ -1,4 +1,5 @@
 using System.CommandLine;
+using NetPress.Kernel.Plugins;
 using NetPress.Shells;
 using NuGet.Versioning;
 
@@ -57,7 +58,7 @@ internal static class PluginCommands
 
         var plugins = descriptor.Plugins.ToList();
         plugins.Add(new PluginRef(pluginId, version ?? candidates[0].Version));
-        return await SaveAsync(runtime, descriptor, plugins, enable: true, pluginId, cancellationToken);
+        return await SaveAsync(runtime, descriptor, plugins, $"已启用 {pluginId}", cancellationToken);
     }
 
     private static Command List(CommandContext context)
@@ -94,36 +95,57 @@ internal static class PluginCommands
     private static Command Toggle(CommandContext context, bool enable)
     {
         var id = new Argument<string>("id") { Description = "插件 ID" };
+        var withDependents = new Option<bool>("--with-dependents") { Description = "把依赖它的已启用插件一并停用（不加就只提示并退出）" };
         var command = new Command(enable ? "enable" : "disable", enable ? "启用插件（重建 Shell，不重启进程）" : "停用插件（重建 Shell，不重启进程）");
         command.Arguments.Add(id);
+        if (!enable)
+        {
+            command.Options.Add(withDependents);
+        }
+
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
             var pluginId = parse.GetValue(id)!;
             return enable
                 ? await EnableAsync(runtime, pluginId, null, cancellationToken)
-                : await DisableAsync(runtime, pluginId, cancellationToken);
+                : await DisableAsync(runtime, pluginId, parse.GetValue(withDependents), cancellationToken);
         });
         return command;
     }
 
-    private static async Task<int> DisableAsync(CliRuntime runtime, string pluginId, CancellationToken cancellationToken)
+    /// <summary>停用插件：依赖它的已启用插件要么一并停用，要么拒绝（否则下次构建会在 Resolve 步失败）。</summary>
+    private static async Task<int> DisableAsync(CliRuntime runtime, string pluginId, bool withDependents, CancellationToken cancellationToken)
     {
         await runtime.Catalog.RefreshAsync(cancellationToken);
         var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
         var plugins = descriptor.Plugins.ToList();
-        var index = plugins.FindIndex(p => p.Id == pluginId);
-        if (index < 0)
+        if (!plugins.Any(p => p.Id == pluginId))
         {
             await runtime.Output.WriteLineAsync($"插件 {pluginId} 本来就没有启用。");
             return CliApp.Ok;
         }
 
-        plugins.RemoveAt(index);
-        return await SaveAsync(runtime, descriptor, plugins, enable: false, pluginId, cancellationToken);
+        var dependents = PluginDependents.Of(runtime.Catalog, descriptor, pluginId);
+        if (dependents.Count > 0 && !withDependents)
+        {
+            await runtime.Error.WriteLineAsync($"停用 {pluginId} 会让依赖它的插件启动失败：{string.Join("、", dependents)}；加 --with-dependents 一并停用");
+            return CliApp.Failed;
+        }
+
+        _ = plugins.RemoveAll(p => p.Id == pluginId || dependents.Contains(p.Id, StringComparer.Ordinal));
+        var also = dependents.Count > 0 ? $"，一并停用 {string.Join("、", dependents)}" : "";
+        return await SaveAsync(runtime, descriptor, plugins, $"已停用 {pluginId}{also}", cancellationToken);
     }
 
-    private static async Task<int> SaveAsync(CliRuntime runtime, ShellDescriptor descriptor, List<PluginRef> plugins, bool enable, string pluginId, CancellationToken cancellationToken)
+    /// <summary>写新描述：先构建候选 Shell 校验，成功后落库并报告。</summary>
+    /// <param name="runtime">运行时。</param>
+    /// <param name="descriptor">当前描述。</param>
+    /// <param name="plugins">新的插件列表。</param>
+    /// <param name="done">成功时的第一句（「已启用 x」「已停用 x，一并停用 y」）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>退出码。</returns>
+    private static async Task<int> SaveAsync(CliRuntime runtime, ShellDescriptor descriptor, List<PluginRef> plugins, string done, CancellationToken cancellationToken)
     {
         var next = descriptor with { Version = descriptor.Version + 1, Plugins = plugins };
         if (!await runtime.ActivateAsync(next, cancellationToken))
@@ -133,7 +155,7 @@ internal static class PluginCommands
         }
 
         await runtime.Descriptors.SaveAsync(next, cancellationToken);
-        await runtime.Output.WriteLineAsync($"已{(enable ? "启用" : "停用")} {pluginId}；{DescriptorTools.Summarize(next)}。运行中的宿主会在轮询间隔内重建 Shell。");
+        await runtime.Output.WriteLineAsync($"{done}；{DescriptorTools.Summarize(next)}。运行中的宿主会在轮询间隔内重建 Shell。");
         return CliApp.Ok;
     }
 }

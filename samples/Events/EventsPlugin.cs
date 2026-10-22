@@ -1,10 +1,15 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NetPress.Assets;
 using NetPress.Contents;
+using NetPress.Data;
 using NetPress.Samples.Events.Contracts;
+using NetPress.Samples.Events.Data;
 using NetPress.Users;
+using NuGet.Versioning;
 
 namespace NetPress.Samples.Events;
 
@@ -17,7 +22,7 @@ namespace NetPress.Samples.Events;
 /// 本插件把 <see cref="IEventCalendar"/> 放在单独的程序集 <c>NetPress.Samples.Events.Contracts</c> 里，
 /// 并在清单的 <c>exports</c> 中导出：别的插件声明依赖本插件后就能从容器里解析它，拿到的是本插件加载上下文里的那个类型。
 /// </remarks>
-public sealed class EventsPlugin : Plugin
+public sealed partial class EventsPlugin : Plugin
 {
     /// <summary>内容类型名。</summary>
     public const string EventType = "event";
@@ -41,6 +46,9 @@ public sealed class EventsPlugin : Plugin
 
         // 导出的契约：本插件提供实现，依赖本插件的插件从同一个容器里解析它
         services.AddScoped<IEventCalendar, EventCalendar>();
+
+        // 自建表（报名）：上下文按站点的数据库提供者配置，Data/Migrations 由 Shell 构建的迁移步执行
+        _ = services.AddPluginDbContext<EventsDbContext>(context);
     }
 
     /// <inheritdoc />
@@ -75,13 +83,31 @@ public sealed class EventsPlugin : Plugin
             return ValueTask.CompletedTask;
         }, id: "check-dates");
 
-        // 4. 插件端点：/api/netpress.samples.events/v1/upcoming
-        shell.Api.Map("v1", static api => api.MapGet("/upcoming", static async (HttpContext http, int? limit) =>
+        // 4. 插件端点：/api/netpress.samples.events/v1/…
+        shell.Api.Map("v1", static api =>
         {
-            var calendar = http.RequestServices.GetRequiredService<IEventCalendar>();
-            EventSummary[] items = [.. await calendar.UpcomingAsync(limit ?? EventCalendar.DefaultLimit, http.RequestAborted)];
-            return Results.Json(items, EventsJsonContext.Default.EventSummaryArray);
-        }));
+            _ = api.MapGet("/upcoming", static async (HttpContext http, int? limit) =>
+            {
+                var calendar = http.RequestServices.GetRequiredService<IEventCalendar>();
+                EventSummary[] items = [.. await calendar.UpcomingAsync(limit ?? EventCalendar.DefaultLimit, http.RequestAborted)];
+                return Results.Json(items, EventsJsonContext.Default.EventSummaryArray);
+            });
+
+            // 报名：表单最省事（插件里不开反射序列化，所以响应用源生成的 JSON，表单也自己读）
+            _ = api.MapPost("/events/{slug}/register", static async (HttpContext http, string slug) =>
+            {
+                var form = await http.Request.ReadFormAsync(http.RequestAborted);
+                var name = form["name"].ToString();
+                var email = form["email"].ToString();
+                if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email))
+                {
+                    return Results.BadRequest();
+                }
+
+                var calendar = http.RequestServices.GetRequiredService<IEventCalendar>();
+                return Results.Json(new RegistrationResult(slug, await calendar.RegisterAsync(slug, name, email, http.RequestAborted)), EventsJsonContext.Default.RegistrationResult);
+            }).DisableAntiforgery();
+        });
 
         // 5. 模板标签：{% upcoming_events limit: 3 %}
         shell.Liquid.Tag("upcoming_events", UpcomingEvents.RenderAsync);
@@ -105,11 +131,64 @@ public sealed class EventsPlugin : Plugin
         ArgumentNullException.ThrowIfNull(context);
 
         // 启用后把活动的内容能力授给编辑。授予是幂等的，所以这里不看 IsFirstActivation
-        // （内核目前只在 Shell 重建时回调，首次引导不回调，IsFirstActivation 也恒为 false）
         var capabilities = context.Services.GetRequiredService<ICapabilityRegistry>().ForContentType(EventType);
         if (capabilities.Count > 0)
         {
             _ = await context.Services.GetRequiredService<IRoleDirectory>().GrantAsync(CoreRoles.Editor, capabilities, context.CancellationToken);
         }
+
+        // 首次启用（这个站点从没启用过本插件）与再次启用（停用后又启用）区分开：首次才适合写默认数据
+        var logger = context.Services.GetRequiredService<ILogger<EventsPlugin>>();
+        if (context.IsFirstActivation)
+        {
+            Log.FirstActivated(logger);
+        }
+        else
+        {
+            Log.Activated(logger);
+        }
+    }
+
+    /// <inheritdoc />
+    public override Task OnUpgradedAsync(PluginLifecycleContext context, SemanticVersion from, SemanticVersion to)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var logger = context.Services.GetRequiredService<ILogger<EventsPlugin>>();
+        Log.Upgraded(logger, from, to);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public override async Task OnUninstallingAsync(PluginLifecycleContext context, bool deleteData)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (!deleteData)
+        {
+            return;
+        }
+
+        // 核心会删掉文档存储、设置与激活状态；插件自建的表（和它自己的迁移历史表）要插件自己删。
+        // 卸载时本插件已经不在 Shell 里，自己注册的 EventsDbContext 解析不到，所以从回调给的作用域里现配一套选项
+        await using var db = new EventsDbContext(context.Services.CreatePluginDbContextOptions<EventsDbContext>(context.Plugin));
+        foreach (var table in new[] { db.TablePrefix + EventsDbContext.RegistrationsTable, PluginDbContext.MigrationsHistoryTableOf(EventsContracts.PluginId) })
+        {
+            // 表名不是用户输入：由插件 ID 常量算出来，拼进 DDL 是安全的（DROP TABLE 也不能用参数）
+#pragma warning disable EF1003 // 把拼接的字符串直接插进 SQL
+            _ = await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS " + table, context.CancellationToken);
+#pragma warning restore EF1003
+        }
+    }
+
+    /// <summary>日志用 LoggerMessage 源生成。</summary>
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Information, Message = "活动插件首次启用")]
+        public static partial void FirstActivated(ILogger logger);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "活动插件已启用")]
+        public static partial void Activated(ILogger logger);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "活动插件从 {From} 升级到 {To}")]
+        public static partial void Upgraded(ILogger logger, SemanticVersion from, SemanticVersion to);
     }
 }

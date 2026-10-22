@@ -57,7 +57,13 @@ internal static class UpcomingEvents
     }
 }
 
+/// <summary>报名接口的响应。</summary>
+/// <param name="Event">活动的 slug。</param>
+/// <param name="Registrations">该活动当前的报名数。</param>
+internal sealed record RegistrationResult(string Event, int Registrations);
+
 /// <summary>接口响应的 JSON 源生成上下文（不走反射，可裁剪、可 AOT）。</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(EventSummary[]))]
+[JsonSerializable(typeof(RegistrationResult))]
 internal sealed partial class EventsJsonContext : JsonSerializerContext;

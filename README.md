@@ -135,6 +135,8 @@ dotnet run --project src/NetPress.Cli -- plugin install ./NetPress.Samples.Hello
 
 插件扩展插件：被依赖方把契约放在单独的程序集里并在 `plugin.json` 的 `exports` 里列出；依赖方在 csproj 里写 `<PluginReference Include="netpress.samples.events" Version="1.0.0" />`（编译期只拿契约，不复制），在清单的 `dependencies` 里声明它，运行期契约类型来自被依赖插件的加载上下文。插件包的 ID 就是插件 ID。示例：`samples/Events`（导出 `NetPress.Samples.Events.Contracts`）与 `samples/EventReminders`。
 
+插件的数据从轻到重：`ISiteSettings<T>`（设置）、内容类型与字段、`AddDocumentStore<T>`（核心表里的 `(集合, 键) → JSON`，最多三个索引字段）、`AddPluginDbContext<TContext>`（自建表，`PluginDbContext` 自动加表前缀、独立迁移历史表，迁移在 Shell 构建时拿分布式锁执行；一套迁移跑 PostgreSQL 与 SQLite，JSON / 时间戳列用 `migrationBuilder.Json() / Timestamp()`）。生命周期回调 `OnActivatedAsync`（首次带 `IsFirstActivation`）、`OnUpgradedAsync(from, to)`、`OnDeactivatingAsync`、`OnUninstallingAsync(deleteData)` 都会真的被调；`plugin disable` 遇到有插件依赖它会拒绝（`--with-dependents` 一并停用），`plugin uninstall --delete-data` 连文档、设置、激活状态一起删。
+
 ## 仓库结构
 
 | 目录 | 内容 |
@@ -148,7 +150,7 @@ dotnet run --project src/NetPress.Cli -- plugin install ./NetPress.Samples.Hello
 | `themes/` | 默认主题 Aurora 与主题开发模板 |
 | `build/NetPress.Plugin.Sdk` | 插件用的 MSBuild SDK |
 | `templates/` | `dotnet new` 模板：`netpress-plugin`、`netpress-theme` |
-| `samples/` | 示例插件：HelloHooks、Events（导出契约）、EventReminders（依赖 Events）、ReadingTime |
+| `samples/` | 示例插件：HelloHooks（文档存储）、Events（导出契约、自建表与迁移、生命周期回调）、EventReminders（依赖 Events）、ReadingTime |
 | `client/` | 前端工作区（区块编辑器、编辑器 SDK、后台脚本） |
 | `tests/` | 架构、单元、快照、集成测试 |
 | `docs/` | 技术方案与实施日志 |

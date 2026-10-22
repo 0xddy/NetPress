@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using NuGet.Versioning;
 
 namespace NetPress.Kernel.Shells;
 
@@ -10,4 +11,19 @@ internal static partial class ShellLog
 
     [LoggerMessage(EventId = 231, Level = LogLevel.Information, Message = "丢弃 {Count} 个预览 Shell")]
     public static partial void PreviewsDropped(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 240, Level = LogLevel.Information, Message = "插件 {Plugin} {Version} 已启用（首次：{First}）")]
+    public static partial void PluginActivated(ILogger logger, string plugin, SemanticVersion version, bool first);
+
+    [LoggerMessage(EventId = 241, Level = LogLevel.Information, Message = "插件 {Plugin} 从 {From} 升级到 {To}")]
+    public static partial void PluginUpgraded(ILogger logger, string plugin, SemanticVersion from, SemanticVersion to);
+
+    [LoggerMessage(EventId = 242, Level = LogLevel.Information, Message = "插件 {Plugin} 已停用")]
+    public static partial void PluginDeactivated(ILogger logger, string plugin);
+
+    [LoggerMessage(EventId = 243, Level = LogLevel.Information, Message = "插件 {Plugin} 的迁移已执行")]
+    public static partial void PluginMigrated(ILogger logger, string plugin);
+
+    [LoggerMessage(EventId = 244, Level = LogLevel.Warning, Message = "读写插件激活状态失败，这次不回调生命周期")]
+    public static partial void LifecycleStateUnavailable(ILogger logger, Exception exception);
 }

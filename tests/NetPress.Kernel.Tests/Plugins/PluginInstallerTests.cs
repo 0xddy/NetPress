@@ -10,9 +10,17 @@ namespace NetPress.Kernel.Tests.Plugins;
 /// 插件包安装器：上传安装并启用、哈希与布局与清单的校验、审计（宿主版本、依赖、冲突、共享程序集副本）与强制安装、
 /// 要求签名与不可变部署、本地插件源的搜索与安装、卸载与已安装目录的问题。
 /// </summary>
-public sealed class PluginInstallerTests
+public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin>
 {
     private const string SampleId = "netpress.samples.hello-hooks";
+
+    private readonly UninstallCallbackPlugin _uninstallable;
+
+    public PluginInstallerTests(UninstallCallbackPlugin uninstallable)
+    {
+        ArgumentNullException.ThrowIfNull(uninstallable);
+        _uninstallable = uninstallable;
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -275,6 +283,90 @@ public sealed class PluginInstallerTests
         }
     }
 
+    [Fact]
+    public async Task 卸载时调用入口类的卸载回调并删数据()
+    {
+        // 删包之前先临时加载入口类，在当前 Shell 的作用域里调 OnUninstallingAsync；deleteData 一路传到上下文，再逐个调 IPluginDataEraser
+        var root = NewRoot();
+        UninstallCallbackPlugin.ClearMarkers();
+        try
+        {
+            var eraser = new RecordingEraser();
+            await using var fixture = new ShellFixture();
+            await using var site = await CreateSiteAsync(fixture, root, hostServices: services => services.AddSingleton<IPluginDataEraser>(eraser));
+            var directory = _uninstallable.InstallInto(InstallRoot(root));
+            await site.Catalog.RefreshAsync(Ct);
+            Assert.Single(site.Catalog.Find(UninstallCallbackPlugin.Id));
+
+            var result = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: true, Ct);
+
+            Assert.True(result.Succeeded, result.Message);
+            Assert.Equal($"deleteData=True;context=True;plugin={UninstallCallbackPlugin.Id}", UninstallCallbackPlugin.Marker);
+            Assert.Equal([UninstallCallbackPlugin.Id], eraser.Erased);
+            Assert.False(Directory.Exists(directory), "卸载后版本目录应当删掉");
+            Assert.Empty(site.Catalog.Find(UninstallCallbackPlugin.Id));
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
+    public async Task 不删数据时回调照调但不清数据()
+    {
+        var root = NewRoot();
+        UninstallCallbackPlugin.ClearMarkers();
+        try
+        {
+            var eraser = new RecordingEraser();
+            await using var fixture = new ShellFixture();
+            await using var site = await CreateSiteAsync(fixture, root, hostServices: services => services.AddSingleton<IPluginDataEraser>(eraser));
+            _uninstallable.InstallInto(InstallRoot(root));
+            await site.Catalog.RefreshAsync(Ct);
+
+            var result = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
+
+            Assert.True(result.Succeeded, result.Message);
+            Assert.Equal($"deleteData=False;context=False;plugin={UninstallCallbackPlugin.Id}", UninstallCallbackPlugin.Marker);
+            Assert.Empty(eraser.Erased);
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
+    public async Task 卸载回调抛异常时照样删包只记日志()
+    {
+        var root = NewRoot();
+        UninstallCallbackPlugin.ClearMarkers();
+        UninstallCallbackPlugin.MakeCallbackThrow();
+        try
+        {
+            var sink = new LogSink();
+            await using var fixture = new ShellFixture();
+            await using var site = await CreateSiteAsync(fixture, root, hostServices: services => services.AddLogSink(sink));
+            var directory = _uninstallable.InstallInto(InstallRoot(root));
+            await site.Catalog.RefreshAsync(Ct);
+
+            var result = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
+
+            Assert.True(result.Succeeded, result.Message);
+            Assert.NotNull(UninstallCallbackPlugin.Marker);
+            Assert.False(Directory.Exists(directory), "回调失败也要照常删包");
+            var failure = Assert.Single(sink.Entries, static e => e.Message.Contains("卸载回调失败", StringComparison.Ordinal));
+            Assert.Contains(UninstallCallbackPlugin.Id, failure.Message, StringComparison.Ordinal);
+            Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Warning, failure.Level);
+        }
+        finally
+        {
+            UninstallCallbackPlugin.ClearMarkers();
+            Cleanup(root);
+        }
+    }
+
     /// <summary>示例插件的清单，末尾按需加一段属性（requires / dependencies / conflicts）。</summary>
     private static string Manifest(string property) =>
         $$"""
@@ -288,7 +380,7 @@ public sealed class PluginInstallerTests
         """;
 
     /// <summary>一个只有内核的站点：插件装到 <c>{root}/plugins</c>，影子副本放 <c>{root}/shadow</c>，站点描述同步写进存储（安装器按它判断启用状态）。</summary>
-    private static async Task<TestSite> CreateSiteAsync(ShellFixture fixture, string root, Action<PluginOptions>? configure = null)
+    private static async Task<TestSite> CreateSiteAsync(ShellFixture fixture, string root, Action<PluginOptions>? configure = null, Action<IServiceCollection>? hostServices = null)
     {
         var site = await fixture.CreateSiteAsync(
             plugins: [typeof(AlphaPlugin)],
@@ -298,6 +390,7 @@ public sealed class PluginInstallerTests
                 options.ShadowCopyDirectory = Path.Combine(root, "shadow");
                 configure?.Invoke(options);
             }),
+            hostServices: hostServices,
             cancellationToken: Ct);
         try
         {
@@ -355,5 +448,94 @@ public sealed class PluginInstallerTests
         {
             // 影子副本在加载上下文回收前仍被锁定，留给系统临时目录清理
         }
+    }
+
+    /// <summary>记下核心让谁删了数据。</summary>
+    private sealed class RecordingEraser : IPluginDataEraser
+    {
+        public List<string> Erased { get; } = [];
+
+        public Task EraseAsync(string pluginId, CancellationToken cancellationToken = default)
+        {
+            Erased.Add(pluginId);
+            return Task.CompletedTask;
+        }
+    }
+}
+
+/// <summary>
+/// 现编一个入口类会在 <c>OnUninstallingAsync</c> 里留痕的插件（整个测试类只编一次）：
+/// 它在另一个加载上下文里，没法直接共享对象，所以把参数写进进程级的 <see cref="AppDomain"/> 数据。
+/// </summary>
+public sealed class UninstallCallbackPlugin
+{
+    /// <summary>插件 ID（同时是安装目录名）。</summary>
+    public const string Id = "acme.uninstall";
+
+    /// <summary>版本（同时是版本目录名）。</summary>
+    public const string Version = "1.0.0";
+
+    /// <summary>主程序集文件名。</summary>
+    public const string AssemblyFile = "Acme.Uninstall.dll";
+
+    private const string MarkerKey = "netpress.tests.uninstalling";
+    private const string ThrowKey = "netpress.tests.uninstall-throw";
+
+    private const string Source = """
+        [assembly: global::NetPress.Plugins.PluginEntry(typeof(global::Acme.Uninstall.UninstallPlugin))]
+
+        namespace Acme.Uninstall;
+
+        public sealed class UninstallPlugin : global::NetPress.Plugin
+        {
+            public override global::System.Threading.Tasks.Task OnUninstallingAsync(global::NetPress.PluginLifecycleContext context, bool deleteData)
+            {
+                global::System.AppDomain.CurrentDomain.SetData(
+                    "netpress.tests.uninstalling",
+                    "deleteData=" + deleteData + ";context=" + context.DeleteData + ";plugin=" + context.Plugin.Id);
+                if (global::System.AppDomain.CurrentDomain.GetData("netpress.tests.uninstall-throw") != null)
+                {
+                    throw new global::System.InvalidOperationException("卸载回调炸了");
+                }
+
+                return global::System.Threading.Tasks.Task.CompletedTask;
+            }
+        }
+        """;
+
+    private readonly byte[] _assembly = PrivateDependencyPlugins.Emit("Acme.Uninstall", Source, PrivateDependencyPlugins.PlatformReferences());
+
+    /// <summary>卸载回调留下的痕迹；没调过为 <see langword="null"/>。</summary>
+    public static string? Marker => AppDomain.CurrentDomain.GetData(MarkerKey) as string;
+
+    /// <summary>清掉上一个用例留下的痕迹与开关。</summary>
+    public static void ClearMarkers()
+    {
+        AppDomain.CurrentDomain.SetData(MarkerKey, null);
+        AppDomain.CurrentDomain.SetData(ThrowKey, null);
+    }
+
+    /// <summary>让下一次卸载回调抛异常。</summary>
+    public static void MakeCallbackThrow() => AppDomain.CurrentDomain.SetData(ThrowKey, "1");
+
+    /// <summary>把它按已安装包的样子摆进安装目录。</summary>
+    /// <param name="installRoot">安装目录。</param>
+    /// <returns>版本目录。</returns>
+    public string InstallInto(string installRoot)
+    {
+        var directory = Path.Combine(installRoot, Id, Version);
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(
+            Path.Combine(directory, "plugin.json"),
+            $$"""
+            {
+              "id": "{{Id}}",
+              "name": "卸载回调",
+              "version": "{{Version}}",
+              "assembly": "{{AssemblyFile}}"
+            }
+            """);
+        File.WriteAllBytes(Path.Combine(directory, AssemblyFile), _assembly);
+        return directory;
     }
 }

@@ -20,4 +20,8 @@
     <ProjectReference Include="Contracts/NetPress.Samples.Events.Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup Label="自建表：数据层 SDK 与 EF 由宿主提供（Private=false / 命中共享程序集前缀），不复制到输出也不进包">
+    <ProjectReference Include="../../src/NetPress.Sdk.Data/NetPress.Sdk.Data.csproj" Private="false" />
+  </ItemGroup>
+
 </Project>

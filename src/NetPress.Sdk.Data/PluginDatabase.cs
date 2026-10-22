@@ -1,0 +1,119 @@
+using System.Reflection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Plugins;
+
+namespace NetPress.Data;
+
+/// <summary>由数据层提供：按站点的数据库提供者配置插件的 <see cref="PluginDbContext"/>（连接串、独立的迁移历史表、迁移所在的程序集、关闭内部容器缓存）。</summary>
+public interface IPluginDatabase
+{
+    /// <summary>配置。</summary>
+    /// <param name="options">选项构建器。</param>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="migrationsAssembly">迁移所在的程序集（通常就是插件主程序集）。</param>
+    void Configure(DbContextOptionsBuilder options, string pluginId, Assembly migrationsAssembly);
+}
+
+/// <summary>把插件 ID 带进 <see cref="DbContextOptions"/>，<see cref="PluginDbContext"/> 据此算表名前缀。</summary>
+public sealed class PluginDbContextOptionsExtension(string pluginId) : IDbContextOptionsExtension
+{
+    private DbContextOptionsExtensionInfo? _info;
+
+    /// <summary>插件 ID。</summary>
+    public string PluginId { get; } = pluginId;
+
+    /// <inheritdoc />
+    public DbContextOptionsExtensionInfo Info => _info ??= new ExtensionInfo(this);
+
+    /// <inheritdoc />
+    public void ApplyServices(IServiceCollection services)
+    {
+    }
+
+    /// <inheritdoc />
+    public void Validate(IDbContextOptions options)
+    {
+    }
+
+    private sealed class ExtensionInfo(PluginDbContextOptionsExtension extension) : DbContextOptionsExtensionInfo(extension)
+    {
+        public override bool IsDatabaseProvider => false;
+
+        public override string LogFragment => "PluginId=" + extension.PluginId + " ";
+
+        public override int GetServiceProviderHashCode() => 0;
+
+        public override bool ShouldUseSameServiceProvider(DbContextOptionsExtensionInfo other) => other is ExtensionInfo;
+
+        public override void PopulateDebugInfo(IDictionary<string, string> debugInfo)
+        {
+            ArgumentNullException.ThrowIfNull(debugInfo);
+            debugInfo["NetPress:PluginId"] = extension.PluginId;
+        }
+    }
+}
+
+/// <summary>插件 <see cref="DbContext"/> 的迁移执行者：Shell 构建时 <c>Database.MigrateAsync</c>。</summary>
+/// <typeparam name="TContext">上下文类型。</typeparam>
+/// <param name="pluginId">所属插件。</param>
+public sealed class PluginDbContextMigrator<TContext>(string pluginId) : IPluginMigrator
+    where TContext : PluginDbContext
+{
+    /// <inheritdoc />
+    public string PluginId { get; } = pluginId;
+
+    /// <inheritdoc />
+    public async Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        var context = services.GetRequiredService<TContext>();
+        await context.Database.MigrateAsync(cancellationToken);
+    }
+}
+
+/// <summary>在 <see cref="Plugin.ConfigureServices"/> 里登记插件自己的 <see cref="PluginDbContext"/>。</summary>
+public static class PluginDbContextServiceCollectionExtensions
+{
+    /// <summary>
+    /// 登记 <typeparamref name="TContext"/>（请求作用域）并登记它的迁移：
+    /// <c>services.AddPluginDbContext&lt;EventsDbContext&gt;(context)</c>。迁移从 <typeparamref name="TContext"/> 所在程序集读。
+    /// </summary>
+    /// <typeparam name="TContext">上下文类型。</typeparam>
+    /// <param name="services">服务集合。</param>
+    /// <param name="plugin">当前插件。</param>
+    /// <returns>服务集合。</returns>
+    public static IServiceCollection AddPluginDbContext<TContext>(this IServiceCollection services, PluginContext plugin)
+        where TContext : PluginDbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(plugin);
+        services.AddDbContext<TContext>((provider, options) =>
+        {
+            ((IDbContextOptionsBuilderInfrastructure)options).AddOrUpdateExtension(new PluginDbContextOptionsExtension(plugin.Id));
+            provider.GetRequiredService<IPluginDatabase>().Configure(options, plugin.Id, typeof(TContext).Assembly);
+        });
+        services.AddSingleton<IPluginMigrator>(new PluginDbContextMigrator<TContext>(plugin.Id));
+        return services;
+    }
+
+    /// <summary>
+    /// 不经容器注册直接配好 <typeparamref name="TContext"/> 的选项：卸载回调（<c>OnUninstallingAsync</c>）里插件已不在 Shell 里、自己注册的服务拿不到，
+    /// 用它从 <paramref name="services"/>（回调给的作用域）里取站点的数据库配置，再 <c>new TContext(options)</c> 删自己的表。
+    /// </summary>
+    /// <typeparam name="TContext">上下文类型。</typeparam>
+    /// <param name="services">能解析 <see cref="IPluginDatabase"/> 的服务提供者。</param>
+    /// <param name="plugin">插件。</param>
+    /// <returns>选项。</returns>
+    public static DbContextOptions<TContext> CreatePluginDbContextOptions<TContext>(this IServiceProvider services, PluginContext plugin)
+        where TContext : PluginDbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(plugin);
+        var options = new DbContextOptionsBuilder<TContext>();
+        ((IDbContextOptionsBuilderInfrastructure)options).AddOrUpdateExtension(new PluginDbContextOptionsExtension(plugin.Id));
+        services.GetRequiredService<IPluginDatabase>().Configure(options, plugin.Id, typeof(TContext).Assembly);
+        return options.Options;
+    }
+}

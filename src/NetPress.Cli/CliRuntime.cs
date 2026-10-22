@@ -178,6 +178,20 @@ internal sealed class CliRuntime : IAsyncDisposable
         return stored is null ? (await ShellHost.CreateDefaultDescriptorAsync(0, cancellationToken), false) : (stored, true);
     }
 
+    /// <summary>没有当前 Shell 时按存着的站点描述建一个（没装站点就用默认描述）；失败只写标准错误，不抛。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>是否有可用的 Shell。</returns>
+    public async Task<bool> EnsureShellAsync(CancellationToken cancellationToken)
+    {
+        if (ShellHost.IsReady)
+        {
+            return true;
+        }
+
+        var (descriptor, _) = await CurrentDescriptorAsync(cancellationToken);
+        return await ActivateAsync(descriptor, cancellationToken);
+    }
+
     /// <summary>用描述构建并切换 Shell；失败时把步骤、插件与原因写到标准错误。</summary>
     /// <param name="descriptor">描述。</param>
     /// <param name="cancellationToken">取消令牌。</param>

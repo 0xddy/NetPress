@@ -1,9 +1,15 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Assets;
 using NetPress.Blocks;
+using NetPress.Documents;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
+using NetPress.Samples.Events.Contracts;
+using NetPress.Samples.Events.Data;
+using NetPress.Samples.HelloHooks;
 using NetPress.Samples.ReadingTime;
 using NetPress.Themes;
 using NetPress.Theming.Assets;
@@ -153,5 +159,111 @@ public sealed class SampleTests
 
         // 首页不是单页：没有 meta
         Assert.DoesNotContain(ReadingTimePlugin.MetaName, (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 活动插件的自建表报名与生命周期回调()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsSample)], cancellationToken: Ct);
+
+        // 1. 插件自己的表与自己的迁移历史表都建好了（Shell 构建的迁移步在 Freeze 之后、分布式锁里跑）
+        var tables = await TablesAsync(site.DatabasePath!);
+        Assert.Contains("netpress_samples_events_registrations", tables);
+        Assert.Contains("__efmigrations_netpress_samples_events", tables);
+
+        // 2. 首次启用的生命周期回调真的被调到了
+        Assert.Contains(factory.Logs.Entries, static e => e.Message.Contains("首次启用", StringComparison.Ordinal));
+
+        // 3. 报名端点：同一活动同一邮箱报两次（大小写不同），报名数还是 1，姓名被更新
+        const string Register = "/api/netpress.samples.events/v1/events/annual-meetup/register";
+        var first = await ApiClient.FormAsync(site, Register, Fields(("name", "张三"), ("email", "A@example.com")), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, first.StatusCode);
+        Assert.Equal("annual-meetup", ApiClient.Json(first).GetProperty("event").GetString());
+        Assert.Equal(1, ApiClient.Json(first).GetProperty("registrations").GetInt32());
+
+        var again = await ApiClient.FormAsync(site, Register, Fields(("name", "张三（改）"), ("email", "a@example.com")), cancellationToken: Ct);
+        Assert.Equal(1, ApiClient.Json(again).GetProperty("registrations").GetInt32());
+
+        // 缺字段：400，不写表
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.FormAsync(site, Register, Fields(("name", "李四")), cancellationToken: Ct)).StatusCode);
+
+        // 4. 导出的契约上也有报名：换个邮箱 → 2；另一个活动各算各的
+        await using (var scope = site.CreateScope())
+        {
+            var calendar = scope.ServiceProvider.GetRequiredService<IEventCalendar>();
+            Assert.Equal(2, await calendar.RegisterAsync("annual-meetup", "李四", "b@example.com", Ct));
+            Assert.Equal(1, await calendar.RegisterAsync("other-party", "王五", "b@example.com", Ct));
+        }
+
+        // 5. 行确实落在插件自己的表里，表名带插件前缀
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
+            Assert.Equal("netpress_samples_events_", db.TablePrefix);
+            var rows = await db.Registrations.OrderBy(static r => r.Id).ToListAsync(Ct);
+            Assert.Equal(["a@example.com", "b@example.com", "b@example.com"], rows.Select(static r => r.Email));
+            Assert.Equal(["annual-meetup", "annual-meetup", "other-party"], rows.Select(static r => r.EventSlug));
+            Assert.Equal("张三（改）", rows[0].Name);
+            Assert.All(rows, static r => Assert.Null(r.Extra));
+        }
+    }
+
+    [Fact]
+    public async Task 最小示例用文档存储记一条问候()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(HelloHooksPlugin)], cancellationToken: Ct);
+
+        long id;
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var saved = await store.SaveAsync(new ContentDraft("post") { Title = "你好", Slug = "ni-hao", Status = ContentStatus.Published }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            id = saved.Content!.Id;
+        }
+
+        // 发布钩子写了一条文档（不用建表、不用迁移），这里按键读回、按声明的索引字段查回
+        await using (var scope = site.CreateScope())
+        {
+            var documents = scope.ServiceProvider.GetRequiredService<IDocumentStore<Greeting>>();
+            var key = HelloHooksPlugin.KeyFor(id);
+            var one = await documents.GetAsync(HelloHooksPlugin.GreetingCollection, key, Ct);
+            Assert.NotNull(one);
+            Assert.Equal("你好", one.Name);
+            Assert.Equal(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), one.At);
+
+            var found = await documents.QueryAsync(HelloHooksPlugin.GreetingCollection, new DocumentQuery { Field = HelloHooksPlugin.NameIndex, EqualTo = "你好" }, Ct);
+            Assert.Equal(key, Assert.Single(found).Key);
+            Assert.Equal(1, await documents.CountAsync(HelloHooksPlugin.GreetingCollection, cancellationToken: Ct));
+            Assert.Empty(await documents.QueryAsync(HelloHooksPlugin.GreetingCollection, new DocumentQuery { Field = HelloHooksPlugin.NameIndex, EqualTo = "没有这条" }, Ct));
+
+            // 没声明过的索引字段查不了
+            _ = await Assert.ThrowsAsync<ArgumentException>(() => documents.CountAsync(HelloHooksPlugin.GreetingCollection, new DocumentQuery { Field = "at", EqualTo = "x" }, Ct));
+        }
+
+        Assert.Contains(factory.Logs.Entries, static e => e.Message == "HelloHooks：问候「你好」已记下，同名共 1 条");
+    }
+
+    /// <summary>表单字段。</summary>
+    private static Dictionary<string, string> Fields(params (string Name, string Value)[] fields) =>
+        fields.ToDictionary(static f => f.Name, static f => f.Value, StringComparer.Ordinal);
+
+    /// <summary>直接开 SQLite 连接看库里有哪些表。</summary>
+    private static async Task<HashSet<string>> TablesAsync(string databasePath)
+    {
+        await using var connection = new SqliteConnection($"Data Source={databasePath}");
+        await connection.OpenAsync(Ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table'";
+        var tables = new HashSet<string>(StringComparer.Ordinal);
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        while (await reader.ReadAsync(Ct))
+        {
+            _ = tables.Add(reader.GetString(0));
+        }
+
+        return tables;
     }
 }

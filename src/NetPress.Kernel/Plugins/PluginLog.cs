@@ -46,4 +46,7 @@ internal static partial class PluginLog
 
     [LoggerMessage(EventId = 133, Level = LogLevel.Warning, Message = "插件源 {Source} 不可用：{Message}")]
     public static partial void PluginSourceFailed(ILogger logger, string source, string message);
+
+    [LoggerMessage(EventId = 134, Level = LogLevel.Warning, Message = "插件 {Plugin} 的卸载回调失败，照常删包")]
+    public static partial void UninstallCallbackFailed(ILogger logger, string plugin, Exception exception);
 }

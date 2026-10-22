@@ -3,11 +3,15 @@ using System.IO.Compression;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Api;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
+using NetPress.Data.Entities;
 using NetPress.Kernel.Plugins;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
@@ -647,6 +651,12 @@ public sealed class PluginInstallApiTests
     private const string AssemblyFile = "NetPress.Samples.HelloHooks.dll";
     private const string InstallPath = "/api/v1/admin/plugins/install";
 
+    /// <summary>依赖关系用例里的被依赖者（示例插件的程序集，换了个清单 ID）。</summary>
+    private const string BaseId = "netpress.tests.dep-base";
+
+    /// <summary>依赖关系用例里的依赖者。</summary>
+    private const string DependentId = "netpress.tests.dep-user";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>示例插件的输出目录：与本测试程序集同一配置（artifacts/bin/{项目}/{debug|release}）。</summary>
@@ -723,6 +733,67 @@ public sealed class PluginInstallApiTests
 
             // 删不存在的包：404
             Assert.Equal(StatusCodes.Status404NotFound, (await DeletePackageAsync(site, version, users.Admin)).StatusCode);
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
+    public async Task 停用被依赖的插件与删包时删数据()
+    {
+        var root = TempRoot();
+        try
+        {
+            await using var factory = new SiteFactory();
+            await using var site = await CreateSiteAsync(factory, root, null);
+            var users = await TestUsers.CreateAsync(site, Ct);
+            var version = SampleVersion();
+
+            // 两个包：被依赖者先装，依赖者的清单里写 dependencies（审计要求被依赖者已安装）
+            Assert.Equal(StatusCodes.Status200OK, (await UploadVariantAsync(site, users.Admin, BaseId, null)).StatusCode);
+            Assert.Equal(StatusCodes.Status200OK, (await UploadVariantAsync(site, users.Admin, DependentId, BaseId)).StatusCode);
+
+            // 插件列表提前给出依赖者：后台据此先提示再停用
+            var listed = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins", users.Admin, cancellationToken: Ct)).GetProperty("plugins");
+            var baseEntry = Assert.Single(listed.EnumerateArray(), static p => p.GetProperty("id").GetString() == BaseId);
+            Assert.Equal([DependentId], Ids(baseEntry.GetProperty("dependents")));
+            Assert.Empty(Assert.Single(listed.EnumerateArray(), static p => p.GetProperty("id").GetString() == DependentId).GetProperty("dependents").EnumerateArray());
+
+            // 直接停用被依赖者：409，detail 与 extensions.dependents 都列出依赖者，描述不动
+            var conflict = await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{BaseId}/disable", null, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status409Conflict, conflict.StatusCode);
+            var problem = ApiClient.Json(conflict);
+            Assert.Contains(DependentId, problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
+            Assert.Equal([DependentId], Ids(problem.GetProperty("dependents")));
+            Assert.Contains(
+                ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins", users.Admin, cancellationToken: Ct)).GetProperty("plugins").EnumerateArray(),
+                static p => p.GetProperty("id").GetString() == BaseId && p.GetProperty("enabled").GetBoolean());
+
+            // withDependents=true：两个一起从描述里去掉
+            var disabled = await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{BaseId}/disable?withDependents=true", null, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, disabled.StatusCode);
+            var enabled = Ids(ApiClient.Json(disabled).GetProperty("plugins"));
+            Assert.DoesNotContain(BaseId, enabled);
+            Assert.DoesNotContain(DependentId, enabled);
+
+            // deleteData=true：包删掉，插件名下的文档也删掉（插件自己的表由卸载回调负责）
+            await using (var scope = site.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+                db.Documents.Add(new DocumentRecord { PluginId = BaseId, Collection = "notes", Key = "k", Json = """{"a":1}""" });
+                db.Documents.Add(new DocumentRecord { PluginId = DependentId, Collection = "notes", Key = "k", Json = """{"a":2}""" });
+                _ = await db.SaveChangesAsync(Ct);
+            }
+
+            var removed = await ApiClient.SendAsync(site, "DELETE", $"/api/v1/admin/plugins/{BaseId}/package?version={version}&deleteData=true", null, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status204NoContent, removed.StatusCode);
+            await using (var scope = site.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+                Assert.Equal([DependentId], await db.Documents.Select(d => d.PluginId).ToArrayAsync(Ct));
+            }
         }
         finally
         {
@@ -840,9 +911,44 @@ public sealed class PluginInstallApiTests
     private static Task<TestResponse> UploadAsync(TestSite site, byte[] body, string contentType, ClaimsPrincipal user) =>
         site.SendAsync(new TestRequest(InstallPath) { Method = "POST", RawBody = body, ContentType = contentType, User = user }, Ct);
 
-    /// <summary>删某个版本的包：不带 version 时内核把「没启用」也当成「已启用」（见报告），这里一律带上。</summary>
+    /// <summary>删某个版本的包（不带 version 删全部版本的路径在命令行测试里）。</summary>
     private static Task<TestResponse> DeletePackageAsync(TestSite site, string version, ClaimsPrincipal user) =>
         ApiClient.SendAsync(site, "DELETE", $"/api/v1/admin/plugins/{SampleId}/package?version={version}", null, user, cancellationToken: Ct);
+
+    /// <summary>上传并启用一个换了清单 ID 的示例插件包。</summary>
+    /// <param name="site">站点。</param>
+    /// <param name="user">调用者。</param>
+    /// <param name="pluginId">清单里的插件 ID。</param>
+    /// <param name="dependsOn">必需依赖的插件 ID；<see langword="null"/> 为不依赖别人。</param>
+    /// <returns>响应。</returns>
+    private static Task<TestResponse> UploadVariantAsync(TestSite site, ClaimsPrincipal user, string pluginId, string? dependsOn)
+    {
+        var (body, contentType) = ApiClient.Multipart("file", pluginId + ".nupkg", BuildVariantPackage(pluginId, dependsOn), "application/octet-stream", ("enable", "true"));
+        return UploadAsync(site, body, contentType, user);
+    }
+
+    /// <summary>示例插件的程序集 + 改过 ID 与 dependencies 的清单：依赖检查只看清单，不看代码。</summary>
+    private static byte[] BuildVariantPackage(string pluginId, string? dependsOn)
+    {
+        var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(SampleDirectory, "plugin.json")))!.AsObject();
+        manifest["id"] = pluginId;
+        manifest["name"] = pluginId;
+        if (dependsOn is not null)
+        {
+            manifest["dependencies"] = new JsonObject { [dependsOn] = ">=0.1.0" };
+        }
+
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            Add(zip, "plugin.json", Encoding.UTF8.GetBytes(manifest.ToJsonString()));
+            Add(zip, $"lib/net10.0/{AssemblyFile}", File.ReadAllBytes(Path.Combine(SampleDirectory, AssemblyFile)));
+        }
+
+        return buffer.ToArray();
+    }
+
+    private static string?[] Ids(JsonElement array) => [.. array.EnumerateArray().Select(static p => p.GetString())];
 
     private static IReadOnlyList<string> Codes(TestResponse response) =>
         [.. ApiClient.Json(response).GetProperty("findings").EnumerateArray().Select(static f => f.GetProperty("code").GetString()!)];

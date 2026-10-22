@@ -1,15 +1,20 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Identity;
+using NetPress.Jobs;
 using NetPress.Kernel.Shells;
 using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
+using NetPress.Samples.Events;
+using NetPress.Samples.Events.Contracts;
+using NetPress.Samples.Events.Data;
 using NetPress.Shells;
 using NetPress.Testing;
 using NetPress.Theming;
@@ -58,6 +63,34 @@ internal static class DatabaseAssertions
         Assert.Contains("<p>正文 &lt;b&gt;</p>", response.Body, StringComparison.Ordinal);
         Assert.Equal(404, (await site.SendAsync("/" + slug + "-missing", cancellationToken)).StatusCode);
         Assert.NotNull(site.Shell.Services.GetRequiredService<IPermalinkRouter>().PermalinkFor("post", slug));
+    }
+
+    public static async Task 插件自建表的迁移与读写(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
+    {
+        // Events 示例只有一套迁移（中立列类型），两种数据库上都要建出对的表：Shell 构建的迁移步会执行它
+        await using var fixture = new ShellFixture();
+        await using var site = await fixture.CreateSiteAsync(
+            plugins: [typeof(EventsPlugin)],
+            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia().AddNetPressJobs().AddNetPressApi(),
+            cancellationToken: cancellationToken);
+
+        await using var scope = site.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
+        Assert.Equal("netpress_samples_events_", db.TablePrefix);
+        Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
+
+        // 自增主键、唯一索引与幂等的重复报名在两种数据库上行为一致
+        var slug = $"party-{Guid.NewGuid():N}";
+        var calendar = scope.ServiceProvider.GetRequiredService<IEventCalendar>();
+        Assert.Equal(1, await calendar.RegisterAsync(slug, "张三", "A@example.com", cancellationToken));
+        Assert.Equal(1, await calendar.RegisterAsync(slug, "张三（改）", "a@example.com", cancellationToken));
+        Assert.Equal(2, await calendar.RegisterAsync(slug, "李四", "b@example.com", cancellationToken));
+
+        var rows = await db.Registrations.Where(r => r.EventSlug == slug).OrderBy(static r => r.Id).ToListAsync(cancellationToken);
+        Assert.Equal(["a@example.com", "b@example.com"], rows.Select(static r => r.Email));
+        Assert.All(rows, static r => Assert.True(r.Id > 0, "自增主键没生效"));
+        Assert.Equal("张三（改）", rows[0].Name);
     }
 
     public static async Task 站点描述存储往返(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
@@ -115,7 +148,7 @@ internal static class DatabaseAssertions
 
                 Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-                Assert.Equal(["access_tokens", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "role_claims", "roles", "settings", "shell_descriptors", "sites", "terms", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"], db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
+                Assert.Equal(["access_tokens", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "plugin_documents", "plugin_states", "role_claims", "roles", "settings", "shell_descriptors", "sites", "terms", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"], db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
                 Assert.Equal("primary_url", db.Model.FindEntityType(typeof(SiteRecord))!.FindProperty(nameof(SiteRecord.PrimaryUrl))!.GetColumnName());
 
                 var site = new SiteRecord

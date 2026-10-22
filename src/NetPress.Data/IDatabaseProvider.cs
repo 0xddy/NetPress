@@ -1,4 +1,6 @@
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using NetPress.Plugins;
 
 namespace NetPress.Data;
 
@@ -15,6 +17,18 @@ public interface IDatabaseProvider
     /// <param name="options">选项构建器。</param>
     /// <param name="connectionString">连接串。</param>
     void Configure(DbContextOptionsBuilder options, string connectionString);
+
+    /// <summary>配置一个插件的 <c>DbContext</c>：独立的迁移历史表、迁移所在的程序集。</summary>
+    /// <param name="options">选项构建器。</param>
+    /// <param name="connectionString">连接串。</param>
+    /// <param name="migrationsHistoryTable">迁移历史表名。</param>
+    /// <param name="migrationsAssembly">迁移所在的程序集。</param>
+    void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, Assembly migrationsAssembly);
+
+    /// <summary>跨实例的互斥锁实现；返回 <see langword="null"/> 表示用进程内锁（单实例数据库，如 SQLite）。</summary>
+    /// <param name="connectionString">连接串。</param>
+    /// <returns>锁或 <see langword="null"/>。</returns>
+    IDistributedLock? CreateLock(string connectionString);
 }
 
 /// <summary>数据库能力。</summary>

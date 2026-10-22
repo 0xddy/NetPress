@@ -18,6 +18,17 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsAssembly(typeof(SqliteDatabaseProvider).Assembly.GetName().Name));
     }
 
+    /// <inheritdoc />
+    public void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, System.Reflection.Assembly migrationsAssembly)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(migrationsAssembly);
+        options.UseSqlite(connectionString, sqlite => sqlite.MigrationsHistoryTable(migrationsHistoryTable).MigrationsAssembly(migrationsAssembly));
+    }
+
+    /// <inheritdoc />
+    public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => null;   // SQLite 只有单实例：进程内锁就够
+
     private sealed class SqliteFeatures : IDatabaseFeatures
     {
         public bool SupportsJsonContainment => false;

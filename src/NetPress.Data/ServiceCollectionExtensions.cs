@@ -1,8 +1,12 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NetPress.Data.Documents;
+using NetPress.Data.Plugins;
 using NetPress.Data.Shells;
+using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Plugins;
 
 namespace NetPress.Data;
 
@@ -26,6 +30,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(provider.Features);
         services.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
         services.TryAddSingleton<IShellDescriptorStore, ShellDescriptorStore>();
+        services.TryAddSingleton<IPluginStateStore, PluginStateStore>();
+        services.TryAddSingleton<IPluginDataEraser, PluginDataEraser>();
+        services.TryAddSingleton<IDistributedLock>(provider.CreateLock(connectionString) ?? new InProcessLock());
         services.TryAddSingleton<SiteStore>();
         services.AddOptions<DataOptions>();
         if (configuration is not null)
@@ -43,6 +50,8 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<SiteSnapshotProvider>();
             shell.AddSingleton<Sites.ISiteInfo, SiteInfoAdapter>();
             shell.AddScoped<Settings.ISettingStore, SettingStore>();
+            shell.AddSingleton<IPluginDatabase>(new PluginDatabase(provider, connectionString));
+            shell.AddScoped<NetPress.Documents.IDocumentStoreFactory, DocumentStoreFactory>();
         }));
         return services;
     }

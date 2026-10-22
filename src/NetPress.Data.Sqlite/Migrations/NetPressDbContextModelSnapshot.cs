@@ -588,6 +588,78 @@ namespace NetPress.Data.Sqlite.Migrations
                     b.ToTable("content_terms", (string)null);
                 });
 
+            modelBuilder.Entity("NetPress.Data.Entities.DocumentRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Collection")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("collection");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Index1")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("index1");
+
+                    b.Property<string>("Index2")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("index2");
+
+                    b.Property<string>("Index3")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("index3");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("json");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key");
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("plugin_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plugin_documents");
+
+                    b.HasIndex("PluginId", "Collection", "Index1")
+                        .HasDatabaseName("ix_plugin_documents_plugin_id_collection_index1");
+
+                    b.HasIndex("PluginId", "Collection", "Index2")
+                        .HasDatabaseName("ix_plugin_documents_plugin_id_collection_index2");
+
+                    b.HasIndex("PluginId", "Collection", "Index3")
+                        .HasDatabaseName("ix_plugin_documents_plugin_id_collection_index3");
+
+                    b.HasIndex("PluginId", "Collection", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plugin_documents_plugin_id_collection_key");
+
+                    b.ToTable("plugin_documents", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.JobRecord", b =>
                 {
                     b.Property<long>("Id")
@@ -853,6 +925,45 @@ namespace NetPress.Data.Sqlite.Migrations
                         .HasDatabaseName("ix_menus_slug");
 
                     b.ToTable("menus", (string)null);
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.PluginStateRecord", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("ActivatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("activated_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("FirstActivatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("first_activated_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plugin_states");
+
+                    b.ToTable("plugin_states", (string)null);
                 });
 
             modelBuilder.Entity("NetPress.Data.Entities.RoleRecord", b =>

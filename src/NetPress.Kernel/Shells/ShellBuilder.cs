@@ -274,6 +274,38 @@ public sealed class ShellBuilder : IShellContextBuilder
 
             timings.Add(new ShellBuildStepTiming(ShellBuildStep.Freeze, Stopwatch.GetElapsedTime(step)));
 
+            // 8b. 迁移：插件登记的迁移（AddPluginDbContext 等）在分布式锁里依次执行；容器建好之后才解析得到它们的 DbContext
+            step = Stopwatch.GetTimestamp();
+            var migrators = provider.GetServices<NetPress.Plugins.IPluginMigrator>().ToList();
+            if (migrators.Count > 0)
+            {
+                try
+                {
+                    var migrationLock = _host.GetService<NetPress.Plugins.IDistributedLock>() ?? new InProcessLock();
+                    await using var migrationHandle = await migrationLock.AcquireAsync("netpress:migrations", cancellationToken);
+                    foreach (var migrator in migrators)
+                    {
+                        try
+                        {
+                            await using var migrationScope = provider.CreateAsyncScope();
+                            await migrator.MigrateAsync(migrationScope.ServiceProvider, cancellationToken);
+                            ShellLog.PluginMigrated(_logger, migrator.PluginId);
+                        }
+                        catch (Exception ex) when (ex is not OperationCanceledException)
+                        {
+                            throw new ShellBuildException(ShellBuildStep.Migrate, migrator.PluginId, $"插件 {migrator.PluginId} 的迁移失败：{ex.Message}", ex);
+                        }
+                    }
+                }
+                catch
+                {
+                    await provider.DisposeAsync();
+                    throw;
+                }
+            }
+
+            timings.Add(new ShellBuildStepTiming(ShellBuildStep.Migrate, Stopwatch.GetElapsedTime(step)));
+
             try
             {
                 // 9. 派生结构：路由表、菜单树等随后续阶段加入；现在只组装管线

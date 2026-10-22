@@ -1,0 +1,92 @@
+using System.Reflection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Data.Entities;
+using NetPress.Kernel.Plugins;
+using NuGet.Versioning;
+
+namespace NetPress.Data.Plugins;
+
+/// <summary><see cref="IPluginStateStore"/> 的 EF 实现（宿主级，自己开作用域）。</summary>
+public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginStateStore
+{
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, PluginState>> LoadAsync(CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var rows = await db.PluginStates.AsNoTracking().ToListAsync(cancellationToken);
+        var states = new Dictionary<string, PluginState>(StringComparer.Ordinal);
+        foreach (var row in rows)
+        {
+            if (SemanticVersion.TryParse(row.Version, out var version))
+            {
+                states[row.Id] = new PluginState(row.Id, version, new DateTimeOffset(row.FirstActivatedAt, TimeSpan.Zero), new DateTimeOffset(row.ActivatedAt, TimeSpan.Zero), row.IsActive);
+            }
+        }
+
+        return states;
+    }
+
+    /// <inheritdoc />
+    public async Task SaveAsync(PluginState state, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var row = await db.PluginStates.FindAsync([state.Id], cancellationToken);
+        if (row is null)
+        {
+            row = new PluginStateRecord { Id = state.Id, Version = state.Version.ToNormalizedString() };
+            db.PluginStates.Add(row);
+        }
+
+        row.Version = state.Version.ToNormalizedString();
+        row.FirstActivatedAt = state.FirstActivatedAt.UtcDateTime;
+        row.ActivatedAt = state.ActivatedAt.UtcDateTime;
+        row.IsActive = state.IsActive;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> RemoveAsync(string pluginId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pluginId);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        return await db.PluginStates.Where(s => s.Id == pluginId).ExecuteDeleteAsync(cancellationToken) > 0;
+    }
+}
+
+/// <summary>按站点的数据库提供者配置插件的 <see cref="PluginDbContext"/>。</summary>
+/// <param name="provider">提供者。</param>
+/// <param name="connectionString">连接串。</param>
+public sealed class PluginDatabase(IDatabaseProvider provider, string connectionString) : IPluginDatabase
+{
+    /// <inheritdoc />
+    public void Configure(DbContextOptionsBuilder options, string pluginId, Assembly migrationsAssembly)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        ArgumentNullException.ThrowIfNull(migrationsAssembly);
+        provider.Configure(options, connectionString, PluginDbContext.MigrationsHistoryTableOf(pluginId), migrationsAssembly);
+        options.EnableServiceProviderCaching(false);   // 插件程序集要能被回收：EF 的内部容器不进静态缓存
+        options.ConfigureWarnings(static warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));   // 一套迁移跑两种库：列类型随提供者变，快照对不上另一种是正常的
+    }
+}
+
+/// <summary>卸载并删数据：清掉文档、它名下的设置、激活状态。插件自己的表由它的 <c>OnUninstallingAsync</c> 负责。</summary>
+public sealed class PluginDataEraser(IServiceScopeFactory scopes) : IPluginDataEraser
+{
+    /// <inheritdoc />
+    public async Task EraseAsync(string pluginId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        await db.Documents.Where(d => d.PluginId == pluginId).ExecuteDeleteAsync(cancellationToken);
+        await db.Settings.Where(s => s.Owner == pluginId).ExecuteDeleteAsync(cancellationToken);
+        await db.PluginStates.Where(s => s.Id == pluginId).ExecuteDeleteAsync(cancellationToken);
+    }
+}
