@@ -10,6 +10,7 @@ using NetPress.Kernel.Shells;
 using NetPress.Rendering;
 using NetPress.Themes;
 using NetPress.Theming.Liquid;
+using NetPress.Theming.Views;
 
 namespace NetPress.Theming;
 
@@ -40,8 +41,14 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<IOptions<ThemingOptions>>());
             shell.AddSingleton(host.GetRequiredService<IOptions<SiteOptions>>());
             shell.AddSingleton(shellServices => CreateRuntime(shellServices, context));
+            shell.AddSingleton<ITemplateValidator>(static shellServices => new TemplateValidator(shellServices.GetRequiredService<ThemeRuntime>()));
+            shell.AddScoped<ITemplateOverrideStore, TemplateOverrideStore>();
+            shell.AddScoped<RegionStore>();
+            shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());
+            shell.AddScoped<ContentViewFactory>();
             shell.AddScoped<IPageRenderer, FluidPageRenderer>();
         }));
+        services.AddSingleton<IShellRegistryContributor, FormRegistryContributor>();
         services.AddSingleton<IShellPipelineContributor, ThemeAssetsPipeline>();
         return services;
     }
@@ -73,8 +80,26 @@ public static class ServiceCollectionExtensions
 
         var pluginTemplates = context.Plugins.Select(static p => Path.Combine(p.Directory, "templates")).ToArray();
         var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger);
+        TemplateOverrideStore.LoadIntoRuntime(shell, runtime);
         ThemingLog.ThemeLoaded(logger, chain.Count == 0 ? "（无主题）" : string.Join(" → ", chain.Select(static t => $"{t.Id}@{t.Manifest.Version}")), runtime.Files.LayerCount);
         return runtime;
+    }
+
+    /// <summary>前台表单注册表：核心登记登录、登出，评论模块启用时登记评论表单。</summary>
+    private sealed class FormRegistryContributor : IShellRegistryContributor
+    {
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
+            var forms = new FormRegistry();
+            forms.Add("login", "/account/login");
+            forms.Add("logout", "/account/logout");
+            if (context.Descriptor.Plugins.Any(static p => p.Id == "netpress.comments"))
+            {
+                forms.Add("comment", "/api/v1/comments/form");
+            }
+
+            registries.Add(typeof(IFormRegistry), forms, RegistrySet.CorePluginId);
+        }
     }
 
     /// <summary>主题资源：<c>/_themes/{id}/{version}/…</c> → <c>themes/{id}/assets/…</c>，主题链里每个主题一份，长期缓存。</summary>

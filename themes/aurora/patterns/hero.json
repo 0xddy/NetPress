@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "blocks": [
+    { "type": "core/group", "attrs": { "className": "hero" }, "children": [
+      { "type": "core/heading", "attrs": { "level": 2, "text": "欢迎来到 NetPress" } },
+      { "type": "core/paragraph", "attrs": { "text": "一个用 .NET 写的内容管理系统。" } }
+    ] }
+  ]
+}

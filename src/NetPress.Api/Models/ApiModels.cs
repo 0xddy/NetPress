@@ -315,6 +315,29 @@ public sealed record PluginsResponse(long DescriptorVersion, IReadOnlyList<Plugi
 /// <summary>主题。</summary>
 public sealed record ThemeResponse(string Id, string Name, string Version, string? Description, string? Parent, bool Active);
 
+/// <summary>模板覆盖。</summary>
+public sealed record TemplateOverrideResponse(string ThemeId, string Path, string Content, DateTimeOffset UpdatedAt, int Version, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Warnings);
+
+/// <summary>写模板覆盖。</summary>
+public sealed class TemplateWriteRequest
+{
+    /// <summary>模板内容。</summary>
+    public string Content { get; set; } = "";
+}
+
+/// <summary>区域内容。</summary>
+public sealed record RegionResponse(string ThemeId, string Region, BlockTree Body, DateTimeOffset UpdatedAt, int Version);
+
+/// <summary>写区域内容。</summary>
+public sealed class RegionWriteRequest
+{
+    /// <summary>区块树。</summary>
+    public BlockTree? Body { get; set; }
+
+    /// <summary>纯文本（没给区块树时按段落变成段落区块）。</summary>
+    public string? Text { get; set; }
+}
+
 /// <summary>站点描述（启停插件、切主题的结果）。</summary>
 public sealed record DescriptorResponse(long Version, string? Theme, IReadOnlyList<string> Plugins);
 
@@ -378,6 +401,12 @@ public sealed record JobRunResponse(int Scheduled, int Executed, IReadOnlyDictio
 [JsonSerializable(typeof(PageResponse<SearchHit>))]
 [JsonSerializable(typeof(PluginsResponse))]
 [JsonSerializable(typeof(ThemeResponse[]))]
+[JsonSerializable(typeof(TemplateOverrideResponse))]
+[JsonSerializable(typeof(TemplateOverrideResponse[]))]
+[JsonSerializable(typeof(TemplateWriteRequest))]
+[JsonSerializable(typeof(RegionResponse))]
+[JsonSerializable(typeof(RegionResponse[]))]
+[JsonSerializable(typeof(RegionWriteRequest))]
 [JsonSerializable(typeof(DescriptorResponse))]
 [JsonSerializable(typeof(JobResponse))]
 [JsonSerializable(typeof(PageResponse<JobResponse>))]

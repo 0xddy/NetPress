@@ -32,4 +32,12 @@ public static class RenderHooks
 
     /// <summary><c>&lt;body&gt;</c> 的 class 列表（空格分隔）。</summary>
     public static readonly FilterHook<string, IRequestContext> BodyClass = new("render.body-class");
+
+    /// <summary>区域的输出（以区域名为键）：值是用户放置的区块渲染结果，插件可往区域里加东西（相当于小工具）。</summary>
+    public static readonly KeyedFilterHook<Html, RegionArgs> Region = new("render.region");
 }
+
+/// <summary><c>Render.Region</c> 的参数。</summary>
+/// <param name="Region">区域名。</param>
+/// <param name="Request">当前请求。</param>
+public sealed record RegionArgs(string Region, IRequestContext Request);

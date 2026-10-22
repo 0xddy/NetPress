@@ -35,7 +35,11 @@ internal sealed class SiteFactory : IAsyncDisposable
     /// <summary>仓库里的 themes/ 目录（测试进程的工作目录是 artifacts/bin/…）。</summary>
     public static string ThemesPath { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(SiteFactory).Assembly.Location)!, "..", "..", "..", "..", "themes"));
 
-    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure = null, string? theme = null, CancellationToken cancellationToken = default)
+    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure = null, string? theme = null, CancellationToken cancellationToken = default) =>
+        await CreateAsync(plugins, configure, theme, null, cancellationToken);
+
+    /// <summary>起站点，可指定主题目录（子主题覆盖测试用临时目录）。</summary>
+    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         await using (var data = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), $"Data Source={_path}").BuildServiceProvider())
@@ -67,7 +71,7 @@ internal sealed class SiteFactory : IAsyncDisposable
                     .AddNetPressMedia(media => media.UploadsDirectory = _uploads)
                     .AddNetPressJobs(jobs => jobs.Worker = false)
                     .AddNetPressApi();
-                services.Configure<ThemingOptions>(o => o.Path = ThemesPath);
+                services.Configure<ThemingOptions>(o => o.Path = themesPath ?? ThemesPath);
             },
             cancellationToken: cancellationToken);
         return site;

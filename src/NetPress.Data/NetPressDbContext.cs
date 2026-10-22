@@ -61,6 +61,12 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>个人访问令牌。</summary>
     public DbSet<AccessTokenRecord> AccessTokens => Set<AccessTokenRecord>();
 
+    /// <summary>模板覆盖。</summary>
+    public DbSet<ThemeTemplateRecord> ThemeTemplates => Set<ThemeTemplateRecord>();
+
+    /// <summary>区域内容。</summary>
+    public DbSet<ThemeRegionRecord> ThemeRegions => Set<ThemeRegionRecord>();
+
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
@@ -247,6 +253,28 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             profile.Property(static p => p.Version).IsConcurrencyToken();
             profile.HasOne<UserRecord>().WithOne().HasForeignKey<UserProfileRecord>(static p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             profile.HasIndex(static p => p.Slug).IsUnique();
+        });
+
+        builder.Entity<ThemeTemplateRecord>(template =>
+        {
+            template.ToTable("theme_templates");
+            template.HasKey(static t => t.Id);
+            template.Property(static t => t.ThemeId).HasMaxLength(100).IsRequired();
+            template.Property(static t => t.Path).HasMaxLength(300).IsRequired();
+            template.Property(static t => t.Content).IsRequired();
+            template.Property(static t => t.Version).IsConcurrencyToken();
+            template.HasIndex(static t => new { t.ThemeId, t.Path }).IsUnique();
+        });
+
+        builder.Entity<ThemeRegionRecord>(region =>
+        {
+            region.ToTable("theme_regions");
+            region.HasKey(static r => r.Id);
+            region.Property(static r => r.ThemeId).HasMaxLength(100).IsRequired();
+            region.Property(static r => r.Region).HasMaxLength(100).IsRequired();
+            region.Property(static r => r.Body).HasColumnType(json).IsRequired();
+            region.Property(static r => r.Version).IsConcurrencyToken();
+            region.HasIndex(static r => new { r.ThemeId, r.Region }).IsUnique();
         });
 
         builder.Entity<AccessTokenRecord>(token =>

@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <RootNamespace>NetPress.Theming</RootNamespace>
+    <!-- Fluid 的 ITemplateCache 标为「评估中」（FLUID001）：片段缓存要按修改时间精确匹配，只能实现它 -->
+    <NoWarn>$(NoWarn);FLUID001</NoWarn>
     <Description>NetPress 主题子系统：主题加载、模板解析、Liquid 渲染、设计令牌、资源排队。</Description>
   </PropertyGroup>
 

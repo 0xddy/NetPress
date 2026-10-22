@@ -7,14 +7,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Kernel.Shells;
-using NetPress.Media;
 using NetPress.Menus;
 using NetPress.Rendering;
 using NetPress.Routing;
@@ -32,81 +30,71 @@ public sealed class FluidPageRenderer : IPageRenderer
 {
     private readonly ThemeRuntime _theme;
     private readonly IHooks _hooks;
-    private readonly IBlockRenderer _blocks;
     private readonly IPermalinkRouter _router;
     private readonly IContentTypeRegistry _types;
-    private readonly ITermStore _terms;
-    private readonly IUserDirectory _users;
     private readonly ICurrentUser _currentUser;
     private readonly IContentAuthorizer _authorizer;
     private readonly IMenuStore _menus;
     private readonly ICommentStore _comments;
-    private readonly IMediaLibrary _media;
+    private readonly ContentViewFactory _views;
     private readonly SiteSnapshotProvider _site;
     private readonly IOptions<SiteOptions> _siteOptions;
+    private readonly IServiceProvider _services;
     private readonly IHostEnvironment? _environment;
 
     /// <summary>创建渲染器。</summary>
     /// <param name="theme">主题运行时。</param>
     /// <param name="hooks">钩子。</param>
-    /// <param name="blocks">区块渲染器。</param>
-    /// <param name="router">固定链接路由器。</param>
+    /// <param name="router">固定链接。</param>
     /// <param name="types">内容类型注册表。</param>
-    /// <param name="terms">术语存储。</param>
-    /// <param name="users">用户目录。</param>
-    /// <param name="currentUser">当前访客。</param>
-    /// <param name="authorizer">内容资源授权。</param>
+    /// <param name="currentUser">当前用户。</param>
+    /// <param name="authorizer">内容授权。</param>
     /// <param name="menus">菜单存储。</param>
     /// <param name="comments">评论存储。</param>
-    /// <param name="media">媒体库。</param>
+    /// <param name="views">内容视图工厂。</param>
     /// <param name="site">站点快照。</param>
-    /// <param name="siteOptions">站点 URL 选项。</param>
-    /// <param name="environment">宿主环境。</param>
+    /// <param name="siteOptions">站点选项。</param>
+    /// <param name="services">本次请求的服务作用域（标签用）。</param>
+    /// <param name="environment">宿主环境（开发环境显示模板错误原因）。</param>
     public FluidPageRenderer(
         ThemeRuntime theme,
         IHooks hooks,
-        IBlockRenderer blocks,
         IPermalinkRouter router,
         IContentTypeRegistry types,
-        ITermStore terms,
-        IUserDirectory users,
         ICurrentUser currentUser,
         IContentAuthorizer authorizer,
         IMenuStore menus,
         ICommentStore comments,
-        IMediaLibrary media,
+        ContentViewFactory views,
         SiteSnapshotProvider site,
         IOptions<SiteOptions> siteOptions,
+        IServiceProvider services,
         IHostEnvironment? environment = null)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(hooks);
-        ArgumentNullException.ThrowIfNull(blocks);
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(types);
-        ArgumentNullException.ThrowIfNull(terms);
-        ArgumentNullException.ThrowIfNull(users);
         ArgumentNullException.ThrowIfNull(currentUser);
         ArgumentNullException.ThrowIfNull(authorizer);
         ArgumentNullException.ThrowIfNull(menus);
         ArgumentNullException.ThrowIfNull(comments);
-        ArgumentNullException.ThrowIfNull(media);
+        ArgumentNullException.ThrowIfNull(views);
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(siteOptions);
+        ArgumentNullException.ThrowIfNull(services);
         _theme = theme;
         _hooks = hooks;
-        _blocks = blocks;
         _router = router;
         _types = types;
-        _terms = terms;
-        _users = users;
         _currentUser = currentUser;
         _authorizer = authorizer;
         _menus = menus;
         _comments = comments;
-        _media = media;
+        _views = views;
         _site = site;
         _siteOptions = siteOptions;
+        _services = services;
         _environment = environment;
     }
 
@@ -218,17 +206,18 @@ public sealed class FluidPageRenderer : IPageRenderer
             Slug = request.Content?.Slug,
             Search = route.Search,
             Taxonomy = request.Term?.Taxonomy ?? route.Taxonomy,
-            Term = request.Term is { } currentTerm ? TermViewOf(currentTerm) : null,
-            Author = request.Author is { } currentAuthor ? AuthorViewOf(currentAuthor) : null,
+            Term = request.Term is { } currentTerm ? _views.TermViewOf(currentTerm) : null,
+            Author = request.Author is { } currentAuthor ? _views.AuthorViewOf(currentAuthor) : null,
             BodyClass = bodyClass,
         };
 
-        ContentView? content = request.Content is { } current ? new ContentView(current, _hooks, _blocks, _router.PermalinkFor(current)) : null;
-        var contents = request.Contents.Items.Select(c => new ContentView(c, _hooks, _blocks, _router.PermalinkFor(c))).ToList();
-        await FillTermsAsync(content, contents, request, cancellationToken);
-        await FillAuthorsAsync(content, contents, request, cancellationToken);
-        await FillFeaturedImagesAsync(content, contents, request, cancellationToken);
-        await FillCommentCountsAsync(content, contents, request, cancellationToken);
+        var contents = await _views.CreateAsync(request.Contents.Items, cancellationToken);
+        ContentView? content = null;
+        if (request.Content is { } current)
+        {
+            content = contents.Find(v => v.Id == current.Id) ?? (await _views.CreateAsync([current], cancellationToken))[0];
+        }
+
         var menus = await ResolveMenusAsync(route, cancellationToken);
         var comments = content is not null && content.CommentsOpen ? await CommentViewsAsync(request.Content!.Id, cancellationToken) : [];
         var pagination = request.IsSingular || request.Is404 ? null : new PaginationView
@@ -241,9 +230,19 @@ public sealed class FluidPageRenderer : IPageRenderer
             NextUrl = request.Contents.HasNext ? PageUrl(route, request.Contents.Page + 1) : null,
         };
 
+        Html? csrfField = null;
+        string? csrfToken = null;
+        if (http.RequestServices.GetService<IAntiforgery>() is { } antiforgery)
+        {
+            var tokens = antiforgery.GetAndStoreTokens(http);
+            csrfToken = tokens.RequestToken ?? "";
+            csrfField = new Html($"<input type=\"hidden\" name=\"{tokens.FormFieldName}\" value=\"{WebUtility.HtmlEncode(csrfToken)}\">");
+        }
+
         var title = _hooks.Apply(RenderHooks.Title, DocumentTitle(request, content, site.Name), request);
         var page = new PageContext
         {
+            CsrfField = csrfField,
             Title = title,
             Description = content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
             Canonical = baseUrl + route.Path,
@@ -255,6 +254,9 @@ public sealed class FluidPageRenderer : IPageRenderer
             Principal = _currentUser.Principal,
             Authorizer = _authorizer,
             Menus = menus,
+            Services = _services,
+            Request = request,
+            CancellationToken = cancellationToken,
         };
 
         var context = new TemplateContext(_theme.Options.TemplateOptions) { AllowModelMembers = false };
@@ -268,12 +270,11 @@ public sealed class FluidPageRenderer : IPageRenderer
         context.SetValue("pagination", pagination);
         context.SetValue("page", request.Data.ToDictionary(static kv => kv.Key, static kv => kv.Value, StringComparer.Ordinal));
 
-        // 防伪令牌：表单放 {{ csrf_field }}，脚本用 {{ csrf_token }}（头名见 API 的 /account/csrf）
-        if (http.RequestServices.GetService<IAntiforgery>() is { } antiforgery)
+        // 防伪令牌：表单放 {{ csrf_field }} 或 {% csrf %}，脚本用 {{ csrf_token }}（头名见 API 的 /account/csrf）
+        if (csrfField is not null)
         {
-            var tokens = antiforgery.GetAndStoreTokens(http);
-            context.SetValue("csrf_token", tokens.RequestToken ?? "");
-            context.SetValue("csrf_field", new Html($"<input type=\"hidden\" name=\"{tokens.FormFieldName}\" value=\"{WebUtility.HtmlEncode(tokens.RequestToken ?? "")}\">"));
+            context.SetValue("csrf_token", csrfToken ?? "");
+            context.SetValue("csrf_field", csrfField);
         }
 
         // 评论表单：评论模块启用时才有地址
@@ -289,126 +290,6 @@ public sealed class FluidPageRenderer : IPageRenderer
     }
 
     /// <summary>列表里的内容与当前内容的术语一次取完，填进视图。</summary>
-    private async Task FillTermsAsync(ContentView? content, List<ContentView> contents, IRequestContext request, CancellationToken cancellationToken)
-    {
-        var ids = request.Contents.Items.Select(static c => c.Id).ToList();
-        if (request.Content is { } current && !ids.Contains(current.Id))
-        {
-            ids.Add(current.Id);
-        }
-
-        if (ids.Count == 0)
-        {
-            return;
-        }
-
-        var byContent = await _terms.ForContentsAsync(ids, cancellationToken);
-        for (var i = 0; i < contents.Count; i++)
-        {
-            Fill(contents[i], request.Contents.Items[i].Id);
-        }
-
-        if (content is not null && request.Content is { } own)
-        {
-            Fill(content, own.Id);
-        }
-
-        void Fill(ContentView view, long id)
-        {
-            if (!byContent.TryGetValue(id, out var byTaxonomy))
-            {
-                return;
-            }
-
-            foreach (var (taxonomy, terms) in byTaxonomy)
-            {
-                view.Terms[taxonomy] = [.. terms.Select(TermViewOf)];
-            }
-        }
-    }
-
-    /// <summary>列表里的内容与当前内容的作者一次取完，填进视图。</summary>
-    private async Task FillAuthorsAsync(ContentView? content, List<ContentView> contents, IRequestContext request, CancellationToken cancellationToken)
-    {
-        var ids = request.Contents.Items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).ToList();
-        if (request.Content?.AuthorId is { } own)
-        {
-            ids.Add(own);
-        }
-
-        if (ids.Count == 0)
-        {
-            return;
-        }
-
-        var users = await _users.ForIdsAsync([.. ids.Distinct()], cancellationToken);
-        for (var i = 0; i < contents.Count; i++)
-        {
-            if (request.Contents.Items[i].AuthorId is { } authorId && users.TryGetValue(authorId, out var author))
-            {
-                contents[i].Author = AuthorViewOf(author);
-            }
-        }
-
-        if (content is not null && request.Content?.AuthorId is { } current && users.TryGetValue(current, out var currentAuthor))
-        {
-            content.Author = AuthorViewOf(currentAuthor);
-        }
-    }
-
-    /// <summary>特色图一次批量取完。</summary>
-    private async Task FillFeaturedImagesAsync(ContentView? content, List<ContentView> contents, IRequestContext request, CancellationToken cancellationToken)
-    {
-        var ids = request.Contents.Items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).ToList();
-        if (request.Content?.FeaturedMediaId is { } own)
-        {
-            ids.Add(own);
-        }
-
-        if (ids.Count == 0)
-        {
-            return;
-        }
-
-        var items = await _media.ForIdsAsync([.. ids.Distinct()], cancellationToken);
-        for (var i = 0; i < contents.Count; i++)
-        {
-            if (request.Contents.Items[i].FeaturedMediaId is { } mediaId && items.TryGetValue(mediaId, out var item))
-            {
-                contents[i].FeaturedImage = ImageViewOf(item);
-            }
-        }
-
-        if (content is not null && request.Content?.FeaturedMediaId is { } current && items.TryGetValue(current, out var currentItem))
-        {
-            content.FeaturedImage = ImageViewOf(currentItem);
-        }
-    }
-
-    /// <summary>评论数与是否开放评论。</summary>
-    private async Task FillCommentCountsAsync(ContentView? content, List<ContentView> contents, IRequestContext request, CancellationToken cancellationToken)
-    {
-        var ids = request.Contents.Items.Select(static c => c.Id).ToList();
-        if (request.Content is { } own && !ids.Contains(own.Id))
-        {
-            ids.Add(own.Id);
-        }
-
-        var counts = ids.Count == 0 ? new Dictionary<long, int>() : await _comments.CountsAsync(ids, cancellationToken);
-        for (var i = 0; i < contents.Count; i++)
-        {
-            var item = request.Contents.Items[i];
-            contents[i].CommentCount = counts.GetValueOrDefault(item.Id);
-            contents[i].CommentsOpen = _types.Find(item.Type)?.Supports.HasFlag(ContentFeature.Comments) == true;
-        }
-
-        if (content is not null && request.Content is { } current)
-        {
-            content.CommentCount = counts.GetValueOrDefault(current.Id);
-            content.CommentsOpen = _types.Find(current.Type)?.Supports.HasFlag(ContentFeature.Comments) == true;
-        }
-    }
-
     private async Task<List<CommentView>> CommentViewsAsync(long contentId, CancellationToken cancellationToken)
     {
         var tree = await _comments.TreeAsync(contentId, cancellationToken);
@@ -450,27 +331,6 @@ public sealed class FluidPageRenderer : IPageRenderer
         };
     }
 
-    private ImageView ImageViewOf(MediaItem item) => new()
-    {
-        Id = item.Id,
-        Url = item.Url,
-        Alt = item.Alt,
-        Caption = item.Caption,
-        Width = item.Width ?? 0,
-        Height = item.Height ?? 0,
-        MimeType = item.MimeType,
-        Sizes = item.Variants.Keys.ToDictionary(static k => k, k => _media.UrlFor(item, k), StringComparer.Ordinal),
-    };
-
-    private AuthorView AuthorViewOf(User user) => new()
-    {
-        Id = user.Id,
-        DisplayName = user.DisplayName,
-        Slug = user.Slug,
-        Url = _router.AuthorArchiveFor(user.Slug),
-        Bio = user.Bio,
-    };
-
     private async Task<UserView> UserViewAsync(CancellationToken cancellationToken)
     {
         var user = await _currentUser.GetUserAsync(cancellationToken);
@@ -490,19 +350,6 @@ public sealed class FluidPageRenderer : IPageRenderer
             Url = _router.AuthorArchiveFor(user.Slug),
         };
     }
-
-    private TermView TermViewOf(Term term) => new()
-    {
-        Id = term.Id,
-        Name = term.Name,
-        Slug = term.Slug,
-        Taxonomy = term.Taxonomy,
-        Url = _router.TermArchiveFor(term.Taxonomy, term.Slug) ?? "",
-        Description = term.Description,
-        Count = term.Count,
-        ParentId = term.ParentId,
-        Fields = term.Fields.ToDictionary(static f => f.Key, static f => JsonValues.ToObject(f.Value), StringComparer.Ordinal),
-    };
 
     private string DocumentTitle(IRequestContext request, ContentView? content, string siteName)
     {

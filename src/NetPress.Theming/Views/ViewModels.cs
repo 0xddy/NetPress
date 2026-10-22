@@ -220,6 +220,9 @@ public sealed class ThemeView
     /// <summary>菜单位置：位置名 → 显示名。</summary>
     public required Dictionary<string, string> Menus { get; init; }
 
+    /// <summary>区域：名 → 标签。</summary>
+    public Dictionary<string, string> Regions { get; init; } = new(StringComparer.Ordinal);
+
     /// <summary>支持的特性。</summary>
     public required List<string> Supports { get; init; }
 }

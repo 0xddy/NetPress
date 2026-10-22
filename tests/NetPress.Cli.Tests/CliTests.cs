@@ -21,7 +21,7 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题", "--admin-user", "admin", "--admin-email", "admin@cli.test", "--admin-password", "admin-pass-1");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 8 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 9 个迁移", install.Output, StringComparison.Ordinal);
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
@@ -168,6 +168,21 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, themes.ExitCode);
         Assert.Contains("[当前] aurora", themes.Output, StringComparison.Ordinal);
         Assert.Contains("[    ] starter", themes.Output, StringComparison.Ordinal);
+
+        var setTemplate = await RunAsync("theme", "template", "set", "--theme", "aurora", "--path", "templates/single.liquid", "--content", "{% layout 'base' %}<p class=\"cli-override\">{{ content.title | raw }}</p>");
+        Assert.Equal(0, setTemplate.ExitCode);
+        Assert.Contains("已保存 aurora 的覆盖 templates/single.liquid；提示：用了 raw 过滤器", setTemplate.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "aurora", "--path", "templates/bad.liquid", "--content", "{% if %}")).ExitCode);
+        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "aurora", "--path", "../etc/x.liquid", "--content", "x")).ExitCode);
+        Assert.Contains("主题 aurora 的模板覆盖 1 个", (await RunAsync("theme", "template", "list", "--theme", "aurora")).Output, StringComparison.Ordinal);
+        Assert.Contains("cli-override", (await RunAsync("theme", "template", "get", "--theme", "aurora", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
+        Assert.Contains("已删除覆盖 templates/single.liquid", (await RunAsync("theme", "template", "reset", "--theme", "aurora", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "template", "reset", "--theme", "aurora", "--path", "templates/single.liquid")).ExitCode);
+        var setRegion = await RunAsync("theme", "region", "set", "--theme", "aurora", "--region", "footer-widgets", "--text", "页脚小工具");
+        Assert.Equal(0, setRegion.ExitCode);
+        Assert.Contains("已保存 aurora 的区域 footer-widgets（1 个区块）", setRegion.Output, StringComparison.Ordinal);
+        Assert.Contains("core/paragraph", (await RunAsync("theme", "region", "get", "--theme", "aurora", "--region", "footer-widgets")).Output, StringComparison.Ordinal);
+        Assert.Contains("已清空区域 footer-widgets", (await RunAsync("theme", "region", "reset", "--theme", "aurora", "--region", "footer-widgets")).Output, StringComparison.Ordinal);
 
         var use = await RunAsync("theme", "use", "starter");
         Assert.Equal(0, use.ExitCode);

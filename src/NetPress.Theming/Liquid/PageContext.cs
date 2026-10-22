@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using NetPress.Routing;
 using NetPress.Theming.Views;
 using NetPress.Users;
 
@@ -45,4 +46,16 @@ public sealed class PageContext
 
     /// <summary>按位置解析好的菜单，给 <c>{% menu %}</c> 标签。</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<MenuItemView>> Menus { get; init; } = new Dictionary<string, IReadOnlyList<MenuItemView>>(StringComparer.Ordinal);
+
+    /// <summary>本次请求的服务作用域（标签里取存储、钩子）。</summary>
+    public IServiceProvider? Services { get; init; }
+
+    /// <summary>当前请求上下文。</summary>
+    public IRequestContext? Request { get; init; }
+
+    /// <summary>防伪字段（<c>{% csrf %}</c> 与 <c>{% form %}</c> 输出）。</summary>
+    public Html? CsrfField { get; init; }
+
+    /// <summary>取消令牌。</summary>
+    public CancellationToken CancellationToken { get; init; }
 }

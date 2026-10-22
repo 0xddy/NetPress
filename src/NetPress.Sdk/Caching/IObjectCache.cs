@@ -15,6 +15,9 @@ public static class CacheTags
     /// <summary>术语解析结果（任何术语变动都失效）。</summary>
     public const string Terms = "terms";
 
+    /// <summary>主题相关（区域内容、模板派生物）。</summary>
+    public const string Theme = "theme";
+
     /// <summary>某条内容。</summary>
     /// <param name="id">内容 ID。</param>
     /// <returns>标签。</returns>

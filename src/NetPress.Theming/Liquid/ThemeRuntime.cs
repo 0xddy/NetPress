@@ -32,6 +32,8 @@ public sealed class ThemeRuntime : IDisposable
 
     private readonly ILogger _logger;
     private readonly List<IDisposable> _disposables = [];
+    private readonly IReadOnlyList<IFileProvider> _layers;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
 
     internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger)
     {
@@ -39,7 +41,9 @@ public sealed class ThemeRuntime : IDisposable
         Chain = chain;
         Theme = chain.Count > 0 ? chain[0] : null;
 
-        var layers = new List<IFileProvider>(chain.Count + pluginTemplateDirectories.Count + 1);
+        var layers = new List<IFileProvider>(chain.Count + pluginTemplateDirectories.Count + 2);
+        Overrides = new DatabaseTemplateLayer();
+        layers.Add(Overrides);
         foreach (var theme in chain)
         {
             var provider = new PhysicalFileProvider(theme.Directory);
@@ -59,6 +63,7 @@ public sealed class ThemeRuntime : IDisposable
 
         Core = new EmbeddedTemplateProvider();
         layers.Add(Core);
+        _layers = layers;
         Files = new LayeredFileProvider(options.CacheTemplates, layers);
 
         Options = new FluidViewEngineOptions
@@ -98,10 +103,12 @@ public sealed class ThemeRuntime : IDisposable
         templateOptions.ValueConverters.Add(static o => IsAllowed(o) ? null : NilValue.Instance);
 
         Filters.Register(templateOptions.Filters, this);
-        Tags.Register(Options.Parser);
+        Tags.Register(Options.Parser, this);
 
+        templateOptions.TemplateCache = new ThemeTemplateCache();
         Renderer = new FluidViewRenderer(Options);
         Resolver = new TemplateResolver(Files);
+        Translations = LoadTranslations(layers, templateOptions.CultureInfo);
         TokensCss = TokenCss.Compile(chain.Reverse().Select(static t => t.Manifest.Settings));
         Stylesheets = [.. chain.Reverse().Where(static t => File.Exists(Path.Combine(t.Directory, "assets", "main.css"))).Select(static t => AssetUrl(t, "main.css"))];
     }
@@ -115,6 +122,12 @@ public sealed class ThemeRuntime : IDisposable
     /// <summary>层叠文件提供者。</summary>
     public LayeredFileProvider Files { get; }
 
+    /// <summary>用户覆盖层（数据库里的模板）。</summary>
+    public DatabaseTemplateLayer Overrides { get; }
+
+    /// <summary>按站点区域性合并后的翻译表（子主题 → 父主题 → 核心）。</summary>
+    public IReadOnlyDictionary<string, string> Translations { get; }
+
     /// <summary>核心兜底模板。</summary>
     public EmbeddedTemplateProvider Core { get; }
 
@@ -122,7 +135,7 @@ public sealed class ThemeRuntime : IDisposable
     public FluidViewEngineOptions Options { get; }
 
     /// <summary>视图渲染器。</summary>
-    public FluidViewRenderer Renderer { get; }
+    public FluidViewRenderer Renderer { get; private set; }
 
     /// <summary>模板解析器。</summary>
     public TemplateResolver Resolver { get; }
@@ -168,6 +181,95 @@ public sealed class ThemeRuntime : IDisposable
     {
         Files.Invalidate();
         Resolver.Invalidate();
+        _patterns.Clear();
+        Options.TemplateOptions.TemplateCache = new ThemeTemplateCache();   // 片段缓存整体换掉（见 ThemeTemplateCache）
+        Renderer = new FluidViewRenderer(Options);
+    }
+
+    /// <summary>翻译：主题翻译表里有就用，没有原样返回。</summary>
+    /// <param name="key">原文。</param>
+    /// <returns>译文或原文。</returns>
+    public string Translate(string key) => Translations.TryGetValue(key, out var translated) ? translated : key;
+
+    /// <summary>读样板（<c>patterns/{name}.json</c>），按名字缓存，<see cref="Invalidate"/> 时清。</summary>
+    /// <param name="name">样板名（可带 <c>patterns/</c> 前缀与 <c>.json</c> 后缀）。</param>
+    /// <returns>区块树；没有为 <see langword="null"/>。</returns>
+    public Blocks.BlockTree? FindPattern(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var normalized = LayeredFileProvider.Normalize(name);
+        if (normalized.StartsWith("patterns/", StringComparison.Ordinal))
+        {
+            normalized = normalized["patterns/".Length..];
+        }
+
+        if (normalized.EndsWith(".json", StringComparison.Ordinal))
+        {
+            normalized = normalized[..^".json".Length];
+        }
+
+        return _patterns.GetOrAdd(normalized, key =>
+        {
+            var file = Files.GetFileInfo($"patterns/{key}.json");
+            if (!file.Exists)
+            {
+                return null;
+            }
+
+            using var stream = file.CreateReadStream();
+            using var reader = new StreamReader(stream);
+            try
+            {
+                return Blocks.BlockTree.Parse(reader.ReadToEnd());
+            }
+            catch (JsonException ex)
+            {
+                ThemingLog.TagFailed(_logger, "blocks", $"样板 {key} 不是合法的区块树：{ex.Message}");
+                return null;
+            }
+        });
+    }
+
+    private static Dictionary<string, string> LoadTranslations(List<IFileProvider> layers, CultureInfo culture)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var names = new List<string> { culture.TwoLetterISOLanguageName, culture.Name };
+        // 从核心到覆盖层：后面的层覆盖前面的；同一层里具体区域性覆盖语言
+        for (var i = layers.Count - 1; i >= 0; i--)
+        {
+            foreach (var name in names.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var file = layers[i].GetFileInfo($"locales/{name}.json");
+                if (!file.Exists)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    using var stream = file.CreateReadStream();
+                    using var document = JsonDocument.Parse(stream);
+                    if (document.RootElement.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
+                    foreach (var property in document.RootElement.EnumerateObject())
+                    {
+                        if (property.Value.ValueKind == JsonValueKind.String)
+                        {
+                            result[property.Name] = property.Value.GetString() ?? "";
+                        }
+                    }
+                }
+                catch (JsonException)
+                {
+                    // 翻译文件坏了：忽略这一份
+                }
+            }
+        }
+
+        return result;
     }
 
     /// <summary>渲染一段模板字符串（测试与诊断用），用同一份选项。</summary>
@@ -217,6 +319,15 @@ public sealed class ThemeRuntime : IDisposable
             }
         }
 
+        var regions = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var theme in Chain.Reverse())
+        {
+            foreach (var (region, label) in theme.Manifest.Regions)
+            {
+                regions[region] = label;
+            }
+        }
+
         return new ThemeView
         {
             Id = Theme?.Id ?? "",
@@ -224,6 +335,7 @@ public sealed class ThemeRuntime : IDisposable
             Version = Theme?.Manifest.Version ?? "",
             Options = options,
             Menus = menus,
+            Regions = regions,
             Supports = supports,
         };
     }
@@ -294,7 +406,11 @@ public sealed class ThemeRuntime : IDisposable
     {
         public static void Register(FilterCollection filters, ThemeRuntime runtime)
         {
-            filters.AddFilter("t", static (input, _, _) => new ValueTask<FluidValue>(StringValue.Create(input.ToStringValue())));
+            filters.AddFilter("t", (input, _, _) => new ValueTask<FluidValue>(StringValue.Create(runtime.Translate(input.ToStringValue()))));
+            filters.AddFilter("slugify", Slugify);
+            filters.AddFilter("word_count", static (input, _, _) => new ValueTask<FluidValue>(NumberValue.Create(CountWords(input.ToObjectValue() is Html html ? StripTags(html.Value) : input.ToStringValue()))));
+            filters.AddFilter("reading_time", ReadingTime);
+            filters.AddFilter("json", static (input, _, _) => new ValueTask<FluidValue>(StringValue.Create(ToJson(input))));
             filters.AddFilter("permalink", static (input, _, _) => new ValueTask<FluidValue>(input.ToObjectValue() is ContentView view ? StringValue.Create(view.Url) : NilValue.Instance));
             filters.AddFilter("excerpt", Excerpt);
             filters.AddFilter("asset_url", (input, _, _) => new ValueTask<FluidValue>(runtime.FindAssetUrl(input.ToStringValue()) is { } url ? StringValue.Create(url) : NilValue.Instance));
@@ -353,6 +469,95 @@ public sealed class ThemeRuntime : IDisposable
         }
 
         /// <summary><c>{{ text | excerpt: 120 }}</c>：去掉标签后按字符截断，超出加省略号。</summary>
+        private static ValueTask<FluidValue> Slugify(FluidValue input, FilterArguments arguments, TemplateContext context)
+        {
+            var text = input.ToStringValue();
+            if (Tags.Page(context)?.Services?.GetService(typeof(Contents.ISlugGenerator)) is Contents.ISlugGenerator generator)
+            {
+                return new ValueTask<FluidValue>(StringValue.Create(generator.Generate(text)));
+            }
+
+            var builder = new StringBuilder(text.Length);
+            var dash = false;
+            foreach (var c in text.Trim().ToLowerInvariant())
+            {
+                if (char.IsLetterOrDigit(c))
+                {
+                    builder.Append(c);
+                    dash = false;
+                }
+                else if (!dash && builder.Length > 0)
+                {
+                    builder.Append('-');
+                    dash = true;
+                }
+            }
+
+            return new ValueTask<FluidValue>(StringValue.Create(builder.ToString().TrimEnd('-')));
+        }
+
+        private static ValueTask<FluidValue> ReadingTime(FluidValue input, FilterArguments arguments, TemplateContext context)
+        {
+            var text = input.ToObjectValue() is Html html ? StripTags(html.Value) : input.ToStringValue();
+            var perMinute = arguments.Count > 0 ? Math.Max(1, (int)arguments.At(0).ToNumberValue()) : 300;
+            return new ValueTask<FluidValue>(NumberValue.Create(Math.Max(1, (int)Math.Ceiling(CountWords(text) / (double)perMinute))));
+        }
+
+        /// <summary>中日韩每个字算一个词，其余按空白分词。</summary>
+        internal static int CountWords(string text)
+        {
+            var count = 0;
+            var inWord = false;
+            foreach (var c in text)
+            {
+                if (c is >= '\u4E00' and <= '\u9FFF' or >= '\u3040' and <= '\u30FF' or >= '\uAC00' and <= '\uD7AF')
+                {
+                    count++;
+                    inWord = false;
+                }
+                else if (char.IsLetterOrDigit(c))
+                {
+                    if (!inWord)
+                    {
+                        count++;
+                        inWord = true;
+                    }
+                }
+                else
+                {
+                    inWord = false;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>只序列化基元、列表、字典；视图对象按字符串输出（沙箱：不反射视图成员）。</summary>
+        private static readonly JsonSerializerOptions JsonOptions = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+        internal static string ToJson(FluidValue value) => JsonSerializer.Serialize(ToNode(value), JsonOptions);
+
+        private static System.Text.Json.Nodes.JsonNode? ToNode(FluidValue value) => value.Type switch
+        {
+            FluidValues.Nil or FluidValues.Empty => null,
+            FluidValues.Boolean => System.Text.Json.Nodes.JsonValue.Create(value.ToBooleanValue()),
+            FluidValues.Number => System.Text.Json.Nodes.JsonValue.Create(value.ToNumberValue()),
+            FluidValues.Array => new System.Text.Json.Nodes.JsonArray([.. value.Enumerate(null!).Select(ToNode)]),
+            FluidValues.Dictionary when value.ToObjectValue() is System.Collections.IDictionary dictionary => DictionaryNode(dictionary),
+            _ => System.Text.Json.Nodes.JsonValue.Create(value.ToStringValue()),
+        };
+
+        private static System.Text.Json.Nodes.JsonObject DictionaryNode(System.Collections.IDictionary dictionary)
+        {
+            var node = new System.Text.Json.Nodes.JsonObject();
+            foreach (System.Collections.DictionaryEntry entry in dictionary)
+            {
+                node[entry.Key.ToString() ?? ""] = ToNode(FluidValue.Create(entry.Value, TemplateOptions.Default));
+            }
+
+            return node;
+        }
+
         private static ValueTask<FluidValue> Excerpt(FluidValue input, FilterArguments arguments, TemplateContext context)
         {
             var text = input.ToObjectValue() is Html html ? html.Value : input.ToStringValue();
@@ -366,7 +571,7 @@ public sealed class ThemeRuntime : IDisposable
             return new ValueTask<FluidValue>(StringValue.Create(plain[..limit].TrimEnd() + "…"));
         }
 
-        private static string StripTags(string html)
+        internal static string StripTags(string html)
         {
             var builder = new StringBuilder(html.Length);
             var inTag = false;
@@ -393,16 +598,388 @@ public sealed class ThemeRuntime : IDisposable
     /// <summary>核心标签：head、footer、paginate、menu、region（区域随区块模块加入，现在输出占位容器）。</summary>
     private static class Tags
     {
-        public static void Register(FluidViewParser parser)
+        public static void Register(FluidViewParser parser, ThemeRuntime runtime)
         {
             parser.RegisterEmptyTag("head", Head);
             parser.RegisterEmptyTag("footer", Footer);
             parser.RegisterEmptyTag("paginate", Paginate);
             parser.RegisterExpressionTag("menu", Menu);
-            parser.RegisterExpressionTag("region", static (expression, writer, encoder, context) => Placeholder("region", expression, writer, encoder, context));
+            parser.RegisterExpressionTag("region", (expression, writer, encoder, context) => Region(runtime, expression, writer, encoder, context));
+            parser.RegisterExpressionTag("blocks", (expression, writer, encoder, context) => BlocksTag(runtime, expression, writer, encoder, context));
+            parser.RegisterEmptyTag("csrf", Csrf);
+            parser.RegisterExpressionBlock("form", Form);
+            parser.RegisterParserTag("query", Parlot.Fluent.Parsers.Terms.Pattern(static c => c != '%'), (raw, writer, encoder, context) => Query(runtime, raw.ToString(), context));
         }
 
-        private static PageContext? Page(TemplateContext context) => context.AmbientValues.TryGetValue(PageContext.AmbientKey, out var value) ? value as PageContext : null;
+        internal static PageContext? Page(TemplateContext context) => context.AmbientValues.TryGetValue(PageContext.AmbientKey, out var value) ? value as PageContext : null;
+
+        private static ValueTask<Completion> Csrf(TextWriter writer, TextEncoder encoder, TemplateContext context)
+        {
+            if (Page(context)?.CsrfField is { } field)
+            {
+                writer.Write(field.Value);
+            }
+
+            return new ValueTask<Completion>(Completion.Normal);
+        }
+
+        private static async ValueTask<Completion> Form(Expression expression, IReadOnlyList<Statement> statements, TextWriter writer, TextEncoder encoder, TemplateContext context)
+        {
+            var name = (await expression.EvaluateAsync(context)).ToStringValue();
+            var page = Page(context);
+            var definition = page?.Services?.GetService(typeof(Themes.IFormRegistry)) is Themes.IFormRegistry forms ? forms.Find(name) : null;
+            if (definition is null)
+            {
+                await writer.WriteAsync($"<!-- np-form: {encoder.Encode(name)} 未登记 -->");
+                return Completion.Normal;
+            }
+
+            await writer.WriteAsync($"<form method=\"{encoder.Encode(definition.Method)}\" action=\"{encoder.Encode(definition.Action)}\" class=\"np-form np-form-{encoder.Encode(name)}\" data-form=\"{encoder.Encode(name)}\">");
+            if (page?.CsrfField is { } field)
+            {
+                await writer.WriteAsync(field.Value);
+            }
+
+            foreach (var statement in statements)
+            {
+                await statement.WriteToAsync(writer, encoder, context);
+            }
+
+            await writer.WriteAsync("</form>");
+            return Completion.Normal;
+        }
+
+        private static async ValueTask<Completion> Region(ThemeRuntime runtime, Expression expression, TextWriter writer, TextEncoder encoder, TemplateContext context)
+        {
+            var name = (await expression.EvaluateAsync(context)).ToStringValue();
+            var encodedName = encoder.Encode(name);
+            var html = Html.Empty;
+            var page = Page(context);
+            if (page?.Services is { } services && page.Request is { } request)
+            {
+                var declared = runtime.CreateThemeView().Regions.ContainsKey(name);
+                if (declared && services.GetService(typeof(RegionStore)) is RegionStore regions && services.GetService(typeof(Blocks.IBlockRenderer)) is Blocks.IBlockRenderer blocks)
+                {
+                    foreach (var theme in runtime.Chain)
+                    {
+                        if (await regions.GetCachedAsync(theme.Id, name, page.CancellationToken) is { } content)
+                        {
+                            html = blocks.Render(content.Body);
+                            break;
+                        }
+                    }
+                }
+
+                if (services.GetService(typeof(Hooks.IHooks)) is Hooks.IHooks hooks)
+                {
+                    html = hooks.Apply(Rendering.RenderHooks.Region.For(name), html, new Rendering.RegionArgs(name, request));
+                }
+            }
+
+            await writer.WriteAsync($"<div class=\"np-region np-region-{encodedName}\" data-region=\"{encodedName}\">");
+            await writer.WriteAsync(html.Value);
+            await writer.WriteAsync("</div>");
+            return Completion.Normal;
+        }
+
+        private static async ValueTask<Completion> BlocksTag(ThemeRuntime runtime, Expression expression, TextWriter writer, TextEncoder encoder, TemplateContext context)
+        {
+            var value = await expression.EvaluateAsync(context);
+            var page = Page(context);
+            Blocks.BlockTree? tree;
+            var trusted = false;
+            switch (value.ToObjectValue())
+            {
+                case Blocks.BlockTree given:
+                    tree = given;
+                    break;
+                case string text when text.TrimStart().StartsWith('{'):
+                    tree = TryParse(text);
+                    break;
+                case string name:
+                    tree = runtime.FindPattern(name);
+                    trusted = true;
+                    break;
+                case null:
+                    tree = null;
+                    break;
+                default:
+                    tree = TryParse(Filters.ToJson(value));
+                    break;
+            }
+
+            if (tree is null)
+            {
+                return Completion.Normal;
+            }
+
+            if (page?.Services is not { } services || services.GetService(typeof(Blocks.IBlockRenderer)) is not Blocks.IBlockRenderer blocks)
+            {
+                return Completion.Normal;
+            }
+
+            if (!trusted && services.GetService(typeof(Blocks.IBlockSanitizer)) is Blocks.IBlockSanitizer sanitizer)
+            {
+                tree = sanitizer.Sanitize(tree, new Blocks.SanitizeContext(false));
+            }
+
+            await writer.WriteAsync(blocks.Render(tree).Value);
+            return Completion.Normal;
+
+            static Blocks.BlockTree? TryParse(string json)
+            {
+                try
+                {
+                    return Blocks.BlockTree.Parse(json);
+                }
+                catch (JsonException)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary><c>{% query type: 'event', status: 'published', where: 'starts_at >= now', order: 'starts_at', limit: 3, exclude: content.id, term: 'category:tech' as upcoming %}</c>。</summary>
+        private static async ValueTask<Completion> Query(ThemeRuntime runtime, string raw, TemplateContext context)
+        {
+            var (arguments, variable) = ParseQueryArguments(raw);
+            if (variable is null)
+            {
+                ThemingLog.TagFailed(runtime._logger, "query", "缺少「as 变量名」");
+                return Completion.Normal;
+            }
+
+            var page = Page(context);
+            if (page?.Services is not { } services || services.GetService(typeof(Contents.IContentStore)) is not Contents.IContentStore contents || services.GetService(typeof(ContentViewFactory)) is not ContentViewFactory views)
+            {
+                context.SetValue(variable, new List<ContentView>());
+                return Completion.Normal;
+            }
+
+            var query = new Contents.ContentQuery { Statuses = [Contents.ContentStatus.Published] };
+            var excluded = new HashSet<long>();
+            var limit = Contents.ContentQuery.DefaultPageSize;
+            foreach (var (argumentName, text) in arguments)
+            {
+                var value = await EvaluateArgumentAsync(text, context);
+                switch (argumentName)
+                {
+                    case "type" or "types":
+                        query = query with { Types = [.. Strings(value)] };
+                        break;
+                    case "status":
+                        query = query with { Statuses = [.. Strings(value)] };
+                        break;
+                    case "search":
+                        query = query with { Search = value.ToStringValue() };
+                        break;
+                    case "author":
+                        query = query with { AuthorId = (long)value.ToNumberValue() };
+                        break;
+                    case "parent":
+                        query = query with { ParentId = (long)value.ToNumberValue() };
+                        break;
+                    case "term" or "terms":
+                        foreach (var term in Strings(value))
+                        {
+                            var colon = term.IndexOf(':', StringComparison.Ordinal);
+                            if (colon > 0)
+                            {
+                                query = query.InTerms(term[..colon], term[(colon + 1)..].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                            }
+                        }
+
+                        break;
+                    case "where":
+                        query = ApplyWhere(query, value.ToStringValue(), services);
+                        break;
+                    case "order":
+                        query = ApplyOrder(query, value.ToStringValue());
+                        break;
+                    case "limit":
+                        limit = Math.Clamp((int)value.ToNumberValue(), 1, 50);
+                        break;
+                    case "page":
+                        query = query with { Page = Math.Max(1, (int)value.ToNumberValue()) };
+                        break;
+                    case "exclude":
+                        foreach (var item in value.Type == FluidValues.Array ? value.Enumerate(context) : [value])
+                        {
+                            if (item.Type == FluidValues.Number)
+                            {
+                                excluded.Add((long)item.ToNumberValue());
+                            }
+                            else if (item.ToObjectValue() is ContentView view)
+                            {
+                                excluded.Add(view.Id);
+                            }
+                        }
+
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            query = query with { PageSize = excluded.Count == 0 ? limit : Math.Min(limit + excluded.Count, Contents.ContentQuery.MaxPageSize) };
+            try
+            {
+                var result = await contents.QueryAsync(query, page.CancellationToken);
+                var items = result.Items.Where(c => !excluded.Contains(c.Id)).Take(limit).ToList();
+                context.SetValue(variable, await views.CreateAsync(items, page.CancellationToken));
+            }
+            catch (Contents.ContentException ex)
+            {
+                ThemingLog.TagFailed(runtime._logger, "query", ex.Message);
+                context.SetValue(variable, new List<ContentView>());
+            }
+
+            return Completion.Normal;
+
+            static IEnumerable<string> Strings(FluidValue value) =>
+                value.Type == FluidValues.Array ? value.Enumerate(null!).Select(static v => v.ToStringValue()) : value.ToStringValue().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        }
+
+        /// <summary>把 <c>type: 'event', limit: 3, exclude: content.id as upcoming</c> 拆成参数与变量名：逗号分隔（引号内的逗号不算），每项「名: 值」。</summary>
+        internal static (List<(string Name, string Value)> Arguments, string? Variable) ParseQueryArguments(string raw)
+        {
+            var text = raw.Trim();
+            string? variable = null;
+            var match = System.Text.RegularExpressions.Regex.Match(text, @"\s+as\s+([A-Za-z_][A-Za-z0-9_]*)\s*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            if (match.Success)
+            {
+                variable = match.Groups[1].Value;
+                text = text[..match.Index];
+            }
+
+            var arguments = new List<(string Name, string Value)>();
+            var start = 0;
+            char? quote = null;
+            for (var i = 0; i <= text.Length; i++)
+            {
+                if (i < text.Length)
+                {
+                    var c = text[i];
+                    if (quote is { } q)
+                    {
+                        if (c == q)
+                        {
+                            quote = null;
+                        }
+
+                        continue;
+                    }
+
+                    if (c is '\'' or '"')
+                    {
+                        quote = c;
+                        continue;
+                    }
+
+                    if (c != ',')
+                    {
+                        continue;
+                    }
+                }
+
+                var part = text[start..i].Trim();
+                start = i + 1;
+                if (part.Length == 0)
+                {
+                    continue;
+                }
+
+                var colon = part.IndexOf(':', StringComparison.Ordinal);
+                if (colon > 0)
+                {
+                    arguments.Add((part[..colon].Trim(), part[(colon + 1)..].Trim()));
+                }
+            }
+
+            return (arguments, variable);
+        }
+
+        /// <summary>参数值：引号字符串、数字、true / false / nil，其余按变量路径（<c>content.id</c>）在模板上下文里取。</summary>
+        private static async ValueTask<FluidValue> EvaluateArgumentAsync(string text, TemplateContext context)
+        {
+            if (text.Length >= 2 && (text[0] is '\'' or '"') && text[^1] == text[0])
+            {
+                return StringValue.Create(text[1..^1]);
+            }
+
+            if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var number))
+            {
+                return NumberValue.Create(number);
+            }
+
+            switch (text)
+            {
+                case "true":
+                    return BooleanValue.True;
+                case "false":
+                    return BooleanValue.False;
+                case "nil" or "null" or "":
+                    return NilValue.Instance;
+                default:
+                    break;
+            }
+
+            var segments = text.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var value = context.GetValue(segments[0]);
+            for (var i = 1; i < segments.Length; i++)
+            {
+                value = await value.GetValueAsync(segments[i], context);
+            }
+
+            return value;
+        }
+
+        /// <summary><c>where: 'capacity >= 100 and kind = "talk"'</c>：字段、比较符、值；<c>now</c> 是当前时间。</summary>
+        private static Contents.ContentQuery ApplyWhere(Contents.ContentQuery query, string where, IServiceProvider services)
+        {
+            foreach (var clause in where.Split(" and ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(clause, @"^(?<field>[A-Za-z_][A-Za-z0-9_]*)\s*(?<op>>=|<=|!=|=|>|<|contains|starts)\s*(?<value>.+)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                if (!match.Success)
+                {
+                    throw new Contents.ContentException($"where 子句「{clause}」不合法：应为「字段 比较符 值」");
+                }
+
+                var op = match.Groups["op"].Value switch
+                {
+                    ">=" => Contents.FieldOp.GreaterOrEqual,
+                    "<=" => Contents.FieldOp.LessOrEqual,
+                    "!=" => Contents.FieldOp.NotEqual,
+                    ">" => Contents.FieldOp.Greater,
+                    "<" => Contents.FieldOp.Less,
+                    "contains" => Contents.FieldOp.Contains,
+                    "starts" => Contents.FieldOp.StartsWith,
+                    _ => Contents.FieldOp.Equal,
+                };
+                var raw = match.Groups["value"].Value.Trim();
+                object value = raw.Equals("now", StringComparison.OrdinalIgnoreCase)
+                    ? (services.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System).GetUtcNow()
+                    : raw.Length >= 2 && (raw[0] is '\'' or '"') && raw[^1] == raw[0] ? raw[1..^1] : raw;
+                query = query.WhereField(match.Groups["field"].Value, op, value);
+            }
+
+            return query;
+        }
+
+        private static Contents.ContentQuery ApplyOrder(Contents.ContentQuery query, string order)
+        {
+            var parts = order.Split(':', 2, StringSplitOptions.TrimEntries);
+            var descending = parts.Length > 1 && parts[1].Equals("desc", StringComparison.OrdinalIgnoreCase);
+            return parts[0].ToLowerInvariant() switch
+            {
+                "published" or "published_desc" or "newest" => query.OrderBy(Contents.ContentOrder.PublishedDescending),
+                "published_asc" or "oldest" => query.OrderBy(Contents.ContentOrder.PublishedAscending),
+                "updated" or "updated_desc" => query.OrderBy(Contents.ContentOrder.UpdatedDescending),
+                "title" => query.OrderBy(Contents.ContentOrder.TitleAscending),
+                "sort" or "sort_order" => query.OrderBy(Contents.ContentOrder.SortOrder),
+                var field => query.OrderByFieldValue(field, descending),
+            };
+        }
 
         /// <summary><c>{% head %}</c>：标题、meta、canonical、令牌 CSS、主题样式表、<c>Render.Head</c>（相当于 <c>wp_head()</c>）。</summary>
         private static ValueTask<Completion> Head(TextWriter writer, TextEncoder encoder, TemplateContext context)
@@ -550,14 +1127,6 @@ public sealed class ThemeRuntime : IDisposable
             }
 
             writer.Write("</ul>");
-        }
-
-        private static async ValueTask<Completion> Placeholder(string kind, Expression expression, TextWriter writer, TextEncoder encoder, TemplateContext context)
-        {
-            var name = (await expression.EvaluateAsync(context)).ToStringValue();
-            var tag = kind == "menu" ? "nav" : "div";
-            await writer.WriteAsync($"<{tag} class=\"np-{kind} np-{kind}-{encoder.Encode(name)}\" data-{kind}=\"{encoder.Encode(name)}\"></{tag}>");
-            return Completion.Normal;
         }
     }
 }

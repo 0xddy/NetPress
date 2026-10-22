@@ -1,0 +1,164 @@
+using NetPress.Blocks;
+
+namespace NetPress.Themes;
+
+/// <summary>用户在后台（或经 API / 命令行）保存的模板覆盖：五层查找里的第一层，按主题 ID 存库（16「在哪里找」）。</summary>
+/// <param name="Id">内部主键。</param>
+/// <param name="ThemeId">主题 ID。</param>
+/// <param name="Path">主题包内的相对路径，如 <c>templates/single.liquid</c>。</param>
+/// <param name="Content">模板内容。</param>
+/// <param name="CreatedAt">创建时间。</param>
+/// <param name="UpdatedAt">更新时间。</param>
+/// <param name="Version">版本。</param>
+public sealed record TemplateOverride(long Id, string ThemeId, string Path, string Content, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version);
+
+/// <summary>模板校验结果：错误阻止保存，警告只是提示（如 <c>raw</c>）。</summary>
+/// <param name="Errors">错误。</param>
+/// <param name="Warnings">警告。</param>
+public sealed record TemplateValidationResult(IReadOnlyList<string> Errors, IReadOnlyList<string> Warnings)
+{
+    /// <summary>没有错误。</summary>
+    public bool IsValid => Errors.Count == 0;
+}
+
+/// <summary>模板校验：能否解析，布局是否带 <c>{% head %}</c> / <c>{% footer %}</c> / <c>{% renderbody %}</c>，<c>raw</c> 提示。每个 Shell 一份。</summary>
+public interface ITemplateValidator
+{
+    /// <summary>校验。</summary>
+    /// <param name="path">主题包内的相对路径（决定校验规则）。</param>
+    /// <param name="content">模板内容。</param>
+    /// <returns>结果。</returns>
+    TemplateValidationResult Validate(string path, string content);
+}
+
+/// <summary>保存模板覆盖的结果。</summary>
+public sealed record TemplateSaveResult
+{
+    private TemplateSaveResult()
+    {
+    }
+
+    /// <summary>是否被拒绝（校验没通过）。</summary>
+    public bool Vetoed => Override is null;
+
+    /// <summary>保存后的覆盖。</summary>
+    public TemplateOverride? Override { get; private init; }
+
+    /// <summary>错误。</summary>
+    public IReadOnlyList<string> Messages { get; private init; } = [];
+
+    /// <summary>警告。</summary>
+    public IReadOnlyList<string> Warnings { get; private init; } = [];
+
+    /// <summary>成功。</summary>
+    /// <param name="saved">覆盖。</param>
+    /// <param name="warnings">警告。</param>
+    /// <returns>结果。</returns>
+    public static TemplateSaveResult Saved(TemplateOverride saved, IReadOnlyList<string>? warnings = null) => new() { Override = saved, Warnings = warnings ?? [] };
+
+    /// <summary>拒绝。</summary>
+    /// <param name="messages">错误。</param>
+    /// <returns>结果。</returns>
+    public static TemplateSaveResult Rejected(IReadOnlyList<string> messages) => new() { Messages = messages };
+}
+
+/// <summary>模板覆盖的存储（数据库层）。保存与删除会让当前主题链的模板缓存失效，改动立即生效。请求作用域。</summary>
+public interface ITemplateOverrideStore
+{
+    /// <summary>某个主题的全部覆盖。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>覆盖，按路径排序。</returns>
+    Task<IReadOnlyList<TemplateOverride>> ListAsync(string themeId, CancellationToken cancellationToken = default);
+
+    /// <summary>读一条。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="path">相对路径。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>覆盖；没有为 <see langword="null"/>。</returns>
+    Task<TemplateOverride?> GetAsync(string themeId, string path, CancellationToken cancellationToken = default);
+
+    /// <summary>保存（新建或替换）。先校验，错误即拒绝。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="path">相对路径：<c>templates/ | parts/ | layouts/ | blocks/</c> 下的 <c>.liquid</c>，或 <c>patterns/</c> 下的 <c>.json</c>。</param>
+    /// <param name="content">内容。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    Task<TemplateSaveResult> SaveAsync(string themeId, string path, string content, CancellationToken cancellationToken = default);
+
+    /// <summary>删除覆盖（恢复主题文件）。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="path">相对路径。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>是否存在并已删除。</returns>
+    Task<bool> DeleteAsync(string themeId, string path, CancellationToken cancellationToken = default);
+}
+
+/// <summary>区域里用户放置的区块（<c>{% region 'sidebar' %}</c> 渲染它），按主题与区域名存库。</summary>
+/// <param name="Id">内部主键。</param>
+/// <param name="ThemeId">主题 ID。</param>
+/// <param name="Region">区域名（主题清单 <c>regions</c> 里声明的）。</param>
+/// <param name="Body">区块树。</param>
+/// <param name="UpdatedAt">更新时间。</param>
+/// <param name="Version">版本。</param>
+public sealed record RegionContent(long Id, string ThemeId, string Region, BlockTree Body, DateTimeOffset UpdatedAt, int Version);
+
+/// <summary>区域内容的存储。请求作用域。</summary>
+public interface IRegionStore
+{
+    /// <summary>某个主题的全部区域内容。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>区域内容。</returns>
+    Task<IReadOnlyList<RegionContent>> ListAsync(string themeId, CancellationToken cancellationToken = default);
+
+    /// <summary>读一个区域。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="region">区域名。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>内容；没有为 <see langword="null"/>。</returns>
+    Task<RegionContent?> GetAsync(string themeId, string region, CancellationToken cancellationToken = default);
+
+    /// <summary>保存（区块树按当前用户的能力清洗）。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="region">区域名。</param>
+    /// <param name="body">区块树。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>保存后的内容。</returns>
+    Task<RegionContent> SaveAsync(string themeId, string region, BlockTree body, CancellationToken cancellationToken = default);
+
+    /// <summary>清空区域。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="region">区域名。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>是否存在并已删除。</returns>
+    Task<bool> DeleteAsync(string themeId, string region, CancellationToken cancellationToken = default);
+}
+
+/// <summary>一个前台表单的声明：<c>{% form 'comment' %}</c> 按名字找到 action（16「核心提供的标签」）。</summary>
+/// <param name="Name">名字。</param>
+/// <param name="Action">提交地址。</param>
+/// <param name="Method">方法，缺省 <c>post</c>。</param>
+public sealed record FormDefinition(string Name, string Action, string Method = "post")
+{
+    /// <summary>声明它的插件；核心为 <c>netpress</c>。</summary>
+    public string PluginId { get; init; } = "";
+}
+
+/// <summary>前台表单注册表：核心登记 <c>login / logout / comment</c>（评论模块启用时），插件在 <c>Configure</c> 里登记自己的（如前端投稿）；冻结后只读。</summary>
+public interface IFormRegistry : IRegistry
+{
+    /// <summary>全部表单。</summary>
+    IReadOnlyList<FormDefinition> All { get; }
+
+    /// <summary>登记。</summary>
+    /// <param name="name">名字：小写字母开头，可含数字、点、连字符。</param>
+    /// <param name="action">提交地址（站内路径）。</param>
+    /// <param name="method">方法。</param>
+    void Add(string name, string action, string method = "post");
+
+    /// <summary>按名字找。</summary>
+    /// <param name="name">名字。</param>
+    /// <returns>声明；没有为 <see langword="null"/>。</returns>
+    FormDefinition? Find(string name);
+}

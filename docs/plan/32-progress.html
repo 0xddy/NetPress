@@ -14,6 +14,53 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 4 第 1 周：五层查找（用户覆盖层）、区域、{% query %} / {% blocks %} / {% form %} / {% csrf %}、过滤器与翻译表、快照测试</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 4 前两条的计划：模板层级补上第一层「用户覆盖」（存库、校验、立即生效），区域从占位变成真渲染（用户放置的区块 + 插件钩子），核心标签补齐 <code>{% query %}</code>、<code>{% blocks %}</code>、<code>{% form %}</code>、<code>{% csrf %}</code>，过滤器加 <code>slugify / word_count / reading_time / json</code>，<code>t</code> 接主题翻译表；验收里的快照测试、子主题覆盖测试落地。仍是后端与主题文件；模板编辑器界面等后台 UI 设计方案。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（16 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>五层查找：用户覆盖 → 子主题 → 父主题 → 插件 → 核心；覆盖变化即时生效</td><td>通过</td><td><code>ThemeSystemTests.用户覆盖层优先并立即生效</code>：保存 <code>templates/single.liquid</code> 覆盖后下一次请求就是新模板，布局与片段仍来自主题；覆盖 <code>parts/header.liquid</code> 片段同样生效；删除后恢复；Shell 重建后覆盖从库里装回；经 API 读写删、订阅者 403</td></tr>
+  <tr><td>子主题覆盖测试</td><td>通过</td><td><code>子主题覆盖父主题的模板与片段</code>：临时目录里 <code>child</code>（<code>parent: aurora</code>）只放 <code>templates/single.liquid</code> 与 <code>parts/footer.liquid</code>，单页是子主题的、页眉是父主题的、首页仍是父主题的；子主题清单声明的区域合并进主题视图；父主题的覆盖对子主题生效、子主题自己的覆盖优先</td></tr>
+  <tr><td>模板校验</td><td>通过</td><td>解析错误、不允许的路径（<code>..</code>、<code>assets/</code>）拒绝；布局缺 <code>{% head %}</code> / <code>{% footer %}</code> / <code>{% renderbody %}</code> 拒绝并逐条列出；<code>raw</code> 与内联脚本只给提示（命令行与 API 都把提示带回）</td></tr>
+  <tr><td>区域：渲染用户放置的区块，插件可往里加</td><td>通过</td><td><code>区域内容与区域钩子</code>：空区域也输出容器，<code>Render.Region.For("footer-widgets")</code> 钩子加的小工具在；保存区块树后立即渲染（脚本被清洗掉）；API 对没声明的区域 400；删除后消失</td></tr>
+  <tr><td><code>{% query %}</code> 次级查询、<code>{% blocks %}</code> 样板、<code>{% form %}</code> / <code>{% csrf %}</code>、过滤器</td><td>通过</td><td><code>次级查询样板表单与过滤器</code>：<code>type / limit / order / exclude / where（含 and 与比较符）/ order: 'field:desc'</code>，草稿不出现；<code>{% blocks 'patterns/hero' %}</code> 渲染主题样板；<code>{% form 'login' %}</code> 输出带防伪字段的 <code>&lt;form&gt;</code>，插件登记的表单（<code>shell.Forms.Add</code>）同样可用，没登记的输出注释；<code>slugify / word_count / reading_time / json</code></td></tr>
+  <tr><td>翻译（<code>t</code> 按主题的 text domain）</td><td>通过</td><td><code>翻译表按站点区域性合并</code>：站点区域性 <code>en-US</code> 时 Aurora 的 <code>locales/en.json</code> 生效（评论区、404 页），没有译文原样输出</td></tr>
+  <tr><td>模板层级与典型页面的快照测试</td><td>通过</td><td><code>ThemeSnapshotTests.典型页面快照</code>（Verify，7 个页面：首页、单篇、页面、分类归档、搜索、404、登录页），快照文件在 <code>tests/NetPress.Content.Tests/Snapshots/</code>，防伪令牌替换成占位</td></tr>
+  <tr><td>Liquid 沙箱测试</td><td>通过（已有）</td><td>第 2 阶段的 <code>沙箱只放行视图模型与基元</code>；本周的 <code>json</code> 过滤器只序列化基元 / 列表 / 字典，视图对象按字符串输出，不反射成员</td></tr>
+  <tr><td>命令行</td><td>通过</td><td><code>CliTests</code>：<code>theme template list / get / set / reset</code>（校验与提示）、<code>theme region get / set / reset</code></td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约</td><td><code>NetPress.Themes</code>：<code>TemplateOverride / TemplateValidationResult / ITemplateValidator / TemplateSaveResult / ITemplateOverrideStore</code>、<code>RegionContent / IRegionStore</code>、<code>FormDefinition / IFormRegistry</code>（<code>IShellBuilder.Forms</code>）；<code>RenderHooks.Region</code>（以区域名为键，<code>RegionArgs</code>）；<code>CacheTags.Theme</code></td></tr>
+  <tr><td>数据层</td><td><code>theme_templates</code>（主题 + 路径唯一）、<code>theme_regions</code>（主题 + 区域唯一，区块树 JSON）；迁移 <code>ThemeTemplatesRegions</code></td></tr>
+  <tr><td>主题子系统</td><td><code>DatabaseTemplateLayer</code>（内存快照，整体替换）插在层叠提供者最前；<code>TemplateOverrideStore</code>（校验 → 存 → 重载当前主题链的覆盖 → 运行时失效）；<code>TemplateValidator</code>；<code>RegionStore</code>（按 <code>html:unfiltered</code> 清洗，对象缓存 <code>theme</code> 标签）；<code>FormRegistry</code>（核心登记 <code>login / logout</code>，评论模块启用时 <code>comment</code>）；<code>ContentViewFactory</code>（渲染器与 <code>{% query %}</code> 共用的视图装配）；<code>ThemeRuntime</code>：标签 <code>region / blocks / query / form / csrf</code>，过滤器 <code>t（翻译表）/ slugify / word_count / reading_time / json</code>，样板缓存，<code>Invalidate</code> 时重建视图渲染器并换掉片段缓存（<code>ThemeTemplateCache</code>），<code>theme.regions</code>；<code>PageContext</code> 带本次请求的服务作用域、请求上下文、防伪字段</td></tr>
+  <tr><td>API 与命令行</td><td><code>/api/v1/admin/themes/{id}/templates[/{*path}]</code>、<code>/api/v1/admin/themes/{id}/regions[/{region}]</code>（<code>site:themes</code>）；<code>theme template list / get / set / reset</code>、<code>theme region get / set / reset</code></td></tr>
+  <tr><td>Aurora</td><td><code>patterns/hero.json</code>、<code>locales/en.json</code>；评论表单改用 <code>{% form 'comment' %}</code></td></tr>
+  <tr><td>测试</td><td>新增 <code>ThemeSystemTests</code>（5 个用例）与 <code>ThemeSnapshotTests</code>（Verify.XunitV3，7 个快照）；<code>SiteFactory</code> 可指定主题目录；集成测试表清单、命令行用例。Debug 与 Release 各 345 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；命令行与宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>覆盖层怎么失效</td><td>覆盖存库后把主题链上的全部覆盖整体装进内存层并让运行时失效：层叠提供者清查找缓存、模板解析器清候选缓存、重建 Fluid 的视图渲染器。片段（<code>{% render %}</code>）还有 Fluid 自己的模板缓存，按「文件修改时间不早于缓存时间」判断——覆盖行的时间可能比主题文件早，所以自己实现 <code>ITemplateCache</code>（精确匹配时间）并在失效时整个换掉；该接口 Fluid 标为评估中（<code>FLUID001</code>），项目里压掉</td></tr>
+  <tr><td>覆盖按主题 ID 存</td><td>子主题与父主题各有自己的覆盖；渲染时子主题的优先。换主题再换回来覆盖还在（与 16 说的选项与样式一样）</td></tr>
+  <tr><td>区域内容谁来清洗</td><td>按当前用户的 <code>html:unfiltered</code> 能力：管理员经后台 / API 放的原始 HTML 保留，其他人清洗；命令行是系统身份，不清洗。渲染时不再清洗（存的时候已经定了）</td></tr>
+  <tr><td><code>{% query %}</code> 的参数解析</td><td>Fluid 的参数列表解析器是受保护成员，标签拿到的是原始文本：按逗号（引号内不算）拆成「名: 值」，值支持引号字符串、数字、布尔与变量路径（<code>content.id</code>）；<code>where</code> 是一个小表达式语言（<code>字段 比较符 值</code>，<code>and</code> 连接，<code>now</code> 是当前时间）翻译成 <code>WhereField</code>。结果最多 50 条，<code>exclude</code> 在内存里剔除</td></tr>
+  <tr><td>标签怎么拿到服务</td><td><code>PageContext</code>（模板的环境值）带本次请求的服务作用域、请求上下文与防伪字段；标签只从作用域取存储、钩子、渲染器，模板本身仍碰不到服务</td></tr>
+  <tr><td><code>{% form %}</code> 的 action</td><td>来自表单注册表：核心登记 <code>login / logout</code>，评论模块启用时登记 <code>comment</code>（所以模块停用时主题里的评论表单自动消失）；插件用 <code>shell.Forms.Add</code> 登记自己的（前端投稿等）；没登记的输出一条注释而不是 500</td></tr>
+  <tr><td>快照测试</td><td>Verify.XunitV3，每个页面一个 <code>.verified.html</code>；防伪令牌每次不同，用替换器换成占位；时间来自可控时钟。快照里 <code>np_csrf</code> cookie 不在正文里，不受影响</td></tr>
+  <tr><td>这周没做的</td><td>日期归档模板与路由、<code>{% comments %}</code> 标签（评论区现在是片段）、<code>theme.json</code> 的深度合并（现在按清单各自读、视图层合并菜单 / 区域 / 选项）、用户全局样式与风格变体（第 2 周）、模板编辑器界面</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 4 第 2 周：<code>theme.json</code> 解析与分层合并（核心默认 → 父 → 子 → 风格变体 → 用户全局样式）、CSS 生成（<code>styles</code> 三级）、风格变体 <code>styles/*.json</code>、主题选项的存储与表单数据（<code>theme.options</code> 读库）。</li>
+  <li>之后：资源排队（依赖、版本、按需、import map、CSP 随机数）→ 主题程序集、子主题、预览与切换 → Aurora 完善与 SEO / Feed / 站点地图模块。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 3 第 6 周：REST API v1 + OpenAPI、cookie 登录与防伪、个人访问令牌、账户页面——阶段 3「内容系统」收尾</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 3 第八条（REST API v1 全部核心资源 + OpenAPI 文档）与第 3 周留下的认证部分：核心资源端点、Problem Details、分页头与 ETag、每个 Shell 一份的 OpenAPI 文档与 Scalar 页、插件端点 <code>shell.Api.Map</code>、<code>RequireCapability</code>、<code>Api.ContentResponse</code> 钩子；cookie 登录（JSON 端点与前台页面）、防伪、个人访问令牌（Bearer、能力范围、吊销）、<code>/api/v1/account</code> 与 <code>/api/v1/me</code>；评论表单与端点；上传端点；<code>html:unfiltered</code> 与 <code>AuthorId</code> 接当前用户；能力矩阵经 API 的测试。仍是后端；登录 / 拒绝页面是核心兜底模板（主题可整体覆盖），不是后台界面。至此阶段 3 的八条除「源生成的字段访问」「S3 与派生尺寸」外都已落地，验收对照见下。</p>
 

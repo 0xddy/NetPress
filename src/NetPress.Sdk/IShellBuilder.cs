@@ -5,6 +5,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 using NetPress.Jobs;
 using NetPress.Media;
+using NetPress.Themes;
 using NetPress.Users;
 
 namespace NetPress;
@@ -49,6 +50,9 @@ public interface IShellBuilder
 
     /// <summary>API 注册表：<c>shell.Api.Map("v1", api =&gt; …)</c> 挂在 <c>/api/{pluginId}/v1</c> 下。</summary>
     IApiRegistry Api { get; }
+
+    /// <summary>前台表单注册表：<c>{% form 'name' %}</c> 按名字找 action。</summary>
+    IFormRegistry Forms { get; }
 
     /// <summary>
     /// 开放一个注册表给依赖本插件的插件（插件扩展插件）。注册表随 Shell 冻结，并以

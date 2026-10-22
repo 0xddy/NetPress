@@ -1,0 +1,45 @@
+﻿HTTP 200
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>快照站</title>
+<meta name="description" content="主题快照">
+<link rel="canonical" href="https://snapshot.test/account/login">
+<meta name="generator" content="NetPress">
+<style id="np-tokens">:root{--np-color-primary:#2f5fd0;--np-color-surface:#ffffff;--np-color-text:#1f2328;--np-font-family-body:"PingFang SC", "Microsoft YaHei", system-ui, sans-serif;--np-font-size-md:1rem;--np-font-size-xl:1.75rem;--np-layout-content:720px;--np-layout-wide:1200px;--np-spacing-1:0.25rem;--np-spacing-2:0.5rem;--np-spacing-3:1rem;--np-spacing-4:2rem;--np-spacing-5:4rem;}</style>
+<link rel="stylesheet" href="/_themes/aurora/0.1.0/main.css">
+
+</head>
+<body class="archive">
+  <header class="site-header">
+  <a class="site-title" href="/">快照站</a>
+  <nav class="np-menu np-menu-primary" data-menu="primary"></nav>
+  
+</header>
+
+  <main>
+<section class="account account-login">
+  <h1>登录</h1>
+  
+  <form method="post" action="/account/login" class="account-form">
+    <input type="hidden" name="__RequestVerificationToken" value="{csrf}">
+    <input type="hidden" name="returnUrl" value="">
+    <p><label>登录名或邮箱<br><input name="userName" value="" required autocomplete="username"></label></p>
+    <p><label>密码<br><input name="password" type="password" required autocomplete="current-password"></label></p>
+    <p><label><input name="remember" type="checkbox" value="1"> 记住我</label></p>
+    <p><button type="submit">登录</button></p>
+  </form>
+</section>
+</main>
+  <footer class="site-footer">
+  <div class="np-region np-region-footer-widgets" data-region="footer-widgets"></div>
+  <nav class="np-menu np-menu-footer" data-menu="footer"></nav>
+  <p class="colophon">快照站</p>
+</footer>
+
+  
+</body>
+</html>

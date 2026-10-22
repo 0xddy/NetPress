@@ -28,6 +28,14 @@ public static class AdminEndpoints
         var themes = api.MapGroup("/admin/themes").WithTags("管理 · 主题").RequireCapability(Capabilities.SiteThemes);
         themes.MapGet("/", ListThemes).WithName("ListThemes");
         themes.MapPost("/{id}/activate", ActivateThemeAsync).WithName("ActivateTheme");
+        themes.MapGet("/{id}/templates", ListTemplatesAsync).WithName("ListTemplateOverrides").WithSummary("某个主题的模板覆盖（五层查找的第一层）");
+        themes.MapGet("/{id}/templates/{*path}", GetTemplateAsync).WithName("GetTemplateOverride");
+        themes.MapPut("/{id}/templates/{*path}", SaveTemplateAsync).WithName("SaveTemplateOverride").WithSummary("保存模板覆盖：先校验，错误 422，警告随响应返回；改动立即生效");
+        themes.MapDelete("/{id}/templates/{*path}", DeleteTemplateAsync).WithName("DeleteTemplateOverride");
+        themes.MapGet("/{id}/regions", ListRegionsAsync).WithName("ListRegions");
+        themes.MapGet("/{id}/regions/{region}", GetRegionAsync).WithName("GetRegion");
+        themes.MapPut("/{id}/regions/{region}", SaveRegionAsync).WithName("SaveRegion").WithSummary("保存区域里的区块（按当前用户的能力清洗）");
+        themes.MapDelete("/{id}/regions/{region}", DeleteRegionAsync).WithName("DeleteRegion");
 
         var jobs = api.MapGroup("/admin/jobs").WithTags("管理 · 任务").RequireCapability(Capabilities.SiteDiagnostics);
         jobs.MapGet("/", ListJobsAsync).WithName("ListJobs").WithSummary("任务队列：status、type、page、pageSize");
@@ -101,6 +109,84 @@ public static class AdminEndpoints
 
         return await ApplyAsync(descriptor with { Version = descriptor.Version + 1, Theme = id }, shells, store, cancellationToken);
     }
+
+    private static async Task<IResult> ListTemplatesAsync(string id, IThemeCatalog themes, ITemplateOverrideStore overrides, CancellationToken cancellationToken)
+    {
+        if (themes.Find(id) is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        return Results.Ok((await overrides.ListAsync(id, cancellationToken)).Select(o => new TemplateOverrideResponse(o.ThemeId, o.Path, o.Content, o.UpdatedAt, o.Version, null)).ToArray());
+    }
+
+    private static async Task<IResult> GetTemplateAsync(string id, string path, ITemplateOverrideStore overrides, CancellationToken cancellationToken)
+    {
+        var item = await overrides.GetAsync(id, path, cancellationToken);
+        return item is null ? Problems.NotFound($"主题 {id} 没有 {path} 的覆盖") : Results.Ok(new TemplateOverrideResponse(item.ThemeId, item.Path, item.Content, item.UpdatedAt, item.Version, null));
+    }
+
+    private static async Task<IResult> SaveTemplateAsync(string id, string path, TemplateWriteRequest body, IThemeCatalog themes, ITemplateOverrideStore overrides, CancellationToken cancellationToken)
+    {
+        if (themes.Find(id) is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        var result = await overrides.SaveAsync(id, path, body.Content, cancellationToken);
+        if (result.Vetoed)
+        {
+            return Problems.Rejected(result.Messages);
+        }
+
+        var saved = result.Override!;
+        return Results.Ok(new TemplateOverrideResponse(saved.ThemeId, saved.Path, saved.Content, saved.UpdatedAt, saved.Version, result.Warnings.Count > 0 ? result.Warnings : null));
+    }
+
+    private static async Task<IResult> DeleteTemplateAsync(string id, string path, ITemplateOverrideStore overrides, CancellationToken cancellationToken) =>
+        await overrides.DeleteAsync(id, path, cancellationToken) ? Results.NoContent() : Problems.NotFound($"主题 {id} 没有 {path} 的覆盖");
+
+    private static async Task<IResult> ListRegionsAsync(string id, IThemeCatalog themes, IRegionStore regions, CancellationToken cancellationToken)
+    {
+        if (themes.Find(id) is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        return Results.Ok((await regions.ListAsync(id, cancellationToken)).Select(static r => new RegionResponse(r.ThemeId, r.Region, r.Body, r.UpdatedAt, r.Version)).ToArray());
+    }
+
+    private static async Task<IResult> GetRegionAsync(string id, string region, IRegionStore regions, CancellationToken cancellationToken)
+    {
+        var item = await regions.GetAsync(id, region, cancellationToken);
+        return item is null ? Problems.NotFound($"主题 {id} 的区域 {region} 没有内容") : Results.Ok(new RegionResponse(item.ThemeId, item.Region, item.Body, item.UpdatedAt, item.Version));
+    }
+
+    private static async Task<IResult> SaveRegionAsync(string id, string region, RegionWriteRequest body, IThemeCatalog themes, IRegionStore regions, CancellationToken cancellationToken)
+    {
+        var manifest = themes.Find(id);
+        if (manifest is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        if (!manifest.Regions.ContainsKey(region))
+        {
+            return Problems.BadRequest($"主题 {id} 没有声明区域 {region}，可选：{string.Join("、", manifest.Regions.Keys)}");
+        }
+
+        var tree = body.Body ?? (body.Text is { } text ? Blocks.BlockTree.FromText(text) : null);
+        if (tree is null)
+        {
+            return Problems.BadRequest("要给 body（区块树）或 text");
+        }
+
+        var saved = await regions.SaveAsync(id, region, tree, cancellationToken);
+        return Results.Ok(new RegionResponse(saved.ThemeId, saved.Region, saved.Body, saved.UpdatedAt, saved.Version));
+    }
+
+    private static async Task<IResult> DeleteRegionAsync(string id, string region, IRegionStore regions, CancellationToken cancellationToken) =>
+        await regions.DeleteAsync(id, region, cancellationToken) ? Results.NoContent() : Problems.NotFound($"主题 {id} 的区域 {region} 没有内容");
 
     private static async Task<IResult> ApplyAsync(ShellDescriptor next, ShellHost shells, IShellDescriptorStore store, CancellationToken cancellationToken)
     {

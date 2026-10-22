@@ -114,6 +114,8 @@ internal static class ThemeCommands
         var theme = new Command("theme", "主题管理");
         theme.Subcommands.Add(List(context));
         theme.Subcommands.Add(Use(context));
+        theme.Subcommands.Add(ThemeContentCommands.Templates(context));
+        theme.Subcommands.Add(ThemeContentCommands.Regions(context));
         return theme;
     }
 
