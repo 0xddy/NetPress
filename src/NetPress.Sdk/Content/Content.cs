@@ -1,5 +1,6 @@
 using System.Text.Json;
 using NetPress.Blocks;
+using NetPress.Contents.Taxonomies;
 
 namespace NetPress.Contents;
 
@@ -35,8 +36,11 @@ public sealed record Content
     /// <summary>正文区块树。</summary>
     public BlockTree Body { get; init; } = BlockTree.Empty;
 
-    /// <summary>字段值（字段定义随阶段 3 加入）。</summary>
+    /// <summary>字段值，按内容类型的字段定义校验过。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    /// <summary>挂着的术语：分类法 → 术语 ID（按关联顺序）。术语本身经 <c>ITermStore.ForContentAsync</c> 取。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<long>> Terms { get; init; } = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
 
     /// <summary>作者用户 ID。</summary>
     public long? AuthorId { get; init; }
@@ -77,7 +81,7 @@ public sealed record Content
     public bool Equals(Content? other) =>
         other is not null
         && Id == other.Id && Uid == other.Uid && Type == other.Type && Status == other.Status && Slug == other.Slug && Title == other.Title
-        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields)
+        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
 
@@ -96,6 +100,7 @@ public sealed record Content
         Excerpt = Excerpt,
         Body = Body,
         Fields = Fields,
+        Terms = Terms,
         AuthorId = AuthorId,
         ParentId = ParentId,
         SortOrder = SortOrder,
@@ -133,6 +138,9 @@ public sealed record ContentDraft(string Type)
     /// <summary>字段值。保存时按内容类型的字段定义校验并归一化：未声明的字段拒绝、必填的不能缺、缺省的补默认值。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
+    /// <summary>挂的术语：分类法 → 术语 ID。保存时校验分类法挂在该类型上、术语属于该分类法；整体替换。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<long>> Terms { get; init; } = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+
     /// <summary>
     /// 是否允许原始 HTML 区块不经清洗（对应 <c>html:unfiltered</c> 能力）。调用方在检查过当前用户能力后才设为 <see langword="true"/>；
     /// 为 <see langword="false"/> 时原始 HTML 区块按块级白名单清洗，其它区块的富文本属性始终按行内白名单清洗。
@@ -166,7 +174,8 @@ public sealed record ContentDraft(string Type)
     public bool Equals(ContentDraft? other) =>
         other is not null
         && Type == other.Type && Id == other.Id && Version == other.Version && Status == other.Status && Slug == other.Slug && Title == other.Title
-        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields)
+        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
+        && AllowUnfilteredHtml == other.AllowUnfilteredHtml
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt;
 

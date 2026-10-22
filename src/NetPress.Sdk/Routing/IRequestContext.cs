@@ -1,4 +1,5 @@
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 
 namespace NetPress.Routing;
 
@@ -17,11 +18,17 @@ public interface IRequestContext
     /// <summary>单页时的当前内容。</summary>
     Content? Content { get; }
 
+    /// <summary>术语归档时的当前术语。</summary>
+    Term? Term { get; }
+
     /// <summary>是否单个内容页。</summary>
     bool IsSingular { get; }
 
-    /// <summary>是否归档（类型归档）。</summary>
+    /// <summary>是否归档（类型归档或术语归档）。</summary>
     bool IsArchive { get; }
+
+    /// <summary>是否术语归档。</summary>
+    bool IsTermArchive { get; }
 
     /// <summary>是否首页。</summary>
     bool IsFrontPage { get; }
@@ -44,4 +51,9 @@ public interface IRequestContext
     /// <param name="type">内容类型。</param>
     /// <returns>是则为 <see langword="true"/>。</returns>
     bool IsArchiveOf(string type);
+
+    /// <summary>是否某个分类法的术语归档。</summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <returns>是则为 <see langword="true"/>。</returns>
+    bool IsTermArchiveOf(string taxonomy);
 }

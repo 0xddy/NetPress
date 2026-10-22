@@ -4,7 +4,7 @@ using NetPress.Contents;
 namespace NetPress.Routing;
 
 /// <summary>
-/// 固定链接路由器。路由表由内容类型注册表自动生成：公开类型的固定链接模式与归档路径；插件改注册就改了路由，
+/// 固定链接路由器。路由表由内容类型与分类法注册表自动生成：公开类型的固定链接模式与归档路径、公开分类法的术语归档路径；插件改注册就改了路由，
 /// 不需要「刷新重写规则」。每个 Shell 一份。
 /// </summary>
 public interface IPermalinkRouter
@@ -31,6 +31,13 @@ public interface IPermalinkRouter
     /// <param name="page">页码。</param>
     /// <returns>路径；没有归档页为 <see langword="null"/>。</returns>
     string? ArchiveFor(string type, int page = 1);
+
+    /// <summary>某个术语归档页的路径。</summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="slug">术语 slug。</param>
+    /// <param name="page">页码。</param>
+    /// <returns>路径；分类法不公开为 <see langword="null"/>。</returns>
+    string? TermArchiveFor(string taxonomy, string slug, int page = 1);
 
     /// <summary>首页第 <paramref name="page"/> 页的路径。</summary>
     /// <param name="page">页码。</param>

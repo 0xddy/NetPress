@@ -16,4 +16,16 @@ internal static partial class ContentLog
 
     [LoggerMessage(EventId = 311, Level = LogLevel.Debug, Message = "{Type} 的字段校验不通过（{Count} 个问题），保存被拒绝")]
     public static partial void FieldsRejected(ILogger logger, string type, int count);
+
+    [LoggerMessage(EventId = 302, Level = LogLevel.Warning, Message = "插件 {PluginId} 要修改的分类法 {Taxonomy} 不存在，已忽略")]
+    public static partial void ModifyTaxonomyMissing(ILogger logger, string pluginId, string taxonomy);
+
+    [LoggerMessage(EventId = 320, Level = LogLevel.Debug, Message = "术语 {Id}（{Taxonomy}/{Slug}）已保存")]
+    public static partial void TermSaved(ILogger logger, long id, string taxonomy, string slug);
+
+    [LoggerMessage(EventId = 321, Level = LogLevel.Debug, Message = "{Taxonomy} 的术语校验不通过（{Count} 个问题），保存被拒绝")]
+    public static partial void TermRejected(ILogger logger, string taxonomy, int count);
+
+    [LoggerMessage(EventId = 330, Level = LogLevel.Debug, Message = "内容 {Id} 的 slug 由 {OldSlug} 改为 {NewSlug}，旧地址将跳转")]
+    public static partial void SlugChanged(ILogger logger, long id, string oldSlug, string newSlug);
 }

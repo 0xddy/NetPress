@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Rendering;
@@ -26,6 +27,7 @@ public sealed class FluidPageRenderer : IPageRenderer
     private readonly IBlockRenderer _blocks;
     private readonly IPermalinkRouter _router;
     private readonly IContentTypeRegistry _types;
+    private readonly ITermStore _terms;
     private readonly SiteSnapshotProvider _site;
     private readonly IOptions<SiteOptions> _siteOptions;
     private readonly IHostEnvironment? _environment;
@@ -36,16 +38,18 @@ public sealed class FluidPageRenderer : IPageRenderer
     /// <param name="blocks">区块渲染器。</param>
     /// <param name="router">固定链接路由器。</param>
     /// <param name="types">内容类型注册表。</param>
+    /// <param name="terms">术语存储。</param>
     /// <param name="site">站点快照。</param>
     /// <param name="siteOptions">站点 URL 选项。</param>
     /// <param name="environment">宿主环境。</param>
-    public FluidPageRenderer(ThemeRuntime theme, IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, SiteSnapshotProvider site, IOptions<SiteOptions> siteOptions, IHostEnvironment? environment = null)
+    public FluidPageRenderer(ThemeRuntime theme, IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, SiteSnapshotProvider site, IOptions<SiteOptions> siteOptions, IHostEnvironment? environment = null)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(blocks);
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(terms);
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(siteOptions);
         _theme = theme;
@@ -53,6 +57,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         _blocks = blocks;
         _router = router;
         _types = types;
+        _terms = terms;
         _site = site;
         _siteOptions = siteOptions;
         _environment = environment;
@@ -69,7 +74,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         try
         {
             template = _theme.Resolver.Resolve(request, _hooks);
-            var context = CreateContext(http, request);
+            var context = await CreateContextAsync(http, request, cancellationToken);
             using var writer = new StringWriter(CultureInfo.InvariantCulture);
             await _theme.Renderer.RenderViewAsync(writer, template, context);
             html = writer.ToString();
@@ -89,7 +94,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         await http.Response.WriteAsync(html, Encoding.UTF8, cancellationToken);
     }
 
-    private TemplateContext CreateContext(HttpContext http, IRequestContext request)
+    private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken)
     {
         var site = _site.Current;
         var baseUrl = _siteOptions.Value.UrlFromRequest && http.Request.Host.HasValue
@@ -106,17 +111,21 @@ public sealed class FluidPageRenderer : IPageRenderer
             Page = request.Page,
             IsSingular = request.IsSingular,
             IsArchive = request.IsArchive,
+            IsTermArchive = request.IsTermArchive,
             IsFrontPage = request.IsFrontPage,
             IsSearch = request.IsSearch,
             Is404 = request.Is404,
             ContentType = request.Content?.Type ?? route.Type,
             Slug = request.Content?.Slug,
             Search = route.Search,
+            Taxonomy = request.Term?.Taxonomy ?? route.Taxonomy,
+            Term = request.Term is { } currentTerm ? TermViewOf(currentTerm) : null,
             BodyClass = bodyClass,
         };
 
         ContentView? content = request.Content is { } current ? new ContentView(current, _hooks, _blocks, _router.PermalinkFor(current)) : null;
         var contents = request.Contents.Items.Select(c => new ContentView(c, _hooks, _blocks, _router.PermalinkFor(c))).ToList();
+        await FillTermsAsync(content, contents, request, cancellationToken);
         var pagination = request.IsSingular || request.Is404 ? null : new PaginationView
         {
             Page = request.Contents.Page,
@@ -156,6 +165,58 @@ public sealed class FluidPageRenderer : IPageRenderer
         return context;
     }
 
+    /// <summary>列表里的内容与当前内容的术语一次取完，填进视图。</summary>
+    private async Task FillTermsAsync(ContentView? content, List<ContentView> contents, IRequestContext request, CancellationToken cancellationToken)
+    {
+        var ids = request.Contents.Items.Select(static c => c.Id).ToList();
+        if (request.Content is { } current && !ids.Contains(current.Id))
+        {
+            ids.Add(current.Id);
+        }
+
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var byContent = await _terms.ForContentsAsync(ids, cancellationToken);
+        for (var i = 0; i < contents.Count; i++)
+        {
+            Fill(contents[i], request.Contents.Items[i].Id);
+        }
+
+        if (content is not null && request.Content is { } own)
+        {
+            Fill(content, own.Id);
+        }
+
+        void Fill(ContentView view, long id)
+        {
+            if (!byContent.TryGetValue(id, out var byTaxonomy))
+            {
+                return;
+            }
+
+            foreach (var (taxonomy, terms) in byTaxonomy)
+            {
+                view.Terms[taxonomy] = [.. terms.Select(TermViewOf)];
+            }
+        }
+    }
+
+    private TermView TermViewOf(Term term) => new()
+    {
+        Id = term.Id,
+        Name = term.Name,
+        Slug = term.Slug,
+        Taxonomy = term.Taxonomy,
+        Url = _router.TermArchiveFor(term.Taxonomy, term.Slug) ?? "",
+        Description = term.Description,
+        Count = term.Count,
+        ParentId = term.ParentId,
+        Fields = term.Fields.ToDictionary(static f => f.Key, static f => JsonValues.ToObject(f.Value), StringComparer.Ordinal),
+    };
+
     private string DocumentTitle(IRequestContext request, ContentView? content, string siteName)
     {
         if (request.Is404)
@@ -172,6 +233,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         {
             RouteKind.Search => $"搜索：{request.Route.Search} · {siteName}",
             RouteKind.Archive when request.Route.Type is { } type => $"{_types.Find(type)?.Label ?? type} · {siteName}",
+            RouteKind.TermArchive when request.Term is { } term => $"{term.Name} · {siteName}",
             _ => siteName,
         };
     }
@@ -200,6 +262,12 @@ public sealed class FluidPageRenderer : IPageRenderer
             {
                 classes.Add("archive-" + type);
             }
+
+            if (request.Term is { } term)
+            {
+                classes.Add("taxonomy-" + term.Taxonomy);
+                classes.Add("term-" + term.Slug);
+            }
         }
 
         if (request.Page > 1)
@@ -213,6 +281,7 @@ public sealed class FluidPageRenderer : IPageRenderer
     private string PageUrl(RouteValues route, int page) => route.Kind switch
     {
         RouteKind.Archive when route.Type is { } type => _router.ArchiveFor(type, page) ?? "/",
+        RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => _router.TermArchiveFor(taxonomy, term, page) ?? "/",
         RouteKind.Search => string.Create(CultureInfo.InvariantCulture, $"/search{(page > 1 ? $"/page/{page}" : "")}?q={Uri.EscapeDataString(route.Search ?? "")}"),
         _ => _router.FrontPage(page),
     };

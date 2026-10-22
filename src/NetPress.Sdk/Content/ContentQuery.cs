@@ -64,6 +64,13 @@ public sealed record FieldFilter(string Field, FieldOp Op, string Value)
 /// <param name="Descending">是否倒序。</param>
 public sealed record FieldOrder(string Field, bool Descending);
 
+/// <summary>一条术语过滤：挂着某分类法下这些术语（slug 或 ID，任一命中）之一的内容；分层分类法默认连后代术语一起算。多条过滤之间是「都满足」。</summary>
+/// <param name="Taxonomy">分类法。</param>
+/// <param name="Slugs">术语 slug。</param>
+/// <param name="Ids">术语 ID。</param>
+/// <param name="IncludeChildren">分层分类法是否包含后代术语。</param>
+public sealed record TermFilter(string Taxonomy, IReadOnlyList<string> Slugs, IReadOnlyList<long> Ids, bool IncludeChildren = true);
+
 /// <summary>排序。</summary>
 public enum ContentOrder
 {
@@ -131,6 +138,9 @@ public sealed record ContentQuery
     /// <summary>按字段排序；给出时优先于 <see cref="Order"/>（<see cref="Order"/> 作为次序）。</summary>
     public FieldOrder? OrderByField { get; init; }
 
+    /// <summary>术语过滤（全部满足）。</summary>
+    public IReadOnlyList<TermFilter> TermFilters { get; init; } = [];
+
     /// <summary>某些类型的内容。</summary>
     /// <param name="types">类型。</param>
     /// <returns>查询。</returns>
@@ -151,6 +161,7 @@ public sealed record ContentQuery
         {
             RouteKind.Singular => query with { Slug = route.Slug, PageSize = 1 },
             RouteKind.FrontPage or RouteKind.Archive => query,
+            RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => query with { TermFilters = [new TermFilter(taxonomy, [term], [])] },
             RouteKind.Search => query with { Search = route.Search },
             _ => query with { Ids = [-1], PageSize = 1 },
         };
@@ -205,6 +216,40 @@ public sealed record ContentQuery
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(field);
         return this with { OrderByField = new FieldOrder(field, descending) };
+    }
+
+    /// <summary>挂着某术语（分层分类法含后代）的内容。</summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="slug">术语 slug。</param>
+    /// <param name="includeChildren">分层分类法是否包含后代术语。</param>
+    /// <returns>查询。</returns>
+    public ContentQuery InTerm(string taxonomy, string slug, bool includeChildren = true)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        ArgumentException.ThrowIfNullOrWhiteSpace(slug);
+        return this with { TermFilters = [.. TermFilters, new TermFilter(taxonomy, [slug], [], includeChildren)] };
+    }
+
+    /// <summary>挂着这些术语之一的内容。</summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="slugs">术语 slug。</param>
+    /// <returns>查询。</returns>
+    public ContentQuery InTerms(string taxonomy, params IReadOnlyList<string> slugs)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        ArgumentNullException.ThrowIfNull(slugs);
+        return this with { TermFilters = [.. TermFilters, new TermFilter(taxonomy, [.. slugs], [])] };
+    }
+
+    /// <summary>挂着这些术语（按 ID）之一的内容。</summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="ids">术语 ID。</param>
+    /// <returns>查询。</returns>
+    public ContentQuery InTermIds(string taxonomy, params IReadOnlyList<long> ids)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        ArgumentNullException.ThrowIfNull(ids);
+        return this with { TermFilters = [.. TermFilters, new TermFilter(taxonomy, [], [.. ids])] };
     }
 }
 

@@ -192,6 +192,127 @@ namespace NetPress.Data.Sqlite.Migrations
                     b.ToTable("contents", (string)null);
                 });
 
+            modelBuilder.Entity("NetPress.Data.Entities.ContentRevisionRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<long?>("AuthorId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("body");
+
+                    b.Property<long>("ContentId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("content_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Excerpt")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("excerpt");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fields");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_content_revisions");
+
+                    b.HasIndex("ContentId", "CreatedAt")
+                        .HasDatabaseName("ix_content_revisions_content_id_created_at");
+
+                    b.HasIndex("ContentId", "Kind", "AuthorId")
+                        .HasDatabaseName("ix_content_revisions_content_id_kind_author_id");
+
+                    b.ToTable("content_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.ContentSlugHistoryRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("changed_at");
+
+                    b.Property<long>("ContentId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("content_id");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_content_slug_history");
+
+                    b.HasIndex("ContentId")
+                        .HasDatabaseName("ix_content_slug_history_content_id");
+
+                    b.HasIndex("Type", "Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_content_slug_history_type_slug");
+
+                    b.ToTable("content_slug_history", (string)null);
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.ContentTermRecord", b =>
+                {
+                    b.Property<long>("ContentId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("content_id");
+
+                    b.Property<long>("TermId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("term_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("ContentId", "TermId")
+                        .HasName("pk_content_terms");
+
+                    b.HasIndex("TermId")
+                        .HasDatabaseName("ix_content_terms_term_id");
+
+                    b.ToTable("content_terms", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.SettingRecord", b =>
                 {
                     b.Property<string>("Key")
@@ -329,6 +450,86 @@ namespace NetPress.Data.Sqlite.Migrations
                     b.ToTable("sites", (string)null);
                 });
 
+            modelBuilder.Entity("NetPress.Data.Entities.TermRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("count");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fields");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Taxonomy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("taxonomy");
+
+                    b.Property<Guid>("Uid")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("uid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_terms");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_terms_parent_id");
+
+                    b.HasIndex("Uid")
+                        .IsUnique()
+                        .HasDatabaseName("ix_terms_uid");
+
+                    b.HasIndex("Taxonomy", "ParentId")
+                        .HasDatabaseName("ix_terms_taxonomy_parent_id");
+
+                    b.HasIndex("Taxonomy", "Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_terms_taxonomy_slug");
+
+                    b.ToTable("terms", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.ContentFieldIndexRecord", b =>
                 {
                     b.HasOne("NetPress.Data.Entities.ContentRecord", null)
@@ -337,6 +538,52 @@ namespace NetPress.Data.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_content_field_index_contents_content_id");
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.ContentRevisionRecord", b =>
+                {
+                    b.HasOne("NetPress.Data.Entities.ContentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ContentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_content_revisions_contents_content_id");
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.ContentSlugHistoryRecord", b =>
+                {
+                    b.HasOne("NetPress.Data.Entities.ContentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ContentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_content_slug_history_contents_content_id");
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.ContentTermRecord", b =>
+                {
+                    b.HasOne("NetPress.Data.Entities.ContentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ContentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_content_terms_contents_content_id");
+
+                    b.HasOne("NetPress.Data.Entities.TermRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_content_terms_terms_term_id");
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.TermRecord", b =>
+                {
+                    b.HasOne("NetPress.Data.Entities.TermRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_terms_terms_parent_id");
                 });
 #pragma warning restore 612, 618
         }

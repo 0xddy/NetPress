@@ -1,12 +1,13 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 
 namespace NetPress.Routing;
 
 /// <summary>
-/// 由内容类型注册表生成路由表的固定链接路由器，每个 Shell 一份。规则：<c>/</c> 首页；<c>/search?q=</c> 搜索；
-/// <c>/{归档段}</c> 类型归档；按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；
+/// 由内容类型与分类法注册表生成路由表的固定链接路由器，每个 Shell 一份。规则：<c>/</c> 首页；<c>/search?q=</c> 搜索；
+/// <c>/{归档段}</c> 类型归档；<c>/{分类法归档段}/{术语 slug}</c> 术语归档；按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；
 /// 任何列表都接受 <c>/page/{n}</c> 后缀。
 /// </summary>
 public sealed class PermalinkRouter : IPermalinkRouter
@@ -16,18 +17,23 @@ public sealed class PermalinkRouter : IPermalinkRouter
 
     private readonly IReadOnlyList<Pattern> _patterns;
     private readonly Dictionary<string, string> _archives;
+    private readonly Dictionary<string, TermArchive> _termArchives;
+    private readonly Dictionary<string, TaxonomyDefinition> _taxonomies;
     private readonly Dictionary<string, ContentTypeDefinition> _types;
     private readonly IReadOnlyList<string> _frontTypes;
 
     /// <summary>由注册表构建。</summary>
     /// <param name="types">冻结后的内容类型注册表。</param>
-    public PermalinkRouter(IContentTypeRegistry types)
+    /// <param name="taxonomies">冻结后的分类法注册表。</param>
+    public PermalinkRouter(IContentTypeRegistry types, ITaxonomyRegistry taxonomies)
     {
         ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(taxonomies);
         var patterns = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var archives = new Dictionary<string, string>(StringComparer.Ordinal);
         var front = new List<string>();
-        foreach (var type in types.All.Where(static t => t.IsPublic && t.Permalink is not null))
+        var publicTypes = types.All.Where(static t => t.IsPublic && t.Permalink is not null).ToList();
+        foreach (var type in publicTypes)
         {
             var permalink = type.Permalink!;
             if (!patterns.TryGetValue(permalink, out var list))
@@ -48,8 +54,16 @@ public sealed class PermalinkRouter : IPermalinkRouter
             }
         }
 
+        var termArchives = new Dictionary<string, TermArchive>(StringComparer.Ordinal);
+        foreach (var taxonomy in taxonomies.All.Where(static t => t.IsPublic && t.Archive is not null))
+        {
+            termArchives[taxonomy.Archive!] = new TermArchive(taxonomy.Name, [.. publicTypes.Where(taxonomy.AppliesTo).Select(static t => t.Name)]);
+        }
+
         _patterns = [.. patterns.Select(static p => new Pattern(p.Key, Split(p.Key), p.Value)).OrderByDescending(static p => p.Segments.Count(static s => s != "{slug}")).ThenBy(static p => p.Template, StringComparer.Ordinal)];
         _archives = archives;
+        _termArchives = termArchives;
+        _taxonomies = taxonomies.All.ToDictionary(static t => t.Name, StringComparer.Ordinal);
         _types = types.All.ToDictionary(static t => t.Name, StringComparer.Ordinal);
         _frontTypes = front;
     }
@@ -80,6 +94,11 @@ public sealed class PermalinkRouter : IPermalinkRouter
         if (segments.Length == 1 && _archives.TryGetValue(segments[0], out var archiveType))
         {
             return new RouteValues { Kind = RouteKind.Archive, Path = raw, Types = [archiveType], Page = page };
+        }
+
+        if (segments.Length == 2 && segments[1].Length > 0 && _termArchives.TryGetValue(segments[0], out var termArchive))
+        {
+            return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = termArchive.Types, Taxonomy = termArchive.Taxonomy, Term = segments[1], Page = page };
         }
 
         foreach (var pattern in _patterns)
@@ -118,12 +137,24 @@ public sealed class PermalinkRouter : IPermalinkRouter
     }
 
     /// <inheritdoc />
+    public string? TermArchiveFor(string taxonomy, string slug, int page = 1)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        ArgumentException.ThrowIfNullOrWhiteSpace(slug);
+        return _taxonomies.TryGetValue(taxonomy, out var definition) && definition.IsPublic && definition.Archive is { } archive
+            ? WithPage("/" + archive + "/" + Uri.EscapeDataString(slug), page)
+            : null;
+    }
+
+    /// <inheritdoc />
     public string FrontPage(int page = 1) => page <= 1 ? "/" : WithPage("", page);
 
     private static string WithPage(string basePath, int page) =>
         page <= 1 ? (basePath.Length == 0 ? "/" : basePath) : string.Create(CultureInfo.InvariantCulture, $"{basePath}/{PageSegment}/{page}");
 
     private static string[] Split(string path) => path.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private sealed record TermArchive(string Taxonomy, IReadOnlyList<string> Types);
 
     private sealed class Pattern(string template, string[] segments, IReadOnlyList<string> types)
     {

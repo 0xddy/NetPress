@@ -14,6 +14,51 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-22 · 阶段 3 第 2 周：分类法与术语、修订与自动保存、旧 slug 跳转</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 3 第三条的计划：分类法注册表与术语存储、内容挂术语与按术语查询、术语归档页；修订与自动保存、从修订恢复；slug 改过之后旧地址 301。仍是后端；没有碰任何界面。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（17）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>分类法：分层或扁平，可挂到多个内容类型上；术语也可以有字段</td><td>通过</td><td><code>TermStoreTests.术语保存生成slug同分类法内唯一分层与父术语校验</code>：slug 由名称生成、同分类法内唯一（<code>技术-2</code>）；扁平分类法不收父术语、父术语要在同一分类法、不能自己做父、不能成环；带字段的主题分类法按字段定义校验归一化；删除中间节点时子术语挂到祖父下。<code>TaxonomyRegistryTests</code>：分类法声明的 <code>For(...)</code> 与内容类型声明的 <code>Taxonomies(...)</code> 取并集</td></tr>
+  <tr><td>内容挂术语经校验；术语的 <code>count</code> 可信</td><td>通过</td><td><code>内容挂术语校验关联并维护计数</code>：分类法没挂在该类型上、术语不属于该分类法、分类法没注册都按「被拒绝」返回；关联去重、整体替换；<code>count</code> = 直接挂着的已发布内容数，退回草稿、换术语、删内容、删术语都重算</td></tr>
+  <tr><td>按术语查询，分层含后代</td><td>通过</td><td><code>按术语查询含后代多条过滤取交集</code>：<code>InTerm</code>（含后代、可关掉）、<code>InTerms</code>、<code>InTermIds</code>，多条过滤取交集，解析不到任何术语就空结果，分类法没注册抛异常；<code>ContentQuery.FromRoute</code> 对术语归档路由给出同样的查询</td></tr>
+  <tr><td>术语归档页 <code>/category/{slug}</code></td><td>通过</td><td><code>TermArchiveTests</code>：标题「技术 · NetPress」、<code>body class="archive taxonomy-category term-tech"</code>、术语名与描述、分页链接 <code>/category/tech/page/2</code>、子术语的内容也在父术语归档里、不公开的分类法没有归档；术语不存在 404。<code>PermalinkRouterTests.术语归档路由与链接</code></td></tr>
+  <tr><td>每次手动保存和发布生成修订；自动保存每人每篇一条；可恢复；保留数按类型</td><td>通过</td><td><code>RevisionTests</code>：三次有变化的保存记三条（发布那次是 <code>Publish</code>），只改排序值不记；自动保存同一作者只有一条、不进正式列表、正式保存后作废；恢复走完整保存路径（记一条新修订、触发 <code>Restored</code>），并发检查照旧；不支持修订的类型不记也不能自动保存；<code>.Revisions(keep: 2)</code> 只留最新两条</td></tr>
+  <tr><td>旧 slug 自动跳转</td><td>通过</td><td><code>SlugHistoryTests</code>：改 slug 后旧地址 301 到新地址（查询串保留），改两次两个旧地址都跳到最新的；新内容占用了旧 slug 就归新内容；未发布的不跳转（404）</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约（<code>NetPress.Contents.Taxonomies</code> 等）</td><td><code>TaxonomyDefinition / TaxonomyBuilder / ITaxonomyRegistry</code>（<code>Label / Hierarchical / Public(archive) / Internal / For(types) / Fields</code>）、<code>Term / TermDraft / TermRef / TermQuery / TermPage / TermSaveResult / ITermStore / TermHooks</code>（<code>Saving / Saved / Deleted</code>，以分类法为键）、<code>Content.Terms</code> 与 <code>ContentDraft.Terms</code>（分类法 → 术语 ID）、<code>ContentQuery.InTerm / InTerms / InTermIds</code>（<code>TermFilter</code>）；<code>Revision / RevisionKind</code>，<code>IContentStore.RevisionsAsync / GetRevisionAsync / RestoreAsync / AutosaveAsync / FindBySlugHistoryAsync</code>，<code>ContentHooks.RevisionCreated / Restored</code>，<code>ContentTypeBuilder.Revisions(keep)</code> 与 <code>ContentTypeDefinition.RevisionsToKeep</code>；路由侧 <code>RouteKind.TermArchive</code>、<code>RouteValues.Taxonomy / Term</code>、<code>IPermalinkRouter.TermArchiveFor</code>、<code>IRequestContext.Term / IsTermArchive / IsTermArchiveOf</code>；<code>IShellBuilder.Taxonomies</code></td></tr>
+  <tr><td>内容子系统</td><td><code>TaxonomyRegistry</code>（插件视图记归属，<code>Modify</code> 可把自己的类型挂到别人的分类法上）；<code>TermStore</code>（slug、父级与成环校验、字段校验、<code>Term.Saving</code> 否决、并发、删除时子术语上提、按内容批量取术语）；<code>ContentStore</code>：术语关联校验与整体替换、计数重算、按术语过滤（slug → ID，分层连后代，关联表 EXISTS）、旧 slug 记录与回收、修订生成与裁剪、自动保存、恢复、按旧 slug 找内容；内容行与所有从属行同一事务，从属行写完即分离</td></tr>
+  <tr><td>路由与前端控制器</td><td><code>PermalinkRouter</code> 由分类法注册表生成术语归档表（公开分类法的 <code>/{archive}/{slug}</code>，候选类型 = 挂着它的公开类型），匹配顺序：首页 → 搜索 → 类型归档 → 术语归档 → 单页模式；<code>FrontController</code> 术语归档先找术语（找不到 404 不查内容），单页没查到就查旧 slug，命中已发布内容则 301（在 <code>Request.Resolved</code> 之后、拦截之前）</td></tr>
+  <tr><td>主题</td><td><code>request.is_term_archive / taxonomy / term</code>（<code>TermView</code>：id、name、slug、taxonomy、url、description、count、parent_id、fields）、<code>content.terms.category</code> 等（列表页一次批量取完）；模板候选 <code>taxonomy-{分类法}-{slug} → taxonomy-{分类法} → taxonomy → archive → index</code>；<code>body class</code> 加 <code>taxonomy-x term-y</code>；文档标题与分页链接；核心兜底与 Aurora 的 <code>index.liquid</code> 输出术语名与描述</td></tr>
+  <tr><td>数据层</td><td><code>terms</code>（<code>(taxonomy, slug)</code> 唯一、自引用父级 Restrict）、<code>content_terms</code>（复合主键、两边级联）、<code>content_revisions</code>（<code>(content_id, created_at)</code>、<code>(content_id, kind, author_id)</code>）、<code>content_slug_history</code>（<code>(type, slug)</code> 唯一）；迁移 <code>TermsRevisionsSlugHistory</code> 两个提供者各一份</td></tr>
+  <tr><td>文章模块与命令行</td><td><code>netpress.posts</code> 注册 <code>category</code>（分层，<code>/category/{slug}</code>）与 <code>tag</code>（扁平，<code>/tag/{slug}</code>），都只挂在文章上；<code>term create --taxonomy --name [--slug] [--parent] [--description] [--field]</code>、<code>term list [--taxonomy]</code>、<code>content create --term taxonomy=slug</code></td></tr>
+  <tr><td>测试</td><td>新增 <code>TaxonomyTests</code>（注册表、术语存储、内容挂术语与计数、按术语查询、修订与自动保存、保留条数、旧 slug 跳转、术语归档页）、路由器的术语归档用例、命令行的术语用例；集成测试的表清单加上四张新表。Debug 与 Release 各 298 个测试通过，Release 零警告，<code>dotnet format</code> 干净；命令行与宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>挂接关系谁说了算</td><td>两边都能声明（分类法的 <code>For(types)</code>、内容类型的 <code>Taxonomies(...)</code>），取并集：核心分类法由文章模块注册并挂在文章上，第三方类型想用「分类」不必改文章模块，在自己的类型上声明即可；反过来插件加的分类法想挂到文章上也不必动文章模块。<code>ITaxonomyRegistry.ForContentType</code> 统一算</td></tr>
+  <tr><td>术语计数的含义</td><td><code>count</code> = 直接挂着该术语的已发布内容数，不含后代术语的（后代的内容在归档页里会出现，但计数各算各的，与 WordPress 一致）；保存 / 删除内容时对涉及的术语重算一次（一条分组查询 + 每个术语一条 <code>ExecuteUpdate</code>），不走并发令牌、不更新 <code>updated_at</code></td></tr>
+  <tr><td>术语归档的路径</td><td>分层分类法的归档路径也只有一段 <code>/category/{slug}</code>，不做 <code>/category/parent/child</code> 嵌套路径（slug 同分类法内唯一，嵌套路径只是展示上的事，随阶段 4 的固定链接设置再考虑）。匹配顺序上术语归档排在单页模式之前，所以内容类型的固定链接模式若与分类法归档段撞了（都叫 <code>/category/{slug}</code>），归档赢</td></tr>
+  <tr><td>修订什么时候记</td><td>支持修订的类型，标题 / 摘要 / 正文 / 字段任一有变化，或这次保存是「变为已发布」，记一条；只改状态（非发布）、排序值、术语、模板不记。恢复走完整保存路径——校验、清洗、钩子、并发一个不少，恢复本身也产生一条修订；恢复只回标题 / 摘要 / 正文 / 字段，不回状态与术语（它们不在快照里，17 也没说要）。保留条数先在保存时就地裁剪（删最旧的），不等任务队列；自动保存不算在保留数里</td></tr>
+  <tr><td>自动保存的边界</td><td>每人每篇一条（按 <code>author_id</code> 区分，匿名为一条），不校验、不清洗、不触发保存钩子、不碰正式内容；同一作者正式保存后作废。身份模块落地前 <code>author_id</code> 由调用方给</td></tr>
+  <tr><td>旧 slug 的规则</td><td>改 slug 时记旧的；新内容或改 slug 占用了某条历史里的 slug，那条历史作废（地址归现在拥有它的内容）；只跳转到已发布的内容，否则照常 404；301 且保留查询串；跳转发生在 <code>Request.Resolved</code> 之后（插件能看到这是 404 路由）、<code>Request.Intercept</code> 之前。历史行随内容级联删除</td></tr>
+  <tr><td>EF 的 <code>Restrict</code></td><td>术语父级的外键配成 <code>DeleteBehavior.Restrict</code>，但 EF 对被跟踪的依赖实体在内存里按 <code>ClientSetNull</code> 处理：删父术语时它把刚用 <code>ExecuteUpdate</code> 上提到祖父的子术语在内存里清成 null 再 UPDATE 回去。删除前把被跟踪的子术语从跟踪器分离。与第 1 周「从属行写完即分离」是同一类坑：<code>ExecuteUpdate / ExecuteDelete</code> 绕过跟踪器，跟踪器里的旧状态随后会反过来覆盖库</td></tr>
+  <tr><td>空的术语列表</td><td><code>Terms["topic"] = []</code> 当作没挂，不校验分类法是否挂在该类型上（<code>ToDraft</code> 往返与后台表单都会出现空列表）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 3 第 3 周：用户 / 角色 / 能力——ASP.NET Core Identity 表与 <code>user_profiles</code>、能力注册表与角色、<code>IUserDirectory</code>、资源授权（自己 / 他人 × 各状态）、作者归档路由、<code>user create</code>，并把 <code>html:unfiltered</code>、修订的 <code>author_id</code>、<code>ContentDraft.AuthorId</code> 接到当前用户上；</li>
+  <li>之后：评论 / 菜单 / 媒体 → 任务队列与查询缓存（含字段索引回填、修订清理任务、10 万条基准）→ REST API v1 + OpenAPI。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-22 · 阶段 3 第 1 周：内容类型与字段——字段类型注册表、校验与索引、富文本清洗、状态注册表</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 3 前两条的计划：内容类型上的字段定义（流式 API）、字段类型注册表与核心字段类型、保存时校验与归一化、<code>content_field_index</code> 索引表与按字段过滤 / 排序、内容状态注册表；并补上阶段 2 记下的欠账——行内富文本与原始 HTML 的白名单清洗，在开放任何 API / 后台写入口之前。仍是后端；没有碰任何界面。特性声明与源生成的字段访问（<code>content.Fields&lt;EventFields&gt;()</code>）、索引回填任务、后台定义的内容类型留到后面几周。</p>
 

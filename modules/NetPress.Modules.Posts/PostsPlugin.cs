@@ -2,7 +2,7 @@ using NetPress.Contents;
 
 namespace NetPress.Modules.Posts;
 
-/// <summary>文章与页面：两种核心内容类型。正文过滤器（智能引号、嵌入展开）与归档路由随后续阶段加入。</summary>
+/// <summary>文章与页面：两种核心内容类型；分类与标签：两个核心分类法。正文过滤器（智能引号、嵌入展开）随后续阶段加入。</summary>
 public sealed class PostsPlugin : Plugin
 {
     /// <summary>文章类型名。</summary>
@@ -10,6 +10,12 @@ public sealed class PostsPlugin : Plugin
 
     /// <summary>页面类型名。</summary>
     public const string PageType = "page";
+
+    /// <summary>分类（分层）。</summary>
+    public const string CategoryTaxonomy = "category";
+
+    /// <summary>标签（扁平）。</summary>
+    public const string TagTaxonomy = "tag";
 
     /// <inheritdoc />
     public override void Configure(IShellBuilder shell)
@@ -27,5 +33,9 @@ public sealed class PostsPlugin : Plugin
             .Label("页面")
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author)
             .Public("/{slug}"));
+
+        // 分类：分层，归档在 /category/{slug}；标签：扁平，归档在 /tag/{slug}；都只挂在文章上
+        shell.Taxonomies.Add(CategoryTaxonomy, t => t.Label("分类").Hierarchical().Public("category").For(PostType));
+        shell.Taxonomies.Add(TagTaxonomy, t => t.Label("标签").Public("tag").For(PostType));
     }
 }

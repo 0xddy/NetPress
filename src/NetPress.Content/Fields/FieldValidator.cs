@@ -14,26 +14,40 @@ public sealed record FieldValidationResult(IReadOnlyDictionary<string, JsonEleme
 /// </summary>
 public sealed class FieldValidator(IFieldTypeRegistry fieldTypes, IRichTextSanitizer sanitizer)
 {
-    /// <summary>校验并归一化。</summary>
+    /// <summary>按内容类型的字段定义校验并归一化。</summary>
     /// <param name="type">内容类型定义。</param>
     /// <param name="submitted">提交的字段值。</param>
     /// <returns>结果。</returns>
     public FieldValidationResult Validate(ContentTypeDefinition type, IReadOnlyDictionary<string, JsonElement> submitted)
     {
         ArgumentNullException.ThrowIfNull(type);
+        return Validate($"内容类型 {type.Name}", type.Name, type.Fields, submitted);
+    }
+
+    /// <summary>按一组字段定义校验并归一化（内容类型、分类法的术语都用它）。</summary>
+    /// <param name="ownerLabel">错误消息里的归属，如「内容类型 post」「分类法 category」。</param>
+    /// <param name="ownerName">归属名，给字段类型的上下文。</param>
+    /// <param name="definitions">字段定义。</param>
+    /// <param name="submitted">提交的字段值。</param>
+    /// <returns>结果。</returns>
+    public FieldValidationResult Validate(string ownerLabel, string ownerName, IReadOnlyList<FieldDefinition> definitions, IReadOnlyDictionary<string, JsonElement> submitted)
+    {
+        ArgumentNullException.ThrowIfNull(ownerLabel);
+        ArgumentNullException.ThrowIfNull(ownerName);
+        ArgumentNullException.ThrowIfNull(definitions);
         ArgumentNullException.ThrowIfNull(submitted);
         var errors = new List<string>();
         var normalized = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
         foreach (var name in submitted.Keys)
         {
-            if (type.Field(name) is null)
+            if (!definitions.Any(d => d.Name == name))
             {
-                errors.Add($"内容类型 {type.Name} 没有声明字段「{name}」");
+                errors.Add($"{ownerLabel} 没有声明字段「{name}」");
             }
         }
 
-        foreach (var definition in type.Fields)
+        foreach (var definition in definitions)
         {
             var fieldType = fieldTypes.Find(definition.Type);
             if (fieldType is null)
@@ -57,7 +71,7 @@ public sealed class FieldValidator(IFieldTypeRegistry fieldTypes, IRichTextSanit
                 continue;
             }
 
-            var context = new FieldContext(definition, type.Name);
+            var context = new FieldContext(definition, ownerName);
             var count = errors.Count;
             var result = fieldType.Normalize(value, context, errors);
             if (errors.Count == count)

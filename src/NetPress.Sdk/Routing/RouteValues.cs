@@ -17,10 +17,13 @@ public enum RouteKind
 
     /// <summary>搜索结果。</summary>
     Search,
+
+    /// <summary>术语归档：挂着某个术语的内容列表。</summary>
+    TermArchive,
 }
 
 /// <summary>
-/// 固定链接路由器把路径匹配成的路由值（相当于 WordPress 的查询变量）。术语归档、作者归档、日期归档随阶段 3 加入。
+/// 固定链接路由器把路径匹配成的路由值（相当于 WordPress 的查询变量）。作者归档、日期归档随身份模块加入。
 /// </summary>
 public sealed record RouteValues
 {
@@ -41,6 +44,12 @@ public sealed record RouteValues
 
     /// <summary>搜索词（搜索）。</summary>
     public string? Search { get; init; }
+
+    /// <summary>分类法（术语归档）。</summary>
+    public string? Taxonomy { get; init; }
+
+    /// <summary>术语 slug（术语归档）。</summary>
+    public string? Term { get; init; }
 
     /// <summary>只有一个候选类型时的类型名。</summary>
     public string? Type => Types.Count == 1 ? Types[0] : null;

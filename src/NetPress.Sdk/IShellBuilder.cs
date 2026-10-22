@@ -1,5 +1,6 @@
 using NetPress.Contents;
 using NetPress.Contents.Fields;
+using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 
 namespace NetPress;
@@ -9,7 +10,7 @@ namespace NetPress;
 /// 只在构建期可写，之后所有注册表冻结为只读结构。
 /// </summary>
 /// <remarks>
-/// 分类法、字段类型、区块、固定链接、API、后台、设置、能力、任务、资源、中间件等注册表
+/// 区块、固定链接、API、后台、设置、能力、任务、资源、中间件等注册表
 /// 随后续阶段逐个加入；插件自己开放的注册表通过 <see cref="AddRegistry{TRegistry}"/> 登记、
 /// 由依赖它的插件通过 <see cref="Registry{TRegistry}"/> 取得。
 /// </remarks>
@@ -29,6 +30,9 @@ public interface IShellBuilder
 
     /// <summary>内容状态注册表。</summary>
     IContentStatusRegistry ContentStatuses { get; }
+
+    /// <summary>分类法注册表。</summary>
+    ITaxonomyRegistry Taxonomies { get; }
 
     /// <summary>
     /// 开放一个注册表给依赖本插件的插件（插件扩展插件）。注册表随 Shell 冻结，并以

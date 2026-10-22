@@ -52,4 +52,10 @@ public static class ContentHooks
 
     /// <summary>彻底删除后。</summary>
     public static readonly KeyedActionHook<ContentRef> Deleted = new("content.deleted");
+
+    /// <summary>生成了一条修订（手动保存或发布）。</summary>
+    public static readonly KeyedActionHook<ContentRevisionCreated> RevisionCreated = new("content.revision-created");
+
+    /// <summary>从修订恢复后（在 <c>Saved</c> 之后）。</summary>
+    public static readonly KeyedActionHook<ContentRestored> Restored = new("content.restored");
 }

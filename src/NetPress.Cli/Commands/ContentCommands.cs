@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
+using NetPress.Contents.Taxonomies;
 using NetPress.Routing;
 
 namespace NetPress.Cli.Commands;
@@ -29,6 +30,7 @@ internal static class ContentCommands
         var body = new Option<string?>("--body") { Description = "正文纯文本，每行一段" };
         var bodyFile = new Option<FileInfo?>("--body-file") { Description = "正文文件：.json 按区块树读取，其他按纯文本" };
         var field = new Option<string[]>("--field") { Description = "字段值，name=value；value 是 JSON（数字、true/false、[...]、{...}）或纯文本，可重复", AllowMultipleArgumentsPerToken = false };
+        var term = new Option<string[]>("--term") { Description = "挂术语，taxonomy=slug，可重复，如 --term category=tech" };
 
         var command = new Command("create", "创建内容");
         command.Options.Add(type);
@@ -39,6 +41,7 @@ internal static class ContentCommands
         command.Options.Add(body);
         command.Options.Add(bodyFile);
         command.Options.Add(field);
+        command.Options.Add(term);
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
@@ -76,6 +79,7 @@ internal static class ContentCommands
             ContentSaveResult result;
             try
             {
+                var terms = await ResolveTermsAsync(scope.ServiceProvider.GetRequiredService<ITermStore>(), parse.GetValue(term) ?? [], cancellationToken);
                 result = await store.SaveAsync(new ContentDraft(parse.GetValue(type)!)
                 {
                     Title = parse.GetValue(title)!,
@@ -84,6 +88,7 @@ internal static class ContentCommands
                     Excerpt = parse.GetValue(excerpt),
                     Body = tree,
                     Fields = fields,
+                    Terms = terms,
                 }, cancellationToken);
             }
             catch (ContentException ex)
@@ -103,6 +108,33 @@ internal static class ContentCommands
             return CliApp.Ok;
         });
         return command;
+    }
+
+    /// <summary><c>taxonomy=slug</c> 解析成术语关联：slug 找不到就报错。</summary>
+    private static async Task<Dictionary<string, IReadOnlyList<long>>> ResolveTermsAsync(ITermStore terms, IReadOnlyList<string> pairs, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, List<long>>(StringComparer.Ordinal);
+        foreach (var pair in pairs)
+        {
+            var separator = pair.IndexOf('=', StringComparison.Ordinal);
+            if (separator <= 0 || separator == pair.Length - 1)
+            {
+                throw new ContentException($"--term 要写成 taxonomy=slug：{pair}");
+            }
+
+            var taxonomy = pair[..separator].Trim();
+            var slug = pair[(separator + 1)..].Trim();
+            var found = await terms.FindAsync(taxonomy, slug, cancellationToken) ?? throw new ContentException($"分类法 {taxonomy} 里没有 slug 为 {slug} 的术语");
+            if (!result.TryGetValue(taxonomy, out var ids))
+            {
+                ids = [];
+                result[taxonomy] = ids;
+            }
+
+            ids.Add(found.Id);
+        }
+
+        return result.ToDictionary(static r => r.Key, static r => (IReadOnlyList<long>)r.Value, StringComparer.Ordinal);
     }
 
     /// <summary><c>name=value</c> 解析成字段值：value 能按 JSON 解析（数字、布尔、数组、对象、带引号的字符串）就按 JSON，否则按纯文本。</summary>

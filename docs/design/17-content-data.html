@@ -50,7 +50,7 @@
   <li><strong>表名前缀</strong>：核心和内置模块（评论、菜单、SEO……）的表由核心迁移统一管理、不加前缀；第三方插件自建表自动加插件前缀（见 <a href="15-plugins.html">15</a>）。</li>
 </ul>
 
-<p>阶段 2 第 3 周已建 <code>contents</code> 表（列同上表，<code>translation_group</code> 等多语言列随对应模块加入），<code>IContentStore</code> 的保存路径（slug、<code>Normalize</code>、<code>Saving</code> 否决、并发检查、<code>Saved / StatusChanged / Published</code>）已实现；阶段 3 第 1 周加上 <code>content_field_index</code> 表、字段校验与归一化、区块树与富文本清洗、按字段过滤 / 排序、状态注册表（见 <a href="../plan/32-progress.html">32</a>）；修订、术语、后台定义的类型随后几周加入。</p>
+<p>阶段 2 第 3 周已建 <code>contents</code> 表（列同上表，<code>translation_group</code> 等多语言列随对应模块加入），<code>IContentStore</code> 的保存路径（slug、<code>Normalize</code>、<code>Saving</code> 否决、并发检查、<code>Saved / StatusChanged / Published</code>）已实现；阶段 3 第 1 周加上 <code>content_field_index</code> 表、字段校验与归一化、区块树与富文本清洗、按字段过滤 / 排序、状态注册表，第 2 周加上 <code>terms / content_terms</code>、<code>content_revisions</code>、<code>content_slug_history</code> 与对应的存储（见 <a href="../plan/32-progress.html">32</a>）；后台定义的类型、媒体、评论、菜单随后几周加入。</p>
 
 <h2>定义内容类型</h2>
 <h3>代码定义</h3>
@@ -137,11 +137,31 @@ CREATE INDEX ix_cfi_ref    ON content_field_index (type, field, value_ref);</cod
   <li>字段从“不可查询”改成“可查询”时，后台任务回填索引行。</li>
 </ul>
 
+<h2>分类法与术语</h2>
+<p>分类法也是注册表（<code>ITaxonomyRegistry</code>，阶段 3 第 2 周）：文章模块注册分层的 <code>category</code>（归档 <code>/category/{slug}</code>）与扁平的 <code>tag</code>（<code>/tag/{slug}</code>），插件在 <code>Configure</code> 里加自己的，或用 <code>Modify</code> 把自己的内容类型挂到已有分类法上。挂接关系两边都能声明——分类法的 <code>For(types)</code> 或内容类型的 <code>Taxonomies(...)</code>——取并集。</p>
+<pre data-title="分类法与术语"><code class="cs">shell.Taxonomies.Add("event-category", t =&gt; t
+    .Label("活动分类").Hierarchical().Public("event-category").For("event")
+    .Fields(f =&gt; f.Color("color", "颜色")));          // 术语也可以有字段，校验规则与内容字段一样
+
+// 术语经 ITermStore 读写：slug 同分类法内唯一、父术语同分类法且不成环、Term.Saving 可否决
+var tech = (await terms.SaveAsync(new TermDraft("category") { Name = "技术" }, ct)).Term!;
+
+// 内容挂术语：ContentDraft.Terms 是「分类法 → 术语 ID」，保存时校验分类法挂在该类型上、术语属于该分类法，整体替换
+await contents.SaveAsync(draft with { Terms = new() { ["category"] = [tech.Id] } }, ct);
+
+// 按术语查询：分层分类法默认连后代一起；多条过滤取交集
+var page = await contents.QueryAsync(ContentQuery.For("post").InTerm("category", "tech").InTerms("tag", "a", "b"), ct);</code></pre>
+<ul>
+  <li><code>terms.count</code> 是直接挂着该术语的已发布内容数（不含后代），保存 / 删除内容时重算。</li>
+  <li>术语归档页 <code>/{archive}/{slug}</code> 由固定链接路由器从分类法注册表生成（分层分类法也只有一段路径）；候选类型是挂着该分类法的公开类型；模板候选 <code>taxonomy-{分类法}-{slug} → taxonomy-{分类法} → taxonomy → archive → index</code>；模板里 <code>request.term</code>、<code>content.terms.category</code>。</li>
+  <li>删除术语：子术语挂到它的父术语下，内容关联解除，触发 <code>Term.Deleted</code>。</li>
+</ul>
+
 <h2>查询</h2>
 <pre data-title="ContentQuery"><code class="cs">var query = new ContentQuery { Types = ["event"] }
     .WithStatus(ContentStatus.Published)
     .WhereField("starts_at", FieldOp.GreaterOrEqual, clock.GetUtcNow())
-    .InTerm("event-category", "meetup")        // 随分类法加入
+    .InTerm("event-category", "meetup")        // 分层分类法含后代；InTerms / InTermIds 任一命中
     .OrderByFieldValue("starts_at")
     .Paged(1, size: 10);
 
@@ -173,10 +193,14 @@ hooks.Filter(QueryHooks.Expression, (source, e) =&gt;
 
 <h2>修订</h2>
 <ul>
-  <li>每次手动保存和发布生成一条修订（标题、正文、字段的完整快照）；自动保存每人每篇只保留一条。</li>
+  <li>每次手动保存和发布生成一条修订（标题、摘要、正文、字段的完整快照）；自动保存每人每篇只保留一条。</li>
   <li>后台提供可视化对比（区块级差异）和恢复；保留数量按类型配置，超出由任务清理。</li>
   <li>修订和自动保存是独立表，不和正式内容混在一起，不影响内容查询。</li>
 </ul>
+<p>阶段 3 第 2 周的实现：支持修订的类型（<code>.Revisions(keep: 20)</code>，0 为不限）在标题 / 摘要 / 正文 / 字段有变化或这次保存是「变为已发布」时记一条（<code>Manual</code> / <code>Publish</code>），触发 <code>Content.RevisionCreated</code>；超出保留数的最旧的在保存时就地裁掉。<code>IContentStore.AutosaveAsync</code> 每人每篇一条，不校验、不触发保存钩子，正式保存后作废。<code>RestoreAsync</code> 走完整保存路径（校验、清洗、钩子、并发检查），只回标题 / 摘要 / 正文 / 字段，之后触发 <code>Content.Restored</code>。</p>
+
+<h2>旧 slug 跳转</h2>
+<p>改 slug 时旧 slug 记进 <code>content_slug_history</code>；前端控制器单页查不到内容时按旧 slug 找现在的内容，已发布就 301 到新地址（保留查询串）。新内容或改 slug 占用了某条历史里的 slug，那条历史作废，地址归现在拥有它的内容。</p>
 
 <h2>数据访问规则</h2>
 <p>插件不直接操作核心的 <code>DbContext</code>，而是通过 SDK 服务：<code>IContentStore</code>、<code>ITermStore</code>、<code>IMediaLibrary</code>、<code>IUserDirectory</code>、<code>ISettingsStore</code>。这保证每次写入都经过校验、清洗、钩子、修订、缓存失效和审计。WordPress 里绕过 <code>wp_insert_post</code> 直接写库会导致钩子不触发、缓存不一致，NetPress 从 API 层面就不提供这条路（插件自建表除外）。</p>

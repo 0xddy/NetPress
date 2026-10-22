@@ -98,6 +98,12 @@ public sealed record ContentTypeDefinition
     /// <summary>字段定义，按声明顺序。</summary>
     public IReadOnlyList<FieldDefinition> Fields { get; init; } = [];
 
+    /// <summary>保留多少条修订（不含自动保存）；0 为不限。只在支持修订时有意义。</summary>
+    public int RevisionsToKeep { get; init; } = DefaultRevisionsToKeep;
+
+    /// <summary>默认保留的修订数。</summary>
+    public const int DefaultRevisionsToKeep = 20;
+
     /// <summary>注册它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; init; } = "";
 
@@ -226,6 +232,16 @@ public sealed class ContentTypeBuilder
     public ContentTypeBuilder RemoveField(string name)
     {
         _definition = _definition with { Fields = [.. _definition.Fields.Where(f => f.Name != name)] };
+        return this;
+    }
+
+    /// <summary>支持修订并设置保留条数。</summary>
+    /// <param name="keep">保留多少条（不含自动保存）；0 为不限。</param>
+    /// <returns>构建器。</returns>
+    public ContentTypeBuilder Revisions(int keep = ContentTypeDefinition.DefaultRevisionsToKeep)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(keep);
+        _definition = _definition with { Supports = _definition.Supports | ContentFeature.Revisions, RevisionsToKeep = keep };
         return this;
     }
 }

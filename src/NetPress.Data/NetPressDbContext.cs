@@ -4,7 +4,7 @@ using NetPress.Data.Entities;
 namespace NetPress.Data;
 
 /// <summary>
-/// 核心 <see cref="DbContext"/>：站点设置、设置、站点描述、内容、字段索引；修订、术语等表随阶段 3 后几周加入。
+/// 核心 <see cref="DbContext"/>：站点设置、设置、站点描述、内容、字段索引、术语与关联、修订、旧 slug；评论、菜单、媒体等表随阶段 3 后几周加入。
 /// 约定：表名与列名 snake_case、时间只存 UTC、JSON 列按提供者选 <c>jsonb</c> 或 <c>TEXT</c>、
 /// 保存时自动填时间戳并递增乐观并发版本号。单站点：没有站点维度的列。
 /// </summary>
@@ -24,6 +24,18 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
     /// <summary>可查询字段的索引行。</summary>
     public DbSet<ContentFieldIndexRecord> ContentFieldIndex => Set<ContentFieldIndexRecord>();
+
+    /// <summary>术语。</summary>
+    public DbSet<TermRecord> Terms => Set<TermRecord>();
+
+    /// <summary>内容与术语的关联。</summary>
+    public DbSet<ContentTermRecord> ContentTerms => Set<ContentTermRecord>();
+
+    /// <summary>修订与自动保存。</summary>
+    public DbSet<ContentRevisionRecord> ContentRevisions => Set<ContentRevisionRecord>();
+
+    /// <summary>旧 slug。</summary>
+    public DbSet<ContentSlugHistoryRecord> ContentSlugHistory => Set<ContentSlugHistoryRecord>();
 
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
@@ -126,6 +138,60 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             index.HasIndex(static i => new { i.Type, i.Field, i.ValueTime });
             index.HasIndex(static i => new { i.Type, i.Field, i.ValueRef });
             index.HasIndex(static i => i.ContentId);
+        });
+
+        modelBuilder.Entity<TermRecord>(term =>
+        {
+            term.ToTable("terms");
+            term.HasKey(static t => t.Id);
+            term.Property(static t => t.Id).ValueGeneratedOnAdd();
+            term.Property(static t => t.Uid).IsRequired();
+            term.HasIndex(static t => t.Uid).IsUnique();
+            term.Property(static t => t.Taxonomy).HasMaxLength(50).IsRequired();
+            term.Property(static t => t.Name).HasMaxLength(200).IsRequired();
+            term.Property(static t => t.Slug).HasMaxLength(200).IsRequired();
+            term.Property(static t => t.Description).HasMaxLength(2000);
+            term.Property(static t => t.Fields).HasColumnType(json).IsRequired();
+            term.Property(static t => t.Version).IsConcurrencyToken();
+            term.HasOne<TermRecord>().WithMany().HasForeignKey(static t => t.ParentId).OnDelete(DeleteBehavior.Restrict);
+            term.HasIndex(static t => new { t.Taxonomy, t.Slug }).IsUnique();
+            term.HasIndex(static t => new { t.Taxonomy, t.ParentId });
+        });
+
+        modelBuilder.Entity<ContentTermRecord>(link =>
+        {
+            link.ToTable("content_terms");
+            link.HasKey(static l => new { l.ContentId, l.TermId });
+            link.HasOne<ContentRecord>().WithMany().HasForeignKey(static l => l.ContentId).OnDelete(DeleteBehavior.Cascade);
+            link.HasOne<TermRecord>().WithMany().HasForeignKey(static l => l.TermId).OnDelete(DeleteBehavior.Cascade);
+            link.HasIndex(static l => l.TermId);
+        });
+
+        modelBuilder.Entity<ContentRevisionRecord>(revision =>
+        {
+            revision.ToTable("content_revisions");
+            revision.HasKey(static r => r.Id);
+            revision.Property(static r => r.Id).ValueGeneratedOnAdd();
+            revision.Property(static r => r.Kind).HasMaxLength(20).IsRequired();
+            revision.Property(static r => r.Title).HasMaxLength(500).IsRequired();
+            revision.Property(static r => r.Excerpt).HasMaxLength(2000);
+            revision.Property(static r => r.Body).HasColumnType(json).IsRequired();
+            revision.Property(static r => r.Fields).HasColumnType(json).IsRequired();
+            revision.HasOne<ContentRecord>().WithMany().HasForeignKey(static r => r.ContentId).OnDelete(DeleteBehavior.Cascade);
+            revision.HasIndex(static r => new { r.ContentId, r.CreatedAt });
+            revision.HasIndex(static r => new { r.ContentId, r.Kind, r.AuthorId });
+        });
+
+        modelBuilder.Entity<ContentSlugHistoryRecord>(history =>
+        {
+            history.ToTable("content_slug_history");
+            history.HasKey(static h => h.Id);
+            history.Property(static h => h.Id).ValueGeneratedOnAdd();
+            history.Property(static h => h.Type).HasMaxLength(50).IsRequired();
+            history.Property(static h => h.Slug).HasMaxLength(200).IsRequired();
+            history.HasOne<ContentRecord>().WithMany().HasForeignKey(static h => h.ContentId).OnDelete(DeleteBehavior.Cascade);
+            history.HasIndex(static h => new { h.Type, h.Slug }).IsUnique();
+            history.HasIndex(static h => h.ContentId);
         });
 
         modelBuilder.UseSnakeCaseNames();

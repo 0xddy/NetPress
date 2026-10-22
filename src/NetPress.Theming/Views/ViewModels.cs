@@ -45,8 +45,11 @@ public sealed class RequestView
     /// <summary>是否单页。</summary>
     public bool IsSingular { get; init; }
 
-    /// <summary>是否归档。</summary>
+    /// <summary>是否归档（类型归档或术语归档）。</summary>
     public bool IsArchive { get; init; }
+
+    /// <summary>是否术语归档。</summary>
+    public bool IsTermArchive { get; init; }
 
     /// <summary>是否首页。</summary>
     public bool IsFrontPage { get; init; }
@@ -65,6 +68,12 @@ public sealed class RequestView
 
     /// <summary>搜索词。</summary>
     public string? Search { get; init; }
+
+    /// <summary>分类法（术语归档）。</summary>
+    public string? Taxonomy { get; init; }
+
+    /// <summary>当前术语（术语归档）。</summary>
+    public TermView? Term { get; init; }
 
     /// <summary><c>&lt;body&gt;</c> 的 class。</summary>
     public required string BodyClass { get; init; }
@@ -140,8 +149,8 @@ public sealed class ContentView
     /// <summary>作者（身份随阶段 3 加入）。</summary>
     public AuthorView? Author { get; init; }
 
-    /// <summary>术语（分类法随阶段 3 加入）。</summary>
-    public Dictionary<string, List<TermView>> Terms { get; } = [];
+    /// <summary>术语：分类法 → 术语列表（<c>content.terms.category</c>）。</summary>
+    public Dictionary<string, List<TermView>> Terms { get; } = new(StringComparer.Ordinal);
 
     /// <summary>正文 HTML：第一次访问才渲染区块树并经 <c>Content.Body</c>。</summary>
     public Html Body => _body ??= _hooks.Apply(ContentHooks.Body.For(_content.Type), _blocks.Render(_content.Body), _content.Ref);
@@ -216,9 +225,12 @@ public sealed class AuthorView
     public string? Bio { get; init; }
 }
 
-/// <summary>术语（随分类法加入）。</summary>
+/// <summary>术语。</summary>
 public sealed class TermView
 {
+    /// <summary>术语 ID。</summary>
+    public required long Id { get; init; }
+
     /// <summary>名称。</summary>
     public required string Name { get; init; }
 
@@ -228,8 +240,20 @@ public sealed class TermView
     /// <summary>分类法。</summary>
     public required string Taxonomy { get; init; }
 
-    /// <summary>归档 URL。</summary>
+    /// <summary>归档 URL；分类法不公开时为空字符串。</summary>
     public required string Url { get; init; }
+
+    /// <summary>描述。</summary>
+    public string? Description { get; init; }
+
+    /// <summary>挂着的已发布内容数。</summary>
+    public int Count { get; init; }
+
+    /// <summary>父术语 ID。</summary>
+    public long? ParentId { get; init; }
+
+    /// <summary>字段值。</summary>
+    public required Dictionary<string, object?> Fields { get; init; }
 }
 
 /// <summary>图片（随媒体模块加入）。</summary>

@@ -1,4 +1,6 @@
 {% layout 'base' %}
+{% if request.is_search %}<h1 class="page-title">{{ '搜索' | t }}：{{ request.search }}</h1>{% endif %}
+{% if request.term %}<header class="page-header"><h1 class="page-title">{{ request.term.name }}</h1>{% if request.term.description %}<p class="term-description">{{ request.term.description }}</p>{% endif %}</header>{% endif %}
 {% for item in contents %}
   {% render 'parts/card', item: item %}
 {% endfor %}

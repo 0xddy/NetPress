@@ -21,7 +21,7 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 3 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 4 个迁移", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
         Assert.Contains("站点描述版本 1：主题 aurora，插件 netpress.comments", install.Output, StringComparison.Ordinal);
 
@@ -51,6 +51,29 @@ public sealed class CliTests : IDisposable
         var unknownField = await RunAsync("content", "create", "--title", "带字段", "--field", "nope=1");
         Assert.Equal(1, unknownField.ExitCode);
         Assert.Contains("保存被拒绝：内容类型 post 没有声明字段「nope」", unknownField.Error, StringComparison.Ordinal);
+
+        var term = await RunAsync("term", "create", "--taxonomy", "category", "--name", "技术", "--slug", "tech", "--description", "技术文章");
+        Assert.Equal(0, term.ExitCode);
+        Assert.Contains("已创建 category 术语 #1「技术」，slug tech，地址 /category/tech", term.Output, StringComparison.Ordinal);
+        var child = await RunAsync("term", "create", "--taxonomy", "category", "--name", "dotnet", "--parent", "tech");
+        Assert.Equal(0, child.ExitCode);
+        Assert.Contains("术语 #2「dotnet」", child.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("term", "create", "--taxonomy", "tag", "--name", "x", "--parent", "tech")).ExitCode);
+        Assert.Equal(1, (await RunAsync("term", "create", "--taxonomy", "nope", "--name", "x")).ExitCode);
+
+        var missingTerm = await RunAsync("content", "create", "--title", "带术语", "--status", "published", "--term", "category=dotnet", "--term", "tag=nope");
+        Assert.Equal(1, missingTerm.ExitCode);
+        Assert.Contains("分类法 tag 里没有 slug 为 nope 的术语", missingTerm.Error, StringComparison.Ordinal);
+        var tagged = await RunAsync("content", "create", "--title", "带术语", "--status", "published", "--term", "category=dotnet");
+        Assert.Equal(0, tagged.ExitCode);
+        Assert.Contains("已创建 post #3「带术语」", tagged.Output, StringComparison.Ordinal);
+
+        var terms = await RunAsync("term", "list", "--taxonomy", "category");
+        Assert.Equal(0, terms.ExitCode);
+        Assert.Contains("category（分类，分层，2 个）", terms.Output, StringComparison.Ordinal);
+        Assert.Contains("  #2 dotnet (dotnet) 内容 1，父 #1", terms.Output, StringComparison.Ordinal);
+        Assert.Contains("  #1 技术 (tech) 内容 0", terms.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("term", "list", "--taxonomy", "nope")).ExitCode);
 
         var list = await RunAsync("plugin", "list");
         Assert.Equal(0, list.ExitCode);
@@ -94,7 +117,8 @@ public sealed class CliTests : IDisposable
         var descriptor = await db.ShellDescriptors.SingleAsync(Ct);
         Assert.Equal(4, descriptor.Version);
         Assert.Equal("starter", descriptor.Theme);
-        Assert.Equal(2, await db.Contents.CountAsync(Ct));
+        Assert.Equal(3, await db.Contents.CountAsync(Ct));
+        Assert.Equal(2, await db.Terms.CountAsync(Ct));
         Assert.Equal("命令行站", (await db.Sites.SingleAsync(Ct)).Name);
     }
 

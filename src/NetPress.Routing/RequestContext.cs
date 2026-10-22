@@ -1,4 +1,5 @@
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 
 namespace NetPress.Routing;
 
@@ -15,10 +16,16 @@ public sealed class RequestContext : IRequestContext
     public Content? Content { get; private set; }
 
     /// <inheritdoc />
+    public Term? Term { get; private set; }
+
+    /// <inheritdoc />
     public bool IsSingular => Content is not null;
 
     /// <inheritdoc />
-    public bool IsArchive => !Is404 && Route.Kind == RouteKind.Archive;
+    public bool IsArchive => !Is404 && Route.Kind is RouteKind.Archive or RouteKind.TermArchive;
+
+    /// <inheritdoc />
+    public bool IsTermArchive => !Is404 && Route.Kind == RouteKind.TermArchive;
 
     /// <inheritdoc />
     public bool IsFrontPage => !Is404 && Route.Kind == RouteKind.FrontPage;
@@ -36,22 +43,28 @@ public sealed class RequestContext : IRequestContext
     public bool IsSingularOf(string type) => Content is { } content && content.Type == type;
 
     /// <inheritdoc />
-    public bool IsArchiveOf(string type) => IsArchive && Route.Types.Contains(type, StringComparer.Ordinal);
+    public bool IsArchiveOf(string type) => !Is404 && Route.Kind == RouteKind.Archive && Route.Types.Contains(type, StringComparer.Ordinal);
 
-    /// <summary>填入路由值与主查询结果。单页查不到内容、列表页码超出范围都是 404。</summary>
+    /// <inheritdoc />
+    public bool IsTermArchiveOf(string taxonomy) => IsTermArchive && Route.Taxonomy == taxonomy;
+
+    /// <summary>填入路由值与主查询结果。单页查不到内容、术语归档查不到术语、列表页码超出范围都是 404。</summary>
     /// <param name="route">路由值。</param>
     /// <param name="contents">主查询结果；404 路由给空页。</param>
-    public void SetMain(RouteValues route, ContentPage contents)
+    /// <param name="term">术语归档时的术语；找不到为 <see langword="null"/>。</param>
+    public void SetMain(RouteValues route, ContentPage contents, Term? term = null)
     {
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(contents);
         Route = route;
         Contents = contents;
         Content = route.Kind == RouteKind.Singular && contents.Items.Count > 0 ? contents.Items[0] : null;
+        Term = route.Kind == RouteKind.TermArchive ? term : null;
         Is404 = route.Kind switch
         {
             RouteKind.NotFound => true,
             RouteKind.Singular => Content is null,
+            RouteKind.TermArchive => Term is null || (route.Page > 1 && contents.Items.Count == 0),
             _ => route.Page > 1 && contents.Items.Count == 0,
         };
     }

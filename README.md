@@ -6,7 +6,7 @@
 
 ## 状态
 
-阶段 2「核心骨架」完成：钩子表、核心 DbContext 与迁移、Shell 构建与原子切换、插件加载、内容存储（文章与页面）、固定链接路由与前端控制器、模板层级与 Liquid 渲染、默认主题 Aurora、命令行。阶段 3「内容系统」进行中：第 1 周做了内容类型的字段定义、字段类型注册表、保存时校验与索引、按字段查询、富文本白名单清洗、状态注册表。还没有后台、用户、分类法与媒体。
+阶段 2「核心骨架」完成：钩子表、核心 DbContext 与迁移、Shell 构建与原子切换、插件加载、内容存储（文章与页面）、固定链接路由与前端控制器、模板层级与 Liquid 渲染、默认主题 Aurora、命令行。阶段 3「内容系统」进行中：第 1 周做了内容类型的字段定义、字段类型注册表、保存时校验与索引、按字段查询、富文本白名单清洗、状态注册表；第 2 周做了分类法与术语（分类、标签、术语归档页）、修订与自动保存、旧 slug 跳转。还没有后台、用户与媒体。
 
 ## 快速开始
 
@@ -30,7 +30,17 @@ dotnet run --project src/NetPress.Cli -- install --name "我的站点" --url htt
 dotnet run --project src/NetPress.Cli -- content create --title "Hello World" --status published --body "你好，世界"
 ```
 
-内容类型声明了字段时用 `--field name=value` 传值（可重复，值按 JSON 解析），校验不通过会列出全部问题。
+内容类型声明了字段时用 `--field name=value` 传值（可重复，值按 JSON 解析），校验不通过会列出全部问题。术语先建再挂：
+
+```bash
+dotnet run --project src/NetPress.Cli -- term create --taxonomy category --name 技术 --slug tech
+```
+
+```bash
+dotnet run --project src/NetPress.Cli -- content create --title "第一篇" --status published --term category=tech
+```
+
+之后 <http://localhost:5080/category/tech> 就是这个分类的归档页。
 
 ```bash
 dotnet run --project src/NetPress.Host

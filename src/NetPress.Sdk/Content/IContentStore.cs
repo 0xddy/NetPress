@@ -39,6 +39,42 @@ public interface IContentStore
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否存在并已删除。</returns>
     Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>某条内容的修订，最新的在前。</summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <param name="includeAutosaves">是否连自动保存一起。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>修订。</returns>
+    Task<IReadOnlyList<Revision>> RevisionsAsync(long contentId, bool includeAutosaves = false, CancellationToken cancellationToken = default);
+
+    /// <summary>按 ID 读一条修订。</summary>
+    /// <param name="revisionId">修订 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>修订；不存在为 <see langword="null"/>。</returns>
+    Task<Revision?> GetRevisionAsync(long revisionId, CancellationToken cancellationToken = default);
+
+    /// <summary>把内容恢复到某条修订（标题、摘要、正文、字段），走完整的保存路径，并触发 <c>Content.Restored</c>。</summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <param name="revisionId">修订 ID（必须属于该内容）。</param>
+    /// <param name="version">读到的内容版本号，做并发检查。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>保存结果。</returns>
+    /// <exception cref="ContentNotFoundException">内容或修订不存在。</exception>
+    Task<ContentSaveResult> RestoreAsync(long contentId, long revisionId, int version, CancellationToken cancellationToken = default);
+
+    /// <summary>自动保存：每人每篇只保留一条，不校验、不触发保存钩子、不碰正式内容。</summary>
+    /// <param name="draft">草稿（必须带 <see cref="ContentDraft.Id"/>）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>这条自动保存。</returns>
+    /// <exception cref="ContentException">没有 ID，或类型不支持修订。</exception>
+    Task<Revision> AutosaveAsync(ContentDraft draft, CancellationToken cancellationToken = default);
+
+    /// <summary>按旧 slug 找现在的内容（slug 改过之后旧地址自动跳转）。</summary>
+    /// <param name="types">候选内容类型。</param>
+    /// <param name="slug">旧 slug。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>现在的内容；没有为 <see langword="null"/>。</returns>
+    Task<Content?> FindBySlugHistoryAsync(IReadOnlyList<string> types, string slug, CancellationToken cancellationToken = default);
 }
 
 /// <summary>生成 slug。中文默认保留（URL 编码），可换成拼音或 ID 的实现（见 20）。</summary>
