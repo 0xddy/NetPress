@@ -7,6 +7,7 @@ using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
+using NetPress.Identity;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
@@ -127,7 +128,8 @@ internal sealed class CliRuntime : IAsyncDisposable
             .AddNetPressContent()
             .AddNetPressRouting()
             .AddNetPressTheming(configuration)
-            .AddNetPressBlocks();
+            .AddNetPressBlocks()
+            .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"));
         services.Configure<ThemingOptions>(options => options.Path ??= FindThemes(contentRoot));
 
         return new CliRuntime(services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }), dataDirectory, provider.Name, output, error);

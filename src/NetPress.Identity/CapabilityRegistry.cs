@@ -1,0 +1,194 @@
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Kernel.Shells;
+using NetPress.Users;
+
+namespace NetPress.Identity;
+
+/// <summary>
+/// 核心的能力注册表，每个 Shell 一份。构造时登记核心的静态能力；冻结时按内容类型（能力组）与分类法生成各自的能力，
+/// 默认授予按类型声明的作者 / 投稿者角色；插件在 <c>Configure</c> 里登记的同名能力优先。
+/// </summary>
+public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry, IPluginScopedRegistry
+{
+    private static readonly string[] AdminOnly = [CoreRoles.Administrator];
+    private static readonly string[] AdminEditor = [CoreRoles.Administrator, CoreRoles.Editor];
+    private static readonly string[] AdminEditorAuthor = [CoreRoles.Administrator, CoreRoles.Editor, CoreRoles.Author];
+    private static readonly string[] AllWriters = [CoreRoles.Administrator, CoreRoles.Editor, CoreRoles.Author, CoreRoles.Contributor];
+
+    private readonly List<CapabilityDefinition> _definitions = [];
+    private readonly Dictionary<string, List<string>> _byContentType = new(StringComparer.Ordinal);
+    private readonly IContentTypeRegistry _types;
+    private readonly ITaxonomyRegistry _taxonomies;
+
+    /// <summary>创建注册表。</summary>
+    /// <param name="types">内容类型注册表（冻结时读取）。</param>
+    /// <param name="taxonomies">分类法注册表（冻结时读取）。</param>
+    public CapabilityRegistry(IContentTypeRegistry types, ITaxonomyRegistry taxonomies)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(taxonomies);
+        _types = types;
+        _taxonomies = taxonomies;
+        Add(Users.Capabilities.MediaUpload, "上传媒体", AdminEditorAuthor, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.CommentsModerate, "审核评论", AdminEditor, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersList, "列出用户", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersCreate, "创建用户", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersEdit, "编辑用户", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersDelete, "删除用户", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersPromote, "改用户角色", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteSettings, "站点设置", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteThemes, "主题管理", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SitePlugins, "插件管理", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteDiagnostics, "诊断页", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.HtmlUnfiltered, "提交不经清洗的 HTML", AdminOnly, RegistrySet.CorePluginId);
+    }
+
+    /// <inheritdoc />
+    public string Name => "capabilities";
+
+    /// <inheritdoc />
+    public bool IsFrozen { get; private set; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<CapabilityDefinition> All => _definitions;
+
+    /// <inheritdoc />
+    public void Add(string name, string description, params IReadOnlyList<string> defaultRoles) => Add(name, description, defaultRoles, RegistrySet.CorePluginId);
+
+    /// <inheritdoc />
+    public CapabilityDefinition? Find(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return _definitions.Find(d => d.Name == name);
+    }
+
+    /// <inheritdoc />
+    public bool Contains(string name) => Find(name) is not null;
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> ForContentType(string capabilityType)
+    {
+        ArgumentNullException.ThrowIfNull(capabilityType);
+        var group = _types.Find(capabilityType)?.EffectiveCapabilityType ?? capabilityType;
+        return _byContentType.TryGetValue(group, out var names) ? names : [];
+    }
+
+    /// <inheritdoc />
+    public void Freeze()
+    {
+        if (IsFrozen)
+        {
+            return;
+        }
+
+        foreach (var type in _types.All)
+        {
+            var group = type.EffectiveCapabilityType;
+            if (_byContentType.ContainsKey(group))
+            {
+                continue;
+            }
+
+            string[] writers = [.. AdminEditor.Concat(type.AuthorRoles).Concat(type.ContributorRoles).Distinct(StringComparer.Ordinal)];
+            string[] publishers = [.. AdminEditor.Concat(type.AuthorRoles).Distinct(StringComparer.Ordinal)];
+            var label = type.Label.Length > 0 ? type.Label : group;
+            var names = new List<string>(Users.Capabilities.ContentActions.Count);
+            foreach (var action in Users.Capabilities.ContentActions)
+            {
+                var name = Users.Capabilities.Content(group, action);
+                names.Add(name);
+                if (Find(name) is not null)
+                {
+                    continue;
+                }
+
+                var (description, roles) = action switch
+                {
+                    Users.Capabilities.Create => ($"新建{label}", writers),
+                    Users.Capabilities.Edit => ($"编辑自己的{label}", writers),
+                    Users.Capabilities.Delete => ($"删除自己的{label}", writers),
+                    Users.Capabilities.Publish => ($"发布{label}", publishers),
+                    Users.Capabilities.EditPublished => ($"编辑已发布的{label}", publishers),
+                    Users.Capabilities.EditOthers => ($"编辑他人的{label}", AdminEditor),
+                    Users.Capabilities.DeleteOthers => ($"删除他人的{label}", AdminEditor),
+                    _ => ($"读私有的{label}", AdminEditor),
+                };
+                _definitions.Add(new CapabilityDefinition(name, description, roles) { PluginId = type.PluginId.Length > 0 ? type.PluginId : RegistrySet.CorePluginId });
+            }
+
+            _byContentType[group] = names;
+        }
+
+        foreach (var taxonomy in _taxonomies.All)
+        {
+            var label = taxonomy.Label.Length > 0 ? taxonomy.Label : taxonomy.Name;
+            var pluginId = taxonomy.PluginId.Length > 0 ? taxonomy.PluginId : RegistrySet.CorePluginId;
+            var manage = Users.Capabilities.Terms(taxonomy.Name, Users.Capabilities.Manage);
+            if (Find(manage) is null)
+            {
+                _definitions.Add(new CapabilityDefinition(manage, $"管理{label}的术语", AdminEditor) { PluginId = pluginId });
+            }
+
+            var assign = Users.Capabilities.Terms(taxonomy.Name, Users.Capabilities.Assign);
+            if (Find(assign) is null)
+            {
+                _definitions.Add(new CapabilityDefinition(assign, $"给内容打{label}", AllWriters) { PluginId = pluginId });
+            }
+        }
+
+        IsFrozen = true;
+    }
+
+    /// <inheritdoc />
+    public IRegistry ForPlugin(PluginContext plugin)
+    {
+        ArgumentNullException.ThrowIfNull(plugin);
+        return new PluginView(this, plugin.Id);
+    }
+
+    private void Add(string name, string description, IReadOnlyList<string> defaultRoles, string pluginId)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        ArgumentNullException.ThrowIfNull(defaultRoles);
+        if (IsFrozen)
+        {
+            throw new InvalidOperationException("能力注册表已冻结，只能在 Shell 构建期（Plugin.Configure）登记");
+        }
+
+        if (!Users.Capabilities.IsValidName(name))
+        {
+            throw new ArgumentException($"能力名「{name}」不合法：两到三段，每段小写字母开头，只含小写字母、数字、下划线、连字符，如 content:event:edit", nameof(name));
+        }
+
+        if (Find(name) is { } existing)
+        {
+            throw new InvalidOperationException($"能力 {name} 已由 {existing.PluginId} 登记");
+        }
+
+        foreach (var role in defaultRoles)
+        {
+            if (!RoleNames.IsValid(role))
+            {
+                throw new ArgumentException($"角色名「{role}」不合法", nameof(defaultRoles));
+            }
+        }
+
+        _definitions.Add(new CapabilityDefinition(name, description, [.. defaultRoles]) { PluginId = pluginId });
+    }
+
+    private sealed class PluginView(CapabilityRegistry core, string pluginId) : ICapabilityRegistry
+    {
+        public string Name => core.Name;
+
+        public IReadOnlyList<CapabilityDefinition> All => core.All;
+
+        public void Add(string name, string description, params IReadOnlyList<string> defaultRoles) => core.Add(name, description, defaultRoles, pluginId);
+
+        public CapabilityDefinition? Find(string name) => core.Find(name);
+
+        public bool Contains(string name) => core.Contains(name);
+
+        public IReadOnlyList<string> ForContentType(string capabilityType) => core.ForContentType(capabilityType);
+    }
+}

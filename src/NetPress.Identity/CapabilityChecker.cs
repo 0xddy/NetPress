@@ -1,0 +1,145 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using NetPress.Data;
+using NetPress.Data.Entities;
+using NetPress.Hooks;
+using NetPress.Users;
+
+namespace NetPress.Identity;
+
+/// <summary>
+/// <see cref="ICapabilityChecker"/> 的实现：用户的角色与角色的能力每次从库里读（cookie 里的声明可能过时），只算注册表里有的能力；
+/// 管理员与系统身份拥有全部已注册的能力；最后过 <c>Auth.UserCapabilities</c>。请求内按身份实例缓存（钩子可能看别的声明）。
+/// </summary>
+public sealed class CapabilityChecker : ICapabilityChecker
+{
+    private readonly NetPressDbContext _db;
+    private readonly ICapabilityRegistry _registry;
+    private readonly IHooks _hooks;
+    private readonly Dictionary<ClaimsPrincipal, IReadOnlySet<string>> _cache = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>创建判定器。</summary>
+    /// <param name="db">核心数据库上下文。</param>
+    /// <param name="registry">能力注册表。</param>
+    /// <param name="hooks">钩子。</param>
+    public CapabilityChecker(NetPressDbContext db, ICapabilityRegistry registry, IHooks hooks)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(hooks);
+        _db = db;
+        _registry = registry;
+        _hooks = hooks;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlySet<string>> CapabilitiesAsync(ClaimsPrincipal principal, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(principal);
+        if (_cache.TryGetValue(principal, out var cached))
+        {
+            return cached;
+        }
+
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        if (principal.IsSystem())
+        {
+            set.UnionWith(_registry.All.Select(static c => c.Name));
+        }
+        else if (principal.GetUserId() is { } userId)
+        {
+            var roleIds = await _db.UserRoles.AsNoTracking().Where(ur => ur.UserId == userId).Select(static ur => ur.RoleId).ToListAsync(cancellationToken);
+            if (roleIds.Count > 0)
+            {
+                var roleNames = await _db.Roles.AsNoTracking().Where(r => roleIds.Contains(r.Id)).Select(static r => r.Name!).ToListAsync(cancellationToken);
+                if (roleNames.Contains(CoreRoles.Administrator, StringComparer.Ordinal))
+                {
+                    set.UnionWith(_registry.All.Select(static c => c.Name));
+                }
+                else
+                {
+                    var granted = await _db.RoleClaims.AsNoTracking()
+                        .Where(c => roleIds.Contains(c.RoleId) && c.ClaimType == RoleRecord.CapabilityClaimType && c.ClaimValue != null)
+                        .Select(static c => c.ClaimValue!)
+                        .Distinct()
+                        .ToListAsync(cancellationToken);
+                    set.UnionWith(granted.Where(_registry.Contains));
+                }
+            }
+        }
+
+        var filtered = _hooks.Apply(AuthHooks.UserCapabilities, (ISet<string>)set, principal);
+        IReadOnlySet<string> result = filtered as IReadOnlySet<string> ?? new HashSet<string>(filtered, StringComparer.Ordinal);
+        _cache[principal] = result;
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> HasAsync(ClaimsPrincipal principal, string capability, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(capability);
+        return (await CapabilitiesAsync(principal, cancellationToken)).Contains(capability);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> HasAllAsync(ClaimsPrincipal principal, IReadOnlyList<string> capabilities, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(capabilities);
+        if (capabilities.Count == 0)
+        {
+            return true;
+        }
+
+        var owned = await CapabilitiesAsync(principal, cancellationToken);
+        foreach (var capability in capabilities)
+        {
+            if (!owned.Contains(capability))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
+
+/// <summary><see cref="ICurrentUser"/> 的实现：有 HTTP 上下文就取 <c>HttpContext.User</c>，否则是系统身份（命令行、任务）。</summary>
+public sealed class CurrentUser : ICurrentUser
+{
+    private readonly IUserDirectory _users;
+    private User? _user;
+    private bool _loaded;
+
+    /// <summary>创建。</summary>
+    /// <param name="accessor">HTTP 上下文访问器。</param>
+    /// <param name="users">用户目录。</param>
+    public CurrentUser(IHttpContextAccessor accessor, IUserDirectory users)
+    {
+        ArgumentNullException.ThrowIfNull(accessor);
+        ArgumentNullException.ThrowIfNull(users);
+        _users = users;
+        Principal = accessor.HttpContext?.User ?? NetPressClaims.SystemPrincipal;
+    }
+
+    /// <inheritdoc />
+    public ClaimsPrincipal Principal { get; }
+
+    /// <inheritdoc />
+    public bool IsAuthenticated => Principal.Identity?.IsAuthenticated == true;
+
+    /// <inheritdoc />
+    public long? Id => Principal.GetUserId();
+
+    /// <inheritdoc />
+    public async ValueTask<User?> GetUserAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_loaded)
+        {
+            _user = Id is { } id ? await _users.GetAsync(id, cancellationToken) : null;
+            _loaded = true;
+        }
+
+        return _user;
+    }
+}

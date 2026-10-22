@@ -6,6 +6,7 @@ using NetPress.Blocks;
 using NetPress.Data;
 using NetPress.Data.Sqlite;
 using NetPress.Hooks;
+using NetPress.Identity;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Routing;
@@ -30,6 +31,13 @@ internal sealed class SiteFactory : IAsyncDisposable
     public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure = null, string? theme = null, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        await using (var data = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), $"Data Source={_path}").BuildServiceProvider())
+        {
+            // 先建库：插件的 OnActivatedAsync（授予能力）在 Shell 启动时就要用到表
+            await using var migrating = data.CreateAsyncScope();
+            await migrating.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+        }
+
         var recorder = Recorder;
         var site = await _fixture.CreateSiteAsync(
             plugins,
@@ -47,13 +55,11 @@ internal sealed class SiteFactory : IAsyncDisposable
                     .AddNetPressContent()
                     .AddNetPressRouting()
                     .AddNetPressTheming()
-                    .AddNetPressBlocks();
+                    .AddNetPressBlocks()
+                    .AddNetPressIdentity();
                 services.Configure<ThemingOptions>(o => o.Path = ThemesPath);
             },
             cancellationToken: cancellationToken);
-
-        await using var scope = site.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
         return site;
     }
 

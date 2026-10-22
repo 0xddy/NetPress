@@ -10,7 +10,7 @@ namespace NetPress.Contents;
 public sealed class DefaultSlugGenerator : ISlugGenerator
 {
     /// <summary>slug 最大长度。</summary>
-    public const int MaxLength = 200;
+    public const int MaxLength = Slugs.MaxLength;
 
     /// <inheritdoc />
     public string Generate(string title)
@@ -53,21 +53,5 @@ public sealed class DefaultSlugGenerator : ISlugGenerator
     /// <summary>slug 是否合法：非空、不含空白与斜杠、不超过最大长度。</summary>
     /// <param name="slug">slug。</param>
     /// <returns>合法时为 <see langword="true"/>。</returns>
-    public static bool IsValid(string? slug)
-    {
-        if (string.IsNullOrEmpty(slug) || slug.Length > MaxLength)
-        {
-            return false;
-        }
-
-        foreach (var c in slug)
-        {
-            if (char.IsWhiteSpace(c) || c is '/' or '\\' or '?' or '#' or '%')
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    public static bool IsValid(string? slug) => Slugs.IsValid(slug);
 }

@@ -11,6 +11,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using NetPress.Data;
 using NetPress.Theming.Views;
+using NetPress.Users;
 
 namespace NetPress.Theming.Liquid;
 
@@ -26,7 +27,7 @@ public sealed class ThemeRuntime : IDisposable
 
     private static readonly HashSet<Type> ViewTypes =
     [
-        typeof(SiteView), typeof(RequestView), typeof(ContentView), typeof(PaginationView), typeof(ThemeView), typeof(AuthorView), typeof(TermView), typeof(ImageView),
+        typeof(SiteView), typeof(RequestView), typeof(ContentView), typeof(PaginationView), typeof(ThemeView), typeof(AuthorView), typeof(TermView), typeof(ImageView), typeof(UserView),
     ];
 
     private readonly ILogger _logger;
@@ -288,7 +289,7 @@ public sealed class ThemeRuntime : IDisposable
         public void Dispose() => _inner.Dispose();
     }
 
-    /// <summary>核心过滤器：t、permalink、excerpt、asset_url、image_url / image_tag（媒体随阶段 3 加入，现在给 nil）。<c>date</c> 是 Fluid 自带的。</summary>
+    /// <summary>核心过滤器：t、permalink、excerpt、asset_url、can、image_url / image_tag（媒体随阶段 3 加入，现在给 nil）。<c>date</c> 是 Fluid 自带的。</summary>
     private static class Filters
     {
         public static void Register(FilterCollection filters, ThemeRuntime runtime)
@@ -299,6 +300,24 @@ public sealed class ThemeRuntime : IDisposable
             filters.AddFilter("asset_url", (input, _, _) => new ValueTask<FluidValue>(runtime.FindAssetUrl(input.ToStringValue()) is { } url ? StringValue.Create(url) : NilValue.Instance));
             filters.AddFilter("image_url", static (_, _, _) => new ValueTask<FluidValue>(NilValue.Instance));
             filters.AddFilter("image_tag", static (_, _, _) => new ValueTask<FluidValue>(NilValue.Instance));
+            filters.AddFilter("can", Can);
+        }
+
+        /// <summary><c>{% if user | can: 'edit', content %}</c> / <c>{% if user | can: 'create', 'post' %}</c>：按当前访客的身份做资源授权。</summary>
+        private static async ValueTask<FluidValue> Can(FluidValue input, FilterArguments arguments, TemplateContext context)
+        {
+            if (!context.AmbientValues.TryGetValue(PageContext.AmbientKey, out var ambient) || ambient is not PageContext { Authorizer: { } authorizer } page
+                || arguments.Count < 2 || !Enum.TryParse<ContentOperation>(arguments.At(0).ToStringValue(), ignoreCase: true, out var operation))
+            {
+                return BooleanValue.False;
+            }
+
+            if (arguments.At(1).ToObjectValue() is ContentView view)
+            {
+                return await authorizer.CanAsync(page.Principal, operation, view.Model) ? BooleanValue.True : BooleanValue.False;
+            }
+
+            return operation == ContentOperation.Create && await authorizer.CanCreateAsync(page.Principal, arguments.At(1).ToStringValue()) ? BooleanValue.True : BooleanValue.False;
         }
 
         /// <summary><c>{{ text | excerpt: 120 }}</c>：去掉标签后按字符截断，超出加省略号。</summary>

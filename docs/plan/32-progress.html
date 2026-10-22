@@ -14,6 +14,52 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-22 · 阶段 3 第 3 周：用户、角色、能力与资源授权、作者归档</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 3 第四条的计划：ASP.NET Core Identity 的账户与角色表加 <code>user_profiles</code>、用户目录与角色目录、能力注册表（内容类型与分类法的能力自动生成）、能力判定与内容资源授权（<code>map_meta_cap</code> 那一套）、当前用户、作者归档、模板里的 <code>user</code> 与 <code>can</code>、命令行 <code>user create / list / roles</code> 与 <code>install --admin-*</code>。仍是后端；没有碰任何界面。个人访问令牌、登录 / 注册页面与 cookie 登录流程留到 REST API 那周（令牌是 API 的认证方式；账户页面是前台模板，与 API 的 <code>/account</code> 端点一起做）。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（19）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>Identity 默认表原样使用，另加 <code>user_profiles</code>；用户经 <code>IUserDirectory</code> 访问</td><td>通过</td><td><code>UserDirectoryTests</code>：创建（登录名 / 邮箱 / 密码 / slug / 角色校验，Identity 的错误原样列出）、按登录名 / 邮箱 / slug 读、查询（搜索、按角色、排序、分页）、改资料（并发冲突）、整体设角色、改密码、核对密码（锁定计数）、删除并把内容转给别人；<code>UserHooks.Saving / Saved / RolesChanged / Deleted</code>；集成测试的表清单含九张 Identity 表与资料表</td></tr>
+  <tr><td>能力按 <code>领域:对象:动作</code> 登记；注册内容类型自动生成该类型的一组能力并按类型声明默认授予；可共用能力组</td><td>通过</td><td><code>CapabilityRegistryTests</code>：文章八个能力、页面只给管理员与编辑、活动把投稿者也算作者、产品共用文章的能力组（<code>Capabilities(shareWith: "post")</code>）、分类法的 <code>manage / assign</code>、插件登记的 <code>events:export</code> 记在插件名下、冻结后不能再登记</td></tr>
+  <tr><td>角色是能力集合，存数据库；预置五个角色；插件在 <code>OnActivatedAsync</code> 里授予；停用插件后它的能力不再生效</td><td>通过</td><td><code>RoleDirectoryTests</code>：核心角色按注册表默认授予（管理员全部），插件启用时给编辑授予 <code>events:export</code>；自定义角色的建、授予、收回、删；<code>CapabilityChecker</code> 只算注册表里有的能力（角色表里残留的 <code>not:registered</code> 不生效）</td></tr>
+  <tr><td>对象级检查：能不能编辑这一篇取决于作者、状态、类型；<code>Auth.RequiredCapabilities</code> 与 <code>Auth.UserCapabilities</code> 两个钩子；API、后台、模板同一入口</td><td>通过</td><td><code>AuthorizationTests</code>：管理员 / 编辑 / 作者 / 投稿者 / 订阅者 / 匿名 / 系统身份 × 读 / 建 / 改 / 发布 / 删 × 自己的 / 别人的 × 草稿 / 已发布 / 私有的矩阵；<code>RequiredCapabilities</code> 钩子给活动的删除多要一个能力、<code>UserCapabilities</code> 钩子按声明给某人加能力；模板里 <code>user | can: 'edit', content</code> 由 <code>AuthorArchiveTests</code> 覆盖（作者与编辑看到编辑链接，匿名与订阅者看不到）</td></tr>
+  <tr><td>作者归档</td><td>通过</td><td><code>AuthorArchiveTests</code>：<code>/author/{slug}</code> 标题、<code>body class="archive author author-x"</code>、显示名与简介、只列已发布的、分页；不存在 404；单页显示作者链接，顶栏显示登录用户的显示名</td></tr>
+  <tr><td>命令行</td><td>通过</td><td><code>CliTests</code>：<code>install --admin-user/--admin-email/--admin-password</code> 建核心角色与管理员；<code>user create</code>（弱密码、重名被拒）、<code>user roles</code>、<code>user list [--role]</code></td></tr>
+  <tr><td>能力矩阵测试（每个角色 × 每种操作 × 自己 / 他人 / 各状态）全部通过</td><td>通过（内容部分）</td><td>见 <code>AuthorizationTests</code>；术语、媒体、评论、用户管理的操作随各自模块加入矩阵</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约（<code>NetPress.Users</code>）</td><td><code>User / UserDraft / UserQuery / UserPage / UserSaveResult / IUserDirectory / UserHooks</code>（含 <code>UserException / UserNotFoundException / UserConflictException</code>）；<code>CoreRoles / Role / IRoleDirectory / RoleNames</code>；<code>CapabilityDefinition / ICapabilityRegistry / Capabilities</code>（核心能力名与 <code>Content(type, action) / Terms(taxonomy, action)</code>）；<code>NetPressClaims</code>（用户 ID 与登录名的声明、系统身份、<code>ForUser</code>、<code>GetUserId / IsSystem</code>）、<code>ICurrentUser</code>、<code>ICapabilityChecker</code>、<code>ContentOperation</code>、<code>IContentAuthorizer</code>、<code>AuthHooks</code>；<code>ContentTypeDefinition.CapabilityType / AuthorRoles / ContributorRoles</code> 与 <code>ContentTypeBuilder.Capabilities(shareWith, authors, contributors)</code>；<code>IShellBuilder.Capabilities</code>；路由侧 <code>RouteKind.AuthorArchive</code>、<code>RouteValues.Author</code>、<code>IPermalinkRouter.AuthorArchiveFor</code>、<code>IRequestContext.Author / IsAuthorArchive</code>；<code>Slugs</code>（slug 规则搬进 SDK，内容、术语、用户共用）</td></tr>
+  <tr><td>数据层</td><td><code>NetPressDbContext</code> 改为继承 <code>IdentityDbContext&lt;UserRecord, RoleRecord, long&gt;</code>：Identity 的七张表只改表名（<code>users / roles / user_roles / user_claims / user_logins / user_tokens / role_claims</code>），列名与索引名走 snake_case 约定；<code>RoleRecord.Label</code>；<code>user_profiles</code>（显示名、slug 唯一、简介、头像、字段、时间戳、版本）；能力存为 <code>role_claims</code> 里类型为 <code>np:capability</code> 的声明；迁移 <code>Identity</code> 两个提供者各一份</td></tr>
+  <tr><td>身份子系统（<code>NetPress.Identity</code>）</td><td><code>AddNetPressIdentity</code>：宿主侧数据保护（密钥目录 <code>data/keys</code>，没给就用临时密钥）与 <code>IHttpContextAccessor</code>；每个 Shell 里 <code>AddIdentityCore</code>（密码至少 8 位、登录名允许任意非空白字符、邮箱唯一、锁定 10 次 15 分钟）+ <code>AddRoles</code> + EF 存储、cookie 认证（<code>np_auth</code>，14 天滑动）、授权核心与 <code>ContentOperationHandler</code>；<code>CapabilityRegistry</code>（构造时登记静态核心能力，冻结时按内容类型与分类法生成）、<code>RoleDirectory</code>（核心角色缺了就按注册表默认建出来，幂等）、<code>UserDirectory</code>（账户经 <code>UserManager</code>，资料与角色自己管）、<code>CapabilityChecker</code>（角色与能力每次从库读，管理员与系统身份全有，按身份实例缓存）、<code>CurrentUser</code>（有 HTTP 上下文取 <code>HttpContext.User</code>，否则系统身份）、<code>ContentAuthorizer</code>（已有内容走 ASP.NET Core 资源授权，新建直接查能力）；认证中间件排在 Shell 管线最前</td></tr>
+  <tr><td>路由与主题</td><td>作者归档 <code>/author/{slug}</code>（候选类型 = 首页类型）；前端控制器先按 slug 找作者，找不到 404；模板候选 <code>author-{slug} → author → archive → index</code>；<code>request.author</code>、<code>content.author</code>（列表页批量取）、<code>user</code>（<code>is_authenticated / id / user_name / display_name / slug / roles / url</code>）、<code>can</code> 过滤器（<code>{% assign can_edit = user | can: 'edit', content %}</code>）；Aurora 单页显示作者链接与编辑链接、顶栏显示登录用户显示名；核心兜底与 Aurora 的 <code>index.liquid</code> 输出作者名与简介</td></tr>
+  <tr><td>文章模块与命令行</td><td>页面类型 <code>Capabilities(authors: [], contributors: [])</code>（作者、投稿者默认没有页面能力）；<code>install --admin-user/--admin-email/--admin-password</code>（先建核心角色，再建管理员）；<code>user create --name --email --password [--display-name] [--role]...</code>、<code>user list [--role]</code>、<code>user roles &lt;name&gt; &lt;roles...&gt;</code></td></tr>
+  <tr><td>测试</td><td>新增 <code>IdentityTests</code>（能力注册表、角色目录、用户目录、授权矩阵、作者归档与 <code>can</code>）、路由器与命令行的用户用例；<code>TestSite.SendAsync</code> 可带身份并设好 <code>IHttpContextAccessor</code>；内容测试的站点工厂先建库再启动 Shell（插件的 <code>OnActivatedAsync</code> 启动时就要用表）。Debug 与 Release 各 306 个测试通过，Release 零警告，<code>dotnet format</code> 干净；命令行与宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>能力存在哪</td><td>19 只说「角色是能力集合，存数据库」。用 Identity 自带的 <code>role_claims</code>（声明类型 <code>np:capability</code>），不另建表：角色管理、后台编辑、将来的 claims 变换都能复用 Identity 的东西；判定时与注册表求交集，所以停用插件后它的能力自然失效，角色表里残留的记录无害</td></tr>
+  <tr><td>默认授予什么时候生效</td><td>注册表里的 <code>DefaultRoles</code> 只在核心角色第一次建出来时授予（<code>IRoleDirectory.EnsureCoreRolesAsync</code>，安装与首次使用时调用，幂等）；之后新出现的能力由登记它的插件在 <code>OnActivatedAsync</code> 里授予（19 原文），或后台改。否则每次启动都「补授予」会把管理员收回的能力又加回去。内容类型默认共用不了的能力组（<code>CapabilityType</code> 缺省是自己）——第三方类型要么 <code>Capabilities(shareWith: "post")</code> 借文章的，要么自己授予</td></tr>
+  <tr><td>管理员与系统身份</td><td>管理员角色不靠角色表里的记录，判定时直接给全部已注册能力（否则插件新登记的能力管理员也要等授予）；命令行、任务队列这类没有登录用户的场景用系统身份（<code>np:system</code> 声明），同样全有。<code>ICurrentUser</code> 没有 HTTP 上下文时就是系统身份</td></tr>
+  <tr><td>cookie 里的声明不可信</td><td>能力判定每次从库里读用户的角色与角色的能力，不读 cookie 里的角色声明——角色改了立刻生效，不用等 cookie 过期；每个请求两三条小查询，按身份实例缓存。缓存键不能是用户 ID：<code>Auth.UserCapabilities</code> 钩子可能看别的声明</td></tr>
+  <tr><td>资源授权怎么接 ASP.NET Core</td><td>已有内容走 <code>IAuthorizationService</code> + <code>ContentOperationRequirement</code>（插件可以加自己的处理器），新建只有类型没有资源，直接查能力。处理器不能依赖 <code>IContentAuthorizer</code>（它依赖授权服务，授权服务构造时就要全部处理器——成环），映射逻辑放在静态的 <code>CapabilityMap</code> 里两边共用。读的规则：已发布人人可读；私有的要 <code>read_private</code> 或是自己的；其它状态按编辑的规则</td></tr>
+  <tr><td>Identity 与 EF 的两个坑</td><td>.NET 10 的 <code>IdentityDbContext</code> 泛型基类多了通行密钥类型参数，但基类不配置这张表；自己 <code>Entity&lt;IdentityUserPasskey&gt;</code> 去改名反而把它拉进模型又没有主键。不碰它，等做通行密钥时再说。<code>OnModelCreating</code> 的参数名要跟基类一样叫 <code>builder</code>（CA1725）</td></tr>
+  <tr><td>Liquid 的条件里不能带过滤器</td><td>19 里写的 <code>{% if user | can: 'edit', content %}</code> Fluid 解析不了（标准 Liquid 也不允许），要先 <code>{% assign can_edit = user | can: 'edit', content %}</code> 再判断；文档已改</td></tr>
+  <tr><td>登录名允许中文</td><td>Identity 默认只允许 ASCII 字母数字与 <code>-._@+</code>，把 <code>AllowedUserNameCharacters</code> 置空放开，自己只禁空白、限 100 字符；slug 由显示名生成、全站唯一</td></tr>
+  <tr><td>用户测试的站点工厂</td><td>插件的 <code>OnActivatedAsync</code> 在 Shell 启动时就要访问角色表，测试工厂改成先迁移库再启动 Shell（宿主本来就是这个顺序：启动迁移先于 Shell 引导）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 3 第 4 周：评论（<code>comments</code> 表、<code>ICommentStore</code>、状态与审核能力、评论钩子）、菜单（<code>menus / menu_items</code>、<code>IMenuStore</code>、模板 <code>{% menu %}</code> 接真数据）、媒体（<code>media_files</code>、<code>IMediaLibrary</code>、上传与存储接口、本地存储实现、<code>media:upload</code> 能力、字段的媒体引用校验、<code>image_url / image_tag</code> 过滤器）；</li>
+  <li>之后：任务队列与查询缓存（含字段索引回填、修订清理、派生尺寸、10 万条基准）→ REST API v1 + OpenAPI（含个人访问令牌、cookie 登录流程与账户页面、<code>html:unfiltered</code> 与 <code>AuthorId</code> 接当前用户）。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-22 · 阶段 3 第 2 周：分类法与术语、修订与自动保存、旧 slug 跳转</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 3 第三条的计划：分类法注册表与术语存储、内容挂术语与按术语查询、术语归档页；修订与自动保存、从修订恢复；slug 改过之后旧地址 301。仍是后端；没有碰任何界面。</p>
 

@@ -59,7 +59,7 @@ builder.Services
     .AddNetPressRouting()
     .AddNetPressTheming(builder.Configuration)
     .AddNetPressBlocks()
-    .AddNetPressIdentity()
+    .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
     .AddNetPressMedia()
     .AddNetPressJobs()
     .AddNetPressApi()

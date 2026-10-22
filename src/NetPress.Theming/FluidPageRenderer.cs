@@ -13,6 +13,7 @@ using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Theming.Liquid;
 using NetPress.Theming.Views;
+using NetPress.Users;
 
 namespace NetPress.Theming;
 
@@ -28,6 +29,9 @@ public sealed class FluidPageRenderer : IPageRenderer
     private readonly IPermalinkRouter _router;
     private readonly IContentTypeRegistry _types;
     private readonly ITermStore _terms;
+    private readonly IUserDirectory _users;
+    private readonly ICurrentUser _currentUser;
+    private readonly IContentAuthorizer _authorizer;
     private readonly SiteSnapshotProvider _site;
     private readonly IOptions<SiteOptions> _siteOptions;
     private readonly IHostEnvironment? _environment;
@@ -39,10 +43,25 @@ public sealed class FluidPageRenderer : IPageRenderer
     /// <param name="router">固定链接路由器。</param>
     /// <param name="types">内容类型注册表。</param>
     /// <param name="terms">术语存储。</param>
+    /// <param name="users">用户目录。</param>
+    /// <param name="currentUser">当前访客。</param>
+    /// <param name="authorizer">内容资源授权。</param>
     /// <param name="site">站点快照。</param>
     /// <param name="siteOptions">站点 URL 选项。</param>
     /// <param name="environment">宿主环境。</param>
-    public FluidPageRenderer(ThemeRuntime theme, IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, SiteSnapshotProvider site, IOptions<SiteOptions> siteOptions, IHostEnvironment? environment = null)
+    public FluidPageRenderer(
+        ThemeRuntime theme,
+        IHooks hooks,
+        IBlockRenderer blocks,
+        IPermalinkRouter router,
+        IContentTypeRegistry types,
+        ITermStore terms,
+        IUserDirectory users,
+        ICurrentUser currentUser,
+        IContentAuthorizer authorizer,
+        SiteSnapshotProvider site,
+        IOptions<SiteOptions> siteOptions,
+        IHostEnvironment? environment = null)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(hooks);
@@ -50,6 +69,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(types);
         ArgumentNullException.ThrowIfNull(terms);
+        ArgumentNullException.ThrowIfNull(users);
+        ArgumentNullException.ThrowIfNull(currentUser);
+        ArgumentNullException.ThrowIfNull(authorizer);
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(siteOptions);
         _theme = theme;
@@ -58,6 +80,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         _router = router;
         _types = types;
         _terms = terms;
+        _users = users;
+        _currentUser = currentUser;
+        _authorizer = authorizer;
         _site = site;
         _siteOptions = siteOptions;
         _environment = environment;
@@ -112,6 +137,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             IsSingular = request.IsSingular,
             IsArchive = request.IsArchive,
             IsTermArchive = request.IsTermArchive,
+            IsAuthorArchive = request.IsAuthorArchive,
             IsFrontPage = request.IsFrontPage,
             IsSearch = request.IsSearch,
             Is404 = request.Is404,
@@ -120,12 +146,14 @@ public sealed class FluidPageRenderer : IPageRenderer
             Search = route.Search,
             Taxonomy = request.Term?.Taxonomy ?? route.Taxonomy,
             Term = request.Term is { } currentTerm ? TermViewOf(currentTerm) : null,
+            Author = request.Author is { } currentAuthor ? AuthorViewOf(currentAuthor) : null,
             BodyClass = bodyClass,
         };
 
         ContentView? content = request.Content is { } current ? new ContentView(current, _hooks, _blocks, _router.PermalinkFor(current)) : null;
         var contents = request.Contents.Items.Select(c => new ContentView(c, _hooks, _blocks, _router.PermalinkFor(c))).ToList();
         await FillTermsAsync(content, contents, request, cancellationToken);
+        await FillAuthorsAsync(content, contents, request, cancellationToken);
         var pagination = request.IsSingular || request.Is404 ? null : new PaginationView
         {
             Page = request.Contents.Page,
@@ -147,12 +175,15 @@ public sealed class FluidPageRenderer : IPageRenderer
             HeadHtml = _hooks.Apply(RenderHooks.Head, Html.Empty, request),
             FooterHtml = _hooks.Apply(RenderHooks.Footer, Html.Empty, request),
             Pagination = pagination,
+            Principal = _currentUser.Principal,
+            Authorizer = _authorizer,
         };
 
         var context = new TemplateContext(_theme.Options.TemplateOptions) { AllowModelMembers = false };
         context.SetValue("site", siteView);
         context.SetValue("request", requestView);
         context.SetValue("theme", _theme.CreateThemeView());
+        context.SetValue("user", await UserViewAsync(cancellationToken));
         context.SetValue("menus", new Dictionary<string, object?>(StringComparer.Ordinal));
         context.SetValue("contents", contents);
         context.SetValue("pagination", pagination);
@@ -204,6 +235,64 @@ public sealed class FluidPageRenderer : IPageRenderer
         }
     }
 
+    /// <summary>列表里的内容与当前内容的作者一次取完，填进视图。</summary>
+    private async Task FillAuthorsAsync(ContentView? content, List<ContentView> contents, IRequestContext request, CancellationToken cancellationToken)
+    {
+        var ids = request.Contents.Items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).ToList();
+        if (request.Content?.AuthorId is { } own)
+        {
+            ids.Add(own);
+        }
+
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var users = await _users.ForIdsAsync([.. ids.Distinct()], cancellationToken);
+        for (var i = 0; i < contents.Count; i++)
+        {
+            if (request.Contents.Items[i].AuthorId is { } authorId && users.TryGetValue(authorId, out var author))
+            {
+                contents[i].Author = AuthorViewOf(author);
+            }
+        }
+
+        if (content is not null && request.Content?.AuthorId is { } current && users.TryGetValue(current, out var currentAuthor))
+        {
+            content.Author = AuthorViewOf(currentAuthor);
+        }
+    }
+
+    private AuthorView AuthorViewOf(User user) => new()
+    {
+        Id = user.Id,
+        DisplayName = user.DisplayName,
+        Slug = user.Slug,
+        Url = _router.AuthorArchiveFor(user.Slug),
+        Bio = user.Bio,
+    };
+
+    private async Task<UserView> UserViewAsync(CancellationToken cancellationToken)
+    {
+        var user = await _currentUser.GetUserAsync(cancellationToken);
+        if (user is null)
+        {
+            return new UserView { IsAuthenticated = _currentUser.IsAuthenticated, Id = _currentUser.Id, UserName = _currentUser.Principal.Identity?.Name ?? "" };
+        }
+
+        return new UserView
+        {
+            IsAuthenticated = true,
+            Id = user.Id,
+            UserName = user.UserName,
+            DisplayName = user.DisplayName,
+            Slug = user.Slug,
+            Roles = [.. user.Roles],
+            Url = _router.AuthorArchiveFor(user.Slug),
+        };
+    }
+
     private TermView TermViewOf(Term term) => new()
     {
         Id = term.Id,
@@ -234,6 +323,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             RouteKind.Search => $"搜索：{request.Route.Search} · {siteName}",
             RouteKind.Archive when request.Route.Type is { } type => $"{_types.Find(type)?.Label ?? type} · {siteName}",
             RouteKind.TermArchive when request.Term is { } term => $"{term.Name} · {siteName}",
+            RouteKind.AuthorArchive when request.Author is { } author => $"{author.DisplayName} · {siteName}",
             _ => siteName,
         };
     }
@@ -268,6 +358,12 @@ public sealed class FluidPageRenderer : IPageRenderer
                 classes.Add("taxonomy-" + term.Taxonomy);
                 classes.Add("term-" + term.Slug);
             }
+
+            if (request.Author is { } author)
+            {
+                classes.Add("author");
+                classes.Add("author-" + author.Slug);
+            }
         }
 
         if (request.Page > 1)
@@ -282,6 +378,7 @@ public sealed class FluidPageRenderer : IPageRenderer
     {
         RouteKind.Archive when route.Type is { } type => _router.ArchiveFor(type, page) ?? "/",
         RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => _router.TermArchiveFor(taxonomy, term, page) ?? "/",
+        RouteKind.AuthorArchive when route.Author is { } author => _router.AuthorArchiveFor(author, page),
         RouteKind.Search => string.Create(CultureInfo.InvariantCulture, $"/search{(page > 1 ? $"/page/{page}" : "")}?q={Uri.EscapeDataString(route.Search ?? "")}"),
         _ => _router.FrontPage(page),
     };

@@ -1,7 +1,8 @@
 {% layout 'base' %}
+{% assign can_edit = user | can: 'edit', content %}
 <article class="entry">
   <h1>{{ content.title }}</h1>
-  <p class="meta">{{ content.published_at | date: '%Y年%-m月%-d日' }}</p>
+  <p class="meta">{{ content.published_at | date: '%Y年%-m月%-d日' }}{% if content.author %} · <a class="author-link" href="{{ content.author.url }}">{{ content.author.display_name }}</a>{% endif %}{% if can_edit %} · <a class="edit-link" href="/admin/content/{{ content.type }}/{{ content.id }}">{{ '编辑' | t }}</a>{% endif %}</p>
   {% if content.featured_image %}
     {{ content.featured_image | image_tag: 'card', loading: 'lazy' }}
   {% endif %}

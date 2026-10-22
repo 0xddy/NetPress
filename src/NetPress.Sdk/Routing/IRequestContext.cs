@@ -1,5 +1,6 @@
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Users;
 
 namespace NetPress.Routing;
 
@@ -21,6 +22,9 @@ public interface IRequestContext
     /// <summary>术语归档时的当前术语。</summary>
     Term? Term { get; }
 
+    /// <summary>作者归档时的作者。</summary>
+    User? Author { get; }
+
     /// <summary>是否单个内容页。</summary>
     bool IsSingular { get; }
 
@@ -29,6 +33,9 @@ public interface IRequestContext
 
     /// <summary>是否术语归档。</summary>
     bool IsTermArchive { get; }
+
+    /// <summary>是否作者归档。</summary>
+    bool IsAuthorArchive { get; }
 
     /// <summary>是否首页。</summary>
     bool IsFrontPage { get; }

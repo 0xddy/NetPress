@@ -1,9 +1,12 @@
 using System.CommandLine;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Routing;
 using NetPress.Shells;
+using NetPress.Users;
 
 namespace NetPress.Cli.Commands;
 
-/// <summary><c>netpress install</c>：建库（跑迁移）、写站点设置、写站点描述（全部内置模块 + 主题）。等价于安装向导的命令行形态；管理员账号随身份模块（阶段 3）加入。</summary>
+/// <summary><c>netpress install</c>：建库（跑迁移）、写站点设置、写站点描述（全部内置模块 + 主题）、建核心角色，可顺带建管理员。等价于安装向导的命令行形态。</summary>
 internal static class InstallCommand
 {
     public static Command Create(CommandContext context)
@@ -15,6 +18,9 @@ internal static class InstallCommand
         var description = new Option<string?>("--description") { Description = "站点描述（副标题）" };
         var theme = new Option<string>("--theme") { Description = "主题 ID", DefaultValueFactory = static _ => "aurora" };
         var force = new Option<bool>("--force") { Description = "已安装时也覆盖站点设置与主题" };
+        var adminUser = new Option<string?>("--admin-user") { Description = "顺带创建的管理员登录名（与 --admin-email、--admin-password 一起给）" };
+        var adminEmail = new Option<string?>("--admin-email") { Description = "管理员邮箱" };
+        var adminPassword = new Option<string?>("--admin-password") { Description = "管理员密码（至少 8 位）" };
 
         var command = new Command("install", "初始化站点：建库、写站点设置与站点描述");
         command.Options.Add(name);
@@ -24,6 +30,9 @@ internal static class InstallCommand
         command.Options.Add(description);
         command.Options.Add(theme);
         command.Options.Add(force);
+        command.Options.Add(adminUser);
+        command.Options.Add(adminEmail);
+        command.Options.Add(adminPassword);
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
@@ -59,6 +68,30 @@ internal static class InstallCommand
             await runtime.Output.WriteLineAsync($"已安装：{site.Name}（{site.PrimaryUrl}，{site.Locale}，{site.TimeZone}）");
             await runtime.Output.WriteLineAsync($"数据库：{runtime.Database}；数据目录：{runtime.DataDirectory}");
             await runtime.Output.WriteLineAsync($"站点描述版本 {next.Version}：主题 {next.Theme}，插件 {string.Join(", ", next.Plugins.Select(static p => p.Id))}");
+
+            await using var scope = runtime.ShellHost.Current.CreateScope();
+            var roles = scope.ServiceProvider.GetRequiredService<IRoleDirectory>();
+            await roles.EnsureCoreRolesAsync(cancellationToken);
+            await runtime.Output.WriteLineAsync($"核心角色：{string.Join(", ", (await roles.AllAsync(cancellationToken)).Where(static r => r.IsCore).Select(static r => r.Name))}");
+
+            var adminName = parse.GetValue(adminUser);
+            if (adminName is not null || parse.GetValue(adminEmail) is not null || parse.GetValue(adminPassword) is not null)
+            {
+                var result = await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SaveAsync(new UserDraft
+                {
+                    UserName = adminName ?? "",
+                    Email = parse.GetValue(adminEmail) ?? "",
+                    Roles = [CoreRoles.Administrator],
+                }, parse.GetValue(adminPassword), cancellationToken);
+                if (result.Vetoed)
+                {
+                    await runtime.Error.WriteLineAsync("管理员没有创建：" + string.Join("；", result.Messages));
+                    return CliApp.Failed;
+                }
+
+                await runtime.Output.WriteLineAsync($"管理员 {result.User!.UserName} 已创建（#{result.User.Id}）");
+            }
+
             return CliApp.Ok;
         });
         return command;
@@ -83,19 +116,128 @@ internal static class MigrateCommand
 }
 
 /// <summary><c>netpress user create</c>：随身份模块（阶段 3）实现。</summary>
+/// <summary><c>netpress user create / list / roles</c>：起当前描述的 Shell，经 <see cref="IUserDirectory"/> 读写用户。</summary>
 internal static class UserCommands
 {
     public static Command Create(CommandContext context)
     {
         var user = new Command("user", "用户管理");
-        var create = new Command("create", "创建用户（阶段 3 身份模块提供）");
-        create.SetAction(async (parse, _) =>
-        {
-            await context.Error.WriteLineAsync("netpress user create：用户与角色随阶段 3 的身份模块实现，见 docs/plan/30-roadmap.html。");
-            return CliApp.NotImplemented;
-        });
-        user.Subcommands.Add(create);
+        user.Subcommands.Add(CreateUser(context));
+        user.Subcommands.Add(ListUsers(context));
+        user.Subcommands.Add(SetRoles(context));
         return user;
+    }
+
+    private static Command CreateUser(CommandContext context)
+    {
+        var name = new Option<string>("--name") { Description = "登录名", Required = true };
+        var email = new Option<string>("--email") { Description = "邮箱", Required = true };
+        var password = new Option<string>("--password") { Description = "密码（至少 8 位）", Required = true };
+        var displayName = new Option<string?>("--display-name") { Description = "显示名；缺省为登录名" };
+        var role = new Option<string[]>("--role") { Description = "角色，可重复；缺省为订阅者" };
+        var command = new Command("create", "创建用户");
+        command.Options.Add(name);
+        command.Options.Add(email);
+        command.Options.Add(password);
+        command.Options.Add(displayName);
+        command.Options.Add(role);
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            await using var runtime = context.CreateRuntime(parse);
+            var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
+            if (!await runtime.ActivateAsync(descriptor, cancellationToken))
+            {
+                return CliApp.Failed;
+            }
+
+            await using var scope = runtime.ShellHost.Current.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var router = scope.ServiceProvider.GetRequiredService<IPermalinkRouter>();
+            var roles = parse.GetValue(role) ?? [];
+            var result = await users.SaveAsync(new UserDraft
+            {
+                UserName = parse.GetValue(name)!,
+                Email = parse.GetValue(email)!,
+                DisplayName = parse.GetValue(displayName),
+                Roles = roles.Length == 0 ? null : roles,
+            }, parse.GetValue(password), cancellationToken);
+            if (result.Vetoed)
+            {
+                await runtime.Error.WriteLineAsync("创建被拒绝：" + string.Join("；", result.Messages));
+                return CliApp.Failed;
+            }
+
+            var saved = result.User!;
+            await runtime.Output.WriteLineAsync($"已创建用户 #{saved.Id}「{saved.DisplayName}」（{saved.UserName}，{saved.Email}），角色 {string.Join(", ", saved.Roles)}，作者页 {router.AuthorArchiveFor(saved.Slug)}");
+            return CliApp.Ok;
+        });
+        return command;
+    }
+
+    private static Command ListUsers(CommandContext context)
+    {
+        var role = new Option<string?>("--role") { Description = "只列某个角色的" };
+        var command = new Command("list", "列出用户");
+        command.Options.Add(role);
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            await using var runtime = context.CreateRuntime(parse);
+            var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
+            if (!await runtime.ActivateAsync(descriptor, cancellationToken))
+            {
+                return CliApp.Failed;
+            }
+
+            await using var scope = runtime.ShellHost.Current.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var page = await users.QueryAsync(new UserQuery { Role = parse.GetValue(role) }.Paged(1, UserQuery.MaxPageSize), cancellationToken);
+            await runtime.Output.WriteLineAsync($"用户 {page.Total} 个");
+            foreach (var user in page.Items)
+            {
+                await runtime.Output.WriteLineAsync($"  #{user.Id} {user.DisplayName} ({user.UserName}, {user.Email}) 角色 {string.Join(", ", user.Roles)}{(user.IsLockedOut ? " [已锁定]" : "")}");
+            }
+
+            return CliApp.Ok;
+        });
+        return command;
+    }
+
+    private static Command SetRoles(CommandContext context)
+    {
+        var name = new Argument<string>("name") { Description = "登录名" };
+        var roles = new Argument<string[]>("roles") { Description = "角色名，空格分隔；一个都不给就清空" };
+        var command = new Command("roles", "整体设置用户的角色");
+        command.Arguments.Add(name);
+        command.Arguments.Add(roles);
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            await using var runtime = context.CreateRuntime(parse);
+            var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
+            if (!await runtime.ActivateAsync(descriptor, cancellationToken))
+            {
+                return CliApp.Failed;
+            }
+
+            await using var scope = runtime.ShellHost.Current.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var user = await users.FindByNameAsync(parse.GetValue(name)!, cancellationToken);
+            if (user is null)
+            {
+                await runtime.Error.WriteLineAsync($"用户 {parse.GetValue(name)} 不存在");
+                return CliApp.Failed;
+            }
+
+            var result = await users.SetRolesAsync(user.Id, parse.GetValue(roles) ?? [], cancellationToken);
+            if (result.Vetoed)
+            {
+                await runtime.Error.WriteLineAsync("没有改成：" + string.Join("；", result.Messages));
+                return CliApp.Failed;
+            }
+
+            await runtime.Output.WriteLineAsync($"用户 {result.User!.UserName} 的角色：{(result.User.Roles.Count == 0 ? "（无）" : string.Join(", ", result.User.Roles))}");
+            return CliApp.Ok;
+        });
+        return command;
     }
 }
 

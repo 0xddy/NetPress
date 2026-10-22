@@ -46,6 +46,7 @@ public sealed class TemplateResolver(IFileProvider files)
             RouteKind.Archive when request.Route.Type is { } type => [$"archive-{type}", "archive", "index"],
             RouteKind.Archive => ["archive", "index"],
             RouteKind.TermArchive when request.Term is { } term => [$"taxonomy-{term.Taxonomy}-{term.Slug}", $"taxonomy-{term.Taxonomy}", "taxonomy", "archive", "index"],
+            RouteKind.AuthorArchive when request.Author is { } author => [$"author-{author.Slug}", "author", "archive", "index"],
             RouteKind.Search => ["search", "index"],
             _ => ["index"],
         };

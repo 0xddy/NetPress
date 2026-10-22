@@ -104,6 +104,18 @@ public sealed record ContentTypeDefinition
     /// <summary>默认保留的修订数。</summary>
     public const int DefaultRevisionsToKeep = 20;
 
+    /// <summary>共用哪个类型的能力组（相当于 WordPress 的 <c>capability_type</c>）；<see langword="null"/> 为自己一组。</summary>
+    public string? CapabilityType { get; init; }
+
+    /// <summary>生效的能力组名。</summary>
+    public string EffectiveCapabilityType => CapabilityType ?? Name;
+
+    /// <summary>默认能写并发布自己内容的核心角色。</summary>
+    public IReadOnlyList<string> AuthorRoles { get; init; } = ["author"];
+
+    /// <summary>默认只能写自己草稿、不能发布的核心角色。</summary>
+    public IReadOnlyList<string> ContributorRoles { get; init; } = ["contributor"];
+
     /// <summary>注册它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; init; } = "";
 
@@ -232,6 +244,27 @@ public sealed class ContentTypeBuilder
     public ContentTypeBuilder RemoveField(string name)
     {
         _definition = _definition with { Fields = [.. _definition.Fields.Where(f => f.Name != name)] };
+        return this;
+    }
+
+    /// <summary>能力：共用别的类型的能力组，或改默认授予（19「能力」）。</summary>
+    /// <param name="shareWith">共用哪个类型的能力组；<see langword="null"/> 为自己一组。</param>
+    /// <param name="authors">默认能写并发布自己内容的核心角色；<see langword="null"/> 不改（缺省只有作者）。</param>
+    /// <param name="contributors">默认只能写自己草稿的核心角色；<see langword="null"/> 不改（缺省只有投稿者）。</param>
+    /// <returns>构建器。</returns>
+    public ContentTypeBuilder Capabilities(string? shareWith = null, IReadOnlyList<string>? authors = null, IReadOnlyList<string>? contributors = null)
+    {
+        if (shareWith is not null && !ContentTypeNames.IsValid(shareWith))
+        {
+            throw new ArgumentException($"能力组名「{shareWith}」不合法", nameof(shareWith));
+        }
+
+        _definition = _definition with
+        {
+            CapabilityType = shareWith,
+            AuthorRoles = authors is null ? _definition.AuthorRoles : [.. authors],
+            ContributorRoles = contributors is null ? _definition.ContributorRoles : [.. contributors],
+        };
         return this;
     }
 

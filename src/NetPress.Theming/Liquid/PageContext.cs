@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using NetPress.Theming.Views;
+using NetPress.Users;
 
 namespace NetPress.Theming.Liquid;
 
@@ -34,4 +36,10 @@ public sealed class PageContext
 
     /// <summary>分页信息；非列表页为 <see langword="null"/>。</summary>
     public PaginationView? Pagination { get; init; }
+
+    /// <summary>当前访客的身份，给 <c>can</c> 过滤器。</summary>
+    public required ClaimsPrincipal Principal { get; init; }
+
+    /// <summary>内容资源授权，给 <c>can</c> 过滤器。</summary>
+    public IContentAuthorizer? Authorizer { get; init; }
 }

@@ -116,6 +116,7 @@ hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&
 
 <h3>用户数据</h3>
 <p>ASP.NET Core Identity 的默认表（用户、角色、外部登录、令牌、两步验证）原样使用；另加 <code>user_profiles</code>（显示名、简介、头像，以及插件给用户挂的字段）和 <code>access_tokens</code>（个人访问令牌：可识别前缀、哈希、能力范围、过期时间、最后使用时间）。用户对外通过 <code>/api/v1/users</code> 和 <code>IUserDirectory</code> 访问，不直接碰 Identity 的表。</p>
+<p>阶段 3 第 3 周的实现（见 <a href="../plan/32-progress.html">32</a>）：核心 <code>DbContext</code> 继承 <code>IdentityDbContext</code>，表名 <code>users / roles / user_roles / user_claims / user_logins / user_tokens / role_claims</code>，加 <code>user_profiles</code>；<code>IUserDirectory</code>（保存、按登录名 / 邮箱 / slug 读、查询、设角色、改密码、核对密码、删除并转移内容）、<code>IRoleDirectory</code>、<code>ICurrentUser</code>；角色的能力存为 <code>role_claims</code> 里类型为 <code>np:capability</code> 的声明。个人访问令牌、登录流程随 REST API 加入。</p>
 
 <h2>权限模型</h2>
 <h3>能力</h3>
@@ -131,10 +132,10 @@ hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&
   <tr><td><code>site:settings</code>、<code>site:themes</code>、<code>site:plugins</code>、<code>site:diagnostics</code></td><td>站点管理</td></tr>
   <tr><td><code>html:unfiltered</code></td><td>可提交不经清洗的 HTML（默认只有管理员）</td></tr>
 </table></div>
-<p>注册内容类型时自动生成该类型的一组能力，并按类型声明默认授予给角色。可以让多个类型共用一组能力（相当于 WordPress 的 <code>capability_type</code>）。</p>
+<p>注册内容类型时自动生成该类型的一组能力，并按类型声明默认授予给角色。可以让多个类型共用一组能力（相当于 WordPress 的 <code>capability_type</code>）：<code>.Capabilities(shareWith: "post")</code>；默认授予由 <code>.Capabilities(authors: [...], contributors: [...])</code> 声明（缺省作者能写并发布自己的，投稿者只能写自己的草稿；页面两者都不给）。分类法同样生成 <code>terms:{taxonomy}:manage / assign</code>。插件在 <code>Configure</code> 里 <code>shell.Capabilities.Add("events:export", "导出活动日历", "editor")</code> 登记自己的。</p>
 
 <h3>角色</h3>
-<p>角色是能力集合，存数据库，后台可编辑。预置：管理员、编辑、作者、投稿者、订阅者。插件在 <code>OnActivatedAsync</code> 里授予自己的能力；<strong>停用插件时它注册的能力不再生效</strong>（能力注册表里没有了，即使角色表里还留着记录也会被忽略）。</p>
+<p>角色是能力集合，存数据库，后台可编辑。预置：管理员、编辑、作者、投稿者、订阅者。插件在 <code>OnActivatedAsync</code> 里授予自己的能力；<strong>停用插件时它注册的能力不再生效</strong>（能力注册表里没有了，即使角色表里还留着记录也会被忽略）。注册表里的默认授予只在核心角色第一次建出来时生效（<code>IRoleDirectory.EnsureCoreRolesAsync</code>，安装时调用，幂等），之后由插件或后台授予——否则每次启动「补授予」会把管理员收回的能力又加回去。管理员不靠角色表：判定时直接拥有全部已注册的能力；命令行与任务队列用系统身份，同样全有。</p>
 
 <h3>对象级检查（元能力）</h3>
 <p>“能不能编辑这一篇”取决于作者、状态、类型——这就是 WordPress 的 <code>map_meta_cap</code>。NetPress 映射到 ASP.NET Core 的基于资源的授权：</p>
@@ -164,9 +165,9 @@ internal sealed class ContentOperationHandler(ICapabilityChecker caps, IHooks ho
     }
 }</code></pre>
 <ul>
-  <li>API 端点、后台页面、模板（<code>{% if user | can: 'edit', content %}</code>）统一走这一个入口。</li>
+  <li>API 端点、后台页面、模板（<code>{% assign can_edit = user | can: 'edit', content %}{% if can_edit %}…{% endif %}</code>；Liquid 的条件里不能直接带过滤器）统一走这一个入口：<code>IContentAuthorizer.CanAsync(principal, ContentOperation.Edit, content)</code>。</li>
   <li>钩子 <code>Auth.RequiredCapabilities</code>（改映射）和 <code>Auth.UserCapabilities</code>（改用户拥有的能力）对应 WordPress 的 <code>map_meta_cap</code> 和 <code>user_has_cap</code>。</li>
-  <li>检查结果在请求内缓存；角色变更时按标签清除。</li>
+  <li>检查结果在请求内缓存；用户的角色与角色的能力每次从库里读而不信 cookie 里的声明，所以角色变更立刻生效。</li>
 </ul>
 
 <h2>审计</h2>

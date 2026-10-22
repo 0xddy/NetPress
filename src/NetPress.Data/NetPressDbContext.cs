@@ -1,14 +1,17 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data.Entities;
 
 namespace NetPress.Data;
 
 /// <summary>
-/// 核心 <see cref="DbContext"/>：站点设置、设置、站点描述、内容、字段索引、术语与关联、修订、旧 slug；评论、菜单、媒体等表随阶段 3 后几周加入。
+/// 核心 <see cref="DbContext"/>：站点设置、设置、站点描述、内容、字段索引、术语与关联、修订、旧 slug、Identity 的用户与角色、用户资料；
+/// 评论、菜单、媒体等表随阶段 3 后几周加入。
 /// 约定：表名与列名 snake_case、时间只存 UTC、JSON 列按提供者选 <c>jsonb</c> 或 <c>TEXT</c>、
 /// 保存时自动填时间戳并递增乐观并发版本号。单站点：没有站点维度的列。
 /// </summary>
-public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> options, TimeProvider timeProvider) : DbContext(options)
+public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> options, TimeProvider timeProvider) : IdentityDbContext<UserRecord, RoleRecord, long>(options)
 {
     /// <summary>站点设置，只有一行。</summary>
     public DbSet<SiteRecord> Sites => Set<SiteRecord>();
@@ -37,6 +40,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>旧 slug。</summary>
     public DbSet<ContentSlugHistoryRecord> ContentSlugHistory => Set<ContentSlugHistoryRecord>();
 
+    /// <summary>用户资料。</summary>
+    public DbSet<UserProfileRecord> UserProfiles => Set<UserProfileRecord>();
+
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
@@ -52,13 +58,13 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     }
 
     /// <inheritdoc />
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(modelBuilder);
-        base.OnModelCreating(modelBuilder);
+        ArgumentNullException.ThrowIfNull(builder);
+        base.OnModelCreating(builder);
         var json = ModelConventions.JsonColumnType(Database.ProviderName);
 
-        modelBuilder.Entity<SiteRecord>(site =>
+        builder.Entity<SiteRecord>(site =>
         {
             site.ToTable("sites");
             site.HasKey(static s => s.Id);
@@ -73,7 +79,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             site.Property(static s => s.Version).IsConcurrencyToken();
         });
 
-        modelBuilder.Entity<SettingRecord>(setting =>
+        builder.Entity<SettingRecord>(setting =>
         {
             setting.ToTable("settings");
             setting.HasKey(static s => s.Key);
@@ -84,7 +90,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             setting.HasIndex(static s => s.Owner);
         });
 
-        modelBuilder.Entity<ShellDescriptorRecord>(descriptor =>
+        builder.Entity<ShellDescriptorRecord>(descriptor =>
         {
             descriptor.ToTable("shell_descriptors");
             descriptor.HasKey(static d => d.Id);
@@ -94,7 +100,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             descriptor.Property(static d => d.Version).IsConcurrencyToken();
         });
 
-        modelBuilder.Entity<ContentRecord>(content =>
+        builder.Entity<ContentRecord>(content =>
         {
             content.ToTable("contents");
             content.HasKey(static c => c.Id);
@@ -117,7 +123,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             content.HasIndex(static c => c.AuthorId);
         });
 
-        modelBuilder.Entity<ContentFieldIndexRecord>(index =>
+        builder.Entity<ContentFieldIndexRecord>(index =>
         {
             index.ToTable("content_field_index");
             index.HasKey(static i => i.Id);
@@ -140,7 +146,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             index.HasIndex(static i => i.ContentId);
         });
 
-        modelBuilder.Entity<TermRecord>(term =>
+        builder.Entity<TermRecord>(term =>
         {
             term.ToTable("terms");
             term.HasKey(static t => t.Id);
@@ -158,7 +164,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             term.HasIndex(static t => new { t.Taxonomy, t.ParentId });
         });
 
-        modelBuilder.Entity<ContentTermRecord>(link =>
+        builder.Entity<ContentTermRecord>(link =>
         {
             link.ToTable("content_terms");
             link.HasKey(static l => new { l.ContentId, l.TermId });
@@ -167,7 +173,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             link.HasIndex(static l => l.TermId);
         });
 
-        modelBuilder.Entity<ContentRevisionRecord>(revision =>
+        builder.Entity<ContentRevisionRecord>(revision =>
         {
             revision.ToTable("content_revisions");
             revision.HasKey(static r => r.Id);
@@ -182,7 +188,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             revision.HasIndex(static r => new { r.ContentId, r.Kind, r.AuthorId });
         });
 
-        modelBuilder.Entity<ContentSlugHistoryRecord>(history =>
+        builder.Entity<ContentSlugHistoryRecord>(history =>
         {
             history.ToTable("content_slug_history");
             history.HasKey(static h => h.Id);
@@ -194,8 +200,38 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             history.HasIndex(static h => h.ContentId);
         });
 
-        modelBuilder.UseSnakeCaseNames();
-        modelBuilder.UseUtcDateTimes();
+        // Identity 的表原样使用，只改表名；列名与索引名随下面的 snake_case 约定
+        builder.Entity<UserRecord>(static user => user.ToTable("users"));
+        builder.Entity<RoleRecord>(role =>
+        {
+            role.ToTable("roles");
+            role.Property(static r => r.Label).HasMaxLength(100).IsRequired();
+        });
+        builder.Entity<IdentityUserClaim<long>>(static claim => claim.ToTable("user_claims"));
+        builder.Entity<IdentityUserRole<long>>(static link => link.ToTable("user_roles"));
+        builder.Entity<IdentityUserLogin<long>>(static login => login.ToTable("user_logins"));
+        builder.Entity<IdentityRoleClaim<long>>(claim =>
+        {
+            claim.ToTable("role_claims");
+            claim.HasIndex(static c => new { c.RoleId, c.ClaimType });
+        });
+        builder.Entity<IdentityUserToken<long>>(static token => token.ToTable("user_tokens"));
+
+        builder.Entity<UserProfileRecord>(profile =>
+        {
+            profile.ToTable("user_profiles");
+            profile.HasKey(static p => p.UserId);
+            profile.Property(static p => p.DisplayName).HasMaxLength(200).IsRequired();
+            profile.Property(static p => p.Slug).HasMaxLength(200).IsRequired();
+            profile.Property(static p => p.Bio).HasMaxLength(2000);
+            profile.Property(static p => p.Fields).HasColumnType(json).IsRequired();
+            profile.Property(static p => p.Version).IsConcurrencyToken();
+            profile.HasOne<UserRecord>().WithOne().HasForeignKey<UserProfileRecord>(static p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+            profile.HasIndex(static p => p.Slug).IsUnique();
+        });
+
+        builder.UseSnakeCaseNames();
+        builder.UseUtcDateTimes();
     }
 
     /// <summary>新增的实体填创建时间，修改的实体更新时间并递增版本号。</summary>

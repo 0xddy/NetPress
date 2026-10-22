@@ -1,16 +1,106 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Data;
+using NetPress.Data.Entities;
+using NetPress.Kernel.Shells;
+using NetPress.Users;
 
 namespace NetPress.Identity;
 
 /// <summary>注册身份子系统。</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>注册用户、角色、能力与资源授权（阶段 3 补全）。</summary>
+    /// <summary>
+    /// 注册用户目录、角色目录、能力注册表与判定、内容资源授权、当前用户，以及 Identity 核心服务、cookie 认证与授权
+    /// （每个 Shell 一份，账户与角色的表在核心 DbContext 里）；宿主侧注册数据保护与 <see cref="IHttpContextAccessor"/>。
+    /// </summary>
     /// <param name="services">服务集合。</param>
+    /// <param name="configure">宿主级选项：密钥目录、应用名、cookie。</param>
     /// <returns>同一个服务集合。</returns>
-    public static IServiceCollection AddNetPressIdentity(this IServiceCollection services)
+    public static IServiceCollection AddNetPressIdentity(this IServiceCollection services, Action<NetPressIdentityOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        var options = new NetPressIdentityOptions();
+        configure?.Invoke(options);
+        services.AddSingleton(options);
+
+        var dataProtection = services.AddDataProtection().SetApplicationName(options.ApplicationName);
+        if (options.KeysDirectory is { } directory)
+        {
+            Directory.CreateDirectory(directory);
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(directory));
+        }
+        else
+        {
+            dataProtection.UseEphemeralDataProtectionProvider();
+        }
+
+        services.AddHttpContextAccessor();
+        services.AddSingleton<IShellRegistryContributor, IdentityRegistryContributor>();
+        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
+        {
+            var settings = host.GetRequiredService<NetPressIdentityOptions>();
+            shell.AddSingleton(host.GetRequiredService<IDataProtectionProvider>());
+            shell.AddSingleton(host.GetRequiredService<IHttpContextAccessor>());
+            shell.AddSingleton(settings);
+
+            shell.AddIdentityCore<UserRecord>(identity =>
+                {
+                    identity.User.RequireUniqueEmail = true;
+                    identity.User.AllowedUserNameCharacters = "";   // 允许中文等任意字符，只禁空白（见 UserDirectory）
+                    identity.Password.RequiredLength = 8;
+                    identity.Password.RequireDigit = false;
+                    identity.Password.RequireLowercase = false;
+                    identity.Password.RequireUppercase = false;
+                    identity.Password.RequireNonAlphanumeric = false;
+                    identity.Lockout.MaxFailedAccessAttempts = 10;
+                    identity.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                })
+                .AddRoles<RoleRecord>()
+                .AddEntityFrameworkStores<NetPressDbContext>();
+
+            shell.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(cookie =>
+            {
+                cookie.Cookie.Name = settings.CookieName;
+                cookie.Cookie.HttpOnly = true;
+                cookie.Cookie.SameSite = SameSiteMode.Lax;
+                cookie.ExpireTimeSpan = settings.SessionLength;
+                cookie.SlidingExpiration = true;
+                cookie.LoginPath = "/account/login";
+                cookie.LogoutPath = "/account/logout";
+                cookie.AccessDeniedPath = "/account/denied";
+            });
+            shell.AddAuthorizationCore();
+            shell.AddScoped<IAuthorizationHandler, ContentOperationHandler>();
+
+            shell.AddScoped<ICurrentUser, CurrentUser>();
+            shell.AddScoped<ICapabilityChecker, CapabilityChecker>();
+            shell.AddScoped<IContentAuthorizer, ContentAuthorizer>();
+            shell.AddScoped<IUserDirectory, UserDirectory>();
+            shell.AddScoped<IRoleDirectory, RoleDirectory>();
+        }));
+        services.AddSingleton<IShellPipelineContributor, AuthenticationPipeline>();
         return services;
+    }
+
+    /// <summary>能力注册表：核心能力先登记，冻结时按内容类型与分类法生成各自的能力。</summary>
+    private sealed class IdentityRegistryContributor : IShellRegistryContributor
+    {
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context) =>
+            registries.Add(typeof(ICapabilityRegistry), new CapabilityRegistry(registries.Get<IContentTypeRegistry>(), registries.Get<ITaxonomyRegistry>()), RegistrySet.CorePluginId);
+    }
+
+    /// <summary>认证中间件排在最前：之后的每个中间件都能看到 <c>HttpContext.User</c>。</summary>
+    private sealed class AuthenticationPipeline : IShellPipelineContributor
+    {
+        public int Order => -1000;
+
+        public void Configure(IApplicationBuilder app, ShellBuildContext context) => app.UseAuthentication();
     }
 }

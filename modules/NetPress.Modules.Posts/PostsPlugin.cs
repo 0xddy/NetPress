@@ -28,10 +28,11 @@ public sealed class PostsPlugin : Plugin
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author)
             .Public("/{slug}", showOnFrontPage: true));
 
-        // 页面：同样 /{slug}，分层、可排序，不进首页列表
+        // 页面：同样 /{slug}，分层、可排序，不进首页列表；只有管理员与编辑能写（作者、投稿者默认没有页面的能力）
         shell.ContentTypes.Add(PageType, t => t
             .Label("页面")
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author)
+            .Capabilities(authors: [], contributors: [])
             .Public("/{slug}"));
 
         // 分类：分层，归档在 /category/{slug}；标签：扁平，归档在 /tag/{slug}；都只挂在文章上

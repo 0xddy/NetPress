@@ -38,6 +38,9 @@ public sealed class PermalinkRouterTests
     [InlineData("/event-category/meetup", RouteKind.TermArchive, "event", null, 1)]
     [InlineData("/category", RouteKind.Singular, "post,page", "category", 1)]
     [InlineData("/internal-tag/x", RouteKind.NotFound, "", null, 1)]
+    [InlineData("/author/zhang", RouteKind.AuthorArchive, "post", null, 1)]
+    [InlineData("/author/zhang/page/2", RouteKind.AuthorArchive, "post", null, 2)]
+    [InlineData("/author", RouteKind.Singular, "post,page", "author", 1)]
     [InlineData("/中文标题", RouteKind.Singular, "post,page", "中文标题", 1)]
     [InlineData("/search", RouteKind.Search, "post", null, 1)]
     [InlineData("/a/b/c", RouteKind.NotFound, "", null, 1)]
@@ -99,6 +102,12 @@ public sealed class PermalinkRouterTests
         Assert.Equal("/category/%E6%8A%80%E6%9C%AF", router.TermArchiveFor("category", "技术"));
         Assert.Null(router.TermArchiveFor("internal-tag", "x"));
         Assert.Null(router.TermArchiveFor("missing", "x"));
+
+        var author = router.Match("/author/zhang");
+        Assert.Equal("zhang", author.Author);
+        Assert.Equal(["post"], author.Types);
+        Assert.Equal("/author/zhang", router.AuthorArchiveFor("zhang"));
+        Assert.Equal("/author/%E5%BC%A0%E4%B8%89/page/2", router.AuthorArchiveFor("张三", 2));
     }
 
     [Fact]

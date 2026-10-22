@@ -39,6 +39,12 @@ public interface IPermalinkRouter
     /// <returns>路径；分类法不公开为 <see langword="null"/>。</returns>
     string? TermArchiveFor(string taxonomy, string slug, int page = 1);
 
+    /// <summary>某个作者归档页的路径：<c>/author/{slug}</c>。</summary>
+    /// <param name="slug">作者 slug。</param>
+    /// <param name="page">页码。</param>
+    /// <returns>路径。</returns>
+    string AuthorArchiveFor(string slug, int page = 1);
+
     /// <summary>首页第 <paramref name="page"/> 页的路径。</summary>
     /// <param name="page">页码。</param>
     /// <returns>路径。</returns>

@@ -51,6 +51,9 @@ public sealed class RequestView
     /// <summary>是否术语归档。</summary>
     public bool IsTermArchive { get; init; }
 
+    /// <summary>是否作者归档。</summary>
+    public bool IsAuthorArchive { get; init; }
+
     /// <summary>是否首页。</summary>
     public bool IsFrontPage { get; init; }
 
@@ -74,6 +77,9 @@ public sealed class RequestView
 
     /// <summary>当前术语（术语归档）。</summary>
     public TermView? Term { get; init; }
+
+    /// <summary>当前作者（作者归档）。</summary>
+    public AuthorView? Author { get; init; }
 
     /// <summary><c>&lt;body&gt;</c> 的 class。</summary>
     public required string BodyClass { get; init; }
@@ -146,8 +152,11 @@ public sealed class ContentView
     /// <summary>特色图（媒体随阶段 3 加入）。</summary>
     public ImageView? FeaturedImage { get; init; }
 
-    /// <summary>作者（身份随阶段 3 加入）。</summary>
-    public AuthorView? Author { get; init; }
+    /// <summary>作者；没有作者或作者已删除为 <see langword="null"/>。</summary>
+    public AuthorView? Author { get; internal set; }
+
+    /// <summary>底层内容，给过滤器（<c>can</c>）用；模板看不到。</summary>
+    internal Content Model => _content;
 
     /// <summary>术语：分类法 → 术语列表（<c>content.terms.category</c>）。</summary>
     public Dictionary<string, List<TermView>> Terms { get; } = new(StringComparer.Ordinal);
@@ -209,9 +218,12 @@ public sealed class ThemeView
     public required List<string> Supports { get; init; }
 }
 
-/// <summary>作者（随身份模块加入）。</summary>
+/// <summary>作者。</summary>
 public sealed class AuthorView
 {
+    /// <summary>用户 ID。</summary>
+    public required long Id { get; init; }
+
     /// <summary>显示名。</summary>
     public required string DisplayName { get; init; }
 
@@ -254,6 +266,31 @@ public sealed class TermView
 
     /// <summary>字段值。</summary>
     public required Dictionary<string, object?> Fields { get; init; }
+}
+
+/// <summary><c>user</c>：当前访客。匿名时 <see cref="IsAuthenticated"/> 为假；<c>{{ user | can: 'edit', content }}</c> 查能力。</summary>
+public sealed class UserView
+{
+    /// <summary>是否已登录。</summary>
+    public bool IsAuthenticated { get; init; }
+
+    /// <summary>用户 ID；匿名为 <see langword="null"/>。</summary>
+    public long? Id { get; init; }
+
+    /// <summary>登录名；匿名为空字符串。</summary>
+    public string UserName { get; init; } = "";
+
+    /// <summary>显示名；匿名为空字符串。</summary>
+    public string DisplayName { get; init; } = "";
+
+    /// <summary>slug。</summary>
+    public string Slug { get; init; } = "";
+
+    /// <summary>角色。</summary>
+    public List<string> Roles { get; init; } = [];
+
+    /// <summary>作者页 URL；匿名为空字符串。</summary>
+    public string Url { get; init; } = "";
 }
 
 /// <summary>图片（随媒体模块加入）。</summary>

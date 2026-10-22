@@ -7,13 +7,14 @@ namespace NetPress.Routing;
 
 /// <summary>
 /// 由内容类型与分类法注册表生成路由表的固定链接路由器，每个 Shell 一份。规则：<c>/</c> 首页；<c>/search?q=</c> 搜索；
-/// <c>/{归档段}</c> 类型归档；<c>/{分类法归档段}/{术语 slug}</c> 术语归档；按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；
+/// <c>/{归档段}</c> 类型归档；<c>/{分类法归档段}/{术语 slug}</c> 术语归档；<c>/author/{slug}</c> 作者归档；按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；
 /// 任何列表都接受 <c>/page/{n}</c> 后缀。
 /// </summary>
 public sealed class PermalinkRouter : IPermalinkRouter
 {
     private const string SearchSegment = "search";
     private const string PageSegment = "page";
+    private const string AuthorSegment = "author";
 
     private readonly IReadOnlyList<Pattern> _patterns;
     private readonly Dictionary<string, string> _archives;
@@ -101,6 +102,11 @@ public sealed class PermalinkRouter : IPermalinkRouter
             return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = termArchive.Types, Taxonomy = termArchive.Taxonomy, Term = segments[1], Page = page };
         }
 
+        if (segments.Length == 2 && segments[0] == AuthorSegment && segments[1].Length > 0)
+        {
+            return new RouteValues { Kind = RouteKind.AuthorArchive, Path = raw, Types = _frontTypes, Author = segments[1], Page = page };
+        }
+
         foreach (var pattern in _patterns)
         {
             if (pattern.TryMatch(segments, out var slug))
@@ -144,6 +150,13 @@ public sealed class PermalinkRouter : IPermalinkRouter
         return _taxonomies.TryGetValue(taxonomy, out var definition) && definition.IsPublic && definition.Archive is { } archive
             ? WithPage("/" + archive + "/" + Uri.EscapeDataString(slug), page)
             : null;
+    }
+
+    /// <inheritdoc />
+    public string AuthorArchiveFor(string slug, int page = 1)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(slug);
+        return WithPage("/" + AuthorSegment + "/" + Uri.EscapeDataString(slug), page);
     }
 
     /// <inheritdoc />

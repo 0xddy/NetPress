@@ -141,10 +141,25 @@ public sealed class TestSite : IAsyncDisposable
     /// <param name="path">路径，可带查询串。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>状态码与响应正文。</returns>
-    public async Task<TestResponse> SendAsync(string path, CancellationToken cancellationToken = default)
+    public Task<TestResponse> SendAsync(string path, CancellationToken cancellationToken = default) => SendAsync(path, null, cancellationToken);
+
+    /// <summary>以某个身份把一个请求送进 Shell 中间件；宿主里有 <see cref="IHttpContextAccessor"/> 时同时设好它。</summary>
+    /// <param name="path">路径，可带查询串。</param>
+    /// <param name="user">请求身份；<see langword="null"/> 为匿名。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>状态码与响应正文。</returns>
+    public async Task<TestResponse> SendAsync(string path, System.Security.Claims.ClaimsPrincipal? user, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var context = new DefaultHttpContext { RequestServices = _host, RequestAborted = cancellationToken };
+        if (user is not null)
+        {
+            context.User = user;
+        }
+
+        var accessor = _host.GetService<IHttpContextAccessor>();
+        accessor?.HttpContext = context;
+
         context.Request.Method = "GET";
         var question = path.IndexOf('?', StringComparison.Ordinal);
         context.Request.Path = question < 0 ? path : path[..question];
@@ -156,7 +171,15 @@ public sealed class TestSite : IAsyncDisposable
             http.Response.StatusCode = StatusCodes.Status404NotFound;
             return Task.CompletedTask;
         }, ShellHost);
-        await middleware.InvokeAsync(context);
+        try
+        {
+            await middleware.InvokeAsync(context);
+        }
+        finally
+        {
+            accessor?.HttpContext = null;
+        }
+
         return new TestResponse(context.Response.StatusCode, System.Text.Encoding.UTF8.GetString(body.ToArray()), context.Response.Headers);
     }
 

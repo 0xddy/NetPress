@@ -162,6 +162,7 @@ public sealed record ContentQuery
             RouteKind.Singular => query with { Slug = route.Slug, PageSize = 1 },
             RouteKind.FrontPage or RouteKind.Archive => query,
             RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => query with { TermFilters = [new TermFilter(taxonomy, [term], [])] },
+            RouteKind.AuthorArchive => query,   // 作者 ID 由前端控制器按 slug 查到后填入
             RouteKind.Search => query with { Search = route.Search },
             _ => query with { Ids = [-1], PageSize = 1 },
         };

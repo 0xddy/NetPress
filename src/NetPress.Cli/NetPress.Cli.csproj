@@ -21,6 +21,7 @@
     <ProjectReference Include="../NetPress.Routing/NetPress.Routing.csproj" />
     <ProjectReference Include="../NetPress.Theming/NetPress.Theming.csproj" />
     <ProjectReference Include="../NetPress.Blocks/NetPress.Blocks.csproj" />
+    <ProjectReference Include="../NetPress.Identity/NetPress.Identity.csproj" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 

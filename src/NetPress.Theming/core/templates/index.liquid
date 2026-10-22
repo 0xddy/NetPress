@@ -1,6 +1,7 @@
 {% layout 'base' %}
 {% if request.is_search %}<h1>{{ '搜索' | t }}：{{ request.search }}</h1>{% endif %}
 {% if request.term %}<h1>{{ request.term.name }}</h1>{% if request.term.description %}<p class="term-description">{{ request.term.description }}</p>{% endif %}{% endif %}
+{% if request.author %}<h1>{{ request.author.display_name }}</h1>{% if request.author.bio %}<p class="author-bio">{{ request.author.bio }}</p>{% endif %}{% endif %}
 {% for item in contents %}
   <article class="entry-summary">
     <h2><a href="{{ item.url }}">{{ item.title }}</a></h2>

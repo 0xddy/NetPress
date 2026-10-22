@@ -19,9 +19,11 @@ public sealed class CliTests : IDisposable
     [Fact]
     public async Task 安装创建内容启停插件切换主题()
     {
-        var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题");
+        var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题", "--admin-user", "admin", "--admin-email", "admin@cli.test", "--admin-password", "admin-pass-1");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 4 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 5 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
+        Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
         Assert.Contains("站点描述版本 1：主题 aurora，插件 netpress.comments", install.Output, StringComparison.Ordinal);
 
@@ -107,8 +109,23 @@ public sealed class CliTests : IDisposable
         Assert.Contains("已切换到主题 starter；描述版本 4", use.Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("theme", "use", "nope")).ExitCode);
 
-        var user = await RunAsync("user", "create");
-        Assert.Equal(2, user.ExitCode);
+        var user = await RunAsync("user", "create", "--name", "bob", "--email", "bob@cli.test", "--password", "bob-pass-12", "--display-name", "鲍勃", "--role", "author");
+        Assert.Equal(0, user.ExitCode);
+        Assert.Contains("已创建用户 #2「鲍勃」（bob，bob@cli.test），角色 author，作者页 /author/%E9%B2%8D%E5%8B%83", user.Output, StringComparison.Ordinal);
+        var weak = await RunAsync("user", "create", "--name", "carol", "--email", "carol@cli.test", "--password", "short");
+        Assert.Equal(1, weak.ExitCode);
+        Assert.Contains("创建被拒绝", weak.Error, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("user", "create", "--name", "bob", "--email", "bob2@cli.test", "--password", "bob-pass-12")).ExitCode);
+        var roles = await RunAsync("user", "roles", "bob", "editor", "author");
+        Assert.Equal(0, roles.ExitCode);
+        Assert.Contains("用户 bob 的角色：author, editor", roles.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("user", "roles", "nobody", "editor")).ExitCode);
+        var userList = await RunAsync("user", "list");
+        Assert.Equal(0, userList.ExitCode);
+        Assert.Contains("用户 2 个", userList.Output, StringComparison.Ordinal);
+        Assert.Contains("  #1 admin (admin, admin@cli.test) 角色 administrator", userList.Output, StringComparison.Ordinal);
+        Assert.Contains("  #2 鲍勃 (bob, bob@cli.test) 角色 author, editor", userList.Output, StringComparison.Ordinal);
+        Assert.Contains("用户 1 个", (await RunAsync("user", "list", "--role", "administrator")).Output, StringComparison.Ordinal);
 
         // 库里的状态与命令输出一致
         await using var services = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), ConnectionString).BuildServiceProvider();
@@ -119,6 +136,8 @@ public sealed class CliTests : IDisposable
         Assert.Equal("starter", descriptor.Theme);
         Assert.Equal(3, await db.Contents.CountAsync(Ct));
         Assert.Equal(2, await db.Terms.CountAsync(Ct));
+        Assert.Equal(2, await db.Users.CountAsync(Ct));
+        Assert.Equal(5, await db.Roles.CountAsync(Ct));
         Assert.Equal("命令行站", (await db.Sites.SingleAsync(Ct)).Name);
     }
 
