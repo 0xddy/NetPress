@@ -8,8 +8,8 @@ public sealed class SqliteTests : IAsyncDisposable
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"netpress-test-{Guid.NewGuid():N}.db");
 
     [Fact]
-    public Task 能连接并初始化() =>
-        DatabaseAssertions.能连接并初始化(new SqliteDatabaseProvider(), $"Data Source={_path}", TestContext.Current.CancellationToken);
+    public Task 迁移后能读写设置与站点描述() =>
+        DatabaseAssertions.迁移后能读写设置与站点描述(new SqliteDatabaseProvider(), $"Data Source={_path}", TestContext.Current.CancellationToken);
 
     [Fact]
     public void 能力描述()

@@ -23,7 +23,7 @@
   <tr><td>ADR-004</td><td>插件 = nupkg + <code>plugin.json</code>，每个插件独立 <code>AssemblyLoadContext</code>，共享程序集白名单</td><td>私有依赖隔离；复用 NuGet 的版本与分发</td><td><a href="../design/15-plugins.html">15</a></td></tr>
   <tr><td>ADR-005</td><td>核心功能以内置模块实现，只能使用公开 SDK</td><td>保证 SDK 的能力上限等于核心</td><td><a href="../design/10-principles.html">10</a></td></tr>
   <tr><td>ADR-006</td><td>前台模板用 Liquid（Fluid）；主题程序集只能做呈现相关注册</td><td>沙箱、可在线编辑；杜绝主题绑架功能</td><td><a href="../design/16-themes.html">16</a></td></tr>
-  <tr><td>ADR-007</td><td>EF Core 10；PostgreSQL 为主、SQLite 为辅；字段存 JSON + 可查询字段索引表；所有表预留 <code>site_id</code></td><td>兼顾易部署与可扩展；避免 EAV 性能墙</td><td><a href="../design/17-content-data.html">17</a></td></tr>
+  <tr><td>ADR-007</td><td>EF Core 10；PostgreSQL 为主、SQLite 为辅；字段存 JSON + 可查询字段索引表</td><td>兼顾易部署与可扩展；避免 EAV 性能墙</td><td><a href="../design/17-content-data.html">17</a></td></tr>
   <tr><td>ADR-008</td><td>区块内容存 JSON 树，全部服务端渲染</td><td>改标记即全站生效；可查询；无校验失败问题</td><td><a href="../design/18-blocks-editor.html">18</a></td></tr>
   <tr><td>ADR-009</td><td>后台用 Blazor（静态 SSR + 交互式服务端），声明式界面优先</td><td>插件携带后台组件；大多数插件零 UI 代码</td><td><a href="../design/19-admin-api.html">19</a></td></tr>
   <tr><td>ADR-010</td><td>自研数据库任务队列（租约、重试、Cron），接口可替换</td><td>插件归属、Shell 生命周期、SQLite 单机可用</td><td><a href="../design/20-crosscutting.html">20</a></td></tr>
@@ -56,8 +56,8 @@
   <tr><td>v1 支持</td><td>覆盖国内虚拟主机、宝塔等面板环境的常见配置；测试和维护成本增加约三分之一</td></tr>
 </table></div>
 
-<h3 data-toc="1">D5 · 多站点做到什么程度（你定）</h3>
-<p>建议：v1 单站点，但数据表、站点解析中间件、Shell 管理器按多站点设计（已含在 ADR-002、ADR-007）；多站点功能在阶段 9 之后按需求开放。若你的目标场景是“一个实例托管很多站点”（SaaS），应提前到阶段 6 之后。</p>
+<h3 data-toc="1">D5 · 多站点做到什么程度（已关闭）</h3>
+<p>结论（2026-10-22）：<strong>单站点</strong>。不做多租户，不做站群，不预留 <code>site_id</code> 与站点解析中间件；需要多个站就部署多个实例。保留的只有「一个站点多个域名」：<code>site.url</code> 默认固定为主域名，部署配置 <code>NetPress:Site:UrlFromRequest</code> 打开后随请求（见 <a href="../design/20-crosscutting.html">20</a>）。理由：多租户要求每张表带站点维度并处处过滤，漏一处就是跨站泄露，而单站运行时测不出来，缓存、任务、插件静态状态也都要带站点上下文；站群（域名绑定频道，或按表前缀分表）需求少、实现面大，弊大于利。</p>
 
 <h3 data-toc="1">D6 · 插件自建表的迁移写法（原型定 · 已关闭）</h3>
 <div class="tbl-wrap"><table>
@@ -82,7 +82,6 @@
   <tr><td>企业官网</td><td>内容多语言、表单、审批工作流、站点编辑器</td></tr>
   <tr><td>内容平台 / 社区</td><td>会员、多作者工作流、搜索、性能与横向扩展</td></tr>
   <tr><td>无头 CMS</td><td>API 完整度、预览、Webhook、GraphQL</td></tr>
-  <tr><td>SaaS（一实例多站点）</td><td>多站点、配额、计费钩子</td></tr>
 </table></div>
 
 <h3 data-toc="1">D10 · 中文搜索的默认方案（建议即可）</h3>

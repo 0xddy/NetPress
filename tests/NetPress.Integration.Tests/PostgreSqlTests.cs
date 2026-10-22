@@ -19,14 +19,14 @@ public sealed class PostgreSqlTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task 能连接并初始化()
+    public async Task 迁移后能读写设置与站点描述()
     {
         if (_container is null)
         {
             Assert.Skip("Docker 不可用，跳过 PostgreSQL 集成测试。");
         }
 
-        await DatabaseAssertions.能连接并初始化(new PostgreSqlDatabaseProvider(), _container.GetConnectionString(), TestContext.Current.CancellationToken);
+        await DatabaseAssertions.迁移后能读写设置与站点描述(new PostgreSqlDatabaseProvider(), _container.GetConnectionString(), TestContext.Current.CancellationToken);
     }
 
     [Fact]

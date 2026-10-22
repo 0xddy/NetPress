@@ -52,6 +52,9 @@
   <Folder Name="/samples/">
     <Project Path="samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/NetPress.Benchmarks/NetPress.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NetPress.Architecture.Tests/NetPress.Architecture.Tests.csproj" />
     <Project Path="tests/NetPress.Kernel.Tests/NetPress.Kernel.Tests.csproj" />

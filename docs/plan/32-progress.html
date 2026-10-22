@@ -14,6 +14,55 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-22 · 阶段 2 第 1 周：钩子表与核心 DbContext</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 2 第 1 周的计划：钩子表（四种钩子、带键、ID 与移除、优先级与 before / after、冻结、异常策略、熔断计数）、BenchmarkDotNet 基准、核心 DbContext 与 PostgreSQL / SQLite 两套初始迁移。没有碰任何界面。</p>
+
+<h3>验收对照（阶段 2 的两条已可验证）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>验收标准</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>钩子基准达到 14 的目标（无处理器 &lt; 2 ns，无分配）</td><td>通过</td><td><code>benchmarks/NetPress.Benchmarks</code>（BenchmarkDotNet 0.15.8，进程内工具链）：无处理器 0.95 ns、5 个同步 Filter 12.6 ns、冻结后新键退化 8.0 ns，均零分配；无处理器的事件 2.3 ns；一个空事件处理器 48 ns / 136 B（<code>HookContext</code> 与状态机，异步钩子不在热点路径）</td></tr>
+  <tr><td>同一组集成测试在 PostgreSQL 和 SQLite 上都通过</td><td>通过</td><td><code>DatabaseAssertions.迁移后能读写设置与站点描述</code>：跑迁移 → 写站点 / 设置 / 站点描述 → 读回（jsonb 与 TEXT 都按 JSON 比较）→ 修改后版本号 +1 → 两个上下文改同一行后保存者得到 <code>DbUpdateConcurrencyException</code> → 删站点级联；SQLite 临时文件与 PostgreSQL（Testcontainers）各跑一遍</td></tr>
+  <tr><td>全部测试、零警告构建、格式检查</td><td>通过</td><td>86 个测试（内核 47、架构 35、集成 4）；<code>dotnet build -c Release</code> 0 警告；<code>dotnet format --verify-no-changes</code> 通过</td></tr>
+</table></div>
+
+<h3>钩子表（src/NetPress.Kernel/Hooks）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部件</th><th>做法</th></tr>
+  <tr><td><code>HookTableBuilder</code> / <code>PluginHookRegistrar</code></td><td>每个插件一个 <code>IHookRegistrar</code>（<code>ForPlugin</code> 的调用顺序就是插件加载顺序）；ID 自动加插件前缀，没给 ID 的生成 <code>{插件}.{钩子}#{n}</code>（含 <code>#</code>，别人无法引用）；ID 在全局唯一，重复即 <code>HookBuildException</code>（带插件 ID）；处理器类 <code>On&lt;TArgs, THandler&gt;</code> 用 <code>ActivatorUtilities</code> 从请求作用域解析；<code>Remove</code> 在冻结时统一生效，目标不存在只告警，被移除的登记保留在诊断信息里并记下「被谁移除」</td></tr>
+  <tr><td>排序（<code>HookOrdering</code>）</td><td>带优先队列的拓扑排序：before / after 是边，(优先级, 插件顺序, 注册顺序) 是出队键。结果完全确定；显式约束胜过数字优先级（<code>after</code> 一个优先级 10 的处理器，自己优先级 5 也排在它后面）；成环时构建失败并列出环上的 ID；约束指向不存在的处理器只告警</td></tr>
+  <tr><td>冻结后的表（<code>HookTable</code>）</td><td>槽位数组按 <code>HookKey.Ordinal</code>（SDK 新增：进程内递增序号）直接索引，不查字典、不在静态钩子对象上缓存（重建 Shell 时新旧两张表并存，静态对象不能带 Shell 状态）；带键槽位在冻结时预先合并「整体订阅者 ∪ 键订阅者」；冻结后才出现的键（序号超出数组或槽位为空）退化为整体订阅者</td></tr>
+  <tr><td>调度（<code>HookDispatcher</code> 实现 <code>IHooks</code>）</td><td>请求 / 任务作用域一份，持有作用域服务与 Shell 描述；同步 Filter 直接转发不分配；异步钩子只在有处理器时才创建 <code>HookContext</code>；每个处理器之间检查取消</td></tr>
+  <tr><td>故障隔离</td><td><code>HookOptions.ExceptionPolicy</code>：Isolate（默认）记错误、计熔断、继续——Filter 丢弃该处理器的结果，接管视为未处理；Throw（开发）直接抛。<code>OperationCanceledException</code> 一律传播且不计故障。<code>PluginFaultTracker</code>：时间窗内错误数达到阈值触发 <code>Faulted</code> 事件（只触发一次，<code>Reset</code> 后恢复），阶段 5 用它做自动暂停</td></tr>
+  <tr><td>递归保护</td><td>同步路径用线程静态深度计数；异步路径用 <code>AsyncLocal</code>（修改只向被调用方流动，处理器返回后自动恢复，不用递减）。超过 <code>MaxDepth</code>（默认 32）抛 <code>HookRecursionException</code></td></tr>
+  <tr><td>统计</td><td><code>CollectStatistics</code> 默认关：热点路径没有计时与计数；打开后每个处理器记调用次数、错误数、累计耗时，诊断页与开发工具栏用</td></tr>
+</table></div>
+
+<h3>核心 DbContext 与迁移（src/NetPress.Data*）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>做法</th></tr>
+  <tr><td>第 1 周的表</td><td><code>sites</code>（站点设置，单行：id、uid（UUID v7）、name、description、primary_url、locale、time_zone）、<code>settings</code>（key 主键，value JSON，owner 插件 ID）、<code>shell_descriptors</code>（单行，version，plugins JSON，theme）。内容相关的表第 3 周加</td></tr>
+  <tr><td>约定（<code>ModelConventions</code>）</td><td>表名显式、列 / 键 / 索引 snake_case；JSON 列按提供者选 <code>jsonb</code> 或 <code>TEXT</code>（看 <code>Database.ProviderName</code>）；时间用 <code>DateTime</code> 而不是 <code>DateTimeOffset</code>（SQLite 对 <code>DateTimeOffset</code> 的比较与排序不翻译），PostgreSQL 是 <code>timestamptz</code>，SQLite 读回来的 Kind 由值转换器统一标成 UTC</td></tr>
+  <tr><td>时间戳与并发</td><td><code>ITimestamped</code> / <code>IVersioned</code>：<code>SaveChanges</code> 用注入的 <code>TimeProvider</code> 填 created_at / updated_at，修改时把读到的版本号作为原值、写入 +1——两种数据库同一做法，不依赖 xmin / rowversion</td></tr>
+  <tr><td>迁移怎么生成</td><td><code>eng/add-migration.ps1 -Name X</code>：以宿主为启动项目、用 <code>--Database:Provider</code> 切换提供者，向 <code>NetPress.Data.PostgreSql</code> 与 <code>NetPress.Data.Sqlite</code> 各生成一份，并把 dotnet ef 写出的 BOM + CRLF 规范化成仓库的 LF。宿主加了 <code>Microsoft.EntityFrameworkCore.Design</code>（PrivateAssets）。<code>.editorconfig</code> 把 <code>**/Migrations/*.cs</code> 标为生成代码：迁移文件没有 auto-generated 头，否则 IDE0005 / IDE0161 / CA1861 会让构建失败</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>14 的「每个钩子对象在冻结时缓存自己槽位的数组引用」</td><td>改为按序号索引的槽位数组。钩子是进程级静态对象，重建 Shell 时新旧两张表并存，把数组缓存在钩子对象上会串 Shell；按序号索引同样不查字典，实测 0.95 ns</td></tr>
+  <tr><td>约束与优先级的关系</td><td>14 写的是「同优先级内满足 before / after」；实现成约束跨优先级也生效（显式约束胜过数字），更符合「必须在 SEO 插件之后」的本意，文档下次更新时改过来</td></tr>
+  <tr><td>多站点定稿</td><td>单站点：不做多租户与站群，不预留 site_id（理由记在 31 D5）。SDK 去掉 <code>ShellDescriptor.SiteId</code>；<code>settings</code> 主键改为 key，<code>shell_descriptors</code> 单行；迁移删掉重生成；13、17、20、30、31 以及 10、11、19、index 的相关措辞同步删减</td></tr>
+  <tr><td>CI 的 TRX 报告</td><td>xunit v3 跑在 Microsoft.Testing.Platform 上时，<code>--report-trx</code> 由 <code>Microsoft.Testing.Extensions.TrxReport</code> 提供；阶段 1 没加这个包，CI 的 <code>dotnet test --report-trx</code> 会以退出码 5（命令行无效）失败。已加 2.5.1（与 MTP 同版本），本地按 CI 命令验证通过</td></tr>
+  <tr><td>SDK 变化</td><td><code>HookKey</code> 新增 <code>Ordinal</code>；用 <code>[SuppressMessage("NetPress", "NP0002")]</code> 放行序号计数器——SDK 自己也跑插件分析器</td></tr>
+  <tr><td>基准项目的位置</td><td><code>benchmarks/NetPress.Benchmarks</code>（不在 tests/ 下，否则会被当成测试项目）；进程内工具链，不生成临时项目，不受 MinVer 与禁用 API 分析器影响。<code>dotnet run -c Release --project benchmarks/NetPress.Benchmarks -- --filter '*Hook*'</code></td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ol>
+  <li>阶段 2 第 2 周：Shell——站点描述、依赖解析与排序、DI 组装与服务替换冲突检查、注册表冻结、原子切换（按 S2 的原子计数写法）、旧 Shell 回收、安全模式；插件清单解析与开发目录加载（按 S1 的白名单）；</li>
+  <li>涉及管理后台界面的工作在后台 UI 设计方案定稿前不动。</li>
+</ol>
+
 <h2>2026-10-22 · 阶段 0 原型 S1–S3 完成</h2>
 <p>三个纯技术原型都通过了 <a href="30-roadmap.html">30</a> 里的标准。原型代码不进主仓库，放在 <code>G:\Development\Project\NetPress-prototypes\</code>（S1-PluginLoading、S2-ShellSwitch、S3-LiquidRender），每个目录一份 <code>RESULT.md</code>：环境、数据表、建议、复现命令。本机环境：AMD Ryzen 9 7950X3D（16 核 32 线程）、Windows 11、.NET SDK 10.0.402 / 运行时 10.0.13。三个原型在同一台机器上并行做，S2 的延迟与 S3 的多线程数字偏保守。S4 编辑器、S5 后台组件库涉及产品判断，待定时间。</p>
 
@@ -82,7 +131,7 @@
   <tr><td>15 · 白名单与泄漏清单</td><td>白名单补 EF 提供者与原生绑定、<code>Microsoft.CSharp</code>、<code>Microsoft.Win32.*</code>；「卸载程序集与重启」一节的泄漏点改为上面的实测清单，新增 <code>TypeDescriptor</code>（Newtonsoft 普通 POCO 会碰）与「与 Default 相等的 <code>JsonSerializerOptions</code> 共享缓存」两条；卸载判定改为切换后 ≥ 15 s 再查 <code>WeakReference</code></td></tr>
   <tr><td>SDK 规则（阶段 2、5 实现）</td><td><code>AddPluginDbContext&lt;T&gt;()</code> 内部用 Shell 容器做 EF 内部服务容器；Shell 持有带自己 <code>TypeInfoResolver</code> 的 <code>JsonSerializerOptions</code>，插件模板默认开 STJ 源生成；核心校验插件类型（如 <code>[SiteSettings]</code>）不走 <code>Validator</code>；<code>OnDeactivatingAsync</code> 后内核不再调用插件，文档要求在此停 Timer / 线程 / 订阅；BannedSymbols 对内核代码加 <code>TypeDescriptor.*</code>、<code>Validator.*</code>、<code>JsonSerializerOptions.Default</code>；诊断页记录每个插件的卸载结果与泄漏的旧上下文数</td></tr>
   <tr><td>16 · Fluid 细节</td><td><code>layout</code> / <code>renderbody</code> / <code>section</code> 来自 <code>Fluid.ViewEngine</code>（Directory.Packages.props 要加 2.40.0）；<code>{% render %}</code> 只看到全局变量与显式参数，看不到调用方 <code>assign</code>；片段查找走 <code>TemplateOptions.FileProvider</code> 且每次渲染都 <code>GetFileInfo</code>，层叠文件提供者自己缓存查找与内容快照、按层版本失效、关掉 <code>TrackFileChanges</code>；编码器 <code>HtmlEncoder.Create(UnicodeRanges.All)</code>（<code>+</code> 固定编成 <code>&amp;#x2B;</code>）；没有 HtmlString 类型，可信 HTML 是 <code>StringValue(encode: false)</code>，用值转换器把核心 <code>Html</code> 类型转过去；沙箱：未注册对象本身会按 <code>ToString()</code> 输出（record 会打印全部成员）、<code>AllowModelMembers</code> 默认 true——视图模型只暴露视图类型 / 基元 / 字典 / 列表并用架构测试锁住，不用 Model，兜底转换器把未放行类型变 nil；<code>MaxSteps</code> / <code>MaxRecursion</code> 超限抛 <code>InvalidOperationException</code>，前端控制器按模板错误处理。通过标准改成工程基线：文章页 &lt; 50 µs、&lt; 100 KB 分配</td></tr>
-  <tr><td>多域名与 <code>site.url</code></td><td>同一站点绑定多个域名时，模板只暴露一个 <code>site.url</code>：有请求时取请求的协议 + 主机名（经转发头处理，不校验、不白名单），无请求时（邮件、任务、命令行）取「主域名」设置；不提供第二个 URL 变量（canonical 之类），避免主题里混用域名。主域名只在核心里用：<code>{% head %}</code> 的 canonical / og:url、站点地图、Feed。反向代理由 nginx 负责，容器里只需 <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code>；输出缓存键含主机名是正确性需要（两个域名渲染出的链接不同）。域名 → 站点映射等 D5 多站点时再加。已写入 16「模板能看到什么」、20 的缓存 / 多站点 / 部署三处</td></tr>
+  <tr><td>多域名与 <code>site.url</code></td><td>模板只暴露一个 <code>site.url</code>，默认固定为「主域名」设置（像 WordPress 的 home 选项）；部署配置打开 <code>NetPress:Site:UrlFromRequest</code> 后才随请求：有请求时取请求的协议 + 主机名（经转发头处理，不校验、不白名单），无请求时（邮件、任务、命令行）仍取主域名（像在 <code>wp-config.php</code> 里用 <code>HTTP_HOST</code> 改写 <code>WP_HOME</code>）。不提供第二个 URL 变量（canonical 之类），避免主题里混用域名。主域名只在核心里用：<code>{% head %}</code> 的 canonical / og:url、站点地图、Feed。反向代理由 nginx 负责，容器里只需 <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code>；开关打开时输出缓存键要含主机名（两个域名渲染出的链接不同），默认不含。10-22 修正：最初写成默认随请求，用户更正为默认主域名、随请求需显式打开。已写入 16「模板能看到什么」、20 的缓存 / 多站点 / 部署三处</td></tr>
   <tr><td>插件后台页面与“大主题”</td><td>插件后台界面分三档：声明式（设置、列表、字段面板）、Razor 组件页（S1 验证了路由）、JS 应用页（React / Vue，新增进 19：<code>AdminPage.Module</code>、挂载点与 <code>mount(el, ctx)</code> 约定、关闭增强导航、import map 共享依赖）。7B2、子比这类“大主题”在 NetPress 里是“插件套件 + 主题”，不是主题（ADR-006 刻意如此）；为此补进设计文档四点：账户页面的核心兜底模板与 <code>account-{action}</code> 候选（16、19）、<code>{% form %}</code> / <code>{% csrf %}</code> 防伪标签（16）、theme.json 选项的 <code>select</code> / <code>list</code> / <code>html</code> 类型与 <code>group</code> 分组（16）、<code>requires.plugins</code> 与套件分发（16、15）</td></tr>
   <tr><td>工具</td><td>压测用 bombardier（<code>go install github.com/codesenberg/bombardier@latest</code>，<code>-p r -o json</code> 输出 JSON）；基准用 BenchmarkDotNet 0.15.8</td></tr>
 </table></div>

@@ -6,12 +6,16 @@ namespace NetPress.Hooks;
 /// </summary>
 public abstract class HookKey
 {
+    [SuppressMessage("NetPress", "NP0002:插件里有可变静态状态", Justification = "进程内序号分配器，只有一个整数，不持有任何对象")]
+    private static int _nextOrdinal = -1;
+
     private protected HookKey(string name, HookKey? parent, string? key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         Name = name;
         Parent = parent;
         Key = key;
+        Ordinal = Interlocked.Increment(ref _nextOrdinal);
     }
 
     /// <summary>字符串名，按领域用点分隔，如 <c>content.saved</c>。</summary>
@@ -22,6 +26,12 @@ public abstract class HookKey
 
     /// <summary>带键槽位的键（如内容类型 <c>post</c>）；整体钩子为 <see langword="null"/>。</summary>
     public string? Key { get; }
+
+    /// <summary>
+    /// 进程内唯一的序号，按创建顺序递增。调度器用它直接索引冻结后的钩子表，运行期不查字典；
+    /// 插件代码不需要用。
+    /// </summary>
+    public int Ordinal { get; }
 
     /// <summary>是否带键槽位。</summary>
     public bool IsKeyed => Key is not null;

@@ -20,12 +20,12 @@
   <div class="ly hl"><div class="n">站点运行时（Shell）</div><div class="d">站点级、可替换：DI 容器、冻结的钩子表、全部注册表（内容类型、区块、路由、菜单……）、自己的请求管线、当前主题、设置快照。插件或主题程序集变化时重建。</div></div>
   <div class="ly"><div class="n">请求作用域</div><div class="d">请求级：当前用户、主查询结果、模板上下文、资源队列。从所属 Shell 的容器里创建。</div></div>
 </div>
-<p>这个模式借自 Orchard Core 的租户外壳。多站点时，每个站点各有一个 Shell，互不影响（见 <a href="20-crosscutting.html">20</a>）。</p>
+<p>这个模式借自 Orchard Core 的租户外壳，但 NetPress 只有一个站点、一个 Shell：Shell 解决的是「插件启停不重启进程」，不承担多站点或多租户（见 <a href="../plan/31-decisions.html">31</a> D5）。</p>
 
 <h2>Shell 里有什么</h2>
 <pre data-title="ShellContext（示意）"><code class="cs">public sealed class ShellContext : IAsyncDisposable
 {
-    public required ShellDescriptor Descriptor { get; init; }   // 站点 ID、启用的插件及版本、当前主题、描述版本号
+    public required ShellDescriptor Descriptor { get; init; }   // 启用的插件及版本、当前主题、描述版本号
     public required IServiceProvider Services { get; init; }    // 本 Shell 的 DI 容器
     public required HookTable Hooks { get; init; }              // 冻结后的钩子表
     public required RegistrySet Registries { get; init; }       // 冻结后的各注册表
@@ -171,7 +171,6 @@ public interface IShellBuilder
 <h2>请求管线</h2>
 <div class="vflow">
   <div class="st"><b>宿主中间件</b>：转发头、HSTS、静态资源（核心 <code>/_np/</code>、插件 <code>/_plugins/{id}/{ver}/</code>、主题 <code>/_themes/{id}/{ver}/</code>、上传文件）</div>
-  <div class="st"><b>站点解析</b>：按域名 / 路径前缀找到 Shell（v1 只有一个站点）</div>
   <div class="st hl"><b>Shell 中间件</b>：取当前 Shell、请求计数 +1、从 Shell 容器创建请求作用域并设为 <code>HttpContext.RequestServices</code>，然后把请求交给该 Shell 的管线</div>
   <div class="st"><b>Shell 管线</b>（每个 Shell 构建一次）：认证 → 授权 → 防伪 → 速率限制 → 输出缓存 → 插件中间件（按声明的顺序）→ 端点</div>
   <div class="st"><b>端点</b>：<code>/api/**</code>（核心与插件 API）、<code>/admin/**</code>（Blazor 后台）、插件自定义端点，最后是兜底的 <code>/{**path}</code> 前端控制器</div>

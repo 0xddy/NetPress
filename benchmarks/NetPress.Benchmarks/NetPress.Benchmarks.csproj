@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>NetPress.Benchmarks</RootNamespace>
+    <Description>BenchmarkDotNet 基准：钩子调度（阶段 2 第 1 周）、模板渲染（第 4 周起）。每晚跑，与基线比较。</Description>
+    <!-- BenchmarkDotNet 要求基准类公开、基准方法为实例方法；基准方法名按惯例用下划线分段 -->
+    <NoWarn>$(NoWarn);CA1515;CA1822;CA1707</NoWarn>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
+  </ItemGroup>
+
+</Project>

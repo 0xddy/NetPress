@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- Microsoft.Testing.Platform 的 TRX 报告扩展：没有它，dotnet test 的 report-trx 参数会报「命令行无效」（退出码 5） -->
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
   </ItemGroup>
 
   <ItemGroup>

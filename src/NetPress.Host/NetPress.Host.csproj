@@ -25,6 +25,10 @@
     <ProjectReference Include="../NetPress.Admin/NetPress.Admin.csproj" />
   </ItemGroup>
 
+  <ItemGroup Label="设计时工具：dotnet ef 以宿主为启动项目生成两套迁移">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
   <ItemGroup Label="编译期引用的内置模块">
     <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />

@@ -26,7 +26,7 @@
   <tr><td>区块编辑器</td><td>TypeScript + React + Vite</td><td>富文本编辑生态在 JS 侧 <span class="tag change">编辑内核待定</span></td></tr>
   <tr><td>插件加载</td><td><code>AssemblyLoadContext</code> + nupkg 包格式 + NuGet 客户端库</td><td>私有依赖隔离；复用 NuGet 的打包、版本、源协议</td></tr>
   <tr><td>缓存</td><td>HybridCache（L1 内存 + 可选 L2 Redis）+ 输出缓存</td><td>官方、两级、标签失效</td></tr>
-  <tr><td>后台任务</td><td>自研数据库任务队列 + <code>BackgroundService</code></td><td>需要插件作用域、多租户感知、SQLite 单机可用</td></tr>
+  <tr><td>后台任务</td><td>自研数据库任务队列 + <code>BackgroundService</code></td><td>需要插件作用域、SQLite 单机可用</td></tr>
   <tr><td>图像</td><td>NetVips</td><td>快、省内存、许可友好</td></tr>
   <tr><td>HTML 处理</td><td>AngleSharp + HtmlSanitizer；Markdig</td><td>解析、清洗、Markdown</td></tr>
   <tr><td>搜索</td><td>数据库全文检索（内置）+ 搜索提供者接口</td><td>中文分词另议，见下</td></tr>

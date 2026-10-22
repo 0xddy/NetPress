@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace NetPress.Data;
 
@@ -16,6 +17,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(provider);
         services.AddSingleton(provider.Features);
         services.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));

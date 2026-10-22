@@ -18,7 +18,7 @@ public sealed partial class HelloHooksPlugin : Plugin
         shell.Hooks.On(ShellHooks.Ready, static (e, ctx) =>
         {
             var logger = ctx.Services.GetRequiredService<ILogger<HelloHooksPlugin>>();
-            Log.Ready(logger, e.Descriptor.SiteId, e.Descriptor.Version);
+            Log.Ready(logger, e.Descriptor.Version);
             return ValueTask.CompletedTask;
         }, id: "log-ready");
     }
@@ -26,7 +26,7 @@ public sealed partial class HelloHooksPlugin : Plugin
     /// <summary>日志用 LoggerMessage 源生成，不在热点路径装箱参数。</summary>
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "HelloHooks 已就绪，站点 {SiteId}，描述版本 {Version}")]
-        public static partial void Ready(ILogger logger, long siteId, long version);
+        [LoggerMessage(Level = LogLevel.Information, Message = "HelloHooks 已就绪，描述版本 {Version}")]
+        public static partial void Ready(ILogger logger, long version);
     }
 }

@@ -19,7 +19,6 @@ public sealed class ShellDescriptorTests
     {
         var descriptor = new ShellDescriptor
         {
-            SiteId = 1,
             Version = 7,
             Plugins = [new("netpress.posts", SemanticVersion.Parse("0.1.0"))],
             Theme = "aurora",

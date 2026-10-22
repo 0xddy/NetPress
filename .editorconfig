@@ -177,3 +177,8 @@ dotnet_diagnostic.CA2007.severity = none
 dotnet_diagnostic.CA1303.severity = none
 # CA1716：不关心与 VB 关键字的冲突
 dotnet_diagnostic.CA1716.severity = none
+
+# EF Core 迁移（dotnet ef migrations add 生成）是生成的代码：不做风格与分析器检查，与 Designer / 快照文件一致
+[**/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

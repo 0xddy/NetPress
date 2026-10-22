@@ -22,7 +22,7 @@ public sealed partial class SamplePlugin : Plugin
         shell.Hooks.On(ShellHooks.Ready, static (e, ctx) =>
         {
             var logger = ctx.Services.GetRequiredService<ILogger<SamplePlugin>>();
-            Log.Ready(logger, e.Descriptor.SiteId);
+            Log.Ready(logger, e.Descriptor.Version);
             return ValueTask.CompletedTask;
         }, id: "log-ready");
     }
@@ -30,7 +30,7 @@ public sealed partial class SamplePlugin : Plugin
     /// <summary>日志用 LoggerMessage 源生成：有类型、零分配。</summary>
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Acme.Sample 已就绪（站点 {SiteId}）")]
-        public static partial void Ready(ILogger logger, long siteId);
+        [LoggerMessage(Level = LogLevel.Information, Message = "Acme.Sample 已就绪（描述版本 {Version}）")]
+        public static partial void Ready(ILogger logger, long version);
     }
 }
