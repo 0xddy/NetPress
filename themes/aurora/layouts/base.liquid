@@ -3,11 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{{ 'favicon.svg' | asset_url }}" type="image/svg+xml">
   {% head %}
 </head>
 <body class="{{ request.body_class }}">
+  <a class="skip-link" href="#main">跳到主内容</a>
   {% render 'parts/header' %}
-  <main>{% renderbody %}</main>
+  <main id="main" tabindex="-1">{% renderbody %}</main>
   {% render 'parts/footer' %}
   {% footer %}
 </body>

@@ -786,7 +786,7 @@ public sealed partial class ThemeRuntime : IDisposable
             parser.RegisterEmptyTag("footer", Footer);
             parser.RegisterExpressionTag("asset", Asset);
             parser.RegisterEmptyTag("paginate", Paginate);
-            parser.RegisterExpressionTag("menu", Menu);
+            parser.RegisterExpressionTag("menu", (expression, writer, encoder, context) => Menu(runtime, expression, writer, encoder, context));
             parser.RegisterExpressionTag("region", (expression, writer, encoder, context) => Region(runtime, expression, writer, encoder, context));
             parser.RegisterExpressionTag("blocks", (expression, writer, encoder, context) => BlocksTag(runtime, expression, writer, encoder, context));
             parser.RegisterEmptyTag("csrf", Csrf);
@@ -1264,11 +1264,13 @@ public sealed partial class ThemeRuntime : IDisposable
         }
 
         /// <summary><c>{% menu 'primary' %}</c>：<c>&lt;nav class="np-menu np-menu-primary"&gt;</c> 里嵌套的 <c>&lt;ul class="menu"&gt;</c>；位置上没挂菜单就是空容器。</summary>
-        private static async ValueTask<Completion> Menu(Expression expression, TextWriter writer, TextEncoder encoder, TemplateContext context)
+        private static async ValueTask<Completion> Menu(ThemeRuntime runtime, Expression expression, TextWriter writer, TextEncoder encoder, TemplateContext context)
         {
             var name = (await expression.EvaluateAsync(context)).ToStringValue();
             var encodedName = encoder.Encode(name);
-            await writer.WriteAsync($"<nav class=\"np-menu np-menu-{encodedName}\" data-menu=\"{encodedName}\">");
+            // 无障碍：位置在 theme.json 的 menus 里声明的显示名就是 nav 的 aria-label
+            var label = runtime.CreateThemeView().Menus.TryGetValue(name, out var displayName) && !string.IsNullOrWhiteSpace(displayName) ? $" aria-label=\"{encoder.Encode(displayName)}\"" : "";
+            await writer.WriteAsync($"<nav class=\"np-menu np-menu-{encodedName}\"{label} data-menu=\"{encodedName}\">");
             if (Page(context)?.Menus.TryGetValue(name, out var items) == true && items.Count > 0)
             {
                 WriteMenuItems(writer, encoder, items, "menu");

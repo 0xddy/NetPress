@@ -266,6 +266,8 @@ public sealed class FluidPageRenderer : IPageRenderer
         // 资源排队：插件按页面类型决定排哪些（相当于 wp_enqueue_scripts）；模板里还能 {% asset %}
         var pageAssets = new PageAssets(_assets, _queue);
         await _hooks.DoAsync(AssetHooks.Enqueue, new AssetEnqueueArgs(_queue, request), cancellationToken);
+        var headHtml = await _hooks.ApplyAsync(RenderHooks.Head, Html.Empty, request, cancellationToken);
+        var footerHtml = await _hooks.ApplyAsync(RenderHooks.Footer, Html.Empty, request, cancellationToken);
         var page = new PageContext
         {
             CsrfField = csrfField,
@@ -275,8 +277,8 @@ public sealed class FluidPageRenderer : IPageRenderer
             TokensCss = _theme.TokensCss,
             Assets = pageAssets,
             StylesHref = _theme.StylesHash is { } hash ? ServiceCollectionExtensions.ThemeStylesPipeline.PathFor(hash) : null,
-            HeadHtml = _hooks.Apply(RenderHooks.Head, Html.Empty, request),
-            FooterHtml = _hooks.Apply(RenderHooks.Footer, Html.Empty, request),
+            HeadHtml = headHtml,
+            FooterHtml = footerHtml,
             Pagination = pagination,
             Principal = _currentUser.Principal,
             Authorizer = _authorizer,

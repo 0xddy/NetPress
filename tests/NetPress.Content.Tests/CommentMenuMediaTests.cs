@@ -248,11 +248,11 @@ public sealed class MenuStoreTests
         Assert.False(restored.Vetoed, string.Join("；", restored.Messages));
         Assert.Equal(6, restored.Menu!.Items.Count);
         var home = await site.SendAsync("/", Ct);
-        Assert.Contains("<nav class=\"np-menu np-menu-primary\" data-menu=\"primary\"><ul class=\"menu\"><li class=\"menu-item\"><a href=\"/about\">关于</a></li><li class=\"menu-item has-children\"><span>更多</span><ul class=\"sub-menu\"><li class=\"menu-item\"><a href=\"/category/tech\">技术</a></li><li class=\"menu-item\"><a href=\"/search\">搜索</a></li><li class=\"menu-item\"><a href=\"https://example.com/\">官网</a></li></ul></li></ul></nav>", home.Body, StringComparison.Ordinal);
+        Assert.Contains("<nav class=\"np-menu np-menu-primary\" aria-label=\"主导航\" data-menu=\"primary\"><ul class=\"menu\"><li class=\"menu-item\"><a href=\"/about\">关于</a></li><li class=\"menu-item has-children\"><span>更多</span><ul class=\"sub-menu\"><li class=\"menu-item\"><a href=\"/category/tech\">技术</a></li><li class=\"menu-item\"><a href=\"/search\">搜索</a></li><li class=\"menu-item\"><a href=\"https://example.com/\">官网</a></li></ul></li></ul></nav>", home.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("看不见", home.Body, StringComparison.Ordinal);
         var aboutPage = await site.SendAsync("/about", Ct);
         Assert.Contains("<li class=\"menu-item current\"><a href=\"/about\" aria-current=\"page\">关于</a></li>", aboutPage.Body, StringComparison.Ordinal);
-        Assert.Contains("<nav class=\"np-menu np-menu-footer\" data-menu=\"footer\"></nav>", home.Body + aboutPage.Body, StringComparison.Ordinal);
+        Assert.Contains("<nav class=\"np-menu np-menu-footer\" aria-label=\"页脚链接\" data-menu=\"footer\"></nav>", home.Body + aboutPage.Body, StringComparison.Ordinal);
     }
 }
 

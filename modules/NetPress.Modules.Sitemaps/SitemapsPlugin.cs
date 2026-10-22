@@ -1,11 +1,189 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Hooks;
+using NetPress.Routing;
+using NetPress.Sites;
+
 namespace NetPress.Modules.Sitemaps;
 
-/// <summary>站点地图。阶段 4 实现。</summary>
+/// <summary>
+/// 站点地图与 robots.txt：<c>/sitemap.xml</c> 是索引，列出每种公开内容类型的 <c>/sitemap-{type}.xml</c>（每页 200 条，第 2 页起 <c>/sitemap-{type}-{n}.xml</c>）
+/// 与每个公开分类法的 <c>/sitemap-tax-{taxonomy}.xml</c>；<c>/robots.txt</c> 指向索引。在 <c>Request.Intercept</c> 里接管。
+/// </summary>
 public sealed class SitemapsPlugin : Plugin
 {
     /// <inheritdoc />
     public override void Configure(IShellBuilder shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
+        shell.Hooks.Takeover(RequestHooks.Intercept, static (e, context) => SitemapHandler.TryHandleAsync(e.Request, context), id: "sitemap");
     }
+}
+
+/// <summary>站点地图路径的解析与生成。</summary>
+internal static partial class SitemapHandler
+{
+    /// <summary>每页条数（内容查询的上限）。</summary>
+    public const int PageSize = ContentQuery.MaxPageSize;
+
+    private const string Namespace = "http://www.sitemaps.org/schemas/sitemap/0.9";
+    private const string Declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+    private const int MaxAge = 600;
+
+    /// <summary>路径是站点地图或 robots.txt 就生成并接管。</summary>
+    /// <param name="request">当前请求。</param>
+    /// <param name="context">钩子上下文。</param>
+    /// <returns>接管结果。</returns>
+    public static async ValueTask<Takeover<IResult>> TryHandleAsync(IRequestContext request, HookContext context)
+    {
+        var path = request.Route.Path;
+        var services = context.Services;
+        var cancellationToken = context.CancellationToken;
+        if (path == "/robots.txt")
+        {
+            var site = services.GetRequiredService<ISiteInfo>().Current;
+            var robots = $"User-agent: *\nDisallow: /api/\nDisallow: /account/\n\nSitemap: {site.Url}/sitemap.xml\n";
+            return Takeover.Handled<IResult>(new StaticResult(robots, "text/plain; charset=utf-8", MaxAge));
+        }
+
+        if (path == "/sitemap.xml")
+        {
+            return Takeover.Handled<IResult>(new StaticResult(await IndexAsync(services, cancellationToken), "application/xml; charset=utf-8", MaxAge));
+        }
+
+        if (TaxonomyPattern().Match(path) is { Success: true } taxonomyMatch)
+        {
+            var xml = await TaxonomyAsync(taxonomyMatch.Groups[1].Value, services, cancellationToken);
+            return xml is null ? Takeover.Unhandled<IResult>() : Takeover.Handled<IResult>(new StaticResult(xml, "application/xml; charset=utf-8", MaxAge));
+        }
+
+        if (ContentPattern().Match(path) is { Success: true } contentMatch)
+        {
+            var page = contentMatch.Groups[2].Success ? int.Parse(contentMatch.Groups[2].Value, CultureInfo.InvariantCulture) : 1;
+            var xml = await ContentAsync(contentMatch.Groups[1].Value, page, services, cancellationToken);
+            return xml is null ? Takeover.Unhandled<IResult>() : Takeover.Handled<IResult>(new StaticResult(xml, "application/xml; charset=utf-8", MaxAge));
+        }
+
+        return Takeover.Unhandled<IResult>();
+    }
+
+    private static IEnumerable<ContentTypeDefinition> PublicTypes(IServiceProvider services)
+        => services.GetRequiredService<IContentTypeRegistry>().All.Where(static t => t.IsPublic && t.Permalink is not null);
+
+    private static IEnumerable<TaxonomyDefinition> PublicTaxonomies(IServiceProvider services)
+        => services.GetRequiredService<ITaxonomyRegistry>().All.Where(static t => t.IsPublic && t.Archive is not null);
+
+    private static async Task<string> IndexAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var contents = services.GetRequiredService<IContentStore>();
+        var xml = new StringBuilder(Declaration).Append("<sitemapindex xmlns=\"").Append(Namespace).Append("\">\n");
+        foreach (var type in PublicTypes(services))
+        {
+            var total = (await contents.QueryAsync(ContentQuery.For(type.Name).WithStatus(ContentStatus.Published).Paged(1, 1), cancellationToken)).Total;
+            var pages = Math.Max(1, (total + PageSize - 1) / PageSize);
+            for (var page = 1; page <= pages; page++)
+            {
+                xml.Append("  <sitemap><loc>").Append(Escape(site.Absolute(page == 1 ? $"/sitemap-{type.Name}.xml" : $"/sitemap-{type.Name}-{page}.xml"))).Append("</loc></sitemap>\n");
+            }
+        }
+
+        foreach (var taxonomy in PublicTaxonomies(services))
+        {
+            xml.Append("  <sitemap><loc>").Append(Escape(site.Absolute($"/sitemap-tax-{taxonomy.Name}.xml"))).Append("</loc></sitemap>\n");
+        }
+
+        return xml.Append("</sitemapindex>\n").ToString();
+    }
+
+    private static async Task<string?> ContentAsync(string typeName, int page, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var types = PublicTypes(services).ToList();
+        var type = types.Find(t => t.Name == typeName);
+        if (type is null || page < 1)
+        {
+            return null;
+        }
+
+        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var router = services.GetRequiredService<IPermalinkRouter>();
+        var result = await services.GetRequiredService<IContentStore>().QueryAsync(ContentQuery.For(type.Name).WithStatus(ContentStatus.Published).OrderBy(ContentOrder.UpdatedDescending).Paged(page, PageSize), cancellationToken);
+        if (page > 1 && result.Items.Count == 0)
+        {
+            return null;
+        }
+
+        var xml = new StringBuilder(Declaration).Append("<urlset xmlns=\"").Append(Namespace).Append("\">\n");
+        if (page == 1 && types[0].Name == type.Name)
+        {
+            // 首页跟着第一种公开类型走（WordPress 同样处理）
+            Url(xml, site.Absolute(router.FrontPage()), result.Items.Count > 0 ? result.Items.Max(static c => c.UpdatedAt) : null);
+        }
+
+        foreach (var content in result.Items)
+        {
+            if (router.PermalinkFor(content) is { } permalink)
+            {
+                Url(xml, site.Absolute(permalink), content.UpdatedAt);
+            }
+        }
+
+        return xml.Append("</urlset>\n").ToString();
+    }
+
+    private static async Task<string?> TaxonomyAsync(string taxonomyName, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var taxonomy = PublicTaxonomies(services).FirstOrDefault(t => t.Name == taxonomyName);
+        if (taxonomy is null)
+        {
+            return null;
+        }
+
+        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var router = services.GetRequiredService<IPermalinkRouter>();
+        var terms = services.GetRequiredService<ITermStore>();
+        var xml = new StringBuilder(Declaration).Append("<urlset xmlns=\"").Append(Namespace).Append("\">\n");
+        for (var page = 1; page <= 50; page++)
+        {
+            var result = await terms.QueryAsync(TermQuery.For(taxonomy.Name) with { HideEmpty = true, Page = page, PageSize = 100 }, cancellationToken);
+            foreach (var term in result.Items)
+            {
+                if (router.TermArchiveFor(taxonomy.Name, term.Slug) is { } archive)
+                {
+                    Url(xml, site.Absolute(archive), null);
+                }
+            }
+
+            if (result.Items.Count < 100 || page * 100 >= result.Total)
+            {
+                break;
+            }
+        }
+
+        return xml.Append("</urlset>\n").ToString();
+    }
+
+    private static void Url(StringBuilder xml, string loc, DateTimeOffset? lastModified)
+    {
+        xml.Append("  <url><loc>").Append(Escape(loc)).Append("</loc>");
+        if (lastModified is { } modified)
+        {
+            xml.Append("<lastmod>").Append(modified.ToString("yyyy-MM-dd'T'HH:mm:ssK", CultureInfo.InvariantCulture)).Append("</lastmod>");
+        }
+
+        xml.Append("</url>\n");
+    }
+
+    private static string Escape(string value) => value.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal);
+
+    [GeneratedRegex("^/sitemap-tax-([a-z][a-z0-9_-]*)\\.xml$")]
+    private static partial Regex TaxonomyPattern();
+
+    [GeneratedRegex("^/sitemap-([a-z][a-z0-9_-]*?)(?:-([1-9][0-9]*))?\\.xml$")]
+    private static partial Regex ContentPattern();
 }

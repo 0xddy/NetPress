@@ -1,5 +1,6 @@
 <article class="card">
   <h2><a href="{{ item.url }}">{{ item.title }}</a></h2>
-  <p class="meta">{{ item.published_at | date: '%Y年%-m月%-d日' }}</p>
+  <p class="meta"><time datetime="{{ item.published_at | date: '%Y-%m-%dT%H:%M:%S%z' }}">{{ item.published_at | date: '%Y年%-m月%-d日' }}</time></p>
+  {% if item.featured_image %}{{ item.featured_image | image_tag: 'card', loading: 'lazy' }}{% endif %}
   <p>{{ item.excerpt }}</p>
 </article>

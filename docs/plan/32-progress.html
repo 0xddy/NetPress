@@ -14,6 +14,56 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 4 收尾周：SEO / Feed / 站点地图三个内置模块、Aurora 无障碍完善——阶段 4「主题系统」收尾</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 4 最后一条：默认主题 Aurora 与 SEO、Feed、站点地图三个内置模块（<code>modules/</code> 下第 2 阶段就建好的空壳这周填实），再按阶段验收标准过一遍。仍是后端。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交现状地图，主管做契约改动（<code>Render.Head / Footer</code> 异步、<code>ISiteInfo</code>）与三个模块，测试文件交执行者（Opus），Aurora 的模板与样式打磨交执行者（Sonnet），主管冒烟、跑 Lighthouse、验收。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（16 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>SEO：robots、Open Graph / Twitter 卡片、JSON-LD；标题 / description / canonical 由核心出</td><td>通过</td><td><code>ModuleTests</code>：首页 <code>og:type=website</code>、绝对 <code>og:url</code>、<code>og:locale</code>、WebSite + SearchAction 的 JSON-LD；文章页 <code>og:type=article</code>、摘要、发布时间、Article + 作者的 JSON-LD，且在核心 canonical 之后；搜索页与 404 的 <code>noindex,follow</code>；设置改了 <code>twitter:site</code>、默认分享图、关掉搜索 noindex。宿主冒烟同样确认</td></tr>
+  <tr><td>Feed：RSS 2.0 与 Atom，站点与任何列表页，条数与全文设置</td><td>通过</td><td><code>ModuleTests</code>：<code>/feed</code> 的媒体类型与缓存头、<code>atom:link self</code>、每篇已发布一条（草稿不出）、<code>guid</code> 绝对、<code>dc:creator</code>、<code>category</code>；<code>/feed/atom</code>；<code>/category/{slug}/feed</code> 只含该分类并带分类名标题；<code>/nope/feed</code> 404；<code>netpress.feeds</code> 的 <code>itemCount</code> 与 <code>fullText</code>（<code>content:encoded</code>）；页面头部的 feed 链接（站点 + 当前列表）</td></tr>
+  <tr><td>站点地图与 robots.txt</td><td>通过</td><td><code>ModuleTests</code>：<code>/robots.txt</code> 指向索引；<code>/sitemap.xml</code> 列出每种公开类型与公开分类法；<code>/sitemap-post.xml</code> 首页在前、每篇带 <code>lastmod</code>、草稿不出；<code>/sitemap-tax-category.xml</code>；未知类型 404；宿主冒烟确认索引、分类法与 robots</td></tr>
+  <tr><td>默认主题 Aurora：Lighthouse 性能与无障碍 ≥ 95</td><td>通过</td><td>宿主（Release、SQLite、本机 Chrome 无头，Lighthouse 13.5）首页与文章页：性能 100、无障碍 100、最佳实践 100、SEO 100。第一轮 94 / 96 / 92 的扣分项是包菜单的 <code>div</code> 上的 <code>aria-label</code>（无 role 不允许）、缺 favicon 的 404 控制台错误、冒烟站点没填描述——前两项修了（见下），第三项是数据</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK（主管）</td><td><code>RenderHooks.Head / Footer</code> 改成 <code>AsyncFilterHook&lt;Html, IRequestContext&gt;</code>（处理器拿得到 <code>HookContext.Services</code>，能查媒体、作者、设置；现有插件改用 <code>FilterAsync</code>）；<code>NetPress.Sites.ISiteInfo</code> / <code>SiteInfo.Absolute</code>（数据层 <code>SiteInfoAdapter</code> 实现），模块只引用 SDK 也能拿到站点名与基址</td></tr>
+  <tr><td>SEO 模块（主管）</td><td><code>SeoHead</code>：按页面类型（首页、单页、术语 / 作者归档、搜索、404）生成 robots、OG / Twitter、JSON-LD（WebSite + SearchAction、Article / WebPage + Person + Organization、CollectionPage）；<code>SeoSettings</code>（<code>twitterSite</code>、<code>defaultImage</code>、<code>noIndexSearch</code>、<code>noIndexPaged</code>、<code>openGraph</code>、<code>structuredData</code>）</td></tr>
+  <tr><td>Feeds 模块（主管）</td><td><code>FeedHandler</code>：<code>Request.Intercept</code> 接管 <code>…/feed</code> 与 <code>…/feed/atom</code>，前缀交给 <code>IPermalinkRouter.Match</code> 复用路由（首页、类型归档、术语、作者），<code>ContentQuery.FromRoute</code> 取内容；<code>FeedWriter</code> 用 <code>XmlWriter</code> 写 RSS 2.0（atom:link、dc:creator、content:encoded）与 Atom 1.0；头部 feed 链接；<code>FeedSettings</code></td></tr>
+  <tr><td>Sitemaps 模块（主管）</td><td><code>SitemapHandler</code>：索引 + 每种公开类型（每页 200，<code>ContentQuery.MaxPageSize</code>）+ 每个公开分类法 + robots.txt；<code>lastmod</code> 用 <code>UpdatedAt</code>；首页跟着第一种公开类型</td></tr>
+  <tr><td>Aurora（执行者 · Sonnet + 主管）</td><td>跳转链接与 <code>&lt;main id="main" tabindex="-1"&gt;</code>；首页站点名是唯一的 <code>&lt;h1&gt;</code>、其余页面是 <code>&lt;p&gt;</code>；卡片的 <code>&lt;time datetime&gt;</code> 与懒加载特色图；<code>.skip-link</code> 与 <code>:focus-visible</code> 样式（只用令牌）；主管补：<code>{% menu %}</code> 的 <code>&lt;nav&gt;</code> 自动带 <code>aria-label</code>（取 <code>theme.json</code> 里位置的显示名），<code>favicon.svg</code> 与 <code>&lt;link rel="icon"&gt;</code>；7 个快照重新接受两次</td></tr>
+  <tr><td>测试（执行者 · Opus）</td><td><code>ModuleTests</code>（5 个用例：SEO 头部、RSS / Atom / 分类 feed / 设置、feed 链接、站点地图索引与 202 篇分页、拦截不影响普通页面；执行者还补了测试项目对三个模块的引用）；主管按执行者的发现改了三处：页面类型用 <code>WebPage</code>（文章类 = 进首页或有摘要的类型）、空正文全文不出空元素、去掉路由返回值上的死 <code>??</code>；菜单 <code>nav</code> 的两条旧断言更新；快照随 Aurora 改动重新接受。Debug 与 Release 各 373 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td><code>Render.Head</code> 改异步</td><td>原来是同步过滤器、没有 <code>HookContext</code>，处理器拿不到服务，SEO 查特色图与作者就没法做；<code>wp_head</code> 本来就是插件自由输出的动作，改成异步带上下文是对的，SDK 1.0 冻结前改掉</td></tr>
+  <tr><td>模块怎么拿站点信息</td><td>模块只能引用 SDK，<code>SiteSnapshot</code> 在数据层；加 <code>ISiteInfo</code>（名字、描述、基址、区域性、时区 + <code>Absolute</code>）。它给的是主域名基址，不随请求（<code>NetPress:Site:UrlFromRequest</code> 只影响模板里的 <code>site.url</code>）——feed 与站点地图本来就该用主域名</td></tr>
+  <tr><td>Feed 与站点地图走 <code>Request.Intercept</code></td><td>未知路径照样流到 Intercept，404 由渲染器之后才写，所以模块不用改路由就能接管；列表 feed 把 <code>/feed</code> 前面的路径交回 <code>IPermalinkRouter.Match</code>，任何列表（含插件注册类型的归档）自动有 feed</td></tr>
+  <tr><td>JSON-LD 不带 nonce</td><td><code>type="application/ld+json"</code> 是数据块，CSP 不拦，省掉随机数依赖</td></tr>
+  <tr><td>Feed 摘要</td><td>只用内容的 <code>Excerpt</code>（去标签），不从正文自动截取；自动摘要是 <code>Content.Excerpt</code> 钩子的事</td></tr>
+  <tr><td>这周没做的</td><td>Aurora 的程序集示例；块级自定义 Liquid 标签；作者归档的站点地图（要先知道哪些作者有内容）；feed 的评论流与每篇评论 feed；SEO 的逐篇覆盖字段（标题 / 描述 / noindex，随后台的编辑页）；站点地图与 feed 的输出缓存（现在每次查库，查询缓存兜着）</td></tr>
+</table></div>
+
+<h3>阶段 4 验收对照（全部）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>30 的验收标准</th><th>结果</th><th>在哪里</th></tr>
+  <tr><td>模板层级与典型页面的快照测试</td><td>通过</td><td><code>ThemeSnapshotTests</code> 七种页面（home / single / page / category / search / not-found / login）；五层查找与用户覆盖层 <code>ThemeSystemTests</code>、<code>ThemingTests</code></td></tr>
+  <tr><td>子主题覆盖测试</td><td>通过</td><td>第 1 周的子主题模板覆盖、第 2 周的 <code>theme.json</code> 分层合并、第 3 周的父子主题资源链（<code>AssetTests</code>）、第 4 周的父先子后 Configure 与按 ID 移除（<code>ThemeAssemblyTests</code>）</td></tr>
+  <tr><td>Liquid 沙箱测试（模板无法访问未放行的成员）</td><td>通过</td><td><code>ThemingTests.沙箱只放行视图模型与基元</code>；<code>MaxSteps / MaxRecursion</code> 限制</td></tr>
+  <tr><td>默认主题 Lighthouse 性能与无障碍评分 ≥ 95</td><td>通过</td><td>本周收尾条目：首页与文章页四项都是 100（<code>npx lighthouse</code>，无头 Chrome）；back/forward cache 的提示来自防伪令牌的 <code>no-store</code>，不计分，留给输出缓存那周处理</td></tr>
+</table></div>
+<p>阶段 4 的六条内容（五层查找、布局 / 片段 / 区域 / 菜单标签与标签库、<code>theme.json</code> 合并与 CSS 与变体与选项、资源排队、主题程序集 / 子主题 / 预览与切换、Aurora 与三个模块）都已落地；留到后面的：区块清单驱动的资源排队与区块模板（阶段 7）、主题程序集的影子复制与安装（阶段 5 的插件基础设施）、SEO 逐篇字段与设置页（后台）。</p>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 5「插件系统完整」：先调研 <code>build/NetPress.Plugin.Sdk</code>、源生成器与 <code>PluginLoader</code> 的现状，按 30 的顺序分周：SDK 1.0 预览冻结与包验证 → 构建 SDK、<code>dotnet new</code> 模板、NetPress.Testing → 安装 / 签名 / 依赖审计 → 加载隔离、导出程序集、插件间依赖 → 生命周期、迁移、文档存储 → 熔断与诊断 → 多实例同步、更新与回滚。</li>
+  <li>后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 4 第 4 周：主题程序集、子主题的 Configure 顺序、预览与切换</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 4 第五条：主题可以带程序集（相当于 <code>functions.php</code>，但只有呈现类入口），父先子后配置、子主题按 ID 移除；管理员用签名 cookie 预览候选主题；切换重建 Shell、菜单位置沿用。仍是后端。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交现状地图，主管定契约并做核心（SDK、内核第 7 步与预览 Shell、主题子系统的加载器 / 构建器 / 配置器 / 预览服务与分发、Liquid 与区块样式注册表），两个执行者并行做管理端点（Opus）与测试文件（Opus），主管冒烟、文档、验收。</p>
 

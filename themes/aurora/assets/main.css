@@ -18,3 +18,35 @@ main,
 a {
   color: var(--np-color-primary, #2f5fd0);
 }
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0.5rem 1rem;
+  background: var(--np-color-surface, #fff);
+  color: var(--np-color-primary, #2f5fd0);
+  border: 2px solid var(--np-color-primary, #2f5fd0);
+  border-radius: 4px;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  width: auto;
+  height: auto;
+  overflow: visible;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+main:focus-visible {
+  outline: 2px solid var(--np-color-primary, #2f5fd0);
+  outline-offset: 2px;
+}

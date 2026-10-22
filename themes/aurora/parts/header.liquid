@@ -1,5 +1,9 @@
 <header class="site-header">
-  <a class="site-title" href="/">{{ site.name }}</a>
-  {% menu 'primary' %}
+  {% if request.is_front_page %}
+  <h1 class="site-title"><a href="/">{{ site.name }}</a></h1>
+  {% else %}
+  <p class="site-title"><a href="/">{{ site.name }}</a></p>
+  {% endif %}
+  <div class="site-nav">{% menu 'primary' %}</div>
   {% if user.is_authenticated and user.display_name != '' %}<span class="user-name">{{ user.display_name }}</span>{% endif %}
 </header>

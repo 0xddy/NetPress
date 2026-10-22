@@ -193,7 +193,7 @@ public sealed class AssetTests
 
         var inline = "<script nonce=\"" + NonceOf(html) + "\">window.x=1;</script>";
         Assert.Contains(inline, html, StringComparison.Ordinal);
-        Assert.True(html.IndexOf("<main>", StringComparison.Ordinal) < html.IndexOf(inline, StringComparison.Ordinal), "内联脚本应在页脚");
+        Assert.True(html.IndexOf("<main id=\"main\"", StringComparison.Ordinal) is var mainAt && mainAt >= 0 && mainAt < html.IndexOf(inline, StringComparison.Ordinal), "内联脚本应在页脚");
 
         var home = await site.SendAsync("/", Ct);
         Assert.Contains(themeLink, home.Body, StringComparison.Ordinal);

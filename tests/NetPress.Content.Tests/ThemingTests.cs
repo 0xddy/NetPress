@@ -110,8 +110,8 @@ public sealed class ThemingTests
         Assert.Contains("<article class=\"entry\">", html, StringComparison.Ordinal);
         Assert.Contains("<h1>Hello World ✦</h1>", html, StringComparison.Ordinal);
         Assert.Contains("<p>你好，世界 &lt;b&gt;</p>", html, StringComparison.Ordinal);
-        Assert.Contains("<a class=\"site-title\" href=\"/\">测试站</a>", html, StringComparison.Ordinal);
-        Assert.Contains("<nav class=\"np-menu np-menu-primary\" data-menu=\"primary\"></nav>", html, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"site-title\"><a href=\"/\">测试站</a></p>", html, StringComparison.Ordinal);
+        Assert.Contains("<nav class=\"np-menu np-menu-primary\" aria-label=\"主导航\" data-menu=\"primary\"></nav>", html, StringComparison.Ordinal);
         Assert.Contains("2026年1月1日", html, StringComparison.Ordinal);
         Assert.Contains("<aside class=\"author-box\">", html, StringComparison.Ordinal);
     }
@@ -238,8 +238,8 @@ public sealed class RenderHooksPlugin : Plugin
 {
     public override void Configure(IShellBuilder shell)
     {
-        shell.Hooks.Filter(RenderHooks.Head, static (html, _) => new Html(html.Value + "<meta name=\"x-test\" content=\"head\">\n"), id: "head");
-        shell.Hooks.Filter(RenderHooks.Footer, static (html, _) => new Html(html.Value + "<!-- footer -->"), id: "footer");
+        shell.Hooks.FilterAsync(RenderHooks.Head, static (html, _, _) => ValueTask.FromResult(new Html(html.Value + "<meta name=\"x-test\" content=\"head\">\n")), id: "head");
+        shell.Hooks.FilterAsync(RenderHooks.Footer, static (html, _, _) => ValueTask.FromResult(new Html(html.Value + "<!-- footer -->")), id: "footer");
         shell.Hooks.Filter(RenderHooks.Title, static (title, _) => title.Replace(" · ", " | ", StringComparison.Ordinal), id: "title");
         shell.Hooks.Filter(RenderHooks.BodyClass, static (classes, _) => classes + " season-autumn", id: "season");
         shell.Hooks.Filter(TemplateHooks.Candidates, static (candidates, request) => request.Route.Path == "/hello-world" && candidates.Contains("single") ? ["404", .. candidates] : candidates, id: "candidates");

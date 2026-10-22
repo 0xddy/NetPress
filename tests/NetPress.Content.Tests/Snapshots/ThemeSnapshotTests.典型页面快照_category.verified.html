@@ -5,6 +5,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/_themes/aurora/0.1.0/favicon.svg" type="image/svg+xml">
   <title>技术 · 快照站</title>
 <meta name="description" content="主题快照">
 <link rel="canonical" href="https://snapshot.test/category/tech">
@@ -15,20 +16,24 @@
 
 </head>
 <body class="archive taxonomy-category term-tech">
+  <a class="skip-link" href="#main">跳到主内容</a>
   <header class="site-header">
-  <a class="site-title" href="/">快照站</a>
-  <nav class="np-menu np-menu-primary" data-menu="primary"></nav>
+  
+  <p class="site-title"><a href="/">快照站</a></p>
+  
+  <div class="site-nav"><nav class="np-menu np-menu-primary" aria-label="主导航" data-menu="primary"></nav></div>
   
 </header>
 
-  <main>
+  <main id="main" tabindex="-1">
 
 <header class="page-header"><h1 class="page-title">技术</h1></header>
 
 
   <article class="card">
   <h2><a href="/hello-world">Hello World</a></h2>
-  <p class="meta">2026年1月1日</p>
+  <p class="meta"><time datetime="2026-01-01T08:00:00&#x2B;0800">2026年1月1日</time></p>
+  
   <p>第一篇文章</p>
 </article>
 
@@ -37,7 +42,7 @@
 </main>
   <footer class="site-footer">
   <div class="np-region np-region-footer-widgets" data-region="footer-widgets"></div>
-  <nav class="np-menu np-menu-footer" data-menu="footer"></nav>
+  <div class="site-nav"><nav class="np-menu np-menu-footer" aria-label="页脚链接" data-menu="footer"></nav></div>
   <p class="colophon">快照站</p>
 </footer>
 

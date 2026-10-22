@@ -5,6 +5,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/_themes/aurora/0.1.0/favicon.svg" type="image/svg+xml">
   <title>未找到 · 快照站</title>
 <meta name="description" content="主题快照">
 <link rel="canonical" href="https://snapshot.test/nope">
@@ -15,13 +16,16 @@
 
 </head>
 <body class="error404">
+  <a class="skip-link" href="#main">跳到主内容</a>
   <header class="site-header">
-  <a class="site-title" href="/">快照站</a>
-  <nav class="np-menu np-menu-primary" data-menu="primary"></nav>
+  
+  <p class="site-title"><a href="/">快照站</a></p>
+  
+  <div class="site-nav"><nav class="np-menu np-menu-primary" aria-label="主导航" data-menu="primary"></nav></div>
   
 </header>
 
-  <main>
+  <main id="main" tabindex="-1">
 <section class="not-found">
   <h1>页面不存在</h1>
   <p><a href="/">回到首页</a></p>
@@ -29,7 +33,7 @@
 </main>
   <footer class="site-footer">
   <div class="np-region np-region-footer-widgets" data-region="footer-widgets"></div>
-  <nav class="np-menu np-menu-footer" data-menu="footer"></nav>
+  <div class="site-nav"><nav class="np-menu np-menu-footer" aria-label="页脚链接" data-menu="footer"></nav></div>
   <p class="colophon">快照站</p>
 </footer>
 

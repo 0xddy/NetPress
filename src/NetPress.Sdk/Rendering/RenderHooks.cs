@@ -21,11 +21,11 @@ public static class TemplateHooks
 /// <summary>渲染钩子。<c>{% head %}</c> 与 <c>{% footer %}</c> 输出这两个过滤器累积的 HTML（相当于 <c>wp_head</c> / <c>wp_footer</c>）。</summary>
 public static class RenderHooks
 {
-    /// <summary>追加到 <c>&lt;head&gt;</c> 末尾的 HTML：meta、结构化数据、样式。处理器把自己的片段接在传入值后面。</summary>
-    public static readonly FilterHook<Html, IRequestContext> Head = new("render.head");
+    /// <summary>追加到 <c>&lt;head&gt;</c> 末尾的 HTML：meta、结构化数据、feed 链接。处理器把自己的片段接在传入值后面；异步、带 <c>HookContext</c>（能查媒体、作者、设置）。</summary>
+    public static readonly AsyncFilterHook<Html, IRequestContext> Head = new("render.head");
 
-    /// <summary>追加到 <c>&lt;/body&gt;</c> 前的 HTML：脚本、统计代码。</summary>
-    public static readonly FilterHook<Html, IRequestContext> Footer = new("render.footer");
+    /// <summary>追加到 <c>&lt;/body&gt;</c> 前的 HTML：脚本、统计代码。异步、带 <c>HookContext</c>。</summary>
+    public static readonly AsyncFilterHook<Html, IRequestContext> Footer = new("render.footer");
 
     /// <summary>文档标题（<c>&lt;title&gt;</c>）。</summary>
     public static readonly FilterHook<string, IRequestContext> Title = new("render.title");
