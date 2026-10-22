@@ -14,6 +14,49 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 4 第 4 周：主题程序集、子主题的 Configure 顺序、预览与切换</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 4 第五条：主题可以带程序集（相当于 <code>functions.php</code>，但只有呈现类入口），父先子后配置、子主题按 ID 移除；管理员用签名 cookie 预览候选主题；切换重建 Shell、菜单位置沿用。仍是后端。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交现状地图，主管定契约并做核心（SDK、内核第 7 步与预览 Shell、主题子系统的加载器 / 构建器 / 配置器 / 预览服务与分发、Liquid 与区块样式注册表），两个执行者并行做管理端点（Opus）与测试文件（Opus），主管冒烟、文档、验收。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（16 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>主题程序集：<code>Theme.Configure(IThemeBuilder)</code> 只有呈现类入口（Liquid、区块样式、样板目录、资源、呈现钩子）</td><td>通过</td><td><code>ThemeAssemblyTests</code>：父主题登记过滤器 <code>shout</code>、标签 <code>greeting</code>（位置与具名参数）、区块样式、额外样板目录、资源（重新登记自动的 <code>{id}</code> 不冲突，<code>p-extra</code> 依赖 <code>p</code>）、<code>Render.BodyClass</code> 钩子，页面里全部生效；挂 <code>request.*</code> 的主题在构建期失败（<code>ShellBuildStep.Theme</code>，消息指明只许 <code>render.*</code> / <code>assets.*</code>）</td></tr>
+  <tr><td>子主题：先父后子执行 <code>Configure</code>；按 ID 移除父主题的钩子和样式</td><td>通过</td><td>配置顺序记录为 <code>p → c</code>，子主题拿到 <code>ParentId</code>；子主题 <code>Hooks.Remove("p.season")</code> 后 body class 没有 <code>season-autumn</code>，<code>Blocks.RemoveStyle</code> 后只剩父主题另一个样式</td></tr>
+  <tr><td>程序集加载：<code>theme.json</code> 的 <code>assembly</code>，入口唯一</td><td>通过</td><td>文件不存在、程序集里没有 <code>Theme</code> 子类（用 SDK 程序集本身试）都让构建失败在 <code>Theme</code> 步并点名主题；<code>assembly</code> 含 <code>..</code> 在清单校验就被拒绝（主题视为不存在，运行时记 <code>ThemeMissing</code>），加载器自身另有「必须在主题目录里」的守卫（直接调用验证）；测试与内置用 <code>Themes:AssemblyTypes</code> 直接给类型</td></tr>
+  <tr><td>插件也能登记 Liquid 过滤器与标签；核心名不能占用</td><td>通过</td><td>插件 <code>shell.Liquid.Filter / Tag</code> 在页面里生效；登记 <code>json</code> 的插件让构建失败在 <code>Configure</code> 步</td></tr>
+  <tr><td>预览：签名 cookie、只对签发的管理员生效、不影响站点</td><td>通过</td><td>API：<code>POST /admin/themes/starter/preview</code> → <code>Set-Cookie np_theme_preview</code>（HttpOnly、Path=/），带 cookie 的首页由 starter 渲染（没有 <code>aurora-css</code>），不带的仍是 Aurora；<code>DELETE</code> 删 cookie；不存在的主题 404、没能力 403；带 cookie 的 <code>/api/v1/admin/themes</code> 仍报 Aurora 为当前。服务层：同一 cookie 换个用户无效；过期、主题不存在的 cookie 被删；<code>ShellHost.PreviewCount</code> 随请求变 1、Shell 重建后归 0。宿主冒烟见下</td></tr>
+  <tr><td>切换：写站点描述、重建 Shell；菜单按位置沿用</td><td>通过</td><td>挂在 <code>primary</code> 的菜单在切到 starter 再切回 Aurora 后都还能按位置解析（第 3 周前已有的 <code>activate</code> 端点与 <code>theme use</code> 命令不变）</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约（主管）</td><td><code>NetPress.Themes</code>：<code>Theme</code>、<code>IThemeBuilder</code>（<code>Theme / Liquid / Blocks / Patterns / Assets / Hooks</code>）、<code>ThemeContext</code>、<code>IPatternRegistry</code>、<code>IThemePreview</code>，<code>ThemeManifest.Assembly</code>；<code>NetPress.Liquid</code>：<code>ILiquidRegistry</code>、<code>LiquidFilter / LiquidTag</code>、<code>LiquidArguments</code>、<code>LiquidContext</code>；<code>NetPress.Blocks</code>：<code>IBlockStyleRegistry</code>、<code>BlockStyleDefinition</code>；<code>IShellBuilder.Liquid</code></td></tr>
+  <tr><td>内核（主管）</td><td><code>IShellThemeContributor</code> 与 <code>ShellBuilder</code> 第 7 步（<code>ShellBuildStep.Theme</code> 现在有计时）；<code>ShellHost.GetPreviewAsync</code>（预览 Shell：构建不激活，按「描述版本:主题」缓存，构建失败不缓存，重建 / 关闭时 <code>DropPreviews</code> 排空后释放）、<code>PreviewCount</code></td></tr>
+  <tr><td>主题子系统（主管）</td><td><code>ThemeAssemblyLoader</code>（可卸载 <code>AssemblyLoadContext</code>，共享程序集回落，文件变了换上下文）、<code>ThemeConfigurator</code>（父先子后，异常包成 <code>ShellBuildException</code>）、<code>ThemeBuilder</code> / <code>ThemeHookRegistrar</code> / <code>ThemeAssetView</code> / <code>PatternView</code> / <code>ThemeExtensionRegistry</code>、<code>LiquidRegistry</code>、<code>ThemeRuntime.Extensions</code>（CLR 值与 Fluid 值互转、标签参数解析现在也收位置参数）、样板目录查找、<code>ThemePreviewService</code>（DataProtection 签名，payload 主题 | 用户 | 过期）与 <code>ThemePreviewPipeline</code>（Order -900，认证后分发到预览 Shell 的管线，<code>/api</code> 不分发）、<code>ThemingOptions.AssemblyTypes / PreviewLifetime</code>、<code>AssetRegistry.Add(def, replace)</code></td></tr>
+  <tr><td>区块子系统（主管）</td><td><code>BlockStyleRegistry</code> 与贡献者（编辑器阶段才读）</td></tr>
+  <tr><td>API（执行者 · Opus）</td><td><code>POST /api/v1/admin/themes/{id}/preview</code>、<code>DELETE /api/v1/admin/themes/preview</code>，<code>ThemeResponse.Assembly</code>；<code>ApiTests</code> 两个用例</td></tr>
+  <tr><td>测试（执行者 · Opus）</td><td><code>ThemeAssemblyTests</code>（6 个用例）；主管改了内核测试的构建步骤期望。Debug 与 Release 各 368 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>预览不分纯模板与带程序集</td><td>16 原本写纯模板主题预览不重建 Shell。实际上资源注册表、Liquid 注册表、钩子表、静态资源管线都在 Shell 构建期按主题定死，只换运行时会漏掉一半；临时预览 Shell 一个机制覆盖两种主题，代价是首次预览多构建一次（缓存到下次重建）。16 已改</td></tr>
+  <tr><td>分发在当前 Shell 的管线里做</td><td>预览 cookie 的校验要认证与能力检查，这些都是 Shell 级服务，所以分发中间件放在认证之后（Order -900）而不是宿主的 <code>ShellMiddleware</code>；通过后把 <code>RequestServices</code> 换成预览 Shell 的作用域、调它的管线。预览 Shell 自己的管线里主题就是候选主题，不会再分发；<code>/api</code> 永远在真实站点</td></tr>
+  <tr><td>Liquid 契约不露 Fluid</td><td>SDK 不引用 Fluid，所以过滤器 / 标签的契约用普通 CLR 值，运行时适配；返回对象只有登记过的视图模型成员能访问（沙箱不变）。标签只做「表达式标签」（参数列表 → HTML），块级自定义标签以后再说</td></tr>
+  <tr><td>主题的登记记在主题 ID 名下</td><td>主题用 <code>PluginContext(主题 ID, 版本, 目录)</code> 进钩子表与注册表的插件视角，所以诊断页能看出归属，子主题能按完整 ID 移除；主题 ID 与插件 ID 撞名的概率很低，不另加前缀</td></tr>
+  <tr><td>主题程序集的加载不走插件加载器</td><td><code>PluginLoader</code> 绑定 <code>PluginManifest</code> 与 <code>[PluginEntry]</code>，主题另写一个小的加载上下文（共享程序集回落的规则复用 <code>SharedAssemblies</code>），入口靠扫描唯一的 <code>Theme</code> 子类；不做影子复制（开发时改主题程序集要重启），阶段 5 的插件安装基础设施成熟后再统一</td></tr>
+  <tr><td>执行者的发现</td><td>测试执行者：加载过的主题程序集文件被锁住（没有影子复制，Windows 上删不掉主题目录——开发时改程序集要重启）；自定义标签抛异常只记日志、页面上不显示（与核心标签一致）。API 执行者：<code>ApiJsonContext</code> 默认写出时忽略 null，<code>ThemeResponse.Assembly</code> 要标 <code>JsonIgnoreCondition.Never</code> 才能让后台区分「没有程序集」与「老接口」；starter 自带 <code>layouts/base.liquid</code>（并非核心兜底），且两个主题都输出 <code>np-menu-primary</code>，判定主题要用 <code>aurora-css</code> / <code>site-header</code></td></tr>
+  <tr><td>这周没做的</td><td>Aurora 仍是纯文件主题（收尾周考虑给它加程序集示例）；块级自定义 Liquid 标签；主题程序集的影子复制与热替换；预览 Shell 的空闲回收（现在只在重建时丢）；命令行没有 <code>theme preview</code>（cookie 只对浏览器有意义）；<code>IThemePreview.StartAsync</code> 的服务侧用例只经 API 覆盖</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 4 收尾周：默认主题 Aurora 完善（程序集示例、更多模板与样板）、SEO / Feed / 站点地图三个内置模块（<code>Request.Intercept</code> 出 Feed 与站点地图，<code>Render.Head</code> 出 meta / og / 结构化数据）、Lighthouse ≥ 95 的验收。</li>
+  <li>之后进阶段 5「插件系统完整」。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 4 第 3 周：资源排队——注册表、依赖与版本、按需排队、import map、CSP 随机数</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 4 第四条：插件与主题登记样式、脚本、ES 模块（带依赖与版本），每页按需排队，<code>{% head %}</code> / <code>{% footer %}</code> 按依赖顺序输出，模块进 import map，内联片段带 CSP 随机数、可选 CSP 头。仍是后端。按 <a href="33-collaboration.html">33</a> 的范式：调研执行者（Opus）先交现状地图，主管定契约并做核心（SDK、注册表、队列、解析与输出、插件静态资源管线、渲染器与标签接线、快照配置），测试文件交一个执行者（Opus），主管冒烟、文档、验收。</p>
 

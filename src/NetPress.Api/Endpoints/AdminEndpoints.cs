@@ -29,6 +29,8 @@ public static class AdminEndpoints
         var themes = api.MapGroup("/admin/themes").WithTags("管理 · 主题").RequireCapability(Capabilities.SiteThemes);
         themes.MapGet("/", ListThemes).WithName("ListThemes");
         themes.MapPost("/{id}/activate", ActivateThemeAsync).WithName("ActivateTheme");
+        themes.MapDelete("/preview", StopPreview).WithName("StopThemePreview").WithSummary("结束预览：删 cookie，前台回到当前主题");
+        themes.MapPost("/{id}/preview", StartPreviewAsync).WithName("StartThemePreview").WithSummary("开始预览：主题能构建就签发 cookie，此后只有自己的前台请求用候选主题渲染；站点不变");
         themes.MapGet("/{id}/templates", ListTemplatesAsync).WithName("ListTemplateOverrides").WithSummary("某个主题的模板覆盖（五层查找的第一层）");
         themes.MapGet("/{id}/templates/{*path}", GetTemplateAsync).WithName("GetTemplateOverride");
         themes.MapPut("/{id}/templates/{*path}", SaveTemplateAsync).WithName("SaveTemplateOverride").WithSummary("保存模板覆盖：先校验，错误 422，警告随响应返回；改动立即生效");
@@ -99,7 +101,40 @@ public static class AdminEndpoints
     }
 
     private static IResult ListThemes(IThemeCatalog themes, ShellBuildContext context) =>
-        Results.Ok(themes.List().Select(t => new ThemeResponse(t.Id, t.Name, t.Version, t.Description, t.Parent, t.Id == context.Descriptor.Theme)).ToArray());
+        Results.Ok(themes.List().Select(t => new ThemeResponse(t.Id, t.Name, t.Version, t.Description, t.Parent, t.Id == context.Descriptor.Theme, t.Assembly)).ToArray());
+
+    /// <summary>开始预览：主题不存在 404，构建失败（或不是登录用户）422。预览当前主题也允许，只是看不出区别。</summary>
+    /// <param name="http">当前请求（cookie 写在它的响应上）。</param>
+    /// <param name="id">候选主题。</param>
+    /// <param name="preview">预览服务。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>主题、过期时间与前台地址。</returns>
+    private static async Task<IResult> StartPreviewAsync(HttpContext http, string id, IThemePreview preview, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var expiresAt = await preview.StartAsync(http, id, cancellationToken);
+            return Results.Ok(new ThemePreviewResponse(id, expiresAt, "/"));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return Problems.NotFound(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "无法预览", detail: ex.Message);
+        }
+    }
+
+    /// <summary>结束预览：删 cookie；没在预览也是 204。</summary>
+    /// <param name="http">当前请求。</param>
+    /// <param name="preview">预览服务。</param>
+    /// <returns>204。</returns>
+    private static IResult StopPreview(HttpContext http, IThemePreview preview)
+    {
+        preview.Stop(http);
+        return Results.NoContent();
+    }
 
     private static async Task<IResult> ActivateThemeAsync(string id, IThemeCatalog themes, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken cancellationToken)
     {

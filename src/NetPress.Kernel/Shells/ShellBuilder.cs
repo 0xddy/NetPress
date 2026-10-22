@@ -49,6 +49,7 @@ public sealed class ShellBuilder : IShellContextBuilder
     private readonly IReadOnlyList<IShellServiceContributor> _contributors;
     private readonly IReadOnlyList<IShellRegistryContributor> _registryContributors;
     private readonly IReadOnlyList<IShellPipelineContributor> _pipelineContributors;
+    private readonly IReadOnlyList<IShellThemeContributor> _themeContributors;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
@@ -61,6 +62,7 @@ public sealed class ShellBuilder : IShellContextBuilder
     /// <param name="contributors">核心服务贡献者。</param>
     /// <param name="registryContributors">核心注册表贡献者。</param>
     /// <param name="pipelineContributors">管线贡献者。</param>
+    /// <param name="themeContributors">主题配置贡献者（第 7 步）。</param>
     /// <param name="loggerFactory">日志工厂。</param>
     /// <param name="timeProvider">时钟。</param>
     public ShellBuilder(
@@ -71,11 +73,13 @@ public sealed class ShellBuilder : IShellContextBuilder
         IEnumerable<IShellServiceContributor> contributors,
         IEnumerable<IShellRegistryContributor> registryContributors,
         IEnumerable<IShellPipelineContributor> pipelineContributors,
+        IEnumerable<IShellThemeContributor> themeContributors,
         ILoggerFactory loggerFactory,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(registryContributors);
         ArgumentNullException.ThrowIfNull(pipelineContributors);
+        ArgumentNullException.ThrowIfNull(themeContributors);
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(loader);
@@ -90,6 +94,7 @@ public sealed class ShellBuilder : IShellContextBuilder
         _contributors = [.. contributors];
         _registryContributors = [.. registryContributors];
         _pipelineContributors = [.. pipelineContributors.OrderBy(static c => c.Order)];
+        _themeContributors = [.. themeContributors];
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger("NetPress.Shell");
         _time = timeProvider;
@@ -216,7 +221,21 @@ public sealed class ShellBuilder : IShellContextBuilder
 
             timings.Add(new ShellBuildStepTiming(ShellBuildStep.Configure, Stopwatch.GetElapsedTime(step)));
 
-            // 7. 主题配置：阶段 2 第 4 周。
+            // 7. 主题配置：主题子系统执行主题程序集的 Configure（父先子后）；在插件之后、冻结之前
+            step = Stopwatch.GetTimestamp();
+            foreach (var contributor in _themeContributors)
+            {
+                try
+                {
+                    contributor.ConfigureTheme(context, hookBuilder, registries);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not ShellBuildException)
+                {
+                    throw new ShellBuildException(ShellBuildStep.Theme, final.Theme, $"主题 {final.Theme} 的配置抛出异常：{ex.Message}", ex);
+                }
+            }
+
+            timings.Add(new ShellBuildStepTiming(ShellBuildStep.Theme, Stopwatch.GetElapsedTime(step)));
 
             // 8. 冻结：钩子表、注册表；构建并校验容器
             step = Stopwatch.GetTimestamp();

@@ -35,6 +35,9 @@ public sealed record ThemeManifest
     /// <summary>父主题 ID；没有为 <see langword="null"/>。</summary>
     public string? Parent { get; set; }
 
+    /// <summary>主题程序集（相对主题目录，如 <c>Aurora.Theme.dll</c>）；没有就是纯文件主题。入口是其中唯一的 <c>Theme</c> 非抽象子类。</summary>
+    public string? Assembly { get; set; }
+
     /// <summary>对宿主与插件的要求。</summary>
     public ThemeRequirements Requires { get; set; } = new();
 
@@ -108,6 +111,11 @@ public sealed record ThemeManifest
         if (Parent is not null && (!IsValidId(Parent) || Parent == Id))
         {
             errors.Add($"parent「{Parent}」不合法。");
+        }
+
+        if (Assembly is not null && (string.IsNullOrWhiteSpace(Assembly) || Path.IsPathRooted(Assembly) || Assembly.Contains("..", StringComparison.Ordinal) || !Assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+        {
+            errors.Add($"assembly「{Assembly}」不合法：主题目录里的相对路径，以 .dll 结尾。");
         }
 
         foreach (var (key, constraint) in Requires.Plugins)

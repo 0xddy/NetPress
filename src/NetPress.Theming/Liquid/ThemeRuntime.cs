@@ -21,7 +21,7 @@ namespace NetPress.Theming.Liquid;
 /// 视图渲染器、模板解析器、令牌 CSS、主题样式表。每个请求一份的东西（<see cref="TemplateContext"/>、视图模型、<see cref="PageContext"/>）
 /// 由 <see cref="FluidPageRenderer"/> 创建。没有主题时只有核心兜底模板。
 /// </summary>
-public sealed class ThemeRuntime : IDisposable
+public sealed partial class ThemeRuntime : IDisposable
 {
     /// <summary>Fluid 默认的 <see cref="HtmlEncoder.Default"/> 会把所有非 ASCII 字符（含中文）编成 <c>&amp;#x…;</c> 实体，必须放行全部区域。</summary>
     public static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
@@ -36,10 +36,12 @@ public sealed class ThemeRuntime : IDisposable
     private readonly IReadOnlyList<IFileProvider> _layers;
     private ThemeStyleSet _styles;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
+    private readonly IReadOnlyList<string> _patternDirectories;
 
-    internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger)
+    internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger, NetPress.Liquid.ILiquidRegistry? liquid = null, IReadOnlyList<string>? patternDirectories = null)
     {
         _logger = logger;
+        _patternDirectories = patternDirectories ?? [];
         Chain = chain;
         Theme = chain.Count > 0 ? chain[0] : null;
 
@@ -106,6 +108,7 @@ public sealed class ThemeRuntime : IDisposable
 
         Filters.Register(templateOptions.Filters, this);
         Tags.Register(Options.Parser, this);
+        Extensions.Register(templateOptions.Filters, Options.Parser, this, liquid);   // 插件与主题程序集登记的过滤器与标签
 
         templateOptions.TemplateCache = new ThemeTemplateCache();
         Renderer = new FluidViewRenderer(Options);
@@ -320,7 +323,18 @@ public sealed class ThemeRuntime : IDisposable
     public static string AssetUrl(ThemeInfo theme, string relativePath)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return $"/_themes/{theme.Id}/{theme.Manifest.Version}/{relativePath.TrimStart('/')}";
+        return AssetUrl(theme.Id, theme.Manifest.Version, relativePath);
+    }
+
+    /// <summary>主题资源的 URL：<c>/_themes/{id}/{version}/{path}</c>。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="version">版本段。</param>
+    /// <param name="relativePath">相对 <c>assets/</c> 的路径。</param>
+    /// <returns>URL。</returns>
+    public static string AssetUrl(string themeId, string version, string relativePath)
+    {
+        ArgumentNullException.ThrowIfNull(relativePath);
+        return $"/_themes/{themeId}/{version}/{relativePath.TrimStart('/')}";
     }
 
     /// <summary>在主题链里找资源文件，给出它的 URL；都没有为 <see langword="null"/>。</summary>
@@ -374,17 +388,28 @@ public sealed class ThemeRuntime : IDisposable
 
         return _patterns.GetOrAdd(normalized, key =>
         {
-            var file = Files.GetFileInfo($"patterns/{key}.json");
-            if (!file.Exists)
+            string json;
+            var extra = _patternDirectories.Select(d => Path.Combine(d, key.Replace('/', Path.DirectorySeparatorChar) + ".json")).FirstOrDefault(File.Exists);
+            if (extra is not null)
             {
-                return null;
+                json = File.ReadAllText(extra);   // 主题程序集登记的样板目录先于主题的 patterns/
+            }
+            else
+            {
+                var file = Files.GetFileInfo($"patterns/{key}.json");
+                if (!file.Exists)
+                {
+                    return null;
+                }
+
+                using var stream = file.CreateReadStream();
+                using var reader = new StreamReader(stream);
+                json = reader.ReadToEnd();
             }
 
-            using var stream = file.CreateReadStream();
-            using var reader = new StreamReader(stream);
             try
             {
-                return Blocks.BlockTree.Parse(reader.ReadToEnd());
+                return Blocks.BlockTree.Parse(json);
             }
             catch (JsonException ex)
             {
@@ -1048,9 +1073,13 @@ public sealed class ThemeRuntime : IDisposable
                 }
 
                 var colon = part.IndexOf(':', StringComparison.Ordinal);
-                if (colon > 0)
+                if (colon > 0 && part[0] is not ('\'' or '"'))
                 {
                     arguments.Add((part[..colon].Trim(), part[(colon + 1)..].Trim()));
+                }
+                else
+                {
+                    arguments.Add(("", part));   // 位置参数（名字为空）；query 标签忽略它们
                 }
             }
 
@@ -1058,7 +1087,7 @@ public sealed class ThemeRuntime : IDisposable
         }
 
         /// <summary>参数值：引号字符串、数字、true / false / nil，其余按变量路径（<c>content.id</c>）在模板上下文里取。</summary>
-        private static async ValueTask<FluidValue> EvaluateArgumentAsync(string text, TemplateContext context)
+        internal static async ValueTask<FluidValue> EvaluateArgumentAsync(string text, TemplateContext context)
         {
             if (text.Length >= 2 && (text[0] is '\'' or '"') && text[^1] == text[0])
             {

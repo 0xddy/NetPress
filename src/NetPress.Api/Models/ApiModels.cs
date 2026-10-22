@@ -312,8 +312,21 @@ public sealed record PluginProblemResponse(string Path, string Message);
 /// <summary>插件列表。</summary>
 public sealed record PluginsResponse(long DescriptorVersion, IReadOnlyList<PluginResponse> Plugins, IReadOnlyList<PluginProblemResponse> Problems);
 
-/// <summary>主题。</summary>
-public sealed record ThemeResponse(string Id, string Name, string Version, string? Description, string? Parent, bool Active);
+/// <summary>主题。<c>Assembly</c> 为 <see langword="null"/> 的是纯文件主题（后台据此区分）。</summary>
+public sealed record ThemeResponse(
+    string Id,
+    string Name,
+    string Version,
+    string? Description,
+    string? Parent,
+    bool Active,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Assembly);
+
+/// <summary>预览已开始。</summary>
+/// <param name="Theme">正在预览的主题。</param>
+/// <param name="ExpiresAt">预览 cookie 的过期时间，到点自动回到当前主题。</param>
+/// <param name="Url">去哪儿看：后台在这个地址打开前台。</param>
+public sealed record ThemePreviewResponse(string Theme, DateTimeOffset ExpiresAt, string Url);
 
 /// <summary>模板覆盖。</summary>
 public sealed record TemplateOverrideResponse(string ThemeId, string Path, string Content, DateTimeOffset UpdatedAt, int Version, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Warnings);
@@ -461,6 +474,7 @@ public sealed record JobRunResponse(int Scheduled, int Executed, IReadOnlyDictio
 [JsonSerializable(typeof(PageResponse<SearchHit>))]
 [JsonSerializable(typeof(PluginsResponse))]
 [JsonSerializable(typeof(ThemeResponse[]))]
+[JsonSerializable(typeof(ThemePreviewResponse))]
 [JsonSerializable(typeof(TemplateOverrideResponse))]
 [JsonSerializable(typeof(TemplateOverrideResponse[]))]
 [JsonSerializable(typeof(TemplateWriteRequest))]

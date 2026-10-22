@@ -1,0 +1,109 @@
+using System.Text.RegularExpressions;
+using NetPress.Kernel.Shells;
+
+namespace NetPress.Blocks;
+
+/// <summary>核心的区块样式注册表，每个 Shell 一份；冻结后只读。</summary>
+public sealed partial class BlockStyleRegistry : IBlockStyleRegistry, IFreezableRegistry, IPluginScopedRegistry
+{
+    private readonly List<BlockStyleDefinition> _styles = [];
+
+    /// <inheritdoc />
+    public string Name => "block-styles";
+
+    /// <inheritdoc />
+    public bool IsFrozen { get; private set; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<BlockStyleDefinition> All => _styles;
+
+    /// <inheritdoc />
+    public IReadOnlyList<BlockStyleDefinition> For(string block)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        return _styles.Where(s => s.Block == block).ToList();
+    }
+
+    /// <inheritdoc />
+    public void AddStyle(string block, string name, string label) => Add(RegistrySet.CorePluginId, block, name, label);
+
+    /// <inheritdoc />
+    public bool RemoveStyle(string block, string name)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        ArgumentNullException.ThrowIfNull(name);
+        EnsureWritable();
+        return _styles.RemoveAll(s => s.Block == block && s.Name == name) > 0;
+    }
+
+    /// <inheritdoc />
+    public void Freeze() => IsFrozen = true;
+
+    /// <inheritdoc />
+    public IRegistry ForPlugin(PluginContext plugin)
+    {
+        ArgumentNullException.ThrowIfNull(plugin);
+        return new PluginView(this, plugin.Id);
+    }
+
+    private void Add(string pluginId, string block, string name, string label)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(label);
+        EnsureWritable();
+        if (!BlockPattern().IsMatch(block))
+        {
+            throw new ArgumentException($"区块名「{block}」不合法：命名空间/名字，小写字母开头，只能含小写字母、数字、连字符", nameof(block));
+        }
+
+        if (!NamePattern().IsMatch(name))
+        {
+            throw new ArgumentException($"样式名「{name}」不合法：小写字母开头，只能含小写字母、数字、连字符", nameof(name));
+        }
+
+        if (_styles.Find(s => s.Block == block && s.Name == name) is { } existing)
+        {
+            throw new InvalidOperationException($"区块 {block} 的样式 {name} 已由 {existing.PluginId} 登记");
+        }
+
+        _styles.Add(new BlockStyleDefinition(block, name, label, pluginId));
+    }
+
+    private void EnsureWritable()
+    {
+        if (IsFrozen)
+        {
+            throw new InvalidOperationException("区块样式注册表已冻结，只能在 Shell 构建期（Plugin.Configure / Theme.Configure）改动");
+        }
+    }
+
+    [GeneratedRegex("^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$")]
+    private static partial Regex BlockPattern();
+
+    [GeneratedRegex("^[a-z][a-z0-9-]*$")]
+    private static partial Regex NamePattern();
+
+    private sealed class PluginView(BlockStyleRegistry core, string pluginId) : IBlockStyleRegistry
+    {
+        public string Name => core.Name;
+
+        public IReadOnlyList<BlockStyleDefinition> All => core.All;
+
+        public IReadOnlyList<BlockStyleDefinition> For(string block) => core.For(block);
+
+        public void AddStyle(string block, string name, string label) => core.Add(pluginId, block, name, label);
+
+        public bool RemoveStyle(string block, string name) => core.RemoveStyle(block, name);
+    }
+}
+
+/// <summary>把区块样式注册表交给每个 Shell。</summary>
+internal sealed class BlockStyleRegistryContributor : IShellRegistryContributor
+{
+    public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+    {
+        ArgumentNullException.ThrowIfNull(registries);
+        registries.Add(typeof(IBlockStyleRegistry), new BlockStyleRegistry(), RegistrySet.CorePluginId);
+    }
+}

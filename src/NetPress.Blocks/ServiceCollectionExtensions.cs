@@ -18,6 +18,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             shell.AddSingleton<IBlockSanitizer, BlockSanitizer>();
         }));
+        services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
         return services;
     }
 }

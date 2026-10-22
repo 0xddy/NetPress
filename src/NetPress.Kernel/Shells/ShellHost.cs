@@ -73,6 +73,7 @@ public sealed class ShellHost : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _reload = new(1, 1);
     private readonly List<WeakReference> _retired = [];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<ShellContext>>> _previews = new(StringComparer.Ordinal);
     private ShellContext? _current;
     private int _disposed;
 
@@ -182,6 +183,7 @@ public sealed class ShellHost : IAsyncDisposable
         await _reload.WaitAsync(cancellationToken);
         try
         {
+            DropPreviews();
             var old = Interlocked.Exchange(ref _current, null);
             if (old is not null)
             {
@@ -192,6 +194,76 @@ public sealed class ShellHost : IAsyncDisposable
         {
             _reload.Release();
         }
+    }
+
+    /// <summary>
+    /// 取（没有就构建）某个候选主题的预览 Shell：站点描述同当前、只换主题；构建但不激活（不启动后台服务）；按「站点描述版本 + 主题」缓存，
+    /// 当前 Shell 重建或关闭时一并下线。构建失败抛 <see cref="ShellBuildException"/>，下次再试。
+    /// </summary>
+    /// <param name="themeId">候选主题。</param>
+    /// <param name="cancellationToken">取消令牌（只取消等待，不取消构建）。</param>
+    /// <returns>预览 Shell。</returns>
+    public async Task<ShellContext> GetPreviewAsync(string themeId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
+        var current = Current;
+        var key = $"{current.Descriptor.Version}:{themeId}";
+        var lazy = _previews.GetOrAdd(key, _ => new Lazy<Task<ShellContext>>(() => BuildPreviewAsync(current.Descriptor with { Theme = themeId }, themeId)));
+        try
+        {
+            return await lazy.Value.WaitAsync(cancellationToken);
+        }
+        catch (ShellBuildException)
+        {
+            _previews.TryRemove(new KeyValuePair<string, Lazy<Task<ShellContext>>>(key, lazy));
+            throw;
+        }
+    }
+
+    /// <summary>当前有几个预览 Shell（含正在构建的）。</summary>
+    public int PreviewCount => _previews.Count;
+
+    private async Task<ShellContext> BuildPreviewAsync(ShellDescriptor descriptor, string themeId)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var shell = await _builder.BuildAsync(descriptor, CancellationToken.None);
+        var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        ShellLog.PreviewBuilt(_logger, themeId, descriptor.Version, elapsed);
+        return shell;
+    }
+
+    /// <summary>下线全部预览 Shell：已建好的排空请求后释放，还在构建的建好后直接释放。</summary>
+    private void DropPreviews()
+    {
+        var entries = _previews.ToArray();
+        _previews.Clear();
+        foreach (var (_, lazy) in entries)
+        {
+            if (lazy.IsValueCreated)
+            {
+                _ = RetirePreviewAsync(lazy.Value);
+            }
+        }
+
+        if (entries.Length > 0)
+        {
+            ShellLog.PreviewsDropped(_logger, entries.Length);
+        }
+    }
+
+    private async Task RetirePreviewAsync(Task<ShellContext> building)
+    {
+        ShellContext shell;
+        try
+        {
+            shell = await building;
+        }
+        catch (ShellBuildException)
+        {
+            return;   // 建失败的没有东西要释放
+        }
+
+        await RetireAsync(shell);
     }
 
     /// <summary>诊断快照。</summary>
@@ -244,6 +316,7 @@ public sealed class ShellHost : IAsyncDisposable
             var old = Interlocked.Exchange(ref _current, candidate);
             var exchange = Stopwatch.GetElapsedTime(started) - build;
             SafeMode = safeMode;
+            DropPreviews();
 
             var options = _options.Value;
             await candidate.ActivateAsync(options.StartTimeout, _time, cancellationToken);

@@ -44,3 +44,16 @@ public interface IShellPipelineContributor
     /// <param name="context">构建信息。</param>
     void Configure(IApplicationBuilder app, ShellBuildContext context);
 }
+
+/// <summary>
+/// 在全部插件 <c>Configure</c> 之后、冻结之前参与配置的贡献者（构建的第 7 步「主题配置」）：主题子系统用它执行主题程序集的 <c>Theme.Configure</c>（父先子后）。
+/// 抛出的异常让 Shell 构建失败（<see cref="ShellBuildStep.Theme"/>）。
+/// </summary>
+public interface IShellThemeContributor
+{
+    /// <summary>配置主题。</summary>
+    /// <param name="context">构建信息。</param>
+    /// <param name="hooks">钩子表构建器（<c>ForPlugin</c> 取某个主题视角的注册器）。</param>
+    /// <param name="registries">注册表集合（还没冻结）。</param>
+    void ConfigureTheme(ShellBuildContext context, NetPress.Kernel.Hooks.HookTableBuilder hooks, RegistrySet registries);
+}

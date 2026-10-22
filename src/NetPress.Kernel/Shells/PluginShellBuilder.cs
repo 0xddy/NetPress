@@ -5,6 +5,7 @@ using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 using NetPress.Jobs;
+using NetPress.Liquid;
 using NetPress.Media;
 using NetPress.Themes;
 using NetPress.Users;
@@ -40,6 +41,9 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
 
     /// <inheritdoc />
     public IAssetRegistry Assets => registries.Get<IAssetRegistry>(plugin);
+
+    /// <inheritdoc />
+    public ILiquidRegistry Liquid => registries.Get<ILiquidRegistry>(plugin);
 
     public void AddRegistry<TRegistry>(TRegistry registry)
         where TRegistry : class, IRegistry

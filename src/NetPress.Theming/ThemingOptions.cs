@@ -23,6 +23,12 @@ public sealed class ThemingOptions
     /// 默认空：不发头。例：<c>default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; img-src * data:; object-src 'none'; base-uri 'self'</c>。
     /// </summary>
     public string? ContentSecurityPolicy { get; set; }
+
+    /// <summary>直接给出主题程序集的入口类型（主题 ID → <c>Theme</c> 的子类），不读 <c>theme.json</c> 的 <c>assembly</c>：内置主题与测试用。</summary>
+    public IDictionary<string, Type> AssemblyTypes { get; } = new Dictionary<string, Type>(StringComparer.Ordinal);
+
+    /// <summary>主题预览 cookie 的有效期，默认 1 小时。</summary>
+    public TimeSpan PreviewLifetime { get; set; } = TimeSpan.FromHours(1);
 }
 
 /// <summary>站点 URL 的部署选项，绑定配置节 <c>NetPress:Site</c>（20「单站点与多域名」）。</summary>

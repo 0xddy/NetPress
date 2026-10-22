@@ -5,6 +5,7 @@ using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 using NetPress.Jobs;
+using NetPress.Liquid;
 using NetPress.Media;
 using NetPress.Themes;
 using NetPress.Users;
@@ -57,6 +58,9 @@ public interface IShellBuilder
 
     /// <summary>资源注册表：<c>shell.Assets.Style / Script / Module</c> 登记样式、脚本、模块（带依赖与版本），每页按需排队。</summary>
     IAssetRegistry Assets { get; }
+
+    /// <summary>Liquid 扩展注册表：<c>shell.Liquid.Filter / Tag</c> 登记模板过滤器与标签。</summary>
+    ILiquidRegistry Liquid { get; }
 
     /// <summary>
     /// 开放一个注册表给依赖本插件的插件（插件扩展插件）。注册表随 Shell 冻结，并以

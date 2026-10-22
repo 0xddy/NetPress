@@ -46,12 +46,23 @@ public sealed partial class AssetRegistry : IAssetRegistry, IFreezableRegistry, 
 
     /// <summary>登记一条地址已经定好的资源（主题链的约定资源、核心资源）。</summary>
     /// <param name="definition">定义。</param>
-    public void Add(AssetDefinition definition)
+    public void Add(AssetDefinition definition) => Add(definition, replace: false);
+
+    /// <summary>登记；<paramref name="replace"/> 时允许覆盖核心自动登记的同句柄资源（主题程序集重新登记 <c>{id}</c> / <c>{id}-script</c>）。</summary>
+    /// <param name="definition">定义。</param>
+    /// <param name="replace">是否覆盖核心登记的同句柄资源。</param>
+    public void Add(AssetDefinition definition, bool replace)
     {
         ArgumentNullException.ThrowIfNull(definition);
         if (IsFrozen)
         {
             throw new InvalidOperationException("资源注册表已冻结，只能在 Shell 构建期（Plugin.Configure）登记");
+        }
+
+        if (replace && _byHandle.TryGetValue(definition.Handle, out var replaced) && replaced.PluginId == RegistrySet.CorePluginId)
+        {
+            _assets.Remove(replaced);
+            _byHandle.Remove(definition.Handle);
         }
 
         if (!HandlePattern().IsMatch(definition.Handle))

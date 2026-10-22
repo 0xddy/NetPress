@@ -553,3 +553,86 @@ public sealed class ResourceApiTests
         Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/nope", cancellationToken: Ct)).StatusCode);
     }
 }
+
+/// <summary>主题预览的管理端点：签发 / 撤销 cookie，带 cookie 的前台请求换主题渲染，管理接口始终看真实站点。</summary>
+public sealed class ThemePreviewApiTests
+{
+    private const string PreviewCookie = "np_theme_preview";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 主题预览的开始与结束()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+
+        // 预览要 site:themes：编辑 403；主题不存在 404
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/starter/preview", null, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/nope/preview", null, users.Admin, cancellationToken: Ct)).StatusCode);
+
+        // 开始：200 带主题、未来的过期时间与前台地址；cookie 是 HttpOnly、整站有效
+        var started = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/starter/preview", null, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, started.StatusCode);
+        var body = ApiClient.Json(started);
+        Assert.Equal("starter", body.GetProperty("theme").GetString());
+        Assert.Equal("/", body.GetProperty("url").GetString());
+        Assert.True(body.GetProperty("expiresAt").GetDateTimeOffset() > factory.Fixture.Clock.GetUtcNow(), "过期时间应在将来");
+        var header = SetCookie(started, PreviewCookie);
+        Assert.Contains("httponly", header, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/", header, StringComparison.OrdinalIgnoreCase);
+        var cookie = ApiClient.Cookie(started, PreviewCookie);
+
+        // 带 cookie 的前台请求由 starter 渲染（没有 aurora 的样式表与页头），不带的还是 aurora
+        var previewed = await ApiClient.GetAsync(site, "/", users.Admin, ApiClient.Headers(("Cookie", cookie)), Ct);
+        Assert.Equal(StatusCodes.Status200OK, previewed.StatusCode);
+        Assert.DoesNotContain("id=\"aurora-css\"", previewed.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"site-header\"", previewed.Body, StringComparison.Ordinal);
+        var normal = await ApiClient.GetAsync(site, "/", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, normal.StatusCode);
+        Assert.Contains("id=\"aurora-css\"", normal.Body, StringComparison.Ordinal);
+
+        // cookie 是签给 admin 的：别人拿着也只看到当前主题
+        Assert.Contains("id=\"aurora-css\"", (await ApiClient.GetAsync(site, "/", users.Editor, ApiClient.Headers(("Cookie", cookie)), Ct)).Body, StringComparison.Ordinal);
+
+        // 结束：204，cookie 当场过期
+        var stopped = await ApiClient.SendAsync(site, "DELETE", "/api/v1/admin/themes/preview", null, users.Admin, ApiClient.Headers(("Cookie", cookie)), Ct);
+        Assert.Equal(StatusCodes.Status204NoContent, stopped.StatusCode);
+        var cleared = SetCookie(stopped, PreviewCookie);
+        Assert.True(
+            cleared.Contains("expires=Thu, 01 Jan 1970", StringComparison.OrdinalIgnoreCase) || cleared.Contains("max-age=0", StringComparison.OrdinalIgnoreCase),
+            $"结束预览应让 cookie 过期：{cleared}");
+    }
+
+    [Fact]
+    public async Task 管理接口不走预览()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var cookie = ApiClient.Cookie(await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/starter/preview", null, users.Admin, cancellationToken: Ct), PreviewCookie);
+
+        // 预览中：/api 不分发给预览 Shell，列表里 active 还是真实站点的主题
+        var themes = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes", users.Admin, ApiClient.Headers(("Cookie", cookie)), Ct));
+        Assert.Equal(["aurora"], themes.EnumerateArray().Where(static t => t.GetProperty("active").GetBoolean()).Select(static t => t.GetProperty("id").GetString()));
+
+        // assembly 区分纯文件主题与程序集主题：两个内置主题都是纯文件的，字段在但为 null
+        var aurora = themes.EnumerateArray().Single(static t => t.GetProperty("id").GetString() == "aurora");
+        Assert.True(aurora.TryGetProperty("assembly", out var assembly), "主题列表应有 assembly 字段");
+        Assert.Equal(JsonValueKind.Null, assembly.ValueKind);
+    }
+
+    private static string SetCookie(TestResponse response, string name)
+    {
+        foreach (var header in response.Headers.SetCookie)
+        {
+            if (header is not null && header.StartsWith(name + "=", StringComparison.Ordinal))
+            {
+                return header;
+            }
+        }
+
+        throw new InvalidOperationException($"响应没有设 {name} cookie");
+    }
+}

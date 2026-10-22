@@ -9,10 +9,13 @@ using Microsoft.Extensions.Options;
 using NetPress.Assets;
 using NetPress.Data;
 using NetPress.Kernel.Shells;
+using NetPress.Liquid;
 using NetPress.Rendering;
 using NetPress.Themes;
+using NetPress.Theming.Assemblies;
 using NetPress.Theming.Assets;
 using NetPress.Theming.Liquid;
+using NetPress.Theming.Preview;
 using NetPress.Theming.Views;
 
 namespace NetPress.Theming;
@@ -40,6 +43,8 @@ public static class ServiceCollectionExtensions
         {
             var host = context.HostServices;
             shell.AddSingleton(host.GetRequiredService<ThemeDirectory>());
+            shell.AddSingleton(host.GetRequiredService<ShellHost>());
+            shell.AddScoped<IThemePreview, ThemePreviewService>();
             shell.AddSingleton<IThemeCatalog>(host.GetRequiredService<ThemeDirectory>());
             shell.AddSingleton(host.GetRequiredService<IOptions<ThemingOptions>>());
             shell.AddSingleton(host.GetRequiredService<IOptions<SiteOptions>>());
@@ -56,6 +61,10 @@ public static class ServiceCollectionExtensions
         }));
         services.AddSingleton<IShellRegistryContributor, FormRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, AssetRegistryContributor>();
+        services.AddSingleton<IShellRegistryContributor, LiquidRegistryContributor>();
+        services.AddSingleton<ThemeAssemblyLoader>();
+        services.AddSingleton<IShellThemeContributor, ThemeConfigurator>();
+        services.AddSingleton<IShellPipelineContributor, ThemePreviewPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeStylesPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeAssetsPipeline>();
         services.AddSingleton<IShellPipelineContributor, PluginAssetsPipeline>();
@@ -88,7 +97,7 @@ public static class ServiceCollectionExtensions
         }
 
         var pluginTemplates = context.Plugins.Select(static p => Path.Combine(p.Directory, "templates")).ToArray();
-        var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger);
+        var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger, shell.GetService<ILiquidRegistry>(), shell.GetService<IThemeExtensions>()?.PatternDirectories);
         TemplateOverrideStore.LoadIntoRuntime(shell, runtime);
         ThemeSettingsStore.LoadIntoRuntime(shell, runtime);
         ThemingLog.ThemeLoaded(logger, chain.Count == 0 ? "（无主题）" : string.Join(" → ", chain.Select(static t => $"{t.Id}@{t.Manifest.Version}")), runtime.Files.LayerCount);
@@ -150,7 +159,14 @@ public static class ServiceCollectionExtensions
             }
 
             registries.Add(typeof(IAssetRegistry), assets, RegistrySet.CorePluginId);
+            registries.Add(typeof(IThemeExtensions), new ThemeExtensionRegistry(), RegistrySet.CorePluginId);
         }
+    }
+
+    /// <summary>Liquid 扩展注册表：插件与主题程序集登记过滤器与标签。</summary>
+    private sealed class LiquidRegistryContributor : IShellRegistryContributor
+    {
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context) => registries.Add(typeof(ILiquidRegistry), new LiquidRegistry(), RegistrySet.CorePluginId);
     }
 
     /// <summary>插件静态资源：<c>/_plugins/{id}/{version}/…</c> → 插件目录下的 <c>wwwroot/…</c>，长期缓存。只出 <c>wwwroot</c>，程序集与清单不暴露。</summary>
