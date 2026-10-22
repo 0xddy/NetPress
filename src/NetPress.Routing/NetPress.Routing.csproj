@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
     <RootNamespace>NetPress.Routing</RootNamespace>
     <Description>NetPress 路由子系统：固定链接路由器、前端控制器。</Description>
   </PropertyGroup>

@@ -1,0 +1,112 @@
+#nullable enable
+NetPress.Testing.InMemoryShellDescriptorStore
+NetPress.Testing.InMemoryShellDescriptorStore.Current.get -> NetPress.Shells.ShellDescriptor?
+NetPress.Testing.InMemoryShellDescriptorStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long?>!
+NetPress.Testing.InMemoryShellDescriptorStore.InMemoryShellDescriptorStore() -> void
+NetPress.Testing.InMemoryShellDescriptorStore.LoadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Shells.ShellDescriptor?>!
+NetPress.Testing.InMemoryShellDescriptorStore.SaveAsync(NetPress.Shells.ShellDescriptor! descriptor, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Testing.LogEntry
+NetPress.Testing.LogEntry.<Clone>$() -> NetPress.Testing.LogEntry!
+NetPress.Testing.LogEntry.Category.get -> string!
+NetPress.Testing.LogEntry.Category.init -> void
+NetPress.Testing.LogEntry.Deconstruct(out string! Category, out Microsoft.Extensions.Logging.LogLevel Level, out string! Message, out System.Exception? Exception) -> void
+NetPress.Testing.LogEntry.Equals(NetPress.Testing.LogEntry? other) -> bool
+NetPress.Testing.LogEntry.Exception.get -> System.Exception?
+NetPress.Testing.LogEntry.Exception.init -> void
+NetPress.Testing.LogEntry.Level.get -> Microsoft.Extensions.Logging.LogLevel
+NetPress.Testing.LogEntry.Level.init -> void
+NetPress.Testing.LogEntry.LogEntry(string! Category, Microsoft.Extensions.Logging.LogLevel Level, string! Message, System.Exception? Exception) -> void
+NetPress.Testing.LogEntry.Message.get -> string!
+NetPress.Testing.LogEntry.Message.init -> void
+NetPress.Testing.LogSink
+NetPress.Testing.LogSink.CreateLogger(string! categoryName) -> Microsoft.Extensions.Logging.ILogger!
+NetPress.Testing.LogSink.Dispose() -> void
+NetPress.Testing.LogSink.Entries.get -> System.Collections.Generic.IReadOnlyList<NetPress.Testing.LogEntry!>!
+NetPress.Testing.LogSink.LogSink() -> void
+NetPress.Testing.ShellFixture
+NetPress.Testing.ShellFixture.Clock.get -> Microsoft.Extensions.Time.Testing.FakeTimeProvider!
+NetPress.Testing.ShellFixture.CreateSiteAsync(NetPress.Testing.TestSiteOptions! options, System.Collections.Generic.IReadOnlyList<NetPress.Kernel.Plugins.TypePluginSource.Entry!>? plugins = null, System.Action<NetPress.Kernel.KernelBuilder!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>? hostServices = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Testing.TestSite!>!
+NetPress.Testing.ShellFixture.CreateSiteAsync(System.Collections.Generic.IReadOnlyList<NetPress.Kernel.Plugins.TypePluginSource.Entry!>? plugins = null, System.Action<NetPress.Kernel.KernelBuilder!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>? hostServices = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Testing.TestSite!>!
+NetPress.Testing.ShellFixture.DisposeAsync() -> System.Threading.Tasks.ValueTask
+NetPress.Testing.ShellFixture.ShellFixture() -> void
+NetPress.Testing.TestLogging
+NetPress.Testing.TestRequest
+NetPress.Testing.TestRequest.<Clone>$() -> NetPress.Testing.TestRequest!
+NetPress.Testing.TestRequest.Body.get -> string?
+NetPress.Testing.TestRequest.Body.init -> void
+NetPress.Testing.TestRequest.ContentType.get -> string!
+NetPress.Testing.TestRequest.ContentType.init -> void
+NetPress.Testing.TestRequest.Deconstruct(out string! Path) -> void
+NetPress.Testing.TestRequest.Equals(NetPress.Testing.TestRequest? other) -> bool
+NetPress.Testing.TestRequest.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Testing.TestRequest.Headers.init -> void
+NetPress.Testing.TestRequest.Method.get -> string!
+NetPress.Testing.TestRequest.Method.init -> void
+NetPress.Testing.TestRequest.Path.get -> string!
+NetPress.Testing.TestRequest.Path.init -> void
+NetPress.Testing.TestRequest.RawBody.get -> byte[]?
+NetPress.Testing.TestRequest.RawBody.init -> void
+NetPress.Testing.TestRequest.TestRequest(string! Path) -> void
+NetPress.Testing.TestRequest.User.get -> System.Security.Claims.ClaimsPrincipal?
+NetPress.Testing.TestRequest.User.init -> void
+NetPress.Testing.TestResponse
+NetPress.Testing.TestResponse.<Clone>$() -> NetPress.Testing.TestResponse!
+NetPress.Testing.TestResponse.Body.get -> string!
+NetPress.Testing.TestResponse.Body.init -> void
+NetPress.Testing.TestResponse.Deconstruct(out int StatusCode, out string! Body, out Microsoft.AspNetCore.Http.IHeaderDictionary! Headers) -> void
+NetPress.Testing.TestResponse.Equals(NetPress.Testing.TestResponse? other) -> bool
+NetPress.Testing.TestResponse.Headers.get -> Microsoft.AspNetCore.Http.IHeaderDictionary!
+NetPress.Testing.TestResponse.Headers.init -> void
+NetPress.Testing.TestResponse.StatusCode.get -> int
+NetPress.Testing.TestResponse.StatusCode.init -> void
+NetPress.Testing.TestResponse.TestResponse(int StatusCode, string! Body, Microsoft.AspNetCore.Http.IHeaderDictionary! Headers) -> void
+NetPress.Testing.TestSite
+NetPress.Testing.TestSite.Catalog.get -> NetPress.Kernel.Plugins.IPluginCatalog!
+NetPress.Testing.TestSite.Content.get -> NetPress.Contents.IContentStore!
+NetPress.Testing.TestSite.CreateScope() -> Microsoft.Extensions.DependencyInjection.AsyncServiceScope
+NetPress.Testing.TestSite.DatabasePath.get -> string?
+NetPress.Testing.TestSite.DescriptorFor(System.Collections.Generic.IReadOnlyList<NetPress.Kernel.Plugins.TypePluginSource.Entry!>! plugins, long? version = null) -> NetPress.Shells.ShellDescriptor!
+NetPress.Testing.TestSite.DisposeAsync() -> System.Threading.Tasks.ValueTask
+NetPress.Testing.TestSite.Hooks.get -> NetPress.Hooks.IHooks!
+NetPress.Testing.TestSite.HostServices.get -> System.IServiceProvider!
+NetPress.Testing.TestSite.Media.get -> NetPress.Media.IMediaLibrary!
+NetPress.Testing.TestSite.Menus.get -> NetPress.Menus.IMenuStore!
+NetPress.Testing.TestSite.ReloadAsync(System.Collections.Generic.IReadOnlyList<NetPress.Kernel.Plugins.TypePluginSource.Entry!>! plugins, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Kernel.Shells.ShellReloadResult!>!
+NetPress.Testing.TestSite.SendAsync(NetPress.Testing.TestRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Testing.TestResponse!>!
+NetPress.Testing.TestSite.SendAsync(string! path, System.Security.Claims.ClaimsPrincipal? user, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Testing.TestResponse!>!
+NetPress.Testing.TestSite.SendAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Testing.TestResponse!>!
+NetPress.Testing.TestSite.Services.get -> System.IServiceProvider!
+NetPress.Testing.TestSite.Settings.get -> NetPress.Settings.ISettingStore!
+NetPress.Testing.TestSite.Shell.get -> NetPress.Kernel.Shells.ShellContext!
+NetPress.Testing.TestSite.ShellHost.get -> NetPress.Kernel.Shells.ShellHost!
+NetPress.Testing.TestSite.Store.get -> NetPress.Testing.InMemoryShellDescriptorStore!
+NetPress.Testing.TestSite.Terms.get -> NetPress.Contents.Taxonomies.ITermStore!
+NetPress.Testing.TestSite.Users.get -> NetPress.Users.IUserDirectory!
+NetPress.Testing.TestSiteOptions
+NetPress.Testing.TestSiteOptions.DatabasePath.get -> string?
+NetPress.Testing.TestSiteOptions.DatabasePath.set -> void
+NetPress.Testing.TestSiteOptions.RunJobsWorker.get -> bool
+NetPress.Testing.TestSiteOptions.RunJobsWorker.set -> void
+NetPress.Testing.TestSiteOptions.TestSiteOptions() -> void
+NetPress.Testing.TestSiteOptions.Theme.get -> string?
+NetPress.Testing.TestSiteOptions.Theme.set -> void
+NetPress.Testing.TestSiteOptions.ThemesPath.get -> string?
+NetPress.Testing.TestSiteOptions.ThemesPath.set -> void
+NetPress.Testing.TestSiteOptions.UploadsDirectory.get -> string?
+NetPress.Testing.TestSiteOptions.UploadsDirectory.set -> void
+override NetPress.Testing.LogEntry.Equals(object? obj) -> bool
+override NetPress.Testing.LogEntry.GetHashCode() -> int
+override NetPress.Testing.LogEntry.ToString() -> string!
+override NetPress.Testing.TestRequest.Equals(object? obj) -> bool
+override NetPress.Testing.TestRequest.GetHashCode() -> int
+override NetPress.Testing.TestRequest.ToString() -> string!
+override NetPress.Testing.TestResponse.Equals(object? obj) -> bool
+override NetPress.Testing.TestResponse.GetHashCode() -> int
+override NetPress.Testing.TestResponse.ToString() -> string!
+static NetPress.Testing.LogEntry.operator !=(NetPress.Testing.LogEntry? left, NetPress.Testing.LogEntry? right) -> bool
+static NetPress.Testing.LogEntry.operator ==(NetPress.Testing.LogEntry? left, NetPress.Testing.LogEntry? right) -> bool
+static NetPress.Testing.TestLogging.AddLogSink(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, NetPress.Testing.LogSink! sink) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static NetPress.Testing.TestRequest.operator !=(NetPress.Testing.TestRequest? left, NetPress.Testing.TestRequest? right) -> bool
+static NetPress.Testing.TestRequest.operator ==(NetPress.Testing.TestRequest? left, NetPress.Testing.TestRequest? right) -> bool
+static NetPress.Testing.TestResponse.operator !=(NetPress.Testing.TestResponse? left, NetPress.Testing.TestResponse? right) -> bool
+static NetPress.Testing.TestResponse.operator ==(NetPress.Testing.TestResponse? left, NetPress.Testing.TestResponse? right) -> bool

@@ -1,0 +1,3 @@
+#nullable enable
+NetPress.Data.PluginDbContext
+NetPress.Data.PluginDbContext.PluginDbContext(Microsoft.EntityFrameworkCore.DbContextOptions! options) -> void

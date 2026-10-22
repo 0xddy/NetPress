@@ -69,6 +69,7 @@
   &lt;/ItemGroup&gt;
 &lt;/Project&gt;</code></pre>
 <p><code>NetPress.Plugin.Sdk</code> 这个 MSBuild SDK 负责：设置 <code>TargetFramework</code> 与 <code>EnableDynamicLoading</code>；引用 <code>NetPress.Sdk</code> 但不把它和其他共享程序集复制到输出（<code>Private=false</code>、<code>ExcludeAssets=runtime</code>）；校验并补全 <code>plugin.json</code>（版本号以 csproj 为准）；带上分析器（禁止引用内核程序集、禁止可变静态状态）；<code>dotnet pack</code> 产出插件包。</p>
+<p><strong>实现状态（阶段 5 第 1 周）</strong>：构建 SDK、两个 <code>dotnet new</code> 模板、CI 里的端到端模板验证在阶段 1–2 就有了；这周补的是公开 API 冻结（<code>NetPress.Sdk</code>、<code>NetPress.Sdk.Data</code>、<code>NetPress.Testing</code> 的 <code>PublicAPI.Shipped.txt</code>，PublicApiAnalyzers：删改报 RS0017、新增未登记报 RS0016；版本从 <code>1.0.0-preview</code> 起算；分析器规则随预览版发布）、<code>NetPress.Testing</code> 的完整站点入口（<code>CreateSiteAsync(TestSiteOptions, plugins)</code>，<code>TestSite.Content / Terms / Users / Menus / Settings / Media / Hooks</code>，子系统随包发布）、模板里的测试项目、三个示例插件。<code>PluginReference</code>（引用另一个插件的契约）与安装的包随后几周。</p>
 
 <pre data-title="EventsPlugin.cs —— 一个功能完整的插件"><code class="cs">public sealed class EventsPlugin : Plugin
 {

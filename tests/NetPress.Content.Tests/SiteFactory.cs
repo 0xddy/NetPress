@@ -1,20 +1,11 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using NetPress.Api;
-using NetPress.Blocks;
-using NetPress.Data;
-using NetPress.Data.Sqlite;
 using NetPress.Hooks;
-using NetPress.Identity;
-using NetPress.Jobs;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
-using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Testing;
-using NetPress.Theming;
 
 namespace NetPress.Contents.Tests;
 
@@ -41,40 +32,18 @@ internal sealed class SiteFactory : IAsyncDisposable
     /// <summary>起站点，可指定主题目录（子主题覆盖测试用临时目录）。</summary>
     public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        await using (var data = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), $"Data Source={_path}").BuildServiceProvider())
-        {
-            // 先建库：插件的 OnActivatedAsync（授予能力）在 Shell 启动时就要用到表
-            await using var migrating = data.CreateAsyncScope();
-            await migrating.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
-        }
-
+        // 完整站点由 NetPress.Testing 组合（插件作者用的就是这一行），这里只加记录器与仓库里的主题目录
         var recorder = Recorder;
-        var site = await _fixture.CreateSiteAsync(
+        return await _fixture.CreateSiteAsync(
+            new TestSiteOptions { DatabasePath = _path, UploadsDirectory = _uploads, ThemesPath = themesPath ?? ThemesPath, Theme = theme ?? "aurora" },
             plugins,
             configure: kernel =>
             {
                 kernel.ConfigureShell(o => o.ForwardedServices.Add(typeof(Recorder)));
-                kernel.ConfigureShell(o => o.DefaultTheme = theme ?? "aurora");
                 configure?.Invoke(kernel);
             },
-            hostServices: services =>
-            {
-                services.AddSingleton(recorder);
-                services
-                    .AddNetPressData(new SqliteDatabaseProvider(), $"Data Source={_path}")
-                    .AddNetPressContent()
-                    .AddNetPressRouting()
-                    .AddNetPressTheming()
-                    .AddNetPressBlocks()
-                    .AddNetPressIdentity()
-                    .AddNetPressMedia(media => media.UploadsDirectory = _uploads)
-                    .AddNetPressJobs(jobs => jobs.Worker = false)
-                    .AddNetPressApi();
-                services.Configure<ThemingOptions>(o => o.Path = themesPath ?? ThemesPath);
-            },
+            hostServices: services => services.AddSingleton(recorder),
             cancellationToken: cancellationToken);
-        return site;
     }
 
     public async ValueTask DisposeAsync()

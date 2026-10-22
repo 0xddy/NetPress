@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Samples.ReadingTime</RootNamespace>
+    <Description>NetPress 示例插件：估算阅读时间，加一个 Liquid 过滤器、一条 head 里的 meta、一个 API 响应字段。</Description>
+  </PropertyGroup>
+
+</Project>

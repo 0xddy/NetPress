@@ -1,3 +1,6 @@
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
+
 namespace NetPress;
 
 /// <summary>
@@ -12,6 +15,18 @@ public readonly record struct Html(string Value)
 
     /// <summary>是否为空。</summary>
     public bool IsEmpty => string.IsNullOrEmpty(Value);
+
+    /// <summary>HTML 转义（<c>&lt; &gt; &amp; " '</c>；非 ASCII 字符原样保留，中文不会变成实体）。插件生成标签、属性值时用。</summary>
+    /// <param name="text">文本；空为 <c>""</c>。</param>
+    /// <returns>转义后的文本。</returns>
+    public static string Escape(string? text) => text is null ? "" : TextEncoder.Encode(text);
+
+    /// <summary>把普通文本转义成一段 <see cref="Html"/>。</summary>
+    /// <param name="text">文本。</param>
+    /// <returns>HTML。</returns>
+    public static Html From(string? text) => new(Escape(text));
+
+    private static readonly HtmlEncoder TextEncoder = HtmlEncoder.Create(UnicodeRanges.All);
 
     /// <inheritdoc />
     public override string ToString() => Value ?? "";

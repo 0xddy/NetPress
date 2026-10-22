@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
     <RootNamespace>NetPress.Data.Sqlite</RootNamespace>
     <Description>NetPress 的 SQLite 提供者：开发、测试与「一个文件就是一个站」的小站部署。</Description>
   </PropertyGroup>

@@ -1,0 +1,185 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Api;
+using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Data;
+using NetPress.Data.Sqlite;
+using NetPress.Hooks;
+using NetPress.Identity;
+using NetPress.Jobs;
+using NetPress.Kernel;
+using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
+using NetPress.Media;
+using NetPress.Menus;
+using NetPress.Routing;
+using NetPress.Settings;
+using NetPress.Theming;
+using NetPress.Users;
+
+namespace NetPress.Testing;
+
+/// <summary>完整站点的选项：SQLite 库、主题、上传目录、后台任务。全部缺省时是一个临时目录里的空站点，释放时删除。</summary>
+public sealed class TestSiteOptions
+{
+    /// <summary>SQLite 库文件；空则每个站点一个临时文件（释放时删除）。</summary>
+    public string? DatabasePath { get; set; }
+
+    /// <summary>主题目录（<c>themes/</c>）；空则不加载主题，页面全部由核心兜底模板渲染。</summary>
+    public string? ThemesPath { get; set; }
+
+    /// <summary>启用的主题 ID；空则没有主题。给了 <see cref="ThemesPath"/> 一般写 <c>aurora</c>。</summary>
+    public string? Theme { get; set; }
+
+    /// <summary>上传目录；空则临时目录（释放时删除）。</summary>
+    public string? UploadsDirectory { get; set; }
+
+    /// <summary>是否跑后台任务循环（默认不跑，测试里用 <c>IJobRunner</c> 手动执行）。</summary>
+    public bool RunJobsWorker { get; set; }
+}
+
+/// <summary>完整站点：数据层（SQLite）、内容、路由、主题、区块、用户、媒体、任务、API 全部就位，插件作者一行起站。</summary>
+public sealed partial class ShellFixture
+{
+    /// <summary>
+    /// 起一个完整站点（相当于宿主的全部子系统 + 一个 SQLite 临时库，迁移已执行）：给出的插件全部可用并全部启用。
+    /// 之后用 <see cref="TestSite.Content"/>、<see cref="TestSite.SendAsync(string, System.Threading.CancellationToken)"/> 等断言行为。
+    /// </summary>
+    /// <param name="options">站点选项。</param>
+    /// <param name="plugins">插件入口类。</param>
+    /// <param name="configure">调整内核：Shell 选项、管线、核心服务。</param>
+    /// <param name="hostServices">往宿主容器里加服务（在子系统之后调用，可以替换服务）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>站点。</returns>
+    public async Task<TestSite> CreateSiteAsync(
+        TestSiteOptions options,
+        IReadOnlyList<TypePluginSource.Entry>? plugins = null,
+        Action<KernelBuilder>? configure = null,
+        Action<IServiceCollection>? hostServices = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var temporary = options.DatabasePath is null || options.UploadsDirectory is null ? Path.Combine(Path.GetTempPath(), "netpress-tests", Guid.NewGuid().ToString("N")) : null;
+        var databasePath = options.DatabasePath ?? Path.Combine(temporary!, "site.db");
+        var uploads = options.UploadsDirectory ?? Path.Combine(temporary!, "uploads");
+        Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+        var connectionString = $"Data Source={databasePath}";
+
+        // 先建库：插件的 OnActivatedAsync（授予能力）在 Shell 启动时就要用到表
+        await using (var data = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), connectionString).BuildServiceProvider())
+        {
+            await using var migrating = data.CreateAsyncScope();
+            await migrating.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+        }
+
+        var site = await CreateSiteAsync(
+            plugins,
+            configure: kernel =>
+            {
+                kernel.ConfigureShell(o => o.DefaultTheme = options.Theme);
+                configure?.Invoke(kernel);
+            },
+            hostServices: services =>
+            {
+                services
+                    .AddNetPressData(new SqliteDatabaseProvider(), connectionString)
+                    .AddNetPressContent()
+                    .AddNetPressRouting()
+                    .AddNetPressTheming()
+                    .AddNetPressBlocks()
+                    .AddNetPressIdentity()
+                    .AddNetPressMedia(media => media.UploadsDirectory = uploads)
+                    .AddNetPressJobs(jobs => jobs.Worker = options.RunJobsWorker)
+                    .AddNetPressApi();
+                if (options.ThemesPath is { } themes)
+                {
+                    services.Configure<ThemingOptions>(o => o.Path = themes);
+                }
+
+                hostServices?.Invoke(services);
+            },
+            cancellationToken);
+        site.TemporaryDirectory = temporary;
+        site.DatabasePath = databasePath;
+        return site;
+    }
+}
+
+/// <summary>完整站点上的便捷入口：一个长期作用域里的核心服务（相当于一个一直开着的请求），Shell 重建后自动换新作用域。</summary>
+public sealed partial class TestSite
+{
+    private IServiceScope? _scope;
+    private ShellContext? _scopeShell;
+
+    /// <summary>长期作用域里的服务提供者：取 <c>IContentStore</c> 这类作用域服务；Shell 重建后自动换新。</summary>
+    public IServiceProvider Services
+    {
+        get
+        {
+            var shell = Shell;
+            if (_scope is null || !ReferenceEquals(_scopeShell, shell))
+            {
+                _scope?.Dispose();
+                _scope = shell.Services.CreateScope();
+                _scopeShell = shell;
+            }
+
+            return _scope.ServiceProvider;
+        }
+    }
+
+    /// <summary>内容。</summary>
+    public IContentStore Content => Services.GetRequiredService<IContentStore>();
+
+    /// <summary>术语。</summary>
+    public ITermStore Terms => Services.GetRequiredService<ITermStore>();
+
+    /// <summary>用户。</summary>
+    public IUserDirectory Users => Services.GetRequiredService<IUserDirectory>();
+
+    /// <summary>菜单。</summary>
+    public IMenuStore Menus => Services.GetRequiredService<IMenuStore>();
+
+    /// <summary>通用设置。</summary>
+    public ISettingStore Settings => Services.GetRequiredService<ISettingStore>();
+
+    /// <summary>媒体库。</summary>
+    public IMediaLibrary Media => Services.GetRequiredService<IMediaLibrary>();
+
+    /// <summary>钩子调度（在长期作用域里）。</summary>
+    public IHooks Hooks => Services.GetRequiredService<IHooks>();
+
+    /// <summary>SQLite 库文件；只有内核的站点为 <see langword="null"/>。</summary>
+    public string? DatabasePath { get; internal set; }
+
+    internal string? TemporaryDirectory { get; set; }
+
+    private void DisposeStack()
+    {
+        _scope?.Dispose();
+        _scope = null;
+        if (DatabasePath is not null)
+        {
+            SqliteConnection.ClearAllPools();
+        }
+
+        if (TemporaryDirectory is { } directory && Directory.Exists(directory))
+        {
+            try
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+            catch (IOException)
+            {
+                // 留给系统临时目录清理
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // 同上
+            }
+        }
+    }
+}

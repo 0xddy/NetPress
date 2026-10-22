@@ -1,7 +1,7 @@
 <Project>
 
   <PropertyGroup>
-    <NetPressSdkVersion Condition="'$(NetPressSdkVersion)' == ''">0.1.0-preview.1</NetPressSdkVersion>
+    <NetPressSdkVersion Condition="'$(NetPressSdkVersion)' == ''">1.0.0-preview.1</NetPressSdkVersion>
     <_NetPressSyncedManifest>$(IntermediateOutputPath)plugin.json</_NetPressSyncedManifest>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);NetPressIncludePrivateDependencies</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
@@ -29,6 +29,12 @@
     <NetPressSharedAssemblyPrefix Include="NuGet.Versioning" />
     <NetPressSharedAssemblyPrefix Include="System." />
     <NetPressSharedAssemblyPrefix Include="Microsoft.CodeAnalysis" />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.CSharp" />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.Win32." />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.JSInterop" />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.Net.Http.Headers" />
+    <NetPressSharedAssemblyPrefix Include="netstandard" />
+    <NetPressSharedAssemblyPrefix Include="mscorlib" />
   </ItemGroup>
 
   <!-- 包的 copy-local 项由 ResolveLockFileCopyLocalFiles 在 RAR 之前加入，所以挂在 RAR 之后一次处理完 -->

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
     <RootNamespace>NetPress.Blocks</RootNamespace>
     <Description>NetPress 区块子系统：区块注册、区块树、服务端渲染管线。</Description>
   </PropertyGroup>

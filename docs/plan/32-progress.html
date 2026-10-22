@@ -14,6 +14,46 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 5 第 1 周：SDK 1.0 预览冻结公开 API、NetPress.Testing 完整站点、模板测试项目、三个示例插件</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 5 前两条：SDK 1.0 预览版冻结公开 API 并开启包验证；插件构建 SDK、<code>dotnet new</code> 模板、NetPress.Testing。调研发现构建 SDK（MSBuild SDK 包）、两个模板、CI 的打包与模板端到端验证在阶段 1–2 已就绪，这周补的是冻结机制、测试夹具的产品化、模板里的测试项目与示例插件。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交现状地图，主管做冻结机制与 NetPress.Testing，模板与验证脚本、示例插件与测试分别交两个执行者（Opus），主管验收。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（15 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>SDK 1.0 预览版冻结公开 API，开启包验证</td><td>通过</td><td><code>PublicApiAnalyzers</code> 挂在 <code>NetPressPublicApi=true</code> 的三个项目上；<code>PublicAPI.Shipped.txt</code> 分别 3248 / 2 / 111 条（含源生成的 JSON 上下文成员）；改动 Shipped 里的成员构建即失败（RS0017），新增未登记报 RS0016；<code>EnablePackageValidation</code> 三个项目都开；版本从 <code>1.0.0-preview.0.N</code> 起算（MinVer）；分析器规则 NP0001–NP0003 进 <code>AnalyzerReleases.Shipped.md</code>；架构测试 <code>PackagingTests</code> 看着清单存在、分析器规则已发布、两张共享程序集表一致</td></tr>
+  <tr><td>插件构建 SDK</td><td>通过（已有）</td><td><code>NetPress.Plugin.Sdk</code> 包：共享程序集不复制、清单校验与同步、打包；这周把它的共享程序集前缀表与加载器的 <code>SharedAssemblies.Prefixes</code> 对齐（补了 6 条），版本兜底改成 <code>1.0.0-preview.1</code></td></tr>
+  <tr><td><code>dotnet new netpress-plugin</code> 生成项目、清单、测试项目和示例钩子</td><td>通过</td><td>模板多了 <code>tests/&lt;Name&gt;.Tests</code>（xunit v3 + NetPress.Testing，一个起站用例：插件在 <code>Shell.Plugins</code> 里、<code>GET /</code> 200）；<code>eng/verify-template.ps1</code> 改为打包整个解决方案到本地源，生成 Acme.Events 后构建、跑它的测试（1 通过）、打包，并断言测试项目已按名字改名、引用了对应版本的 NetPress.Testing；本地端到端退出码 0，CI 的调用方式不变</td></tr>
+  <tr><td>NetPress.Testing：一行起站</td><td>通过</td><td><code>ShellFixture.CreateSiteAsync(new TestSiteOptions(), plugins: [typeof(X)])</code> 起完整站点（SQLite 临时库已迁移、全部子系统、可选主题目录与上传目录）；<code>TestSite.Content / Terms / Users / Menus / Settings / Media / Hooks / Services</code>；仓库里的 <code>SiteFactory</code> 改成这一行的薄封装，全部内容测试照常通过；包随 SDK 发布，子系统项目因此可打包</td></tr>
+  <tr><td>三个示例插件只依赖 SDK</td><td>通过</td><td>HelloHooks（钩子）、Events（带字段的内容类型与分类法、保存否决、<code>/api/netpress.samples.events/v1/upcoming</code>、<code>{% upcoming_events %}</code> 标签、<code>wwwroot/events.css</code> 按需排队、激活时授权）、ReadingTime（<code>reading_minutes</code> 过滤器、头部 <code>&lt;meta name="reading-time"&gt;</code>、API 响应加 <code>readingMinutes</code>）；架构测试证明三者只引用 SDK、入口密封、带源生成的入口特性；<code>SampleTests</code> 3 个用例覆盖全部行为</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>冻结机制（主管）</td><td><code>Directory.Build.targets</code> 给公开 API 项目挂 PublicApiAnalyzers 与两份清单；清单用 <code>dotnet format analyzers</code> 的修复器生成，源生成器的公开成员从构建错误里收集登记（登记名前带 <code>~</code>）；RS0041 按项目关掉（只在生成代码里响，<code>.editorconfig</code> 够不着内存里的生成树）；<code>MinVerMinimumMajorMinor=1.0</code>；<code>AnalyzerReleases</code> 发布</td></tr>
+  <tr><td>NetPress.Testing（主管）</td><td><code>TestSiteOptions</code>、完整站点的 <code>CreateSiteAsync</code> 重载（迁移、子系统、主题目录、上传目录、任务循环开关）、<code>TestSite</code> 的长期作用域与核心服务属性、临时目录清理；<code>ShellOptions.DefaultTheme</code> 可空（没有主题）；11 个内核 / 数据 / 子系统项目改成可打包（Testing 包的依赖）；架构规则改为「测试夹具可引用全部子系统」；README 重写</td></tr>
+  <tr><td>模板与验证脚本（执行者 · Opus）</td><td>测试项目 csproj（<code>OutputType=Exe</code>，xunit.v3 4.0.2 / xunit.runner.visualstudio 3.1.5 / Microsoft.NET.Test.Sdk 18.11.0，模板不在中央包管理下所以带版本）、<code>SamplePluginTests.cs</code>（随 <code>pluginClassName</code> 改名）、插件 csproj 排除 <code>tests/**</code>（否则默认通配把测试源码编进插件）、README、template.json 描述；验证脚本整解决方案打包 + 跑生成的测试；发现 .NET 10 SDK 的 <code>dotnet test</code> 没有 global.json 也走 Testing Platform</td></tr>
+  <tr><td>示例插件与测试（执行者 · Opus）</td><td><code>samples/Events</code>（<code>EventsPlugin</code>、<code>UpcomingEvents</code>、源生成 JSON 上下文、<code>wwwroot/events.css</code> 进包根）、<code>samples/ReadingTime</code>（<code>ReadingTimePlugin</code>、<code>ReadingEstimate</code>：300 汉字或 200 西文词一分钟）；slnx、架构目录、两个测试项目的引用；<code>SampleTests</code></td></tr>
+  <tr><td>测试</td><td><code>PackagingTests</code> 3 个；<code>SampleTests</code> 3 个；模板生成的测试项目 1 个（脚本里跑）。Debug 与 Release 各 383 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；<code>eng/verify-template.ps1</code> 端到端通过（打包整个解决方案 → 生成 Acme.Events → 构建、测试、打包）</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>冻结 = 清单 + 分析器，而不是版本号</td><td>把当前公开面整体写进 Shipped（首个预览就是基线），Unshipped 清空：此后删改要么改 Shipped（明确的破坏），要么登记 Unshipped（明确的新增）。包验证的基线版本比对要等第一个发布的包，先开同包内一致性检查</td></tr>
+  <tr><td>源生成的公开成员</td><td>System.Text.Json 上下文是公开类型，生成的 <code>JsonTypeInfo</code> 属性也算公开 API；修复器写不进生成文件，所以从构建错误里收集登记；它们可空性未知（RS0041）只能按项目关掉</td></tr>
+  <tr><td>NetPress.Testing 怎么带上子系统</td><td>插件作者的测试项目只引用 <code>NetPress.Testing</code> 包；它依赖的内核与子系统也打成包（<code>NetPress.Kernel</code>、<code>NetPress.Content</code>……），由 NuGet 传递；插件代码本身仍只能引用 SDK，分析器 NP0001 看着。另一条路（把子系统 DLL 塞进 Testing 包）要手抄全部传递依赖，不取</td></tr>
+  <tr><td>共享程序集两张表</td><td>加载器的 <code>SharedAssemblies.Prefixes</code> 与构建 SDK 的 <code>NetPressSharedAssemblyPrefix</code> 已经偏离（6 条）：对齐并用架构测试锁住</td></tr>
+  <tr><td>执行者的发现（SDK 冻结前补上的）</td><td>示例插件执行者从作者视角报了六条：<code>PluginLifecycleContext.IsFirstActivation</code> 从未赋值、首次引导时 <code>OnActivatedAsync</code> 根本不调（<code>ShellHost.RunLifecycleAsync</code> 在没有旧 Shell 时直接返回）——留到第 4 周「生命周期回调」一起修，示例先无条件幂等授权；SDK 没有 HTML 转义助手、标签参数取整数要自己解析、读字段值要自己拆 <code>JsonElement</code>——这周补了 <code>Html.Escape / Html.From</code>（全 Unicode 放行，中文不转实体）、<code>LiquidArguments.Number</code>、<code>ContentFieldExtensions.GetText / GetInteger / GetNumber / GetBoolean / GetDateTime / GetStrings</code>，都已进 Shipped 清单；<code>Html</code> 过 Liquid 边界会变成字符串、<code>ICapabilityRegistry.ForContentType</code> 分不清「没这个类型」——记下，后面再看</td></tr>
+  <tr><td>这周没做的</td><td><code>PluginReference</code>（引用另一个插件的契约程序集，随「插件间依赖」那周）；包验证基线；模板的 <code>netpressVersion</code> 默认值与 targets 兜底值仍是两处硬编码（发布流程定下来再统一）；<code>NetPress.Sdk.Data</code> 的 <code>PluginDbContext</code> 只有 2 条公开 API，插件迁移那周会长</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 5 第 2 周：插件包安装（上传、插件源）、签名与哈希校验、依赖审计——<code>PluginOrigin.Installed</code> 的来源、<code>plugins/{id}/{version}/</code> 落盘、<code>AllowRuntimeInstall</code> 生效、管理 API 与命令行。</li>
+  <li>之后：加载隔离与导出程序集、插件间依赖（<code>PluginReference</code>）→ 生命周期、迁移、文档存储 → 熔断与诊断 → 多实例同步、更新与回滚。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 4 收尾周：SEO / Feed / 站点地图三个内置模块、Aurora 无障碍完善——阶段 4「主题系统」收尾</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 4 最后一条：默认主题 Aurora 与 SEO、Feed、站点地图三个内置模块（<code>modules/</code> 下第 2 阶段就建好的空壳这周填实），再按阶段验收标准过一遍。仍是后端。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交现状地图，主管做契约改动（<code>Render.Head / Footer</code> 异步、<code>ISiteInfo</code>）与三个模块，测试文件交执行者（Opus），Aurora 的模板与样式打磨交执行者（Sonnet），主管冒烟、跑 Lighthouse、验收。</p>
 

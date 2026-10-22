@@ -40,9 +40,10 @@ public sealed class DependencyDirectionTests
     }
 
     [Fact]
-    public void 测试夹具只引用SDK与内核()
+    public void 测试夹具只引用SDK内核数据层与子系统()
     {
-        AssertReferencesWithin("NetPress.Testing", [.. Catalog.SdkAssemblies, "NetPress.Kernel", "NetPress.Data"]);
+        // 测试夹具是插件作者的宿主：可以组合全部子系统，但子系统不能反过来引用它
+        AssertReferencesWithin("NetPress.Testing", [.. Catalog.SdkAssemblies, "NetPress.Kernel", "NetPress.Data", "NetPress.Data.Sqlite", .. Catalog.Subsystems]);
     }
 
     [Theory]

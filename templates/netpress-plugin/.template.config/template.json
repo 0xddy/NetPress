@@ -6,7 +6,7 @@
   "groupIdentity": "NetPress.Plugin",
   "name": "NetPress 插件",
   "shortName": "netpress-plugin",
-  "description": "一个空的 NetPress 插件：项目文件、plugin.json 清单、入口类和一个示例钩子。",
+  "description": "一个空的 NetPress 插件：项目文件、plugin.json 清单、入口类、一个示例钩子，以及一个用 NetPress.Testing 起站的测试项目。",
   "tags": {
     "language": "C#",
     "type": "project"
@@ -18,7 +18,7 @@
       "type": "parameter",
       "datatype": "string",
       "description": "NetPress 插件 SDK 的版本。",
-      "defaultValue": "0.1.0-preview.1",
+      "defaultValue": "1.0.0-preview.1",
       "replaces": "NETPRESS_VERSION"
     },
     "pluginId": {

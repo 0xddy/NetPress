@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.samples.reading-time",
+  "name": "ReadingTime 示例",
+  "version": "0.0.0",
+  "description": "示例插件：按正文长度估算阅读时间，提供 reading_minutes 过滤器、单页 head 里的 meta 标签，并给内容接口加 readingMinutes 字段。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Samples.ReadingTime.dll",
+  "category": "sample"
+}

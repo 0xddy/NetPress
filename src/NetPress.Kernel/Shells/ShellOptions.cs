@@ -10,7 +10,7 @@ public sealed class ShellOptions
     public const string SectionName = "Shell";
 
     /// <summary>没有站点描述（尚未安装）或进入安全模式时用的主题。</summary>
-    public string DefaultTheme { get; set; } = "aurora";
+    public string? DefaultTheme { get; set; } = "aurora";
 
     /// <summary>钩子表选项：异常策略、统计、递归深度、熔断阈值。</summary>
     public HookOptions Hooks { get; } = new();

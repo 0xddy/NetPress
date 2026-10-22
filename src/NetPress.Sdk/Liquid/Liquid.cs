@@ -38,6 +38,21 @@ public sealed class LiquidArguments
     /// <param name="index">位置。</param>
     /// <returns>字符串；没有为 <see langword="null"/>。</returns>
     public string? Text(string name, int index = -1) => (this[name] ?? this[index])?.ToString();
+
+    /// <summary>某个整数参数：先找具名，再按位置；数字、数字字符串都认，没有或不是整数给 <paramref name="fallback"/>。</summary>
+    /// <param name="name">名字。</param>
+    /// <param name="fallback">缺省值。</param>
+    /// <param name="index">位置。</param>
+    /// <returns>整数。</returns>
+    public int Number(string name, int fallback, int index = -1) => (this[name] ?? this[index]) switch
+    {
+        int value => value,
+        long value when value is >= int.MinValue and <= int.MaxValue => (int)value,
+        decimal value when value == Math.Truncate(value) && value is >= int.MinValue and <= int.MaxValue => (int)value,
+        double value when value == Math.Truncate(value) && value is >= int.MinValue and <= int.MaxValue => (int)value,
+        string text when int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var value) => value,
+        _ => fallback,
+    };
 }
 
 /// <summary>过滤器与标签执行时能拿到的环境。</summary>

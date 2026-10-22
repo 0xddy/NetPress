@@ -108,11 +108,22 @@ dotnet run --project src/NetPress.AppHost
 cd client && pnpm install && pnpm build
 ```
 
-验证 `dotnet new netpress-plugin` 模板能生成可编译的插件：
+验证 `dotnet new netpress-plugin` 模板能生成可编译、可测试的插件（打包整个解决方案到本地源，再生成、构建、跑测试）：
 
 ```bash
 pwsh eng/verify-template.ps1
 ```
+
+## 写插件
+
+SDK 从 `1.0.0-preview.1` 起冻结公开 API（`src/NetPress.Sdk/PublicAPI.Shipped.txt`，改动即构建失败），插件只引用 `NetPress.Sdk`，用 `NetPress.Plugin.Sdk` 构建，用 `NetPress.Testing` 一行起站测试：
+
+```bash
+dotnet new netpress-plugin -n Acme.Events
+dotnet test Acme.Events/tests/Acme.Events.Tests
+```
+
+示例插件在 `samples/`（钩子、带字段与 API 的内容类型、Liquid 过滤器与头部输出），都只依赖 SDK。
 
 ## 仓库结构
 
@@ -122,12 +133,12 @@ pwsh eng/verify-template.ps1
 | `src/NetPress.Kernel`、`src/NetPress.Data*` | 宿主核心（Shell、钩子调度、插件加载）与数据层（EF Core，PostgreSQL / SQLite） |
 | `src/NetPress.{Content,Routing,Theming,Blocks,Identity,Media,Jobs,Api,Admin}` | 子系统，只通过 SDK 里的接口互相交流 |
 | `src/NetPress.Host`、`src/NetPress.Cli` | 组合根：Web 宿主与命令行 |
-| `src/NetPress.Testing` | 插件测试夹具，随 SDK 发布 |
+| `src/NetPress.Testing` | 插件测试夹具（`ShellFixture.CreateSiteAsync(new TestSiteOptions(), plugins: [...])` 起完整站点），随 SDK 发布 |
 | `modules/` | 内置模块，和第三方插件用同一套 SDK |
 | `themes/` | 默认主题 Aurora 与主题开发模板 |
 | `build/NetPress.Plugin.Sdk` | 插件用的 MSBuild SDK |
 | `templates/` | `dotnet new` 模板：`netpress-plugin`、`netpress-theme` |
-| `samples/` | 示例插件 |
+| `samples/` | 示例插件：HelloHooks、Events、ReadingTime |
 | `client/` | 前端工作区（区块编辑器、编辑器 SDK、后台脚本） |
 | `tests/` | 架构、单元、快照、集成测试 |
 | `docs/` | 技术方案与实施日志 |

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
     <RootNamespace>NetPress.Kernel</RootNamespace>
     <Description>NetPress 宿主核心：Shell 构建与切换、钩子调度、插件加载、依赖解析。</Description>
   </PropertyGroup>

@@ -5,6 +5,12 @@
     <Description>一个 NetPress 插件。</Description>
   </PropertyGroup>
 
+  <!-- tests/ 下是独立的测试项目：别让插件项目的默认通配把它的源码（和它的 obj/）也编进来 -->
+  <ItemGroup>
+    <Compile Remove="tests/**" />
+    <None Remove="tests/**" />
+  </ItemGroup>
+
   <!--
     私有依赖直接 PackageReference，各插件互不可见：
     <ItemGroup>

@@ -1,0 +1,17 @@
+/* 活动单页与「即将开始」列表的样式；只在活动单页排队（见 EventsPlugin 的 AssetHooks.Enqueue）。 */
+.event-meta {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.875rem;
+  color: #555;
+}
+
+.upcoming-events {
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: square;
+}
+
+.upcoming-events > li + li {
+  margin-top: 0.25rem;
+}

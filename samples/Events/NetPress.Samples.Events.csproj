@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Samples.Events</RootNamespace>
+    <Description>NetPress 示例插件：自定义内容类型「活动」，带字段、分类法、否决校验、插件端点、Liquid 标签与样式。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 插件目录下的 wwwroot 由宿主出成 /_plugins/{id}/{version}/… -->
+    <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
+  </ItemGroup>
+
+</Project>

@@ -3,11 +3,13 @@
 .SYNOPSIS
   验证 dotnet new netpress-plugin / netpress-theme 模板：生成的插件能用打包出来的 NetPress.Plugin.Sdk 与 NetPress.Sdk 编译并打包。
 .DESCRIPTION
-  1. dotnet pack NetPress.Sdk、NetPress.Plugin.Sdk、NetPress.Templates 到 PackagesDir（-SkipPack 跳过）；
+  1. dotnet pack 整个解决方案到 PackagesDir（-SkipPack 跳过）：生成的测试项目要从本地包源还原
+     NetPress.Testing 及它依赖的全部子系统包，所以不能只打那三个包；
   2. 安装模板包，在临时目录生成 Acme.Events 插件，用本地包源还原、构建、打包；
   3. 检查输出里的 plugin.json 已同步版本、nupkg 含 plugin.json；
-  4. 生成主题模板并检查 theme.json；
-  5. 卸载模板、删除临时目录。
+  4. 跑生成的测试项目（tests/Acme.Events.Tests）：模板带的冒烟测试要在用户机器上用普通 dotnet test 跑通；
+  5. 生成主题模板并检查 theme.json；
+  6. 卸载模板、删除临时目录。
 #>
 [CmdletBinding()]
 param(
@@ -30,9 +32,9 @@ function Invoke-Step([string]$Title, [scriptblock]$Action) {
 }
 
 if (-not $SkipPack) {
-    Invoke-Step "打包 NetPress.Sdk" { dotnet pack (Join-Path $root "src/NetPress.Sdk/NetPress.Sdk.csproj") -c $Configuration -o $PackagesDir --nologo }
-    Invoke-Step "打包 NetPress.Plugin.Sdk" { dotnet pack (Join-Path $root "build/NetPress.Plugin.Sdk/NetPress.Plugin.Sdk.csproj") -c $Configuration -o $PackagesDir --nologo }
-    Invoke-Step "打包 NetPress.Templates" { dotnet pack (Join-Path $root "templates/NetPress.Templates.csproj") -c $Configuration -o $PackagesDir --nologo }
+    # 整个解决方案：NetPress.Testing 的依赖（Kernel、Data、Content、Routing、Theming、Blocks、Identity、Media、Jobs、Api）
+    # 也必须进本地包源，否则生成的测试项目还原不了
+    Invoke-Step "打包整个解决方案" { dotnet pack (Join-Path $root "NetPress.slnx") -c $Configuration -o $PackagesDir --nologo }
 }
 
 $sdkPackage = Get-ChildItem $PackagesDir -Filter "NetPress.Plugin.Sdk.*.nupkg" | Where-Object { $_.Name -notlike "*.symbols.nupkg" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -80,6 +82,16 @@ try {
     $sdkCopied = Get-ChildItem (Split-Path $outManifest.FullName) -Filter "NetPress.Sdk.dll"
     if ($sdkCopied) { throw "共享程序集 NetPress.Sdk.dll 不应复制到插件输出目录" }
 
+    # 模板带的测试项目：用户机器上没有仓库的 global.json（也就没有 Microsoft.Testing.Platform 运行器配置），
+    # 所以它必须能用普通 dotnet test 跑通，并且只从本地包源 + nuget.org 还原
+    $testDir = Join-Path $pluginDir "tests/Acme.Events.Tests"
+    $testProject = Join-Path $testDir "Acme.Events.Tests.csproj"
+    if (-not (Test-Path $testProject)) { throw "测试项目应为 tests/Acme.Events.Tests/Acme.Events.Tests.csproj" }
+    if (-not (Test-Path (Join-Path $testDir "AcmeEventsPluginTests.cs"))) { throw "测试文件应重命名为 AcmeEventsPluginTests.cs" }
+    $testCsproj = Get-Content $testProject -Raw
+    if ($testCsproj -notmatch [regex]::Escape("Include=""NetPress.Testing"" Version=""$version""")) { throw "测试项目应引用 NetPress.Testing $version：`n$testCsproj" }
+    Invoke-Step "跑生成的测试项目" { dotnet test $testProject -c $Configuration --nologo }
+
     $packOut = Join-Path $work "packages"
     Invoke-Step "打包插件" { dotnet pack $pluginDir -c $Configuration -o $packOut --nologo }
     $pluginPackage = Get-ChildItem $packOut -Filter "Acme.Events.*.nupkg" | Select-Object -First 1
@@ -102,7 +114,7 @@ try {
     if (-not (Test-Path (Join-Path $themeDir "templates/index.liquid"))) { throw "主题应含 templates/index.liquid" }
 
     Write-Host ""
-    Write-Host "模板验证通过：Acme.Events 可编译、可打包；demo-theme 已生成。" -ForegroundColor Green
+    Write-Host "模板验证通过：Acme.Events 可编译、测试可跑、可打包；demo-theme 已生成。" -ForegroundColor Green
 }
 finally {
     dotnet new uninstall NetPress.Templates | Out-Null

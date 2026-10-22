@@ -17,12 +17,12 @@ namespace NetPress.Testing;
 /// 内存站点夹具：一行代码起一个带指定插件的站点（宿主容器 + Shell 管理器 + 内存站点描述存储），
 /// 不碰数据库、不开 Kestrel。插件以类型给出，可以是测试程序集里的类。
 /// </summary>
-public sealed class ShellFixture : IAsyncDisposable
+public sealed partial class ShellFixture : IAsyncDisposable
 {
     /// <summary>可控时钟，初始为 2026-01-01T00:00:00Z。</summary>
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
-    /// <summary>起一个站点：给出的插件全部可用并全部启用。</summary>
+    /// <summary>起一个只有内核的站点（没有数据库与子系统，测内核与钩子用）：给出的插件全部可用并全部启用。要测内容、渲染、API 用带 <see cref="TestSiteOptions"/> 的重载。</summary>
     /// <param name="plugins">插件入口类（可带显式清单与来源）。</param>
     /// <param name="configure">调整内核：Shell 选项、管线、核心服务。</param>
     /// <param name="hostServices">往宿主容器里加服务（日志提供者、要转发的单例）。</param>
@@ -70,7 +70,7 @@ public sealed class ShellFixture : IAsyncDisposable
 }
 
 /// <summary>夹具起的一个站点。</summary>
-public sealed class TestSite : IAsyncDisposable
+public sealed partial class TestSite : IAsyncDisposable
 {
     private readonly ServiceProvider _host;
     private readonly TypePluginSource _source;
@@ -212,7 +212,12 @@ public sealed class TestSite : IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => _host.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        _scope?.Dispose();
+        await _host.DisposeAsync();
+        DisposeStack();
+    }
 
     /// <summary>最小 API 按这个特性判断请求有没有正文（Kestrel 会提供，内存里的请求要自己给）。</summary>
     private sealed class BodyDetection(bool canHaveBody) : Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature

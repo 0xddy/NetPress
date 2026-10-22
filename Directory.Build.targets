@@ -1,9 +1,22 @@
 <Project>
 
-  <!-- 公开 API 程序集（NetPress.Sdk*）强制 XML 注释：把 Directory.Build.props 里放行的 CS1591 收回 -->
+  <!-- 公开 API 程序集（NetPress.Sdk*、NetPress.Testing）强制 XML 注释：把 Directory.Build.props 里放行的 CS1591 收回 -->
   <PropertyGroup Condition="'$(NetPressPublicApi)' == 'true'">
     <NoWarn>$(NoWarn.Replace('CS1591', ''))</NoWarn>
+    <!-- RS0041（公开成员用了可空性未知的类型）只在源生成器（System.Text.Json 上下文）的代码里响，而 .editorconfig 够不着内存里的生成树：按项目关掉。生成的公开成员照常登记进 PublicAPI.Shipped.txt（登记名前带 ~），名字从构建错误 RS0016 里抄 -->
+    <NoWarn>$(NoWarn);RS0041</NoWarn>
   </PropertyGroup>
+
+  <!--
+    公开 API 冻结（阶段 5 第 1 周）：PublicAPI.Shipped.txt 是已发布的公开面，PublicAPI.Unshipped.txt 是下个版本新增的。
+    新加公开成员不登记 → RS0016 错误；删掉或改掉 Shipped 里的成员 → RS0017 错误（破坏兼容）。
+    登记的办法：dotnet format analyzers 项目文件，参数 diagnostics 给 RS0016（自动写进 Unshipped）；发布时把 Unshipped 搬进 Shipped。
+  -->
+  <ItemGroup Condition="'$(NetPressPublicApi)' == 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Shipped.txt" Condition="Exists('$(MSBuildProjectDirectory)/PublicAPI.Shipped.txt')" Visible="false" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Unshipped.txt" Condition="Exists('$(MSBuildProjectDirectory)/PublicAPI.Unshipped.txt')" Visible="false" />
+  </ItemGroup>
 
   <!-- 可打包项目附带 README -->
   <ItemGroup Condition="'$(IsPackable)' == 'true' And Exists('$(MSBuildProjectDirectory)/README.md')">

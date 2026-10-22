@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
     <RootNamespace>NetPress.Media</RootNamespace>
     <Description>NetPress 媒体子系统：上传、图像处理、文件存储。</Description>
   </PropertyGroup>

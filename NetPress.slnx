@@ -50,7 +50,9 @@
     <Project Path="templates/NetPress.Templates.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Events/NetPress.Samples.Events.csproj" />
     <Project Path="samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />
+    <Project Path="samples/ReadingTime/NetPress.Samples.ReadingTime.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/NetPress.Benchmarks/NetPress.Benchmarks.csproj" />

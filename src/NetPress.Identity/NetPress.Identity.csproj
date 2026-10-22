@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
     <RootNamespace>NetPress.Identity</RootNamespace>
     <Description>NetPress 身份子系统：用户、角色、能力、令牌。</Description>
   </PropertyGroup>

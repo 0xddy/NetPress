@@ -4,6 +4,7 @@
     <RootNamespace>NetPress.Testing</RootNamespace>
     <IsPackable>true</IsPackable>
     <NetPressPublicApi>true</NetPressPublicApi>
+    <EnablePackageValidation>true</EnablePackageValidation>
     <Description>NetPress 插件测试夹具：一行代码起一个带指定插件的内存站点，断言钩子、渲染、API 输出。随 SDK 一起发布。</Description>
     <PackageTags>netpress;cms;plugin;testing</PackageTags>
   </PropertyGroup>
@@ -12,6 +13,17 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <!-- 完整站点：插件作者一行起站要用到的全部子系统（包里带上它们，插件代码本身仍只能引用 SDK，分析器 NP0001 看着） -->
+    <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+    <ProjectReference Include="../NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <ProjectReference Include="../NetPress.Content/NetPress.Content.csproj" />
+    <ProjectReference Include="../NetPress.Routing/NetPress.Routing.csproj" />
+    <ProjectReference Include="../NetPress.Theming/NetPress.Theming.csproj" />
+    <ProjectReference Include="../NetPress.Blocks/NetPress.Blocks.csproj" />
+    <ProjectReference Include="../NetPress.Identity/NetPress.Identity.csproj" />
+    <ProjectReference Include="../NetPress.Media/NetPress.Media.csproj" />
+    <ProjectReference Include="../NetPress.Jobs/NetPress.Jobs.csproj" />
+    <ProjectReference Include="../NetPress.Api/NetPress.Api.csproj" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 

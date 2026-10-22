@@ -16,6 +16,8 @@ indent_size = 2
 trim_trailing_whitespace = false
 
 [*.{cs,razor}]
+# 公开 API 清单：源生成器（System.Text.Json 上下文）的公开成员是可空性未知的，RS0041 只会在那里响，关掉；这些成员照常登记进 PublicAPI.Shipped.txt
+dotnet_diagnostic.RS0041.severity = none
 # 组织 using
 dotnet_sort_system_directives_first = true
 dotnet_separate_import_directive_groups = false

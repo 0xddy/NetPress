@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
     <RootNamespace>NetPress.Data</RootNamespace>
     <Description>NetPress 核心数据层：核心 DbContext、迁移运行器、数据库提供者抽象。</Description>
   </PropertyGroup>

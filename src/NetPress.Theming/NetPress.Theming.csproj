@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
     <RootNamespace>NetPress.Theming</RootNamespace>
     <!-- Fluid 的 ITemplateCache 标为「评估中」（FLUID001）：片段缓存要按修改时间精确匹配，只能实现它 -->
     <NoWarn>$(NoWarn);FLUID001</NoWarn>
