@@ -125,6 +125,14 @@ dotnet test Acme.Events/tests/Acme.Events.Tests
 
 示例插件在 `samples/`（钩子、带字段与 API 的内容类型、Liquid 过滤器与头部输出），都只依赖 SDK。
 
+装一个插件包（`dotnet pack` 出来的 nupkg，或配置了 `Plugins:Sources` 后按包 ID 从插件源取）：
+
+```bash
+dotnet run --project src/NetPress.Cli -- plugin install ./NetPress.Samples.HelloHooks.1.0.0.nupkg --enable
+```
+
+安装做哈希、NuGet 签名（`Plugins:RequireSignedPackages`、`Plugins:TrustedSigners`）与依赖审计（宿主版本、依赖、冲突、共享程序集副本、漏洞库），解包到数据目录的 `plugins/{id}/{version}/`；`Plugins:AllowRuntimeInstall=false` 是不可变部署模式。
+
 ## 仓库结构
 
 | 目录 | 内容 |

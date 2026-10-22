@@ -14,6 +14,45 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 5 第 2 周：插件包安装（上传、插件源）、签名与哈希校验、依赖审计</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 5 第三条。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交现状地图（没有已安装来源、没有安装目录选项、NuGet.Protocol 还没被引用、签名方案未定），主管定方案并做内核（安装器、已安装来源、选项、审计、签名），管理 API、命令行、内核测试分别交三个执行者（Opus），主管冒烟、文档、验收。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（15 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>安装：下载 → 校验签名与哈希 → 解析清单 → 检查宿主版本、依赖、冲突 → 解压到 <code>plugins/{id}/{version}/</code></td><td>通过</td><td>内核 <code>PluginInstallerTests</code> 6 个用例：上传安装与启用（<code>lib/</code> 平铺到根、<code>package.nupkg</code> 与 <code>install.json</code>、目录来源 <code>Installed</code>、站点描述按精确版本启用后插件在 Shell 里、同版本覆盖）；哈希 / 无清单 / 清单非法 / 缺主程序集 / 超大小的错误；审计阻止与 <code>force</code>（宿主版本、依赖缺失、与已启用插件冲突、共享程序集副本只警告且不解包）；要求签名与不可变部署；本地插件源的搜索与安装（含未知包、未知版本、没配源）；卸载与目录名不符的问题</td></tr>
+  <tr><td>上传与插件源两条路；不可变部署模式</td><td>通过</td><td><code>PluginInstallApiTests</code> 4 个用例：编辑 403；管理员上传 200、<code>/installed</code> 来源 <code>upload</code>；未启用可删 204，<code>enable=true</code> 重装后描述里有它且文章页标题带示例插件的 ✦，启用中删 409，停用后删 204、再删 404；错哈希 422 <code>hash</code>（<code>force</code> 也越不过）、无清单 422 <code>layout</code>；<code>AllowRuntimeInstall=false</code> 403「不可变部署模式」；本地目录源的搜索与按 ID 安装、未知 ID 404</td></tr>
+  <tr><td>命令行</td><td>通过</td><td><code>CliTests</code> 3 个用例：<code>plugin install</code> → <code>installed</code> / <code>enable</code> / <code>list</code> 显示 <code>(Installed)</code> / <code>uninstall</code> 被拒 / <code>disable</code> / <code>uninstall</code> 目录删净；错哈希与无清单失败；本地源（环境变量 <code>Plugins__Sources__0__*</code>）<code>search</code> 与 <code>install --enable</code>。宿主冒烟见下</td></tr>
+  <tr><td>签名与哈希</td><td>通过（签名以 NuGet 包签名为准）</td><td>哈希：包文件 SHA-256，可给期望值比对，记进 <code>install.json</code>；签名：读 nupkg 的主签名证书，<code>RequireSignedPackages</code> 要求有签名，<code>TrustedSigners</code> 非空时只接受列表里的指纹，证书链用 NuGet 的校验器（完整性 + 信任与有效性）跑一遍，不通过在要求签名时是错误、否则是警告。测试覆盖了未签名被拒；签名包的正向路径需要一张证书，留给发布流程定下来后补</td></tr>
+  <tr><td>依赖审计（含 NuGet 漏洞库）</td><td>通过</td><td>宿主版本、依赖缺失 / 版本不符、与已启用插件冲突、SDK 版本不兼容、共享程序集副本（警告并跳过解包）都有用例；漏洞库走插件源的 <code>VulnerabilityInfo</code> 资源（nuget.org 有，本地目录没有→记「不可用」），私有依赖按程序集名当包名查，高危 / 严重为错误、其余为警告——没有可用源时跳过并记一条提示</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>内核（主管）</td><td><code>PluginOptions.InstallDirectory / Sources / RequireSignedPackages / TrustedSigners / AuditVulnerabilities / MaxPackageSize</code>；<code>InstalledPluginSource</code>（<code>DescribeDirectoryAsync</code> 多了来源参数）；<code>PluginInstaller</code>（流式落盘与哈希、大小上限、清单与布局、签名、审计、解包、<code>install.json</code>、刷新目录；从源安装用 <code>FindPackageByIdResource</code>，搜索用 <code>PackageSearchResource</code>）；宿主与命令行把安装目录指到数据目录的 <code>plugins/</code>；引入 <code>NuGet.Packaging / NuGet.Protocol</code>，并钉住传递依赖 <code>System.Security.Cryptography.Pkcs</code>（旧版有 NU1902 / NU1903 漏洞）；日志 130–133</td></tr>
+  <tr><td>管理 API（执行者 · Opus）</td><td><code>POST /api/v1/admin/plugins/install</code>（multipart：file、sha256、force、enable、audit；<code>DisableAntiforgery</code>，cookie 登录仍过 CSRF 过滤器）、<code>POST /install-from-source</code>、<code>GET /search</code>、<code>GET /installed</code>、<code>DELETE /{id}/package?version=</code>；不可变部署 403、审计失败 422 带发现、启用失败沿用 422 并说明包已装；DTO 六个；<code>IPluginInstaller</code> 转发进 Shell 容器。坑：<code>ApiJsonContext</code> 的 <code>WhenWritingNull</code> 经解析器链注入后不生效，可空字段要逐个标 <code>JsonIgnore</code></td></tr>
+  <tr><td>命令行（执行者 · Opus）</td><td><code>PluginInstallCommands</code>：<code>plugin install &lt;文件或包 ID&gt; [--version] [--source] [--sha256] [--force] [--enable] [--no-audit]</code>、<code>plugin uninstall &lt;id&gt; [--version]</code>、<code>plugin search</code>、<code>plugin installed</code>、<code>plugin sources</code>；<code>Toggle</code> 拆成可复用的 <code>EnableAsync / DisableAsync</code>；<code>plugin enable</code> 的提示加上已安装的包</td></tr>
+  <tr><td>测试（执行者 · Opus）</td><td>内核 6 个、API 4 个、命令行 3 个用例（三个执行者各自现场把编译好的 HelloHooks 打成 nupkg，本地源要带 nuspec）。Debug 与 Release 各 396 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；宿主冒烟：<code>plugin install …HelloHooks.1.0.0-preview.0.18.nupkg --enable</code> → <code>data/plugins/netpress.samples.hello-hooks/1.0.0-preview.0.18/</code> 平铺落盘、<code>plugin installed / list</code> 显示 <code>(Installed)</code>、宿主渲染的标题带 ✦（插件真从安装目录加载并生效）、<code>uninstall</code> 被拒 → <code>disable</code> → <code>uninstall</code> 目录删净</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>签名方案</td><td>15 只说「插件源上的包要求签名」。包是 nupkg、库里已有 NuGet.Protocol，就用 NuGet 自己的作者 / 仓库签名（<code>PackageArchiveReader</code> + <code>PackageSignatureVerifier</code>），不自造 Ed25519：发布者用 <code>dotnet nuget sign</code>，站点配指纹即可</td></tr>
+  <tr><td>解包布局</td><td><code>lib/{tfm}/</code> 平铺到版本目录根，这样 <code>plugin.json</code> 的 <code>assembly</code>（构建 SDK 同步进去的文件名）直接可用，开发目录与已安装目录对加载器长得一样；共享程序集的私有副本不解（加载器本来也忽略）；原包留一份 <code>package.nupkg</code> 给以后回滚与复核</td></tr>
+  <tr><td>审计什么时候阻止</td><td>清单、布局、哈希、签名的问题一律阻止；宿主版本、依赖、冲突、SDK 版本、高危漏洞默认阻止但 <code>force</code> 可越过（管理员明知故犯要留记录：发现照样写回结果）；共享副本、低危漏洞、可选依赖缺失只是警告 / 提示</td></tr>
+  <tr><td>安装不等于启用</td><td>安装只落盘；启用仍走站点描述（先建候选 Shell 再写库），API 与命令行的 <code>enable</code> 只是把两步连起来；卸载前必须停用（安装器看站点描述拒绝）</td></tr>
+  <tr><td>执行者的发现</td><td>三个执行者各自撞上同一个内核缺陷并报回：<code>PluginRef</code> 是结构体，<code>FirstOrDefault(...) is { }</code> 恒为真，不带版本的卸载一律被当成「已启用」拒绝——主管改成逐项比较后内核用例转绿。另两条接线事实：<code>ShellHost.BootAsync</code> 不落盘描述，所以冲突检查与卸载保护只在描述存库后生效（API / 命令行本来就先存）；本地目录插件源的 nupkg 必须带 nuspec</td></tr>
+  <tr><td>这周没做的</td><td>升级与回滚（保留旧版本包已经做了，切换与 <code>OnUpgradedAsync</code> 随生命周期周）；停用时「有插件依赖它」的提示与一并停用；卸载时的数据删除与 <code>OnUninstallingAsync</code>；更新检查任务与自动更新；套件 <code>bundle.json</code>；签名包的正向测试（要证书）；多实例的包同步</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 5 第 3 周：加载隔离、导出程序集、插件间依赖——<code>exports</code> 的契约程序集交给依赖方的加载上下文、<code>PluginReference</code> 在构建 SDK 里落地（编译期只拿契约）、依赖冲突共存测试（两个插件各带不同版本的同名私有依赖）。</li>
+  <li>之后：生命周期回调（含首次激活的修复）、插件迁移、文档存储 → 熔断与诊断 → 多实例同步、更新与回滚。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 5 第 1 周：SDK 1.0 预览冻结公开 API、NetPress.Testing 完整站点、模板测试项目、三个示例插件</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 5 前两条：SDK 1.0 预览版冻结公开 API 并开启包验证；插件构建 SDK、<code>dotnet new</code> 模板、NetPress.Testing。调研发现构建 SDK（MSBuild SDK 包）、两个模板、CI 的打包与模板端到端验证在阶段 1–2 已就绪，这周补的是冻结机制、测试夹具的产品化、模板里的测试项目与示例插件。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交现状地图，主管做冻结机制与 NetPress.Testing，模板与验证脚本、示例插件与测试分别交两个执行者（Opus），主管验收。</p>
 

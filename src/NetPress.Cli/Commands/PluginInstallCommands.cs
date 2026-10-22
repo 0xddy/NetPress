@@ -1,0 +1,223 @@
+using System.CommandLine;
+using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using NetPress.Kernel.Plugins;
+using NuGet.Versioning;
+
+namespace NetPress.Cli.Commands;
+
+/// <summary>
+/// <c>netpress plugin install / uninstall / search / installed / sources</c>：插件包管理，走内核的 <see cref="IPluginInstaller"/>
+/// （哈希与签名、清单与布局、审计，再解包到 <c>{Plugins:InstallDirectory}/{id}/{version}/</c>）。
+/// 安装不等于启用：装完要 <c>plugin enable</c>（或 <c>install --enable</c>）才会写进站点描述。
+/// </summary>
+internal static class PluginInstallCommands
+{
+    public static Command Install(CommandContext context)
+    {
+        var package = new Argument<string>("package") { Description = "包文件路径（.nupkg）或插件源里的包 ID" };
+        var version = new Option<string?>("--version") { Description = "版本（按包 ID 从插件源安装时用）；缺省为最新稳定版" };
+        var source = new Option<string?>("--source") { Description = "只用这个插件源（Plugins:Sources 里的名字）" };
+        var sha256 = new Option<string?>("--sha256") { Description = "期望的包文件 SHA-256（十六进制）；给了就比对，不一致不装" };
+        var force = new Option<bool>("--force") { Description = "越过审计里的错误（宿主版本、依赖、冲突、漏洞）继续安装；签名与哈希的错误不能越过" };
+        var enable = new Option<bool>("--enable") { Description = "安装后立即启用刚装的这个版本" };
+        var noAudit = new Option<bool>("--no-audit") { Description = "跳过插件源的漏洞库检查" };
+
+        var command = new Command("install", "安装插件包（本地 nupkg 或插件源里的包 ID）");
+        command.Arguments.Add(package);
+        command.Options.Add(version);
+        command.Options.Add(source);
+        command.Options.Add(sha256);
+        command.Options.Add(force);
+        command.Options.Add(enable);
+        command.Options.Add(noAudit);
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            var target = parse.GetValue(package)!;
+            var file = File.Exists(target);
+            if (!file && target.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
+            {
+                await context.Error.WriteLineAsync($"包文件 {target} 不存在");
+                return CliApp.Failed;
+            }
+
+            await using var runtime = context.CreateRuntime(parse);
+            var installer = runtime.Services.GetRequiredService<IPluginInstaller>();
+            var options = new PluginInstallOptions
+            {
+                ExpectedSha256 = parse.GetValue(sha256),
+                Force = parse.GetValue(force),
+                Audit = !parse.GetValue(noAudit),
+                Source = parse.GetValue(source),
+            };
+
+            PluginInstallResult result;
+            if (file)
+            {
+                await using var stream = File.OpenRead(target);
+                result = await installer.InstallAsync(stream, options, cancellationToken);
+            }
+            else
+            {
+                result = await installer.InstallAsync(target, parse.GetValue(version), options, cancellationToken);
+            }
+
+            if (!result.Succeeded)
+            {
+                await runtime.Error.WriteLineAsync(result.Id is { } failedId ? $"安装 {failedId} 失败：" : $"安装 {target} 失败：");
+                await WriteFindingsAsync(runtime.Error, result.Findings);
+                return CliApp.Failed;
+            }
+
+            var replaced = result.Replaced ? "（覆盖了同版本）" : "";
+            await runtime.Output.WriteLineAsync($"已安装 {result.Id} {result.Version!.ToNormalizedString()} → {result.Directory}{replaced}");
+            await runtime.Output.WriteLineAsync($"  SHA-256 {result.Sha256}");
+            if (result.Signature is { } signature)
+            {
+                var trusted = signature.Trusted ? "受信任" : "不在受信任发布者列表";
+                var chain = signature.ChainValid ? "证书链通过" : "证书链未通过";
+                var timestamp = signature.Timestamp is { } at ? $"，时间戳 {at.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}Z" : "";
+                await runtime.Output.WriteLineAsync($"  签名 {signature.Subject}（{signature.Fingerprint}）：{trusted}，{chain}{timestamp}");
+            }
+
+            await WriteFindingsAsync(runtime.Output, result.Findings);
+            if (!parse.GetValue(enable))
+            {
+                await runtime.Output.WriteLineAsync($"尚未启用；用 plugin enable {result.Id} 启用。");
+                return CliApp.Ok;
+            }
+
+            return await PluginCommands.EnableAsync(runtime, result.Id!, result.Version, cancellationToken);
+        });
+        return command;
+    }
+
+    public static Command Uninstall(CommandContext context)
+    {
+        var id = new Argument<string>("id") { Description = "插件 ID" };
+        var version = new Option<string?>("--version") { Description = "只删这个版本；缺省删全部版本" };
+
+        var command = new Command("uninstall", "删除已安装的插件包（已启用的要先停用）");
+        command.Arguments.Add(id);
+        command.Options.Add(version);
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            var pluginId = parse.GetValue(id)!;
+            SemanticVersion? wanted = null;
+            if (parse.GetValue(version) is { Length: > 0 } text && !SemanticVersion.TryParse(text, out wanted))
+            {
+                await context.Error.WriteLineAsync($"版本 {text} 不是合法的语义化版本");
+                return CliApp.Failed;
+            }
+
+            await using var runtime = context.CreateRuntime(parse);
+            var installer = runtime.Services.GetRequiredService<IPluginInstaller>();
+            var result = await installer.UninstallAsync(pluginId, wanted, cancellationToken);
+            if (!result.Succeeded)
+            {
+                var message = result.Message ?? $"没有删除 {pluginId}";
+                if (message.Contains("已启用", StringComparison.Ordinal))
+                {
+                    message += $"：plugin disable {pluginId}";
+                }
+
+                await runtime.Error.WriteLineAsync(message);
+                return CliApp.Failed;
+            }
+
+            await runtime.Output.WriteLineAsync($"已删除插件包 {pluginId} {wanted?.ToNormalizedString() ?? "的全部版本"}。");
+            return CliApp.Ok;
+        });
+        return command;
+    }
+
+    public static Command Search(CommandContext context)
+    {
+        var query = new Argument<string>("query") { Description = "关键词" };
+        var take = new Option<int>("--take") { Description = "最多几条", DefaultValueFactory = static _ => 20 };
+
+        var command = new Command("search", "在配置的插件源里搜索包");
+        command.Arguments.Add(query);
+        command.Options.Add(take);
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            await using var runtime = context.CreateRuntime(parse);
+            var installer = runtime.Services.GetRequiredService<IPluginInstaller>();
+            var packages = await installer.SearchAsync(parse.GetValue(query)!, parse.GetValue(take), cancellationToken);
+            if (packages.Count == 0)
+            {
+                await runtime.Output.WriteLineAsync("没有找到");
+                return CliApp.Ok;
+            }
+
+            await runtime.Output.WriteLineAsync($"找到 {packages.Count} 个包：");
+            foreach (var found in packages)
+            {
+                await runtime.Output.WriteLineAsync($"  {found.Id} {found.Version}  {found.Title ?? ""}  ({found.Source})");
+            }
+
+            return CliApp.Ok;
+        });
+        return command;
+    }
+
+    public static Command Installed(CommandContext context)
+    {
+        var command = new Command("installed", "列出已安装的插件包（安装目录里的 install.json）");
+        command.SetAction(async (parse, _) =>
+        {
+            await using var runtime = context.CreateRuntime(parse);
+            var installer = runtime.Services.GetRequiredService<IPluginInstaller>();
+            var packages = installer.Installed();
+            var root = runtime.Services.GetRequiredService<IOptions<PluginOptions>>().Value.InstallDirectory ?? "（未配置）";
+            await runtime.Output.WriteLineAsync($"已安装的插件包 {packages.Count} 个（{root}）");
+            foreach (var installed in packages)
+            {
+                var at = installed.InstalledAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                await runtime.Output.WriteLineAsync($"  {installed.Id} {installed.Version}  安装于 {at}Z  来源 {installed.Source}  签名 {installed.Signer ?? "无"}");
+            }
+
+            return CliApp.Ok;
+        });
+        return command;
+    }
+
+    public static Command Sources(CommandContext context)
+    {
+        var command = new Command("sources", "列出配置的插件源（Plugins:Sources）");
+        command.SetAction(async (parse, _) =>
+        {
+            await using var runtime = context.CreateRuntime(parse);
+            var sources = runtime.Services.GetRequiredService<IOptions<PluginOptions>>().Value.Sources;
+            if (sources.Count == 0)
+            {
+                await runtime.Output.WriteLineAsync("没有配置插件源（Plugins:Sources）");
+                return CliApp.Ok;
+            }
+
+            await runtime.Output.WriteLineAsync($"插件源 {sources.Count} 个：");
+            foreach (var configured in sources)
+            {
+                await runtime.Output.WriteLineAsync($"  {configured.Name}  {configured.Url}");
+            }
+
+            return CliApp.Ok;
+        });
+        return command;
+    }
+
+    private static async Task WriteFindingsAsync(TextWriter writer, IEnumerable<PluginAuditFinding> findings)
+    {
+        foreach (var finding in findings)
+        {
+            var label = finding.Severity switch
+            {
+                PluginAuditSeverity.Error => "错误",
+                PluginAuditSeverity.Warning => "警告",
+                _ => "提示",
+            };
+            await writer.WriteLineAsync($"  [{label}] {finding.Code}: {finding.Message}");
+        }
+    }
+}

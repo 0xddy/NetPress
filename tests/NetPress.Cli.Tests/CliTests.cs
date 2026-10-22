@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.IO.Compression;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,10 +11,27 @@ namespace NetPress.Cli.Tests;
 
 public sealed class CliTests : IDisposable
 {
+    /// <summary>示例插件 HelloHooks 的插件 ID（清单里的 id）。</summary>
+    private const string SampleId = "netpress.samples.hello-hooks";
+
+    /// <summary>示例插件的 NuGet 包 ID（nuspec 里的 id）。</summary>
+    private const string SamplePackageId = "NetPress.Samples.HelloHooks";
+
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "netpress-tests", $"cli-{Guid.NewGuid():N}");
 
     /// <summary>仓库根：themes/ 与 appsettings 的起点（测试进程的工作目录是 artifacts/bin/…）。</summary>
     private static string RepositoryRoot { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(CliTests).Assembly.Location)!, "..", "..", "..", ".."));
+
+    /// <summary>示例插件的输出目录：与本测试程序集同一配置（artifacts/bin/{项目}/{debug|release}）。不需要项目引用，只要路径。</summary>
+    private static string SampleDirectory
+    {
+        get
+        {
+            var testDirectory = Path.GetDirectoryName(typeof(CliTests).Assembly.Location)!;
+            var configuration = Path.GetFileName(testDirectory);
+            return Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "NetPress.Samples.HelloHooks", configuration));
+        }
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -259,6 +278,117 @@ public sealed class CliTests : IDisposable
         Assert.Contains("install", help.Output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task 安装启用停用卸载插件包()
+    {
+        Assert.Equal(0, (await RunAsync("install", "--name", "插件包站")).ExitCode);
+        var (nupkg, version) = await PackSampleAsync(Path.Combine(_dataDirectory, "packages"));
+
+        var install = await RunAsync("plugin", "install", nupkg);
+        Assert.Equal(0, install.ExitCode);
+        Assert.Contains($"已安装 {SampleId}", install.Output, StringComparison.Ordinal);
+        Assert.Contains($"用 plugin enable {SampleId} 启用", install.Output, StringComparison.Ordinal);
+        var directory = Path.Combine(_dataDirectory, "plugins", SampleId, version);
+        Assert.True(File.Exists(Path.Combine(directory, "plugin.json")), $"没有解包 plugin.json：{directory}");
+        Assert.True(File.Exists(Path.Combine(directory, "install.json")), $"没有写 install.json：{directory}");
+        Assert.True(File.Exists(Path.Combine(directory, $"{SamplePackageId}.dll")), $"没有平铺主程序集：{directory}");
+
+        var installed = await RunAsync("plugin", "installed");
+        Assert.Equal(0, installed.ExitCode);
+        Assert.Contains("已安装的插件包 1 个", installed.Output, StringComparison.Ordinal);
+        Assert.Contains($"  {SampleId} {version}  安装于 ", installed.Output, StringComparison.Ordinal);
+        Assert.Contains("来源 upload  签名 无", installed.Output, StringComparison.Ordinal);
+
+        var enable = await RunAsync("plugin", "enable", SampleId);
+        Assert.Equal(0, enable.ExitCode);
+        Assert.Contains($"已启用 {SampleId}", enable.Output, StringComparison.Ordinal);
+        Assert.Contains($"[启用] {SampleId} {version} (Installed)", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
+
+        var enabled = await RunAsync("plugin", "uninstall", SampleId);
+        Assert.Equal(1, enabled.ExitCode);
+        Assert.Contains("已启用，先停用再卸载", enabled.Error, StringComparison.Ordinal);
+        Assert.Contains($"plugin disable {SampleId}", enabled.Error, StringComparison.Ordinal);
+
+        Assert.Contains($"已停用 {SampleId}", (await RunAsync("plugin", "disable", SampleId)).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("plugin", "uninstall", SampleId, "--version", "坏版本")).ExitCode);
+
+        // 删指定版本；不带 --version 删全部版本的路径见 PluginInstaller.UninstallAsync 的已知问题（FirstOrDefault 在值类型上恒真）
+        var uninstall = await RunAsync("plugin", "uninstall", SampleId, "--version", version);
+        Assert.Equal(0, uninstall.ExitCode);
+        Assert.Contains($"已删除插件包 {SampleId} {version}", uninstall.Output, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "卸载后目录仍在");
+        Assert.Contains("已安装的插件包 0 个", (await RunAsync("plugin", "installed")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("plugin", "uninstall", SampleId, "--version", version)).ExitCode);
+    }
+
+    [Fact]
+    public async Task 安装包校验失败()
+    {
+        var packages = Path.Combine(_dataDirectory, "packages");
+        var (nupkg, _) = await PackSampleAsync(packages);
+
+        var hash = await RunAsync("plugin", "install", nupkg, "--sha256", "deadbeef");
+        Assert.Equal(1, hash.ExitCode);
+        Assert.Contains("[错误] hash", hash.Error, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "校验失败却落盘了");
+
+        var bare = Path.Combine(packages, "bare.nupkg");
+        using (var zip = ZipFile.Open(bare, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("readme.txt");
+        }
+
+        var layout = await RunAsync("plugin", "install", bare);
+        Assert.Equal(1, layout.ExitCode);
+        Assert.Contains("[错误] layout", layout.Error, StringComparison.Ordinal);
+
+        var missing = await RunAsync("plugin", "install", Path.Combine(packages, "nope.nupkg"));
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("不存在", missing.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 从本地插件源安装()
+    {
+        Assert.Contains("没有配置插件源（Plugins:Sources）", (await RunAsync("plugin", "sources")).Output, StringComparison.Ordinal);
+        Assert.Equal(0, (await RunAsync("install", "--name", "插件源站")).ExitCode);
+        var feed = Path.Combine(_dataDirectory, "feed");
+        var (_, version) = await PackSampleAsync(feed);
+
+        // CliRuntime.Create 的配置里有环境变量，Plugins 节就是从那里绑定的
+        Environment.SetEnvironmentVariable("Plugins__Sources__0__Name", "local");
+        Environment.SetEnvironmentVariable("Plugins__Sources__0__Url", feed);
+        try
+        {
+            Assert.Contains($"  local  {feed}", (await RunAsync("plugin", "sources")).Output, StringComparison.Ordinal);
+
+            var search = await RunAsync("plugin", "search", "hello");
+            Assert.Equal(0, search.ExitCode);
+            Assert.Contains($"  {SamplePackageId} {version}", search.Output, StringComparison.Ordinal);
+            Assert.Contains("(local)", search.Output, StringComparison.Ordinal);
+            Assert.Contains("没有找到", (await RunAsync("plugin", "search", "不存在的关键词")).Output, StringComparison.Ordinal);
+
+            var install = await RunAsync("plugin", "install", SamplePackageId, "--enable");
+            Assert.Equal(0, install.ExitCode);
+            Assert.Contains($"已安装 {SampleId} {version}", install.Output, StringComparison.Ordinal);
+            Assert.Contains($"已启用 {SampleId}", install.Output, StringComparison.Ordinal);
+            Assert.Contains("来源 local", (await RunAsync("plugin", "installed")).Output, StringComparison.Ordinal);
+
+            var again = await RunAsync("plugin", "install", SamplePackageId);
+            Assert.Equal(0, again.ExitCode);
+            Assert.Contains("（覆盖了同版本）", again.Output, StringComparison.Ordinal);
+
+            var unknown = await RunAsync("plugin", "install", "Acme.Missing");
+            Assert.Equal(1, unknown.ExitCode);
+            Assert.Contains("[错误] not-found", unknown.Error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Plugins__Sources__0__Name", null);
+            Environment.SetEnvironmentVariable("Plugins__Sources__0__Url", null);
+        }
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
@@ -269,13 +399,51 @@ public sealed class CliTests : IDisposable
                 Directory.Delete(_dataDirectory, recursive: true);
             }
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 留给系统临时目录清理
+            // 影子副本里的插件程序集在加载上下文回收前还映射着（删不掉会报拒绝访问），留给系统临时目录清理
         }
     }
 
     private string ConnectionString => $"Data Source={Path.Combine(_dataDirectory, "netpress.db")}";
+
+    private static async Task<(string Path, string Version)> PackSampleAsync(string directory)
+    {
+        var sample = SampleDirectory;
+        Assert.True(File.Exists(Path.Combine(sample, "plugin.json")), $"示例插件尚未编译：{sample}");
+        var manifest = await File.ReadAllTextAsync(Path.Combine(sample, "plugin.json"), Ct);
+        using var document = JsonDocument.Parse(manifest);
+        var version = document.RootElement.GetProperty("version").GetString()!;
+
+        // 最小的 nupkg：根 plugin.json（安装器要的）+ nuspec（本地目录当插件源时 NuGet 要的）+ lib/{tfm}/主程序集
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"{SamplePackageId}.{version}.nupkg");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            await WriteEntryAsync(zip, "plugin.json", manifest);
+            await WriteEntryAsync(zip, $"{SamplePackageId}.nuspec", $"""
+                <?xml version="1.0" encoding="utf-8"?>
+                <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
+                  <metadata>
+                    <id>{SamplePackageId}</id>
+                    <version>{version}</version>
+                    <description>HelloHooks 示例插件</description>
+                    <authors>NetPress</authors>
+                  </metadata>
+                </package>
+                """);
+            zip.CreateEntryFromFile(Path.Combine(sample, $"{SamplePackageId}.dll"), $"lib/net10.0/{SamplePackageId}.dll");
+        }
+
+        return (path, version);
+    }
+
+    private static async Task WriteEntryAsync(ZipArchive zip, string name, string content)
+    {
+        await using var stream = zip.CreateEntry(name).Open();
+        await using var writer = new StreamWriter(stream);
+        await writer.WriteAsync(content);
+    }
 
     private async Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args)
     {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Api;
 using NetPress.Contents.Taxonomies;
+using NetPress.Kernel.Plugins;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
@@ -634,5 +636,281 @@ public sealed class ThemePreviewApiTests
         }
 
         throw new InvalidOperationException($"响应没有设 {name} cookie");
+    }
+}
+
+/// <summary>插件包的管理 API：上传安装、从插件源安装、搜索、已安装列表、卸载。包用编译好的示例插件现场打成 nupkg。</summary>
+public sealed class PluginInstallApiTests
+{
+    private const string SampleId = "netpress.samples.hello-hooks";
+    private const string PackageId = "NetPress.Samples.HelloHooks";
+    private const string AssemblyFile = "NetPress.Samples.HelloHooks.dll";
+    private const string InstallPath = "/api/v1/admin/plugins/install";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>示例插件的输出目录：与本测试程序集同一配置（artifacts/bin/{项目}/{debug|release}）。</summary>
+    private static string SampleDirectory
+    {
+        get
+        {
+            var testDirectory = Path.GetDirectoryName(typeof(PluginInstallApiTests).Assembly.Location)!;
+            var configuration = Path.GetFileName(testDirectory);
+            return Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "NetPress.Samples.HelloHooks", configuration));
+        }
+    }
+
+    [Fact]
+    public async Task 上传安装启用与卸载插件包()
+    {
+        var root = TempRoot();
+        try
+        {
+            await using var factory = new SiteFactory();
+            await using var site = await CreateSiteAsync(factory, root, null);
+            var users = await TestUsers.CreateAsync(site, Ct);
+            var version = SampleVersion();
+            var (body, contentType) = ApiClient.Multipart("file", "hello-hooks.nupkg", BuildPackage(), "application/octet-stream");
+            await using (var scope = site.CreateScope())
+            {
+                _ = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("post") { Title = "Hello World", Status = ContentStatus.Published }, Ct);
+            }
+
+            // 装包要 site:plugins：编辑 403
+            Assert.Equal(StatusCodes.Status403Forbidden, (await UploadAsync(site, body, contentType, users.Editor)).StatusCode);
+
+            // 管理员上传：200 已落盘，来源是 upload；装了不等于启用，没有 descriptor，前台标题也还没加后缀
+            var installed = await UploadAsync(site, body, contentType, users.Admin);
+            Assert.Equal(StatusCodes.Status200OK, installed.StatusCode);
+            var result = ApiClient.Json(installed);
+            Assert.True(result.GetProperty("succeeded").GetBoolean());
+            Assert.Equal(SampleId, result.GetProperty("id").GetString());
+            Assert.Equal(version, result.GetProperty("version").GetString());
+            Assert.False(result.GetProperty("replaced").GetBoolean());
+            Assert.False(result.TryGetProperty("descriptor", out _), "没要求启用就不该带站点描述");
+            var list = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins/installed", users.Admin, cancellationToken: Ct));
+            var entry = Assert.Single(list.EnumerateArray(), static p => p.GetProperty("id").GetString() == SampleId);
+            Assert.Equal("upload", entry.GetProperty("source").GetString());
+            Assert.Equal(version, entry.GetProperty("version").GetString());
+            Assert.Equal(64, entry.GetProperty("sha256").GetString()!.Length);
+            Assert.DoesNotContain("✦", (await ApiClient.GetAsync(site, "/hello-world", cancellationToken: Ct)).Body, StringComparison.Ordinal);
+
+            // 没启用的包随时能删
+            Assert.Equal(StatusCodes.Status204NoContent, (await DeletePackageAsync(site, version, users.Admin)).StatusCode);
+            Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins/installed", users.Admin, cancellationToken: Ct)).EnumerateArray());
+
+            // enable=true：装完写进站点描述并重建 Shell，钩子当场生效（文章标题加「✦」）
+            var (enableBody, enableType) = ApiClient.Multipart("file", "hello-hooks.nupkg", BuildPackage(), "application/octet-stream", ("enable", "true"));
+            var enabled = await UploadAsync(site, enableBody, enableType, users.Admin);
+            Assert.Equal(StatusCodes.Status200OK, enabled.StatusCode);
+            var descriptor = ApiClient.Json(enabled).GetProperty("descriptor");
+            Assert.Contains(SampleId, descriptor.GetProperty("plugins").EnumerateArray().Select(static p => p.GetString()));
+            Assert.Contains("Hello World ✦", (await ApiClient.GetAsync(site, "/hello-world", cancellationToken: Ct)).Body, StringComparison.Ordinal);
+            Assert.Contains(
+                ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins", users.Admin, cancellationToken: Ct)).GetProperty("plugins").EnumerateArray(),
+                static p => p.GetProperty("id").GetString() == SampleId && p.GetProperty("origin").GetString() == "installed" && p.GetProperty("enabled").GetBoolean());
+
+            // 启用着的不能删：409；停用后 204，插件列表里不再有安装来源的插件
+            var conflict = await DeletePackageAsync(site, version, users.Admin);
+            Assert.Equal(StatusCodes.Status409Conflict, conflict.StatusCode);
+            Assert.Contains("已启用", ApiClient.Json(conflict).GetProperty("detail").GetString(), StringComparison.Ordinal);
+            Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{SampleId}/disable", null, users.Admin, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status204NoContent, (await DeletePackageAsync(site, version, users.Admin)).StatusCode);
+            Assert.DoesNotContain("✦", (await ApiClient.GetAsync(site, "/hello-world", cancellationToken: Ct)).Body, StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins", users.Admin, cancellationToken: Ct)).GetProperty("plugins").EnumerateArray(),
+                static p => p.GetProperty("origin").GetString() == "installed");
+
+            // 删不存在的包：404
+            Assert.Equal(StatusCodes.Status404NotFound, (await DeletePackageAsync(site, version, users.Admin)).StatusCode);
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
+    public async Task 安装包的校验失败()
+    {
+        var root = TempRoot();
+        try
+        {
+            await using var factory = new SiteFactory();
+            await using var site = await CreateSiteAsync(factory, root, null);
+            var users = await TestUsers.CreateAsync(site, Ct);
+
+            // 哈希不符：422，体里带 hash 发现（签名与哈希的错误 force 也越不过）
+            var (wrong, wrongType) = ApiClient.Multipart("file", "hello-hooks.nupkg", BuildPackage(), "application/octet-stream", ("sha256", new string('0', 64)), ("force", "true"));
+            var mismatch = await UploadAsync(site, wrong, wrongType, users.Admin);
+            Assert.Equal(StatusCodes.Status422UnprocessableEntity, mismatch.StatusCode);
+            Assert.False(ApiClient.Json(mismatch).GetProperty("succeeded").GetBoolean());
+            Assert.Contains("hash", Codes(mismatch));
+
+            // 根目录里没有 plugin.json：422，体里带 layout 发现
+            var (bare, bareType) = ApiClient.Multipart("file", "bare.nupkg", BuildPackage(withManifest: false), "application/octet-stream");
+            var layout = await UploadAsync(site, bare, bareType, users.Admin);
+            Assert.Equal(StatusCodes.Status422UnprocessableEntity, layout.StatusCode);
+            Assert.Contains("layout", Codes(layout));
+
+            // 两次都没落盘
+            Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins/installed", users.Admin, cancellationToken: Ct)).EnumerateArray());
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
+    public async Task 不可变部署模式不能装包()
+    {
+        var root = TempRoot();
+        try
+        {
+            await using var factory = new SiteFactory();
+            await using var site = await CreateSiteAsync(factory, root, static o => o.AllowRuntimeInstall = false);
+            var users = await TestUsers.CreateAsync(site, Ct);
+            var (body, contentType) = ApiClient.Multipart("file", "hello-hooks.nupkg", BuildPackage(), "application/octet-stream");
+
+            var denied = await UploadAsync(site, body, contentType, users.Admin);
+            Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+            Assert.Equal("不可变部署模式", ApiClient.Json(denied).GetProperty("title").GetString());
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
+    public async Task 搜索与来源安装()
+    {
+        var root = TempRoot();
+        var feed = Path.Combine(root, "feed");
+        try
+        {
+            var version = SampleVersion();
+            Directory.CreateDirectory(feed);
+            await File.WriteAllBytesAsync(Path.Combine(feed, $"{PackageId}.{version}.nupkg"), BuildPackage(withNuspec: true), Ct);
+            await using var factory = new SiteFactory();
+            await using var site = await CreateSiteAsync(factory, root, o => o.Sources.Add(new PluginSourceOptions { Name = "local", Url = feed }));
+            var users = await TestUsers.CreateAsync(site, Ct);
+
+            // 搜索：本地目录源也是插件源
+            var found = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins/search?q=hello", users.Admin, cancellationToken: Ct));
+            Assert.Contains(found.EnumerateArray(), static p => p.GetProperty("id").GetString() == PackageId && p.GetProperty("source").GetString() == "local");
+
+            // 按 ID 安装：版本省略取最新；已安装列表里的来源是源的名字
+            var installed = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/plugins/install-from-source", new { id = PackageId }, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, installed.StatusCode);
+            Assert.Equal(SampleId, ApiClient.Json(installed).GetProperty("id").GetString());
+            Assert.Equal(version, ApiClient.Json(installed).GetProperty("version").GetString());
+            var entry = Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins/installed", users.Admin, cancellationToken: Ct)).EnumerateArray());
+            Assert.Equal("local", entry.GetProperty("source").GetString());
+
+            // 源里没有这个包：404
+            var missing = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/plugins/install-from-source", new { id = "Acme.Nope" }, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status404NotFound, missing.StatusCode);
+            Assert.Contains("Acme.Nope", ApiClient.Json(missing).GetProperty("detail").GetString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    private static async Task<TestSite> CreateSiteAsync(SiteFactory factory, string root, Action<PluginOptions>? plugins)
+    {
+        var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), typeof(ApiPlugin)],
+            configure: kernel => kernel.ConfigurePlugins(o =>
+            {
+                o.InstallDirectory = Path.Combine(root, "plugins");
+                o.ShadowCopyDirectory = Path.Combine(root, "shadow");
+                plugins?.Invoke(o);
+            }),
+            cancellationToken: Ct);
+
+        // 夹具 BootAsync 只构建不落盘，启动描述得自己存一次，后面启停插件的乐观并发才对得上
+        await site.Store.SaveAsync(site.Shell.Descriptor, Ct);
+        return site;
+    }
+
+    private static Task<TestResponse> UploadAsync(TestSite site, byte[] body, string contentType, ClaimsPrincipal user) =>
+        site.SendAsync(new TestRequest(InstallPath) { Method = "POST", RawBody = body, ContentType = contentType, User = user }, Ct);
+
+    /// <summary>删某个版本的包：不带 version 时内核把「没启用」也当成「已启用」（见报告），这里一律带上。</summary>
+    private static Task<TestResponse> DeletePackageAsync(TestSite site, string version, ClaimsPrincipal user) =>
+        ApiClient.SendAsync(site, "DELETE", $"/api/v1/admin/plugins/{SampleId}/package?version={version}", null, user, cancellationToken: Ct);
+
+    private static IReadOnlyList<string> Codes(TestResponse response) =>
+        [.. ApiClient.Json(response).GetProperty("findings").EnumerateArray().Select(static f => f.GetProperty("code").GetString()!)];
+
+    private static string TempRoot() => Path.Combine(Path.GetTempPath(), "netpress-tests", $"install-{Guid.NewGuid():N}");
+
+    /// <summary>示例插件清单里的版本（构建时会被改写，不能写死）。</summary>
+    private static string SampleVersion()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(SampleDirectory, "plugin.json")));
+        return document.RootElement.GetProperty("version").GetString()!;
+    }
+
+    /// <summary>把编译好的示例插件打成 nupkg：根上 plugin.json（与可选的 nuspec，本地目录源要），主程序集在 <c>lib/net10.0/</c>。</summary>
+    private static byte[] BuildPackage(bool withManifest = true, bool withNuspec = false)
+    {
+        var manifestPath = Path.Combine(SampleDirectory, "plugin.json");
+        Assert.True(File.Exists(manifestPath), $"示例插件尚未编译：{SampleDirectory}");
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            if (withManifest)
+            {
+                Add(zip, "plugin.json", File.ReadAllBytes(manifestPath));
+            }
+
+            Add(zip, $"lib/net10.0/{AssemblyFile}", File.ReadAllBytes(Path.Combine(SampleDirectory, AssemblyFile)));
+            if (withNuspec)
+            {
+                Add(zip, $"{PackageId}.nuspec", Encoding.UTF8.GetBytes($"""
+                    <?xml version="1.0" encoding="utf-8"?>
+                    <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
+                      <metadata>
+                        <id>{PackageId}</id>
+                        <version>{SampleVersion()}</version>
+                        <description>HelloHooks 示例插件：给文章标题加后缀。</description>
+                        <authors>NetPress</authors>
+                      </metadata>
+                    </package>
+                    """));
+            }
+        }
+
+        return buffer.ToArray();
+    }
+
+    private static void Add(ZipArchive zip, string entryName, byte[] content)
+    {
+        using var target = zip.CreateEntry(entryName).Open();
+        target.Write(content);
+    }
+
+    private static void Cleanup(string root)
+    {
+        try
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // Windows 上被加载的程序集文件处于锁定状态，留给系统临时目录清理
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // 同上
+        }
     }
 }

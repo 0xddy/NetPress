@@ -26,4 +26,32 @@ public sealed class PluginOptions
 
     /// <summary>开发目录变化后等待多久没有新变化才重建（一次编译会写多个文件）。</summary>
     public TimeSpan DevReloadDelay { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>安装目录：插件包解包到 <c>{InstallDirectory}/{id}/{version}/</c>。宿主与命令行默认指到数据目录下的 <c>plugins</c>；空则不能安装。</summary>
+    public string? InstallDirectory { get; set; }
+
+    /// <summary>插件源（NuGet v3 源或本地目录）；后台搜索、按 ID 安装、漏洞库都用它们。</summary>
+    public IList<PluginSourceOptions> Sources { get; } = [];
+
+    /// <summary>安装时要求包有签名（NuGet 作者 / 仓库签名）；默认不要求。</summary>
+    public bool RequireSignedPackages { get; set; }
+
+    /// <summary>受信任发布者的证书 SHA-256 指纹（十六进制，可带冒号）；非空时只接受这些签名者的包。</summary>
+    public IList<string> TrustedSigners { get; } = [];
+
+    /// <summary>安装时用插件源的漏洞库检查私有依赖（默认开；没有源就跳过）。</summary>
+    public bool AuditVulnerabilities { get; set; } = true;
+
+    /// <summary>包文件大小上限，默认 50 MB。</summary>
+    public long MaxPackageSize { get; set; } = 50 * 1024 * 1024;
+}
+
+/// <summary>一个插件源。</summary>
+public sealed class PluginSourceOptions
+{
+    /// <summary>名字（命令行与 API 里引用它）。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>NuGet v3 索引地址（<c>https://…/index.json</c>）或本地目录。</summary>
+    public string Url { get; set; } = "";
 }

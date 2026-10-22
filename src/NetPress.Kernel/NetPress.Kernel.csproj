@@ -13,6 +13,10 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <!-- 插件包安装：读 nupkg 签名、从插件源（NuGet v3 / 本地目录）取包与漏洞库 -->
+    <PackageReference Include="NuGet.Packaging" />
+    <PackageReference Include="NuGet.Protocol" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>
 
 </Project>

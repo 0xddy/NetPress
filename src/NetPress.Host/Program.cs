@@ -54,7 +54,11 @@ builder.Services
         // 开发环境里处理器的异常直接抛出，生产环境隔离并计熔断
         .ConfigureShell(shell => shell.Hooks.ExceptionPolicy = builder.Environment.IsDevelopment() ? HookExceptionPolicy.Throw : HookExceptionPolicy.Isolate)
         // 开发目录插件的影子副本放在数据目录下
-        .ConfigurePlugins(plugins => plugins.ShadowCopyDirectory ??= Path.Combine(dataDirectory, "shadow")))
+        .ConfigurePlugins(plugins =>
+        {
+            plugins.ShadowCopyDirectory ??= Path.Combine(dataDirectory, "shadow");
+            plugins.InstallDirectory ??= Path.Combine(dataDirectory, "plugins");
+        }))
     .AddNetPressContent()
     .AddNetPressRouting()
     .AddNetPressTheming(builder.Configuration)

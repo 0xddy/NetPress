@@ -312,6 +312,54 @@ public sealed record PluginProblemResponse(string Path, string Message);
 /// <summary>插件列表。</summary>
 public sealed record PluginsResponse(long DescriptorVersion, IReadOnlyList<PluginResponse> Plugins, IReadOnlyList<PluginProblemResponse> Problems);
 
+/// <summary>安装插件包时的一条审计发现。<c>Severity</c> 是 <c>info</c> / <c>warning</c> / <c>error</c>；<c>Code</c> 见 <c>PluginAuditFinding</c>。</summary>
+public sealed record PluginFindingResponse(string Severity, string Code, string Message);
+
+/// <summary>插件包的签名信息。</summary>
+public sealed record PluginSignatureResponse(string Subject, string Fingerprint, DateTimeOffset? Timestamp, bool Trusted, bool ChainValid);
+
+/// <summary>安装插件包的结果：失败时 422 也是这个体，后台据 <c>Findings</c> 提示原因；<c>Descriptor</c> 只在顺带启用成功时有。</summary>
+public sealed record PluginInstallResponse(
+    bool Succeeded,
+    string? Id,
+    string? Version,
+    string? Sha256,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PluginSignatureResponse? Signature,
+    IReadOnlyList<PluginFindingResponse> Findings,
+    bool Replaced,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DescriptorResponse? Descriptor);
+
+/// <summary>从插件源安装。</summary>
+public sealed class PluginSourceInstallRequest
+{
+    /// <summary>包 ID（NuGet 的，不是插件 ID）。</summary>
+    public string Id { get; set; } = "";
+
+    /// <summary>版本；空为最新稳定版。</summary>
+    public string? Version { get; set; }
+
+    /// <summary>只用这个源（名字）；空为全部源。</summary>
+    public string? Source { get; set; }
+
+    /// <summary>期望的包文件 SHA-256；给了就比对。</summary>
+    public string? Sha256 { get; set; }
+
+    /// <summary>越过审计里的错误继续安装（签名与哈希的错误不能越过）。</summary>
+    public bool Force { get; set; }
+
+    /// <summary>装完顺带启用。</summary>
+    public bool Enable { get; set; }
+
+    /// <summary>查插件源的漏洞库。</summary>
+    public bool Audit { get; set; } = true;
+}
+
+/// <summary>插件源里的一个包。</summary>
+public sealed record PluginPackageResponse(string Id, string Version, string? Title, string? Description, string? Authors, string Source);
+
+/// <summary>已安装的插件包（装了不等于启用）。</summary>
+public sealed record InstalledPluginResponse(string Id, string Version, string Sha256, DateTimeOffset InstalledAt, string Source, string? Signer, string? Fingerprint);
+
 /// <summary>主题。<c>Assembly</c> 为 <see langword="null"/> 的是纯文件主题（后台据此区分）。</summary>
 public sealed record ThemeResponse(
     string Id,
@@ -473,6 +521,10 @@ public sealed record JobRunResponse(int Scheduled, int Executed, IReadOnlyDictio
 [JsonSerializable(typeof(BlockRenderResponse))]
 [JsonSerializable(typeof(PageResponse<SearchHit>))]
 [JsonSerializable(typeof(PluginsResponse))]
+[JsonSerializable(typeof(PluginInstallResponse))]
+[JsonSerializable(typeof(PluginSourceInstallRequest))]
+[JsonSerializable(typeof(PluginPackageResponse[]))]
+[JsonSerializable(typeof(InstalledPluginResponse[]))]
 [JsonSerializable(typeof(ThemeResponse[]))]
 [JsonSerializable(typeof(ThemePreviewResponse))]
 [JsonSerializable(typeof(TemplateOverrideResponse))]

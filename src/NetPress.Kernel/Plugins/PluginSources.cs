@@ -271,7 +271,15 @@ public sealed class DirectoryPluginSource(IOptions<PluginOptions> options, ILogg
     /// <returns>插件描述。</returns>
     /// <exception cref="PluginLoadException">主程序集不存在。</exception>
     /// <exception cref="PluginManifestException">清单不合法。</exception>
-    public static async ValueTask<PluginDescriptor> DescribeDirectoryAsync(string directory, CancellationToken cancellationToken = default)
+    public static ValueTask<PluginDescriptor> DescribeDirectoryAsync(string directory, CancellationToken cancellationToken = default)
+        => DescribeDirectoryAsync(directory, PluginOrigin.Development, cancellationToken);
+
+    /// <summary>描述一个插件目录，指定来源（开发目录或已安装的包）。</summary>
+    /// <param name="directory">目录。</param>
+    /// <param name="origin">来源。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>插件描述。</returns>
+    public static async ValueTask<PluginDescriptor> DescribeDirectoryAsync(string directory, PluginOrigin origin, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         directory = Path.GetFullPath(directory);
@@ -292,7 +300,7 @@ public sealed class DirectoryPluginSource(IOptions<PluginOptions> options, ILogg
         {
             Manifest = manifest,
             Version = SemanticVersion.Parse(manifest.Version),
-            Origin = PluginOrigin.Development,
+            Origin = origin,
             Directory = directory,
             AssemblyPath = assemblyPath,
         };

@@ -41,6 +41,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddSingleton(host.GetRequiredService<IShellDescriptorStore>());
             shell.AddSingleton(host.GetRequiredService<IPluginCatalog>());
+            shell.AddSingleton(host.GetRequiredService<IPluginInstaller>());
             shell.AddSingleton(host.GetRequiredService<SiteStore>());
             // 端点路由中间件要诊断监听器：宿主有就用宿主的，命令行与测试里自建
             var listener = host.GetService<DiagnosticListener>() ?? new DiagnosticListener("NetPress.Shell");

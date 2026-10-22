@@ -92,6 +92,8 @@ public static class ServiceCollectionExtensions
         }
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPluginSource, DirectoryPluginSource>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IPluginSource, InstalledPluginSource>());
+        services.TryAddSingleton<IPluginInstaller, PluginInstaller>();
         services.TryAddSingleton<IPluginCatalog, PluginCatalog>();
         services.TryAddSingleton<PluginLoader>();
         services.TryAddSingleton<IShellContextBuilder, ShellBuilder>();

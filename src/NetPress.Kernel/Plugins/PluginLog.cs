@@ -34,4 +34,16 @@ internal static partial class PluginLog
 
     [LoggerMessage(EventId = 121, Level = LogLevel.Error, Message = "监视开发目录 {Path} 出错")]
     public static partial void DevWatchError(ILogger logger, string path, Exception exception);
+
+    [LoggerMessage(EventId = 130, Level = LogLevel.Information, Message = "已安装插件 {Plugin} {Version}（来源 {Source}，{Warnings} 条警告）")]
+    public static partial void PluginInstalled(ILogger logger, string plugin, string version, string source, int warnings);
+
+    [LoggerMessage(EventId = 131, Level = LogLevel.Information, Message = "已删除插件包 {Plugin} {Version}")]
+    public static partial void PluginUninstalled(ILogger logger, string plugin, string version);
+
+    [LoggerMessage(EventId = 132, Level = LogLevel.Warning, Message = "已安装目录 {Path} 无法使用：{Message}")]
+    public static partial void InstalledPluginInvalid(ILogger logger, string path, string message);
+
+    [LoggerMessage(EventId = 133, Level = LogLevel.Warning, Message = "插件源 {Source} 不可用：{Message}")]
+    public static partial void PluginSourceFailed(ILogger logger, string source, string message);
 }

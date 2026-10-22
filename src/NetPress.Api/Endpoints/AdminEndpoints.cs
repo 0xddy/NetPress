@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Api.Models;
 using NetPress.Jobs;
@@ -10,10 +12,14 @@ using NetPress.Kernel.Shells;
 using NetPress.Shells;
 using NetPress.Themes;
 using NetPress.Users;
+using NuGet.Versioning;
 
 namespace NetPress.Api.Endpoints;
 
-/// <summary><c>/api/v1/admin/plugins</c>（<c>site:plugins</c>）、<c>/themes</c>（<c>site:themes</c>）、<c>/jobs</c>（<c>site:diagnostics</c>）。启停插件、切主题都是改站点描述并重建 Shell，不重启进程。</summary>
+/// <summary>
+/// <c>/api/v1/admin/plugins</c>（<c>site:plugins</c>）、<c>/themes</c>（<c>site:themes</c>）、<c>/jobs</c>（<c>site:diagnostics</c>）。
+/// 启停插件、切主题都是改站点描述并重建 Shell，不重启进程；装包与卸包只动安装目录，装了不等于启用。
+/// </summary>
 public static class AdminEndpoints
 {
     /// <summary>映射。</summary>
@@ -23,6 +29,11 @@ public static class AdminEndpoints
         ArgumentNullException.ThrowIfNull(api);
         var plugins = api.MapGroup("/admin/plugins").WithTags("管理 · 插件").RequireCapability(Capabilities.SitePlugins);
         plugins.MapGet("/", ListPluginsAsync).WithName("ListPlugins");
+        plugins.MapGet("/installed", ListInstalledPackages).WithName("ListInstalledPluginPackages").WithSummary("已安装的插件包：来源、哈希、签名者（装了不等于启用）");
+        plugins.MapGet("/search", SearchPackagesAsync).WithName("SearchPluginPackages").WithSummary("在配置的插件源里搜索包：q、take");
+        plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery();
+        plugins.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallPluginPackageFromSource").WithSummary("从插件源安装（id、version、source、sha256、force、enable、audit）");
+        plugins.MapDelete("/{id}/package", UninstallPackageAsync).WithName("UninstallPluginPackage").WithSummary("删除已安装的包（version 指定版本，省略为全部版本）；已启用的先停用");
         plugins.MapPost("/{id}/enable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: true, catalog, shells, store, context, ct)).WithName("EnablePlugin");
         plugins.MapPost("/{id}/disable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: false, catalog, shells, store, context, ct)).WithName("DisablePlugin");
 
@@ -99,6 +110,153 @@ public static class AdminEndpoints
 
         return await ApplyAsync(descriptor with { Version = descriptor.Version + 1, Plugins = plugins }, shells, store, cancellationToken);
     }
+
+    private static IResult ListInstalledPackages(IPluginInstaller installer) =>
+        Results.Ok(installer.Installed().Select(static p => new InstalledPluginResponse(p.Id, p.Version, p.Sha256, p.InstalledAt, p.Source, p.Signer, p.Fingerprint)).ToArray());
+
+    private static async Task<IResult> SearchPackagesAsync(HttpContext http, IPluginInstaller installer, CancellationToken cancellationToken)
+    {
+        var query = ContentEndpoints.Value(http.Request.Query["q"]) ?? "";
+        var take = Math.Clamp(Paging.ReadInt(http.Request.Query["take"], 20), 1, 100);
+        var packages = await installer.SearchAsync(query, take, cancellationToken);
+        return Results.Ok(packages.Select(static p => new PluginPackageResponse(p.Id, p.Version, p.Title, p.Description, p.Authors, p.Source)).ToArray());
+    }
+
+    /// <summary>上传一个 nupkg 安装：审计不过 422（体里带发现），不可变部署模式 403。<paramref name="enable"/> 为真时顺带写进站点描述并重建 Shell。</summary>
+    /// <param name="file">nupkg。</param>
+    /// <param name="sha256">期望的包哈希。</param>
+    /// <param name="force">越过审计里的错误。</param>
+    /// <param name="enable">装完顺带启用。</param>
+    /// <param name="audit">查漏洞库（缺省查）。</param>
+    /// <param name="installer">安装器。</param>
+    /// <param name="catalog">插件目录。</param>
+    /// <param name="shells">Shell 宿主。</param>
+    /// <param name="store">站点描述存储。</param>
+    /// <param name="context">当前 Shell 的构建上下文。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>安装结果。</returns>
+    private static async Task<IResult> InstallUploadAsync(
+        IFormFile file,
+        [FromForm] string? sha256,
+        [FromForm] bool? force,
+        [FromForm] bool? enable,
+        [FromForm] bool? audit,
+        IPluginInstaller installer,
+        IPluginCatalog catalog,
+        ShellHost shells,
+        IShellDescriptorStore store,
+        ShellBuildContext context,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var options = new PluginInstallOptions { ExpectedSha256 = sha256, Force = force ?? false, Audit = audit ?? true };
+        await using var stream = file.OpenReadStream();
+        var result = await installer.InstallAsync(stream, options, cancellationToken);
+        return await CompleteInstallAsync(result, enable ?? false, catalog, shells, store, context, cancellationToken);
+    }
+
+    /// <summary>从配置的插件源按 ID 安装；源里没有这个包 404。</summary>
+    /// <param name="body">包 ID 与选项。</param>
+    /// <param name="installer">安装器。</param>
+    /// <param name="catalog">插件目录。</param>
+    /// <param name="shells">Shell 宿主。</param>
+    /// <param name="store">站点描述存储。</param>
+    /// <param name="context">当前 Shell 的构建上下文。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>安装结果。</returns>
+    private static async Task<IResult> InstallFromSourceAsync(
+        PluginSourceInstallRequest body,
+        IPluginInstaller installer,
+        IPluginCatalog catalog,
+        ShellHost shells,
+        IShellDescriptorStore store,
+        ShellBuildContext context,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (string.IsNullOrWhiteSpace(body.Id))
+        {
+            return Problems.BadRequest("要给包 ID");
+        }
+
+        var options = new PluginInstallOptions { ExpectedSha256 = body.Sha256, Force = body.Force, Audit = body.Audit, Source = body.Source };
+        var result = await installer.InstallAsync(body.Id, body.Version, options, cancellationToken);
+        return await CompleteInstallAsync(result, body.Enable, catalog, shells, store, context, cancellationToken);
+    }
+
+    private static async Task<IResult> UninstallPackageAsync(HttpContext http, string id, IPluginInstaller installer, CancellationToken cancellationToken)
+    {
+        SemanticVersion? version = null;
+        if (ContentEndpoints.Value(http.Request.Query["version"]) is { } raw && !SemanticVersion.TryParse(raw, out version))
+        {
+            return Problems.BadRequest($"version 不是合法的语义版本：{raw}");
+        }
+
+        var result = await installer.UninstallAsync(id, version, cancellationToken);
+        if (result.Succeeded)
+        {
+            return Results.NoContent();
+        }
+
+        var message = result.Message ?? $"卸载插件包 {id} 失败";
+        if (message.Contains("已启用", StringComparison.Ordinal))
+        {
+            return Problems.Conflict(message);
+        }
+
+        return message.Contains("没有安装", StringComparison.Ordinal)
+            ? Problems.NotFound(message)
+            : Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "无法卸载", detail: message);
+    }
+
+    /// <summary>安装结果 → HTTP：不可变部署模式 403、源里没有 404、其余失败 422（体里带发现），成功 200（可顺带启用）。</summary>
+    private static async Task<IResult> CompleteInstallAsync(PluginInstallResult result, bool enable, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken cancellationToken)
+    {
+        var response = DescribeInstall(result);
+        if (!result.Succeeded)
+        {
+            if (result.Findings.FirstOrDefault(static f => string.Equals(f.Code, "runtime-install-disabled", StringComparison.Ordinal)) is { } disabled)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "不可变部署模式", detail: disabled.Message);
+            }
+
+            if (result.Findings.FirstOrDefault(static f => f.Code is "not-found" or "source") is { } missing)
+            {
+                return Problems.NotFound(missing.Message);
+            }
+
+            return Results.Json(response, statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
+
+        if (!enable)
+        {
+            return Results.Ok(response);
+        }
+
+        var toggled = await TogglePluginAsync(result.Id!, enable: true, catalog, shells, store, context, cancellationToken);
+        if (toggled is IValueHttpResult<DescriptorResponse> { Value: { } descriptor })
+        {
+            return Results.Ok(response with { Descriptor = descriptor });
+        }
+
+        // 包已落盘，只是没能带着它重建 Shell：状态码与 step / pluginId 照 ApplyAsync 的来，detail 说清包已装好
+        var problem = (toggled as ProblemHttpResult)?.ProblemDetails;
+        return Results.Problem(
+            statusCode: problem?.Status ?? StatusCodes.Status422UnprocessableEntity,
+            title: problem?.Title ?? "启用失败",
+            detail: $"插件包 {result.Id} {result.Version?.ToNormalizedString()} 已安装，但启用它时失败：{problem?.Detail}",
+            extensions: problem?.Extensions);
+    }
+
+    private static PluginInstallResponse DescribeInstall(PluginInstallResult result) => new(
+        result.Succeeded,
+        result.Id,
+        result.Version?.ToNormalizedString(),
+        result.Sha256,
+        result.Signature is { } signature ? new PluginSignatureResponse(signature.Subject, signature.Fingerprint, signature.Timestamp, signature.Trusted, signature.ChainValid) : null,
+        [.. result.Findings.Select(static f => new PluginFindingResponse(f.Severity.ToString().ToLowerInvariant(), f.Code, f.Message))],
+        result.Replaced,
+        null);
 
     private static IResult ListThemes(IThemeCatalog themes, ShellBuildContext context) =>
         Results.Ok(themes.List().Select(t => new ThemeResponse(t.Id, t.Name, t.Version, t.Description, t.Parent, t.Id == context.Descriptor.Theme, t.Assembly)).ToArray());

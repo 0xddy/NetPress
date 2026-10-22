@@ -127,6 +127,7 @@ internal sealed class CliRuntime : IAsyncDisposable
                 {
                     plugins.WatchDevPaths = false;
                     plugins.ShadowCopyDirectory ??= Path.Combine(dataDirectory, "shadow");
+                    plugins.InstallDirectory ??= Path.Combine(dataDirectory, "plugins");
                 }))
             .AddNetPressContent()
             .AddNetPressRouting()
