@@ -18,12 +18,13 @@
 <div class="tbl-wrap"><table>
   <tr><th>层</th><th>实现</th><th>存什么</th><th>失效</th></tr>
   <tr><td>请求内</td><td>请求作用域字典</td><td>同一请求里重复读取的对象、权限判断</td><td>请求结束</td></tr>
-  <tr><td>对象缓存</td><td>HybridCache（L1 内存，可选 L2 Redis）</td><td>内容、术语、菜单、查询结果、渲染好的区块、设置</td><td>标签</td></tr>
+  <tr><td>对象缓存</td><td><code>IObjectCache</code>：每个 Shell 一份的进程内实现（阶段 3 第 5 周，随 Shell 丢弃）；分布式 L2（HybridCache / Redis）随多节点部署加入，接口不变</td><td>查询结果、术语解析（已做）；内容、术语、菜单、渲染好的区块、设置（随各自功能）</td><td>标签</td></tr>
   <tr><td>整页缓存</td><td>ASP.NET Core 输出缓存（可选 Redis 存储）</td><td>匿名访客看到的完整 HTML</td><td>标签</td></tr>
   <tr><td>边缘缓存</td><td>CDN / 反向代理</td><td>静态资源（带版本，长期缓存）、可选整页</td><td><code>Cache-Control</code>、可选按代理键清除（插件）</td></tr>
 </table></div>
 <ul>
-  <li><strong>统一的标签词表</strong>：<code>content:{id}</code>、<code>type:{type}</code>、<code>term:{id}</code>、<code>menu:{id}</code>、<code>settings:{key}</code>、<code>theme</code>、<code>shell</code>。渲染页面时自动收集用到的标签；保存内容时按标签精确失效。</li>
+  <li><strong>统一的标签词表</strong>（<code>CacheTags</code>）：<code>contents</code>（全部内容查询）、<code>type:{type}</code>、<code>type:*</code>（不限类型的查询）、<code>term:{id}</code>、<code>terms</code>（术语解析）、<code>author:{id}</code>、<code>content:{id}</code>、<code>menu:{id}</code>、<code>settings:{key}</code>、<code>theme</code>、<code>shell</code>。渲染页面时自动收集用到的标签；保存内容时按标签精确失效。</li>
+  <li><strong>查询缓存</strong>：<code>IContentStore.QueryAsync</code> 按「查询规格 + 当前用户」的哈希缓存一页结果，标签为 <code>contents</code>、涉及的类型（没指定类型就是 <code>type:*</code>）、术语与作者，TTL 2 分钟；保存 / 删除某类型的内容让该类型与 <code>type:*</code> 失效，术语变动让 <code>terms</code>（和成员关系变了时的 <code>contents</code>）失效。<code>ContentQuery.NoCache</code> 绕过（后台任务、依赖请求状态的表达式钩子）。</li>
   <li><strong>整页缓存只服务匿名请求</strong>；登录用户、带预览 cookie 的请求绕过。表单等个性化片段用“缓存外”区块延迟加载。</li>
   <li><strong>Shell 切换</strong>时清除 <code>shell</code> 标签（模板、区块定义可能都变了）。</li>
   <li><strong>整页缓存的键按需包含主机名</strong>：默认 <code>site.url</code> 固定为主域名，各域名渲染结果相同，键里不放主机名；打开 <code>NetPress:Site:UrlFromRequest</code> 后页面里的链接随请求域名变化（<a href="16-themes.html">16</a> 的 <code>site.url</code>），键才包含主机名，各域名各存一份。</li>
@@ -42,15 +43,17 @@
     max_attempts INT    NOT NULL DEFAULT 5,
     status       TEXT   NOT NULL,           -- pending / running / succeeded / failed / dead
     lease_until  TIMESTAMPTZ,               -- 租约：节点崩溃后自动释放
-    last_error   TEXT
+    last_error   TEXT,
+    created_at   TIMESTAMPTZ NOT NULL,
+    completed_at TIMESTAMPTZ                -- 成功或进死信的时间
 );</code></pre>
 <ul>
-  <li><strong>取任务</strong>：PostgreSQL 用 <code>FOR UPDATE SKIP LOCKED</code> 加租约，多节点并行不重复；SQLite 单进程用进程内锁。</li>
-  <li><strong>重试</strong>：指数退避；超过次数进“死信”，后台可查看、重放、删除。</li>
-  <li><strong>定时</strong>：周期任务用 Cron 表达式（Cronos 解析），由调度器按时生成任务实例。</li>
-  <li><strong>插件接口</strong>：<code>IJobHandler&lt;TPayload&gt;</code>；入队用 <code>IJobQueue.EnqueueAsync(new SendReminder(id), runAt: …)</code>。处理器在 Shell 的作用域里运行，能用钩子和插件服务。</li>
-  <li><strong>内置任务</strong>：定时发布、回收站清理、修订清理、图片多尺寸生成、搜索索引、字段索引回填、站点地图预生成、邮件发送、Webhook 投递、插件更新检查。</li>
-  <li><strong>与 Shell 的关系</strong>：每个 Shell 有自己的工作者；Shell 下线时停止领取新任务并等待在跑的任务结束（有超时）。</li>
+  <li><strong>取任务</strong>：先把租约到期的 <code>running</code> 行放回，再按 <code>run_at</code> 取一批候选，逐个用一条「比较并交换」的 <code>UPDATE … WHERE id = ? AND status IN ('pending','failed')</code> 领取（影响 0 行就是被别的节点抢了）；两种库通用、多节点并行不重复。PostgreSQL 的 <code>FOR UPDATE SKIP LOCKED</code> 留作优化。处理器的超时就是租约时长。</li>
+  <li><strong>重试</strong>：指数退避（第 n 次失败后等 <code>30 s × 2^(n-1)</code>，封顶 1 小时，可配）；超过次数进“死信”，可查看、重放（<code>RetryAsync</code> 清零尝试次数）、删除（执行中的不能删）。</li>
+  <li><strong>定时</strong>：周期任务用五段 Cron 表达式（UTC，Cronos 解析），调度器每轮把到点的时点入队，唯一键 <code>recurring:{type}:{yyyyMMddHHmm}</code> 保证同一时点只一次；错过的时点只补最近一个（往回看 10 分钟）。</li>
+  <li><strong>插件接口</strong>：<code>shell.Jobs.Add&lt;THandler, TPayload&gt;("acme.send-reminder", maxAttempts: 5)</code> / <code>shell.Jobs.AddRecurring&lt;TJob&gt;("acme.digest", "0 8 * * *")</code>；处理器实现 <code>IJobHandler&lt;TPayload&gt;</code> 或 <code>IJob</code>，在本次执行的新作用域里构造（能注入插件服务、用钩子）；入队用 <code>IJobQueue.EnqueueAsync("acme.send-reminder", new SendReminder(id), new JobEnqueueOptions { RunAt = …, UniqueKey = … })</code>。负载走反射 JSON（驼峰、宽松），按运行时类型校验。任务类型名小写字母开头、可含点与连字符；注册表冻结后只读，归属记 <code>plugin_id</code>，插件停用后它的任务留在队列不执行。</li>
+  <li><strong>内置任务</strong>：已做——定时发布（每分钟，走 <code>IContentStore.SaveAsync</code> 触发发布钩子）、回收站清理（每天 03:00，保留 30 天可配）、字段索引回填（按需，负载 <code>ReindexFields(type)</code>）；随各自功能——修订清理、图片多尺寸生成、搜索索引、站点地图预生成、邮件发送、Webhook 投递、插件更新检查。</li>
+  <li><strong>与 Shell 的关系</strong>：注册表、执行器每个 Shell 一份；宿主的工作者（<code>JobsWorker</code>，配置节 <code>Jobs</code>：<code>Worker / PollInterval / BatchSize / LeaseDuration / RetryBaseDelay / MaxRetryDelay / CronLookback / TrashRetention</code>）每轮进入当前 Shell（<code>TryEnter / Exit</code>），Shell 下线时等它把这轮跑完（有超时），切换后的下一轮用新 Shell；宿主关闭时在跑的任务放回队列。命令行不跑工作者，<code>netpress job run</code> 手动跑一轮；<code>job list / retry / enqueue</code> 查看、重放、入队。</li>
 </ul>
 
 <h2>媒体</h2>

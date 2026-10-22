@@ -2,6 +2,7 @@ using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
+using NetPress.Jobs;
 using NetPress.Media;
 using NetPress.Users;
 
@@ -25,6 +26,8 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
     public ICapabilityRegistry Capabilities => registries.Get<ICapabilityRegistry>(plugin);
 
     public IImageSizeRegistry ImageSizes => registries.Get<IImageSizeRegistry>(plugin);
+
+    public IJobRegistry Jobs => registries.Get<IJobRegistry>(plugin);
 
     public void AddRegistry<TRegistry>(TRegistry registry)
         where TRegistry : class, IRegistry

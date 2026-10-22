@@ -1,0 +1,152 @@
+using Microsoft.Extensions.Logging;
+using NetPress.Contents;
+
+namespace NetPress.Jobs;
+
+/// <summary>每分钟：把状态为定时、发布时间已到的内容发布（走 <see cref="IContentStore"/>，触发发布钩子）。</summary>
+public sealed class PublishScheduledJob : IJob
+{
+    private readonly IContentStore _contents;
+    private readonly TimeProvider _time;
+    private readonly ILogger<PublishScheduledJob> _logger;
+
+    /// <summary>创建任务。</summary>
+    /// <param name="contents">内容存储。</param>
+    /// <param name="timeProvider">时钟。</param>
+    /// <param name="logger">日志。</param>
+    public PublishScheduledJob(IContentStore contents, TimeProvider timeProvider, ILogger<PublishScheduledJob> logger)
+    {
+        ArgumentNullException.ThrowIfNull(contents);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(logger);
+        _contents = contents;
+        _time = timeProvider;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public async Task RunAsync(JobContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var now = _time.GetUtcNow();
+        var published = 0;
+        while (true)
+        {
+            var due = await _contents.QueryAsync(new ContentQuery { Statuses = [ContentStatus.Scheduled], PublishedBefore = now, PageSize = 100, Order = ContentOrder.PublishedAscending, NoCache = true }, context.CancellationToken);
+            if (due.Items.Count == 0)
+            {
+                break;
+            }
+
+            foreach (var content in due.Items)
+            {
+                var result = await _contents.SaveAsync(content.ToDraft() with { Status = ContentStatus.Published }, context.CancellationToken);
+                if (result.Vetoed)
+                {
+                    JobLog.PublishVetoed(_logger, content.Id, string.Join("；", result.Messages));
+                }
+                else
+                {
+                    published++;
+                }
+            }
+
+            if (due.Items.Count < 100)
+            {
+                break;
+            }
+        }
+
+        if (published > 0)
+        {
+            JobLog.Published(_logger, published);
+        }
+    }
+}
+
+/// <summary>每天：彻底删除在回收站里放了超过保留期的内容。</summary>
+public sealed class CleanupTrashJob : IJob
+{
+    private readonly IContentStore _contents;
+    private readonly JobsOptions _options;
+    private readonly TimeProvider _time;
+    private readonly ILogger<CleanupTrashJob> _logger;
+
+    /// <summary>创建任务。</summary>
+    /// <param name="contents">内容存储。</param>
+    /// <param name="options">选项（保留期）。</param>
+    /// <param name="timeProvider">时钟。</param>
+    /// <param name="logger">日志。</param>
+    public CleanupTrashJob(IContentStore contents, JobsOptions options, TimeProvider timeProvider, ILogger<CleanupTrashJob> logger)
+    {
+        ArgumentNullException.ThrowIfNull(contents);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(logger);
+        _contents = contents;
+        _options = options;
+        _time = timeProvider;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public async Task RunAsync(JobContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var cutoff = _time.GetUtcNow() - _options.TrashRetention;
+        var deleted = 0;
+        while (true)
+        {
+            var stale = await _contents.QueryAsync(new ContentQuery { Statuses = [ContentStatus.Trashed], UpdatedBefore = cutoff, PageSize = 100, NoCache = true }, context.CancellationToken);
+            if (stale.Items.Count == 0)
+            {
+                break;
+            }
+
+            foreach (var content in stale.Items)
+            {
+                if (await _contents.DeleteAsync(content.Id, context.CancellationToken))
+                {
+                    deleted++;
+                }
+            }
+
+            if (stale.Items.Count < 100)
+            {
+                break;
+            }
+        }
+
+        if (deleted > 0)
+        {
+            JobLog.TrashCleaned(_logger, deleted);
+        }
+    }
+}
+
+/// <summary>按需：回填某个内容类型的字段索引。</summary>
+public sealed class ReindexFieldsHandler : IJobHandler<ReindexFields>
+{
+    private readonly IContentIndexer _indexer;
+    private readonly ILogger<ReindexFieldsHandler> _logger;
+
+    /// <summary>创建处理器。</summary>
+    /// <param name="indexer">索引回填。</param>
+    /// <param name="logger">日志。</param>
+    public ReindexFieldsHandler(IContentIndexer indexer, ILogger<ReindexFieldsHandler> logger)
+    {
+        ArgumentNullException.ThrowIfNull(indexer);
+        ArgumentNullException.ThrowIfNull(logger);
+        _indexer = indexer;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public async Task HandleAsync(ReindexFields payload, JobContext context)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        ArgumentNullException.ThrowIfNull(context);
+        var count = await _indexer.ReindexAsync(payload.Type, context.CancellationToken);
+        JobLog.Reindexed(_logger, payload.Type, count);
+    }
+}

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents.Fields;
 using NetPress.Data;
 using NetPress.Data.Entities;
@@ -23,6 +24,7 @@ public sealed class TermStore : ITermStore
     private readonly FieldValidator _fields;
     private readonly ISlugGenerator _slugs;
     private readonly IHooks _hooks;
+    private readonly IObjectCache _cache;
     private readonly ILogger<TermStore> _logger;
 
     /// <summary>创建存储。</summary>
@@ -31,20 +33,23 @@ public sealed class TermStore : ITermStore
     /// <param name="fields">字段校验器。</param>
     /// <param name="slugs">slug 生成器。</param>
     /// <param name="hooks">钩子。</param>
+    /// <param name="cache">对象缓存（术语变动让术语解析与内容查询失效）。</param>
     /// <param name="logger">日志。</param>
-    public TermStore(NetPressDbContext db, ITaxonomyRegistry taxonomies, FieldValidator fields, ISlugGenerator slugs, IHooks hooks, ILogger<TermStore> logger)
+    public TermStore(NetPressDbContext db, ITaxonomyRegistry taxonomies, FieldValidator fields, ISlugGenerator slugs, IHooks hooks, IObjectCache cache, ILogger<TermStore> logger)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(taxonomies);
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(slugs);
         ArgumentNullException.ThrowIfNull(hooks);
+        ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(logger);
         _db = db;
         _taxonomies = taxonomies;
         _fields = fields;
         _slugs = slugs;
         _hooks = hooks;
+        _cache = cache;
         _logger = logger;
     }
 
@@ -178,6 +183,7 @@ public sealed class TermStore : ITermStore
         }
 
         var term = Map(row);
+        Invalidate(term.Id, membershipChanged: before is null || before.ParentId != term.ParentId || before.Slug != term.Slug);
         ContentLog.TermSaved(_logger, term.Id, term.Taxonomy, term.Slug);
         await _hooks.DoAsync(TermHooks.Saved.For(taxonomy.Name), new TermSaved(term, before, before is null), cancellationToken);
         return TermSaveResult.Saved(term);
@@ -312,8 +318,20 @@ public sealed class TermStore : ITermStore
             await transaction.CommitAsync(cancellationToken);
         }
 
+        Invalidate(row.Id, membershipChanged: true);
         await _hooks.DoAsync(TermHooks.Deleted.For(row.Taxonomy), new TermRef(row.Id, row.Taxonomy), cancellationToken);
         return true;
+    }
+
+    /// <summary>术语变动：解析缓存与按它过滤的查询失效；新建、改 slug、换父级或删除会改变别的术语解析到的集合，连内容查询一起失效。</summary>
+    private void Invalidate(long termId, bool membershipChanged)
+    {
+        _cache.RemoveByTag(CacheTags.Terms);
+        _cache.RemoveByTag(CacheTags.Term(termId));
+        if (membershipChanged)
+        {
+            _cache.RemoveByTag(CacheTags.Contents);
+        }
     }
 
     /// <inheritdoc />

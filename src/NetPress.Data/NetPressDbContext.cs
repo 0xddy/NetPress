@@ -7,7 +7,7 @@ namespace NetPress.Data;
 
 /// <summary>
 /// 核心 <see cref="DbContext"/>：站点设置、设置、站点描述、内容、字段索引、术语与关联、修订、旧 slug、Identity 的用户与角色、用户资料、
-/// 评论、菜单、媒体文件；任务、插件文档、审计等表随后加入。
+/// 评论、菜单、媒体文件、任务；插件文档、审计等表随后加入。
 /// 约定：表名与列名 snake_case、时间只存 UTC、JSON 列按提供者选 <c>jsonb</c> 或 <c>TEXT</c>、
 /// 保存时自动填时间戳并递增乐观并发版本号。单站点：没有站点维度的列。
 /// </summary>
@@ -54,6 +54,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
     /// <summary>媒体文件。</summary>
     public DbSet<MediaFileRecord> MediaFiles => Set<MediaFileRecord>();
+
+    /// <summary>任务。</summary>
+    public DbSet<JobRecord> Jobs => Set<JobRecord>();
 
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
@@ -303,6 +306,22 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             file.HasOne<ContentRecord>().WithOne().HasForeignKey<MediaFileRecord>(static f => f.ContentId).OnDelete(DeleteBehavior.Cascade);
             file.HasIndex(static f => f.Sha256);
             file.HasIndex(static f => f.MimeType);
+        });
+
+        builder.Entity<JobRecord>(job =>
+        {
+            job.ToTable("jobs");
+            job.HasKey(static j => j.Id);
+            job.Property(static j => j.Id).ValueGeneratedOnAdd();
+            job.Property(static j => j.PluginId).HasMaxLength(100).IsRequired();
+            job.Property(static j => j.Type).HasMaxLength(100).IsRequired();
+            job.Property(static j => j.Payload).HasColumnType(json).IsRequired();
+            job.Property(static j => j.UniqueKey).HasMaxLength(200);
+            job.Property(static j => j.Status).HasMaxLength(20).IsRequired();
+            job.Property(static j => j.LastError).HasMaxLength(4000);
+            job.HasIndex(static j => new { j.Status, j.RunAt });
+            job.HasIndex(static j => j.UniqueKey);
+            job.HasIndex(static j => new { j.Type, j.CreatedAt });
         });
 
         builder.UseSnakeCaseNames();

@@ -91,8 +91,9 @@ public enum ContentOrder
 }
 
 /// <summary>
-/// 内容查询的意图：类型、状态、slug、分页、排序。不可变，每个方法返回新实例。
-/// 插件通过 <c>Query.Building</c> 过滤器改意图（如主查询是搜索时排除某类型）；按字段、术语过滤随阶段 3 加入。
+/// 内容查询的意图：类型、状态、slug、分页、排序、字段与术语过滤。不可变，每个方法返回新实例。
+/// 插件通过 <c>Query.Building</c> 过滤器改意图（如主查询是搜索时排除某类型），通过 <c>Query.Expression</c> 给表达式追加条件。
+/// 结果按意图与当前用户缓存（标签失效），<see cref="NoCache"/> 跳过。
 /// </summary>
 public sealed record ContentQuery
 {
@@ -140,6 +141,15 @@ public sealed record ContentQuery
 
     /// <summary>术语过滤（全部满足）。</summary>
     public IReadOnlyList<TermFilter> TermFilters { get; init; } = [];
+
+    /// <summary>发布时间不晚于此（定时发布任务用）。</summary>
+    public DateTimeOffset? PublishedBefore { get; init; }
+
+    /// <summary>最后更新时间早于此（回收站清理用）。</summary>
+    public DateTimeOffset? UpdatedBefore { get; init; }
+
+    /// <summary>跳过查询缓存（任务、依赖请求状态的表达式钩子、管理列表用）。</summary>
+    public bool NoCache { get; init; }
 
     /// <summary>某些类型的内容。</summary>
     /// <param name="types">类型。</param>

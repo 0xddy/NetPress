@@ -14,6 +14,53 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 3 第 5 周：任务队列最小版、查询缓存与两层查询钩子、10 万条基准</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 3 第六、七条的计划：任务队列最小版（<code>jobs</code> 表、租约、指数退避重试与死信、Cron 周期任务、宿主工作者；内置任务定时发布、回收站清理、字段索引回填）、查询缓存（每个 Shell 一份的对象缓存、按标签失效）、两层查询钩子的第二层 <code>Query.Expression</code>、10 万条内容的查询基准。仍是后端；没有碰任何界面。派生尺寸（NetVips）、S3 存储、修订清理任务这周没做，原因见「决定」。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（17 / 20 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>任务：登记、入队、去重键、到点执行、失败指数退避、超过次数进死信、重放、删除</td><td>通过</td><td><code>JobQueueTests.任务登记入队执行重试与死信</code>：核心三个任务与插件两个任务都在注册表里、冻结后不能再登记、类型名与 Cron 校验、重复登记拒绝；入队校验类型与负载类型，去重键命中返回已有的；到点的执行、没到点的不动；失败后 <code>run_at</code> 推后 30 秒（第 n 次 <code>30 s × 2^(n-1)</code>，封顶 1 小时），再失败到上限进死信并记 <code>completed_at</code>；<code>RetryAsync</code> 清零尝试次数回到待执行；执行中的不能删</td></tr>
+  <tr><td>周期任务按 Cron 生成实例，同一时点只一次；宿主工作者进入当前 Shell 跑一轮</td><td>通过</td><td><code>周期任务按Cron调度同一时点只入一次工作者跑一轮</code>：每分钟与每 5 分钟的任务在 00:00 各入一个，再调度一次为 0，过一分钟多一个；往前跳 30 分钟只补最近一个时点（唯一键 <code>recurring:{type}:{yyyyMMddHHmm}</code>）；<code>JobsWorker.TickAsync</code> 用 <code>ShellHost.Current</code>（<code>TryEnter / Exit</code> 计数）先调度再执行</td></tr>
+  <tr><td>租约到期的任务自动放回；没登记（插件停用）的任务留在队列</td><td>通过</td><td><code>租约到期的任务被回收重跑</code>：直接插一行 <code>running</code> 且租约已过期的，一轮后重跑并成功（第 2 次尝试）；租约没到期的不碰；类型没登记的留在 <code>pending</code></td></tr>
+  <tr><td>内置任务：定时发布、回收站清理、字段索引回填</td><td>通过</td><td><code>定时发布回收站清理与字段索引回填</code>：定时的文章到点前跑任务不发布，到点后经 <code>IContentStore.SaveAsync</code> 发布（<code>StatusChanged / Published</code> 钩子都触发，发布时间保持定时的时间）；回收站 30 天内不清，31 天后清旧的留新的（<code>Deleted</code> 钩子触发）；删光索引行后按字段查不到，<code>content.reindex-fields</code> 回填后查得到</td></tr>
+  <tr><td>查询缓存：按查询规格缓存，标签失效，保存内容时精确失效</td><td>通过</td><td><code>QueryCacheTests.查询结果按标签缓存与失效</code>：三个查询加一次术语解析共四条；绕过存储直接插库时缓存仍返回旧结果、<code>NoCache</code> 看到新的；存页面只让页面与不限类型的查询失效，文章查询照旧；存文章失效；术语改 slug 后旧 slug 查不到、新 slug 查得到；删内容失效；匿名与系统身份各存一份</td></tr>
+  <tr><td><code>Query.Expression</code>：插件给 <code>IQueryable&lt;IContentRow&gt;</code> 追加条件，EF 翻译成 SQL，<code>WhereField</code> 与数据库无关</td><td>通过</td><td><code>表达式层钩子追加条件</code>：匿名看不到「仅会员」的活动（<code>rows.WhereField("members_only", FieldOp.NotEqual, true)</code> 占位被翻译成索引表 EXISTS）也看不到标题含「秘密」的（普通 LINQ）；会员角色看到仅会员的；系统身份不是会员；分页与计数都在钩子之后；占位在内存里直接调用抛 <code>NotSupportedException</code></td></tr>
+  <tr><td>10 万条内容下按可索引字段筛选的列表查询 p95 &lt; 100 ms</td><td>未达（SQLite）</td><td><code>BenchmarkTests.十万条内容的查询基准</code>（设 <code>NETPRESS_BENCHMARK=1</code> 才跑，Release，本机 SQLite，10 万条活动 + 20 万索引行 + 10 万术语关联，插入 27 s，每项 20 次取 p95）：已发布第 1 页 147 ms、第 50 页 107 ms、<code>capacity &gt;= 500</code> 153 ms、<code>members_only = true</code> 299 ms、字段过滤并按字段排序 285 ms、术语过滤 136 ms、搜索 60 ms、按 slug 取单条 0.2 ms、缓存命中 0.0 ms。大头是 <code>COUNT(*)</code> 要对全部命中行（9 万）跑 EXISTS 子查询；PostgreSQL 上没测。见「决定」里的两处优化与下一步</td></tr>
+  <tr><td>命令行</td><td>通过</td><td><code>CliTests</code>：<code>job list [--status --type --page]</code>、<code>job enqueue &lt;type&gt; [--payload --run-at]</code>（负载 JSON 校验、类型没登记拒绝）、<code>job run [--max]</code>（入队到点的周期任务并执行）、<code>job retry &lt;id&gt;</code></td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约</td><td><code>NetPress.Jobs</code>：<code>JobStatus / Job / JobEnqueueOptions / JobQuery / JobPage / JobContext / IJobHandler&lt;TPayload&gt; / IJob / JobDefinition / IJobRegistry / IJobQueue / IJobRunner / CoreJobs / ReindexFields</code>，<code>IShellBuilder.Jobs</code>；<code>NetPress.Caching</code>：<code>CacheTags</code>（<code>contents / shell / type:* / terms / content:{id} / type:{t} / term:{id} / author:{id} / menu:{id} / settings:{key}</code>）与 <code>IObjectCache</code>（<code>GetOrCreateAsync / Remove / RemoveByTag / Clear</code>）；<code>NetPress.Contents</code>：<code>IContentRow</code>（内容行在表达式层的样子）、<code>QueryExpressionArgs</code>、<code>ContentQueryHooks.Expression</code>、<code>IContentIndexer</code>、<code>ContentRowQueryExtensions.WhereField</code> 与占位 <code>ContentFieldMatch</code>；<code>ContentQuery.PublishedBefore / UpdatedBefore / NoCache</code></td></tr>
+  <tr><td>数据层</td><td><code>jobs</code>（20 的列加 <code>created_at / completed_at</code>；索引 <code>(status, run_at)</code>、<code>unique_key</code>、<code>(type, created_at)</code>）；迁移 <code>Jobs</code> 两个提供者各一份；<code>ContentRecord</code> 实现 <code>IContentRow</code></td></tr>
+  <tr><td>任务子系统（<code>NetPress.Jobs</code>）</td><td><code>JobsOptions</code>（配置节 <code>Jobs</code>：工作者开关、轮询 5 秒、每轮 10 个、租约 5 分钟、退避基数 30 秒封顶 1 小时、Cron 回看 10 分钟、回收站保留 30 天）；<code>JobRegistry</code>（每个 Shell 一份，核心先登记，插件视图记 <code>PluginId</code>，冻结后只读）；<code>JobQueue</code>（请求作用域：入队校验、去重、查询、计数、重放、删除；<code>EnqueueJsonAsync</code> 给命令行与 API）；<code>JobRunner</code>（每个 Shell 一份：回收过期租约 → 取到点的 → 一条「比较并交换」UPDATE 领取 → 新作用域里构造处理器执行 → 成功 / 退避 / 死信；宿主关闭时放回队列）；<code>JobsWorker</code>（宿主 <code>BackgroundService</code>，每轮取当前 Shell）；核心任务 <code>PublishScheduledJob</code>（<code>* * * * *</code>）、<code>CleanupTrashJob</code>（<code>0 3 * * *</code>）、<code>ReindexFieldsHandler</code>；<code>AddNetPressJobs</code>；宿主从配置绑定，命令行关掉工作者</td></tr>
+  <tr><td>内容子系统</td><td><code>MemoryObjectCache</code>（每个 Shell 一份：键 → 条目、标签 → 键，过期读时忽略、变多时清扫）；<code>ContentStore.QueryAsync</code> 改为：先解析术语（结果按 <code>terms</code> 标签缓存）→ 按「查询规格 + 当前用户」的 SHA-256 做键、标签 <code>contents</code> + 类型（或 <code>type:*</code>）+ 术语 + 作者、TTL 2 分钟 → 真正执行时整个管线在 <code>IQueryable&lt;IContentRow&gt;</code> 上组合：意图过滤 → <code>Query.Expression</code> → 把 <code>WhereField</code> 占位换成索引表 EXISTS（<code>ExpressionVisitor</code>）→ 计数、排序、分页；保存 / 删除内容按类型失效，术语保存 / 删除让解析与（成员关系变了时）内容查询失效；<code>ContentIndexer</code> 按 ID 分批 200 条重写索引行</td></tr>
+  <tr><td>命令行</td><td><code>job list [--status] [--type] [--page]</code>、<code>job run [--max]</code>、<code>job retry &lt;id&gt;</code>、<code>job enqueue &lt;type&gt; [--payload json] [--run-at]</code></td></tr>
+  <tr><td>测试</td><td>新增 <code>JobsCacheTests</code>（队列、周期调度与工作者、租约回收、三个核心任务、查询缓存、表达式钩子、内存缓存）与环境变量门控的 <code>BenchmarkTests</code>；命令行用例；集成测试的表清单加 <code>jobs</code>。Debug 与 Release 各 326 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；命令行（<code>migrate / job enqueue / job run / job list</code>）与宿主（<code>/health</code>、<code>/</code>、<code>/_np/hello</code>，工作者启动日志）冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>这周没做的三样</td><td>派生尺寸要引入 NetVips（原生依赖，容器基础镜像与 Windows 包都要定）、S3 要凭据与连接配置，两者随阶段 4 / 5 的部署形态一起定；修订的保留数已在保存时就地裁剪（第 2 周），没有要定期清理的东西，不加空任务。EXIF 清除与 SVG 清洗同样随派生尺寸</td></tr>
+  <tr><td>对象缓存先不用 HybridCache</td><td>第一版是不到两百行的进程内实现：每个 Shell 一份、随 Shell 丢弃，不用处理 HybridCache 的序列化（<code>ContentPage</code> 带 <code>JsonElement</code>）与跨 Shell 的键隔离。<code>IObjectCache</code> 的 <code>GetOrCreate</code> + 标签语义与 HybridCache 对齐，多节点时换成带 L2 的实现不改调用方。没做并发建值的合并（同键同时未命中各建一次）</td></tr>
+  <tr><td>领取任务用比较并交换</td><td>一条 <code>UPDATE jobs SET status='running', lease_until=…, attempts=attempts+1 WHERE id=? AND status IN ('pending','failed')</code>，影响 0 行就是被别的节点抢了。两种库通用、多节点不重复；PostgreSQL 的 <code>FOR UPDATE SKIP LOCKED</code> 留作优化。处理器超时 = 租约时长，到期的 <code>running</code> 行下一轮放回</td></tr>
+  <tr><td>表达式钩子的类型</td><td>先做了探针：EF Core 能翻译写在 <code>IContentRow</code> 上的 LINQ（成员按名字绑定到实体属性），<code>CountAsync / OrderBy / Skip / Take / ToListAsync</code> 都行，物化出来仍是 <code>ContentRecord</code>。于是整个查询管线改在 <code>IQueryable&lt;IContentRow&gt;</code> 上组合，钩子在意图过滤之后、计数之前。<code>WhereField</code> 在 SDK 里只是把一个占位方法放进表达式树，存储按查询的内容类型翻译成索引表 EXISTS；字段不可查询照常抛 <code>ContentException</code></td></tr>
+  <tr><td>缓存键含当前用户</td><td>表达式钩子按用户过滤，所以键里带「系统 / 用户 ID / 匿名」；按角色变化在 TTL（2 分钟）内可能滞后；依赖请求状态（预览 cookie 之类）的插件在 <code>Query.Building</code> 里给查询设 <code>NoCache</code>。核心任务的查询都 <code>NoCache</code>。当前用户在作用域建立时确定（<code>CurrentUser</code> 构造时取 <code>HttpContext.User</code>），测试里换用户要换作用域</td></tr>
+  <tr><td>失效的粒度</td><td>保存 / 删除某类型的内容：<code>type:{t}</code> 与 <code>type:*</code>（不限类型的查询）；术语解析缓存统一 <code>terms</code> 标签，新建、改 slug、换父级、删除会改变别的术语解析到的集合，连 <code>contents</code> 一起清；只改名字 / 描述 / 字段只清它自己的 <code>term:{id}</code></td></tr>
+  <tr><td>基准里发现的两处</td><td>排序表达式 <code>COALESCE(published_at, created_at)</code> 让 <code>(type, status, published_at)</code> 索引用不上，10 万行全排序；只查已发布 / 定时的内容时发布时间一定有值，直接按它排。SQLite 上 EF 把集合参数翻译成 <code>IN (SELECT value FROM json_each(@p))</code>，单个类型 / 状态改成等号索引才能既过滤又排序。两处之后第 1 页从 200 ms 到 110 ms（中位）。剩下的大头是 <code>COUNT(*)</code>：每条命中行跑一次 EXISTS（表达式钩子的 <code>members_only</code> 条件对所有查询生效），9 万行约 90 ms；下一步可加「不要总数」的查询选项（无限滚动、Feed 不需要）或估算</td></tr>
+  <tr><td>周期任务错过的时点</td><td>只补最近一个（往回看 10 分钟）：停机一小时后不会把每分钟的定时发布补 60 次。唯一键 <code>recurring:{type}:{yyyyMMddHHmm}</code> 保证多节点同一时点只入一次</td></tr>
+  <tr><td>负载按运行时类型</td><td><code>EnqueueAsync&lt;TPayload&gt;</code> 按 <code>payload.GetType()</code> 校验与序列化而不是 <code>typeof(TPayload)</code>，传 <code>object</code> 也行；负载用反射序列化（驼峰、宽松），插件的负载类型不要求源生成</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 3 第 6 周：REST API v1 + OpenAPI（全部核心资源；个人访问令牌、cookie 登录流程与账户页面、评论表单与端点、上传端点、<code>html:unfiltered</code> 与 <code>AuthorId</code> 接当前用户；<code>/api/v1/admin/jobs</code>）；能力矩阵测试。</li>
+  <li>留到之后：派生尺寸（NetVips）、S3 存储、EXIF / SVG 清洗随部署形态定；查询的「不要总数」选项与 PostgreSQL 基准；分布式 L2 缓存。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-22 · 阶段 3 第 4 周：评论、菜单、媒体</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 3 第五条的计划：评论（存储、审核、钩子、前台评论区）、菜单（存储、位置、解析、<code>{% menu %}</code> 接真数据）、媒体（上传、魔数识别、本地存储、<code>media</code> 内容类型与 <code>media_files</code>、特色图、<code>image_url / image_tag</code>）。仍是后端；没有碰任何界面。S3 兼容存储与派生尺寸任务留到任务队列那周（派生要图像库与后台任务，S3 要连接配置与凭据管理，一起做）。</p>
 

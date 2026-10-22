@@ -21,7 +21,7 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题", "--admin-user", "admin", "--admin-email", "admin@cli.test", "--admin-password", "admin-pass-1");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 6 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 7 个迁移", install.Output, StringComparison.Ordinal);
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
@@ -108,6 +108,23 @@ public sealed class CliTests : IDisposable
         Assert.Contains("评论 1 条", (await RunAsync("comment", "list", "--status", "pending")).Output, StringComparison.Ordinal);
         Assert.Contains("评论 2 条", (await RunAsync("comment", "list", "--content", "post:hello-world")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("comment", "status", "99", "spam")).ExitCode);
+
+        var jobs = await RunAsync("job", "list");
+        Assert.Equal(0, jobs.ExitCode);
+        Assert.Contains("任务 0 条", jobs.Output, StringComparison.Ordinal);
+        var enqueue = await RunAsync("job", "enqueue", "content.reindex-fields", "--payload", "{\"type\":\"post\"}");
+        Assert.Equal(0, enqueue.ExitCode);
+        Assert.Contains("已入队任务 #1（content.reindex-fields）", enqueue.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("job", "enqueue", "content.reindex-fields", "--payload", "{\"type\":1}")).ExitCode);
+        Assert.Equal(1, (await RunAsync("job", "enqueue", "acme.nope")).ExitCode);
+        var run = await RunAsync("job", "run");
+        Assert.Equal(0, run.ExitCode);
+        Assert.Contains("入队了 1 个周期任务，执行了 2 个任务", run.Output, StringComparison.Ordinal);
+        var reindexed = await RunAsync("job", "list", "--type", "content.reindex-fields");
+        Assert.Contains("#1 content.reindex-fields succeeded 尝试 1/3", reindexed.Output, StringComparison.Ordinal);
+        Assert.Contains("任务 #1（content.reindex-fields）状态：pending", (await RunAsync("job", "retry", "1")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("job", "retry", "99")).ExitCode);
+        Assert.Equal(1, (await RunAsync("job", "list", "--status", "weird")).ExitCode);
 
         var terms = await RunAsync("term", "list", "--taxonomy", "category");
         Assert.Equal(0, terms.ExitCode);

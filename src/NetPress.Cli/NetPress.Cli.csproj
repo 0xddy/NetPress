@@ -23,6 +23,7 @@
     <ProjectReference Include="../NetPress.Blocks/NetPress.Blocks.csproj" />
     <ProjectReference Include="../NetPress.Identity/NetPress.Identity.csproj" />
     <ProjectReference Include="../NetPress.Media/NetPress.Media.csproj" />
+    <ProjectReference Include="../NetPress.Jobs/NetPress.Jobs.csproj" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 

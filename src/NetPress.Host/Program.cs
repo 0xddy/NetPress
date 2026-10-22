@@ -61,7 +61,7 @@ builder.Services
     .AddNetPressBlocks()
     .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
     .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
-    .AddNetPressJobs()
+    .AddNetPressJobs(jobs => builder.Configuration.GetSection(JobsOptions.SectionName).Bind(jobs))
     .AddNetPressApi()
     .AddNetPressAdmin();
 

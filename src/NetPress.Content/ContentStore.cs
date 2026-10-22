@@ -1,16 +1,21 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq.Expressions;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
 using NetPress.Media;
+using NetPress.Users;
 
 namespace NetPress.Contents;
 
@@ -19,11 +24,15 @@ namespace NetPress.Contents;
 /// 字段与术语校验、区块树清洗 → 保证 slug 唯一 → <c>Content.Saving</c>（可否决）→ 并发检查并写库（内容行、字段索引行、术语关联、
 /// 旧 slug、修订同一事务）→ <c>Content.Saved</c> / <c>StatusChanged</c> / <c>Published</c> / <c>RevisionCreated</c>。
 /// 字段或术语校验不通过按「被拒绝」返回，原因列在 <see cref="ContentSaveResult.Messages"/>。
+/// 查询：意图过滤 → <c>Query.Expression</c> 钩子（<see cref="IQueryable{T}"/> 的 <see cref="IContentRow"/>）→ 计数、排序、分页；
+/// 结果按「查询规格 + 当前用户」缓存在 <see cref="IObjectCache"/>，标签为 <c>contents</c>、涉及的类型与术语，保存 / 删除内容时按标签失效。
 /// </summary>
 public sealed class ContentStore : IContentStore
 {
     private const string FallbackSlug = "untitled";
     private const string DefaultLocale = "zh-CN";
+    private static readonly TimeSpan QueryCacheTtl = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan TermResolveTtl = TimeSpan.FromMinutes(10);
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyList<long>> EmptyTerms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
 
@@ -36,6 +45,8 @@ public sealed class ContentStore : IContentStore
     private readonly ISlugGenerator _slugs;
     private readonly IHooks _hooks;
     private readonly TimeProvider _time;
+    private readonly IObjectCache _cache;
+    private readonly ICurrentUser? _currentUser;
     private readonly ILogger<ContentStore> _logger;
     private string? _siteLocale;
 
@@ -49,7 +60,9 @@ public sealed class ContentStore : IContentStore
     /// <param name="slugs">slug 生成器。</param>
     /// <param name="hooks">钩子。</param>
     /// <param name="timeProvider">时钟。</param>
+    /// <param name="cache">对象缓存（查询结果、术语解析）。</param>
     /// <param name="logger">日志。</param>
+    /// <param name="currentUser">当前用户（表达式钩子的参数与缓存键）；没有身份子系统时按系统身份。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -60,7 +73,9 @@ public sealed class ContentStore : IContentStore
         ISlugGenerator slugs,
         IHooks hooks,
         TimeProvider timeProvider,
-        ILogger<ContentStore> logger)
+        IObjectCache cache,
+        ILogger<ContentStore> logger,
+        ICurrentUser? currentUser = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -71,6 +86,7 @@ public sealed class ContentStore : IContentStore
         ArgumentNullException.ThrowIfNull(slugs);
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(logger);
         _db = db;
         _types = types;
@@ -81,6 +97,8 @@ public sealed class ContentStore : IContentStore
         _slugs = slugs;
         _hooks = hooks;
         _time = timeProvider;
+        _cache = cache;
+        _currentUser = currentUser;
         _logger = logger;
     }
 
@@ -319,6 +337,7 @@ public sealed class ContentStore : IContentStore
         }
 
         var content = Map(row, draft.Terms);
+        InvalidateQueries(content.Type);
         ContentLog.Saved(_logger, content.Id, content.Type, content.Slug, content.Status);
 
         await _hooks.DoAsync(ContentHooks.Saved.For(type.Name), new ContentSaved(content, before, before is null), cancellationToken);
@@ -359,83 +378,187 @@ public sealed class ContentStore : IContentStore
     public async Task<ContentPage> QueryAsync(ContentQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
+        var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
+        var termIds = new List<IReadOnlyList<long>>(query.TermFilters.Count);
+        foreach (var filter in query.TermFilters)
+        {
+            termIds.Add(await ResolveTermIdsAsync(filter, cancellationToken));
+        }
+
+        if (query.NoCache)
+        {
+            return await ExecuteQueryAsync(query, user, termIds, cancellationToken);
+        }
+
+        var tags = new List<string>(4 + termIds.Count) { CacheTags.Contents };
+        if (query.Types.Count == 0)
+        {
+            tags.Add(CacheTags.AnyType);
+        }
+        else
+        {
+            tags.AddRange(query.Types.Select(CacheTags.Type));
+        }
+
+        if (query.AuthorId is { } authorId)
+        {
+            tags.Add(CacheTags.Author(authorId));
+        }
+
+        tags.AddRange(termIds.SelectMany(static ids => ids).Distinct().Select(CacheTags.Term));
+        return await _cache.GetOrCreateAsync(QueryCacheKey(query, user), ct => new ValueTask<ContentPage>(ExecuteQueryAsync(query, user, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+    }
+
+    /// <summary>真正执行查询：意图过滤 → 表达式钩子 → 占位翻译 → 计数、排序、分页。查询在 <see cref="IContentRow"/> 上组合，EF 仍按 <see cref="ContentRecord"/> 翻译与物化。</summary>
+    private async Task<ContentPage> ExecuteQueryAsync(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    {
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
-        if (query.Types.Count == 0 && query.Ids.Count == 0 && query.Slug is null && query.Search is null && query.ParentId is null && query.AuthorId is null && query.Statuses.Count == 0)
+        // 单个类型 / 状态用等号而不是 IN：SQLite 上 EF 把集合参数翻译成 json_each 子查询，等号才能让 (type, status, published_at) 索引既过滤又排序
+        IQueryable<IContentRow> rows = _db.Contents.AsNoTracking();
+        if (query.Types.Count == 1)
         {
-            // 不限任何条件时仍然分页，不做特殊处理
+            var type = query.Types[0];
+            rows = rows.Where(c => c.Type == type);
         }
-
-        var source = _db.Contents.AsNoTracking().AsQueryable();
-        if (query.Types.Count > 0)
+        else if (query.Types.Count > 0)
         {
             var types = query.Types;
-            source = source.Where(c => types.Contains(c.Type));
+            rows = rows.Where(c => types.Contains(c.Type));
         }
 
-        if (query.Statuses.Count > 0)
+        if (query.Statuses.Count == 1)
+        {
+            var status = query.Statuses[0];
+            rows = rows.Where(c => c.Status == status);
+        }
+        else if (query.Statuses.Count > 0)
         {
             var statuses = query.Statuses;
-            source = source.Where(c => statuses.Contains(c.Status));
+            rows = rows.Where(c => statuses.Contains(c.Status));
         }
 
         if (query.Slug is { } slug)
         {
-            source = source.Where(c => c.Slug == slug);
+            rows = rows.Where(c => c.Slug == slug);
         }
 
         if (query.Ids.Count > 0)
         {
             var ids = query.Ids;
-            source = source.Where(c => ids.Contains(c.Id));
+            rows = rows.Where(c => ids.Contains(c.Id));
         }
 
         if (query.ParentId is { } parentId)
         {
-            source = source.Where(c => c.ParentId == parentId);
+            rows = rows.Where(c => c.ParentId == parentId);
         }
 
         if (query.AuthorId is { } authorId)
         {
-            source = source.Where(c => c.AuthorId == authorId);
+            rows = rows.Where(c => c.AuthorId == authorId);
         }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(c => EF.Functions.Like(c.Title, pattern, "\\") || (c.Excerpt != null && EF.Functions.Like(c.Excerpt, pattern, "\\")));
+            rows = rows.Where(c => EF.Functions.Like(c.Title, pattern, "\\") || (c.Excerpt != null && EF.Functions.Like(c.Excerpt, pattern, "\\")));
+        }
+
+        if (query.PublishedBefore is { } publishedBefore)
+        {
+            var cutoff = publishedBefore.UtcDateTime;
+            rows = rows.Where(c => c.PublishedAt != null && c.PublishedAt <= cutoff);
+        }
+
+        if (query.UpdatedBefore is { } updatedBefore)
+        {
+            var cutoff = updatedBefore.UtcDateTime;
+            rows = rows.Where(c => c.UpdatedAt < cutoff);
         }
 
         foreach (var filter in query.FieldFilters)
         {
-            source = ApplyFieldFilter(source, query, filter);
+            rows = rows.Where(FieldPredicate(query.Types, filter));
         }
 
-        foreach (var filter in query.TermFilters)
+        foreach (var ids in termIds)
         {
-            source = await ApplyTermFilterAsync(source, filter, cancellationToken);
+            rows = ApplyTermFilter(rows, ids);
         }
 
-        var total = await source.CountAsync(cancellationToken);
+        rows = _hooks.Apply(ContentQueryHooks.Expression, rows, new QueryExpressionArgs(query, user)) ?? throw new ContentException("Query.Expression 钩子返回了 null");
+        rows = RewriteFieldMatches(rows, query.Types);
+
+        var total = await rows.CountAsync(cancellationToken);
+        IOrderedQueryable<IContentRow> ordered;
         if (query.OrderByField is { } fieldOrder)
         {
-            source = OrderByField(source, query, fieldOrder);
+            ordered = OrderByField(rows, query.Types, fieldOrder);
         }
         else
         {
-            source = query.Order switch
+            // 只查已发布 / 定时的内容时发布时间一定有值，直接按它排，索引能用上；否则没发布的按创建时间
+            var publishedOnly = query.Statuses.Count > 0 && query.Statuses.All(static s => s is ContentStatus.Published or ContentStatus.Scheduled);
+            ordered = query.Order switch
             {
-                ContentOrder.PublishedAscending => source.OrderBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
-                ContentOrder.UpdatedDescending => source.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
-                ContentOrder.TitleAscending => source.OrderBy(c => c.Title).ThenBy(c => c.Id),
-                ContentOrder.SortOrder => source.OrderBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
-                _ => source.OrderByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
+                ContentOrder.PublishedAscending when publishedOnly => rows.OrderBy(c => c.PublishedAt).ThenBy(c => c.Id),
+                ContentOrder.PublishedAscending => rows.OrderBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
+                ContentOrder.UpdatedDescending => rows.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
+                ContentOrder.TitleAscending => rows.OrderBy(c => c.Title).ThenBy(c => c.Id),
+                ContentOrder.SortOrder => rows.OrderBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
+                ContentOrder.PublishedDescending when publishedOnly => rows.OrderByDescending(c => c.PublishedAt).ThenByDescending(c => c.Id),
+                _ => rows.OrderByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
             };
         }
 
-        var rows = await source.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
-        var terms = await LoadTermsAsync([.. rows.Select(static r => r.Id)], cancellationToken);
-        return new ContentPage([.. rows.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], page, size, total);
+        var records = (await ordered.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
+        var terms = await LoadTermsAsync([.. records.Select(static r => r.Id)], cancellationToken);
+        return new ContentPage([.. records.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], page, size, total);
+    }
+
+    /// <summary>缓存键：查询规格的每个成员加当前用户（系统 / 用户 ID / 匿名）拼成文本再哈希。</summary>
+    private static string QueryCacheKey(ContentQuery query, ClaimsPrincipal user)
+    {
+        var text = new StringBuilder(256);
+        text.Append(user.IsSystem() ? "system" : user.GetUserId()?.ToString(CultureInfo.InvariantCulture) ?? "anon").Append('|');
+        text.AppendJoin(',', query.Types).Append('|');
+        text.AppendJoin(',', query.Statuses).Append('|');
+        text.Append(query.Slug).Append('|');
+        text.AppendJoin(',', query.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
+        text.Append(query.ParentId?.ToString(CultureInfo.InvariantCulture)).Append('|');
+        text.Append(query.AuthorId?.ToString(CultureInfo.InvariantCulture)).Append('|');
+        text.Append(query.Search).Append('|');
+        text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
+        text.Append(query.PageSize.ToString(CultureInfo.InvariantCulture)).Append('|');
+        text.Append(query.Order.ToString()).Append('|');
+        foreach (var filter in query.FieldFilters)
+        {
+            text.Append(filter.Field).Append(':').Append(filter.Op.ToString()).Append(':').Append(filter.Value).Append(';');
+        }
+
+        text.Append('|');
+        if (query.OrderByField is { } order)
+        {
+            text.Append(order.Field).Append(order.Descending ? " desc" : " asc");
+        }
+
+        text.Append('|');
+        foreach (var filter in query.TermFilters)
+        {
+            text.Append(filter.Taxonomy).Append(':').AppendJoin(',', filter.Slugs).Append(':').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append(':').Append(filter.IncludeChildren ? '1' : '0').Append(';');
+        }
+
+        text.Append('|').Append(query.PublishedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.UpdatedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
+        return "contents:query:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+    }
+
+    /// <summary>保存 / 删除某类型的内容后：该类型的查询、不限类型的查询全部失效。</summary>
+    private void InvalidateQueries(string type)
+    {
+        _cache.RemoveByTag(CacheTags.Type(type));
+        _cache.RemoveByTag(CacheTags.AnyType);
     }
 
     /// <inheritdoc />
@@ -451,6 +574,7 @@ public sealed class ContentStore : IContentStore
         _db.Contents.Remove(row);
         await _db.SaveChangesAsync(cancellationToken);
         await RecountTermsAsync(termIds, cancellationToken);
+        InvalidateQueries(row.Type);
         await _hooks.DoAsync(ContentHooks.Deleted.For(row.Type), new ContentRef(row.Id, row.Type), cancellationToken);
         return true;
     }
@@ -744,43 +868,52 @@ public sealed class ContentStore : IContentStore
         }
     }
 
-    /// <summary>术语过滤翻译成关联表的子查询：先把 slug 解析成 ID（分层分类法连后代一起），再 EXISTS。一个术语都解析不到就什么都不匹配。</summary>
-    private async Task<IQueryable<ContentRecord>> ApplyTermFilterAsync(IQueryable<ContentRecord> source, TermFilter filter, CancellationToken cancellationToken)
+    /// <summary>术语过滤先把 slug 解析成 ID（分层分类法连后代一起），结果按分类法与术语缓存（任何术语变动都失效）。一个术语都解析不到就什么都不匹配。</summary>
+    private async Task<IReadOnlyList<long>> ResolveTermIdsAsync(TermFilter filter, CancellationToken cancellationToken)
     {
         var taxonomy = _taxonomies.Find(filter.Taxonomy) ?? throw new ContentException($"分类法 {filter.Taxonomy} 没有注册");
-        var taxonomyName = taxonomy.Name;
-        var ids = new HashSet<long>(filter.Ids);
-        if (filter.Slugs.Count > 0)
+        var key = string.Create(CultureInfo.InvariantCulture, $"terms:resolve:{taxonomy.Name}:{(filter.IncludeChildren ? 1 : 0)}:{string.Join(',', filter.Slugs)}:{string.Join(',', filter.Ids)}");
+        return await _cache.GetOrCreateAsync(key, async ct =>
         {
-            var slugs = filter.Slugs;
-            ids.UnionWith(await _db.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomyName && slugs.Contains(t.Slug)).Select(static t => t.Id).ToListAsync(cancellationToken));
-        }
-
-        if (ids.Count > 0 && filter.IncludeChildren && taxonomy.Hierarchical)
-        {
-            var parents = await _db.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomyName && t.ParentId != null).Select(static t => new { t.Id, ParentId = t.ParentId!.Value }).ToListAsync(cancellationToken);
-            var byParent = parents.ToLookup(static t => t.ParentId, static t => t.Id);
-            var frontier = new Queue<long>(ids);
-            while (frontier.Count > 0)
+            var taxonomyName = taxonomy.Name;
+            var ids = new HashSet<long>(filter.Ids);
+            if (filter.Slugs.Count > 0)
             {
-                foreach (var child in byParent[frontier.Dequeue()])
+                var slugs = filter.Slugs;
+                ids.UnionWith(await _db.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomyName && slugs.Contains(t.Slug)).Select(static t => t.Id).ToListAsync(ct));
+            }
+
+            if (ids.Count > 0 && filter.IncludeChildren && taxonomy.Hierarchical)
+            {
+                var parents = await _db.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomyName && t.ParentId != null).Select(static t => new { t.Id, ParentId = t.ParentId!.Value }).ToListAsync(ct);
+                var byParent = parents.ToLookup(static t => t.ParentId, static t => t.Id);
+                var frontier = new Queue<long>(ids);
+                while (frontier.Count > 0)
                 {
-                    if (ids.Add(child))
+                    foreach (var child in byParent[frontier.Dequeue()])
                     {
-                        frontier.Enqueue(child);
+                        if (ids.Add(child))
+                        {
+                            frontier.Enqueue(child);
+                        }
                     }
                 }
             }
-        }
 
+            return (IReadOnlyList<long>)[.. ids.Order()];
+        }, [CacheTags.Terms], TermResolveTtl, cancellationToken);
+    }
+
+    /// <summary>术语过滤翻译成关联表的 EXISTS 子查询。</summary>
+    private IQueryable<IContentRow> ApplyTermFilter(IQueryable<IContentRow> rows, IReadOnlyList<long> ids)
+    {
         if (ids.Count == 0)
         {
-            return source.Where(static c => false);
+            return rows.Where(static c => false);
         }
 
         var links = _db.ContentTerms;
-        var list = ids.ToList();
-        return source.Where(c => links.Any(l => l.ContentId == c.Id && list.Contains(l.TermId)));
+        return rows.Where(c => links.Any(l => l.ContentId == c.Id && ids.Contains(l.TermId)));
     }
 
     /// <summary>从属行（索引、术语关联、修订）只写不读：写完就不再跟踪，免得下次整体替换或删内容时跟踪器按旧行级联、与库里对不上。</summary>
@@ -795,7 +928,7 @@ public sealed class ContentStore : IContentStore
     private static string SerializeFields(IReadOnlyDictionary<string, JsonElement> fields) =>
         fields.Count == 0 ? "{}" : JsonSerializer.Serialize(new Dictionary<string, JsonElement>(fields), BlockTreeJsonContext.Default.DictionaryStringJsonElement);
 
-    private static Dictionary<string, JsonElement> DeserializeFields(string json) =>
+    internal static Dictionary<string, JsonElement> DeserializeFields(string json) =>
         string.IsNullOrWhiteSpace(json) || json == "{}"
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -805,9 +938,9 @@ public sealed class ContentStore : IContentStore
 
     /// <summary>字段过滤翻译成索引表的子查询：存在一行（字段名相同、值满足比较）；「不等于」是不存在相等的行。</summary>
     [SuppressMessage("Globalization", "CA1309:使用序数字符串比较", Justification = "string.Compare 由 EF 翻译成 SQL 的比较，排序规则由数据库列决定")]
-    private IQueryable<ContentRecord> ApplyFieldFilter(IQueryable<ContentRecord> source, ContentQuery query, FieldFilter filter)
+    private Expression<Func<IContentRow, bool>> FieldPredicate(IReadOnlyList<string> types, FieldFilter filter)
     {
-        var kind = ResolveIndexKind(query, filter.Field);
+        var kind = ResolveIndexKind(types, filter.Field);
         var field = filter.Field;
         var index = _db.ContentFieldIndex;
         switch (kind)
@@ -815,16 +948,21 @@ public sealed class ContentStore : IContentStore
             case FieldIndexKind.Text:
             {
                 var value = filter.Value;
+                var pattern = filter.Op switch
+                {
+                    FieldOp.Contains => "%" + EscapeLike(value) + "%",
+                    FieldOp.StartsWith => EscapeLike(value) + "%",
+                    _ => "",
+                };
                 return filter.Op switch
                 {
-                    FieldOp.Equal => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value)),
-                    FieldOp.NotEqual => source.Where(c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value)),
-                    FieldOp.Contains => Like(source, field, "%" + EscapeLike(value) + "%"),
-                    FieldOp.StartsWith => Like(source, field, EscapeLike(value) + "%"),
-                    FieldOp.Greater => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) > 0)),
-                    FieldOp.GreaterOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) >= 0)),
-                    FieldOp.Less => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) < 0)),
-                    FieldOp.LessOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) <= 0)),
+                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value),
+                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value),
+                    FieldOp.Contains or FieldOp.StartsWith => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, "\\")),
+                    FieldOp.Greater => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) > 0),
+                    FieldOp.GreaterOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) >= 0),
+                    FieldOp.Less => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) < 0),
+                    FieldOp.LessOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) <= 0),
                     _ => throw new ContentException($"字段「{field}」不支持比较符 {filter.Op}"),
                 };
             }
@@ -838,12 +976,12 @@ public sealed class ContentStore : IContentStore
 
                 return filter.Op switch
                 {
-                    FieldOp.Equal => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value)),
-                    FieldOp.NotEqual => source.Where(c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value)),
-                    FieldOp.Greater => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber > value)),
-                    FieldOp.GreaterOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber >= value)),
-                    FieldOp.Less => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber < value)),
-                    FieldOp.LessOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber <= value)),
+                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value),
+                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value),
+                    FieldOp.Greater => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber > value),
+                    FieldOp.GreaterOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber >= value),
+                    FieldOp.Less => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber < value),
+                    FieldOp.LessOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber <= value),
                     _ => throw new ContentException($"字段「{field}」按数字索引，不支持比较符 {filter.Op}"),
                 };
             }
@@ -858,12 +996,12 @@ public sealed class ContentStore : IContentStore
                 var value = parsed.UtcDateTime;
                 return filter.Op switch
                 {
-                    FieldOp.Equal => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value)),
-                    FieldOp.NotEqual => source.Where(c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value)),
-                    FieldOp.Greater => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime > value)),
-                    FieldOp.GreaterOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime >= value)),
-                    FieldOp.Less => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime < value)),
-                    FieldOp.LessOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime <= value)),
+                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value),
+                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value),
+                    FieldOp.Greater => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime > value),
+                    FieldOp.GreaterOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime >= value),
+                    FieldOp.Less => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime < value),
+                    FieldOp.LessOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime <= value),
                     _ => throw new ContentException($"字段「{field}」按时间索引，不支持比较符 {filter.Op}"),
                 };
             }
@@ -877,8 +1015,8 @@ public sealed class ContentStore : IContentStore
 
                 return filter.Op switch
                 {
-                    FieldOp.Equal => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value)),
-                    FieldOp.NotEqual => source.Where(c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value)),
+                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value),
+                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value),
                     _ => throw new ContentException($"字段「{field}」按引用索引，只支持等于与不等于"),
                 };
             }
@@ -888,39 +1026,40 @@ public sealed class ContentStore : IContentStore
         }
     }
 
-    private IQueryable<ContentRecord> Like(IQueryable<ContentRecord> source, string field, string pattern)
+    /// <summary>把表达式钩子留下的 <see cref="ContentFieldMatch.Matches"/> 占位换成索引表的子查询。</summary>
+    private IQueryable<IContentRow> RewriteFieldMatches(IQueryable<IContentRow> rows, IReadOnlyList<string> types)
     {
-        var index = _db.ContentFieldIndex;
-        return source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, "\\")));
+        var rewritten = new FieldMatchRewriter(this, types).Visit(rows.Expression);
+        return ReferenceEquals(rewritten, rows.Expression) ? rows : rows.Provider.CreateQuery<IContentRow>(rewritten);
     }
 
     /// <summary>按字段排序：取该内容此字段索引值里最小的一个做键（多值字段按最小值），没有索引行的排在一头，再按 ID 稳定。</summary>
-    private IOrderedQueryable<ContentRecord> OrderByField(IQueryable<ContentRecord> source, ContentQuery query, FieldOrder order)
+    private IOrderedQueryable<IContentRow> OrderByField(IQueryable<IContentRow> rows, IReadOnlyList<string> types, FieldOrder order)
     {
         var field = order.Field;
         var index = _db.ContentFieldIndex;
-        return ResolveIndexKind(query, field) switch
+        return ResolveIndexKind(types, field) switch
         {
-            FieldIndexKind.Text => Order(source, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueText), order.Descending),
-            FieldIndexKind.Number => Order(source, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueNumber), order.Descending),
-            FieldIndexKind.Time => Order(source, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueTime), order.Descending),
-            FieldIndexKind.Reference => Order(source, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueRef), order.Descending),
+            FieldIndexKind.Text => Order(rows, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueText), order.Descending),
+            FieldIndexKind.Number => Order(rows, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueNumber), order.Descending),
+            FieldIndexKind.Time => Order(rows, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueTime), order.Descending),
+            FieldIndexKind.Reference => Order(rows, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueRef), order.Descending),
             _ => throw new ContentException($"字段「{field}」不可排序：没有在内容类型上声明为可索引，或字段类型不可索引"),
         };
     }
 
-    private static IOrderedQueryable<ContentRecord> Order<TKey>(IQueryable<ContentRecord> source, Expression<Func<ContentRecord, TKey>> key, bool descending) =>
-        descending ? source.OrderByDescending(key).ThenByDescending(static c => c.Id) : source.OrderBy(key).ThenBy(static c => c.Id);
+    private static IOrderedQueryable<IContentRow> Order<TKey>(IQueryable<IContentRow> rows, Expression<Func<IContentRow, TKey>> key, bool descending) =>
+        descending ? rows.OrderByDescending(key).ThenByDescending(static c => c.Id) : rows.OrderBy(key).ThenBy(static c => c.Id);
 
     /// <summary>字段过滤只对指定了类型的查询有意义：在查询的类型里找声明了该字段且可索引的定义。</summary>
-    private FieldIndexKind ResolveIndexKind(ContentQuery query, string field)
+    private FieldIndexKind ResolveIndexKind(IReadOnlyList<string> types, string field)
     {
-        if (query.Types.Count == 0)
+        if (types.Count == 0)
         {
             throw new ContentException($"按字段「{field}」过滤或排序必须先指定内容类型");
         }
 
-        foreach (var typeName in query.Types)
+        foreach (var typeName in types)
         {
             if (_types.Find(typeName) is { } type && _fields.IndexKindOf(type, field) is var kind && kind != FieldIndexKind.None)
             {
@@ -929,6 +1068,30 @@ public sealed class ContentStore : IContentStore
         }
 
         return FieldIndexKind.None;
+    }
+
+    /// <summary>把 <see cref="ContentFieldMatch.Matches"/> 调用换成对应的谓词体（参数替换成调用里的内容行）。字段名、比较符、值可以是常量或捕获的变量。</summary>
+    private sealed class FieldMatchRewriter(ContentStore store, IReadOnlyList<string> types) : ExpressionVisitor
+    {
+        protected override Expression VisitMethodCall(MethodCallExpression node)
+        {
+            if (node.Method.DeclaringType == typeof(ContentFieldMatch) && node.Method.Name == nameof(ContentFieldMatch.Matches))
+            {
+                var filter = new FieldFilter(Evaluate<string>(node.Arguments[1]), Evaluate<FieldOp>(node.Arguments[2]), Evaluate<string>(node.Arguments[3]));
+                var predicate = store.FieldPredicate(types, filter);
+                return new ParameterReplacer(predicate.Parameters[0], Visit(node.Arguments[0])).Visit(predicate.Body);
+            }
+
+            return base.VisitMethodCall(node);
+        }
+
+        private static T Evaluate<T>(Expression expression) =>
+            expression is ConstantExpression constant ? (T)constant.Value! : Expression.Lambda<Func<T>>(expression).Compile()();
+    }
+
+    private sealed class ParameterReplacer(ParameterExpression parameter, Expression replacement) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == parameter ? replacement : base.VisitParameter(node);
     }
 
     private async Task<string> SiteLocaleAsync(CancellationToken cancellationToken) =>

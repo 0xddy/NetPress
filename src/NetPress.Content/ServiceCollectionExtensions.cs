@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetPress.Caching;
 using NetPress.Comments;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
@@ -12,8 +13,8 @@ namespace NetPress.Contents;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// 注册内容类型、字段类型、内容状态、分类法四个注册表（每个 Shell 一份，核心条目先进）、字段校验器、内容 / 术语 / 评论 / 菜单存储（请求作用域）；
-    /// 查询缓存随阶段 3 后几周补全。
+    /// 注册内容类型、字段类型、内容状态、分类法四个注册表（每个 Shell 一份，核心条目先进）、字段校验器、对象缓存（每个 Shell 一份，进程内）、
+    /// 内容 / 术语 / 评论 / 菜单存储与字段索引回填（请求作用域）。
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <returns>同一个服务集合。</returns>
@@ -25,7 +26,9 @@ public static class ServiceCollectionExtensions
         {
             shell.AddSingleton<ISlugGenerator, DefaultSlugGenerator>();
             shell.AddSingleton<FieldValidator>();
+            shell.AddSingleton<IObjectCache>(static sp => new MemoryObjectCache(sp.GetRequiredService<TimeProvider>()));
             shell.AddScoped<IContentStore, ContentStore>();
+            shell.AddScoped<IContentIndexer, ContentIndexer>();
             shell.AddScoped<ITermStore, TermStore>();
             shell.AddScoped<ICommentStore, CommentStore>();
             shell.AddScoped<IMenuStore, MenuStore>();

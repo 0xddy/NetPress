@@ -7,6 +7,7 @@ using NetPress.Data;
 using NetPress.Data.Sqlite;
 using NetPress.Hooks;
 using NetPress.Identity;
+using NetPress.Jobs;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Media;
@@ -62,7 +63,8 @@ internal sealed class SiteFactory : IAsyncDisposable
                     .AddNetPressTheming()
                     .AddNetPressBlocks()
                     .AddNetPressIdentity()
-                    .AddNetPressMedia(media => media.UploadsDirectory = _uploads);
+                    .AddNetPressMedia(media => media.UploadsDirectory = _uploads)
+                    .AddNetPressJobs(jobs => jobs.Worker = false);
                 services.Configure<ThemingOptions>(o => o.Path = ThemesPath);
             },
             cancellationToken: cancellationToken);

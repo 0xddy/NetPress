@@ -1,10 +1,12 @@
+using NetPress.Contents;
+
 namespace NetPress.Data.Entities;
 
 /// <summary>
 /// 内容表 <c>contents</c>：文章、页面、媒体、插件类型都在这里。正文是 JSON 区块树，字段值是 JSON 对象；
 /// 可查询字段的索引表、修订、旧 slug 随阶段 3 加入。
 /// </summary>
-public sealed class ContentRecord : ITimestamped, IVersioned
+public sealed class ContentRecord : ITimestamped, IVersioned, IContentRow
 {
     /// <summary>内部主键，自增。</summary>
     public long Id { get; set; }

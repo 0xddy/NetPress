@@ -8,6 +8,7 @@ using NetPress.Data;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
 using NetPress.Identity;
+using NetPress.Jobs;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
@@ -131,7 +132,9 @@ internal sealed class CliRuntime : IAsyncDisposable
             .AddNetPressTheming(configuration)
             .AddNetPressBlocks()
             .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
-            .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"));
+            .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
+            // 命令行进程不跑工作者：job run 手动跑一轮
+            .AddNetPressJobs(jobs => jobs.Worker = false);
         services.Configure<ThemingOptions>(options => options.Path ??= FindThemes(contentRoot));
 
         return new CliRuntime(services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }), dataDirectory, provider.Name, output, error);

@@ -2,6 +2,7 @@ using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
+using NetPress.Jobs;
 using NetPress.Media;
 using NetPress.Users;
 
@@ -12,7 +13,7 @@ namespace NetPress;
 /// 只在构建期可写，之后所有注册表冻结为只读结构。
 /// </summary>
 /// <remarks>
-/// 区块、固定链接、API、后台、设置、任务、资源、中间件等注册表
+/// 区块、固定链接、API、后台、设置、资源、中间件等注册表
 /// 随后续阶段逐个加入；插件自己开放的注册表通过 <see cref="AddRegistry{TRegistry}"/> 登记、
 /// 由依赖它的插件通过 <see cref="Registry{TRegistry}"/> 取得。
 /// </remarks>
@@ -41,6 +42,9 @@ public interface IShellBuilder
 
     /// <summary>图片尺寸注册表。</summary>
     IImageSizeRegistry ImageSizes { get; }
+
+    /// <summary>任务注册表。</summary>
+    IJobRegistry Jobs { get; }
 
     /// <summary>
     /// 开放一个注册表给依赖本插件的插件（插件扩展插件）。注册表随 Shell 冻结，并以
