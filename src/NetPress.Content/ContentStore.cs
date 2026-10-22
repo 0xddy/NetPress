@@ -313,7 +313,7 @@ public sealed class ContentStore : IContentStore
         value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     private async Task<string> SiteLocaleAsync(CancellationToken cancellationToken) =>
-        _siteLocale ??= await _db.Sites.AsNoTracking().Select(static s => s.Locale).FirstOrDefaultAsync(cancellationToken) ?? DefaultLocale;
+        _siteLocale ??= await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Locale).FirstOrDefaultAsync(cancellationToken) ?? DefaultLocale;
 
     /// <summary>同一类型内 slug 唯一：被占用就加 <c>-2</c>、<c>-3</c>……</summary>
     private async Task<string> EnsureUniqueSlugAsync(string type, string slug, long? excludeId, CancellationToken cancellationToken)

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,7 @@ public sealed class ShellBuilder : IShellContextBuilder
         typeof(TimeProvider),
         typeof(IConfiguration),
         typeof(IHostEnvironment),
+        typeof(IWebHostEnvironment),
         typeof(IHostApplicationLifetime),
     ];
 
@@ -279,6 +281,7 @@ public sealed class ShellBuilder : IShellContextBuilder
                     var dispatcher = new HookDispatcher(hooks, scope.ServiceProvider, final);
                     var args = new ShellLifecycleArgs(final);
                     await dispatcher.DoAsync(ShellHooks.PluginsConfigured, args, cancellationToken);
+                    await dispatcher.DoAsync(ShellHooks.ThemeConfigured, args, cancellationToken);
                     await dispatcher.DoAsync(ShellHooks.Ready, args, cancellationToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

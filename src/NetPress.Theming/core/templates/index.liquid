@@ -1,0 +1,12 @@
+{% layout 'base' %}
+{% if request.is_search %}<h1>{{ '搜索' | t }}：{{ request.search }}</h1>{% endif %}
+{% for item in contents %}
+  <article class="entry-summary">
+    <h2><a href="{{ item.url }}">{{ item.title }}</a></h2>
+    {% if item.published_at %}<p class="meta"><time datetime="{{ item.published_at | date: '%Y-%m-%dT%H:%M:%S%z' }}">{{ item.published_at | date: '%Y-%m-%d' }}</time></p>{% endif %}
+    {% if item.excerpt != '' %}<p>{{ item.excerpt }}</p>{% endif %}
+  </article>
+{% else %}
+  <p class="empty">{{ '还没有内容。' | t }}</p>
+{% endfor %}
+{% paginate %}

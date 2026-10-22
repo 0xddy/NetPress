@@ -6,7 +6,7 @@ using NetPress.Kernel.Shells;
 
 namespace NetPress.Host;
 
-/// <summary>阶段 1 的占位首页：证明宿主能启动、能回应；阶段 2 起顺带显示当前 Shell。由前端控制器与默认主题取代。</summary>
+/// <summary>宿主状态页（<c>/_np/hello</c>）：阶段 1 的占位首页，现在显示当前 Shell；首页已由前端控制器与主题接管。</summary>
 internal static class HelloPage
 {
     private static readonly string Version =
@@ -44,7 +44,7 @@ internal static class HelloPage
             <body>
             <main>
               <h1>Hello<small>NetPress {{version}}</small></h1>
-              <p>宿主已启动。这是阶段 1「项目基座」的占位页；内容、主题与插件从阶段 2 开始接入。</p>
+              <p>宿主已启动。这是状态页；<a href="/">首页</a>由前端控制器按当前主题渲染。</p>
               <dl>
                 <dt>运行时</dt><dd>{{runtime}}</dd>
                 <dt>数据库</dt><dd>{{database}}</dd>

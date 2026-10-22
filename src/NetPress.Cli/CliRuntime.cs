@@ -1,0 +1,204 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Data;
+using NetPress.Data.PostgreSql;
+using NetPress.Data.Sqlite;
+using NetPress.Kernel;
+using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
+using NetPress.Modules.Comments;
+using NetPress.Modules.Feeds;
+using NetPress.Modules.Menus;
+using NetPress.Modules.Posts;
+using NetPress.Modules.Search;
+using NetPress.Modules.Seo;
+using NetPress.Modules.Sitemaps;
+using NetPress.Modules.Webhooks;
+using NetPress.Routing;
+using NetPress.Shells;
+using NetPress.Theming;
+
+namespace NetPress.Cli;
+
+/// <summary>命令行的全局参数：数据目录、数据库、连接串、详细日志。配置来源与宿主相同（appsettings.json + 环境变量），这里的参数覆盖它们。</summary>
+internal sealed record CliSettings(string? DataDirectory, string? Database, string? ConnectionString, bool Verbose, string? ContentRoot);
+
+/// <summary>
+/// 命令行的组合根：与宿主同一套内核、数据层、子系统与内置模块，只是没有 Kestrel。
+/// 命令按需起一个 Shell（内容创建、插件启停要走钩子与构建校验），用完释放。
+/// </summary>
+internal sealed class CliRuntime : IAsyncDisposable
+{
+    private readonly ServiceProvider _services;
+
+    private CliRuntime(ServiceProvider services, string dataDirectory, string database, TextWriter output, TextWriter error)
+    {
+        _services = services;
+        DataDirectory = dataDirectory;
+        Database = database;
+        Output = output;
+        Error = error;
+    }
+
+    /// <summary>数据目录。</summary>
+    public string DataDirectory { get; }
+
+    /// <summary>数据库提供者名。</summary>
+    public string Database { get; }
+
+    /// <summary>标准输出。</summary>
+    public TextWriter Output { get; }
+
+    /// <summary>标准错误。</summary>
+    public TextWriter Error { get; }
+
+    /// <summary>宿主容器。</summary>
+    public IServiceProvider Services => _services;
+
+    /// <summary>Shell 管理器。</summary>
+    public ShellHost ShellHost => _services.GetRequiredService<ShellHost>();
+
+    /// <summary>站点描述存储。</summary>
+    public IShellDescriptorStore Descriptors => _services.GetRequiredService<IShellDescriptorStore>();
+
+    /// <summary>插件目录。</summary>
+    public IPluginCatalog Catalog => _services.GetRequiredService<IPluginCatalog>();
+
+    /// <summary>主题目录。</summary>
+    public ThemeDirectory Themes => _services.GetRequiredService<ThemeDirectory>();
+
+    /// <summary>站点设置。</summary>
+    public SiteStore Sites => _services.GetRequiredService<SiteStore>();
+
+    /// <summary>按设置组合容器。</summary>
+    /// <param name="settings">全局参数。</param>
+    /// <param name="output">标准输出。</param>
+    /// <param name="error">标准错误。</param>
+    /// <returns>运行时。</returns>
+    public static CliRuntime Create(CliSettings settings, TextWriter output, TextWriter error)
+    {
+        var contentRoot = settings.ContentRoot ?? Directory.GetCurrentDirectory();
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(contentRoot)
+            .AddJsonFile("appsettings.json", optional: true)
+            .AddJsonFile($"appsettings.{Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production"}.json", optional: true)
+            .AddEnvironmentVariables()
+            .Build();
+
+        var dataDirectory = settings.DataDirectory ?? configuration["DataDirectory"];
+        dataDirectory = string.IsNullOrWhiteSpace(dataDirectory) ? Path.Combine(contentRoot, "data") : Path.GetFullPath(dataDirectory);
+        Directory.CreateDirectory(dataDirectory);
+
+        var database = (settings.Database ?? configuration["Database:Provider"] ?? "sqlite").ToUpperInvariant();
+        IDatabaseProvider provider = database switch
+        {
+            "POSTGRESQL" or "POSTGRES" or "NPGSQL" => new PostgreSqlDatabaseProvider(),
+            _ => new SqliteDatabaseProvider(),
+        };
+        var connectionString = settings.ConnectionString ?? configuration.GetConnectionString("netpress") ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
+
+        var services = new ServiceCollection();
+        services.AddLogging(logging =>
+        {
+            logging.SetMinimumLevel(settings.Verbose ? LogLevel.Information : LogLevel.Warning);
+            logging.AddSimpleConsole(static console => console.SingleLine = true);
+        });
+        services
+            .AddNetPressData(provider, connectionString, configuration)
+            .AddNetPressKernel(configuration, kernel => kernel
+                .AddBuiltInPlugins(
+                    typeof(PostsPlugin).Assembly,
+                    typeof(CommentsPlugin).Assembly,
+                    typeof(MenusPlugin).Assembly,
+                    typeof(SeoPlugin).Assembly,
+                    typeof(FeedsPlugin).Assembly,
+                    typeof(SitemapsPlugin).Assembly,
+                    typeof(SearchPlugin).Assembly,
+                    typeof(WebhooksPlugin).Assembly)
+                .ConfigurePlugins(plugins =>
+                {
+                    plugins.WatchDevPaths = false;
+                    plugins.ShadowCopyDirectory ??= Path.Combine(dataDirectory, "shadow");
+                }))
+            .AddNetPressContent()
+            .AddNetPressRouting()
+            .AddNetPressTheming(configuration)
+            .AddNetPressBlocks();
+        services.Configure<ThemingOptions>(options => options.Path ??= FindThemes(contentRoot));
+
+        return new CliRuntime(services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }), dataDirectory, provider.Name, output, error);
+    }
+
+    /// <summary>执行待执行的核心迁移。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>执行了的迁移名。</returns>
+    public async Task<IReadOnlyList<string>> MigrateAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToArray();
+        if (pending.Length > 0)
+        {
+            await db.Database.MigrateAsync(cancellationToken);
+        }
+
+        return pending;
+    }
+
+    /// <summary>当前站点描述：库里的，或者「全部内置模块 + 默认主题」的默认描述（版本 0）。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>描述与是否来自库。</returns>
+    public async Task<(ShellDescriptor Descriptor, bool Stored)> CurrentDescriptorAsync(CancellationToken cancellationToken)
+    {
+        ShellDescriptor? stored = null;
+        try
+        {
+            stored = await Descriptors.LoadAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Data.Common.DbException)
+        {
+            // 没有表：按未安装处理
+        }
+
+        return stored is null ? (await ShellHost.CreateDefaultDescriptorAsync(0, cancellationToken), false) : (stored, true);
+    }
+
+    /// <summary>用描述构建并切换 Shell；失败时把步骤、插件与原因写到标准错误。</summary>
+    /// <param name="descriptor">描述。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>是否成功。</returns>
+    public async Task<bool> ActivateAsync(ShellDescriptor descriptor, CancellationToken cancellationToken)
+    {
+        var result = await ShellHost.ReloadAsync(descriptor, cancellationToken);
+        if (result.Succeeded)
+        {
+            return true;
+        }
+
+        var error = result.Error!;
+        await Error.WriteLineAsync($"Shell 构建失败（步骤 {error.Step}，插件 {error.PluginId ?? "-"}）：{error.Message}");
+        return false;
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _services.DisposeAsync();
+
+    private static string? FindThemes(string contentRoot)
+    {
+        var directory = new DirectoryInfo(contentRoot);
+        for (var i = 0; i < 4 && directory is not null; i++, directory = directory.Parent)
+        {
+            var candidate = Path.Combine(directory.FullName, "themes");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+}

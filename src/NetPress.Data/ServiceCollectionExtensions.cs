@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(provider.Features);
         services.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
         services.TryAddSingleton<IShellDescriptorStore, ShellDescriptorStore>();
+        services.TryAddSingleton<SiteStore>();
         services.AddOptions<DataOptions>();
         if (configuration is not null)
         {
@@ -39,6 +40,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(provider);
             shell.AddSingleton(provider.Features);
             shell.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
+            shell.AddSingleton<SiteSnapshotProvider>();
         }));
         return services;
     }

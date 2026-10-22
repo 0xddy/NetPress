@@ -1,0 +1,33 @@
+namespace NetPress.Theming;
+
+/// <summary>主题子系统的选项，绑定配置节 <c>Themes</c>。</summary>
+public sealed class ThemingOptions
+{
+    /// <summary>配置节名。</summary>
+    public const string SectionName = "Themes";
+
+    /// <summary>主题目录；缺省为内容根下的 <c>themes/</c>（找不到时向上找几级，再退到程序目录）。</summary>
+    public string? Path { get; set; }
+
+    /// <summary>缓存模板查找与解析结果（生产默认开）；关掉后改模板文件立即生效，开发环境用。</summary>
+    public bool CacheTemplates { get; set; } = true;
+
+    /// <summary>模板执行步数上限（沙箱：防止死循环）。</summary>
+    public int MaxSteps { get; set; } = 100_000;
+
+    /// <summary>模板递归上限。</summary>
+    public int MaxRecursion { get; set; } = 32;
+}
+
+/// <summary>站点 URL 的部署选项，绑定配置节 <c>NetPress:Site</c>（20「单站点与多域名」）。</summary>
+public sealed class SiteOptions
+{
+    /// <summary>配置节名。</summary>
+    public const string SectionName = "NetPress:Site";
+
+    /// <summary>
+    /// 模板里的 <c>site.url</c> 是否随请求的协议与主机名（不校验）。默认关：固定为站点设置里的主域名，
+    /// 不受 Host 头影响。打开时反向代理必须限制域名。
+    /// </summary>
+    public bool UrlFromRequest { get; set; }
+}

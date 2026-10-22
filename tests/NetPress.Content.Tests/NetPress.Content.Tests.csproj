@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <RootNamespace>NetPress.Contents.Tests</RootNamespace>
-    <Description>内容、路由、区块与占位渲染的测试：纯单元测试，以及用 SQLite 临时库起内存站点的用例。</Description>
+    <Description>内容、路由、区块与主题渲染的测试：纯单元测试，以及用 SQLite 临时库起内存站点的用例。</Description>
   </PropertyGroup>
 
   <ItemGroup>

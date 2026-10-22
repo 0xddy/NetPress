@@ -4,20 +4,39 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>NetPress.Cli</RootNamespace>
     <AssemblyName>netpress</AssemblyName>
-    <Description>NetPress 命令行：安装、迁移、用户管理、插件启停、主题切换、缓存清除。</Description>
+    <Description>NetPress 命令行：安装、迁移、内容创建、插件启停、主题切换。</Description>
     <IsPackable>true</IsPackable>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>netpress</ToolCommandName>
     <PackageId>NetPress.Cli</PackageId>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Label="内核与子系统（与宿主同一套组合）">
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
     <ProjectReference Include="../NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
     <ProjectReference Include="../NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <ProjectReference Include="../NetPress.Content/NetPress.Content.csproj" />
+    <ProjectReference Include="../NetPress.Routing/NetPress.Routing.csproj" />
+    <ProjectReference Include="../NetPress.Theming/NetPress.Theming.csproj" />
+    <ProjectReference Include="../NetPress.Blocks/NetPress.Blocks.csproj" />
     <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup Label="编译期引用的内置模块">
+    <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Menus/NetPress.Modules.Menus.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Feeds/NetPress.Modules.Feeds.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Sitemaps/NetPress.Modules.Sitemaps.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetPress.Cli.Tests" />
   </ItemGroup>
 
 </Project>

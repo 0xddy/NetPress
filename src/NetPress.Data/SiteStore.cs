@@ -1,0 +1,131 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Data.Entities;
+
+namespace NetPress.Data;
+
+/// <summary>站点设置的只读快照：名称、描述、主域名、区域性、时区。每个 Shell 一份，第一次用到时从库里读；改设置后随 Shell 重建刷新。</summary>
+public sealed record SiteSnapshot
+{
+    /// <summary>尚未安装时的默认值。</summary>
+    public static SiteSnapshot Default { get; } = new()
+    {
+        IsInstalled = false,
+        Name = "NetPress",
+        Description = null,
+        PrimaryUrl = "http://localhost",
+        Locale = "zh-CN",
+        TimeZone = "Asia/Shanghai",
+    };
+
+    /// <summary>是否已安装（有站点行）。</summary>
+    public required bool IsInstalled { get; init; }
+
+    /// <summary>站点名。</summary>
+    public required string Name { get; init; }
+
+    /// <summary>描述（副标题）。</summary>
+    public required string? Description { get; init; }
+
+    /// <summary>主域名的完整基址，不带尾斜杠。</summary>
+    public required string PrimaryUrl { get; init; }
+
+    /// <summary>区域性。</summary>
+    public required string Locale { get; init; }
+
+    /// <summary>IANA 时区。</summary>
+    public required string TimeZone { get; init; }
+
+    /// <summary>由站点行构造。</summary>
+    /// <param name="site">站点行。</param>
+    /// <returns>快照。</returns>
+    public static SiteSnapshot From(SiteRecord site)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        return new SiteSnapshot
+        {
+            IsInstalled = true,
+            Name = site.Name,
+            Description = site.Description,
+            PrimaryUrl = site.PrimaryUrl.TrimEnd('/'),
+            Locale = site.Locale,
+            TimeZone = site.TimeZone,
+        };
+    }
+}
+
+/// <summary>每个 Shell 一份的站点快照持有者：延迟从库里读一次（库还没迁移时给默认值）。</summary>
+public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
+{
+    private readonly Lazy<SiteSnapshot> _snapshot = new(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>当前快照。</summary>
+    public SiteSnapshot Current => _snapshot.Value;
+
+    private static SiteSnapshot Load(IServiceScopeFactory scopes)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        try
+        {
+            var site = db.Sites.AsNoTracking().OrderBy(static s => s.Id).FirstOrDefault();
+            return site is null ? SiteSnapshot.Default : SiteSnapshot.From(site);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Data.Common.DbException)
+        {
+            // 还没迁移（没有表）：按未安装处理
+            return SiteSnapshot.Default;
+        }
+    }
+}
+
+/// <summary>站点设置的读写，安装命令与安装向导用。</summary>
+public sealed class SiteStore(IServiceScopeFactory scopes, TimeProvider timeProvider)
+{
+    /// <summary>读取站点行；没有为 <see langword="null"/>。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>快照。</returns>
+    public async Task<SiteSnapshot?> LoadAsync(CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var site = await db.Sites.AsNoTracking().OrderBy(static s => s.Id).FirstOrDefaultAsync(cancellationToken);
+        return site is null ? null : SiteSnapshot.From(site);
+    }
+
+    /// <summary>创建或更新站点行。</summary>
+    /// <param name="name">站点名。</param>
+    /// <param name="primaryUrl">主域名基址。</param>
+    /// <param name="locale">区域性。</param>
+    /// <param name="timeZone">IANA 时区。</param>
+    /// <param name="description">描述。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>保存后的快照。</returns>
+    public async Task<SiteSnapshot> SaveAsync(string name, string primaryUrl, string locale, string timeZone, string? description = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(primaryUrl);
+        ArgumentException.ThrowIfNullOrWhiteSpace(locale);
+        ArgumentException.ThrowIfNullOrWhiteSpace(timeZone);
+        _ = timeProvider;
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var site = await db.Sites.OrderBy(static s => s.Id).FirstOrDefaultAsync(cancellationToken);
+        if (site is null)
+        {
+            site = new SiteRecord { Uid = Guid.CreateVersion7(), Name = name, PrimaryUrl = primaryUrl.TrimEnd('/'), Locale = locale, TimeZone = timeZone, Description = description };
+            db.Sites.Add(site);
+        }
+        else
+        {
+            site.Name = name;
+            site.PrimaryUrl = primaryUrl.TrimEnd('/');
+            site.Locale = locale;
+            site.TimeZone = timeZone;
+            site.Description = description;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return SiteSnapshot.From(site);
+    }
+}

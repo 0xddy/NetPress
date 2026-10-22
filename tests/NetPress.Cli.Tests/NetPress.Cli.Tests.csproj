@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Cli.Tests</RootNamespace>
+    <Description>命令行测试：在进程内执行 install、content create、plugin enable / disable、theme use，用 SQLite 临时库。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/NetPress.Cli/NetPress.Cli.csproj" />
+    <ProjectReference Include="../../src/NetPress.Data/NetPress.Data.csproj" />
+    <ProjectReference Include="../../src/NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>

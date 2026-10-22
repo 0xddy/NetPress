@@ -80,7 +80,7 @@ jobs:
       - run: pnpm build
 
   docker:
-    name: 容器镜像：构建并验证 Hello
+    name: 容器镜像：构建并验证状态页与首页
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,7 +95,9 @@ jobs:
             if curl -fsS http://localhost:8080/health >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          curl -fsS http://localhost:8080/ | tee /tmp/index.html | grep -q "Hello"
+          curl -fsS http://localhost:8080/_np/hello | tee /tmp/hello.html | grep -q "Hello"
+          curl -fsS http://localhost:8080/ | tee /tmp/index.html | grep -q "<html"
+          curl -fsS -o /dev/null -w '%{http_code}' http://localhost:8080/no-such-page | grep -q 404
           docker logs netpress
 
       - name: 清理

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
@@ -121,7 +122,7 @@ public sealed class TestSite : IAsyncDisposable
         {
             Version = version ?? (ShellHost.IsReady ? ShellHost.Current.Descriptor.Version + 1 : 1),
             Plugins = refs,
-            Theme = "aurora",
+            Theme = _host.GetRequiredService<IOptions<ShellOptions>>().Value.DefaultTheme,
         };
     }
 

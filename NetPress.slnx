@@ -59,6 +59,7 @@
     <Project Path="tests/NetPress.Architecture.Tests/NetPress.Architecture.Tests.csproj" />
     <Project Path="tests/NetPress.Kernel.Tests/NetPress.Kernel.Tests.csproj" />
     <Project Path="tests/NetPress.Content.Tests/NetPress.Content.Tests.csproj" />
+    <Project Path="tests/NetPress.Cli.Tests/NetPress.Cli.Tests.csproj" />
     <Project Path="tests/NetPress.Integration.Tests/NetPress.Integration.Tests.csproj" />
   </Folder>
 </Solution>

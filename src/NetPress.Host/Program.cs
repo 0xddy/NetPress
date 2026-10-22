@@ -57,7 +57,7 @@ builder.Services
         .ConfigurePlugins(plugins => plugins.ShadowCopyDirectory ??= Path.Combine(dataDirectory, "shadow")))
     .AddNetPressContent()
     .AddNetPressRouting()
-    .AddNetPressTheming()
+    .AddNetPressTheming(builder.Configuration)
     .AddNetPressBlocks()
     .AddNetPressIdentity()
     .AddNetPressMedia()
@@ -66,12 +66,17 @@ builder.Services
     .AddNetPressAdmin();
 
 builder.Services.AddHealthChecks();
+if (builder.Environment.IsDevelopment())
+{
+    // 开发时改模板立即生效
+    builder.Services.Configure<NetPress.Theming.ThemingOptions>(static options => options.CacheTemplates = false);
+}
 
 var app = builder.Build();
 
-// 宿主端点：健康检查与占位首页；其余请求由 Shell 中间件交给当前 Shell 的管线
+// 宿主端点：健康检查与状态页；其余请求（含 /）由 Shell 中间件交给当前 Shell 的管线，前端控制器按主题渲染
 app.MapHealthChecks("/health");
-app.MapGet("/", (IDatabaseProvider provider, ShellHost shellHost) =>
+app.MapGet("/_np/hello", (IDatabaseProvider provider, ShellHost shellHost) =>
     Results.Content(HelloPage.Render(provider.Name, dataDirectory, shellHost), "text/html; charset=utf-8"));
 app.UseNetPressShell();
 

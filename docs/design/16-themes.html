@@ -127,6 +127,9 @@
   <div class="ly"><div class="n">核心兜底</div><div class="d">核心自带的最简模板，保证任何主题缺了什么都不会白屏</div></div>
 </div>
 <p>实现上是一个按层叠加的 <code>IFileProvider</code>（数据库层 + 若干物理目录层）。模板解析结果按“候选列表 + 层版本”缓存；文件变化或数据库覆盖变化时失效。钩子 <code>Template.Candidates</code> 可增删候选，<code>Template.Selected</code> 可改最终结果。</p>
+<p>层叠提供者自己缓存查找结果与内容快照（Fluid 每次渲染片段都调 <code>GetFileInfo</code> 校验修改时间，直接接物理目录整页慢 8.5 倍），由层版本号而不是文件监视驱动失效；开发环境把 <code>Themes:CacheTemplates</code> 关掉，改模板立即生效。</p>
+
+<p><strong>实现状态（阶段 2 第 4 周）</strong>：模板层级、层叠文件提供者（子主题 → 父主题 → 插件 <code>templates/</code> → 核心兜底，核心兜底模板嵌在主题子系统程序集里）、<code>{% layout %}</code> / <code>{% render %}</code>、<code>{% head %}</code> / <code>{% footer %}</code>（标题、description、canonical、令牌 CSS、主题 <code>assets/main.css</code>、<code>Render.Head</code> / <code>Render.Footer</code> 钩子）、<code>{% paginate %}</code>、过滤器 <code>t</code>（暂直通）/ <code>date</code> / <code>permalink</code> / <code>excerpt</code> / <code>asset_url</code>、设计令牌编译成 <code>--np-*</code> 自定义属性、主题资源 <code>/_themes/{id}/{version}/</code> 已落地；<code>{% menu %}</code> / <code>{% region %}</code> 输出占位容器，<code>image_url</code> / <code>image_tag</code> 给 nil，<code>{% query %}</code> / <code>{% blocks %}</code> / <code>{% form %}</code>、主题程序集、风格变体与用户全局样式随阶段 3–4 加入。</p>
 
 <h2>Liquid 模板</h2>
 <pre data-title="templates/single-event.liquid"><code class="liquid">{% layout 'base' %}
@@ -185,12 +188,13 @@
   <tr><td><code>menus</code></td><td>按位置取菜单树：<code>menus.primary</code></td></tr>
 </table></div>
 <p>这些都是专为模板设计的<strong>视图模型</strong>（<code>ContentView</code>、<code>TermView</code>……），属性懒加载，Fluid 成员访问策略只放行它们——模板碰不到实体、服务、数据库。<code>content.body</code> 在被访问时才渲染区块树，并经过 <code>Content.Body</code> 过滤器。</p>
+<p>视图模型的三条规则：只暴露视图类型、基元、字典和列表；不用 Fluid 的 Model，<code>AllowModelMembers = false</code>；兜底的值转换器把未放行的引用类型变成 nil（未注册对象本身会按 <code>ToString()</code> 输出，record 会把全部成员打印出来）。时间一律换算到站点时区再交给模板（库里存 UTC，Fluid 的 <code>date</code> 按值自带的偏移输出）。模板执行超过 <code>MaxSteps</code> / <code>MaxRecursion</code> 抛异常，前端控制器按模板错误呈现：访客看 500，开发环境附带原因。</p>
 
 <h3>核心提供的标签与过滤器</h3>
 <div class="tbl-wrap"><table>
   <tr><th>标签</th><th>作用</th></tr>
-  <tr><td><code>{% layout %}</code> / <code>{% renderbody %}</code> / <code>{% section %}</code></td><td>布局与分区（Fluid 视图引擎自带）</td></tr>
-  <tr><td><code>{% render 'parts/x', k: v %}</code></td><td>片段，同样走“子主题 → 父主题 → 插件 → 核心”查找</td></tr>
+  <tr><td><code>{% layout %}</code> / <code>{% renderbody %}</code> / <code>{% section %}</code></td><td>布局与分区（来自 <code>Fluid.ViewEngine</code> 包，与 Fluid.Core 同版本）。视图先渲染成字符串再套布局，所以布局里的 <code>{% head %}</code> 在视图之后执行，视图里排队的资源它能看到</td></tr>
+  <tr><td><code>{% render 'parts/x', k: v %}</code></td><td>片段，同样走“子主题 → 父主题 → 插件 → 核心”查找。片段只看得到全局变量（site、request、content、contents、theme、menus、pagination）与显式参数，看不到调用方 <code>assign</code> 的局部变量，循环里也一样——要传就 <code>item: e</code> 显式传</td></tr>
   <tr><td><code>{% head %}</code> / <code>{% footer %}</code></td><td>输出资源队列与渲染钩子（相当于 <code>wp_head()</code> / <code>wp_footer()</code>，布局里必须有，模板校验会检查）</td></tr>
   <tr><td><code>{% query … as x %}</code></td><td>次级查询，参数与 <code>ContentQuery</code> 对应，结果带缓存标签</td></tr>
   <tr><td><code>{% menu 'primary' %}</code> / <code>{% region 'sidebar' %}</code></td><td>输出菜单 / 渲染一个区域里用户放置的区块</td></tr>
@@ -202,6 +206,7 @@
 
 <h3>转义</h3>
 <p>所有 <code>{{ }}</code> 输出默认 HTML 编码。区块渲染结果、<code>image_tag</code> 等由核心生成的 HTML 用 <code>Html</code> 类型标记为可信，不会被二次编码。只有显式 <code>| raw</code> 才输出原文，模板校验器对 <code>raw</code> 给出提示。</p>
+<p>编码器是 <code>HtmlEncoder.Create(UnicodeRanges.All)</code>：Fluid 默认的编码器会把所有非 ASCII 字符（含中文）编成数字实体，输出膨胀 21%；<code>+</code> 固定被编成 <code>&amp;#x2B;</code>，属性里合法。</p>
 
 <h2>资源排队</h2>
 <pre data-title="注册与排队"><code class="cs">// 插件里注册（带依赖与版本，相当于 wp_register_style）；主题程序集用 theme.Assets 做同样的事

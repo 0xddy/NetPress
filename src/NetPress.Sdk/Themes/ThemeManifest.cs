@@ -1,0 +1,184 @@
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using NetPress.Plugins;
+using NuGet.Versioning;
+
+namespace NetPress.Themes;
+
+/// <summary>
+/// 主题清单 <c>theme.json</c> 的模型（16「theme.json」）：清单、设计令牌、菜单位置、区域、自定义模板与选项放在同一个文件里。
+/// 反序列化 DTO，属性用 <c>set</c>。设计令牌（<see cref="Settings"/>）、默认样式（<see cref="Styles"/>）与选项（<see cref="Options"/>）
+/// 保留为 JSON，由主题子系统按需解释。
+/// </summary>
+public sealed record ThemeManifest
+{
+    /// <summary>JSON Schema 地址，可选。</summary>
+    [JsonPropertyName("$schema")]
+    public string? Schema { get; set; }
+
+    /// <summary>主题 ID：小写字母开头，只含小写字母、数字、连字符。</summary>
+    [JsonRequired]
+    public string Id { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    [JsonRequired]
+    public string Name { get; set; } = "";
+
+    /// <summary>语义化版本。</summary>
+    [JsonRequired]
+    public string Version { get; set; } = "";
+
+    /// <summary>一句话说明。</summary>
+    public string? Description { get; set; }
+
+    /// <summary>父主题 ID；没有为 <see langword="null"/>。</summary>
+    public string? Parent { get; set; }
+
+    /// <summary>对宿主与插件的要求。</summary>
+    public ThemeRequirements Requires { get; set; } = new();
+
+    /// <summary>推荐的插件。</summary>
+    public ThemeRecommendations Recommends { get; set; } = new();
+
+    /// <summary>支持的特性，如 <c>featured-image</c>、<c>custom-logo</c>。</summary>
+    public IReadOnlyList<string> Supports { get; set; } = [];
+
+    /// <summary>菜单位置：位置名 → 显示名。</summary>
+    public IReadOnlyDictionary<string, string> Menus { get; set; } = ReadOnlyDictionary<string, string>.Empty;
+
+    /// <summary>区域：区域名 → 显示名。</summary>
+    public IReadOnlyDictionary<string, string> Regions { get; set; } = ReadOnlyDictionary<string, string>.Empty;
+
+    /// <summary>设计令牌（调色板、字体、字号、布局、间距）。</summary>
+    public JsonElement? Settings { get; set; }
+
+    /// <summary>默认样式。</summary>
+    public JsonElement? Styles { get; set; }
+
+    /// <summary>主题选项的声明：选项名 → 类型、默认值、标签、分组。</summary>
+    public JsonElement? Options { get; set; }
+
+    /// <summary>解析并校验。</summary>
+    /// <param name="json">清单内容。</param>
+    /// <returns>清单。</returns>
+    /// <exception cref="PluginManifestException">清单不合法。</exception>
+    public static ThemeManifest Parse(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ThemeManifest? manifest;
+        try
+        {
+            manifest = JsonSerializer.Deserialize(json, ThemeManifestJsonContext.Default.ThemeManifest);
+        }
+        catch (JsonException ex)
+        {
+            throw new PluginManifestException([$"主题清单不是合法的 JSON：{ex.Message}"], ex);
+        }
+
+        if (manifest is null)
+        {
+            throw new PluginManifestException(["主题清单为空。"]);
+        }
+
+        manifest.Validate();
+        return manifest;
+    }
+
+    /// <summary>校验；不合法时抛出包含全部问题的异常。</summary>
+    /// <exception cref="PluginManifestException">清单不合法。</exception>
+    public void Validate()
+    {
+        var errors = new List<string>();
+        if (!IsValidId(Id))
+        {
+            errors.Add($"主题 id「{Id}」不合法：小写字母开头，只能含小写字母、数字、连字符。");
+        }
+
+        if (string.IsNullOrWhiteSpace(Name))
+        {
+            errors.Add("name 不能为空。");
+        }
+
+        if (!SemanticVersion.TryParse(Version, out _))
+        {
+            errors.Add($"version「{Version}」不是合法的语义化版本。");
+        }
+
+        if (Parent is not null && (!IsValidId(Parent) || Parent == Id))
+        {
+            errors.Add($"parent「{Parent}」不合法。");
+        }
+
+        foreach (var (key, constraint) in Requires.Plugins)
+        {
+            if (!PluginId.IsValid(key))
+            {
+                errors.Add($"requires.plugins 里的「{key}」不是合法的插件 ID。");
+            }
+
+            if (!VersionConstraint.TryParse(constraint, out _))
+            {
+                errors.Add($"requires.plugins 里「{key}」的版本约束「{constraint}」不合法。");
+            }
+        }
+
+        if (Requires.NetPress is not null && !VersionConstraint.TryParse(Requires.NetPress, out _))
+        {
+            errors.Add($"requires.netpress 的版本约束「{Requires.NetPress}」不合法。");
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new PluginManifestException(errors);
+        }
+    }
+
+    /// <summary>主题 ID 是否合法。</summary>
+    /// <param name="id">ID。</param>
+    /// <returns>合法时为 <see langword="true"/>。</returns>
+    public static bool IsValidId([NotNullWhen(true)] string? id)
+    {
+        if (string.IsNullOrEmpty(id) || id.Length > 100 || !char.IsAsciiLetterLower(id[0]))
+        {
+            return false;
+        }
+
+        foreach (var c in id)
+        {
+            if (!(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
+
+/// <summary>主题的要求。</summary>
+public sealed record ThemeRequirements
+{
+    /// <summary>对宿主版本的约束。</summary>
+    [JsonPropertyName("netpress")]
+    public string? NetPress { get; set; }
+
+    /// <summary>必需的插件：ID → 版本约束。启用主题时一并启用。</summary>
+    public IReadOnlyDictionary<string, string> Plugins { get; set; } = ReadOnlyDictionary<string, string>.Empty;
+}
+
+/// <summary>主题的推荐。</summary>
+public sealed record ThemeRecommendations
+{
+    /// <summary>推荐的插件 ID。</summary>
+    public IReadOnlyList<string> Plugins { get; set; } = [];
+}
+
+/// <summary><see cref="ThemeManifest"/> 的 JSON 源生成上下文。</summary>
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    AllowTrailingCommas = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(ThemeManifest))]
+public sealed partial class ThemeManifestJsonContext : JsonSerializerContext;

@@ -9,7 +9,7 @@ COPY . .
 RUN dotnet publish src/NetPress.Host/NetPress.Host.csproj \
       -c Release -o /app/publish \
       -p:MinVerVersionOverride=${VERSION} -p:UseAppHost=false \
- && mkdir -p /app/data
+ && cp -r themes /app/publish/themes \n && mkdir -p /app/data
 
 # 精简（chiseled）运行时镜像，非 root 运行
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION}-noble-chiseled AS final

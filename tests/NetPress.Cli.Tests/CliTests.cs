@@ -1,0 +1,132 @@
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Data;
+using NetPress.Data.Sqlite;
+
+namespace NetPress.Cli.Tests;
+
+public sealed class CliTests : IDisposable
+{
+    private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "netpress-tests", $"cli-{Guid.NewGuid():N}");
+
+    /// <summary>仓库根：themes/ 与 appsettings 的起点（测试进程的工作目录是 artifacts/bin/…）。</summary>
+    private static string RepositoryRoot { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(CliTests).Assembly.Location)!, "..", "..", "..", ".."));
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 安装创建内容启停插件切换主题()
+    {
+        var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题");
+        Assert.Equal(0, install.ExitCode);
+        Assert.Contains("已执行 2 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
+        Assert.Contains("站点描述版本 1：主题 aurora，插件 netpress.comments", install.Output, StringComparison.Ordinal);
+
+        var again = await RunAsync("install", "--name", "另一个名字");
+        Assert.Equal(0, again.ExitCode);
+        Assert.Contains("站点已安装：命令行站", again.Output, StringComparison.Ordinal);
+
+        var migrate = await RunAsync("migrate");
+        Assert.Equal(0, migrate.ExitCode);
+        Assert.Contains("没有待执行的迁移", migrate.Output, StringComparison.Ordinal);
+
+        var create = await RunAsync("content", "create", "--title", "Hello World", "--status", "published", "--body", "第一段\n第二段", "--excerpt", "摘要");
+        Assert.Equal(0, create.ExitCode);
+        Assert.Contains("已创建 post #1「Hello World」，slug hello-world，状态 published，地址 /hello-world", create.Output, StringComparison.Ordinal);
+
+        var page = await RunAsync("content", "create", "--type", "page", "--title", "关于", "--slug", "about", "--status", "published");
+        Assert.Equal(0, page.ExitCode);
+        Assert.Contains("已创建 page #2「关于」，slug about", page.Output, StringComparison.Ordinal);
+
+        var badType = await RunAsync("content", "create", "--type", "nope", "--title", "x");
+        Assert.Equal(1, badType.ExitCode);
+        Assert.Contains("内容类型 nope 没有注册", badType.Error, StringComparison.Ordinal);
+
+        var list = await RunAsync("plugin", "list");
+        Assert.Equal(0, list.ExitCode);
+        Assert.Contains("描述版本 1，主题 aurora，插件 8 个", list.Output, StringComparison.Ordinal);
+        Assert.Contains("[启用] netpress.seo", list.Output, StringComparison.Ordinal);
+
+        var disable = await RunAsync("plugin", "disable", "netpress.seo");
+        Assert.Equal(0, disable.ExitCode);
+        Assert.Contains("已停用 netpress.seo；描述版本 2，主题 aurora，插件 7 个", disable.Output, StringComparison.Ordinal);
+
+        var dependency = await RunAsync("plugin", "disable", "netpress.posts");
+        Assert.Equal(1, dependency.ExitCode);
+        Assert.Contains("插件 netpress.comments", dependency.Error, StringComparison.Ordinal);
+        Assert.Contains("站点描述未改动", dependency.Error, StringComparison.Ordinal);
+
+        var unknown = await RunAsync("plugin", "enable", "acme.missing");
+        Assert.Equal(1, unknown.ExitCode);
+        Assert.Contains("没有安装", unknown.Error, StringComparison.Ordinal);
+
+        var enable = await RunAsync("plugin", "enable", "netpress.seo");
+        Assert.Equal(0, enable.ExitCode);
+        Assert.Contains("描述版本 3", enable.Output, StringComparison.Ordinal);
+
+        var themes = await RunAsync("theme", "list");
+        Assert.Equal(0, themes.ExitCode);
+        Assert.Contains("[当前] aurora", themes.Output, StringComparison.Ordinal);
+        Assert.Contains("[    ] starter", themes.Output, StringComparison.Ordinal);
+
+        var use = await RunAsync("theme", "use", "starter");
+        Assert.Equal(0, use.ExitCode);
+        Assert.Contains("已切换到主题 starter；描述版本 4", use.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "use", "nope")).ExitCode);
+
+        var user = await RunAsync("user", "create");
+        Assert.Equal(2, user.ExitCode);
+
+        // 库里的状态与命令输出一致
+        await using var services = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), ConnectionString).BuildServiceProvider();
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var descriptor = await db.ShellDescriptors.SingleAsync(Ct);
+        Assert.Equal(4, descriptor.Version);
+        Assert.Equal("starter", descriptor.Theme);
+        Assert.Equal(2, await db.Contents.CountAsync(Ct));
+        Assert.Equal("命令行站", (await db.Sites.SingleAsync(Ct)).Name);
+    }
+
+    [Fact]
+    public async Task 未安装时也能列插件与主题()
+    {
+        var list = await RunAsync("plugin", "list");
+        Assert.Equal(0, list.ExitCode);
+        Assert.Contains("站点尚未安装", list.Output, StringComparison.Ordinal);
+        Assert.Contains("[启用] netpress.posts", list.Output, StringComparison.Ordinal);
+
+        var help = await RunAsync("--help");
+        Assert.Equal(0, help.ExitCode);
+        Assert.Contains("install", help.Output, StringComparison.Ordinal);
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        try
+        {
+            if (Directory.Exists(_dataDirectory))
+            {
+                Directory.Delete(_dataDirectory, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // 留给系统临时目录清理
+        }
+    }
+
+    private string ConnectionString => $"Data Source={Path.Combine(_dataDirectory, "netpress.db")}";
+
+    private async Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args)
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        var exitCode = await CliApp.RunAsync(["--data-directory", _dataDirectory, .. args], output, error, RepositoryRoot, Ct);
+        return (exitCode, output.ToString(), error.ToString());
+    }
+}

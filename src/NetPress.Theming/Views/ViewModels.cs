@@ -1,0 +1,270 @@
+using System.Text.Json;
+using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Hooks;
+
+namespace NetPress.Theming.Views;
+
+// 专为模板设计的视图模型（16「模板能看到什么」）。规则：只暴露视图类型、基元、字典和列表；不暴露实体、服务、数据库。
+// 成员名按 snake_case 暴露（FeaturedImage → featured_image）。架构测试锁住这些规则。
+
+/// <summary><c>site</c>：名称、描述、URL、语言、时区。</summary>
+public sealed class SiteView
+{
+    /// <summary>站点名。</summary>
+    public required string Name { get; init; }
+
+    /// <summary>描述。</summary>
+    public string? Description { get; init; }
+
+    /// <summary>本次渲染的基址（默认主域名；开关打开时随请求）。</summary>
+    public required string Url { get; init; }
+
+    /// <summary>区域性。</summary>
+    public required string Locale { get; init; }
+
+    /// <summary>时区。</summary>
+    public required string TimeZone { get; init; }
+
+    /// <summary>Logo（媒体随阶段 3 加入）。</summary>
+    public ImageView? Logo { get; init; }
+}
+
+/// <summary><c>request</c>：当前 URL、页码、条件标志、body_class。</summary>
+public sealed class RequestView
+{
+    /// <summary>当前 URL（路径 + 查询串）。</summary>
+    public required string Url { get; init; }
+
+    /// <summary>路径。</summary>
+    public required string Path { get; init; }
+
+    /// <summary>页码。</summary>
+    public int Page { get; init; } = 1;
+
+    /// <summary>是否单页。</summary>
+    public bool IsSingular { get; init; }
+
+    /// <summary>是否归档。</summary>
+    public bool IsArchive { get; init; }
+
+    /// <summary>是否首页。</summary>
+    public bool IsFrontPage { get; init; }
+
+    /// <summary>是否搜索。</summary>
+    public bool IsSearch { get; init; }
+
+    /// <summary>是否 404。</summary>
+    public bool Is404 { get; init; }
+
+    /// <summary>内容类型（单页或归档）。</summary>
+    public string? ContentType { get; init; }
+
+    /// <summary>slug（单页）。</summary>
+    public string? Slug { get; init; }
+
+    /// <summary>搜索词。</summary>
+    public string? Search { get; init; }
+
+    /// <summary><c>&lt;body&gt;</c> 的 class。</summary>
+    public required string BodyClass { get; init; }
+}
+
+/// <summary><c>content</c> / <c>contents[]</c>：一条内容。标题、摘要经过过滤器；正文在被访问时才渲染区块树并经 <c>Content.Body</c>。</summary>
+public sealed class ContentView
+{
+    private readonly Content _content;
+    private readonly IHooks _hooks;
+    private readonly IBlockRenderer _blocks;
+    private Html? _body;
+    private Dictionary<string, object?>? _fields;
+
+    internal ContentView(Content content, IHooks hooks, IBlockRenderer blocks, string? url)
+    {
+        _content = content;
+        _hooks = hooks;
+        _blocks = blocks;
+        Url = url ?? "#";
+        Title = hooks.Apply(ContentHooks.Title.For(content.Type), content.Title, content.Ref);
+        Excerpt = content.Excerpt is null ? "" : hooks.Apply(ContentHooks.Excerpt.For(content.Type), content.Excerpt, content.Ref);
+    }
+
+    /// <summary>ID。</summary>
+    public long Id => _content.Id;
+
+    /// <summary>对外 UID。</summary>
+    public string Uid => _content.Uid.ToString("D");
+
+    /// <summary>类型。</summary>
+    public string Type => _content.Type;
+
+    /// <summary>状态。</summary>
+    public string Status => _content.Status;
+
+    /// <summary>slug。</summary>
+    public string Slug => _content.Slug;
+
+    /// <summary>标题（已过 <c>Content.Title</c>）。</summary>
+    public string Title { get; }
+
+    /// <summary>固定链接。</summary>
+    public string Url { get; }
+
+    /// <summary>摘要（已过 <c>Content.Excerpt</c>）；没有为空字符串。</summary>
+    public string Excerpt { get; }
+
+    /// <summary>发布时间。</summary>
+    public DateTimeOffset? PublishedAt => _content.PublishedAt;
+
+    /// <summary>发布时间的别名（<c>content.date</c>）。</summary>
+    public DateTimeOffset? Date => _content.PublishedAt ?? _content.CreatedAt;
+
+    /// <summary>最后更新时间。</summary>
+    public DateTimeOffset UpdatedAt => _content.UpdatedAt;
+
+    /// <summary>区域性。</summary>
+    public string Locale => _content.Locale;
+
+    /// <summary>用户指定的模板。</summary>
+    public string? Template => _content.Template;
+
+    /// <summary>父内容 ID。</summary>
+    public long? ParentId => _content.ParentId;
+
+    /// <summary>字段值。</summary>
+    public Dictionary<string, object?> Fields => _fields ??= _content.Fields.ToDictionary(static f => f.Key, static f => JsonValues.ToObject(f.Value), StringComparer.Ordinal);
+
+    /// <summary>特色图（媒体随阶段 3 加入）。</summary>
+    public ImageView? FeaturedImage { get; init; }
+
+    /// <summary>作者（身份随阶段 3 加入）。</summary>
+    public AuthorView? Author { get; init; }
+
+    /// <summary>术语（分类法随阶段 3 加入）。</summary>
+    public Dictionary<string, List<TermView>> Terms { get; } = [];
+
+    /// <summary>正文 HTML：第一次访问才渲染区块树并经 <c>Content.Body</c>。</summary>
+    public Html Body => _body ??= _hooks.Apply(ContentHooks.Body.For(_content.Type), _blocks.Render(_content.Body), _content.Ref);
+
+    /// <summary>是否已经渲染过正文（懒加载验证用）。</summary>
+    public bool BodyRendered => _body is not null;
+}
+
+/// <summary><c>pagination</c>：列表页的分页信息。</summary>
+public sealed class PaginationView
+{
+    /// <summary>页码。</summary>
+    public int Page { get; init; } = 1;
+
+    /// <summary>总页数。</summary>
+    public int TotalPages { get; init; }
+
+    /// <summary>总条数。</summary>
+    public int Total { get; init; }
+
+    /// <summary>每页条数。</summary>
+    public int PageSize { get; init; }
+
+    /// <summary>是否有上一页。</summary>
+    public bool HasPrevious => Page > 1;
+
+    /// <summary>是否有下一页。</summary>
+    public bool HasNext => Page < TotalPages;
+
+    /// <summary>上一页 URL。</summary>
+    public string? PrevUrl { get; init; }
+
+    /// <summary>下一页 URL。</summary>
+    public string? NextUrl { get; init; }
+}
+
+/// <summary><c>theme</c>：主题选项与元数据。</summary>
+public sealed class ThemeView
+{
+    /// <summary>主题 ID；无主题时为空字符串。</summary>
+    public required string Id { get; init; }
+
+    /// <summary>显示名。</summary>
+    public required string Name { get; init; }
+
+    /// <summary>版本。</summary>
+    public required string Version { get; init; }
+
+    /// <summary>选项（现在是清单里的默认值；后台保存的值随阶段 4 加入）。</summary>
+    public required Dictionary<string, object?> Options { get; init; }
+
+    /// <summary>菜单位置：位置名 → 显示名。</summary>
+    public required Dictionary<string, string> Menus { get; init; }
+
+    /// <summary>支持的特性。</summary>
+    public required List<string> Supports { get; init; }
+}
+
+/// <summary>作者（随身份模块加入）。</summary>
+public sealed class AuthorView
+{
+    /// <summary>显示名。</summary>
+    public required string DisplayName { get; init; }
+
+    /// <summary>slug。</summary>
+    public required string Slug { get; init; }
+
+    /// <summary>作者页 URL。</summary>
+    public required string Url { get; init; }
+
+    /// <summary>简介。</summary>
+    public string? Bio { get; init; }
+}
+
+/// <summary>术语（随分类法加入）。</summary>
+public sealed class TermView
+{
+    /// <summary>名称。</summary>
+    public required string Name { get; init; }
+
+    /// <summary>slug。</summary>
+    public required string Slug { get; init; }
+
+    /// <summary>分类法。</summary>
+    public required string Taxonomy { get; init; }
+
+    /// <summary>归档 URL。</summary>
+    public required string Url { get; init; }
+}
+
+/// <summary>图片（随媒体模块加入）。</summary>
+public sealed class ImageView
+{
+    /// <summary>媒体 ID。</summary>
+    public required long Id { get; init; }
+
+    /// <summary>原图 URL。</summary>
+    public required string Url { get; init; }
+
+    /// <summary>替代文本。</summary>
+    public required string Alt { get; init; }
+
+    /// <summary>宽。</summary>
+    public int Width { get; init; }
+
+    /// <summary>高。</summary>
+    public int Height { get; init; }
+}
+
+/// <summary>JSON 值到模板可见对象的转换：字符串、数字、布尔、空、列表、字典。</summary>
+public static class JsonValues
+{
+    /// <summary>转换。</summary>
+    /// <param name="element">JSON 值。</param>
+    /// <returns>基元、列表或字典。</returns>
+    public static object? ToObject(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString(),
+        JsonValueKind.Number => element.TryGetInt64(out var integer) ? integer : element.GetDouble(),
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        JsonValueKind.Array => element.EnumerateArray().Select(ToObject).ToList(),
+        JsonValueKind.Object => element.EnumerateObject().ToDictionary(static p => p.Name, static p => ToObject(p.Value), StringComparer.Ordinal),
+        _ => null,
+    };
+}

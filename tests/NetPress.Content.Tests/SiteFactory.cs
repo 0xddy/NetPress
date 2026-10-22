@@ -24,7 +24,10 @@ internal sealed class SiteFactory : IAsyncDisposable
 
     public ShellFixture Fixture => _fixture;
 
-    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>仓库里的 themes/ 目录（测试进程的工作目录是 artifacts/bin/…）。</summary>
+    public static string ThemesPath { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(SiteFactory).Assembly.Location)!, "..", "..", "..", "..", "themes"));
+
+    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure = null, string? theme = null, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         var recorder = Recorder;
@@ -33,6 +36,7 @@ internal sealed class SiteFactory : IAsyncDisposable
             configure: kernel =>
             {
                 kernel.ConfigureShell(o => o.ForwardedServices.Add(typeof(Recorder)));
+                kernel.ConfigureShell(o => o.DefaultTheme = theme ?? "aurora");
                 configure?.Invoke(kernel);
             },
             hostServices: services =>
@@ -44,6 +48,7 @@ internal sealed class SiteFactory : IAsyncDisposable
                     .AddNetPressRouting()
                     .AddNetPressTheming()
                     .AddNetPressBlocks();
+                services.Configure<ThemingOptions>(o => o.Path = ThemesPath);
             },
             cancellationToken: cancellationToken);
 

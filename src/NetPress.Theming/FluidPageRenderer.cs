@@ -1,0 +1,219 @@
+using System.Globalization;
+using System.Text;
+using Fluid;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Data;
+using NetPress.Hooks;
+using NetPress.Rendering;
+using NetPress.Routing;
+using NetPress.Theming.Liquid;
+using NetPress.Theming.Views;
+
+namespace NetPress.Theming;
+
+/// <summary>
+/// 用主题模板渲染请求：选模板（候选 + 层叠查找）→ 视图模型 → Fluid 渲染（布局、片段、head / footer 标签）→ 写响应。
+/// 请求作用域；模板执行超限或解析失败按「模板错误」处理：记日志，访客看 500，开发环境附带原因。
+/// </summary>
+public sealed class FluidPageRenderer : IPageRenderer
+{
+    private readonly ThemeRuntime _theme;
+    private readonly IHooks _hooks;
+    private readonly IBlockRenderer _blocks;
+    private readonly IPermalinkRouter _router;
+    private readonly IContentTypeRegistry _types;
+    private readonly SiteSnapshotProvider _site;
+    private readonly IOptions<SiteOptions> _siteOptions;
+    private readonly IHostEnvironment? _environment;
+
+    /// <summary>创建渲染器。</summary>
+    /// <param name="theme">主题运行时。</param>
+    /// <param name="hooks">钩子。</param>
+    /// <param name="blocks">区块渲染器。</param>
+    /// <param name="router">固定链接路由器。</param>
+    /// <param name="types">内容类型注册表。</param>
+    /// <param name="site">站点快照。</param>
+    /// <param name="siteOptions">站点 URL 选项。</param>
+    /// <param name="environment">宿主环境。</param>
+    public FluidPageRenderer(ThemeRuntime theme, IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, SiteSnapshotProvider site, IOptions<SiteOptions> siteOptions, IHostEnvironment? environment = null)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        ArgumentNullException.ThrowIfNull(hooks);
+        ArgumentNullException.ThrowIfNull(blocks);
+        ArgumentNullException.ThrowIfNull(router);
+        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(site);
+        ArgumentNullException.ThrowIfNull(siteOptions);
+        _theme = theme;
+        _hooks = hooks;
+        _blocks = blocks;
+        _router = router;
+        _types = types;
+        _site = site;
+        _siteOptions = siteOptions;
+        _environment = environment;
+    }
+
+    /// <inheritdoc />
+    public async Task RenderAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(request);
+
+        string template;
+        string html;
+        try
+        {
+            template = _theme.Resolver.Resolve(request, _hooks);
+            var context = CreateContext(http, request);
+            using var writer = new StringWriter(CultureInfo.InvariantCulture);
+            await _theme.Renderer.RenderViewAsync(writer, template, context);
+            html = writer.ToString();
+        }
+        catch (Exception ex) when (ex is ParseException or InvalidOperationException or FileNotFoundException or FluidException)
+        {
+            _theme.LogTemplateError(request.Route.Path, ex);
+            http.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            http.Response.ContentType = "text/html; charset=utf-8";
+            var detail = _environment?.IsDevelopment() == true ? $"<pre>{System.Net.WebUtility.HtmlEncode(ex.Message)}</pre>" : "";
+            await http.Response.WriteAsync($"<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>模板错误</title></head><body><h1>模板错误</h1><p>页面模板无法渲染，已记录日志。</p>{detail}</body></html>", cancellationToken);
+            return;
+        }
+
+        http.Response.StatusCode = request.Is404 ? StatusCodes.Status404NotFound : StatusCodes.Status200OK;
+        http.Response.ContentType = "text/html; charset=utf-8";
+        await http.Response.WriteAsync(html, Encoding.UTF8, cancellationToken);
+    }
+
+    private TemplateContext CreateContext(HttpContext http, IRequestContext request)
+    {
+        var site = _site.Current;
+        var baseUrl = _siteOptions.Value.UrlFromRequest && http.Request.Host.HasValue
+            ? $"{http.Request.Scheme}://{http.Request.Host.Value}"
+            : site.PrimaryUrl;
+
+        var siteView = new SiteView { Name = site.Name, Description = site.Description, Url = baseUrl, Locale = site.Locale, TimeZone = site.TimeZone };
+        var route = request.Route;
+        var bodyClass = _hooks.Apply(RenderHooks.BodyClass, BodyClass(request), request);
+        var requestView = new RequestView
+        {
+            Url = route.Path + http.Request.QueryString.Value,
+            Path = route.Path,
+            Page = request.Page,
+            IsSingular = request.IsSingular,
+            IsArchive = request.IsArchive,
+            IsFrontPage = request.IsFrontPage,
+            IsSearch = request.IsSearch,
+            Is404 = request.Is404,
+            ContentType = request.Content?.Type ?? route.Type,
+            Slug = request.Content?.Slug,
+            Search = route.Search,
+            BodyClass = bodyClass,
+        };
+
+        ContentView? content = request.Content is { } current ? new ContentView(current, _hooks, _blocks, _router.PermalinkFor(current)) : null;
+        var contents = request.Contents.Items.Select(c => new ContentView(c, _hooks, _blocks, _router.PermalinkFor(c))).ToList();
+        var pagination = request.IsSingular || request.Is404 ? null : new PaginationView
+        {
+            Page = request.Contents.Page,
+            TotalPages = request.Contents.TotalPages,
+            Total = request.Contents.Total,
+            PageSize = request.Contents.PageSize,
+            PrevUrl = request.Contents.HasPrevious ? PageUrl(route, request.Contents.Page - 1) : null,
+            NextUrl = request.Contents.HasNext ? PageUrl(route, request.Contents.Page + 1) : null,
+        };
+
+        var title = _hooks.Apply(RenderHooks.Title, DocumentTitle(request, content, site.Name), request);
+        var page = new PageContext
+        {
+            Title = title,
+            Description = content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
+            Canonical = baseUrl + route.Path,
+            TokensCss = _theme.TokensCss,
+            Stylesheets = _theme.Stylesheets,
+            HeadHtml = _hooks.Apply(RenderHooks.Head, Html.Empty, request),
+            FooterHtml = _hooks.Apply(RenderHooks.Footer, Html.Empty, request),
+            Pagination = pagination,
+        };
+
+        var context = new TemplateContext(_theme.Options.TemplateOptions) { AllowModelMembers = false };
+        context.SetValue("site", siteView);
+        context.SetValue("request", requestView);
+        context.SetValue("theme", _theme.CreateThemeView());
+        context.SetValue("menus", new Dictionary<string, object?>(StringComparer.Ordinal));
+        context.SetValue("contents", contents);
+        context.SetValue("pagination", pagination);
+        if (content is not null)
+        {
+            context.SetValue("content", content);
+        }
+
+        context.AmbientValues[PageContext.AmbientKey] = page;
+        return context;
+    }
+
+    private string DocumentTitle(IRequestContext request, ContentView? content, string siteName)
+    {
+        if (request.Is404)
+        {
+            return $"未找到 · {siteName}";
+        }
+
+        if (content is not null)
+        {
+            return $"{content.Title} · {siteName}";
+        }
+
+        return request.Route.Kind switch
+        {
+            RouteKind.Search => $"搜索：{request.Route.Search} · {siteName}",
+            RouteKind.Archive when request.Route.Type is { } type => $"{_types.Find(type)?.Label ?? type} · {siteName}",
+            _ => siteName,
+        };
+    }
+
+    private static string BodyClass(IRequestContext request)
+    {
+        var classes = new List<string>(4);
+        if (request.Is404)
+        {
+            classes.Add("error404");
+        }
+        else if (request.Content is { } content)
+        {
+            classes.Add("singular");
+            classes.Add("singular-" + content.Type);
+        }
+        else
+        {
+            classes.Add(request.Route.Kind switch
+            {
+                RouteKind.FrontPage => "home",
+                RouteKind.Search => "search",
+                _ => "archive",
+            });
+            if (request.Route.Kind == RouteKind.Archive && request.Route.Type is { } type)
+            {
+                classes.Add("archive-" + type);
+            }
+        }
+
+        if (request.Page > 1)
+        {
+            classes.Add("paged");
+        }
+
+        return string.Join(' ', classes);
+    }
+
+    private string PageUrl(RouteValues route, int page) => route.Kind switch
+    {
+        RouteKind.Archive when route.Type is { } type => _router.ArchiveFor(type, page) ?? "/",
+        RouteKind.Search => string.Create(CultureInfo.InvariantCulture, $"/search{(page > 1 ? $"/page/{page}" : "")}?q={Uri.EscapeDataString(route.Search ?? "")}"),
+        _ => _router.FrontPage(page),
+    };
+}

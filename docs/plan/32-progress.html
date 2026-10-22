@@ -14,6 +14,54 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-22 · 阶段 2 第 4 周：模板与 Liquid 渲染、默认主题、命令行——阶段 2「核心骨架」完成</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 2 第 4 周的计划：模板解析器（候选 + 层叠文件提供者）、Fluid 集成（视图模型、编码、head / footer 标签）、最小默认主题、命令行 install / content create / plugin enable / disable。仍是后端；没有碰任何界面。至此阶段 2 的主线打通：插件注册钩子和内容类型 → Shell 构建 → 请求经前端控制器 → 主题模板渲染，启停插件不重启。</p>
+
+<h3>阶段 2 验收对照（全部）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>验收标准</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td><code>netpress install</code> 后访问 <code>/hello-world</code>，由默认主题的 <code>single.liquid</code> 渲染</td><td>通过</td><td>冒烟：<code>netpress install</code> → <code>content create --status published</code> → 启动宿主 → <code>/hello-world</code> 是 Aurora 的 <code>&lt;article class="entry"&gt;</code>，带 <code>&lt;title&gt;Hello World · 冒烟站&lt;/title&gt;</code>（示例插件未启用，没有 ✦）、canonical、令牌 CSS 与 <code>/_themes/aurora/0.1.0/main.css</code>；<code>ThemingTests.单页由默认主题的模板渲染并经过标题过滤器</code> 逐项断言；<code>CliTests</code> 覆盖 install 的幂等、迁移、内容创建</td></tr>
+  <tr><td>HelloHooks 用 Filter 改标题、用 Action 记日志；<code>netpress plugin disable</code> 后不重启进程，标题恢复原样</td><td>通过</td><td><code>FrontControllerTests.停用插件后标题恢复原样不重启进程</code>；命令行 <code>plugin disable</code> 用新描述构建候选 Shell 校验后写库（版本 +1），运行中的宿主按版本号轮询重建——冒烟里宿主在 5 s 内从 8 个插件变成 7 个，进程未重启</td></tr>
+  <tr><td>插件在 Configure 里抛异常：旧 Shell 继续服务，日志和命令行输出指出该插件</td><td>通过</td><td><code>ShellBuilderTests.Configure抛异常时构建失败并指出插件旧Shell继续服务</code>；命令行输出「Shell 构建失败（步骤 Configure，插件 x）：…」并保持描述不变（<code>CliTests</code> 用停用被依赖插件的情况验证了这条输出）</td></tr>
+  <tr><td>钩子基准达到 14 的目标</td><td>通过</td><td>第 1 周：无处理器 0.95 ns、零分配</td></tr>
+  <tr><td>同一组集成测试在 PostgreSQL 和 SQLite 上都通过</td><td>通过</td><td>8 个集成用例（迁移与设置、站点描述存储、内容保存查询与前台请求）两个库各跑一遍</td></tr>
+  <tr><td>全部测试、零警告构建、格式检查</td><td>通过</td><td>246 个测试（内核 147、内容与主题 54、命令行 2、架构 35、集成 8）；<code>dotnet build -c Release</code> 0 警告；<code>dotnet format --verify-no-changes</code> 通过</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部件</th><th>做法</th></tr>
+  <tr><td>SDK</td><td><code>NetPress.Themes.ThemeManifest</code>（theme.json 模型：清单、requires / recommends、菜单、区域、settings / styles / options 保留为 JSON）、<code>TemplateHooks.Candidates / Selected</code>、<code>RenderHooks.Head / Footer / Title / BodyClass</code></td></tr>
+  <tr><td>主题目录与链（<code>ThemeDirectory</code>）</td><td><code>themes/{id}/theme.json</code>；<code>ResolveChain</code> 给出子 → 父（成环、父缺失报错）；目录取 <code>Themes:Path</code>，缺省从内容根向上找 <code>themes/</code>（测试与命令行的工作目录不是仓库根）</td></tr>
+  <tr><td>层叠文件提供者</td><td>按原型 S3：子主题 → 父主题 → 每个插件目录的 <code>templates/</code> → 核心兜底（<code>EmbeddedTemplateProvider</code>，嵌在主题子系统里的 <code>core/**/*.liquid</code>：layouts/base、templates/index / single / search / 404）；缓存查找结果与内容快照，<code>Invalidate</code> 整体失效；归一化 Fluid 在 Windows 上拼出的反斜杠路径</td></tr>
+  <tr><td>模板解析器</td><td>候选按 16：单页 <code>{自定义模板} → single-{type}-{slug} → single-{type} → single → index</code>，首页 <code>front-page → home → index</code>，归档 <code>archive-{type} → archive → index</code>，搜索、404；经 <code>Template.Candidates</code> / <code>Template.Selected</code>；按候选列表缓存</td></tr>
+  <tr><td>主题运行时（<code>ThemeRuntime</code>，每个 Shell 一份）</td><td>Fluid.ViewEngine 的解析器与渲染器；编码器 <code>HtmlEncoder.Create(UnicodeRanges.All)</code>；成员访问白名单（八个视图类型，snake_case）；值转换器：<code>Html</code> 不再编码、时间换算到站点时区、JSON 值转基元 / 列表 / 字典、未放行的引用类型一律 nil；<code>MaxSteps</code> 10 万、<code>MaxRecursion</code> 32；区域性与时区来自站点设置；过滤器 t / permalink / excerpt / asset_url / image_url / image_tag；标签 head / footer / paginate / menu / region；令牌 CSS（<code>TokenCss</code>：调色板、字体、字号、布局、间距 → <code>--np-*</code>，子覆盖父，值过滤掉能逃出 style 块的字符）；主题样式表 <code>assets/main.css</code> 自动进 head；主题不存在只用核心兜底并记错误，不让 Shell 构建失败</td></tr>
+  <tr><td>页面渲染器（<code>FluidPageRenderer</code>，替换占位实现）</td><td>视图模型 site（<code>site.url</code> 默认主域名，<code>NetPress:Site:UrlFromRequest</code> 打开才随请求）、request（条件标志、body_class 经 <code>Render.BodyClass</code>）、content / contents（标题与摘要经过滤器、正文懒渲染）、pagination、theme（选项默认值、菜单位置、supports）、menus（空）；文档标题经 <code>Render.Title</code>；canonical；模板错误（解析失败、超限）→ 500 模板错误页，开发环境附带原因</td></tr>
+  <tr><td>主题资源</td><td>Shell 管线里的静态文件中间件：<code>/_themes/{id}/{version}/…</code> → <code>themes/{id}/assets/…</code>，长期缓存；需要 <code>IWebHostEnvironment</code>，命令行与测试里跳过</td></tr>
+  <tr><td>数据</td><td><code>SiteSnapshot</code> / <code>SiteSnapshotProvider</code>（每个 Shell 一份，第一次用到时读站点行，没装时给默认值）、<code>SiteStore</code>（安装命令写站点行）</td></tr>
+  <tr><td>命令行（<code>src/NetPress.Cli</code>）</td><td>组合根与宿主同一套（内核、数据层、子系统、八个内置模块），没有 Kestrel；<code>install</code>（迁移、站点行、描述版本 1、校验主题）、<code>migrate</code>、<code>content create</code>（起当前描述的 Shell，经 <code>IContentStore</code>，报否决原因）、<code>plugin list / enable / disable</code>、<code>theme list / use</code>（启停与切换都先用新描述构建候选 Shell，失败打印步骤与插件、描述不动；成功写库版本 +1，宿主轮询重建）、<code>user create</code>（阶段 3）。全局参数 <code>--data-directory</code> / <code>--database</code> / <code>--connection</code> / <code>--verbose</code>，配置来源与宿主相同</td></tr>
+  <tr><td>宿主与部署</td><td><code>/</code> 让给前端控制器（主题首页），状态页移到 <code>/_np/hello</code>；开发环境关模板缓存；Dockerfile 把 <code>themes/</code> 进镜像；CI 容器作业改查状态页、首页与 404</td></tr>
+  <tr><td>测试</td><td><code>ThemingTests</code>（主题链、层叠提供者、候选、令牌 CSS、Aurora 单页 / 首页 / 搜索 / 404 / 分页、starter 缺模板走核心、无主题与未知主题、渲染钩子与候选钩子、沙箱）；<code>tests/NetPress.Cli.Tests</code> 在进程内跑完整命令序列并核对库</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>时间与时区</td><td>Fluid 的 <code>date</code> 按值自带的偏移输出，库里存的是 UTC，文章页会显示 UTC 时间；加了值转换器，<code>DateTimeOffset</code> 与 UTC 的 <code>DateTime</code> 进模板前一律换算到站点时区</td></tr>
+  <tr><td>静态文件中间件</td><td><code>StaticFileMiddleware</code> 构造时要 <code>IWebHostEnvironment</code>，Shell 容器里没有；内核把它加进默认转发列表，主题资源管线在没有 Web 宿主（命令行、测试）时跳过</td></tr>
+  <tr><td>主题资源放在哪一层</td><td>13 把静态资源画在宿主中间件；实现放在 Shell 管线里，因为主题随 Shell 变、URL 带版本。宿主层只剩健康检查与状态页</td></tr>
+  <tr><td>主题不存在</td><td>站点描述指向的主题不存在时不让 Shell 构建失败（否则一个删错的目录就白屏），只用核心兜底并记错误；<code>theme use</code> 与 <code>install</code> 先校验主题存在</td></tr>
+  <tr><td>16 的修正落地</td><td>原型 S3 建议的六处已写进 16：Fluid.ViewEngine、<code>{% render %}</code> 作用域、层叠缓存、编码器、视图模型三条规则、超限按模板错误处理；<code>Fluid.ViewEngine</code> 2.40.0 进了 Directory.Packages.props</td></tr>
+  <tr><td>命令行的组合根</td><td>与宿主重复了二十行注册（内置模块列表等），暂不抽公共项目；注意顺序：数据层注册在内核之前，启动迁移才先于 Shell 引导。命令行不起 Kestrel，但起 Shell 的代价只有十几毫秒</td></tr>
+  <tr><td>`user create`</td><td>随阶段 3 的身份模块（ASP.NET Core Identity 表）实现，现在给出提示并以退出码 2 结束</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ol>
+  <li>阶段 3「内容系统」：内容类型流式 API 补全（字段定义、字段类型注册表、字段索引表、<code>Query.Expression</code>）、修订、分类法与术语、用户 / 角色 / 能力（Identity，<code>user create</code>）、评论、媒体、菜单、REST API v1 + OpenAPI。都是后端；后台界面仍等 UI 设计方案；</li>
+  <li>行内富文本的白名单清洗在阶段 3 开放 API 写入之前补上。</li>
+</ol>
+
 <h2>2026-10-22 · 阶段 2 第 3 周：内容最小集与路由</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 2 第 3 周的计划：<code>contents</code> 表、文章与页面类型、<code>IContentStore</code>（含保存钩子）、固定链接路由器、前端控制器、请求上下文与条件标志。仍是后端；没有碰任何界面。</p>
 

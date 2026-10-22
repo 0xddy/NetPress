@@ -6,7 +6,7 @@
 
 ## 状态
 
-阶段 2「核心骨架」进行中（第 3 周完成）：钩子表、核心 DbContext 与迁移、Shell 构建与原子切换、插件加载、内容存储（文章与页面）、固定链接路由与前端控制器。还没有模板与主题——`/` 仍是宿主的 Hello 页（会显示当前 Shell），其余路径由前端控制器按 slug 出页，用占位渲染器输出最简 HTML；第 4 周接 Liquid 主题与命令行。
+阶段 2「核心骨架」完成：钩子表、核心 DbContext 与迁移、Shell 构建与原子切换、插件加载、内容存储（文章与页面）、固定链接路由与前端控制器、模板层级与 Liquid 渲染、默认主题 Aurora、命令行。还没有后台、用户、分类法与媒体——这些从阶段 3 开始。
 
 ## 快速开始
 
@@ -20,11 +20,25 @@ dotnet build
 dotnet test
 ```
 
+安装站点并写一篇文章（命令行与宿主共用 `data/` 目录与 `themes/`，在仓库根目录执行）：
+
+```bash
+dotnet run --project src/NetPress.Cli -- install --name "我的站点" --url http://localhost:5080
+```
+
+```bash
+dotnet run --project src/NetPress.Cli -- content create --title "Hello World" --status published --body "你好，世界"
+```
+
 ```bash
 dotnet run --project src/NetPress.Host
 ```
 
-然后打开 <http://localhost:5080>。
+然后打开 <http://localhost:5080/hello-world>（默认主题 Aurora 渲染），<http://localhost:5080/_np/hello> 是宿主状态页。插件启停不重启宿主：
+
+```bash
+dotnet run --project src/NetPress.Cli -- plugin disable netpress.seo
+```
 
 完整本地环境（PostgreSQL、Redis、Mailpit 与 Aspire 仪表盘）：
 

@@ -20,7 +20,7 @@ public sealed class FrontControllerTests
         var single = await site.SendAsync("/hello-world", Ct);
         Assert.Equal(200, single.StatusCode);
         Assert.StartsWith("text/html", single.Headers.ContentType.ToString(), StringComparison.Ordinal);
-        Assert.Contains("<title>Hello World ✦</title>", single.Body, StringComparison.Ordinal);
+        Assert.Contains("<title>Hello World ✦ · NetPress</title>", single.Body, StringComparison.Ordinal);
         Assert.Contains("<h1>Hello World ✦</h1>", single.Body, StringComparison.Ordinal);
         Assert.Contains("<p>你好，世界</p>", single.Body, StringComparison.Ordinal);
         Assert.Contains("resolved:Singular:ok", factory.Recorder.Events);
@@ -76,7 +76,7 @@ public sealed class FrontControllerTests
 
         var alias = await site.SendAsync("/alias", Ct);
         Assert.Equal(200, alias.StatusCode);
-        Assert.Contains("<h1>首页</h1>", alias.Body, StringComparison.Ordinal);
+        Assert.Contains("<body class=\"home\">", alias.Body, StringComparison.Ordinal);
     }
 
     [Fact]

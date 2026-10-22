@@ -1,0 +1,11 @@
+{% layout 'base' %}
+<h1>{{ '搜索' | t }}：{{ request.search }}</h1>
+{% for item in contents %}
+  <article class="entry-summary">
+    <h2><a href="{{ item.url }}">{{ item.title }}</a></h2>
+    {% if item.excerpt != '' %}<p>{{ item.excerpt }}</p>{% endif %}
+  </article>
+{% else %}
+  <p class="empty">{{ '没有找到匹配的内容。' | t }}</p>
+{% endfor %}
+{% paginate %}

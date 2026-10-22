@@ -1,0 +1,35 @@
+using NetPress.Hooks;
+using NetPress.Routing;
+
+namespace NetPress.Rendering;
+
+/// <summary>选模板时的附带信息。</summary>
+/// <param name="Request">请求上下文。</param>
+/// <param name="Candidates">候选名列表（过滤后的）。</param>
+public sealed record TemplateSelectedArgs(IRequestContext Request, IReadOnlyList<string> Candidates);
+
+/// <summary>模板解析钩子（16「模板层级」）。</summary>
+public static class TemplateHooks
+{
+    /// <summary>候选模板名列表，按优先顺序，不含 <c>templates/</c> 前缀与 <c>.liquid</c> 后缀。插件可增删，比如给自定义路由加 <c>shop-cart</c>。</summary>
+    public static readonly FilterHook<IReadOnlyList<string>, IRequestContext> Candidates = new("template.candidates");
+
+    /// <summary>最终选中的模板路径（如 <c>templates/single-post.liquid</c>），可改。</summary>
+    public static readonly FilterHook<string, TemplateSelectedArgs> Selected = new("template.selected");
+}
+
+/// <summary>渲染钩子。<c>{% head %}</c> 与 <c>{% footer %}</c> 输出这两个过滤器累积的 HTML（相当于 <c>wp_head</c> / <c>wp_footer</c>）。</summary>
+public static class RenderHooks
+{
+    /// <summary>追加到 <c>&lt;head&gt;</c> 末尾的 HTML：meta、结构化数据、样式。处理器把自己的片段接在传入值后面。</summary>
+    public static readonly FilterHook<Html, IRequestContext> Head = new("render.head");
+
+    /// <summary>追加到 <c>&lt;/body&gt;</c> 前的 HTML：脚本、统计代码。</summary>
+    public static readonly FilterHook<Html, IRequestContext> Footer = new("render.footer");
+
+    /// <summary>文档标题（<c>&lt;title&gt;</c>）。</summary>
+    public static readonly FilterHook<string, IRequestContext> Title = new("render.title");
+
+    /// <summary><c>&lt;body&gt;</c> 的 class 列表（空格分隔）。</summary>
+    public static readonly FilterHook<string, IRequestContext> BodyClass = new("render.body-class");
+}

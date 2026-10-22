@@ -1,0 +1,37 @@
+using NetPress.Theming.Views;
+
+namespace NetPress.Theming.Liquid;
+
+/// <summary>
+/// 每个请求一份：<c>{% head %}</c> / <c>{% footer %}</c> / <c>{% paginate %}</c> 要输出的东西。
+/// 放在 <c>TemplateContext.AmbientValues</c> 里，模板本身看不到它。
+/// </summary>
+public sealed class PageContext
+{
+    /// <summary>AmbientValues 里的键。</summary>
+    public const string AmbientKey = "np.page";
+
+    /// <summary>文档标题（已过 <c>Render.Title</c>）。</summary>
+    public required string Title { get; init; }
+
+    /// <summary>meta description。</summary>
+    public string? Description { get; init; }
+
+    /// <summary>canonical URL。</summary>
+    public required string Canonical { get; init; }
+
+    /// <summary>令牌 CSS（<c>:root { --np-… }</c>）；没有为 <see langword="null"/>。</summary>
+    public string? TokensCss { get; init; }
+
+    /// <summary>要输出的样式表 URL，按顺序。</summary>
+    public required IReadOnlyList<string> Stylesheets { get; init; }
+
+    /// <summary><c>Render.Head</c> 累积的 HTML。</summary>
+    public required Html HeadHtml { get; init; }
+
+    /// <summary><c>Render.Footer</c> 累积的 HTML。</summary>
+    public required Html FooterHtml { get; init; }
+
+    /// <summary>分页信息；非列表页为 <see langword="null"/>。</summary>
+    public PaginationView? Pagination { get; init; }
+}
