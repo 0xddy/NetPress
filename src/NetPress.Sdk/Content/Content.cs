@@ -130,8 +130,14 @@ public sealed record ContentDraft(string Type)
     /// <summary>正文区块树。</summary>
     public BlockTree Body { get; init; } = BlockTree.Empty;
 
-    /// <summary>字段值。</summary>
+    /// <summary>字段值。保存时按内容类型的字段定义校验并归一化：未声明的字段拒绝、必填的不能缺、缺省的补默认值。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 是否允许原始 HTML 区块不经清洗（对应 <c>html:unfiltered</c> 能力）。调用方在检查过当前用户能力后才设为 <see langword="true"/>；
+    /// 为 <see langword="false"/> 时原始 HTML 区块按块级白名单清洗，其它区块的富文本属性始终按行内白名单清洗。
+    /// </summary>
+    public bool AllowUnfilteredHtml { get; init; }
 
     /// <summary>作者用户 ID。</summary>
     public long? AuthorId { get; init; }

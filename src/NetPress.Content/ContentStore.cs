@@ -1,8 +1,11 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
+using NetPress.Contents.Fields;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
@@ -11,7 +14,8 @@ namespace NetPress.Contents;
 
 /// <summary>
 /// <see cref="IContentStore"/> 的 EF 实现，请求作用域。写入路径：校验类型与状态 → 生成 slug → <c>Content.Normalize</c> →
-/// 保证 slug 唯一 → <c>Content.Saving</c>（可否决）→ 并发检查并写库 → <c>Content.Saved</c> / <c>StatusChanged</c> / <c>Published</c>。
+/// 字段校验与归一化、区块树清洗 → 保证 slug 唯一 → <c>Content.Saving</c>（可否决）→ 并发检查并写库（内容行与字段索引行同一事务）→
+/// <c>Content.Saved</c> / <c>StatusChanged</c> / <c>Published</c>。字段校验不通过按「被拒绝」返回，原因列在 <see cref="ContentSaveResult.Messages"/>。
 /// </summary>
 public sealed class ContentStore : IContentStore
 {
@@ -20,6 +24,9 @@ public sealed class ContentStore : IContentStore
 
     private readonly NetPressDbContext _db;
     private readonly IContentTypeRegistry _types;
+    private readonly IContentStatusRegistry _statuses;
+    private readonly FieldValidator _fields;
+    private readonly IBlockSanitizer _blockSanitizer;
     private readonly ISlugGenerator _slugs;
     private readonly IHooks _hooks;
     private readonly TimeProvider _time;
@@ -29,20 +36,38 @@ public sealed class ContentStore : IContentStore
     /// <summary>创建存储。</summary>
     /// <param name="db">核心数据库上下文。</param>
     /// <param name="types">内容类型注册表。</param>
+    /// <param name="statuses">内容状态注册表。</param>
+    /// <param name="fields">字段校验器。</param>
+    /// <param name="blockSanitizer">区块树清洗。</param>
     /// <param name="slugs">slug 生成器。</param>
     /// <param name="hooks">钩子。</param>
     /// <param name="timeProvider">时钟。</param>
     /// <param name="logger">日志。</param>
-    public ContentStore(NetPressDbContext db, IContentTypeRegistry types, ISlugGenerator slugs, IHooks hooks, TimeProvider timeProvider, ILogger<ContentStore> logger)
+    public ContentStore(
+        NetPressDbContext db,
+        IContentTypeRegistry types,
+        IContentStatusRegistry statuses,
+        FieldValidator fields,
+        IBlockSanitizer blockSanitizer,
+        ISlugGenerator slugs,
+        IHooks hooks,
+        TimeProvider timeProvider,
+        ILogger<ContentStore> logger)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(statuses);
+        ArgumentNullException.ThrowIfNull(fields);
+        ArgumentNullException.ThrowIfNull(blockSanitizer);
         ArgumentNullException.ThrowIfNull(slugs);
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
         _db = db;
         _types = types;
+        _statuses = statuses;
+        _fields = fields;
+        _blockSanitizer = blockSanitizer;
         _slugs = slugs;
         _hooks = hooks;
         _time = timeProvider;
@@ -54,9 +79,9 @@ public sealed class ContentStore : IContentStore
     {
         ArgumentNullException.ThrowIfNull(draft);
         var type = _types.Find(draft.Type) ?? throw new ContentException($"内容类型 {draft.Type} 没有注册");
-        if (!ContentStatus.IsKnown(draft.Status))
+        if (_statuses.Find(draft.Status) is null)
         {
-            throw new ContentException($"状态「{draft.Status}」未知");
+            throw new ContentException($"状态「{draft.Status}」没有注册");
         }
 
         ContentRecord? row = null;
@@ -102,7 +127,19 @@ public sealed class ContentStore : IContentStore
             throw new ContentException($"slug「{draft.Slug}」不合法：不能为空，不能含空白、斜杠、?、#、%");
         }
 
-        draft = draft with { Slug = await EnsureUniqueSlugAsync(type.Name, draft.Slug!, draft.Id, cancellationToken) };
+        var validation = _fields.Validate(type, draft.Fields);
+        if (validation.Errors.Count > 0)
+        {
+            ContentLog.FieldsRejected(_logger, type.Name, validation.Errors.Count);
+            return ContentSaveResult.Rejected(validation.Errors);
+        }
+
+        draft = draft with
+        {
+            Fields = validation.Fields,
+            Body = _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml)),
+            Slug = await EnsureUniqueSlugAsync(type.Name, draft.Slug!, draft.Id, cancellationToken),
+        };
 
         var saving = new ContentSaving(draft, before);
         await _hooks.DoAsync(ContentHooks.Saving.For(type.Name), saving, cancellationToken);
@@ -147,9 +184,47 @@ public sealed class ContentStore : IContentStore
         row.Template = draft.Template;
         row.PublishedAt = publishedAt?.UtcDateTime;
 
+        var indexRows = _fields.IndexValues(type, draft.Fields).ToList();
         try
         {
+            // 内容行与索引行同一事务：先存内容拿到 ID，再整体替换该内容的索引行
+            await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
             await _db.SaveChangesAsync(cancellationToken);
+            if (before is not null)
+            {
+                var contentId = row.Id;
+                await _db.ContentFieldIndex.Where(i => i.ContentId == contentId).ExecuteDeleteAsync(cancellationToken);
+            }
+
+            if (indexRows.Count > 0)
+            {
+                foreach (var (field, value) in indexRows)
+                {
+                    _db.ContentFieldIndex.Add(new ContentFieldIndexRecord
+                    {
+                        ContentId = row.Id,
+                        Type = type.Name,
+                        Field = field,
+                        ValueText = value.Text,
+                        ValueNumber = value.Number,
+                        ValueTime = value.Time?.UtcDateTime,
+                        ValueRef = value.Reference,
+                    });
+                }
+
+                await _db.SaveChangesAsync(cancellationToken);
+
+                // 索引行只写不读：写完就不再跟踪，免得下次整体替换或删内容时跟踪器按旧行级联、与库里对不上
+                foreach (var entry in _db.ChangeTracker.Entries<ContentFieldIndexRecord>().ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
+            }
+
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
         }
         catch (DbUpdateConcurrencyException ex)
         {
@@ -243,15 +318,27 @@ public sealed class ContentStore : IContentStore
             source = source.Where(c => EF.Functions.Like(c.Title, pattern, "\\") || (c.Excerpt != null && EF.Functions.Like(c.Excerpt, pattern, "\\")));
         }
 
-        var total = await source.CountAsync(cancellationToken);
-        source = query.Order switch
+        foreach (var filter in query.FieldFilters)
         {
-            ContentOrder.PublishedAscending => source.OrderBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
-            ContentOrder.UpdatedDescending => source.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
-            ContentOrder.TitleAscending => source.OrderBy(c => c.Title).ThenBy(c => c.Id),
-            ContentOrder.SortOrder => source.OrderBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
-            _ => source.OrderByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
-        };
+            source = ApplyFieldFilter(source, query, filter);
+        }
+
+        var total = await source.CountAsync(cancellationToken);
+        if (query.OrderByField is { } fieldOrder)
+        {
+            source = OrderByField(source, query, fieldOrder);
+        }
+        else
+        {
+            source = query.Order switch
+            {
+                ContentOrder.PublishedAscending => source.OrderBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
+                ContentOrder.UpdatedDescending => source.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
+                ContentOrder.TitleAscending => source.OrderBy(c => c.Title).ThenBy(c => c.Id),
+                ContentOrder.SortOrder => source.OrderBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
+                _ => source.OrderByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
+            };
+        }
 
         var rows = await source.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
         return new ContentPage([.. rows.Select(Map)], page, size, total);
@@ -311,6 +398,134 @@ public sealed class ContentStore : IContentStore
 
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
+
+    /// <summary>字段过滤翻译成索引表的子查询：存在一行（字段名相同、值满足比较）；「不等于」是不存在相等的行。</summary>
+    [SuppressMessage("Globalization", "CA1309:使用序数字符串比较", Justification = "string.Compare 由 EF 翻译成 SQL 的比较，排序规则由数据库列决定")]
+    private IQueryable<ContentRecord> ApplyFieldFilter(IQueryable<ContentRecord> source, ContentQuery query, FieldFilter filter)
+    {
+        var kind = ResolveIndexKind(query, filter.Field);
+        var field = filter.Field;
+        var index = _db.ContentFieldIndex;
+        switch (kind)
+        {
+            case FieldIndexKind.Text:
+            {
+                var value = filter.Value;
+                return filter.Op switch
+                {
+                    FieldOp.Equal => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value)),
+                    FieldOp.NotEqual => source.Where(c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value)),
+                    FieldOp.Contains => Like(source, field, "%" + EscapeLike(value) + "%"),
+                    FieldOp.StartsWith => Like(source, field, EscapeLike(value) + "%"),
+                    FieldOp.Greater => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) > 0)),
+                    FieldOp.GreaterOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) >= 0)),
+                    FieldOp.Less => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) < 0)),
+                    FieldOp.LessOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) <= 0)),
+                    _ => throw new ContentException($"字段「{field}」不支持比较符 {filter.Op}"),
+                };
+            }
+
+            case FieldIndexKind.Number:
+            {
+                if (!decimal.TryParse(filter.Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
+                {
+                    throw new ContentException($"字段「{field}」按数字索引，「{filter.Value}」不是数字");
+                }
+
+                return filter.Op switch
+                {
+                    FieldOp.Equal => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value)),
+                    FieldOp.NotEqual => source.Where(c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value)),
+                    FieldOp.Greater => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber > value)),
+                    FieldOp.GreaterOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber >= value)),
+                    FieldOp.Less => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber < value)),
+                    FieldOp.LessOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber <= value)),
+                    _ => throw new ContentException($"字段「{field}」按数字索引，不支持比较符 {filter.Op}"),
+                };
+            }
+
+            case FieldIndexKind.Time:
+            {
+                if (!DateTimeOffset.TryParse(filter.Value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AllowWhiteSpaces, out var parsed))
+                {
+                    throw new ContentException($"字段「{field}」按时间索引，「{filter.Value}」不是 ISO 8601 时间");
+                }
+
+                var value = parsed.UtcDateTime;
+                return filter.Op switch
+                {
+                    FieldOp.Equal => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value)),
+                    FieldOp.NotEqual => source.Where(c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value)),
+                    FieldOp.Greater => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime > value)),
+                    FieldOp.GreaterOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime >= value)),
+                    FieldOp.Less => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime < value)),
+                    FieldOp.LessOrEqual => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime <= value)),
+                    _ => throw new ContentException($"字段「{field}」按时间索引，不支持比较符 {filter.Op}"),
+                };
+            }
+
+            case FieldIndexKind.Reference:
+            {
+                if (!long.TryParse(filter.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+                {
+                    throw new ContentException($"字段「{field}」按引用索引，「{filter.Value}」不是 ID");
+                }
+
+                return filter.Op switch
+                {
+                    FieldOp.Equal => source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value)),
+                    FieldOp.NotEqual => source.Where(c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value)),
+                    _ => throw new ContentException($"字段「{field}」按引用索引，只支持等于与不等于"),
+                };
+            }
+
+            default:
+                throw new ContentException($"字段「{field}」不可查询：没有在内容类型上声明为可索引，或字段类型不可索引");
+        }
+    }
+
+    private IQueryable<ContentRecord> Like(IQueryable<ContentRecord> source, string field, string pattern)
+    {
+        var index = _db.ContentFieldIndex;
+        return source.Where(c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, "\\")));
+    }
+
+    /// <summary>按字段排序：取该内容此字段索引值里最小的一个做键（多值字段按最小值），没有索引行的排在一头，再按 ID 稳定。</summary>
+    private IOrderedQueryable<ContentRecord> OrderByField(IQueryable<ContentRecord> source, ContentQuery query, FieldOrder order)
+    {
+        var field = order.Field;
+        var index = _db.ContentFieldIndex;
+        return ResolveIndexKind(query, field) switch
+        {
+            FieldIndexKind.Text => Order(source, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueText), order.Descending),
+            FieldIndexKind.Number => Order(source, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueNumber), order.Descending),
+            FieldIndexKind.Time => Order(source, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueTime), order.Descending),
+            FieldIndexKind.Reference => Order(source, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueRef), order.Descending),
+            _ => throw new ContentException($"字段「{field}」不可排序：没有在内容类型上声明为可索引，或字段类型不可索引"),
+        };
+    }
+
+    private static IOrderedQueryable<ContentRecord> Order<TKey>(IQueryable<ContentRecord> source, Expression<Func<ContentRecord, TKey>> key, bool descending) =>
+        descending ? source.OrderByDescending(key).ThenByDescending(static c => c.Id) : source.OrderBy(key).ThenBy(static c => c.Id);
+
+    /// <summary>字段过滤只对指定了类型的查询有意义：在查询的类型里找声明了该字段且可索引的定义。</summary>
+    private FieldIndexKind ResolveIndexKind(ContentQuery query, string field)
+    {
+        if (query.Types.Count == 0)
+        {
+            throw new ContentException($"按字段「{field}」过滤或排序必须先指定内容类型");
+        }
+
+        foreach (var typeName in query.Types)
+        {
+            if (_types.Find(typeName) is { } type && _fields.IndexKindOf(type, field) is var kind && kind != FieldIndexKind.None)
+            {
+                return kind;
+            }
+        }
+
+        return FieldIndexKind.None;
+    }
 
     private async Task<string> SiteLocaleAsync(CancellationToken cancellationToken) =>
         _siteLocale ??= await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Locale).FirstOrDefaultAsync(cancellationToken) ?? DefaultLocale;

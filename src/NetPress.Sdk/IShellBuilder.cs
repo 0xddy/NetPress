@@ -1,4 +1,5 @@
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 using NetPress.Hooks;
 
 namespace NetPress;
@@ -22,6 +23,12 @@ public interface IShellBuilder
 
     /// <summary>内容类型注册表。</summary>
     IContentTypeRegistry ContentTypes { get; }
+
+    /// <summary>字段类型注册表。</summary>
+    IFieldTypeRegistry FieldTypes { get; }
+
+    /// <summary>内容状态注册表。</summary>
+    IContentStatusRegistry ContentStatuses { get; }
 
     /// <summary>
     /// 开放一个注册表给依赖本插件的插件（插件扩展插件）。注册表随 Shell 冻结，并以

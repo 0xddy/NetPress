@@ -14,6 +14,52 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-22 · 阶段 3 第 1 周：内容类型与字段——字段类型注册表、校验与索引、富文本清洗、状态注册表</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 3 前两条的计划：内容类型上的字段定义（流式 API）、字段类型注册表与核心字段类型、保存时校验与归一化、<code>content_field_index</code> 索引表与按字段过滤 / 排序、内容状态注册表；并补上阶段 2 记下的欠账——行内富文本与原始 HTML 的白名单清洗，在开放任何 API / 后台写入口之前。仍是后端；没有碰任何界面。特性声明与源生成的字段访问（<code>content.Fields&lt;EventFields&gt;()</code>）、索引回填任务、后台定义的内容类型留到后面几周。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（17）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>注册一个类型就什么都有了：字段定义驱动校验、索引、模板视图</td><td>通过</td><td><code>FieldStoreTests.保存活动校验归一化并写索引行修改时替换删除时级联</code>：测试里的 <code>EventsPlugin</code> 用 <code>Fields(f =&gt; f.DateTime(...).Select(...).Relation(...))</code> 声明 15 个字段；保存后字段值已归一化（<code>"120"</code> → 120、时间往返格式、颜色小写、富文本清洗）、默认值补齐、13 行索引按类型落到 <code>value_text / value_number / value_time / value_ref</code>；修改时整体替换，删内容时级联删除。模板里 <code>content.fields.x</code> 由第 4 周的 <code>JsonValues.ToObject</code> 直接可用</td></tr>
+  <tr><td>只有声明了要查询的字段才进索引表；按字段筛选走复合索引</td><td>通过</td><td><code>FieldStoreTests.按字段过滤与排序走索引表</code>：数字、文本（含 Contains / StartsWith）、时间、选项（多值）、布尔、关联八种过滤与按字段排序；没指定类型、字段未声明可索引、字段不属于该类型、值类型不对都抛 <code>ContentException</code></td></tr>
+  <tr><td>保存经过校验、清洗、钩子</td><td>通过</td><td>校验不通过按「被拒绝」返回并列出全部问题（<code>字段校验不通过按拒绝返回列出全部问题</code>），不触发任何钩子；正文区块树的富文本属性按行内白名单清洗，原始 HTML 区块看 <code>AllowUnfilteredHtml</code>（<code>正文保存时按白名单清洗原始HTML看能力</code>）</td></tr>
+  <tr><td>状态也是注册表，插件可加状态</td><td>通过</td><td><code>插件注册的状态可用未注册的拒绝</code>：插件加的 <code>legal-review</code> 能保存、记在该插件名下、不公开、触发 <code>StatusChanged</code> 不触发 <code>Published</code>；未注册的状态抛异常</td></tr>
+  <tr><td>10 万条内容下按可索引字段筛选 p95 &lt; 100 ms</td><td>待第 5 周</td><td>随查询缓存与两层查询钩子一起做基准；本周的 SQL 形状是「索引表 EXISTS 子查询」，四个 <code>(type, field, value_*)</code> 复合索引已建</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约（<code>NetPress.Contents.Fields</code>）</td><td><code>FieldDefinition</code>（名、标签、类型、必填、可索引、默认值、类型相关设置）、<code>FieldTypes</code> 十四个核心类型名、<code>IFieldType</code>（归一化 + 索引值提取）与 <code>IFieldTypeRegistry</code>、<code>FieldIndexKind / FieldIndexValue</code>、<code>FieldsBuilder</code>（<code>Text / Textarea / RichText / Integer / Decimal / Boolean / DateTime / Date / Select / Media / Relation / Email / Url / Color</code>）；<code>ContentTypeDefinition.Fields</code> 与 <code>ContentTypeBuilder.Fields / RemoveField</code>；<code>ContentQuery.WhereField / OrderByFieldValue</code>（<code>FieldFilter / FieldOp / FieldOrder</code>）；<code>IContentStatusRegistry</code>；<code>IShellBuilder.FieldTypes / ContentStatuses</code>；区块层的 <code>IRichTextSanitizer / IBlockSanitizer</code>；<code>ContentDraft.AllowUnfilteredHtml</code></td></tr>
+  <tr><td>核心字段类型（<code>NetPress.Content/Fields</code>）</td><td>每个类型一个类，把 JSON 值归一化（字符串数字 → 数字、时间 → 带偏移的往返格式、日期 → <code>yyyy-MM-dd</code>、邮箱去空白、颜色小写）并按设置校验（<code>maxLength / min / max / options / multiple / target</code>）；可索引的产出索引值，多选与多关联一值一行；<code>FieldTypeRegistry</code> 核心先注册，插件在 <code>Configure</code> 里加自己的</td></tr>
+  <tr><td>校验与存储</td><td><code>FieldValidator</code>：未声明的字段拒绝、缺省补默认值、必填不能缺、逐个交给字段类型、富文本字段按块级白名单清洗。<code>ContentStore.SaveAsync</code> 在 <code>Normalize</code> 之后、<code>Saving</code> 之前校验，不通过按 <code>ContentSaveResult.Rejected</code> 返回；内容行与索引行同一事务（先存内容拿 ID，再整体替换索引行）；<code>QueryAsync</code> 把字段过滤翻译成索引表的 <code>EXISTS</code> 子查询，按字段排序取该字段索引值的最小值做键；状态改查 <code>IContentStatusRegistry</code></td></tr>
+  <tr><td>富文本清洗（<code>NetPress.Blocks</code>）</td><td><code>RichTextSanitizer</code> 基于 HtmlSanitizer 9.2（AngleSharp）：行内白名单（强调、链接、代码、上下标……）与块级白名单（加段落、标题、列表、引用、图片、表格……），去掉脚本、样式、事件属性、<code>javascript:</code> 等协议，被去掉的普通标签保留文本、脚本 / 样式 / 框架 / 表单连内容一起去掉，<code>target="_blank"</code> 补 <code>rel="noopener noreferrer"</code>。<code>BlockSanitizer</code> 走一遍区块树：段落 / 标题 / 列表项 / 引用的 <code>text</code>、引用的 <code>citation</code>、图片的 <code>caption</code>、列表的 <code>items</code> 按行内清洗，原始 HTML 区块无 <code>html:unfiltered</code> 能力时按块级清洗，代码区块不动；树没变时原样返回</td></tr>
+  <tr><td>状态注册表</td><td><code>ContentStatusRegistry</code> 预置六个核心状态（<code>published</code> 公开），插件视角的视图把新状态记在插件名下；<code>PublicStatuses</code> 给前端控制器与查询用</td></tr>
+  <tr><td>数据层</td><td><code>content_field_index</code> 表（<code>ContentFieldIndexRecord</code>）：外键级联、四个 <code>(type, field, value_*)</code> 复合索引、<code>content_id</code> 索引；迁移 <code>Fields</code> 两个提供者各一份。SQLite 上 <code>value_number</code> 存 REAL（见下）</td></tr>
+  <tr><td>命令行</td><td><code>content create --field name=value</code>（可重复；值按 JSON 解析，不是 JSON 就当文本），校验不通过打印全部问题</td></tr>
+  <tr><td>测试</td><td>新增 <code>FieldTests</code>（字段类型归一化 / 坏值 / 设置校验、校验器、行内与块级清洗、区块树清洗、存储与索引、字段查询、状态注册表、正文清洗）与命令行的 <code>ParseFieldsTests</code>；集成测试的表清单加上新表。Debug 与 Release 各 284 个测试通过，Release 零警告，<code>dotnet format</code> 干净</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>富文本字段的形状</td><td>17 的表里写的是「区块树」。本周按「受限 HTML 字符串（块级白名单）」实现：嵌入式区块编辑器要等阶段 7，而字段现在就要能校验、清洗、渲染；到时若改成区块树，字段类型换一个实现即可，存储形状（<code>fields</code> jsonb）不变</td></tr>
+  <tr><td>校验失败怎么返回</td><td>不抛异常，与 <code>Saving</code> 否决走同一条路：<code>ContentSaveResult.Vetoed</code> 加 <code>Messages</code>。调用方（命令行、将来的 API 与后台）一处处理两种「没存成」；类型 / 状态没注册、并发冲突仍是异常，那是调用方的 bug 或竞争，不是用户输入问题</td></tr>
+  <tr><td>谁决定 <code>html:unfiltered</code></td><td>存储层不知道当前用户：<code>ContentDraft.AllowUnfilteredHtml</code> 由调用方在检查过能力后置真（第 3 周身份模块落地后由 API / 后台层置），缺省清洗。富文本属性无论谁存都按行内白名单清洗，没有豁免</td></tr>
+  <tr><td>字段过滤的前提</td><td>字段定义挂在内容类型上，所以 <code>WhereField / OrderByFieldValue</code> 要求查询指定了类型，在这些类型里找到声明了该字段且可索引的定义才翻译；找不到就抛 <code>ContentException</code>，不会悄悄返回空结果。多值字段（多选、多关联）的「等于」是「有一个值等于」，「不等于」是「没有值等于」</td></tr>
+  <tr><td>SQLite 的 decimal</td><td>EF 在 SQLite 上把 decimal 存成 TEXT，比较与排序都不对（<code>ORDER BY</code> 直接拒绝翻译）。索引表的 <code>value_number</code> 在 SQLite 上用 <code>HasConversion&lt;double?&gt;()</code> 存 REAL，PostgreSQL 仍是 <code>numeric(28,8)</code>；模型按提供者分叉只此一处，两边迁移各自生成</td></tr>
+  <tr><td>索引行不跟踪</td><td>索引行写完立刻从变更跟踪器里分离：它们只写不读，留在跟踪器里会在下次整体替换（<code>ExecuteDelete</code> 绕过跟踪器）或删内容时按旧行级联，报「预期影响 1 行实际 0 行」的并发异常。这个坑在测试里撞上了</td></tr>
+  <tr><td>HtmlSanitizer 的 <code>KeepChildNodes</code></td><td>要「去掉标签保留文本」就得开 <code>KeepChildNodes</code>，但这样 <code>&lt;script&gt;alert(1)&lt;/script&gt;</code> 会留下 <code>alert(1)</code> 文本；<code>RemoveTag</code> 不是虚方法，改在 <code>RemovingTag</code> 事件里把脚本 / 样式 / 框架 / 表单等元素的内容先清空。版本从 9.0 换到 9.2.1039：9.0.886 与它带的 AngleSharp 0.17 都有 NU1902 漏洞通告，警告即错误直接拦住了</td></tr>
+  <tr><td>CA1720</td><td><code>FieldTypes.Integer / Decimal</code> 与 <code>FieldsBuilder.Integer / Decimal</code> 名字含类型名触发 CA1720；字段类型名就叫 <code>integer / decimal</code>，按处压制而不是改名</td></tr>
+  <tr><td>JSON 转义</td><td>源生成上下文没设编码器，字段值与区块属性存库时非 ASCII 与 <code>&lt; &gt; + &amp;</code> 都是 <code>\uXXXX</code>——JSON 等价、读出来一样；测试比较 <code>GetString()</code> 而不是 <code>GetRawText()</code>。要不要换 <code>UnsafeRelaxedJsonEscaping</code> 让库里可读，等 API 输出定形时一起定</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 3 第 2 周：分类法与术语（<code>terms / content_terms</code>、<code>ITermStore</code>、<code>ContentQuery.InTerm</code>）、修订与自动保存（<code>content_revisions</code>）、旧 slug 跳转（<code>slug_history</code>）；</li>
+  <li>之后：用户 / 角色 / 能力（Identity，<code>user create</code>，<code>html:unfiltered</code> 接上能力检查）→ 评论 / 菜单 / 媒体 → 任务队列与查询缓存（含字段索引回填、10 万条基准）→ REST API v1 + OpenAPI。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-22 · 阶段 2 第 4 周：模板与 Liquid 渲染、默认主题、命令行——阶段 2「核心骨架」完成</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 2 第 4 周的计划：模板解析器（候选 + 层叠文件提供者）、Fluid 集成（视图模型、编码、head / footer 标签）、最小默认主题、命令行 install / content create / plugin enable / disable。仍是后端；没有碰任何界面。至此阶段 2 的主线打通：插件注册钩子和内容类型 → Shell 构建 → 请求经前端控制器 → 主题模板渲染，启停插件不重启。</p>
 

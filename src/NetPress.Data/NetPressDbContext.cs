@@ -4,7 +4,7 @@ using NetPress.Data.Entities;
 namespace NetPress.Data;
 
 /// <summary>
-/// 核心 <see cref="DbContext"/>：站点设置、设置、站点描述、内容；字段索引、修订、术语等表随阶段 3 加入。
+/// 核心 <see cref="DbContext"/>：站点设置、设置、站点描述、内容、字段索引；修订、术语等表随阶段 3 后几周加入。
 /// 约定：表名与列名 snake_case、时间只存 UTC、JSON 列按提供者选 <c>jsonb</c> 或 <c>TEXT</c>、
 /// 保存时自动填时间戳并递增乐观并发版本号。单站点：没有站点维度的列。
 /// </summary>
@@ -21,6 +21,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
     /// <summary>内容。</summary>
     public DbSet<ContentRecord> Contents => Set<ContentRecord>();
+
+    /// <summary>可查询字段的索引行。</summary>
+    public DbSet<ContentFieldIndexRecord> ContentFieldIndex => Set<ContentFieldIndexRecord>();
 
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
@@ -100,6 +103,29 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             content.HasIndex(static c => new { c.Type, c.Status, c.PublishedAt });
             content.HasIndex(static c => c.ParentId);
             content.HasIndex(static c => c.AuthorId);
+        });
+
+        modelBuilder.Entity<ContentFieldIndexRecord>(index =>
+        {
+            index.ToTable("content_field_index");
+            index.HasKey(static i => i.Id);
+            index.Property(static i => i.Id).ValueGeneratedOnAdd();
+            index.Property(static i => i.Type).HasMaxLength(50).IsRequired();
+            index.Property(static i => i.Field).HasMaxLength(60).IsRequired();
+            index.Property(static i => i.ValueText).HasMaxLength(500);
+            index.Property(static i => i.ValueNumber).HasPrecision(28, 8);
+            if (Database.ProviderName == ModelConventions.SqliteProvider)
+            {
+                // SQLite 没有 decimal 列：EF 存成 TEXT 后不能比较、排序；索引列改存 REAL（double），比较与排序走原生数值
+                index.Property(static i => i.ValueNumber).HasConversion<double?>();
+            }
+
+            index.HasOne<ContentRecord>().WithMany().HasForeignKey(static i => i.ContentId).OnDelete(DeleteBehavior.Cascade);
+            index.HasIndex(static i => new { i.Type, i.Field, i.ValueText });
+            index.HasIndex(static i => new { i.Type, i.Field, i.ValueNumber });
+            index.HasIndex(static i => new { i.Type, i.Field, i.ValueTime });
+            index.HasIndex(static i => new { i.Type, i.Field, i.ValueRef });
+            index.HasIndex(static i => i.ContentId);
         });
 
         modelBuilder.UseSnakeCaseNames();

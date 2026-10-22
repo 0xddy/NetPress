@@ -1,6 +1,68 @@
+using System.Globalization;
 using NetPress.Routing;
 
 namespace NetPress.Contents;
+
+/// <summary>字段过滤的比较符。</summary>
+public enum FieldOp
+{
+    /// <summary>等于。</summary>
+    Equal,
+
+    /// <summary>不等于。</summary>
+    NotEqual,
+
+    /// <summary>大于。</summary>
+    Greater,
+
+    /// <summary>大于等于。</summary>
+    GreaterOrEqual,
+
+    /// <summary>小于。</summary>
+    Less,
+
+    /// <summary>小于等于。</summary>
+    LessOrEqual,
+
+    /// <summary>文本包含。</summary>
+    Contains,
+
+    /// <summary>文本以此开头。</summary>
+    StartsWith,
+}
+
+/// <summary>一条字段过滤：对可查询字段的索引值比较。值按字段的索引类型解释：文本、数字（可给数字或可解析的字符串）、时间（<see cref="DateTimeOffset"/> 或 ISO 8601 字符串）、引用（整数）。</summary>
+/// <param name="Field">字段名。</param>
+/// <param name="Op">比较符。</param>
+/// <param name="Value">比较值。</param>
+public sealed record FieldFilter(string Field, FieldOp Op, string Value)
+{
+    /// <summary>构造。</summary>
+    /// <param name="field">字段名。</param>
+    /// <param name="op">比较符。</param>
+    /// <param name="value">比较值：字符串、数字、布尔、时间或整数。</param>
+    /// <returns>过滤。</returns>
+    public static FieldFilter Of(string field, FieldOp op, object value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(field);
+        ArgumentNullException.ThrowIfNull(value);
+        var text = value switch
+        {
+            string s => s,
+            bool b => b ? "1" : "0",
+            DateTimeOffset d => d.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+            DateTime d => new DateTimeOffset(d.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(d, DateTimeKind.Utc) : d).ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+            IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+            _ => value.ToString() ?? "",
+        };
+        return new FieldFilter(field, op, text);
+    }
+}
+
+/// <summary>按字段排序。</summary>
+/// <param name="Field">字段名。</param>
+/// <param name="Descending">是否倒序。</param>
+public sealed record FieldOrder(string Field, bool Descending);
 
 /// <summary>排序。</summary>
 public enum ContentOrder
@@ -63,6 +125,12 @@ public sealed record ContentQuery
     /// <summary>排序。</summary>
     public ContentOrder Order { get; init; } = ContentOrder.PublishedDescending;
 
+    /// <summary>字段过滤（全部满足）。</summary>
+    public IReadOnlyList<FieldFilter> FieldFilters { get; init; } = [];
+
+    /// <summary>按字段排序；给出时优先于 <see cref="Order"/>（<see cref="Order"/> 作为次序）。</summary>
+    public FieldOrder? OrderByField { get; init; }
+
     /// <summary>某些类型的内容。</summary>
     /// <param name="types">类型。</param>
     /// <returns>查询。</returns>
@@ -121,6 +189,23 @@ public sealed record ContentQuery
     /// <param name="order">排序。</param>
     /// <returns>查询。</returns>
     public ContentQuery OrderBy(ContentOrder order) => this with { Order = order };
+
+    /// <summary>按可查询字段过滤（17：<c>.WhereField("starts_at", FieldOp.GreaterOrEqual, now)</c>）。</summary>
+    /// <param name="field">字段名。</param>
+    /// <param name="op">比较符。</param>
+    /// <param name="value">比较值。</param>
+    /// <returns>查询。</returns>
+    public ContentQuery WhereField(string field, FieldOp op, object value) => this with { FieldFilters = [.. FieldFilters, FieldFilter.Of(field, op, value)] };
+
+    /// <summary>按可查询字段排序。</summary>
+    /// <param name="field">字段名。</param>
+    /// <param name="descending">是否倒序。</param>
+    /// <returns>查询。</returns>
+    public ContentQuery OrderByFieldValue(string field, bool descending = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(field);
+        return this with { OrderByField = new FieldOrder(field, descending) };
+    }
 }
 
 /// <summary>一页查询结果。</summary>

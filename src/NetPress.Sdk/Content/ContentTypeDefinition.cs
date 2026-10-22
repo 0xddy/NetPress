@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using NetPress.Contents.Fields;
 
 namespace NetPress.Contents;
 
@@ -94,6 +95,9 @@ public sealed record ContentTypeDefinition
     /// <summary>可用的分类法。</summary>
     public IReadOnlyList<string> Taxonomies { get; init; } = [];
 
+    /// <summary>字段定义，按声明顺序。</summary>
+    public IReadOnlyList<FieldDefinition> Fields { get; init; } = [];
+
     /// <summary>注册它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; init; } = "";
 
@@ -101,6 +105,22 @@ public sealed record ContentTypeDefinition
     /// <param name="feature">特性。</param>
     /// <returns>启用时为 <see langword="true"/>。</returns>
     public bool Has(ContentFeature feature) => (Supports & feature) == feature;
+
+    /// <summary>按名找字段定义。</summary>
+    /// <param name="name">字段名。</param>
+    /// <returns>定义；没有为 <see langword="null"/>。</returns>
+    public FieldDefinition? Field(string name)
+    {
+        foreach (var field in Fields)
+        {
+            if (field.Name == name)
+            {
+                return field;
+            }
+        }
+
+        return null;
+    }
 }
 
 /// <summary>流式构造 <see cref="ContentTypeDefinition"/>。</summary>
@@ -185,6 +205,27 @@ public sealed class ContentTypeBuilder
     {
         ArgumentNullException.ThrowIfNull(taxonomies);
         _definition = _definition with { Taxonomies = [.. taxonomies] };
+        return this;
+    }
+
+    /// <summary>声明字段（追加到已有字段之后；同名字段报错）。</summary>
+    /// <param name="configure">字段声明。</param>
+    /// <returns>构建器。</returns>
+    public ContentTypeBuilder Fields(Action<FieldsBuilder> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var fields = new List<FieldDefinition>(_definition.Fields);
+        configure(new FieldsBuilder(fields));
+        _definition = _definition with { Fields = fields };
+        return this;
+    }
+
+    /// <summary>去掉一个字段（修改别人的类型时用）。</summary>
+    /// <param name="name">字段名。</param>
+    /// <returns>构建器。</returns>
+    public ContentTypeBuilder RemoveField(string name)
+    {
+        _definition = _definition with { Fields = [.. _definition.Fields.Where(f => f.Name != name)] };
         return this;
     }
 }

@@ -22,6 +22,70 @@ namespace NetPress.Data.PostgreSql.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("NetPress.Data.Entities.ContentFieldIndexRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ContentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("content_id");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("field");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("type");
+
+                    b.Property<decimal?>("ValueNumber")
+                        .HasPrecision(28, 8)
+                        .HasColumnType("numeric(28,8)")
+                        .HasColumnName("value_number");
+
+                    b.Property<long?>("ValueRef")
+                        .HasColumnType("bigint")
+                        .HasColumnName("value_ref");
+
+                    b.Property<string>("ValueText")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("value_text");
+
+                    b.Property<DateTime?>("ValueTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("value_time");
+
+                    b.HasKey("Id")
+                        .HasName("pk_content_field_index");
+
+                    b.HasIndex("ContentId")
+                        .HasDatabaseName("ix_content_field_index_content_id");
+
+                    b.HasIndex("Type", "Field", "ValueNumber")
+                        .HasDatabaseName("ix_content_field_index_type_field_value_number");
+
+                    b.HasIndex("Type", "Field", "ValueRef")
+                        .HasDatabaseName("ix_content_field_index_type_field_value_ref");
+
+                    b.HasIndex("Type", "Field", "ValueText")
+                        .HasDatabaseName("ix_content_field_index_type_field_value_text");
+
+                    b.HasIndex("Type", "Field", "ValueTime")
+                        .HasDatabaseName("ix_content_field_index_type_field_value_time");
+
+                    b.ToTable("content_field_index", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.ContentRecord", b =>
                 {
                     b.Property<long>("Id")
@@ -274,6 +338,16 @@ namespace NetPress.Data.PostgreSql.Migrations
                         .HasDatabaseName("ix_sites_uid");
 
                     b.ToTable("sites", (string)null);
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.ContentFieldIndexRecord", b =>
+                {
+                    b.HasOne("NetPress.Data.Entities.ContentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ContentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_content_field_index_contents_content_id");
                 });
 #pragma warning restore 612, 618
         }

@@ -50,7 +50,7 @@
   <li><strong>表名前缀</strong>：核心和内置模块（评论、菜单、SEO……）的表由核心迁移统一管理、不加前缀；第三方插件自建表自动加插件前缀（见 <a href="15-plugins.html">15</a>）。</li>
 </ul>
 
-<p>阶段 2 第 3 周已建 <code>contents</code> 表（列同上表，<code>translation_group</code> 等多语言列随对应模块加入），<code>IContentStore</code> 的保存路径（slug、<code>Normalize</code>、<code>Saving</code> 否决、并发检查、<code>Saved / StatusChanged / Published</code>）已实现；字段索引表、修订、术语、文档存储随阶段 3 加入。</p>
+<p>阶段 2 第 3 周已建 <code>contents</code> 表（列同上表，<code>translation_group</code> 等多语言列随对应模块加入），<code>IContentStore</code> 的保存路径（slug、<code>Normalize</code>、<code>Saving</code> 否决、并发检查、<code>Saved / StatusChanged / Published</code>）已实现；阶段 3 第 1 周加上 <code>content_field_index</code> 表、字段校验与归一化、区块树与富文本清洗、按字段过滤 / 排序、状态注册表（见 <a href="../plan/32-progress.html">32</a>）；修订、术语、后台定义的类型随后几周加入。</p>
 
 <h2>定义内容类型</h2>
 <h3>代码定义</h3>
@@ -80,6 +80,21 @@ public sealed record EventFields
 var fields = content.Fields&lt;EventFields&gt;();
 var updated = content.WithFields(fields with { Venue = "二楼报告厅" });</code></pre>
 <p>源生成器根据记录类型生成字段定义和 JSON 序列化上下文，不走反射。</p>
+<p>流式 API 现在的样子（阶段 3 第 1 周）：</p>
+<pre data-title="用流式 API 声明字段"><code class="cs">shell.ContentTypes.Add("event", t =&gt; t
+    .Label("活动")
+    .Public("/events/{slug}", archive: "events")
+    .Fields(f =&gt; f
+        .DateTime("starts_at", "开始时间", required: true, indexed: true)
+        .Text("venue", "地点", indexed: true, maxLength: 200)
+        .Integer("capacity", "名额", indexed: true, min: 0, max: 100_000)
+        .Select("kind", "形式", ["talk", "workshop"], indexed: true)
+        .Relation("speakers", "讲者", targetType: "speaker", indexed: true, multiple: true)
+        .RichText("notes", "备注")));
+
+// 插件也可以加字段类型：实现 IFieldType（归一化 + 索引值提取），在 Configure 里 shell.FieldTypes.Add(...)
+// 和状态：shell.ContentStatuses.Add(new ContentStatusDefinition("legal-review", "法务审核中", IsPublic: false));</code></pre>
+<p>保存时按定义校验与归一化：未声明的字段拒绝、必填的不能缺、缺省的补默认值、每个值交给字段类型（字符串数字变数字、时间变带偏移的往返格式、颜色小写……）、富文本字段按块级白名单清洗；不通过按 <code>ContentSaveResult.Rejected</code> 返回全部问题，与 <code>Saving</code> 否决走同一条路。</p>
 
 <h3>后台定义</h3>
 <p>站长在后台“内容类型”页面里新建类型、拖拽字段（相当于 ACF / Pods 的能力做进核心）。定义存在 <code>content_type_definitions</code> 表，Shell 构建时读入注册表，与代码定义一视同仁；同名时代码定义优先，后台显示为“由插件定义，只读”。后台定义的类型修改后触发一次 Shell 重建——没有程序集变化，重建只是重新组装注册表，通常几百毫秒；注册表仍然遵守“构建期写入、冻结后只读”。</p>
@@ -88,7 +103,7 @@ var updated = content.WithFields(fields with { Venue = "二楼报告厅" });</co
 <div class="tbl-wrap"><table>
   <tr><th>字段类型</th><th>JSON 形状</th><th>后台编辑器</th><th>可索引</th></tr>
   <tr><td>文本 / 多行文本</td><td>string</td><td>输入框 / 文本域</td><td>是（text）</td></tr>
-  <tr><td>富文本</td><td>区块树</td><td>嵌入式区块编辑器</td><td>否</td></tr>
+  <tr><td>富文本</td><td>受限 HTML 字符串（块级白名单；嵌入式区块编辑器落地后可换成区块树）</td><td>富文本编辑器</td><td>否</td></tr>
   <tr><td>整数 / 小数</td><td>number</td><td>数字框</td><td>是（number）</td></tr>
   <tr><td>布尔</td><td>bool</td><td>开关</td><td>是</td></tr>
   <tr><td>日期 / 日期时间</td><td>ISO 8601 字符串</td><td>日期选择器</td><td>是（time）</td></tr>
@@ -123,14 +138,15 @@ CREATE INDEX ix_cfi_ref    ON content_field_index (type, field, value_ref);</cod
 </ul>
 
 <h2>查询</h2>
-<pre data-title="ContentQuery"><code class="cs">var query = ContentQuery.For("event")
-    .Status(ContentStatus.Published)
+<pre data-title="ContentQuery"><code class="cs">var query = new ContentQuery { Types = ["event"] }
+    .WithStatus(ContentStatus.Published)
     .WhereField("starts_at", FieldOp.GreaterOrEqual, clock.GetUtcNow())
-    .InTerm("event-category", "meetup")
-    .OrderByField("starts_at")
-    .Page(1, size: 10);
+    .InTerm("event-category", "meetup")        // 随分类法加入
+    .OrderByFieldValue("starts_at")
+    .Paged(1, size: 10);
 
-var page = await contents.QueryAsync(query, ct);   // 列表投影：不加载 body，按需懒加载</code></pre>
+var page = await contents.QueryAsync(query, ct);   // 列表投影：不加载 body，按需懒加载（投影随查询缓存一起做）</code></pre>
+<p>字段过滤与排序只对指定了类型的查询有意义：在这些类型里找到声明了该字段且可索引的定义，按它的索引类型翻译成索引表的 <code>EXISTS</code> 子查询；找不到就抛 <code>ContentException</code>，不会悄悄返回空结果。多值字段（多选、多关联）的「等于」是「有一个值等于」，「不等于」是「没有值等于」；按字段排序取该字段索引值里最小的一个做键。</p>
 <p>插件改查询有两层，对应 WordPress 的 <code>pre_get_posts</code> 和 <code>posts_where</code>，但都是类型安全的：</p>
 <pre data-title="两层查询钩子"><code class="cs">// 改意图：主查询是搜索时排除活动类型（QueryBuildArgs 带路由、IsMain、IsSearch、当前用户）
 hooks.Filter(QueryHooks.Building, (q, e) =&gt; e.IsMain &amp;&amp; e.IsSearch ? q.ExcludeTypes("event") : q, id: "search-no-events");
@@ -153,7 +169,7 @@ hooks.Filter(QueryHooks.Expression, (source, e) =&gt;
   <tr><td><code>private</code></td><td>仅有权限者可见</td></tr>
   <tr><td><code>trashed</code></td><td>回收站，定期清理</td></tr>
 </table></div>
-<p>状态也是注册表：插件可加状态（如“法务审核中”）并声明允许的迁移和所需能力。任何迁移都触发 <code>Content.StatusChanged.For(type)</code>，进入 <code>published</code> 另外触发 <code>Content.Published</code>。</p>
+<p>状态也是注册表（<code>IContentStatusRegistry</code>，阶段 3 第 1 周）：插件可加状态（如“法务审核中”）并声明是否公开和所需能力；允许的迁移随工作流加入。任何迁移都触发 <code>Content.StatusChanged.For(type)</code>，进入 <code>published</code> 另外触发 <code>Content.Published</code>。</p>
 
 <h2>修订</h2>
 <ul>

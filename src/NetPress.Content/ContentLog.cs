@@ -13,4 +13,7 @@ internal static partial class ContentLog
 
     [LoggerMessage(EventId = 310, Level = LogLevel.Debug, Message = "内容 {Id}（{Type}/{Slug}）已保存，状态 {Status}")]
     public static partial void Saved(ILogger logger, long id, string type, string slug, string status);
+
+    [LoggerMessage(EventId = 311, Level = LogLevel.Debug, Message = "{Type} 的字段校验不通过（{Count} 个问题），保存被拒绝")]
+    public static partial void FieldsRejected(ILogger logger, string type, int count);
 }

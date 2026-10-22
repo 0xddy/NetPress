@@ -1,4 +1,5 @@
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 using NetPress.Hooks;
 
 namespace NetPress.Kernel.Shells;
@@ -11,6 +12,10 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
     public IHookRegistrar Hooks => hooks;
 
     public IContentTypeRegistry ContentTypes => registries.Get<IContentTypeRegistry>(plugin);
+
+    public IFieldTypeRegistry FieldTypes => registries.Get<IFieldTypeRegistry>(plugin);
+
+    public IContentStatusRegistry ContentStatuses => registries.Get<IContentStatusRegistry>(plugin);
 
     public void AddRegistry<TRegistry>(TRegistry registry)
         where TRegistry : class, IRegistry

@@ -21,7 +21,7 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 2 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 3 个迁移", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
         Assert.Contains("站点描述版本 1：主题 aurora，插件 netpress.comments", install.Output, StringComparison.Ordinal);
 
@@ -44,6 +44,13 @@ public sealed class CliTests : IDisposable
         var badType = await RunAsync("content", "create", "--type", "nope", "--title", "x");
         Assert.Equal(1, badType.ExitCode);
         Assert.Contains("内容类型 nope 没有注册", badType.Error, StringComparison.Ordinal);
+
+        var badField = await RunAsync("content", "create", "--title", "带字段", "--field", "nope=1", "--field", "x");
+        Assert.Equal(1, badField.ExitCode);
+        Assert.Contains("--field 要写成 name=value：x", badField.Error, StringComparison.Ordinal);
+        var unknownField = await RunAsync("content", "create", "--title", "带字段", "--field", "nope=1");
+        Assert.Equal(1, unknownField.ExitCode);
+        Assert.Contains("保存被拒绝：内容类型 post 没有声明字段「nope」", unknownField.Error, StringComparison.Ordinal);
 
         var list = await RunAsync("plugin", "list");
         Assert.Equal(0, list.ExitCode);

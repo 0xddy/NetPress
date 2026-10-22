@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetPress.Contents.Fields;
 using NetPress.Kernel.Shells;
 
 namespace NetPress.Contents;
@@ -7,7 +8,10 @@ namespace NetPress.Contents;
 /// <summary>注册内容子系统。</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>注册内容类型注册表（每个 Shell 一份）与内容存储（请求作用域）；字段、分类法、修订、查询缓存随阶段 3 补全。</summary>
+    /// <summary>
+    /// 注册内容类型、字段类型、内容状态三个注册表（每个 Shell 一份，核心条目先进）、字段校验器与内容存储（请求作用域）；
+    /// 分类法、修订、查询缓存随阶段 3 后几周补全。
+    /// </summary>
     /// <param name="services">服务集合。</param>
     /// <returns>同一个服务集合。</returns>
     public static IServiceCollection AddNetPressContent(this IServiceCollection services)
@@ -17,6 +21,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, _) =>
         {
             shell.AddSingleton<ISlugGenerator, DefaultSlugGenerator>();
+            shell.AddSingleton<FieldValidator>();
             shell.AddScoped<IContentStore, ContentStore>();
         }));
         return services;
@@ -24,7 +29,25 @@ public static class ServiceCollectionExtensions
 
     private sealed class ContentRegistryContributor(ILoggerFactory loggerFactory) : IShellRegistryContributor
     {
-        public void AddRegistries(RegistrySet registries, ShellBuildContext context) =>
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
             registries.Add(typeof(IContentTypeRegistry), new ContentTypeRegistry(loggerFactory.CreateLogger<ContentTypeRegistry>()), RegistrySet.CorePluginId);
+
+            var fieldTypes = new FieldTypeRegistry();
+            foreach (var fieldType in CoreFieldTypes.Create())
+            {
+                fieldTypes.Add(fieldType);
+            }
+
+            registries.Add(typeof(IFieldTypeRegistry), fieldTypes, RegistrySet.CorePluginId);
+
+            var statuses = new ContentStatusRegistry();
+            foreach (var status in ContentStatusRegistry.CoreStatuses())
+            {
+                statuses.Add(status with { PluginId = RegistrySet.CorePluginId });
+            }
+
+            registries.Add(typeof(IContentStatusRegistry), statuses, RegistrySet.CorePluginId);
+        }
     }
 }

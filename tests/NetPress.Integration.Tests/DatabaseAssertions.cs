@@ -113,7 +113,7 @@ internal static class DatabaseAssertions
 
                 Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-                Assert.Equal(["contents", "settings", "shell_descriptors", "sites"], db.Model.GetEntityTypes().Select(static e => e.GetTableName()).Order(StringComparer.Ordinal));
+                Assert.Equal(["content_field_index", "contents", "settings", "shell_descriptors", "sites"], db.Model.GetEntityTypes().Select(static e => e.GetTableName()).Order(StringComparer.Ordinal));
                 Assert.Equal("primary_url", db.Model.FindEntityType(typeof(SiteRecord))!.FindProperty(nameof(SiteRecord.PrimaryUrl))!.GetColumnName());
 
                 var site = new SiteRecord
