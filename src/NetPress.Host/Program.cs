@@ -9,7 +9,17 @@ using NetPress.Host;
 using NetPress.Identity;
 using NetPress.Jobs;
 using NetPress.Kernel;
+using NetPress.Kernel.Hooks;
+using NetPress.Kernel.Shells;
 using NetPress.Media;
+using NetPress.Modules.Comments;
+using NetPress.Modules.Feeds;
+using NetPress.Modules.Menus;
+using NetPress.Modules.Posts;
+using NetPress.Modules.Search;
+using NetPress.Modules.Seo;
+using NetPress.Modules.Sitemaps;
+using NetPress.Modules.Webhooks;
 using NetPress.Routing;
 using NetPress.Theming;
 
@@ -28,7 +38,21 @@ var connectionString = builder.Configuration.GetConnectionString("netpress")
     ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
 
 builder.Services
-    .AddNetPressKernel()
+    .AddNetPressKernel(builder.Configuration, kernel => kernel
+        // 编译期引用的内置模块：清单嵌在程序集里，与第三方插件走同一套入口
+        .AddBuiltInPlugins(
+            typeof(PostsPlugin).Assembly,
+            typeof(CommentsPlugin).Assembly,
+            typeof(MenusPlugin).Assembly,
+            typeof(SeoPlugin).Assembly,
+            typeof(FeedsPlugin).Assembly,
+            typeof(SitemapsPlugin).Assembly,
+            typeof(SearchPlugin).Assembly,
+            typeof(WebhooksPlugin).Assembly)
+        // 开发环境里处理器的异常直接抛出，生产环境隔离并计熔断
+        .ConfigureShell(shell => shell.Hooks.ExceptionPolicy = builder.Environment.IsDevelopment() ? HookExceptionPolicy.Throw : HookExceptionPolicy.Isolate)
+        // 开发目录插件的影子副本放在数据目录下
+        .ConfigurePlugins(plugins => plugins.ShadowCopyDirectory ??= Path.Combine(dataDirectory, "shadow")))
     .AddNetPressData(database, connectionString)
     .AddNetPressContent()
     .AddNetPressRouting()
@@ -44,9 +68,11 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+// 宿主端点：健康检查与占位首页；其余请求由 Shell 中间件交给当前 Shell 的管线
 app.MapHealthChecks("/health");
-app.MapGet("/", (IDatabaseProvider provider) =>
-    Results.Content(HelloPage.Render(provider.Name, dataDirectory), "text/html; charset=utf-8"));
+app.MapGet("/", (IDatabaseProvider provider, ShellHost shellHost) =>
+    Results.Content(HelloPage.Render(provider.Name, dataDirectory, shellHost), "text/html; charset=utf-8"));
+app.UseNetPressShell();
 
 app.Run();
 

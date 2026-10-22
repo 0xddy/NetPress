@@ -5,7 +5,7 @@ namespace NetPress.Architecture.Tests;
 
 /// <summary>
 /// 依赖规则（docs/design/12-foundation.html「依赖规则」）：
-/// Sdk 只引用框架；Kernel / Data 只引用 Sdk；子系统之间只通过 Sdk 交流；插件与内置模块只引用 Sdk。
+/// Sdk 只引用框架；Kernel 只引用 Sdk；Data 引用 Sdk 与 Kernel（实现内核定义的持久化接口）；子系统之间只通过 Sdk 交流；插件与内置模块只引用 Sdk。
 /// </summary>
 public sealed class DependencyDirectionTests
 {
@@ -32,9 +32,9 @@ public sealed class DependencyDirectionTests
     }
 
     [Fact]
-    public void 数据层只引用SDK()
+    public void 数据层只引用SDK与内核()
     {
-        AssertReferencesWithin("NetPress.Data", Catalog.SdkAssemblies);
+        AssertReferencesWithin("NetPress.Data", [.. Catalog.SdkAssemblies, "NetPress.Kernel"]);
         AssertReferencesWithin("NetPress.Data.PostgreSql", [.. Catalog.SdkAssemblies, "NetPress.Data"]);
         AssertReferencesWithin("NetPress.Data.Sqlite", [.. Catalog.SdkAssemblies, "NetPress.Data"]);
     }

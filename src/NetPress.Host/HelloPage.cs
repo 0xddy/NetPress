@@ -1,21 +1,24 @@
+using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using NetPress.Kernel.Shells;
 
 namespace NetPress.Host;
 
-/// <summary>阶段 1 的占位首页：证明宿主能启动、能回应。阶段 2 由前端控制器与默认主题取代。</summary>
+/// <summary>阶段 1 的占位首页：证明宿主能启动、能回应；阶段 2 起顺带显示当前 Shell。由前端控制器与默认主题取代。</summary>
 internal static class HelloPage
 {
     private static readonly string Version =
         typeof(HelloPage).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
-    public static string Render(string databaseProvider, string dataDirectory)
+    public static string Render(string databaseProvider, string dataDirectory, ShellHost shellHost)
     {
         var version = WebUtility.HtmlEncode(Version);
         var runtime = WebUtility.HtmlEncode(RuntimeInformation.FrameworkDescription);
         var database = WebUtility.HtmlEncode(databaseProvider);
         var data = WebUtility.HtmlEncode(dataDirectory);
+        var shell = WebUtility.HtmlEncode(DescribeShell(shellHost));
 
         return $$"""
             <!doctype html>
@@ -46,11 +49,25 @@ internal static class HelloPage
                 <dt>运行时</dt><dd>{{runtime}}</dd>
                 <dt>数据库</dt><dd>{{database}}</dd>
                 <dt>数据目录</dt><dd>{{data}}</dd>
+                <dt>Shell</dt><dd>{{shell}}</dd>
                 <dt>健康检查</dt><dd><a href="/health">/health</a></dd>
               </dl>
             </main>
             </body>
             </html>
             """;
+    }
+
+    private static string DescribeShell(ShellHost shellHost)
+    {
+        if (!shellHost.IsReady)
+        {
+            return "尚未就绪";
+        }
+
+        var shell = shellHost.Current;
+        var plugins = string.Join(", ", shell.Plugins.Select(static p => p.Context.Id));
+        var mode = shell.IsSafeMode ? "，安全模式" : "";
+        return string.Create(CultureInfo.InvariantCulture, $"版本 {shell.Descriptor.Version}{mode}，构建 {shell.Report.Total.TotalMilliseconds:F1} ms，插件：{plugins}");
     }
 }

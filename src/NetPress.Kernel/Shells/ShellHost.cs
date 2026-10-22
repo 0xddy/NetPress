@@ -1,0 +1,330 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NetPress.Kernel.Plugins;
+using NetPress.Shells;
+
+namespace NetPress.Kernel.Shells;
+
+/// <summary>一次重建的结果。不暴露旧 Shell：任何拿着旧 Shell 引用的地方都会让它回收不掉。</summary>
+public sealed record ShellReloadResult
+{
+    private ShellReloadResult()
+    {
+    }
+
+    /// <summary>是否成功切换。</summary>
+    public bool Succeeded => Error is null;
+
+    /// <summary>新 Shell；失败时为 <see langword="null"/>。</summary>
+    public ShellContext? Shell { get; private init; }
+
+    /// <summary>构建失败的原因；成功时为 <see langword="null"/>。</summary>
+    public ShellBuildException? Error { get; private init; }
+
+    /// <summary>构建耗时（切换耗时实际上就是它）。</summary>
+    public TimeSpan Build { get; private init; }
+
+    /// <summary>交换耗时。</summary>
+    public TimeSpan Exchange { get; private init; }
+
+    /// <summary>旧 Shell 的下线任务；首次构建或失败时为 <see langword="null"/>。</summary>
+    public Task<ShellRetireReport>? Retirement { get; private init; }
+
+    internal static ShellReloadResult Success(ShellContext shell, TimeSpan build, TimeSpan exchange, Task<ShellRetireReport>? retirement) =>
+        new() { Shell = shell, Build = build, Exchange = exchange, Retirement = retirement };
+
+    internal static ShellReloadResult Failed(ShellBuildException error, TimeSpan build) =>
+        new() { Error = error, Build = build };
+}
+
+/// <summary>安全模式的情况：原本的描述与构建失败的原因。</summary>
+/// <param name="Requested">启动时想用的描述。</param>
+/// <param name="Error">它为什么构建失败。</param>
+public sealed record SafeModeInfo(ShellDescriptor Requested, ShellBuildException Error);
+
+/// <summary>Shell 切换事件的参数。</summary>
+/// <param name="Shell">新的当前 Shell。</param>
+public sealed class ShellChangedEventArgs(ShellContext Shell) : EventArgs
+{
+    /// <summary>新的当前 Shell。</summary>
+    public ShellContext Shell { get; } = Shell;
+}
+
+/// <summary>Shell 管理器的诊断快照。</summary>
+/// <param name="Version">当前描述版本。</param>
+/// <param name="IsSafeMode">是否安全模式。</param>
+/// <param name="Report">当前 Shell 的构建报告。</param>
+/// <param name="RetiredAlive">已下线但尚未被回收的旧 Shell 数。</param>
+/// <param name="Loader">插件加载器的诊断。</param>
+public sealed record ShellHostDiagnostics(long Version, bool IsSafeMode, ShellBuildReport Report, int RetiredAlive, PluginLoaderDiagnostics Loader);
+
+/// <summary>
+/// 宿主级 Shell 管理器：持有当前 Shell，串行化重建，原子切换，旧 Shell 后台回收。
+/// 构建失败时旧 Shell 继续服务；启动时失败则退回安全模式（仅内置模块 + 默认主题）。
+/// </summary>
+public sealed class ShellHost : IAsyncDisposable
+{
+    private readonly IShellContextBuilder _builder;
+    private readonly IPluginCatalog _catalog;
+    private readonly PluginLoader _loader;
+    private readonly IOptions<ShellOptions> _options;
+    private readonly ILogger<ShellHost> _logger;
+    private readonly TimeProvider _time;
+    private readonly SemaphoreSlim _reload = new(1, 1);
+    private readonly List<WeakReference> _retired = [];
+    private ShellContext? _current;
+    private int _disposed;
+
+    /// <summary>创建管理器。</summary>
+    /// <param name="builder">Shell 构建器。</param>
+    /// <param name="catalog">插件目录。</param>
+    /// <param name="loader">插件加载器。</param>
+    /// <param name="options">选项。</param>
+    /// <param name="logger">日志。</param>
+    /// <param name="timeProvider">时钟。</param>
+    public ShellHost(IShellContextBuilder builder, IPluginCatalog catalog, PluginLoader loader, IOptions<ShellOptions> options, ILogger<ShellHost> logger, TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(loader);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        _builder = builder;
+        _catalog = catalog;
+        _loader = loader;
+        _options = options;
+        _logger = logger;
+        _time = timeProvider;
+    }
+
+    /// <summary>当前 Shell 被替换后触发。</summary>
+    public event EventHandler<ShellChangedEventArgs>? Changed;
+
+    /// <summary>是否已有当前 Shell。</summary>
+    public bool IsReady => Volatile.Read(ref _current) is not null;
+
+    /// <summary>当前 Shell。</summary>
+    /// <exception cref="ShellNotReadyException">尚未就绪。</exception>
+    public ShellContext Current => Volatile.Read(ref _current) ?? throw new ShellNotReadyException();
+
+    /// <summary>安全模式的情况；正常时为 <see langword="null"/>。</summary>
+    public SafeModeInfo? SafeMode { get; private set; }
+
+    /// <summary>取当前 Shell 并进入（请求计数 +1）；撞上正在下线的 Shell 就重取。调用方用完必须 <see cref="ShellContext.Exit"/>。</summary>
+    /// <returns>已进入的 Shell。</returns>
+    /// <exception cref="ShellNotReadyException">尚未就绪。</exception>
+    public ShellContext Enter()
+    {
+        while (true)
+        {
+            var shell = Current;
+            if (shell.TryEnter())
+            {
+                return shell;
+            }
+        }
+    }
+
+    /// <summary>默认描述：目录里的全部内置模块 + 默认主题。没有站点描述（尚未安装）和安全模式时用。</summary>
+    /// <param name="version">描述版本号。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>描述。</returns>
+    public async Task<ShellDescriptor> CreateDefaultDescriptorAsync(long version = 0, CancellationToken cancellationToken = default)
+    {
+        await _catalog.RefreshAsync(cancellationToken);
+        return new ShellDescriptor
+        {
+            Version = version,
+            Plugins = [.. _catalog.Plugins.Where(static p => p.IsBuiltIn).GroupBy(static p => p.Id, StringComparer.Ordinal).Select(static g => new PluginRef(g.Key, g.First().Version)).OrderBy(static r => r.Id, StringComparer.Ordinal)],
+            Theme = _options.Value.DefaultTheme,
+        };
+    }
+
+    /// <summary>
+    /// 启动：用给定描述构建；失败则记录原因并用安全模式描述再试；仍失败就抛出，进程不能启动。
+    /// </summary>
+    /// <param name="descriptor">站点描述。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>最终生效的重建结果。</returns>
+    /// <exception cref="ShellNotReadyException">安全模式也构建失败。</exception>
+    public async Task<ShellReloadResult> BootAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(descriptor);
+        var result = await ReloadCoreAsync(descriptor, null, cancellationToken);
+        if (result.Succeeded)
+        {
+            return result;
+        }
+
+        var safe = await CreateDefaultDescriptorAsync(descriptor.Version, cancellationToken);
+        ShellLog.EnteringSafeMode(_logger, result.Error!.Step, result.Error.PluginId ?? "-", result.Error.Message);
+        var fallback = await ReloadCoreAsync(safe, new SafeModeInfo(descriptor, result.Error), cancellationToken);
+        return fallback.Succeeded ? fallback : throw new ShellNotReadyException($"安全模式也无法构建 Shell：{fallback.Error!.Message}", fallback.Error);
+    }
+
+    /// <summary>用新描述重建并切换。构建失败时旧 Shell 继续服务，错误带着插件 ID 返回。</summary>
+    /// <param name="next">新描述。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    public Task<ShellReloadResult> ReloadAsync(ShellDescriptor next, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        return ReloadCoreAsync(next, null, cancellationToken);
+    }
+
+    /// <summary>停机：当前 Shell 下线并释放。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>完成任务。</returns>
+    public async Task ShutdownAsync(CancellationToken cancellationToken = default)
+    {
+        await _reload.WaitAsync(cancellationToken);
+        try
+        {
+            var old = Interlocked.Exchange(ref _current, null);
+            if (old is not null)
+            {
+                await RetireAsync(old);
+            }
+        }
+        finally
+        {
+            _reload.Release();
+        }
+    }
+
+    /// <summary>诊断快照。</summary>
+    /// <returns>快照。</returns>
+    /// <exception cref="ShellNotReadyException">尚未就绪。</exception>
+    public ShellHostDiagnostics Diagnostics()
+    {
+        var current = Current;
+        int alive;
+        lock (_retired)
+        {
+            _retired.RemoveAll(static w => !w.IsAlive);
+            alive = _retired.Count;
+        }
+
+        return new ShellHostDiagnostics(current.Descriptor.Version, current.IsSafeMode, current.Report, alive, _loader.Diagnostics());
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        await ShutdownAsync();
+        _reload.Dispose();
+    }
+
+    private async Task<ShellReloadResult> ReloadCoreAsync(ShellDescriptor next, SafeModeInfo? safeMode, CancellationToken cancellationToken)
+    {
+        await _reload.WaitAsync(cancellationToken);
+        try
+        {
+            var started = Stopwatch.GetTimestamp();
+            ShellContext candidate;
+            try
+            {
+                candidate = await _builder.BuildAsync(next, cancellationToken);
+            }
+            catch (ShellBuildException ex)
+            {
+                ShellLog.BuildFailed(_logger, next.Version, ex.Step, ex.PluginId ?? "-", ex.Message, ex);
+                return ShellReloadResult.Failed(ex, Stopwatch.GetElapsedTime(started));
+            }
+
+            candidate.IsSafeMode = safeMode is not null;
+            var build = Stopwatch.GetElapsedTime(started);
+            var old = Interlocked.Exchange(ref _current, candidate);
+            var exchange = Stopwatch.GetElapsedTime(started) - build;
+            SafeMode = safeMode;
+
+            var options = _options.Value;
+            await candidate.ActivateAsync(options.StartTimeout, _time, cancellationToken);
+            await RunLifecycleAsync(old, candidate, cancellationToken);
+
+            Task<ShellRetireReport>? retirement = null;
+            if (old is not null)
+            {
+                lock (_retired)
+                {
+                    _retired.Add(new WeakReference(old));
+                }
+
+                retirement = RetireAsync(old);
+            }
+
+            ShellLog.Switched(_logger, candidate.Descriptor.Version, candidate.Plugins.Count, build.TotalMilliseconds, candidate.IsSafeMode);
+            Changed?.Invoke(this, new ShellChangedEventArgs(candidate));
+            return ShellReloadResult.Success(candidate, build, exchange, retirement);
+        }
+        finally
+        {
+            _reload.Release();
+        }
+    }
+
+    /// <summary>新启用的插件收到 <see cref="Plugin.OnActivatedAsync"/>，被停用的收到 <see cref="Plugin.OnDeactivatingAsync"/>（在旧 Shell 的作用域里）。回调失败只记日志。</summary>
+    private async Task RunLifecycleAsync(ShellContext? old, ShellContext current, CancellationToken cancellationToken)
+    {
+        if (old is null)
+        {
+            return;
+        }
+
+        var before = old.Plugins.Select(static p => p.Context.Id).ToHashSet(StringComparer.Ordinal);
+        var after = current.Plugins.Select(static p => p.Context.Id).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var plugin in current.Plugins.Where(p => !before.Contains(p.Context.Id)))
+        {
+            await using var scope = current.CreateScope();
+            try
+            {
+                await plugin.Instance.OnActivatedAsync(new PluginLifecycleContext { Plugin = plugin.Context, Services = scope.ServiceProvider, CancellationToken = cancellationToken });
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                ShellLog.LifecycleCallbackFailed(_logger, "OnActivatedAsync", plugin.Context.Id, ex);
+            }
+        }
+
+        foreach (var plugin in old.Plugins.Where(p => !after.Contains(p.Context.Id)))
+        {
+            await using var scope = old.CreateScope();
+            try
+            {
+                await plugin.Instance.OnDeactivatingAsync(new PluginLifecycleContext { Plugin = plugin.Context, Services = scope.ServiceProvider, CancellationToken = cancellationToken });
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                ShellLog.LifecycleCallbackFailed(_logger, "OnDeactivatingAsync", plugin.Context.Id, ex);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 启动旧 Shell 的下线流程，返回一个与它脱钩的任务：异步方法的状态机持有 <c>this</c>（旧 Shell）和全部提升的局部变量，
+    /// 直接把那个任务交出去，拿着它的人就拿着旧 Shell，回收不掉；用 TaskCompletionSource 只传出结果。
+    /// </summary>
+    private Task<ShellRetireReport> RetireAsync(ShellContext old)
+    {
+        var options = _options.Value;
+        var detached = new TaskCompletionSource<ShellRetireReport>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = old.RetireAsync(options.StopTimeout, options.DrainTimeout, _time).ContinueWith(
+            static (task, state) =>
+            {
+                ((TaskCompletionSource<ShellRetireReport>)state!).SetFromTask(task);
+            },
+            detached,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        return detached.Task;
+    }
+}

@@ -30,11 +30,18 @@
     public required HookTable Hooks { get; init; }              // 冻结后的钩子表
     public required RegistrySet Registries { get; init; }       // 冻结后的各注册表
     public required RequestDelegate Pipeline { get; init; }     // 本 Shell 自己构建的请求管线
-    public required ThemeRuntime Theme { get; init; }
+    public required IReadOnlyList&lt;ShellPlugin&gt; Plugins { get; init; }  // 按加载顺序：身份、加载结果、入口实例
+    public required ShellBuildReport Report { get; init; }         // 各步耗时、插件顺序、服务替换、告警
+    public bool IsSafeMode { get; }
+    // 主题运行时（ThemeRuntime）第 4 周加入
 
-    // 进行中的请求计数：切换后旧 Shell 等它归零再释放
-    internal int ActiveRequests;
+    // 进行中的请求计数与「已下线」标记放在同一个 long 里（高位标记 + 低位计数）：
+    // TryEnter 一次 Interlocked.Increment 后查标记位，撞上下线中的 Shell 就回退重取（阶段 0 原型 S2 的结论）
+    private long _state;
+    public bool TryEnter();
+    public void Exit();
 }</code></pre>
+<p>实现（阶段 2 第 2 周）与上面流程图的两处差别：<strong>容器在第 8 步「冻结」时才真正构建</strong>——第 4 步只收集服务描述，这样冻结后的钩子表和插件开放的注册表都能作为普通服务注册进容器、运行期直接注入；<strong><code>Shell.PluginsConfigured</code> 与 <code>Shell.Ready</code> 都在冻结之后依次触发</strong>——钩子表冻结前无法调度，而 NetPress 没有 <code>init</code>，钩子里本来就不能再注册，先后对功能没有影响。</p>
 
 <h2>Shell 构建流程</h2>
 <p>相当于 WordPress 的 <code>wp-settings.php</code>，但只在<strong>启动时</strong>和<strong>插件 / 主题变更时</strong>执行，不是每个请求。右侧是本阶段结束时触发的生命周期钩子。</p>
@@ -80,8 +87,8 @@
             var old = Interlocked.Exchange(ref _current, candidate);
             await candidate.Hooks.DoAsync(ShellHooks.Activated, new(candidate.Descriptor), ct);
             if (old is not null)
-                _ = old.RetireAsync();          // 停后台服务 → 等进行中的请求归零 → 释放容器 → 尝试卸载可回收的加载上下文
-            return ShellReloadResult.Succeeded(candidate);
+                _ = old.RetireAsync();          // Retiring 钩子 → 停后台服务 → 标记下线、等在途请求归零（有超时）→ 释放容器 → 释放插件（最后一个引用释放后卸载上下文）
+            return ShellReloadResult.Succeeded(candidate);   // 结果只带新 Shell、各步计时和一个与旧 Shell 脱钩的下线任务
         }
         finally
         {
@@ -92,7 +99,9 @@
 <ul>
   <li><strong>构建失败</strong>：旧 Shell 照常服务，后台显示是哪个插件、哪一步失败。WordPress 在这种情况下会白屏，NetPress 不会。</li>
   <li><strong>启动时构建失败</strong>（没有旧 Shell 可退）：自动用“仅内置模块 + 默认主题”构建<strong>安全模式</strong> Shell，管理员登录后台能看到原因并停用问题插件。</li>
-  <li><strong>多实例</strong>：ShellDescriptor 带递增版本号。某个节点变更后写库并发通知（数据库轮询或 Redis 发布订阅），其他节点各自重建。</li>
+  <li><strong>多实例</strong>：ShellDescriptor 带递增版本号。某个节点变更后写库并发通知（数据库轮询或 Redis 发布订阅），其他节点各自重建。阶段 2 实现了轮询：<code>IShellDescriptorStore</code> 是内核定义、数据层实现的持久化端口（保存时版本号必须恰好 +1，否则是并发冲突），<code>ShellDescriptorWatcher</code> 按 <code>Shell:DescriptorPollInterval</code>（默认 5 s）比较版本号，变大就读取并重建——命令行的 <code>plugin enable / disable</code> 就靠它让运行中的宿主跟上。</li>
+  <li><strong>启动引导</strong>：<code>ShellBootstrapper</code>（注册在 Kestrel 之前的 <code>IHostedService</code>）读站点描述；读不到或还没有（尚未安装，连迁移历史表都没有）就用默认描述「全部内置模块 + 默认主题」启动，所以 <code>netpress install</code> 之前宿主也能起来。停机时让当前 Shell 下线。</li>
+  <li><strong>旧 Shell 的引用</strong>：下线任务是一个 <code>async</code> 方法，它的状态机持有 <code>this</code>（旧 Shell）和全部提升的局部变量；把那个 <code>Task</code> 直接交出去，拿着它的人就拿着旧 Shell。<code>ShellReloadResult.Retirement</code> 因此是用 <code>TaskCompletionSource</code> 脱钩的任务，只传出 <code>ShellRetireReport</code>。诊断页列「未回收的旧 Shell」只能用 <code>WeakReference</code>（非泛型：<code>WeakReference&lt;T&gt;.TryGetTarget</code> 会把目标取到临时变量里，判断本身就能钉住它）。</li>
   <li><strong>哪些变化需要重建</strong>：启停插件、升级插件、切换带程序集的主题。<strong>不需要重建</strong>的：改设置、改内容、切换纯模板主题、改模板文件（只刷新模板缓存）。</li>
 </ul>
 

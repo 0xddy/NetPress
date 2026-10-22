@@ -1,16 +1,279 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using NetPress.Kernel;
+using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
+using NetPress.Shells;
 
 namespace NetPress.Testing;
 
 /// <summary>
-/// 内存站点夹具。阶段 2 随 Shell 构建器补全 <c>CreateSiteAsync(plugins: [...])</c>；
-/// 现在只提供可控时钟，供早期测试统一使用。
+/// 内存站点夹具：一行代码起一个带指定插件的站点（宿主容器 + Shell 管理器 + 内存站点描述存储），
+/// 不碰数据库、不开 Kestrel。插件以类型给出，可以是测试程序集里的类。
 /// </summary>
 public sealed class ShellFixture : IAsyncDisposable
 {
     /// <summary>可控时钟，初始为 2026-01-01T00:00:00Z。</summary>
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
+    /// <summary>起一个站点：给出的插件全部可用并全部启用。</summary>
+    /// <param name="plugins">插件入口类（可带显式清单与来源）。</param>
+    /// <param name="configure">调整内核：Shell 选项、管线、核心服务。</param>
+    /// <param name="hostServices">往宿主容器里加服务（日志提供者、要转发的单例）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>站点。</returns>
+    public async Task<TestSite> CreateSiteAsync(
+        IReadOnlyList<TypePluginSource.Entry>? plugins = null,
+        Action<KernelBuilder>? configure = null,
+        Action<IServiceCollection>? hostServices = null,
+        CancellationToken cancellationToken = default)
+    {
+        var entries = new List<TypePluginSource.Entry>(plugins ?? []);
+        var source = new TypePluginSource(entries);
+        var store = new InMemoryShellDescriptorStore();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<TimeProvider>(Clock);
+        services.AddSingleton<IShellDescriptorStore>(store);
+        hostServices?.Invoke(services);
+        services.AddNetPressKernel(configure: kernel =>
+        {
+            kernel.AddPluginSource(source);
+            kernel.ConfigurePlugins(static options => options.WatchDevPaths = false);
+            configure?.Invoke(kernel);
+        });
+
+        var host = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+        try
+        {
+            var site = new TestSite(host, source, store);
+            await site.ShellHost.BootAsync(site.DescriptorFor(entries, version: 1), cancellationToken);
+            return site;
+        }
+        catch
+        {
+            await host.DisposeAsync();
+            throw;
+        }
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
+
+/// <summary>夹具起的一个站点。</summary>
+public sealed class TestSite : IAsyncDisposable
+{
+    private readonly ServiceProvider _host;
+    private readonly TypePluginSource _source;
+
+    internal TestSite(ServiceProvider host, TypePluginSource source, InMemoryShellDescriptorStore store)
+    {
+        _host = host;
+        _source = source;
+        Store = store;
+        ShellHost = host.GetRequiredService<ShellHost>();
+        Catalog = host.GetRequiredService<IPluginCatalog>();
+    }
+
+    /// <summary>宿主容器。</summary>
+    public IServiceProvider HostServices => _host;
+
+    /// <summary>Shell 管理器。</summary>
+    public ShellHost ShellHost { get; }
+
+    /// <summary>插件目录。</summary>
+    public IPluginCatalog Catalog { get; }
+
+    /// <summary>内存站点描述存储。</summary>
+    public InMemoryShellDescriptorStore Store { get; }
+
+    /// <summary>当前 Shell。</summary>
+    public ShellContext Shell => ShellHost.Current;
+
+    /// <summary>为一组插件生成站点描述；不在目录里的类型会先加进去。</summary>
+    /// <param name="plugins">插件。</param>
+    /// <param name="version">描述版本号；缺省为当前版本 + 1。</param>
+    /// <returns>描述。</returns>
+    public ShellDescriptor DescriptorFor(IReadOnlyList<TypePluginSource.Entry> plugins, long? version = null)
+    {
+        ArgumentNullException.ThrowIfNull(plugins);
+        var refs = new List<PluginRef>(plugins.Count);
+        foreach (var entry in plugins.ToArray())
+        {
+            // 同一类型以最新给出的条目为准（显式清单、来源可能变了）
+            var existing = _source.Entries.FirstOrDefault(e => e.Type == entry.Type);
+            if (existing is not null)
+            {
+                _source.Entries.Remove(existing);
+            }
+
+            _source.Entries.Add(entry);
+
+            var descriptor = TypePluginSource.Describe(entry);
+            refs.Add(new PluginRef(descriptor.Id, descriptor.Version));
+        }
+
+        return new ShellDescriptor
+        {
+            Version = version ?? (ShellHost.IsReady ? ShellHost.Current.Descriptor.Version + 1 : 1),
+            Plugins = refs,
+            Theme = "aurora",
+        };
+    }
+
+    /// <summary>用另一组插件重建并切换。</summary>
+    /// <param name="plugins">插件。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    public Task<ShellReloadResult> ReloadAsync(IReadOnlyList<TypePluginSource.Entry> plugins, CancellationToken cancellationToken = default) =>
+        ShellHost.ReloadAsync(DescriptorFor(plugins), cancellationToken);
+
+    /// <summary>从当前 Shell 创建一个作用域（相当于一个请求）。</summary>
+    /// <returns>作用域。</returns>
+    public AsyncServiceScope CreateScope() => Shell.CreateScope();
+
+    /// <summary>把一个请求送进 Shell 中间件（宿主端点未匹配 → 进入当前 Shell 的管线）。</summary>
+    /// <param name="path">路径。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>状态码与响应正文。</returns>
+    public async Task<TestResponse> SendAsync(string path, CancellationToken cancellationToken = default)
+    {
+        var context = new DefaultHttpContext { RequestServices = _host, RequestAborted = cancellationToken };
+        context.Request.Method = "GET";
+        context.Request.Path = path;
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+        var middleware = new ShellMiddleware(static http =>
+        {
+            http.Response.StatusCode = StatusCodes.Status404NotFound;
+            return Task.CompletedTask;
+        }, ShellHost);
+        await middleware.InvokeAsync(context);
+        return new TestResponse(context.Response.StatusCode, System.Text.Encoding.UTF8.GetString(body.ToArray()), context.Response.Headers);
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _host.DisposeAsync();
+}
+
+/// <summary>一次测试请求的结果。</summary>
+/// <param name="StatusCode">状态码。</param>
+/// <param name="Body">正文。</param>
+/// <param name="Headers">响应头。</param>
+public sealed record TestResponse(int StatusCode, string Body, IHeaderDictionary Headers);
+
+/// <summary>内存里的站点描述存储，语义与数据库实现相同（版本号必须连续）。</summary>
+public sealed class InMemoryShellDescriptorStore : IShellDescriptorStore
+{
+    private readonly Lock _lock = new();
+    private ShellDescriptor? _current;
+
+    /// <summary>当前描述。</summary>
+    public ShellDescriptor? Current
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _current;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<ShellDescriptor?> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
+
+    /// <inheritdoc />
+    public Task<long?> GetVersionAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current?.Version);
+
+    /// <inheritdoc />
+    public Task SaveAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(descriptor);
+        lock (_lock)
+        {
+            var current = _current?.Version;
+            if (descriptor.Version != (current ?? 0) + 1)
+            {
+                throw new ShellDescriptorConflictException(descriptor.Version - 1, current);
+            }
+
+            _current = descriptor;
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>测试里常用的日志辅助。</summary>
+public static class TestLogging
+{
+    /// <summary>把日志收进内存列表，断言用。</summary>
+    /// <param name="services">服务集合。</param>
+    /// <param name="sink">收集器。</param>
+    /// <returns>同一个服务集合。</returns>
+    public static IServiceCollection AddLogSink(this IServiceCollection services, LogSink sink)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(sink);
+        return services.AddLogging(logging => logging.AddProvider(sink));
+    }
+}
+
+/// <summary>内存日志收集器。</summary>
+public sealed class LogSink : ILoggerProvider
+{
+    private readonly List<LogEntry> _entries = [];
+    private readonly Lock _lock = new();
+
+    /// <summary>收到的日志。</summary>
+    public IReadOnlyList<LogEntry> Entries
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _entries];
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public ILogger CreateLogger(string categoryName) => new SinkLogger(this, categoryName);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+    }
+
+    private void Add(LogEntry entry)
+    {
+        lock (_lock)
+        {
+            _entries.Add(entry);
+        }
+    }
+
+    private sealed class SinkLogger(LogSink sink, string category) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            sink.Add(new LogEntry(category, logLevel, formatter(state, exception), exception));
+    }
+}
+
+/// <summary>一条日志。</summary>
+/// <param name="Category">类别。</param>
+/// <param name="Level">级别。</param>
+/// <param name="Message">消息。</param>
+/// <param name="Exception">异常。</param>
+public sealed record LogEntry(string Category, LogLevel Level, string Message, Exception? Exception);

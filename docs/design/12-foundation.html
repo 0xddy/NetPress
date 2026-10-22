@@ -75,7 +75,7 @@
 <div class="layers">
   <div class="ly"><div class="n">Host / Cli</div><div class="d">组合根，引用一切；唯一知道“具体用哪个数据库、哪个缓存”的地方</div></div>
   <div class="ly"><div class="n">子系统</div><div class="d">Content、Routing、Theming、Blocks、Identity、Media、Jobs、Api、Admin —— 引用 Kernel、Data、Sdk；彼此之间只通过 Sdk 里的接口交流</div></div>
-  <div class="ly"><div class="n">Kernel / Data</div><div class="d">引用 Sdk；不引用任何子系统</div></div>
+  <div class="ly"><div class="n">Kernel / Data</div><div class="d">Kernel 引用 Sdk；Data 引用 Sdk 与 Kernel（实现内核定义的持久化端口，如站点描述存储）；都不引用任何子系统</div></div>
   <div class="ly hl"><div class="n">Sdk / Sdk.Data</div><div class="d">只引用 ASP.NET Core、EF Core 等框架包；不引用任何 NetPress 内部项目；公开 API 受兼容性检查</div></div>
   <div class="ly"><div class="n">modules / 插件</div><div class="d">只引用 Sdk（和 Sdk.Data）；可以引用其他插件公开的契约程序集</div></div>
 </div>

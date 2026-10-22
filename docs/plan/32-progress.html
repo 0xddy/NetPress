@@ -14,6 +14,63 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-22 · 阶段 2 第 2 周：Shell 构建与切换、插件加载</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 2 第 2 周的计划：站点描述、依赖解析与排序、DI 组装与服务替换冲突检查、注册表冻结、原子切换、旧 Shell 回收、安全模式；插件清单解析，加载编译期引用的内置模块和开发目录下的插件。全部是后端；没有碰任何界面。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>验收标准</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>让一个插件在 Configure 里抛异常：旧 Shell 继续服务，日志指出该插件</td><td>通过</td><td><code>ShellBuilderTests.Configure抛异常时构建失败并指出插件旧Shell继续服务</code>：<code>ShellReloadResult.Error</code> 带步骤 <code>Configure</code> 与插件 ID，<code>ShellHost.Current</code> 仍是旧 Shell 且未下线；日志事件 202 同样带步骤与插件。命令行输出等第 4 周的 <code>plugin enable</code></td></tr>
+  <tr><td>启停插件不重启进程（<code>netpress plugin disable hello</code>）</td><td>机制通过，命令第 4 周</td><td><code>DevelopmentPluginTests</code>：HelloHooks 从开发目录启用 → 进可回收上下文（影子副本）、<code>log-ready</code> 处理器生效并写日志 → 停用 → 旧 Shell 下线后上下文卸载，循环 GC 后 <code>WeakReference</code> 失效。<code>ShellHostTests.描述版本号变大时轮询器重建Shell</code>：存储里版本号变大 → 轮询器重建，这是命令行改描述后宿主跟上的路径</td></tr>
+  <tr><td>S2 的标准：持续请求下切换零失败</td><td>通过（单元层面）</td><td><code>ShellHostTests.持续请求下反复切换零失败</code>：8 个线程经 Shell 中间件持续请求，同时切换 20 次，全部 200 且正文是当时 Shell 的版本；每次下线排空都没有超时。另一用例验证在途请求未归零时旧 Shell 不释放、归零后释放，以及排空超时后强制释放并记下在途数</td></tr>
+  <tr><td>启动时构建失败退回安全模式</td><td>通过</td><td><code>ShellHostTests.启动时构建失败退回安全模式</code>：问题插件标为非内置，启动失败 → 安全模式只含内置模块，<code>ShellHost.SafeMode</code> 记着原描述与失败原因；停用问题插件后恢复正常。安全模式也失败时 <code>BootAsync</code> 抛 <code>ShellNotReadyException</code>，进程不启动</td></tr>
+  <tr><td>宿主能起来并回应</td><td>通过</td><td>空数据目录（未安装）启动：读不到描述 → 默认描述 → Shell 0 装入 8 个内置模块（Debug 构建约 12 ms），<code>/</code> 的 Hello 页显示 Shell 版本与插件，<code>/hello-world</code> 由 Shell 管线回 404 占位文本。这次冒烟发现了下面的预发布版本问题</td></tr>
+  <tr><td>全部测试、零警告构建、格式检查</td><td>通过</td><td>188 个测试（内核 147、架构 35、集成 6，PostgreSQL 与 SQLite 各跑站点描述存储往返）；<code>dotnet build -c Release</code> 0 警告；<code>dotnet format --verify-no-changes</code> 通过</td></tr>
+</table></div>
+
+<h3>插件目录与加载（src/NetPress.Kernel/Plugins）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部件</th><th>做法</th></tr>
+  <tr><td>来源与目录（<code>IPluginSource</code> / <code>PluginCatalog</code>）</td><td>内置模块 <code>AssemblyPluginSource</code>：读程序集里嵌入的 <code>plugin.json</code> 与源生成的 <code>[PluginEntry]</code>，宿主在组合根登记八个模块程序集；开发目录 <code>DirectoryPluginSource</code>：<code>Plugins:DevPaths</code> 的每个路径是插件输出目录或其父目录，程序集还没编译出来、清单不合法都记为问题而不阻止其他插件；测试用 <code>TypePluginSource</code>：以类型给出，没有嵌入清单就合成 <code>netpress.tests.{kebab}</code>。每次构建 Shell 前刷新；同一 ID 开发副本优先于内置</td></tr>
+  <tr><td>加载（<code>PluginLoader</code> / <code>PluginLoadContext</code>）</td><td>15 的三条解析规则，白名单 <code>SharedAssemblies</code> 按 S1 补齐（EF 提供者与原生绑定、<code>Microsoft.CSharp</code>、<code>Microsoft.Win32.*</code> 等，插件构建 SDK 的列表同步加了 <code>SQLitePCLRaw.</code>）；内置模块直接用默认上下文里的程序集，开发目录的插件进可回收上下文，加载前复制到影子目录（Windows 下被加载的文件锁定，<code>dotnet watch build</code> 写不回去）；依赖插件导出的契约交给其上下文解析；SDK 主版本不同或高于宿主拒绝加载；同一文件（路径 + 修改时间）被多个 Shell 共用时只加载一次，引用计数归零才卸载；卸载后的上下文以 <code>WeakReference</code> 记在诊断里，判定泄漏等 15 s 以上</td></tr>
+  <tr><td>开发目录监视（<code>DevPluginWatcher</code>）</td><td>监视 <code>*.dll</code> 与 <code>plugin.json</code>，安静 500 ms 后用当前描述重建；加载器按修改时间区分版本，新程序集进新上下文</td></tr>
+  <tr><td>版本约束（SDK <code>VersionConstraint</code>）</td><td><code>*</code>、<code>^</code>、<code>~</code>、<code>1.x</code>、<code>&gt;=a &lt;b</code>、恰好版本、NuGet 区间，翻译成 <code>VersionRange</code>；清单校验时检查写法。预发布规则见下表</td></tr>
+</table></div>
+
+<h3>Shell（src/NetPress.Kernel/Shells）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部件</th><th>做法</th></tr>
+  <tr><td>依赖解析（<code>PluginDependencyResolver</code>）</td><td>描述里的引用 → 目录里的插件（只有一个版本时版本号过时也照常加载并告警，多个版本必须精确匹配）→ 核对 <code>requires.netpress</code>、必需依赖存在且版本满足、冲突 → 带优先队列的拓扑排序，出队键 (是否内置, ID)，结果完全确定；可选依赖存在且版本满足才加边；成环、缺依赖、冲突都带插件 ID 抛 <code>ShellBuildException</code>（步骤 Resolve）</td></tr>
+  <tr><td>构建（<code>ShellBuilder</code>）</td><td>按 13 的流程每步计时进 <code>ShellBuildReport</code>：解析 → 加载并实例化 → 组装容器（转发宿主单例：日志、时钟、配置、宿主环境、<code>ShellOptions.ForwardedServices</code>；<code>IShellServiceContributor</code> 注册核心服务；插件 <code>ConfigureServices</code> 经 <code>TrackingServiceCollection</code> 记录谁摘掉了核心服务描述）→ 插件 <code>Configure</code>（<code>PluginShellBuilder</code>：钩子注册器、<code>AddRegistry</code> / <code>Registry&lt;T&gt;</code>）→ 冻结：钩子表、<code>RegistrySet</code>，把钩子表与各注册表注册进容器后 <code>BuildServiceProvider(ValidateScopes, ValidateOnBuild)</code> → 组装管线（<code>ShellOptions.ConfigurePipeline</code>，缺省只有 404 兜底）→ <code>PluginsConfigured</code>、<code>Ready</code>。任何一步失败都释放已加载的插件引用并带插件 ID 抛出</td></tr>
+  <tr><td>服务替换冲突</td><td>两个插件都摘掉同一核心服务描述即失败，除非恰好一方在清单 <code>replaces</code> 里声明；单方替换未声明只告警，替换记录进报告</td></tr>
+  <tr><td>切换与回收（<code>ShellHost</code> / <code>ShellContext</code>）</td><td><code>SemaphoreSlim</code> 串行化重建；构建失败返回 <code>Failed</code>，旧 Shell 继续；成功后 <code>Interlocked.Exchange</code>，启动本 Shell 容器里的 <code>IHostedService</code>（有超时），触发 <code>Activated</code>；新增的插件收到 <code>OnActivatedAsync</code>，移除的在旧 Shell 作用域里收到 <code>OnDeactivatingAsync</code>；旧 Shell 后台下线：<code>Retiring</code> → 停后台服务（超时）→ 标记下线 → 等在途请求归零（超时后强制释放并记下在途数）→ 释放容器 → 释放插件。在途计数与下线标记合并成一个原子 <code>long</code>（S2 的写法）</td></tr>
+  <tr><td>安全模式</td><td><code>BootAsync</code>：描述构建失败 → 用「目录里全部内置模块 + 默认主题」再建，成功则 <code>SafeMode</code> 记着原描述与失败原因，Shell 标 <code>IsSafeMode</code>；仍失败抛 <code>ShellNotReadyException</code></td></tr>
+  <tr><td>持久化与引导</td><td><code>IShellDescriptorStore</code>（内核端口，<code>NetPress.Data.ShellDescriptorStore</code> 实现：单行 JSON，保存时版本号必须恰好 +1，否则 <code>ShellDescriptorConflictException</code>；迁移历史表不存在视为未安装、读取返回 null）；<code>ShellBootstrapper</code> 在 Kestrel 之前读描述并启动，读不到就用默认描述；<code>ShellDescriptorWatcher</code> 轮询版本号，变大就重建</td></tr>
+  <tr><td>宿主接入</td><td><code>app.UseNetPressShell()</code>：宿主端点（健康检查、Hello 页）匹配到就放行，其余请求取当前 Shell、计数 +1、从 Shell 容器开作用域设为 <code>RequestServices</code>、交给该 Shell 的管线；未就绪返回 503。宿主在开发环境把钩子异常策略设为 Throw</td></tr>
+  <tr><td>测试夹具（<code>NetPress.Testing</code>）</td><td><code>ShellFixture.CreateSiteAsync(plugins: [typeof(A)])</code>：宿主容器 + <code>ShellHost</code> + 内存描述存储，不碰数据库、不开 Kestrel；<code>TestSite.ReloadAsync</code>、<code>CreateScope</code>、<code>SendAsync</code>（把请求送进 Shell 中间件）、<code>LogSink</code></td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>容器何时构建</td><td>13 写的是第 4 步构建容器、第 6 步 Configure。实现改为第 4 步只收集服务描述，冻结时再构建：冻结后的钩子表、插件开放的注册表都作为普通服务注册，运行期直接注入，不需要再开一套注册表定位器。13 已注明</td></tr>
+  <tr><td>生命周期钩子的时机</td><td><code>PluginsConfigured</code>、<code>Ready</code> 都在冻结后依次触发（冻结前无法调度）；NetPress 没有 <code>init</code>，钩子里不能注册，先后无功能差别。<code>ThemeConfigured</code> 等第 4 周主题运行时</td></tr>
+  <tr><td>Data 引用 Kernel</td><td>站点描述存储是内核定义的端口（以后还有设置快照、迁移运行器），由数据层实现，所以 Data → Kernel 是依赖倒置的自然方向。架构测试与 12 的依赖规则相应改为「Data 引用 Sdk 与 Kernel」</td></tr>
+  <tr><td>预发布版本怎么核对</td><td>宿主冒烟时发现：内置模块的版本是 MinVer 生成的 <code>0.1.0-preview.0.3</code>，<code>netpress.comments</code> 依赖 <code>netpress.posts &gt;=0.1.0</code>，按 SemVer 预览版小于正式版，默认描述构建失败，安全模式（同一批内置模块）也失败，进程起不来。定为：约束没写预发布标签时，预发布版本按去掉标签的版本核对（上下界都是）；写了就严格比较。宿主与插件之间统一用这条规则，写进 15 与 SDK 文档</td></tr>
+  <tr><td>描述里的版本号与实际版本</td><td>内置模块与开发目录的插件只有一个版本，内核升级后描述里还记着旧版本号：照常加载、记告警，描述只在下次变更时更新；安装的包（阶段 5）才要求精确版本</td></tr>
+  <tr><td>卸载判定的两个坑</td><td>一、<code>WeakReference&lt;T&gt;.TryGetTarget(out _)</code> 把目标取到临时变量里，Debug 下 JIT 让它活到方法结束，判断本身就钉住了上下文——诊断一律用非泛型 <code>WeakReference.IsAlive</code>。二、<code>await</code> 的续体在完成方的状态机帧里同步执行：测试在 <code>await result.Retirement</code> 之后立刻 GC，栈上还有旧 Shell <code>RetireAsync</code> 的状态机（持有 <code>this</code>），怎么都回收不掉；更要紧的是把那个 <code>Task</code> 交出去的人就拿着旧 Shell。<code>Retirement</code> 改为 <code>TaskCompletionSource</code> 脱钩的任务（<code>SetFromTask</code>），测试判定前 <code>await Task.Yield()</code> 换到干净的栈。回收循环与 S1 相同：<code>Collect → WaitForPendingFinalizers → Collect</code></td></tr>
+  <tr><td>未安装时的启动</td><td>SQLite 文件刚创建、没有任何表时，读描述会让 EF 对着不存在的表记错误日志。存储先看迁移历史表是否存在，不存在返回 null，引导用默认描述；<code>netpress install</code> 第 4 周</td></tr>
+  <tr><td>生命周期回调</td><td><code>OnActivatedAsync</code> 只对相对旧 Shell 新增的插件调用、<code>OnDeactivatingAsync</code> 对移除的调用，进程启动时不调（WordPress 的激活钩子也只在激活时跑）；<code>IsFirstActivation</code> 需要持久化「曾启用过」，随阶段 5 的安装流程做</td></tr>
+  <tr><td>SDK 变化</td><td><code>IShellBuilder.AddRegistry&lt;T&gt;</code>（插件开放注册表；<code>Registry&lt;T&gt;</code> 取用，依赖排序保证提供方先配置；以声明类型及其实现的 <code>IRegistry</code> 子接口注册进容器）；<code>NetPress.Plugins.VersionConstraint</code>；清单校验检查约束写法；不带比较符的版本按 npm 语义是恰好匹配</td></tr>
+  <tr><td>测试里的内部类型</td><td>内核对 <code>NetPress.Kernel.Tests</code> 开 <code>InternalsVisibleTo</code></td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ol>
+  <li>阶段 2 第 3 周：内容最小集（<code>contents</code> 表、文章与页面类型、<code>IContentStore</code> 含保存钩子）、固定链接路由器与前端控制器、请求上下文与条件标志——子系统通过 <code>IShellServiceContributor</code> 与 <code>ShellOptions.ConfigurePipeline</code> 接进 Shell；</li>
+  <li>涉及管理后台界面的工作在后台 UI 设计方案定稿前不动。</li>
+</ol>
+
 <h2>2026-10-22 · 阶段 2 第 1 周：钩子表与核心 DbContext</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 2 第 1 周的计划：钩子表（四种钩子、带键、ID 与移除、优先级与 before / after、冻结、异常策略、熔断计数）、BenchmarkDotNet 基准、核心 DbContext 与 PostgreSQL / SQLite 两套初始迁移。没有碰任何界面。</p>
 

@@ -1,0 +1,364 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NetPress.Hooks;
+using NetPress.Kernel.Hooks;
+using NetPress.Kernel.Plugins;
+using NetPress.Shells;
+
+namespace NetPress.Kernel.Shells;
+
+/// <summary>由站点描述构建候选 Shell。</summary>
+public interface IShellContextBuilder
+{
+    /// <summary>构建。失败时抛 <see cref="ShellBuildException"/>，带着步骤与插件 ID。</summary>
+    /// <param name="descriptor">站点描述。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>构建好但还没有激活的 Shell。</returns>
+    Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Shell 构建流程（13「Shell 构建流程」）：解析依赖并排序 → 加载程序集 → 组装容器（转发宿主单例、核心服务、
+/// 插件 <see cref="Plugin.ConfigureServices"/>、替换冲突检查）→ 插件 <see cref="Plugin.Configure"/> → 冻结钩子表与注册表、
+/// 构建并校验容器 → 组装管线 → 就绪钩子。每步计时，任何一步失败都带着插件 ID 抛出，旧 Shell 继续服务。
+/// 容器在冻结步骤才真正构建，这样冻结后的钩子表与插件开放的注册表都能作为普通服务注入。
+/// </summary>
+public sealed class ShellBuilder : IShellContextBuilder
+{
+    private static readonly Type[] DefaultForwarded =
+    [
+        typeof(ILoggerFactory),
+        typeof(TimeProvider),
+        typeof(IConfiguration),
+        typeof(IHostEnvironment),
+        typeof(IHostApplicationLifetime),
+    ];
+
+    private readonly IServiceProvider _host;
+    private readonly IPluginCatalog _catalog;
+    private readonly PluginLoader _loader;
+    private readonly IOptions<ShellOptions> _options;
+    private readonly IReadOnlyList<IShellServiceContributor> _contributors;
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger _logger;
+    private readonly TimeProvider _time;
+
+    /// <summary>创建构建器。</summary>
+    /// <param name="host">宿主容器。</param>
+    /// <param name="catalog">插件目录。</param>
+    /// <param name="loader">插件加载器。</param>
+    /// <param name="options">Shell 选项。</param>
+    /// <param name="contributors">核心服务贡献者。</param>
+    /// <param name="loggerFactory">日志工厂。</param>
+    /// <param name="timeProvider">时钟。</param>
+    public ShellBuilder(
+        IServiceProvider host,
+        IPluginCatalog catalog,
+        PluginLoader loader,
+        IOptions<ShellOptions> options,
+        IEnumerable<IShellServiceContributor> contributors,
+        ILoggerFactory loggerFactory,
+        TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(loader);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(contributors);
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        _host = host;
+        _catalog = catalog;
+        _loader = loader;
+        _options = options;
+        _contributors = [.. contributors];
+        _loggerFactory = loggerFactory;
+        _logger = loggerFactory.CreateLogger("NetPress.Shell");
+        _time = timeProvider;
+    }
+
+    /// <inheritdoc />
+    public async Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(descriptor);
+        var options = _options.Value;
+        var timings = new List<ShellBuildStepTiming>();
+        var warnings = new List<string>();
+        var total = Stopwatch.GetTimestamp();
+        var step = Stopwatch.GetTimestamp();
+
+        // 1–2. 解析依赖与排序
+        await _catalog.RefreshAsync(cancellationToken);
+        var resolved = PluginDependencyResolver.Resolve(descriptor, _catalog, NetPressVersion.Current, warnings);
+        timings.Add(new ShellBuildStepTiming(ShellBuildStep.Resolve, Stopwatch.GetElapsedTime(step)));
+
+        // 3. 加载程序集、实例化入口类
+        step = Stopwatch.GetTimestamp();
+        var plugins = new List<ShellPlugin>(resolved.Count);
+        var loadedById = new Dictionary<string, LoadedPlugin>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var entry in resolved)
+            {
+                var id = entry.Descriptor.Id;
+                try
+                {
+                    var dependencies = entry.Dependencies.Select(d => loadedById[d.Descriptor.Id]).ToArray();
+                    var loaded = _loader.Acquire(entry.Descriptor, dependencies);
+                    loadedById[id] = loaded;
+                    var instance = loaded.CreateInstance();
+                    plugins.Add(new ShellPlugin(new PluginContext(id, entry.Descriptor.Version, loaded.Directory, entry.Descriptor.IsBuiltIn), loaded, instance));
+                }
+                catch (PluginLoadException ex)
+                {
+                    throw new ShellBuildException(ShellBuildStep.Load, id, ex.Message, ex);
+                }
+            }
+        }
+        catch
+        {
+            ReleaseAll(loadedById.Values);
+            throw;
+        }
+
+        timings.Add(new ShellBuildStepTiming(ShellBuildStep.Load, Stopwatch.GetElapsedTime(step)));
+
+        var final = descriptor with { Plugins = [.. plugins.Select(static p => new PluginRef(p.Context.Id, p.Context.Version))] };
+        var context = new ShellBuildContext(final, [.. plugins.Select(static p => p.Context)], _host);
+        var hookOptions = options.Hooks;
+
+        try
+        {
+            // 4. 组装容器
+            step = Stopwatch.GetTimestamp();
+            var services = new ServiceCollection();
+            ForwardHostServices(services, options);
+            services.AddSingleton(final);
+            services.AddSingleton(hookOptions);
+            services.AddSingleton(context);
+            services.AddSingleton<IReadOnlyList<PluginContext>>(context.Plugins);
+            services.AddScoped<IHooks>(static sp => new HookDispatcher(sp.GetRequiredService<HookTable>(), sp, sp.GetRequiredService<ShellDescriptor>()));
+            foreach (var contributor in _contributors)
+            {
+                try
+                {
+                    contributor.ConfigureServices(services, context);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new ShellBuildException(ShellBuildStep.ConfigureServices, null, $"核心服务贡献者 {contributor.GetType().Name} 抛出异常：{ex.Message}", ex);
+                }
+            }
+
+            var tracking = new TrackingServiceCollection(services);
+            foreach (var plugin in plugins)
+            {
+                tracking.CurrentPlugin = plugin.Context.Id;
+                try
+                {
+                    plugin.Instance.ConfigureServices(tracking, plugin.Context);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new ShellBuildException(ShellBuildStep.ConfigureServices, plugin.Context.Id, $"插件 {plugin.Context.Id} 的 ConfigureServices 抛出异常：{ex.Message}", ex);
+                }
+            }
+
+            var replacements = CheckReplacements(tracking, plugins, warnings);
+            timings.Add(new ShellBuildStepTiming(ShellBuildStep.ConfigureServices, Stopwatch.GetElapsedTime(step)));
+
+            // 6. 插件配置：钩子与注册表
+            step = Stopwatch.GetTimestamp();
+            var hookBuilder = new HookTableBuilder(hookOptions, _loggerFactory, _time);
+            var registries = new RegistrySet();
+            foreach (var plugin in plugins)
+            {
+                var facade = new PluginShellBuilder(plugin.Context, hookBuilder.ForPlugin(plugin.Context), registries);
+                try
+                {
+                    plugin.Instance.Configure(facade);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new ShellBuildException(ShellBuildStep.Configure, plugin.Context.Id, $"插件 {plugin.Context.Id} 的 Configure 抛出异常：{ex.Message}", ex);
+                }
+            }
+
+            timings.Add(new ShellBuildStepTiming(ShellBuildStep.Configure, Stopwatch.GetElapsedTime(step)));
+
+            // 7. 主题配置：阶段 2 第 4 周。
+
+            // 8. 冻结：钩子表、注册表；构建并校验容器
+            step = Stopwatch.GetTimestamp();
+            HookTable hooks;
+            try
+            {
+                hooks = hookBuilder.Build();
+            }
+            catch (HookBuildException ex)
+            {
+                throw new ShellBuildException(ShellBuildStep.Freeze, ex.PluginId, ex.Message, ex);
+            }
+
+            warnings.AddRange(hooks.Warnings);
+            registries.Freeze();
+            services.AddSingleton(hooks);
+            services.AddSingleton(registries);
+            foreach (var entry in registries.Entries)
+            {
+                foreach (var type in entry.ServiceTypes)
+                {
+                    services.AddSingleton(type, entry.Instance);
+                }
+            }
+
+            ServiceProvider provider;
+            try
+            {
+                provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+            }
+            catch (AggregateException ex)
+            {
+                var messages = string.Join(" ", ex.InnerExceptions.Select(static e => e.Message));
+                throw new ShellBuildException(ShellBuildStep.Freeze, GuessPlugin(messages, plugins), $"Shell 容器校验失败：{messages}", ex);
+            }
+
+            timings.Add(new ShellBuildStepTiming(ShellBuildStep.Freeze, Stopwatch.GetElapsedTime(step)));
+
+            try
+            {
+                // 9. 派生结构：路由表、菜单树等随后续阶段加入；现在只组装管线
+                var app = new ApplicationBuilder(provider);
+                options.ConfigurePipeline?.Invoke(app, context);
+                app.Run(static http =>
+                {
+                    http.Response.StatusCode = StatusCodes.Status404NotFound;
+                    http.Response.ContentType = "text/plain; charset=utf-8";
+                    return http.Response.WriteAsync("NetPress：前端控制器尚未接入（阶段 2 第 3 周）。", http.RequestAborted);
+                });
+                var pipeline = app.Build();
+
+                // 10. 就绪：生命周期钩子（钩子表冻结后才能触发，所以 PluginsConfigured 与 Ready 都在这里）
+                step = Stopwatch.GetTimestamp();
+                try
+                {
+                    await using var scope = provider.CreateAsyncScope();
+                    var dispatcher = new HookDispatcher(hooks, scope.ServiceProvider, final);
+                    var args = new ShellLifecycleArgs(final);
+                    await dispatcher.DoAsync(ShellHooks.PluginsConfigured, args, cancellationToken);
+                    await dispatcher.DoAsync(ShellHooks.Ready, args, cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new ShellBuildException(ShellBuildStep.Ready, null, $"就绪钩子抛出异常：{ex.Message}", ex);
+                }
+
+                timings.Add(new ShellBuildStepTiming(ShellBuildStep.Ready, Stopwatch.GetElapsedTime(step)));
+
+                var report = new ShellBuildReport
+                {
+                    Steps = timings,
+                    Total = Stopwatch.GetElapsedTime(total),
+                    PluginOrder = [.. plugins.Select(static p => $"{p.Context.Id}@{p.Context.Version}")],
+                    ReplacedServices = replacements,
+                    Warnings = warnings,
+                };
+                foreach (var warning in warnings)
+                {
+                    ShellLog.BuildWarning(_logger, final.Version, warning);
+                }
+
+                ShellLog.Built(_logger, final.Version, plugins.Count, report.Total.TotalMilliseconds);
+                return new ShellContext(final, provider, hooks, registries, pipeline, plugins, report, _time.GetUtcNow(), _loader, _logger);
+            }
+            catch
+            {
+                await provider.DisposeAsync();
+                throw;
+            }
+        }
+        catch
+        {
+            ReleaseAll(loadedById.Values);
+            throw;
+        }
+    }
+
+    private static string? GuessPlugin(string message, IReadOnlyList<ShellPlugin> plugins)
+    {
+        foreach (var plugin in plugins)
+        {
+            var assembly = plugin.Loaded.Assembly.GetName().Name;
+            if (assembly is not null && message.Contains(assembly, StringComparison.Ordinal))
+            {
+                return plugin.Context.Id;
+            }
+        }
+
+        return null;
+    }
+
+    private static List<ServiceReplacement> CheckReplacements(TrackingServiceCollection tracking, IReadOnlyList<ShellPlugin> plugins, List<string> warnings)
+    {
+        var result = new List<ServiceReplacement>();
+        foreach (var (serviceType, replacers) in tracking.Replacements)
+        {
+            var declared = replacers.Where(id => Declares(id, serviceType)).ToArray();
+            if (replacers.Count > 1 && declared.Length != 1)
+            {
+                throw new ShellBuildException(
+                    ShellBuildStep.ConfigureServices,
+                    replacers[^1],
+                    $"插件 {string.Join("、", replacers)} 都替换了核心服务 {serviceType.FullName}；只有恰好一方在清单的 replaces 里声明时才允许");
+            }
+
+            foreach (var id in replacers)
+            {
+                var isDeclared = declared.Contains(id, StringComparer.Ordinal);
+                result.Add(new ServiceReplacement(serviceType.FullName ?? serviceType.Name, id, isDeclared));
+                if (!isDeclared)
+                {
+                    warnings.Add($"插件 {id} 替换了核心服务 {serviceType.FullName}，但没有在清单的 replaces 里声明");
+                }
+            }
+        }
+
+        return result;
+
+        bool Declares(string pluginId, Type serviceType)
+        {
+            var manifest = plugins.First(p => p.Context.Id == pluginId).Loaded.Descriptor.Manifest;
+            return manifest.Replaces.Any(r => string.Equals(r, serviceType.FullName, StringComparison.Ordinal) || string.Equals(r, serviceType.Name, StringComparison.Ordinal));
+        }
+    }
+
+    private void ForwardHostServices(IServiceCollection services, ShellOptions options)
+    {
+        foreach (var type in DefaultForwarded.Concat(options.ForwardedServices).Distinct())
+        {
+            if (_host.GetService(type) is null)
+            {
+                continue;
+            }
+
+            var host = _host;
+            services.AddSingleton(type, _ => host.GetRequiredService(type));
+        }
+
+        services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
+    }
+
+    private void ReleaseAll(IEnumerable<LoadedPlugin> loaded)
+    {
+        foreach (var plugin in loaded)
+        {
+            _loader.Release(plugin);
+        }
+    }
+}

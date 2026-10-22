@@ -10,6 +10,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../../src/NetPress.Data/NetPress.Data.csproj" />
     <ProjectReference Include="../../src/NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
     <ProjectReference Include="../../src/NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />

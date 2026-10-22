@@ -23,6 +23,7 @@
     <NetPressSharedAssemblyPrefix Include="Microsoft.Extensions." />
     <NetPressSharedAssemblyPrefix Include="Microsoft.EntityFrameworkCore" />
     <NetPressSharedAssemblyPrefix Include="Microsoft.Data.Sqlite" />
+    <NetPressSharedAssemblyPrefix Include="SQLitePCLRaw." />
     <NetPressSharedAssemblyPrefix Include="Npgsql" />
     <NetPressSharedAssemblyPrefix Include="Fluid" />
     <NetPressSharedAssemblyPrefix Include="NuGet.Versioning" />
@@ -39,6 +40,7 @@
       <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.Extensions.'))" />
       <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.EntityFrameworkCore'))" />
       <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.Data.Sqlite'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('SQLitePCLRaw.'))" />
       <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Npgsql'))" />
       <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Fluid'))" />
       <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('NuGet.Versioning'))" />

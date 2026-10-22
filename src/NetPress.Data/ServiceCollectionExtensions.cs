@@ -1,12 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NetPress.Data.Shells;
+using NetPress.Kernel.Shells;
 
 namespace NetPress.Data;
 
 /// <summary>把核心数据层注册到组合根。</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>注册核心 <see cref="NetPressDbContext"/> 与数据库提供者。</summary>
+    /// <summary>注册核心 <see cref="NetPressDbContext"/>、数据库提供者与站点描述存储。</summary>
     /// <param name="services">服务集合。</param>
     /// <param name="provider">数据库提供者。</param>
     /// <param name="connectionString">连接串。</param>
@@ -21,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(provider);
         services.AddSingleton(provider.Features);
         services.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
+        services.TryAddSingleton<IShellDescriptorStore, ShellDescriptorStore>();
         return services;
     }
 }

@@ -1,0 +1,30 @@
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Shells;
+
+namespace NetPress.Kernel.Shells;
+
+/// <summary>构建 Shell 时可见的信息，交给核心服务贡献者与管线组装委托。</summary>
+/// <param name="Descriptor">本 Shell 的站点描述（插件已按依赖排序、版本为实际加载的版本）。</param>
+/// <param name="Plugins">按加载顺序排列的插件身份。</param>
+/// <param name="HostServices">宿主容器，用于以工厂形式转发宿主单例。</param>
+public sealed record ShellBuildContext(ShellDescriptor Descriptor, IReadOnlyList<PluginContext> Plugins, IServiceProvider HostServices);
+
+/// <summary>
+/// 往每个 Shell 的容器里注册核心服务的贡献者（内容、路由、主题……各子系统各一个，注册在宿主容器里）。
+/// 在插件的 <see cref="Plugin.ConfigureServices"/> 之前调用，所以插件可以替换这里注册的服务。
+/// </summary>
+public interface IShellServiceContributor
+{
+    /// <summary>注册核心服务。</summary>
+    /// <param name="services">本 Shell 的服务集合。</param>
+    /// <param name="context">构建信息。</param>
+    void ConfigureServices(IServiceCollection services, ShellBuildContext context);
+}
+
+/// <summary>以委托实现的贡献者。</summary>
+/// <param name="configure">注册委托。</param>
+public sealed class DelegateShellServiceContributor(Action<IServiceCollection, ShellBuildContext> configure) : IShellServiceContributor
+{
+    /// <inheritdoc />
+    public void ConfigureServices(IServiceCollection services, ShellBuildContext context) => configure(services, context);
+}

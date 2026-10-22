@@ -50,7 +50,7 @@
 }</code></pre>
 <ul>
   <li><strong>id</strong>：反向域名风格、全局唯一，同时是钩子 ID 前缀、text domain 默认值、表名前缀、静态资源路径段。</li>
-  <li><strong>版本约束</strong>写 <code>^</code>、<code>~</code>、<code>&gt;=a &lt;b</code> 这类常见写法（NuGet 自己的 <code>[1.0,2.0)</code> 记法也接受）；NetPress 的解析器把它们翻译成 <code>NuGet.Versioning</code> 的 <code>VersionRange</code>，比较和排序交给 NuGet。</li>
+  <li><strong>版本约束</strong>写 <code>^</code>、<code>~</code>、<code>1.x</code>、<code>&gt;=a &lt;b</code> 这类常见写法（NuGet 自己的 <code>[1.0,2.0)</code> 记法也接受；不带比较符的 <code>1.2.0</code> 是恰好这个版本，与 npm 相同）；SDK 的 <code>VersionConstraint</code> 把它们翻译成 <code>NuGet.Versioning</code> 的 <code>VersionRange</code>，比较和排序交给 NuGet。<strong>预发布版本</strong>：约束没写预发布标签时，<code>1.2.0-preview.3</code> 一律按 <code>1.2.0</code> 核对（上下界都是）——预览版实现的就是对应正式版的 API，否则开发期（MinVer 生成的 <code>0.1.0-preview.0.N</code>）没有任何插件能满足 <code>&gt;=0.1.0</code>；约束写了预发布标签就严格按 SemVer 比较。宿主版本（<code>requires.netpress</code>）与插件之间的依赖都按这条规则核对。</li>
   <li><strong>permissions</strong> 是<strong>插件权限</strong>——声明插件要用到的 SDK 服务（出站 HTTP、建表、任务、写文件），安装时展示给管理员；与用户的“能力”（<code>content:event:edit</code> 那一套，见 19）是两回事，所以用 <code>sdk:</code> 前缀区分。</li>
   <li><strong>optionalDependencies</strong>：存在时排在其后加载、可以使用其契约；不存在也能启用。</li>
   <li><strong>exports</strong>：允许其他插件引用的程序集，见下文“插件之间的依赖”。</li>
@@ -122,7 +122,7 @@
 <h2>加载与隔离</h2>
 <p>每个插件一个 <code>AssemblyLoadContext</code>。解析规则只有三条：</p>
 <ol>
-  <li><strong>共享程序集</strong>（白名单：<code>NetPress.Sdk*</code>、<code>Microsoft.AspNetCore.*</code>、<code>Microsoft.Extensions.*</code>、<code>Microsoft.EntityFrameworkCore*</code>、<code>Fluid*</code>、<code>System.*</code> 等）→ 返回 <code>null</code>，回落到默认上下文。这样插件和宿主看到的 <code>IServiceCollection</code>、<code>Content</code> 是同一个类型。</li>
+  <li><strong>共享程序集</strong>（白名单 <code>SharedAssemblies</code>，与插件构建 SDK 不复制到输出的列表一致：<code>NetPress.Sdk*</code>、<code>NetPress.Testing</code>、<code>Microsoft.AspNetCore.*</code>、<code>Microsoft.Extensions.*</code>、<code>Microsoft.EntityFrameworkCore*</code> 及其提供者与原生绑定 <code>Microsoft.Data.Sqlite*</code>、<code>SQLitePCLRaw.*</code>、<code>Npgsql*</code>、<code>Fluid*</code>、<code>NuGet.Versioning</code>、<code>System.*</code>、<code>Microsoft.CSharp</code>、<code>Microsoft.Win32.*</code>、<code>Microsoft.JSInterop</code>、<code>netstandard</code>、<code>mscorlib</code>）→ 返回 <code>null</code>，回落到默认上下文。这样插件和宿主看到的 <code>IServiceCollection</code>、<code>Content</code> 是同一个类型。</li>
   <li><strong>依赖插件导出的程序集</strong> → 交给那个插件的加载上下文解析，保证类型统一。</li>
   <li><strong>其他</strong> → 用 <code>AssemblyDependencyResolver</code> 从插件自己的目录加载，私有。</li>
 </ol>
@@ -244,7 +244,7 @@
 <h2>开发体验</h2>
 <ul>
   <li><code>dotnet new netpress-plugin -n Acme.Events</code> 生成项目、清单、测试项目和一个示例钩子。</li>
-  <li>宿主配置 <code>Plugins:DevPaths</code> 指向插件输出目录，<code>dotnet watch build</code> 编译后宿主自动重建 Shell。</li>
+  <li>宿主配置 <code>Plugins:DevPaths</code> 指向插件输出目录（或若干输出目录的父目录），<code>dotnet watch build</code> 编译后宿主自动重建 Shell。做法：加载前先把插件目录复制到影子目录（<code>Plugins:ShadowCopyDirectory</code>，宿主默认放数据目录下）再进可回收上下文，否则 Windows 上被加载的程序集文件处于锁定状态，编译写不回去；<code>DevPluginWatcher</code> 监视目录里的 <code>*.dll</code> 与 <code>plugin.json</code>，安静 <code>Plugins:DevReloadDelay</code>（默认 500 ms）后用当前描述重建，加载器按文件修改时间区分版本，新程序集进新上下文，旧的随旧 Shell 卸载。同一插件在开发目录里有副本时，开发副本优先于内置模块。内置模块与开发目录只有一个版本，站点描述里记着过时的版本号也照常加载并告警（内核升级后描述里还是旧版本号）；安装的包（阶段 5）才要求精确版本。</li>
   <li><code>NetPress.Testing</code>：</li>
 </ul>
 <pre data-title="插件测试"><code class="cs">public class EventsPluginTests(ShellFixture fixture) : IClassFixture&lt;ShellFixture&gt;

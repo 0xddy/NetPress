@@ -30,6 +30,17 @@ public sealed class PostgreSqlTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task 站点描述存储往返()
+    {
+        if (_container is null)
+        {
+            Assert.Skip("Docker 不可用，跳过 PostgreSQL 集成测试。");
+        }
+
+        await DatabaseAssertions.站点描述存储往返(new PostgreSqlDatabaseProvider(), _container.GetConnectionString(), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public void 能力描述()
     {
         var features = new PostgreSqlDatabaseProvider().Features;

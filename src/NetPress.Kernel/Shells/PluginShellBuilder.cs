@@ -1,0 +1,22 @@
+using NetPress.Hooks;
+
+namespace NetPress.Kernel.Shells;
+
+/// <summary>某个插件视角的 <see cref="IShellBuilder"/>：所有注册自动记到它名下。</summary>
+internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar hooks, RegistrySet registries) : IShellBuilder
+{
+    public PluginContext Plugin => plugin;
+
+    public IHookRegistrar Hooks => hooks;
+
+    public void AddRegistry<TRegistry>(TRegistry registry)
+        where TRegistry : class, IRegistry
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        registries.Add(typeof(TRegistry), registry, plugin.Id);
+    }
+
+    public TRegistry Registry<TRegistry>()
+        where TRegistry : class, IRegistry
+        => registries.Get<TRegistry>();
+}

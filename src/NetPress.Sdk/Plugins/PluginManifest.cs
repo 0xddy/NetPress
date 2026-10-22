@@ -156,12 +156,25 @@ public sealed record PluginManifest
 
         foreach (var (name, map) in new[] { ("dependencies", Dependencies), ("optionalDependencies", OptionalDependencies), ("conflicts", Conflicts) })
         {
-            foreach (var key in map.Keys)
+            foreach (var (key, constraint) in map)
             {
                 if (!PluginId.IsValid(key))
                 {
                     errors.Add($"{name} 里的「{key}」不是合法的插件 ID。");
                 }
+
+                if (!VersionConstraint.TryParse(constraint, out _))
+                {
+                    errors.Add($"{name} 里「{key}」的版本约束「{constraint}」不合法。");
+                }
+            }
+        }
+
+        foreach (var (key, constraint) in Requires)
+        {
+            if (!VersionConstraint.TryParse(constraint, out _))
+            {
+                errors.Add($"requires 里「{key}」的版本约束「{constraint}」不合法。");
             }
         }
 

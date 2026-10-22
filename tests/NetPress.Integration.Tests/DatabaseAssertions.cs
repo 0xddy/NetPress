@@ -3,12 +3,56 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Kernel.Shells;
+using NetPress.Shells;
+using NuGet.Versioning;
 
 namespace NetPress.Integration.Tests;
 
 /// <summary>两种数据库共用的用例。新增用例写在这里，SQLite 与 PostgreSQL 的测试类各调用一次。</summary>
 internal static class DatabaseAssertions
 {
+    public static async Task 站点描述存储往返(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
+    {
+        var services = new ServiceCollection().AddNetPressData(provider, connectionString).BuildServiceProvider(validateScopes: true);
+        await using (services)
+        {
+            await using (var scope = services.CreateAsyncScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+            }
+
+            var store = services.GetRequiredService<IShellDescriptorStore>();
+            var current = await store.GetVersionAsync(cancellationToken) ?? 0;
+            var next = new ShellDescriptor
+            {
+                Version = current + 1,
+                Plugins = [new PluginRef("netpress.posts", SemanticVersion.Parse("0.1.0")), new PluginRef("acme.events", SemanticVersion.Parse("1.2.0-beta.1"))],
+                Theme = "aurora",
+            };
+
+            await store.SaveAsync(next, cancellationToken);
+
+            var loaded = await store.LoadAsync(cancellationToken);
+            Assert.NotNull(loaded);
+            Assert.Equal(next.Version, loaded.Version);
+            Assert.Equal(next.Plugins, loaded.Plugins);
+            Assert.Equal("aurora", loaded.Theme);
+            Assert.Equal(next.Version, await store.GetVersionAsync(cancellationToken));
+
+            // 版本号必须连续：重复保存同一版本、跳号都是冲突
+            var conflict = await Assert.ThrowsAsync<ShellDescriptorConflictException>(() => store.SaveAsync(next, cancellationToken));
+            Assert.Equal(next.Version, conflict.Actual);
+            await Assert.ThrowsAsync<ShellDescriptorConflictException>(() => store.SaveAsync(next with { Version = next.Version + 2 }, cancellationToken));
+
+            await store.SaveAsync(next with { Version = next.Version + 1, Theme = null, Plugins = [] }, cancellationToken);
+            var headless = await store.LoadAsync(cancellationToken);
+            Assert.NotNull(headless);
+            Assert.Null(headless.Theme);
+            Assert.Empty(headless.Plugins);
+        }
+    }
+
     public static async Task 迁移后能读写设置与站点描述(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
     {
         var services = new ServiceCollection().AddNetPressData(provider, connectionString).BuildServiceProvider(validateScopes: true);
