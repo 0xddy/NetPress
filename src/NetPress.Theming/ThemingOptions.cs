@@ -17,6 +17,12 @@ public sealed class ThemingOptions
 
     /// <summary>模板递归上限。</summary>
     public int MaxRecursion { get; set; } = 32;
+
+    /// <summary>
+    /// 页面响应的 <c>Content-Security-Policy</c> 头，<c>{nonce}</c> 换成本次请求的随机数（内联的令牌样式、import map、内联片段都带它，模板里是 <c>{{ csp_nonce }}</c>）。
+    /// 默认空：不发头。例：<c>default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; img-src * data:; object-src 'none'; base-uri 'self'</c>。
+    /// </summary>
+    public string? ContentSecurityPolicy { get; set; }
 }
 
 /// <summary>站点 URL 的部署选项，绑定配置节 <c>NetPress:Site</c>（20「单站点与多域名」）。</summary>

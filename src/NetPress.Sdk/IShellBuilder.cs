@@ -1,4 +1,5 @@
 using NetPress.Api;
+using NetPress.Assets;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
@@ -53,6 +54,9 @@ public interface IShellBuilder
 
     /// <summary>前台表单注册表：<c>{% form 'name' %}</c> 按名字找 action。</summary>
     IFormRegistry Forms { get; }
+
+    /// <summary>资源注册表：<c>shell.Assets.Style / Script / Module</c> 登记样式、脚本、模块（带依赖与版本），每页按需排队。</summary>
+    IAssetRegistry Assets { get; }
 
     /// <summary>
     /// 开放一个注册表给依赖本插件的插件（插件扩展插件）。注册表随 Shell 冻结，并以

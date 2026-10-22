@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using NetPress.Routing;
+using NetPress.Theming.Assets;
 using NetPress.Theming.Views;
 using NetPress.Users;
 
@@ -26,8 +27,8 @@ public sealed class PageContext
     /// <summary>令牌 CSS（<c>:root { --np-… }</c>）；没有为 <see langword="null"/>。</summary>
     public string? TokensCss { get; init; }
 
-    /// <summary>要输出的样式表 URL，按顺序。</summary>
-    public required IReadOnlyList<string> Stylesheets { get; init; }
+    /// <summary>本页排队的资源（样式、脚本、模块、内联片段）与 CSP 随机数。</summary>
+    public required PageAssets Assets { get; init; }
 
     /// <summary>全局样式表地址（<c>/_themes/_styles/{hash}.css</c>）；没有样式为 <see langword="null"/>。</summary>
     public string? StylesHref { get; init; }

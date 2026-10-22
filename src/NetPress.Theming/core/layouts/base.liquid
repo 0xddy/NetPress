@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% head %}
-  <style>body{margin:0;font:16px/1.6 system-ui,sans-serif;color:#1f2328;background:#fff}main,header,footer{max-width:720px;margin-inline:auto;padding:1rem}a{color:#2f5fd0}.pagination{margin-top:2rem}</style>
+  <style nonce="{{ csp_nonce }}">body{margin:0;font:16px/1.6 system-ui,sans-serif;color:#1f2328;background:#fff}main,header,footer{max-width:720px;margin-inline:auto;padding:1rem}a{color:#2f5fd0}.pagination{margin-top:2rem}</style>
 </head>
 <body class="{{ request.body_class }}">
   <header class="site-header"><a class="site-title" href="/">{{ site.name }}</a>{% if site.description %} <small>{{ site.description }}</small>{% endif %}</header>

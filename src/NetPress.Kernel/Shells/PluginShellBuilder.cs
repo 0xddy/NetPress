@@ -1,4 +1,5 @@
 using NetPress.Api;
+using NetPress.Assets;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
@@ -36,6 +37,9 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
 
     /// <inheritdoc />
     public IFormRegistry Forms => registries.Get<IFormRegistry>(plugin);
+
+    /// <inheritdoc />
+    public IAssetRegistry Assets => registries.Get<IAssetRegistry>(plugin);
 
     public void AddRegistry<TRegistry>(TRegistry registry)
         where TRegistry : class, IRegistry

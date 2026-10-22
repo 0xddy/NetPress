@@ -6,10 +6,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NetPress.Assets;
 using NetPress.Data;
 using NetPress.Kernel.Shells;
 using NetPress.Rendering;
 using NetPress.Themes;
+using NetPress.Theming.Assets;
 using NetPress.Theming.Liquid;
 using NetPress.Theming.Views;
 
@@ -48,11 +50,15 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<RegionStore>();
             shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());
             shell.AddScoped<ContentViewFactory>();
+            shell.AddScoped<AssetQueue>();
+            shell.AddScoped<IAssetQueue>(static shellServices => shellServices.GetRequiredService<AssetQueue>());
             shell.AddScoped<IPageRenderer, FluidPageRenderer>();
         }));
         services.AddSingleton<IShellRegistryContributor, FormRegistryContributor>();
+        services.AddSingleton<IShellRegistryContributor, AssetRegistryContributor>();
         services.AddSingleton<IShellPipelineContributor, ThemeStylesPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeAssetsPipeline>();
+        services.AddSingleton<IShellPipelineContributor, PluginAssetsPipeline>();
         return services;
     }
 
@@ -103,6 +109,78 @@ public static class ServiceCollectionExtensions
             }
 
             registries.Add(typeof(IFormRegistry), forms, RegistrySet.CorePluginId);
+        }
+    }
+
+    /// <summary>资源注册表：先登记主题链的约定资源（父在前：<c>assets/main.css</c> → 句柄为主题 ID 的样式，<c>assets/main.js</c> → <c>{id}-script</c> 页脚脚本，子主题依赖父主题的），插件随后登记自己的。</summary>
+    private sealed class AssetRegistryContributor(ThemeDirectory directory) : IShellRegistryContributor
+    {
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
+            var assets = new AssetRegistry();
+            if (context.Descriptor.Theme is { } themeId)
+            {
+                IReadOnlyList<ThemeInfo> chain = [];
+                try
+                {
+                    chain = directory.ResolveChain(themeId);
+                }
+                catch (InvalidOperationException)
+                {
+                    // 主题缺失由运行时报告；这里不登记
+                }
+
+                string? parentStyle = null;
+                string? parentScript = null;
+                foreach (var theme in chain.Reverse())
+                {
+                    if (File.Exists(Path.Combine(theme.Directory, "assets", "main.css")))
+                    {
+                        assets.Add(new AssetDefinition { Handle = theme.Id, Kind = AssetKind.Style, Url = ThemeRuntime.AssetUrl(theme, "main.css"), PluginId = RegistrySet.CorePluginId, DependsOn = parentStyle is null ? [] : [parentStyle], Always = true });
+                        parentStyle = theme.Id;
+                    }
+
+                    if (File.Exists(Path.Combine(theme.Directory, "assets", "main.js")))
+                    {
+                        var handle = theme.Id + "-script";
+                        assets.Add(new AssetDefinition { Handle = handle, Kind = AssetKind.Script, Url = ThemeRuntime.AssetUrl(theme, "main.js"), PluginId = RegistrySet.CorePluginId, DependsOn = parentScript is null ? [] : [parentScript], Always = true });
+                        parentScript = handle;
+                    }
+                }
+            }
+
+            registries.Add(typeof(IAssetRegistry), assets, RegistrySet.CorePluginId);
+        }
+    }
+
+    /// <summary>插件静态资源：<c>/_plugins/{id}/{version}/…</c> → 插件目录下的 <c>wwwroot/…</c>，长期缓存。只出 <c>wwwroot</c>，程序集与清单不暴露。</summary>
+    private sealed class PluginAssetsPipeline : IShellPipelineContributor
+    {
+        public int Order => 105;
+
+        public void Configure(IApplicationBuilder app, ShellBuildContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            if (context.HostServices.GetService<IWebHostEnvironment>() is null)
+            {
+                return;
+            }
+
+            foreach (var plugin in context.Plugins)
+            {
+                var root = Path.Combine(plugin.Directory, "wwwroot");
+                if (!Directory.Exists(root))
+                {
+                    continue;
+                }
+
+                app.UseStaticFiles(new StaticFileOptions
+                {
+                    RequestPath = $"{AssetRegistry.PluginPrefix}{plugin.Id}/{plugin.Version.ToNormalizedString()}",
+                    FileProvider = new PhysicalFileProvider(root),
+                    OnPrepareResponse = static ctx => ctx.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable",
+                });
+            }
         }
     }
 

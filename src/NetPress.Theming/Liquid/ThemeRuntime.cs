@@ -111,7 +111,6 @@ public sealed class ThemeRuntime : IDisposable
         Renderer = new FluidViewRenderer(Options);
         Resolver = new TemplateResolver(Files);
         Translations = LoadTranslations(layers, templateOptions.CultureInfo);
-        Stylesheets = [.. chain.Reverse().Where(static t => File.Exists(Path.Combine(t.Directory, "assets", "main.css"))).Select(static t => AssetUrl(t, "main.css"))];
         Variations = LoadVariations(chain);
         Declarations = MergeDeclarations(chain);
         _styles = Compute(ThemeSettings.Empty);
@@ -313,9 +312,6 @@ public sealed class ThemeRuntime : IDisposable
 
     /// <summary>令牌 CSS。</summary>
     public string? TokensCss => Volatile.Read(ref _styles).TokensCss;
-
-    /// <summary>主题样式表 URL，父主题在前。</summary>
-    public IReadOnlyList<string> Stylesheets { get; }
 
     /// <summary>主题资源的 URL：<c>/_themes/{id}/{version}/{path}</c>。</summary>
     /// <param name="theme">主题。</param>
@@ -763,6 +759,7 @@ public sealed class ThemeRuntime : IDisposable
         {
             parser.RegisterEmptyTag("head", Head);
             parser.RegisterEmptyTag("footer", Footer);
+            parser.RegisterExpressionTag("asset", Asset);
             parser.RegisterEmptyTag("paginate", Paginate);
             parser.RegisterExpressionTag("menu", Menu);
             parser.RegisterExpressionTag("region", (expression, writer, encoder, context) => Region(runtime, expression, writer, encoder, context));
@@ -1165,7 +1162,9 @@ public sealed class ThemeRuntime : IDisposable
             writer.Write("\">\n<meta name=\"generator\" content=\"NetPress\">\n");
             if (!string.IsNullOrEmpty(page.TokensCss))
             {
-                writer.Write("<style id=\"np-tokens\">");
+                writer.Write("<style id=\"np-tokens\" nonce=\"");
+                writer.Write(page.Assets.Nonce);
+                writer.Write("\">");
                 writer.Write(page.TokensCss);
                 writer.Write("</style>\n");
             }
@@ -1177,15 +1176,18 @@ public sealed class ThemeRuntime : IDisposable
                 writer.Write("\">\n");
             }
 
-            foreach (var href in page.Stylesheets)
-            {
-                writer.Write("<link rel=\"stylesheet\" href=\"");
-                writer.Write(encoder.Encode(href));
-                writer.Write("\">\n");
-            }
-
+            // 排队的资源：样式、内联样式、import map、模块、头部脚本（视图里排的队这时已经排好）
+            page.Assets.WriteHead(writer);
             writer.Write(page.HeadHtml.Value);
             return new ValueTask<Completion>(Completion.Normal);
+        }
+
+        /// <summary><c>{% asset 'handle' %}</c>：在模板里排队一个登记过的资源。</summary>
+        private static async ValueTask<Completion> Asset(Expression expression, TextWriter writer, TextEncoder encoder, TemplateContext context)
+        {
+            var handle = (await expression.EvaluateAsync(context)).ToStringValue();
+            Page(context)?.Assets.Queue.Enqueue(handle);
+            return Completion.Normal;
         }
 
         /// <summary><c>{% footer %}</c>：<c>Render.Footer</c>（相当于 <c>wp_footer()</c>）；脚本与 import map 随资源排队加入。</summary>
@@ -1193,6 +1195,7 @@ public sealed class ThemeRuntime : IDisposable
         {
             if (Page(context) is { } page)
             {
+                page.Assets.WriteFooter(writer);
                 writer.Write(page.FooterHtml.Value);
             }
 

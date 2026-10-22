@@ -102,8 +102,10 @@ public sealed class ThemingTests
         Assert.Contains("<html lang=\"zh-CN\">", html, StringComparison.Ordinal);
         Assert.Contains("<title>Hello World ✦ · 测试站</title>", html, StringComparison.Ordinal);
         Assert.Contains("<link rel=\"canonical\" href=\"https://example.test/hello-world\">", html, StringComparison.Ordinal);
-        Assert.Contains("<style id=\"np-tokens\">:root{--np-color-primary:#2f5fd0;", html, StringComparison.Ordinal);
-        Assert.Contains("<link rel=\"stylesheet\" href=\"/_themes/aurora/0.1.0/main.css\">", html, StringComparison.Ordinal);
+        Assert.Contains("<style id=\"np-tokens\" nonce=\"", html, StringComparison.Ordinal);
+        Assert.Contains(":root{--np-color-primary:#2f5fd0;", html, StringComparison.Ordinal);
+        // 主题的 assets/main.css 走资源注册表（句柄 = 主题 ID，每页排队）
+        Assert.Contains("<link rel=\"stylesheet\" id=\"aurora-css\" href=\"/_themes/aurora/0.1.0/main.css\">", html, StringComparison.Ordinal);
         Assert.Contains("<body class=\"singular singular-post\">", html, StringComparison.Ordinal);
         Assert.Contains("<article class=\"entry\">", html, StringComparison.Ordinal);
         Assert.Contains("<h1>Hello World ✦</h1>", html, StringComparison.Ordinal);
@@ -162,7 +164,7 @@ public sealed class ThemingTests
         Assert.Equal(200, single.StatusCode);
         Assert.Contains("<article class=\"entry entry-post\">", single.Body, StringComparison.Ordinal);
         // starter 主题没有 settings：令牌来自核心默认层，所以任何主题都有完整的 --np-* 集合
-        Assert.Contains("<style id=\"np-tokens\">:root{--np-color-primary:#2f5fd0;", single.Body, StringComparison.Ordinal);
+        Assert.Contains(":root{--np-color-primary:#2f5fd0;", single.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("/_themes/starter/", single.Body, StringComparison.Ordinal);
 
         var front = await site.SendAsync("/", Ct);

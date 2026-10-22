@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using NetPress.Assets;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -16,6 +17,7 @@ using NetPress.Kernel.Shells;
 using NetPress.Menus;
 using NetPress.Rendering;
 using NetPress.Routing;
+using NetPress.Theming.Assets;
 using NetPress.Theming.Liquid;
 using NetPress.Theming.Views;
 using NetPress.Users;
@@ -39,6 +41,9 @@ public sealed class FluidPageRenderer : IPageRenderer
     private readonly ContentViewFactory _views;
     private readonly SiteSnapshotProvider _site;
     private readonly IOptions<SiteOptions> _siteOptions;
+    private readonly IOptions<ThemingOptions> _themingOptions;
+    private readonly IAssetRegistry _assets;
+    private readonly AssetQueue _queue;
     private readonly IServiceProvider _services;
     private readonly IHostEnvironment? _environment;
 
@@ -54,6 +59,9 @@ public sealed class FluidPageRenderer : IPageRenderer
     /// <param name="views">内容视图工厂。</param>
     /// <param name="site">站点快照。</param>
     /// <param name="siteOptions">站点选项。</param>
+    /// <param name="themingOptions">主题子系统选项（CSP 头）。</param>
+    /// <param name="assets">资源注册表。</param>
+    /// <param name="queue">本次请求的资源队列。</param>
     /// <param name="services">本次请求的服务作用域（标签用）。</param>
     /// <param name="environment">宿主环境（开发环境显示模板错误原因）。</param>
     public FluidPageRenderer(
@@ -68,6 +76,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         ContentViewFactory views,
         SiteSnapshotProvider site,
         IOptions<SiteOptions> siteOptions,
+        IOptions<ThemingOptions> themingOptions,
+        IAssetRegistry assets,
+        AssetQueue queue,
         IServiceProvider services,
         IHostEnvironment? environment = null)
     {
@@ -82,6 +93,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         ArgumentNullException.ThrowIfNull(views);
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(siteOptions);
+        ArgumentNullException.ThrowIfNull(themingOptions);
+        ArgumentNullException.ThrowIfNull(assets);
+        ArgumentNullException.ThrowIfNull(queue);
         ArgumentNullException.ThrowIfNull(services);
         _theme = theme;
         _hooks = hooks;
@@ -94,6 +108,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         _views = views;
         _site = site;
         _siteOptions = siteOptions;
+        _themingOptions = themingOptions;
+        _assets = assets;
+        _queue = queue;
         _services = services;
         _environment = environment;
     }
@@ -139,6 +156,11 @@ public sealed class FluidPageRenderer : IPageRenderer
 
         http.Response.StatusCode = statusCode;
         http.Response.ContentType = "text/html; charset=utf-8";
+        if (_themingOptions.Value.ContentSecurityPolicy is { Length: > 0 } policy)
+        {
+            http.Response.Headers.ContentSecurityPolicy = policy.Replace("{nonce}", _queue.Nonce, StringComparison.Ordinal);
+        }
+
         await http.Response.WriteAsync(html, Encoding.UTF8, cancellationToken);
     }
 
@@ -240,6 +262,10 @@ public sealed class FluidPageRenderer : IPageRenderer
         }
 
         var title = _hooks.Apply(RenderHooks.Title, DocumentTitle(request, content, site.Name), request);
+
+        // 资源排队：插件按页面类型决定排哪些（相当于 wp_enqueue_scripts）；模板里还能 {% asset %}
+        var pageAssets = new PageAssets(_assets, _queue);
+        await _hooks.DoAsync(AssetHooks.Enqueue, new AssetEnqueueArgs(_queue, request), cancellationToken);
         var page = new PageContext
         {
             CsrfField = csrfField,
@@ -247,7 +273,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             Description = content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
             Canonical = baseUrl + route.Path,
             TokensCss = _theme.TokensCss,
-            Stylesheets = _theme.Stylesheets,
+            Assets = pageAssets,
             StylesHref = _theme.StylesHash is { } hash ? ServiceCollectionExtensions.ThemeStylesPipeline.PathFor(hash) : null,
             HeadHtml = _hooks.Apply(RenderHooks.Head, Html.Empty, request),
             FooterHtml = _hooks.Apply(RenderHooks.Footer, Html.Empty, request),
@@ -264,6 +290,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         context.SetValue("site", siteView);
         context.SetValue("request", requestView);
         context.SetValue("theme", _theme.CreateThemeView());
+        context.SetValue("csp_nonce", pageAssets.Nonce);
         context.SetValue("user", await UserViewAsync(cancellationToken));
         context.SetValue("menus", menus.ToDictionary(static m => m.Key, static m => (object?)m.Value.ToList(), StringComparer.Ordinal));
         context.SetValue("contents", contents);

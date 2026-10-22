@@ -14,6 +14,46 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 4 第 3 周：资源排队——注册表、依赖与版本、按需排队、import map、CSP 随机数</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 4 第四条：插件与主题登记样式、脚本、ES 模块（带依赖与版本），每页按需排队，<code>{% head %}</code> / <code>{% footer %}</code> 按依赖顺序输出，模块进 import map，内联片段带 CSP 随机数、可选 CSP 头。仍是后端。按 <a href="33-collaboration.html">33</a> 的范式：调研执行者（Opus）先交现状地图，主管定契约并做核心（SDK、注册表、队列、解析与输出、插件静态资源管线、渲染器与标签接线、快照配置），测试文件交一个执行者（Opus），主管冒烟、文档、验收。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（16 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>登记：带依赖与版本，相当于 <code>wp_register_style / script</code>；主题的资源同样走它</td><td>通过</td><td><code>AssetTests</code>：句柄 / 属性名 / 来源校验，重复句柄报出先登记的插件，冻结后拒绝；三种来源的地址（<code>wwwroot/x</code> → <code>/_plugins/{id}/{version}/x</code>、站内路径默认 <code>?v=插件版本</code>、外链原样）；主题链的 <code>assets/main.css</code> / <code>main.js</code> 登记成 <code>{id}</code> / <code>{id}-script</code>，子依赖父（临时父子主题用例：<code>p-css</code> 在 <code>c-css</code> 前，页脚有 <code>c-script-js</code>）</td></tr>
+  <tr><td>按需排队：钩子与模板里都能排；视图里排的队 <code>{% head %}</code> 来得及</td><td>通过</td><td><code>Assets.Enqueue</code> 钩子按 <code>IsSingular</code> 排队：单页头部有 <code>acme-css</code>、import map、模块脚本，页脚有内联脚本，首页一个都没有；用户覆盖的 <code>single.liquid</code> 里 <code>{% asset 'acme' %}</code> 排的队出现在头部；未登记的句柄只记警告</td></tr>
+  <tr><td>依赖排序；缺失与成环不拖垮页面</td><td>通过</td><td>a → b → c 输出顺序 c、b、a；缺依赖的那条不出、其余照出；成环的不出；<code>always</code> 在显式排队的前面；<code>Dequeue</code> 能取消 <code>always</code></td></tr>
+  <tr><td>import map 与模块</td><td>通过</td><td>两个模块（一个只作依赖）：import map 的 JSON 精确匹配，只作依赖的出 <code>modulepreload</code>，排队的出 <code>&lt;script type="module" id="…-js"&gt;</code></td></tr>
+  <tr><td>CSP 随机数与 CSP 头</td><td>通过</td><td>令牌样式、import map、内联样式 / 脚本的 <code>nonce</code> 同一个值、同一请求内稳定；模板 <code>{{ csp_nonce }}</code> 与头部一致；配置 <code>Themes:ContentSecurityPolicy</code> 后响应头的 <code>{nonce}</code> 换成同一个随机数，不配置不发头；宿主冒烟：响应头 <code>Content-Security-Policy: … 'nonce-…'</code> 与 <code>&lt;style id="np-tokens" nonce="…"&gt;</code> 同一个值</td></tr>
+  <tr><td>插件静态资源长期缓存</td><td>通过</td><td>宿主冒烟：在内置模块目录放 <code>wwwroot/np-smoke.css</code>，<code>/_plugins/netpress.posts/{version}/np-smoke.css</code> 200、<code>text/css</code>、<code>immutable</code>；同目录的 <code>NetPress.Host.dll</code> 404（只出 <code>wwwroot</code>）</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约（主管）</td><td><code>NetPress.Assets</code>：<code>AssetKind</code>、<code>AssetDefinition</code>（句柄、地址、版本、依赖、<code>Always</code>、<code>InHead</code>、<code>Media</code>、额外属性）、<code>IAssetRegistry</code>（<code>Style / Script / Module</code>）、<code>IAssetQueue</code>（<code>Nonce</code>、<code>Enqueue / Dequeue / IsEnqueued</code>、<code>AddInlineStyle / AddInlineScript</code>）、<code>AssetHooks.Enqueue</code>；<code>IShellBuilder.Assets</code></td></tr>
+  <tr><td>主题子系统（主管）</td><td><code>AssetRegistry</code>（校验、插件视角的地址解析、冻结）、<code>AssetQueue</code>（请求作用域，随机数惰性生成）、<code>PageAssets</code>（依赖展开、头部 / 页脚输出、import map、<code>&lt;/script</code> 转义）、<code>AssetRegistryContributor</code>（主题链约定资源）、<code>PluginAssetsPipeline</code>（Order 105，<code>/_plugins/{id}/{version}/</code> → <code>wwwroot</code>）、<code>ThemingOptions.ContentSecurityPolicy</code>、渲染器触发 <code>Assets.Enqueue</code> 并发 CSP 头、<code>{% asset %}</code> 标签、<code>{{ csp_nonce }}</code>、核心兜底布局的内联样式带 nonce；去掉了运行时写死的 <code>Stylesheets</code> 列表</td></tr>
+  <tr><td>测试（执行者 · Opus）</td><td>新增 <code>AssetTests</code>（7 个用例：注册表校验与三种地址、依赖展开与缺失 / 成环、头部与页脚全等输出、插件按页面类型排队、模板 <code>{% asset %}</code> 与随机数同值、CSP 头、临时父子主题链）；主管改了两条旧断言、快照配置加随机数占位、重新接受 7 个快照（令牌样式带 nonce，主题样式表链接带 <code>id="aurora-css"</code>）。Debug 与 Release 各 360 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>主题资源进注册表而不是另一套</td><td>注册表在 Shell 构建期冻结，主题运行时却在第一次请求才创建；主题链的约定资源不依赖数据库，所以由注册表贡献者在构建期先登记（父在前，子依赖父），插件随后登记的可以依赖主题句柄。第 4 周的主题程序集 <code>theme.Assets</code> 也走同一条路</td></tr>
+  <tr><td>地址与版本</td><td>插件目录下的文件只出 <code>wwwroot</code>，地址带插件版本段、长期缓存，不另加 <code>?v=</code>；站内路径默认 <code>?v=插件版本</code>；外链原样。内置模块的目录是宿主程序目录，所以它们共用一个 <code>wwwroot</code>（各自前缀），程序集与清单不暴露</td></tr>
+  <tr><td>缺依赖、成环、未登记</td><td>都不让页面 500：记警告，缺依赖或成环的那条不输出（WordPress 同样处理），其余照出；<code>Enqueue</code> 未登记的句柄忽略</td></tr>
+  <tr><td>模块怎么出</td><td>import map 放头部（必须在任何模块脚本前）；排队的模块出 <code>&lt;script type="module"&gt;</code>（本身延迟执行，放头部），只作依赖的模块只进 import map 并 <code>modulepreload</code>（与 WordPress 的 Script Modules API 一致）</td></tr>
+  <tr><td>CSP 默认不发</td><td>随机数每页都有、内联片段都带，但 CSP 头默认关：内容里的内联 <code>style</code> 太多，严格的 <code>style-src</code> 会把文章排版打坏；站点按需配置 <code>Themes:ContentSecurityPolicy</code>（示例在选项注释里），<code>{nonce}</code> 换成本次随机数。随机数用十六进制（128 位）而不是 base64：测试执行者发现 <code>{{ csp_nonce }}</code> 会过 HTML 编码器，base64 里的 <code>+</code> 会变成 <code>&amp;#x2B;</code>（浏览器能解但快照擦除匹配不上）；十六进制没有这个问题，主题作者不用记着加 <code>raw</code>。快照测试把 nonce 替换成占位</td></tr>
+  <tr><td>每次输出时重新解析</td><td><code>{% head %}</code> 与 <code>{% footer %}</code> 各自展开一次队列，所以布局里 <code>{% head %}</code> 之后（页脚片段里）排的脚本还能落到页脚，只是样式与模块赶不上头部</td></tr>
+  <tr><td>这周没做的</td><td>区块清单声明的自动排队（阶段 7）；合并、内联关键 CSS（插件）；<code>asset list</code> 之类的诊断命令（随后台的诊断页）；清单 <code>imageSizes</code> / <code>templates.custom</code> 仍不解析</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 4 第 4 周：主题程序集（<code>Theme</code> 基类与 <code>IThemeBuilder</code>：Liquid 过滤器 / 标签、区块样式、样板目录、<code>theme.Assets</code>、仅前台钩子）、子主题的 Configure 顺序、预览（签名 cookie）与切换（菜单迁移）。</li>
+  <li>之后：Aurora 完善与 SEO / Feed / 站点地图模块，阶段 4 收尾。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 4 第 2 周：theme.json 分层合并、全局样式表、风格变体、主题选项与设置存储——第一周按 33 的主管-执行者范式推进</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 4 第三条的计划：<code>theme.json</code> 解析与五层合并（核心默认 → 父主题 → 子主题 → 风格变体 → 用户全局样式）、<code>styles</code> 三级编译成按内容哈希缓存的全局样式表、<code>styles/*.json</code> 风格变体、主题选项的类型系统 / 校验 / 持久化（表单数据由 API 给出）、通用设置存储 <code>ISettingStore</code> 与 <code>Settings.Changed</code> 钩子。仍是后端；选项表单与风格变体切换的界面等后台 UI 设计方案。这周第一次按 <a href="33-collaboration.html">33</a> 的范式分工：主管定契约并做核心（SDK、数据层、主题运行时、存储、样式表端点），三个执行者并行做 API 端点（Opus）、命令行（Sonnet）、测试文件（Opus），主管接线、门禁、验收。</p>
 

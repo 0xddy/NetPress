@@ -130,7 +130,7 @@
 <p>层叠提供者自己缓存查找结果与内容快照（Fluid 每次渲染片段都调 <code>GetFileInfo</code> 校验修改时间，直接接物理目录整页慢 8.5 倍），由层版本号而不是文件监视驱动失效；开发环境把 <code>Themes:CacheTemplates</code> 关掉，改模板立即生效。</p>
 
 <p><strong>实现状态（阶段 2 第 4 周）</strong>：模板层级、层叠文件提供者（子主题 → 父主题 → 插件 <code>templates/</code> → 核心兜底，核心兜底模板嵌在主题子系统程序集里）、<code>{% layout %}</code> / <code>{% render %}</code>、<code>{% head %}</code> / <code>{% footer %}</code>（标题、description、canonical、令牌 CSS、主题 <code>assets/main.css</code>、<code>Render.Head</code> / <code>Render.Footer</code> 钩子）、<code>{% paginate %}</code>、过滤器 <code>t</code>（暂直通）/ <code>date</code> / <code>permalink</code> / <code>excerpt</code> / <code>asset_url</code>、设计令牌编译成 <code>--np-*</code> 自定义属性、主题资源 <code>/_themes/{id}/{version}/</code> 已落地；<code>{% menu %}</code> / <code>{% region %}</code> 输出占位容器，<code>image_url</code> / <code>image_tag</code> 给 nil，<code>{% query %}</code> / <code>{% blocks %}</code> / <code>{% form %}</code>、主题程序集、风格变体与用户全局样式随阶段 3–4 加入。</p>
-<p><strong>实现状态（阶段 3–4）</strong>：<code>{% menu %}</code>、<code>image_url / image_tag</code> 已接真数据（阶段 3 第 4 周）。阶段 4 第 1 周：用户覆盖层（<code>theme_templates</code> 表，<code>ITemplateOverrideStore</code>，保存前 <code>ITemplateValidator</code> 校验，改动即时生效，API <code>/api/v1/admin/themes/{id}/templates</code> 与 <code>theme template</code> 命令）、<code>{% region %}</code>（<code>theme_regions</code> 表，<code>IRegionStore</code>，<code>Render.Region</code> 钩子）、<code>{% blocks %}</code>（样板 <code>patterns/*.json</code> 或区块树值）、<code>{% query %}</code>（<code>type / status / search / author / parent / term / where / order / limit / page / exclude</code>）、<code>{% form %}</code> / <code>{% csrf %}</code>（<code>IFormRegistry</code>，核心登记 <code>login / logout / comment</code>）、过滤器 <code>t</code>（<code>locales/{区域性}.json</code> 按子 → 父 → 核心合并）、<code>slugify / word_count / reading_time / json</code>、页面快照测试。阶段 4 第 2 周：<code>theme.json</code> 五层合并（<code>StyleMerge</code>，核心默认 → 父 → 子 → 变体 → 用户全局样式，数组按 slug 合并）、<code>styles</code> 三级编译成按内容哈希缓存的全局样式表（<code>/_themes/_styles/{hash}.css</code>，<code>{% head %}</code> 输出 <code>np-styles</code> 链接）、风格变体 <code>styles/*.json</code>、主题选项的类型系统与校验（<code>ThemeOptionDeclaration</code>）、按主题 ID 存库的设置（<code>IThemeSettingsStore</code>，键 <code>netpress.theme.{id}</code>）、模板 <code>theme.options / theme.variation</code>、API <code>/api/v1/admin/themes/{id}/options | variations | settings</code> 与 <code>theme option / variation / styles</code> 命令。主题程序集、资源排队、预览与切换随阶段 4 后几周加入。</p>
+<p><strong>实现状态（阶段 3–4）</strong>：<code>{% menu %}</code>、<code>image_url / image_tag</code> 已接真数据（阶段 3 第 4 周）。阶段 4 第 1 周：用户覆盖层（<code>theme_templates</code> 表，<code>ITemplateOverrideStore</code>，保存前 <code>ITemplateValidator</code> 校验，改动即时生效，API <code>/api/v1/admin/themes/{id}/templates</code> 与 <code>theme template</code> 命令）、<code>{% region %}</code>（<code>theme_regions</code> 表，<code>IRegionStore</code>，<code>Render.Region</code> 钩子）、<code>{% blocks %}</code>（样板 <code>patterns/*.json</code> 或区块树值）、<code>{% query %}</code>（<code>type / status / search / author / parent / term / where / order / limit / page / exclude</code>）、<code>{% form %}</code> / <code>{% csrf %}</code>（<code>IFormRegistry</code>，核心登记 <code>login / logout / comment</code>）、过滤器 <code>t</code>（<code>locales/{区域性}.json</code> 按子 → 父 → 核心合并）、<code>slugify / word_count / reading_time / json</code>、页面快照测试。阶段 4 第 2 周：<code>theme.json</code> 五层合并（<code>StyleMerge</code>，核心默认 → 父 → 子 → 变体 → 用户全局样式，数组按 slug 合并）、<code>styles</code> 三级编译成按内容哈希缓存的全局样式表（<code>/_themes/_styles/{hash}.css</code>，<code>{% head %}</code> 输出 <code>np-styles</code> 链接）、风格变体 <code>styles/*.json</code>、主题选项的类型系统与校验（<code>ThemeOptionDeclaration</code>）、按主题 ID 存库的设置（<code>IThemeSettingsStore</code>，键 <code>netpress.theme.{id}</code>）、模板 <code>theme.options / theme.variation</code>、API <code>/api/v1/admin/themes/{id}/options | variations | settings</code> 与 <code>theme option / variation / styles</code> 命令。阶段 4 第 3 周：资源排队（<code>IAssetRegistry</code> / <code>shell.Assets.Style | Script | Module</code>，依赖、版本、<code>always</code>，插件 <code>wwwroot</code> 由 <code>/_plugins/{id}/{version}/</code> 出；<code>IAssetQueue</code> 请求作用域，<code>Assets.Enqueue</code> 钩子与 <code>{% asset %}</code> 标签排队、内联片段；import map 与 <code>modulepreload</code>；CSP 随机数 <code>{{ csp_nonce }}</code> 与 <code>Themes:ContentSecurityPolicy</code>）。主题程序集、预览与切换随阶段 4 第 4 周加入。</p>
 
 <h2>Liquid 模板</h2>
 <pre data-title="templates/single-event.liquid"><code class="liquid">{% layout 'base' %}
@@ -210,20 +210,28 @@
 <p>编码器是 <code>HtmlEncoder.Create(UnicodeRanges.All)</code>：Fluid 默认的编码器会把所有非 ASCII 字符（含中文）编成数字实体，输出膨胀 21%；<code>+</code> 固定被编成 <code>&amp;#x2B;</code>，属性里合法。</p>
 
 <h2>资源排队</h2>
-<pre data-title="注册与排队"><code class="cs">// 插件里注册（带依赖与版本，相当于 wp_register_style）；主题程序集用 theme.Assets 做同样的事
-shell.Assets.Style("acme-events", "wwwroot/events.css", dependsOn: ["np-blocks"]);
-shell.Assets.Module("acme-map", "wwwroot/map.js");            // ES 模块，进 import map
+<pre data-title="注册与排队"><code class="cs">// 插件里登记（带依赖与版本，相当于 wp_register_style / wp_register_script）；主题程序集用 theme.Assets 做同样的事
+shell.Assets.Style("acme-events", "wwwroot/events.css", dependsOn: ["aurora"]);   // → /_plugins/acme/1.2.0/events.css
+shell.Assets.Script("acme-ui", "/acme/ui.js", attributes: new Dictionary&lt;string, string&gt; { ["defer"] = "" });   // 站内路径默认带 ?v=插件版本
+shell.Assets.Module("acme-map", "wwwroot/map.js", always: false);   // ES 模块：句柄就是 import map 里的裸说明符
 
-// 什么时候输出：主题清单里声明“总是排队”，或在渲染时按需排队
-hooks.On(RequestHooks.Resolved, (e, ctx) =&gt;
+// 什么时候输出：always: true 的每页都排；其余在 Assets.Enqueue 钩子里按页面类型排（相当于 wp_enqueue_scripts）
+shell.Hooks.On(AssetHooks.Enqueue, static (e, _) =&gt;
 {
-    if (e.Request.IsSingular("event")) ctx.Services.GetRequiredService&lt;IAssetQueue&gt;().Enqueue("acme-map");
+    if (e.Request.IsSingularOf("event"))
+    {
+        e.Queue.Enqueue("acme-map");
+        e.Queue.AddInlineScript("window.acme = { api: '/api/acme/v1' };");   // 带 nonce
+    }
+
     return ValueTask.CompletedTask;
 });</code></pre>
 <ul>
-  <li>区块的样式和脚本只在页面上出现该区块时才排队。</li>
-  <li>资源 URL 带版本段，长期缓存；可选合并与内联关键 CSS（插件实现）。</li>
-  <li>CSP：<code>{% head %}</code> 输出的内联片段带随机数，配合 CSP 头。</li>
+  <li>来源三种写法：<code>wwwroot/x</code>（插件目录下的文件，由核心在 <code>/_plugins/{id}/{version}/</code> 出，长期缓存，只出 <code>wwwroot</code>）、<code>/x</code>（站内路径，默认 <code>?v=插件版本</code>）、<code>https://…</code>（原样）。主题链的 <code>assets/main.css</code> / <code>assets/main.js</code> 自动登记成句柄 <code>{主题 ID}</code> / <code>{主题 ID}-script</code>、每页排队，子主题依赖父主题。</li>
+  <li>依赖先输出；任一依赖没登记或成环，这条不输出（记警告，页面不 500）；排未登记的句柄也只记警告。<code>Dequeue</code> 能取消 <code>always</code> 的。</li>
+  <li>输出位置：<code>{% head %}</code> 出样式（<code>id="{句柄}-css"</code>）、内联样式、import map（排队的与只作依赖的模块都在里面）、只作依赖的模块的 <code>modulepreload</code>、排队的模块的 <code>&lt;script type="module"&gt;</code>、<code>inHead</code> 的脚本、头部内联脚本；<code>{% footer %}</code> 出页脚脚本（<code>id="{句柄}-js"</code>）与页脚内联脚本，再接 <code>Render.Footer</code>。<code>{% head %}</code> 在视图之后执行，所以模板里 <code>{% asset 'acme-map' %}</code> 排的队来得及。</li>
+  <li>CSP：每个请求一个随机数（<code>IAssetQueue.Nonce</code>，模板里 <code>{{ csp_nonce }}</code>），令牌样式、import map、内联片段都带 <code>nonce</code>；配置 <code>Themes:ContentSecurityPolicy</code>（<code>{nonce}</code> 占位）就在页面响应上发 CSP 头，默认不发——内容里的内联样式太多，策略由站点自己定。</li>
+  <li>还没做：区块清单声明的自动排队（随区块系统）、合并与内联关键 CSS（插件实现）。</li>
 </ul>
 
 <h2>主题程序集</h2>
