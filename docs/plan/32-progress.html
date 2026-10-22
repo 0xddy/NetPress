@@ -14,6 +14,60 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 5 第 5 周：熔断与自动暂停、诊断数据、多实例同步、更新与回滚、不可变部署——阶段 5「插件系统完整」收尾</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 5 最后两条。调研确认：钩子表的 <code>PluginFaultTracker</code> 早就在计数、发故障事件，但全仓没有订阅者；<code>ShellHost.Diagnostics()</code>、加载器诊断、钩子统计都在却没有任何 HTTP 出口（统计还默认关着）；包只在本地目录、另一个节点轮询到新描述会在 Resolve 步失败；装了新版本没有任何路径把描述里的版本换掉；<code>AllowRuntimeInstall=false</code> 只拦安装。按 <a href="33-collaboration.html">33</a>：主管做熔断器、更新 / 回滚、包存储与同步、状态扩展、构建报告的迁移记录；API 与命令行、内核测试、任务失败计数与配置分别交三个执行者（Opus），主管验收。</p>
+
+<h3>阶段 5 验收对照（30）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>安装 / 升级 / 回滚 / 卸载端到端测试</td><td>通过</td><td>命令行：第 2 周的 <code>CliTests.安装启用停用卸载插件包</code> 与本周的 <code>插件更新回滚熔断与诊断</code>（本地源两个版本：<code>plugin updates --check</code> 看到新版本 → <code>plugin update</code> 切过去 → <code>plugin rollback</code> 回来 → <code>plugin suspend</code> / <code>resume</code> → <code>diagnostics</code>）；API：<code>PluginInstallApiTests</code>（装 / 启用 / 删包）与 <code>PluginUpdateApiTests.检查更新后更新回滚与开关自动更新</code>；内核：<code>PluginUpdaterTests</code>（本地源三个版本：检查 → 更新 → 回滚 → 不再来回翻；构建失败描述不动）与 <code>PluginInstallerTests</code>（装 / 卸 / 卸载回调）</td></tr>
+  <tr><td>依赖冲突共存测试</td><td>通过</td><td>第 3 周 <code>PrivateDependencyTests</code>：两个插件各带不同版本的同名私有依赖共存、停用后两个上下文都卸载</td></tr>
+  <tr><td>故障插件被自动暂停</td><td>通过</td><td><code>PluginCircuitBreakerTests</code> 7 个：连续出错达到阈值时停用插件并改站点描述（阈值 3，后台任务，轮询等描述版本变）、熔断时连带停用依赖它的插件（原因含被依赖者 ID）、内置模块达到阈值不停用只记严重日志、关掉自动暂停时只告警、钩子之外上报的错误达到阈值一样熔断、手动熔断再恢复加回描述并清掉标记、更新后的观察期内熔断回滚到上一版本；API <code>PluginUpdateApiTests.手动熔断与恢复插件</code>（<code>suspend</code> 后列表 <code>suspended=true</code> 且不再启用，<code>resume</code> 回来）；任务：<code>JobQueueTests.插件任务失败计入熔断核心任务不计</code>（插件任务失败计入当前 Shell 的故障追踪器，核心任务不计）</td></tr>
+  <tr><td>开发模式下热替换后旧上下文被回收</td><td>通过</td><td>第 2 阶段 <code>DevelopmentPluginTests.开发目录里的插件进可回收上下文停用后卸载</code>，第 3 周共存用例再验</td></tr>
+  <tr><td>三个示例插件只依赖 SDK 完成</td><td>通过</td><td>四个示例（HelloHooks、Events 及其契约、EventReminders、ReadingTime）的项目只引用 <code>NetPress.Sdk</code> / <code>NetPress.Sdk.Data</code> 与自己的契约程序集（<code>samples/Directory.Build.props</code> 统一引用 SDK）；共享程序集表由架构测试 <code>PackagingTests</code> 锁住；打包验证 Events 包里没有 EF 与 SDK 的 DLL（第 4 周）</td></tr>
+</table></div>
+
+<h3>本周验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（14 / 15 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>诊断页数据：钩子表（处理器、耗时、错误）、注册表归属、Shell 构建、加载器、故障</td><td>通过</td><td><code>DiagnosticsApiTests.诊断端点给出构建钩子注册表与加载器</code>：<code>shell.version</code> / 各步耗时 / 插件顺序、<code>hooks.collectsStatistics</code> 为真且处理器非空、<code>registries</code> 里有 <code>netpress</code> 的项、<code>loader</code> 字段齐全，非管理员 403；命令行 <code>diagnostics</code> 输出含「Shell」</td></tr>
+  <tr><td>多实例：另一节点装的包能同步过来、描述变化各自重建</td><td>通过</td><td><code>PluginPackageSyncTests</code> 3 个（内存 <code>IPluginPackageStore</code> 假实现，两个站点各自的安装目录）：装的包存进共享存储、另一个节点 <code>SyncAsync</code> 下来（<code>install.json</code> / <code>plugin.json</code> 就位、再同步为空、卸载后存储里没了）；关掉同步 / 不可变部署 / 没有共享存储时不同步；描述版本变大时轮询器先同步包再重建（新 Shell 里有另一节点装的插件）。<code>PluginPackageStoreTests</code> 2 个：EF 实现存 / 列 / 读回字节一致 / 覆盖同版本、按版本删与全部删</td></tr>
+  <tr><td>更新检查、更新、回滚、自动更新；观察期内熔断自动回滚</td><td>通过</td><td>API <code>PluginUpdateApiTests.检查更新后更新回滚与开关自动更新</code>（本地源 1.0.0 / 1.1.0：<code>updates/check</code> 看到 1.1.0，<code>update</code> 200 且 <code>diagnostics/shell.pluginOrder</code> 变成 <code>id@1.1.0</code>，<code>rollback</code> 200 回 1.0.0，没升级过的插件回滚 422，<code>auto-update</code> 开关进列表）；内核：<code>PluginUpdaterTests</code> 6 个：检查更新只给稳定版（当前是预发布时才给预览）、更新切到新版本并记下观察期（状态 <code>Version / PreviousVersion</code>、存储版本 +1、两个版本的包都在）、回滚换回上一版本之后不再来回翻（再回滚 <code>no-previous</code>）、没启用与不可变部署与上一版本没了时失败（各自的 <code>Code</code>）、更新后 Shell 构建失败时描述不动新包留着（新版清单声明不存在的依赖 → Resolve 步失败）、开了自动更新的插件检查时自己更新（<code>PluginUpdateChecker.RunOnceAsync</code>）；观察期回滚见熔断用例</td></tr>
+  <tr><td>不可变部署：安装 / 卸载 / 更新 / 同步都拦住</td><td>通过</td><td>API <code>PluginUpdateApiTests.不可变部署模式不能更新也不能删包</code>（<code>update</code> 与 <code>DELETE …/package</code> 403）；内核 <code>PluginInstallerTests.要求签名与不可变部署</code>（安装）；内核 <code>PluginUpdaterTests</code>（更新 <code>immutable</code>）与 <code>PluginPackageSyncTests</code>（不可变模式不同步）</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>内核（主管）</td><td><code>PluginCircuitBreaker</code>（宿主单例 + hosted：订阅 <code>ShellHost.Changed</code> 挂到当前 Shell 的故障追踪器；熔断 = 依赖者一起从描述拿掉 → 重建 → 存描述 → 状态记 <code>SuspendedAt / SuspendedReason</code>；内置模块只告警；观察期内改回滚；<code>SuspendAsync / ResumeAsync / Report / Trips</code>）；<code>IPluginUpdater / PluginUpdater</code>（<code>CheckAsync / UpdateAsync / RollbackAsync / SetAutoUpdateAsync / Observations</code>，切版本 = 改描述里的 <code>PluginRef</code> 重建，失败描述不动）与 <code>PluginUpdateChecker</code>（定时 + 自动更新）；<code>IPluginPackageStore</code> 端口与 <code>IPluginInstaller.SyncAsync / VersionsAsync</code>（装包进存储、卸载删、同步缺的，不可变模式不同步）；<code>ShellDescriptorWatcher</code> 重建前、<code>ShellBootstrapper</code> 启动时先同步；<code>PluginState</code> 加 <code>PreviousVersion / SuspendedAt / SuspendedReason / AutoUpdate</code>，生命周期：版本变小是回滚只改记录不回调、再次启用清暂停标记；<code>ShellBuildReport.Migrations</code>；<code>HookOptions.CollectStatistics</code> 默认开；<code>UninstallAsync</code> 在不可变模式拒绝；<code>PluginOptions</code> 加 <code>AutoSuspend / UpdateObservationPeriod / UpdateCheckInterval / SyncPackages</code></td></tr>
+  <tr><td>数据（主管）</td><td><code>plugin_packages</code> 表与 <code>PluginPackageStore</code>（包内容整段存库，唯一键 <code>(plugin_id, version)</code>）；<code>plugin_states</code> 四列；迁移 <code>PluginPackagesSuspension</code>（两种提供者）</td></tr>
+  <tr><td>API 与命令行（执行者 · Opus）</td><td><code>DiagnosticsEndpoints</code>：<code>GET /admin/diagnostics</code> 整页与 <code>/shell | /hooks | /registries | /loader | /plugins</code> 子项（13 个 DTO，耗时一律毫秒 double）；插件组新增 <code>GET updates</code>、<code>POST updates/check</code>、<code>POST /{id}/update | rollback | resume | suspend</code>、<code>PUT /{id}/auto-update</code>，<code>DELETE /{id}/package</code> 不可变模式 403，列表每项加 <code>suspended / suspendedReason / autoUpdate / updateAvailable</code>；<code>IPluginUpdater</code>、<code>PluginCircuitBreaker</code>、<code>IPluginStateStore</code>、<code>IOptions&lt;PluginOptions&gt;</code> 转发进 Shell 容器。命令行 <code>PluginUpdateCommands</code>：<code>plugin updates [--check] | update | rollback | resume | suspend | auto-update --on|--off</code> 与顶级 <code>diagnostics</code>。测试 <code>DiagnosticsApiTests</code> 1 个、<code>PluginUpdateApiTests</code> 3 个、<code>CliTests</code> 1 个。执行者发现五处，主管都收进核心：回滚后 <code>PreviousVersion</code> 指向刚离开的版本（再回滚会来回翻）→ 回滚后清掉；更新检查按插件 ID 问源而手工打的包 ID 可能不同 → <code>install.json</code> 记 <code>packageId</code>（nuspec 的 id）并按它问源与装包；<code>SuspendAsync</code> 只回 bool → 返回带原因的结果；结果没有机器码、API 只能匹配中文文案 → <code>PluginUpdateResult / PluginUninstallResult</code> 带 <code>Code</code>，API 按码映射 403 / 404 / 409 / 422；插件列表按 ID 标启用、多版本并存时都显示启用 → 只有描述里的那个版本算启用（内置 / 开发目录不比版本）</td></tr>
+  <tr><td>内核测试（执行者 · Opus）</td><td>上表的 <code>PluginCircuitBreakerTests</code> 7、<code>PluginUpdaterTests</code> 6、<code>PluginPackageSyncTests</code> 3、<code>PluginPackageStoreTests</code> 2，<code>PluginLifecycleTests</code> 加「状态里的版本更新时只改记录不回调」，<code>PluginMigrationStepTests</code> 断言 <code>Report.Migrations</code>；共用的 <code>TestFeed</code>（包 ID = 插件 ID 的 <code>acme.update / acme.helper</code> 多版本包、本地目录源、建站、等轮询）。执行者发现：钩子表的故障日志把「故障插件数」当「窗口内错误数」写（主管给追踪器加 <code>CountInWindow</code>）；<code>Report</code> 重复派发一次故障事件（主管改成只在没挂上事件时兜底）；<code>ShellBuildReport</code> 的 XML 注释错位、<code>Trips</code> 非原子（已修）；回滚语义按主管最终定的「回滚之后没有上一版本」写断言；<code>NetPress.Testing</code> 的 <code>LogEntry</code> 不带 <code>EventId</code>，只能按级别与文案断言（留作遗留）</td></tr>
+  <tr><td>任务失败计数与配置（执行者 · Opus）</td><td><code>JobRunner</code> 任务失败时（非取消、任务属于非核心非内置的插件）调 <code>IPluginFaultReporter.Report</code>；<code>appsettings.json</code> 的 <code>Plugins</code> 节补全全部键（默认值）。发现：配置里 <code>InstallDirectory</code> 给空串会盖掉 <code>Program.cs</code> 的 <code>??=</code> 默认（配置绑定先跑、空串不是 null）→ 主管改成判空；<code>IPluginFaultReporter</code> 没在默认转发表里、子系统各自转发 → 主管加进 <code>ShellBuilder.DefaultForwarded</code>；<code>Report</code> 在已挂事件时会再手动触发一次 → 主管只在没挂上时兜底</td></tr>
+  <tr><td>测试</td><td>新增 25 个：内核 17（熔断 7、更新 6、同步 3、生命周期 1）、内容 7（诊断 API 1、更新 API 3、包存储 2、任务熔断 1）、命令行 1。Debug 与 Release 各 463 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>熔断的动作放在宿主级</td><td>故障追踪器在 Shell 容器里、每次重建一个新实例（计数随 Shell 清零），而停用要改站点描述、重建 Shell、写状态表——都是宿主级的事。所以熔断器是宿主单例，跟着 <code>ShellHost.Changed</code> 换订阅；事件在请求线程上同步触发，处理放到后台任务，同一插件只处理一次。依赖它的插件一起停（否则下次构建在 Resolve 步失败），原因写成「依赖的插件 X 被熔断」</td></tr>
+  <tr><td>内置模块不熔断</td><td>内置模块出错是核心缺陷，停掉 <code>netpress.posts</code> 等于把站点打坏；达到阈值记 Critical 日志（事件 142）让人看见，不自动动描述</td></tr>
+  <tr><td>升级 = 换描述里的版本</td><td><code>PluginRef</code> 本就精确到版本，升级就是「装新包 → 描述里换版本 → 重建 → 成功才存」；构建失败旧 Shell 照常、描述不动、新包留在本地，这就是天然的「失败即回滚」。显式回滚是同一个动作反着来，目标版本来自观察记录或状态里的 <code>PreviousVersion</code>（每次升级记上一版本），旧包默认都留着——保留份数的清理这周没做</td></tr>
+  <tr><td>回滚不回调</td><td>15 的生命周期表写「回滚：无」。状态驱动的生命周期按版本大小分：变大 → <code>OnUpgradedAsync</code>，变小 → 只改记录并记警告。迁移只进不退，所以回滚到旧代码前提是插件遵守「先扩后收」</td></tr>
+  <tr><td>包的共享存储先用数据库</td><td>15 说「数据库或对象存储」；包限 50 MB、多实例首先要的是「别的节点装了我也有」，整段存库最简单、事务与备份都跟着核心库走。对象存储（S3）留给部署形态定下来之后，端口 <code>IPluginPackageStore</code> 已经隔开。同步时机是启动与描述变化（轮询器重建前），同步走正常的解包路径（校验哈希，跳过审计与不可变检查）</td></tr>
+  <tr><td>更新检查做成宿主定时器而不是任务队列的周期任务</td><td>任务注册表在 Shell 容器里、每个 Shell 一份，而检查更新和自动更新本身会重建 Shell；放在宿主 <code>BackgroundService</code>（<code>Plugins:UpdateCheckInterval</code>，默认一天）更直接，也不依赖任务子系统。兼容性（<code>requires.netpress</code>）仍由安装时的审计把关：不兼容的新版本装不上，更新就失败、什么都不变</td></tr>
+  <tr><td>钩子统计默认开</td><td>诊断页要耗时与错误数，每次调用多一次 <code>Stopwatch.GetTimestamp</code>；之前默认关是「热点路径零开销」，现在改成默认开、可配置关</td></tr>
+  <tr><td>这周没做的</td><td>推送式的多实例通知（Redis 发布订阅），仍是轮询；旧版本包的保留份数清理；请求管线里插件端点的异常归属（只有钩子与任务计数）；更新检查对 <code>requires.netpress</code> 的预筛（靠安装审计兜底）；套件（<code>bundle.json</code>）；进程外扩展</td></tr>
+</table></div>
+
+<h3>阶段 5 到此收尾</h3>
+<p>五周：SDK 1.0 预览冻结与测试工具 → 包安装与审计 → 加载隔离与插件间依赖 → 生命周期、迁移与文档存储 → 熔断、诊断、多实例、更新与回滚。路线图阶段 5 的五条验收全部通过（见上）。遗留项都记在各周「这周没做的」里。</p>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 6「管理后台」：后台外壳、内容列表与编辑表单、设置页、插件 / 主题 / 诊断页——涉及界面，等用户的后台界面设计方案定稿后再动；在那之前可做的后端项：阶段 3 / 4 / 5 的遗留（见各周）。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 5 第 4 周：生命周期回调、插件迁移、文档存储</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 5 第五条与 <a href="../design/15-plugins.html">15</a> 的「生命周期」「数据与迁移」。调研确认：四个回调里内核只在切换时调 <code>OnActivatedAsync / OnDeactivatingAsync</code>，首次引导（旧 Shell 为空）一个都不调、<code>IsFirstActivation</code> 从没置过真；<code>PluginDbContext</code> 是空壳；文档存储与分布式锁没有。按 <a href="33-collaboration.html">33</a>：主管做激活状态表与生命周期重写、迁移步与分布式锁、文档存储、卸载回调与删数据、依赖者查询；示例插件、核心测试、命令行与 API 分别交三个执行者（Opus），主管验收。</p>
 

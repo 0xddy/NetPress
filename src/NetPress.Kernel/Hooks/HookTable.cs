@@ -328,7 +328,7 @@ public sealed class HookTable
         entry.Statistics?.RecordError();
         if (Faults.Record(info.PluginId))
         {
-            HookLog.PluginFaulted(_logger, info.PluginId, Faults.FaultedPlugins.Count);
+            HookLog.PluginFaulted(_logger, info.PluginId, Faults.CountInWindow(info.PluginId));
         }
 
         return _isolate;

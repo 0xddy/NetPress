@@ -927,6 +927,70 @@ namespace NetPress.Data.Sqlite.Migrations
                     b.ToTable("menus", (string)null);
                 });
 
+            modelBuilder.Entity("NetPress.Data.Entities.PluginPackageRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB")
+                        .HasColumnName("content");
+
+                    b.Property<string>("Fingerprint")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<DateTime>("InstalledAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("installed_at");
+
+                    b.Property<long>("Length")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("length");
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("plugin_id");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sha256");
+
+                    b.Property<string>("Signer")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("signer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plugin_packages");
+
+                    b.HasIndex("PluginId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plugin_packages_plugin_id_version");
+
+                    b.ToTable("plugin_packages", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.PluginStateRecord", b =>
                 {
                     b.Property<string>("Id")
@@ -937,6 +1001,10 @@ namespace NetPress.Data.Sqlite.Migrations
                     b.Property<DateTime>("ActivatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("activated_at");
+
+                    b.Property<bool>("AutoUpdate")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("auto_update");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT")
@@ -949,6 +1017,20 @@ namespace NetPress.Data.Sqlite.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_active");
+
+                    b.Property<string>("PreviousVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("previous_version");
+
+                    b.Property<DateTime?>("SuspendedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("suspended_at");
+
+                    b.Property<string>("SuspendedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("suspended_reason");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT")

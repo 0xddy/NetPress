@@ -44,6 +44,18 @@ public sealed class PluginOptions
 
     /// <summary>包文件大小上限，默认 50 MB。</summary>
     public long MaxPackageSize { get; set; } = 50 * 1024 * 1024;
+
+    /// <summary>插件在故障窗口内出错达到阈值（<c>Shell:Hooks:FaultThreshold / FaultWindow</c>）时自动停用它并重建 Shell。关掉只告警。</summary>
+    public bool AutoSuspend { get; set; } = true;
+
+    /// <summary>更新后的观察期：期内熔断就回滚到上一版本而不是停用；≤0 不观察。</summary>
+    public TimeSpan UpdateObservationPeriod { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>定时检查更新的间隔；≤0 关闭定时检查（仍可手动检查）。</summary>
+    public TimeSpan UpdateCheckInterval { get; set; } = TimeSpan.FromHours(24);
+
+    /// <summary>多实例：安装的包存一份在共享存储，其他节点在启动和站点描述变化时把缺的包同步到本地（不可变部署模式下不同步）。</summary>
+    public bool SyncPackages { get; set; } = true;
 }
 
 /// <summary>一个插件源。</summary>

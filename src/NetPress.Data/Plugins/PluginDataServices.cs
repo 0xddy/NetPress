@@ -22,7 +22,13 @@ public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginState
         {
             if (SemanticVersion.TryParse(row.Version, out var version))
             {
-                states[row.Id] = new PluginState(row.Id, version, new DateTimeOffset(row.FirstActivatedAt, TimeSpan.Zero), new DateTimeOffset(row.ActivatedAt, TimeSpan.Zero), row.IsActive);
+                states[row.Id] = new PluginState(row.Id, version, new DateTimeOffset(row.FirstActivatedAt, TimeSpan.Zero), new DateTimeOffset(row.ActivatedAt, TimeSpan.Zero), row.IsActive)
+                {
+                    PreviousVersion = row.PreviousVersion is { Length: > 0 } previous && SemanticVersion.TryParse(previous, out var parsedPrevious) ? parsedPrevious : null,
+                    SuspendedAt = row.SuspendedAt is { } suspended ? new DateTimeOffset(suspended, TimeSpan.Zero) : null,
+                    SuspendedReason = row.SuspendedReason,
+                    AutoUpdate = row.AutoUpdate,
+                };
             }
         }
 
@@ -46,6 +52,10 @@ public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginState
         row.FirstActivatedAt = state.FirstActivatedAt.UtcDateTime;
         row.ActivatedAt = state.ActivatedAt.UtcDateTime;
         row.IsActive = state.IsActive;
+        row.PreviousVersion = state.PreviousVersion?.ToNormalizedString();
+        row.SuspendedAt = state.SuspendedAt?.UtcDateTime;
+        row.SuspendedReason = state.SuspendedReason;
+        row.AutoUpdate = state.AutoUpdate;
         await db.SaveChangesAsync(cancellationToken);
     }
 

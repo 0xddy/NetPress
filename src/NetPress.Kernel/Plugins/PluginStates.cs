@@ -10,7 +10,23 @@ namespace NetPress.Kernel.Plugins;
 /// <param name="FirstActivatedAt">首次启用时间。</param>
 /// <param name="ActivatedAt">最近一次启用或升级时间。</param>
 /// <param name="IsActive">当前是否启用。</param>
-public sealed record PluginState(string Id, SemanticVersion Version, DateTimeOffset FirstActivatedAt, DateTimeOffset ActivatedAt, bool IsActive);
+public sealed record PluginState(string Id, SemanticVersion Version, DateTimeOffset FirstActivatedAt, DateTimeOffset ActivatedAt, bool IsActive)
+{
+    /// <summary>升级前的版本（回滚目标）；没升级过为 <see langword="null"/>。</summary>
+    public SemanticVersion? PreviousVersion { get; init; }
+
+    /// <summary>被熔断暂停的时间；没有暂停为 <see langword="null"/>。</summary>
+    public DateTimeOffset? SuspendedAt { get; init; }
+
+    /// <summary>暂停原因。</summary>
+    public string? SuspendedReason { get; init; }
+
+    /// <summary>是否开了自动更新。</summary>
+    public bool AutoUpdate { get; init; }
+
+    /// <summary>是否处于熔断暂停。</summary>
+    public bool IsSuspended => SuspendedAt is not null;
+}
 
 /// <summary>插件状态存储（宿主级）。数据层给 EF 实现；没有数据层时用内存实现。</summary>
 public interface IPluginStateStore

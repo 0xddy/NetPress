@@ -166,7 +166,7 @@ public sealed class NotifySubscribers(ISubscriberStore store, IMailSender mail) 
 </table></div>
 <ul>
   <li><strong>开发环境</strong>直接抛出，便于发现问题。</li>
-  <li><strong>熔断</strong>：同一插件在时间窗内出错超过阈值（可配置），标记为“故障”，后台通知管理员；开启自动暂停时，内核用不含该插件的描述重建 Shell——相当于 WordPress 恢复模式，但自动、全站生效、不用邮件链接。</li>
+  <li><strong>熔断</strong>：同一插件在时间窗内出错超过阈值（可配置），标记为“故障”，后台通知管理员；开启自动暂停时，内核用不含该插件的描述重建 Shell——相当于 WordPress 恢复模式，但自动、全站生效、不用邮件链接。<span class="tag done">已实现</span> 阶段 5 第 5 周：<code>PluginFaultTracker.Faulted</code> → 宿主级 <code>PluginCircuitBreaker</code>（<code>Plugins:AutoSuspend</code>）；依赖它的插件一起停，内置模块只告警，更新观察期内改为回滚；暂停原因记在激活状态表，诊断 API 与 <code>plugin resume</code> 可见可恢复。</li>
   <li><strong>取消</strong>：<code>OperationCanceledException</code> 不算插件故障，直接向上传播。</li>
   <li><strong>递归保护</strong>：同一钩子嵌套深度超过 32 层直接报错，避免“在 Filter 里触发同一个 Filter”造成的死循环。</li>
 </ul>

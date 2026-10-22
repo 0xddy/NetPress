@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using NetPress.Api.Endpoints;
 using NetPress.Api.Models;
 using NetPress.Api.OpenApi;
@@ -42,6 +43,11 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<IShellDescriptorStore>());
             shell.AddSingleton(host.GetRequiredService<IPluginCatalog>());
             shell.AddSingleton(host.GetRequiredService<IPluginInstaller>());
+            // 诊断页与插件更新端点要的宿主单例：更新器、熔断器、激活状态、插件选项
+            shell.AddSingleton(host.GetRequiredService<IPluginUpdater>());
+            shell.AddSingleton(host.GetRequiredService<PluginCircuitBreaker>());
+            shell.AddSingleton(host.GetRequiredService<IPluginStateStore>());
+            shell.AddSingleton(host.GetRequiredService<IOptions<PluginOptions>>());
             shell.AddSingleton(host.GetRequiredService<SiteStore>());
             // 端点路由中间件要诊断监听器：宿主有就用宿主的，命令行与测试里自建
             var listener = host.GetService<DiagnosticListener>() ?? new DiagnosticListener("NetPress.Shell");
@@ -97,6 +103,7 @@ public static class ServiceCollectionExtensions
                 MenuEndpoints.Map(api);
                 SiteEndpoints.Map(api);
                 AdminEndpoints.Map(api);
+                DiagnosticsEndpoints.Map(api);
                 if (commentsEnabled)
                 {
                     CommentEndpoints.Map(api);

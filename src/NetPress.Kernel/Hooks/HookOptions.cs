@@ -16,8 +16,8 @@ public sealed class HookOptions
     /// <summary>异常策略，默认隔离。</summary>
     public HookExceptionPolicy ExceptionPolicy { get; set; } = HookExceptionPolicy.Isolate;
 
-    /// <summary>是否统计每个处理器的调用次数、耗时与错误数（诊断页与开发工具栏用）。默认关闭，热点路径零开销。</summary>
-    public bool CollectStatistics { get; set; }
+    /// <summary>是否统计每个处理器的调用次数、耗时与错误数（诊断页用）。默认开启，每次调用多一次时间戳；关掉热点路径零开销。</summary>
+    public bool CollectStatistics { get; set; } = true;
 
     /// <summary>同一钩子嵌套触发的最大深度，超过即抛 <see cref="HookRecursionException"/>。</summary>
     public int MaxDepth { get; set; } = 32;

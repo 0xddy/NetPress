@@ -6,7 +6,8 @@ using NuGet.Versioning;
 namespace NetPress.Cli.Commands;
 
 /// <summary>
-/// <c>netpress plugin list / enable / disable</c>，加上包管理的 <c>install / uninstall / search / installed / sources</c>（见 <see cref="PluginInstallCommands"/>）。
+/// <c>netpress plugin list / enable / disable</c>，加上包管理的 <c>install / uninstall / search / installed / sources</c>（见 <see cref="PluginInstallCommands"/>）
+/// 与更新熔断的 <c>updates / update / rollback / resume / suspend / auto-update</c>（见 <see cref="PluginUpdateCommands"/>）。
 /// 启停 = 用新描述构建候选 Shell 校验（失败就报出步骤与插件），
 /// 成功后把描述写库（版本号 +1）；运行中的宿主按版本号轮询重建，不重启进程。
 /// </summary>
@@ -23,6 +24,12 @@ internal static class PluginCommands
         plugin.Subcommands.Add(PluginInstallCommands.Search(context));
         plugin.Subcommands.Add(PluginInstallCommands.Installed(context));
         plugin.Subcommands.Add(PluginInstallCommands.Sources(context));
+        plugin.Subcommands.Add(PluginUpdateCommands.Updates(context));
+        plugin.Subcommands.Add(PluginUpdateCommands.Update(context));
+        plugin.Subcommands.Add(PluginUpdateCommands.Rollback(context));
+        plugin.Subcommands.Add(PluginUpdateCommands.Resume(context));
+        plugin.Subcommands.Add(PluginUpdateCommands.Suspend(context));
+        plugin.Subcommands.Add(PluginUpdateCommands.AutoUpdate(context));
         return plugin;
     }
 

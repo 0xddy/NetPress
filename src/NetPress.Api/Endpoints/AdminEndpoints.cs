@@ -34,6 +34,13 @@ public static class AdminEndpoints
         plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery();
         plugins.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallPluginPackageFromSource").WithSummary("从插件源安装（id、version、source、sha256、force、enable、audit）");
         plugins.MapDelete("/{id}/package", UninstallPackageAsync).WithName("UninstallPluginPackage").WithSummary("删除已安装的包（version 指定版本，省略为全部版本）；已启用的先停用。deleteData=true 时先让插件自己收拾（卸载回调删自己的表），再删它的文档存储、设置与激活状态");
+        plugins.MapGet("/updates", ListUpdates).WithName("ListPluginUpdates").WithSummary("上次检查到的可用更新与更新后的观察期（不查源）");
+        plugins.MapPost("/updates/check", CheckUpdatesAsync).WithName("CheckPluginUpdates").WithSummary("对已启用的已安装插件查一遍插件源，返回可用更新");
+        plugins.MapPost("/{id}/update", UpdatePluginAsync).WithName("UpdatePlugin").WithSummary("更新到某个版本（查询串或体里的 version，省略为源上最新）：装包 → 切站点描述 → 重建 Shell；不可变部署模式 403，没启用 404，构建失败 422（站点仍在旧版本）");
+        plugins.MapPost("/{id}/rollback", RollbackPluginAsync).WithName("RollbackPlugin").WithSummary("回滚到激活状态里记的上一版本（包必须还在）；回滚不触发升级回调");
+        plugins.MapPost("/{id}/resume", ResumePluginAsync).WithName("ResumePlugin").WithSummary("恢复被熔断暂停的插件：清暂停标记、加回站点描述并重建 Shell；没被熔断 404");
+        plugins.MapPut("/{id}/auto-update", SetAutoUpdateAsync).WithName("SetPluginAutoUpdate").WithSummary("开关自动更新（体 enabled）：定时检查到新版本就更新；插件没有激活记录 404");
+        plugins.MapPost("/{id}/suspend", SuspendPluginAsync).WithName("SuspendPlugin").WithSummary("手动熔断（体 reason）：从站点描述里拿掉它与依赖它的插件并记下原因；内置模块或没启用 409");
         plugins.MapPost("/{id}/enable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: true, catalog, shells, store, context, withDependents: false, ct)).WithName("EnablePlugin");
         plugins.MapPost("/{id}/disable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: false, catalog, shells, store, context, Flag(http, "withDependents"), ct))
             .WithName("DisablePlugin")
@@ -68,22 +75,114 @@ public static class AdminEndpoints
         jobs.MapDelete("/{id:long}", DeleteJobAsync).WithName("DeleteJob");
     }
 
-    private static async Task<IResult> ListPluginsAsync(IPluginCatalog catalog, ShellBuildContext context, CancellationToken cancellationToken)
+    private static async Task<IResult> ListPluginsAsync(IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater, ShellBuildContext context, CancellationToken cancellationToken)
     {
         await catalog.RefreshAsync(cancellationToken);
-        var enabled = context.Descriptor.Plugins.Select(static p => p.Id).ToHashSet(StringComparer.Ordinal);
+        // 已安装的包可能同时装着几个版本：只有描述里指定的那个版本算启用；内置 / 开发目录只有一个版本，描述里的版本号过时也算
+        var enabledVersions = context.Descriptor.Plugins.ToDictionary(static p => p.Id, static p => p.Version, StringComparer.Ordinal);
+        var all = await states.LoadAsync(cancellationToken);
+        var updates = updater.Available.ToDictionary(static u => u.Id, static u => u.Latest.ToNormalizedString(), StringComparer.Ordinal);
         var list = catalog.Plugins
             .OrderBy(static p => p.Id, StringComparer.Ordinal)
-            .Select(p => new PluginResponse(
-                p.Id,
-                p.Manifest.Name,
-                p.Version.ToString(),
-                p.Manifest.Description,
-                p.Origin.ToString().ToLowerInvariant(),
-                enabled.Contains(p.Id),
-                enabled.Contains(p.Id) ? [.. PluginDependents.Of(catalog, context.Descriptor, p.Id)] : []))
+            .Select(p =>
+            {
+                var state = all.GetValueOrDefault(p.Id);
+                var isEnabled = enabledVersions.TryGetValue(p.Id, out var enabledVersion) && (p.Origin != PluginOrigin.Installed || enabledVersion == p.Version);
+                return new PluginResponse(
+                    p.Id,
+                    p.Manifest.Name,
+                    p.Version.ToString(),
+                    p.Manifest.Description,
+                    p.Origin.ToString().ToLowerInvariant(),
+                    isEnabled,
+                    isEnabled ? [.. PluginDependents.Of(catalog, context.Descriptor, p.Id)] : [],
+                    state?.IsSuspended ?? false,
+                    state?.SuspendedReason,
+                    state?.AutoUpdate ?? false,
+                    updates.GetValueOrDefault(p.Id));
+            })
             .ToList();
         return Results.Ok(new PluginsResponse(context.Descriptor.Version, list, [.. catalog.Problems.Select(static p => new PluginProblemResponse(p.Path, p.Message))]));
+    }
+
+    private static IResult ListUpdates(IPluginUpdater updater) => Results.Ok(Describe(updater));
+
+    private static async Task<IResult> CheckUpdatesAsync(IPluginUpdater updater, CancellationToken cancellationToken)
+    {
+        _ = await updater.CheckAsync(cancellationToken);
+        return Results.Ok(Describe(updater));
+    }
+
+    private static async Task<IResult> UpdatePluginAsync(HttpContext http, string id, IPluginUpdater updater, CancellationToken cancellationToken)
+    {
+        var version = await ReadVersionAsync(http, cancellationToken);
+        if (version is { Length: > 0 } && !SemanticVersion.TryParse(version, out _))
+        {
+            return Problems.BadRequest($"version 不是合法的语义版本：{version}");
+        }
+
+        return Switched(id, await updater.UpdateAsync(id, version, cancellationToken), "无法更新");
+    }
+
+    private static async Task<IResult> RollbackPluginAsync(string id, IPluginUpdater updater, CancellationToken cancellationToken) =>
+        Switched(id, await updater.RollbackAsync(id, cancellationToken), "无法回滚");
+
+    private static async Task<IResult> ResumePluginAsync(string id, PluginCircuitBreaker breaker, CancellationToken cancellationToken) =>
+        Switched(id, await breaker.ResumeAsync(id, cancellationToken), "无法恢复");
+
+    private static async Task<IResult> SetAutoUpdateAsync(string id, PluginAutoUpdateRequest body, IPluginUpdater updater, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return await updater.SetAutoUpdateAsync(id, body.Enabled, cancellationToken)
+            ? Results.Ok(new PluginSwitchResponse(id, null, null, body.Enabled ? "已开启自动更新" : "已关闭自动更新"))
+            : Problems.NotFound($"插件 {id} 没有激活记录（没启用过就没有），不能设自动更新");
+    }
+
+    private static async Task<IResult> SuspendPluginAsync(string id, PluginSuspendRequest body, PluginCircuitBreaker breaker, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var reason = string.IsNullOrWhiteSpace(body.Reason) ? "管理员手动停用并标记" : body.Reason;
+        var result = await breaker.SuspendAsync(id, reason, cancellationToken);
+        return Switched(id, result.Succeeded ? result with { Message = result.Message is null ? reason : $"{reason}；{result.Message}" } : result, "无法熔断");
+    }
+
+    private static PluginUpdatesResponse Describe(IPluginUpdater updater) => new(
+        [.. updater.Available.Select(DiagnosticsEndpoints.DescribeUpdate)],
+        [.. updater.Observations.Select(DiagnosticsEndpoints.DescribeObservation)]);
+
+    /// <summary>目标版本：查询串 <c>?version=</c> 优先，其次 JSON 体里的 <c>version</c>；都没有为 <see langword="null"/>（取源上最新）。</summary>
+    private static async Task<string?> ReadVersionAsync(HttpContext http, CancellationToken cancellationToken)
+    {
+        if (ContentEndpoints.Value(http.Request.Query["version"]) is { } query)
+        {
+            return query;
+        }
+
+        if (http.Request.ContentLength is > 0 && http.Request.HasJsonContentType())
+        {
+            var body = await http.Request.ReadFromJsonAsync<PluginUpdateRequest>(cancellationToken);
+            return body?.Version;
+        }
+
+        return null;
+    }
+
+    /// <summary>更新 / 回滚 / 恢复的结果 → HTTP：不可变部署模式 403，没启用 / 没被熔断 / 没安装 404，其余失败 422。</summary>
+    private static IResult Switched(string id, PluginUpdateResult result, string title)
+    {
+        if (result.Succeeded)
+        {
+            return Results.Ok(new PluginSwitchResponse(id, result.From?.ToNormalizedString(), result.To?.ToNormalizedString(), result.Message));
+        }
+
+        var message = result.Message ?? $"{title} {id}";
+        return result.Code switch
+        {
+            "immutable" => Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "不可变部署模式", detail: message),
+            "not-enabled" or "not-suspended" or "not-installed" => Problems.NotFound(message),
+            "built-in" or "auto-suspend-disabled" or "same-version" => Problems.Conflict(message),
+            _ => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: title, detail: message),
+        };
     }
 
     private static async Task<IResult> TogglePluginAsync(string id, bool enable, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, bool withDependents, CancellationToken cancellationToken)
@@ -223,14 +322,13 @@ public static class AdminEndpoints
         }
 
         var message = result.Message ?? $"卸载插件包 {id} 失败";
-        if (message.Contains("已启用", StringComparison.Ordinal))
+        return result.Code switch
         {
-            return Problems.Conflict(message);
-        }
-
-        return message.Contains("没有安装", StringComparison.Ordinal)
-            ? Problems.NotFound(message)
-            : Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "无法卸载", detail: message);
+            "immutable" => Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "不可变部署模式", detail: message),
+            "enabled" => Problems.Conflict(message),
+            "not-installed" => Problems.NotFound(message),
+            _ => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "无法卸载", detail: message),
+        };
     }
 
     /// <summary>安装结果 → HTTP：不可变部署模式 403、源里没有 404、其余失败 422（体里带发现），成功 200（可顺带启用）。</summary>

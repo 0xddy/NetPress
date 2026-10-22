@@ -378,24 +378,33 @@ public sealed class ShellHost : IAsyncDisposable
             if (!wasActive)
             {
                 var first = state is null;
-                if (state is not null && state.Version != version)
+                var previous = state?.PreviousVersion;
+                if (state is not null && state.Version < version)
                 {
                     // 停用期间换了版本：先给它升级的机会（跑升级逻辑），再当作再次启用
                     var upgradedFrom = state.Version;
                     await InvokeAsync(current, plugin, "OnUpgradedAsync", context => plugin.Instance.OnUpgradedAsync(context, upgradedFrom, version), cancellationToken, previousVersion: upgradedFrom);
                     ShellLog.PluginUpgraded(_logger, id, upgradedFrom, version);
+                    previous = upgradedFrom;
                 }
 
                 await InvokeAsync(current, plugin, "OnActivatedAsync", plugin.Instance.OnActivatedAsync, cancellationToken, isFirst: first);
                 ShellLog.PluginActivated(_logger, id, version, first);
-                await SaveStateAsync(new PluginState(id, version, state?.FirstActivatedAt ?? now, now, true), cancellationToken);
+                // 再次启用也清掉熔断暂停的标记（管理员手动启用 = 恢复）
+                await SaveStateAsync(new PluginState(id, version, state?.FirstActivatedAt ?? now, now, true) { PreviousVersion = previous, AutoUpdate = state?.AutoUpdate ?? false }, cancellationToken);
             }
-            else if (state is not null && state.Version != version)
+            else if (state is not null && state.Version < version)
             {
                 var from = state.Version;
                 await InvokeAsync(current, plugin, "OnUpgradedAsync", context => plugin.Instance.OnUpgradedAsync(context, from, version), cancellationToken, previousVersion: from);
                 ShellLog.PluginUpgraded(_logger, id, from, version);
-                await SaveStateAsync(state with { Version = version, ActivatedAt = now, IsActive = true }, cancellationToken);
+                await SaveStateAsync(state with { Version = version, PreviousVersion = from, ActivatedAt = now, IsActive = true }, cancellationToken);
+            }
+            else if (state is not null && state.Version > version)
+            {
+                // 回滚：切回旧版本不回调（15「回滚：无」），只改记录；回滚之后没有「上一版本」，再回滚是空操作而不是来回翻
+                ShellLog.PluginRolledBack(_logger, id, state.Version, version);
+                await SaveStateAsync(state with { Version = version, PreviousVersion = null, ActivatedAt = now, IsActive = true }, cancellationToken);
             }
             else if (state is null || !state.IsActive)
             {

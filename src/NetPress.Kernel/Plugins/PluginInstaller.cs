@@ -78,7 +78,8 @@ public sealed record PluginInstallResult(bool Succeeded, string? Id, SemanticVer
 /// <summary>卸载结果。</summary>
 /// <param name="Succeeded">是否删除了包。</param>
 /// <param name="Message">失败原因；成功为 <see langword="null"/>。</param>
-public sealed record PluginUninstallResult(bool Succeeded, string? Message);
+/// <param name="Code">机器可读的失败码：<c>immutable</c>、<c>install-directory</c>、<c>not-installed</c>、<c>enabled</c>。</param>
+public sealed record PluginUninstallResult(bool Succeeded, string? Message, string? Code = null);
 
 /// <summary>插件源里的一个包。</summary>
 /// <param name="Id">包 ID。</param>
@@ -114,6 +115,9 @@ public sealed class InstalledPackageInfo
     public string? Fingerprint { get; set; }
 
     /// <summary>解包目录（不写进文件，读出来时填）。</summary>
+    /// <summary>包的 NuGet ID（nuspec 的 id）；SDK 打的包等于插件 ID，手工打的可能不同，更新检查按它问源。没有 nuspec 为 <see langword="null"/>。</summary>
+    public string? PackageId { get; set; }
+
     [JsonIgnore]
     public string Directory { get; set; } = "";
 }
@@ -167,13 +171,24 @@ public interface IPluginInstaller
     /// <returns>结果。</returns>
     Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version, bool deleteData, CancellationToken cancellationToken = default);
 
+    /// <summary>列出插件源上某个包的全部版本（每个版本一条，带来源名）。</summary>
+    /// <param name="packageId">包 ID（= 插件 ID）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>版本列表；源不可用的跳过。</returns>
+    Task<IReadOnlyList<PluginPackageInfo>> VersionsAsync(string packageId, CancellationToken cancellationToken = default);
+
+    /// <summary>多实例：把共享存储里有、本地没有的包解到安装目录（不可变部署模式或没有共享存储时什么都不做）。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>这次同步下来的包（<c>id@version</c>）。</returns>
+    Task<IReadOnlyList<string>> SyncAsync(CancellationToken cancellationToken = default);
+
     /// <summary>已安装的包（读各目录的 <c>install.json</c>）。</summary>
     /// <returns>列表。</returns>
     IReadOnlyList<InstalledPackageInfo> Installed();
 }
 
 /// <inheritdoc cref="IPluginInstaller"/>
-public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCatalog catalog, IShellDescriptorStore descriptors, TimeProvider time, ILogger<PluginInstaller> logger, PluginLoader loader, ShellHost shells, IEnumerable<IPluginDataEraser> erasers) : IPluginInstaller
+public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCatalog catalog, IShellDescriptorStore descriptors, TimeProvider time, ILogger<PluginInstaller> logger, PluginLoader loader, ShellHost shells, IEnumerable<IPluginDataEraser> erasers, IPluginPackageStore? packages = null) : IPluginInstaller
 {
     private const string ManifestEntry = "plugin.json";
     private const string MetadataFile = "install.json";
@@ -301,16 +316,21 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
     public async Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version, bool deleteData, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        if (!options.Value.AllowRuntimeInstall)
+        {
+            return new PluginUninstallResult(false, "不可变部署模式（Plugins:AllowRuntimeInstall=false）：不能删除预置的插件包", "immutable");
+        }
+
         if (options.Value.InstallDirectory is not { Length: > 0 } root)
         {
-            return new PluginUninstallResult(false, "没有配置安装目录（Plugins:InstallDirectory）");
+            return new PluginUninstallResult(false, "没有配置安装目录（Plugins:InstallDirectory）", "install-directory");
         }
 
         var pluginDirectory = Path.Combine(root, pluginId);
         var target = version is null ? pluginDirectory : Path.Combine(pluginDirectory, version.ToNormalizedString());
         if (!Directory.Exists(target))
         {
-            return new PluginUninstallResult(false, version is null ? $"没有安装 {pluginId}" : $"没有安装 {pluginId} {version}");
+            return new PluginUninstallResult(false, version is null ? $"没有安装 {pluginId}" : $"没有安装 {pluginId} {version}", "not-installed");
         }
 
         // PluginRef 是结构体：FirstOrDefault 找不到会给 default，所以这里按字段判断而不是 is { }
@@ -319,7 +339,7 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
         {
             if (enabled.Id == pluginId && (version is null || enabled.Version == version))
             {
-                return new PluginUninstallResult(false, $"插件 {pluginId} {enabled.Version} 已启用，先停用再卸载");
+                return new PluginUninstallResult(false, $"插件 {pluginId} {enabled.Version} 已启用，先停用再卸载", "enabled");
             }
         }
 
@@ -356,6 +376,18 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             Directory.Delete(pluginDirectory);
         }
 
+        if (packages is not null)
+        {
+            try
+            {
+                await packages.RemoveAsync(pluginId, version?.ToNormalizedString(), cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PluginLog.PackageStoreFailed(logger, pluginId, ex.Message);
+            }
+        }
+
         if (deleteData)
         {
             foreach (var eraser in erasers)
@@ -368,6 +400,98 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
         var removed = version?.ToNormalizedString() ?? "*";
         PluginLog.PluginUninstalled(logger, pluginId, removed);
         return new PluginUninstallResult(true, null);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PluginPackageInfo>> VersionsAsync(string packageId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
+        var results = new List<PluginPackageInfo>();
+        using var cache = new SourceCacheContext();
+        foreach (var source in Sources(null))
+        {
+            try
+            {
+                var repository = Repository.Factory.GetCoreV3(source.Url);
+                var finder = await repository.GetResourceAsync<FindPackageByIdResource>(cancellationToken);
+                if (finder is null)
+                {
+                    continue;
+                }
+
+                foreach (var found in await finder.GetAllVersionsAsync(packageId, cache, NullLogger.Instance, cancellationToken))
+                {
+                    results.Add(new PluginPackageInfo(packageId, found.ToNormalizedString(), null, null, null, source.Name));
+                }
+            }
+            catch (Exception ex) when (ex is NuGetProtocolException or HttpRequestException or IOException or InvalidOperationException)
+            {
+                PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+            }
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> SyncAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = options.Value;
+        if (packages is null || !settings.SyncPackages || !settings.AllowRuntimeInstall || settings.InstallDirectory is not { Length: > 0 } root)
+        {
+            return [];
+        }
+
+        var synced = new List<string>();
+        IReadOnlyList<StoredPackageInfo> stored;
+        try
+        {
+            stored = await packages.ListAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            PluginLog.PackageStoreFailed(logger, "*", ex.Message);   // 没装站点、表还没建
+            return [];
+        }
+
+        foreach (var info in stored)
+        {
+            var directory = Path.Combine(root, info.Id, info.Version);
+            if (File.Exists(Path.Combine(directory, MetadataFile)))
+            {
+                continue;
+            }
+
+            try
+            {
+                await using var content = await packages.OpenAsync(info.Id, info.Version, cancellationToken);
+                if (content is null)
+                {
+                    continue;
+                }
+
+                var result = await InstallCoreAsync(content, info.Source, new PluginInstallOptions { ExpectedSha256 = info.Sha256, Force = true, Audit = false }, cancellationToken, fromStore: true);
+                if (result.Succeeded)
+                {
+                    synced.Add($"{info.Id}@{info.Version}");
+                }
+                else
+                {
+                    PluginLog.PackageSyncFailed(logger, info.Id, info.Version, result.Findings.Count > 0 ? result.Findings[^1].Message : "未知原因");
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PluginLog.PackageSyncFailed(logger, info.Id, info.Version, ex.Message);
+            }
+        }
+
+        if (synced.Count > 0)
+        {
+            PluginLog.PackagesSynced(logger, synced.Count);
+        }
+
+        return synced;
     }
 
     /// <inheritdoc />
@@ -405,10 +529,10 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
         return new PluginInstallResult(false, id, version, null, sha256, signature, all, false);
     }
 
-    private async Task<PluginInstallResult> InstallCoreAsync(Stream package, string sourceName, PluginInstallOptions install, CancellationToken cancellationToken)
+    private async Task<PluginInstallResult> InstallCoreAsync(Stream package, string sourceName, PluginInstallOptions install, CancellationToken cancellationToken, bool fromStore = false)
     {
         var settings = options.Value;
-        if (!settings.AllowRuntimeInstall)
+        if (!settings.AllowRuntimeInstall && !fromStore)
         {
             return Failed("runtime-install-disabled", "不可变部署模式（Plugins:AllowRuntimeInstall=false）：不能安装插件，只能启停预置的插件");
         }
@@ -493,6 +617,7 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
 
             // 3. 签名
             var signature = await VerifySignatureAsync(temp, settings, findings, cancellationToken);
+            var packageId = await ReadPackageIdAsync(temp, cancellationToken);
             if (findings.Any(static f => f.Severity == PluginAuditSeverity.Error && f.Code == "signature"))
             {
                 return new PluginInstallResult(false, manifest.Id, version, null, sha256, signature, findings, false);
@@ -565,10 +690,25 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
                 Source = sourceName,
                 Signer = signature?.Subject,
                 Fingerprint = signature?.Fingerprint,
+                PackageId = packageId,
             };
             await using (var metadataStream = new FileStream(Path.Combine(target, MetadataFile), FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
             {
                 await JsonSerializer.SerializeAsync(metadataStream, metadata, InstalledPackageJsonContext.Default.InstalledPackageInfo, cancellationToken);
+            }
+
+            // 多实例：包存一份到共享存储，别的节点同步
+            if (packages is not null && !fromStore && settings.SyncPackages)
+            {
+                try
+                {
+                    await using var stored = File.OpenRead(temp);
+                    await packages.SaveAsync(new StoredPackageInfo(metadata.Id, metadata.Version, sha256, sourceName, metadata.Signer, metadata.Fingerprint, metadata.InstalledAt, stored.Length), stored, cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    PluginLog.PackageStoreFailed(logger, metadata.Id, ex.Message);
+                }
             }
 
             await catalog.RefreshAsync(cancellationToken);
@@ -580,6 +720,20 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
         finally
         {
             TryDelete(temp);
+        }
+    }
+
+    /// <summary>读 nuspec 里的包 ID；没有 nuspec（手工拼的 zip）返回 <see langword="null"/>。</summary>
+    private static async Task<string?> ReadPackageIdAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var reader = new PackageArchiveReader(path);
+            return (await reader.GetIdentityAsync(cancellationToken)).Id;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
         }
     }
 

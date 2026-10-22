@@ -135,6 +135,31 @@ public sealed class PluginLifecycleTests
     }
 
     [Fact]
+    public async Task 状态里的版本更新时只改记录不回调()
+    {
+        // 回滚：装回旧版本（状态里记的版本更新），按设计不回调，只把记录改成现在这个版本，并清掉「上一版本」（再回滚是空操作，不来回翻）
+        var states = new MemoryPluginStateStore();
+        var recorder = new Recorder();
+        var id = TestPlugin.IdOf<LifecycleRecorderPlugin>();
+        await using var fixture = new ShellFixture();
+        var upgraded = fixture.Clock.GetUtcNow() - TimeSpan.FromDays(1);
+        await states.SaveAsync(
+            new PluginState(id, SemanticVersion.Parse("2.0.0"), upgraded, upgraded, true) { PreviousVersion = SemanticVersion.Parse("1.0.0") },
+            Ct);
+
+        await using var site = await CreateAsync(fixture, states, recorder, [typeof(LifecycleRecorderPlugin)]);
+
+        Assert.Empty(recorder.Events);
+
+        var state = (await states.LoadAsync(Ct))[id];
+        Assert.Equal(SemanticVersion.Parse("1.0.0"), state.Version);
+        Assert.Null(state.PreviousVersion);
+        Assert.True(state.IsActive);
+        Assert.Equal(upgraded, state.FirstActivatedAt);
+        Assert.Equal(fixture.Clock.GetUtcNow(), state.ActivatedAt);
+    }
+
+    [Fact]
     public async Task 宿主没在跑的时候被拿掉的插件只改记录()
     {
         // 记录为启用，但新 Shell 里没有：没有实例可回调，只把记录改成停用

@@ -40,6 +40,7 @@ public sealed class ShellBuilder : IShellContextBuilder
         typeof(IHostEnvironment),
         typeof(IWebHostEnvironment),
         typeof(IHostApplicationLifetime),
+        typeof(Plugins.IPluginFaultReporter),
     ];
 
     private readonly IServiceProvider _host;
@@ -277,6 +278,7 @@ public sealed class ShellBuilder : IShellContextBuilder
             // 8b. 迁移：插件登记的迁移（AddPluginDbContext 等）在分布式锁里依次执行；容器建好之后才解析得到它们的 DbContext
             step = Stopwatch.GetTimestamp();
             var migrators = provider.GetServices<NetPress.Plugins.IPluginMigrator>().ToList();
+            var migrationReports = new List<PluginMigrationReport>(migrators.Count);
             if (migrators.Count > 0)
             {
                 try
@@ -287,8 +289,10 @@ public sealed class ShellBuilder : IShellContextBuilder
                     {
                         try
                         {
+                            var migrationStart = Stopwatch.GetTimestamp();
                             await using var migrationScope = provider.CreateAsyncScope();
                             await migrator.MigrateAsync(migrationScope.ServiceProvider, cancellationToken);
+                            migrationReports.Add(new PluginMigrationReport(migrator.PluginId, Stopwatch.GetElapsedTime(migrationStart)));
                             ShellLog.PluginMigrated(_logger, migrator.PluginId);
                         }
                         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -349,6 +353,7 @@ public sealed class ShellBuilder : IShellContextBuilder
                     PluginOrder = [.. plugins.Select(static p => $"{p.Context.Id}@{p.Context.Version}")],
                     ReplacedServices = replacements,
                     Warnings = warnings,
+                    Migrations = migrationReports,
                 };
                 foreach (var warning in warnings)
                 {

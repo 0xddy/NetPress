@@ -32,6 +32,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IShellDescriptorStore, ShellDescriptorStore>();
         services.TryAddSingleton<IPluginStateStore, PluginStateStore>();
         services.TryAddSingleton<IPluginDataEraser, PluginDataEraser>();
+        services.TryAddSingleton<IPluginPackageStore, PluginPackageStore>();
         services.TryAddSingleton<IDistributedLock>(provider.CreateLock(connectionString) ?? new InProcessLock());
         services.TryAddSingleton<SiteStore>();
         services.AddOptions<DataOptions>();

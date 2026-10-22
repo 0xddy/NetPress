@@ -303,8 +303,75 @@ public sealed record BlockRenderResponse(string Html);
 /// <summary>搜索命中。</summary>
 public sealed record SearchHit(long Id, string Type, string Title, string Slug, string? Excerpt, string? Url, DateTimeOffset? PublishedAt);
 
-/// <summary>插件。<c>Dependents</c> 是必需地依赖它的已启用插件（含间接依赖，直接依赖者在前）：非空时停用它要带 <c>withDependents=true</c>；未启用的插件一律为空。</summary>
-public sealed record PluginResponse(string Id, string Name, string Version, string? Description, string Origin, bool Enabled, IReadOnlyList<string> Dependents);
+/// <summary>
+/// 插件。<c>Dependents</c> 是必需地依赖它的已启用插件（含间接依赖，直接依赖者在前）：非空时停用它要带 <c>withDependents=true</c>；未启用的插件一律为空。
+/// <c>Suspended</c> 是被熔断暂停（<c>SuspendedReason</c> 是原因）：这种插件不在站点描述里，所以 <c>Enabled</c> 为假，要 <c>POST {id}/resume</c> 才回来。
+/// <c>UpdateAvailable</c> 是上次检查到的插件源最新版本（没有新版本或没查过为 <see langword="null"/>）。
+/// </summary>
+public sealed record PluginResponse(
+    string Id,
+    string Name,
+    string Version,
+    string? Description,
+    string Origin,
+    bool Enabled,
+    IReadOnlyList<string> Dependents,
+    bool Suspended,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SuspendedReason,
+    bool AutoUpdate,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? UpdateAvailable);
+
+/// <summary>一个可用的更新。</summary>
+/// <param name="Id">插件 ID。</param>
+/// <param name="Current">现在启用的版本。</param>
+/// <param name="Latest">插件源上最新的版本。</param>
+/// <param name="Source">提供它的插件源名。</param>
+/// <param name="CheckedAt">检查时间。</param>
+public sealed record PluginUpdateResponse(string Id, string Current, string Latest, string Source, DateTimeOffset CheckedAt);
+
+/// <summary>更新后的观察期：期内熔断就回滚到 <paramref name="From"/> 而不是停用。</summary>
+/// <param name="Id">插件 ID。</param>
+/// <param name="From">更新前的版本（回滚目标）。</param>
+/// <param name="To">更新到的版本。</param>
+/// <param name="Until">观察期截止。</param>
+public sealed record PluginObservationResponse(string Id, string From, string To, DateTimeOffset Until);
+
+/// <summary>可用更新与观察期。</summary>
+/// <param name="Available">可用更新。</param>
+/// <param name="Observations">观察期内的更新。</param>
+public sealed record PluginUpdatesResponse(IReadOnlyList<PluginUpdateResponse> Available, IReadOnlyList<PluginObservationResponse> Observations);
+
+/// <summary>更新 / 回滚 / 熔断恢复的结果：失败走 Problem Details，所以这个体只在成功时出现。</summary>
+/// <param name="Id">插件 ID。</param>
+/// <param name="From">切换前的版本。</param>
+/// <param name="To">切换后的版本。</param>
+/// <param name="Message">附带说明（例如「已经在站点描述里，只清掉了暂停标记」）。</param>
+public sealed record PluginSwitchResponse(
+    string Id,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? From,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? To,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message);
+
+/// <summary>更新到某个版本（也可以用查询串 <c>?version=</c>）。</summary>
+public sealed class PluginUpdateRequest
+{
+    /// <summary>目标版本；空为插件源上最新的稳定版。</summary>
+    public string? Version { get; set; }
+}
+
+/// <summary>开关自动更新。</summary>
+public sealed class PluginAutoUpdateRequest
+{
+    /// <summary>是否开启。</summary>
+    public bool Enabled { get; set; }
+}
+
+/// <summary>手动熔断一个插件。</summary>
+public sealed class PluginSuspendRequest
+{
+    /// <summary>原因（记进激活状态，诊断页与插件列表都显示它）。</summary>
+    public string? Reason { get; set; }
+}
 
 /// <summary>插件发现时的问题。</summary>
 public sealed record PluginProblemResponse(string Path, string Message);
@@ -484,6 +551,151 @@ public sealed class JobEnqueueRequest
 /// <summary>手动跑一轮的结果。</summary>
 public sealed record JobRunResponse(int Scheduled, int Executed, IReadOnlyDictionary<string, int> Counts);
 
+/// <summary>构建流程里一步的耗时（毫秒）。</summary>
+/// <param name="Step">步骤名。</param>
+/// <param name="ElapsedMs">耗时毫秒。</param>
+public sealed record DiagnosticsStepResponse(string Step, double ElapsedMs);
+
+/// <summary>一次核心服务替换。</summary>
+/// <param name="ServiceType">被替换的服务类型。</param>
+/// <param name="PluginId">替换者。</param>
+/// <param name="Declared">替换者是否在清单的 <c>replaces</c> 里声明了。</param>
+public sealed record DiagnosticsReplacementResponse(string ServiceType, string PluginId, bool Declared);
+
+/// <summary>一次插件迁移的执行情况。</summary>
+/// <param name="PluginId">插件。</param>
+/// <param name="ElapsedMs">耗时毫秒。</param>
+public sealed record DiagnosticsMigrationResponse(string PluginId, double ElapsedMs);
+
+/// <summary>安全模式的原因：启动时的构建是在哪一步、哪个插件上失败的。</summary>
+/// <param name="Step">构建步骤。</param>
+/// <param name="PluginId">出问题的插件；与某个插件无关时为 <see langword="null"/>。</param>
+/// <param name="Message">原因。</param>
+public sealed record DiagnosticsSafeModeResponse(string Step, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PluginId, string Message);
+
+/// <summary>当前 Shell：描述版本、构建时间、安全模式、各步耗时、插件顺序、服务替换、告警、迁移、已退役未回收的 Shell 数。</summary>
+/// <param name="Version">站点描述版本。</param>
+/// <param name="BuiltAt">构建完成时间。</param>
+/// <param name="SafeMode">是否安全模式（只有内置模块与默认主题）。</param>
+/// <param name="SafeModeError">进安全模式的原因；正常时为 <see langword="null"/>。</param>
+/// <param name="Steps">各步耗时，按执行顺序。</param>
+/// <param name="TotalMs">构建总耗时毫秒。</param>
+/// <param name="PluginOrder">插件加载顺序（<c>id@version</c>）。</param>
+/// <param name="ReplacedServices">核心服务替换。</param>
+/// <param name="Warnings">构建期告警。</param>
+/// <param name="Migrations">这次构建执行的插件迁移。</param>
+/// <param name="RetiredAlive">已下线但尚未被回收的旧 Shell 数（持续不为零说明有引用泄漏）。</param>
+public sealed record DiagnosticsShellResponse(
+    long Version,
+    DateTimeOffset BuiltAt,
+    bool SafeMode,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DiagnosticsSafeModeResponse? SafeModeError,
+    IReadOnlyList<DiagnosticsStepResponse> Steps,
+    double TotalMs,
+    IReadOnlyList<string> PluginOrder,
+    IReadOnlyList<DiagnosticsReplacementResponse> ReplacedServices,
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<DiagnosticsMigrationResponse> Migrations,
+    int RetiredAlive);
+
+/// <summary>一个钩子处理器：登记信息加上运行统计（没开统计时计数全为零）。</summary>
+/// <param name="Id">完整 ID（<c>{插件ID}.{名字}</c>）。</param>
+/// <param name="Hook">所在的钩子或带键槽位。</param>
+/// <param name="PluginId">注册它的插件。</param>
+/// <param name="Kind">钩子类型。</param>
+/// <param name="Priority">优先级，越小越早。</param>
+/// <param name="Before">必须排在这些处理器之前。</param>
+/// <param name="After">必须排在这些处理器之后。</param>
+/// <param name="RemovedBy">被哪个插件移除；未移除为 <see langword="null"/>。</param>
+/// <param name="Calls">调用次数。</param>
+/// <param name="Errors">错误次数。</param>
+/// <param name="TotalMs">累计耗时毫秒。</param>
+/// <param name="AverageMs">平均耗时毫秒。</param>
+public sealed record DiagnosticsHookResponse(
+    string Id,
+    string Hook,
+    string PluginId,
+    string Kind,
+    int Priority,
+    IReadOnlyList<string> Before,
+    IReadOnlyList<string> After,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RemovedBy,
+    long Calls,
+    long Errors,
+    double TotalMs,
+    double AverageMs);
+
+/// <summary>钩子表。</summary>
+/// <param name="CollectsStatistics">是否在统计调用次数与耗时（<c>Shell:Hooks:CollectStatistics</c>）。</param>
+/// <param name="Handlers">全部处理器（含被移除的），按钩子与优先级排。</param>
+/// <param name="Warnings">冻结期告警。</param>
+public sealed record DiagnosticsHooksResponse(bool CollectsStatistics, IReadOnlyList<DiagnosticsHookResponse> Handlers, IReadOnlyList<string> Warnings);
+
+/// <summary>一个注册表。</summary>
+/// <param name="Type">声明类型名。</param>
+/// <param name="Implementation">实例类型名。</param>
+/// <param name="PluginId">开放它的插件（核心注册表是 <c>netpress</c>）。</param>
+public sealed record DiagnosticsRegistryResponse(string Type, string Implementation, string PluginId);
+
+/// <summary>一个已卸载的加载上下文。</summary>
+/// <param name="Name">上下文名。</param>
+/// <param name="UnloadedAt">卸载时间。</param>
+/// <param name="Alive">是否仍未被回收。</param>
+public sealed record DiagnosticsUnloadedResponse(string Name, DateTimeOffset UnloadedAt, bool Alive);
+
+/// <summary>插件加载器。</summary>
+/// <param name="Loaded">当前在用的动态加载插件。</param>
+/// <param name="Unloaded">已卸载的上下文。</param>
+/// <param name="Leaked">卸载超过宽限期仍未回收的个数（不为零时建议重启进程）。</param>
+public sealed record DiagnosticsLoaderResponse(IReadOnlyList<string> Loaded, IReadOnlyList<DiagnosticsUnloadedResponse> Unloaded, int Leaked);
+
+/// <summary>一个被熔断暂停的插件。</summary>
+/// <param name="Id">插件 ID。</param>
+/// <param name="Version">暂停时的版本。</param>
+/// <param name="Reason">暂停原因。</param>
+/// <param name="SuspendedAt">暂停时间。</param>
+public sealed record DiagnosticsSuspendedResponse(string Id, string Version, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason, DateTimeOffset? SuspendedAt);
+
+/// <summary>插件的健康情况。</summary>
+/// <param name="Faulted">当前 Shell 的故障窗口里已经跨过阈值的插件。</param>
+/// <param name="Suspended">被熔断暂停的插件。</param>
+/// <param name="Trips">本进程熔断过几次。</param>
+/// <param name="Updates">上次检查到的可用更新。</param>
+/// <param name="Observations">更新后的观察期。</param>
+/// <param name="Installed">已安装的插件包（装了不等于启用）。</param>
+/// <param name="Problems">插件发现时的问题。</param>
+public sealed record DiagnosticsPluginsResponse(
+    IReadOnlyList<string> Faulted,
+    IReadOnlyList<DiagnosticsSuspendedResponse> Suspended,
+    int Trips,
+    IReadOnlyList<PluginUpdateResponse> Updates,
+    IReadOnlyList<PluginObservationResponse> Observations,
+    IReadOnlyList<InstalledPluginResponse> Installed,
+    IReadOnlyList<PluginProblemResponse> Problems);
+
+/// <summary>插件相关的运行选项（配置节 <c>Plugins</c>）。</summary>
+/// <param name="AllowRuntimeInstall">是否允许运行期装 / 卸 / 更新插件；假即不可变部署模式。</param>
+/// <param name="AutoSuspend">出错达到阈值时是否自动停用插件。</param>
+/// <param name="UpdateCheckIntervalSeconds">定时检查更新的间隔秒数；≤0 为关闭。</param>
+/// <param name="UpdateObservationPeriodSeconds">更新后的观察期秒数。</param>
+/// <param name="SyncPackages">是否把包同步到共享存储供其他节点取。</param>
+public sealed record DiagnosticsOptionsResponse(bool AllowRuntimeInstall, bool AutoSuspend, double UpdateCheckIntervalSeconds, double UpdateObservationPeriodSeconds, bool SyncPackages);
+
+/// <summary>整页诊断数据：各部分也有自己的子路径（<c>/shell</c>、<c>/hooks</c>、<c>/registries</c>、<c>/loader</c>、<c>/plugins</c>）。</summary>
+/// <param name="Shell">当前 Shell。</param>
+/// <param name="Hooks">钩子表。</param>
+/// <param name="Registries">注册表。</param>
+/// <param name="Loader">插件加载器。</param>
+/// <param name="Plugins">插件健康情况。</param>
+/// <param name="Options">运行选项。</param>
+public sealed record DiagnosticsResponse(
+    DiagnosticsShellResponse Shell,
+    DiagnosticsHooksResponse Hooks,
+    IReadOnlyList<DiagnosticsRegistryResponse> Registries,
+    DiagnosticsLoaderResponse Loader,
+    DiagnosticsPluginsResponse Plugins,
+    DiagnosticsOptionsResponse Options);
+
 /// <summary>API 的 JSON 上下文：核心 DTO 源生成，其余（插件的类型、<see cref="JsonObject"/>）回退到反射。</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ContentWriteRequest))]
@@ -525,6 +737,17 @@ public sealed record JobRunResponse(int Scheduled, int Executed, IReadOnlyDictio
 [JsonSerializable(typeof(PluginSourceInstallRequest))]
 [JsonSerializable(typeof(PluginPackageResponse[]))]
 [JsonSerializable(typeof(InstalledPluginResponse[]))]
+[JsonSerializable(typeof(PluginUpdatesResponse))]
+[JsonSerializable(typeof(PluginSwitchResponse))]
+[JsonSerializable(typeof(PluginUpdateRequest))]
+[JsonSerializable(typeof(PluginAutoUpdateRequest))]
+[JsonSerializable(typeof(PluginSuspendRequest))]
+[JsonSerializable(typeof(DiagnosticsResponse))]
+[JsonSerializable(typeof(DiagnosticsShellResponse))]
+[JsonSerializable(typeof(DiagnosticsHooksResponse))]
+[JsonSerializable(typeof(DiagnosticsRegistryResponse[]))]
+[JsonSerializable(typeof(DiagnosticsLoaderResponse))]
+[JsonSerializable(typeof(DiagnosticsPluginsResponse))]
 [JsonSerializable(typeof(ThemeResponse[]))]
 [JsonSerializable(typeof(ThemePreviewResponse))]
 [JsonSerializable(typeof(TemplateOverrideResponse))]

@@ -73,6 +73,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>插件文档存储。</summary>
     public DbSet<DocumentRecord> Documents => Set<DocumentRecord>();
 
+    /// <summary>共享存储里的插件包。</summary>
+    public DbSet<PluginPackageRecord> PluginPackages => Set<PluginPackageRecord>();
+
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
@@ -126,6 +129,21 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             state.HasKey(static s => s.Id);
             state.Property(static s => s.Id).HasMaxLength(100);
             state.Property(static s => s.Version).HasMaxLength(64).IsRequired();
+            state.Property(static s => s.PreviousVersion).HasMaxLength(64);
+            state.Property(static s => s.SuspendedReason).HasMaxLength(500);
+        });
+
+        builder.Entity<PluginPackageRecord>(package =>
+        {
+            package.ToTable("plugin_packages");
+            package.HasKey(static p => p.Id);
+            package.Property(static p => p.PluginId).HasMaxLength(100).IsRequired();
+            package.Property(static p => p.Version).HasMaxLength(64).IsRequired();
+            package.Property(static p => p.Sha256).HasMaxLength(64).IsRequired();
+            package.Property(static p => p.Source).HasMaxLength(100).IsRequired();
+            package.Property(static p => p.Signer).HasMaxLength(500);
+            package.Property(static p => p.Fingerprint).HasMaxLength(128);
+            package.HasIndex(static p => new { p.PluginId, p.Version }).IsUnique();
         });
 
         builder.Entity<DocumentRecord>(document =>

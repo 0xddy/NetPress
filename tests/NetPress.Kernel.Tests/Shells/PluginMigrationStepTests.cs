@@ -71,6 +71,11 @@ public sealed class PluginMigrationStepTests
 
         Assert.Equal(["migrate:first:True", "migrate:second:True", "ready:1"], recorder.Events);
 
+        var migrations = site.Shell.Report.Migrations;
+        Assert.Equal(2, migrations.Count);
+        Assert.Equal([TestPlugin.IdOf<MigratingPlugin>(), TestPlugin.IdOf<MigratingPlugin>()], migrations.Select(static m => m.PluginId));
+        Assert.All(migrations, static m => Assert.True(m.Elapsed >= TimeSpan.Zero, "迁移耗时应当记下来"));
+
         var steps = site.Shell.Report.Steps.Select(static s => s.Step).ToList();
         Assert.Contains(ShellBuildStep.Migrate, steps);
         Assert.True(steps.IndexOf(ShellBuildStep.Freeze) < steps.IndexOf(ShellBuildStep.Migrate), "迁移应当在冻结之后");

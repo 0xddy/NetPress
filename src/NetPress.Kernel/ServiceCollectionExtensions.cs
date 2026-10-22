@@ -100,9 +100,15 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<PluginLoader>();
         services.TryAddSingleton<IShellContextBuilder, ShellBuilder>();
         services.TryAddSingleton<ShellHost>();
+        services.TryAddSingleton<IPluginUpdater, PluginUpdater>();
+        services.TryAddSingleton<PluginCircuitBreaker>();
+        services.TryAddSingleton<IPluginFaultReporter>(static sp => sp.GetRequiredService<PluginCircuitBreaker>());
+        services.TryAddSingleton<PluginUpdateChecker>();
         services.AddHostedService<ShellBootstrapper>();
         services.AddHostedService<ShellDescriptorWatcher>();
         services.AddHostedService<DevPluginWatcher>();
+        services.AddHostedService(static sp => sp.GetRequiredService<PluginCircuitBreaker>());
+        services.AddHostedService(static sp => sp.GetRequiredService<PluginUpdateChecker>());
 
         configure?.Invoke(new KernelBuilder(services));
         return services;

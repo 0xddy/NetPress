@@ -87,6 +87,19 @@ public sealed class PluginFaultTracker
         return true;
     }
 
+    /// <summary>某个插件在时间窗内的错误数（诊断用）。</summary>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <returns>次数。</returns>
+    public int CountInWindow(string pluginId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        var now = _time.GetUtcNow().UtcTicks;
+        lock (_lock)
+        {
+            return _recent.TryGetValue(pluginId, out var queue) ? queue.Count(t => now - t <= _windowTicks) : 0;
+        }
+    }
+
     /// <summary>插件是否处于故障状态。</summary>
     /// <param name="pluginId">插件 ID。</param>
     /// <returns>故障为 <see langword="true"/>。</returns>

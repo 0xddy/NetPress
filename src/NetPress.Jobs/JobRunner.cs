@@ -8,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
 
 namespace NetPress.Jobs;
 
@@ -25,6 +27,8 @@ public sealed class JobRunner : IJobRunner
     private readonly JobsOptions _options;
     private readonly TimeProvider _time;
     private readonly ILogger<JobRunner> _logger;
+    private readonly IPluginFaultReporter? _faults;
+    private readonly IReadOnlyList<PluginContext>? _plugins;
 
     /// <summary>创建执行器。</summary>
     /// <param name="scopes">本 Shell 的作用域工厂。</param>
@@ -32,7 +36,9 @@ public sealed class JobRunner : IJobRunner
     /// <param name="options">选项。</param>
     /// <param name="timeProvider">时钟。</param>
     /// <param name="logger">日志。</param>
-    public JobRunner(IServiceScopeFactory scopes, IJobRegistry registry, JobsOptions options, TimeProvider timeProvider, ILogger<JobRunner> logger)
+    /// <param name="faults">插件故障上报（宿主单例，转发进 Shell 容器）；为 <see langword="null"/> 时任务失败不计入熔断。</param>
+    /// <param name="plugins">本 Shell 的插件，用来认出内置模块（内置模块不熔断）。</param>
+    public JobRunner(IServiceScopeFactory scopes, IJobRegistry registry, JobsOptions options, TimeProvider timeProvider, ILogger<JobRunner> logger, IPluginFaultReporter? faults = null, IReadOnlyList<PluginContext>? plugins = null)
     {
         ArgumentNullException.ThrowIfNull(scopes);
         ArgumentNullException.ThrowIfNull(registry);
@@ -44,6 +50,8 @@ public sealed class JobRunner : IJobRunner
         _options = options;
         _time = timeProvider;
         _logger = logger;
+        _faults = faults;
+        _plugins = plugins;
     }
 
     /// <inheritdoc />
@@ -220,9 +228,33 @@ public sealed class JobRunner : IJobRunner
                     .SetProperty(static j => j.RunAt, retryAt), CancellationToken.None);
                 JobLog.Failed(_logger, reason, job.Id, job.Type, job.Attempts, retryAt);
             }
+
+            ReportFault(definition, reason);
         }
 
         return true;
+    }
+
+    /// <summary>任务失败计入插件熔断：插件的任务（非核心、非内置模块）失败时上报，达到阈值由熔断器停用它。取消不算失败。</summary>
+    private void ReportFault(JobDefinition definition, Exception reason)
+    {
+        if (_faults is null || reason is OperationCanceledException)
+        {
+            return;
+        }
+
+        var pluginId = definition.PluginId;
+        if (string.IsNullOrEmpty(pluginId) || string.Equals(pluginId, RegistrySet.CorePluginId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (_plugins?.FirstOrDefault(p => string.Equals(p.Id, pluginId, StringComparison.Ordinal)) is { IsBuiltIn: true })
+        {
+            return;   // 内置模块不熔断
+        }
+
+        _faults.Report(pluginId, reason);
     }
 
     private static Task InvokeHandlerAsync<TPayload>(object handler, object payload, JobContext context) =>

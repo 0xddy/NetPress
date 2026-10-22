@@ -9,6 +9,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Jobs;
+using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Modules.Posts;
 using NetPress.Users;
@@ -305,6 +306,37 @@ public sealed class JobQueueTests
             Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<IContentIndexer>().ReindexAsync("event", Ct));
             await Assert.ThrowsAsync<ContentException>(() => scope.ServiceProvider.GetRequiredService<IContentIndexer>().ReindexAsync("nope", Ct));
         }
+    }
+
+    [Fact]
+    public async Task 插件任务失败计入熔断核心任务不计()
+    {
+        await using var factory = new SiteFactory();
+
+        // 任务插件按「装上去的插件」算（类型插件缺省当内置模块，内置模块不熔断）；阈值 1，失败一次就标故障，但别真的停用它（否则会在后台重建 Shell）
+        await using var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), new TypePluginSource.Entry(typeof(JobsPlugin), Origin: PluginOrigin.Development)],
+            configure: static kernel => kernel
+                .ConfigureShell(static shell => shell.Hooks.FaultThreshold = 1)
+                .ConfigurePlugins(static plugins => plugins.AutoSuspend = false),
+            cancellationToken: Ct);
+        var faults = site.Shell.Hooks.Faults;
+        var pluginId = site.Shell.Registries.Get<IJobRegistry>().Find("acme.ping")!.PluginId;
+        Assert.NotEqual(RegistrySet.CorePluginId, pluginId);
+        Assert.False(faults.IsFaulted(pluginId));
+
+        var runner = site.Shell.Services.GetRequiredService<IJobRunner>();
+        await using (var scope = site.CreateScope())
+        {
+            var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();
+            _ = await queue.EnqueueAsync("acme.ping", new Ping("炸", Fail: true), cancellationToken: Ct);
+            _ = await queue.EnqueueAsync(CoreJobs.ReindexFields, new ReindexFields("nope"), cancellationToken: Ct);   // 核心任务，同样会失败
+        }
+
+        Assert.Equal(2, await runner.RunPendingAsync(cancellationToken: Ct));
+        Assert.Equal("ping:炸:1", factory.Recorder.Events[^1]);
+        Assert.True(faults.IsFaulted(pluginId));
+        Assert.Equal([pluginId], faults.FaultedPlugins);   // 核心的任务失败不上报
     }
 }
 

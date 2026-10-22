@@ -11,9 +11,17 @@ public sealed record ShellBuildStepTiming(ShellBuildStep Step, TimeSpan Elapsed)
 /// <param name="Declared">替换者是否在清单的 <c>replaces</c> 里声明了。</param>
 public sealed record ServiceReplacement(string ServiceType, string PluginId, bool Declared);
 
-/// <summary>Shell 构建报告：各步耗时、插件顺序、服务替换、告警。切换耗时实际等于构建耗时，所以每步都计时，后台据此排查慢在哪。</summary>
+/// <summary>一次插件迁移的执行情况。</summary>
+/// <param name="PluginId">插件。</param>
+/// <param name="Elapsed">耗时。</param>
+public sealed record PluginMigrationReport(string PluginId, TimeSpan Elapsed);
+
+/// <summary>Shell 构建报告：各步耗时、插件顺序、服务替换、告警、迁移。切换耗时实际等于构建耗时，所以每步都计时，后台据此排查慢在哪。</summary>
 public sealed record ShellBuildReport
 {
+    /// <summary>这次构建执行的插件迁移（按顺序）。</summary>
+    public IReadOnlyList<PluginMigrationReport> Migrations { get; init; } = [];
+
     /// <summary>各步耗时，按执行顺序。</summary>
     public required IReadOnlyList<ShellBuildStepTiming> Steps { get; init; }
 

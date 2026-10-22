@@ -56,8 +56,16 @@ builder.Services
         // 开发目录插件的影子副本放在数据目录下
         .ConfigurePlugins(plugins =>
         {
-            plugins.ShadowCopyDirectory ??= Path.Combine(dataDirectory, "shadow");
-            plugins.InstallDirectory ??= Path.Combine(dataDirectory, "plugins");
+            // 配置里没写或写了空串都取数据目录下的默认位置（配置绑定先于这里跑，空串不是 null）
+            if (string.IsNullOrWhiteSpace(plugins.ShadowCopyDirectory))
+            {
+                plugins.ShadowCopyDirectory = Path.Combine(dataDirectory, "shadow");
+            }
+
+            if (string.IsNullOrWhiteSpace(plugins.InstallDirectory))
+            {
+                plugins.InstallDirectory = Path.Combine(dataDirectory, "plugins");
+            }
         }))
     .AddNetPressContent()
     .AddNetPressRouting()

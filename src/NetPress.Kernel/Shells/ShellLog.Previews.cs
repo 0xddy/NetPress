@@ -18,6 +18,12 @@ internal static partial class ShellLog
     [LoggerMessage(EventId = 241, Level = LogLevel.Information, Message = "插件 {Plugin} 从 {From} 升级到 {To}")]
     public static partial void PluginUpgraded(ILogger logger, string plugin, SemanticVersion from, SemanticVersion to);
 
+    [LoggerMessage(EventId = 245, Level = LogLevel.Warning, Message = "插件 {Plugin} 从 {From} 回滚到 {To}（不回调）")]
+    public static partial void PluginRolledBack(ILogger logger, string plugin, SemanticVersion from, SemanticVersion to);
+
+    [LoggerMessage(EventId = 246, Level = LogLevel.Warning, Message = "同步插件包失败：{Message}")]
+    public static partial void PackageSyncFailed(ILogger logger, string message);
+
     [LoggerMessage(EventId = 242, Level = LogLevel.Information, Message = "插件 {Plugin} 已停用")]
     public static partial void PluginDeactivated(ILogger logger, string plugin);
 

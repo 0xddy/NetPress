@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using NuGet.Versioning;
 
 namespace NetPress.Kernel.Plugins;
 
@@ -49,4 +50,55 @@ internal static partial class PluginLog
 
     [LoggerMessage(EventId = 134, Level = LogLevel.Warning, Message = "插件 {Plugin} 的卸载回调失败，照常删包")]
     public static partial void UninstallCallbackFailed(ILogger logger, string plugin, Exception exception);
+
+    [LoggerMessage(EventId = 135, Level = LogLevel.Information, Message = "插件 {Plugin} 有新版本：{Current} → {Latest}（源 {Source}）")]
+    public static partial void UpdateAvailable(ILogger logger, string plugin, SemanticVersion current, SemanticVersion latest, string source);
+
+    [LoggerMessage(EventId = 136, Level = LogLevel.Information, Message = "插件 {Plugin} 已从 {From} 更新到 {To}")]
+    public static partial void PluginUpdated(ILogger logger, string plugin, SemanticVersion from, SemanticVersion to);
+
+    [LoggerMessage(EventId = 137, Level = LogLevel.Warning, Message = "插件 {Plugin} 已从 {From} 回滚到 {To}")]
+    public static partial void PluginRolledBack(ILogger logger, string plugin, SemanticVersion from, SemanticVersion to);
+
+    [LoggerMessage(EventId = 138, Level = LogLevel.Warning, Message = "插件 {Plugin} 自动更新失败：{Message}")]
+    public static partial void AutoUpdateFailed(ILogger logger, string plugin, string message);
+
+    [LoggerMessage(EventId = 139, Level = LogLevel.Warning, Message = "检查插件更新失败")]
+    public static partial void UpdateCheckFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 140, Level = LogLevel.Warning, Message = "插件 {Plugin} 上报错误")]
+    public static partial void PluginFaultReported(ILogger logger, string plugin, Exception exception);
+
+    [LoggerMessage(EventId = 141, Level = LogLevel.Error, Message = "熔断插件 {Plugin} 时出错")]
+    public static partial void SuspendFailed(ILogger logger, string plugin, Exception exception);
+
+    [LoggerMessage(EventId = 142, Level = LogLevel.Critical, Message = "内置模块 {Plugin} 达到故障阈值（{Reason}），内置模块不自动停用，请检查日志")]
+    public static partial void BuiltInFaulted(ILogger logger, string plugin, string reason);
+
+    [LoggerMessage(EventId = 143, Level = LogLevel.Warning, Message = "插件 {Plugin} 达到故障阈值（{Reason}），自动暂停已关闭（Plugins:AutoSuspend=false）")]
+    public static partial void AutoSuspendDisabled(ILogger logger, string plugin, string reason);
+
+    [LoggerMessage(EventId = 144, Level = LogLevel.Warning, Message = "插件 {Plugin} 更新到 {To} 后在观察期内熔断（{Reason}），回滚到 {From}")]
+    public static partial void RollingBackAfterFault(ILogger logger, string plugin, SemanticVersion to, SemanticVersion from, string reason);
+
+    [LoggerMessage(EventId = 145, Level = LogLevel.Error, Message = "插件 {Plugin} 回滚失败：{Message}；改为停用")]
+    public static partial void RollbackFailed(ILogger logger, string plugin, string message);
+
+    [LoggerMessage(EventId = 146, Level = LogLevel.Error, Message = "停用插件 {Plugin} 后 Shell 构建失败（步骤 {Step}）：{Message}；站点描述未改")]
+    public static partial void SuspendBuildFailed(ILogger logger, string plugin, string step, string message);
+
+    [LoggerMessage(EventId = 147, Level = LogLevel.Warning, Message = "插件 {Plugin} 已被熔断停用（{Reason}），连带停用 {Dependents} 个依赖它的插件")]
+    public static partial void PluginSuspended(ILogger logger, string plugin, string reason, int dependents);
+
+    [LoggerMessage(EventId = 148, Level = LogLevel.Information, Message = "插件 {Plugin} 已恢复")]
+    public static partial void PluginResumed(ILogger logger, string plugin);
+
+    [LoggerMessage(EventId = 149, Level = LogLevel.Information, Message = "从共享存储同步了 {Count} 个插件包")]
+    public static partial void PackagesSynced(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 150, Level = LogLevel.Warning, Message = "同步插件包 {Plugin} {Version} 失败：{Message}")]
+    public static partial void PackageSyncFailed(ILogger logger, string plugin, string version, string message);
+
+    [LoggerMessage(EventId = 151, Level = LogLevel.Warning, Message = "插件包共享存储读写失败（{Plugin}）：{Message}")]
+    public static partial void PackageStoreFailed(ILogger logger, string plugin, string message);
 }
