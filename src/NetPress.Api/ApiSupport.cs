@@ -224,11 +224,22 @@ public static class JsonFields
         var node = new JsonObject();
         foreach (var (name, value) in fields)
         {
-            node[name] = JsonValue.Create(value);
+            node[name] = ToNode(value);
         }
 
         return node;
     }
+
+    /// <summary>任意 JSON 值转节点（<see cref="JsonValue.Create(JsonElement, System.Text.Json.Nodes.JsonNodeOptions?)"/> 不接受对象与数组）。</summary>
+    /// <param name="value">值。</param>
+    /// <returns>节点；JSON null 为 <see langword="null"/>。</returns>
+    public static JsonNode? ToNode(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Object => JsonObject.Create(value),
+        JsonValueKind.Array => JsonArray.Create(value),
+        JsonValueKind.Null or JsonValueKind.Undefined => null,
+        _ => JsonValue.Create(value),
+    };
 
     /// <summary>把术语字典（分类法 → ID 列表）转成 JSON 节点。</summary>
     /// <param name="terms">字典。</param>

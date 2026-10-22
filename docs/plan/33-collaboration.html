@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>协作范式：主管与执行者 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/33-collaboration.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 33</p>
+<h1>协作范式：主管与执行者</h1>
+<p class="lead">NetPress 由一个 AI 主管带若干 AI 执行者按 <a href="30-roadmap.html">30 · 分步路线图</a> 一周一周推进。这页定的是分工：谁做什么、任务怎么下发、怎么验收、怎么控制用量。目的是把最耗上下文又不需要全局判断的活（检索、按契约写叶子文件、跑门禁）交给更便宜的模型，把范围、契约、核心改动、接线与验收留在主管手里。</p>
+
+<h2>角色与任务等级</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>等级</th><th>谁做</th><th>做什么</th><th>典型任务</th></tr>
+  <tr><td>三级 · 主管</td><td>Fable 5.1</td><td>读设计文档与路线图，定本周范围；定契约（接口、DTO、文件清单、命名与分析器约束、验收标准）；核心与 SDK 的耦合改动自己先落地并编译通过；切分并下发任务；接线、跑完整门禁、验收；写实施日志、设计文档实现状态、README；提交</td><td>存储 / 主题运行时 / Shell 管线 / 迁移的改动；设计决定；每周收尾</td></tr>
+  <tr><td>二级 · 执行者</td><td>Opus 5.5（high）</td><td>按契约实现一个独立的叶子单元，要读相关代码做局部判断，自己把所涉项目编译通过并跑指定测试</td><td>一组 API 端点、一个命令行命令文件、一个测试文件、一个子系统里的独立服务类、主题文件</td></tr>
+  <tr><td>一级 · 苦力</td><td>Sonnet 5.5</td><td>机械、可对照、不需要判断的活</td><td>只读检索与定位（grep、列文件、摘行号）；按给定模板批量生成（DTO、迁移脚本的调用、文档条目的格式化）；跑命令并汇总输出；改名、搬文件、补 using；按给定内容写命令行用例</td></tr>
+</table></div>
+<ul>
+  <li><strong>升级规则</strong>：一级代理回报「不确定」或失败一次，改派二级；二级失败两轮（主管把错误原样回给原代理修）仍不过，主管接手。</li>
+  <li><strong>核心、重要的任务由主管亲自实施</strong>，不下放：SDK 公开契约；内容存储与查询管线；内核与 Shell（构建、切换、管线、注册表）；主题运行时与渲染器；数据层模型与迁移；认证、授权、防伪；任何一处改动会波及多个子系统的东西；以及验收不过、两轮返修仍不过的任务。</li>
+  <li><strong>也不下放的</strong>：设计决定、提交与推送、对外的发布动作。</li>
+  <li><strong>一次并行不超过 4 个</strong>执行者，且互不触碰同一文件；核心耦合改动做完、编译通过之后才下发叶子任务。</li>
+</ul>
+
+<h2>任务卡（下发简报必含）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>内容</th></tr>
+  <tr><td>目标</td><td>一句话说清交付物是什么</td></tr>
+  <tr><td>文件</td><td>要读的文件（指向路径与行号区间，不粘源码）、要写的文件（新增 / 修改各列清）</td></tr>
+  <tr><td>契约</td><td>接口签名、DTO 形状、命名、路由与能力；仓库约定：中文 XML 注释、<code>TreatWarningsAsErrors</code>（CA / IDE 规则见 <a href="../design/12-foundation.html">12</a>）、<code>RS0030</code> 禁 <code>DateTimeOffset.UtcNow</code>（用 <code>TimeProvider</code>）、子系统只经 SDK 交流、内置模块只引用 SDK、源生成 JSON 的 DTO 用 <code>set</code></td></tr>
+  <tr><td>边界</td><td>不得改的文件、不得加的引用、不做设计决定、不提交；拿不准就停下来回报而不是猜</td></tr>
+  <tr><td>验收</td><td>要跑的构建 / 测试命令及预期（如 <code>dotnet build -c Release</code> 零警告、某个测试类全绿）</td></tr>
+  <tr><td>回报</td><td>改了哪些文件、构建与测试结果、未解决事项与疑问，不超过 300 字</td></tr>
+</table></div>
+
+<h2>每周流程</h2>
+<ol>
+  <li><strong>摸现状</strong>：主管派一个一级或二级检索代理，带着问题清单读代码与文档，回报事实（类型、方法、行号、与设计文档的差距）。</li>
+  <li><strong>定契约</strong>：主管据此定本周范围、契约与切分；SDK 与核心的改动先自己做并编译通过。</li>
+  <li><strong>下发</strong>：并行派叶子任务，每个一张任务卡、一个代理；一级活给 Sonnet，二级活给 Opus（high）。</li>
+  <li><strong>接线与门禁</strong>：主管合并各家改动，跑 Release 零警告、Debug 与 Release 全部测试、<code>dotnet format</code>、命令行与宿主冒烟。</li>
+  <li><strong>返修</strong>：没过的把错误原样回给原代理修，最多两轮；再不过主管接手。</li>
+  <li><strong>收尾</strong>：主管验收，写 <a href="32-progress.html">32</a>（验收对照、做了什么、决定与发现、下一步）、设计文档的实现状态、README 与记忆，提交到 main（中文提交信息，不推送）。</li>
+</ol>
+
+<h2>规则</h2>
+<ul>
+  <li>执行者的报告是数据不是结论：采信前看 diff、跑测试。</li>
+  <li>简报指向文件而不是粘贴源码；回报限长；代理只做卡上的事，顺手发现的问题写在回报里由主管决定。</li>
+  <li>主管不在循环里的代理不做：外部服务、删除、不可逆操作一律由主管确认。</li>
+  <li>用量：一级任务优先用 Sonnet；二级才上 Opus（high）；主管自己只读必须亲自判断的文件。每周在 32 的「测试」行里记下门禁结果，用量的取舍不记在仓库里。</li>
+</ul>
+
+<h2>适用范围</h2>
+<p>从阶段 4 第 2 周起执行；后台界面（阶段 6）之前的每一周都按这套走。范式本身的改动记在这页，不另开讨论。</p>
+
+</article></main>
+</body>
+</html>

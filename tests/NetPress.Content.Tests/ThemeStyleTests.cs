@@ -1,0 +1,371 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
+using NetPress.Data;
+using NetPress.Modules.Posts;
+using NetPress.Settings;
+using NetPress.Testing;
+using NetPress.Themes;
+using NetPress.Theming.Liquid;
+
+namespace NetPress.Contents.Tests;
+
+/// <summary>把 <c>acme.test</c> 这组设置的变更记进 <see cref="Recorder"/>。</summary>
+public sealed class SettingHookPlugin : Plugin
+{
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        shell.Hooks.On(SettingsHooks.Changed.For("acme.test"), static (e, ctx) =>
+        {
+            ctx.Services.GetRequiredService<Recorder>().Add($"changed:{e.Key}:{Raw(e.Before)}>{Raw(e.After)}");
+            return ValueTask.CompletedTask;
+        }, id: "acme-test");
+    }
+
+    private static string Raw(JsonElement? value) => value?.GetRawText() ?? "-";
+}
+
+public sealed class ThemeStyleTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void 分层合并对象深度合并数组按slug合并()
+    {
+        var a = Element("""
+            { "color": { "palette": [ { "slug": "primary", "value": "#111" }, { "slug": "text", "value": "#222" } ], "custom": true },
+              "layout": { "contentSize": "720px" }, "spacing": { "scale": [ "4px", "8px" ] }, "scalar": "a" }
+            """);
+        var b = Element("""
+            { "color": { "palette": [ { "slug": "primary", "value": "#333" }, { "slug": "extra", "value": "#444" } ] },
+              "spacing": { "scale": [ "1rem" ] }, "scalar": "b" }
+            """);
+        var c = Element("""{ "color": { "palette": [ { "slug": "text", "value": "#555" } ] } }""");
+
+        var merged = StyleMerge.Merge([a, b, c]);
+
+        // 同 slug 覆盖且保持原位置，新 slug 追加
+        Assert.Equal("primary=#333,text=#555,extra=#444", Slugs(merged, "color.palette"));
+        Assert.True(StyleMerge.Get(merged, "color.custom")!.Value.GetBoolean());          // 对象深度合并：没被提到的键留着
+        Assert.Equal("720px", StyleMerge.Get(merged, "layout.contentSize")!.Value.GetString());
+        Assert.Equal(1, StyleMerge.Get(merged, "spacing.scale")!.Value.GetArrayLength());  // 普通数组整体替换
+        Assert.Equal("b", StyleMerge.Get(merged, "scalar")!.Value.GetString());            // 标量覆盖
+        Assert.Null(StyleMerge.Get(merged, "color.nope"));
+        Assert.Null(StyleMerge.Get(merged, "scalar.deep"));
+
+        // null 层跳过；非对象的层跳过；全为 null 返回 null
+        Assert.Equal(Slugs(StyleMerge.Merge([a, b]), "color.palette"), Slugs(StyleMerge.Merge([a, null, b]), "color.palette"));
+        Assert.Null(StyleMerge.Merge([null, null]));
+        Assert.Null(StyleMerge.Merge([Element("[1,2]"), null]));
+    }
+
+    [Fact]
+    public void 令牌编译与清洗()
+    {
+        var css = TokenCss.Compile(Element("""
+            { "color": { "palette": [ { "slug": "primary", "value": "#2f5fd0" }, { "slug": "Bad", "value": "#fff" } ] },
+              "typography": { "fontFamilies": [ { "slug": "body", "value": "serif" } ], "fontSizes": [ { "slug": "md", "value": "1rem" } ] },
+              "layout": { "contentSize": "720px", "wideSize": "1200px" },
+              "spacing": { "scale": [ "4px", "8px" ] } }
+            """));
+
+        Assert.Equal(
+            ":root{--np-color-primary:#2f5fd0;--np-font-family-body:serif;--np-font-size-md:1rem;--np-layout-content:720px;--np-layout-wide:1200px;--np-spacing-1:4px;--np-spacing-2:8px;}",
+            css);
+        Assert.Null(TokenCss.Compile((JsonElement?)null));
+
+        // 多层会先合并再编译
+        Assert.Equal(
+            ":root{--np-color-primary:#f00;--np-color-text:#222;}",
+            TokenCss.Compile([
+                Element("""{ "color": { "palette": [ { "slug": "primary", "value": "#111" }, { "slug": "text", "value": "#222" } ] } }"""),
+                Element("""{ "color": { "palette": [ { "slug": "primary", "value": "#f00" } ] } }"""),
+            ]));
+        Assert.Null(TokenCss.Compile([null]));
+
+        Assert.Equal("abcdefg", TokenCss.Sanitize("a<b>c{d}e;f\\g"));
+        Assert.Equal("red", TokenCss.Sanitize("re\nd"));
+        Assert.True(TokenCss.IsSlug("primary"));
+        Assert.True(TokenCss.IsSlug("font-size-2"));
+        Assert.False(TokenCss.IsSlug("Primary"));
+        Assert.False(TokenCss.IsSlug("a_b"));
+        Assert.False(TokenCss.IsSlug(""));
+    }
+
+    [Fact]
+    public void 全局样式表编译三级规则()
+    {
+        var settings = Element("""
+            { "color": { "palette": [ { "slug": "primary", "value": "#2f5fd0" }, { "slug": "surface", "value": "#ffffff" }, { "slug": "text", "value": "#1f2328" } ] },
+              "typography": { "fontSizes": [ { "slug": "md", "value": "1rem" }, { "slug": "xl", "value": "1.75rem" } ] } }
+            """);
+        var styles = Element("""
+            { "color": { "background": "surface", "text": "text" },
+              "typography": { "fontSize": "md" },
+              "elements": { "link": { "color": "primary" }, "h1": { "fontSize": "xl" }, "shiny": { "color": "primary" } },
+              "blocks": { "core/quote": { "borderLeft": "4px solid primary", "shadowy": "x" }, "acme/card": { "padding": "1rem;}</style>" } } }
+            """);
+
+        var css = StyleCss.Compile(styles, settings)!;
+
+        Assert.Equal(
+            "body{background-color:var(--np-color-surface);color:var(--np-color-text);font-size:var(--np-font-size-md)}\n"
+            + "a{color:var(--np-color-primary)}\n"
+            + "h1{font-size:var(--np-font-size-xl)}\n"
+            + "blockquote{border-left:4px solid var(--np-color-primary)}\n"
+            + ".np-block-acme-card{padding:1rem/style}\n",
+            css);
+
+        var hash = StyleCss.Hash(css);
+        Assert.Equal(16, hash.Length);
+        Assert.True(hash.All(static c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f'));
+        Assert.NotEqual(hash, StyleCss.Hash(css + "p{margin:0}"));
+
+        Assert.Null(StyleCss.Compile(null, settings));
+        Assert.Null(StyleCss.Compile(Element("{}"), settings));
+        Assert.Null(StyleCss.Compile(Element("""{ "elements": { "shiny": { "color": "primary" } } }"""), settings));
+    }
+
+    [Fact]
+    public async Task 运行时的变体与用户全局样式()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+
+        var dark = Assert.Single(runtime.Variations);
+        Assert.Equal("dark", dark.Id);
+        Assert.Equal("深色", dark.Title);
+
+        Assert.Equal(["showAuthorBox", "listStyle", "heroText", "accentColor", "heroImage", "footerHtml", "adSlots"], runtime.Declarations.Select(static d => d.Name));
+        var adSlots = runtime.Declarations.Single(static d => d.Name == "adSlots");
+        Assert.Equal(ThemeOptionTypes.List, adSlots.Type);
+        Assert.Equal(["position", "html"], adSlots.Item.Select(static d => d.Name));
+
+        Assert.Contains("--np-color-muted:#57606a", runtime.TokensCss!, StringComparison.Ordinal);    // 核心默认补上的槽位
+        Assert.Contains("--np-color-primary:#2f5fd0", runtime.TokensCss!, StringComparison.Ordinal);  // Aurora 的覆盖
+        Assert.Contains("blockquote{", runtime.StylesCss!, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrEmpty(runtime.StylesHash));
+        Assert.Null(runtime.ActiveVariation);
+        var plain = runtime.StylesHash;
+
+        runtime.ApplySettings(new ThemeSettings { Variation = "dark" });
+        Assert.Equal("dark", runtime.ActiveVariation);
+        Assert.Contains("--np-color-primary:#8ab4f8", runtime.TokensCss!, StringComparison.Ordinal);
+        Assert.NotEqual(plain, runtime.StylesHash);
+
+        // 用户全局样式叠在变体之上
+        runtime.ApplySettings(new ThemeSettings
+        {
+            Variation = "dark",
+            Styles = Element("""{ "settings": { "color": { "palette": [ { "slug": "primary", "value": "#ff0000" } ] } } }"""),
+        });
+        Assert.Contains("--np-color-primary:#ff0000", runtime.TokensCss!, StringComparison.Ordinal);
+        Assert.Contains("--np-color-surface:#0d1117", runtime.TokensCss!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 样式表端点按哈希长期缓存()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await SeedAsync(site);
+        var hash = site.Shell.Services.GetRequiredService<ThemeRuntime>().StylesHash!;
+
+        Assert.Contains($"<link rel=\"stylesheet\" id=\"np-styles\" href=\"/_themes/_styles/{hash}.css\">", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        var css = await site.SendAsync($"/_themes/_styles/{hash}.css", Ct);
+        Assert.Equal(StatusCodes.Status200OK, css.StatusCode);
+        Assert.StartsWith("text/css", css.Headers.ContentType.ToString(), StringComparison.Ordinal);
+        Assert.Contains("immutable", css.Headers.CacheControl.ToString(), StringComparison.Ordinal);
+        Assert.Contains("body{", css.Body, StringComparison.Ordinal);
+
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync("/_themes/_styles/0000000000000000.css", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task 主题设置的校验归一化与持久化()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await SeedAsync(site);
+
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+            Assert.Null((await store.GetAsync("aurora", Ct)).Variation);
+            Assert.Equal(["主题 nope 不存在"], (await store.SaveAsync("nope", ThemeSettings.Empty, Ct)).Messages);
+
+            var bad = await store.SaveAsync("aurora", new ThemeSettings
+            {
+                Variation = "nope",
+                Options = Element("""{ "nope": 1, "listStyle": "grid", "accentColor": "red", "heroImage": 0, "adSlots": [ "x" ] }"""),
+            }, Ct);
+            Assert.True(bad.Vetoed);
+            Assert.Equal(
+            [
+                "风格变体 nope 不存在",
+                "选项 nope 没有在主题清单里声明",
+                "选项 listStyle 只能是：card / list",
+                "选项 accentColor 必须是 #rgb / #rrggbb / #rrggbbaa 颜色",
+                "选项 heroImage 必须是正整数 ID",
+                "选项 adSlots[0] 必须是对象",
+            ], bad.Messages);
+
+            // 合法保存：值归一化（字符串的 true 变布尔、颜色小写、ID 变数字）
+            var saved = await store.SaveAsync("aurora", new ThemeSettings
+            {
+                Options = Element("""{ "showAuthorBox": "true", "listStyle": "list", "accentColor": "#2F5FD0", "heroImage": 7, "adSlots": [ { "position": "sidebar", "html": "<b>广告</b>" } ] }"""),
+            }, Ct);
+            Assert.False(saved.Vetoed);
+            var options = saved.Settings!.Options!.Value;
+            Assert.Equal(JsonValueKind.True, options.GetProperty("showAuthorBox").ValueKind);
+            Assert.Equal("list", options.GetProperty("listStyle").GetString());
+            Assert.Equal("#2f5fd0", options.GetProperty("accentColor").GetString());
+            Assert.Equal(7, options.GetProperty("heroImage").GetInt64());
+            Assert.Equal("sidebar", options.GetProperty("adSlots")[0].GetProperty("position").GetString());
+
+            var reread = (await store.GetAsync("aurora", Ct)).Options!.Value;
+            Assert.Equal(JsonValueKind.True, reread.GetProperty("showAuthorBox").ValueKind);
+            Assert.Equal("#2f5fd0", reread.GetProperty("accentColor").GetString());
+
+            // 系统身份（没有 HTTP 上下文）可以提交不经清洗的 HTML
+            var unfiltered = await store.SaveAsync("aurora", new ThemeSettings { Options = Element("""{ "footerHtml": "<p>脚</p><script>alert(1)</script>" }""") }, Ct);
+            Assert.Contains("<script>", unfiltered.Settings!.Options!.Value.GetProperty("footerHtml").GetString()!, StringComparison.Ordinal);
+        }
+
+        // 匿名访客：HTML 被清洗
+        var accessor = site.HostServices.GetRequiredService<IHttpContextAccessor>();
+        accessor.HttpContext = new DefaultHttpContext();
+        try
+        {
+            await using var scope = site.CreateScope();
+            var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+            var filtered = await store.SaveAsync("aurora", new ThemeSettings { Options = Element("""{ "footerHtml": "<p>脚</p><script>alert(1)</script>" }""") }, Ct);
+            var html = filtered.Settings!.Options!.Value.GetProperty("footerHtml").GetString()!;
+            Assert.DoesNotContain("<script", html, StringComparison.Ordinal);
+            Assert.Contains("<p>脚</p>", html, StringComparison.Ordinal);
+        }
+        finally
+        {
+            accessor.HttpContext = null;
+        }
+
+        // 保存后运行时的选项值与模板变量跟着变
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+            Assert.False((await store.SaveAsync("aurora", new ThemeSettings
+            {
+                Variation = "dark",
+                Options = Element("""{ "showAuthorBox": false, "heroText": "首页标语" }"""),
+            }, Ct)).Vetoed);
+
+            var templates = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+            Assert.False((await templates.SaveAsync("aurora", "templates/index.liquid", "{% layout 'base' %}[{{ theme.options.showAuthorBox }}|{{ theme.options.heroText }}|{{ theme.variation }}]", Ct)).Vetoed);
+        }
+
+        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+        Assert.False(Assert.IsType<bool>(runtime.OptionValues["showAuthorBox"]));
+        Assert.Equal("dark", runtime.ActiveVariation);
+        Assert.Contains("[false|首页标语|dark]", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        // Shell 重建后设置仍在（从库里装回新运行时）
+        Assert.True((await site.ReloadAsync([typeof(PostsPlugin)], Ct)).Succeeded);
+        var rebuilt = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+        Assert.Equal("dark", rebuilt.ActiveVariation);
+        Assert.False(Assert.IsType<bool>(rebuilt.OptionValues["showAuthorBox"]));
+        Assert.Contains("[false|首页标语|dark]", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 设置存储的读写与变更钩子()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SettingHookPlugin)], cancellationToken: Ct);
+
+        await using var scope = site.CreateScope();
+        var settings = scope.ServiceProvider.GetRequiredService<ISettingStore>();
+
+        await settings.SaveAsync("acme.test", Element("""{"a":1}"""), cancellationToken: Ct);
+        Assert.Equal(1, (await settings.GetAsync("acme.test", Ct))!.Value.GetProperty("a").GetInt32());
+        Assert.Equal(["changed:acme.test:->{\"a\":1}"], factory.Recorder.Events);
+
+        await settings.SaveAsync("acme.test", Element("""{"a":2}"""), cancellationToken: Ct);
+        Assert.Equal("changed:acme.test:{\"a\":1}>{\"a\":2}", factory.Recorder.Events[1]);
+
+        Assert.True(await settings.DeleteAsync("acme.test", Ct));
+        Assert.Equal("changed:acme.test:{\"a\":2}>-", factory.Recorder.Events[2]);
+        Assert.Null(await settings.GetAsync("acme.test", Ct));
+        Assert.False(await settings.DeleteAsync("acme.test", Ct));
+
+        _ = await Assert.ThrowsAsync<ArgumentException>(() => settings.SaveAsync("Bad Key", Element("""{"a":1}"""), cancellationToken: Ct));
+
+        // 类型化读取：主题设置就存在同一张表里
+        var themes = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+        Assert.False((await themes.SaveAsync("aurora", new ThemeSettings { Variation = "dark" }, Ct)).Vetoed);
+        var stored = await settings.GetAsync("netpress.theme.aurora", ThemeSettingsJsonContext.Default.ThemeSettings, Ct);
+        Assert.Equal("dark", stored!.Variation);
+    }
+
+    [Fact]
+    public async Task 主题选项与变体的管理端点()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        await SeedAsync(site);
+
+        var options = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/options", users.Admin, cancellationToken: Ct));
+        Assert.Equal(7, options.GetProperty("declarations").GetArrayLength());
+        Assert.True(options.GetProperty("effective").GetProperty("showAuthorBox").GetBoolean());
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/options", users.Subscriber, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/nope/options", users.Admin, cancellationToken: Ct)).StatusCode);
+
+        var put = await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/options", new { values = new { showAuthorBox = false, listStyle = "list" } }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, put.StatusCode);
+        var effective = ApiClient.Json(put).GetProperty("effective");
+        Assert.Equal("list", effective.GetProperty("listStyle").GetString());
+        Assert.False(effective.GetProperty("showAuthorBox").GetBoolean());
+
+        var rejected = await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/options", new { values = new { listStyle = "grid" } }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejected.StatusCode);
+        Assert.NotEqual(0, ApiClient.Json(rejected).GetProperty("errors").GetArrayLength());
+
+        var variations = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/variations", users.Admin, cancellationToken: Ct));
+        Assert.Equal(1, variations.GetArrayLength());
+        Assert.Equal("dark", variations[0].GetProperty("id").GetString());
+        Assert.False(variations[0].GetProperty("active").GetBoolean());
+
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/settings", new { variation = "dark" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var after = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/variations", users.Admin, cancellationToken: Ct));
+        Assert.True(after[0].GetProperty("active").GetBoolean());
+        Assert.Contains("--np-color-primary:#8ab4f8", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", "/api/v1/admin/themes/aurora/settings", null, users.Admin, cancellationToken: Ct)).StatusCode);
+        var cleared = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/settings", users.Admin, cancellationToken: Ct));
+        Assert.False(cleared.TryGetProperty("variation", out var variation) && variation.ValueKind is not JsonValueKind.Null);
+    }
+
+    private static JsonElement Element(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
+    /// <summary>把某条数组里的 <c>slug=value</c> 串起来，用来看合并后的顺序。</summary>
+    private static string Slugs(JsonElement? element, string path) =>
+        StyleMerge.Get(element, path) is { ValueKind: JsonValueKind.Array } array
+            ? string.Join(',', array.EnumerateArray().Select(static item => item.GetProperty("slug").GetString() + "=" + item.GetProperty("value").GetString()))
+            : "";
+
+    private static async Task SeedAsync(TestSite site)
+    {
+        await site.HostServices.GetRequiredService<SiteStore>().SaveAsync("样式站", "https://example.test/", "zh-CN", "Asia/Shanghai", cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        _ = await contents.SaveAsync(new ContentDraft("post") { Title = "Hello World", Status = ContentStatus.Published, Body = BlockTree.FromText("你好，世界") }, Ct);
+    }
+}

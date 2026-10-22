@@ -1,0 +1,17 @@
+{
+  "title": "深色",
+  "settings": {
+    "color": {
+      "palette": [
+        { "slug": "primary", "name": "主色", "value": "#8ab4f8" },
+        { "slug": "surface", "name": "底色", "value": "#0d1117" },
+        { "slug": "text", "name": "文字", "value": "#e6edf3" },
+        { "slug": "muted", "name": "次要文字", "value": "#8b949e" },
+        { "slug": "border", "name": "边框", "value": "#30363d" }
+      ]
+    }
+  },
+  "styles": {
+    "elements": { "link": { "color": "primary", "textDecoration": "underline" } }
+  }
+}

@@ -248,6 +248,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             Canonical = baseUrl + route.Path,
             TokensCss = _theme.TokensCss,
             Stylesheets = _theme.Stylesheets,
+            StylesHref = _theme.StylesHash is { } hash ? ServiceCollectionExtensions.ThemeStylesPipeline.PathFor(hash) : null,
             HeadHtml = _hooks.Apply(RenderHooks.Head, Html.Empty, request),
             FooterHtml = _hooks.Apply(RenderHooks.Footer, Html.Empty, request),
             Pagination = pagination,

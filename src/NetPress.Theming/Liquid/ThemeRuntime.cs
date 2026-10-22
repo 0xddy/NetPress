@@ -10,6 +10,7 @@ using Fluid.ViewEngine;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using NetPress.Data;
+using NetPress.Themes;
 using NetPress.Theming.Views;
 using NetPress.Users;
 
@@ -33,6 +34,7 @@ public sealed class ThemeRuntime : IDisposable
     private readonly ILogger _logger;
     private readonly List<IDisposable> _disposables = [];
     private readonly IReadOnlyList<IFileProvider> _layers;
+    private ThemeStyleSet _styles;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
 
     internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger)
@@ -109,9 +111,175 @@ public sealed class ThemeRuntime : IDisposable
         Renderer = new FluidViewRenderer(Options);
         Resolver = new TemplateResolver(Files);
         Translations = LoadTranslations(layers, templateOptions.CultureInfo);
-        TokensCss = TokenCss.Compile(chain.Reverse().Select(static t => t.Manifest.Settings));
         Stylesheets = [.. chain.Reverse().Where(static t => File.Exists(Path.Combine(t.Directory, "assets", "main.css"))).Select(static t => AssetUrl(t, "main.css"))];
+        Variations = LoadVariations(chain);
+        Declarations = MergeDeclarations(chain);
+        _styles = Compute(ThemeSettings.Empty);
     }
+
+    /// <summary>可选的风格变体（子主题覆盖父主题同名的）。</summary>
+    public IReadOnlyList<StyleVariation> Variations { get; }
+
+    /// <summary>清单声明的选项（子主题覆盖父主题同名的）。</summary>
+    public IReadOnlyList<ThemeOptionDeclaration> Declarations { get; }
+
+    /// <summary>合并后的 <c>settings</c>（核心默认 → 父 → 子 → 变体 → 用户）。</summary>
+    public JsonElement? Settings => Volatile.Read(ref _styles).Settings;
+
+    /// <summary>合并后的 <c>styles</c>。</summary>
+    public JsonElement? Styles => Volatile.Read(ref _styles).Styles;
+
+    /// <summary>全局样式表（三级样式编译结果）；没有为 <see langword="null"/>。</summary>
+    public string? StylesCss => Volatile.Read(ref _styles).StylesCss;
+
+    /// <summary>全局样式表的内容哈希（地址 <c>/_themes/_styles/{hash}.css</c>）。</summary>
+    public string? StylesHash => Volatile.Read(ref _styles).StylesHash;
+
+    /// <summary>生效的选项值（清单默认叠上用户存的）。</summary>
+    public IReadOnlyDictionary<string, object?> OptionValues => Volatile.Read(ref _styles).Options;
+
+    /// <summary>选中的风格变体 ID。</summary>
+    public string? ActiveVariation => Volatile.Read(ref _styles).Variation;
+
+    /// <summary>用户存的设置变了：重算合并、令牌、样式表与选项。</summary>
+    /// <param name="settings">设置。</param>
+    public void ApplySettings(ThemeSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        Volatile.Write(ref _styles, Compute(settings));
+    }
+
+    /// <summary>读主题链上的风格变体文件 <c>styles/*.json</c>；父主题先、子主题后，同名覆盖。</summary>
+    /// <param name="chain">主题链（子在前）。</param>
+    /// <returns>变体。</returns>
+    public static IReadOnlyList<StyleVariation> LoadVariations(IReadOnlyList<ThemeInfo> chain)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        var result = new List<StyleVariation>();
+        foreach (var theme in chain.Reverse())
+        {
+            var directory = Path.Combine(theme.Directory, "styles");
+            if (!Directory.Exists(directory))
+            {
+                continue;
+            }
+
+            foreach (var file in Directory.GetFiles(directory, "*.json").OrderBy(static f => f, StringComparer.Ordinal))
+            {
+                var id = Path.GetFileNameWithoutExtension(file);
+                if (!TokenCss.IsSlug(id))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    using var document = JsonDocument.Parse(File.ReadAllText(file), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+                    var rootElement = document.RootElement;
+                    if (rootElement.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
+                    var title = rootElement.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString()! : id;
+                    var variation = new StyleVariation(id, title,
+                        rootElement.TryGetProperty("settings", out var s) && s.ValueKind == JsonValueKind.Object ? s.Clone() : null,
+                        rootElement.TryGetProperty("styles", out var st) && st.ValueKind == JsonValueKind.Object ? st.Clone() : null);
+                    var index = result.FindIndex(v => v.Id == id);
+                    if (index >= 0)
+                    {
+                        result[index] = variation;
+                    }
+                    else
+                    {
+                        result.Add(variation);
+                    }
+                }
+                catch (JsonException)
+                {
+                    // 变体文件坏了：忽略
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>合并主题链上的选项声明：父主题先、子主题后，同名覆盖（保持首次出现的位置）。</summary>
+    /// <param name="chain">主题链（子在前）。</param>
+    /// <returns>声明。</returns>
+    public static IReadOnlyList<ThemeOptionDeclaration> MergeDeclarations(IReadOnlyList<ThemeInfo> chain)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        var result = new List<ThemeOptionDeclaration>();
+        foreach (var theme in chain.Reverse())
+        {
+            foreach (var declaration in ThemeOptionDeclaration.Parse(theme.Manifest.Options))
+            {
+                var index = result.FindIndex(d => d.Name == declaration.Name);
+                if (index >= 0)
+                {
+                    result[index] = declaration;
+                }
+                else
+                {
+                    result.Add(declaration);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private ThemeStyleSet Compute(ThemeSettings stored)
+    {
+        var variation = Variations.FirstOrDefault(v => v.Id == stored.Variation);
+        var userSettings = StyleMerge.Get(stored.Styles, "settings");
+        var userStyles = StyleMerge.Get(stored.Styles, "styles");
+        var settingsLayers = new List<JsonElement?> { ParseConstant(CoreTheme.SettingsJson) };
+        var stylesLayers = new List<JsonElement?> { ParseConstant(CoreTheme.StylesJson) };
+        foreach (var theme in Chain.Reverse())
+        {
+            settingsLayers.Add(theme.Manifest.Settings);
+            stylesLayers.Add(theme.Manifest.Styles);
+        }
+
+        settingsLayers.Add(variation?.Settings);
+        stylesLayers.Add(variation?.Styles);
+        settingsLayers.Add(userSettings);
+        stylesLayers.Add(userStyles);
+        var settings = StyleMerge.Merge(settingsLayers);
+        var styles = StyleMerge.Merge(stylesLayers);
+        var css = StyleCss.Compile(styles, settings);
+
+        var options = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var declaration in Declarations)
+        {
+            options[declaration.Name] = declaration.Default is { } fallback ? JsonValues.ToObject(fallback) : null;
+        }
+
+        if (stored.Options is { ValueKind: JsonValueKind.Object } values)
+        {
+            foreach (var property in values.EnumerateObject())
+            {
+                if (options.ContainsKey(property.Name))
+                {
+                    options[property.Name] = JsonValues.ToObject(property.Value);
+                }
+            }
+        }
+
+        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, css is null ? null : StyleCss.Hash(css), options, variation?.Id);
+    }
+
+    private static JsonElement ParseConstant(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
+    /// <summary>一次合并的结果（不可变，整体替换）。</summary>
+    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation);
 
     /// <summary>主题链，子主题在前；无主题为空。</summary>
     public IReadOnlyList<ThemeInfo> Chain { get; }
@@ -144,7 +312,7 @@ public sealed class ThemeRuntime : IDisposable
     public TimeZoneInfo TimeZone { get; }
 
     /// <summary>令牌 CSS。</summary>
-    public string? TokensCss { get; }
+    public string? TokensCss => Volatile.Read(ref _styles).TokensCss;
 
     /// <summary>主题样式表 URL，父主题在前。</summary>
     public IReadOnlyList<string> Stylesheets { get; }
@@ -292,19 +460,11 @@ public sealed class ThemeRuntime : IDisposable
     /// <returns>视图。</returns>
     public ThemeView CreateThemeView()
     {
-        var options = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var options = new Dictionary<string, object?>(OptionValues, StringComparer.Ordinal);
         var menus = new Dictionary<string, string>(StringComparer.Ordinal);
         var supports = new List<string>();
         foreach (var theme in Chain.Reverse())
         {
-            if (theme.Manifest.Options is { ValueKind: JsonValueKind.Object } declared)
-            {
-                foreach (var option in declared.EnumerateObject())
-                {
-                    options[option.Name] = option.Value.ValueKind == JsonValueKind.Object && option.Value.TryGetProperty("default", out var fallback) ? JsonValues.ToObject(fallback) : null;
-                }
-            }
-
             foreach (var (location, label) in theme.Manifest.Menus)
             {
                 menus[location] = label;
@@ -337,6 +497,7 @@ public sealed class ThemeRuntime : IDisposable
             Menus = menus,
             Regions = regions,
             Supports = supports,
+            Variation = ActiveVariation,
         };
     }
 
@@ -1007,6 +1168,13 @@ public sealed class ThemeRuntime : IDisposable
                 writer.Write("<style id=\"np-tokens\">");
                 writer.Write(page.TokensCss);
                 writer.Write("</style>\n");
+            }
+
+            if (page.StylesHref is { } styles)
+            {
+                writer.Write("<link rel=\"stylesheet\" id=\"np-styles\" href=\"");
+                writer.Write(encoder.Encode(styles));
+                writer.Write("\">\n");
             }
 
             foreach (var href in page.Stylesheets)

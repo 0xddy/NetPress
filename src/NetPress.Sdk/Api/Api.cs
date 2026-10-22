@@ -63,7 +63,13 @@ public static class JsonObjectExtensions
         {
             null => null,
             JsonNode node => node,
-            JsonElement element => JsonValue.Create(element),
+            JsonElement element => element.ValueKind switch
+            {
+                JsonValueKind.Object => JsonObject.Create(element),
+                JsonValueKind.Array => JsonArray.Create(element),
+                JsonValueKind.Null or JsonValueKind.Undefined => null,
+                _ => JsonValue.Create(element),
+            },
             _ => JsonSerializer.SerializeToNode(value, value.GetType(), JsonSerializerOptions.Web),
         };
         return json;

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -36,6 +37,12 @@ public static class AdminEndpoints
         themes.MapGet("/{id}/regions/{region}", GetRegionAsync).WithName("GetRegion");
         themes.MapPut("/{id}/regions/{region}", SaveRegionAsync).WithName("SaveRegion").WithSummary("保存区域里的区块（按当前用户的能力清洗）");
         themes.MapDelete("/{id}/regions/{region}", DeleteRegionAsync).WithName("DeleteRegion");
+        themes.MapGet("/{id}/options", GetOptionsAsync).WithName("GetThemeOptions").WithSummary("主题选项：清单里的声明、已存的值与叠加默认值之后的有效值");
+        themes.MapPut("/{id}/options", SaveOptionsAsync).WithName("SaveThemeOptions").WithSummary("只替换选项值（变体与用户样式不动）：按声明校验，不合法 422");
+        themes.MapGet("/{id}/variations", ListVariationsAsync).WithName("ListThemeVariations").WithSummary("可选的风格变体（含父主题的），标出当前选中的那个");
+        themes.MapGet("/{id}/settings", GetSettingsAsync).WithName("GetThemeSettings").WithSummary("某个主题存的整套设置：变体、选项值、用户全局样式");
+        themes.MapPut("/{id}/settings", SaveSettingsAsync).WithName("SaveThemeSettings").WithSummary("整体替换整套设置，没给的属性按清空算；不合法 422");
+        themes.MapDelete("/{id}/settings", DeleteSettingsAsync).WithName("DeleteThemeSettings").WithSummary("清空某个主题存的设置，回到主题默认");
 
         var jobs = api.MapGroup("/admin/jobs").WithTags("管理 · 任务").RequireCapability(Capabilities.SiteDiagnostics);
         jobs.MapGet("/", ListJobsAsync).WithName("ListJobs").WithSummary("任务队列：status、type、page、pageSize");
@@ -187,6 +194,105 @@ public static class AdminEndpoints
 
     private static async Task<IResult> DeleteRegionAsync(string id, string region, IRegionStore regions, CancellationToken cancellationToken) =>
         await regions.DeleteAsync(id, region, cancellationToken) ? Results.NoContent() : Problems.NotFound($"主题 {id} 的区域 {region} 没有内容");
+
+    private static async Task<IResult> GetOptionsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, CancellationToken cancellationToken)
+    {
+        if (themes.Find(id) is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        return Results.Ok(DescribeOptions(settings.Declarations(id), await settings.GetAsync(id, cancellationToken)));
+    }
+
+    private static async Task<IResult> SaveOptionsAsync(string id, ThemeOptionsWriteRequest body, IThemeCatalog themes, IThemeSettingsStore settings, CancellationToken cancellationToken)
+    {
+        if (themes.Find(id) is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        var current = await settings.GetAsync(id, cancellationToken);
+        var result = await settings.SaveAsync(id, current with { Options = body.Values }, cancellationToken);
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.Ok(DescribeOptions(settings.Declarations(id), result.Settings!));
+    }
+
+    private static async Task<IResult> ListVariationsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, CancellationToken cancellationToken)
+    {
+        if (themes.Find(id) is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        var active = (await settings.GetAsync(id, cancellationToken)).Variation;
+        return Results.Ok(settings.Variations(id).Select(v => new ThemeVariationResponse(v.Id, v.Title, string.Equals(v.Id, active, StringComparison.Ordinal))).ToArray());
+    }
+
+    private static async Task<IResult> GetSettingsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, CancellationToken cancellationToken)
+    {
+        if (themes.Find(id) is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        return Results.Ok(DescribeSettings(await settings.GetAsync(id, cancellationToken)));
+    }
+
+    private static async Task<IResult> SaveSettingsAsync(string id, ThemeSettingsWriteRequest body, IThemeCatalog themes, IThemeSettingsStore settings, CancellationToken cancellationToken)
+    {
+        if (themes.Find(id) is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        var next = new ThemeSettings { Variation = body.Variation, Options = body.Options, Styles = body.Styles };
+        var result = await settings.SaveAsync(id, next, cancellationToken);
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.Ok(DescribeSettings(result.Settings!));
+    }
+
+    private static async Task<IResult> DeleteSettingsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, CancellationToken cancellationToken)
+    {
+        if (themes.Find(id) is null)
+        {
+            return Problems.NotFound($"主题 {id} 不存在");
+        }
+
+        var result = await settings.SaveAsync(id, ThemeSettings.Empty, cancellationToken);
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.NoContent();
+    }
+
+    private static ThemeSettingsResponse DescribeSettings(ThemeSettings settings) => new(settings.Variation, settings.Options, settings.Styles);
+
+    private static ThemeOptionsResponse DescribeOptions(IReadOnlyList<ThemeOptionDeclaration> declarations, ThemeSettings settings)
+    {
+        var values = new JsonObject();
+        var effective = new JsonObject();
+        foreach (var declaration in declarations)
+        {
+            effective[declaration.Name] = declaration.Default is { } fallback ? ToNode(fallback) : null;
+        }
+
+        if (settings.Options is { ValueKind: JsonValueKind.Object } stored)
+        {
+            foreach (var property in stored.EnumerateObject())
+            {
+                values[property.Name] = ToNode(property.Value);
+                effective[property.Name] = ToNode(property.Value);
+            }
+        }
+
+        return new ThemeOptionsResponse([.. declarations.Select(DescribeDeclaration)], values, effective);
+    }
+
+    private static ThemeOptionDeclarationResponse DescribeDeclaration(ThemeOptionDeclaration declaration) =>
+        new(declaration.Name, declaration.Type, declaration.Label, declaration.Group, declaration.Description, declaration.Default, declaration.Options, [.. declaration.Item.Select(DescribeDeclaration)]);
+
+    private static JsonNode? ToNode(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => JsonObject.Create(element),
+        JsonValueKind.Array => JsonArray.Create(element),
+        _ => JsonValue.Create(element),
+    };
 
     private static async Task<IResult> ApplyAsync(ShellDescriptor next, ShellHost shells, IShellDescriptorStore store, CancellationToken cancellationToken)
     {

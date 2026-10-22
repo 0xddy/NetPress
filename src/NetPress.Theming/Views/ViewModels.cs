@@ -214,8 +214,11 @@ public sealed class ThemeView
     /// <summary>版本。</summary>
     public required string Version { get; init; }
 
-    /// <summary>选项（现在是清单里的默认值；后台保存的值随阶段 4 加入）。</summary>
+    /// <summary>选项：清单默认值叠上后台（API / 命令行）保存的值。</summary>
     public required Dictionary<string, object?> Options { get; init; }
+
+    /// <summary>选中的风格变体 ID；用主题默认为 <see langword="null"/>。</summary>
+    public string? Variation { get; init; }
 
     /// <summary>菜单位置：位置名 → 显示名。</summary>
     public required Dictionary<string, string> Menus { get; init; }

@@ -184,6 +184,28 @@ public sealed class CliTests : IDisposable
         Assert.Contains("core/paragraph", (await RunAsync("theme", "region", "get", "--theme", "aurora", "--region", "footer-widgets")).Output, StringComparison.Ordinal);
         Assert.Contains("已清空区域 footer-widgets", (await RunAsync("theme", "region", "reset", "--theme", "aurora", "--region", "footer-widgets")).Output, StringComparison.Ordinal);
 
+        var optionList = await RunAsync("theme", "option", "list", "--theme", "aurora");
+        Assert.Equal(0, optionList.ExitCode);
+        Assert.Contains("主题 aurora 的选项 7 项", optionList.Output, StringComparison.Ordinal);
+        Assert.Contains("showAuthorBox（boolean，文章底部显示作者，分组 文章）= true", optionList.Output, StringComparison.Ordinal);
+        Assert.Contains("已设置 aurora 的选项 showAuthorBox = false", (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "showAuthorBox", "--value", "false")).Output, StringComparison.Ordinal);
+        Assert.Contains("已设置 aurora 的选项 heroText = \"你好\"", (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "heroText", "--value", "你好")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "listStyle", "--value", "grid")).ExitCode);
+        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "nope", "--value", "1")).ExitCode);
+        var variations = await RunAsync("theme", "variation", "list", "--theme", "aurora");
+        Assert.Contains("主题 aurora 的风格变体 1 个", variations.Output, StringComparison.Ordinal);
+        Assert.Contains("[    ] dark 深色", variations.Output, StringComparison.Ordinal);
+        Assert.Contains("已切换 aurora 的风格变体为 dark", (await RunAsync("theme", "variation", "use", "--theme", "aurora", "--id", "dark")).Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] dark 深色", (await RunAsync("theme", "variation", "list", "--theme", "aurora")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "variation", "use", "--theme", "aurora", "--id", "nope")).ExitCode);
+        Assert.Contains("已切换 aurora 的风格变体为 （默认）", (await RunAsync("theme", "variation", "use", "--theme", "aurora")).Output, StringComparison.Ordinal);
+        var stylesFile = Path.Combine(_dataDirectory, "styles.json");
+        await File.WriteAllTextAsync(stylesFile, """{ "settings": { "color": { "palette": [ { "slug": "primary", "value": "#ff0000" } ] } } }""", Ct);
+        Assert.Contains("已保存 aurora 的用户全局样式", (await RunAsync("theme", "styles", "set", "--theme", "aurora", "--file", stylesFile)).Output, StringComparison.Ordinal);
+        Assert.Contains("#ff0000", (await RunAsync("theme", "styles", "get", "--theme", "aurora")).Output, StringComparison.Ordinal);
+        Assert.Contains("已清除 aurora 的用户全局样式", (await RunAsync("theme", "styles", "reset", "--theme", "aurora")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "styles", "get", "--theme", "aurora")).ExitCode);
+
         var use = await RunAsync("theme", "use", "starter");
         Assert.Equal(0, use.ExitCode);
         Assert.Contains("已切换到主题 starter；描述版本 4", use.Output, StringComparison.Ordinal);

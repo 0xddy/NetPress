@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -43,12 +44,14 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(shellServices => CreateRuntime(shellServices, context));
             shell.AddSingleton<ITemplateValidator>(static shellServices => new TemplateValidator(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddScoped<ITemplateOverrideStore, TemplateOverrideStore>();
+            shell.AddScoped<IThemeSettingsStore, ThemeSettingsStore>();
             shell.AddScoped<RegionStore>();
             shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());
             shell.AddScoped<ContentViewFactory>();
             shell.AddScoped<IPageRenderer, FluidPageRenderer>();
         }));
         services.AddSingleton<IShellRegistryContributor, FormRegistryContributor>();
+        services.AddSingleton<IShellPipelineContributor, ThemeStylesPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeAssetsPipeline>();
         return services;
     }
@@ -81,6 +84,7 @@ public static class ServiceCollectionExtensions
         var pluginTemplates = context.Plugins.Select(static p => Path.Combine(p.Directory, "templates")).ToArray();
         var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger);
         TemplateOverrideStore.LoadIntoRuntime(shell, runtime);
+        ThemeSettingsStore.LoadIntoRuntime(shell, runtime);
         ThemingLog.ThemeLoaded(logger, chain.Count == 0 ? "（无主题）" : string.Join(" → ", chain.Select(static t => $"{t.Id}@{t.Manifest.Version}")), runtime.Files.LayerCount);
         return runtime;
     }
@@ -99,6 +103,48 @@ public static class ServiceCollectionExtensions
             }
 
             registries.Add(typeof(IFormRegistry), forms, RegistrySet.CorePluginId);
+        }
+    }
+
+    /// <summary>全局样式表：<c>/_themes/_styles/{hash}.css</c> 由当前主题运行时按内容哈希出，长期缓存；哈希不对的 404（旧地址）。</summary>
+    public sealed class ThemeStylesPipeline : IShellPipelineContributor
+    {
+        private const string Prefix = "/_themes/_styles/";
+
+        /// <inheritdoc />
+        public int Order => 90;
+
+        /// <summary>某个哈希的样式表地址。</summary>
+        /// <param name="hash">内容哈希。</param>
+        /// <returns>地址。</returns>
+        public static string PathFor(string hash) => Prefix + hash + ".css";
+
+        /// <inheritdoc />
+        public void Configure(IApplicationBuilder app, ShellBuildContext context)
+        {
+            ArgumentNullException.ThrowIfNull(app);
+            app.Use(async (http, next) =>
+            {
+                var path = http.Request.Path.Value ?? "";
+                if (!path.StartsWith(Prefix, StringComparison.Ordinal) || !path.EndsWith(".css", StringComparison.Ordinal))
+                {
+                    await next(http);
+                    return;
+                }
+
+                // 运行时按需创建（第一次请求时），不在 Shell 构建期取：那时站点快照可能还没装好
+                var runtime = http.RequestServices.GetRequiredService<ThemeRuntime>();
+                var hash = path[Prefix.Length..^".css".Length];
+                if (runtime.StylesHash != hash || runtime.StylesCss is not { } css)
+                {
+                    http.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+
+                http.Response.ContentType = "text/css; charset=utf-8";
+                http.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
+                await http.Response.WriteAsync(css, http.RequestAborted);
+            });
         }
     }
 

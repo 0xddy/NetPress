@@ -82,7 +82,8 @@ public sealed class ThemingTests
 
         var css = TokenCss.Compile([parent.RootElement.Clone(), child.RootElement.Clone()]);
 
-        Assert.Equal(":root{--np-color-primary:#f00/stylescript;--np-color-text:#222;--np-layout-content:720px;--np-spacing-1:4px;--np-spacing-2:8px;--np-font-size-xl:2rem;}", css);
+        // 分层合并保持 settings 的结构顺序（color → typography → layout → spacing），子主题新加的槽位落在它所属的分组里
+        Assert.Equal(":root{--np-color-primary:#f00/stylescript;--np-color-text:#222;--np-font-size-xl:2rem;--np-layout-content:720px;--np-spacing-1:4px;--np-spacing-2:8px;}", css);
         Assert.Null(TokenCss.Compile([null]));
     }
 
@@ -160,7 +161,9 @@ public sealed class ThemingTests
         var single = await site.SendAsync("/hello-world", Ct);
         Assert.Equal(200, single.StatusCode);
         Assert.Contains("<article class=\"entry entry-post\">", single.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("np-tokens", single.Body, StringComparison.Ordinal);
+        // starter 主题没有 settings：令牌来自核心默认层，所以任何主题都有完整的 --np-* 集合
+        Assert.Contains("<style id=\"np-tokens\">:root{--np-color-primary:#2f5fd0;", single.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("/_themes/starter/", single.Body, StringComparison.Ordinal);
 
         var front = await site.SendAsync("/", Ct);
         Assert.Contains("<header><a href=\"/\">测试站</a>", front.Body, StringComparison.Ordinal);

@@ -338,6 +338,66 @@ public sealed class RegionWriteRequest
     public string? Text { get; set; }
 }
 
+/// <summary>主题清单里声明的一个选项（后台按它生成表单）。</summary>
+/// <param name="Name">名字。</param>
+/// <param name="Type">类型。</param>
+/// <param name="Label">标签。</param>
+/// <param name="Group">分组（标签页）。</param>
+/// <param name="Description">说明。</param>
+/// <param name="Default">默认值。</param>
+/// <param name="Options">select 的可选值。</param>
+/// <param name="Item">list 每一项的子选项。</param>
+public sealed record ThemeOptionDeclarationResponse(
+    string Name,
+    string Type,
+    string Label,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Group,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Default,
+    IReadOnlyList<string> Options,
+    IReadOnlyList<ThemeOptionDeclarationResponse> Item);
+
+/// <summary>主题选项：声明、已存的值与叠加默认值之后的有效值。</summary>
+/// <param name="Declarations">声明，按清单顺序。</param>
+/// <param name="Values">已存的值（没存过是空对象）。</param>
+/// <param name="Effective">有效值：声明的默认值叠上 <paramref name="Values"/>。</param>
+public sealed record ThemeOptionsResponse(IReadOnlyList<ThemeOptionDeclarationResponse> Declarations, JsonObject Values, JsonObject Effective);
+
+/// <summary>写主题选项值。</summary>
+public sealed class ThemeOptionsWriteRequest
+{
+    /// <summary>选项值（名 → 值）；<see langword="null"/> 清空。</summary>
+    public JsonElement? Values { get; set; }
+}
+
+/// <summary>一个风格变体。</summary>
+/// <param name="Id">变体 ID。</param>
+/// <param name="Title">显示名。</param>
+/// <param name="Active">是否是当前选中的。</param>
+public sealed record ThemeVariationResponse(string Id, string Title, bool Active);
+
+/// <summary>某个主题存的设置。</summary>
+/// <param name="Variation">选中的风格变体。</param>
+/// <param name="Options">选项值。</param>
+/// <param name="Styles">用户全局样式。</param>
+public sealed record ThemeSettingsResponse(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Variation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Options,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Styles);
+
+/// <summary>写主题设置（整体替换，没给的属性按清空算）。</summary>
+public sealed class ThemeSettingsWriteRequest
+{
+    /// <summary>选中的风格变体。</summary>
+    public string? Variation { get; set; }
+
+    /// <summary>选项值。</summary>
+    public JsonElement? Options { get; set; }
+
+    /// <summary>用户全局样式。</summary>
+    public JsonElement? Styles { get; set; }
+}
+
 /// <summary>站点描述（启停插件、切主题的结果）。</summary>
 public sealed record DescriptorResponse(long Version, string? Theme, IReadOnlyList<string> Plugins);
 
@@ -407,6 +467,11 @@ public sealed record JobRunResponse(int Scheduled, int Executed, IReadOnlyDictio
 [JsonSerializable(typeof(RegionResponse))]
 [JsonSerializable(typeof(RegionResponse[]))]
 [JsonSerializable(typeof(RegionWriteRequest))]
+[JsonSerializable(typeof(ThemeOptionsResponse))]
+[JsonSerializable(typeof(ThemeOptionsWriteRequest))]
+[JsonSerializable(typeof(ThemeVariationResponse[]))]
+[JsonSerializable(typeof(ThemeSettingsResponse))]
+[JsonSerializable(typeof(ThemeSettingsWriteRequest))]
 [JsonSerializable(typeof(DescriptorResponse))]
 [JsonSerializable(typeof(JobResponse))]
 [JsonSerializable(typeof(PageResponse<JobResponse>))]

@@ -29,6 +29,9 @@ public sealed class PageContext
     /// <summary>要输出的样式表 URL，按顺序。</summary>
     public required IReadOnlyList<string> Stylesheets { get; init; }
 
+    /// <summary>全局样式表地址（<c>/_themes/_styles/{hash}.css</c>）；没有样式为 <see langword="null"/>。</summary>
+    public string? StylesHref { get; init; }
+
     /// <summary><c>Render.Head</c> 累积的 HTML。</summary>
     public required Html HeadHtml { get; init; }
 

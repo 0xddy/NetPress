@@ -5,69 +5,74 @@ using System.Text.Json;
 namespace NetPress.Theming.Liquid;
 
 /// <summary>
-/// 把 theme.json 的 <c>settings</c>（调色板、字体、字号、布局、间距）编译成 CSS 自定义属性：
-/// <c>--np-color-primary</c>、<c>--np-font-family-body</c>、<c>--np-font-size-xl</c>、<c>--np-layout-content</c>、<c>--np-spacing-1</c>。
-/// 父主题在前、子主题在后，同名令牌后者覆盖。<c>styles</c> 的默认样式编译随阶段 4 加入。
+/// 把合并后的 <c>settings</c> 编译成 CSS 自定义属性（16「theme.json」）：<c>color.palette → --np-color-{slug}</c>、<c>typography.fontFamilies → --np-font-family-{slug}</c>、
+/// <c>typography.fontSizes → --np-font-size-{slug}</c>、<c>layout.contentSize / wideSize → --np-layout-content / --np-layout-wide</c>、<c>spacing.scale → --np-spacing-{序号}</c>。
+/// 值经 <see cref="Sanitize"/> 清洗（去掉能逃出 style 块的字符）。
 /// </summary>
 public static class TokenCss
 {
-    /// <summary>编译。</summary>
-    /// <param name="settingsChain">各主题的 settings，父主题在前。</param>
-    /// <returns>CSS；没有任何令牌为 <see langword="null"/>。</returns>
+    /// <summary>按层合并（后面的覆盖前面的，数组按 slug 合并）再编译。</summary>
+    /// <param name="settingsChain">从底到顶的各层 <c>settings</c>。</param>
+    /// <returns><c>:root{…}</c>；一个令牌都没有为 <see langword="null"/>。</returns>
     public static string? Compile(IEnumerable<JsonElement?> settingsChain)
     {
         ArgumentNullException.ThrowIfNull(settingsChain);
-        var tokens = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var settings in settingsChain)
+        return Compile(StyleMerge.Merge(settingsChain));
+    }
+
+    /// <summary>编译一份合并好的 <c>settings</c>。</summary>
+    /// <param name="settings">合并后的 <c>settings</c>。</param>
+    /// <returns><c>:root{…}</c>；一个令牌都没有为 <see langword="null"/>。</returns>
+    public static string? Compile(JsonElement? settings)
+    {
+        if (settings is not { ValueKind: JsonValueKind.Object } root)
         {
-            if (settings is not { ValueKind: JsonValueKind.Object } root)
+            return null;
+        }
+
+        var tokens = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (root.TryGetProperty("color", out var color) && color.ValueKind == JsonValueKind.Object && color.TryGetProperty("palette", out var palette))
+        {
+            AddSlugValues(tokens, "color", palette);
+        }
+
+        if (root.TryGetProperty("typography", out var typography) && typography.ValueKind == JsonValueKind.Object)
+        {
+            if (typography.TryGetProperty("fontFamilies", out var families))
             {
-                continue;
+                AddSlugValues(tokens, "font-family", families);
             }
 
-            if (root.TryGetProperty("color", out var color) && color.ValueKind == JsonValueKind.Object && color.TryGetProperty("palette", out var palette))
+            if (typography.TryGetProperty("fontSizes", out var sizes))
             {
-                AddSlugValues(tokens, "color", palette);
+                AddSlugValues(tokens, "font-size", sizes);
+            }
+        }
+
+        if (root.TryGetProperty("layout", out var layout) && layout.ValueKind == JsonValueKind.Object)
+        {
+            if (layout.TryGetProperty("contentSize", out var content) && content.ValueKind == JsonValueKind.String)
+            {
+                tokens["layout-content"] = content.GetString()!;
             }
 
-            if (root.TryGetProperty("typography", out var typography) && typography.ValueKind == JsonValueKind.Object)
+            if (layout.TryGetProperty("wideSize", out var wide) && wide.ValueKind == JsonValueKind.String)
             {
-                if (typography.TryGetProperty("fontFamilies", out var families))
-                {
-                    AddSlugValues(tokens, "font-family", families);
-                }
-
-                if (typography.TryGetProperty("fontSizes", out var sizes))
-                {
-                    AddSlugValues(tokens, "font-size", sizes);
-                }
+                tokens["layout-wide"] = wide.GetString()!;
             }
+        }
 
-            if (root.TryGetProperty("layout", out var layout) && layout.ValueKind == JsonValueKind.Object)
+        if (root.TryGetProperty("spacing", out var spacing) && spacing.ValueKind == JsonValueKind.Object && spacing.TryGetProperty("scale", out var scale) && scale.ValueKind == JsonValueKind.Array)
+        {
+            var index = 1;
+            foreach (var step in scale.EnumerateArray())
             {
-                if (layout.TryGetProperty("contentSize", out var content) && content.ValueKind == JsonValueKind.String)
+                if (step.ValueKind == JsonValueKind.String)
                 {
-                    tokens["layout-content"] = content.GetString()!;
+                    tokens["spacing-" + index.ToString(CultureInfo.InvariantCulture)] = step.GetString()!;
                 }
 
-                if (layout.TryGetProperty("wideSize", out var wide) && wide.ValueKind == JsonValueKind.String)
-                {
-                    tokens["layout-wide"] = wide.GetString()!;
-                }
-            }
-
-            if (root.TryGetProperty("spacing", out var spacing) && spacing.ValueKind == JsonValueKind.Object && spacing.TryGetProperty("scale", out var scale) && scale.ValueKind == JsonValueKind.Array)
-            {
-                var index = 1;
-                foreach (var step in scale.EnumerateArray())
-                {
-                    if (step.ValueKind == JsonValueKind.String)
-                    {
-                        tokens["spacing-" + index.ToString(CultureInfo.InvariantCulture)] = step.GetString()!;
-                    }
-
-                    index++;
-                }
+                index++;
             }
         }
 
@@ -83,6 +88,48 @@ public static class TokenCss
         }
 
         return css.Append('}').ToString();
+    }
+
+    /// <summary>slug 是否合法（小写字母、数字、连字符）。</summary>
+    /// <param name="slug">slug。</param>
+    /// <returns>合法为 <see langword="true"/>。</returns>
+    public static bool IsSlug(string slug)
+    {
+        ArgumentNullException.ThrowIfNull(slug);
+        if (slug.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var c in slug)
+        {
+            if (!(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>去掉能逃出 style 块或声明的字符（<c>&lt; &gt; { } ; \</c> 与控制字符）。</summary>
+    /// <param name="value">值。</param>
+    /// <returns>清洗后的值。</returns>
+    public static string Sanitize(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        var builder = new StringBuilder(value.Length);
+        foreach (var c in value)
+        {
+            if (c is '<' or '>' or '{' or '}' or ';' or '\\' || char.IsControl(c))
+            {
+                continue;
+            }
+
+            builder.Append(c);
+        }
+
+        return builder.ToString();
     }
 
     private static void AddSlugValues(Dictionary<string, string> tokens, string prefix, JsonElement array)
@@ -102,40 +149,5 @@ public static class TokenCss
                 tokens[prefix + "-" + slug.GetString()] = value.GetString()!;
             }
         }
-    }
-
-    private static bool IsSlug(string slug)
-    {
-        if (slug.Length == 0)
-        {
-            return false;
-        }
-
-        foreach (var c in slug)
-        {
-            if (!(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>令牌值进 <c>&lt;style&gt;</c>：去掉能提前结束样式块或注入规则的字符。</summary>
-    private static string Sanitize(string value)
-    {
-        var builder = new StringBuilder(value.Length);
-        foreach (var c in value)
-        {
-            if (c is '<' or '>' or '{' or '}' or ';' or '\\' || char.IsControl(c))
-            {
-                continue;
-            }
-
-            builder.Append(c);
-        }
-
-        return builder.ToString();
     }
 }

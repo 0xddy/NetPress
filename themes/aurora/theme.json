@@ -28,9 +28,18 @@
   },
   "styles": {
     "color": { "background": "surface", "text": "text" },
-    "elements": { "link": { "color": "primary" }, "h1": { "fontSize": "xl" } }
+    "elements": { "link": { "color": "primary" }, "h1": { "fontSize": "xl" } },
+    "blocks": { "core/quote": { "fontStyle": "italic", "borderLeft": "4px solid primary" } }
   },
   "options": {
-    "showAuthorBox": { "type": "boolean", "default": true, "label": "文章底部显示作者" }
+    "showAuthorBox": { "type": "boolean", "default": true, "label": "文章底部显示作者", "group": "文章" },
+    "listStyle": { "type": "select", "options": [ "card", "list" ], "default": "card", "label": "列表样式", "group": "首页" },
+    "heroText": { "type": "text", "default": "", "label": "首页标语", "group": "首页" },
+    "accentColor": { "type": "color", "default": "#2f5fd0", "label": "强调色", "group": "外观" },
+    "heroImage": { "type": "media", "label": "首页大图", "group": "首页" },
+    "footerHtml": { "type": "html", "label": "页脚附加内容", "group": "页脚" },
+    "adSlots": { "type": "list", "label": "广告位", "group": "广告",
+      "item": { "position": { "type": "select", "options": [ "header", "sidebar", "post-bottom" ], "label": "位置" },
+                "html": { "type": "html", "label": "代码" } } }
   }
 }

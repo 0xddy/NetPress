@@ -106,7 +106,8 @@ internal static class PluginCommands
     }
 }
 
-/// <summary><c>netpress theme list / use</c>：纯文件主题切换只改站点描述（宿主重建 Shell 时换模板）。</summary>
+/// <summary><c>netpress theme list / use</c>：纯文件主题切换只改站点描述（宿主重建 Shell 时换模板）；
+/// 加上 <c>theme template / region</c>（用户覆盖层、区域内容）与 <c>theme option / variation / styles</c>（选项值、风格变体、用户全局样式）。</summary>
 internal static class ThemeCommands
 {
     public static Command Create(CommandContext context)
@@ -116,6 +117,9 @@ internal static class ThemeCommands
         theme.Subcommands.Add(Use(context));
         theme.Subcommands.Add(ThemeContentCommands.Templates(context));
         theme.Subcommands.Add(ThemeContentCommands.Regions(context));
+        theme.Subcommands.Add(ThemeSettingsCommands.Options(context));
+        theme.Subcommands.Add(ThemeSettingsCommands.Variations(context));
+        theme.Subcommands.Add(ThemeSettingsCommands.Styles(context));
         return theme;
     }
 

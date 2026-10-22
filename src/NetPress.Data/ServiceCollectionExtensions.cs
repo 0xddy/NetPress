@@ -41,6 +41,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(provider.Features);
             shell.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
             shell.AddSingleton<SiteSnapshotProvider>();
+            shell.AddScoped<Settings.ISettingStore, SettingStore>();
         }));
         return services;
     }

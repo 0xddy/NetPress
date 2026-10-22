@@ -14,6 +14,49 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 4 第 2 周：theme.json 分层合并、全局样式表、风格变体、主题选项与设置存储——第一周按 33 的主管-执行者范式推进</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 4 第三条的计划：<code>theme.json</code> 解析与五层合并（核心默认 → 父主题 → 子主题 → 风格变体 → 用户全局样式）、<code>styles</code> 三级编译成按内容哈希缓存的全局样式表、<code>styles/*.json</code> 风格变体、主题选项的类型系统 / 校验 / 持久化（表单数据由 API 给出）、通用设置存储 <code>ISettingStore</code> 与 <code>Settings.Changed</code> 钩子。仍是后端；选项表单与风格变体切换的界面等后台 UI 设计方案。这周第一次按 <a href="33-collaboration.html">33</a> 的范式分工：主管定契约并做核心（SDK、数据层、主题运行时、存储、样式表端点），三个执行者并行做 API 端点（Opus）、命令行（Sonnet）、测试文件（Opus），主管接线、门禁、验收。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（16 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td><code>theme.json</code> 深度合并，数组按 slug 合并；五层顺序</td><td>通过</td><td><code>ThemeStyleTests.分层合并对象深度合并数组按slug合并</code>：对象深度合并、带 slug 的数组同 slug 覆盖且保持位置、新 slug 追加、普通数组整体替换、null 层跳过；<code>运行时的变体与用户全局样式</code>：核心默认补上的 <code>--np-color-muted</code>、Aurora 覆盖的主色、变体 <code>dark</code> 的主色、用户全局样式叠在变体之上</td></tr>
+  <tr><td>令牌编译成 <code>--np-*</code>，<code>styles</code> 三级编译成一份全局样式表，按内容哈希缓存</td><td>通过</td><td><code>令牌编译与清洗</code>、<code>全局样式表编译三级规则</code>（<code>body</code> / <code>a</code> / <code>h1</code> / <code>blockquote</code>，令牌名换成 <code>var(--np-…)</code>，border 简写里的调色板名也换，未知属性与元素忽略，自定义区块 <code>acme/card → .np-block-acme-card</code>，字面值清洗）；<code>样式表端点按哈希长期缓存</code>：页面 <code>&lt;link id="np-styles" href="/_themes/_styles/{hash}.css"&gt;</code>，端点 200、<code>text/css</code>、<code>immutable</code>，哈希不对 404</td></tr>
+  <tr><td>风格变体 <code>styles/*.json</code></td><td>通过</td><td>Aurora 的 <code>styles/dark.json</code>：运行时 <code>Variations</code> 列出、<code>ApplySettings</code> 后令牌与哈希变化；API 与命令行切换变体后首页 <code>--np-color-primary:#8ab4f8</code>（宿主冒烟也确认）</td></tr>
+  <tr><td>主题选项：十种类型、分组、<code>list</code> 的子选项；按主题 ID 存储，换主题不丢；后台表单数据</td><td>通过</td><td><code>主题设置的校验归一化与持久化</code>：未声明的名字、select 不在可选值、颜色格式、ID 非正整数、list 项非对象、变体不存在、主题不存在都拒绝；值归一化（字符串 "true" → true、颜色小写）；<code>html</code> 类型按 <code>html:unfiltered</code> 清洗（系统身份不清洗、匿名清洗掉 script）；保存后模板里 <code>theme.options.x</code> / <code>theme.variation</code> 立即是新值；Shell 重建后从库里装回。<code>主题选项与变体的管理端点</code>：<code>GET /options</code> 给声明 + 存的值 + 生效值（表单数据），<code>PUT /options</code> 422 / 200，<code>GET /variations</code>，<code>PUT / DELETE /settings</code></td></tr>
+  <tr><td>通用设置存储（<code>settings</code> 表）与 <code>Settings.Changed</code></td><td>通过</td><td><code>设置存储的读写与变更钩子</code>：按键读写删、钩子的 <code>Before / After</code>、键不合法抛异常、源生成类型信息读回</td></tr>
+  <tr><td>命令行</td><td>通过</td><td><code>CliTests</code>：<code>theme option list / set</code>（校验拒绝）、<code>theme variation list / use</code>、<code>theme styles get / set / reset</code></td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 契约（主管）</td><td><code>NetPress.Settings</code>：<code>ISettingStore</code>（按键读写 JSON、源生成类型信息读回）、<code>SettingsHooks.Changed</code>（以键为键的动作钩子）、<code>SettingChanged</code>；<code>NetPress.Themes</code>：<code>ThemeOptionTypes</code>（boolean / text / number / select / color / media / menu / content / html / list）、<code>ThemeOptionDeclaration</code>（从清单 <code>options</code> 解析，含 <code>group</code> 与 <code>list.item</code>）、<code>StyleVariation</code>、<code>ThemeSettings</code>（变体、选项值、用户全局样式）、<code>IThemeSettingsStore</code>、<code>ThemeSettingsJsonContext</code></td></tr>
+  <tr><td>数据层（主管）</td><td><code>SettingStore</code>（<code>settings</code> 表的 EF 实现，键校验，保存与删除触发钩子）；主题设置存键 <code>netpress.theme.{id}</code>，不加新表</td></tr>
+  <tr><td>主题子系统（主管）</td><td><code>StyleMerge</code>（深度合并 + 按 slug 合并）、<code>CoreTheme</code>（核心默认 settings / styles）、<code>TokenCss</code> 改为编译合并结果、<code>StyleCss</code>（全局 / 元素 / 区块三级，令牌引用换 <code>var()</code>，内容哈希）、<code>ThemeRuntime</code> 的不可变「样式集」（合并结果、令牌 CSS、样式表与哈希、生效选项值、选中变体，<code>ApplySettings</code> 整体替换）、<code>LoadVariations / MergeDeclarations</code>、<code>ThemeSettingsStore</code>（校验、归一化、清洗、持久化、刷新运行时、Shell 构建时装回）、<code>ThemeStylesPipeline</code>（<code>/_themes/_styles/{hash}.css</code>，Order 90）、<code>{% head %}</code> 输出 <code>np-styles</code> 链接、<code>theme.variation</code></td></tr>
+  <tr><td>API（执行者 · Opus）</td><td><code>/api/v1/admin/themes/{id}/options</code>（GET 声明 + 值 + 生效值，PUT）、<code>/variations</code>、<code>/settings</code>（GET / PUT / DELETE），<code>site:themes</code>；顺手发现并由主管修掉第 6 周的缺陷：对象 / 数组字段值经 <code>JsonValue.Create</code> 序列化会抛异常（多选、多关联字段），加了回归用例</td></tr>
+  <tr><td>命令行（执行者 · Sonnet）</td><td><code>theme option list / set</code>、<code>theme variation list / use</code>、<code>theme styles get / set / reset</code></td></tr>
+  <tr><td>Aurora</td><td><code>styles/dark.json</code>；<code>theme.json</code> 的 7 个选项样例（含 list 与 html）、<code>styles.blocks</code> 样例</td></tr>
+  <tr><td>测试（执行者 · Opus）</td><td>新增 <code>ThemeStyleTests</code>（8 个用例）；主管更新了令牌顺序、starter 主题令牌、快照（头部多了核心默认的令牌与样式表链接）。Debug 与 Release 各 353 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；命令行与宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>核心默认层</td><td>分层合并最底下是核心默认的 settings / styles（常量），所以没有 settings 的主题（starter）也有完整的 <code>--np-*</code> 集合，核心兜底模板能依赖它们；合并保持 settings 的结构顺序，子主题新加的槽位落在所属分组里（令牌顺序随之变了，测试已改）</td></tr>
+  <tr><td>样式表怎么出</td><td>令牌仍内联在 <code>&lt;style id="np-tokens"&gt;</code>（小，且变体切换后立即生效）；三级样式编译成一份 CSS，地址带内容哈希、长期缓存，由主题子系统的中间件出，不落文件；运行时失效（设置改了）就是换一份哈希</td></tr>
+  <tr><td>运行时的样式集不可变</td><td>合并结果、令牌 CSS、样式表、哈希、生效选项值、选中变体放在一个不可变记录里，<code>ApplySettings</code> 整体替换（Volatile），请求读到的永远是一致的一组；运行时仍在第一次请求时才创建——样式表中间件按请求取运行时而不是在 Shell 构建期取，否则站点快照会被过早缓存（这周踩到，核心兜底与标题测试全挂）</td></tr>
+  <tr><td>选项值怎么存、怎么校验</td><td>整套主题设置存 <code>settings</code> 表一行（<code>netpress.theme.{id}</code>），换主题再换回来还在；保存前按清单声明逐项校验与归一化，<code>html</code> 类型按当前用户的 <code>html:unfiltered</code> 清洗（命令行是系统身份，不清洗）；模板拿到的是「清单默认叠上存的值」</td></tr>
+  <tr><td>主管-执行者范式的第一次实践</td><td>主管先做核心并编译通过，再并行派三个执行者（互不碰同一文件）；Opus 做端点与测试、Sonnet 做命令行都一次通过门禁；执行者的报告里有两条有价值的发现（<code>JsonValue.Create</code> 不接受对象 / 数组；源生成 JSON 上下文把中文转成 <code>\uXXXX</code>），都由主管定夺。代价是并行构建偶发文件占用，任务卡里写了重试</td></tr>
+  <tr><td>这周没做的</td><td>清单的 <code>imageSizes</code> / <code>templates.custom</code> 仍不解析；<code>[SiteSettings]</code> 类型化设置与自动设置页、通用 <code>/api/v1/settings/{key}</code>（随后台）；预览签名 cookie 与主题切换时的菜单迁移（第 4 周）；资源排队（第 3 周）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 4 第 3 周：资源排队（<code>shell.Assets.Style / Script / Module</code>，依赖、版本、按需排队、import map、CSP 随机数，<code>{% head %}</code> / <code>{% footer %}</code> 输出）。</li>
+  <li>之后：主题程序集、子主题的 Configure 顺序、预览与切换（签名 cookie、菜单迁移）→ Aurora 完善与 SEO / Feed / 站点地图模块。后台界面仍等 UI 设计方案。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 4 第 1 周：五层查找（用户覆盖层）、区域、{% query %} / {% blocks %} / {% form %} / {% csrf %}、过滤器与翻译表、快照测试</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 4 前两条的计划：模板层级补上第一层「用户覆盖」（存库、校验、立即生效），区域从占位变成真渲染（用户放置的区块 + 插件钩子），核心标签补齐 <code>{% query %}</code>、<code>{% blocks %}</code>、<code>{% form %}</code>、<code>{% csrf %}</code>，过滤器加 <code>slugify / word_count / reading_time / json</code>，<code>t</code> 接主题翻译表；验收里的快照测试、子主题覆盖测试落地。仍是后端与主题文件；模板编辑器界面等后台 UI 设计方案。</p>
 

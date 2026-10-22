@@ -25,7 +25,8 @@ public sealed class ApiPlugin : Plugin
             .Public("/events/{slug}")
             .Fields(f => f
                 .DateTime("starts_at", "开始时间", indexed: true)
-                .Integer("capacity", "名额", indexed: true, min: 0)));
+                .Integer("capacity", "名额", indexed: true, min: 0)
+                .Select("tags", "标签", ["a", "b", "c"], indexed: true, multiple: true)));
         shell.Api.Map("v1", api =>
         {
             api.MapGet("/ping", static () => Results.Ok(new Dictionary<string, bool> { ["pong"] = true }));
@@ -182,12 +183,13 @@ public sealed class ContentApiTests
         Assert.Single(ApiClient.Json(invalid).GetProperty("errors").EnumerateArray());
         foreach (var (title, capacity) in new[] { ("小活动", 10), ("大活动", 500) })
         {
-            Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/event", new { title, status = "published", fields = new { capacity, starts_at = "2026-12-01T10:00:00Z" } }, users.Editor, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/event", new { title, status = "published", fields = new { capacity, starts_at = "2026-12-01T10:00:00Z", tags = new[] { "a", "c" } } }, users.Editor, cancellationToken: Ct)).StatusCode);
         }
 
         Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "带分类", status = "published", terms = new Dictionary<string, long[]> { ["category"] = [tech] } }, users.Editor, cancellationToken: Ct)).StatusCode);
         var big = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/event?field.capacity=gte:100", cancellationToken: Ct));
         Assert.Equal(["大活动"], big.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("title").GetString()));
+        Assert.Equal(["a", "c"], big.GetProperty("items")[0].GetProperty("fields").GetProperty("tags").EnumerateArray().Select(static t => t.GetString()));   // 多值字段（数组）能序列化
         var ordered = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/event?orderBy=capacity:desc", cancellationToken: Ct));
         Assert.Equal(["大活动", "小活动"], ordered.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("title").GetString()));
         var tagged = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?term.category=tech&include=terms", cancellationToken: Ct));

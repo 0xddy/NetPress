@@ -1,0 +1,270 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace NetPress.Theming.Liquid;
+
+/// <summary>
+/// 把合并后的 <c>styles</c> 编译成全局样式表（16「theme.json」）：全局（<c>color / typography</c> → <c>body</c>）、元素（<c>elements.link</c> → <c>a</c> ……）、区块（<c>blocks.core/quote</c> → <c>blockquote</c> ……）三级；
+/// 值里引用的令牌名（调色板 / 字体 / 字号的 slug）换成 <c>var(--np-…)</c>，其余按 <see cref="TokenCss.Sanitize"/> 清洗。
+/// </summary>
+public static class StyleCss
+{
+    private static readonly Dictionary<string, string> ElementSelectors = new(StringComparer.Ordinal)
+    {
+        ["link"] = "a",
+        ["heading"] = "h1,h2,h3,h4,h5,h6",
+        ["h1"] = "h1",
+        ["h2"] = "h2",
+        ["h3"] = "h3",
+        ["h4"] = "h4",
+        ["h5"] = "h5",
+        ["h6"] = "h6",
+        ["button"] = "button,.button,input[type=submit]",
+        ["caption"] = "figcaption",
+        ["cite"] = "cite",
+        ["code"] = "code",
+    };
+
+    private static readonly Dictionary<string, string> BlockSelectors = new(StringComparer.Ordinal)
+    {
+        ["core/paragraph"] = "p",
+        ["core/heading"] = "h1,h2,h3,h4,h5,h6",
+        ["core/list"] = "ul,ol",
+        ["core/quote"] = "blockquote",
+        ["core/code"] = "pre",
+        ["core/image"] = "figure",
+        ["core/separator"] = "hr",
+        ["core/group"] = ".np-group",
+        ["core/columns"] = ".np-columns",
+        ["core/column"] = ".np-column",
+    };
+
+    /// <summary>允许的属性（驼峰 → CSS 属性名）与它引用的令牌种类。</summary>
+    private static readonly Dictionary<string, (string Css, string? TokenPrefix)> Properties = new(StringComparer.Ordinal)
+    {
+        ["color"] = ("color", "color"),
+        ["background"] = ("background-color", "color"),
+        ["backgroundColor"] = ("background-color", "color"),
+        ["borderColor"] = ("border-color", "color"),
+        ["fontFamily"] = ("font-family", "font-family"),
+        ["fontSize"] = ("font-size", "font-size"),
+        ["fontWeight"] = ("font-weight", null),
+        ["fontStyle"] = ("font-style", null),
+        ["lineHeight"] = ("line-height", null),
+        ["letterSpacing"] = ("letter-spacing", null),
+        ["textDecoration"] = ("text-decoration", null),
+        ["textTransform"] = ("text-transform", null),
+        ["textAlign"] = ("text-align", null),
+        ["border"] = ("border", "color"),
+        ["borderTop"] = ("border-top", "color"),
+        ["borderRight"] = ("border-right", "color"),
+        ["borderBottom"] = ("border-bottom", "color"),
+        ["borderLeft"] = ("border-left", "color"),
+        ["borderWidth"] = ("border-width", null),
+        ["borderStyle"] = ("border-style", null),
+        ["borderRadius"] = ("border-radius", null),
+        ["padding"] = ("padding", null),
+        ["margin"] = ("margin", null),
+        ["gap"] = ("gap", null),
+        ["maxWidth"] = ("max-width", null),
+        ["opacity"] = ("opacity", null),
+        ["boxShadow"] = ("box-shadow", null),
+    };
+
+    /// <summary>编译。</summary>
+    /// <param name="styles">合并后的 <c>styles</c>。</param>
+    /// <param name="settings">合并后的 <c>settings</c>（用来认令牌名）。</param>
+    /// <returns>样式表；没有任何规则为 <see langword="null"/>。</returns>
+    public static string? Compile(JsonElement? styles, JsonElement? settings)
+    {
+        if (styles is not { ValueKind: JsonValueKind.Object } root)
+        {
+            return null;
+        }
+
+        var tokens = TokenNames(settings);
+        var css = new StringBuilder(1024);
+
+        // 全局：color 与 typography → body
+        var body = new List<string>();
+        if (root.TryGetProperty("color", out var color) && color.ValueKind == JsonValueKind.Object)
+        {
+            AppendDeclarations(body, color, tokens, new Dictionary<string, string>(StringComparer.Ordinal) { ["background"] = "background", ["text"] = "color" });
+        }
+
+        if (root.TryGetProperty("typography", out var typography) && typography.ValueKind == JsonValueKind.Object)
+        {
+            AppendDeclarations(body, typography, tokens, null);
+        }
+
+        AppendRule(css, "body", body);
+
+        if (root.TryGetProperty("elements", out var elements) && elements.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var element in elements.EnumerateObject())
+            {
+                if (!ElementSelectors.TryGetValue(element.Name, out var selector) || element.Value.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                var declarations = new List<string>();
+                AppendDeclarations(declarations, element.Value, tokens, null);
+                AppendRule(css, selector, declarations);
+            }
+        }
+
+        if (root.TryGetProperty("blocks", out var blocks) && blocks.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var block in blocks.EnumerateObject())
+            {
+                if (block.Value.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                var selector = BlockSelectors.TryGetValue(block.Name, out var known) ? known : BlockSelector(block.Name);
+                if (selector is null)
+                {
+                    continue;
+                }
+
+                var declarations = new List<string>();
+                AppendDeclarations(declarations, block.Value, tokens, null);
+                AppendRule(css, selector, declarations);
+            }
+        }
+
+        return css.Length == 0 ? null : css.ToString();
+    }
+
+    /// <summary>内容哈希（SHA-256 前 16 个十六进制字符），样式表地址用。</summary>
+    /// <param name="css">样式表。</param>
+    /// <returns>哈希。</returns>
+    public static string Hash(string css)
+    {
+        ArgumentNullException.ThrowIfNull(css);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(css)))[..16];
+    }
+
+    private static Dictionary<string, HashSet<string>> TokenNames(JsonElement? settings)
+    {
+        var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
+        {
+            ["color"] = Slugs(StyleMerge.Get(settings, "color.palette")),
+            ["font-family"] = Slugs(StyleMerge.Get(settings, "typography.fontFamilies")),
+            ["font-size"] = Slugs(StyleMerge.Get(settings, "typography.fontSizes")),
+        };
+        return result;
+
+        static HashSet<string> Slugs(JsonElement? array)
+        {
+            var slugs = new HashSet<string>(StringComparer.Ordinal);
+            if (array is { ValueKind: JsonValueKind.Array } items)
+            {
+                foreach (var item in items.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("slug", out var slug) && slug.ValueKind == JsonValueKind.String && TokenCss.IsSlug(slug.GetString()!))
+                    {
+                        slugs.Add(slug.GetString()!);
+                    }
+                }
+            }
+
+            return slugs;
+        }
+    }
+
+    private static void AppendDeclarations(List<string> declarations, JsonElement element, Dictionary<string, HashSet<string>> tokens, Dictionary<string, string>? aliases)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            var name = aliases is not null && aliases.TryGetValue(property.Name, out var alias) ? alias : property.Name;
+            if (!Properties.TryGetValue(name, out var known))
+            {
+                continue;
+            }
+
+            var raw = property.Value.ValueKind switch
+            {
+                JsonValueKind.String => property.Value.GetString(),
+                JsonValueKind.Number => property.Value.GetRawText(),
+                _ => null,
+            };
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            declarations.Add(known.Css + ":" + Resolve(raw, known.TokenPrefix, tokens));
+        }
+    }
+
+    /// <summary>值里的令牌名换成 <c>var(--np-…)</c>：整个值是一个令牌名，或 border 简写里某个词是调色板 slug。</summary>
+    private static string Resolve(string raw, string? prefix, Dictionary<string, HashSet<string>> tokens)
+    {
+        var value = TokenCss.Sanitize(raw).Trim();
+        if (prefix is null || !tokens.TryGetValue(prefix, out var names))
+        {
+            return value;
+        }
+
+        if (names.Contains(value))
+        {
+            return $"var(--np-{prefix}-{value})";
+        }
+
+        if (prefix == "color" && value.Contains(' ', StringComparison.Ordinal))
+        {
+            var words = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            for (var i = 0; i < words.Length; i++)
+            {
+                if (names.Contains(words[i]))
+                {
+                    words[i] = $"var(--np-color-{words[i]})";
+                }
+            }
+
+            return string.Join(' ', words);
+        }
+
+        return value;
+    }
+
+    private static void AppendRule(StringBuilder css, string selector, List<string> declarations)
+    {
+        if (declarations.Count == 0)
+        {
+            return;
+        }
+
+        css.Append(selector).Append('{').Append(string.Join(';', declarations)).Append("}\n");
+    }
+
+    private static string? BlockSelector(string type)
+    {
+        var builder = new StringBuilder(".np-block-", type.Length + 10);
+        foreach (var c in type.ToLowerInvariant())
+        {
+            if (char.IsAsciiLetterOrDigit(c))
+            {
+                builder.Append(c);
+            }
+            else if (c is '/' or '-' or '_' or '.')
+            {
+                builder.Append('-');
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>格式化数字（区域性无关）。</summary>
+    internal static string Number(double value) => value.ToString(CultureInfo.InvariantCulture);
+}
