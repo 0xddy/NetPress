@@ -12,7 +12,18 @@
     <PackageReference Include="NetPress.Sdk" Version="$(NetPressSdkVersion)" ExcludeAssets="runtime" Condition="'$(NetPressSdkProjectPath)' == ''" />
     <ProjectReference Include="$(NetPressSdkProjectPath)" Private="false" Condition="'$(NetPressSdkProjectPath)' != ''" />
     <ProjectReference Include="$(NetPressSdkGeneratorsProjectPath)" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(NetPressSdkGeneratorsProjectPath)' != ''" />
-    <None Include="$(NetPressPluginManifest)" Condition="Exists('$(NetPressPluginManifest)')" />
+    <None Include="$(NetPressPluginManifest)" Condition="'$(IsNetPressPlugin)' == 'true' And Exists('$(NetPressPluginManifest)')" />
+  </ItemGroup>
+
+  <!-- 插件间依赖：PluginReference → 只拿编译资产的 PackageReference（包 ID = 插件 ID；源项的 Version 等元数据随 Include 带过来）。
+       放在 targets 而不是 props：props 在项目体之前导入，那时 @(PluginReference) 还是空的，被引用的包不会被还原 -->
+  <ItemDefinitionGroup>
+    <PluginReference>
+      <Version />
+    </PluginReference>
+  </ItemDefinitionGroup>
+  <ItemGroup Condition="'@(PluginReference)' != ''">
+    <PackageReference Include="@(PluginReference)" IncludeAssets="compile" ExcludeAssets="runtime;native;contentFiles;build;buildTransitive;analyzers" PrivateAssets="all" NetPressPluginReference="true" />
   </ItemGroup>
 
   <!-- 共享程序集：宿主已加载，插件输出目录与包里都不放副本 -->
@@ -38,20 +49,14 @@
   </ItemGroup>
 
   <!-- 包的 copy-local 项由 ResolveLockFileCopyLocalFiles 在 RAR 之前加入，所以挂在 RAR 之后一次处理完 -->
-  <Target Name="NetPressRemoveSharedAssemblies" AfterTargets="ResolveAssemblyReferences">
+  <!-- 目标按 NetPressSharedAssemblyPrefix 批处理（Outputs 上的 %() 让目标按前缀各跑一次）：一个条件里放两种项的 %() 配不出配对桶 -->
+  <Target Name="NetPressRemoveSharedAssemblies" AfterTargets="ResolveAssemblyReferences" Outputs="%(NetPressSharedAssemblyPrefix.Identity)">
+    <PropertyGroup>
+      <_NetPressSharedPrefix>%(NetPressSharedAssemblyPrefix.Identity)</_NetPressSharedPrefix>
+    </PropertyGroup>
     <ItemGroup>
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('NetPress.Sdk'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('NetPress.Testing'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.AspNetCore.'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.Extensions.'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.EntityFrameworkCore'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.Data.Sqlite'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('SQLitePCLRaw.'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Npgsql'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Fluid'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('NuGet.Versioning'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('System.'))" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.CodeAnalysis'))" />
+      <_NetPressSharedCopyLocal Remove="@(_NetPressSharedCopyLocal)" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('$(_NetPressSharedPrefix)'))" />
       <ReferenceCopyLocalPaths Remove="@(_NetPressSharedCopyLocal)" />
     </ItemGroup>
   </Target>
@@ -63,6 +68,7 @@
       <Version ParameterType="System.String" Required="true" />
       <AssemblyFileName ParameterType="System.String" Required="true" />
       <OutputPath ParameterType="System.String" Required="true" />
+      <PluginId ParameterType="System.String" Output="true" />
     </ParameterGroup>
     <Task>
       <Using Namespace="System" />
@@ -76,6 +82,7 @@ if (!id.Success || !Regex.IsMatch(id.Groups[1].Value, "^[a-z][a-z0-9-]*(\\.[a-z]
     Log.LogError(null, "NP1002", null, ManifestPath, 0, 0, 0, 0, "插件清单的 id 缺失或不合法：应为反向域名风格的小写标识，如 acme.events。");
     return false;
 }
+PluginId = id.Groups[1].Value;
 json = Regex.IsMatch(json, "\"version\"\\s*:")
     ? Regex.Replace(json, "\"version\"\\s*:\\s*\"[^\"]*\"", "\"version\": \"" + Version + "\"")
     : Regex.Replace(json, "^\\s*\\{", "{\n  \"version\": \"" + Version + "\",");
@@ -98,28 +105,123 @@ if (!File.Exists(OutputPath) || File.ReadAllText(OutputPath) != json)
          否则会随项目引用流到宿主的输出 / 发布目录，八个模块的 plugin.json 互相冲突（NETSDK1152）；
       3. 打进 nupkg 根部——插件包格式。
   -->
-  <Target Name="NetPressValidateManifest" BeforeTargets="AssignTargetPaths" DependsOnTargets="$(NetPressManifestDependsOn)">
+  <Target Name="NetPressValidateManifest" BeforeTargets="AssignTargetPaths" DependsOnTargets="$(NetPressManifestDependsOn)" Condition="'$(IsNetPressPlugin)' == 'true'">
     <Error Condition="!Exists('$(NetPressPluginManifest)')" Code="NP1001" Text="找不到插件清单 $(NetPressPluginManifest)。每个插件项目根目录需要一个 plugin.json。" />
-    <NetPressSyncManifest ManifestPath="$(NetPressPluginManifest)" Version="$(PackageVersion)" AssemblyFileName="$(TargetFileName)" OutputPath="$(_NetPressSyncedManifest)" />
+    <NetPressSyncManifest ManifestPath="$(NetPressPluginManifest)" Version="$(PackageVersion)" AssemblyFileName="$(TargetFileName)" OutputPath="$(_NetPressSyncedManifest)">
+      <Output TaskParameter="PluginId" PropertyName="NetPressPluginId" />
+    </NetPressSyncManifest>
     <ItemGroup>
       <EmbeddedResource Include="$(_NetPressSyncedManifest)" LogicalName="plugin.json" Visible="false" />
       <FileWrites Include="$(_NetPressSyncedManifest)" />
     </ItemGroup>
+    <!-- 插件包的 ID 就是插件 ID：PluginReference 与插件源按它找包 -->
+    <PropertyGroup>
+      <PackageId>$(NetPressPluginId)</PackageId>
+    </PropertyGroup>
   </Target>
 
-  <Target Name="NetPressCopyManifestToOutput" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="NetPressValidateManifest">
+  <!--
+    插件间依赖（PluginReference）：引用的包必须是插件包（根部有 plugin.json）；编译时只保留它清单 exports 里的契约程序集，
+    其余程序集从引用里摘掉（主程序集与私有依赖对依赖方不可见）；本插件的清单必须在 dependencies / optionalDependencies 里声明它。
+  -->
+  <UsingTask TaskName="NetPressFilterPluginReferences" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <References ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <PluginReferences ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <PackageRoot ParameterType="System.String" Required="true" />
+      <ManifestPath ParameterType="System.String" Required="true" />
+      <Remove ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+var remove = new List<Microsoft.Build.Framework.ITaskItem>();
+var manifest = File.Exists(ManifestPath) ? File.ReadAllText(ManifestPath) : "";
+var declared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+foreach (var section in new[] { "dependencies", "optionalDependencies" })
+{
+    var block = Regex.Match(manifest, "\"" + section + "\"\\s*:\\s*\\{([^}]*)\\}");
+    if (block.Success)
+    {
+        foreach (Match key in Regex.Matches(block.Groups[1].Value, "\"([^\"]+)\"\\s*:"))
+        {
+            declared.Add(key.Groups[1].Value);
+        }
+    }
+}
+foreach (var pluginReference in PluginReferences)
+{
+    var id = pluginReference.ItemSpec;
+    if (!declared.Contains(id))
+    {
+        Log.LogError(null, "NP1005", null, ManifestPath, 0, 0, 0, 0, "PluginReference 引用了 " + id + "，但清单的 dependencies / optionalDependencies 里没有声明它。");
+    }
+    var items = References.Where(r => string.Equals(r.GetMetadata("NuGetPackageId"), id, StringComparison.OrdinalIgnoreCase)).ToList();
+    if (items.Count == 0)
+    {
+        continue;
+    }
+    var version = items[0].GetMetadata("NuGetPackageVersion");
+    var manifestInPackage = Path.Combine(PackageRoot, id.ToLowerInvariant(), version.ToLowerInvariant(), "plugin.json");
+    if (!File.Exists(manifestInPackage))
+    {
+        Log.LogError(null, "NP1003", null, null, 0, 0, 0, 0, "PluginReference " + id + " " + version + " 不是插件包：包里没有 plugin.json。");
+        remove.AddRange(items);
+        continue;
+    }
+    var exports = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    var array = Regex.Match(File.ReadAllText(manifestInPackage), "\"exports\"\\s*:\\s*\\[([^\\]]*)\\]");
+    if (array.Success)
+    {
+        foreach (Match name in Regex.Matches(array.Groups[1].Value, "\"([^\"]+)\""))
+        {
+            exports.Add(name.Groups[1].Value);
+        }
+    }
+    if (exports.Count == 0)
+    {
+        Log.LogError(null, "NP1004", null, null, 0, 0, 0, 0, "插件 " + id + " 没有导出契约程序集（清单 exports 为空），不能被 PluginReference 引用。");
+    }
+    foreach (var item in items)
+    {
+        if (!exports.Contains(Path.GetFileNameWithoutExtension(item.ItemSpec)))
+        {
+            remove.Add(item);
+        }
+    }
+}
+Remove = remove.ToArray();
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="NetPressApplyPluginReferences" AfterTargets="ResolveAssemblyReferences" BeforeTargets="FindReferenceAssembliesForReferences" Condition="'@(PluginReference)' != ''">
+    <NetPressFilterPluginReferences References="@(ReferencePath)" PluginReferences="@(PluginReference)" PackageRoot="$(NuGetPackageRoot)" ManifestPath="$(NetPressPluginManifest)">
+      <Output TaskParameter="Remove" ItemName="_NetPressNonContractReference" />
+    </NetPressFilterPluginReferences>
+    <ItemGroup>
+      <ReferencePath Remove="@(_NetPressNonContractReference)" />
+      <ReferenceCopyLocalPaths Remove="@(_NetPressNonContractReference)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="NetPressCopyManifestToOutput" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="NetPressValidateManifest" Condition="'$(IsNetPressPlugin)' == 'true'">
     <Copy SourceFiles="$(_NetPressSyncedManifest)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
     <ItemGroup>
       <FileWrites Include="$(OutDir)plugin.json" />
     </ItemGroup>
   </Target>
 
-  <Target Name="NetPressCopyManifestToPublish" AfterTargets="CopyFilesToPublishDirectory" DependsOnTargets="NetPressValidateManifest">
+  <Target Name="NetPressCopyManifestToPublish" AfterTargets="CopyFilesToPublishDirectory" DependsOnTargets="NetPressValidateManifest" Condition="'$(IsNetPressPlugin)' == 'true'">
     <Copy SourceFiles="$(_NetPressSyncedManifest)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
 
   <!-- 进包：清单放根部；私有依赖进 lib/（共享程序集已在上面移除，剩下的都是插件自己的） -->
-  <Target Name="NetPressIncludePrivateDependencies" DependsOnTargets="ResolveReferences;NetPressValidateManifest">
+  <Target Name="NetPressIncludePrivateDependencies" DependsOnTargets="ResolveReferences;NetPressValidateManifest" Condition="'$(IsNetPressPlugin)' == 'true'">
     <ItemGroup>
       <TfmSpecificPackageFile Include="$(_NetPressSyncedManifest)" PackagePath="/" />
       <TfmSpecificPackageFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'" PackagePath="lib/$(TargetFramework)/%(ReferenceCopyLocalPaths.DestinationSubDirectory)%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)" />

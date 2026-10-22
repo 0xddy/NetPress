@@ -3,10 +3,11 @@
   "id": "netpress.samples.events",
   "name": "Events 示例",
   "version": "0.0.0",
-  "description": "示例插件：注册「活动」内容类型与「活动分类」分类法，校验起止时间，提供即将开始的活动接口、Liquid 标签与单页样式。",
+  "description": "示例插件：注册「活动」内容类型与「活动分类」分类法，校验起止时间，提供即将开始的活动接口、Liquid 标签与单页样式，并导出 IEventCalendar 契约。",
   "authors": [ "NetPress" ],
   "license": "Apache-2.0",
   "requires": { "netpress": ">=0.1.0" },
   "assembly": "NetPress.Samples.Events.dll",
+  "exports": [ "NetPress.Samples.Events.Contracts" ],
   "category": "sample"
 }

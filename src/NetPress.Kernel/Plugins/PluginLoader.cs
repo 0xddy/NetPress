@@ -161,7 +161,9 @@ public sealed class PluginLoader : IDisposable
             throw new PluginLoadException($"插件 {descriptor.Key} 的主程序集不存在：{assemblyPath}");
         }
 
-        var cacheKey = string.Create(CultureInfo.InvariantCulture, $"{descriptor.Key}|{assemblyPath}|{File.GetLastWriteTimeUtc(assemblyPath).Ticks}");
+        // 缓存键带上依赖的键：依赖插件换了文件（新上下文），依赖方也要重新加载，否则它还指着旧上下文里的契约类型
+        var dependencyKeys = dependencies.Count == 0 ? "" : "|deps:" + string.Join(",", dependencies.Select(static d => d.CacheKey.Length == 0 ? d.Descriptor.Key : d.CacheKey));
+        var cacheKey = string.Create(CultureInfo.InvariantCulture, $"{descriptor.Key}|{assemblyPath}|{File.GetLastWriteTimeUtc(assemblyPath).Ticks}{dependencyKeys}");
         lock (_lock)
         {
             if (_cache.TryGetValue(cacheKey, out var cached))
@@ -272,7 +274,8 @@ public sealed class PluginLoader : IDisposable
             {
                 if (name.Name is { } simple && exporter.Descriptor.Manifest.Exports.Contains(simple, StringComparer.OrdinalIgnoreCase))
                 {
-                    return exporter.Context?.LoadFromAssemblyName(name);
+                    // 导出者在自己的上下文里加载过的契约就是那一份；内置模块（没有独立上下文）的契约在默认上下文里
+                    return exporter.Context is { } exporterContext ? exporterContext.LoadFromAssemblyName(name) : AssemblyLoadContext.Default.LoadFromAssemblyName(name);
                 }
             }
 

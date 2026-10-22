@@ -133,6 +133,8 @@ dotnet run --project src/NetPress.Cli -- plugin install ./NetPress.Samples.Hello
 
 安装做哈希、NuGet 签名（`Plugins:RequireSignedPackages`、`Plugins:TrustedSigners`）与依赖审计（宿主版本、依赖、冲突、共享程序集副本、漏洞库），解包到数据目录的 `plugins/{id}/{version}/`；`Plugins:AllowRuntimeInstall=false` 是不可变部署模式。
 
+插件扩展插件：被依赖方把契约放在单独的程序集里并在 `plugin.json` 的 `exports` 里列出；依赖方在 csproj 里写 `<PluginReference Include="netpress.samples.events" Version="1.0.0" />`（编译期只拿契约，不复制），在清单的 `dependencies` 里声明它，运行期契约类型来自被依赖插件的加载上下文。插件包的 ID 就是插件 ID。示例：`samples/Events`（导出 `NetPress.Samples.Events.Contracts`）与 `samples/EventReminders`。
+
 ## 仓库结构
 
 | 目录 | 内容 |
@@ -146,7 +148,7 @@ dotnet run --project src/NetPress.Cli -- plugin install ./NetPress.Samples.Hello
 | `themes/` | 默认主题 Aurora 与主题开发模板 |
 | `build/NetPress.Plugin.Sdk` | 插件用的 MSBuild SDK |
 | `templates/` | `dotnet new` 模板：`netpress-plugin`、`netpress-theme` |
-| `samples/` | 示例插件：HelloHooks、Events、ReadingTime |
+| `samples/` | 示例插件：HelloHooks、Events（导出契约）、EventReminders（依赖 Events）、ReadingTime |
 | `client/` | 前端工作区（区块编辑器、编辑器 SDK、后台脚本） |
 | `tests/` | 架构、单元、快照、集成测试 |
 | `docs/` | 技术方案与实施日志 |

@@ -634,6 +634,15 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             }
         }
 
+        // 导出的契约程序集必须在包里
+        foreach (var export in manifest.Exports)
+        {
+            if (!libEntries.Any(e => string.Equals(Path.GetFileNameWithoutExtension(e), export, StringComparison.OrdinalIgnoreCase)))
+            {
+                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "exports-missing", $"清单导出的程序集 {export} 不在包里"));
+            }
+        }
+
         // 共享程序集的私有副本：不解包，记警告（加载器也会忽略）
         foreach (var entry in libEntries)
         {

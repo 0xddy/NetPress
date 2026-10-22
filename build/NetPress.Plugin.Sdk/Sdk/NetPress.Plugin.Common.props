@@ -7,9 +7,12 @@
       NetPressSdkVersion            引用的 NetPress.Sdk 包版本（包方式）
       NetPressSdkProjectPath        仓库内：改用项目引用 NetPress.Sdk
       NetPressSdkGeneratorsProjectPath  仓库内：以分析器方式引用源生成器项目
+      IsNetPressPlugin              设为 false 即普通类库（契约程序集）：不要清单、不改包 ID，只共享「不复制共享程序集」的规则
+    插件间依赖：<PluginReference Include="netpress.seo" Version="1.2.0" /> 引用另一个插件包，编译期只拿它清单 exports 里的契约程序集，
+    不复制到输出、不进包；插件包的 ID 就是清单里的插件 ID。
   -->
   <PropertyGroup>
-    <IsNetPressPlugin>true</IsNetPressPlugin>
+    <IsNetPressPlugin Condition="'$(IsNetPressPlugin)' == ''">true</IsNetPressPlugin>
     <TargetFramework Condition="'$(TargetFramework)' == ''">net10.0</TargetFramework>
     <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
     <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>

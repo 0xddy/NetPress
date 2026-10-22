@@ -32,6 +32,7 @@ internal static class Catalog
         "NetPress.Modules.Webhooks",
         "NetPress.Samples.HelloHooks",
         "NetPress.Samples.Events",
+        "NetPress.Samples.EventReminders",
         "NetPress.Samples.ReadingTime",
     ];
 
@@ -63,6 +64,8 @@ internal static class Catalog
         ["NetPress.Modules.Webhooks"] = typeof(Modules.Webhooks.WebhooksPlugin).Assembly,
         ["NetPress.Samples.HelloHooks"] = typeof(Samples.HelloHooks.HelloHooksPlugin).Assembly,
         ["NetPress.Samples.Events"] = typeof(Samples.Events.EventsPlugin).Assembly,
+        ["NetPress.Samples.Events.Contracts"] = typeof(Samples.Events.Contracts.IEventCalendar).Assembly,
+        ["NetPress.Samples.EventReminders"] = typeof(Samples.EventReminders.EventRemindersPlugin).Assembly,
         ["NetPress.Samples.ReadingTime"] = typeof(Samples.ReadingTime.ReadingTimePlugin).Assembly,
     };
 

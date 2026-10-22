@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Samples.Events.Contracts</RootNamespace>
+    <Description>NetPress 示例：Events 插件导出的契约程序集。依赖它的插件只在编译期引用这里的类型，运行期那一份由 Events 自己的加载上下文提供。</Description>
+    <!-- 契约程序集不是插件：没有 plugin.json，也不改包 ID。它随 Events 的插件包一起发布（lib/net10.0/） -->
+    <IsNetPressPlugin>false</IsNetPressPlugin>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

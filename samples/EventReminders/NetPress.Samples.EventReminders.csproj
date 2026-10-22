@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Samples.EventReminders</RootNamespace>
+    <Description>NetPress 示例插件：依赖 Events 示例，只用它导出的契约程序集取「即将开始的活动」。</Description>
+  </PropertyGroup>
+
+  <!--
+    插件间依赖。发布出去的插件写 <PluginReference Include="netpress.samples.events" Version="…" />：
+    从 Events 的插件包里只取清单 exports 里的契约程序集。仓库内与 NetPress.Sdk 同样改用项目引用，
+    Private="false" 保证只编译期可见——契约程序集不复制到本插件的输出，运行期由 Events 的加载上下文提供。
+  -->
+  <ItemGroup>
+    <ProjectReference Include="../Events/Contracts/NetPress.Samples.Events.Contracts.csproj" Private="false" />
+  </ItemGroup>
+
+</Project>

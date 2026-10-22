@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <PackageReference Include="Verify.XunitV3" />
+    <!-- 依赖冲突共存测试：测试时现编两个带不同版本同名私有依赖的插件 -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
 
   <ItemGroup>
@@ -17,6 +19,8 @@
 
   <ItemGroup Label="开发目录加载测试：先把示例插件编译出来，不引用它的程序集">
     <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../../samples/EventReminders/NetPress.Samples.EventReminders.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
 </Project>

@@ -97,6 +97,66 @@ public sealed class PluginManifestTests
     }
 
     [Fact]
+    public void 导出的必须是程序集简单名()
+    {
+        // exports 写的是程序集名，不是文件名：带 .dll 就说明把包里的条目名抄过来了
+        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+            { "id": "acme.events", "name": "x", "version": "1.0.0", "assembly": "Acme.Events.dll", "exports": [ "Acme.Events.Contracts.dll" ] }
+            """));
+
+        Assert.Contains(ex.Errors, static e => e.Contains("exports", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void 主程序集不能导出()
+    {
+        // 导出主程序集等于把整个插件暴露给依赖方，契约要放到单独的程序集里
+        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+            { "id": "acme.events", "name": "x", "version": "1.0.0", "assembly": "Acme.Events.dll", "exports": [ "Acme.Events" ] }
+            """));
+
+        Assert.Contains("主程序集", Assert.Single(ex.Errors), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void 宿主的共享程序集不能导出()
+    {
+        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+            { "id": "acme.events", "name": "x", "version": "1.0.0", "assembly": "Acme.Events.dll", "exports": [ "NetPress.Sdk" ] }
+            """));
+
+        Assert.Contains("共享程序集", Assert.Single(ex.Errors), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void 替换声明必须是类型全名()
+    {
+        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+            { "id": "acme.events", "name": "x", "version": "1.0.0", "assembly": "Acme.Events.dll", "replaces": [ "Foo" ] }
+            """));
+
+        Assert.Contains("replaces", Assert.Single(ex.Errors), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void 合法的导出与替换通过()
+    {
+        var manifest = PluginManifest.Parse("""
+            {
+              "id": "acme.events",
+              "name": "x",
+              "version": "1.0.0",
+              "assembly": "Acme.Events.dll",
+              "exports": [ "Acme.Events.Contracts" ],
+              "replaces": [ "NetPress.Contents.IContentStore" ]
+            }
+            """);
+
+        Assert.Equal(["Acme.Events.Contracts"], manifest.Exports);
+        Assert.Equal(["NetPress.Contents.IContentStore"], manifest.Replaces);
+    }
+
+    [Fact]
     public async Task 从流读取()
     {
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Example));

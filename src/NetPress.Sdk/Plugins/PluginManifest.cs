@@ -183,6 +183,32 @@ public sealed record PluginManifest
             errors.Add("插件不能依赖或冲突于自己。");
         }
 
+        foreach (var export in Exports)
+        {
+            // 导出的是程序集简单名（Acme.Events.Contracts），不是文件名，也不能是宿主共享的程序集
+            if (string.IsNullOrWhiteSpace(export) || export.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || export.IndexOfAny(['/', '\\', ' ']) >= 0)
+            {
+                errors.Add($"exports 里的「{export}」应为程序集简单名（如 Acme.Events.Contracts），不带 .dll 与路径。");
+            }
+            else if (export.StartsWith("NetPress.Sdk", StringComparison.OrdinalIgnoreCase) || export.StartsWith("System.", StringComparison.OrdinalIgnoreCase) || export.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"exports 里的「{export}」是宿主的共享程序集，不能由插件导出。");
+            }
+        }
+
+        if (Exports.Count > 0 && Exports.Contains(Path.GetFileNameWithoutExtension(Assembly), StringComparer.OrdinalIgnoreCase))
+        {
+            errors.Add("主程序集不能导出：把契约放到单独的程序集里再导出。");
+        }
+
+        foreach (var replaced in Replaces)
+        {
+            if (string.IsNullOrWhiteSpace(replaced) || !replaced.Contains('.', StringComparison.Ordinal))
+            {
+                errors.Add($"replaces 里的「{replaced}」应为要替换的服务接口全名（如 NetPress.Contents.IContentStore）。");
+            }
+        }
+
         if (errors.Count > 0)
         {
             throw new PluginManifestException(errors);

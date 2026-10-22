@@ -1,0 +1,13 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.samples.event-reminders",
+  "name": "EventReminders 示例",
+  "version": "0.0.0",
+  "description": "示例插件：依赖 Events 示例，通过它导出的 IEventCalendar 契约取即将开始的活动，提醒一句并提供 {% event_reminder %} 标签。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "dependencies": { "netpress.samples.events": "*" },
+  "assembly": "NetPress.Samples.EventReminders.dll",
+  "category": "sample"
+}

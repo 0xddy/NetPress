@@ -14,6 +14,45 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 5 第 3 周：加载隔离、导出程序集、插件间依赖</h2>
+<p>按 <a href="30-roadmap.html">30</a> 阶段 5 第四条。调研发现加载隔离的三条解析规则与 <code>exports</code> 的运行期解析在阶段 2 就有了，缺的是清单校验、构建 SDK 的 <code>PluginReference</code>、示例契约与验收测试。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交地图，主管做清单校验、加载器与安装器的补齐、构建 SDK 的 <code>PluginReference</code> 与包 ID 规则，示例契约与导出测试、私有依赖共存测试、模板端到端分别交三个执行者（Opus），主管验收。</p>
+
+<h3>验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（15 / 30）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>依赖插件导出的程序集交给那个插件的加载上下文解析，类型统一</td><td>通过</td><td><code>PluginExportsTests.导出的契约由依赖方从导出者的上下文解析</code>：把 <code>samples/Events</code>（导出 <code>NetPress.Samples.Events.Contracts</code>）与 <code>samples/EventReminders</code>（依赖它，契约项目引用 <code>Private=false</code>，输出里没有契约 DLL）打成包安装并启用；依赖方看到的 <code>IEventCalendar</code> 的程序集就是导出者上下文里的那一份（<code>Assert.Same</code>），依赖方自己的上下文里没有契约程序集；用依赖方看到的接口类型从容器解析，拿到的是导出者主程序集里的实现；日志里有「事件提醒」。<code>没有启用依赖时依赖方不能启用</code>：只启用依赖方，构建失败在 <code>Resolve</code> 步</td></tr>
+  <tr><td>依赖冲突共存：插件 A 用 X 4.x、插件 B 用 X 5.x 互不影响</td><td>通过</td><td><code>PrivateDependencyTests.两个插件各带不同版本的同名私有依赖可以共存</code>：测试时用 Roslyn 现编 <code>Acme.Shared</code> 1.0.0 / 2.0.0 与各自引用它们的 <code>Acme.PluginA / B</code>，按开发目录加载；标题过滤器输出 <code>t[A1][B2]</code>，两个上下文各有自己版本的 <code>Acme.Shared</code>，加载器诊断里两条都在；<code>停用后两个上下文都卸载</code>：卸载记录两条，GC 后都不再存活</td></tr>
+  <tr><td>开发模式下热替换后旧上下文被回收</td><td>通过</td><td>第 2 阶段的 <code>DevelopmentPluginTests.开发目录里的插件进可回收上下文停用后卸载</code>（10 轮 GC 内回收）；本周的共存用例再验一次：停用两个插件后两个上下文都卸载并回收</td></tr>
+  <tr><td><code>PluginReference</code>：编译期只拿契约，不复制到输出</td><td>通过</td><td><code>eng/verify-template.ps1</code> 新步骤：生成的 Acme.Events 加 <code>&lt;PluginReference Include="netpress.samples.events" /&gt;</code> 与清单 <code>dependencies</code>，用契约的代码能编译、输出与包里都没有 Events 的两个 DLL；用 Events 主程序集类型的代码编译失败（被过滤掉了）；清单不声明依赖时报 NP1005。本地端到端退出码 0，CI 调用方式不变</td></tr>
+  <tr><td>清单的 <code>exports</code> / <code>replaces</code> 有校验</td><td>通过</td><td><code>PluginManifestTests</code>：导出带 <code>.dll</code>、导出主程序集、导出宿主共享程序集、<code>replaces</code> 不是全名都报错；合法清单通过。安装器多了 <code>exports-missing</code>（导出的程序集不在包里）</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 与内核（主管）</td><td><code>PluginManifest.Validate</code> 校验 <code>exports</code> / <code>replaces</code>；<code>PluginLoader</code>：导出者是内置模块时从默认上下文给契约，缓存键带上依赖的键（依赖换了文件依赖方重新加载）；<code>PluginInstaller</code> 审计 <code>exports-missing</code></td></tr>
+  <tr><td>构建 SDK（主管）</td><td><code>PluginReference</code>（<code>ItemDefinitionGroup</code> + 只拿编译资产的 <code>PackageReference</code>）与 <code>NetPressApplyPluginReferences</code>（RoslynCodeTaskFactory 任务读包里的 <code>plugin.json</code>，把非 <code>exports</code> 的程序集从 <code>ReferencePath</code> 摘掉；NP1003 / NP1004 / NP1005）；<code>NetPressSyncManifest</code> 输出插件 ID，<code>PackageId</code> 跟它走；<code>IsNetPressPlugin=false</code> 让契约类库跳过清单与包 ID；共享程序集的移除改成按 <code>NetPressSharedAssemblyPrefix</code> 批处理（之前手写的条件少了 6 条前缀）</td></tr>
+  <tr><td>示例与导出测试（执行者 · Opus）</td><td><code>samples/Events/Contracts</code>（<code>IEventCalendar</code>、<code>EventSummary</code>、<code>EventsContracts.PluginId</code>；<code>IsNetPressPlugin=false</code>）；Events 的 <code>EventCalendar</code> 实现注册进 DI，端点与 <code>{% upcoming_events %}</code> 改走契约，清单 <code>exports</code>；<code>samples/EventReminders</code>（<code>dependencies: netpress.samples.events</code>，<code>Shell.Ready</code> 里解析契约并记日志，<code>{% event_reminder %}</code> 标签，<code>ContractType</code> 给测试验同一性）；slnx、架构目录、测试项目引用；<code>PluginExportsTests</code> 2 个、<code>PluginManifestTests</code> 5 个。执行者发现主管改的共享程序集批处理把全部 copy-local 都摘掉了（两种项的 <code>%()</code> 放一个条件里配不出配对桶）——主管改成目标按前缀批处理（<code>Outputs="%(…)"</code>）后 Events 包重新带上契约</td></tr>
+  <tr><td>共存测试（执行者 · Opus）</td><td><code>PrivateDependencyTests</code>（类夹具用 Roslyn 编一次：元数据引用取 <code>TRUSTED_PLATFORM_ASSEMBLIES</code> 按文件名去重 + 宿主 SDK，私有依赖用 <code>CreateFromImage</code> 免得文件被映射删不掉）；测试项目加 <code>Microsoft.CodeAnalysis.CSharp</code>；顺带确认钩子顺序由 <code>(内置?, ID)</code> 拓扑序 + <code>(Priority, PluginOrder, RegistrationOrder)</code> 决定、完全确定</td></tr>
+  <tr><td>模板端到端（执行者 · Opus）</td><td>包名断言改成 <code>acme.events.&lt;version&gt;.nupkg</code>（包 ID = 插件 ID）；<code>PluginReference</code> 正例与两个反例；<code>-SkipPack</code> 时先确认本地源里有 <code>netpress.samples.events.*.nupkg</code>；模板 README 补了 <code>PluginReference</code> 两行</td></tr>
+  <tr><td>测试</td><td>内核 <code>PluginExportsTests</code> 2 个、<code>PrivateDependencyTests</code> 2 个、<code>PluginManifestTests</code> 新增 5 个；模板脚本里的 <code>PluginReference</code> 正反三例。Debug 与 Release 各 407 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；<code>eng/verify-template.ps1</code> 端到端通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>插件包的 ID = 插件 ID</td><td>设计里 <code>PluginReference Include="netpress.seo"</code> 用的是插件 ID，而 NuGet 按包 ID 找包；之前示例的包 ID 是程序集名（<code>NetPress.Samples.HelloHooks</code>），对不上。构建 SDK 在同步清单时把 <code>PackageId</code> 设成清单的 id，一个标识走到底：<code>PluginReference</code>、插件源搜索与安装、安装目录名都是它</td></tr>
+  <tr><td>契约怎么过滤</td><td>NuGet 的 compile 资产会把包里 <code>lib/</code> 的全部程序集给依赖方，主程序集与私有依赖也在内；在 RAR 之后、找引用程序集之前按导出者清单的 <code>exports</code> 摘掉非契约项，依赖方编译时只看得见契约，用了主程序集的类型就是编译错误</td></tr>
+  <tr><td>缓存键带依赖</td><td>加载器缓存命中时原本忽略 <code>dependencies</code>：依赖插件在新 Shell 里换了文件（新上下文），依赖方仍用旧上下文、仍指着旧契约类型。缓存键串上依赖的键后，依赖变了依赖方也新建上下文</td></tr>
+  <tr><td>这周没做的</td><td>多版本契约（导出只比简单名，不比版本；依赖方的版本约束靠清单 <code>dependencies</code>）；<code>permissions</code> 的核对（随 SDK 服务那边）；<code>PluginReference</code> 的传递依赖（契约再依赖别的契约）；替换核心服务的 <code>replaces</code> 已有冲突检查，没有新增</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 5 第 4 周：生命周期回调（修首次引导不调 <code>OnActivatedAsync</code>、<code>IsFirstActivation</code>；<code>OnUpgradedAsync(from, to)</code>；停用时的依赖提示；卸载的数据删除与 <code>OnUninstallingAsync</code>）、插件迁移（<code>NetPress.Sdk.Data</code> 的 <code>PluginDbContext</code> 与迁移执行、分布式锁）、插件文档存储（<code>IDocumentStore&lt;T&gt;</code>）。</li>
+  <li>之后：熔断与自动暂停、诊断页数据 → 多实例同步、更新检查、自动更新与回滚、不可变部署。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 5 第 2 周：插件包安装（上传、插件源）、签名与哈希校验、依赖审计</h2>
 <p>按 <a href="30-roadmap.html">30</a> 阶段 5 第三条。按 <a href="33-collaboration.html">33</a>：调研执行者（Opus）交现状地图（没有已安装来源、没有安装目录选项、NuGet.Protocol 还没被引用、签名方案未定），主管定方案并做内核（安装器、已安装来源、选项、审计、签名），管理 API、命令行、内核测试分别交三个执行者（Opus），主管冒烟、文档、验收。</p>
 

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Assets;
 using NetPress.Contents;
+using NetPress.Samples.Events.Contracts;
 using NetPress.Users;
 
 namespace NetPress.Samples.Events;
@@ -10,8 +11,12 @@ namespace NetPress.Samples.Events;
 /// <summary>
 /// 示例插件：一个完整的自定义内容类型。注册「活动」类型（字段 + 固定链接 + 归档）与「活动分类」分类法，
 /// 用可否决的保存钩子校验起止时间，开一个「即将开始」的插件端点与同名 Liquid 标签，再给活动单页排一张样式表。
-/// 只依赖 NetPress.Sdk，不需要其他插件。
+/// 除 NetPress.Sdk 外只引用自己的契约程序集，不需要其他插件。
 /// </summary>
+/// <remarks>
+/// 本插件把 <see cref="IEventCalendar"/> 放在单独的程序集 <c>NetPress.Samples.Events.Contracts</c> 里，
+/// 并在清单的 <c>exports</c> 中导出：别的插件声明依赖本插件后就能从容器里解析它，拿到的是本插件加载上下文里的那个类型。
+/// </remarks>
 public sealed class EventsPlugin : Plugin
 {
     /// <summary>内容类型名。</summary>
@@ -28,6 +33,15 @@ public sealed class EventsPlugin : Plugin
 
     /// <summary>样式表句柄（输出成 <c>&lt;link id="events-css"&gt;</c>）。</summary>
     public const string StyleHandle = "events";
+
+    /// <inheritdoc />
+    public override void ConfigureServices(IServiceCollection services, PluginContext context)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        // 导出的契约：本插件提供实现，依赖本插件的插件从同一个容器里解析它
+        services.AddScoped<IEventCalendar, EventCalendar>();
+    }
 
     /// <inheritdoc />
     public override void Configure(IShellBuilder shell)
@@ -63,7 +77,11 @@ public sealed class EventsPlugin : Plugin
 
         // 4. 插件端点：/api/netpress.samples.events/v1/upcoming
         shell.Api.Map("v1", static api => api.MapGet("/upcoming", static async (HttpContext http, int? limit) =>
-            Results.Json(await UpcomingEvents.QueryAsync(http.RequestServices, limit ?? UpcomingEvents.DefaultLimit, http.RequestAborted), EventsJsonContext.Default.UpcomingEventArray)));
+        {
+            var calendar = http.RequestServices.GetRequiredService<IEventCalendar>();
+            EventSummary[] items = [.. await calendar.UpcomingAsync(limit ?? EventCalendar.DefaultLimit, http.RequestAborted)];
+            return Results.Json(items, EventsJsonContext.Default.EventSummaryArray);
+        }));
 
         // 5. 模板标签：{% upcoming_events limit: 3 %}
         shell.Liquid.Tag("upcoming_events", UpcomingEvents.RenderAsync);
