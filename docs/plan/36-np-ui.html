@@ -47,7 +47,7 @@
 </div>
 <ul>
   <li><strong>规范的 CSS 搬进工程，不复制</strong>：S5 时把 <code>docs/prototype/ui/assets/admin.css</code> 按节拆进 <code>client/admin-assets/src/</code>，成为生产样式；之后规范页改为引用构建产物。规范和代码各存一份，必然各自漂移。</li>
-  <li><strong>样式不用 Blazor 的 CSS 隔离</strong>（<code>.razor.css</code>）。隔离会给元素加 <code>b-xxxx</code> 作用域属性，Vue / React 写的 JS 应用页用不了。</li>
+  <li><strong>样式不用 Blazor 的 CSS 隔离</strong>（<code>.razor.css</code>）。隔离会给元素加 <code>b-xxxx</code> 作用域属性，Vue / React 写的 JS 应用页用不了。唯一的例外是只属于某个核心页面的版式（规范里的 <code>pg-*</code>，见 §六），它们不给插件复用，放进该页的 <code>.razor.css</code> 正合适。</li>
   <li><strong>CSS 用级联层</strong>：<code>@layer np.reset, np.tokens, np.base, np.components, np.utilities;</code>。插件样式约定放进 <code>@layer plugins</code>；没放进层的样式会压过所有层，这条写进插件开发文档，并在审计里提示（§六）。</li>
   <li><strong>行为层优先用原生能力</strong>：对话框用 <code>&lt;dialog&gt;</code>，下拉和气泡用 <code>popover</code> 属性，进度用 <code>&lt;progress&gt;</code>；只有定位用 Floating UI（MIT，约 3 KB），等 CSS 锚点定位在主流浏览器都稳定后再去掉。这样静态页上的下拉菜单、对话框不需要交互式电路。</li>
   <li><strong>CSP 的限制正好帮忙</strong>：后台沿用随机数 CSP，<code>style</code> 属性不能带随机数，所以组件里本来就不能写行内样式。动态尺寸（进度、列宽）用原生元素，或由行为脚本经 CSSOM 设置。</li>
@@ -105,6 +105,7 @@
   <tr><td><code>NpCopy</code>（复制按钮；令牌明文一次性展示）</td><td>—</td><td>增强</td><td>P1</td><td>P15</td></tr>
   <tr><td><code>NpTree</code>（术语层级、菜单项拖排）</td><td>Tree</td><td>交互</td><td>P1</td><td>P07、P09</td></tr>
   <tr><td><code>NpTimeline</code>（审计、修订、插件更新历史）、<code>NpImagePreview</code>（媒体大图、左右切换、缩放）</td><td>Timeline、Image（preview）</td><td>静态 / 增强</td><td>P1</td><td>P06、P10、P21、P26</td></tr>
+  <tr><td><code>NpChecklist</code>（逐项完成的检查清单）</td><td>—</td><td>静态</td><td>P1</td><td>P27 安装完成、P28 站点启动中</td></tr>
   <tr><td><code>NpDiff</code>（修订对比）</td><td>—</td><td>静态</td><td>P2</td><td>P06</td></tr>
 </table></div>
 
@@ -213,6 +214,11 @@
   <tr><td><code>NpPopconfirm</code>、<code>NpPopover</code>、<code>NpTooltip</code></td><td>C12、C8</td><td><code>np-popconfirm</code>（<code>--danger</code>）；三者共用箭头 <code>np-arrow</code> + <code>data-placement</code>（top / bottom / left / right）+ 可选 <code>data-align</code></td></tr>
   <tr><td><code>NpUpload</code></td><td>C13</td><td><code>np-dropzone</code>（<code>--compact</code>）、<code>np-upload-list</code>、<code>np-upload-item</code>（<code>data-state="failed | done | canceled"</code>）</td></tr>
   <tr><td><code>NpTimeline</code>、<code>NpImagePreview</code></td><td>C13</td><td><code>np-timeline</code>（圆点四种色调）；<code>np-lightbox</code>（<code>__nav--prev</code> / <code>--next</code>、缩略图 <code>__thumb[aria-current="true"]</code>）</td></tr>
+  <tr><td colspan="3"><strong>画 P01–P28 时补的</strong>（提交 51b5257）</td></tr>
+  <tr><td><code>NpTable</code></td><td>C6、P08、P26</td><td>展开详情：行 <code>tr.is-expanded</code> + 详情行 <code>tr.np-table__detail</code>；日期分组行 <code>tr.np-table__group</code>；出错行 <code>tr.is-danger</code>；行内回复框 <code>np-reply-box</code>（评论审核）</td></tr>
+  <tr><td><code>NpDrawer</code>、<code>NpSelect</code>、<code>NpButton</code>、<code>NpProgress</code></td><td>页面</td><td>抽屉下的浅遮罩 <code>np-scrim--light</code>；大号下拉 <code>np-select--lg</code>；文字按钮的 <code>[disabled]</code> / <code>aria-disabled</code> 样式；进度条 <code>np-progress--warning</code> / <code>--success</code></td></tr>
+  <tr><td><code>NpChecklist</code></td><td>C7、C8、P27</td><td><code>np-checklist</code>（子项 <code>__sub</code>）</td></tr>
+  <tr><td>工具类</td><td>页面</td><td>两行截断 <code>np-clamp-2</code>、单行截断 <code>np-truncate</code>（在 <code>@layer np.utilities</code>）</td></tr>
 </table></div>
 <p><strong>明确不做</strong>（后台没有场景，需要时再加）：级联选择（Cascader，时区用分组下拉）、穿梭框（Transfer，角色能力用按领域分组的复选）、滑块（Slider，数字用步进输入）、评分、走马灯、日历视图、引导漫游（Tour）、水印、@提及、回到顶部。</p>
 
@@ -244,8 +250,9 @@
   <tr><td>令牌唯一来源</td><td>只有令牌文件里能出现颜色值和尺寸数字</td><td>「顺手写个 <code>#666</code>」</td></tr>
   <tr><td>样式 lint</td><td>stylelint（MIT）进 <code>pnpm lint</code>：令牌文件之外禁止十六进制颜色和 <code>rgb()</code>；<code>font-size</code>、<code>border-radius</code>、<code>z-index</code>、<code>box-shadow</code> 只能用 <code>var(--npa-*)</code>；禁止 <code>!important</code>（唯一例外是 <code>prefers-reduced-motion</code> 里关动效那一条）；组件样式里禁止引用基础色板。规范阶段已有同样规则的检查脚本 <code>docs/prototype/ui/_src/lint-css.mjs</code>（规范的 <code>admin.css</code> 现在 0 处问题），S5 照它写 stylelint 配置</td><td>新增的第 12 种字号、第 9 种圆角</td></tr>
   <tr><td>前台类名隔离</td><td>登记前台已占用的类名：<code>np-menu</code>、<code>np-form*</code>、<code>np-group</code>、<code>np-column(s)</code>、<code>np-region</code>、<code>np-editor-*</code>、<code>np-block-*</code>；一个测试比对后台样式表定义的类与前台核心、内置主题输出的类，有交集就失败</td><td>后台组件和前台输出重名（区块预览、预览浮条会同屏）</td></tr>
-  <tr><td>Razor 检查</td><td>一个架构测试扫 <code>NetPress.UI</code> 与 <code>NetPress.Admin</code> 的 <code>.razor</code>：禁止 <code>style="</code>；视觉类只能是 <code>np-*</code> / <code>is-*</code></td><td>页面里绕过组件自己画样式（CSP 本来也不允许行内样式）</td></tr>
+  <tr><td>Razor 检查</td><td>一个架构测试扫 <code>NetPress.UI</code> 与 <code>NetPress.Admin</code> 的 <code>.razor</code>：禁止 <code>style="</code>；视觉类只能是 <code>np-*</code> / <code>is-*</code>，以及本页 <code>.razor.css</code> 里定义的 <code>pg-*</code></td><td>页面里绕过组件自己画样式（CSP 本来也不允许行内样式）</td></tr>
   <tr><td>页面只拼组件</td><td>后台页面只能用组件和布局类；出现新的视觉需求，先改规范和组件库，再回来写页面</td><td>「这一页特殊一点」逐渐变成每一页都特殊</td></tr>
+  <tr><td>页面专用版式 <code>pg-*</code></td><td>只属于一个页面的版式用 <code>pg-</code> 前缀，写在该页的 <code>.razor.css</code>，同样过令牌 lint；组件库和别的页面不许引用。<strong>同一种版式在两个页面出现就升成组件</strong>，一个检查脚本列出跨页同名或同内容的 <code>pg-*</code> 规则。按 P01–P28 的页面设计统计：37 个页面、201 条 <code>pg-</code> 规则、72 个 <code>pg-</code> 类；跨页重复的有媒体预览 <code>pg-preview</code>（P10 与 P11 完全相同，S5 前升为组件）和区块列表 <code>pg-blocks</code>（P05 与 P17b），其余同名的多是同一页的不同画板（P17 / P17b、P25 / P25b、P27 / P27b）</td><td>页面层悄悄长出第二套组件</td></tr>
   <tr><td>组件快照</td><td>bUnit（MIT）渲染每个组件的每个变体与状态，用 Verify 快照锁定 HTML 输出（结构、类名、ARIA）</td><td>不经意改了一个组件的输出，影响所有插件</td></tr>
   <tr><td>样板页</td><td><code>/admin/ui</code>（需 <code>site:diagnostics</code>）用真组件逐一渲染规范 C1–C14 的内容，类似 Element Plus 的文档站；也是插件作者的参考</td><td>规范页（静态 HTML）和真组件之间的差异</td></tr>
   <tr><td>视觉回归</td><td>Playwright 对样板页逐节截图，与基线比对；同一页跑 axe</td><td>令牌改值时看清影响范围；对比度、焦点退化</td></tr>
@@ -277,7 +284,7 @@ tests/NetPress.UI.Tests/     bUnit + Verify 快照、架构测试（禁止行内
 
 <h2>九、落地顺序</h2>
 <ol>
-  <li><strong>规范定稿</strong>：「后台设计规范 · 石墨 1.0」做完并确认（另一个会话在做）。</li>
+  <li><strong>规范定稿</strong>：「后台设计规范 · 石墨 1.0」与 P01–P28 的页面设计都已画完（<code>docs/prototype/ui</code>，提交 51b5257），等你确认。</li>
   <li><strong>S5 原型</strong>：把规范的 CSS 搬进工程，<code>lint-css.mjs</code> 的规则改写成 stylelint 配置进 <code>pnpm lint</code>，搬进来时必须全绿，不留豁免清单；做 P0 组件（约 30 个）+ 样板页 + 一个列表页（P04）+ 一个编辑页（P05）；验证静态 / 增强 / 交互三种渲染方式的组合、axe 基线、bUnit 快照与截图基线；结论记回 <a href="31-decisions.html">31</a>，关闭 D3。</li>
   <li><strong>阶段 6</strong>：按页面推进时补 P1 组件，每个都过评审清单；声明式界面的字段映射与第一批注册表同周完成。</li>
   <li><strong>P2</strong>（树拖排、代码编辑器、颜色、重复组、修订对比）随对应页面做；富文本在阶段 7 由区块编辑器接替。</li>
