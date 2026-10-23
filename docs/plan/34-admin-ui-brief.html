@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后台界面设计：需求与注意事项 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/34-admin-ui-brief.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 34</p>
+<h1>后台界面设计：需求与注意事项</h1>
+<p class="lead">给做后台界面设计方案的人（或另一个对话）看的一份交底：后端已经做到哪里、界面必须遵守哪些既定决策、要设计哪些页面、每个页面背后的数据与操作是什么、哪些还缺后端支持。全部按 2026-10-23 的实际实现写（阶段 1–5 已完成，见 <a href="32-progress.html">32</a>），不是愿景。设计方案定稿后才开始阶段 6「管理后台」的实现。</p>
+
+<h2>一、范围与定位</h2>
+<ul>
+  <li><strong>范围</strong>：<a href="30-roadmap.html">30</a> 阶段 6 的全部——后台外壳（菜单、顶栏、命令面板、通知、增强导航）、通用数据视图（列表 / 网格、筛选、排序、批量操作、保存的视图）、编辑页（字段面板自动生成、发布面板、分类与特色图；正文编辑先用简化方案，阶段 7 换区块编辑器）、术语 / 用户 / 角色 / 媒体库 / 评论 / 菜单 / 设置页、插件与主题管理、诊断页、任务队列页、审计日志。阶段 7 的区块编辑器只预留位置与接口，不在本次设计里细化。</li>
+  <li><strong>验收（30）</strong>：Playwright 覆盖主流程（发文、审核、上传、换主题、装插件）；一个示例插件不写任何 Razor 组件就得到菜单、设置页和列表列；axe 无障碍检查无严重问题；后台列表页在 1 万条内容下 p95 &lt; 200 ms（<a href="../design/20-crosscutting.html">20</a>）。</li>
+  <li><strong>定位</strong>：WordPress 用户零学习成本地找到对应功能（内容 / 媒体 / 评论 / 外观 / 插件 / 用户 / 设置的心智模型），但不复刻 WordPress 的视觉；<strong>声明优于代码</strong>（<a href="../design/10-principles.html">10</a>）——绝大多数页面由注册表生成，手写页面是例外；<strong>单站点</strong>（已拍板，不做站群、不预留站点维度，见 <a href="31-decisions.html">31</a> D5）；<strong>中文优先</strong>，界面字符串可翻译。</li>
+  <li><strong>后台不编辑程序代码</strong>：在线能改的只有沙箱化的 Liquid 模板（主题的模板覆盖）；没有「文件编辑器」「代码片段」这类页面。</li>
+</ul>
+
+<h2>二、已定的技术约束（设计必须迁就）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>约束</th><th>来源</th><th>对设计的影响</th></tr>
+  <tr><td>后台用 <strong>Blazor</strong>：页面默认<strong>静态服务端渲染 + 增强导航</strong>，需要交互的部分用<strong>交互式服务端组件</strong>（SignalR 长连接）</td><td><a href="../design/11-tech-stack.html">11</a> 已定</td><td>列表、表单校验、拖拽排序等是交互式组件，其余是静态页；要设计<strong>断线 / 重连</strong>状态（Shell 重建会断一次连接）、无 JS 时的基本可用、页面切换无整页刷新的过渡</td></tr>
+  <tr><td><strong>组件库待定</strong>（D3）：MudBlazor / Fluent UI Blazor / 自研薄组件层；倾向「现成组件库 + 自己的设计令牌」</td><td><a href="31-decisions.html">31</a> D3，原型 S5 决定</td><td>设计方案要给出<strong>后台自己的设计令牌</strong>（与前台主题的 <code>--np-*</code> 令牌是两套：前台令牌随主题变，后台令牌不变），并由 S5 原型（一个列表页 + 一个编辑页）验证所选组件库能表达这套令牌</td></tr>
+  <tr><td><strong>区块编辑器</strong>是嵌在后台里的 React 应用（自定义元素），内核待定（D2：TipTap / ProseMirror 或 Lexical）</td><td><a href="../design/11-tech-stack.html">11</a>、<a href="../design/18-blocks-editor.html">18</a>，原型 S4 决定</td><td>编辑页给正文留一块「编辑器插槽」；阶段 6 的正文编辑是过渡方案（见四·编辑页）</td></tr>
+  <tr><td>插件页面三档：<strong>声明式</strong>（注册表生成）、<strong>Razor 组件</strong>（插件程序集里的页面）、<strong>JS 应用页</strong>（后台只渲染外壳和挂载点 <code>&lt;div data-np-mount="…"&gt;</code>，ES 模块走 import map）</td><td><a href="../design/19-admin-api.html">19</a></td><td>外壳、令牌、通用组件要能被插件页面复用，三档页面在视觉上不能有「核心页 / 插件页」的断裂</td></tr>
+  <tr><td>CSP：前台已有随机数（nonce）机制，后台沿用；内联脚本 / 样式要带 nonce</td><td>阶段 4 第 3 周</td><td>不能依赖随手写的内联 <code>style</code> / <code>onclick</code></td></tr>
+  <tr><td>认证：cookie（<code>np_auth</code>）+ 防伪头 <code>X-CSRF-Token</code>；<code>/api</code> 下未登录 401、缺能力 403，<strong>不跳转</strong></td><td>阶段 3 第 6 周</td><td>后台需要自己的登录页与「无权限」页（现有 <code>/account/login</code> / <code>/denied</code> 是前台主题渲染的兜底页，可复用也可自带）；令牌从 <code>GET /api/v1/account/csrf</code> 取</td></tr>
+  <tr><td>能力粒度授权（不是角色）；对象级判定（能不能编辑<strong>这一篇</strong>）</td><td><a href="../design/19-admin-api.html">19</a>，已实现</td><td>菜单、按钮、行内操作按<strong>能力</strong>显隐；同一列表里不同行的操作可能不同（别人的文章你没有 <code>edit_others</code>）</td></tr>
+  <tr><td>国际化：界面字符串走翻译（<code>netpress i18n extract</code> 生成 POT 的方向），中文为默认语言；站点时区可设，日期按区域性显示</td><td><a href="../design/20-crosscutting.html">20</a></td><td>文案不要写死在布局里；所有时间显示用站点时区并标注；预留文案变长（英文比中文长 30–50%）的空间</td></tr>
+  <tr><td>无障碍：axe 无严重问题；键盘可达；前台 Aurora 已做到 Lighthouse 100</td><td>30 验收</td><td>焦点可见、对比度、表格与表单的语义、命令面板键盘优先</td></tr>
+</table></div>
+
+<h2>三、用户、角色、能力（实际实现）</h2>
+<p>预置角色：管理员、编辑、作者、投稿者、订阅者（能力集合存库，后台可编辑——<strong>角色编辑的 API 还没有</strong>，见九）。能力按 <code>领域:对象:动作</code>：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>能力</th><th>含义</th><th>界面上决定什么</th></tr>
+  <tr><td><code>content:{type}:create / edit / publish / delete</code></td><td>对自己的内容</td><td>「新建」按钮、编辑页能否打开、发布按钮 vs「提交审核」、删除</td></tr>
+  <tr><td><code>content:{type}:edit_others / delete_others</code></td><td>对他人的内容</td><td>列表里别人那一行的编辑 / 删除</td></tr>
+  <tr><td><code>content:{type}:edit_published / read_private</code></td><td>已发布 / 私有内容</td><td>已发布文章能否再编辑；私有内容是否出现在列表</td></tr>
+  <tr><td><code>terms:{taxonomy}:manage / assign</code></td><td>管理术语 / 给内容打术语</td><td>术语页；编辑页侧栏能否新建术语还是只能选</td></tr>
+  <tr><td><code>media:upload</code>、<code>comments:moderate</code></td><td>上传、审核</td><td>媒体库上传区；评论页；评论的待审核计数角标</td></tr>
+  <tr><td><code>users:list / create / edit / delete / promote</code></td><td>用户管理</td><td>用户菜单与各操作；<code>promote</code> 决定能否改角色</td></tr>
+  <tr><td><code>site:settings / themes / plugins / diagnostics</code></td><td>站点管理</td><td>设置、外观、插件、工具（任务 / 诊断）四组菜单的可见性</td></tr>
+  <tr><td><code>html:unfiltered</code></td><td>可提交不经清洗的 HTML</td><td>富文本 / 区域 / 全局样式保存时是否提示「会被清洗」</td></tr>
+</table></div>
+<p>管理员与系统身份全有。能力每次从库里读，角色变更立刻生效。当前用户信息走 <code>GET /api/v1/me</code>（显示名、slug、简介、头像、角色、锁定状态、自定义字段）；<strong>没有</strong>「当前用户的能力列表」端点（见九）。</p>
+
+<h2>四、信息架构与页面清单</h2>
+<p>建议的一级菜单与每页对应的后端能力。「API」列是现成的 <code>/api/v1</code> 端点（完整表见附录 A），标 <span class="tag change">缺</span> 的是界面需要但后端还没有的（九里汇总）。</p>
+
+<h3>仪表盘</h3>
+<p>阶段 6 可以很薄：站点级通知（见六）+ 诊断摘要 + 最近内容 / 待审评论。数据来自 <code>/admin/diagnostics</code>、<code>/content/{type}?status=…</code>、<code>/comments?status=pending</code>。<span class="tag change">缺</span> 站点健康检查项注册表（20）。</p>
+
+<h3>内容（每个内容类型一组页面）</h3>
+<ul>
+  <li><strong>内容类型是注册出来的</strong>：内置「文章」「页面」（Posts 模块）、「媒体」是内容类型 <code>media</code>；插件注册的类型（如示例 Events 的「活动」）启用后自动出现。类型声明里有：标签、支持的特性（标题 / 正文 / 摘要 / 特色图 / 作者……）、字段定义、挂接的分类法、是否公开 / 有归档 / 进首页、能力共享。<span class="tag change">缺</span> 列出内容类型与字段定义的 API——这是列表页与编辑页「自动生成」的前提，阶段 6 第一周必须补。</li>
+  <li><strong>列表</strong>：<code>GET /content/{type}</code>，筛选 <code>status</code>（draft / pending / scheduled / published / private / trashed）、<code>search</code>、<code>slug</code>、<code>author</code>、<code>parent</code>、<code>term.{分类法}</code>、<code>field.{字段}=op:val</code>（可索引字段），排序四种（发布时间升降、更新时间降、标题升），分页 <code>page / pageSize</code>（内容上限 200），总数在响应头 <code>X-Total-Count / X-Total-Pages / Link</code>。非公开内容要相应能力（只有 <code>edit</code> 看自己的，<code>edit_others</code> 看全部）。<span class="tag change">缺</span> 各状态计数、批量操作端点、保存的视图。</li>
+  <li><strong>编辑</strong>：<code>GET / PUT /content/{type}/{id}</code>（带 ETag；<code>PUT</code> 用 <code>If-Match</code> 或 <code>version</code> 做乐观并发，冲突 412「版本已变化」），<code>POST</code> 新建（发布要 <code>publish</code>），<code>DELETE</code>。响应字段：<code>id、uid、type、title、slug、status、excerpt、body（区块树）、fields、terms、termDetails、author、authorId、featuredMedia、featuredMediaId、parentId、sortOrder、template、locale、url、publishedAt、createdAt、updatedAt、version</code>。校验失败 422 带 <code>errors</code> 列表；保存钩子否决（插件校验，如活动的结束时间早于开始）同样是 422。</li>
+  <li><strong>修订</strong>：<code>GET …/{id}/revisions?autosaves=true</code>（种类 revision / autosave，标题 / 摘要 / 正文 / 字段 / 作者 / 时间），<code>POST …/revisions/{rid}/restore</code>。自动保存在存储层有（每人每篇一条），<span class="tag change">缺</span> 写自动保存的 API。</li>
+  <li><strong>评论</strong>：<code>GET /comments?contentId&amp;status&amp;parent</code>、<code>GET /content/{type}/{id}/comments</code>（已通过的、嵌套回复）、<code>PATCH /comments/{id}/status</code>（pending / approved / spam / trashed）、<code>DELETE</code>。初始状态：有 <code>comments:moderate</code> 的直接通过，否则待审。</li>
+  <li><strong>术语</strong>：按分类法 <code>GET /terms/{taxonomy}?search&amp;parent&amp;topLevel&amp;hideEmpty&amp;order=count</code>，增删改；分层分类法（分类）与平铺（标签）两种交互；<code>count</code> 是直接挂着的已发布内容数（不含后代）。</li>
+  <li><strong>菜单</strong>：<code>GET / POST / PUT / DELETE /menus</code>，菜单项树（<code>kind</code>：内容 / 术语 / 自定义链接，<code>targetId / url / label / fields</code>，<code>sortOrder</code>），位置（<code>locations</code>，由主题 <code>theme.json</code> 声明，位置是全局的、换主题自动沿用）；<code>GET /menus/location/{location}</code>。<span class="tag change">缺</span> 列出当前主题菜单位置的 API。菜单项按 ID 对照更新，拖拽排序后整体 <code>PUT</code>。</li>
+  <li><strong>媒体库</strong>：<code>POST /media</code>（multipart：file、title、alt、caption）、<code>GET /media?search&amp;mime&amp;author</code>（<code>mime</code> 可给前缀如 <code>image/</code>）、<code>PATCH</code> 元数据、<code>DELETE</code>。响应有 <code>url、mimeType、size、width、height</code>。<strong>派生尺寸（缩略图）还没做</strong>：网格里显示原图，要在设计上考虑大图的加载策略；分片上传没做。媒体选择器要同时服务「特色图」「字段类型 media」「区块里的图片」三处。</li>
+</ul>
+
+<h3>用户</h3>
+<ul>
+  <li>列表 / 新建 / 编辑 / 删除：<code>/users</code>（<code>DELETE ?reassignTo=</code> 必须指定内容接收者）；字段：登录名、邮箱、显示名、slug、简介、头像（媒体 ID）、角色（多选）、锁定状态、自定义字段。登录名允许中文。</li>
+  <li>我的账户：<code>GET / PUT /me</code>、<code>POST /me/password</code>（要旧密码）、个人访问令牌 <code>GET / POST / DELETE /me/tokens</code>（<strong>令牌明文只在创建响应里出现一次</strong>——界面要有「复制并确认已保存」的一步；可设能力范围、过期时间；令牌登录不能再造令牌）。</li>
+  <li><span class="tag change">缺</span> 角色与能力：没有列出能力清单（含说明、默认授予、来自哪个插件）和增删角色、改角色能力的 API；设计上这是「角色」页，阶段 6 要补端点。</li>
+</ul>
+
+<h3>外观</h3>
+<ul>
+  <li><strong>主题列表</strong>：<code>GET /admin/themes</code>（id、名称、版本、描述、父主题、是否当前、是否带程序集）。<span class="tag change">缺</span> 截图：主题目录约定有 <code>screenshot.webp</code>，但 API 没给 URL。</li>
+  <li><strong>预览与切换</strong>：<code>POST /admin/themes/{id}/preview</code> 签发 1 小时的签名 cookie，此后<strong>该管理员自己</strong>的前台请求用候选主题渲染（新标签打开前台即预览），<code>DELETE /admin/themes/preview</code> 结束；<code>POST /{id}/activate</code> 切换（带程序集的主题会重建 Shell，几百毫秒到数秒，要有进行中与结果反馈；菜单位置自动沿用）。</li>
+  <li><strong>主题设置</strong>（按主题存，换主题再换回来不丢）：<code>GET /{id}/options</code> 给出清单里声明的选项（类型 boolean / text / number / select，设计文档还列了 color / media / menu / content 等类型，<strong>当前实现只有前四种</strong>）、已存值与叠加默认后的有效值，<code>PUT</code> 按声明校验（422）；<code>GET /{id}/variations</code> 风格变体（含父主题的，标出当前）；<code>GET / PUT / DELETE /{id}/settings</code> 整套设置（变体 + 选项值 + 用户全局样式）。这是一个「自动生成表单」的典型页面：控件由类型决定。</li>
+  <li><strong>模板覆盖</strong>：<code>GET /{id}/templates</code> 列出被在线改过的模板，<code>GET / PUT / DELETE /{id}/templates/{path}</code>；保存前校验 Liquid，错误 422、警告随响应返回；改动立即生效；删除 = 还原到主题文件。需要一个带语法高亮的代码编辑区、错误定位、与「原始文件」的对照 / 还原。</li>
+  <li><strong>区域</strong>：<code>GET / PUT / DELETE /{id}/regions/{region}</code>——区域里放的是<strong>区块树</strong>，完整编辑要等阶段 7 的区块编辑器；阶段 6 可以只做「查看与清空」或极简编辑。</li>
+</ul>
+
+<h3>插件</h3>
+<ul>
+  <li><strong>列表</strong> <code>GET /admin/plugins</code>：每项 <code>id、name、version、description、origin</code>（built-in / installed / development）、<code>enabled</code>（已安装的包可能同时装着多个版本，<strong>只有站点描述里的那个版本算启用</strong>，所以同一插件会有多行）、<code>dependents</code>（依赖它的已启用插件）、<code>suspended / suspendedReason</code>（被熔断）、<code>autoUpdate</code>、<code>updateAvailable</code>（最新版本号）；另有目录发现问题列表（坏清单等）。内置模块（origin built-in）看得到、能启停、不能卸载、不会被熔断。</li>
+  <li><strong>安装</strong>：从源搜索 <code>GET /search?q&amp;take</code>（可配置多个 NuGet 源）→ <code>POST /install-from-source</code>（id、version、source、sha256、force、enable、audit）；或上传 <code>POST /install</code>（multipart）。结果里有<strong>审计发现</strong>列表（severity error / warning，code，message：宿主版本、依赖、冲突、SDK 版本、共享程序集副本、漏洞库、签名、哈希），错误默认阻止安装（422 带发现），<code>force</code> 可越过——<strong>签名与哈希的错误不能越过</strong>。<code>GET /installed</code> 是包的元数据（来源、哈希、签名者、安装时间）。</li>
+  <li><strong>启停</strong>：<code>POST /{id}/enable | disable</code>，同步重建 Shell 并返回新描述；停用被依赖的插件 → 409，<code>extensions.dependents</code> 列出依赖者，<code>?withDependents=true</code> 一并停用——界面上先展示「将一并停用：…」再确认。构建失败时站点不变，响应带失败的步骤与插件。</li>
+  <li><strong>更新与回滚</strong>：<code>GET /updates</code>（可用更新 + 观察期内的更新）、<code>POST /updates/check</code>、<code>POST /{id}/update</code>（装新包 → 切换 → 重建；观察期默认 10 分钟，期内出错自动回滚）、<code>POST /{id}/rollback</code>（回到上一版本，旧包默认保留）、<code>PUT /{id}/auto-update</code>。</li>
+  <li><strong>熔断</strong>：反复出错的插件会被自动停用并标记，<code>POST /{id}/resume</code> 恢复，<code>POST /{id}/suspend</code> 手动停用并标记。这是站点级通知的一个来源。</li>
+  <li><strong>卸载</strong> <code>DELETE /{id}/package?version&amp;deleteData</code>：必须先停用；<code>deleteData</code> 连文档存储、设置、激活状态一起删（插件自己的表由它的卸载回调删）——需要明确的二次确认与「将删除数据」的说明。</li>
+  <li><strong>不可变部署</strong>（<code>Plugins:AllowRuntimeInstall=false</code>）：安装、卸载、更新、自动更新全部 403，只能启停与回滚到已预置的版本。界面要能识别这个模式（诊断 <code>options.allowRuntimeInstall</code>）并隐藏 / 禁用相关控件、显示说明横幅。</li>
+  <li>清单里可展示的信息：作者、许可证、主页、<code>requires</code>（宿主版本）、依赖 / 可选依赖 / 冲突、导出的契约、替换的核心服务、<strong>权限声明 <code>permissions</code></strong>（安装前展示给管理员）、分类。</li>
+</ul>
+
+<h3>设置</h3>
+<ul>
+  <li>站点：<code>GET / PUT /settings/site</code>——名称、描述、URL（主域名）、语言、时区；<code>isInstalled</code>。</li>
+  <li>主题设置见「外观」。</li>
+  <li><span class="tag change">缺</span> 声明式设置页（<a href="../design/19-admin-api.html">19</a> 的 <code>[SiteSettings]</code>：属性类型决定控件、DataAnnotations 决定校验、Display 决定分组）与通用 <code>/settings/{key}</code>：现在只有 <code>site</code>。内置模块（SEO、Feeds）的设置在存储层是 JSON 行，没有 API。</li>
+</ul>
+
+<h3>工具</h3>
+<ul>
+  <li><strong>任务队列</strong>（能力 <code>site:diagnostics</code>）：<code>GET /admin/jobs?status&amp;type&amp;page</code>（pending / running / succeeded / failed；字段：插件、类型、负载、唯一键、计划时间、尝试次数、租约、最后错误、完成时间）、<code>POST /admin/jobs</code> 入队、<code>POST /{id}/retry</code>、<code>DELETE</code>、<code>POST /run</code> 手动跑一轮。</li>
+  <li><strong>诊断</strong> <code>GET /admin/diagnostics</code>（整页）或 <code>/shell | /hooks | /registries | /loader | /plugins</code>：
+    <ul>
+      <li>shell：描述版本、构建时间、<strong>是否安全模式及原因</strong>（失败的步骤、插件、消息）、构建各步耗时（毫秒）、总耗时、插件顺序（<code>id@version</code>）、服务替换、告警、这次执行的插件迁移、未回收的旧 Shell 数；</li>
+      <li>hooks：每个处理器的钩子、插件、ID、种类、优先级、前后约束、被谁移除、调用次数、错误数、总 / 平均耗时（统计默认开）；</li>
+      <li>registries：每个注册表来自哪个插件；loader：已加载 / 未回收的程序集上下文与泄漏数（泄漏 → 「建议重启以释放内存」）；</li>
+      <li>plugins：故障中的、被熔断的（原因、时间）、熔断次数、可用更新、观察期、已安装包、目录问题；options：不可变模式、自动暂停、检查间隔、包同步。</li>
+    </ul>
+  </li>
+  <li><span class="tag change">缺</span> 审计日志（谁、何时、对什么、做了什么）与站点健康检查项——设计上都在「工具」下，后端未做。</li>
+</ul>
+
+<h2>五、几类核心页面的要点</h2>
+
+<h3>通用数据视图（所有列表共用）</h3>
+<ul>
+  <li>一套组件服务所有资源：内容（每类型）、术语、用户、媒体、评论、菜单、任务、插件包。筛选项来自类型声明（状态、作者、分类法、可索引字段）加插件声明的筛选；列来自字段加插件声明的计算列；排序只能用后端支持的键。</li>
+  <li>行内操作按<strong>对象级能力</strong>显隐；批量操作先用前端循环调用（后端没有批量端点），要设计进度与部分失败的呈现。</li>
+  <li>表格 / 网格切换（媒体默认网格）；空状态；分页用响应头的总数；搜索结果高亮可选。</li>
+  <li>性能目标 1 万条 p95 &lt; 200 ms：列表不要一次拉全量，筛选项的计数（如各状态数量）后端暂时没有，不要设计成必须有计数才能用。</li>
+</ul>
+
+<h3>编辑页</h3>
+<ul>
+  <li>三栏：标题 + 正文；<strong>字段面板</strong>（自动生成）；<strong>侧栏</strong>（状态与发布：draft / pending / scheduled（定时发布由任务队列执行）/ published / private、slug、作者、分类法（层级用树选择，平铺用标签输入，有 <code>assign</code> 没 <code>manage</code> 的只能选不能建）、特色图、模板、父级与排序（有层级的类型）、修订）。</li>
+  <li><strong>正文是区块树</strong>（<a href="../design/18-blocks-editor.html">18</a>），核心区块 12 个：paragraph、heading、list / list-item、quote、code、html、image、separator、group、columns / column；<code>GET /blocks</code> 给区块定义（属性 schema 用来生成控件），<code>POST /blocks/render</code> 服务端预览。阶段 6 的过渡方案要在设计里定：最小区块编辑（只有段落 / 标题 / 图片 / 列表，顺序调整）还是 Markdown 输入再转区块；两者都要能原样保留编辑器不认识的区块（插件区块）。</li>
+  <li><strong>字段类型 → 控件</strong>（14 种，附录 C）；字段声明带必填、默认值、说明、设置（长度、范围、选项、媒体类型、关联目标等）。<a href="../design/19-admin-api.html">19</a> 设计里的字段分组、条件显示、自定义面板组件，后端注册表还没有这些声明（见九），设计时预留。</li>
+  <li><strong>并发与反馈</strong>：保存带版本号，412 时展示「别人改过」并给「覆盖 / 查看对方改动 / 放弃」；422 的 <code>errors</code> 要定位到字段；保存钩子否决（插件的业务校验）是顶部提示；离开未保存页面要确认；自动保存（后端 API 待补）与「上次保存于」。</li>
+  <li>富文本在没有 <code>html:unfiltered</code> 时保存会被清洗（块级白名单），要提示。</li>
+</ul>
+
+<h3>插件页的操作流</h3>
+<ul>
+  <li>启停 / 安装并启用 / 更新 / 回滚 / 恢复 / 切换主题（带程序集）都会<strong>重建 Shell</strong>：同步等待（通常几百毫秒，带很多插件时数秒），要有进行中状态；成功后整个后台的菜单、注册表都可能变（新内容类型出现）→ 刷新外壳；失败时站点不变，展示「步骤 + 插件 + 原因」。</li>
+  <li>安装结果的审计发现是一张表（级别、代码、消息），错误可勾选「强制」重试，但签名 / 哈希错误没有强制。</li>
+  <li>熔断是异步发生的（后台任务），界面通过通知区 / 列表的 <code>suspended</code> 得知；观察期内的更新标出来（出问题会自动回滚）。</li>
+</ul>
+
+<h2>六、全局反馈与状态模型</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>情形</th><th>后端表现</th><th>界面要求</th></tr>
+  <tr><td>校验失败 / 业务否决</td><td>422 Problem Details，<code>errors</code> 列表或 <code>findings</code>（插件安装）</td><td>字段级定位 + 顶部汇总</td></tr>
+  <tr><td>并发冲突</td><td>412「版本已变化」（内容、术语、用户、菜单、评论都带 <code>version</code>）</td><td>冲突对话框，不要静默覆盖</td></tr>
+  <tr><td>依赖 / 状态冲突</td><td>409（停用被依赖的插件、删启用中的包、已是该版本、内置模块不能熔断）</td><td>说明 + 可选的「一并处理」</td></tr>
+  <tr><td>不可变部署</td><td>403，title「不可变部署模式」</td><td>相关控件禁用 + 横幅</td></tr>
+  <tr><td>未登录 / 无能力</td><td>401 / 403（不跳转）</td><td>后台自己处理跳转登录与「无权限」页</td></tr>
+  <tr><td>Shell 未就绪</td><td>503</td><td>启动中页面 + 自动重试</td></tr>
+  <tr><td>站点级通知（<a href="../design/19-admin-api.html">19</a> 外壳的通知区）</td><td>诊断：安全模式及原因、被熔断的插件、未回收上下文（建议重启）、可用更新、目录里的坏插件、不可变模式；评论：待审数</td><td>持久横幅 vs 可关闭的提示要分级；角标挂在菜单项上</td></tr>
+  <tr><td>操作成功</td><td>200 / 201 / 204</td><td>轻量提示；重建 Shell 的操作提示「已生效」</td></tr>
+</table></div>
+<p>Problem Details 的 <code>title</code> 是短句（「冲突」「不存在」「版本已变化」），<code>detail</code> 是面向人的中文说明，<code>extensions</code> 里有结构化数据（<code>dependents</code>、<code>errors</code>、<code>findings</code>）。</p>
+
+<h2>七、插件扩展点对界面的要求（要预留的槽位）</h2>
+<ul>
+  <li><strong>菜单注册表</strong>：插件加一级 / 二级菜单项，按能力过滤，可带角标；后端注册表<span class="tag change">缺</span>。</li>
+  <li><strong>列表声明</strong>：加列（含注入服务的计算列）、筛选、批量操作、默认排序；<strong>编辑页声明</strong>：字段分组 / 标签页、条件显示、自定义面板组件；<strong>设置页声明</strong>：<code>[SiteSettings]</code> 记录类型自动成页——三者的后端注册表都<span class="tag change">缺</span>，但界面设计要按它们存在来留位置。</li>
+  <li><strong>JS 应用页</strong>：外壳 + <code>&lt;div data-np-mount="…"&gt;</code>，脚本来自插件的 <code>wwwroot</code>（已有静态路由 <code>/_plugins/{id}/{version}/…</code> 与 import map）。</li>
+  <li><strong>命令面板</strong>（Ctrl+K）：核心命令 + 插件命令；注册表<span class="tag change">缺</span>。</li>
+  <li>插件自己的 API 在 <code>/api/{pluginId}/{version}/…</code>，插件页面直接调用。</li>
+  <li>视觉一致：组件库与令牌要能暴露给插件的 Razor 组件；JS 应用页至少拿到令牌（CSS 自定义属性）。</li>
+</ul>
+
+<h2>八、设计方案要交付什么</h2>
+<ol>
+  <li><strong>组件库选型（关闭 D3）与后台设计令牌</strong>：颜色、字号、间距、圆角、阴影、密度；浅色为主，深色可选；与前台令牌分离。</li>
+  <li><strong>信息架构与导航</strong>：一级菜单、二级结构、面包屑、命令面板范围、通知区分级、能力过滤后的空菜单处理。</li>
+  <li><strong>关键页面线框</strong>：通用列表（含筛选 / 批量 / 空状态）、内容编辑（含字段面板与侧栏、冲突 / 校验态）、媒体库与选择器、评论审核、用户与角色、主题（列表 / 预览 / 设置表单 / 模板覆盖编辑）、插件（列表 / 安装流 / 依赖与审计 / 更新回滚）、诊断、任务队列、登录与无权限页、安装向导（<a href="../design/20-crosscutting.html">20</a>：选数据库、建管理员、选语言时区）。</li>
+  <li><strong>交互规范</strong>：长操作（Shell 重建）、断线重连、离开确认、删除确认的分级（删包 + 删数据是最高级）、键盘与焦点、响应式（后台在手机上至少能审核评论、看通知、启停插件）。</li>
+  <li><strong>原型 S5</strong>：用选定的组件库做一个列表页 + 一个编辑页，验证令牌表达力、增强导航与交互式组件的组合、无障碍基线；<strong>原型 S4</strong>（编辑器内核，关闭 D2）可并行，但不阻塞阶段 6。</li>
+  <li><strong>后端缺口的确认</strong>：九里的清单哪些阶段 6 必须补、哪些可以后置（例如先不做保存的视图）。</li>
+</ol>
+
+<h2>九、后端缺口清单（界面需要、现在没有）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>缺口</th><th>界面上要它干什么</th><th>建议</th></tr>
+  <tr><td>内容类型 / 字段 / 分类法注册表的 API</td><td>生成内容菜单、列表筛选、编辑表单</td><td>阶段 6 第 1 周必补：<code>GET /api/v1/types</code>（声明、字段、分类法、能力）</td></tr>
+  <tr><td>菜单位置列表、区块类型已有</td><td>菜单页的位置选择</td><td>随上一条一起给</td></tr>
+  <tr><td>能力清单与角色增删改</td><td>角色页；按能力显隐菜单（需要「当前用户有哪些能力」）</td><td>新端点 <code>/admin/roles</code>、<code>/admin/capabilities</code>、<code>GET /me</code> 加 <code>capabilities</code></td></tr>
+  <tr><td>后台菜单注册表、命令面板注册表、列表 / 编辑页 / 设置页的声明注册表</td><td>七里的扩展槽位</td><td>阶段 6 的核心工作，与外壳同周</td></tr>
+  <tr><td>声明式设置页与通用 <code>/settings/{key}</code></td><td>内置模块与插件的设置页</td><td>与设置页同周</td></tr>
+  <tr><td>自动保存 API</td><td>编辑页</td><td>存储层已有，加端点即可</td></tr>
+  <tr><td>批量操作、状态计数、保存的视图</td><td>通用数据视图</td><td>可后置；保存的视图可先放浏览器</td></tr>
+  <tr><td>主题截图 URL</td><td>主题卡片</td><td>静态路由已能出主题文件，响应加字段即可</td></tr>
+  <tr><td>媒体派生尺寸、分片上传</td><td>媒体库网格、大文件</td><td>部署形态定了再做（NetVips）</td></tr>
+  <tr><td>审计日志、站点健康</td><td>工具页、仪表盘</td><td>审计可以从 Action 钩子消费起步</td></tr>
+  <tr><td>后台搜索（含草稿）</td><td>命令面板 / 全局搜索</td><td>现有 <code>/search</code> 只搜已发布内容</td></tr>
+  <tr><td><code>fields</code> 裁剪、速率限制、注册 / 找回密码</td><td>性能、账户流程</td><td>后置</td></tr>
+</table></div>
+
+<h2>附录 A · REST API 端点总表（/api/v1，94 个操作）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>组</th><th>端点</th></tr>
+  <tr><td>账户</td><td><code>GET account/csrf</code>、<code>POST account/login | logout</code>；页面 <code>/account/login | logout | denied</code>（主题渲染）</td></tr>
+  <tr><td>当前用户</td><td><code>GET / PUT me</code>、<code>POST me/password</code>、<code>GET / POST me/tokens</code>、<code>DELETE me/tokens/{id}</code></td></tr>
+  <tr><td>内容</td><td><code>GET / POST content/{type}</code>、<code>GET / PUT / DELETE content/{type}/{id}</code>、<code>GET …/{id}/comments</code>、<code>GET …/{id}/revisions</code>、<code>POST …/{id}/revisions/{rid}/restore</code></td></tr>
+  <tr><td>术语</td><td><code>GET / POST terms/{taxonomy}</code>、<code>GET / PUT / DELETE terms/{taxonomy}/{id}</code></td></tr>
+  <tr><td>媒体</td><td><code>GET / POST media</code>、<code>GET / PATCH / DELETE media/{id}</code></td></tr>
+  <tr><td>评论</td><td><code>GET / POST comments</code>、<code>POST comments/form</code>（前台表单）、<code>GET / DELETE comments/{id}</code>、<code>PATCH comments/{id}/status</code></td></tr>
+  <tr><td>菜单</td><td><code>GET / POST menus</code>、<code>GET / PUT / DELETE menus/{id}</code>、<code>GET menus/location/{location}</code></td></tr>
+  <tr><td>用户</td><td><code>GET / POST users</code>、<code>GET / PUT / DELETE users/{id}</code></td></tr>
+  <tr><td>设置 / 区块 / 搜索</td><td><code>GET / PUT settings/site</code>；<code>GET blocks</code>、<code>POST blocks/render</code>；<code>GET search?q</code></td></tr>
+  <tr><td>管理 · 插件</td><td><code>GET admin/plugins</code>、<code>GET …/installed | search | updates</code>、<code>POST …/install | install-from-source | updates/check</code>、<code>POST …/{id}/enable | disable | update | rollback | resume | suspend</code>、<code>PUT …/{id}/auto-update</code>、<code>DELETE …/{id}/package</code></td></tr>
+  <tr><td>管理 · 主题</td><td><code>GET admin/themes</code>、<code>POST …/{id}/activate | preview</code>、<code>DELETE …/preview</code>、<code>GET / PUT …/{id}/options</code>、<code>GET …/{id}/variations</code>、<code>GET / PUT / DELETE …/{id}/settings</code>、<code>GET …/{id}/templates</code>、<code>GET / PUT / DELETE …/{id}/templates/{path}</code>、<code>GET …/{id}/regions</code>、<code>GET / PUT / DELETE …/{id}/regions/{region}</code></td></tr>
+  <tr><td>管理 · 任务</td><td><code>GET / POST admin/jobs</code>、<code>POST admin/jobs/run</code>、<code>GET / DELETE admin/jobs/{id}</code>、<code>POST admin/jobs/{id}/retry</code></td></tr>
+  <tr><td>管理 · 诊断</td><td><code>GET admin/diagnostics</code>、<code>…/shell | hooks | registries | loader | plugins</code></td></tr>
+  <tr><td>文档</td><td><code>GET /api/openapi/v1.json</code>（每个 Shell 一份，含当前内容类型的 schema）、Scalar 页 <code>/api/docs</code></td></tr>
+</table></div>
+<p>约定：JSON（源生成序列化，中文可能以 <code>\uXXXX</code> 形式出现，前端正常解析即可）；分页 <code>page / pageSize</code> + 响应头 <code>X-Total-Count / X-Total-Pages / Link</code>；<code>include</code> 内嵌关联（作者、术语、特色图）；ETag 与条件请求；cookie 登录的写请求必须带 <code>X-CSRF-Token</code>。</p>
+
+<h2>附录 B · 字段类型与建议控件</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>字段类型</th><th>控件</th><th>声明里会带的设置</th></tr>
+  <tr><td><code>text</code> / <code>textarea</code></td><td>单行 / 多行文本</td><td>最大长度、占位</td></tr>
+  <tr><td><code>richtext</code></td><td>受限 HTML 编辑器（块级白名单；阶段 7 前用简化富文本）</td><td>白名单由能力决定</td></tr>
+  <tr><td><code>integer</code> / <code>decimal</code></td><td>数字输入 / 步进</td><td>最小、最大</td></tr>
+  <tr><td><code>boolean</code></td><td>开关</td><td>默认值</td></tr>
+  <tr><td><code>datetime</code> / <code>date</code></td><td>日期时间 / 日期选择器（站点时区）</td><td>—</td></tr>
+  <tr><td><code>select</code></td><td>下拉 / 单选 / 多选</td><td>选项列表、是否多选</td></tr>
+  <tr><td><code>media</code></td><td>媒体选择器（打开媒体库）</td><td>允许的 MIME 前缀</td></tr>
+  <tr><td><code>relation</code></td><td>内容选择器（搜索某类型的内容）</td><td>目标内容类型、是否多选</td></tr>
+  <tr><td><code>email</code> / <code>url</code></td><td>带格式校验的文本</td><td>—</td></tr>
+  <tr><td><code>color</code></td><td>颜色选择器</td><td>—</td></tr>
+</table></div>
+<p>通用属性：标签、必填、可索引（可索引的字段才能出现在列表筛选里）、默认值、说明文字。主题选项的类型（boolean / text / number / select）与设置页共用同一套控件。</p>
+
+<h2>附录 C · 状态与枚举</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>对象</th><th>取值</th></tr>
+  <tr><td>内容状态</td><td>draft 草稿、pending 待审、scheduled 定时、published 已发布、private 私有、trashed 回收站</td></tr>
+  <tr><td>评论状态</td><td>pending、approved、spam、trashed</td></tr>
+  <tr><td>任务状态</td><td>pending、running、succeeded、failed</td></tr>
+  <tr><td>修订种类</td><td>revision、autosave</td></tr>
+  <tr><td>插件来源</td><td>built-in 内置模块、installed 已安装的包、development 开发目录</td></tr>
+  <tr><td>审计发现级别</td><td>error（默认阻止）、warning</td></tr>
+  <tr><td>Shell 构建步骤</td><td>Resolve、Load、ConfigureServices、Configure、Theme、Freeze、Migrate、Ready（失败响应与诊断里会出现）</td></tr>
+  <tr><td>核心区块</td><td>core/paragraph、heading、list、list-item、quote、code、html、image、separator、group、columns、column</td></tr>
+</table></div>
+
+<h2>附录 D · 现成可参考的东西</h2>
+<ul>
+  <li>命令行 <code>netpress</code> 已覆盖后台的全部操作（<code>install / migrate / content / term / comment / menu / media / job / token / plugin / theme / user / diagnostics</code>），每个子命令的参数就是对应页面的最小字段集；<code>plugin --help</code> 等可直接查。</li>
+  <li><code>src/NetPress.Admin</code> 目前只有一个占位外壳（<code>AdminShell.razor</code>：顶栏 + 内容区）与空的 <code>admin.js / editor.js</code>，没有任何页面——设计不受既有实现束缚。</li>
+  <li>前台默认主题 Aurora 的令牌与无障碍做法（<code>themes/aurora</code>、<a href="../design/16-themes.html">16</a>）可作为「NetPress 气质」的参照，但后台不沿用它的令牌。</li>
+  <li>阶段 0 原型的做法与结论在 <a href="31-decisions.html">31</a>、原型代码在仓库外的 <code>NetPress-prototypes/</code>；S4 / S5 照同样方式做，结论记回 31 与 32。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

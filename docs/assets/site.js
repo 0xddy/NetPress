@@ -34,6 +34,8 @@
       { href: "plan/30-roadmap.html", num: "30", title: "分步路线图" },
       { href: "plan/31-decisions.html", num: "31", title: "决策记录与待定项" },
       { href: "plan/32-progress.html", num: "32", title: "实施日志" },
+      { href: "plan/33-collaboration.html", num: "33", title: "协作范式：主管与执行者" },
+      { href: "plan/34-admin-ui-brief.html", num: "34", title: "后台界面设计：需求与注意事项" },
     ]},
   ];
 
