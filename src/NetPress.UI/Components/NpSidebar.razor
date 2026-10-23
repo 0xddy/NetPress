@@ -1,0 +1,70 @@
+@* 侧栏（规范 C9）：WordPress 式分组菜单。当前项石墨底、它的子菜单竖向展开；其余一级项的子菜单由 npui.js 做悬浮弹出（data-np-flyout），无 JS 时点父级进第一个子项。
+   < 1024 收成图标栏、< 782 变抽屉（容器查询，见规范第 14 节）。渲染方式：增强。 *@
+<nav class="np-side" aria-label="@Label" data-np-sidebar>
+  <div class="np-side__list">
+    @foreach (var section in Sections)
+    {
+      if (section.Label is not null)
+      {
+        <div class="np-side__group">@section.Label</div>
+      }
+      foreach (var item in section.Items)
+      {
+        var kids = item.Children ?? [];
+        var leaf = kids.Count == 0;
+        <a class="@NpClasses.Join("np-nav", item.IsCurrent ? "is-current" : null)" href="@item.Url" aria-current="@(item.IsCurrent && leaf ? "page" : null)" data-np-nav="@item.Id" data-np-flyout="@(leaf || item.IsCurrent ? null : item.Id)">
+          <NpIcon Name="@(item.Icon ?? "missing")" Size="18" />
+          <span class="np-nav__label">@item.Label</span>
+          @if (item.Hint is not null)
+          {
+            <span class="np-origin">@item.Hint</span>
+          }
+          @if (item.Badge is > 0)
+          {
+            <span class="@NpClasses.Join("np-nav__badge", item.BadgeAlert ? "np-nav__badge--alert" : null)">@item.Badge</span>
+          }
+        </a>
+        if (!leaf)
+        {
+          <div class="np-nav-sub" id="@("np-nav-sub-" + item.Id)" hidden="@(!item.IsCurrent)" data-np-flyout-for="@(item.IsCurrent ? null : item.Id)" aria-label="@item.Label">
+            @foreach (var child in kids)
+            {
+              <a class="@NpClasses.Join("np-nav-sub__item", child.IsCurrent ? "is-current" : null)" href="@child.Url" aria-current="@(child.IsCurrent ? "page" : null)" data-np-nav="@child.Id">
+                <span class="np-nav__label">@child.Label</span>
+                @if (child.Hint is not null)
+                {
+                  <span class="np-origin">@child.Hint</span>
+                }
+                @if (child.Badge is > 0)
+                {
+                  <span class="@NpClasses.Join("np-nav__badge", child.BadgeAlert ? "np-nav__badge--alert" : null)">@child.Badge</span>
+                }
+              </a>
+            }
+          </div>
+        }
+      }
+    }
+  </div>
+  <div class="np-side__foot">
+    <span>@Footer</span>
+    <NpIconButton Icon="panel" Label="@Text["collapseMenu"]" Size="NpSize.Sm" data-np-sidebar-toggle />
+  </div>
+</nav>
+
+@code {
+    /// <summary>各段（已按能力过滤、排好序）。</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<NpMenuSection> Sections { get; set; } = [];
+
+    /// <summary>导航的无障碍名字。</summary>
+    [Parameter]
+    public string Label { get; set; } = "主菜单";
+
+    /// <summary>底部的一行小字（版本号）。</summary>
+    [Parameter]
+    public string? Footer { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+}

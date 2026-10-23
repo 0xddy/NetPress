@@ -1,0 +1,38 @@
+@* 可折叠面板（规范 C8、C4，np-box）：编辑页右侧栏的「发布」「分类」这类面板。
+   渲染方式：增强 —— 原生 <details> / <summary>，无 JS 时照样能开合（只是开合状态不记住）；
+   npui.js 按 data-np-collapse 把每个面板的开合记进用户偏好。
+   主区里的分组用卡片（NpCard），不用折叠：藏起来的设置等于没人看见。 *@
+<details @attributes="AdditionalAttributes" class="@NpClasses.Join("np-box", NpClasses.Extra(AdditionalAttributes))" id="@Id" data-np-collapse="@Id" open="@Open">
+  <summary>@Title<span class="np-box__chev"><NpIcon Name="chevron-down" Size="16" /></span></summary>
+  <div class="np-box__body">@ChildContent</div>
+  @if (Footer is not null)
+  {
+    <div class="np-box__foot">@Footer</div>
+  }
+</details>
+
+@code {
+    /// <summary>标题（整行可点）。</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>默认展开。</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>元素 id；也是记住开合状态的键。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>面板内容（键值、复选列表、短字段）。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>底栏（左边危险文字按钮，右边主按钮）。</summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

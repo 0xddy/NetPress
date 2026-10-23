@@ -1,0 +1,74 @@
+@* 下拉菜单的一项：链接或按钮；可带图标、右侧提示文字、危险色。 *@
+@if (Href is not null)
+{
+  <a @attributes="AdditionalAttributes" class="@Class" role="menuitem" href="@Href" aria-disabled="@(Disabled ? "true" : null)">@Inner</a>
+}
+else
+{
+  <button @attributes="AdditionalAttributes" type="@Type" class="@Class" role="menuitem" disabled="@Disabled" @onclick="OnClick">@Inner</button>
+}
+
+@code {
+    /// <summary>链接地址；没有就是按钮。</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    /// <summary>图标名。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>右侧的提示文字（来源、快捷键）。</summary>
+    [Parameter]
+    public string? Hint { get; set; }
+
+    /// <summary>危险操作（红字）。</summary>
+    [Parameter]
+    public bool Danger { get; set; }
+
+    /// <summary>禁用。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>按钮类型（表单里的「退出」用 submit）。</summary>
+    [Parameter]
+    public string Type { get; set; } = "button";
+
+    /// <summary>点击（只在交互式渲染下有效）。</summary>
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>文字。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-dropdown__item", Danger ? "np-dropdown__item--danger" : null, NpClasses.Extra(AdditionalAttributes));
+
+    private RenderFragment Inner => builder =>
+    {
+        var seq = 0;
+        if (Icon is not null)
+        {
+            builder.OpenComponent<NpIcon>(seq++);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Name), Icon);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Size), 18);
+            builder.CloseComponent();
+        }
+        else
+        {
+            seq += 3;
+        }
+
+        builder.AddContent(seq++, ChildContent);
+        if (Hint is not null)
+        {
+            builder.OpenElement(seq++, "span");
+            builder.AddAttribute(seq++, "class", "np-dropdown__hint");
+            builder.AddContent(seq++, Hint);
+            builder.CloseElement();
+        }
+    };
+}

@@ -1,0 +1,50 @@
+@* 校验汇总（规范 C3「校验与否决」）：提交失败后列出全部问题，role="alert" 让读屏先读它，
+   tabindex="-1" 让提交后的焦点能落在它上面。没有错误时什么都不渲染。
+   每条可以是锚点（给了 {id} 就点了跳到字段）；插件保存钩子的整句否决没有字段名，就只列文字。
+   渲染方式：静态——服务器返回 422 后随页面一起渲染，不依赖 JS。 *@
+@if (Errors.Count > 0)
+{
+  <div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-errsum", NpClasses.Extra(AdditionalAttributes))" role="alert" tabindex="-1">
+    <span class="np-ico"><NpIcon Name="error" Size="18" /></span>
+    <div>
+      <strong>@(Title ?? Text.Get("errorSummary", Errors.Count))</strong>
+      <ul class="np-errsum__list">
+        @for (var i = 0; i < Errors.Count; i++)
+        {
+          var anchor = i < Anchors.Count ? Anchors[i] : null;
+          <li>
+            @if (anchor is not null)
+            {
+              <a href="#@anchor">@Errors[i]</a>
+            }
+            else
+            {
+              @Errors[i]
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+}
+
+@code {
+    /// <summary>错误整句，一条一行；空的不渲染。</summary>
+    [Parameter]
+    public IReadOnlyList<string> Errors { get; set; } = [];
+
+    /// <summary>每条对应的字段 id（按下标配对）：给了就渲染成锚点链接，点了跳到字段。</summary>
+    [Parameter]
+    public IReadOnlyList<string> Anchors { get; set; } = [];
+
+    /// <summary>标题；缺省是「有 N 处需要修改」。</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+}

@@ -1,0 +1,16 @@
+@* 规范图标（C4）：24 网格、描边 1.75、currentColor；装饰性，aria-hidden。样式在 npui.css 的 svg[data-icon] 规则里，不写行内样式（CSP）。 *@
+<svg @attributes="AdditionalAttributes" data-icon="@Name" width="@Size" height="@Size" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="@NpIcons.Get(Name)"></path></svg>
+
+@code {
+    /// <summary>图标名（规范图标集里的名字，如 <c>posts</c>）；没有这个图标时画「缺失」图标。</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = NpIcons.Missing;
+
+    /// <summary>边长（像素）：按钮里 18 / 16，统计 16，大空态 24。</summary>
+    [Parameter]
+    public int Size { get; set; } = 18;
+
+    /// <summary>透传到根元素：id、data-*、aria-* 与布局类。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

@@ -1,0 +1,52 @@
+@* 页头（规范 C5）：面包屑 / 返回链接 + 标题 + 右侧主操作 + 可选的一句说明（≤ 20 字，大多数页面不需要）。渲染方式：静态。 *@
+<div @attributes="AdditionalAttributes" class="np-page-head">
+  <div class="np-page-head__main">
+    @if (Crumbs is not null)
+    {
+      <nav class="np-crumbs" aria-label="位置">@Crumbs</nav>
+    }
+    else if (BackUrl is not null)
+    {
+      <a class="np-link-icon np-text-sm np-page-head__back" href="@BackUrl"><NpIcon Name="arrow-left" Size="16" />@BackLabel</a>
+    }
+    <h1 class="np-h1">@Title</h1>
+    @if (Description is not null)
+    {
+      <p class="np-page-head__desc">@Description</p>
+    }
+  </div>
+  @if (Actions is not null)
+  {
+    <div class="np-page-head__actions">@Actions</div>
+  }
+</div>
+
+@code {
+    /// <summary>标题。</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>一句说明；大多数页面不需要。</summary>
+    [Parameter]
+    public string? Description { get; set; }
+
+    /// <summary>面包屑：<c>&lt;a&gt;</c> 与 <c>&lt;span class="np-crumbs__sep" aria-hidden="true"&gt;/&lt;/span&gt;</c> 交替。</summary>
+    [Parameter]
+    public RenderFragment? Crumbs { get; set; }
+
+    /// <summary>返回链接（与面包屑二选一，编辑页用）。</summary>
+    [Parameter]
+    public string? BackUrl { get; set; }
+
+    /// <summary>返回链接的文字。</summary>
+    [Parameter]
+    public string? BackLabel { get; set; }
+
+    /// <summary>右侧主操作。</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

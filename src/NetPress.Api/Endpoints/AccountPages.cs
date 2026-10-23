@@ -54,6 +54,14 @@ public static class AccountPages
         var user = string.IsNullOrEmpty(userName) ? null : await users.CheckPasswordAsync(userName, form["password"].ToString(), cancellationToken);
         if (user is null)
         {
+            // 后台登录页（/admin/login）用同一个端点提交；失败回到它自己带着错误标记，而不是渲染前台模板
+            if (LocalUrl(form["failureUrl"].ToString()) is { } failureUrl)
+            {
+                var separator = failureUrl.Contains('?') ? '&' : '?';
+                http.Response.Redirect($"{failureUrl}{separator}error=1&userName={Uri.EscapeDataString(userName)}{(returnUrl is null ? "" : "&returnUrl=" + Uri.EscapeDataString(returnUrl))}");
+                return;
+            }
+
             await renderer.RenderPageAsync(http, "account-login", Data("登录名或密码不对，或账户已锁定", returnUrl, userName), StatusCodes.Status200OK, cancellationToken);
             return;
         }
@@ -76,7 +84,8 @@ public static class AccountPages
         }
 
         await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        http.Response.Redirect("/");
+        var form = http.Request.HasFormContentType ? await http.Request.ReadFormAsync(cancellationToken) : null;
+        http.Response.Redirect(LocalUrl(form?["returnUrl"].ToString()) ?? "/");
     }
 
     private static Task DeniedAsync(HttpContext http, IPageRenderer renderer, CancellationToken cancellationToken) =>

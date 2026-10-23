@@ -1,0 +1,34 @@
+@* 外壳（规范 C9）：顶栏 + （侧栏 + 主区）。连接状态条在顶栏之下横贯整页；浮层（对话框、抽屉）放在最外层。渲染方式：增强。 *@
+<div class="np-app" data-np-shell>
+  @Topbar
+  @ConnectionBar
+  <div class="np-body">
+    @Sidebar
+    <main class="np-main" id="np-main" tabindex="-1">
+      @ChildContent
+    </main>
+  </div>
+  @Overlays
+</div>
+
+@code {
+    /// <summary>顶栏。</summary>
+    [Parameter]
+    public RenderFragment? Topbar { get; set; }
+
+    /// <summary>连接状态条（断线重连、离线）。</summary>
+    [Parameter]
+    public RenderFragment? ConnectionBar { get; set; }
+
+    /// <summary>侧栏。</summary>
+    [Parameter]
+    public RenderFragment? Sidebar { get; set; }
+
+    /// <summary>主区内容（通知区 + 页头 + 页面）。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>浮层：对话框、抽屉、命令面板。</summary>
+    [Parameter]
+    public RenderFragment? Overlays { get; set; }
+}

@@ -1,0 +1,108 @@
+@* 开关（规范 C14，补充见 admin.css 13b）：原生 checkbox + role="switch"；带文字、带说明（np-switch__text / __help）、
+   切换中（input 上 aria-busy + 右侧 np-switch__busy 转圈）、失败回弹（下方 np-field-error role="alert"）。
+   只给点了立刻生效的设置；要点「保存」才生效的布尔项用 NpCheckbox。
+   渲染方式：静态——无 JS 时它就是一个普通复选框，随表单提交，不会出现「界面和实际状态不一致」。 *@
+<label class="@LabelClass">
+  <input @attributes="AdditionalAttributes" type="checkbox" role="switch" id="@FieldId" name="@Name" value="@SubmitValue" checked="@Value"
+         disabled="@(Disabled || ReadOnly)" aria-busy="@(Busy ? "true" : null)" aria-describedby="@DescribedBy"
+         @onchange="ChangeCallback" />
+  <span class="np-switch__track"></span>
+  @if (Help is not null)
+  {
+    <span class="np-switch__text"><span>@Text</span><span class="np-switch__help" id="@HelpId">@Help</span></span>
+  }
+  else if (Text is not null)
+  {
+    <span>@Text</span>
+  }
+  @if (Busy)
+  {
+    <span class="np-switch__busy"><span class="np-spinner" aria-hidden="true"></span><span class="np-sr">@Copy["saving"]</span></span>
+  }
+</label>
+@if (Error is not null)
+{
+  <span class="np-field-error" id="@ErrorId" role="alert"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@Error</span>
+}
+
+@code {
+    private string? _autoId;
+
+    /// <summary>开；支持 <c>@@bind-Value</c>。</summary>
+    [Parameter]
+    public bool Value { get; set; }
+
+    /// <summary>值变了。</summary>
+    [Parameter]
+    public EventCallback<bool> ValueChanged { get; set; }
+
+    /// <summary>原生 <c>name</c>；没给 Id 时也作 id。</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>控件 id；缺省取 Name，都没有就自动生成。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>文字：写这项设置是什么，不写「开启 / 关闭」。只放开关时用透传的 <c>aria-label</c> 写全名。</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>说明：显示在文字下面（<c>np-switch__help</c>）。</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>错误：切换失败时写原因并说明现在是什么状态（<c>role="alert"</c>）。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>禁用（原因写在 <see cref="Help"/> 或组下方）。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>只读：开关没有只读，按规范改成禁用。</summary>
+    [Parameter]
+    public bool ReadOnly { get; set; }
+
+    /// <summary>切换中：轨道变淡、右侧转圈，期间不能再点（超过 300 ms 才显示，避免一闪）。</summary>
+    [Parameter]
+    public bool Busy { get; set; }
+
+    /// <summary>文字多行时顶对齐（<c>np-switch--top</c>）。</summary>
+    [Parameter]
+    public bool Top { get; set; }
+
+    /// <summary>提交的值（原生 <c>value</c>）；<see langword="null"/> 不输出。</summary>
+    [Parameter]
+    public string? SubmitValue { get; set; }
+
+    /// <summary>透传到控件（input）：<c>aria-label</c>、data-*。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Copy { get; set; } = NpText.Default;
+
+    private string FieldId => Id ?? Name ?? (_autoId ??= NpField.NewId());
+
+    private string? HelpId => Help is null ? null : FieldId + "-help";
+
+    private string? ErrorId => Error is null ? null : FieldId + "-error";
+
+    private string? DescribedBy => NpField.DescribedBy(FieldId, Help, Error);
+
+    private string LabelClass => NpClasses.Join(
+        "np-switch",
+        Top ? "np-switch--top" : null,
+        Disabled || ReadOnly ? "is-disabled" : null);
+
+    // 没有订阅 ValueChanged（静态表单直接提交）时不挂事件，输出和手写的原生控件一样干净。
+    private EventCallback<ChangeEventArgs> ChangeCallback =>
+        ValueChanged.HasDelegate ? EventCallback.Factory.Create<ChangeEventArgs>(this, OnChangeAsync) : default;
+
+    private Task OnChangeAsync(ChangeEventArgs e)
+    {
+        Value = e.Value is bool boolean ? boolean : string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        return ValueChanged.InvokeAsync(Value);
+    }
+}

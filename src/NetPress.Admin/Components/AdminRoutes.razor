@@ -1,0 +1,12 @@
+@* 路由：本程序集的页面 + 插件程序集里 @page "/admin/…" 的页面。没登录的交给 RedirectToLogin（静态渲染下由授权中间件先一步跳转）。 *@
+@inject AdminPageCatalog Catalog
+<Router AppAssembly="typeof(AdminApp).Assembly" AdditionalAssemblies="Catalog.Assemblies" NotFoundPage="typeof(NotFoundView)">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(AdminLayout)">
+            <NotAuthorized>
+                <RedirectToLogin />
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>

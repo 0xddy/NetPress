@@ -1,0 +1,92 @@
+@* 筛选芯片（规范 C4，np-chip）：写成「键：值」，点 × 去掉这一条。
+   渲染方式：静态 —— 给了 RemoveHref 就是链接（无 JS 时整条筛选靠链接去掉），否则是提交按钮，由表单或行为脚本处理。
+   Static 是只读短词（标签、能力名，不能点）；Add 是虚线的「添加筛选」按钮。 *@
+@if (Add)
+{
+  <button @attributes="AdditionalAttributes" type="@Type" class="@Class" @onclick="OnClick"><NpIcon Name="plus" Size="14" />@ChildContent</button>
+}
+else
+{
+  <span @attributes="AdditionalAttributes" class="@Class">@if (Key is not null)
+    {
+      <span class="np-chip__key">@Key</span>
+    }@ChildContent@if (!Static)
+    {
+      @Remove
+    }</span>
+}
+
+@code {
+    /// <summary>键名（「作者：」「分类」），灰色前缀。</summary>
+    [Parameter]
+    public string? Key { get; set; }
+
+    /// <summary>值；移除按钮的无障碍名字用 <see cref="Label"/>。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>这条筛选的说法（「分类：装备」），拼进移除按钮的 <c>aria-label</c>。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>只读短词：没有移除按钮（<c>np-chip--static</c>）。</summary>
+    [Parameter]
+    public bool Static { get; set; }
+
+    /// <summary>「添加筛选」：虚线描边的按钮（<c>np-chip--add</c>）。</summary>
+    [Parameter]
+    public bool Add { get; set; }
+
+    /// <summary>移除这条筛选的地址；给了就把 × 渲染成链接，无 JS 也能去掉筛选。</summary>
+    [Parameter]
+    public string? RemoveHref { get; set; }
+
+    /// <summary>按钮类型（Add 时用；放在筛选表单里可用 <c>submit</c>）。</summary>
+    [Parameter]
+    public string Type { get; set; } = "button";
+
+    /// <summary>点击（Add 时有效，只在交互式渲染下）。</summary>
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>移除（只在交互式渲染下有效；静态页用 <see cref="RemoveHref"/>）。</summary>
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnRemove { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private string Class => NpClasses.Join("np-chip", Static ? "np-chip--static" : null, Add ? "np-chip--add" : null, NpClasses.Extra(AdditionalAttributes));
+
+    private string RemoveLabel => Text.Get("remove", Label ?? "");
+
+    private RenderFragment Remove => builder =>
+    {
+        var seq = 0;
+        if (RemoveHref is not null)
+        {
+            builder.OpenElement(seq++, "a");
+            builder.AddAttribute(seq++, "class", "np-chip__x");
+            builder.AddAttribute(seq++, "href", RemoveHref);
+            builder.AddAttribute(seq++, "aria-label", RemoveLabel);
+        }
+        else
+        {
+            builder.OpenElement(seq++, "button");
+            builder.AddAttribute(seq++, "type", "submit");
+            builder.AddAttribute(seq++, "class", "np-chip__x");
+            builder.AddAttribute(seq++, "aria-label", RemoveLabel);
+            builder.AddAttribute(seq++, "onclick", OnRemove);
+        }
+
+        builder.OpenComponent<NpIcon>(seq++);
+        builder.AddComponentParameter(seq++, nameof(NpIcon.Name), "close");
+        builder.AddComponentParameter(seq++, nameof(NpIcon.Size), 14);
+        builder.CloseComponent();
+        builder.CloseElement();
+    };
+}

@@ -1,3 +1,4 @@
+using NetPress.Admin;
 using NetPress.Api;
 using NetPress.Assets;
 using NetPress.Contents;
@@ -45,6 +46,9 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
     /// <inheritdoc />
     public ILiquidRegistry Liquid => registries.Get<ILiquidRegistry>(plugin);
 
+    /// <inheritdoc />
+    public IAdminBuilder Admin => new AdminBuilder(registries, plugin);
+
     public void AddRegistry<TRegistry>(TRegistry registry)
         where TRegistry : class, IRegistry
     {
@@ -55,4 +59,12 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
     public TRegistry Registry<TRegistry>()
         where TRegistry : class, IRegistry
         => registries.Get<TRegistry>(plugin);
+
+    /// <summary>某个插件视角的后台注册表入口；注册表在第一次取用时才解析（后台子系统没装时报「没有这个注册表」）。</summary>
+    private sealed class AdminBuilder(RegistrySet registries, PluginContext plugin) : IAdminBuilder
+    {
+        public IAdminMenuRegistry Menu => registries.Get<IAdminMenuRegistry>(plugin);
+
+        public IAdminCommandRegistry Commands => registries.Get<IAdminCommandRegistry>(plugin);
+    }
 }

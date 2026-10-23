@@ -1,0 +1,63 @@
+@* 骨架屏（规范 C7，np-skel）：只在「首屏还没有数据」时占位，有数据就不用。渲染方式：静态。
+   四种形状：文字行（--text）、标题行（--title）、方块（--box）、圆（--circle，头像位）。
+   整块 aria-hidden，读屏不念假内容；外面的容器标 aria-busy="true" 告诉读屏正在加载。
+   Rows 给表格骨架：输出 Rows 行 tr（每格一条 np-skel），放在 NpTable 的 tbody 里，列宽由表格决定（规范的骨架行宽度是示意，不靠行内样式）。 *@
+@if (Box || Circle)
+{
+  <span @attributes="AdditionalAttributes" class="@NpClasses.Join("np-skel", Box ? "np-skel--box" : "np-skel--circle", NpClasses.Extra(AdditionalAttributes))" aria-hidden="true"></span>
+}
+else if (Rows > 0)
+{
+  @for (var row = 0; row < Rows; row++)
+  {
+    <tr aria-hidden="true">
+      @for (var column = 0; column < Columns; column++)
+      {
+        <td><span class="@(column == 0 ? "np-skel np-skel--title" : "np-skel")"></span></td>
+      }
+    </tr>
+  }
+}
+else
+{
+  <div @attributes="AdditionalAttributes" aria-hidden="true">
+    @if (Title)
+    {
+      <span class="np-skel np-skel--title"></span>
+    }
+    @for (var line = 0; line < Lines; line++)
+    {
+      <span class="np-skel np-skel--text"></span>
+    }
+  </div>
+}
+
+@code {
+    /// <summary>文字行数。</summary>
+    [Parameter]
+    public int Lines { get; set; } = 3;
+
+    /// <summary>第一行是标题行（<c>np-skel--title</c>）。</summary>
+    [Parameter]
+    public bool Title { get; set; }
+
+    /// <summary>表格骨架的行数；大于 0 时输出 <c>tr</c>，要放在 <c>tbody</c> 里。</summary>
+    [Parameter]
+    public int Rows { get; set; }
+
+    /// <summary>表格骨架的列数。</summary>
+    [Parameter]
+    public int Columns { get; set; } = 3;
+
+    /// <summary>方块（卡片、缩略图位）。</summary>
+    [Parameter]
+    public bool Box { get; set; }
+
+    /// <summary>圆（头像位）。</summary>
+    [Parameter]
+    public bool Circle { get; set; }
+
+    /// <summary>透传到根元素（表格骨架不透传，根是多行）。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

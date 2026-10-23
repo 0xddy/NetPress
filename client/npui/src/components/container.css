@@ -1,0 +1,44 @@
+/* ───────────────────────── 8. 容器：卡片、面板、键值、统计 ───────────────────────── */
+.np-card { background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-lg); box-shadow: var(--npa-shadow-1); min-width: 0; }
+.np-card__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 14px 20px; }
+.np-card__head--divided { border-bottom: 1px solid var(--npa-border); }
+.np-card__title { font-size: var(--npa-fs-lg); line-height: var(--npa-lh-lg); font-weight: var(--npa-fw-semibold); display: flex; align-items: center; gap: 8px; }
+.np-card__desc { color: var(--npa-text-2); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.np-card__body { padding: 0 20px 20px; display: flex; flex-direction: column; gap: var(--npa-sp-4); }
+.np-card__head--divided + .np-card__body, .np-card__body--pad { padding-top: 20px; }
+.np-card__body--flush { padding: 0; gap: 0; }
+.np-card__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--npa-border); }
+.np-card__foot--end { justify-content: flex-end; }
+.np-card--danger { border-color: var(--npa-danger-line); }
+.np-card--danger .np-card__head--divided { border-bottom-color: var(--npa-danger-line); }
+.np-card--selected { border-color: var(--npa-accent); box-shadow: var(--npa-ring-selected), var(--npa-shadow-2); }
+
+/* 可折叠面板（编辑页侧栏的「发布」「分类」等），用 details / summary */
+.np-box { background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-lg); box-shadow: var(--npa-shadow-1); }
+.np-box > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; font-weight: var(--npa-fw-semibold); cursor: pointer; border-radius: var(--npa-r-lg); }
+.np-box > summary::-webkit-details-marker { display: none; }
+.np-box > summary:hover { background: var(--npa-surface-subtle); }
+.np-box[open] > summary { border-bottom: 1px solid var(--npa-border-subtle); border-radius: var(--npa-r-lg) var(--npa-r-lg) 0 0; }
+.np-box__chev { display: flex; color: var(--npa-text-3); transition: transform var(--npa-dur-2) var(--npa-ease); }
+.np-box[open] > summary .np-box__chev { transform: rotate(180deg); }
+.np-box__body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.np-box__foot { padding: 12px 16px; border-top: 1px solid var(--npa-border-subtle); display: flex; align-items: center; gap: 8px; background: var(--npa-surface-subtle); border-radius: 0 0 var(--npa-r-lg) var(--npa-r-lg); }
+
+.np-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.np-dl > dt { color: var(--npa-text-3); }
+.np-dl > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.np-dl--wide { grid-template-columns: 160px minmax(0, 1fr); }
+
+.np-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--npa-border-subtle); border-radius: var(--npa-r-md); color: var(--npa-text); text-decoration: none; min-width: 0; }
+a.np-stat:hover, .np-stat.is-hover { border-color: var(--npa-border-strong); background: var(--npa-surface-subtle); }
+.np-stat__label { display: flex; align-items: center; gap: 6px; color: var(--npa-text-2); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.np-stat__value { font-size: var(--npa-fs-3xl); line-height: var(--npa-lh-3xl); font-weight: var(--npa-fw-semibold); font-variant-numeric: tabular-nums; }
+.np-stat__meta { font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-3); }
+
+.np-list { list-style: none; margin: 0; padding: 0; }
+.np-list__item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--npa-border-subtle); min-width: 0; }
+.np-list__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.np-list__title { font-weight: var(--npa-fw-medium); color: var(--npa-text); text-decoration: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+a.np-list__title:hover { text-decoration: underline; }
+.np-list__meta { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+

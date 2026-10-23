@@ -7,6 +7,9 @@ internal static class Catalog
 {
     public static readonly string[] SdkAssemblies = ["NetPress.Sdk", "NetPress.Sdk.Data"];
 
+    /// <summary>后台组件库：像 SDK 一样不引用任何 NetPress 程序集，插件与后台都能引用。</summary>
+    public const string UiAssembly = "NetPress.UI";
+
     public static readonly string[] Subsystems =
     [
         "NetPress.Content",
@@ -52,6 +55,7 @@ internal static class Catalog
         ["NetPress.Media"] = typeof(Media.ServiceCollectionExtensions).Assembly,
         ["NetPress.Jobs"] = typeof(Jobs.ServiceCollectionExtensions).Assembly,
         ["NetPress.Api"] = typeof(Api.ServiceCollectionExtensions).Assembly,
+        ["NetPress.UI"] = typeof(UI.NpIcons).Assembly,
         ["NetPress.Admin"] = typeof(Admin.ServiceCollectionExtensions).Assembly,
         ["NetPress.Testing"] = typeof(Testing.ShellFixture).Assembly,
         ["NetPress.Modules.Posts"] = typeof(Modules.Posts.PostsPlugin).Assembly,

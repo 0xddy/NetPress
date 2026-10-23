@@ -1,0 +1,24 @@
+@* 状态标签（规范 C4）：按色调；可带小图标（定时的时钟、私有的锁）。渲染方式：静态。 *@
+<span @attributes="AdditionalAttributes" class="@NpClasses.Join("np-badge", NpClasses.Tone("np-badge", Tone), Outline ? "np-badge--outline" : null, NpClasses.Extra(AdditionalAttributes))">@if (Icon is not null) { <NpIcon Name="@Icon" Size="12" /> }@ChildContent</span>
+
+@code {
+    /// <summary>色调。</summary>
+    [Parameter]
+    public NpTone Tone { get; set; }
+
+    /// <summary>描边变体（版本号之类的弱标签）。</summary>
+    [Parameter]
+    public bool Outline { get; set; }
+
+    /// <summary>前置小图标名。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>文字。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

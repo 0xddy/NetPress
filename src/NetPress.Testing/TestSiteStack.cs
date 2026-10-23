@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Admin;
 using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Contents;
@@ -93,7 +94,8 @@ public sealed partial class ShellFixture
                     .AddNetPressIdentity()
                     .AddNetPressMedia(media => media.UploadsDirectory = uploads)
                     .AddNetPressJobs(jobs => jobs.Worker = options.RunJobsWorker)
-                    .AddNetPressApi();
+                    .AddNetPressApi()
+                    .AddNetPressAdmin();
                 if (options.ThemesPath is { } themes)
                 {
                     services.Configure<ThemingOptions>(o => o.Path = themes);

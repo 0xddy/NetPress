@@ -30,6 +30,7 @@
   <ItemGroup>
     <NetPressSharedAssemblyPrefix Include="NetPress.Sdk" />
     <NetPressSharedAssemblyPrefix Include="NetPress.Testing" />
+    <NetPressSharedAssemblyPrefix Include="NetPress.UI" />
     <NetPressSharedAssemblyPrefix Include="Microsoft.AspNetCore." />
     <NetPressSharedAssemblyPrefix Include="Microsoft.Extensions." />
     <NetPressSharedAssemblyPrefix Include="Microsoft.EntityFrameworkCore" />

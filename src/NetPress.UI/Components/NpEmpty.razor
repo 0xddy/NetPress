@@ -1,0 +1,42 @@
+@* 空状态 / 整页状态（规范 C7、P28）：图标 + 标题 + 最多一句 + 1–2 个按钮。渲染方式：静态。 *@
+<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-empty", Large ? "np-empty--page" : null, NpClasses.Extra(AdditionalAttributes))">
+  @if (Icon is not null)
+  {
+    <span class="np-empty__icon"><NpIcon Name="@Icon" Size="24" /></span>
+  }
+  <h2 class="np-empty__title">@Title</h2>
+  @if (ChildContent is not null)
+  {
+    <p class="np-empty__text">@ChildContent</p>
+  }
+  @if (Actions is not null)
+  {
+    <div class="np-empty__actions">@Actions</div>
+  }
+</div>
+
+@code {
+    /// <summary>标题。</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>图标名。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>最多一句说明。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>按钮。</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>整页状态（403 / 404 / 503）用的大留白。</summary>
+    [Parameter]
+    public bool Large { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

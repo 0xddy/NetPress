@@ -1,0 +1,92 @@
+@* 复选框（规范 C14）：整行可点（控件和说明都在 label 里）、带说明、半选（aria-checked="mixed"，只用在「全选本页」）。
+   和其他字段一起、要点「保存」才生效的布尔项用它；点了立刻生效的用 NpSwitch。
+   渲染方式：静态——原生 checkbox；半选的样式只认 aria-checked="mixed"，由行为层在「全选」上设，无 JS 时就是普通复选框。 *@
+<label class="@LabelClass">
+  <input @attributes="AdditionalAttributes" type="checkbox" id="@FieldId" name="@Name" value="@SubmitValue" checked="@Value" disabled="@(Disabled || ReadOnly)" required="@Required"
+         aria-checked="@(Indeterminate ? "mixed" : null)" aria-invalid="@(HasError ? "true" : null)" aria-describedby="@DescribedBy"
+         @onchange="ChangeCallback" />
+  <span class="np-check__text">@Text@if (Help is not null)
+    {<span class="np-check__help" id="@HelpId">@Help</span>}</span>
+</label>
+@if (Error is not null)
+{
+  <span class="np-field-error" id="@ErrorId" role="alert"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@Error</span>
+}
+
+@code {
+    private string? _autoId;
+
+    /// <summary>选中；支持 <c>@@bind-Value</c>。</summary>
+    [Parameter]
+    public bool Value { get; set; }
+
+    /// <summary>值变了。</summary>
+    [Parameter]
+    public EventCallback<bool> ValueChanged { get; set; }
+
+    /// <summary>原生 <c>name</c>（静态表单提交要用）；没给 Id 时也作 id。</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>控件 id；缺省取 Name，都没有就自动生成。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>标签文字（这项设置是什么，不写「开启 / 关闭」）。</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>说明：一句话讲后果，显示在文字下面（<c>np-check__help</c>）。</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>错误。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>必填。</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    /// <summary>禁用（原因写进 <see cref="Help"/>；整组禁用用 <c>fieldset disabled</c>）。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>只读：复选框没有只读，按规范改成禁用。</summary>
+    [Parameter]
+    public bool ReadOnly { get; set; }
+
+    /// <summary>半选：<c>aria-checked="mixed"</c>，只出现在「全选本页」上。</summary>
+    [Parameter]
+    public bool Indeterminate { get; set; }
+
+    /// <summary>提交的值（原生 <c>value</c>）；<see langword="null"/> 不输出。</summary>
+    [Parameter]
+    public string? SubmitValue { get; set; }
+
+    /// <summary>透传到控件（input）。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string FieldId => Id ?? Name ?? (_autoId ??= NpField.NewId());
+
+    private bool HasError => !string.IsNullOrEmpty(Error);
+
+    private string? HelpId => Help is null ? null : FieldId + "-help";
+
+    private string? ErrorId => Error is null ? null : FieldId + "-error";
+
+    private string? DescribedBy => NpField.DescribedBy(FieldId, Help, Error);
+
+    private string LabelClass => NpClasses.Join("np-check", Disabled || ReadOnly ? "is-disabled" : null);
+
+    // 没有订阅 ValueChanged（静态表单直接提交）时不挂事件，输出和手写的原生控件一样干净。
+    private EventCallback<ChangeEventArgs> ChangeCallback =>
+        ValueChanged.HasDelegate ? EventCallback.Factory.Create<ChangeEventArgs>(this, OnChangeAsync) : default;
+
+    private Task OnChangeAsync(ChangeEventArgs e)
+    {
+        Value = e.Value is bool boolean ? boolean : string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        return ValueChanged.InvokeAsync(Value);
+    }
+}

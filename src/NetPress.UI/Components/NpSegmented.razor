@@ -1,0 +1,90 @@
+@* 分段按钮（规范 C5，np-seg）：≤ 6 项的单选（视图切换、媒体类型）。渲染方式：静态。
+   缺省是原生单选框组（label > input[type=radio] + span.np-seg__item，规范按 :checked 选中样式），
+   放进 GET 表单就能提交，无 JS 也能用；npui.js 认 data-np-seg，改完立即提交。
+   给了 UrlFor 就换成一排链接（每项 aria-current="page" 标当前），静态页靠地址切换。
+   IconOnly 是只有图标的紧凑版（np-seg--icon），文字进 np-sr 给读屏。 *@
+@if (UrlFor is null)
+{
+  <div @attributes="AdditionalAttributes" class="@Class" role="radiogroup" aria-label="@Label" data-np-seg>
+    @foreach (var option in Options)
+    {
+      <label>
+        <input type="radio" name="@Name" value="@option.Value" checked="@(option.Value == Value)" disabled="@Disabled" />
+        <span class="np-seg__item">@Item(option)</span>
+      </label>
+    }
+  </div>
+}
+else
+{
+  <div @attributes="AdditionalAttributes" class="@Class" role="group" aria-label="@Label">
+    @foreach (var option in Options)
+    {
+      <a class="np-seg__item" href="@UrlFor(option.Value)" aria-current="@(option.Value == Value ? "page" : null)">@Item(option)</a>
+    }
+  </div>
+}
+
+@code {
+    /// <summary>选项（最多 6 项；更多的用下拉）。</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<NpSegment> Options { get; set; } = [];
+
+    /// <summary>当前项的值。</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>原生 <c>name</c>（静态表单提交用）。</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>这组按钮的无障碍名字（「视图」「媒体类型」）。</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>生成某一项的地址；给了就渲染成链接。</summary>
+    [Parameter]
+    public Func<string, string>? UrlFor { get; set; }
+
+    /// <summary>只显示图标（<c>np-seg--icon</c>）。</summary>
+    [Parameter]
+    public bool IconOnly { get; set; }
+
+    /// <summary>整组禁用。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-seg", IconOnly ? "np-seg--icon" : null, NpClasses.Extra(AdditionalAttributes));
+
+    private RenderFragment Item(NpSegment option) => builder =>
+    {
+        var seq = 0;
+        if (option.Icon is not null)
+        {
+            builder.OpenComponent<NpIcon>(seq++);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Name), option.Icon);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Size), 16);
+            builder.CloseComponent();
+        }
+        else
+        {
+            seq += 3;
+        }
+
+        if (IconOnly)
+        {
+            builder.OpenElement(seq++, "span");
+            builder.AddAttribute(seq++, "class", "np-sr");
+            builder.AddContent(seq++, option.Label);
+            builder.CloseElement();
+        }
+        else
+        {
+            builder.AddContent(seq, option.Label);
+        }
+    };
+}

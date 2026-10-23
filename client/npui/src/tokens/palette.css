@@ -1,0 +1,62 @@
+/* ───────────────────────── 1. 基础色板（只在语义层里引用） ───────────────────────── */
+:root {
+  /* 中性灰：zinc 系，冷中性，不带色相 */
+  --npa-gray-0: #FFFFFF;
+  --npa-gray-25: #FAFAFA;
+  --npa-gray-50: #F4F4F5;
+  --npa-gray-75: #F0F0F2;
+  --npa-gray-100: #E4E4E7;
+  --npa-gray-200: #D4D4D8;
+  --npa-gray-300: #A1A1AA;
+  --npa-gray-400: #8E8E96;
+  --npa-gray-500: #71717A;
+  --npa-gray-600: #63636B;
+  --npa-gray-700: #52525B;
+  --npa-gray-800: #3F3F46;
+  --npa-gray-850: #27272A;
+  --npa-gray-900: #18181B;
+
+  /* 石墨：唯一的主色 */
+  --npa-ink-50: #F1F2F4;
+  --npa-ink-700: #33383F;
+  --npa-ink-800: #1F2329;
+  --npa-ink-900: #0F1216;
+
+  /* 状态色：绿 / 琥珀 / 红 / 灰蓝，各 50 底、200 边、600 图标与实心、700+ 文字 */
+  --npa-green-50: #EAF6EF;
+  --npa-green-200: #BFE3CC;
+  --npa-green-600: #1E7B45;
+  --npa-green-700: #1E6B3F;
+  --npa-green-300: #86EFAC;   /* 只给深底上的成功图标 */
+  --npa-green-900: #14432A;
+  --npa-amber-50: #FDF5E6;
+  --npa-amber-100: #FDF4E3;
+  --npa-amber-200: #F0D9A8;
+  --npa-amber-300: #E2C68A;
+  --npa-amber-600: #9A5B00;
+  --npa-amber-700: #7A4A00;
+  --npa-amber-750: #6B4A12;
+  --npa-amber-800: #5C3A00;
+  --npa-red-50: #FDECEC;
+  --npa-red-200: #F3C1C1;
+  --npa-red-250: #E8A5A5;
+  --npa-red-300: #FCA5A5;     /* 只给深底上的错误图标 */
+  --npa-yellow-300: #FCD34D;  /* 只给深底上的警告图标 */
+  --npa-ink-a92: rgba(15, 18, 22, 0.92);
+  --npa-red-600: #B91C1C;
+  --npa-red-700: #991B1B;
+  --npa-red-900: #6B1414;
+  --npa-white-a10: rgba(255, 255, 255, 0.10);
+  --npa-white-a20: rgba(255, 255, 255, 0.20);
+  --npa-white-a28: rgba(255, 255, 255, 0.28);
+  --npa-white-a75: rgba(255, 255, 255, 0.75);
+  --npa-ink-a16: rgba(31, 35, 41, 0.16);
+  --npa-red-a16: rgba(185, 28, 28, 0.16);
+  --npa-blue-50: #EEF2F8;
+  --npa-blue-200: #C9D6EA;
+  --npa-blue-300: #A9C0E8;     /* 只给深底上的信息图标 */
+  --npa-blue-600: #3B5E94;
+  --npa-blue-700: #2B4A7A;
+  --npa-blue-900: #1C3254;
+}
+

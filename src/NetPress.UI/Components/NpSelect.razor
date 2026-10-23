@@ -1,0 +1,148 @@
+@* 原生下拉（规范 C10「原生下拉」）：选项固定、不超过约 15 个、不需要搜索时用它。
+   占位项是禁用的空值项（选了就回不来）；分组用 optgroup；禁用项把原因写进文字的括号里。
+   渲染方式：静态——就是原生 <select>，键盘与读屏天然正确，无 JS 也完全可用。 *@
+<NpField For="@FieldId" Label="@Label" Help="@Help" Error="@Error" Required="@Required">
+  <select @attributes="AdditionalAttributes" class="@SelectClass" id="@FieldId" name="@Name" disabled="@(Disabled || ReadOnly)" required="@Required" autofocus="@AutoFocus"
+          aria-invalid="@(HasError ? "true" : null)" aria-describedby="@DescribedBy"
+          @onchange="ChangeCallback">
+    @if (Placeholder is not null)
+    {
+      <option value="" disabled selected="@IsEmpty">@PlaceholderText</option>
+    }
+    @foreach (var group in Grouped)
+    {
+      @if (group.Name is null)
+      {
+        @foreach (var option in group.Options)
+        {
+          <option value="@option.Value" disabled="@option.Disabled" selected="@(option.Value == Value)">@option.Label</option>
+        }
+      }
+      else
+      {
+        <optgroup label="@group.Name">
+          @foreach (var option in group.Options)
+          {
+            <option value="@option.Value" disabled="@option.Disabled" selected="@(option.Value == Value)">@option.Label</option>
+          }
+        </optgroup>
+      }
+    }
+  </select>
+</NpField>
+
+@code {
+    private string? _autoId;
+
+    /// <summary>选中的值；支持 <c>@@bind-Value</c>。</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>值变了。</summary>
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>选项；相邻的同 <see cref="NpOption.Group"/> 归到一个 <c>optgroup</c>。</summary>
+    [Parameter]
+    public IReadOnlyList<NpOption> Options { get; set; } = [];
+
+    /// <summary>原生 <c>name</c>；没给 Id 时也作 id。</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>控件 id；缺省取 Name，都没有就自动生成。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>标签。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>说明。</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>错误。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>必填。</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    /// <summary>禁用。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>只读：原生 <c>select</c> 没有只读，按规范改成禁用。</summary>
+    [Parameter]
+    public bool ReadOnly { get; set; }
+
+    /// <summary>占位项的文字；给空字符串用规范缺省文案「请选择」。<see langword="null"/> 不出占位项。</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    /// <summary>尺寸：Sm / Md / Lg。</summary>
+    [Parameter]
+    public NpSize Size { get; set; } = NpSize.Md;
+
+    /// <summary>宽度随内容（<c>np-select--auto</c>）：工具条里的「每页」之类。</summary>
+    [Parameter]
+    public bool Auto { get; set; }
+
+    /// <summary>载入后自动聚焦。</summary>
+    [Parameter]
+    public bool AutoFocus { get; set; }
+
+    /// <summary>透传到控件（select）。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private string FieldId => Id ?? Name ?? (_autoId ??= NpField.NewId());
+
+    private bool HasError => !string.IsNullOrEmpty(Error);
+
+    private string? DescribedBy => NpField.DescribedBy(FieldId, Help, Error);
+
+    private bool IsEmpty => string.IsNullOrEmpty(Value);
+
+    private string PlaceholderText => string.IsNullOrEmpty(Placeholder) ? Text["select"] : Placeholder;
+
+    private string SelectClass => NpClasses.Join(
+        "np-select",
+        NpClasses.Size("np-select", Size),
+        Auto ? "np-select--auto" : null,
+        NpClasses.Extra(AdditionalAttributes));
+
+    private List<(string? Name, List<NpOption> Options)> Grouped
+    {
+        get
+        {
+            var groups = new List<(string? Name, List<NpOption> Options)>();
+            foreach (var option in Options)
+            {
+                if (groups.Count == 0 || !string.Equals(groups[^1].Name, option.Group, StringComparison.Ordinal))
+                {
+                    groups.Add((option.Group, []));
+                }
+
+                groups[^1].Options.Add(option);
+            }
+
+            return groups;
+        }
+    }
+
+    // 没有订阅 ValueChanged（静态表单直接提交）时不挂事件，输出和手写的原生控件一样干净。
+    private EventCallback<ChangeEventArgs> ChangeCallback =>
+        ValueChanged.HasDelegate ? EventCallback.Factory.Create<ChangeEventArgs>(this, OnChangeAsync) : default;
+
+    private Task OnChangeAsync(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString();
+        return ValueChanged.InvokeAsync(Value);
+    }
+}

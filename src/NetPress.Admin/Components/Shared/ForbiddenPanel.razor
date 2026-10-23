@@ -1,0 +1,23 @@
+@* 没有权限的整页状态（35 P28）：说明需要的能力，给回仪表盘的出路。 *@
+@inject ICapabilityRegistry Capabilities
+<div class="np-card">
+  <NpEmpty Large Icon="shield" Title="没有权限打开这一页">
+    <ChildContent>
+      @if (Required.Count > 0)
+      {
+        <text>需要「@string.Join("」或「", Required.Select(Describe))」能力。</text>
+      }
+    </ChildContent>
+    <Actions>
+      <NpButton Href="@AdminPaths.Root" Variant="NpVariant.Primary">回到仪表盘</NpButton>
+    </Actions>
+  </NpEmpty>
+</div>
+
+@code {
+    /// <summary>缺的能力。</summary>
+    [Parameter]
+    public IReadOnlyList<string> Required { get; set; } = [];
+
+    private string Describe(string capability) => Capabilities.Find(capability)?.Description is { Length: > 0 } description ? description : capability;
+}

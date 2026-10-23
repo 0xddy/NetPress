@@ -1,0 +1,70 @@
+@* 左标签设置表的一行（规范 C3）：左边标签（必填加红星，星号前有一个空格——规范 C3 的写法），
+   右边控件 + 说明 / 错误。控件不给 id（For）时标签输出成 span，由控件自己带 aria-label。渲染方式：静态。 *@
+<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-settings__row", NpClasses.Extra(AdditionalAttributes))">
+  @if (For is not null)
+  {
+    <label class="np-settings__label" for="@For">@Label@Req</label>
+  }
+  else
+  {
+    <span class="np-settings__label">@Label@Req</span>
+  }
+  <div class="np-settings__control">
+    @ChildContent
+    @if (Help is not null)
+    {
+      <span class="np-help" id="@HelpId">@Help</span>
+    }
+    @if (Error is not null)
+    {
+      <span class="np-field-error" id="@ErrorId"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@Error</span>
+    }
+  </div>
+</div>
+
+@code {
+    /// <summary>控件的 id：标签的 <c>for</c>，也是说明与错误的 id 前缀。</summary>
+    [Parameter]
+    public string? For { get; set; }
+
+    /// <summary>标签。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>说明。</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>错误。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>必填。</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    /// <summary>控件。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    /// <summary>说明的 id。</summary>
+    public string? HelpId => For is null ? null : For + "-help";
+
+    /// <summary>错误的 id。</summary>
+    public string? ErrorId => For is null ? null : For + "-error";
+
+    private RenderFragment? Req => Required ? ReqMark : null;
+
+    private static RenderFragment ReqMark => static builder =>
+    {
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", "np-label__req");
+        builder.AddAttribute(2, "aria-hidden", "true");
+        builder.AddContent(3, " *");
+        builder.CloseElement();
+    };
+}

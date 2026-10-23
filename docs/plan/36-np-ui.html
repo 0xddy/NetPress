@@ -99,7 +99,7 @@
 <div class="tbl-wrap"><table>
   <tr><th>组件</th><th>Element Plus 对应</th><th>渲染</th><th>优先级</th><th>用在</th></tr>
   <tr><td><code>NpTable</code> / <code>NpDataView</code>（工具条、筛选芯片、选择、排序列头、行操作、列设置、批量进度、空 / 加载 / 出错）</td><td>Table</td><td>静态起步，筛选与批量走交互</td><td>P0</td><td>G2，所有列表</td></tr>
-  <tr><td><code>NpTag</code>（状态标签，按 <code>Tone</code>）、<code>NpBadge</code>（计数）、<code>NpChip</code></td><td>Tag、Badge</td><td>静态</td><td>P0</td><td>全部</td></tr>
+  <tr><td><code>NpTag</code>（状态标签，按 <code>Tone</code>；规范里对应 C4 的状态点 <code>np-status</code>，没有单独的 np-tag 类）、<code>NpBadge</code>（计数，<code>np-badge</code>）、<code>NpChip</code></td><td>Tag、Badge</td><td>静态</td><td>P0</td><td>全部</td></tr>
   <tr><td><code>NpEmpty</code>、<code>NpSkeleton</code></td><td>Empty、Skeleton</td><td>静态</td><td>P0</td><td>G2</td></tr>
   <tr><td><code>NpGrid</code>（媒体网格、主题卡片）、<code>NpAvatar</code>、<code>NpDescriptions</code>（键值）、<code>NpStat</code>、<code>NpProgress</code>、<code>NpCode</code></td><td>Avatar、Descriptions、Statistic、Progress</td><td>静态</td><td>P1</td><td>P02、P10、P16、P21、P25</td></tr>
   <tr><td><code>NpCopy</code>（复制按钮；令牌明文一次性展示）</td><td>—</td><td>增强</td><td>P1</td><td>P15</td></tr>
@@ -271,16 +271,22 @@
 </ul>
 
 <h2>八、工程结构</h2>
-<pre data-title="目录"><code>client/admin-assets/src/
-  tokens/                    令牌（来自规范 admin.css 第 1–2 节）
-  components/*.css           组件样式（第 3–13 节，一个组件一个文件，在 @layer np.components）
+<pre data-title="目录（阶段 6 第 1 周已按此落地）"><code>client/npui/src/                 pnpm 包 @netpress/npui
+  tokens/palette.css, semantic.css   令牌（规范 admin.css 第 1–2 节）
+  base.css                   基础（第 3 节，含 svg[data-icon] 的图标规则）
+  components/*.css           组件样式（第 4–13f 节，一节一个文件，在 @layer np.components）
   responsive.css             响应式（第 14 节，容器查询）
-  behaviors/*.ts             popover、dialog、焦点锁定、关闭、复制、离开确认
-  index.css / index.ts       入口；构建到 src/NetPress.UI/wwwroot/
-src/NetPress.UI/             Razor 类库：Np* 组件、图标精灵图、字段类型 → 组件映射
-src/NetPress.Admin/          后台外壳与页面，只用 NetPress.UI；/admin/ui 样板页
-tests/NetPress.UI.Tests/     bUnit + Verify 快照、架构测试（禁止行内样式等）</code></pre>
-<p>占位的 <code>client/admin-assets/src/admin.css</code> 删除；<code>NetPress.Admin</code> 里的占位外壳 <code>AdminShell.razor</code> 改为用 <code>NpShell</code>。</p>
+  utilities.css              工具类（@layer np.utilities，含 [hidden]）
+  behaviors/*.ts             anchor、dismiss、sidebar、cmdk、reveal、connection、toast、leave、copy
+  index.css / index.ts       入口；Vite 构建到 src/NetPress.UI/wwwroot/npui.css、npui.js（不进 git）
+  scripts/icons.mjs          从规范的 Icon.dc.html 生成 src/NetPress.UI/Icons/NpIconPaths.g.cs
+  scripts/check-css.mjs      等价校验：产物的规则 = 规范 admin.css + 明示的新增
+  .stylelintrc.json          lint-css.mjs 的规则（pnpm lint）
+src/NetPress.UI/             Razor 类库 NP/UI：Np* 组件、NpIcons、NpEnums、NpText；不引用任何 NetPress 程序集
+src/NetPress.Admin/          后台子系统：注册表、Blazor 接入 Shell、外壳、核心页面；wwwroot/admin.css 放页面专用版式 pg-*
+tests/NetPress.UI.Tests/     bUnit + Verify 快照（Snapshots/{类}.{方法}.verified.html）
+tests/NetPress.Admin.Tests/  起带后台的站点，按能力请求页面</code></pre>
+<p>占位的 <code>client/admin-assets</code> 已改名为 <code>client/npui</code>，<code>NetPress.Admin</code> 里的占位外壳 <code>AdminShell.razor</code> 已换成 <code>NpShell</code>。页面专用版式 <code>pg-*</code> 不用 CSS 隔离（<code>.razor.css</code>）：隔离包要走宿主的样式包，在 Shell 管线里不可靠；改为 <code>NetPress.Admin/wwwroot/admin.css</code> 按页分节（<a href="37-admin-phase6.html">37</a>）。</p>
 
 <h2>九、落地顺序</h2>
 <ol>
@@ -295,7 +301,8 @@ tests/NetPress.UI.Tests/     bUnit + Verify 快照、架构测试（禁止行内
   <tr><th>问题</th><th>说明</th><th>结论</th></tr>
   <tr><td>类名与前台重名</td><td>后台组件类和前台核心输出都用 <code>np-</code> 前缀；后台页面和前台 HTML 会同屏出现：编辑器里的区块预览（<code>POST /blocks/render</code>）、前台的主题预览浮条</td><td><span class="tag keep">已定</span> 保留 <code>np-</code> 前缀，后台避开前台已占的名字：<code>np-menu</code> → <code>np-dropdown</code>，<code>np-form-table</code> / <code>np-form-row</code> → <code>np-settings</code>，<code>np-form</code> → <code>np-fields</code>，<code>np-editor</code> → <code>np-code-editor</code>（规范已改）；以后靠 §六「前台类名隔离」检查守住</td></tr>
   <tr><td>状态用类还是 ARIA</td><td>当前项、选中、按下、禁用、忙碌、校验失败都有对应的 ARIA 属性</td><td><span class="tag keep">已定</span> 有 ARIA 的直接按 ARIA 选，<code>is-*</code> 只留给没有 ARIA 的（规范已改，见 §五）</td></tr>
-  <tr><td>程序集名</td><td><code>NetPress.UI</code>（显式加白名单）｜<code>NetPress.Sdk.UI</code>（现有前缀规则自动共享）</td><td><code>NetPress.UI</code>：插件作者好记，白名单多一行而已</td></tr>
+  <tr><td>程序集名</td><td><code>NetPress.UI</code>（显式加白名单）｜<code>NetPress.Sdk.UI</code>（现有前缀规则自动共享）</td><td><span class="tag keep">已定</span> <code>NetPress.UI</code>（短名 NP/UI、npui）：已加进 <code>SharedAssemblies.Prefixes</code> 与插件构建 SDK 的不复制列表，架构测试锁住它不引用任何 NetPress 程序集</td></tr>
+  <tr><td>S5 原型要不要单独做</td><td>36 §九原计划先做 S5（搬 CSS、P0 组件、P04 / P05）再进阶段 6</td><td><span class="tag keep">已定</span> 不单独做：阶段 6 第 1 周直接把 S5 的内容做成正式工程（搬 CSS + stylelint、P0 组件 + 快照、外壳 + 登录 + 仪表盘），D3 以此关闭——自研薄组件层</td></tr>
 </table></div>
 
 </article></main>

@@ -1,0 +1,180 @@
+/* ───────────────────────── 2. 语义令牌（组件只用这一层） ───────────────────────── */
+:root {
+  /* 底与面 */
+  --npa-bg: var(--npa-gray-50);                 /* 页面底 */
+  --npa-surface: var(--npa-gray-0);             /* 卡片、表格、顶栏、侧栏、弹层 */
+  --npa-surface-subtle: var(--npa-gray-25);     /* 悬停行、只读输入、对话框底栏 */
+  --npa-surface-muted: var(--npa-gray-50);      /* 选中行、禁用、分组底 */
+  --npa-surface-sunken: var(--npa-gray-75);     /* 骨架、轨道 */
+  --npa-surface-inverse: var(--npa-ink-800);    /* toast、提示框、浮条、离线条 */
+  --npa-inverse-hover: var(--npa-white-a10);    /* 深底上的悬停 */
+  --npa-inverse-subtle: var(--npa-white-a20);   /* 石墨底上的计数角标 */
+  --npa-inverse-line: var(--npa-white-a28);     /* 深底上的描边、下划线 */
+
+  /* 线 */
+  --npa-border: var(--npa-gray-100);            /* 卡片、分区 */
+  --npa-border-subtle: var(--npa-gray-75);      /* 卡片内的行分隔 */
+  --npa-border-strong: var(--npa-gray-200);     /* 次按钮、芯片 */
+  --npa-border-input: var(--npa-gray-400);      /* 输入框、下拉：对白底 3:1，满足非文本对比度 */
+  --npa-border-input-hover: var(--npa-gray-500);
+  --npa-border-emphasis: var(--npa-gray-300);   /* 次按钮悬停边、虚线框、面包屑分隔 */
+
+  /* 文字（对白底与页面底都 ≥ 4.5:1，禁用除外） */
+  --npa-text: var(--npa-gray-900);              /* 正文、标题 */
+  --npa-text-2: var(--npa-gray-700);            /* 次要说明、表头 */
+  --npa-text-3: var(--npa-gray-600);            /* 元信息、时间 */
+  --npa-text-nav: var(--npa-gray-800);          /* 菜单项 */
+  --npa-text-subtle: var(--npa-gray-500);       /* 只用在白底上：占位、侧栏分组名、行号 */
+  --npa-text-placeholder: var(--npa-text-subtle);
+  --npa-text-inverse: var(--npa-gray-0);        /* 深底与实心色块上的文字 */
+  --npa-text-inverse-2: var(--npa-white-a75);   /* 深底上的次要文字 */
+  --npa-text-disabled: var(--npa-gray-300);
+
+  /* 主色（石墨） */
+  --npa-accent: var(--npa-ink-800);
+  --npa-accent-hover: var(--npa-ink-700);
+  --npa-accent-active: var(--npa-ink-900);
+  --npa-accent-soft: var(--npa-ink-50);
+  --npa-on-accent: #FFFFFF;
+  --npa-link: var(--npa-ink-800);
+  --npa-link-underline: var(--npa-gray-300);
+  --npa-focus: var(--npa-ink-800);
+  --npa-focus-shadow: 0 0 0 3px var(--npa-ink-a16);
+  --npa-danger-focus-shadow: 0 0 0 3px var(--npa-red-a16);
+
+  /* 控件与计数 */
+  --npa-control-off: var(--npa-gray-300);       /* 开关关闭的轨道 */
+  --npa-count-bg: var(--npa-gray-100);          /* 计数角标（提示性） */
+  --npa-count-fg: var(--npa-gray-850);
+
+  /* 状态：fg 文字、bg 浅底、line 边、solid 图标与实心 */
+  --npa-neutral-fg: var(--npa-gray-800);
+  --npa-neutral-bg: #EDEDEF;
+  --npa-neutral-line: var(--npa-gray-200);
+  --npa-neutral-solid: var(--npa-gray-700);
+  --npa-success-fg: var(--npa-green-700);
+  --npa-success-bg: var(--npa-green-50);
+  --npa-success-line: var(--npa-green-200);
+  --npa-success-solid: var(--npa-green-600);
+  --npa-warning-fg: var(--npa-amber-700);
+  --npa-warning-bg: var(--npa-amber-100);
+  --npa-warning-line: var(--npa-amber-200);
+  --npa-warning-solid: var(--npa-amber-600);
+  --npa-danger-fg: var(--npa-red-700);
+  --npa-danger-bg: var(--npa-red-50);
+  --npa-danger-line: var(--npa-red-200);
+  --npa-danger-solid: var(--npa-red-600);
+  --npa-info-fg: var(--npa-blue-700);
+  --npa-info-bg: var(--npa-blue-50);
+  --npa-info-line: var(--npa-blue-200);
+  --npa-info-solid: var(--npa-blue-600);
+  /* 横幅、错误汇总里的整段文字（比 fg 深一档，长文更稳） */
+  --npa-success-text: var(--npa-green-900);
+  --npa-warning-text: var(--npa-amber-800);
+  --npa-danger-text: var(--npa-red-900);
+  --npa-info-text: var(--npa-blue-900);
+  /* 浅色底上的按钮描边、危险链接下划线 */
+  --npa-warning-line-strong: var(--npa-amber-300);
+  --npa-danger-line-strong: var(--npa-red-250);
+  --npa-danger-solid-hover: var(--npa-red-700);
+  --npa-danger-solid-active: var(--npa-red-900);
+  /* 深底上的状态图标 */
+  --npa-success-on-dark: var(--npa-green-300);
+  --npa-danger-on-dark: var(--npa-red-300);
+  --npa-warning-on-dark: var(--npa-yellow-300);
+  --npa-info-on-dark: var(--npa-blue-300);
+
+  /* 字体：系统字体，不依赖网络字体（国内访问 Google Fonts 不稳定；与 WordPress 后台一致） */
+  --npa-font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --npa-font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  /* 字号 / 行高：八级，中文最小 12 */
+  --npa-fs-xs: 12px;  --npa-lh-xs: 18px;   /* 徽标、标签、角标 */
+  --npa-fs-sm: 13px;  --npa-lh-sm: 20px;   /* 元信息、说明、行内操作、表头 */
+  --npa-fs-md: 14px;  --npa-lh-md: 22px;   /* 正文、控件、表格 */
+  --npa-fs-lg: 16px;  --npa-lh-lg: 24px;   /* 卡片标题、对话框标题 */
+  --npa-fs-xl: 18px;  --npa-lh-xl: 26px;   /* 页内分区标题 */
+  --npa-fs-2xl: 20px; --npa-lh-2xl: 28px;  /* 小屏页面标题、登录卡标题 */
+  --npa-fs-3xl: 24px; --npa-lh-3xl: 32px;  /* 页面标题 */
+  --npa-fs-4xl: 28px; --npa-lh-4xl: 36px;  /* 统计数字 */
+  --npa-fw-regular: 400;
+  --npa-fw-medium: 500;
+  --npa-fw-semibold: 600;
+
+  /* 间距：4 为基数 */
+  --npa-sp-0-5: 2px;
+  --npa-sp-1: 4px;
+  --npa-sp-1-5: 6px;
+  --npa-sp-2: 8px;
+  --npa-sp-3: 12px;
+  --npa-sp-4: 16px;
+  --npa-sp-5: 20px;
+  --npa-sp-6: 24px;
+  --npa-sp-8: 32px;
+  --npa-sp-10: 40px;
+  --npa-sp-12: 48px;
+  --npa-sp-16: 64px;
+
+  /* 圆角 */
+  --npa-r-xs: 4px;     /* 徽标、kbd、进度条 */
+  --npa-r-sm: 6px;     /* 按钮、输入、芯片、菜单项 */
+  --npa-r-md: 8px;     /* 弹层、横幅、媒体缩略、磁贴 */
+  --npa-r-lg: 12px;    /* 卡片、对话框、命令面板 */
+  --npa-r-full: 999px; /* 头像、计数角标、开关 */
+
+  /* 控件高度 */
+  --npa-h-xs: 24px;   /* 芯片里的移除、表格内微按钮 */
+  --npa-h-sm: 30px;   /* 紧凑工具条、分页、行内按钮 */
+  --npa-h-md: 36px;   /* 默认：按钮、输入、下拉 */
+  --npa-h-lg: 44px;   /* 登录、安装向导、触屏 */
+
+  /* 阴影：越高越少用 */
+  --npa-shadow-1: 0 1px 2px rgba(24, 24, 27, 0.04);                                      /* 卡片 */
+  --npa-shadow-2: 0 2px 6px rgba(24, 24, 27, 0.06), 0 1px 2px rgba(24, 24, 27, 0.04);   /* 浮起的条、选中卡 */
+  --npa-shadow-3: 0 12px 28px rgba(24, 24, 27, 0.12), 0 2px 6px rgba(24, 24, 27, 0.06); /* 菜单、弹出层、toast */
+  --npa-shadow-4: 0 24px 64px rgba(24, 24, 27, 0.20), 0 4px 12px rgba(24, 24, 27, 0.08);/* 对话框、抽屉 */
+  --npa-scrim: rgba(24, 24, 27, 0.45);
+  --npa-scrim-strong: var(--npa-ink-a92);   /* 图片预览的深色底 */
+  --npa-scrim-light: rgba(24, 24, 27, 0.18); /* 抽屉下面的浅遮罩：还看得清列表 */
+  --npa-shadow-knob: 0 1px 2px rgba(24, 24, 27, 0.2);                                    /* 开关的圆钮 */
+  --npa-shadow-seg: 0 1px 2px rgba(24, 24, 27, 0.10), 0 0 0 1px rgba(24, 24, 27, 0.06);   /* 分段按钮选中项 */
+  /* 描边环与竖线（用 box-shadow 画，不占布局） */
+  --npa-ring-surface: 0 0 0 2px var(--npa-surface);        /* 压在图标上的角标与勾 */
+  --npa-ring-selected: 0 0 0 1px var(--npa-accent);        /* 选中的卡片、缩略图（配石墨边线成 2px） */
+  --npa-ring-current: 0 0 0 3px var(--npa-accent-soft);    /* 步骤条当前步 */
+  --npa-ring-inset: inset 0 0 0 1px var(--npa-border-strong);
+  --npa-bar-accent: inset 2px 0 0 var(--npa-accent);       /* 竖向标签当前项的左竖线 */
+  --npa-bar-danger: inset 2px 0 0 var(--npa-danger-solid);
+  --npa-bar-warning: inset 2px 0 0 var(--npa-warning-solid);
+
+  /* 布局 */
+  --npa-topbar-h: 56px;
+  --npa-sidebar-w: 240px;
+  --npa-rail-w: 64px;
+  --npa-subpanel-w: 216px;
+  --npa-page-px: 32px;
+  --npa-page-pt: 24px;
+  --npa-page-pb: 48px;
+  --npa-form-max: 880px;
+  --npa-read-max: 720px;
+  --npa-aside-w: 320px;
+  --npa-md-side: 320px;   /* 主从布局（术语、角色、模板）的左栏 */
+
+  /* 层级 */
+  --npa-z-raise: 1;      /* 组合控件里聚焦的那一格压住相邻边线 */
+  --npa-z-sticky: 10;
+  --npa-z-sidebar: 20;
+  --npa-z-topbar: 30;
+  --npa-z-popover: 40;
+  --npa-z-drawer: 50;
+  --npa-z-dialog: 60;
+  --npa-z-toast: 70;
+  --npa-z-tooltip: 80;
+
+  /* 动效 */
+  --npa-dur-1: 120ms;  /* 悬停、按下 */
+  --npa-dur-2: 180ms;  /* 弹出层、展开 */
+  --npa-dur-3: 240ms;  /* 抽屉、对话框 */
+  --npa-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+

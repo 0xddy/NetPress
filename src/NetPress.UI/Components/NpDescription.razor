@@ -1,0 +1,17 @@
+@* 键值表的一条（规范 C4，np-dl 的 dt / dd）：放在 <see cref="NpDescriptions"/> 里。渲染方式：静态。 *@
+<dt>@Term</dt>
+<dd @attributes="AdditionalAttributes">@ChildContent</dd>
+
+@code {
+    /// <summary>键。</summary>
+    [Parameter, EditorRequired]
+    public string Term { get; set; } = "";
+
+    /// <summary>值。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到 <c>dd</c>。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

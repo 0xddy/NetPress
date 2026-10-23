@@ -1,0 +1,26 @@
+namespace NetPress.UI;
+
+/// <summary>规范图标集的查询入口；路径表由 <c>client/npui/scripts/icons.mjs</c> 生成（<c>NpIconPaths.g.cs</c>）。</summary>
+public static partial class NpIcons
+{
+    /// <summary>找不到的图标用它画（一个问号框）。</summary>
+    public const string Missing = "missing";
+
+    /// <summary>全部图标名，按字母序。</summary>
+    public static IReadOnlyCollection<string> Names => Paths.Keys;
+
+    /// <summary>某个名字的路径；没有时为 <see langword="null"/>。</summary>
+    /// <param name="name">图标名。</param>
+    /// <returns>SVG 路径数据。</returns>
+    public static string? Find(string? name) => name is not null && Paths.TryGetValue(name, out var path) ? path : null;
+
+    /// <summary>某个名字的路径；没有时给「缺失」图标。</summary>
+    /// <param name="name">图标名。</param>
+    /// <returns>SVG 路径数据。</returns>
+    public static string Get(string? name) => Find(name) ?? Paths[Missing];
+
+    /// <summary>是否有这个图标。</summary>
+    /// <param name="name">图标名。</param>
+    /// <returns>有则为 <see langword="true"/>。</returns>
+    public static bool Contains(string? name) => name is not null && Paths.ContainsKey(name);
+}

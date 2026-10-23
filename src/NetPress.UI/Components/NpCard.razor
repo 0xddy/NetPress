@@ -1,0 +1,65 @@
+@* 卡片（规范 C4）：可选的头部（标题 + 右侧操作）与正文。渲染方式：静态。 *@
+<section @attributes="AdditionalAttributes" class="@NpClasses.Join("np-card", NpClasses.Extra(AdditionalAttributes))" aria-labelledby="@(Title is not null ? TitleId : null)">
+  @if (Title is not null || Header is not null)
+  {
+    <div class="np-card__head">
+      @if (Title is not null)
+      {
+        <h2 class="np-card__title" id="@TitleId">@Title @if (Count is > 0) { <span class="@NpClasses.Join("np-count", CountAlert ? "np-count--soft-alert" : null)">@Count</span> }</h2>
+      }
+      @Header
+    </div>
+  }
+  @if (Flush)
+  {
+    @ChildContent
+  }
+  else
+  {
+    <div class="np-card__body">@ChildContent</div>
+  }
+  @Footer
+</section>
+
+@code {
+    private static int _next;
+    private string? _titleId;
+
+    /// <summary>标题。</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>标题旁的计数（待审数之类）。</summary>
+    [Parameter]
+    public int? Count { get; set; }
+
+    /// <summary>计数是否「需要处理」的色调。</summary>
+    [Parameter]
+    public bool CountAlert { get; set; }
+
+    /// <summary>头部右侧的操作。</summary>
+    [Parameter]
+    public RenderFragment? Header { get; set; }
+
+    /// <summary>正文。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>底部。</summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
+    /// <summary>正文不加内边距（放表格、列表时）。</summary>
+    [Parameter]
+    public bool Flush { get; set; }
+
+    /// <summary>标题元素的 id；缺省自动生成。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string TitleId => Id ?? (_titleId ??= "np-card-" + Interlocked.Increment(ref _next).ToString(System.Globalization.CultureInfo.InvariantCulture));
+}

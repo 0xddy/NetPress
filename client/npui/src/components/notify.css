@@ -1,0 +1,44 @@
+/* ───────────────────────── 13e. 通知卡片、气泡确认、箭头、未读 ───────────────────────── */
+.np-toast--warning .np-toast__icon { color: var(--npa-warning-on-dark); }
+.np-toast--info .np-toast__icon { color: var(--npa-info-on-dark); }
+.np-notices__more { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+.np-notify-stack { display: flex; flex-direction: column; gap: 12px; width: 380px; max-width: 100%; }
+.np-notify { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 14px 10px 14px 16px; background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-lg); box-shadow: var(--npa-shadow-3); }
+.np-notify__icon { flex: none; display: flex; padding-top: 1px; color: var(--npa-text-2); }
+.np-notify--success .np-notify__icon { color: var(--npa-success-solid); }
+.np-notify--warning .np-notify__icon { color: var(--npa-warning-solid); }
+.np-notify--danger .np-notify__icon { color: var(--npa-danger-solid); }
+.np-notify--info .np-notify__icon { color: var(--npa-info-solid); }
+.np-notify__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.np-notify__title { font-weight: var(--npa-fw-semibold); }
+.np-notify__text { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-2); }
+.np-notify__meta { font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-3); }
+.np-notify__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.np-notify__close { flex: none; margin: -6px 0 0; }
+
+.np-popconfirm { position: relative; width: 300px; max-width: 100%; padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 12px; background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); box-shadow: var(--npa-shadow-3); }
+.np-popconfirm__body { display: flex; gap: 10px; }
+.np-popconfirm__icon { flex: none; display: flex; padding-top: 1px; color: var(--npa-warning-solid); }
+.np-popconfirm--danger .np-popconfirm__icon { color: var(--npa-danger-solid); }
+.np-popconfirm__title { font-weight: var(--npa-fw-semibold); }
+.np-popconfirm__text { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-2); }
+.np-popconfirm__actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 箭头：data-placement 写浮层在触发元素的哪一侧，箭头画在反方向 */
+.np-arrow { position: relative; }
+.np-arrow::before { content: ""; position: absolute; width: 10px; height: 10px; background: inherit; border: 1px solid var(--npa-border); transform: rotate(45deg); }
+.np-tooltip.np-arrow::before { border-color: transparent; width: 8px; height: 8px; }
+.np-arrow[data-placement="bottom"]::before { top: -6px; left: calc(50% - 5px); border-right-color: transparent; border-bottom-color: transparent; }
+.np-arrow[data-placement="top"]::before { bottom: -6px; left: calc(50% - 5px); border-left-color: transparent; border-top-color: transparent; }
+.np-arrow[data-placement="right"]::before { left: -6px; top: calc(50% - 5px); border-top-color: transparent; border-right-color: transparent; }
+.np-arrow[data-placement="left"]::before { right: -6px; top: calc(50% - 5px); border-bottom-color: transparent; border-left-color: transparent; }
+.np-arrow[data-align="start"][data-placement="bottom"]::before, .np-arrow[data-align="start"][data-placement="top"]::before { left: 20px; }
+.np-arrow[data-align="end"][data-placement="bottom"]::before, .np-arrow[data-align="end"][data-placement="top"]::before { left: auto; right: 20px; }
+.np-tooltip.np-arrow[data-placement="bottom"]::before { top: -4px; left: calc(50% - 4px); }
+.np-tooltip.np-arrow[data-placement="top"]::before { bottom: -4px; left: calc(50% - 4px); }
+.np-tooltip.np-arrow[data-placement="right"]::before { left: -4px; top: calc(50% - 4px); }
+.np-tooltip.np-arrow[data-placement="left"]::before { right: -4px; top: calc(50% - 4px); }
+
+.np-unread { flex: none; width: 8px; height: 8px; border-radius: var(--npa-r-full); background: var(--npa-accent); }
+.np-list__item.is-unread { background: var(--npa-surface-subtle); }
+

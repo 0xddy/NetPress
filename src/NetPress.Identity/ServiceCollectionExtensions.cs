@@ -85,6 +85,12 @@ public static class ServiceCollectionExtensions
                         {
                             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                         }
+                        else if (IsAdmin(context.Request))
+                        {
+                            // 后台有自己的登录页；returnUrl 只带路径与查询串（不带主机，防开放跳转）
+                            var returnUrl = context.Request.PathBase + context.Request.Path + context.Request.QueryString;
+                            context.Response.Redirect($"/admin/login?returnUrl={Uri.EscapeDataString(returnUrl)}");
+                        }
                         else
                         {
                             context.Response.Redirect(context.RedirectUri);
@@ -123,6 +129,8 @@ public static class ServiceCollectionExtensions
     }
 
     private static bool IsApi(HttpRequest request) => request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsAdmin(HttpRequest request) => request.Path.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>能力注册表：核心能力先登记，冻结时按内容类型与分类法生成各自的能力。</summary>
     private sealed class IdentityRegistryContributor : IShellRegistryContributor

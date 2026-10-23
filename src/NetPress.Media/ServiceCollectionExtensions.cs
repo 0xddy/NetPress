@@ -47,6 +47,8 @@ public static class ServiceCollectionExtensions
                 .Label("媒体")
                 .Supports(ContentFeature.Title | ContentFeature.Author)
                 .Capabilities(authors: [CoreRoles.Author], contributors: [])
+                // 后台有自己的媒体库页（/admin/media），不走通用的内容列表 / 编辑页
+                .Admin(icon: "media", show: false)
                 .Internal());
             registries.Add(typeof(IImageSizeRegistry), new ImageSizeRegistry(), RegistrySet.CorePluginId);
         }

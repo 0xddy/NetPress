@@ -12,10 +12,11 @@ TestResults/
 node_modules/
 client/**/dist/
 src/NetPress.Admin/wwwroot/editor/
-src/NetPress.Admin/wwwroot/admin/
+src/NetPress.UI/wwwroot/
 
-# 本地数据与密钥
+# 本地数据与密钥（宿主从项目目录跑时数据目录在 src/NetPress.Host/data）
 /data/
+src/NetPress.Host/data/
 *.db
 *.db-shm
 *.db-wal

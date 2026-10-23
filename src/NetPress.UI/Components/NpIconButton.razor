@@ -1,0 +1,55 @@
+@* 图标按钮（规范 C1）：只有图标，必须给 Label 作 aria-label；描边变体用于分页。 *@
+@if (Href is not null)
+{
+    <a @attributes="AdditionalAttributes" class="@Class" href="@Href" aria-label="@Label" aria-disabled="@(Disabled ? "true" : null)"><NpIcon Name="@Icon" Size="@IconSize" /></a>
+}
+else
+{
+    <button @attributes="AdditionalAttributes" type="@Type" class="@Class" aria-label="@Label" disabled="@Disabled" aria-pressed="@(Pressed is null ? null : Pressed.Value ? "true" : "false")" @onclick="OnClick"><NpIcon Name="@Icon" Size="@IconSize" /></button>
+}
+
+@code {
+    /// <summary>图标名。</summary>
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = NpIcons.Missing;
+
+    /// <summary>无障碍名字（<c>aria-label</c>），必填。</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>尺寸：Xs / Sm / Md / Lg。</summary>
+    [Parameter]
+    public NpSize Size { get; set; } = NpSize.Md;
+
+    /// <summary>描边变体（分页按钮）。</summary>
+    [Parameter]
+    public bool Outline { get; set; }
+
+    /// <summary>切换态（<c>aria-pressed</c>），如「显示密码」；<see langword="null"/> 不是切换按钮。</summary>
+    [Parameter]
+    public bool? Pressed { get; set; }
+
+    /// <summary>禁用。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>按钮类型。</summary>
+    [Parameter]
+    public string Type { get; set; } = "button";
+
+    /// <summary>给了就渲染成链接。</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    /// <summary>点击（只在交互式渲染下有效）。</summary>
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-icon-btn", Outline ? "np-icon-btn--outline" : null, NpClasses.Size("np-icon-btn", Size), NpClasses.Extra(AdditionalAttributes));
+
+    private int IconSize => Size switch { NpSize.Xs => 14, NpSize.Sm => 16, NpSize.Lg => 20, _ => 18 };
+}

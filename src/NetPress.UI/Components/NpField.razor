@@ -1,0 +1,128 @@
+@* 字段（规范 C2「字段的结构」、C3）：标签（必填加红星）+ 控件插槽 + 说明 / 错误；
+   给了字数统计时说明、错误与计数一起放进 np-field__foot（规范 admin.css 13a）。
+   渲染方式：静态。自定义控件用这个组件得到和 NpInput 一致的版式；控件自己写 aria-invalid 与
+   aria-describedby（指向 {id}-help / {id}-error），无 JS 时照常可填与提交。 *@
+<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-field", NpClasses.Extra(AdditionalAttributes))">
+  @if (Label is not null)
+  {
+    @if (For is not null)
+    {
+      <label class="np-label" for="@For">@Label@Req</label>
+    }
+    else
+    {
+      <span class="np-label">@Label@Req</span>
+    }
+  }
+  @ChildContent
+  @if (Counter is not null)
+  {
+    <div class="np-field__foot">
+      @if (Help is not null)
+      {
+        <span class="np-help" id="@HelpId">@Help</span>
+      }
+      @if (Error is not null)
+      {
+        <span class="np-field-error" id="@ErrorId"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@Error</span>
+      }
+      <span class="np-counter" data-state="@(CounterOver ? "over" : null)">@Counter</span>
+    </div>
+  }
+  else
+  {
+    @if (Help is not null)
+    {
+      <span class="np-help" id="@HelpId">@Help</span>
+    }
+    @if (Error is not null)
+    {
+      <span class="np-field-error" id="@ErrorId"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@Error</span>
+    }
+  }
+</div>
+
+@code {
+    private static int _next;
+
+    /// <summary>控件的 id：标签的 <c>for</c>，也是说明与错误的 id 前缀。</summary>
+    [Parameter]
+    public string? For { get; set; }
+
+    /// <summary>标签。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>说明：格式与后果，一两句话。</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>错误：非空时控件要带 <c>aria-invalid="true"</c>。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>必填：标签后加红星。</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    /// <summary>字数统计的文字（如 <c>52 / 300</c>）；给了就出现 np-field__foot。</summary>
+    [Parameter]
+    public string? Counter { get; set; }
+
+    /// <summary>字数超限：计数变危险色（<c>data-state="over"</c>）。</summary>
+    [Parameter]
+    public bool CounterOver { get; set; }
+
+    /// <summary>控件。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    /// <summary>说明的 id。</summary>
+    public string? HelpId => For is null ? null : For + "-help";
+
+    /// <summary>错误的 id。</summary>
+    public string? ErrorId => For is null ? null : For + "-error";
+
+    private RenderFragment? Req => Required ? ReqMark : null;
+
+    private static RenderFragment ReqMark => static builder =>
+    {
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", "np-label__req");
+        builder.AddAttribute(2, "aria-hidden", "true");
+        builder.AddContent(3, "*");
+        builder.CloseElement();
+    };
+
+    /// <summary>没给 Id 也没给 Name 时的自动 id。</summary>
+    /// <returns>形如 <c>np-f-3</c> 的 id。</returns>
+    internal static string NewId() =>
+        "np-f-" + System.Threading.Interlocked.Increment(ref _next).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>按有没有说明与错误拼 <c>aria-describedby</c>：两者都有时空格分隔，说明在前。</summary>
+    /// <param name="id">控件 id。</param>
+    /// <param name="help">说明。</param>
+    /// <param name="error">错误。</param>
+    /// <returns><c>aria-describedby</c> 的值；都没有时 <see langword="null"/>。</returns>
+    internal static string? DescribedBy(string? id, string? help, string? error)
+    {
+        if (id is null)
+        {
+            return null;
+        }
+
+        var hasHelp = !string.IsNullOrEmpty(help);
+        var hasError = !string.IsNullOrEmpty(error);
+        return (hasHelp, hasError) switch
+        {
+            (true, true) => id + "-help " + id + "-error",
+            (true, false) => id + "-help",
+            (false, true) => id + "-error",
+            _ => null,
+        };
+    }
+}

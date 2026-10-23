@@ -1,0 +1,35 @@
+@* 通知区（35 G1）：页头之上的横幅堆叠。持久的不能关；可关的由 npui.js 按 id 记在浏览器本地；超过 3 条折叠为「还有 n 条」。 *@
+@if (Items.Count > 0)
+{
+  <div class="np-notices" data-np-notices>
+    @foreach (var notice in Items)
+    {
+      <NpBanner Tone="@Tone(notice.Tone)" Title="@notice.Title" Dismissible="@notice.Dismissible" Id="@("notice:" + notice.Id)">
+        <ChildContent>@notice.Body</ChildContent>
+        <Actions>
+          @if (notice.Actions is { Count: > 0 } actions)
+          {
+            for (var i = 0; i < actions.Count; i++)
+            {
+              <NpButton Href="@actions[i].Url" Size="NpSize.Sm" Variant="@(i == actions.Count - 1 && actions.Count > 1 ? NpVariant.Primary : NpVariant.Default)">@actions[i].Label</NpButton>
+            }
+          }
+        </Actions>
+      </NpBanner>
+    }
+  </div>
+}
+
+@code {
+    /// <summary>通知（已排序）。</summary>
+    [Parameter]
+    public IReadOnlyList<AdminNotice> Items { get; set; } = [];
+
+    private static NpTone Tone(AdminNoticeTone tone) => tone switch
+    {
+        AdminNoticeTone.Danger => NpTone.Danger,
+        AdminNoticeTone.Warning => NpTone.Warning,
+        AdminNoticeTone.Success => NpTone.Success,
+        _ => NpTone.Info,
+    };
+}

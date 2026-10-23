@@ -1,0 +1,40 @@
+@* 代码（规范 C4、13 节）：Inline 是夹在文字里的 np-code-inline（标识符、路径、选项名），
+   否则是 np-code 代码块（等宽、保留换行、横向滚动）。渲染方式：静态。 *@
+@if (Inline)
+{
+  <code @attributes="AdditionalAttributes" class="@NpClasses.Join("np-code-inline", NpClasses.Extra(AdditionalAttributes))">@Body</code>
+}
+else
+{
+  <pre @attributes="AdditionalAttributes" class="@NpClasses.Join("np-code", NpClasses.Extra(AdditionalAttributes))" tabindex="0"><code>@Body</code></pre>
+}
+
+@code {
+    /// <summary>行内代码。</summary>
+    [Parameter]
+    public bool Inline { get; set; }
+
+    /// <summary>代码文本（原样输出，不转义成标记）。</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>代码内容；给了 <see cref="Text"/> 就用它。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private RenderFragment Body => builder =>
+    {
+        if (Text is not null)
+        {
+            builder.AddContent(0, Text);
+        }
+        else
+        {
+            builder.AddContent(1, ChildContent);
+        }
+    };
+}

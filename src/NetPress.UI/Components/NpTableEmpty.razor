@@ -1,0 +1,29 @@
+@* 表格的空态行（规范 C6、C7）：一整行跨全部列，里面是 NpEmpty。渲染方式：静态。
+   两种说法分清楚（C6）：一条都还没有 → 「还没有文章」+ 新建按钮；筛选后没有 → 「没有匹配的文章」+ 清除筛选。 *@
+<tr>
+  <td colspan="@Columns">
+    <NpEmpty Title="@Title" Icon="@Icon" Actions="@Actions" ChildContent="@ChildContent" />
+  </td>
+</tr>
+
+@code {
+    /// <summary>跨多少列（表头的列数）。</summary>
+    [Parameter, EditorRequired]
+    public int Columns { get; set; } = 1;
+
+    /// <summary>标题（「还没有文章」「没有匹配的文章」）。</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>图标名：一条都没有时用对象自己的图标，筛选没结果时用 <c>search</c>。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>最多一句说明。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>按钮（「写文章」「清除筛选」）。</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+}

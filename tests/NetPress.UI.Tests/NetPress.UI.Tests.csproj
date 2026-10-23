@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.UI.Tests</RootNamespace>
+    <Description>NP/UI 组件测试：bUnit 渲染每个组件的每个变体与状态，用 Verify 快照锁定 HTML 输出（结构、类名、ARIA）。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../src/NetPress.UI/NetPress.UI.csproj" />
+    <PackageReference Include="bunit" />
+    <PackageReference Include="Verify.XunitV3" />
+  </ItemGroup>
+
+</Project>

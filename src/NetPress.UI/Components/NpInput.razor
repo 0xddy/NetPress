@@ -1,0 +1,203 @@
+@* 输入框（规范 C2，补充变体见 admin.css 13a）：text / password / email / url / search / number…
+   三档尺寸、标题输入、等宽、前后缀文字（np-input-group）、前置图标与右侧按钮（np-input-wrap）、字数统计。
+   渲染方式：静态——原生 <input>，清除（data-np-clearable）、显示密码（data-np-reveal）由行为层增强；
+   无 JS 时这两个按钮点了没反应，输入框本身照常可填、可提交。
+   前后缀与「图标 / 清除 / 显示密码」不同时用（规范没有这个组合）：都给了以前后缀为准。 *@
+<NpField For="@FieldId" Label="@Label" Help="@Help" Error="@Error" Required="@Required" Counter="@Counter" CounterOver="@CounterOver">
+  @{
+    RenderFragment control =
+      @<input @attributes="AdditionalAttributes" class="@InputClass" type="@Type" id="@FieldId" name="@Name" value="@Value" placeholder="@Placeholder"
+              maxlength="@MaxLength" disabled="@Disabled" readonly="@ReadOnly" required="@Required" autofocus="@AutoFocus"
+              aria-invalid="@(HasError ? "true" : null)" aria-describedby="@DescribedBy"
+              data-np-clearable="@(Clearable ? "" : null)"
+              @onchange="ChangeCallback" />;
+  }
+  @if (HasAddon)
+  {
+    <div class="np-input-group">
+      @if (Prefix is not null)
+      {
+        <span class="np-input-group__addon">@Prefix</span>
+      }
+      @control
+      @if (Suffix is not null)
+      {
+        <span class="np-input-group__addon">@Suffix</span>
+      }
+    </div>
+  }
+  else if (HasWrap)
+  {
+    <div class="@WrapClass">
+      @if (Icon is not null)
+      {
+        <span class="np-input-wrap__icon"><NpIcon Name="@Icon" Size="16" /></span>
+      }
+      @control
+      @if (EndCount > 0)
+      {
+        <span class="np-input-wrap__end">
+          @if (ShowPassword)
+          {
+            <NpIconButton Icon="eye" Label="@Text["showPassword"]" Size="NpSize.Sm" Pressed="false" data-np-reveal="@FieldId" aria-controls="@FieldId" />
+          }
+          @if (Clearable)
+          {
+            <NpIconButton Icon="close" Label="@Text["clear"]" Size="NpSize.Xs" data-np-clear="@FieldId" />
+          }
+        </span>
+      }
+    </div>
+  }
+  else
+  {
+    @control
+  }
+</NpField>
+
+@code {
+    private string? _autoId;
+
+    /// <summary>值；支持 <c>@@bind-Value</c>。</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>值变了。</summary>
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>原生 <c>name</c>（静态表单提交要用）；没给 Id 时也作 id。</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>控件 id；缺省取 Name，都没有就自动生成。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>标签。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>说明。</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>错误：非空时带 <c>aria-invalid</c> 并关联 <c>{id}-error</c>。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>必填。</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    /// <summary>禁用。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>只读。</summary>
+    [Parameter]
+    public bool ReadOnly { get; set; }
+
+    /// <summary>占位文字（不替代标签）。</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    /// <summary>尺寸：Sm / Md / Lg。</summary>
+    [Parameter]
+    public NpSize Size { get; set; } = NpSize.Md;
+
+    /// <summary>原生类型：text（默认）、password、email、url、search、number…</summary>
+    [Parameter]
+    public string Type { get; set; } = "text";
+
+    /// <summary>可清除：输入框上加 <c>data-np-clearable</c>，右侧出现清除按钮。</summary>
+    [Parameter]
+    public bool Clearable { get; set; }
+
+    /// <summary>密码可见切换：右侧「显示密码」图标按钮（<c>data-np-reveal</c>）。</summary>
+    [Parameter]
+    public bool ShowPassword { get; set; }
+
+    /// <summary>上限字数（原生 <c>maxlength</c>）。</summary>
+    [Parameter]
+    public int? MaxLength { get; set; }
+
+    /// <summary>显示字数统计；配 <see cref="MaxLength"/> 出现「已输入 / 上限」，超限变危险色。</summary>
+    [Parameter]
+    public bool ShowCount { get; set; }
+
+    /// <summary>前置文字（如 <c>https://</c>、永久链接的前缀）。</summary>
+    [Parameter]
+    public string? Prefix { get; set; }
+
+    /// <summary>后置文字（如 <c>篇 / 页</c>、<c>px</c>）。</summary>
+    [Parameter]
+    public string? Suffix { get; set; }
+
+    /// <summary>前置图标名（搜索框的放大镜）。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>等宽：路径、哈希、令牌、代码片段。</summary>
+    [Parameter]
+    public bool Mono { get; set; }
+
+    /// <summary>编辑页顶部的大标题输入。</summary>
+    [Parameter]
+    public bool Title { get; set; }
+
+    /// <summary>载入后自动聚焦。</summary>
+    [Parameter]
+    public bool AutoFocus { get; set; }
+
+    /// <summary>透传到控件（input）：data-*、aria-* 与布局类。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private string FieldId => Id ?? Name ?? (_autoId ??= NpField.NewId());
+
+    private bool HasError => !string.IsNullOrEmpty(Error);
+
+    private string? DescribedBy => NpField.DescribedBy(FieldId, Help, Error);
+
+    private bool HasAddon => Prefix is not null || Suffix is not null;
+
+    private int EndCount => (Clearable ? 1 : 0) + (ShowPassword ? 1 : 0);
+
+    private bool HasWrap => Icon is not null || EndCount > 0;
+
+    private string InputClass => NpClasses.Join(
+        "np-input",
+        Title ? "np-input--title" : NpClasses.Size("np-input", Size),
+        Mono ? "np-input--mono" : null,
+        NpClasses.Extra(AdditionalAttributes));
+
+    private string WrapClass => NpClasses.Join(
+        "np-input-wrap",
+        Icon is not null ? "np-input-wrap--icon" : null,
+        EndCount > 0 ? "np-input-wrap--end" : null,
+        EndCount > 1 ? "np-input-wrap--end2" : null);
+
+    private string? Counter => ShowCount
+        ? MaxLength is int max
+            ? Length.ToString(System.Globalization.CultureInfo.CurrentCulture) + " / " + max.ToString(System.Globalization.CultureInfo.CurrentCulture)
+            : Length.ToString(System.Globalization.CultureInfo.CurrentCulture)
+        : null;
+
+    private bool CounterOver => MaxLength is int max && Length > max;
+
+    private int Length => Value?.Length ?? 0;
+
+    // 没有订阅 ValueChanged（静态表单直接提交）时不挂事件，输出和手写的原生控件一样干净。
+    private EventCallback<ChangeEventArgs> ChangeCallback =>
+        ValueChanged.HasDelegate ? EventCallback.Factory.Create<ChangeEventArgs>(this, OnChangeAsync) : default;
+
+    private Task OnChangeAsync(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString();
+        return ValueChanged.InvokeAsync(Value);
+    }
+}

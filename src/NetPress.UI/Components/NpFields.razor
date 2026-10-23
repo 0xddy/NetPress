@@ -1,0 +1,12 @@
+@* 上标签表单（规范 C3）：对话框、抽屉、编辑页侧栏用这一种；字段之间统一间距。渲染方式：静态。 *@
+<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-fields", NpClasses.Extra(AdditionalAttributes))">@ChildContent</div>
+
+@code {
+    /// <summary>字段。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

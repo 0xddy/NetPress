@@ -1,0 +1,19 @@
+@* 键值表（规范 C4，np-dl）：键列按最长的键自适应；几组键值要上下对齐时用 Wide（键列固定 160）。
+   渲染方式：静态。条目用 <see cref="NpDescription"/> 子组件写，输出原生 dt / dd。值里可以有链接和状态色，但不放按钮。 *@
+<dl @attributes="AdditionalAttributes" class="@Class">@ChildContent</dl>
+
+@code {
+    /// <summary>键列固定 160（<c>np-dl--wide</c>）。</summary>
+    [Parameter]
+    public bool Wide { get; set; }
+
+    /// <summary>条目：一串 <see cref="NpDescription"/>。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-dl", Wide ? "np-dl--wide" : null, NpClasses.Extra(AdditionalAttributes));
+}

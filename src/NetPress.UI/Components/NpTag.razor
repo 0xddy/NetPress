@@ -1,0 +1,20 @@
+@* 状态点（规范 C4「状态点」，np-status）：圆点 + 文字，按色调。比徽标（NpBadge / np-badge）轻，
+   用在详情页、卡片、诊断表里描述「运行状况」这类持续的状态；同一列里状态点和徽标二选一，不混用。
+   渲染方式：静态。颜色之外一定有字，色弱与黑白打印也读得懂。 *@
+<span @attributes="AdditionalAttributes" class="@Class">@ChildContent</span>
+
+@code {
+    /// <summary>色调；中性也有修饰类（<c>np-status--neutral</c>）。</summary>
+    [Parameter]
+    public NpTone Tone { get; set; }
+
+    /// <summary>状态文字（必须有字，不能只靠颜色）。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-status", Tone == NpTone.Neutral ? "np-status--neutral" : NpClasses.Tone("np-status", Tone), NpClasses.Extra(AdditionalAttributes));
+}

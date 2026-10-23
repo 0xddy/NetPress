@@ -1,0 +1,142 @@
+@* 单选组（规范 C14）：竖排（np-choice-list，缺省）、横排（--inline）、卡片式（np-choice-cards，带说明）。
+   2–6 项；更多用 NpSelect。一定有一项默认选中，「不设置」也写成一个选项。
+   给了 Label 就按规范包一层 fieldset + legend（整组禁用也靠 fieldset disabled）；没给时根元素是选项列表，
+   带 role="radiogroup"，名字由外层的 NpField / NpSettingsRow 或透传的 aria-label 给。
+   渲染方式：静态——原生 radio，键盘与读屏天然正确，无 JS 完全可用。 *@
+@{
+  RenderFragment items =
+    @<text>
+      @for (var i = 0; i < Options.Count; i++)
+      {
+        var option = Options[i];
+        var id = ItemId(i);
+        if (Cards)
+        {
+          <label class="np-choice-card">
+            <input type="radio" id="@id" name="@Name" value="@option.Value" checked="@(option.Value == Value)" disabled="@(option.Disabled || Disabled || ReadOnly)" @onchange="ItemCallback(option.Value)" />
+            <span class="np-choice-card__text"><span class="np-choice-card__title">@option.Label</span>@if (option.Description is not null)
+              {<span class="np-choice-card__desc">@option.Description</span>}</span>
+          </label>
+        }
+        else
+        {
+          <label class="@NpClasses.Join("np-check", option.Disabled || Disabled || ReadOnly ? "is-disabled" : null)">
+            <input type="radio" id="@id" name="@Name" value="@option.Value" checked="@(option.Value == Value)" disabled="@(option.Disabled || Disabled || ReadOnly)" @onchange="ItemCallback(option.Value)" />
+            <span class="np-check__text">@option.Label@if (option.Description is not null)
+              {<span class="np-check__help">@option.Description</span>}</span>
+          </label>
+        }
+      }
+    </text>;
+
+  RenderFragment notes =
+    @<text>
+      @if (Help is not null)
+      {
+        <span class="np-help" id="@HelpId">@Help</span>
+      }
+      @if (Error is not null)
+      {
+        <span class="np-field-error" id="@ErrorId"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@Error</span>
+      }
+    </text>;
+}
+@if (Label is not null)
+{
+  <fieldset @attributes="AdditionalAttributes" class="np-fieldset" disabled="@(Disabled || ReadOnly)" aria-describedby="@DescribedBy">
+    <legend>@Label@if (Required)
+      {<span class="np-label__req" aria-hidden="true">*</span>}</legend>
+    <div class="@ListClass">@items</div>
+    @notes
+  </fieldset>
+}
+else
+{
+  <div @attributes="AdditionalAttributes" class="@ListClass" role="radiogroup" aria-describedby="@DescribedBy">@items</div>
+  @notes
+}
+
+@code {
+    private string? _autoId;
+
+    /// <summary>选中的值；支持 <c>@@bind-Value</c>。</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>值变了。</summary>
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>选项；卡片式时 <see cref="NpOption.Description"/> 作每张卡片的一句说明，竖排时作选项下的说明。</summary>
+    [Parameter]
+    public IReadOnlyList<NpOption> Options { get; set; } = [];
+
+    /// <summary>原生 <c>name</c>（一组共用，静态表单提交要用）；没给 Id 时也作 id 前缀。</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>id 前缀：每项的 id 是 <c>{id}-{序号}</c>。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>组标题：给了就输出 <c>fieldset</c> + <c>legend</c>。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>说明。</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>错误。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>必填：组标题后加红星。</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    /// <summary>整组禁用：原因只在组下方写一次，不在每项后面重复。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>只读：单选没有只读，按规范改成整组禁用。</summary>
+    [Parameter]
+    public bool ReadOnly { get; set; }
+
+    /// <summary>竖排（缺省）；<see langword="false"/> 为横排（<c>np-choice-list--inline</c>，选项短且不带说明时用）。</summary>
+    [Parameter]
+    public bool Vertical { get; set; } = true;
+
+    /// <summary>卡片式：选项需要解释结果、且只有 2–4 个时用。</summary>
+    [Parameter]
+    public bool Cards { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string GroupId => Id ?? Name ?? (_autoId ??= NpField.NewId());
+
+    private string? HelpId => Help is null ? null : GroupId + "-help";
+
+    private string? ErrorId => Error is null ? null : GroupId + "-error";
+
+    private string? DescribedBy => NpField.DescribedBy(GroupId, Help, Error);
+
+    private string ListClass => Cards
+        ? "np-choice-cards"
+        : NpClasses.Join("np-choice-list", Vertical ? null : "np-choice-list--inline");
+
+    private string ItemId(int index) =>
+        GroupId + "-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    // 没有订阅 ValueChanged（静态表单直接提交）时不挂事件。
+    private EventCallback<ChangeEventArgs> ItemCallback(string value) =>
+        ValueChanged.HasDelegate ? EventCallback.Factory.Create<ChangeEventArgs>(this, _ => OnChangeAsync(value)) : default;
+
+    private Task OnChangeAsync(string value)
+    {
+        Value = value;
+        return ValueChanged.InvokeAsync(Value);
+    }
+}

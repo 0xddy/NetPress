@@ -1,0 +1,40 @@
+@* 进度条（规范 C7，np-progress）：6 高的轨道 + 填充条；Thin 是 2 高的细线（卡片顶部）。
+   渲染方式：增强 —— 百分比写在 data-np-progress 上（不写行内样式，CSP 不允许），npui.js 经 CSSOM 设 __bar 的宽度；
+   无 JS 时只剩空轨道，所以旁边一定另有数字或文字说明进度。 *@
+<div @attributes="AdditionalAttributes" class="@Class" role="progressbar" aria-valuenow="@Clamped" aria-valuemin="0" aria-valuemax="100" aria-label="@Label">
+  <div class="np-progress__bar" data-np-progress="@Clamped"></div>
+</div>
+
+@code {
+    /// <summary>百分比 0–100。</summary>
+    [Parameter]
+    public int Value { get; set; }
+
+    /// <summary>色调：失败用 Danger，接近上限用 Warning，完成用 Success；规范只画了这三种，Info 与 Neutral 都是默认的石墨色。</summary>
+    [Parameter]
+    public NpTone Tone { get; set; }
+
+    /// <summary>细线版（<c>np-progress--thin</c>）。</summary>
+    [Parameter]
+    public bool Thin { get; set; }
+
+    /// <summary>无障碍名字（「上传进度」）；旁边已有可见文字时可以不给。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private int Clamped => Math.Clamp(Value, 0, 100);
+
+    private string Class => NpClasses.Join("np-progress", ToneClass, Thin ? "np-progress--thin" : null, NpClasses.Extra(AdditionalAttributes));
+
+    private string? ToneClass => Tone switch
+    {
+        NpTone.Success => "np-progress--success",
+        NpTone.Warning => "np-progress--warning",
+        NpTone.Danger => "np-progress--danger",
+        _ => null,
+    };
+}

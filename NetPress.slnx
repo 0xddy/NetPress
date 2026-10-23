@@ -27,6 +27,7 @@
     <Project Path="src/NetPress.Media/NetPress.Media.csproj" />
     <Project Path="src/NetPress.Jobs/NetPress.Jobs.csproj" />
     <Project Path="src/NetPress.Api/NetPress.Api.csproj" />
+    <Project Path="src/NetPress.UI/NetPress.UI.csproj" />
     <Project Path="src/NetPress.Admin/NetPress.Admin.csproj" />
     <Project Path="src/NetPress.Host/NetPress.Host.csproj" />
     <Project Path="src/NetPress.Cli/NetPress.Cli.csproj" />
@@ -65,5 +66,7 @@
     <Project Path="tests/NetPress.Content.Tests/NetPress.Content.Tests.csproj" />
     <Project Path="tests/NetPress.Cli.Tests/NetPress.Cli.Tests.csproj" />
     <Project Path="tests/NetPress.Integration.Tests/NetPress.Integration.Tests.csproj" />
+    <Project Path="tests/NetPress.UI.Tests/NetPress.UI.Tests.csproj" />
+    <Project Path="tests/NetPress.Admin.Tests/NetPress.Admin.Tests.csproj" />
   </Folder>
 </Solution>

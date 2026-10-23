@@ -1,0 +1,27 @@
+@* 转圈（规范 C7，np-spinner）：12 / 16 / 24 三档。渲染方式：静态。
+   单独出现时是一条状态（role="status" + aria-label，读屏念「正在加载…」）；
+   夹在按钮、清单项里当装饰时给 Decorative，只输出 aria-hidden（按钮自己已经有 aria-busy）。 *@
+<span @attributes="AdditionalAttributes" class="@Class" role="@(Decorative ? null : "status")" aria-label="@(Decorative ? null : Label ?? Text["loading"])" aria-hidden="@(Decorative ? "true" : null)"></span>
+
+@code {
+    /// <summary>尺寸：Xs / Sm 12，Md 16（默认），Lg 24。</summary>
+    [Parameter]
+    public NpSize Size { get; set; } = NpSize.Md;
+
+    /// <summary>读屏念的文字；缺省「正在加载…」。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>装饰性：只输出 <c>aria-hidden</c>（放在已经有 <c>aria-busy</c> 的按钮、清单项里）。</summary>
+    [Parameter]
+    public bool Decorative { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private string Class => NpClasses.Join("np-spinner", Size is NpSize.Xs or NpSize.Sm ? "np-spinner--sm" : Size == NpSize.Lg ? "np-spinner--lg" : null, NpClasses.Extra(AdditionalAttributes));
+}

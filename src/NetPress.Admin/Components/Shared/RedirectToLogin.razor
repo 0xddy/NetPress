@@ -1,0 +1,15 @@
+@inject NavigationManager Navigation
+@inject AdminContext Admin
+@code {
+    protected override void OnInitialized()
+    {
+        if (Admin.IsAuthenticated)
+        {
+            // 登录了但没权限：页面自己渲染「没有权限」，这里不跳
+            return;
+        }
+
+        var returnUrl = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"{AdminPaths.Login}?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+    }
+}

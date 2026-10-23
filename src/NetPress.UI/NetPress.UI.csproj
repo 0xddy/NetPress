@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.UI</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>NP/UI：NetPress 后台组件库（Blazor）。Np* 组件只输出「后台设计规范 · 石墨 1.0」里的 HTML 结构、类名与 ARIA，样式与行为脚本随包附带（wwwroot/npui.css、npui.js）。插件的后台 Razor 页面与核心页面共用这一份。</Description>
+    <PackageTags>netpress;cms;admin;ui;blazor</PackageTags>
+    <!-- 组件参数、CSS 类名、语义令牌名是公开契约，与 SDK 同一个主版本；破坏性改动只在主版本（docs/plan/36-np-ui.html §七） -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- 构建产物（client/npui 的 Vite 输出）不进 git：CI 先跑 pnpm build 再 dotnet build -->
+    <StaticWebAssetBasePath>_content/NetPress.UI</StaticWebAssetBasePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

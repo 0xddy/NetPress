@@ -1,0 +1,79 @@
+@* 统计数字（规范 C4）：标签（带图标）+ 数值 + 一行说明；给了 Href 整块可点。渲染方式：静态。 *@
+@if (Href is not null)
+{
+  <a @attributes="AdditionalAttributes" class="@Class" href="@Href">@Inner</a>
+}
+else
+{
+  <div @attributes="AdditionalAttributes" class="@Class">@Inner</div>
+}
+
+@code {
+    /// <summary>标签。</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>数值（已格式化）。</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = "";
+
+    /// <summary>标签前的图标名。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>数值下的一行说明。</summary>
+    [Parameter]
+    public string? Meta { get; set; }
+
+    /// <summary>数值的色调（失败数用 Danger）。</summary>
+    [Parameter]
+    public NpTone Tone { get; set; }
+
+    /// <summary>整块可点的地址。</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    /// <summary>放在卡片里（加 np-card）。</summary>
+    [Parameter]
+    public bool Card { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join(Card ? "np-card" : null, "np-stat", Card ? "np-stat--card" : null, NpClasses.Extra(AdditionalAttributes));
+
+    private string ValueClass => NpClasses.Join("np-stat__value", Tone == NpTone.Danger ? "np-danger-text" : null);
+
+    private RenderFragment Inner => builder =>
+    {
+        var seq = 0;
+        builder.OpenElement(seq++, "span");
+        builder.AddAttribute(seq++, "class", "np-stat__label");
+        if (Icon is not null)
+        {
+            builder.OpenComponent<NpIcon>(seq++);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Name), Icon);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Size), 16);
+            builder.CloseComponent();
+        }
+        else
+        {
+            seq += 3;
+        }
+
+        builder.AddContent(seq++, Label);
+        builder.CloseElement();
+        builder.OpenElement(seq++, "span");
+        builder.AddAttribute(seq++, "class", ValueClass);
+        builder.AddContent(seq++, Value);
+        builder.CloseElement();
+        if (Meta is not null)
+        {
+            builder.OpenElement(seq++, "span");
+            builder.AddAttribute(seq++, "class", "np-stat__meta");
+            builder.AddContent(seq++, Meta);
+            builder.CloseElement();
+        }
+    };
+}

@@ -1,16 +1,211 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Endpoints;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NetPress.Admin.Components;
+using NetPress.Admin.Services;
+using NetPress.Data;
+using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
+using NetPress.UI;
+using NetPress.Users;
 
 namespace NetPress.Admin;
 
-/// <summary>注册后台外壳。</summary>
+/// <summary>注册管理后台。</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>注册后台菜单注册表、声明式表单与列表（阶段 6 补全）。</summary>
+    /// <summary>
+    /// 注册后台：菜单与命令面板注册表（每个 Shell 一份，插件 <c>shell.Admin.Menu / Commands</c>）、Blazor（静态 SSR + 交互式服务端，服务与端点都在 Shell 里，
+    /// 随 Shell 重建）、NP/UI 的静态资源、以及组装菜单 / 通知 / 命令的请求作用域服务。页面路由在 <c>/admin</c> 下，插件程序集里 <c>@page "/admin/…"</c> 的组件自动参与路由。
+    /// </summary>
     /// <param name="services">服务集合。</param>
+    /// <param name="configure">选项。</param>
     /// <returns>同一个服务集合。</returns>
-    public static IServiceCollection AddNetPressAdmin(this IServiceCollection services)
+    public static IServiceCollection AddNetPressAdmin(this IServiceCollection services, Action<AdminOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        var options = new AdminOptions();
+        configure?.Invoke(options);
+        services.AddSingleton(options);
+        services.AddSingleton<IShellRegistryContributor, CoreMenuContributor>();
+        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, context) =>
+        {
+            var settings = host.GetRequiredService<AdminOptions>();
+            shell.AddSingleton(settings);
+            // 外壳要的宿主单例：站点运行时、插件状态 / 更新 / 选项、数据库提供者（仪表盘显示）
+            shell.AddSingleton(host.GetRequiredService<ShellHost>());
+            shell.AddSingleton(host.GetRequiredService<IPluginStateStore>());
+            shell.AddSingleton(host.GetRequiredService<IPluginUpdater>());
+            shell.AddSingleton(host.GetRequiredService<IOptions<PluginOptions>>());
+            if (host.GetService<IDatabaseProvider>() is { } database)
+            {
+                shell.AddSingleton(database);
+            }
+
+            // Blazor 的服务要 IConfiguration 与 IWebHostEnvironment：宿主有的内核已转发；命令行与测试里没有，给空的
+            shell.TryAddSingleton<IConfiguration>(static _ => new ConfigurationBuilder().Build());
+            shell.TryAddSingleton<IWebHostEnvironment>(static sp => new HeadlessWebHostEnvironment(sp.GetService<IHostEnvironment>()));
+            // SignalR（交互式电路）要应用生命周期：没有宿主时给一个不会触发的
+            shell.TryAddSingleton<IHostApplicationLifetime>(static _ => new HeadlessApplicationLifetime());
+
+            // Blazor：静态 SSR + 交互式服务端；认证状态级联给组件。HTML 编码器放行全部 Unicode（缺省只放行基本拉丁，中文全变实体）
+            shell.AddWebEncoders(static encoders => encoders.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
+            shell.AddRazorComponents().AddInteractiveServerComponents();
+            shell.AddCascadingAuthenticationState();
+            shell.AddSingleton(new AdminPageCatalog(context.PluginAssemblies));
+            shell.AddSingleton<NpText>();
+            shell.AddScoped<AdminContext>();
+            shell.AddScoped<AdminClock>();
+            shell.AddScoped<AdminMenuService>();
+            shell.AddScoped<AdminNoticeService>();
+            shell.AddScoped<AdminCommandService>();
+            shell.AddScoped<DashboardService>();
+        }));
+        services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();
+        services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
         return services;
     }
+
+    /// <summary>核心菜单：分组、仪表盘、媒体、外观、插件、用户、设置、工具（内容类型的项由 <see cref="AdminMenuService"/> 按注册表生成；评论、菜单由各自的模块登记）。注册表本身由内核提供，这里只填核心项。</summary>
+    private sealed class CoreMenuContributor : IShellRegistryContributor
+    {
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
+            var menu = registries.Get<IAdminMenuRegistry>();
+            menu.AddGroup(AdminMenuGroups.Content, "内容", 10);
+            menu.AddGroup(AdminMenuGroups.Appearance, "外观与扩展", 20);
+            menu.AddGroup(AdminMenuGroups.Manage, "管理", 30);
+
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Dashboard, Label = "仪表盘", Icon = "dashboard", Url = AdminPaths.Root, Group = null, Order = 0 });
+
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Media, Label = "媒体", Icon = "media", Group = AdminMenuGroups.Content, Order = 500, Capabilities = [Capabilities.MediaUpload, Capabilities.Content("media", Capabilities.Edit), Capabilities.Content("media", Capabilities.EditOthers)] });
+            menu.AddChild(AdminMenuIds.Media, new AdminMenuItem { Id = "media:library", Label = "媒体库", Url = "/admin/media", Order = 10 });
+            menu.AddChild(AdminMenuIds.Media, new AdminMenuItem { Id = "media:upload", Label = "上传文件", Url = "/admin/media?upload=1", Order = 20, Capabilities = [Capabilities.MediaUpload] });
+
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Appearance, Label = "外观", Icon = "appearance", Group = AdminMenuGroups.Appearance, Order = 10, Capabilities = [Capabilities.SiteThemes] });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes", Label = "主题", Url = "/admin/themes", Order = 10 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:settings", Label = "主题设置", Url = "/admin/themes/current/settings", Order = 20 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:templates", Label = "模板", Url = "/admin/themes/current/templates", Order = 40 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = "区域", Url = "/admin/themes/current/regions", Order = 50 });
+
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Plugins, Label = "插件", Icon = "plugins", Group = AdminMenuGroups.Appearance, Order = 20, Capabilities = [Capabilities.SitePlugins] });
+            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:installed", Label = "已安装的插件", Url = "/admin/plugins", Order = 10 });
+            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:add", Label = "安装插件", Url = "/admin/plugins/add", Order = 20 });
+            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:updates", Label = "更新", Url = "/admin/plugins/updates", Order = 30 });
+
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Users, Label = "用户", Icon = "users", Group = AdminMenuGroups.Manage, Order = 10 });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:all", Label = "全部用户", Url = "/admin/users", Order = 10, Capabilities = [Capabilities.UsersList] });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:new", Label = "添加用户", Url = "/admin/users/new", Order = 20, Capabilities = [Capabilities.UsersCreate] });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "roles", Label = "角色", Url = "/admin/roles", Order = 30, Capabilities = [Capabilities.UsersPromote] });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "account", Label = "我的账户", Icon = "account", Url = "/admin/account", Order = 40 });
+
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Settings, Label = "设置", Icon = "settings", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteSettings] });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:site", Label = "常规", Url = "/admin/settings", Order = 10 });
+
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = "工具", Icon = "tools", Group = AdminMenuGroups.Manage, Order = 30, Capabilities = [Capabilities.SiteDiagnostics] });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "jobs", Label = "任务队列", Url = "/admin/jobs", Order = 10 });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "diagnostics", Label = "诊断", Url = "/admin/diagnostics", Order = 20 });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "audit", Label = "审计日志", Url = "/admin/audit", Order = 30 });
+
+            var commands = registries.Get<IAdminCommandRegistry>();
+            commands.Add(new AdminCommand { Id = "plugins:check-updates", Label = "检查插件更新", Url = "/admin/plugins/updates?check=1", Icon = "refresh", Group = "命令", Capabilities = [Capabilities.SitePlugins] });
+        }
+    }
+
+    /// <summary>把后台的 Razor 组件端点（含插件页面）映射进 Shell 的端点表；插件页面路由不在 /admin/ 下的改成 404。</summary>
+    private sealed class AdminEndpoints(ILogger<AdminPageCatalog> logger) : IShellEndpointContributor
+    {
+        public int Order => 100;
+
+        public void Map(IEndpointRouteBuilder endpoints, ShellBuildContext context)
+        {
+            var catalog = endpoints.ServiceProvider.GetRequiredService<AdminPageCatalog>();
+            foreach (var rejected in catalog.Rejected)
+            {
+                AdminLog.PluginPageRejected(logger, rejected.ComponentType.FullName ?? rejected.ComponentType.Name, rejected.Route);
+            }
+
+            var components = endpoints.MapRazorComponents<AdminApp>().AddInteractiveServerRenderMode();
+            if (catalog.Assemblies.Count > 0)
+            {
+                components.AddAdditionalAssemblies([.. catalog.Assemblies]);
+            }
+
+            components.Add(builder =>
+            {
+                var component = builder.Metadata.OfType<ComponentTypeMetadata>().FirstOrDefault()?.Type;
+                var route = (builder as RouteEndpointBuilder)?.RoutePattern.RawText;
+                if (component is not null && catalog.IsRejected(component, route))
+                {
+                    builder.RequestDelegate = static http =>
+                    {
+                        http.Response.StatusCode = StatusCodes.Status404NotFound;
+                        return Task.CompletedTask;
+                    };
+                }
+            });
+        }
+    }
+
+    /// <summary>NP/UI 与后台的静态资源（<c>/_content/NetPress.UI/…</c>、<c>/_content/NetPress.Admin/…</c>）：走 Web 宿主的 wwwroot 文件提供者（开发时含引用项目的静态资源）；没有 Web 宿主（测试、命令行）就跳过。</summary>
+    private sealed class StaticAssetsPipeline : IShellPipelineContributor
+    {
+        public int Order => 95;
+
+        public void Configure(IApplicationBuilder app, ShellBuildContext context)
+        {
+            if (app.ApplicationServices.GetService<IWebHostEnvironment>() is not { WebRootFileProvider: { } provider })
+            {
+                return;
+            }
+
+            // 静态 Web 资源的组合文件提供者已把引用项目的 wwwroot 挂在 /_content/{包}/ 下，所以不设 RequestPath
+            app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, ServeUnknownFileTypes = false, OnPrepareResponse = static ctx => ctx.Context.Response.Headers.CacheControl = "public, max-age=604800" });
+        }
+    }
+}
+
+/// <summary>没有 Web 宿主时（命令行、测试）给 Blazor 用的空 Web 环境：没有 wwwroot。</summary>
+internal sealed class HeadlessWebHostEnvironment(IHostEnvironment? host) : IWebHostEnvironment
+{
+    public string WebRootPath { get; set; } = "";
+
+    public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+
+    public string ApplicationName { get; set; } = host?.ApplicationName ?? "NetPress";
+
+    public IFileProvider ContentRootFileProvider { get; set; } = host?.ContentRootFileProvider ?? new NullFileProvider();
+
+    public string ContentRootPath { get; set; } = host?.ContentRootPath ?? AppContext.BaseDirectory;
+
+    public string EnvironmentName { get; set; } = host?.EnvironmentName ?? Environments.Production;
+}
+
+/// <summary>没有宿主时的应用生命周期：三个令牌都不会触发，<see cref="StopApplication"/> 什么也不做。</summary>
+internal sealed class HeadlessApplicationLifetime : IHostApplicationLifetime
+{
+    public CancellationToken ApplicationStarted => CancellationToken.None;
+
+    public CancellationToken ApplicationStopping => CancellationToken.None;
+
+    public CancellationToken ApplicationStopped => CancellationToken.None;
+
+    public void StopApplication()
+    {
+    }
+}
+
+internal static partial class AdminLog
+{
+    [LoggerMessage(EventId = 601, Level = LogLevel.Warning, Message = "插件页面 {Component} 的路由「{Route}」不在 /admin/ 下，不予映射")]
+    public static partial void PluginPageRejected(ILogger logger, string component, string route);
 }

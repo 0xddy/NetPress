@@ -1,0 +1,3 @@
+.np-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.np-truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.np-app [hidden], .np-scope [hidden] { display: none; }

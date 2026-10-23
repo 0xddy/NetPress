@@ -1,0 +1,238 @@
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Hooks;
+using NetPress.Users;
+
+namespace NetPress.Admin.Services;
+
+/// <summary>侧栏菜单的一段：一个分组（仪表盘那段没有分组）与它可见的一级项。</summary>
+/// <param name="Group">分组；<see langword="null"/> 为最前面那段。</param>
+/// <param name="Items">一级项（已按能力过滤、排好序，子项同样）。</param>
+public sealed record AdminMenuSection(AdminMenuGroup? Group, IReadOnlyList<AdminMenuEntry> Items);
+
+/// <summary>
+/// 把注册表里的声明组装成当前用户看到的侧栏菜单（19「后台外壳」、35 G1）：
+/// 登记项 + 按内容类型生成的项（全部 / 新建 / 挂接分类法的术语页）→ <c>Admin.Menu</c> 钩子（插件增删改、加角标）→ 按能力过滤
+/// → 空分组隐藏、只剩一个子项的父级折成那一项 → 分组内按顺序排。请求作用域。
+/// </summary>
+public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IHooks hooks, AdminContext admin)
+{
+    private IReadOnlyList<AdminMenuSection>? _sections;
+
+    /// <summary>当前用户的菜单（请求内只组装一次）。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>各段。</returns>
+    public async ValueTask<IReadOnlyList<AdminMenuSection>> GetAsync(CancellationToken cancellationToken = default)
+    {
+        if (_sections is not null)
+        {
+            return _sections;
+        }
+
+        var owned = await admin.GetCapabilitiesAsync(cancellationToken);
+        var entries = Compose();
+        IList<AdminMenuEntry> tree = entries;
+        if (hooks.HasHandlers(AdminHooks.Menu))
+        {
+            tree = await hooks.ApplyAsync(AdminHooks.Menu, tree, new AdminMenuArgs(admin.Principal, owned), cancellationToken);
+        }
+
+        var removed = new HashSet<string>(registry.Removed, StringComparer.Ordinal);
+        var visible = new List<AdminMenuEntry>();
+        foreach (var entry in tree)
+        {
+            if (Filter(entry, owned, removed) is { } kept)
+            {
+                visible.Add(kept);
+            }
+        }
+
+        _sections = Arrange(visible);
+        return _sections;
+    }
+
+    /// <summary>登记项与内容类型项合并成一棵（还没过滤的）树。</summary>
+    private List<AdminMenuEntry> Compose()
+    {
+        var entries = new List<AdminMenuEntry>();
+        var byId = new Dictionary<string, AdminMenuEntry>(StringComparer.Ordinal);
+
+        foreach (var item in registry.Items)
+        {
+            var entry = ToEntry(item);
+            entries.Add(entry);
+            byId[entry.Id] = entry;
+        }
+
+        foreach (var type in contentTypes.All)
+        {
+            if (!type.ShowInAdmin)
+            {
+                continue;
+            }
+
+            var id = AdminMenuIds.ContentType(type.Name);
+            var capabilityType = type.EffectiveCapabilityType;
+            var entry = new AdminMenuEntry
+            {
+                Id = id,
+                Label = type.Label,
+                Icon = type.Icon,
+                Url = AdminPaths.ContentList(type.Name),
+                Group = AdminMenuGroups.Content,
+                Order = type.MenuOrder,
+                Capabilities = [Capabilities.Content(capabilityType, Capabilities.Edit), Capabilities.Content(capabilityType, Capabilities.EditOthers)],
+                PluginId = type.PluginId,
+            };
+            entry.Children.Add(new AdminMenuEntry
+            {
+                Id = id + ":all",
+                Label = "全部" + type.Label,
+                Url = AdminPaths.ContentList(type.Name),
+                Order = 10,
+                Capabilities = entry.Capabilities,
+                PluginId = type.PluginId,
+            });
+            entry.Children.Add(new AdminMenuEntry
+            {
+                Id = id + ":new",
+                Label = type.NewLabel ?? "新建" + type.Label,
+                Url = AdminPaths.ContentNew(type.Name),
+                Order = 20,
+                Capabilities = [Capabilities.Content(capabilityType, Capabilities.Create)],
+                PluginId = type.PluginId,
+            });
+            var order = 30;
+            foreach (var taxonomy in taxonomies.All)
+            {
+                if (!taxonomy.AppliesTo(type))
+                {
+                    continue;
+                }
+
+                entry.Children.Add(new AdminMenuEntry
+                {
+                    Id = AdminMenuIds.Terms(taxonomy.Name) + ":" + type.Name,
+                    Label = string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : taxonomy.Label,
+                    Url = AdminPaths.Terms(taxonomy.Name) + "?type=" + Uri.EscapeDataString(type.Name),
+                    Order = order,
+                    Capabilities = [Capabilities.Terms(taxonomy.Name, Capabilities.Manage)],
+                    PluginId = taxonomy.PluginId,
+                });
+                order += 10;
+            }
+
+            entries.Add(entry);
+            byId[id] = entry;
+        }
+
+        foreach (var (parentId, children) in registry.Children)
+        {
+            if (!byId.TryGetValue(parentId, out var parent))
+            {
+                // 父项不存在（插件没启用、ID 写错）：子项没地方挂，忽略
+                continue;
+            }
+
+            foreach (var child in children)
+            {
+                parent.Children.Add(ToEntry(child));
+            }
+        }
+
+        return entries;
+    }
+
+    private static AdminMenuEntry ToEntry(AdminMenuItem item) => new()
+    {
+        Id = item.Id,
+        Label = item.Label,
+        Url = item.Url,
+        Icon = item.Icon,
+        Group = item.Group,
+        Order = item.Order,
+        Capabilities = item.Capabilities,
+        PluginId = item.PluginId,
+    };
+
+    /// <summary>按能力与移除记录过滤；一级项没地址又没有可见子项就整个不显示；只剩一个子项且自己没地址的父级折成那个子项。</summary>
+    private static AdminMenuEntry? Filter(AdminMenuEntry entry, IReadOnlySet<string> owned, HashSet<string> removed)
+    {
+        if (removed.Contains(entry.Id) || !AdminContext.Satisfies(owned, entry.Capabilities))
+        {
+            return null;
+        }
+
+        var children = entry.Children
+            .Where(c => !removed.Contains(c.Id) && AdminContext.Satisfies(owned, c.Capabilities))
+            .OrderBy(static c => c.Order)
+            .ToList();
+
+        if (children.Count == 0)
+        {
+            if (entry.Url is null)
+            {
+                return null;
+            }
+
+            entry.Children.Clear();
+            return entry;
+        }
+
+        if (children.Count == 1 && entry.Url is null)
+        {
+            // 折成那一项：子项自带图标说明它能独立成项（「我的账户」），用它的名字；否则保留父级的名字与图标（「设置」只剩「常规」时仍叫「设置」）
+            var only = children[0];
+            if (only.Icon is null)
+            {
+                only.Label = entry.Label;
+                only.Icon = entry.Icon;
+            }
+
+            only.Group = entry.Group;
+            only.Order = entry.Order;
+            only.Badge ??= entry.Badge;
+            only.Children.Clear();
+            return only;
+        }
+
+        entry.Url ??= children[0].Url;
+        entry.Children.Clear();
+        foreach (var child in children)
+        {
+            child.Children.Clear();
+            entry.Children.Add(child);
+        }
+
+        return entry;
+    }
+
+    private List<AdminMenuSection> Arrange(List<AdminMenuEntry> visible)
+    {
+        var sections = new List<AdminMenuSection>();
+        var ungrouped = visible.Where(static e => e.Group is null).OrderBy(static e => e.Order).ToList();
+        if (ungrouped.Count > 0)
+        {
+            sections.Add(new AdminMenuSection(null, ungrouped));
+        }
+
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in registry.Groups.OrderBy(static g => g.Order))
+        {
+            known.Add(group.Id);
+            var items = visible.Where(e => e.Group == group.Id).OrderBy(static e => e.Order).ToList();
+            if (items.Count > 0)
+            {
+                sections.Add(new AdminMenuSection(group, items));
+            }
+        }
+
+        // 挂在没登记过的分组上的项：按分组 ID 当显示名，排在最后
+        foreach (var orphan in visible.Where(e => e.Group is not null && !known.Contains(e.Group!)).GroupBy(static e => e.Group!, StringComparer.Ordinal))
+        {
+            sections.Add(new AdminMenuSection(new AdminMenuGroup(orphan.Key, orphan.Key, int.MaxValue), [.. orphan.OrderBy(static e => e.Order)]));
+        }
+
+        return sections;
+    }
+}

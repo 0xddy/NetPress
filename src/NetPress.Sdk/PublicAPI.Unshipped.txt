@@ -56,3 +56,203 @@ static NetPress.Documents.DocumentStoreServiceCollectionExtensions.AddDocumentSt
 ~NetPress.Documents.DocumentEntry<T>.Equals(NetPress.Documents.DocumentEntry<T>? other) -> bool
 ~static NetPress.Documents.DocumentEntry<T>.operator !=(NetPress.Documents.DocumentEntry<T>? left, NetPress.Documents.DocumentEntry<T>? right) -> bool
 ~static NetPress.Documents.DocumentEntry<T>.operator ==(NetPress.Documents.DocumentEntry<T>? left, NetPress.Documents.DocumentEntry<T>? right) -> bool
+
+NetPress.Admin.AdminBadgeTone
+NetPress.Admin.AdminBadgeTone.Alert = 1 -> NetPress.Admin.AdminBadgeTone
+NetPress.Admin.AdminBadgeTone.Info = 0 -> NetPress.Admin.AdminBadgeTone
+NetPress.Admin.AdminCommand
+NetPress.Admin.AdminCommand.<Clone>$() -> NetPress.Admin.AdminCommand!
+NetPress.Admin.AdminCommand.AdminCommand() -> void
+NetPress.Admin.AdminCommand.Capabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminCommand.Capabilities.init -> void
+NetPress.Admin.AdminCommand.Equals(NetPress.Admin.AdminCommand? other) -> bool
+NetPress.Admin.AdminCommand.Group.get -> string?
+NetPress.Admin.AdminCommand.Group.init -> void
+NetPress.Admin.AdminCommand.Icon.get -> string?
+NetPress.Admin.AdminCommand.Icon.init -> void
+NetPress.Admin.AdminCommand.Id.get -> string!
+NetPress.Admin.AdminCommand.Id.init -> void
+NetPress.Admin.AdminCommand.Keywords.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminCommand.Keywords.init -> void
+NetPress.Admin.AdminCommand.Label.get -> string!
+NetPress.Admin.AdminCommand.Label.init -> void
+NetPress.Admin.AdminCommand.PluginId.get -> string!
+NetPress.Admin.AdminCommand.PluginId.init -> void
+NetPress.Admin.AdminCommand.Url.get -> string!
+NetPress.Admin.AdminCommand.Url.init -> void
+NetPress.Admin.AdminCommandRegistryExtensions
+NetPress.Admin.AdminHooks
+NetPress.Admin.AdminMenuArgs
+NetPress.Admin.AdminMenuArgs.<Clone>$() -> NetPress.Admin.AdminMenuArgs!
+NetPress.Admin.AdminMenuArgs.AdminMenuArgs(System.Security.Claims.ClaimsPrincipal! User, System.Collections.Generic.IReadOnlySet<string!>! Capabilities) -> void
+NetPress.Admin.AdminMenuArgs.Capabilities.get -> System.Collections.Generic.IReadOnlySet<string!>!
+NetPress.Admin.AdminMenuArgs.Capabilities.init -> void
+NetPress.Admin.AdminMenuArgs.Deconstruct(out System.Security.Claims.ClaimsPrincipal! User, out System.Collections.Generic.IReadOnlySet<string!>! Capabilities) -> void
+NetPress.Admin.AdminMenuArgs.Equals(NetPress.Admin.AdminMenuArgs? other) -> bool
+NetPress.Admin.AdminMenuArgs.User.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Admin.AdminMenuArgs.User.init -> void
+NetPress.Admin.AdminMenuEntry
+NetPress.Admin.AdminMenuEntry.AdminMenuEntry() -> void
+NetPress.Admin.AdminMenuEntry.Badge.get -> int?
+NetPress.Admin.AdminMenuEntry.Badge.set -> void
+NetPress.Admin.AdminMenuEntry.BadgeTone.get -> NetPress.Admin.AdminBadgeTone
+NetPress.Admin.AdminMenuEntry.BadgeTone.set -> void
+NetPress.Admin.AdminMenuEntry.Capabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminMenuEntry.Capabilities.set -> void
+NetPress.Admin.AdminMenuEntry.Children.get -> System.Collections.Generic.IList<NetPress.Admin.AdminMenuEntry!>!
+NetPress.Admin.AdminMenuEntry.Group.get -> string?
+NetPress.Admin.AdminMenuEntry.Group.set -> void
+NetPress.Admin.AdminMenuEntry.Icon.get -> string?
+NetPress.Admin.AdminMenuEntry.Icon.set -> void
+NetPress.Admin.AdminMenuEntry.Id.get -> string!
+NetPress.Admin.AdminMenuEntry.Id.set -> void
+NetPress.Admin.AdminMenuEntry.Label.get -> string!
+NetPress.Admin.AdminMenuEntry.Label.set -> void
+NetPress.Admin.AdminMenuEntry.Order.get -> int
+NetPress.Admin.AdminMenuEntry.Order.set -> void
+NetPress.Admin.AdminMenuEntry.PluginId.get -> string!
+NetPress.Admin.AdminMenuEntry.PluginId.set -> void
+NetPress.Admin.AdminMenuEntry.Url.get -> string?
+NetPress.Admin.AdminMenuEntry.Url.set -> void
+NetPress.Admin.AdminMenuGroup
+NetPress.Admin.AdminMenuGroup.<Clone>$() -> NetPress.Admin.AdminMenuGroup!
+NetPress.Admin.AdminMenuGroup.AdminMenuGroup(string! Id, string! Label, int Order) -> void
+NetPress.Admin.AdminMenuGroup.Deconstruct(out string! Id, out string! Label, out int Order) -> void
+NetPress.Admin.AdminMenuGroup.Equals(NetPress.Admin.AdminMenuGroup? other) -> bool
+NetPress.Admin.AdminMenuGroup.Id.get -> string!
+NetPress.Admin.AdminMenuGroup.Id.init -> void
+NetPress.Admin.AdminMenuGroup.Label.get -> string!
+NetPress.Admin.AdminMenuGroup.Label.init -> void
+NetPress.Admin.AdminMenuGroup.Order.get -> int
+NetPress.Admin.AdminMenuGroup.Order.init -> void
+NetPress.Admin.AdminMenuGroups
+NetPress.Admin.AdminMenuIds
+NetPress.Admin.AdminMenuItem
+NetPress.Admin.AdminMenuItem.<Clone>$() -> NetPress.Admin.AdminMenuItem!
+NetPress.Admin.AdminMenuItem.AdminMenuItem() -> void
+NetPress.Admin.AdminMenuItem.Capabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminMenuItem.Capabilities.init -> void
+NetPress.Admin.AdminMenuItem.Equals(NetPress.Admin.AdminMenuItem? other) -> bool
+NetPress.Admin.AdminMenuItem.Group.get -> string?
+NetPress.Admin.AdminMenuItem.Group.init -> void
+NetPress.Admin.AdminMenuItem.Icon.get -> string?
+NetPress.Admin.AdminMenuItem.Icon.init -> void
+NetPress.Admin.AdminMenuItem.Id.get -> string!
+NetPress.Admin.AdminMenuItem.Id.init -> void
+NetPress.Admin.AdminMenuItem.Label.get -> string!
+NetPress.Admin.AdminMenuItem.Label.init -> void
+NetPress.Admin.AdminMenuItem.Order.get -> int
+NetPress.Admin.AdminMenuItem.Order.init -> void
+NetPress.Admin.AdminMenuItem.PluginId.get -> string!
+NetPress.Admin.AdminMenuItem.PluginId.init -> void
+NetPress.Admin.AdminMenuItem.Url.get -> string?
+NetPress.Admin.AdminMenuItem.Url.init -> void
+NetPress.Admin.AdminMenuNames
+NetPress.Admin.AdminMenuRegistryExtensions
+NetPress.Admin.AdminNotice
+NetPress.Admin.AdminNotice.<Clone>$() -> NetPress.Admin.AdminNotice!
+NetPress.Admin.AdminNotice.Actions.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminNoticeAction!>?
+NetPress.Admin.AdminNotice.Actions.init -> void
+NetPress.Admin.AdminNotice.AdminNotice(string! Id, NetPress.Admin.AdminNoticeTone Tone, string! Title, string? Body = null, bool Dismissible = false, System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminNoticeAction!>? Actions = null) -> void
+NetPress.Admin.AdminNotice.Body.get -> string?
+NetPress.Admin.AdminNotice.Body.init -> void
+NetPress.Admin.AdminNotice.Deconstruct(out string! Id, out NetPress.Admin.AdminNoticeTone Tone, out string! Title, out string? Body, out bool Dismissible, out System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminNoticeAction!>? Actions) -> void
+NetPress.Admin.AdminNotice.Dismissible.get -> bool
+NetPress.Admin.AdminNotice.Dismissible.init -> void
+NetPress.Admin.AdminNotice.Equals(NetPress.Admin.AdminNotice? other) -> bool
+NetPress.Admin.AdminNotice.Id.get -> string!
+NetPress.Admin.AdminNotice.Id.init -> void
+NetPress.Admin.AdminNotice.Title.get -> string!
+NetPress.Admin.AdminNotice.Title.init -> void
+NetPress.Admin.AdminNotice.Tone.get -> NetPress.Admin.AdminNoticeTone
+NetPress.Admin.AdminNotice.Tone.init -> void
+NetPress.Admin.AdminNoticeAction
+NetPress.Admin.AdminNoticeAction.<Clone>$() -> NetPress.Admin.AdminNoticeAction!
+NetPress.Admin.AdminNoticeAction.AdminNoticeAction(string! Label, string! Url) -> void
+NetPress.Admin.AdminNoticeAction.Deconstruct(out string! Label, out string! Url) -> void
+NetPress.Admin.AdminNoticeAction.Equals(NetPress.Admin.AdminNoticeAction? other) -> bool
+NetPress.Admin.AdminNoticeAction.Label.get -> string!
+NetPress.Admin.AdminNoticeAction.Label.init -> void
+NetPress.Admin.AdminNoticeAction.Url.get -> string!
+NetPress.Admin.AdminNoticeAction.Url.init -> void
+NetPress.Admin.AdminNoticeTone
+NetPress.Admin.AdminNoticeTone.Danger = 3 -> NetPress.Admin.AdminNoticeTone
+NetPress.Admin.AdminNoticeTone.Info = 0 -> NetPress.Admin.AdminNoticeTone
+NetPress.Admin.AdminNoticeTone.Success = 1 -> NetPress.Admin.AdminNoticeTone
+NetPress.Admin.AdminNoticeTone.Warning = 2 -> NetPress.Admin.AdminNoticeTone
+NetPress.Admin.IAdminBuilder
+NetPress.Admin.IAdminBuilder.Commands.get -> NetPress.Admin.IAdminCommandRegistry!
+NetPress.Admin.IAdminBuilder.Menu.get -> NetPress.Admin.IAdminMenuRegistry!
+NetPress.Admin.IAdminCommandRegistry
+NetPress.Admin.IAdminCommandRegistry.Add(NetPress.Admin.AdminCommand! command) -> void
+NetPress.Admin.IAdminCommandRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminCommand!>!
+NetPress.Admin.IAdminCommandRegistry.Remove(string! id) -> void
+NetPress.Admin.IAdminMenuRegistry
+NetPress.Admin.IAdminMenuRegistry.Add(NetPress.Admin.AdminMenuItem! item) -> void
+NetPress.Admin.IAdminMenuRegistry.AddChild(string! parentId, NetPress.Admin.AdminMenuItem! item) -> void
+NetPress.Admin.IAdminMenuRegistry.AddGroup(string! id, string! label, int order = 100) -> void
+NetPress.Admin.IAdminMenuRegistry.Children.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminMenuItem!>!>!
+NetPress.Admin.IAdminMenuRegistry.Groups.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminMenuGroup!>!
+NetPress.Admin.IAdminMenuRegistry.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminMenuItem!>!
+NetPress.Admin.IAdminMenuRegistry.Remove(string! id) -> void
+NetPress.Admin.IAdminMenuRegistry.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Contents.ContentTypeBuilder.Admin(string? icon = null, int? order = null, string? newLabel = null, bool show = true) -> NetPress.Contents.ContentTypeBuilder!
+NetPress.Contents.ContentTypeDefinition.Icon.get -> string!
+NetPress.Contents.ContentTypeDefinition.Icon.init -> void
+NetPress.Contents.ContentTypeDefinition.MenuOrder.get -> int
+NetPress.Contents.ContentTypeDefinition.MenuOrder.init -> void
+NetPress.Contents.ContentTypeDefinition.NewLabel.get -> string?
+NetPress.Contents.ContentTypeDefinition.NewLabel.init -> void
+NetPress.Contents.ContentTypeDefinition.ShowInAdmin.get -> bool
+NetPress.Contents.ContentTypeDefinition.ShowInAdmin.init -> void
+NetPress.IShellBuilder.Admin.get -> NetPress.Admin.IAdminBuilder!
+const NetPress.Admin.AdminMenuGroups.Appearance = "appearance" -> string!
+const NetPress.Admin.AdminMenuGroups.Content = "content" -> string!
+const NetPress.Admin.AdminMenuGroups.Manage = "manage" -> string!
+const NetPress.Admin.AdminMenuIds.Appearance = "appearance" -> string!
+const NetPress.Admin.AdminMenuIds.Comments = "comments" -> string!
+const NetPress.Admin.AdminMenuIds.Dashboard = "dashboard" -> string!
+const NetPress.Admin.AdminMenuIds.Media = "media" -> string!
+const NetPress.Admin.AdminMenuIds.Plugins = "plugins" -> string!
+const NetPress.Admin.AdminMenuIds.Settings = "settings" -> string!
+const NetPress.Admin.AdminMenuIds.Tools = "tools" -> string!
+const NetPress.Admin.AdminMenuIds.Users = "users" -> string!
+override NetPress.Admin.AdminCommand.Equals(object? obj) -> bool
+override NetPress.Admin.AdminCommand.GetHashCode() -> int
+override NetPress.Admin.AdminCommand.ToString() -> string!
+override NetPress.Admin.AdminMenuArgs.Equals(object? obj) -> bool
+override NetPress.Admin.AdminMenuArgs.GetHashCode() -> int
+override NetPress.Admin.AdminMenuArgs.ToString() -> string!
+override NetPress.Admin.AdminMenuGroup.Equals(object? obj) -> bool
+override NetPress.Admin.AdminMenuGroup.GetHashCode() -> int
+override NetPress.Admin.AdminMenuGroup.ToString() -> string!
+override NetPress.Admin.AdminMenuItem.Equals(object? obj) -> bool
+override NetPress.Admin.AdminMenuItem.GetHashCode() -> int
+override NetPress.Admin.AdminMenuItem.ToString() -> string!
+override NetPress.Admin.AdminNotice.Equals(object? obj) -> bool
+override NetPress.Admin.AdminNotice.GetHashCode() -> int
+override NetPress.Admin.AdminNotice.ToString() -> string!
+override NetPress.Admin.AdminNoticeAction.Equals(object? obj) -> bool
+override NetPress.Admin.AdminNoticeAction.GetHashCode() -> int
+override NetPress.Admin.AdminNoticeAction.ToString() -> string!
+static NetPress.Admin.AdminCommand.operator !=(NetPress.Admin.AdminCommand? left, NetPress.Admin.AdminCommand? right) -> bool
+static NetPress.Admin.AdminCommand.operator ==(NetPress.Admin.AdminCommand? left, NetPress.Admin.AdminCommand? right) -> bool
+static NetPress.Admin.AdminCommandRegistryExtensions.Add(this NetPress.Admin.IAdminCommandRegistry! registry, string! id, string! label, string! url, string? icon = null, string? group = null, params System.Collections.Generic.IReadOnlyList<string!>! capability) -> void
+static NetPress.Admin.AdminMenuArgs.operator !=(NetPress.Admin.AdminMenuArgs? left, NetPress.Admin.AdminMenuArgs? right) -> bool
+static NetPress.Admin.AdminMenuArgs.operator ==(NetPress.Admin.AdminMenuArgs? left, NetPress.Admin.AdminMenuArgs? right) -> bool
+static NetPress.Admin.AdminMenuEntry.Find(System.Collections.Generic.IEnumerable<NetPress.Admin.AdminMenuEntry!>! entries, string! id) -> NetPress.Admin.AdminMenuEntry?
+static NetPress.Admin.AdminMenuGroup.operator !=(NetPress.Admin.AdminMenuGroup? left, NetPress.Admin.AdminMenuGroup? right) -> bool
+static NetPress.Admin.AdminMenuGroup.operator ==(NetPress.Admin.AdminMenuGroup? left, NetPress.Admin.AdminMenuGroup? right) -> bool
+static NetPress.Admin.AdminMenuIds.ContentType(string! type) -> string!
+static NetPress.Admin.AdminMenuIds.Terms(string! taxonomy) -> string!
+static NetPress.Admin.AdminMenuItem.operator !=(NetPress.Admin.AdminMenuItem? left, NetPress.Admin.AdminMenuItem? right) -> bool
+static NetPress.Admin.AdminMenuItem.operator ==(NetPress.Admin.AdminMenuItem? left, NetPress.Admin.AdminMenuItem? right) -> bool
+static NetPress.Admin.AdminMenuNames.IsValid(string? id) -> bool
+static NetPress.Admin.AdminMenuRegistryExtensions.Add(this NetPress.Admin.IAdminMenuRegistry! registry, string! id, string! label, string? url, string? icon = null, string? group = "manage", int order = 100, params System.Collections.Generic.IReadOnlyList<string!>! capability) -> void
+static NetPress.Admin.AdminMenuRegistryExtensions.AddChild(this NetPress.Admin.IAdminMenuRegistry! registry, string! parentId, string! id, string! label, string! url, int order = 100, params System.Collections.Generic.IReadOnlyList<string!>! capability) -> void
+static NetPress.Admin.AdminNotice.operator !=(NetPress.Admin.AdminNotice? left, NetPress.Admin.AdminNotice? right) -> bool
+static NetPress.Admin.AdminNotice.operator ==(NetPress.Admin.AdminNotice? left, NetPress.Admin.AdminNotice? right) -> bool
+static NetPress.Admin.AdminNoticeAction.operator !=(NetPress.Admin.AdminNoticeAction? left, NetPress.Admin.AdminNoticeAction? right) -> bool
+static NetPress.Admin.AdminNoticeAction.operator ==(NetPress.Admin.AdminNoticeAction? left, NetPress.Admin.AdminNoticeAction? right) -> bool
+static readonly NetPress.Admin.AdminHooks.Menu -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IList<NetPress.Admin.AdminMenuEntry!>!, NetPress.Admin.AdminMenuArgs!>!
+static readonly NetPress.Admin.AdminHooks.Notices -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IList<NetPress.Admin.AdminNotice!>!, NetPress.Admin.AdminMenuArgs!>!

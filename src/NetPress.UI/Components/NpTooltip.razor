@@ -1,0 +1,34 @@
+@* 提示框（规范 C8，np-tooltip + np-arrow）：只放补充说明，不放能点的东西（能点的用 NpPopover）。
+   渲染方式：增强 —— 包一层触发元素，输出 aria-describedby 指向 role="tooltip" 的提示；
+   npui.js 按 data-np-tooltip 定位、悬停 400 ms 或键盘聚焦显示、Esc 收起，空间不够翻到对侧。
+   无 JS 时提示带 hidden，不会糊在界面上（需要规范补一条 .np-tooltip[hidden] { display: none }，见下）；
+   Open 给规范页与快照用，直接把提示显示出来。 *@
+<span @attributes="AdditionalAttributes" data-np-tooltip aria-describedby="@TipId">@ChildContent<span class="np-tooltip np-arrow" id="@TipId" role="tooltip" data-placement="@Placement" hidden="@(!Open)">@Text</span></span>
+
+@code {
+    /// <summary>提示文字（一句话）。</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = "";
+
+    /// <summary>提示在触发元素的哪一侧：<c>top</c>（默认）、<c>bottom</c>、<c>left</c>、<c>right</c>。</summary>
+    [Parameter]
+    public string Placement { get; set; } = "top";
+
+    /// <summary>提示元素的 id（<c>aria-describedby</c> 指向它）。</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    /// <summary>直接显示（规范页、快照用）。</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>触发元素。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到外层元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string TipId => Id + "-tip";
+}

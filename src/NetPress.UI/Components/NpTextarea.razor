@@ -1,0 +1,118 @@
+@* 多行文本（规范 C2）：固定行数或随内容长高（np-textarea--auto + data-np-autosize）、字数统计、等宽。
+   渲染方式：静态——原生 <textarea>；自动长高由行为层按 data-np-autosize 增强，无 JS 时就是固定行数的文本域，照常可填与提交。
+   规范没有多行文本的尺寸档（admin.css 只给了 np-input--sm / --lg），所以这里没有 Size：高度由 Rows 决定。 *@
+<NpField For="@FieldId" Label="@Label" Help="@Help" Error="@Error" Required="@Required" Counter="@Counter" CounterOver="@CounterOver">
+  <textarea @attributes="AdditionalAttributes" class="@TextareaClass" id="@FieldId" name="@Name" rows="@Rows" placeholder="@Placeholder"
+            maxlength="@MaxLength" disabled="@Disabled" readonly="@ReadOnly" required="@Required" autofocus="@AutoFocus"
+            aria-invalid="@(HasError ? "true" : null)" aria-describedby="@DescribedBy"
+            data-np-autosize="@(AutoSize ? "" : null)"
+            @onchange="ChangeCallback">@Value</textarea>
+</NpField>
+
+@code {
+    private string? _autoId;
+
+    /// <summary>值；支持 <c>@@bind-Value</c>。</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>值变了。</summary>
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>原生 <c>name</c>；没给 Id 时也作 id。</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>控件 id；缺省取 Name，都没有就自动生成。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>标签。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>说明。</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>错误。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>必填。</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    /// <summary>禁用。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>只读。</summary>
+    [Parameter]
+    public bool ReadOnly { get; set; }
+
+    /// <summary>占位文字。</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    /// <summary>行数（原生 <c>rows</c>）。</summary>
+    [Parameter]
+    public int Rows { get; set; } = 3;
+
+    /// <summary>随内容长高。</summary>
+    [Parameter]
+    public bool AutoSize { get; set; }
+
+    /// <summary>上限字数。</summary>
+    [Parameter]
+    public int? MaxLength { get; set; }
+
+    /// <summary>显示字数统计。</summary>
+    [Parameter]
+    public bool ShowCount { get; set; }
+
+    /// <summary>等宽：代码、robots 规则之类。</summary>
+    [Parameter]
+    public bool Mono { get; set; }
+
+    /// <summary>载入后自动聚焦。</summary>
+    [Parameter]
+    public bool AutoFocus { get; set; }
+
+    /// <summary>透传到控件（textarea）。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string FieldId => Id ?? Name ?? (_autoId ??= NpField.NewId());
+
+    private bool HasError => !string.IsNullOrEmpty(Error);
+
+    private string? DescribedBy => NpField.DescribedBy(FieldId, Help, Error);
+
+    private string TextareaClass => NpClasses.Join(
+        "np-textarea",
+        AutoSize ? "np-textarea--auto" : null,
+        Mono ? "np-textarea--mono" : null,
+        NpClasses.Extra(AdditionalAttributes));
+
+    private string? Counter => ShowCount
+        ? MaxLength is int max
+            ? Length.ToString(System.Globalization.CultureInfo.CurrentCulture) + " / " + max.ToString(System.Globalization.CultureInfo.CurrentCulture)
+            : Length.ToString(System.Globalization.CultureInfo.CurrentCulture)
+        : null;
+
+    private bool CounterOver => MaxLength is int max && Length > max;
+
+    private int Length => Value?.Length ?? 0;
+
+    // 没有订阅 ValueChanged（静态表单直接提交）时不挂事件，输出和手写的原生控件一样干净。
+    private EventCallback<ChangeEventArgs> ChangeCallback =>
+        ValueChanged.HasDelegate ? EventCallback.Factory.Create<ChangeEventArgs>(this, OnChangeAsync) : default;
+
+    private Task OnChangeAsync(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString();
+        return ValueChanged.InvokeAsync(Value);
+    }
+}

@@ -1,0 +1,155 @@
+@* 后台外壳（35 G1）：顶栏、侧栏（菜单注册表驱动、按能力过滤）、通知区、主区；命令面板作浮层。每个请求组装一次。 *@
+@inherits LayoutComponentBase
+@inject AdminContext Admin
+@inject AdminMenuService Menu
+@inject AdminNoticeService NoticeService
+@inject NavigationManager Navigation
+<NpShell>
+  <Topbar>
+    <AdminTopbar NoticeCount="@_notices.Count" />
+  </Topbar>
+  <ConnectionBar>
+    <div class="np-conn" role="status" hidden data-np-conn>
+      <span class="np-spinner np-spinner--sm" aria-hidden="true"></span><span data-np-conn-text>连接已断开，正在重连…</span>
+      <button type="button" class="np-btn np-btn--link np-btn--sm" data-np-conn-retry>立即重试</button>
+    </div>
+  </ConnectionBar>
+  <Sidebar>
+    <NpSidebar Sections="_sections" Footer="@Footer" />
+  </Sidebar>
+  <ChildContent>
+    <AdminNotices Items="_notices" />
+    @Body
+  </ChildContent>
+  <Overlays>
+    <AdminCommandPalette />
+  </Overlays>
+</NpShell>
+
+@code {
+    private IReadOnlyList<NpMenuSection> _sections = [];
+    private IReadOnlyList<AdminNotice> _notices = [];
+
+    private static string Footer => "NetPress " + NetPress.Kernel.NetPressVersion.Release.ToNormalizedString() + (NetPress.Kernel.NetPressVersion.Current.IsPrerelease ? " 预览版" : "");
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Admin.IsAuthenticated)
+        {
+            return;
+        }
+
+        var sections = await Menu.GetAsync();
+        _notices = await NoticeService.GetAsync();
+        _sections = Project(sections, "/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+    }
+
+    /// <summary>把组装好的菜单换成侧栏组件的数据，并按当前地址标出当前项：所有叶子里匹配最长的那个是当前页，它的父级一起点亮。</summary>
+    private static IReadOnlyList<NpMenuSection> Project(IReadOnlyList<AdminMenuSection> sections, string current)
+    {
+        var best = BestMatch(sections, current);
+        var result = new List<NpMenuSection>(sections.Count);
+        foreach (var section in sections)
+        {
+            var items = new List<NpMenuItem>(section.Items.Count);
+            foreach (var item in section.Items)
+            {
+                var children = item.Children.Select(c => ToItem(c, isCurrent: ReferenceEquals(c, best))).ToList();
+                var isCurrent = ReferenceEquals(item, best) || children.Any(static c => c.IsCurrent);
+                items.Add(ToItem(item, isCurrent, children));
+            }
+
+            result.Add(new NpMenuSection(section.Group?.Label, items));
+        }
+
+        return result;
+    }
+
+    private static NpMenuItem ToItem(AdminMenuEntry entry, bool isCurrent, IReadOnlyList<NpMenuItem>? children = null) =>
+        new(entry.Id, entry.Label, entry.Url ?? "#", entry.Icon, entry.Badge, entry.BadgeTone == AdminBadgeTone.Alert, children is { Count: > 0 } ? children : null, isCurrent);
+
+    private static AdminMenuEntry? BestMatch(IReadOnlyList<AdminMenuSection> sections, string current)
+    {
+        AdminMenuEntry? best = null;
+        var bestLength = -1;
+        foreach (var section in sections)
+        {
+            foreach (var item in section.Items)
+            {
+                if (item.Children.Count == 0)
+                {
+                    Consider(item);
+                    continue;
+                }
+
+                foreach (var child in item.Children)
+                {
+                    Consider(child);
+                }
+            }
+        }
+
+        return best;
+
+        void Consider(AdminMenuEntry entry)
+        {
+            if (entry.Url is null || !Matches(entry.Url, current))
+            {
+                return;
+            }
+
+            if (entry.Url.Length > bestLength)
+            {
+                best = entry;
+                bestLength = entry.Url.Length;
+            }
+        }
+    }
+
+    /// <summary>地址匹配：路径相同或是当前路径的父段（仪表盘只认完全相同）；菜单地址带查询串时每个参数都要对上。</summary>
+    internal static bool Matches(string url, string current)
+    {
+        var (path, query) = Split(url);
+        var (currentPath, currentQuery) = Split(current);
+        if (path == AdminPaths.Root)
+        {
+            if (!string.Equals(currentPath, path, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+        else if (!string.Equals(currentPath, path, StringComparison.OrdinalIgnoreCase) && !currentPath.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (query.Length == 0)
+        {
+            return true;
+        }
+
+        var wanted = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(query);
+        var actual = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(currentQuery);
+        foreach (var (key, value) in wanted)
+        {
+            if (!actual.TryGetValue(key, out var found) || found != value)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static (string Path, string Query) Split(string url)
+    {
+        var i = url.IndexOf('?', StringComparison.Ordinal);
+        var path = i < 0 ? url : url[..i];
+        if (path.Length > 1 && path.EndsWith('/'))
+        {
+            path = path.TrimEnd('/');
+        }
+
+        return (path, i < 0 ? "" : url[i..]);
+    }
+}

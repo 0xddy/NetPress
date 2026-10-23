@@ -1,0 +1,45 @@
+@* 表格（规范 C6，np-table）：外面一层 np-table-wrap 横向滚动（页面本身永不横向滚动）。渲染方式：静态。
+   Header 写 thead 的内容（自己带 tr，表头可以有两行）；ChildContent 写 tbody 的内容（行、骨架行、空态行）。
+   Compact 收紧行高（--compact），Middle 让单元格垂直居中（--middle，行内只有一行字时用）。
+   Caption 是给读屏的表名（np-sr），页面上已经有可见标题时也要给。 *@
+<div class="np-table-wrap">
+  <table @attributes="AdditionalAttributes" class="@Class">
+    @if (Caption is not null)
+    {
+      <caption class="np-sr">@Caption</caption>
+    }
+    @if (Header is not null)
+    {
+      <thead>@Header</thead>
+    }
+    <tbody>@ChildContent</tbody>
+  </table>
+</div>
+
+@code {
+    /// <summary>读屏用的表名。</summary>
+    [Parameter]
+    public string? Caption { get; set; }
+
+    /// <summary>收紧行高。</summary>
+    [Parameter]
+    public bool Compact { get; set; }
+
+    /// <summary>单元格垂直居中。</summary>
+    [Parameter]
+    public bool Middle { get; set; }
+
+    /// <summary>thead 的内容（自己写 <c>tr</c>）。</summary>
+    [Parameter]
+    public RenderFragment? Header { get; set; }
+
+    /// <summary>tbody 的内容。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到 <c>table</c>。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-table", Compact ? "np-table--compact" : null, Middle ? "np-table--middle" : null, NpClasses.Extra(AdditionalAttributes));
+}

@@ -1,0 +1,67 @@
+@* 行内提示（规范 C7，np-inline-alert）：紧贴控件或卡片里的一句话，四种色调各有固定图标，不带关闭。
+   和 NpBanner 的分工（C7「怎么选用」）：行内（字段旁、卡片内）用这个；页面级与站点级用 NpBanner。
+   渲染方式：静态。缺省不设角色（页面载入时就在那儿）；操作后新出现的错误给 Alert，输出 role="alert"。 *@
+<div @attributes="AdditionalAttributes" class="@Class" role="@(Alert ? "alert" : null)">
+  <span class="np-ico"><NpIcon Name="@IconName" Size="16" /></span>
+  @if (Title is null && Actions is null)
+  {
+    <span>@ChildContent</span>
+  }
+  else
+  {
+    <div class="np-stack np-stack--sm">
+      @if (Title is not null)
+      {
+        <strong class="np-strong">@Title</strong>
+      }
+      @if (ChildContent is not null)
+      {
+        <span>@ChildContent</span>
+      }
+      @if (Actions is not null)
+      {
+        <div class="np-row">@Actions</div>
+      }
+    </div>
+  }
+</div>
+
+@code {
+    /// <summary>色调。</summary>
+    [Parameter]
+    public NpTone Tone { get; set; } = NpTone.Info;
+
+    /// <summary>标题（只在要分两行时给；一句话的提示不给标题）。</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>一句话正文。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>操作（「去诊断」「重试」，最多 2 个）。</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>操作后新出现的错误：输出 <c>role="alert"</c>。</summary>
+    [Parameter]
+    public bool Alert { get; set; }
+
+    /// <summary>自定义图标名；缺省按色调。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-inline-alert", NpClasses.Tone("np-inline-alert", Tone), NpClasses.Extra(AdditionalAttributes));
+
+    private string IconName => Icon ?? Tone switch
+    {
+        NpTone.Success => "success",
+        NpTone.Warning => "warning",
+        NpTone.Danger => "error",
+        _ => "info",
+    };
+}

@@ -119,6 +119,18 @@ public sealed record ContentTypeDefinition
     /// <summary>注册它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; init; } = "";
 
+    /// <summary>是否在后台侧栏出现（相当于 WordPress 的 <c>show_ui</c>）：出现时自动得到「全部」「新建」与挂接分类法的术语页。</summary>
+    public bool ShowInAdmin { get; init; } = true;
+
+    /// <summary>后台菜单项的图标名（规范图标集里的名字，如 <c>calendar</c>）。</summary>
+    public string Icon { get; init; } = "posts";
+
+    /// <summary>后台菜单「内容」组里的顺序，越小越靠前（文章 10、页面 20、插件类型缺省 100）。</summary>
+    public int MenuOrder { get; init; } = 100;
+
+    /// <summary>后台「新建」项与按钮的文字（如「写文章」）；<see langword="null"/> 为「新建{显示名}」。</summary>
+    public string? NewLabel { get; init; }
+
     /// <summary>某个特性是否启用。</summary>
     /// <param name="feature">特性。</param>
     /// <returns>启用时为 <see langword="true"/>。</returns>
@@ -264,6 +276,24 @@ public sealed class ContentTypeBuilder
             CapabilityType = shareWith,
             AuthorRoles = authors is null ? _definition.AuthorRoles : [.. authors],
             ContributorRoles = contributors is null ? _definition.ContributorRoles : [.. contributors],
+        };
+        return this;
+    }
+
+    /// <summary>后台菜单：图标、顺序、「新建」文字、是否出现（19「后台外壳」）。</summary>
+    /// <param name="icon">图标名；<see langword="null"/> 不改。</param>
+    /// <param name="order">「内容」组里的顺序；<see langword="null"/> 不改。</param>
+    /// <param name="newLabel">「新建」项的文字（如「写文章」）；<see langword="null"/> 不改。</param>
+    /// <param name="show">是否在侧栏出现。</param>
+    /// <returns>构建器。</returns>
+    public ContentTypeBuilder Admin(string? icon = null, int? order = null, string? newLabel = null, bool show = true)
+    {
+        _definition = _definition with
+        {
+            Icon = icon ?? _definition.Icon,
+            MenuOrder = order ?? _definition.MenuOrder,
+            NewLabel = newLabel ?? _definition.NewLabel,
+            ShowInAdmin = show,
         };
         return this;
     }

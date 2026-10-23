@@ -1,0 +1,67 @@
+/* ───────────────────────── 14. 响应式（按容器宽度，后台嵌在任何宽度里都成立） ───────────────────────── */
+/* < 1024：侧栏收成图标栏 */
+@container npa-app (max-width: 1023px) {
+  .np-side { width: var(--npa-rail-w); padding: 12px 0; align-items: center; }
+  .np-side__group { width: 24px; height: 1px; padding: 0; margin: 8px 0; background: var(--npa-border); font-size: 0; }
+  .np-side__list { align-items: center; }
+  .np-nav { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: var(--npa-r-md); }
+  .np-nav__label, .np-nav-sub, .np-side__foot > span { display: none; }
+  .np-nav__badge { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; font-size: var(--npa-fs-xs); line-height: 16px; box-shadow: var(--npa-ring-surface); }
+  .np-nav__badge:not(.np-nav__badge--alert) { background: var(--npa-neutral-solid); color: var(--npa-text-inverse); }
+  .np-side__foot { border-top: 0; padding: 0; }
+  .np-topbar__start { min-width: 0; }
+}
+/* < 782（与 WordPress 后台同一断点）：侧栏变抽屉，顶栏收紧，控件加高到触屏尺寸 */
+@container npa-app (max-width: 781px) {
+  .np-side { display: none; }
+  .np-topbar { padding: 8px; gap: 4px; flex-wrap: nowrap; }
+  .np-topbar__start { flex: 1 1 auto; min-width: 0; }
+  .np-brand { min-width: 0; }
+  .np-brand > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .np-topbar__end { gap: 2px; }
+  .np-topbar__end > .np-btn { padding: 0 8px; gap: 2px; }
+  .np-topbar .np-topbar__menu { display: inline-flex; }
+  .np-topbar__start { gap: 4px; }
+  .np-topbar__start .np-icon-btn:not(.np-topbar__menu), .np-search-trigger__text, .np-search-trigger .np-kbd, .np-user-btn__name, .np-user-btn > :last-child, .np-btn__label-wide { display: none; }
+  .np-search-trigger { flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; border: 0; background: transparent; }
+  .np-main { padding: 16px 16px 32px; }
+  .np-h1 { font-size: var(--npa-fs-2xl); line-height: var(--npa-lh-2xl); }
+  .np-btn { height: 40px; }
+  .np-btn--sm { height: 36px; }
+  .np-input, .np-select { height: 40px; }
+  .np-row-actions { visibility: visible; }
+  .np-topbar__help { display: none; }
+  /* 抽屉：点顶栏的菜单按钮打开，盖在内容上 */
+  .np-side.is-open { display: flex; position: absolute; top: var(--npa-topbar-h); left: 0; bottom: 0; z-index: var(--npa-z-drawer); width: 280px; padding: 12px; align-items: stretch; box-shadow: var(--npa-shadow-4); overflow: auto; }
+  .np-side.is-open .np-side__list { align-items: stretch; }
+  .np-side.is-open .np-side__group { width: auto; height: auto; margin: 0; padding: 14px 10px 4px; background: none; font-size: var(--npa-fs-xs); }
+  .np-side.is-open .np-nav { width: auto; height: 44px; padding: 0 10px; justify-content: flex-start; border-radius: var(--npa-r-sm); }
+  .np-side.is-open .np-nav__label { display: block; }
+  .np-side.is-open .np-nav-sub { display: flex; }
+  .np-side.is-open .np-nav-sub__item { height: 40px; }
+  .np-side.is-open .np-nav__badge { position: static; box-shadow: none; min-width: 20px; height: 20px; line-height: 20px; font-size: var(--npa-fs-xs); padding: 0 6px; }
+  .np-side.is-open .np-nav__badge:not(.np-nav__badge--alert) { background: var(--npa-count-bg); color: var(--npa-count-fg); }
+  .np-side.is-open .np-side__foot { border-top: 1px solid var(--npa-border-subtle); padding: 12px 10px 4px; }
+  .np-side.is-open .np-side__foot > span { display: inline; }
+  .np-body > .np-side-scrim { display: block; }
+}
+.np-side-scrim { display: none; position: absolute; left: 0; right: 0; bottom: 0; top: var(--npa-topbar-h); z-index: calc(var(--npa-z-drawer) - 1); background: var(--npa-scrim); }
+@container npa-main (max-width: 1080px) {
+  .np-edit { grid-template-columns: minmax(0, 1fr); }
+}
+@container npa-main (max-width: 860px) {
+  .np-md { grid-template-columns: minmax(0, 1fr); }
+}
+@container npa-main (max-width: 720px) {
+  .np-settings__row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .np-settings__label { padding-top: 0; }
+  .np-card__head, .np-card__body, .np-card__foot { padding-left: 16px; padding-right: 16px; }
+  .np-toolbar__search { flex: 1 1 100%; }
+  .np-toolbar__end { margin-left: 0; }
+  .np-meter { grid-template-columns: 110px minmax(0, 1fr) 56px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* stylelint-disable-next-line declaration-no-important */
+  .np-app *, .np-scope * { animation: none !important; transition: none !important; }
+}

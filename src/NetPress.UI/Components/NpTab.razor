@@ -1,0 +1,78 @@
+@* 标签页的一项（规范 C5，np-tabs__item）：放在 <see cref="NpTabs"/> 里。渲染方式：增强。
+   NpTabs 把子项渲染两遍：第一遍这里出标签（role="tab"），第二遍出面板（role="tabpanel"，非当前的 hidden）。
+   给了 Href 标签就是链接，无 JS 时点一下重新取一页；没给就是按钮，靠 npui.js 切换。 *@
+@if (Pass is null)
+{
+  @ChildContent
+}
+else if (Pass.Headers)
+{
+  @if (Href is not null)
+  {
+    <a class="np-tabs__item" href="@Href" role="tab" id="@Pass.Owner.TabId(Value)" aria-controls="@Pass.Owner.PanelId(Value)" aria-selected="@(Current ? "true" : "false")" aria-current="@(Current ? "page" : null)">@Head</a>
+  }
+  else
+  {
+    <button type="button" class="np-tabs__item" role="tab" id="@Pass.Owner.TabId(Value)" aria-controls="@Pass.Owner.PanelId(Value)" aria-selected="@(Current ? "true" : "false")">@Head</button>
+  }
+}
+else
+{
+  <div role="tabpanel" id="@Pass.Owner.PanelId(Value)" aria-labelledby="@Pass.Owner.TabId(Value)" hidden="@(!Current)" tabindex="@(Current ? "0" : null)">@ChildContent</div>
+}
+
+@code {
+    /// <summary>这一项的值：和 <see cref="NpTabs.Value"/> 相等就是当前项；也用来拼 id。</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = "";
+
+    /// <summary>标签文字。</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>标签文字后的计数（灰色等宽数字）。</summary>
+    [Parameter]
+    public int? Count { get; set; }
+
+    /// <summary>标签前的图标名。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>无 JS 时跳转的地址（列表的状态筛选用）。</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    /// <summary>面板内容。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter]
+    private NpTabs.Pass? Pass { get; set; }
+
+    private bool Current => Pass is not null && Pass.Owner.IsCurrent(Value);
+
+    private RenderFragment Head => builder =>
+    {
+        var seq = 0;
+        if (Icon is not null)
+        {
+            builder.OpenComponent<NpIcon>(seq++);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Name), Icon);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Size), 16);
+            builder.CloseComponent();
+        }
+        else
+        {
+            seq += 3;
+        }
+
+        builder.AddContent(seq++, Label);
+        if (Count is not null)
+        {
+            builder.OpenElement(seq++, "span");
+            builder.AddAttribute(seq++, "class", "np-tabs__count");
+            builder.AddContent(seq++, Count.Value.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            builder.CloseElement();
+        }
+    };
+}

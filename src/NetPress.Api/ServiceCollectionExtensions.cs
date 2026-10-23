@@ -80,9 +80,11 @@ public static class ServiceCollectionExtensions
             registries.Add(typeof(IApiRegistry), new ApiRegistry(), RegistrySet.CorePluginId);
     }
 
-    /// <summary>路由 → 授权 → 防伪 → 端点；没匹配的请求继续往后走到前端控制器。</summary>
-    private sealed class ApiPipeline : IShellPipelineContributor
+    /// <summary>路由 → 授权 → 防伪 → 端点；没匹配的请求继续往后走到前端控制器。其他子系统的端点（后台页面）经 <see cref="IShellEndpointContributor"/> 映射进同一张端点表。</summary>
+    private sealed class ApiPipeline(IEnumerable<IShellEndpointContributor> endpointContributors) : IShellPipelineContributor
     {
+        private readonly IReadOnlyList<IShellEndpointContributor> _endpointContributors = [.. endpointContributors.OrderBy(static c => c.Order)];
+
         public int Order => 0;
 
         public void Configure(IApplicationBuilder app, ShellBuildContext context)
@@ -100,6 +102,7 @@ public static class ServiceCollectionExtensions
                 TermEndpoints.Map(api);
                 MediaEndpoints.Map(api);
                 UserEndpoints.Map(api);
+                TypeEndpoints.Map(api);
                 MenuEndpoints.Map(api);
                 SiteEndpoints.Map(api);
                 AdminEndpoints.Map(api);
@@ -124,6 +127,11 @@ public static class ServiceCollectionExtensions
                         scalar.OpenApiRoutePattern = "/api/openapi/{documentName}.json";
                         scalar.AddDocument("v1", "NetPress API v1");
                     });
+                }
+
+                foreach (var contributor in _endpointContributors)
+                {
+                    contributor.Map(endpoints, context);
                 }
             });
         }

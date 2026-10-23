@@ -14,6 +14,7 @@ public static class SharedAssemblies
     [
         "NetPress.Sdk",
         "NetPress.Testing",
+        "NetPress.UI",
         "Microsoft.AspNetCore.",
         "Microsoft.Extensions.",
         "Microsoft.EntityFrameworkCore",

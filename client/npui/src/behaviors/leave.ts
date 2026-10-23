@@ -1,0 +1,85 @@
+// 离开确认。挂载：form[data-np-confirm-leave]（编辑页、设置页）。
+// 表单里任一控件有 input 事件就把表单标脏（data-np-dirty，样式可以认它显示「有未保存的改动」）；提交时清掉。
+// 脏的时候：关标签 / 刷新由 beforeunload 拦（浏览器自带文案）；点站内链接（增强导航不触发 beforeunload）由 confirm 拦。
+
+import { closestFrom } from "./util";
+
+const FORM = "form[data-np-confirm-leave]";
+const DIRTY = "data-np-dirty";
+const MESSAGE = "有未保存的改动，确定离开？";
+
+let installed = false;
+
+/** 装上离开确认（幂等；脏标记记在 DOM 上，增强导航换掉 DOM 就自动清了）。 */
+export function init(): void {
+  if (installed) {
+    return;
+  }
+
+  installed = true;
+  document.addEventListener("input", onInput);
+  document.addEventListener("submit", onSubmit);
+  document.addEventListener("click", onClick);
+  window.addEventListener("beforeunload", onBeforeUnload);
+}
+
+function isDirty(): boolean {
+  return document.querySelector(`${FORM}[${DIRTY}]`) !== null;
+}
+
+function onInput(event: Event): void {
+  closestFrom(event.target, FORM)?.setAttribute(DIRTY, "");
+}
+
+function onSubmit(event: SubmitEvent): void {
+  closestFrom(event.target, FORM)?.removeAttribute(DIRTY);
+}
+
+function onBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!isDirty()) {
+    return;
+  }
+
+  event.preventDefault();
+}
+
+function onClick(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button !== 0) {
+    return;
+  }
+
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+    return;
+  }
+
+  const link = closestFrom<HTMLAnchorElement>(event.target, "a[href]");
+  if (link === null || !isDirty()) {
+    return;
+  }
+
+  if (link.target.length > 0 && link.target !== "_self") {
+    return;
+  }
+
+  if (link.hasAttribute("download")) {
+    return;
+  }
+
+  const href = link.getAttribute("href") ?? "";
+  if (href.startsWith("#")) {
+    return;
+  }
+
+  const url = new URL(link.href, location.href);
+  if (url.origin !== location.origin) {
+    return;
+  }
+
+  if (url.pathname === location.pathname && url.search === location.search && url.hash.length > 0) {
+    return;
+  }
+
+  if (!confirm(MESSAGE)) {
+    event.preventDefault();
+  }
+}

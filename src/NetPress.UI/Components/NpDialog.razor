@@ -1,0 +1,157 @@
+@* 对话框（规范 C8，np-dialog）：确认、依赖提示、危险确认、进行中、成功、失败、并发冲突、离开确认。
+   渲染方式：增强 —— 原生 <dialog>，触发按钮经 npui.js 的 data-np-dialog 打开（showModal），不需要 Blazor 电路；
+   Open 直接输出 open 属性，静态页可以把它当一屏内容画出来（服务端渲染的确认页）。
+   关闭：底栏的「取消」按钮；另外可以给 Closable，在标题行右侧加一个 data-np-dialog-close 的图标按钮
+   （规范 C8 画的 10 种对话框都没有这个按钮，所以默认不加）。
+   危险确认（Danger）：role="alertdialog" + 红色图标圈；主按钮的红色由调用方在 Footer 里给 NpButton Variant="NpVariant.Danger"。 *@
+<dialog @attributes="AdditionalAttributes" class="@Class" id="@Id" role="@(Danger ? "alertdialog" : "dialog")" aria-modal="true" aria-labelledby="@TitleId" aria-busy="@(Busy ? "true" : null)" open="@Open">
+  <div class="np-dialog__head">
+    @if (HasIcon)
+    {
+      <span class="@IconClass">
+        @if (Busy)
+        {
+          <NpSpinner Decorative />
+        }
+        else
+        {
+          <NpIcon Name="@IconName" Size="20" />
+        }
+      </span>
+    }
+    <div class="np-dialog__titles">
+      <h3 class="np-dialog__title" id="@TitleId">@Title</h3>
+      @if (Sub is not null)
+      {
+        <p class="np-dialog__sub">@Sub</p>
+      }
+    </div>
+    @if (Closable)
+    {
+      <NpIconButton Icon="close" Label="@Text["close"]" Size="NpSize.Sm" data-np-dialog-close />
+    }
+  </div>
+  @if (ChildContent is not null)
+  {
+    <div class="@NpClasses.Join("np-dialog__body", Flush ? "np-dialog__body--flush" : null)">@ChildContent</div>
+  }
+  @if (Footer is not null)
+  {
+    <div class="@NpClasses.Join("np-dialog__foot", FooterStart is null ? "np-dialog__foot--end" : null)">
+      @if (FooterStart is not null)
+      {
+        <span class="np-dialog__foot-start">@FooterStart</span>
+      }
+      @Footer
+    </div>
+  }
+</dialog>
+
+@code {
+    /// <summary>对话框的宽度：Sm 420 / Md 520（默认）/ Lg 720 / Xl 1040。不是 F3 的控件高度，所以单独一个枚举。</summary>
+    public enum DialogSize
+    {
+        /// <summary>420：一句话的确认。</summary>
+        Sm,
+
+        /// <summary>520：默认。</summary>
+        Md,
+
+        /// <summary>720：带列表或表单。</summary>
+        Lg,
+
+        /// <summary>1040：媒体选择器这类大面板。</summary>
+        Xl,
+    }
+
+    /// <summary>元素 id；触发按钮指向它，标题是 <c>{Id}-title</c>。</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    /// <summary>标题：一句话问句或动作（「停用插件「表单」？」）。</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>标题下的一行补充（<c>np-dialog__sub</c>）。</summary>
+    [Parameter]
+    public string? Sub { get; set; }
+
+    /// <summary>宽度。</summary>
+    [Parameter]
+    public DialogSize Size { get; set; } = DialogSize.Md;
+
+    /// <summary>危险确认：<c>role="alertdialog"</c> + 红色图标圈。</summary>
+    [Parameter]
+    public bool Danger { get; set; }
+
+    /// <summary>图标圈的色调（Success / Warning 用在「已完成」「依赖提示」）；Danger 优先。</summary>
+    [Parameter]
+    public NpTone Tone { get; set; }
+
+    /// <summary>图标名；给了就画图标圈。Danger 时缺省是 <c>error</c>。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>进行中：图标圈里转圈，并输出 <c>aria-busy</c>。</summary>
+    [Parameter]
+    public bool Busy { get; set; }
+
+    /// <summary>静态页直接显示（输出 <c>open</c>）。</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>标题行右侧加一个关闭图标按钮。</summary>
+    [Parameter]
+    public bool Closable { get; set; }
+
+    /// <summary>正文不加内边距（放表格、媒体网格时）。</summary>
+    [Parameter]
+    public bool Flush { get; set; }
+
+    /// <summary>正文。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>底栏右侧的按钮（取消 + 主按钮）。</summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
+    /// <summary>底栏左侧（「仍然覆盖」这类次要出口，或一句说明）。</summary>
+    [Parameter]
+    public RenderFragment? FooterStart { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private string TitleId => Id + "-title";
+
+    private bool HasIcon => Busy || Danger || Icon is not null;
+
+    private string IconClass => NpClasses.Join("np-dialog__icon", Danger ? "np-dialog__icon--danger" : Tone switch
+    {
+        NpTone.Success => "np-dialog__icon--success",
+        NpTone.Warning => "np-dialog__icon--warning",
+        NpTone.Danger => "np-dialog__icon--danger",
+        _ => null,
+    });
+
+    private string IconName => Icon ?? (Danger ? "error" : Tone switch
+    {
+        NpTone.Success => "success",
+        NpTone.Warning => "warning",
+        NpTone.Danger => "error",
+        _ => "info",
+    });
+
+    private string Class => NpClasses.Join("np-dialog", Size switch
+    {
+        DialogSize.Sm => "np-dialog--sm",
+        DialogSize.Lg => "np-dialog--lg",
+        DialogSize.Xl => "np-dialog--xl",
+        _ => null,
+    }, NpClasses.Extra(AdditionalAttributes));
+}

@@ -1,0 +1,23 @@
+﻿<div class="np-field">
+  <label class="np-label" for="per-page">
+    每页条数
+  </label>
+  <div class="np-number">
+    <input aria-describedby="per-page-help" class="np-input" id="per-page" max="100" min="5" name="per-page" step="5" type="number" value="20">
+    <span class="np-number__steps">
+      <button aria-controls="per-page" aria-label="加 5" class="np-number__step" data-np-step="5" type="button">
+        <svg aria-hidden="true" data-icon="chevron-up" focusable="false" height="12" viewBox="0 0 24 24" width="12">
+          <path d="M6 14.5l6-6 6 6">
+        </svg>
+      </button>
+      <button aria-controls="per-page" aria-label="减 5" class="np-number__step" data-np-step="-5" type="button">
+        <svg aria-hidden="true" data-icon="chevron-down" focusable="false" height="12" viewBox="0 0 24 24" width="12">
+          <path d="M6 9.5l6 6 6-6">
+        </svg>
+      </button>
+    </span>
+  </div>
+  <span class="np-help" id="per-page-help">
+    5–100，步长 5。
+  </span>
+</div>

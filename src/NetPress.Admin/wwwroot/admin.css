@@ -1,0 +1,53 @@
+/* NetPress 后台核心页面的专用版式（pg-*，docs/plan/36-np-ui.html §六）。只放只属于某一页的布局；同一种版式两页出现就升成 NP/UI 组件。
+   取值只用语义令牌（--npa-*），由 client/npui 的 stylelint 同一套规则检查。按页分节。 */
+
+/* ── P01 登录（AuthLayout + Login） ── */
+.pg-auth { align-items: center; justify-content: center; gap: var(--npa-sp-5); padding: var(--npa-sp-16) var(--npa-sp-4) var(--npa-sp-8); }
+.pg-auth__col { width: 400px; max-width: 100%; display: flex; flex-direction: column; gap: var(--npa-sp-4); }
+.pg-auth__brand { display: flex; flex-direction: column; align-items: center; gap: var(--npa-sp-3); text-align: center; }
+.pg-auth__mark { width: 48px; height: 48px; border-radius: var(--npa-r-lg); background: var(--npa-accent); color: var(--npa-on-accent); font-size: var(--npa-fs-2xl); }
+.pg-auth__titles { gap: 2px; }
+.pg-auth__site { font-size: var(--npa-fs-lg); line-height: var(--npa-lh-lg); font-weight: var(--npa-fw-semibold); }
+.pg-auth__title { font-size: var(--npa-fs-2xl); line-height: var(--npa-lh-2xl); font-weight: var(--npa-fw-semibold); }
+.pg-auth__card { padding: var(--npa-sp-8) var(--npa-sp-8) var(--npa-sp-6); display: flex; flex-direction: column; gap: var(--npa-sp-5); }
+.pg-auth__form { gap: var(--npa-sp-4); }
+.pg-auth__label-row { justify-content: space-between; }
+.pg-auth__forgot { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-disabled); cursor: not-allowed; }
+.pg-auth__below { display: flex; align-items: center; justify-content: space-between; gap: var(--npa-sp-3); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); padding: 0 var(--npa-sp-1); }
+.pg-auth__below a { color: var(--npa-text-2); text-decoration: none; }
+.pg-auth__below a:hover { color: var(--npa-text); text-decoration: underline; }
+.pg-auth__powered { display: flex; align-items: center; gap: var(--npa-sp-1-5); margin-top: auto; padding-top: var(--npa-sp-8); font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-3); }
+
+/* ── P02 仪表盘 ── */
+.pg-dash__stats { --npa-grid-min: 220px; }
+.pg-dash__stats .np-stat { padding: 16px 20px; }
+.pg-dash__glance { --npa-grid-min: 120px; gap: 10px; }
+.pg-dash__quick { gap: 8px; }
+.pg-dash__quick .np-btn { justify-content: flex-start; }
+.pg-dash__col-type { width: 72px; }
+.pg-dash__col-status { width: 92px; }
+.pg-dash__col-author { width: 96px; }
+.pg-dash__col-time { width: 132px; }
+
+/* ── 样板页 /admin/ui ── */
+.pg-ui__toc { gap: var(--npa-sp-1-5) var(--npa-sp-4); padding: 0 var(--npa-sp-0-5) var(--npa-sp-2); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.pg-ui__toc a { color: var(--npa-link); text-decoration: none; }
+.pg-ui__toc a:hover { text-decoration: underline; }
+.pg-ui__stack { gap: var(--npa-sp-6); }
+.pg-ui__sec { scroll-margin-top: var(--npa-sp-5); }
+.pg-ui__demo { display: flex; flex-direction: column; gap: var(--npa-sp-3); align-items: flex-start; }
+.pg-ui__demo > * { max-width: 100%; }
+.pg-ui__demo + .pg-ui__demo { margin-top: var(--npa-sp-5); padding-top: var(--npa-sp-5); border-top: 1px solid var(--npa-border-subtle); }
+.pg-ui__demo .np-grid, .pg-ui__demo .np-stack, .pg-ui__demo .np-table-wrap, .pg-ui__demo .np-toolbar, .pg-ui__demo .np-settings { align-self: stretch; }
+.pg-ui__grid { --npa-grid-min: 260px; }
+.pg-ui__cols { --npa-grid-min: 320px; }
+.pg-ui__stats { --npa-grid-min: 200px; }
+.pg-ui__block { width: 320px; max-width: 100%; }
+.pg-ui__form { width: var(--npa-form-max); max-width: 100%; }
+.pg-ui__col-sm { width: 96px; }
+.pg-ui__col-time { width: 112px; }
+.pg-ui__toasts { display: flex; flex-direction: column; gap: var(--npa-sp-2); align-items: flex-start; }
+.pg-ui__tips { display: flex; flex-wrap: wrap; gap: var(--npa-sp-8); padding: var(--npa-sp-6) var(--npa-sp-2); }
+.pg-ui__dlg { display: flex; flex-wrap: wrap; gap: var(--npa-sp-4); align-self: stretch; }
+.pg-ui__dlg .np-dialog { position: static; margin: 0; }
+.pg-ui__side { display: flex; max-width: 100%; overflow: hidden; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); }

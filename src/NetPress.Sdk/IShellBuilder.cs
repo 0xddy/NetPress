@@ -1,3 +1,4 @@
+using NetPress.Admin;
 using NetPress.Api;
 using NetPress.Assets;
 using NetPress.Contents;
@@ -61,6 +62,9 @@ public interface IShellBuilder
 
     /// <summary>Liquid 扩展注册表：<c>shell.Liquid.Filter / Tag</c> 登记模板过滤器与标签。</summary>
     ILiquidRegistry Liquid { get; }
+
+    /// <summary>后台注册表：<c>shell.Admin.Menu.Add(…)</c> 加菜单项、<c>shell.Admin.Commands.Add(…)</c> 加命令面板命令。</summary>
+    IAdminBuilder Admin { get; }
 
     /// <summary>
     /// 开放一个注册表给依赖本插件的插件（插件扩展插件）。注册表随 Shell 冻结，并以

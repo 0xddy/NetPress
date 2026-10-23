@@ -1,0 +1,82 @@
+@* 横幅（规范 C7）：页面级与站点级提示。四种色调各有固定图标；只有一句、标题 + 描述、带操作、可关闭、紧凑版。
+   页面载入时就有的用 role="status"，操作后新出现的错误用 role="alert"（Alert=true）。可关闭的由 npui.js 按 data-np-dismiss 记在浏览器本地。 *@
+<div @attributes="AdditionalAttributes" class="@Class" role="@(Alert ? "alert" : "status")" data-np-dismiss="@(Dismissible ? Id : null)">
+  <span class="np-banner__icon"><NpIcon Name="@IconName" Size="@(Compact ? 18 : 20)" /></span>
+  <div class="np-banner__body">
+    @if (Title is not null && !Compact)
+    {
+      <strong class="np-banner__title">@Title</strong>
+    }
+    @if (Compact && Title is not null)
+    {
+      <span>@Title</span>
+    }
+    @if (ChildContent is not null)
+    {
+      <span class="np-banner__text">@ChildContent</span>
+    }
+  </div>
+  @if (Actions is not null)
+  {
+    <div class="np-banner__actions">@Actions</div>
+  }
+  @if (Dismissible)
+  {
+    <NpIconButton Icon="close" Label="@Text["dismiss"]" Size="NpSize.Sm" class="np-banner__close" data-np-dismiss-button />
+  }
+</div>
+
+@code {
+    /// <summary>色调。</summary>
+    [Parameter]
+    public NpTone Tone { get; set; } = NpTone.Info;
+
+    /// <summary>标题（一句话）。</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>正文：最多一句，说原因或影响。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>操作按钮（1–2 个）。</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>能否关闭；关闭状态按 <see cref="Id"/> 记在浏览器本地。</summary>
+    [Parameter]
+    public bool Dismissible { get; set; }
+
+    /// <summary>ID（可关闭时必须给）。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>紧凑版：表单内一行。</summary>
+    [Parameter]
+    public bool Compact { get; set; }
+
+    /// <summary>操作后新出现的错误：<c>role="alert"</c>。</summary>
+    [Parameter]
+    public bool Alert { get; set; }
+
+    /// <summary>自定义图标名；缺省按色调。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private string Class => NpClasses.Join("np-banner", NpClasses.Tone("np-banner", Tone), Compact ? "np-banner--compact" : null, NpClasses.Extra(AdditionalAttributes));
+
+    private string IconName => Icon ?? Tone switch
+    {
+        NpTone.Success => "success",
+        NpTone.Warning => "warning",
+        NpTone.Danger => "error",
+        _ => "info",
+    };
+}

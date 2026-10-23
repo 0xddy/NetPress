@@ -28,7 +28,7 @@ public static class UserEndpoints
         users.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteUser").RequireCapability(Capabilities.UsersDelete);
 
         var me = api.MapGroup("/me").WithTags("当前用户");
-        me.MapGet("/", MeAsync).WithName("GetMe");
+        me.MapGet("/", MeAsync).WithName("GetMe").WithSummary("当前用户：用户字段加上他拥有的全部能力（capabilities）");
         me.MapPut("/", UpdateMeAsync).WithName("UpdateMe");
         me.MapPost("/password", ChangePasswordAsync).WithName("ChangePassword").WithSummary("改密码（要当前密码）");
         me.MapGet("/tokens", ListTokensAsync).WithName("ListTokens");
@@ -149,7 +149,7 @@ public static class UserEndpoints
         return await users.DeleteAsync(id, reassign, cancellationToken) ? Results.NoContent() : Problems.NotFound($"用户 {id} 不存在");
     }
 
-    private static async Task<IResult> MeAsync(HttpContext http, ICurrentUser current, IPermalinkRouter router, CancellationToken cancellationToken)
+    private static async Task<IResult> MeAsync(HttpContext http, ICurrentUser current, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)
     {
         if (!current.IsAuthenticated)
         {
@@ -157,7 +157,14 @@ public static class UserEndpoints
         }
 
         var user = await current.GetUserAsync(cancellationToken);
-        return user is null ? CapabilityEndpointExtensions.Unauthenticated() : Results.Ok(Mappers.ToResponse(user, router, includeEmail: true));
+        if (user is null)
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        // 后台按能力列表决定菜单项与按钮是否出现，所以当前用户的响应连能力一起给
+        var capabilities = await checker.CapabilitiesAsync(http.User, cancellationToken);
+        return Results.Ok(MeResponse.From(Mappers.ToResponse(user, router, includeEmail: true), [.. capabilities.Order(StringComparer.Ordinal)]));
     }
 
     private static async Task<IResult> UpdateMeAsync(HttpContext http, UserWriteRequest body, ICurrentUser current, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)

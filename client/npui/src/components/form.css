@@ -1,0 +1,143 @@
+/* ───────────────────────── 6. 表单控件 ───────────────────────── */
+.np-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.np-label { font-size: var(--npa-fs-md); line-height: 20px; font-weight: var(--npa-fw-medium); color: var(--npa-text); display: flex; align-items: center; gap: 6px; }
+.np-label__req { color: var(--npa-danger-solid); font-weight: var(--npa-fw-semibold); }
+.np-label__opt { color: var(--npa-text-3); font-weight: var(--npa-fw-regular); font-size: var(--npa-fs-sm); }
+.np-help { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+.np-field-error { display: flex; align-items: flex-start; gap: 6px; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-danger-solid); }
+.np-field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--npa-sp-4); }
+
+.np-input, .np-select, .np-textarea {
+  width: 100%;
+  min-width: 0;
+  height: var(--npa-h-md);
+  padding: 0 10px;
+  border: 1px solid var(--npa-border-input);
+  border-radius: var(--npa-r-sm);
+  background-color: var(--npa-surface);
+  color: var(--npa-text);
+  font-size: var(--npa-fs-md);
+  line-height: 22px;
+  transition: border-color var(--npa-dur-1) var(--npa-ease), box-shadow var(--npa-dur-1) var(--npa-ease);
+}
+.np-input::placeholder, .np-textarea::placeholder { color: var(--npa-text-placeholder); }
+.np-input:hover, .np-select:hover, .np-textarea:hover, .np-input.is-hover, .np-select.is-hover { border-color: var(--npa-border-input-hover); }
+.np-input:focus, .np-select:focus, .np-textarea:focus, .np-input.is-focus, .np-select.is-focus, .np-textarea.is-focus { outline: none; border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
+.np-input[aria-invalid="true"], .np-select[aria-invalid="true"], .np-textarea[aria-invalid="true"] { border-color: var(--npa-danger-solid); }
+.np-input[aria-invalid="true"]:focus, .np-textarea[aria-invalid="true"]:focus { box-shadow: var(--npa-danger-focus-shadow); }
+.np-input[disabled], .np-select[disabled], .np-textarea[disabled] { background-color: var(--npa-surface-muted); border-color: var(--npa-border); color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-input[readonly], .np-textarea[readonly] { background-color: var(--npa-surface-subtle); border-color: var(--npa-border-strong); color: var(--npa-text-2); }
+.np-input--sm, .np-select--sm { height: var(--npa-h-sm); font-size: var(--npa-fs-sm); padding: 0 8px; }
+.np-select--sm { padding-right: 28px; }
+.np-input--lg { height: var(--npa-h-lg); padding: 0 12px; }
+.np-select--lg { height: var(--npa-h-lg); padding-left: 12px; }
+.np-input--title { height: 48px; padding: 0 14px; font-size: var(--npa-fs-3xl); line-height: var(--npa-lh-3xl); font-weight: var(--npa-fw-semibold); }
+.np-input--mono, .np-textarea--mono { font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); }
+.np-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; }
+.np-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--npa-text-2) 50%), linear-gradient(135deg, var(--npa-text-2) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.np-select--auto { width: auto; }
+.np-input--auto { width: auto; }
+
+.np-input-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
+.np-input-wrap > .np-input { flex: 1 1 auto; }
+.np-input-wrap__icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: flex; color: var(--npa-text-3); pointer-events: none; }
+.np-input-wrap--icon > .np-input { padding-left: 34px; }
+.np-input-wrap__end { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 2px; }
+.np-input-wrap--end > .np-input { padding-right: 40px; }
+
+.np-input-group { display: flex; align-items: stretch; min-width: 0; }
+.np-input-group__addon { display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--npa-border-input); background: var(--npa-surface-subtle); color: var(--npa-text-2); font-size: var(--npa-fs-sm); white-space: nowrap; }
+.np-input-group__addon:first-child { border-right: 0; border-radius: var(--npa-r-sm) 0 0 var(--npa-r-sm); }
+.np-input-group__addon:last-child { border-left: 0; border-radius: 0 var(--npa-r-sm) var(--npa-r-sm) 0; }
+.np-input-group > .np-input { flex: 1 1 auto; }
+.np-input-group > .np-input:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.np-input-group > .np-input:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.np-input-group > .np-btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; height: auto; min-height: var(--npa-h-md); }
+
+/* 复选、单选：原生控件 + 石墨强调色 */
+.np-check { display: inline-flex; align-items: flex-start; gap: 8px; cursor: pointer; line-height: 22px; }
+.np-check > input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--npa-accent); cursor: pointer; }
+.np-check__text { display: flex; flex-direction: column; min-width: 0; }
+.np-check__help { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+.np-check.is-disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-choice-list { display: flex; flex-direction: column; gap: 10px; }
+.np-choice-list--inline { flex-direction: row; flex-wrap: wrap; gap: 8px 20px; }
+table .np-check > input, .np-col-check > input { width: 16px; height: 16px; margin: 0; accent-color: var(--npa-accent); cursor: pointer; }
+
+/* 开关：给 boolean，只用于「立刻生效」或独立的开 / 关设置 */
+.np-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; position: relative; line-height: 22px; }
+.np-switch > input { position: absolute; opacity: 0; width: 32px; height: 20px; margin: 0; cursor: pointer; }
+.np-switch__track { flex: none; position: relative; width: 32px; height: 20px; border-radius: var(--npa-r-full); background: var(--npa-control-off); transition: background-color var(--npa-dur-1) var(--npa-ease); }
+.np-switch__track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: var(--npa-r-full); background: var(--npa-surface); box-shadow: var(--npa-shadow-knob); transition: transform var(--npa-dur-1) var(--npa-ease); }
+.np-switch > input:checked + .np-switch__track { background: var(--npa-accent); }
+.np-switch > input:checked + .np-switch__track::after { transform: translateX(12px); }
+.np-switch > input:focus-visible + .np-switch__track { outline: 2px solid var(--npa-focus); outline-offset: 2px; }
+.np-switch > input:disabled + .np-switch__track { background: var(--npa-border); }
+.np-switch > input:disabled:checked + .np-switch__track { background: var(--npa-control-off); }
+.np-switch.is-disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
+
+/* 分段按钮：≤ 6 项的单选、视图切换 */
+.np-seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-sm); background: var(--npa-surface-muted); }
+.np-seg > label { position: relative; display: inline-flex; }
+.np-seg > label > input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.np-seg__item { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--npa-r-xs); color: var(--npa-text-2); font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-medium); white-space: nowrap; cursor: pointer; }
+.np-seg > label > input:checked + .np-seg__item { background: var(--npa-surface); color: var(--npa-text); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-shadow-seg); }
+/* 链接形态的分段按钮（静态页按查询参数选中） */
+.np-seg__item[aria-current="page"] { background: var(--npa-surface); color: var(--npa-text); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-shadow-seg); }
+.np-seg > label > input:focus-visible + .np-seg__item { outline: 2px solid var(--npa-focus); outline-offset: 1px; }
+.np-seg--icon .np-seg__item { width: 32px; padding: 0; justify-content: center; }
+
+/* 颜色、媒体、标签输入 */
+.np-color { display: flex; align-items: center; gap: 8px; }
+.np-color__swatch { flex: none; width: 36px; height: 36px; border-radius: var(--npa-r-sm); border: 1px solid var(--npa-border-input); position: relative; overflow: hidden; }
+.np-color__swatch > input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.np-color .np-input { width: 120px; font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); }
+
+.np-media-field { display: flex; align-items: center; gap: 12px; }
+.np-media-field__thumb { flex: none; width: 72px; height: 72px; border-radius: var(--npa-r-md); border: 1px solid var(--npa-border); background: var(--npa-surface-muted); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--npa-text-3); }
+.np-media-field__thumb--wide { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.np-media-field__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+.np-tag-input { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: var(--npa-h-md); padding: 4px 6px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-sm); background: var(--npa-surface); }
+.np-tag-input:focus-within { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
+.np-tag-input > input { flex: 1 1 80px; min-width: 80px; height: 26px; border: 0; outline: none; padding: 0 4px; background: transparent; }
+
+/* 表单布局：页面级设置用左标签（WordPress 的 form-table 习惯），对话框与编辑页用上标签 */
+.np-fields { display: flex; flex-direction: column; gap: var(--npa-sp-5); }
+.np-settings { display: flex; flex-direction: column; }
+.np-settings__row { display: grid; grid-template-columns: 200px minmax(0, 520px); gap: 8px 24px; padding: 18px 0; border-top: 1px solid var(--npa-border-subtle); }
+.np-settings__row:first-child { border-top: 0; padding-top: 4px; }
+.np-settings__label { padding-top: 7px; font-weight: var(--npa-fw-medium); }
+.np-settings__control { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.np-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.np-fieldset > legend { padding: 0; margin-bottom: 8px; font-weight: var(--npa-fw-medium); }
+
+/* 底部保存条 */
+.np-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--npa-z-sticky);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--npa-sp-3);
+  padding: var(--npa-sp-3) var(--npa-sp-4);
+  background: var(--npa-surface);
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-lg);
+  box-shadow: var(--npa-shadow-2);
+}
+.np-savebar--static { position: static; box-shadow: var(--npa-shadow-1); }
+.np-savebar__status { display: flex; align-items: center; gap: 8px; color: var(--npa-text-3); font-size: var(--npa-fs-sm); }
+.np-savebar__actions { margin-left: auto; display: flex; gap: var(--npa-sp-2); flex-wrap: wrap; }
+.np-unsaved-dot { width: 8px; height: 8px; border-radius: var(--npa-r-full); background: var(--npa-warning-solid); flex: none; }
+

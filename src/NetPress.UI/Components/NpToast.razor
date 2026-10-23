@@ -1,0 +1,90 @@
+@* 轻提示的一条（规范 C7、C12，np-toast）：你刚做完的操作的结果，一句话 + 可选操作（「撤销」「查看」）。
+   渲染方式：增强 —— 由 npui.js 按这个结构克进 NpToastStack（也是脚本模板的样子），静态页的表单结果经闪存 cookie 在下一页弹出。
+   成功 / 信息 3 秒自动消失（data-np-toast-duration），错误常驻并带关闭（role="alert"）。
+   色调修饰按规范是 --success / --info / --warning / --error（危险色调对应 --error）。 *@
+<div @attributes="AdditionalAttributes" class="@Class" role="@(Tone == NpTone.Danger ? "alert" : null)" data-np-toast-duration="@Duration">
+  <span class="np-toast__icon"><NpIcon Name="@IconName" Size="18" /></span>
+  <div class="np-toast__body">
+    <span>@Message</span>
+    @if (Detail is not null)
+    {
+      <span class="np-toast__text">@Detail</span>
+    }
+  </div>
+  @if (ActionHref is not null)
+  {
+    <a class="np-toast__action" href="@ActionHref">@ActionText</a>
+  }
+  else if (ActionText is not null)
+  {
+    <button type="button" class="np-toast__action" data-np-toast-action>@ActionText</button>
+  }
+  @if (Closable)
+  {
+    <NpIconButton Icon="close" Label="@Text["close"]" Size="NpSize.Sm" data-np-toast-close />
+  }
+</div>
+
+@code {
+    /// <summary>色调：Success / Info / Warning / Danger（Danger 输出 <c>np-toast--error</c>）。</summary>
+    [Parameter]
+    public NpTone Tone { get; set; } = NpTone.Info;
+
+    /// <summary>一句话结果。</summary>
+    [Parameter, EditorRequired]
+    public string Message { get; set; } = "";
+
+    /// <summary>补一句原因或影响（<c>np-toast__text</c>）。</summary>
+    [Parameter]
+    public string? Detail { get; set; }
+
+    /// <summary>操作文字（「撤销」「查看」）。</summary>
+    [Parameter]
+    public string? ActionText { get; set; }
+
+    /// <summary>操作的地址；不给就是按钮（由 npui.js 接 <c>data-np-toast-action</c>）。</summary>
+    [Parameter]
+    public string? ActionHref { get; set; }
+
+    /// <summary>带关闭按钮；错误常驻，所以默认跟着「是不是错误」。</summary>
+    [Parameter]
+    public bool? Dismissible { get; set; }
+
+    /// <summary>自动消失的毫秒数；错误不自动消失（输出空的 <c>data-np-toast-duration</c>）。</summary>
+    [Parameter]
+    public int? AutoCloseMs { get; set; }
+
+    /// <summary>自定义图标名；缺省按色调。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private bool Closable => Dismissible ?? Tone == NpTone.Danger;
+
+    private string? Duration => Tone == NpTone.Danger ? null : (AutoCloseMs ?? 3000).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private string Class => NpClasses.Join("np-toast", ToneClass, NpClasses.Extra(AdditionalAttributes));
+
+    private string? ToneClass => Tone switch
+    {
+        NpTone.Success => "np-toast--success",
+        NpTone.Warning => "np-toast--warning",
+        NpTone.Danger => "np-toast--error",
+        NpTone.Info => "np-toast--info",
+        _ => null,
+    };
+
+    private string IconName => Icon ?? Tone switch
+    {
+        NpTone.Success => "success",
+        NpTone.Warning => "warning",
+        NpTone.Danger => "error",
+        _ => "info",
+    };
+}

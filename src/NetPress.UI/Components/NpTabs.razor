@@ -1,0 +1,67 @@
+@* 标签页（规范 C5，np-tabs）：横向标签 + 面板。渲染方式：增强。
+   输出 role="tablist" 与 role="tab"（aria-selected、aria-controls）、role="tabpanel"（非当前的加 hidden）；
+   npui.js 接 ← → Home End 与点击切换。无 JS 时的退化：给每个 NpTab 一个 Href，标签就是链接（<a role="tab">），
+   跳过去重新渲染一页、由页面按查询参数定 Value；没有 Href 时标签是按钮，无 JS 时只能看到当前面板。
+   子项写成一串 <see cref="NpTab"/>；ChildContent 渲染两遍（一遍出标签、一遍出面板），所以标签内容要是静态的。 *@
+<div @attributes="AdditionalAttributes" class="@Class" role="tablist" aria-label="@Label">
+  <CascadingValue Value="_headerPass" IsFixed="true">@ChildContent</CascadingValue>
+</div>
+<CascadingValue Value="_panelPass" IsFixed="true">@ChildContent</CascadingValue>
+
+@code {
+    private readonly Pass _headerPass;
+    private readonly Pass _panelPass;
+
+    /// <summary>创建两遍渲染用的上下文。</summary>
+    public NpTabs()
+    {
+        _headerPass = new Pass(this, true);
+        _panelPass = new Pass(this, false);
+    }
+
+    /// <summary>id 前缀：标签是 <c>{Id}-tab-{值}</c>，面板是 <c>{Id}-panel-{值}</c>。</summary>
+    [Parameter]
+    public string Id { get; set; } = "np-tabs";
+
+    /// <summary>这组标签页的无障碍名字（「按状态筛选」）。</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>当前项的值；静态页按查询参数传进来。</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>卡片里的标签页（<c>np-tabs--card</c>，左右留 20）。</summary>
+    [Parameter]
+    public bool Card { get; set; }
+
+    /// <summary>子项。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到 tablist。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-tabs", Card ? "np-tabs--card" : null, NpClasses.Extra(AdditionalAttributes));
+
+    internal bool IsCurrent(string value) => string.Equals(Value, value, StringComparison.Ordinal);
+
+    internal string TabId(string value) => Id + "-tab-" + value;
+
+    internal string PanelId(string value) => Id + "-panel-" + value;
+
+    /// <summary>一遍渲染的上下文：标签遍还是面板遍。<see cref="NpTab"/> 用它决定自己输出什么。</summary>
+    public sealed class Pass
+    {
+        internal Pass(NpTabs owner, bool headers)
+        {
+            Owner = owner;
+            Headers = headers;
+        }
+
+        internal NpTabs Owner { get; }
+
+        internal bool Headers { get; }
+    }
+}

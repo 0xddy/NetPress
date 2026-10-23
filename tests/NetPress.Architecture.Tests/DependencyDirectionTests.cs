@@ -46,11 +46,19 @@ public sealed class DependencyDirectionTests
         AssertReferencesWithin("NetPress.Testing", [.. Catalog.SdkAssemblies, "NetPress.Kernel", "NetPress.Data", "NetPress.Data.Sqlite", .. Catalog.Subsystems]);
     }
 
+    [Fact]
+    public void 后台组件库只引用框架程序集()
+    {
+        // NP/UI 是共享程序集：插件的 Razor 页面与后台共用一份，所以它和 SDK 一样不能引用内部程序集
+        Assert.Empty(Catalog.NetPressReferences(Catalog.UiAssembly));
+    }
+
     [Theory]
     [MemberData(nameof(Subsystems))]
     public void 子系统只引用SDK内核与数据层且互不引用(string subsystem)
     {
-        AssertReferencesWithin(subsystem, [.. Catalog.SdkAssemblies, "NetPress.Kernel", "NetPress.Data"]);
+        // 后台子系统另外可以引用组件库
+        AssertReferencesWithin(subsystem, subsystem == "NetPress.Admin" ? [.. Catalog.SdkAssemblies, "NetPress.Kernel", "NetPress.Data", Catalog.UiAssembly] : [.. Catalog.SdkAssemblies, "NetPress.Kernel", "NetPress.Data"]);
     }
 
     [Theory]

@@ -7,7 +7,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NetPress.Admin;
 using NetPress.Hooks;
+using NetPress.Kernel.Admin;
 using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Plugins;
 using NetPress.Shells;
@@ -148,7 +150,7 @@ public sealed class ShellBuilder : IShellContextBuilder
         timings.Add(new ShellBuildStepTiming(ShellBuildStep.Load, Stopwatch.GetElapsedTime(step)));
 
         var final = descriptor with { Plugins = [.. plugins.Select(static p => new PluginRef(p.Context.Id, p.Context.Version))] };
-        var context = new ShellBuildContext(final, [.. plugins.Select(static p => p.Context)], _host);
+        var context = new ShellBuildContext(final, [.. plugins.Select(static p => p.Context)], _host) { PluginAssemblies = [.. plugins.Select(static p => p.Loaded.Assembly)] };
         var hookOptions = options.Hooks;
 
         try
@@ -195,6 +197,9 @@ public sealed class ShellBuilder : IShellContextBuilder
             step = Stopwatch.GetTimestamp();
             var hookBuilder = new HookTableBuilder(hookOptions, _loggerFactory, _time);
             var registries = new RegistrySet();
+            // 内核自己的注册表先加（后台菜单与命令面板）：不依赖后台子系统是否装上、也不依赖贡献者的注册顺序，命令行与测试里插件照样能登记
+            registries.Add(typeof(IAdminMenuRegistry), new AdminMenuRegistry(), RegistrySet.CorePluginId);
+            registries.Add(typeof(IAdminCommandRegistry), new AdminCommandRegistry(), RegistrySet.CorePluginId);
             foreach (var contributor in _registryContributors)
             {
                 try

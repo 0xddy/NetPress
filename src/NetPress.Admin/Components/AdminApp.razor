@@ -1,0 +1,20 @@
+@* 后台的 HTML 文档（Blazor 根组件）。页面默认静态服务端渲染 + 增强导航；需要交互的组件自己标 @rendermode InteractiveServer。 *@
+@inject ISiteInfo Site
+<!DOCTYPE html>
+<html lang="@(string.IsNullOrEmpty(Site.Current.Locale) ? "zh-CN" : Site.Current.Locale)">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <base href="/" />
+    <link rel="stylesheet" href="@AdminAssets.Css" />
+    <link rel="stylesheet" href="@AdminAssets.PagesCss" />
+    <HeadOutlet />
+</head>
+<body>
+    <AdminRoutes />
+    @* Blazor 由 npui.js 启动（autostart=false）：这样能挂自己的重连处理器（连接状态条、重连失败整页刷新） *@
+    <script src="_framework/blazor.web.js" autostart="false"></script>
+    <script type="module" src="@AdminAssets.Js"></script>
+</body>
+</html>

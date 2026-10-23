@@ -1,0 +1,43 @@
+@* 数据视图的工具条（规范 C6，np-toolbar）：批量区 + 筛选控件 + 右侧的搜索与列设置。渲染方式：静态。
+   插槽：Bulk → np-bulk（选了行才出现）；ChildContent → 筛选控件直接排在工具条里（规范没有 __filters 这一层）；
+   Search → 放进 np-toolbar__end 开头，外面套一层 np-toolbar__search 定宽；End → 右侧其余按钮。
+   整条是原生表单控件，无 JS 时靠 GET 表单提交。 *@
+<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-toolbar", NpClasses.Extra(AdditionalAttributes))">
+  @if (Bulk is not null)
+  {
+    <div class="np-bulk">@Bulk</div>
+  }
+  @ChildContent
+  @if (Search is not null || End is not null)
+  {
+    <div class="np-toolbar__end">
+      @if (Search is not null)
+      {
+        <div class="np-toolbar__search">@Search</div>
+      }
+      @End
+    </div>
+  }
+</div>
+
+@code {
+    /// <summary>批量区（已选数量 + 批量操作下拉 + 应用）。</summary>
+    [Parameter]
+    public RenderFragment? Bulk { get; set; }
+
+    /// <summary>筛选控件（分类、作者、「更多筛选」）。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>搜索框。</summary>
+    [Parameter]
+    public RenderFragment? Search { get; set; }
+
+    /// <summary>右侧其余按钮（列设置、视图切换）。</summary>
+    [Parameter]
+    public RenderFragment? End { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

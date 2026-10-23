@@ -1,0 +1,51 @@
+namespace NetPress.Admin;
+
+/// <summary>后台的宿主级选项。</summary>
+public sealed class AdminOptions
+{
+    /// <summary>配置节名。</summary>
+    public const string SectionName = "Admin";
+
+    /// <summary>后台地址前缀（固定 <c>/admin</c>；页面路由在组件上写死，这里只给外壳拼链接用）。</summary>
+    public string BasePath { get; } = "/admin";
+
+    /// <summary>是否提供样板页 <c>/admin/ui</c>（用真组件逐一渲染规范 C1–C14；需要 <c>site:diagnostics</c>）。</summary>
+    public bool UiBoard { get; set; } = true;
+}
+
+/// <summary>后台路径的常量与拼接。</summary>
+public static class AdminPaths
+{
+    /// <summary>后台根。</summary>
+    public const string Root = "/admin";
+
+    /// <summary>登录页。</summary>
+    public const string Login = "/admin/login";
+
+    /// <summary>某内容类型的列表。</summary>
+    /// <param name="type">类型名。</param>
+    /// <returns>路径。</returns>
+    public static string ContentList(string type) => $"/admin/content/{type}";
+
+    /// <summary>某内容类型的新建页。</summary>
+    /// <param name="type">类型名。</param>
+    /// <returns>路径。</returns>
+    public static string ContentNew(string type) => $"/admin/content/{type}/new";
+
+    /// <summary>某条内容的编辑页。</summary>
+    /// <param name="type">类型名。</param>
+    /// <param name="id">内容 ID。</param>
+    /// <returns>路径。</returns>
+    public static string ContentEdit(string type, long id) => $"/admin/content/{type}/{id}";
+
+    /// <summary>某分类法的术语页。</summary>
+    /// <param name="taxonomy">分类法名。</param>
+    /// <returns>路径。</returns>
+    public static string Terms(string taxonomy) => $"/admin/terms/{taxonomy}";
+
+    /// <summary>只接受站内路径（防开放跳转）。</summary>
+    /// <param name="value">候选值。</param>
+    /// <returns>站内路径；不合法为 <see langword="null"/>。</returns>
+    public static string? Local(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.StartsWith('/') && !value.StartsWith("//", StringComparison.Ordinal) && !value.StartsWith("/\\", StringComparison.Ordinal) ? value : null;
+}

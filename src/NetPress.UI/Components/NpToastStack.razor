@@ -1,0 +1,14 @@
+@* 轻提示的容器（规范 C7、C12，np-toast-stack）：外壳里只放一个，右下角，最多叠 3 条。
+   渲染方式：增强 —— 静态页上是个空容器，npui.js 按 data-np-toasts 往里塞 NpToast 的结构（闪存 cookie 里的结果、操作的回执）。
+   读屏：容器 aria-live="polite"（role="status"），错误那一条自己带 role="alert"；不抢焦点。 *@
+<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-toast-stack", NpClasses.Extra(AdditionalAttributes))" role="status" aria-live="polite" data-np-toasts>@ChildContent</div>
+
+@code {
+    /// <summary>预先放进去的提示（静态页一般为空）。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

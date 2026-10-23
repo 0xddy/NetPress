@@ -1,0 +1,13 @@
+@* 左标签设置表（规范 C3）：页面级设置用这一种（WordPress 的 form-table 习惯）；标签列 200、控件列最大 520，
+   主区窄于 720 时规范的 CSS 自动变成上方标签。行用 NpSettingsRow。渲染方式：静态。 *@
+<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-settings", NpClasses.Extra(AdditionalAttributes))">@ChildContent</div>
+
+@code {
+    /// <summary>设置行（NpSettingsRow）。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

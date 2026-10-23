@@ -1,0 +1,78 @@
+@* 保存条（规范 C3「保存条的五个状态」）：粘在主区底部，左边状态、右边操作。一页只有一个保存入口。
+   状态：无（刚打开）、有未保存的改动（黄点）、正在保存（转圈 + 主按钮 aria-busy）、上次保存（对勾）、失败（错误文字由 Error 给）。
+   渲染方式：静态——主按钮是 type="submit"，整条放在 <form> 里就能提交；「放弃改动」是链接（回到当前页）。 *@
+<div @attributes="AdditionalAttributes" class="@Class">
+  <span class="@StatusClass">
+    @if (Saving)
+    {
+      <span class="np-spinner" aria-hidden="true"></span>@Text["saving"]
+    }
+    else if (Error is not null)
+    {
+      <span class="np-ico"><NpIcon Name="error" Size="16" /></span>@Error
+    }
+    else if (Dirty)
+    {
+      <span class="np-unsaved-dot" aria-hidden="true"></span>@Text["unsaved"]@if (SavedAt is not null)
+      {<text> · @Text.Get("lastSaved", SavedAt)</text>}
+    }
+    else if (SavedAt is not null)
+    {
+      <span class="np-ico"><NpIcon Name="check" Size="16" /></span>@Text.Get("lastSaved", SavedAt)
+    }
+  </span>
+  <div class="np-savebar__actions">
+    @if (CancelHref is not null)
+    {
+      <NpButton Href="@CancelHref" Disabled="@Saving">@Text["discard"]</NpButton>
+    }
+    <NpButton Variant="NpVariant.Primary" Type="submit" Loading="@Saving" Disabled="@(Saving || !CanSave)">@(SaveLabel ?? Text["save"])</NpButton>
+  </div>
+</div>
+
+@code {
+    /// <summary>主按钮文字；缺省「保存」（设置页传「保存设置」、编辑页传「保存草稿」）。</summary>
+    [Parameter]
+    public string? SaveLabel { get; set; }
+
+    /// <summary>「放弃改动」的地址；<see langword="null"/> 不出这个按钮。</summary>
+    [Parameter]
+    public string? CancelHref { get; set; }
+
+    /// <summary>上次保存的时间文字（如 <c>17:01</c>）；渲染成「上次保存 17:01」。</summary>
+    [Parameter]
+    public string? SavedAt { get; set; }
+
+    /// <summary>正在保存：左边转圈，主按钮 <c>aria-busy</c>。</summary>
+    [Parameter]
+    public bool Saving { get; set; }
+
+    /// <summary>有未保存的改动：左边黄点。</summary>
+    [Parameter]
+    public bool Dirty { get; set; }
+
+    /// <summary>没有保存：一句原因（网络中断之类），红字。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>主按钮可用；没有改动时传 <see langword="false"/> 让它禁用。</summary>
+    [Parameter]
+    public bool CanSave { get; set; } = true;
+
+    /// <summary>不粘底（<c>np-savebar--static</c>）：放在卡片下方或样板页里时用。</summary>
+    [Parameter]
+    public bool Static { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private string Class => NpClasses.Join("np-savebar", Static ? "np-savebar--static" : null, NpClasses.Extra(AdditionalAttributes));
+
+    private string StatusClass => NpClasses.Join(
+        "np-savebar__status",
+        Error is not null && !Saving ? "np-danger-text" : null);
+}

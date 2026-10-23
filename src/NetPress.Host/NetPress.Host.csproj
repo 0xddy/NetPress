@@ -6,6 +6,8 @@
     <UserSecretsId>netpress-host</UserSecretsId>
     <!-- 宿主以容器镜像和自包含包发布，不打 NuGet 包；dotnet pack 整个解决方案时不要为此告警 -->
     <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
+    <!-- 后台的 Blazor 组件在 NetPress.Admin 里，宿主自己没有 .razor，SDK 不会自动带上 _framework/blazor.web.js（Microsoft.AspNetCore.App.Internal.Assets 包）：显式要 -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
 
   <ItemGroup Label="内核与子系统">

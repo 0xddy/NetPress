@@ -124,7 +124,8 @@ public sealed class ShellBuilderTests
 
         Assert.Equal(["red"], registry.Colors);
         Assert.True(site.Shell.Registries.IsFrozen);
-        Assert.Equal(TestPlugin.IdOf<RegistryProviderPlugin>(), site.Shell.Registries.Entries.Single().PluginId);
+        // 内核自己带两个核心注册表（后台菜单、命令面板），插件开放的是第三个
+        Assert.Equal(TestPlugin.IdOf<RegistryProviderPlugin>(), site.Shell.Registries.Entries.Single(static e => e.PluginId != RegistrySet.CorePluginId).PluginId);
         Assert.Equal([TestPlugin.IdOf<RegistryProviderPlugin>(), TestPlugin.IdOf<RegistryConsumerPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
     }
 

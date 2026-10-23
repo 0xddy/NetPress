@@ -61,6 +61,7 @@ public sealed partial class EventsPlugin : Plugin
             .Label("活动")
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Author)
             .Public("/events/{slug}", archive: "events", showOnFrontPage: false)
+            .Admin(icon: "calendar", order: 30)
             .Fields(f => f
                 .DateTime(StartsAtField, "开始时间", required: true, indexed: true)
                 .DateTime(EndsAtField, "结束时间")

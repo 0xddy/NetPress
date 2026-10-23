@@ -696,6 +696,161 @@ public sealed record DiagnosticsResponse(
     DiagnosticsPluginsResponse Plugins,
     DiagnosticsOptionsResponse Options);
 
+/// <summary>一个字段定义。后台表单、列表列与筛选器都按它生成。</summary>
+/// <param name="Name">字段名（JSON 里的键）。</param>
+/// <param name="Label">显示名。</param>
+/// <param name="Type">字段类型名，如 <c>text</c>、<c>datetime</c>。</param>
+/// <param name="Required">是否必填。</param>
+/// <param name="Indexed">是否写入索引表（可查询与排序）。</param>
+/// <param name="Default">默认值（JSON）；没有则省略。</param>
+/// <param name="Description">说明。</param>
+/// <param name="Settings">类型相关的设置（<c>maxLength</c>、<c>options</c>、<c>multiple</c>、<c>target</c>……）；没有则省略。</param>
+public sealed record FieldDefinitionResponse(
+    string Name,
+    string Label,
+    string Type,
+    bool Required,
+    bool Indexed,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Settings);
+
+/// <summary>一个分类法。挂在内容类型下给出时 <paramref name="ContentTypes"/> 省略。</summary>
+/// <param name="Name">分类法名。</param>
+/// <param name="Label">显示名。</param>
+/// <param name="Hierarchical">是否分层（术语可有父术语）。</param>
+/// <param name="IsPublic">是否有前台术语归档页。</param>
+/// <param name="Archive">术语归档的路径段；不公开则省略。</param>
+/// <param name="Capabilities">该分类法的术语能力（<c>terms:{名}:manage</c>、<c>:assign</c>）。</param>
+/// <param name="Fields">术语的字段定义。</param>
+/// <param name="ContentTypes">挂接的内容类型名（两边声明取并集）；挂在某个类型下列出时省略。</param>
+public sealed record TaxonomyDefinitionResponse(
+    string Name,
+    string Label,
+    bool Hierarchical,
+    bool IsPublic,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Archive,
+    IReadOnlyList<string> Capabilities,
+    IReadOnlyList<FieldDefinitionResponse> Fields,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ContentTypes);
+
+/// <summary>一个内容类型的注册信息。后台侧栏、列表页与编辑器按它生成。</summary>
+/// <param name="Name">类型名。</param>
+/// <param name="Label">显示名。</param>
+/// <param name="NewLabel">「新建」项与按钮的文字（没单独设的话是「新建{显示名}」）。</param>
+/// <param name="Icon">侧栏图标名。</param>
+/// <param name="MenuOrder">侧栏「内容」组里的顺序，越小越靠前。</param>
+/// <param name="Supports">启用的特性：<c>title</c>、<c>body</c>、<c>excerpt</c>、<c>featuredImage</c>、<c>revisions</c>、<c>comments</c>、<c>hierarchy</c>、<c>ordering</c>、<c>author</c>。</param>
+/// <param name="IsPublic">是否有前台页面。</param>
+/// <param name="Permalink">固定链接模式；非公开则省略。</param>
+/// <param name="Archive">归档页的路径段；没有归档页则省略。</param>
+/// <param name="ShowOnFrontPage">是否进首页的内容列表。</param>
+/// <param name="CapabilityType">生效的能力组名（共用别人能力组时是对方的类型名）。</param>
+/// <param name="Capabilities">该类型的内容能力名。</param>
+/// <param name="Taxonomies">挂接的分类法。</param>
+/// <param name="Fields">字段定义，按声明顺序。</param>
+/// <param name="PluginId">注册它的插件；核心为 <c>netpress</c>。</param>
+public sealed record ContentTypeDefinitionResponse(
+    string Name,
+    string Label,
+    string NewLabel,
+    string Icon,
+    int MenuOrder,
+    IReadOnlyList<string> Supports,
+    bool IsPublic,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Permalink,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Archive,
+    bool ShowOnFrontPage,
+    string CapabilityType,
+    IReadOnlyList<string> Capabilities,
+    IReadOnlyList<TaxonomyDefinitionResponse> Taxonomies,
+    IReadOnlyList<FieldDefinitionResponse> Fields,
+    string PluginId);
+
+/// <summary>一个内容状态。</summary>
+/// <param name="Name">状态名。</param>
+/// <param name="Label">显示名。</param>
+/// <param name="IsPublic">前台是否可见。</param>
+/// <param name="RequiredCapability">迁入该状态所需的能力；不限则省略。</param>
+public sealed record ContentStatusDefinitionResponse(
+    string Name,
+    string Label,
+    bool IsPublic,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RequiredCapability);
+
+/// <summary>一个字段类型。</summary>
+/// <param name="Name">类型名。</param>
+/// <param name="Indexable">能否写入索引表（可查询与排序）。</param>
+public sealed record FieldTypeDefinitionResponse(string Name, bool Indexable);
+
+/// <summary>内容类型注册表的一次读取：类型、状态与字段类型。</summary>
+/// <param name="Types">内容类型（缺省只给在后台出现的，<c>?all=true</c> 给全部）。</param>
+/// <param name="Statuses">全部内容状态（各类型共用，所以只给一份）。</param>
+/// <param name="FieldTypes">全部字段类型。</param>
+public sealed record ContentTypesResponse(
+    IReadOnlyList<ContentTypeDefinitionResponse> Types,
+    IReadOnlyList<ContentStatusDefinitionResponse> Statuses,
+    IReadOnlyList<FieldTypeDefinitionResponse> FieldTypes);
+
+/// <summary>当前用户：用户字段加上他拥有的全部能力，后台按它决定菜单项与按钮是否出现。</summary>
+/// <param name="Id">用户 ID。</param>
+/// <param name="UserName">登录名。</param>
+/// <param name="Email">邮箱。</param>
+/// <param name="DisplayName">显示名。</param>
+/// <param name="Slug">slug。</param>
+/// <param name="Bio">简介。</param>
+/// <param name="AvatarMediaId">头像媒体 ID。</param>
+/// <param name="Fields">字段值。</param>
+/// <param name="Roles">角色。</param>
+/// <param name="IsLockedOut">是否被锁定。</param>
+/// <param name="Url">作者归档地址。</param>
+/// <param name="CreatedAt">创建时间。</param>
+/// <param name="UpdatedAt">修改时间。</param>
+/// <param name="Version">并发版本。</param>
+/// <param name="Capabilities">拥有的能力，已排序。</param>
+public sealed record MeResponse(
+    long Id,
+    string UserName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email,
+    string DisplayName,
+    string Slug,
+    string? Bio,
+    long? AvatarMediaId,
+    JsonObject Fields,
+    IReadOnlyList<string> Roles,
+    bool IsLockedOut,
+    string Url,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    int Version,
+    IReadOnlyList<string> Capabilities)
+{
+    /// <summary>由用户响应与能力列表拼出。</summary>
+    /// <param name="user">用户响应。</param>
+    /// <param name="capabilities">能力，已排序。</param>
+    /// <returns>DTO。</returns>
+    public static MeResponse From(UserResponse user, IReadOnlyList<string> capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return new MeResponse(
+            user.Id,
+            user.UserName,
+            user.Email,
+            user.DisplayName,
+            user.Slug,
+            user.Bio,
+            user.AvatarMediaId,
+            user.Fields,
+            user.Roles,
+            user.IsLockedOut,
+            user.Url,
+            user.CreatedAt,
+            user.UpdatedAt,
+            user.Version,
+            capabilities);
+    }
+}
+
 /// <summary>API 的 JSON 上下文：核心 DTO 源生成，其余（插件的类型、<see cref="JsonObject"/>）回退到反射。</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ContentWriteRequest))]
@@ -705,6 +860,7 @@ public sealed record DiagnosticsResponse(
 [JsonSerializable(typeof(PageResponse<TermResponse>))]
 [JsonSerializable(typeof(TermWriteRequest))]
 [JsonSerializable(typeof(UserResponse))]
+[JsonSerializable(typeof(MeResponse))]
 [JsonSerializable(typeof(PageResponse<UserResponse>))]
 [JsonSerializable(typeof(UserWriteRequest))]
 [JsonSerializable(typeof(LoginRequest))]
@@ -766,6 +922,9 @@ public sealed record DiagnosticsResponse(
 [JsonSerializable(typeof(PageResponse<JobResponse>))]
 [JsonSerializable(typeof(JobEnqueueRequest))]
 [JsonSerializable(typeof(JobRunResponse))]
+[JsonSerializable(typeof(ContentTypesResponse))]
+[JsonSerializable(typeof(ContentTypeDefinitionResponse))]
+[JsonSerializable(typeof(TaxonomyDefinitionResponse[]))]
 [JsonSerializable(typeof(JsonObject))]
 [JsonSerializable(typeof(JsonObject[]))]
 [JsonSerializable(typeof(PageResponse<JsonObject>))]

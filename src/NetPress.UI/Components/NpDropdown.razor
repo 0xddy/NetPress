@@ -1,0 +1,31 @@
+@* 下拉菜单（规范 C8）：原生 popover，按钮用 popovertarget 打开，不需要电路；npui.js 按 data-np-anchor 把它定位到触发按钮旁。
+   子项用 NpDropdownItem；分组标题、分隔线直接写 np-dropdown__label / np-dropdown__sep。渲染方式：增强。 *@
+<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-dropdown", NpClasses.Extra(AdditionalAttributes))" id="@Id" popover role="menu" aria-label="@Label" data-np-anchor="@Anchor" data-np-align="@Align">
+  @ChildContent
+</div>
+
+@code {
+    /// <summary>元素 id；触发按钮的 <c>popovertarget</c> 指向它。</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    /// <summary>菜单的无障碍名字。</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>触发按钮的 id（定位用）；缺省取 <c>popovertarget</c> 指向本菜单的那个按钮。</summary>
+    [Parameter]
+    public string? Anchor { get; set; }
+
+    /// <summary>对齐：<c>start</c> 或 <c>end</c>（顶栏右侧的菜单用 end）。</summary>
+    [Parameter]
+    public string Align { get; set; } = "start";
+
+    /// <summary>菜单项。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

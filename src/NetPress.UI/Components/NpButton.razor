@@ -1,0 +1,80 @@
+@* 按钮（规范 C1）：主 / 默认 / 幽灵 / 危险 / 文字；带图标、整宽、加载中（aria-busy + 转圈）。给了 Href 就输出 <a>，否则 <button>。 *@
+@if (Href is not null)
+{
+    <a @attributes="AdditionalAttributes" class="@Class" href="@Href" aria-disabled="@(Disabled ? "true" : null)" aria-busy="@(Loading ? "true" : null)">@Inner</a>
+}
+else
+{
+    <button @attributes="AdditionalAttributes" type="@Type" class="@Class" disabled="@Disabled" aria-busy="@(Loading ? "true" : null)" @onclick="OnClick">@Inner</button>
+}
+
+@code {
+    /// <summary>外观变体。</summary>
+    [Parameter]
+    public NpVariant Variant { get; set; }
+
+    /// <summary>尺寸：Sm / Md / Lg。</summary>
+    [Parameter]
+    public NpSize Size { get; set; } = NpSize.Md;
+
+    /// <summary>整宽（登录卡片里的主按钮）。</summary>
+    [Parameter]
+    public bool Block { get; set; }
+
+    /// <summary>禁用：输出 <c>disabled</c>（链接输出 <c>aria-disabled</c>）。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>加载中：输出 <c>aria-busy</c> 并在文字前转圈；规范按 ARIA 选样式。</summary>
+    [Parameter]
+    public bool Loading { get; set; }
+
+    /// <summary>前置图标名。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>按钮类型：<c>button</c>（默认）或 <c>submit</c>。</summary>
+    [Parameter]
+    public string Type { get; set; } = "button";
+
+    /// <summary>给了就渲染成链接。</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    /// <summary>点击（只在交互式渲染下有效；静态页用 Href 或表单提交）。</summary>
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>按钮文字。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>透传到根元素：id、data-*、aria-* 与布局类。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-btn", NpClasses.Button(Variant), NpClasses.Size("np-btn", Size), Block ? "np-btn--block" : null, NpClasses.Extra(AdditionalAttributes));
+
+    private int IconSize => Size switch { NpSize.Sm => 16, NpSize.Lg => 20, _ => 18 };
+
+    private RenderFragment Inner => builder =>
+    {
+        var seq = 0;
+        if (Loading)
+        {
+            builder.OpenElement(seq++, "span");
+            builder.AddAttribute(seq++, "class", "np-spinner");
+            builder.AddAttribute(seq++, "aria-hidden", "true");
+            builder.CloseElement();
+        }
+        else if (Icon is not null)
+        {
+            builder.OpenComponent<NpIcon>(seq++);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Name), Icon);
+            builder.AddComponentParameter(seq++, nameof(NpIcon.Size), IconSize);
+            builder.CloseComponent();
+        }
+
+        builder.AddContent(seq, ChildContent);
+    };
+}

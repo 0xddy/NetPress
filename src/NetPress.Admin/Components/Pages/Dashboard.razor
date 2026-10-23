@@ -1,0 +1,195 @@
+@* 仪表盘（35 P02）：待处理、最近更新、站点状态、快捷操作、内容概览；全部按能力显隐。 *@
+@page "/admin"
+@inherits AdminPage
+@inject DashboardService Data
+@inject AdminClock Clock
+@inject IContentStatusRegistry Statuses
+<PageTitle>仪表盘 · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="仪表盘">
+  <Actions>
+    @if (_model.CanUpload)
+    {
+      <NpButton Href="/admin/media?upload=1" Icon="upload">上传媒体</NpButton>
+    }
+    @if (_model.PrimaryType is { } primary)
+    {
+      <NpButton Href="@AdminPaths.ContentNew(primary.Name)" Variant="NpVariant.Primary" Icon="plus">@(primary.NewLabel ?? "新建" + primary.Label)</NpButton>
+    }
+  </Actions>
+</NpPageHeader>
+
+@if (_model.Cards.Count > 0)
+{
+  <section class="np-grid pg-dash__stats" aria-label="待处理">
+    @foreach (var card in _model.Cards)
+    {
+      <NpStat Card Href="@card.Url" Icon="@card.Icon" Label="@card.Label" Value="@card.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)" Tone="@(card.Danger ? NpTone.Danger : NpTone.Neutral)" />
+    }
+  </section>
+}
+
+<div class="np-cols">
+  <div class="np-cols__main">
+    <NpCard Title="最近更新" Flush>
+      <Header>
+        @if (_model.Glance.Count > 0)
+        {
+          <NpButton Size="NpSize.Sm" Href="@_model.Glance[0].Url">全部内容</NpButton>
+        }
+      </Header>
+      <ChildContent>
+        @if (_model.Recent.Count == 0)
+        {
+          <NpEmpty Title="还没有内容">
+            <Actions>
+              @if (_model.PrimaryType is { } emptyType)
+              {
+                <NpButton Href="@AdminPaths.ContentNew(emptyType.Name)" Variant="NpVariant.Primary">@(emptyType.NewLabel ?? "新建" + emptyType.Label)</NpButton>
+              }
+            </Actions>
+          </NpEmpty>
+        }
+        else
+        {
+          <div class="np-table-wrap">
+            <table class="np-table np-table--middle">
+              <thead><tr><th>标题</th><th class="pg-dash__col-type">类型</th><th class="pg-dash__col-status">状态</th><th class="pg-dash__col-author">作者</th><th class="pg-dash__col-time">更新时间</th></tr></thead>
+              <tbody>
+                @foreach (var row in _model.Recent)
+                {
+                  var status = Describe(row.Content.Status);
+                  <tr>
+                    <td><a class="np-cell-title" href="@AdminPaths.ContentEdit(row.Content.Type, row.Content.Id)">@(string.IsNullOrEmpty(row.Content.Title) ? "(无标题)" : row.Content.Title)</a></td>
+                    <td class="np-soft">@row.TypeLabel</td>
+                    <td><NpBadge Tone="@status.Tone" Icon="@status.Icon">@status.Label</NpBadge></td>
+                    <td>@(row.AuthorName ?? "—")</td>
+                    <td class="np-soft np-num"><time datetime="@row.Content.UpdatedAt.ToString("O")" title="@Clock.Full(row.Content.UpdatedAt)">@Clock.Brief(row.Content.UpdatedAt)</time></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </ChildContent>
+    </NpCard>
+  </div>
+
+  <div class="np-cols__side">
+    @if (_model.Status is { } s)
+    {
+      <NpCard Title="站点状态">
+        <Header>
+          @if (s.IsSafeMode || s.SuspendedPlugins > 0 || s.FailedJobs > 0)
+          {
+            <span class="np-status np-status--warning">@Attention(s) 项需要注意</span>
+          }
+          else
+          {
+            <span class="np-status np-status--success">正常</span>
+          }
+        </Header>
+        <ChildContent>
+          <dl class="np-dl">
+            <dt>运行时</dt><dd>@(s.IsSafeMode ? "安全模式" : "正常") · 描述版本 @(s.DescriptorVersion)</dd>
+            <dt>插件</dt>
+            <dd>
+              <span>@s.EnabledPlugins 个启用</span>
+              @if (s.SuspendedPlugins > 0)
+              {
+                <span> · </span><a href="/admin/plugins">@s.SuspendedPlugins 个已暂停</a>
+              }
+              @if (s.UpdatablePlugins > 0)
+              {
+                <span> · </span><a href="/admin/plugins/updates">@s.UpdatablePlugins 个可更新</a>
+              }
+            </dd>
+            <dt>任务队列</dt>
+            <dd>
+              <span>待执行 @s.PendingJobs</span>
+              @if (s.FailedJobs > 0)
+              {
+                <span> · </span><a href="/admin/jobs?status=failed" class="np-danger-text">失败 @s.FailedJobs</a>
+              }
+            </dd>
+            @if (s.Database is not null)
+            {
+              <dt>数据库</dt><dd>@s.Database</dd>
+            }
+            @if (s.ThemeName is not null)
+            {
+              <dt>主题</dt><dd>@s.ThemeName</dd>
+            }
+            @if (s.RetiredAlive > 0)
+            {
+              <dt>旧运行时</dt><dd>@s.RetiredAlive 个未回收</dd>
+            }
+          </dl>
+          <div class="np-row"><NpButton Size="NpSize.Sm" Href="/admin/diagnostics" Icon="diagnostics">打开诊断</NpButton></div>
+        </ChildContent>
+      </NpCard>
+    }
+
+    <NpCard Title="快捷操作">
+      <div class="np-stack pg-dash__quick">
+        @if (_model.PrimaryType is { } quickType)
+        {
+          <NpButton Href="@AdminPaths.ContentNew(quickType.Name)" Icon="edit">@(quickType.NewLabel ?? "新建" + quickType.Label)</NpButton>
+        }
+        @if (_model.CanUpload)
+        {
+          <NpButton Href="/admin/media?upload=1" Icon="upload">上传媒体</NpButton>
+        }
+        @if (_model.CanModerate)
+        {
+          <NpButton Href="/admin/comments?status=pending" Icon="comments">
+            <span>审核评论</span>
+            @if (_pendingComments > 0)
+            {
+              <span class="np-spacer"></span><span class="np-count np-count--soft-alert">@_pendingComments</span>
+            }
+          </NpButton>
+        }
+        @if (_model.Status is not null)
+        {
+          <NpButton Href="/admin/plugins/updates?check=1" Icon="refresh">检查插件更新</NpButton>
+        }
+      </div>
+    </NpCard>
+
+    @if (_model.Glance.Count > 0)
+    {
+      <NpCard Title="内容概览">
+        <div class="np-grid pg-dash__glance">
+          @foreach (var item in _model.Glance)
+          {
+            <NpStat Href="@item.Url" Icon="@item.Icon" Label="@item.Label" Value="@item.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)" />
+          }
+        </div>
+      </NpCard>
+    }
+  </div>
+</div>
+
+@code {
+    private DashboardModel _model = new([], [], null, [], null, false, false);
+    private int _pendingComments;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _model = await Data.LoadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        _pendingComments = _model.Cards.FirstOrDefault(static c => c.Key == "comments")?.Count ?? 0;
+    }
+
+    private static int Attention(DashboardStatus s) => (s.IsSafeMode ? 1 : 0) + (s.SuspendedPlugins > 0 ? 1 : 0) + (s.FailedJobs > 0 ? 1 : 0);
+
+    private (string Label, NpTone Tone, string? Icon) Describe(string status) => status switch
+    {
+        ContentStatus.Published => ("已发布", NpTone.Success, null),
+        ContentStatus.Pending => ("待审", NpTone.Warning, null),
+        ContentStatus.Scheduled => ("定时", NpTone.Info, "clock"),
+        ContentStatus.Private => ("私有", NpTone.Neutral, "lock"),
+        ContentStatus.Trashed => ("回收站", NpTone.Neutral, "trash"),
+        ContentStatus.Draft => ("草稿", NpTone.Neutral, null),
+        _ => (Statuses.Find(status)?.Label ?? status, NpTone.Neutral, null),
+    };
+}

@@ -8,7 +8,11 @@ namespace NetPress.Kernel.Shells;
 /// <param name="Descriptor">本 Shell 的站点描述（插件已按依赖排序、版本为实际加载的版本）。</param>
 /// <param name="Plugins">按加载顺序排列的插件身份。</param>
 /// <param name="HostServices">宿主容器，用于以工厂形式转发宿主单例。</param>
-public sealed record ShellBuildContext(ShellDescriptor Descriptor, IReadOnlyList<PluginContext> Plugins, IServiceProvider HostServices);
+public sealed record ShellBuildContext(ShellDescriptor Descriptor, IReadOnlyList<PluginContext> Plugins, IServiceProvider HostServices)
+{
+    /// <summary>与 <see cref="Plugins"/> 同序的插件主程序集：后台用它找插件里的 Razor 页面（<c>@page "/admin/…"</c>）。</summary>
+    public IReadOnlyList<System.Reflection.Assembly> PluginAssemblies { get; init; } = [];
+}
 
 /// <summary>
 /// 往每个 Shell 的容器里注册核心服务的贡献者（内容、路由、主题……各子系统各一个，注册在宿主容器里）。
@@ -43,6 +47,22 @@ public interface IShellPipelineContributor
     /// <param name="app">本 Shell 的管线。</param>
     /// <param name="context">构建信息。</param>
     void Configure(IApplicationBuilder app, ShellBuildContext context);
+}
+
+/// <summary>
+/// 往每个 Shell 的端点表里加端点的贡献者（后台页面、宿主扩展的端点）。Shell 里只有一套端点路由（API 子系统的管线：
+/// 路由 → 授权 → 防伪 → 端点，Order 0），所有端点都要在同一个 <c>UseEndpoints</c> 里映射才能共用授权与防伪，
+/// 所以由它在映射核心端点之后按 <see cref="Order"/> 依次调用这些贡献者。
+/// </summary>
+public interface IShellEndpointContributor
+{
+    /// <summary>顺序，越小越靠前。</summary>
+    int Order { get; }
+
+    /// <summary>映射端点。</summary>
+    /// <param name="endpoints">本 Shell 的端点表。</param>
+    /// <param name="context">构建信息。</param>
+    void Map(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, ShellBuildContext context);
 }
 
 /// <summary>

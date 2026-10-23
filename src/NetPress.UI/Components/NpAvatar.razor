@@ -1,0 +1,38 @@
+@* 头像（规范 C4，np-avatar）：圆形灰底，取显示名首字；有上传头像时放图片。渲染方式：静态。
+   头像只是装饰，旁边一定有名字 —— 没有 Src 时整块 aria-hidden，读屏只念旁边的名字。 *@
+<span @attributes="AdditionalAttributes" class="@Class" aria-hidden="@(Src is null ? "true" : null)">@if (Src is not null)
+  {
+    <img src="@Src" alt="@Name" width="@Pixels" height="@Pixels" />
+  }
+  else
+  {
+    @Initial
+  }</span>
+
+@code {
+    /// <summary>显示名：没有图片时取首字。</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>头像图片地址。</summary>
+    [Parameter]
+    public string? Src { get; set; }
+
+    /// <summary>尺寸：Xs 24（列表作者）/ Sm 30（顶栏）/ Md 32（评论，默认）/ Lg 48（用户卡）。</summary>
+    [Parameter]
+    public NpSize Size { get; set; } = NpSize.Md;
+
+    /// <summary>资料页的 72 见方（<c>np-avatar--xl</c>，在 F3 四档之外，所以单独给一个开关）。</summary>
+    [Parameter]
+    public bool Xl { get; set; }
+
+    /// <summary>透传到根元素。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string Class => NpClasses.Join("np-avatar", Xl ? "np-avatar--xl" : NpClasses.Size("np-avatar", Size), NpClasses.Extra(AdditionalAttributes));
+
+    private int Pixels => Xl ? 72 : Size switch { NpSize.Xs => 24, NpSize.Sm => 30, NpSize.Lg => 48, _ => 32 };
+
+    private string Initial => string.IsNullOrWhiteSpace(Name) ? "" : Name.Trim()[..1];
+}
