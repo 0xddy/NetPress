@@ -7,9 +7,44 @@
   "shell": null
  },
  {
+  "id": "C10",
+  "stem": "C10-Select",
+  "title": "选择器",
+  "h": 2600,
+  "shell": null
+ },
+ {
+  "id": "C11",
+  "stem": "C11-DatePicker",
+  "title": "日期与时间",
+  "h": 2600,
+  "shell": null
+ },
+ {
+  "id": "C12",
+  "stem": "C12-Notification",
+  "title": "通知与确认",
+  "h": 2400,
+  "shell": null
+ },
+ {
+  "id": "C13",
+  "stem": "C13-Upload",
+  "title": "上传、时间线与预览",
+  "h": 2200,
+  "shell": null
+ },
+ {
+  "id": "C14",
+  "stem": "C14-Choice",
+  "title": "复选、单选与开关",
+  "h": 1800,
+  "shell": null
+ },
+ {
   "id": "C2",
   "stem": "C2-Inputs",
-  "title": "表单控件",
+  "title": "输入框与字段",
   "h": 2600,
   "shell": null
  },
@@ -45,14 +80,14 @@
   "id": "C7",
   "stem": "C7-Feedback",
   "title": "提示与状态",
-  "h": 3000,
+  "h": 3500,
   "shell": null
  },
  {
   "id": "C8",
   "stem": "C8-Overlays",
   "title": "浮层与对话框",
-  "h": 3600,
+  "h": 4100,
   "shell": null
  },
  {

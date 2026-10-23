@@ -1,0 +1,516 @@
+<!--page {"id":"C11","stem":"C11-DatePicker","title":"日期与时间","h":2600,"shell":null} -->
+<div class="np-scope sb">
+<div class="sb__wrap">
+  <header class="sb__head">
+    <div class="sb__eyebrow">NetPress 管理后台 · 常用组件 · C11</div>
+    <h1 class="sb__title">日期与时间</h1>
+    <p class="sb__lead">「今天」「现在」一律按站点时区（UTC+08:00）算，控件旁写明偏移。可以直接键入 2026-10-23，也可以在面板里点选；面板周一开头，今天加粗并带圆点，选不了的日子画删除线。提交给服务器的是带偏移的 ISO 8601，存 UTC。</p>
+  </header>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">触发器</h2><span class="sb-sec__note">36 高，左侧日历 / 时钟图标 16；有值才出清除；宽：日期 180、日期时间 220、范围 268、时间 128</span></div>
+    <div class="sb-grid" style="--sb-min: 480px;">
+      <section class="sb-panel">
+        <h3 class="sb-panel__title">日期</h3>
+        <div class="sb-demo" style="align-items: flex-start;">
+          <div class="np-field" style="width: 180px;">
+            <label class="np-label" for="c11-t1">活动日期</label>
+            <div class="np-input-wrap np-input-wrap--icon np-input-wrap--end">
+              <span class="np-input-wrap__icon"><np-icon name="calendar" size="16"></np-icon></span>
+              <input class="np-input np-num" id="c11-t1" value="2026-10-25" inputmode="numeric" aria-haspopup="dialog">
+              <span class="np-input-wrap__end"><button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="清除日期"><np-icon name="close" size="14"></np-icon></button></span>
+            </div>
+          </div>
+          <div class="np-field" style="width: 180px;">
+            <label class="np-label" for="c11-t2">截止日期 <span class="np-label__opt">可选</span></label>
+            <div class="np-input-wrap np-input-wrap--icon">
+              <span class="np-input-wrap__icon"><np-icon name="calendar" size="16"></np-icon></span>
+              <input class="np-input" id="c11-t2" placeholder="年-月-日" inputmode="numeric" aria-haspopup="dialog">
+            </div>
+          </div>
+          <div class="np-field" style="width: 180px;">
+            <label class="np-label" for="c11-t3">开始日期</label>
+            <div class="np-input-wrap np-input-wrap--icon np-input-wrap--end">
+              <span class="np-input-wrap__icon"><np-icon name="calendar" size="16"></np-icon></span>
+              <input class="np-input np-num" id="c11-t3" value="2026-10-32" aria-invalid="true" aria-describedby="c11-t3e">
+              <span class="np-input-wrap__end"><button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="清除日期"><np-icon name="close" size="14"></np-icon></button></span>
+            </div>
+            <span class="np-field-error" id="c11-t3e"><np-icon name="error" size="16"></np-icon>10 月没有 32 日</span>
+          </div>
+        </div>
+        <p class="sb-cap">有值 / 空值 / 写错。空值显示占位「年-月-日」；有值才出清除（×）。直接键入时认 2026-10-23、2026/10/23、20261023，失焦后统一写成 2026-10-23；写错就保留原文标红，不偷偷改成别的日期。</p>
+      </section>
+
+      <section class="sb-panel">
+        <h3 class="sb-panel__title">日期时间</h3>
+        <div class="np-field">
+          <label class="np-label" for="c11-t4">定时发布</label>
+          <div class="np-row" style="gap: 10px; flex-wrap: nowrap;">
+            <div class="np-input-wrap np-input-wrap--icon np-input-wrap--end" style="flex: 0 0 220px;">
+              <span class="np-input-wrap__icon"><np-icon name="calendar" size="16"></np-icon></span>
+              <input class="np-input np-num" id="c11-t4" value="2026-10-25 08:00" aria-haspopup="dialog" aria-describedby="c11-t4z">
+              <span class="np-input-wrap__end"><button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="清除时间"><np-icon name="close" size="14"></np-icon></button></span>
+            </div>
+            <span class="np-text-sm np-muted np-num" id="c11-t4z">UTC+08:00</span>
+          </div>
+          <div class="np-inline-alert np-inline-alert--info" role="status"><np-icon name="info" size="16"></np-icon><span>你的电脑时间是 UTC−07:00（洛杉矶），这里按站点时区 UTC+08:00 显示和保存。</span></div>
+        </div>
+        <p class="sb-cap">偏移写在框外，不塞进值里。只有浏览器时区和站点时区不同时才出现下面这条提示（role="status"，不抢焦点）；相同时不显示。</p>
+      </section>
+
+      <section class="sb-panel">
+        <h3 class="sb-panel__title">日期范围</h3>
+        <div class="sb-demo" style="align-items: flex-start;">
+          <div class="sb-item">
+            <div class="np-range" role="group" aria-label="日期范围">
+              <span style="display: flex;"><np-icon name="calendar" size="16"></np-icon></span>
+              <input aria-label="开始日期" placeholder="开始日期" aria-haspopup="dialog">
+              <span class="np-range__sep">至</span>
+              <input aria-label="结束日期" placeholder="结束日期" aria-haspopup="dialog">
+            </div>
+            <span class="sb-cap">空</span>
+          </div>
+          <div class="sb-item">
+            <div class="np-range" data-state="open" role="group" aria-label="日期范围">
+              <span style="display: flex;"><np-icon name="calendar" size="16"></np-icon></span>
+              <input aria-label="开始日期" value="2026-10-01" aria-haspopup="dialog" aria-expanded="true">
+              <span class="np-range__sep">至</span>
+              <input aria-label="结束日期" value="2026-10-23" aria-haspopup="dialog">
+            </div>
+            <span class="sb-cap">打开态 data-state="open"</span>
+          </div>
+        </div>
+        <p class="sb-cap">一个框里两段，中间「至」；打开面板时整框描边。用在审计日志、任务队列、内容列表的工具条筛选里（工具条里高度跟着降到 34）。</p>
+      </section>
+
+      <section class="sb-panel">
+        <h3 class="sb-panel__title">时间</h3>
+        <div class="np-field" style="width: 128px;">
+          <label class="np-label" for="c11-t5">检查时间</label>
+          <div class="np-input-wrap np-input-wrap--icon">
+            <span class="np-input-wrap__icon"><np-icon name="clock" size="16"></np-icon></span>
+            <input class="np-input np-num" id="c11-t5" value="03:00" aria-haspopup="dialog">
+          </div>
+        </div>
+        <p class="sb-cap">只有时、分（需要时可加秒），分钟步长默认 5，设置项可改 1、15、30。用于「每天几点检查插件更新」「每天几点清理回收站」，同样按站点时区。</p>
+      </section>
+    </div>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">日期面板</h2><span class="sb-sec__note">宽 288 · 日格 34 高 · 圆角 6；周一开头；今天加粗带圆点；选中石墨实心；不在本月的浅灰，仍可点（跳到那个月）；早于 Min 的画删除线、不能点</span></div>
+    <div class="sb-stage">
+      <div class="sb-stage__pad">
+        <div class="sb-item" style="gap: 4px;">
+          <span class="sb-cap" style="margin-bottom: 4px;">活动日期，Min = 今天：10 月 1–22 日与 9 月末不能选</span>
+          <div class="np-input-wrap np-input-wrap--icon np-input-wrap--end" style="width: 180px;">
+            <span class="np-input-wrap__icon"><np-icon name="calendar" size="16"></np-icon></span>
+            <label class="np-sr" for="c11-p1">活动日期</label>
+            <input class="np-input np-num is-focus" id="c11-p1" value="2026-10-25" aria-haspopup="dialog" aria-expanded="true">
+            <span class="np-input-wrap__end"><button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="清除日期"><np-icon name="close" size="14"></np-icon></button></span>
+          </div>
+          <div class="np-picker" role="dialog" aria-label="选择日期">
+            <div class="np-picker__main">
+              <div class="np-calendar">
+                <div class="np-calendar__head"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上一年"><np-icon name="chevron-left" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-left" size="16"></np-icon></span></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上个月"><np-icon name="chevron-left" size="16"></np-icon></button><div class="np-calendar__title"><button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-label="2026 年 10 月，切换到月份选择">2026 年 10 月</button></div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下个月"><np-icon name="chevron-right" size="16"></np-icon></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下一年"><np-icon name="chevron-right" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-right" size="16"></np-icon></span></button></div>
+                <div class="np-calendar__grid" role="group" aria-label="2026 年 10 月">
+                  <span class="np-calendar__dow" aria-hidden="true">一</span><span class="np-calendar__dow" aria-hidden="true">二</span><span class="np-calendar__dow" aria-hidden="true">三</span><span class="np-calendar__dow" aria-hidden="true">四</span><span class="np-calendar__dow" aria-hidden="true">五</span><span class="np-calendar__dow" aria-hidden="true">六</span><span class="np-calendar__dow" aria-hidden="true">日</span>
+                  <button type="button" class="np-day is-outside" aria-label="2026 年 9 月 28 日 星期一" disabled>28</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 29 日 星期二" disabled>29</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 30 日 星期三" disabled>30</button><button type="button" class="np-day" aria-label="2026 年 10 月 1 日 星期四" disabled>1</button><button type="button" class="np-day" aria-label="2026 年 10 月 2 日 星期五" disabled>2</button><button type="button" class="np-day" aria-label="2026 年 10 月 3 日 星期六" disabled>3</button><button type="button" class="np-day" aria-label="2026 年 10 月 4 日 星期日" disabled>4</button>
+                  <button type="button" class="np-day" aria-label="2026 年 10 月 5 日 星期一" disabled>5</button><button type="button" class="np-day" aria-label="2026 年 10 月 6 日 星期二" disabled>6</button><button type="button" class="np-day" aria-label="2026 年 10 月 7 日 星期三" disabled>7</button><button type="button" class="np-day" aria-label="2026 年 10 月 8 日 星期四" disabled>8</button><button type="button" class="np-day" aria-label="2026 年 10 月 9 日 星期五" disabled>9</button><button type="button" class="np-day" aria-label="2026 年 10 月 10 日 星期六" disabled>10</button><button type="button" class="np-day" aria-label="2026 年 10 月 11 日 星期日" disabled>11</button>
+                  <button type="button" class="np-day" aria-label="2026 年 10 月 12 日 星期一" disabled>12</button><button type="button" class="np-day" aria-label="2026 年 10 月 13 日 星期二" disabled>13</button><button type="button" class="np-day" aria-label="2026 年 10 月 14 日 星期三" disabled>14</button><button type="button" class="np-day" aria-label="2026 年 10 月 15 日 星期四" disabled>15</button><button type="button" class="np-day" aria-label="2026 年 10 月 16 日 星期五" disabled>16</button><button type="button" class="np-day" aria-label="2026 年 10 月 17 日 星期六" disabled>17</button><button type="button" class="np-day" aria-label="2026 年 10 月 18 日 星期日" disabled>18</button>
+                  <button type="button" class="np-day" aria-label="2026 年 10 月 19 日 星期一" disabled>19</button><button type="button" class="np-day" aria-label="2026 年 10 月 20 日 星期二" disabled>20</button><button type="button" class="np-day" aria-label="2026 年 10 月 21 日 星期三" disabled>21</button><button type="button" class="np-day" aria-label="2026 年 10 月 22 日 星期四" disabled>22</button><button type="button" class="np-day" aria-current="date" aria-label="2026 年 10 月 23 日 星期五">23</button><button type="button" class="np-day" aria-label="2026 年 10 月 24 日 星期六">24</button><button type="button" class="np-day" aria-selected="true" aria-label="2026 年 10 月 25 日 星期日">25</button>
+                  <button type="button" class="np-day" aria-label="2026 年 10 月 26 日 星期一">26</button><button type="button" class="np-day" aria-label="2026 年 10 月 27 日 星期二">27</button><button type="button" class="np-day" aria-label="2026 年 10 月 28 日 星期三">28</button><button type="button" class="np-day" aria-label="2026 年 10 月 29 日 星期四">29</button><button type="button" class="np-day" aria-label="2026 年 10 月 30 日 星期五">30</button><button type="button" class="np-day" aria-label="2026 年 10 月 31 日 星期六">31</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 1 日 星期日">1</button>
+                  <button type="button" class="np-day is-outside" aria-label="2026 年 11 月 2 日 星期一">2</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 3 日 星期二">3</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 4 日 星期三">4</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 5 日 星期四">5</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 6 日 星期五">6</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 7 日 星期六">7</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 8 日 星期日">8</button>
+                </div>
+              </div>
+              <div class="np-picker__foot"><button type="button" class="np-btn np-btn--link np-btn--sm">今天</button><span class="np-picker__foot-end"><button type="button" class="np-btn np-btn--ghost np-btn--sm">清除</button></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="sb-item" style="max-width: 360px; padding-top: 22px;">
+          <table class="sb-table">
+            <thead><tr><th>部位</th><th>规则</th></tr></thead>
+            <tbody>
+              <tr><td>头部</td><td>« ‹ 换年、换月；中间标题可点，切到月份面板（第 6 项）</td></tr>
+              <tr><td>今天</td><td><code>aria-current="date"</code>，加粗 + 底部 4 px 圆点</td></tr>
+              <tr><td>选中</td><td><code>aria-selected="true"</code>，石墨底白字</td></tr>
+              <tr><td>本月以外</td><td><code>is-outside</code>，浅灰；固定画 6 行，换月时高度不跳</td></tr>
+              <tr><td>不能选</td><td><code>disabled</code>（或 <code>aria-disabled</code>）+ 删除线；悬停提示原因「只能选今天以后」</td></tr>
+              <tr><td>底栏</td><td>「今天」跳回并选中今天（今天不能选时隐藏）；「清除」清空并关闭</td></tr>
+              <tr><td>关闭</td><td>点选一个日子即关闭，不需要「确定」；焦点回到输入框</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">日期时间面板</h2><span class="sb-sec__note">左日历 + 右时、分两列（每列 64 宽，最高 296 后滚动）；打开时把选中项滚到列中间；分钟步长 5</span></div>
+    <div class="sb-stage">
+      <div class="sb-stage__pad">
+        <div class="sb-item">
+          <span class="sb-cap">活动开始时间：没有下限，选中 10-25 08:00</span>
+          <div class="np-picker" role="dialog" aria-label="选择日期和时间">
+            <div class="np-picker__main">
+              <div class="np-picker__body">
+                <div class="np-calendar">
+                  <div class="np-calendar__head"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上一年"><np-icon name="chevron-left" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-left" size="16"></np-icon></span></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上个月"><np-icon name="chevron-left" size="16"></np-icon></button><div class="np-calendar__title"><button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-label="2026 年 10 月，切换到月份选择">2026 年 10 月</button></div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下个月"><np-icon name="chevron-right" size="16"></np-icon></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下一年"><np-icon name="chevron-right" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-right" size="16"></np-icon></span></button></div>
+                  <div class="np-calendar__grid" role="group" aria-label="2026 年 10 月">
+                    <span class="np-calendar__dow" aria-hidden="true">一</span><span class="np-calendar__dow" aria-hidden="true">二</span><span class="np-calendar__dow" aria-hidden="true">三</span><span class="np-calendar__dow" aria-hidden="true">四</span><span class="np-calendar__dow" aria-hidden="true">五</span><span class="np-calendar__dow" aria-hidden="true">六</span><span class="np-calendar__dow" aria-hidden="true">日</span>
+                    <button type="button" class="np-day is-outside" aria-label="2026 年 9 月 28 日 星期一">28</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 29 日 星期二">29</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 30 日 星期三">30</button><button type="button" class="np-day" aria-label="2026 年 10 月 1 日 星期四">1</button><button type="button" class="np-day" aria-label="2026 年 10 月 2 日 星期五">2</button><button type="button" class="np-day" aria-label="2026 年 10 月 3 日 星期六">3</button><button type="button" class="np-day" aria-label="2026 年 10 月 4 日 星期日">4</button>
+                    <button type="button" class="np-day" aria-label="2026 年 10 月 5 日 星期一">5</button><button type="button" class="np-day" aria-label="2026 年 10 月 6 日 星期二">6</button><button type="button" class="np-day" aria-label="2026 年 10 月 7 日 星期三">7</button><button type="button" class="np-day" aria-label="2026 年 10 月 8 日 星期四">8</button><button type="button" class="np-day" aria-label="2026 年 10 月 9 日 星期五">9</button><button type="button" class="np-day" aria-label="2026 年 10 月 10 日 星期六">10</button><button type="button" class="np-day" aria-label="2026 年 10 月 11 日 星期日">11</button>
+                    <button type="button" class="np-day" aria-label="2026 年 10 月 12 日 星期一">12</button><button type="button" class="np-day" aria-label="2026 年 10 月 13 日 星期二">13</button><button type="button" class="np-day" aria-label="2026 年 10 月 14 日 星期三">14</button><button type="button" class="np-day" aria-label="2026 年 10 月 15 日 星期四">15</button><button type="button" class="np-day" aria-label="2026 年 10 月 16 日 星期五">16</button><button type="button" class="np-day" aria-label="2026 年 10 月 17 日 星期六">17</button><button type="button" class="np-day" aria-label="2026 年 10 月 18 日 星期日">18</button>
+                    <button type="button" class="np-day" aria-label="2026 年 10 月 19 日 星期一">19</button><button type="button" class="np-day" aria-label="2026 年 10 月 20 日 星期二">20</button><button type="button" class="np-day" aria-label="2026 年 10 月 21 日 星期三">21</button><button type="button" class="np-day" aria-label="2026 年 10 月 22 日 星期四">22</button><button type="button" class="np-day" aria-current="date" aria-label="2026 年 10 月 23 日 星期五">23</button><button type="button" class="np-day" aria-label="2026 年 10 月 24 日 星期六">24</button><button type="button" class="np-day" aria-selected="true" aria-label="2026 年 10 月 25 日 星期日">25</button>
+                    <button type="button" class="np-day" aria-label="2026 年 10 月 26 日 星期一">26</button><button type="button" class="np-day" aria-label="2026 年 10 月 27 日 星期二">27</button><button type="button" class="np-day" aria-label="2026 年 10 月 28 日 星期三">28</button><button type="button" class="np-day" aria-label="2026 年 10 月 29 日 星期四">29</button><button type="button" class="np-day" aria-label="2026 年 10 月 30 日 星期五">30</button><button type="button" class="np-day" aria-label="2026 年 10 月 31 日 星期六">31</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 1 日 星期日">1</button>
+                    <button type="button" class="np-day is-outside" aria-label="2026 年 11 月 2 日 星期一">2</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 3 日 星期二">3</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 4 日 星期三">4</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 5 日 星期四">5</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 6 日 星期五">6</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 7 日 星期六">7</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 8 日 星期日">8</button>
+                  </div>
+                </div>
+                <div class="np-timecols">
+                  <div class="np-timecol" role="listbox" aria-label="时">
+                    <div class="np-timecol__head" aria-hidden="true">时</div>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">00</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">01</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">02</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">03</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">04</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">05</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">06</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">07</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="true">08</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">09</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">10</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">11</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">12</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">13</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">14</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">15</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">16</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">17</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">18</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">19</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">20</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">21</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">22</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">23</button>
+                  </div>
+                  <div class="np-timecol" role="listbox" aria-label="分">
+                    <div class="np-timecol__head" aria-hidden="true">分</div>
+                    <button type="button" class="np-timecell" role="option" aria-selected="true">00</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">05</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">10</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">15</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">20</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">25</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">30</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">35</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">40</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">45</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">50</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">55</button>
+                  </div>
+                </div>
+              </div>
+              <div class="np-picker__foot"><span>按站点时区 UTC+08:00</span><span class="np-picker__foot-end"><button type="button" class="np-btn np-btn--sm">现在</button><button type="button" class="np-btn np-btn--primary np-btn--sm">确定</button></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="sb-item">
+          <span class="sb-cap">定时发布：只能晚于现在（17:05）。选了今天，17:05 及以前都不能选（图里时列已滚到 12 点以后）</span>
+          <div class="np-picker" role="dialog" aria-label="选择发布时间">
+            <div class="np-picker__main">
+              <div class="np-picker__body">
+                <div class="np-calendar">
+                  <div class="np-calendar__head"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上一年"><np-icon name="chevron-left" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-left" size="16"></np-icon></span></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上个月"><np-icon name="chevron-left" size="16"></np-icon></button><div class="np-calendar__title"><button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-label="2026 年 10 月，切换到月份选择">2026 年 10 月</button></div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下个月"><np-icon name="chevron-right" size="16"></np-icon></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下一年"><np-icon name="chevron-right" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-right" size="16"></np-icon></span></button></div>
+                  <div class="np-calendar__grid" role="group" aria-label="2026 年 10 月">
+                    <span class="np-calendar__dow" aria-hidden="true">一</span><span class="np-calendar__dow" aria-hidden="true">二</span><span class="np-calendar__dow" aria-hidden="true">三</span><span class="np-calendar__dow" aria-hidden="true">四</span><span class="np-calendar__dow" aria-hidden="true">五</span><span class="np-calendar__dow" aria-hidden="true">六</span><span class="np-calendar__dow" aria-hidden="true">日</span>
+                    <button type="button" class="np-day is-outside" aria-label="2026 年 9 月 28 日 星期一" disabled>28</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 29 日 星期二" disabled>29</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 30 日 星期三" disabled>30</button><button type="button" class="np-day" aria-label="2026 年 10 月 1 日 星期四" disabled>1</button><button type="button" class="np-day" aria-label="2026 年 10 月 2 日 星期五" disabled>2</button><button type="button" class="np-day" aria-label="2026 年 10 月 3 日 星期六" disabled>3</button><button type="button" class="np-day" aria-label="2026 年 10 月 4 日 星期日" disabled>4</button>
+                    <button type="button" class="np-day" aria-label="2026 年 10 月 5 日 星期一" disabled>5</button><button type="button" class="np-day" aria-label="2026 年 10 月 6 日 星期二" disabled>6</button><button type="button" class="np-day" aria-label="2026 年 10 月 7 日 星期三" disabled>7</button><button type="button" class="np-day" aria-label="2026 年 10 月 8 日 星期四" disabled>8</button><button type="button" class="np-day" aria-label="2026 年 10 月 9 日 星期五" disabled>9</button><button type="button" class="np-day" aria-label="2026 年 10 月 10 日 星期六" disabled>10</button><button type="button" class="np-day" aria-label="2026 年 10 月 11 日 星期日" disabled>11</button>
+                    <button type="button" class="np-day" aria-label="2026 年 10 月 12 日 星期一" disabled>12</button><button type="button" class="np-day" aria-label="2026 年 10 月 13 日 星期二" disabled>13</button><button type="button" class="np-day" aria-label="2026 年 10 月 14 日 星期三" disabled>14</button><button type="button" class="np-day" aria-label="2026 年 10 月 15 日 星期四" disabled>15</button><button type="button" class="np-day" aria-label="2026 年 10 月 16 日 星期五" disabled>16</button><button type="button" class="np-day" aria-label="2026 年 10 月 17 日 星期六" disabled>17</button><button type="button" class="np-day" aria-label="2026 年 10 月 18 日 星期日" disabled>18</button>
+                    <button type="button" class="np-day" aria-label="2026 年 10 月 19 日 星期一" disabled>19</button><button type="button" class="np-day" aria-label="2026 年 10 月 20 日 星期二" disabled>20</button><button type="button" class="np-day" aria-label="2026 年 10 月 21 日 星期三" disabled>21</button><button type="button" class="np-day" aria-label="2026 年 10 月 22 日 星期四" disabled>22</button><button type="button" class="np-day" aria-current="date" aria-selected="true" aria-label="2026 年 10 月 23 日 星期五">23</button><button type="button" class="np-day" aria-label="2026 年 10 月 24 日 星期六">24</button><button type="button" class="np-day" aria-label="2026 年 10 月 25 日 星期日">25</button>
+                    <button type="button" class="np-day" aria-label="2026 年 10 月 26 日 星期一">26</button><button type="button" class="np-day" aria-label="2026 年 10 月 27 日 星期二">27</button><button type="button" class="np-day" aria-label="2026 年 10 月 28 日 星期三">28</button><button type="button" class="np-day" aria-label="2026 年 10 月 29 日 星期四">29</button><button type="button" class="np-day" aria-label="2026 年 10 月 30 日 星期五">30</button><button type="button" class="np-day" aria-label="2026 年 10 月 31 日 星期六">31</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 1 日 星期日">1</button>
+                    <button type="button" class="np-day is-outside" aria-label="2026 年 11 月 2 日 星期一">2</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 3 日 星期二">3</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 4 日 星期三">4</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 5 日 星期四">5</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 6 日 星期五">6</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 7 日 星期六">7</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 8 日 星期日">8</button>
+                  </div>
+                </div>
+                <div class="np-timecols">
+                  <div class="np-timecol" role="listbox" aria-label="时">
+                    <div class="np-timecol__head" aria-hidden="true">时</div>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false" aria-disabled="true">12</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false" aria-disabled="true">13</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false" aria-disabled="true">14</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false" aria-disabled="true">15</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false" aria-disabled="true">16</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="true">17</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">18</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">19</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">20</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">21</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">22</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">23</button>
+                  </div>
+                  <div class="np-timecol" role="listbox" aria-label="分">
+                    <div class="np-timecol__head" aria-hidden="true">分</div>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false" aria-disabled="true">00</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false" aria-disabled="true">05</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="true">10</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">15</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">20</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">25</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">30</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">35</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">40</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">45</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">50</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">55</button>
+                  </div>
+                </div>
+              </div>
+              <div class="np-picker__foot"><span>按站点时区 UTC+08:00</span><span class="np-picker__foot-end"><button type="button" class="np-btn np-btn--sm" disabled>现在</button><button type="button" class="np-btn np-btn--primary np-btn--sm">确定</button></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="sb-cap">日期时间面板要点「确定」才写回（只点日子不关闭）。「现在」填入当前站点时间；定时发布里「现在」不合下限，禁用——要立刻发布用编辑页的「发布」按钮。时格不能选用 <code>aria-disabled="true"</code>，选中用 <code>aria-selected="true"</code>；面板开着的这几分钟里「现在」过了下限，确定时再校验一次。</p>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">日期范围面板</h2><span class="sb-sec__note">左侧快捷 120 宽；右侧两个月并排；先点起点再点终点，中间悬停预览；起止石墨实心，区间浅石墨底</span></div>
+    <div class="sb-stage">
+      <div class="sb-stage__pad" style="flex-direction: column; gap: 28px;">
+        <div class="sb-item" style="gap: 4px;">
+          <span class="sb-cap" style="margin-bottom: 4px;">审计日志筛选：点了「本月」，即 10-01 至 10-23（今天）</span>
+          <div class="np-range" data-state="open" role="group" aria-label="日期范围">
+            <span style="display: flex;"><np-icon name="calendar" size="16"></np-icon></span>
+            <input aria-label="开始日期" value="2026-10-01" aria-haspopup="dialog" aria-expanded="true">
+            <span class="np-range__sep">至</span>
+            <input aria-label="结束日期" value="2026-10-23" aria-haspopup="dialog">
+          </div>
+              <div class="np-picker" role="dialog" aria-label="选择日期范围">
+                <div class="np-picker__shortcuts" role="group" aria-label="快捷范围">
+                  <button type="button" class="np-picker__shortcut" aria-pressed="false">今天</button>
+                  <button type="button" class="np-picker__shortcut" aria-pressed="false">最近 7 天</button>
+                  <button type="button" class="np-picker__shortcut" aria-pressed="false">最近 30 天</button>
+                  <button type="button" class="np-picker__shortcut" aria-pressed="true">本月</button>
+                  <button type="button" class="np-picker__shortcut" aria-pressed="false">上月</button>
+                </div>
+                <div class="np-picker__main">
+                  <div class="np-picker__body">
+                    <div class="np-calendar">
+                      <div class="np-calendar__head"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上一年"><np-icon name="chevron-left" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-left" size="16"></np-icon></span></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上个月"><np-icon name="chevron-left" size="16"></np-icon></button><div class="np-calendar__title"><button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-label="2026 年 10 月，切换到月份选择">2026 年 10 月</button></div><span style="width: 64px; flex: none;" aria-hidden="true"></span></div>
+                      <div class="np-calendar__grid" role="group" aria-label="2026 年 10 月">
+                        <span class="np-calendar__dow" aria-hidden="true">一</span><span class="np-calendar__dow" aria-hidden="true">二</span><span class="np-calendar__dow" aria-hidden="true">三</span><span class="np-calendar__dow" aria-hidden="true">四</span><span class="np-calendar__dow" aria-hidden="true">五</span><span class="np-calendar__dow" aria-hidden="true">六</span><span class="np-calendar__dow" aria-hidden="true">日</span>
+                        <button type="button" class="np-day is-outside" aria-label="2026 年 9 月 28 日 星期一">28</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 29 日 星期二">29</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 30 日 星期三">30</button><button type="button" class="np-day is-range-start" aria-selected="true" aria-label="2026 年 10 月 1 日 星期四">1</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 2 日 星期五">2</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 3 日 星期六">3</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 4 日 星期日">4</button>
+                        <button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 5 日 星期一">5</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 6 日 星期二">6</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 7 日 星期三">7</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 8 日 星期四">8</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 9 日 星期五">9</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 10 日 星期六">10</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 11 日 星期日">11</button>
+                        <button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 12 日 星期一">12</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 13 日 星期二">13</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 14 日 星期三">14</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 15 日 星期四">15</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 16 日 星期五">16</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 17 日 星期六">17</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 18 日 星期日">18</button>
+                        <button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 19 日 星期一">19</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 20 日 星期二">20</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 21 日 星期三">21</button><button type="button" class="np-day is-in-range" aria-label="2026 年 10 月 22 日 星期四">22</button><button type="button" class="np-day is-range-end" aria-current="date" aria-selected="true" aria-label="2026 年 10 月 23 日 星期五">23</button><button type="button" class="np-day" aria-label="2026 年 10 月 24 日 星期六">24</button><button type="button" class="np-day" aria-label="2026 年 10 月 25 日 星期日">25</button>
+                        <button type="button" class="np-day" aria-label="2026 年 10 月 26 日 星期一">26</button><button type="button" class="np-day" aria-label="2026 年 10 月 27 日 星期二">27</button><button type="button" class="np-day" aria-label="2026 年 10 月 28 日 星期三">28</button><button type="button" class="np-day" aria-label="2026 年 10 月 29 日 星期四">29</button><button type="button" class="np-day" aria-label="2026 年 10 月 30 日 星期五">30</button><button type="button" class="np-day" aria-label="2026 年 10 月 31 日 星期六">31</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 1 日 星期日">1</button>
+                        <button type="button" class="np-day is-outside" aria-label="2026 年 11 月 2 日 星期一">2</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 3 日 星期二">3</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 4 日 星期三">4</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 5 日 星期四">5</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 6 日 星期五">6</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 7 日 星期六">7</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 8 日 星期日">8</button>
+                      </div>
+                    </div>
+                    <div class="np-calendar">
+                      <div class="np-calendar__head"><span style="width: 64px; flex: none;" aria-hidden="true"></span><div class="np-calendar__title"><button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-label="2026 年 11 月，切换到月份选择">2026 年 11 月</button></div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下个月"><np-icon name="chevron-right" size="16"></np-icon></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下一年"><np-icon name="chevron-right" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-right" size="16"></np-icon></span></button></div>
+                      <div class="np-calendar__grid" role="group" aria-label="2026 年 11 月">
+                        <span class="np-calendar__dow" aria-hidden="true">一</span><span class="np-calendar__dow" aria-hidden="true">二</span><span class="np-calendar__dow" aria-hidden="true">三</span><span class="np-calendar__dow" aria-hidden="true">四</span><span class="np-calendar__dow" aria-hidden="true">五</span><span class="np-calendar__dow" aria-hidden="true">六</span><span class="np-calendar__dow" aria-hidden="true">日</span>
+                        <button type="button" class="np-day is-outside" aria-label="2026 年 10 月 26 日 星期一">26</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 27 日 星期二">27</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 28 日 星期三">28</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 29 日 星期四">29</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 30 日 星期五">30</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 31 日 星期六">31</button><button type="button" class="np-day" aria-label="2026 年 11 月 1 日 星期日">1</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 2 日 星期一">2</button><button type="button" class="np-day" aria-label="2026 年 11 月 3 日 星期二">3</button><button type="button" class="np-day" aria-label="2026 年 11 月 4 日 星期三">4</button><button type="button" class="np-day" aria-label="2026 年 11 月 5 日 星期四">5</button><button type="button" class="np-day" aria-label="2026 年 11 月 6 日 星期五">6</button><button type="button" class="np-day" aria-label="2026 年 11 月 7 日 星期六">7</button><button type="button" class="np-day" aria-label="2026 年 11 月 8 日 星期日">8</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 9 日 星期一">9</button><button type="button" class="np-day" aria-label="2026 年 11 月 10 日 星期二">10</button><button type="button" class="np-day" aria-label="2026 年 11 月 11 日 星期三">11</button><button type="button" class="np-day" aria-label="2026 年 11 月 12 日 星期四">12</button><button type="button" class="np-day" aria-label="2026 年 11 月 13 日 星期五">13</button><button type="button" class="np-day" aria-label="2026 年 11 月 14 日 星期六">14</button><button type="button" class="np-day" aria-label="2026 年 11 月 15 日 星期日">15</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 16 日 星期一">16</button><button type="button" class="np-day" aria-label="2026 年 11 月 17 日 星期二">17</button><button type="button" class="np-day" aria-label="2026 年 11 月 18 日 星期三">18</button><button type="button" class="np-day" aria-label="2026 年 11 月 19 日 星期四">19</button><button type="button" class="np-day" aria-label="2026 年 11 月 20 日 星期五">20</button><button type="button" class="np-day" aria-label="2026 年 11 月 21 日 星期六">21</button><button type="button" class="np-day" aria-label="2026 年 11 月 22 日 星期日">22</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 23 日 星期一">23</button><button type="button" class="np-day" aria-label="2026 年 11 月 24 日 星期二">24</button><button type="button" class="np-day" aria-label="2026 年 11 月 25 日 星期三">25</button><button type="button" class="np-day" aria-label="2026 年 11 月 26 日 星期四">26</button><button type="button" class="np-day" aria-label="2026 年 11 月 27 日 星期五">27</button><button type="button" class="np-day" aria-label="2026 年 11 月 28 日 星期六">28</button><button type="button" class="np-day" aria-label="2026 年 11 月 29 日 星期日">29</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 30 日 星期一">30</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 1 日 星期二">1</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 2 日 星期三">2</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 3 日 星期四">3</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 4 日 星期五">4</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 5 日 星期六">5</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 6 日 星期日">6</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="np-picker__foot"><span class="np-num">2026-10-01 至 2026-10-23 · 共 23 天</span><span class="np-picker__foot-end"><button type="button" class="np-btn np-btn--sm">取消</button><button type="button" class="np-btn np-btn--primary np-btn--sm">确定</button></span></div>
+                </div>
+              </div>
+        </div>
+        <div class="sb-item">
+          <span class="sb-cap">选择中：已点起点 10-12，鼠标停在 10-18 —— 10-13 到 10-18 预览（is-preview，浅灰）；还没选终点，「确定」禁用</span>
+              <div class="np-picker" role="dialog" aria-label="选择日期范围">
+                <div class="np-picker__shortcuts" role="group" aria-label="快捷范围">
+                  <button type="button" class="np-picker__shortcut" aria-pressed="false">今天</button>
+                  <button type="button" class="np-picker__shortcut" aria-pressed="false">最近 7 天</button>
+                  <button type="button" class="np-picker__shortcut" aria-pressed="false">最近 30 天</button>
+                  <button type="button" class="np-picker__shortcut" aria-pressed="false">本月</button>
+                  <button type="button" class="np-picker__shortcut" aria-pressed="false">上月</button>
+                </div>
+                <div class="np-picker__main">
+                  <div class="np-picker__body">
+                    <div class="np-calendar">
+                      <div class="np-calendar__head"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上一年"><np-icon name="chevron-left" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-left" size="16"></np-icon></span></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上个月"><np-icon name="chevron-left" size="16"></np-icon></button><div class="np-calendar__title"><button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-label="2026 年 10 月，切换到月份选择">2026 年 10 月</button></div><span style="width: 64px; flex: none;" aria-hidden="true"></span></div>
+                      <div class="np-calendar__grid" role="group" aria-label="2026 年 10 月">
+                        <span class="np-calendar__dow" aria-hidden="true">一</span><span class="np-calendar__dow" aria-hidden="true">二</span><span class="np-calendar__dow" aria-hidden="true">三</span><span class="np-calendar__dow" aria-hidden="true">四</span><span class="np-calendar__dow" aria-hidden="true">五</span><span class="np-calendar__dow" aria-hidden="true">六</span><span class="np-calendar__dow" aria-hidden="true">日</span>
+                        <button type="button" class="np-day is-outside" aria-label="2026 年 9 月 28 日 星期一">28</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 29 日 星期二">29</button><button type="button" class="np-day is-outside" aria-label="2026 年 9 月 30 日 星期三">30</button><button type="button" class="np-day" aria-label="2026 年 10 月 1 日 星期四">1</button><button type="button" class="np-day" aria-label="2026 年 10 月 2 日 星期五">2</button><button type="button" class="np-day" aria-label="2026 年 10 月 3 日 星期六">3</button><button type="button" class="np-day" aria-label="2026 年 10 月 4 日 星期日">4</button>
+                        <button type="button" class="np-day" aria-label="2026 年 10 月 5 日 星期一">5</button><button type="button" class="np-day" aria-label="2026 年 10 月 6 日 星期二">6</button><button type="button" class="np-day" aria-label="2026 年 10 月 7 日 星期三">7</button><button type="button" class="np-day" aria-label="2026 年 10 月 8 日 星期四">8</button><button type="button" class="np-day" aria-label="2026 年 10 月 9 日 星期五">9</button><button type="button" class="np-day" aria-label="2026 年 10 月 10 日 星期六">10</button><button type="button" class="np-day" aria-label="2026 年 10 月 11 日 星期日">11</button>
+                        <button type="button" class="np-day is-range-start" aria-selected="true" aria-label="2026 年 10 月 12 日 星期一">12</button><button type="button" class="np-day is-preview" aria-label="2026 年 10 月 13 日 星期二">13</button><button type="button" class="np-day is-preview" aria-label="2026 年 10 月 14 日 星期三">14</button><button type="button" class="np-day is-preview" aria-label="2026 年 10 月 15 日 星期四">15</button><button type="button" class="np-day is-preview" aria-label="2026 年 10 月 16 日 星期五">16</button><button type="button" class="np-day is-preview" aria-label="2026 年 10 月 17 日 星期六">17</button><button type="button" class="np-day is-preview" aria-label="2026 年 10 月 18 日 星期日">18</button>
+                        <button type="button" class="np-day" aria-label="2026 年 10 月 19 日 星期一">19</button><button type="button" class="np-day" aria-label="2026 年 10 月 20 日 星期二">20</button><button type="button" class="np-day" aria-label="2026 年 10 月 21 日 星期三">21</button><button type="button" class="np-day" aria-label="2026 年 10 月 22 日 星期四">22</button><button type="button" class="np-day" aria-current="date" aria-label="2026 年 10 月 23 日 星期五">23</button><button type="button" class="np-day" aria-label="2026 年 10 月 24 日 星期六">24</button><button type="button" class="np-day" aria-label="2026 年 10 月 25 日 星期日">25</button>
+                        <button type="button" class="np-day" aria-label="2026 年 10 月 26 日 星期一">26</button><button type="button" class="np-day" aria-label="2026 年 10 月 27 日 星期二">27</button><button type="button" class="np-day" aria-label="2026 年 10 月 28 日 星期三">28</button><button type="button" class="np-day" aria-label="2026 年 10 月 29 日 星期四">29</button><button type="button" class="np-day" aria-label="2026 年 10 月 30 日 星期五">30</button><button type="button" class="np-day" aria-label="2026 年 10 月 31 日 星期六">31</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 1 日 星期日">1</button>
+                        <button type="button" class="np-day is-outside" aria-label="2026 年 11 月 2 日 星期一">2</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 3 日 星期二">3</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 4 日 星期三">4</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 5 日 星期四">5</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 6 日 星期五">6</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 7 日 星期六">7</button><button type="button" class="np-day is-outside" aria-label="2026 年 11 月 8 日 星期日">8</button>
+                      </div>
+                    </div>
+                    <div class="np-calendar">
+                      <div class="np-calendar__head"><span style="width: 64px; flex: none;" aria-hidden="true"></span><div class="np-calendar__title"><button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-label="2026 年 11 月，切换到月份选择">2026 年 11 月</button></div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下个月"><np-icon name="chevron-right" size="16"></np-icon></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下一年"><np-icon name="chevron-right" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-right" size="16"></np-icon></span></button></div>
+                      <div class="np-calendar__grid" role="group" aria-label="2026 年 11 月">
+                        <span class="np-calendar__dow" aria-hidden="true">一</span><span class="np-calendar__dow" aria-hidden="true">二</span><span class="np-calendar__dow" aria-hidden="true">三</span><span class="np-calendar__dow" aria-hidden="true">四</span><span class="np-calendar__dow" aria-hidden="true">五</span><span class="np-calendar__dow" aria-hidden="true">六</span><span class="np-calendar__dow" aria-hidden="true">日</span>
+                        <button type="button" class="np-day is-outside" aria-label="2026 年 10 月 26 日 星期一">26</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 27 日 星期二">27</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 28 日 星期三">28</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 29 日 星期四">29</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 30 日 星期五">30</button><button type="button" class="np-day is-outside" aria-label="2026 年 10 月 31 日 星期六">31</button><button type="button" class="np-day" aria-label="2026 年 11 月 1 日 星期日">1</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 2 日 星期一">2</button><button type="button" class="np-day" aria-label="2026 年 11 月 3 日 星期二">3</button><button type="button" class="np-day" aria-label="2026 年 11 月 4 日 星期三">4</button><button type="button" class="np-day" aria-label="2026 年 11 月 5 日 星期四">5</button><button type="button" class="np-day" aria-label="2026 年 11 月 6 日 星期五">6</button><button type="button" class="np-day" aria-label="2026 年 11 月 7 日 星期六">7</button><button type="button" class="np-day" aria-label="2026 年 11 月 8 日 星期日">8</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 9 日 星期一">9</button><button type="button" class="np-day" aria-label="2026 年 11 月 10 日 星期二">10</button><button type="button" class="np-day" aria-label="2026 年 11 月 11 日 星期三">11</button><button type="button" class="np-day" aria-label="2026 年 11 月 12 日 星期四">12</button><button type="button" class="np-day" aria-label="2026 年 11 月 13 日 星期五">13</button><button type="button" class="np-day" aria-label="2026 年 11 月 14 日 星期六">14</button><button type="button" class="np-day" aria-label="2026 年 11 月 15 日 星期日">15</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 16 日 星期一">16</button><button type="button" class="np-day" aria-label="2026 年 11 月 17 日 星期二">17</button><button type="button" class="np-day" aria-label="2026 年 11 月 18 日 星期三">18</button><button type="button" class="np-day" aria-label="2026 年 11 月 19 日 星期四">19</button><button type="button" class="np-day" aria-label="2026 年 11 月 20 日 星期五">20</button><button type="button" class="np-day" aria-label="2026 年 11 月 21 日 星期六">21</button><button type="button" class="np-day" aria-label="2026 年 11 月 22 日 星期日">22</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 23 日 星期一">23</button><button type="button" class="np-day" aria-label="2026 年 11 月 24 日 星期二">24</button><button type="button" class="np-day" aria-label="2026 年 11 月 25 日 星期三">25</button><button type="button" class="np-day" aria-label="2026 年 11 月 26 日 星期四">26</button><button type="button" class="np-day" aria-label="2026 年 11 月 27 日 星期五">27</button><button type="button" class="np-day" aria-label="2026 年 11 月 28 日 星期六">28</button><button type="button" class="np-day" aria-label="2026 年 11 月 29 日 星期日">29</button>
+                        <button type="button" class="np-day" aria-label="2026 年 11 月 30 日 星期一">30</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 1 日 星期二">1</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 2 日 星期三">2</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 3 日 星期四">3</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 4 日 星期五">4</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 5 日 星期六">5</button><button type="button" class="np-day is-outside" aria-label="2026 年 12 月 6 日 星期日">6</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="np-picker__foot"><span>已选开始日期 10-12，再选结束日期</span><span class="np-picker__foot-end"><button type="button" class="np-btn np-btn--sm">取消</button><button type="button" class="np-btn np-btn--primary np-btn--sm" disabled>确定</button></span></div>
+                </div>
+              </div>
+        </div>
+      </div>
+    </div>
+    <p class="sb-cap">起点、终点都带 <code>aria-selected="true"</code>，再分别加 <code>is-range-start</code> / <code>is-range-end</code>（外侧圆角）；中间 <code>is-in-range</code>；预览 <code>is-preview</code>。终点早于起点时自动对调。快捷项用 <code>aria-pressed</code>，点了直接填好两端，仍要「确定」；手动改了日子，快捷项的选中就取消。</p>
+  </section>
+
+  <div class="sb-grid" style="--sb-min: 460px; align-items: start;">
+    <section class="sb-sec">
+      <div class="sb-sec__head"><h2 class="sb-sec__title">时间选择</h2><span class="sb-sec__note">时、分两列；设置里的「每天几点」</span></div>
+      <div class="sb-stage">
+        <div class="sb-stage__pad">
+          <div class="sb-item" style="gap: 4px;">
+            <span class="sb-cap" style="margin-bottom: 4px;">插件 › 自动更新 › 每天检查更新的时间</span>
+            <div class="np-input-wrap np-input-wrap--icon" style="width: 128px;">
+              <span class="np-input-wrap__icon"><np-icon name="clock" size="16"></np-icon></span>
+              <label class="np-sr" for="c11-p5">每天检查更新的时间</label>
+              <input class="np-input np-num is-focus" id="c11-p5" value="03:00" aria-haspopup="dialog" aria-expanded="true">
+            </div>
+            <div class="np-picker" role="dialog" aria-label="选择时间">
+              <div class="np-picker__main">
+                <div class="np-timecols">
+                  <div class="np-timecol" role="listbox" aria-label="时">
+                    <div class="np-timecol__head" aria-hidden="true">时</div>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">00</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">01</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">02</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="true">03</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">04</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">05</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">06</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">07</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">08</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">09</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">10</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">11</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">12</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">13</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">14</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">15</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">16</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">17</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">18</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">19</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">20</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">21</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">22</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">23</button>
+                  </div>
+                  <div class="np-timecol" role="listbox" aria-label="分">
+                    <div class="np-timecol__head" aria-hidden="true">分</div>
+                    <button type="button" class="np-timecell" role="option" aria-selected="true">00</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">05</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">10</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">15</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">20</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">25</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">30</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">35</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">40</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">45</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">50</button>
+                    <button type="button" class="np-timecell" role="option" aria-selected="false">55</button>
+                  </div>
+                </div>
+                <div class="np-picker__foot"><span>UTC+08:00</span><span class="np-picker__foot-end"><button type="button" class="np-btn np-btn--primary np-btn--sm">确定</button></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sb-sec">
+      <div class="sb-sec__head"><h2 class="sb-sec__title">月份选择</h2><span class="sb-sec__note">3 × 4，格高 40；点日期面板标题也到这里</span></div>
+      <div class="sb-stage">
+        <div class="sb-stage__pad">
+          <div class="sb-item">
+            <span class="sb-cap">媒体库按月份筛选：选中 9 月，今天所在的 10 月带圆点，以后的月份没有内容、不能选</span>
+            <div class="np-picker" role="dialog" aria-label="选择月份">
+              <div class="np-picker__main">
+                <div class="np-calendar">
+                  <div class="np-calendar__head"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上一年"><np-icon name="chevron-left" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-left" size="16"></np-icon></span></button><div class="np-calendar__title">2026 年</div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下一年"><np-icon name="chevron-right" size="16"></np-icon><span style="display: flex; margin-left: -11px;"><np-icon name="chevron-right" size="16"></np-icon></span></button></div>
+                  <div class="np-calendar__months" role="group" aria-label="2026 年">
+                    <button type="button" class="np-day" aria-label="2026 年 1 月">1 月</button><button type="button" class="np-day" aria-label="2026 年 2 月">2 月</button><button type="button" class="np-day" aria-label="2026 年 3 月">3 月</button><button type="button" class="np-day" aria-label="2026 年 4 月">4 月</button><button type="button" class="np-day" aria-label="2026 年 5 月">5 月</button><button type="button" class="np-day" aria-label="2026 年 6 月">6 月</button>
+                    <button type="button" class="np-day" aria-label="2026 年 7 月">7 月</button><button type="button" class="np-day" aria-label="2026 年 8 月">8 月</button><button type="button" class="np-day" aria-selected="true" aria-label="2026 年 9 月">9 月</button><button type="button" class="np-day" aria-current="date" aria-label="2026 年 10 月">10 月</button><button type="button" class="np-day" aria-disabled="true" aria-label="2026 年 11 月">11 月</button><button type="button" class="np-day" aria-disabled="true" aria-label="2026 年 12 月">12 月</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">键盘、格式与静态页</h2></div>
+    <div class="sb-grid" style="--sb-min: 460px; align-items: start;">
+      <section class="sb-panel">
+        <h3 class="sb-panel__title">键盘</h3>
+        <table class="sb-table">
+          <thead><tr><th>按键</th><th>作用</th></tr></thead>
+          <tbody>
+            <tr><td>Enter / ↓（在输入框里）</td><td>打开面板，焦点落在选中日（没有就落在今天）</td></tr>
+            <tr><td>← → / ↑ ↓</td><td>前后一天 / 前后一周，跨月自动翻页</td></tr>
+            <tr><td>PageUp / PageDown</td><td>上个月 / 下个月</td></tr>
+            <tr><td>Shift + PageUp / PageDown</td><td>上一年 / 下一年</td></tr>
+            <tr><td>Home / End</td><td>本周一 / 本周日</td></tr>
+            <tr><td>Enter / 空格</td><td>选中；范围面板第一次定起点、第二次定终点</td></tr>
+            <tr><td>Tab</td><td>日历 → 时列 → 分列 → 底栏按钮，在面板内循环</td></tr>
+            <tr><td>Esc</td><td>关闭，不改值，焦点回到输入框</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="sb-panel">
+        <h3 class="sb-panel__title">格式与提交</h3>
+        <table class="sb-table">
+          <thead><tr><th>项</th><th>规则</th></tr></thead>
+          <tbody>
+            <tr><td>显示（中文）</td><td>日期 <code>2026-10-23</code>，日期时间 <code>2026-10-23 17:05</code>，时间 <code>17:05</code>；一律 24 小时制，不写「下午」；范围写「2026-10-01 至 2026-10-23」</td></tr>
+            <tr><td>显示（英文）</td><td>按界面区域性（Oct 23, 2026, 17:05 这类），由服务端格式化</td></tr>
+            <tr><td>提交</td><td>ISO 8601 带偏移：<code>2026-10-25T08:00:00+08:00</code>；纯日期 <code>2026-10-25</code>；时间 <code>03:00</code></td></tr>
+            <tr><td>存储</td><td>日期时间存 UTC；纯日期与「每天几点」按站点时区解释，不换算</td></tr>
+            <tr><td>时区</td><td>「今天」「现在」按站点时区；浏览器时区不同时在控件下方给提示</td></tr>
+          </tbody>
+        </table>
+        <h3 class="sb-panel__title">没有脚本时</h3>
+        <table class="sb-table">
+          <tbody>
+            <tr><td>日期</td><td>原生 <code>&lt;input type="date"&gt;</code>，带 <code>min</code> / <code>max</code></td></tr>
+            <tr><td>日期时间</td><td>原生 <code>datetime-local</code>（<code>step="300"</code>），框外照样写 UTC+08:00，服务端按站点时区解释</td></tr>
+            <tr><td>时间</td><td>原生 <code>type="time"</code></td></tr>
+            <tr><td>范围</td><td>两个 <code>type="date"</code>：「开始日期」「结束日期」</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-dos">
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>按站点时区算「今天」和「现在」。</strong>控件旁写 UTC 偏移；电脑时区不同时用一行信息提示说清楚，不替用户换算成本地时间。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>能键入就让键入。</strong>熟练的人直接打 2026-10-25 比点三下快；面板是辅助，不是唯一入口。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>限制画在面板里。</strong>不能选的日子和时格直接禁用并说明原因，不要等点了「确定」再报错。</span></div>
+      <div class="sb-do sb-do--no"><span class="sb-do__mark"><np-icon name="close" size="16"></np-icon></span><span>不用 12 小时制和「下午 5:05」；不把时区名塞进值里；不用浏览器时区悄悄改变保存的时间；范围筛选不拆成两个独立的弹出面板。</span></div>
+    </div>
+  </section>
+</div>
+</div>

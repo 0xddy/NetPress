@@ -12,6 +12,9 @@
 .sb-drawer-stage { position: relative; height: 620px; border: 1px solid var(--npa-border); border-radius: 12px; overflow: hidden; background: var(--npa-bg); }
 .sb-drawer-stage .np-scrim { z-index: 1; }
 .sb-drawer-stage .np-drawer { z-index: 2; }
+.sb-dirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; align-items: center; justify-items: center; }
+.sb-dir { display: flex; align-items: center; gap: 8px; }
+.sb-dir--col { flex-direction: column; }
 </style>
 </head>
 <body class="proto">
@@ -35,12 +38,17 @@
       <a class="sbd__link" href="C4-Display.html"><span>标签与容器</span><span class="sbd__en">Tag · Card</span></a>
       <a class="sbd__link" href="C5-Navigation.html"><span>导航与页头</span><span class="sbd__en">Navigation</span></a>
       <div class="sbd__group">表单</div>
-      <a class="sbd__link" href="C2-Inputs.html"><span>表单控件</span><span class="sbd__en">Input</span></a>
+      <a class="sbd__link" href="C2-Inputs.html"><span>输入框与字段</span><span class="sbd__en">Input</span></a>
+      <a class="sbd__link" href="C10-Select.html"><span>选择器</span><span class="sbd__en">Select</span></a>
+      <a class="sbd__link" href="C11-DatePicker.html"><span>日期与时间</span><span class="sbd__en">DatePicker</span></a>
+      <a class="sbd__link" href="C14-Choice.html"><span>复选、单选与开关</span><span class="sbd__en">Checkbox</span></a>
       <a class="sbd__link" href="C3-Forms.html"><span>表单布局与校验</span><span class="sbd__en">Form</span></a>
       <div class="sbd__group">数据</div>
       <a class="sbd__link" href="C6-DataView.html"><span>数据视图</span><span class="sbd__en">Table</span></a>
+      <a class="sbd__link" href="C13-Upload.html"><span>上传、时间线与预览</span><span class="sbd__en">Upload</span></a>
       <div class="sbd__group">反馈</div>
-      <a class="sbd__link" href="C7-Feedback.html"><span>提示与状态</span><span class="sbd__en">Feedback</span></a>
+      <a class="sbd__link" href="C7-Feedback.html"><span>提示与横幅</span><span class="sbd__en">Alert</span></a>
+      <a class="sbd__link" href="C12-Notification.html"><span>通知与确认</span><span class="sbd__en">Notification</span></a>
       <a class="sbd__link is-current" href="C8-Overlays.html" aria-current="page"><span>浮层与对话框</span><span class="sbd__en">Overlay</span></a>
       <div class="sbd__group">外壳</div>
       <a class="sbd__link" href="C9-Shell.html"><span>顶栏、侧栏、页头</span><span class="sbd__en">Shell</span></a>
@@ -147,8 +155,55 @@
           <span class="np-tooltip" role="tooltip">10 分钟内出错 5 次 · 今天 09:12</span>
         </div>
       </div></div>
+      <div class="sb-stage"><div class="sb-stage__pad sb-dirs">
+        <div class="sb-dir sb-dir--col">
+          <span class="np-tooltip np-arrow" data-placement="top" role="tooltip" id="c8-tt">编辑</span>
+          <button type="button" class="np-icon-btn is-hover" aria-label="编辑" aria-describedby="c8-tt"><svg data-icon="edit" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 20l1.4-3.8L17 4.6a1.8 1.8 0 0 1 2.5 2.5L7.8 18.6zM14.8 6.7l2.5 2.5"></path></svg></button>
+          <span class="sb-spec">top（默认）</span>
+        </div>
+        <div class="sb-dir sb-dir--col">
+          <span class="sb-spec">bottom</span>
+          <button type="button" class="np-icon-btn is-hover" aria-label="帮助" aria-describedby="c8-tb"><svg data-icon="help" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.7.3-1.2 1-1.2 1.8v.5M11.25 17a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+          <span class="np-tooltip np-arrow" data-placement="bottom" role="tooltip" id="c8-tb">在顶栏贴边时翻到下方</span>
+        </div>
+        <div class="sb-dir">
+          <span class="sb-spec">left</span>
+          <span class="np-tooltip np-arrow" data-placement="left" role="tooltip" id="c8-tl">更多操作</span>
+          <button type="button" class="np-icon-btn is-hover" aria-label="更多操作" aria-describedby="c8-tl"><svg data-icon="more" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M17.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+        </div>
+        <div class="sb-dir">
+          <button type="button" class="np-icon-btn is-hover" aria-label="复制链接" aria-describedby="c8-tr"><svg data-icon="copy" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></button>
+          <span class="np-tooltip np-arrow" data-placement="right" role="tooltip" id="c8-tr">复制链接</span>
+          <span class="sb-spec">right</span>
+        </div>
+      </div></div>
+      <p class="sb-cap">四个方向：np-tooltip np-arrow + data-placement="top|bottom|left|right"（提示框在触发元素的哪一侧）。默认在上方，空间不够自动翻转到对侧；悬停与键盘聚焦都能触发，Esc 收起。</p>
     </section>
   </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">弹出层（带标题、正文、底部按钮）</h2><span class="sb-sec__note">np-popover + np-arrow；宽 360，圆角 12；点击触发，点外面或 Esc 关闭；方向与翻转规则同提示框，能点的内容放这里而不是提示框</span></div>
+    <div class="sb-stage"><div class="sb-stage__pad sb-stage__pad--center" style="gap: 56px; align-items: center;">
+      <div class="sb-dir sb-dir--col" style="gap: 12px;">
+        <button type="button" class="np-btn np-btn--sm" aria-expanded="true" aria-controls="c8-pop1"><svg data-icon="package" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"></path></svg>依赖 1 个插件</button>
+        <div class="np-popover np-arrow" data-placement="bottom" role="dialog" aria-labelledby="c8-pop1-t" id="c8-pop1">
+          <div class="np-popover__head"><strong id="c8-pop1-t">插件依赖</strong></div>
+          <div class="np-popover__body"><p>「活动日历」需要 表单 ≥ 1.3，已安装 1.3.2。</p><p class="np-soft">停用「表单」时，活动日历会一起停用。</p></div>
+          <div class="np-popover__foot"><span class="np-muted">netpress.events 2.0.4</span><a class="np-btn np-btn--sm" href="#">查看详情</a></div>
+        </div>
+        <span class="sb-spec">bottom</span>
+      </div>
+      <div class="sb-dir" style="gap: 12px;">
+        <button type="button" class="np-btn np-btn--sm" aria-expanded="true" aria-controls="c8-pop2"><svg data-icon="package" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"></path></svg>被 2 个插件依赖</button>
+        <div class="np-popover np-arrow" data-placement="right" role="dialog" aria-labelledby="c8-pop2-t" id="c8-pop2">
+          <div class="np-popover__head"><strong id="c8-pop2-t">插件依赖</strong></div>
+          <div class="np-popover__body"><p>活动日历、邮件订阅都依赖「表单」。</p><p class="np-soft">要停用它，这两个插件也得一起停用。</p></div>
+          <div class="np-popover__foot"><span class="np-muted">netpress.forms 1.3.2</span><a class="np-btn np-btn--sm" href="#">查看详情</a></div>
+        </div>
+        <span class="sb-spec">right</span>
+      </div>
+    </div></div>
+  </section>
 
   <section class="sb-sec">
     <div class="sb-sec__head"><h2 class="sb-sec__title">对话框</h2><span class="sb-sec__note">宽 420 / 520 / 720；标题 16/600；正文 14 次要色；底栏浅灰，取消在左、确认在右；遮罩 rgba(24,24,27,.45)</span></div>

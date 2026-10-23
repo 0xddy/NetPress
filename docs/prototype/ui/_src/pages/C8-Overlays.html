@@ -1,10 +1,13 @@
-<!--page {"id":"C8","stem":"C8-Overlays","title":"浮层与对话框","h":3600,"shell":null} -->
+<!--page {"id":"C8","stem":"C8-Overlays","title":"浮层与对话框","h":4100,"shell":null} -->
 <style>
 .sb-dlg-stage { position: relative; border-radius: 12px; background: #8F8F96; padding: 28px 24px; display: flex; justify-content: center; align-items: flex-start; min-width: 0; }
 .sb-dlg-stage .np-dialog { max-height: none; }
 .sb-drawer-stage { position: relative; height: 620px; border: 1px solid var(--npa-border); border-radius: 12px; overflow: hidden; background: var(--npa-bg); }
 .sb-drawer-stage .np-scrim { z-index: 1; }
 .sb-drawer-stage .np-drawer { z-index: 2; }
+.sb-dirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; align-items: center; justify-items: center; }
+.sb-dir { display: flex; align-items: center; gap: 8px; }
+.sb-dir--col { flex-direction: column; }
 </style>
 <div class="np-scope sb">
 <div class="sb__wrap">
@@ -107,8 +110,55 @@
           <span class="np-tooltip" role="tooltip">10 分钟内出错 5 次 · 今天 09:12</span>
         </div>
       </div></div>
+      <div class="sb-stage"><div class="sb-stage__pad sb-dirs">
+        <div class="sb-dir sb-dir--col">
+          <span class="np-tooltip np-arrow" data-placement="top" role="tooltip" id="c8-tt">编辑</span>
+          <button type="button" class="np-icon-btn is-hover" aria-label="编辑" aria-describedby="c8-tt"><np-icon name="edit" size="18"></np-icon></button>
+          <span class="sb-spec">top（默认）</span>
+        </div>
+        <div class="sb-dir sb-dir--col">
+          <span class="sb-spec">bottom</span>
+          <button type="button" class="np-icon-btn is-hover" aria-label="帮助" aria-describedby="c8-tb"><np-icon name="help" size="18"></np-icon></button>
+          <span class="np-tooltip np-arrow" data-placement="bottom" role="tooltip" id="c8-tb">在顶栏贴边时翻到下方</span>
+        </div>
+        <div class="sb-dir">
+          <span class="sb-spec">left</span>
+          <span class="np-tooltip np-arrow" data-placement="left" role="tooltip" id="c8-tl">更多操作</span>
+          <button type="button" class="np-icon-btn is-hover" aria-label="更多操作" aria-describedby="c8-tl"><np-icon name="more" size="18"></np-icon></button>
+        </div>
+        <div class="sb-dir">
+          <button type="button" class="np-icon-btn is-hover" aria-label="复制链接" aria-describedby="c8-tr"><np-icon name="copy" size="18"></np-icon></button>
+          <span class="np-tooltip np-arrow" data-placement="right" role="tooltip" id="c8-tr">复制链接</span>
+          <span class="sb-spec">right</span>
+        </div>
+      </div></div>
+      <p class="sb-cap">四个方向：np-tooltip np-arrow + data-placement="top|bottom|left|right"（提示框在触发元素的哪一侧）。默认在上方，空间不够自动翻转到对侧；悬停与键盘聚焦都能触发，Esc 收起。</p>
     </section>
   </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">弹出层（带标题、正文、底部按钮）</h2><span class="sb-sec__note">np-popover + np-arrow；宽 360，圆角 12；点击触发，点外面或 Esc 关闭；方向与翻转规则同提示框，能点的内容放这里而不是提示框</span></div>
+    <div class="sb-stage"><div class="sb-stage__pad sb-stage__pad--center" style="gap: 56px; align-items: center;">
+      <div class="sb-dir sb-dir--col" style="gap: 12px;">
+        <button type="button" class="np-btn np-btn--sm" aria-expanded="true" aria-controls="c8-pop1"><np-icon name="package" size="16"></np-icon>依赖 1 个插件</button>
+        <div class="np-popover np-arrow" data-placement="bottom" role="dialog" aria-labelledby="c8-pop1-t" id="c8-pop1">
+          <div class="np-popover__head"><strong id="c8-pop1-t">插件依赖</strong></div>
+          <div class="np-popover__body"><p>「活动日历」需要 表单 ≥ 1.3，已安装 1.3.2。</p><p class="np-soft">停用「表单」时，活动日历会一起停用。</p></div>
+          <div class="np-popover__foot"><span class="np-muted">netpress.events 2.0.4</span><a class="np-btn np-btn--sm" href="@P19">查看详情</a></div>
+        </div>
+        <span class="sb-spec">bottom</span>
+      </div>
+      <div class="sb-dir" style="gap: 12px;">
+        <button type="button" class="np-btn np-btn--sm" aria-expanded="true" aria-controls="c8-pop2"><np-icon name="package" size="16"></np-icon>被 2 个插件依赖</button>
+        <div class="np-popover np-arrow" data-placement="right" role="dialog" aria-labelledby="c8-pop2-t" id="c8-pop2">
+          <div class="np-popover__head"><strong id="c8-pop2-t">插件依赖</strong></div>
+          <div class="np-popover__body"><p>活动日历、邮件订阅都依赖「表单」。</p><p class="np-soft">要停用它，这两个插件也得一起停用。</p></div>
+          <div class="np-popover__foot"><span class="np-muted">netpress.forms 1.3.2</span><a class="np-btn np-btn--sm" href="@P19">查看详情</a></div>
+        </div>
+        <span class="sb-spec">right</span>
+      </div>
+    </div></div>
+  </section>
 
   <section class="sb-sec">
     <div class="sb-sec__head"><h2 class="sb-sec__title">对话框</h2><span class="sb-sec__note">宽 420 / 520 / 720；标题 16/600；正文 14 次要色；底栏浅灰，取消在左、确认在右；遮罩 rgba(24,24,27,.45)</span></div>

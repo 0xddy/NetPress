@@ -1,15 +1,20 @@
 {
  "C1-Buttons": 1856,
- "C2-Inputs": 2561,
+ "C2-Inputs": 3673,
  "C9-Shell": 3417,
  "C6-DataView": 2660,
  "C3-Forms": 2621,
  "C4-Display": 4183,
  "C5-Navigation": 3366,
- "C7-Feedback": 3442,
- "C8-Overlays": 4777,
+ "C7-Feedback": 4599,
+ "C8-Overlays": 5315,
  "F1-Color": 7079,
  "F2-Type": 3369,
  "F3-Size": 4810,
- "F0-Overview": 1739
+ "F0-Overview": 2003,
+ "C10-Select": 4654,
+ "C14-Choice": 2360,
+ "C12-Notification": 3989,
+ "C11-DatePicker": 4622,
+ "C13-Upload": 2952
 }

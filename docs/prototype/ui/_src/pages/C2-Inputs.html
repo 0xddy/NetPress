@@ -1,9 +1,9 @@
-<!--page {"id":"C2","stem":"C2-Inputs","title":"表单控件","h":2600,"shell":null} -->
+<!--page {"id":"C2","stem":"C2-Inputs","title":"输入框与字段","h":2600,"shell":null} -->
 <div class="np-scope sb">
 <div class="sb__wrap">
   <header class="sb__head">
     <div class="sb__eyebrow">NetPress 管理后台 · 常用组件 · C2</div>
-    <h1 class="sb__title">表单控件</h1>
+    <h1 class="sb__title">输入框与字段</h1>
     <p class="sb__lead">字段控件由字段类型决定（内容字段、主题选项、声明式设置共用一套），插件不写界面代码也能得到一致的表单。输入框边线比卡片边线深一档（#8E8E96，对白底 3.25:1），一眼能看出哪里能填；聚焦时边线变石墨并加 3 px 光晕。</p>
   </header>
 
@@ -91,6 +91,140 @@
       </div>
     </section>
   </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">输入框的变体</h2><span class="sb-sec__note">清除、显示密码、步进按钮由行为层加上；没有脚本时这些按钮不出现，输入框照常可用</span></div>
+    <div class="sb-grid" style="--sb-min: 320px;">
+      <div class="sb-panel">
+        <span class="sb-spec">可清除 · 有值才出现 ×</span>
+        <div class="np-field">
+          <label class="np-label" for="c2v-a">集合地点</label>
+          <div class="np-input-wrap np-input-wrap--end">
+            <input class="np-input" id="c2v-a" value="太白山汤峪游客中心">
+            <span class="np-input-wrap__end"><button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="清除"><np-icon name="close" size="14"></np-icon></button></span>
+          </div>
+        </div>
+        <span class="sb-spec">搜索 · 左侧图标，有值时右侧清除</span>
+        <div class="np-input-wrap np-input-wrap--icon np-input-wrap--end">
+          <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
+          <label class="np-sr" for="c2v-b">搜索评论</label>
+          <input class="np-input" id="c2v-b" type="search" value="快门速度">
+          <span class="np-input-wrap__end"><button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="清除搜索"><np-icon name="close" size="14"></np-icon></button></span>
+        </div>
+      </div>
+
+      <div class="sb-panel">
+        <span class="sb-spec">密码 · 显示 / 隐藏</span>
+        <div class="np-field">
+          <label class="np-label" for="c2v-c">新密码</label>
+          <div class="np-input-wrap np-input-wrap--end">
+            <input class="np-input" id="c2v-c" type="text" value="Qinling-Trail-0923" aria-describedby="c2v-c-h">
+            <span class="np-input-wrap__end"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="隐藏密码" aria-pressed="true"><np-icon name="eye-off" size="18"></np-icon></button></span>
+          </div>
+          <span class="np-help" id="c2v-c-h">正在显示明文。至少 12 个字符。</span>
+        </div>
+        <span class="sb-spec">只读可复制</span>
+        <div class="np-field">
+          <label class="np-label" for="c2v-d">Webhook 地址</label>
+          <div class="np-input-wrap np-input-wrap--end">
+            <input class="np-input np-input--mono" id="c2v-d" value="https://shanhai.example.com/hooks/forms/7f3a" readonly>
+            <span class="np-input-wrap__end"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="复制地址"><np-icon name="copy" size="16"></np-icon></button></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-panel">
+        <span class="sb-spec">后置按钮 · 生成</span>
+        <div class="np-field">
+          <label class="np-label" for="c2v-e">永久链接</label>
+          <div class="np-input-group">
+            <input class="np-input" id="c2v-e" value="qiuri-dengshan-zhuangbei">
+            <button type="button" class="np-btn"><np-icon name="refresh" size="16"></np-icon>按标题生成</button>
+          </div>
+        </div>
+        <span class="sb-spec">前置下拉 + 输入</span>
+        <div class="np-field">
+          <label class="np-label" for="c2v-f">主页</label>
+          <div class="np-input-group">
+            <label class="np-sr" for="c2v-f0">协议</label>
+            <select class="np-select" id="c2v-f0"><option>https://</option><option>http://</option></select>
+            <input class="np-input" id="c2v-f" value="forms.netpress.dev">
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-panel">
+        <span class="sb-spec">字数统计 · 超限</span>
+        <div class="np-field">
+          <label class="np-label" for="c2v-g">SEO 标题</label>
+          <input class="np-input" id="c2v-g" value="秋日登山装备清单：从秦岭到川西，十月进山前要准备的三十样东西与取舍" aria-invalid="true" aria-describedby="c2v-g-e">
+          <div class="np-field__foot">
+            <span class="np-field-error" id="c2v-g-e"><span class="np-ico"><np-icon name="error" size="16"></np-icon></span>超出 4 个字，搜索结果里会被截断。</span>
+            <span class="np-counter" data-state="over">64 / 60</span>
+          </div>
+        </div>
+        <div class="np-field">
+          <label class="np-label" for="c2v-h">摘要</label>
+          <textarea class="np-textarea np-textarea--auto" id="c2v-h" rows="3">十月的秦岭已经入秋，这份清单按「必带 / 视天气 / 可选」三档整理，最后附上川西高海拔路段要额外准备的几样。</textarea>
+          <div class="np-field__foot"><span class="np-help">随内容长高，最少 3 行、最多 10 行。</span><span class="np-counter">52 / 300</span></div>
+        </div>
+      </div>
+
+      <div class="sb-panel">
+        <span class="sb-spec">异步校验 · 检查中 / 通过</span>
+        <div class="np-field">
+          <label class="np-label" for="c2v-i">标签别名</label>
+          <div class="np-input-wrap np-input-wrap--end">
+            <input class="np-input" id="c2v-i" value="qinling" aria-busy="true" aria-describedby="c2v-i-h">
+            <span class="np-input-wrap__end"><span class="np-spinner" aria-hidden="true"></span></span>
+          </div>
+          <span class="np-help" id="c2v-i-h">正在检查是否和已有别名重复…</span>
+        </div>
+        <div class="np-field">
+          <label class="np-label" for="c2v-j">标签别名</label>
+          <div class="np-input-wrap np-input-wrap--end">
+            <input class="np-input" id="c2v-j" value="qinling-north" aria-describedby="c2v-j-h">
+            <span class="np-input-wrap__end"><span class="np-input-wrap__ok" aria-hidden="true"><np-icon name="success" size="16"></np-icon></span></span>
+          </div>
+          <span class="np-help np-success-text" id="c2v-j-h">可以使用。</span>
+        </div>
+      </div>
+
+      <div class="sb-panel">
+        <span class="sb-spec">数字 · 右侧上下步进</span>
+        <div class="np-field">
+          <label class="np-label" for="c2v-k">每页条数</label>
+          <div class="np-number">
+            <input class="np-input" id="c2v-k" type="number" value="20" min="5" max="100" step="5">
+            <span class="np-number__steps"><button type="button" class="np-number__step" aria-label="加 5"><np-icon name="chevron-up" size="12"></np-icon></button><button type="button" class="np-number__step" aria-label="减 5"><np-icon name="chevron-down" size="12"></np-icon></button></span>
+          </div>
+          <span class="np-help">5–100，步长 5。</span>
+        </div>
+        <span class="sb-spec">两侧 − / + · 到达上限后「+」禁用，失焦时钳到边界并提示</span>
+        <div class="np-field">
+          <label class="np-label" for="c2v-l">名额</label>
+          <div class="np-number np-number--split">
+            <button type="button" class="np-number__btn np-number__btn--minus" aria-label="减 1"><np-icon name="minus" size="16"></np-icon></button>
+            <input class="np-input" id="c2v-l" type="number" value="50" min="0" max="50" aria-describedby="c2v-l-h">
+            <button type="button" class="np-number__btn np-number__btn--plus" aria-label="加 1" disabled><np-icon name="plus" size="16"></np-icon></button>
+          </div>
+          <div class="np-inline-alert np-inline-alert--warning" id="c2v-l-h"><span class="np-ico"><np-icon name="warning" size="16"></np-icon></span><span>最多 50 人，已把 80 调整为 50。</span></div>
+        </div>
+      </div>
+
+      <div class="sb-panel">
+        <span class="sb-spec">尺寸与外观</span>
+        <div class="sb-demo--col sb-demo" style="gap: 10px;">
+          <div class="np-row" style="flex-wrap: nowrap;"><label class="np-sr" for="c2v-m">小号</label><input class="np-input np-input--sm" id="c2v-m" placeholder="小 · 30 · 表格行内、紧凑工具条"></div>
+          <div class="np-row" style="flex-wrap: nowrap;"><label class="np-sr" for="c2v-n">默认</label><input class="np-input" id="c2v-n" placeholder="默认 · 36"></div>
+          <div class="np-row" style="flex-wrap: nowrap;"><label class="np-sr" for="c2v-o">大号</label><input class="np-input np-input--lg" id="c2v-o" placeholder="大 · 44 · 登录、安装向导"></div>
+          <div class="np-row" style="flex-wrap: nowrap;"><label class="np-sr" for="c2v-p">标题</label><input class="np-input np-input--title" id="c2v-p" value="秋日登山装备清单"></div>
+          <div class="np-row" style="flex-wrap: nowrap;"><label class="np-sr" for="c2v-q">等宽</label><input class="np-input np-input--mono" id="c2v-q" value="templates/single.liquid"></div>
+        </div>
+        <span class="sb-cap">标题输入只用在编辑页顶部；等宽用于路径、哈希、令牌、代码片段。</span>
+      </div>
+    </div>
+  </section>
 
   <section class="sb-sec">
     <div class="sb-sec__head"><h2 class="sb-sec__title">按字段类型</h2><span class="sb-sec__note">同一套控件服务内容字段（附录 B）、主题选项十种类型与声明式设置</span></div>
