@@ -157,6 +157,10 @@
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-subtle);"></span><code>--npa-surface-subtle</code></span></td><td><code>gray-25</code> · <span class="sb-spec">#FAFAFA</span></td><td>悬停行、只读输入、对话框底栏</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-muted);"></span><code>--npa-surface-muted</code></span></td><td><code>gray-50</code> · <span class="sb-spec">#F4F4F5</span></td><td>选中行、禁用、分组底</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-sunken);"></span><code>--npa-surface-sunken</code></span></td><td><code>gray-75</code> · <span class="sb-spec">#F0F0F2</span></td><td>骨架、轨道（进度条、用量条的底）</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-inverse);"></span><code>--npa-surface-inverse</code></span></td><td><code>ink-800</code> · <span class="sb-spec">#1F2329</span></td><td>toast、提示框、浮条、离线条的深底</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-inverse); box-shadow: inset 0 0 0 20px var(--npa-inverse-hover);"></span><code>--npa-inverse-hover</code></span></td><td><code>white-a10</code> · <span class="sb-spec">rgba(255,255,255,.10)</span></td><td>深底上的悬停</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-inverse); box-shadow: inset 0 0 0 20px var(--npa-inverse-subtle);"></span><code>--npa-inverse-subtle</code></span></td><td><code>white-a20</code> · <span class="sb-spec">rgba(255,255,255,.20)</span></td><td>石墨底上的计数角标</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-inverse); box-shadow: inset 0 0 0 3px var(--npa-inverse-line);"></span><code>--npa-inverse-line</code></span></td><td><code>white-a28</code> · <span class="sb-spec">rgba(255,255,255,.28)</span></td><td>深底上的描边、下划线</td></tr>
 
           <tr class="sb-group-row"><td class="sb-group" colspan="3">线</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-border);"></span><code>--npa-border</code></span></td><td><code>gray-100</code> · <span class="sb-spec">#E4E4E7</span></td><td>卡片、分区</td></tr>
@@ -164,14 +168,18 @@
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-border-strong);"></span><code>--npa-border-strong</code></span></td><td><code>gray-200</code> · <span class="sb-spec">#D4D4D8</span></td><td>次按钮、芯片</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-border-input);"></span><code>--npa-border-input</code></span></td><td><code>gray-400</code> · <span class="sb-spec">#8E8E96</span></td><td>输入框、下拉：对白底 3:1，满足非文本对比度</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-border-input-hover);"></span><code>--npa-border-input-hover</code></span></td><td><code>gray-500</code> · <span class="sb-spec">#71717A</span></td><td>输入框、下拉悬停</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-border-emphasis);"></span><code>--npa-border-emphasis</code></span></td><td><code>gray-300</code> · <span class="sb-spec">#A1A1AA</span></td><td>次按钮悬停边、虚线框（来源标记、拖放区）、面包屑分隔</td></tr>
 
           <tr class="sb-group-row"><td class="sb-group" colspan="3">文字（对白底与页面底都 ≥ 4.5:1，禁用除外）</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-text);"></span><code>--npa-text</code></span></td><td><code>gray-900</code> · <span class="sb-spec">#18181B</span></td><td>正文、标题</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-text-2);"></span><code>--npa-text-2</code></span></td><td><code>gray-700</code> · <span class="sb-spec">#52525B</span></td><td>次要说明、表头</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-text-3);"></span><code>--npa-text-3</code></span></td><td><code>gray-600</code> · <span class="sb-spec">#63636B</span></td><td>元信息、时间</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-text-nav);"></span><code>--npa-text-nav</code></span></td><td><code>gray-800</code> · <span class="sb-spec">#3F3F46</span></td><td>菜单项</td></tr>
-          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-text-placeholder);"></span><code>--npa-text-placeholder</code></span></td><td><code>gray-500</code> · <span class="sb-spec">#71717A</span></td><td>只用在白底输入框里</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-text-subtle);"></span><code>--npa-text-subtle</code></span></td><td><code>gray-500</code> · <span class="sb-spec">#71717A</span></td><td>只用在白底上：占位、侧栏分组名、行号</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-text-placeholder);"></span><code>--npa-text-placeholder</code></span></td><td><code>text-subtle</code> · <span class="sb-spec">#71717A</span></td><td>输入框占位文字（text-subtle 的别名）</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-text-disabled);"></span><code>--npa-text-disabled</code></span></td><td><code>gray-300</code> · <span class="sb-spec">#A1A1AA</span></td><td>禁用的文字与图标（对比度豁免）</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-text-inverse); border-color: var(--npa-border-strong);"></span><code>--npa-text-inverse</code></span></td><td><code>gray-0</code> · <span class="sb-spec">#FFFFFF</span></td><td>深底与实心色块上的文字（石墨、红色按钮、toast）</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-inverse); box-shadow: inset 0 0 0 20px var(--npa-text-inverse-2);"></span><code>--npa-text-inverse-2</code></span></td><td><code>white-a75</code> · <span class="sb-spec">rgba(255,255,255,.75)</span></td><td>深底上的次要文字</td></tr>
 
           <tr class="sb-group-row"><td class="sb-group" colspan="3">主色（石墨）</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-accent);"></span><code>--npa-accent</code></span></td><td><code>ink-800</code> · <span class="sb-spec">#1F2329</span></td><td>主按钮、当前菜单项、选中边、进度条</td></tr>
@@ -182,7 +190,12 @@
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-link);"></span><code>--npa-link</code></span></td><td><code>ink-800</code> · <span class="sb-spec">#1F2329</span></td><td>链接文字（永远带下划线）</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-link-underline);"></span><code>--npa-link-underline</code></span></td><td><code>gray-300</code> · <span class="sb-spec">#A1A1AA</span></td><td>链接下划线；悬停时变成石墨</td></tr>
           <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-focus);"></span><code>--npa-focus</code></span></td><td><code>ink-800</code> · <span class="sb-spec">#1F2329</span></td><td>键盘焦点环、输入框焦点边线</td></tr>
-          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface); box-shadow: var(--npa-focus-shadow); border-color: var(--npa-focus);"></span><code>--npa-focus-shadow</code></span></td><td><span class="sb-spec">0 0 0 3px rgba(31, 35, 41, 0.16)</span></td><td>输入框焦点光晕</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface); box-shadow: var(--npa-focus-shadow); border-color: var(--npa-focus);"></span><code>--npa-focus-shadow</code></span></td><td><span class="sb-spec">0 0 0 3px ink-a16</span></td><td>输入框焦点光晕</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface); box-shadow: var(--npa-danger-focus-shadow); border-color: var(--npa-danger-solid);"></span><code>--npa-danger-focus-shadow</code></span></td><td><span class="sb-spec">0 0 0 3px red-a16</span></td><td>校验失败的输入框聚焦时的光晕</td></tr>
+          <tr class="sb-group-row"><td class="sb-group" colspan="3">控件与计数</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-control-off);"></span><code>--npa-control-off</code></span></td><td><code>gray-300</code> · <span class="sb-spec">#A1A1AA</span></td><td>开关关闭时的轨道</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-count-bg);"></span><code>--npa-count-bg</code></span></td><td><code>gray-100</code> · <span class="sb-spec">#E4E4E7</span></td><td>提示性计数角标的底（可更新数等）</td></tr>
+          <tr><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-count-fg);"></span><code>--npa-count-fg</code></span></td><td><code>gray-850</code> · <span class="sb-spec">#27272A</span></td><td>提示性计数角标的字</td></tr>
         </tbody>
       </table>
 
@@ -229,7 +242,19 @@
           </tr>
         </tbody>
       </table>
-      <p class="sb-cap">横幅的文字比徽标深一级（green-900、red-900、blue-900、amber-800），因为横幅的字更多、更长；这几处直接引用基础色，写在 admin.css 第 11 节里。</p>
+      <table class="sb-table" style="min-width: 860px; margin-top: 8px;">
+        <thead>
+          <tr class="sb-group-row"><td class="sb-group" colspan="5" style="padding-top: 8px;">状态的补充令牌：横幅整段文字、浅底上的强描边、危险实心的悬停与按下、深底上的图标</td></tr>
+          <tr><th style="width: 120px;"></th><th>-text</th><th>其他</th><th></th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>成功</strong></td><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-success-text);"></span><span><code>green-900</code><br><span class="sb-spec">#14432A</span></span></span></td><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-inverse); box-shadow: inset 0 0 0 5px var(--npa-surface-inverse), inset 0 0 0 20px var(--npa-success-on-dark);"></span><span><code>--npa-success-on-dark</code><br><span class="sb-spec">green-300 · #86EFAC · toast 图标</span></span></span></td><td></td><td></td></tr>
+          <tr><td><strong>警告</strong></td><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-warning-text);"></span><span><code>amber-800</code><br><span class="sb-spec">#5C3A00</span></span></span></td><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-warning-line-strong);"></span><span><code>--npa-warning-line-strong</code><br><span class="sb-spec">amber-300 · #E2C68A · 警告横幅里的按钮边线</span></span></span></td><td></td><td></td></tr>
+          <tr><td><strong>危险</strong></td><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-danger-text);"></span><span><code>red-900</code><br><span class="sb-spec">#6B1414</span></span></span></td><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-danger-line-strong);"></span><span><code>--npa-danger-line-strong</code><br><span class="sb-spec">red-250 · #E8A5A5 · 危险链接下划线、危险横幅按钮边线</span></span></span></td><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-danger-solid-hover);"></span><span><code>-solid-hover / -active</code><br><span class="sb-spec">red-700 #991B1B / red-900 #6B1414</span></span></span></td><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-surface-inverse); box-shadow: inset 0 0 0 5px var(--npa-surface-inverse), inset 0 0 0 20px var(--npa-danger-on-dark);"></span><span><code>--npa-danger-on-dark</code><br><span class="sb-spec">red-300 · #FCA5A5</span></span></span></td></tr>
+          <tr><td><strong>信息</strong></td><td><span class="sb-tokcell"><span class="sb-chip" style="background: var(--npa-info-text);"></span><span><code>blue-900</code><br><span class="sb-spec">#1C3254</span></span></span></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      <p class="sb-cap">横幅、错误汇总里的整段文字用 -text（比徽标的 -fg 深一档，长文更稳）。组件只用语义令牌，不直接引用基础色板；admin.css 的令牌纪律检查（_src/lint-css.mjs）会拦住写死的颜色、字号、圆角与阴影。</p>
     </div>
   </section>
 

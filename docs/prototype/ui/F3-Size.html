@@ -146,6 +146,20 @@
         <div class="sb-item"><div class="sb-scrim-demo"><div class="sb-scrim-demo__lines" aria-hidden="true"><span style="width: 70%;"></span><span></span><span style="width: 85%;"></span><span style="width: 50%;"></span></div><div class="sb-scrim-demo__veil">scrim · 45%</div></div><span class="sb-cap">对话框、手机抽屉下面的遮罩</span></div>
       </div>
     </div>
+    <div class="sb-panel" style="margin-top: 16px;">
+      <h3 class="sb-panel__title">描边环与竖线</h3>
+      <p class="sb-panel__note">用 box-shadow 画，不占布局、不推动内容；和阴影一样只能用令牌</p>
+      <table class="sb-table">
+        <tr><th>令牌</th><th>值</th><th>用途</th></tr>
+        <tr><td><code>--npa-ring-surface</code></td><td><span class="sb-spec">0 0 0 2px surface</span></td><td>压在图标上的角标、媒体选中勾的白边</td></tr>
+        <tr><td><code>--npa-ring-selected</code></td><td><span class="sb-spec">0 0 0 1px accent</span></td><td>选中的卡片与缩略图（配石墨边线合成 2px）</td></tr>
+        <tr><td><code>--npa-ring-current</code></td><td><span class="sb-spec">0 0 0 3px accent-soft</span></td><td>步骤条的当前步</td></tr>
+        <tr><td><code>--npa-ring-inset</code></td><td><span class="sb-spec">inset 0 0 0 1px border-strong</span></td><td>描边徽标、命令面板当前项的图标框</td></tr>
+        <tr><td><code>--npa-bar-accent / -danger / -warning</code></td><td><span class="sb-spec">inset 2px 0 0 …</span></td><td>竖向标签当前项的左竖线；代码编辑区的错误行、警告行</td></tr>
+        <tr><td><code>--npa-shadow-knob</code></td><td><span class="sb-spec">0 1px 2px / .2</span></td><td>开关的圆钮</td></tr>
+        <tr><td><code>--npa-shadow-seg</code></td><td><span class="sb-spec">0 1px 2px / .10 + 1px 环 / .06</span></td><td>分段按钮的选中项</td></tr>
+      </table>
+    </div>
   </section>
 
   <section class="sb-panel">
