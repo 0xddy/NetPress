@@ -12,7 +12,7 @@
 
 <p class="eyebrow">三、实施 · 34</p>
 <h1>后台界面设计：需求与注意事项</h1>
-<p class="lead">给做后台界面设计方案的人（或另一个对话）看的一份交底：后端已经做到哪里、界面必须遵守哪些既定决策、要设计哪些页面、每个页面背后的数据与操作是什么、哪些还缺后端支持。全部按 2026-10-23 的实际实现写（阶段 1–5 已完成，见 <a href="32-progress.html">32</a>），不是愿景。设计方案定稿后才开始阶段 6「管理后台」的实现。</p>
+<p class="lead">给做后台界面设计方案的人（或另一个对话）看的一份交底：后端已经做到哪里、界面必须遵守哪些既定决策、要设计哪些页面、每个页面背后的数据与操作是什么、哪些还缺后端支持。全部按 2026-10-23 的实际实现写（阶段 1–5 已完成，见 <a href="32-progress.html">32</a>），不是愿景。设计方案定稿后才开始阶段 6「管理后台」的实现。UI 方案与配色定稿后，逐页的字段、控件、接口与状态在 <a href="35-admin-pages-spec.html">35 · 后台页面规范</a>，配套低保真原型在 Design 画布「<a href="https://claude.ai/artifact/9Y1szkQPXZCoKTBDgyoJY5">NetPress 后台低保真原型</a>」。</p>
 
 <h2>一、范围与定位</h2>
 <ul>
@@ -80,7 +80,7 @@
 <ul>
   <li><strong>主题列表</strong>：<code>GET /admin/themes</code>（id、名称、版本、描述、父主题、是否当前、是否带程序集）。<span class="tag change">缺</span> 截图：主题目录约定有 <code>screenshot.webp</code>，但 API 没给 URL。</li>
   <li><strong>预览与切换</strong>：<code>POST /admin/themes/{id}/preview</code> 签发 1 小时的签名 cookie，此后<strong>该管理员自己</strong>的前台请求用候选主题渲染（新标签打开前台即预览），<code>DELETE /admin/themes/preview</code> 结束；<code>POST /{id}/activate</code> 切换（带程序集的主题会重建 Shell，几百毫秒到数秒，要有进行中与结果反馈；菜单位置自动沿用）。</li>
-  <li><strong>主题设置</strong>（按主题存，换主题再换回来不丢）：<code>GET /{id}/options</code> 给出清单里声明的选项（类型 boolean / text / number / select，设计文档还列了 color / media / menu / content 等类型，<strong>当前实现只有前四种</strong>）、已存值与叠加默认后的有效值，<code>PUT</code> 按声明校验（422）；<code>GET /{id}/variations</code> 风格变体（含父主题的，标出当前）；<code>GET / PUT / DELETE /{id}/settings</code> 整套设置（变体 + 选项值 + 用户全局样式）。这是一个「自动生成表单」的典型页面：控件由类型决定。</li>
+  <li><strong>主题设置</strong>（按主题存，换主题再换回来不丢）：<code>GET /{id}/options</code> 给出清单里声明的选项（十种类型：boolean / text / number / select / color / media / menu / content / html / list，list 是按子声明重复的组）、已存值与叠加默认后的有效值，<code>PUT</code> 按声明校验（422）；<code>GET /{id}/variations</code> 风格变体（含父主题的，标出当前）；<code>GET / PUT / DELETE /{id}/settings</code> 整套设置（变体 + 选项值 + 用户全局样式）。这是一个「自动生成表单」的典型页面：控件由类型决定。</li>
   <li><strong>模板覆盖</strong>：<code>GET /{id}/templates</code> 列出被在线改过的模板，<code>GET / PUT / DELETE /{id}/templates/{path}</code>；保存前校验 Liquid，错误 422、警告随响应返回；改动立即生效；删除 = 还原到主题文件。需要一个带语法高亮的代码编辑区、错误定位、与「原始文件」的对照 / 还原。</li>
   <li><strong>区域</strong>：<code>GET / PUT / DELETE /{id}/regions/{region}</code>——区域里放的是<strong>区块树</strong>，完整编辑要等阶段 7 的区块编辑器；阶段 6 可以只做「查看与清空」或极简编辑。</li>
 </ul>
