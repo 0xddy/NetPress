@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Admin.Components;
 using NetPress.Admin.Services;
+using NetPress.Contents.Fields;
 using NetPress.Data;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
@@ -37,6 +38,7 @@ public static class ServiceCollectionExtensions
         configure?.Invoke(options);
         services.AddSingleton(options);
         services.AddSingleton<IShellRegistryContributor, CoreMenuContributor>();
+        services.AddSingleton<IShellRegistryContributor, CoreFieldEditorContributor>();
         services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, context) =>
         {
             var settings = host.GetRequiredService<AdminOptions>();
@@ -70,8 +72,10 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AdminCommandService>();
             shell.AddScoped<DashboardService>();
             shell.AddScoped<ContentListService>();
+            shell.AddScoped<ContentEditService>();
             shell.AddScoped<CommentListService>();
             shell.AddScoped<TermListService>();
+            shell.AddScoped<MediaListService>();
         }));
         services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();
         services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
@@ -79,6 +83,29 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>核心菜单：分组、仪表盘、媒体、外观、插件、用户、设置、工具（内容类型的项由 <see cref="AdminMenuService"/> 按注册表生成；评论、菜单由各自的模块登记）。注册表本身由内核提供，这里只填核心项。</summary>
+    /// <summary>核心字段类型的编辑器：字段类型 → 组件 + 读表单，登记一次，内容字段 / 术语字段 / 设置页共用；插件在 Configure 里可覆盖。</summary>
+    private sealed class CoreFieldEditorContributor : IShellRegistryContributor
+    {
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
+            var editors = registries.Get<IAdminFieldEditorRegistry>();
+            editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Text, AdminFieldValue.Text);
+            editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Email, AdminFieldValue.Text);
+            editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Url, AdminFieldValue.Text);
+            editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Color, AdminFieldValue.Text);
+            editors.Add<Components.Fields.TextareaFieldEditor>(FieldTypes.Textarea, AdminFieldValue.Text);
+            editors.Add<Components.Fields.TextareaFieldEditor>(FieldTypes.RichText, AdminFieldValue.Text);
+            editors.Add<Components.Fields.NumberFieldEditor>(FieldTypes.Integer, AdminFieldValue.WholeNumber);
+            editors.Add<Components.Fields.NumberFieldEditor>(FieldTypes.Decimal, AdminFieldValue.Number);
+            editors.Add<Components.Fields.FlagFieldEditor>(FieldTypes.Boolean, AdminFieldReaders.Flag);
+            editors.Add<Components.Fields.DateTimeFieldEditor>(FieldTypes.DateTime, AdminFieldReaders.DateTime);
+            editors.Add<Components.Fields.DateTimeFieldEditor>(FieldTypes.Date, AdminFieldReaders.Date);
+            editors.Add<Components.Fields.ChoiceFieldEditor>(FieldTypes.Select, AdminFieldReaders.Choice);
+            editors.Add<Components.Fields.MediaFieldEditor>(FieldTypes.Media, AdminFieldReaders.MediaId);
+            editors.Add<Components.Fields.LinkFieldEditor>(FieldTypes.Relation, AdminFieldReaders.Link);
+        }
+    }
+
     private sealed class CoreMenuContributor : IShellRegistryContributor
     {
         public void AddRegistries(RegistrySet registries, ShellBuildContext context)
@@ -138,9 +165,11 @@ public static class ServiceCollectionExtensions
             }
 
             Endpoints.AdminActionEndpoints.Map(endpoints);
+            Endpoints.ContentEditEndpoints.Map(endpoints);
             Endpoints.CommentActionEndpoints.Map(endpoints);
             Endpoints.UserActionEndpoints.Map(endpoints);
             Endpoints.TermActionEndpoints.Map(endpoints);
+            Endpoints.MediaActionEndpoints.Map(endpoints);
             var components = endpoints.MapRazorComponents<AdminApp>().AddInteractiveServerRenderMode();
             if (catalog.Assemblies.Count > 0)
             {

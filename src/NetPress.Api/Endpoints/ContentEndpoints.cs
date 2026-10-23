@@ -25,7 +25,9 @@ public static class ContentEndpoints
         group.MapGet("/{id:long}", GetAsync).WithName("GetContent").WithSummary("读一条内容（带 ETag）");
         group.MapPut("/{id:long}", UpdateAsync).WithName("UpdateContent").WithSummary("修改内容（If-Match 或 version 做并发检查）");
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteContent").WithSummary("删除内容");
+        group.MapPost("/{id:long}/autosave", AutosaveAsync).WithName("AutosaveContent").WithSummary("自动保存（只取 title、excerpt、body / text、fields；每人每篇一条，不改内容本身也不动版本号）");
         group.MapGet("/{id:long}/revisions", RevisionsAsync).WithName("ListRevisions").WithSummary("修订列表（能编辑这条才能看）");
+        group.MapGet("/{id:long}/revisions/{revisionId:long}", RevisionAsync).WithName("GetRevision").WithSummary("读一条修订：带正文与字段，给对比视图用");
         group.MapPost("/{id:long}/revisions/{revisionId:long}/restore", RestoreAsync).WithName("RestoreRevision").WithSummary("恢复到某个修订");
     }
 
@@ -324,6 +326,56 @@ public static class ContentEndpoints
         return Results.Ok(new PageResponse<RevisionResponse>([.. revisions.Select(Mappers.ToResponse)], 1, Math.Max(revisions.Count, 1), revisions.Count));
     }
 
+    private static async Task<IResult> AutosaveAsync(HttpContext http, string type, long id, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    {
+        if (types.Find(type) is not { } definition)
+        {
+            return Problems.NotFound($"内容类型 {type} 没有注册");
+        }
+
+        var existing = await contents.GetAsync(id, cancellationToken);
+        if (existing is null || existing.Type != definition.Name)
+        {
+            return Problems.NotFound($"内容 {id} 不存在");
+        }
+
+        if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, existing, cancellationToken))
+        {
+            return Denied(http, authorizer, ContentOperation.Edit, existing);
+        }
+
+        // 自动保存只覆盖编辑器里正在改的几项，其余沿用当前内容；不走保存路径，所以内容本身与版本号都不变
+        var draft = ApplyAutosave(existing.ToDraft(), body);
+        return Results.Ok(Mappers.ToResponse(await contents.AutosaveAsync(draft, cancellationToken)));
+    }
+
+    private static async Task<IResult> RevisionAsync(HttpContext http, string type, long id, long revisionId, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    {
+        if (types.Find(type) is not { } definition)
+        {
+            return Problems.NotFound($"内容类型 {type} 没有注册");
+        }
+
+        var existing = await contents.GetAsync(id, cancellationToken);
+        if (existing is null || existing.Type != definition.Name)
+        {
+            return Problems.NotFound($"内容 {id} 不存在");
+        }
+
+        if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, existing, cancellationToken))
+        {
+            return Denied(http, authorizer, ContentOperation.Edit, existing);
+        }
+
+        var revision = await contents.GetRevisionAsync(revisionId, cancellationToken);
+        if (revision is null || revision.ContentId != id)
+        {
+            return Problems.NotFound($"内容 {id} 没有编号 {revisionId} 的修订");
+        }
+
+        return Results.Ok(Mappers.ToResponse(revision));
+    }
+
     private static async Task<IResult> RestoreAsync(HttpContext http, string type, long id, long revisionId, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
@@ -376,6 +428,19 @@ public static class ContentEndpoints
         PublishedAt = body.PublishedAt ?? draft.PublishedAt,
         Version = body.Version ?? draft.Version,
     };
+
+    /// <summary>请求体 → 自动保存的草稿：只取编辑器会改的标题、摘要、正文与字段，其余（状态、slug、作者……）沿用当前内容。</summary>
+    private static ContentDraft ApplyAutosave(ContentDraft draft, ContentWriteRequest body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return draft with
+        {
+            Title = body.Title ?? draft.Title,
+            Excerpt = body.Excerpt ?? draft.Excerpt,
+            Body = body.Body ?? (body.Text is { } text ? BlockTree.FromText(text) : draft.Body),
+            Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
+        };
+    }
 
     private static bool NeedsPublish(string status) => status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private;
 

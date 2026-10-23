@@ -1,0 +1,332 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Modules.Posts;
+using NetPress.Samples.Events;
+using NetPress.Users;
+
+namespace NetPress.Admin.Tests;
+
+/// <summary>内容编辑页（35 P05 / P06 / P06b）：静态表单由 Blazor 表单处理接 POST；保存 / 发布 / 定时 / 提交审核、字段与分类法、冲突与覆盖、自动保存与恢复修订、能力。</summary>
+public sealed partial class ContentEditTests
+{
+    private const string NewPath = "/admin/content/post/new";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 管理员打开新建页与编辑页()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var id = await SeedPostAsync(site, "秋日登山装备清单", ContentStatus.Published, site.Author);
+
+        var fresh = await site.GetAsync(NewPath, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, fresh.StatusCode);
+        Assert.Contains("name=\"title\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"_handler\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"published\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"terms.category.present\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("装备", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"terms.tag.names\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"featuredMediaId\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-blocks=\"#np-edit-body\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains(">发布<", fresh.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"id\"", fresh.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-autosave=", fresh.Body, StringComparison.Ordinal);
+
+        var edit = await site.GetAsync($"/admin/content/post/{id}", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, edit.StatusCode);
+        Assert.Contains("value=\"秋日登山装备清单\"", edit.Body, StringComparison.Ordinal);
+        Assert.Contains($"name=\"id\" value=\"{id}\"", edit.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"version\"", edit.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-autosave=\"/admin/_actions/content-autosave\"", edit.Body, StringComparison.Ordinal);
+        Assert.Contains(">更新<", edit.Body, StringComparison.Ordinal);
+        Assert.Contains("永久链接", edit.Body, StringComparison.Ordinal);
+        Assert.Contains("checked", Regex.Match(edit.Body, "<input[^>]*value=\"[0-9]+\"[^>]*name=\"terms.category\"[^>]*>|<input[^>]*name=\"terms.category\"[^>]*>").Value, StringComparison.Ordinal);
+
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/post/987654", site.Admin, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/nope/new", site.Admin, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task 投稿者新建只能提交审核()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var page = await site.GetAsync(NewPath, site.Contributor, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.DoesNotContain("<option value=\"published\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains(">提交审核<", page.Body, StringComparison.Ordinal);
+
+        var (fields, headers) = await FormAsync(site, NewPath, site.Contributor, ("action", "publish"), ("title", "投稿者的新稿"), ("mode", "text"), ("text", "第一段"));
+        var posted = await site.FormAsync(NewPath, fields, site.Contributor, headers, Ct);
+        Redirected(posted);
+        var location = PathOf(posted.Headers.Location);
+        Assert.StartsWith("/admin/content/post/", location, StringComparison.Ordinal);
+        var saved = await GetAsync(site, long.Parse(location[(location.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture));
+        Assert.Equal(ContentStatus.Pending, saved.Status);
+        Assert.Equal(site.Contributor.GetUserId(), saved.AuthorId);
+        Assert.Equal("已提交审核。", Flash(posted).Text);
+    }
+
+    [Fact]
+    public async Task 保存草稿发布与定时()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var (create, headers) = await FormAsync(site, NewPath, site.Admin, ("action", "save"), ("title", "川西小环线"), ("mode", "text"), ("text", "第一段\n第二段"), ("excerpt", "摘要"), ("terms.tag.names", "摄影，秦岭"));
+        var created = await site.FormAsync(NewPath, create, site.Admin, headers, Ct);
+        Redirected(created);
+        Assert.Equal("已保存。", Flash(created).Text);
+        var id = long.Parse(PathOf(created.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture);
+        var draft = await GetAsync(site, id);
+        Assert.Equal(ContentStatus.Draft, draft.Status);
+        Assert.Equal(2, draft.Body.Blocks.Count);
+        Assert.Equal("摘要", draft.Excerpt);
+        Assert.NotEmpty(draft.Slug);
+        Assert.Equal(2, draft.Terms[PostsPlugin.TagTaxonomy].Count);
+
+        var path = $"/admin/content/post/{id}";
+        var editPage = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains("摄影，秦岭", editPage.Body, StringComparison.Ordinal);
+
+        var (publish, headers2) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "川西小环线"), ("mode", "blocks"), ("body", draft.Body.ToJson()), ("when", "now"));
+        var published = await site.FormAsync(path, publish, site.Admin, headers2, Ct);
+        Redirected(published);
+        Assert.Equal("已发布。", Flash(published).Text);
+        var live = await GetAsync(site, id);
+        Assert.Equal(ContentStatus.Published, live.Status);
+        Assert.NotNull(live.PublishedAt);
+        Assert.Equal(2, live.Body.Blocks.Count);
+
+        var (schedule, headers3) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "川西小环线"), ("mode", "blocks"), ("body", live.Body.ToJson()), ("when", "later"), ("publishedAt", "2030-01-01T08:00"));
+        var scheduled = await site.FormAsync(path, schedule, site.Admin, headers3, Ct);
+        Redirected(scheduled);
+        Assert.Equal("已定时发布。", Flash(scheduled).Text);
+        var later = await GetAsync(site, id);
+        Assert.Equal(ContentStatus.Scheduled, later.Status);
+        Assert.Equal(2030, later.PublishedAt!.Value.Year);
+        var again = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains("value=\"2030-01-01T08:00\"", again.Body, StringComparison.Ordinal);
+        Assert.Matches("name=\"when\" value=\"later\"[^>]*checked", again.Body);
+    }
+
+    [Fact]
+    public async Task 字段经编辑器注册表读写并逐字段报错()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct);
+        const string path = "/admin/content/event/new";
+        var page = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("name=\"field.starts_at\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("type=\"datetime-local\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"field.capacity\"", page.Body, StringComparison.Ordinal);
+
+        var (bad, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "秋季徒步"), ("mode", "text"), ("text", "集合地点见群公告"), ("field.starts_at", "2027-05-01T09:30"), ("field.capacity", "abc"));
+        var rejected = await site.FormAsync(path, bad, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
+        Assert.Contains("「名额」要填整数。", rejected.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"秋季徒步\"", rejected.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"2027-05-01T09:30\"", rejected.Body, StringComparison.Ordinal);
+
+        var (good, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "秋季徒步"), ("mode", "text"), ("text", "集合地点见群公告"), ("field.starts_at", "2027-05-01T09:30"), ("field.capacity", "30"));
+        var saved = await site.FormAsync(path, good, site.Admin, headers2, Ct);
+        Redirected(saved);
+        var content = await GetAsync(site, long.Parse(PathOf(saved.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
+        Assert.Equal(30, content.Fields["capacity"].GetInt64());
+        Assert.StartsWith("2027-05-01T09:30", content.Fields["starts_at"].GetString(), StringComparison.Ordinal);
+
+        var reopened = await site.GetAsync($"/admin/content/event/{content.Id}", site.Admin, Ct);
+        Assert.Contains("value=\"2027-05-01T09:30\"", reopened.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"30\"", reopened.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 版本冲突弹对话框覆盖后保存()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var id = await SeedPostAsync(site, "原标题", ContentStatus.Draft, site.Admin);
+        var path = $"/admin/content/post/{id}";
+        var (mine, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
+
+        // 别人先改了一版
+        await using (var scope = site.Site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var current = (await contents.GetAsync(id, Ct))!;
+            var result = await contents.SaveAsync(current.ToDraft() with { Title = "别人的标题", Version = current.Version }, Ct);
+            Assert.False(result.Vetoed, string.Join("；", result.Messages));
+        }
+
+        var conflicted = await site.FormAsync(path, mine, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, conflicted.StatusCode);
+        Assert.Contains("被改过", conflicted.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"force\" value=\"1\"", conflicted.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"我的标题\"", conflicted.Body, StringComparison.Ordinal);
+        Assert.Equal("别人的标题", (await GetAsync(site, id)).Title);
+
+        var (force, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("force", "1"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
+        var overwritten = await site.FormAsync(path, force, site.Admin, headers2, Ct);
+        Redirected(overwritten);
+        Assert.Equal("我的标题", (await GetAsync(site, id)).Title);
+    }
+
+    [Fact]
+    public async Task 自动保存与恢复修订()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var id = await SeedPostAsync(site, "第一版", ContentStatus.Draft, site.Admin);
+        var path = $"/admin/content/post/{id}";
+
+        var (autosave, headers) = await FormAsync(site, path, site.Admin, ("type", "post"), ("id", id.ToString(CultureInfo.InvariantCulture)), ("title", "自动保存的标题"), ("mode", "text"), ("text", "自动保存的正文"));
+        var response = await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, autosave, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        using (var json = JsonDocument.Parse(response.Body))
+        {
+            Assert.Matches("^[0-9]{2}:[0-9]{2}$", json.RootElement.GetProperty("savedAt").GetString());
+            Assert.True(json.RootElement.GetProperty("revisionId").GetInt64() > 0);
+        }
+
+        Assert.Equal("第一版", (await GetAsync(site, id)).Title);
+        var page = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains("自动保存 ·", page.Body, StringComparison.Ordinal);
+
+        // 正式保存第二版，第一版成为修订；恢复回第一版
+        var (second, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "第二版"), ("mode", "text"), ("text", "第二版正文"));
+        Redirected(await site.FormAsync(path, second, site.Admin, headers2, Ct));
+        Assert.Equal("第二版", (await GetAsync(site, id)).Title);
+
+        long revisionId;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var revisions = await scope.ServiceProvider.GetRequiredService<IContentStore>().RevisionsAsync(id, includeAutosaves: false, Ct);
+            revisionId = revisions.First(r => r.Title == "第一版").Id;
+        }
+
+        var (restore, headers3) = await FormAsync(site, path, site.Admin, ("action", $"restore:{revisionId}"));
+        var restored = await site.FormAsync(path, restore, site.Admin, headers3, Ct);
+        Redirected(restored);
+        Assert.Equal("已恢复到那个版本。", Flash(restored).Text);
+        Assert.Equal("第一版", (await GetAsync(site, id)).Title);
+
+        // 作者不能自动保存别人的内容
+        var (forbidden, headers4) = await FormAsync(site, NewPath, site.Author, ("type", "post"), ("id", id.ToString(CultureInfo.InvariantCulture)), ("title", "偷改"));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, forbidden, site.Author, headers4, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task 没有能力的人打不开也改不了()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var id = await SeedPostAsync(site, "编辑的稿", ContentStatus.Draft, site.Editor);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(NewPath, site.Subscriber, Ct)).StatusCode);
+        var others = await site.GetAsync($"/admin/content/post/{id}", site.Author, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, others.StatusCode);
+        Assert.Contains("没有权限", others.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(NewPath, null, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task 移到回收站后回列表再打开是只读()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var id = await SeedPostAsync(site, "要删的", ContentStatus.Draft, site.Admin);
+        var path = $"/admin/content/post/{id}";
+        var (trash, headers) = await FormAsync(site, path, site.Admin, ("action", "trash"), ("title", "要删的"));
+        var trashed = await site.FormAsync(path, trash, site.Admin, headers, Ct);
+        Redirected(trashed);
+        Assert.Equal("/admin/content/post", PathOf(trashed.Headers.Location));
+        Assert.Equal("已移到回收站。", Flash(trashed).Text);
+        Assert.Equal(ContentStatus.Trashed, (await GetAsync(site, id)).Status);
+
+        var page = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains("在回收站中", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"trash\"", page.Body, StringComparison.Ordinal);
+    }
+
+    private static async Task<long> SeedPostAsync(AdminSite site, string title, string status, System.Security.Claims.ClaimsPrincipal author)
+    {
+        await using var scope = site.Site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+        var gear = await terms.FindAsync(PostsPlugin.CategoryTaxonomy, "gear", Ct) ?? (await terms.SaveAsync(new TermDraft(PostsPlugin.CategoryTaxonomy) { Name = "装备", Slug = "gear" }, Ct)).Term!;
+        var result = await contents.SaveAsync(
+            new ContentDraft("post")
+            {
+                Title = title,
+                Status = status,
+                AuthorId = author.GetUserId(),
+                Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal) { [PostsPlugin.CategoryTaxonomy] = [gear.Id] },
+            },
+            Ct);
+        Assert.False(result.Vetoed, string.Join("；", result.Messages));
+        return result.Content!.Id;
+    }
+
+    private static async Task<Content> GetAsync(AdminSite site, long id)
+    {
+        await using var scope = site.Site.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(id, Ct))!;
+    }
+
+    /// <summary>打开页面拿防伪令牌与表单处理器名，拼成要 POST 的字段与请求头。</summary>
+    private static async Task<(List<KeyValuePair<string, string>> Fields, Dictionary<string, string> Headers)> FormAsync(AdminSite site, string path, System.Security.Claims.ClaimsPrincipal user, params (string Name, string Value)[] fields)
+    {
+        var page = await site.GetAsync(path, user, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        var handler = HandlerPattern().Match(page.Body).Groups[1].Value;
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var list = new List<KeyValuePair<string, string>> { new("__RequestVerificationToken", token) };
+        if (handler.Length > 0)
+        {
+            list.Add(new KeyValuePair<string, string>("_handler", handler));
+        }
+
+        if (fields.All(static f => f.Name != "version") && VersionPattern().Match(page.Body) is { Success: true } version)
+        {
+            list.Add(new KeyValuePair<string, string>("version", version.Groups[1].Value));
+        }
+
+        list.AddRange(fields.Select(static f => new KeyValuePair<string, string>(f.Name, f.Value)));
+        return (list, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie });
+    }
+
+    /// <summary>Location 头的路径部分（Blazor 的跳转给绝对地址）。</summary>
+    private static string PathOf(Microsoft.Extensions.Primitives.StringValues location) =>
+        Uri.TryCreate(location.ToString(), UriKind.Absolute, out var uri) ? uri.PathAndQuery : location.ToString();
+
+    /// <summary>断言是 302；不是就把页面上的错误汇总 / 冲突文字带进失败信息。</summary>
+    private static void Redirected(Testing.TestResponse response)
+    {
+        if (response.StatusCode == StatusCodes.Status302Found)
+        {
+            return;
+        }
+
+        var summary = Regex.Match(response.Body, "<ul class=\"np-error-summary__list\">(.*?)</ul>", RegexOptions.Singleline).Groups[1].Value;
+        var conflict = response.Body.Contains("被改过", StringComparison.Ordinal) ? "［冲突对话框］" : "";
+        Assert.Fail($"期望 302，实际 {response.StatusCode}：{conflict}{Regex.Replace(summary, "<[^>]+>", " ").Trim()}");
+    }
+
+    private static (string Tone, string Text) Flash(Testing.TestResponse response)
+    {
+        var cookie = response.Headers.SetCookie.Select(static c => c!).FirstOrDefault(static c => c.StartsWith("np_flash=", StringComparison.Ordinal));
+        Assert.NotNull(cookie);
+        var json = Uri.UnescapeDataString(cookie.Split(';')[0]["np_flash=".Length..]);
+        using var document = JsonDocument.Parse(json);
+        return (document.RootElement.GetProperty("tone").GetString()!, document.RootElement.GetProperty("text").GetString()!);
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
+
+    [GeneratedRegex("name=\"_handler\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex HandlerPattern();
+
+    [GeneratedRegex("name=\"version\" value=\"([0-9]+)\"")]
+    private static partial Regex VersionPattern();
+}

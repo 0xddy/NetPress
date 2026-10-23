@@ -100,7 +100,7 @@ public sealed partial class UsersTests
         var select = ReassignSelectPattern().Match(html);
         Assert.True(select.Success);
         var options = OptionPattern().Matches(select.Value).Select(static m => m.Groups[1].Value).Where(static v => v.Length > 0).ToList();
-        Assert.Equal(3, options.Count);
+        Assert.Equal(4, options.Count);   // 管理员、编辑、订阅者、投稿者
         Assert.DoesNotContain(author.Id.ToString(CultureInfo.InvariantCulture), options);
         var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
         Assert.NotNull(editor);

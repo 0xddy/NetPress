@@ -421,3 +421,104 @@ static NetPress.Admin.AdminListFilter.operator ==(NetPress.Admin.AdminListFilter
 NetPress.Admin.AdminListBuilder.Computed(string! id, string! label, System.Func<NetPress.Admin.AdminCellContext!, System.Threading.Tasks.ValueTask<string?>>! render, NetPress.Admin.AdminAlign align = NetPress.Admin.AdminAlign.Start, bool hidden = false, int order = 100) -> NetPress.Admin.AdminListBuilder!
 
 NetPress.Admin.AdminListBuilder.ComputedWith<TService>(string! id, string! label, System.Func<NetPress.Contents.Content!, TService, System.Threading.Tasks.ValueTask<string?>>! render, NetPress.Admin.AdminAlign align = NetPress.Admin.AdminAlign.Start, bool hidden = false, int order = 100) -> NetPress.Admin.AdminListBuilder!
+
+NetPress.Admin.AdminFieldContext
+NetPress.Admin.AdminFieldContext.<Clone>$() -> NetPress.Admin.AdminFieldContext!
+NetPress.Admin.AdminFieldContext.AdminFieldContext(NetPress.Contents.Fields.FieldDefinition! Field, string! Name, string! Id, System.Text.Json.JsonElement? Value, string? Error, bool Disabled) -> void
+NetPress.Admin.AdminFieldContext.Deconstruct(out NetPress.Contents.Fields.FieldDefinition! Field, out string! Name, out string! Id, out System.Text.Json.JsonElement? Value, out string? Error, out bool Disabled) -> void
+NetPress.Admin.AdminFieldContext.Disabled.get -> bool
+NetPress.Admin.AdminFieldContext.Disabled.init -> void
+NetPress.Admin.AdminFieldContext.Equals(NetPress.Admin.AdminFieldContext? other) -> bool
+NetPress.Admin.AdminFieldContext.Error.get -> string?
+NetPress.Admin.AdminFieldContext.Error.init -> void
+NetPress.Admin.AdminFieldContext.Field.get -> NetPress.Contents.Fields.FieldDefinition!
+NetPress.Admin.AdminFieldContext.Field.init -> void
+NetPress.Admin.AdminFieldContext.Id.get -> string!
+NetPress.Admin.AdminFieldContext.Id.init -> void
+NetPress.Admin.AdminFieldContext.IsTrue.get -> bool
+NetPress.Admin.AdminFieldContext.Name.get -> string!
+NetPress.Admin.AdminFieldContext.Name.init -> void
+NetPress.Admin.AdminFieldContext.Text.get -> string?
+NetPress.Admin.AdminFieldContext.Texts.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminFieldContext.Value.get -> System.Text.Json.JsonElement?
+NetPress.Admin.AdminFieldContext.Value.init -> void
+NetPress.Admin.AdminFieldEditor
+NetPress.Admin.AdminFieldEditor.<Clone>$() -> NetPress.Admin.AdminFieldEditor!
+NetPress.Admin.AdminFieldEditor.AdminFieldEditor() -> void
+NetPress.Admin.AdminFieldEditor.Component.get -> System.Type!
+NetPress.Admin.AdminFieldEditor.Component.init -> void
+NetPress.Admin.AdminFieldEditor.Equals(NetPress.Admin.AdminFieldEditor? other) -> bool
+NetPress.Admin.AdminFieldEditor.FieldType.get -> string!
+NetPress.Admin.AdminFieldEditor.FieldType.init -> void
+NetPress.Admin.AdminFieldEditor.PluginId.get -> string!
+NetPress.Admin.AdminFieldEditor.PluginId.init -> void
+NetPress.Admin.AdminFieldEditor.Read.get -> System.Func<NetPress.Admin.AdminFieldPost!, NetPress.Admin.AdminFieldValue>!
+NetPress.Admin.AdminFieldEditor.Read.init -> void
+NetPress.Admin.AdminFieldEditorRegistryExtensions
+NetPress.Admin.AdminFieldPost
+NetPress.Admin.AdminFieldPost.<Clone>$() -> NetPress.Admin.AdminFieldPost!
+NetPress.Admin.AdminFieldPost.AdminFieldPost(NetPress.Contents.Fields.FieldDefinition! Field, string! Name, Microsoft.AspNetCore.Http.IFormCollection! Form, System.IServiceProvider! Services) -> void
+NetPress.Admin.AdminFieldPost.Checked() -> bool
+NetPress.Admin.AdminFieldPost.Deconstruct(out NetPress.Contents.Fields.FieldDefinition! Field, out string! Name, out Microsoft.AspNetCore.Http.IFormCollection! Form, out System.IServiceProvider! Services) -> void
+NetPress.Admin.AdminFieldPost.Equals(NetPress.Admin.AdminFieldPost? other) -> bool
+NetPress.Admin.AdminFieldPost.Field.get -> NetPress.Contents.Fields.FieldDefinition!
+NetPress.Admin.AdminFieldPost.Field.init -> void
+NetPress.Admin.AdminFieldPost.Form.get -> Microsoft.AspNetCore.Http.IFormCollection!
+NetPress.Admin.AdminFieldPost.Form.init -> void
+NetPress.Admin.AdminFieldPost.Name.get -> string!
+NetPress.Admin.AdminFieldPost.Name.init -> void
+NetPress.Admin.AdminFieldPost.Present.get -> bool
+NetPress.Admin.AdminFieldPost.Services.get -> System.IServiceProvider!
+NetPress.Admin.AdminFieldPost.Services.init -> void
+NetPress.Admin.AdminFieldPost.Text() -> string?
+NetPress.Admin.AdminFieldPost.Values() -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminFieldValue
+NetPress.Admin.AdminFieldValue.AdminFieldValue() -> void
+NetPress.Admin.AdminFieldValue.AdminFieldValue(System.Text.Json.JsonElement? Value, string? Error) -> void
+NetPress.Admin.AdminFieldValue.Deconstruct(out System.Text.Json.JsonElement? Value, out string? Error) -> void
+NetPress.Admin.AdminFieldValue.Equals(NetPress.Admin.AdminFieldValue other) -> bool
+NetPress.Admin.AdminFieldValue.Error.get -> string?
+NetPress.Admin.AdminFieldValue.Error.init -> void
+NetPress.Admin.AdminFieldValue.Value.get -> System.Text.Json.JsonElement?
+NetPress.Admin.AdminFieldValue.Value.init -> void
+NetPress.Admin.IAdminBuilder.FieldEditors.get -> NetPress.Admin.IAdminFieldEditorRegistry!
+NetPress.Admin.IAdminFieldEditorRegistry
+NetPress.Admin.IAdminFieldEditorRegistry.Add(NetPress.Admin.AdminFieldEditor! editor) -> void
+NetPress.Admin.IAdminFieldEditorRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminFieldEditor!>!
+NetPress.Admin.IAdminFieldEditorRegistry.Find(string! fieldType) -> NetPress.Admin.AdminFieldEditor?
+override NetPress.Admin.AdminFieldContext.Equals(object? obj) -> bool
+override NetPress.Admin.AdminFieldContext.GetHashCode() -> int
+override NetPress.Admin.AdminFieldContext.ToString() -> string!
+override NetPress.Admin.AdminFieldEditor.Equals(object? obj) -> bool
+override NetPress.Admin.AdminFieldEditor.GetHashCode() -> int
+override NetPress.Admin.AdminFieldEditor.ToString() -> string!
+override NetPress.Admin.AdminFieldPost.Equals(object? obj) -> bool
+override NetPress.Admin.AdminFieldPost.GetHashCode() -> int
+override NetPress.Admin.AdminFieldPost.ToString() -> string!
+override NetPress.Admin.AdminFieldValue.GetHashCode() -> int
+static NetPress.Admin.AdminFieldContext.operator !=(NetPress.Admin.AdminFieldContext? left, NetPress.Admin.AdminFieldContext? right) -> bool
+static NetPress.Admin.AdminFieldContext.operator ==(NetPress.Admin.AdminFieldContext? left, NetPress.Admin.AdminFieldContext? right) -> bool
+static NetPress.Admin.AdminFieldEditor.operator !=(NetPress.Admin.AdminFieldEditor? left, NetPress.Admin.AdminFieldEditor? right) -> bool
+static NetPress.Admin.AdminFieldEditor.operator ==(NetPress.Admin.AdminFieldEditor? left, NetPress.Admin.AdminFieldEditor? right) -> bool
+static NetPress.Admin.AdminFieldEditorRegistryExtensions.Add<TComponent>(this NetPress.Admin.IAdminFieldEditorRegistry! registry, string! fieldType, System.Func<NetPress.Admin.AdminFieldPost!, NetPress.Admin.AdminFieldValue>! read) -> void
+static NetPress.Admin.AdminFieldPost.operator !=(NetPress.Admin.AdminFieldPost? left, NetPress.Admin.AdminFieldPost? right) -> bool
+static NetPress.Admin.AdminFieldPost.operator ==(NetPress.Admin.AdminFieldPost? left, NetPress.Admin.AdminFieldPost? right) -> bool
+static NetPress.Admin.AdminFieldValue.Invalid(string! error) -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.None.get -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.Of(System.Collections.Generic.IReadOnlyList<string!>! texts) -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.Of(System.Text.Json.JsonElement element) -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.Of(bool flag) -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.Of(decimal number) -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.Of(long number) -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.Of(string! text) -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.Text(NetPress.Admin.AdminFieldPost! post) -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.operator !=(NetPress.Admin.AdminFieldValue left, NetPress.Admin.AdminFieldValue right) -> bool
+static NetPress.Admin.AdminFieldValue.operator ==(NetPress.Admin.AdminFieldValue left, NetPress.Admin.AdminFieldValue right) -> bool
+~override NetPress.Admin.AdminFieldValue.Equals(object obj) -> bool
+~override NetPress.Admin.AdminFieldValue.ToString() -> string
+
+NetPress.Routing.ContentPreview
+const NetPress.Routing.ContentPreview.Prefix = "/_np/preview/" -> string!
+static NetPress.Admin.AdminFieldValue.Number(NetPress.Admin.AdminFieldPost! post) -> NetPress.Admin.AdminFieldValue
+static NetPress.Admin.AdminFieldValue.WholeNumber(NetPress.Admin.AdminFieldPost! post) -> NetPress.Admin.AdminFieldValue
+static NetPress.Routing.ContentPreview.Path(long id, bool autosave = false) -> string!

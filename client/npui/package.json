@@ -9,12 +9,15 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "stylelint \"src/**/*.css\"",
     "lint:built": "node ../../docs/prototype/ui/_src/lint-css.mjs ../../src/NetPress.UI/wwwroot/npui.css",
-    "check": "node scripts/check-css.mjs"
+    "check": "node scripts/check-css.mjs",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "jsdom": "^30.1.3",
     "stylelint": "^16.0.0",
     "typescript": "^5.9.0",
-    "vite": "^7.0.0"
+    "vite": "^7.0.0",
+    "vitest": "^5.0.5"
   }
 }

@@ -1,11 +1,14 @@
 @* 后台的 HTML 文档（Blazor 根组件）。页面默认静态服务端渲染 + 增强导航；需要交互的组件自己标 @rendermode InteractiveServer。 *@
 @inject ISiteInfo Site
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 <!DOCTYPE html>
 <html lang="@(string.IsNullOrEmpty(Site.Current.Locale) ? "zh-CN" : Site.Current.Locale)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
+    @* 后台脚本用登录 cookie 调 REST API 时带的防伪令牌（头名 X-CSRF-Token，见 ApiOptions.CsrfHeaderName） *@
+    <meta name="np-csrf" content="@_csrf" data-header="X-CSRF-Token" />
     <base href="/" />
     <link rel="stylesheet" href="@AdminAssets.Css" />
     <link rel="stylesheet" href="@AdminAssets.PagesCss" />
@@ -18,3 +21,14 @@
     <script type="module" src="@AdminAssets.Js"></script>
 </body>
 </html>
+
+@code {
+    private string _csrf = "";
+
+    /// <summary>当前请求。</summary>
+    [CascadingParameter]
+    public HttpContext? HttpContext { get; set; }
+
+    protected override void OnInitialized() =>
+        _csrf = HttpContext is { } http ? Antiforgery.GetAndStoreTokens(http).RequestToken ?? "" : "";
+}

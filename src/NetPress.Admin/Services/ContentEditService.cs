@@ -1,0 +1,818 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Media;
+using NetPress.Routing;
+using NetPress.Sites;
+using NetPress.UI;
+using NetPress.Users;
+
+namespace NetPress.Admin.Services;
+
+/// <summary>编辑页表单里的值（字符串形态）：从内容生成用来回填，从表单解析用来保存；保存没通过时原样回到页面。</summary>
+public sealed record ContentEditInput
+{
+    /// <summary>标题。</summary>
+    public string Title { get; init; } = "";
+
+    /// <summary>别名；空的由存储按标题生成。</summary>
+    public string? Slug { get; init; }
+
+    /// <summary>正文模式：<c>blocks</c> 区块 / <c>text</c> 纯文本。</summary>
+    public string Mode { get; init; } = "blocks";
+
+    /// <summary>区块树 JSON（区块模式）。</summary>
+    public string BodyJson { get; init; } = "";
+
+    /// <summary>纯文本正文（纯文本模式）。</summary>
+    public string Text { get; init; } = "";
+
+    /// <summary>摘要。</summary>
+    public string? Excerpt { get; init; }
+
+    /// <summary>状态下拉的值。</summary>
+    public string Status { get; init; } = ContentStatus.Draft;
+
+    /// <summary>发布时间：定时（<see langword="true"/>）还是立即。</summary>
+    public bool Later { get; init; }
+
+    /// <summary>定时的发布时间（站点时区的 <c>yyyy-MM-ddTHH:mm</c>）。</summary>
+    public string? PublishedAtLocal { get; init; }
+
+    /// <summary>作者。</summary>
+    public long? AuthorId { get; init; }
+
+    /// <summary>父级。</summary>
+    public long? ParentId { get; init; }
+
+    /// <summary>排序值。</summary>
+    public int SortOrder { get; init; }
+
+    /// <summary>模板。</summary>
+    public string? Template { get; init; }
+
+    /// <summary>分层分类法：分类法 → 勾选的术语 ID。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<long>> TermIds { get; init; } = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+
+    /// <summary>平铺分类法：分类法 → 逗号分隔的术语名。</summary>
+    public IReadOnlyDictionary<string, string> TermNames { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>特色图。</summary>
+    public long? FeaturedMediaId { get; init; }
+
+    /// <summary>字段值（存储形状）。</summary>
+    public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    /// <summary>打开时的版本号（并发检查）。</summary>
+    public int Version { get; init; }
+
+    /// <summary>冲突后选择「覆盖」：不检查版本。</summary>
+    public bool Force { get; init; }
+}
+
+/// <summary>侧栏里一个分类法面板的数据。</summary>
+/// <param name="Taxonomy">分类法。</param>
+/// <param name="CanAssign">能挂术语。</param>
+/// <param name="CanManage">能新建术语。</param>
+/// <param name="Tree">分层：全部术语按父子排好并带深度。</param>
+/// <param name="Selected">分层：勾选的术语 ID。</param>
+/// <param name="Names">平铺：逗号分隔的术语名。</param>
+public sealed record ContentEditTaxonomy(TaxonomyDefinition Taxonomy, bool CanAssign, bool CanManage, IReadOnlyList<(Term Term, int Depth)> Tree, IReadOnlySet<long> Selected, string Names);
+
+/// <summary>侧栏修订列表的一行。</summary>
+/// <param name="Revision">修订。</param>
+/// <param name="KindLabel">种类（修订 / 发布 / 自动保存）。</param>
+/// <param name="AuthorName">作者名。</param>
+public sealed record ContentEditRevision(Revision Revision, string KindLabel, string AuthorName);
+
+/// <summary>保存时发现别人改过（P06b）。</summary>
+/// <param name="Who">改的人。</param>
+/// <param name="When">什么时候。</param>
+/// <param name="Version">现在的版本号。</param>
+public sealed record ContentEditConflict(string Who, DateTimeOffset When, int Version);
+
+/// <summary>内容编辑页（35 P05）的数据。</summary>
+public sealed record ContentEditModel
+{
+    /// <summary>内容类型。</summary>
+    public required ContentTypeDefinition Type { get; init; }
+
+    /// <summary>正在编辑的内容；新建为 <see langword="null"/>。</summary>
+    public Content? Existing { get; init; }
+
+    /// <summary>表单值。</summary>
+    public required ContentEditInput Input { get; init; }
+
+    /// <summary>新建。</summary>
+    public bool IsNew => Existing is null;
+
+    /// <summary>能发布（否则只能提交审核）。</summary>
+    public bool CanPublish { get; init; }
+
+    /// <summary>能移到回收站。</summary>
+    public bool CanDelete { get; init; }
+
+    /// <summary>能换作者（编辑别人的内容）。</summary>
+    public bool CanChangeAuthor { get; init; }
+
+    /// <summary>状态下拉的选项（按能力过滤）。</summary>
+    public IReadOnlyList<NpOption> StatusOptions { get; init; } = [];
+
+    /// <summary>作者下拉的候选。</summary>
+    public IReadOnlyList<NpOption> Authors { get; init; } = [];
+
+    /// <summary>父级下拉的候选。</summary>
+    public IReadOnlyList<NpOption> Parents { get; init; } = [];
+
+    /// <summary>挂接的分类法。</summary>
+    public IReadOnlyList<ContentEditTaxonomy> Taxonomies { get; init; } = [];
+
+    /// <summary>特色图：地址与名字。</summary>
+    public (string? Url, string Name)? Featured { get; init; }
+
+    /// <summary>汇总错误。</summary>
+    public IReadOnlyList<string> Errors { get; init; } = [];
+
+    /// <summary>逐字段错误（字段名 → 一句话）。</summary>
+    public IReadOnlyDictionary<string, string> FieldErrors { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>最近的修订（新的在前）。</summary>
+    public IReadOnlyList<ContentEditRevision> Revisions { get; init; } = [];
+
+    /// <summary>修订总数。</summary>
+    public int RevisionCount { get; init; }
+
+    /// <summary>并发冲突。</summary>
+    public ContentEditConflict? Conflict { get; init; }
+
+    /// <summary>永久链接的前缀（slug 之前的部分）；类型不公开为 <see langword="null"/>。</summary>
+    public string? PermalinkPrefix { get; init; }
+
+    /// <summary>前台地址（已发布）。</summary>
+    public string? ViewUrl { get; init; }
+
+    /// <summary>草稿预览地址（已存在的内容）。</summary>
+    public string? PreviewUrl { get; init; }
+
+    /// <summary>当前作者名。</summary>
+    public string? AuthorName { get; init; }
+
+    /// <summary>语言。</summary>
+    public string Locale { get; init; } = "";
+
+    /// <summary>上次保存。</summary>
+    public DateTimeOffset? SavedAt { get; init; }
+
+    /// <summary>当前状态的标签与色调。</summary>
+    public (string Label, NpTone Tone)? StatusBadge { get; init; }
+
+    /// <summary>在回收站里（只读）。</summary>
+    public bool InTrash { get; init; }
+
+    /// <summary>没有权限时需要的能力；有权限为 <see langword="null"/>。</summary>
+    public IReadOnlyList<string>? Denied { get; init; }
+}
+
+/// <summary>保存的结果。</summary>
+public abstract record ContentEditOutcome
+{
+    /// <summary>保存成功。</summary>
+    /// <param name="Content">保存后的内容。</param>
+    /// <param name="Message">闪存文字。</param>
+    public sealed record Saved(Content Content, string Message) : ContentEditOutcome;
+
+    /// <summary>没通过：回到页面列出原因。</summary>
+    /// <param name="Errors">汇总错误。</param>
+    /// <param name="FieldErrors">逐字段错误。</param>
+    public sealed record Invalid(IReadOnlyList<string> Errors, IReadOnlyDictionary<string, string> FieldErrors) : ContentEditOutcome;
+
+    /// <summary>别人改过：回到页面弹冲突对话框。</summary>
+    /// <param name="Conflict">冲突。</param>
+    public sealed record Conflicted(ContentEditConflict Conflict) : ContentEditOutcome;
+
+    /// <summary>没有权限。</summary>
+    /// <param name="Required">需要的能力。</param>
+    public sealed record Denied(IReadOnlyList<string> Required) : ContentEditOutcome;
+}
+
+/// <summary>
+/// 组装内容编辑页（35 P05 / P06）：读内容或表单得到 <see cref="ContentEditInput"/>，补齐侧栏数据；保存时把表单变成 <see cref="ContentDraft"/>
+/// （正文按模式解析、字段经编辑器注册表、平铺分类法的术语名解析或新建），逐项做对象级授权，冲突与否决都带着用户填的值回到页面。请求作用域。
+/// </summary>
+public sealed class ContentEditService(
+    IContentStore contents,
+    IContentAuthorizer authorizer,
+    ICapabilityChecker capabilities,
+    IContentStatusRegistry statuses,
+    ITaxonomyRegistry taxonomies,
+    ITermStore terms,
+    IUserDirectory users,
+    IMediaLibrary media,
+    IPermalinkRouter permalinks,
+    IAdminFieldEditorRegistry editors,
+    ISlugGenerator slugs,
+    ISiteInfo site,
+    AdminClock clock,
+    IServiceProvider services)
+{
+    /// <summary>表单里的动作。</summary>
+    public static class Actions
+    {
+        /// <summary>按状态下拉保存。</summary>
+        public const string Save = "save";
+
+        /// <summary>发布（或定时）。</summary>
+        public const string Publish = "publish";
+
+        /// <summary>提交审核。</summary>
+        public const string Submit = "submit";
+
+        /// <summary>移到回收站。</summary>
+        public const string Trash = "trash";
+
+        /// <summary>自动保存（脚本用 fetch 提交）。</summary>
+        public const string Autosave = "autosave";
+
+        /// <summary>恢复到某个修订：<c>restore:{revisionId}</c>。</summary>
+        public const string Restore = "restore";
+    }
+
+    private const int RecentRevisions = 5;
+
+    /// <summary>打开编辑页：读内容（或准备新建），做授权，组装页面数据。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <param name="id">内容 ID；新建为 <see langword="null"/>。</param>
+    /// <param name="user">当前用户。</param>
+    /// <param name="allRevisions">侧栏列出全部修订（否则最近 5 条）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>页面数据；内容不存在或类型不符为 <see langword="null"/>。</returns>
+    public async Task<ContentEditModel?> LoadAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions = false, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(user);
+        Content? existing = null;
+        if (id is { } contentId)
+        {
+            existing = await contents.GetAsync(contentId, cancellationToken);
+            if (existing is null || existing.Type != type.Name)
+            {
+                return null;
+            }
+        }
+
+        var denied = await DeniedAsync(type, existing, ContentOperation.Edit, user, cancellationToken);
+        var input = existing is null ? NewInput(user) : await FromContentAsync(existing, cancellationToken);
+        return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions);
+    }
+
+    /// <summary>保存失败后：用用户填的值重新组装页面。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <param name="existing">正在编辑的内容。</param>
+    /// <param name="input">表单值。</param>
+    /// <param name="user">当前用户。</param>
+    /// <param name="outcome">保存的结果。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>页面数据。</returns>
+    public Task<ContentEditModel> RebuildAsync(ContentTypeDefinition type, Content? existing, ContentEditInput input, ClaimsPrincipal user, ContentEditOutcome outcome, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return outcome switch
+        {
+            ContentEditOutcome.Invalid invalid => BuildAsync(type, existing, input, user, invalid.Errors, invalid.FieldErrors, null, null, cancellationToken),
+            ContentEditOutcome.Conflicted conflicted => BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), conflicted.Conflict, null, cancellationToken),
+            ContentEditOutcome.Denied denied => BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied.Required, cancellationToken),
+            _ => BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, null, cancellationToken),
+        };
+    }
+
+    /// <summary>解析表单。</summary>
+    /// <param name="form">提交的表单。</param>
+    /// <param name="type">内容类型。</param>
+    /// <param name="existing">正在编辑的内容（字段没渲染时保留原值）。</param>
+    /// <returns>表单值与逐字段错误。</returns>
+    public (ContentEditInput Input, IReadOnlyDictionary<string, string> FieldErrors) Parse(IFormCollection form, ContentTypeDefinition type, Content? existing)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        ArgumentNullException.ThrowIfNull(type);
+        var termIds = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        var termNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var taxonomy in TaxonomiesOf(type))
+        {
+            if (taxonomy.Hierarchical)
+            {
+                if (form.ContainsKey("terms." + taxonomy.Name + ".present"))
+                {
+                    termIds[taxonomy.Name] = [.. form["terms." + taxonomy.Name].Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0).Where(static id => id > 0)];
+                }
+            }
+            else if (form.TryGetValue("terms." + taxonomy.Name + ".names", out var names))
+            {
+                termNames[taxonomy.Name] = names.ToString();
+            }
+        }
+
+        var fields = AdminFieldForm.Read(type.Fields, form, services, editors, existing?.Fields);
+        var input = new ContentEditInput
+        {
+            Title = Text(form, "title") ?? "",
+            Slug = Text(form, "slug"),
+            Mode = Text(form, "mode") == "text" ? "text" : "blocks",
+            BodyJson = form["body"].ToString(),
+            Text = form["text"].ToString(),
+            Excerpt = Text(form, "excerpt"),
+            Status = Text(form, "status") ?? ContentStatus.Draft,
+            Later = Text(form, "when") == "later",
+            PublishedAtLocal = Text(form, "publishedAt"),
+            AuthorId = Long(form, "authorId"),
+            ParentId = Long(form, "parentId"),
+            SortOrder = int.TryParse(Text(form, "sortOrder"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var sort) ? sort : 0,
+            Template = Text(form, "template"),
+            TermIds = termIds,
+            TermNames = termNames,
+            FeaturedMediaId = Long(form, "featuredMediaId"),
+            Fields = fields.Values,
+            Version = int.TryParse(Text(form, "version"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var version) ? version : 0,
+            Force = Text(form, "force") == "1",
+        };
+        return (input, fields.Errors);
+    }
+
+    /// <summary>保存：按动作定状态，做对象级授权，表单变草稿，交给存储。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <param name="existing">正在编辑的内容；新建为 <see langword="null"/>。</param>
+    /// <param name="input">表单值。</param>
+    /// <param name="fieldErrors">解析表单时的逐字段错误。</param>
+    /// <param name="action">动作（<see cref="Actions"/>）。</param>
+    /// <param name="user">当前用户。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    public async Task<ContentEditOutcome> SaveAsync(ContentTypeDefinition type, Content? existing, ContentEditInput input, IReadOnlyDictionary<string, string> fieldErrors, string action, ClaimsPrincipal user, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(fieldErrors);
+        ArgumentNullException.ThrowIfNull(user);
+        var canPublish = await capabilities.HasAsync(user, Capabilities.Content(type.CapabilityType ?? type.Name, Capabilities.Publish), cancellationToken);
+        var errors = new List<string>();
+
+        // 1. 动作 → 状态
+        var status = action switch
+        {
+            Actions.Publish when canPublish => ContentStatus.Published,
+            Actions.Publish or Actions.Submit => ContentStatus.Pending,
+            Actions.Trash => ContentStatus.Trashed,
+            _ => input.Status,
+        };
+        if (action == Actions.Trash && existing is null)
+        {
+            errors.Add("还没保存，没有可以移到回收站的内容。");
+        }
+
+        if (!statuses.All.Any(s => s.Name == status))
+        {
+            errors.Add("状态不对。");
+            status = ContentStatus.Draft;
+        }
+
+        if (NeedsPublish(status) && !canPublish)
+        {
+            errors.Add("你没有发布的权限，只能保存草稿或提交审核。");
+        }
+
+        // 2. 发布时间：定时 = 将来的时间，状态变成 scheduled
+        DateTimeOffset? publishedAt = null;
+        if (input.Later)
+        {
+            if (input.PublishedAtLocal is { Length: > 0 } local && DateTime.TryParseExact(local, ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            {
+                publishedAt = new DateTimeOffset(parsed, clock.Zone.GetUtcOffset(parsed));
+                if (status == ContentStatus.Published && publishedAt > clock.Now)
+                {
+                    status = ContentStatus.Scheduled;
+                }
+            }
+            else
+            {
+                errors.Add("定时发布要填发布时间。");
+            }
+        }
+
+        // 3. 对象级授权
+        var operation = status == ContentStatus.Trashed ? ContentOperation.Delete : NeedsPublish(status) && existing?.Status != status ? ContentOperation.Publish : ContentOperation.Edit;
+        if (await DeniedAsync(type, existing, operation, user, cancellationToken) is { } denied)
+        {
+            return new ContentEditOutcome.Denied(denied);
+        }
+
+        // 4. 正文、术语、字段
+        var body = ParseBody(input, existing, errors);
+        var termsResult = await ResolveTermsAsync(type, existing, input, user, errors, cancellationToken);
+        var allFieldErrors = new Dictionary<string, string>(fieldErrors, StringComparer.Ordinal);
+        if (errors.Count > 0 || allFieldErrors.Count > 0)
+        {
+            return new ContentEditOutcome.Invalid(errors, allFieldErrors);
+        }
+
+        var canChangeAuthor = await capabilities.HasAsync(user, Capabilities.Content(type.CapabilityType ?? type.Name, Capabilities.EditOthers), cancellationToken);
+        var draft = (existing?.ToDraft() ?? new ContentDraft(type.Name) { AuthorId = user.GetUserId(), Locale = site.Current.Locale }) with
+        {
+            Title = input.Title,
+            Slug = string.IsNullOrWhiteSpace(input.Slug) ? (existing?.Slug is { Length: > 0 } ? existing.Slug : null) : input.Slug.Trim(),
+            Status = status,
+            Excerpt = input.Excerpt,
+            Body = body,
+            Fields = input.Fields,
+            Terms = termsResult,
+            FeaturedMediaId = type.Supports.HasFlag(ContentFeature.FeaturedImage) ? input.FeaturedMediaId : existing?.FeaturedMediaId,
+            AuthorId = canChangeAuthor && input.AuthorId is { } author ? author : existing?.AuthorId ?? user.GetUserId(),
+            ParentId = type.Supports.HasFlag(ContentFeature.Hierarchy) ? input.ParentId : existing?.ParentId,
+            SortOrder = type.Supports.HasFlag(ContentFeature.Ordering) ? input.SortOrder : existing?.SortOrder ?? 0,
+            Template = type.IsPublic ? input.Template : existing?.Template,
+            PublishedAt = publishedAt ?? (input.Later ? existing?.PublishedAt : null),
+            Version = existing is null ? 0 : input.Force ? existing.Version : input.Version,
+            AllowUnfilteredHtml = await capabilities.HasAsync(user, Capabilities.HtmlUnfiltered, cancellationToken),
+        };
+
+        try
+        {
+            var result = await contents.SaveAsync(draft, cancellationToken);
+            if (result.Vetoed || result.Content is null)
+            {
+                return new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : ["没有保存。"], allFieldErrors);
+            }
+
+            return new ContentEditOutcome.Saved(result.Content, Message(action, result.Content, existing));
+        }
+        catch (ContentConflictException)
+        {
+            var current = existing is null ? null : await contents.GetAsync(existing.Id, cancellationToken);
+            var who = current?.AuthorId is { } authorId ? (await users.GetAsync(authorId, cancellationToken))?.DisplayName : null;
+            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? "别人", current?.UpdatedAt ?? clock.Now, current?.Version ?? input.Version));
+        }
+        catch (ContentException exception)
+        {
+            return new ContentEditOutcome.Invalid([exception.Message], allFieldErrors);
+        }
+    }
+
+    /// <summary>自动保存：表单变草稿（状态等沿用当前内容），存成当前用户的自动保存修订。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <param name="existing">正在编辑的内容。</param>
+    /// <param name="input">表单值。</param>
+    /// <param name="user">当前用户。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>修订；没有权限为 <see langword="null"/>。</returns>
+    public async Task<Revision?> AutosaveAsync(ContentTypeDefinition type, Content existing, ContentEditInput input, ClaimsPrincipal user, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(existing);
+        ArgumentNullException.ThrowIfNull(input);
+        if (await DeniedAsync(type, existing, ContentOperation.Edit, user, cancellationToken) is not null)
+        {
+            return null;
+        }
+
+        var errors = new List<string>();
+        var body = ParseBody(input, existing, errors);
+        var draft = existing.ToDraft() with
+        {
+            Title = input.Title,
+            Excerpt = input.Excerpt,
+            Body = body,
+            Fields = input.Fields,
+        };
+        return await contents.AutosaveAsync(draft, cancellationToken);
+    }
+
+    /// <summary>恢复到某个修订。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <param name="existing">正在编辑的内容。</param>
+    /// <param name="revisionId">修订 ID。</param>
+    /// <param name="version">打开时的版本号。</param>
+    /// <param name="user">当前用户。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    public async Task<ContentEditOutcome> RestoreAsync(ContentTypeDefinition type, Content existing, long revisionId, int version, ClaimsPrincipal user, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(existing);
+        if (await DeniedAsync(type, existing, ContentOperation.Edit, user, cancellationToken) is { } denied)
+        {
+            return new ContentEditOutcome.Denied(denied);
+        }
+
+        try
+        {
+            var result = await contents.RestoreAsync(existing.Id, revisionId, version, cancellationToken);
+            return result.Vetoed || result.Content is null
+                ? new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : ["没有恢复。"], new Dictionary<string, string>(StringComparer.Ordinal))
+                : new ContentEditOutcome.Saved(result.Content, "已恢复到那个版本。");
+        }
+        catch (ContentConflictException)
+        {
+            var who = existing.AuthorId is { } authorId ? (await users.GetAsync(authorId, cancellationToken))?.DisplayName : null;
+            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? "别人", existing.UpdatedAt, existing.Version));
+        }
+        catch (ContentException exception)
+        {
+            return new ContentEditOutcome.Invalid([exception.Message], new Dictionary<string, string>(StringComparer.Ordinal));
+        }
+    }
+
+    /// <summary>这个类型挂接的分类法。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <returns>分类法。</returns>
+    public IReadOnlyList<TaxonomyDefinition> TaxonomiesOf(ContentTypeDefinition type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return [.. taxonomies.All.Where(t => t.AppliesTo(type))];
+    }
+
+    private static bool NeedsPublish(string status) => status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private;
+
+    private static string? Text(IFormCollection form, string key) => form.TryGetValue(key, out var values) && values.Count > 0 && values[^1] is { } last && last.Trim() is { Length: > 0 } text ? text : null;
+
+    private static long? Long(IFormCollection form, string key) => long.TryParse(Text(form, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : null;
+
+    private static string Message(string action, Content saved, Content? before) => action switch
+    {
+        Actions.Trash => "已移到回收站。",
+        Actions.Publish when saved.Status == ContentStatus.Scheduled => "已定时发布。",
+        Actions.Publish when saved.Status == ContentStatus.Published => before?.Status == ContentStatus.Published ? "已更新。" : "已发布。",
+        Actions.Publish or Actions.Submit => "已提交审核。",
+        _ => before is null ? "已保存。" : "已保存。",
+    };
+
+    private static BlockTree ParseBody(ContentEditInput input, Content? existing, List<string> errors)
+    {
+        if (input.Mode == "text")
+        {
+            return BlockTree.FromText(input.Text);
+        }
+
+        if (string.IsNullOrWhiteSpace(input.BodyJson))
+        {
+            return BlockTree.Empty;
+        }
+
+        try
+        {
+            return BlockTree.Parse(input.BodyJson);
+        }
+        catch (JsonException)
+        {
+            errors.Add("正文的区块数据不对，没有保存。");
+            return existing?.Body ?? BlockTree.Empty;
+        }
+    }
+
+    private async Task<IReadOnlyList<string>?> DeniedAsync(ContentTypeDefinition type, Content? existing, ContentOperation operation, ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        if (existing is null)
+        {
+            return await authorizer.CanCreateAsync(user, type.Name, cancellationToken) ? null : authorizer.RequiredCapabilities(user, ContentOperation.Create, type.Name, null);
+        }
+
+        return await authorizer.CanAsync(user, operation, existing, cancellationToken) ? null : authorizer.RequiredCapabilities(user, operation, type.Name, existing);
+    }
+
+    private static ContentEditInput NewInput(ClaimsPrincipal user) => new() { AuthorId = user.GetUserId(), Status = ContentStatus.Draft };
+
+    private async Task<ContentEditInput> FromContentAsync(Content content, CancellationToken cancellationToken)
+    {
+        var current = await terms.ForContentAsync(content.Id, cancellationToken);
+        var termIds = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        var termNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (taxonomyName, list) in current)
+        {
+            if (taxonomies.Find(taxonomyName) is { Hierarchical: true })
+            {
+                termIds[taxonomyName] = [.. list.Select(static t => t.Id)];
+            }
+            else
+            {
+                termNames[taxonomyName] = string.Join("，", list.Select(static t => t.Name));
+            }
+        }
+
+        return new ContentEditInput
+        {
+            Title = content.Title,
+            Slug = content.Slug,
+            Mode = "blocks",
+            BodyJson = content.Body.IsEmpty ? "" : content.Body.ToJson(),
+            Text = "",
+            Excerpt = content.Excerpt,
+            Status = content.Status == ContentStatus.Scheduled ? ContentStatus.Published : content.Status == ContentStatus.Trashed ? ContentStatus.Draft : content.Status,
+            Later = content.Status == ContentStatus.Scheduled,
+            PublishedAtLocal = content.PublishedAt is { } at ? clock.Local(at).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture) : null,
+            AuthorId = content.AuthorId,
+            ParentId = content.ParentId,
+            SortOrder = content.SortOrder,
+            Template = content.Template,
+            TermIds = termIds,
+            TermNames = termNames,
+            FeaturedMediaId = content.FeaturedMediaId,
+            Fields = content.Fields,
+            Version = content.Version,
+        };
+    }
+
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<long>>> ResolveTermsAsync(ContentTypeDefinition type, Content? existing, ContentEditInput input, ClaimsPrincipal user, List<string> errors, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        var current = existing is null ? null : await terms.ForContentAsync(existing.Id, cancellationToken);
+        foreach (var taxonomy in TaxonomiesOf(type))
+        {
+            var canAssign = await capabilities.HasAsync(user, Capabilities.Terms(taxonomy.Name, Capabilities.Assign), cancellationToken)
+                || await capabilities.HasAsync(user, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken);
+            var kept = current is not null && current.TryGetValue(taxonomy.Name, out var list) ? [.. list.Select(static t => t.Id)] : (IReadOnlyList<long>)[];
+            if (!canAssign)
+            {
+                result[taxonomy.Name] = kept;
+                continue;
+            }
+
+            if (taxonomy.Hierarchical)
+            {
+                result[taxonomy.Name] = input.TermIds.TryGetValue(taxonomy.Name, out var ids) ? ids : kept;
+                continue;
+            }
+
+            if (!input.TermNames.TryGetValue(taxonomy.Name, out var names))
+            {
+                result[taxonomy.Name] = kept;
+                continue;
+            }
+
+            var canManage = await capabilities.HasAsync(user, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken);
+            var resolved = new List<long>();
+            foreach (var name in names.Split([',', '，', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal))
+            {
+                var term = await terms.FindAsync(taxonomy.Name, slugs.Generate(name), cancellationToken)
+                    ?? (await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, Search = name, PageSize = 20 }, cancellationToken)).Items.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (term is null)
+                {
+                    if (!canManage)
+                    {
+                        errors.Add($"没有「{name}」这个{TermListService.Label(taxonomy)}，你没有权限新建。");
+                        continue;
+                    }
+
+                    var created = await terms.SaveAsync(new TermDraft(taxonomy.Name) { Name = name }, cancellationToken);
+                    if (created.Vetoed || created.Term is null)
+                    {
+                        errors.Add(created.Messages.Count > 0 ? created.Messages[0] : $"没有建成「{name}」。");
+                        continue;
+                    }
+
+                    term = created.Term;
+                }
+
+                if (!resolved.Contains(term.Id))
+                {
+                    resolved.Add(term.Id);
+                }
+            }
+
+            result[taxonomy.Name] = resolved;
+        }
+
+        return result;
+    }
+
+    private async Task<ContentEditModel> BuildAsync(
+        ContentTypeDefinition type,
+        Content? existing,
+        ContentEditInput input,
+        ClaimsPrincipal user,
+        IReadOnlyList<string> errors,
+        IReadOnlyDictionary<string, string> fieldErrors,
+        ContentEditConflict? conflict,
+        IReadOnlyList<string>? denied,
+        CancellationToken cancellationToken,
+        bool allRevisions = false)
+    {
+        var capabilityType = type.CapabilityType ?? type.Name;
+        var canPublish = await capabilities.HasAsync(user, Capabilities.Content(capabilityType, Capabilities.Publish), cancellationToken);
+        var canChangeAuthor = type.Supports.HasFlag(ContentFeature.Author) && await capabilities.HasAsync(user, Capabilities.Content(capabilityType, Capabilities.EditOthers), cancellationToken);
+        var canDelete = existing is not null && await authorizer.CanAsync(user, ContentOperation.Delete, existing, cancellationToken);
+
+        var statusOptions = new List<NpOption>();
+        foreach (var name in new[] { ContentStatus.Draft, ContentStatus.Pending, ContentStatus.Published, ContentStatus.Private })
+        {
+            if (NeedsPublish(name) && !canPublish)
+            {
+                continue;
+            }
+
+            statusOptions.Add(new NpOption(name, statuses.Find(name)?.Label ?? name));
+        }
+
+        var authors = new List<NpOption>();
+        if (canChangeAuthor)
+        {
+            var page = await users.QueryAsync(new UserQuery().Paged(1, 100), cancellationToken);
+            authors.AddRange(page.Items.Select(static u => new NpOption(u.Id.ToString(CultureInfo.InvariantCulture), u.DisplayName)));
+        }
+
+        var parents = new List<NpOption>();
+        if (type.Supports.HasFlag(ContentFeature.Hierarchy))
+        {
+            parents.Add(new NpOption("", "无"));
+            var page = await contents.QueryAsync(new ContentQuery { Types = [type.Name], Statuses = [.. ContentStatus.All.Where(static s => s != ContentStatus.Trashed)], PageSize = 200, Order = ContentOrder.TitleAscending }, cancellationToken);
+            parents.AddRange(page.Items.Where(c => c.Id != existing?.Id).Select(static c => new NpOption(c.Id.ToString(CultureInfo.InvariantCulture), string.IsNullOrEmpty(c.Title) ? "(无标题)" : c.Title)));
+        }
+
+        var taxonomyPanels = new List<ContentEditTaxonomy>();
+        foreach (var taxonomy in TaxonomiesOf(type))
+        {
+            var canManage = await capabilities.HasAsync(user, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken);
+            var canAssign = canManage || await capabilities.HasAsync(user, Capabilities.Terms(taxonomy.Name, Capabilities.Assign), cancellationToken);
+            IReadOnlyList<(Term, int)> tree = [];
+            if (taxonomy.Hierarchical)
+            {
+                var all = await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
+                tree = TermListService.Arrange(all.Items, hierarchical: true);
+            }
+
+            taxonomyPanels.Add(new ContentEditTaxonomy(
+                taxonomy,
+                canAssign,
+                canManage,
+                tree,
+                input.TermIds.TryGetValue(taxonomy.Name, out var ids) ? ids.ToHashSet() : [],
+                input.TermNames.TryGetValue(taxonomy.Name, out var names) ? names : ""));
+        }
+
+        (string?, string)? featured = null;
+        if (type.Supports.HasFlag(ContentFeature.FeaturedImage) && input.FeaturedMediaId is { } mediaId && await media.GetAsync(mediaId, cancellationToken) is { } item)
+        {
+            featured = (media.UrlFor(item), string.IsNullOrEmpty(item.Title) ? item.FileName : item.Title);
+        }
+
+        var revisions = new List<ContentEditRevision>();
+        var revisionCount = 0;
+        if (existing is not null && type.Supports.HasFlag(ContentFeature.Revisions))
+        {
+            var all = (await contents.RevisionsAsync(existing.Id, includeAutosaves: true, cancellationToken)).OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).ToList();
+            revisionCount = all.Count;
+            var names = new Dictionary<long, string>();
+            foreach (var revision in all.Take(allRevisions ? all.Count : RecentRevisions))
+            {
+                var revisionAuthor = "—";
+                if (revision.AuthorId is { } authorId)
+                {
+                    if (!names.TryGetValue(authorId, out revisionAuthor))
+                    {
+                        revisionAuthor = (await users.GetAsync(authorId, cancellationToken))?.DisplayName ?? "—";
+                        names[authorId] = revisionAuthor;
+                    }
+                }
+
+                revisions.Add(new ContentEditRevision(revision, revision.Kind switch { RevisionKind.Autosave => "自动保存", RevisionKind.Publish => "发布", _ => "修订" }, revisionAuthor!));
+            }
+        }
+
+        string? permalinkPrefix = null;
+        if (type.IsPublic && permalinks.PermalinkFor(type.Name, "__slug__") is { } sample)
+        {
+            var cut = sample.IndexOf("__slug__", StringComparison.Ordinal);
+            permalinkPrefix = site.Current.Url.TrimEnd('/') + (cut >= 0 ? sample[..cut] : sample);
+        }
+
+        var authorName = (input.AuthorId ?? existing?.AuthorId) is { } author ? (await users.GetAsync(author, cancellationToken))?.DisplayName : null;
+        return new ContentEditModel
+        {
+            Type = type,
+            Existing = existing,
+            Input = input,
+            CanPublish = canPublish,
+            CanDelete = canDelete,
+            CanChangeAuthor = canChangeAuthor,
+            StatusOptions = statusOptions,
+            Authors = authors,
+            Parents = parents,
+            Taxonomies = taxonomyPanels,
+            Featured = featured,
+            Errors = errors,
+            FieldErrors = fieldErrors,
+            Revisions = revisions,
+            RevisionCount = revisionCount,
+            Conflict = conflict,
+            PermalinkPrefix = permalinkPrefix,
+            ViewUrl = existing is { Status: ContentStatus.Published } ? permalinks.PermalinkFor(existing) : null,
+            PreviewUrl = existing is null ? null : ContentPreview.Path(existing.Id),
+            AuthorName = authorName,
+            Locale = string.IsNullOrEmpty(existing?.Locale) ? site.Current.Locale : existing!.Locale,
+            SavedAt = existing?.UpdatedAt,
+            StatusBadge = existing is null ? null : ContentListService.DescribeStatus(existing.Status) is { } described ? (described.Label, described.Tone) : (statuses.Find(existing.Status)?.Label ?? existing.Status, NpTone.Success),
+            InTrash = existing?.Status == ContentStatus.Trashed,
+            Denied = denied,
+        };
+    }
+}

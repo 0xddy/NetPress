@@ -1,0 +1,33 @@
+@* 日期时间 / 日期字段的编辑器：原生 datetime-local / date 输入；时间按站点时区显示与读取。 *@
+@using System.Globalization
+@using NetPress.Contents.Fields
+@inject AdminClock Clock
+<NpInput Name="@Field.Name" Id="@Field.Id" Label="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Type="@(IsDate ? "date" : "datetime-local")" />
+
+@code {
+    /// <summary>字段上下文。</summary>
+    [Parameter, EditorRequired]
+    public AdminFieldContext Field { get; set; } = null!;
+
+    private bool IsDate => Field.Field.Type == FieldTypes.Date;
+
+    private string? Value
+    {
+        get
+        {
+            if (Field.Text is not { } text)
+            {
+                return null;
+            }
+
+            if (IsDate)
+            {
+                return text;
+            }
+
+            return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+                ? Clock.Local(parsed).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)
+                : text;
+        }
+    }
+}

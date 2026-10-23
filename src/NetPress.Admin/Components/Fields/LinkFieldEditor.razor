@@ -1,0 +1,43 @@
+@* 关联字段的编辑器（过渡：内容选择器是缺口，35 §D）：填内容 ID；设置了目标类型只填数字，否则填「类型:ID」；多个用逗号分隔。 *@
+@using System.Text.Json
+@using NetPress.Contents.Fields
+<NpInput Name="@Field.Name" Id="@Field.Id" Label="@Field.Field.Label" Help="@Help" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Mono Placeholder="@(_settings?.Target is null ? "post:12" : "12")" />
+
+@code {
+    private RelationSettings? _settings;
+
+    /// <summary>字段上下文。</summary>
+    [Parameter, EditorRequired]
+    public AdminFieldContext Field { get; set; } = null!;
+
+    private string Help => string.IsNullOrEmpty(Field.Field.Description)
+        ? (_settings?.Multiple == true ? "填内容 ID，多个用逗号分隔。" : "填内容 ID。")
+        : Field.Field.Description;
+
+    private string? Value
+    {
+        get
+        {
+            if (Field.Value is not { } value)
+            {
+                return null;
+            }
+
+            IEnumerable<JsonElement> links = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray() : [value];
+            var parts = new List<string>();
+            foreach (var link in links)
+            {
+                if (link.ValueKind == JsonValueKind.Object && link.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number)
+                {
+                    var type = link.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+                    parts.Add(_settings?.Target is not null || type is null ? id.GetRawText() : type + ":" + id.GetRawText());
+                }
+            }
+
+            return parts.Count == 0 ? null : string.Join(", ", parts);
+        }
+    }
+
+    protected override void OnParametersSet() =>
+        _settings = Field.Field.Settings is { } element ? JsonSerializer.Deserialize(element, FieldJsonContext.Default.RelationSettings) : null;
+}

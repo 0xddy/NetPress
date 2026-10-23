@@ -22,6 +22,9 @@ public static class AdminPaths
     /// <summary>登录页。</summary>
     public const string Login = "/admin/login";
 
+    /// <summary>媒体库。</summary>
+    public const string Media = "/admin/media";
+
     /// <summary>某内容类型的列表。</summary>
     /// <param name="type">类型名。</param>
     /// <returns>路径。</returns>

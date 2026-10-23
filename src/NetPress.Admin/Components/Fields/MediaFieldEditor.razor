@@ -1,0 +1,26 @@
+@* 媒体字段的编辑器：NpMediaField（隐藏的 ID + 缩略 + 「选择 / 更换」「移除」），选择由 npui.js 的媒体选择器增强；没有 JS 时只能保留原值。 *@
+@using NetPress.Media
+@inject IMediaLibrary Media
+<NpMediaField Name="@Field.Name" Id="@Field.Id" Label="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@_item?.Id" Url="@_url" FileName="@(_item is null ? null : string.IsNullOrEmpty(_item.Title) ? _item.FileName : _item.Title)" Mime="@Accept" />
+
+@code {
+    private MediaItem? _item;
+    private string? _url;
+
+    /// <summary>字段上下文。</summary>
+    [Parameter, EditorRequired]
+    public AdminFieldContext Field { get; set; } = null!;
+
+    private string Accept => Field.Field.Setting("accept") is { ValueKind: System.Text.Json.JsonValueKind.String } accept && accept.GetString() is { Length: > 0 } text ? text : "image/";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _item = null;
+        _url = null;
+        if (Field.Value is { ValueKind: System.Text.Json.JsonValueKind.Number } value && value.TryGetInt64(out var id) && id > 0)
+        {
+            _item = await Media.GetAsync(id);
+            _url = _item is null || !_item.MimeType.StartsWith("image/", StringComparison.Ordinal) ? null : Media.UrlFor(_item);
+        }
+    }
+}

@@ -1,0 +1,16 @@
+@* 整数 / 小数字段的编辑器：NpNumberInput，范围与步长来自字段设置 min / max / step。 *@
+@using System.Globalization
+@using NetPress.Contents.Fields
+<NpNumberInput Name="@Field.Name" Id="@Field.Id" Label="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Min="@Setting("min")" Max="@Setting("max")" Step="@(Setting("step") ?? (Field.Field.Type == FieldTypes.Integer ? 1 : null))" Unit="@Unit" />
+
+@code {
+    /// <summary>字段上下文。</summary>
+    [Parameter, EditorRequired]
+    public AdminFieldContext Field { get; set; } = null!;
+
+    private decimal? Value => Field.Text is { } text && decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    private string? Unit => Field.Field.Setting("unit") is { ValueKind: System.Text.Json.JsonValueKind.String } unit ? unit.GetString() : null;
+
+    private decimal? Setting(string name) => Field.Field.Setting(name) is { ValueKind: System.Text.Json.JsonValueKind.Number } element && element.TryGetDecimal(out var value) ? value : null;
+}

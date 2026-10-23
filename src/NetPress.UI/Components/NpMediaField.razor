@@ -1,0 +1,91 @@
+@* 媒体字段（规范 P05「特色图」面板、字段表里的 media 一行）：缩略 + 选择 / 更换 / 移除。
+   渲染方式：增强 —— 值存在 hidden input 里跟着表单提交，点「选择」由 npui.js 的 data-np-media-pick
+   开媒体选择器弹窗（P11）；没有 JS 时两个按钮点了没反应，已有的值照常提交。
+   Wide 给特色图用：缩略变 16:9 的宽版，整块竖排。 *@
+<NpField Label="@Label" Help="@Help" Error="@Error" Required="@Required">
+  <div @attributes="AdditionalAttributes" class="@Class" data-np-media-field data-np-media-mime="@Mime">
+    <input type="hidden" name="@Name" id="@Id" value="@Hidden" />
+    <span class="@ThumbClass" data-np-media-thumb>
+      @if (HasValue && !string.IsNullOrEmpty(Url))
+      {
+        <img src="@Url" alt="" />
+      }
+      else
+      {
+        <NpIcon Name="media" Size="24" />
+      }
+    </span>
+    <span class="np-media-field__body">
+      <span class="np-media-field__name" data-np-media-name>@FileName</span>
+      <span class="np-row">
+        <button type="button" class="np-btn np-btn--sm" data-np-media-pick disabled="@Disabled" aria-haspopup="dialog">@(HasValue ? Text["mediaReplace"] : Text["mediaSelect"])</button>
+        <button type="button" class="np-btn np-btn--sm np-btn--ghost" data-np-media-clear disabled="@Disabled" hidden="@(!HasValue)">@Text["mediaRemove"]</button>
+      </span>
+    </span>
+  </div>
+</NpField>
+
+@code {
+    /// <summary>原生 <c>name</c>：值跟着表单提交（特色图用 <c>featuredMediaId</c>）。</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+
+    /// <summary>hidden input 的 id；缺省取 Name。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>标签（「特色图」「图标」）。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>说明：一两句话说清用在哪儿。</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>错误。</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>必填：标签后加红星。</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    /// <summary>当前值（媒体 ID）；<see langword="null"/> 是还没选。</summary>
+    [Parameter]
+    public long? Value { get; set; }
+
+    /// <summary>当前缩略图地址；有 <see cref="Value"/> 又给了它才画 <c>img</c>，否则画占位图标。</summary>
+    [Parameter]
+    public string? Url { get; set; }
+
+    /// <summary>当前文件名或标题，显示在按钮上方。</summary>
+    [Parameter]
+    public string? FileName { get; set; }
+
+    /// <summary>限定的 MIME 前缀，交给选择器锁定类型筛选。</summary>
+    [Parameter]
+    public string Mime { get; set; } = "image/";
+
+    /// <summary>宽版缩略（16:9）：特色图用。</summary>
+    [Parameter]
+    public bool Wide { get; set; }
+
+    /// <summary>禁用：两个按钮都不能点（值照常提交）。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>透传到根元素（<c>np-media-field</c>）。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private bool HasValue => Value is not null;
+
+    private string? Hidden => Value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private string Class => NpClasses.Join("np-media-field", Wide ? "np-media-field--wide" : null, NpClasses.Extra(AdditionalAttributes));
+
+    private string ThumbClass => NpClasses.Join("np-media-field__thumb", Wide ? "np-media-field__thumb--wide" : null);
+}

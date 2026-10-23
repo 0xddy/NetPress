@@ -26,6 +26,9 @@ internal sealed class AdminSite : IAsyncDisposable
 
     public ClaimsPrincipal Subscriber { get; private set; } = null!;
 
+    /// <summary>投稿者：能写草稿、提交审核，不能发布。</summary>
+    public ClaimsPrincipal Contributor { get; private set; } = null!;
+
     public static async Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, CancellationToken cancellationToken)
     {
         var result = new AdminSite();
@@ -36,6 +39,7 @@ internal sealed class AdminSite : IAsyncDisposable
         result.Editor = await Create(users, "editor", CoreRoles.Editor, cancellationToken);
         result.Author = await Create(users, "author", CoreRoles.Author, cancellationToken);
         result.Subscriber = await Create(users, "subscriber", CoreRoles.Subscriber, cancellationToken);
+        result.Contributor = await Create(users, "contributor", CoreRoles.Contributor, cancellationToken);
         return result;
     }
 
@@ -51,6 +55,40 @@ internal sealed class AdminSite : IAsyncDisposable
             ContentType = "application/x-www-form-urlencoded",
             Headers = headers ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
         }, cancellationToken);
+
+    /// <summary>发一个 multipart/form-data 的 POST（上传）：<paramref name="files"/> 是 (字段名, 文件名, 内容, 类型)。</summary>
+    public Task<TestResponse> MultipartAsync(
+        string path,
+        IEnumerable<(string Field, string FileName, byte[] Content, string Mime)> files,
+        IEnumerable<KeyValuePair<string, string>> fields,
+        ClaimsPrincipal? user = null,
+        IReadOnlyDictionary<string, string>? headers = null,
+        CancellationToken cancellationToken = default)
+    {
+        var boundary = "----np" + Guid.NewGuid().ToString("N");
+        using var stream = new MemoryStream();
+        foreach (var (name, value) in fields)
+        {
+            stream.Write(System.Text.Encoding.UTF8.GetBytes($"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"));
+        }
+
+        foreach (var (field, fileName, content, mime) in files)
+        {
+            stream.Write(System.Text.Encoding.UTF8.GetBytes($"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{fileName}\"\r\nContent-Type: {mime}\r\n\r\n"));
+            stream.Write(content);
+            stream.Write(System.Text.Encoding.UTF8.GetBytes("\r\n"));
+        }
+
+        stream.Write(System.Text.Encoding.UTF8.GetBytes($"--{boundary}--\r\n"));
+        return Site.SendAsync(new TestRequest(path)
+        {
+            Method = "POST",
+            User = user,
+            RawBody = stream.ToArray(),
+            ContentType = "multipart/form-data; boundary=" + boundary,
+            Headers = headers ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+        }, cancellationToken);
+    }
 
     private static async Task<ClaimsPrincipal> Create(IUserDirectory users, string name, string role, CancellationToken cancellationToken)
     {

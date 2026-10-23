@@ -72,4 +72,7 @@ public interface IAdminBuilder
 
     /// <summary>列表声明：给某个内容类型的列表加列、筛选、批量操作、缺省排序。</summary>
     IAdminListRegistry Lists { get; }
+
+    /// <summary>字段编辑器：字段类型 → 后台表单里的编辑组件与读表单方法（内容字段、术语字段、设置页共用）。</summary>
+    IAdminFieldEditorRegistry FieldEditors { get; }
 }

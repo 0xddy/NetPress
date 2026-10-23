@@ -45,6 +45,54 @@ svg[data-icon] { display: block; flex-shrink: 0; fill: none; stroke: currentColo
 .np-cmdk__empty { padding: 24px 16px; text-align: center; color: var(--npa-text-3); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
 .np-toast-stack[data-np-toasts] { position: fixed; right: 24px; bottom: 24px; z-index: var(--npa-z-toast); }
 .np-seg__item[aria-current="page"] { background: var(--npa-surface); color: var(--npa-text); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-shadow-seg); }
+
+/* 媒体选择器弹窗（P11）与媒体字段的缩略图：设计稿里是 pg-* 的页面级样式，组件库里按 np-picker__* 落下来 */
+dialog.np-picker { padding: 0; border: 0; color: var(--npa-text); }
+dialog.np-picker:not([open]) { display: none; }
+dialog.np-picker::backdrop { background: var(--npa-scrim); }
+.np-picker__tabs { padding: 0 24px; }
+.np-picker__split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0; }
+.np-picker__main { display: flex; flex-direction: column; min-width: 0; }
+.np-picker__grid { padding: 16px; max-height: 420px; overflow: auto; }
+.np-picker__grid .np-media-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.np-picker__side { padding: 16px; display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow: auto; border-left: 1px solid var(--npa-border); background: var(--npa-surface-subtle); color: var(--npa-text); }
+.np-picker__preview { aspect-ratio: 3 / 2; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface-muted); color: var(--npa-text-3); }
+.np-picker__preview > img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.np-picker__upload { padding: 20px 24px; gap: 16px; }
+.np-media-tile__thumb > img { width: 100%; height: 100%; object-fit: cover; }
+.np-media-field__thumb > img { width: 100%; height: 100%; object-fit: cover; }
+.np-media-field--wide { flex-direction: column; align-items: stretch; }
+@media (max-width: 860px) {
+  .np-picker__split { grid-template-columns: minmax(0, 1fr); }
+  .np-picker__side { max-height: none; border-left: 0; border-top: 1px solid var(--npa-border); }
+}
+
+/* 区块编辑器（P05 正文）：设计稿 P05-ContentEdit.html 页内 <style> 的 pg-blocks / pg-block / pg-unknown
+   规则按 np-editor / np-block 重命名搬进组件库，连同设计稿用行内样式画的外框与工具条；
+   .is-hover / .is-focus（静态图才要的类）换成 :hover / :focus-within */
+.np-editor { overflow: hidden; background: var(--npa-surface); border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); }
+.np-editor__toolbar { gap: 2px; padding: 4px 6px; background: var(--npa-surface-subtle); border-bottom: 1px solid var(--npa-border); }
+.np-editor__blocks { display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 16px; }
+.np-block { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 8px 8px 4px; border: 1px solid transparent; border-radius: var(--npa-r-md); }
+.np-block:hover { background: var(--npa-surface-subtle); border-color: var(--npa-border); }
+.np-block:focus-within { background: var(--npa-surface); border-color: var(--npa-border-strong); box-shadow: var(--npa-shadow-2); }
+.np-block__body { min-width: 0; }
+.np-block__tools { display: flex; gap: 2px; visibility: hidden; }
+.np-block:hover .np-block__tools, .np-block:focus-within .np-block__tools { visibility: visible; }
+.np-block__kind { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; color: var(--npa-text-3); font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); }
+.np-block__opt { height: 18px; padding: 0 6px; color: var(--npa-text-2); font-size: var(--npa-fs-xs); line-height: 16px; background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-xs); cursor: pointer; }
+.np-block__opt:hover { color: var(--npa-text); border-color: var(--npa-border-strong); }
+.np-block__opt[aria-pressed="true"] { color: var(--npa-text); background: var(--npa-accent-soft); border-color: var(--npa-border-strong); }
+.np-block__text { line-height: 26px; }
+.np-block__text:focus-visible { outline: none; }
+.np-block h1.np-block__text, .np-block h2.np-block__text { font-size: var(--npa-fs-xl); line-height: var(--npa-lh-xl); font-weight: var(--npa-fw-semibold); }
+.np-block h3.np-block__text, .np-block h4.np-block__text, .np-block h5.np-block__text, .np-block h6.np-block__text { font-size: var(--npa-fs-lg); line-height: var(--npa-lh-lg); font-weight: var(--npa-fw-semibold); }
+.np-block__list { margin: 0; padding-left: 20px; line-height: 26px; }
+.np-block__quote { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 12px; color: var(--npa-text-2); border-left: 3px solid var(--npa-border-strong); }
+.np-block__rule { margin: 8px 0; border: 0; border-top: 1px solid var(--npa-border); }
+.np-block__img { display: block; max-width: 100%; height: auto; border-radius: var(--npa-r-md); }
+.np-block__empty { margin: 0; padding: 10px 12px; color: var(--npa-text-3); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); border: 1px dashed var(--npa-border); border-radius: var(--npa-r-md); }
+.np-block__unknown { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--npa-text-2); font-size: var(--npa-fs-sm); border: 1px dashed var(--npa-border-emphasis); border-radius: var(--npa-r-md); }
 `;
 
 function stripComments(css) {

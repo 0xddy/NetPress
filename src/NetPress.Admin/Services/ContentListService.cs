@@ -469,7 +469,10 @@ public sealed class ContentListService(
         };
     }
 
-    private static (string Label, NpTone Tone, string? Icon)? DescribeStatus(string status) => status switch
+    /// <summary>状态的标签、色调与图标；已发布为 <see langword="null"/>（列表里不标）。</summary>
+    /// <param name="status">状态。</param>
+    /// <returns>标签、色调、图标。</returns>
+    internal static (string Label, NpTone Tone, string? Icon)? DescribeStatus(string status) => status switch
     {
         ContentStatus.Published => null,
         ContentStatus.Pending => ("待审", NpTone.Warning, null),

@@ -1,12 +1,10 @@
 using System.Globalization;
-using System.Text.Json;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Admin.Services;
 using NetPress.Contents;
-using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Users;
 
@@ -37,6 +35,7 @@ public static class TermActionEndpoints
         ITaxonomyRegistry taxonomies,
         ITermStore terms,
         ICapabilityChecker checker,
+        IAdminFieldEditorRegistry editors,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -87,7 +86,7 @@ public static class TermActionEndpoints
             return;
         }
 
-        http.Response.Redirect(await SaveAsync(http, taxonomy, terms, form, returnUrl, cancellationToken));
+        http.Response.Redirect(await SaveAsync(http, taxonomy, terms, editors, form, returnUrl, cancellationToken));
     }
 
     private static async Task DeleteAsync(HttpContext http, ITermStore terms, string raw, CancellationToken cancellationToken)
@@ -119,6 +118,7 @@ public static class TermActionEndpoints
         HttpContext http,
         TaxonomyDefinition taxonomy,
         ITermStore terms,
+        IAdminFieldEditorRegistry editors,
         IFormCollection form,
         string returnUrl,
         CancellationToken cancellationToken)
@@ -130,7 +130,10 @@ public static class TermActionEndpoints
             errors.Add("名称不能为空。");
         }
 
-        var fields = ReadFields(taxonomy, form, errors);
+        // 自定义字段经编辑器注册表读（与内容编辑页、设置页同一套）
+        var read = AdminFieldForm.Read(taxonomy.Fields, form, http.RequestServices, editors);
+        errors.AddRange(read.Errors.Values);
+        var fields = read.Values;
         if (errors.Count > 0)
         {
             return Failed(returnUrl, errors);
@@ -167,46 +170,6 @@ public static class TermActionEndpoints
         {
             return Failed(returnUrl, [exception.Message]);
         }
-    }
-
-    private static Dictionary<string, JsonElement> ReadFields(TaxonomyDefinition taxonomy, IFormCollection form, List<string> errors)
-    {
-        var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        foreach (var field in taxonomy.Fields)
-        {
-            var key = "field." + field.Name;
-            if (field.Type == FieldTypes.Boolean)
-            {
-                fields[field.Name] = JsonSerializer.SerializeToElement(form.ContainsKey(key), FieldJsonContext.Default.Boolean);
-                continue;
-            }
-
-            if (!form.TryGetValue(key, out var values) || values.ToString().Trim() is not { Length: > 0 } text)
-            {
-                continue;
-            }
-
-            switch (field.Type)
-            {
-                case FieldTypes.Integer when long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var integer):
-                    fields[field.Name] = JsonSerializer.SerializeToElement(integer, FieldJsonContext.Default.Int64);
-                    break;
-                case FieldTypes.Integer:
-                    errors.Add($"「{field.Label}」要填整数。");
-                    break;
-                case FieldTypes.Decimal when decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number):
-                    fields[field.Name] = JsonSerializer.SerializeToElement(number, FieldJsonContext.Default.Decimal);
-                    break;
-                case FieldTypes.Decimal:
-                    errors.Add($"「{field.Label}」要填数字。");
-                    break;
-                default:
-                    fields[field.Name] = JsonSerializer.SerializeToElement(text, FieldJsonContext.Default.String);
-                    break;
-            }
-        }
-
-        return fields;
     }
 
     /// <summary>保存没通过：回原地址并把原因带上，左栏还停在刚填的那条。</summary>

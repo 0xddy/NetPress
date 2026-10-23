@@ -1,0 +1,8 @@
+@* 布尔字段的编辑器：一个复选框，标签就是字段名；没勾时表单里没有这一项（读表单按假处理）。 *@
+<NpCheckbox Name="@Field.Name" Id="@Field.Id" Text="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Disabled="@Field.Disabled" Value="@Field.IsTrue" SubmitValue="true" />
+
+@code {
+    /// <summary>字段上下文。</summary>
+    [Parameter, EditorRequired]
+    public AdminFieldContext Field { get; set; } = null!;
+}

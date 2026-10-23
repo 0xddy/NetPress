@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Text.Json;
 using NetPress.Contents;
-using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Routing;
 using NetPress.UI;
@@ -15,14 +13,6 @@ namespace NetPress.Admin.Services;
 /// <param name="CountUrl">数量列的地址（内容列表按这个术语筛选）；没有可挂的内容类型为 <see langword="null"/>。</param>
 /// <param name="ViewUrl">前台归档地址；分类法不公开为 <see langword="null"/>。</param>
 public sealed record TermListRow(Term Term, int Depth, string EditUrl, string? CountUrl, string? ViewUrl);
-
-/// <summary>左栏表单里的一个自定义字段。</summary>
-/// <param name="Field">字段定义。</param>
-/// <param name="Name">表单控件名（<c>field.{名}</c>）。</param>
-/// <param name="Value">回填的值。</param>
-/// <param name="Checked">布尔字段是否选中。</param>
-/// <param name="Options">选项字段的候选。</param>
-public sealed record TermFormField(FieldDefinition Field, string Name, string? Value, bool Checked, IReadOnlyList<NpOption> Options);
 
 /// <summary>术语页（35 P07）的数据：左栏新建 / 编辑表单，右栏列表。</summary>
 public sealed record TermListModel
@@ -48,8 +38,8 @@ public sealed record TermListModel
     /// <summary>父术语下拉的候选（只有分层分类法；已去掉自己与后代）。</summary>
     public required IReadOnlyList<NpOption> Parents { get; init; }
 
-    /// <summary>表单里的自定义字段。</summary>
-    public required IReadOnlyList<TermFormField> Fields { get; init; }
+    /// <summary>上一次保存没通过的逐字段原因（字段名 → 一句话）。</summary>
+    public IReadOnlyDictionary<string, string> FieldErrors { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>上一次保存没通过的原因。</summary>
     public required IReadOnlyList<string> Errors { get; init; }
@@ -149,7 +139,6 @@ public sealed class TermListService(ITermStore terms, IContentTypeRegistry types
             BackLabel = fromType?.Label,
             Editing = editing,
             Parents = taxonomy.Hierarchical ? await ParentsAsync(taxonomy, editing, cancellationToken) : [],
-            Fields = BuildFields(taxonomy, editing),
             Errors = Errors(query),
             Rows = rows,
             Page = page,
@@ -213,45 +202,11 @@ public sealed class TermListService(ITermStore terms, IContentTypeRegistry types
         return options;
     }
 
-    private static List<TermFormField> BuildFields(TaxonomyDefinition taxonomy, Term? editing)
-    {
-        var fields = new List<TermFormField>(taxonomy.Fields.Count);
-        foreach (var field in taxonomy.Fields)
-        {
-            var value = editing is not null && editing.Fields.TryGetValue(field.Name, out var raw) ? raw : (JsonElement?)null;
-            var options = new List<NpOption>();
-            if (field.Type == FieldTypes.Select && field.Setting("options") is { ValueKind: JsonValueKind.Array } list)
-            {
-                if (!field.Required)
-                {
-                    options.Add(new NpOption("", "无"));
-                }
-
-                foreach (var option in list.EnumerateArray())
-                {
-                    if (option.ValueKind == JsonValueKind.String && option.GetString() is { } text)
-                    {
-                        options.Add(new NpOption(text, text));
-                    }
-                }
-            }
-
-            fields.Add(new TermFormField(field, "field." + field.Name, Format(value), value?.ValueKind == JsonValueKind.True, options));
-        }
-
-        return fields;
-    }
-
-    private static string? Format(JsonElement? value) => value?.ValueKind switch
-    {
-        JsonValueKind.String => value.Value.GetString(),
-        JsonValueKind.Number => value.Value.GetRawText(),
-        null or JsonValueKind.Null or JsonValueKind.Undefined or JsonValueKind.True or JsonValueKind.False => null,
-        _ => value.Value.GetRawText(),
-    };
-
-    /// <summary>分层分类法按父子关系排并给出缩进深度；父术语不在本页（分页截断）的按顶层算。</summary>
-    private static List<(Term Term, int Depth)> Arrange(IReadOnlyList<Term> items, bool hierarchical)
+    /// <summary>分层分类法按父子关系排并给出缩进深度；父术语不在本页（分页截断）的按顶层算。编辑页的分类树也用它。</summary>
+    /// <param name="items">术语。</param>
+    /// <param name="hierarchical">是否分层。</param>
+    /// <returns>术语与深度。</returns>
+    internal static List<(Term Term, int Depth)> Arrange(IReadOnlyList<Term> items, bool hierarchical)
     {
         if (!hierarchical)
         {

@@ -85,3 +85,50 @@
 .pg-terms__col-count { width: 80px; }
 .pg-terms__desc { display: block; max-width: 260px; }
 .pg-terms__indent { color: var(--npa-text-3); }
+/* ── P10 媒体库 ── */
+.pg-media__grid { padding: var(--npa-sp-4); }
+.pg-media__img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pg-media__empty { padding: var(--npa-sp-4); }
+.pg-media__table { min-width: 820px; }
+.pg-media__col-thumb { width: 56px; }
+.pg-media__col-kind { width: 140px; }
+.pg-media__col-size { width: 90px; }
+.pg-media__col-author { width: 140px; }
+.pg-media__cell-thumb { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; overflow: hidden; border: 1px solid var(--npa-border); border-radius: var(--npa-r-sm); background: var(--npa-surface-sunken); color: var(--npa-text-3); }
+/* 详情抽屉与上传对话框都是服务端渲染的（没有 showModal），所以自己铺一层固定定位的遮罩 */
+.pg-media__overlay { position: fixed; inset: 0; z-index: var(--npa-z-drawer); }
+.pg-media__scrim { position: absolute; inset: 0; display: block; }
+.pg-media__drawer { position: absolute; }
+.pg-media__dialog { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: flex-start; justify-content: center; padding: var(--npa-sp-16) var(--npa-sp-6) var(--npa-sp-6); }
+.pg-media__dialog .np-dialog { position: static; margin: 0; }
+.pg-media__preview { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: var(--npa-surface-sunken); border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); }
+.pg-media__preview--file { display: flex; align-items: center; justify-content: center; color: var(--npa-text-3); }
+.pg-media__open { align-self: flex-start; }
+.pg-media__file { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-2); }
+
+/* ── 共用：服务端渲染的对话框（没有 showModal，所以自己铺遮罩把 dialog[open] 居中） ── */
+.pg-scrim { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: flex-start; justify-content: center; padding: var(--npa-sp-16) var(--npa-sp-6) var(--npa-sp-6); }
+.pg-scrim .np-dialog { position: static; margin: 0; }
+
+/* ── P05 内容编辑 ── */
+.pg-edit { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--npa-sp-6); align-items: start; }
+.pg-edit__head { align-items: center; }
+.pg-edit__title { gap: var(--npa-sp-2-5); }
+.pg-edit__slug { gap: var(--npa-sp-1-5); flex-wrap: wrap; }
+.pg-edit__slug a { color: inherit; }
+.pg-edit__slug-field { gap: var(--npa-sp-2); align-items: center; }
+.pg-edit__slug-field .np-input { max-width: 360px; }
+.pg-edit__body-head { justify-content: space-between; }
+.pg-edit__body:has(input[name="mode"][value="text"]:checked) .pg-edit__blocks { display: none; }
+.pg-edit__body:has(input[name="mode"][value="blocks"]:checked) .pg-edit__text { display: none; }
+.pg-edit__body:has(input[name="mode"][value="blocks"]:checked) [data-np-blocks]:empty + .pg-edit__nojs { display: block; }
+.pg-edit__nojs { display: none; }
+.pg-edit__when:has(input[name="when"][value="now"]:checked) .pg-edit__at { display: none; }
+.pg-edit__tree { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); max-height: 196px; overflow: auto; padding: var(--npa-sp-0-5); }
+.pg-edit__tree .np-check { padding-left: var(--pg-indent, 0); }
+.pg-edit__revisions .np-list__item { padding: var(--npa-sp-1-5) 0; }
+.pg-edit__revisions .np-list__item:first-child { border-top: 0; }
+.pg-edit__autosave { gap: var(--npa-sp-1-5); }
+@media (max-width: 1023px) {
+  .pg-edit { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,120 @@
+// 媒体字段（特色图、字段类型 media；规范 35「特色图」与字段表里的 media 一行）。
+// 挂载：[data-np-media-field]（外层，data-np-media-mime 给 MIME 前缀）；里面
+// 一个 hidden input 存媒体 ID、[data-np-media-thumb] 放缩略、[data-np-media-name] 放文件名、
+// [data-np-media-pick] 选择 / 更换、[data-np-media-clear] 移除。
+// 点「选择 / 更换」开媒体选择器（单选），选完写 hidden 的值、换缩略与名字，并在 hidden input 上派发
+// input 事件（冒泡）——离开确认与自动保存听这个。「移除」清空。
+// 事件委托挂在 document 上，服务端重新渲染这块也不用再初始化。
+
+import { closestFrom } from "./util";
+import { pickMedia } from "./media-picker";
+
+const PICK = "选择";
+const REPLACE = "更换";
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** 没选时缩略里的占位图标（与 NpIconPaths.g.cs 的 media 同源）。 */
+const MEDIA_PATH =
+  "M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20";
+
+let installed = false;
+
+/** 装上媒体字段行为（幂等：document 级委托只装一次）。 */
+export function init(): void {
+  if (installed) {
+    return;
+  }
+
+  installed = true;
+  document.addEventListener("click", onClick);
+}
+
+function onClick(event: MouseEvent): void {
+  const clear = closestFrom(event.target, "[data-np-media-clear]");
+  if (clear !== null) {
+    const field = clear.closest<HTMLElement>("[data-np-media-field]");
+    if (field !== null) {
+      event.preventDefault();
+      write(field, null);
+    }
+
+    return;
+  }
+
+  const pick = closestFrom(event.target, "[data-np-media-pick]");
+  if (pick === null) {
+    return;
+  }
+
+  const field = pick.closest<HTMLElement>("[data-np-media-field]");
+  if (field === null) {
+    return;
+  }
+
+  event.preventDefault();
+  const mime = field.getAttribute("data-np-media-mime") ?? "";
+  void choose(field, mime);
+}
+
+async function choose(field: HTMLElement, mime: string): Promise<void> {
+  const chosen = await pickMedia(mime.length > 0 ? { mime, multiple: false } : { multiple: false });
+  const first = chosen?.[0];
+  if (first !== undefined) {
+    write(field, { id: first.id, url: first.thumbUrl ?? first.url, name: first.title });
+  }
+}
+
+/** 写字段：给 null 是清空。 */
+function write(field: HTMLElement, value: { id: number; url: string; name: string } | null): void {
+  const hidden = field.querySelector<HTMLInputElement>("input[type='hidden']");
+  const thumb = field.querySelector<HTMLElement>("[data-np-media-thumb]");
+  const name = field.querySelector<HTMLElement>("[data-np-media-name]");
+  const pick = field.querySelector<HTMLElement>("[data-np-media-pick]");
+  const clear = field.querySelector<HTMLElement>("[data-np-media-clear]");
+
+  if (thumb !== null) {
+    thumb.textContent = "";
+    if (value === null) {
+      thumb.append(placeholder());
+    } else {
+      const img = document.createElement("img");
+      img.src = value.url;
+      img.alt = "";
+      thumb.append(img);
+    }
+  }
+
+  if (name !== null) {
+    name.textContent = value?.name ?? "";
+  }
+
+  if (pick !== null) {
+    pick.textContent = value === null ? PICK : REPLACE;
+  }
+
+  if (clear !== null) {
+    clear.hidden = value === null;
+  }
+
+  if (hidden === null) {
+    return;
+  }
+
+  hidden.value = value === null ? "" : String(value.id);
+  // 给离开确认与自动保存：和用户手敲一样派发冒泡的 input
+  hidden.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function placeholder(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("data-icon", "media");
+  svg.setAttribute("width", "24");
+  svg.setAttribute("height", "24");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", MEDIA_PATH);
+  svg.appendChild(path);
+  return svg;
+}

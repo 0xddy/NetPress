@@ -3,25 +3,33 @@ import "./index.css";
 // NP/UI 的行为层入口。规范 36 的「分层 · 行为」：一个小的 ES 模块，按 data-np-* 属性挂载，不依赖 Blazor 电路。
 // 每个行为一个文件（behaviors/），init() 都是幂等的：document 级事件委托只装一次，和 DOM 有关的部分每次重跑。
 // DOMContentLoaded 与 Blazor 增强导航（blazor:enhancedload）之后各跑一次，所以换页不会重复绑定、也不会失效。
-// 对外只暴露 window.npui = { toast }。
+// 对外只暴露 window.npui = { toast, pickMedia }。
 
 import * as anchor from "./behaviors/anchor";
 import * as cmdk from "./behaviors/cmdk";
 import * as connection from "./behaviors/connection";
 import * as copy from "./behaviors/copy";
 import * as dismiss from "./behaviors/dismiss";
+import * as editor from "./behaviors/editor";
 import * as leave from "./behaviors/leave";
 import * as lists from "./behaviors/lists";
+import * as mediaField from "./behaviors/media-field";
+import * as mediaPicker from "./behaviors/media-picker";
 import * as reveal from "./behaviors/reveal";
 import * as sidebar from "./behaviors/sidebar";
 import * as toast from "./behaviors/toast";
+import * as blocks from "./editor/blocks";
 
+import type { MediaChoice, PickOptions } from "./behaviors/media-picker";
 import type { ToastOptions } from "./behaviors/toast";
 
 /** 页面脚本能用的东西。 */
 export interface NpUi {
   /** 弹一条轻提示。 */
   toast: (options: ToastOptions) => void;
+
+  /** 开媒体选择器；取消给 null。 */
+  pickMedia: (options?: PickOptions) => Promise<MediaChoice[] | null>;
 }
 
 declare global {
@@ -43,7 +51,11 @@ function init(): void {
   toast.init();
   leave.init();
   lists.init();
+  editor.init();
   copy.init();
+  mediaPicker.init();
+  mediaField.init();
+  blocks.init();
   connection.start();
 }
 
@@ -61,7 +73,7 @@ function schedule(): void {
   }, 0);
 }
 
-window.npui = { toast: toast.toast };
+window.npui = { toast: toast.toast, pickMedia: mediaPicker.pickMedia };
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init, { once: true });

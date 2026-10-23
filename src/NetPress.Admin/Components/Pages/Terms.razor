@@ -2,7 +2,6 @@
    表单与行上的删除都提交到 /admin/_actions/terms；筛选是 GET 表单，删除按钮用 form 属性挂到隐藏的 POST 表单上，避免表单嵌套。 *@
 @page "/admin/terms/{Taxonomy}"
 @inherits AdminPage
-@using NetPress.Contents.Fields
 @using NetPress.Contents.Taxonomies
 @inject ITaxonomyRegistry Taxonomies
 @inject TermListService Lists
@@ -58,28 +57,10 @@
           <NpSelect Id="np-term-parent" Name="parentId" Label="@("父" + _label)" Value="@editing?.ParentId?.ToString(System.Globalization.CultureInfo.InvariantCulture)" Options="_model.Parents" />
         }
         <NpTextarea Id="np-term-description" Name="description" Label="描述" Value="@editing?.Description" Rows="3" MaxLength="1000" />
-        @if (_model.Fields.Count > 0)
+        @if (_definition.Fields.Count > 0)
         {
           <hr class="np-divider" />
-          @foreach (var field in _model.Fields)
-          {
-            switch (field.Field.Type)
-            {
-              case FieldTypes.Boolean:
-                <NpCheckbox Name="@field.Name" SubmitValue="1" Value="@field.Checked" Text="@field.Field.Label" Help="@field.Field.Description" />
-                break;
-              case FieldTypes.Textarea:
-              case FieldTypes.RichText:
-                <NpTextarea Name="@field.Name" Label="@field.Field.Label" Help="@field.Field.Description" Value="@field.Value" Rows="3" Required="@field.Field.Required" />
-                break;
-              case FieldTypes.Select:
-                <NpSelect Name="@field.Name" Label="@field.Field.Label" Help="@field.Field.Description" Value="@field.Value" Options="field.Options" Required="@field.Field.Required" />
-                break;
-              default:
-                <NpInput Name="@field.Name" Label="@field.Field.Label" Help="@field.Field.Description" Value="@field.Value" Required="@field.Field.Required" Type="@InputType(field.Field.Type)" />
-                break;
-            }
-          }
+          <FieldPanel Fields="_definition.Fields" Values="editing?.Fields" Errors="_model.FieldErrors" />
         }
       </ChildContent>
       <Footer>
@@ -233,11 +214,4 @@
 
     private static string IndentFor(int depth) => string.Concat(Enumerable.Repeat("— ", depth));
 
-    private static string InputType(string fieldType) => fieldType switch
-    {
-        FieldTypes.Integer or FieldTypes.Decimal => "number",
-        FieldTypes.Email => "email",
-        FieldTypes.Url => "url",
-        _ => "text",
-    };
 }

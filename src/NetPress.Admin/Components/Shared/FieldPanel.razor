@@ -1,0 +1,53 @@
+@* 按字段定义逐个渲染编辑器（注册表 IAdminFieldEditorRegistry：字段类型 → 组件）。内容编辑页、术语页、设置页共用。
+   没有编辑器的类型显示一条提示，值保留不动（AdminFieldForm.Read 同样跳过它）。 *@
+@using System.Text.Json
+@using NetPress.Contents.Fields
+@inject IAdminFieldEditorRegistry Editors
+@if (Fields.Count > 0)
+{
+  <NpFields @attributes="AdditionalAttributes">
+    @foreach (var field in Fields)
+    {
+      var editor = Editors.Find(field.Type);
+      if (editor is null)
+      {
+        <NpAlert Tone="NpTone.Warning">@($"字段「{field.Label}」的类型 {field.Type} 没有编辑器，保存时保留原值。")</NpAlert>
+        continue;
+      }
+
+      <DynamicComponent Type="editor.Component" Parameters="Parameters(field)" />
+    }
+  </NpFields>
+}
+
+@code {
+    /// <summary>字段定义。</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FieldDefinition> Fields { get; set; } = [];
+
+    /// <summary>当前值（字段名 → 存储形状）。</summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, JsonElement>? Values { get; set; }
+
+    /// <summary>上一次提交的逐字段错误。</summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, string>? Errors { get; set; }
+
+    /// <summary>整组禁用（只读）。</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>其它属性放到容器上。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private Dictionary<string, object> Parameters(FieldDefinition field)
+    {
+        var value = Values is not null && Values.TryGetValue(field.Name, out var element) ? element : (JsonElement?)null;
+        var error = Errors is not null && Errors.TryGetValue(field.Name, out var text) ? text : null;
+        return new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["Field"] = new AdminFieldContext(field, AdminFieldForm.NameOf(field), AdminFieldForm.IdOf(field), value, error, Disabled),
+        };
+    }
+}

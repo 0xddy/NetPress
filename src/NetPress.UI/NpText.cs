@@ -54,6 +54,9 @@ public sealed class NpText
         ["errorSummary"] = "有 {0} 处需要修改",
         ["increaseBy"] = "加 {0}",
         ["decreaseBy"] = "减 {0}",
+        ["mediaSelect"] = "选择",
+        ["mediaReplace"] = "更换",
+        ["mediaRemove"] = "移除",
     };
 
     private readonly IStringLocalizer<NpText>? _localizer;

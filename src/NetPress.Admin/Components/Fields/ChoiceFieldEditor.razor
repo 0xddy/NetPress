@@ -1,0 +1,43 @@
+@* 选项字段的编辑器：单选是下拉（不必填时多一项「无」），多选是一组同名复选框。 *@
+@using NetPress.Contents.Fields
+@if (_settings?.Multiple == true)
+{
+  <NpField Label="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required">
+    <div class="np-choice-list" role="group" aria-label="@Field.Field.Label">
+      @foreach (var option in _settings.Options)
+      {
+        <NpCheckbox Name="@Field.Name" Text="@option" SubmitValue="@option" Value="@Field.Texts.Contains(option, StringComparer.Ordinal)" Disabled="@Field.Disabled" />
+      }
+    </div>
+  </NpField>
+}
+else
+{
+  <NpSelect Name="@Field.Name" Id="@Field.Id" Label="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Options="_options" />
+}
+
+@code {
+    private SelectSettings? _settings;
+    private IReadOnlyList<NpOption> _options = [];
+
+    /// <summary>字段上下文。</summary>
+    [Parameter, EditorRequired]
+    public AdminFieldContext Field { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        _settings = AdminFieldReaders.Settings(Field.Field);
+        var options = new List<NpOption>();
+        if (!Field.Field.Required)
+        {
+            options.Add(new NpOption("", "无"));
+        }
+
+        foreach (var option in _settings?.Options ?? [])
+        {
+            options.Add(new NpOption(option, option));
+        }
+
+        _options = options;
+    }
+}

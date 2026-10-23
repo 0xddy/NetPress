@@ -21,6 +21,8 @@
 @import url("./components/datetime.css") layer(np.components);
 @import url("./components/notify.css") layer(np.components);
 @import url("./components/timeline.css") layer(np.components);
+@import url("./components/editor.css") layer(np.components);
+@import url("./components/picker.css") layer(np.components);
 
 @import url("./responsive.css") layer(np.components);
 

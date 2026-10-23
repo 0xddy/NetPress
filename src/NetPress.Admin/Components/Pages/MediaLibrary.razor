@@ -1,0 +1,325 @@
+@* 媒体库（35 P10）：筛选（搜索、类型、上传者、视图）是 GET 表单，全部状态在查询串里；
+   点一项是 ?media={id}，服务端把详情抽屉直接渲染出来（没有 JS 也看得见，关是回到去掉 media 的地址）；
+   页头的「上传」是 ?upload=1，同样是服务端渲染的对话框。改元数据、删除、上传都提交到 /admin/_actions/media，
+   做完写闪存 cookie、302 回来。上传队列与进度是 JS 增强，这一周没做。 *@
+@page "/admin/media"
+@inherits AdminPage
+@inject MediaListService Lists
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>媒体库 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="媒体库" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+@{
+  var query = _model.Query;
+  var listUrl = query.ToString();
+}
+<NpPageHeader Title="媒体库">
+  <Actions>
+    @if (_model.CanUpload)
+    {
+      <NpButton Href="@query.With("upload", "1", resetPage: false)" Variant="NpVariant.Primary" Icon="upload">上传</NpButton>
+    }
+  </Actions>
+</NpPageHeader>
+
+<form method="get" action="@query.Path" id="np-filters">
+  <section class="np-dataview" aria-label="媒体文件">
+    @foreach (var hidden in query.Hidden())
+    {
+      if (hidden.Key is not ("mime" or "author" or "view"))
+      {
+        <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+      }
+    }
+    <NpToolbar>
+      <ChildContent>
+        <NpSegmented Name="mime" Value="@_model.Type" Label="类型" Options="_types" />
+        @if (_model.Authors.Count > 0)
+        {
+          <label class="np-sr" for="np-filter-author">上传者</label>
+          <select class="np-select np-select--auto" id="np-filter-author" name="author" data-np-autosubmit>
+            <option value="">全部上传者</option>
+            @foreach (var author in _model.Authors)
+            {
+              <option value="@Str(author.Id)" selected="@(author.Id == query.Author)">@author.DisplayName</option>
+            }
+          </select>
+        }
+      </ChildContent>
+      <Search>
+        <div class="np-input-wrap np-input-wrap--icon">
+          <span class="np-input-wrap__icon"><NpIcon Name="search" Size="16" /></span>
+          <label class="np-sr" for="np-filter-q">搜索媒体</label>
+          <input class="np-input" id="np-filter-q" type="search" name="q" value="@query.Search" placeholder="搜索标题、文件名" />
+        </div>
+      </Search>
+      <End>
+        <NpSegmented Name="view" Value="@_model.View" Label="视图" Options="_views" IconOnly />
+      </End>
+    </NpToolbar>
+
+    @if (_model.IsFiltered)
+    {
+      <div class="np-filterbar">
+        <span class="np-muted">筛选：</span>
+        @foreach (var chip in _model.Chips)
+        {
+          <NpChip Key="@chip.Key" Label="@(chip.Key + "：" + chip.Value)" RemoveHref="@chip.RemoveUrl">@chip.Value</NpChip>
+        }
+        <a class="np-btn np-btn--link np-btn--sm" href="@_model.ClearUrl">清除全部</a>
+        <span class="np-spacer"></span>
+        <span class="np-muted">@_model.Page.Total 项</span>
+      </div>
+    }
+
+    @if (_model.Rows.Count == 0)
+    {
+      <div class="pg-media__empty">
+        <NpEmpty Title="@(_model.IsFiltered ? "没有匹配的文件" : "还没有文件")" Icon="@(_model.IsFiltered ? "search" : "media")">
+          <Actions>
+            @if (_model.IsFiltered)
+            {
+              <NpButton Href="@_model.ClearUrl">清除筛选</NpButton>
+            }
+            else if (_model.CanUpload)
+            {
+              <NpButton Href="@query.With("upload", "1", resetPage: false)" Variant="NpVariant.Primary">上传</NpButton>
+            }
+          </Actions>
+        </NpEmpty>
+      </div>
+    }
+    else if (_model.View == "list")
+    {
+      <NpTable Caption="媒体文件" Middle class="pg-media__table">
+        <Header>
+          <tr>
+            <th class="pg-media__col-thumb"><span class="np-sr">缩略</span></th>
+            <th>标题</th>
+            <th class="pg-media__col-kind">类型</th>
+            <th class="pg-media__col-size np-col-num">大小</th>
+            <th class="pg-media__col-author">上传者</th>
+            <th class="pg-list__col-date">上传时间</th>
+          </tr>
+        </Header>
+        <ChildContent>
+          @foreach (var row in _model.Rows)
+          {
+            <tr>
+              <td class="pg-media__col-thumb">
+                <span class="pg-media__cell-thumb">
+                  @if (row.ThumbnailUrl is { } thumb)
+                  {
+                    <img class="pg-media__img" src="@thumb" alt="" loading="lazy" />
+                  }
+                  else
+                  {
+                    <NpIcon Name="@row.Icon" Size="18" />
+                  }
+                </span>
+              </td>
+              <td>
+                <a class="np-cell-title" href="@row.OpenUrl">@row.Item.Title</a>
+                <span class="np-cell-sub">@row.Item.FileName</span>
+              </td>
+              <td class="np-text-sm np-soft">@row.Item.MimeType</td>
+              <td class="np-text-sm np-soft np-col-num np-num">@row.Size</td>
+              <td class="np-text-sm np-soft">
+                @if (row.AuthorName is { } author)
+                {
+                  @author
+                }
+                else
+                {
+                  <span class="np-cell-empty">—</span>
+                }
+              </td>
+              <td class="np-text-sm np-soft np-num">
+                <time datetime="@row.Item.CreatedAt.ToString("O")" title="@Clock.Full(row.Item.CreatedAt)">@Clock.Brief(row.Item.CreatedAt)</time>
+              </td>
+            </tr>
+          }
+        </ChildContent>
+      </NpTable>
+    }
+    else
+    {
+      <div class="np-media-grid pg-media__grid">
+        @foreach (var row in _model.Rows)
+        {
+          <a class="np-media-tile" href="@row.OpenUrl">
+            <span class="np-media-tile__thumb">
+              @if (row.ThumbnailUrl is { } thumb)
+              {
+                <img class="pg-media__img" src="@thumb" alt="" loading="lazy" />
+              }
+              else
+              {
+                <NpIcon Name="@row.Icon" Size="28" />
+                <NpBadge Outline class="np-media-tile__type">@row.Kind</NpBadge>
+              }
+            </span>
+            <span class="np-media-tile__name">@row.Item.Title</span>
+            <span class="np-media-tile__meta">@row.Kind · @row.Size</span>
+          </a>
+        }
+      </div>
+    }
+    @if (_model.Page.Total > 0)
+    {
+      <NpPagination Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@(p => query.With("page", Str(p), resetPage: false))" />
+    }
+  </section>
+</form>
+
+@if (_model.Detail is { } detail)
+{
+  var item = detail.Item;
+  var selfUrl = query.With("media", Str(item.Id), resetPage: false);
+  @* 抽屉里的两个写操作各一张隐藏表单，控件用 form 属性挂上来（抽屉自己不能是表单：底栏在正文之外） *@
+  @if (detail.CanEdit)
+  {
+    <form method="post" action="@Endpoints.MediaActionEndpoints.MediaPath" id="np-media-update" class="np-sr">
+      <AntiforgeryToken />
+      <input type="hidden" name="action" value="update" />
+      <input type="hidden" name="id" value="@Str(item.Id)" />
+      <input type="hidden" name="returnUrl" value="@selfUrl" />
+    </form>
+  }
+  @if (detail.CanDelete)
+  {
+    <form method="post" action="@Endpoints.MediaActionEndpoints.MediaPath" id="np-media-delete" class="np-sr">
+      <AntiforgeryToken />
+      <input type="hidden" name="action" value="@("delete:" + Str(item.Id))" />
+      <input type="hidden" name="returnUrl" value="@listUrl" />
+    </form>
+  }
+  <div class="pg-media__overlay">
+    <a class="np-scrim np-scrim--light pg-media__scrim" href="@listUrl" aria-label="关闭文件详情"></a>
+    <aside class="np-drawer pg-media__drawer" role="dialog" aria-modal="true" aria-labelledby="np-media-detail-title">
+      <div class="np-drawer__head">
+        <h2 class="np-drawer__title" id="np-media-detail-title">文件详情</h2>
+        <NpIconButton Icon="close" Label="关闭" Size="NpSize.Sm" Href="@listUrl" />
+      </div>
+      <div class="np-drawer__body">
+        @if (detail.PreviewUrl is { } preview)
+        {
+          <img class="pg-media__preview" src="@preview" alt="@(item.Alt.Length > 0 ? item.Alt : item.Title)" />
+        }
+        else
+        {
+          <div class="pg-media__preview pg-media__preview--file"><NpIcon Name="@detail.Icon" Size="32" /></div>
+        }
+        <a class="np-link-icon np-text-sm pg-media__open" href="@detail.Url" target="_blank" rel="noopener" data-enhance-nav="false"><NpIcon Name="external" Size="14" />打开文件</a>
+        @if (detail.CanEdit)
+        {
+          <NpInput Name="title" Label="标题" Value="@item.Title" Required form="np-media-update" />
+          <NpInput Name="alt" Label="替代文本" Value="@item.Alt" Help="描述画面内容；装饰图可留空。" form="np-media-update" />
+          <NpTextarea Name="caption" Label="说明" Value="@item.Caption" Rows="2" form="np-media-update" />
+        }
+        <hr class="np-divider" />
+        <NpDescriptions>
+          @if (!detail.CanEdit)
+          {
+            <NpDescription Term="标题">@item.Title</NpDescription>
+            <NpDescription Term="替代文本">@(item.Alt.Length > 0 ? item.Alt : "—")</NpDescription>
+          }
+          <NpDescription Term="文件名" class="np-mono">@item.FileName</NpDescription>
+          <NpDescription Term="类型">@item.MimeType</NpDescription>
+          <NpDescription Term="大小">@detail.Size</NpDescription>
+          @if (detail.Dimensions is { } dimensions)
+          {
+            <NpDescription Term="尺寸">@dimensions</NpDescription>
+          }
+          <NpDescription Term="上传者">@(detail.AuthorName ?? "—")</NpDescription>
+          <NpDescription Term="上传时间">
+            <time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Clock.Brief(item.CreatedAt)</time>
+          </NpDescription>
+        </NpDescriptions>
+        <NpField For="np-media-url" Label="文件地址">
+          <div class="np-input-group">
+            <input class="np-input np-input--mono" id="np-media-url" readonly value="@detail.Url" />
+            <button type="button" class="np-btn" data-np-copy="@detail.Url"><NpIcon Name="copy" Size="16" />复制</button>
+          </div>
+        </NpField>
+      </div>
+      <div class="np-drawer__foot">
+        @if (detail.CanDelete)
+        {
+          <NpButton Type="submit" Variant="NpVariant.DangerQuiet" Icon="trash" form="np-media-delete" data-np-confirm="可能有内容还在引用它。删除后不可恢复。">删除</NpButton>
+        }
+        <span class="np-spacer"></span>
+        @if (detail.CanEdit)
+        {
+          <NpButton Type="submit" Variant="NpVariant.Primary" form="np-media-update">保存</NpButton>
+        }
+      </div>
+    </aside>
+  </div>
+}
+
+@if (_model.Uploading)
+{
+  <form method="post" action="@Endpoints.MediaActionEndpoints.MediaPath" enctype="multipart/form-data">
+    <AntiforgeryToken />
+    <input type="hidden" name="action" value="upload" />
+    <input type="hidden" name="returnUrl" value="@listUrl" />
+    <div class="pg-media__dialog">
+      <NpDialog Id="np-media-upload" Open Icon="upload" Title="上传文件">
+        <ChildContent>
+          <NpField For="np-media-file" Label="文件" Required Help="可一次选多个。">
+            <input class="pg-media__file" id="np-media-file" type="file" name="file" multiple required />
+          </NpField>
+          <NpInput Name="title" Label="标题" Help="留空用文件名；多选时只给第一个。" />
+          <NpInput Name="alt" Label="替代文本" />
+          <NpTextarea Name="caption" Label="说明" Rows="2" />
+        </ChildContent>
+        <Footer>
+          <NpButton Href="@listUrl">取消</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary">上传</NpButton>
+        </Footer>
+      </NpDialog>
+    </div>
+  </form>
+}
+
+@code {
+    private static readonly IReadOnlyList<NpSegment> _views = [new("grid", "网格", "grid"), new("list", "列表", "list")];
+
+    private MediaListModel? _model;
+    private IReadOnlyList<NpSegment> _types = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(
+            global::NetPress.Users.Capabilities.Content("media", global::NetPress.Users.Capabilities.Edit),
+            global::NetPress.Users.Capabilities.Content("media", global::NetPress.Users.Capabilities.EditOthers)))
+        {
+            return;
+        }
+
+        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        _model = await Lists.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (_model is null)
+        {
+            Forbid([
+                global::NetPress.Users.Capabilities.Content("media", global::NetPress.Users.Capabilities.Edit),
+                global::NetPress.Users.Capabilities.Content("media", global::NetPress.Users.Capabilities.EditOthers),
+            ]);
+            return;
+        }
+
+        _types = [.. _model.Types.Select(static t => new NpSegment(t.Key, t.Label))];
+    }
+
+    private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
