@@ -35,12 +35,12 @@
         <div class="np-field">
           <label class="np-label" for="c10-n1">登录后打开</label>
           <select class="np-select" id="c10-n1">
-            <option value="" selected disabled>请选择</option>
+            <option value="" selected disabled>选择…</option>
             <optgroup label="内容"><option>仪表盘</option><option>文章</option><option>页面</option><option>媒体库</option></optgroup>
             <optgroup label="外观"><option>主题</option><option>菜单</option></optgroup>
             <optgroup label="工具"><option>导入</option><option disabled>导出（需要导出能力）</option></optgroup>
           </select>
-          <span class="sb-cap">占位「请选择」：禁用的空值项，不能再选回</span>
+          <span class="sb-cap">占位「选择…」：禁用的空值项，不能再选回</span>
         </div>
         <div class="np-field">
           <label class="np-label" for="c10-n2">登录后打开</label>
@@ -58,8 +58,8 @@
         </div>
         <div class="np-field">
           <label class="np-label" for="c10-n4">文章默认分类<span class="np-label__req" aria-hidden="true">*</span></label>
-          <select class="np-select" id="c10-n4" aria-invalid="true" aria-describedby="c10-n4-e"><option value="" selected disabled>请选择</option><option>装备</option><option>行程</option><option>摄影</option></select>
-          <span class="np-field-error" id="c10-n4-e"><span class="np-ico"><np-icon name="error" size="16"></np-icon></span>请选一个默认分类。</span>
+          <select class="np-select" id="c10-n4" aria-invalid="true" aria-describedby="c10-n4-e"><option value="" selected disabled>选择…</option><option>装备</option><option>行程</option><option>摄影</option></select>
+          <span class="np-field-error" id="c10-n4-e"><span class="np-ico"><np-icon name="error" size="16"></np-icon></span>必填。</span>
           <span class="sb-cap">带错误：aria-invalid + 字段下错误</span>
         </div>
       </div>
@@ -95,7 +95,7 @@
                 </div>
                 <div class="np-option" role="option" id="c10-a-o3" aria-selected="false" aria-disabled="true">
                   <span class="np-avatar np-avatar--xs" aria-hidden="true">默</span>
-                  <span class="np-option__main"><span class="np-option__label"><mark class="np-mark">林</mark>默</span><span class="np-option__desc">作者 · 已锁定，不能再指定</span></span>
+                  <span class="np-option__main"><span class="np-option__label"><mark class="np-mark">林</mark>默</span><span class="np-option__desc">作者 · 已锁定</span></span>
                 </div>
               </div>
               <div class="np-listbox__foot"><span>3 个匹配</span><span>↑ ↓ 移动 · 回车选中</span></div>
@@ -131,7 +131,7 @@
                 <span class="np-combo__value"><span class="np-avatar np-avatar--xs" aria-hidden="true">陈</span>陈晓</span>
                 <span class="np-combo__end"><span class="np-combo__caret"><np-icon name="chevron-down" size="16"></np-icon></span></span>
               </div>
-              <span class="np-help" id="c10-d-h">你没有改他人文章作者的能力。</span>
+              <span class="np-help" id="c10-d-h">没有权限改他人文章的作者。</span>
               <span class="sb-cap">禁用 · 写原因</span>
             </div>
           </div>
@@ -200,7 +200,7 @@
                 <div class="np-option" role="option" aria-selected="false" aria-disabled="true"><span class="np-option__box"><np-icon name="check" size="12"></np-icon></span><span class="np-option__main"><span class="np-option__label">云海</span></span></div>
                 <div class="np-option" role="option" aria-selected="false" aria-disabled="true"><span class="np-option__box"><np-icon name="check" size="12"></np-icon></span><span class="np-option__main"><span class="np-option__label">自驾</span></span></div>
               </div>
-              <div class="np-listbox__foot"><span>已选 5 / 5，先移除一个再选</span></div>
+              <div class="np-listbox__foot"><span>已选满 5 个，先移除一个</span></div>
             </div>
           </div>
         </div>
@@ -245,7 +245,7 @@
                   <div class="np-option is-active" role="option" id="c10-h-o1" aria-selected="false"><span class="np-option__main"><span class="np-option__label"><mark class="np-mark">秦</mark>岭</span><span class="np-option__desc">8 篇</span></span></div>
                   <div class="np-option" role="option" aria-selected="false"><span class="np-option__main"><span class="np-option__label"><mark class="np-mark">秦</mark>岭北麓</span><span class="np-option__desc">2 篇</span></span></div>
                 </div>
-                <div class="np-listbox__foot"><span>你只能选已有的标签</span></div>
+                <div class="np-listbox__foot"><span>只能选已有标签</span></div>
               </div>
             </div>
           </div>
@@ -277,14 +277,14 @@
           <span class="sb-cap">出错</span>
           <div class="np-listbox" style="width: 240px;">
             <div class="np-listbox__search"><np-icon name="search" size="16"></np-icon><label class="np-sr" for="c10-r3">搜索文章</label><input id="c10-r3" value="露营"></div>
-            <div class="np-listbox__state np-listbox__state--error" role="alert"><np-icon name="error" size="18"></np-icon>搜索没有完成：服务器返回 503<button type="button" class="np-btn np-btn--sm"><np-icon name="refresh" size="16"></np-icon>重试</button></div>
+            <div class="np-listbox__state np-listbox__state--error" role="alert"><np-icon name="error" size="18"></np-icon>搜索失败<button type="button" class="np-btn np-btn--sm"><np-icon name="refresh" size="16"></np-icon>重试</button></div>
           </div>
         </div>
         <div class="sb-item">
           <span class="sb-cap">需要更多字符</span>
           <div class="np-listbox" style="width: 240px;">
             <div class="np-listbox__search"><np-icon name="search" size="16"></np-icon><label class="np-sr" for="c10-r4">搜索文章</label><input id="c10-r4" value="黄"></div>
-            <div class="np-listbox__state" role="status">再输入 1 个字开始搜索</div>
+            <div class="np-listbox__state" role="status">至少输入 2 个字</div>
           </div>
         </div>
       </div>
@@ -327,7 +327,7 @@
               <div class="np-listbox__list" role="listbox" aria-label="分类搜索结果" aria-multiselectable="true">
                 <div class="np-option is-active" role="option" aria-selected="true"><span class="np-option__box"><np-icon name="check" size="12"></np-icon></span><span class="np-option__main"><span class="np-option__label"><span class="np-option__path">装备 › </span><mark class="np-mark">帐</mark>篷</span></span></div>
               </div>
-              <div class="np-listbox__foot"><span>1 个匹配 · 清空搜索回到树</span></div>
+              <div class="np-listbox__foot"><span>1 个匹配</span></div>
             </div>
           </div>
         </div>
@@ -349,7 +349,6 @@
                 <div class="np-option" role="option" aria-selected="false"><span class="np-option__icon"><np-icon name="history" size="16"></np-icon></span><span class="np-option__main"><span class="np-option__label"><mark class="np-mark">太白</mark>县汽车站</span></span></div>
               </div>
             </div>
-            <span class="np-help">只给建议，可以输入任何值。建议来自以前活动填过的地点。</span>
           </div>
         </div>
       </div>

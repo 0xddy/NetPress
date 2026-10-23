@@ -59,8 +59,8 @@
         <span class="sb-cap">默认</span>
         <div class="np-dropzone">
           <span class="np-dropzone__icon"><svg data-icon="upload" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path></svg></span>
-          <span class="np-dropzone__title">把文件拖到这里上传</span>
-          <span class="np-text-sm">图片、PDF、视频，单个不超过 64 MB</span>
+          <span class="np-dropzone__title">把文件拖到这里</span>
+          <span class="np-text-sm">图片、PDF、视频 · 单个上限 64 MB</span>
           <button type="button" class="np-btn np-btn--sm" style="margin-top: 4px;">选择文件</button>
         </div>
       </div>
@@ -68,8 +68,8 @@
         <span class="sb-cap">拖入中（is-over）：浅石墨底、实线强调色边，文案改成松开后会发生什么</span>
         <div class="np-dropzone is-over">
           <span class="np-dropzone__icon"><svg data-icon="upload" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path></svg></span>
-          <span class="np-strong">松开鼠标，上传这 5 个文件</span>
-          <span class="np-text-sm">图片、PDF、视频，单个不超过 64 MB</span>
+          <span class="np-strong">松开上传 5 个文件</span>
+          <span class="np-text-sm">图片、PDF、视频 · 单个上限 64 MB</span>
           <span class="np-btn np-btn--sm" style="margin-top: 4px; visibility: hidden;" aria-hidden="true">选择文件</span>
         </div>
       </div>
@@ -114,7 +114,7 @@
               <span class="np-upload-item__icon"><svg data-icon="error" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 9l6 6M15 9l-6 6"></path></svg></span>
               <div class="np-upload-item__main">
                 <span class="np-upload-item__name">wugongshan-camp-4k.mov</span>
-                <div class="np-upload-item__meta"><span>超过 64 MB 上限（服务器返回 413）</span></div>
+                <div class="np-upload-item__meta"><span>超过 64 MB 上限</span></div>
               </div>
               <div class="np-upload-item__actions"><button type="button" class="np-btn np-btn--sm np-btn--ghost">重试</button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="从队列移除 wugongshan-camp-4k.mov"><svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
             </li>
@@ -150,7 +150,7 @@
     <div class="sb-panel" style="max-width: 640px;">
       <div class="np-dropzone np-dropzone--compact">
         <span class="np-dropzone__icon"><svg data-icon="package" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"></path></svg></span>
-        <span class="np-dropzone__text"><span class="np-dropzone__title">把插件包（.nupkg）拖到这里</span><span class="np-text-sm">一次一个，不超过 64 MB；只接受 NuGet 包</span></span>
+        <span class="np-dropzone__text"><span class="np-dropzone__title">把插件包（.nupkg）拖到这里</span><span class="np-text-sm">一次一个 · 上限 64 MB</span></span>
         <button type="button" class="np-btn np-btn--sm">选择文件</button>
       </div>
       <ul class="np-upload-list">
@@ -158,7 +158,7 @@
               <span class="np-upload-item__icon"><svg data-icon="package" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"></path></svg></span>
               <div class="np-upload-item__main">
                 <span class="np-upload-item__name">netpress.events.2.0.5.nupkg</span>
-                <div class="np-upload-item__meta"><span class="np-spinner np-spinner--sm" aria-hidden="true"></span><span>1.3 MB · 已上传，正在校验签名和哈希…</span></div>
+                <div class="np-upload-item__meta"><span class="np-spinner np-spinner--sm" aria-hidden="true"></span><span>1.3 MB · 正在校验签名…</span></div>
               </div>
               <div class="np-upload-item__actions"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="取消"><svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
             </li>
@@ -166,7 +166,7 @@
               <span class="np-upload-item__icon"><svg data-icon="package" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"></path></svg></span>
               <div class="np-upload-item__main">
                 <span class="np-upload-item__name">netpress.forms.1.4.0.nupkg</span>
-                <div class="np-upload-item__meta"><span>签名有效 · NetPress 官方 · 哈希一致</span><a href="P19-Plugins.html">查看详情并安装</a></div>
+                <div class="np-upload-item__meta"><span>签名有效 · NetPress 官方 · 哈希一致</span><a href="P19-Plugins.html">查看并安装</a></div>
               </div>
               <div class="np-upload-item__actions"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="移除"><svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
             </li>
@@ -193,7 +193,7 @@
             <span class="np-timeline__dot np-timeline__dot--danger"><svg data-icon="lock" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M7.5 10.5h9a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1 -2.5 2.5h-9a2.5 2.5 0 0 1 -2.5 -2.5v-5a2.5 2.5 0 0 1 2.5 -2.5zM8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"></path></svg></span>
             <div class="np-timeline__main">
               <div class="np-timeline__head"><span class="np-timeline__title">登录失败</span><time class="np-timeline__time" datetime="2026-10-23T16:40:00+08:00">16:40</time></div>
-              <p class="np-timeline__text">登录名 zhou 连续 3 次密码错误 · 来自 203.0.113.24 · 已暂时锁定 15 分钟</p>
+              <p class="np-timeline__text">zhou 连续 3 次密码不对 · 203.0.113.24 · 已锁定 15 分钟</p>
             </div>
           </li>
           <li class="np-timeline__item">
@@ -214,7 +214,7 @@
             <span class="np-timeline__dot np-timeline__dot--info"><svg data-icon="plugins" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg></span>
             <div class="np-timeline__main">
               <div class="np-timeline__head"><span class="np-timeline__title">启用插件</span><time class="np-timeline__time" datetime="2026-10-23T09:30:00+08:00">09:30</time></div>
-              <p class="np-timeline__text"><a href="P13-UserEdit.html">周以宁</a> 启用了 <a href="P19-Plugins.html">活动日历</a> 2.0.4 · 用时 612 ms</p>
+              <p class="np-timeline__text"><a href="P13-UserEdit.html">周以宁</a> 启用了 <a href="P19-Plugins.html">活动日历</a> 2.0.4</p>
             </div>
           </li>
           </ol>
@@ -235,7 +235,7 @@
             <span class="np-timeline__dot"><svg data-icon="clock" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3.5 2"></path></svg></span>
             <div class="np-timeline__main">
               <div class="np-timeline__head"><span class="np-timeline__title">自动保存</span><time class="np-timeline__time" datetime="2026-10-23T16:55:00+08:00">今天 16:55</time></div>
-              <p class="np-timeline__text"><a href="P13-UserEdit.html">周以宁</a> 编辑时自动保存，只保留最近一份 · <a href="P06-Revisions.html">对比</a></p>
+              <p class="np-timeline__text"><a href="P13-UserEdit.html">周以宁</a> · <a href="P06-Revisions.html">对比</a></p>
             </div>
           </li>
           <li class="np-timeline__item">
@@ -249,7 +249,7 @@
             <span class="np-timeline__dot np-timeline__dot--info"><svg data-icon="undo" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg></span>
             <div class="np-timeline__main">
               <div class="np-timeline__head"><span class="np-timeline__title">恢复为修订 #9</span><time class="np-timeline__time" datetime="2026-10-22T21:40:00+08:00">昨天 21:40</time></div>
-              <p class="np-timeline__text"><a href="P13-UserEdit.html">周以宁</a> · 恢复前的内容存为修订 #11 · <a href="P06-Revisions.html">对比</a></p>
+              <p class="np-timeline__text"><a href="P13-UserEdit.html">周以宁</a> · 恢复前存为修订 #11 · <a href="P06-Revisions.html">对比</a></p>
             </div>
           </li>
           <li class="np-timeline__item">
@@ -280,7 +280,7 @@
           <div class="np-lightbox__img" role="img" aria-label="秋天的秦岭，山坡上是黄色和红色的树" style="width: 540px; height: 360px; background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%);"></div>
           <button type="button" class="np-lightbox__nav np-lightbox__nav--next" aria-label="下一张"><svg data-icon="chevron-right" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9.5 6l6 6-6 6"></path></svg></button>
         </div>
-        <p class="np-lightbox__caption">十月中旬，太白山汤峪口 · 2400 × 1600 · 1.8 MB</p>
+        <p class="np-lightbox__caption">十月中旬，太白山汤峪口 · 2400 × 1600</p>
         <div class="np-lightbox__thumbs" role="group" aria-label="缩略图">
           <button type="button" class="np-lightbox__thumb" aria-label="第 1 张：黄山雨后云海"><span style="display: block; width: 100%; height: 100%; background: linear-gradient(180deg, #DDE3EA 0%, #B8C4CF 58%, #5B6670 59%, #3F4850 100%);"></span></button>
           <button type="button" class="np-lightbox__thumb" aria-label="第 2 张：武功山草甸"><span style="display: block; width: 100%; height: 100%; background: linear-gradient(170deg, #D6DEE6 0%, #A9BACB 50%, #8C9A6A 51%, #6B7A4E 100%);"></span></button>
@@ -298,7 +298,7 @@
   <section class="sb-sec">
     <div class="sb-dos">
       <div class="sb-do sb-do--yes"><span class="sb-do__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span><strong>限制先说。</strong>类型和大小写在拖放区里；浏览器能判断的，选文件时就拦下，不让人等上传完才知道。</span></div>
-      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span><strong>失败要说原因和上限。</strong>写「超过 64 MB 上限（服务器返回 413）」，不写「上传失败」；能重试的给「重试」。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span><strong>失败要说原因和上限。</strong>写「超过 64 MB 上限」，不写「上传失败」；能重试的给「重试」。</span></div>
       <div class="sb-do sb-do--yes"><span class="sb-do__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span><strong>时间线一行一件事。</strong>人、动作、对象都写全，对象是能点进去的链接；修订给「对比」，恢复也记成一条。</span></div>
       <div class="sb-do sb-do--no"><span class="sb-do__mark"><svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></span><span>不只用进度条表示状态（要配文字）；不在上传完成后自动跳走；不用时间线的颜色区分操作种类；预览里不放编辑表单，也不自动轮播。</span></div>
     </div>

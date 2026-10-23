@@ -74,19 +74,19 @@
         <div class="np-field">
           <label class="np-label" for="c2-d">登录名</label>
           <input class="np-input" id="c2-d" value="zhou" readonly>
-          <span class="np-help">登录名创建后不能修改。</span>
+          <span class="np-help">创建后不能改。</span>
           <span class="sb-cap">只读</span>
         </div>
         <div class="np-field">
           <label class="np-label" for="c2-e">安装来源</label>
           <input class="np-input" id="c2-e" value="nuget.org" disabled>
-          <span class="np-help">不可变部署模式下不能改。</span>
+          <span class="np-help">不可变部署下不能改。</span>
           <span class="sb-cap">禁用</span>
         </div>
         <div class="np-field">
           <label class="np-label" for="c2-f">邮箱<span class="np-label__req" aria-hidden="true">*</span></label>
           <input class="np-input" id="c2-f" value="zhou@example" aria-invalid="true" aria-describedby="c2-f-e">
-          <span class="np-field-error" id="c2-f-e"><span class="np-ico"><svg data-icon="error" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 9l6 6M15 9l-6 6"></path></svg></span>邮箱格式不对，缺少域名后缀。</span>
+          <span class="np-field-error" id="c2-f-e"><span class="np-ico"><svg data-icon="error" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 9l6 6M15 9l-6 6"></path></svg></span>邮箱格式不对。</span>
           <span class="sb-cap">校验失败</span>
         </div>
       </div>
@@ -97,12 +97,12 @@
     <section class="sb-panel">
       <h3 class="sb-panel__title">字段的结构</h3>
       <div class="np-field">
-        <label class="np-label" for="c2-g">永久链接<span class="np-label__req" aria-hidden="true">*</span><span class="np-label__opt">（slug）</span></label>
+        <label class="np-label" for="c2-g">永久链接<span class="np-label__req" aria-hidden="true">*</span></label>
         <div class="np-input-group">
           <span class="np-input-group__addon">shanhai.example.com/posts/</span>
           <input class="np-input" id="c2-g" value="autumn-hiking-gear" aria-describedby="c2-g-h">
         </div>
-        <span class="np-help" id="c2-g-h">只能用小写字母、数字和短横线。改了以后旧地址会自动跳转到新地址。</span>
+        <span class="np-help" id="c2-g-h">小写字母、数字和连字符。改后旧地址自动跳转。</span>
       </div>
       <table class="sb-table">
         <tr><th>部件</th><th>规则</th></tr>
@@ -166,7 +166,7 @@
             <input class="np-input" id="c2v-c" type="text" value="Qinling-Trail-0923" aria-describedby="c2v-c-h">
             <span class="np-input-wrap__end"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="隐藏密码" aria-pressed="true"><svg data-icon="eye-off" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 4l16 16M9.9 5.8A9.6 9.6 0 0 1 12 5.5c4 0 7.5 2.3 9.5 6.5a14 14 0 0 1-2.4 3.5M6.6 7.1C4.9 8.3 3.5 10 2.5 12c2 4.2 5.5 6.5 9.5 6.5 1.7 0 3.3-.4 4.7-1.2M10 10a3 3 0 0 0 4 4"></path></svg></button></span>
           </div>
-          <span class="np-help" id="c2v-c-h">正在显示明文。至少 12 个字符。</span>
+          <span class="np-help" id="c2v-c-h">至少 8 位。</span>
         </div>
         <span class="sb-spec">只读可复制</span>
         <div class="np-field">
@@ -204,14 +204,14 @@
           <label class="np-label" for="c2v-g">SEO 标题</label>
           <input class="np-input" id="c2v-g" value="秋日登山装备清单：从秦岭到川西，十月进山前要准备的三十样东西与取舍" aria-invalid="true" aria-describedby="c2v-g-e">
           <div class="np-field__foot">
-            <span class="np-field-error" id="c2v-g-e"><span class="np-ico"><svg data-icon="error" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 9l6 6M15 9l-6 6"></path></svg></span>超出 4 个字，搜索结果里会被截断。</span>
+            <span class="np-field-error" id="c2v-g-e"><span class="np-ico"><svg data-icon="error" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 9l6 6M15 9l-6 6"></path></svg></span>超出 4 个字，搜索结果会截断。</span>
             <span class="np-counter" data-state="over">64 / 60</span>
           </div>
         </div>
         <div class="np-field">
           <label class="np-label" for="c2v-h">摘要</label>
           <textarea class="np-textarea np-textarea--auto" id="c2v-h" rows="3">十月的秦岭已经入秋，这份清单按「必带 / 视天气 / 可选」三档整理，最后附上川西高海拔路段要额外准备的几样。</textarea>
-          <div class="np-field__foot"><span class="np-help">随内容长高，最少 3 行、最多 10 行。</span><span class="np-counter">52 / 300</span></div>
+          <div class="np-field__foot"><span class="np-help">留空取正文第一段。</span><span class="np-counter">52 / 300</span></div>
         </div>
       </div>
 
@@ -223,7 +223,7 @@
             <input class="np-input" id="c2v-i" value="qinling" aria-busy="true" aria-describedby="c2v-i-h">
             <span class="np-input-wrap__end"><span class="np-spinner" aria-hidden="true"></span></span>
           </div>
-          <span class="np-help" id="c2v-i-h">正在检查是否和已有别名重复…</span>
+          <span class="np-help" id="c2v-i-h">正在检查…</span>
         </div>
         <div class="np-field">
           <label class="np-label" for="c2v-j">标签别名</label>
@@ -231,7 +231,7 @@
             <input class="np-input" id="c2v-j" value="qinling-north" aria-describedby="c2v-j-h">
             <span class="np-input-wrap__end"><span class="np-input-wrap__ok" aria-hidden="true"><svg data-icon="success" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8 12.3l2.8 2.8 5.4-5.4"></path></svg></span></span>
           </div>
-          <span class="np-help np-success-text" id="c2v-j-h">可以使用。</span>
+          <span class="np-help np-success-text" id="c2v-j-h">可用。</span>
         </div>
       </div>
 
@@ -253,7 +253,7 @@
             <input class="np-input" id="c2v-l" type="number" value="50" min="0" max="50" aria-describedby="c2v-l-h">
             <button type="button" class="np-number__btn np-number__btn--plus" aria-label="加 1" disabled><svg data-icon="plus" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg></button>
           </div>
-          <div class="np-inline-alert np-inline-alert--warning" id="c2v-l-h"><span class="np-ico"><svg data-icon="warning" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.3 4.3a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3zM12 9.5v4M11.25 16.6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></span><span>最多 50 人，已把 80 调整为 50。</span></div>
+          <div class="np-inline-alert np-inline-alert--warning" id="c2v-l-h"><span class="np-ico"><svg data-icon="warning" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.3 4.3a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3zM12 9.5v4M11.25 16.6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></span><span>最多 50 人，已调整为 50。</span></div>
         </div>
       </div>
 
@@ -279,7 +279,7 @@
         <div class="np-field">
           <label class="np-label" for="c2-l">摘要</label>
           <textarea class="np-textarea" id="c2-l" rows="3">十月的秦岭已经入秋，这份清单按「必带 / 视天气 / 可选」三档整理。</textarea>
-          <span class="np-help">留空时取正文第一段。<span class="np-num">38 / 300</span></span>
+          <span class="np-help">留空取正文第一段。<span class="np-num">38 / 300</span></span>
         </div>
       </div>
       <div class="sb-panel">
@@ -287,7 +287,7 @@
         <div class="np-field">
           <label class="np-label" for="c2-m">时区</label>
           <select class="np-select" id="c2-m"><option>(UTC+08:00) 亚洲 / 上海</option><option>(UTC+00:00) 协调世界时</option></select>
-          <span class="np-help">现在是 2026-10-23 17:05。</span>
+          <span class="np-help">现在是 2026-10-23 星期五 17:05。</span>
         </div>
         <div class="np-field">
           <span class="np-label" id="c2-n">文章列表样式</span>
@@ -316,7 +316,7 @@
       </div>
       <div class="sb-panel">
         <span class="sb-spec">boolean → 开关（立刻生效或独立的开 / 关）</span>
-        <label class="np-switch"><input type="checkbox" role="switch" checked><span class="np-switch__track"></span><span>输出 JSON-LD 结构化数据</span></label>
+        <label class="np-switch"><input type="checkbox" role="switch" checked><span class="np-switch__track"></span><span>输出 JSON-LD</span></label>
         <label class="np-switch"><input type="checkbox" role="switch"><span class="np-switch__track"></span><span>自动更新</span></label>
         <label class="np-switch is-disabled"><input type="checkbox" role="switch" checked disabled><span class="np-switch__track"></span><span>自动更新（不可变部署）</span></label>
         <span class="sb-cap">32 × 20，开为石墨。表单里要「保存」才生效的布尔项用复选框，不用开关。</span>
@@ -325,8 +325,8 @@
         <span class="sb-spec">复选 · 单选</span>
         <div class="np-choice-list">
           <label class="np-check"><input type="checkbox" checked><span class="np-check__text">保持登录</span></label>
-          <label class="np-check"><input type="checkbox"><span class="np-check__text">同时删除它的数据<span class="np-check__help">文档存储、设置与激活状态；插件自己的表由它的卸载逻辑删除。</span></span></label>
-          <label class="np-check is-disabled"><input type="checkbox" disabled><span class="np-check__text">强制安装（签名错误不能越过）</span></label>
+          <label class="np-check"><input type="checkbox"><span class="np-check__text">同时删除它的数据<span class="np-check__help">文档存储、设置与激活状态。</span></span></label>
+          <label class="np-check is-disabled"><input type="checkbox" disabled><span class="np-check__text">强制安装</span></label>
         </div>
         <div class="np-divider"></div>
         <div class="np-choice-list" role="radiogroup" aria-label="可见性">
@@ -344,7 +344,7 @@
             <input class="np-input" id="c2-s" value="#2F5D50">
             <button type="button" class="np-btn np-btn--ghost np-btn--sm">恢复默认</button>
           </div>
-          <span class="np-help">主题默认 #2F5D50。已自定义。</span>
+          <span class="np-help">主题默认 #2F5D50。</span>
         </div>
       </div>
       <div class="sb-panel">
@@ -363,7 +363,7 @@
           <span class="np-label">默认分享图</span>
           <div class="np-media-field">
             <span class="np-media-field__thumb"><svg data-icon="media" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg></span>
-            <div class="np-media-field__body"><span class="np-help">未选择。建议 1200 × 630。</span><div class="np-row"><button type="button" class="np-btn np-btn--sm">选择图片</button></div></div>
+            <div class="np-media-field__body"><span class="np-help">建议 1200 × 630。</span><div class="np-row"><button type="button" class="np-btn np-btn--sm">选择图片</button></div></div>
           </div>
         </div>
       </div>
@@ -380,7 +380,7 @@
             <div class="np-dropdown__item is-active"><span><mark class="np-mark">秦</mark>岭</span><span class="np-dropdown__hint">12 篇</span></div>
             <div class="np-dropdown__item"><span>新建标签「秦」</span><span class="np-dropdown__hint">回车</span></div>
           </div>
-          <span class="np-help">用逗号或回车分隔。只有「分配」能力时不能新建，只能从已有里选。</span>
+          <span class="np-help">用逗号或回车分隔。</span>
         </div>
       </div>
       <div class="sb-panel">
@@ -401,7 +401,7 @@
           <textarea class="np-textarea np-textarea--mono" id="c2-v" rows="4">User-agent: *
 Disallow: /drafts/
 Sitemap: https://shanhai.example.com/sitemap.xml</textarea>
-          <div class="np-inline-alert np-inline-alert--warning"><span class="np-ico"><svg data-icon="shield" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"></path></svg></span><span>你没有「不过滤 HTML」能力，保存时会去掉脚本和事件属性。</span></div>
+          <div class="np-inline-alert np-inline-alert--warning"><span class="np-ico"><svg data-icon="shield" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"></path></svg></span><span>保存时会去掉脚本和事件属性。</span></div>
         </div>
       </div>
       <div class="sb-panel">

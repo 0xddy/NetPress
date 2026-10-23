@@ -35,10 +35,9 @@
         <div class="sb-item">
           <span class="sb-cap">行的「更多」</span>
           <div class="np-dropdown" role="menu" aria-label="更多操作" style="width: 220px;">
-            <button type="button" class="np-dropdown__item" role="menuitem"><np-icon name="eye" size="18"></np-icon>查看</button>
+            <button type="button" class="np-dropdown__item" role="menuitem" aria-disabled="true"><np-icon name="eye" size="18"></np-icon>查看<span class="np-dropdown__hint">未发布</span></button>
             <button type="button" class="np-dropdown__item" role="menuitem"><np-icon name="copy" size="18"></np-icon>复制为新草稿</button>
             <button type="button" class="np-dropdown__item" role="menuitem"><np-icon name="history" size="18"></np-icon>修订记录</button>
-            <button type="button" class="np-dropdown__item" role="menuitem" aria-disabled="true"><np-icon name="send" size="18"></np-icon>发布<span class="np-dropdown__hint">需要发布权限</span></button>
             <div class="np-dropdown__sep" role="separator"></div>
             <button type="button" class="np-dropdown__item np-dropdown__item--danger" role="menuitem"><np-icon name="trash" size="18"></np-icon>移到回收站</button>
           </div>
@@ -86,10 +85,10 @@
             </li>
             <li class="np-list__item" style="align-items: flex-start; padding: 12px 16px;">
               <span class="np-ico" style="color: var(--npa-text-2); padding-top: 2px;"><np-icon name="package" size="18"></np-icon></span>
-              <div class="np-list__main" style="gap: 2px;"><span>2 个插件有可用更新</span><span class="np-list__meta">昨天 22:00 · <a href="@P19">去更新</a></span></div>
+              <div class="np-list__main" style="gap: 2px;"><span>2 个插件有更新</span><span class="np-list__meta">昨天 22:00 · <a href="@P19">去更新</a></span></div>
             </li>
           </ul>
-          <div class="np-popover__foot"><span class="np-muted">只显示最近 7 天</span><a href="@P25">打开诊断</a></div>
+          <div class="np-popover__foot"><a href="@P25">打开诊断</a></div>
         </div>
       </div></div>
     </section>
@@ -119,7 +118,7 @@
         <div class="sb-dir sb-dir--col">
           <span class="sb-spec">bottom</span>
           <button type="button" class="np-icon-btn is-hover" aria-label="帮助" aria-describedby="c8-tb"><np-icon name="help" size="18"></np-icon></button>
-          <span class="np-tooltip np-arrow" data-placement="bottom" role="tooltip" id="c8-tb">在顶栏贴边时翻到下方</span>
+          <span class="np-tooltip np-arrow" data-placement="bottom" role="tooltip" id="c8-tb">帮助</span>
         </div>
         <div class="sb-dir">
           <span class="sb-spec">left</span>
@@ -143,7 +142,7 @@
         <button type="button" class="np-btn np-btn--sm" aria-expanded="true" aria-controls="c8-pop1"><np-icon name="package" size="16"></np-icon>依赖 1 个插件</button>
         <div class="np-popover np-arrow" data-placement="bottom" role="dialog" aria-labelledby="c8-pop1-t" id="c8-pop1">
           <div class="np-popover__head"><strong id="c8-pop1-t">插件依赖</strong></div>
-          <div class="np-popover__body"><p>「活动日历」需要 表单 ≥ 1.3，已安装 1.3.2。</p><p class="np-soft">停用「表单」时，活动日历会一起停用。</p></div>
+          <div class="np-popover__body"><p>需要「表单」≥ 1.3，已安装 1.3.2。</p><p class="np-soft">停用「表单」会一起停用它。</p></div>
           <div class="np-popover__foot"><span class="np-muted">netpress.events 2.0.4</span><a class="np-btn np-btn--sm" href="@P19">查看详情</a></div>
         </div>
         <span class="sb-spec">bottom</span>
@@ -152,7 +151,7 @@
         <button type="button" class="np-btn np-btn--sm" aria-expanded="true" aria-controls="c8-pop2"><np-icon name="package" size="16"></np-icon>被 2 个插件依赖</button>
         <div class="np-popover np-arrow" data-placement="right" role="dialog" aria-labelledby="c8-pop2-t" id="c8-pop2">
           <div class="np-popover__head"><strong id="c8-pop2-t">插件依赖</strong></div>
-          <div class="np-popover__body"><p>活动日历、邮件订阅都依赖「表单」。</p><p class="np-soft">要停用它，这两个插件也得一起停用。</p></div>
+          <div class="np-popover__body"><p>活动日历、邮件订阅依赖「表单」。</p><p class="np-soft">停用「表单」会一起停用它们。</p></div>
           <div class="np-popover__foot"><span class="np-muted">netpress.forms 1.3.2</span><a class="np-btn np-btn--sm" href="@P19">查看详情</a></div>
         </div>
         <span class="sb-spec">right</span>
@@ -169,7 +168,7 @@
         <div class="sb-dlg-stage">
           <div class="np-dialog" role="dialog" aria-modal="true" aria-labelledby="c8-d1">
             <div class="np-dialog__head"><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d1">停用插件「表单」？</h3></div></div>
-            <div class="np-dialog__body"><p>它注册的菜单、设置页和列表列会立即消失；表单和提交记录都保留，重新启用就回来。</p></div>
+            <div class="np-dialog__body"><p>前台表单停止工作；数据保留，重新启用即恢复。</p></div>
             <div class="np-dialog__foot np-dialog__foot--end"><button type="button" class="np-btn">取消</button><button type="button" class="np-btn np-btn--primary">停用</button></div>
           </div>
         </div>
@@ -179,10 +178,10 @@
         <span class="sb-cap">依赖冲突（409）：列出受影响项，一并处理</span>
         <div class="sb-dlg-stage">
           <div class="np-dialog" role="dialog" aria-modal="true" aria-labelledby="c8-d2">
-            <div class="np-dialog__head"><span class="np-dialog__icon np-dialog__icon--warning"><np-icon name="warning" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d2">还有 2 个插件依赖「表单」</h3><p class="np-dialog__sub">要停用「表单」，它们也得一起停用。</p></div></div>
+            <div class="np-dialog__head"><span class="np-dialog__icon np-dialog__icon--warning"><np-icon name="warning" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d2">还有 2 个插件依赖「表单」</h3><p class="np-dialog__sub">它们会一起停用。</p></div></div>
             <div class="np-dialog__body">
               <ul class="np-list" style="border: 1px solid var(--npa-border); border-radius: 8px;">
-                <li class="np-list__item" style="border-top: 0; padding: 10px 14px;"><np-icon name="plugins" size="18"></np-icon><span class="np-list__main"><span class="np-list__title">活动日历</span><span class="np-list__meta">netpress.events 2.0.4 · 用表单收报名</span></span></li>
+                <li class="np-list__item" style="border-top: 0; padding: 10px 14px;"><np-icon name="plugins" size="18"></np-icon><span class="np-list__main"><span class="np-list__title">活动日历</span><span class="np-list__meta">netpress.events 2.0.4</span></span></li>
                 <li class="np-list__item" style="padding: 10px 14px;"><np-icon name="plugins" size="18"></np-icon><span class="np-list__main"><span class="np-list__title">邮件订阅</span><span class="np-list__meta">acme.newsletter 1.4.0</span></span></li>
               </ul>
             </div>
@@ -196,7 +195,7 @@
         <div class="sb-dlg-stage">
           <div class="np-dialog np-dialog--sm" role="alertdialog" aria-modal="true" aria-labelledby="c8-d3">
             <div class="np-dialog__head"><span class="np-dialog__icon np-dialog__icon--danger"><np-icon name="trash" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d3">永久删除 3 条评论？</h3></div></div>
-            <div class="np-dialog__body"><p>它们的回复（共 5 条）会一起删除，不能恢复。</p></div>
+            <div class="np-dialog__body"><p>5 条回复会一起删除，不能恢复。</p></div>
             <div class="np-dialog__foot np-dialog__foot--end"><button type="button" class="np-btn">取消</button><button type="button" class="np-btn np-btn--danger">永久删除</button></div>
           </div>
         </div>
@@ -206,11 +205,11 @@
         <span class="sb-cap">最高级危险：勾选确认 + 输入名称（删包并删数据、删用户并转移内容、清空主题设置）</span>
         <div class="sb-dlg-stage">
           <div class="np-dialog" role="alertdialog" aria-modal="true" aria-labelledby="c8-d4">
-            <div class="np-dialog__head"><span class="np-dialog__icon np-dialog__icon--danger"><np-icon name="package" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d4">卸载「表单」并删除数据</h3><p class="np-dialog__sub">netpress.forms · 已安装 1.3.1、1.3.2 两个版本</p></div></div>
+            <div class="np-dialog__head"><span class="np-dialog__icon np-dialog__icon--danger"><np-icon name="package" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d4">卸载「表单」并删除数据</h3><p class="np-dialog__sub">netpress.forms · 1.3.1、1.3.2</p></div></div>
             <div class="np-dialog__body">
-              <div class="np-field"><label class="np-label" for="c8-ver">卸载哪个版本</label><select class="np-select" id="c8-ver"><option>全部版本</option><option>1.3.1（未启用）</option></select></div>
-              <label class="np-check"><input type="checkbox" checked><span class="np-check__text">同时删除它的数据<span class="np-check__help">文档存储、设置与激活状态；插件自己的数据表由它的卸载逻辑删除。126 条提交记录会一起删除。</span></span></label>
-              <div class="np-field"><label class="np-label" for="c8-confirm">输入插件 ID <span class="np-code-inline">netpress.forms</span> 确认</label><input class="np-input np-input--mono is-focus" id="c8-confirm" value="netpress.for"></div>
+              <div class="np-field"><label class="np-label" for="c8-ver">版本</label><select class="np-select" id="c8-ver"><option>全部版本</option><option>1.3.1（未启用）</option></select></div>
+              <label class="np-check"><input type="checkbox" checked><span class="np-check__text">同时删除它的数据<span class="np-check__help">126 条提交记录和插件设置。</span></span></label>
+              <div class="np-field"><label class="np-label" for="c8-confirm">输入 <span class="np-code-inline">netpress.forms</span> 确认</label><input class="np-input np-input--mono is-focus" id="c8-confirm" value="netpress.for"></div>
             </div>
             <div class="np-dialog__foot np-dialog__foot--end"><button type="button" class="np-btn">取消</button><button type="button" class="np-btn np-btn--danger" disabled>卸载并删除数据</button></div>
           </div>
@@ -221,7 +220,7 @@
         <span class="sb-cap">长操作进行中（重建站点运行时）：不能关，按钮全部收起</span>
         <div class="sb-dlg-stage">
           <div class="np-dialog np-dialog--sm" role="dialog" aria-modal="true" aria-labelledby="c8-d5" aria-busy="true">
-            <div class="np-dialog__head"><span class="np-dialog__icon"><span class="np-spinner" aria-hidden="true"></span></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d5">正在启用「表单」…</h3><p class="np-dialog__sub">正在重建站点运行时，通常不到一秒。</p></div></div>
+            <div class="np-dialog__head"><span class="np-dialog__icon"><span class="np-spinner" aria-hidden="true"></span></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d5">正在启用「表单」…</h3><p class="np-dialog__sub">重建站点运行时，通常不到一秒。</p></div></div>
             <div class="np-dialog__body">
               <ol class="np-checklist">
                 <li class="is-done"><span class="np-checklist__mark"><np-icon name="check" size="16"></np-icon></span>解析依赖<span class="np-checklist__time">38 ms</span></li>
@@ -238,7 +237,7 @@
         <span class="sb-cap">长操作结果：成功 / 失败（站点未改动）</span>
         <div class="sb-dlg-stage" style="flex-direction: column; align-items: center; gap: 20px;">
           <div class="np-dialog np-dialog--sm" role="dialog" aria-modal="true" aria-labelledby="c8-d6">
-            <div class="np-dialog__head"><span class="np-dialog__icon np-dialog__icon--success"><np-icon name="success" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d6">「表单」已启用</h3><p class="np-dialog__sub">已生效 · 描述版本 43 · 用时 612 ms。侧栏新增了「表单」菜单。</p></div></div>
+            <div class="np-dialog__head"><span class="np-dialog__icon np-dialog__icon--success"><np-icon name="success" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d6">「表单」已启用</h3><p class="np-dialog__sub">已生效 · 描述版本 43 · 612 ms</p></div></div>
             <div class="np-dialog__foot np-dialog__foot--end"><a class="np-btn" href="#">去设置表单</a><button type="button" class="np-btn np-btn--primary">完成</button></div>
           </div>
           <div class="np-dialog np-dialog--sm" role="alertdialog" aria-modal="true" aria-labelledby="c8-d7">
@@ -255,9 +254,9 @@
         <span class="sb-cap">版本冲突（412）</span>
         <div class="sb-dlg-stage">
           <div class="np-dialog" role="alertdialog" aria-modal="true" aria-labelledby="c8-d8">
-            <div class="np-dialog__head"><span class="np-dialog__icon np-dialog__icon--warning"><np-icon name="history" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d8">这篇文章已被别人修改</h3><p class="np-dialog__sub">林舟在 17:02 保存了新版本，晚于你打开的时间（16:48）。</p></div></div>
+            <div class="np-dialog__head"><span class="np-dialog__icon np-dialog__icon--warning"><np-icon name="history" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d8">这篇文章已被别人修改</h3><p class="np-dialog__sub">林舟在 17:02 保存了新版本。</p></div></div>
             <div class="np-dialog__body">
-              <p>你的改动还在本页没有丢。可以先看看对方改了什么再决定。<a href="@P06">对比两个版本</a></p>
+              <p>载入最新版本会丢掉你的改动；仍然覆盖会盖掉林舟的改动。<a href="@P06">对比两个版本</a></p>
             </div>
             <div class="np-dialog__foot"><span class="np-dialog__foot-start"><button type="button" class="np-btn np-btn--ghost np-btn--danger-quiet">仍然覆盖</button></span><button type="button" class="np-btn">取消</button><button type="button" class="np-btn np-btn--primary">载入最新版本</button></div>
           </div>
@@ -269,8 +268,8 @@
         <div class="sb-dlg-stage">
           <div class="np-dialog np-dialog--sm" role="alertdialog" aria-modal="true" aria-labelledby="c8-d9">
             <div class="np-dialog__head"><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d9">有改动还没保存</h3></div></div>
-            <div class="np-dialog__body"><p>离开这一页，标题和正文的改动会丢失。</p></div>
-            <div class="np-dialog__foot"><span class="np-dialog__foot-start"><button type="button" class="np-btn np-btn--ghost">不保存，离开</button></span><button type="button" class="np-btn np-btn--primary">留下继续编辑</button></div>
+            <div class="np-dialog__body"><p>离开这一页，改动会丢失。</p></div>
+            <div class="np-dialog__foot"><span class="np-dialog__foot-start"><button type="button" class="np-btn np-btn--ghost">不保存，离开</button></span><button type="button" class="np-btn np-btn--primary">继续编辑</button></div>
           </div>
         </div>
       </div>
@@ -279,10 +278,10 @@
         <span class="sb-cap">一次性密钥：确认保存后才能关闭</span>
         <div class="sb-dlg-stage">
           <div class="np-dialog" role="dialog" aria-modal="true" aria-labelledby="c8-d10">
-            <div class="np-dialog__head"><span class="np-dialog__icon"><np-icon name="key" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d10">令牌「同步脚本」已创建</h3><p class="np-dialog__sub">完整令牌只显示这一次。关掉以后只能看到前缀 np_9f3k。</p></div></div>
+            <div class="np-dialog__head"><span class="np-dialog__icon"><np-icon name="key" size="20"></np-icon></span><div class="np-dialog__titles"><h3 class="np-dialog__title" id="c8-d10">令牌「同步脚本」已创建</h3><p class="np-dialog__sub">令牌只显示这一次。</p></div></div>
             <div class="np-dialog__body">
               <div class="np-input-group"><label class="np-sr" for="c8-secret">令牌</label><input class="np-input np-input--mono" id="c8-secret" value="np_9f3k2xqz7h1m4c8vT0aLwq5RbYe3" readonly><button type="button" class="np-btn"><np-icon name="copy" size="16"></np-icon>复制</button></div>
-              <label class="np-check"><input type="checkbox"><span class="np-check__text">我已把令牌保存到安全的地方</span></label>
+              <label class="np-check"><input type="checkbox"><span class="np-check__text">我已保存令牌</span></label>
             </div>
             <div class="np-dialog__foot np-dialog__foot--end"><button type="button" class="np-btn np-btn--primary" disabled>完成</button></div>
           </div>
@@ -301,7 +300,7 @@
         <div class="np-drawer__body">
           <div style="aspect-ratio: 3 / 2; border-radius: 8px; background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%);" role="img" aria-label="预览：秦岭秋色"></div>
           <dl class="np-dl"><dt>类型</dt><dd>image/jpeg · 1.8 MB</dd><dt>尺寸</dt><dd>2400 × 1600</dd><dt>上传</dt><dd>周以宁 · 10-22 21:30</dd></dl>
-          <div class="np-field"><label class="np-label" for="c8-alt">替代文本</label><input class="np-input" id="c8-alt" value="秋天的秦岭，山坡上是黄色和红色的树"><span class="np-help">给看不到图片的人描述画面。</span></div>
+          <div class="np-field"><label class="np-label" for="c8-alt">替代文本</label><input class="np-input" id="c8-alt" value="秋天的秦岭，山坡上是黄色和红色的树"><span class="np-help">描述画面内容；装饰图可留空。</span></div>
           <div class="np-field"><label class="np-label" for="c8-cap">说明</label><textarea class="np-textarea" id="c8-cap" rows="2">十月中旬，太白山汤峪口。</textarea></div>
         </div>
         <div class="np-drawer__foot"><button type="button" class="np-btn np-btn--ghost np-btn--danger-quiet"><np-icon name="trash" size="16"></np-icon>删除</button><span class="np-spacer"></span><button type="button" class="np-btn np-btn--primary">保存</button></div>
@@ -313,11 +312,11 @@
     <div class="sb-sec__head"><h2 class="sb-sec__title">命令面板</h2><span class="sb-sec__note">Ctrl K 或点顶栏搜索框打开；距顶 96 居中，宽 640；结果分组：命令、内容（含草稿）、用户、媒体、页面；方向键移动，回车执行</span></div>
     <div class="sb-dlg-stage" style="padding: 40px 24px 48px;">
       <div class="np-cmdk" role="dialog" aria-modal="true" aria-label="命令面板">
-        <div class="np-cmdk__input"><np-icon name="search" size="20"></np-icon><label class="np-sr" for="c8-cmd">搜索内容或输入命令</label><input id="c8-cmd" value="装备" role="combobox" aria-expanded="true" aria-controls="c8-cmd-list"><kbd class="np-kbd">Esc</kbd></div>
+        <div class="np-cmdk__input"><np-icon name="search" size="20"></np-icon><label class="np-sr" for="c8-cmd">搜索或输入命令</label><input id="c8-cmd" value="装备" role="combobox" aria-expanded="true" aria-controls="c8-cmd-list"><kbd class="np-kbd">Esc</kbd></div>
         <div class="np-cmdk__list" id="c8-cmd-list" role="listbox">
           <div class="np-cmdk__group">内容</div>
           <a class="np-cmdk__item is-active" role="option" aria-selected="true" href="@P05"><span class="np-cmdk__item-icon"><np-icon name="posts" size="16"></np-icon></span><span class="np-cmdk__item-main"><span>秋日登山<mark class="np-mark">装备</mark>清单</span></span><span class="np-cmdk__item-meta">文章 · 已发布<kbd class="np-kbd">↵</kbd></span></a>
-          <a class="np-cmdk__item" role="option" aria-selected="false" href="@P05"><span class="np-cmdk__item-icon"><np-icon name="posts" size="16"></np-icon></span><span class="np-cmdk__item-main"><span>冬季<mark class="np-mark">装备</mark>保养（草稿）</span></span><span class="np-cmdk__item-meta">文章 · 草稿</span></a>
+          <a class="np-cmdk__item" role="option" aria-selected="false" href="@P05"><span class="np-cmdk__item-icon"><np-icon name="posts" size="16"></np-icon></span><span class="np-cmdk__item-main"><span>冬季<mark class="np-mark">装备</mark>保养</span></span><span class="np-cmdk__item-meta">文章 · 草稿</span></a>
           <a class="np-cmdk__item" role="option" aria-selected="false" href="@P07"><span class="np-cmdk__item-icon"><np-icon name="category" size="16"></np-icon></span><span class="np-cmdk__item-main"><span><mark class="np-mark">装备</mark></span></span><span class="np-cmdk__item-meta">分类 · 23 篇</span></a>
           <div class="np-cmdk__group">命令</div>
           <a class="np-cmdk__item" role="option" aria-selected="false" href="@P05"><span class="np-cmdk__item-icon"><np-icon name="plus" size="16"></np-icon></span><span class="np-cmdk__item-main"><span>新建文章</span></span><span class="np-cmdk__item-meta"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">Alt</kbd><kbd class="np-kbd">N</kbd></span></a>
@@ -325,7 +324,7 @@
           <div class="np-cmdk__group">页面</div>
           <a class="np-cmdk__item" role="option" aria-selected="false" href="@P22"><span class="np-cmdk__item-icon"><np-icon name="settings" size="16"></np-icon></span><span class="np-cmdk__item-main"><span>设置</span><span class="np-muted np-text-sm">› 常规</span></span></a>
         </div>
-        <div class="np-cmdk__foot"><span><kbd class="np-kbd">↑</kbd><kbd class="np-kbd">↓</kbd>移动</span><span><kbd class="np-kbd">↵</kbd>打开</span><span><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">↵</kbd>新标签打开</span><span style="margin-left: auto;">草稿也能搜到</span></div>
+        <div class="np-cmdk__foot"><span><kbd class="np-kbd">↑</kbd><kbd class="np-kbd">↓</kbd>移动</span><span><kbd class="np-kbd">↵</kbd>打开</span><span><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">↵</kbd>新标签打开</span><span><kbd class="np-kbd">Esc</kbd>关闭</span></div>
       </div>
     </div>
   </section>

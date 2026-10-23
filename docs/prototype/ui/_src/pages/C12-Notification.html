@@ -35,19 +35,19 @@
         <div class="np-toast np-toast--success"><span class="np-toast__icon"><np-icon name="success" size="18"></np-icon></span><div class="np-toast__body"><span>已保存草稿</span></div></div>
       </div>
       <div class="sb-item"><span class="sb-cap">信息 · np-toast--info</span>
-        <div class="np-toast np-toast--info"><span class="np-toast__icon"><np-icon name="info" size="18"></np-icon></span><div class="np-toast__body"><span>已开始检查更新，完成后会通知你</span></div></div>
+        <div class="np-toast np-toast--info"><span class="np-toast__icon"><np-icon name="info" size="18"></np-icon></span><div class="np-toast__body"><span>已开始检查更新</span></div></div>
       </div>
       <div class="sb-item"><span class="sb-cap">警告 · np-toast--warning</span>
-        <div class="np-toast np-toast--warning"><span class="np-toast__icon"><np-icon name="warning" size="18"></np-icon></span><div class="np-toast__body"><span>已发布，但特色图片没有替代文本</span></div></div>
+        <div class="np-toast np-toast--warning"><span class="np-toast__icon"><np-icon name="warning" size="18"></np-icon></span><div class="np-toast__body"><span>已发布，但特色图没有替代文本</span></div></div>
       </div>
       <div class="sb-item"><span class="sb-cap">错误 · np-toast--error · 常驻，带关闭</span>
-        <div class="np-toast np-toast--error" role="alert"><span class="np-toast__icon"><np-icon name="error" size="18"></np-icon></span><div class="np-toast__body"><span>没有发布：你没有发布文章的权限</span><span class="np-toast__text">已改为「提交审核」，编辑会收到通知。</span></div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button></div>
+        <div class="np-toast np-toast--error" role="alert"><span class="np-toast__icon"><np-icon name="error" size="18"></np-icon></span><div class="np-toast__body"><span>没有发布：没有权限</span><span class="np-toast__text">已改为提交审核。</span></div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button></div>
       </div>
       <div class="sb-item"><span class="sb-cap">带操作「撤销」 · np-toast__action</span>
-        <div class="np-toast np-toast--success"><span class="np-toast__icon"><np-icon name="trash" size="18"></np-icon></span><div class="np-toast__body"><span>已把「秋日登山装备清单」移到回收站</span></div><a class="np-toast__action" href="#">撤销</a></div>
+        <div class="np-toast np-toast--success"><span class="np-toast__icon"><np-icon name="trash" size="18"></np-icon></span><div class="np-toast__body"><span>「秋日登山装备清单」已移到回收站</span></div><a class="np-toast__action" href="#">撤销</a></div>
       </div>
       <div class="sb-item"><span class="sb-cap">带操作「查看」</span>
-        <div class="np-toast np-toast--success"><span class="np-toast__icon"><np-icon name="success" size="18"></np-icon></span><div class="np-toast__body"><span>插件「表单」已启用</span><span class="np-toast__text">已生效 · 描述版本 43 · 用时 612 ms</span></div><a class="np-toast__action" href="@P19">查看</a></div>
+        <div class="np-toast np-toast--success"><span class="np-toast__icon"><np-icon name="success" size="18"></np-icon></span><div class="np-toast__body"><span>插件「表单」已启用</span></div><a class="np-toast__action" href="@P19">查看</a></div>
       </div>
     </div>
 
@@ -55,8 +55,8 @@
       <div class="sb-stage__pad" style="justify-content: flex-end; align-items: flex-end; min-height: 300px;">
         <div class="np-toast-stack" role="status" aria-live="polite">
           <div class="np-toast np-toast--success"><span class="np-toast__icon"><np-icon name="success" size="18"></np-icon></span><div class="np-toast__body"><span>已保存草稿</span></div><a class="np-toast__action" href="#">预览</a></div>
-          <div class="np-toast np-toast--info"><span class="np-toast__icon"><np-icon name="info" size="18"></np-icon></span><div class="np-toast__body"><span>已复制链接到剪贴板</span></div></div>
-          <div class="np-toast np-toast--error" role="alert"><span class="np-toast__icon"><np-icon name="error" size="18"></np-icon></span><div class="np-toast__body"><span>上传失败：qinling-autumn.jpg 超过 20 MB</span></div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button></div>
+          <div class="np-toast np-toast--info"><span class="np-toast__icon"><np-icon name="info" size="18"></np-icon></span><div class="np-toast__body"><span>已复制链接</span></div></div>
+          <div class="np-toast np-toast--error" role="alert"><span class="np-toast__icon"><np-icon name="error" size="18"></np-icon></span><div class="np-toast__body"><span>没有上传：qinling-autumn.jpg 超过 64 MB</span></div><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button></div>
         </div>
       </div>
     </div>
@@ -77,8 +77,8 @@
             <span class="np-notify__icon"><np-icon name="error" size="20"></np-icon></span>
             <div class="np-notify__body">
               <strong class="np-notify__title">插件「相关文章」已被自动暂停</strong>
-              <span class="np-notify__text">10 分钟内出错 5 次，最近一次是渲染文章时超时。站点其余部分正常运行。</span>
-              <span class="np-notify__meta">今天 09:12 · 熔断</span>
+              <span class="np-notify__text">10 分钟内出错 5 次（渲染文章超时）。</span>
+              <span class="np-notify__meta">今天 09:12 · 插件</span>
               <div class="np-notify__actions"><a class="np-btn np-btn--sm" href="@P19">查看原因</a><button type="button" class="np-btn np-btn--sm np-btn--primary"><np-icon name="power" size="16"></np-icon>恢复</button></div>
             </div>
             <button type="button" class="np-icon-btn np-icon-btn--sm np-notify__close" aria-label="关闭这条通知"><np-icon name="close" size="16"></np-icon></button>
@@ -87,8 +87,8 @@
             <span class="np-notify__icon"><np-icon name="success" size="20"></np-icon></span>
             <div class="np-notify__body">
               <strong class="np-notify__title">3 个插件已更新</strong>
-              <span class="np-notify__text">自动更新完成：表单 1.3.2、活动日历 2.1.0、邮件订阅 1.4.1。</span>
-              <span class="np-notify__meta">今天 03:00 · 自动更新 · 3 条已合并</span>
+              <span class="np-notify__text">表单 1.3.2、活动日历 2.1.0、邮件订阅 1.4.1。</span>
+              <span class="np-notify__meta">今天 03:00 · 自动更新</span>
               <div class="np-notify__actions"><a class="np-btn np-btn--sm" href="@P19">查看</a></div>
             </div>
             <button type="button" class="np-icon-btn np-icon-btn--sm np-notify__close" aria-label="关闭这条通知"><np-icon name="close" size="16"></np-icon></button>
@@ -97,7 +97,7 @@
             <span class="np-notify__icon"><np-icon name="warning" size="20"></np-icon></span>
             <div class="np-notify__body">
               <strong class="np-notify__title">sitemap.rebuild 连续失败 3 次</strong>
-              <span class="np-notify__text">最近一次是数据库连接超时，10:30 会再试一次。站点地图暂时停在昨天的版本。</span>
+              <span class="np-notify__text">数据库连接超时，10:30 会再试一次。</span>
               <span class="np-notify__meta">今天 08:40 · 任务队列</span>
               <div class="np-notify__actions"><a class="np-btn np-btn--sm" href="@P24">去任务队列</a></div>
             </div>
@@ -106,9 +106,9 @@
           <div class="np-notify np-notify--info">
             <span class="np-notify__icon"><np-icon name="info" size="20"></np-icon></span>
             <div class="np-notify__body">
-              <strong class="np-notify__title">林舟提交了一篇待审文章</strong>
-              <span class="np-notify__text">「徒步鞋的选择与保养」等你审核。</span>
-              <span class="np-notify__meta">10:42 · 8 秒后自动收起</span>
+              <strong class="np-notify__title">陈晓提交了一篇待审文章</strong>
+              <span class="np-notify__text">「徒步鞋的选择与保养」</span>
+              <span class="np-notify__meta">今天 10:42</span>
               <div class="np-notify__actions"><a class="np-btn np-btn--sm" href="@P05">去审核</a></div>
             </div>
             <button type="button" class="np-icon-btn np-icon-btn--sm np-notify__close" aria-label="关闭这条通知"><np-icon name="close" size="16"></np-icon></button>
@@ -153,10 +153,10 @@
               </li>
               <li class="np-list__item" style="align-items: flex-start; padding: 12px 16px;">
                 <span class="np-ico" style="color: var(--npa-text-2); padding-top: 2px;"><np-icon name="posts" size="18"></np-icon></span>
-                <div class="np-list__main" style="gap: 2px;"><span>林舟提交了「徒步鞋的选择与保养」</span><span class="np-list__meta">昨天 16:05</span></div>
+                <div class="np-list__main" style="gap: 2px;"><span>陈晓提交了「徒步鞋的选择与保养」</span><span class="np-list__meta">昨天 16:05</span></div>
               </li>
             </ul>
-            <div class="np-popover__foot"><span class="np-muted">已读状态存在这台电脑的浏览器里</span><a href="@P25">打开诊断</a></div>
+            <div class="np-popover__foot"><a href="@P25">打开诊断</a></div>
           </div>
           <span class="sb-cap">有未读</span>
         </div>
@@ -167,7 +167,7 @@
             <div class="np-empty np-empty--compact">
               <span class="np-empty__icon"><np-icon name="bell" size="24"></np-icon></span>
               <h3 class="np-empty__title">没有新通知</h3>
-              <p class="np-empty__text">插件被暂停、自动更新完成、任务失败时会出现在这里。</p>
+              <p class="np-empty__text">插件暂停、更新完成、任务失败会出现在这里。</p>
             </div>
           </div>
           <span class="sb-cap">空态</span>
@@ -193,7 +193,7 @@
                 <td class="sb-pc-host"><a class="np-cell-title" href="@P24">sitemap.rebuild</a><span class="np-cell-sub">站点地图 · #4127</span>
                   <div class="np-row-actions is-visible"><a href="@P24">详情</a><button type="button" aria-expanded="true" aria-controls="c12-pc">重试</button><button type="button" class="is-danger">删除</button></div>
                   <div class="np-popconfirm np-arrow" data-placement="top" data-align="start" role="dialog" aria-labelledby="c12-pc-t" id="c12-pc">
-                    <div class="np-popconfirm__body"><span class="np-popconfirm__icon"><np-icon name="refresh" size="18"></np-icon></span><div><p class="np-popconfirm__title" id="c12-pc-t">现在重试这个任务？</p><p class="np-popconfirm__text">会立刻再执行一次（第 4 次），不等下一轮调度。</p></div></div>
+                    <div class="np-popconfirm__body"><span class="np-popconfirm__icon"><np-icon name="refresh" size="18"></np-icon></span><div><p class="np-popconfirm__title" id="c12-pc-t">现在重试这个任务？</p><p class="np-popconfirm__text">立刻执行第 4 次，不等下一轮。</p></div></div>
                     <div class="np-popconfirm__actions"><button type="button" class="np-btn np-btn--sm is-focus">取消</button><button type="button" class="np-btn np-btn--sm np-btn--primary">重试</button></div>
                   </div>
                 </td>
@@ -213,14 +213,14 @@
       <div class="sb-stage__pad sb-stage__pad--center" style="gap: 48px;">
         <div class="sb-dir">
           <div class="np-popconfirm np-popconfirm--danger np-arrow" data-placement="top" data-align="start" role="dialog" aria-labelledby="c12-pd1-t">
-            <div class="np-popconfirm__body"><span class="np-popconfirm__icon"><np-icon name="key" size="18"></np-icon></span><div><p class="np-popconfirm__title" id="c12-pd1-t">吊销令牌「同步脚本」？</p><p class="np-popconfirm__text">用它的脚本会立刻失效。吊销后不能恢复，只能新建一个。</p></div></div>
+            <div class="np-popconfirm__body"><span class="np-popconfirm__icon"><np-icon name="key" size="18"></np-icon></span><div><p class="np-popconfirm__title" id="c12-pd1-t">吊销令牌「同步脚本」？</p><p class="np-popconfirm__text">用它的脚本立刻失效，不能恢复。</p></div></div>
             <div class="np-popconfirm__actions"><button type="button" class="np-btn np-btn--sm is-focus">取消</button><button type="button" class="np-btn np-btn--sm np-btn--danger">吊销</button></div>
           </div>
           <button type="button" class="np-btn np-btn--sm np-btn--ghost np-btn--danger-quiet" aria-expanded="true"><np-icon name="key" size="16"></np-icon>吊销</button>
         </div>
         <div class="sb-dir">
           <div class="np-popconfirm np-popconfirm--danger np-arrow" data-placement="top" data-align="start" role="alertdialog" aria-labelledby="c12-pd2-t">
-            <div class="np-popconfirm__body"><span class="np-popconfirm__icon"><np-icon name="trash" size="18"></np-icon></span><div><p class="np-popconfirm__title" id="c12-pd2-t">永久删除这条回复？</p><p class="np-popconfirm__text">林间小鹿的这条回复已在回收站，没有下级回复；删除后不能恢复。</p></div></div>
+            <div class="np-popconfirm__body"><span class="np-popconfirm__icon"><np-icon name="trash" size="18"></np-icon></span><div><p class="np-popconfirm__title" id="c12-pd2-t">永久删除这条回复？</p><p class="np-popconfirm__text">删除后不能恢复。</p></div></div>
             <div class="np-popconfirm__actions"><button type="button" class="np-btn np-btn--sm is-focus">取消</button><button type="button" class="np-btn np-btn--sm np-btn--danger">永久删除</button></div>
           </div>
           <button type="button" class="np-btn np-btn--sm np-btn--ghost np-btn--danger-quiet" aria-expanded="true"><np-icon name="trash" size="16"></np-icon>永久删除</button>

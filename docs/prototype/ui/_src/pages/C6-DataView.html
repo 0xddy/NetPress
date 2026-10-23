@@ -36,7 +36,7 @@
             <div class="np-input-wrap np-input-wrap--icon np-toolbar__search">
               <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
               <label class="np-sr" for="c6-q">搜索文章</label>
-              <input class="np-input" id="c6-q" type="search" placeholder="搜索标题、正文">
+              <input class="np-input" id="c6-q" type="search" placeholder="搜索文章">
             </div>
             <button type="button" class="np-icon-btn np-icon-btn--outline" aria-label="列设置" style="width: 34px; height: 34px;"><np-icon name="settings" size="16"></np-icon></button>
           </div>
@@ -162,7 +162,7 @@
         </div>
         <div class="np-banner np-banner--warning np-banner--compact" style="margin: 12px 16px; border-radius: 6px;">
           <span class="np-banner__icon"><np-icon name="warning" size="18"></np-icon></span>
-          <div class="np-banner__body"><strong class="np-banner__title">8 篇已移到回收站，2 篇没有成功</strong><span class="np-banner__text">《黄山雨后云海拍摄记录》：你没有删除他人文章的权限；《川西小环线七日行程》：版本已变化。失败的两篇仍然选中。</span></div>
+          <div class="np-banner__body"><strong class="np-banner__title">8 篇已移到回收站，2 篇失败</strong><span class="np-banner__text">《黄山雨后云海拍摄记录》：没有删除他人文章的权限；《川西小环线七日行程》：已被别人修改。</span></div>
           <button type="button" class="np-btn np-btn--sm">重试 2 篇</button>
         </div>
       </div>
@@ -176,16 +176,14 @@
         <div class="np-empty">
           <span class="np-empty__icon"><np-icon name="posts" size="24"></np-icon></span>
           <h3 class="np-empty__title">还没有文章</h3>
-          <p class="np-empty__text">写下第一篇，它会出现在这里。草稿只有你和编辑看得到。</p>
-          <div class="np-empty__actions"><a class="np-btn np-btn--primary" href="#"><np-icon name="plus" size="18"></np-icon>写文章</a><button type="button" class="np-btn">导入</button></div>
+          <div class="np-empty__actions"><a class="np-btn np-btn--primary" href="#"><np-icon name="plus" size="18"></np-icon>写文章</a></div>
         </div>
       </div>
       <div class="np-dataview">
         <div class="np-empty">
           <span class="np-empty__icon"><np-icon name="search" size="24"></np-icon></span>
           <h3 class="np-empty__title">没有匹配的文章</h3>
-          <p class="np-empty__text">「分类：装备」「标签：雪山」下没有找到包含「冰爪」的文章。</p>
-          <div class="np-empty__actions"><button type="button" class="np-btn">清除全部筛选</button></div>
+          <div class="np-empty__actions"><button type="button" class="np-btn">清除筛选</button></div>
         </div>
       </div>
       <div class="np-dataview" aria-busy="true" aria-label="正在加载">
@@ -202,7 +200,7 @@
         <div class="np-empty np-empty--compact">
           <span class="np-empty__icon" style="background: var(--npa-danger-bg); color: var(--npa-danger-solid);"><np-icon name="error" size="24"></np-icon></span>
           <h3 class="np-empty__title">列表没有加载出来</h3>
-          <p class="np-empty__text">服务器返回 503：站点运行时正在重建，通常几秒钟就好。</p>
+          <p class="np-empty__text">站点正在重建，几秒钟就好。</p>
           <div class="np-empty__actions"><button type="button" class="np-btn"><np-icon name="refresh" size="16"></np-icon>重试</button></div>
         </div>
       </div>

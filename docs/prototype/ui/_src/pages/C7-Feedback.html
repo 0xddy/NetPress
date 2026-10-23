@@ -15,7 +15,7 @@
         <span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span>
         <div class="np-banner__body">
           <strong class="np-banner__title">站点运行在安全模式</strong>
-          <span class="np-banner__text">上次构建在 Load 步骤失败：插件 acme.newsletter 1.4.0 缺少依赖 netpress.forms ≥ 1.3。所有已安装插件暂时停用，内置模块正常。</span>
+          <span class="np-banner__text">插件 acme.newsletter 1.4.0 缺少依赖 netpress.forms ≥ 1.3，所有已安装插件暂时停用。</span>
         </div>
         <div class="np-banner__actions"><a class="np-btn np-btn--sm" href="@P25">去诊断</a></div>
       </div>
@@ -23,7 +23,7 @@
         <span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span>
         <div class="np-banner__body">
           <strong class="np-banner__title">插件「相关文章」已被自动暂停</strong>
-          <span class="np-banner__text">10 分钟内出错 5 次，最近一次是渲染文章时超时（今天 09:12）。站点其余部分正常运行。</span>
+          <span class="np-banner__text">10 分钟内出错 5 次，最近一次今天 09:12。</span>
         </div>
         <div class="np-banner__actions"><a class="np-btn np-btn--sm" href="#">查看原因</a><button type="button" class="np-btn np-btn--sm np-btn--primary"><np-icon name="power" size="16"></np-icon>恢复插件</button></div>
       </div>
@@ -31,23 +31,23 @@
         <span class="np-banner__icon"><np-icon name="lock" size="20"></np-icon></span>
         <div class="np-banner__body">
           <strong class="np-banner__title">不可变部署模式</strong>
-          <span class="np-banner__text">插件包由部署流程管理，这里只能启用、停用和回滚到已预置的版本；安装、卸载和更新已关闭。</span>
+          <span class="np-banner__text">安装、卸载和更新已关闭，只能启用、停用和回滚。</span>
         </div>
       </div>
       <div class="np-row" style="gap: 8px; margin-top: 8px;"><span class="np-badge np-badge--outline">可关闭</span><span class="sb-cap">提示性的，关掉后同一事件不再出现</span></div>
       <div class="np-banner">
         <span class="np-banner__icon"><np-icon name="package" size="20"></np-icon></span>
-        <div class="np-banner__body"><span>2 个插件有可用更新：活动日历 2.1.0、表单 1.3.2。<a href="@P19">查看更新</a></span></div>
+        <div class="np-banner__body"><span>2 个插件有更新：活动日历 2.1.0、表单 1.3.2。<a href="@P19">查看更新</a></span></div>
         <button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button>
       </div>
       <div class="np-banner">
         <span class="np-banner__icon"><np-icon name="refresh" size="20"></np-icon></span>
-        <div class="np-banner__body"><span>有 1 个旧的插件上下文没有回收，占用约 18 MB。重启站点进程即可释放。</span></div>
+        <div class="np-banner__body"><span>1 个旧的插件上下文没有回收，占用约 18 MB，重启站点进程可释放。</span></div>
         <button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button>
       </div>
       <div class="np-banner">
         <span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span>
-        <div class="np-banner__body"><span>插件目录里有 1 个包无法读取：plugins/acme.gallery（清单缺少 id）。<a href="@P19">查看详情</a></span></div>
+        <div class="np-banner__body"><span>插件目录里有 1 个条目没能加载：plugins/acme.gallery。<a href="@P19">查看详情</a></span></div>
         <button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button>
       </div>
       <div class="np-row" style="gap: 8px; margin-top: 8px;"><span class="np-badge np-badge--outline">超过 3 条时折叠</span><span class="sb-cap">按 危险 → 警告 → 信息 排；前三条照常显示，第四条起收成一个文字按钮，点开后原地展开、按钮变「收起」</span></div>
@@ -59,7 +59,7 @@
         </div>
         <div class="np-banner np-banner--warning">
           <span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span>
-          <div class="np-banner__body"><strong class="np-banner__title">插件「相关文章」已被自动暂停</strong><span class="np-banner__text">10 分钟内出错 5 次（今天 09:12）。</span></div>
+          <div class="np-banner__body"><strong class="np-banner__title">插件「相关文章」已被自动暂停</strong><span class="np-banner__text">10 分钟内出错 5 次，最近一次今天 09:12。</span></div>
           <div class="np-banner__actions"><a class="np-btn np-btn--sm" href="#">查看原因</a><button type="button" class="np-btn np-btn--sm np-btn--primary">恢复插件</button></div>
         </div>
         <div class="np-banner np-banner--info">
@@ -82,55 +82,55 @@
           <tr>
             <td><div class="sb-matrix__name"><strong>只有一句话</strong><span class="sb-spec">np-banner + __body</span></div></td>
             <td><div class="sb-grid sb-grid--2">
-              <div class="np-banner np-banner--info"><span class="np-banner__icon"><np-icon name="info" size="20"></np-icon></span><div class="np-banner__body"><span>Liquid 模板在沙箱里运行，这里不能写程序代码。</span></div></div>
+              <div class="np-banner np-banner--info"><span class="np-banner__icon"><np-icon name="info" size="20"></np-icon></span><div class="np-banner__body"><span>模板在沙箱里运行，不能执行代码。</span></div></div>
               <div class="np-banner np-banner--success"><span class="np-banner__icon"><np-icon name="success" size="20"></np-icon></span><div class="np-banner__body"><span>站点地图已重建，共 128 个地址。</span></div></div>
               <div class="np-banner np-banner--warning"><span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span><div class="np-banner__body"><span>别名与「秋日登山装备清单」重复，保存时会自动加后缀。</span></div></div>
-              <div class="np-banner np-banner--danger"><span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span><div class="np-banner__body"><span>这篇文章的修订记录读取失败，请稍后刷新。</span></div></div>
+              <div class="np-banner np-banner--danger"><span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span><div class="np-banner__body"><span>修订记录读取失败，刷新后重试。</span></div></div>
             </div></td>
           </tr>
           <tr>
             <td><div class="sb-matrix__name"><strong>标题 + 描述</strong><span class="sb-spec">__title + __text</span></div></td>
             <td><div class="sb-grid sb-grid--2">
-              <div class="np-banner np-banner--info"><span class="np-banner__icon"><np-icon name="info" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">不可变部署模式</strong><span class="np-banner__text">插件包由部署流程管理，这里只能启用、停用和回滚到已预置的版本。</span></div></div>
-              <div class="np-banner np-banner--success"><span class="np-banner__icon"><np-icon name="success" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">已安装 netpress.forms 1.3.2</strong><span class="np-banner__text">签名已验证（NetPress 官方），审计没有发现问题。</span></div></div>
-              <div class="np-banner np-banner--warning"><span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">这篇文章在回收站中</strong><span class="np-banner__text">恢复后才能编辑。回收站里的内容 30 天后自动清除。</span></div></div>
-              <div class="np-banner np-banner--danger"><span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">站点地图没有更新</strong><span class="np-banner__text">sitemap.rebuild 连续失败 3 次，最近一次是数据库连接超时（今天 08:40）。</span></div></div>
+              <div class="np-banner np-banner--info"><span class="np-banner__icon"><np-icon name="info" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">不可变部署模式</strong><span class="np-banner__text">安装、卸载和更新已关闭，只能启用、停用和回滚。</span></div></div>
+              <div class="np-banner np-banner--success"><span class="np-banner__icon"><np-icon name="success" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">已安装「表单」1.3.2</strong><span class="np-banner__text">签名有效，审计没有发现问题。</span></div></div>
+              <div class="np-banner np-banner--warning"><span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">这篇文章在回收站中</strong><span class="np-banner__text">恢复后才能编辑，30 天后自动清除。</span></div></div>
+              <div class="np-banner np-banner--danger"><span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">站点地图没有更新</strong><span class="np-banner__text">sitemap.rebuild 连续失败 3 次，最近一次今天 08:40。</span></div></div>
             </div></td>
           </tr>
           <tr>
             <td><div class="sb-matrix__name"><strong>带操作按钮</strong><span class="sb-spec">__actions · np-btn--sm</span></div></td>
             <td><div class="sb-grid sb-grid--2">
-              <div class="np-banner np-banner--info"><span class="np-banner__icon"><np-icon name="info" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">2 个插件有可用更新</strong><span class="np-banner__text">活动日历 2.1.0、表单 1.3.2。</span></div><div class="np-banner__actions"><a class="np-btn np-btn--sm" href="@P19">查看更新</a></div></div>
-              <div class="np-banner np-banner--success"><span class="np-banner__icon"><np-icon name="success" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">已安装 netpress.forms 1.3.2</strong><span class="np-banner__text">还没启用，启用后侧栏会出现「表单」菜单。</span></div><div class="np-banner__actions"><button type="button" class="np-btn np-btn--sm np-btn--primary">启用</button></div></div>
-              <div class="np-banner np-banner--warning"><span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">插件「相关文章」已被自动暂停</strong><span class="np-banner__text">10 分钟内出错 5 次（今天 09:12）。</span></div><div class="np-banner__actions"><a class="np-btn np-btn--sm" href="#">查看原因</a><button type="button" class="np-btn np-btn--sm np-btn--primary">恢复</button></div></div>
-              <div class="np-banner np-banner--danger"><span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">站点运行在安全模式</strong><span class="np-banner__text">上次构建在 Load 步骤失败，所有已安装插件暂时停用。</span></div><div class="np-banner__actions"><a class="np-btn np-btn--sm" href="@P25">去诊断</a></div></div>
+              <div class="np-banner np-banner--info"><span class="np-banner__icon"><np-icon name="info" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">2 个插件有更新</strong><span class="np-banner__text">活动日历 2.1.0、表单 1.3.2。</span></div><div class="np-banner__actions"><a class="np-btn np-btn--sm" href="@P19">查看更新</a></div></div>
+              <div class="np-banner np-banner--success"><span class="np-banner__icon"><np-icon name="success" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">已安装「表单」1.3.2</strong><span class="np-banner__text">尚未启用。</span></div><div class="np-banner__actions"><button type="button" class="np-btn np-btn--sm np-btn--primary">启用</button></div></div>
+              <div class="np-banner np-banner--warning"><span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">插件「相关文章」已被自动暂停</strong><span class="np-banner__text">10 分钟内出错 5 次，最近一次今天 09:12。</span></div><div class="np-banner__actions"><a class="np-btn np-btn--sm" href="#">查看原因</a><button type="button" class="np-btn np-btn--sm np-btn--primary">恢复插件</button></div></div>
+              <div class="np-banner np-banner--danger"><span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span><div class="np-banner__body"><strong class="np-banner__title">站点运行在安全模式</strong><span class="np-banner__text">插件 acme.newsletter 1.4.0 缺少依赖 netpress.forms ≥ 1.3，所有已安装插件暂时停用。</span></div><div class="np-banner__actions"><a class="np-btn np-btn--sm" href="@P25">去诊断</a></div></div>
             </div></td>
           </tr>
           <tr>
             <td><div class="sb-matrix__name"><strong>可关闭</strong><span class="sb-spec">__close · np-icon-btn--sm</span></div></td>
             <td><div class="sb-grid sb-grid--2">
               <div class="np-banner np-banner--info"><span class="np-banner__icon"><np-icon name="info" size="20"></np-icon></span><div class="np-banner__body"><span>主题 Aurora 1.0 新增了风格变体「Mono」。<a href="#">去预览</a></span></div><button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button></div>
-              <div class="np-banner np-banner--success"><span class="np-banner__icon"><np-icon name="success" size="20"></np-icon></span><div class="np-banner__body"><span>「表单」已启用，侧栏新增了「表单」菜单。</span></div><button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button></div>
-              <div class="np-banner np-banner--warning"><span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span><div class="np-banner__body"><span>有 1 个旧的插件上下文没有回收，占用约 18 MB。重启站点进程即可释放。</span></div><button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button></div>
-              <div class="np-banner np-banner--danger"><span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span><div class="np-banner__body"><span>导入时有 3 条评论没导入：作者邮箱格式不对。<a href="#">下载失败记录</a></span></div><button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button></div>
+              <div class="np-banner np-banner--success"><span class="np-banner__icon"><np-icon name="success" size="20"></np-icon></span><div class="np-banner__body"><span>「表单」已启用。</span></div><button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button></div>
+              <div class="np-banner np-banner--warning"><span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span><div class="np-banner__body"><span>1 个旧的插件上下文没有回收，占用约 18 MB，重启站点进程可释放。</span></div><button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button></div>
+              <div class="np-banner np-banner--danger"><span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span><div class="np-banner__body"><span>3 条评论没导入：作者邮箱格式不对。<a href="#">下载失败记录</a></span></div><button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button></div>
             </div></td>
           </tr>
           <tr>
             <td><div class="sb-matrix__name"><strong>紧凑版</strong><span class="sb-spec">np-banner--compact · 13 号字 · 图标 18</span></div></td>
             <td><div class="sb-grid sb-grid--2">
-              <div class="np-banner np-banner--info np-banner--compact"><span class="np-banner__icon"><np-icon name="info" size="18"></np-icon></span><div class="np-banner__body"><span>将于 10-25 08:00 自动发布（UTC+08:00）。</span></div></div>
-              <div class="np-banner np-banner--success np-banner--compact"><span class="np-banner__icon"><np-icon name="success" size="18"></np-icon></span><div class="np-banner__body"><span>签名有效：NetPress 官方 · 指纹 3F:9A:…:C2</span></div></div>
-              <div class="np-banner np-banner--warning np-banner--compact"><span class="np-banner__icon"><np-icon name="warning" size="18"></np-icon></span><div class="np-banner__body"><span>这个位置已经挂着「页脚链接」，勾选后会替换它。</span></div></div>
+              <div class="np-banner np-banner--info np-banner--compact"><span class="np-banner__icon"><np-icon name="info" size="18"></np-icon></span><div class="np-banner__body"><span>定于 10-25 08:00 发布。</span></div></div>
+              <div class="np-banner np-banner--success np-banner--compact"><span class="np-banner__icon"><np-icon name="success" size="18"></np-icon></span><div class="np-banner__body"><span>签名有效：NetPress 官方。</span></div></div>
+              <div class="np-banner np-banner--warning np-banner--compact"><span class="np-banner__icon"><np-icon name="warning" size="18"></np-icon></span><div class="np-banner__body"><span>这个位置已有「页脚链接」，勾选后会替换。</span></div></div>
               <div class="np-banner np-banner--danger np-banner--compact"><span class="np-banner__icon"><np-icon name="error" size="18"></np-icon></span><div class="np-banner__body"><span>第 14 行：未闭合的 {% if %} 标签。</span></div></div>
             </div></td>
           </tr>
           <tr>
             <td><div class="sb-matrix__name"><strong>行内提示</strong><span class="sb-spec">np-inline-alert · 紧贴控件 · 不带关闭</span></div></td>
             <td><div class="sb-grid sb-grid--2">
-              <div class="np-inline-alert np-inline-alert--info"><span class="np-ico"><np-icon name="info" size="16"></np-icon></span><span>改了永久链接后，旧地址会自动跳到新地址。</span></div>
+              <div class="np-inline-alert np-inline-alert--info"><span class="np-ico"><np-icon name="info" size="16"></np-icon></span><span>改后旧地址自动跳转。</span></div>
               <div class="np-inline-alert np-inline-alert--success"><span class="np-ico"><np-icon name="success" size="16"></np-icon></span><span>连接正常：PostgreSQL 16.4，往返 3 ms。</span></div>
               <div class="np-inline-alert np-inline-alert--warning"><span class="np-ico"><np-icon name="warning" size="16"></np-icon></span><span>图片宽 4800，上传后会缩到 2560。</span></div>
-              <div class="np-inline-alert np-inline-alert--danger"><span class="np-ico"><np-icon name="error" size="16"></np-icon></span><span>这个别名已被「武功山两天一夜露营攻略」使用。</span></div>
+              <div class="np-inline-alert np-inline-alert--danger"><span class="np-ico"><np-icon name="error" size="16"></np-icon></span><span>别名已被「武功山两天一夜露营攻略」使用。</span></div>
             </div></td>
           </tr>
         </tbody>
@@ -173,10 +173,10 @@
       <h3 class="sb-panel__title">连接状态条</h3>
       <p class="sb-panel__note">交互式组件靠服务器长连接；断开时顶栏下方出现，恢复后自动收起</p>
       <div class="sb-frame">
-        <div class="np-conn" role="status"><span class="np-spinner" aria-hidden="true"></span>连接已断开，正在重连…（第 2 次）<button type="button" class="np-btn np-btn--link np-text-sm" style="color: var(--npa-amber-800);">立即重试</button></div>
+        <div class="np-conn" role="status"><span class="np-spinner" aria-hidden="true"></span>连接已断开，正在重连…（第 2 次）<button type="button" class="np-btn np-btn--link np-text-sm" style="color: var(--npa-amber-800);">重试</button></div>
       </div>
       <div class="sb-frame">
-        <div class="np-conn np-conn--offline" role="status"><span class="np-ico"><np-icon name="ban" size="16"></np-icon></span>网络已断开。改动保留在本页，恢复后再保存。</div>
+        <div class="np-conn np-conn--offline" role="status"><span class="np-ico"><np-icon name="ban" size="16"></np-icon></span>网络已断开，改动保留在本页。</div>
       </div>
       <div class="sb-frame">
         <div class="np-conn" role="status" style="background: var(--npa-info-bg); color: var(--npa-blue-900); border-bottom-color: var(--npa-info-line);"><span class="np-ico"><np-icon name="refresh" size="16"></np-icon></span>站点运行时已更新，菜单可能有变化。<button type="button" class="np-btn np-btn--link np-text-sm">刷新菜单</button></div>
@@ -215,9 +215,10 @@
     <div class="sb-demo" style="justify-content: center; padding: 16px 0;">
       <div class="np-floatbar" role="status">
         <span class="np-ico"><np-icon name="eye" size="16"></np-icon></span>
-        <span><strong>正在预览 Aurora Mono</strong> <span class="np-floatbar__meta">· 只有你看得到 · 剩余 58 分钟</span></span>
+        <span>正在预览 <strong>Aurora Mono</strong></span>
+        <span class="np-floatbar__meta">剩余 58 分钟</span>
         <button type="button" class="np-btn">结束预览</button>
-        <button type="button" class="np-btn np-btn--primary">启用此主题</button>
+        <button type="button" class="np-btn np-btn--primary">启用</button>
       </div>
     </div>
   </section>
@@ -225,10 +226,10 @@
   <section class="sb-sec">
     <div class="sb-sec__head"><h2 class="sb-sec__title">空状态与整页状态</h2><span class="sb-sec__note">图标放在 48 的浅灰圆角方块里，不用插画；一句标题 + 一句说明 + 一个出路</span></div>
     <div class="sb-grid" style="--sb-min: 220px;">
-      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon" style="background: var(--npa-success-bg); color: var(--npa-success-solid);"><np-icon name="success" size="24"></np-icon></span><h3 class="np-empty__title">没有待审评论</h3><p class="np-empty__text">新评论进来会出现在这里。</p></div></div>
-      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon"><np-icon name="shield" size="24"></np-icon></span><h3 class="np-empty__title">没有权限</h3><p class="np-empty__text">打开这一页需要「管理插件」能力（site:plugins）。请联系站点管理员。</p><div class="np-empty__actions"><a class="np-btn" href="@P02">回到仪表盘</a></div></div></div>
-      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon"><np-icon name="search" size="24"></np-icon></span><h3 class="np-empty__title">找不到这一页</h3><p class="np-empty__text">文章可能已经被删除，或者地址写错了。</p><div class="np-empty__actions"><a class="np-btn" href="@P04">回到文章列表</a></div></div></div>
-      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon"><span class="np-spinner np-spinner--lg" aria-hidden="true"></span></span><h3 class="np-empty__title">站点正在启动</h3><p class="np-empty__text">运行时还没准备好（503），页面会每 3 秒自动重试。</p><div class="np-empty__actions"><button type="button" class="np-btn" disabled>第 2 次重试中…</button></div></div></div>
+      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon" style="background: var(--npa-success-bg); color: var(--npa-success-solid);"><np-icon name="success" size="24"></np-icon></span><h3 class="np-empty__title">没有待审评论</h3></div></div>
+      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon"><np-icon name="shield" size="24"></np-icon></span><h3 class="np-empty__title">没有权限打开这一页</h3><p class="np-empty__text">需要「管理插件」能力。</p><div class="np-empty__actions"><a class="np-btn" href="@P02">回到仪表盘</a></div></div></div>
+      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon"><np-icon name="search" size="24"></np-icon></span><h3 class="np-empty__title">找不到这篇文章</h3><p class="np-empty__text">可能已被删除，或链接写错了。</p><div class="np-empty__actions"><a class="np-btn" href="@P04">回到文章列表</a></div></div></div>
+      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon"><span class="np-spinner np-spinner--lg" aria-hidden="true"></span></span><h3 class="np-empty__title">站点正在启动</h3><p class="np-empty__text">好了会自动进入后台，不用刷新。</p><div class="np-empty__actions"><button type="button" class="np-btn" disabled>第 2 次重试中…</button></div></div></div>
     </div>
   </section>
 

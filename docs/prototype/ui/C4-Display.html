@@ -90,7 +90,7 @@
         </tr>
         <tr>
           <td>插件</td>
-          <td><div class="np-row"><span class="np-badge np-badge--success">已启用</span><span class="np-badge">未启用</span><span class="np-badge np-badge--warning">已自动暂停</span><span class="np-badge np-badge--info">有更新 2.1.0</span><span class="np-badge np-badge--danger">不兼容</span></div></td>
+          <td><div class="np-row"><span class="np-badge np-badge--success">已启用</span><span class="np-badge">未启用</span><span class="np-badge np-badge--warning">已暂停</span><span class="np-badge np-badge--info">2.1.0 可用</span><span class="np-badge np-badge--danger">不兼容</span></div></td>
           <td>—（插件卡每张都标）</td>
         </tr>
       </table>
@@ -154,7 +154,7 @@
           <span class="np-chip"><span class="np-chip__key">分类：</span>装备<button type="button" class="np-chip__x" aria-label="移除筛选：分类 装备"><svg data-icon="close" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
           <span class="np-chip"><span class="np-chip__key">状态：</span>待审<button type="button" class="np-chip__x" aria-label="移除筛选：状态 待审"><svg data-icon="close" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
           <button type="button" class="np-chip np-chip--add"><svg data-icon="plus" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg>添加筛选</button>
-          <button type="button" class="np-btn np-btn--link" style="font-size: 13px; margin-left: 4px;">清除全部筛选</button>
+          <button type="button" class="np-btn np-btn--link" style="font-size: 13px; margin-left: 4px;">清除筛选</button>
         </div>
       </div>
       <p class="sb-cap">筛选条在表格工具条下面，只在有筛选时出现。每个已选条件一枚芯片，写成「键：值」；点 × 去掉这一条，焦点移到下一枚芯片。静态芯片用在标签、能力名这类只读的短词集合上，不能点。</p>
@@ -196,7 +196,7 @@
       <div class="sb-item">
         <div class="np-card" style="width: 100%;">
           <div class="np-card__head"><span class="np-card__title">示例插件<span class="np-muted np-text-sm" style="font-weight: 400;">0.1.0</span><span class="np-src">开发目录</span></span><span class="np-badge np-badge--success">已启用</span></div>
-          <div class="np-card__body"><p class="np-card__desc">从开发目录直接加载，不校验签名，只在开发环境出现。</p></div>
+          <div class="np-card__body"><p class="np-card__desc">SDK 示例：一个区块、一个设置页。</p></div>
         </div>
         <span class="sb-cap">插件卡</span>
       </div>
@@ -295,7 +295,7 @@
         <div class="np-card" style="width: 100%;">
           <div class="np-card__head"><span class="np-card__title">站点健康</span><span class="np-status np-status--success">良好</span></div>
           <div class="np-card__body">
-            <p class="np-soft">没有严重问题。有 2 项建议：开启对象缓存、给上传目录设置独立域名。</p>
+            <p class="np-soft">2 项建议：开启对象缓存、给上传目录设独立域名。</p>
             <div><a class="np-btn np-btn--sm" href="#">查看建议</a></div>
           </div>
         </div>
@@ -305,12 +305,12 @@
       <div class="sb-item">
         <div class="np-card" style="width: 100%;">
           <div class="np-card__head np-card__head--divided">
-            <div><div class="np-card__title">常规</div><div class="np-card__desc">站点名称会出现在浏览器标签和订阅源里。</div></div>
+            <div><div class="np-card__title">常规</div><div class="np-card__desc">显示在浏览器标签和订阅源里。</div></div>
           </div>
           <div class="np-card__body">
-            <div class="np-field"><label class="np-label" for="c4-site-title">站点标题</label><input class="np-input" id="c4-site-title" type="text" value="山海笔记"></div>
+            <div class="np-field"><label class="np-label" for="c4-site-title">站点名</label><input class="np-input" id="c4-site-title" type="text" value="山海笔记"></div>
           </div>
-          <div class="np-card__foot np-card__foot--end"><button type="button" class="np-btn">还原</button><button type="button" class="np-btn np-btn--primary">保存更改</button></div>
+          <div class="np-card__foot np-card__foot--end"><button type="button" class="np-btn">放弃改动</button><button type="button" class="np-btn np-btn--primary">保存设置</button></div>
         </div>
         <span class="sb-cap">分隔头 + 底栏（--divided、np-card__foot--end）：表单卡</span>
       </div>
@@ -319,8 +319,8 @@
         <div class="np-card np-card--danger" style="width: 100%;">
           <div class="np-card__head np-card__head--divided"><span class="np-card__title">卸载插件</span></div>
           <div class="np-card__body">
-            <p class="np-soft">卸载「活动日历」会删除它的全部数据：3 张表、128 条活动和全部设置，不能撤销。需要先停用。</p>
-            <div><button type="button" class="np-btn np-btn--danger-quiet"><svg data-icon="trash" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 7h16M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6 7l.8 12.2a2 2 0 0 0 2 1.8h6.4a2 2 0 0 0 2-1.8L18 7M10 11v6M14 11v6"></path></svg>卸载并删除数据…</button></div>
+            <p class="np-soft">可连同它的数据一起删除，不可恢复。</p>
+            <div><button type="button" class="np-btn np-btn--danger-quiet"><svg data-icon="trash" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 7h16M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6 7l.8 12.2a2 2 0 0 0 2 1.8h6.4a2 2 0 0 0 2-1.8L18 7M10 11v6M14 11v6"></path></svg>卸载…</button></div>
           </div>
         </div>
         <span class="sb-cap">危险区（np-card--danger）：放在设置页最底部</span>

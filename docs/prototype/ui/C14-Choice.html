@@ -58,10 +58,10 @@
       <div class="sb-demo" style="align-items: flex-start; gap: 32px;">
         <div class="sb-item"><label class="np-check"><input type="checkbox"><span class="np-check__text">允许评论</span></label><span class="sb-cap">未选</span></div>
         <div class="sb-item"><label class="np-check"><input type="checkbox" checked><span class="np-check__text">允许评论</span></label><span class="sb-cap">已选</span></div>
-        <div class="sb-item"><label class="np-check"><input type="checkbox" aria-checked="mixed"><span class="np-check__text">全选本页<span class="np-check__help">本页 20 项选了 3 项</span></span></label><span class="sb-cap">半选 · aria-checked="mixed"</span></div>
+        <div class="sb-item"><label class="np-check"><input type="checkbox" aria-checked="mixed"><span class="np-check__text">全选本页</span></label><span class="sb-cap">半选 · aria-checked="mixed"</span></div>
         <div class="sb-item"><label class="np-check is-disabled"><input type="checkbox" disabled><span class="np-check__text">允许评论</span></label><span class="sb-cap">禁用 · 未选</span></div>
         <div class="sb-item"><label class="np-check is-disabled"><input type="checkbox" checked disabled><span class="np-check__text">允许评论</span></label><span class="sb-cap">禁用 · 已选</span></div>
-        <div class="sb-item" style="max-width: 300px;"><label class="np-check"><input type="checkbox" checked><span class="np-check__text">评论须经人工批准<span class="np-check__help">新评论先进「待审」，批准后才出现在文章下面。</span></span></label><span class="sb-cap">带说明（np-check__help）</span></div>
+        <div class="sb-item" style="max-width: 300px;"><label class="np-check"><input type="checkbox" checked><span class="np-check__text">评论须经人工批准<span class="np-check__help">新评论先进待审，批准后才显示。</span></span></label><span class="sb-cap">带说明（np-check__help）</span></div>
       </div>
       <p class="sb-cap">半选只出现在「全选」上：本页有的选了、有的没选。点半选的框会全选本页，再点全部取消。半选态由脚本设 aria-checked="mixed"，样式只认这个属性。</p>
     </div>
@@ -73,7 +73,7 @@
           <legend>有新评论时发邮件给</legend>
           <div class="np-choice-list">
             <label class="np-check"><input type="checkbox" checked><span class="np-check__text">文章作者</span></label>
-            <label class="np-check"><input type="checkbox" checked><span class="np-check__text">管理员<span class="np-check__help">发到「常规」里的管理员邮箱。</span></span></label>
+            <label class="np-check"><input type="checkbox" checked><span class="np-check__text">管理员</span></label>
             <label class="np-check"><input type="checkbox"><span class="np-check__text">被回复的评论者</span></label>
           </div>
         </fieldset>
@@ -103,7 +103,7 @@
             <label class="np-check is-disabled"><input type="checkbox" disabled><span class="np-check__text">主版本更新</span></label>
           </div>
         </fieldset>
-        <span class="np-help" id="c14-g3-h">不可变部署模式下由部署流水线决定，这里只能看。</span>
+        <span class="np-help" id="c14-g3-h">不可变部署模式下不能改。</span>
         <p class="sb-cap">fieldset disabled 一次禁用整组；原因只写一次，放在组下方，不在每一项后面重复。</p>
       </div>
     </div>
@@ -118,7 +118,7 @@
           <legend>评论排序</legend>
           <div class="np-choice-list">
             <label class="np-check"><input type="radio" name="c14-r1" checked><span class="np-check__text">最早的在前</span></label>
-            <label class="np-check"><input type="radio" name="c14-r1"><span class="np-check__text">最新的在前<span class="np-check__help">适合讨论多、常有新回复的站点。</span></span></label>
+            <label class="np-check"><input type="radio" name="c14-r1"><span class="np-check__text">最新的在前</span></label>
             <label class="np-check is-disabled"><input type="radio" name="c14-r1" disabled><span class="np-check__text">按点赞数<span class="np-check__help">需要先启用评论点赞。</span></span></label>
           </div>
         </fieldset>
@@ -142,9 +142,9 @@
       <fieldset class="np-fieldset">
         <legend>首页显示</legend>
         <div class="np-choice-cards">
-          <label class="np-choice-card"><input type="radio" name="c14-home" checked><span class="np-choice-card__text"><span class="np-choice-card__title">最新文章</span><span class="np-choice-card__desc">按发布时间列出文章，每页 10 篇。</span></span></label>
+          <label class="np-choice-card"><input type="radio" name="c14-home" checked><span class="np-choice-card__text"><span class="np-choice-card__title">最新文章</span><span class="np-choice-card__desc">按发布时间列出，每页 10 篇。</span></span></label>
           <label class="np-choice-card"><input type="radio" name="c14-home"><span class="np-choice-card__text"><span class="np-choice-card__title">固定页面</span><span class="np-choice-card__desc">选一个页面当首页，文章列表另放一页。</span></span></label>
-          <label class="np-choice-card"><input type="radio" name="c14-home" disabled><span class="np-choice-card__text"><span class="np-choice-card__title">两栏：文章 + 侧栏</span><span class="np-choice-card__desc">当前主题 Aurora 1.0 没有带侧栏的首页模板。</span></span></label>
+          <label class="np-choice-card"><input type="radio" name="c14-home" disabled><span class="np-choice-card__text"><span class="np-choice-card__title">两栏：文章 + 侧栏</span><span class="np-choice-card__desc">Aurora 1.0 没有带侧栏的首页模板。</span></span></label>
         </div>
       </fieldset>
       <p class="sb-cap">np-choice-cards · 卡片最小宽 220 · 内边距 14 / 16 · 选中石墨边 + 外圈；每张一句说明讲结果。用在选项需要解释、且只有 2–4 个的场合（首页显示、安装向导里的数据库）。禁用卡片的说明就写原因。</p>
