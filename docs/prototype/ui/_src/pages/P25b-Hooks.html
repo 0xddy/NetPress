@@ -1,0 +1,108 @@
+<!--page {"id":"P25b","stem":"P25b-Hooks","title":"诊断 · 钩子","h":1150,"shell":{"cur":"tools","sub":1,"notices":3}} -->
+<style>
+.pg-nav { --npa-md-side: 200px; }
+.pg-hooks td, .pg-hooks th { white-space: nowrap; }
+</style>
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <h1 class="np-h1">诊断</h1>
+    <p class="np-page-head__desc">站点运行时、钩子、注册表和插件加载的现场数据，排查问题时看这里。数据取回于 17:05:12。</p>
+  </div>
+  <div class="np-page-head__actions">
+    <button type="button" class="np-btn"><np-icon name="copy" size="18"></np-icon>复制为文本</button>
+    <button type="button" class="np-btn"><np-icon name="refresh" size="18"></np-icon>刷新</button>
+  </div>
+</div>
+
+<div class="np-md pg-nav">
+  <nav class="np-vtabs" aria-label="诊断分组">
+    <a class="np-vtabs__item" href="@P25"><np-icon name="server" size="16"></np-icon>运行时</a>
+    <a class="np-vtabs__item" href="@P25b" aria-current="page"><np-icon name="code" size="16"></np-icon>钩子</a>
+    <a class="np-vtabs__item" href="#"><np-icon name="database" size="16"></np-icon>注册表</a>
+    <a class="np-vtabs__item" href="#"><np-icon name="package" size="16"></np-icon>加载器<span class="np-spacer"></span><span class="np-count np-count--soft-alert">1</span></a>
+    <a class="np-vtabs__item" href="#"><np-icon name="plugins" size="16"></np-icon>插件<span class="np-spacer"></span><span class="np-count np-count--soft-alert">1</span></a>
+    <a class="np-vtabs__item" href="#"><np-icon name="settings" size="16"></np-icon>选项</a>
+  </nav>
+
+  <div class="np-stack">
+    <div class="np-inline-alert np-inline-alert--info" role="status"><np-icon name="chart" size="16"></np-icon><span><strong>统计已开启。</strong>调用次数、错误数和耗时从当前运行时启动（今天 09:20:14）起累计，重建运行时后清零。</span></div>
+
+    <section class="np-dataview" aria-label="钩子处理器">
+      <div class="np-toolbar">
+        <label class="np-sr" for="p25b-hook">按钩子筛选</label>
+        <select class="np-select np-select--auto" id="p25b-hook"><option>全部钩子</option><option>content.saving</option><option>content.saved</option><option>content.rendering</option><option>comment.posting</option><option>theme.head</option><option>theme.footer</option><option>media.uploaded</option></select>
+        <label class="np-sr" for="p25b-plugin">按插件筛选</label>
+        <select class="np-select np-select--auto" id="p25b-plugin"><option>全部插件</option><option>netpress.seo</option><option>netpress.feeds</option><option>netpress.sitemaps</option><option>netpress.forms</option><option>netpress.events</option><option>netpress.related-posts</option></select>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text">只看出错的</span></label>
+        <div class="np-toolbar__end">
+          <label class="np-sr" for="p25b-sort">排序</label>
+          <select class="np-select np-select--auto" id="p25b-sort"><option>按总耗时（多→少）</option><option>按错误数（多→少）</option><option>按调用次数</option><option>按钩子名称</option></select>
+        </div>
+      </div>
+      <div class="np-table-wrap">
+        <table class="np-table np-table--compact np-table--middle pg-hooks" style="min-width: 1280px;">
+          <thead>
+            <tr>
+              <th>钩子</th>
+              <th>插件</th>
+              <th>处理器 ID</th>
+              <th>种类</th>
+              <th class="np-col-num">优先级</th>
+              <th>前后约束</th>
+              <th>被谁移除</th>
+              <th class="np-col-num">调用</th>
+              <th class="np-col-num"><button type="button" class="np-th-sort">错误<np-icon name="sort" size="14"></np-icon></button></th>
+              <th class="np-col-num"><button type="button" class="np-th-sort is-sorted">总耗时 / 平均<np-icon name="chevron-down" size="14"></np-icon></button></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="is-danger">
+              <td class="np-mono">content.rendering</td><td class="np-mono">netpress.related-posts</td><td class="np-mono np-soft">related.append</td><td><span class="np-badge">过滤器</span></td><td class="np-num">50</td><td class="np-cell-empty">—</td><td class="np-cell-empty">—</td><td class="np-num">2,140</td><td class="np-num"><strong class="np-danger-text">5</strong></td><td class="np-num">6,420 ms / 3.00 ms</td>
+            </tr>
+            <tr class="is-danger">
+              <td class="np-mono">comment.posting</td><td class="np-mono">netpress.forms</td><td class="np-mono np-soft">forms.captcha-verify</td><td><span class="np-badge">过滤器</span></td><td class="np-num">0</td><td class="np-cell-empty">—</td><td class="np-cell-empty">—</td><td class="np-num">42</td><td class="np-num"><strong class="np-danger-text">2</strong></td><td class="np-num">1,890 ms / 45.0 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">content.saving</td><td class="np-mono">netpress.seo</td><td class="np-mono np-soft">seo.fill-meta</td><td><span class="np-badge">过滤器</span></td><td class="np-num">10</td><td><code class="np-code-inline">after posts.validate</code></td><td class="np-cell-empty">—</td><td class="np-num">1,284</td><td class="np-num np-cell-empty">0</td><td class="np-num">412 ms / 0.32 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">content.rendering</td><td class="np-mono">netpress.events</td><td class="np-mono np-soft">events.card</td><td><span class="np-badge">过滤器</span></td><td class="np-num">20</td><td class="np-cell-empty">—</td><td class="np-cell-empty">—</td><td class="np-num">2,140</td><td class="np-num np-cell-empty">0</td><td class="np-num">380 ms / 0.18 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">theme.head</td><td class="np-mono">netpress.seo</td><td class="np-mono np-soft">seo.jsonld</td><td><span class="np-badge">过滤器</span></td><td class="np-num">5</td><td><code class="np-code-inline">before theme.styles</code></td><td class="np-cell-empty">—</td><td class="np-num">3,902</td><td class="np-num np-cell-empty">0</td><td class="np-num">312 ms / 0.08 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">theme.head</td><td class="np-mono">netpress.seo</td><td class="np-mono np-soft">seo.meta-tags</td><td><span class="np-badge">过滤器</span></td><td class="np-num">5</td><td class="np-cell-empty">—</td><td class="np-cell-empty">—</td><td class="np-num">3,902</td><td class="np-num np-cell-empty">0</td><td class="np-num">195 ms / 0.05 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">content.saving</td><td class="np-mono">netpress.posts</td><td class="np-mono np-soft">posts.validate</td><td><span class="np-badge">过滤器</span></td><td class="np-num">0</td><td class="np-cell-empty">—</td><td class="np-cell-empty">—</td><td class="np-num">1,284</td><td class="np-num np-cell-empty">0</td><td class="np-num">96 ms / 0.07 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">media.uploaded</td><td class="np-mono">netpress.media</td><td class="np-mono np-soft">media.read-exif</td><td><span class="np-badge np-badge--outline">动作</span></td><td class="np-num">10</td><td class="np-cell-empty">—</td><td class="np-cell-empty">—</td><td class="np-num">48</td><td class="np-num np-cell-empty">0</td><td class="np-num">88 ms / 1.83 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">theme.head</td><td class="np-mono">netpress.feeds</td><td class="np-mono np-soft">feeds.link-alternate</td><td><span class="np-badge">过滤器</span></td><td class="np-num">10</td><td><code class="np-code-inline">after seo.meta-tags</code></td><td class="np-cell-empty">—</td><td class="np-num">3,902</td><td class="np-num np-cell-empty">0</td><td class="np-num">78 ms / 0.02 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">content.saving</td><td class="np-mono">netpress.forms</td><td class="np-mono np-soft">forms.strip-shortcodes</td><td><span class="np-badge">过滤器</span></td><td class="np-num">10</td><td class="np-cell-empty">—</td><td class="np-cell-empty">—</td><td class="np-num">1,284</td><td class="np-num np-cell-empty">0</td><td class="np-num">58 ms / 0.05 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">content.saved</td><td class="np-mono">netpress.sitemaps</td><td class="np-mono np-soft">sitemaps.mark-dirty</td><td><span class="np-badge np-badge--outline">动作</span></td><td class="np-num">20</td><td class="np-cell-empty">—</td><td class="np-cell-empty">—</td><td class="np-num">318</td><td class="np-num np-cell-empty">0</td><td class="np-num">31 ms / 0.10 ms</td>
+            </tr>
+            <tr>
+              <td class="np-mono">content.saved</td><td class="np-mono">netpress.feeds</td><td class="np-mono np-soft">feeds.invalidate</td><td><span class="np-badge np-badge--outline">动作</span></td><td class="np-num">20</td><td class="np-cell-empty">—</td><td class="np-cell-empty">—</td><td class="np-num">318</td><td class="np-num np-cell-empty">0</td><td class="np-num">22 ms / 0.07 ms</td>
+            </tr>
+            <tr class="is-dim">
+              <td class="np-mono">theme.footer</td><td class="np-mono">netpress.forms</td><td class="np-mono">forms.tracking-pixel</td><td><span class="np-badge np-badge--outline">动作</span></td><td class="np-num">10</td><td class="np-cell-empty">—</td><td><span class="np-mono">netpress.seo</span></td><td class="np-num">0</td><td class="np-num">0</td><td class="np-num">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="np-pager">
+        <span>共 13 个处理器，挂在 7 个钩子上 · 出错 2 个</span>
+        <span class="np-text-sm np-muted">耗时按墙钟计，含处理器内部的等待</span>
+      </div>
+    </section>
+    <p class="np-help">错误数大于 0 的行标红。「被谁移除」的处理器还在注册表里，但不会被调用。</p>
+  </div>
+</div>

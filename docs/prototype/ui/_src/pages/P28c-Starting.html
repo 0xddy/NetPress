@@ -1,0 +1,34 @@
+<!--page {"id":"P28c","stem":"P28c-Starting","title":"整页状态 · 站点正在启动","h":900,"shell":null} -->
+<div class="np-app">
+  <main class="np-main" style="align-items: center; justify-content: center; padding: 48px 16px;">
+    <div class="np-stack" style="width: 100%; max-width: 440px; gap: 20px;">
+      <div class="np-row" style="justify-content: center; gap: 10px;">
+        <svg class="np-logo" width="32" height="32" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" style="fill: #1F2329;"></rect><path d="M9.5 19V9l9 10V9" style="fill: none; stroke: #FFFFFF; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"></path></svg>
+        <span class="np-h3">山海笔记</span>
+      </div>
+      <section class="np-card" aria-labelledby="p28c-t" aria-busy="true">
+        <div class="np-card__body np-card__body--pad" style="gap: 16px;">
+          <div class="np-row" style="gap: 12px; flex-wrap: nowrap; align-items: flex-start;">
+            <span class="np-spinner np-spinner--lg" aria-hidden="true" style="margin-top: 2px;"></span>
+            <div class="np-stack" style="gap: 2px;">
+              <h1 class="np-h3" id="p28c-t">站点正在启动</h1>
+              <p class="np-soft">运行时还没准备好（服务器返回 503）。页面每 3 秒自动重试，好了会直接进入后台，不用手动刷新。</p>
+            </div>
+          </div>
+          <ol class="np-checklist" aria-label="启动步骤">
+            <li class="is-done"><span class="np-checklist__mark"><np-icon name="check" size="16"></np-icon></span>解析依赖<span class="np-checklist__time">36 ms</span></li>
+            <li class="is-done"><span class="np-checklist__mark"><np-icon name="check" size="16"></np-icon></span>加载程序集<span class="np-checklist__time">170 ms</span></li>
+            <li class="is-current"><span class="np-checklist__mark"><span class="np-spinner np-spinner--sm" aria-hidden="true"></span></span>执行插件迁移（活动日历 2.1.0）</li>
+            <li class="is-pending"><span class="np-checklist__mark"></span>注册服务、主题与就绪</li>
+          </ol>
+          <div class="np-divider"></div>
+          <div class="np-row" style="justify-content: space-between;">
+            <span class="np-text-sm np-muted">第 4 次重试 · 已等待 11 秒</span>
+            <button type="button" class="np-btn np-btn--sm"><np-icon name="refresh" size="16"></np-icon>立即重试</button>
+          </div>
+        </div>
+      </section>
+      <p class="np-help" style="text-align: center;">超过 1 分钟还没好，请查看服务器日志，或用命令行 <span class="np-code-inline">netpress diagnostics shell</span> 看卡在哪一步。</p>
+    </div>
+  </main>
+</div>

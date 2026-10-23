@@ -1,0 +1,184 @@
+<!--page {"id":"P14","stem":"P14-Roles","title":"角色与能力","h":2300,"shell":{"cur":"users","sub":2,"notices":3}} -->
+<style>
+.pg-rolelist .np-vtabs__item { height: auto; min-height: 40px; padding: 8px 10px; }
+.pg-rolelist .np-count { margin-left: auto; }
+.pg-capgroup { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-top: 1px solid var(--npa-border-subtle); }
+.pg-capgroup__head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.pg-capgroup__title { font-weight: var(--npa-fw-semibold); }
+.pg-capgroup__code { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
+.pg-capgroup__tally { margin-left: auto; font-size: var(--npa-fs-sm); color: var(--npa-text-3); font-variant-numeric: tabular-nums; }
+.pg-caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px 20px; }
+.pg-cap__name { display: flex; align-items: center; gap: 6px; }
+.pg-cap__code { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
+.pg-capgroup--off { background: var(--npa-surface-subtle); }
+</style>
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <nav class="np-crumbs" aria-label="面包屑"><a href="@P12">用户</a><span class="np-crumbs__sep">/</span><span>角色</span></nav>
+    <h1 class="np-h1">角色与能力</h1>
+    <p class="np-page-head__desc">角色是一组能力；用户可以有多个角色，能力取并集。</p>
+  </div>
+  <div class="np-page-head__actions">
+    <span class="np-row np-text-sm np-soft" style="gap: 6px;"><span class="np-unsaved-dot" aria-hidden="true"></span>已改 3 项</span>
+    <button type="button" class="np-btn">放弃改动</button>
+    <button type="button" class="np-btn np-btn--primary">保存「编辑」</button>
+  </div>
+</div>
+
+<div class="np-md">
+  <section class="np-card" aria-labelledby="p14-roles">
+    <div class="np-card__head np-card__head--divided">
+      <h2 class="np-card__title" id="p14-roles">角色 <span class="np-count">6</span></h2>
+      <button type="button" class="np-btn np-btn--sm"><np-icon name="plus" size="16"></np-icon>新建角色</button>
+    </div>
+    <div class="np-card__body" style="gap: 12px;">
+      <nav class="np-vtabs pg-rolelist" aria-label="选择角色">
+        <a class="np-vtabs__item" href="#"><np-icon name="shield" size="16"></np-icon>管理员<span class="np-count">1</span></a>
+        <a class="np-vtabs__item" href="#" aria-current="page"><np-icon name="edit" size="16"></np-icon>编辑<span class="np-count">2</span></a>
+        <a class="np-vtabs__item" href="#"><np-icon name="posts" size="16"></np-icon>作者<span class="np-count">3</span></a>
+        <a class="np-vtabs__item" href="#"><np-icon name="send" size="16"></np-icon>投稿者<span class="np-count">5</span></a>
+        <a class="np-vtabs__item" href="#"><np-icon name="user" size="16"></np-icon>订阅者<span class="np-count">214</span></a>
+        <a class="np-vtabs__item" href="#"><np-icon name="calendar" size="16"></np-icon>活动策划<span class="np-src">自定义</span><span class="np-count">1</span></a>
+      </nav>
+      <hr class="np-divider">
+      <dl class="np-dl">
+        <dt>标识</dt><dd><span class="np-code-inline">editor</span></dd>
+        <dt>类型</dt><dd>预置角色</dd>
+        <dt>已授予</dt><dd class="np-num">33 / 45 项能力</dd>
+        <dt>用户</dt><dd><a href="@P12">林舟、苏禾</a></dd>
+      </dl>
+      <div class="np-row">
+        <button type="button" class="np-btn np-btn--sm"><np-icon name="copy" size="16"></np-icon>复制为新角色</button>
+        <button type="button" class="np-btn np-btn--sm" disabled><np-icon name="trash" size="16"></np-icon>删除</button>
+      </div>
+      <span class="np-help">五个预置角色不能删除。删除自定义角色时，要先选把它的用户转到哪个角色。</span>
+    </div>
+  </section>
+
+  <section class="np-card" aria-labelledby="p14-caps">
+    <div class="np-card__head">
+      <div class="np-stack np-stack--sm" style="gap: 2px;">
+        <h2 class="np-card__title" id="p14-caps">「编辑」的能力</h2>
+        <span class="np-card__desc">共 45 项 · 已授予 33 项 · 悬停能力名看完整说明</span>
+      </div>
+      <div class="np-row" style="gap: 12px;">
+        <label class="np-switch"><input type="checkbox"><span class="np-switch__track"></span><span class="np-text-sm">只看已授予</span></label>
+        <div class="np-input-wrap np-input-wrap--icon" style="width: 220px;">
+          <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
+          <label class="np-sr" for="p14-q">搜索能力</label>
+          <input class="np-input np-input--sm" id="p14-q" type="search" placeholder="搜索能力名或说明">
+        </div>
+      </div>
+    </div>
+
+    <fieldset class="np-fieldset pg-capgroup">
+      <legend class="np-sr">内容 · 文章</legend>
+      <div class="pg-capgroup__head"><np-icon name="posts" size="16"></np-icon><span class="pg-capgroup__title">文章</span><span class="pg-capgroup__code">content:post:*</span><span class="pg-capgroup__tally">8 / 8</span><button type="button" class="np-btn np-btn--link np-btn--sm">全不选</button></div>
+      <div class="pg-caps">
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">新建 <span class="pg-cap__code">create</span></span><span class="np-check__help">写新文章并保存草稿</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">编辑 <span class="pg-cap__code">edit</span></span><span class="np-check__help">修改自己的文章</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">发布 <span class="pg-cap__code">publish</span></span><span class="np-check__help">发布或定时发布，不必送审</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">删除 <span class="pg-cap__code">delete</span></span><span class="np-check__help">把自己的文章移到回收站</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">改他人的 <span class="pg-cap__code">edit_others</span></span><span class="np-check__help">修改别人写的文章</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">删他人的 <span class="pg-cap__code">delete_others</span></span><span class="np-check__help">删除别人写的文章</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">改已发布的 <span class="pg-cap__code">edit_published</span></span><span class="np-check__help">发布之后还能再改</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">读私有 <span class="pg-cap__code">read_private</span></span><span class="np-check__help">在前台看到状态为私有的文章</span></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="np-fieldset pg-capgroup">
+      <legend class="np-sr">内容 · 页面</legend>
+      <div class="pg-capgroup__head"><np-icon name="pages" size="16"></np-icon><span class="pg-capgroup__title">页面</span><span class="pg-capgroup__code">content:page:*</span><span class="pg-capgroup__tally">8 / 8</span><button type="button" class="np-btn np-btn--link np-btn--sm">全不选</button></div>
+      <div class="pg-caps">
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">新建 <span class="pg-cap__code">create</span></span><span class="np-check__help">新建页面并保存草稿</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">编辑 <span class="pg-cap__code">edit</span></span><span class="np-check__help">修改自己的页面</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">发布 <span class="pg-cap__code">publish</span><span class="np-unsaved-dot" title="已改动，未保存" aria-label="已改动"></span></span><span class="np-check__help">发布或定时发布页面</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">删除 <span class="pg-cap__code">delete</span></span><span class="np-check__help">把自己的页面移到回收站</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">改他人的 <span class="pg-cap__code">edit_others</span></span><span class="np-check__help">修改别人建的页面</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">删他人的 <span class="pg-cap__code">delete_others</span></span><span class="np-check__help">删除别人建的页面</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">改已发布的 <span class="pg-cap__code">edit_published</span></span><span class="np-check__help">发布之后还能再改</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">读私有 <span class="pg-cap__code">read_private</span></span><span class="np-check__help">在前台看到私有页面</span></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="np-fieldset pg-capgroup">
+      <legend class="np-sr">分类法</legend>
+      <div class="pg-capgroup__head"><np-icon name="category" size="16"></np-icon><span class="pg-capgroup__title">分类与标签</span><span class="pg-capgroup__code">taxonomy:*</span><span class="pg-capgroup__tally">4 / 4</span><button type="button" class="np-btn np-btn--link np-btn--sm">全不选</button></div>
+      <div class="pg-caps">
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">管理分类 <span class="pg-cap__code">category:manage</span></span><span class="np-check__help">新建、改名、删除分类</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">指派分类 <span class="pg-cap__code">category:assign</span></span><span class="np-check__help">只能给内容挂已有的分类</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">管理标签 <span class="pg-cap__code">tag:manage</span></span><span class="np-check__help">新建、改名、删除标签</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">指派标签 <span class="pg-cap__code">tag:assign</span></span><span class="np-check__help">只能给内容挂已有的标签</span></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="np-fieldset pg-capgroup">
+      <legend class="np-sr">媒体、评论与内容安全</legend>
+      <div class="pg-capgroup__head"><np-icon name="media" size="16"></np-icon><span class="pg-capgroup__title">媒体、评论与内容安全</span><span class="pg-capgroup__tally">3 / 3</span></div>
+      <div class="pg-caps">
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">上传媒体 <span class="pg-cap__code">media:upload</span></span><span class="np-check__help">往媒体库上传图片和文件</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">审核评论 <span class="pg-cap__code">comments:moderate</span><span class="np-unsaved-dot" title="已改动，未保存" aria-label="已改动"></span></span><span class="np-check__help">批准、标为垃圾、删除评论</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">不清洗 HTML <span class="pg-cap__code">html:unfiltered</span></span><span class="np-check__help">保存正文与区域时不按白名单清洗，可写 script</span></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="np-fieldset pg-capgroup">
+      <legend class="np-sr">用户</legend>
+      <div class="pg-capgroup__head"><np-icon name="users" size="16"></np-icon><span class="pg-capgroup__title">用户</span><span class="pg-capgroup__code">users:*</span><span class="pg-capgroup__tally">1 / 5</span><button type="button" class="np-btn np-btn--link np-btn--sm">全选</button></div>
+      <div class="pg-caps">
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">列出 <span class="pg-cap__code">users:list</span><span class="np-unsaved-dot" title="已改动，未保存" aria-label="已改动"></span></span><span class="np-check__help">进用户列表，看到邮箱与角色</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">新建 <span class="pg-cap__code">users:create</span></span><span class="np-check__help">添加新用户并设初始密码</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">编辑 <span class="pg-cap__code">users:edit</span></span><span class="np-check__help">修改别人的资料</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">删除 <span class="pg-cap__code">users:delete</span></span><span class="np-check__help">删除用户并转移 TA 的内容</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">改角色 <span class="pg-cap__code">users:promote</span></span><span class="np-check__help">给别人加减角色</span></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="np-fieldset pg-capgroup">
+      <legend class="np-sr">站点</legend>
+      <div class="pg-capgroup__head"><np-icon name="settings" size="16"></np-icon><span class="pg-capgroup__title">站点</span><span class="pg-capgroup__code">site:*</span><span class="pg-capgroup__tally">0 / 4</span><button type="button" class="np-btn np-btn--link np-btn--sm">全选</button></div>
+      <div class="pg-caps">
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">站点设置 <span class="pg-cap__code">site:settings</span></span><span class="np-check__help">常规、SEO、订阅源等设置页</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">主题 <span class="pg-cap__code">site:themes</span></span><span class="np-check__help">切换主题、主题设置、模板覆盖</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">插件 <span class="pg-cap__code">site:plugins</span></span><span class="np-check__help">安装、启停、更新、卸载插件</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">诊断 <span class="pg-cap__code">site:diagnostics</span></span><span class="np-check__help">诊断、任务队列、站点健康</span></span></label>
+      </div>
+      <div class="np-inline-alert"><np-icon name="lock" size="16"></np-icon><span>「管理员」角色的这 4 项固定为已授予、不能去掉（在管理员下复选框禁用并带锁），防止没有人能再进设置页。其他角色可以自由增减。</span></div>
+    </fieldset>
+
+    <fieldset class="np-fieldset pg-capgroup">
+      <legend class="np-sr">内容 · 活动（插件：活动日历）</legend>
+      <div class="pg-capgroup__head"><np-icon name="calendar" size="16"></np-icon><span class="pg-capgroup__title">活动</span><span class="pg-capgroup__code">content:event:*</span><span class="np-src">插件 · 活动日历</span><span class="pg-capgroup__tally">6 / 8</span><button type="button" class="np-btn np-btn--link np-btn--sm">全选</button></div>
+      <div class="pg-caps">
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">新建 <span class="pg-cap__code">create</span></span><span class="np-check__help">新建活动</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">编辑 <span class="pg-cap__code">edit</span></span><span class="np-check__help">修改自己的活动</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">发布 <span class="pg-cap__code">publish</span></span><span class="np-check__help">发布活动并开放报名</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">删除 <span class="pg-cap__code">delete</span></span><span class="np-check__help">删除自己的活动</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">改他人的 <span class="pg-cap__code">edit_others</span></span><span class="np-check__help">修改别人建的活动</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">删他人的 <span class="pg-cap__code">delete_others</span></span><span class="np-check__help">删除别人建的活动</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">改已发布的 <span class="pg-cap__code">edit_published</span></span><span class="np-check__help">开放报名后还能改</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">读私有 <span class="pg-cap__code">read_private</span></span><span class="np-check__help">看到不公开的内部活动</span></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="np-fieldset pg-capgroup">
+      <legend class="np-sr">插件：活动日历</legend>
+      <div class="pg-capgroup__head"><np-icon name="plugins" size="16"></np-icon><span class="pg-capgroup__title">活动日历</span><span class="np-src">插件 · netpress.events</span><span class="pg-capgroup__tally">2 / 3</span><button type="button" class="np-btn np-btn--link np-btn--sm">全选</button></div>
+      <div class="pg-caps">
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">管理报名 <span class="pg-cap__code">events:manage</span></span><span class="np-check__help">查看报名表、改名额、关闭报名</span></span></label>
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">代他人报名 <span class="pg-cap__code">events:register_others</span></span><span class="np-check__help">替电话报名的人登记</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">导出报名表 <span class="pg-cap__code">events:export</span></span><span class="np-check__help">导出含手机号的 CSV</span></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="np-fieldset pg-capgroup pg-capgroup--off" disabled>
+      <legend class="np-sr">插件：会员通讯（来源已停用）</legend>
+      <div class="pg-capgroup__head"><np-icon name="mail" size="16"></np-icon><span class="pg-capgroup__title np-muted">会员通讯</span><span class="np-src">插件 · acme.newsletter</span><span class="np-badge">来源已停用</span><span class="pg-capgroup__tally">1 / 2</span></div>
+      <div class="pg-caps">
+        <label class="np-check"><input type="checkbox" checked><span class="np-check__text"><span class="pg-cap__name">发送通讯 <span class="pg-cap__code">newsletter:send</span></span><span class="np-check__help">给订阅者群发邮件</span></span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="pg-cap__name">管理订阅者 <span class="pg-cap__code">newsletter:subscribers</span></span><span class="np-check__help">导入、导出、退订</span></span></label>
+      </div>
+      <span class="np-help">插件停用期间这两项不生效，也不能修改；已授予的值原样保留，重新启用插件后恢复。</span>
+    </fieldset>
+  </section>
+</div>

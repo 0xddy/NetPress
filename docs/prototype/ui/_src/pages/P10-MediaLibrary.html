@@ -1,0 +1,152 @@
+<!--page {"id":"P10","stem":"P10-MediaLibrary","title":"媒体库","h":1350,"shell":{"cur":"media","sub":0,"notices":3}} -->
+<style>
+.pg-queue { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 0 32px; }
+.pg-queue .np-upload-item { border-top: 0; padding: 4px 0; }
+.pg-grid { padding: 16px; }
+.pg-preview { aspect-ratio: 3 / 2; border-radius: var(--npa-r-md); border: 1px solid var(--npa-border); }
+</style>
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <h1 class="np-h1">媒体库</h1>
+    <p class="np-page-head__desc">把文件拖到这一页的任意位置也能上传。单个文件上限 64 MB。</p>
+  </div>
+  <div class="np-page-head__actions">
+    <button type="button" class="np-btn np-btn--primary"><np-icon name="upload" size="18"></np-icon>上传文件</button>
+  </div>
+</div>
+
+<section class="np-card" aria-labelledby="p10-queue">
+  <div class="np-card__head" style="padding-bottom: 6px;">
+    <h2 class="np-card__title" id="p10-queue" style="font-size: var(--npa-fs-md);"><span class="np-spinner np-spinner--sm" aria-hidden="true"></span>正在上传 2 个文件</h2>
+    <div class="np-row" style="gap: 4px;">
+      <span class="np-text-sm np-muted">已完成 3 个</span>
+      <button type="button" class="np-btn np-btn--ghost np-btn--sm">全部取消</button>
+    </div>
+  </div>
+  <div class="np-card__body" style="padding-bottom: 12px;">
+    <ul class="np-upload-list pg-queue">
+      <li class="np-upload-item">
+        <span class="np-upload-item__icon" style="background: linear-gradient(175deg, #E3E0D8 0%, #CFC8B8 50%, #8E8A7E 51%, #6F6B60 100%);"></span>
+        <div class="np-upload-item__main">
+          <span class="np-upload-item__name">huangshan-yunhai-03.jpg</span>
+          <div class="np-upload-item__meta"><div class="np-progress" role="progressbar" aria-label="huangshan-yunhai-03.jpg 上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"><div class="np-progress__bar" style="width: 72%;"></div></div><span class="np-num">72% · 3.1 / 4.3 MB</span></div>
+        </div>
+        <div class="np-upload-item__actions"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="取消上传 huangshan-yunhai-03.jpg"><np-icon name="close" size="16"></np-icon></button></div>
+      </li>
+      <li class="np-upload-item">
+        <span class="np-upload-item__icon"><np-icon name="monitor" size="18"></np-icon></span>
+        <div class="np-upload-item__main">
+          <span class="np-upload-item__name">wugongshan-sunrise.mp4</span>
+          <div class="np-upload-item__meta"><div class="np-progress" role="progressbar" aria-label="wugongshan-sunrise.mp4 上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="18"><div class="np-progress__bar" style="width: 18%;"></div></div><span class="np-num">18% · 8.6 / 48.0 MB</span></div>
+        </div>
+        <div class="np-upload-item__actions"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="取消上传 wugongshan-sunrise.mp4"><np-icon name="close" size="16"></np-icon></button></div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="np-dataview" aria-label="媒体文件">
+  <div class="np-toolbar">
+    <div class="np-seg" role="radiogroup" aria-label="类型">
+      <label><input type="radio" name="p10-type" checked><span class="np-seg__item">全部</span></label>
+      <label><input type="radio" name="p10-type"><span class="np-seg__item">图片</span></label>
+      <label><input type="radio" name="p10-type"><span class="np-seg__item">视频</span></label>
+      <label><input type="radio" name="p10-type"><span class="np-seg__item">音频</span></label>
+      <label><input type="radio" name="p10-type"><span class="np-seg__item">文档</span></label>
+    </div>
+    <label class="np-sr" for="p10-author">上传者</label>
+    <select class="np-select np-select--auto" id="p10-author"><option>全部上传者</option><option>周以宁</option><option>林舟</option><option>陈晓</option></select>
+    <label class="np-sr" for="p10-date">日期</label>
+    <select class="np-select np-select--auto" id="p10-date"><option>全部日期</option><option>2026 年 10 月</option><option>2026 年 9 月</option><option>2026 年 8 月</option></select>
+    <div class="np-toolbar__end">
+      <div class="np-input-wrap np-input-wrap--icon np-toolbar__search">
+        <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
+        <label class="np-sr" for="p10-q">搜索媒体</label>
+        <input class="np-input" id="p10-q" type="search" placeholder="搜索标题、文件名">
+      </div>
+      <div class="np-seg np-seg--icon" role="radiogroup" aria-label="视图">
+        <label><input type="radio" name="p10-view" checked aria-label="网格"><span class="np-seg__item"><np-icon name="grid" size="16"></np-icon></span></label>
+        <label><input type="radio" name="p10-view" aria-label="列表"><span class="np-seg__item"><np-icon name="list" size="16"></np-icon></span></label>
+      </div>
+    </div>
+  </div>
+  <div class="np-media-grid pg-grid">
+    <button type="button" class="np-media-tile" aria-pressed="true"><span class="np-media-tile__thumb" style="background: linear-gradient(175deg, #E3E0D8 0%, #CFC8B8 50%, #8E8A7E 51%, #6F6B60 100%);"></span><span class="np-media-tile__check"><np-icon name="check" size="14"></np-icon></span><span class="np-media-tile__name">黄山雨后云海 01</span><span class="np-media-tile__meta">JPEG · 2.4 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(170deg, #DDE3E8 0%, #B9C5CF 58%, #8D9CA9 59%, #6F7F8C 100%);"></span><span class="np-media-tile__name">黄山雨后云海 02</span><span class="np-media-tile__meta">JPEG · 2.1 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%);"></span><span class="np-media-tile__name">秦岭秋色</span><span class="np-media-tile__meta">JPEG · 1.8 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(165deg, #B8C4BA 0%, #93A596 60%, #5F6E60 61%, #4D594E 100%);"></span><span class="np-media-tile__name">武功山营地</span><span class="np-media-tile__meta">JPEG · 1.1 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb"><np-icon name="pages" size="28"></np-icon><span class="np-media-tile__type np-badge np-badge--outline">PDF</span></span><span class="np-media-tile__name">川西小环线路书</span><span class="np-media-tile__meta">PDF · 2.1 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb"><np-icon name="monitor" size="28"></np-icon><span class="np-media-tile__type np-badge np-badge--outline">MP4</span></span><span class="np-media-tile__name">金顶日出延时</span><span class="np-media-tile__meta">MP4 · 46 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(180deg, #D5DBE1 0%, #AEB8C2 100%);"></span><span class="np-media-tile__name">装备平铺图</span><span class="np-media-tile__meta">JPEG · 3.2 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(190deg, #C9D3CB 0%, #A4B3A7 45%, #77887B 100%);"><span class="np-media-tile__type np-badge np-badge--warning">无替代文本</span></span><span class="np-media-tile__name">雨中搭帐篷</span><span class="np-media-tile__meta">JPEG · 1.6 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(160deg, #A9B7C4 0%, #7F93A6 100%);"></span><span class="np-media-tile__name">徒步鞋鞋底磨损</span><span class="np-media-tile__meta">JPEG · 980 KB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb"><np-icon name="feed" size="28"></np-icon><span class="np-media-tile__type np-badge np-badge--outline">MP3</span></span><span class="np-media-tile__name">山海电台 第 3 期</span><span class="np-media-tile__meta">MP3 · 18 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(175deg, #BFC9C1 0%, #9AAA9E 52%, #66756A 53%, #4F5B52 100%);"></span><span class="np-media-tile__name">太白山拔仙台</span><span class="np-media-tile__meta">JPEG · 2.7 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(150deg, #DDE3E8 0%, #B9C5CF 60%, #8D9CA9 100%);"></span><span class="np-media-tile__name">线路示意图</span><span class="np-media-tile__meta">PNG · 640 KB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb"><np-icon name="pages" size="28"></np-icon><span class="np-media-tile__type np-badge np-badge--outline">PDF</span></span><span class="np-media-tile__name">出发前安全检查表</span><span class="np-media-tile__meta">PDF · 320 KB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(180deg, #8D9CA9 0%, #5E6C78 60%, #46525C 100%);"><span class="np-media-tile__type np-badge np-badge--warning">无替代文本</span></span><span class="np-media-tile__name">营地夜景</span><span class="np-media-tile__meta">JPEG · 2.2 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(170deg, #CFD6CF 0%, #ADBAAF 55%, #7D8C80 100%);"></span><span class="np-media-tile__name">45 升背包装包顺序</span><span class="np-media-tile__meta">JPEG · 1.4 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(180deg, #C7D2DC 0%, #A7B6C3 49%, #8FA0AF 50%, #B5C2CC 100%);"></span><span class="np-media-tile__name">新都桥湖面倒影</span><span class="np-media-tile__meta">JPEG · 2.9 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: linear-gradient(165deg, #D9DDD5 0%, #B3BBAE 55%, #858F80 56%, #6A7366 100%);"></span><span class="np-media-tile__name">塔公草原</span><span class="np-media-tile__meta">JPEG · 2.0 MB</span></button>
+    <button type="button" class="np-media-tile" aria-pressed="false"><span class="np-media-tile__thumb" style="background: var(--npa-surface);"><np-icon name="media" size="28"></np-icon><span class="np-media-tile__type np-badge np-badge--outline">SVG</span></span><span class="np-media-tile__name">山海笔记标志</span><span class="np-media-tile__meta">SVG · 12 KB</span></button>
+  </div>
+  <div class="np-pager">
+    <span>共 486 项</span>
+    <div class="np-pager__nav">
+      <span class="np-pager__size"><label for="p10-size">每页</label><select class="np-select np-select--sm np-select--auto" id="p10-size"><option>20</option><option>50</option><option>100</option></select></span>
+      <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="上一页" disabled><np-icon name="chevron-left" size="16"></np-icon></button>
+      <span>第 <strong class="np-num" style="color: var(--npa-text);">1</strong> 页，共 25 页</span>
+      <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="下一页"><np-icon name="chevron-right" size="16"></np-icon></button>
+    </div>
+  </div>
+</section>
+<!--overlay-->
+<div class="np-scrim np-scrim--light" aria-hidden="true"></div>
+<aside class="np-drawer" role="dialog" aria-modal="true" aria-labelledby="p10-dr">
+  <div class="np-drawer__head">
+    <h2 class="np-drawer__title" id="p10-dr">文件详情</h2>
+    <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上一个"><np-icon name="chevron-left" size="16"></np-icon></button>
+    <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下一个"><np-icon name="chevron-right" size="16"></np-icon></button>
+    <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button>
+  </div>
+  <div class="np-drawer__body">
+    <div class="pg-preview" style="background: linear-gradient(175deg, #E3E0D8 0%, #CFC8B8 50%, #8E8A7E 51%, #6F6B60 100%);" role="img" aria-label="预览：黄山雨后云海 01"></div>
+    <a class="np-link-icon np-text-sm" href="#" style="align-self: flex-start;"><np-icon name="external" size="14"></np-icon>在新窗口打开原图</a>
+    <div class="np-field">
+      <label class="np-label" for="p10-title">标题</label>
+      <input class="np-input" id="p10-title" value="黄山雨后云海 01">
+    </div>
+    <div class="np-field">
+      <label class="np-label" for="p10-alt">替代文本</label>
+      <input class="np-input is-focus" id="p10-alt" value="雨停后的黄山，云海漫过山谷，远处露出几座峰顶">
+      <span class="np-help">给看不到图片的人描述画面；纯装饰的图片可以留空。</span>
+    </div>
+    <div class="np-field">
+      <label class="np-label" for="p10-cap">说明</label>
+      <textarea class="np-textarea" id="p10-cap" rows="2">10 月 19 日清晨，光明顶。</textarea>
+      <span class="np-help">显示在图片下方，主题决定是否展示。</span>
+    </div>
+    <hr class="np-divider">
+    <dl class="np-dl">
+      <dt>文件名</dt><dd class="np-mono">huangshan-yunhai-01.jpg</dd>
+      <dt>类型</dt><dd>image/jpeg</dd>
+      <dt>大小</dt><dd>2.4 MB</dd>
+      <dt>尺寸</dt><dd>3000 × 2000</dd>
+      <dt>上传者</dt><dd>林舟</dd>
+      <dt>上传时间</dt><dd>2026-10-20 07:12</dd>
+    </dl>
+    <div class="np-field">
+      <label class="np-label" for="p10-url">文件地址</label>
+      <div class="np-input-group">
+        <input class="np-input np-input--mono" id="p10-url" readonly value="https://shanhai.example.com/media/2026/10/huangshan-yunhai-01.jpg">
+        <button type="button" class="np-btn"><np-icon name="copy" size="16"></np-icon>复制</button>
+      </div>
+    </div>
+  </div>
+  <div class="np-drawer__foot">
+    <button type="button" class="np-btn np-btn--ghost np-btn--danger-quiet"><np-icon name="trash" size="16"></np-icon>永久删除</button>
+    <span class="np-spacer"></span>
+    <span class="np-row np-text-sm np-muted" style="gap: 6px;"><span class="np-unsaved-dot" aria-hidden="true"></span>未保存</span>
+    <button type="button" class="np-btn np-btn--primary">保存</button>
+  </div>
+</aside>

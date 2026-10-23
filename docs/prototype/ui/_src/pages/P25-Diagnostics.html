@@ -1,0 +1,142 @@
+<!--page {"id":"P25","stem":"P25-Diagnostics","title":"诊断","h":2100,"shell":{"cur":"tools","sub":1,"notices":3}} -->
+<style>
+.pg-nav { --npa-md-side: 200px; }
+.pg-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; color: var(--npa-text-3); }
+.pg-meter { row-gap: 10px; }
+.pg-meter__label { font-family: var(--npa-font-mono); color: var(--npa-text); }
+</style>
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <h1 class="np-h1">诊断</h1>
+    <p class="np-page-head__desc">站点运行时、钩子、注册表和插件加载的现场数据，排查问题时看这里。数据取回于 17:05:12。</p>
+  </div>
+  <div class="np-page-head__actions">
+    <button type="button" class="np-btn"><np-icon name="copy" size="18"></np-icon>复制为文本</button>
+    <button type="button" class="np-btn"><np-icon name="refresh" size="18"></np-icon>刷新</button>
+  </div>
+</div>
+
+<div class="np-md pg-nav">
+  <nav class="np-vtabs" aria-label="诊断分组">
+    <a class="np-vtabs__item" href="@P25" aria-current="page"><np-icon name="server" size="16"></np-icon>运行时</a>
+    <a class="np-vtabs__item" href="@P25b"><np-icon name="code" size="16"></np-icon>钩子</a>
+    <a class="np-vtabs__item" href="#"><np-icon name="database" size="16"></np-icon>注册表</a>
+    <a class="np-vtabs__item" href="#"><np-icon name="package" size="16"></np-icon>加载器<span class="np-spacer"></span><span class="np-count np-count--soft-alert">1</span></a>
+    <a class="np-vtabs__item" href="#"><np-icon name="plugins" size="16"></np-icon>插件<span class="np-spacer"></span><span class="np-count np-count--soft-alert">1</span></a>
+    <a class="np-vtabs__item" href="#"><np-icon name="settings" size="16"></np-icon>选项</a>
+  </nav>
+
+  <div class="np-stack">
+    <section class="np-card" aria-labelledby="p25-sum">
+      <div class="np-card__head">
+        <h2 class="np-card__title" id="p25-sum">当前运行时</h2>
+        <span class="np-status np-status--success">正常 · 不在安全模式</span>
+      </div>
+      <div class="np-card__body">
+        <div class="np-grid" style="--npa-grid-min: 160px; gap: 10px;">
+          <div class="np-stat"><span class="np-stat__label">描述版本</span><span class="np-stat__value">42</span><span class="np-stat__meta">上一版 41</span></div>
+          <div class="np-stat"><span class="np-stat__label">构建时间</span><span class="np-stat__value np-num" style="font-size: var(--npa-fs-xl); line-height: var(--npa-lh-3xl);">09:20:14</span><span class="np-stat__meta">2026-10-23 · 启用「表单」后重建</span></div>
+          <div class="np-stat"><span class="np-stat__label">总耗时</span><span class="np-stat__value">412 <span class="np-text-sm np-soft">ms</span></span><span class="np-stat__meta">8 个步骤</span></div>
+          <div class="np-stat"><span class="np-stat__label">已加载插件</span><span class="np-stat__value">9</span><span class="np-stat__meta">跳过 1 个（已自动暂停）</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="np-card" aria-labelledby="p25-steps">
+      <div class="np-card__head np-card__head--divided">
+        <h2 class="np-card__title" id="p25-steps">各步耗时</h2>
+        <span class="np-text-sm np-muted">按执行顺序</span>
+      </div>
+      <div class="np-card__body">
+        <div class="np-meter pg-meter">
+          <span class="pg-meter__label">Resolve</span><div class="np-meter__track"><div class="np-meter__bar" style="width: 21%;"></div></div><span class="np-meter__val">36 ms</span>
+          <span class="pg-meter__label">Load</span><div class="np-meter__track"><div class="np-meter__bar np-meter__bar--warn" style="width: 100%;"></div></div><span class="np-meter__val" style="color: var(--npa-warning-fg);">170 ms</span>
+          <span class="pg-meter__label">ConfigureServices</span><div class="np-meter__track"><div class="np-meter__bar" style="width: 52%;"></div></div><span class="np-meter__val">88 ms</span>
+          <span class="pg-meter__label">Configure</span><div class="np-meter__track"><div class="np-meter__bar" style="width: 24%;"></div></div><span class="np-meter__val">41 ms</span>
+          <span class="pg-meter__label">Theme</span><div class="np-meter__track"><div class="np-meter__bar" style="width: 17%;"></div></div><span class="np-meter__val">29 ms</span>
+          <span class="pg-meter__label">Freeze</span><div class="np-meter__track"><div class="np-meter__bar" style="width: 7%;"></div></div><span class="np-meter__val">12 ms</span>
+          <span class="pg-meter__label">Migrate</span><div class="np-meter__track"><div class="np-meter__bar" style="width: 18%;"></div></div><span class="np-meter__val">31 ms</span>
+          <span class="pg-meter__label">Ready</span><div class="np-meter__track"><div class="np-meter__bar" style="width: 3%;"></div></div><span class="np-meter__val">5 ms</span>
+        </div>
+        <span class="np-help">最长的一步是 Load：加载了 9 个插件程序集，其中「活动日历」占 74 ms。</span>
+      </div>
+    </section>
+
+    <section class="np-card" aria-labelledby="p25-order">
+      <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p25-order">插件加载顺序</h2><span class="np-text-sm np-muted">按依赖排序</span></div>
+      <div class="np-card__body">
+        <div class="pg-chain">
+          <code class="np-code-inline">netpress.posts@1.0.0</code><np-icon name="arrow-right" size="14"></np-icon>
+          <code class="np-code-inline">netpress.pages@1.0.0</code><np-icon name="arrow-right" size="14"></np-icon>
+          <code class="np-code-inline">netpress.comments@1.0.0</code><np-icon name="arrow-right" size="14"></np-icon>
+          <code class="np-code-inline">netpress.media@1.0.0</code><np-icon name="arrow-right" size="14"></np-icon>
+          <code class="np-code-inline">netpress.seo@1.0.0</code><np-icon name="arrow-right" size="14"></np-icon>
+          <code class="np-code-inline">netpress.feeds@1.0.0</code><np-icon name="arrow-right" size="14"></np-icon>
+          <code class="np-code-inline">netpress.sitemaps@1.0.0</code><np-icon name="arrow-right" size="14"></np-icon>
+          <code class="np-code-inline">netpress.forms@1.3.1</code><np-icon name="arrow-right" size="14"></np-icon>
+          <code class="np-code-inline">netpress.events@2.0.5</code>
+        </div>
+        <div class="np-inline-alert np-inline-alert--warning"><np-icon name="pending" size="16"></np-icon><span>跳过了 <code class="np-code-inline">netpress.related-posts@1.1.0</code>：今天 09:12 被自动暂停。<a href="@P19">去插件页恢复</a></span></div>
+      </div>
+    </section>
+
+    <section class="np-card" aria-labelledby="p25-repl">
+      <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p25-repl">服务替换</h2></div>
+      <div class="np-card__body np-card__body--flush">
+        <div class="np-table-wrap">
+          <table class="np-table np-table--compact">
+            <thead><tr><th>服务类型</th><th>替换者</th><th style="width: 96px;">声明</th></tr></thead>
+            <tbody>
+              <tr><td class="np-mono">NetPress.Abstractions.IUrlBuilder</td><td><span class="np-mono">netpress.seo</span> · <span class="np-mono np-soft">SeoUrlBuilder</span></td><td><span class="np-badge np-badge--success">已声明</span></td></tr>
+              <tr><td class="np-mono">NetPress.Abstractions.IEmailSender</td><td><span class="np-mono">netpress.forms</span> · <span class="np-mono np-soft">FormsSmtpSender</span></td><td><span class="np-badge np-badge--success">已声明</span></td></tr>
+              <tr><td class="np-mono">NetPress.Abstractions.ISlugGenerator</td><td><span class="np-mono">netpress.events</span> · <span class="np-mono np-soft">PinyinSlugGenerator</span></td><td><span class="np-badge np-badge--warning">未声明</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="np-card" aria-labelledby="p25-warn">
+      <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p25-warn">告警 <span class="np-count">2</span></h2></div>
+      <ul class="np-list">
+        <li class="np-list__item" style="align-items: flex-start; border-top: 0;"><span class="np-ico" style="color: var(--npa-warning-solid); padding-top: 2px;"><np-icon name="warning" size="16"></np-icon></span><span class="np-list__main"><span><code class="np-code-inline">netpress.events</code> 替换了 <code class="np-code-inline">ISlugGenerator</code>，但清单里没有声明 replaces。</span><span class="np-list__meta">步骤 ConfigureServices</span></span></li>
+        <li class="np-list__item" style="align-items: flex-start;"><span class="np-ico" style="color: var(--npa-warning-solid); padding-top: 2px;"><np-icon name="warning" size="16"></np-icon></span><span class="np-list__main"><span><code class="np-code-inline">netpress.forms</code> 与 <code class="np-code-inline">netpress.seo</code> 在钩子 <code class="np-code-inline">content.saving</code> 上优先级相同（10），按加载顺序执行。</span><span class="np-list__meta">步骤 Configure · <a href="@P25b">看钩子</a></span></span></li>
+      </ul>
+    </section>
+
+    <section class="np-card" aria-labelledby="p25-mig">
+      <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p25-mig">本次执行的迁移</h2></div>
+      <div class="np-card__body np-card__body--flush">
+        <div class="np-table-wrap">
+          <table class="np-table np-table--compact">
+            <thead><tr><th>插件</th><th>迁移</th><th class="np-col-num" style="width: 80px;">耗时</th></tr></thead>
+            <tbody>
+              <tr><td class="np-mono">netpress.events</td><td class="np-mono np-soft">20261020_AddReminderOffset</td><td class="np-num">19 ms</td></tr>
+              <tr><td class="np-mono">netpress.events</td><td class="np-mono np-soft">20261022_IndexStartsAt</td><td class="np-num">12 ms</td></tr>
+              <tr class="is-dim"><td class="np-mono">其余 8 个插件</td><td>没有待执行的迁移</td><td class="np-num">0 ms</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="np-card" aria-labelledby="p25-old">
+      <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p25-old">未回收的旧运行时 <span class="np-count np-count--soft-alert">1</span></h2></div>
+      <div class="np-card__body">
+        <div class="np-banner np-banner--warning" role="status">
+          <span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span>
+          <div class="np-banner__body">
+            <strong class="np-banner__title">建议重启以释放内存</strong>
+            <span class="np-banner__text">描述版本 41 的运行时 09:20 卸载后仍被引用，约 18 MB 内存没有释放。站点照常运行；方便时重启一次应用进程即可。</span>
+          </div>
+        </div>
+        <dl class="np-dl np-dl--wide">
+          <dt>描述版本</dt><dd>41</dd>
+          <dt>卸载时间</dt><dd>2026-10-23 09:20:14（已过 7 小时 45 分）</dd>
+          <dt>仍存活的上下文</dt><dd><code class="np-code-inline">np-plugin-netpress.forms-1.3.0-d41</code></dd>
+        </dl>
+        <a class="np-btn np-btn--sm" href="#" style="align-self: flex-start;"><np-icon name="package" size="16"></np-icon>在加载器里查看</a>
+      </div>
+    </section>
+  </div>
+</div>

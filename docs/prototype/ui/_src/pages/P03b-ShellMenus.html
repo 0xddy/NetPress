@@ -1,0 +1,103 @@
+<!--page {"id":"P03b","stem":"P03b-ShellMenus","title":"通知、新建与用户菜单","h":900,"shell":{"cur":"dash","sub":0,"notices":3}} -->
+<style>
+.pg-float { position: absolute; z-index: var(--npa-z-popover); }
+</style>
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <h1 class="np-h1">仪表盘</h1>
+    <p class="np-page-head__desc">10 月 23 日 星期五 · 站点时区 UTC+08:00</p>
+  </div>
+  <div class="np-page-head__actions">
+    <a class="np-btn" href="@P10"><np-icon name="upload" size="18"></np-icon>上传媒体</a>
+    <a class="np-btn np-btn--primary" href="@P05"><np-icon name="plus" size="18"></np-icon>写文章</a>
+  </div>
+</div>
+
+<section class="np-grid" style="--npa-grid-min: 220px;" aria-label="待处理">
+  <a class="np-card np-stat" href="@P08" style="padding: 16px 20px;"><span class="np-stat__label"><np-icon name="comments" size="16"></np-icon>待审评论</span><span class="np-stat__value">7</span><span class="np-stat__meta">最新一条 今天 10:42</span></a>
+  <a class="np-card np-stat" href="@P04" style="padding: 16px 20px;"><span class="np-stat__label"><np-icon name="pending" size="16"></np-icon>待审文章</span><span class="np-stat__value">2</span><span class="np-stat__meta">陈晓 · 徒步鞋的选择与保养 等</span></a>
+  <a class="np-card np-stat" href="@P04" style="padding: 16px 20px;"><span class="np-stat__label"><np-icon name="clock" size="16"></np-icon>定时发布</span><span class="np-stat__value">1</span><span class="np-stat__meta">下一篇 10-25 08:00</span></a>
+  <a class="np-card np-stat" href="@P24" style="padding: 16px 20px;"><span class="np-stat__label"><np-icon name="jobs" size="16"></np-icon>失败的任务</span><span class="np-stat__value">2</span><span class="np-stat__meta">sitemap.rebuild 连续失败 3 次</span></a>
+</section>
+
+<div class="np-cols">
+  <div class="np-cols__main">
+    <section class="np-card" aria-labelledby="p03b-recent">
+      <div class="np-card__head"><h2 class="np-card__title" id="p03b-recent">最近更新</h2><a class="np-btn np-btn--sm" href="@P04">全部内容</a></div>
+      <div class="np-table-wrap">
+        <table class="np-table np-table--middle">
+          <thead><tr><th>标题</th><th style="width: 72px;">类型</th><th style="width: 92px;">状态</th><th style="width: 96px;">作者</th><th style="width: 132px;">更新时间</th></tr></thead>
+          <tbody>
+            <tr><td><a class="np-cell-title" href="@P05">在 NetPress 里整理旅行照片</a></td><td class="np-soft">文章</td><td><span class="np-badge">草稿</span></td><td>周以宁</td><td class="np-soft np-num">今天 17:01</td></tr>
+            <tr><td><a class="np-cell-title" href="@P05">秋日登山装备清单</a></td><td class="np-soft">文章</td><td><span class="np-badge np-badge--success">已发布</span></td><td>周以宁</td><td class="np-soft np-num">今天 11:20</td></tr>
+            <tr><td><a class="np-cell-title" href="@P05">太白山秋季徒步</a></td><td class="np-soft">活动</td><td><span class="np-badge np-badge--info"><np-icon name="clock" size="12"></np-icon>定时</span></td><td>林舟</td><td class="np-soft np-num">今天 09:05</td></tr>
+            <tr><td><a class="np-cell-title" href="@P05">徒步鞋的选择与保养</a></td><td class="np-soft">文章</td><td><span class="np-badge np-badge--warning">待审</span></td><td>陈晓</td><td class="np-soft np-num">昨天 16:05</td></tr>
+            <tr><td><a class="np-cell-title" href="@P05">黄山雨后云海拍摄记录</a></td><td class="np-soft">文章</td><td><span class="np-badge np-badge--success">已发布</span></td><td>林舟</td><td class="np-soft np-num">10-20 07:30</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <div class="np-cols__side">
+    <section class="np-card" aria-labelledby="p03b-status">
+      <div class="np-card__head"><h2 class="np-card__title" id="p03b-status">站点状态</h2><span class="np-status np-status--warning">1 项需要注意</span></div>
+      <div class="np-card__body">
+        <dl class="np-dl">
+          <dt>运行时</dt><dd>描述版本 42 · 构建 412 ms · 正常</dd>
+          <dt>插件</dt><dd>9 个启用 · 1 个已暂停 · 2 个可更新</dd>
+          <dt>任务队列</dt><dd>待执行 4 · <span class="np-danger-text">失败 2</span></dd>
+          <dt>数据库</dt><dd>PostgreSQL 16.4</dd>
+        </dl>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!--overlay-->
+<div class="np-dropdown pg-float" role="menu" aria-label="新建" style="top: 60px; right: 506px; width: 216px;">
+  <div class="np-dropdown__label">新建</div>
+  <a class="np-dropdown__item is-active" role="menuitem" href="@P05"><np-icon name="posts" size="18"></np-icon>文章</a>
+  <a class="np-dropdown__item" role="menuitem" href="@P05"><np-icon name="pages" size="18"></np-icon>页面</a>
+  <a class="np-dropdown__item" role="menuitem" href="@P05"><np-icon name="calendar" size="18"></np-icon>活动<span class="np-dropdown__hint">活动日历</span></a>
+  <div class="np-dropdown__sep" role="separator"></div>
+  <a class="np-dropdown__item" role="menuitem" href="@P10"><np-icon name="upload" size="18"></np-icon>上传媒体</a>
+  <a class="np-dropdown__item" role="menuitem" href="@P13"><np-icon name="user-plus" size="18"></np-icon>用户</a>
+</div>
+
+<div class="np-popover np-arrow pg-float" data-placement="bottom" data-align="end" role="dialog" aria-labelledby="p03b-nc" style="position: absolute; top: 66px; right: 179px; width: 320px;">
+  <div class="np-popover__head"><strong id="p03b-nc">通知</strong><button type="button" class="np-btn np-btn--link np-btn--sm">全部标为已读</button></div>
+  <ul class="np-list">
+    <li class="np-list__item is-unread" style="align-items: flex-start; padding: 12px 16px; border-top: 0;">
+      <span class="np-ico" style="color: var(--npa-danger-solid); padding-top: 2px;"><np-icon name="error" size="18"></np-icon></span>
+      <div class="np-list__main" style="gap: 2px;"><span>插件「相关文章」已被自动暂停</span><span class="np-list__meta">今天 09:12 · <a href="@P19">恢复</a> · <a href="@P25">查看原因</a></span></div>
+      <span class="np-unread" role="img" aria-label="未读" style="margin-top: 7px;"></span>
+    </li>
+    <li class="np-list__item is-unread" style="align-items: flex-start; padding: 12px 16px;">
+      <span class="np-ico" style="color: var(--npa-warning-solid); padding-top: 2px;"><np-icon name="warning" size="18"></np-icon></span>
+      <div class="np-list__main" style="gap: 2px;"><span>sitemap.rebuild 连续失败 3 次</span><span class="np-list__meta">今天 08:40 · <a href="@P24">去任务队列</a></span></div>
+      <span class="np-unread" role="img" aria-label="未读" style="margin-top: 7px;"></span>
+    </li>
+    <li class="np-list__item is-unread" style="align-items: flex-start; padding: 12px 16px;">
+      <span class="np-ico" style="color: var(--npa-info-solid); padding-top: 2px;"><np-icon name="package" size="18"></np-icon></span>
+      <div class="np-list__main" style="gap: 2px;"><span>2 个插件有可用更新</span><span class="np-list__meta">今天 03:00 · <a href="@P19">去更新</a></span></div>
+      <span class="np-unread" role="img" aria-label="未读" style="margin-top: 7px;"></span>
+    </li>
+    <li class="np-list__item" style="align-items: flex-start; padding: 12px 16px;">
+      <span class="np-ico" style="color: var(--npa-text-2); padding-top: 2px;"><np-icon name="comments" size="18"></np-icon></span>
+      <div class="np-list__main" style="gap: 2px;"><span>7 条评论等待审核</span><span class="np-list__meta">昨天 18:20 · <a href="@P08">去审核</a></span></div>
+    </li>
+    <li class="np-list__item" style="align-items: flex-start; padding: 12px 16px;">
+      <span class="np-ico" style="color: var(--npa-text-2); padding-top: 2px;"><np-icon name="posts" size="18"></np-icon></span>
+      <div class="np-list__main" style="gap: 2px;"><span>陈晓提交了「徒步鞋的选择与保养」</span><span class="np-list__meta">昨天 16:05 · <a href="@P05">查看</a></span></div>
+    </li>
+  </ul>
+  <div class="np-popover__foot"><span class="np-muted">只显示最近 7 天</span><a href="@P25">打开诊断</a></div>
+</div>
+
+<div class="np-dropdown pg-float" role="menu" aria-label="账户" style="top: 60px; right: 16px; width: 160px; min-width: 0;">
+  <div class="np-dropdown__head"><span class="np-who"><span class="np-avatar" aria-hidden="true">周</span><span class="np-who__text"><span class="np-who__name">周以宁</span><span class="np-who__sub">zhou</span></span></span></div>
+  <a class="np-dropdown__item" role="menuitem" href="@P15"><np-icon name="account" size="18"></np-icon>我的账户</a>
+  <a class="np-dropdown__item" role="menuitem" href="#"><np-icon name="external" size="18"></np-icon>查看站点</a>
+  <div class="np-dropdown__sep" role="separator"></div>
+  <button type="button" class="np-dropdown__item" role="menuitem"><np-icon name="logout" size="18"></np-icon>退出</button>
+</div>

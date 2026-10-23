@@ -1,0 +1,79 @@
+<!--page {"id":"P27b","stem":"P27b-SetupDone","title":"安装向导 · 完成","h":900,"shell":null} -->
+<style>
+.pg-setup { align-items: center; gap: var(--npa-sp-6); padding: var(--npa-sp-12) var(--npa-sp-4); }
+.pg-setup__col { width: 960px; max-width: 100%; display: flex; flex-direction: column; gap: var(--npa-sp-5); }
+.pg-setup__brand { display: flex; align-items: center; gap: var(--npa-sp-3); }
+.pg-setup__name { font-size: var(--npa-fs-2xl); line-height: var(--npa-lh-2xl); font-weight: var(--npa-fw-semibold); }
+.pg-setup__steps { justify-content: space-between; padding: var(--npa-sp-4) var(--npa-sp-5); }
+.pg-setup__steps .np-step__line { flex: 1 1 24px; width: auto; }
+.pg-setup__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--npa-sp-5); align-items: stretch; }
+.pg-setup .np-checklist { font-size: var(--npa-fs-md); line-height: var(--npa-lh-md); gap: 14px; }
+.pg-setup .np-checklist__sub { display: block; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); font-weight: var(--npa-fw-regular); color: var(--npa-text-3); }
+.pg-done { align-items: center; text-align: center; padding-top: var(--npa-sp-8); }
+.pg-done .np-dl { text-align: left; width: 100%; padding: var(--npa-sp-3) var(--npa-sp-4); border: 1px solid var(--npa-border-subtle); border-radius: var(--npa-r-md); background: var(--npa-surface-subtle); }
+.pg-done__icon { width: 48px; height: 48px; }
+</style>
+<div class="np-app">
+<main class="np-main pg-setup">
+  <div class="pg-setup__col">
+    <header class="pg-setup__brand">
+      <svg class="np-logo" width="36" height="36" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" style="fill: var(--npa-accent);"></rect><path d="M9.5 19V9l9 10V9" style="fill: none; stroke: var(--npa-on-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"></path></svg>
+      <div class="np-stack" style="gap: 0;">
+        <h1 class="pg-setup__name">安装 NetPress</h1>
+        <span class="np-text-sm np-muted">山海笔记 · https://shanhai.example.com</span>
+      </div>
+    </header>
+
+    <ol class="np-steps np-card pg-setup__steps" aria-label="安装步骤">
+      <li class="np-step is-done"><span class="np-step__num"><np-icon name="check" size="14"></np-icon></span>检查与数据库</li>
+      <li class="np-step__line" aria-hidden="true"></li>
+      <li class="np-step is-done"><span class="np-step__num"><np-icon name="check" size="14"></np-icon></span>站点信息</li>
+      <li class="np-step__line" aria-hidden="true"></li>
+      <li class="np-step is-done"><span class="np-step__num"><np-icon name="check" size="14"></np-icon></span>管理员</li>
+      <li class="np-step__line" aria-hidden="true"></li>
+      <li class="np-step" aria-current="step"><span class="np-step__num">4</span>完成</li>
+    </ol>
+
+    <div class="pg-setup__pair">
+      <section class="np-card" aria-labelledby="p27b-run" aria-busy="true">
+        <div class="np-card__head np-card__head--divided">
+          <h2 class="np-card__title" id="p27b-run"><span class="np-spinner"></span>正在安装…</h2>
+          <span class="np-text-sm np-muted np-num">已用 3.9 s</span>
+        </div>
+        <div class="np-card__body">
+          <ol class="np-checklist" aria-live="polite">
+            <li class="is-done"><span class="np-checklist__mark"><np-icon name="check" size="18"></np-icon></span><span>建库<span class="np-checklist__sub">PostgreSQL 16.4 · 数据库 shanhai</span></span><span class="np-checklist__time">0.4 s</span></li>
+            <li class="is-done"><span class="np-checklist__mark"><np-icon name="check" size="18"></np-icon></span><span>执行迁移<span class="np-checklist__sub">34 项，全部成功</span></span><span class="np-checklist__time">1.2 s</span></li>
+            <li class="is-done"><span class="np-checklist__mark"><np-icon name="check" size="18"></np-icon></span><span>写设置<span class="np-checklist__sub">站点名、主域名地址、语言、时区</span></span><span class="np-checklist__time">0.1 s</span></li>
+            <li class="is-done"><span class="np-checklist__mark"><np-icon name="check" size="18"></np-icon></span><span>建管理员<span class="np-checklist__sub">周以宁（zhou）</span></span><span class="np-checklist__time">0.3 s</span></li>
+            <li class="is-current"><span class="np-checklist__mark"><span class="np-spinner np-spinner--sm"></span></span><span>构建站点<span class="np-checklist__sub">载入主题 Aurora 1.0 与内置模块 SEO、订阅源、站点地图</span></span><span class="np-checklist__time">1.9 s</span></li>
+          </ol>
+          <div class="np-progress" role="progressbar" aria-label="安装进度" aria-valuenow="85" aria-valuemin="0" aria-valuemax="100"><div class="np-progress__bar" style="width: 85%;"></div></div>
+          <p class="np-help">请不要关闭这个页面。中途出错会写出失败的步骤和原因；已经完成的步骤不会重做，可以直接重试。</p>
+        </div>
+      </section>
+
+      <section class="np-card" aria-labelledby="p27b-done">
+        <div class="np-card__body pg-done">
+          <span class="np-dialog__icon np-dialog__icon--success pg-done__icon"><np-icon name="success" size="26"></np-icon></span>
+          <div class="np-stack" style="gap: 4px;">
+            <h2 class="np-h2" id="p27b-done">山海笔记已经装好了</h2>
+            <p class="np-soft">用时 4.6 s。用刚才设的管理员账号登录就能开始写文章。</p>
+          </div>
+          <dl class="np-dl">
+            <dt>后台地址</dt><dd>https://shanhai.example.com/admin</dd>
+            <dt>管理员</dt><dd>周以宁（zhou）</dd>
+            <dt>数据库</dt><dd>PostgreSQL 16.4 · 34 项迁移</dd>
+            <dt>主题</dt><dd>Aurora 1.0</dd>
+          </dl>
+          <div class="np-stack np-stack--sm" style="width: 100%;">
+            <a class="np-btn np-btn--primary np-btn--lg np-btn--block" href="@P02">进入后台<np-icon name="arrow-right" size="18"></np-icon></a>
+            <a class="np-btn np-btn--lg np-btn--block" href="#"><np-icon name="external" size="18"></np-icon>查看站点</a>
+          </div>
+          <p class="np-help">安装页已关闭，再访问 /setup 会转到后台。</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+</div>

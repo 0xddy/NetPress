@@ -1,0 +1,147 @@
+<!--page {"id":"P08","stem":"P08-Comments","title":"评论","h":1400,"shell":{"cur":"comments","sub":-1,"notices":3}} -->
+<style>
+.pg-comment { line-height: 24px; max-width: 640px; }
+.pg-comment__to { color: var(--npa-text-3); }
+</style>
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <h1 class="np-h1">评论</h1>
+  </div>
+</div>
+
+<nav class="np-tabs" aria-label="按状态筛选">
+  <a class="np-tabs__item" href="#" aria-current="page">全部 <span class="np-tabs__count">1,325</span></a>
+  <a class="np-tabs__item" href="#">待审 <span class="np-count np-count--soft-alert">7</span></a>
+  <a class="np-tabs__item" href="#">已通过 <span class="np-tabs__count">1,318</span></a>
+  <a class="np-tabs__item" href="#">垃圾 <span class="np-tabs__count">12</span></a>
+  <a class="np-tabs__item" href="#">回收站 <span class="np-tabs__count">5</span></a>
+</nav>
+
+<section class="np-dataview" aria-label="评论列表">
+  <div class="np-toolbar">
+    <div class="np-bulk">
+      <label class="np-sr" for="p08-bulk">批量操作</label>
+      <select class="np-select np-select--auto" id="p08-bulk"><option>批量操作</option><option>批准</option><option>驳回为待审</option><option>标为垃圾</option><option>移到回收站</option></select>
+      <button type="button" class="np-btn" disabled>应用</button>
+    </div>
+    <label class="np-sr" for="p08-content">所属内容</label>
+    <select class="np-select np-select--auto" id="p08-content"><option>全部内容</option><option>秋日登山装备清单</option><option>黄山雨后云海拍摄记录</option><option>武功山两天一夜露营攻略</option></select>
+    <label class="np-check"><input type="checkbox"><span class="np-check__text">只看顶层评论</span></label>
+    <div class="np-toolbar__end">
+      <div class="np-input-wrap np-input-wrap--icon np-toolbar__search">
+        <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
+        <label class="np-sr" for="p08-q">搜索评论</label>
+        <input class="np-input" id="p08-q" type="search" placeholder="搜索评论内容、作者">
+      </div>
+    </div>
+  </div>
+  <div class="np-table-wrap">
+    <table class="np-table" style="min-width: 960px;">
+      <thead>
+        <tr>
+          <th class="np-col-check"><input type="checkbox" aria-label="全选本页" style="width: 16px; height: 16px; margin: 0;"></th>
+          <th style="width: 210px;">作者</th>
+          <th>评论</th>
+          <th style="width: 180px;">所属内容</th>
+          <th style="width: 110px;"><button type="button" class="np-th-sort is-sorted">时间<np-icon name="chevron-down" size="14"></np-icon></button></th>
+          <th style="width: 80px;">状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="is-hover">
+          <td class="np-col-check"><input type="checkbox" aria-label="选择王磊的评论"></td>
+          <td><div class="np-who"><span class="np-avatar np-avatar--sm" aria-hidden="true">王</span><span class="np-who__text"><span class="np-who__name">王磊</span><span class="np-who__sub">访客 · wanglei@example.com</span></span></div></td>
+          <td><p class="pg-comment">登山杖选碳纤维还是铝合金？背包大概 12 公斤，主要走秦岭的土路和碎石坡。</p>
+            <div class="np-row-actions"><button type="button" class="is-success">批准</button><button type="button">回复</button><button type="button">垃圾</button><button type="button" class="is-danger">回收站</button></div></td>
+          <td><a href="@P05">秋日登山装备清单</a><span class="np-cell-sub"><a href="#">只看这篇</a></span></td>
+          <td class="np-text-sm np-soft np-num">今天 10:42</td>
+          <td><span class="np-badge np-badge--warning">待审</span></td>
+        </tr>
+        <tr class="is-expanded">
+          <td class="np-col-check"><input type="checkbox" aria-label="选择林间小鹿的评论"></td>
+          <td><div class="np-who"><span class="np-avatar np-avatar--sm" aria-hidden="true">鹿</span><span class="np-who__text"><span class="np-who__name">林间小鹿</span><span class="np-who__sub">访客 · xiaolu@example.org</span></span></div></td>
+          <td><p class="pg-comment">第三张是在光明顶拍的吗？想知道当时的快门速度，我的云海总是糊成一片。</p>
+            <div class="np-row-actions is-visible"><button type="button" class="is-success">批准</button><button type="button" aria-expanded="true">回复</button><button type="button">垃圾</button><button type="button" class="is-danger">回收站</button></div>
+            <div class="np-reply-box" role="group" aria-labelledby="p08-reply-l">
+              <label class="np-label" id="p08-reply-l" for="p08-reply">回复 林间小鹿</label>
+              <textarea class="np-textarea is-focus" id="p08-reply" rows="3">是在光明顶，1/250 秒、f/8。云海动得快，快门别低于 1/125，多拍几张挑。</textarea>
+              <div class="np-row" style="gap: 8px;">
+                <span class="np-who" style="gap: 8px;"><span class="np-avatar np-avatar--xs" aria-hidden="true">周</span><span class="np-help">以 周以宁 的身份回复，原评论会一起批准</span></span>
+                <span class="np-spacer"></span>
+                <button type="button" class="np-btn np-btn--sm np-btn--ghost">取消</button>
+                <button type="button" class="np-btn np-btn--sm np-btn--primary"><np-icon name="reply" size="16"></np-icon>回复并批准</button>
+              </div>
+            </div></td>
+          <td><a href="@P05">黄山雨后云海拍摄记录</a><span class="np-cell-sub"><a href="#">只看这篇</a></span></td>
+          <td class="np-text-sm np-soft np-num">今天 08:15</td>
+          <td><span class="np-badge np-badge--warning">待审</span></td>
+        </tr>
+        <tr>
+          <td class="np-col-check"><input type="checkbox" aria-label="选择张先生的评论"></td>
+          <td><div class="np-who"><span class="np-avatar np-avatar--sm" aria-hidden="true">张</span><span class="np-who__text"><span class="np-who__name">张先生</span><span class="np-who__sub">访客 · zhang@example.net</span></span></div></td>
+          <td><p class="pg-comment">十一月上山还能露营吗？山顶夜里大概几度？</p>
+            <div class="np-row-actions"><button type="button" class="is-success">批准</button><button type="button">回复</button><button type="button">垃圾</button><button type="button" class="is-danger">回收站</button></div></td>
+          <td><a href="@P05">武功山两天一夜露营攻略</a><span class="np-cell-sub"><a href="#">只看这篇</a></span></td>
+          <td class="np-text-sm np-soft np-num">昨天 22:03</td>
+          <td><span class="np-badge np-badge--warning">待审</span></td>
+        </tr>
+        <tr>
+          <td class="np-col-check"><input type="checkbox" aria-label="选择陈晓的评论"></td>
+          <td><div class="np-who"><span class="np-avatar np-avatar--sm" aria-hidden="true">陈</span><span class="np-who__text"><a class="np-who__name" href="#">陈晓</a><span class="np-who__sub">作者 · chenxiao</span></span></div></td>
+          <td><p class="pg-comment"><span class="pg-comment__to">回复 <a href="#">王磊</a>：</span>碳纤维轻，但侧向受力容易断；碎石坡多的话铝合金更放心，重量差不到 100 克。</p>
+            <div class="np-row-actions"><button type="button">驳回为待审</button><button type="button">回复</button><button type="button">垃圾</button><button type="button" class="is-danger">回收站</button></div></td>
+          <td><a href="#">登山杖：碳纤维还是铝合金</a><span class="np-cell-sub"><a href="#">只看这篇</a></span></td>
+          <td class="np-text-sm np-soft np-num">昨天 21:30</td>
+          <td><span class="np-badge np-badge--success">已通过</span></td>
+        </tr>
+        <tr>
+          <td class="np-col-check"><input type="checkbox" aria-label="选择山风的评论"></td>
+          <td><div class="np-who"><span class="np-avatar np-avatar--sm" aria-hidden="true">山</span><span class="np-who__text"><span class="np-who__name">山风</span><span class="np-who__sub">访客 · shanfeng@example.com</span></span></div></td>
+          <td><p class="pg-comment np-clamp-2">去年十月按这条线走过，补充几点：第二天从新都桥到塔公那段在修路，最好早上七点前出发，不然会堵在单边放行的地方一个多小时；塔公草原的停车场收费二十，冬天风大，帐篷要找背风的地方；第五天翻折多山时我们一车人有两个轻微高反，建议提前一晚住康定适应，红景天没什么用，多喝热水、慢慢走才是真的。还有一点，路上加油站间隔远，过了雅江记得加满。</p>
+            <button type="button" class="np-btn np-btn--link np-btn--sm" aria-expanded="false">展开全文</button>
+            <div class="np-row-actions"><button type="button">驳回为待审</button><button type="button">回复</button><button type="button">垃圾</button><button type="button" class="is-danger">回收站</button></div></td>
+          <td><a href="@P05">川西小环线七日行程</a><span class="np-cell-sub"><a href="#">只看这篇</a></span></td>
+          <td class="np-text-sm np-soft np-num">昨天 15:47</td>
+          <td><span class="np-badge np-badge--success">已通过</span></td>
+        </tr>
+        <tr>
+          <td class="np-col-check"><input type="checkbox" aria-label="选择匿名访客的评论"></td>
+          <td><div class="np-who"><span class="np-avatar np-avatar--sm" aria-hidden="true">匿</span><span class="np-who__text"><span class="np-who__name np-soft">（未填名字）</span><span class="np-who__sub">访客 · promo@example.net</span></span></div></td>
+          <td><p class="pg-comment">户外装备批发，全网最低价，加微信看货 http://example.net/shop</p>
+            <div class="np-row-actions"><button type="button" class="is-success">批准</button><button type="button">回复</button><button type="button">垃圾</button><button type="button" class="is-danger">回收站</button></div></td>
+          <td><a href="@P05">秋日登山装备清单</a><span class="np-cell-sub"><a href="#">只看这篇</a></span></td>
+          <td class="np-text-sm np-soft np-num">10-22 03:18</td>
+          <td><span class="np-badge np-badge--warning">待审</span></td>
+        </tr>
+        <tr>
+          <td class="np-col-check"><input type="checkbox" aria-label="选择周以宁的评论"></td>
+          <td><div class="np-who"><span class="np-avatar np-avatar--sm" aria-hidden="true">周</span><span class="np-who__text"><a class="np-who__name" href="@P15">周以宁</a><span class="np-who__sub">管理员 · zhou</span></span></div></td>
+          <td><p class="pg-comment"><span class="pg-comment__to">回复 <a href="#">张先生</a>：</span>可以的，就是要带零下 5 度的睡袋，金顶附近风很大。</p>
+            <div class="np-row-actions"><button type="button">驳回为待审</button><button type="button">回复</button><button type="button">垃圾</button><button type="button" class="is-danger">回收站</button></div></td>
+          <td><a href="@P05">武功山两天一夜露营攻略</a><span class="np-cell-sub"><a href="#">只看这篇</a></span></td>
+          <td class="np-text-sm np-soft np-num">10-21 20:06</td>
+          <td><span class="np-badge np-badge--success">已通过</span></td>
+        </tr>
+        <tr>
+          <td class="np-col-check"><input type="checkbox" aria-label="选择林间小鹿的评论"></td>
+          <td><div class="np-who"><span class="np-avatar np-avatar--sm" aria-hidden="true">鹿</span><span class="np-who__text"><span class="np-who__name">林间小鹿</span><span class="np-who__sub">访客 · xiaolu@example.org</span></span></div></td>
+          <td><p class="pg-comment">收藏了，明年秋天去。</p>
+            <div class="np-row-actions"><button type="button">驳回为待审</button><button type="button">回复</button><button type="button">垃圾</button><button type="button" class="is-danger">回收站</button></div></td>
+          <td><a href="@P05">黄山雨后云海拍摄记录</a><span class="np-cell-sub"><a href="#">只看这篇</a></span></td>
+          <td class="np-text-sm np-soft np-num">10-20 09:41</td>
+          <td><span class="np-badge np-badge--success">已通过</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="np-pager">
+    <span>共 1,325 项</span>
+    <div class="np-pager__nav">
+      <span class="np-pager__size"><label for="p08-size">每页</label><select class="np-select np-select--sm np-select--auto" id="p08-size"><option>20</option><option>50</option><option>100</option></select></span>
+      <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="上一页" disabled><np-icon name="chevron-left" size="16"></np-icon></button>
+      <span>第 <strong class="np-num" style="color: var(--npa-text);">1</strong> 页，共 67 页</span>
+      <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="下一页"><np-icon name="chevron-right" size="16"></np-icon></button>
+    </div>
+  </div>
+</section>
+<p class="np-help">回收站里的评论可以彻底删除，它下面的回复会一起删掉。</p>

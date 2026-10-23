@@ -23,7 +23,9 @@ function loadComponent(file) {
   return new Function('DCLogic', m[1] + '\nreturn Component;')(class {});
 }
 const ICONS = loadComponent('Icon.dc.html').paths();
-const MENU = loadComponent('Sidebar.dc.html').menu();
+const SidebarClass = loadComponent('Sidebar.dc.html');
+const MENU = SidebarClass.menu();
+const MENU_AUTHOR = SidebarClass.authorView(MENU); // 作者能看到的菜单（按能力过滤后的样子）
 
 const pagesDir = path.join(here, 'pages');
 const files = fs.readdirSync(pagesDir).filter((f) => f.endsWith('.html')).sort();
@@ -49,6 +51,7 @@ const LOGO = '<svg class="np-logo" width="28" height="28" viewBox="0 0 28 28" ar
 
 function topbar(opt = {}) {
   const n = opt.notices ?? 3;
+  const who = opt.role === 'author' ? ['林', '林舟'] : ['周', '周以宁'];
   return `<header class="np-topbar">
   <div class="np-topbar__start">
     <button type="button" class="np-icon-btn np-icon-btn--lg np-topbar__menu" aria-label="打开菜单"><np-icon name="panel" size="20"></np-icon></button>
@@ -60,14 +63,14 @@ function topbar(opt = {}) {
     <button type="button" class="np-btn"><np-icon name="plus" size="18"></np-icon><span class="np-btn__label-wide">新建</span><np-icon name="chevron-down" size="16"></np-icon></button>
     <button type="button" class="np-icon-btn np-icon-btn--lg" aria-label="通知，${n} 条未读"><np-icon name="bell" size="20"></np-icon>${n ? `<span class="np-dot-count" aria-hidden="true">${n}</span>` : ''}</button>
     <button type="button" class="np-icon-btn np-icon-btn--lg np-topbar__help" aria-label="帮助"><np-icon name="help" size="20"></np-icon></button>
-    <button type="button" class="np-user-btn" aria-label="账户菜单：周以宁"><span class="np-avatar np-avatar--sm" aria-hidden="true">周</span><span class="np-user-btn__name">周以宁</span><np-icon name="chevron-down" size="16"></np-icon></button>
+    <button type="button" class="np-user-btn" aria-label="账户菜单：${who[1]}"><span class="np-avatar np-avatar--sm" aria-hidden="true">${who[0]}</span><span class="np-user-btn__name">${who[1]}</span><np-icon name="chevron-down" size="16"></np-icon></button>
   </div>
 </header>`;
 }
 
-function sidebar(cur, sub) {
+function sidebar(cur, sub, role) {
   const out = ['<nav class="np-side" aria-label="主菜单">', '  <div class="np-side__list">'];
-  for (const g of MENU) {
+  for (const g of (role === 'author' ? MENU_AUTHOR : MENU)) {
     if (g.g) out.push(`    <div class="np-side__group">${g.g}</div>`);
     for (const it of g.items) {
       const isCur = it.k === cur;
@@ -139,13 +142,19 @@ function expandDirectives(html) {
   return html;
 }
 
+// 连接状态条（顶栏下方横贯整页）
+function connBar(kind) {
+  if (kind === 'offline') return '<div class="np-conn np-conn--offline" role="status"><span class="np-ico"><np-icon name="ban" size="16"></np-icon></span>网络已断开。改动保留在本页，恢复后再保存。</div>';
+  return '<div class="np-conn" role="status"><span class="np-spinner np-spinner--sm" aria-hidden="true"></span>连接已断开，正在重连…（第 2 次）<button type="button" class="np-btn np-btn--link np-btn--sm">立即重试</button></div>';
+}
+
 function shellWrap(p) {
   const s = p.meta.shell;
   if (!s) return p.body + (p.overlay ? '\n' + p.overlay : '');
   return `<div class="np-app">
-${s.conn ? s.conn + '\n' : ''}${topbar(s)}
+${topbar(s)}${s.conn ? '\n' + connBar(s.conn) : ''}
 <div class="np-body">
-${sidebar(s.cur, s.sub ?? 0)}
+${sidebar(s.cur, s.sub ?? 0, s.role)}
 <main class="np-main">
 ${p.body}
 </main>
@@ -208,10 +217,10 @@ function validate(name, html) {
 }
 
 // ── 输出 ──
-const order = pages.map((p) => p.meta.id);
+const order = pages.filter((p) => !isDoc(p)).map((p) => p.meta.id).sort((a, b) => (a[0] === 'M') - (b[0] === 'M') || a.localeCompare(b)); // 本地原型导航条的上下页：只在页面之间走
 function protoBar(p) {
   const i = order.indexOf(p.meta.id);
-  const prev = pages[i - 1], next = pages[i + 1];
+  const prev = byId[order[i - 1]], next = byId[order[i + 1]];
   const a = (q, label) => q ? `<a href="${q.meta.stem}.html">${label}：${q.meta.id} ${q.meta.title}</a>` : '';
   return `<div class="proto-bar"><a href="index.html">← 目录</a><span>${p.meta.id} ${p.meta.title}</span><span class="proto-bar__sp"></span>${a(prev, '上一张')}${a(next, '下一张')}</div>`;
 }

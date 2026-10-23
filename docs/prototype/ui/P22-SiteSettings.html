@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetPress 后台设计 · P22 常规设置</title>
+<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="assets/board.css">
+</head>
+<body class="proto">
+<div class="proto-bar"><a href="index.html">← 目录</a><span>P22 常规设置</span><span class="proto-bar__sp"></span><a href="P21-PluginDetail.html">上一张：P21 插件详情</a><a href="P23-DeclarativeSettings.html">下一张：P23 SEO 设置</a></div>
+<div class="np-app">
+<header class="np-topbar">
+  <div class="np-topbar__start">
+    <button type="button" class="np-icon-btn np-icon-btn--lg np-topbar__menu" aria-label="打开菜单"><svg data-icon="panel" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM9 4v16"></path></svg></button>
+    <a class="np-brand" href="P02-Dashboard.html"><svg class="np-logo" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" style="fill: #1F2329;"></rect><path d="M9.5 19V9l9 10V9" style="fill: none; stroke: #FFFFFF; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"></path></svg><span>山海笔记</span></a>
+    <a class="np-icon-btn" href="#" aria-label="查看站点（新窗口）"><svg data-icon="external" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg></a>
+  </div>
+  <button type="button" class="np-search-trigger"><svg data-icon="search" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><span class="np-search-trigger__text">搜索内容，或输入命令…</span><kbd class="np-kbd">Ctrl K</kbd></button>
+  <div class="np-topbar__end">
+    <button type="button" class="np-btn"><svg data-icon="plus" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg><span class="np-btn__label-wide">新建</span><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+    <button type="button" class="np-icon-btn np-icon-btn--lg" aria-label="通知，3 条未读"><svg data-icon="bell" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M18 16.5V11a6 6 0 0 0-12 0v5.5l-1.5 2h15zM10 21h4"></path></svg><span class="np-dot-count" aria-hidden="true">3</span></button>
+    <button type="button" class="np-icon-btn np-icon-btn--lg np-topbar__help" aria-label="帮助"><svg data-icon="help" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.7.3-1.2 1-1.2 1.8v.5M11.25 17a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+    <button type="button" class="np-user-btn" aria-label="账户菜单：周以宁"><span class="np-avatar np-avatar--sm" aria-hidden="true">周</span><span class="np-user-btn__name">周以宁</span><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+  </div>
+</header>
+<div class="np-body">
+<nav class="np-side" aria-label="主菜单">
+  <div class="np-side__list">
+    <a class="np-nav" href="P02-Dashboard.html"><svg data-icon="dashboard" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 3h3.5a2 2 0 0 1 2 2v5a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-5a2 2 0 0 1 2 -2zM5 15h3.5a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zM15.5 3h3.5a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zM15.5 12h3.5a2 2 0 0 1 2 2v5a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-5a2 2 0 0 1 2 -2z"></path></svg><span class="np-nav__label">仪表盘</span></a>
+    <div class="np-side__group">内容</div>
+    <a class="np-nav" href="P04-ContentList.html"><svg data-icon="posts" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.5 3h11a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5zM8 8h8M8 12h8M8 16h5"></path></svg><span class="np-nav__label">文章</span></a>
+    <a class="np-nav" href="P04-ContentList.html"><svg data-icon="pages" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v3a2 2 0 0 0 2 2h3"></path></svg><span class="np-nav__label">页面</span></a>
+    <a class="np-nav" href="#"><svg data-icon="calendar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1 -2.5 2.5h-12a2.5 2.5 0 0 1 -2.5 -2.5v-10.5a2.5 2.5 0 0 1 2.5 -2.5zM3.5 10h17M8 3v4M16 3v4"></path></svg><span class="np-nav__label">活动</span></a>
+    <a class="np-nav" href="P10-MediaLibrary.html"><svg data-icon="media" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg><span class="np-nav__label">媒体</span></a>
+    <a class="np-nav" href="P08-Comments.html"><svg data-icon="comments" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 9h8M8 12.5h5"></path></svg><span class="np-nav__label">评论</span><span class="np-nav__badge np-nav__badge--alert">7</span></a>
+    <a class="np-nav" href="#"><svg data-icon="inbox" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 13l2.6-7.2A2.5 2.5 0 0 1 8 4h8a2.5 2.5 0 0 1 2.4 1.8L21 13M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5M3 13h5l1.5 2.5h5L16 13h5"></path></svg><span class="np-nav__label">表单</span></a>
+    <div class="np-side__group">外观与扩展</div>
+    <a class="np-nav" href="P16-Themes.html"><svg data-icon="appearance" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM6.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 7.8a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M13.05 7.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M16.25 10.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg><span class="np-nav__label">外观</span></a>
+    <a class="np-nav" href="P19-Plugins.html"><svg data-icon="plugins" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg><span class="np-nav__label">插件</span><span class="np-nav__badge">2</span></a>
+    <div class="np-side__group">管理</div>
+    <a class="np-nav" href="P12-Users.html"><svg data-icon="users" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2.5 20a6.5 6.5 0 0 1 13 0M15.5 4.7a3.5 3.5 0 0 1 0 6.6M18 14.4a6.5 6.5 0 0 1 3.5 5.6"></path></svg><span class="np-nav__label">用户</span></a>
+    <a class="np-nav is-current" href="P22-SiteSettings.html"><svg data-icon="settings" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path></svg><span class="np-nav__label">设置</span></a>
+    <div class="np-nav-sub">
+      <a class="np-nav-sub__item is-current" href="P22-SiteSettings.html" aria-current="page"><span class="np-nav__label">常规</span></a>
+      <a class="np-nav-sub__item" href="P23-DeclarativeSettings.html"><span class="np-nav__label">SEO</span></a>
+      <a class="np-nav-sub__item" href="#"><span class="np-nav__label">订阅源</span></a>
+      <a class="np-nav-sub__item" href="#"><span class="np-nav__label">站点地图</span></a>
+      <a class="np-nav-sub__item" href="#"><span class="np-nav__label">表单</span></a>
+    </div>
+    <a class="np-nav" href="P24-Jobs.html"><svg data-icon="tools" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM8.5 8V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2M3 13h18M9 11.5v3M15 11.5v3"></path></svg><span class="np-nav__label">工具</span></a>
+  </div>
+  <div class="np-side__foot"><span>NetPress 1.0 预览版</span><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="收起菜单"><svg data-icon="panel" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM9 4v16"></path></svg></button></div>
+</nav>
+<main class="np-main">
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <h1 class="np-h1">常规设置</h1>
+    <p class="np-page-head__desc">站点的名字、地址、语言与时区。改动保存后整站立即使用。</p>
+  </div>
+</div>
+
+<div class="np-narrow np-stack">
+  <section class="np-card" aria-labelledby="p22-basic">
+    <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p22-basic">站点</h2></div>
+    <div class="np-card__body">
+      <div class="np-settings">
+        <div class="np-settings__row">
+          <label class="np-settings__label" for="p22-name">站点名<span class="np-label__req" aria-hidden="true"> *</span></label>
+          <div class="np-settings__control"><input class="np-input" id="p22-name" value="山海笔记" required aria-describedby="p22-name-help"><span class="np-help" id="p22-name-help">显示在顶栏、浏览器标签和订阅源里。</span></div>
+        </div>
+        <div class="np-settings__row">
+          <label class="np-settings__label" for="p22-desc">副标题</label>
+          <div class="np-settings__control"><input class="np-input" id="p22-desc" value="走过的山，记下的路" aria-describedby="p22-desc-help"><span class="np-help" id="p22-desc-help">一句话介绍站点，可以留空。主题通常把它放在站点名下面。</span></div>
+        </div>
+        <div class="np-settings__row">
+          <label class="np-settings__label" for="p22-url">主域名地址<span class="np-label__req" aria-hidden="true"> *</span></label>
+          <div class="np-settings__control">
+            <input class="np-input" id="p22-url" type="url" value="https://shanhai.example.com" required aria-describedby="p22-url-help">
+            <span class="np-help" id="p22-url-help">以 http:// 或 https:// 开头的完整地址。站内所有链接、订阅源和站点地图都指向它；要让链接跟随访问时的域名，在部署配置里打开，不在这一页。</span>
+          </div>
+        </div>
+        <div class="np-settings__row">
+          <label class="np-settings__label" for="p22-locale">语言</label>
+          <div class="np-settings__control">
+            <select class="np-select" id="p22-locale" aria-describedby="p22-locale-help"><option>简体中文 · zh-CN</option><option>繁體中文 · zh-TW</option><option>English (United States) · en-US</option><option>日本語 · ja-JP</option></select>
+            <span class="np-help" id="p22-locale-help">决定前台的语言标记和日期格式。后台界面语言跟随你在「我的账户」里的选择。</span>
+          </div>
+        </div>
+        <div class="np-settings__row">
+          <label class="np-settings__label" for="p22-tz">时区</label>
+          <div class="np-settings__control">
+            <select class="np-select" id="p22-tz" aria-describedby="p22-tz-now"><option>Asia/Shanghai（UTC+08:00）</option><option>Asia/Tokyo（UTC+09:00）</option><option>UTC（UTC+00:00）</option><option>America/Los_Angeles（UTC-07:00）</option></select>
+            <div class="np-inline-alert" id="p22-tz-now"><span class="np-ico"><svg data-icon="clock" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3.5 2"></path></svg></span><span>按这个时区，现在是 <strong class="np-num" style="color: var(--npa-text);">2026-10-23 星期五 17:05</strong>。后台显示的时间、定时发布都按它计算。</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="np-card" aria-labelledby="p22-else">
+    <div class="np-card__head"><h2 class="np-card__title" id="p22-else">这些设置在别处</h2><span class="np-text-sm np-muted">由主题和内容类型决定，不在站点设置里</span></div>
+    <ul class="np-list">
+      <li class="np-list__item"><span class="np-ico np-muted"><svg data-icon="media" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg></span><span class="np-list__main"><span class="np-list__title">Logo 与站点图标</span><span class="np-list__meta">当前主题 Aurora 的主题选项</span></span><a class="np-btn np-btn--sm" href="P17-ThemeSettings.html">去主题设置</a></li>
+      <li class="np-list__item"><span class="np-ico np-muted"><svg data-icon="home" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 10.5L12 4l8 6.5M6 9v9.5A1.5 1.5 0 0 0 7.5 20H10v-5.5h4V20h2.5a1.5 1.5 0 0 0 1.5-1.5V9"></path></svg></span><span class="np-list__main"><span class="np-list__title">首页显示什么</span><span class="np-list__meta">主题选项里的「首页」：最新文章，或指定一个页面</span></span><a class="np-btn np-btn--sm" href="P17-ThemeSettings.html">去主题设置</a></li>
+      <li class="np-list__item"><span class="np-ico np-muted"><svg data-icon="list" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg></span><span class="np-list__main"><span class="np-list__title">每页显示几篇</span><span class="np-list__meta">归档页的条数在主题选项里；后台列表的条数在各列表底部切换</span></span><a class="np-btn np-btn--sm" href="P17-ThemeSettings.html">去主题设置</a></li>
+      <li class="np-list__item"><span class="np-ico np-muted"><svg data-icon="link" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"></path></svg></span><span class="np-list__main"><span class="np-list__title">永久链接格式</span><span class="np-list__meta">由内容类型声明，例如文章是 /posts/{slug}</span></span><a class="np-btn np-btn--sm" href="#">看内容类型</a></li>
+    </ul>
+  </section>
+
+  <div class="np-savebar">
+    <span class="np-savebar__status np-success-text"><span class="np-ico"><svg data-icon="success" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8 12.3l2.8 2.8 5.4-5.4"></path></svg></span>已保存 · 今天 17:01 · 周以宁</span>
+    <div class="np-savebar__actions"><button type="button" class="np-btn" disabled>放弃改动</button><button type="button" class="np-btn np-btn--primary" disabled>保存设置</button></div>
+  </div>
+</div>
+</main>
+</div>
+
+</div>
+</body>
+</html>

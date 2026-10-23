@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetPress 后台设计 · P28c 整页状态 · 站点正在启动</title>
+<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="assets/board.css">
+</head>
+<body class="proto">
+<div class="proto-bar"><a href="index.html">← 目录</a><span>P28c 整页状态 · 站点正在启动</span><span class="proto-bar__sp"></span><a href="P28b-NotFound.html">上一张：P28b 整页状态 · 找不到</a><a href="P28d-Reconnect.html">下一张：P28d 整页状态 · 连接断开</a></div>
+<div class="np-app">
+  <main class="np-main" style="align-items: center; justify-content: center; padding: 48px 16px;">
+    <div class="np-stack" style="width: 100%; max-width: 440px; gap: 20px;">
+      <div class="np-row" style="justify-content: center; gap: 10px;">
+        <svg class="np-logo" width="32" height="32" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" style="fill: #1F2329;"></rect><path d="M9.5 19V9l9 10V9" style="fill: none; stroke: #FFFFFF; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"></path></svg>
+        <span class="np-h3">山海笔记</span>
+      </div>
+      <section class="np-card" aria-labelledby="p28c-t" aria-busy="true">
+        <div class="np-card__body np-card__body--pad" style="gap: 16px;">
+          <div class="np-row" style="gap: 12px; flex-wrap: nowrap; align-items: flex-start;">
+            <span class="np-spinner np-spinner--lg" aria-hidden="true" style="margin-top: 2px;"></span>
+            <div class="np-stack" style="gap: 2px;">
+              <h1 class="np-h3" id="p28c-t">站点正在启动</h1>
+              <p class="np-soft">运行时还没准备好（服务器返回 503）。页面每 3 秒自动重试，好了会直接进入后台，不用手动刷新。</p>
+            </div>
+          </div>
+          <ol class="np-checklist" aria-label="启动步骤">
+            <li class="is-done"><span class="np-checklist__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>解析依赖<span class="np-checklist__time">36 ms</span></li>
+            <li class="is-done"><span class="np-checklist__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>加载程序集<span class="np-checklist__time">170 ms</span></li>
+            <li class="is-current"><span class="np-checklist__mark"><span class="np-spinner np-spinner--sm" aria-hidden="true"></span></span>执行插件迁移（活动日历 2.1.0）</li>
+            <li class="is-pending"><span class="np-checklist__mark"></span>注册服务、主题与就绪</li>
+          </ol>
+          <div class="np-divider"></div>
+          <div class="np-row" style="justify-content: space-between;">
+            <span class="np-text-sm np-muted">第 4 次重试 · 已等待 11 秒</span>
+            <button type="button" class="np-btn np-btn--sm"><svg data-icon="refresh" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M19.5 12A7.5 7.5 0 0 1 6.2 16.8M4.5 12a7.5 7.5 0 0 1 13.3-4.8M18 3.5v4h-4M6 20.5v-4h4"></path></svg>立即重试</button>
+          </div>
+        </div>
+      </section>
+      <p class="np-help" style="text-align: center;">超过 1 分钟还没好，请查看服务器日志，或用命令行 <span class="np-code-inline">netpress diagnostics shell</span> 看卡在哪一步。</p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

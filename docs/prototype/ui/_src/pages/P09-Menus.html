@@ -1,0 +1,206 @@
+<!--page {"id":"P09","stem":"P09-Menus","title":"菜单","h":1500,"shell":{"cur":"appearance","sub":2,"notices":3}} -->
+<style>
+.pg-pick { display: flex; flex-direction: column; gap: 6px; max-height: 188px; overflow: auto; padding: 2px; }
+.pg-item { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; }
+.pg-item__label { font-weight: var(--npa-fw-medium); white-space: nowrap; }
+.pg-item__target { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.pg-item__kind { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+.pg-open { flex-direction: column; align-items: stretch; }
+.pg-form { display: flex; flex-direction: column; gap: 12px; margin: 4px -8px -6px -6px; padding: 14px 16px 14px 40px; border-top: 1px solid var(--npa-border-subtle); }
+.pg-lift { transform: translate(14px, -4px); }
+</style>
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <h1 class="np-h1">菜单</h1>
+    <p class="np-page-head__desc">菜单显示在主题声明的位置上。当前主题 Aurora 有两个位置：主导航、页脚链接。</p>
+  </div>
+</div>
+
+<div class="np-card">
+  <div class="np-card__body np-card__body--pad np-row" style="flex-direction: row; gap: 10px;">
+    <label class="np-label" for="p09-menu">要编辑的菜单</label>
+    <select class="np-select np-select--auto" id="p09-menu">
+      <option selected>主导航菜单（10 项）· 主导航</option>
+      <option>页脚菜单（4 项）· 页脚链接</option>
+      <option>旧版顶部菜单（6 项）· 未分配</option>
+    </select>
+    <span class="np-muted">或</span>
+    <button type="button" class="np-btn"><np-icon name="plus" size="18"></np-icon>新建菜单</button>
+  </div>
+</div>
+
+<div class="np-md">
+  <div class="np-stack np-stack--sm">
+    <h2 class="np-h3">添加菜单项</h2>
+    <details class="np-box" open>
+      <summary>页面<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+      <div class="np-box__body">
+        <div class="np-input-wrap np-input-wrap--icon">
+          <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
+          <label class="np-sr" for="p09-pq">搜索页面</label>
+          <input class="np-input np-input--sm" id="p09-pq" type="search" placeholder="搜索页面">
+        </div>
+        <div class="pg-pick">
+          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">联系我们</span></label>
+          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">装备租借说明</span></label>
+          <label class="np-check"><input type="checkbox"><span class="np-check__text">关于山海笔记</span></label>
+          <label class="np-check"><input type="checkbox"><span class="np-check__text">友情链接</span></label>
+          <label class="np-check"><input type="checkbox"><span class="np-check__text">隐私政策</span></label>
+          <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="np-row" style="gap: 6px;">投稿须知<span class="np-badge"><np-icon name="lock" size="12"></np-icon>私有</span></span></span></label>
+        </div>
+      </div>
+      <div class="np-box__foot">
+        <button type="button" class="np-btn np-btn--link np-btn--sm">全选</button>
+        <span class="np-spacer"></span>
+        <button type="button" class="np-btn np-btn--sm">添加到菜单</button>
+      </div>
+    </details>
+    <details class="np-box">
+      <summary>文章<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+    </details>
+    <details class="np-box">
+      <summary>分类<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+    </details>
+    <details class="np-box" open>
+      <summary>自定义链接<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+      <div class="np-box__body">
+        <div class="np-field">
+          <label class="np-label" for="p09-url">链接</label>
+          <input class="np-input np-input--mono" id="p09-url" placeholder="https://">
+        </div>
+        <div class="np-field">
+          <label class="np-label" for="p09-ulabel">导航标签</label>
+          <input class="np-input" id="p09-ulabel">
+          <span class="np-help">只填标签、不填链接，就是一个分组标题。</span>
+        </div>
+      </div>
+      <div class="np-box__foot">
+        <span class="np-spacer"></span>
+        <button type="button" class="np-btn np-btn--sm">添加到菜单</button>
+      </div>
+    </details>
+  </div>
+
+  <section class="np-card" aria-labelledby="p09-struct">
+    <div class="np-card__head np-card__head--divided">
+      <h2 class="np-card__title" id="p09-struct">菜单结构</h2>
+      <button type="button" class="np-btn np-btn--link np-btn--link-danger np-btn--sm">删除这个菜单</button>
+    </div>
+    <div class="np-card__body">
+      <div class="np-field" style="max-width: 360px;">
+        <label class="np-label" for="p09-name">菜单名称 <span class="np-label__req" aria-hidden="true">*</span></label>
+        <input class="np-input" id="p09-name" value="主导航菜单" required>
+      </div>
+
+      <div class="np-stack np-stack--sm">
+        <span class="np-help">拖动各项调整顺序；往右拖成为上一项的子项。也可以展开一项，用里面的按钮移动。</span>
+        <div class="np-tree" aria-label="菜单项">
+          <div class="np-tree__row">
+            <button type="button" class="np-grip" aria-label="拖动「首页」"><np-icon name="grip" size="16"></np-icon></button>
+            <div class="pg-item"><span class="pg-item__label">首页</span><span class="pg-item__target np-mono">/</span><span class="pg-item__kind"><span class="np-badge">自定义链接</span></span></div>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「首页」" aria-expanded="false"><np-icon name="chevron-down" size="16"></np-icon></button>
+          </div>
+          <div class="np-tree__row">
+            <button type="button" class="np-grip" aria-label="拖动「装备」"><np-icon name="grip" size="16"></np-icon></button>
+            <div class="pg-item"><span class="pg-item__label">装备</span><span class="pg-item__target">分类归档 · /category/zhuangbei</span><span class="pg-item__kind"><span class="np-badge">分类</span></span></div>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「装备」" aria-expanded="false"><np-icon name="chevron-down" size="16"></np-icon></button>
+          </div>
+          <div class="np-tree__children">
+            <div class="np-tree__row">
+              <button type="button" class="np-grip" aria-label="拖动「帐篷」"><np-icon name="grip" size="16"></np-icon></button>
+              <div class="pg-item"><span class="pg-item__label">帐篷</span><span class="pg-item__target">/category/zhangpeng</span><span class="pg-item__kind"><span class="np-badge">分类</span></span></div>
+              <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「帐篷」" aria-expanded="false"><np-icon name="chevron-down" size="16"></np-icon></button>
+            </div>
+            <div class="np-tree__row">
+              <button type="button" class="np-grip" aria-label="拖动「背包」"><np-icon name="grip" size="16"></np-icon></button>
+              <div class="pg-item"><span class="pg-item__label">背包</span><span class="pg-item__target">/category/beibao</span><span class="pg-item__kind"><span class="np-badge">分类</span></span></div>
+              <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「背包」" aria-expanded="false"><np-icon name="chevron-down" size="16"></np-icon></button>
+            </div>
+          </div>
+          <div class="np-tree__row">
+            <button type="button" class="np-grip" aria-label="拖动「路线」"><np-icon name="grip" size="16"></np-icon></button>
+            <div class="pg-item"><span class="pg-item__label">路线</span><span class="pg-item__target">不链接，只做父项</span><span class="pg-item__kind"><span class="np-badge np-badge--outline">分组标题</span></span></div>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「路线」" aria-expanded="false"><np-icon name="chevron-down" size="16"></np-icon></button>
+          </div>
+          <div class="np-tree__children">
+            <div class="np-tree__row">
+              <button type="button" class="np-grip" aria-label="拖动「武功山露营」"><np-icon name="grip" size="16"></np-icon></button>
+              <div class="pg-item"><span class="pg-item__label">武功山露营</span><span class="pg-item__target">武功山两天一夜露营攻略</span><span class="pg-item__kind"><span class="np-badge">文章</span></span></div>
+              <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「武功山露营」" aria-expanded="false"><np-icon name="chevron-down" size="16"></np-icon></button>
+            </div>
+            <div class="np-tree__row">
+              <button type="button" class="np-grip" aria-label="拖动「川西小环线」"><np-icon name="grip" size="16"></np-icon></button>
+              <div class="pg-item"><span class="pg-item__label">川西小环线</span><span class="pg-item__target">定时 10-25 08:00 发布，发布前前台不显示</span><span class="pg-item__kind"><span class="np-badge np-badge--info"><np-icon name="clock" size="12"></np-icon>未发布</span><span class="np-badge">文章</span></span></div>
+              <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「川西小环线」" aria-expanded="false"><np-icon name="chevron-down" size="16"></np-icon></button>
+            </div>
+            <div class="np-tree__drop" role="presentation" style="margin-left: 0;"></div>
+          </div>
+          <div class="np-tree__row is-dragging pg-lift">
+            <button type="button" class="np-grip" aria-label="拖动「摄影」" style="cursor: grabbing;"><np-icon name="grip" size="16"></np-icon></button>
+            <div class="pg-item"><span class="pg-item__label">摄影</span><span class="pg-item__target">/category/sheying</span><span class="pg-item__kind"><span class="np-badge">分类</span></span></div>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「摄影」" aria-expanded="false"><np-icon name="chevron-down" size="16"></np-icon></button>
+          </div>
+          <div class="np-tree__row is-open pg-open">
+            <div class="pg-item">
+              <button type="button" class="np-grip" aria-label="拖动「关于」"><np-icon name="grip" size="16"></np-icon></button>
+              <span class="pg-item__label">关于</span><span class="pg-item__target">关于山海笔记</span>
+              <span class="pg-item__kind"><span class="np-badge">页面</span></span>
+              <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="收起「关于」" aria-expanded="true"><np-icon name="chevron-up" size="16"></np-icon></button>
+            </div>
+            <div class="pg-form">
+              <div class="np-field-row">
+                <div class="np-field">
+                  <label class="np-label" for="p09-i-label">导航标签</label>
+                  <input class="np-input" id="p09-i-label" value="关于">
+                  <span class="np-help">留空用页面标题「关于山海笔记」。</span>
+                </div>
+                <div class="np-field">
+                  <span class="np-label" id="p09-i-target">链接到</span>
+                  <div class="np-row" style="gap: 8px; flex-wrap: nowrap;" aria-labelledby="p09-i-target">
+                    <span class="np-input" style="display: flex; align-items: center; gap: 6px; background: var(--npa-surface-subtle); color: var(--npa-text-2);"><np-icon name="pages" size="16"></np-icon>关于山海笔记</span>
+                    <button type="button" class="np-btn">更换…</button>
+                  </div>
+                  <span class="np-help np-mono">/about</span>
+                </div>
+              </div>
+              <label class="np-check"><input type="checkbox"><span class="np-check__text"><span class="np-row" style="gap: 6px;">在新窗口打开<span class="np-src">主题 Aurora</span></span></span></label>
+              <div class="np-row" style="gap: 6px;">
+                <button type="button" class="np-btn np-btn--sm"><np-icon name="chevron-up" size="16"></np-icon>上移</button>
+                <button type="button" class="np-btn np-btn--sm"><np-icon name="chevron-down" size="16"></np-icon>下移</button>
+                <button type="button" class="np-btn np-btn--sm"><np-icon name="arrow-right" size="16"></np-icon>成为子项</button>
+                <span class="np-spacer"></span>
+                <button type="button" class="np-btn np-btn--link np-btn--link-danger np-btn--sm">移除</button>
+              </div>
+            </div>
+          </div>
+          <div class="np-tree__row">
+            <button type="button" class="np-grip" aria-label="拖动「投稿」"><np-icon name="grip" size="16"></np-icon></button>
+            <div class="pg-item"><span class="pg-item__label">投稿</span><span class="pg-item__target np-mono">https://forms.example.com/shanhai</span><span class="pg-item__kind"><span class="np-ico" role="img" aria-label="新窗口打开"><np-icon name="external" size="14"></np-icon></span><span class="np-badge">自定义链接</span></span></div>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「投稿」" aria-expanded="false"><np-icon name="chevron-down" size="16"></np-icon></button>
+          </div>
+        </div>
+        <p class="np-sr" role="status">正在移动「摄影」：放到「路线」下面，成为第 3 个子项。</p>
+      </div>
+
+      <hr class="np-divider">
+
+      <fieldset class="np-fieldset">
+        <legend>显示位置</legend>
+        <div class="np-choice-list">
+          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">主导航<span class="np-mono np-muted"> primary</span><span class="np-check__help">现在挂着的就是这个菜单。</span></span></label>
+          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">页脚链接<span class="np-mono np-muted"> footer</span><span class="np-check__help">现在挂着「页脚菜单」。</span></span></label>
+          <div class="np-inline-alert np-inline-alert--warning" role="status" style="margin-left: 24px;"><np-icon name="warning" size="16"></np-icon><span>一个位置只能挂一个菜单。保存后，「页脚链接」上的「页脚菜单」会换成「主导航菜单」。</span></div>
+        </div>
+        <p class="np-help" style="margin-top: 10px;">位置由当前主题 Aurora 的 theme.json 声明。<a href="#">预览主导航的输出</a></p>
+      </fieldset>
+    </div>
+  </section>
+</div>
+
+<div class="np-savebar">
+  <span class="np-savebar__status"><span class="np-unsaved-dot" aria-hidden="true"></span>有未保存的改动 · 上次保存 10-21 16:48</span>
+  <div class="np-savebar__actions">
+    <button type="button" class="np-btn np-btn--ghost">放弃改动</button>
+    <button type="button" class="np-btn np-btn--primary">保存菜单</button>
+  </div>
+</div>

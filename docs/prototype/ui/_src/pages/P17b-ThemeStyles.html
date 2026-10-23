@@ -1,0 +1,196 @@
+<!--page {"id":"P17b","stem":"P17b-ThemeStyles","title":"全局样式与区域","h":2000,"shell":{"cur":"appearance","sub":1,"notices":3}} -->
+<style>
+.pg-group { display: flex; flex-direction: column; padding: 4px 20px 8px; border-top: 1px solid var(--npa-border); }
+.pg-group__title { padding: 16px 0 4px; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); font-weight: var(--npa-fw-semibold); color: var(--npa-text-2); }
+.pg-group .np-settings__row { grid-template-columns: 180px minmax(0, 560px); }
+.pg-hint { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+.pg-token { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
+.pg-unit { display: flex; align-items: center; gap: 8px; }
+.pg-unit .np-input-group { width: 168px; }
+.pg-region { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px; border-top: 1px solid var(--npa-border); }
+.pg-region__head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.pg-region__name { font-weight: var(--npa-fw-semibold); }
+.pg-blocks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); }
+.pg-blocks > li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--npa-border-subtle); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.pg-blocks > li:first-child { border-top: 0; }
+.pg-blocks__kind { width: 72px; flex: none; color: var(--npa-text-3); }
+</style>
+<div class="np-page-head" style="align-items: center;">
+  <div class="np-page-head__main">
+    <a class="np-link-icon np-text-sm" href="@P16" style="color: var(--npa-text-2); text-decoration: none;"><np-icon name="arrow-left" size="16"></np-icon>主题</a>
+    <div class="np-row" style="gap: 10px;"><h1 class="np-h1">Aurora 设置</h1><span class="np-text-sm np-muted np-num">1.0</span><span class="np-badge np-badge--solid">当前主题</span></div>
+  </div>
+  <div class="np-page-head__actions">
+    <button type="button" class="np-btn np-btn--danger-quiet"><np-icon name="undo" size="16"></np-icon>重置为默认…</button>
+    <button type="button" class="np-btn"><np-icon name="eye" size="18"></np-icon>预览</button>
+  </div>
+</div>
+
+<section class="np-card" aria-label="全局样式">
+  <div class="np-tabs np-tabs--card" role="tablist" aria-label="设置分组" style="padding-top: 10px;">
+    <a class="np-tabs__item" role="tab" aria-selected="false" href="@P17">选项 <span class="np-tabs__count">10</span></a>
+    <a class="np-tabs__item" role="tab" aria-selected="false" href="@P17">风格变体</a>
+    <button type="button" class="np-tabs__item" role="tab" aria-selected="true">全局样式</button>
+    <button type="button" class="np-tabs__item" role="tab" aria-selected="false">区域 <span class="np-tabs__count">2</span></button>
+  </div>
+  <div class="np-row np-text-sm np-muted" style="padding: 14px 20px 10px;">只列 Aurora 在 theme.json 里开放的样式。留空就用主题和风格变体「暖纸」的值，输入框里灰字是继承来的值。</div>
+
+  <div class="pg-group" role="group" aria-labelledby="p17b-g1">
+    <h3 class="pg-group__title" id="p17b-g1">调色板</h3>
+    <div class="np-settings">
+      <div class="np-settings__row">
+        <span class="np-settings__label" id="p17b-primary-l">主色 <span class="pg-token">primary</span></span>
+        <div class="np-settings__control">
+          <div class="np-color" role="group" aria-labelledby="p17b-primary-l">
+            <span class="np-color__swatch" style="background: #2F5D50;"><input type="color" value="#2F5D50" aria-label="选择主色"></span>
+            <label class="np-sr" for="p17b-primary">十六进制</label>
+            <input class="np-input" id="p17b-primary" value="#2F5D50">
+          </div>
+          <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><span>继承：#8A5A2B（暖纸）</span><button type="button" class="np-btn np-btn--link np-btn--sm">清除</button></div>
+        </div>
+      </div>
+      <div class="np-settings__row">
+        <span class="np-settings__label" id="p17b-surface-l">背景 <span class="pg-token">surface</span></span>
+        <div class="np-settings__control">
+          <div class="np-color" role="group" aria-labelledby="p17b-surface-l">
+            <span class="np-color__swatch" style="background: #F6F1E7;"><input type="color" value="#F6F1E7" aria-label="选择背景色"></span>
+            <label class="np-sr" for="p17b-surface">十六进制</label>
+            <input class="np-input" id="p17b-surface" placeholder="#F6F1E7">
+          </div>
+          <div class="pg-hint"><span>继承：#F6F1E7（暖纸）</span></div>
+        </div>
+      </div>
+      <div class="np-settings__row">
+        <span class="np-settings__label" id="p17b-text-l">正文色 <span class="pg-token">text</span></span>
+        <div class="np-settings__control">
+          <div class="np-color" role="group" aria-labelledby="p17b-text-l">
+            <span class="np-color__swatch" style="background: #3B3127;"><input type="color" value="#3B3127" aria-label="选择正文色"></span>
+            <label class="np-sr" for="p17b-text">十六进制</label>
+            <input class="np-input" id="p17b-text" placeholder="#3B3127">
+          </div>
+          <div class="pg-hint"><span>继承：#3B3127（暖纸）· 与背景对比度 11.2 : 1</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-group" role="group" aria-labelledby="p17b-g2">
+    <h3 class="pg-group__title" id="p17b-g2">字体与字号</h3>
+    <div class="np-settings">
+      <div class="np-settings__row">
+        <label class="np-settings__label" for="p17b-font">正文字体 <span class="pg-token">body</span></label>
+        <div class="np-settings__control">
+          <select class="np-select" id="p17b-font" style="max-width: 280px;"><option>思源宋体</option><option>系统无衬线</option><option>霞鹜文楷</option></select>
+          <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><span>继承：系统无衬线</span><button type="button" class="np-btn np-btn--link np-btn--sm">清除</button></div>
+        </div>
+      </div>
+      <div class="np-settings__row">
+        <span class="np-settings__label">字号</span>
+        <div class="np-settings__control">
+          <div class="np-row" style="gap: 20px;">
+            <div class="pg-unit">
+              <label class="np-text-sm np-soft" for="p17b-md">正文 <span class="pg-token">md</span></label>
+              <div class="np-input-group"><input class="np-input np-num" id="p17b-md" value="17"><span class="np-input-group__addon">px</span></div>
+            </div>
+            <div class="pg-unit">
+              <label class="np-text-sm np-soft" for="p17b-xl">标题 <span class="pg-token">xl</span></label>
+              <div class="np-input-group"><input class="np-input np-num" id="p17b-xl" placeholder="24"><span class="np-input-group__addon">px</span></div>
+            </div>
+          </div>
+          <div class="pg-hint"><span>继承：正文 16 px · 标题 24 px</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-group" role="group" aria-labelledby="p17b-g3">
+    <h3 class="pg-group__title" id="p17b-g3">布局宽度</h3>
+    <div class="np-settings">
+      <div class="np-settings__row">
+        <span class="np-settings__label">内容宽度</span>
+        <div class="np-settings__control">
+          <div class="np-row" style="gap: 20px;">
+            <div class="pg-unit">
+              <label class="np-text-sm np-soft" for="p17b-content">正文 <span class="pg-token">contentSize</span></label>
+              <div class="np-input-group"><input class="np-input np-num" id="p17b-content" placeholder="720"><span class="np-input-group__addon">px</span></div>
+            </div>
+            <div class="pg-unit">
+              <label class="np-text-sm np-soft" for="p17b-wide">宽版 <span class="pg-token">wideSize</span></label>
+              <div class="np-input-group"><input class="np-input np-num" id="p17b-wide" placeholder="1200"><span class="np-input-group__addon">px</span></div>
+            </div>
+          </div>
+          <div class="pg-hint"><span>继承：正文 720 px · 宽版 1200 px</span></div>
+          <span class="np-help">宽版用于大图和画廊区块；正文宽度过大会降低可读性。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-group" role="group" aria-labelledby="p17b-g4" style="padding-bottom: 20px;">
+    <h3 class="pg-group__title" id="p17b-g4">自定义 CSS</h3>
+    <div class="np-stack np-stack--sm">
+      <div class="np-code-editor" role="group" aria-label="自定义 CSS">
+        <div class="np-code-editor__gutter" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+        <div class="np-code-editor__code"><span><span class="np-tk-tag">.site-header</span> {</span><span>  <span class="np-tk-key">border-bottom</span>: <span class="np-tk-num">1px</span> solid var(--np-color-primary);</span><span>}</span><span><span class="np-tk-tag">.post-card h2</span> {</span><span>  <span class="np-tk-key">letter-spacing</span>: <span class="np-tk-num">.01em</span>;</span><span>}</span></div>
+      </div>
+      <div class="np-field__foot"><span class="np-help">输出到前台的 style 元素，带 CSP 随机数。你有 html:unfiltered，保存时不清洗；没有这个能力的人保存时会去掉不安全的写法。</span><span class="np-counter">6 行</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="np-card" aria-labelledby="p17b-regions">
+  <div class="np-card__head">
+    <div class="np-stack" style="gap: 2px;">
+      <h2 class="np-card__title" id="p17b-regions">区域 <span class="np-count">2</span></h2>
+      <span class="np-card__desc">Aurora 声明了 2 个区域。现在只能清空或用纯文本填入，按区块编辑以后提供。</span>
+    </div>
+  </div>
+
+  <div class="pg-region" role="group" aria-labelledby="p17b-r1">
+    <div class="pg-region__head">
+      <np-icon name="layout" size="16"></np-icon>
+      <span class="pg-region__name" id="p17b-r1">侧栏</span><span class="np-code-inline">sidebar</span>
+      <span class="np-text-sm np-muted">5 个区块 · 10-20 22:14 更新</span>
+      <span class="np-spacer"></span>
+      <button type="button" class="np-btn np-btn--sm">纯文本填入</button>
+      <button type="button" class="np-btn np-btn--sm np-btn--danger-quiet">清空</button>
+    </div>
+    <ul class="pg-blocks">
+      <li><span class="pg-blocks__kind">标题</span><span>关于我</span></li>
+      <li><span class="pg-blocks__kind">段落</span><span class="np-truncate">山海笔记记录我们走过的山：装备、行程、照片，和路上遇到的人。</span></li>
+      <li><span class="pg-blocks__kind">段落</span><span class="np-truncate">投稿和合作请写信到 hi@shanhai.example.com。</span></li>
+      <li><span class="pg-blocks__kind">图片</span><span>qinling-autumn.jpg</span></li>
+      <li><span class="pg-blocks__kind">最近文章</span><span>显示 5 篇</span><span class="np-src">插件 · 相关文章</span></li>
+    </ul>
+  </div>
+
+  <div class="pg-region" role="group" aria-labelledby="p17b-r2">
+    <div class="pg-region__head">
+      <np-icon name="layout" size="16"></np-icon>
+      <span class="pg-region__name" id="p17b-r2">页脚区块</span><span class="np-code-inline">footer-widgets</span>
+      <span class="np-text-sm np-muted">还没有内容</span>
+      <span class="np-spacer"></span>
+      <button type="button" class="np-btn np-btn--sm" aria-expanded="true">纯文本填入</button>
+      <button type="button" class="np-btn np-btn--sm" disabled>清空</button>
+    </div>
+    <div class="np-field">
+      <label class="np-label" for="p17b-fill">纯文本内容</label>
+      <textarea class="np-textarea" id="p17b-fill" rows="4">山海笔记 · 一起去爬山
+
+本站文字与照片除注明外均为原创，转载请注明出处。</textarea>
+      <div class="np-field__foot"><span class="np-help">空行分段，每段成为一个段落区块，原有内容会被替换。</span><span class="np-counter">2 段</span></div>
+    </div>
+    <div class="np-row">
+      <button type="button" class="np-btn np-btn--primary np-btn--sm">填入区域</button>
+      <button type="button" class="np-btn np-btn--sm np-btn--ghost">取消</button>
+    </div>
+  </div>
+</section>
+
+<div class="np-savebar">
+  <span class="np-savebar__status"><span class="np-unsaved-dot" aria-hidden="true"></span>全局样式有未保存的改动 · 上次保存 10-22 17:01</span>
+  <div class="np-savebar__actions">
+    <button type="button" class="np-btn">放弃改动</button>
+    <button type="button" class="np-btn np-btn--primary">保存设置</button>
+  </div>
+</div>

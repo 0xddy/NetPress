@@ -1,0 +1,167 @@
+<!--page {"id":"P07","stem":"P07-Terms","title":"分类","h":1000,"shell":{"cur":"posts","sub":2,"notices":3}} -->
+<style>
+.pg-desc { display: block; max-width: 260px; }
+.pg-indent { color: var(--npa-text-3); }
+</style>
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <h1 class="np-h1">分类</h1>
+    <p class="np-page-head__desc">分类有层级，一篇文章可以挂多个分类。标签在 <a href="#">标签</a> 里管理。</p>
+  </div>
+</div>
+
+<div class="np-md">
+  <section class="np-card" aria-labelledby="p07-new">
+    <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p07-new">添加分类</h2></div>
+    <div class="np-card__body">
+      <div class="np-field">
+        <label class="np-label" for="p07-name">名称 <span class="np-label__req" aria-hidden="true">*</span></label>
+        <input class="np-input" id="p07-name" value="炉具与餐具" required>
+        <span class="np-help">在站点上显示的名字。</span>
+      </div>
+      <div class="np-field">
+        <label class="np-label" for="p07-slug">别名</label>
+        <div class="np-input-group">
+          <span class="np-input-group__addon">/category/</span>
+          <input class="np-input np-input--mono" id="p07-slug" value="luju-canju">
+        </div>
+        <span class="np-help">按名称自动生成，可以改；只能用小写字母、数字和连字符，同一分类法里不能重复。</span>
+      </div>
+      <div class="np-field">
+        <label class="np-label" for="p07-parent">父分类</label>
+        <select class="np-select" id="p07-parent">
+          <option>无（顶层）</option>
+          <option selected>装备</option>
+          <option>— 帐篷</option>
+          <option>— 背包</option>
+          <option>— 鞋</option>
+          <option>行程</option>
+          <option>摄影</option>
+          <option>安全</option>
+          <option>随笔</option>
+        </select>
+        <span class="np-help">不能选它自己或它下面的分类。</span>
+      </div>
+      <div class="np-field">
+        <label class="np-label" for="p07-desc">描述 <span class="np-label__opt">可选</span></label>
+        <textarea class="np-textarea" id="p07-desc" rows="3">户外炉头、气罐、锅具和餐具的选择与搭配。</textarea>
+        <span class="np-help">主题可能会把它显示在分类归档页上。</span>
+      </div>
+      <hr class="np-divider">
+      <div class="np-field">
+        <label class="np-label" for="p07-sub">归档页副标题 <span class="np-src">主题 Aurora</span></label>
+        <input class="np-input" id="p07-sub" placeholder="例如：轻一点，也要吃得热乎">
+        <span class="np-help">分类法声明的自定义字段，显示在归档页标题下面。</span>
+      </div>
+    </div>
+    <div class="np-card__foot">
+      <button type="button" class="np-btn np-btn--primary"><np-icon name="plus" size="18"></np-icon>添加分类</button>
+      <button type="button" class="np-btn np-btn--ghost">清空</button>
+    </div>
+  </section>
+
+  <div class="np-stack np-stack--sm">
+    <section class="np-dataview" aria-label="分类列表">
+      <div class="np-toolbar">
+        <div class="np-input-wrap np-input-wrap--icon np-toolbar__search">
+          <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
+          <label class="np-sr" for="p07-q">搜索分类</label>
+          <input class="np-input" id="p07-q" type="search" placeholder="搜索分类">
+        </div>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text">只看顶层</span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text">隐藏空分类</span></label>
+        <div class="np-toolbar__end">
+          <label class="np-sr" for="p07-sort">排序</label>
+          <select class="np-select np-select--auto" id="p07-sort"><option>按名称排序</option><option>按数量（多→少）</option></select>
+        </div>
+      </div>
+      <div class="np-table-wrap">
+        <table class="np-table">
+          <thead>
+            <tr>
+              <th><button type="button" class="np-th-sort is-sorted">名称<np-icon name="chevron-up" size="14"></np-icon></button></th>
+              <th style="width: 130px;">别名</th>
+              <th>描述</th>
+              <th class="np-col-num" style="width: 80px;"><button type="button" class="np-th-sort">数量<np-icon name="sort" size="14"></np-icon></button></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a class="np-cell-title" href="#">装备</a>
+                <div class="np-row-actions"><a href="#">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看</a></div></td>
+              <td class="np-mono np-soft">zhuangbei</td>
+              <td><span class="np-truncate pg-desc np-soft">背包、帐篷、鞋和各种小件的选择与保养</span></td>
+              <td class="np-num"><a href="@P04">24</a></td>
+            </tr>
+            <tr class="is-hover">
+              <td><span class="pg-indent">— </span><a class="np-cell-title" href="#">帐篷</a>
+                <div class="np-row-actions"><a href="#">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看</a></div></td>
+              <td class="np-mono np-soft">zhangpeng</td>
+              <td><span class="np-truncate pg-desc np-soft">单人帐、双人帐、雪地帐，怎么选、怎么搭</span></td>
+              <td class="np-num"><a href="@P04">8</a></td>
+            </tr>
+            <tr>
+              <td><span class="pg-indent">— </span><a class="np-cell-title" href="#">背包</a>
+                <div class="np-row-actions"><a href="#">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看</a></div></td>
+              <td class="np-mono np-soft">beibao</td>
+              <td><span class="np-truncate pg-desc np-soft">轻量化与重装</span></td>
+              <td class="np-num"><a href="@P04">6</a></td>
+            </tr>
+            <tr>
+              <td><span class="pg-indent">— </span><a class="np-cell-title" href="#">鞋</a>
+                <div class="np-row-actions"><a href="#">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看</a></div></td>
+              <td class="np-mono np-soft">xie</td>
+              <td><span class="np-truncate pg-desc np-soft">徒步鞋、登山靴、溯溪鞋</span></td>
+              <td class="np-num"><a href="@P04">5</a></td>
+            </tr>
+            <tr>
+              <td><a class="np-cell-title" href="#">行程</a>
+                <div class="np-row-actions"><a href="#">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看</a></div></td>
+              <td class="np-mono np-soft">xingcheng</td>
+              <td><span class="np-truncate pg-desc np-soft" title="国内外徒步与登山路线：每天的里程、爬升、补给点、交通方式和住宿建议">国内外徒步与登山路线：每天的里程、爬升、补给点、交通方式和住宿建议</span></td>
+              <td class="np-num"><a href="@P04">31</a></td>
+            </tr>
+            <tr>
+              <td><a class="np-cell-title" href="#">摄影</a>
+                <div class="np-row-actions"><a href="#">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看</a></div></td>
+              <td class="np-mono np-soft">sheying</td>
+              <td><span class="np-truncate pg-desc np-soft">风光、延时与后期</span></td>
+              <td class="np-num"><a href="@P04">18</a></td>
+            </tr>
+            <tr>
+              <td><a class="np-cell-title" href="#">安全</a>
+                <div class="np-row-actions"><a href="#">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看</a></div></td>
+              <td class="np-mono np-soft">anquan</td>
+              <td><span class="np-truncate pg-desc np-soft">高反、失温、迷路时怎么办</span></td>
+              <td class="np-num"><a href="@P04">9</a></td>
+            </tr>
+            <tr>
+              <td><span class="pg-indent">— </span><a class="np-cell-title" href="#">冬季攀登</a>
+                <div class="np-row-actions"><a href="#">编辑</a><button type="button" class="is-danger">删除</button></div></td>
+              <td class="np-mono np-soft">dongji-panden</td>
+              <td class="np-cell-empty">—</td>
+              <td class="np-num np-cell-empty">0</td>
+            </tr>
+            <tr>
+              <td><a class="np-cell-title" href="#">随笔</a>
+                <div class="np-row-actions"><a href="#">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看</a></div></td>
+              <td class="np-mono np-soft">suibi</td>
+              <td class="np-cell-empty">—</td>
+              <td class="np-num"><a href="@P04">14</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="np-pager">
+        <span>共 9 项</span>
+        <div class="np-pager__nav">
+          <span class="np-pager__size"><label for="p07-size">每页</label><select class="np-select np-select--sm np-select--auto" id="p07-size"><option>20</option><option>50</option><option>100</option></select></span>
+          <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="上一页" disabled><np-icon name="chevron-left" size="16"></np-icon></button>
+          <span>第 <strong class="np-num" style="color: var(--npa-text);">1</strong> 页，共 1 页</span>
+          <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="下一页" disabled><np-icon name="chevron-right" size="16"></np-icon></button>
+        </div>
+      </div>
+    </section>
+    <p class="np-help">数量是直接挂在这个分类下的已发布文章，点数字到文章列表按它筛选。删除分类时，挂着它的文章不会被删，只是不再带这个分类；它下面的子分类会上提一级。</p>
+  </div>
+</div>

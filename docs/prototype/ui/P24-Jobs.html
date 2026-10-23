@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetPress 后台设计 · P24 任务队列</title>
+<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="assets/board.css">
+<style>
+.pg-err { display: block; max-width: 240px; color: var(--npa-danger-fg); }
+.pg-err--past { color: var(--npa-text-3); }
+.pg-code { max-height: 220px; }
+</style>
+</head>
+<body class="proto">
+<div class="proto-bar"><a href="index.html">← 目录</a><span>P24 任务队列</span><span class="proto-bar__sp"></span><a href="P23-DeclarativeSettings.html">上一张：P23 SEO 设置</a><a href="P25-Diagnostics.html">下一张：P25 诊断</a></div>
+<div class="np-app">
+<header class="np-topbar">
+  <div class="np-topbar__start">
+    <button type="button" class="np-icon-btn np-icon-btn--lg np-topbar__menu" aria-label="打开菜单"><svg data-icon="panel" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM9 4v16"></path></svg></button>
+    <a class="np-brand" href="P02-Dashboard.html"><svg class="np-logo" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" style="fill: #1F2329;"></rect><path d="M9.5 19V9l9 10V9" style="fill: none; stroke: #FFFFFF; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"></path></svg><span>山海笔记</span></a>
+    <a class="np-icon-btn" href="#" aria-label="查看站点（新窗口）"><svg data-icon="external" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg></a>
+  </div>
+  <button type="button" class="np-search-trigger"><svg data-icon="search" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><span class="np-search-trigger__text">搜索内容，或输入命令…</span><kbd class="np-kbd">Ctrl K</kbd></button>
+  <div class="np-topbar__end">
+    <button type="button" class="np-btn"><svg data-icon="plus" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg><span class="np-btn__label-wide">新建</span><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+    <button type="button" class="np-icon-btn np-icon-btn--lg" aria-label="通知，3 条未读"><svg data-icon="bell" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M18 16.5V11a6 6 0 0 0-12 0v5.5l-1.5 2h15zM10 21h4"></path></svg><span class="np-dot-count" aria-hidden="true">3</span></button>
+    <button type="button" class="np-icon-btn np-icon-btn--lg np-topbar__help" aria-label="帮助"><svg data-icon="help" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.7.3-1.2 1-1.2 1.8v.5M11.25 17a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+    <button type="button" class="np-user-btn" aria-label="账户菜单：周以宁"><span class="np-avatar np-avatar--sm" aria-hidden="true">周</span><span class="np-user-btn__name">周以宁</span><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+  </div>
+</header>
+<div class="np-body">
+<nav class="np-side" aria-label="主菜单">
+  <div class="np-side__list">
+    <a class="np-nav" href="P02-Dashboard.html"><svg data-icon="dashboard" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 3h3.5a2 2 0 0 1 2 2v5a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-5a2 2 0 0 1 2 -2zM5 15h3.5a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zM15.5 3h3.5a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zM15.5 12h3.5a2 2 0 0 1 2 2v5a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-5a2 2 0 0 1 2 -2z"></path></svg><span class="np-nav__label">仪表盘</span></a>
+    <div class="np-side__group">内容</div>
+    <a class="np-nav" href="P04-ContentList.html"><svg data-icon="posts" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.5 3h11a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5zM8 8h8M8 12h8M8 16h5"></path></svg><span class="np-nav__label">文章</span></a>
+    <a class="np-nav" href="P04-ContentList.html"><svg data-icon="pages" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v3a2 2 0 0 0 2 2h3"></path></svg><span class="np-nav__label">页面</span></a>
+    <a class="np-nav" href="#"><svg data-icon="calendar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1 -2.5 2.5h-12a2.5 2.5 0 0 1 -2.5 -2.5v-10.5a2.5 2.5 0 0 1 2.5 -2.5zM3.5 10h17M8 3v4M16 3v4"></path></svg><span class="np-nav__label">活动</span></a>
+    <a class="np-nav" href="P10-MediaLibrary.html"><svg data-icon="media" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg><span class="np-nav__label">媒体</span></a>
+    <a class="np-nav" href="P08-Comments.html"><svg data-icon="comments" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 9h8M8 12.5h5"></path></svg><span class="np-nav__label">评论</span><span class="np-nav__badge np-nav__badge--alert">7</span></a>
+    <a class="np-nav" href="#"><svg data-icon="inbox" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 13l2.6-7.2A2.5 2.5 0 0 1 8 4h8a2.5 2.5 0 0 1 2.4 1.8L21 13M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5M3 13h5l1.5 2.5h5L16 13h5"></path></svg><span class="np-nav__label">表单</span></a>
+    <div class="np-side__group">外观与扩展</div>
+    <a class="np-nav" href="P16-Themes.html"><svg data-icon="appearance" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM6.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 7.8a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M13.05 7.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M16.25 10.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg><span class="np-nav__label">外观</span></a>
+    <a class="np-nav" href="P19-Plugins.html"><svg data-icon="plugins" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg><span class="np-nav__label">插件</span><span class="np-nav__badge">2</span></a>
+    <div class="np-side__group">管理</div>
+    <a class="np-nav" href="P12-Users.html"><svg data-icon="users" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2.5 20a6.5 6.5 0 0 1 13 0M15.5 4.7a3.5 3.5 0 0 1 0 6.6M18 14.4a6.5 6.5 0 0 1 3.5 5.6"></path></svg><span class="np-nav__label">用户</span></a>
+    <a class="np-nav" href="P22-SiteSettings.html"><svg data-icon="settings" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path></svg><span class="np-nav__label">设置</span></a>
+    <a class="np-nav is-current" href="P24-Jobs.html"><svg data-icon="tools" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM8.5 8V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2M3 13h18M9 11.5v3M15 11.5v3"></path></svg><span class="np-nav__label">工具</span></a>
+    <div class="np-nav-sub">
+      <a class="np-nav-sub__item is-current" href="P24-Jobs.html" aria-current="page"><span class="np-nav__label">任务队列</span></a>
+      <a class="np-nav-sub__item" href="P25-Diagnostics.html"><span class="np-nav__label">诊断</span></a>
+      <a class="np-nav-sub__item" href="P26-AuditLog.html"><span class="np-nav__label">审计日志</span></a>
+      <a class="np-nav-sub__item" href="#"><span class="np-nav__label">站点健康</span></a>
+    </div>
+  </div>
+  <div class="np-side__foot"><span>NetPress 1.0 预览版</span><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="收起菜单"><svg data-icon="panel" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM9 4v16"></path></svg></button></div>
+</nav>
+<main class="np-main">
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <h1 class="np-h1">任务队列</h1>
+    <p class="np-page-head__desc">后台任务由调度器按计划执行，失败后按退避自动重试到最大次数。时间按站点时区 UTC+08:00 显示。</p>
+  </div>
+  <div class="np-page-head__actions">
+    <button type="button" class="np-btn"><svg data-icon="refresh" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M19.5 12A7.5 7.5 0 0 1 6.2 16.8M4.5 12a7.5 7.5 0 0 1 13.3-4.8M18 3.5v4h-4M6 20.5v-4h4"></path></svg>手动跑一轮</button>
+    <button type="button" class="np-btn np-btn--primary"><svg data-icon="plus" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg>入队…</button>
+  </div>
+</div>
+
+<nav class="np-tabs" aria-label="按状态筛选">
+  <a class="np-tabs__item" href="#" aria-current="page">全部 <span class="np-tabs__count">2,325</span></a>
+  <a class="np-tabs__item" href="#">待执行 <span class="np-tabs__count">4</span></a>
+  <a class="np-tabs__item" href="#">运行中 <span class="np-tabs__count">1</span></a>
+  <a class="np-tabs__item" href="#">成功 <span class="np-tabs__count">2,318</span></a>
+  <a class="np-tabs__item" href="#">失败 <span class="np-count np-count--soft-alert">2</span></a>
+</nav>
+
+<section class="np-dataview" aria-label="任务列表">
+  <div class="np-toolbar">
+    <label class="np-sr" for="p24-type">类型</label>
+    <select class="np-select np-select--auto" id="p24-type">
+      <option>全部类型</option>
+      <option>sitemap.rebuild</option>
+      <option>feeds.refresh</option>
+      <option>content.publish-scheduled</option>
+      <option>plugins.update-check</option>
+      <option>media.cleanup</option>
+      <option>events.remind</option>
+      <option>forms.send-notification</option>
+    </select>
+    <div class="np-toolbar__end">
+      <span class="np-text-sm np-muted">上一轮 17:05:00 · 执行 2 个</span>
+      <button type="button" class="np-icon-btn np-icon-btn--outline" aria-label="刷新列表" style="width: 34px; height: 34px;"><svg data-icon="refresh" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M19.5 12A7.5 7.5 0 0 1 6.2 16.8M4.5 12a7.5 7.5 0 0 1 13.3-4.8M18 3.5v4h-4M6 20.5v-4h4"></path></svg></button>
+    </div>
+  </div>
+  <div class="np-table-wrap">
+    <table class="np-table np-table--compact" style="min-width: 1240px;">
+      <thead>
+        <tr>
+          <th class="np-col-num" style="width: 64px;">ID</th>
+          <th>类型</th>
+          <th style="width: 150px;">插件</th>
+          <th style="width: 84px;">状态</th>
+          <th style="width: 96px;"><button type="button" class="np-th-sort is-sorted">计划时间<svg data-icon="chevron-down" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button></th>
+          <th class="np-col-num" style="width: 64px;">尝试</th>
+          <th style="width: 88px;">租约到期</th>
+          <th>最后错误</th>
+          <th style="width: 96px;">完成时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="np-num np-soft">5135</td>
+          <td><span class="np-mono">media.cleanup</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button" class="is-danger">删除</button></div></td>
+          <td class="np-soft">核心</td>
+          <td><span class="np-badge">待执行</span></td>
+          <td class="np-num np-soft">明天 03:00</td>
+          <td class="np-num">0 / 3</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+        </tr>
+        <tr>
+          <td class="np-num np-soft">5134</td>
+          <td><span class="np-mono">plugins.update-check</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button" class="is-danger">删除</button></div></td>
+          <td class="np-soft">核心</td>
+          <td><span class="np-badge">待执行</span></td>
+          <td class="np-num np-soft">今天 18:00</td>
+          <td class="np-num">0 / 3</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+        </tr>
+        <tr>
+          <td class="np-num np-soft">5133</td>
+          <td><span class="np-mono">events.remind</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button" class="is-danger">删除</button></div></td>
+          <td><a href="P21-PluginDetail.html">活动日历</a></td>
+          <td><span class="np-badge">待执行</span></td>
+          <td class="np-num np-soft">今天 17:30</td>
+          <td class="np-num">0 / 3</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+        </tr>
+        <tr>
+          <td class="np-num np-soft">5132</td>
+          <td><span class="np-mono">feeds.refresh</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button" class="is-danger">删除</button></div></td>
+          <td class="np-soft">订阅源 <span class="np-src">模块</span></td>
+          <td><span class="np-badge">待执行</span></td>
+          <td class="np-num np-soft">今天 17:15</td>
+          <td class="np-num">0 / 3</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+        </tr>
+        <tr>
+          <td class="np-num np-soft">5131</td>
+          <td><span class="np-mono">content.publish-scheduled</span>
+            <div class="np-row-actions"><a href="#">详情</a></div></td>
+          <td class="np-soft">核心</td>
+          <td><span class="np-badge np-badge--info"><span class="np-spinner np-spinner--sm" aria-hidden="true"></span>运行中</span></td>
+          <td class="np-num np-soft">今天 17:05</td>
+          <td class="np-num">1 / 3</td>
+          <td class="np-num">17:10:00</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+        </tr>
+        <tr class="is-hover" aria-selected="true">
+          <td class="np-num np-soft">5130</td>
+          <td><span class="np-mono">sitemap.rebuild</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button">重试</button><button type="button" class="is-danger">删除</button></div></td>
+          <td class="np-soft">站点地图 <span class="np-src">模块</span></td>
+          <td><span class="np-badge np-badge--danger">失败</span></td>
+          <td class="np-num np-soft">今天 17:00</td>
+          <td class="np-num np-danger-text">3 / 3</td>
+          <td class="np-cell-empty">—</td>
+          <td><span class="np-truncate pg-err np-mono">IOException: 磁盘空间不足：sitemaps/posts-1.xml</span></td>
+          <td class="np-num np-soft">今天 17:01</td>
+        </tr>
+        <tr>
+          <td class="np-num np-soft">5127</td>
+          <td><span class="np-mono">forms.send-notification</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button">重试</button><button type="button" class="is-danger">删除</button></div></td>
+          <td><a href="P21-PluginDetail.html">表单</a></td>
+          <td><span class="np-badge np-badge--danger">失败</span></td>
+          <td class="np-num np-soft">今天 16:20</td>
+          <td class="np-num np-danger-text">5 / 5</td>
+          <td class="np-cell-empty">—</td>
+          <td><span class="np-truncate pg-err np-mono">SmtpException: 535 认证失败（smtp.shanhai.example.com）</span></td>
+          <td class="np-num np-soft">今天 16:52</td>
+        </tr>
+        <tr>
+          <td class="np-num np-soft">5129</td>
+          <td><span class="np-mono">feeds.refresh</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button" class="is-danger">删除</button></div></td>
+          <td class="np-soft">订阅源 <span class="np-src">模块</span></td>
+          <td><span class="np-badge np-badge--success">成功</span></td>
+          <td class="np-num np-soft">今天 16:45</td>
+          <td class="np-num">1 / 3</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-num np-soft">今天 16:45</td>
+        </tr>
+        <tr>
+          <td class="np-num np-soft">5128</td>
+          <td><span class="np-mono">content.publish-scheduled</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button" class="is-danger">删除</button></div></td>
+          <td class="np-soft">核心</td>
+          <td><span class="np-badge np-badge--success">成功</span></td>
+          <td class="np-num np-soft">今天 16:30</td>
+          <td class="np-num">1 / 3</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-num np-soft">今天 16:30</td>
+        </tr>
+        <tr>
+          <td class="np-num np-soft">5126</td>
+          <td><span class="np-mono">media.cleanup</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button" class="is-danger">删除</button></div></td>
+          <td class="np-soft">核心</td>
+          <td><span class="np-badge np-badge--success">成功</span></td>
+          <td class="np-num np-soft">今天 03:00</td>
+          <td class="np-num">2 / 3</td>
+          <td class="np-cell-empty">—</td>
+          <td><span class="np-truncate pg-err pg-err--past np-mono">第 1 次：TimeoutException: 存储响应超时</span></td>
+          <td class="np-num np-soft">今天 03:06</td>
+        </tr>
+        <tr>
+          <td class="np-num np-soft">5125</td>
+          <td><span class="np-mono">plugins.update-check</span>
+            <div class="np-row-actions"><a href="#">详情</a><button type="button" class="is-danger">删除</button></div></td>
+          <td class="np-soft">核心</td>
+          <td><span class="np-badge np-badge--success">成功</span></td>
+          <td class="np-num np-soft">今天 00:00</td>
+          <td class="np-num">1 / 3</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-cell-empty">—</td>
+          <td class="np-num np-soft">今天 00:00</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="np-pager">
+    <span>共 2,325 项</span>
+    <div class="np-pager__nav">
+      <span class="np-pager__size"><label for="p24-size">每页</label><select class="np-select np-select--sm np-select--auto" id="p24-size"><option>20</option><option>50</option><option>100</option></select></span>
+      <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="上一页" disabled><svg data-icon="chevron-left" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14.5 6l-6 6 6 6"></path></svg></button>
+      <span>第 <strong class="np-num" style="color: var(--npa-text);">1</strong> 页，共 117 页</span>
+      <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="下一页"><svg data-icon="chevron-right" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9.5 6l6 6-6 6"></path></svg></button>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+<div class="np-scrim np-scrim--light" aria-hidden="true"></div>
+<aside class="np-drawer np-drawer--lg" role="dialog" aria-modal="true" aria-labelledby="p24-dr">
+  <div class="np-drawer__head">
+    <div class="np-drawer__title" style="display: flex; align-items: center; gap: 10px;"><h2 id="p24-dr" style="font: inherit;">任务 5130</h2><span class="np-badge np-badge--danger">失败</span></div>
+    <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div class="np-drawer__body">
+    <dl class="np-dl np-dl--wide">
+      <dt>类型</dt><dd class="np-mono">sitemap.rebuild</dd>
+      <dt>插件</dt><dd>站点地图 · <span class="np-mono">netpress.sitemaps</span>（内置模块）</dd>
+      <dt>去重键</dt><dd class="np-mono">sitemap:rebuild:posts</dd>
+      <dt>创建时间</dt><dd>2026-10-23 16:58:41</dd>
+      <dt>计划时间</dt><dd>2026-10-23 17:00:00</dd>
+      <dt>尝试</dt><dd><span class="np-danger-text">3 / 3</span>，次数已用完，不会再自动重试</dd>
+      <dt>租约到期</dt><dd>—（已释放）</dd>
+      <dt>完成时间</dt><dd>2026-10-23 17:01:12</dd>
+    </dl>
+    <div class="np-field">
+      <div class="np-row" style="justify-content: space-between;"><span class="np-label">负载</span><button type="button" class="np-btn np-btn--ghost np-btn--sm"><svg data-icon="copy" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>复制</button></div>
+<pre class="np-code pg-code">{
+  <span class="np-tk-key">"scope"</span>: <span class="np-tk-str">"posts"</span>,
+  <span class="np-tk-key">"pages"</span>: [<span class="np-tk-num">1</span>, <span class="np-tk-num">2</span>, <span class="np-tk-num">3</span>],
+  <span class="np-tk-key">"maxUrls"</span>: <span class="np-tk-num">50000</span>,
+  <span class="np-tk-key">"ping"</span>: <span class="np-tk-kw">true</span>
+}</pre>
+    </div>
+    <div class="np-field">
+      <div class="np-row" style="justify-content: space-between;"><span class="np-label">最后错误</span><button type="button" class="np-btn np-btn--ghost np-btn--sm"><svg data-icon="copy" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>复制</button></div>
+<pre class="np-code pg-code">System.IO.IOException: 磁盘空间不足。: '/srv/shanhai/wwwroot/sitemaps/posts-1.xml'
+   at System.IO.RandomAccess.WriteAtOffset(SafeFileHandle handle, ReadOnlySpan`1 buffer, Int64 fileOffset)
+   at System.IO.Strategies.OSFileStreamStrategy.Write(ReadOnlySpan`1 buffer)
+   at NetPress.Sitemaps.SitemapWriter.WriteAsync(SitemapPage page, CancellationToken ct)
+   at NetPress.Sitemaps.Jobs.RebuildSitemapJob.RunAsync(JobContext ctx)
+   at NetPress.Jobs.JobRunner.ExecuteAsync(JobRecord job, CancellationToken ct)
+<span class="np-tk-com">… 还有 14 行</span></pre>
+      <span class="np-help">三次尝试的错误相同。第 1 次 17:00:02、第 2 次 17:00:32、第 3 次 17:01:12。</span>
+    </div>
+  </div>
+  <div class="np-drawer__foot">
+    <button type="button" class="np-btn np-btn--ghost np-btn--danger-quiet"><svg data-icon="trash" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 7h16M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6 7l.8 12.2a2 2 0 0 0 2 1.8h6.4a2 2 0 0 0 2-1.8L18 7M10 11v6M14 11v6"></path></svg>删除</button>
+    <a class="np-btn np-btn--ghost" href="P25-Diagnostics.html">打开诊断</a>
+    <span class="np-spacer"></span>
+    <button type="button" class="np-btn np-btn--primary"><svg data-icon="refresh" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M19.5 12A7.5 7.5 0 0 1 6.2 16.8M4.5 12a7.5 7.5 0 0 1 13.3-4.8M18 3.5v4h-4M6 20.5v-4h4"></path></svg>重试</button>
+  </div>
+</aside>
+</div>
+</body>
+</html>

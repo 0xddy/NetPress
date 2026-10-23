@@ -56,11 +56,15 @@ for (const stem of stems) {
   const r = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const bar = document.querySelector('.proto-bar'); if (bar) bar.style.display = 'none'; const el = document.body.firstElementChild === bar ? bar.nextElementSibling : document.body.firstElementChild; return Math.ceil(document.documentElement.scrollHeight); })()` });
   const h = r.result.result.value;
   heights[stem] = h;
+  // 视口拉到整页高度再截，粘底的保存条等才会落在自然位置
+  await send('Emulation.setDeviceMetricsOverride', { width, height: Math.max(900, h), deviceScaleFactor: scale, mobile: false });
+  await sleep(150);
   const c = clip ? { x: 0, y: clip.y0, width, height: Math.min(clip.y1, h) - clip.y0, scale: 1 } : { x: 0, y: 0, width, height: h, scale: 1 };
   const shot = await send('Page.captureScreenshot', { format: 'png', clip: c, captureBeyondViewport: true });
   const file = path.join(outDir, stem + (clip ? `-${clip.y0}` : '') + '.png');
   fs.writeFileSync(file, Buffer.from(shot.result.data, 'base64'));
   console.log(stem, h, file);
+  await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: scale, mobile: false });
 }
 const hf = path.join(here, 'heights.json');
 const prev = fs.existsSync(hf) ? JSON.parse(fs.readFileSync(hf, 'utf8')) : {};

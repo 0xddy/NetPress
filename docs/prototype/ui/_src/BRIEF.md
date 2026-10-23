@@ -16,6 +16,17 @@
 - 图标：`<np-icon name="posts" size="18"></np-icon>`，**必须放在 flex 容器里**（按钮、np-row、sb-demo、带 display:flex 的 span 等），不要直接夹在文字里；文字里要图标就包 `<span class="np-ico">…</span>`。可用名字：dashboard posts pages media comments appearance plugins users settings tools menus category tag jobs diagnostics audit health roles account home search plus minus edit trash eye eye-off more more-v filter sort check close chevron-down chevron-up chevron-left chevron-right arrow-left arrow-right upload download refresh link external copy grid list reply send power grip undo redo login logout info success warning error ban pending clock bell help lock shield shield-check database server globe mail key user user-plus phone calendar package history inbox chart trend console panel layout monitor code feed sitemap。
 - 画板之间的链接写 `href="@C2"`（没有的写 `href="#"`）。
 
+## 页面（P01–P28）怎么写
+- 规范：`G:\Development\Project\NetPress\docs\plan\35-admin-pages-spec.html` 里对应 Pxx 一节（字段、控件、接口、状态都以它为准）+ §G 通用部分 + §D 澄清的事实；低保真原型 `G:\Development\Project\NetPress\docs\prototype\admin\<名字>.html`（只当元素清单，布局按本规范重画）。
+- 样板：`pages/P02-Dashboard.html`（仪表盘：横幅、页头、统计、np-cols 两栏卡片）、`pages/P04-ContentList.html`（列表页：页头 + 标签页 + np-dataview）、`pages/P05-ContentEdit.html`（编辑页：np-edit 两栏 + np-box 侧栏面板 + 页面专用 `<style>` 用 pg- 前缀）。
+- 外壳：页头注释里写 `"shell":{"cur":"posts","sub":0,"notices":3}`，构建自动套顶栏和侧栏，片段只写 `<main>` 里面的内容（不要再写 np-app / np-main）。侧栏 cur 与 sub：dash（0 概览、1 更新）、posts（0 全部文章、1 写文章、2 分类、3 标签）、pages（0 全部页面、1 新建页面）、events、media（0 媒体库、1 上传文件）、comments（无子项，sub 写 -1）、forms、appearance（0 主题、1 主题设置、2 菜单、3 模板、4 区域）、plugins（0 已安装的插件、1 安装插件、2 更新）、users（0 全部用户、1 添加用户、2 角色、3 我的账户）、settings（0 常规、1 SEO、2 订阅源、3 站点地图、4 表单）、tools（0 任务队列、1 诊断、2 审计日志、3 站点健康）。
+- 不要外壳的页（登录、安装向导）：`"shell":null`，自己写根元素 `<div class="np-app">…</div>`（居中卡片用 np-main 外再包一层即可）。
+- 对话框、抽屉、浮层：写在片段末尾 `<!--overlay-->` 之后，构建会放到外壳最外层（盖住整页）。对话框用 `np-scrim np-scrim--top` 包 `np-dialog`；抽屉用 `np-drawer`（可配一层 `np-scrim` 做遮罩）；顶栏弹出的菜单用绝对定位的 `np-dropdown` / `np-popover`（style 里写 top / right）。
+- 一个页面要画两种状态时，另开一张画板，id 加小写字母后缀（如 P06b），stem 也带上（P06b-Conflict）。
+- 页面要像真的在用：数据写满一屏、有长有短、有例外状态（一行失败、一个禁用、一项没权限）；不要空页面；只有规范写了「缺」的数据也照常画（按目标状态画），不要在页面上标「缺」。
+- 链接：侧栏、面包屑、行内链接指向对应画板（`href="@P07"` 等），没有的写 `href="#"`。
+- 页高 h 先估（一屏 900 起），主管实测改。
+
 ## 状态写法（已定）
 有 ARIA 的状态只写 ARIA：aria-selected、aria-current（日历今天用 ="date"）、aria-disabled、aria-expanded、aria-checked="mixed"、aria-busy、aria-pressed、aria-invalid。is-* 只给没有 ARIA 的：静态演示悬停 is-hover、键盘高亮 is-active、日历 is-outside / is-in-range / is-range-start / is-range-end / is-preview。其余用 data-state（上传 failed / done / canceled，字数 over，日期范围框 open）。浮层箭头：加类 np-arrow 和 data-placement="top|bottom|left|right"（浮层在触发元素的哪一侧），可选 data-align="start|end"。
 

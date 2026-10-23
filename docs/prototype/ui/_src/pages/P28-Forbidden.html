@@ -1,0 +1,23 @@
+<!--page {"id":"P28","stem":"P28-Forbidden","title":"整页状态 · 没有权限","h":900,"shell":{"cur":"none","sub":0,"notices":0,"role":"author"}} -->
+<div class="np-page-head">
+  <div class="np-page-head__main">
+    <nav class="np-crumbs" aria-label="位置"><a href="@P02">仪表盘</a><span class="np-crumbs__sep" aria-hidden="true">/</span><span>插件</span></nav>
+    <h1 class="np-h1">插件</h1>
+  </div>
+</div>
+<div class="np-card">
+  <div class="np-empty" style="padding: 64px 24px;">
+    <span class="np-empty__icon"><np-icon name="shield" size="24"></np-icon></span>
+    <h2 class="np-empty__title">没有权限打开这一页</h2>
+    <p class="np-empty__text">「插件」需要「管理插件」能力（<span class="np-code-inline">site:plugins</span>）。你现在的角色是作者，能写文章、上传媒体、管理自己的账户。</p>
+    <div class="np-empty__actions">
+      <a class="np-btn np-btn--primary" href="@P02">回到仪表盘</a>
+      <a class="np-btn" href="mailto:zhou@example.com">联系站点管理员</a>
+    </div>
+    <p class="np-help" style="margin-top: 12px;">请求的地址：/admin/plugins · 服务器返回 403</p>
+  </div>
+</div>
+<div class="sb-dos" style="margin-top: 8px;">
+  <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>说清缺什么能力、你是什么角色。</strong>后台在外壳里显示这一页（不跳前台的 /denied）；侧栏仍按当前用户的能力显示，所以这里没有「插件」菜单。</span></div>
+  <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>未登录（401）不走这一页</strong>，直接跳登录页并带上 returnUrl（见 <a href="@P01">P01</a>）。</span></div>
+</div>

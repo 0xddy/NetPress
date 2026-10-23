@@ -207,6 +207,7 @@
   --npa-shadow-4: 0 24px 64px rgba(24, 24, 27, 0.20), 0 4px 12px rgba(24, 24, 27, 0.08);/* 对话框、抽屉 */
   --npa-scrim: rgba(24, 24, 27, 0.45);
   --npa-scrim-strong: var(--npa-ink-a92);   /* 图片预览的深色底 */
+  --npa-scrim-light: rgba(24, 24, 27, 0.18); /* 抽屉下面的浅遮罩：还看得清列表 */
   --npa-shadow-knob: 0 1px 2px rgba(24, 24, 27, 0.2);                                    /* 开关的圆钮 */
   --npa-shadow-seg: 0 1px 2px rgba(24, 24, 27, 0.10), 0 0 0 1px rgba(24, 24, 27, 0.06);   /* 分段按钮选中项 */
   /* 描边环与竖线（用 box-shadow 画，不占布局） */
@@ -285,6 +286,7 @@
 .np-num { font-variant-numeric: tabular-nums; }
 .np-danger-text { color: var(--npa-danger-solid); }
 .np-success-text { color: var(--npa-success-fg); }
+.np-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .np-truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .np-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .np-ico { display: inline-flex; vertical-align: -3px; }   /* 夹在文字里的图标外壳 */
@@ -454,6 +456,7 @@
 .np-btn--link-danger:hover { text-decoration-color: var(--npa-danger-solid); }
 .np-btn--sm { height: var(--npa-h-sm); padding: 0 10px; gap: 4px; font-size: var(--npa-fs-sm); }
 .np-btn--link.np-btn--sm { height: auto; padding: 0; }
+.np-btn--link[disabled], .np-btn--link[aria-disabled="true"] { background: none; border: 0; color: var(--npa-text-disabled); text-decoration-color: transparent; cursor: not-allowed; }
 .np-btn--lg { height: var(--npa-h-lg); padding: 0 18px; gap: 8px; font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
 .np-btn--block { width: 100%; }
 .np-btn[disabled], .np-btn[aria-disabled="true"], .np-btn.is-disabled {
@@ -542,6 +545,7 @@
 .np-input--sm, .np-select--sm { height: var(--npa-h-sm); font-size: var(--npa-fs-sm); padding: 0 8px; }
 .np-select--sm { padding-right: 28px; }
 .np-input--lg { height: var(--npa-h-lg); padding: 0 12px; }
+.np-select--lg { height: var(--npa-h-lg); padding-left: 12px; }
 .np-input--title { height: 48px; padding: 0 14px; font-size: var(--npa-fs-3xl); line-height: var(--npa-lh-3xl); font-weight: var(--npa-fw-semibold); }
 .np-input--mono, .np-textarea--mono { font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); }
 .np-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; }
@@ -806,6 +810,12 @@ a.np-list__title:hover { text-decoration: underline; }
 .np-table tbody tr:hover > td, .np-table tbody tr.is-hover > td { background: var(--npa-surface-subtle); }
 .np-table tbody tr.is-selected > td, .np-table tbody tr[aria-selected="true"] > td { background: var(--npa-surface-muted); }
 .np-table tbody tr.is-dim > td { color: var(--npa-text-3); }
+.np-table tbody tr.is-expanded > td { background: var(--npa-surface-subtle); }
+.np-table tbody tr.is-expanded > td { border-bottom: 0; }
+.np-table tbody tr.np-table__detail > td { background: var(--npa-surface-subtle); border-top: 0; padding-top: 0; padding-bottom: 16px; }
+.np-table tbody tr.np-table__group > td { padding-top: 6px; padding-bottom: 6px; background: var(--npa-surface-subtle); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); font-weight: var(--npa-fw-semibold); color: var(--npa-text-2); }
+.np-table tbody tr.is-danger > td, .np-table tbody tr.is-danger:hover > td { background: var(--npa-danger-bg); }
+.np-reply-box { margin-top: 10px; max-width: 640px; padding: 12px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--npa-border-strong); border-radius: var(--npa-r-md); background: var(--npa-surface); box-shadow: var(--npa-shadow-2); }
 .np-table--compact td { padding-top: 7px; padding-bottom: 7px; }
 .np-table--middle td { vertical-align: middle; }
 .np-table .np-col-check { width: 44px; padding-right: 0; }
@@ -889,6 +899,8 @@ a.np-cell-title:hover, .np-cell-title.is-hover { text-decoration: underline; }
 .np-progress { height: 6px; border-radius: var(--npa-r-full); background: var(--npa-surface-sunken); overflow: hidden; }
 .np-progress__bar { height: 100%; border-radius: var(--npa-r-full); background: var(--npa-accent); }
 .np-progress--danger .np-progress__bar { background: var(--npa-danger-solid); }
+.np-progress--warning .np-progress__bar { background: var(--npa-warning-solid); }
+.np-progress--success .np-progress__bar { background: var(--npa-success-solid); }
 .np-progress--thin { height: 2px; border-radius: 0; }
 .np-topprogress { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; z-index: var(--npa-z-sticky); }
 .np-topprogress__bar { width: 38%; height: 100%; background: var(--npa-accent); }
@@ -914,6 +926,7 @@ a.np-cell-title:hover, .np-cell-title.is-hover { text-decoration: underline; }
 .np-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
 .np-checklist > li { display: flex; align-items: center; gap: 10px; color: var(--npa-text-2); }
 .np-checklist__mark { flex: none; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; }
+.np-checklist__sub { display: block; font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); font-weight: var(--npa-fw-regular); color: var(--npa-text-3); }
 .np-checklist__time { margin-left: auto; color: var(--npa-text-3); font-variant-numeric: tabular-nums; }
 .np-checklist > li.is-done .np-checklist__mark { color: var(--npa-success-solid); }
 .np-checklist > li.is-current { color: var(--npa-text); font-weight: var(--npa-fw-medium); }
@@ -947,6 +960,7 @@ a.np-cell-title:hover, .np-cell-title.is-hover { text-decoration: underline; }
 
 .np-scrim { position: absolute; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .np-scrim--top { align-items: flex-start; padding-top: 96px; }
+.np-scrim--light { background: var(--npa-scrim-light); }
 .np-dialog { width: 520px; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; background: var(--npa-surface); border-radius: var(--npa-r-lg); box-shadow: var(--npa-shadow-4); overflow: hidden; }
 .np-dialog--sm { width: 420px; }
 .np-dialog--lg { width: 720px; }
