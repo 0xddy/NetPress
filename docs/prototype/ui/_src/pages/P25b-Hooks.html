@@ -6,7 +6,6 @@
 <div class="np-page-head">
   <div class="np-page-head__main">
     <h1 class="np-h1">诊断</h1>
-    <p class="np-page-head__desc">站点运行时、钩子、注册表和插件加载的现场数据，排查问题时看这里。数据取回于 17:05:12。</p>
   </div>
   <div class="np-page-head__actions">
     <button type="button" class="np-btn"><np-icon name="copy" size="18"></np-icon>复制为文本</button>
@@ -25,7 +24,7 @@
   </nav>
 
   <div class="np-stack">
-    <div class="np-inline-alert np-inline-alert--info" role="status"><np-icon name="chart" size="16"></np-icon><span><strong>统计已开启。</strong>调用次数、错误数和耗时从当前运行时启动（今天 09:20:14）起累计，重建运行时后清零。</span></div>
+    <div class="np-inline-alert np-inline-alert--info" role="status"><np-icon name="chart" size="16"></np-icon><span>统计自今天 09:20:14 起累计，运行时重建后清零。</span></div>
 
     <section class="np-dataview" aria-label="钩子处理器">
       <div class="np-toolbar">
@@ -33,7 +32,7 @@
         <select class="np-select np-select--auto" id="p25b-hook"><option>全部钩子</option><option>content.saving</option><option>content.saved</option><option>content.rendering</option><option>comment.posting</option><option>theme.head</option><option>theme.footer</option><option>media.uploaded</option></select>
         <label class="np-sr" for="p25b-plugin">按插件筛选</label>
         <select class="np-select np-select--auto" id="p25b-plugin"><option>全部插件</option><option>netpress.seo</option><option>netpress.feeds</option><option>netpress.sitemaps</option><option>netpress.forms</option><option>netpress.events</option><option>netpress.related-posts</option></select>
-        <label class="np-check"><input type="checkbox"><span class="np-check__text">只看出错的</span></label>
+        <label class="np-check"><input type="checkbox"><span class="np-check__text">只看出错</span></label>
         <div class="np-toolbar__end">
           <label class="np-sr" for="p25b-sort">排序</label>
           <select class="np-select np-select--auto" id="p25b-sort"><option>按总耗时（多→少）</option><option>按错误数（多→少）</option><option>按调用次数</option><option>按钩子名称</option></select>
@@ -99,10 +98,8 @@
         </table>
       </div>
       <div class="np-pager">
-        <span>共 13 个处理器，挂在 7 个钩子上 · 出错 2 个</span>
-        <span class="np-text-sm np-muted">耗时按墙钟计，含处理器内部的等待</span>
+        <span>共 13 个处理器 · 出错 2 个</span>
       </div>
     </section>
-    <p class="np-help">错误数大于 0 的行标红。「被谁移除」的处理器还在注册表里，但不会被调用。</p>
   </div>
 </div>

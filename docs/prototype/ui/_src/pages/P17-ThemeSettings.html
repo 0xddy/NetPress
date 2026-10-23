@@ -4,7 +4,6 @@
 .pg-group__title { padding: 16px 0 4px; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); font-weight: var(--npa-fw-semibold); color: var(--npa-text-2); }
 .pg-group .np-settings__row { grid-template-columns: 180px minmax(0, 560px); }
 .pg-hint { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
-.pg-type { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
 .pg-listrow { display: grid; grid-template-columns: 24px 28px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 12px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface-subtle); }
 .pg-listrow__num { padding-top: 7px; font-size: var(--npa-fs-sm); color: var(--npa-text-3); font-variant-numeric: tabular-nums; text-align: center; }
 .pg-listrow__tools { display: flex; gap: 2px; padding-top: 2px; }
@@ -33,7 +32,7 @@
         <a class="np-tabs__item" role="tab" aria-selected="false" href="@P17b">区域</a>
       </div>
 
-      <div class="np-row np-text-sm np-muted" style="padding: 14px 20px 10px;">按主题声明分 4 组 · 已自定义 7 项 · 没改过的项用默认值<span class="np-spacer"></span><button type="button" class="np-btn np-btn--link np-btn--sm">只看已自定义</button></div>
+      <div class="np-row np-text-sm np-muted" style="padding: 14px 20px 10px;">已自定义 7 项<span class="np-spacer"></span><button type="button" class="np-btn np-btn--link np-btn--sm">只看已自定义</button></div>
 
       <div class="pg-group" role="group" aria-labelledby="p17-g1">
         <h3 class="pg-group__title" id="p17-g1">首页</h3>
@@ -42,8 +41,7 @@
             <label class="np-settings__label" for="p17-tagline">首页标语</label>
             <div class="np-settings__control">
               <input class="np-input" id="p17-tagline" value="把走过的山写下来">
-              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><span>默认：欢迎来到我的站点</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button><span class="pg-type">text</span></div>
-              <span class="np-help">显示在首页大图上，一行为宜。</span>
+              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button></div>
             </div>
           </div>
           <div class="np-settings__row">
@@ -56,7 +54,7 @@
                   <div class="np-row"><a class="np-btn np-btn--sm" href="@P11">更换</a><button type="button" class="np-btn np-btn--sm np-btn--ghost">移除</button></div>
                 </div>
               </div>
-              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><span>默认：主题自带的山景图</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button><span class="pg-type">media</span></div>
+              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button></div>
             </div>
           </div>
           <div class="np-settings__row">
@@ -69,8 +67,7 @@
                   <span class="np-combo__caret"><np-icon name="chevron-down" size="16"></np-icon></span>
                 </span>
               </div>
-              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><span>默认：不置顶</span><span class="pg-type">content</span></div>
-              <span class="np-help">搜索已发布的文章。置顶的那篇固定在首页列表最前面。</span>
+              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button></div>
             </div>
           </div>
           <div class="np-settings__row">
@@ -80,7 +77,7 @@
                 <input class="np-input" id="p17-count" type="number" value="10" min="1" max="50" step="1">
                 <span class="np-number__steps"><button type="button" class="np-number__step" aria-label="加 1"><np-icon name="chevron-up" size="12"></np-icon></button><button type="button" class="np-number__step" aria-label="减 1"><np-icon name="chevron-down" size="12"></np-icon></button></span>
               </div>
-              <div class="pg-hint"><span>默认：10 · 1–50</span><span class="pg-type">number</span></div>
+              <div class="pg-hint"><span>1–50</span></div>
             </div>
           </div>
         </div>
@@ -93,15 +90,14 @@
             <label class="np-settings__label" for="p17-list">列表样式</label>
             <div class="np-settings__control">
               <select class="np-select" id="p17-list" style="max-width: 280px;"><option>紧凑列表</option><option>卡片</option><option>大图</option></select>
-              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><span>默认：卡片</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button><span class="pg-type">select</span></div>
-              <span class="np-help">首页与分类归档里文章列表的排法。</span>
+              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button></div>
             </div>
           </div>
           <div class="np-settings__row">
             <span class="np-settings__label">文章底部作者卡</span>
             <div class="np-settings__control">
-              <label class="np-switch np-switch--top"><input type="checkbox" checked><span class="np-switch__track"></span><span class="np-switch__text">显示作者卡<span class="np-switch__help">在单篇正文后显示头像、显示名和简介。</span></span></label>
-              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><span>默认：关</span><span class="pg-type">boolean</span></div>
+              <label class="np-switch np-switch--top"><input type="checkbox" checked><span class="np-switch__track"></span><span class="np-switch__text">显示作者卡</span></label>
+              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button></div>
             </div>
           </div>
         </div>
@@ -118,8 +114,6 @@
                 <label class="np-sr" for="p17-accent">十六进制</label>
                 <input class="np-input" id="p17-accent" value="#8A5A2B">
               </div>
-              <div class="pg-hint"><span>默认：#8A5A2B（跟随风格变体）</span><span class="pg-type">color</span></div>
-              <span class="np-help">链接、按钮和引用竖线用这个颜色。</span>
             </div>
           </div>
           <div class="np-settings__row">
@@ -129,15 +123,13 @@
                 <select class="np-select" id="p17-menu" style="max-width: 280px;"><option>页脚链接（6 项）</option><option>主导航</option><option>不显示菜单</option></select>
                 <a class="np-btn np-btn--link np-btn--sm" href="@P09">管理菜单</a>
               </div>
-              <div class="pg-hint"><span>默认：不显示菜单</span><span class="pg-type">menu</span></div>
             </div>
           </div>
           <div class="np-settings__row">
             <label class="np-settings__label" for="p17-footer">页脚附加内容</label>
             <div class="np-settings__control">
               <textarea class="np-textarea np-textarea--mono" id="p17-footer" rows="3">&lt;p&gt;陕 ICP 备 2026012345 号 · 文字与照片转载请注明出处&lt;/p&gt;</textarea>
-              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><span>默认：空</span><span class="pg-type">html</span></div>
-              <span class="np-help">原样输出在页脚最下方。你有 html:unfiltered，保存时不清洗。</span>
+              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button></div>
             </div>
           </div>
         </div>
@@ -176,7 +168,7 @@
                 </div>
               </div>
               <button type="button" class="np-btn np-btn--sm" style="align-self: flex-start;"><np-icon name="plus" size="16"></np-icon>添加一行</button>
-              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><span>默认：没有广告位 · 每行 = 位置 + 代码</span><span class="pg-type">list</span></div>
+              <div class="pg-hint"><span class="np-badge np-badge--dot">已自定义</span><button type="button" class="np-btn np-btn--link np-btn--sm">恢复默认</button></div>
             </div>
           </div>
         </div>
@@ -193,28 +185,16 @@
       <div class="np-card__body">
         <div class="np-choice-cards pg-side-cards" role="radiogroup" aria-labelledby="p17-var">
           <label class="np-choice-card"><input type="radio" name="p17-variation"><span class="np-choice-card__text"><span class="pg-var" aria-hidden="true"><span style="background: #FFFFFF;"></span><span style="background: #2F5D50;"></span><span style="background: #1F2329;"></span></span><span class="np-choice-card__title">不用变体</span><span class="np-choice-card__desc">主题默认：白底、深绿强调色。</span></span></label>
-          <label class="np-choice-card"><input type="radio" name="p17-variation" checked><span class="np-choice-card__text"><span class="pg-var" aria-hidden="true"><span style="background: #F6F1E7;"></span><span style="background: #8A5A2B;"></span><span style="background: #3B3127;"></span></span><span class="np-choice-card__title">暖纸 <span class="pg-type">warm</span></span><span class="np-choice-card__desc">米色底、衬线标题，适合长文。</span></span></label>
-          <label class="np-choice-card"><input type="radio" name="p17-variation"><span class="np-choice-card__text"><span class="pg-var" aria-hidden="true"><span style="background: #1C2024;"></span><span style="background: #7FB5A3;"></span><span style="background: #E6E8EA;"></span></span><span class="np-choice-card__title">夜读 <span class="pg-type">dark</span></span><span class="np-choice-card__desc">深色背景、高对比正文。</span></span></label>
+          <label class="np-choice-card"><input type="radio" name="p17-variation" checked><span class="np-choice-card__text"><span class="pg-var" aria-hidden="true"><span style="background: #F6F1E7;"></span><span style="background: #8A5A2B;"></span><span style="background: #3B3127;"></span></span><span class="np-choice-card__title">暖纸</span><span class="np-choice-card__desc">米色底、衬线标题，适合长文。</span></span></label>
+          <label class="np-choice-card"><input type="radio" name="p17-variation"><span class="np-choice-card__text"><span class="pg-var" aria-hidden="true"><span style="background: #1C2024;"></span><span style="background: #7FB5A3;"></span><span style="background: #E6E8EA;"></span></span><span class="np-choice-card__title">夜读</span><span class="np-choice-card__desc">深色背景、高对比正文。</span></span></label>
         </div>
-        <span class="np-help">选中的变体先叠在主题样式上，再叠你的全局样式。子主题在这里还会列出父主题的变体，并标出来源。</span>
-      </div>
-    </section>
-
-    <section class="np-card" aria-labelledby="p17-about">
-      <div class="np-card__head"><h2 class="np-card__title" id="p17-about">关于这些设置</h2></div>
-      <div class="np-card__body">
-        <dl class="np-dl">
-          <dt>保存方式</dt><dd>按主题分别保存，换主题再换回来还在</dd>
-          <dt>上次保存</dt><dd>10-22 17:01 · 周以宁</dd>
-          <dt>声明来源</dt><dd><span class="np-code-inline">themes/aurora/theme.json</span></dd>
-        </dl>
       </div>
     </section>
   </div>
 </div>
 
 <div class="np-savebar">
-  <span class="np-savebar__status"><span class="np-unsaved-dot" aria-hidden="true"></span>有 2 处未保存的改动（选项、风格变体）· 上次保存 10-22 17:01</span>
+  <span class="np-savebar__status"><span class="np-unsaved-dot" aria-hidden="true"></span>2 处未保存的改动</span>
   <div class="np-savebar__actions">
     <button type="button" class="np-btn">放弃改动</button>
     <button type="button" class="np-btn np-btn--primary">保存设置</button>

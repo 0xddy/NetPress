@@ -47,17 +47,12 @@
   <div class="np-empty" style="padding: 64px 24px;">
     <span class="np-empty__icon"><svg data-icon="shield" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"></path></svg></span>
     <h2 class="np-empty__title">没有权限打开这一页</h2>
-    <p class="np-empty__text">「插件」需要「管理插件」能力（<span class="np-code-inline">site:plugins</span>）。你现在的角色是作者，能写文章、上传媒体、管理自己的账户。</p>
+    <p class="np-empty__text">需要「管理插件」能力。</p>
     <div class="np-empty__actions">
       <a class="np-btn np-btn--primary" href="P02-Dashboard.html">回到仪表盘</a>
-      <a class="np-btn" href="mailto:zhou@example.com">联系站点管理员</a>
+      <a class="np-btn" href="mailto:zhou@example.com">联系管理员</a>
     </div>
-    <p class="np-help" style="margin-top: 12px;">请求的地址：/admin/plugins · 服务器返回 403</p>
   </div>
-</div>
-<div class="sb-dos" style="margin-top: 8px;">
-  <div class="sb-do sb-do--yes"><span class="sb-do__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span><strong>说清缺什么能力、你是什么角色。</strong>后台在外壳里显示这一页（不跳前台的 /denied）；侧栏仍按当前用户的能力显示，所以这里没有「插件」菜单。</span></div>
-  <div class="sb-do sb-do--yes"><span class="sb-do__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span><strong>未登录（401）不走这一页</strong>，直接跳登录页并带上 returnUrl（见 <a href="P01-Login.html">P01</a>）。</span></div>
 </div>
 </main>
 </div>

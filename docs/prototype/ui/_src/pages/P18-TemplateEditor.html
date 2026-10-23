@@ -22,17 +22,12 @@
   <div class="np-page-head__main">
     <nav class="np-crumbs" aria-label="位置"><a href="@P16">主题</a><span class="np-crumbs__sep">/</span><a href="@P16">Aurora</a><span class="np-crumbs__sep">/</span><span>模板覆盖</span></nav>
     <h1 class="np-h1">模板覆盖</h1>
-    <p class="np-page-head__desc">只对主题 Aurora 1.0 生效。保存后立即用在前台；还原后回到主题自带的文件。</p>
+    <p class="np-page-head__desc">保存后立即用在前台。</p>
   </div>
   <div class="np-page-head__actions">
     <a class="np-btn" href="@P17"><np-icon name="settings" size="18"></np-icon>主题设置</a>
-    <a class="np-btn" href="#"><np-icon name="external" size="18"></np-icon>预览一篇文章</a>
+    <a class="np-btn" href="#"><np-icon name="external" size="18"></np-icon>预览文章</a>
   </div>
-</div>
-
-<div class="np-banner np-banner--info np-banner--compact" role="note">
-  <span class="np-banner__icon"><np-icon name="shield" size="16"></np-icon></span>
-  <div class="np-banner__body"><span><strong>Liquid 在沙箱里运行，这里不能写程序代码。</strong> 模板只能取主题暴露的数据、调用注册过的过滤器，不能读文件，也不能发网络请求。</span></div>
 </div>
 
 <div class="np-md">
@@ -42,8 +37,8 @@
         <h2 class="np-card__title" id="p18-list">已覆盖的模板 <span class="np-count">2</span></h2>
       </div>
       <ul class="pg-tpl-list">
-        <li><a class="pg-tpl" href="#" aria-current="true"><span class="pg-tpl__icon"><np-icon name="code" size="16"></np-icon></span><span class="pg-tpl__main"><span class="pg-tpl__path">templates/single.liquid</span><span class="pg-tpl__meta">今天 16:42 · 周以宁 · 版本 4</span></span><span class="np-unsaved-dot" aria-label="有未保存的改动" role="img" style="margin-top: 7px;"></span></a></li>
-        <li><a class="pg-tpl" href="#"><span class="pg-tpl__icon"><np-icon name="code" size="16"></np-icon></span><span class="pg-tpl__main"><span class="pg-tpl__path">parts/header.liquid</span><span class="pg-tpl__meta">10-20 09:12 · 周以宁 · 版本 2</span></span></a></li>
+        <li><a class="pg-tpl" href="#" aria-current="true"><span class="pg-tpl__icon"><np-icon name="code" size="16"></np-icon></span><span class="pg-tpl__main"><span class="pg-tpl__path">templates/single.liquid</span><span class="pg-tpl__meta">今天 16:42</span></span><span class="np-unsaved-dot" aria-label="有未保存的改动" role="img" style="margin-top: 7px;"></span></a></li>
+        <li><a class="pg-tpl" href="#"><span class="pg-tpl__icon"><np-icon name="code" size="16"></np-icon></span><span class="pg-tpl__main"><span class="pg-tpl__path">parts/header.liquid</span><span class="pg-tpl__meta">10-20 09:12</span></span></a></li>
       </ul>
     </section>
 
@@ -58,7 +53,7 @@
             <input class="np-input np-input--mono" id="p18-path" placeholder="templates/page.liquid" aria-describedby="p18-path-help">
             <button type="button" class="np-btn">创建</button>
           </div>
-          <span class="np-help" id="p18-path-help">相对主题根目录。新建时先填入主题自带文件的内容，在它上面改；路径不在主题里时会提示。</span>
+          <span class="np-help" id="p18-path-help">相对主题根目录。</span>
         </div>
         <div class="np-field">
           <span class="np-label">常用路径</span>
@@ -83,21 +78,19 @@
         <span class="np-badge np-badge--info">覆盖中</span>
       </div>
       <div class="np-row" style="gap: 12px;">
-        <span class="np-text-sm np-muted">更新于 今天 16:42 · 周以宁 · 版本 4</span>
         <button type="button" class="np-btn np-btn--sm"><np-icon name="layout" size="16"></np-icon>与主题文件对比</button>
       </div>
     </div>
     <div class="np-card__body">
       <div class="np-field">
         <label class="np-label" for="p18-cur">路径</label>
-        <input class="np-input np-input--mono" id="p18-cur" value="templates/single.liquid" readonly aria-describedby="p18-cur-help">
-        <span class="np-help" id="p18-cur-help">路径不能改。要换路径，新建一个覆盖，再把这个还原。</span>
+        <input class="np-input np-input--mono" id="p18-cur" value="templates/single.liquid" readonly>
       </div>
 
       <div class="np-field">
         <div class="pg-editor-bar">
           <span class="np-badge np-badge--outline">Liquid</span>
-          <span>24 行 · Tab 两个空格 · Ctrl S 保存</span>
+          <span>24 行</span>
           <span class="np-spacer"></span>
           <span class="np-row" style="gap: 6px; color: var(--npa-text-2);"><span class="np-unsaved-dot" aria-hidden="true"></span>有未保存的改动</span>
         </div>
@@ -110,14 +103,12 @@
       <div class="np-field">
         <div class="np-row" style="justify-content: space-between;">
           <span class="np-label">校验结果 <span class="np-count np-count--soft-alert">1</span></span>
-          <span class="np-text-sm np-muted">17:06 保存时由服务端检查</span>
         </div>
-        <div class="np-inline-alert np-inline-alert--danger"><span class="np-ico"><np-icon name="error" size="16"></np-icon></span><span>没有保存：模板有 1 处错误。前台用的还是版本 4。</span></div>
+        <div class="np-inline-alert np-inline-alert--danger"><span class="np-ico"><np-icon name="error" size="16"></np-icon></span><span>有 1 处错误，没有保存。</span></div>
         <ul class="pg-issues">
-          <li class="pg-issue"><span class="np-badge np-badge--danger">错误</span><span class="pg-issue__line">第 14 行</span><span>未闭合的 <span class="np-code-inline">{% if %}</span>：到文件末尾都没有对应的 <span class="np-code-inline">{% endif %}</span>。</span><button type="button" class="np-btn np-btn--link np-btn--sm">跳到这一行</button></li>
-          <li class="pg-issue"><span class="np-badge np-badge--warning">警告</span><span class="pg-issue__line">第 22 行</span><span>过滤器 <span class="np-code-inline">date</span> 的格式「yyyy 年 M 月 d 日」不是 strftime 写法，会按站点默认格式输出。可以写成 <span class="np-code-inline">"%Y 年 %-m 月 %-d 日"</span>。</span><button type="button" class="np-btn np-btn--link np-btn--sm">跳到这一行</button></li>
+          <li class="pg-issue"><span class="np-badge np-badge--danger">错误</span><span class="pg-issue__line">第 14 行</span><span><span class="np-code-inline">{% if %}</span> 未闭合，缺少 <span class="np-code-inline">{% endif %}</span>。</span><button type="button" class="np-btn np-btn--link np-btn--sm">跳到此行</button></li>
+          <li class="pg-issue"><span class="np-badge np-badge--warning">警告</span><span class="pg-issue__line">第 22 行</span><span><span class="np-code-inline">date</span> 的格式不是 strftime 写法，会按站点默认格式输出；可写成 <span class="np-code-inline">"%Y 年 %-m 月 %-d 日"</span>。</span><button type="button" class="np-btn np-btn--link np-btn--sm">跳到此行</button></li>
         </ul>
-        <span class="np-help">警告不拦保存，保存成功后仍会列在这里。</span>
       </div>
     </div>
     <div class="np-card__foot">

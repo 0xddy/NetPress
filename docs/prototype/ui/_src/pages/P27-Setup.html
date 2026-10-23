@@ -16,7 +16,7 @@
       <svg class="np-logo" width="36" height="36" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" style="fill: var(--npa-accent);"></rect><path d="M9.5 19V9l9 10V9" style="fill: none; stroke: var(--npa-on-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"></path></svg>
       <div class="np-stack" style="gap: 0;">
         <h1 class="pg-setup__name">安装 NetPress</h1>
-        <span class="np-text-sm np-muted">这个站点还没有安装 · 四步，大约两分钟</span>
+        <span class="np-text-sm np-muted">四步，约两分钟</span>
       </div>
     </header>
 
@@ -34,37 +34,33 @@
       <div class="np-card__head np-card__head--divided">
         <div class="np-stack" style="gap: 2px;">
           <h2 class="np-card__title" id="p27-t">站点信息</h2>
-          <span class="np-card__desc">这些装好以后都能在「设置 › 常规」里再改。</span>
+          <span class="np-card__desc">装好后可在「设置 › 常规」里改。</span>
         </div>
-        <span class="np-text-sm np-muted">第 2 步 / 共 4 步</span>
       </div>
       <div class="np-card__body">
         <div class="np-fields">
           <div class="np-field">
             <label class="np-label" for="p27-name">站点名 <span class="np-label__req" aria-hidden="true">*</span></label>
             <input class="np-input np-input--lg" id="p27-name" value="山海笔记" required>
-            <span class="np-help">显示在后台顶栏、浏览器标题和订阅源里。</span>
           </div>
           <div class="np-field">
             <label class="np-label" for="p27-desc">副标题 <span class="np-label__opt">选填</span></label>
             <input class="np-input np-input--lg" id="p27-desc" value="山野、路线与装备的笔记">
-            <span class="np-help">一句话介绍，主题可以选择显示。</span>
           </div>
           <div class="np-field">
             <label class="np-label" for="p27-url">主域名地址 <span class="np-label__req" aria-hidden="true">*</span></label>
             <input class="np-input np-input--lg" id="p27-url" value="https://shanhai.example.com" inputmode="url" spellcheck="false" required>
-            <span class="np-help">已按你现在访问的地址预填。站点里所有链接都指向它，要带 https:// 的完整地址。</span>
+            <span class="np-help">带 https:// 的完整地址。</span>
           </div>
           <div class="np-field-row">
             <div class="np-field">
               <label class="np-label" for="p27-lang">语言</label>
               <select class="np-select" id="p27-lang"><option selected>简体中文（zh-CN）</option><option>繁體中文（zh-TW）</option><option>English（en-US）</option><option>日本語（ja-JP）</option></select>
-              <span class="np-help">后台与前台的默认语言。</span>
             </div>
             <div class="np-field">
               <label class="np-label" for="p27-tz">时区</label>
               <select class="np-select" id="p27-tz"><option selected>Asia/Shanghai（UTC+08:00）</option><option>Asia/Tokyo（UTC+09:00）</option><option>Europe/Berlin（UTC+02:00）</option><option>UTC（UTC+00:00）</option></select>
-              <span class="np-help np-row" style="gap: 6px; flex-wrap: nowrap;"><np-icon name="clock" size="14"></np-icon>现在是 10-23 星期五 17:05 · 按服务器检测预选</span>
+              <span class="np-help np-row" style="gap: 6px; flex-wrap: nowrap;"><np-icon name="clock" size="14"></np-icon>现在是 10-23 星期五 17:05</span>
             </div>
           </div>
         </div>
@@ -72,14 +68,12 @@
       <div class="np-card__foot">
         <button type="button" class="np-btn np-btn--lg"><np-icon name="arrow-left" size="18"></np-icon>上一步</button>
         <span class="np-spacer"></span>
-        <span class="np-text-sm np-muted">填过的内容留在这个浏览器里，刷新不丢</span>
         <button type="button" class="np-btn np-btn--primary np-btn--lg">下一步<np-icon name="arrow-right" size="18"></np-icon></button>
       </div>
     </section>
 
     <div class="pg-setup__status">
-      <span class="np-row" style="gap: 8px;"><span class="np-status np-status--success">数据库：PostgreSQL 16.4 · 已连接</span><span>shanhai@db.internal:5432</span></span>
-      <span class="np-row" style="gap: 6px;">也可以用命令行：<code class="np-code-inline">netpress install</code></span>
+      <span class="np-row" style="gap: 8px;"><span class="np-status np-status--success">PostgreSQL 16.4 · 已连接</span><span>shanhai@db.internal:5432</span></span>
     </div>
   </div>
 </main>

@@ -66,7 +66,7 @@
       <h1 class="np-h1">活动日历</h1>
       <span class="np-status np-status--success">已启用</span>
     </div>
-    <div class="np-row np-text-sm np-soft" style="gap: 8px;"><span class="np-mono">netpress.events</span><span class="np-muted">·</span><span class="np-src">已安装</span><span class="np-muted">·</span><span>来自 nuget.org</span></div>
+    <div class="np-row np-text-sm np-soft" style="gap: 8px;"><span class="np-mono">netpress.events</span><span class="np-muted">·</span><span class="np-src">已安装</span><span class="np-muted">·</span><span>nuget.org</span></div>
   </div>
   <div class="np-page-head__actions">
     <label class="np-sr" for="p21-ver">查看的版本</label>
@@ -79,15 +79,14 @@
 <div class="np-edit">
   <div class="np-stack">
     <section class="np-card" aria-labelledby="p21-about">
-      <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p21-about">关于</h2><span class="np-text-sm np-muted">来自插件清单</span></div>
+      <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p21-about">关于</h2></div>
       <div class="np-card__body">
-        <p>给站点加「活动」内容类型：日历区块、按月归档、报名与 iCal 订阅。报名表由「表单」收集，名额满了自动关闭。</p>
+        <p>给站点加「活动」内容类型：日历区块、按月归档、报名与 iCal 订阅。</p>
         <dl class="np-dl np-dl--wide">
           <dt>作者</dt><dd>NetPress 团队</dd>
           <dt>许可证</dt><dd>MIT</dd>
           <dt>主页</dt><dd><a class="np-link-icon" href="#">netpress.example/plugins/events<svg data-icon="external" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg></a></dd>
           <dt>分类</dt><dd>内容 · 日程</dd>
-          <dt>文本域</dt><dd><span class="np-mono">netpress.events</span>（界面文字的翻译域）</dd>
         </dl>
       </div>
     </section>
@@ -100,23 +99,23 @@
           <tbody>
             <tr><td class="np-soft">要求宿主</td><td>NetPress <span class="np-mono">≥ 1.0.0</span></td><td><span class="np-status np-status--success">满足</span> <span class="np-text-sm np-muted">当前 1.0.0</span></td></tr>
             <tr><td class="np-soft">依赖</td><td><a href="P21-PluginDetail.html">表单</a> <span class="np-mono np-muted">netpress.forms ≥ 1.3</span></td><td><span class="np-status np-status--success">满足</span> <span class="np-text-sm np-muted">已启用 1.3.2</span></td></tr>
-            <tr><td class="np-soft">可选依赖</td><td><a href="P21-PluginDetail.html">SEO</a> <span class="np-mono np-muted">netpress.seo ≥ 1.0</span></td><td><span class="np-status np-status--success">满足</span> <span class="np-text-sm np-muted">活动页输出 Event 结构化数据</span></td></tr>
-            <tr><td class="np-soft">可选依赖</td><td>地图 <span class="np-mono np-muted">netpress.maps ≥ 0.5</span></td><td><span class="np-status np-status--warning">未安装</span> <span class="np-text-sm np-muted">活动页不显示集合地点地图</span></td></tr>
+            <tr><td class="np-soft">可选依赖</td><td><a href="P21-PluginDetail.html">SEO</a> <span class="np-mono np-muted">netpress.seo ≥ 1.0</span></td><td><span class="np-status np-status--success">满足</span> <span class="np-text-sm np-muted">已启用 1.0.0</span></td></tr>
+            <tr><td class="np-soft">可选依赖</td><td>地图 <span class="np-mono np-muted">netpress.maps ≥ 0.5</span></td><td><span class="np-status np-status--warning">未安装</span> <span class="np-text-sm np-muted">活动页不显示地图</span></td></tr>
             <tr><td class="np-soft">冲突</td><td>旧版日历 <span class="np-mono np-muted">legacy.calendar（任意版本）</span></td><td><span class="np-status np-status--success">没有冲突</span> <span class="np-text-sm np-muted">未安装</span></td></tr>
           </tbody>
         </table>
       </div>
       <div class="np-card__body np-card__body--pad" style="border-top: 1px solid var(--npa-border-subtle);">
         <dl class="np-dl np-dl--wide">
-          <dt>依赖它的插件</dt><dd>没有已启用的插件依赖它，停用不会牵连别的插件。</dd>
-          <dt>导出的契约</dt><dd><span class="np-mono">NetPress.Events.Contracts</span> 2.0.0 · 其他插件可以用 PluginReference 引用</dd>
+          <dt>依赖它的插件</dt><dd class="np-muted">无</dd>
+          <dt>导出的契约</dt><dd><span class="np-mono">NetPress.Events.Contracts</span> 2.0.0</dd>
           <dt>替换的核心服务</dt><dd class="np-muted">无</dd>
         </dl>
       </div>
     </section>
 
     <section class="np-card" aria-labelledby="p21-perms">
-      <div class="np-card__head"><h2 class="np-card__title" id="p21-perms">权限声明 <span class="np-count">5</span></h2><span class="np-text-sm np-muted">安装时也会列出这一份</span></div>
+      <div class="np-card__head"><h2 class="np-card__title" id="p21-perms">权限声明 <span class="np-count">5</span></h2></div>
       <ul class="pg-perms">
         <li class="pg-perm"><span class="np-mono">content:types</span><span class="np-soft">注册「活动」内容类型和它的字段、分类法。</span></li>
         <li class="pg-perm"><span class="np-mono">blocks:register</span><span class="np-soft">提供日历、活动卡片两个区块。</span></li>
@@ -132,8 +131,8 @@
         <table class="np-table np-table--middle">
           <thead><tr><th style="width: 130px;">版本</th><th style="width: 120px;">安装时间</th><th style="width: 100px;">来源</th><th>SHA-256</th><th style="width: 180px;">签名者</th></tr></thead>
           <tbody>
-            <tr aria-selected="true"><td><strong class="np-num">2.0.4</strong> <span class="np-badge np-badge--success">启用中</span></td><td class="np-soft np-num">10-12 09:30</td><td class="np-soft">nuget.org</td><td><span class="pg-sha">4a1b70c9…e2f1</span> <button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="复制完整 SHA-256"><svg data-icon="copy" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></button></td><td><span class="np-row" style="gap: 6px; flex-wrap: nowrap;"><span class="np-ico np-success-text"><svg data-icon="shield-check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6zM9 12l2.2 2.2L15.5 10"></path></svg></span>NetPress 团队 · 受信</span></td></tr>
-            <tr><td class="np-num">2.0.3</td><td class="np-soft np-num">09-03 21:14</td><td class="np-soft">nuget.org</td><td><span class="pg-sha">7c55ab12…90da</span> <button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="复制完整 SHA-256"><svg data-icon="copy" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></button></td><td><span class="np-row" style="gap: 6px; flex-wrap: nowrap;"><span class="np-ico np-success-text"><svg data-icon="shield-check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6zM9 12l2.2 2.2L15.5 10"></path></svg></span>NetPress 团队 · 受信</span></td></tr>
+            <tr aria-selected="true"><td><strong class="np-num">2.0.4</strong> <span class="np-badge np-badge--success">启用中</span></td><td class="np-soft np-num">10-12 09:30</td><td class="np-soft">nuget.org</td><td><span class="pg-sha">4a1b70c9…e2f1</span> <button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="复制 SHA-256"><svg data-icon="copy" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></button></td><td><span class="np-row" style="gap: 6px; flex-wrap: nowrap;"><span class="np-ico np-success-text"><svg data-icon="shield-check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6zM9 12l2.2 2.2L15.5 10"></path></svg></span>NetPress 团队 · 受信</span></td></tr>
+            <tr><td class="np-num">2.0.3</td><td class="np-soft np-num">09-03 21:14</td><td class="np-soft">nuget.org</td><td><span class="pg-sha">7c55ab12…90da</span> <button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="复制 SHA-256"><svg data-icon="copy" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></button></td><td><span class="np-row" style="gap: 6px; flex-wrap: nowrap;"><span class="np-ico np-success-text"><svg data-icon="shield-check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6zM9 12l2.2 2.2L15.5 10"></path></svg></span>NetPress 团队 · 受信</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -147,15 +146,14 @@
         <div class="pg-kv">
           <span class="pg-kv__label">可用更新</span>
           <div class="np-row" style="justify-content: space-between;"><span><span class="np-badge np-badge--info">2.1.0</span> <span class="np-text-sm np-muted">10-21 发布</span></span><button type="button" class="np-btn np-btn--sm"><svg data-icon="download" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path></svg>更新</button></div>
-          <span class="np-help">最近一次检查 今天 17:02</span>
+          <span class="np-help">上次检查 今天 17:02</span>
         </div>
         <hr class="np-divider">
-        <label class="np-switch np-switch--top"><input type="checkbox" role="switch"><span class="np-switch__track"></span><span class="np-switch__text"><span>自动更新</span><span class="np-switch__help">有新的稳定版时在后台更新，出错自动回滚。</span></span></label>
+        <label class="np-switch np-switch--top"><input type="checkbox" role="switch"><span class="np-switch__track"></span><span class="np-switch__text">自动更新</span></label>
         <hr class="np-divider">
         <div class="pg-kv">
           <span class="pg-kv__label">观察期</span>
           <span>不在观察期</span>
-          <span class="np-help">10-12 更新到 2.0.4 后的 10 分钟观察期已通过。下次更新后这里显示剩余时间，期间出错会自动回滚。</span>
         </div>
         <hr class="np-divider">
         <div class="pg-kv">
@@ -168,11 +166,10 @@
     <section class="np-card" aria-labelledby="p21-fuse">
       <div class="np-card__head np-card__head--divided"><h2 class="np-card__title" id="p21-fuse">熔断</h2><span class="np-status np-status--success">正常运行</span></div>
       <div class="np-card__body">
-        <p class="np-text-sm np-soft">最近 24 小时没有出错。出错太多时站点会自动暂停它；你也可以手动停用并写下原因。</p>
+        <p class="np-text-sm np-soft">最近 24 小时没有出错。</p>
         <div class="np-field">
           <label class="np-label" for="p21-reason">停用原因<span class="np-label__req" aria-hidden="true"> *</span></label>
-          <input class="np-input" id="p21-reason" placeholder="例如：报名页加载很慢，先停用排查" aria-describedby="p21-reason-help">
-          <span class="np-help" id="p21-reason-help">会显示在插件列表和站点通知里，之后用「恢复」重新启用。</span>
+          <input class="np-input" id="p21-reason">
         </div>
         <button type="button" class="np-btn np-btn--danger-quiet" style="align-self: flex-start;"><svg data-icon="ban" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M5.6 5.6l12.8 12.8"></path></svg>停用并标记</button>
       </div>
@@ -183,10 +180,10 @@
       <div class="np-card__body">
         <div class="pg-kv">
           <strong>卸载这个插件</strong>
-          <span class="np-text-sm np-soft">可以只删某个版本，也可以连它的数据一起删（报名名单、设置、激活状态）。删掉的数据找不回来。</span>
+          <span class="np-text-sm np-soft">可连同它的数据一起删除，不可恢复。</span>
         </div>
         <button type="button" class="np-btn np-btn--danger" disabled aria-describedby="p21-un-help" style="align-self: flex-start;"><svg data-icon="trash" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 7h16M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6 7l.8 12.2a2 2 0 0 0 2 1.8h6.4a2 2 0 0 0 2-1.8L18 7M10 11v6M14 11v6"></path></svg>卸载…</button>
-        <span class="np-help" id="p21-un-help">它正在启用，先停用才能卸载。</span>
+        <span class="np-help" id="p21-un-help">先停用才能卸载。</span>
       </div>
     </section>
   </div>

@@ -1,15 +1,10 @@
 <!--page {"id":"P23","stem":"P23-DeclarativeSettings","title":"SEO 设置","h":1300,"shell":{"cur":"settings","sub":1,"notices":3}} -->
 <style>
 .pg-sep { width: 96px; font-family: var(--npa-font-mono); text-align: center; }
-.pg-gen { display: inline-flex; align-items: center; gap: 6px; }
 </style>
 <div class="np-page-head">
   <div class="np-page-head__main">
     <div class="np-row" style="gap: 10px;"><h1 class="np-h1">SEO</h1><span class="np-src">模块</span></div>
-    <p class="np-page-head__desc">搜索结果里的标题格式、分享卡片的默认图，以及给搜索引擎的抓取规则。</p>
-  </div>
-  <div class="np-page-head__actions">
-    <span class="pg-gen np-text-sm np-muted"><np-icon name="info" size="16"></np-icon>这一页由模块的设置声明自动生成 · <span class="np-mono">netpress.seo</span></span>
   </div>
 </div>
 
@@ -26,14 +21,13 @@
           <label class="np-settings__label" for="p23-sep">站点标题分隔符</label>
           <div class="np-settings__control">
             <div class="np-row" style="gap: 12px;"><input class="np-input pg-sep" id="p23-sep" value=" · " maxlength="8" aria-describedby="p23-sep-help"><span class="np-counter" style="margin-left: 0;">3 / 8</span></div>
-            <span class="np-help" id="p23-sep-help">放在文章标题与站点名之间。预览：秋日登山装备清单 · 山海笔记</span>
+            <span class="np-help" id="p23-sep-help">预览：秋日登山装备清单 · 山海笔记</span>
           </div>
         </div>
         <div class="np-settings__row">
           <label class="np-settings__label" for="p23-fmt">标题格式</label>
           <div class="np-settings__control">
-            <select class="np-select" id="p23-fmt" aria-describedby="p23-fmt-help"><option>文章标题 · 站点名</option><option>站点名 · 文章标题</option><option>只用文章标题</option></select>
-            <span class="np-help" id="p23-fmt-help">用在浏览器标签和搜索结果里。单篇设了 SEO 标题时以单篇为准。</span>
+            <select class="np-select" id="p23-fmt"><option>文章标题 · 站点名</option><option>站点名 · 文章标题</option><option>只用文章标题</option></select>
           </div>
         </div>
         <div class="np-settings__row">
@@ -46,24 +40,23 @@
                 <div class="np-row"><a class="np-btn np-btn--sm" href="@P11">更换</a><button type="button" class="np-btn np-btn--sm np-btn--ghost">移除</button></div>
               </div>
             </div>
-            <span class="np-help">内容没有特色图时，分享卡片用这张。只接受图片，建议 1200 × 630。</span>
+            <span class="np-help">建议 1200 × 630。</span>
           </div>
         </div>
         <div class="np-settings__row">
           <span class="np-settings__label">结构化数据</span>
           <div class="np-settings__control">
-            <label class="np-switch np-switch--top"><input type="checkbox" role="switch"><span class="np-switch__track"></span><span class="np-switch__text"><span>输出 JSON-LD</span><span class="np-switch__help">在页面里输出 Article、WebSite 结构化数据，帮助搜索引擎读懂页面。默认开。</span></span></label>
+            <label class="np-switch np-switch--top"><input type="checkbox" role="switch"><span class="np-switch__track"></span><span class="np-switch__text"><span>输出 JSON-LD</span></span></label>
           </div>
         </div>
         <div class="np-settings__row">
           <label class="np-settings__label" for="p23-robots">robots 附加规则</label>
           <div class="np-settings__control">
-            <textarea class="np-textarea np-textarea--mono" id="p23-robots" rows="5" aria-describedby="p23-robots-help p23-robots-clean">User-agent: *
+            <textarea class="np-textarea np-textarea--mono" id="p23-robots" rows="5" aria-describedby="p23-robots-help">User-agent: *
 Disallow: /admin/
 Disallow: /account/
 Disallow: /search?</textarea>
-            <span class="np-help" id="p23-robots-help">追加在自动生成的 robots.txt 末尾；站点地图的地址会自动加上，不用写。</span>
-            <div class="np-inline-alert" id="p23-robots-clean"><span class="np-ico"><np-icon name="shield" size="16"></np-icon></span><span>保存时按你的权限清洗：HTML 标签和脚本会被去掉，只留纯文本规则。</span></div>
+            <span class="np-help" id="p23-robots-help">追加到 robots.txt 末尾；站点地图地址会自动加上。</span>
           </div>
         </div>
       </div>
@@ -71,7 +64,7 @@ Disallow: /search?</textarea>
   </section>
 
   <div class="np-savebar">
-    <span class="np-savebar__status"><span class="np-unsaved-dot" aria-hidden="true"></span>有未保存的改动（2 项）· 上次保存 10-22 09:40</span>
+    <span class="np-savebar__status"><span class="np-unsaved-dot" aria-hidden="true"></span>有未保存的改动</span>
     <div class="np-savebar__actions">
       <button type="button" class="np-btn np-btn--ghost">恢复默认值…</button>
       <button type="button" class="np-btn">放弃改动</button>

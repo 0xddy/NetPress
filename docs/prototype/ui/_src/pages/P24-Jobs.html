@@ -7,10 +7,9 @@
 <div class="np-page-head">
   <div class="np-page-head__main">
     <h1 class="np-h1">任务队列</h1>
-    <p class="np-page-head__desc">后台任务由调度器按计划执行，失败后按退避自动重试到最大次数。时间按站点时区 UTC+08:00 显示。</p>
   </div>
   <div class="np-page-head__actions">
-    <button type="button" class="np-btn"><np-icon name="refresh" size="18"></np-icon>手动跑一轮</button>
+    <button type="button" class="np-btn"><np-icon name="refresh" size="18"></np-icon>跑一轮</button>
     <button type="button" class="np-btn np-btn--primary"><np-icon name="plus" size="18"></np-icon>入队…</button>
   </div>
 </div>
@@ -212,12 +211,12 @@
   <div class="np-drawer__body">
     <dl class="np-dl np-dl--wide">
       <dt>类型</dt><dd class="np-mono">sitemap.rebuild</dd>
-      <dt>插件</dt><dd>站点地图 · <span class="np-mono">netpress.sitemaps</span>（内置模块）</dd>
+      <dt>插件</dt><dd>站点地图 · <span class="np-mono">netpress.sitemaps</span></dd>
       <dt>去重键</dt><dd class="np-mono">sitemap:rebuild:posts</dd>
       <dt>创建时间</dt><dd>2026-10-23 16:58:41</dd>
       <dt>计划时间</dt><dd>2026-10-23 17:00:00</dd>
-      <dt>尝试</dt><dd><span class="np-danger-text">3 / 3</span>，次数已用完，不会再自动重试</dd>
-      <dt>租约到期</dt><dd>—（已释放）</dd>
+      <dt>尝试</dt><dd><span class="np-danger-text">3 / 3</span> · 不再自动重试</dd>
+      <dt>租约到期</dt><dd>—</dd>
       <dt>完成时间</dt><dd>2026-10-23 17:01:12</dd>
     </dl>
     <div class="np-field">
@@ -238,7 +237,7 @@
    at NetPress.Sitemaps.Jobs.RebuildSitemapJob.RunAsync(JobContext ctx)
    at NetPress.Jobs.JobRunner.ExecuteAsync(JobRecord job, CancellationToken ct)
 <span class="np-tk-com">… 还有 14 行</span></pre>
-      <span class="np-help">三次尝试的错误相同。第 1 次 17:00:02、第 2 次 17:00:32、第 3 次 17:01:12。</span>
+      <span class="np-help">3 次错误相同 · 17:00:02 / 17:00:32 / 17:01:12</span>
     </div>
   </div>
   <div class="np-drawer__foot">

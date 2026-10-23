@@ -14,7 +14,7 @@
     <span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span>
     <div class="np-banner__body">
       <strong class="np-banner__title">插件「相关文章」已被自动暂停</strong>
-      <span class="np-banner__text">10 分钟内出错 5 次，最近一次是渲染文章时超时（今天 09:12）。站点其余部分正常运行。</span>
+      <span class="np-banner__text">10 分钟内出错 5 次，最近一次今天 09:12。</span>
     </div>
     <div class="np-banner__actions">
       <a class="np-btn np-btn--sm" href="@P25">查看原因</a>
@@ -26,7 +26,6 @@
 <div class="np-page-head">
   <div class="np-page-head__main">
     <h1 class="np-h1">插件</h1>
-    <p class="np-page-head__desc">启用、停用、更新、回滚都会重建站点运行时，通常不到一秒；失败时站点保持原样。</p>
   </div>
   <div class="np-page-head__actions">
     <span class="np-text-sm np-muted">上次检查更新 今天 17:02</span>
@@ -39,18 +38,18 @@
   <span class="np-banner__icon"><np-icon name="package" size="20"></np-icon></span>
   <div class="np-banner__body">
     <strong class="np-banner__title">插件目录里有 1 个条目没能加载</strong>
-    <span class="np-banner__text">它不会出现在下面的列表里。改好清单后点「检查更新」或重启站点会重新扫描。</span>
+    <span class="np-banner__text">改好清单后点「检查更新」重新扫描。</span>
     <table class="pg-problems" id="p19-problems">
       <thead><tr><th style="width: 260px;">路径</th><th>原因</th></tr></thead>
       <tbody>
-        <tr><td class="np-mono">plugins/acme.gallery/plugin.json</td><td>清单缺少 <span class="np-code-inline">id</span>：第 2 行起的对象里没有这个字段，包 ID 要与它一致。</td></tr>
+        <tr><td class="np-mono">plugins/acme.gallery/plugin.json</td><td>清单缺少 <span class="np-code-inline">id</span> 字段。</td></tr>
       </tbody>
     </table>
   </div>
   <div class="np-banner__actions">
     <button type="button" class="np-btn np-btn--sm np-btn--ghost" aria-expanded="true" aria-controls="p19-problems">收起明细<np-icon name="chevron-up" size="16"></np-icon></button>
   </div>
-  <button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button>
+  <button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button>
 </div>
 
 <nav class="np-tabs" aria-label="按状态筛选">
@@ -69,10 +68,7 @@
     <div class="np-input-wrap np-input-wrap--icon np-toolbar__search">
       <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
       <label class="np-sr" for="p19-q">搜索插件</label>
-      <input class="np-input" id="p19-q" type="search" placeholder="搜索名称、ID 或描述">
-    </div>
-    <div class="np-toolbar__end">
-      <span class="np-text-sm np-muted">9 行 · 8 个插件（「表单」装了 2 个版本）</span>
+      <input class="np-input" id="p19-q" type="search" placeholder="搜索插件">
     </div>
   </div>
   <div class="np-table-wrap">
@@ -108,7 +104,7 @@
           </td>
           <td class="np-num">1.3.2</td>
           <td><span class="np-src">已安装</span></td>
-          <td><span class="np-status np-status--info">观察期中</span><span class="np-cell-sub">至 17:15，出错会自动回滚到 1.3.1</span></td>
+          <td><span class="np-status np-status--info">观察期中</span><span class="np-cell-sub">至 17:15</span></td>
           <td class="np-text-sm np-muted">已是最新</td>
           <td><label class="np-switch"><input type="checkbox" role="switch" checked aria-label="自动更新「表单」"><span class="np-switch__track"></span></label></td>
         </tr>
@@ -133,7 +129,6 @@
           <td><span class="np-src">已安装</span></td>
           <td>
             <span class="pg-tip"><span class="np-status np-status--danger" aria-describedby="p19-tip">已暂停</span><span class="np-tooltip np-arrow" data-placement="bottom" role="tooltip" id="p19-tip">10 分钟内出错 5 次 · 今天 09:12</span></span>
-            <span class="np-cell-sub">自动暂停，已停用</span>
           </td>
           <td><div class="pg-update"><span class="np-badge np-badge--info">1.2.1 可用</span><button type="button" class="np-btn np-btn--sm"><np-icon name="download" size="16"></np-icon>更新</button></div></td>
           <td><label class="np-switch"><input type="checkbox" role="switch" aria-label="自动更新「相关文章」"><span class="np-switch__track"></span></label></td>
@@ -158,9 +153,9 @@
           </td>
           <td class="np-num">0.4.0-dev</td>
           <td><span class="np-src">开发目录</span></td>
-          <td><span class="np-status np-status--neutral">已停用</span><span class="np-cell-sub">从没启用过</span></td>
+          <td><span class="np-status np-status--neutral">已停用</span></td>
           <td class="np-text-sm np-muted">不检查更新</td>
-          <td><label class="np-switch is-disabled"><input type="checkbox" role="switch" disabled aria-label="自动更新「站点统计」" aria-describedby="p19-stats-au"><span class="np-switch__track"></span></label><span class="np-cell-sub" id="p19-stats-au">启用过一次才能设</span></td>
+          <td class="np-cell-empty">—</td>
         </tr>
         <tr>
           <td>
@@ -202,7 +197,6 @@
     </table>
   </div>
   <div class="np-pager">
-    <span>内置模块不能卸载，也没有自动更新；它们随 NetPress 一起升级。</span>
     <span>共 8 个插件</span>
   </div>
 </section>

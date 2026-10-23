@@ -6,7 +6,6 @@
 <div class="np-page-head">
   <div class="np-page-head__main">
     <h1 class="np-h1">分类</h1>
-    <p class="np-page-head__desc">分类有层级，一篇文章可以挂多个分类。标签在 <a href="#">标签</a> 里管理。</p>
   </div>
 </div>
 
@@ -17,7 +16,6 @@
       <div class="np-field">
         <label class="np-label" for="p07-name">名称 <span class="np-label__req" aria-hidden="true">*</span></label>
         <input class="np-input" id="p07-name" value="炉具与餐具" required>
-        <span class="np-help">在站点上显示的名字。</span>
       </div>
       <div class="np-field">
         <label class="np-label" for="p07-slug">别名</label>
@@ -25,12 +23,12 @@
           <span class="np-input-group__addon">/category/</span>
           <input class="np-input np-input--mono" id="p07-slug" value="luju-canju">
         </div>
-        <span class="np-help">按名称自动生成，可以改；只能用小写字母、数字和连字符，同一分类法里不能重复。</span>
+        <span class="np-help">小写字母、数字和连字符。</span>
       </div>
       <div class="np-field">
         <label class="np-label" for="p07-parent">父分类</label>
         <select class="np-select" id="p07-parent">
-          <option>无（顶层）</option>
+          <option>无</option>
           <option selected>装备</option>
           <option>— 帐篷</option>
           <option>— 背包</option>
@@ -40,18 +38,15 @@
           <option>安全</option>
           <option>随笔</option>
         </select>
-        <span class="np-help">不能选它自己或它下面的分类。</span>
       </div>
       <div class="np-field">
         <label class="np-label" for="p07-desc">描述 <span class="np-label__opt">可选</span></label>
         <textarea class="np-textarea" id="p07-desc" rows="3">户外炉头、气罐、锅具和餐具的选择与搭配。</textarea>
-        <span class="np-help">主题可能会把它显示在分类归档页上。</span>
       </div>
       <hr class="np-divider">
       <div class="np-field">
         <label class="np-label" for="p07-sub">归档页副标题 <span class="np-src">主题 Aurora</span></label>
         <input class="np-input" id="p07-sub" placeholder="例如：轻一点，也要吃得热乎">
-        <span class="np-help">分类法声明的自定义字段，显示在归档页标题下面。</span>
       </div>
     </div>
     <div class="np-card__foot">
@@ -162,6 +157,5 @@
         </div>
       </div>
     </section>
-    <p class="np-help">数量是直接挂在这个分类下的已发布文章，点数字到文章列表按它筛选。删除分类时，挂着它的文章不会被删，只是不再带这个分类；它下面的子分类会上提一级。</p>
   </div>
 </div>

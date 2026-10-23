@@ -61,7 +61,6 @@
 <div class="np-page-head">
   <div class="np-page-head__main">
     <h1 class="np-h1">我的账户</h1>
-    <p class="np-page-head__desc">登录名 zhou · 角色 管理员。资料、密码、访问令牌分别保存。</p>
   </div>
 </div>
 
@@ -85,7 +84,7 @@
         <dt>别名</dt><dd><a href="#">/author/zhou</a></dd>
         <dt>所在城市</dt><dd>杭州 <span class="np-src">插件 · 活动日历</span></dd>
         <dt>简介</dt><dd>山海笔记的主编。写装备评测和摄影，偶尔写点随笔。</dd>
-        <dt>角色</dt><dd>管理员 <span class="np-muted">· 改角色要别人给你 users:promote</span></dd>
+        <dt>角色</dt><dd>管理员</dd>
       </dl>
       <span class="np-text-sm np-muted np-num">上次保存 10-12 21:30</span>
     </div>
@@ -96,13 +95,13 @@
   <div class="np-card__head np-card__head--divided">
     <div class="np-stack" style="gap: 2px;">
       <h2 class="np-card__title" id="p15-tokens-t">个人访问令牌 <span class="np-count">3</span></h2>
-      <span class="np-card__desc">给脚本和外部程序调用 /api/v1 用，权限不会超过你自己。</span>
+      <span class="np-card__desc">供脚本和外部程序调用 API。</span>
     </div>
   </div>
   <div class="np-card__body">
     <div class="np-banner np-banner--info np-banner--compact" role="note">
       <span class="np-banner__icon"><svg data-icon="key" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.5 15.5a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M11.2 12.3L20 3.5M17 6.5l2.5 2.5M14.5 9l2 2"></path></svg></span>
-      <div class="np-banner__body"><span>令牌的明文只在创建后显示一次，服务器上只留前缀。丢了只能吊销再建一个。</span></div>
+      <div class="np-banner__body"><span>令牌只在创建时显示一次。</span></div>
     </div>
   </div>
   <div class="np-table-wrap" style="border-top: 1px solid var(--npa-border);">
@@ -161,13 +160,13 @@
       <div class="np-field">
         <label class="np-label" for="p15-tname">名称 <span class="np-label__req" aria-hidden="true">*</span></label>
         <input class="np-input" id="p15-tname" value="照片同步" required style="max-width: 360px;">
-        <span class="np-help">只是给你自己认的，创建后不能改。</span>
+        <span class="np-help">创建后不能改。</span>
       </div>
       <fieldset class="np-fieldset">
         <legend>范围</legend>
         <div class="np-choice-list">
-          <label class="np-check"><input type="radio" name="p15-scope"><span class="np-check__text">与我相同<span class="np-check__help">拥有你现在的全部能力，你的角色变了它也跟着变。</span></span></label>
-          <label class="np-check"><input type="radio" name="p15-scope" checked><span class="np-check__text">只给指定的能力<span class="np-check__help">只能从你自己拥有的能力里选。</span></span></label>
+          <label class="np-check"><input type="radio" name="p15-scope"><span class="np-check__text">与我相同</span></label>
+          <label class="np-check"><input type="radio" name="p15-scope" checked><span class="np-check__text">指定能力</span></label>
         </div>
         <div class="np-combo np-combo--multi" role="combobox" tabindex="0" aria-label="指定能力" aria-haspopup="listbox" aria-expanded="false" style="margin: 10px 0 0 24px; width: calc(100% - 24px);">
           <span class="np-chip">media:upload<button type="button" class="np-chip__x" aria-label="移除 media:upload"><svg data-icon="close" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
@@ -185,13 +184,12 @@
             <label><input type="radio" name="p15-exp" checked><span class="np-seg__item">90 天</span></label>
             <label><input type="radio" name="p15-exp"><span class="np-seg__item">自定义日期</span></label>
           </div>
-          <span class="np-text-sm np-muted">将于 2027-01-21 23:59 过期</span>
+          <span class="np-text-sm np-muted">2027-01-21 23:59 过期</span>
         </div>
       </div>
     </div>
     <div class="np-card__foot">
       <button type="button" class="np-btn np-btn--primary"><svg data-icon="key" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.5 15.5a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M11.2 12.3L20 3.5M17 6.5l2.5 2.5M14.5 9l2 2"></path></svg>创建令牌</button>
-      <span class="np-help">用令牌登录的会话不能再创建令牌。</span>
     </div>
   </section></div>
 
@@ -217,17 +215,16 @@
           <div class="np-progress np-progress--warning" role="meter" aria-label="密码强度" aria-valuemin="0" aria-valuemax="4" aria-valuenow="2" aria-valuetext="中"><div class="np-progress__bar" style="width: 50%;"></div></div>
           <span class="np-text-sm np-soft">强度：中</span>
         </div>
-        <span class="np-help">至少 8 位；加一个符号或再长一些会更好。别用登录名或邮箱。</span>
+        <span class="np-help">至少 8 位。</span>
       </div>
       <div class="np-field">
         <label class="np-label" for="p15-cfm">确认新密码</label>
         <input class="np-input" id="p15-cfm" type="password" value="shanhai2025" autocomplete="new-password" aria-invalid="true" aria-describedby="p15-cfm-e">
-        <span class="np-field-error" id="p15-cfm-e"><svg data-icon="error" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 9l6 6M15 9l-6 6"></path></svg>两次输入的新密码不一致。</span>
+        <span class="np-field-error" id="p15-cfm-e"><svg data-icon="error" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 9l6 6M15 9l-6 6"></path></svg>两次密码不一致。</span>
       </div>
     </div>
     <div class="np-card__foot">
       <button type="button" class="np-btn np-btn--primary">修改密码</button>
-      <span class="np-help">改完后这个会话继续有效。</span>
     </div>
   </section></div>
 </div>

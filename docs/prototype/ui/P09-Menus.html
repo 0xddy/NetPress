@@ -66,7 +66,6 @@
 <div class="np-page-head">
   <div class="np-page-head__main">
     <h1 class="np-h1">菜单</h1>
-    <p class="np-page-head__desc">菜单显示在主题声明的位置上。当前主题 Aurora 有两个位置：主导航、页脚链接。</p>
   </div>
 </div>
 
@@ -125,7 +124,7 @@
         <div class="np-field">
           <label class="np-label" for="p09-ulabel">导航标签</label>
           <input class="np-input" id="p09-ulabel">
-          <span class="np-help">只填标签、不填链接，就是一个分组标题。</span>
+          <span class="np-help">不填链接则为分组标题。</span>
         </div>
       </div>
       <div class="np-box__foot">
@@ -138,7 +137,7 @@
   <section class="np-card" aria-labelledby="p09-struct">
     <div class="np-card__head np-card__head--divided">
       <h2 class="np-card__title" id="p09-struct">菜单结构</h2>
-      <button type="button" class="np-btn np-btn--link np-btn--link-danger np-btn--sm">删除这个菜单</button>
+      <button type="button" class="np-btn np-btn--link np-btn--link-danger np-btn--sm">删除菜单</button>
     </div>
     <div class="np-card__body">
       <div class="np-field" style="max-width: 360px;">
@@ -147,7 +146,7 @@
       </div>
 
       <div class="np-stack np-stack--sm">
-        <span class="np-help">拖动各项调整顺序；往右拖成为上一项的子项。也可以展开一项，用里面的按钮移动。</span>
+        <span class="np-help">拖动排序；往右拖成为子项。</span>
         <div class="np-tree" aria-label="菜单项">
           <div class="np-tree__row">
             <button type="button" class="np-grip" aria-label="拖动「首页」"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
@@ -173,7 +172,7 @@
           </div>
           <div class="np-tree__row">
             <button type="button" class="np-grip" aria-label="拖动「路线」"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
-            <div class="pg-item"><span class="pg-item__label">路线</span><span class="pg-item__target">不链接，只做父项</span><span class="pg-item__kind"><span class="np-badge np-badge--outline">分组标题</span></span></div>
+            <div class="pg-item"><span class="pg-item__label">路线</span><span class="pg-item__target">不链接</span><span class="pg-item__kind"><span class="np-badge np-badge--outline">分组标题</span></span></div>
             <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「路线」" aria-expanded="false"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
           </div>
           <div class="np-tree__children">
@@ -184,7 +183,7 @@
             </div>
             <div class="np-tree__row">
               <button type="button" class="np-grip" aria-label="拖动「川西小环线」"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
-              <div class="pg-item"><span class="pg-item__label">川西小环线</span><span class="pg-item__target">定时 10-25 08:00 发布，发布前前台不显示</span><span class="pg-item__kind"><span class="np-badge np-badge--info"><svg data-icon="clock" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3.5 2"></path></svg>未发布</span><span class="np-badge">文章</span></span></div>
+              <div class="pg-item"><span class="pg-item__label">川西小环线</span><span class="pg-item__target">定时 10-25 08:00</span><span class="pg-item__kind"><span class="np-badge np-badge--info"><svg data-icon="clock" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3.5 2"></path></svg>未发布</span><span class="np-badge">文章</span></span></div>
               <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="展开「川西小环线」" aria-expanded="false"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
             </div>
             <div class="np-tree__drop" role="presentation" style="margin-left: 0;"></div>
@@ -206,7 +205,6 @@
                 <div class="np-field">
                   <label class="np-label" for="p09-i-label">导航标签</label>
                   <input class="np-input" id="p09-i-label" value="关于">
-                  <span class="np-help">留空用页面标题「关于山海笔记」。</span>
                 </div>
                 <div class="np-field">
                   <span class="np-label" id="p09-i-target">链接到</span>
@@ -241,11 +239,11 @@
       <fieldset class="np-fieldset">
         <legend>显示位置</legend>
         <div class="np-choice-list">
-          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">主导航<span class="np-mono np-muted"> primary</span><span class="np-check__help">现在挂着的就是这个菜单。</span></span></label>
-          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">页脚链接<span class="np-mono np-muted"> footer</span><span class="np-check__help">现在挂着「页脚菜单」。</span></span></label>
-          <div class="np-inline-alert np-inline-alert--warning" role="status" style="margin-left: 24px;"><svg data-icon="warning" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.3 4.3a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3zM12 9.5v4M11.25 16.6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg><span>一个位置只能挂一个菜单。保存后，「页脚链接」上的「页脚菜单」会换成「主导航菜单」。</span></div>
+          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">主导航<span class="np-mono np-muted"> primary</span></span></label>
+          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">页脚链接<span class="np-mono np-muted"> footer</span></span></label>
+          <div class="np-inline-alert np-inline-alert--warning" role="status" style="margin-left: 24px;"><svg data-icon="warning" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.3 4.3a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3zM12 9.5v4M11.25 16.6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg><span>保存后将替换「页脚链接」上的「页脚菜单」。</span></div>
         </div>
-        <p class="np-help" style="margin-top: 10px;">位置由当前主题 Aurora 的 theme.json 声明。<a href="#">预览主导航的输出</a></p>
+        <p class="np-help" style="margin-top: 10px;"><a href="#">预览主导航</a></p>
       </fieldset>
     </div>
   </section>

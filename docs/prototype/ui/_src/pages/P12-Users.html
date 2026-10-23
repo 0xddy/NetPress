@@ -24,10 +24,9 @@
     <div class="np-input-wrap np-input-wrap--icon np-toolbar__search" style="flex-basis: 320px;">
       <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
       <label class="np-sr" for="p12-q">搜索用户</label>
-      <input class="np-input" id="p12-q" type="search" placeholder="搜索登录名、显示名或邮箱">
+      <input class="np-input" id="p12-q" type="search" placeholder="搜索用户">
     </div>
     <div class="np-toolbar__end">
-      <span class="np-text-sm np-muted">共 225 位 · 按注册时间（早→晚）</span>
       <button type="button" class="np-icon-btn np-icon-btn--outline" aria-label="列设置" style="width: 34px; height: 34px;"><np-icon name="settings" size="16"></np-icon></button>
     </div>
   </div>
@@ -53,7 +52,7 @@
                 <span class="np-who__sub">zhou</span>
               </span>
             </div>
-            <div class="np-row-actions"><a href="@P15">编辑个人资料</a><a href="#">查看作者归档</a></div>
+            <div class="np-row-actions"><a href="@P15">编辑</a><a href="#">作者归档</a></div>
           </td>
           <td class="np-soft">zhou@shanhai.example.com</td>
           <td><span class="np-badge np-badge--solid">管理员</span></td>
@@ -67,7 +66,7 @@
               <span class="np-avatar" aria-hidden="true">林</span>
               <span class="np-who__text"><a class="np-cell-title" href="@P13">林舟</a><span class="np-who__sub">linzhou</span></span>
             </div>
-            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看作者归档</a></div>
+            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">作者归档</a></div>
           </td>
           <td class="np-soft">linzhou@shanhai.example.com</td>
           <td><span class="np-row" style="gap: 4px;"><span class="np-badge">编辑</span><span class="np-badge np-badge--outline">活动策划</span></span></td>
@@ -81,7 +80,7 @@
               <span class="np-avatar" aria-hidden="true">苏</span>
               <span class="np-who__text"><a class="np-cell-title" href="@P13">苏禾</a><span class="np-who__sub">suhe</span></span>
             </div>
-            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看作者归档</a></div>
+            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">作者归档</a></div>
           </td>
           <td class="np-soft">suhe.edit@163.com</td>
           <td><span class="np-badge">编辑</span></td>
@@ -95,7 +94,7 @@
               <span class="np-avatar" aria-hidden="true">陈</span>
               <span class="np-who__text"><a class="np-cell-title" href="@P13">陈晓</a><span class="np-who__sub">chenxiao</span></span>
             </div>
-            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看作者归档</a></div>
+            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">作者归档</a></div>
           </td>
           <td class="np-soft">chenxiao@shanhai.example.com</td>
           <td><span class="np-badge">作者</span></td>
@@ -109,7 +108,7 @@
               <span class="np-avatar" aria-hidden="true">宋</span>
               <span class="np-who__text"><a class="np-cell-title" href="@P13">宋青</a><span class="np-who__sub">songqing</span></span>
             </div>
-            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看作者归档</a></div>
+            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">作者归档</a></div>
           </td>
           <td class="np-soft">song.qing@outlook.com</td>
           <td><span class="np-badge">作者</span></td>
@@ -123,7 +122,7 @@
               <span class="np-avatar" aria-hidden="true">何</span>
               <span class="np-who__text"><a class="np-cell-title" href="@P13">何远</a><span class="np-who__sub">heyuan</span></span>
             </div>
-            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">查看作者归档</a></div>
+            <div class="np-row-actions"><a href="@P13">编辑</a><button type="button" class="is-danger">删除</button><a href="#">作者归档</a></div>
           </td>
           <td class="np-soft">heyuan@shanhai.example.com</td>
           <td><span class="np-badge">作者</span></td>
@@ -211,19 +210,18 @@
       </div>
     </div>
     <div class="np-dialog__body">
-      <p id="p12-del-d">账号删除后不能恢复。TA 名下有 7 篇文章、1 个页面和 12 个媒体文件，要先交给另一位用户。</p>
+      <p id="p12-del-d">删除后不可恢复。TA 名下的 7 篇文章、1 个页面和 12 个媒体文件需转给另一位用户。</p>
       <div class="np-field">
-        <span class="np-label" id="p12-to-l">把 TA 的内容转移给 <span class="np-label__req" aria-hidden="true">*</span></span>
+        <span class="np-label" id="p12-to-l">内容转移给 <span class="np-label__req" aria-hidden="true">*</span></span>
         <div class="np-combo" role="combobox" tabindex="0" aria-labelledby="p12-to-l" aria-haspopup="listbox" aria-expanded="false" aria-required="true">
-          <span class="np-combo__value"><span class="np-combo__placeholder">搜索并选择一位用户</span></span>
+          <span class="np-combo__value"><span class="np-combo__placeholder">选择用户</span></span>
           <span class="np-combo__end"><span class="np-combo__caret"><np-icon name="chevron-down" size="16"></np-icon></span></span>
         </div>
-        <span class="np-help">文章、页面与媒体的作者都改成这位用户；宋青本人不在可选范围里。</span>
       </div>
       <label class="np-check"><input type="checkbox" checked><span class="np-check__text">我知道这不可恢复</span></label>
     </div>
     <div class="np-dialog__foot">
-      <span class="np-dialog__foot-start"><np-icon name="info" size="16"></np-icon>先选接收内容的用户</span>
+      <span class="np-dialog__foot-start"><np-icon name="info" size="16"></np-icon>先选接收用户</span>
       <button type="button" class="np-btn">取消</button>
       <button type="button" class="np-btn np-btn--danger" disabled>删除用户</button>
     </div>

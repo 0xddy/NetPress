@@ -19,18 +19,16 @@
           <div class="np-field">
             <label class="np-label" for="p13-login">登录名</label>
             <input class="np-input" id="p13-login" value="linzhou" readonly>
-            <span class="np-help">登录名创建后不能修改。</span>
+            <span class="np-help">创建后不可修改。</span>
           </div>
           <div class="np-field">
             <label class="np-label" for="p13-email">邮箱 <span class="np-label__req" aria-hidden="true">*</span></label>
             <input class="np-input" id="p13-email" type="email" value="linzhou@shanhai.example.com" required>
-            <span class="np-help">站内通知发到这里，不会公开。</span>
           </div>
         </div>
         <div class="np-field">
           <label class="np-label" for="p13-name">显示名</label>
           <input class="np-input" id="p13-name" value="林舟">
-          <span class="np-help">文章署名和评论里显示这个名字；留空则用登录名。</span>
         </div>
       </div>
     </section>
@@ -45,12 +43,12 @@
             <input class="np-input" id="p13-slug" value="linzhou-trail">
           </div>
           <div class="np-row np-text-sm" style="gap: 6px;"><span class="np-muted">作者归档</span><a class="np-link-icon" href="#">shanhai.example.com/author/<strong>linzhou-trail</strong><np-icon name="external" size="14"></np-icon></a></div>
-          <span class="np-help">改了以后旧地址不再可用，已经分享出去的作者页链接会失效。</span>
+          <span class="np-help">改后旧地址失效。</span>
         </div>
         <div class="np-field">
           <label class="np-label" for="p13-bio">简介</label>
           <textarea class="np-textarea" id="p13-bio" rows="3">走过川西和秦岭的大部分经典线路，主要写行程和路线规划。周末常在终南山。</textarea>
-          <div class="np-field__foot"><span class="np-help">显示在作者归档页和文章末尾的作者卡里。</span><span class="np-counter">38 / 300</span></div>
+          <div class="np-field__foot"><span class="np-counter">38 / 300</span></div>
         </div>
         <div class="np-field">
           <span class="np-label" id="p13-avatar-l">头像</span>
@@ -61,13 +59,12 @@
               <div class="np-row"><a class="np-btn np-btn--sm" href="@P11">更换</a><button type="button" class="np-btn np-btn--sm np-btn--ghost">移除</button></div>
             </div>
           </div>
-          <span class="np-help">从媒体库里选一张图片，建议正方形、至少 200 × 200。</span>
+          <span class="np-help">正方形，至少 200 × 200。</span>
         </div>
         <hr class="np-divider">
         <div class="np-field">
           <label class="np-label" for="p13-city">所在城市 <span class="np-src">插件 · 活动日历</span></label>
           <input class="np-input" id="p13-city" value="西安" style="max-width: 320px;">
-          <span class="np-help">用来给 TA 推荐同城的线下活动，不会公开。</span>
         </div>
       </div>
     </section>
@@ -81,15 +78,14 @@
           <legend class="np-sr">林舟的角色</legend>
           <div class="np-choice-list">
             <label class="np-check"><input type="checkbox"><span class="np-check__text">管理员</span></label>
-            <label class="np-check"><input type="checkbox" checked><span class="np-check__text">编辑<span class="np-check__help">可以发布、修改任何人的文章与页面</span></span></label>
+            <label class="np-check"><input type="checkbox" checked><span class="np-check__text">编辑</span></label>
             <label class="np-check"><input type="checkbox"><span class="np-check__text">作者</span></label>
             <label class="np-check"><input type="checkbox"><span class="np-check__text">投稿者</span></label>
             <label class="np-check"><input type="checkbox"><span class="np-check__text">订阅者</span></label>
-            <label class="np-check"><input type="checkbox" checked><span class="np-check__text">活动策划<span class="np-check__help">自定义角色</span></span></label>
+            <label class="np-check"><input type="checkbox" checked><span class="np-check__text">活动策划</span></label>
           </div>
         </fieldset>
-        <span class="np-help">一位用户可以有多个角色，能力取并集。改角色需要 users:promote 能力，没有时这一组只能看不能改。</span>
-        <a class="np-btn np-btn--link np-btn--sm" href="@P14" style="align-self: flex-start;">查看各角色的能力</a>
+        <a class="np-btn np-btn--link np-btn--sm" href="@P14" style="align-self: flex-start;">查看角色能力</a>
       </div>
     </details>
 
@@ -100,7 +96,7 @@
           <span class="np-status np-status--warning">已锁定</span>
           <button type="button" class="np-btn np-btn--sm" disabled><np-icon name="lock" size="16"></np-icon>解锁</button>
         </div>
-        <div class="np-inline-alert"><np-icon name="info" size="16"></np-icon><span>登录密码连续输错次数过多，账户被自动锁定。后台暂不支持手动解锁。</span></div>
+        <div class="np-inline-alert"><np-icon name="info" size="16"></np-icon><span>密码连续输错过多，已自动锁定；暂不能手动解锁。</span></div>
         <dl class="np-dl">
           <dt>注册时间</dt><dd class="np-num">2025-04-02 10:12</dd>
           <dt>最后登录</dt><dd class="np-num">今天 07:58</dd>
@@ -114,7 +110,7 @@
       <summary>密码<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
       <div class="np-box__body">
         <button type="button" class="np-btn" disabled style="align-self: flex-start;"><np-icon name="key" size="16"></np-icon>重置密码</button>
-        <span class="np-help">暂不支持替别人重置密码。只有本人能在「我的账户」里修改自己的密码。</span>
+        <span class="np-help">只能由本人在「我的账户」修改。</span>
       </div>
     </details>
   </div>

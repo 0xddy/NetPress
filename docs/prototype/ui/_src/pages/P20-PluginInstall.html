@@ -15,7 +15,6 @@
   <div class="np-page-head__main">
     <a class="np-link-icon np-text-sm" href="@P19" style="color: var(--npa-text-2); text-decoration: none;"><np-icon name="arrow-left" size="16"></np-icon>插件</a>
     <h1 class="np-h1">添加插件</h1>
-    <p class="np-page-head__desc">从已配置的插件源搜索，或上传一个 .nupkg 包。安装前会检查签名、哈希、宿主版本与依赖。</p>
   </div>
 </div>
 
@@ -69,7 +68,7 @@
         <span class="np-badge np-num">1.1.0</span>
       </div>
       <div class="np-card__body">
-        <p class="pg-pkg__desc">把「表单」的提交记录定时导出到 CSV 或 Excel。依赖「表单」1.3 以上。</p>
+        <p class="pg-pkg__desc">把「表单」的提交记录定时导出到 CSV 或 Excel。</p>
         <div class="pg-pkg__meta"><span>NetPress 团队</span><span><np-icon name="download" size="14"></np-icon>8,900</span><span>nuget.org</span></div>
       </div>
       <div class="np-card__foot"><span class="np-spacer"></span><button type="button" class="np-btn np-btn--sm np-btn--primary"><np-icon name="download" size="16"></np-icon>安装</button></div>
@@ -93,7 +92,7 @@
         <span class="np-badge np-badge--warning np-num">1.0.0-rc.2</span>
       </div>
       <div class="np-card__body">
-        <p class="pg-pkg__desc">提交后把联系人推到公司的 CRM。只有预发布版本，安装时要手动填版本号。</p>
+        <p class="pg-pkg__desc">提交后把联系人推到公司的 CRM。</p>
         <div class="pg-pkg__meta"><span>Acme Ltd</span><span>acme-private（内网）</span></div>
       </div>
       <div class="np-card__foot"><span class="np-spacer"></span><button type="button" class="np-btn np-btn--sm"><np-icon name="download" size="16"></np-icon>安装</button></div>
@@ -111,7 +110,6 @@
       <div class="np-card__foot"><span class="np-spacer"></span><button type="button" class="np-btn np-btn--sm np-btn--primary"><np-icon name="download" size="16"></np-icon>安装</button></div>
     </article>
   </div>
-  <p class="np-text-sm np-muted">搜索结果来自各插件源的公开索引。插件源在部署配置里设置；不可变部署模式下这一页只剩说明。</p>
 </div>
 
 <!--overlay-->
@@ -119,13 +117,13 @@
   <div class="np-dialog np-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="p20-dlg" aria-describedby="p20-dlg-sub">
     <div class="np-dialog__head">
       <span class="np-dialog__icon np-dialog__icon--danger"><np-icon name="error" size="20"></np-icon></span>
-      <div class="np-dialog__titles"><h2 class="np-dialog__title" id="p20-dlg">没有安装「表单人机验证」</h2><p class="np-dialog__sub" id="p20-dlg-sub">审计发现 3 个错误。站点没有改动。</p></div>
+      <div class="np-dialog__titles"><h2 class="np-dialog__title" id="p20-dlg">没有安装「表单人机验证」</h2><p class="np-dialog__sub" id="p20-dlg-sub">审计发现 3 个错误。</p></div>
       <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button>
     </div>
     <div class="np-dialog__body">
       <dl class="np-dl">
         <dt>包</dt><dd><span class="np-mono">acme.forms-captcha</span> 0.8.1 · 来自 acme-private（内网）</dd>
-        <dt>SHA-256</dt><dd class="np-mono">9f2c1e07…a4d3（与包内声明一致）</dd>
+        <dt>SHA-256</dt><dd class="np-mono">9f2c1e07…a4d3</dd>
         <dt>签名者</dt><dd>CN=Acme Ltd · 指纹 3F:A9:…:C1 · <span class="np-danger-text">不受信</span></dd>
       </dl>
       <div class="pg-findings">
@@ -140,10 +138,9 @@
           </tbody>
         </table>
       </div>
-      <label class="np-check is-disabled"><input type="checkbox" disabled aria-describedby="p20-force-help"><span class="np-check__text">强制安装，越过可强制的错误<span class="np-check__help" id="p20-force-help">签名与哈希错误不能越过。这次有一条签名错误，勾了也装不上：换一个受信任的包，或请发布者重新签名。</span></span></label>
+      <label class="np-check is-disabled"><input type="checkbox" disabled><span class="np-check__text">强制安装</span></label>
     </div>
     <div class="np-dialog__foot">
-      <span class="np-dialog__foot-start">HTTP 422 · 17:08</span>
       <button type="button" class="np-btn">取消</button>
       <button type="button" class="np-btn np-btn--primary"><np-icon name="refresh" size="16"></np-icon>重试</button>
     </div>

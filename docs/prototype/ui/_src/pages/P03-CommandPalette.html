@@ -2,7 +2,6 @@
 <div class="np-page-head">
   <div class="np-page-head__main">
     <h1 class="np-h1">仪表盘</h1>
-    <p class="np-page-head__desc">10 月 23 日 星期五 · 站点时区 UTC+08:00</p>
   </div>
   <div class="np-page-head__actions">
     <a class="np-btn" href="@P10"><np-icon name="upload" size="18"></np-icon>上传媒体</a>
@@ -40,7 +39,7 @@
       <div class="np-card__head"><h2 class="np-card__title" id="p03-status">站点状态</h2><span class="np-status np-status--warning">1 项需要注意</span></div>
       <div class="np-card__body">
         <dl class="np-dl">
-          <dt>运行时</dt><dd>描述版本 42 · 构建 412 ms · 正常</dd>
+          <dt>运行时</dt><dd>正常</dd>
           <dt>插件</dt><dd>9 个启用 · 1 个已暂停 · 2 个可更新</dd>
           <dt>任务队列</dt><dd>待执行 4 · <span class="np-danger-text">失败 2</span></dd>
           <dt>数据库</dt><dd>PostgreSQL 16.4</dd>
@@ -55,13 +54,13 @@
   <div class="np-cmdk" role="dialog" aria-modal="true" aria-label="命令面板">
     <div class="np-cmdk__input">
       <np-icon name="search" size="20"></np-icon>
-      <label class="np-sr" for="p03-q">搜索内容，或输入命令</label>
+      <label class="np-sr" for="p03-q">搜索或输入命令</label>
       <input id="p03-q" value="装备" role="combobox" aria-expanded="true" aria-controls="p03-list" aria-activedescendant="p03-r1" autocomplete="off">
-      <span class="np-spinner np-spinner--sm" role="status" aria-label="还在搜索媒体"></span>
+      <span class="np-spinner np-spinner--sm" role="status" aria-label="搜索中"></span>
       <kbd class="np-kbd">Esc</kbd>
     </div>
     <div class="np-cmdk__list" id="p03-list" role="listbox" aria-label="搜索结果" style="max-height: 680px;">
-      <div class="np-cmdk__group" role="presentation">内容 · 含草稿</div>
+      <div class="np-cmdk__group" role="presentation">内容</div>
       <a class="np-cmdk__item" id="p03-r1" role="option" aria-selected="true" href="@P05"><span class="np-cmdk__item-icon"><np-icon name="posts" size="16"></np-icon></span><span class="np-cmdk__item-main"><span>秋日登山<mark class="np-mark">装备</mark>清单</span><span class="np-muted np-text-sm">周以宁 · 今天 11:20</span></span><span class="np-cmdk__item-meta">文章<span class="np-badge np-badge--success">已发布</span><kbd class="np-kbd">↵</kbd></span></a>
       <a class="np-cmdk__item" role="option" aria-selected="false" href="@P05"><span class="np-cmdk__item-icon"><np-icon name="posts" size="16"></np-icon></span><span class="np-cmdk__item-main"><span>冬季<mark class="np-mark">装备</mark>保养</span><span class="np-muted np-text-sm">林舟 · 10-21 22:14</span></span><span class="np-cmdk__item-meta">文章<span class="np-badge">草稿</span></span></a>
       <a class="np-cmdk__item" role="option" aria-selected="false" href="@P05"><span class="np-cmdk__item-icon"><np-icon name="posts" size="16"></np-icon></span><span class="np-cmdk__item-main"><span>川西小环线七日行程</span><span class="np-muted np-text-sm">正文提到「<mark class="np-mark">装备</mark>按七天准备」</span></span><span class="np-cmdk__item-meta">文章<span class="np-badge np-badge--info">定时</span></span></a>
@@ -87,7 +86,6 @@
       <span><kbd class="np-kbd">↵</kbd>打开</span>
       <span><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">↵</kbd>新标签打开</span>
       <span><kbd class="np-kbd">Esc</kbd>关闭</span>
-      <span style="margin-left: auto;">草稿、私有内容也能搜到 · 只列你有权限的</span>
     </div>
   </div>
 </div>
