@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NetPress 后台原型 · P27 安装向导</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="wf.css">
+<style>
+.proto-nav { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #222; color: #ddd; font-size: 12px; width: 1280px; box-sizing: border-box; }
+.proto-nav a { color: #fff; }
+.proto-nav .sp { flex: 1; }
+.proto-legend { width: 1280px; box-sizing: border-box; padding: 6px 16px; background: #fff8dc; color: #553; font-size: 12px; border-bottom: 1px solid #e0d6a0; }
+body{margin:0;background:#e9e9e9}</style>
+</head>
+<body>
+<div class="proto-nav"><a href="index.html">← 目录</a><span>P27 安装向导</span><span class="sp"></span><a href="AuditLog.html">上一页：P26 审计日志（后端待补）</a><a href="Feedback.html">下一页：P28 反馈与状态</a></div>
+<div class="proto-legend">线框只是元素清单的示意：位置、形态、文案、分组都由 UI 设计决定，不作约束。字段、接口、校验、状态以 docs/plan/35-admin-pages-spec.html 为准。</div>
+<div class="wf" style="width: 1280px; height: 900px; box-sizing: border-box; display: flex;">
+  <div class="wf-screen" style="position: relative;">
+    <header class="topbar">
+      <strong><span class="n">1</span>NetPress 安装</strong>
+      <span class="muted" style="font-size: 12px;">/setup · 站点还没有安装</span>
+      <div style="flex: 1;"></div>
+      <span class="tag warn"><span class="n">2</span>后端 API 待补</span>
+    </header>
+    <main class="content" style="align-items: center; gap: 16px; padding: 24px;">
+      <div style="width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 16px;">
+
+        <div class="panel">
+          <div class="pb" style="padding: 12px 14px;">
+            <div style="display: flex; align-items: stretch; gap: 0;"><span class="n">3</span>
+              <div style="flex: 1; border-bottom: 3px solid #333; padding: 0 8px 8px;">
+                <div style="display: flex; gap: 6px; align-items: center;"><span class="badge">1</span><strong>1 欢迎与检查</strong></div>
+                <div class="muted">已通过</div>
+              </div>
+              <div style="flex: 1; border-bottom: 3px solid #333; padding: 0 8px 8px;">
+                <div style="display: flex; gap: 6px; align-items: center;"><span class="badge">2</span><strong>2 站点信息</strong></div>
+                <div class="muted">正在填</div>
+              </div>
+              <div style="flex: 1; border-bottom: 3px solid #ddd; padding: 0 8px 8px; color: #888;">
+                <div style="display: flex; gap: 6px; align-items: center;"><span class="badge" style="background: #bbb;">3</span><strong>3 管理员</strong></div>
+                <div class="muted">登录名、邮箱、密码</div>
+              </div>
+              <div style="flex: 1; border-bottom: 3px solid #ddd; padding: 0 8px 8px; color: #888;">
+                <div style="display: flex; gap: 6px; align-items: center;"><span class="badge" style="background: #bbb;">4</span><strong>4 完成</strong></div>
+                <div class="muted">建库与构建站点</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="ph"><span><span class="n">4</span>第 1 步 · 欢迎与检查</span><span style="font-weight: 400;"><span class="tag">已通过</span> <button class="btn sm" type="button">展开</button></span></div>
+          <div class="pb" style="padding: 10px 14px;">
+            <dl class="kv"><dt>数据库</dt><dd>SQLite · 数据目录 <code>C:\NetPress\data</code>（可写）</dd><dt>目录可写</dt><dd>data、media、themes、plugins 全部可写</dd><dt>时区检测</dt><dd>服务器 Asia/Shanghai（UTC+08:00）</dd></dl>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="ph"><span class="n">5</span>第 2 步 · 站点信息</div>
+          <div class="pb" style="padding: 16px;">
+            <div class="banner danger"><span><span class="n">6</span><strong>有 1 项要改：</strong>主域名地址必须是带协议的绝对地址。</span></div>
+
+            <div class="field"><label for="st-name" class="req">站点名</label>
+              <input class="input" id="st-name" type="text" value="桥下书房">
+              <span class="help">显示在顶栏、浏览器标题和 RSS 里，之后可以在站点设置里改。</span>
+            </div>
+            <div class="field"><label for="st-desc">副标题</label>
+              <input class="input" id="st-desc" type="text" value="慢一点，把事情说清楚">
+              <span class="help">一句话介绍，主题可以选择显示。</span>
+            </div>
+            <div class="field"><label for="st-url" class="req"><span class="n">7</span>主域名地址</label>
+              <input class="input" id="st-url" type="url" value="qiaoxia.example.com">
+              <span class="err">必须是绝对地址，例如 https://qiaoxia.example.com。</span>
+              <span class="help">所有链接都指向它；随请求域名的开关在部署配置里，不在这儿。已按当前访问地址预填。</span>
+            </div>
+            <div class="row">
+              <div class="field grow"><label for="st-locale" class="req"><span class="n">8</span>语言</label>
+                <select class="select" id="st-locale">
+                  <option value="zh-CN" selected>简体中文（zh-CN）</option>
+                  <option value="zh-TW">繁體中文（zh-TW）</option>
+                  <option value="en-US">English (en-US)</option>
+                  <option value="ja-JP">日本語（ja-JP）</option>
+                </select>
+                <span class="help">后台与前台的默认语言。</span>
+              </div>
+              <div class="field grow"><label for="st-tz" class="req">时区</label>
+                <select class="select" id="st-tz">
+                  <option selected>Asia/Shanghai（UTC+08:00）</option>
+                  <option>Asia/Tokyo（UTC+09:00）</option>
+                  <option>Europe/Berlin（UTC+02:00）</option>
+                  <option>UTC（UTC+00:00）</option>
+                </select>
+                <span class="help">当前时间 2026-10-23 17:05 · 已按服务器检测结果预选；所有时间按它显示。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="opacity: .55;">
+          <div class="ph"><span class="n">9</span>第 3 步 · 管理员 <span class="muted" style="font-weight: 400;">还没到这一步</span></div>
+          <div class="pb" style="padding: 10px 14px;">
+            <div class="muted">登录名、邮箱、密码 + 确认（带强度提示）。这是第一个账号，自动给管理员角色。</div>
+          </div>
+        </div>
+
+        <div class="panel" style="opacity: .55;">
+          <div class="ph"><span class="n">10</span>第 4 步 · 完成 <span class="muted" style="font-weight: 400;">还没到这一步</span></div>
+          <div class="pb" style="padding: 10px 14px;">
+            <div class="muted">进度：建库 → 执行迁移 → 写设置 → 建管理员 → 构建站点；结束后两个去处「进入后台」「查看前台」。</div>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 10px; border-top: 1px solid #ccc; padding-top: 12px;">
+          <span class="muted"><span class="n">11</span>第 2 步 / 共 4 步 · 填过的内容会留在浏览器里</span>
+          <div style="flex: 1;"></div>
+          <button class="btn" type="button">上一步</button>
+          <button class="btn primary" type="button">下一步</button>
+        </div>
+        <div class="muted" style="text-align: center;"><span class="n">12</span>也可以用命令行安装：<code>netpress install --site-name "桥下书房" --url https://qiaoxia.example.com --admin-user zhangsan</code></div>
+      </div>
+    </main>
+  </div>
+  <aside class="wf-notes">
+    <h2>P27 安装向导</h2>
+    <p class="ref">规范：35 · §P27</p>
+    <p class="muted">线框只是元素清单的示意：位置、形态（下拉 / 标签页 / 抽屉 / 折叠等）、文案、分组都由 UI 设计决定，不作约束。</p>
+    <p><span class="n">1</span>安装页没有后台外壳（没有后台菜单、没有用户菜单）：站点还没装，这些都还不存在。宿主只在未安装时放行 /setup，装完访问它会跳到后台。</p>
+    <p><span class="n">2</span>「缺 API」提示：现在安装只能走命令行 netpress install，向导的接口阶段 6 补，参数照命令行那套。</p>
+    <p><span class="n">3</span>四步：欢迎与检查、站点信息、管理员、完成；分别标出已完成、正在填、还没到的步。按顺序走，前一步没填完不能跳到后面。</p>
+    <p><span class="n">4</span>第 1 步的检查项：数据库连接（默认 SQLite 并显示数据目录，选 PostgreSQL 时要连接串并可「测试连接」）、目录可写（data、media、themes、plugins）、时区检测。结果随时可以回看。任一项不通过时这一步不能往下走，并写出怎么修（例如 data 目录不可写）。</p>
+    <p><span class="n">5</span>第 2 步「站点信息」的字段与站点设置 P22 一致：name（必填）、description、url（必填）、locale、timeZone；装完还能再改。</p>
+    <p><span class="n">6</span>校验汇总（G3）：进入下一步时前端先校验，后端 422 的 errors 也汇总在这里。</p>
+    <p><span class="n">7</span>字段级错误显示在对应控件处，控件保留用户输入的值。url 按当前访问地址预填，要带协议的绝对地址；它是站点的主域名，所有链接都指向它，随请求域名的开关在部署配置里、不在这页。</p>
+    <p><span class="n">8</span>locale 与 timeZone 从一组可选值里选；timeZone 带当前时间预览，默认是服务器检测出来的那个。所有时间按它显示。</p>
+    <p><span class="n">9</span>第 3 步「管理员」：登录名（允许中文、唯一）、邮箱（格式校验）、密码 + 确认（带强度提示）。这是第一个账号，直接是管理员角色。</p>
+    <p><span class="n">10</span>第 4 步「完成」：按步骤显示进度（建库 → 执行迁移 → 写设置 → 建管理员 → 构建站点），结束后给「进入后台」「查看前台」两个去处。中途失败时写出失败的步骤与原因，并说明哪些已经写进去了、能不能重试。</p>
+    <p><span class="n">11</span>上一步 / 下一步：第 1 步没有上一步，第 4 步的主操作是「开始安装」。已填的内容存在浏览器本地，刷新不丢。</p>
+    <p><span class="n">12</span>命令行的等价写法，给习惯脚本部署的人：netpress install --site-name … --url … --admin-user …。</p>
+  </aside>
+</div>
+</body>
+</html>

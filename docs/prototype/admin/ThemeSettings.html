@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NetPress 后台原型 · P17 主题设置</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="wf.css">
+<style>
+.proto-nav { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #222; color: #ddd; font-size: 12px; width: 1280px; box-sizing: border-box; }
+.proto-nav a { color: #fff; }
+.proto-nav .sp { flex: 1; }
+.proto-legend { width: 1280px; box-sizing: border-box; padding: 6px 16px; background: #fff8dc; color: #553; font-size: 12px; border-bottom: 1px solid #e0d6a0; }
+body{margin:0;background:#e9e9e9}</style>
+</head>
+<body>
+<div class="proto-nav"><a href="index.html">← 目录</a><span>P17 主题设置</span><span class="sp"></span><a href="Themes.html">上一页：P16 主题</a><a href="TemplateEditor.html">下一页：P18 模板覆盖</a></div>
+<div class="proto-legend">线框只是元素清单的示意：位置、形态、文案、分组都由 UI 设计决定，不作约束。字段、接口、校验、状态以 docs/plan/35-admin-pages-spec.html 为准。</div>
+<div class="wf" style="width: 1280px; height: 1200px; box-sizing: border-box; display: flex;">
+  <div class="wf-screen" style="position: relative;">
+    <header class="topbar">
+      <strong>NetPress · 我的站点</strong>
+      <a href="#" class="muted" style="font-size: 12px;">查看前台 ↗</a>
+      <div class="input" style="flex: 1; max-width: 360px; margin-left: 16px; color: #888;">搜索或输入命令… Ctrl+K</div>
+      <div style="flex: 1;"></div>
+      <button class="btn sm" type="button">新建 ▾</button>
+      <button class="btn sm" type="button" aria-label="通知">通知 <span class="badge">3</span></button>
+      <button class="btn sm" type="button">张三 ▾</button>
+    </header>
+    <div class="layout">
+      <nav class="sidebar" aria-label="后台菜单">
+        <div class="it"><a href="Main.html">仪表盘</a></div>
+        <div class="grp">内容</div>
+        <div class="it"><a href="ContentList.html">文章</a><span class="badge">2</span></div>
+        <div class="it"><span>页面</span></div>
+        <div class="it"><span>活动 <span class="tag">插件</span></span></div>
+        <div class="it"><a href="MediaLibrary.html">媒体库</a></div>
+        <div class="it"><a href="Comments.html">评论</a><span class="badge">5</span></div>
+        <div class="grp">外观</div>
+        <div class="it on"><span>主题</span></div>
+        <div class="sub"><a href="Themes.html">全部主题</a></div>
+        <div class="sub" style="font-weight: 600;">极光 · 设置</div>
+        <div class="sub"><a href="TemplateEditor.html">极光 · 模板覆盖</a></div>
+        <div class="it"><a href="Menus.html">菜单</a></div>
+        <div class="grp">插件</div>
+        <div class="it"><a href="Plugins.html">已安装</a><span class="badge">1</span></div>
+        <div class="grp">用户</div>
+        <div class="it"><a href="Users.html">用户</a></div>
+        <div class="it"><a href="Roles.html">角色</a></div>
+        <div class="grp">设置</div>
+        <div class="it"><a href="SiteSettings.html">站点</a></div>
+        <div class="grp">工具</div>
+        <div class="it"><a href="Jobs.html">任务队列</a></div>
+        <div class="it"><a href="Diagnostics.html">诊断</a></div>
+        <div class="it"><a href="AuditLog.html">审计日志</a></div>
+        <div style="flex: 1;"></div>
+        <div class="sub">导航的收起 / 展开</div>
+      </nav>
+      <main class="content" style="gap: 12px; padding-bottom: 68px;">
+        <div class="pagehead">
+          <div><div class="crumbs"><a href="Themes.html">外观 › 主题</a> › 极光 › 设置</div><h1><span class="n">1</span>aurora「极光」设置 <span class="muted" style="font-size: 13px; font-weight: 400;">1.4.0 · 当前主题</span></h1></div>
+          <div style="display: flex; gap: 8px;"><button class="btn" type="button">预览</button><button class="btn danger" type="button"><span class="n">2</span>重置为默认</button></div>
+        </div>
+
+        <div class="tabs">
+          <div class="t on"><span class="n">3</span>选项 <span class="badge">9</span></div>
+          <div class="t">风格变体</div>
+          <div class="t">全局样式</div>
+          <div class="t">区域</div>
+        </div>
+
+        <div class="banner danger">
+          <span><span class="n">4</span><strong>有 2 项没能保存（422）：</strong><br>· 强调色：不是合法的颜色值。<br>· 广告位 第 2 行 · 代码：你没有 html:unfiltered，<code>&lt;script&gt;</code> 会被清洗掉，请去掉它再保存。</span>
+          <button class="btn sm" type="button" aria-label="关闭">×</button>
+        </div>
+
+        <div class="panel">
+          <div class="ph"><span>视图 1 · 选项 <span class="muted" style="font-weight: 400;">GET / PUT /admin/themes/aurora/options</span></span><span class="muted" style="font-weight: 400;"><span class="n">5</span>按声明里的 group 分组 · 已自定义 4 项</span></div>
+          <div class="pb" style="gap: 14px;">
+
+            <div>
+              <div style="font-weight: 600; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-bottom: 8px;">分组「首页」</div>
+              <div class="row">
+                <div class="field grow"><label for="o-tagline">首页标语 <span class="tag">已自定义</span></label><input class="input" id="o-tagline" type="text" value="慢一点，把事情说清楚"><span class="help"><span class="n">6</span>text · 显示在首页大图上；默认值「欢迎来到我的站点」。</span></div>
+                <div class="field" style="width: 260px;"><label><span class="n">7</span>首页大图 <span class="tag">已自定义</span></label>
+                  <div style="display: flex; gap: 8px; align-items: flex-start;">
+                    <div class="ph-box" style="width: 96px; height: 60px;">截图</div>
+                    <div style="display: flex; flex-direction: column; gap: 5px;"><a class="btn sm" href="MediaPicker.html">更换</a><button class="btn sm" type="button">移除</button></div>
+                  </div>
+                  <span class="help">media · 存媒体 ID（当前 #184 hero-autumn.jpg）。</span>
+                </div>
+                <div class="field grow"><label for="o-pinned"><span class="n">8</span>置顶文章</label>
+                  <div style="display: flex; gap: 6px;"><input class="input grow" id="o-pinned" type="text" value="十月活动回顾（文章 #312）"><button class="btn" type="button">搜索…</button></div>
+                  <span class="help">content · 搜索内容后存内容 ID；留空表示不置顶。</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div style="font-weight: 600; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-bottom: 8px;">分组「布局」</div>
+              <div class="row">
+                <div class="field grow"><label for="o-liststyle">列表样式 <span class="tag">已自定义</span></label>
+                  <select class="select" id="o-liststyle"><option value="card" selected>卡片（card）</option><option value="list">紧凑列表（list）</option></select>
+                  <span class="help">select · 归档与首页的文章列表排版；默认 card。</span>
+                </div>
+                <div class="field grow"><label for="o-perpage">首页文章数</label><input class="input" id="o-perpage" type="number" value="10" min="1" max="50" step="1"><span class="help">number · 1–50，默认 10。</span></div>
+                <div class="field grow"><label>文章底部显示作者 <span class="tag">已自定义</span></label>
+                  <label style="display: flex; gap: 8px; align-items: center; min-height: 32px;">
+                    <input type="checkbox" checked><span>开</span><span class="muted">（默认关）</span>
+                  </label>
+                  <span class="help"><span class="n">9</span>boolean · 开关控件；在单篇正文下显示作者卡（头像 + 简介）。</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div style="font-weight: 600; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-bottom: 8px;">分组「颜色与页脚」</div>
+              <div class="row">
+                <div class="field" style="width: 230px;"><label for="o-accent" class="req">强调色</label>
+                  <div style="display: flex; gap: 6px;"><input type="color" id="o-accent" value="#444444" style="width: 36px; height: 32px; padding: 0; border: 1px solid #999;"><input class="input grow" type="text" value="#3a7bfff" aria-label="强调色十六进制值"></div>
+                  <span class="err"><span class="n">10</span>不是合法的颜色值（要 #RGB 或 #RRGGBB）。</span>
+                </div>
+                <div class="field grow"><label for="o-footmenu">页脚菜单</label>
+                  <select class="select" id="o-footmenu"><option>（不挂菜单）</option><option selected>页脚链接</option><option>主导航</option></select>
+                  <span class="help">menu · 下拉来自 GET /menus；<a href="Menus.html">去管理菜单</a>。</span>
+                </div>
+                <div class="field grow"><label for="o-footer">页脚附加内容</label>
+                  <textarea class="textarea" id="o-footer" style="font-family: ui-monospace, Consolas, monospace; min-height: 54px;">&lt;p&gt;备案号 浙ICP备12345678号&lt;/p&gt;</textarea>
+                  <span class="help"><span class="n">11</span>html · 等宽代码文本；保存时按 html:unfiltered 能力决定是否清洗。</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div style="font-weight: 600; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-bottom: 8px;"><span class="n">12</span>分组「广告」</div>
+              <div class="field">
+                <label>广告位 <span class="tag">已自定义</span></label>
+                <div style="border: 1px solid #ddd;">
+                  <div style="display: flex; gap: 8px; align-items: flex-start; padding: 8px; border-bottom: 1px solid #eee;">
+                    <span class="muted" style="width: 14px; padding-top: 8px;">1</span>
+                    <div class="field" style="width: 180px;"><label for="ad1-pos">位置</label><select class="select" id="ad1-pos"><option selected>侧栏顶部</option><option>正文之后</option><option>页脚之前</option></select></div>
+                    <div class="field grow"><label for="ad1-code">代码</label><textarea class="textarea" id="ad1-code" style="font-family: ui-monospace, Consolas, monospace; min-height: 44px;">&lt;a href="/sponsor"&gt;赞助本站&lt;/a&gt;</textarea></div>
+                    <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 18px;"><button class="btn sm" type="button" aria-label="上移第 1 行">↑</button><button class="btn sm" type="button" aria-label="下移第 1 行">↓</button><button class="btn sm danger" type="button" aria-label="删除第 1 行">×</button></div>
+                  </div>
+                  <div style="display: flex; gap: 8px; align-items: flex-start; padding: 8px;">
+                    <span class="muted" style="width: 14px; padding-top: 8px;">2</span>
+                    <div class="field" style="width: 180px;"><label for="ad2-pos">位置</label><select class="select" id="ad2-pos"><option>侧栏顶部</option><option selected>正文之后</option><option>页脚之前</option></select></div>
+                    <div class="field grow"><label for="ad2-code">代码</label><textarea class="textarea" id="ad2-code" style="font-family: ui-monospace, Consolas, monospace; min-height: 44px;">&lt;script src="https://ads.example.com/a.js"&gt;&lt;/script&gt;</textarea><span class="err">会被清洗掉：你没有 html:unfiltered。</span></div>
+                    <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 18px;"><button class="btn sm" type="button" aria-label="上移第 2 行">↑</button><button class="btn sm" type="button" aria-label="下移第 2 行">↓</button><button class="btn sm danger" type="button" aria-label="删除第 2 行">×</button></div>
+                  </div>
+                </div>
+                <div><button class="btn sm" type="button">添加一行</button></div>
+                <span class="help">list · 每行按声明里的 item 子声明生成控件（位置 select + 代码 html），可增删与上下排序。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="ph"><span>视图 2 · 风格变体 <span class="muted" style="font-weight: 400;">GET …/variations · PUT …/settings 的 variation</span></span></div>
+          <div class="pb">
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
+              <div class="panel" style="border-width: 1px;"><div class="pb" style="gap: 6px;"><div class="ph-box" style="height: 74px;">截图</div><strong><span class="n">13</span>不用变体</strong><label style="display: flex; gap: 6px; align-items: center;"><input type="radio" name="variation">用主题默认样式</label></div></div>
+              <div class="panel" style="border-width: 2px; border-color: #333;"><div class="pb" style="gap: 6px;"><div class="ph-box" style="height: 74px;">截图</div><strong>dark「暗色」 <span class="tag dark">当前</span></strong><label style="display: flex; gap: 6px; align-items: center;"><input type="radio" name="variation" checked>深色背景 + 高对比正文</label></div></div>
+              <div class="panel"><div class="pb" style="gap: 6px;"><div class="ph-box" style="height: 74px;">截图</div><strong>warm「暖色」</strong><label style="display: flex; gap: 6px; align-items: center;"><input type="radio" name="variation">米底 + 衬线标题</label></div></div>
+              <div class="panel"><div class="pb" style="gap: 6px;"><div class="ph-box" style="height: 74px;">截图</div><strong>plain「素」 <span class="tag"><span class="n">14</span>来自父主题</span></strong><label style="display: flex; gap: 6px; align-items: center;"><input type="radio" name="variation">无装饰，只排版</label></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="panel grow">
+            <div class="ph">视图 3 · 全局样式 <span class="muted" style="font-weight: 400;">PUT …/settings 的 styles</span></div>
+            <div class="pb">
+              <div class="muted"><span class="n">15</span>只给主题 theme.json 的 settings 声明过的令牌；留空 = 用主题 / 变体的值。Aurora 声明：调色板、字体族、字号、布局宽度。</div>
+              <div class="row">
+                <div class="field grow"><label for="s-c1">调色板 · 主色</label><div style="display: flex; gap: 6px;"><input type="color" id="s-c1" value="#222222" style="width: 32px; height: 32px; padding: 0; border: 1px solid #999;"><input class="input grow" type="text" value="#1b1b1b" aria-label="主色十六进制值"></div></div>
+                <div class="field grow"><label for="s-c2">调色板 · 背景</label><div style="display: flex; gap: 6px;"><input type="color" id="s-c2" value="#f7f7f7" style="width: 32px; height: 32px; padding: 0; border: 1px solid #999;"><input class="input grow" type="text" value="" placeholder="默认 #ffffff" aria-label="背景色十六进制值"></div></div>
+                <div class="field grow"><label for="s-c3">调色板 · 强调</label><div style="display: flex; gap: 6px;"><input type="color" id="s-c3" value="#555555" style="width: 32px; height: 32px; padding: 0; border: 1px solid #999;"><input class="input grow" type="text" value="" placeholder="跟随「强调色」选项" aria-label="强调色十六进制值"></div></div>
+              </div>
+              <div class="row">
+                <div class="field grow"><label for="s-fb">正文字体</label><select class="select" id="s-fb"><option selected>系统无衬线</option><option>思源宋体</option><option>等宽</option></select></div>
+                <div class="field grow"><label for="s-fh">标题字体</label><select class="select" id="s-fh"><option>系统无衬线</option><option selected>思源宋体</option></select></div>
+                <div class="field grow"><label for="s-fs">基准字号</label><input class="input" id="s-fs" type="text" value="17px"></div>
+                <div class="field grow"><label for="s-sp">间距基数</label><input class="input" id="s-sp" type="text" value="" placeholder="默认 8px"></div>
+              </div>
+              <div class="row">
+                <div class="field grow"><label for="s-w1">布局宽度 · 正文</label><input class="input" id="s-w1" type="text" value="720px"></div>
+                <div class="field grow"><label for="s-w2">布局宽度 · 宽版</label><input class="input" id="s-w2" type="text" value="1100px"></div>
+              </div>
+              <div class="field"><label for="s-css"><span class="n">16</span>自定义 CSS</label>
+                <textarea class="textarea" id="s-css" style="font-family: ui-monospace, Consolas, monospace; min-height: 70px;">.site-header { border-bottom: 1px solid var(--np-color-primary); }
+.post-card h2 { letter-spacing: .01em; }</textarea>
+                <span class="help">保存时按 html:unfiltered 清洗；输出为前台 &lt;style&gt;，带 CSP 随机数。</span>
+              </div>
+            </div>
+          </div>
+          <div class="panel" style="width: 330px;">
+            <div class="ph">视图 4 · 区域 <span class="muted" style="font-weight: 400;">GET / PUT / DELETE …/regions/{region}</span></div>
+            <div class="pb">
+              <div class="panel">
+                <div class="ph" style="background: #fff;">sidebar「侧栏」</div>
+                <div class="pb" style="gap: 6px;">
+                  <div class="muted"><span class="n">17</span>区块树摘要：标题「关于我」· 段落 ×2 · 图片 #184 · 列表（最近文章）</div>
+                  <div style="display: flex; gap: 6px;"><button class="btn sm" type="button">纯文本填入</button><button class="btn sm danger" type="button">清空</button></div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="ph" style="background: #fff;">footer-widgets「页脚区块」</div>
+                <div class="pb" style="gap: 6px;">
+                  <div class="ph-box" style="height: 54px;"><span class="n">18</span>空态：这个区域还没有内容</div>
+                  <div style="display: flex; gap: 6px;"><button class="btn sm" type="button">纯文本填入</button><button class="btn sm danger" type="button" disabled>清空</button></div>
+                </div>
+              </div>
+              <div class="muted">可视化区块编辑等阶段 7；现在只有「清空」和「纯文本填入」（后端按段落转区块）。</div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div style="position: absolute; left: 200px; right: 0; bottom: 0; background: #f6f6f6; border-top: 1px solid #ccc; padding: 10px 24px; display: flex; align-items: center; gap: 10px;">
+      <span class="muted"><span class="n">19</span>上次保存 17:01 · 有未保存的改动 · 版本 7</span>
+      <div style="flex: 1;"></div>
+      <button class="btn" type="button">取消</button>
+      <button class="btn primary" type="button">保存设置</button>
+    </div>
+  </div>
+  <aside class="wf-notes">
+    <h2>P17 主题设置</h2>
+    <p class="ref">规范：35 · §P17</p>
+    <p class="muted">线框只是元素清单的示意：位置、形态（下拉 / 标签页 / 抽屉 / 折叠等）、文案、分组都由 UI 设计决定，不作约束。</p>
+    <p><span class="n">1</span>页面标题写主题名、版本，以及它是不是当前主题。设置按主题分别保存：换主题再换回来，这里的值还在。需要 site:themes。</p>
+    <p><span class="n">2</span>「重置为默认」= DELETE …/settings，清空该主题的全部设置（选项、变体、全局样式、区域）；危险确认，要勾「我知道这不可恢复」。</p>
+    <p><span class="n">3</span>四组内容：选项、风格变体、全局样式、区域。选项那组带计数 = 选项声明的条数。</p>
+    <p><span class="n">4</span>校验汇总（G3）：422 的 errors 能对上字段的定位到控件，对不上的整句显示在汇总处。保存失败时这一次请求里没有任何一项被写入。</p>
+    <p><span class="n">5</span>选项由 GET /admin/themes/{id}/options 生成：declarations（name、type、label、group、description、default、options、item）、values、effective；按声明里的 group 分组。有效值 = values 叠加 default，被覆盖过的标「已自定义」。保存走 PUT …/options（values 对象）。</p>
+    <p><span class="n">6</span>text：单行文本，说明里带默认值。</p>
+    <p><span class="n">7</span>media：媒体选择器 P11（按声明的 mime 前缀过滤），存媒体 ID，显示缩略与更换 / 移除。</p>
+    <p><span class="n">8</span>content：搜索内容后存内容 ID，留空按声明的 default。线框里的「置顶文章」是为展示这个类型编的示例声明，Aurora 实际没有。</p>
+    <p><span class="n">9</span>boolean：开 / 关两态；number：带声明里的 min / max / step；select：取值来自声明的 options。线框里的「首页文章数」（number）是示例声明，Aurora 实际没有。</p>
+    <p><span class="n">10</span>字段级错误：422 的 errors 里这一项的消息显示在该控件处，控件保留用户输入的值不被覆盖。color 类型 = 颜色选择加十六进制输入。</p>
+    <p><span class="n">11</span>html：等宽代码文本，保存时按 html:unfiltered 能力决定是否清洗；menu：取值来自 GET /menus，旁边给去菜单页 P09 的链接。线框里的「页脚菜单」（menu）是示例声明，Aurora 实际没有。</p>
+    <p><span class="n">12</span>list：可增删、可排序的重复组，每行按声明里的 item 子声明生成控件（Aurora 的「广告位」= 位置 select + 代码 html）；行级错误定位到「第 n 行 · 字段」。</p>
+    <p><span class="n">13</span>风格变体来自 GET …/variations，一次只选一个，含「不用变体」（用主题默认样式）；当前选中的标出来。保存走 PUT …/settings 的 variation。</p>
+    <p><span class="n">14</span>父主题的变体也列出来并标出来源：子主题可以用父主题的变体。</p>
+    <p><span class="n">15</span>全局样式只给主题 theme.json 的 settings 声明过的令牌。Aurora 声明的是调色板（primary、surface 等，允许自定义颜色）、字体族（body）、字号（md、xl）、布局宽度（contentSize 720px、wideSize 1200px）；留空表示用主题 / 变体的值，空着的地方写继承来的默认值。保存走 PUT …/settings 的 styles，结构与主题的 styles/*.json 相同。线框里多画的几格只是把控件种类摆出来看。</p>
+    <p><span class="n">16</span>自定义 CSS：没有 html:unfiltered 时保存按白名单清洗，并在保存结果里写出删掉了什么；输出为前台的 style 元素，带 CSP 随机数。</p>
+    <p><span class="n">17</span>区域来自主题声明（Aurora：sidebar「侧栏」、footer-widgets「页脚区块」），显示里面区块树的摘要（种类 + 条数）。接口 GET / PUT / DELETE …/regions/{region}。</p>
+    <p><span class="n">18</span>没有内容的区域显示空状态，「清空」对它不可用。「纯文本填入」收一段多行文本，提交为 text，后端按段落转成区块。可视化区块编辑在阶段 7。</p>
+    <p><span class="n">19</span>保存是一个入口，按改过的部分分别发请求，顺序 PUT …/settings（变体 + 全局样式）→ PUT …/options → 各区域 PUT …/regions/{region}，逐项显示结果，失败的那项保留未保存改动。写请求带 version，412 表示版本已变（重新加载 / 覆盖 / 取消）。另有「上次保存」与版本号；有未保存改动时离开要确认。</p>
+  </aside>
+</div>
+</body>
+</html>

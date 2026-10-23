@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NetPress 后台原型 · P06 修订与并发冲突</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="wf.css">
+<style>
+.proto-nav { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #222; color: #ddd; font-size: 12px; width: 1280px; box-sizing: border-box; }
+.proto-nav a { color: #fff; }
+.proto-nav .sp { flex: 1; }
+.proto-legend { width: 1280px; box-sizing: border-box; padding: 6px 16px; background: #fff8dc; color: #553; font-size: 12px; border-bottom: 1px solid #e0d6a0; }
+body{margin:0;background:#e9e9e9}</style>
+</head>
+<body>
+<div class="proto-nav"><a href="index.html">← 目录</a><span>P06 修订与冲突</span><span class="sp"></span><a href="ContentEdit.html">上一页：P05 内容编辑</a><a href="Terms.html">下一页：P07 术语</a></div>
+<div class="proto-legend">线框只是元素清单的示意：位置、形态、文案、分组都由 UI 设计决定，不作约束。字段、接口、校验、状态以 docs/plan/35-admin-pages-spec.html 为准。</div>
+<div class="wf" style="width: 1280px; height: 900px; box-sizing: border-box; display: flex;">
+  <div class="wf-screen" style="position: relative;">
+    <header class="topbar" style="gap: 10px;">
+      <a href="ContentEdit.html" style="font-size: 12px;"><span class="n">1</span>← 年度聚会</a>
+      <strong>修订</strong>
+      <span class="muted" style="font-size: 12px;">活动 · 年度聚会 · 版本 7</span>
+      <div style="flex: 1;"></div>
+      <button class="btn sm" type="button">关闭</button>
+    </header>
+
+    <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; gap: 0;">
+      <div style="flex: 1; min-width: 0; padding: 16px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; overflow: hidden;">
+        <div class="row" style="gap: 12px; align-items: center;">
+          <div class="grow"><strong><span class="n">6</span>修订 · 张三 · 今天 16:48</strong><div class="muted" style="font-size: 11px;">较早的一条</div></div>
+          <div class="grow"><strong>自动保存 · 张三 · 今天 17:03</strong><div class="muted" style="font-size: 11px;">较新的一条</div></div>
+        </div>
+
+        <div class="panel"><div class="pb" style="gap: 0; padding: 0;">
+          <div style="display: grid; grid-template-columns: 76px 1fr 1fr; gap: 0; font-size: 12px;">
+            <div style="padding: 8px; background: #f3f3f3; border-bottom: 1px solid #ddd; font-weight: 600;"><span class="n">7</span>标题</div>
+            <div style="padding: 8px; border-bottom: 1px solid #ddd; border-left: 1px solid #eee;">年度聚会</div>
+            <div style="padding: 8px; border-bottom: 1px solid #ddd; border-left: 1px solid #eee;">年度聚会 <span class="muted">（无变化）</span></div>
+
+            <div style="padding: 8px; background: #f3f3f3; border-bottom: 1px solid #ddd; font-weight: 600;">摘要</div>
+            <div style="padding: 8px; border-bottom: 1px solid #ddd; border-left: 1px solid #eee;">12 月 5 日晚，市民中心三楼。<del>名额 800</del></div>
+            <div style="padding: 8px; border-bottom: 1px solid #ddd; border-left: 1px solid #eee;">12 月 5 日晚 18:00，市民中心三楼，<ins>名额有限</ins>。</div>
+
+            <div style="padding: 8px; background: #f3f3f3; border-bottom: 1px solid #ddd; font-weight: 600;"><span class="n">8</span>正文</div>
+            <div style="padding: 8px; border-bottom: 1px solid #ddd; border-left: 1px solid #eee;">
+              <div>今年的年度聚会定在 12 月 5 日晚上，场地在市民中心三楼。</div>
+              <div><del>当天安排稍后公布。</del></div>
+              <div class="muted">（图片区块：去年聚会的合影）</div>
+            </div>
+            <div style="padding: 8px; border-bottom: 1px solid #ddd; border-left: 1px solid #eee;">
+              <div>今年的年度聚会定在 12 月 5 日晚上，场地在市民中心三楼，<ins>欢迎带家属一起来</ins>。</div>
+              <div><ins>当天的安排（标题区块）</ins></div>
+              <div class="muted">（图片区块：去年聚会的合影）</div>
+            </div>
+
+            <div style="padding: 8px; background: #f3f3f3; border-bottom: 1px solid #ddd; font-weight: 600;"><span class="n">9</span>字段</div>
+            <div style="padding: 8px; border-bottom: 1px solid #ddd; border-left: 1px solid #eee;">
+              <div>开始时间：<del>2026-12-05 19:00</del></div>
+              <div>结束时间：2026-12-05 21:00</div>
+              <div>地点：市民中心三楼</div>
+              <div>名额：<del>800</del></div>
+            </div>
+            <div style="padding: 8px; border-bottom: 1px solid #ddd; border-left: 1px solid #eee;">
+              <div>开始时间：<ins>2026-12-05 18:00</ins></div>
+              <div>结束时间：2026-12-05 21:00 <span class="muted">（无变化）</span></div>
+              <div>地点：市民中心三楼<ins>多功能厅</ins></div>
+              <div>名额：<ins>500</ins></div>
+            </div>
+          </div>
+        </div></div>
+
+        <div class="row" style="gap: 8px; align-items: center;">
+          <span class="muted" style="font-size: 11px;">只给有差异的部分 / 全部展开（待定）</span>
+          <div style="flex: 1;"></div>
+          <button class="btn" type="button"><span class="n">5</span>把右边这版恢复为当前</button>
+        </div>
+
+        <div class="panel"><div class="ph" style="font-weight: 400; font-size: 11px;">状态 · 这条内容还没有修订</div><div class="pb" style="align-items: center;">
+          <div class="muted">还没有修订记录，保存一次就会有。</div>
+        </div></div>
+      </div>
+
+      <aside style="width: 300px; flex: none; border-left: 1px solid #ccc; background: #f6f6f6; display: flex; flex-direction: column; box-sizing: border-box;">
+        <div style="padding: 10px 12px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center;">
+          <strong><span class="n">2</span>修订列表</strong>
+          <label style="font-size: 11px;"><input type="checkbox" checked> 含自动保存</label>
+        </div>
+        <div style="padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden;">
+          <div style="border: 1px solid #999; border-radius: 4px; background: #fff; padding: 8px;">
+            <label style="font-size: 12px;"><input type="checkbox" checked> <span class="tag">自动保存</span> 张三</label>
+            <div class="muted" style="font-size: 11px;"><span class="n">3</span>今天 17:03 · 年度聚会</div>
+            <div class="rowact">恢复到此版本</div>
+          </div>
+          <div style="border: 1px solid #999; border-radius: 4px; background: #fff; padding: 8px;">
+            <label style="font-size: 12px;"><input type="checkbox" checked> <span class="tag">修订</span> 张三</label>
+            <div class="muted" style="font-size: 11px;">今天 16:48 · 年度聚会</div>
+            <div class="rowact">恢复到此版本</div>
+          </div>
+          <div style="border: 1px solid #ddd; border-radius: 4px; background: #fff; padding: 8px;">
+            <label style="font-size: 12px;"><input type="checkbox"> <span class="tag">修订</span> 李四</label>
+            <div class="muted" style="font-size: 11px;">昨天 10:12 · 年度聚会（草案）</div>
+            <div class="rowact">恢复到此版本</div>
+          </div>
+          <div style="border: 1px solid #ddd; border-radius: 4px; background: #fff; padding: 8px;">
+            <label style="font-size: 12px;"><input type="checkbox"> <span class="tag">修订</span> 李四</label>
+            <div class="muted" style="font-size: 11px;">10-20 09:30 · 年度聚会（草案）</div>
+            <div class="rowact">恢复到此版本</div>
+          </div>
+          <div style="border: 1px solid #ddd; border-radius: 4px; background: #fff; padding: 8px;">
+            <label style="font-size: 12px;"><input type="checkbox"> <span class="tag">修订</span> 张三</label>
+            <div class="muted" style="font-size: 11px;">10-18 14:05 · 年度聚会</div>
+            <div class="rowact">恢复到此版本</div>
+          </div>
+          <div class="muted" style="font-size: 11px;"><span class="n">4</span>已选 2 条 · 再选第三条会替换较早的那条</div>
+        </div>
+        <div style="flex: 1;"></div>
+        <div style="padding: 10px 12px; border-top: 1px solid #ddd; display: flex; gap: 8px;">
+          <button class="btn sm" type="button">对比所选</button>
+          <a class="btn sm" href="ContentEdit.html">回到编辑</a>
+        </div>
+      </aside>
+    </div>
+
+    <div class="modal-bg">
+      <div class="modal">
+        <div class="mh"><span class="n">10</span>版本已变化</div>
+        <div class="mb">
+          <p style="margin: 0;">这条内容在你打开后被<strong>李四</strong>于今天 17:02 修改过（当前版本 9，你手上是 7）。</p>
+          <p style="margin: 0;" class="muted">你的改动还在这个页面上，没有提交。</p>
+          <dl class="kv">
+            <dt>对方改了</dt><dd>标题、开始时间、名额</dd>
+            <dt>你改了</dt><dd>摘要、正文、地点</dd>
+          </dl>
+        </div>
+        <div class="mf" style="justify-content: space-between;">
+          <span class="muted" style="font-size: 11px;"><span class="n">11</span>412 Precondition Failed</span>
+          <span style="display: flex; gap: 8px;">
+            <button class="btn" type="button">取消</button>
+            <button class="btn" type="button">覆盖对方的改动</button>
+            <button class="btn primary" type="button">重新加载（丢弃我的改动）</button>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="wf-notes">
+    <h2>P06 修订与并发冲突</h2>
+    <p class="ref">规范：35 · §P06（并发规则见 §G3）</p>
+    <p class="muted">线框只是元素清单的示意：位置、形态（下拉 / 标签页 / 抽屉 / 折叠等）、文案、分组都由 UI 设计决定，不作约束。</p>
+    <p><span class="n">1</span>入口：P05「修订」里的「查看全部」；类型支持 Revisions 且已经有记录才有。离开后回编辑页，未保存的改动不丢。</p>
+    <p><span class="n">2</span>修订列表：GET /content/{type}/{id}/revisions?autosaves=true；「含自动保存」关掉就是 autosaves=false。</p>
+    <p><span class="n">3</span>每条记录：种类（修订 / 自动保存）、作者、时间（站点时区）、当时的标题。</p>
+    <p><span class="n">4</span>选两条做对比；已选两条时再选第三条会替换较早的那条。只选一条时拿它与「当前版本」比。</p>
+    <p><span class="n">5</span>「恢复到此版本」→ 普通确认 → POST /content/{type}/{id}/revisions/{revisionId}/restore，需 edit 能力；完成后回编辑页，标题 / 摘要 / 正文 / 字段回填，状态不变，version +1。</p>
+    <p><span class="n">6</span>对比的两份各自标出种类、作者、时间；一份是较早的，一份是较新的。</p>
+    <p><span class="n">7</span>标题、摘要逐行做文本 diff：删掉的与新增的分别标出（最终配色里用颜色区分），没有变化的标「（无变化）」。待定：默认只给有差异的部分还是全部展开。</p>
+    <p><span class="n">8</span>正文：区块树按段落转成文字再做文本 diff（前端算，后端不提供 diff）；图片等非文字区块只给一行说明，不参与 diff。</p>
+    <p><span class="n">9</span>字段：逐个字段比较，只列有差异的，前后值都给出。</p>
+    <p><span class="n">10</span>并发冲突：保存时带上读取到的 version，后端返回 412「版本已变化」时出现这个确认；改动人与时间来自重新 GET 一次，还可以「查看对方改动」（重新 GET 后前端算差异，算不出就只给人与时间）。不做静默覆盖。</p>
+    <p><span class="n">11</span>三个出口：重新加载（丢弃本地改动，重新取当前版本）、覆盖（把同一份内容再提交一次、不带 version）、取消（留在当前页面，可以先去对比修订）。内容、术语、用户、菜单、评论的保存共用这一套。</p>
+  </aside>
+</div>
+</body>
+</html>

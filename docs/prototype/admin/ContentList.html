@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NetPress 后台原型 · P04 内容列表（文章）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="wf.css">
+<style>
+.proto-nav { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #222; color: #ddd; font-size: 12px; width: 1280px; box-sizing: border-box; }
+.proto-nav a { color: #fff; }
+.proto-nav .sp { flex: 1; }
+.proto-legend { width: 1280px; box-sizing: border-box; padding: 6px 16px; background: #fff8dc; color: #553; font-size: 12px; border-bottom: 1px solid #e0d6a0; }
+body{margin:0;background:#e9e9e9}</style>
+</head>
+<body>
+<div class="proto-nav"><a href="index.html">← 目录</a><span>P04 内容列表</span><span class="sp"></span><a href="ShellOverlays.html">上一页：P03 命令面板 / 通知 / 菜单层</a><a href="ContentEdit.html">下一页：P05 内容编辑</a></div>
+<div class="proto-legend">线框只是元素清单的示意：位置、形态、文案、分组都由 UI 设计决定，不作约束。字段、接口、校验、状态以 docs/plan/35-admin-pages-spec.html 为准。</div>
+<div class="wf" style="width: 1280px; height: 1000px; box-sizing: border-box; display: flex;">
+  <div class="wf-screen" style="position: relative;">
+    <header class="topbar">
+      <strong>NetPress · 我的站点</strong>
+      <a href="#" class="muted" style="font-size: 12px;">查看前台 ↗</a>
+      <div class="input" style="flex: 1; max-width: 300px; margin-left: 16px; color: #888;">搜索或输入命令… Ctrl+K</div>
+      <div style="flex: 1;"></div>
+      <button class="btn sm" type="button">新建</button>
+      <button class="btn sm" type="button" aria-label="通知">通知 <span class="badge">3</span></button>
+      <button class="btn sm" type="button">张三</button>
+    </header>
+    <div class="layout">
+      <nav class="sidebar" aria-label="后台菜单">
+        <div class="it"><span>仪表盘</span></div>
+        <div class="grp">内容</div>
+        <div class="it on"><span>文章</span><span class="badge">2</span></div>
+        <div class="it"><span>页面</span></div>
+        <div class="it"><span>活动 <span class="tag">插件</span></span></div>
+        <div class="it"><span>分类</span></div>
+        <div class="it"><span>标签</span></div>
+        <div class="it"><span>媒体库</span></div>
+        <div class="it"><span>评论</span><span class="badge">5</span></div>
+        <div class="grp">外观</div>
+        <div class="it"><span>主题</span></div>
+        <div class="it"><span>菜单</span></div>
+        <div class="grp">插件</div>
+        <div class="it"><span>已安装</span><span class="badge">1</span></div>
+        <div class="grp">用户</div>
+        <div class="it"><span>用户</span></div>
+        <div class="grp">设置</div>
+        <div class="it"><span>站点</span></div>
+        <div class="grp">工具</div>
+        <div class="it"><span>任务队列</span></div>
+        <div class="it"><span>诊断</span></div>
+      </nav>
+      <main class="content" style="gap: 12px; overflow: hidden;">
+        <div class="pagehead">
+          <div>
+            <div class="crumbs">内容 / 文章</div>
+            <h1><span class="n">1</span>文章</h1>
+          </div>
+          <a class="btn primary" href="ContentEdit.html">新建文章</a>
+        </div>
+
+        <div class="tabs">
+          <a class="t on" href="#"><span class="n">2</span>全部 <span class="muted">128</span></a>
+          <a class="t" href="#">草稿 <span class="muted">7</span></a>
+          <a class="t" href="#">待审 <span class="muted">2</span></a>
+          <a class="t" href="#">定时 <span class="muted">1</span></a>
+          <a class="t" href="#">已发布 <span class="muted">116</span></a>
+          <a class="t" href="#">私有 <span class="muted">2</span></a>
+          <a class="t" href="#">回收站 <span class="muted">4</span></a>
+        </div>
+
+        <div class="toolbar">
+          <input class="input" type="search" style="width: 200px;" value="活动" aria-label="搜索文章">
+          <button class="btn sm" type="button"><span class="n">4</span>筛选</button>
+          <select class="select" aria-label="排序" style="min-height: 26px; font-size: 12px;">
+            <option>发布时间 ↓</option>
+            <option>发布时间 ↑</option>
+            <option>更新时间 ↓</option>
+            <option>标题 ↑</option>
+          </select>
+          <button class="chip on" type="button"><span class="n">7</span>表格</button><button class="chip" type="button">网格</button>
+          <button class="btn sm" type="button">列设置</button>
+          <div style="flex: 1;"></div>
+          <span class="n">8</span>
+          <select class="select" aria-label="批量操作" style="min-height: 26px; font-size: 12px;">
+            <option>批量操作…</option>
+            <option>移到回收站</option>
+            <option>恢复</option>
+            <option>发布</option>
+            <option>改作者</option>
+          </select>
+        </div>
+
+        <div class="toolbar" style="gap: 6px;">
+          <span class="muted" style="font-size: 11px;"><span class="n">6</span>已选筛选：</span>
+          <span class="chip">作者：张三 ×</span>
+          <span class="chip">分类：公告 ×</span>
+          <span class="chip">开始时间 ≥ 2026-10-01 ×</span>
+          <a href="#" style="font-size: 12px;">清除全部</a>
+        </div>
+
+        <div class="panel"><div class="pb" style="gap: 10px;">
+          <div class="row" style="gap: 10px;">
+            <div class="field grow"><label for="f-author">作者</label><input class="input" id="f-author" type="text" value="张三 (zhangsan)" aria-label="作者"></div>
+            <div class="field grow"><label for="f-cat">分类（层级分类法，可多选）</label><select class="select" id="f-cat"><option>公告</option><option>— 发布说明</option><option>教程</option></select></div>
+            <div class="field grow"><label for="f-tag">标签</label><select class="select" id="f-tag"><option>全部</option><option>活动</option><option>插件</option></select></div>
+          </div>
+          <div class="row" style="gap: 10px; align-items: flex-end;">
+            <div class="field grow"><label for="f-field"><span class="n">5</span>可索引字段</label>
+              <select class="select" id="f-field"><option>开始时间</option><option>地点</option><option>名额</option></select>
+            </div>
+            <div class="field" style="width: 130px;"><label for="f-op">运算</label>
+              <select class="select" id="f-op"><option>gte</option><option>eq</option><option>ne</option><option>gt</option><option>lt</option><option>lte</option><option>contains</option><option>startswith</option></select>
+            </div>
+            <div class="field grow"><label for="f-val">值</label><input class="input" id="f-val" type="text" value="2026-10-01"></div>
+            <button class="btn" type="button">加入筛选</button>
+          </div>
+        </div></div>
+
+        <div class="banner">
+          <span><span class="n">3</span>已选 3 条 · 正在移到回收站：已处理 3 / 10</span>
+          <span><button class="btn sm" type="button">停止</button> <button class="btn sm" type="button">取消选择</button></span>
+        </div>
+
+        <table class="tbl">
+          <tr>
+            <th style="width: 26px;"><input type="checkbox" aria-label="全选本页"><span class="n">9</span></th>
+            <th><span class="n">10</span>标题</th>
+            <th style="width: 90px;">分类</th>
+            <th style="width: 80px;">标签</th>
+            <th style="width: 80px;"><span class="n">11</span>作者</th>
+            <th style="width: 120px;"><span class="n">12</span>发布时间 ↓</th>
+          </tr>
+          <tr class="sel">
+            <td><input type="checkbox" checked aria-label="选择 十月活动回顾"></td>
+            <td>
+              <a href="ContentEdit.html">十月活动回顾</a> <span class="tag">草稿</span>
+              <div class="muted" style="font-size: 11px;">/shiyue-huodong-huigu</div>
+              <div class="rowact">编辑 · 查看 · 移到回收站</div>
+            </td>
+            <td>公告</td><td>活动</td><td>张三</td>
+            <td>—<div class="muted" style="font-size: 11px;">上次修改 17:01</div></td>
+          </tr>
+          <tr class="sel">
+            <td><input type="checkbox" checked aria-label="选择 无标题"></td>
+            <td>
+              <a href="ContentEdit.html">(无标题)</a> <span class="tag">草稿</span>
+              <div class="muted" style="font-size: 11px;">/wu-biaoti-2026-10-23</div>
+              <div class="rowact">编辑 · 移到回收站</div>
+            </td>
+            <td>—</td><td>—</td><td>张三</td>
+            <td>—<div class="muted" style="font-size: 11px;">上次修改 16:48</div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" aria-label="选择 NetPress 1.0 发布说明"></td>
+            <td>
+              <a href="ContentEdit.html">NetPress 1.0 发布说明</a>
+              <div class="muted" style="font-size: 11px;">/netpress-1-0-release-notes</div>
+              <div class="rowact">编辑 · 查看 · 移到回收站</div>
+            </td>
+            <td>公告，发布说明</td><td>插件</td><td>李四</td>
+            <td>2026-10-20 14:30<div class="muted" style="font-size: 11px;">上次修改 10-21</div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" aria-label="选择 插件开发入门"></td>
+            <td>
+              <a href="ContentEdit.html">插件开发入门</a> <span class="tag">待审</span>
+              <div class="muted" style="font-size: 11px;">/plugin-dev-getting-started</div>
+              <div class="rowact">编辑 · 移到回收站</div>
+            </td>
+            <td>教程</td><td>插件</td><td>王五</td>
+            <td>—<div class="muted" style="font-size: 11px;">上次修改 10-22</div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" aria-label="选择 年度聚会报名开始"></td>
+            <td>
+              <a href="ContentEdit.html">年度聚会报名开始</a> <span class="tag">定时</span>
+              <div class="muted" style="font-size: 11px;">/nian-du-ju-hui-bao-ming</div>
+              <div class="rowact">编辑 · 查看 · 移到回收站</div>
+            </td>
+            <td>公告</td><td>活动</td><td>张三</td>
+            <td>2026-10-30 09:00<div class="muted" style="font-size: 11px;">上次修改 今天 15:20</div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" aria-label="选择 旧版文档归档"></td>
+            <td>
+              旧版文档归档 <span class="tag warn">回收站</span>
+              <div class="muted" style="font-size: 11px;">/old-docs-archive</div>
+              <div class="rowact"><span class="n">13</span>恢复 · 彻底删除</div>
+            </td>
+            <td>教程</td><td>—</td><td>李四</td>
+            <td>—<div class="muted" style="font-size: 11px;">上次修改 09-30</div></td>
+          </tr>
+        </table>
+
+        <div class="banner danger">
+          <span><span class="n">15</span>这一页没加载出来：站点正在启动（503）。</span>
+          <button class="btn sm" type="button">重试</button>
+        </div>
+
+        <div class="pager">
+          <span><span class="n">14</span>第 1 页 / 共 7 页 · 共 128 条</span>
+          <span>
+            每页
+            <select class="select" aria-label="每页条数" style="min-height: 26px; font-size: 12px;"><option>20</option><option>50</option><option>100</option></select>
+            <button class="btn sm" type="button" disabled>上一页</button>
+            <button class="btn sm" type="button">下一页</button>
+          </span>
+        </div>
+
+        <div class="row" style="gap: 12px;">
+          <div class="panel grow"><div class="ph" style="font-weight: 400; font-size: 11px;">状态 · 一条都没有</div><div class="pb" style="align-items: center;">
+            <div class="ph-box" style="width: 80px; height: 40px;">插画</div>
+            <div class="muted">还没有文章。</div>
+            <button class="btn" type="button">写第一篇</button>
+          </div></div>
+          <div class="panel grow"><div class="ph" style="font-weight: 400; font-size: 11px;">状态 · 筛选后为空</div><div class="pb" style="align-items: center;">
+            <div class="muted">没有匹配「活动」的文章。</div>
+            <button class="btn" type="button">清除筛选</button>
+          </div></div>
+        </div>
+      </main>
+    </div>
+    <div class="toast">已移到回收站 10 条 · 失败 0 条</div>
+  </div>
+  <aside class="wf-notes">
+    <h2>P04 内容列表</h2>
+    <p class="ref">规范：35 · §P04、§G2</p>
+    <p class="muted">线框只是元素清单的示意：位置、形态（下拉 / 标签页 / 抽屉 / 折叠等）、文案、分组都由 UI 设计决定，不作约束。</p>
+    <p><span class="n">1</span>这一页每个内容类型各一份（/admin/content/{type}），进入需要 content:{type}:edit 或 edit_others。页面标签、有哪些列、有哪些筛选都来自内容类型声明（类型注册表 API 缺，阶段 6 补）。「新建文章」需要 content:post:create，没有这个能力时它不出现。</p>
+    <p><span class="n">2</span>状态筛选 → status=（可多值，逗号分隔）：全部、草稿 draft、待审 pending、定时 scheduled、已发布 published、私有 private、回收站 trashed；私有需要 read_private。各状态的条数没有计数端点，先取各自请求响应头里的 X-Total-Count。</p>
+    <p><span class="n">3</span>批量进度信息：选中条数不为 0 时出现。后端没有批量端点，前端逐条 PUT，过程中给「已处理 3 / 10」，结束给成功 / 失败条数，失败的项保留选中。</p>
+    <p><span class="n">4</span>「筛选」按资源定义展开下面这组条件：作者（用户选择 → author={userId}）、每个挂接的分类法（term.{taxonomy}={termId}）、分层类型才有的父级（parent={id}）。</p>
+    <p><span class="n">5</span>可索引字段条件：字段名 + 运算（eq / ne / gt / gte / lt / lte / contains / startswith）+ 值 → field.{name}=op:value。可选的字段是类型声明里标了 indexed 的那些。</p>
+    <p><span class="n">6</span>已生效的条件逐条列出、可逐个移除；「清除全部」同时清掉筛选与搜索。搜索输入回车或停止 300 ms → search=。</p>
+    <p><span class="n">7</span>排序 → order=：发布时间↓（默认）、发布时间↑、更新时间↓、标题↑。视图在表格与网格之间切换（媒体库默认网格）；列设置控制各列显隐，包含默认隐藏的可索引字段列。这两项选择记在浏览器本地；「保存的视图」后端缺，也先存本地。</p>
+    <p><span class="n">8</span>批量操作：移到回收站、恢复、发布（需 publish）、改作者，都是逐条 PUT；结束后汇报成功 / 失败条数。</p>
+    <p><span class="n">9</span>表头的复选 = 全选本页。</p>
+    <p><span class="n">10</span>标题进 P05 编辑；title 为空时显示「(无标题)」；一并显示 slug；状态不是已发布时带状态标签。每行可做的操作：编辑、查看（用响应里的 url；草稿没有可看的地址，所以草稿行没有它）、移到回收站 / 恢复、彻底删除——按对象级能力显隐。移到回收站 = PUT /content/post/{id}，status=trashed，带 version。</p>
+    <p><span class="n">11</span>作者列是显示名，选它就按该作者筛选；每个挂接的分类法各一列，内容是术语名（逗号分隔），选它按该术语筛选。没有 edit_others 的用户后端只返回自己的内容，界面不另作提示。</p>
+    <p><span class="n">12</span>日期列：已发布与定时给 publishedAt，其他状态给 updatedAt 并标明「上次修改」。都按站点时区显示，可以看到完整时间。这一列可用来排序。</p>
+    <p><span class="n">13</span>状态为回收站时，每行的操作只有「恢复」（PUT 回原状态，默认回草稿）与「彻底删除」（DELETE /content/post/{id}，危险确认）；这个状态下另有「清空回收站」（逐条 DELETE + 危险确认）。</p>
+    <p><span class="n">14</span>分页：参数 page / pageSize，每页 20 / 50 / 100（pageSize 上限 200）；总条数与总页数来自响应头 X-Total-Count / X-Total-Pages。</p>
+    <p><span class="n">15</span>加载与失败：首屏用骨架，翻页 / 筛选用细进度条，失败给行内错误 + 重试（这里画的 503 是站点正在启动，自动重试）。另有两种空态：一条数据都没有（插画位 + 一句话 + 主操作，主操作按能力显隐）与筛选后为空（一句话 + 当前筛选条件 + 清除筛选），在实际页面里各自代替列表内容。</p>
+  </aside>
+</div>
+</body>
+</html>

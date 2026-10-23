@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NetPress 后台原型 · P16 主题</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="wf.css">
+<style>
+.proto-nav { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #222; color: #ddd; font-size: 12px; width: 1280px; box-sizing: border-box; }
+.proto-nav a { color: #fff; }
+.proto-nav .sp { flex: 1; }
+.proto-legend { width: 1280px; box-sizing: border-box; padding: 6px 16px; background: #fff8dc; color: #553; font-size: 12px; border-bottom: 1px solid #e0d6a0; }
+body{margin:0;background:#e9e9e9}</style>
+</head>
+<body>
+<div class="proto-nav"><a href="index.html">← 目录</a><span>P16 主题</span><span class="sp"></span><a href="Account.html">上一页：P15 我的账户</a><a href="ThemeSettings.html">下一页：P17 主题设置</a></div>
+<div class="proto-legend">线框只是元素清单的示意：位置、形态、文案、分组都由 UI 设计决定，不作约束。字段、接口、校验、状态以 docs/plan/35-admin-pages-spec.html 为准。</div>
+<div class="wf" style="width: 1280px; height: 900px; box-sizing: border-box; display: flex;">
+  <div class="wf-screen" style="position: relative;">
+    <header class="topbar">
+      <strong>NetPress · 我的站点</strong>
+      <a href="#" class="muted" style="font-size: 12px;">查看前台 ↗</a>
+      <div class="input" style="flex: 1; max-width: 360px; margin-left: 16px; color: #888;">搜索或输入命令… Ctrl+K</div>
+      <div style="flex: 1;"></div>
+      <button class="btn sm" type="button">新建 ▾</button>
+      <button class="btn sm" type="button" aria-label="通知">通知 <span class="badge">3</span></button>
+      <button class="btn sm" type="button">张三 ▾</button>
+    </header>
+    <div class="layout">
+      <nav class="sidebar" aria-label="后台菜单">
+        <div class="it"><a href="Main.html">仪表盘</a></div>
+        <div class="grp">内容</div>
+        <div class="it"><a href="ContentList.html">文章</a><span class="badge">2</span></div>
+        <div class="it"><span>页面</span></div>
+        <div class="it"><span>活动 <span class="tag">插件</span></span></div>
+        <div class="it"><a href="MediaLibrary.html">媒体库</a></div>
+        <div class="it"><a href="Comments.html">评论</a><span class="badge">5</span></div>
+        <div class="grp">外观</div>
+        <div class="it on"><span>主题</span></div>
+        <div class="it"><a href="Menus.html">菜单</a></div>
+        <div class="grp">插件</div>
+        <div class="it"><a href="Plugins.html">已安装</a><span class="badge">1</span></div>
+        <div class="it"><a href="PluginInstall.html">添加插件</a></div>
+        <div class="grp">用户</div>
+        <div class="it"><a href="Users.html">用户</a></div>
+        <div class="it"><a href="Roles.html">角色</a></div>
+        <div class="grp">设置</div>
+        <div class="it"><a href="SiteSettings.html">站点</a></div>
+        <div class="it"><a href="DeclarativeSettings.html">SEO <span class="tag">模块</span></a></div>
+        <div class="grp">工具</div>
+        <div class="it"><a href="Jobs.html">任务队列</a></div>
+        <div class="it"><a href="Diagnostics.html">诊断</a></div>
+        <div class="it"><a href="AuditLog.html">审计日志</a></div>
+        <div style="flex: 1;"></div>
+        <div class="sub">导航的收起 / 展开</div>
+      </nav>
+      <main class="content">
+        <div class="banner"><span><span class="n">1</span>正在预览 starter「起步」· 剩余 58 分钟 · 只有你能看到</span><span><button class="btn sm primary" type="button">启用此主题</button> <button class="btn sm" type="button">结束预览</button></span></div>
+        <div class="pagehead">
+          <div><div class="crumbs">外观 › 主题</div><h1><span class="n">2</span>主题</h1></div>
+          <span class="muted">共 3 个主题 · 需要 site:themes</span>
+        </div>
+
+        <div class="panel">
+          <div class="ph"><span><span class="n">3</span>当前主题</span><span class="muted" style="font-weight: 400;">描述版本 42 · 构建 283 ms</span></div>
+          <div class="pb">
+            <div style="display: flex; gap: 14px;">
+              <div class="ph-box" style="width: 260px; height: 150px; flex: none;">截图<br>themes/aurora/screenshot.png</div>
+              <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;">
+                  <strong style="font-size: 16px;">aurora「极光」</strong><span class="muted">1.4.0</span>
+                  <span class="tag dark">当前主题</span><span class="tag"><span class="n">4</span>带程序集</span><span class="tag">变体 dark</span>
+                </div>
+                <div>内容优先的博客主题：首页大图 + 卡片列表，内置暗色与暖色两种变体，附带无障碍检查过的排版。</div>
+                <dl class="kv"><dt>作者</dt><dd>NetPress</dd><dt>父主题</dt><dd class="muted">无</dd><dt>选项</dt><dd>9 项声明 · 已自定义 4 项</dd><dt>区域</dt><dd>sidebar「侧栏」、footer-widgets「页脚区块」</dd></dl>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px;">
+                  <a class="btn" href="ThemeSettings.html"><span class="n">5</span>设置</a>
+                  <a class="btn" href="TemplateEditor.html">模板覆盖 <span class="badge">3</span></a>
+                  <button class="btn" type="button">预览</button>
+                  <button class="btn" type="button" disabled>启用</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-weight: 600; margin-bottom: 8px;"><span class="n">6</span>其他主题</div>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+            <div class="panel">
+              <div class="pb" style="gap: 8px;">
+                <div class="ph-box" style="width: 100%; height: 120px;">截图</div>
+                <div style="display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;"><strong>starter「起步」</strong><span class="muted">1.0.0</span> <span class="tag">正在预览</span></div>
+                <div class="muted">最小可用主题：只有首页、单篇、归档三个模板，适合从零改。</div>
+                <dl class="kv" style="grid-template-columns: 56px 1fr;"><dt>父主题</dt><dd class="muted">无</dd><dt>程序集</dt><dd class="muted">无（纯 Liquid）</dd></dl>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button class="btn sm primary" type="button"><span class="n">7</span>启用</button>
+                  <button class="btn sm" type="button">结束预览</button>
+                  <a class="btn sm" href="ThemeSettings.html">设置</a>
+                  <a class="btn sm" href="TemplateEditor.html">模板</a>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="pb" style="gap: 8px;">
+                <div class="ph-box" style="width: 100%; height: 120px;">截图<br>（缺占位图）</div>
+                <div style="display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;"><strong>aurora-child「极光·改」</strong><span class="muted">0.3.0</span> <span class="tag"><span class="n">8</span>子主题</span></div>
+                <div class="muted">在极光上改了首页排版与配色，只覆盖两个模板。</div>
+                <dl class="kv" style="grid-template-columns: 56px 1fr;"><dt>父主题</dt><dd>aurora 1.4.0</dd><dt>程序集</dt><dd>继承父主题</dd></dl>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button class="btn sm" type="button">预览</button>
+                  <button class="btn sm primary" type="button">启用</button>
+                  <a class="btn sm" href="ThemeSettings.html">设置</a>
+                  <a class="btn sm" href="TemplateEditor.html">模板</a>
+                </div>
+              </div>
+            </div>
+            <div class="panel" style="border-style: dashed;">
+              <div class="pb" style="gap: 8px; align-items: flex-start;">
+                <div class="ph-box" style="width: 100%; height: 120px;">没有更多主题</div>
+                <strong><span class="n">9</span>主题不能从后台安装</strong>
+                <div class="muted">把主题文件夹放到站点的 <code>themes/</code> 目录（或作为插件带程序集发布），刷新本页就会出现。</div>
+                <button class="btn sm" type="button">重新扫描目录</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="modal-bg">
+      <div class="modal">
+        <div class="mh"><span class="n">10</span>启用主题 starter「起步」？</div>
+        <div class="mb">
+          <div>当前主题 aurora「极光」会被换下。</div>
+          <div class="banner"><span><span class="n">11</span>当前主题带程序集，切换会<strong>重建站点运行时</strong>：前台会有几百毫秒的空档，交互式组件会重连。</span></div>
+          <dl class="kv">
+            <dt>菜单位置</dt><dd>primary「主导航」会自动沿用；starter 没有 footer「页脚链接」这个位置，挂在上面的「页脚菜单」会暂时不显示。</dd>
+            <dt>主题设置</dt><dd>按主题分别保存：极光的 9 项选项与 dark 变体留着，切回来还在。</dd>
+            <dt>模板覆盖</dt><dd>按主题分别保存，极光的 3 个覆盖不受影响。</dd>
+          </dl>
+        </div>
+        <div class="mf"><button class="btn" type="button">取消</button><button class="btn primary" type="button"><span class="n">12</span>启用并重建</button></div>
+      </div>
+    </div>
+  </div>
+  <aside class="wf-notes">
+    <h2>P16 主题</h2>
+    <p class="ref">规范：35 · §P16</p>
+    <p class="muted">线框只是元素清单的示意：位置、形态（下拉 / 标签页 / 抽屉 / 折叠等）、文案、分组都由 UI 设计决定，不作约束。</p>
+    <p><span class="n">1</span>预览状态的提示：POST /admin/themes/{id}/preview 下发只对本人生效的预览 cookie（1 小时），提示里有主题名、剩余时间（来自 cookie 的过期时间）和「启用此主题」「结束预览」两个操作。「结束预览」= DELETE /admin/themes/preview。没有在预览时这条提示不存在。</p>
+    <p><span class="n">2</span>主题清单来自 GET /admin/themes：id、name、version、description、parent、active、assembly。需要 site:themes，没有时显示 403 页。</p>
+    <p><span class="n">3</span>当前主题是 active=true 的那个，信息完整显示；描述版本与构建耗时来自 GET /admin/diagnostics。</p>
+    <p><span class="n">4</span>标记有：当前主题、带程序集（assembly 非空，启停要重建站点运行时）、子主题、正在预览、当前变体。</p>
+    <p><span class="n">5</span>「设置」进 P17 主题设置，「模板覆盖」进 P18 并带已覆盖的模板数；当前主题的「启用」不可用。</p>
+    <p><span class="n">6</span>其他主题每个有截图、名称、版本、描述、父主题、是否带程序集，以及预览 / 启用 / 设置 / 模板四个操作。主题截图的 URL 后端还没有（在缺口清单里），线框用占位块。</p>
+    <p><span class="n">7</span>「预览」打开前台并让预览状态生效；「启用」= POST /admin/themes/{id}/activate，先确认。</p>
+    <p><span class="n">8</span>子主题写出父主题与版本（示例 aurora 1.4.0）；父主题缺失时它不能启用，并写出缺少哪个父主题。</p>
+    <p><span class="n">9</span>主题靠文件部署，后台不能安装：说明主题文件夹要放到站点的 themes/ 目录（或由插件带程序集发布），并给「重新扫描目录」。一个主题都没有时整页是空状态。</p>
+    <p><span class="n">10</span>启用确认（G4）：写出要换下哪个主题。</p>
+    <p><span class="n">11</span>当前或目标主题带程序集时多一条说明：切换会重建站点运行时，前台有几百毫秒空档、交互式组件会重连。并逐条写清去向——菜单位置自动沿用，目标主题没有的位置上的菜单暂时不输出；主题设置与模板覆盖按主题分别保存，切回来还在。</p>
+    <p><span class="n">12</span>确认后是长操作（G4）：进行中显示「正在重建站点运行时」，成功写出新的描述版本，失败写出失败的步骤 / 插件 / 原因并说明站点未改动。</p>
+  </aside>
+</div>
+</body>
+</html>

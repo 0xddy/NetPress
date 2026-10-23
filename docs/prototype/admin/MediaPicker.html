@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NetPress 后台原型 · P11 媒体选择器</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="wf.css">
+<style>
+.proto-nav { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #222; color: #ddd; font-size: 12px; width: 1280px; box-sizing: border-box; }
+.proto-nav a { color: #fff; }
+.proto-nav .sp { flex: 1; }
+.proto-legend { width: 1280px; box-sizing: border-box; padding: 6px 16px; background: #fff8dc; color: #553; font-size: 12px; border-bottom: 1px solid #e0d6a0; }
+body{margin:0;background:#e9e9e9}</style>
+</head>
+<body>
+<div class="proto-nav"><a href="index.html">← 目录</a><span>P11 媒体选择器</span><span class="sp"></span><a href="MediaLibrary.html">上一页：P10 媒体库</a><a href="Users.html">下一页：P12 用户列表</a></div>
+<div class="proto-legend">线框只是元素清单的示意：位置、形态、文案、分组都由 UI 设计决定，不作约束。字段、接口、校验、状态以 docs/plan/35-admin-pages-spec.html 为准。</div>
+<div class="wf" style="width: 1280px; height: 900px; box-sizing: border-box; display: flex;">
+  <div class="wf-screen" style="position: relative;">
+    <header class="topbar">
+      <strong>NetPress · 我的站点</strong>
+      <a href="#" class="muted" style="font-size: 12px;">查看前台 ↗</a>
+      <div class="input" style="flex: 1; max-width: 360px; margin-left: 16px; color: #888;">搜索或输入命令… Ctrl+K</div>
+      <div style="flex: 1;"></div>
+      <button class="btn sm" type="button">新建 ▾</button>
+      <button class="btn sm" type="button" aria-label="通知">通知 <span class="badge">3</span></button>
+      <button class="btn sm" type="button">张三 ▾</button>
+    </header>
+    <div class="layout">
+      <nav class="sidebar" aria-label="后台菜单">
+        <div class="it"><span><a href="Main.html">仪表盘</a></span></div>
+        <div class="grp">内容</div>
+        <div class="it on"><span>文章</span><span class="badge">2</span></div>
+        <div class="it"><span>页面</span></div>
+        <div class="it"><span>活动 <span class="tag">插件</span></span></div>
+        <div class="it"><span><a href="Terms.html">分类</a></span></div>
+        <div class="it"><span>标签</span></div>
+        <div class="it"><span><a href="MediaLibrary.html">媒体库</a></span></div>
+        <div class="it"><span><a href="Comments.html">评论</a></span><span class="badge">5</span></div>
+        <div class="grp">外观</div>
+        <div class="it"><span>主题</span></div>
+        <div class="it"><span><a href="Menus.html">菜单</a></span></div>
+        <div class="grp">插件</div>
+        <div class="it"><span>已安装</span><span class="badge">1</span></div>
+        <div class="it"><span>添加插件</span></div>
+        <div class="grp">用户</div>
+        <div class="it"><span><a href="Users.html">用户</a></span></div>
+        <div class="it"><span>角色</span></div>
+        <div class="grp">设置</div>
+        <div class="it"><span>站点</span></div>
+        <div class="it"><span>SEO <span class="tag">模块</span></span></div>
+        <div class="grp">工具</div>
+        <div class="it"><span>任务队列</span></div>
+        <div class="it"><span>诊断</span></div>
+        <div class="it"><span>审计日志</span></div>
+        <div style="flex: 1;"></div>
+        <div class="sub">导航的收起 / 展开</div>
+      </nav>
+      <main class="content">
+        <div class="pagehead">
+          <div>
+            <div class="crumbs">内容 / 文章</div>
+            <h1>编辑文章</h1>
+          </div>
+          <div class="toolbar">
+            <button class="btn" type="button">保存草稿</button>
+            <button class="btn primary" type="button">更新</button>
+          </div>
+        </div>
+        <div class="row" style="flex: 1; min-height: 0;">
+          <div class="grow" style="display: flex; flex-direction: column; gap: 12px;">
+            <label class="sr-only" for="bg-title">标题</label>
+            <input class="input" id="bg-title" type="text" value="阶段 5 收尾：插件熔断" style="min-height: 44px; font-size: 18px;">
+            <div class="ph-box" style="flex: 1; min-height: 240px;">正文 · 区块编辑器</div>
+          </div>
+          <div style="width: 240px; display: flex; flex-direction: column; gap: 12px;">
+            <div class="panel">
+              <div class="ph"><span>状态与发布</span></div>
+              <div class="pb"><span class="muted">草稿 · 立即发布</span></div>
+            </div>
+            <div class="panel">
+              <div class="ph"><span><span class="n">1</span>特色图</span></div>
+              <div class="pb">
+                <div class="ph-box" style="height: 86px;">未设置</div>
+                <button class="btn" type="button">选择图片</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="modal-bg">
+      <div class="modal" style="width: 800px;">
+        <div class="mh" style="display: flex; justify-content: space-between; align-items: center;">
+          <span><span class="n">2</span>选择特色图</span>
+          <button class="btn sm" type="button" aria-label="关闭选择器">×</button>
+        </div>
+        <div class="mb">
+          <div class="tabs">
+            <a class="t on" href="#"><span class="n">3</span>媒体库</a>
+            <a class="t" href="#"><span class="n">4</span>上传</a>
+          </div>
+          <div class="toolbar">
+            <span class="n">5</span>
+            <label class="sr-only" for="pk-q">搜索媒体</label>
+            <input class="input" id="pk-q" type="search" placeholder="搜索标题 / 文件名" style="width: 170px;">
+            <label class="sr-only" for="pk-mime">类型</label>
+            <select class="select" id="pk-mime" disabled>
+              <option selected>类型：图片（调用方限定）</option>
+            </select>
+            <label class="sr-only" for="pk-author">上传者</label>
+            <select class="select" id="pk-author">
+              <option>上传者：全部</option>
+              <option>张三</option>
+              <option>李四</option>
+            </select>
+            <div style="flex: 1;"></div>
+            <span class="muted">共 96 张图片</span>
+          </div>
+          <div class="row">
+            <div class="grow">
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+                <label style="border: 1px solid #888; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px; background: #f0f0f0;">
+                  <div class="ph-box" style="height: 84px;"><span class="n">6</span>图片</div>
+                  <span><input type="checkbox" checked> 秋季封面</span>
+                  <span class="muted">JPEG · 2400 × 1600</span>
+                </label>
+                <label style="border: 1px solid #888; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px; background: #f0f0f0;">
+                  <div class="ph-box" style="height: 84px;">图片</div>
+                  <span><input type="checkbox" checked> 活动海报-十月</span>
+                  <span class="muted">JPEG · 1600 × 900</span>
+                </label>
+                <label style="border: 1px solid #ccc; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
+                  <div class="ph-box" style="height: 84px;">图片</div>
+                  <span><input type="checkbox"> 团队合影 2026</span>
+                  <span class="muted">PNG · 3000 × 2000</span>
+                </label>
+                <label style="border: 1px solid #ccc; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
+                  <div class="ph-box" style="height: 84px;">图片</div>
+                  <span><input type="checkbox"> 产品截图-后台</span>
+                  <span class="muted">PNG · 1440 × 900</span>
+                </label>
+                <label style="border: 1px solid #ccc; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
+                  <div class="ph-box" style="height: 84px;">图片</div>
+                  <span><input type="checkbox"> 站点 Logo</span>
+                  <span class="muted">SVG · 矢量</span>
+                </label>
+                <label style="border: 1px solid #ccc; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
+                  <div class="ph-box" style="height: 84px;">图片</div>
+                  <span><input type="checkbox"> 作者头像-王小明</span>
+                  <span class="muted">JPEG · 512 × 512</span>
+                </label>
+              </div>
+              <div class="pager" style="margin-top: 10px;">
+                <span><span class="n">7</span>第 1 页 / 共 4 页 · 共 96 条</span>
+                <span><button class="btn sm" type="button">加载更多</button></span>
+              </div>
+            </div>
+            <div class="panel" style="width: 240px; align-self: flex-start;">
+              <div class="ph"><span><span class="n">8</span>已选 2 项</span></div>
+              <div class="pb">
+                <div class="ph-box" style="height: 72px;">秋季封面 · 预览</div>
+                <div class="field">
+                  <label for="pk-alt">替代文本</label>
+                  <input class="input" id="pk-alt" type="text" value="落叶铺满的小路">
+                </div>
+                <div class="field">
+                  <label for="pk-caption">说明</label>
+                  <textarea class="textarea" id="pk-caption" style="min-height: 44px;">摄于城东公园。</textarea>
+                </div>
+                <dl class="kv" style="grid-template-columns: 52px 1fr;">
+                  <dt>文件</dt><dd>qiuji-fengmian.jpg</dd>
+                  <dt>尺寸</dt><dd>2400 × 1600 · 1.8 MB</dd>
+                </dl>
+                <div><span class="n">9</span>选择顺序</div>
+                <div class="toolbar">
+                  <span class="chip on">1 秋季封面 ×</span>
+                  <span class="chip on">2 活动海报-十月 ×</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="mf" style="justify-content: space-between;">
+          <span class="muted"><span class="n">10</span>已选 2 项 · 单选的调用方只接受 1 项</span>
+          <span style="display: flex; gap: 8px;">
+            <button class="btn" type="button">取消</button>
+            <button class="btn primary" type="button"><span class="n">11</span>使用所选</button>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="wf-notes">
+    <h2>P11 媒体选择器</h2>
+    <p class="ref">规范：35 · §P11（复用 §P10）</p>
+    <p class="muted">线框只是元素清单的示意：位置、形态（下拉 / 标签页 / 抽屉 / 折叠等）、文案、分组都由 UI 设计决定，不作约束。</p>
+    <p><span class="n">1</span>选择器的调用方：内容编辑的特色图（线框里就是这个）、media 类型的字段、区块画廊、主题选项的 media、用户头像。调用方打开它时带上允许的 MIME 前缀，以及这次是单选还是多选。</p>
+    <p><span class="n">2</span>选择器在调用方页面之上打开，不离开当前页；它开着的时候背后的页面不可操作。标题随调用方变（选择特色图 / 选择图片 / 选择文件）。关闭（× 或 Esc）不回传任何东西，焦点回到打开它的那个控件。</p>
+    <p><span class="n">3</span>从已有媒体里挑：筛选与列表同 P10，默认按调用方限定的 MIME 前缀过滤。</p>
+    <p><span class="n">4</span>在这里直接上传：同 P10 的上传（POST /media），上传成功的自动进入已选，失败的不计入。没有能力 media:upload 时没有这条路。</p>
+    <p><span class="n">5</span>筛选条件：搜索 search=、上传者 author=；类型锁在调用方限定的前缀上（这里 mime=image/），不可改。</p>
+    <p><span class="n">6</span>挑选：多选场景（字段多值、区块画廊）每一项都能单独选中；单选场景（特色图、头像）选第二个就替换第一个。</p>
+    <p><span class="n">7</span>分页或继续取下一页：GET /media?…&amp;page。库里什么都没有时是空态（「还没有文件」+ 上传入口）。</p>
+    <p><span class="n">8</span>最后点中那一项的信息：替代文本、说明可改 → PATCH /media/{id}（title / alt / caption），在回传之前就落库；只读信息同 P10。</p>
+    <p><span class="n">9</span>多选时记住点选顺序（回传的数组按这个顺序），每一项都能单独移出已选。</p>
+    <p><span class="n">10</span>已选了几项要让用户看见；单选的调用方只接受 1 项，选第二个是替换，不报错。</p>
+    <p><span class="n">11</span>「使用所选」回传媒体 ID 数组（连同 url、width、height）给调用方显示，选择器随之关闭。调用方这时只是把 featuredMediaId 之类写进待保存的表单，真正落库要等调用方自己保存。</p>
+  </aside>
+</div>
+</body>
+</html>

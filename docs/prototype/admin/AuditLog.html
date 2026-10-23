@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NetPress 后台原型 · P26 审计日志</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="wf.css">
+<style>
+.proto-nav { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #222; color: #ddd; font-size: 12px; width: 1280px; box-sizing: border-box; }
+.proto-nav a { color: #fff; }
+.proto-nav .sp { flex: 1; }
+.proto-legend { width: 1280px; box-sizing: border-box; padding: 6px 16px; background: #fff8dc; color: #553; font-size: 12px; border-bottom: 1px solid #e0d6a0; }
+body{margin:0;background:#e9e9e9}</style>
+</head>
+<body>
+<div class="proto-nav"><a href="index.html">← 目录</a><span>P26 审计日志（后端待补）</span><span class="sp"></span><a href="Diagnostics.html">上一页：P25 诊断</a><a href="Setup.html">下一页：P27 安装向导</a></div>
+<div class="proto-legend">线框只是元素清单的示意：位置、形态、文案、分组都由 UI 设计决定，不作约束。字段、接口、校验、状态以 docs/plan/35-admin-pages-spec.html 为准。</div>
+<div class="wf" style="width: 1280px; height: 800px; box-sizing: border-box; display: flex;">
+  <div class="wf-screen" style="position: relative;">
+    <header class="topbar">
+      <strong>NetPress · 我的站点</strong>
+      <a href="#" class="muted" style="font-size: 12px;">查看前台 ↗</a>
+      <div class="input" style="flex: 1; max-width: 360px; margin-left: 16px; color: #888;">搜索或输入命令… Ctrl+K</div>
+      <div style="flex: 1;"></div>
+      <button class="btn sm" type="button">新建 ▾</button>
+      <button class="btn sm" type="button" aria-label="通知">通知 <span class="badge">3</span></button>
+      <button class="btn sm" type="button">张三 ▾</button>
+    </header>
+    <div class="layout">
+      <nav class="sidebar" aria-label="后台菜单">
+        <div class="it"><a href="Main.html">仪表盘</a></div>
+        <div class="grp">内容</div>
+        <div class="it"><a href="ContentList.html">文章</a><span class="badge">2</span></div>
+        <div class="it"><span>页面</span></div>
+        <div class="it"><span>活动 <span class="tag">插件</span></span></div>
+        <div class="it"><a href="MediaLibrary.html">媒体库</a></div>
+        <div class="it"><a href="Comments.html">评论</a><span class="badge">5</span></div>
+        <div class="grp">外观</div>
+        <div class="it"><a href="Themes.html">主题</a></div>
+        <div class="it"><a href="Menus.html">菜单</a></div>
+        <div class="grp">插件</div>
+        <div class="it"><a href="Plugins.html">已安装</a><span class="badge">1</span></div>
+        <div class="it"><a href="PluginInstall.html">添加插件</a></div>
+        <div class="grp">用户</div>
+        <div class="it"><a href="Users.html">用户</a></div>
+        <div class="it"><a href="Roles.html">角色</a></div>
+        <div class="grp">设置</div>
+        <div class="it"><a href="SiteSettings.html">站点</a></div>
+        <div class="it"><a href="DeclarativeSettings.html">SEO <span class="tag">模块</span></a></div>
+        <div class="grp">工具</div>
+        <div class="it"><a href="Jobs.html">任务队列</a></div>
+        <div class="it"><a href="Diagnostics.html">诊断</a></div>
+        <div class="it on"><span>审计日志</span></div>
+        <div style="flex: 1;"></div>
+        <div class="sub">导航的收起 / 展开</div>
+      </nav>
+      <main class="content" style="gap: 12px;">
+        <div class="banner"><span><span class="n">1</span>后端 API 待补：审计日志还没有存储与端点，阶段 6 从 Action 钩子消费起步。本页是设计稿，数据是假的。</span><span class="tag warn">缺 API</span></div>
+        <div class="pagehead">
+          <div><div class="crumbs">工具 › 审计日志</div><h1><span class="n">2</span>审计日志</h1></div>
+          <button class="btn" type="button"><span class="n">3</span>导出 CSV</button>
+        </div>
+
+        <div class="toolbar">
+          <div class="field"><label for="au-range" class="sr-only">时间范围</label>
+            <select class="select" id="au-range"><option>最近 24 小时</option><option selected>最近 7 天</option><option>最近 30 天</option><option>自定义范围</option></select>
+          </div>
+          <label for="au-from" class="sr-only">起始日期</label><input class="input" id="au-from" type="date" value="2026-10-17">
+          <span class="muted">至</span>
+          <label for="au-to" class="sr-only">结束日期</label><input class="input" id="au-to" type="date" value="2026-10-23">
+          <div class="field"><label for="au-user" class="sr-only">用户</label>
+            <select class="select" id="au-user"><option selected>全部用户</option><option>张三（zhangsan）</option><option>李四（lisi）</option><option>王五（wangwu）</option><option>系统（无登录用户）</option></select>
+          </div>
+          <div class="field"><label for="au-obj" class="sr-only">对象类型</label>
+            <select class="select" id="au-obj"><option selected>全部对象类型</option><option>文章</option><option>页面</option><option>活动</option><option>术语</option><option>评论</option><option>媒体</option><option>用户</option><option>角色</option><option>主题</option><option>模板</option><option>插件</option><option>设置</option></select>
+          </div>
+          <div class="field"><label for="au-act" class="sr-only">动作</label>
+            <select class="select" id="au-act"><option selected>全部动作</option><option>创建</option><option>更新</option><option>删除</option><option>启用</option><option>停用</option><option>安装</option><option>卸载</option><option>登录</option><option>退出</option></select>
+          </div>
+          <button class="btn sm" type="button">筛选</button>
+          <div style="flex: 1;"></div>
+          <span class="chip on"><span class="n">4</span>最近 7 天 <span aria-label="移除此筛选">×</span></span>
+        </div>
+
+        <div class="panel grow" style="overflow: hidden;">
+          <table class="tbl">
+            <tr><th style="width: 130px;"><span class="n">5</span>时间 ↓</th><th style="width: 130px;">用户</th><th>对象</th><th style="width: 90px;">动作</th><th>改动摘要</th><th style="width: 54px;"></th></tr>
+            <tr class="sel">
+              <td>今天 17:02</td>
+              <td>张三 <span class="muted">zhangsan</span></td>
+              <td>文章 · <a href="ContentEdit.html">十月活动回顾</a> <span class="muted">#312</span></td>
+              <td><span class="tag">更新</span></td>
+              <td><span class="n">6</span>标题、状态（2 个字段）</td>
+              <td><button class="btn sm" type="button" aria-label="收起前后值">收起 ▴</button></td>
+            </tr>
+            <tr class="sel">
+              <td colspan="6" style="padding: 0;">
+                <div style="padding: 10px 12px 12px; background: #f6f6f6; border-bottom: 1px solid #ddd;">
+                  <table class="tbl" style="background: #fff;">
+                    <tr><th style="width: 160px;"><span class="n">7</span>字段</th><th>之前</th><th>之后</th></tr>
+                    <tr><td>title</td><td class="muted">十月活动</td><td>十月活动回顾</td></tr>
+                    <tr><td>status</td><td class="muted">draft（草稿）</td><td>pending（待审）</td></tr>
+                    <tr><td>version</td><td class="muted">6</td><td>7</td></tr>
+                  </table>
+                  <dl class="kv" style="margin-top: 10px;"><dt><span class="n">8</span>来源</dt><dd>后台 · PUT /api/v1/content/post/312 · 会话 cookie · 101.80.x.x · Chrome / Windows</dd><dt>相关</dt><dd><a href="Revisions.html">这次改动生成的修订 #88</a></dd></dl>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td>今天 17:00</td>
+              <td class="muted"><span class="n">9</span>系统</td>
+              <td>插件 · <a href="PluginDetail.html">acme.newsletter</a> <span class="muted">1.2.0</span></td>
+              <td><span class="tag">停用</span></td>
+              <td>自动熔断：故障窗口内出错 10 次</td>
+              <td><button class="btn sm" type="button" aria-label="展开前后值">展开 ▾</button></td>
+            </tr>
+            <tr>
+              <td>今天 16:42</td>
+              <td>李四 <span class="muted">lisi</span></td>
+              <td>模板 · <a href="TemplateEditor.html">aurora / templates/single.liquid</a></td>
+              <td><span class="tag">更新</span></td>
+              <td>content（+14 行 / −3 行）</td>
+              <td><button class="btn sm" type="button" aria-label="展开前后值">展开 ▾</button></td>
+            </tr>
+            <tr>
+              <td>今天 16:10</td>
+              <td>张三 <span class="muted">zhangsan</span></td>
+              <td>主题 · <a href="Themes.html">aurora「极光」</a></td>
+              <td><span class="tag">启用</span></td>
+              <td>当前主题 starter → aurora · 描述版本 41 → 42</td>
+              <td><button class="btn sm" type="button" aria-label="展开前后值">展开 ▾</button></td>
+            </tr>
+            <tr>
+              <td>今天 09:05</td>
+              <td>王五 <span class="muted">wangwu</span></td>
+              <td>用户 · 本人</td>
+              <td><span class="tag">登录</span></td>
+              <td>cookie 登录成功 · 58.246.x.x</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>今天 09:03</td>
+              <td class="muted">—</td>
+              <td>用户 · wangwu</td>
+              <td><span class="tag warn">登录失败</span></td>
+              <td>密码不对（连续第 2 次）· 58.246.x.x</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>昨天 20:18</td>
+              <td>张三 <span class="muted">zhangsan</span></td>
+              <td>角色 · <a href="Roles.html">活动管理员</a></td>
+              <td><span class="tag">更新</span></td>
+              <td>能力（+2 / −1）</td>
+              <td><button class="btn sm" type="button" aria-label="展开前后值">展开 ▾</button></td>
+            </tr>
+            <tr>
+              <td>昨天 14:30</td>
+              <td>张三 <span class="muted">zhangsan</span></td>
+              <td>用户 · <a href="UserEdit.html">赵六</a> <span class="muted">#27</span></td>
+              <td><span class="tag">创建</span></td>
+              <td>userName、email、roles（作者）</td>
+              <td><button class="btn sm" type="button" aria-label="展开前后值">展开 ▾</button></td>
+            </tr>
+            <tr>
+              <td>10-21 11:47</td>
+              <td>李四 <span class="muted">lisi</span></td>
+              <td>媒体 · hero-autumn.jpg <span class="muted">#184</span></td>
+              <td><span class="tag">删除</span></td>
+              <td class="muted">对象已不存在，只留下标题与 ID</td>
+              <td><button class="btn sm" type="button" aria-label="展开前后值">展开 ▾</button></td>
+            </tr>
+          </table>
+        </div>
+        <div class="pager">
+          <span><span class="n">10</span>第 1 页 / 共 7 页 · 共 132 条</span>
+          <span style="display: flex; gap: 8px; align-items: center;">
+            <label for="au-size">每页</label>
+            <select class="select" id="au-size" style="min-height: 26px; padding: 2px 22px 2px 6px;"><option selected>20</option><option>50</option><option>100</option></select>
+            <button class="btn sm" type="button" disabled>上一页</button>
+            <button class="btn sm" type="button">下一页</button>
+          </span>
+        </div>
+      </main>
+    </div>
+    <div class="modal-bg">
+      <div class="modal">
+        <div class="mh"><span class="n">11</span>导出 CSV</div>
+        <div class="mb">
+          <dl class="kv"><dt>范围</dt><dd>当前筛选：最近 7 天 · 全部用户 · 全部对象类型 · 全部动作</dd><dt>条数</dt><dd>132 条</dd><dt>列</dt><dd>时间、用户、对象类型、对象 ID、对象标题、动作、字段、前值、后值</dd></dl>
+          <label style="display: flex; gap: 6px; align-items: center;"><input type="checkbox" checked>展开每个字段为单独一行（否则前后值合并成一格）</label>
+          <div class="banner"><span>超过 5000 条会排成后台任务，完成后在通知里给下载链接。</span></div>
+        </div>
+        <div class="mf"><button class="btn" type="button">取消</button><button class="btn primary" type="button">导出</button></div>
+      </div>
+    </div>
+  </div>
+  <aside class="wf-notes">
+    <h2>P26 审计日志</h2>
+    <p class="ref">规范：35 · §P26</p>
+    <p class="muted">线框只是元素清单的示意：位置、形态（下拉 / 标签页 / 抽屉 / 折叠等）、文案、分组都由 UI 设计决定，不作约束。</p>
+    <p><span class="n">1</span>「缺 API」提示：审计日志还没有存储也没有端点，阶段 6 从 Action 钩子消费起步（内容 / 用户 / 插件 / 主题 / 设置的写操作都走钩子）。本页的数据是假的。</p>
+    <p><span class="n">2</span>入口是后台菜单「工具」组里的「审计日志」；需要 site:diagnostics，没有时显示 403 页并写出需要的能力。</p>
+    <p><span class="n">3</span>「导出 CSV」按当前筛选导出，列是时间、用户、对象类型、对象 ID、对象标题、动作、字段、前值、后值。</p>
+    <p><span class="n">4</span>四个筛选：时间范围（几个预设加自定义起止日期）、用户、对象类型、动作。已选的筛选可以逐个移除（G2）。选「自定义范围」时才启用起止日期输入。</p>
+    <p><span class="n">5</span>记录按时间倒序，时间列可以切换排序；时间按站点时区显示，另给完整时间戳与 UTC。</p>
+    <p><span class="n">6</span>「改动摘要」只写改了哪几个字段、或一句话结论；展开后在这条记录下面显示前后值，不跳页面。对象列链到那个对象的编辑页。</p>
+    <p><span class="n">7</span>前后值有字段、之前、之后三项，只列真的变了的字段。长文本（正文、模板）不铺开，给「+14 行 / −3 行」这样的计数与差异视图入口。密码、令牌明文一类不记录。</p>
+    <p><span class="n">8</span>来源信息：哪个接口、认证方式（会话 cookie / 个人访问令牌）、IP、客户端；有对应修订时链到 P06。</p>
+    <p><span class="n">9</span>系统自己做的事（自动熔断、定时发布、自动回滚）的用户列写「系统」。登录失败也记一条，用警告样式。</p>
+    <p><span class="n">10</span>分页同 G2：总数与总页数来自 X-Total-Count / X-Total-Pages，每页 20 / 50 / 100。筛选后没有结果时显示「没有匹配的审计记录」加清除筛选；一条记录都没有时是空状态。</p>
+    <p><span class="n">11</span>导出确认（G4）：写出当前筛选、条数与导出的列，并给「展开每个字段为单独一行」的选项。条数少的同步下载，条数大的转成后台任务（P24 任务队列），完成后走通知给下载链接；待定：转任务的条数阈值随后端定，线框里的 5000 是示例。</p>
+  </aside>
+</div>
+</body>
+</html>

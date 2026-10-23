@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NetPress 后台原型 · P21 插件详情</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="wf.css">
+<style>
+.proto-nav { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #222; color: #ddd; font-size: 12px; width: 1280px; box-sizing: border-box; }
+.proto-nav a { color: #fff; }
+.proto-nav .sp { flex: 1; }
+.proto-legend { width: 1280px; box-sizing: border-box; padding: 6px 16px; background: #fff8dc; color: #553; font-size: 12px; border-bottom: 1px solid #e0d6a0; }
+body{margin:0;background:#e9e9e9}</style>
+</head>
+<body>
+<div class="proto-nav"><a href="index.html">← 目录</a><span>P21 插件详情</span><span class="sp"></span><a href="PluginInstall.html">上一页：P20 添加插件</a><a href="SiteSettings.html">下一页：P22 站点设置</a></div>
+<div class="proto-legend">线框只是元素清单的示意：位置、形态、文案、分组都由 UI 设计决定，不作约束。字段、接口、校验、状态以 docs/plan/35-admin-pages-spec.html 为准。</div>
+<div class="wf" style="width: 1280px; height: 1300px; box-sizing: border-box; display: flex;">
+  <div class="wf-screen" style="position: relative;">
+    <header class="topbar">
+      <strong>NetPress · 我的站点</strong>
+      <a href="#" class="muted" style="font-size: 12px;">查看前台 ↗</a>
+      <div class="input" style="flex: 1; max-width: 360px; margin-left: 16px; color: #888;">搜索或输入命令… Ctrl+K</div>
+      <div style="flex: 1;"></div>
+      <button class="btn sm" type="button">新建 ▾</button>
+      <button class="btn sm" type="button" aria-label="通知">通知 <span class="badge">3</span></button>
+      <button class="btn sm" type="button">张三 ▾</button>
+    </header>
+    <div class="layout">
+      <nav class="sidebar" aria-label="后台菜单">
+        <div class="it"><span>仪表盘</span></div>
+        <div class="grp">内容</div>
+        <div class="it"><span>文章</span><span class="badge">2</span></div>
+        <div class="it"><span>页面</span></div>
+        <div class="it"><span>活动 <span class="tag">插件</span></span></div>
+        <div class="it"><span>媒体库</span></div>
+        <div class="it"><span>评论</span><span class="badge">5</span></div>
+        <div class="grp">外观</div>
+        <div class="it"><span>主题</span></div>
+        <div class="it"><span>菜单</span></div>
+        <div class="grp">插件</div>
+        <div class="it on"><span>已安装</span><span class="badge">1</span></div>
+        <div class="it"><span>添加插件</span></div>
+        <div class="grp">用户</div>
+        <div class="it"><span>用户</span></div>
+        <div class="it"><span>角色</span></div>
+        <div class="grp">设置</div>
+        <div class="it"><span>站点</span></div>
+        <div class="it"><span>SEO <span class="tag">模块</span></span></div>
+        <div class="grp">工具</div>
+        <div class="it"><span>任务队列</span></div>
+        <div class="it"><span>诊断</span></div>
+        <div class="it"><span>审计日志</span></div>
+        <div style="flex: 1;"></div>
+        <div class="sub">导航的收起 / 展开</div>
+      </nav>
+      <main class="content">
+        <div class="banner danger"><span>这个插件已被自动停用（熔断）：故障窗口内出错 10 次，达到阈值。</span><span><button class="btn sm" type="button">恢复</button></span></div>
+        <div class="pagehead">
+          <div>
+            <div class="crumbs"><a href="Plugins.html">插件</a> / 邮件订阅</div>
+            <h1><span class="n">1</span>邮件订阅</h1>
+            <div class="muted">acme.newsletter · 1.3.2 · <span class="tag">已安装</span> <span class="tag warn">已熔断</span></div>
+          </div>
+          <div class="toolbar">
+            <label class="sr-only" for="vsw">查看版本</label>
+            <select class="select" id="vsw" style="width: 170px;"><option>1.3.2（站点描述里的）</option><option>1.3.1</option></select>
+            <span class="n">2</span>
+            <button class="btn sm" type="button">恢复</button>
+            <button class="btn sm" type="button">停用</button>
+            <button class="btn sm" type="button">更新到 1.4.0</button>
+            <button class="btn sm" type="button">回滚到 1.3.1</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span><span class="n">3</span>关于</span><span class="tag">来自清单</span></div>
+          <div class="pb">
+            <dl class="kv">
+              <dt>描述</dt><dd>订阅表单、发信队列与退订页；支持双重确认与分组发送。</dd>
+              <dt>作者</dt><dd>Acme Ltd</dd>
+              <dt>许可证</dt><dd>MIT</dd>
+              <dt>主页</dt><dd><a href="#">https://acme.example/netpress/newsletter</a></dd>
+              <dt>分类</dt><dd>营销 · 邮件</dd>
+              <dt>文本域</dt><dd>acme.newsletter（界面字符串的翻译域）</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="n">4</span>依赖关系</div>
+          <div class="pb">
+            <table class="tbl">
+              <tr><th style="width: 120px;">种类</th><th>目标与约束</th><th style="width: 230px;">现状</th></tr>
+              <tr><td>要求宿主</td><td>NetPress &gt;= 1.0.0</td><td><span class="tag dark">满足</span> 当前 1.0.0</td></tr>
+              <tr><td>依赖</td><td>netpress.posts &gt;= 1.0.0</td><td><span class="tag dark">满足</span> 已启用 1.0.0</td></tr>
+              <tr><td>可选依赖</td><td>netpress.seo &gt;= 1.0.0</td><td><span class="tag warn">不满足</span> 已安装但已停用（功能降级：不写 JSON-LD）</td></tr>
+              <tr><td>冲突</td><td>acme.mailer（任意版本）</td><td><span class="tag dark">满足</span> 未安装</td></tr>
+              <tr><td><span class="n">5</span>依赖它的插件</td><td>dependents（已启用的）</td><td>无</td></tr>
+              <tr><td>导出的契约</td><td>Acme.Newsletter.Contracts 1.3.0</td><td>其他插件可用 PluginReference 引用</td></tr>
+              <tr><td>替换的核心服务</td><td>IEmailSender → Acme.Newsletter.SmtpEmailSender</td><td><span class="tag">清单已声明</span></td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="n">6</span>权限声明</div>
+          <div class="pb">
+            <table class="tbl">
+              <tr><th style="width: 190px;">权限</th><th>它要做什么</th></tr>
+              <tr><td>storage:documents</td><td>读写它自己的文档存储（订阅者名单、发送记录）。</td></tr>
+              <tr><td>jobs:enqueue</td><td>入队后台任务来分批发信。</td></tr>
+              <tr><td>http:outbound</td><td>访问外部主机 smtp.acme.example:587 投递邮件。</td></tr>
+              <tr><td>content:read</td><td>读已发布内容，生成邮件摘要。</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="n">7</span>版本与更新</div>
+          <div class="pb">
+            <table class="tbl">
+              <tr><th style="width: 80px;">版本</th><th style="width: 120px;">安装时间</th><th style="width: 140px;">来源</th><th>SHA-256</th><th style="width: 170px;">签名者</th></tr>
+              <tr class="sel"><td>1.3.2</td><td>10-20 14:02</td><td>acme-private（内网）</td><td>4a1b70c9…e2f1</td><td>CN=Acme Ltd <span class="tag dark">受信</span></td></tr>
+              <tr><td>1.3.1</td><td>09-28 11:40</td><td>acme-private（内网）</td><td>7c55ab12…90da</td><td>CN=Acme Ltd <span class="tag dark">受信</span></td></tr>
+            </table>
+            <dl class="kv">
+              <dt><span class="n">8</span>可用更新</dt><dd>1.4.0 <button class="btn sm" type="button">更新</button> <span class="muted">最近一次检查 17:02</span></dd>
+              <dt><span class="n">9</span>自动更新</dt><dd><label><input type="checkbox" aria-label="自动更新"> 关</label> <span class="muted">PUT /{id}/auto-update</span></dd>
+              <dt><span class="n">10</span>观察期</dt><dd>不在观察期（上次更新 10-20 已通过）</dd>
+              <dt>回滚目标</dt><dd>1.3.1 <button class="btn sm" type="button">回滚</button></dd>
+            </dl>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="n">11</span>熔断</div>
+          <div class="pb">
+            <dl class="kv">
+              <dt>当前状态</dt><dd><span class="tag warn">已熔断</span>（已自动停用）</dd>
+              <dt>原因</dt><dd>故障窗口内出错 10 次，达到阈值</dd>
+              <dt>时间</dt><dd>2026-10-23 16:58（站点时区 Asia/Shanghai）</dd>
+              <dt>累计熔断次数</dt><dd>2</dd>
+            </dl>
+            <div class="toolbar"><button class="btn" type="button">恢复</button><a href="Diagnostics.html">去诊断看错误明细 →</a></div>
+            <div class="row" style="align-items: flex-end;">
+              <div class="field grow"><label for="sus"><span class="n">12</span>手动停用并标记</label><input class="input" id="sus" type="text" placeholder="原因，例如：等上游修好 SMTP 再开"></div>
+              <button class="btn" type="button">停用并标记</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="border-color: #a33;">
+          <div class="ph"><span class="n">13</span>危险区</div>
+          <div class="pb">
+            <div class="row" style="align-items: center;">
+              <div class="grow"><strong>卸载这个插件的包</strong><div class="muted">已启用时后端返回 409，要先停用（本插件已被熔断，等于已停用）。可以只删某个版本，或连它的数据一起删。</div></div>
+              <button class="btn danger" type="button">卸载…</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="modal-bg">
+      <div class="modal">
+        <div class="mh"><span class="n">14</span>卸载「邮件订阅」acme.newsletter</div>
+        <div class="mb">
+          <div class="field">
+            <label for="uv">要卸载的版本</label>
+            <select class="select" id="uv"><option>只删 1.3.2</option><option>只删 1.3.1</option><option>全部 2 个版本</option></select>
+          </div>
+          <label><input type="checkbox"> 同时删除它的数据（文档存储、设置、激活状态；插件自己的表由它的卸载逻辑删）</label>
+          <div class="banner danger"><span>勾了「同时删除数据」就找不回订阅者名单与发送记录。</span></div>
+          <label><input type="checkbox"> <strong>我知道这不可恢复</strong></label>
+        </div>
+        <div class="mf"><button class="btn" type="button">取消</button><button class="btn danger" type="button" disabled="disabled">卸载</button></div>
+      </div>
+    </div>
+  </div>
+  <aside class="wf-notes">
+    <h2>P21 插件详情</h2>
+    <p class="ref">规范：35 · §P21（长操作与确认见 §G4）</p>
+    <p class="muted">线框只是元素清单的示意：位置、形态（下拉 / 标签页 / 抽屉 / 折叠等）、文案、分组都由 UI 设计决定，不作约束。</p>
+    <p><span class="n">1</span>头部承载：名称、包 ID、当前状态（启用 / 停用 / 已熔断 / 观察期中）、版本、来源。数据 = GET /admin/plugins 里的这一项 + GET /admin/plugins/installed；清单全文要等补的 GET /admin/plugins/{id}（附录 C 列为缺口）。整页需要能力 site:plugins。</p>
+    <p><span class="n">2</span>已安装的各个版本都能切换查看，切换只换本页展示的版本，不改启用状态。能做的事随状态出现：启用 /enable、停用 /disable、更新 /update、回滚 /rollback、恢复 /resume，都会重建站点运行时，是长操作；失败时站点不变并返回步骤与插件，要让用户看到步骤、插件与原因。</p>
+    <p><span class="n">3</span>关于：描述、作者、许可证、主页、分类、文本域，都来自清单。详情端点补上之前只有列表里的 name / version / description 等几个字段，其余没有值。</p>
+    <p><span class="n">4</span>依赖关系每一条的信息：种类（要求宿主 / 依赖 / 可选依赖 / 冲突）、目标与版本约束、是否满足与现状。可选依赖不满足时还要说出降级的后果。</p>
+    <p><span class="n">5</span>dependents = 依赖它的已启用插件，停用或卸载时就是那份「将一并停用」的名单（P19 注 12）。导出的契约（其他插件可用 PluginReference 引用）与替换的核心服务来自清单；替换项带「清单里有没有声明 replaces」，没声明的在 P25 诊断里是一条告警。</p>
+    <p><span class="n">6</span>权限声明 = 清单的 permissions，每项配一句人话说明。P20 的安装结果里展示同一份列表。</p>
+    <p><span class="n">7</span>已安装的每个版本：版本、安装时间、来源、SHA-256、签名者与是否受信。其中哪一个是站点描述里启用的版本是一条事实。数据来自 installed。</p>
+    <p><span class="n">8</span>可用更新来自 updates（updateAvailable），还有上次检查的时间（更新检查间隔见 P25 选项）；「更新」= POST /admin/plugins/{id}/update。</p>
+    <p><span class="n">9</span>自动更新 = PUT /admin/plugins/{id}/auto-update（enabled）。从没启用过的插件返回 404，这一项不可用，并说明「启用过一次才能设」。</p>
+    <p><span class="n">10</span>观察期：刚更新完有剩余时间与截止时刻（例如「剩余 09:12（至 17:15），出错会自动回滚」）；不在观察期时是上次更新有没有通过。</p>
+    <p><span class="n">11</span>熔断：被熔断时有原因 suspendedReason、时间、累计熔断次数与「恢复」= POST /admin/plugins/{id}/resume，并能去 P25 诊断看错误明细。没被熔断时这里只剩手动停用并标记。内置模块不会被熔断，没有这部分。</p>
+    <p><span class="n">12</span>手动停用并标记 = POST /admin/plugins/{id}/suspend（reason）。reason 是必填的输入，之后会出现在 P19 列表与站点级通知里。</p>
+    <p><span class="n">13</span>危险区：卸载与 P19 是同一件事。已启用时后端返回 409，要先停用；不可变部署模式下后端返回 403。内置模块没有卸载。</p>
+    <p><span class="n">14</span>卸载要收集的信息：版本（指定某个 / 全部 n 个）、是否「同时删除它的数据」（文档存储、设置、激活状态；插件自己的表由它的卸载逻辑删）、危险确认。删数据不可恢复，属最高级确认。DELETE /admin/plugins/{id}/package?version=&amp;deleteData=；成功后回 P19 并给成功反馈（§G5）。</p>
+  </aside>
+</div>
+</body>
+</html>

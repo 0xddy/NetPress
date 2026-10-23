@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NetPress 后台原型 · P07 术语</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="wf.css">
+<style>
+.proto-nav { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #222; color: #ddd; font-size: 12px; width: 1280px; box-sizing: border-box; }
+.proto-nav a { color: #fff; }
+.proto-nav .sp { flex: 1; }
+.proto-legend { width: 1280px; box-sizing: border-box; padding: 6px 16px; background: #fff8dc; color: #553; font-size: 12px; border-bottom: 1px solid #e0d6a0; }
+body{margin:0;background:#e9e9e9}</style>
+</head>
+<body>
+<div class="proto-nav"><a href="index.html">← 目录</a><span>P07 术语</span><span class="sp"></span><a href="Revisions.html">上一页：P06 修订与冲突</a><a href="Comments.html">下一页：P08 评论审核</a></div>
+<div class="proto-legend">线框只是元素清单的示意：位置、形态、文案、分组都由 UI 设计决定，不作约束。字段、接口、校验、状态以 docs/plan/35-admin-pages-spec.html 为准。</div>
+<div class="wf" style="width: 1280px; height: 900px; box-sizing: border-box; display: flex;">
+  <div class="wf-screen" style="position: relative;">
+    <header class="topbar">
+      <strong>NetPress · 我的站点</strong>
+      <a href="#" class="muted" style="font-size: 12px;">查看前台 ↗</a>
+      <div class="input" style="flex: 1; max-width: 360px; margin-left: 16px; color: #888;">搜索或输入命令… Ctrl+K</div>
+      <div style="flex: 1;"></div>
+      <button class="btn sm" type="button">新建 ▾</button>
+      <button class="btn sm" type="button" aria-label="通知">通知 <span class="badge">3</span></button>
+      <button class="btn sm" type="button">张三 ▾</button>
+    </header>
+    <div class="layout">
+      <nav class="sidebar" aria-label="后台菜单">
+        <div class="it"><span><a href="Main.html">仪表盘</a></span></div>
+        <div class="grp">内容</div>
+        <div class="it"><span><a href="ContentList.html">文章</a></span><span class="badge">2</span></div>
+        <div class="it"><span>页面</span></div>
+        <div class="it"><span>活动 <span class="tag">插件</span></span></div>
+        <div class="it on"><span>分类</span></div>
+        <div class="it"><span>标签</span></div>
+        <div class="it"><span><a href="MediaLibrary.html">媒体库</a></span></div>
+        <div class="it"><span><a href="Comments.html">评论</a></span><span class="badge">5</span></div>
+        <div class="grp">外观</div>
+        <div class="it"><span>主题</span></div>
+        <div class="it"><span><a href="Menus.html">菜单</a></span></div>
+        <div class="grp">插件</div>
+        <div class="it"><span>已安装</span><span class="badge">1</span></div>
+        <div class="it"><span>添加插件</span></div>
+        <div class="grp">用户</div>
+        <div class="it"><span><a href="Users.html">用户</a></span></div>
+        <div class="it"><span>角色</span></div>
+        <div class="grp">设置</div>
+        <div class="it"><span>站点</span></div>
+        <div class="it"><span>SEO <span class="tag">模块</span></span></div>
+        <div class="grp">工具</div>
+        <div class="it"><span>任务队列</span></div>
+        <div class="it"><span>诊断</span></div>
+        <div class="it"><span>审计日志</span></div>
+        <div style="flex: 1;"></div>
+        <div class="sub">导航的收起 / 展开</div>
+      </nav>
+      <main class="content">
+        <div class="pagehead">
+          <div>
+            <div class="crumbs">内容 / 术语</div>
+            <h1>分类</h1>
+          </div>
+          <div class="toolbar">
+            <span class="n">1</span>
+            <label class="sr-only" for="tx-sw">切换分类法</label>
+            <select class="select" id="tx-sw">
+              <option>分类法：分类（层级）</option>
+              <option>分类法：标签（平铺）</option>
+              <option>分类法：活动地点（插件 · 层级）</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="flex: 1; min-height: 0;">
+          <div class="panel" style="width: 250px; align-self: flex-start;">
+            <div class="ph"><span><span class="n">2</span>新建分类</span><span class="muted" style="font-weight: 400; font-size: 11px;">编辑中：无</span></div>
+            <div class="pb">
+              <div class="field">
+                <label class="req" for="tm-name">名称</label>
+                <input class="input" id="tm-name" type="text" value="前端">
+              </div>
+              <div class="field">
+                <label for="tm-slug"><span class="n">3</span>slug</label>
+                <input class="input" id="tm-slug" type="text" value="frontend">
+                <p class="err">这个 slug 在「分类」里已经有人用了，换一个</p>
+                <p class="help">留空则从名称生成</p>
+              </div>
+              <div class="field">
+                <label for="tm-parent"><span class="n">4</span>父术语</label>
+                <select class="select" id="tm-parent">
+                  <option>（顶层）</option>
+                  <option selected>技术</option>
+                  <option>技术 › 后端</option>
+                  <option>公告</option>
+                  <option>生活</option>
+                </select>
+                <p class="help">只有层级分类法才有这一项</p>
+              </div>
+              <div class="field">
+                <label for="tm-desc"><span class="n">5</span>描述</label>
+                <textarea class="textarea" id="tm-desc">浏览器、界面与组件相关的文章。</textarea>
+              </div>
+              <div class="field">
+                <label for="tm-f1"><span class="n">6</span>归档页副标题</label>
+                <input class="input" id="tm-f1" type="text" value="">
+                <p class="help">分类法声明的自定义字段（text）</p>
+              </div>
+              <div class="field">
+                <label for="tm-f2">封面图</label>
+                <div class="row" style="align-items: center;">
+                  <div class="ph-box" style="width: 56px; height: 42px;">图片</div>
+                  <a href="MediaPicker.html">选择图片</a>
+                </div>
+                <input class="sr-only" id="tm-f2" type="text" value="">
+                <p class="help">自定义字段（media，限 image/）</p>
+              </div>
+              <div class="row">
+                <button class="btn primary" type="button">添加分类</button>
+                <button class="btn" type="button">清空</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel grow" style="align-self: flex-start;">
+            <div class="ph"><span>分类 · 共 9 个</span><span class="muted" style="font-weight: 400; font-size: 11px;">terms:分类:manage</span></div>
+            <div class="pb">
+              <div class="toolbar">
+                <span class="n">7</span>
+                <label class="sr-only" for="tm-q">搜索分类</label>
+                <input class="input" id="tm-q" type="search" placeholder="搜索名称 / slug" style="width: 170px;">
+                <label><input type="checkbox"> 只看顶层</label>
+                <label><input type="checkbox" checked> 隐藏空术语</label>
+                <label class="sr-only" for="tm-order">排序</label>
+                <select class="select" id="tm-order">
+                  <option>按名称 ↑</option>
+                  <option>按数量 ↓</option>
+                </select>
+              </div>
+              <table class="tbl">
+                <tr>
+                  <th><span class="n">8</span>名称</th>
+                  <th>slug</th>
+                  <th>描述</th>
+                  <th><span class="n">9</span>数量</th>
+                  <th style="width: 118px;"><span class="n">10</span>操作</th>
+                </tr>
+                <tr>
+                  <td><a href="#">公告</a></td>
+                  <td>announcements</td>
+                  <td class="muted">站点公告与版本说明</td>
+                  <td><a href="ContentList.html">4</a></td>
+                  <td><button class="btn sm" type="button">编辑</button> <button class="btn sm" type="button">删除</button></td>
+                </tr>
+                <tr>
+                  <td><a href="#">技术</a></td>
+                  <td>tech</td>
+                  <td class="muted">.NET、数据库与运维</td>
+                  <td><a href="ContentList.html">12</a></td>
+                  <td><button class="btn sm" type="button">编辑</button> <button class="btn sm" type="button">删除</button></td>
+                </tr>
+                <tr>
+                  <td><span style="display: inline-block; width: 16px;"></span>— <a href="#">后端</a></td>
+                  <td>backend</td>
+                  <td class="muted">服务端与数据层</td>
+                  <td><a href="ContentList.html">7</a></td>
+                  <td><button class="btn sm" type="button">编辑</button> <button class="btn sm" type="button">删除</button></td>
+                </tr>
+                <tr class="sel">
+                  <td><span style="display: inline-block; width: 16px;"></span>— <a href="#">前端</a></td>
+                  <td>frontend</td>
+                  <td class="muted">浏览器与界面</td>
+                  <td><a href="ContentList.html">5</a></td>
+                  <td><button class="btn sm" type="button">编辑</button> <button class="btn sm" type="button">删除</button></td>
+                </tr>
+                <tr>
+                  <td><span style="display: inline-block; width: 32px;"></span>— <a href="#">组件</a></td>
+                  <td>components</td>
+                  <td class="muted">区块与 Liquid 片段</td>
+                  <td><a href="ContentList.html">2</a></td>
+                  <td><button class="btn sm" type="button">编辑</button> <button class="btn sm" type="button">删除</button></td>
+                </tr>
+                <tr>
+                  <td><a href="#">生活</a></td>
+                  <td>life</td>
+                  <td class="muted">随手记</td>
+                  <td><a href="ContentList.html">3</a></td>
+                  <td><button class="btn sm" type="button">编辑</button> <button class="btn sm" type="button">删除</button></td>
+                </tr>
+                <tr>
+                  <td><a href="#">读书笔记</a></td>
+                  <td>reading</td>
+                  <td class="muted">读过的书与摘抄</td>
+                  <td><a href="ContentList.html">2</a></td>
+                  <td><button class="btn sm" type="button">编辑</button> <button class="btn sm" type="button">删除</button></td>
+                </tr>
+              </table>
+              <div class="pager">
+                <span><span class="n">11</span>第 1 页 / 共 1 页 · 共 9 条</span>
+                <span>
+                  <label class="sr-only" for="tm-size">每页条数</label>
+                  <select class="select" id="tm-size" style="min-height: 24px; padding: 2px 20px 2px 6px;">
+                    <option>20</option>
+                    <option>50</option>
+                    <option>100</option>
+                  </select>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="modal-bg">
+      <div class="modal">
+        <div class="mh"><span class="n">12</span>删除分类「前端」？</div>
+        <div class="mb">
+          <p style="margin: 0;">挂着这个分类的 5 条内容不会被删，只是不再带这个分类。</p>
+          <p style="margin: 0;">它下面的 1 个子分类（组件）会上提一级，变成顶层分类。</p>
+        </div>
+        <div class="mf">
+          <button class="btn" type="button">取消</button>
+          <button class="btn danger" type="button">删除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="wf-notes">
+    <h2>P07 术语</h2>
+    <p class="ref">规范：35 · §P07</p>
+    <p class="muted">线框只是元素清单的示意：位置、形态（下拉 / 标签页 / 抽屉 / 折叠等）、文案、分组都由 UI 设计决定，不作约束。</p>
+    <p><span class="n">1</span>当前看的是哪个分类法的术语，以及可以切到站点上的其他分类法（含插件注册的）。切换即换路由 /admin/terms/{taxonomy}。分类法清单来自类型 / 分类法注册表（注册表 API 待补，先硬编码）。进这页需要能力 terms:{taxonomy}:manage。</p>
+    <p><span class="n">2</span>一个术语的字段集合，两种用途共用：新建一个术语，或载入一条已有术语改它（线框里是还没载入任何术语的新建态）。新建 POST /terms/{taxonomy}；更新 PUT /terms/{taxonomy}/{id}，带读取时记下的 version，412 表示别人先改过（冲突处理同 G3）。名称必填 → name。</p>
+    <p><span class="n">3</span>slug → slug，可由名称生成，也可自己填；同一分类法内唯一，重复时后端 409 / 422，错误属于这个字段——线框画的就是这个出错状态。</p>
+    <p><span class="n">4</span>父术语 → parentId。只有层级分类法有这项数据（平铺的分类法如「标签」没有）；自己和自己的后代不可选。</p>
+    <p><span class="n">5</span>描述 → description，多行文本。</p>
+    <p><span class="n">6</span>自定义字段：由分类法声明，逐个生成控件（控件种类见附录 A），存进 fields；media 类字段的取值走媒体选择器 P11。</p>
+    <p><span class="n">7</span>列表筛选条件：搜索 search=、只看顶层 topLevel=true、隐藏空术语 hideEmpty=true、排序 order=count（名称 / 数量）→ GET /terms/{taxonomy}?search&amp;topLevel&amp;hideEmpty&amp;order&amp;page。已生效的条件要能逐个清除。</p>
+    <p><span class="n">8</span>名称：层级分类法要能看出父子关系（线框用缩进示意）。选中一条即把它载入 2 的字段，列表里要能看出正在编辑的是哪一条。</p>
+    <p><span class="n">9</span>数量 = count，直接挂着这个术语的已发布内容数。选它跳到对应内容类型的列表并按这个术语筛选（term.{taxonomy}={termId}）。</p>
+    <p><span class="n">10</span>每条术语上的操作：编辑（载入 2 的字段）、删除（走 12 的确认）。DELETE /terms/{taxonomy}/{id}。</p>
+    <p><span class="n">11</span>分页信息：当前页 / 总页数 / 总条数与每页条数（20 / 50 / 100），同 G2；总数来自响应头 X-Total-Count。一个术语都没有时是空态（一句说明 + 新建入口）；筛选后没有结果是另一种空态（说明 + 清除筛选）。</p>
+    <p><span class="n">12</span>删除确认（普通确认，不是最高级危险确认）：要说清挂着这个术语的内容不会被删、只是不再带这个术语，它的子术语会上提一级。确认 → DELETE /terms/{taxonomy}/{id}，成功后给「已删除」反馈并刷新列表（反馈规则同 G5）。</p>
+  </aside>
+</div>
+</body>
+</html>

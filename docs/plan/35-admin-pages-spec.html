@@ -12,12 +12,12 @@
 
 <p class="eyebrow">三、实施 · 35</p>
 <h1>后台页面规范：功能、字段与交互</h1>
-<p class="lead">UI 方案与配色已定；这份是给最终 UI 设计与交互用的精确规范：每个页面有什么、每个字段叫什么、用什么控件、怎么校验、点下去调哪个接口、成功失败各显示什么、空 / 加载 / 无权限时长什么样。配套的低保真原型（线框 + 编号注释）在 Design 画布「NetPress 后台低保真原型」（<a href="https://claude.ai/artifact/9Y1szkQPXZCoKTBDgyoJY5">claude.ai/artifact/9Y1szkQPXZCoKTBDgyoJY5</a>，私有，需在画布的分享菜单里开放）上，画板编号与本文的页面编号一致（P01–P28）。约束与背景见 <a href="34-admin-ui-brief.html">34</a>，本文只讲页面本身。所有接口都是现成的 <code>/api/v1</code>，标 <span class="tag change">缺</span> 的是界面需要但后端还没有、阶段 6 要补的。</p>
+<p class="lead">UI 方案与配色已定；这份是给最终 UI 设计与交互用的精确规范：每个页面有什么、每个字段叫什么、用什么控件、怎么校验、点下去调哪个接口、成功失败各显示什么、空 / 加载 / 无权限时长什么样。配套的低保真原型（线框 + 编号注释）在 Design 画布「NetPress 后台低保真原型」（<a href="https://claude.ai/artifact/9Y1szkQPXZCoKTBDgyoJY5">claude.ai/artifact/9Y1szkQPXZCoKTBDgyoJY5</a>，私有，需在画布的分享菜单里开放）上，并导出了一份本地可直接打开的副本：<a href="../prototype/admin/index.html">docs/prototype/admin/index.html</a>（目录 + 28 页，每页顶部有上下页链接）；画板编号与本文的页面编号一致（P01–P28）。约束与背景见 <a href="34-admin-ui-brief.html">34</a>，本文只讲页面本身。<strong>本文和原型里只有两类是硬约束</strong>：数据与接口（字段、校验、状态码、能力）和必须存在的信息 / 状态；布局、控件形态、位置、分组、文案都是示意，由 UI 设计决定——文中出现的「下拉 / 标签页 / 抽屉 / 侧栏」等只是为了把元素说清，不是要求。所有接口都是现成的 <code>/api/v1</code>，标 <span class="tag change">缺</span> 的是界面需要但后端还没有、阶段 6 要补的。</p>
 
 <h2>怎么读</h2>
 <ul>
-  <li>每页：<strong>目的 / 入口 / 需要的能力</strong> → <strong>布局</strong>（区域）→ <strong>字段表</strong>（字段、控件、来源 / 校验）→ <strong>操作表</strong>（操作 → 接口 → 成功 / 失败）→ <strong>状态</strong>（空、加载、错误、无权限）→ <strong>备注</strong>。</li>
-  <li>控件名用附录 A 的词汇；接口写相对 <code>/api/v1</code> 的路径；「版本」指资源的 <code>version</code> 并发号（写请求带上，412 即冲突）。</li>
+  <li>每页：<strong>目的 / 入口 / 需要的能力</strong> → <strong>元素</strong>（有什么）→ <strong>字段表</strong>（字段、示意控件、来源 / 校验）→ <strong>操作表</strong>（操作 → 接口 → 成功 / 失败）→ <strong>状态</strong>（空、加载、错误、无权限）→ <strong>备注</strong>。</li>
+  <li>「控件」列是示意（附录 A 只是约定叫法，用来对应字段类型），形态由设计定；接口写相对 <code>/api/v1</code> 的路径；「版本」指资源的 <code>version</code> 并发号（写请求带上，412 即冲突）。</li>
   <li>通用部分（外壳、数据视图、表单、对话框、反馈）只在 §G 写一次，各页引用。</li>
 </ul>
 
@@ -55,6 +55,7 @@
 </table></div>
 
 <h2>G · 通用部分</h2>
+<p>这一节列的是所有页面共有的<strong>元素与行为</strong>；提到的部件名（工具条、芯片、骨架、toast…）是示意，不限定形态。</p>
 
 <h3>G1 外壳</h3>
 <div class="tbl-wrap"><table>
@@ -103,7 +104,7 @@
 <h2>P01 登录</h2>
 <p><strong>目的</strong>：进入后台。<strong>入口</strong>：任何需要登录的后台地址（带 <code>returnUrl</code>）。无需能力。</p>
 <div class="tbl-wrap"><table>
-  <tr><th>字段</th><th>控件</th><th>规则</th></tr>
+  <tr><th>字段</th><th>控件（示意）</th><th>规则</th></tr>
   <tr><td>登录名</td><td>文本（自动聚焦）</td><td>必填；允许中文；也可输入邮箱（后端按登录名找，邮箱登录 <span class="tag change">缺</span>）</td></tr>
   <tr><td>密码</td><td>密码（可显示）</td><td>必填</td></tr>
 </table></div>
@@ -135,7 +136,7 @@
 <h2>P04 内容列表</h2>
 <p><strong>目的</strong>：某个内容类型的全部内容。<strong>入口</strong>：侧栏该类型。每个类型一份，列与筛选来自类型声明（<span class="tag change">缺</span> 类型注册表 API：标签、支持的特性、字段、分类法、是否分层）。</p>
 <div class="tbl-wrap"><table>
-  <tr><th>筛选</th><th>控件</th><th>接口参数</th></tr>
+  <tr><th>筛选</th><th>控件（示意）</th><th>接口参数</th></tr>
   <tr><td>状态</td><td>顶部标签页：全部 / 草稿 / 待审 / 定时 / 已发布 / 私有 / 回收站（各带计数 <span class="tag change">缺</span>）</td><td><code>status=</code>（可多值逗号分隔）；私有要 <code>read_private</code></td></tr>
   <tr><td>搜索</td><td>搜索框</td><td><code>search=</code></td></tr>
   <tr><td>作者</td><td>用户选择（搜索）</td><td><code>author={userId}</code></td></tr>
@@ -165,9 +166,9 @@
 
 <h2>P05 内容编辑 / 新建</h2>
 <p><strong>目的</strong>：创建与修改一条内容。<strong>入口</strong>：列表、「新建」菜单、仪表盘。对象级能力：新建要 <code>create</code>；别人的要 <code>edit_others</code>；已发布的还要 <code>edit_published</code>；发布 / 定时 / 改为已发布要 <code>publish</code>（没有就只能「提交审核」= 状态 pending）。</p>
-<p><strong>布局</strong>：顶部条（返回、标题、状态标签、「保存草稿」「预览」「发布 / 更新」、更多 ▾）；主区（标题、正文、摘要、字段面板）；右侧栏（可折叠面板：状态与发布、永久链接、作者、分类法 ×N、特色图、模板、父级与排序、修订、语言）。</p>
+<p><strong>元素</strong>：操作（返回、保存草稿、预览、发布 / 更新 / 提交审核、移到回收站等）；标题、正文、摘要、字段面板；附属信息与设置（状态与发布、永久链接、作者、分类法 ×N、特色图、模板、父级与排序、修订、语言）。分区与形态由设计定。</p>
 <div class="tbl-wrap"><table>
-  <tr><th>字段</th><th>控件</th><th>显示条件</th><th>规则 / 接口字段</th></tr>
+  <tr><th>字段</th><th>控件（示意）</th><th>显示条件</th><th>规则 / 接口字段</th></tr>
   <tr><td>标题</td><td>大号单行输入</td><td>类型支持 Title</td><td><code>title</code>；可为空（显示「(无标题)」）；新建时 slug 自动从标题生成</td></tr>
   <tr><td>正文</td><td>区块编辑器插槽；阶段 6 过渡：最小区块编辑（段落 / 标题 / 列表 / 引用 / 图片 / 分隔线，上下移动、删除）；或「纯文本模式」</td><td>支持 Body</td><td><code>body</code>（区块树）或 <code>text</code>（纯文本，后端按段落转区块；二选一）；编辑器不认识的区块保持原样不丢</td></tr>
   <tr><td>摘要</td><td>多行文本</td><td>支持 Excerpt</td><td><code>excerpt</code></td></tr>
@@ -204,9 +205,9 @@
 
 <h2>P07 术语</h2>
 <p><strong>目的</strong>：管理某个分类法的术语。<strong>入口</strong>：侧栏「内容」组下每个分类法一项（或内容类型下的二级）。能力 <code>terms:{taxonomy}:manage</code>。</p>
-<p><strong>布局</strong>：左 1/3 新建 / 编辑表单（行内切换），右 2/3 列表（层级分类法缩进显示树）。</p>
+<p><strong>元素</strong>：新建 / 编辑表单，术语列表（层级分类法有树结构）。</p>
 <div class="tbl-wrap"><table>
-  <tr><th>字段</th><th>控件</th><th>规则</th></tr>
+  <tr><th>字段</th><th>控件（示意）</th><th>规则</th></tr>
   <tr><td>名称</td><td>文本</td><td>必填；<code>name</code></td></tr>
   <tr><td>slug</td><td>文本（自动从名称生成，可改）</td><td><code>slug</code>；同分类法内唯一（冲突 409 / 422）</td></tr>
   <tr><td>父术语</td><td>树形单选（只有层级分类法）</td><td><code>parentId</code>；不能选自己或后代</td></tr>
@@ -238,9 +239,9 @@
 
 <h2>P09 菜单</h2>
 <p><strong>目的</strong>：编辑导航菜单并分配到主题位置。</p>
-<p><strong>布局</strong>：顶部菜单选择（下拉 + 新建 + 重命名 + 删除）；左栏「添加项」（折叠面板：内容 / 术语 / 自定义链接）；中栏菜单项树（拖拽排序与缩进）；右栏 / 底部「菜单位置」勾选 + 保存。</p>
+<p><strong>元素</strong>：菜单的选择 / 新建 / 重命名 / 删除；「添加项」（内容 / 术语 / 自定义链接）；菜单项树（排序与层级可调）；菜单位置的分配；保存。</p>
 <div class="tbl-wrap"><table>
-  <tr><th>字段</th><th>控件</th><th>规则</th></tr>
+  <tr><th>字段</th><th>控件（示意）</th><th>规则</th></tr>
   <tr><td>菜单名称 / slug</td><td>文本</td><td><code>name</code> 必填、<code>slug</code> 自动</td></tr>
   <tr><td>位置</td><td>复选（主题声明的位置，如 primary「主导航」、footer「页脚链接」）</td><td><code>locations</code>；位置列表来自当前主题的 <code>theme.json</code>（<span class="tag change">缺</span> API，先读主题列表 + 清单）；一个位置只能挂一个菜单，勾选时提示会替换</td></tr>
   <tr><td>菜单项</td><td>树；每项展开可编辑：标签、种类（content / term / url / custom）、目标（内容选择 / 术语选择）、地址（url）、自定义字段（声明的，如「新窗口打开」）</td><td><code>items</code>（树，带 <code>id</code> 的是更新，保持 ID 稳定）；<code>kind</code>、<code>label</code>（内容 / 术语项留空则用其标题）、<code>targetId</code>、<code>url</code>、<code>fields</code>、<code>children</code></td></tr>
@@ -267,7 +268,7 @@
 <h2>P11 媒体选择器（弹窗）</h2>
 <div class="tbl-wrap"><table>
   <tr><th>部件</th><th>规格</th></tr>
-  <tr><td>标签页</td><td>媒体库 / 上传（同 P10 的上传与筛选，默认按调用方限定的 MIME 前缀过滤）</td></tr>
+  <tr><td>分组</td><td>媒体库 / 上传（同 P10 的上传与筛选，默认按调用方限定的 MIME 前缀过滤）</td></tr>
   <tr><td>选择</td><td>单选（特色图、字段 media）或多选（字段多值、区块画廊）；右侧显示选中项的替代文本 / 说明可改</td></tr>
   <tr><td>返回</td><td>「使用所选」→ 回传媒体 ID（与 url、宽高给调用方显示）</td></tr>
 </table></div>
@@ -283,7 +284,7 @@
 
 <h2>P13 用户编辑 / 新建</h2>
 <div class="tbl-wrap"><table>
-  <tr><th>字段</th><th>控件</th><th>规则</th></tr>
+  <tr><th>字段</th><th>控件（示意）</th><th>规则</th></tr>
   <tr><td>登录名</td><td>文本</td><td>必填、唯一（409）；允许中文；<code>userName</code></td></tr>
   <tr><td>邮箱</td><td>邮箱</td><td>必填、格式、唯一；<code>email</code></td></tr>
   <tr><td>显示名</td><td>文本</td><td>默认同登录名；<code>displayName</code></td></tr>
@@ -308,7 +309,7 @@
 
 <h2>P15 我的账户</h2>
 <div class="tbl-wrap"><table>
-  <tr><th>标签页</th><th>字段 / 内容</th><th>接口</th></tr>
+  <tr><th>分组</th><th>字段 / 内容</th><th>接口</th></tr>
   <tr><td>资料</td><td>显示名、slug、简介、头像、邮箱、自定义字段（登录名只读；角色只读）</td><td><code>GET / PUT /me</code></td></tr>
   <tr><td>密码</td><td>当前密码、新密码、确认新密码（强度提示）</td><td><code>POST /me/password</code>（currentPassword、newPassword）；400 / 422 显示原因</td></tr>
   <tr><td>个人访问令牌</td><td>列表：名字、前缀（<code>np_xxxx</code>）、范围（能力列表或「不限」）、过期时间、最后使用、创建时间、吊销；新建表单：名字（必填）、范围（能力多选或「与我相同」）、过期（无 / 30 天 / 90 天 / 自定义日期）</td><td><code>GET /me/tokens</code>、<code>POST /me/tokens</code>（name、scopes、expiresAt）→ 响应 <code>secret</code> <strong>只出现这一次</strong>：对话框显示明文 + 复制 + 「我已保存」才可关闭；<code>DELETE /me/tokens/{id}</code>；令牌登录的会话不能创建令牌（按钮禁用并说明）</td></tr>
@@ -324,9 +325,9 @@
 </table></div>
 
 <h2>P17 主题设置</h2>
-<p><strong>布局</strong>：顶部主题名 + 「预览」「重置为默认」；标签页：选项 / 风格变体 / 全局样式 / 区域；底部保存条。</p>
+<p><strong>元素</strong>：主题名、预览、重置为默认；四组设置：选项 / 风格变体 / 全局样式 / 区域；保存。</p>
 <div class="tbl-wrap"><table>
-  <tr><th>标签页</th><th>内容</th><th>接口</th></tr>
+  <tr><th>分组</th><th>内容</th><th>接口</th></tr>
   <tr><td>选项</td><td>由主题清单的 <code>options</code> 声明生成：按 <code>group</code> 分组为子标签或折叠面板；每项：标签、说明、控件（按类型，下表）、默认值提示、「已自定义」标记；有效值 = 已存值叠加默认</td><td><code>GET /admin/themes/{id}/options</code>（declarations：name、type、label、group、description、default、options、item；values；effective）；<code>PUT …/options</code>（values 对象；422 带错误）</td></tr>
   <tr><td>风格变体</td><td>卡片单选（含父主题的），当前选中高亮，「不用变体」</td><td><code>GET …/variations</code>；保存走 <code>PUT …/settings</code> 的 <code>variation</code></td></tr>
   <tr><td>全局样式</td><td>设计令牌覆盖（调色板 / 字体 / 字号 / 间距 / 布局宽度：主题 <code>settings</code> 声明了哪些就给哪些）+ 「自定义 CSS」文本（保存按 <code>html:unfiltered</code> 清洗）</td><td><code>PUT …/settings</code> 的 <code>styles</code>（对象，结构与主题的 <code>styles/*.json</code> 相同）</td></tr>
@@ -334,7 +335,7 @@
   <tr><td>重置</td><td>危险确认：清空该主题的全部设置</td><td><code>DELETE …/settings</code></td></tr>
 </table></div>
 <div class="tbl-wrap"><table>
-  <tr><th>选项类型</th><th>控件</th><th>说明</th></tr>
+  <tr><th>选项类型</th><th>控件（示意）</th><th>说明</th></tr>
   <tr><td>boolean</td><td>开关</td><td>—</td></tr>
   <tr><td>text</td><td>单行文本</td><td>—</td></tr>
   <tr><td>number</td><td>数字</td><td>—</td></tr>
@@ -370,7 +371,7 @@
 
 <h2>P20 添加插件</h2>
 <div class="tbl-wrap"><table>
-  <tr><th>标签页</th><th>内容</th><th>接口</th></tr>
+  <tr><th>分组</th><th>内容</th><th>接口</th></tr>
   <tr><td>从插件源</td><td>搜索框 + 源选择（全部 / 某个源）；结果卡：包 ID、最新版本、标题、描述、作者、来源；点「安装」→ 对话框：版本（默认最新稳定版，可输入）、装完启用（默认开）、查漏洞库（默认开）、强制（默认关，说明「越过审计里的错误；签名与哈希不能越过」）、期望 SHA-256（可选）</td><td><code>GET /admin/plugins/search?q&amp;take</code>；<code>POST /admin/plugins/install-from-source</code>（id、version、source、sha256、force、enable、audit）</td></tr>
   <tr><td>上传</td><td>拖放 / 选择 .nupkg；同样的选项</td><td><code>POST /admin/plugins/install</code>（multipart：file、sha256、force、enable、audit）</td></tr>
   <tr><td>结果</td><td>成功：ID、版本、SHA-256、签名者 / 指纹 / 是否受信、「替换了同版本」、已启用与否 + 「去启用」；失败 422：审计发现表（级别 error / warning、代码、消息），下方「勾选强制后重试」（签名 / 哈希类不可）；403 不可变</td><td>响应 <code>succeeded、id、version、sha256、signature、findings、replaced、descriptor</code></td></tr>
@@ -390,7 +391,7 @@
 
 <h2>P22 站点设置</h2>
 <div class="tbl-wrap"><table>
-  <tr><th>字段</th><th>控件</th><th>规则</th></tr>
+  <tr><th>字段</th><th>控件（示意）</th><th>规则</th></tr>
   <tr><td>站点名</td><td>文本</td><td>必填；<code>name</code></td></tr>
   <tr><td>副标题</td><td>文本</td><td><code>description</code></td></tr>
   <tr><td>主域名地址</td><td>URL</td><td>必填、绝对地址；<code>url</code>；说明「所有链接都指向它；随请求域名的开关在部署配置里」</td></tr>
@@ -412,7 +413,7 @@
 
 <h2>P25 诊断</h2>
 <div class="tbl-wrap"><table>
-  <tr><th>标签页</th><th>内容</th><th>接口</th></tr>
+  <tr><th>分组</th><th>内容</th><th>接口</th></tr>
   <tr><td>Shell</td><td>安全模式横幅（步骤、插件、原因）；描述版本、构建时间、总耗时；各步耗时的横向条（Resolve → Load → ConfigureServices → Configure → Theme → Freeze → Migrate → Ready）；插件顺序（<code>id@version</code> 链）；服务替换表（类型、替换者、是否声明）；告警列表；这次执行的迁移（插件、耗时）；未回收的旧 Shell 数</td><td><code>GET /admin/diagnostics/shell</code></td></tr>
   <tr><td>钩子</td><td>表：钩子、插件、处理器 ID、种类、优先级、前后约束、被谁移除、调用次数、错误数、总耗时 / 平均；可按钩子 / 插件筛选，按耗时 / 错误排序；错误数 &gt; 0 高亮；「统计已开启」提示</td><td><code>GET /admin/diagnostics/hooks</code></td></tr>
   <tr><td>注册表</td><td>按插件分组：注册表类型、实现类型</td><td><code>GET /admin/diagnostics/registries</code></td></tr>
@@ -436,38 +437,39 @@
 <h2>P28 反馈与状态样式板</h2>
 <p>一块画板集中画出：toast 三种、站点级横幅（持久 / 可关）、页面横幅、确认 / 危险确认 / 长操作进行中 / 结果（成功 / 失败）对话框、并发冲突对话框、表单校验（字段级 + 汇总）、空状态两种、加载骨架、401 / 403 / 404 / 503 页、断线重连条。</p>
 
-<h2>D · 画原型时定下的细节（对规范的补充）</h2>
-<p>四位执行者画 28 块画板时提出的疑问，这里一次定下，最终 UI 照此做；与上文冲突的以这里为准。</p>
+<h2>D · 画原型时澄清的事实（对规范的补充）</h2>
+<p>执行者画 28 块画板时提出的疑问，这里只回答<strong>事实</strong>（后端行为、数据、能力）；凡属布局、形态、文案的问题一律交给 UI 设计，画板上出现的任何一种画法都只是示意。</p>
 <div class="tbl-wrap"><table>
-  <tr><th>页</th><th>决定</th></tr>
-  <tr><td>P01</td><td>未安装时<strong>直接跳</strong>安装向导，不显示登录表单（画板上的提示态只是跳转前的瞬态）；「忘记密码？」灰字不可点，阶段 6 不做找回密码。</td></tr>
-  <tr><td>P03</td><td>通知没有独立端点：由 <code>GET /admin/diagnostics</code> 与各待审计数拼出；已读状态、命令面板的「最近使用」都存浏览器本地。</td></tr>
-  <tr><td>P04</td><td>草稿行不显示「查看」（草稿预览是缺口）；「清空回收站」放回收站标签页右上；每个挂接的分类法各一列；可索引字段列默认隐藏，列设置里打开。</td></tr>
-  <tr><td>P05</td><td>编辑页<strong>保留外壳</strong>，但进入时侧栏自动折叠成图标栏（主区 + 300 右栏）；「更多 ▾」= 移到回收站、复制地址、查看修订；纯文本 / 区块模式的切换放正文面板头部；离开有未保存改动要确认。</td></tr>
-  <tr><td>P06</td><td>只选一条修订时与<strong>当前版本</strong>比；冲突对话框显示改动人与时间，并给「查看对方改动」（重新 GET 后前端算差异，可降级为只显示人与时间）。</td></tr>
-  <tr><td>P07</td><td>页内有分类法标签页切换（与侧栏入口并存）；列表按 G2 分页。</td></tr>
-  <tr><td>P08</td><td><code>GET /comments</code> 支持 <code>search=</code>，保留搜索框；「编辑评论」缺 API，灰显。</td></tr>
-  <tr><td>P09</td><td>菜单名称 / slug 在左栏「菜单设置」面板；菜单项种类：content（内容，未发布不输出）、term（术语归档）、url（任意地址）、custom（<strong>只有标签</strong>：分组标题或下拉父项，不填地址，地址由主题 / 插件决定）。</td></tr>
-  <tr><td>P10</td><td>上传时填的标题 / 替代文本 / 说明「套用到这一批」，之后逐个在详情改；多选删除 = 逐条 <code>DELETE</code>（G2 批量规则）；413 的文件在队列里标失败可重试。</td></tr>
-  <tr><td>P11</td><td>选中项的替代文本 / 说明在「使用所选」之前 <code>PATCH</code>；单选 / 多选由调用方决定；调用方限定的类型筛选锁定不可改。</td></tr>
-  <tr><td>P12 / P13</td><td>用户列表不做批量（没有批量端点）；<strong>不能删除自己</strong>（后端 400）；「重置密码」「解锁」缺 API 灰显；密码字段只在新建；新建与编辑是两个路由。</td></tr>
-  <tr><td>P14</td><td>角色 API 阶段 6 补，带 <code>version</code>（412 同 G3）；删除角色是小对话框：先选「把用户转到哪个角色」再危险确认；管理员的 <code>site:*</code> 锁定不可去。</td></tr>
-  <tr><td>P15</td><td>令牌范围用一个下拉切换「不限 / 与我相同 / 指定能力」，选「指定能力」才展开能力多选。</td></tr>
-  <tr><td>P16</td><td>预览浮条放在通知区（与站点级横幅同一处），不压顶栏。</td></tr>
-  <tr><td>P17</td><td>画板里的「首页文章数（number）」「页脚菜单（menu）」「置顶文章（content）」是为了展示控件编的示例声明，Aurora 实际没有；全局样式的令牌清单按主题 <code>settings</code>：调色板（Aurora：primary / surface…，允许自定义颜色）、字体族（body…）、字号（md / xl…）、布局宽度（正文 720px / 宽版 1200px）；<strong>一个保存条</strong>：按改过的标签页分别发请求，顺序 <code>PUT settings</code>（变体 + 全局样式）→ <code>PUT options</code> → 各区域 <code>PUT regions/{region}</code>，逐项显示结果，失败的那项保留未保存改动。</td></tr>
-  <tr><td>P18</td><td>模板覆盖带 <code>version</code>，412 冲突对话框适用。</td></tr>
-  <tr><td>P19 – P21</td><td>不可变部署横幅是持久的（不可关），出现时隐藏添加 / 更新 / 卸载；审计发现表加「可否强制」列（签名 / 哈希不可）；上传安装没有版本选项（取自包）；「结果」是两个来源共用的下方面板；卸载对话框是同一个组件，列表的「卸载」与详情的危险区都能弹；内置模块的自动更新列显示「—」。</td></tr>
-  <tr><td>P23</td><td>4 组以内用面板，4 组以上用标签页。</td></tr>
-  <tr><td>P24</td><td>类型下拉 = 已出现过的类型 + 可输入；「租约到期」列只对运行中的任务有值。</td></tr>
-  <tr><td>P25</td><td>钩子表 10 列：提供列设置（显隐）与横向滚动，默认隐藏「前后约束」「处理器 ID」。</td></tr>
-  <tr><td>P26</td><td>导出：少量同步下载，超过 5000 条排成后台任务，完成后在通知里给下载链接（阈值随后端定）。</td></tr>
-  <tr><td>P27</td><td>向导没有外壳（未安装时没有侧栏与用户），只有「NetPress 安装」顶栏与步骤条。</td></tr>
-  <tr><td>通用</td><td>画板把同页的多个标签页纵向排开只是为了一次看全，实际一次只显示一个；画板右栏的编号注释与本文冲突时以本文（含本节）为准。</td></tr>
+  <tr><th>页</th><th>事实</th></tr>
+  <tr><td>P01</td><td>站点未安装（<code>isInstalled=false</code>）时进入后台会转到安装向导，登录表单不出现；找回密码、注册、两步验证、外部登录都还没有后端。</td></tr>
+  <tr><td>P03</td><td>没有通知接口：通知由 <code>GET /admin/diagnostics</code> 与各待审计数拼出；已读状态、命令面板的最近使用没有后端存储（只能存浏览器本地）。</td></tr>
+  <tr><td>P04</td><td>草稿没有可访问的前台地址（草稿预览是缺口）；没有批量端点与状态计数端点；可索引字段才可用于筛选与排序。</td></tr>
+  <tr><td>P05</td><td>正文可以提交区块树 <code>body</code> 或纯文本 <code>text</code>（二选一，后端把纯文本按段落转成段落区块）；编辑器不认识的区块应原样保留；没有自动保存端点（存储层有）。</td></tr>
+  <tr><td>P06</td><td>修订接口只返回各修订的完整内容，差异需要前端计算；412 响应不带「谁改的」，要重新 <code>GET</code> 才知道改动人与时间。</td></tr>
+  <tr><td>P07</td><td>分类法清单没有列表接口（缺口）；术语列表支持 <code>search / parent / topLevel / hideEmpty / order=count</code> 与分页。</td></tr>
+  <tr><td>P08</td><td><code>GET /comments</code> 支持 <code>search=</code>；没有「编辑评论正文」的接口；删除评论会连回复一起删。</td></tr>
+  <tr><td>P09</td><td>菜单项种类：content（指向内容，未发布不输出）、term（术语归档）、url（任意地址）、custom（只有标签：分组标题或父项，不填地址，由主题 / 插件决定去向）；菜单位置由当前主题的 <code>theme.json</code> 声明，一个位置只挂一个菜单；菜单项带 <code>id</code> 提交即更新（保持 ID 稳定）。</td></tr>
+  <tr><td>P10</td><td>上传接口一次一个文件，可同时带 title / alt / caption；超过大小上限返回 413；没有批量删除与「谁引用了它」的接口；派生尺寸（缩略图）还没做。</td></tr>
+  <tr><td>P11</td><td>选中项的 alt / caption 修改走 <code>PATCH /media/{id}</code>；单选还是多选由调用它的字段 / 区块决定。</td></tr>
+  <tr><td>P12 / P13</td><td>删用户必须指定 <code>reassignTo</code>（内容接收者）；不能删除自己（后端 400）；没有批量端点；「重置他人密码」「解锁」没有接口；密码只能在创建时设置。</td></tr>
+  <tr><td>P14</td><td>角色 / 能力接口是缺口；预置角色不可删；管理员角色的 <code>site:*</code> 能力不能去掉（防锁死）；停用的插件的能力仍可能留在角色记录里但不生效。</td></tr>
+  <tr><td>P15</td><td>令牌明文只在创建响应里出现一次；范围可不限或限定为能力子集（只能是自己拥有的能力的交集）；令牌登录的会话不能创建令牌。</td></tr>
+  <tr><td>P16</td><td>主题不能从后台安装（文件部署）；预览 cookie 1 小时、只对本人生效；启用带程序集的主题会重建站点运行时。</td></tr>
+  <tr><td>P17</td><td>主题选项十种类型（boolean / text / number / select / color / media / menu / content / html / list）；画板为了展示全部类型补了三个 Aurora 实际没有的示例声明（首页文章数、页脚菜单、置顶文章）；设置分三个接口：<code>PUT …/options</code>（选项值）、<code>PUT …/settings</code>（变体 + 全局样式，可一起带 options）、<code>PUT …/regions/{region}</code>（区域）；Aurora 的全局样式令牌：调色板（primary / surface 等，允许自定义颜色）、字体族（body）、字号（md / xl）、布局宽度（正文 720px / 宽版 1200px）。</td></tr>
+  <tr><td>P18</td><td>模板覆盖带 <code>version</code>（412 适用）；只能列出已覆盖的模板，主题全部模板文件的列表是缺口；保存前校验，错误 422、警告随成功响应返回。</td></tr>
+  <tr><td>P19 – P21</td><td>不可变部署模式下安装 / 卸载 / 更新 / 自动更新 / 包同步都返回 403；审计发现里签名 / 哈希类错误不能用 <code>force</code> 越过；上传安装没有版本参数（版本取自包）；启用 / 停用 / 更新 / 回滚 / 恢复都会重建站点运行时，失败时站点不变并返回步骤与插件；内置模块没有包，不能卸载、不能设自动更新、不会被熔断；插件清单全文的详情接口是缺口。</td></tr>
+  <tr><td>P23</td><td>声明式设置页与 <code>/settings/{key}</code> 是缺口；控件类型与主题选项同一套。</td></tr>
+  <tr><td>P24</td><td>没有列出任务类型的接口（只能从已出现的任务归纳）；<code>leaseUntil</code> 只对运行中的任务有值。</td></tr>
+  <tr><td>P25</td><td>钩子统计默认开启（调用次数、错误数、耗时都有值）；钩子表字段多（10 项），信息都要能看到，怎么呈现由设计定。</td></tr>
+  <tr><td>P26</td><td>审计日志没有后端；导出的形式（同步下载还是后台任务）随后端定。</td></tr>
+  <tr><td>P27</td><td>安装向导没有接口（现在是命令行）；未安装时没有用户、没有导航。</td></tr>
+  <tr><td>通用</td><td>画板把同页的几个视图一起画出只是为了看全；画板右栏的编号注释与本文冲突时以本文为准。</td></tr>
 </table></div>
+<p><strong>以下由 UI 设计决定，本文与画板不作约束</strong>：编辑页是否保留全局导航、各附属面板的组织方式；预览浮条、站点级提示、批量进度的呈现位置；列表是表格还是卡片、筛选与计数的形态；表单分组是分页、面板还是单页滚动；主题设置的保存是一次还是分组保存（后端是三个接口，可任意组合）；对话框 / 抽屉 / 行内展开的选择；所有文案。</p>
 
 <h2>附录 A · 控件词汇与字段类型映射</h2>
 <div class="tbl-wrap"><table>
-  <tr><th>类型（内容字段 / 主题选项 / 设置）</th><th>控件</th><th>声明里的设置</th></tr>
+  <tr><th>类型（内容字段 / 主题选项 / 设置）</th><th>控件（示意）</th><th>声明里的设置</th></tr>
   <tr><td>text</td><td>单行文本</td><td>maxLength、占位</td></tr>
   <tr><td>textarea</td><td>多行文本</td><td>maxLength</td></tr>
   <tr><td>richtext</td><td>受限富文本（阶段 6：加粗 / 斜体 / 链接 / 列表 / 引用；块级白名单）</td><td>—</td></tr>
