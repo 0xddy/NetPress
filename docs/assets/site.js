@@ -37,6 +37,7 @@
       { href: "plan/33-collaboration.html", num: "33", title: "协作范式：主管与执行者" },
       { href: "plan/34-admin-ui-brief.html", num: "34", title: "后台界面设计：需求与注意事项" },
       { href: "plan/35-admin-pages-spec.html", num: "35", title: "后台页面规范：功能、字段与交互" },
+      { href: "plan/36-np-ui.html", num: "36", title: "NP/UI 后台组件库规划" },
     ]},
   ];
 
