@@ -12,6 +12,8 @@
 .pg-block ul { margin: 0; padding-left: 20px; line-height: 26px; }
 .pg-img { aspect-ratio: 16 / 5; border-radius: var(--npa-r-md); background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%); }
 .pg-unknown { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed var(--npa-border-emphasis); border-radius: var(--npa-r-md); color: var(--npa-text-2); font-size: var(--npa-fs-sm); }
+.pg-tip { position: relative; display: inline-flex; }
+.pg-tip > .np-tooltip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: var(--npa-z-tooltip); white-space: nowrap; }
 .pg-term-tree { display: flex; flex-direction: column; gap: 6px; max-height: 196px; overflow: auto; padding: 2px; }
 .pg-term-tree .np-check { padding-left: var(--pg-indent, 0); }
 </style>
@@ -50,13 +52,13 @@
             </div>
           </div>
           <div style="border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); overflow: hidden;">
-            <div class="np-row" role="toolbar" aria-label="插入区块" style="gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--npa-border); background: var(--npa-surface-subtle);">
-              <button type="button" class="np-btn np-btn--ghost np-btn--sm"><np-icon name="plus" size="16"></np-icon>段落</button>
-              <button type="button" class="np-btn np-btn--ghost np-btn--sm">标题</button>
-              <button type="button" class="np-btn np-btn--ghost np-btn--sm"><np-icon name="list" size="16"></np-icon>列表</button>
-              <button type="button" class="np-btn np-btn--ghost np-btn--sm">引用</button>
-              <button type="button" class="np-btn np-btn--ghost np-btn--sm"><np-icon name="media" size="16"></np-icon>图片</button>
-              <button type="button" class="np-btn np-btn--ghost np-btn--sm"><np-icon name="minus" size="16"></np-icon>分隔线</button>
+            <div class="np-row" role="toolbar" aria-label="插入区块" style="gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--npa-border); background: var(--npa-surface-subtle);">
+              <button type="button" class="np-icon-btn" aria-label="段落"><np-icon name="paragraph" size="18"></np-icon></button>
+              <button type="button" class="np-icon-btn" aria-label="标题"><np-icon name="heading" size="18"></np-icon></button>
+              <button type="button" class="np-icon-btn" aria-label="列表"><np-icon name="list" size="18"></np-icon></button>
+              <span class="pg-tip"><button type="button" class="np-icon-btn is-hover" aria-label="引用"><np-icon name="quote" size="18"></np-icon></button><span class="np-tooltip np-arrow" data-placement="bottom" role="tooltip">引用</span></span>
+              <button type="button" class="np-icon-btn" aria-label="图片"><np-icon name="media" size="18"></np-icon></button>
+              <button type="button" class="np-icon-btn" aria-label="分隔线"><np-icon name="divider" size="18"></np-icon></button>
             </div>
             <div class="pg-blocks" style="padding: 12px 12px 16px;">
               <div class="pg-block">

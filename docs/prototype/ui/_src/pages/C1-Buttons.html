@@ -93,10 +93,11 @@
         <div class="sb-item"><button type="button" class="np-icon-btn" aria-label="编辑"><np-icon name="edit" size="18"></np-icon></button><span class="sb-cap">md · 36</span></div>
         <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--lg" aria-label="通知，3 条未读"><np-icon name="bell" size="20"></np-icon><span class="np-dot-count" aria-hidden="true">3</span></button><span class="sb-cap">lg · 40（顶栏）</span></div>
         <div class="sb-item"><button type="button" class="np-icon-btn is-hover" aria-label="复制"><np-icon name="copy" size="18"></np-icon></button><span class="sb-cap">悬停</span></div>
+        <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="加粗" aria-pressed="true"><np-icon name="bold" size="16"></np-icon></button><span class="sb-cap">按下 · 开关</span></div>
         <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="下一页"><np-icon name="chevron-right" size="16"></np-icon></button><span class="sb-cap">描边 · 分页</span></div>
         <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="上一页" disabled><np-icon name="chevron-left" size="16"></np-icon></button><span class="sb-cap">禁用</span></div>
       </div>
-      <p class="sb-cap">图标按钮没有文字，必须带 aria-label，悬停 400 ms 出提示框（同 aria-label）。</p>
+      <p class="sb-cap">图标按钮没有文字，必须带 aria-label，悬停 400 ms 出提示框（同 aria-label）。只用在含义约定俗成、反复点的地方：编辑器工具栏、行内操作、关闭、翻页。加粗、斜体这类开关用 aria-pressed 表示按下。</p>
     </section>
 
     <section class="sb-panel">

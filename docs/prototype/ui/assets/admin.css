@@ -496,6 +496,7 @@
 .np-icon-btn--outline { border: 1px solid var(--npa-border-strong); background: var(--npa-surface); }
 .np-icon-btn[disabled] { color: var(--npa-text-disabled); cursor: not-allowed; background: transparent; }
 .np-icon-btn--outline[disabled] { background: var(--npa-surface-subtle); border-color: var(--npa-border); }
+.np-icon-btn[aria-pressed="true"] { background: var(--npa-accent-soft); color: var(--npa-text); box-shadow: var(--npa-ring-inset); }
 .np-dot-count { position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--npa-r-full); background: var(--npa-danger-solid); color: var(--npa-text-inverse); font-size: var(--npa-fs-xs); line-height: 16px; font-weight: var(--npa-fw-semibold); text-align: center; box-shadow: var(--npa-ring-surface); }
 
 .np-spinner {
