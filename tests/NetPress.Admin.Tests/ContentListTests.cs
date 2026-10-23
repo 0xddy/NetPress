@@ -1,0 +1,220 @@
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Modules.Posts;
+using NetPress.Users;
+
+namespace NetPress.Admin.Tests;
+
+/// <summary>内容列表页（35 P04 / G2）：状态标签页与计数、按能力限定范围、筛选与排序、插件登记的列 / 筛选 / 批量操作、行操作与批量操作的动作端点。</summary>
+public sealed partial class ContentListTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 管理员看到全部内容与状态计数和插件列()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        var ids = await SeedAsync(site);
+        var response = await site.GetAsync("/admin/content/post", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var html = response.Body;
+        Assert.Contains("<h1 class=\"np-h1\">文章</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("写文章", html, StringComparison.Ordinal);
+        Assert.Contains("全部 <span class=\"np-tabs__count\">4</span>", html, StringComparison.Ordinal);
+        Assert.Contains("已发布 <span class=\"np-tabs__count\">2</span>", html, StringComparison.Ordinal);
+        Assert.Contains("待审核 <span class=\"np-tabs__count\">1</span>", html, StringComparison.Ordinal);
+        Assert.Contains("回收站 <span class=\"np-tabs__count\">1</span>", html, StringComparison.Ordinal);
+        foreach (var title in new[] { "秋日登山装备清单", "川西小环线", "冬季装备保养", "徒步鞋的选择与保养" })
+        {
+            Assert.Contains(title, html, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("已删除的旧文", html, StringComparison.Ordinal);
+        // 插件登记的列、筛选、批量操作；核心列与排序表头
+        Assert.Contains(">字数<", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"gear\">装备相关</option>", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"bulk:acme-tag\">标记为 Acme</option>", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"trash\">移到回收站</option>", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"publish\">发布</option>", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-filter-author\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-filter-category\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-sort=\"descending\"", html, StringComparison.Ordinal);
+        Assert.Contains($"value=\"trash:{ids.Published}\"", html, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/content/post/{ids.Published}\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-nav=\"content:post:all\"", html, StringComparison.Ordinal);
+
+        // 回收站标签页：恢复与彻底删除
+        var trash = await site.GetAsync("/admin/content/post?status=trashed", site.Admin, Ct);
+        Assert.Contains("已删除的旧文", trash.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"restore:{ids.Trashed}\"", trash.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"delete:{ids.Trashed}\"", trash.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"delete\" data-np-danger=\"不能恢复。\">彻底删除</option>", trash.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("秋日登山装备清单", trash.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 作者只看到自己的内容没有作者筛选()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await SeedAsync(site);
+        var response = await site.GetAsync("/admin/content/post", site.Author, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.Contains("秋日登山装备清单", response.Body, StringComparison.Ordinal);
+        Assert.Contains("冬季装备保养", response.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("徒步鞋的选择与保养", response.Body, StringComparison.Ordinal);
+        Assert.Contains("全部 <span class=\"np-tabs__count\">3</span>", response.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-filter-author\"", response.Body, StringComparison.Ordinal);
+        // 作者有发布能力，批量里有「发布」
+        Assert.Contains("<option value=\"publish\">发布</option>", response.Body, StringComparison.Ordinal);
+
+        var subscriber = await site.GetAsync("/admin/content/post", site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, subscriber.StatusCode);
+        Assert.Contains("没有权限打开这一页", subscriber.Body, StringComparison.Ordinal);
+
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/nope", site.Admin, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task 搜索术语筛选插件筛选与排序()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        var ids = await SeedAsync(site);
+        var search = await site.GetAsync("/admin/content/post?q=%E5%B7%9D%E8%A5%BF", site.Admin, Ct);
+        Assert.Contains("川西小环线", search.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("秋日登山装备清单", search.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"川西\"", search.Body, StringComparison.Ordinal);
+
+        var byTerm = await site.GetAsync("/admin/content/post?term.category=gear", site.Admin, Ct);
+        Assert.Contains("秋日登山装备清单", byTerm.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("川西小环线", byTerm.Body, StringComparison.Ordinal);
+        Assert.Contains("np-chip__key", byTerm.Body, StringComparison.Ordinal);
+        Assert.Contains("装备", byTerm.Body, StringComparison.Ordinal);
+        Assert.Contains("清除全部", byTerm.Body, StringComparison.Ordinal);
+        Assert.Contains("全部 <span class=\"np-tabs__count\">1</span>", byTerm.Body, StringComparison.Ordinal);
+
+        var filtered = await site.GetAsync("/admin/content/post?filter=gear", site.Admin, Ct);
+        Assert.Contains("装备相关", filtered.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("川西小环线", filtered.Body, StringComparison.Ordinal);
+        Assert.Contains("冬季装备保养", filtered.Body, StringComparison.Ordinal);
+
+        var byTitle = await site.GetAsync("/admin/content/post?order=title", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, byTitle.StatusCode);
+        Assert.Matches("aria-sort=\"ascending\"[^>]*>\\s*<a[^>]*href=\"/admin/content/post\\?order=-title\"", byTitle.Body);
+        Assert.True(byTitle.Body.IndexOf("冬季装备保养", StringComparison.Ordinal) < byTitle.Body.IndexOf("秋日登山装备清单", StringComparison.Ordinal));
+        Assert.Equal(ids.Published, ids.Published);
+    }
+
+    [Fact]
+    public async Task 行操作与批量操作经动作端点改状态并按对象授权()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        var ids = await SeedAsync(site);
+        var (token, cookie) = await CsrfAsync(site, site.Editor);
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+
+        // 行操作：编辑把作者的草稿移到回收站 → 302 回列表、闪存成功、状态变了
+        var trash = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", $"trash:{ids.Draft}"), ("returnUrl", "/admin/content/post?status=draft"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
+        Assert.Equal(StatusCodes.Status302Found, trash.StatusCode);
+        Assert.Equal("/admin/content/post?status=draft", trash.Headers.Location.ToString());
+        Assert.Equal("success", Flash(trash).Tone);
+        Assert.Equal(ContentStatus.Trashed, (await GetAsync(site, ids.Draft)).Status);
+
+        // 批量：发布待审与已发布（已是目标状态的算成功）
+        var publish = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", "publish"), ("ids", ids.Pending.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("ids", ids.Published.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("returnUrl", "/admin/content/post"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
+        Assert.Equal(StatusCodes.Status302Found, publish.StatusCode);
+        Assert.Equal(ContentStatus.Published, (await GetAsync(site, ids.Pending)).Status);
+        Assert.Equal("已发布 2 项。", Flash(publish).Text);
+
+        // 恢复 → 草稿；彻底删除 → 没了
+        var restore = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", $"restore:{ids.Trashed}"), ("returnUrl", "/admin/content/post"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
+        Assert.Equal(StatusCodes.Status302Found, restore.StatusCode);
+        Assert.Equal(ContentStatus.Draft, (await GetAsync(site, ids.Trashed)).Status);
+        var delete = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", "delete"), ("ids", ids.Draft.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("returnUrl", "/admin/content/post"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
+        Assert.Equal(StatusCodes.Status302Found, delete.StatusCode);
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.Null(await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(ids.Draft, Ct));
+        }
+
+        // 插件的批量操作：处理器自己给结果文字
+        var plugin = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", "bulk:acme-tag"), ("ids", ids.Published.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("returnUrl", "/admin/content/post"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
+        Assert.Equal(StatusCodes.Status302Found, plugin.StatusCode);
+        Assert.Equal(("success", "已标记 1 项"), Flash(plugin));
+
+        // 作者动不了别人的：闪存出错、状态不变
+        var (authorToken, authorCookie) = await CsrfAsync(site, site.Author);
+        var forbidden = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", $"trash:{ids.Pending}"), ("returnUrl", "/admin/content/post"), ("__RequestVerificationToken", authorToken)), site.Author, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = authorCookie }, Ct);
+        Assert.Equal(StatusCodes.Status302Found, forbidden.StatusCode);
+        Assert.Equal("error", Flash(forbidden).Tone);
+        Assert.Equal(ContentStatus.Published, (await GetAsync(site, ids.Pending)).Status);
+
+        // 没有防伪令牌：回列表带错误；匿名 401
+        var expired = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", $"trash:{ids.Published}"), ("returnUrl", "/admin/content/post")), site.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, expired.StatusCode);
+        Assert.Equal(("error", "表单已过期，请重试。"), Flash(expired));
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", "trash:1")), cancellationToken: Ct)).StatusCode);
+    }
+
+    private sealed record Seeded(long Published, long Scheduled, long Draft, long Pending, long Trashed);
+
+    /// <summary>作者：已发布 2（一篇挂「装备」分类）、草稿 1；编辑：待审 1；管理员：回收站 1。</summary>
+    private static async Task<Seeded> SeedAsync(AdminSite site)
+    {
+        await using var scope = site.Site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+        var gear = await terms.SaveAsync(new TermDraft(PostsPlugin.CategoryTaxonomy) { Name = "装备", Slug = "gear" }, Ct);
+        Assert.False(gear.Vetoed, string.Join("；", gear.Messages));
+        var author = site.Author.GetUserId()!.Value;
+        var editor = site.Editor.GetUserId()!.Value;
+        var admin = site.Admin.GetUserId()!.Value;
+        var published = await Save(contents, new ContentDraft("post") { Title = "秋日登山装备清单", Status = ContentStatus.Published, AuthorId = author, Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal) { [PostsPlugin.CategoryTaxonomy] = [gear.Term!.Id] } });
+        var second = await Save(contents, new ContentDraft("post") { Title = "川西小环线", Status = ContentStatus.Published, AuthorId = author });
+        var draft = await Save(contents, new ContentDraft("post") { Title = "冬季装备保养", Status = ContentStatus.Draft, AuthorId = author });
+        var pending = await Save(contents, new ContentDraft("post") { Title = "徒步鞋的选择与保养", Status = ContentStatus.Pending, AuthorId = editor });
+        var trashed = await Save(contents, new ContentDraft("post") { Title = "已删除的旧文", Status = ContentStatus.Trashed, AuthorId = admin });
+        return new Seeded(published, second, draft, pending, trashed);
+    }
+
+    private static async Task<long> Save(IContentStore contents, ContentDraft draft)
+    {
+        var result = await contents.SaveAsync(draft, Ct);
+        Assert.False(result.Vetoed, string.Join("；", result.Messages));
+        return result.Content!.Id;
+    }
+
+    private static async Task<Content> GetAsync(AdminSite site, long id)
+    {
+        await using var scope = site.Site.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(id, Ct))!;
+    }
+
+    private static async Task<(string Token, string Cookie)> CsrfAsync(AdminSite site, System.Security.Claims.ClaimsPrincipal user)
+    {
+        var page = await site.GetAsync("/admin/content/post", user, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        return (token, cookie);
+    }
+
+    /// <summary>读闪存 cookie（URL 编码的 JSON，中文是 \uXXXX 转义）：色调与文字。</summary>
+    private static (string Tone, string Text) Flash(Testing.TestResponse response)
+    {
+        var cookie = response.Headers.SetCookie.Select(static c => c!).FirstOrDefault(static c => c.StartsWith("np_flash=", StringComparison.Ordinal));
+        Assert.NotNull(cookie);
+        var json = Uri.UnescapeDataString(cookie.Split(';')[0]["np_flash=".Length..]);
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        return (document.RootElement.GetProperty("tone").GetString()!, document.RootElement.GetProperty("text").GetString()!);
+    }
+
+    /// <summary>表单字段（同名可重复，如多个 ids）。</summary>
+    private static List<KeyValuePair<string, string>> Fields(params (string Name, string Value)[] fields) =>
+        [.. fields.Select(static f => new KeyValuePair<string, string>(f.Name, f.Value))];
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
+}

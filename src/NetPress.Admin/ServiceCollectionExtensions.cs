@@ -69,6 +69,9 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AdminNoticeService>();
             shell.AddScoped<AdminCommandService>();
             shell.AddScoped<DashboardService>();
+            shell.AddScoped<ContentListService>();
+            shell.AddScoped<CommentListService>();
+            shell.AddScoped<TermListService>();
         }));
         services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();
         services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
@@ -134,6 +137,10 @@ public static class ServiceCollectionExtensions
                 AdminLog.PluginPageRejected(logger, rejected.ComponentType.FullName ?? rejected.ComponentType.Name, rejected.Route);
             }
 
+            Endpoints.AdminActionEndpoints.Map(endpoints);
+            Endpoints.CommentActionEndpoints.Map(endpoints);
+            Endpoints.UserActionEndpoints.Map(endpoints);
+            Endpoints.TermActionEndpoints.Map(endpoints);
             var components = endpoints.MapRazorComponents<AdminApp>().AddInteractiveServerRenderMode();
             if (catalog.Assemblies.Count > 0)
             {

@@ -1,0 +1,210 @@
+@* 评论审核（35 P08）：状态标签页（带计数）、筛选工具条（GET 表单）、表格（勾选 + 行操作 + 行内回复框）、分页。
+   行操作、批量操作与回复都提交到 /admin/_actions/comments（隐藏的 POST 表单，控件用 form 属性挂上去）；做完回到本页，结果由闪存 cookie 弹 toast。 *@
+@page "/admin/comments"
+@inherits AdminPage
+@inject CommentListService Lists
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>评论 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="评论" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+<NpPageHeader Title="评论" />
+
+<nav class="np-tabs" aria-label="按状态筛选">
+  @foreach (var tab in _model.Tabs)
+  {
+    <a class="np-tabs__item" href="@tab.Url" aria-current="@(tab.IsCurrent ? "page" : null)">@tab.Label <span class="@(tab.Alert ? "np-count np-count--soft-alert" : "np-tabs__count")">@tab.Count</span></a>
+  }
+</nav>
+
+@* 行操作、批量操作与回复共用的 POST 表单：按钮、复选框与回复框用 form="np-actions" 挂上来 *@
+<form method="post" action="@Endpoints.CommentActionEndpoints.Path" id="np-actions" class="np-sr">
+  <AntiforgeryToken />
+  <input type="hidden" name="returnUrl" value="@_model.Query.ToString()" />
+</form>
+
+<form method="get" action="@_model.Query.Path" id="np-filters">
+  <section class="np-dataview" aria-label="评论列表">
+    @foreach (var hidden in _model.Query.Hidden())
+    {
+      if (hidden.Key is not "reply" and not "full")
+      {
+        <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+      }
+    }
+    <NpToolbar>
+      <Bulk>
+        @if (_model.Rows.Count > 0)
+        {
+          <div class="np-bulk">
+            <label class="np-sr" for="np-bulk-action">批量操作</label>
+            <select class="np-select np-select--auto" id="np-bulk-action" name="action" form="np-actions">
+              <option value="">批量操作</option>
+              @foreach (var action in _model.BulkActions)
+              {
+                <option value="@action.Action">@action.Label</option>
+              }
+            </select>
+            <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>应用</button>
+          </div>
+        }
+      </Bulk>
+      <Search>
+        <div class="np-input-wrap np-input-wrap--icon">
+          <span class="np-input-wrap__icon"><NpIcon Name="search" Size="16" /></span>
+          <label class="np-sr" for="np-filter-q">搜索评论</label>
+          <input class="np-input" id="np-filter-q" type="search" name="q" value="@_model.Query.Search" placeholder="搜索评论" />
+        </div>
+      </Search>
+    </NpToolbar>
+
+    @if (_model.ContentFilterLabel is not null)
+    {
+      <div class="np-filterbar">
+        <span class="np-muted">筛选：</span>
+        <NpChip Key="内容" RemoveHref="@_model.ContentFilterRemoveUrl">@_model.ContentFilterLabel</NpChip>
+        <a class="np-btn np-btn--link np-btn--sm" href="@_model.ClearUrl">清除全部</a>
+        <span class="np-spacer"></span>
+        <span class="np-muted">@_model.Page.Total 项</span>
+      </div>
+    }
+
+    <NpTable Caption="评论列表" class="pg-comments__table">
+      <Header>
+        <tr>
+          <th class="np-col-check"><input type="checkbox" aria-label="全选本页" data-np-check-all="np-actions" /></th>
+          <th class="pg-comments__col-author">作者</th>
+          <th>评论</th>
+          <th class="pg-comments__col-content">所属内容</th>
+          <th class="pg-comments__col-time">时间</th>
+          <th class="pg-comments__col-status">状态</th>
+        </tr>
+      </Header>
+      <ChildContent>
+        @if (_model.Rows.Count == 0)
+        {
+          <NpTableEmpty Columns="6" Title="@EmptyTitle" Icon="@(_model.IsFiltered ? "search" : "comments")">
+            <Actions>
+              @if (_model.IsFiltered)
+              {
+                <NpButton Href="@_model.ClearUrl">清除筛选</NpButton>
+              }
+            </Actions>
+          </NpTableEmpty>
+        }
+        @foreach (var row in _model.Rows)
+        {
+          var comment = row.Comment;
+          var name = row.AuthorName ?? "（未填名字）";
+          var replyId = "np-reply-" + comment.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+          <tr class="@(row.Replying ? "is-expanded" : null)">
+            <td class="np-col-check"><input type="checkbox" name="ids" value="@comment.Id" form="np-actions" aria-label="@("选择" + name + "的评论")" /></td>
+            <td>
+              <div class="np-who">
+                <NpAvatar Name="@row.AuthorName" Size="NpSize.Sm" />
+                <span class="np-who__text">
+                  @if (row.AuthorUrl is not null)
+                  {
+                    <a class="np-who__name" href="@row.AuthorUrl">@name</a>
+                  }
+                  else
+                  {
+                    <span class="@NpClasses.Join("np-who__name", row.AuthorName is null ? "np-soft" : null)">@name</span>
+                  }
+                  <span class="np-who__sub">@row.AuthorSub</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              <p class="@NpClasses.Join("pg-comment", row.Clamped ? "np-clamp-2" : null)">@if (row.ReplyToName is not null)
+                {
+                  <span class="pg-comment__to">回复 @row.ReplyToName：</span>
+                }@((MarkupString)comment.Body)</p>
+              @if (row.FullUrl is not null)
+              {
+                <a class="np-btn np-btn--link np-btn--sm" href="@row.FullUrl" aria-expanded="false">展开全文</a>
+              }
+              <div class="@NpClasses.Join("np-row-actions", row.Replying ? "is-visible" : null)">
+                @for (var i = 0; i < row.Actions.Count; i++)
+                {
+                  var action = row.Actions[i];
+                  <button type="submit" form="np-actions" name="action" value="@action.Action" class="@action.Class" data-np-confirm="@action.Confirm">@action.Label</button>
+                  if (i == 0 && row.ReplyUrl is not null && !_model.InTrash)
+                  {
+                    <a href="@row.ReplyUrl" aria-expanded="false">回复</a>
+                  }
+                }
+              </div>
+              @if (row.Replying)
+              {
+                <div class="np-reply-box">
+                  <NpTextarea Id="@replyId" Name="body" Label="@("回复 " + name)" Rows="3" form="np-actions" />
+                  <div class="np-row">
+                    <span class="np-spacer"></span>
+                    <NpButton Href="@row.CancelUrl" Variant="NpVariant.Ghost" Size="NpSize.Sm">取消</NpButton>
+                    <NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Sm" Icon="reply" form="np-actions" name="action" value="@("reply:" + comment.Id.ToString(System.Globalization.CultureInfo.InvariantCulture))">回复</NpButton>
+                  </div>
+                </div>
+              }
+            </td>
+            <td>
+              @if (row.ContentTitle is null)
+              {
+                <span class="np-cell-empty">—</span>
+              }
+              else
+              {
+                if (row.ContentEditUrl is not null)
+                {
+                  <a href="@row.ContentEditUrl">@row.ContentTitle</a>
+                }
+                else
+                {
+                  @row.ContentTitle
+                }
+                <span class="np-cell-sub">
+                  <a href="@row.ContentFilterUrl">只看这篇</a>
+                  @if (row.ContentUrl is not null)
+                  {
+                    <text> </text><a href="@row.ContentUrl" target="_blank" rel="noopener" data-enhance-nav="false">查看</a>
+                  }
+                </span>
+              }
+            </td>
+            <td class="np-text-sm np-soft np-num"><time datetime="@comment.CreatedAt.ToString("O")" title="@Clock.Full(comment.CreatedAt)">@Clock.Brief(comment.CreatedAt)</time></td>
+            <td><NpBadge Tone="@row.Status.Tone" Icon="@row.Status.Icon">@row.Status.Label</NpBadge></td>
+          </tr>
+        }
+      </ChildContent>
+    </NpTable>
+    @if (_model.Page.Total > 0)
+    {
+      <NpPagination Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@(p => _model.Query.With("page", p.ToString(System.Globalization.CultureInfo.InvariantCulture), resetPage: false))" />
+    }
+  </section>
+</form>
+
+@code {
+    private CommentListModel? _model;
+
+    private string EmptyTitle => _model!.IsFiltered ? "没有匹配的评论" : _model.InTrash ? "回收站是空的" : "还没有评论";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(Capabilities.CommentsModerate))
+        {
+            return;
+        }
+
+        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        _model = await Lists.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+}

@@ -69,4 +69,7 @@ public interface IAdminBuilder
 
     /// <summary>命令面板。</summary>
     IAdminCommandRegistry Commands { get; }
+
+    /// <summary>列表声明：给某个内容类型的列表加列、筛选、批量操作、缺省排序。</summary>
+    IAdminListRegistry Lists { get; }
 }

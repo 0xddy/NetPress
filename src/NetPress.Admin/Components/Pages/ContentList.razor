@@ -1,0 +1,322 @@
+@* 内容列表（35 P04，每个内容类型一份）：状态标签页（带计数）、筛选工具条（GET 表单）、筛选芯片、表格（勾选 + 行操作）、分页。
+   行操作与批量操作提交到 /admin/_actions/content（隐藏的 POST 表单，控件用 form 属性挂上去，避免和筛选的 GET 表单嵌套）；做完回到本页，结果由闪存 cookie 弹 toast。 *@
+@page "/admin/content/{Type}"
+@inherits AdminPage
+@inject IContentTypeRegistry Types
+@inject ContentListService Lists
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+@if (_definition is null)
+{
+  return;
+}
+<PageTitle>@_definition.Label · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@_definition.Label" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+<NpPageHeader Title="@_definition.Label">
+  <Actions>
+    @if (_model.CanCreate)
+    {
+      <NpButton Href="@AdminPaths.ContentNew(_definition.Name)" Variant="NpVariant.Primary" Icon="plus">@(_definition.NewLabel ?? "新建" + _definition.Label)</NpButton>
+    }
+  </Actions>
+</NpPageHeader>
+
+<nav class="np-tabs" aria-label="按状态筛选">
+  @foreach (var tab in _model.Tabs)
+  {
+    <a class="np-tabs__item" href="@tab.Url" aria-current="@(tab.IsCurrent ? "page" : null)">@tab.Label <span class="np-tabs__count">@tab.Count</span></a>
+  }
+</nav>
+
+@* 行操作与批量操作共用的 POST 表单：按钮与复选框用 form="np-actions" 挂上来 *@
+<form method="post" action="@Endpoints.AdminActionEndpoints.ContentPath" id="np-actions" class="np-sr">
+  <AntiforgeryToken />
+  <input type="hidden" name="type" value="@_definition.Name" />
+  <input type="hidden" name="returnUrl" value="@_model.Query.ToString()" />
+</form>
+
+<form method="get" action="@_model.Query.Path" id="np-filters">
+  <section class="np-dataview" aria-label="@(_definition.Label + "列表")">
+    @foreach (var hidden in _model.Query.Hidden())
+    {
+      if (hidden.Key is not "author" && !hidden.Key.StartsWith("term.", StringComparison.Ordinal) && hidden.Key is not "filter")
+      {
+        <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+      }
+    }
+    <NpToolbar>
+      <Bulk>
+        @if (_model.Rows.Count > 0 && _model.BulkActions.Count > 0)
+        {
+          <div class="np-bulk">
+            <label class="np-sr" for="np-bulk-action">批量操作</label>
+            <select class="np-select np-select--auto" id="np-bulk-action" name="action" form="np-actions">
+              <option value="">批量操作</option>
+              @foreach (var (id, label, danger) in _model.BulkActions)
+              {
+                <option value="@id" data-np-danger="@(danger ? "不能恢复。" : null)">@label</option>
+              }
+            </select>
+            <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>应用</button>
+          </div>
+        }
+      </Bulk>
+      <ChildContent>
+        @foreach (var taxonomy in _model.Taxonomies)
+        {
+          var name = "term." + taxonomy.Taxonomy.Name;
+          <label class="np-sr" for="@("np-filter-" + taxonomy.Taxonomy.Name)">@TaxonomyLabel(taxonomy)</label>
+          <select class="np-select np-select--auto" id="@("np-filter-" + taxonomy.Taxonomy.Name)" name="@name" data-np-autosubmit>
+            <option value="">@("全部" + TaxonomyLabel(taxonomy))</option>
+            @foreach (var (slug, label) in taxonomy.Terms)
+            {
+              <option value="@slug" selected="@(slug == taxonomy.Selected)">@label</option>
+            }
+          </select>
+        }
+        @if (_model.Authors.Count > 0)
+        {
+          <label class="np-sr" for="np-filter-author">作者</label>
+          <select class="np-select np-select--auto" id="np-filter-author" name="author" data-np-autosubmit>
+            <option value="">全部作者</option>
+            @foreach (var author in _model.Authors)
+            {
+              <option value="@author.Id" selected="@(author.Id == _model.Query.Author)">@author.DisplayName</option>
+            }
+          </select>
+        }
+        @if (_model.Filters.Count > 0)
+        {
+          <label class="np-sr" for="np-filter-extra">更多筛选</label>
+          <select class="np-select np-select--auto" id="np-filter-extra" name="filter" data-np-autosubmit>
+            <option value="">更多筛选</option>
+            @foreach (var filter in _model.Filters)
+            {
+              <option value="@filter.Id" selected="@(_model.Query.Filters.Contains(filter.Id))">@filter.Label</option>
+            }
+          </select>
+        }
+      </ChildContent>
+      <Search>
+        <div class="np-input-wrap np-input-wrap--icon">
+          <span class="np-input-wrap__icon"><NpIcon Name="search" Size="16" /></span>
+          <label class="np-sr" for="np-filter-q">搜索@(_definition.Label)</label>
+          <input class="np-input" id="np-filter-q" type="search" name="q" value="@_model.Query.Search" placeholder="@("搜索" + _definition.Label)" />
+        </div>
+      </Search>
+    </NpToolbar>
+
+    @if (_model.Chips.Count > 0)
+    {
+      <div class="np-filterbar">
+        <span class="np-muted">筛选：</span>
+        @foreach (var chip in _model.Chips)
+        {
+          <NpChip Key="@chip.Key" RemoveHref="@chip.RemoveUrl">@chip.Value</NpChip>
+        }
+        <a class="np-btn np-btn--link np-btn--sm" href="@_model.ClearUrl">清除全部</a>
+        <span class="np-spacer"></span>
+        <span class="np-muted">@_model.Page.Total 项</span>
+      </div>
+    }
+
+    <NpTable Caption="@(_definition.Label + "列表")" class="pg-list__table">
+      <Header>
+        <tr>
+          <th class="np-col-check"><input type="checkbox" aria-label="全选本页" data-np-check-all="np-actions" /></th>
+          <th aria-sort="@SortAria(_titleSort.Sorted)"><a class="@NpClasses.Join("np-th-sort", _titleSort.Sorted is not null ? "is-sorted" : null)" href="@_titleSort.Url">标题<NpIcon Name="@SortIcon(_titleSort.Sorted)" Size="14" /></a></th>
+          @foreach (var column in _model.Columns)
+          {
+            <th class="@ColumnClass(column)" aria-sort="@SortAria(column.Sorted)">
+              @if (column.SortUrl is not null)
+              {
+                <a class="@NpClasses.Join("np-th-sort", column.Sorted is not null ? "is-sorted" : null)" href="@column.SortUrl">@column.Label<NpIcon Name="@SortIcon(column.Sorted)" Size="14" /></a>
+              }
+              else
+              {
+                @column.Label
+              }
+            </th>
+          }
+        </tr>
+      </Header>
+      <ChildContent>
+        @if (_model.Rows.Count == 0)
+        {
+          <NpTableEmpty Columns="@(_model.Columns.Count + 2)" Title="@(_model.IsFiltered ? "没有匹配的" + _definition.Label : _model.InTrash ? "回收站是空的" : "还没有" + _definition.Label)" Icon="@(_model.IsFiltered ? "search" : "posts")">
+            <Actions>
+              @if (_model.IsFiltered)
+              {
+                <NpButton Href="@_model.ClearUrl">清除筛选</NpButton>
+              }
+              else if (_model.CanCreate && !_model.InTrash)
+              {
+                <NpButton Href="@AdminPaths.ContentNew(_definition.Name)" Variant="NpVariant.Primary">@(_definition.NewLabel ?? "新建" + _definition.Label)</NpButton>
+              }
+            </Actions>
+          </NpTableEmpty>
+        }
+        @foreach (var row in _model.Rows)
+        {
+          var content = row.Content;
+          var title = string.IsNullOrEmpty(content.Title) ? "(无标题)" : content.Title;
+          var editUrl = AdminPaths.ContentEdit(_definition.Name, content.Id);
+          <tr>
+            <td class="np-col-check"><input type="checkbox" name="ids" value="@content.Id" form="np-actions" aria-label="@("选择《" + title + "》")" /></td>
+            <td>
+              @if (row.CanEdit && !_model.InTrash)
+              {
+                <a class="@NpClasses.Join("np-cell-title", string.IsNullOrEmpty(content.Title) ? "np-soft" : null)" href="@editUrl">@title</a>
+              }
+              else
+              {
+                <span class="@NpClasses.Join("np-cell-title", string.IsNullOrEmpty(content.Title) ? "np-soft" : null)">@title</span>
+              }
+              @if (row.Status is { } status)
+              {
+                <text> </text><NpBadge Tone="@status.Tone" Icon="@status.Icon">@status.Label</NpBadge>
+              }
+              <span class="np-cell-sub">@content.Slug</span>
+              <div class="np-row-actions">
+                @if (_model.InTrash)
+                {
+                  if (row.CanEdit)
+                  {
+                    <button type="submit" form="np-actions" name="action" value="@("restore:" + content.Id)">恢复</button>
+                  }
+                  if (row.CanDelete)
+                  {
+                    <button type="submit" form="np-actions" name="action" value="@("delete:" + content.Id)" class="is-danger" data-np-confirm="彻底删除后不能恢复。">彻底删除</button>
+                  }
+                }
+                else
+                {
+                  if (row.CanEdit)
+                  {
+                    <a href="@editUrl">编辑</a>
+                  }
+                  if (row.Url is not null)
+                  {
+                    <a href="@row.Url" target="_blank" rel="noopener" data-enhance-nav="false">查看</a>
+                  }
+                  if (row.CanDelete)
+                  {
+                    <button type="submit" form="np-actions" name="action" value="@("trash:" + content.Id)" class="is-danger">移到回收站</button>
+                  }
+                }
+              </div>
+            </td>
+            @foreach (var column in _model.Columns)
+            {
+              <td class="@ColumnClass(column, body: true)">
+                @switch (column.Kind)
+                {
+                  case ContentColumnKind.Author:
+                    if (row.AuthorName is null)
+                    {
+                      <span class="np-cell-empty">—</span>
+                    }
+                    else if (row.AuthorUrl is not null)
+                    {
+                      <a href="@row.AuthorUrl">@row.AuthorName</a>
+                    }
+                    else
+                    {
+                      @row.AuthorName
+                    }
+                    break;
+                  case ContentColumnKind.Taxonomy:
+                    {
+                      var items = column.Taxonomy is { } taxonomy && row.Terms.TryGetValue(taxonomy.Name, out var list) ? list : [];
+                      if (items.Count == 0)
+                      {
+                        <span class="np-cell-empty">—</span>
+                      }
+                      else
+                      {
+                        for (var i = 0; i < items.Count; i++)
+                        {
+                          if (i > 0)
+                          {
+                            <text>、</text>
+                          }
+                          <a href="@_model.Query.With("term." + column.Taxonomy!.Name, items[i].Slug)">@items[i].Name</a>
+                        }
+                      }
+                      break;
+                    }
+                  case ContentColumnKind.Date:
+                    <span class="np-text-sm np-soft">@row.Date.Label<time class="np-cell-sub" datetime="@row.Date.Time.ToString("O")" title="@Clock.Full(row.Date.Time)">@Clock.Brief(row.Date.Time)</time></span>
+                    break;
+                  default:
+                    if (row.Cells.TryGetValue(column.Id, out var text) && !string.IsNullOrEmpty(text))
+                    {
+                      @text
+                    }
+                    else
+                    {
+                      <span class="np-cell-empty">—</span>
+                    }
+                    break;
+                }
+              </td>
+            }
+          </tr>
+        }
+      </ChildContent>
+    </NpTable>
+    @if (_model.Page.Total > 0)
+    {
+      <NpPagination Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@(p => _model.Query.With("page", p.ToString(System.Globalization.CultureInfo.InvariantCulture), resetPage: false))" />
+    }
+  </section>
+</form>
+
+@code {
+    private ContentTypeDefinition? _definition;
+    private ContentListModel? _model;
+    private (string Url, string? Sorted) _titleSort;
+
+    /// <summary>内容类型名。</summary>
+    [Parameter]
+    public string Type { get; set; } = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _definition = Types.Find(Type);
+        if (_definition is null || !_definition.ShowInAdmin)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        _titleSort = ContentListService.TitleSort(query);
+        _model = await Lists.LoadAsync(_definition, query, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (_model is null)
+        {
+            var group = _definition.EffectiveCapabilityType;
+            Forbid([global::NetPress.Users.Capabilities.Content(group, global::NetPress.Users.Capabilities.Edit), global::NetPress.Users.Capabilities.Content(group, global::NetPress.Users.Capabilities.EditOthers)]);
+        }
+    }
+
+    private static string TaxonomyLabel(ContentTaxonomyFilter filter) => string.IsNullOrEmpty(filter.Taxonomy.Label) ? filter.Taxonomy.Name : filter.Taxonomy.Label;
+
+    private static string? ColumnClass(ContentListColumn column, bool body = false) => NpClasses.Join(
+        column.Align == AdminAlign.End ? "np-col-num" : null,
+        column.Kind == ContentColumnKind.Author ? "pg-list__col-author" : column.Kind == ContentColumnKind.Date ? "pg-list__col-date" : column.Kind == ContentColumnKind.Taxonomy ? "pg-list__col-tax" : null,
+        body && column.Kind == ContentColumnKind.Taxonomy ? "np-soft" : null) is { Length: > 0 } value ? value : null;
+
+    private static string? SortAria(string? sorted) => sorted switch { "asc" => "ascending", "desc" => "descending", _ => null };
+
+    private static string SortIcon(string? sorted) => sorted switch { "asc" => "chevron-up", "desc" => "chevron-down", _ => "sort" };
+}

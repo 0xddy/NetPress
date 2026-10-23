@@ -57,6 +57,11 @@ public sealed class ContentWriteRequest
     public int? Version { get; set; }
 }
 
+/// <summary>某类型各状态的内容条数：后台列表的状态标签页按它显示计数。没有内容的状态不出现。</summary>
+/// <param name="Counts">状态 → 条数。</param>
+/// <param name="Total">总数，不含回收站。</param>
+public sealed record ContentCountsResponse(IReadOnlyDictionary<string, int> Counts, int Total);
+
 /// <summary>修订。</summary>
 public sealed record RevisionResponse(long Id, long ContentId, string Kind, long? AuthorId, string Title, string? Excerpt, BlockTree Body, JsonObject Fields, DateTimeOffset CreatedAt);
 
@@ -854,6 +859,7 @@ public sealed record MeResponse(
 /// <summary>API 的 JSON 上下文：核心 DTO 源生成，其余（插件的类型、<see cref="JsonObject"/>）回退到反射。</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ContentWriteRequest))]
+[JsonSerializable(typeof(ContentCountsResponse))]
 [JsonSerializable(typeof(RevisionResponse))]
 [JsonSerializable(typeof(PageResponse<RevisionResponse>))]
 [JsonSerializable(typeof(TermResponse))]

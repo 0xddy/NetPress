@@ -1,0 +1,284 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using NetPress.Admin.Endpoints;
+using NetPress.Modules.Posts;
+using NetPress.Testing;
+
+namespace NetPress.Admin.Tests;
+
+/// <summary>用户列表页（35 P12）：列、角色徽标、搜索与角色筛选、删除对话框、删除动作端点、按能力的 403。</summary>
+public sealed partial class UsersTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 管理员看到全部用户与角色徽标()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var response = await site.GetAsync("/admin/users", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var html = response.Body;
+        Assert.Contains("<h1 class=\"np-h1\">用户</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>用户 · ", html, StringComparison.Ordinal);
+        foreach (var name in new[] { "admin", "editor", "author", "subscriber" })
+        {
+            Assert.Contains(name + "显示名", html, StringComparison.Ordinal);
+            Assert.Contains($"<span class=\"np-who__sub\">{name}</span>", html, StringComparison.Ordinal);
+            Assert.Contains(name + "@example.com", html, StringComparison.Ordinal);
+        }
+
+        // 角色徽标用角色的显示名；管理员是实心徽标，其它核心角色是普通徽标
+        Assert.Contains("np-badge--solid\">管理员</span>", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"np-badge\">编辑</span>", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"np-badge\">作者</span>", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"np-badge\">订阅者</span>", html, StringComparison.Ordinal);
+
+        // 当前用户标「这是你」，并且没有删除自己的入口；状态列正常
+        Assert.Contains("这是你", html, StringComparison.Ordinal);
+        Assert.Contains("正常", html, StringComparison.Ordinal);
+
+        // 行操作：编辑进 P13；其他人可删（链接打开对话框）
+        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
+        Assert.NotNull(editor);
+        Assert.Contains($"href=\"/admin/users/{editor.Id}\"", html, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/users?delete={editor.Id}\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/users/new\"", html, StringComparison.Ordinal);
+
+        // 筛选是 GET 表单：搜索框与角色下拉
+        Assert.Contains("<form method=\"get\" action=\"/admin/users\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"q\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-filter-role\" name=\"role\"", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"administrator\"", html, StringComparison.Ordinal);
+        // 没有批量端点，所以没有勾选列
+        Assert.DoesNotContain("np-col-check", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 搜索与角色筛选各自只留下匹配的用户()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var search = await site.GetAsync("/admin/users?q=author", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, search.StatusCode);
+        Assert.Contains("author显示名", search.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("editor显示名", search.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("subscriber显示名", search.Body, StringComparison.Ordinal);
+        // 筛选芯片与「清除全部」
+        Assert.Contains("np-chip", search.Body, StringComparison.Ordinal);
+        Assert.Contains("清除全部", search.Body, StringComparison.Ordinal);
+
+        var role = await site.GetAsync("/admin/users?role=editor", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, role.StatusCode);
+        Assert.Contains("editor显示名", role.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("author显示名", role.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("admin@example.com", role.Body, StringComparison.Ordinal);
+
+        var none = await site.GetAsync("/admin/users?q=没有这个人", site.Admin, Ct);
+        Assert.Contains("没有匹配的用户", none.Body, StringComparison.Ordinal);
+        Assert.Contains("清除筛选", none.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 删除对话框要选接收内容的用户且不含被删的人自己()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        Assert.NotNull(author);
+        var response = await site.GetAsync($"/admin/users?delete={author.Id}", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var html = response.Body;
+        Assert.Contains("删除用户「author显示名」？", html, StringComparison.Ordinal);
+        Assert.Contains("role=\"alertdialog\"", html, StringComparison.Ordinal);
+        Assert.Contains($"action=\"{UserActionEndpoints.UsersPath}\"", html, StringComparison.Ordinal);
+        Assert.Contains("把 TA 的内容转移给", html, StringComparison.Ordinal);
+        Assert.Contains("我知道这不可恢复", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"reassignTo\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"confirm\"", html, StringComparison.Ordinal);
+        Assert.Contains($"name=\"id\" value=\"{author.Id}\"", html, StringComparison.Ordinal);
+
+        // 转移下拉里有其他用户，没有被删的人自己
+        var select = ReassignSelectPattern().Match(html);
+        Assert.True(select.Success);
+        var options = OptionPattern().Matches(select.Value).Select(static m => m.Groups[1].Value).Where(static v => v.Length > 0).ToList();
+        Assert.Equal(3, options.Count);
+        Assert.DoesNotContain(author.Id.ToString(CultureInfo.InvariantCulture), options);
+        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
+        Assert.NotNull(editor);
+        Assert.Contains(editor.Id.ToString(CultureInfo.InvariantCulture), options);
+
+        // 删自己：不给对话框
+        var self = await site.Site.Users.FindByNameAsync("admin", Ct);
+        Assert.NotNull(self);
+        var mine = await site.GetAsync($"/admin/users?delete={self.Id}", site.Admin, Ct);
+        Assert.DoesNotContain("role=\"alertdialog\"", mine.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 删除用户把内容转给别人并回到列表()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
+        Assert.NotNull(author);
+        Assert.NotNull(editor);
+
+        var response = await Post(site, new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["action"] = "delete",
+            ["id"] = author.Id.ToString(CultureInfo.InvariantCulture),
+            ["reassignTo"] = editor.Id.ToString(CultureInfo.InvariantCulture),
+            ["confirm"] = "1",
+            ["returnUrl"] = "/admin/users",
+        });
+        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        Assert.Equal("/admin/users", response.Headers.Location.ToString());
+        Assert.Contains(response.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal) && c.Contains("success", StringComparison.Ordinal));
+
+        Assert.Null(await site.Site.Users.GetAsync(author.Id, Ct));
+        var list = await site.GetAsync("/admin/users", site.Admin, Ct);
+        Assert.DoesNotContain("author显示名", list.Body, StringComparison.Ordinal);
+        Assert.Contains("editor显示名", list.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 删除时缺接收者或没勾确认都不删()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
+        Assert.NotNull(author);
+        Assert.NotNull(editor);
+        var id = author.Id.ToString(CultureInfo.InvariantCulture);
+
+        var noTarget = await Post(site, new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["action"] = "delete",
+            ["id"] = id,
+            ["reassignTo"] = "",
+            ["confirm"] = "1",
+            ["returnUrl"] = "/admin/users",
+        });
+        Assert.Equal(StatusCodes.Status302Found, noTarget.StatusCode);
+        AssertFlashError(noTarget);
+        Assert.NotNull(await site.Site.Users.GetAsync(author.Id, Ct));
+
+        var noConfirm = await Post(site, new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["action"] = "delete",
+            ["id"] = id,
+            ["reassignTo"] = editor.Id.ToString(CultureInfo.InvariantCulture),
+            ["returnUrl"] = "/admin/users",
+        });
+        Assert.Equal(StatusCodes.Status302Found, noConfirm.StatusCode);
+        AssertFlashError(noConfirm);
+        Assert.NotNull(await site.Site.Users.GetAsync(author.Id, Ct));
+    }
+
+    [Fact]
+    public async Task 不能删除自己()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var self = await site.Site.Users.FindByNameAsync("admin", Ct);
+        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
+        Assert.NotNull(self);
+        Assert.NotNull(editor);
+
+        var response = await Post(site, new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["action"] = "delete",
+            ["id"] = self.Id.ToString(CultureInfo.InvariantCulture),
+            ["reassignTo"] = editor.Id.ToString(CultureInfo.InvariantCulture),
+            ["confirm"] = "1",
+            ["returnUrl"] = "/admin/users",
+        });
+        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        AssertFlashError(response);
+        Assert.NotNull(await site.Site.Users.GetAsync(self.Id, Ct));
+        Assert.Contains("admin显示名", (await site.GetAsync("/admin/users", site.Admin, Ct)).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 没有能力的人打不开也删不了()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var page = await site.GetAsync("/admin/users", site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
+        Assert.Contains("没有权限打开这一页", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("author@example.com", page.Body, StringComparison.Ordinal);
+
+        // 动作端点自己也判能力：编辑没有 users:delete
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        var subscriber = await site.Site.Users.FindByNameAsync("subscriber", Ct);
+        Assert.NotNull(author);
+        Assert.NotNull(subscriber);
+        var response = await Post(site, new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["action"] = "delete",
+            ["id"] = author.Id.ToString(CultureInfo.InvariantCulture),
+            ["reassignTo"] = subscriber.Id.ToString(CultureInfo.InvariantCulture),
+            ["confirm"] = "1",
+            ["returnUrl"] = "/admin/users",
+        }, asEditor: true);
+        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        AssertFlashError(response);
+        Assert.NotNull(await site.Site.Users.GetAsync(author.Id, Ct));
+
+        // 匿名：401
+        var anonymous = await site.FormAsync(UserActionEndpoints.UsersPath, new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = "delete" }, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
+    }
+
+    [Fact]
+    public async Task 防伪令牌不对时不删并提示重试()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
+        Assert.NotNull(author);
+        Assert.NotNull(editor);
+        var response = await site.FormAsync(
+            UserActionEndpoints.UsersPath,
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["action"] = "delete",
+                ["id"] = author.Id.ToString(CultureInfo.InvariantCulture),
+                ["reassignTo"] = editor.Id.ToString(CultureInfo.InvariantCulture),
+                ["confirm"] = "1",
+                ["returnUrl"] = "/admin/users",
+            },
+            site.Admin,
+            cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        AssertFlashError(response);
+        Assert.NotNull(await site.Site.Users.GetAsync(author.Id, Ct));
+    }
+
+    private static void AssertFlashError(TestResponse response) =>
+        Assert.Contains(response.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal) && c.Contains("error", StringComparison.Ordinal));
+
+    /// <summary>带防伪令牌提交用户动作：先以同一身份 GET 一个后台页取令牌与 cookie（令牌绑身份）。</summary>
+    private static async Task<TestResponse> Post(AdminSite site, Dictionary<string, string> fields, bool asEditor = false)
+    {
+        var user = asEditor ? site.Editor : site.Admin;
+        var page = await site.GetAsync(asEditor ? "/admin" : "/admin/users", user, Ct);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        fields["__RequestVerificationToken"] = token;
+        return await site.FormAsync(
+            UserActionEndpoints.UsersPath,
+            fields,
+            user,
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie },
+            Ct);
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
+
+    [GeneratedRegex("<select[^>]*name=\"reassignTo\"[\\s\\S]*?</select>")]
+    private static partial Regex ReassignSelectPattern();
+
+    [GeneratedRegex("<option value=\"(\\d*)\"")]
+    private static partial Regex OptionPattern();
+}

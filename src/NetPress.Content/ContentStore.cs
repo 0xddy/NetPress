@@ -409,11 +409,9 @@ public sealed class ContentStore : IContentStore
         return await _cache.GetOrCreateAsync(QueryCacheKey(query, user), ct => new ValueTask<ContentPage>(ExecuteQueryAsync(query, user, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
     }
 
-    /// <summary>真正执行查询：意图过滤 → 表达式钩子 → 占位翻译 → 计数、排序、分页。查询在 <see cref="IContentRow"/> 上组合，EF 仍按 <see cref="ContentRecord"/> 翻译与物化。</summary>
-    private async Task<ContentPage> ExecuteQueryAsync(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    /// <summary>按意图组合过滤条件（类型、状态、slug、ID、父级、作者、搜索、时间、字段、术语）→ 表达式钩子 → 占位翻译；分页与排序由调用方加。</summary>
+    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses)
     {
-        var page = Math.Max(query.Page, 1);
-        var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
         // 单个类型 / 状态用等号而不是 IN：SQLite 上 EF 把集合参数翻译成 json_each 子查询，等号才能让 (type, status, published_at) 索引既过滤又排序
         IQueryable<IContentRow> rows = _db.Contents.AsNoTracking();
         if (query.Types.Count == 1)
@@ -427,7 +425,10 @@ public sealed class ContentStore : IContentStore
             rows = rows.Where(c => types.Contains(c.Type));
         }
 
-        if (query.Statuses.Count == 1)
+        if (!applyStatuses)
+        {
+        }
+        else if (query.Statuses.Count == 1)
         {
             var status = query.Statuses[0];
             rows = rows.Where(c => c.Status == status);
@@ -489,6 +490,31 @@ public sealed class ContentStore : IContentStore
 
         rows = _hooks.Apply(ContentQueryHooks.Expression, rows, new QueryExpressionArgs(query, user)) ?? throw new ContentException("Query.Expression 钩子返回了 null");
         rows = RewriteFieldMatches(rows, query.Types);
+        return rows;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, int>> CountByStatusAsync(ContentQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
+        var termIds = new List<IReadOnlyList<long>>(query.TermFilters.Count);
+        foreach (var filter in query.TermFilters)
+        {
+            termIds.Add(await ResolveTermIdsAsync(filter, cancellationToken));
+        }
+
+        var rows = BuildRows(query, user, termIds, applyStatuses: false);
+        var counts = await rows.GroupBy(static c => c.Status).Select(static g => new { Status = g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
+        return counts.ToDictionary(static c => c.Status, static c => c.Count, StringComparer.Ordinal);
+    }
+
+    /// <summary>真正执行查询：意图过滤 → 表达式钩子 → 占位翻译 → 计数、排序、分页。查询在 <see cref="IContentRow"/> 上组合，EF 仍按 <see cref="ContentRecord"/> 翻译与物化。</summary>
+    private async Task<ContentPage> ExecuteQueryAsync(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    {
+        var page = Math.Max(query.Page, 1);
+        var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
+        var rows = BuildRows(query, user, termIds, applyStatuses: true);
 
         var total = await rows.CountAsync(cancellationToken);
         IOrderedQueryable<IContentRow> ordered;

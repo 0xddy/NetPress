@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetPress.Admin;
 using NetPress.Assets;
 using NetPress.Contents;
 using NetPress.Data;
@@ -124,6 +125,13 @@ public sealed partial class EventsPlugin : Plugin
 
             return ValueTask.CompletedTask;
         }, id: "enqueue");
+
+        // 7. 后台列表：开始时间列（可排序）、名额列、「未开始」筛选——不写任何 Razor
+        shell.Admin.Lists.For(EventType, list => list
+            .Column(StartsAtField, "开始时间", sortable: true)
+            .Column("capacity", "名额", align: AdminAlign.End)
+            .Filter("upcoming", "未开始", (ContentQuery query, TimeProvider clock) => query.WhereField(StartsAtField, FieldOp.GreaterOrEqual, clock.GetUtcNow()))
+            .DefaultSort(StartsAtField, descending: true));
     }
 
     /// <inheritdoc />

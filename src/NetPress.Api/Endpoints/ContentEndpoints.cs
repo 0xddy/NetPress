@@ -20,6 +20,7 @@ public static class ContentEndpoints
         ArgumentNullException.ThrowIfNull(api);
         var group = api.MapGroup("/content/{type}").WithTags("内容");
         group.MapGet("/", ListAsync).WithName("ListContent").WithSummary("列出某类型的内容：status、search、slug、author、parent、term.{分类法}、field.{字段}=op:value、order、orderBy、include、page、pageSize");
+        group.MapGet("/counts", CountsAsync).WithName("CountContentByStatus").WithSummary("按状态计数：与列表同样的筛选参数（search、author、parent、term.{分类法}、field.{字段}），忽略 status 与分页");
         group.MapPost("/", CreateAsync).WithName("CreateContent").WithSummary("创建内容（要 content:{type}:create；发布要 publish）");
         group.MapGet("/{id:long}", GetAsync).WithName("GetContent").WithSummary("读一条内容（带 ETag）");
         group.MapPut("/{id:long}", UpdateAsync).WithName("UpdateContent").WithSummary("修改内容（If-Match 或 version 做并发检查）");
@@ -35,30 +36,90 @@ public static class ContentEndpoints
             return Problems.NotFound($"内容类型 {type} 没有注册");
         }
 
-        var user = http.User;
         var q = http.Request.Query;
-        var (page, size) = Paging.Read(http, ContentQuery.DefaultPageSize, options.MaxPageSize);
         var requested = Split(q["status"]);
-        var query = new ContentQuery
+        var (query, error) = await ReadQueryAsync(http, definition, statuses, checker, requested.Count == 0 ? [ContentStatus.Published] : requested, cancellationToken);
+        if (error is not null)
         {
-            Types = [definition.Name],
-            Statuses = requested.Count == 0 ? [ContentStatus.Published] : requested,
+            return error;
+        }
+
+        var (page, size) = Paging.Read(http, ContentQuery.DefaultPageSize, options.MaxPageSize);
+        query = query with
+        {
             Slug = Value(q["slug"]),
-            Search = Value(q["search"]) ?? Value(q["q"]),
-            ParentId = Long(q["parent"]),
-            AuthorId = Long(q["author"]),
             Page = page,
             PageSize = size,
             Order = ParseOrder(Value(q["order"])),
         };
 
-        // 非公开状态：要能编辑；只能编辑自己的就只看自己的
-        var nonPublic = query.Statuses.Where(s => statuses.Find(s)?.IsPublic != true).ToList();
-        if (nonPublic.Count > 0)
+        if (Value(q["orderBy"]) is { } orderBy)
+        {
+            var parts = orderBy.Split(':', 2);
+            query = query.OrderByFieldValue(parts[0], parts.Length > 1 && parts[1].Equals("desc", StringComparison.OrdinalIgnoreCase));
+        }
+
+        var result = await contents.QueryAsync(query, cancellationToken);
+        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
+        var items = await writer.WriteAsync(result.Items, IncludeSet.Parse(Value(q["include"])), http, cancellationToken);
+        return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, result.Total));
+    }
+
+    private static async Task<IResult> CountsAsync(HttpContext http, string type, IContentTypeRegistry types, IContentStatusRegistry statuses, IContentStore contents, ICapabilityChecker checker, CancellationToken cancellationToken)
+    {
+        if (types.Find(type) is not { } definition)
+        {
+            return Problems.NotFound($"内容类型 {type} 没有注册");
+        }
+
+        // 计数一定含非公开状态，所以状态给空（不限）：要求登录且能编辑，只能编辑自己的就只数自己的
+        var (query, error) = await ReadQueryAsync(http, definition, statuses, checker, [], cancellationToken);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var counts = await contents.CountByStatusAsync(query, cancellationToken);
+        var total = counts.Where(static c => c.Key != ContentStatus.Trashed).Sum(static c => c.Value);
+        return Results.Ok(new ContentCountsResponse(counts, total));
+    }
+
+    /// <summary>
+    /// 解析查询串里的筛选条件（search / q、author、parent、term.{分类法}、field.{字段}）并按能力限定范围：
+    /// 要看非公开状态就得登录且能编辑，只能编辑自己的就把作者钉成自己。列表与计数共用。
+    /// </summary>
+    /// <param name="http">请求。</param>
+    /// <param name="definition">内容类型。</param>
+    /// <param name="statuses">状态注册表。</param>
+    /// <param name="checker">能力检查。</param>
+    /// <param name="requested">要查的状态；空为不限（计数用，一定含非公开状态）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>查询；没权限时 <c>Error</c> 不为 <see langword="null"/>。</returns>
+    private static async Task<(ContentQuery Query, IResult? Error)> ReadQueryAsync(
+        HttpContext http,
+        ContentTypeDefinition definition,
+        IContentStatusRegistry statuses,
+        ICapabilityChecker checker,
+        IReadOnlyList<string> requested,
+        CancellationToken cancellationToken)
+    {
+        var user = http.User;
+        var q = http.Request.Query;
+        var query = new ContentQuery
+        {
+            Types = [definition.Name],
+            Statuses = requested,
+            Search = Value(q["search"]) ?? Value(q["q"]),
+            ParentId = Long(q["parent"]),
+            AuthorId = Long(q["author"]),
+        };
+
+        // 非公开状态（状态不限时也算）：要能编辑；只能编辑自己的就只看自己的
+        if (requested.Count == 0 || requested.Any(s => statuses.Find(s)?.IsPublic != true))
         {
             if (!RequestIdentity.IsAuthenticated(user))
             {
-                return CapabilityEndpointExtensions.Unauthenticated();
+                return (query, CapabilityEndpointExtensions.Unauthenticated());
             }
 
             var capabilityType = definition.CapabilityType ?? definition.Name;
@@ -66,7 +127,7 @@ public static class ContentEndpoints
             {
                 if (!await checker.HasAsync(user, Capabilities.Content(capabilityType, Capabilities.Edit), cancellationToken) || user.GetUserId() is not { } self)
                 {
-                    return CapabilityEndpointExtensions.Forbidden([Capabilities.Content(capabilityType, Capabilities.EditOthers)]);
+                    return (query, CapabilityEndpointExtensions.Forbidden([Capabilities.Content(capabilityType, Capabilities.EditOthers)]));
                 }
 
                 query = query with { AuthorId = self };
@@ -88,16 +149,7 @@ public static class ContentEndpoints
             }
         }
 
-        if (Value(q["orderBy"]) is { } orderBy)
-        {
-            var parts = orderBy.Split(':', 2);
-            query = query.OrderByFieldValue(parts[0], parts.Length > 1 && parts[1].Equals("desc", StringComparison.OrdinalIgnoreCase));
-        }
-
-        var result = await contents.QueryAsync(query, cancellationToken);
-        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
-        var items = await writer.WriteAsync(result.Items, IncludeSet.Parse(Value(q["include"])), http, cancellationToken);
-        return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, result.Total));
+        return (query, null);
     }
 
     private static async Task<IResult> GetAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, CancellationToken cancellationToken)

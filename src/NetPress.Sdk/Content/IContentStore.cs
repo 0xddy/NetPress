@@ -34,6 +34,12 @@ public interface IContentStore
     /// <returns>结果页。</returns>
     Task<ContentPage> QueryAsync(ContentQuery query, CancellationToken cancellationToken = default);
 
+    /// <summary>按状态计数（后台列表的状态标签页）：忽略查询里的状态与分页，其余条件照用；没有内容的状态不出现。不走查询缓存。</summary>
+    /// <param name="query">查询。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>状态 → 条数。</returns>
+    Task<IReadOnlyDictionary<string, int>> CountByStatusAsync(ContentQuery query, CancellationToken cancellationToken = default);
+
     /// <summary>彻底删除（回收站只是 <see cref="ContentStatus.Trashed"/> 状态）。</summary>
     /// <param name="id">内容 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>

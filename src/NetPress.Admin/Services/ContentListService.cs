@@ -1,0 +1,536 @@
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Routing;
+using NetPress.UI;
+using NetPress.Users;
+
+namespace NetPress.Admin.Services;
+
+/// <summary>状态标签页。</summary>
+/// <param name="Key">查询串里的值；「全部」为空。</param>
+/// <param name="Label">显示名。</param>
+/// <param name="Count">条数。</param>
+/// <param name="Url">地址。</param>
+/// <param name="IsCurrent">是否当前。</param>
+public sealed record ContentStatusTab(string? Key, string Label, int Count, string Url, bool IsCurrent);
+
+/// <summary>分类法筛选：一个下拉。</summary>
+/// <param name="Taxonomy">分类法。</param>
+/// <param name="Terms">可选术语（分层的带缩进）。</param>
+/// <param name="Selected">选中的 slug。</param>
+public sealed record ContentTaxonomyFilter(TaxonomyDefinition Taxonomy, IReadOnlyList<(string Slug, string Label)> Terms, string? Selected);
+
+/// <summary>已选的筛选条件（芯片）。</summary>
+/// <param name="Key">键（显示）。</param>
+/// <param name="Value">值（显示）。</param>
+/// <param name="RemoveUrl">去掉这条后的地址。</param>
+public sealed record ContentListChip(string Key, string Value, string RemoveUrl);
+
+/// <summary>表格的一列。</summary>
+/// <param name="Id">列 ID。</param>
+/// <param name="Label">表头。</param>
+/// <param name="Align">对齐。</param>
+/// <param name="SortKey">可排序时的排序键；不可排序为 <see langword="null"/>。</param>
+/// <param name="SortUrl">点表头后的地址（切换方向）。</param>
+/// <param name="Sorted">当前按它排：<c>asc</c> / <c>desc</c>；否则 <see langword="null"/>。</param>
+/// <param name="Kind">列的种类（决定单元格怎么画）。</param>
+/// <param name="Taxonomy">分类法列对应的分类法。</param>
+/// <param name="Column">插件登记的列（字段列或计算列）。</param>
+public sealed record ContentListColumn(string Id, string Label, AdminAlign Align, string? SortKey, string? SortUrl, string? Sorted, ContentColumnKind Kind, TaxonomyDefinition? Taxonomy = null, AdminListColumn? Column = null);
+
+/// <summary>列的种类。</summary>
+public enum ContentColumnKind
+{
+    /// <summary>作者。</summary>
+    Author,
+
+    /// <summary>分类法（术语名，逗号分隔，点击筛选）。</summary>
+    Taxonomy,
+
+    /// <summary>日期（按状态显示发布 / 定时 / 提交 / 修改时间）。</summary>
+    Date,
+
+    /// <summary>字段值。</summary>
+    Field,
+
+    /// <summary>计算列。</summary>
+    Computed,
+}
+
+/// <summary>表格的一行。</summary>
+public sealed record ContentListRow
+{
+    /// <summary>内容。</summary>
+    public required Content Content { get; init; }
+
+    /// <summary>作者显示名；没有为 <see langword="null"/>。</summary>
+    public string? AuthorName { get; init; }
+
+    /// <summary>作者筛选地址。</summary>
+    public string? AuthorUrl { get; init; }
+
+    /// <summary>每个分类法挂的术语。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Term>> Terms { get; init; } = new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal);
+
+    /// <summary>前台地址（已发布且公开）。</summary>
+    public string? Url { get; init; }
+
+    /// <summary>状态标签：文字、色调、图标；已发布不显示。</summary>
+    public (string Label, NpTone Tone, string? Icon)? Status { get; init; }
+
+    /// <summary>日期列：说明（已发布 / 定于 / 提交于 / 上次修改）与时间。</summary>
+    public (string Label, DateTimeOffset Time) Date { get; init; }
+
+    /// <summary>能否编辑。</summary>
+    public bool CanEdit { get; init; }
+
+    /// <summary>能否删除（进回收站 / 彻底删除）。</summary>
+    public bool CanDelete { get; init; }
+
+    /// <summary>计算列与字段列的单元格文字（列 ID → 文字）。</summary>
+    public IReadOnlyDictionary<string, string?> Cells { get; init; } = new Dictionary<string, string?>(StringComparer.Ordinal);
+}
+
+/// <summary>内容列表页（35 P04）的数据。</summary>
+public sealed record ContentListModel
+{
+    /// <summary>内容类型。</summary>
+    public required ContentTypeDefinition Type { get; init; }
+
+    /// <summary>当前地址状态。</summary>
+    public required ListQuery Query { get; init; }
+
+    /// <summary>状态标签页。</summary>
+    public required IReadOnlyList<ContentStatusTab> Tabs { get; init; }
+
+    /// <summary>分类法筛选。</summary>
+    public required IReadOnlyList<ContentTaxonomyFilter> Taxonomies { get; init; }
+
+    /// <summary>可用的开关式筛选。</summary>
+    public required IReadOnlyList<AdminListFilter> Filters { get; init; }
+
+    /// <summary>作者下拉的候选（只有能编辑他人内容时才给）。</summary>
+    public IReadOnlyList<User> Authors { get; init; } = [];
+
+    /// <summary>已选的筛选（芯片）。</summary>
+    public required IReadOnlyList<ContentListChip> Chips { get; init; }
+
+    /// <summary>清除全部筛选后的地址。</summary>
+    public required string ClearUrl { get; init; }
+
+    /// <summary>列。</summary>
+    public required IReadOnlyList<ContentListColumn> Columns { get; init; }
+
+    /// <summary>行。</summary>
+    public required IReadOnlyList<ContentListRow> Rows { get; init; }
+
+    /// <summary>结果页（分页信息）。</summary>
+    public required ContentPage Page { get; init; }
+
+    /// <summary>能否新建。</summary>
+    public bool CanCreate { get; init; }
+
+    /// <summary>是否在回收站标签页。</summary>
+    public bool InTrash { get; init; }
+
+    /// <summary>批量操作：核心的（trash / restore / delete / publish）与插件登记的。</summary>
+    public required IReadOnlyList<(string Id, string Label, bool Danger)> BulkActions { get; init; }
+
+    /// <summary>是否有任何筛选在生效。</summary>
+    public bool IsFiltered => Chips.Count > 0 || Query.Search is not null;
+}
+
+/// <summary>组装内容列表页：按能力限定范围（没有 edit_others 只看自己的）、状态计数、分类法与插件筛选、核心列 + 插件列、行级能力。请求作用域。</summary>
+public sealed class ContentListService(
+    AdminContext admin,
+    ITaxonomyRegistry taxonomies,
+    IContentStatusRegistry statuses,
+    IAdminListRegistry lists,
+    IContentStore contents,
+    ITermStore terms,
+    IUserDirectory users,
+    IContentAuthorizer authorizer,
+    IPermalinkRouter permalinks,
+    IServiceProvider services)
+{
+    /// <summary>核心批量操作的 ID。</summary>
+    public static class Actions
+    {
+        /// <summary>移到回收站。</summary>
+        public const string Trash = "trash";
+
+        /// <summary>从回收站恢复（回草稿）。</summary>
+        public const string Restore = "restore";
+
+        /// <summary>彻底删除。</summary>
+        public const string Delete = "delete";
+
+        /// <summary>发布。</summary>
+        public const string Publish = "publish";
+    }
+
+    /// <summary>组装。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <param name="query">地址状态。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>页面数据；没有查看能力为 <see langword="null"/>。</returns>
+    public async Task<ContentListModel?> LoadAsync(ContentTypeDefinition type, ListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(query);
+        var owned = await admin.GetCapabilitiesAsync(cancellationToken);
+        var group = type.EffectiveCapabilityType;
+        var editOthers = owned.Contains(Capabilities.Content(group, Capabilities.EditOthers));
+        if (!editOthers && !owned.Contains(Capabilities.Content(group, Capabilities.Edit)))
+        {
+            return null;
+        }
+
+        var readPrivate = owned.Contains(Capabilities.Content(group, Capabilities.ReadPrivate));
+        var definition = lists.Find(type.Name);
+        var attached = taxonomies.All.Where(t => t.AppliesTo(type)).ToList();
+
+        // 基础查询：范围（自己的 / 全部）、搜索、作者、术语、插件筛选；状态与分页后面加
+        var baseQuery = ContentQuery.For(type.Name) with { NoCache = true, Search = query.Search };
+        if (!editOthers)
+        {
+            baseQuery = baseQuery with { AuthorId = admin.UserId ?? -1 };
+        }
+        else if (query.Author is { } author)
+        {
+            baseQuery = baseQuery with { AuthorId = author };
+        }
+
+        foreach (var taxonomy in attached)
+        {
+            if (query.Term(taxonomy.Name) is { } slug)
+            {
+                baseQuery = baseQuery.InTerm(taxonomy.Name, slug, includeChildren: taxonomy.Hierarchical);
+            }
+        }
+
+        var activeFilters = new List<AdminListFilter>();
+        if (definition is not null)
+        {
+            foreach (var id in query.Filters)
+            {
+                if (definition.Filters.FirstOrDefault(f => f.Id == id) is { } filter)
+                {
+                    activeFilters.Add(filter);
+                    baseQuery = filter.Apply(baseQuery, services);
+                }
+            }
+        }
+
+        // 状态标签页：全部（不含回收站与看不了的私有）→ 各状态 → 回收站
+        var counts = await contents.CountByStatusAsync(baseQuery, cancellationToken);
+        var visibleStatuses = statuses.All.Where(s => s.Name != ContentStatus.Trashed && (s.Name != ContentStatus.Private || readPrivate)).ToList();
+        var all = visibleStatuses.Sum(s => counts.GetValueOrDefault(s.Name));
+        var current = query.Status;
+        if (current is not null && current != ContentStatus.Trashed && visibleStatuses.All(s => s.Name != current))
+        {
+            current = null;
+        }
+
+        var tabs = new List<ContentStatusTab> { new(null, "全部", all, query.With("status", null), current is null) };
+        tabs.AddRange(visibleStatuses.Select(s => new ContentStatusTab(s.Name, s.Label, counts.GetValueOrDefault(s.Name), query.With("status", s.Name), current == s.Name)));
+        tabs.Add(new ContentStatusTab(ContentStatus.Trashed, "回收站", counts.GetValueOrDefault(ContentStatus.Trashed), query.With("status", ContentStatus.Trashed), current == ContentStatus.Trashed));
+        var inTrash = current == ContentStatus.Trashed;
+
+        // 排序与分页
+        var (order, fieldOrder, sortKey, descending) = ParseOrder(query.Order, definition, type);
+        var pageQuery = baseQuery with
+        {
+            Statuses = current is null ? [.. visibleStatuses.Select(static s => s.Name)] : [current],
+            Page = query.Page,
+            PageSize = query.PageSize,
+            Order = order,
+            OrderByField = fieldOrder,
+        };
+        var page = await contents.QueryAsync(pageQuery, cancellationToken);
+
+        // 行：术语、作者、地址、能力、单元格
+        var ids = page.Items.Select(static c => c.Id).ToList();
+        var termsByContent = ids.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await terms.ForContentsAsync(ids, cancellationToken);
+        var authorIds = page.Items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList();
+        var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await users.ForIdsAsync(authorIds, cancellationToken);
+        var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
+        var rows = new List<ContentListRow>(page.Items.Count);
+        foreach (var content in page.Items)
+        {
+            var cells = new Dictionary<string, string?>(StringComparer.Ordinal);
+            foreach (var column in columns)
+            {
+                if (column.Kind == ContentColumnKind.Field && column.Column?.Field is { } field)
+                {
+                    cells[column.Id] = content.Fields.TryGetValue(field, out var value) ? FormatField(value) : null;
+                }
+                else if (column.Kind == ContentColumnKind.Computed && column.Column?.Render is { } render)
+                {
+                    cells[column.Id] = await render(new AdminCellContext(content, services, cancellationToken));
+                }
+            }
+
+            var author = content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var user) ? user : null;
+            rows.Add(new ContentListRow
+            {
+                Content = content,
+                AuthorName = author?.DisplayName,
+                AuthorUrl = author is null || !editOthers ? null : query.With("author", author.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                Terms = termsByContent.GetValueOrDefault(content.Id) ?? new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal),
+                Url = content.Status == ContentStatus.Published && type.IsPublic ? permalinks.PermalinkFor(content) : null,
+                Status = DescribeStatus(content.Status),
+                Date = DescribeDate(content),
+                CanEdit = await authorizer.CanAsync(admin.Principal, ContentOperation.Edit, content, cancellationToken),
+                CanDelete = await authorizer.CanAsync(admin.Principal, ContentOperation.Delete, content, cancellationToken),
+                Cells = cells,
+            });
+        }
+
+        // 芯片与分类法下拉
+        var chips = new List<ContentListChip>();
+        var filterKeys = new List<string>();
+        var taxonomyFilters = new List<ContentTaxonomyFilter>(attached.Count);
+        foreach (var taxonomy in attached)
+        {
+            var options = await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
+            var selected = query.Term(taxonomy.Name);
+            taxonomyFilters.Add(new ContentTaxonomyFilter(taxonomy, Flatten(options.Items, taxonomy.Hierarchical), selected));
+            filterKeys.Add("term." + taxonomy.Name);
+            if (selected is not null)
+            {
+                var label = options.Items.FirstOrDefault(t => t.Slug == selected)?.Name ?? selected;
+                chips.Add(new ContentListChip(Label(taxonomy), label, query.With("term." + taxonomy.Name, null)));
+            }
+        }
+
+        filterKeys.Add("author");
+        IReadOnlyList<User> authorOptions = [];
+        if (editOthers)
+        {
+            authorOptions = (await users.QueryAsync(new UserQuery { PageSize = 100, Order = UserOrder.DisplayName }, cancellationToken)).Items;
+        }
+
+        if (editOthers && query.Author is { } selectedAuthor)
+        {
+            var name = authors.TryGetValue(selectedAuthor, out var u) ? u.DisplayName : (await users.ForIdsAsync([selectedAuthor], cancellationToken)).Values.FirstOrDefault()?.DisplayName ?? selectedAuthor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            chips.Add(new ContentListChip("作者", name, query.With("author", null)));
+        }
+
+        filterKeys.Add("filter");
+        foreach (var filter in activeFilters)
+        {
+            chips.Add(new ContentListChip("筛选", filter.Label, query.With("filter", null)));
+        }
+
+        var bulk = new List<(string Id, string Label, bool Danger)>();
+        if (inTrash)
+        {
+            bulk.Add((Actions.Restore, "恢复", false));
+            bulk.Add((Actions.Delete, "彻底删除", true));
+        }
+        else
+        {
+            if (owned.Contains(Capabilities.Content(group, Capabilities.Publish)))
+            {
+                bulk.Add((Actions.Publish, "发布", false));
+            }
+
+            bulk.Add((Actions.Trash, "移到回收站", false));
+        }
+
+        if (definition is not null)
+        {
+            foreach (var action in definition.BulkActions)
+            {
+                if (action.Capability is null || owned.Contains(action.Capability))
+                {
+                    bulk.Add(("bulk:" + action.Id, action.Label, action.Danger));
+                }
+            }
+        }
+
+        return new ContentListModel
+        {
+            Type = type,
+            Query = query,
+            Tabs = tabs,
+            Taxonomies = taxonomyFilters,
+            Filters = definition?.Filters ?? [],
+            Authors = authorOptions,
+            Chips = chips,
+            ClearUrl = query.Without(filterKeys),
+            Columns = columns,
+            Rows = rows,
+            Page = page,
+            CanCreate = owned.Contains(Capabilities.Content(group, Capabilities.Create)),
+            InTrash = inTrash,
+            BulkActions = bulk,
+        };
+    }
+
+    private static List<ContentListColumn> BuildColumns(ContentTypeDefinition type, List<TaxonomyDefinition> attached, AdminListDefinition? definition, ListQuery query, string? sortKey, bool descending)
+    {
+        var hidden = definition?.HiddenColumns ?? new HashSet<string>(StringComparer.Ordinal);
+        var columns = new List<ContentListColumn>();
+        if (type.Has(ContentFeature.Author) && !hidden.Contains("author"))
+        {
+            columns.Add(new ContentListColumn("author", "作者", AdminAlign.Start, null, null, null, ContentColumnKind.Author));
+        }
+
+        foreach (var taxonomy in attached)
+        {
+            if (!hidden.Contains(taxonomy.Name))
+            {
+                columns.Add(new ContentListColumn(taxonomy.Name, Label(taxonomy), AdminAlign.Start, null, null, null, ContentColumnKind.Taxonomy, taxonomy));
+            }
+        }
+
+        if (definition is not null)
+        {
+            foreach (var column in definition.Columns.Where(c => !c.Hidden && !hidden.Contains(c.Id)).OrderBy(static c => c.Order))
+            {
+                var key = column.Field is { } field && column.Sortable && type.Field(field)?.Indexed == true ? "field:" + field : null;
+                columns.Add(new ContentListColumn(column.Id, column.Label, column.Align, key, SortUrl(query, key, sortKey, descending), Sorted(key, sortKey, descending), column.Field is null ? ContentColumnKind.Computed : ContentColumnKind.Field, Column: column));
+            }
+        }
+
+        if (!hidden.Contains("date"))
+        {
+            columns.Add(new ContentListColumn("date", "日期", AdminAlign.Start, "published", SortUrl(query, "published", sortKey, descending), Sorted("published", sortKey, descending), ContentColumnKind.Date));
+        }
+
+        return columns;
+    }
+
+    /// <summary>标题列的排序地址与状态（标题列由页面自己画）。</summary>
+    /// <param name="query">地址状态。</param>
+    /// <returns>地址与当前方向。</returns>
+    public static (string Url, string? Sorted) TitleSort(ListQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var (_, _, sortKey, descending) = ParseOrder(query.Order, null, null);
+        return (SortUrl(query, "title", sortKey, descending)!, Sorted("title", sortKey, descending));
+    }
+
+    private static string? SortUrl(ListQuery query, string? key, string? currentKey, bool descending)
+    {
+        if (key is null)
+        {
+            return null;
+        }
+
+        // 再点一次就反向；缺省方向：标题正序，其余倒序
+        var nextDescending = key == currentKey ? !descending : key != "title";
+        return query.With("order", (nextDescending ? "-" : "") + key);
+    }
+
+    private static string? Sorted(string? key, string? currentKey, bool descending) => key is not null && key == currentKey ? (descending ? "desc" : "asc") : null;
+
+    private static (ContentOrder Order, FieldOrder? FieldOrder, string? Key, bool Descending) ParseOrder(string? raw, AdminListDefinition? definition, ContentTypeDefinition? type)
+    {
+        var value = raw;
+        var descending = true;
+        if (string.IsNullOrEmpty(value) && definition?.DefaultSort is { } sort)
+        {
+            value = (sort.Descending ? "-" : "") + (sort.Field is "published" or "updated" or "title" ? sort.Field : "field:" + sort.Field);
+        }
+
+        if (string.IsNullOrEmpty(value))
+        {
+            return (ContentOrder.PublishedDescending, null, "published", true);
+        }
+
+        if (value.StartsWith('-'))
+        {
+            value = value[1..];
+        }
+        else
+        {
+            descending = false;
+        }
+
+        if (value.StartsWith("field:", StringComparison.Ordinal))
+        {
+            var field = value["field:".Length..];
+            if (type is not null && type.Field(field)?.Indexed != true)
+            {
+                return (ContentOrder.PublishedDescending, null, "published", true);
+            }
+
+            return (ContentOrder.PublishedDescending, new FieldOrder(field, descending), value, descending);
+        }
+
+        return value switch
+        {
+            "updated" => (ContentOrder.UpdatedDescending, null, "updated", true),
+            "title" => (ContentOrder.TitleAscending, null, "title", false),
+            _ => (descending ? ContentOrder.PublishedDescending : ContentOrder.PublishedAscending, null, "published", descending),
+        };
+    }
+
+    private static (string Label, NpTone Tone, string? Icon)? DescribeStatus(string status) => status switch
+    {
+        ContentStatus.Published => null,
+        ContentStatus.Pending => ("待审", NpTone.Warning, null),
+        ContentStatus.Scheduled => ("定时", NpTone.Info, "clock"),
+        ContentStatus.Private => ("私有", NpTone.Neutral, "lock"),
+        ContentStatus.Trashed => ("回收站", NpTone.Neutral, "trash"),
+        ContentStatus.Draft => ("草稿", NpTone.Neutral, null),
+        _ => (status, NpTone.Neutral, null),
+    };
+
+    private static (string Label, DateTimeOffset Time) DescribeDate(Content content) => content.Status switch
+    {
+        ContentStatus.Published when content.PublishedAt is { } at => ("已发布", at),
+        ContentStatus.Scheduled when content.PublishedAt is { } at => ("定于", at),
+        ContentStatus.Pending => ("提交于", content.UpdatedAt),
+        _ => ("上次修改", content.UpdatedAt),
+    };
+
+    private static string Label(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : taxonomy.Label;
+
+    private static List<(string Slug, string Label)> Flatten(IReadOnlyList<Term> all, bool hierarchical)
+    {
+        if (!hierarchical)
+        {
+            return [.. all.Select(static t => (t.Slug, t.Name))];
+        }
+
+        var result = new List<(string Slug, string Label)>();
+        var byParent = all.GroupBy(static t => t.ParentId ?? 0).ToDictionary(static g => g.Key, static g => g.ToList());
+        void Walk(long parent, int depth)
+        {
+            if (!byParent.TryGetValue(parent, out var children))
+            {
+                return;
+            }
+
+            foreach (var term in children.OrderBy(static t => t.Name, StringComparer.Ordinal))
+            {
+                result.Add((term.Slug, new string('　', depth) + term.Name));
+                Walk(term.Id, depth + 1);
+            }
+        }
+
+        Walk(0, 0);
+        // 父术语不在列表里的（分页截断）兜底排在最后
+        foreach (var term in all.Where(t => !result.Any(r => r.Slug == t.Slug)))
+        {
+            result.Add((term.Slug, term.Name));
+        }
+
+        return result;
+    }
+
+    private static string? FormatField(System.Text.Json.JsonElement value) => value.ValueKind switch
+    {
+        System.Text.Json.JsonValueKind.String => value.GetString(),
+        System.Text.Json.JsonValueKind.Number => value.GetRawText(),
+        System.Text.Json.JsonValueKind.True => "是",
+        System.Text.Json.JsonValueKind.False => "否",
+        System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined => null,
+        System.Text.Json.JsonValueKind.Array => string.Join("、", value.EnumerateArray().Select(static e => e.ValueKind == System.Text.Json.JsonValueKind.String ? e.GetString() : e.GetRawText())),
+        _ => value.GetRawText(),
+    };
+}

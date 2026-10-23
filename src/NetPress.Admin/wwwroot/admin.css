@@ -29,6 +29,12 @@
 .pg-dash__col-author { width: 96px; }
 .pg-dash__col-time { width: 132px; }
 
+/* ── P04 内容列表（也给 P07 / P08 / P12 的列表复用） ── */
+.pg-list__table { min-width: 900px; }
+.pg-list__col-author { width: 110px; }
+.pg-list__col-tax { width: 140px; }
+.pg-list__col-date { width: 170px; }
+
 /* ── 样板页 /admin/ui ── */
 .pg-ui__toc { gap: var(--npa-sp-1-5) var(--npa-sp-4); padding: 0 var(--npa-sp-0-5) var(--npa-sp-2); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
 .pg-ui__toc a { color: var(--npa-link); text-decoration: none; }
@@ -51,3 +57,31 @@
 .pg-ui__dlg { display: flex; flex-wrap: wrap; gap: var(--npa-sp-4); align-self: stretch; }
 .pg-ui__dlg .np-dialog { position: static; margin: 0; }
 .pg-ui__side { display: flex; max-width: 100%; overflow: hidden; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); }
+
+/* ── P12 用户 ── */
+.pg-users__table { min-width: 860px; }
+.pg-users__col-mail { width: 240px; }
+.pg-users__col-roles { width: 170px; }
+.pg-users__col-state { width: 100px; }
+.pg-users__name { gap: var(--npa-sp-1-5); }
+.pg-users__roles { gap: var(--npa-sp-1); flex-wrap: wrap; }
+/* 删除确认是服务端渲染的（没有 showModal），所以自己铺一层遮罩把 dialog[open] 居中 */
+.pg-users__scrim { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: flex-start; justify-content: center; padding: var(--npa-sp-16) var(--npa-sp-6) var(--npa-sp-6); }
+.pg-users__scrim .np-dialog { position: static; margin: 0; }
+
+/* ── P08 评论 ── */
+.pg-comments__table { min-width: 960px; }
+.pg-comments__col-author { width: 210px; }
+.pg-comments__col-content { width: 180px; }
+.pg-comments__col-time { width: 110px; }
+.pg-comments__col-status { width: 80px; }
+.pg-comment { line-height: var(--npa-lh-md); max-width: 640px; }
+.pg-comment__to { color: var(--npa-text-3); }
+
+/* ── P07 术语 ── */
+.pg-terms__errors { margin-bottom: var(--npa-sp-4); }
+.pg-terms__table { min-width: 680px; }
+.pg-terms__col-slug { width: 130px; }
+.pg-terms__col-count { width: 80px; }
+.pg-terms__desc { display: block; max-width: 260px; }
+.pg-terms__indent { color: var(--npa-text-3); }

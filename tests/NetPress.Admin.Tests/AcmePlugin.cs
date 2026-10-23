@@ -16,6 +16,12 @@ public sealed class AcmePlugin : Plugin
         shell.Admin.Menu.AddChild(AdminMenuIds.Settings, "settings:acme", "Acme", "/admin/settings/acme", capability: Capabilities.SiteSettings);
         shell.Admin.Menu.AddChild(AdminMenuIds.ContentType("post"), "post:acme", "Acme 扩展", "/admin/content/post/acme");
         shell.Admin.Commands.Add("acme:export", "导出日历", "/admin/acme/export", icon: "download", capability: Capabilities.Content("post", Capabilities.Edit));
+
+        // 文章列表：一个计算列、一个开关式筛选、一个批量操作（不写任何 Razor）
+        shell.Admin.Lists.For("post", list => list
+            .Computed("words", "字数", static context => ValueTask.FromResult<string?>(context.Content.Title.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)), AdminAlign.End)
+            .Filter("gear", "装备相关", static (query, _) => query with { Search = "装备" })
+            .BulkAction("acme-tag", "标记为 Acme", static context => Task.FromResult(new AdminBulkResult(context.Ids.Count, 0, $"已标记 {context.Ids.Count} 项")), capability: Capabilities.Content("post", Capabilities.Edit)));
     }
 }
 

@@ -11,6 +11,7 @@ import * as connection from "./behaviors/connection";
 import * as copy from "./behaviors/copy";
 import * as dismiss from "./behaviors/dismiss";
 import * as leave from "./behaviors/leave";
+import * as lists from "./behaviors/lists";
 import * as reveal from "./behaviors/reveal";
 import * as sidebar from "./behaviors/sidebar";
 import * as toast from "./behaviors/toast";
@@ -41,6 +42,7 @@ function init(): void {
   connection.init();
   toast.init();
   leave.init();
+  lists.init();
   copy.init();
   connection.start();
 }

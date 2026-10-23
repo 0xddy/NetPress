@@ -114,6 +114,38 @@ public sealed class TypeApiTests
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", cancellationToken: Ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task 按状态计数端点含非公开状态并按能力限定范围()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+
+        // 作者两篇（一篇已发布、一篇草稿），编辑一篇待审
+        foreach (var (title, status, user) in new[] { ("作者的已发布", "published", users.Author), ("作者的草稿", "draft", users.Author), ("编辑的待审", "pending", users.Editor) })
+        {
+            var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title, status }, user, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        }
+
+        // 管理员：三个状态各一条，total 不含回收站
+        var all = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post/counts", users.Admin, cancellationToken: Ct));
+        var counts = all.GetProperty("counts");
+        Assert.Equal(1, counts.GetProperty("published").GetInt32());
+        Assert.Equal(1, counts.GetProperty("draft").GetInt32());
+        Assert.Equal(1, counts.GetProperty("pending").GetInt32());
+        Assert.Equal(3, all.GetProperty("total").GetInt32());
+
+        // 作者只能编辑自己的：只数自己的两条，看不到编辑的待审
+        var own = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post/counts", users.Author, cancellationToken: Ct));
+        Assert.Equal(2, own.GetProperty("total").GetInt32());
+        Assert.False(own.GetProperty("counts").TryGetProperty("pending", out _));
+
+        // 计数总是含非公开状态：匿名 401，没有编辑能力的订阅者 403
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/content/post/counts", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/content/post/counts", users.Subscriber, cancellationToken: Ct)).StatusCode);
+    }
+
     private static JsonElement Find(JsonElement array, string name)
     {
         foreach (var item in array.EnumerateArray())

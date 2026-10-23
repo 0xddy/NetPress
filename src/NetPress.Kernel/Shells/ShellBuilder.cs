@@ -200,6 +200,7 @@ public sealed class ShellBuilder : IShellContextBuilder
             // 内核自己的注册表先加（后台菜单与命令面板）：不依赖后台子系统是否装上、也不依赖贡献者的注册顺序，命令行与测试里插件照样能登记
             registries.Add(typeof(IAdminMenuRegistry), new AdminMenuRegistry(), RegistrySet.CorePluginId);
             registries.Add(typeof(IAdminCommandRegistry), new AdminCommandRegistry(), RegistrySet.CorePluginId);
+            registries.Add(typeof(IAdminListRegistry), new AdminListRegistry(), RegistrySet.CorePluginId);
             foreach (var contributor in _registryContributors)
             {
                 try

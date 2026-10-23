@@ -14,6 +14,53 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-23 · 阶段 6 第 2 周：列表声明 shell.Admin.Lists、内容列表 P04、术语 P07、评论审核 P08、用户列表 P12、按状态计数</h2>
+<p>按 <a href="37-admin-phase6.html">37</a> 第 2 周的计划：通用数据视图的声明契约与四个列表页，后端缺口里的各状态计数。本周定下了后台「静态列表页」的范式——页面全部静态渲染，地址就是状态，筛选是 GET 表单，写操作走隐藏的 POST 表单 + 动作端点 + 闪存 cookie，不开交互式电路；四个页面都照这一套做，脚本只补「改了就提交」「全选」「应用前拦截」「确认」。按 <a href="33-collaboration.html">33</a> 分工：主管做 SDK 的列表契约、内核注册表、存储的计数、范式本身（<code>ListQuery</code> / <code>AdminFlash</code> / 动作端点 / <code>lists.ts</code>）、内容列表 P04 与它的测试；四个执行者（Opus）并行做术语 P07、评论 P08、用户 P12、计数端点与 Events 示例的列表声明，各配集成测试。</p>
+
+<h3>本周验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（30 / 35 / 37）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>示例插件不写 Razor 就获得列表列（30 的阶段验收之一）</td><td>通过</td><td><code>EventsListTests</code>：Events 示例在 <code>Configure</code> 里加一条 <code>shell.Admin.Lists.For("event", …)</code>（开始时间可排序列、名额靠右列、「未开始」筛选、缺省按开始时间倒序），内容列表页表头多出两列、单元格有值、「更多筛选」里有开关、筛选生效只剩将来的活动、按字段排序；<code>ContentListTests</code> 的 <code>AcmePlugin</code> 另登记计算列与一条插件批量操作（<code>bulk:{id}</code>）</td></tr>
+  <tr><td>内容列表 P04：状态标签页带计数、搜索 / 作者 / 术语 / 插件筛选 / 排序、行操作与批量操作、对象级授权</td><td>通过</td><td><code>ContentListTests</code> 4 个：管理员看到全部内容、各状态计数、插件列；作者只看到自己的且没有作者下拉；搜索、术语筛选、插件筛选、排序各自生效；行操作与批量操作经 <code>POST /admin/_actions/content</code> 改状态，作者动不了别人的那条，防伪不对时闪存提示重试</td></tr>
+  <tr><td>术语 P07：左栏新建 / 编辑、右栏列表按层级缩进、数量链到内容列表、自定义字段、删除</td><td>通过</td><td><code>TermsTests</code> 7 个：表单与空态；层级缩进与数量链接；新建后出现在列表；保存没通过时回到页面并列出原因（名称为空、别名不合法、父术语不存在）；删除后不再有；作者打不开；不存在的分类法 404</td></tr>
+  <tr><td>评论 P08：状态标签页带计数、按状态 / 内容筛选与搜索、行操作与批量操作、行内回复</td><td>通过</td><td><code>CommentsTests</code> 5 个：编辑看到全部评论与计数；按状态与内容筛选并能搜索；行操作与批量操作经动作端点改状态；行内回复提交后新评论挂在被回复的那条下面；没有审核能力的人进不来</td></tr>
+  <tr><td>用户 P12：搜索与角色筛选、角色徽标、删除要选接收者且不能删自己</td><td>通过</td><td><code>UsersTests</code> 8 个：管理员看到全部用户与角色徽标；搜索与角色筛选；删除对话框要选接收者且候选不含被删的人；删除后内容转给别人并回列表；缺接收者或没勾确认都不删；不能删自己；没有能力的人打不开也删不了；防伪令牌不对时不删并提示重试</td></tr>
+  <tr><td>后端缺口（35 附录 C）：各状态计数、批量端点</td><td>通过</td><td>计数：<code>IContentStore.CountByStatusAsync</code>（一条 GROUP BY）与 <code>GET /api/v1/content/{type}/counts</code>，<code>TypeApiTests</code>：管理员三个状态各 1、<code>total</code> 不含回收站；只能编辑自己的作者只数自己的；匿名 401、订阅者 403。批量：没有单独的 API，动作端点在服务端逐条做、逐条授权，比附录 C 的「先前端逐条」多走一步</td></tr>
+  <tr><td>没有 JS 也能用（34）</td><td>通过</td><td>全部集成测试不跑脚本：筛选靠表单提交，动作是普通表单 POST；<code>lists.ts</code> 只是增强</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK（主管）</td><td><code>IAdminBuilder.Lists</code> / <code>IAdminListRegistry.For(type, list =&gt; …)</code>；<code>AdminListBuilder</code>：<code>Column(字段, label, sortable, align, hidden, order)</code>、<code>Computed(id, label, ctx =&gt; …)</code>、<code>ComputedWith&lt;TService&gt;</code>、<code>Filter(id, label, (q, sp) =&gt; q)</code> / <code>Filter&lt;TService&gt;</code>、<code>BulkAction(id, label, handler, capability, danger)</code>、<code>DefaultSort</code>、<code>HideColumn</code>；多个插件对同一类型的声明按登记顺序合并（<code>MergeInto</code>）；<code>AdminCellContext</code> / <code>AdminBulkContext</code> / <code>AdminBulkResult</code>；<code>IContentStore.CountByStatusAsync(query)</code>（忽略状态与分页）。公开 API 分析器 RS0026 不许同名带可选参数的重载，所以计算列单独叫 <code>Computed</code></td></tr>
+  <tr><td>内核与内容（主管）</td><td><code>AdminListRegistry</code>（<code>NetPress.Kernel.Admin</code>，可冻结、按插件归属）与菜单 / 命令注册表一样由 <code>ShellBuilder</code> 直接加入；<code>PluginShellBuilder</code> 的 <code>Admin.Lists</code>；<code>ContentStore.CountByStatusAsync</code>（把列表的筛选抽成 <code>BuildRows</code> 共用，GROUP BY status）</td></tr>
+  <tr><td>后台子系统 · 静态列表页的范式（主管）</td><td><code>ListQuery</code>（地址即状态：<code>Parse / With / Without / Hidden / Text / Number</code>，翻页以外的改动都回第 1 页）；<code>AdminFlash</code>（闪存 cookie <code>np_flash</code>，JSON <code>{tone,text}</code>，npui.js 在下一页读出来弹 toast 并删掉）；<code>AdminActionEndpoints</code>（<code>POST /admin/_actions/content</code>：读表单 → 防伪 → 逐条对象级授权 → 存储 → 闪存 → 302 回 <code>returnUrl</code>；行操作把 ID 带在动作里 <code>trash:42</code>，插件批量 <code>bulk:{id}</code>）；<code>ContentListService</code>（状态标签页的计数、筛选芯片、列 = 内置列 + 声明的字段列 / 计算列、作者下拉（只能编辑自己的没有）、批量操作 = 内置 + 声明的、标题排序）；<code>ContentList.razor</code>（P04，每个 <code>ShowInAdmin</code> 的类型一份 <code>/admin/content/{type}</code>；行操作与复选框用 <code>form="np-actions"</code> 挂到隐藏表单，避开表单嵌套）；<code>client/npui/behaviors/lists.ts</code>（<code>data-np-autosubmit</code>、<code>data-np-check-all</code>、<code>data-np-bulk-apply</code>、<code>data-np-confirm</code>、分页条数与分段按钮改了就提交）</td></tr>
+  <tr><td>术语 P07（执行者 · Opus）</td><td><code>Terms.razor</code>（<code>/admin/terms/{taxonomy}</code>，要 <code>terms:{taxonomy}:manage</code>；左栏表单：名称、带归档前缀的别名、分层分类法的父术语下拉（去掉自己与后代）、描述、自定义字段按类型选控件、<code>NpErrorSummary</code>；右栏：搜索 / 只看顶层 / 隐藏空术语 / 按名称或数量排序、层级缩进、数量链到 <code>/admin/content/{type}?term.{tax}=</code>、分页）、<code>TermListService</code>、<code>TermActionEndpoints</code>（<code>save</code> / <code>delete:{id}</code>；保存没通过把原因拼进回跳地址的 <code>error</code>）</td></tr>
+  <tr><td>评论 P08（执行者 · Opus）</td><td><code>CommentList.razor</code>（<code>/admin/comments</code>，要 <code>comments:moderate</code>；状态标签页（待审计数用 <code>np-count--soft-alert</code>）、搜索、按内容筛选（每行「只看这篇」→ <code>?content={id}</code> + 筛选芯片）、勾选 + 行操作 + 行内回复框、长正文 <code>?full={id}</code> 展开、分页）、<code>CommentListService</code>、<code>CommentActionEndpoints</code>（<code>approve / pending / spam / trash / delete</code> 与 <code>reply:{id}</code> + <code>body</code>；闪存「已通过 2 条」「已通过 1 条，1 条失败」）</td></tr>
+  <tr><td>用户 P12（执行者 · Opus）</td><td><code>UserList.razor</code>（<code>/admin/users</code>，要 <code>users:list</code>；搜索 + 角色下拉、<code>np-who</code> 的头像首字 / 显示名 / 登录名、邮箱、角色徽标（管理员实心、核心角色描边）、锁定状态、注册时间、「这是你」；删除是 <code>?delete={id}</code> 渲染的危险对话框：必选接收者 + 确认勾选）、<code>UserActionEndpoints</code>（防伪 → <code>users:delete</code> → 不能删自己 → 接收者必填且不等于自己 → 确认 → <code>DeleteAsync(id, reassignTo)</code>）。页面直接用 <code>IUserDirectory</code> / <code>IRoleDirectory</code>，没有单独的服务</td></tr>
+  <tr><td>API 与示例（执行者 · Opus）</td><td><code>GET /api/v1/content/{type}/counts</code>（<code>ContentCountsResponse</code>：<code>counts</code> 按状态、<code>total</code> 不含回收站；与列表共用抽出来的 <code>ReadQueryAsync</code>：search / author / parent / term.* / field.* 与能力范围）；Events 示例第 7 条：列表声明</td></tr>
+  <tr><td>测试</td><td>新增 26 个：后台 25（内容列表 4、术语 7、评论 5、用户 8、Events 列表 1），内容 1（计数端点）。Debug 与 Release 各 690 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净，<code>client/npui</code> 的 typecheck / stylelint / 构建 / 等价校验 / 产物 lint 全过；宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>列表页全部静态渲染、不开电路</td><td>37 §二定的「默认静态 SSR」在列表页上落成一套范式：地址就是状态（<code>ListQuery</code>），筛选是 GET 表单，行操作 / 批量操作 / 回复 / 删除都是普通 POST 到各自的动作端点（<code>/admin/_actions/content | terms | comments | users</code>），做完写闪存 cookie、302 回原地址，下一页由 npui.js 弹 toast。好处：没有 JS 也能用、Shell 重建不影响、每个动作都经过防伪与对象级授权、测试用 <code>NetPress.Testing</code> 的内存管线就能覆盖全部。代价：表单里填的值在保存失败后不回填（术语页把原因拼在地址里回来，值要重填）——编辑页那周再看要不要为表单开交互</td></tr>
+  <tr><td>一页多个表单靠 <code>form</code> 属性</td><td>HTML 不许表单嵌套：筛选表单包住表格，表格里的复选框、行操作按钮、批量下拉与回复框用 <code>form="np-actions"</code> 挂到页外的隐藏 POST 表单；<code>AntiforgeryToken</code> 组件一页里可以用多次。<code>aria-sort</code> 要放在 <code>th</code> 上而不是链接上</td></tr>
+  <tr><td>页面组件的类名撞了命名空间</td><td>执行者新建 <code>Users.razor</code> 生成类 <code>NetPress.Admin.Components.Pages.Users</code>，同命名空间里所有 <code>Users.Capabilities</code> 都解析到页面类而编译失败。规则：页面文件名避开 <code>NetPress</code> 下的命名空间段（Users、Comments、Contents、Sites…），列表页统一叫 <code>XxxList</code>（<code>ContentList / UserList / CommentList</code>）；<code>Terms</code> 没有同名命名空间，保留</td></tr>
+  <tr><td>计数走存储的 GROUP BY</td><td>内容列表的标签页计数用 <code>CountByStatusAsync</code> 一条查询，API 也暴露为 <code>/counts</code>；评论存储还没有计数方法，评论页的标签页暂时每个状态查一次总数（四次 <code>PageSize=1</code>），下次碰评论存储时补 <code>ICommentStore.CountByStatusAsync</code></td></tr>
+  <tr><td>批量操作在服务端逐条做</td><td>没有做批量 API 端点：动作端点循环调存储、逐条对象级授权，结果汇成一句闪存（「已发布 2 项」「已通过 1 条，1 条失败」）。插件的批量操作收到 <code>AdminBulkContext</code>（类型、ID 列表、用户、服务）自己决定怎么做，返回成功 / 失败数</td></tr>
+  <tr><td>闪存 cookie 的编码</td><td><code>Cookies.Append</code> 自己做一次 URL 编码，npui.js 解一次，所以值不能预先编码；JSON 里的中文是 <code>\uXXXX</code> 转义，测试要解析 JSON 再比文字，不能比编码后的子串</td></tr>
+  <tr><td>执行者回报里规范缺的、怎么拼的</td><td>术语：别名重复不是错误（<code>TermStore</code> 自动加后缀 <code>stoves-2</code>），错误汇总用名称为空、别名不合法、父术语不存在三种真会失败的情况；数量为 0 不给链接。用户：角色标签页改成角色下拉（没有按角色计数）、「文章」列去掉（没有按作者统计数）、删除确认是服务端渲染的 <code>dialog[open]</code>（非模态、没有 <code>::backdrop</code>），自己铺一层 <code>pg-users__scrim</code>；接收者候选取前 100 位用户（用户选择器是缺口）；头像媒体还没接，一律首字。评论：「按内容筛选」用每行「只看这篇」代替内容选择器（P11 范畴）；「展开全文」没有行为脚本，用 <code>?full={id}</code>；行操作文案按任务用「通过 / 待审 / 垃圾 / 回收站」；正文是已清洗的行内 HTML，按 SDK 语义用 <code>MarkupString</code> 渲染</td></tr>
+  <tr><td>宿主冒烟发现的</td><td>两处只有真浏览器才看得见：① 术语筛选下拉的「全部」选项写成 <code>全部@TaxonomyLabel(…)</code>，又是「中文@」被当邮箱字面量，页面上直接显示源码——改 <code>@("全部" + …)</code>；② <code>.pg-list__table .np-table</code> 这种后代选择器永远匹配不到——<code>NpTable</code> 把调用方的 class 直接放在 <code>&lt;table&gt;</code> 上，窄窗口下表格被挤成一字一行而不是横向滚动，改成 <code>.pg-list__table { min-width }</code>。另：<code>.claude/launch.json</code> 的宿主用 <code>--no-build</code> 起，预览前要先 <code>dotnet build src/NetPress.Host</code>，否则跑的是旧程序集（四个新页面全是 404，测试却全绿）。冒烟走了一遍批量「移到回收站」→ 标签页计数变化 → toast → 回收站里批量「恢复」</td></tr>
+  <tr><td>这周没做的</td><td>表格 / 网格切换与保存的视图（35 G2）；批量 API 端点；<code>ICommentStore</code> 的计数方法；用户选择器与内容选择器（P11 那周）；保存失败后表单回填；对话框的 <code>data-np-dialog</code> 行为（仍是服务端渲染的 <code>open</code>）；手机断点与 axe 的核对、1 万条内容的列表 p95 基准（第 6 周一起）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>第 3 周：编辑页 P05 / P06（字段面板按字段类型自动生成，字段类型 → 组件的映射只登记一次）、发布面板、分类法、特色图；媒体库 P10 与选择器 P11；后端：自动保存 API、草稿预览、媒体引用查询（见 <a href="37-admin-phase6.html">37</a> §四）。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 6 第 1 周：npui 组件库工程、Blazor 接进 Shell、菜单 / 命令 / 通知注册表、登录与仪表盘</h2>
 <p>用户看过 P01–P28 页面设计后说可以继续，并提了两条：UI 框架单独一个模块（npui），核心架构与核心代码由高级模型做。进入阶段 6 时按 <a href="30-roadmap.html">30</a>「进入时再细化」先写了 <a href="37-admin-phase6.html">37 · 实施计划与架构决定</a>（六周划分、工程结构、Blazor 怎么接进 Shell、菜单 / 命令 / 通知契约）。36 §九原计划的 S5 原型没有单独做：第 1 周直接把它的内容做成正式工程，D3 以此关闭（自研薄组件层）。本周按 <a href="33-collaboration.html">33</a> 分工：主管做 SDK 契约、内核与 API 管线接线、后台子系统的服务与外壳、测试基类与集成测试；五个执行者并行做样式搬运与 lint（Sonnet）、行为脚本、两批 P0 组件、types 端点、样板页（Opus）。</p>
 

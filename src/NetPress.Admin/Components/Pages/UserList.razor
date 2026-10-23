@@ -1,0 +1,271 @@
+@* 用户列表（35 P12）：筛选（搜索、角色）是 GET 表单；行操作「删除」是 ?delete={id} 链接——静态渲染出危险确认对话框，
+   对话框里选内容接收者（必选）并勾确认，提交到 /admin/_actions/users，做完写闪存 cookie、302 回列表。
+   删用户必须给 reassignTo、不能删自己（35 §D P12 / P13）；没有批量端点，所以没有勾选列与批量操作。 *@
+@page "/admin/users"
+@inherits AdminPage
+@inject IUserDirectory UserDir
+@inject IRoleDirectory RoleDir
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>用户 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="用户" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_users is null)
+{
+  return;
+}
+<NpPageHeader Title="用户">
+  <Actions>
+    @if (_canPromote)
+    {
+      <NpButton Href="/admin/roles" Icon="roles">角色与能力</NpButton>
+    }
+    @if (_canCreate)
+    {
+      <NpButton Href="/admin/users/new" Variant="NpVariant.Primary" Icon="user-plus">添加用户</NpButton>
+    }
+  </Actions>
+</NpPageHeader>
+
+<form method="get" action="@_base.Path" id="np-filters">
+  <section class="np-dataview" aria-label="用户列表">
+    @foreach (var hidden in _base.Hidden())
+    {
+      if (hidden.Key is not "role")
+      {
+        <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+      }
+    }
+    <NpToolbar>
+      <ChildContent>
+        <label class="np-sr" for="np-filter-role">角色</label>
+        <select class="np-select np-select--auto" id="np-filter-role" name="role" data-np-autosubmit>
+          <option value="">全部角色</option>
+          @foreach (var role in _roles)
+          {
+            <option value="@role.Name" selected="@(role.Name == _role)">@role.Label</option>
+          }
+        </select>
+      </ChildContent>
+      <Search>
+        <div class="np-input-wrap np-input-wrap--icon">
+          <span class="np-input-wrap__icon"><NpIcon Name="search" Size="16" /></span>
+          <label class="np-sr" for="np-filter-q">搜索用户</label>
+          <input class="np-input" id="np-filter-q" type="search" name="q" value="@_base.Search" placeholder="搜索用户" />
+        </div>
+      </Search>
+    </NpToolbar>
+
+    @if (IsFiltered)
+    {
+      <div class="np-filterbar">
+        <span class="np-muted">筛选：</span>
+        @if (_base.Search is { } search)
+        {
+          <NpChip Key="搜索" Label="@("搜索：" + search)" RemoveHref="@_base.With("q", null)">@search</NpChip>
+        }
+        @if (_role is { } role)
+        {
+          <NpChip Key="角色" Label="@("角色：" + RoleLabel(role))" RemoveHref="@_base.With("role", null)">@RoleLabel(role)</NpChip>
+        }
+        <a class="np-btn np-btn--link np-btn--sm" href="@ClearUrl">清除全部</a>
+        <span class="np-spacer"></span>
+        <span class="np-muted">@_users.Total 位</span>
+      </div>
+    }
+
+    <NpTable Caption="用户列表" Middle class="pg-users__table">
+      <Header>
+        <tr>
+          <th>用户</th>
+          <th class="pg-users__col-mail">邮箱</th>
+          <th class="pg-users__col-roles">角色</th>
+          <th class="pg-users__col-state">状态</th>
+          <th class="pg-list__col-date">注册时间</th>
+        </tr>
+      </Header>
+      <ChildContent>
+        @if (_users.Items.Count == 0)
+        {
+          <NpTableEmpty Columns="5" Title="@(IsFiltered ? "没有匹配的用户" : "还没有用户")" Icon="@(IsFiltered ? "search" : "users")">
+            <Actions>
+              @if (IsFiltered)
+              {
+                <NpButton Href="@ClearUrl">清除筛选</NpButton>
+              }
+              else if (_canCreate)
+              {
+                <NpButton Href="/admin/users/new" Variant="NpVariant.Primary">添加用户</NpButton>
+              }
+            </Actions>
+          </NpTableEmpty>
+        }
+        @foreach (var user in _users.Items)
+        {
+          var isSelf = user.Id == Admin.UserId;
+          var editUrl = "/admin/users/" + Str(user.Id);
+          <tr>
+            <td>
+              <div class="np-who">
+                @* 头像媒体还没接：一律用显示名首字（NpAvatar 在没有图片时整块 aria-hidden） *@
+                <NpAvatar Name="@user.DisplayName" Size="NpSize.Sm" />
+                <span class="np-who__text">
+                  <span class="np-row pg-users__name">
+                    @if (_canEdit)
+                    {
+                      <a class="np-cell-title" href="@editUrl">@user.DisplayName</a>
+                    }
+                    else
+                    {
+                      <span class="np-cell-title">@user.DisplayName</span>
+                    }
+                    @if (isSelf)
+                    {
+                      <NpBadge Outline>这是你</NpBadge>
+                    }
+                  </span>
+                  <span class="np-who__sub">@user.UserName</span>
+                </span>
+              </div>
+              <div class="np-row-actions">
+                @if (_canEdit)
+                {
+                  <a href="@editUrl">编辑</a>
+                }
+                @if (_canDelete && !isSelf)
+                {
+                  <a class="is-danger" href="@_base.With("delete", Str(user.Id))">删除</a>
+                }
+              </div>
+            </td>
+            <td class="np-soft">@user.Email</td>
+            <td>
+              @if (user.Roles.Count == 0)
+              {
+                <span class="np-cell-empty">—</span>
+              }
+              else
+              {
+                <span class="np-row pg-users__roles">
+                  @foreach (var name in user.Roles)
+                  {
+                    <NpBadge class="@RoleBadgeClass(name)">@RoleLabel(name)</NpBadge>
+                  }
+                </span>
+              }
+            </td>
+            <td class="@(user.IsLockedOut ? null : "np-soft")">
+              @if (user.IsLockedOut)
+              {
+                <NpBadge Tone="NpTone.Warning" Icon="lock">已锁定</NpBadge>
+              }
+              else
+              {
+                <text>正常</text>
+              }
+            </td>
+            <td class="np-text-sm np-soft np-num">
+              <time datetime="@user.CreatedAt.ToString("O")" title="@Clock.Full(user.CreatedAt)">@Clock.Brief(user.CreatedAt)</time>
+            </td>
+          </tr>
+        }
+      </ChildContent>
+    </NpTable>
+    @if (_users.Total > 0)
+    {
+      <NpPagination Page="@_users.Page" PageCount="@_users.TotalPages" Total="@_users.Total" PageSize="@_users.PageSize" UrlFor="@(p => _base.With("page", Str(p), resetPage: false))" />
+    }
+  </section>
+</form>
+
+@if (_deleting is { } target)
+{
+  <form method="post" action="@Endpoints.UserActionEndpoints.UsersPath">
+    <AntiforgeryToken />
+    <input type="hidden" name="action" value="delete" />
+    <input type="hidden" name="id" value="@Str(target.Id)" />
+    <input type="hidden" name="returnUrl" value="@_base.ToString()" />
+    <div class="pg-users__scrim">
+      <NpDialog Id="np-user-delete" Open Danger Icon="trash" Title="@($"删除用户「{target.DisplayName}」？")" Sub="@DeleteSub(target)">
+        <ChildContent>
+          <p>删除后不可恢复。TA 名下的内容要转给另一位用户。</p>
+          <NpSelect Id="np-user-reassign" Name="reassignTo" Label="把 TA 的内容转移给" Required Placeholder="" Options="_candidates" />
+          <NpCheckbox Name="confirm" SubmitValue="1" Text="我知道这不可恢复" Required />
+        </ChildContent>
+        <Footer>
+          <NpButton Href="@_base.ToString()">取消</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Danger">删除用户</NpButton>
+        </Footer>
+      </NpDialog>
+    </div>
+  </form>
+}
+
+@code {
+    private ListQuery _base = ListQuery.Parse("/admin/users");
+    private UserPage? _users;
+    private IReadOnlyList<Role> _roles = [];
+    private IReadOnlyList<NpOption> _candidates = [];
+    private User? _deleting;
+    private string? _role;
+    private bool _canCreate;
+    private bool _canEdit;
+    private bool _canDelete;
+    private bool _canPromote;
+
+    private bool IsFiltered => _base.Search is not null || _role is not null;
+
+    private string ClearUrl => _base.Without(["q", "role"]);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        if (!await RequireAsync(NetPress.Users.Capabilities.UsersList))
+        {
+            return;
+        }
+
+        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        // 对话框的开关只在地址里，不该跟着筛选、翻页与提交后的回跳一起带走
+        _base = ListQuery.Parse(query.Without(["delete"]));
+        _role = _base.Text("role");
+        _canCreate = await Admin.HasAsync(NetPress.Users.Capabilities.UsersCreate, cancellationToken);
+        _canEdit = await Admin.HasAsync(NetPress.Users.Capabilities.UsersEdit, cancellationToken);
+        _canDelete = await Admin.HasAsync(NetPress.Users.Capabilities.UsersDelete, cancellationToken);
+        _canPromote = await Admin.HasAsync(NetPress.Users.Capabilities.UsersPromote, cancellationToken);
+        _roles = await RoleDir.AllAsync(cancellationToken);
+        _users = await UserDir.QueryAsync(
+            new UserQuery { Search = _base.Search, Role = _role }.Paged(_base.Page, _base.PageSize),
+            cancellationToken);
+
+        if (_canDelete && long.TryParse(query.Text("delete"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id) && id != Admin.UserId)
+        {
+            _deleting = await UserDir.GetAsync(id, cancellationToken);
+            if (_deleting is not null)
+            {
+                // 接收内容的候选：前 100 位其他用户（用户选择器是缺口，35 §D）
+                var page = await UserDir.QueryAsync(new UserQuery().Paged(1, 100), cancellationToken);
+                _candidates = [.. page.Items.Where(u => u.Id != id).Select(static u => new NpOption(Str(u.Id), u.DisplayName + "（" + u.UserName + "）"))];
+            }
+        }
+    }
+
+    private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private string RoleLabel(string name) =>
+        _roles.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? label : name;
+
+    private string? RoleBadgeClass(string name) => name switch
+    {
+        CoreRoles.Administrator => "np-badge--solid",
+        _ when CoreRoles.IsCore(name) => null,
+        _ => "np-badge--outline",
+    };
+
+    private string DeleteSub(User user) =>
+        user.Roles.Count == 0 ? user.UserName : user.UserName + " · " + string.Join("、", user.Roles.Select(RoleLabel));
+}

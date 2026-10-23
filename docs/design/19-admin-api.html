@@ -34,10 +34,11 @@
 <p>每个内容类型自动得到一个通用数据视图：表格 / 网格切换、搜索、按状态 / 作者 / 术语 / 可索引字段筛选、排序、分页、批量操作、行内操作、保存的视图。插件通过声明扩展：</p>
 <pre data-title="列表扩展"><code class="cs">shell.Admin.Lists.For("event", list =&gt; list
     .Column("starts_at", "开始时间", sortable: true)                       // 直接用字段
-    .Column("signups", "报名数", (ContentView c, ISignupCounter counter) =&gt; counter.Count(c.Id), align: Align.End)   // 计算列，参数可注入服务
-    .Filter("upcoming", "未开始", (q, TimeProvider clock) =&gt; q.WhereField("starts_at", FieldOp.GreaterOrEqual, clock.GetUtcNow()))
+    .ComputedWith&lt;ISignupCounter&gt;("signups", "报名数", (c, counter) =&gt; counter.CountAsync(c.Id), align: AdminAlign.End)   // 计算列，注入一个服务
+    .Filter("upcoming", "未开始", (ContentQuery q, TimeProvider clock) =&gt; q.WhereField("starts_at", FieldOp.GreaterOrEqual, clock.GetUtcNow()))
     .BulkAction("export-ics", "导出日历", ExportIcs.RunAsync, capability: "content:event:edit")
     .DefaultSort("starts_at", descending: true));</code></pre>
+<p><strong>阶段 6 第 2 周的实现</strong>（见 <a href="../plan/32-progress.html">32</a>）：<code>shell.Admin.Lists</code> 按上面的样子落地（<code>Column / Computed / ComputedWith&lt;TService&gt; / Filter / Filter&lt;TService&gt; / BulkAction / DefaultSort / HideColumn</code>，计算列不能与 <code>Column</code> 同名——公开 API 分析器不许带可选参数的同名重载；多个插件对同一类型的声明按登记顺序合并）。列表页是静态渲染的：地址就是状态，筛选是 GET 表单，行操作与批量操作提交到 <code>POST /admin/_actions/{content|terms|comments|users}</code>，服务端逐条授权、写闪存 cookie、302 回原地址。各状态计数走 <code>IContentStore.CountByStatusAsync</code> 与 <code>GET /api/v1/content/{type}/counts</code>。表格 / 网格切换与保存的视图没有做。</p>
 
 <h3>编辑页</h3>
 <p>编辑页由三部分组成：标题 + 区块编辑器（正文）、字段面板、侧栏（发布、分类、特色图、模板、修订）。字段面板按字段定义自动生成，插件可以：</p>

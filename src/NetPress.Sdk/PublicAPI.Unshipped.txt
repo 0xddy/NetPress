@@ -256,3 +256,168 @@ static NetPress.Admin.AdminNoticeAction.operator !=(NetPress.Admin.AdminNoticeAc
 static NetPress.Admin.AdminNoticeAction.operator ==(NetPress.Admin.AdminNoticeAction? left, NetPress.Admin.AdminNoticeAction? right) -> bool
 static readonly NetPress.Admin.AdminHooks.Menu -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IList<NetPress.Admin.AdminMenuEntry!>!, NetPress.Admin.AdminMenuArgs!>!
 static readonly NetPress.Admin.AdminHooks.Notices -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IList<NetPress.Admin.AdminNotice!>!, NetPress.Admin.AdminMenuArgs!>!
+
+NetPress.Admin.AdminAlign
+NetPress.Admin.AdminAlign.Center = 1 -> NetPress.Admin.AdminAlign
+NetPress.Admin.AdminAlign.End = 2 -> NetPress.Admin.AdminAlign
+NetPress.Admin.AdminAlign.Start = 0 -> NetPress.Admin.AdminAlign
+NetPress.Admin.AdminBulkAction
+NetPress.Admin.AdminBulkAction.<Clone>$() -> NetPress.Admin.AdminBulkAction!
+NetPress.Admin.AdminBulkAction.AdminBulkAction() -> void
+NetPress.Admin.AdminBulkAction.Capability.get -> string?
+NetPress.Admin.AdminBulkAction.Capability.init -> void
+NetPress.Admin.AdminBulkAction.Danger.get -> bool
+NetPress.Admin.AdminBulkAction.Danger.init -> void
+NetPress.Admin.AdminBulkAction.Equals(NetPress.Admin.AdminBulkAction? other) -> bool
+NetPress.Admin.AdminBulkAction.Handler.get -> System.Func<NetPress.Admin.AdminBulkContext!, System.Threading.Tasks.Task<NetPress.Admin.AdminBulkResult!>!>!
+NetPress.Admin.AdminBulkAction.Handler.init -> void
+NetPress.Admin.AdminBulkAction.Id.get -> string!
+NetPress.Admin.AdminBulkAction.Id.init -> void
+NetPress.Admin.AdminBulkAction.Label.get -> string!
+NetPress.Admin.AdminBulkAction.Label.init -> void
+NetPress.Admin.AdminBulkAction.PluginId.get -> string!
+NetPress.Admin.AdminBulkAction.PluginId.init -> void
+NetPress.Admin.AdminBulkContext
+NetPress.Admin.AdminBulkContext.<Clone>$() -> NetPress.Admin.AdminBulkContext!
+NetPress.Admin.AdminBulkContext.AdminBulkContext(string! ContentType, System.Collections.Generic.IReadOnlyList<long>! Ids, System.Security.Claims.ClaimsPrincipal! User, System.IServiceProvider! Services, System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Admin.AdminBulkContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Admin.AdminBulkContext.CancellationToken.init -> void
+NetPress.Admin.AdminBulkContext.ContentType.get -> string!
+NetPress.Admin.AdminBulkContext.ContentType.init -> void
+NetPress.Admin.AdminBulkContext.Deconstruct(out string! ContentType, out System.Collections.Generic.IReadOnlyList<long>! Ids, out System.Security.Claims.ClaimsPrincipal! User, out System.IServiceProvider! Services, out System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Admin.AdminBulkContext.Equals(NetPress.Admin.AdminBulkContext? other) -> bool
+NetPress.Admin.AdminBulkContext.Ids.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Admin.AdminBulkContext.Ids.init -> void
+NetPress.Admin.AdminBulkContext.Services.get -> System.IServiceProvider!
+NetPress.Admin.AdminBulkContext.Services.init -> void
+NetPress.Admin.AdminBulkContext.User.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Admin.AdminBulkContext.User.init -> void
+NetPress.Admin.AdminBulkResult
+NetPress.Admin.AdminBulkResult.<Clone>$() -> NetPress.Admin.AdminBulkResult!
+NetPress.Admin.AdminBulkResult.AdminBulkResult(int Succeeded, int Failed, string? Message = null) -> void
+NetPress.Admin.AdminBulkResult.Deconstruct(out int Succeeded, out int Failed, out string? Message) -> void
+NetPress.Admin.AdminBulkResult.Equals(NetPress.Admin.AdminBulkResult? other) -> bool
+NetPress.Admin.AdminBulkResult.Failed.get -> int
+NetPress.Admin.AdminBulkResult.Failed.init -> void
+NetPress.Admin.AdminBulkResult.Message.get -> string?
+NetPress.Admin.AdminBulkResult.Message.init -> void
+NetPress.Admin.AdminBulkResult.Succeeded.get -> int
+NetPress.Admin.AdminBulkResult.Succeeded.init -> void
+NetPress.Admin.AdminCellContext
+NetPress.Admin.AdminCellContext.<Clone>$() -> NetPress.Admin.AdminCellContext!
+NetPress.Admin.AdminCellContext.AdminCellContext(NetPress.Contents.Content! Content, System.IServiceProvider! Services, System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Admin.AdminCellContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Admin.AdminCellContext.CancellationToken.init -> void
+NetPress.Admin.AdminCellContext.Content.get -> NetPress.Contents.Content!
+NetPress.Admin.AdminCellContext.Content.init -> void
+NetPress.Admin.AdminCellContext.Deconstruct(out NetPress.Contents.Content! Content, out System.IServiceProvider! Services, out System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Admin.AdminCellContext.Equals(NetPress.Admin.AdminCellContext? other) -> bool
+NetPress.Admin.AdminCellContext.Services.get -> System.IServiceProvider!
+NetPress.Admin.AdminCellContext.Services.init -> void
+NetPress.Admin.AdminListBuilder
+NetPress.Admin.AdminListBuilder.AdminListBuilder(string! contentType, string! pluginId) -> void
+NetPress.Admin.AdminListBuilder.BulkAction(string! id, string! label, System.Func<NetPress.Admin.AdminBulkContext!, System.Threading.Tasks.Task<NetPress.Admin.AdminBulkResult!>!>! handler, string? capability = null, bool danger = false) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListBuilder.Column(string! field, string? label = null, bool sortable = false, NetPress.Admin.AdminAlign align = NetPress.Admin.AdminAlign.Start, bool hidden = false, int order = 100) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListBuilder.ContentType.get -> string!
+NetPress.Admin.AdminListBuilder.DefaultSort(string! field, bool descending = false) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListBuilder.Filter(string! id, string! label, System.Func<NetPress.Contents.ContentQuery!, System.IServiceProvider!, NetPress.Contents.ContentQuery!>! apply) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListBuilder.Filter<TService>(string! id, string! label, System.Func<NetPress.Contents.ContentQuery!, TService, NetPress.Contents.ContentQuery!>! apply) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListBuilder.HideColumn(string! id) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListBuilder.MergeInto(NetPress.Admin.AdminListDefinition? existing) -> NetPress.Admin.AdminListDefinition!
+NetPress.Admin.AdminListBuilder.PluginId.get -> string!
+NetPress.Admin.AdminListColumn
+NetPress.Admin.AdminListColumn.<Clone>$() -> NetPress.Admin.AdminListColumn!
+NetPress.Admin.AdminListColumn.AdminListColumn() -> void
+NetPress.Admin.AdminListColumn.Align.get -> NetPress.Admin.AdminAlign
+NetPress.Admin.AdminListColumn.Align.init -> void
+NetPress.Admin.AdminListColumn.Equals(NetPress.Admin.AdminListColumn? other) -> bool
+NetPress.Admin.AdminListColumn.Field.get -> string?
+NetPress.Admin.AdminListColumn.Field.init -> void
+NetPress.Admin.AdminListColumn.Hidden.get -> bool
+NetPress.Admin.AdminListColumn.Hidden.init -> void
+NetPress.Admin.AdminListColumn.Id.get -> string!
+NetPress.Admin.AdminListColumn.Id.init -> void
+NetPress.Admin.AdminListColumn.Label.get -> string!
+NetPress.Admin.AdminListColumn.Label.init -> void
+NetPress.Admin.AdminListColumn.Order.get -> int
+NetPress.Admin.AdminListColumn.Order.init -> void
+NetPress.Admin.AdminListColumn.PluginId.get -> string!
+NetPress.Admin.AdminListColumn.PluginId.init -> void
+NetPress.Admin.AdminListColumn.Render.get -> System.Func<NetPress.Admin.AdminCellContext!, System.Threading.Tasks.ValueTask<string?>>?
+NetPress.Admin.AdminListColumn.Render.init -> void
+NetPress.Admin.AdminListColumn.Sortable.get -> bool
+NetPress.Admin.AdminListColumn.Sortable.init -> void
+NetPress.Admin.AdminListDefinition
+NetPress.Admin.AdminListDefinition.<Clone>$() -> NetPress.Admin.AdminListDefinition!
+NetPress.Admin.AdminListDefinition.AdminListDefinition(string! ContentType) -> void
+NetPress.Admin.AdminListDefinition.BulkActions.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminBulkAction!>!
+NetPress.Admin.AdminListDefinition.BulkActions.init -> void
+NetPress.Admin.AdminListDefinition.Columns.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminListColumn!>!
+NetPress.Admin.AdminListDefinition.Columns.init -> void
+NetPress.Admin.AdminListDefinition.ContentType.get -> string!
+NetPress.Admin.AdminListDefinition.ContentType.init -> void
+NetPress.Admin.AdminListDefinition.Deconstruct(out string! ContentType) -> void
+NetPress.Admin.AdminListDefinition.DefaultSort.get -> (string! Field, bool Descending)?
+NetPress.Admin.AdminListDefinition.DefaultSort.init -> void
+NetPress.Admin.AdminListDefinition.Equals(NetPress.Admin.AdminListDefinition? other) -> bool
+NetPress.Admin.AdminListDefinition.Filters.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminListFilter!>!
+NetPress.Admin.AdminListDefinition.Filters.init -> void
+NetPress.Admin.AdminListDefinition.HiddenColumns.get -> System.Collections.Generic.IReadOnlySet<string!>!
+NetPress.Admin.AdminListDefinition.HiddenColumns.init -> void
+NetPress.Admin.AdminListFilter
+NetPress.Admin.AdminListFilter.<Clone>$() -> NetPress.Admin.AdminListFilter!
+NetPress.Admin.AdminListFilter.AdminListFilter() -> void
+NetPress.Admin.AdminListFilter.Apply.get -> System.Func<NetPress.Contents.ContentQuery!, System.IServiceProvider!, NetPress.Contents.ContentQuery!>!
+NetPress.Admin.AdminListFilter.Apply.init -> void
+NetPress.Admin.AdminListFilter.Equals(NetPress.Admin.AdminListFilter? other) -> bool
+NetPress.Admin.AdminListFilter.Id.get -> string!
+NetPress.Admin.AdminListFilter.Id.init -> void
+NetPress.Admin.AdminListFilter.Label.get -> string!
+NetPress.Admin.AdminListFilter.Label.init -> void
+NetPress.Admin.AdminListFilter.PluginId.get -> string!
+NetPress.Admin.AdminListFilter.PluginId.init -> void
+NetPress.Admin.IAdminBuilder.Lists.get -> NetPress.Admin.IAdminListRegistry!
+NetPress.Admin.IAdminListRegistry
+NetPress.Admin.IAdminListRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminListDefinition!>!
+NetPress.Admin.IAdminListRegistry.Find(string! contentType) -> NetPress.Admin.AdminListDefinition?
+NetPress.Admin.IAdminListRegistry.For(string! contentType, System.Action<NetPress.Admin.AdminListBuilder!>! configure) -> void
+NetPress.Contents.IContentStore.CountByStatusAsync(NetPress.Contents.ContentQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, int>!>!
+override NetPress.Admin.AdminBulkAction.Equals(object? obj) -> bool
+override NetPress.Admin.AdminBulkAction.GetHashCode() -> int
+override NetPress.Admin.AdminBulkAction.ToString() -> string!
+override NetPress.Admin.AdminBulkContext.Equals(object? obj) -> bool
+override NetPress.Admin.AdminBulkContext.GetHashCode() -> int
+override NetPress.Admin.AdminBulkContext.ToString() -> string!
+override NetPress.Admin.AdminBulkResult.Equals(object? obj) -> bool
+override NetPress.Admin.AdminBulkResult.GetHashCode() -> int
+override NetPress.Admin.AdminBulkResult.ToString() -> string!
+override NetPress.Admin.AdminCellContext.Equals(object? obj) -> bool
+override NetPress.Admin.AdminCellContext.GetHashCode() -> int
+override NetPress.Admin.AdminCellContext.ToString() -> string!
+override NetPress.Admin.AdminListColumn.Equals(object? obj) -> bool
+override NetPress.Admin.AdminListColumn.GetHashCode() -> int
+override NetPress.Admin.AdminListColumn.ToString() -> string!
+override NetPress.Admin.AdminListDefinition.Equals(object? obj) -> bool
+override NetPress.Admin.AdminListDefinition.GetHashCode() -> int
+override NetPress.Admin.AdminListDefinition.ToString() -> string!
+override NetPress.Admin.AdminListFilter.Equals(object? obj) -> bool
+override NetPress.Admin.AdminListFilter.GetHashCode() -> int
+override NetPress.Admin.AdminListFilter.ToString() -> string!
+static NetPress.Admin.AdminBulkAction.operator !=(NetPress.Admin.AdminBulkAction? left, NetPress.Admin.AdminBulkAction? right) -> bool
+static NetPress.Admin.AdminBulkAction.operator ==(NetPress.Admin.AdminBulkAction? left, NetPress.Admin.AdminBulkAction? right) -> bool
+static NetPress.Admin.AdminBulkContext.operator !=(NetPress.Admin.AdminBulkContext? left, NetPress.Admin.AdminBulkContext? right) -> bool
+static NetPress.Admin.AdminBulkContext.operator ==(NetPress.Admin.AdminBulkContext? left, NetPress.Admin.AdminBulkContext? right) -> bool
+static NetPress.Admin.AdminBulkResult.operator !=(NetPress.Admin.AdminBulkResult? left, NetPress.Admin.AdminBulkResult? right) -> bool
+static NetPress.Admin.AdminBulkResult.operator ==(NetPress.Admin.AdminBulkResult? left, NetPress.Admin.AdminBulkResult? right) -> bool
+static NetPress.Admin.AdminCellContext.operator !=(NetPress.Admin.AdminCellContext? left, NetPress.Admin.AdminCellContext? right) -> bool
+static NetPress.Admin.AdminCellContext.operator ==(NetPress.Admin.AdminCellContext? left, NetPress.Admin.AdminCellContext? right) -> bool
+static NetPress.Admin.AdminListColumn.operator !=(NetPress.Admin.AdminListColumn? left, NetPress.Admin.AdminListColumn? right) -> bool
+static NetPress.Admin.AdminListColumn.operator ==(NetPress.Admin.AdminListColumn? left, NetPress.Admin.AdminListColumn? right) -> bool
+static NetPress.Admin.AdminListDefinition.operator !=(NetPress.Admin.AdminListDefinition? left, NetPress.Admin.AdminListDefinition? right) -> bool
+static NetPress.Admin.AdminListDefinition.operator ==(NetPress.Admin.AdminListDefinition? left, NetPress.Admin.AdminListDefinition? right) -> bool
+static NetPress.Admin.AdminListFilter.operator !=(NetPress.Admin.AdminListFilter? left, NetPress.Admin.AdminListFilter? right) -> bool
+static NetPress.Admin.AdminListFilter.operator ==(NetPress.Admin.AdminListFilter? left, NetPress.Admin.AdminListFilter? right) -> bool
+
+NetPress.Admin.AdminListBuilder.Computed(string! id, string! label, System.Func<NetPress.Admin.AdminCellContext!, System.Threading.Tasks.ValueTask<string?>>! render, NetPress.Admin.AdminAlign align = NetPress.Admin.AdminAlign.Start, bool hidden = false, int order = 100) -> NetPress.Admin.AdminListBuilder!
+
+NetPress.Admin.AdminListBuilder.ComputedWith<TService>(string! id, string! label, System.Func<NetPress.Contents.Content!, TService, System.Threading.Tasks.ValueTask<string?>>! render, NetPress.Admin.AdminAlign align = NetPress.Admin.AdminAlign.Start, bool hidden = false, int order = 100) -> NetPress.Admin.AdminListBuilder!

@@ -42,7 +42,7 @@ internal sealed class AdminSite : IAsyncDisposable
     public Task<TestResponse> GetAsync(string path, ClaimsPrincipal? user = null, CancellationToken cancellationToken = default) =>
         Site.SendAsync(new TestRequest(path) { User = user }, cancellationToken);
 
-    public Task<TestResponse> FormAsync(string path, IReadOnlyDictionary<string, string> fields, ClaimsPrincipal? user = null, IReadOnlyDictionary<string, string>? headers = null, CancellationToken cancellationToken = default) =>
+    public Task<TestResponse> FormAsync(string path, IEnumerable<KeyValuePair<string, string>> fields, ClaimsPrincipal? user = null, IReadOnlyDictionary<string, string>? headers = null, CancellationToken cancellationToken = default) =>
         Site.SendAsync(new TestRequest(path)
         {
             Method = "POST",
