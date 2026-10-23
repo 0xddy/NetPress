@@ -1,0 +1,12 @@
+{
+ "dash:0": "P02", "dash:1": "P19",
+ "posts:0": "P04", "posts:1": "P05", "posts:2": "P07", "posts:3": "P07",
+ "pages:0": "P04", "pages:1": "P05",
+ "media:0": "P10", "media:1": "P10",
+ "comments:-1": "P08",
+ "appearance:0": "P16", "appearance:1": "P17", "appearance:2": "P09", "appearance:3": "P18", "appearance:4": "P17",
+ "plugins:0": "P19", "plugins:1": "P20", "plugins:2": "P19",
+ "users:0": "P12", "users:1": "P13", "users:2": "P14", "users:3": "P15",
+ "settings:0": "P22", "settings:1": "P23",
+ "tools:0": "P24", "tools:1": "P25", "tools:2": "P26"
+}

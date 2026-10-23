@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>方案一 · 侧栏导航组件</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Noto+Sans+SC:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: flex; width: {{rootW}}; min-height: {{minh}}; box-sizing: border-box; position: relative; z-index: 5; font-family: Inter, 'Noto Sans SC', system-ui, sans-serif; font-size: 14px; line-height: 1.6; color: #3F3F46;">
+
+  <sc-if value="{{expanded}}" hint-placeholder-val="{{ true }}">
+    <nav aria-label="主菜单" style="flex: 1; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px; background: #FFFFFF; border-right: 1px solid #E4E4E7;">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+          <sc-if value="{{g.hasLabel}}" hint-placeholder-val="{{ true }}">
+            <div style="padding: 14px 10px 4px; font-size: 12px; font-weight: 500; color: #71717A;">{{g.label}}</div>
+          </sc-if>
+          <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+            <div style="position: relative;" onMouseEnter="{{it.enter}}" onMouseLeave="{{leave}}" onFocus="{{it.enter}}" onBlur="{{leave}}">
+              <a href="#" onClick="{{it.pick}}" aria-current="{{it.aria}}" style="height: 36px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 6px; background: {{it.bg}}; color: {{it.fg}}; font-weight: {{it.fw}}; text-decoration: none; outline: {{it.ring}}; outline-offset: 2px;">
+                <dc-import name="Icon" icon="{{it.i}}" size="18" style="display: contents" hint-size="18px,18px"></dc-import>
+                <span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{it.t}}</span>
+                <sc-if value="{{it.showTag}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 11px; font-weight: 500; line-height: 16px; padding: 0 5px; border-radius: 4px; border: 1px dashed {{it.tagLine}}; color: {{it.tagFg}};">插件</span>
+                </sc-if>
+                <sc-if value="{{it.hasB}}" hint-placeholder-val="{{ false }}">
+                  <span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: {{it.bBg}}; color: {{it.bFg}}; font-size: 12px; line-height: 20px; font-weight: 600; text-align: center;">{{it.b}}</span>
+                </sc-if>
+              </a>
+              <sc-if value="{{it.showSub}}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; flex-direction: column; gap: 1px; padding: 4px 0 8px;">
+                  <sc-for list="{{it.kids}}" as="c" hint-placeholder-count="3">
+                    <a href="#" onClick="{{c.pick}}" onMouseEnter="{{c.fenter}}" aria-current="{{c.aria}}" style="height: 32px; box-sizing: border-box; padding: 0 10px 0 38px; display: flex; align-items: center; gap: 8px; border-radius: 6px; background: {{c.bg}}; color: {{c.fg}}; font-weight: {{c.fw}}; text-decoration: none;">
+                      <span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{c.t}}</span>
+                      <sc-if value="{{c.showTag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 500; line-height: 16px; padding: 0 5px; border-radius: 4px; border: 1px dashed #A1A1AA; color: #52525B;">插件</span></sc-if>
+                      <sc-if value="{{c.hasB}}" hint-placeholder-val="{{ false }}"><span style="min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #E4E4E7; color: #27272A; font-size: 11px; line-height: 18px; font-weight: 600; text-align: center;">{{c.b}}</span></sc-if>
+                    </a>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{it.showFly}}" hint-placeholder-val="{{ false }}">
+                <div style="position: absolute; left: 100%; top: -6px; padding-left: 22px; z-index: 40;">
+                  <div style="min-width: 196px; box-sizing: border-box; padding: 6px; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 8px; box-shadow: 0 12px 28px rgba(24, 24, 27, 0.12), 0 2px 6px rgba(24, 24, 27, 0.06); display: flex; flex-direction: column; gap: 1px;">
+                    <sc-for list="{{it.kids}}" as="c" hint-placeholder-count="3">
+                      <a href="#" onClick="{{c.pick}}" onMouseEnter="{{c.fenter}}" style="height: 32px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 6px; background: {{c.fbg}}; color: #27272A; text-decoration: none; white-space: nowrap; outline: {{c.fring}}; outline-offset: -2px;">
+                        <span style="flex-grow: 1;">{{c.t}}</span>
+                        <sc-if value="{{c.showTag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 500; line-height: 16px; padding: 0 5px; border-radius: 4px; border: 1px dashed #A1A1AA; color: #52525B;">插件</span></sc-if>
+                        <sc-if value="{{c.hasB}}" hint-placeholder-val="{{ false }}"><span style="min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #E4E4E7; color: #27272A; font-size: 11px; line-height: 18px; font-weight: 600; text-align: center;">{{c.b}}</span></sc-if>
+                      </a>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </sc-for>
+      </div>
+      <div style="margin-top: auto; padding: 12px 10px 4px; border-top: 1px solid #F0F0F2; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #71717A;">
+        <span>NetPress 1.0 预览版</span>
+        <button type="button" onClick="{{toggle}}" aria-label="收起菜单" style="width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #52525B; display: flex; align-items: center; justify-content: center; cursor: pointer;"><dc-import name="Icon" icon="panel" size="16" style="display: contents" hint-size="16px,16px"></dc-import></button>
+      </div>
+    </nav>
+  </sc-if>
+
+  <sc-if value="{{rail}}" hint-placeholder-val="{{ false }}">
+    <nav aria-label="主菜单" style="width: 64px; flex-shrink: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 0; background: #FFFFFF; border-right: 1px solid #E4E4E7;">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+        <sc-if value="{{g.divider}}" hint-placeholder-val="{{ false }}">
+          <div aria-hidden="true" style="width: 24px; height: 1px; margin: 8px 0; background: #E4E4E7;"></div>
+        </sc-if>
+        <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+          <div style="position: relative;" onMouseEnter="{{it.enter}}" onMouseLeave="{{leave}}">
+            <button type="button" onClick="{{it.rpick}}" aria-label="{{it.t}}" aria-expanded="{{it.rexp}}" style="position: relative; width: 40px; height: 40px; border: 0; border-radius: 8px; background: {{it.rbg}}; color: {{it.rfg}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+              <dc-import name="Icon" icon="{{it.i}}" size="20" style="display: contents" hint-size="20px,20px"></dc-import>
+              <sc-if value="{{it.hasB}}" hint-placeholder-val="{{ false }}">
+                <span aria-hidden="true" style="position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: {{it.rbBg}}; color: {{it.rbFg}}; font-size: 10px; line-height: 16px; font-weight: 600; text-align: center; box-shadow: 0 0 0 2px #FFFFFF;">{{it.b}}</span>
+              </sc-if>
+            </button>
+            <sc-if value="{{it.showTip}}" hint-placeholder-val="{{ false }}">
+              <div role="tooltip" style="position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); z-index: 40; padding: 4px 8px; border-radius: 6px; background: #1F2329; color: #FFFFFF; font-size: 12px; line-height: 1.5; white-space: nowrap;">{{it.t}}</div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </sc-for>
+      <button type="button" onClick="{{toggle}}" aria-label="展开菜单" style="margin-top: auto; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #52525B; display: flex; align-items: center; justify-content: center; cursor: pointer;"><dc-import name="Icon" icon="panel" size="18" style="display: contents" hint-size="18px,18px"></dc-import></button>
+    </nav>
+    <sc-if value="{{panelOn}}" hint-placeholder-val="{{ false }}">
+      <aside aria-label="{{panelTitle}}" style="width: 216px; flex-shrink: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; background: #FAFAFA; border-right: 1px solid #E4E4E7;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 10px 10px;">
+          <span style="font-size: 15px; font-weight: 600; color: #18181B;">{{panelTitle}}</span>
+          <button type="button" onClick="{{closePanel}}" aria-label="收起子菜单" style="width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #52525B; display: flex; align-items: center; justify-content: center; cursor: pointer;"><dc-import name="Icon" icon="chevron-left" size="16" style="display: contents" hint-size="16px,16px"></dc-import></button>
+        </div>
+        <sc-for list="{{panelKids}}" as="c" hint-placeholder-count="4">
+          <a href="#" onClick="{{c.pick}}" aria-current="{{c.aria}}" style="height: 34px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 6px; background: {{c.pbg}}; color: {{c.pfg}}; font-weight: {{c.fw}}; text-decoration: none;">
+            <span style="flex-grow: 1;">{{c.t}}</span>
+            <sc-if value="{{c.hasB}}" hint-placeholder-val="{{ false }}"><span style="min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: {{c.pbBg}}; color: {{c.pbFg}}; font-size: 11px; line-height: 18px; font-weight: 600; text-align: center;">{{c.b}}</span></sc-if>
+          </a>
+        </sc-for>
+      </aside>
+    </sc-if>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cur":{"editor":"enum","default":"dash","options":["dash","posts","pages","events","media","comments","forms","appearance","plugins","users","settings","tools"]},"sub":{"editor":"int","default":0,"min":-1,"max":5},"mode":{"editor":"enum","default":"expanded","options":["expanded","rail"]},"role":{"editor":"enum","default":"admin","options":["admin","author"]},"open":{"editor":null},"focus":{"editor":null},"panel":{"editor":null},"reveal":{"editor":null},"onPick":{"editor":null},"minh":{"editor":null},"$preview":{"width":240,"height":900}}'>
+class Component extends DCLogic {
+  // 菜单注册表的示例数据：核心、内置模块与插件注册的条目放在同一张表里，界面不区分来源。
+  // 子项：[标题, 角标, 来源]；来源为插件名时，reveal 状态下标出「插件」。
+  static menu() {
+    return [
+      { g: '', items: [
+        { k: 'dash', t: '仪表盘', i: 'dashboard', c: [['概览'], ['更新', '2']] }
+      ] },
+      { g: '内容', items: [
+        { k: 'posts', t: '文章', i: 'posts', c: [['全部文章'], ['写文章'], ['分类'], ['标签']] },
+        { k: 'pages', t: '页面', i: 'pages', c: [['全部页面'], ['新建页面']] },
+        { k: 'events', t: '活动', i: 'calendar', p: '活动日历', c: [['全部活动'], ['新建活动'], ['活动分类']] },
+        { k: 'media', t: '媒体', i: 'media', c: [['媒体库'], ['上传文件']] },
+        { k: 'comments', t: '评论', i: 'comments', b: '7', bt: 'alert', c: [] },
+        { k: 'forms', t: '表单', i: 'inbox', p: '表单', c: [['全部表单'], ['新建表单'], ['提交记录', '3']] }
+      ] },
+      { g: '外观与扩展', items: [
+        { k: 'appearance', t: '外观', i: 'appearance', c: [['主题'], ['主题设置'], ['菜单'], ['模板'], ['区域']] },
+        { k: 'plugins', t: '插件', i: 'plugins', b: '2', bt: 'info', c: [['已安装的插件'], ['安装插件'], ['更新', '2']] }
+      ] },
+      { g: '管理', items: [
+        { k: 'users', t: '用户', i: 'users', c: [['全部用户'], ['添加用户'], ['角色'], ['我的账户']] },
+        { k: 'settings', t: '设置', i: 'settings', c: [['常规'], ['SEO'], ['订阅源'], ['站点地图'], ['表单', '', '表单']] },
+        { k: 'tools', t: '工具', i: 'tools', c: [['任务队列'], ['诊断'], ['审计日志'], ['站点健康']] }
+      ] }
+    ];
+  }
+
+  // 作者只有这些能力能看到的页面；只剩一个子项的父级直接链到那一页、不再展开。
+  static authorView(groups) {
+    const allow = { dash: ['概览'], posts: ['全部文章', '写文章'], media: ['媒体库', '上传文件'], users: ['我的账户'] };
+    return groups.map((g) => ({
+      g: g.g,
+      items: g.items.filter((it) => allow[it.k]).map((it) => {
+        const c = it.c.filter((x) => allow[it.k].indexOf(x[0]) >= 0);
+        if (it.k === 'users') return { k: it.k, t: '我的账户', i: 'account', c: [] };
+        return { k: it.k, t: it.t, i: it.i, c: c.length > 1 ? c : [] };
+      })
+    })).filter((g) => g.items.length > 0);
+  }
+
+  renderVals() {
+    const P = this.props, S = this.state || {};
+    let groups = Component.menu();
+    if ((P.role ?? 'admin') === 'author') groups = Component.authorView(groups);
+
+    const cur = S.cur ?? P.cur ?? 'dash';
+    const parsed = parseInt(S.sub ?? P.sub ?? '0', 10);
+    const sub = isNaN(parsed) ? 0 : parsed;
+    const mode = S.mode ?? P.mode ?? 'expanded';
+    const rail = mode === 'rail';
+    const panelState = S.panel ?? (P.panel ? true : rail);
+    const hover = S.hover !== undefined ? S.hover : (P.open ?? null);
+    const focusKey = P.focus ?? null;
+    const fh = S.fh !== undefined ? S.fh : (focusKey ? focusKey + ':0' : null);
+    const reveal = !!P.reveal;
+
+    const stop = (e) => { if (e && e.preventDefault) e.preventDefault(); };
+    const tell = (k, j, it) => {
+      if (typeof P.onPick === 'function') P.onPick(k, j, it.t, j >= 0 && it.c[j] ? it.c[j][0] : '');
+    };
+
+    let panelItem = null;
+    const outGroups = groups.map((g, gi) => ({
+      label: g.g,
+      hasLabel: !!g.g,
+      divider: gi > 0,
+      items: g.items.map((it) => {
+        const isCur = it.k === cur;
+        const hasKids = it.c.length > 0;
+        const hov = hover === it.k;
+        if (isCur && hasKids) panelItem = it;
+        const kids = it.c.map((c, j) => {
+          const isCurKid = isCur && j === sub;
+          const key = it.k + ':' + j;
+          return {
+            t: c[0], b: c[1] || '', hasB: !!c[1], showTag: reveal && !!c[2],
+            aria: isCurKid ? 'page' : 'false',
+            bg: isCurKid ? '#F1F2F4' : (fh === key ? '#F7F7F8' : 'transparent'),
+            fg: isCurKid ? '#18181B' : '#52525B',
+            fw: isCurKid ? '600' : '400',
+            fbg: fh === key ? '#F4F4F5' : 'transparent',
+            fring: focusKey && fh === key ? '2px solid #1F2329' : 'none',
+            pbg: isCurKid ? '#1F2329' : 'transparent',
+            pfg: isCurKid ? '#FFFFFF' : '#3F3F46',
+            pbBg: isCurKid ? 'rgba(255, 255, 255, 0.2)' : '#E4E4E7',
+            pbFg: isCurKid ? '#FFFFFF' : '#27272A',
+            fenter: () => this.setState({ fh: key }),
+            pick: (e) => { stop(e); this.setState({ cur: it.k, sub: j, hover: null, fh: null }); tell(it.k, j, it); }
+          };
+        });
+        const info = it.bt === 'info';
+        return {
+          k: it.k, t: it.t, i: it.i, kids,
+          b: it.b || '', hasB: !!it.b,
+          bBg: info ? (isCur ? 'rgba(255, 255, 255, 0.2)' : '#E4E4E7') : '#B91C1C',
+          bFg: info ? (isCur ? '#FFFFFF' : '#27272A') : '#FFFFFF',
+          rbBg: info ? '#52525B' : '#B91C1C',
+          rbFg: '#FFFFFF',
+          showTag: reveal && !!it.p,
+          tagLine: isCur ? 'rgba(255, 255, 255, 0.6)' : '#A1A1AA',
+          tagFg: isCur ? '#FFFFFF' : '#52525B',
+          aria: isCur && !hasKids ? 'page' : 'false',
+          bg: isCur ? '#1F2329' : (hov ? '#F4F4F5' : 'transparent'),
+          fg: isCur ? '#FFFFFF' : (hov ? '#18181B' : '#3F3F46'),
+          fw: isCur ? '600' : '500',
+          ring: focusKey === it.k ? '2px solid #1F2329' : 'none',
+          showSub: isCur && hasKids,
+          showFly: !isCur && hasKids && hov,
+          rbg: isCur ? '#1F2329' : (hov ? '#F4F4F5' : 'transparent'),
+          rfg: isCur ? '#FFFFFF' : '#3F3F46',
+          rexp: hasKids ? (isCur && panelState ? 'true' : 'false') : 'false',
+          showTip: hov,
+          enter: () => this.setState({ hover: it.k }),
+          pick: (e) => { stop(e); const j = hasKids ? 0 : -1; this.setState({ cur: it.k, sub: j, hover: null, fh: null }); tell(it.k, j, it); },
+          rpick: (e) => {
+            stop(e);
+            if (!hasKids) { this.setState({ cur: it.k, sub: -1, panel: false }); tell(it.k, -1, it); return; }
+            if (isCur && panelState) { this.setState({ panel: false }); return; }
+            const j = isCur ? sub : 0;
+            this.setState({ cur: it.k, sub: j, panel: true, hover: null });
+            tell(it.k, j, it);
+          }
+        };
+      })
+    }));
+
+    let panelKids = [];
+    if (panelItem) {
+      for (const g of outGroups) for (const it of g.items) if (it.k === panelItem.k) panelKids = it.kids;
+    }
+
+    return {
+      groups: outGroups,
+      expanded: !rail,
+      rail,
+      // 外层宿主节点只认位置与尺寸，宽高要由组件自己给：展开固定 240，收起随内容；高度由页面传 minh。
+      rootW: rail ? 'auto' : '240px',
+      minh: P.minh ?? 'auto',
+      panelOn: rail && panelState && !!panelItem,
+      panelTitle: panelItem ? panelItem.t : '',
+      panelKids,
+      leave: () => this.setState({ hover: null, fh: null }),
+      closePanel: () => this.setState({ panel: false }),
+      toggle: () => this.setState({ mode: rail ? 'expanded' : 'rail', hover: null, fh: null, panel: !rail })
+    };
+  }
+}
+</script>
+</body>
+</html>

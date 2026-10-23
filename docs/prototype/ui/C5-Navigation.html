@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetPress 后台设计 · C5 导航与页头</title>
+<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="assets/board.css">
+<style>
+.sb-pagebox { padding: 24px 32px; }
+.sb-col240 { width: 240px; flex: none; }
+.sb-vt { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
+.sb-ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px; color: var(--npa-text-2); }
+</style>
+</head>
+<body class="proto">
+<div class="np-scope sbd">
+  <header class="sbd__top">
+    <a class="sbd__brand" href="F0-Overview.html"><svg class="np-logo" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" style="fill: #1F2329;"></rect><path d="M9.5 19V9l9 10V9" style="fill: none; stroke: #FFFFFF; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"></path></svg><span>NetPress 后台设计规范</span></a>
+    <span class="np-badge np-badge--outline">石墨 · 1.0</span>
+    <span class="np-spacer"></span>
+    <nav class="sbd__toplinks" aria-label="规范分区"><a href="F0-Overview.html">概览</a><a href="F1-Color.html">设计令牌</a><a href="C1-Buttons.html">组件</a></nav>
+  </header>
+  <div class="sbd__body">
+    <nav class="sbd__nav" aria-label="组件导航">
+      <div class="sbd__group">开始</div>
+      <a class="sbd__link" href="F0-Overview.html"><span>概览</span><span class="sbd__en">Overview</span></a>
+      <div class="sbd__group">设计令牌</div>
+      <a class="sbd__link" href="F1-Color.html"><span>色彩</span><span class="sbd__en">Color</span></a>
+      <a class="sbd__link" href="F2-Type.html"><span>文字</span><span class="sbd__en">Typography</span></a>
+      <a class="sbd__link" href="F3-Size.html"><span>尺寸与布局</span><span class="sbd__en">Spacing</span></a>
+      <div class="sbd__group">基础</div>
+      <a class="sbd__link" href="C1-Buttons.html"><span>按钮</span><span class="sbd__en">Button</span></a>
+      <a class="sbd__link" href="C4-Display.html"><span>标签与容器</span><span class="sbd__en">Tag · Card</span></a>
+      <a class="sbd__link is-current" href="C5-Navigation.html" aria-current="page"><span>导航与页头</span><span class="sbd__en">Navigation</span></a>
+      <div class="sbd__group">表单</div>
+      <a class="sbd__link" href="C2-Inputs.html"><span>表单控件</span><span class="sbd__en">Input</span></a>
+      <a class="sbd__link" href="C3-Forms.html"><span>表单布局与校验</span><span class="sbd__en">Form</span></a>
+      <div class="sbd__group">数据</div>
+      <a class="sbd__link" href="C6-DataView.html"><span>数据视图</span><span class="sbd__en">Table</span></a>
+      <div class="sbd__group">反馈</div>
+      <a class="sbd__link" href="C7-Feedback.html"><span>提示与状态</span><span class="sbd__en">Feedback</span></a>
+      <a class="sbd__link" href="C8-Overlays.html"><span>浮层与对话框</span><span class="sbd__en">Overlay</span></a>
+      <div class="sbd__group">外壳</div>
+      <a class="sbd__link" href="C9-Shell.html"><span>顶栏、侧栏、页头</span><span class="sbd__en">Shell</span></a>
+    </nav>
+    <div class="sbd__main">
+<div class="np-scope sb">
+<div class="sb__wrap">
+  <header class="sb__head">
+    <div class="sb__eyebrow">NetPress 管理后台 · 常用组件 · C5</div>
+    <h1 class="sb__title">导航与页头</h1>
+    <p class="sb__lead">页头告诉你在哪、这页做什么、主操作是什么。页内的「切换」各有分工：标签页按状态筛同一张表，竖向标签切同一对象的分区，分段按钮切视图，分页翻同一个结果集，步骤条只给向导。当前项一律用石墨（底色、下划线或左竖线），不用彩色。</p>
+  </header>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">页头</h2><span class="sb-sec__note">np-page-head · 标题 24 / 32 字重 600；面包屑与标题间距 4；说明最宽 720；操作区右对齐、与标题底边对齐；页头与内容间距 16</span></div>
+    <div class="sb-stage">
+      <div class="sb-pagebox">
+        <div class="np-page-head">
+          <div class="np-page-head__main">
+            <h2 class="np-h1">仪表盘</h2>
+            <p class="np-page-head__desc">10 月 23 日 星期五 · 站点时区 UTC+08:00</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <span class="sb-cap">只有标题：顶级页（仪表盘、评论）不放面包屑，副行写当天日期或一句概况。</span>
+
+    <div class="sb-stage">
+      <div class="sb-pagebox">
+        <div class="np-page-head">
+          <div class="np-page-head__main">
+            <nav class="np-crumbs" aria-label="位置"><a href="#">插件</a><span class="np-crumbs__sep" aria-hidden="true">/</span><span>表单</span></nav>
+            <h2 class="np-h1">表单</h2>
+            <p class="np-page-head__desc">收集访客提交的报名、留言和问卷。提交记录保存 180 天，到期自动清理。</p>
+          </div>
+          <div class="np-page-head__actions">
+            <button type="button" class="np-btn"><svg data-icon="download" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path></svg>导出提交记录</button>
+            <a class="np-btn np-btn--primary" href="#"><svg data-icon="plus" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg>新建表单</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <span class="sb-cap">面包屑 + 标题 + 说明 + 主次操作：插件页、设置子页。主操作最右，次操作在它左边，最多再放两个，多了收进「更多」。</span>
+
+    <div class="sb-stage">
+      <div class="sb-pagebox">
+        <div class="np-page-head">
+          <div class="np-page-head__main">
+            <nav class="np-crumbs" aria-label="返回"><a href="#" style="display: inline-flex; align-items: center; gap: 4px;"><svg data-icon="arrow-left" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>文章</a></nav>
+            <div class="np-row" style="gap: 10px;"><h2 class="np-h1">编辑文章</h2><span class="np-badge">草稿</span></div>
+          </div>
+          <div class="np-page-head__actions">
+            <a class="np-btn np-btn--ghost" href="#"><svg data-icon="eye" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M2.5 12C4.5 7.8 8 5.5 12 5.5s7.5 2.3 9.5 6.5c-2 4.2-5.5 6.5-9.5 6.5S4.5 16.2 2.5 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"></path></svg>预览</a>
+            <button type="button" class="np-btn">保存草稿</button>
+            <button type="button" class="np-btn np-btn--primary">发布</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <span class="sb-cap">编辑页：返回链接代替面包屑（回到列表时保留原来的筛选和页码），标题写动作「编辑文章」「新建页面」，状态徽标跟在标题后；发布后主按钮变「更新」，草稿徽标消失。</span>
+  </section>
+
+  <div class="sb-grid" style="--sb-min: 420px; align-items: start;">
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">面包屑</h3>
+      <p class="sb-panel__note">np-crumbs · 13 号字；上级灰色链接（悬停变深、加下划线），当前页不是链接；分隔符「/」浅灰，间距 6</p>
+      <div class="sb-demo sb-demo--col" style="gap: 14px;">
+        <div class="sb-item"><nav class="np-crumbs" aria-label="位置"><a href="#">插件</a><span class="np-crumbs__sep" aria-hidden="true">/</span><span>表单</span></nav><span class="sb-cap">两级</span></div>
+        <div class="sb-item"><nav class="np-crumbs" aria-label="位置"><a href="#">外观</a><span class="np-crumbs__sep" aria-hidden="true">/</span><a href="#">主题</a><span class="np-crumbs__sep" aria-hidden="true">/</span><span>Aurora 设置</span></nav><span class="sb-cap">三级</span></div>
+        <div class="sb-item">
+          <nav class="np-crumbs" aria-label="位置" style="flex-wrap: nowrap; max-width: 380px;">
+            <a href="#">诊断</a><span class="np-crumbs__sep" aria-hidden="true">/</span>
+            <button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="显示中间 2 级：插件、相关文章"><svg data-icon="more" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M17.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button><span class="np-crumbs__sep" aria-hidden="true">/</span>
+            <span class="np-truncate" title="钩子 content.rendering 的处理器与耗时明细">钩子 content.rendering 的处理器与耗时明细</span>
+          </nav>
+          <span class="sb-cap">超长：保留第一级和当前页，中间折成「…」按钮（点开是菜单）；当前页再长就截断，悬停看全称</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">标签页</h3>
+      <p class="sb-panel__note">np-tabs · 项间距 20，下划线 2；当前项石墨下划线 + 字重 600；悬停下划线浅灰；计数灰色等宽数字</p>
+      <div class="sb-item">
+        <nav class="np-tabs" aria-label="按状态筛选" style="width: 100%;">
+          <a class="np-tabs__item is-current" href="#" aria-current="page">全部 <span class="np-tabs__count">128</span></a>
+          <a class="np-tabs__item" href="#">已发布</a>
+          <a class="np-tabs__item" href="#" style="border-bottom-color: var(--npa-gray-200); color: var(--npa-text) !important;">草稿 <span class="np-tabs__count">3</span></a>
+          <a class="np-tabs__item" href="#">待审 <span class="np-tabs__count">2</span></a>
+          <a class="np-tabs__item" href="#">定时 <span class="np-tabs__count">1</span></a>
+          <a class="np-tabs__item" href="#">私有</a>
+          <a class="np-tabs__item" href="#">回收站 <span class="np-tabs__count">5</span></a>
+        </nav>
+        <span class="sb-cap">状态筛选（当前「全部」，「草稿」为悬停态）：每项是链接，改地址里的 status 参数，可收藏、可后退。计数只挂在「全部」和需要回头处理的状态上；数量为 0 的状态整项不出现。</span>
+      </div>
+      <div class="sb-item">
+        <div class="np-card" style="width: 100%;">
+          <div class="np-tabs np-tabs--card" role="tablist" aria-label="主题设置" style="padding-top: 8px;">
+            <button type="button" class="np-tabs__item is-current" role="tab" aria-selected="true">选项</button>
+            <button type="button" class="np-tabs__item" role="tab" aria-selected="false">风格变体</button>
+            <button type="button" class="np-tabs__item" role="tab" aria-selected="false">全局样式</button>
+            <button type="button" class="np-tabs__item" role="tab" aria-selected="false">区域</button>
+          </div>
+          <div class="np-card__body np-card__body--pad">
+            <div class="np-field"><label class="np-label" for="c5-accent">强调色</label><div class="np-row"><input class="np-input np-input--auto" id="c5-accent" type="text" value="#1F2329" style="width: 140px; font-family: var(--npa-font-mono); font-size: 13px;"><span class="np-help">按钮、链接悬停和引用线使用</span></div></div>
+          </div>
+        </div>
+        <span class="sb-cap">卡片里的标签页（np-tabs--card，左右内边距 20）：tablist，← → 切换，只换卡片内容、不换地址；切走前有未保存修改会提示。</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">竖向标签与视图切换</h2></div>
+    <div class="sb-grid" style="--sb-min: 460px; align-items: start;">
+      <div class="sb-panel">
+        <h3 class="sb-panel__title">竖向标签</h3>
+        <p class="sb-panel__note">np-vtabs · 34 高，圆角 6；当前项浅石墨底 + 左侧 2 像素石墨竖线 + 字重 600</p>
+        <div class="sb-vt">
+          <nav class="np-vtabs" aria-label="诊断分区">
+            <a class="np-vtabs__item is-current" href="#" aria-current="page"><svg data-icon="server" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2zM5.5 13h13a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2zM6.75 7.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M6.75 16.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg>运行时</a>
+            <a class="np-vtabs__item" href="#"><svg data-icon="link" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"></path></svg>钩子</a>
+            <a class="np-vtabs__item" href="#"><svg data-icon="list" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg>注册表</a>
+            <a class="np-vtabs__item" href="#"><svg data-icon="package" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"></path></svg>加载器</a>
+            <a class="np-vtabs__item" href="#"><svg data-icon="plugins" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg>插件</a>
+            <a class="np-vtabs__item" href="#"><svg data-icon="settings" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path></svg>选项</a>
+          </nav>
+          <dl class="np-dl">
+            <dt>当前构建</dt><dd>第 37 次 · 用时 412 ms</dd>
+            <dt>上次重建</dt><dd>今天 09:14，启用「表单」</dd>
+            <dt>已加载程序集</dt><dd>14 个</dd>
+            <dt>运行时长</dt><dd>3 天 6 小时</dd>
+          </dl>
+        </div>
+        <p class="sb-cap">分区超过 5 个、或每个分区都很长时用竖向标签（诊断、用户资料、插件详情）。每个分区有自己的地址；窄于 860 时竖向标签变成顶部的下拉。</p>
+      </div>
+
+      <div class="sb-panel">
+        <h3 class="sb-panel__title">分段按钮</h3>
+        <p class="sb-panel__note">np-seg · 外框 2 内边距，项 30 高，13 号字；选中项白底浮起；≤ 6 项的单选</p>
+        <div class="sb-demo" style="align-items: flex-start; gap: 20px;">
+          <div class="sb-item">
+            <div class="np-seg" role="radiogroup" aria-label="视图">
+              <label><input type="radio" name="c5-view" checked><span class="np-seg__item"><svg data-icon="list" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg>表格</span></label>
+              <label><input type="radio" name="c5-view"><span class="np-seg__item"><svg data-icon="grid" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM5.5 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5z"></path></svg>网格</span></label>
+            </div>
+            <span class="sb-cap">图标 + 文字</span>
+          </div>
+          <div class="sb-item">
+            <div class="np-seg np-seg--icon" role="radiogroup" aria-label="视图">
+              <label><input type="radio" name="c5-view2" checked><span class="np-seg__item"><svg data-icon="list" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg><span class="np-sr">表格</span></span></label>
+              <label><input type="radio" name="c5-view2"><span class="np-seg__item"><svg data-icon="grid" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM5.5 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5z"></path></svg><span class="np-sr">网格</span></span></label>
+            </div>
+            <span class="sb-cap">只有图标（--icon，工具条右侧）</span>
+          </div>
+        </div>
+        <div class="sb-item">
+          <div class="np-seg" role="radiogroup" aria-label="媒体类型">
+            <label><input type="radio" name="c5-type" checked><span class="np-seg__item">全部</span></label>
+            <label><input type="radio" name="c5-type"><span class="np-seg__item">图片</span></label>
+            <label><input type="radio" name="c5-type"><span class="np-seg__item">视频</span></label>
+            <label><input type="radio" name="c5-type"><span class="np-seg__item">音频</span></label>
+            <label><input type="radio" name="c5-type"><span class="np-seg__item">文档</span></label>
+          </div>
+          <span class="sb-cap">五项文字分段（媒体库）</span>
+        </div>
+        <p class="sb-cap">分段按钮是原生单选，方向键切换。视图选择记在用户偏好里；切类型和标签页一样会改地址参数。超过 6 项改用下拉。</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="sb-grid" style="--sb-min: 460px; align-items: start;">
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">分页</h3>
+      <p class="sb-panel__note">np-pager · 13 号字，12 / 16 内边距，上边线；翻页按钮 30 见方描边图标按钮</p>
+      <div class="sb-item">
+        <div class="np-dataview" style="width: 100%;">
+          <div class="np-pager" style="border-top: 0;">
+            <div class="np-row" style="gap: 16px;">
+              <span>共 128 项</span>
+              <div class="np-pager__size">
+                <label for="c5-size">每页</label>
+                <select class="np-select np-select--sm np-select--auto" id="c5-size"><option selected>20</option><option>50</option><option>100</option></select>
+              </div>
+            </div>
+            <div class="np-pager__nav">
+              <span>第 1 页，共 7 页</span>
+              <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="上一页" disabled><svg data-icon="chevron-left" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14.5 6l-6 6 6 6"></path></svg></button>
+              <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="下一页"><svg data-icon="chevron-right" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9.5 6l6 6-6 6"></path></svg></button>
+            </div>
+          </div>
+        </div>
+        <span class="sb-cap">完整：表格底部。第一页时上一页禁用；每页条数记在用户偏好里；翻页保留筛选、排序和搜索词。</span>
+      </div>
+      <div class="sb-item">
+        <div class="np-row" style="gap: 8px;">
+          <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="上一页"><svg data-icon="chevron-left" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14.5 6l-6 6 6 6"></path></svg></button>
+          <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="下一页"><svg data-icon="chevron-right" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9.5 6l6 6-6 6"></path></svg></button>
+        </div>
+        <span class="sb-cap">紧凑：只有上下页，用在卡片、弹层和抽屉里的短列表（媒体选择、修订历史）。</span>
+      </div>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">步骤条</h3>
+      <p class="sb-panel__note">np-steps · 序号 24 圆，13 号字；完成项石墨实心加对勾，当前项石墨边加浅外圈，连线 32 × 1</p>
+      <ol class="np-steps" aria-label="安装进度">
+        <li class="np-step is-done"><span class="np-step__num"><svg data-icon="check" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>数据库</li>
+        <li class="np-step__line" aria-hidden="true"></li>
+        <li class="np-step is-current" aria-current="step"><span class="np-step__num">2</span>站点信息</li>
+        <li class="np-step__line" aria-hidden="true"></li>
+        <li class="np-step"><span class="np-step__num">3</span>管理员</li>
+        <li class="np-step__line" aria-hidden="true"></li>
+        <li class="np-step"><span class="np-step__num">4</span>完成</li>
+      </ol>
+      <p class="sb-cap">只用在安装向导和插件安装这类一次性的线性流程；已完成的步骤可以点回去改，未到的不能跳。窄屏只留序号和当前步骤名。</p>
+    </section>
+  </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">菜单项</h2><span class="sb-sec__note">np-nav 36 高，圆角 6，图标 18，间距 10；子项 32 高，左缩进 38；完整外壳见 <a href="C9-Shell.html">C9</a></span></div>
+    <div class="sb-demo" style="align-items: flex-start; gap: 24px;">
+      <nav class="np-side sb-col240" aria-label="菜单项示例" style="border: 1px solid var(--npa-border); border-radius: 12px;">
+        <div class="np-side__list">
+          <div class="np-side__group">内容</div>
+          <a class="np-nav is-current" href="#"><svg data-icon="posts" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.5 3h11a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5zM8 8h8M8 12h8M8 16h5"></path></svg><span class="np-nav__label">文章</span></a>
+          <div class="np-nav-sub">
+            <a class="np-nav-sub__item is-current" href="#" aria-current="page"><span class="np-nav__label">全部文章</span></a>
+            <a class="np-nav-sub__item" href="#"><span class="np-nav__label">写文章</span></a>
+            <a class="np-nav-sub__item" href="#"><span class="np-nav__label">分类</span></a>
+            <a class="np-nav-sub__item" href="#"><span class="np-nav__label">标签</span></a>
+          </div>
+          <a class="np-nav is-hover" href="#"><svg data-icon="pages" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v3a2 2 0 0 0 2 2h3"></path></svg><span class="np-nav__label">页面</span></a>
+          <a class="np-nav" href="#"><svg data-icon="media" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg><span class="np-nav__label">媒体</span></a>
+          <a class="np-nav" href="#"><svg data-icon="comments" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 9h8M8 12.5h5"></path></svg><span class="np-nav__label">评论</span><span class="np-nav__badge np-nav__badge--alert">7</span></a>
+          <a class="np-nav" href="#"><svg data-icon="calendar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1 -2.5 2.5h-12a2.5 2.5 0 0 1 -2.5 -2.5v-10.5a2.5 2.5 0 0 1 2.5 -2.5zM3.5 10h17M8 3v4M16 3v4"></path></svg><span class="np-nav__label">活动</span><span class="np-src">插件</span></a>
+          <div class="np-side__group">外观与扩展</div>
+          <a class="np-nav" href="#"><svg data-icon="plugins" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg><span class="np-nav__label">插件</span><span class="np-nav__badge">2</span></a>
+        </div>
+      </nav>
+
+      <div class="np-stack" style="flex: 1 1 420px; min-width: 0;">
+        <div class="sb-panel">
+          <h3 class="sb-panel__title">状态</h3>
+          <table class="sb-table">
+            <tr><th style="width: 120px;">状态</th><th>样子</th><th>示例</th></tr>
+            <tr><td>默认</td><td>石墨灰字（#3F3F46），字重 500，无底</td><td>媒体</td></tr>
+            <tr><td>悬停</td><td>浅灰底（surface-muted），字变深</td><td>页面</td></tr>
+            <tr><td>当前</td><td>石墨实心底、白字、字重 600；子菜单在下面展开</td><td>文章</td></tr>
+            <tr><td>当前子项</td><td>浅石墨底、深字、字重 600</td><td>全部文章</td></tr>
+            <tr><td>红色角标</td><td>要人处理的数量（待审评论、被暂停的插件）</td><td>评论 7</td></tr>
+            <tr><td>灰色角标</td><td>提示性的数量（可更新）；当前项里变半透明白</td><td>插件 2</td></tr>
+            <tr><td>插件来源</td><td>虚线「插件」标记，只在「显示来源」打开时出现</td><td>活动</td></tr>
+          </table>
+        </div>
+        <div class="sb-panel">
+          <h3 class="sb-panel__title">交互</h3>
+          <ul class="sb-ul">
+            <li>非当前的父级悬停 200 ms 后在右侧弹出子菜单，移出 300 ms 后收起；当前项的子菜单常驻展开。</li>
+            <li>点父级直接进第一个子页面（点「文章」= 进「全部文章」）。</li>
+            <li>键盘：Tab 在父级之间移动；→ 打开子菜单并聚焦第一项，↑ ↓ 在子项间移动，Esc 收起并回到父级。</li>
+            <li>按能力过滤：看不到的子项不出现；整组都没有可见项时分组名也隐藏；只剩一个子项的父级不再展开，直接链到那一页（作者只看到「我的账户」）。</li>
+            <li>当前项、当前子项带 aria-current="page"；角标数字同时写进链接的无障碍名称（「评论，7 条待审」）。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">链接</h2><span class="sb-sec__note">石墨字 + 灰色下划线（gray-300，偏移 3），悬停下划线变石墨；不用蓝色</span></div>
+    <div class="sb-grid" style="--sb-min: 320px; align-items: start;">
+      <div class="sb-panel">
+        <h3 class="sb-panel__title">正文链接</h3>
+        <p>插件「相关文章」已被自动暂停，<a href="#">查看诊断</a>了解原因。</p>
+        <p>悬停：<a href="#" style="text-decoration-color: var(--npa-link);">查看诊断</a></p>
+        <p class="sb-cap">句子里的链接文字自己说清去哪（「查看诊断」），不用「点这里」。</p>
+      </div>
+      <div class="sb-panel">
+        <h3 class="sb-panel__title">新窗口链接</h3>
+        <div class="sb-demo"><a href="#" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 4px;">查看站点<svg data-icon="external" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg><span class="np-sr">（在新窗口打开）</span></a></div>
+        <p class="sb-cap">链接本身设成 inline-flex，external 图标 14 跟在文字后、间距 4；只有去前台和外部文档的链接开新窗口，并给读屏写「在新窗口打开」。</p>
+      </div>
+      <div class="sb-panel">
+        <h3 class="sb-panel__title">表格标题链接</h3>
+        <div class="np-dataview">
+          <table class="np-table np-table--compact">
+            <tbody>
+              <tr><td style="border-top: 0;"><a class="np-cell-title" href="#">秋日登山装备清单</a></td></tr>
+              <tr class="is-hover"><td><a class="np-cell-title is-hover" href="#">黄山雨后云海拍摄记录</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sb-cap">np-cell-title：字重 600、平时无下划线，悬停才出（第二行）。表格里满屏下划线太吵，标题加粗已经足够说明能点。</p>
+      </div>
+    </div>
+    <div class="sb-dos">
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span><strong>标题与菜单同名。</strong>从侧栏「表单」进来，页头就叫「表单」；编辑页用动词「编辑文章」。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span><strong>能分享的切换就改地址。</strong>状态标签页、竖向标签、分页、媒体类型都写进地址参数，刷新和后退回到原处。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span><strong>当前项只用石墨。</strong>实心底（菜单）、下划线（标签页）、左竖线（竖向标签）三种，不用彩色。</span></div>
+      <div class="sb-do sb-do--no"><span class="sb-do__mark"><svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></span><span>不把标签页做成胶囊或按钮组；不在标签页里再套标签页；标签超过 7 个改用竖向标签或下拉。</span></div>
+    </div>
+  </section>
+</div>
+</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

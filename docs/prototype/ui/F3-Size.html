@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetPress 后台设计 · F3 尺寸、间距与布局</title>
+<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="assets/board.css">
+<style>
+.sb-space td { vertical-align: middle; }
+.sb-bar { display: block; height: 12px; border-radius: 2px; background: var(--npa-gray-700); }
+.sb-rad { width: 72px; height: 56px; border: 1px solid var(--npa-border-input); background: var(--npa-surface-muted); }
+.sb-shadow { width: 168px; height: 96px; border-radius: 12px; background: var(--npa-surface); display: flex; align-items: flex-end; padding: 10px 12px; font-family: var(--npa-font-mono); font-size: 12px; color: var(--npa-text-3); }
+.sb-scrim-demo { position: relative; width: 168px; height: 96px; border-radius: 12px; overflow: hidden; background: var(--npa-surface); border: 1px solid var(--npa-border); }
+.sb-scrim-demo__lines { position: absolute; inset: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sb-scrim-demo__lines > span { display: block; height: 10px; border-radius: 3px; background: var(--npa-gray-100); }
+.sb-scrim-demo__veil { position: absolute; inset: 0; background: var(--npa-scrim); display: flex; align-items: flex-end; padding: 10px 12px; font-family: var(--npa-font-mono); font-size: 12px; color: var(--npa-gray-0); }
+.sb-hguide { display: flex; align-items: center; gap: 10px; }
+.sb-hguide__rule { width: 8px; border-top: 1px solid var(--npa-gray-400); border-bottom: 1px solid var(--npa-gray-400); position: relative; flex: none; }
+.sb-hguide__rule::before { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: var(--npa-gray-400); }
+
+.sb-lay { border: 1px solid var(--npa-border-strong); border-radius: 12px; overflow: hidden; background: var(--npa-bg); font-size: 12px; line-height: 18px; }
+.sb-lay__top { height: var(--npa-topbar-h); display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--npa-surface); border-bottom: 1px solid var(--npa-border); }
+.sb-lay__body { display: flex; align-items: stretch; }
+.sb-lay__side { flex: none; width: var(--npa-sidebar-w); padding: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--npa-surface); border-right: 1px solid var(--npa-border); }
+.sb-lay__side > i { display: block; height: 10px; border-radius: 3px; background: var(--npa-gray-100); font-style: normal; }
+.sb-lay__side > i.is-cur { background: var(--npa-accent); }
+.sb-lay__main { position: relative; flex: 1 1 0; min-width: 0; padding: var(--npa-page-pt) var(--npa-page-px) var(--npa-page-pb); background: var(--npa-accent-soft); }
+.sb-lay__content { display: flex; flex-direction: column; gap: 12px; padding: 0; outline: 1px dashed var(--npa-gray-400); background: var(--npa-bg); }
+.sb-lay__pad { position: absolute; font-family: var(--npa-font-mono); font-size: 11px; line-height: 14px; color: var(--npa-text-3); }
+.sb-lay__block { min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--npa-border-strong); border-radius: 6px; background: var(--npa-surface); color: var(--npa-text-2); text-align: center; }
+.sb-lay__block--tall { min-height: 88px; }
+.sb-lay__dim { font-family: var(--npa-font-mono); font-size: 11px; color: var(--npa-text-3); }
+.sb-lay__row { display: grid; gap: var(--npa-sp-6); }
+.sb-lay__rail { flex: none; width: var(--npa-rail-w); padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; background: var(--npa-surface); border-right: 1px solid var(--npa-border); }
+.sb-lay__rail > i { display: block; width: 32px; height: 32px; border-radius: 8px; background: var(--npa-gray-100); }
+.sb-lay__rail > i.is-cur { background: var(--npa-accent); }
+.sb-lay__sub { flex: none; width: var(--npa-subpanel-w); padding: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--npa-surface); border-right: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-2); }
+.sb-lay__sub > i { display: block; height: 10px; border-radius: 3px; background: var(--npa-gray-100); }
+.sb-lay__fill { flex: 1 1 0; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.sb-lay__fill > i { display: block; height: 10px; border-radius: 3px; background: var(--npa-gray-200); }
+.sb-lay__drawer-wrap { position: relative; height: 300px; }
+.sb-lay__veil { position: absolute; inset: 0; background: var(--npa-scrim); }
+.sb-lay__drawer { position: absolute; top: 0; left: 0; bottom: 0; width: 280px; padding: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--npa-surface); box-shadow: var(--npa-shadow-4); }
+.sb-lay__drawer > i { display: block; height: 14px; border-radius: 3px; background: var(--npa-gray-100); }
+.sb-lay__drawer > i.is-cur { background: var(--npa-accent); }
+.sb-curve { flex: none; display: block; border: 1px solid var(--npa-border); border-radius: 8px; background: var(--npa-surface-subtle); }
+</style>
+</head>
+<body class="proto">
+<div class="np-scope sbd">
+  <header class="sbd__top">
+    <a class="sbd__brand" href="F0-Overview.html"><svg class="np-logo" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" style="fill: #1F2329;"></rect><path d="M9.5 19V9l9 10V9" style="fill: none; stroke: #FFFFFF; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"></path></svg><span>NetPress 后台设计规范</span></a>
+    <span class="np-badge np-badge--outline">石墨 · 1.0</span>
+    <span class="np-spacer"></span>
+    <nav class="sbd__toplinks" aria-label="规范分区"><a href="F0-Overview.html">概览</a><a href="F1-Color.html">设计令牌</a><a href="C1-Buttons.html">组件</a></nav>
+  </header>
+  <div class="sbd__body">
+    <nav class="sbd__nav" aria-label="组件导航">
+      <div class="sbd__group">开始</div>
+      <a class="sbd__link" href="F0-Overview.html"><span>概览</span><span class="sbd__en">Overview</span></a>
+      <div class="sbd__group">设计令牌</div>
+      <a class="sbd__link" href="F1-Color.html"><span>色彩</span><span class="sbd__en">Color</span></a>
+      <a class="sbd__link" href="F2-Type.html"><span>文字</span><span class="sbd__en">Typography</span></a>
+      <a class="sbd__link is-current" href="F3-Size.html" aria-current="page"><span>尺寸与布局</span><span class="sbd__en">Spacing</span></a>
+      <div class="sbd__group">基础</div>
+      <a class="sbd__link" href="C1-Buttons.html"><span>按钮</span><span class="sbd__en">Button</span></a>
+      <a class="sbd__link" href="C4-Display.html"><span>标签与容器</span><span class="sbd__en">Tag · Card</span></a>
+      <a class="sbd__link" href="C5-Navigation.html"><span>导航与页头</span><span class="sbd__en">Navigation</span></a>
+      <div class="sbd__group">表单</div>
+      <a class="sbd__link" href="C2-Inputs.html"><span>表单控件</span><span class="sbd__en">Input</span></a>
+      <a class="sbd__link" href="C3-Forms.html"><span>表单布局与校验</span><span class="sbd__en">Form</span></a>
+      <div class="sbd__group">数据</div>
+      <a class="sbd__link" href="C6-DataView.html"><span>数据视图</span><span class="sbd__en">Table</span></a>
+      <div class="sbd__group">反馈</div>
+      <a class="sbd__link" href="C7-Feedback.html"><span>提示与状态</span><span class="sbd__en">Feedback</span></a>
+      <a class="sbd__link" href="C8-Overlays.html"><span>浮层与对话框</span><span class="sbd__en">Overlay</span></a>
+      <div class="sbd__group">外壳</div>
+      <a class="sbd__link" href="C9-Shell.html"><span>顶栏、侧栏、页头</span><span class="sbd__en">Shell</span></a>
+    </nav>
+    <div class="sbd__main">
+<div class="np-scope sb">
+<div class="sb__wrap">
+  <header class="sb__head">
+    <div class="sb__eyebrow">NetPress 管理后台 · 设计令牌 · F3</div>
+    <h1 class="sb__title">尺寸、间距与布局</h1>
+    <p class="sb__lead">间距以 4 为基数，控件高度四档、圆角五档、阴影四档。外壳尺寸固定：顶栏 56、侧栏 240、主区内边距 24 / 32 / 48；页面形态随容器宽度变，不随设备类型变，所以后台嵌在任何宽度里都成立。</p>
+  </header>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">间距阶梯</h2><span class="sb-sec__note">--npa-sp-*；只用这 12 个值，不写 5、10、15 这种零碎数</span></div>
+    <div class="sb-panel" style="overflow-x: auto;">
+      <table class="sb-table sb-space" style="min-width: 820px;">
+        <thead><tr><th style="width: 150px;">令牌</th><th style="width: 60px;">像素</th><th style="width: 90px;"></th><th>典型用途</th></tr></thead>
+        <tbody>
+          <tr><td><code>--npa-sp-0-5</code></td><td class="sb-spec">2</td><td><span class="sb-bar" style="width: var(--npa-sp-0-5);"></span></td><td>侧栏菜单项之间、分段按钮内边距</td></tr>
+          <tr><td><code>--npa-sp-1</code></td><td class="sb-spec">4</td><td><span class="sb-bar" style="width: var(--npa-sp-1);"></span></td><td>图标与文字紧贴（徽标、小按钮）；标题与说明之间</td></tr>
+          <tr><td><code>--npa-sp-1-5</code></td><td class="sb-spec">6</td><td><span class="sb-bar" style="width: var(--npa-sp-1-5);"></span></td><td>按钮里图标与文字；字段里标签、控件、帮助之间</td></tr>
+          <tr><td><code>--npa-sp-2</code></td><td class="sb-spec">8</td><td><span class="sb-bar" style="width: var(--npa-sp-2);"></span></td><td>控件之间（并排按钮、按钮组、芯片）</td></tr>
+          <tr><td><code>--npa-sp-3</code></td><td class="sb-spec">12</td><td><span class="sb-bar" style="width: var(--npa-sp-3);"></span></td><td>工具条项之间、横幅之间、侧栏内边距</td></tr>
+          <tr><td><code>--npa-sp-4</code></td><td class="sb-spec">16</td><td><span class="sb-bar" style="width: var(--npa-sp-4);"></span></td><td>卡片内块间距、页面块间距（主区 gap）、手机主区左右边距</td></tr>
+          <tr><td><code>--npa-sp-5</code></td><td class="sb-spec">20</td><td><span class="sb-bar" style="width: var(--npa-sp-5);"></span></td><td>卡片内边距、表单字段之间、两栏布局的栏间距</td></tr>
+          <tr><td><code>--npa-sp-6</code></td><td class="sb-spec">24</td><td><span class="sb-bar" style="width: var(--npa-sp-6);"></span></td><td>分区之间、主区上边距、编辑页与主从布局的栏间距、对话框左右内边距</td></tr>
+          <tr><td><code>--npa-sp-8</code></td><td class="sb-spec">32</td><td><span class="sb-bar" style="width: var(--npa-sp-8);"></span></td><td>页面左右边距</td></tr>
+          <tr><td><code>--npa-sp-10</code></td><td class="sb-spec">40</td><td><span class="sb-bar" style="width: var(--npa-sp-10);"></span></td><td>安装向导、登录页的大块之间</td></tr>
+          <tr><td><code>--npa-sp-12</code></td><td class="sb-spec">48</td><td><span class="sb-bar" style="width: var(--npa-sp-12);"></span></td><td>页面底部留白、空态上下内边距</td></tr>
+          <tr><td><code>--npa-sp-16</code></td><td class="sb-spec">64</td><td><span class="sb-bar" style="width: var(--npa-sp-16);"></span></td><td>整页空态、错误页的上方留白</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="sb-grid" style="--sb-min: 560px; align-items: start;">
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">圆角</h3>
+      <div class="sb-demo" style="align-items: flex-start; gap: 20px;">
+        <div class="sb-item"><div class="sb-rad" style="border-radius: var(--npa-r-xs);"></div><span class="sb-spec">r-xs · 4</span><span class="sb-cap">徽标、kbd、进度条</span></div>
+        <div class="sb-item"><div class="sb-rad" style="border-radius: var(--npa-r-sm);"></div><span class="sb-spec">r-sm · 6</span><span class="sb-cap">按钮、输入、芯片、菜单项</span></div>
+        <div class="sb-item"><div class="sb-rad" style="border-radius: var(--npa-r-md);"></div><span class="sb-spec">r-md · 8</span><span class="sb-cap">弹层、横幅、缩略图、磁贴</span></div>
+        <div class="sb-item"><div class="sb-rad" style="border-radius: var(--npa-r-lg);"></div><span class="sb-spec">r-lg · 12</span><span class="sb-cap">卡片、对话框、命令面板</span></div>
+        <div class="sb-item"><div class="sb-rad" style="border-radius: var(--npa-r-full); width: 56px;"></div><span class="sb-spec">r-full</span><span class="sb-cap">头像、计数角标、开关</span></div>
+      </div>
+      <p class="sb-cap">嵌套时外大内小：卡片 12 里放按钮 6。按钮与输入永远是 6，不做胶囊形。</p>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">控件高度</h3>
+      <div class="sb-demo" style="align-items: flex-end; gap: 24px;">
+        <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--xs np-icon-btn--outline" aria-label="移除标签"><svg data-icon="close" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg></button><span class="sb-spec">h-xs · 24</span><span class="sb-cap">芯片里的移除、表格内微按钮</span></div>
+        <div class="sb-item"><button type="button" class="np-btn np-btn--sm">下一页</button><span class="sb-spec">h-sm · 30</span><span class="sb-cap">紧凑工具条、分页、行内按钮</span></div>
+        <div class="sb-item"><label class="np-sr" for="f3-h36">搜索文章</label><input class="np-input" id="f3-h36" type="search" placeholder="搜索文章…" style="width: 180px;"><span class="sb-spec">h-md · 36</span><span class="sb-cap">默认：按钮、输入、下拉</span></div>
+        <div class="sb-item"><button type="button" class="np-btn np-btn--lg np-btn--primary">登录</button><span class="sb-spec">h-lg · 44</span><span class="sb-cap">登录、安装向导、触屏</span></div>
+      </div>
+      <p class="sb-cap">容器窄于 782 时默认按钮与输入自动加高到 40，小按钮到 36，抽屉菜单项到 44，保证触屏可点。</p>
+    </section>
+  </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">阴影与遮罩</h2><span class="sb-sec__note">越高越少用；平铺在页面上的东西只用 1，浮起来的才用 3、4</span></div>
+    <div class="sb-stage">
+      <div class="sb-stage__pad" style="gap: 32px;">
+        <div class="sb-item"><div class="sb-shadow" style="box-shadow: var(--npa-shadow-1); border: 1px solid var(--npa-border);">shadow-1</div><span class="sb-cap">卡片、数据视图、可折叠面板</span></div>
+        <div class="sb-item"><div class="sb-shadow" style="box-shadow: var(--npa-shadow-2); border: 1px solid var(--npa-border);">shadow-2</div><span class="sb-cap">浮起的条（保存条）、选中卡、第二栏</span></div>
+        <div class="sb-item"><div class="sb-shadow" style="box-shadow: var(--npa-shadow-3); border: 1px solid var(--npa-border);">shadow-3</div><span class="sb-cap">菜单、弹出层、toast</span></div>
+        <div class="sb-item"><div class="sb-shadow" style="box-shadow: var(--npa-shadow-4);">shadow-4</div><span class="sb-cap">对话框、抽屉、命令面板</span></div>
+        <div class="sb-item"><div class="sb-scrim-demo"><div class="sb-scrim-demo__lines" aria-hidden="true"><span style="width: 70%;"></span><span></span><span style="width: 85%;"></span><span style="width: 50%;"></span></div><div class="sb-scrim-demo__veil">scrim · 45%</div></div><span class="sb-cap">对话框、手机抽屉下面的遮罩</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sb-panel">
+    <h3 class="sb-panel__title">图标尺寸</h3>
+    <p class="sb-panel__note">同一套线性图标，24 网格，描边 1.75，圆头圆角；颜色随文字（currentColor）。不按尺寸换描边。</p>
+    <table class="sb-table sb-space">
+      <tbody>
+        <tr><td style="width: 80px;"><span class="sb-spec">16</span></td><td style="width: 260px;"><span class="np-row" style="gap: 14px;"><svg data-icon="posts" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.5 3h11a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5zM8 8h8M8 12h8M8 16h5"></path></svg><svg data-icon="settings" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path></svg><svg data-icon="search" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><svg data-icon="bell" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M18 16.5V11a6 6 0 0 0-12 0v5.5l-1.5 2h15zM10 21h4"></path></svg><svg data-icon="plugins" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg><svg data-icon="warning" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.3 4.3a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3zM12 9.5v4M11.25 16.6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></span></td><td>小按钮、芯片、行内提示、表单错误、紧凑横幅、分页</td></tr>
+        <tr><td><span class="sb-spec">18</span></td><td><span class="np-row" style="gap: 14px;"><svg data-icon="posts" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.5 3h11a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5zM8 8h8M8 12h8M8 16h5"></path></svg><svg data-icon="settings" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path></svg><svg data-icon="search" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><svg data-icon="bell" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M18 16.5V11a6 6 0 0 0-12 0v5.5l-1.5 2h15zM10 21h4"></path></svg><svg data-icon="plugins" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg><svg data-icon="warning" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.3 4.3a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3zM12 9.5v4M11.25 16.6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></span></td><td>默认：按钮、侧栏菜单、菜单项、输入框前缀</td></tr>
+        <tr><td><span class="sb-spec">20</span></td><td><span class="np-row" style="gap: 14px;"><svg data-icon="posts" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.5 3h11a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5zM8 8h8M8 12h8M8 16h5"></path></svg><svg data-icon="settings" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path></svg><svg data-icon="search" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><svg data-icon="bell" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M18 16.5V11a6 6 0 0 0-12 0v5.5l-1.5 2h15zM10 21h4"></path></svg><svg data-icon="plugins" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg><svg data-icon="warning" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.3 4.3a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3zM12 9.5v4M11.25 16.6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></span></td><td>顶栏图标按钮、横幅、对话框标题图标</td></tr>
+        <tr><td><span class="sb-spec">24</span></td><td><span class="np-row" style="gap: 14px;"><svg data-icon="posts" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.5 3h11a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5zM8 8h8M8 12h8M8 16h5"></path></svg><svg data-icon="settings" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path></svg><svg data-icon="search" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><svg data-icon="bell" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M18 16.5V11a6 6 0 0 0-12 0v5.5l-1.5 2h15zM10 21h4"></path></svg><svg data-icon="plugins" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg><svg data-icon="warning" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.3 4.3a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3zM12 9.5v4M11.25 16.6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></span></td><td>空态、上传区、整页提示</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">布局尺寸</h2><span class="sb-sec__note">按 1 : 1 画；浅灰框是主区内边距，虚线框是内容区</span></div>
+    <div class="sb-panel">
+      <div class="sb-lay">
+        <div class="sb-lay__top"><strong>顶栏</strong><span class="sb-lay__dim">--npa-topbar-h · 56</span></div>
+        <div class="sb-lay__body">
+          <div class="sb-lay__side">
+            <span class="sb-lay__dim" style="margin-bottom: 6px;">侧栏 --npa-sidebar-w · 240</span>
+            <i></i><i class="is-cur"></i><i></i><i></i><i style="width: 70%;"></i><i></i><i style="width: 80%;"></i><i></i>
+          </div>
+          <div class="sb-lay__main">
+            <span class="sb-lay__pad" style="top: 5px; left: 50%;">上 24</span>
+            <span class="sb-lay__pad" style="top: 50%; left: 4px;">左 32</span>
+            <span class="sb-lay__pad" style="top: 50%; right: 4px;">右 32</span>
+            <span class="sb-lay__pad" style="bottom: 17px; left: 50%;">下 48</span>
+            <div class="sb-lay__content">
+              <div class="sb-lay__block" style="width: var(--npa-form-max); max-width: 100%;">表单最大宽 <span class="sb-lay__dim">--npa-form-max · 880</span></div>
+              <div class="sb-lay__block" style="width: var(--npa-read-max); max-width: 100%;">正文行宽 <span class="sb-lay__dim">--npa-read-max · 720</span></div>
+              <div class="sb-lay__row" style="grid-template-columns: minmax(0, 1fr) var(--npa-aside-w);">
+                <div class="sb-lay__block sb-lay__block--tall">编辑页主栏 <span class="sb-lay__dim">1fr</span></div>
+                <div class="sb-lay__block sb-lay__block--tall">编辑页侧栏 <span class="sb-lay__dim">--npa-aside-w · 320</span></div>
+              </div>
+              <div class="sb-lay__row" style="grid-template-columns: 320px minmax(0, 1fr);">
+                <div class="sb-lay__block sb-lay__block--tall">主从布局：列表 <span class="sb-lay__dim">--npa-md-side · 320</span></div>
+                <div class="sb-lay__block sb-lay__block--tall">详情 <span class="sb-lay__dim">1fr</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-grid" style="--sb-min: 460px; align-items: start;">
+        <div class="sb-item" style="align-items: stretch;">
+          <div class="sb-lay">
+            <div class="sb-lay__top" style="height: 40px;"><span class="sb-lay__dim">782–1023：图标栏 + 第二栏</span></div>
+            <div class="sb-lay__body" style="height: 260px;">
+              <div class="sb-lay__rail"><i></i><i class="is-cur"></i><i></i><i></i><i></i></div>
+              <div class="sb-lay__sub"><span class="sb-lay__dim" style="margin-bottom: 6px;">第二栏 216</span><i></i><i style="width: 70%;"></i><i></i><i style="width: 60%;"></i></div>
+              <div class="sb-lay__fill"><i style="width: 60%;"></i><i></i><i style="width: 80%;"></i></div>
+            </div>
+          </div>
+          <span class="sb-cap">图标栏 --npa-rail-w · 64；点图标在 --npa-subpanel-w · 216 的第二栏里展开子菜单，浮在内容上（shadow-2）。</span>
+        </div>
+        <div class="sb-item">
+          <div class="sb-lay" style="width: 390px; max-width: 100%;">
+            <div class="sb-lay__top" style="height: 40px;"><span class="sb-lay__dim">&lt; 782：抽屉</span></div>
+            <div class="sb-lay__drawer-wrap">
+              <div class="sb-lay__fill"><i style="width: 60%;"></i><i></i><i style="width: 80%;"></i><i></i></div>
+              <div class="sb-lay__veil"></div>
+              <div class="sb-lay__drawer"><span class="sb-lay__dim" style="margin-bottom: 6px;">抽屉 280 · shadow-4</span><i></i><i class="is-cur"></i><i></i><i></i><i style="width: 70%;"></i></div>
+            </div>
+          </div>
+          <span class="sb-cap">菜单从顶栏的菜单按钮打开，盖在内容和遮罩上；菜单项 44 高。</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">断点与形态</h2><span class="sb-sec__note">全部是容器查询：外壳看 npa-app 的宽度，页面布局看 npa-main 的宽度</span></div>
+    <div class="sb-panel" style="overflow-x: auto;">
+      <table class="sb-table" style="min-width: 820px;">
+        <thead><tr><th style="width: 110px;">容器</th><th style="width: 140px;">宽度</th><th>形态</th></tr></thead>
+        <tbody>
+          <tr><td><code>npa-app</code></td><td>≥ 1024</td><td>展开侧栏 240，分组名与子菜单可见</td></tr>
+          <tr><td><code>npa-app</code></td><td>782–1023</td><td>侧栏收成 64 图标栏，分组名变分隔线，计数挂在图标右上；子菜单在第二栏</td></tr>
+          <tr><td><code>npa-app</code></td><td>&lt; 782</td><td>侧栏变 280 抽屉；顶栏只留图标；主区内边距 16 16 32；np-h1 降到 20；按钮与输入 40 高；表格行内操作常显（不靠悬停）</td></tr>
+          <tr><td><code>npa-main</code></td><td>&lt; 1080</td><td>编辑页（np-edit）的 320 侧栏落到主栏下方</td></tr>
+          <tr><td><code>npa-main</code></td><td>&lt; 860</td><td>主从布局（np-md）叠起：列表在上、详情在下</td></tr>
+          <tr><td><code>npa-main</code></td><td>&lt; 720</td><td>左标签表单（np-form-row）变上标签；卡片左右内边距 20 → 16；工具条搜索框占满一行</td></tr>
+        </tbody>
+      </table>
+      <p class="sb-cap">782 与 WordPress 后台同一断点。插件页面嵌在主区里，自动拿到 npa-main 的断点，不需要自己写媒体查询。</p>
+    </div>
+  </section>
+
+  <div class="sb-grid" style="--sb-min: 400px; align-items: start;">
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">层级 z-index</h3>
+      <table class="sb-table">
+        <thead><tr><th>令牌</th><th>值</th><th>用于</th></tr></thead>
+        <tbody>
+          <tr><td><code>--npa-z-sticky</code></td><td class="sb-spec">10</td><td>保存条、吸顶表头、顶部进度条</td></tr>
+          <tr><td><code>--npa-z-sidebar</code></td><td class="sb-spec">20</td><td>侧栏、第二栏</td></tr>
+          <tr><td><code>--npa-z-topbar</code></td><td class="sb-spec">30</td><td>顶栏</td></tr>
+          <tr><td><code>--npa-z-popover</code></td><td class="sb-spec">40</td><td>菜单、下拉、弹出层</td></tr>
+          <tr><td><code>--npa-z-drawer</code></td><td class="sb-spec">50</td><td>抽屉（右侧详情、手机菜单）</td></tr>
+          <tr><td><code>--npa-z-dialog</code></td><td class="sb-spec">60</td><td>对话框与遮罩、命令面板</td></tr>
+          <tr><td><code>--npa-z-toast</code></td><td class="sb-spec">70</td><td>toast</td></tr>
+          <tr><td><code>--npa-z-tooltip</code></td><td class="sb-spec">80</td><td>提示框</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">动效</h3>
+      <div class="sb-demo" style="align-items: flex-start; flex-wrap: nowrap; gap: 20px;">
+        <svg class="sb-curve" width="112" height="112" viewBox="-6 -6 112 112" aria-hidden="true"><path d="M0 100 L100 0" style="fill: none; stroke: var(--npa-gray-200); stroke-width: 1; stroke-dasharray: 3 3;"></path><path d="M0 100 C20 100 0 0 100 0" style="fill: none; stroke: var(--npa-accent); stroke-width: 2;"></path></svg>
+        <table class="sb-table">
+          <tbody>
+            <tr><td><code>--npa-dur-1</code></td><td class="sb-spec">120 ms</td><td>悬停、按下、开关</td></tr>
+            <tr><td><code>--npa-dur-2</code></td><td class="sb-spec">180 ms</td><td>弹出层、展开折叠</td></tr>
+            <tr><td><code>--npa-dur-3</code></td><td class="sb-spec">240 ms</td><td>抽屉、对话框</td></tr>
+            <tr><td><code>--npa-ease</code></td><td class="sb-spec" colspan="2">cubic-bezier(0.2, 0, 0, 1)：起步快、收尾稳</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sb-cap">只动颜色、透明度和位移，不做弹跳、缩放、视差。系统开启「减少动态效果」时，全部过渡与动画关闭（prefers-reduced-motion），加载指示改成静态文字。</p>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">焦点</h3>
+      <div class="sb-demo" style="align-items: flex-end; gap: 20px;">
+        <div class="sb-item"><button type="button" class="np-btn is-focus">保存草稿</button><span class="sb-cap">按钮：2 px 石墨环，偏移 2</span></div>
+        <div class="sb-item"><button type="button" class="np-btn np-btn--primary is-focus">发布</button><span class="sb-cap">主按钮同一个环</span></div>
+        <div class="sb-item" style="flex: 1 1 200px;"><label class="np-sr" for="f3-focus">文章标题</label><input class="np-input is-focus" id="f3-focus" type="text" value="秋日登山装备清单"><span class="sb-cap">输入框：边线变石墨 + 3 px 光晕（16% 石墨）</span></div>
+      </div>
+      <p class="sb-cap">只在键盘操作时出现（:focus-visible）；鼠标点击不出环。焦点环永远不去掉，也不改成颜色变化。</p>
+    </section>
+  </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">表格密度</h2><span class="sb-sec__note">默认行上下 10；紧凑行上下 7，给任务、日志、审计这类一屏要看很多行的列表</span></div>
+    <div class="sb-grid" style="--sb-min: 520px; align-items: start;">
+      <div class="sb-item" style="align-items: stretch;">
+        <span class="sb-spec">np-table · td 10 / 12</span>
+        <div class="np-dataview">
+          <div class="np-table-wrap">
+            <table class="np-table">
+              <thead><tr><th>标题</th><th>作者</th><th>日期</th></tr></thead>
+              <tbody>
+                <tr><td><a class="np-cell-title" href="#">黄山雨后云海拍摄记录</a><span class="np-cell-sub">分类：摄影</span></td><td>林舟</td><td>10-20 18:30</td></tr>
+                <tr><td><a class="np-cell-title" href="#">武功山两天一夜露营攻略</a><span class="np-cell-sub">分类：路线</span></td><td>陈晓</td><td>10-18 07:45</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="sb-item" style="align-items: stretch;">
+        <span class="sb-spec">np-table np-table--compact · td 7 / 12</span>
+        <div class="np-dataview">
+          <div class="np-table-wrap">
+            <table class="np-table np-table--compact">
+              <thead><tr><th>任务</th><th>状态</th><th class="np-col-num">耗时</th></tr></thead>
+              <tbody>
+                <tr><td>重建站点地图</td><td><span class="np-badge np-badge--success">成功</span></td><td class="np-num">412 ms</td></tr>
+                <tr><td>检查插件更新</td><td><span class="np-badge np-badge--info">运行中</span></td><td class="np-num">1,208 ms</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

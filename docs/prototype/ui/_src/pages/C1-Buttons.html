@@ -1,0 +1,167 @@
+<!--page {"id":"C1","stem":"C1-Buttons","title":"按钮","h":1900,"shell":null} -->
+<div class="np-scope sb">
+<div class="sb__wrap">
+  <header class="sb__head">
+    <div class="sb__eyebrow">NetPress 管理后台 · 常用组件 · C1</div>
+    <h1 class="sb__title">按钮</h1>
+    <p class="sb__lead">石墨实心是唯一的主按钮，白底描边是默认按钮；红色只出现在会删除、卸载、清空的操作上。按钮文字用动词说清结果（「保存草稿」「启用插件」），不用「确定」「提交」这种空词。</p>
+  </header>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">类型与状态</h2><span class="sb-sec__note">默认尺寸 36 高，圆角 6，字重 500，左右内边距 14，图标 18 与文字间距 6</span></div>
+    <div class="sb-panel" style="overflow-x: auto;">
+      <table class="sb-matrix" style="min-width: 960px;">
+        <thead>
+          <tr><th></th><th>默认</th><th>悬停</th><th>按下</th><th>键盘焦点</th><th>禁用</th><th>进行中</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><div class="sb-matrix__name"><strong>主按钮</strong><span class="sb-spec">np-btn--primary</span></div></td>
+            <td><button type="button" class="np-btn np-btn--primary">发布</button></td>
+            <td><button type="button" class="np-btn np-btn--primary is-hover">发布</button></td>
+            <td><button type="button" class="np-btn np-btn--primary is-active">发布</button></td>
+            <td><button type="button" class="np-btn np-btn--primary is-focus">发布</button></td>
+            <td><button type="button" class="np-btn np-btn--primary" disabled>发布</button></td>
+            <td><button type="button" class="np-btn np-btn--primary is-loading" aria-busy="true"><span class="np-spinner" aria-hidden="true"></span>正在发布…</button></td>
+          </tr>
+          <tr>
+            <td><div class="sb-matrix__name"><strong>默认按钮</strong><span class="sb-spec">np-btn</span></div></td>
+            <td><button type="button" class="np-btn">保存草稿</button></td>
+            <td><button type="button" class="np-btn is-hover">保存草稿</button></td>
+            <td><button type="button" class="np-btn is-active">保存草稿</button></td>
+            <td><button type="button" class="np-btn is-focus">保存草稿</button></td>
+            <td><button type="button" class="np-btn" disabled>保存草稿</button></td>
+            <td><button type="button" class="np-btn is-loading" aria-busy="true"><span class="np-spinner" aria-hidden="true"></span>正在保存…</button></td>
+          </tr>
+          <tr>
+            <td><div class="sb-matrix__name"><strong>幽灵按钮</strong><span class="sb-spec">np-btn--ghost</span></div></td>
+            <td><button type="button" class="np-btn np-btn--ghost"><np-icon name="eye" size="18"></np-icon>预览</button></td>
+            <td><button type="button" class="np-btn np-btn--ghost is-hover"><np-icon name="eye" size="18"></np-icon>预览</button></td>
+            <td><button type="button" class="np-btn np-btn--ghost is-active"><np-icon name="eye" size="18"></np-icon>预览</button></td>
+            <td><button type="button" class="np-btn np-btn--ghost is-focus"><np-icon name="eye" size="18"></np-icon>预览</button></td>
+            <td><button type="button" class="np-btn np-btn--ghost" disabled><np-icon name="eye" size="18"></np-icon>预览</button></td>
+            <td><span class="sb-cap">—</span></td>
+          </tr>
+          <tr>
+            <td><div class="sb-matrix__name"><strong>危险按钮</strong><span class="sb-spec">np-btn--danger</span></div></td>
+            <td><button type="button" class="np-btn np-btn--danger">卸载并删除数据</button></td>
+            <td><button type="button" class="np-btn np-btn--danger is-hover">卸载并删除数据</button></td>
+            <td><button type="button" class="np-btn np-btn--danger is-active">卸载并删除数据</button></td>
+            <td><button type="button" class="np-btn np-btn--danger is-focus">卸载并删除数据</button></td>
+            <td><button type="button" class="np-btn np-btn--danger" disabled>卸载并删除数据</button></td>
+            <td><button type="button" class="np-btn np-btn--danger is-loading" aria-busy="true"><span class="np-spinner" aria-hidden="true"></span>正在卸载…</button></td>
+          </tr>
+          <tr>
+            <td><div class="sb-matrix__name"><strong>危险入口</strong><span class="sb-spec">np-btn--danger-quiet</span></div></td>
+            <td><button type="button" class="np-btn np-btn--danger-quiet"><np-icon name="trash" size="18"></np-icon>移到回收站</button></td>
+            <td><button type="button" class="np-btn np-btn--danger-quiet is-hover"><np-icon name="trash" size="18"></np-icon>移到回收站</button></td>
+            <td><button type="button" class="np-btn np-btn--danger-quiet is-active"><np-icon name="trash" size="18"></np-icon>移到回收站</button></td>
+            <td><button type="button" class="np-btn np-btn--danger-quiet is-focus"><np-icon name="trash" size="18"></np-icon>移到回收站</button></td>
+            <td><button type="button" class="np-btn np-btn--danger-quiet" disabled><np-icon name="trash" size="18"></np-icon>移到回收站</button></td>
+            <td><span class="sb-cap">—</span></td>
+          </tr>
+          <tr>
+            <td><div class="sb-matrix__name"><strong>文字按钮</strong><span class="sb-spec">np-btn--link</span></div></td>
+            <td><button type="button" class="np-btn np-btn--link">查看全部修订</button></td>
+            <td><button type="button" class="np-btn np-btn--link is-hover">查看全部修订</button></td>
+            <td><button type="button" class="np-btn np-btn--link">查看全部修订</button></td>
+            <td><button type="button" class="np-btn np-btn--link is-focus">查看全部修订</button></td>
+            <td><button type="button" class="np-btn np-btn--link" disabled style="background: none;">查看全部修订</button></td>
+            <td><span class="sb-cap">—</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="sb-grid" style="--sb-min: 420px;">
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">尺寸</h3>
+      <div class="sb-demo" style="align-items: flex-end;">
+        <div class="sb-item"><button type="button" class="np-btn np-btn--primary np-btn--sm"><np-icon name="plus" size="16"></np-icon>小</button><span class="sb-cap">sm · 30 · 13 号字 · 图标 16</span></div>
+        <div class="sb-item"><button type="button" class="np-btn np-btn--primary"><np-icon name="plus" size="18"></np-icon>默认</button><span class="sb-cap">md · 36 · 14 号字 · 图标 18</span></div>
+        <div class="sb-item"><button type="button" class="np-btn np-btn--primary np-btn--lg"><np-icon name="login" size="18"></np-icon>大</button><span class="sb-cap">lg · 44 · 15 号字 · 600</span></div>
+      </div>
+      <p class="sb-cap">小号用在表格工具条、卡片头、横幅里；大号只用在登录、安装向导和手机上的整宽按钮。手机上默认按钮自动加高到 40。</p>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">图标按钮</h3>
+      <div class="sb-demo" style="align-items: flex-end;">
+        <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--xs" aria-label="移除"><np-icon name="close" size="14"></np-icon></button><span class="sb-cap">xs · 24</span></div>
+        <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="更多操作"><np-icon name="more" size="16"></np-icon></button><span class="sb-cap">sm · 30</span></div>
+        <div class="sb-item"><button type="button" class="np-icon-btn" aria-label="编辑"><np-icon name="edit" size="18"></np-icon></button><span class="sb-cap">md · 36</span></div>
+        <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--lg" aria-label="通知，3 条未读"><np-icon name="bell" size="20"></np-icon><span class="np-dot-count" aria-hidden="true">3</span></button><span class="sb-cap">lg · 40（顶栏）</span></div>
+        <div class="sb-item"><button type="button" class="np-icon-btn is-hover" aria-label="复制"><np-icon name="copy" size="18"></np-icon></button><span class="sb-cap">悬停</span></div>
+        <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="下一页"><np-icon name="chevron-right" size="16"></np-icon></button><span class="sb-cap">描边 · 分页</span></div>
+        <div class="sb-item"><button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="上一页" disabled><np-icon name="chevron-left" size="16"></np-icon></button><span class="sb-cap">禁用</span></div>
+      </div>
+      <p class="sb-cap">图标按钮没有文字，必须带 aria-label，悬停 400 ms 出提示框（同 aria-label）。</p>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">组合</h3>
+      <div class="sb-demo">
+        <div class="np-btn-group">
+          <button type="button" class="np-btn np-btn--primary">更新</button>
+          <button type="button" class="np-btn np-btn--primary" aria-label="更多发布选项" style="padding: 0 8px;"><np-icon name="chevron-down" size="16"></np-icon></button>
+        </div>
+        <div class="np-btn-group">
+          <button type="button" class="np-btn">启用</button>
+          <button type="button" class="np-btn">停用</button>
+          <button type="button" class="np-btn" aria-label="更多" style="padding: 0 8px;"><np-icon name="more" size="16"></np-icon></button>
+        </div>
+        <button type="button" class="np-btn"><np-icon name="refresh" size="18"></np-icon>检查更新</button>
+        <button type="button" class="np-btn"><np-icon name="upload" size="18"></np-icon>上传</button>
+        <button type="button" class="np-btn">新建<np-icon name="chevron-down" size="16"></np-icon></button>
+      </div>
+      <p class="sb-cap">分体按钮：左边是最常用的动作，右边打开同类选项（定时发布、提交审核）。</p>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">进行中的长操作</h3>
+      <div class="sb-demo">
+        <button type="button" class="np-btn np-btn--primary is-loading" aria-busy="true"><span class="np-spinner" aria-hidden="true"></span>正在重建站点运行时…</button>
+        <button type="button" class="np-btn" disabled>取消</button>
+      </div>
+      <p class="sb-cap">启停插件、切换带程序集的主题会重建运行时（几百毫秒到数秒）：触发的按钮转进行中并保持原宽，同一区域其余按钮禁用；结束后用 toast 或结果对话框说明（见 C8）。</p>
+    </section>
+  </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">放在哪里</h2></div>
+    <div class="sb-grid" style="--sb-min: 400px;">
+      <div class="sb-panel">
+        <span class="sb-cap">页头：主操作在右，次操作在它左边</span>
+        <div class="np-page-head" style="align-items: center;">
+          <div class="np-page-head__main"><h2 class="np-h1" style="font-size: 20px; line-height: 28px;">插件</h2></div>
+          <div class="np-page-head__actions">
+            <button type="button" class="np-btn"><np-icon name="refresh" size="18"></np-icon>检查更新</button>
+            <a class="np-btn np-btn--primary" href="#"><np-icon name="plus" size="18"></np-icon>添加插件</a>
+          </div>
+        </div>
+      </div>
+      <div class="sb-panel">
+        <span class="sb-cap">对话框底栏：取消在左、确认在右，危险确认用红色</span>
+        <div class="np-dialog__foot np-dialog__foot--end" style="border: 1px solid var(--npa-border); border-radius: 8px;">
+          <button type="button" class="np-btn">取消</button>
+          <button type="button" class="np-btn np-btn--danger">永久删除 3 条评论</button>
+        </div>
+      </div>
+      <div class="sb-panel">
+        <span class="sb-cap">卡片头与表格工具条：用小号</span>
+        <div class="np-row" style="justify-content: space-between;">
+          <strong>最近内容</strong>
+          <div class="np-row"><button type="button" class="np-btn np-btn--sm">全部文章</button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="更多"><np-icon name="more" size="16"></np-icon></button></div>
+        </div>
+      </div>
+    </div>
+    <div class="sb-dos">
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>一个区域最多一个主按钮。</strong>页头、对话框、保存条各自至多一个石墨按钮。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>危险分两步：</strong>列表里是红字入口（危险入口 / 行内红字），确认对话框里才出现红色实心按钮，并写清后果。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>按能力隐藏，按状态禁用。</strong>没有权限的操作直接不出现；暂时做不了的（不可变部署、未保存）禁用并在旁边说明原因。</span></div>
+      <div class="sb-do sb-do--no"><span class="sb-do__mark"><np-icon name="close" size="16"></np-icon></span><span>不用胶囊形、渐变、彩色按钮；不在一排里并列两个石墨按钮。</span></div>
+    </div>
+  </section>
+</div>
+</div>

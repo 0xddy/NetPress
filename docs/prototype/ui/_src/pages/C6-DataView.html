@@ -1,0 +1,235 @@
+<!--page {"id":"C6","stem":"C6-DataView","title":"数据视图","h":2800,"shell":null} -->
+<div class="np-scope sb">
+<div class="sb__wrap">
+  <header class="sb__head">
+    <div class="sb__eyebrow">NetPress 管理后台 · 常用组件 · C6</div>
+    <h1 class="sb__title">数据视图</h1>
+    <p class="sb__lead">内容、术语、用户、媒体、评论、任务、插件包共用一个列表组件：状态标签页 → 工具条（批量 · 筛选 · 搜索 · 视图）→ 已选筛选 → 表格或网格 → 分页。列、筛选与行内操作来自类型声明和插件声明；行内操作按对象级能力逐行显隐。</p>
+  </header>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">完整列表</h2><span class="sb-sec__note">选中 2 行时工具条左侧出现批量区；第一行是悬停态（行内操作出现）</span></div>
+    <div class="np-stack">
+      <nav class="np-tabs" aria-label="按状态筛选">
+        <a class="np-tabs__item is-current" href="#" aria-current="page">全部 <span class="np-tabs__count">128</span></a>
+        <a class="np-tabs__item" href="#">已发布 <span class="np-tabs__count">117</span></a>
+        <a class="np-tabs__item" href="#">草稿 <span class="np-tabs__count">3</span></a>
+        <a class="np-tabs__item" href="#">待审 <span class="np-tabs__count">2</span></a>
+        <a class="np-tabs__item" href="#">定时 <span class="np-tabs__count">1</span></a>
+        <a class="np-tabs__item" href="#">私有 <span class="np-tabs__count">5</span></a>
+        <a class="np-tabs__item" href="#">回收站 <span class="np-tabs__count">4</span></a>
+      </nav>
+      <section class="np-dataview" aria-label="文章列表">
+        <div class="np-toolbar">
+          <div class="np-bulk">
+            <span class="np-bulk__count">已选 2 项</span>
+            <label class="np-sr" for="c6-bulk">批量操作</label>
+            <select class="np-select np-select--auto" id="c6-bulk"><option>批量操作</option><option>发布</option><option>改作者…</option><option>移到回收站</option></select>
+            <button type="button" class="np-btn">应用</button>
+          </div>
+          <label class="np-sr" for="c6-cat">分类</label>
+          <select class="np-select np-select--auto" id="c6-cat"><option>全部分类</option><option>装备</option></select>
+          <label class="np-sr" for="c6-author">作者</label>
+          <select class="np-select np-select--auto" id="c6-author"><option>全部作者</option><option>周以宁</option></select>
+          <button type="button" class="np-btn"><np-icon name="filter" size="16"></np-icon>更多筛选</button>
+          <div class="np-toolbar__end">
+            <div class="np-input-wrap np-input-wrap--icon np-toolbar__search">
+              <span class="np-input-wrap__icon"><np-icon name="search" size="16"></np-icon></span>
+              <label class="np-sr" for="c6-q">搜索文章</label>
+              <input class="np-input" id="c6-q" type="search" placeholder="搜索标题、正文">
+            </div>
+            <button type="button" class="np-icon-btn np-icon-btn--outline" aria-label="列设置" style="width: 34px; height: 34px;"><np-icon name="settings" size="16"></np-icon></button>
+          </div>
+        </div>
+        <div class="np-filterbar">
+          <span class="np-muted">筛选：</span>
+          <span class="np-chip"><span class="np-chip__key">分类</span>装备<button type="button" class="np-chip__x" aria-label="移除筛选 分类：装备"><np-icon name="close" size="14"></np-icon></button></span>
+          <span class="np-chip"><span class="np-chip__key">标签</span>登山<button type="button" class="np-chip__x" aria-label="移除筛选 标签：登山"><np-icon name="close" size="14"></np-icon></button></span>
+          <button type="button" class="np-btn np-btn--link np-text-sm">清除全部</button>
+          <span class="np-spacer"></span>
+          <span class="np-muted">按 <button type="button" class="np-btn np-btn--link np-text-sm">发布时间 ↓</button> 排序</span>
+        </div>
+        <div class="np-table-wrap">
+          <table class="np-table" style="min-width: 900px;">
+            <thead>
+              <tr>
+                <th class="np-col-check"><input type="checkbox" aria-label="全选本页" style="width: 16px; height: 16px; margin: 0; accent-color: var(--npa-accent);"></th>
+                <th><button type="button" class="np-th-sort">标题<np-icon name="sort" size="14"></np-icon></button></th>
+                <th style="width: 110px;">作者</th>
+                <th style="width: 96px;">分类</th>
+                <th style="width: 130px;">标签</th>
+                <th class="np-col-num" style="width: 64px;"><span class="np-ico" aria-label="评论数" role="img"><np-icon name="comments" size="16"></np-icon></span></th>
+                <th style="width: 170px;"><button type="button" class="np-th-sort is-sorted">日期<np-icon name="chevron-down" size="14"></np-icon></button></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="is-hover">
+                <td class="np-col-check"><input type="checkbox" aria-label="选择《秋日登山装备清单》"></td>
+                <td><a class="np-cell-title" href="#">秋日登山装备清单</a>
+                  <div class="np-row-actions"><a href="#">编辑</a><a href="#">快速编辑</a><button type="button" class="is-danger">移到回收站</button><a href="#">查看</a></div></td>
+                <td><a href="#">周以宁</a></td>
+                <td><a href="#">装备</a></td>
+                <td class="np-soft">登山、清单</td>
+                <td class="np-num"><a href="#">12</a></td>
+                <td class="np-text-sm np-soft">已发布<span class="np-cell-sub">2026-10-22 21:40</span></td>
+              </tr>
+              <tr class="is-selected">
+                <td class="np-col-check"><input type="checkbox" checked aria-label="选择《徒步鞋的选择与保养》"></td>
+                <td><a class="np-cell-title" href="#">徒步鞋的选择与保养</a> <span class="np-badge np-badge--warning">待审</span></td>
+                <td><a href="#">陈晓</a></td>
+                <td><a href="#">装备</a></td>
+                <td class="np-soft">徒步</td>
+                <td class="np-num np-cell-empty">—</td>
+                <td class="np-text-sm np-soft">提交于<span class="np-cell-sub">2026-10-22 16:05</span></td>
+              </tr>
+              <tr class="is-selected">
+                <td class="np-col-check"><input type="checkbox" checked aria-label="选择《在 NetPress 里整理旅行照片》"></td>
+                <td><a class="np-cell-title" href="#">在 NetPress 里整理旅行照片</a> <span class="np-badge">草稿</span></td>
+                <td><a href="#">周以宁</a></td>
+                <td><a href="#">随笔</a></td>
+                <td class="np-cell-empty">—</td>
+                <td class="np-num np-cell-empty">—</td>
+                <td class="np-text-sm np-soft">修改于<span class="np-cell-sub">2026-10-21 23:10</span></td>
+              </tr>
+              <tr>
+                <td class="np-col-check"><input type="checkbox" aria-label="选择《川西小环线七日行程》"></td>
+                <td><a class="np-cell-title" href="#">川西小环线七日行程</a> <span class="np-badge np-badge--info"><np-icon name="clock" size="12"></np-icon>定时</span></td>
+                <td><a href="#">林舟</a></td>
+                <td><a href="#">行程</a></td>
+                <td class="np-soft">川西、自驾</td>
+                <td class="np-num np-cell-empty">—</td>
+                <td class="np-text-sm np-soft">定于<span class="np-cell-sub">2026-10-25 08:00</span></td>
+              </tr>
+              <tr>
+                <td class="np-col-check"><input type="checkbox" aria-label="选择《黄山雨后云海拍摄记录》"></td>
+                <td><a class="np-cell-title" href="#">黄山雨后云海拍摄记录</a></td>
+                <td><a href="#">林舟</a></td>
+                <td><a href="#">摄影</a></td>
+                <td class="np-soft">黄山、云海</td>
+                <td class="np-num"><a href="#">36</a></td>
+                <td class="np-text-sm np-soft">已发布<span class="np-cell-sub">2026-10-20 07:30</span></td>
+              </tr>
+              <tr>
+                <td class="np-col-check"><input type="checkbox" aria-label="选择《2026 年徒步路线汇总》"></td>
+                <td><a class="np-cell-title" href="#">2026 年徒步路线汇总</a> <span class="np-badge"><np-icon name="lock" size="12"></np-icon>私有</span></td>
+                <td><a href="#">周以宁</a></td>
+                <td><a href="#">随笔</a></td>
+                <td class="np-cell-empty">—</td>
+                <td class="np-num np-cell-empty">—</td>
+                <td class="np-text-sm np-soft">已发布<span class="np-cell-sub">2026-10-08 09:00</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="np-pager">
+          <span>共 128 项</span>
+          <div class="np-pager__nav">
+            <span class="np-pager__size"><label for="c6-size">每页</label><select class="np-select np-select--sm np-select--auto" id="c6-size"><option>20</option><option>50</option><option>100</option></select></span>
+            <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="上一页" disabled><np-icon name="chevron-left" size="16"></np-icon></button>
+            <span>第 <strong class="np-num" style="color: var(--npa-text);">1</strong> 页，共 7 页</span>
+            <button type="button" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" aria-label="下一页"><np-icon name="chevron-right" size="16"></np-icon></button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <div class="sb-grid" style="--sb-min: 460px; align-items: start;">
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">表格规格</h3>
+      <table class="sb-table">
+        <tr><th>部位</th><th>规格</th></tr>
+        <tr><td>表头</td><td>13 号 · 500 · 次要文字色；可排序的列头是按钮，当前排序列加粗并显示方向</td></tr>
+        <tr><td>行</td><td>14 号；上下内边距 10（紧凑 7）；首尾单元格左右 16；行分隔 #F0F0F2</td></tr>
+        <tr><td>悬停 · 选中</td><td>悬停 #FAFAFA，选中 #F4F4F5；选中不加描边、不变字色</td></tr>
+        <tr><td>主列</td><td>标题 600 可点进编辑；没标题写「(无标题)」；状态徽标跟在标题后；行内操作在标题下，悬停或键盘聚焦时出现，手机上常显</td></tr>
+        <tr><td>数字与日期</td><td>数字右对齐、等宽数字；日期两行：动作 + 时间（站点时区，悬停看完整时间与 UTC 偏移）</td></tr>
+        <tr><td>空单元格</td><td>写「—」，元信息色</td></tr>
+        <tr><td>横向溢出</td><td>表格放在 np-table-wrap 里横向滚动；页面本身永不横向滚动</td></tr>
+      </table>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">批量操作的进度与部分失败</h3>
+      <p class="sb-cap" style="margin-top: -8px;">后端没有批量端点，前端逐条调用：工具条下方出现进度条；结束后汇报成功与失败条数，失败的保持选中，可以直接重试。</p>
+      <div class="np-dataview">
+        <div class="np-bulkprogress">
+          <span class="np-spinner" aria-hidden="true"></span>
+          <strong>正在移到回收站…</strong>
+          <span class="np-num">已处理 3 / 10</span>
+          <div class="np-progress" style="flex: 1 1 160px;"><div class="np-progress__bar" style="width: 30%;"></div></div>
+          <button type="button" class="np-btn np-btn--sm">停止</button>
+        </div>
+        <div class="np-banner np-banner--warning np-banner--compact" style="margin: 12px 16px; border-radius: 6px;">
+          <span class="np-banner__icon"><np-icon name="warning" size="18"></np-icon></span>
+          <div class="np-banner__body"><strong class="np-banner__title">8 篇已移到回收站，2 篇没有成功</strong><span class="np-banner__text">《黄山雨后云海拍摄记录》：你没有删除他人文章的权限；《川西小环线七日行程》：版本已变化。失败的两篇仍然选中。</span></div>
+          <button type="button" class="np-btn np-btn--sm">重试 2 篇</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">空、加载与出错</h2><span class="sb-sec__note">首屏用骨架行；翻页和改筛选用顶部 2 px 进度条，表格保持原样不闪</span></div>
+    <div class="sb-grid" style="--sb-min: 460px; align-items: start;">
+      <div class="np-dataview">
+        <div class="np-empty">
+          <span class="np-empty__icon"><np-icon name="posts" size="24"></np-icon></span>
+          <h3 class="np-empty__title">还没有文章</h3>
+          <p class="np-empty__text">写下第一篇，它会出现在这里。草稿只有你和编辑看得到。</p>
+          <div class="np-empty__actions"><a class="np-btn np-btn--primary" href="#"><np-icon name="plus" size="18"></np-icon>写文章</a><button type="button" class="np-btn">导入</button></div>
+        </div>
+      </div>
+      <div class="np-dataview">
+        <div class="np-empty">
+          <span class="np-empty__icon"><np-icon name="search" size="24"></np-icon></span>
+          <h3 class="np-empty__title">没有匹配的文章</h3>
+          <p class="np-empty__text">「分类：装备」「标签：雪山」下没有找到包含「冰爪」的文章。</p>
+          <div class="np-empty__actions"><button type="button" class="np-btn">清除全部筛选</button></div>
+        </div>
+      </div>
+      <div class="np-dataview" aria-busy="true" aria-label="正在加载">
+        <div class="np-toolbar"><span class="np-skel" style="width: 120px; height: 34px; border-radius: 6px;"></span><span class="np-skel" style="width: 120px; height: 34px; border-radius: 6px;"></span><span class="np-spacer"></span><span class="np-skel" style="width: 220px; height: 34px; border-radius: 6px;"></span></div>
+        <div style="padding: 4px 16px 12px;">
+          <div style="display: grid; grid-template-columns: 20px 1fr 90px 120px; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--npa-border-subtle);"><span class="np-skel" style="height: 16px;"></span><span class="np-skel np-skel--title" style="width: 70%;"></span><span class="np-skel"></span><span class="np-skel"></span></div>
+          <div style="display: grid; grid-template-columns: 20px 1fr 90px 120px; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--npa-border-subtle);"><span class="np-skel" style="height: 16px;"></span><span class="np-skel np-skel--title" style="width: 52%;"></span><span class="np-skel"></span><span class="np-skel"></span></div>
+          <div style="display: grid; grid-template-columns: 20px 1fr 90px 120px; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--npa-border-subtle);"><span class="np-skel" style="height: 16px;"></span><span class="np-skel np-skel--title" style="width: 64%;"></span><span class="np-skel"></span><span class="np-skel"></span></div>
+          <div style="display: grid; grid-template-columns: 20px 1fr 90px 120px; gap: 16px; align-items: center; padding: 14px 0;"><span class="np-skel" style="height: 16px;"></span><span class="np-skel np-skel--title" style="width: 40%;"></span><span class="np-skel"></span><span class="np-skel"></span></div>
+        </div>
+      </div>
+      <div class="np-dataview">
+        <div class="np-topprogress" aria-hidden="true"><div class="np-topprogress__bar" style="margin-left: 30%;"></div></div>
+        <div class="np-empty np-empty--compact">
+          <span class="np-empty__icon" style="background: var(--npa-danger-bg); color: var(--npa-danger-solid);"><np-icon name="error" size="24"></np-icon></span>
+          <h3 class="np-empty__title">列表没有加载出来</h3>
+          <p class="np-empty__text">服务器返回 503：站点运行时正在重建，通常几秒钟就好。</p>
+          <div class="np-empty__actions"><button type="button" class="np-btn"><np-icon name="refresh" size="16"></np-icon>重试</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">网格视图</h2><span class="sb-sec__note">媒体库默认网格；方形缩略 · 圆角 8 · 选中石墨双线框 + 右上角勾；非图片显示类型图标</span></div>
+    <div class="np-dataview" style="padding: 16px;">
+      <div class="np-media-grid">
+        <button type="button" class="np-media-tile"><span class="np-media-tile__thumb" style="background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%);"></span><span class="np-media-tile__name">qinling-autumn.jpg</span><span class="np-media-tile__meta">2400 × 1600 · 1.8 MB</span></button>
+        <button type="button" class="np-media-tile is-selected" aria-pressed="true"><span class="np-media-tile__thumb" style="background: linear-gradient(175deg, #E3E0D8 0%, #CFC8B8 50%, #8E8A7E 51%, #6F6B60 100%);"></span><span class="np-media-tile__check"><np-icon name="check" size="14"></np-icon></span><span class="np-media-tile__name">huangshan-clouds.jpg</span><span class="np-media-tile__meta">3000 × 2000 · 2.4 MB</span></button>
+        <button type="button" class="np-media-tile"><span class="np-media-tile__thumb" style="background: linear-gradient(165deg, #B8C4BA 0%, #93A596 60%, #5F6E60 61%, #4D594E 100%);"></span><span class="np-media-tile__name">wugong-camp.jpg</span><span class="np-media-tile__meta">2048 × 1365 · 1.1 MB</span></button>
+        <button type="button" class="np-media-tile"><span class="np-media-tile__thumb"><np-icon name="pages" size="24"></np-icon><span class="np-media-tile__type np-badge np-badge--outline">PDF</span></span><span class="np-media-tile__name">gear-checklist.pdf</span><span class="np-media-tile__meta">文档 · 320 KB</span></button>
+        <button type="button" class="np-media-tile"><span class="np-media-tile__thumb" style="background: linear-gradient(180deg, #D5DBE1 0%, #AEB8C2 100%);"></span><span class="np-media-tile__name">route-map.png</span><span class="np-media-tile__meta">1600 × 1200 · 640 KB</span></button>
+        <button type="button" class="np-media-tile"><span class="np-media-tile__thumb"><np-icon name="monitor" size="24"></np-icon><span class="np-media-tile__type np-badge np-badge--outline">MP4</span></span><span class="np-media-tile__name">sunrise-timelapse.mp4</span><span class="np-media-tile__meta">视频 · 48 MB</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-dos">
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>计数可有可无。</strong>状态计数后端暂时没有；没有时标签页只写名字，不显示占位数字，不让列表等计数。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>筛选写进地址。</strong>状态、筛选、排序、页码都在查询串里，刷新、后退、分享链接都能还原；列设置与保存的视图先存浏览器。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>没有的操作不出现。</strong>别人的文章你没有 edit_others，那一行就没有「编辑」；全选只选本页。</span></div>
+      <div class="sb-do sb-do--no"><span class="sb-do__mark"><np-icon name="close" size="16"></np-icon></span><span>不用斑马纹、不用竖线分隔列；不把行内操作做成一排图标；不在表格里放主按钮。</span></div>
+    </div>
+  </section>
+</div>
+</div>

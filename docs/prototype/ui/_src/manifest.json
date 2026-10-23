@@ -1,0 +1,94 @@
+[
+ {
+  "id": "C1",
+  "stem": "C1-Buttons",
+  "title": "按钮",
+  "h": 1900,
+  "shell": null
+ },
+ {
+  "id": "C2",
+  "stem": "C2-Inputs",
+  "title": "表单控件",
+  "h": 2600,
+  "shell": null
+ },
+ {
+  "id": "C3",
+  "stem": "C3-Forms",
+  "title": "表单布局与校验",
+  "h": 2300,
+  "shell": null
+ },
+ {
+  "id": "C4",
+  "stem": "C4-Display",
+  "title": "标签、徽标与容器",
+  "h": 2600,
+  "shell": null
+ },
+ {
+  "id": "C5",
+  "stem": "C5-Navigation",
+  "title": "导航与页头",
+  "h": 2200,
+  "shell": null
+ },
+ {
+  "id": "C6",
+  "stem": "C6-DataView",
+  "title": "数据视图",
+  "h": 2800,
+  "shell": null
+ },
+ {
+  "id": "C7",
+  "stem": "C7-Feedback",
+  "title": "提示与状态",
+  "h": 3000,
+  "shell": null
+ },
+ {
+  "id": "C8",
+  "stem": "C8-Overlays",
+  "title": "浮层与对话框",
+  "h": 3600,
+  "shell": null
+ },
+ {
+  "id": "C9",
+  "stem": "C9-Shell",
+  "title": "外壳：顶栏、侧栏、页头",
+  "h": 2400,
+  "shell": null
+ },
+ {
+  "id": "F0",
+  "stem": "F0-Overview",
+  "title": "概览",
+  "h": 1800,
+  "shell": null,
+  "index": true
+ },
+ {
+  "id": "F1",
+  "stem": "F1-Color",
+  "title": "色彩",
+  "h": 2800,
+  "shell": null
+ },
+ {
+  "id": "F2",
+  "stem": "F2-Type",
+  "title": "文字",
+  "h": 2200,
+  "shell": null
+ },
+ {
+  "id": "F3",
+  "stem": "F3-Size",
+  "title": "尺寸、间距与布局",
+  "h": 2600,
+  "shell": null
+ }
+]

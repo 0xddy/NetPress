@@ -1,0 +1,204 @@
+<!--page {"id":"C7","stem":"C7-Feedback","title":"提示与状态","h":3000,"shell":null} -->
+<div class="np-scope sb">
+<div class="sb__wrap">
+  <header class="sb__head">
+    <div class="sb__eyebrow">NetPress 管理后台 · 常用组件 · C7</div>
+    <h1 class="sb__title">提示与状态</h1>
+    <p class="sb__lead">按「谁需要知道、要不要处理、能不能关」分四层：站点级横幅（主区最上方，持久或可关）、页面横幅与行内提示（就地说明）、toast（操作结果，轻量）、连接与整页状态（断线、无权限、启动中）。成功不打断，错误不消失，危险不只靠红色。</p>
+  </header>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">站点级横幅</h2><span class="sb-sec__note">来源：诊断（只有 site:diagnostics 才拉）与待审计数；持久的不能关，可关的关闭记录存在本地</span></div>
+    <div class="sb-panel">
+      <div class="np-row" style="gap: 8px;"><span class="np-badge np-badge--solid">持久</span><span class="sb-cap">影响整站、需要管理员处理，处理完自动消失</span></div>
+      <div class="np-banner np-banner--danger" role="alert">
+        <span class="np-banner__icon"><np-icon name="error" size="20"></np-icon></span>
+        <div class="np-banner__body">
+          <strong class="np-banner__title">站点运行在安全模式</strong>
+          <span class="np-banner__text">上次构建在 Load 步骤失败：插件 acme.newsletter 1.4.0 缺少依赖 netpress.forms ≥ 1.3。所有已安装插件暂时停用，内置模块正常。</span>
+        </div>
+        <div class="np-banner__actions"><a class="np-btn np-btn--sm" href="@P25">去诊断</a></div>
+      </div>
+      <div class="np-banner np-banner--warning" role="alert">
+        <span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span>
+        <div class="np-banner__body">
+          <strong class="np-banner__title">插件「相关文章」已被自动暂停</strong>
+          <span class="np-banner__text">10 分钟内出错 5 次，最近一次是渲染文章时超时（今天 09:12）。站点其余部分正常运行。</span>
+        </div>
+        <div class="np-banner__actions"><a class="np-btn np-btn--sm" href="#">查看原因</a><button type="button" class="np-btn np-btn--sm np-btn--primary"><np-icon name="power" size="16"></np-icon>恢复插件</button></div>
+      </div>
+      <div class="np-banner np-banner--info">
+        <span class="np-banner__icon"><np-icon name="lock" size="20"></np-icon></span>
+        <div class="np-banner__body">
+          <strong class="np-banner__title">不可变部署模式</strong>
+          <span class="np-banner__text">插件包由部署流程管理，这里只能启用、停用和回滚到已预置的版本；安装、卸载和更新已关闭。</span>
+        </div>
+      </div>
+      <div class="np-row" style="gap: 8px; margin-top: 8px;"><span class="np-badge np-badge--outline">可关闭</span><span class="sb-cap">提示性的，关掉后同一事件不再出现</span></div>
+      <div class="np-banner">
+        <span class="np-banner__icon"><np-icon name="package" size="20"></np-icon></span>
+        <div class="np-banner__body"><span>2 个插件有可用更新：活动日历 2.1.0、表单 1.3.2。<a href="@P19">查看更新</a></span></div>
+        <button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button>
+      </div>
+      <div class="np-banner">
+        <span class="np-banner__icon"><np-icon name="refresh" size="20"></np-icon></span>
+        <div class="np-banner__body"><span>有 1 个旧的插件上下文没有回收，占用约 18 MB。重启站点进程即可释放。</span></div>
+        <button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button>
+      </div>
+      <div class="np-banner">
+        <span class="np-banner__icon"><np-icon name="warning" size="20"></np-icon></span>
+        <div class="np-banner__body"><span>插件目录里有 1 个包无法读取：plugins/acme.gallery（清单缺少 id）。<a href="@P19">查看详情</a></span></div>
+        <button type="button" class="np-icon-btn np-icon-btn--sm np-banner__close" aria-label="关闭这条提示"><np-icon name="close" size="16"></np-icon></button>
+      </div>
+    </div>
+  </section>
+
+  <div class="sb-grid" style="--sb-min: 460px; align-items: start;">
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">页面横幅</h3>
+      <p class="sb-panel__note">在页头下方，只说这一页的事</p>
+      <div class="np-banner np-banner--warning">
+        <span class="np-banner__icon"><np-icon name="trash" size="20"></np-icon></span>
+        <div class="np-banner__body"><strong class="np-banner__title">这篇文章在回收站中</strong><span class="np-banner__text">恢复后才能编辑。回收站里的内容 30 天后自动清除。</span></div>
+        <div class="np-banner__actions"><button type="button" class="np-btn np-btn--sm">恢复为草稿</button></div>
+      </div>
+      <div class="np-banner np-banner--success">
+        <span class="np-banner__icon"><np-icon name="success" size="20"></np-icon></span>
+        <div class="np-banner__body"><strong class="np-banner__title">已安装 netpress.forms 1.3.2</strong><span class="np-banner__text">签名已验证（NetPress 官方），审计没有发现问题。</span></div>
+        <div class="np-banner__actions"><button type="button" class="np-btn np-btn--sm np-btn--primary">启用</button></div>
+      </div>
+      <div class="np-banner np-banner--info np-banner--compact">
+        <span class="np-banner__icon"><np-icon name="info" size="18"></np-icon></span>
+        <div class="np-banner__body"><span>Liquid 模板在沙箱里运行，这里不能写程序代码。</span></div>
+      </div>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">行内提示</h3>
+      <p class="sb-panel__note">紧贴相关控件，13 号字，不带关闭</p>
+      <div class="np-inline-alert"><span class="np-ico"><np-icon name="info" size="16"></np-icon></span><span>改了永久链接后，旧地址会自动跳到新地址。</span></div>
+      <div class="np-inline-alert np-inline-alert--info"><span class="np-ico"><np-icon name="clock" size="16"></np-icon></span><span>将于 10-25 08:00 自动发布（UTC+08:00）。</span></div>
+      <div class="np-inline-alert np-inline-alert--success"><span class="np-ico"><np-icon name="shield-check" size="16"></np-icon></span><span>签名有效：NetPress 官方 · 指纹 3F:9A:…:C2</span></div>
+      <div class="np-inline-alert np-inline-alert--warning"><span class="np-ico"><np-icon name="warning" size="16"></np-icon></span><span>这个位置已经挂着「页脚链接」，勾选后会替换它。</span></div>
+      <div class="np-inline-alert np-inline-alert--danger"><span class="np-ico"><np-icon name="error" size="16"></np-icon></span><span>第 14 行：未闭合的 {% if %} 标签。</span></div>
+    </section>
+  </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">toast</h2><span class="sb-sec__note">右下角，距边 24，最多叠 3 条（新的在下）；成功与信息 3 秒消失，悬停暂停；错误常驻、必须手动关；可带一个动作</span></div>
+    <div class="sb-stage">
+      <div class="sb-stage__pad" style="justify-content: flex-end; min-height: 300px; align-items: flex-end;">
+        <div class="np-toast-stack" role="status" aria-live="polite">
+          <div class="np-toast np-toast--success">
+            <span class="np-toast__icon"><np-icon name="success" size="18"></np-icon></span>
+            <div class="np-toast__body"><span>已保存草稿</span></div>
+            <a class="np-toast__action" href="#">预览</a>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button>
+          </div>
+          <div class="np-toast np-toast--success">
+            <span class="np-toast__icon"><np-icon name="success" size="18"></np-icon></span>
+            <div class="np-toast__body"><span>插件「表单」已启用</span><span class="np-toast__text">已生效 · 描述版本 43 · 用时 612 ms</span></div>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button>
+          </div>
+          <div class="np-toast np-toast--error" role="alert">
+            <span class="np-toast__icon"><np-icon name="error" size="18"></np-icon></span>
+            <div class="np-toast__body"><span>没有发布：你没有发布文章的权限</span><span class="np-toast__text">已改为「提交审核」，编辑会收到通知。</span></div>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="关闭"><np-icon name="close" size="16"></np-icon></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sb-demo">
+      <div class="np-toast"><span class="np-toast__icon"><np-icon name="copy" size="18"></np-icon></span><div class="np-toast__body"><span>已复制到剪贴板</span></div></div>
+      <div class="np-toast np-toast--success"><span class="np-toast__icon"><np-icon name="trash" size="18"></np-icon></span><div class="np-toast__body"><span>已移到回收站</span></div><a class="np-toast__action" href="#">撤销</a></div>
+    </div>
+  </section>
+
+  <div class="sb-grid" style="--sb-min: 460px; align-items: start;">
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">连接状态条</h3>
+      <p class="sb-panel__note">交互式组件靠服务器长连接；断开时顶栏下方出现，恢复后自动收起</p>
+      <div class="sb-frame">
+        <div class="np-conn" role="status"><span class="np-spinner" aria-hidden="true"></span>连接已断开，正在重连…（第 2 次）<button type="button" class="np-btn np-btn--link np-text-sm" style="color: var(--npa-amber-800) !important;">立即重试</button></div>
+      </div>
+      <div class="sb-frame">
+        <div class="np-conn np-conn--offline" role="status"><span class="np-ico"><np-icon name="ban" size="16"></np-icon></span>网络已断开。改动保留在本页，恢复后再保存。</div>
+      </div>
+      <div class="sb-frame">
+        <div class="np-conn" role="status" style="background: var(--npa-info-bg); color: var(--npa-blue-900); border-bottom-color: var(--npa-info-line);"><span class="np-ico"><np-icon name="refresh" size="16"></np-icon></span>站点运行时已更新，菜单可能有变化。<button type="button" class="np-btn np-btn--link np-text-sm">刷新菜单</button></div>
+      </div>
+    </section>
+
+    <section class="sb-panel">
+      <h3 class="sb-panel__title">进度</h3>
+      <div class="sb-item" style="align-items: stretch;">
+        <span class="sb-cap">顶部细进度条 · 翻页、筛选、增强导航</span>
+        <div class="sb-frame" style="position: relative; height: 40px; background: var(--npa-surface);"><div class="np-topprogress"><div class="np-topprogress__bar" style="margin-left: 22%;"></div></div></div>
+      </div>
+      <div class="sb-item" style="align-items: stretch;">
+        <span class="sb-cap">有确定进度 · 上传、批量</span>
+        <div class="np-row" style="flex-wrap: nowrap;"><div class="np-progress" style="flex: 1 1 auto;"><div class="np-progress__bar" style="width: 64%;"></div></div><span class="np-text-sm np-num np-soft">64%</span></div>
+        <div class="np-row" style="flex-wrap: nowrap;"><div class="np-progress np-progress--danger" style="flex: 1 1 auto;"><div class="np-progress__bar" style="width: 38%;"></div></div><span class="np-text-sm np-danger-text">失败</span></div>
+      </div>
+      <div class="sb-item">
+        <span class="sb-cap">转圈 · 16（按钮、行内）/ 24（区块加载）</span>
+        <div class="np-row" style="gap: 20px;"><span class="np-spinner" aria-hidden="true"></span><span class="np-spinner np-spinner--lg" aria-hidden="true"></span><span class="np-row np-soft np-text-sm" style="gap: 8px;"><span class="np-spinner" aria-hidden="true"></span>正在检查更新…</span></div>
+      </div>
+      <div class="sb-item" style="align-items: stretch;">
+        <span class="sb-cap">长操作步骤</span>
+        <ol class="np-checklist">
+          <li class="is-done"><span class="np-checklist__mark"><np-icon name="check" size="16"></np-icon></span>解析依赖<span class="np-checklist__time">38 ms</span></li>
+          <li class="is-done"><span class="np-checklist__mark"><np-icon name="check" size="16"></np-icon></span>加载程序集<span class="np-checklist__time">164 ms</span></li>
+          <li class="is-current"><span class="np-checklist__mark"><span class="np-spinner" aria-hidden="true"></span></span>注册服务</li>
+          <li class="is-pending"><span class="np-checklist__mark"></span>应用主题与迁移</li>
+        </ol>
+      </div>
+    </section>
+  </div>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">浮条</h2><span class="sb-sec__note">深色，悬浮在页面底部居中；用于主题预览中、手机上的批量选择</span></div>
+    <div class="sb-demo" style="justify-content: center; padding: 16px 0;">
+      <div class="np-floatbar" role="status">
+        <span class="np-ico"><np-icon name="eye" size="16"></np-icon></span>
+        <span><strong>正在预览 Aurora Mono</strong> <span class="np-floatbar__meta">· 只有你看得到 · 剩余 58 分钟</span></span>
+        <button type="button" class="np-btn">结束预览</button>
+        <button type="button" class="np-btn np-btn--primary">启用此主题</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">空状态与整页状态</h2><span class="sb-sec__note">图标放在 48 的浅灰圆角方块里，不用插画；一句标题 + 一句说明 + 一个出路</span></div>
+    <div class="sb-grid" style="--sb-min: 220px;">
+      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon" style="background: var(--npa-success-bg); color: var(--npa-success-solid);"><np-icon name="success" size="24"></np-icon></span><h3 class="np-empty__title">没有待审评论</h3><p class="np-empty__text">新评论进来会出现在这里。</p></div></div>
+      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon"><np-icon name="shield" size="24"></np-icon></span><h3 class="np-empty__title">没有权限</h3><p class="np-empty__text">打开这一页需要「管理插件」能力（site:plugins）。请联系站点管理员。</p><div class="np-empty__actions"><a class="np-btn" href="@P02">回到仪表盘</a></div></div></div>
+      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon"><np-icon name="search" size="24"></np-icon></span><h3 class="np-empty__title">找不到这一页</h3><p class="np-empty__text">文章可能已经被删除，或者地址写错了。</p><div class="np-empty__actions"><a class="np-btn" href="@P04">回到文章列表</a></div></div></div>
+      <div class="np-card"><div class="np-empty np-empty--compact"><span class="np-empty__icon"><span class="np-spinner np-spinner--lg" aria-hidden="true"></span></span><h3 class="np-empty__title">站点正在启动</h3><p class="np-empty__text">运行时还没准备好（503），页面会每 3 秒自动重试。</p><div class="np-empty__actions"><button type="button" class="np-btn" disabled>第 2 次重试中…</button></div></div></div>
+    </div>
+  </section>
+
+  <section class="sb-sec">
+    <div class="sb-sec__head"><h2 class="sb-sec__title">选哪一种</h2></div>
+    <div class="sb-panel">
+      <table class="sb-table">
+        <tr><th>情形</th><th>后端</th><th>界面</th></tr>
+        <tr><td>操作成功</td><td>200 / 201 / 204</td><td>toast 3 秒；重建运行时的操作写「已生效」与描述版本</td></tr>
+        <tr><td>字段校验、业务否决</td><td>422</td><td>字段下方 + 顶部错误汇总（C3）</td></tr>
+        <tr><td>版本冲突</td><td>412</td><td>冲突对话框（C8），不静默覆盖</td></tr>
+        <tr><td>依赖 / 状态冲突</td><td>409</td><td>确认对话框列出受影响项，可选「一并处理」（C8）</td></tr>
+        <tr><td>不可变部署</td><td>403 · 不可变部署模式</td><td>相关按钮禁用 + 信息横幅说明</td></tr>
+        <tr><td>没有权限</td><td>403</td><td>操作：错误 toast；整页：无权限页</td></tr>
+        <tr><td>未登录</td><td>401</td><td>跳登录页并带 returnUrl</td></tr>
+        <tr><td>运行时未就绪</td><td>503</td><td>启动中页面，自动重试</td></tr>
+        <tr><td>网络断开</td><td>—</td><td>连接状态条，改动保留</td></tr>
+      </table>
+    </div>
+    <div class="sb-dos">
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>错误写原因与出路。</strong>「没有发布：你没有发布文章的权限。已改为提交审核」，而不是「操作失败」。</span></div>
+      <div class="sb-do sb-do--yes"><span class="sb-do__mark"><np-icon name="check" size="16"></np-icon></span><span><strong>读屏能听到。</strong>toast 区域 aria-live="polite"，错误与站点级危险横幅 role="alert"。</span></div>
+      <div class="sb-do sb-do--no"><span class="sb-do__mark"><np-icon name="close" size="16"></np-icon></span><span>不叠多层横幅说同一件事；不把错误放进会自动消失的 toast；不用弹窗报告成功。</span></div>
+    </div>
+  </section>
+</div>
+</div>
