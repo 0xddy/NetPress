@@ -20,44 +20,44 @@
       <div class="sb-stage__pad">
         <div class="sb-item">
           <span class="sb-cap">顶栏「新建」（按能力列出）</span>
-          <div class="np-menu" role="menu" aria-label="新建" style="width: 220px;">
-            <a class="np-menu__item is-active" role="menuitem" href="@P05"><np-icon name="posts" size="18"></np-icon>文章</a>
-            <a class="np-menu__item" role="menuitem" href="@P05"><np-icon name="pages" size="18"></np-icon>页面</a>
-            <a class="np-menu__item" role="menuitem" href="#"><np-icon name="calendar" size="18"></np-icon>活动<span class="np-menu__hint">活动日历</span></a>
-            <div class="np-menu__sep" role="separator"></div>
-            <a class="np-menu__item" role="menuitem" href="@P10"><np-icon name="upload" size="18"></np-icon>上传媒体</a>
-            <a class="np-menu__item" role="menuitem" href="@P13"><np-icon name="user-plus" size="18"></np-icon>用户</a>
+          <div class="np-dropdown" role="menu" aria-label="新建" style="width: 220px;">
+            <a class="np-dropdown__item is-active" role="menuitem" href="@P05"><np-icon name="posts" size="18"></np-icon>文章</a>
+            <a class="np-dropdown__item" role="menuitem" href="@P05"><np-icon name="pages" size="18"></np-icon>页面</a>
+            <a class="np-dropdown__item" role="menuitem" href="#"><np-icon name="calendar" size="18"></np-icon>活动<span class="np-dropdown__hint">活动日历</span></a>
+            <div class="np-dropdown__sep" role="separator"></div>
+            <a class="np-dropdown__item" role="menuitem" href="@P10"><np-icon name="upload" size="18"></np-icon>上传媒体</a>
+            <a class="np-dropdown__item" role="menuitem" href="@P13"><np-icon name="user-plus" size="18"></np-icon>用户</a>
           </div>
         </div>
         <div class="sb-item">
           <span class="sb-cap">行的「更多」</span>
-          <div class="np-menu" role="menu" aria-label="更多操作" style="width: 220px;">
-            <button type="button" class="np-menu__item" role="menuitem"><np-icon name="eye" size="18"></np-icon>查看</button>
-            <button type="button" class="np-menu__item" role="menuitem"><np-icon name="copy" size="18"></np-icon>复制为新草稿</button>
-            <button type="button" class="np-menu__item" role="menuitem"><np-icon name="history" size="18"></np-icon>修订记录</button>
-            <button type="button" class="np-menu__item" role="menuitem" aria-disabled="true"><np-icon name="send" size="18"></np-icon>发布<span class="np-menu__hint">需要发布权限</span></button>
-            <div class="np-menu__sep" role="separator"></div>
-            <button type="button" class="np-menu__item np-menu__item--danger" role="menuitem"><np-icon name="trash" size="18"></np-icon>移到回收站</button>
+          <div class="np-dropdown" role="menu" aria-label="更多操作" style="width: 220px;">
+            <button type="button" class="np-dropdown__item" role="menuitem"><np-icon name="eye" size="18"></np-icon>查看</button>
+            <button type="button" class="np-dropdown__item" role="menuitem"><np-icon name="copy" size="18"></np-icon>复制为新草稿</button>
+            <button type="button" class="np-dropdown__item" role="menuitem"><np-icon name="history" size="18"></np-icon>修订记录</button>
+            <button type="button" class="np-dropdown__item" role="menuitem" aria-disabled="true"><np-icon name="send" size="18"></np-icon>发布<span class="np-dropdown__hint">需要发布权限</span></button>
+            <div class="np-dropdown__sep" role="separator"></div>
+            <button type="button" class="np-dropdown__item np-dropdown__item--danger" role="menuitem"><np-icon name="trash" size="18"></np-icon>移到回收站</button>
           </div>
         </div>
         <div class="sb-item">
           <span class="sb-cap">用户菜单</span>
-          <div class="np-menu" role="menu" aria-label="账户" style="width: 240px;">
-            <div class="np-menu__head"><span class="np-who"><span class="np-avatar" aria-hidden="true">周</span><span class="np-who__text"><span class="np-who__name">周以宁</span><span class="np-who__sub">zhou · 管理员</span></span></span></div>
-            <a class="np-menu__item" role="menuitem" href="@P15"><np-icon name="account" size="18"></np-icon>我的账户</a>
-            <a class="np-menu__item" role="menuitem" href="#"><np-icon name="external" size="18"></np-icon>查看站点</a>
-            <div class="np-menu__sep" role="separator"></div>
-            <button type="button" class="np-menu__item" role="menuitem"><np-icon name="logout" size="18"></np-icon>退出登录</button>
+          <div class="np-dropdown" role="menu" aria-label="账户" style="width: 240px;">
+            <div class="np-dropdown__head"><span class="np-who"><span class="np-avatar" aria-hidden="true">周</span><span class="np-who__text"><span class="np-who__name">周以宁</span><span class="np-who__sub">zhou · 管理员</span></span></span></div>
+            <a class="np-dropdown__item" role="menuitem" href="@P15"><np-icon name="account" size="18"></np-icon>我的账户</a>
+            <a class="np-dropdown__item" role="menuitem" href="#"><np-icon name="external" size="18"></np-icon>查看站点</a>
+            <div class="np-dropdown__sep" role="separator"></div>
+            <button type="button" class="np-dropdown__item" role="menuitem"><np-icon name="logout" size="18"></np-icon>退出登录</button>
           </div>
         </div>
         <div class="sb-item">
           <span class="sb-cap">选择型（排序）</span>
-          <div class="np-menu" role="menu" aria-label="排序" style="width: 200px;">
-            <div class="np-menu__label">排序</div>
-            <button type="button" class="np-menu__item is-checked" role="menuitemradio" aria-checked="true"><np-icon name="check" size="16"></np-icon>发布时间（新→旧）</button>
-            <button type="button" class="np-menu__item" role="menuitemradio" aria-checked="false"><span style="width: 16px;"></span>发布时间（旧→新）</button>
-            <button type="button" class="np-menu__item" role="menuitemradio" aria-checked="false"><span style="width: 16px;"></span>最近更新</button>
-            <button type="button" class="np-menu__item" role="menuitemradio" aria-checked="false"><span style="width: 16px;"></span>标题</button>
+          <div class="np-dropdown" role="menu" aria-label="排序" style="width: 200px;">
+            <div class="np-dropdown__label">排序</div>
+            <button type="button" class="np-dropdown__item is-checked" role="menuitemradio" aria-checked="true"><np-icon name="check" size="16"></np-icon>发布时间（新→旧）</button>
+            <button type="button" class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span style="width: 16px;"></span>发布时间（旧→新）</button>
+            <button type="button" class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span style="width: 16px;"></span>最近更新</button>
+            <button type="button" class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span style="width: 16px;"></span>标题</button>
           </div>
         </div>
       </div>
