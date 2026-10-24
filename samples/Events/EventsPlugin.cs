@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NetPress.Admin;
 using NetPress.Assets;
+using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Samples.Events.Contracts;
@@ -45,6 +46,9 @@ public sealed partial class EventsPlugin : Plugin
 
     /// <summary>JS 应用页「日历」的地址。</summary>
     public const string CalendarUrl = "/admin/events/calendar";
+
+    /// <summary>活动卡片区块名。</summary>
+    public const string EventCard = "netpress.samples.events/event-card";
 
     /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services, PluginContext context)
@@ -149,7 +153,21 @@ public sealed partial class EventsPlugin : Plugin
                 .Integer("reminderDays", "提前几天提醒", min: 0, max: 30)
                 .Text("organizer", "默认主办方", maxLength: 100)));
 
-        // 9. JS 应用页：后台只出外壳、标题与一个挂载点，日历本体是插件 wwwroot 下的 ES 模块
+        // 9. 区块：「配置 + 展示」型区块的完整写法——属性 schema 自动生成编辑控件，渲染是一个 C# 渲染器，
+        //    输出按 attrs 缓存、随被引用的活动失效；不写任何 JS
+        shell.Blocks.Add(EventCard, b => b
+            .Title("活动卡片")
+            .Description("挑一条活动，显示标题、时间与地点。")
+            .Category(BlockCategories.Widgets)
+            .Icon("calendar")
+            .Attribute(BlockAttributeDefinition.Ref("event", "content:" + EventType, "活动"))
+            .Attribute(BlockAttributeDefinition.Boolean("showMap", "显示地图"))
+            .Content(BlockContent.None)
+            .Supports(new BlockSupports { Align = ["wide", "full"], Anchor = true })
+            .Cache(new BlockCache { Vary = ["attrs"], Tags = ["content:{attrs.event}"] })
+            .RenderWith<EventCardBlock>());
+
+        // 10. JS 应用页：后台只出外壳、标题与一个挂载点，日历本体是插件 wwwroot 下的 ES 模块
         //（共享依赖 react 由后台的 import map 提供，所以模块里不打包副本，也不需要构建步骤）
         shell.Admin.Pages.Module(CalendarUrl, "日历", "admin/calendar.js", style: "admin/calendar.css", capability: Capabilities.Content(EventType, Capabilities.Edit));
         shell.Admin.Menu.AddChild(AdminMenuIds.ContentType(EventType), "event:calendar", "日历", CalendarUrl, order: 40, capability: Capabilities.Content(EventType, Capabilities.Edit));

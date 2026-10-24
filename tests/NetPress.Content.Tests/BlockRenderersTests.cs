@@ -1,0 +1,355 @@
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
+using NetPress.Media;
+
+namespace NetPress.Contents.Tests;
+
+/// <summary>
+/// 38 第 3 周：核心 18 个区块的渲染器（本周补齐的图集、视频、嵌入、表格、按钮组、按钮，以及老渲染器接上的
+/// supports 包装与文本对齐）。HTML 逐字节核对——区块输出是主题样式的契约。
+/// </summary>
+public sealed class CoreBlockRendererHtmlTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 图集按媒体库出图查不到的跳过并带媒体缓存标签()
+    {
+        var result = await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [1, 7, 2], "columns": 2, "caption": "图<em>集</em>" } }""");
+
+        Assert.Equal(
+            "<figure class=\"np-gallery\" data-columns=\"2\">"
+            + "<figure class=\"np-gallery__item\"><img src=\"/media/a.webp\" alt=\"甲图\" loading=\"lazy\" decoding=\"async\"></figure>"
+            + "<figure class=\"np-gallery__item\"><img src=\"/media/b.webp\" alt=\"\" loading=\"lazy\" decoding=\"async\"></figure>"
+            + "<figcaption>图<em>集</em></figcaption></figure>\n",
+            result.Html.Value);
+        Assert.Equal(["media:1", "media:2", "media:7"], result.CacheTags);
+    }
+
+    [Fact]
+    public async Task 一张都没有的图集不输出()
+    {
+        Assert.True((await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [], "columns": 3 } }""")).Html.IsEmpty);
+        Assert.True((await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [7] } }""")).Html.IsEmpty);
+    }
+
+    [Fact]
+    public async Task 视频的布尔属性只在为真时出现媒体优先于地址()
+    {
+        Assert.Equal(
+            "<figure class=\"np-video\"><video src=\"/media/a.webp\" poster=\"/p.jpg\" autoplay muted playsinline></video></figure>\n",
+            (await RenderAsync("""{ "type": "core/video", "attrs": { "media": 1, "src": "/x.mp4", "poster": "/p.jpg", "autoplay": true, "muted": true, "controls": false } }""")).Html.Value);
+
+        // 没有媒体时用 src；controls 的缺省值是真
+        Assert.Equal(
+            "<figure class=\"np-video\"><video src=\"/x.mp4\" controls playsinline></video></figure>\n",
+            (await RenderAsync("""{ "type": "core/video", "attrs": { "src": "/x.mp4" } }""")).Html.Value);
+
+        // 一个地址都没有：不输出
+        Assert.True((await RenderAsync("""{ "type": "core/video", "attrs": { "media": 7 } }""")).Html.IsEmpty);
+    }
+
+    [Fact]
+    public async Task 嵌入按白名单重新生成不认识的地址渲染成链接()
+    {
+        Assert.Equal(
+            "<figure class=\"np-embed np-embed--bilibili\"><iframe src=\"https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&amp;autoplay=0\""
+            + " loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"哔哩哔哩视频\"></iframe></figure>\n",
+            (await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://www.bilibili.com/video/BV1xx411c7mD" } }""")).Html.Value);
+
+        // 存储里的 provider 不作数：白名单之外一律变成链接
+        Assert.Equal(
+            "<p><a href=\"https://example.com/x?a=1&amp;b=2\" rel=\"noopener noreferrer\" target=\"_blank\">https://example.com/x?a=1&amp;b=2</a></p>\n",
+            (await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://example.com/x?a=1&b=2", "provider": "youtube" } }""")).Html.Value);
+
+        Assert.True((await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "" } }""")).Html.IsEmpty);
+    }
+
+    [Fact]
+    public async Task 表格的表头说明与单元格()
+    {
+        Assert.Equal(
+            "<table class=\"np-table\"><caption>季度</caption>\n"
+            + "<thead>\n<tr><th>甲</th><th>乙</th></tr>\n</thead>\n"
+            + "<tbody>\n<tr><td>1</td><td><strong>2</strong></td></tr>\n<tr></tr>\n</tbody>\n</table>\n",
+            (await RenderAsync("""
+                {
+                  "type": "core/table",
+                  "attrs": {
+                    "rows": [ { "cells": ["甲", "乙"] }, { "cells": ["1", "<strong>2</strong>"] }, { } ],
+                    "hasHeader": true,
+                    "caption": "季度"
+                  }
+                }
+                """)).Html.Value);
+
+        // 没有表头时第一行也进 tbody；一行都没有时不输出
+        Assert.Equal(
+            "<table class=\"np-table\">\n<tbody>\n<tr><td>甲</td></tr>\n</tbody>\n</table>\n",
+            (await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [ { "cells": ["甲"] } ] } }""")).Html.Value);
+        Assert.True((await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [] } }""")).Html.IsEmpty);
+    }
+
+    [Fact]
+    public async Task 按钮组与按钮()
+    {
+        Assert.Equal(
+            "<div class=\"np-buttons\">\n"
+            + "<a class=\"np-button\" href=\"/go\" target=\"_blank\" rel=\"noopener noreferrer\">按<b>我</b></a>\n"
+            + "<a class=\"np-button\" href=\"\">空</a>\n"
+            + "</div>\n",
+            (await RenderAsync("""
+                {
+                  "type": "core/buttons",
+                  "children": [
+                    { "type": "core/button", "attrs": { "text": "按<b>我</b>", "url": "/go", "target": "_blank" } },
+                    { "type": "core/button", "attrs": { "text": "空" } }
+                  ]
+                }
+                """)).Html.Value);
+    }
+
+    [Fact]
+    public async Task 段落与标题的文本对齐与首字下沉()
+    {
+        Assert.Equal("<p class=\"has-text-align-center has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "center", "dropCap": true } }""")).Html.Value);
+        Assert.Equal("<p class=\"has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "dropCap": true } }""")).Html.Value);
+
+        // 左对齐不加 class，输出和阶段 2 一样
+        Assert.Equal("<p>甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "left" } }""")).Html.Value);
+        Assert.Equal("<h3 class=\"has-text-align-right\">甲</h3>\n", (await RenderAsync("""{ "type": "core/heading", "attrs": { "text": "甲", "level": 3, "align": "right" } }""")).Html.Value);
+
+        // 自己的 class 与 supports 包装（标题支持锚点）合并
+        Assert.Equal("<h2 class=\"has-text-align-center\" id=\"x\">甲</h2>\n", (await RenderAsync("""{ "type": "core/heading", "attrs": { "text": "甲", "align": "center", "anchor": "x" } }""")).Html.Value);
+    }
+
+    [Fact]
+    public async Task 老渲染器的根元素都带上supports包装()
+    {
+        // 分组的 tagName 生效，宽屏对齐与背景色由管线算好
+        Assert.Equal(
+            "<section class=\"np-group alignwide has-background has-brand-background-color\">\n<p>甲</p>\n</section>\n",
+            (await RenderAsync("""
+                {
+                  "type": "core/group",
+                  "attrs": { "tagName": "section", "align": "wide", "backgroundColor": "brand" },
+                  "children": [ { "type": "core/paragraph", "attrs": { "text": "甲" } } ]
+                }
+                """)).Html.Value);
+
+        // 引用、代码、列表、列表项、分隔线
+        Assert.Equal("<blockquote class=\"alignfull\"><p>甲</p></blockquote>\n", (await RenderAsync("""{ "type": "core/quote", "attrs": { "text": "甲", "align": "full" } }""")).Html.Value);
+        Assert.Equal("<pre class=\"x\"><code>&lt;b&gt;</code></pre>\n", (await RenderAsync("""{ "type": "core/code", "attrs": { "text": "<b>", "className": "x" } }""")).Html.Value);
+        Assert.Equal("<ul class=\"x\">\n<li class=\"y\">甲</li>\n</ul>\n", (await RenderAsync("""
+            { "type": "core/list", "attrs": { "className": "x" }, "children": [ { "type": "core/list-item", "attrs": { "text": "甲", "className": "y" } } ] }
+            """)).Html.Value);
+        Assert.Equal("<hr class=\"x\">\n", (await RenderAsync("""{ "type": "core/separator", "attrs": { "className": "x" } }""")).Html.Value);
+
+        // 列表项里嵌子列表
+        Assert.Equal(
+            "<li>甲\n<ul>\n<li>乙</li>\n</ul>\n</li>\n",
+            (await RenderAsync("""
+                {
+                  "type": "core/list-item",
+                  "attrs": { "text": "甲" },
+                  "children": [ { "type": "core/list", "children": [ { "type": "core/list-item", "attrs": { "text": "乙" } } ] } ]
+                }
+                """)).Html.Value);
+    }
+
+    [Fact]
+    public async Task 原始HTML只在确实有包装时才包一层div()
+    {
+        Assert.Equal("<div class=\"raw\">x</div>\n", (await RenderAsync("""{ "type": "core/html", "attrs": { "html": "<div class=\"raw\">x</div>" } }""")).Html.Value);
+        Assert.Equal("<div class=\"x\"><b>y</b></div>\n", (await RenderAsync("""{ "type": "core/html", "attrs": { "html": "<b>y</b>", "className": "x" } }""")).Html.Value);
+    }
+
+    [Fact]
+    public async Task 图片按媒体补地址与尺寸并可包链接()
+    {
+        var result = await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "link": "/go", "caption": "说明", "align": "wide", "anchor": "pic" } }""");
+
+        Assert.Equal(
+            "<figure class=\"alignwide\" id=\"pic\"><a href=\"/go\">"
+            + "<img src=\"/media/a.webp\" alt=\"甲图\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\">"
+            + "</a><figcaption>说明</figcaption></figure>\n",
+            result.Html.Value);
+        Assert.Equal(["media:1"], result.CacheTags);
+
+        // img 标签本身和阶段 2 一样（UnitTests 里那条断言钉的就是它）；图片的 align 缺省值是 "left"
+        //（编辑器镜像如此），所以 figure 上一定有一个 align* class——这是管线的 supports 包装算的，不是渲染器加的
+        Assert.Equal(
+            "<figure><img src=\"/a.webp\" alt=\"图\" loading=\"lazy\" decoding=\"async\"></figure>\n",
+            (await RenderAsync("""{ "type": "core/image", "attrs": { "url": "/a.webp", "alt": "图" } }""")).Html.Value);
+    }
+
+    private static async Task<BlockRenderResult> RenderAsync(string blockJson)
+    {
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Freeze();
+        var services = new ServiceCollection()
+            .AddSingleton<IMediaLibrary>(new FakeMediaLibrary())
+            .AddSingleton<IEmbedResolver>(new EmbedResolver())
+            .BuildServiceProvider();
+        await using (services.ConfigureAwait(false))
+        {
+            var tree = BlockTree.Parse($"{{ \"v\": 1, \"blocks\": [ {blockJson} ] }}");
+            return await new CoreBlockRenderer(registry, services).RenderBlockAsync(tree.Blocks[0], cancellationToken: Ct);
+        }
+    }
+
+    /// <summary>只认 1 和 2 两个 ID 的媒体库。</summary>
+    private sealed class FakeMediaLibrary : IMediaLibrary
+    {
+        private static readonly MediaItem A = Item(1, "a.webp", "甲图", 800, 600);
+        private static readonly MediaItem B = Item(2, "b.webp", "", null, null);
+
+        public Task<MediaItem?> GetAsync(long id, CancellationToken cancellationToken = default) =>
+            Task.FromResult<MediaItem?>(id switch { 1 => A, 2 => B, _ => null });
+
+        public string UrlFor(MediaItem item, string? size = null) => item.Url;
+
+        public Task<MediaSaveResult> UploadAsync(MediaUpload upload, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<long, MediaItem>> ForIdsAsync(IReadOnlyList<long> ids, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<MediaPage> QueryAsync(MediaQuery query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<MediaItem> UpdateAsync(long id, string? title = null, string? alt = null, string? caption = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        private static MediaItem Item(long id, string name, string alt, int? width, int? height) => new()
+        {
+            Id = id,
+            Uid = Guid.CreateVersion7(),
+            Title = name,
+            Alt = alt,
+            FileName = name,
+            Storage = "local",
+            Path = "2026/10/" + name,
+            MimeType = "image/webp",
+            Sha256 = new string('0', 64),
+            Url = "/media/" + name,
+            Width = width,
+            Height = height,
+            CreatedAt = DateTimeOffset.UnixEpoch,
+        };
+    }
+}
+
+/// <summary>嵌入解析：三个提供者的地址规则、ID 校验、白名单之外一律不嵌入。</summary>
+public sealed class EmbedResolverTests
+{
+    private static readonly EmbedResolver Resolver = new();
+
+    [Theory]
+    [InlineData("https://www.bilibili.com/video/BV1xx411c7mD", "bilibili", "https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&autoplay=0", "https://www.bilibili.com/video/BV1xx411c7mD")]
+    [InlineData("https://m.bilibili.com/video/BV1xx411c7mD?p=2", "bilibili", "https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&autoplay=0", "https://www.bilibili.com/video/BV1xx411c7mD")]
+    [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
+    [InlineData("https://www.youtube.com/watch?list=PL1&v=dQw4w9WgXcQ&t=10", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
+    [InlineData("https://youtu.be/dQw4w9WgXcQ", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
+    [InlineData("https://www.youtube.com/shorts/dQw4w9WgXcQ", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
+    [InlineData("https://vimeo.com/123456789", "vimeo", "https://player.vimeo.com/video/123456789", "https://vimeo.com/123456789")]
+    [InlineData("https://player.vimeo.com/video/123456789", "vimeo", "https://player.vimeo.com/video/123456789", "https://vimeo.com/123456789")]
+    public void 认识的地址生成iframe(string url, string provider, string player, string canonical)
+    {
+        var result = Resolver.Resolve(url);
+
+        Assert.NotNull(result);
+        Assert.Equal(provider, result.Provider);
+        Assert.Equal(canonical, result.Url);
+        Assert.False(string.IsNullOrEmpty(result.Title));
+        Assert.Equal(
+            $"<iframe src=\"{player.Replace("&", "&amp;", StringComparison.Ordinal)}\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{result.Title}\"></iframe>",
+            result.Html.Value);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("https://example.com/video/BV1xx411c7mD")]
+    [InlineData("https://www.bilibili.com/video/BV1xx")]
+    [InlineData("https://www.bilibili.com/video/av12345")]
+    [InlineData("https://www.youtube.com/watch?v=short")]
+    [InlineData("https://www.youtube.com/watch?v=waytoolongid123")]
+    [InlineData("https://vimeo.com/abc")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("https://notyoutube.com/watch?v=dQw4w9WgXcQ")]
+    public void 不认识的地址与坏ID都不嵌入(string url)
+    {
+        Assert.Null(Resolver.Resolve(url));
+    }
+
+    [Fact]
+    public async Task 提供者表可以换掉()
+    {
+        var resolver = new EmbedResolver([]);
+
+        Assert.Null(await resolver.ResolveAsync("https://vimeo.com/123456789", TestContext.Current.CancellationToken));
+    }
+}
+
+/// <summary>保存前的清洗：纯文本行内内容按定义的 <c>Plain</c> 跳过，表格的单元格按行内白名单清洗。</summary>
+public sealed class BlockSanitizerPlainTests
+{
+    [Fact]
+    public void 纯文本属性不清洗富文本属性清洗()
+    {
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Add("acme/snippet", b => b
+            .Title("片段")
+            .Attribute(BlockAttributeDefinition.PlainText("code", "源码"))
+            .Attribute(BlockAttributeDefinition.RichText("note", "备注")));
+        registry.Freeze();
+        var sanitizer = new BlockSanitizer(new RichTextSanitizer(), registry);
+        var tree = BlockTree.Parse("""
+            {
+              "v": 1,
+              "blocks": [
+                { "type": "acme/snippet", "attrs": { "code": "<script>alert(1)</script>", "note": "好<script>x()</script>" } },
+                { "type": "core/code", "attrs": { "text": "<script>alert(1)</script>" } }
+              ]
+            }
+            """);
+
+        var clean = sanitizer.Sanitize(tree, new SanitizeContext(AllowUnfilteredHtml: false));
+
+        // Plain 的属性原样留着（渲染时整段编码），同一个区块里的普通 richtext 照清洗
+        Assert.Equal("<script>alert(1)</script>", clean.Blocks[0].GetString("code"));
+        Assert.Equal("好", clean.Blocks[0].GetString("note"));
+
+        // core/code 的 text 走的也是 Plain，不再按区块名硬编码
+        Assert.True(registry.Find("core/code")!.Attribute("text")!.Plain);
+        Assert.Equal("<script>alert(1)</script>", clean.Blocks[1].GetString("text"));
+    }
+
+    [Fact]
+    public void 表格的单元格按行内白名单清洗()
+    {
+        var sanitizer = new BlockSanitizer(new RichTextSanitizer());
+        var tree = BlockTree.Parse("""
+            {
+              "v": 1,
+              "blocks": [
+                {
+                  "type": "core/table",
+                  "attrs": { "rows": [ { "cells": ["<b onclick=\"x()\">甲</b>", "乙<script>z()</script>"] }, { "cells": [] } ], "caption": "表<script>y()</script>" }
+                }
+              ]
+            }
+            """);
+
+        var clean = sanitizer.Sanitize(tree, new SanitizeContext(AllowUnfilteredHtml: false));
+        var rows = clean.Blocks[0].Attrs!.Value.GetProperty("rows");
+
+        Assert.Equal(["<b>甲</b>", "乙"], rows[0].GetProperty("cells").EnumerateArray().Select(static c => c.GetString()));
+        Assert.Empty(rows[1].GetProperty("cells").EnumerateArray());
+        Assert.Equal("表", clean.Blocks[0].GetString("caption"));
+
+        // 再清洗一次不再变化
+        Assert.Same(clean, sanitizer.Sanitize(clean, new SanitizeContext(AllowUnfilteredHtml: false)));
+    }
+}

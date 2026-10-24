@@ -1,0 +1,164 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Media;
+
+namespace NetPress.Blocks;
+
+/// <summary>图集的属性。</summary>
+/// <param name="Items">媒体 ID，按展示顺序。</param>
+/// <param name="Columns">列数 1–8（只输出成 <c>data-columns</c>，具体栅格由主题样式决定）。</param>
+/// <param name="Caption">说明（行内富文本，原样输出）。</param>
+public sealed record GalleryAttrs(IReadOnlyList<long>? Items, int? Columns, string? Caption);
+
+/// <summary>
+/// <c>core/gallery</c> 的渲染器：<c>&lt;figure class="np-gallery" data-columns="3"&gt;</c> 里每张图一个
+/// <c>&lt;figure class="np-gallery__item"&gt;</c>。媒体 ID 逐个查媒体库取地址与替代文本，查不到的跳过；
+/// 每个 ID 加一条 <c>media:{id}</c> 缓存失效标签，媒体改名或删除时这块输出自然失效。一张都没有时不输出。
+/// </summary>
+public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
+{
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext<GalleryAttrs> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.TypedAttrs?.Items is not { Count: > 0 } items || context.Services.GetService<IMediaLibrary>() is not { } library)
+        {
+            return Html.Empty;
+        }
+
+        var found = new List<MediaItem>(items.Count);
+        foreach (var id in items)
+        {
+            context.Inner.AddCacheTag($"media:{id.ToString(CultureInfo.InvariantCulture)}");
+            if (await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is { } item)
+            {
+                found.Add(item);
+            }
+        }
+
+        if (found.Count == 0)
+        {
+            return Html.Empty;
+        }
+
+        var columns = Math.Clamp(context.TypedAttrs.Columns ?? 3, 1, 8);
+        var html = new StringBuilder(128 + (found.Count * 96));
+        html.Append("<figure").Append(context.Wrapper("np-gallery")).Append(" data-columns=\"").Append(columns.ToString(CultureInfo.InvariantCulture)).Append("\">");
+        foreach (var item in found)
+        {
+            html.Append("<figure class=\"np-gallery__item\"><img src=\"").Append(Html.Escape(item.Url))
+                .Append("\" alt=\"").Append(Html.Escape(item.Alt))
+                .Append("\" loading=\"lazy\" decoding=\"async\"></figure>");
+        }
+
+        if (context.TypedAttrs.Caption is { Length: > 0 } caption)
+        {
+            html.Append("<figcaption>").Append(caption).Append("</figcaption>");
+        }
+
+        return new Html(html.Append("</figure>\n").ToString());
+    }
+}
+
+/// <summary>视频的属性。</summary>
+/// <param name="Media">媒体 ID；有就用媒体库里的地址。</param>
+/// <param name="Src">外部地址；<paramref name="Media"/> 取不到时用它。</param>
+/// <param name="Poster">封面图地址。</param>
+/// <param name="Autoplay">自动播放。</param>
+/// <param name="Loop">循环。</param>
+/// <param name="Muted">静音。</param>
+/// <param name="Controls">显示播放控件。</param>
+public sealed record VideoAttrs(long? Media, string? Src, string? Poster, bool? Autoplay, bool? Loop, bool? Muted, bool? Controls);
+
+/// <summary>
+/// <c>core/video</c> 的渲染器：<c>&lt;figure class="np-video"&gt;&lt;video …&gt;&lt;/video&gt;&lt;/figure&gt;</c>。
+/// 布尔属性只在为真时出现；<c>playsinline</c> 不是属性，一律输出（移动端不强制全屏）。
+/// 一个地址都没有（媒体查不到、<c>src</c> 也空）时不输出。
+/// </summary>
+public sealed class VideoBlock : BlockRenderer<VideoAttrs>
+{
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext<VideoAttrs> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var attrs = context.TypedAttrs;
+        var source = "";
+        if (attrs?.Media is { } id && id > 0 && context.Services.GetService<IMediaLibrary>() is { } library)
+        {
+            context.Inner.AddCacheTag($"media:{id.ToString(CultureInfo.InvariantCulture)}");
+            source = (await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false))?.Url ?? "";
+        }
+
+        if (source.Length == 0)
+        {
+            source = attrs?.Src ?? "";
+        }
+
+        if (source.Length == 0)
+        {
+            return Html.Empty;
+        }
+
+        var html = new StringBuilder(192);
+        html.Append("<figure").Append(context.Wrapper("np-video")).Append("><video src=\"").Append(Html.Escape(source)).Append('"');
+        if (attrs?.Poster is { Length: > 0 } poster)
+        {
+            html.Append(" poster=\"").Append(Html.Escape(poster)).Append('"');
+        }
+
+        if (attrs?.Controls != false)
+        {
+            html.Append(" controls");
+        }
+
+        if (attrs?.Autoplay == true)
+        {
+            html.Append(" autoplay");
+        }
+
+        if (attrs?.Loop == true)
+        {
+            html.Append(" loop");
+        }
+
+        if (attrs?.Muted == true)
+        {
+            html.Append(" muted");
+        }
+
+        return new Html(html.Append(" playsinline></video></figure>\n").ToString());
+    }
+}
+
+/// <summary>嵌入的属性。</summary>
+/// <param name="Url">用户贴的地址。</param>
+/// <param name="Provider">编辑器插入时记下的提供者名；渲染时只作参考，真正的提供者由 <see cref="IEmbedResolver"/> 重新判定。</param>
+public sealed record EmbedAttrs(string? Url, string? Provider);
+
+/// <summary>
+/// <c>core/embed</c> 的渲染器：地址交给 <see cref="IEmbedResolver"/> 按白名单重新生成 iframe
+/// （<c>&lt;figure class="np-embed np-embed--{提供者}"&gt;</c>），不信任存储里的任何 HTML。
+/// 白名单之外的地址渲染成一个新窗口打开的链接，什么都没给时不输出。
+/// </summary>
+public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
+{
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext<EmbedAttrs> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.TypedAttrs?.Url is not { Length: > 0 } url)
+        {
+            return Html.Empty;
+        }
+
+        if (context.Services.GetService<IEmbedResolver>() is { } resolver
+            && await resolver.ResolveAsync(url, context.CancellationToken).ConfigureAwait(false) is { } embed)
+        {
+            return new Html($"<figure{context.Wrapper($"np-embed np-embed--{embed.Provider}")}>{embed.Html.Value}</figure>\n");
+        }
+
+        var escaped = Html.Escape(url);
+        return new Html($"<p{context.Wrapper()}><a href=\"{escaped}\" rel=\"noopener noreferrer\" target=\"_blank\">{escaped}</a></p>\n");
+    }
+}

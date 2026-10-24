@@ -2,16 +2,21 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Routing;
+using NetPress.Themes;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
 
-/// <summary><c>/api/v1/settings/site</c>（站点设置）、<c>/api/v1/blocks</c>（区块定义与服务端预览）、<c>/api/v1/search</c>（跨公开类型搜索）。</summary>
+/// <summary>
+/// <c>/api/v1/settings/site</c>（站点设置）、<c>/api/v1/blocks</c>（区块定义、主题预设与服务端预览）、
+/// <c>/api/v1/embeds</c>（地址 → 嵌入）、<c>/api/v1/search</c>（跨公开类型搜索）。
+/// </summary>
 public static class SiteEndpoints
 {
     /// <summary>映射。</summary>
@@ -26,7 +31,12 @@ public static class SiteEndpoints
 
         var blocks = api.MapGroup("/blocks").WithTags("区块");
         blocks.MapGet("/", Definitions).WithName("ListBlockDefinitions").WithSummary("全部区块定义：编辑器按它生成 schema 与控件");
-        blocks.MapPost("/render", RenderAsync).WithName("RenderBlocks").WithSummary("服务端预览：清洗后渲染成 HTML（要登录）");
+        blocks.MapGet("/palette", Palette).WithName("GetBlockPalette").WithSummary("当前主题的颜色、字号、间距预设：编辑器的对应控件按它出选项（要登录）");
+        blocks.MapPost("/render", RenderAsync).WithName("RenderBlocks").WithSummary("服务端预览：整棵树（tree）或单个区块（block + context），清洗后渲染成 HTML 与缓存标签（要登录）");
+
+        api.MapPost("/embeds", ResolveEmbedAsync).WithTags("区块").WithName("ResolveEmbed")
+            .WithSummary("把地址解析成嵌入：只认白名单里的提供者，不认识的 422（要 media:upload）")
+            .RequireCapability(Capabilities.MediaUpload);
 
         api.MapGet("/search", SearchAsync).WithTags("搜索").WithName("Search").WithSummary("跨公开类型搜索已发布内容：q、page、pageSize");
     }
@@ -78,6 +88,41 @@ public static class SiteEndpoints
             : Results.Bytes(json, "application/json; charset=utf-8");
     }
 
+    /// <summary>
+    /// 当前主题合并后的颜色、字号、间距预设（要登录）。和 <c>/blocks</c> 一样带内容哈希的强 ETag：
+    /// 预设随 Shell（主题、变体、用户覆盖层）固定，重建 Shell 后哈希自然变。
+    /// </summary>
+    /// <remarks>主题子系统还没把 <see cref="IThemePalette"/> 注册进来的站点返回三个空数组，而不是 500。</remarks>
+    private static IResult Palette(HttpContext http)
+    {
+        if (!RequestIdentity.IsAuthenticated(http.User))
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        var palette = http.RequestServices.GetService<IThemePalette>();
+        var payload = new BlockPaletteResponse
+        {
+            Colors = Presets(palette?.Colors),
+            FontSizes = Presets(palette?.FontSizes),
+            Spacing = Presets(palette?.Spacing),
+        };
+        var json = JsonSerializer.SerializeToUtf8Bytes(payload, ApiJsonContext.Default.BlockPaletteResponse);
+        var etag = Etags.OfContent(json);
+        http.Response.Headers.CacheControl = "private, no-cache";
+        http.Response.Headers.ETag = etag;
+        return Etags.NotModified(http, etag)
+            ? Results.StatusCode(StatusCodes.Status304NotModified)
+            : Results.Bytes(json, "application/json; charset=utf-8");
+    }
+
+    private static IReadOnlyList<ThemePresetResponse> Presets(IReadOnlyList<ThemePreset>? presets) =>
+        presets is null ? [] : [.. presets.Select(static p => new ThemePresetResponse(p.Slug, p.Name, p.Value))];
+
+    /// <summary>
+    /// 服务端预览（要登录）：给 <c>block</c> 就只渲染那一个区块并回它的缓存标签，否则渲染整棵树（<c>tree</c>，旧名字 <c>body</c>）。
+    /// 两条路都按调用者的 <c>html:unfiltered</c> 能力先清洗，再以预览方式渲染（不走区块缓存、不排队资源）。
+    /// </summary>
     private static async Task<IResult> RenderAsync(HttpContext http, BlockRenderRequest body, IBlockRenderer renderer, IBlockSanitizer sanitizer, ICapabilityChecker checker, CancellationToken cancellationToken)
     {
         if (!RequestIdentity.IsAuthenticated(http.User))
@@ -85,8 +130,51 @@ public static class SiteEndpoints
             return CapabilityEndpointExtensions.Unauthenticated();
         }
 
-        var tree = sanitizer.Sanitize(body.Body ?? BlockTree.Empty, new SanitizeContext(await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken)));
-        return Results.Ok(new BlockRenderResponse(renderer.Render(tree).ToString()));
+        var clean = new SanitizeContext(await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken));
+        if (body.Block is { } block)
+        {
+            var sanitized = sanitizer.Sanitize(new BlockTree { Blocks = [block] }, clean);
+            var options = new BlockRenderOptions { Preview = true, Context = RenderContext(body.Context) };
+            var single = await renderer.RenderBlockAsync(sanitized.Blocks.Count > 0 ? sanitized.Blocks[0] : block, options, cancellationToken);
+            return Results.Ok(new BlockRenderResponse(single.Html.ToString(), single.CacheTags));
+        }
+
+        var tree = sanitizer.Sanitize(body.Tree ?? body.Body ?? BlockTree.Empty, clean);
+        var html = await renderer.RenderAsync(tree, new BlockRenderOptions { Preview = true }, cancellationToken);
+        return Results.Ok(new BlockRenderResponse(html.ToString(), []));
+    }
+
+    private static Dictionary<string, object?> RenderContext(BlockRenderContextRequest? context)
+    {
+        var map = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (context?.ContentId is { } id)
+        {
+            map["contentId"] = id;
+        }
+
+        if (context?.ContentType is { Length: > 0 } type)
+        {
+            map["contentType"] = type;
+        }
+
+        return map;
+    }
+
+    /// <summary>把一个地址解析成嵌入：白名单之外的地址 422。结果由编辑器写进 <c>core/embed</c> 的属性，前台渲染时再按同样规则重新生成。</summary>
+    private static async Task<IResult> ResolveEmbedAsync(EmbedRequest body, IEmbedResolver resolver, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (string.IsNullOrWhiteSpace(body.Url))
+        {
+            return Problems.BadRequest("要给地址 url", ["url"]);
+        }
+
+        if (await resolver.ResolveAsync(body.Url, cancellationToken) is not { } embed)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "不支持这个地址", detail: "不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址");
+        }
+
+        return Results.Ok(new EmbedResponse(embed.Provider, embed.Html.ToString(), embed.Title, embed.Url));
     }
 
     private static async Task<IResult> SearchAsync(HttpContext http, IContentTypeRegistry types, IContentStore contents, IPermalinkRouter router, ApiOptions options, CancellationToken cancellationToken)

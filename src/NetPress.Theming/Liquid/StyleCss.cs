@@ -146,6 +146,51 @@ public static class StyleCss
         return css.Length == 0 ? null : css.ToString();
     }
 
+    /// <summary>
+    /// 预设与对齐的类规则（核心默认，接在三级规则之后）：调色板每个槽出 <c>.has-{slug}-color</c> 与 <c>.has-{slug}-background-color</c>（指向
+    /// <c>--np-color-{slug}</c> 令牌，所以换风格变体不用换样式表），间距每个槽出 <c>.has-padding-{slug}</c>、<c>.has-margin-top-{slug}</c>、
+    /// <c>.has-margin-bottom-{slug}</c>，再加上 supports 包装会输出的对齐类（<c>.alignwide</c> 用 <c>layout.wideSize</c>，没写按 1200px）与
+    /// <c>.has-text-align-*</c>。类选择器比 <c>styles</c> 里的元素 / 区块规则更具体或更靠后，所以编辑器里选的颜色与间距压得住主题默认；
+    /// 主题自己的样式表（<c>assets/main.css</c>）在它之后加载，想改仍能改。
+    /// </summary>
+    /// <param name="settings">合并后的 <c>settings</c>。</param>
+    /// <returns>样式表片段；一条规则都没有为 <see langword="null"/>。</returns>
+    public static string? Presets(JsonElement? settings)
+    {
+        var css = new StringBuilder(1024);
+        foreach (var preset in ThemePalette.Read(settings, ThemePalette.ColorsPath, "color"))
+        {
+            css.Append(".has-").Append(preset.Slug).Append("-color{color:var(--np-color-").Append(preset.Slug).Append(")}\n");
+            css.Append(".has-").Append(preset.Slug).Append("-background-color{background-color:var(--np-color-").Append(preset.Slug).Append(")}\n");
+        }
+
+        foreach (var preset in ThemePalette.Read(settings, ThemePalette.SpacingPath, "size"))
+        {
+            var size = TokenCss.Sanitize(preset.Value).Trim();
+            if (size.Length == 0)
+            {
+                continue;
+            }
+
+            css.Append(".has-padding-").Append(preset.Slug).Append("{padding:").Append(size).Append("}\n");
+            css.Append(".has-margin-top-").Append(preset.Slug).Append("{margin-top:").Append(size).Append("}\n");
+            css.Append(".has-margin-bottom-").Append(preset.Slug).Append("{margin-bottom:").Append(size).Append("}\n");
+        }
+
+        var wide = StyleMerge.Get(settings, "layout.wideSize") is { ValueKind: JsonValueKind.String } declared && TokenCss.Sanitize(declared.GetString()!).Trim() is { Length: > 0 } value
+            ? value
+            : "1200px";
+        css.Append(".alignwide{max-width:").Append(wide).Append(";margin-left:auto;margin-right:auto}\n");
+        css.Append(".alignfull{max-width:none;width:100%}\n");
+        css.Append(".alignleft{float:left;margin-right:1.5rem;margin-bottom:1rem}\n");
+        css.Append(".alignright{float:right;margin-left:1.5rem;margin-bottom:1rem}\n");
+        css.Append(".aligncenter{margin-left:auto;margin-right:auto;text-align:center}\n");
+        css.Append(".has-text-align-left{text-align:left}\n");
+        css.Append(".has-text-align-center{text-align:center}\n");
+        css.Append(".has-text-align-right{text-align:right}\n");
+        return css.Length == 0 ? null : css.ToString();
+    }
+
     /// <summary>内容哈希（SHA-256 前 16 个十六进制字符），样式表地址用。</summary>
     /// <param name="css">样式表。</param>
     /// <returns>哈希。</returns>

@@ -105,6 +105,7 @@ public sealed class EventCardBlock(IContentStore contents) : BlockRenderer&lt;Ev
 <p>主题可以用 <code>themes/{id}/blocks/acme/event-card.liquid</code> 覆盖任何区块的渲染模板（同样走模板层叠）。</p>
 
 <h3>渲染管线</h3>
+<p><strong>实现状态（阶段 7 第 3 周）</strong>：七步都在 <code>CoreBlockRenderer</code> 里，钩子是 <code>BlockHooks.Attributes</code>（按区块分键、异步、值是可写 JSON 对象）/ <code>Takeover</code> / <code>Rendered</code> / <code>Unknown</code>；缓存键 = 区块名 + 定义版本 + 属性 + 子树 + <code>vary</code> 里的上下文与用户，失效标签 = <code>block:{名}</code> + <code>cache.tags</code>（渲染器在上下文里加的标签只随结果上报，不参与区块缓存失效）；supports 包装由管线算成 <code>BlockWrapperAttributes</code>，渲染器用 <code>context.Wrapper(class)</code> 放到根元素、Liquid 用 <code>{{ block.wrapper_attributes }}</code>，不在外面再包一层；资源那一步随第 8 周插件区块的样式表接上。入口是 <code>IBlockRenderer.RenderAsync(tree, options)</code> 与单块的 <code>RenderBlockAsync</code>（编辑器预览）。</p>
 <div class="vflow">
   <div class="st"><span class="hook">—</span><b>解析</b>：JSON → 区块树；未知类型交给 <code>Blocks.Unknown</code>（默认前台不输出、后台显示占位）</div>
   <div class="st"><span class="hook">Blocks.Attributes（Filter）</span><b>属性</b>：按 schema 填默认值、执行版本迁移；插件可改属性</div>

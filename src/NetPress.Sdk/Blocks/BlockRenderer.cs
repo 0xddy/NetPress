@@ -3,8 +3,46 @@ using System.Text.Json;
 namespace NetPress.Blocks;
 
 /// <summary>
-/// 渲染一个区块时的上下文：区块本身、定义、已渲染好的子区块、父区块下传的上下文、Shell 服务。
-/// 渲染器返回这一块的 HTML（不含 supports 包装——管线按定义自动包上 class / style）。
+/// supports 包装属性：管线按定义的 <see cref="BlockSupports"/> 与区块属性算出来，渲染器把它放到根元素上
+/// （C# 渲染器用 <see cref="BlockRenderContext.Wrapper(string?)"/>，Liquid 模板用 <c>{{ block.wrapper_attributes }}</c>）。
+/// </summary>
+/// <param name="Classes">class 列表（<c>alignwide</c>、<c>has-background</c>、<c>is-style-outline</c>、自定义类）。</param>
+/// <param name="Id">锚点；没有为空。</param>
+public sealed record BlockWrapperAttributes(IReadOnlyList<string> Classes, string? Id)
+{
+    /// <summary>什么都没有。</summary>
+    public static BlockWrapperAttributes None { get; } = new([], null);
+
+    /// <summary>是否为空。</summary>
+    public bool IsEmpty => Classes.Count == 0 && Id is null;
+
+    /// <summary>
+    /// 输出成属性串，放在开标签里（以空格开头，如 <c> class="np-group alignwide" id="x"</c>）；
+    /// 与渲染器自己的 class 合并。空时返回 <paramref name="className"/> 对应的 class 或空串。
+    /// </summary>
+    /// <param name="className">渲染器自己的 class（可空）。</param>
+    /// <returns>属性串。</returns>
+    public string ToAttributes(string? className = null)
+    {
+        var classes = string.IsNullOrEmpty(className) ? Classes : [className, .. Classes];
+        var text = "";
+        if (classes.Count > 0)
+        {
+            text += " class=\"" + Html.Escape(string.Join(' ', classes)) + "\"";
+        }
+
+        if (Id is not null)
+        {
+            text += " id=\"" + Html.Escape(Id) + "\"";
+        }
+
+        return text;
+    }
+}
+
+/// <summary>
+/// 渲染一个区块时的上下文：区块本身、定义、已渲染好的子区块、父区块下传的上下文、supports 包装属性、请求作用域的服务。
+/// 渲染器返回这一块的 HTML，并把 <see cref="Wrapper(string?)"/> 放到根元素上。
 /// </summary>
 public class BlockRenderContext
 {
@@ -13,9 +51,11 @@ public class BlockRenderContext
     /// <param name="definition">定义。</param>
     /// <param name="children">已渲染的子区块（按顺序）。</param>
     /// <param name="context">父区块下传的上下文。</param>
-    /// <param name="services">Shell 的请求作用域服务。</param>
+    /// <param name="services">请求作用域的服务。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    public BlockRenderContext(Block block, BlockDefinition definition, IReadOnlyList<Html> children, IReadOnlyDictionary<string, object?> context, IServiceProvider services, CancellationToken cancellationToken)
+    /// <param name="wrapper">supports 包装属性；空表示没有。</param>
+    /// <param name="options">这次渲染的选项；空用缺省。</param>
+    public BlockRenderContext(Block block, BlockDefinition definition, IReadOnlyList<Html> children, IReadOnlyDictionary<string, object?> context, IServiceProvider services, CancellationToken cancellationToken, BlockWrapperAttributes? wrapper = null, BlockRenderOptions? options = null)
     {
         Block = block ?? throw new ArgumentNullException(nameof(block));
         Definition = definition ?? throw new ArgumentNullException(nameof(definition));
@@ -23,9 +63,11 @@ public class BlockRenderContext
         Context = context ?? throw new ArgumentNullException(nameof(context));
         Services = services ?? throw new ArgumentNullException(nameof(services));
         CancellationToken = cancellationToken;
+        WrapperAttributes = wrapper ?? BlockWrapperAttributes.None;
+        Options = options ?? BlockRenderOptions.Default;
     }
 
-    /// <summary>区块（属性已填缺省值、已迁移到当前版本）。</summary>
+    /// <summary>区块（属性已填缺省值、已迁移到当前版本、已过 <see cref="BlockHooks.Attributes"/>）。</summary>
     public Block Block { get; }
 
     /// <summary>定义。</summary>
@@ -43,7 +85,13 @@ public class BlockRenderContext
     /// <summary>父区块下传的上下文（<c>contentId</c>、<c>contentType</c> 等）。</summary>
     public IReadOnlyDictionary<string, object?> Context { get; }
 
-    /// <summary>Shell 的请求作用域服务。</summary>
+    /// <summary>supports 包装属性。</summary>
+    public BlockWrapperAttributes WrapperAttributes { get; }
+
+    /// <summary>这次渲染的选项。</summary>
+    public BlockRenderOptions Options { get; }
+
+    /// <summary>请求作用域的服务。</summary>
     public IServiceProvider Services { get; }
 
     /// <summary>取消令牌。</summary>
@@ -51,6 +99,11 @@ public class BlockRenderContext
 
     /// <summary>这次渲染附加的缓存失效标签（在定义的 <see cref="BlockCache.Tags"/> 之外）。</summary>
     public ICollection<string> CacheTags { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>根元素的属性串：渲染器自己的 class 与 supports 包装合并（<c> class="np-group alignwide" id="x"</c>，没有就是空串或只有自己的 class）。</summary>
+    /// <param name="className">渲染器自己的 class（可空）。</param>
+    /// <returns>以空格开头的属性串，或空串。</returns>
+    public string Wrapper(string? className = null) => WrapperAttributes.ToAttributes(className);
 
     /// <summary>给这块输出加一个缓存失效标签（如 <c>content:42</c>）。</summary>
     /// <param name="tag">标签。</param>
@@ -73,16 +126,20 @@ public sealed class BlockRenderContext<TAttrs> : BlockRenderContext
     /// <param name="inner">无类型的上下文。</param>
     /// <param name="attrs">反序列化后的属性。</param>
     public BlockRenderContext(BlockRenderContext inner, TAttrs attrs)
-        : base((inner ?? throw new ArgumentNullException(nameof(inner))).Block, inner.Definition, inner.Children, inner.Context, inner.Services, inner.CancellationToken)
+        : base((inner ?? throw new ArgumentNullException(nameof(inner))).Block, inner.Definition, inner.Children, inner.Context, inner.Services, inner.CancellationToken, inner.WrapperAttributes, inner.Options)
     {
         TypedAttrs = attrs;
+        Inner = inner;
     }
 
     /// <summary>属性。</summary>
     public TAttrs TypedAttrs { get; }
+
+    /// <summary>无类型的上下文（缓存标签加在它上面才能被管线收到）。</summary>
+    public BlockRenderContext Inner { get; }
 }
 
-/// <summary>C# 渲染器的基类（无类型）。插件一般继承 <see cref="BlockRenderer{TAttrs}"/>。从 Shell 容器解析，可以注入服务。</summary>
+/// <summary>C# 渲染器的基类（无类型）。插件一般继承 <see cref="BlockRenderer{TAttrs}"/>。从请求作用域解析，可以注入服务。</summary>
 public abstract class BlockRenderer
 {
     /// <summary>渲染一块。</summary>
@@ -104,11 +161,17 @@ public abstract class BlockRenderer<TAttrs> : BlockRenderer
     public abstract ValueTask<Html> RenderAsync(BlockRenderContext<TAttrs> context);
 
     /// <inheritdoc />
-    public sealed override ValueTask<Html> RenderAsync(BlockRenderContext context)
+    public sealed override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         var attrs = context.Attrs.ValueKind == JsonValueKind.Object ? context.Attrs.Deserialize<TAttrs>(JsonOptions) : default;
-        return RenderAsync(new BlockRenderContext<TAttrs>(context, attrs!));
-    }
+        var typed = new BlockRenderContext<TAttrs>(context, attrs!);
+        var html = await RenderAsync(typed).ConfigureAwait(false);
+        foreach (var tag in typed.CacheTags)
+        {
+            context.AddCacheTag(tag);
+        }
 
+        return html;
+    }
 }

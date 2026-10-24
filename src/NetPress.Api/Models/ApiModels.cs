@@ -600,12 +600,66 @@ public sealed class BlockVariationResponse
 /// <summary>服务端预览。</summary>
 public sealed class BlockRenderRequest
 {
-    /// <summary>区块树。</summary>
+    /// <summary>区块树（旧名字，编辑器与自动保存一直用它）。</summary>
     public BlockTree? Body { get; set; }
+
+    /// <summary>区块树（新名字，和 <see cref="Body"/> 等价；两个都给时用这个）。</summary>
+    public BlockTree? Tree { get; set; }
+
+    /// <summary>只渲染一个区块（编辑器里单块预览）；给了它就不看树。</summary>
+    public Block? Block { get; set; }
+
+    /// <summary>渲染上下文：这块所在的内容。</summary>
+    public BlockRenderContextRequest? Context { get; set; }
+}
+
+/// <summary>单块预览的渲染上下文：下传给区块的 <c>contentId</c> / <c>contentType</c>。</summary>
+public sealed class BlockRenderContextRequest
+{
+    /// <summary>内容 ID。</summary>
+    public long? ContentId { get; set; }
+
+    /// <summary>内容类型。</summary>
+    public string? ContentType { get; set; }
 }
 
 /// <summary>预览结果。</summary>
-public sealed record BlockRenderResponse(string Html);
+/// <param name="Html">HTML。</param>
+/// <param name="CacheTags">这次渲染收集到的缓存失效标签（整棵树时为空）。</param>
+public sealed record BlockRenderResponse(string Html, IReadOnlyList<string> CacheTags);
+
+/// <summary>调色板里的一个槽。</summary>
+/// <param name="Slug">槽名。</param>
+/// <param name="Name">显示名。</param>
+/// <param name="Value">值。</param>
+public sealed record ThemePresetResponse(string Slug, string Name, string Value);
+
+/// <summary>当前主题合并后的设计预设：编辑器的颜色、字号、间距控件按它出选项。</summary>
+public sealed class BlockPaletteResponse
+{
+    /// <summary>调色板。</summary>
+    public IReadOnlyList<ThemePresetResponse> Colors { get; set; } = [];
+
+    /// <summary>字号。</summary>
+    public IReadOnlyList<ThemePresetResponse> FontSizes { get; set; } = [];
+
+    /// <summary>间距。</summary>
+    public IReadOnlyList<ThemePresetResponse> Spacing { get; set; } = [];
+}
+
+/// <summary>要解析的嵌入地址。</summary>
+public sealed class EmbedRequest
+{
+    /// <summary>地址。</summary>
+    public string? Url { get; set; }
+}
+
+/// <summary>一个嵌入的解析结果。</summary>
+/// <param name="Provider">提供者名。</param>
+/// <param name="Html">可直接输出的嵌入 HTML（核心按提供者模板生成）。</param>
+/// <param name="Title">标题。</param>
+/// <param name="Url">规范化后的地址。</param>
+public sealed record EmbedResponse(string Provider, string Html, string? Title, string Url);
 
 /// <summary>搜索命中。</summary>
 public sealed record SearchHit(long Id, string Type, string Title, string Slug, string? Excerpt, string? Url, DateTimeOffset? PublishedAt);
@@ -1348,6 +1402,9 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(BlockDefinitionsResponse))]
 [JsonSerializable(typeof(BlockRenderRequest))]
 [JsonSerializable(typeof(BlockRenderResponse))]
+[JsonSerializable(typeof(BlockPaletteResponse))]
+[JsonSerializable(typeof(EmbedRequest))]
+[JsonSerializable(typeof(EmbedResponse))]
 [JsonSerializable(typeof(PageResponse<SearchHit>))]
 [JsonSerializable(typeof(PluginsResponse))]
 [JsonSerializable(typeof(PluginInstallResponse))]

@@ -51,6 +51,8 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<IOptions<SiteOptions>>());
             shell.AddSingleton(shellServices => CreateRuntime(shellServices, context));
             shell.AddSingleton<ITemplateValidator>(static shellServices => new TemplateValidator(shellServices.GetRequiredService<ThemeRuntime>()));
+            shell.AddSingleton<Blocks.IBlockTemplateRenderer, LiquidBlockTemplateRenderer>();
+            shell.AddSingleton<IThemePalette>(static shellServices => new ThemePalette(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddScoped<ITemplateOverrideStore, TemplateOverrideStore>();
             shell.AddScoped<IThemeFileCatalog, ThemeFileCatalog>();
             shell.AddScoped<IThemeSettingsStore, ThemeSettingsStore>();

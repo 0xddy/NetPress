@@ -161,8 +161,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       align: {
         type: "enum",
         title: "对齐",
-        values: ["left", "center", "right", "wide", "full"],
-        default: "left",
+        values: ["none", "left", "center", "right", "wide", "full"],
+        default: "none",
       },
     },
     content: { kind: "none" },

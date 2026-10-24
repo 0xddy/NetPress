@@ -94,6 +94,10 @@ public sealed partial class ThemeRuntime : IDisposable
             members.Register(type);
         }
 
+        // content.body 是异步成员：区块树走 IBlockRenderer.RenderAsync（Liquid 区块模板、异步渲染器都能用），
+        // 仍然懒——列表投影不输出正文就一块都不渲染。放在 Register(type) 之后才覆盖得掉反射登记的同名成员。
+        members.Register<ContentView, Html>("body", static (view, context) => view.BodyAsync(Tags.Page(context)).AsTask());
+
         // 可信 HTML 不再编码；时间一律换算到站点时区（库里存的是 UTC，Fluid 的 date 按值自带的偏移输出）；
         // JSON 值转成基元 / 列表 / 字典；其余未放行的引用类型一律 nil（沙箱兜底）
         templateOptions.ValueConverters.Add(static o => o is Html html ? StringValue.Create(html.Value, encode: false) : null);
@@ -252,7 +256,9 @@ public sealed partial class ThemeRuntime : IDisposable
         stylesLayers.Add(userStyles);
         var settings = StyleMerge.Merge(settingsLayers);
         var styles = StyleMerge.Merge(stylesLayers);
-        var css = StyleCss.Compile(styles, settings);
+
+        // 三级规则在前、预设与对齐的类规则在后：编辑器里选的颜色与间距压得住主题默认（见 StyleCss.Presets）
+        var css = Join(StyleCss.Compile(styles, settings), StyleCss.Presets(settings));
 
         var options = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var declaration in Declarations)
@@ -273,6 +279,15 @@ public sealed partial class ThemeRuntime : IDisposable
 
         return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, css is null ? null : StyleCss.Hash(css), options, variation?.Id);
     }
+
+    /// <summary>两段样式表拼起来；都没有为 <see langword="null"/>。</summary>
+    private static string? Join(string? first, string? second) => (first, second) switch
+    {
+        (null, null) => null,
+        (null, _) => second,
+        (_, null) => first,
+        _ => first + second,
+    };
 
     private static JsonElement ParseConstant(string json)
     {
@@ -847,7 +862,7 @@ public sealed partial class ThemeRuntime : IDisposable
                     {
                         if (await regions.GetCachedAsync(theme.Id, name, page.CancellationToken) is { } content)
                         {
-                            html = blocks.Render(content.Body);
+                            html = await blocks.RenderAsync(content.Body, BlockContexts.For(null, page), page.CancellationToken).ConfigureAwait(false);
                             break;
                         }
                     }
@@ -906,7 +921,9 @@ public sealed partial class ThemeRuntime : IDisposable
                 tree = sanitizer.Sanitize(tree, new Blocks.SanitizeContext(false));
             }
 
-            await writer.WriteAsync(blocks.Render(tree).Value);
+            var options = BlockContexts.For(page.Request?.Content?.Ref, page);
+            var html = await blocks.RenderAsync(tree, options, page.CancellationToken).ConfigureAwait(false);
+            await writer.WriteAsync(html.Value);
             return Completion.Normal;
 
             static Blocks.BlockTree? TryParse(string json)

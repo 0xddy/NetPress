@@ -191,6 +191,9 @@ public sealed record BlockAttributeDefinition
     /// <summary>引用的目标：<c>content:{类型}</c>、<c>term:{分类法}</c>、<c>user</c>。</summary>
     public string? To { get; init; }
 
+    /// <summary>纯文本的行内内容：类型是 <see cref="BlockAttributeType.RichText"/>（这样才能做内容属性）但保存时不按白名单清洗、输出时整段编码（代码区块的文字）。</summary>
+    public bool Plain { get; init; }
+
     /// <summary>字符串。</summary>
     public static BlockAttributeDefinition Text(string name, string? title = null, string? defaultValue = "", int? maxLength = null, string? pattern = null) =>
         new() { Name = name, Type = BlockAttributeType.Text, Title = title, Default = Json(defaultValue), MaxLength = maxLength, Pattern = pattern };
@@ -222,6 +225,10 @@ public sealed record BlockAttributeDefinition
     /// <summary>行内富文本。</summary>
     public static BlockAttributeDefinition RichText(string name, string? title = null) =>
         new() { Name = name, Type = BlockAttributeType.RichText, Title = title, Default = Json("") };
+
+    /// <summary>纯文本的行内内容（代码）：按 richtext 做内容属性，但不清洗、输出时编码。</summary>
+    public static BlockAttributeDefinition PlainText(string name, string? title = null) =>
+        new() { Name = name, Type = BlockAttributeType.RichText, Title = title, Default = Json(""), Plain = true };
 
     /// <summary>媒体引用。</summary>
     public static BlockAttributeDefinition Media(string name, string? title = null) =>

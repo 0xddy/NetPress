@@ -3,7 +3,12 @@ namespace NetPress.Theming.Liquid;
 /// <summary>核心默认（分层合并的最底层）：基础设计令牌与区块默认样式。主题没定义的槽位从这里来，所以任何主题都有完整的 <c>--np-*</c> 集合。</summary>
 public static class CoreTheme
 {
-    /// <summary>默认的 <c>settings</c>。</summary>
+    /// <summary>
+    /// 默认的 <c>settings</c>。<c>spacing.spacingSizes</c> 是带 slug 的间距刻度（<c>spacing.scale</c> 是旧的按序号出令牌的那组，两者并存）：
+    /// 编辑器的间距控件按它出选项，supports 包装输出 <c>has-padding-{slug}</c> / <c>has-margin-top-{slug}</c> / <c>has-margin-bottom-{slug}</c>，
+    /// 规则由 <see cref="StyleCss.Presets"/> 生成。slug 用 <c>10…60</c> 的数字刻度（与 WordPress 的 <c>spacingSizes</c> 一致），
+    /// 主题可以整组替换或按 slug 覆盖单个。
+    /// </summary>
     public const string SettingsJson = """
         {
           "color": {
@@ -29,7 +34,17 @@ public static class CoreTheme
             ]
           },
           "layout": { "contentSize": "720px", "wideSize": "1200px" },
-          "spacing": { "scale": [ "0.25rem", "0.5rem", "1rem", "2rem", "4rem" ] }
+          "spacing": {
+            "scale": [ "0.25rem", "0.5rem", "1rem", "2rem", "4rem" ],
+            "spacingSizes": [
+              { "slug": "10", "name": "最小", "value": "0.5rem" },
+              { "slug": "20", "name": "小", "value": "0.75rem" },
+              { "slug": "30", "name": "中", "value": "1rem" },
+              { "slug": "40", "name": "大", "value": "1.5rem" },
+              { "slug": "50", "name": "很大", "value": "2rem" },
+              { "slug": "60", "name": "最大", "value": "3rem" }
+            ]
+          }
         }
         """;
 

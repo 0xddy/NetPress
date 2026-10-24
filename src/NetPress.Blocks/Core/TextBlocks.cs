@@ -3,9 +3,35 @@ using System.Text.Json;
 
 namespace NetPress.Blocks;
 
+/// <summary>
+/// 文本区块自己的根 class：对齐与首字下沉。对齐不走 supports 包装——段落与标题的 <c>align</c> 是定义里声明的枚举属性
+/// （只有 left / center / right 三档，输出 <c>has-text-align-*</c>），而图片、多列、分组的 <c>align</c> 是 supports 的
+/// 宽度对齐（输出 <c>alignwide</c> 这类 class），两者语义不同。
+/// </summary>
+internal static class TextBlockClasses
+{
+    /// <summary>算根 class：居中 / 右对齐加 <c>has-text-align-{值}</c>（左对齐不加），首字下沉加 <c>has-drop-cap</c>；都没有时返回 <see langword="null"/>。</summary>
+    /// <param name="align">对齐。</param>
+    /// <param name="dropCap">首字下沉。</param>
+    /// <returns>class 串；没有为 <see langword="null"/>。</returns>
+    public static string? For(string? align, bool dropCap = false)
+    {
+        var alignment = align is "center" or "right" ? "has-text-align-" + align : null;
+        return (alignment, dropCap) switch
+        {
+            (null, false) => null,
+            (null, true) => "has-drop-cap",
+            ({ } value, false) => value,
+            ({ } value, true) => value + " has-drop-cap",
+        };
+    }
+}
+
 /// <summary>段落的属性。</summary>
 /// <param name="Text">行内富文本（保存时已按白名单清洗，原样输出）。</param>
-public sealed record ParagraphAttrs(string? Text);
+/// <param name="Align">对齐：<c>left</c> / <c>center</c> / <c>right</c>。</param>
+/// <param name="DropCap">首字下沉。</param>
+public sealed record ParagraphAttrs(string? Text, string? Align, bool? DropCap);
 
 /// <summary><c>core/paragraph</c> 的渲染器：<c>&lt;p&gt;…&lt;/p&gt;</c>，文字原样输出。</summary>
 public sealed class ParagraphBlock : BlockRenderer<ParagraphAttrs>
@@ -14,14 +40,16 @@ public sealed class ParagraphBlock : BlockRenderer<ParagraphAttrs>
     public override ValueTask<Html> RenderAsync(BlockRenderContext<ParagraphAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ValueTask.FromResult(new Html($"<p>{context.TypedAttrs?.Text}</p>\n"));
+        var wrapper = context.Wrapper(TextBlockClasses.For(context.TypedAttrs?.Align, context.TypedAttrs?.DropCap == true));
+        return ValueTask.FromResult(new Html($"<p{wrapper}>{context.TypedAttrs?.Text}</p>\n"));
     }
 }
 
 /// <summary>标题的属性。</summary>
 /// <param name="Text">行内富文本。</param>
 /// <param name="Level">级别 1–6。</param>
-public sealed record HeadingAttrs(string? Text, int? Level);
+/// <param name="Align">对齐：<c>left</c> / <c>center</c> / <c>right</c>。</param>
+public sealed record HeadingAttrs(string? Text, int? Level, string? Align);
 
 /// <summary><c>core/heading</c> 的渲染器：<c>&lt;h{级别}&gt;</c>，级别夹到 1–6。</summary>
 public sealed class HeadingBlock : BlockRenderer<HeadingAttrs>
@@ -31,7 +59,8 @@ public sealed class HeadingBlock : BlockRenderer<HeadingAttrs>
     {
         ArgumentNullException.ThrowIfNull(context);
         var level = Math.Clamp(context.TypedAttrs?.Level ?? 2, 1, 6);
-        return ValueTask.FromResult(new Html($"<h{level}>{context.TypedAttrs?.Text}</h{level}>\n"));
+        var wrapper = context.Wrapper(TextBlockClasses.For(context.TypedAttrs?.Align));
+        return ValueTask.FromResult(new Html($"<h{level}{wrapper}>{context.TypedAttrs?.Text}</h{level}>\n"));
     }
 }
 
@@ -49,7 +78,7 @@ public sealed class ListBlock : BlockRenderer<ListAttrs>
         ArgumentNullException.ThrowIfNull(context);
         var tag = context.TypedAttrs?.Ordered == true ? "ol" : "ul";
         var html = new StringBuilder(128);
-        html.Append('<').Append(tag).Append(">\n");
+        html.Append('<').Append(tag).Append(context.Wrapper()).Append(">\n");
         if (context.TypedAttrs?.Items is { } items)
         {
             foreach (var item in items)
@@ -67,14 +96,15 @@ public sealed class ListBlock : BlockRenderer<ListAttrs>
 /// <param name="Text">行内富文本。</param>
 public sealed record ListItemAttrs(string? Text);
 
-/// <summary><c>core/list-item</c> 的渲染器：<c>&lt;li&gt;…&lt;/li&gt;</c>。嵌套子列表随第 3 周的 supports 包装一起做，这里先不输出子区块。</summary>
+/// <summary><c>core/list-item</c> 的渲染器：<c>&lt;li&gt;…&lt;/li&gt;</c>，子列表接在文字后面。</summary>
 public sealed class ListItemBlock : BlockRenderer<ListItemAttrs>
 {
     /// <inheritdoc />
     public override ValueTask<Html> RenderAsync(BlockRenderContext<ListItemAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ValueTask.FromResult(new Html($"<li>{context.TypedAttrs?.Text}</li>\n"));
+        var children = context.ChildrenHtml.Value;
+        return ValueTask.FromResult(new Html($"<li{context.Wrapper()}>{context.TypedAttrs?.Text}{(children.Length == 0 ? "" : "\n" + children)}</li>\n"));
     }
 }
 
@@ -91,7 +121,7 @@ public sealed class QuoteBlock : BlockRenderer<QuoteAttrs>
     {
         ArgumentNullException.ThrowIfNull(context);
         var html = new StringBuilder(96);
-        html.Append("<blockquote><p>").Append(context.TypedAttrs?.Text).Append("</p>");
+        html.Append("<blockquote").Append(context.Wrapper()).Append("><p>").Append(context.TypedAttrs?.Text).Append("</p>");
         if (context.TypedAttrs?.Citation is { Length: > 0 } citation)
         {
             html.Append("<cite>").Append(Html.Escape(citation)).Append("</cite>");
@@ -104,7 +134,7 @@ public sealed class QuoteBlock : BlockRenderer<QuoteAttrs>
 
 /// <summary>代码的属性。</summary>
 /// <param name="Text">源码（输出时整段 HTML 编码，不按富文本清洗）。</param>
-/// <param name="Language">语言（高亮随第 3 周的前台样式一起做，这里不输出）。</param>
+/// <param name="Language">语言（高亮由主题样式做，这里只放到 <c>&lt;code&gt;</c> 的 class 上）。</param>
 public sealed record CodeAttrs(string? Text, string? Language);
 
 /// <summary><c>core/code</c> 的渲染器：<c>&lt;pre&gt;&lt;code&gt;</c>，源码整段编码。</summary>
@@ -114,7 +144,7 @@ public sealed class CodeBlock : BlockRenderer<CodeAttrs>
     public override ValueTask<Html> RenderAsync(BlockRenderContext<CodeAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ValueTask.FromResult(new Html($"<pre><code>{Html.Escape(context.TypedAttrs?.Text ?? "")}</code></pre>\n"));
+        return ValueTask.FromResult(new Html($"<pre{context.Wrapper()}><code>{Html.Escape(context.TypedAttrs?.Text ?? "")}</code></pre>\n"));
     }
 }
 
@@ -122,22 +152,30 @@ public sealed class CodeBlock : BlockRenderer<CodeAttrs>
 /// <param name="Html">一段 HTML（没有 <c>html:unfiltered</c> 能力时保存前已按块级白名单清洗）。</param>
 public sealed record HtmlAttrs(string? Html);
 
-/// <summary><c>core/html</c> 的渲染器：原样输出，末尾补换行。</summary>
+/// <summary>
+/// <c>core/html</c> 的渲染器：原样输出，末尾补换行。这块没有自己的根元素，所以 supports 包装
+/// （自定义 class、锚点）只在确实有东西要放时才包一层 <c>&lt;div&gt;</c>——什么都没声明时输出和从前一样。
+/// </summary>
 public sealed class HtmlBlock : BlockRenderer<HtmlAttrs>
 {
     /// <inheritdoc />
     public override ValueTask<Html> RenderAsync(BlockRenderContext<HtmlAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ValueTask.FromResult(new Html($"{context.TypedAttrs?.Html}\n"));
+        var raw = context.TypedAttrs?.Html;
+        return ValueTask.FromResult(context.WrapperAttributes.IsEmpty
+            ? new Html($"{raw}\n")
+            : new Html($"<div{context.Wrapper()}>{raw}</div>\n"));
     }
 }
 
 /// <summary><c>core/separator</c> 的渲染器：<c>&lt;hr&gt;</c>。</summary>
 public sealed class SeparatorBlock : BlockRenderer
 {
-    private static readonly Html Rule = new("<hr>\n");
-
     /// <inheritdoc />
-    public override ValueTask<Html> RenderAsync(BlockRenderContext context) => ValueTask.FromResult(Rule);
+    public override ValueTask<Html> RenderAsync(BlockRenderContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return ValueTask.FromResult(new Html($"<hr{context.Wrapper()}>\n"));
+    }
 }

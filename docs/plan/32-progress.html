@@ -14,6 +14,52 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-24 · 阶段 7 第 3 周：渲染管线——七步与三个钩子、supports 包装、区块级缓存、Liquid 区块模板与主题覆盖、单块预览 / 调色板 / 嵌入端点、新五个区块的渲染器</h2>
+<p>按 <a href="38-block-editor-phase7.html">38</a> §六第 3 周。管线、钩子、包装、缓存由主管做；主题侧（Liquid 区块模板、异步正文、调色板、预设 class）与区块侧（新渲染器、嵌入、端点、Events 示例区块、基准）两位执行者并行。第 2 周留下的三件事（分发器的生命周期、代码区块的纯文本标记、嵌入的 HTML 清洗）本周一并解决。</p>
+
+<h3>本周验收对照（38 §六 第 3 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>七步管线与三个钩子</td><td>通过</td><td><code>BlockPipelineTests</code>：<code>Blocks.Attributes</code> 改段落文字、<code>Blocks.Takeover</code> 接管分隔线、<code>Blocks.Rendered</code> 给标题加注释、<code>Blocks.Unknown</code> 给未知类型占位；父区块按 <code>providesContext</code> 把 <code>contentId</code> 下传、顶层上下文也下传；没有请求时管线自己开作用域（钩子是作用域服务）</td></tr>
+  <tr><td>区块级缓存与标签</td><td>通过</td><td>声明了 <code>cache</code> 的区块第二次不再渲染、属性变了是另一个键、<code>RenderBlockAsync</code> 报告 <code>block:{名}</code> + 模板展开的 <code>content:{attrs.target}</code> + 渲染器加的标签、<code>RemoveByTag</code> 后重新渲染、预览不走缓存</td></tr>
+  <tr><td>supports 包装与 <code>is-style-*</code></td><td>通过</td><td><code>BlockWrapper.Build</code>：对齐（只认声明里的）、背景 / 文字色（<code>has-background has-{槽}-background-color</code>）、内外边距、样式变体（要在样式注册表里登记过）、自定义类（按 token 过滤）、锚点（数字开头的丢掉）；渲染器用 <code>context.Wrapper("自己的 class")</code> 合并到根元素</td></tr>
+  <tr><td>主题 <code>blocks/*.liquid</code> 覆盖与 Liquid 区块模板</td><td>通过</td><td><code>BlockThemingTests</code> 6 个：临时插件目录里的 <code>block.json</code> + <code>render.liquid</code> 经管线渲染（<code>attrs</code>、<code>children</code>、<code>block.wrapper_attributes</code> 都能用）；临时主题的 <code>blocks/core/quote.liquid</code> 被认出并渲染出模板的输出（管线里主题覆盖优先于 C# 渲染器，端到端断言）；<code>content.body</code> 异步渲染、页面快照全绿；调色板服务给出 Aurora 的颜色；全局样式表含 <code>.has-{slug}-background-color</code> 与 <code>.alignwide</code></td></tr>
+  <tr><td><code>Blocks.Unknown</code></td><td>通过</td><td>见第一行；缺省什么都不输出</td></tr>
+  <tr><td>单块预览端点与调色板端点、oEmbed 端点</td><td>通过</td><td><code>BlockPreviewApiTests</code>：<code>POST /blocks/render</code> 接 <code>{ block, context }</code> 单块（预览模式，返回 html 与 cacheTags；整棵树的 <code>body</code> / <code>tree</code> 仍可用）；<code>GET /blocks/palette</code>（颜色 / 字号 / 间距，带 ETag）；<code>POST /embeds</code>（401 / 订阅者 403 / 作者 200 / 不认识 422 / 坏请求 400，能力 <code>media:upload</code>）</td></tr>
+  <tr><td>核心渲染器迁移（图集 / 视频 / 嵌入 / 表格 / 按钮）</td><td>通过</td><td><code>BlockRenderersTests</code>：图集（按媒体 ID 取地址、缺的跳过、加 <code>media:{id}</code> 标签）、视频（<code>media</code> 或 <code>src</code>、海报、布尔属性只在真时输出）、嵌入（提供者 iframe，不认识的渲染成链接）、表格（<code>rows[].cells[]</code>、表头、说明）、按钮组 / 按钮；段落 / 标题的 <code>has-text-align-*</code> 与 <code>has-drop-cap</code>、分组的 <code>tagName</code>、列表项嵌套列表、图片按媒体补地址与尺寸并可包链接；12 个老渲染器的根元素都带 <code>Wrapper</code>，没有 supports 属性时输出一字不改（<code>UnitTests</code> 快照未动）</td></tr>
+  <tr><td>Events 示例的 C# 区块</td><td>通过</td><td><code>samples/Events/EventCardBlock.cs</code>：<code>netpress.samples.events/event-card</code>（<code>event</code> 引用 + <code>showMap</code>；supports 宽 / 通栏、锚点；<code>cache.tags content:{attrs.event}</code>），<code>SampleTests</code> 里经站点渲染出标题、时间、地点与地图占位；没选活动不输出</td></tr>
+  <tr><td>前台快照回归全绿；渲染基准</td><td>通过</td><td>前台与主题快照全绿（只有 <code>np-styles</code> 的哈希因预设 class 变长而变）；<code>BlocksBenchmarkTests</code>（<code>NETPRESS_BENCHMARK=1</code>）：200 块混合树 × 10,000 次 5.7–7.3 s，中位 376–562 µs / 次（每块约 2 µs），p95 1.5–2.0 ms；声明缓存的区块 200,000 次只真渲染一次，命中率 100%；断言中位 &lt; 1 ms、p95 &lt; 4 ms</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK（主管）</td><td><code>BlockHooks</code>：<code>Attributes</code>（按区块分键的异步过滤，值是可写的 <code>JsonObject</code>）、<code>Takeover</code>（按区块分键的接管）、<code>Rendered</code>（按区块分键的同步过滤）、<code>Unknown</code>；<code>IBlockRenderer.RenderAsync(tree, BlockRenderOptions, ct)</code> 与 <code>RenderBlockAsync(block, …) → BlockRenderResult(html, cacheTags)</code>（都是接口缺省实现，旧实现不破）、<code>BlockRenderOptions { Context, Preview }</code>；<code>BlockRenderContext</code> 多了 <code>WrapperAttributes</code> / <code>Wrapper(className)</code> / <code>Options</code>，<code>BlockRenderer&lt;TAttrs&gt;</code> 把类型化上下文里加的缓存标签回传；<code>IBlockTemplateRenderer</code>（主题子系统实现，渲染 Liquid 区块模板）；<code>IEmbedResolver</code> / <code>EmbedResult</code>；<code>IThemePalette</code> / <code>ThemePreset</code>；<code>BlockAttributeDefinition.Plain</code> 与 <code>PlainText(name)</code>（代码区块的文字：按 richtext 做内容属性但不清洗）</td></tr>
+  <tr><td>管线（主管）</td><td><code>CoreBlockRenderer</code> 重写成七步：解析 → <code>BlockSchema.Migrate</code> / <code>ApplyDefaults</code> / <code>Blocks.Attributes</code> → 上下文（<code>providesContext</code>）→ <code>Blocks.Takeover</code> / 区块级缓存（键 = 名字 + 定义版本 + 属性 + 子树 + vary 的上下文与用户；标签 = <code>block:{名}</code> + <code>cache.tags</code> 模板展开）→ 渲染（C# 渲染器从请求作用域解析、一次渲染内按类型复用；Liquid 交给 <code>IBlockTemplateRenderer</code>）→ <code>BlockWrapper</code> + <code>Blocks.Rendered</code>。每次渲染从 <code>IHttpContextAccessor</code> 拿请求作用域，没有请求就自己开一个；同步 <code>Render</code> 只接受同步完成的管线，失败时把真正的异常抛出</td></tr>
+  <tr><td>主题侧（执行者）</td><td><code>LiquidBlockTemplateRenderer</code>（<code>IBlockTemplateRenderer</code>：主题层叠 <code>blocks/{ns}/{name}.liquid</code>（覆盖 → 子 → 父 → 插件 → 核心）→ 定义里的模板；按路径缓存、按修改时间失效；缺模板每路径告警一次、出错记日志给空；模板变量 <code>block</code>（id / type / attrs / wrapper_attributes）、<code>attrs</code>、<code>children</code>、<code>context</code>）；<code>ContentView.body</code> 改成 Fluid 的异步成员（<code>Register&lt;ContentView, Html&gt;("body", …)</code> 覆盖反射成员，仍是惰性、记忆化），<code>{% blocks %}</code> / <code>{% region %}</code> 改 <code>await RenderAsync</code>，选项带 <code>contentId</code> / <code>contentType</code> / <code>contentRef</code>（页面上下文以 <code>np.page</code> 键随行，模板看不到）；<code>ThemePalette</code>（<code>IThemePalette</code>：合并后 settings 的调色板 / 字号 / 间距）；<code>StyleCss.Presets</code>：<code>.has-{slug}-color</code> / <code>-background-color</code>、<code>.has-padding-{slug}</code>、<code>.has-margin-top / bottom-{slug}</code>、<code>.alignwide</code>（<code>layout.wideSize</code>，缺省 1200px）/ <code>.alignfull</code> / <code>left</code> / <code>right</code> / <code>center</code>、<code>.has-text-align-*</code>；核心默认多了 <code>spacing.spacingSizes</code>（10–60 → 0.5–3rem）</td></tr>
+  <tr><td>区块侧（执行者）</td><td><code>Core/MediaBlocks.cs</code>（图集 / 视频 / 嵌入）、<code>TableBlock.cs</code>、<code>ButtonBlocks.cs</code>；老渲染器全部接上 <code>Wrapper</code>；<code>Embeds/EmbedResolver.cs</code>（<code>IEmbedResolver</code>：B 站 / YouTube / Vimeo 的地址规则 → iframe，ID 按正则校验；提供者表注册为只读列表，阶段 8 再开放）；<code>core/embed</code> 去掉 <code>html</code> 属性、<code>core/code</code> 的文字改 <code>PlainText</code>、表格 <code>rows</code> 定成 <code>[{ cells: [richtext] }]</code> 好让清洗器按定义清洗；接口：<code>POST /blocks/render</code> 单块 + 上下文、<code>GET /blocks/palette</code>、<code>POST /embeds</code>；<code>samples/Events/EventCardBlock.cs</code>；<code>BlocksBenchmarkTests</code></td></tr>
+  <tr><td>测试</td><td>新增 46 个：内容 <code>BlockPipelineTests</code> 5、<code>BlockThemingTests</code> 6、<code>BlockRenderersTests</code>、<code>BlockPreviewApiTests</code>、<code>BlocksBenchmarkTests</code>（默认跳过）等；<code>BlocksTests</code> 跟着定义调整。Debug 与 Release 各 965 个测试：947 过、18 个默认跳过，Release 零警告，<code>dotnet format</code> 干净；端到端 15 / 15；editor 的 vitest 12 个</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>包装属性由渲染器放，不由管线外包一层</td><td>段落、标题的根元素就是 <code>&lt;p&gt;</code>、<code>&lt;h2&gt;</code>，外面再包 <code>&lt;div&gt;</code> 会改现有输出与主题样式；所以管线算好 <code>BlockWrapperAttributes</code>，渲染器用 <code>context.Wrapper("自己的 class")</code> 合并到根元素（Liquid 里是 <code>{{ block.wrapper_attributes }}</code>），与 WordPress 的 <code>get_block_wrapper_attributes</code> 同一思路。supports 的值是「隐含属性」（<code>align</code> / <code>backgroundColor</code> / <code>textColor</code> / <code>padding</code> / <code>marginTop</code> / <code>marginBottom</code> / <code>anchor</code> / <code>className</code> / <code>style</code>），定义里不声明，编辑器按 supports 写</td></tr>
+  <tr><td>缓存里的标签</td><td><code>IObjectCache</code> 的标签要在工厂跑之前给，所以能让区块缓存失效的只有定义里的 <code>cache.tags</code>（含 <code>{attrs.x}</code> 展开）；渲染器在上下文里加的标签只随结果上报（<code>RenderBlockAsync</code>、页面缓存用），不参与区块缓存失效——文档里写明</td></tr>
+  <tr><td>缓存键带子树</td><td>容器的输出含子块，<code>vary: attrs</code> 不够：键里加子树 JSON 的哈希，容器声明缓存也不会串</td></tr>
+  <tr><td>静态初始化顺序</td><td><code>BlockRenderOptions.Default</code> 排在空字典字段前面，<code>Default.Context</code> 曾是 null；按文本顺序初始化，字段挪到前面。同步 <code>Render</code> 原来把任何失败都报成「需要异步」，改成重新抛出真正的异常后才看见</td></tr>
+  <tr><td>嵌入不取 oEmbed</td><td>38 写的「oEmbed 取回与缓存」改成按提供者地址规则生成 iframe（B 站、YouTube、Vimeo），不发网络请求、不信任存储里的 HTML（<code>core/embed</code> 去掉了 <code>html</code> 属性）；真正的 oEmbed 发现留到有需要时</td></tr>
+  <tr><td>主题模板优先于 C# 渲染器</td><td>管线原来只在定义是 Liquid 时才找模板渲染器，主题的 <code>blocks/core/quote.liquid</code> 压不过核心渲染器；给 <code>IBlockTemplateRenderer</code> 加了 <code>HasThemeTemplate(name)</code>（接口缺省实现返回假），管线先问它、有覆盖就用模板</td></tr>
+  <tr><td>页面上下文怎么进模板渲染器</td><td><code>BlockTemplateRequest</code> 没有请求态的槽位，主题侧把 <code>PageContext</code> 放在上下文字典的 <code>np.page</code> 键里随行、模板看不到——能用，但该有个正式的槽，第 4 周顺手加</td></tr>
+  <tr><td>图片的对齐缺省</td><td>枚举属性缺省取第一个值，图片的 <code>align</code> 曾缺省 <code>left</code>，包装给每张图加 <code>alignleft</code>（左浮动）——改成取值多一个 <code>none</code> 且缺省 <code>none</code>，包装对 <code>none</code> 不出 class；编辑器镜像同步</td></tr>
+  <tr><td>预设槽名可以是数字</td><td>主题的间距槽是 10–60，包装的槽名正则原来要求字母开头，<code>has-padding-40</code> 出不来——改成允许数字开头</td></tr>
+  <tr><td>缺的活动仍带 <code>content:{id}</code> 标签</td><td>定义里的 <code>cache.tags</code> 不管渲染器输出什么都会展开；活动卡片选了不存在的活动也带 <code>content:999</code>，无害（那条内容出现时正好失效）</td></tr>
+  <tr><td>这周没做的</td><td>资源那一步（区块的 <code>style</code> / <code>viewModule</code> 进资源队列，要先在资源注册表登记，随第 8 周插件区块）；<code>BlockTemplateRequest</code> 的页面上下文槽；嵌入的真 oEmbed 发现；渲染器加的标签参与区块缓存失效（要缓存接口支持事后补标签）；<code>/blocks/render</code> 的 <code>body</code> 旧字段名与 <code>tree</code> 并存，下一版去掉一个</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>第 4 周按 38：编辑器内核接进 P05（替换第 3 周编辑器，隐藏字段契约不变）、键盘与输入法、粘贴（HTML / Markdown / 纯文本 → 区块）、画布基础（区块包装、选中 / 悬停、工具栏锚点）。E1–E9 等用户审过再做第 5、6 周的界面。</p>
+
 <h2>2026-10-24 · 阶段 7 第 2 周：区块定义——SDK 契约、注册表、schema 校验与迁移、block.json、GET /blocks、设计板 E5–E9</h2>
 <p>按 <a href="38-block-editor-phase7.html">38</a> §六第 2 周：区块定义进 SDK 与注册表（<code>shell.Blocks</code>），核心区块定义化、渲染器拆成每块一个，属性 schema 的校验 / 缺省值 / 版本迁移，<code>block.json</code> 的解析与扫描，<code>GET /api/v1/blocks</code> 给编辑器全量定义，编辑器改为从接口取定义；设计板 E5–E9。</p>
 

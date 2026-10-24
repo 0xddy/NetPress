@@ -1,0 +1,120 @@
+using System.Text.RegularExpressions;
+
+namespace NetPress.Blocks;
+
+/// <summary>
+/// 一个嵌入提供者：按地址规则认出自己的视频 ID，再按固定模板给出播放器地址与规范化后的页面地址。
+/// 核心只按这张表生成 iframe，不请求网络、不解析 oEmbed、不信任用户给的 HTML。
+/// </summary>
+/// <remarks>
+/// 提供者表是 Shell 单例的 <see cref="IReadOnlyList{T}"/>（<see cref="EmbedResolver.DefaultProviders"/>），
+/// 插件现在还不能往里加——开放登记接口是阶段 8 的事（届时会是 <c>shell.Embeds.Add(…)</c> 这样的注册表，
+/// 带插件归属与冻结语义）。在那之前要加提供者只能替换 Shell 容器里的这份列表。
+/// </remarks>
+public sealed record EmbedProvider
+{
+    /// <summary>提供者名（小写，用在 <c>np-embed--{名字}</c> class 上）。</summary>
+    public required string Name { get; init; }
+
+    /// <summary>iframe 的 <c>title</c>，也是 <see cref="EmbedResult.Title"/>。</summary>
+    public required string Title { get; init; }
+
+    /// <summary>从地址里取出已校验的 ID；不是本提供者的地址返回 <see langword="null"/>。</summary>
+    public required Func<string, string?> Match { get; init; }
+
+    /// <summary>播放器地址（ID → 地址）。</summary>
+    public required Func<string, string> Player { get; init; }
+
+    /// <summary>规范化后的页面地址（ID → 地址）。</summary>
+    public required Func<string, string> Canonical { get; init; }
+}
+
+/// <summary>
+/// <see cref="IEmbedResolver"/> 的核心实现：一张静态提供者表（哔哩哔哩、YouTube、Vimeo），ID 由正则校验，
+/// 白名单之外的地址一律返回 <see langword="null"/>（前台渲染成普通链接）。不访问网络，所以解析是同步完成的。
+/// </summary>
+public sealed partial class EmbedResolver : IEmbedResolver
+{
+    /// <summary>核心内置的提供者，按匹配顺序。</summary>
+    public static IReadOnlyList<EmbedProvider> DefaultProviders { get; } =
+    [
+        new EmbedProvider
+        {
+            Name = "bilibili",
+            Title = "哔哩哔哩视频",
+            Match = static url => Capture(Bilibili(), url),
+            Player = static id => $"https://player.bilibili.com/player.html?bvid={id}&autoplay=0",
+            Canonical = static id => $"https://www.bilibili.com/video/{id}",
+        },
+        new EmbedProvider
+        {
+            Name = "youtube",
+            Title = "YouTube 视频",
+            Match = static url => Capture(YouTube(), url),
+            Player = static id => $"https://www.youtube-nocookie.com/embed/{id}",
+            Canonical = static id => $"https://www.youtube.com/watch?v={id}",
+        },
+        new EmbedProvider
+        {
+            Name = "vimeo",
+            Title = "Vimeo 视频",
+            Match = static url => Capture(Vimeo(), url),
+            Player = static id => $"https://player.vimeo.com/video/{id}",
+            Canonical = static id => $"https://vimeo.com/{id}",
+        },
+    ];
+
+    private readonly IReadOnlyList<EmbedProvider> _providers;
+
+    /// <summary>创建解析器。</summary>
+    /// <param name="providers">提供者表；不给时用 <see cref="DefaultProviders"/>。</param>
+    public EmbedResolver(IReadOnlyList<EmbedProvider>? providers = null) => _providers = providers ?? DefaultProviders;
+
+    /// <inheritdoc />
+    public ValueTask<EmbedResult?> ResolveAsync(string url, CancellationToken cancellationToken = default) =>
+        new(Resolve(url));
+
+    /// <summary>同步解析（不访问网络，所以和 <see cref="ResolveAsync"/> 等价）。</summary>
+    /// <param name="url">地址。</param>
+    /// <returns>结果；不认识的地址为 <see langword="null"/>。</returns>
+    public EmbedResult? Resolve(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        var trimmed = url.Trim();
+        foreach (var provider in _providers)
+        {
+            if (provider.Match(trimmed) is not { Length: > 0 } id)
+            {
+                continue;
+            }
+
+            var html = new Html(
+                $"<iframe src=\"{Html.Escape(provider.Player(id))}\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{Html.Escape(provider.Title)}\"></iframe>");
+            return new EmbedResult(provider.Name, html, provider.Title, provider.Canonical(id));
+        }
+
+        return null;
+    }
+
+    private static string? Capture(Regex pattern, string url)
+    {
+        var match = pattern.Match(url);
+        return match.Success ? match.Groups[1].Value : null;
+    }
+
+    // BV 号是固定 10 位的字母数字（av 号与分 P 参数不收）
+    [GeneratedRegex(@"^https?://(?:www\.|m\.)?bilibili\.com/video/(BV[0-9A-Za-z]{10})(?:[/?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Bilibili();
+
+    // watch?v=、youtu.be/、shorts/ 三种写法，ID 固定 11 位
+    [GeneratedRegex(@"^https?://(?:(?:www\.|m\.)?youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})(?:[/?&#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex YouTube();
+
+    // 纯数字 ID；player.vimeo.com/video/{id} 也收
+    [GeneratedRegex(@"^https?://(?:www\.|player\.)?vimeo\.com/(?:video/)?([0-9]{6,12})(?:[/?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Vimeo();
+}

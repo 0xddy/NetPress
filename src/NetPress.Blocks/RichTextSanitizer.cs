@@ -78,13 +78,15 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
 /// 渲染器仍然认 <c>items</c>。
 /// </summary>
 /// <remarks>
-/// 例外：<c>core/code</c> 的 <c>text</c> 在定义里是 richtext（注册表要求内容属性必须是 richtext），但它是源码，
-/// 渲染时整段 HTML 编码，所以这里不清洗。见 <see cref="Unsanitized"/>。
+/// 例外由定义自己声明：<see cref="BlockAttributeDefinition.Plain"/> 为真的 richtext 属性（<c>core/code</c> 的 <c>text</c> 就是
+/// 用 <see cref="BlockAttributeDefinition.PlainText"/> 声明的）是纯文本的行内内容，保存时不清洗、渲染时整段 HTML 编码，
+/// 所以这里跳过——不再按区块名硬编码。
+/// 「对象元素的数组」属性按表格约定处理：每个元素的 <c>cells</c> 数组里的字符串按行内白名单清洗（见 <see cref="TableBlock"/>）。
 /// </remarks>
 public sealed class BlockSanitizer : IBlockSanitizer
 {
-    /// <summary>声明成 richtext 但不清洗的属性：<c>区块名/属性名</c>。</summary>
-    private static readonly HashSet<string> Unsanitized = new(["core/code/text"], StringComparer.Ordinal);
+    /// <summary>表格型属性里存单元格的键。</summary>
+    private const string CellsKey = "cells";
 
     private readonly IRichTextSanitizer _sanitizer;
     private readonly IBlockRegistry _registry;
@@ -128,9 +130,13 @@ public sealed class BlockSanitizer : IBlockSanitizer
         {
             foreach (var attribute in definition.Attributes)
             {
-                if (attribute.Type == BlockAttributeType.RichText && !Unsanitized.Contains($"{definition.Name}/{attribute.Name}"))
+                if (attribute.Type == BlockAttributeType.RichText && !attribute.Plain)
                 {
                     attrsChanged |= Clean(attrs, attribute.Name, _sanitizer.SanitizeInline);
+                }
+                else if (attribute is { Type: BlockAttributeType.List, Items: BlockAttributeType.Record })
+                {
+                    attrsChanged |= CleanRows(attrs, attribute.Name);
                 }
             }
 
@@ -193,6 +199,41 @@ public sealed class BlockSanitizer : IBlockSanitizer
         }
 
         return blocks;
+    }
+
+    /// <summary>表格型属性：数组里每个对象的 <c>cells</c> 数组，字符串逐个按行内白名单清洗。</summary>
+    private bool CleanRows(JsonObject attrs, string name)
+    {
+        if (attrs[name] is not JsonArray rows)
+        {
+            return false;
+        }
+
+        var changed = false;
+        foreach (var row in rows)
+        {
+            if (row is not JsonObject obj || obj[CellsKey] is not JsonArray cells)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < cells.Count; i++)
+            {
+                if (cells[i] is not JsonValue value || !value.TryGetValue<string>(out var text))
+                {
+                    continue;
+                }
+
+                var result = _sanitizer.SanitizeInline(text);
+                if (!string.Equals(result, text, StringComparison.Ordinal))
+                {
+                    cells[i] = result;
+                    changed = true;
+                }
+            }
+        }
+
+        return changed;
     }
 
     private static JsonElement ToElement(JsonObject attrs)

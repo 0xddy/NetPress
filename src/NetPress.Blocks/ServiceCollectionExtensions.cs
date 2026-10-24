@@ -8,7 +8,8 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>
     /// 注册区块子系统：每个 Shell 一份区块注册表（核心 18 个区块 + 插件 <c>blocks/*/block.json</c>）与区块样式注册表，
-    /// 按定义分发的渲染器，以及保存前的清洗（富文本白名单、按定义清洗区块树）。
+    /// 按定义分发的渲染器，嵌入解析（提供者表是 Shell 单例的列表，开放登记是阶段 8 的事），
+    /// 以及保存前的清洗（富文本白名单、按定义清洗区块树）。
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <returns>同一个服务集合。</returns>
@@ -20,6 +21,8 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IBlockRenderer, CoreBlockRenderer>();
             shell.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             shell.AddSingleton<IBlockSanitizer, BlockSanitizer>();
+            shell.AddSingleton(EmbedResolver.DefaultProviders);
+            shell.AddSingleton<IEmbedResolver, EmbedResolver>();
         }));
         services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, BlockRegistryContributor>();

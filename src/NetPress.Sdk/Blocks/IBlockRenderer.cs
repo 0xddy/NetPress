@@ -1,13 +1,55 @@
 namespace NetPress.Blocks;
 
-/// <summary>把区块树渲染成 HTML。阶段 2 是核心区块的最小渲染器；区块注册表、属性过滤、接管与缓存随阶段 7 加入。</summary>
+/// <summary>一次渲染的选项。</summary>
+public sealed record BlockRenderOptions
+{
+    // 静态初始化按文本顺序：空字典要排在 Default 前面，否则 Default 的 Context 是 null
+    private static readonly IReadOnlyDictionary<string, object?> EmptyContext = new Dictionary<string, object?>(StringComparer.Ordinal);
+
+    /// <summary>缺省选项：没有上下文、不是预览。</summary>
+    public static BlockRenderOptions Default { get; } = new();
+
+    /// <summary>顶层上下文，下传给每个区块（<c>contentId</c>、<c>contentType</c>……）；区块再按 <see cref="BlockDefinition.ProvidesContext"/> 往下加。</summary>
+    public IReadOnlyDictionary<string, object?> Context { get; init; } = EmptyContext;
+
+    /// <summary>编辑器预览：不走区块缓存、不排队资源。</summary>
+    public bool Preview { get; init; }
+}
+
+/// <summary>
+/// 把区块树渲染成 HTML。核心实现是七步管线：解析 → 属性（缺省值、迁移、<see cref="BlockHooks.Attributes"/>）→ 上下文 → 缓存 / <see cref="BlockHooks.Takeover"/> →
+/// 渲染（C# 渲染器或 Liquid 模板）→ supports 包装 + <see cref="BlockHooks.Rendered"/> → 资源。
+/// </summary>
 public interface IBlockRenderer
 {
-    /// <summary>能渲染的区块类型名（<c>core/paragraph</c>……）。</summary>
+    /// <summary>有渲染方式的区块类型名（<c>core/paragraph</c>……）。</summary>
     IReadOnlyList<string> SupportedTypes { get; }
 
-    /// <summary>渲染。未知类型的区块前台不输出。</summary>
+    /// <summary>同步渲染：只在所有区块都同步完成时可用（核心区块都是）；遇到真异步的渲染器抛出。模板与过滤器请用 <see cref="RenderAsync"/>。</summary>
     /// <param name="tree">区块树。</param>
     /// <returns>HTML。</returns>
     Html Render(BlockTree tree);
+
+    /// <summary>异步渲染整棵树。</summary>
+    /// <param name="tree">区块树。</param>
+    /// <param name="options">选项；空用缺省。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>HTML。</returns>
+    ValueTask<Html> RenderAsync(BlockTree tree, BlockRenderOptions? options = null, CancellationToken cancellationToken = default) => new(Render(tree));
+
+    /// <summary>渲染一个区块（编辑器的服务端预览用）。</summary>
+    /// <param name="block">区块。</param>
+    /// <param name="options">选项。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>HTML 与这块渲染附带的缓存标签。</returns>
+    ValueTask<BlockRenderResult> RenderBlockAsync(Block block, BlockRenderOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        return new(new BlockRenderResult(Render(new BlockTree { Blocks = [block] }), []));
+    }
 }
+
+/// <summary>渲染一个区块的结果。</summary>
+/// <param name="Html">HTML。</param>
+/// <param name="CacheTags">这块输出的缓存失效标签。</param>
+public sealed record BlockRenderResult(Html Html, IReadOnlyList<string> CacheTags);

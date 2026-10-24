@@ -2,6 +2,7 @@ namespace NetPress.Blocks;
 
 /// <summary>
 /// 核心区块的定义（第一期 18 个，见 38 的决定 6）：名字、标题、分类、图标、属性 schema、内容模型、supports、渲染器。
+/// 18 个全部有 C# 渲染器（<see cref="BlockRenderer{TAttrs}"/> 的子类），由渲染管线按定义分发。
 /// 与编辑器侧的镜像 <c>client/editor/src/schema/definitions.ts</c> 形状一致：属性名、缺省值、内容模型、parent 都按它。
 /// 由 <see cref="BlockRegistryContributor"/> 在建 Shell 时登记；插件与主题可以在 <c>Plugin.Configure</c> 里 <c>shell.Blocks.Remove</c> 掉不想要的。
 /// </summary>
@@ -9,6 +10,9 @@ internal static class CoreBlocks
 {
     /// <summary>对齐的全集。</summary>
     private static readonly string[] AllAligns = ["left", "center", "right", "wide", "full"];
+
+    /// <summary>图片的对齐：缺省 none——没有对齐 class；left 是真正的左浮动。</summary>
+    private static readonly string[] ImageAligns = ["none", "left", "center", "right", "wide", "full"];
 
     /// <summary>只有宽屏与通栏两档（容器区块用）。</summary>
     private static readonly string[] WideAligns = ["wide", "full"];
@@ -76,10 +80,10 @@ internal static class CoreBlocks
             .RenderWith<QuoteBlock>());
 
         // 代码的 text 在编辑器镜像里是 string；服务端声明成 richtext 才满足「内容属性必须是 richtext」这条注册表规则，
-        // 但它既不清洗也不原样输出——渲染时整段 HTML 编码（见 CodeBlock 与 BlockSanitizer.Unsanitized）。
+        // 但它既不清洗也不原样输出——用 PlainText 声明（Plain = true），保存时不按白名单清洗、渲染时整段 HTML 编码（见 CodeBlock）。
         registry.Add("core/code", b => b
             .Title("代码").Category(BlockCategories.Text).Icon("code")
-            .Attribute(BlockAttributeDefinition.RichText("text", "代码"))
+            .Attribute(BlockAttributeDefinition.PlainText("text", "代码"))
             .Attribute(BlockAttributeDefinition.Text("language", "语言"))
             .Content(BlockContent.Inline("text"))
             .RenderWith<CodeBlock>());
@@ -92,7 +96,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
             .Attribute(BlockAttributeDefinition.WholeNumber("width", "宽"))
             .Attribute(BlockAttributeDefinition.WholeNumber("height", "高"))
-            .Attribute(BlockAttributeDefinition.Enum("align", AllAligns, "对齐", "left"))
+            .Attribute(BlockAttributeDefinition.Enum("align", ImageAligns, "对齐", "none"))
             .Attribute(BlockAttributeDefinition.Url("link", "链接"))
             .Content(BlockContent.None)
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true })
@@ -103,7 +107,8 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.List("items", BlockAttributeType.Media, "媒体"))
             .Attribute(BlockAttributeDefinition.WholeNumber("columns", "列数", 3, 1, 8))
             .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
-            .Content(BlockContent.None));
+            .Content(BlockContent.None)
+            .RenderWith<GalleryBlock>());
 
         registry.Add("core/video", b => b
             .Title("视频").Category(BlockCategories.Media).Icon("monitor")
@@ -114,14 +119,17 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Boolean("loop", "循环"))
             .Attribute(BlockAttributeDefinition.Boolean("muted", "静音"))
             .Attribute(BlockAttributeDefinition.Boolean("controls", "显示控件", defaultValue: true))
-            .Content(BlockContent.None));
+            .Content(BlockContent.None)
+            .RenderWith<VideoBlock>());
 
+        // 存储里只留地址与提供者名：嵌入的 HTML 每次按 IEmbedResolver 的白名单重新生成，
+        // 所以没有「嵌入代码」属性——存下来的 HTML 既不可信，也会随提供者改版过期
         registry.Add("core/embed", b => b
             .Title("嵌入").Category(BlockCategories.Embed).Icon("external")
             .Attribute(BlockAttributeDefinition.Url("url", "地址"))
             .Attribute(BlockAttributeDefinition.Text("provider", "来源"))
-            .Attribute(BlockAttributeDefinition.Text("html", "嵌入代码"))
-            .Content(BlockContent.None));
+            .Content(BlockContent.None)
+            .RenderWith<EmbedBlock>());
 
         registry.Add("core/separator", b => b
             .Title("分隔线").Category(BlockCategories.Design).Icon("divider")
@@ -130,7 +138,8 @@ internal static class CoreBlocks
 
         registry.Add("core/buttons", b => b
             .Title("按钮组").Category(BlockCategories.Design).Icon("link")
-            .Content(BlockContent.Blocks("core/button")));
+            .Content(BlockContent.Blocks("core/button"))
+            .RenderWith<ButtonsBlock>());
 
         registry.Add("core/button", b => b
             .Title("按钮").Category(BlockCategories.Design).Icon("link")
@@ -139,7 +148,8 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("target", ["_self", "_blank"], "打开方式", "_self"))
             .Attribute(BlockAttributeDefinition.Text("style", "样式"))
             .Content(BlockContent.Inline("text"))
-            .Parent("core/buttons"));
+            .Parent("core/buttons")
+            .RenderWith<ButtonBlock>());
 
         registry.Add("core/columns", b => b
             .Title("多列").Category(BlockCategories.Design).Icon("layout")
@@ -169,12 +179,16 @@ internal static class CoreBlocks
             })
             .RenderWith<GroupBlock>());
 
+        // rows 是「对象元素的数组」，每个元素的形状固定为 { "cells": [richtext, …] }：属性类型系统的 items 只能写一层，
+        // 表达不了「数组的数组」，所以用这个约定代替嵌套类型——BlockSanitizer 按「数组 + 对象元素」认出表格型属性，
+        // 清洗每格的行内富文本（见 TableBlock 的注释）
         registry.Add("core/table", b => b
             .Title("表格").Category(BlockCategories.Text).Icon("grid")
             .Attribute(BlockAttributeDefinition.List("rows", BlockAttributeType.Record, "行"))
             .Attribute(BlockAttributeDefinition.Boolean("hasHeader", "有表头"))
             .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
-            .Content(BlockContent.None));
+            .Content(BlockContent.None)
+            .RenderWith<TableBlock>());
 
         registry.Add("core/html", b => b
             .Title("HTML").Category(BlockCategories.Text).Icon("code")

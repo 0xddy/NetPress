@@ -2,6 +2,7 @@ using System.Text.Json;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Hooks;
+using NetPress.Theming.Liquid;
 
 namespace NetPress.Theming.Views;
 
@@ -167,8 +168,24 @@ public sealed class ContentView
     /// <summary>术语：分类法 → 术语列表（<c>content.terms.category</c>）。</summary>
     public Dictionary<string, List<TermView>> Terms { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>正文 HTML：第一次访问才渲染区块树并经 <c>Content.Body</c>。</summary>
-    public Html Body => _body ??= _hooks.Apply(ContentHooks.Body.For(_content.Type), _blocks.Render(_content.Body), _content.Ref);
+    /// <summary>
+    /// 正文 HTML（模板里的 <c>content.body</c>）：第一次访问才渲染区块树并经 <c>Content.Body</c>，列表投影不碰它就一块都不渲染。
+    /// 由 <c>ThemeRuntime</c> 登记成 Fluid 的异步成员访问器，所以区块走的是 <see cref="IBlockRenderer.RenderAsync"/>，
+    /// Liquid 模板与异步渲染器都能用，不用同步等异步。
+    /// </summary>
+    /// <param name="page">本次请求的页面上下文；区块模板的 <c>{% asset %}</c> 与取消令牌从它来。</param>
+    /// <returns>HTML。</returns>
+    internal async ValueTask<Html> BodyAsync(PageContext? page)
+    {
+        if (_body is { } ready)
+        {
+            return ready;
+        }
+
+        var options = BlockContexts.For(_content.Ref, page);
+        var html = await _blocks.RenderAsync(_content.Body, options, page?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+        return _body ??= _hooks.Apply(ContentHooks.Body.For(_content.Type), html, _content.Ref);
+    }
 
     /// <summary>是否已经渲染过正文（懒加载验证用）。</summary>
     public bool BodyRendered => _body is not null;

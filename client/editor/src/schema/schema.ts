@@ -101,7 +101,7 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
 }
 
 function alignAttr(value: unknown): string | null {
-  return typeof value === "string" && value !== "left" ? value : null;
+  return typeof value === "string" && value !== "left" && value !== "none" ? value : null;
 }
 
 function clampLevel(value: unknown): number {

@@ -106,7 +106,7 @@ public sealed class CoreBlockDefinitionTests
         ("core/image", "caption", "richtext", "\"\""),
         ("core/image", "width", "integer", null),
         ("core/image", "height", "integer", null),
-        ("core/image", "align", "enum", "\"left\""),
+        ("core/image", "align", "enum", "\"none\""),
         ("core/html", "html", "string", "\"\""),
         ("core/columns", "verticalAlign", "enum", "\"top\""),
         ("core/column", "width", "string", "\"\""),
@@ -141,16 +141,11 @@ public sealed class CoreBlockDefinitionTests
         Assert.All(registry.All, static d => Assert.Contains(d.Category, new[] { "text", "media", "design", "embed" }, StringComparer.Ordinal));
         Assert.All(registry.All, static d => Assert.Equal("netpress", d.PluginId));
 
-        // 本周有 C# 渲染器的 12 个，和阶段 2 那张硬编码清单一致
-        string[] rendered = ["core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code", "core/image", "core/separator", "core/columns", "core/column", "core/group", "core/html"];
+        // 18 个全部有 C# 渲染器（第 3 周把图集、视频、嵌入、表格、按钮组、按钮也补齐了），没有一个是「不渲染」
         Assert.Equal(
-            rendered.Order(StringComparer.Ordinal),
+            CoreBlocks.Names.Order(StringComparer.Ordinal),
             registry.All.Where(static d => d.Render.Kind == BlockRenderKind.Renderer).Select(static d => d.Name).Order(StringComparer.Ordinal));
-
-        // 其余的本周不渲染（第 3 周起接 Liquid 与前台样式）
-        Assert.Equal(
-            ["core/gallery", "core/video", "core/embed", "core/buttons", "core/button", "core/table"],
-            registry.All.Where(static d => d.Render.Kind == BlockRenderKind.None).Select(static d => d.Name));
+        Assert.DoesNotContain(registry.All, static d => d.Render.Kind != BlockRenderKind.Renderer);
     }
 
     [Fact]
@@ -567,8 +562,8 @@ public sealed class BlockDispatcherTests
         // SupportedTypes 跟着注册表走
         Assert.DoesNotContain("core/separator", renderer.SupportedTypes);
         Assert.Contains("core/paragraph", renderer.SupportedTypes);
-        Assert.Equal(11, renderer.SupportedTypes.Count);
-        Assert.Equal(12, new CoreBlockRenderer().SupportedTypes.Count);
+        Assert.Equal(17, renderer.SupportedTypes.Count);
+        Assert.Equal(18, new CoreBlockRenderer().SupportedTypes.Count);
     }
 
     [Fact]
@@ -614,7 +609,7 @@ public sealed class BlockDispatcherTests
 
         Assert.Equal(
             renderer.Render(tree).Value,
-            (await renderer.RenderAsync(tree, TestContext.Current.CancellationToken)).Value);
+            (await renderer.RenderAsync(tree, cancellationToken: TestContext.Current.CancellationToken)).Value);
         Assert.Equal("<div class=\"np-group\">\n<p>甲</p>\n</div>\n", renderer.Render(tree).Value);
         Assert.True(renderer.Render(BlockTree.Empty).IsEmpty);
     }
