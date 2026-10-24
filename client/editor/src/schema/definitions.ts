@@ -29,6 +29,9 @@ export interface AttributeSchema {
   readonly max?: number;
 }
 
+/** 内容模型的种类（与服务端 BlockContentKind 一致，GET /blocks 用小写）。 */
+export type ContentKind = "none" | "inline" | "textblocks" | "blocks";
+
 /**
  * 内容模型：决定区块在 ProseMirror 里的节点形状。
  * - inline：文本区块，某个 richtext 属性就是节点的行内内容；
@@ -36,11 +39,23 @@ export interface AttributeSchema {
  * - blocks：容器，内容是子区块；
  * - none：原子节点（图片、分隔线、插件区块）。
  */
-export type ContentModel =
-  | { readonly kind: "inline"; readonly attribute: string }
-  | { readonly kind: "textblocks"; readonly attribute: string; readonly allowed: readonly string[] }
-  | { readonly kind: "blocks"; readonly allowed?: readonly string[] }
-  | { readonly kind: "none" };
+export interface ContentModel {
+  readonly kind: ContentKind;
+  /** inline / textblocks：作为内容的 richtext 属性名。 */
+  readonly attribute?: string | null;
+  /** textblocks / blocks：允许的子区块类型；空表示任意。 */
+  readonly allowed?: readonly string[] | null;
+}
+
+/** 内容属性名（没有为 null）。 */
+export function contentAttribute(content: ContentModel): string | null {
+  return content.attribute ?? null;
+}
+
+/** 允许的子区块类型（空 = 任意，返回 undefined）。 */
+export function allowedChildren(content: ContentModel): readonly string[] | undefined {
+  return content.allowed && content.allowed.length > 0 ? content.allowed : undefined;
+}
 
 /** 区块定义。 */
 export interface BlockDefinition {
@@ -52,6 +67,14 @@ export interface BlockDefinition {
   readonly content: ContentModel;
   /** 只能出现在这些父区块里（列只能在多列里、列表项只能在列表里）。 */
   readonly parent?: readonly string[];
+  /** 下面这些来自 GET /blocks，本地镜像里没有。 */
+  readonly description?: string | null;
+  readonly keywords?: readonly string[];
+  readonly version?: number;
+  readonly editor?: string | null;
+  readonly editorStyle?: string | null;
+  readonly render?: "none" | "liquid" | "renderer";
+  readonly pluginId?: string;
 }
 
 const richtext = (title: string): AttributeSchema => ({ type: "richtext", title, default: "" });

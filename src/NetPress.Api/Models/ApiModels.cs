@@ -401,8 +401,201 @@ public sealed record SetupResultResponse(
 /// <param name="ElapsedMs">耗时（毫秒）。</param>
 public sealed record SetupStepResponse(string Key, string Label, string? Detail, bool Ok, string? Error, double ElapsedMs);
 
-/// <summary>区块类型。</summary>
-public sealed record BlockTypesResponse(IReadOnlyList<string> Types);
+/// <summary>全部区块定义。</summary>
+public sealed class BlockDefinitionsResponse
+{
+    /// <summary>定义，按登记顺序。</summary>
+    public IReadOnlyList<BlockDefinitionResponse> Items { get; set; } = [];
+}
+
+/// <summary>
+/// 一个区块定义（<see cref="BlockDefinition"/> 的线上形状）：编辑器按它生成 schema 与控件。
+/// 字段一律出现（数组最少是空数组、没有的地址是 <see langword="null"/>），只有属性的 <c>default</c> 在「没有缺省值」时整项不出现。
+/// </summary>
+public sealed class BlockDefinitionResponse
+{
+    /// <summary>区块名：<c>命名空间/名字</c>。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    public string Title { get; set; } = "";
+
+    /// <summary>一句话说明。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Description { get; set; }
+
+    /// <summary>插入器分类。</summary>
+    public string Category { get; set; } = "";
+
+    /// <summary>图标名。</summary>
+    public string Icon { get; set; } = "";
+
+    /// <summary>搜索关键词。</summary>
+    public IReadOnlyList<string> Keywords { get; set; } = [];
+
+    /// <summary>属性结构的版本。</summary>
+    public int Version { get; set; } = 1;
+
+    /// <summary>属性 schema：属性名 → schema，按声明顺序。</summary>
+    public Dictionary<string, BlockAttributeResponse> Attributes { get; set; } = [];
+
+    /// <summary>内容模型。</summary>
+    public BlockContentResponse Content { get; set; } = new();
+
+    /// <summary>通用能力。</summary>
+    public BlockSupportsResponse Supports { get; set; } = new();
+
+    /// <summary>只能出现在这些父区块里；空表示任意位置。</summary>
+    public IReadOnlyList<string> Parent { get; set; } = [];
+
+    /// <summary>向子区块提供的上下文键。</summary>
+    public IReadOnlyList<string> ProvidesContext { get; set; } = [];
+
+    /// <summary>从父区块取的上下文键。</summary>
+    public IReadOnlyList<string> UsesContext { get; set; } = [];
+
+    /// <summary>渲染方式：<c>none</c> / <c>liquid</c> / <c>renderer</c>。</summary>
+    public string Render { get; set; } = "none";
+
+    /// <summary>编辑模块的站内地址；没有为 <see langword="null"/>。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Editor { get; set; }
+
+    /// <summary>编辑器样式表的站内地址。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? EditorStyle { get; set; }
+
+    /// <summary>前台样式表的站内地址。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Style { get; set; }
+
+    /// <summary>前台交互模块的站内地址。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? ViewModule { get; set; }
+
+    /// <summary>可选的区块样式（<c>is-style-{name}</c>）。</summary>
+    public IReadOnlyList<BlockStyleResponse> Styles { get; set; } = [];
+
+    /// <summary>变体。</summary>
+    public IReadOnlyList<BlockVariationResponse> Variations { get; set; } = [];
+
+    /// <summary>登记它的插件；核心为 <c>netpress</c>。</summary>
+    public string PluginId { get; set; } = "";
+}
+
+/// <summary>一个属性的 schema。</summary>
+public sealed class BlockAttributeResponse
+{
+    /// <summary>类型：<c>string</c> / <c>integer</c> / <c>number</c> / <c>boolean</c> / <c>enum</c> / <c>array</c> / <c>object</c> / <c>richtext</c> / <c>media</c> / <c>ref</c> / <c>color</c> / <c>url</c>。</summary>
+    public string Type { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Title { get; set; }
+
+    /// <summary>缺省值；没有缺省值时整项不出现。</summary>
+    public JsonElement? Default { get; set; }
+
+    /// <summary>必填。</summary>
+    public bool Required { get; set; }
+
+    /// <summary>枚举的取值。</summary>
+    public IReadOnlyList<string> Values { get; set; } = [];
+
+    /// <summary>数值下限。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public double? Min { get; set; }
+
+    /// <summary>数值上限。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public double? Max { get; set; }
+
+    /// <summary>字符串最大长度。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public int? MaxLength { get; set; }
+
+    /// <summary>字符串须匹配的正则。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Pattern { get; set; }
+
+    /// <summary>数组元素的类型；不是数组为 <see langword="null"/>。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Items { get; set; }
+
+    /// <summary>引用的目标，如 <c>content:event</c>；不是引用为 <see langword="null"/>。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? To { get; set; }
+}
+
+/// <summary>内容模型。</summary>
+public sealed class BlockContentResponse
+{
+    /// <summary>种类：<c>none</c> / <c>inline</c> / <c>textblocks</c> / <c>blocks</c>。</summary>
+    public string Kind { get; set; } = "none";
+
+    /// <summary>作为行内内容的富文本属性名。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Attribute { get; set; }
+
+    /// <summary>允许的子区块类型；空表示任意。</summary>
+    public IReadOnlyList<string> Allowed { get; set; } = [];
+}
+
+/// <summary>通用能力。</summary>
+public sealed class BlockSupportsResponse
+{
+    /// <summary>允许的对齐；空表示不支持对齐。</summary>
+    public IReadOnlyList<string> Align { get; set; } = [];
+
+    /// <summary>背景色。</summary>
+    public bool BackgroundColor { get; set; }
+
+    /// <summary>文字色。</summary>
+    public bool TextColor { get; set; }
+
+    /// <summary>内边距。</summary>
+    public bool Padding { get; set; }
+
+    /// <summary>外边距；空表示不支持。</summary>
+    public IReadOnlyList<string> Margin { get; set; } = [];
+
+    /// <summary>锚点。</summary>
+    public bool Anchor { get; set; }
+
+    /// <summary>自定义 class。</summary>
+    public bool ClassName { get; set; }
+}
+
+/// <summary>一个可选的区块样式。</summary>
+public sealed class BlockStyleResponse
+{
+    /// <summary>样式名。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    public string Label { get; set; } = "";
+}
+
+/// <summary>一个变体。</summary>
+public sealed class BlockVariationResponse
+{
+    /// <summary>变体名。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    public string Title { get; set; } = "";
+
+    /// <summary>预设属性（对象）。</summary>
+    public JsonElement Attributes { get; set; }
+
+    /// <summary>图标；空用区块的。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Icon { get; set; }
+
+    /// <summary>说明。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Description { get; set; }
+}
 
 /// <summary>服务端预览。</summary>
 public sealed class BlockRenderRequest
@@ -1152,7 +1345,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(SetupCheckResponse))]
 [JsonSerializable(typeof(SetupRequest))]
 [JsonSerializable(typeof(SetupResultResponse))]
-[JsonSerializable(typeof(BlockTypesResponse))]
+[JsonSerializable(typeof(BlockDefinitionsResponse))]
 [JsonSerializable(typeof(BlockRenderRequest))]
 [JsonSerializable(typeof(BlockRenderResponse))]
 [JsonSerializable(typeof(PageResponse<SearchHit>))]

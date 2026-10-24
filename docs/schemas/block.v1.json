@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://netpress.dev/schemas/block.v1.json",
+  "title": "NetPress 区块定义（block.json v1）",
+  "description": "插件包里 blocks/{名字}/block.json 的格式，由 NetPress.Blocks 的 BlockManifestReader 读取。读取方忽略不认识的顶层键，但属性类型与 content.kind 只认下面列出的取值。",
+  "type": "object",
+  "required": ["name", "title"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "本文件的地址，只做编辑器提示用。"
+    },
+    "name": {
+      "type": "string",
+      "description": "区块名：命名空间/名字；命名空间用插件 ID。",
+      "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
+    },
+    "title": {
+      "type": "string",
+      "description": "显示名（插入器与检查器里的标题）。",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "description": "一句话说明。"
+    },
+    "category": {
+      "type": "string",
+      "description": "插入器里的分类；核心分类是 text / media / design / widgets / embed，也可以是插件自己登记的分类。缺省 widgets。",
+      "default": "widgets"
+    },
+    "icon": {
+      "type": "string",
+      "description": "规范图标集里的图标名。"
+    },
+    "version": {
+      "type": "integer",
+      "description": "属性结构的版本；结构变了就加一，并在 C# 里配一个迁移函数。",
+      "minimum": 1,
+      "default": 1
+    },
+    "keywords": {
+      "type": "array",
+      "description": "插入器搜索用的关键词。",
+      "items": { "type": "string" }
+    },
+    "attributes": {
+      "type": "object",
+      "description": "属性 schema，键是属性名；读取时保持 JSON 里的顺序。",
+      "propertyNames": { "pattern": "^[a-z][A-Za-z0-9_]*$" },
+      "additionalProperties": { "$ref": "#/$defs/attribute" }
+    },
+    "content": {
+      "$ref": "#/$defs/content",
+      "description": "内容模型；没有这一项表示原子区块（kind = none）。"
+    },
+    "supports": {
+      "$ref": "#/$defs/supports",
+      "description": "通用能力：对齐、颜色、间距、锚点、自定义 class。"
+    },
+    "parent": {
+      "type": "array",
+      "description": "只能出现在这些父区块里；空或没有表示任意位置。",
+      "items": { "type": "string" }
+    },
+    "usesContext": {
+      "type": "array",
+      "description": "从父区块取的上下文键。",
+      "items": { "type": "string" }
+    },
+    "providesContext": {
+      "type": "array",
+      "description": "向子区块提供的上下文键。",
+      "items": { "type": "string" }
+    },
+    "cache": {
+      "$ref": "#/$defs/cache",
+      "description": "区块级缓存声明；没有这一项表示不缓存。"
+    },
+    "render": {
+      "type": "string",
+      "description": "Liquid 模板文件名，相对 block.json 所在目录（如 render.liquid）；没有这一项表示前台不输出（或由 C# 渲染器负责，那要在 Configure 里声明）。"
+    },
+    "editor": {
+      "type": ["string", "null"],
+      "description": "编辑模块（ES 模块，相对插件 wwwroot）；为空表示编辑界面按属性 schema 自动生成 + 服务端预览。"
+    },
+    "editorStyle": {
+      "type": ["string", "null"],
+      "description": "编辑器里的样式表（相对插件 wwwroot）。"
+    },
+    "style": {
+      "type": ["string", "null"],
+      "description": "前台样式表（相对插件 wwwroot），区块出现时进资源队列。"
+    },
+    "viewModule": {
+      "type": ["string", "null"],
+      "description": "前台交互模块（相对插件 wwwroot），只在区块出现时加载。"
+    },
+    "variations": {
+      "type": "array",
+      "description": "变体：同一区块的预设属性组合，插入器里显示为独立条目。",
+      "items": { "$ref": "#/$defs/variation" }
+    }
+  },
+  "$defs": {
+    "attributeType": {
+      "description": "属性类型：JSON Schema 子集 + CMS 专用类型。",
+      "enum": [
+        "string",
+        "integer",
+        "number",
+        "boolean",
+        "enum",
+        "array",
+        "object",
+        "richtext",
+        "media",
+        "ref",
+        "color",
+        "url"
+      ]
+    },
+    "attribute": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "$ref": "#/$defs/attributeType" },
+        "title": {
+          "type": "string",
+          "description": "检查器里的标签，也是校验错误里的称呼。"
+        },
+        "default": {
+          "description": "缺省值；读取时按它补齐缺失的属性。"
+        },
+        "required": {
+          "type": "boolean",
+          "description": "必填：属性缺失或为 null 时报错。",
+          "default": false
+        },
+        "values": {
+          "type": "array",
+          "description": "enum 的取值；type 是 enum 时必须给且非空。",
+          "items": { "type": "string" }
+        },
+        "min": {
+          "type": "number",
+          "description": "数值下限（integer / number）。"
+        },
+        "max": {
+          "type": "number",
+          "description": "数值上限（integer / number）。"
+        },
+        "maxLength": {
+          "type": "integer",
+          "description": "字符串最大长度（string / richtext）。",
+          "minimum": 0
+        },
+        "pattern": {
+          "type": "string",
+          "description": "字符串须匹配的正则（string / richtext）。",
+          "format": "regex"
+        },
+        "items": {
+          "$ref": "#/$defs/attributeType",
+          "description": "数组元素的类型（type 是 array 时用）。"
+        },
+        "to": {
+          "type": "string",
+          "description": "引用的目标：content:{类型}、term:{分类法}、user（type 是 ref 时用）。"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "enum" } }, "required": ["type"] },
+          "then": { "required": ["values"], "properties": { "values": { "minItems": 1 } } }
+        }
+      ]
+    },
+    "content": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "description": "none = 原子；inline = 某个 richtext 属性就是行内内容；textblocks = 第一段文字 + 子区块；blocks = 容器。",
+          "enum": ["none", "inline", "textblocks", "blocks"]
+        },
+        "attribute": {
+          "type": "string",
+          "description": "作为行内内容的 richtext 属性名（kind 是 inline 或 textblocks 时必须给）。"
+        },
+        "allowed": {
+          "type": "array",
+          "description": "允许的子区块类型；空或没有表示任意区块（kind 是 textblocks 或 blocks 时用）。",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "enum": ["inline", "textblocks"] } }, "required": ["kind"] },
+          "then": { "required": ["attribute"] }
+        }
+      ]
+    },
+    "supports": {
+      "type": "object",
+      "properties": {
+        "align": {
+          "type": "array",
+          "description": "允许的对齐；空或没有表示不支持对齐。",
+          "items": { "enum": ["left", "center", "right", "wide", "full"] }
+        },
+        "color": {
+          "type": "object",
+          "properties": {
+            "background": { "type": "boolean", "description": "背景色（取主题调色板）。" },
+            "text": { "type": "boolean", "description": "文字色（取主题调色板）。" }
+          },
+          "additionalProperties": false
+        },
+        "spacing": {
+          "type": "object",
+          "properties": {
+            "padding": { "type": "boolean", "description": "内边距。" },
+            "margin": {
+              "type": "array",
+              "description": "外边距的方向；空或没有表示不支持。",
+              "items": { "enum": ["top", "bottom"] }
+            }
+          },
+          "additionalProperties": false
+        },
+        "anchor": { "type": "boolean", "description": "锚点（id）。" },
+        "className": { "type": "boolean", "description": "自定义 class；缺省支持。", "default": true }
+      },
+      "additionalProperties": false
+    },
+    "cache": {
+      "type": "object",
+      "properties": {
+        "vary": {
+          "type": "array",
+          "description": "输出按什么变化：attrs、context:{键}、user；空或没有表示只按属性。",
+          "items": { "type": "string" }
+        },
+        "tags": {
+          "type": "array",
+          "description": "失效标签模板，如 content:{attrs.event}。",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "variation": {
+      "type": "object",
+      "required": ["name", "title"],
+      "properties": {
+        "name": { "type": "string", "description": "变体名。", "minLength": 1 },
+        "title": { "type": "string", "description": "显示名。", "minLength": 1 },
+        "attributes": { "type": "object", "description": "预设属性。" },
+        "icon": { "type": "string", "description": "图标；没有就用区块的。" },
+        "description": { "type": "string", "description": "说明。" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

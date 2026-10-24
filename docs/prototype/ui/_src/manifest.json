@@ -130,6 +130,53 @@
   "shell": null
  },
  {
+  "id": "E5",
+  "stem": "E5-Inspector",
+  "title": "编辑器：检查器",
+  "h": 1900,
+  "shell": {
+   "cur": "posts",
+   "sub": 0,
+   "notices": 3
+  }
+ },
+ {
+  "id": "E6",
+  "stem": "E6-Document",
+  "title": "编辑器：文档面板",
+  "h": 1500,
+  "shell": {
+   "cur": "posts",
+   "sub": 0,
+   "notices": 3
+  }
+ },
+ {
+  "id": "E7",
+  "stem": "E7-Shortcuts",
+  "title": "编辑器：快捷键",
+  "h": 1250,
+  "shell": null
+ },
+ {
+  "id": "E8",
+  "stem": "E8-Diff",
+  "title": "编辑器：修订的区块级对比",
+  "h": 1500,
+  "shell": {
+   "cur": "posts",
+   "sub": 0,
+   "notices": 3
+  }
+ },
+ {
+  "id": "E9",
+  "stem": "E9-Mobile",
+  "title": "编辑器：平板与手机",
+  "h": 1500,
+  "shell": null
+ },
+ {
   "id": "F0",
   "stem": "F0-Overview",
   "title": "概览",

@@ -188,6 +188,24 @@
           </NpTable>
         </NpCard>
       }
+      <NpCard Title="区块" Count="m.Blocks.Count" Flush>
+        @if (m.Blocks.Count == 0)
+        {
+          <div class="np-card__body"><span class="np-cell-empty">没有登记的区块</span></div>
+        }
+        else
+        {
+          <NpTable Caption="已登记的区块" Compact>
+            <Header><tr><th>区块</th><th>名字</th><th>插件</th></tr></Header>
+            <ChildContent>
+              @foreach (var block in m.Blocks)
+              {
+                <tr><td>@block.Title</td><td class="np-mono np-soft">@block.Name</td><td class="np-mono np-soft">@block.PluginId</td></tr>
+              }
+            </ChildContent>
+          </NpTable>
+        }
+      </NpCard>
     }
     else if (m.Tab == "loader")
     {

@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using NetPress.Blocks;
 using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>一个带后台页面的插件：登记一级菜单（含子项）、挂在「设置」下的子项、一条命令、一个 JS 应用页；两个 Razor 组件页面，一个在 /admin 下（应被路由），一个不在（应被拒）。</summary>
+/// <summary>一个带后台页面的插件：登记一级菜单（含子项）、挂在「设置」下的子项、一条命令、一个 JS 应用页、一个区块；两个 Razor 组件页面，一个在 /admin 下（应被路由），一个不在（应被拒）。</summary>
 public sealed class AcmePlugin : Plugin
 {
     public override void Configure(IShellBuilder shell)
@@ -26,6 +27,16 @@ public sealed class AcmePlugin : Plugin
 
         // JS 应用页：后台只出外壳、标题与挂载点，页面本体是插件 wwwroot 下的 ES 模块
         shell.Admin.Pages.Module("/admin/acme/board", "看板", "admin/board.js", style: "admin/board.css", capability: Capabilities.SiteSettings);
+
+        // 区块：一个插件区块，属性按声明顺序（event → showMap），编辑模块在插件 wwwroot 下
+        shell.Blocks.Add("acme/event-card", b => b
+            .Title("活动卡片")
+            .Category(BlockCategories.Widgets)
+            .Icon("calendar")
+            .Attribute(BlockAttributeDefinition.Ref("event", "content:event", "活动"))
+            .Attribute(BlockAttributeDefinition.Boolean("showMap", "显示地图"))
+            .Supports(new BlockSupports { Align = ["wide", "full"], BackgroundColor = true, Anchor = true })
+            .Editor("admin/event-card.js", "admin/event-card.css"));
 
         // 文章列表：一个计算列、一个开关式筛选、一个批量操作（不写任何 Razor）
         shell.Admin.Lists.For("post", list => list

@@ -1,0 +1,90 @@
+<!--page {"id":"E7","stem":"E7-Shortcuts","title":"编辑器：快捷键","h":1250,"shell":null} -->
+<style>
+.pg-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 24px; }
+.pg-sec__t { font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); margin-bottom: 6px; }
+.pg-sec__d { color: var(--npa-text-2); font-size: var(--npa-fs-sm); max-width: 720px; }
+.pg-dlg { position: static; width: 760px; }
+.pg-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; }
+.pg-grp { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; }
+.pg-grp__t { color: var(--npa-text-2); font-size: var(--npa-fs-xs); font-weight: var(--npa-fw-medium); letter-spacing: 0.02em; padding: 4px 0; }
+.pg-k { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: var(--npa-fs-sm); }
+.pg-k__keys { margin-left: auto; display: flex; gap: 4px; }
+.pg-k__keys .np-kbd { min-width: 22px; text-align: center; }
+.pg-k__rule { font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); padding: 0 4px; border-radius: var(--npa-r-sm); background: var(--npa-surface-subtle); }
+</style>
+<div class="np-scope pg-wrap">
+  <div>
+    <div class="pg-sec__t">快捷键面板</div>
+    <div class="pg-sec__d">从编辑器工具条「更多」或按 Shift Alt H 打开；只列编辑器里的键，Mac 上 Ctrl 显示为 ⌘、Alt 显示为 ⌥。</div>
+  </div>
+  <div class="np-dialog np-dialog--lg pg-dlg" role="dialog" aria-labelledby="e7-t" aria-modal="true">
+    <div class="np-dialog__head">
+      <div class="np-dialog__titles"><h2 class="np-dialog__title" id="e7-t">快捷键</h2></div>
+      <button type="button" class="np-icon-btn" aria-label="关闭"><np-icon name="close" size="18"></np-icon></button>
+    </div>
+    <div class="np-dialog__body">
+      <div class="pg-cols">
+        <div>
+          <div class="pg-grp">
+            <div class="pg-grp__t">整篇</div>
+            <div class="pg-k"><span>保存草稿</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">S</kbd></span></div>
+            <div class="pg-k"><span>撤销</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">Z</kbd></span></div>
+            <div class="pg-k"><span>重做</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">Y</kbd></span></div>
+            <div class="pg-k"><span>插入区块</span><span class="pg-k__keys"><kbd class="np-kbd">/</kbd></span></div>
+            <div class="pg-k"><span>列表视图</span><span class="pg-k__keys"><kbd class="np-kbd">Shift</kbd><kbd class="np-kbd">Alt</kbd><kbd class="np-kbd">O</kbd></span></div>
+            <div class="pg-k"><span>检查器</span><span class="pg-k__keys"><kbd class="np-kbd">Shift</kbd><kbd class="np-kbd">Alt</kbd><kbd class="np-kbd">,</kbd></span></div>
+            <div class="pg-k"><span>这个面板</span><span class="pg-k__keys"><kbd class="np-kbd">Shift</kbd><kbd class="np-kbd">Alt</kbd><kbd class="np-kbd">H</kbd></span></div>
+          </div>
+          <div class="pg-grp">
+            <div class="pg-grp__t">选择</div>
+            <div class="pg-k"><span>选中整个区块</span><span class="pg-k__keys"><kbd class="np-kbd">Esc</kbd></span></div>
+            <div class="pg-k"><span>向上 / 向下多选</span><span class="pg-k__keys"><kbd class="np-kbd">Shift</kbd><kbd class="np-kbd">↑</kbd><kbd class="np-kbd">↓</kbd></span></div>
+            <div class="pg-k"><span>全选区块</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">A</kbd><span class="np-muted">×2</span></span></div>
+            <div class="pg-k"><span>回到文字</span><span class="pg-k__keys"><kbd class="np-kbd">↵</kbd></span></div>
+          </div>
+          <div class="pg-grp">
+            <div class="pg-grp__t">区块</div>
+            <div class="pg-k"><span>上移</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">Alt</kbd><kbd class="np-kbd">↑</kbd></span></div>
+            <div class="pg-k"><span>下移</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">Alt</kbd><kbd class="np-kbd">↓</kbd></span></div>
+            <div class="pg-k"><span>重复一份</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">Shift</kbd><kbd class="np-kbd">D</kbd></span></div>
+            <div class="pg-k"><span>删除选中的区块</span><span class="pg-k__keys"><kbd class="np-kbd">Del</kbd></span></div>
+            <div class="pg-k"><span>在前面插入</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">Alt</kbd><kbd class="np-kbd">T</kbd></span></div>
+            <div class="pg-k"><span>在后面插入</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">Alt</kbd><kbd class="np-kbd">Y</kbd></span></div>
+            <div class="pg-k"><span>列表项缩进 / 取消缩进</span><span class="pg-k__keys"><kbd class="np-kbd">Tab</kbd><kbd class="np-kbd">Shift Tab</kbd></span></div>
+          </div>
+        </div>
+        <div>
+          <div class="pg-grp">
+            <div class="pg-grp__t">文字</div>
+            <div class="pg-k"><span>加粗</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">B</kbd></span></div>
+            <div class="pg-k"><span>斜体</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">I</kbd></span></div>
+            <div class="pg-k"><span>下划线</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">U</kbd></span></div>
+            <div class="pg-k"><span>链接</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">K</kbd></span></div>
+            <div class="pg-k"><span>行内代码</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">E</kbd></span></div>
+            <div class="pg-k"><span>清除格式</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">\</kbd></span></div>
+            <div class="pg-k"><span>换行不换段</span><span class="pg-k__keys"><kbd class="np-kbd">Shift</kbd><kbd class="np-kbd">↵</kbd></span></div>
+            <div class="pg-k"><span>变成段落 / 标题 1–6</span><span class="pg-k__keys"><kbd class="np-kbd">Ctrl</kbd><kbd class="np-kbd">Shift</kbd><kbd class="np-kbd">0–6</kbd></span></div>
+          </div>
+          <div class="pg-grp">
+            <div class="pg-grp__t">在行首输入</div>
+            <div class="pg-k"><span>标题 1–6</span><span class="pg-k__keys"><span class="pg-k__rule"># 到 ######</span> <span class="np-muted">空格</span></span></div>
+            <div class="pg-k"><span>无序列表</span><span class="pg-k__keys"><span class="pg-k__rule">-</span> <span class="np-muted">空格</span></span></div>
+            <div class="pg-k"><span>有序列表</span><span class="pg-k__keys"><span class="pg-k__rule">1.</span> <span class="np-muted">空格</span></span></div>
+            <div class="pg-k"><span>引用</span><span class="pg-k__keys"><span class="pg-k__rule">&gt;</span> <span class="np-muted">空格</span></span></div>
+            <div class="pg-k"><span>代码</span><span class="pg-k__keys"><span class="pg-k__rule">```</span></span></div>
+            <div class="pg-k"><span>分隔线</span><span class="pg-k__keys"><span class="pg-k__rule">---</span></span></div>
+          </div>
+          <div class="pg-grp">
+            <div class="pg-grp__t">列表视图里</div>
+            <div class="pg-k"><span>上下走</span><span class="pg-k__keys"><kbd class="np-kbd">↑</kbd><kbd class="np-kbd">↓</kbd></span></div>
+            <div class="pg-k"><span>折叠 / 展开</span><span class="pg-k__keys"><kbd class="np-kbd">←</kbd><kbd class="np-kbd">→</kbd></span></div>
+            <div class="pg-k"><span>拿起、放下</span><span class="pg-k__keys"><kbd class="np-kbd">Space</kbd></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="np-dialog__foot np-dialog__foot--end">
+      <button type="button" class="np-btn np-btn--primary">知道了</button>
+    </div>
+  </div>
+</div>

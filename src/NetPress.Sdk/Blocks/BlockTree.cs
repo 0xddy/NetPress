@@ -17,6 +17,11 @@ public sealed class Block
     /// <summary>属性；没有属性时为 <see langword="null"/>。</summary>
     public JsonElement? Attrs { get; set; }
 
+    /// <summary>属性结构的版本（JSON 里是 <c>v</c>）；没有表示 1。定义的版本更高时，读取按定义的 <see cref="BlockDefinition.Migrate"/> 升级。</summary>
+    [JsonPropertyName("v")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Version { get; set; }
+
     /// <summary>子区块。</summary>
     public IReadOnlyList<Block> Children { get; set; } = [];
 

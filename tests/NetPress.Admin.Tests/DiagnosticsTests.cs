@@ -47,6 +47,7 @@ public sealed partial class DiagnosticsTests
         var registries = await site.GetAsync(Path + "?tab=registries", site.Admin, Ct);
         Assert.Contains("注册表类型", registries.Body, StringComparison.Ordinal);
         Assert.Contains(">netpress<span class=\"np-count\"", registries.Body, StringComparison.Ordinal);
+        Assert.Contains("NetPress.Blocks.IBlockRegistry", registries.Body, StringComparison.Ordinal);
 
         // 加载器分组：都是类型插件，没有动态加载也没有卸载过
         var loader = await site.GetAsync(Path + "?tab=loader", site.Admin, Ct);
@@ -58,6 +59,22 @@ public sealed partial class DiagnosticsTests
         Assert.Contains("运行选项", options.Body, StringComparison.Ordinal);
         Assert.Contains("部署模式", options.Body, StringComparison.Ordinal);
         Assert.Contains("可运行期装卸", options.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 注册表分组列出区块注册表里的区块()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        var page = await site.GetAsync(Path + "?tab=registries", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        var html = page.Body;
+
+        // 区块注册表本身在按插件分组的列表里（核心开放的）
+        Assert.Contains("NetPress.Blocks.IBlockRegistry", html, StringComparison.Ordinal);
+        // 区块卡：插件登记的那一个，显示名 + 区块名 + 登记它的插件
+        Assert.Contains("活动卡片", html, StringComparison.Ordinal);
+        Assert.Contains("acme/event-card", html, StringComparison.Ordinal);
+        Assert.Contains($"<td class=\"np-mono np-soft\">{AcmeId}</td>", html, StringComparison.Ordinal);
     }
 
     [Fact]

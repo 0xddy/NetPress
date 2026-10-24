@@ -71,13 +71,33 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
 }
 
 /// <summary>
-/// 保存前清洗区块树：核心区块的富文本属性（段落 / 标题 / 列表项 / 引用的 <c>text</c>、引用的 <c>citation</c>、图片的 <c>caption</c>、
-/// 列表的 <c>items</c>）按行内白名单清洗；原始 HTML 区块没有 <c>html:unfiltered</c> 能力时按块级白名单清洗。
-/// 代码区块的文本渲染时编码，不清洗。插件区块的属性由插件的区块定义负责（阶段 7）。
+/// 保存前按区块定义清洗区块树：定义里每个 <see cref="BlockAttributeType.RichText"/> 属性按行内白名单清洗；
+/// <c>core/html</c> 的 <c>html</c> 在没有 <c>html:unfiltered</c> 能力时按块级白名单清洗；子区块递归。
+/// 注册表里没有定义的区块（插件停用、未知类型）属性一律不动，原样留着。
+/// 顺便把 <c>core/list</c> 的旧 <c>items</c> 字符串数组升级成 <c>core/list-item</c> 子区块——旧内容下次保存时就升上来，
+/// 渲染器仍然认 <c>items</c>。
 /// </summary>
-public sealed class BlockSanitizer(IRichTextSanitizer sanitizer) : IBlockSanitizer
+/// <remarks>
+/// 例外：<c>core/code</c> 的 <c>text</c> 在定义里是 richtext（注册表要求内容属性必须是 richtext），但它是源码，
+/// 渲染时整段 HTML 编码，所以这里不清洗。见 <see cref="Unsanitized"/>。
+/// </remarks>
+public sealed class BlockSanitizer : IBlockSanitizer
 {
-    private static readonly HashSet<string> InlineTextBlocks = new(["core/paragraph", "core/heading", "core/list-item", "core/quote"], StringComparer.Ordinal);
+    /// <summary>声明成 richtext 但不清洗的属性：<c>区块名/属性名</c>。</summary>
+    private static readonly HashSet<string> Unsanitized = new(["core/code/text"], StringComparer.Ordinal);
+
+    private readonly IRichTextSanitizer _sanitizer;
+    private readonly IBlockRegistry _registry;
+
+    /// <summary>创建清洗器。</summary>
+    /// <param name="sanitizer">富文本清洗。</param>
+    /// <param name="registry">区块注册表；不给时用只含核心区块的缺省注册表。</param>
+    public BlockSanitizer(IRichTextSanitizer sanitizer, IBlockRegistry? registry = null)
+    {
+        ArgumentNullException.ThrowIfNull(sanitizer);
+        _sanitizer = sanitizer;
+        _registry = registry ?? CoreBlocks.Default;
+    }
 
     /// <inheritdoc />
     public BlockTree Sanitize(BlockTree tree, SanitizeContext context)
@@ -100,50 +120,30 @@ public sealed class BlockSanitizer(IRichTextSanitizer sanitizer) : IBlockSanitiz
 
     private Block SanitizeBlock(Block block, SanitizeContext context, ref bool changed)
     {
+        var definition = _registry.Find(block.Type);
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } element ? JsonNode.Parse(element.GetRawText()) as JsonObject : null;
         var attrsChanged = false;
-        if (attrs is not null)
+        List<Block>? upgraded = null;
+        if (attrs is not null && definition is not null)
         {
-            if (InlineTextBlocks.Contains(block.Type))
+            foreach (var attribute in definition.Attributes)
             {
-                attrsChanged |= Clean(attrs, "text", sanitizer.SanitizeInline);
+                if (attribute.Type == BlockAttributeType.RichText && !Unsanitized.Contains($"{definition.Name}/{attribute.Name}"))
+                {
+                    attrsChanged |= Clean(attrs, attribute.Name, _sanitizer.SanitizeInline);
+                }
             }
 
-            switch (block.Type)
+            if (string.Equals(block.Type, "core/html", StringComparison.Ordinal) && !context.AllowUnfilteredHtml)
             {
-                case "core/quote":
-                    attrsChanged |= Clean(attrs, "citation", sanitizer.SanitizeInline);
-                    break;
-                case "core/image":
-                    attrsChanged |= Clean(attrs, "caption", sanitizer.SanitizeInline);
-                    break;
-                case "core/list":
-                    if (attrs["items"] is JsonArray items)
-                    {
-                        for (var i = 0; i < items.Count; i++)
-                        {
-                            if (items[i] is JsonValue item && item.TryGetValue<string>(out var text))
-                            {
-                                var clean = sanitizer.SanitizeInline(text);
-                                if (!string.Equals(clean, text, StringComparison.Ordinal))
-                                {
-                                    items[i] = clean;
-                                    attrsChanged = true;
-                                }
-                            }
-                        }
-                    }
+                attrsChanged |= Clean(attrs, "html", _sanitizer.SanitizeBlock);
+            }
 
-                    break;
-                case "core/html":
-                    if (!context.AllowUnfilteredHtml)
-                    {
-                        attrsChanged |= Clean(attrs, "html", sanitizer.SanitizeBlock);
-                    }
-
-                    break;
-                default:
-                    break;
+            if (string.Equals(block.Type, "core/list", StringComparison.Ordinal) && attrs["items"] is JsonArray items)
+            {
+                upgraded = ToListItems(items);
+                attrs.Remove("items");
+                attrsChanged = true;
             }
         }
 
@@ -158,6 +158,13 @@ public sealed class BlockSanitizer(IRichTextSanitizer sanitizer) : IBlockSanitiz
             }
         }
 
+        if (upgraded is not null)
+        {
+            upgraded.AddRange(children ?? block.Children);
+            children = upgraded;
+            childrenChanged = true;
+        }
+
         if (!attrsChanged && !childrenChanged)
         {
             return block;
@@ -169,8 +176,23 @@ public sealed class BlockSanitizer(IRichTextSanitizer sanitizer) : IBlockSanitiz
             Id = block.Id,
             Type = block.Type,
             Attrs = attrsChanged ? ToElement(attrs!) : block.Attrs,
+            Version = block.Version,
             Children = children ?? block.Children,
         };
+    }
+
+    /// <summary>旧 <c>items</c> 数组 → <c>core/list-item</c> 子区块（文字按行内白名单清洗）。</summary>
+    private List<Block> ToListItems(JsonArray items)
+    {
+        var blocks = new List<Block>(items.Count);
+        foreach (var item in items)
+        {
+            var text = item is JsonValue value && value.TryGetValue<string>(out var raw) ? _sanitizer.SanitizeInline(raw) : "";
+            var attrs = new JsonObject { ["text"] = text };
+            blocks.Add(new Block { Type = "core/list-item", Attrs = ToElement(attrs) });
+        }
+
+        return blocks;
     }
 
     private static JsonElement ToElement(JsonObject attrs)

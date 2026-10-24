@@ -9,14 +9,17 @@ import {
   type Node,
   type NodeSpec,
 } from "prosemirror-model";
-import type { BlockDefinition } from "./definitions";
+import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
 
 /** 未知区块的节点名。 */
 export const UNKNOWN = "np_unknown";
 
-/** 区块类型 → 节点名（内容表达式里只能用字母数字下划线）：`core/list-item` → `core_list_item`。 */
+/**
+ * 区块类型 → 节点名（内容表达式里只能用字母数字下划线）：`core/list-item` → `core_list_item`，
+ * 命名空间里的点（插件 ID）→ 双下划线：`netpress.samples.events/event-card` → `netpress__samples__events_event_card`。
+ */
 export function nodeName(type: string): string {
-  return type.replace(/[^A-Za-z0-9_]/g, "_");
+  return type.replace(/\./g, "__").replace(/[^A-Za-z0-9_]/g, "_");
 }
 
 const SPACING_TYPES = new Set(["core/paragraph", "core/heading", "core/code"]);
@@ -112,10 +115,14 @@ function contentExpression(definition: BlockDefinition): string | undefined {
   switch (content.kind) {
     case "inline":
       return "inline*";
-    case "textblocks":
-      return `${nodeName("core/paragraph")} (${content.allowed.map(nodeName).join(" | ")})*`;
-    case "blocks":
-      return content.allowed ? `(${content.allowed.map(nodeName).join(" | ")})+` : "block+";
+    case "textblocks": {
+      const allowed = allowedChildren(content);
+      return `${nodeName("core/paragraph")} (${allowed ? allowed.map(nodeName).join(" | ") : "block"})*`;
+    }
+    case "blocks": {
+      const allowed = allowedChildren(content);
+      return allowed ? `(${allowed.map(nodeName).join(" | ")})+` : "block+";
+    }
     case "none":
       return undefined;
   }
@@ -123,10 +130,14 @@ function contentExpression(definition: BlockDefinition): string | undefined {
 
 /** 节点属性：`id` + 定义里除内容属性外的属性，缺省值取 schema 的 default（没有就 null）。 */
 function nodeAttrs(definition: BlockDefinition): Record<string, { default: unknown }> {
-  const attrs: Record<string, { default: unknown }> = { id: { default: null } };
-  const contentAttribute = "attribute" in definition.content ? definition.content.attribute : null;
+  // v：属性结构的版本（存储里的 v），原样带着走
+  const attrs: Record<string, { default: unknown }> = {
+    id: { default: null },
+    v: { default: null },
+  };
+  const content = contentAttribute(definition.content);
   for (const [name, schema] of Object.entries(definition.attributes)) {
-    if (name === contentAttribute) continue;
+    if (name === content) continue;
     attrs[name] = { default: schema.default ?? null };
   }
   return attrs;

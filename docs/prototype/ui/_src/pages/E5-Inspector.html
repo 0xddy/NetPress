@@ -1,0 +1,219 @@
+<!--page {"id":"E5","stem":"E5-Inspector","title":"编辑器：检查器","h":1900,"shell":{"cur":"posts","sub":0,"notices":3}} -->
+<style>
+.pg-ed { border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); background: var(--npa-surface); }
+.pg-ed__bar { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--npa-border); background: var(--npa-surface-subtle); border-radius: var(--npa-r-md) var(--npa-r-md) 0 0; }
+.pg-ed__bar .np-sep { width: 1px; height: 20px; margin: 0 6px; background: var(--npa-border); }
+.pg-ed__canvas { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 20px 28px 24px 44px; }
+.pg-blk { position: relative; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--npa-r-md); }
+.pg-blk > .np-grip { position: absolute; top: 6px; left: -30px; visibility: hidden; }
+.pg-blk.is-focus { border-color: var(--npa-border-strong); box-shadow: var(--npa-shadow-2); }
+.pg-blk.is-focus > .np-grip { visibility: visible; }
+.pg-blk p { line-height: 26px; }
+.pg-blk h2 { font-size: var(--npa-fs-xl); line-height: var(--npa-lh-xl); font-weight: var(--npa-fw-semibold); }
+.pg-img { aspect-ratio: 16 / 7; border-radius: var(--npa-r-md); background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%); }
+.pg-cap { margin-top: 6px; color: var(--npa-text-2); font-size: var(--npa-fs-sm); text-align: center; }
+.pg-plugin { position: relative; padding: 14px; border: 1px dashed var(--npa-border-emphasis); border-radius: var(--npa-r-md); }
+.pg-plugin__tag { position: absolute; top: -9px; left: 10px; padding: 0 6px; background: var(--npa-surface); color: var(--npa-text-2); font-size: var(--npa-fs-xs); }
+.pg-insp { display: flex; flex-direction: column; gap: 0; }
+.pg-insp__head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--npa-border); }
+.pg-insp__icon { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: var(--npa-r-sm); background: var(--npa-surface-subtle); color: var(--npa-text-2); }
+.pg-insp__title { display: flex; flex-direction: column; gap: 2px; }
+.pg-insp__title strong { font-weight: var(--npa-fw-semibold); }
+.pg-insp__title span { color: var(--npa-text-2); font-size: var(--npa-fs-xs); }
+.pg-sw { display: flex; gap: 6px; flex-wrap: wrap; }
+.pg-sw__dot { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--npa-border); cursor: pointer; }
+.pg-sw__dot.is-current { outline: 2px solid var(--npa-focus); outline-offset: 2px; }
+.pg-styles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pg-style { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); font-size: var(--npa-fs-sm); }
+.pg-style.is-current { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
+.pg-style__demo { height: 34px; border-radius: var(--npa-r-sm); background: var(--npa-surface-subtle); }
+.pg-style__demo--outline { background: transparent; border: 2px solid var(--npa-border-strong); }
+.pg-media-thumb { height: 72px; border-radius: var(--npa-r-sm); background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%); }
+.pg-pick { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); font-size: var(--npa-fs-sm); }
+.pg-pick__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pg-pick__text span { color: var(--npa-text-2); font-size: var(--npa-fs-xs); }
+</style>
+<div class="np-page-head" style="align-items: center;">
+  <div class="np-page-head__main">
+    <a class="np-link-icon np-text-sm" href="@P04" style="color: var(--npa-text-2); text-decoration: none;"><np-icon name="arrow-left" size="16"></np-icon>文章</a>
+    <div class="np-row" style="gap: 10px;"><h1 class="np-h1">编辑文章</h1><span class="np-badge">草稿</span></div>
+  </div>
+  <div class="np-page-head__actions">
+    <span class="np-row np-text-sm np-muted" style="gap: 6px;"><np-icon name="check" size="16"></np-icon>已自动保存 17:03</span>
+    <button type="button" class="np-btn np-btn--ghost"><np-icon name="eye" size="18"></np-icon>预览</button>
+    <button type="button" class="np-btn">保存草稿</button>
+    <div class="np-btn-group">
+      <button type="button" class="np-btn np-btn--primary">发布</button>
+      <button type="button" class="np-btn np-btn--primary" aria-label="更多发布选项" style="padding: 0 8px;"><np-icon name="chevron-down" size="16"></np-icon></button>
+    </div>
+  </div>
+</div>
+
+<div class="np-edit">
+  <div class="np-stack">
+    <div class="np-card">
+      <div class="np-card__body np-card__body--pad">
+        <div class="np-field">
+          <label class="np-sr" for="e5-title">标题</label>
+          <input class="np-input np-input--title" id="e5-title" value="在 NetPress 里整理旅行照片">
+        </div>
+        <div class="np-field">
+          <span class="np-label">正文</span>
+          <div class="pg-ed">
+            <div class="pg-ed__bar" role="toolbar" aria-label="编辑器">
+              <button type="button" class="np-btn np-btn--sm np-btn--primary"><np-icon name="plus" size="16"></np-icon>插入</button>
+              <span class="np-sep"></span>
+              <button type="button" class="np-icon-btn" aria-label="撤销"><np-icon name="undo" size="18"></np-icon></button>
+              <button type="button" class="np-icon-btn" aria-label="重做" disabled><np-icon name="redo" size="18"></np-icon></button>
+              <span class="np-sep"></span>
+              <button type="button" class="np-icon-btn" aria-label="列表视图" aria-pressed="false"><np-icon name="list" size="18"></np-icon></button>
+              <span class="np-spacer"></span>
+              <span class="np-text-sm np-muted">1,286 字 · 11 个区块</span>
+              <span class="np-sep"></span>
+              <button type="button" class="np-icon-btn is-current" aria-label="检查器" aria-pressed="true"><np-icon name="panel" size="18"></np-icon></button>
+            </div>
+            <div class="pg-ed__canvas">
+              <div class="pg-blk"><h2>先把照片按路线分组</h2></div>
+              <div class="pg-blk"><p>去年秋天从秦岭回来，相机里攒了一千二百多张照片。按日期一股脑儿塞进文件夹，过了半年再找，连哪张是在太白山拍的都想不起来。</p></div>
+              <div class="pg-blk is-focus">
+                <button type="button" class="np-grip" aria-label="拖动图片"><np-icon name="grip" size="16"></np-icon></button>
+                <div class="pg-img" role="img" aria-label="图片：秦岭秋色"></div>
+                <div class="pg-cap">秋天的秦岭，山坡上是黄色和红色的树</div>
+              </div>
+              <div class="pg-blk">
+                <div class="pg-plugin">
+                  <span class="pg-plugin__tag">活动卡片 · 插件</span>
+                  <div class="np-stack np-stack--sm"><strong>秦岭秋季徒步</strong><span class="np-text-sm np-muted">10 月 26 日 09:00 · 太白山游客中心</span></div>
+                </div>
+              </div>
+              <div class="pg-blk"><p>后来定了一个笨办法：先按路线分组，再按一天里的时间段分，最后才挑。</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="np-stack">
+    <div class="np-card">
+      <div class="np-tabs" role="tablist" aria-label="侧栏" style="padding: 0 14px;">
+        <button type="button" class="np-tabs__item is-current" role="tab" aria-selected="true">区块</button>
+        <button type="button" class="np-tabs__item" role="tab" aria-selected="false">文档</button>
+      </div>
+      <div class="pg-insp">
+        <div class="pg-insp__head">
+          <span class="pg-insp__icon"><np-icon name="media" size="18"></np-icon></span>
+          <div class="pg-insp__title"><strong>图片</strong><span>第 3 个区块</span></div>
+          <span class="np-spacer"></span>
+          <button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-haspopup="menu">变换<np-icon name="chevron-down" size="14"></np-icon></button>
+        </div>
+        <details class="np-box np-box--flat" open>
+          <summary>图片<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+          <div class="np-box__body">
+            <div class="np-field">
+              <span class="np-label">媒体</span>
+              <div class="pg-pick"><span class="pg-media-thumb" style="width: 56px; height: 40px;" role="img" aria-label="缩略图"></span><div class="pg-pick__text">qinling-autumn.jpg<span>2400 × 1600 · 1.2 MB</span></div><button type="button" class="np-btn np-btn--sm">更换</button></div>
+            </div>
+            <div class="np-field">
+              <label class="np-label" for="e5-alt">替代文本</label>
+              <input class="np-input np-input--sm" id="e5-alt" value="秋天的秦岭，山坡上是黄色和红色的树">
+              <span class="np-help">给看不到图的人描述它。</span>
+            </div>
+            <div class="np-field">
+              <label class="np-label" for="e5-size">尺寸</label>
+              <select class="np-select np-select--sm" id="e5-size"><option>大 · 1600 宽</option><option>中 · 800 宽</option><option>缩略图</option><option>原图</option></select>
+            </div>
+            <div class="np-field">
+              <label class="np-label" for="e5-link">点击后打开</label>
+              <select class="np-select np-select--sm" id="e5-link"><option>不打开</option><option>原图</option><option>自定义地址</option></select>
+            </div>
+          </div>
+        </details>
+        <details class="np-box np-box--flat" open>
+          <summary>样式<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+          <div class="np-box__body">
+            <div class="pg-styles" role="radiogroup" aria-label="样式">
+              <label class="pg-style is-current"><span class="pg-style__demo"></span><span>默认</span></label>
+              <label class="pg-style"><span class="pg-style__demo" style="border-radius: 50% / 40%;"></span><span>圆角</span></label>
+              <label class="pg-style"><span class="pg-style__demo pg-style__demo--outline"></span><span>描边</span></label>
+            </div>
+            <div class="np-field">
+              <span class="np-label">对齐</span>
+              <div class="np-seg np-seg--icon" role="radiogroup" aria-label="对齐">
+                <label><input type="radio" name="e5-align"><span class="np-seg__item">左</span></label>
+                <label><input type="radio" name="e5-align"><span class="np-seg__item">中</span></label>
+                <label><input type="radio" name="e5-align"><span class="np-seg__item">右</span></label>
+                <label><input type="radio" name="e5-align" checked><span class="np-seg__item">宽</span></label>
+                <label><input type="radio" name="e5-align"><span class="np-seg__item">通栏</span></label>
+              </div>
+            </div>
+          </div>
+        </details>
+        <details class="np-box np-box--flat" open>
+          <summary>颜色<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+          <div class="np-box__body">
+            <div class="np-field">
+              <span class="np-label">背景</span>
+              <div class="pg-sw" role="radiogroup" aria-label="背景色">
+                <span class="pg-sw__dot is-current" style="background: transparent; border-style: dashed;" role="radio" aria-checked="true" aria-label="无"></span>
+                <span class="pg-sw__dot" style="background: #1F2329;" role="radio" aria-checked="false" aria-label="主色"></span>
+                <span class="pg-sw__dot" style="background: #F3F3F1;" role="radio" aria-checked="false" aria-label="浅底"></span>
+                <span class="pg-sw__dot" style="background: #E9EEE6;" role="radio" aria-checked="false" aria-label="薄荷"></span>
+                <span class="pg-sw__dot" style="background: #F7EDE2;" role="radio" aria-checked="false" aria-label="米色"></span>
+              </div>
+              <span class="np-help">来自主题 Aurora 的调色板。</span>
+            </div>
+          </div>
+        </details>
+        <details class="np-box np-box--flat">
+          <summary>高级<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+          <div class="np-box__body">
+            <div class="np-field"><label class="np-label" for="e5-anchor">锚点</label><input class="np-input np-input--sm" id="e5-anchor" placeholder="例如 qinling"><span class="np-help">页内链接用，只能是字母、数字、连字符。</span></div>
+            <div class="np-field"><label class="np-label" for="e5-class">自定义类</label><input class="np-input np-input--sm" id="e5-class"></div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div class="np-card">
+      <div class="np-tabs" role="tablist" aria-label="侧栏" style="padding: 0 14px;">
+        <button type="button" class="np-tabs__item is-current" role="tab" aria-selected="true">区块</button>
+        <button type="button" class="np-tabs__item" role="tab" aria-selected="false">文档</button>
+      </div>
+      <div class="pg-insp">
+        <div class="pg-insp__head">
+          <span class="pg-insp__icon"><np-icon name="calendar" size="18"></np-icon></span>
+          <div class="pg-insp__title"><strong>活动卡片</strong><span>来自插件「活动日历」</span></div>
+        </div>
+        <details class="np-box np-box--flat" open>
+          <summary>活动卡片<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+          <div class="np-box__body">
+            <div class="np-field">
+              <span class="np-label">活动</span>
+              <div class="pg-pick"><np-icon name="calendar" size="18"></np-icon><div class="pg-pick__text">秦岭秋季徒步<span>10 月 26 日 · 已发布</span></div><button type="button" class="np-btn np-btn--sm">更换</button></div>
+            </div>
+            <label class="np-switch"><input type="checkbox" checked><span class="np-switch__track"></span><span class="np-switch__text">显示地图</span></label>
+            <span class="np-help">画布里是前台的预览，改了设置会重新取。</span>
+          </div>
+        </details>
+        <details class="np-box np-box--flat">
+          <summary>样式<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+        </details>
+        <details class="np-box np-box--flat">
+          <summary>高级<span class="np-spacer"></span><span class="np-box__chev"><np-icon name="chevron-down" size="16"></np-icon></span></summary>
+        </details>
+      </div>
+    </div>
+
+    <div class="np-card">
+      <div class="np-tabs" role="tablist" aria-label="侧栏" style="padding: 0 14px;">
+        <button type="button" class="np-tabs__item is-current" role="tab" aria-selected="true">区块</button>
+        <button type="button" class="np-tabs__item" role="tab" aria-selected="false">文档</button>
+      </div>
+      <div class="np-empty np-empty--sm" style="padding: 28px 16px;">
+        <div class="np-empty__title">没有选中的区块</div>
+        <p class="np-empty__text">点画布里的区块，这里显示它的设置。</p>
+      </div>
+    </div>
+  </div>
+</div>

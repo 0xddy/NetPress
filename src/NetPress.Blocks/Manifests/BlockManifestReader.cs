@@ -1,0 +1,311 @@
+using System.Text.Json;
+
+namespace NetPress.Blocks;
+
+/// <summary><c>block.json</c> 读不进来：名字不合法、属性类型不认识、JSON 坏了。</summary>
+public sealed class BlockManifestException : Exception
+{
+    /// <summary>创建异常。</summary>
+    public BlockManifestException()
+    {
+    }
+
+    /// <summary>创建异常。</summary>
+    /// <param name="message">说明。</param>
+    public BlockManifestException(string message)
+        : base(message)
+    {
+    }
+
+    /// <summary>创建异常。</summary>
+    /// <param name="message">说明。</param>
+    /// <param name="innerException">内层异常。</param>
+    public BlockManifestException(string message, Exception? innerException)
+        : base(message, innerException)
+    {
+    }
+
+    /// <summary>创建异常。</summary>
+    /// <param name="message">说明。</param>
+    /// <param name="path">清单路径（有就带上，日志与后台诊断按它定位）。</param>
+    /// <param name="innerException">内层异常。</param>
+    public BlockManifestException(string message, string? path, Exception? innerException = null)
+        : base(path is { Length: > 0 } ? $"{path}：{message}" : message, innerException)
+    {
+        Path = path;
+    }
+
+    /// <summary>清单路径；不知道时为 <see langword="null"/>。</summary>
+    public string? Path { get; }
+}
+
+/// <summary>
+/// 把 <c>block.json</c> 读成 <see cref="BlockDefinition"/>。插件包里每个 <c>blocks/{名字}/block.json</c> 一个区块；
+/// <c>"render": "render.liquid"</c> 解析成清单同目录下的模板路径。不认识的属性类型、不合法的名字一律报
+/// <see cref="BlockManifestException"/>，由扫描方记日志并跳过。
+/// </summary>
+public static class BlockManifestReader
+{
+    /// <summary>清单文件名。</summary>
+    public const string FileName = "block.json";
+
+    /// <summary>区块目录名（相对插件目录）。</summary>
+    public const string BlocksFolder = "blocks";
+
+    private static readonly JsonElement EmptyAttributes = JsonDocument.Parse("{}").RootElement.Clone();
+
+    private static readonly Dictionary<string, BlockAttributeType> Types = new(StringComparer.Ordinal)
+    {
+        ["string"] = BlockAttributeType.Text,
+        ["integer"] = BlockAttributeType.WholeNumber,
+        ["number"] = BlockAttributeType.Number,
+        ["boolean"] = BlockAttributeType.Boolean,
+        ["enum"] = BlockAttributeType.Enum,
+        ["array"] = BlockAttributeType.List,
+        ["object"] = BlockAttributeType.Record,
+        ["richtext"] = BlockAttributeType.RichText,
+        ["media"] = BlockAttributeType.Media,
+        ["ref"] = BlockAttributeType.Ref,
+        ["color"] = BlockAttributeType.Color,
+        ["url"] = BlockAttributeType.Url,
+    };
+
+    /// <summary>读一个清单文件。</summary>
+    /// <param name="path">清单路径。</param>
+    /// <returns>区块定义。</returns>
+    /// <exception cref="BlockManifestException">清单不合法。</exception>
+    public static BlockDefinition ReadFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        string json;
+        try
+        {
+            json = File.ReadAllText(path);
+        }
+        catch (IOException ex)
+        {
+            throw new BlockManifestException("读不到文件", path, ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new BlockManifestException("读不到文件", path, ex);
+        }
+
+        return Read(json, System.IO.Path.GetDirectoryName(path), path);
+    }
+
+    /// <summary>读一份清单 JSON。</summary>
+    /// <param name="json">清单内容。</param>
+    /// <param name="directory">清单所在目录；给了才能把 <c>render</c> 解析成模板路径。</param>
+    /// <returns>区块定义。</returns>
+    /// <exception cref="BlockManifestException">清单不合法。</exception>
+    public static BlockDefinition Read(string json, string? directory) => Read(json, directory, directory is { Length: > 0 } ? System.IO.Path.Combine(directory, FileName) : null);
+
+    private static BlockDefinition Read(string json, string? directory, string? path)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        BlockManifest? manifest;
+        try
+        {
+            manifest = JsonSerializer.Deserialize(json, BlockManifestJsonContext.Default.BlockManifest);
+        }
+        catch (JsonException ex)
+        {
+            throw new BlockManifestException($"不是合法的 JSON：{ex.Message}", path, ex);
+        }
+
+        if (manifest is null)
+        {
+            throw new BlockManifestException("清单是空的", path);
+        }
+
+        if (manifest.Name is not { Length: > 0 } name || !BlockRegistry.IsValidName(name))
+        {
+            throw new BlockManifestException($"区块名「{manifest.Name}」不合法：要写成「命名空间/名字」，小写字母开头，只能含小写字母、数字、连字符", path);
+        }
+
+        if (manifest.Title is not { Length: > 0 } title)
+        {
+            throw new BlockManifestException($"区块「{name}」的清单没有 title", path);
+        }
+
+        if (manifest.Version is { } version && version < 1)
+        {
+            throw new BlockManifestException($"区块「{name}」的 version 要 ≥ 1", path);
+        }
+
+        var builder = new BlockDefinitionBuilder(name).Title(title).Description(manifest.Description);
+        builder.Category(manifest.Category is { Length: > 0 } category ? category : BlockCategories.Widgets);
+        if (manifest.Icon is { Length: > 0 } icon)
+        {
+            builder.Icon(icon);
+        }
+
+        if (manifest.Version is { } declared)
+        {
+            builder.Version(declared);
+        }
+
+        if (manifest.Keywords is { Count: > 0 } keywords)
+        {
+            builder.Keywords([.. keywords]);
+        }
+
+        if (manifest.Attributes is { Count: > 0 } attributes)
+        {
+            foreach (var (attributeName, schema) in attributes)
+            {
+                builder.Attribute(ReadAttribute(name, attributeName, schema, path));
+            }
+        }
+
+        builder.Content(ReadContent(name, manifest.Content, path));
+        if (manifest.Supports is { } supports)
+        {
+            builder.Supports(ReadSupports(supports));
+        }
+
+        if (manifest.Parent is { Count: > 0 } parents)
+        {
+            builder.Parent([.. parents]);
+        }
+
+        if (manifest.UsesContext is { Count: > 0 } uses)
+        {
+            builder.UsesContext([.. uses]);
+        }
+
+        if (manifest.ProvidesContext is { Count: > 0 } provides)
+        {
+            builder.ProvidesContext([.. provides]);
+        }
+
+        if (manifest.Cache is { } cache)
+        {
+            builder.Cache(new BlockCache
+            {
+                Vary = cache.Vary is { Count: > 0 } vary ? [.. vary] : ["attrs"],
+                Tags = cache.Tags is { Count: > 0 } tags ? [.. tags] : [],
+            });
+        }
+
+        if (manifest.Render is { Length: > 0 } template)
+        {
+            builder.RenderLiquid(directory is { Length: > 0 } ? System.IO.Path.Combine(directory, template) : template);
+        }
+
+        if (manifest.Editor is { Length: > 0 } editor)
+        {
+            builder.Editor(editor, manifest.EditorStyle);
+        }
+
+        if (manifest.Style is { Length: > 0 } || manifest.ViewModule is { Length: > 0 })
+        {
+            builder.Assets(manifest.Style, manifest.ViewModule);
+        }
+
+        var definition = builder.Build();
+        if (manifest.Variations is { Count: > 0 } variations)
+        {
+            var parsed = new List<BlockVariation>(variations.Count);
+            foreach (var variation in variations)
+            {
+                if (variation.Name is not { Length: > 0 } variationName || variation.Title is not { Length: > 0 } variationTitle)
+                {
+                    throw new BlockManifestException($"区块「{name}」的变体缺少 name 或 title", path);
+                }
+
+                parsed.Add(new BlockVariation(variationName, variationTitle, variation.Attributes ?? EmptyAttributes, variation.Icon, variation.Description));
+            }
+
+            definition = definition with { Variations = parsed };
+        }
+
+        return definition;
+    }
+
+    private static BlockAttributeDefinition ReadAttribute(string block, string name, BlockManifestAttributeSchema schema, string? path)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        if (!BlockRegistry.IsValidAttributeName(name))
+        {
+            throw new BlockManifestException($"区块「{block}」的属性名「{name}」不合法：小写字母开头，只能含字母、数字、下划线", path);
+        }
+
+        var type = ReadType(block, name, schema.Type, path);
+        BlockAttributeType? items = null;
+        if (schema.Items is { Length: > 0 } itemType)
+        {
+            items = ReadType(block, name, itemType, path);
+        }
+
+        if (type == BlockAttributeType.Enum && schema.Values is not { Count: > 0 })
+        {
+            throw new BlockManifestException($"区块「{block}」的枚举属性「{name}」没有 values", path);
+        }
+
+        return new BlockAttributeDefinition
+        {
+            Name = name,
+            Type = type,
+            Title = schema.Title,
+            Default = schema.Default,
+            Required = schema.Required ?? false,
+            Values = schema.Values is { Count: > 0 } values ? [.. values] : [],
+            Min = schema.Min,
+            Max = schema.Max,
+            MaxLength = schema.MaxLength,
+            Pattern = schema.Pattern,
+            Items = items,
+            To = schema.To,
+        };
+    }
+
+    private static BlockAttributeType ReadType(string block, string name, string? type, string? path)
+    {
+        if (type is { Length: > 0 } declared && Types.TryGetValue(declared, out var parsed))
+        {
+            return parsed;
+        }
+
+        throw new BlockManifestException($"区块「{block}」的属性「{name}」的类型「{type}」不认识：只能是 {string.Join(" / ", Types.Keys)}", path);
+    }
+
+    private static BlockContent ReadContent(string block, BlockManifestContent? content, string? path)
+    {
+        if (content?.Kind is not { Length: > 0 } kind || string.Equals(kind, "none", StringComparison.Ordinal))
+        {
+            return BlockContent.None;
+        }
+
+        IReadOnlyList<string> allowed = content.Allowed is { Count: > 0 } list ? [.. list] : [];
+        switch (kind)
+        {
+            case "inline":
+            case "textblocks":
+                if (content.Attribute is not { Length: > 0 } attribute)
+                {
+                    throw new BlockManifestException($"区块「{block}」的 content.kind 是 {kind}，要同时给 content.attribute", path);
+                }
+
+                return string.Equals(kind, "inline", StringComparison.Ordinal)
+                    ? BlockContent.Inline(attribute)
+                    : BlockContent.TextBlocks(attribute, allowed);
+            case "blocks":
+                return BlockContent.Blocks(allowed);
+            default:
+                throw new BlockManifestException($"区块「{block}」的 content.kind「{kind}」不认识：只能是 none / inline / textblocks / blocks", path);
+        }
+    }
+
+    private static BlockSupports ReadSupports(BlockManifestSupports supports) => new()
+    {
+        Align = supports.Align is { Count: > 0 } align ? [.. align] : [],
+        BackgroundColor = supports.Color?.Background ?? false,
+        TextColor = supports.Color?.Text ?? false,
+        Padding = supports.Spacing?.Padding ?? false,
+        Margin = supports.Spacing?.Margin is { Count: > 0 } margin ? [.. margin] : [],
+        Anchor = supports.Anchor ?? false,
+        ClassName = supports.ClassName ?? true,
+    };
+}

@@ -105,6 +105,12 @@ public sealed record DiagnosticsRegistryRow(string Type, string Implementation);
 /// <param name="Entries">这个插件开放的注册表。</param>
 public sealed record DiagnosticsRegistryGroup(string PluginId, IReadOnlyList<DiagnosticsRegistryRow> Entries);
 
+/// <summary>区块注册表里的一个区块。</summary>
+/// <param name="Name">区块名（<c>命名空间/名字</c>）。</param>
+/// <param name="Title">显示名。</param>
+/// <param name="PluginId">登记它的插件（核心区块是 <c>netpress</c>）。</param>
+public sealed record DiagnosticsBlockRow(string Name, string Title, string PluginId);
+
 /// <summary>诊断页「加载器」分组的数据。</summary>
 /// <param name="Loaded">当前在用的动态加载插件。</param>
 /// <param name="Unloaded">已卸载的上下文。</param>
@@ -148,6 +154,7 @@ public sealed record DiagnosticsOptionsModel(bool AllowRuntimeInstall, bool Auto
 /// <param name="Shell">运行时。</param>
 /// <param name="Hooks">钩子。</param>
 /// <param name="Registries">注册表，按插件分组。</param>
+/// <param name="Blocks">区块注册表里的区块，按登记顺序。</param>
 /// <param name="Loader">加载器。</param>
 /// <param name="Plugins">插件健康。</param>
 /// <param name="Options">运行选项。</param>
@@ -156,6 +163,7 @@ public sealed record DiagnosticsModel(
     DiagnosticsShellModel Shell,
     DiagnosticsHooksModel Hooks,
     IReadOnlyList<DiagnosticsRegistryGroup> Registries,
+    IReadOnlyList<DiagnosticsBlockRow> Blocks,
     DiagnosticsLoaderModel Loader,
     DiagnosticsPluginsModel Plugins,
     DiagnosticsOptionsModel Options,
@@ -177,6 +185,7 @@ public sealed class DiagnosticsService(
     IPluginStateStore states,
     IPluginInstaller installer,
     IPluginCatalog catalog,
+    NetPress.Blocks.IBlockRegistry blocks,
     IOptions<PluginOptions> options,
     TimeProvider time)
 {
@@ -217,7 +226,7 @@ public sealed class DiagnosticsService(
             settings.UpdateCheckInterval.TotalSeconds,
             settings.UpdateObservationPeriod.TotalSeconds,
             settings.SyncPackages);
-        return new DiagnosticsModel(shell, hooks, registries, loader, plugins, optionsModel, tab);
+        return new DiagnosticsModel(shell, hooks, registries, DescribeBlocks(), loader, plugins, optionsModel, tab);
     }
 
     private DiagnosticsShellModel DescribeShell(IReadOnlyList<DiagnosticsSuspendedRow> suspended)
@@ -342,6 +351,9 @@ public sealed class DiagnosticsService(
                 [.. g
                     .Select(static e => new DiagnosticsRegistryRow(e.DeclaredType.FullName ?? e.DeclaredType.Name, e.Instance.GetType().FullName ?? e.Instance.GetType().Name))
                     .OrderBy(static r => r.Type, StringComparer.Ordinal)]))];
+
+    private IReadOnlyList<DiagnosticsBlockRow> DescribeBlocks() =>
+        [.. blocks.All.Select(static b => new DiagnosticsBlockRow(b.Name, b.Title, b.PluginId))];
 
     private DiagnosticsLoaderModel DescribeLoader()
     {

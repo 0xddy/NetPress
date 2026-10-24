@@ -1,0 +1,52 @@
+using Microsoft.Extensions.Logging;
+
+namespace NetPress.Blocks;
+
+/// <summary>区块子系统的日志（LoggerMessage 源生成）。日志器可能没有（没有 Shell 容器时），所以外层方法收 <see langword="null"/>。</summary>
+internal static partial class BlocksLog
+{
+    /// <summary>属性与渲染器声明的类型对不上。</summary>
+    /// <param name="logger">日志器；为 <see langword="null"/> 时什么都不记。</param>
+    /// <param name="type">区块类型。</param>
+    /// <param name="reason">原因。</param>
+    internal static void AttributesUnreadable(ILogger? logger, string type, string reason)
+    {
+        if (logger is not null)
+        {
+            AttributesUnreadableCore(logger, type, reason);
+        }
+    }
+
+    /// <summary>插件里的 <c>block.json</c> 读不进来。</summary>
+    /// <param name="logger">日志器；为 <see langword="null"/> 时什么都不记。</param>
+    /// <param name="path">清单路径。</param>
+    /// <param name="reason">原因。</param>
+    internal static void ManifestSkipped(ILogger? logger, string path, string reason)
+    {
+        if (logger is not null)
+        {
+            ManifestSkippedCore(logger, path, reason);
+        }
+    }
+
+    /// <summary>插件里的 <c>block.json</c> 已登记。</summary>
+    /// <param name="logger">日志器；为 <see langword="null"/> 时什么都不记。</param>
+    /// <param name="name">区块名。</param>
+    /// <param name="pluginId">插件 ID。</param>
+    internal static void ManifestRegistered(ILogger? logger, string name, string pluginId)
+    {
+        if (logger is not null)
+        {
+            ManifestRegisteredCore(logger, name, pluginId);
+        }
+    }
+
+    [LoggerMessage(EventId = 700, Level = LogLevel.Debug, Message = "区块 {Type} 的属性读不出来，前台不输出：{Reason}")]
+    private static partial void AttributesUnreadableCore(ILogger logger, string type, string reason);
+
+    [LoggerMessage(EventId = 701, Level = LogLevel.Warning, Message = "区块清单 {Path} 读不进来，已跳过：{Reason}")]
+    private static partial void ManifestSkippedCore(ILogger logger, string path, string reason);
+
+    [LoggerMessage(EventId = 702, Level = LogLevel.Debug, Message = "区块 {Name} 由插件 {PluginId} 的 block.json 登记")]
+    private static partial void ManifestRegisteredCore(ILogger logger, string name, string pluginId);
+}

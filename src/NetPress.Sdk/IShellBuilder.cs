@@ -63,6 +63,9 @@ public interface IShellBuilder
     /// <summary>Liquid 扩展注册表：<c>shell.Liquid.Filter / Tag</c> 登记模板过滤器与标签。</summary>
     ILiquidRegistry Liquid { get; }
 
+    /// <summary>区块注册表：登记区块定义（<see cref="Blocks.BlockDefinition"/>），编辑器与渲染管线都按它工作。</summary>
+    Blocks.IBlockRegistry Blocks { get; }
+
     /// <summary>后台注册表：<c>shell.Admin.Menu.Add(…)</c> 加菜单项、<c>shell.Admin.Commands.Add(…)</c> 加命令面板命令。</summary>
     IAdminBuilder Admin { get; }
 

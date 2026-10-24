@@ -1,5 +1,7 @@
+using System.Buffers.Text;
 using System.Globalization;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
@@ -148,13 +150,56 @@ public sealed record PageResponse<T>(IReadOnlyList<T> Items, int Page, int PageS
     public int TotalPages => Total == 0 ? 0 : (Total + PageSize - 1) / PageSize;
 }
 
-/// <summary>ETag 与条件请求：ETag 是弱标签 <c>W/"{version}"</c>。</summary>
+/// <summary>ETag 与条件请求：单条资源的 ETag 是弱标签 <c>W/"{version}"</c>，没有版本号的整体响应用内容哈希的强标签。</summary>
 public static class Etags
 {
     /// <summary>由版本号生成 ETag。</summary>
     /// <param name="version">版本号。</param>
     /// <returns>ETag。</returns>
     public static string Of(int version) => $"W/\"{version.ToString(CultureInfo.InvariantCulture)}\"";
+
+    /// <summary>由响应正文生成强 ETag：<c>"{base64url(SHA-256)}"</c>。</summary>
+    /// <param name="payload">已序列化的响应正文。</param>
+    /// <returns>ETag。</returns>
+    public static string OfContent(ReadOnlySpan<byte> payload)
+    {
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(payload, hash);
+        return $"\"{Base64Url.EncodeToString(hash)}\"";
+    }
+
+    /// <summary><c>If-None-Match</c> 是否命中某个标签（<c>*</c> 也算命中；按 RFC 9110 的弱比较，<c>W/</c> 前缀忽略）。</summary>
+    /// <param name="http">请求。</param>
+    /// <param name="etag">当前标签（含引号）。</param>
+    /// <returns>命中为 <see langword="true"/>。</returns>
+    public static bool NotModified(HttpContext http, string etag)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentException.ThrowIfNullOrEmpty(etag);
+        foreach (var header in http.Request.Headers.IfNoneMatch)
+        {
+            if (header is null)
+            {
+                continue;
+            }
+
+            foreach (var part in header.Split(','))
+            {
+                var tag = part.Trim();
+                if (tag.StartsWith("W/", StringComparison.Ordinal))
+                {
+                    tag = tag[2..].Trim();
+                }
+
+                if (tag == "*" || string.Equals(tag, etag, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     /// <summary><c>If-None-Match</c> 是否命中。</summary>
     /// <param name="http">请求。</param>

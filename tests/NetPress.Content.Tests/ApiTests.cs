@@ -436,8 +436,9 @@ public sealed class ResourceApiTests
         Assert.Equal("新名字", settings.GetProperty("name").GetString());
         Assert.Equal("https://new.example.com", settings.GetProperty("url").GetString());
 
-        // 区块：类型公开；渲染要登录
-        Assert.Contains("core/paragraph", ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/blocks", cancellationToken: Ct)).GetProperty("types").EnumerateArray().Select(static t => t.GetString()));
+        // 区块：定义要登录（细节在 BlocksApiTests）；渲染也要登录
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/blocks", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, "/api/v1/blocks", users.Subscriber, cancellationToken: Ct)).StatusCode);
         var renderBody = new { body = new { v = 1, blocks = new object[] { new { type = "core/paragraph", attrs = new { text = "你好 <script>x</script>" } } } } };
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", renderBody, cancellationToken: Ct)).StatusCode);
         var rendered = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", renderBody, users.Subscriber, cancellationToken: Ct)).GetProperty("html").GetString()!;

@@ -10,6 +10,8 @@ export type BlockAttributes = Record<string, unknown>;
 export interface Block<TAttrs extends BlockAttributes = BlockAttributes> {
   readonly id: string;
   readonly type: string;
+  /** 属性结构的版本；没有表示 1。 */
+  readonly v?: number;
   readonly attrs?: TAttrs;
   readonly children?: readonly Block[];
 }

@@ -241,7 +241,9 @@ public sealed class SanitizerTests
         Assert.NotSame(tree, filtered);
         Assert.Equal("p", filtered.Blocks[0].Id);
         Assert.Equal("好<a>坏</a>", filtered.Blocks[0].GetString("text"));
-        Assert.Equal(["甲<b>乙</b>", "丙"], filtered.Blocks[1].Attrs!.Value.GetProperty("items").EnumerateArray().Select(static e => e.GetString()));
+        // 旧的 items 字符串数组保存时升级成 core/list-item 子区块（文字照样清洗）
+        Assert.False(filtered.Blocks[1].Attrs!.Value.TryGetProperty("items", out _));
+        Assert.Equal(["甲<b>乙</b>", "丙"], filtered.Blocks[1].Children.Select(static c => c.GetString("text")));
         Assert.Equal("<script>保留</script>", filtered.Blocks[2].GetString("text"));
         Assert.Equal("<div class=\"raw\">x</div>", filtered.Blocks[3].GetString("html"));
         Assert.Equal("<i>处</i>", filtered.Blocks[4].Children[0].Children[0].GetString("citation"));

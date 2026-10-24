@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 NetPress.Documents.DocumentEntry<T>
 NetPress.Documents.DocumentEntry<T>.Collection.get -> string!
 NetPress.Documents.DocumentEntry<T>.Collection.init -> void
@@ -800,3 +800,283 @@ override NetPress.Admin.AdminModulePage.ToString() -> string!
 static NetPress.Admin.AdminModulePage.operator !=(NetPress.Admin.AdminModulePage? left, NetPress.Admin.AdminModulePage? right) -> bool
 static NetPress.Admin.AdminModulePage.operator ==(NetPress.Admin.AdminModulePage? left, NetPress.Admin.AdminModulePage? right) -> bool
 static NetPress.Admin.AdminPageRegistryExtensions.Module(this NetPress.Admin.IAdminPageRegistry! registry, string! url, string! title, string! module, string? style = null, params System.Collections.Generic.IReadOnlyList<string!>! capability) -> void
+
+NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.Boolean = 3 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.Color = 10 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.Enum = 4 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.Media = 8 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.Number = 2 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.Ref = 9 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.RichText = 7 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.Url = 11 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockCache
+NetPress.Blocks.BlockCache.<Clone>$() -> NetPress.Blocks.BlockCache!
+NetPress.Blocks.BlockCache.BlockCache() -> void
+NetPress.Blocks.BlockCache.Equals(NetPress.Blocks.BlockCache? other) -> bool
+NetPress.Blocks.BlockCache.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockCache.Tags.init -> void
+NetPress.Blocks.BlockCache.Vary.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockCache.Vary.init -> void
+NetPress.Blocks.BlockCategories
+NetPress.Blocks.BlockContent
+NetPress.Blocks.BlockContent.<Clone>$() -> NetPress.Blocks.BlockContent!
+NetPress.Blocks.BlockContent.Allowed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockContent.Allowed.init -> void
+NetPress.Blocks.BlockContent.Attribute.get -> string?
+NetPress.Blocks.BlockContent.Attribute.init -> void
+NetPress.Blocks.BlockContent.BlockContent() -> void
+NetPress.Blocks.BlockContent.Equals(NetPress.Blocks.BlockContent? other) -> bool
+NetPress.Blocks.BlockContent.Kind.get -> NetPress.Blocks.BlockContentKind
+NetPress.Blocks.BlockContent.Kind.init -> void
+NetPress.Blocks.BlockContentKind
+NetPress.Blocks.BlockContentKind.Blocks = 3 -> NetPress.Blocks.BlockContentKind
+NetPress.Blocks.BlockContentKind.Inline = 1 -> NetPress.Blocks.BlockContentKind
+NetPress.Blocks.BlockContentKind.None = 0 -> NetPress.Blocks.BlockContentKind
+NetPress.Blocks.BlockContentKind.TextBlocks = 2 -> NetPress.Blocks.BlockContentKind
+NetPress.Blocks.BlockDefinition
+NetPress.Blocks.BlockDefinition.<Clone>$() -> NetPress.Blocks.BlockDefinition!
+NetPress.Blocks.BlockDefinition.Attributes.init -> void
+NetPress.Blocks.BlockDefinition.BlockDefinition() -> void
+NetPress.Blocks.BlockDefinition.Cache.get -> NetPress.Blocks.BlockCache?
+NetPress.Blocks.BlockDefinition.Cache.init -> void
+NetPress.Blocks.BlockDefinition.Category.get -> string!
+NetPress.Blocks.BlockDefinition.Category.init -> void
+NetPress.Blocks.BlockDefinition.Content.get -> NetPress.Blocks.BlockContent!
+NetPress.Blocks.BlockDefinition.Content.init -> void
+NetPress.Blocks.BlockDefinition.Description.get -> string?
+NetPress.Blocks.BlockDefinition.Description.init -> void
+NetPress.Blocks.BlockDefinition.Editor.get -> string?
+NetPress.Blocks.BlockDefinition.Editor.init -> void
+NetPress.Blocks.BlockDefinition.EditorStyle.get -> string?
+NetPress.Blocks.BlockDefinition.EditorStyle.init -> void
+NetPress.Blocks.BlockDefinition.Equals(NetPress.Blocks.BlockDefinition? other) -> bool
+NetPress.Blocks.BlockDefinition.Icon.get -> string!
+NetPress.Blocks.BlockDefinition.Icon.init -> void
+NetPress.Blocks.BlockDefinition.Keywords.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockDefinition.Keywords.init -> void
+NetPress.Blocks.BlockDefinition.Migrate.get -> System.Func<System.Text.Json.Nodes.JsonObject!, int, System.Text.Json.Nodes.JsonObject!>?
+NetPress.Blocks.BlockDefinition.Migrate.init -> void
+NetPress.Blocks.BlockDefinition.Name.get -> string!
+NetPress.Blocks.BlockDefinition.Name.init -> void
+NetPress.Blocks.BlockDefinition.Parent.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockDefinition.Parent.init -> void
+NetPress.Blocks.BlockDefinition.PluginId.get -> string!
+NetPress.Blocks.BlockDefinition.PluginId.init -> void
+NetPress.Blocks.BlockDefinition.ProvidesContext.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockDefinition.ProvidesContext.init -> void
+NetPress.Blocks.BlockDefinition.Render.get -> NetPress.Blocks.BlockRender!
+NetPress.Blocks.BlockDefinition.Render.init -> void
+NetPress.Blocks.BlockDefinition.Style.get -> string?
+NetPress.Blocks.BlockDefinition.Style.init -> void
+NetPress.Blocks.BlockDefinition.Supports.get -> NetPress.Blocks.BlockSupports!
+NetPress.Blocks.BlockDefinition.Supports.init -> void
+NetPress.Blocks.BlockDefinition.Title.get -> string!
+NetPress.Blocks.BlockDefinition.Title.init -> void
+NetPress.Blocks.BlockDefinition.UsesContext.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockDefinition.UsesContext.init -> void
+NetPress.Blocks.BlockDefinition.Variations.get -> System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockVariation!>!
+NetPress.Blocks.BlockDefinition.Variations.init -> void
+NetPress.Blocks.BlockDefinition.Version.get -> int
+NetPress.Blocks.BlockDefinition.Version.init -> void
+NetPress.Blocks.BlockDefinition.ViewModule.get -> string?
+NetPress.Blocks.BlockDefinition.ViewModule.init -> void
+NetPress.Blocks.BlockDefinitionBuilder
+NetPress.Blocks.BlockDefinitionBuilder.Assets(string? style, string? viewModule = null) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.BlockDefinitionBuilder(string! name) -> void
+NetPress.Blocks.BlockDefinitionBuilder.Build() -> NetPress.Blocks.BlockDefinition!
+NetPress.Blocks.BlockDefinitionBuilder.Cache(NetPress.Blocks.BlockCache! cache) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Category(string! category) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Content(NetPress.Blocks.BlockContent! content) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Description(string? description) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Editor(string! module, string? style = null) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Icon(string! icon) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Keywords(params System.Collections.Generic.IReadOnlyList<string!>! keywords) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Migrate(System.Func<System.Text.Json.Nodes.JsonObject!, int, System.Text.Json.Nodes.JsonObject!>! migrate) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Parent(params System.Collections.Generic.IReadOnlyList<string!>! parents) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.ProvidesContext(params System.Collections.Generic.IReadOnlyList<string!>! keys) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.RenderLiquid(string! template) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.RenderWith<TRenderer>() -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Supports(NetPress.Blocks.BlockSupports! supports) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Title(string! title) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.UsesContext(params System.Collections.Generic.IReadOnlyList<string!>! keys) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Variation(string! name, string! title, object! attributes, string? icon = null, string? description = null) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.Version(int version) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockRegistryExtensions
+NetPress.Blocks.BlockRender
+NetPress.Blocks.BlockRender.<Clone>$() -> NetPress.Blocks.BlockRender!
+NetPress.Blocks.BlockRender.BlockRender() -> void
+NetPress.Blocks.BlockRender.Equals(NetPress.Blocks.BlockRender? other) -> bool
+NetPress.Blocks.BlockRender.Kind.get -> NetPress.Blocks.BlockRenderKind
+NetPress.Blocks.BlockRender.Kind.init -> void
+NetPress.Blocks.BlockRender.RendererType.get -> System.Type?
+NetPress.Blocks.BlockRender.RendererType.init -> void
+NetPress.Blocks.BlockRender.Template.get -> string?
+NetPress.Blocks.BlockRender.Template.init -> void
+NetPress.Blocks.BlockRenderContext
+NetPress.Blocks.BlockRenderContext.AddCacheTag(string! tag) -> void
+NetPress.Blocks.BlockRenderContext.Attrs.get -> System.Text.Json.JsonElement
+NetPress.Blocks.BlockRenderContext.Block.get -> NetPress.Blocks.Block!
+NetPress.Blocks.BlockRenderContext.BlockRenderContext(NetPress.Blocks.Block! block, NetPress.Blocks.BlockDefinition! definition, System.Collections.Generic.IReadOnlyList<NetPress.Html>! children, System.Collections.Generic.IReadOnlyDictionary<string!, object?>! context, System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> void
+NetPress.Blocks.BlockRenderContext.CacheTags.get -> System.Collections.Generic.ICollection<string!>!
+NetPress.Blocks.BlockRenderContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Blocks.BlockRenderContext.Children.get -> System.Collections.Generic.IReadOnlyList<NetPress.Html>!
+NetPress.Blocks.BlockRenderContext.ChildrenHtml.get -> NetPress.Html
+NetPress.Blocks.BlockRenderContext.Context.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+NetPress.Blocks.BlockRenderContext.Definition.get -> NetPress.Blocks.BlockDefinition!
+NetPress.Blocks.BlockRenderContext.Services.get -> System.IServiceProvider!
+NetPress.Blocks.BlockRenderContext<TAttrs>
+NetPress.Blocks.BlockRenderContext<TAttrs>.BlockRenderContext(NetPress.Blocks.BlockRenderContext! inner, TAttrs attrs) -> void
+NetPress.Blocks.BlockRenderContext<TAttrs>.TypedAttrs.get -> TAttrs
+NetPress.Blocks.BlockRenderKind
+NetPress.Blocks.BlockRenderKind.Liquid = 1 -> NetPress.Blocks.BlockRenderKind
+NetPress.Blocks.BlockRenderKind.None = 0 -> NetPress.Blocks.BlockRenderKind
+NetPress.Blocks.BlockRenderKind.Renderer = 2 -> NetPress.Blocks.BlockRenderKind
+NetPress.Blocks.BlockRenderer
+NetPress.Blocks.BlockRenderer.BlockRenderer() -> void
+NetPress.Blocks.BlockRenderer<TAttrs>
+NetPress.Blocks.BlockRenderer<TAttrs>.BlockRenderer() -> void
+NetPress.Blocks.BlockSupports
+NetPress.Blocks.BlockSupports.<Clone>$() -> NetPress.Blocks.BlockSupports!
+NetPress.Blocks.BlockSupports.Align.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockSupports.Align.init -> void
+NetPress.Blocks.BlockSupports.Anchor.get -> bool
+NetPress.Blocks.BlockSupports.Anchor.init -> void
+NetPress.Blocks.BlockSupports.BackgroundColor.get -> bool
+NetPress.Blocks.BlockSupports.BackgroundColor.init -> void
+NetPress.Blocks.BlockSupports.BlockSupports() -> void
+NetPress.Blocks.BlockSupports.ClassName.get -> bool
+NetPress.Blocks.BlockSupports.ClassName.init -> void
+NetPress.Blocks.BlockSupports.Equals(NetPress.Blocks.BlockSupports? other) -> bool
+NetPress.Blocks.BlockSupports.Margin.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockSupports.Margin.init -> void
+NetPress.Blocks.BlockSupports.Padding.get -> bool
+NetPress.Blocks.BlockSupports.Padding.init -> void
+NetPress.Blocks.BlockSupports.TextColor.get -> bool
+NetPress.Blocks.BlockSupports.TextColor.init -> void
+NetPress.Blocks.BlockVariation
+NetPress.Blocks.BlockVariation.<Clone>$() -> NetPress.Blocks.BlockVariation!
+NetPress.Blocks.BlockVariation.Attributes.get -> System.Text.Json.JsonElement
+NetPress.Blocks.BlockVariation.Attributes.init -> void
+NetPress.Blocks.BlockVariation.BlockVariation(string! Name, string! Title, System.Text.Json.JsonElement Attributes, string? Icon = null, string? Description = null) -> void
+NetPress.Blocks.BlockVariation.Deconstruct(out string! Name, out string! Title, out System.Text.Json.JsonElement Attributes, out string? Icon, out string? Description) -> void
+NetPress.Blocks.BlockVariation.Description.get -> string?
+NetPress.Blocks.BlockVariation.Description.init -> void
+NetPress.Blocks.BlockVariation.Equals(NetPress.Blocks.BlockVariation? other) -> bool
+NetPress.Blocks.BlockVariation.Icon.get -> string?
+NetPress.Blocks.BlockVariation.Icon.init -> void
+NetPress.Blocks.BlockVariation.Name.get -> string!
+NetPress.Blocks.BlockVariation.Name.init -> void
+NetPress.Blocks.BlockVariation.Title.get -> string!
+NetPress.Blocks.BlockVariation.Title.init -> void
+NetPress.Blocks.IBlockRegistry
+NetPress.Blocks.IBlockRegistry.Add(NetPress.Blocks.BlockDefinition! definition) -> void
+NetPress.Blocks.IBlockRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockDefinition!>!
+NetPress.Blocks.IBlockRegistry.Find(string! name) -> NetPress.Blocks.BlockDefinition?
+NetPress.Blocks.IBlockRegistry.Remove(string! name) -> bool
+NetPress.IShellBuilder.Blocks.get -> NetPress.Blocks.IBlockRegistry!
+abstract NetPress.Blocks.BlockRenderer.RenderAsync(NetPress.Blocks.BlockRenderContext! context) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+abstract NetPress.Blocks.BlockRenderer<TAttrs>.RenderAsync(NetPress.Blocks.BlockRenderContext<TAttrs>! context) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+const NetPress.Blocks.BlockCategories.Design = "design" -> string!
+const NetPress.Blocks.BlockCategories.Embed = "embed" -> string!
+const NetPress.Blocks.BlockCategories.Media = "media" -> string!
+const NetPress.Blocks.BlockCategories.Text = "text" -> string!
+const NetPress.Blocks.BlockCategories.Widgets = "widgets" -> string!
+override NetPress.Blocks.BlockCache.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockCache.GetHashCode() -> int
+override NetPress.Blocks.BlockCache.ToString() -> string!
+override NetPress.Blocks.BlockContent.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockContent.GetHashCode() -> int
+override NetPress.Blocks.BlockContent.ToString() -> string!
+override NetPress.Blocks.BlockDefinition.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockDefinition.GetHashCode() -> int
+override NetPress.Blocks.BlockDefinition.ToString() -> string!
+override NetPress.Blocks.BlockRender.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockRender.GetHashCode() -> int
+override NetPress.Blocks.BlockRender.ToString() -> string!
+override NetPress.Blocks.BlockSupports.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockSupports.GetHashCode() -> int
+override NetPress.Blocks.BlockSupports.ToString() -> string!
+override NetPress.Blocks.BlockVariation.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockVariation.GetHashCode() -> int
+override NetPress.Blocks.BlockVariation.ToString() -> string!
+override sealed NetPress.Blocks.BlockRenderer<TAttrs>.RenderAsync(NetPress.Blocks.BlockRenderContext! context) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+static NetPress.Blocks.BlockCache.operator !=(NetPress.Blocks.BlockCache? left, NetPress.Blocks.BlockCache? right) -> bool
+static NetPress.Blocks.BlockCache.operator ==(NetPress.Blocks.BlockCache? left, NetPress.Blocks.BlockCache? right) -> bool
+static NetPress.Blocks.BlockContent.Blocks(params System.Collections.Generic.IReadOnlyList<string!>! allowed) -> NetPress.Blocks.BlockContent!
+static NetPress.Blocks.BlockContent.Inline(string! attribute) -> NetPress.Blocks.BlockContent!
+static NetPress.Blocks.BlockContent.None.get -> NetPress.Blocks.BlockContent!
+static NetPress.Blocks.BlockContent.TextBlocks(string! attribute, params System.Collections.Generic.IReadOnlyList<string!>! allowed) -> NetPress.Blocks.BlockContent!
+static NetPress.Blocks.BlockContent.operator !=(NetPress.Blocks.BlockContent? left, NetPress.Blocks.BlockContent? right) -> bool
+static NetPress.Blocks.BlockContent.operator ==(NetPress.Blocks.BlockContent? left, NetPress.Blocks.BlockContent? right) -> bool
+static NetPress.Blocks.BlockDefinition.operator !=(NetPress.Blocks.BlockDefinition? left, NetPress.Blocks.BlockDefinition? right) -> bool
+static NetPress.Blocks.BlockDefinition.operator ==(NetPress.Blocks.BlockDefinition? left, NetPress.Blocks.BlockDefinition? right) -> bool
+static NetPress.Blocks.BlockRegistryExtensions.Add(this NetPress.Blocks.IBlockRegistry! registry, string! name, System.Action<NetPress.Blocks.BlockDefinitionBuilder!>! configure) -> void
+static NetPress.Blocks.BlockRender.Liquid(string! template) -> NetPress.Blocks.BlockRender!
+static NetPress.Blocks.BlockRender.None.get -> NetPress.Blocks.BlockRender!
+static NetPress.Blocks.BlockRender.With<TRenderer>() -> NetPress.Blocks.BlockRender!
+static NetPress.Blocks.BlockRender.operator !=(NetPress.Blocks.BlockRender? left, NetPress.Blocks.BlockRender? right) -> bool
+static NetPress.Blocks.BlockRender.operator ==(NetPress.Blocks.BlockRender? left, NetPress.Blocks.BlockRender? right) -> bool
+static NetPress.Blocks.BlockRenderer.JsonOptions.get -> System.Text.Json.JsonSerializerOptions!
+static NetPress.Blocks.BlockSupports.None.get -> NetPress.Blocks.BlockSupports!
+static NetPress.Blocks.BlockSupports.operator !=(NetPress.Blocks.BlockSupports? left, NetPress.Blocks.BlockSupports? right) -> bool
+static NetPress.Blocks.BlockSupports.operator ==(NetPress.Blocks.BlockSupports? left, NetPress.Blocks.BlockSupports? right) -> bool
+static NetPress.Blocks.BlockVariation.operator !=(NetPress.Blocks.BlockVariation? left, NetPress.Blocks.BlockVariation? right) -> bool
+static NetPress.Blocks.BlockVariation.operator ==(NetPress.Blocks.BlockVariation? left, NetPress.Blocks.BlockVariation? right) -> bool
+
+NetPress.Blocks.BlockAttributeDefinition
+NetPress.Blocks.BlockAttributeDefinition.<Clone>$() -> NetPress.Blocks.BlockAttributeDefinition!
+NetPress.Blocks.BlockAttributeDefinition.BlockAttributeDefinition() -> void
+NetPress.Blocks.BlockAttributeDefinition.Default.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockAttributeDefinition.Default.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Equals(NetPress.Blocks.BlockAttributeDefinition? other) -> bool
+NetPress.Blocks.BlockAttributeDefinition.Items.get -> NetPress.Blocks.BlockAttributeType?
+NetPress.Blocks.BlockAttributeDefinition.Items.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Max.get -> double?
+NetPress.Blocks.BlockAttributeDefinition.Max.init -> void
+NetPress.Blocks.BlockAttributeDefinition.MaxLength.get -> int?
+NetPress.Blocks.BlockAttributeDefinition.MaxLength.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Min.get -> double?
+NetPress.Blocks.BlockAttributeDefinition.Min.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Name.get -> string!
+NetPress.Blocks.BlockAttributeDefinition.Name.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Pattern.get -> string?
+NetPress.Blocks.BlockAttributeDefinition.Pattern.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Required.get -> bool
+NetPress.Blocks.BlockAttributeDefinition.Required.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Title.get -> string?
+NetPress.Blocks.BlockAttributeDefinition.Title.init -> void
+NetPress.Blocks.BlockAttributeDefinition.To.get -> string?
+NetPress.Blocks.BlockAttributeDefinition.To.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Type.get -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeDefinition.Type.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Values.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockAttributeDefinition.Values.init -> void
+NetPress.Blocks.BlockAttributeType.List = 5 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.Record = 6 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.Text = 0 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockAttributeType.WholeNumber = 1 -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockDefinition.Attribute(string! name) -> NetPress.Blocks.BlockAttributeDefinition?
+NetPress.Blocks.BlockDefinition.Attributes.get -> System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockAttributeDefinition!>!
+NetPress.Blocks.BlockDefinitionBuilder.Attribute(NetPress.Blocks.BlockAttributeDefinition! attribute) -> NetPress.Blocks.BlockDefinitionBuilder!
+override NetPress.Blocks.BlockAttributeDefinition.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockAttributeDefinition.GetHashCode() -> int
+override NetPress.Blocks.BlockAttributeDefinition.ToString() -> string!
+static NetPress.Blocks.BlockAttributeDefinition.Boolean(string! name, string? title = null, bool defaultValue = false) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.Color(string! name, string? title = null, string? defaultValue = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.Enum(string! name, System.Collections.Generic.IReadOnlyList<string!>! values, string? title = null, string? defaultValue = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.List(string! name, NetPress.Blocks.BlockAttributeType items, string? title = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.Media(string! name, string? title = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.Number(string! name, string? title = null, double? defaultValue = null, double? min = null, double? max = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.Record(string! name, string? title = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.Ref(string! name, string! to, string? title = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.RichText(string! name, string? title = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.Text(string! name, string? title = null, string? defaultValue = "", int? maxLength = null, string? pattern = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.Url(string! name, string? title = null, string? defaultValue = "") -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.WholeNumber(string! name, string? title = null, int? defaultValue = null, int? min = null, int? max = null) -> NetPress.Blocks.BlockAttributeDefinition!
+static NetPress.Blocks.BlockAttributeDefinition.operator !=(NetPress.Blocks.BlockAttributeDefinition? left, NetPress.Blocks.BlockAttributeDefinition? right) -> bool
+static NetPress.Blocks.BlockAttributeDefinition.operator ==(NetPress.Blocks.BlockAttributeDefinition? left, NetPress.Blocks.BlockAttributeDefinition? right) -> bool
+
+NetPress.Blocks.Block.Version.get -> int?
+NetPress.Blocks.Block.Version.set -> void
+~NetPress.Blocks.BlockTreeJsonContext.NullableInt32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int?>

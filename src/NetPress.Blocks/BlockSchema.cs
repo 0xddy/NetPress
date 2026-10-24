@@ -1,0 +1,311 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace NetPress.Blocks;
+
+/// <summary>一条属性校验错误：给编辑器显示的中文句子。</summary>
+/// <param name="Attribute">属性名；数组元素是 <c>名字[下标]</c>。</param>
+/// <param name="Message">错误说明。</param>
+public sealed record BlockAttributeError(string Attribute, string Message);
+
+/// <summary>
+/// 按区块定义处理属性：补缺省值、校验、版本迁移。不依赖容器，保存路径、渲染管线、预览接口都直接调用。
+/// 不合法的属性只报错，不丢弃（编辑器把整块标成「需要检查」）；定义里没声明的键一律不动，插件升级期间的额外属性不会丢。
+/// </summary>
+public static partial class BlockSchema
+{
+    private static readonly JsonElement EmptyObject = JsonDocument.Parse("{}").RootElement.Clone();
+    private static readonly TimeSpan PatternTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>补缺省值：定义里有 <see cref="BlockAttributeDefinition.Default"/> 而属性里没有的键补上；已有的键与未声明的键都不动。</summary>
+    /// <param name="definition">区块定义。</param>
+    /// <param name="attrs">属性（可为 <see langword="null"/> 或非对象）。</param>
+    /// <returns>补齐后的属性对象；不用补时原样返回。</returns>
+    public static JsonElement ApplyDefaults(BlockDefinition definition, JsonElement? attrs)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var present = attrs is { ValueKind: JsonValueKind.Object } ? attrs.Value : (JsonElement?)null;
+        var missing = false;
+        foreach (var attribute in definition.Attributes)
+        {
+            if (attribute.Default is not null && (present is null || !present.Value.TryGetProperty(attribute.Name, out _)))
+            {
+                missing = true;
+                break;
+            }
+        }
+
+        if (!missing)
+        {
+            return present ?? EmptyObject;
+        }
+
+        var map = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (present is { } existing)
+        {
+            foreach (var property in existing.EnumerateObject())
+            {
+                map[property.Name] = property.Value;
+            }
+        }
+
+        foreach (var attribute in definition.Attributes)
+        {
+            if (attribute.Default is { } value && !map.ContainsKey(attribute.Name))
+            {
+                map[attribute.Name] = value;
+            }
+        }
+
+        return JsonSerializer.SerializeToElement(map, BlockRenderer.JsonOptions);
+    }
+
+    /// <summary>按定义校验属性：类型、枚举取值、上下限、最大长度、正则、必填；数组按元素类型逐个校验。</summary>
+    /// <param name="definition">区块定义。</param>
+    /// <param name="attrs">属性（非对象视为「什么都没给」）。</param>
+    /// <returns>错误列表；没有错误时为空。</returns>
+    public static IReadOnlyList<BlockAttributeError> Validate(BlockDefinition definition, JsonElement attrs)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var errors = new List<BlockAttributeError>();
+        var given = attrs.ValueKind == JsonValueKind.Object ? attrs : (JsonElement?)null;
+        foreach (var attribute in definition.Attributes)
+        {
+            var has = given is { } element && element.TryGetProperty(attribute.Name, out var value) && value.ValueKind != JsonValueKind.Null
+                ? value
+                : (JsonElement?)null;
+            if (has is not { } actual)
+            {
+                if (attribute.Required)
+                {
+                    errors.Add(new BlockAttributeError(attribute.Name, $"{Label(attribute)}不能为空"));
+                }
+
+                continue;
+            }
+
+            Check(errors, attribute, attribute.Name, attribute.Type, actual);
+        }
+
+        return errors;
+    }
+
+    /// <summary>
+    /// 版本迁移：存储里的版本低于定义的版本时调用定义的 <see cref="BlockDefinition.Migrate"/>，没有迁移函数就只盖上新版本号。
+    /// 版本已经够新时原样返回同一个实例。
+    /// </summary>
+    /// <param name="definition">区块定义。</param>
+    /// <param name="block">区块。</param>
+    /// <returns>迁移后的区块。</returns>
+    public static Block Migrate(BlockDefinition definition, Block block)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(block);
+        var from = block.Version ?? 1;
+        if (from >= definition.Version)
+        {
+            return block;
+        }
+
+        var attrs = block.Attrs;
+        if (definition.Migrate is { } migrate)
+        {
+            var source = (block.Attrs is { ValueKind: JsonValueKind.Object } element
+                ? JsonNode.Parse(element.GetRawText()) as JsonObject
+                : null) ?? new JsonObject();
+            var upgraded = migrate(source, from) ?? source;
+            using var document = JsonDocument.Parse(upgraded.ToJsonString());
+            attrs = document.RootElement.Clone();
+        }
+
+        return new Block
+        {
+            Id = block.Id,
+            Type = block.Type,
+            Attrs = attrs,
+            Version = definition.Version,
+            Children = block.Children,
+        };
+    }
+
+    private static void Check(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, BlockAttributeType type, JsonElement value)
+    {
+        switch (type)
+        {
+            case BlockAttributeType.Text:
+            case BlockAttributeType.RichText:
+                if (!Expect(errors, path, value, JsonValueKind.String, $"{Label(attribute)}要是文字"))
+                {
+                    return;
+                }
+
+                CheckString(errors, attribute, path, value.GetString()!);
+                return;
+            case BlockAttributeType.WholeNumber:
+                if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var whole))
+                {
+                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是整数"));
+                    return;
+                }
+
+                CheckRange(errors, attribute, path, whole);
+                return;
+            case BlockAttributeType.Number:
+                if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number))
+                {
+                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是数值"));
+                    return;
+                }
+
+                CheckRange(errors, attribute, path, number);
+                return;
+            case BlockAttributeType.Boolean:
+                if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                {
+                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是「是」或「否」"));
+                }
+
+                return;
+            case BlockAttributeType.Enum:
+                if (value.ValueKind != JsonValueKind.String || !attribute.Values.Contains(value.GetString()!, StringComparer.Ordinal))
+                {
+                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}只能是 {string.Join(" / ", attribute.Values)}"));
+                }
+
+                return;
+            case BlockAttributeType.List:
+                if (!Expect(errors, path, value, JsonValueKind.Array, $"{Label(attribute)}要是一组值"))
+                {
+                    return;
+                }
+
+                if (attribute.Items is { } items)
+                {
+                    var index = 0;
+                    foreach (var item in value.EnumerateArray())
+                    {
+                        if (item.ValueKind != JsonValueKind.Null)
+                        {
+                            Check(errors, attribute, $"{path}[{index}]", items, item);
+                        }
+
+                        index++;
+                    }
+                }
+
+                return;
+            case BlockAttributeType.Record:
+                Expect(errors, path, value, JsonValueKind.Object, $"{Label(attribute)}要是一个对象");
+                return;
+            case BlockAttributeType.Media:
+                if (!IsPositiveId(value))
+                {
+                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是媒体 ID"));
+                }
+
+                return;
+            case BlockAttributeType.Ref:
+                if (!IsPositiveId(value))
+                {
+                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是内容 ID"));
+                }
+
+                return;
+            case BlockAttributeType.Color:
+                if (value.ValueKind != JsonValueKind.String || !ColorPattern().IsMatch(value.GetString()!))
+                {
+                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是调色板里的颜色名"));
+                }
+
+                return;
+            case BlockAttributeType.Url:
+                if (value.ValueKind != JsonValueKind.String)
+                {
+                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是地址"));
+                    return;
+                }
+
+                if (!IsAllowedUrl(value.GetString()!))
+                {
+                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是 http(s) 地址，或以 / 开头的站内地址"));
+                }
+
+                return;
+            default:
+                return;
+        }
+    }
+
+    private static void CheckString(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, string text)
+    {
+        if (attribute.MaxLength is { } maxLength && text.Length > maxLength)
+        {
+            errors.Add(new BlockAttributeError(path, $"{Label(attribute)}最多 {maxLength.ToString(CultureInfo.InvariantCulture)} 个字"));
+        }
+
+        if (attribute.Pattern is { Length: > 0 } pattern && !Regex.IsMatch(text, pattern, RegexOptions.None, PatternTimeout))
+        {
+            errors.Add(new BlockAttributeError(path, $"{Label(attribute)}的格式不对"));
+        }
+    }
+
+    private static void CheckRange(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, double value)
+    {
+        var tooSmall = attribute.Min is { } min && value < min;
+        var tooLarge = attribute.Max is { } max && value > max;
+        if (!tooSmall && !tooLarge)
+        {
+            return;
+        }
+
+        var message = (attribute.Min, attribute.Max) switch
+        {
+            ({ } low, { } high) => $"{Label(attribute)}要在 {Number(low)} 到 {Number(high)} 之间",
+            ({ } low, null) => $"{Label(attribute)}不能小于 {Number(low)}",
+            (null, { } high) => $"{Label(attribute)}不能大于 {Number(high)}",
+            _ => $"{Label(attribute)}超出范围",
+        };
+        errors.Add(new BlockAttributeError(path, message));
+    }
+
+    private static bool Expect(List<BlockAttributeError> errors, string path, JsonElement value, JsonValueKind kind, string message)
+    {
+        if (value.ValueKind == kind)
+        {
+            return true;
+        }
+
+        errors.Add(new BlockAttributeError(path, message));
+        return false;
+    }
+
+    private static bool IsPositiveId(JsonElement value) => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var id) && id > 0;
+
+    private static bool IsAllowedUrl(string url)
+    {
+        if (url.Length == 0)
+        {
+            return true;
+        }
+
+        if (url[0] == '/')
+        {
+            return !url.StartsWith("//", StringComparison.Ordinal);
+        }
+
+        return Uri.TryCreate(url, UriKind.Absolute, out var parsed)
+            && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
+    }
+
+    private static string Label(BlockAttributeDefinition attribute) => attribute.Title is { Length: > 0 } title ? title : attribute.Name;
+
+    private static string Number(double value) =>
+        value == Math.Floor(value) && Math.Abs(value) < 1e15
+            ? ((long)value).ToString(CultureInfo.InvariantCulture)
+            : value.ToString(CultureInfo.InvariantCulture);
+
+    [GeneratedRegex("^[a-z][a-z0-9-]*$")]
+    private static partial Regex ColorPattern();
+}

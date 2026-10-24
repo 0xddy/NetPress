@@ -14,6 +14,53 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-24 · 阶段 7 第 2 周：区块定义——SDK 契约、注册表、schema 校验与迁移、block.json、GET /blocks、设计板 E5–E9</h2>
+<p>按 <a href="38-block-editor-phase7.html">38</a> §六第 2 周：区块定义进 SDK 与注册表（<code>shell.Blocks</code>），核心区块定义化、渲染器拆成每块一个，属性 schema 的校验 / 缺省值 / 版本迁移，<code>block.json</code> 的解析与扫描，<code>GET /api/v1/blocks</code> 给编辑器全量定义，编辑器改为从接口取定义；设计板 E5–E9。</p>
+
+<h3>本周验收对照（38 §六 第 2 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>block.json schema 文件与解析</td><td>通过</td><td><code>BlocksTests</code>：18 的示例清单读成定义（属性顺序、ref 的 to、supports、cache、render.liquid 带目录）；11 种坏清单各报错并带路径（名字大小写、没有 title、version 0、不认识的类型、属性名、数组元素类型、枚举没有取值、content.attribute、content.kind、变体缺字段、不是 JSON）；临时插件目录里放两份 block.json（一好一坏），建站后好的登记在该插件名下、坏的记日志跳过；<code>docs/schemas/block.v1.json</code>（draft 2020-12）与读取方一致</td></tr>
+  <tr><td><code>BlockDefinition</code> / <code>IBlockRegistry</code> / <code>shell.Blocks</code></td><td>通过</td><td>内核 / 内容测试：名字规则、重复、冻结、<code>Remove</code>、按插件归属、内容属性必须是 richtext、枚举要有取值；<code>PluginShellBuilder.Blocks</code> 走 <code>registries.Get&lt;IBlockRegistry&gt;</code>，注册表由区块子系统的 <code>IShellRegistryContributor</code> 交给每个 Shell</td></tr>
+  <tr><td>属性 schema 校验与默认值与版本迁移</td><td>通过</td><td><code>BlockSchema</code>：<code>ApplyDefaults</code> 只补缺的、不动已有的也不动没声明的；<code>Validate</code> 每种类型一个正例一个反例（整数 / 数值的 min、max，字符串 maxLength、pattern，枚举取值，布尔，数组元素类型，media / ref 正整数，url 绝对或 / 开头，color 槽名，required）；<code>Migrate</code> 存储版本低于定义版本时调迁移函数并盖版本号，没有函数只盖版本号</td></tr>
+  <tr><td>supports 与约束</td><td>通过（声明）</td><td><code>BlockSupports</code>（对齐、背景 / 文字色、内外边距、锚点、自定义类）、<code>Parent</code>、<code>ProvidesContext</code> / <code>UsesContext</code>、<code>BlockCache</code> 进定义与接口；渲染时的包装第 3 周</td></tr>
+  <tr><td>核心 15 个区块定义化</td><td>通过（18 个名字）</td><td><code>十八个核心区块的名字标题分类与渲染方式</code>、<code>属性与编辑器镜像一致</code>（12 个与 <code>client/editor/src/schema/definitions.ts</code> 的属性名、缺省值、内容模型、父级逐项对表）；渲染拆成 <code>Core/TextBlocks.cs</code>、<code>ContainerBlocks.cs</code>、<code>ImageBlock.cs</code> 的 <code>BlockRenderer&lt;T&gt;</code>，<code>CoreBlockRenderer</code> 变成按定义分发的门面</td></tr>
+  <tr><td><code>GET /blocks</code> 全量定义（含 ETag）</td><td>通过</td><td><code>BlocksApiTests</code>：匿名 401；订阅者 200，Acme 测试插件的 <code>acme/event-card</code> 逐字段断言（属性顺序 event → showMap，<code>type: "ref"</code> 与 <code>to</code>，没有缺省值就没有 <code>default</code> 键，<code>supports.align</code>，<code>editor</code> 映射到 <code>/_plugins/netpress.tests.acme-plugin/1.0.0/admin/event-card.js</code>，<code>render: "none"</code>，登记的样式出现在 <code>styles</code>）；带 <code>If-None-Match</code> 再请求 304</td></tr>
+  <tr><td>诊断页的注册表分组多出区块</td><td>通过</td><td><code>DiagnosticsTests</code>：「注册表」标签多出「区块」一组，列出 Acme 的区块与归属插件</td></tr>
+  <tr><td>旧内容读写不变的回归</td><td>通过</td><td><code>CoreBlockRendererTests</code> 的 HTML 快照一字不改；前台主题快照全绿</td></tr>
+  <tr><td>设计板 E5–E9</td><td>已画，待审</td><td><a href="../prototype/ui/E5-Inspector.html">E5 检查器</a>、<a href="../prototype/ui/E6-Document.html">E6 文档面板</a>、<a href="../prototype/ui/E7-Shortcuts.html">E7 快捷键</a>、<a href="../prototype/ui/E8-Diff.html">E8 修订的区块级对比</a>、<a href="../prototype/ui/E9-Mobile.html">E9 平板与手机</a></td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK（主管）</td><td><code>NetPress.Blocks.BlockDefinition</code>（名字 / 标题 / 说明 / 分类 / 图标 / 关键词 / 版本 / 属性 / 内容模型 / supports / 父级 / 上下文 / 缓存 / 渲染方式 / 编辑模块 / 样式表 / 前台模块 / 变体 / 迁移函数 / 登记者）、<code>BlockAttributeDefinition</code>（<code>BlockAttributeType</code>：Text / WholeNumber / Number / Boolean / Enum / List / Record / RichText / Media / Ref / Color / Url，JSON 名是 string / integer / … ；工厂方法 <code>Text(…)</code>、<code>WholeNumber(…)</code>、<code>Ref(name, to)</code>…）、<code>BlockContent</code>（None / Inline(attr) / TextBlocks(attr, allowed) / Blocks(allowed)）、<code>BlockSupports</code>、<code>BlockCache</code>、<code>BlockRender</code>（None / Liquid(模板) / With&lt;TRenderer&gt;()）、<code>BlockVariation</code>；<code>BlockRenderer</code> / <code>BlockRenderer&lt;TAttrs&gt;</code>（返回 <code>ValueTask&lt;Html&gt;</code>）与 <code>BlockRenderContext</code>（区块、定义、已渲染的子块、上下文、服务、缓存标签）；<code>IBlockRegistry</code> + <code>BlockDefinitionBuilder</code>（<code>shell.Blocks.Add("ns/name", b =&gt; b.Title(…).Attribute(…).Content(…).Supports(…).RenderWith&lt;T&gt;())</code>）；<code>Block.Version</code>（JSON <code>v</code>，缺省 1）；<code>IShellBuilder.Blocks</code></td></tr>
+  <tr><td>注册表（主管）</td><td><code>NetPress.Blocks.BlockRegistry</code>（冻结、按插件归属、名字 / 属性名 / 枚举 / 内容属性 / 渲染器类型校验，核心区块可被移除）与 <code>BlockRegistryContributor</code></td></tr>
+  <tr><td>定义、schema、渲染器拆分（执行者）</td><td><code>Core/CoreBlocks.cs</code>：18 个定义（段落、标题、列表、列表项、引用、代码、图片、图集、视频、嵌入、分隔线、按钮组、按钮、多列、栏、分组、表格、HTML），在 <code>BlockRegistryContributor</code> 交注册表时登记，然后扫每个插件目录的 <code>blocks/*/block.json</code>；<code>Core/TextBlocks.cs</code> / <code>ContainerBlocks.cs</code> / <code>ImageBlock.cs</code>：12 个已有区块的渲染器，输出与原来一字不差（图片同时认 <code>src</code> 与旧的 <code>url</code>）；<code>CoreBlockRenderer</code> 改成分发器（查定义 → 补缺省值与迁移 → 先渲染子块 → <code>ActivatorUtilities</code> 解析渲染器 → 拼接；没定义、Render 为 None 或 Liquid 的本周不输出，Liquid 第 3 周）；<code>BlockSchema</code>（缺省值 / 校验 / 迁移，错误是中文整句）；<code>Manifests/BlockManifest.cs</code> + <code>BlockManifestReader</code> + <code>BlockManifestException</code>；<code>docs/schemas/block.v1.json</code>；<code>BlockSanitizer</code> 改成按定义：richtext 属性行内清洗、<code>core/html</code> 的 html 按能力块级清洗、没定义的区块不动，保存时把 <code>core/list</code> 旧 <code>items</code> 升成列表项子区块；<code>BlocksTests</code> 31 个</td></tr>
+  <tr><td>接口与诊断（执行者）</td><td><code>GET /api/v1/blocks</code>（<code>SiteEndpoints.Definitions</code>，<code>BlockMappers</code> 把定义映射成 DTO、枚举映射成 JSON 名；<code>Etags.OfContent</code> / <code>NotModified</code> 进 <code>ApiSupport</code>）；<code>PluginAssetUrls</code>（与后台 <code>AdminModuleUrls</code> 同一套映射的副本——Admin 不引用 Api）；诊断页注册表标签的「区块」卡；<code>BlocksApiTests</code> 2 个、<code>DiagnosticsTests</code> 加 1 个；<code>ApiTests</code> 里旧的「列类型名」断言改掉</td></tr>
+  <tr><td>编辑器（主管）</td><td><code>main.ts</code> 启动时 <code>GET {apiBase}/blocks</code> 取定义（取不到退回内置镜像），定义类型改成接口的形状（<code>content: { kind, attribute, allowed }</code>，多了 description / keywords / version / editor / render / pluginId）；序列化器带着 <code>v</code> 走、把旧 <code>core/list</code> 的 <code>items</code> 数组升成列表项子区块；editor-sdk 的 <code>Block</code> 加 <code>v</code>；vitest 11 个</td></tr>
+  <tr><td>设计板（主管）</td><td>E5 检查器：右栏「区块 / 文档」两个标签；区块标签 = 类型头（图标、名字、第几个、变换）+ 按属性 schema 生成的分组（图片：媒体、替代文本、尺寸、点击后打开）+ 样式（变体卡片、对齐分段）+ 颜色（主题调色板圆点）+ 高级（锚点、自定义类）；插件区块的检查器（内容选择器、开关、「画布里是前台的预览」）；没选中时的空态。E6 文档面板：文档标签 = 发布、大纲（标题层级、跳级提示）、统计（字 / 区块 / 标题 / 阅读时间）、分类 / 标签 / 特色图 / 摘要与搜索引擎 / 模板与作者折叠。E7 快捷键面板：整篇 / 选择 / 区块 / 文字 / 行首输入 / 列表视图六组。E8 修订的区块级对比：按区块一行，无变化折叠、改动字级 del / ins、移动（位置 + 属性改动）、新增、删除、插件区块的属性对比。E9：平板并排检查器；手机底部工具条随选中切换、检查器 / 文档 / 列表视图 / 插入器都是底部抽屉、不做拖放</td></tr>
+  <tr><td>测试</td><td>新增 32 个：内容 <code>BlocksTests</code> 31（含命名空间含点的用例）+ <code>BlocksApiTests</code> 2，后台 <code>DiagnosticsTests</code> 1，减去改掉的旧断言；editor 的 vitest 12 个。Debug 与 Release 各 919 个测试：902 过、17 个默认跳过，Release 零警告，<code>dotnet format</code> 干净；端到端 15 / 15；npui 与 editor 的 typecheck / lint / test / build 全过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>属性类型的 C# 名与 JSON 名分开</td><td>分析器不许标识符叫 String / Integer / Object（CA1720）、类型名不能以 Attribute 结尾（CA1711）：C# 用 <code>Text</code> / <code>WholeNumber</code> / <code>List</code> / <code>Record</code> 与 <code>BlockAttributeDefinition</code>，JSON 与 TS 仍是 string / integer / array / object</td></tr>
+  <tr><td>定义里的函数</td><td>迁移是 <code>Func&lt;JsonObject, int, JsonObject&gt;</code>、渲染器是 <code>Type</code>：定义是运行期对象不是纯数据，<code>GET /blocks</code> 只输出能序列化的部分（渲染方式只给种类）</td></tr>
+  <tr><td>核心区块何时登记</td><td>区块子系统交注册表给 Shell 时就把核心定义放进去，插件的 <code>Configure</code> 在其后，所以插件能 <code>Remove</code> 核心区块、也能登记同命名空间之外的任何名字</td></tr>
+  <tr><td>旧 <code>core/list</code> 的 <code>items</code></td><td>编辑器读时升成子区块、服务端保存时也升、渲染器仍认 <code>items</code>——三处都兼容，旧内容不用迁移</td></tr>
+  <tr><td>分发器的生命周期</td><td><code>CoreBlockRenderer</code> 是 Shell 单例，<code>BlockRenderContext.Services</code> 是 Shell 根容器，渲染器本周只能注入单例；同步的 <code>IBlockRenderer.Render</code> 调异步实现、只接受同步完成的 <code>ValueTask</code>（<code>GetAwaiter</code> / <code>Wait</code> 在禁用符号表里），真异步的渲染器抛 NotSupported——第 3 周管线改成请求作用域的异步服务，这两条一起解决</td></tr>
+  <tr><td>代码区块的 text 是 richtext 却不能清洗</td><td>内容模型要求内容属性是 richtext，但 <code>core/code</code> 的文字按原样编码输出、不能走白名单：清洗器里把 <code>core/code/text</code> 单独列为不清洗。SDK 该给属性一个「纯文本行内」的标记，第 3 周补</td></tr>
+  <tr><td>图片的 <code>url</code> / <code>src</code></td><td>第 3 周的渲染器读 <code>url</code>、定义与编辑器镜像写 <code>src</code>：渲染器两个都认，新存的用 <code>src</code></td></tr>
+  <tr><td>接口的「字段永远在」</td><td><code>ApiJsonContext</code> 缺省忽略 null，定义响应要每个字段都在（编辑器按形状生成控件），DTO 逐个标 <code>JsonIgnore(Never)</code>，只有 <code>default</code> 没值时不出现</td></tr>
+  <tr><td><code>BlockSupports.None</code> 仍是 className: true</td><td>自定义类任何区块都能用，所以 <code>ClassName</code> 缺省为真、<code>None</code> 指的是别的都不支持；接口照实输出</td></tr>
+  <tr><td>这周没做的</td><td>渲染管线、supports 包装、<code>is-style-*</code>、主题覆盖、单块预览、调色板端点、oEmbed、新五个区块的渲染器（第 3 周）；编辑器按接口里的 supports / styles / variations 生成控件（第 6 周）；纯文本行内的属性标记；七个区块图标；<code>core/embed</code> 的 <code>html</code> 还没有清洗（渲染器第 3 周，输出前必须清洗或只认 oEmbed 取回的）；client 根目录的 <code>prettier --check</code> 对 npui 的 38 个老文件一直是红的，从没进门禁——要么格式化一次要么从脚本里拿掉</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>第 3 周按 38：七步渲染管线与三个钩子（<code>Blocks.Attributes</code> / <code>Blocks.Takeover</code> / <code>Blocks.Rendered</code>）、区块级缓存与标签、主题 <code>blocks/*.liquid</code> 覆盖、supports 包装与 <code>is-style-*</code> 输出、<code>Blocks.Unknown</code>、单块预览端点与调色板端点、oEmbed 端点、图集 / 视频 / 嵌入 / 表格 / 按钮的渲染器、Events 示例的 C# 区块。E1–E9 等用户审，第 4、5、6 周照着做。</p>
+
 <h2>2026-10-24 · 阶段 7 第 1 周：决定落地与技术验证——ProseMirror 直用、后台 import map 与 JS 应用页、设计板 E1–E4</h2>
 <p>用户确认了 <a href="38-block-editor-phase7.html">38</a> 的八个决定，D2 关闭（<a href="31-decisions.html">31</a>）。第 1 周按 38 §六：<code>client/editor</code> 工程、ProseMirror 直用的技术验证、后台 import map + CSP 随机数 + JS 应用页、设计板 E1–E4。验证数据在下面，周末 go / no-go 的结论：<strong>go</strong>。</p>
 

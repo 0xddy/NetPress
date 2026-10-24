@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -10,7 +11,7 @@ using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
 
-/// <summary><c>/api/v1/settings/site</c>（站点设置）、<c>/api/v1/blocks</c>（区块类型与服务端预览）、<c>/api/v1/search</c>（跨公开类型搜索）。</summary>
+/// <summary><c>/api/v1/settings/site</c>（站点设置）、<c>/api/v1/blocks</c>（区块定义与服务端预览）、<c>/api/v1/search</c>（跨公开类型搜索）。</summary>
 public static class SiteEndpoints
 {
     /// <summary>映射。</summary>
@@ -24,7 +25,7 @@ public static class SiteEndpoints
         SettingsPageEndpoints.Map(settings);
 
         var blocks = api.MapGroup("/blocks").WithTags("区块");
-        blocks.MapGet("/", Types).WithName("ListBlockTypes");
+        blocks.MapGet("/", Definitions).WithName("ListBlockDefinitions").WithSummary("全部区块定义：编辑器按它生成 schema 与控件");
         blocks.MapPost("/render", RenderAsync).WithName("RenderBlocks").WithSummary("服务端预览：清洗后渲染成 HTML（要登录）");
 
         api.MapGet("/search", SearchAsync).WithTags("搜索").WithName("Search").WithSummary("跨公开类型搜索已发布内容：q、page、pageSize");
@@ -56,7 +57,26 @@ public static class SiteEndpoints
         return Results.Ok(new SiteSettingsResponse(saved.Name, saved.Description, saved.PrimaryUrl, saved.Locale, saved.TimeZone, saved.IsInstalled));
     }
 
-    private static IResult Types(IBlockRenderer renderer) => Results.Ok(new BlockTypesResponse(renderer.SupportedTypes));
+    /// <summary>
+    /// 全部区块定义（要登录）。响应带内容哈希的强 ETag：注册表随 Shell 冻结，所以同一个 Shell 下这份 JSON 不会变，
+    /// 编辑器带 <c>If-None-Match</c> 回来就是 304。重建 Shell（装插件、换主题）后哈希自然变，所以不让中间层缓存。
+    /// </summary>
+    private static IResult Definitions(HttpContext http, IBlockRegistry blocks, IBlockStyleRegistry styles, IReadOnlyList<PluginContext> plugins)
+    {
+        if (!RequestIdentity.IsAuthenticated(http.User))
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        var payload = new BlockDefinitionsResponse { Items = [.. blocks.All.Select(d => BlockMappers.ToResponse(d, styles, plugins))] };
+        var json = JsonSerializer.SerializeToUtf8Bytes(payload, ApiJsonContext.Default.BlockDefinitionsResponse);
+        var etag = Etags.OfContent(json);
+        http.Response.Headers.CacheControl = "private, no-cache";
+        http.Response.Headers.ETag = etag;
+        return Etags.NotModified(http, etag)
+            ? Results.StatusCode(StatusCodes.Status304NotModified)
+            : Results.Bytes(json, "application/json; charset=utf-8");
+    }
 
     private static async Task<IResult> RenderAsync(HttpContext http, BlockRenderRequest body, IBlockRenderer renderer, IBlockSanitizer sanitizer, ICapabilityChecker checker, CancellationToken cancellationToken)
     {

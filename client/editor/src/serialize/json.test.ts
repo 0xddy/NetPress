@@ -68,6 +68,13 @@ describe("区块树 ↔ 文档", () => {
     expect(JSON.stringify(docToTree(codec, treeToDoc(codec, back)))).toBe(JSON.stringify(sample));
   });
 
+  it("节点名：斜杠与连字符变下划线，命名空间里的点变双下划线", () => {
+    expect(nodeName("core/list-item")).toBe("core_list_item");
+    expect(nodeName("netpress.samples.events/event-card")).toBe(
+      "netpress__samples__events_event_card",
+    );
+  });
+
   it("类型映射到节点，嵌套保留", () => {
     const doc = treeToDoc(codec, sample);
     expect(doc.child(0).type.name).toBe(nodeName("core/heading"));
@@ -127,6 +134,38 @@ describe("区块树 ↔ 文档", () => {
     const back = docToTree(codec, doc);
     expect(back.blocks).toHaveLength(1);
     expect(back.blocks[0]!.type).toBe("core/paragraph");
+  });
+
+  it("旧数据里 core/list 的 items 数组变成列表项子区块", () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        {
+          id: "l",
+          type: "core/list",
+          attrs: { ordered: true, items: ["一", "<strong>二</strong>"] },
+        },
+      ],
+    };
+    const back = docToTree(codec, treeToDoc(codec, tree));
+    const list = back.blocks[0]!;
+    expect(list.attrs).toEqual({ ordered: true });
+    expect(list.children!.map((c) => c.type)).toEqual(["core/list-item", "core/list-item"]);
+    expect(list.children![1]!.attrs!.text).toBe("<strong>二</strong>");
+  });
+
+  it("区块的 v 原样带着走", () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        { id: "p", type: "core/paragraph", v: 2, attrs: { text: "x" } },
+        { id: "q", type: "core/paragraph", attrs: { text: "y" } },
+      ],
+    };
+    const back = docToTree(codec, treeToDoc(codec, tree));
+    expect(back.blocks[0]!.v).toBe(2);
+    expect("v" in back.blocks[1]!).toBe(false);
+    expect(JSON.stringify(back)).toBe(JSON.stringify(tree));
   });
 
   it("文本里的尖括号与和号按实体输出", () => {

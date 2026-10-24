@@ -1,0 +1,376 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace NetPress.Blocks;
+
+/// <summary>
+/// 区块定义（相当于 WordPress 的 <c>block.json</c> + <c>register_block_type</c>）：名字、标题、分类、图标、属性 schema、内容模型、
+/// supports、约束、缓存声明、渲染方式、编辑模块。插件在 <c>Configure</c> 里用 <c>shell.Blocks.Add(name, b =&gt; …)</c> 登记，
+/// 或在包里放 <c>blocks/{name}/block.json</c>；核心区块也是同一种定义。服务端按它校验与渲染，编辑器按它生成控件。
+/// </summary>
+public sealed record BlockDefinition
+{
+    /// <summary>区块名：<c>命名空间/名字</c>，小写字母开头；命名空间可含小写字母、数字、点、连字符，名字只能含小写字母、数字、连字符。核心是 <c>core/…</c>，插件用自己的插件 ID 做命名空间（如 <c>netpress.samples.events/event-card</c>）。</summary>
+    public required string Name { get; init; }
+
+    /// <summary>显示名。</summary>
+    public required string Title { get; init; }
+
+    /// <summary>一句话说明（插入器里显示）。</summary>
+    public string? Description { get; init; }
+
+    /// <summary>插入器里的分类（<see cref="BlockCategories"/> 或插件自定义）。</summary>
+    public string Category { get; init; } = BlockCategories.Text;
+
+    /// <summary>图标名（规范图标集）。</summary>
+    public string Icon { get; init; } = "code";
+
+    /// <summary>插入器里的关键词（搜索用）。</summary>
+    public IReadOnlyList<string> Keywords { get; init; } = [];
+
+    /// <summary>属性结构的版本：结构变了就加一，配 <see cref="Migrate"/> 把旧属性升上来。</summary>
+    public int Version { get; init; } = 1;
+
+    /// <summary>属性 schema（按声明顺序，输出 JSON 时也按这个顺序）。</summary>
+    public IReadOnlyList<BlockAttributeDefinition> Attributes { get; init; } = [];
+
+    /// <summary>内容模型：决定编辑器里的节点形状与存储里 <c>children</c> 的用法。</summary>
+    public BlockContent Content { get; init; } = BlockContent.None;
+
+    /// <summary>通用能力：对齐、颜色、间距、锚点、自定义类。</summary>
+    public BlockSupports Supports { get; init; } = BlockSupports.None;
+
+    /// <summary>只能出现在这些父区块里（空表示任意位置）。</summary>
+    public IReadOnlyList<string> Parent { get; init; } = [];
+
+    /// <summary>向子区块提供的上下文键。</summary>
+    public IReadOnlyList<string> ProvidesContext { get; init; } = [];
+
+    /// <summary>从父区块取的上下文键。</summary>
+    public IReadOnlyList<string> UsesContext { get; init; } = [];
+
+    /// <summary>区块级缓存声明；<see langword="null"/> 表示不缓存。</summary>
+    public BlockCache? Cache { get; init; }
+
+    /// <summary>渲染方式。</summary>
+    public BlockRender Render { get; init; } = BlockRender.None;
+
+    /// <summary>编辑模块（ES 模块，相对插件 <c>wwwroot</c>）；空表示编辑界面由属性 schema 自动生成 + 服务端预览。</summary>
+    public string? Editor { get; init; }
+
+    /// <summary>前台样式表（相对插件 <c>wwwroot</c>），区块出现时进资源队列。</summary>
+    public string? Style { get; init; }
+
+    /// <summary>编辑器里的样式表（相对插件 <c>wwwroot</c>）。</summary>
+    public string? EditorStyle { get; init; }
+
+    /// <summary>前台交互模块（相对插件 <c>wwwroot</c>），只在区块出现时加载。</summary>
+    public string? ViewModule { get; init; }
+
+    /// <summary>变体：同一区块的预设属性组合，插入器里显示为独立条目。</summary>
+    public IReadOnlyList<BlockVariation> Variations { get; init; } = [];
+
+    /// <summary>属性迁移：读取时发现存储里的版本低于 <see cref="Version"/> 就调用，参数是属性对象与存储里的版本，返回升级后的属性。</summary>
+    public Func<JsonObject, int, JsonObject>? Migrate { get; init; }
+
+    /// <summary>登记它的插件；核心为 <c>netpress</c>。</summary>
+    public string PluginId { get; init; } = "";
+
+    /// <summary>按名字找属性。</summary>
+    /// <param name="name">属性名。</param>
+    /// <returns>属性；没有为 <see langword="null"/>。</returns>
+    public BlockAttributeDefinition? Attribute(string name)
+    {
+        foreach (var attribute in Attributes)
+        {
+            if (string.Equals(attribute.Name, name, StringComparison.Ordinal))
+            {
+                return attribute;
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>插入器里的核心分类。</summary>
+public static class BlockCategories
+{
+    /// <summary>文本。</summary>
+    public const string Text = "text";
+
+    /// <summary>媒体。</summary>
+    public const string Media = "media";
+
+    /// <summary>设计（版面）。</summary>
+    public const string Design = "design";
+
+    /// <summary>小部件（插件区块的缺省分类）。</summary>
+    public const string Widgets = "widgets";
+
+    /// <summary>嵌入。</summary>
+    public const string Embed = "embed";
+}
+
+/// <summary>属性类型：JSON Schema 子集 + CMS 专用类型。</summary>
+public enum BlockAttributeType
+{
+    /// <summary>字符串（JSON 里叫 <c>string</c>）。</summary>
+    Text,
+
+    /// <summary>整数（JSON 里叫 <c>integer</c>）。</summary>
+    WholeNumber,
+
+    /// <summary>数值。</summary>
+    Number,
+
+    /// <summary>布尔。</summary>
+    Boolean,
+
+    /// <summary>枚举（取值见 <see cref="BlockAttributeDefinition.Values"/>）。</summary>
+    Enum,
+
+    /// <summary>数组（JSON 里叫 <c>array</c>；元素类型见 <see cref="BlockAttributeDefinition.Items"/>）。</summary>
+    List,
+
+    /// <summary>对象（JSON 里叫 <c>object</c>；不校验内部）。</summary>
+    Record,
+
+    /// <summary>行内富文本：受限 HTML 字符串，保存时按白名单清洗。</summary>
+    RichText,
+
+    /// <summary>媒体引用（媒体 ID）。</summary>
+    Media,
+
+    /// <summary>内容引用（ID，目标见 <see cref="BlockAttributeDefinition.To"/>，如 <c>content:event</c>）。</summary>
+    Ref,
+
+    /// <summary>颜色：主题调色板的槽名。</summary>
+    Color,
+
+    /// <summary>地址。</summary>
+    Url,
+}
+
+/// <summary>一个属性的 schema。</summary>
+public sealed record BlockAttributeDefinition
+{
+    /// <summary>属性名：小写字母开头的驼峰或下划线名（JSON 键）。</summary>
+    public required string Name { get; init; }
+
+    /// <summary>类型。</summary>
+    public required BlockAttributeType Type { get; init; }
+
+    /// <summary>显示名（检查器里的标签）。</summary>
+    public string? Title { get; init; }
+
+    /// <summary>缺省值（JSON）；没有表示「缺省为空」。</summary>
+    public JsonElement? Default { get; init; }
+
+    /// <summary>必填。</summary>
+    public bool Required { get; init; }
+
+    /// <summary>枚举的取值。</summary>
+    public IReadOnlyList<string> Values { get; init; } = [];
+
+    /// <summary>数值下限。</summary>
+    public double? Min { get; init; }
+
+    /// <summary>数值上限。</summary>
+    public double? Max { get; init; }
+
+    /// <summary>字符串最大长度。</summary>
+    public int? MaxLength { get; init; }
+
+    /// <summary>字符串须匹配的正则。</summary>
+    public string? Pattern { get; init; }
+
+    /// <summary>数组元素的类型。</summary>
+    public BlockAttributeType? Items { get; init; }
+
+    /// <summary>引用的目标：<c>content:{类型}</c>、<c>term:{分类法}</c>、<c>user</c>。</summary>
+    public string? To { get; init; }
+
+    /// <summary>字符串。</summary>
+    public static BlockAttributeDefinition Text(string name, string? title = null, string? defaultValue = "", int? maxLength = null, string? pattern = null) =>
+        new() { Name = name, Type = BlockAttributeType.Text, Title = title, Default = Json(defaultValue), MaxLength = maxLength, Pattern = pattern };
+
+    /// <summary>整数。</summary>
+    public static BlockAttributeDefinition WholeNumber(string name, string? title = null, int? defaultValue = null, int? min = null, int? max = null) =>
+        new() { Name = name, Type = BlockAttributeType.WholeNumber, Title = title, Default = Json(defaultValue), Min = min, Max = max };
+
+    /// <summary>数值。</summary>
+    public static BlockAttributeDefinition Number(string name, string? title = null, double? defaultValue = null, double? min = null, double? max = null) =>
+        new() { Name = name, Type = BlockAttributeType.Number, Title = title, Default = Json(defaultValue), Min = min, Max = max };
+
+    /// <summary>布尔。</summary>
+    public static BlockAttributeDefinition Boolean(string name, string? title = null, bool defaultValue = false) =>
+        new() { Name = name, Type = BlockAttributeType.Boolean, Title = title, Default = Json(defaultValue) };
+
+    /// <summary>枚举。</summary>
+    public static BlockAttributeDefinition Enum(string name, IReadOnlyList<string> values, string? title = null, string? defaultValue = null) =>
+        new() { Name = name, Type = BlockAttributeType.Enum, Title = title, Values = values, Default = Json(defaultValue ?? (values.Count > 0 ? values[0] : null)) };
+
+    /// <summary>数组。</summary>
+    public static BlockAttributeDefinition List(string name, BlockAttributeType items, string? title = null) =>
+        new() { Name = name, Type = BlockAttributeType.List, Title = title, Items = items, Default = Json(Array.Empty<string>()) };
+
+    /// <summary>对象。</summary>
+    public static BlockAttributeDefinition Record(string name, string? title = null) =>
+        new() { Name = name, Type = BlockAttributeType.Record, Title = title };
+
+    /// <summary>行内富文本。</summary>
+    public static BlockAttributeDefinition RichText(string name, string? title = null) =>
+        new() { Name = name, Type = BlockAttributeType.RichText, Title = title, Default = Json("") };
+
+    /// <summary>媒体引用。</summary>
+    public static BlockAttributeDefinition Media(string name, string? title = null) =>
+        new() { Name = name, Type = BlockAttributeType.Media, Title = title };
+
+    /// <summary>内容引用。</summary>
+    public static BlockAttributeDefinition Ref(string name, string to, string? title = null) =>
+        new() { Name = name, Type = BlockAttributeType.Ref, Title = title, To = to };
+
+    /// <summary>颜色（调色板槽名）。</summary>
+    public static BlockAttributeDefinition Color(string name, string? title = null, string? defaultValue = null) =>
+        new() { Name = name, Type = BlockAttributeType.Color, Title = title, Default = Json(defaultValue) };
+
+    /// <summary>地址。</summary>
+    public static BlockAttributeDefinition Url(string name, string? title = null, string? defaultValue = "") =>
+        new() { Name = name, Type = BlockAttributeType.Url, Title = title, Default = Json(defaultValue) };
+
+    private static JsonElement? Json<T>(T? value) => value is null ? null : JsonSerializer.SerializeToElement(value, BlockRenderer.JsonOptions);
+}
+
+/// <summary>内容模型的种类。</summary>
+public enum BlockContentKind
+{
+    /// <summary>原子：没有行内内容也没有子区块（图片、分隔线、插件的「配置 + 展示」区块）。</summary>
+    None,
+
+    /// <summary>文本区块：某个富文本属性就是行内内容（段落、标题、代码）。</summary>
+    Inline,
+
+    /// <summary>第一段文字是某个富文本属性，后面跟子区块（列表项、引用）。</summary>
+    TextBlocks,
+
+    /// <summary>容器：内容是子区块（多列、栏、分组、列表）。</summary>
+    Blocks,
+}
+
+/// <summary>内容模型。</summary>
+public sealed record BlockContent
+{
+    /// <summary>种类。</summary>
+    public required BlockContentKind Kind { get; init; }
+
+    /// <summary><see cref="BlockContentKind.Inline"/> / <see cref="BlockContentKind.TextBlocks"/> 时：作为内容的富文本属性名。</summary>
+    public string? Attribute { get; init; }
+
+    /// <summary>允许的子区块类型；空表示任意区块（<see cref="BlockContentKind.TextBlocks"/> 与 <see cref="BlockContentKind.Blocks"/> 用）。</summary>
+    public IReadOnlyList<string> Allowed { get; init; } = [];
+
+    /// <summary>原子。</summary>
+    public static BlockContent None { get; } = new() { Kind = BlockContentKind.None };
+
+    /// <summary>文本区块。</summary>
+    /// <param name="attribute">作为内容的富文本属性名。</param>
+    /// <returns>内容模型。</returns>
+    public static BlockContent Inline(string attribute) => new() { Kind = BlockContentKind.Inline, Attribute = attribute };
+
+    /// <summary>第一段 + 子区块。</summary>
+    /// <param name="attribute">作为第一段的富文本属性名。</param>
+    /// <param name="allowed">允许的子区块类型。</param>
+    /// <returns>内容模型。</returns>
+    public static BlockContent TextBlocks(string attribute, params IReadOnlyList<string> allowed) => new() { Kind = BlockContentKind.TextBlocks, Attribute = attribute, Allowed = allowed };
+
+    /// <summary>容器。</summary>
+    /// <param name="allowed">允许的子区块类型；空表示任意。</param>
+    /// <returns>内容模型。</returns>
+    public static BlockContent Blocks(params IReadOnlyList<string> allowed) => new() { Kind = BlockContentKind.Blocks, Allowed = allowed };
+}
+
+/// <summary>通用能力（相当于 WordPress 的 <c>supports</c>）：声明了的，核心自动生成编辑控件并在渲染时包上 class / style。</summary>
+public sealed record BlockSupports
+{
+    /// <summary>允许的对齐：<c>left</c> / <c>center</c> / <c>right</c> / <c>wide</c> / <c>full</c>；空表示不支持对齐。</summary>
+    public IReadOnlyList<string> Align { get; init; } = [];
+
+    /// <summary>背景色（取主题调色板）。</summary>
+    public bool BackgroundColor { get; init; }
+
+    /// <summary>文字色（取主题调色板）。</summary>
+    public bool TextColor { get; init; }
+
+    /// <summary>内边距。</summary>
+    public bool Padding { get; init; }
+
+    /// <summary>外边距（<c>top</c> / <c>bottom</c>；空表示不支持）。</summary>
+    public IReadOnlyList<string> Margin { get; init; } = [];
+
+    /// <summary>锚点（<c>id</c>）。</summary>
+    public bool Anchor { get; init; }
+
+    /// <summary>自定义 class。</summary>
+    public bool ClassName { get; init; } = true;
+
+    /// <summary>什么都不支持（自定义 class 仍可用）。</summary>
+    public static BlockSupports None { get; } = new();
+}
+
+/// <summary>区块级缓存声明：输出按什么变化、带什么失效标签。</summary>
+public sealed record BlockCache
+{
+    /// <summary>按什么变化：<c>attrs</c>、<c>context:{键}</c>、<c>user</c>；空表示只按属性。</summary>
+    public IReadOnlyList<string> Vary { get; init; } = ["attrs"];
+
+    /// <summary>失效标签模板，如 <c>content:{attrs.event}</c>。</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+}
+
+/// <summary>渲染方式的种类。</summary>
+public enum BlockRenderKind
+{
+    /// <summary>不渲染（前台什么都不输出；编辑器里用预览占位）。</summary>
+    None,
+
+    /// <summary>Liquid 模板（与 <c>block.json</c> 同目录；主题可用 <c>blocks/{命名空间}/{名字}.liquid</c> 覆盖）。</summary>
+    Liquid,
+
+    /// <summary>C# 渲染器（<see cref="BlockRenderer{TAttrs}"/> 的子类，从 Shell 容器解析）。</summary>
+    Renderer,
+}
+
+/// <summary>渲染方式。</summary>
+public sealed record BlockRender
+{
+    /// <summary>种类。</summary>
+    public required BlockRenderKind Kind { get; init; }
+
+    /// <summary>Liquid 模板路径（相对定义所在目录，或主题 / 插件的模板名）。</summary>
+    public string? Template { get; init; }
+
+    /// <summary>C# 渲染器类型。</summary>
+    public Type? RendererType { get; init; }
+
+    /// <summary>不渲染。</summary>
+    public static BlockRender None { get; } = new() { Kind = BlockRenderKind.None };
+
+    /// <summary>Liquid 模板。</summary>
+    /// <param name="template">模板路径。</param>
+    /// <returns>渲染方式。</returns>
+    public static BlockRender Liquid(string template) => new() { Kind = BlockRenderKind.Liquid, Template = template };
+
+    /// <summary>C# 渲染器。</summary>
+    /// <typeparam name="TRenderer">渲染器类型。</typeparam>
+    /// <returns>渲染方式。</returns>
+    public static BlockRender With<TRenderer>() where TRenderer : BlockRenderer => new() { Kind = BlockRenderKind.Renderer, RendererType = typeof(TRenderer) };
+}
+
+/// <summary>变体：预设的属性组合。</summary>
+/// <param name="Name">变体名。</param>
+/// <param name="Title">显示名。</param>
+/// <param name="Attributes">预设属性（JSON 对象）。</param>
+/// <param name="Icon">图标；空用区块的。</param>
+/// <param name="Description">说明。</param>
+public sealed record BlockVariation(string Name, string Title, JsonElement Attributes, string? Icon = null, string? Description = null);

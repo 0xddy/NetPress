@@ -6,7 +6,10 @@ namespace NetPress.Blocks;
 /// <summary>注册区块子系统。</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>注册区块渲染（核心区块的最小渲染器）与保存前的清洗（富文本白名单、区块树）；区块注册表随阶段 7 补全。</summary>
+    /// <summary>
+    /// 注册区块子系统：每个 Shell 一份区块注册表（核心 18 个区块 + 插件 <c>blocks/*/block.json</c>）与区块样式注册表，
+    /// 按定义分发的渲染器，以及保存前的清洗（富文本白名单、按定义清洗区块树）。
+    /// </summary>
     /// <param name="services">服务集合。</param>
     /// <returns>同一个服务集合。</returns>
     public static IServiceCollection AddNetPressBlocks(this IServiceCollection services)
@@ -19,6 +22,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IBlockSanitizer, BlockSanitizer>();
         }));
         services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
+        services.AddSingleton<IShellRegistryContributor, BlockRegistryContributor>();
         return services;
     }
 }

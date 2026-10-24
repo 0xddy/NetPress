@@ -1,0 +1,193 @@
+namespace NetPress.Blocks;
+
+/// <summary>
+/// 核心区块的定义（第一期 18 个，见 38 的决定 6）：名字、标题、分类、图标、属性 schema、内容模型、supports、渲染器。
+/// 与编辑器侧的镜像 <c>client/editor/src/schema/definitions.ts</c> 形状一致：属性名、缺省值、内容模型、parent 都按它。
+/// 由 <see cref="BlockRegistryContributor"/> 在建 Shell 时登记；插件与主题可以在 <c>Plugin.Configure</c> 里 <c>shell.Blocks.Remove</c> 掉不想要的。
+/// </summary>
+internal static class CoreBlocks
+{
+    /// <summary>对齐的全集。</summary>
+    private static readonly string[] AllAligns = ["left", "center", "right", "wide", "full"];
+
+    /// <summary>只有宽屏与通栏两档（容器区块用）。</summary>
+    private static readonly string[] WideAligns = ["wide", "full"];
+
+    /// <summary>文本区块的三档对齐。</summary>
+    private static readonly string[] TextAligns = ["left", "center", "right"];
+
+    /// <summary>核心区块名（登记顺序，也是插入器里的顺序）。</summary>
+    internal static IReadOnlyList<string> Names { get; } =
+    [
+        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code",
+        "core/image", "core/gallery", "core/video", "core/embed",
+        "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
+        "core/table", "core/html",
+    ];
+
+    /// <summary>一份只含核心区块的、已冻结的注册表：给没有 Shell 容器的场合（单元测试、<c>new CoreBlockRenderer()</c>）兜底。</summary>
+    internal static BlockRegistry Default { get; } = CreateDefault();
+
+    /// <summary>把核心区块登记进注册表。</summary>
+    /// <param name="registry">注册表（核心身份）。</param>
+    internal static void Register(IBlockRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+
+        // 图标名取自设计板（E2 插入器）；gallery / video / embed / buttons / button / table / column 这七个的专用图标还没画，
+        // 先借用 grid / monitor / external / link / layout 这几个通用名，画好后在这里改成专名。
+        registry.Add("core/paragraph", b => b
+            .Title("段落").Category(BlockCategories.Text).Icon("paragraph")
+            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
+            .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, "对齐", "left"))
+            .Attribute(BlockAttributeDefinition.Boolean("dropCap", "首字下沉"))
+            .Content(BlockContent.Inline("text"))
+            .RenderWith<ParagraphBlock>());
+
+        registry.Add("core/heading", b => b
+            .Title("标题").Category(BlockCategories.Text).Icon("heading")
+            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("level", "级别", 2, 1, 6))
+            .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, "对齐", "left"))
+            .Content(BlockContent.Inline("text"))
+            .Supports(new BlockSupports { Anchor = true })
+            .RenderWith<HeadingBlock>());
+
+        registry.Add("core/list", b => b
+            .Title("列表").Category(BlockCategories.Text).Icon("list")
+            .Attribute(BlockAttributeDefinition.Boolean("ordered", "有序"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("start", "起始", 1, 0))
+            .Content(BlockContent.Blocks("core/list-item"))
+            .RenderWith<ListBlock>());
+
+        registry.Add("core/list-item", b => b
+            .Title("列表项").Category(BlockCategories.Text).Icon("list")
+            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
+            .Content(BlockContent.TextBlocks("text", "core/list"))
+            .Parent("core/list")
+            .RenderWith<ListItemBlock>());
+
+        registry.Add("core/quote", b => b
+            .Title("引用").Category(BlockCategories.Text).Icon("quote")
+            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
+            .Attribute(BlockAttributeDefinition.RichText("citation", "出处"))
+            .Content(BlockContent.TextBlocks("text", "core/paragraph", "core/list"))
+            .Supports(new BlockSupports { Align = AllAligns })
+            .RenderWith<QuoteBlock>());
+
+        // 代码的 text 在编辑器镜像里是 string；服务端声明成 richtext 才满足「内容属性必须是 richtext」这条注册表规则，
+        // 但它既不清洗也不原样输出——渲染时整段 HTML 编码（见 CodeBlock 与 BlockSanitizer.Unsanitized）。
+        registry.Add("core/code", b => b
+            .Title("代码").Category(BlockCategories.Text).Icon("code")
+            .Attribute(BlockAttributeDefinition.RichText("text", "代码"))
+            .Attribute(BlockAttributeDefinition.Text("language", "语言"))
+            .Content(BlockContent.Inline("text"))
+            .RenderWith<CodeBlock>());
+
+        registry.Add("core/image", b => b
+            .Title("图片").Category(BlockCategories.Media).Icon("media")
+            .Attribute(BlockAttributeDefinition.Media("media", "媒体"))
+            .Attribute(BlockAttributeDefinition.Url("src", "地址"))
+            .Attribute(BlockAttributeDefinition.Text("alt", "替代文本"))
+            .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("width", "宽"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("height", "高"))
+            .Attribute(BlockAttributeDefinition.Enum("align", AllAligns, "对齐", "left"))
+            .Attribute(BlockAttributeDefinition.Url("link", "链接"))
+            .Content(BlockContent.None)
+            .Supports(new BlockSupports { Align = AllAligns, Anchor = true })
+            .RenderWith<ImageBlock>());
+
+        registry.Add("core/gallery", b => b
+            .Title("图集").Category(BlockCategories.Media).Icon("grid")
+            .Attribute(BlockAttributeDefinition.List("items", BlockAttributeType.Media, "媒体"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("columns", "列数", 3, 1, 8))
+            .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
+            .Content(BlockContent.None));
+
+        registry.Add("core/video", b => b
+            .Title("视频").Category(BlockCategories.Media).Icon("monitor")
+            .Attribute(BlockAttributeDefinition.Media("media", "媒体"))
+            .Attribute(BlockAttributeDefinition.Url("src", "地址"))
+            .Attribute(BlockAttributeDefinition.Url("poster", "封面"))
+            .Attribute(BlockAttributeDefinition.Boolean("autoplay", "自动播放"))
+            .Attribute(BlockAttributeDefinition.Boolean("loop", "循环"))
+            .Attribute(BlockAttributeDefinition.Boolean("muted", "静音"))
+            .Attribute(BlockAttributeDefinition.Boolean("controls", "显示控件", defaultValue: true))
+            .Content(BlockContent.None));
+
+        registry.Add("core/embed", b => b
+            .Title("嵌入").Category(BlockCategories.Embed).Icon("external")
+            .Attribute(BlockAttributeDefinition.Url("url", "地址"))
+            .Attribute(BlockAttributeDefinition.Text("provider", "来源"))
+            .Attribute(BlockAttributeDefinition.Text("html", "嵌入代码"))
+            .Content(BlockContent.None));
+
+        registry.Add("core/separator", b => b
+            .Title("分隔线").Category(BlockCategories.Design).Icon("divider")
+            .Content(BlockContent.None)
+            .RenderWith<SeparatorBlock>());
+
+        registry.Add("core/buttons", b => b
+            .Title("按钮组").Category(BlockCategories.Design).Icon("link")
+            .Content(BlockContent.Blocks("core/button")));
+
+        registry.Add("core/button", b => b
+            .Title("按钮").Category(BlockCategories.Design).Icon("link")
+            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
+            .Attribute(BlockAttributeDefinition.Url("url", "地址"))
+            .Attribute(BlockAttributeDefinition.Enum("target", ["_self", "_blank"], "打开方式", "_self"))
+            .Attribute(BlockAttributeDefinition.Text("style", "样式"))
+            .Content(BlockContent.Inline("text"))
+            .Parent("core/buttons"));
+
+        registry.Add("core/columns", b => b
+            .Title("多列").Category(BlockCategories.Design).Icon("layout")
+            .Attribute(BlockAttributeDefinition.Enum("verticalAlign", ["top", "center", "bottom"], "垂直对齐", "top"))
+            .Content(BlockContent.Blocks("core/column"))
+            .Supports(new BlockSupports { Align = WideAligns })
+            .RenderWith<ColumnsBlock>());
+
+        registry.Add("core/column", b => b
+            .Title("栏").Category(BlockCategories.Design).Icon("layout")
+            .Attribute(BlockAttributeDefinition.Text("width", "宽度"))
+            .Content(BlockContent.Blocks())
+            .Parent("core/columns")
+            .RenderWith<ColumnBlock>());
+
+        registry.Add("core/group", b => b
+            .Title("分组").Category(BlockCategories.Design).Icon("package")
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "aside", "header", "footer"], "标签", "div"))
+            .Content(BlockContent.Blocks())
+            .Supports(new BlockSupports
+            {
+                Align = WideAligns,
+                BackgroundColor = true,
+                TextColor = true,
+                Padding = true,
+                Anchor = true,
+            })
+            .RenderWith<GroupBlock>());
+
+        registry.Add("core/table", b => b
+            .Title("表格").Category(BlockCategories.Text).Icon("grid")
+            .Attribute(BlockAttributeDefinition.List("rows", BlockAttributeType.Record, "行"))
+            .Attribute(BlockAttributeDefinition.Boolean("hasHeader", "有表头"))
+            .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
+            .Content(BlockContent.None));
+
+        registry.Add("core/html", b => b
+            .Title("HTML").Category(BlockCategories.Text).Icon("code")
+            .Attribute(BlockAttributeDefinition.Text("html", "HTML"))
+            .Content(BlockContent.None)
+            .RenderWith<HtmlBlock>());
+    }
+
+    private static BlockRegistry CreateDefault()
+    {
+        var registry = new BlockRegistry();
+        Register(registry);
+        registry.Freeze();
+        return registry;
+    }
+}

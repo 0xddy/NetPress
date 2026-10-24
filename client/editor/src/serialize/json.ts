@@ -6,7 +6,7 @@
  */
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { Fragment, type Node, type NodeType, type Schema } from "prosemirror-model";
-import type { BlockDefinition } from "../schema/definitions";
+import { allowedChildren, contentAttribute, type BlockDefinition } from "../schema/definitions";
 import { UNKNOWN, nodeName } from "../schema/schema";
 import { isId, newId } from "./ids";
 import { parseInline, serializeInline } from "./inline";
@@ -57,11 +57,14 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     });
   }
 
-  const attrs: Record<string, unknown> = { id: isId(block.id) ? block.id : null };
+  const attrs: Record<string, unknown> = {
+    id: isId(block.id) ? block.id : null,
+    v: typeof block.v === "number" ? block.v : null,
+  };
   const content = definition.content;
-  const contentAttribute = "attribute" in content ? content.attribute : null;
+  const textAttribute = contentAttribute(content);
   for (const name of Object.keys(definition.attributes)) {
-    if (name === contentAttribute) continue;
+    if (name === textAttribute) continue;
     const value = block.attrs?.[name];
     attrs[name] = value === undefined ? (definition.attributes[name]?.default ?? null) : value;
   }
@@ -69,20 +72,20 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   switch (content.kind) {
     case "inline": {
       const shell = type.create(attrs);
-      return type.create(attrs, parseInline(codec.schema, textOf(block, contentAttribute!), shell));
+      return type.create(attrs, parseInline(codec.schema, textOf(block, textAttribute!), shell));
     }
     case "textblocks": {
       const paragraph = typeOf(codec, "core/paragraph")!;
       const shell = paragraph.create();
       const first = paragraph.create(
         null,
-        parseInline(codec.schema, textOf(block, contentAttribute!), shell),
+        parseInline(codec.schema, textOf(block, textAttribute!), shell),
       );
-      const children = childrenOf(codec, block, content.allowed);
+      const children = childrenOf(codec, block, allowedChildren(content));
       return type.createAndFill(attrs, [first, ...children]) ?? type.create(attrs, [first]);
     }
     case "blocks": {
-      const children = childrenOf(codec, block, content.allowed);
+      const children = childrenOf(codec, upgradeList(block), allowedChildren(content));
       return (
         type.createAndFill(attrs, children.length > 0 ? children : undefined) ??
         type.create(attrs, children)
@@ -96,6 +99,21 @@ function blockToNode(codec: Codec, block: Block): Node | null {
 function textOf(block: Block, attribute: string): string {
   const value = block.attrs?.[attribute];
   return typeof value === "string" ? value : "";
+}
+
+/** 旧数据：core/list 的 items 字符串数组 → core/list-item 子区块（服务端保存时也做同样的升级）。 */
+function upgradeList(block: Block): Block {
+  if (block.type !== "core/list" || (block.children && block.children.length > 0)) return block;
+  const items = block.attrs?.items;
+  if (!Array.isArray(items) || items.length === 0) return block;
+  const rest: Record<string, unknown> = { ...(block.attrs ?? {}) };
+  delete rest.items;
+  const children: Block[] = items.map((text) => ({
+    id: newId(),
+    type: "core/list-item",
+    attrs: { text: String(text ?? "") },
+  }));
+  return { ...block, attrs: rest, children };
 }
 
 function childrenOf(codec: Codec, block: Block, allowed?: readonly string[]): Node[] {
@@ -121,10 +139,10 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     (d) => nodeName(d.name) === node.type.name,
   )!;
   const content = definition.content;
-  const contentAttribute = "attribute" in content ? content.attribute : null;
+  const textAttribute = contentAttribute(content);
   const attrs: Record<string, unknown> = {};
   for (const [name, schema] of Object.entries(definition.attributes)) {
-    if (name === contentAttribute) {
+    if (name === textAttribute) {
       const html =
         content.kind === "inline"
           ? serializeInline(codec.schema, node.content)
@@ -139,10 +157,17 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     attrs[name] = value;
   }
 
-  const block: { id: string; type: string; attrs?: Record<string, unknown>; children?: Block[] } = {
+  const block: {
+    id: string;
+    type: string;
+    v?: number;
+    attrs?: Record<string, unknown>;
+    children?: Block[];
+  } = {
     id: isId(node.attrs.id) ? node.attrs.id : newId(),
     type: definition.name,
   };
+  if (typeof node.attrs.v === "number") block.v = node.attrs.v;
   if (Object.keys(attrs).length > 0) block.attrs = attrs;
   if (content.kind === "blocks" || content.kind === "textblocks") {
     const children: Block[] = [];
