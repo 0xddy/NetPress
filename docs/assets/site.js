@@ -38,6 +38,8 @@
       { href: "plan/34-admin-ui-brief.html", num: "34", title: "后台界面设计：需求与注意事项" },
       { href: "plan/35-admin-pages-spec.html", num: "35", title: "后台页面规范：功能、字段与交互" },
       { href: "plan/36-np-ui.html", num: "36", title: "NP/UI 后台组件库规划" },
+      { href: "plan/37-admin-phase6.html", num: "37", title: "阶段 6 管理后台：实施计划" },
+      { href: "plan/38-block-editor-phase7.html", num: "38", title: "阶段 7 区块编辑器：实施计划" },
     ]},
   ];
 

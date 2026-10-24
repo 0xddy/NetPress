@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>阶段 7 区块编辑器：实施计划与架构决定 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/38-block-editor-phase7.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 38</p>
+<h1>阶段 7 区块编辑器：实施计划与架构决定</h1>
+<p class="lead"><a href="30-roadmap.html">30</a> 把阶段 7 写成四行和一条验收；<a href="../design/18-blocks-editor.html">18</a> 定了存储格式、区块定义、渲染管线和编辑器的层次，但编辑内核（<a href="31-decisions.html">31</a> 的 D2）一直等原型 S4 来定，S4 没有做过；后台界面设计（<a href="34-admin-ui-brief.html">34</a> / <a href="35-admin-pages-spec.html">35</a> / <a href="../prototype/ui/P05-ContentEdit.html">P05</a>）只给编辑器留了一个插槽，画布、插入器、检查器都没有画。本文是进入阶段 7 时的细化：先把要拍板的方案列出来（§二），再给服务端与编辑器的契约（§四、§五）和十周划分（§六）。<strong>§二的八个决定确认之后才开工</strong>；做出来的东西按周记在 <a href="32-progress.html">32</a>。</p>
+
+<h2>一、现状与缺口</h2>
+<p>阶段 3 到 6 已经把区块的「存」和「渲」打了底，但没有「定义」，编辑器是过渡品。摸底结果（文件与行号见代码）：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>已有</th><th>缺</th></tr>
+  <tr><td>存储：JSON 区块树 <code>{ v: 1, blocks: [{ id?, type, attrs, children }] }</code>（SDK <code>BlockTree</code> / <code>Block</code>，<code>contents.body</code> 与修订都存它）；行内富文本是受限 HTML 字符串，保存时按白名单与 <code>html:unfiltered</code> 能力清洗（<code>RichTextSanitizer</code> / <code>BlockSanitizer</code>）</td><td>区块 <code>id</code> 可选、没人保证稳定；属性没有 schema、没有默认值、没有版本迁移；未知类型前台直接不输出</td></tr>
+  <tr><td>渲染：<code>CoreBlockRenderer</code> 认 12 种核心区块（段落、标题、列表 / 列表项、引用、代码、图片、分隔线、HTML、列 / 栏、分组）；Liquid 的 <code>{{ content.body }}</code>、<code>{% blocks %}</code>、<code>{% region %}</code> 都走它；主题的 <code>patterns/*.json</code> 是区块树，<code>blocks/</code> 目录已在模板校验白名单里但没人读</td><td>渲染器是密封的 <code>switch</code>，插件加不了区块；没有注册表、supports、上下文、缓存、接管与过滤钩子；<code>IBlockStyleRegistry</code> 登记的样式没有任何地方输出 <code>is-style-*</code>；主题 <code>blocks/*.liquid</code> 覆盖没实现</td></tr>
+  <tr><td>接口：<code>GET /api/v1/blocks</code> 只列类型名；<code>POST /api/v1/blocks/render</code> 渲染整棵树；自动保存 <code>POST /content/{type}/{id}/autosave</code> 与后台的 <code>/admin/_actions/content-autosave</code>（整张表单，停 10 秒发一次）；草稿预览 <code>/_np/preview/{id}?autosave=1</code>；修订按内容、人、类型各存一份完整正文</td><td>区块定义（属性 schema、supports、图标、分类、编辑模块地址）没有接口；单块带上下文的预览没有；修订对比接口有、区块级对比没有</td></tr>
+  <tr><td>编辑器（第 3 周过渡）：<code>client/npui/src/editor</code>，六种区块（段落 / 标题 2–3 / 列表 / 引用 / 图片 / 分隔线）、上下移动、删除、Enter / Backspace、图片走 <code>window.npui.pickMedia</code>；别的区块原样保留；隐藏字段 <code>textarea#np-edit-body[name=body]</code> 承载 JSON，改动触发 <code>input</code> 事件给自动保存与离开确认；「纯文本」模式由服务端按段落转区块</td><td>没有撤销、行内格式、链接、嵌套、拖放、多选、斜杠菜单、检查器；contenteditable 自己管，中文输入法与跨浏览器行为没有保障；200 块长文没测过</td></tr>
+  <tr><td>后台外壳：Blazor 静态渲染 + npui 行为脚本；<code>19</code> 定了 JS 应用页的约定 <code>AdminPage.Module</code>（挂载点 <code>data-np-mount</code>、<code>mount(el, ctx) → unmount</code>、共享依赖走 import map、关闭增强导航）；媒体选择器、CSRF 的 meta 都在</td><td><code>AdminPage.Module</code> 还没做；后台没有 import map 和 CSP 随机数（都只在前台主题管线里）；<code>np-editor-*</code> / <code>np-block-*</code> 类名留给前台，编辑器要用自己的前缀</td></tr>
+  <tr><td>界面设计：石墨 1.0 的 P05 画了画布骨架（抓手 / 内容 / 工具三栏、悬停与选中态、未知区块占位）、P06 画了区块级的修订对比表、P06b 冲突对话框、P11 选择器</td><td>插入器面板、斜杠菜单、列表视图、区块工具栏（只有上移 / 下移 / 删除）、检查器、文档面板、多选 / 拖放 / 错误态、快捷键面板、手机布局都没画；34 写明「阶段 7 的区块编辑器只预留位置与接口」</td></tr>
+</table></div>
+
+<h2>二、方案：要你确认的八个决定</h2>
+<p>每一条给出选项、建议与理由。建议项加粗；确认或改动之后开工。</p>
+
+<h3>决定 1 · 编辑内核：一棵 ProseMirror 文档就是一棵区块树（关闭 D2）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>选项</th><th>怎么做</th><th>利</th><th>弊</th></tr>
+  <tr><td><strong>A · 自研外壳 + ProseMirror 直用（建议）</strong></td><td>整个画布是一个 ProseMirror 文档：每种区块是一种节点（文本区块 = 带行内内容与标记的节点，容器区块 = 带块级内容的节点，图片 / 插件区块 = 原子节点），属性就是节点属性，<code>children</code> 就是子节点。节点 schema 由服务端的区块定义生成；JSON 区块树 ↔ ProseMirror 文档有一对往返序列化器。外壳（插入器、列表视图、工具栏、检查器）是我们自己的 UI</td><td>选择、光标、撤销重做、键盘、复制粘贴、拖放、中文输入法（composition）都是 ProseMirror 的成熟实现，不用自己在 contenteditable 上重走一遍；NodeView 能把任意区块画成任何东西（含服务端预览）；MIT，没有付费层；Yjs 协作有现成方案，远期不用换内核</td><td>学习曲线：schema、transaction、NodeView 要吃透；外壳的交互（插入器、列表视图、检查器）仍是自己的活</td></tr>
+  <tr><td>B · 自研外壳 + TipTap</td><td>同 A，中间多一层 TipTap 的扩展 API</td><td>上手快、文档友好</td><td>我们的 schema 本来就是从区块定义生成的，TipTap 的「扩展」抽象对不上；Pro 扩展收费、社区版本节奏受其商业影响；多一层就多一层排错</td></tr>
+  <tr><td>C · 自研外壳 + Lexical</td><td>同 A，换 Lexical</td><td>轻、Meta 维护</td><td>生态与资料少；节点视图不如 ProseMirror 灵活；协作方案不成熟</td></tr>
+  <tr><td>D · 延续第 3 周的自研 contenteditable</td><td>在现有 <code>editor/blocks.ts</code> 上加撤销、嵌套、拖放、行内格式</td><td>没有新依赖</td><td>撤销栈、跨块选择、输入法、跨浏览器的 contenteditable 差异是自研编辑器失败的常见原因；中文优先的产品尤其输不起输入法问题</td></tr>
+  <tr><td>E · 嵌入 Gutenberg</td><td>—</td><td>体验最成熟</td><td>GPL（D1 建议 Apache-2.0 就不能用）；把存储格式带回 HTML + 注释；体量大、深度定制难。18 已否决</td></tr>
+</table></div>
+<p>为什么不走 18 说的「S4 原型两周定」：原型放在仓库外要重做一遍接线。改成<strong>第 1 周在仓库里做技术验证</strong>——嵌套列、拖放、撤销、行内格式、输入法、200 块长文输入延迟——拿到数字后在周末做 go / no-go：过了就直接变成第 4 周内核的起点；没过就换 B（同一个 ProseMirror 内核，只是加一层，代价小）。D2 在 31 里以此关闭。</p>
+<p>映射规则（§五有契约）：区块类型 ↔ 节点类型；<code>attrs</code> ↔ 节点属性；<code>id</code> 是节点属性，插入时生成、复制时重新生成；行内富文本 = 标记（strong / em / a / code / mark / sub / sup / s / u / br）↔ 受限 HTML 字符串，白名单与服务端行内白名单一致；编辑器不认识的类型是一个原子节点，原样保留 JSON、画布上显示占位（延续 P05 的画法）。</p>
+
+<h3>决定 2 · 界面运行时：Preact，以 <code>react</code> 的名义进 import map</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>选项</th><th>利</th><th>弊</th></tr>
+  <tr><td><strong>Preact 10 + <code>preact/compat</code>（建议）</strong>：import map 里 <code>react</code> / <code>react-dom</code> 指向 compat，插件作者按 React 的写法写</td><td>运行时 4 KB 级，编辑器、插件的 JS 应用页、插件的区块编辑模块共用一份；ProseMirror 与框架无关，NodeView 里挂 Preact 组件即可；插件代码与资料按 React 写，迁到真 React 只改 import map</td><td>依赖 React 内部实现的第三方库可能不兼容——我们不打算引任何这类库</td></tr>
+  <tr><td>React 19（18 的原话）</td><td>生态最大、无兼容顾虑</td><td>140 KB 级运行时进后台每一页；两套 JSX 运行时（Vite 构建的 npui 行为脚本是无框架的）</td></tr>
+  <tr><td>无框架（延续 npui 的做法）</td><td>零依赖</td><td>插入器 / 列表视图 / 检查器这种状态密集的 UI 手写 DOM 同步，维护成本高；给插件的编辑模块没有可用的组件模型</td></tr>
+</table></div>
+
+<h3>决定 3 · 工程位置：<code>client/editor</code> 独立包，产物进后台</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>项目</th><th>内容</th><th>依赖</th><th>产物</th></tr>
+  <tr><td><code>client/editor</code>（pnpm 包 <code>@netpress/editor</code>）</td><td>编辑器应用：schema 生成、序列化、画布、插入器、列表视图、工具栏、检查器、粘贴转换、核心区块的编辑视图；样式用 npui 的令牌 <code>--npa-*</code>，类名前缀 <code>npe-*</code>（<code>np-editor-*</code> / <code>np-block-*</code> 留给前台，架构测试已锁）；vitest 单元测试</td><td>prosemirror-*（model / state / view / transform / history / keymap / commands / inputrules / dropcursor / gapcursor）、preact；与 <code>client/npui</code> 共用 <code>client/tsconfig.base.json</code> 与 stylelint</td><td><code>src/NetPress.Admin/wwwroot/editor/</code>：<code>editor.js</code>、<code>editor.css</code>、<code>vendor/</code>（prosemirror、preact 各一个文件，供 import map）；不进 git，随 Admin 项目构建</td></tr>
+  <tr><td><code>client/editor/sdk</code>（<code>@netpress/editor-sdk</code>）</td><td>给插件作者的类型与组件：<code>defineBlockEditor</code>、检查器控件、面板与插槽、<code>hooks</code> 过滤器、媒体 / 内容选择器；Vite 预设（外部化 <code>react</code> / <code>@netpress/editor-sdk</code>）</td><td>只依赖 <code>react</code>（= compat）</td><td>阶段 7 作为 workspace 包给模板项目用，类型声明随插件模板发；阶段 8 再发到 npm</td></tr>
+  <tr><td><code>src/NetPress.Blocks</code>（已有）</td><td>服务端区块系统：定义、注册表、schema 校验与迁移、渲染管线、缓存、核心区块渲染器、预览端点的服务</td><td>Sdk、Kernel</td><td>—</td></tr>
+  <tr><td><code>src/NetPress.Admin</code></td><td>编辑器宿主：P05 的正文插槽改成 JS 应用页挂载点；后台的 import map 与 CSP 随机数；<code>AdminPage.Module</code> 落地（编辑器是它的第一个用户，符合「内置模块先行」）</td><td>—</td><td>—</td></tr>
+</table></div>
+<p>不新开 .NET 项目：编辑器是 JS，服务端的区块系统已经有 <code>NetPress.Blocks</code>。</p>
+
+<h3>决定 4 · 画布套主题样式（所见即所得）</h3>
+<p><strong>建议：套。</strong>服务端给一份 <code>/_np/editor/styles.css</code>：当前主题 theme.json 五层合并出的全局样式表（阶段 4 的 <code>StyleCss</code>）把选择器改写到 <code>.npe-canvas</code> 之下，加上主题 <code>editor.css</code>（有就带）。画布里段落、标题、引用、按钮、列的字号、颜色、间距与前台一致；画布之外的外壳仍是 npui。不用 iframe（ProseMirror 跨 iframe 的焦点与事件麻烦），不用 <code>@scope</code>（Firefox 支持晚）。备选：中性画布（后台字体与配色），实现最省但「预览」按钮会被按得很频繁。</p>
+
+<h3>决定 5 · 界面设计先行，分两次审</h3>
+<p>P05 只画了骨架。编辑器的界面在石墨 1.0 体系里补画板，按 <a href="../prototype/ui/_src/COPY.md">COPY</a> 的规则写文案，由主管画、高级模型审校，<strong>你看过再做对应的周</strong>：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>批次</th><th>画板</th><th>什么时候审</th></tr>
+  <tr><td>第一批（第 1 周末）</td><td>E1 画布与区块状态（选中 / 悬停 / 多选 / 拖放占位 / 未知区块 / 插件预览区块 / 出错）；E2 插入器（面板、分类、搜索、最近使用、斜杠菜单）；E3 区块工具栏与行内格式工具栏（移动、变换、对齐、链接、更多）；E4 列表视图</td><td>第 4、5 周开工前</td></tr>
+  <tr><td>第二批（第 2 周末）</td><td>E5 检查器（区块 / 文档两个标签、按 schema 生成的控件、supports 控件、样式变体）；E6 文档面板（大纲、字数、状态）；E7 快捷键面板；E8 修订的区块级对比（在 P06 上细化）；E9 平板与手机布局</td><td>第 6 周开工前</td></tr>
+</table></div>
+
+<h3>决定 6 · 核心区块清单（第一期 15 个）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>区块</th><th>属性（摘要）</th><th>现状</th></tr>
+  <tr><td><code>core/paragraph</code></td><td><code>text</code>（richtext）、<code>align</code>、<code>dropCap</code></td><td>有</td></tr>
+  <tr><td><code>core/heading</code></td><td><code>text</code>、<code>level</code> 1–6、<code>align</code>、<code>anchor</code></td><td>有（编辑器只到 3 级）</td></tr>
+  <tr><td><code>core/list</code> / <code>core/list-item</code></td><td><code>ordered</code>、<code>start</code>、<code>reversed</code>；列表项 <code>text</code>，可嵌套</td><td>有（<code>items</code> 数组写法改成子区块，兼容读旧数据）</td></tr>
+  <tr><td><code>core/quote</code></td><td><code>text</code>、<code>citation</code>；允许子区块</td><td>有</td></tr>
+  <tr><td><code>core/code</code></td><td><code>text</code>、<code>language</code></td><td>有</td></tr>
+  <tr><td><code>core/image</code></td><td><code>media</code>（media）、<code>src</code> / <code>width</code> / <code>height</code>、<code>alt</code>、<code>caption</code>、<code>size</code>、<code>link</code>、<code>align</code></td><td>有</td></tr>
+  <tr><td><code>core/gallery</code></td><td><code>items</code>（media[]）、<code>columns</code>、<code>caption</code></td><td>新</td></tr>
+  <tr><td><code>core/video</code></td><td><code>media</code> 或 <code>src</code>、<code>poster</code>、<code>autoplay</code> / <code>loop</code> / <code>muted</code> / <code>controls</code></td><td>新</td></tr>
+  <tr><td><code>core/embed</code></td><td><code>url</code>、<code>provider</code>、<code>html</code>（服务端 oEmbed 取回后缓存）</td><td>新</td></tr>
+  <tr><td><code>core/separator</code></td><td>—</td><td>有</td></tr>
+  <tr><td><code>core/buttons</code> / <code>core/button</code></td><td><code>text</code>、<code>url</code>、<code>target</code>、<code>style</code>（样式变体）</td><td>新</td></tr>
+  <tr><td><code>core/columns</code> / <code>core/column</code></td><td><code>verticalAlign</code>；栏 <code>width</code>（百分比或空）</td><td>有（无宽度）</td></tr>
+  <tr><td><code>core/group</code></td><td><code>layout</code>（flow / flex / grid 先做 flow）、<code>tagName</code></td><td>有</td></tr>
+  <tr><td><code>core/table</code></td><td><code>rows[][]</code>（richtext）、<code>hasHeader</code>、<code>caption</code></td><td>新</td></tr>
+  <tr><td><code>core/html</code></td><td><code>html</code>（<code>html:unfiltered</code> 能力才不清洗）</td><td>有</td></tr>
+</table></div>
+<p>第二期（阶段 8，不在本期）：样板与同步样板、区块钩子、绑定、查询循环、区域的可视化编辑、Markdown 区块。「纯文本」模式保留 API（<code>text</code> 字段按段落转区块，无 JS 时的兜底），界面上改成插入器里的「粘贴 Markdown / 纯文本」。</p>
+
+<h3>决定 7 · 插件区块零 JS：自动生成的检查器 + 服务端预览</h3>
+<p>18 的核心承诺，照做：区块定义没有 <code>editor</code> 模块时，画布里是一个原子节点，内容是 <code>POST /api/v1/blocks/render</code> 的单块预览（防抖 300 ms、按属性哈希缓存、可取消）；检查器按属性 schema 生成控件（text / number / switch / select / color（theme.json 调色板）/ media（媒体选择器）/ ref（内容搜索）/ richtext（行内）/ list）；supports 声明的对齐、颜色、间距、锚点控件自动出现。Events 示例插件只写 C# 就得到一个「活动卡片」区块；再做一个带 JS 编辑模块的示例证明 SDK 够用。</p>
+
+<h3>决定 8 · 周划分：10 周 + 2 周缓冲</h3>
+<p>见 §六。30 写的是 10–12 周；前 10 周排满，第 11–12 周只放返修与「粘贴 Word / 文档的清洗」「表格进阶」这类可以不做的事。</p>
+
+<h2>三、不变的事</h2>
+<ul>
+  <li>存储格式不变（18 的 JSON 树，<code>v: 1</code>）；旧内容不迁移，属性缺默认值由 schema 补，<code>core/list</code> 的 <code>items</code> 数组读时转成子区块。</li>
+  <li>保存路径不变：编辑器仍把 JSON 写进 <code>textarea[name=body]</code>，由 Blazor 命名表单提交；自动保存只多发一个区块树（见 §五）；清洗仍在 <code>ContentStore</code> 保存时做，编辑器端的清洗只是防御。</li>
+  <li>前台渲染入口不变：<code>{{ content.body }}</code>、<code>{% blocks %}</code>、<code>{% region %}</code>；主题现有的 <code>styles.blocks</code> CSS 与 <code>patterns/*.json</code> 继续有效。</li>
+  <li>协作不做，但不堵路：区块 <code>id</code> 稳定、文档模型是 ProseMirror，远期 Yjs 接在专用通道上（18）。编辑锁仍是现在的 412 冲突流程。</li>
+</ul>
+
+<h2>四、服务端：区块定义与渲染管线</h2>
+<h3>区块定义</h3>
+<p>两种写法进同一个注册表 <code>IBlockRegistry</code>（<code>shell.Blocks</code>，13 预留的位置）：</p>
+<pre data-title="方式一：插件包里的 blocks/event-card/block.json（18 的格式，加 editorStyle / viewModule）"><code class="json">{
+  "$schema": "https://netpress.dev/schemas/block.v1.json",
+  "name": "netpress.samples.events/event-card",
+  "title": "活动卡片", "category": "widgets", "icon": "calendar", "version": 1,
+  "attributes": {
+    "event":   { "type": "ref", "to": "content:event", "title": "活动" },
+    "showMap": { "type": "boolean", "default": false, "title": "显示地图" }
+  },
+  "supports": { "align": ["wide", "full"], "color": { "background": true, "text": true }, "spacing": { "padding": true }, "anchor": true },
+  "cache": { "vary": ["attrs"], "tags": ["content:{attrs.event}"] },
+  "render": "render.liquid",
+  "editor": null
+}</code></pre>
+<pre data-title="方式二：C#（Events 示例用这个）"><code class="cs">shell.Blocks.Add("netpress.samples.events/event-card", block =&gt; block
+    .Title("活动卡片").Category(BlockCategories.Widgets).Icon("calendar")
+    .Attribute("event", BlockAttribute.Ref("content:event", title: "活动"))
+    .Attribute("showMap", BlockAttribute.Boolean(defaultValue: false, title: "显示地图"))
+    .Supports(s =&gt; s.Align(BlockAlign.Wide, BlockAlign.Full).Color(background: true, text: true).Anchor())
+    .Cache(vary: BlockCacheVary.Attrs, tags: static a =&gt; [$"content:{a.GetInt32("event")}"])
+    .RenderWith&lt;EventCardBlock&gt;());
+
+public sealed record EventCardAttrs(ContentRef? Event, bool ShowMap);
+
+public sealed class EventCardBlock(IContentStore contents) : BlockRenderer&lt;EventCardAttrs&gt;
+{
+    public override async ValueTask RenderAsync(BlockRenderContext&lt;EventCardAttrs&gt; context) { … }
+}</code></pre>
+<ul>
+  <li><strong>属性 schema</strong>：<code>string</code> / <code>integer</code> / <code>number</code> / <code>boolean</code> / <code>enum</code> / <code>array</code> / <code>object</code> + CMS 类型 <code>richtext</code> / <code>media</code> / <code>ref</code> / <code>color</code> / <code>url</code>；每个属性有 <code>title</code>、<code>default</code>、约束（min / max / maxLength / pattern / items）。服务端 <code>BlockSchema.Validate</code> 在保存时校验并填默认值，不合法的属性整块标记为「需要检查」而不是丢弃；编辑器用同一份 schema 生成控件。</li>
+  <li><strong>版本与迁移</strong>：<code>version</code> + <code>Migrate(JsonObject attrs, int fromVersion)</code>，读取时自动升级，升级结果不回写（渲染即生效）。</li>
+  <li><strong>supports</strong>：<code>align</code> / <code>color</code> / <code>spacing</code> / <code>anchor</code> / <code>className</code>（<code>typography</code> 第二期）。渲染时由管线包装 class 与 style，颜色只接受 theme.json 的调色板槽名，不接受任意色值。</li>
+  <li><strong>约束</strong>：<code>parent</code>、<code>allowedChildren</code>、<code>providesContext</code> / <code>usesContext</code>（本期只下传 <code>contentId</code>、<code>contentType</code>）。</li>
+  <li><strong>样式变体</strong>：<code>IBlockStyleRegistry</code> 不动，渲染管线真正输出 <code>is-style-{name}</code>，定义接口把它合进 <code>GET /blocks</code>。</li>
+  <li>核心 15 个区块全部改成定义 + <code>BlockRenderer&lt;T&gt;</code>，<code>CoreBlockRenderer</code> 的 switch 退役；<code>IBlockRenderer.Render(tree)</code> 保留为管线的门面。</li>
+</ul>
+
+<h3>渲染管线（18 的七步，本期全做）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>步</th><th>做什么</th><th>钩子</th></tr>
+  <tr><td>解析</td><td>JSON → 树；未知类型 → <code>Blocks.Unknown</code> 处理（前台不输出、后台占位、<code>Content.Body</code> 过滤器可改）</td><td>—</td></tr>
+  <tr><td>属性</td><td>填默认值、版本迁移、校验</td><td><code>Blocks.Attributes</code>（Filter）</td></tr>
+  <tr><td>上下文</td><td>父区块的 <code>providesContext</code> 下传</td><td>—</td></tr>
+  <tr><td>缓存 / 接管</td><td>按 <code>cache.vary</code> 算键，命中直接输出；插件可接管</td><td><code>Blocks.Takeover</code></td></tr>
+  <tr><td>渲染</td><td>Liquid（<code>render</code> 指向的模板，主题可用 <code>blocks/{ns}/{name}.liquid</code> 覆盖，走模板层叠）或 C# 渲染器；子区块先渲染再交给父区块</td><td>—</td></tr>
+  <tr><td>包装与过滤</td><td>按 supports 包 class / style、样式变体 class、锚点 id</td><td><code>Blocks.Rendered</code>（Filter）</td></tr>
+  <tr><td>资源</td><td>区块的 <code>style</code> / <code>viewModule</code> 进资源队列（阶段 4 的 <code>IAssetQueue</code>，只在区块出现时）</td><td>—</td></tr>
+</table></div>
+<p>区块级缓存接查询缓存（阶段 3 的标签失效）：键 = 区块定义版本 + 属性哈希 + <code>vary</code> 声明的上下文；标签来自 <code>cache.tags</code> 模板。</p>
+
+<h3>接口（19 的补充）</h3>
+<ul>
+  <li><code>GET /api/v1/blocks</code>：全部定义（名称、标题、分类、图标、属性 schema、supports、约束、样式变体、变体、<code>editor</code> 模块地址（带版本段的 <code>/_plugins/{id}/{version}/…</code>）、<code>editorStyle</code>），登录即可读；带 ETag。</li>
+  <li><code>POST /api/v1/blocks/render</code>：改成「一块 + 上下文」：<code>{ block, context: { contentId, contentType } }</code> → <code>{ html, assets, cacheTags }</code>；整棵树的用法保留给 <code>{ tree }</code>。需要 <code>content:{type}:edit</code> 之类的编辑能力，输出按请求者能力清洗。</li>
+  <li><code>GET /api/v1/blocks/palette</code>：当前主题 theme.json 的调色板、字号、间距槽（检查器的 supports 控件用）。</li>
+  <li><code>GET /_np/editor/styles.css</code>：决定 4 的画布样式表（登录即可读，按主题版本缓存）。</li>
+  <li><code>POST /api/v1/embeds</code>：oEmbed 取回与缓存（<code>core/embed</code> 用，白名单提供者）。</li>
+  <li>自动保存：现有两个端点都接受 <code>body</code>（区块树）；不新增。修订对比不新增接口，前端用两棵树按 <code>id</code> 算。</li>
+</ul>
+
+<h2>五、编辑器：架构与契约</h2>
+<div class="layers">
+  <div class="ly"><div class="n">宿主页面（Blazor，P05）</div><div class="d">正文插槽变成 <code>&lt;div data-np-mount="editor" data-np-body="#np-edit-body"&gt;</code>，按 19 的 <code>AdminPage.Module</code> 约定挂载：<code>mount(el, ctx)</code>，<code>ctx</code> 带 API 基址、防伪令牌、当前用户与能力、语言、令牌；页面关闭增强导航；无 JS 时仍是「纯文本」兜底</div></div>
+  <div class="ly hl"><div class="n">编辑器应用（Preact + ProseMirror）</div><div class="d">启动：取 <code>GET /blocks</code> → 生成 schema → 把 <code>textarea</code> 里的 JSON 解析成文档 → 画布。模块：<code>schema/</code>（定义 → 节点与标记）、<code>serialize/</code>（JSON ↔ 文档、HTML ↔ 标记）、<code>canvas/</code>（视图、NodeView、选择与拖放、工具栏锚定）、<code>inserter/</code>、<code>list-view/</code>、<code>inspector/</code>（schema → 控件、supports 控件）、<code>paste/</code>（HTML / Markdown / 纯文本 → 区块）、<code>document/</code>（大纲、字数、状态）、<code>history</code>（prosemirror-history，撤销分组按输入停顿）</div></div>
+  <div class="ly"><div class="n">区块视图</div><div class="d">文本区块：原生 ProseMirror 节点（最快）；图片 / 图集 / 视频 / 嵌入 / 表格 / 按钮：NodeView + Preact；插件区块：有 <code>editor</code> 模块就动态 <code>import()</code>，没有就是服务端预览 NodeView（决定 7）</div></div>
+  <div class="ly"><div class="n">编辑器 SDK（<code>@netpress/editor-sdk</code>）</div><div class="d"><code>defineBlockEditor({ edit, toolbar?, inspector? })</code>；控件 <code>TextControl</code> / <code>NumberControl</code> / <code>ToggleControl</code> / <code>SelectControl</code> / <code>ColorControl</code> / <code>MediaControl</code> / <code>ContentPicker</code> / <code>RichTextControl</code>；<code>InspectorPanel</code>、<code>ToolbarGroup</code>、<code>useBlockProps</code>、<code>useServerPreview</code>；插槽：侧栏面板、工具栏、文档面板；<code>hooks.addFilter("editor.blocks" | "editor.inserter" | "editor.paste", …)</code>（与服务端钩子同名约定）</div></div>
+  <div class="ly"><div class="n">数据</div><div class="d">自动保存：停 10 秒发区块树（现有端点）；冲突：412 → P06b 对话框（已有）；媒体：选择器（<code>window.npui.pickMedia</code> 包成 <code>MediaControl</code>）、拖入 / 粘贴走 <code>POST /api/v1/media</code>；预览：<code>POST /blocks/render</code>、草稿预览 <code>/_np/preview/{id}?autosave=1</code></div></div>
+</div>
+<ul>
+  <li><strong>序列化契约</strong>：文档 → JSON 是确定性的（属性按定义顺序、省略等于默认值的属性），同一棵树往返后字节相同；这是自动保存去重和修订对比的前提。</li>
+  <li><strong>id</strong>：插入时生成 8 位 base32，复制 / 粘贴重新生成；服务端保存时 <code>EnsureIds</code> 给缺的补上（旧内容第一次保存后有 id）。</li>
+  <li><strong>行内 HTML</strong>：标记 → HTML 用固定顺序嵌套（<code>a</code> 在最外），HTML → 标记用与服务端一致的白名单；不认识的标签剥壳留文字。</li>
+  <li><strong>性能预算</strong>：200 个区块的文档，按键到画面更新 &lt; 50 ms（p95，Playwright 用 CDP 追踪量）；插入器打开 &lt; 100 ms；服务端预览不阻塞输入。手段：文本区块不用 NodeView；预览请求防抖与取消；列表视图虚拟滚动（&gt; 300 项时）。</li>
+  <li><strong>无障碍</strong>：画布是 <code>role="textbox"</code> 的多行编辑区，区块工具栏 <code>role="toolbar"</code>，插入器与列表视图可全键盘操作，选中 / 移动 / 删除有 live region 播报；快捷键面板列全。</li>
+  <li><strong>浏览器</strong>：Chromium、Firefox、Safari 各最近两个大版本；平板可用；手机能打字、不保证全部工具（决定 5 的 E9 画）。</li>
+</ul>
+
+<h2>六、十周怎么分</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>周</th><th>内容</th><th>交付与门禁</th></tr>
+  <tr><td>1</td><td><strong>决定落地与技术验证</strong>：<code>client/editor</code> 工程（Vite、vitest、stylelint、产物进 Admin）；ProseMirror 直用的验证——从 <code>GET /blocks</code> 的定义生成 schema、JSON 往返、嵌套列、拖放、撤销、行内格式、中文输入法、200 块长文的输入延迟；后台 import map + CSP 随机数 + <code>AdminPage.Module</code>（编辑器是第一个 JS 应用页，Events 示例顺带得到一个 JS 应用页）；设计板 E1–E4</td><td>验证数据写进 32，周末 go / no-go，关闭 D2；E1–E4 给你审</td></tr>
+  <tr><td>2</td><td><strong>区块定义</strong>：block.json schema 文件与解析、<code>BlockDefinition</code> / <code>IBlockRegistry</code> / <code>shell.Blocks</code>、属性 schema 校验与默认值与版本迁移、supports 与约束、核心 15 个区块定义化、<code>GET /blocks</code> 全量定义（含 ETag）、诊断页的注册表分组多出区块；设计板 E5–E9</td><td>定义与 schema 的单元测试；旧内容读写不变的回归；E5–E9 给你审</td></tr>
+  <tr><td>3</td><td><strong>渲染管线</strong>：七步管线与三个钩子、区块级缓存与标签、主题 <code>blocks/*.liquid</code> 覆盖、supports 包装、<code>is-style-*</code> 输出、<code>Blocks.Unknown</code>、单块预览端点与调色板端点、oEmbed 端点、核心渲染器迁移（含 gallery / video / embed / table / buttons 的渲染）；Events 示例的 C# 区块</td><td>前台快照回归全绿；渲染基准（1 万次段落渲染、缓存命中率）</td></tr>
+  <tr><td>4</td><td><strong>编辑器内核</strong>：schema 生成、JSON ↔ 文档、标记 ↔ HTML、历史、键盘（Enter / Backspace / Tab / 方向键 / 跨块选择）、输入法、粘贴（HTML / Markdown / 纯文本 → 区块）、画布基础（区块包装、选中 / 悬停、工具栏锚点）、接进 P05 替换第 3 周编辑器</td><td>往返序列化的属性测试；Playwright 输入法用例；P05 的现有测试全绿；E2E 发文流程改走新编辑器</td></tr>
+  <tr><td>5</td><td><strong>画布交互</strong>：区块工具栏（移动、复制、删除、变换、对齐、更多）、行内格式工具栏与链接、插入器（面板 + 斜杠菜单 + 搜索 + 最近使用）、列表视图（树、拖拽）、画布内拖放、多选、复制 / 剪切 / 粘贴区块、快捷键面板</td><td>按 E1–E4 验收；键盘全流程 E2E</td></tr>
+  <tr><td>6</td><td><strong>检查器与 supports</strong>：区块 / 文档标签、schema → 控件、supports 控件（对齐、颜色取调色板、间距、锚点、自定义类）、样式变体与变体、画布套主题样式（决定 4）</td><td>按 E5 验收；每种控件一个 vitest；主题切换后画布样式跟着变</td></tr>
+  <tr><td>7</td><td><strong>核心区块体验</strong>：图片（选择器、拖入 / 粘贴上传、替代文本 / 说明 / 尺寸 / 链接）、图集、视频、嵌入、代码（语言）、表格、按钮、列（预设与宽度）、分组、嵌套列表、分隔线；占位态与空态</td><td>每个区块一组 vitest + 渲染快照；验收用的落地页能排出来</td></tr>
+  <tr><td>8</td><td><strong>插件区块与 SDK</strong>：<code>@netpress/editor-sdk</code>、插件 <code>editor</code> 模块按需加载、服务端预览 NodeView、自动生成的检查器接通、第二个示例（带 JS 编辑模块）、插件模板带 editor 工程与类型、文档「怎么写一个区块」</td><td>Events 示例零 JS 的区块可插入、可配置、可预览（验收二）；模板项目的测试覆盖区块</td></tr>
+  <tr><td>9</td><td><strong>自动保存、修订、预览</strong>：自动保存只发区块树、冲突流程接通、修订区块级对比（E8，前端按 id 算，文本块内做字级 diff）、恢复、草稿预览、离开确认、大纲与字数、文档面板</td><td>P06 的测试；E2E：改两稿对比并恢复</td></tr>
+  <tr><td>10</td><td><strong>性能、无障碍、收尾</strong>：200 块基准（验收三）、axe、屏幕阅读器播报、减少动效、E2E（排落地页、插入插件区块、键盘流程）、18 / 19 实现状态、32、验收演示</td><td>三条验收逐条跑；门禁全绿</td></tr>
+  <tr><td>11–12</td><td>缓冲：返修；粘贴 Word / 在线文档的清洗；表格进阶（合并、对齐）；Markdown 区块；手机布局打磨</td><td>可不做</td></tr>
+</table></div>
+
+<h2>七、验收</h2>
+<ul>
+  <li>30 的三条：用编辑器排出含两栏、图片、嵌套分组的落地页，Aurora 前台渲染正确；只写 C# 的插件区块在编辑器里可插入、可配置、可预览；200 个区块的长文输入延迟 p95 &lt; 50 ms。</li>
+  <li>本文加的：旧内容（第 3 周编辑器与命令行建的）打开、保存后前台输出不变；主题用 <code>blocks/core/quote.liquid</code> 覆盖引用区块生效；修订对比按区块显示增删改并能恢复；Playwright 覆盖发文（新编辑器）、插入插件区块、键盘操作、输入法；axe 无严重问题；Release 零警告、format 干净、Debug / Release 全绿。</li>
+</ul>
+
+<h2>八、分工</h2>
+<p>按 <a href="33-collaboration.html">33</a>。主管做：第 1 周的技术验证、SDK 的区块定义与注册表契约、渲染管线与钩子、schema 生成与序列化器、编辑器 SDK 的 API、宿主接线、设计板、门禁与验收。执行者（Opus）按任务卡做：核心区块的渲染器与编辑视图、插入器 / 列表视图 / 检查器控件、粘贴转换器、oEmbed、修订对比、E2E；苦力（Sonnet）做：脚手架、图标表、类型声明、快照与回归测试、文档整理。文案与界面审校用高级模型。</p>
+
+<h2>九、风险</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>风险</th><th>应对</th></tr>
+  <tr><td>编辑器工作量失控（31 记过）</td><td>第 1 周的验证数据决定 go / no-go；严格分期，第二期的东西一件不碰；自动生成检查器让每个区块的成本只在渲染器</td></tr>
+  <tr><td>ProseMirror 学习曲线与 NodeView 的坑</td><td>主管亲自做内核与序列化器；文本区块不用 NodeView；每个 NodeView 一个 vitest</td></tr>
+  <tr><td>中文输入法</td><td>第 1 周就测（Playwright 的 CDP <code>Input.imeSetComposition</code>）；不在 composition 期间改文档</td></tr>
+  <tr><td>后台引入 import map 与 CSP 随机数</td><td>复用阶段 4 前台的 <code>PageAssets</code> 实现；Blazor 的 <code>blazor.web.js</code> 用同一随机数</td></tr>
+  <tr><td>服务端预览拖慢画布</td><td>防抖、取消、按属性哈希缓存；预览失败显示上一次结果并给出重试</td></tr>
+  <tr><td>画布套主题样式互相干扰</td><td>选择器改写到 <code>.npe-canvas</code> 下并降一层级联（<code>@layer</code>）；外壳类名 <code>npe-*</code> 与前台保留前缀由架构测试锁住</td></tr>
+</table></div>
+
+</article></main>
+</body>
+</html>
