@@ -6,8 +6,8 @@
 @inject IAdminPageRegistry Pages
 @inject IReadOnlyList<PluginContext> Plugins
 @inject AdminNonce Nonce
+@inject AdminModuleContextFactory ModuleContext
 @inject NavigationManager Navigation
-@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @inject Microsoft.Extensions.Logging.ILogger<ModulePage> Logger
 @if (_page is null)
 {
@@ -63,23 +63,6 @@
 
         _style = AdminModuleUrls.Resolve(_page.Style, _page.PluginId, Plugins);
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
-        _ctx = AdminModuleJson.Write(new AdminModuleContext
-        {
-            Csrf = new AdminModuleCsrf { Token = HttpContext is { } current ? Antiforgery.GetAndStoreTokens(current).RequestToken ?? "" : "" },
-            User = new AdminModuleUser
-            {
-                Id = Admin.UserId ?? 0,
-                Name = await Name(),
-                Capabilities = [.. (await Admin.GetCapabilitiesAsync(HttpContext?.RequestAborted ?? CancellationToken.None)).Order(StringComparer.Ordinal)],
-            },
-            Locale = string.IsNullOrEmpty(Admin.Site.Locale) ? "zh-CN" : Admin.Site.Locale,
-            Page = new AdminModulePageInfo { Url = _page.Url, Title = _page.Title, PluginId = _page.PluginId },
-        });
-    }
-
-    private async ValueTask<string> Name()
-    {
-        var user = await Admin.GetUserAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
-        return user?.DisplayName ?? user?.UserName ?? "";
+        _ctx = await ModuleContext.WriteAsync(Admin, HttpContext, _page.Url, _page.Title, _page.PluginId, HttpContext?.RequestAborted ?? CancellationToken.None);
     }
 }

@@ -1,11 +1,12 @@
 /**
  * `@netpress/editor`：后台 JS 应用页的入口，默认导出 mount(el, ctx)。
- * 启动时从 GET {apiBase}/blocks 取区块定义（取不到就用内置的核心区块镜像），再起画布；
+ * 启动时从 GET {apiBase}/blocks 取区块定义（取不到就用内置的核心区块镜像），再起工具条与画布；
  * 宿主把区块树放在 `data-np-body` 指向的 textarea 里，编辑器写回去并触发 input 事件（与第 3 周编辑器的契约相同）。
  */
 import type { BlockTree } from "@netpress/editor-sdk";
 import { createCanvas, type Canvas } from "./canvas/create";
 import { CORE_BLOCKS, type BlockDefinition } from "./schema/definitions";
+import { createBar } from "./ui/bar";
 import "./editor.css";
 
 /** 宿主给的上下文（与 SDK AdminModulePage 的说明一致）。 */
@@ -50,6 +51,41 @@ export async function loadDefinitions(
   }
 }
 
+/** 在挂载点里起编辑器（工具条 + 画布），同步给的定义；供入口与测试用。 */
+export function createEditor(
+  element: HTMLElement,
+  definitions: readonly BlockDefinition[],
+  textarea: HTMLTextAreaElement | null,
+): Canvas {
+  element.classList.add("npe-editor");
+  const canvasHost = document.createElement("div");
+  const canvas = createCanvas(canvasHost, {
+    definitions,
+    tree: readTree(textarea),
+    onChange(tree) {
+      bar.update();
+      if (!textarea) return;
+      textarea.value = JSON.stringify(tree);
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    onTransaction(transaction) {
+      if (!transaction.docChanged) bar.update();
+    },
+  });
+  const bar = createBar(canvas.view);
+  element.append(bar.element, canvasHost);
+  const destroy = canvas.destroy;
+  return {
+    ...canvas,
+    destroy() {
+      destroy();
+      bar.element.remove();
+      canvasHost.remove();
+      element.classList.remove("npe-editor");
+    },
+  };
+}
+
 /** 挂载编辑器；返回卸载函数。定义是异步取的，卸载早于取回时画布不再创建。 */
 export default function mount(element: HTMLElement, context: MountContext): () => void {
   const selector = element.dataset.npBody ?? "";
@@ -58,15 +94,7 @@ export default function mount(element: HTMLElement, context: MountContext): () =
   let disposed = false;
   void loadDefinitions(context.apiBase).then((definitions) => {
     if (disposed) return;
-    canvas = createCanvas(element, {
-      definitions,
-      tree: readTree(textarea),
-      onChange(tree) {
-        if (!textarea) return;
-        textarea.value = JSON.stringify(tree);
-        textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      },
-    });
+    canvas = createEditor(element, definitions, textarea);
   });
   return () => {
     disposed = true;

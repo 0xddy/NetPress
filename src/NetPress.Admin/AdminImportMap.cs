@@ -21,33 +21,66 @@ public static class AdminImportMap
     /// <summary>共享依赖的目录。</summary>
     public const string VendorBase = EditorBase + "vendor/";
 
-    /// <summary>说明符 → 地址（带版本串）。顺序固定，输出的 JSON 也固定。</summary>
-    public static IReadOnlyList<KeyValuePair<string, string>> Entries { get; } =
+    /// <summary>编辑器模块的说明符：内容编辑页的挂载点用它做 <c>data-np-module</c>，经 import map 解析。</summary>
+    public const string EditorSpecifier = "@netpress/editor";
+
+    /// <summary>编辑器样式表（内容编辑页的挂载点用它做 <c>data-np-style</c>）。</summary>
+    public static string EditorStyle { get; } = EditorBase + "editor.css?v=" + Version;
+
+    // 静态初始化按文本顺序：共享文件表要排在 Entries 前面
+    private static readonly (string Specifier, string File)[] Shared =
     [
-        Vendor("react", "react"),
-        Vendor("react-dom", "react-dom"),
-        Vendor("react-dom/client", "react-dom-client"),
-        Vendor("react/jsx-runtime", "jsx-runtime"),
-        Vendor("preact", "preact"),
-        Vendor("preact/hooks", "preact-hooks"),
-        Vendor("prosemirror-model", "prosemirror-model"),
-        Vendor("prosemirror-state", "prosemirror-state"),
-        Vendor("prosemirror-view", "prosemirror-view"),
-        Vendor("prosemirror-transform", "prosemirror-transform"),
-        Vendor("prosemirror-history", "prosemirror-history"),
-        Vendor("prosemirror-keymap", "prosemirror-keymap"),
-        Vendor("prosemirror-commands", "prosemirror-commands"),
-        Vendor("prosemirror-inputrules", "prosemirror-inputrules"),
-        Vendor("prosemirror-dropcursor", "prosemirror-dropcursor"),
-        Vendor("prosemirror-gapcursor", "prosemirror-gapcursor"),
-        new("@netpress/editor-sdk", EditorBase + "editor-sdk.js?v=" + Version),
-        new("@netpress/editor", EditorBase + "editor.js?v=" + Version),
+        ("react", "react"),
+        ("react-dom", "react-dom"),
+        ("react-dom/client", "react-dom-client"),
+        ("react/jsx-runtime", "jsx-runtime"),
+        ("preact", "preact"),
+        ("preact/hooks", "preact-hooks"),
+        ("prosemirror-model", "prosemirror-model"),
+        ("prosemirror-state", "prosemirror-state"),
+        ("prosemirror-view", "prosemirror-view"),
+        ("prosemirror-transform", "prosemirror-transform"),
+        ("prosemirror-history", "prosemirror-history"),
+        ("prosemirror-keymap", "prosemirror-keymap"),
+        ("prosemirror-commands", "prosemirror-commands"),
+        ("prosemirror-inputrules", "prosemirror-inputrules"),
+        ("prosemirror-dropcursor", "prosemirror-dropcursor"),
+        ("prosemirror-gapcursor", "prosemirror-gapcursor"),
     ];
+
+    /// <summary>
+    /// 说明符 → 地址（带版本串）。顺序固定，输出的 JSON 也固定。
+    /// 每个共享文件另有一条「不带版本串的绝对地址 → 带版本串的地址」：vendor 文件之间按相对路径互相引用（<c>./prosemirror-state.js</c>），
+    /// 浏览器把带不带 <c>?v=</c> 当两个模块，没有这条别名 ProseMirror 会被装两份（两份 Plugin 的键会撞）。
+    /// </summary>
+    public static IReadOnlyList<KeyValuePair<string, string>> Entries { get; } = Build();
+
+    private static List<KeyValuePair<string, string>> Build()
+    {
+        var entries = new List<KeyValuePair<string, string>>();
+        foreach (var (specifier, file) in Shared)
+        {
+            entries.Add(new(specifier, VendorBase + file + ".js?v=" + Version));
+        }
+
+        entries.Add(new("@netpress/editor-sdk", EditorBase + "editor-sdk.js?v=" + Version));
+        entries.Add(new("@netpress/editor", EditorBase + "editor.js?v=" + Version));
+
+        // 别名：不带版本串的绝对地址也指到带版本串的那一份
+        foreach (var (_, file) in Shared.DistinctBy(static s => s.File))
+        {
+            entries.Add(new(VendorBase + file + ".js", VendorBase + file + ".js?v=" + Version));
+        }
+
+        entries.Add(new(EditorBase + "editor-sdk.js", EditorBase + "editor-sdk.js?v=" + Version));
+        return entries;
+    }
+
+
 
     /// <summary><c>&lt;script type="importmap"&gt;</c> 的内容：<c>{"imports":{…}}</c>，顺序与 <see cref="Entries"/> 一致。</summary>
     public static string Json { get; } = Write();
 
-    private static KeyValuePair<string, string> Vendor(string specifier, string file) => new(specifier, VendorBase + file + ".js?v=" + Version);
 
     /// <summary>写成一行 JSON：放行全部 Unicode，HTML 敏感字符照旧转义（<c>&lt;</c> 出来是 <c>U+003C</c> 的转义写法，嵌在页面里安全）。</summary>
     private static string Write()

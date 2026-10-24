@@ -110,14 +110,7 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
     {
         var inner = request.Context;
         var attrs = JsonValues.ToObject(inner.Attrs) ?? new Dictionary<string, object?>(StringComparer.Ordinal);
-        var visible = new Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var (key, value) in inner.Context)
-        {
-            if (!string.Equals(key, PageContext.AmbientKey, StringComparison.Ordinal))
-            {
-                visible[key] = value;
-            }
-        }
+        var visible = new Dictionary<string, object?>(inner.Context, StringComparer.Ordinal);
 
         var context = new TemplateContext(_runtime.Options.TemplateOptions) { AllowModelMembers = false };
         context.SetValue("block", new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -130,7 +123,7 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
         context.SetValue("attrs", attrs);
         context.SetValue("children", inner.ChildrenHtml);
         context.SetValue("context", visible);
-        if (inner.Context.TryGetValue(PageContext.AmbientKey, out var ambient) && ambient is PageContext page)
+        if (inner.Options.Page is PageContext page)
         {
             context.AmbientValues[PageContext.AmbientKey] = page;   // {% asset %} / {% csrf %} 要它
         }

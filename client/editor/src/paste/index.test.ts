@@ -1,0 +1,106 @@
+import { Slice } from "prosemirror-model";
+import { EditorState } from "prosemirror-state";
+import { EditorView } from "prosemirror-view";
+import { afterEach, describe, expect, it } from "vitest";
+import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
+import { buildSchema } from "../schema/schema";
+import { createCodec, docToTree, treeToDoc } from "../serialize/json";
+import { createPastePlugin } from "./index";
+
+const schema = buildSchema(CORE_BLOCKS);
+const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
+
+const views: EditorView[] = [];
+
+function open(): EditorView {
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const view = new EditorView(element, {
+    state: EditorState.create({
+      doc: treeToDoc(codec, null),
+      plugins: [createPastePlugin(codec)],
+    }),
+  });
+  views.push(view);
+  return view;
+}
+
+/** 伪造一次粘贴：只给 clipboardData.getData。 */
+function paste(view: EditorView, data: Readonly<Record<string, string>>): boolean {
+  const event = {
+    clipboardData: { getData: (type: string) => data[type] ?? "" },
+  } as unknown as ClipboardEvent;
+  return view.someProp("handlePaste", (handler) => handler(view, event, Slice.empty)) === true;
+}
+
+afterEach(() => {
+  while (views.length > 0) views.pop()!.destroy();
+  document.body.innerHTML = "";
+});
+
+describe("粘贴插件", () => {
+  it("有 text/html 就交给 ProseMirror 解析（清洗过的 HTML）", () => {
+    const view = open();
+    expect(paste(view, { "text/html": "<p>x</p>", "text/plain": "# 标题" })).toBe(false);
+    expect(view.someProp("transformPastedHTML", (f) => f("<p class=MsoNormal>x</p>", view))).toBe(
+      "<p>x</p>",
+    );
+  });
+
+  it("纯文本的 Markdown 变成区块", () => {
+    const view = open();
+    expect(paste(view, { "text/plain": "# 标题\n\n- 一项\n- 二项" })).toBe(true);
+    const blocks = docToTree(codec, view.state.doc).blocks;
+    expect(blocks.map((block) => block.type)).toEqual(["core/heading", "core/list"]);
+    expect(blocks[0]!.attrs!.text).toBe("标题");
+    expect(blocks[1]!.children!.map((item) => item.attrs!.text)).toEqual(["一项", "二项"]);
+    expect(view.dom.querySelectorAll("li")).toHaveLength(2);
+  });
+
+  it("多段纯文本按段落切开", () => {
+    const view = open();
+    expect(paste(view, { "text/plain": "第一段\n还是第一段\n\n第二段" })).toBe(true);
+    const blocks = docToTree(codec, view.state.doc).blocks;
+    expect(blocks.map((block) => block.attrs?.text)).toEqual(["第一段 还是第一段", "第二段"]);
+  });
+
+  it("单行纯文本走默认行为", () => {
+    const view = open();
+    expect(paste(view, { "text/plain": "一句普通的话。" })).toBe(false);
+    expect(paste(view, {})).toBe(false);
+    expect(paste(view, { "text/plain": "   " })).toBe(false);
+    expect(view.state.doc.textContent).toBe("");
+  });
+
+  it("走一遍真的 HTML 粘贴：清洗后由 ProseMirror 解析成区块", () => {
+    const view = open();
+    // jsdom 里没有 ClipboardEvent 构造函数，给 pasteHTML 一个空的事件
+    const event = {
+      preventDefault: () => {},
+      clipboardData: { getData: () => "" },
+    } as unknown as ClipboardEvent;
+    view.pasteHTML(
+      `<div class="post"><p class=MsoNormal style='x'><b>粗</b>字</p>` +
+        `<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span>·<span>&nbsp;&nbsp;</span></span>一项</p>` +
+        `</div>`,
+      event,
+    );
+    const blocks = docToTree(codec, view.state.doc).blocks;
+    expect(blocks.map((block) => block.type)).toEqual(["core/paragraph", "core/list"]);
+    expect(blocks[0]!.attrs!.text).toBe("<strong>粗</strong>字");
+    expect(blocks[1]!.children![0]!.attrs!.text).toBe("一项");
+  });
+
+  it("插在选区处，原有内容不丢", () => {
+    const view = open();
+    view.dispatch(
+      view.state.tr.replaceSelection(
+        new Slice(treeToDoc(codec, { v: 1, blocks: [] }).content, 0, 0),
+      ),
+    );
+    paste(view, { "text/plain": "# 标题\n\n正文一\n\n正文二" });
+    const types = docToTree(codec, view.state.doc).blocks.map((block) => block.type);
+    expect(types).toContain("core/heading");
+    expect(types.filter((type) => type === "core/paragraph").length).toBeGreaterThanOrEqual(2);
+  });
+});

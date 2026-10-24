@@ -14,6 +14,9 @@ public sealed record BlockRenderOptions
 
     /// <summary>编辑器预览：不走区块缓存、不排队资源。</summary>
     public bool Preview { get; init; }
+
+    /// <summary>宿主页面的上下文（主题子系统渲染页面时放进来，模板渲染器用它接 <c>{% asset %}</c> / <c>{% csrf %}</c>）；区块渲染器与插件别读它。</summary>
+    public object? Page { get; init; }
 }
 
 /// <summary>

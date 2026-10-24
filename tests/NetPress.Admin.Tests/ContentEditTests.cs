@@ -33,7 +33,11 @@ public sealed partial class ContentEditTests
         Assert.Contains("装备", fresh.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"terms.tag.names\"", fresh.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"featuredMediaId\"", fresh.Body, StringComparison.Ordinal);
-        Assert.Contains("data-np-blocks=\"#np-edit-body\"", fresh.Body, StringComparison.Ordinal);
+        // 区块编辑器以 JS 应用页模块挂进来：挂载点指向隐藏字段，上下文 JSON 带 nonce
+        Assert.Contains("data-np-mount=\"module\" data-np-module=\"@netpress/editor\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-body=\"#np-edit-body\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-ctx nonce=\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("\"apiBase\":\"/api/v1\"", fresh.Body, StringComparison.Ordinal);
         Assert.Contains(">发布<", fresh.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"id\"", fresh.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-autosave=", fresh.Body, StringComparison.Ordinal);

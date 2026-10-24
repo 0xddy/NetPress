@@ -11,6 +11,8 @@
 @inject ContentEditService Edit
 @inject AdminClock Clock
 @inject NavigationManager Navigation
+@inject AdminNonce Nonce
+@inject AdminModuleContextFactory ModuleContext
 @if (_definition is null)
 {
   return;
@@ -112,7 +114,10 @@
                 </div>
               </div>
               <div class="pg-edit__blocks">
-                <div data-np-blocks="#np-edit-body" data-np-media="image/"></div>
+                @* 区块编辑器是一个 JS 应用页模块（@netpress/editor，经 import map 解析）：npui.js 挂载它，它读写下面的隐藏字段 *@
+                <div class="pg-edit__canvas" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-body="#np-edit-body" data-enhance-nav="false">
+                  <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_editorContext)</script>
+                </div>
                 <textarea id="np-edit-body" name="body" hidden>@input.BodyJson</textarea>
                 <p class="np-help pg-edit__nojs">区块编辑器需要脚本。先切到「纯文本」也能写。</p>
               </div>
@@ -281,6 +286,8 @@
 
 @code {
     private ContentTypeDefinition? _definition;
+    private string _editorContext = "{}";
+    private string _nonce = "";
     private Content? _existing;
     private ContentEditModel? _model;
     private string _title = "";
@@ -339,6 +346,10 @@
             Forbid(denied);
             return;
         }
+
+        // 区块编辑器模块的上下文（与 JS 应用页同一份形状）
+        _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
+        _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
 
         _model = model;
     }

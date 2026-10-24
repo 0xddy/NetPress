@@ -14,6 +14,47 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-24 · 阶段 7 第 4 周：编辑器内核接进 P05——替换第 3 周编辑器、键盘与输入法、粘贴转换、画布基础</h2>
+<p>按 <a href="38-block-editor-phase7.html">38</a> §六第 4 周。第 1 周验证出来的内核（schema、往返序列化、历史、输入规则、拖放）这周正式挂进内容编辑页：P05 的正文插槽改成 JS 应用页模块（<code>@netpress/editor</code>，经 import map 解析），第 3 周的过渡编辑器从 npui 拆掉；补了编辑区块时缺的几条键盘行为、输入法合成期间的守卫、空段落占位与选中态、工具条；粘贴转换由执行者做。第 3 周留下的「模板渲染器的页面上下文槽」也补了。</p>
+
+<h3>本周验收对照（38 §六 第 4 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>schema 生成、JSON ↔ 文档、标记 ↔ HTML、历史</td><td>通过（第 1 周已有，本周沿用）</td><td><code>json.test.ts</code> 往返与属性测试 11 个</td></tr>
+  <tr><td>键盘：Enter / Backspace / Tab / 方向键 / 跨块选择</td><td>通过</td><td><code>commands.test.ts</code>：标题末尾回车变段落（不在末尾走缺省）、Esc 在文字与整块之间切换；列表项 Enter / Tab / Shift Tab、Backspace 合并、方向键跨原子（gapcursor）沿用第 1 周</td></tr>
+  <tr><td>输入法</td><td>通过</td><td>合成期间 <code>view.composing</code> 为真时不往隐藏字段写，<code>compositionend</code> 再写一次（自动保存不会存到拼音）；E2E <code>EditorFlowTests</code> 用 CDP 合成「nihao」→「你好」，保存后重新打开「你好」在</td></tr>
+  <tr><td>粘贴（HTML / Markdown / 纯文本 → 区块）</td><td>通过</td><td><code>paste/html.test.ts</code> 11 个（Word 的 <code>MsoNormal</code> / <code>&lt;o:p&gt;</code> / 样式、Google Docs 的粗斜 span、网页的 div / span 包装、nbsp、<code>b</code> / <code>i</code> 转换、Word 列表段落变真列表）、<code>markdown.test.ts</code> 16 个（标题、嵌套列表、引用合并、代码围栏、分隔线、图片、段落、行内标记与转义、链接协议白名单、<code>looksLikeMarkdown</code>、产出的区块经 <code>treeToDoc</code> / <code>docToTree</code> 往返）、<code>index.test.ts</code> 6 个（插件：text/html 交给清理后的缺省解析、text/plain 的 Markdown 与多段纯文本变区块、单行纯文本走缺省；<code>view.pasteHTML</code> 真跑）；E2E <code>粘贴Markdown变成区块</code> 在真编辑器里派 <code>text/plain</code> 粘贴事件，画布出现标题、两项列表、引用</td></tr>
+  <tr><td>画布基础（区块包装、选中 / 悬停、工具栏锚点）</td><td>通过</td><td><code>decorations.ts</code>：光标所在的顶层块带 <code>npe-selected</code>（第 5 周工具栏锚在它上面）、唯一或光标所在的空段落带占位「输入文字，或按 / 插入区块」；悬停态与把手是 CSS；工具条 <code>npe-bar</code>（撤销 / 重做 / 字数与块数）</td></tr>
+  <tr><td>接进 P05 替换第 3 周编辑器</td><td>通过</td><td><code>ContentEditTests</code>：挂载点 <code>data-np-mount="module" data-np-module="@netpress/editor"</code>、<code>data-np-body="#np-edit-body"</code>、带 nonce 的上下文 JSON；E2E 发文流程改在新编辑器里打字（<code>PublishFlowTests</code>），新加 <code>EditorFlowTests</code>：输入规则建标题 → 回车 → 段落 → 输入法 → 工具条计数「2 个区块」→ 保存草稿 → 重新打开标题与段落都在、隐藏字段里是区块树</td></tr>
+  <tr><td>P05 的现有测试全绿</td><td>通过</td><td>后台 <code>ContentEditTests</code> 8 个全绿（断言改成新挂载点）</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>P05 宿主（主管）</td><td><code>ContentEdit.razor</code> 的正文插槽：<code>&lt;div data-np-mount="module" data-np-module="@netpress/editor" data-np-style="…/editor.css" data-np-body="#np-edit-body"&gt;</code> + 上下文 JSON，由 npui 的模块运行时挂载（与 JS 应用页同一条路）；隐藏字段 <code>textarea#np-edit-body[name=body]</code> 与「纯文本」模式的契约不变。新 <code>AdminModuleContextFactory</code>（防伪令牌、用户与能力、语言、页面）给 <code>ModulePage</code> 与编辑页共用；<code>AdminImportMap.EditorSpecifier</code> / <code>EditorStyle</code></td></tr>
+  <tr><td>内核（主管）</td><td><code>canvas/commands.ts</code>（<code>splitHeadingToParagraph</code>、<code>toggleTopLevelBlockSelection</code>）、<code>canvas/decorations.ts</code>（占位与选中态装饰）、<code>ui/bar.ts</code>（工具条）、<code>create.ts</code> 的键位（Enter 先列表项再标题、Esc）与输入法守卫、<code>main.ts</code> 的 <code>createEditor</code>（工具条 + 画布）；<code>editor.css</code> 的工具条 / 占位 / 选中 / 悬停</td></tr>
+  <tr><td>粘贴（执行者）</td><td><code>paste/html.ts</code>（<code>cleanPastedHtml</code>：去注释 / script / style / meta / Word 命名空间标签，<code>b</code> / <code>i</code> / <code>strike</code> → <code>strong</code> / <code>em</code> / <code>s</code>，带样式的 span → 标记，<code>MsoListParagraph</code> 变真列表（序号进 <code>start</code>），属性只留 <code>a[href|title]</code> / <code>img[src|alt]</code> / <code>ol[start]</code> 且过滤协议，span / font / div 剥壳，li 里的 p 压平，尾部 br 与空段落清掉，nbsp 折叠）；<code>paste/markdown.ts</code>（<code>looksLikeMarkdown</code>、<code>markdownToBlocks</code>、<code>textToParagraphs</code>；行内转换先转义、再用占位符保护代码与链接地址）；<code>paste/index.ts</code>（<code>createPastePlugin(codec)</code>：<code>transformPastedHTML</code> + <code>handlePaste</code>）；画布把它装进插件列表</td></tr>
+  <tr><td>拆掉第 3 周编辑器（主管）</td><td>npui 删掉 <code>editor/blocks.ts</code>、<code>sanitize.ts</code>、<code>icons.ts</code> 与测试，只留 <code>model.ts</code> 的 <code>toText</code> 给「纯文本」模式预填；<code>index.ts</code> 不再挂 <code>[data-np-blocks]</code></td></tr>
+  <tr><td>第 3 周的尾巴（主管）</td><td><code>BlockRenderOptions.Page</code>：宿主页面上下文的正式槽位，主题侧改用它，模板里的 <code>context</code> 不再混进 <code>np.page</code></td></tr>
+  <tr><td>测试</td><td>门禁：Release 构建零警告；Release 测试 967（947 过、20 个门控跳过） 个、Debug 测试 967（947 过、20 个门控跳过） 个全绿；<code>dotnet format</code> 无差异。E2E（<code>NETPRESS_E2E=1</code>）17 个全绿：原有 15 个（发文流程改在新编辑器里打字）+ <code>EditorFlowTests</code> 2 个（往返含 CDP 输入法合成、Markdown 粘贴事件）。客户端：<code>eslint</code> / stylelint 零告警，editor <code>tsc</code> 零错、vitest 53 个（<code>json</code> 11、<code>main</code> 2、<code>commands</code> 7、<code>paste</code> 33 中的 html 11 / markdown 16 / index 6），npui <code>tsc</code> 零错、vitest 33 个、CSS 等价校验与令牌纪律通过。后台 <code>ContentEditTests</code> 8 个改断言新挂载点。发现：npui 目录从阶段 6 起就没过 Prettier（33 个文件，与本周无关），留给收尾统一格式化。</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>编辑器就是一个 JS 应用页模块</td><td>P05 不单独写挂载代码：挂载点与上下文 JSON 的形状和插件的 JS 应用页完全一样，<code>data-np-module</code> 写的是 import map 的说明符 <code>@netpress/editor</code>（动态 <code>import()</code> 能解析裸说明符），编辑器本身不知道自己在哪个页面；<code>data-np-body</code> 告诉它往哪个隐藏字段写</td></tr>
+  <tr><td>「纯文本」模式留着</td><td>无 JS 兜底与服务端 <code>text</code> 字段不变；界面上的分段开关要不要改成插入器里的入口，等 E1–E9 审完一起定</td></tr>
+  <tr><td>输入法与自动保存</td><td>第 1 周发现 ProseMirror 合成期间把拼音镜像进文档；守卫放在画布层：合成期间不发 <code>onChange</code>，结束后补发一次，自动保存与离开确认看到的永远是落定的文字</td></tr>
+  <tr><td>标题回车</td><td>缺省 <code>splitBlock</code> 会再来一个标题；在标题末尾回车新块改成段落（与 WordPress 一致），光标不在末尾仍按缺省拆分</td></tr>
+  <tr><td>import map 里带版本串的地址要配别名</td><td>真宿主上编辑器一挂就炸：「Adding different instances of a keyed plugin」。import map 把 <code>prosemirror-state</code> 指到 <code>…/vendor/prosemirror-state.js?v=…</code>，而 vendor 文件之间按相对路径互相引用（<code>./prosemirror-state.js</code>，不带 <code>?v=</code>），浏览器把两个地址当两个模块，ProseMirror 被装了两份。验证页是打包成一个文件的，所以第 1 周没遇到。改法：import map 的键也可以是绝对地址——每个共享文件加一条「不带版本串 → 带版本串」的别名，所有路都汇到同一份</td></tr>
+  <tr><td>粘贴转换的边界</td><td>schema 里没有任务列表 / 定义列表，Markdown 的这些写法落成段落；Word 的多级列表压成一级；引用里的空 <code>&gt;</code> 行并成一段。表格的 Markdown 语法等表格区块的编辑视图（第 7 周）再接</td></tr>
+  <tr><td>这周没做的</td><td>区块工具栏、插入器、列表视图、拖放与多选（第 5 周，等 E1–E4 审）；检查器（第 6 周）；「纯文本」分段开关的去留；表格 / 任务列表的粘贴；Word 多级列表</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>第 5 周按 38：区块工具栏（移动、复制、删除、变换、对齐、更多）、行内格式工具栏与链接、插入器（面板 + 斜杠菜单 + 搜索 + 最近使用）、列表视图、画布内拖放、多选、复制 / 剪切 / 粘贴区块、快捷键面板——这些是 E1–E4 画的，等用户审过再开工。</p>
+
 <h2>2026-10-24 · 阶段 7 第 3 周：渲染管线——七步与三个钩子、supports 包装、区块级缓存、Liquid 区块模板与主题覆盖、单块预览 / 调色板 / 嵌入端点、新五个区块的渲染器</h2>
 <p>按 <a href="38-block-editor-phase7.html">38</a> §六第 3 周。管线、钩子、包装、缓存由主管做；主题侧（Liquid 区块模板、异步正文、调色板、预设 class）与区块侧（新渲染器、嵌入、端点、Events 示例区块、基准）两位执行者并行。第 2 周留下的三件事（分发器的生命周期、代码区块的纯文本标记、嵌入的 HTML 清洗）本周一并解决。</p>
 

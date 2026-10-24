@@ -68,6 +68,24 @@ describe("区块树 ↔ 文档", () => {
     expect(JSON.stringify(docToTree(codec, treeToDoc(codec, back)))).toBe(JSON.stringify(sample));
   });
 
+  it("接口形状的定义（parent 是空数组、attribute 是 null）也能生成 schema 并填出段落", () => {
+    const apiShaped = CORE_BLOCKS.map((d) => ({
+      ...d,
+      parent: d.parent ?? [],
+      content: {
+        kind: d.content.kind,
+        attribute: d.content.attribute ?? null,
+        allowed: d.content.allowed ?? [],
+      },
+    }));
+    const apiSchema = buildSchema(apiShaped);
+    const apiCodec = createCodec(apiSchema, indexDefinitions(apiShaped));
+    const doc = treeToDoc(apiCodec, null);
+    expect(doc.child(0).type.name).toBe("core_paragraph");
+    expect(apiSchema.nodes.core_column!.spec.group).toBeUndefined();
+    expect(apiSchema.nodes.core_paragraph!.spec.group).toBe("block");
+  });
+
   it("节点名：斜杠与连字符变下划线，命名空间里的点变双下划线", () => {
     expect(nodeName("core/list-item")).toBe("core_list_item");
     expect(nodeName("netpress.samples.events/event-card")).toBe(

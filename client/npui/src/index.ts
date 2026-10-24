@@ -20,7 +20,6 @@ import * as modulePage from "./behaviors/module";
 import * as reveal from "./behaviors/reveal";
 import * as sidebar from "./behaviors/sidebar";
 import * as toast from "./behaviors/toast";
-import * as blocks from "./editor/blocks";
 
 import type { MediaChoice, PickOptions } from "./behaviors/media-picker";
 import type { ToastOptions } from "./behaviors/toast";
@@ -58,7 +57,6 @@ function init(): void {
   copy.init();
   mediaPicker.init();
   mediaField.init();
-  blocks.init();
   modulePage.init();
   connection.start();
 }

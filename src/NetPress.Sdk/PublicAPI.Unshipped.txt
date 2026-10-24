@@ -1230,3 +1230,6 @@ static readonly NetPress.Blocks.BlockHooks.Unknown -> NetPress.Hooks.FilterHook<
 ~override NetPress.Blocks.BlockUnknownArgs.ToString() -> string
 
 NetPress.Blocks.IBlockTemplateRenderer.HasThemeTemplate(string! blockName) -> bool
+
+NetPress.Blocks.BlockRenderOptions.Page.get -> object?
+NetPress.Blocks.BlockRenderOptions.Page.init -> void

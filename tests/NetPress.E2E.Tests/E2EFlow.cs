@@ -56,14 +56,11 @@ public abstract class E2EFlow(HostFixture host)
         await page.GotoAsync("/admin/content/post/new");
         await page.FillAsync("#np-edit-title", title);
 
-        // 区块编辑器由 npui.js 画出来：工具条出现了才算挂上
-        var insert = page.Locator("[data-np-blocks] [data-np-insert=paragraph]");
-        await Assertions.Expect(insert).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await insert.ClickAsync();
-        var paragraph = page.Locator("[data-np-blocks] [data-np-text][contenteditable=true]").First;
-        await Assertions.Expect(paragraph).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await paragraph.ClickAsync();
-        await paragraph.PressSequentiallyAsync(body);
+        // 区块编辑器（@netpress/editor）由 npui.js 以 JS 应用页模块挂上：画布出现了才算挂好；新文档是一个带占位的空段落
+        var canvas = page.Locator(".npe-doc[contenteditable=true]");
+        await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await canvas.ClickAsync();
+        await page.Keyboard.TypeAsync(body);
 
         await page.ClickAsync("button[name=action][value=publish]");
 

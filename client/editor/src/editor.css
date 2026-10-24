@@ -98,3 +98,51 @@
   font-family: var(--npa-font-mono);
   font-size: var(--npa-fs-sm);
 }
+
+/* 第 4 周：工具条、占位、选中态 */
+.npe-editor {
+  display: flex;
+  flex-direction: column;
+}
+
+.npe-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-1);
+  padding: var(--npa-sp-2) var(--npa-sp-2);
+  border: 1px solid var(--npa-border-input);
+  border-bottom: 0;
+  border-radius: var(--npa-r-md) var(--npa-r-md) 0 0;
+  background: var(--npa-surface-subtle);
+}
+
+.npe-bar__stats {
+  margin-left: auto;
+}
+
+.npe-editor .npe-canvas {
+  border-radius: 0 0 var(--npa-r-md) var(--npa-r-md);
+}
+
+.npe-doc > .npe-empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: var(--npa-text-3);
+  pointer-events: none;
+}
+
+.npe-doc > .npe-selected {
+  border-color: var(--npa-border-strong);
+  box-shadow: var(--npa-shadow-2);
+}
+
+.npe-doc > * {
+  border: 1px solid transparent;
+  border-radius: var(--npa-r-md);
+  padding: var(--npa-sp-1) var(--npa-sp-2);
+}
+
+.npe-doc > *:hover {
+  border-color: var(--npa-border);
+  background: var(--npa-surface-subtle);
+}

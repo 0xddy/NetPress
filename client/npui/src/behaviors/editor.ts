@@ -5,7 +5,7 @@
 // - 永久链接「编辑」：[data-np-slug-edit] 显示 [data-np-slug-field] 并聚焦。
 // - [data-np-dialog-close]：关掉最近的 <dialog>（服务端渲染的冲突对话框「取消」）。
 
-import { toText } from "../editor/blocks";
+import { toText } from "../editor/model";
 import { closestFrom } from "./util";
 
 const FORM = "form[data-np-editor]";

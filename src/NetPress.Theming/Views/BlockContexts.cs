@@ -28,11 +28,7 @@ internal static class BlockContexts
             context["contentRef"] = reference;
         }
 
-        if (page is not null)
-        {
-            context[PageContext.AmbientKey] = page;
-        }
-
-        return new BlockRenderOptions { Context = context, Preview = preview };
+        // 页面上下文走选项的正式槽位，不混进模板能看到的 context
+        return new BlockRenderOptions { Context = context, Preview = preview, Page = page };
     }
 }

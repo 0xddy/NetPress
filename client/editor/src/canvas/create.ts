@@ -30,6 +30,9 @@ import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { newId } from "../serialize/ids";
 import { createCodec, docToTree, treeToDoc, type Codec } from "../serialize/json";
+import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
+import { decorationsPlugin } from "./decorations";
+import { createPastePlugin } from "../paste";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
@@ -134,8 +137,10 @@ function buildKeymap(schema: Schema) {
     "Shift-Mod-0": setBlockType(paragraph),
     Backspace: chainCommands(joinBackward, selectNodeBackward),
   };
+  bindings.Escape = toggleTopLevelBlockSelection();
+  bindings.Enter = splitHeadingToParagraph(schema);
   if (listItem) {
-    bindings.Enter = splitListItem(listItem);
+    bindings.Enter = chainCommands(splitListItem(listItem), splitHeadingToParagraph(schema));
     bindings.Tab = sinkListItem(listItem);
     bindings["Shift-Tab"] = liftListItem(listItem);
   }
@@ -192,6 +197,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     gapCursor(),
     handlesPlugin(),
     idsPlugin(),
+    decorationsPlugin(),
+    createPastePlugin(codec),
   ];
   const state = EditorState.create({ doc: treeToDoc(codec, options.tree), plugins: plugins() });
   element.classList.add("npe-canvas");
@@ -207,8 +214,22 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       const next = view.state.apply(transaction);
       view.updateState(next);
       options.onTransaction?.(transaction);
-      if (transaction.docChanged) options.onChange?.(docToTree(codec, next.doc));
+      if (transaction.docChanged) emitChange();
     },
+  });
+  // 输入法合成期间 ProseMirror 把候选文字镜像进文档：这时不往外发，合成结束再发一次
+  let changePending = false;
+  const emitChange = () => {
+    if (!options.onChange) return;
+    if (view.composing) {
+      changePending = true;
+      return;
+    }
+    changePending = false;
+    options.onChange(docToTree(codec, view.state.doc));
+  };
+  view.dom.addEventListener("compositionend", () => {
+    if (changePending) queueMicrotask(emitChange);
   });
   return {
     view,

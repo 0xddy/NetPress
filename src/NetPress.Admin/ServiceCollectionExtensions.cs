@@ -66,6 +66,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(new AdminPageCatalog(context.PluginAssemblies));
             shell.AddSingleton<NpText>();
             shell.AddScoped(static sp => new AdminNonce(sp.GetService<IHttpContextAccessor>()));
+            shell.AddScoped<AdminModuleContextFactory>();
             shell.AddScoped<AdminContext>();
             shell.AddScoped<AdminClock>();
             shell.AddScoped<AdminMenuService>();
