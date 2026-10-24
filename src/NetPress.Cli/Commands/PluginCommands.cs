@@ -161,7 +161,7 @@ internal static class PluginCommands
             return CliApp.Failed;
         }
 
-        await runtime.Descriptors.SaveAsync(next, cancellationToken);
+        await runtime.Descriptors.SaveAsync(next, CancellationToken.None);
         await runtime.Output.WriteLineAsync($"{done}；{DescriptorTools.Summarize(next)}。运行中的宿主会在轮询间隔内重建 Shell。");
         return CliApp.Ok;
     }
@@ -232,7 +232,7 @@ internal static class ThemeCommands
                 return CliApp.Failed;
             }
 
-            await runtime.Descriptors.SaveAsync(next, cancellationToken);
+            await runtime.Descriptors.SaveAsync(next, CancellationToken.None);
             await runtime.Output.WriteLineAsync($"已切换到主题 {themeId}；{DescriptorTools.Summarize(next)}。");
             return CliApp.Ok;
         });

@@ -72,6 +72,21 @@ public sealed class PostgreSqlTests : IAsyncLifetime
         Assert.True(features.SupportsConcurrentWriters);
     }
 
+    [Theory]
+    [InlineData("success", 3)]
+    [InlineData("failure", 3)]
+    [InlineData("failure", 1)]
+    [InlineData("cancel", 3)]
+    public async Task 旧租约结束不能覆盖已被其他执行者领取的任务(string outcome, int maxAttempts)
+    {
+        if (_container is null)
+        {
+            Assert.Skip("Docker 不可用，跳过 PostgreSQL 集成测试。");
+        }
+
+        await JobLeaseAssertions.旧租约结束不能覆盖已被其他执行者领取的任务(new PostgreSqlDatabaseProvider(), _container.GetConnectionString(), outcome, maxAttempts);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_container is not null)

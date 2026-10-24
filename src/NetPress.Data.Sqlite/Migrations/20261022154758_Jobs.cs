@@ -26,6 +26,7 @@ namespace NetPress.Data.Sqlite.Migrations
                     max_attempts = table.Column<int>(type: "INTEGER", nullable: false),
                     status = table.Column<string>(type: "TEXT", maxLength: 20, nullable: false),
                     lease_until = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    lease_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     last_error = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: true),
                     created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                     completed_at = table.Column<DateTime>(type: "TEXT", nullable: true)

@@ -469,6 +469,14 @@ public sealed class QueryCacheTests
                 Assert.Equal(2, (await contents.QueryAsync(events.Paged(1, 1), Ct)).Total);
             }
 
+            // 同一个用户失去会员角色后不能命中原来的查询结果。
+            accessor.HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(NetPressClaims.UserId, "7")], "test")) };
+            await using (var scope = site.CreateScope())
+            {
+                var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+                Assert.Equal(["公开活动"], (await contents.QueryAsync(events, Ct)).Items.Select(static c => c.Title));
+            }
+
             // 系统身份（没有 HTTP 上下文）不是会员
             accessor.HttpContext = null;
             await using (var scope = site.CreateScope())

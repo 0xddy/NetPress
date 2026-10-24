@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
         {
             shell.AddSingleton(host.GetRequiredService<JobsOptions>());
+            shell.AddSingleton<JobJson>();
             shell.AddSingleton<IJobRunner, JobRunner>();
             shell.AddScoped<IJobQueue, JobQueue>();
         }));

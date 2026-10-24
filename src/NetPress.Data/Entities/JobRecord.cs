@@ -33,6 +33,9 @@ public sealed class JobRecord
     /// <summary>租约到期（UTC）。</summary>
     public DateTime? LeaseUntil { get; set; }
 
+    /// <summary>当前执行者的租约标识；每次领取重新生成，只有持有它的执行者能写回状态。</summary>
+    public Guid? LeaseId { get; set; }
+
     /// <summary>最近失败原因。</summary>
     public string? LastError { get; set; }
 

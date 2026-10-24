@@ -271,7 +271,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
 
             if (descriptors is not null)
             {
-                await descriptors.SaveAsync(next, cancellationToken);
+                await descriptors.SaveAsync(next, CancellationToken.None);
             }
 
             return new PluginUpdateResult(true, null, from, to);

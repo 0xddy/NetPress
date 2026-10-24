@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data;
 using NetPress.Data.Entities;
@@ -12,19 +13,23 @@ public sealed class JobQueue : IJobQueue
     private readonly NetPressDbContext _db;
     private readonly IJobRegistry _registry;
     private readonly TimeProvider _time;
+    private readonly JobJson _json;
 
     /// <summary>创建队列。</summary>
     /// <param name="db">核心数据库上下文。</param>
     /// <param name="registry">任务注册表。</param>
     /// <param name="timeProvider">时钟。</param>
-    public JobQueue(NetPressDbContext db, IJobRegistry registry, TimeProvider timeProvider)
+    /// <param name="json">本 Shell 的负载序列化选项。</param>
+    public JobQueue(NetPressDbContext db, IJobRegistry registry, TimeProvider timeProvider, JobJson json)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(json);
         _db = db;
         _registry = registry;
         _time = timeProvider;
+        _json = json;
     }
 
     /// <inheritdoc />
@@ -42,7 +47,7 @@ public sealed class JobQueue : IJobQueue
             throw new ArgumentException($"任务 {type} 的负载是 {definition.PayloadType.Name}，给的是 {payload.GetType().Name}", nameof(payload));
         }
 
-        return InsertAsync(definition, JsonSerializer.Serialize(payload, definition.PayloadType, JobJson.Options), options, cancellationToken);
+        return InsertAsync(definition, JsonSerializer.Serialize(payload, definition.PayloadType, _json.Options), options, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -68,7 +73,7 @@ public sealed class JobQueue : IJobQueue
 
         try
         {
-            _ = JsonSerializer.Deserialize(payload, definition.PayloadType, JobJson.Options) ?? throw new ArgumentException($"任务 {type} 的负载不能为空", nameof(payload));
+            _ = JsonSerializer.Deserialize(payload, definition.PayloadType, _json.Options) ?? throw new ArgumentException($"任务 {type} 的负载不能为空", nameof(payload));
         }
         catch (JsonException ex)
         {
@@ -132,6 +137,7 @@ public sealed class JobQueue : IJobQueue
             row.Attempts = 0;
             row.RunAt = _time.GetUtcNow().UtcDateTime;
             row.LeaseUntil = null;
+            row.LeaseId = null;
             row.CompletedAt = null;
             await _db.SaveChangesAsync(cancellationToken);
         }
@@ -213,9 +219,13 @@ public sealed class JobQueue : IJobQueue
     }
 }
 
-/// <summary>任务负载的 JSON 选项：负载是插件自定义类型，走反射序列化，驼峰、宽松。</summary>
-public static class JobJson
+/// <summary>每个 Shell 的任务负载 JSON 选项；插件类型的元数据随 Shell 一起回收。</summary>
+public sealed class JobJson
 {
     /// <summary>选项。</summary>
-    public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web);
+    public JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
+    {
+        // 独立 resolver 使 STJ 不把等价选项的元数据缓存与其他 Shell 合并。
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+    };
 }

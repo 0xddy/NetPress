@@ -79,6 +79,8 @@ public static class ServiceCollectionExtensions
                     cookie.LoginPath = "/account/login";
                     cookie.LogoutPath = "/account/logout";
                     cookie.AccessDeniedPath = "/account/denied";
+                    cookie.Events.OnSigningIn = CookieSession.SigningInAsync;
+                    cookie.Events.OnValidatePrincipal = CookieSession.ValidatePrincipalAsync;
                     cookie.Events.OnRedirectToLogin = static context =>
                     {
                         if (IsApi(context.Request))

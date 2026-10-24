@@ -543,11 +543,17 @@ public sealed class ContentStore : IContentStore
         return new ContentPage([.. records.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], page, size, total);
     }
 
-    /// <summary>缓存键：查询规格的每个成员加当前用户（系统 / 用户 ID / 匿名）拼成文本再哈希。</summary>
+    /// <summary>缓存键：查询规格加完整身份（认证方式、角色、令牌范围和插件声明）。声明变化后的请求不复用旧权限下的结果。</summary>
     private static string QueryCacheKey(ContentQuery query, ClaimsPrincipal user)
     {
         var text = new StringBuilder(256);
-        text.Append(user.IsSystem() ? "system" : user.GetUserId()?.ToString(CultureInfo.InvariantCulture) ?? "anon").Append('|');
+        using var identity = new MemoryStream();
+        using (var writer = new BinaryWriter(identity, Encoding.UTF8, leaveOpen: true))
+        {
+            user.WriteTo(writer);
+        }
+
+        text.Append(Convert.ToHexStringLower(SHA256.HashData(identity.GetBuffer().AsSpan(0, (int)identity.Length)))).Append('|');
         text.AppendJoin(',', query.Types).Append('|');
         text.AppendJoin(',', query.Statuses).Append('|');
         text.Append(query.Slug).Append('|');

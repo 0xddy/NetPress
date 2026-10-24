@@ -33,6 +33,14 @@ public sealed class SqliteTests : IAsyncDisposable
         Assert.False(features.SupportsConcurrentWriters);
     }
 
+    [Theory]
+    [InlineData("success", 3)]
+    [InlineData("failure", 3)]
+    [InlineData("failure", 1)]
+    [InlineData("cancel", 3)]
+    public Task 旧租约结束不能覆盖已被其他执行者领取的任务(string outcome, int maxAttempts) =>
+        JobLeaseAssertions.旧租约结束不能覆盖已被其他执行者领取的任务(new SqliteDatabaseProvider(), $"Data Source={_path}", outcome, maxAttempts);
+
     public ValueTask DisposeAsync()
     {
         SqliteConnection.ClearAllPools();

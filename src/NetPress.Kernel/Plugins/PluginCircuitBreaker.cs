@@ -139,7 +139,7 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
             shells.Current.Hooks.Faults.Reset(pluginId);
             if (descriptors is not null)
             {
-                await descriptors.SaveAsync(next, cancellationToken);
+                await descriptors.SaveAsync(next, CancellationToken.None);
             }
 
             PluginLog.PluginResumed(logger, pluginId);
@@ -292,7 +292,7 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
 
             if (descriptors is not null)
             {
-                await descriptors.SaveAsync(next, cancellationToken);
+                await descriptors.SaveAsync(next, CancellationToken.None);
             }
 
             Interlocked.Increment(ref _trips);

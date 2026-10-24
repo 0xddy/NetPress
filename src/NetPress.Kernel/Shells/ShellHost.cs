@@ -151,7 +151,7 @@ public sealed class ShellHost : IAsyncDisposable
     /// 启动：用给定描述构建；失败则记录原因并用安全模式描述再试；仍失败就抛出，进程不能启动。
     /// </summary>
     /// <param name="descriptor">站点描述。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
+    /// <param name="cancellationToken">取消构建；新 Shell 生效后仍完成激活、生命周期记录和旧 Shell 回收。</param>
     /// <returns>最终生效的重建结果。</returns>
     /// <exception cref="ShellNotReadyException">安全模式也构建失败。</exception>
     public async Task<ShellReloadResult> BootAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default)
@@ -171,7 +171,7 @@ public sealed class ShellHost : IAsyncDisposable
 
     /// <summary>用新描述重建并切换。构建失败时旧 Shell 继续服务，错误带着插件 ID 返回。</summary>
     /// <param name="next">新描述。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
+    /// <param name="cancellationToken">取消构建；新 Shell 生效后仍完成激活、生命周期记录和旧 Shell 回收。</param>
     /// <returns>结果。</returns>
     public Task<ShellReloadResult> ReloadAsync(ShellDescriptor next, CancellationToken cancellationToken = default)
     {
@@ -315,6 +315,12 @@ public sealed class ShellHost : IAsyncDisposable
                 return ShellReloadResult.Failed(ex, Stopwatch.GetElapsedTime(started));
             }
 
+            if (cancellationToken.IsCancellationRequested)
+            {
+                await candidate.DisposeAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             candidate.IsSafeMode = safeMode is not null;
             var build = Stopwatch.GetElapsedTime(started);
             var old = Interlocked.Exchange(ref _current, candidate);
@@ -322,19 +328,25 @@ public sealed class ShellHost : IAsyncDisposable
             SafeMode = safeMode;
             DropPreviews();
 
-            var options = _options.Value;
-            await candidate.ActivateAsync(options.StartTimeout, _time, cancellationToken);
-            await RunLifecycleAsync(old, candidate, cancellationToken);
-
             Task<ShellRetireReport>? retirement = null;
-            if (old is not null)
+            try
             {
-                lock (_retired)
+                // 原子交换是提交点：请求取消不能中断已经生效的激活、生命周期记录和旧 Shell 回收。
+                var options = _options.Value;
+                await candidate.ActivateAsync(options.StartTimeout, _time, CancellationToken.None);
+                await RunLifecycleAsync(old, candidate, CancellationToken.None);
+            }
+            finally
+            {
+                if (old is not null)
                 {
-                    _retired.Add(new WeakReference(old));
-                }
+                    lock (_retired)
+                    {
+                        _retired.Add(new WeakReference(old));
+                    }
 
-                retirement = RetireAsync(old);
+                    retirement = RetireAsync(old);
+                }
             }
 
             ShellLog.Switched(_logger, candidate.Descriptor.Version, candidate.Plugins.Count, build.TotalMilliseconds, candidate.IsSafeMode);

@@ -20,12 +20,13 @@ namespace NetPress.Jobs;
 public sealed class JobRunner : IJobRunner
 {
     private static readonly MethodInfo InvokeHandlerMethod = typeof(JobRunner).GetMethod(nameof(InvokeHandlerAsync), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly ConcurrentDictionary<Type, MethodInfo> InvokeCache = new();
+    private readonly ConcurrentDictionary<Type, MethodInfo> _invokeCache = new();
 
     private readonly IServiceScopeFactory _scopes;
     private readonly IJobRegistry _registry;
     private readonly JobsOptions _options;
     private readonly TimeProvider _time;
+    private readonly JobJson _json;
     private readonly ILogger<JobRunner> _logger;
     private readonly IPluginFaultReporter? _faults;
     private readonly IReadOnlyList<PluginContext>? _plugins;
@@ -35,20 +36,23 @@ public sealed class JobRunner : IJobRunner
     /// <param name="registry">任务注册表。</param>
     /// <param name="options">选项。</param>
     /// <param name="timeProvider">时钟。</param>
+    /// <param name="json">本 Shell 的负载序列化选项。</param>
     /// <param name="logger">日志。</param>
     /// <param name="faults">插件故障上报（宿主单例，转发进 Shell 容器）；为 <see langword="null"/> 时任务失败不计入熔断。</param>
     /// <param name="plugins">本 Shell 的插件，用来认出内置模块（内置模块不熔断）。</param>
-    public JobRunner(IServiceScopeFactory scopes, IJobRegistry registry, JobsOptions options, TimeProvider timeProvider, ILogger<JobRunner> logger, IPluginFaultReporter? faults = null, IReadOnlyList<PluginContext>? plugins = null)
+    public JobRunner(IServiceScopeFactory scopes, IJobRegistry registry, JobsOptions options, TimeProvider timeProvider, JobJson json, ILogger<JobRunner> logger, IPluginFaultReporter? faults = null, IReadOnlyList<PluginContext>? plugins = null)
     {
         ArgumentNullException.ThrowIfNull(scopes);
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(logger);
         _scopes = scopes;
         _registry = registry;
         _options = options;
         _time = timeProvider;
+        _json = json;
         _logger = logger;
         _faults = faults;
         _plugins = plugins;
@@ -112,7 +116,8 @@ public sealed class JobRunner : IJobRunner
             var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
             var now = _time.GetUtcNow().UtcDateTime;
             var reclaimed = await db.Jobs.Where(j => j.Status == JobStatus.Running && j.LeaseUntil != null && j.LeaseUntil < now)
-                .ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending).SetProperty(static j => j.LeaseUntil, (DateTime?)null), cancellationToken);
+                .ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending)
+                    .SetProperty(static j => j.LeaseUntil, (DateTime?)null).SetProperty(static j => j.LeaseId, (Guid?)null), cancellationToken);
             if (reclaimed > 0)
             {
                 JobLog.LeasesReclaimed(_logger, reclaimed);
@@ -145,9 +150,11 @@ public sealed class JobRunner : IJobRunner
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var now = _time.GetUtcNow().UtcDateTime;
         var leaseUntil = now + _options.LeaseDuration;
-        var leased = await db.Jobs.Where(j => j.Id == id && (j.Status == JobStatus.Pending || j.Status == JobStatus.Failed))
+        var leaseId = Guid.NewGuid();
+        var leased = await db.Jobs.Where(j => j.Id == id && j.RunAt <= now && (j.Status == JobStatus.Pending || j.Status == JobStatus.Failed))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(static j => j.Status, JobStatus.Running)
+                .SetProperty(static j => j.LeaseId, leaseId)
                 .SetProperty(static j => j.LeaseUntil, leaseUntil)
                 .SetProperty(static j => j.Attempts, static j => j.Attempts + 1), cancellationToken);
         if (leased == 0)
@@ -155,19 +162,27 @@ public sealed class JobRunner : IJobRunner
             return false;
         }
 
-        var row = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == id, cancellationToken);
+        // 租约可能在数据库往返期间被回收。读取和所有写回都绑定本次领取的标识。
+        var owned = db.Jobs.Where(j => j.Id == id && j.Status == JobStatus.Running && j.LeaseId == leaseId);
+        var row = await owned.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        if (row is null)
+        {
+            return false;
+        }
+
         var job = JobQueue.Map(row);
         var definition = _registry.Find(job.Type);
         if (definition is null)
         {
-            await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending).SetProperty(static j => j.LeaseUntil, (DateTime?)null), cancellationToken);
+            await owned.ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending)
+                .SetProperty(static j => j.LeaseUntil, (DateTime?)null).SetProperty(static j => j.LeaseId, (Guid?)null), cancellationToken);
             return false;
         }
 
         JobLog.Started(_logger, job.Id, job.Type, job.Attempts);
         var started = _time.GetTimestamp();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_options.LeaseDuration);
+        using var leaseTimeout = new CancellationTokenSource(_options.LeaseDuration, _time);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, leaseTimeout.Token);
         try
         {
             var context = new JobContext { Job = job, Services = scope.ServiceProvider, Attempt = job.Attempts, CancellationToken = timeout.Token };
@@ -178,24 +193,29 @@ public sealed class JobRunner : IJobRunner
             }
             else
             {
-                var payload = JsonSerializer.Deserialize(job.Payload, definition.PayloadType, JobJson.Options) ?? throw new InvalidOperationException("负载为空");
-                var invoke = InvokeCache.GetOrAdd(definition.PayloadType, static t => InvokeHandlerMethod.MakeGenericMethod(t));
+                var payload = JsonSerializer.Deserialize(job.Payload, definition.PayloadType, _json.Options) ?? throw new InvalidOperationException("负载为空");
+                var invoke = _invokeCache.GetOrAdd(definition.PayloadType, static t => InvokeHandlerMethod.MakeGenericMethod(t));
                 await (Task)invoke.Invoke(null, [handler, payload, context])!;
             }
 
             var finished = _time.GetUtcNow().UtcDateTime;
-            await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s
+            var completed = await owned.ExecuteUpdateAsync(s => s
                 .SetProperty(static j => j.Status, JobStatus.Succeeded)
                 .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
+                .SetProperty(static j => j.LeaseId, (Guid?)null)
                 .SetProperty(static j => j.LastError, (string?)null)
                 .SetProperty(static j => j.CompletedAt, finished), cancellationToken);
-            var elapsed = _time.GetElapsedTime(started).TotalMilliseconds;
-            JobLog.Succeeded(_logger, job.Id, job.Type, elapsed);
+            if (completed > 0)
+            {
+                var elapsed = _time.GetElapsedTime(started).TotalMilliseconds;
+                JobLog.Succeeded(_logger, job.Id, job.Type, elapsed);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // 宿主关闭：放回队列，租约到期前别的节点也能接手
-            await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending).SetProperty(static j => j.LeaseUntil, (DateTime?)null), CancellationToken.None);
+            await owned.ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending)
+                .SetProperty(static j => j.LeaseUntil, (DateTime?)null).SetProperty(static j => j.LeaseId, (Guid?)null), CancellationToken.None);
             throw;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -210,22 +230,34 @@ public sealed class JobRunner : IJobRunner
             var finished = _time.GetUtcNow().UtcDateTime;
             if (job.Attempts >= job.MaxAttempts)
             {
-                await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s
+                var completed = await owned.ExecuteUpdateAsync(s => s
                     .SetProperty(static j => j.Status, JobStatus.Dead)
                     .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
+                    .SetProperty(static j => j.LeaseId, (Guid?)null)
                     .SetProperty(static j => j.LastError, message)
                     .SetProperty(static j => j.CompletedAt, finished), CancellationToken.None);
+                if (completed == 0)
+                {
+                    return true;
+                }
+
                 JobLog.Dead(_logger, reason, job.Id, job.Type, job.Attempts);
             }
             else
             {
                 var delay = TimeSpan.FromTicks(Math.Min(_options.RetryBaseDelay.Ticks * (1L << Math.Min(job.Attempts - 1, 20)), _options.MaxRetryDelay.Ticks));
                 var retryAt = finished + delay;
-                await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s
+                var completed = await owned.ExecuteUpdateAsync(s => s
                     .SetProperty(static j => j.Status, JobStatus.Failed)
                     .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
+                    .SetProperty(static j => j.LeaseId, (Guid?)null)
                     .SetProperty(static j => j.LastError, message)
                     .SetProperty(static j => j.RunAt, retryAt), CancellationToken.None);
+                if (completed == 0)
+                {
+                    return true;
+                }
+
                 JobLog.Failed(_logger, reason, job.Id, job.Type, job.Attempts, retryAt);
             }
 
