@@ -525,6 +525,13 @@ public sealed class BlockAttributeResponse
     /// <summary>引用的目标，如 <c>content:event</c>；不是引用为 <see langword="null"/>。</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? To { get; set; }
+
+    /// <summary>
+    /// 纯文本的行内内容（<c>core/code</c> 的 <c>text</c>）：类型是 <c>richtext</c>，但不按白名单清洗、输出时整段编码，
+    /// 编辑器据此把它当纯文本编辑。只有 <see langword="true"/> 时出现。
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Plain { get; set; }
 }
 
 /// <summary>内容模型。</summary>

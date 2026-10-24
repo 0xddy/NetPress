@@ -15,3 +15,32 @@
 .upcoming-events > li + li {
   margin-top: 0.25rem;
 }
+
+/* 「近期活动」区块（netpress.samples.events/upcoming）：标题 + 一行一条，时间与地点压在链接后面。 */
+.ev-upcoming > h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.ev-upcoming > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-upcoming > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.ev-upcoming > ul > li + li {
+  margin-top: 0.25rem;
+}
+
+.ev-upcoming > ul > li > span,
+.ev-upcoming__empty {
+  font-size: 0.875rem;
+  color: #555;
+}

@@ -11,6 +11,17 @@
     <None Remove="tests/**" />
   </ItemGroup>
 
+  <!-- editor/ 是编辑模块的前端工程（TypeScript + Vite），构建产物直接写进 wwwroot：别让默认通配把它和它的 node_modules 带进来 -->
+  <ItemGroup>
+    <Compile Remove="editor/**" />
+    <None Remove="editor/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 插件目录下的 wwwroot 由宿主出成 /_plugins/{id}/{version}/…（区块的样式表与编辑模块就从这里加载） -->
+    <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
+  </ItemGroup>
+
   <!--
     私有依赖直接 PackageReference，各插件互不可见：
     <ItemGroup>

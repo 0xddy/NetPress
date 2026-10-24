@@ -2,7 +2,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import { NumberControl } from "./NumberControl";
+import { NumberControl } from "@netpress/editor-sdk";
 
 const hosts: HTMLElement[] = [];
 

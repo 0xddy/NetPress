@@ -10,6 +10,7 @@ public sealed partial class BlockRegistry : IBlockRegistry, IFreezableRegistry, 
 {
     private readonly Dictionary<string, BlockDefinition> _byName = new(StringComparer.Ordinal);
     private readonly List<BlockDefinition> _ordered = [];
+    private readonly Dictionary<string, string[]> _assetHandles = new(StringComparer.Ordinal);
 
     /// <inheritdoc />
     public string Name => "blocks";
@@ -36,6 +37,7 @@ public sealed partial class BlockRegistry : IBlockRegistry, IFreezableRegistry, 
         }
 
         _ordered.Remove(removed);
+        _assetHandles.Remove(name);
         return true;
     }
 
@@ -53,6 +55,20 @@ public sealed partial class BlockRegistry : IBlockRegistry, IFreezableRegistry, 
     /// <param name="name">区块名。</param>
     /// <returns>是否合法。</returns>
     public static bool IsValidName(string? name) => name is not null && NamePattern().IsMatch(name);
+
+    /// <summary>
+    /// 这个区块的前台资源句柄（<see cref="BlockDefinition.Style"/> 的样式表在前、<see cref="BlockDefinition.ViewModule"/> 的模块在后），
+    /// 渲染管线第七步按它往本次请求的资源队列里排队；没有前台资源的区块是空。
+    /// </summary>
+    /// <param name="name">区块名。</param>
+    /// <returns>句柄。</returns>
+    internal IReadOnlyList<string> AssetHandles(string name) =>
+        name is not null && _assetHandles.TryGetValue(name, out var handles) ? handles : [];
+
+    /// <summary>记下某个区块的前台资源句柄（Shell 构建期由 <see cref="BlockAssetContributor"/> 调用）。</summary>
+    /// <param name="name">区块名。</param>
+    /// <param name="handles">句柄。</param>
+    internal void SetAssetHandles(string name, string[] handles) => _assetHandles[name] = handles;
 
     /// <summary>属性名是否合法：小写字母开头，只能含字母、数字、下划线。</summary>
     /// <param name="name">属性名。</param>

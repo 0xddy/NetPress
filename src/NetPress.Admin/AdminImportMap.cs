@@ -37,6 +37,7 @@ public static class AdminImportMap
         ("react-dom", "react-dom"),
         ("react-dom/client", "react-dom-client"),
         ("react/jsx-runtime", "jsx-runtime"),
+        ("preact/jsx-runtime", "jsx-runtime"),
         ("preact", "preact"),
         ("preact/hooks", "preact-hooks"),
         ("prosemirror-model", "prosemirror-model"),

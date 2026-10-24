@@ -41,6 +41,32 @@ internal static partial class BlocksLog
         }
     }
 
+    /// <summary>区块的前台资源已登记成一个资源句柄。</summary>
+    /// <param name="logger">日志器；为 <see langword="null"/> 时什么都不记。</param>
+    /// <param name="name">区块名。</param>
+    /// <param name="handle">资源句柄。</param>
+    /// <param name="url">资源地址。</param>
+    internal static void AssetRegistered(ILogger? logger, string name, string handle, string url)
+    {
+        if (logger is not null)
+        {
+            AssetRegisteredCore(logger, name, handle, url);
+        }
+    }
+
+    /// <summary>区块的前台资源登记不了。</summary>
+    /// <param name="logger">日志器；为 <see langword="null"/> 时什么都不记。</param>
+    /// <param name="name">区块名。</param>
+    /// <param name="source">定义里写的路径。</param>
+    /// <param name="reason">原因。</param>
+    internal static void AssetSkipped(ILogger? logger, string name, string source, string reason)
+    {
+        if (logger is not null)
+        {
+            AssetSkippedCore(logger, name, source, reason);
+        }
+    }
+
     [LoggerMessage(EventId = 700, Level = LogLevel.Debug, Message = "区块 {Type} 的属性读不出来，前台不输出：{Reason}")]
     private static partial void AttributesUnreadableCore(ILogger logger, string type, string reason);
 
@@ -49,4 +75,10 @@ internal static partial class BlocksLog
 
     [LoggerMessage(EventId = 702, Level = LogLevel.Debug, Message = "区块 {Name} 由插件 {PluginId} 的 block.json 登记")]
     private static partial void ManifestRegisteredCore(ILogger logger, string name, string pluginId);
+
+    [LoggerMessage(EventId = 703, Level = LogLevel.Debug, Message = "区块 {Name} 的前台资源登记为 {Handle}（{Url}）")]
+    private static partial void AssetRegisteredCore(ILogger logger, string name, string handle, string url);
+
+    [LoggerMessage(EventId = 704, Level = LogLevel.Warning, Message = "区块 {Name} 的前台资源「{Source}」没有登记，前台不会加载它：{Reason}")]
+    private static partial void AssetSkippedCore(ILogger logger, string name, string source, string reason);
 }

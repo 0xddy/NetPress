@@ -1,0 +1,20 @@
+{
+  "// jsx": "类型按 preact 的 JSX；产物里的 jsx 函数来自 react/jsx-runtime（后台的 import map 把 react 指到 preact/compat），运行期是同一份 preact，见 vite.config.ts",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": [ "ES2022", "DOM", "DOM.Iterable" ],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "types": [],
+    "noEmit": true
+  },
+  "include": [ "src", "vite.config.ts" ]
+}

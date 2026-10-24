@@ -13,6 +13,22 @@
   },
   "sourceName": "Acme.Sample",
   "preferNameDirectory": true,
+  "sources": [
+    {
+      "source": "./",
+      "target": "./",
+      "exclude": [
+        "**/[Bb]in/**",
+        "**/[Oo]bj/**",
+        ".template.config/**/*",
+        "**/*.filelist",
+        "**/*.user",
+        "**/*.lock.json",
+        "**/node_modules/**",
+        "**/dist/**"
+      ]
+    }
+  ],
   "symbols": {
     "netpressVersion": {
       "type": "parameter",
@@ -43,6 +59,18 @@
         "fallbackVariableName": "nameLower"
       },
       "replaces": "acme.sample"
+    },
+    "pluginIdKebab": {
+      "type": "generated",
+      "generator": "regex",
+      "dataType": "string",
+      "parameters": {
+        "source": "pluginIdValue",
+        "steps": [
+          { "regex": "[^a-z0-9]+", "replacement": "-" }
+        ]
+      },
+      "replaces": "acme-sample"
     },
     "pluginClassName": {
       "type": "generated",

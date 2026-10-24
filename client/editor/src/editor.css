@@ -660,3 +660,64 @@
   flex: 1 1 16rem;
   min-width: 0;
 }
+
+/* 第 8 周：插件区块（编辑模块 / 服务端预览）——E1 的「活动卡片 · 插件」 */
+.npe-plugin {
+  position: relative;
+  padding: var(--npa-sp-3);
+  border: 1px dashed var(--npa-border-emphasis);
+  border-radius: var(--npa-r-md);
+}
+
+.npe-plugin__tag {
+  position: absolute;
+  top: -9px;
+  left: 10px;
+  padding: 0 var(--npa-sp-1-5);
+  background: var(--npa-surface);
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-xs);
+  line-height: var(--npa-lh-xs);
+}
+
+.npe-plugin__static {
+  color: var(--npa-text-3);
+  text-align: center;
+}
+
+/* 预览只展示，不可交互（点一下是选中整块）；出错框里的「重试」除外 */
+.npe-plugin .npe-preview {
+  pointer-events: none;
+}
+
+.npe-plugin .npe-preview--error {
+  pointer-events: auto;
+}
+
+.npe-preview--loading,
+.npe-preview--empty {
+  padding: var(--npa-sp-2) 0;
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-sm);
+  text-align: center;
+}
+
+.npe-preview--error {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-2) var(--npa-sp-3);
+  border: 1px solid var(--npa-warning-line);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-warning-bg);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-preview__icon {
+  display: inline-flex;
+  color: var(--npa-text-2);
+}
+
+.npe-preview.is-stale {
+  opacity: 0.6;
+}

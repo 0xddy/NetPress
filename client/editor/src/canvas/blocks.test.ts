@@ -18,6 +18,7 @@ import {
   duplicateBlocks,
   extendBlockSelection,
   insertBlock,
+  insertBlockWith,
   insertParagraph,
   insertionPoint,
   moveBlocks,
@@ -321,6 +322,49 @@ describe("插入新区块", () => {
       stateOf(`{"v":1,"blocks":[]}`),
     )!;
     expect(docToTree(codec, next.doc).blocks[0]!.children).toHaveLength(2);
+  });
+
+  it("按变体插入：只合定义与 supports 里有的属性名，类型不对的忽略", () => {
+    const group = definitions.get("core/group")!;
+    const next = run(
+      insertBlockWith(codec, group, {
+        tagName: "section",
+        // supports 的隐含属性，节点上有
+        backgroundColor: "primary",
+        // 定义里没有这个属性名
+        bogus: "x",
+        // 类型不对（enum 要字符串）
+        align: 3,
+        // 不许变体改 id
+        id: "fake",
+      }),
+      stateOf(`{"v":1,"blocks":[]}`),
+    )!;
+    const node = next.doc.child(0);
+    expect(node.attrs.tagName).toBe("section");
+    expect(node.attrs.backgroundColor).toBe("primary");
+    expect(node.attrs.align).toBeNull();
+    expect(node.attrs.id).not.toBe("fake");
+    expect("bogus" in node.attrs).toBe(false);
+  });
+
+  it("按变体插入：容器与表格也合属性，没变体时跟缺省一样", () => {
+    const columns = definitions.get("core/columns")!;
+    const wide = run(
+      insertBlockWith(codec, columns, { align: "wide" }),
+      stateOf(`{"v":1,"blocks":[]}`),
+    )!;
+    expect(wide.doc.child(0).attrs.align).toBe("wide");
+    expect(wide.doc.child(0).childCount).toBe(2);
+    const table = definitions.get("core/table")!;
+    const head = run(
+      insertBlockWith(codec, table, { hasHeader: true }),
+      stateOf(`{"v":1,"blocks":[]}`),
+    )!;
+    expect(head.doc.child(0).attrs.hasHeader).toBe(true);
+    expect(head.doc.child(0).childCount).toBe(2);
+    const plain = run(insertBlockWith(codec, table, undefined), stateOf(`{"v":1,"blocks":[]}`))!;
+    expect(plain.doc.child(0).attrs.hasHeader).toBe(false);
   });
 });
 

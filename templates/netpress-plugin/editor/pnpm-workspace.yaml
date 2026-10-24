@@ -1,0 +1,3 @@
+# pnpm 默认不运行依赖的安装脚本；vite 用的 esbuild 要靠它校验平台二进制，不放行的话 pnpm install 直接报错。
+allowBuilds:
+  esbuild: true

@@ -1,0 +1,26 @@
+/* 提示框区块的前台样式：页面上出现这个区块时才排队（见区块定义里的 .Assets）。
+   类名带插件前缀，免得和主题撞；颜色写死，主题要改样式覆盖这几条就行。 */
+.acme-callout {
+  margin: 1.5rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid currentcolor;
+  border-radius: 4px;
+}
+
+.acme-callout--info {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.acme-callout--success {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.acme-callout--warning {
+  border-color: #d97706;
+  background: #fffbeb;
+  color: #b45309;
+}

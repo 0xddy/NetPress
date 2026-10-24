@@ -34,6 +34,8 @@ export interface AttributeSchema {
   readonly items?: AttributeType | null;
   /** ref 的目标：content:{类型} / term:{分类法} / user。 */
   readonly to?: string | null;
+  /** richtext 但不清洗、不按富文本编辑（代码的源码）：控件给多行文本。 */
+  readonly plain?: boolean;
 }
 
 /** 内容模型的种类（与服务端 BlockContentKind 一致，GET /blocks 用小写）。 */

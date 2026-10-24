@@ -14,6 +14,50 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-25 · 阶段 7 第 8 周：插件区块与 SDK——editor-sdk 运行时、编辑模块按需加载、服务端预览、示例与模板、指南</h2>
+<p>按 <a href="38-block-editor-phase7.html">38</a> §六第 8 周与决定 7 开工（用户：「按推荐自动往下推进」）。核心承诺兑现：区块定义没有编辑模块时，画布里是服务端预览、检查器按 schema 自动生成（Events 的「活动卡片」只写 C#）；有编辑模块时按需动态 import，<code>@netpress/editor-sdk</code> 给 <code>defineBlockEditor</code> 的 edit / inspector / toolbar 三个插槽、预览、面板与控件库（Events 的「近期活动」、模板的「提示框」）。</p>
+
+<h3>本周验收对照（38 §六 第 8 周 + 验收二）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td><code>@netpress/editor-sdk</code></td><td>通过</td><td>从「只有类型」变成运行时模块（<code>vite.sdk.config.ts</code> 单独构建成 <code>editor-sdk.js</code>，import map 指过去，preact 等共享依赖仍由 import map 提供）：<code>defineBlockEditor</code> / <code>BlockEditProps</code>、<code>createPreviewClient</code> / <code>useServerPreview</code> / <code>ServerPreview</code>、<code>InspectorPanel</code>、控件库（原检查器控件搬入，编辑器侧转发）、<code>Icon</code>；vitest：模块注册表 3、预览客户端与 hook 4、插件节点视图 3、插槽 2</td></tr>
+  <tr><td>插件 editor 模块按需加载</td><td>通过</td><td><code>plugins/modules.ts</code>：画布第一次遇到带 <code>editor</code> 的区块才 import，同一区块只取一次；默认导出不是 defineBlockEditor 的结果、或取不到，都退回服务端预览并记一条；<code>editorStyle</code> 挂一次</td></tr>
+  <tr><td>服务端预览 NodeView</td><td>通过</td><td><code>canvas/views/plugin.tsx</code>：预览态（<code>POST /blocks/render</code> 单块，带内容上下文，防抖 300 ms、按属性缓存、再变就取消）、加载中、模块态、静态态；点预览选中整块；空结果提示「在右侧检查器里设置」；出错有「重试」</td></tr>
+  <tr><td>自动生成的检查器接通</td><td>通过</td><td>第 6 周的属性 → 控件对插件区块同样生效（ref 出内容搜索、boolean 出开关）；模块的 inspector 排在后面，<code>autoInspector: false</code> 替换</td></tr>
+  <tr><td>第二个示例（带 JS 编辑模块）</td><td>通过</td><td>Events 示例多了 <code>netpress.samples.events/upcoming</code>「近期活动」（heading / count / showVenue，按 attrs 缓存、标签 <code>type:event</code>，渲染器复用 <code>EventCalendar.QueryUpcomingAsync</code>）：编辑模块 <code>wwwroot/admin/upcoming-block.js</code> 不打包、不用 JSX（<code>import { createElement as h } from "react"</code>），edit（标题小字 + 自取插件 API 的「共 N 条」+ 服务端预览）、inspector（<code>InspectorPanel</code> 里 Text / Number / Toggle，<code>autoInspector: false</code>）、toolbar（「显示地点」按下态按钮）；xunit 2 个（GET /blocks 的 editor / editorStyle 站内地址；渲染：只出即将开始、按 count 截断、showVenue、空文案、单块预览）</td></tr>
+  <tr><td>插件模板带 editor 工程与类型</td><td>通过</td><td>templates/netpress-plugin 多了「提示框」区块（<code>acme.sample/callout</code>：text / tone，C# 渲染器，<code>.Assets("callout.css")</code>、<code>.Editor("admin/callout.js", "admin/callout.css")</code>）与 <code>editor/</code> 工程（TypeScript + Vite，tsconfig 按 preact 做类型、产物按 <code>react/jsx-runtime</code> 发射、import map 的说明符全部 external；产物 <code>wwwroot/admin/callout.js</code> 随模板提交，与重新构建逐字节一致）；edit 是 textarea 就地编辑、inspector 追加 <code>SelectControl</code> 分段、toolbar 三个按下态按钮；<code>template.json</code> 加 <code>pluginIdKebab</code> 生成 npm 包名；README 两节；<code>eng/verify-template.ps1</code> 通过（生成 → Release 零警告 → 测试 4/4 → pack）</td></tr>
+  <tr><td>文档「怎么写一个区块」</td><td>通过</td><td><a href="../guide/writing-a-block.html">docs/guide/writing-a-block.html</a>：一个区块是什么 → 登记定义（属性类型表、内容模型、supports、缓存、变体）→ 渲染（C# / Liquid / 主题覆盖 / 资源）→ 零 JS 就能用 → 编辑模块（三插槽、props、控件库、不打包与 Vite 两种写法、路径与 CSP、兜底）→ 测试 → 常见问题；index 与侧栏导航加了「四、指南」</td></tr>
+  <tr><td>验收二：只写 C# 的插件区块可插入、可配置、可预览</td><td>通过</td><td>E2E <code>EditorPluginBlocksTests.插件区块可插入可配置可预览并在前台渲染</code>：上传安装 Events 包 → 插入「活动卡片」（<code>.npe-plugin[data-state=preview]</code>、小标、空态文案、检查器的活动引用与显示地图开关、改开关写进 JSON）→ 插入「近期活动」（loading → module、工具栏「显示地点」按下态、检查器模块面板三个控件、改标题画布跟着变）→ 发布 → 前台 <code>.ev-upcoming__empty</code>；真宿主手测同上</td></tr>
+  <tr><td>模板项目的测试覆盖区块</td><td>通过</td><td>tests/Acme.Sample.Tests 3 个新测试：注册表里有区块且 editor / editorStyle / style 是相对路径；渲染单块树逐字节核对（含 supports 的 alignwide 与 HTML 编码）；GET /api/v1/blocks 里 <code>editor</code> = <code>/_plugins/acme.sample/{版本}/admin/callout.js</code>、<code>pluginId</code> = acme.sample</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK（主管）</td><td><code>client/editor-sdk/src/</code>：blocks.ts（类型、newBlockId）、editor.ts（defineBlockEditor、BlockEditProps、BlockEditorDefinition、isBlockEditor）、preview.tsx（预览客户端、hook、组件）、panel.tsx（InspectorPanel）、host.ts（window.npui 的唯一声明、mediaPicker）、controls/（从编辑器搬入）、ui/icon.tsx + icons.g.ts（搬入；<code>scripts/icons.mjs</code> 改了目标）；编辑器的 tsconfig paths 与 vitest alias 直接用 SDK 源码（dist 不进仓库）</td></tr>
+  <tr><td>编辑器（主管）</td><td><code>plugins/modules.ts</code>（注册表）、<code>plugins/props.ts</code>（三处共用的 props：节点视图、检查器、工具栏）、<code>plugins/useModule.ts</code>、<code>canvas/views/plugin.tsx</code>、<code>createNodeViews(context, codec, definitions)</code>、Canvas / CanvasOptions / EditorOptions 的 <code>plugins</code>、<code>createPluginSupport</code>、BlockPanel 与 segments 的插槽、挂载点 <code>data-np-content-type</code> / <code>data-np-content-id</code>；E1 的「名字 · 插件」小标</td></tr>
+  <tr><td>变体（执行者）</td><td>CatalogItem = 定义 + 可选变体（key、title、icon、description），<code>insertBlockWith</code>，斜杠菜单改收条目，最近使用按 key</td></tr>
+  <tr><td>服务端（执行者）</td><td>管线第七步「资源」接上：<code>BlockAssetContributor</code>（Shell 构建第 7 步）按每个定义的 <code>Style</code> / <code>ViewModule</code> 用该插件视角的资源注册表登记句柄 <code>block.{区块名（/ 换 .）}.style|view</code>（同 Kind 同地址的复用插件已登记的句柄，所以不会出两个 link），<code>CoreBlockRenderer.Run.Rendered</code> 在前台（非预览、有请求）把句柄 <code>Enqueue</code> 进请求的资源队列（正常渲染 / 缓存命中 / 接管三条路都经过），同页只出一次；Events 两个区块加 <code>.Assets("events.css")</code>；<code>GET /blocks</code> 的属性多了 <code>plain</code>（只在 true 时出现），编辑器对 plain 的 richtext 给多行文本控件；BlockPipelineTests 2 个、BlocksApiTests 1 个</td></tr>
+  <tr><td>Events 示例（执行者）</td><td>EventsPlugin.cs 第 11 段「近期活动」定义；UpcomingBlock.cs 渲染器；EventCalendar.QueryUpcomingAsync 抽出共用；wwwroot/admin/upcoming-block.js + .css；events.css 前台样式；BlockPreviewApiTests 2 个</td></tr>
+  <tr><td>插件模板（执行者）</td><td>CalloutBlock.cs、SamplePlugin.cs 逐行注释的登记、wwwroot/callout.css + admin/callout.js + admin/callout.css、editor/{package.json, tsconfig.json, vite.config.ts, pnpm-workspace.yaml, src/callout.tsx}、Acme.Sample.csproj（wwwroot 进包、editor 不编译）、NetPress.Templates.csproj 排除 node_modules / dist、.template.config、README、测试 3 个</td></tr>
+  <tr><td>指南（执行者）</td><td>docs/guide/writing-a-block.html（423 行、14 段代码，签名全部按代码核对）、docs/index.html 与 docs/assets/site.js 的导航</td></tr>
+  <tr><td>测试</td><td>门禁：Release 构建零警告；Release 测试 992（959 过、33 个门控跳过） 个、Debug 测试 992（959 过、33 个门控跳过） 个全绿（服务端新增：近期活动区块 2、资源管线 2、plain 1；模板测试 3 另在模板校验脚本里跑）；<code>dotnet format</code> 无差异。E2E（<code>NETPRESS_E2E=1</code>）30 个全绿：原有 28 个 + <code>EditorPluginBlocksTests</code> 2 个（Events 包里带着编辑模块与契约程序集；插件区块可插入可配置可预览并在前台渲染——装包、活动卡片预览空态与自动检查器、近期活动的 loading → module、toolbar / inspector 插槽、发布到前台，结尾卸载）；顺手修了 ThemeFlowTests 撤路由太早的竞态。客户端：editor vitest 374 个（+20：模块注册表 3、预览客户端与 hook 4、插件节点视图 3、插槽 2、小工具 2、变体 6），<code>tsc</code>（editor 与 editor-sdk）/ eslint / stylelint / Prettier 零告警。真宿主上手测（Events 走开发目录装上）：活动卡片是预览空态 + 自动检查器（活动引用选择器、显示地图开关）；近期活动动态取回模块后是模块态（标题小字、「共 0 条即将开始」、服务端预览「近期没有活动。」），工具栏有「显示地点」，检查器只剩模块自己的「近期活动」面板。</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>SDK 怎么成为运行时</td><td>控件、图标、预览都要在编辑器本体与插件模块之间共享且只有一份实例，所以 SDK 不能被编辑器打包进去、也不能自己打包 preact：单独构建成一个 ES 模块，import map 把说明符指过去，preact / react 仍是 external。编辑器开发与测试直接用 SDK 源码（tsconfig paths + vitest alias）</td></tr>
+  <tr><td>props 只算一份</td><td>节点视图、检查器插槽、工具栏插槽都用 <code>plugins/props.ts</code> 的 <code>blockEditProps</code>：attrs 按定义顺序带缺省，setAttrs 走 setNodeMarkup（进撤销），preview() 是绑定当前属性的预览元素</td></tr>
+  <tr><td>预览怎么缓存</td><td>键是「类型 + 属性 + 子区块」（id 不算），同一块在哪都一样；失败不缓存；第一次立刻发、之后防抖；hook 用 layout effect（useEffect 在 jsdom 里要等 rAF，节点视图也希望尽快出预览）</td></tr>
+  <tr><td>模块取失败怎么办</td><td>退回服务端预览并在控制台记一条，不弹错——插件 JS 坏了不能把整篇正文拖垮</td></tr>
+  <tr><td>与 38 的出入</td><td>编辑模块与服务端预览只对原子区块（content none）生效，声明 Inline / Blocks 的插件区块仍走文本 / 容器编辑（指南里标了）；Liquid 渲染方式弱于 C# 渲染器（模板里 attrs 被转义、没有 raw 过滤器、wrapper 不能合并自己的 class）；<code>BlockSchema.Validate</code> 保存路径没调用（只清洗 + 补缺省 + 迁移）；block.json 路线不支持 C# 渲染器与 Migrate；18 的渲染器示例签名过时（`ValueTask&lt;Html&gt;`、没有 RenderTemplateAsync）与 block.json 示例的 style 路径（相对 wwwroot 不带前缀）——这两处本周在 18 的实现状态里注明</td></tr>
+  <tr><td>SDK 用起来的反馈（执行者）</td><td>执行者写「近期活动」时的反馈，本周已就地改的：① 拼插件 API 地址要手写 → SDK 加 <code>pluginApi(context, definition)</code>；② 每个模块重写带防伪头的 fetch → 加 <code>apiFetch</code>（与 <code>ApiError</code>）；③ 控件 id 怎么起没约定 → 加 <code>controlId(props, name)</code>（与自动生成的同一套规则）；④ <code>definition.attributes</code> 类型是 unknown、模块只好把 default / max 抄一遍 → 改成 <code>AttributeSchemaInfo</code>。模板执行者的反馈，本周已改的：⑤ import map 缺 <code>preact/jsx-runtime</code>（插件只能「类型按 preact、产物按 react/jsx-runtime」）→ 加了；⑥ 每个插件的 vite 配置都得抄 17 行说明符表 → SDK 导出 <code>@netpress/editor-sdk/vite</code> 的 <code>SHARED_SPECIFIERS</code> / <code>netpressExternals()</code>（编辑器自己的 shared.ts 也改成从它取）。留到以后：SDK 还没发布、dist 不进仓库（模板用 <code>file:</code> 要先 build）；编辑器里插件能依赖的 CSS 类没有契约；vite 7 lib 模式丢 banner、pnpm 11 要 allowBuilds 放行 esbuild（已写进模板）；<code>autoInspector</code> 只能整组开关（想按属性挑一个控件得导出 AttributeControl）；NumberControl 清空给 null 由调用方映射；插件模块没有静态检查（samples 不在 client 的 eslint / prettier 范围，又没有 .d.ts 随包发）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>第 9 周按 38：自动保存只发区块树、冲突流程接通、修订的区块级对比（E8，前端按 id 算，文本块内做字级 diff）、恢复、草稿预览、离开确认、大纲与字数、文档面板。E1–E9 的意见回来后一起返修。</p>
+
 <h2>2026-10-25 · 阶段 7 第 7 周：核心区块体验——媒体区块的空态与上传、表格、多列预设、按钮、前台基础样式</h2>
 <p>按 <a href="38-block-editor-phase7.html">38</a> §六第 7 周开工（用户 2026-10-25：「按 38 与 E1–E9 现稿直接做；板子我稍后看，有意见再改」，并补充「设计没有面面俱到，实施时兼职设计」「按推荐 / 行业标准自动推进，派 Opus 时兼顾 UI」）。E1–E3 只画了图片的几个状态，图集 / 视频 / 嵌入 / 表格 / 按钮 / 多列的空态、占位、工具栏段都是这周按规范补的设计，已画回 E1（画布与区块状态）与 E3（按区块换的那一段），和现稿一起等审。</p>
 

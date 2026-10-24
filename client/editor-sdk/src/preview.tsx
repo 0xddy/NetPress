@@ -1,0 +1,210 @@
+/**
+ * 服务端预览（38 决定 7）：没有编辑模块的区块在画布里就是 POST /api/v1/blocks/render 的单块渲染结果；
+ * 有编辑模块的也能用 `props.preview()` 把它嵌进自己的界面。
+ * - 防抖 300 ms（第一次立刻渲染，之后改属性才等）；
+ * - 按「类型 + 属性 + 子区块」缓存，同样的请求只发一次；
+ * - 属性又变了就取消上一次（AbortController）。
+ */
+import type { ComponentChildren } from "preact";
+import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { Block } from "./blocks";
+import { Icon } from "./ui/icon";
+
+/** 一次渲染的结果。 */
+export interface PreviewResult {
+  readonly html: string;
+  /** 这次渲染收集到的缓存失效标签。 */
+  readonly cacheTags: readonly string[];
+}
+
+/** 预览客户端：编辑器挂载时按宿主上下文建一个，节点视图与编辑模块共用。 */
+export interface PreviewClient {
+  render(block: Block, signal?: AbortSignal): Promise<PreviewResult>;
+}
+
+export interface PreviewClientOptions {
+  readonly apiBase: string;
+  readonly csrf: { readonly header: string; readonly token: string };
+  /** 这块所在的内容（下传给区块的 contentId / contentType）。 */
+  readonly contentId?: number | null | undefined;
+  readonly contentType?: string | null | undefined;
+  /** 测试里换掉。 */
+  readonly fetcher?: typeof fetch | undefined;
+}
+
+/** 缓存键：类型 + 属性 + 子区块（id 不算，同样的块在哪都一样）。 */
+export function previewKey(block: Block): string {
+  return JSON.stringify({
+    type: block.type,
+    attrs: block.attrs ?? null,
+    children: block.children ?? null,
+  });
+}
+
+/** 没有宿主时的空客户端：什么都渲染成空。 */
+export const nullPreviewClient: PreviewClient = {
+  render: () => Promise.resolve({ html: "", cacheTags: [] }),
+};
+
+/** 建预览客户端。 */
+export function createPreviewClient(options: PreviewClientOptions): PreviewClient {
+  const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
+  const cache = new Map<string, Promise<PreviewResult>>();
+  return {
+    render(block, signal) {
+      const key = previewKey(block);
+      const cached = cache.get(key);
+      if (cached) return cached;
+      const pending = (async (): Promise<PreviewResult> => {
+        const response = await fetcher(`${options.apiBase}/blocks/render`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            [options.csrf.header]: options.csrf.token,
+          },
+          body: JSON.stringify({
+            block,
+            context: {
+              contentId: options.contentId ?? null,
+              contentType: options.contentType ?? null,
+            },
+          }),
+          ...(signal ? { signal } : {}),
+        });
+        if (!response.ok) throw new Error(`预览出错（HTTP ${response.status}）`);
+        const body = (await response.json()) as { html?: string; cacheTags?: string[] };
+        return { html: body.html ?? "", cacheTags: body.cacheTags ?? [] };
+      })();
+      cache.set(key, pending);
+      // 失败（含取消）不留在缓存里，下次再发
+      pending.catch(() => {
+        if (cache.get(key) === pending) cache.delete(key);
+      });
+      return pending;
+    },
+  };
+}
+
+/** 预览的状态。 */
+export interface ServerPreviewState {
+  /** 还没拿到过结果时为 null（第一次加载中）；之后改属性期间保留上一次的 HTML。 */
+  readonly html: string | null;
+  readonly loading: boolean;
+  readonly error: string | null;
+  /** 再试一次（出错后）。 */
+  readonly refresh: () => void;
+}
+
+/** 预览防抖（毫秒）。 */
+export const PREVIEW_DEBOUNCE = 300;
+
+/** 按当前区块取服务端预览：属性变了防抖重渲染，组件卸载或属性再变就取消上一次。 */
+export function useServerPreview(
+  client: PreviewClient,
+  block: Block,
+  debounceMs: number = PREVIEW_DEBOUNCE,
+): ServerPreviewState {
+  const key = previewKey(block);
+  const [state, setState] = useState<{
+    html: string | null;
+    loading: boolean;
+    error: string | null;
+  }>({ html: null, loading: true, error: null });
+  const [attempt, setAttempt] = useState(0);
+  const first = useRef(true);
+  const latest = useRef(block);
+  latest.current = block;
+
+  // layout effect：挂上就发第一次请求（useEffect 在 jsdom 里要等 rAF，节点视图里也希望尽快出预览）
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const run = () => {
+      timer = null;
+      setState((s) => ({ ...s, loading: true, error: null }));
+      client.render(latest.current, controller.signal).then(
+        (result) => {
+          if (controller.signal.aborted) return;
+          setState({ html: result.html, loading: false, error: null });
+        },
+        (error: unknown) => {
+          if (controller.signal.aborted) return;
+          setState((s) => ({
+            ...s,
+            loading: false,
+            error: error instanceof Error ? error.message : "预览出错",
+          }));
+        },
+      );
+    };
+    // 第一次立刻渲染，之后的改动等停下来再发
+    if (first.current || debounceMs <= 0) {
+      first.current = false;
+      run();
+    } else {
+      timer = setTimeout(run, debounceMs);
+    }
+    return () => {
+      if (timer !== null) clearTimeout(timer);
+      controller.abort();
+    };
+  }, [client, key, attempt, debounceMs]);
+
+  const refresh = useCallback(() => setAttempt((n) => n + 1), []);
+  return { html: state.html, loading: state.loading, error: state.error, refresh };
+}
+
+export interface ServerPreviewProps {
+  readonly state: ServerPreviewState;
+  /** 区块名（空态与出错提示里用）。 */
+  readonly title?: string | undefined;
+  /** 渲染结果为空时的提示；缺省「还没有内容：在右侧检查器里设置」。 */
+  readonly emptyText?: string | undefined;
+}
+
+/** 预览框：加载中 / 出错 / 空 / 正常四态。HTML 是服务端清洗并渲染过的。 */
+export function ServerPreview(props: ServerPreviewProps): ComponentChildren {
+  const { state } = props;
+  const title = props.title ?? "这块";
+  if (state.error !== null) {
+    return (
+      <div class="npe-preview npe-preview--error" role="alert">
+        <span class="npe-preview__icon">
+          <Icon name="warning" size={16} />
+        </span>
+        <span>{state.error}</span>
+        <button
+          type="button"
+          class="np-btn np-btn--sm"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={state.refresh}
+        >
+          重试
+        </button>
+      </div>
+    );
+  }
+  if (state.html === null) {
+    return (
+      <div class="npe-preview npe-preview--loading" role="status">
+        正在渲染预览…
+      </div>
+    );
+  }
+  if (state.html.trim() === "") {
+    return (
+      <div class="npe-preview npe-preview--empty">
+        {props.emptyText ?? `${title}还没有内容：在右侧检查器里设置。`}
+      </div>
+    );
+  }
+  return (
+    <div
+      class={state.loading ? "npe-preview is-stale" : "npe-preview"}
+      // 服务端已按白名单清洗并渲染；画布里只展示，不可交互（样式里 pointer-events: none）
+      dangerouslySetInnerHTML={{ __html: state.html }}
+    />
+  );
+}

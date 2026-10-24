@@ -12,7 +12,7 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { canvasModel } from "../schema/canvas";
-import type { BlockDefinition } from "../schema/definitions";
+import type { AttributeType, BlockDefinition } from "../schema/definitions";
 import { UNKNOWN, canvasKind, nodeName } from "../schema/schema";
 import { tableRows, type Codec } from "../serialize/json";
 
@@ -432,19 +432,69 @@ export function isEmptyParagraph(node: Node): boolean {
   return node.type.name === nodeName("core/paragraph") && node.content.size === 0;
 }
 
-/** 按定义造一个新区块：容器填满必需的子节点；多列给两栏。 */
-export function createBlockNode(codec: Codec, definition: BlockDefinition): Node | null {
+/** 值的类型对不对得上属性声明（变体给的属性要过这一关）。 */
+function matchesType(type: AttributeType, value: unknown): boolean {
+  switch (type) {
+    case "integer":
+      return typeof value === "number" && Number.isInteger(value);
+    case "number":
+      return typeof value === "number" && Number.isFinite(value);
+    case "boolean":
+      return typeof value === "boolean";
+    case "array":
+      return Array.isArray(value);
+    case "object":
+      return typeof value === "object" && value !== null && !Array.isArray(value);
+    case "media":
+    case "ref":
+      // 媒体与引用的形状由各自的属性编辑器定（id、对象都有），只要有值
+      return value !== null && value !== undefined;
+    default:
+      // string / enum / richtext / color / url
+      return typeof value === "string";
+  }
+}
+
+/**
+ * 变体属性里能用的那些：节点上有这个属性名（定义的属性 + supports 的隐含属性）、类型也对得上；
+ * 别的（拼错的、内容属性、id）忽略掉，坏变体不至于把区块造废。
+ */
+function pickAttrs(
+  definition: BlockDefinition,
+  type: NodeType,
+  attrs: Readonly<Record<string, unknown>>,
+): Record<string, unknown> | null {
+  const known = type.spec.attrs ?? {};
+  const out: Record<string, unknown> = {};
+  let any = false;
+  for (const [name, value] of Object.entries(attrs)) {
+    if (name === "id" || name === "v" || !(name in known)) continue;
+    if (!matchesType(definition.attributes[name]?.type ?? "string", value)) continue;
+    out[name] = value;
+    any = true;
+  }
+  return any ? out : null;
+}
+
+/** 按定义造一个新区块：容器填满必需的子节点；多列给两栏。`attrs` 是变体的预设属性。 */
+export function createBlockNode(
+  codec: Codec,
+  definition: BlockDefinition,
+  attrs?: Readonly<Record<string, unknown>>,
+): Node | null {
   const type = codec.schema.nodes[nodeName(definition.name)];
   if (!type) return null;
+  const preset = attrs ? pickAttrs(definition, type, attrs) : null;
   if (definition.name === "core/columns") {
     const column = codec.schema.nodes[nodeName("core/column")];
     const first = column?.createAndFill();
     const second = column?.createAndFill();
-    if (first && second) return type.createAndFill(null, [first, second]);
+    if (first && second) return type.createAndFill(preset, [first, second]);
   }
   // 新表格 2 行 2 格（行业惯例：Gutenberg 也是 2 × 2 起步）
-  if (canvasModel(definition).kind === "table") return createTableNode(codec, definition, 2, 2);
-  return type.createAndFill();
+  if (canvasModel(definition).kind === "table")
+    return createTableNode(codec, definition, 2, 2, preset);
+  return type.createAndFill(preset);
 }
 
 /** 建一个空表格节点（rows 行 × cols 格）。 */
@@ -453,13 +503,14 @@ export function createTableNode(
   definition: BlockDefinition,
   rows: number,
   cols: number,
+  attrs?: Readonly<Record<string, unknown>> | null,
 ): Node | null {
   const type = codec.schema.nodes[nodeName(definition.name)];
   if (!type) return null;
   const grid = Array.from({ length: Math.max(1, rows) }, () =>
     Array<string>(Math.max(1, cols)).fill(""),
   );
-  return type.create(null, tableRows(codec, grid));
+  return type.create(attrs ?? null, tableRows(codec, grid));
 }
 
 /** 某个位置能不能放这种节点（位置在父节点的两个孩子之间）。 */
@@ -516,14 +567,15 @@ export function canInsert(point: InsertionPoint, type: NodeType): boolean {
   return point.parent.canReplaceWith(point.index, end, type);
 }
 
-/** 在事务上插入新区块（见 insertionPoint）。返回 false 表示那里放不下。 */
+/** 在事务上插入新区块（见 insertionPoint）；`attrs` 是变体的预设属性。返回 false 表示那里放不下。 */
 export function insertBlockIn(
   tr: Transaction,
   codec: Codec,
   definition: BlockDefinition,
   at?: number,
+  attrs?: Readonly<Record<string, unknown>>,
 ): boolean {
-  const node = createBlockNode(codec, definition);
+  const node = createBlockNode(codec, definition, attrs);
   if (!node) return false;
   const point = insertionPoint(tr, at);
   if (!canInsert(point, node.type)) return false;
@@ -535,9 +587,19 @@ export function insertBlockIn(
 
 /** 插入新区块的命令（见 insertBlockIn）。 */
 export function insertBlock(codec: Codec, definition: BlockDefinition, at?: number): Command {
+  return insertBlockWith(codec, definition, undefined, at);
+}
+
+/** 按变体插入新区块：`attrs` 里节点上有、类型也对的属性合进新区块。 */
+export function insertBlockWith(
+  codec: Codec,
+  definition: BlockDefinition,
+  attrs: Readonly<Record<string, unknown>> | undefined,
+  at?: number,
+): Command {
   return (state, dispatch) => {
     const tr = state.tr;
-    if (!insertBlockIn(tr, codec, definition, at)) return false;
+    if (!insertBlockIn(tr, codec, definition, at, attrs)) return false;
     dispatch?.(tr);
     return true;
   };

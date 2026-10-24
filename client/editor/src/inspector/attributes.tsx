@@ -129,6 +129,16 @@ export function AttributeControl(props: {
         />
       );
     case "richtext":
+      if (schema.plain)
+        return (
+          <TextControl
+            id={id}
+            label={label}
+            value={stringOf(value)}
+            onChange={props.onChange}
+            multiline
+          />
+        );
       return (
         <RichTextControl id={id} label={label} value={stringOf(value)} onChange={props.onChange} />
       );

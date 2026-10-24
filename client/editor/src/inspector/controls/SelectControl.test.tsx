@@ -2,8 +2,8 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import { SelectControl } from "./SelectControl";
-import type { SelectOption } from "./types";
+import { SelectControl } from "@netpress/editor-sdk";
+import type { SelectOption } from "@netpress/editor-sdk";
 
 const hosts: HTMLElement[] = [];
 

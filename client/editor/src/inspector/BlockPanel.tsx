@@ -16,6 +16,8 @@ import { hasTransforms, typeMenuItems } from "../toolbar/typeMenu";
 import { Icon } from "../ui/icon";
 import { DropMenu } from "../ui/menu";
 import { useEditorState, type EditorStore } from "../ui/store";
+import { blockEditProps } from "../plugins/props";
+import { useModule } from "../plugins/useModule";
 import { AttributeControls, editableAttributes } from "./attributes";
 import { Box, SupportsPanels } from "./supports";
 
@@ -74,6 +76,9 @@ export function BlockPanel({ store, announce }: BlockPanelProps) {
   if (!definition) return <Empty title="没有选中的区块" />;
 
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
+  const plugins = store.canvas.plugins;
+  const module = useModule(store, definition);
+  const autoInspector = module?.autoInspector !== false;
   const setAttrs = (patch: Readonly<Record<string, unknown>>) => {
     setBlockAttrs(patch)(view.state, view.dispatch);
   };
@@ -115,7 +120,7 @@ export function BlockPanel({ store, announce }: BlockPanelProps) {
           </DropMenu>
         )}
       </div>
-      {attributes.length > 0 && (
+      {autoInspector && attributes.length > 0 && (
         <Box title={definition.title}>
           <AttributeControls
             definition={definition}
@@ -127,6 +132,21 @@ export function BlockPanel({ store, announce }: BlockPanelProps) {
             onChangeMany={setAttrs}
           />
         </Box>
+      )}
+      {module?.inspector && plugins && (
+        <div class="npe-insp__module">
+          {module.inspector(
+            blockEditProps({
+              codec,
+              view,
+              plugins,
+              definition,
+              node,
+              pos: () => blockTarget(view.state)?.pos,
+              selected: true,
+            }),
+          )}
+        </div>
       )}
       <SupportsPanels
         definition={definition}

@@ -5,9 +5,9 @@
 import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { insertBlockIn } from "../canvas/blocks";
-import type { BlockDefinition } from "../schema/definitions";
 import { nodeName } from "../schema/schema";
 import type { Codec } from "../serialize/json";
+import type { CatalogItem } from "./catalog";
 
 /** 斜杠菜单的状态。 */
 export interface SlashState {
@@ -31,10 +31,10 @@ export const SLASH_LIMIT = 8;
 /** 插件参数。 */
 export interface SlashOptions {
   readonly codec: Codec;
-  /** 按查询词找区块（插入器的目录搜索）。 */
-  readonly search: (query: string) => readonly BlockDefinition[];
-  /** 插入成功之后（记最近使用）。 */
-  readonly onInsert?: (definition: BlockDefinition) => void;
+  /** 按查询词找区块与变体（插入器的目录搜索）。 */
+  readonly search: (query: string) => readonly CatalogItem[];
+  /** 插入成功之后（记最近使用），给的是目录项的键。 */
+  readonly onInsert?: (key: string) => void;
 }
 
 const INACTIVE: SlashState = {
@@ -84,7 +84,7 @@ function apply(tr: Transaction, old: SlashState, state: EditorState): SlashState
 export function slashItems(
   options: Pick<SlashOptions, "search">,
   state: EditorState,
-): { items: readonly BlockDefinition[]; total: number } {
+): { items: readonly CatalogItem[]; total: number } {
   const slash = slashKey.getState(state);
   if (!slash?.active) return { items: [], total: 0 };
   const all = options.search(slash.query);
@@ -95,14 +95,15 @@ export function slashItems(
 export function insertFromSlash(
   view: EditorView,
   options: SlashOptions,
-  definition: BlockDefinition,
+  item: CatalogItem,
 ): boolean {
   const slash = slashKey.getState(view.state);
   if (!slash?.active) return false;
   const tr = view.state.tr.delete(slash.from, slash.to);
-  if (!insertBlockIn(tr, options.codec, definition)) return false;
+  if (!insertBlockIn(tr, options.codec, item.definition, undefined, item.variation?.attributes))
+    return false;
   view.dispatch(tr);
-  options.onInsert?.(definition);
+  options.onInsert?.(item.key);
   return true;
 }
 

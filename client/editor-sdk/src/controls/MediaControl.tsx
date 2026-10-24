@@ -3,17 +3,16 @@
  * 选择走后台的 window.npui.pickMedia（规范 P11）；编辑器单独跑（没有 npui）时退化成一个媒体 ID 输入框。
  */
 import { useState } from "preact/hooks";
-import { Icon } from "../../ui/icon";
+import { mediaPicker } from "../host";
+import { Icon } from "../ui/icon";
 import { describedBy, FieldFrame } from "./FieldFrame";
 import type { MediaControlProps, MediaValue } from "./types";
-
-// window.npui 的类型声明在 media/service.ts（节点视图与这里共用同一个选择器）
 
 /** 媒体控件。 */
 export function MediaControl(props: MediaControlProps) {
   const [error, setError] = useState<string | null>(null);
   const off = props.disabled === true;
-  const picker = typeof window === "undefined" ? undefined : window.npui?.pickMedia;
+  const picker = mediaPicker();
   const media = props.media;
 
   // 没有宿主的选择器：只能手填 ID

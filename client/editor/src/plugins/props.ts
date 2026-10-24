@@ -1,0 +1,101 @@
+/**
+ * 给编辑模块的 props（@netpress/editor-sdk 的 BlockEditProps）：从 ProseMirror 节点算出来，
+ * setAttrs 走 setNodeMarkup（进撤销历史），preview() 是绑定了当前属性的服务端预览元素。
+ * 节点视图（画布里）、检查器（inspector 插槽）、工具栏（toolbar 插槽）都用这一个函数，保证三处看到同一份。
+ */
+import {
+  ServerPreview,
+  useServerPreview,
+  type BlockEditProps,
+  type PreviewClient,
+} from "@netpress/editor-sdk";
+import type { Block } from "@netpress/editor-sdk";
+import { h } from "preact";
+import type { Node } from "prosemirror-model";
+import type { EditorView } from "prosemirror-view";
+import type { BlockDefinition } from "../schema/definitions";
+import { blockOf, type Codec } from "../serialize/json";
+import type { PluginSupport } from "../canvas/views/types";
+
+export interface EditPropsOptions {
+  readonly codec: Codec;
+  readonly view: EditorView;
+  readonly plugins: PluginSupport;
+  readonly definition: BlockDefinition;
+  readonly node: Node;
+  /** 节点现在的位置（节点视图给 getPos，检查器给当前区块的 pos）。 */
+  readonly pos: () => number | undefined;
+  readonly selected: boolean;
+}
+
+/** 绑定了当前属性的预览元素。 */
+function PreviewOf(props: {
+  readonly client: PreviewClient;
+  readonly block: Block;
+  readonly title: string;
+}) {
+  const state = useServerPreview(props.client, props.block);
+  return h(ServerPreview, { state, title: props.title });
+}
+
+/** 节点的属性（按定义顺序，缺的用缺省；内容属性也带上）。 */
+export function editAttrs(
+  definition: BlockDefinition,
+  node: Node,
+  block: Block,
+): Record<string, unknown> {
+  const attrs: Record<string, unknown> = {};
+  for (const [name, schema] of Object.entries(definition.attributes)) {
+    const stored = block.attrs?.[name];
+    attrs[name] = stored !== undefined ? stored : (node.attrs[name] ?? schema.default ?? null);
+  }
+  return attrs;
+}
+
+/** 改节点属性（只改节点上有的属性名；没有的忽略）。 */
+export function setNodeAttrs(
+  view: EditorView,
+  pos: number,
+  patch: Readonly<Record<string, unknown>>,
+): boolean {
+  const node = view.state.doc.nodeAt(pos);
+  if (!node) return false;
+  const next: Record<string, unknown> = { ...node.attrs };
+  let changed = false;
+  for (const [name, value] of Object.entries(patch)) {
+    if (!(name in node.attrs) || node.attrs[name] === value) continue;
+    next[name] = value;
+    changed = true;
+  }
+  if (!changed) return false;
+  view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, next));
+  return true;
+}
+
+/** 算一份 props。 */
+export function blockEditProps(options: EditPropsOptions): BlockEditProps {
+  const { codec, view, plugins, definition, node } = options;
+  const block = blockOf(codec, node);
+  const attrs = editAttrs(definition, node, block);
+  return {
+    id: block.id,
+    name: definition.name,
+    attrs,
+    setAttrs: (patch) => {
+      const pos = options.pos();
+      if (pos !== undefined) setNodeAttrs(view, pos, patch);
+    },
+    selected: options.selected,
+    preview: () =>
+      h(PreviewOf, { client: plugins.preview, block, title: definition.title, key: block.id }),
+    context: plugins.host,
+    definition: {
+      name: definition.name,
+      title: definition.title,
+      icon: definition.icon,
+      pluginId: definition.pluginId,
+      attributes: definition.attributes,
+    },
+    children: block.children,
+  };
+}

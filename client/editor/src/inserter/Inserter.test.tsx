@@ -2,10 +2,26 @@ import type { BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { afterEach, describe, expect, it } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
-import { CORE_BLOCKS } from "../schema/definitions";
+import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
 import { Inserter } from "./Inserter";
+
+/** 分组加一个「卡片」变体（本地镜像里没有变体）。 */
+const group: BlockDefinition = {
+  ...indexDefinitions(CORE_BLOCKS).get("core/group")!,
+  variations: [
+    {
+      name: "card",
+      title: "卡片",
+      attributes: { tagName: "section", backgroundColor: "primary" },
+      description: "带底色的一块",
+    },
+  ],
+};
+const DEFINITIONS: readonly BlockDefinition[] = CORE_BLOCKS.map((d) =>
+  d.name === "core/group" ? group : d,
+);
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
@@ -15,7 +31,7 @@ function setup(tree: BlockTree = { v: 1, blocks: [] }, at?: number) {
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
-  const canvas: Canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree });
+  const canvas: Canvas = createCanvas(host, { definitions: DEFINITIONS, tree });
   const store = createStore(canvas, null);
   let closed = 0;
   const said: string[] = [];
@@ -77,6 +93,24 @@ describe("插入器", () => {
     await flush();
     expect(again.ui.textContent).toContain("没有叫「轮播」的区块");
     expect(again.ui.querySelector('a[href="/admin/plugins/add"]')!.textContent).toBe("找插件");
+  });
+
+  it("变体单独一条，点了插出来带变体属性", async () => {
+    const { ui, canvas, said } = setup();
+    const search = ui.querySelector<HTMLInputElement>('[aria-label="搜索区块"]')!;
+    search.value = "卡片";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    const found = tiles(ui);
+    expect(found.map((t) => t.textContent)).toEqual(["卡片"]);
+    expect(found[0]!.title).toBe("带底色的一块");
+    found[0]!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush();
+    const blocks = docToTree(canvas.codec, canvas.view.state.doc).blocks;
+    expect(blocks.map((b) => b.type)).toEqual(["core/group"]);
+    expect(blocks[0]!.attrs).toMatchObject({ tagName: "section", backgroundColor: "primary" });
+    expect(said).toEqual(["已插入卡片"]);
+    expect(JSON.parse(localStorage.getItem("npe.inserter.recent")!)).toEqual(["core/group#card"]);
   });
 
   it("多列里只能放栏", () => {

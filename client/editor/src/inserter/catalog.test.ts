@@ -20,7 +20,28 @@ const card: BlockDefinition = {
   pluginId: "acme.events",
 };
 
-const items = buildCatalog([...CORE_BLOCKS, card]);
+/** 带变体的定义：变体各成一条。 */
+const group: BlockDefinition = {
+  name: "acme.layout/box",
+  title: "盒子",
+  category: "design",
+  icon: "package",
+  attributes: { tagName: { type: "enum", values: ["div", "section"], default: "div" } },
+  content: { kind: "blocks" },
+  pluginId: "acme.layout",
+  variations: [
+    {
+      name: "card",
+      title: "卡片",
+      attributes: { tagName: "section" },
+      icon: "layout",
+      description: "带边框和留白的一块",
+    },
+    { name: "banner", title: "横幅", attributes: { tagName: "section" } },
+  ],
+};
+
+const items = buildCatalog([...CORE_BLOCKS, card, group]);
 
 function fakeStorage(): Storage {
   const map = new Map<string, string>();
@@ -62,6 +83,41 @@ describe("目录", () => {
     expect(groups[4]!.label).toBe("events");
   });
 
+  it("变体各成一条，排在定义后面，图标与说明回落到定义", () => {
+    const mine = items.filter((i) => i.definition.name === group.name);
+    expect(mine.map((i) => i.key)).toEqual([
+      "acme.layout/box",
+      "acme.layout/box#card",
+      "acme.layout/box#banner",
+    ]);
+    expect(mine.map((i) => i.title)).toEqual(["盒子", "卡片", "横幅"]);
+    expect(mine[1]!.icon).toBe("layout");
+    expect(mine[1]!.description).toBe("带边框和留白的一块");
+    expect(mine[1]!.variation?.attributes).toEqual({ tagName: "section" });
+    // 没给图标 / 说明的变体用定义的
+    expect(mine[2]!.icon).toBe("package");
+    expect(mine[2]!.description).toBeUndefined();
+    expect(mine.every((i) => i.plugin)).toBe(true);
+    expect(mine[0]!.variation).toBeUndefined();
+    // 变体跟定义同分类
+    const design = groupCatalog(items).find((g) => g.key === "design")!;
+    expect(design.items.map((i) => i.key)).toContain("acme.layout/box#card");
+  });
+
+  it("搜索也命中变体的标题与说明", () => {
+    expect(searchCatalog(items, "卡片").map((i) => i.key)).toEqual([
+      card.name,
+      "acme.layout/box#card",
+    ]);
+    expect(searchCatalog(items, "留白").map((i) => i.key)).toEqual(["acme.layout/box#card"]);
+    // 搜定义的标题时变体跟着出来
+    expect(searchCatalog(items, "盒子").map((i) => i.key)).toEqual([
+      "acme.layout/box",
+      "acme.layout/box#card",
+      "acme.layout/box#banner",
+    ]);
+  });
+
   it("最近使用：最近的在前、去重、最多五个、坏数据当没有", () => {
     const storage = fakeStorage();
     expect(loadRecent(storage)).toEqual([]);
@@ -74,5 +130,11 @@ describe("目录", () => {
         (i) => i.definition.name,
       ),
     ).toEqual(["core/heading", "core/paragraph"]);
+    // 按键找回：变体是独立的一项，没了的变体跳过
+    expect(
+      recentItems(items, ["acme.layout/box#card", "acme.layout/box#gone", "acme.layout/box"]).map(
+        (i) => i.key,
+      ),
+    ).toEqual(["acme.layout/box#card", "acme.layout/box"]);
   });
 });

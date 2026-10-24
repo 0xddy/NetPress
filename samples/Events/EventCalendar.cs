@@ -24,8 +24,15 @@ internal sealed class EventCalendar(IServiceProvider services) : IEventCalendar
     /// <summary>最多取多少条。</summary>
     public const int MaxLimit = 20;
 
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<EventSummary>> UpcomingAsync(int take, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 查「即将开始」的活动：已发布、开始时间不早于当前时间，按开始时间正序。
+    /// 本接口、<c>{% upcoming_events %}</c> 与「近期活动」区块共用这一份查询（区块还要用 venue 字段，所以给的是内容本身）。
+    /// </summary>
+    /// <param name="services">当前作用域的服务。</param>
+    /// <param name="take">取多少条；收敛到 1 到 <see cref="MaxLimit"/>。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>活动；没装内容子系统时为空列表。</returns>
+    internal static async Task<IReadOnlyList<Content>> QueryUpcomingAsync(IServiceProvider services, int take, CancellationToken cancellationToken)
     {
         if (services.GetService<IContentStore>() is not { } store)
         {
@@ -40,9 +47,20 @@ internal sealed class EventCalendar(IServiceProvider services) : IEventCalendar
             .OrderByFieldValue(EventsPlugin.StartsAtField)
             .Paged(1, Math.Clamp(take, 1, MaxLimit));
 
-        var page = await store.QueryAsync(query, cancellationToken);
+        return (await store.QueryAsync(query, cancellationToken)).Items;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<EventSummary>> UpcomingAsync(int take, CancellationToken cancellationToken = default)
+    {
+        var items = await QueryUpcomingAsync(services, take, cancellationToken);
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
         var router = services.GetRequiredService<IPermalinkRouter>();
-        return [.. page.Items.Select(c => new EventSummary(c.Id, c.Title, router.PermalinkFor(c) ?? "#", UpcomingEvents.Time(c.Fields, EventsPlugin.StartsAtField) ?? c.UpdatedAt))];
+        return [.. items.Select(c => new EventSummary(c.Id, c.Title, router.PermalinkFor(c) ?? "#", UpcomingEvents.Time(c.Fields, EventsPlugin.StartsAtField) ?? c.UpdatedAt))];
     }
 
     /// <inheritdoc />

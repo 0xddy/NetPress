@@ -12,6 +12,8 @@ import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset } from "../canvas/co
 import { indentListItem, outdentListItem, setListOrdered } from "../canvas/lists";
 import { addColumn, addRow, removeColumn, removeRow, tableAt, toggleHeader } from "../canvas/table";
 import { EMBED_EDIT_EVENT } from "../canvas/views";
+import { blockEditProps } from "../plugins/props";
+import { useModule } from "../plugins/useModule";
 import type { BlockDefinition } from "../schema/definitions";
 import { clampColumns } from "../schema/schema";
 import { Icon } from "../ui/icon";
@@ -77,8 +79,33 @@ export function BlockSegment(props: SegmentProps) {
     case "core/code":
       return <CodeSegment {...props} />;
     default:
-      return null;
+      return <ModuleSegment {...props} />;
   }
+}
+
+/** 插件区块：编辑模块的 toolbar 插槽。 */
+function ModuleSegment(props: SegmentProps) {
+  const module = useModule(props.store, props.definition);
+  const plugins = props.store.canvas.plugins;
+  if (!module?.toolbar || !plugins) return null;
+  const { codec, view } = props.store.canvas;
+  const target = props.target;
+  return (
+    <>
+      <Sep />
+      {module.toolbar(
+        blockEditProps({
+          codec,
+          view,
+          plugins,
+          definition: props.definition,
+          node: target.node,
+          pos: () => target.pos,
+          selected: true,
+        }),
+      )}
+    </>
+  );
 }
 
 function patch(props: SegmentProps, values: Record<string, unknown>, said?: string) {

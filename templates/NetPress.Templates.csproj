@@ -15,7 +15,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="netpress-plugin/**;netpress-theme/**" Exclude="**/bin/**;**/obj/**" />
+    <!-- 插件模板带一个前端工程（netpress-plugin/editor）：它的 node_modules 与构建中间产物不进模板包 -->
+    <Content Include="netpress-plugin/**;netpress-theme/**" Exclude="**/bin/**;**/obj/**;**/node_modules/**;**/dist/**" />
   </ItemGroup>
 
 </Project>

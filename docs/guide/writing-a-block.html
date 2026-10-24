@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>怎么写一个区块 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="guide/writing-a-block.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">四、指南 · 给插件作者</p>
+<h1>怎么写一个区块</h1>
+<p class="lead">一个区块最少只要两样东西：一份 C# 定义和一个渲染器。编辑界面由属性 schema 自动生成，画布里的样子就是服务端渲染的结果——「配置 + 展示」型区块一行 JS 都不用写。需要所见即所得时再加一个 JS 编辑模块。本文按做事顺序走一遍：登记、渲染、不写 JS 能得到什么、写 JS 能多得到什么、怎么测、容易踩的坑。设计背景见 <a href="../design/18-blocks-editor.html">18</a>。</p>
+
+<h2>一、一个区块是什么</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>部件</th><th>写在哪</th><th>必须吗</th></tr>
+  <tr><td><strong>定义</strong>：名字、标题、图标、属性 schema、内容模型、supports、缓存声明</td><td>C#：<code>shell.Blocks.Add(name, b =&gt; …)</code>；或插件包里的 <code>blocks/{名字}/block.json</code></td><td>要</td></tr>
+  <tr><td><strong>渲染</strong>：把属性变成前台 HTML</td><td>C# 渲染器 <code>BlockRenderer&lt;TAttrs&gt;</code>，或 Liquid 模板</td><td>要（不给就前台不输出）</td></tr>
+  <tr><td><strong>编辑模块</strong>：画布里的交互界面</td><td>插件 <code>wwwroot</code> 下的 ES 模块，默认导出 <code>defineBlockEditor({…})</code></td><td>不要——没有就是自动检查器 + 服务端预览</td></tr>
+  <tr><td><strong>样式与前台模块</strong></td><td><code>.Assets(style, viewModule)</code>，或 <code>shell.Assets</code> + <code>AssetHooks.Enqueue</code></td><td>不要</td></tr>
+</table></div>
+<p>内容存成 JSON 区块树（不是 HTML 注释），每块是 <code>id</code> + <code>type</code> + <code>attrs</code> + 可选 <code>children</code> + 可选 <code>v</code>（属性结构版本）。属性名就是定义里声明的名字；渲染时先按 schema 补缺省值、按 <code>v</code> 做版本迁移，再交给渲染器。</p>
+<pre data-title="contents.body 里的一块"><code class="json">{ "id": "k3p", "type": "acme.sample/callout", "attrs": { "tone": "warning", "title": "升级前", "text": "先&lt;strong&gt;备份&lt;/strong&gt;数据库。" } }</code></pre>
+<div class="callout key">
+  <div class="ct">命名规则</div>
+  <p>区块名是 <code>命名空间/名字</code>：命名空间用你的插件 ID（可含小写字母、数字、点、连字符），名字只能含小写字母、数字、连字符。插件 <code>acme.sample</code> 的区块就叫 <code>acme.sample/callout</code>。属性名是小写字母开头的驼峰名。</p>
+</div>
+
+<h2>二、登记定义</h2>
+<p>在插件的 <code>Configure</code> 里登记。注册表随 Shell 冻结，所以登记只发生在建站期；同一个名字只能登记一次。</p>
+<pre data-title="SamplePlugin.cs"><code class="cs">public sealed class SamplePlugin : Plugin
+{
+    /// &lt;summary&gt;区块名：命名空间用插件 ID。&lt;/summary&gt;
+    public const string Callout = "acme.sample/callout";
+
+    public override void Configure(IShellBuilder shell)
+    {
+        shell.Blocks.Add(Callout, b =&gt; b
+            .Title("提示框")
+            .Description("一段带底色的提示。")                      // 插入器里的第二行
+            .Category(BlockCategories.Widgets)                    // text / media / design / widgets / embed
+            .Icon("info")                                         // 规范图标集里的名字
+            .Keywords("提示", "callout", "注意")                   // 插入器搜索用
+            .Version(1)                                           // 属性结构版本，改名 / 改形状时加一（见第七节）
+            .Attribute(BlockAttributeDefinition.Enum("tone", ["info", "success", "warning"], "语气", defaultValue: "info"))
+            .Attribute(BlockAttributeDefinition.Text("title", "标题", maxLength: 80))
+            .Attribute(BlockAttributeDefinition.RichText("text", "正文"))
+            .Attribute(BlockAttributeDefinition.Boolean("showIcon", "显示图标", defaultValue: true))
+            .Content(BlockContent.None)                           // 原子区块：没有行内内容也没有子区块
+            .Supports(new BlockSupports { Align = ["wide"], BackgroundColor = true, Anchor = true })
+            .Cache(new BlockCache { Vary = ["attrs"] })
+            .RenderWith&lt;CalloutBlock&gt;());
+
+        // 可选：外观变体，渲染成根元素上的 is-style-outline
+        shell.Registry&lt;IBlockStyleRegistry&gt;().AddStyle(Callout, "outline", "描边");
+    }
+}</code></pre>
+
+<h3>属性类型</h3>
+<p>属性 schema 同时被三方使用：服务端补缺省值、编辑器出控件、<code>GET /api/v1/blocks</code> 下发给前端。C# 的工厂方法在 <code>BlockAttributeDefinition</code> 上，JSON 里的类型名是另一套（<code>block.json</code> 与 API 用后者）。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>C#</th><th>JSON 类型</th><th><code>attrs</code> 里存什么</th><th>检查器出什么控件</th></tr>
+  <tr><td><code>Text(name, title, defaultValue, maxLength, pattern)</code></td><td><code>string</code></td><td>字符串</td><td>单行文本（<code>pattern</code> 不匹配就报错不提交）</td></tr>
+  <tr><td><code>Url(name, title, defaultValue)</code></td><td><code>url</code></td><td>字符串（http(s) 或以 <code>/</code> 开头）</td><td>地址输入框</td></tr>
+  <tr><td><code>WholeNumber(name, title, defaultValue, min, max)</code></td><td><code>integer</code></td><td>整数</td><td>数字框（清空给 <code>null</code>）</td></tr>
+  <tr><td><code>Number(…)</code></td><td><code>number</code></td><td>小数</td><td>数字框</td></tr>
+  <tr><td><code>Boolean(name, title, defaultValue)</code></td><td><code>boolean</code></td><td>真 / 假</td><td>开关</td></tr>
+  <tr><td><code>Enum(name, values, title, defaultValue)</code></td><td><code>enum</code></td><td>取值之一</td><td>4 项以内分段按钮，多了下拉</td></tr>
+  <tr><td><code>RichText(name, title)</code></td><td><code>richtext</code></td><td>受限 HTML 字符串</td><td>多行文本（内容属性则在画布里就地编辑）</td></tr>
+  <tr><td><code>PlainText(name, title)</code></td><td><code>richtext</code></td><td>纯文本（不清洗、输出时整段编码）</td><td>同上；代码类区块用</td></tr>
+  <tr><td><code>Media(name, title)</code></td><td><code>media</code></td><td>媒体 ID（整数）</td><td>媒体库选择器</td></tr>
+  <tr><td><code>Ref(name, to, title)</code></td><td><code>ref</code></td><td>目标 ID（整数），<code>to</code> 是 <code>content:{类型}</code> / <code>term:{分类法}</code> / <code>user</code></td><td>搜索选择器</td></tr>
+  <tr><td><code>Color(name, title, defaultValue)</code></td><td><code>color</code></td><td>主题调色板的槽名</td><td>调色板（取 <code>GET /blocks/palette</code>）</td></tr>
+  <tr><td><code>List(name, items, title)</code></td><td><code>array</code></td><td>数组</td><td>JSON 文本框（解析不了不提交）</td></tr>
+  <tr><td><code>Record(name, title)</code></td><td><code>object</code></td><td>对象（内部不校验）</td><td>JSON 文本框</td></tr>
+</table></div>
+<p class="muted">缺省值写在 schema 里，不要在渲染器里兜；渲染前管线会按 <code>Default</code> 补齐缺的键。没声明的键不动也不删，所以编辑器写进去的 supports 隐含属性（<code>align</code>、<code>backgroundColor</code>、<code>anchor</code>、<code>className</code>、<code>style</code>……）不用你声明。</p>
+
+<h3>内容模型</h3>
+<p><code>Content(…)</code> 决定编辑器里这块是什么形状，以及存储里 <code>children</code> 怎么用。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>写法</th><th>画布里</th><th>适合</th></tr>
+  <tr><td><code>BlockContent.None</code></td><td>整块是一个原子：点一下选中整块，界面由编辑模块或服务端预览给</td><td>「配置 + 展示」型区块（绝大多数插件区块）、图片、分隔线</td></tr>
+  <tr><td><code>BlockContent.Inline("text")</code></td><td>这块是文本块，<code>text</code> 这个富文本属性就是它的行内内容，就地编辑</td><td>段落、标题、代码一类</td></tr>
+  <tr><td><code>BlockContent.TextBlocks("text", …)</code></td><td>第一段是 <code>text</code>，后面跟子区块</td><td>列表项、引用</td></tr>
+  <tr><td><code>BlockContent.Blocks("core/paragraph", …)</code></td><td>容器：内容是子区块（参数为空表示任意区块）</td><td>分组、多列、栏</td></tr>
+</table></div>
+<div class="callout warn">
+  <div class="ct">编辑模块与服务端预览只对原子区块生效</div>
+  <p>声明了 <code>Inline</code> / <code>TextBlocks</code> / <code>Blocks</code> 的区块在画布里由编辑器自己按文本或容器来编辑，不画预览、也不加载编辑模块。要自己画界面，内容模型就得是 <code>None</code>。</p>
+</div>
+
+<h3>supports</h3>
+<p>声明了的能力，核心自动出检查器控件，并在渲染时算成根元素的 class 与 id（相当于 WordPress 的 <code>get_block_wrapper_attributes</code>）。值都过白名单和正则，任意字符串进不了 HTML。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>声明</th><th>编辑器写进 <code>attrs</code> 的隐含属性</th><th>渲染出的 class / id</th></tr>
+  <tr><td><code>Align = ["wide", "full"]</code></td><td><code>align</code></td><td><code>alignwide</code> / <code>alignfull</code>（<code>none</code> 不出 class）</td></tr>
+  <tr><td><code>BackgroundColor = true</code></td><td><code>backgroundColor</code></td><td><code>has-background has-{槽名}-background-color</code></td></tr>
+  <tr><td><code>TextColor = true</code></td><td><code>textColor</code></td><td><code>has-text-color has-{槽名}-color</code></td></tr>
+  <tr><td><code>Padding = true</code></td><td><code>padding</code></td><td><code>has-padding-{槽名}</code></td></tr>
+  <tr><td><code>Margin = ["top", "bottom"]</code></td><td><code>marginTop</code> / <code>marginBottom</code></td><td><code>has-margin-top-{槽名}</code> …</td></tr>
+  <tr><td><code>Anchor = true</code></td><td><code>anchor</code></td><td><code>id="…"</code></td></tr>
+  <tr><td><code>ClassName</code>（缺省就是 <code>true</code>）</td><td><code>className</code></td><td>原样加上（按 token 过滤）</td></tr>
+  <tr><td>区块样式（<code>AddStyle</code>）</td><td><code>style</code></td><td><code>is-style-{样式名}</code>（必须登记过）</td></tr>
+</table></div>
+
+<h3>缓存</h3>
+<p><code>Cache(new BlockCache { Vary = […], Tags = […] })</code>，不声明就不缓存。</p>
+<ul>
+  <li><strong>Vary</strong>：<code>attrs</code>（缺省）、<code>context:{键}</code>（父区块下传的上下文，如查询循环里的 <code>contentId</code>）、<code>user</code>。缓存键 = 区块名 + 定义版本 + 属性 + 子树 + 这几项。</li>
+  <li><strong>Tags</strong>：失效标签模板，<code>{attrs.x}</code> 换成属性值，如 <code>content:{attrs.event}</code>；核心另外自动带上 <code>block:{区块名}</code>。</li>
+  <li>渲染器里临时加的标签（<code>context.AddCacheTag("content:42")</code>）只随结果上报给页面缓存，不参与区块缓存的失效；所以「这块随哪条内容失效」能静态算出来的就写在定义里。</li>
+  <li>编辑器预览（<code>Preview = true</code>）不走区块缓存，所以调试渲染器不用清缓存。</li>
+</ul>
+
+<h3>其他</h3>
+<ul>
+  <li><strong><code>Parent("acme.sample/tabs")</code></strong>：只能出现在这些父区块里；声明了就不进插入器的顶层区块组。</li>
+  <li><strong><code>Variation("danger", "警告框", new { tone = "warning" }, icon: "warning")</code></strong>：预设属性组合，插入器里是独立条目。属性对象按 camelCase 序列化。</li>
+  <li><strong><code>ProvidesContext("acme:eventId")</code> / <code>UsesContext("contentId")</code></strong>：父区块把属性下传给子区块。</li>
+  <li><strong>图标</strong>：取规范图标集里的名字（<code>info</code>、<code>warning</code>、<code>calendar</code>、<code>table</code>、<code>quote</code>、<code>media</code>、<code>columns</code>……），取不到的名字画成占位。</li>
+</ul>
+<p>定义也可以放在插件包里，由区块子系统在建站时扫描 <code>blocks/*/block.json</code>（schema <a href="../schemas/block.v1.json">block.v1.json</a>）登记。清单支持除 C# 渲染器与迁移函数之外的全部字段——<code>"render": "render.liquid"</code> 指同目录的模板。清单坏了只记一条日志并跳过，不影响建站。</p>
+
+<h2>三、渲染</h2>
+<h3>C# 渲染器</h3>
+<p>继承 <code>BlockRenderer&lt;TAttrs&gt;</code>，属性按 camelCase 反序列化成 <code>TAttrs</code>（用 <code>record</code> 的位置参数或 <code>set</code>，别用 <code>init</code>）。渲染器从<strong>请求作用域</strong>解析，所以可以直接注入作用域服务；同一次渲染里按类型复用。</p>
+<pre data-title="CalloutBlock.cs"><code class="cs">/// &lt;summary&gt;提示框的属性。&lt;/summary&gt;
+public sealed record CalloutAttrs(string? Tone, string? Title, string? Text, bool? ShowIcon);
+
+public sealed class CalloutBlock : BlockRenderer&lt;CalloutAttrs&gt;
+{
+    public override ValueTask&lt;Html&gt; RenderAsync(BlockRenderContext&lt;CalloutAttrs&gt; context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.TypedAttrs is not { } attrs || string.IsNullOrEmpty(attrs.Text))
+        {
+            return new ValueTask&lt;Html&gt;(Html.Empty);          // 没填正文：前台什么都不输出
+        }
+
+        var tone = attrs.Tone is "success" or "warning" ? attrs.Tone : "info";
+        var html = new StringBuilder(160);
+        // Wrapper(自己的 class)：supports 算出来的 class 与 id 合并进同一个 class 属性，放在根元素上
+        html.Append("&lt;div").Append(context.Wrapper("ac-callout ac-callout--" + tone)).Append('&gt;');
+        if (attrs.Title is { Length: &gt; 0 } title)
+        {
+            html.Append("&lt;strong class=\"ac-callout__title\"&gt;").Append(Html.Escape(title)).Append("&lt;/strong&gt;");
+        }
+
+        // 富文本属性保存时已按白名单清洗，这里原样输出；普通字符串一律 Html.Escape
+        html.Append("&lt;p&gt;").Append(attrs.Text).Append("&lt;/p&gt;&lt;/div&gt;\n");
+        return new ValueTask&lt;Html&gt;(new Html(html.ToString()));
+    }
+}</code></pre>
+<p>要取数据就注入服务，示例插件的活动卡片是这么写的（<code>samples/Events/EventCardBlock.cs</code>）：</p>
+<pre data-title="注入作用域服务 + 子区块 + 缓存标签"><code class="cs">public sealed class EventCardBlock(IContentStore contents, IPermalinkRouter router) : BlockRenderer&lt;EventCardAttrs&gt;
+{
+    public override async ValueTask&lt;Html&gt; RenderAsync(BlockRenderContext&lt;EventCardAttrs&gt; context)
+    {
+        var content = await contents.GetAsync(id, context.CancellationToken).ConfigureAwait(false);
+        context.AddCacheTag($"content:{id}");                  // 这次渲染附带的失效标签
+        _ = context.ChildrenHtml;                              // 子区块已经渲染好，拼好的 HTML 在这里
+        _ = context.Services;                                  // 还要别的服务时从这里解析
+        _ = context.Context["contentId"];                      // 父区块 / 页面下传的上下文
+        return new Html("…");
+    }
+}</code></pre>
+
+<h3>Liquid 模板</h3>
+<p>不想写 C# 的区块可以用 Liquid：<code>block.json</code> 里写 <code>"render": "render.liquid"</code>（相对清单目录），或者在 C# 里给一个能找到的文件路径——<code>RenderLiquid</code> 不做相对路径解析，所以要自己拼：</p>
+<pre data-title="两种给模板的方式"><code class="cs">// 推荐：清单 + 同目录模板，blocks/callout/block.json 里 "render": "render.liquid"
+// C# 里登记时自己拼绝对路径
+.RenderLiquid(Path.Combine(shell.Plugin.Directory, "blocks", "callout", "render.liquid"))</code></pre>
+<pre data-title="blocks/callout/render.liquid"><code class="liquid">&lt;div {{ block.wrapper_attributes }}&gt;
+  &lt;div class="ac-callout ac-callout--{{ attrs.tone }}"&gt;
+    {% if attrs.title != "" %}&lt;strong class="ac-callout__title"&gt;{{ attrs.title }}&lt;/strong&gt;{% endif %}
+    &lt;p&gt;{{ attrs.text }}&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<p>模板里能看到 <code>block</code>（<code>id</code>、<code>type</code>、<code>wrapper_attributes</code>、<code>attrs</code>）、<code>attrs</code>、<code>children</code>（已渲染的子区块）、<code>context</code>；过滤器、标签、翻译表与页面模板完全一样。两点注意：</p>
+<ul>
+  <li><code>block.wrapper_attributes</code> 已经包含 <code>class="…"</code>，所以根元素上别再写 <code>class</code>——自己的 class 放到内层元素，或改用 C# 渲染器的 <code>context.Wrapper("自己的 class")</code> 合并。</li>
+  <li>模板上下文里的属性是纯字符串，输出时会被 HTML 转义。<strong>富文本属性要原样输出 HTML 就得用 C# 渲染器。</strong></li>
+  <li>空字符串在 Liquid 里算真，所以判断「填了没」要写成 <code>{% if attrs.title != "" %}</code>。</li>
+</ul>
+
+<h3>主题覆盖</h3>
+<p>主题（含子主题与在线覆盖层）放一个 <code>blocks/{命名空间}/{名字}.liquid</code> 就能接管任何区块的渲染——<code>blocks/acme.sample/callout.liquid</code>。有覆盖时连 C# 渲染器都让位。所以：前台 HTML 的结构尽量简单，class 命名带上自己的前缀，让主题好覆盖。</p>
+
+<h3>样式与前台模块</h3>
+<p><code>.Assets(style, viewModule)</code> 里写相对插件 <code>wwwroot</code> 的路径（<strong>不带</strong> <code>wwwroot/</code> 前缀），装上后对外是 <code>/_plugins/{插件 ID}/{版本}/…</code>，长期缓存。</p>
+<pre data-title="登记区块资源"><code class="cs">.Assets("callout.css", viewModule: "callout-view.js")     // → /_plugins/acme.sample/0.1.0/callout.css</code></pre>
+<div class="callout warn">
+  <div class="ct">现在还要自己排队</div>
+  <p>管线第七步「资源」还没接上，定义里的 <code>style</code> / <code>viewModule</code> 目前只随 <code>GET /blocks</code> 下发给编辑器。要保证前台加载，仍按资源注册表的老办法来（注意这里的路径<strong>要带</strong> <code>wwwroot/</code>）：</p>
+</div>
+<pre data-title="EventsPlugin.cs 的做法"><code class="cs">shell.Assets.Style("acme-callout", "wwwroot/callout.css");
+shell.Hooks.On(AssetHooks.Enqueue, static (e, _) =&gt;
+{
+    e.Queue.Enqueue("acme-callout");
+    return ValueTask.CompletedTask;
+}, id: "enqueue");</code></pre>
+
+<h2>四、零 JS 就能用</h2>
+<p>定义 + 渲染器写完，装上插件，编辑器里立刻就有这块，不需要任何前端构建：</p>
+<div class="vflow">
+  <div class="st"><span class="hook">插入器</span><b>有条目</b>：标题、说明、图标、关键词、分类都来自定义，变体各占一条；斜杠菜单与列表视图同步</div>
+  <div class="st"><span class="hook">画布</span><b>服务端预览</b>：<code>POST /api/v1/blocks/render</code> 渲染这一块（防抖 300 ms、按「类型 + 属性 + 子区块」缓存、属性再变就取消上一次），点一下选中整块；左上角一个「活动卡片 · 插件」的小标</div>
+  <div class="st"><span class="hook">检查器</span><b>属性控件</b>：按属性 schema 一个类型一个控件（见第二节的表）；内容属性与 <code>align</code> 不在这里出</div>
+  <div class="st"><span class="hook">检查器</span><b>supports 面板</b>：样式变体、对齐、颜色（主题调色板）、间距、锚点、自定义类</div>
+</div>
+<p>什么时候才需要编辑模块？</p>
+<ul>
+  <li>要<strong>就地编辑</strong>（在画布里直接改文字、拖拽、调尺寸），而不是在右栏填表；</li>
+  <li>属性之间有<strong>联动</strong>（选了来源才能选字段），或者要调自己的接口做搜索、预览、取数；</li>
+  <li>服务端预览撑不住（每次改属性都要一次请求，或者渲染结果在编辑器里不可点）。</li>
+</ul>
+<p>反过来说，「挑一条数据 + 展示」这类区块（实际中占大多数）不要写 JS，自动界面已经够用。</p>
+
+<h2>五、编辑模块</h2>
+<p>编辑模块是插件 <code>wwwroot</code> 下的一个 ES 模块，默认导出 <code>defineBlockEditor({…})</code> 的结果。编辑器在画布里第一次遇到这种区块时动态 <code>import()</code> 它，同一个模块只取一次。</p>
+<pre data-title="三个插槽"><code class="ts">import { defineBlockEditor, InspectorPanel, SelectControl } from "@netpress/editor-sdk";
+
+export default defineBlockEditor&lt;{ tone: string; title: string; text: string }&gt;({
+  /** 必填：画布里这块长什么样。只想沿用服务端预览就 ({ preview }) =&gt; preview()。 */
+  edit: ({ attrs, setAttrs, selected, preview }) =&gt; preview(),
+  /** 可选：检查器里追加的面板，排在自动生成的属性控件之后、supports 面板之前。 */
+  inspector: ({ attrs, setAttrs }) =&gt; (
+    &lt;InspectorPanel title="语气"&gt;
+      &lt;SelectControl id="tone" label="语气" value={attrs.tone}
+        options={[{ value: "info", label: "提示" }, { value: "warning", label: "警告" }]}
+        onChange={(tone) =&gt; setAttrs({ tone })} /&gt;
+    &lt;/InspectorPanel&gt;
+  ),
+  /** 可选：区块工具栏中间那一段追加的按钮。 */
+  toolbar: ({ attrs, setAttrs }) =&gt; null,
+  /** 可选：关掉按属性 schema 自动生成的那组控件（自己全画了才关）。 */
+  autoInspector: false,
+});</code></pre>
+<p>三个插槽拿到的是同一份 props（<code>BlockEditProps</code>）：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>props</th><th>是什么</th></tr>
+  <tr><td><code>id</code> / <code>name</code></td><td>这块的区块 id 与类型名</td></tr>
+  <tr><td><code>attrs</code></td><td>当前属性（按定义顺序补齐，缺的用缺省值）</td></tr>
+  <tr><td><code>setAttrs(patch)</code></td><td>改属性，只给改了的那几个；进撤销历史</td></tr>
+  <tr><td><code>selected</code></td><td>这块现在是不是选中的</td></tr>
+  <tr><td><code>preview()</code></td><td>服务端预览元素，当成子元素放进自己的界面里</td></tr>
+  <tr><td><code>context</code></td><td><code>apiBase</code>（<code>/api/v1</code>）、<code>csrf</code>（写请求要带的头与令牌）、<code>locale</code>、<code>user</code>（含能力）、<code>contentId</code> / <code>contentType</code>（新建时为 <code>null</code>）</td></tr>
+  <tr><td><code>definition</code></td><td>定义里用得到的那部分：<code>name</code>、<code>title</code>、<code>icon</code>、<code>pluginId</code>、<code>attributes</code></td></tr>
+  <tr><td><code>children</code></td><td>子区块（容器型才有）</td></tr>
+</table></div>
+<p>SDK 同时导出检查器用的控件库，与自动检查器用的是同一批，样式现成：<code>TextControl</code>、<code>NumberControl</code>、<code>ToggleControl</code>、<code>SelectControl</code>、<code>ColorControl</code>、<code>MediaControl</code>、<code>RefControl</code>、<code>JsonControl</code>、<code>RichTextControl</code>、<code>FieldFrame</code>，加上 <code>InspectorPanel</code>（折叠组）、<code>Icon</code>（规范图标）、<code>mediaPicker()</code>（宿主的媒体库选择器）、<code>createPreviewClient</code> / <code>useServerPreview</code> / <code>ServerPreview</code>（服务端预览）。控件都是受控的：<code>id</code> / <code>label</code> / <code>value</code> / <code>onChange</code>，再加各自的几个。</p>
+
+<h3>写法一：不打包</h3>
+<p>共享依赖由后台的 import map 提供，所以不加构建步骤也能写——只是不能用 JSX，直接 <code>h()</code>。示例插件的「近期活动」区块就是这样（<code>samples/Events/wwwroot/admin/upcoming-block.js</code>）：</p>
+<pre data-title="wwwroot/admin/upcoming-block.js"><code class="ts">// import map 提供的说明符：preact、preact/hooks、react（实为 preact/compat）、react-dom、
+// react/jsx-runtime、prosemirror-*、@netpress/editor-sdk。只写说明符，不打包副本。
+import { defineBlockEditor, InspectorPanel, NumberControl } from "@netpress/editor-sdk";
+import { h } from "preact";
+
+export default defineBlockEditor({
+  edit: ({ attrs, preview }) =&gt;
+    h("div", { class: "ev-upcoming__edit" }, [
+      h("div", { key: "n", class: "np-help" }, `显示 ${attrs.limit ?? 3} 条`),
+      preview(),
+    ]),
+  inspector: ({ attrs, setAttrs }) =&gt;
+    h(InspectorPanel, { title: "近期活动" },
+      h(NumberControl, {
+        id: "limit", label: "条数", min: 1, max: 20,
+        value: attrs.limit ?? 3,
+        onChange: (limit) =&gt; setAttrs({ limit }),
+      })),
+});</code></pre>
+<pre data-title="登记"><code class="cs">.Editor("admin/upcoming-block.js")                       // 第二个参数是编辑器里的样式表</code></pre>
+
+<h3>写法二：打包（TypeScript + Vite）</h3>
+<p>要 JSX 和类型检查就加一个前端工程，产物放进 <code>wwwroot</code>。关键是把宿主提供的说明符列进 <code>external</code>，<strong>一个都不要打进包里</strong>。模板 <code>dotnet new netpress-plugin</code> 自带这样一个 <code>editor/</code> 工程，产物是 <code>wwwroot/admin/callout.js</code>：</p>
+<pre data-title="editor/vite.config.ts"><code class="ts">import { defineConfig } from "vite";
+
+// 后台 import map 提供的说明符，一律外部化
+const SHARED = [
+  "react", "react-dom", "react-dom/client", "react/jsx-runtime",
+  "preact", "preact/hooks", "@netpress/editor-sdk",
+];
+
+export default defineConfig({
+  esbuild: { jsx: "automatic", jsxImportSource: "preact" },
+  build: {
+    lib: { entry: "src/callout.tsx", formats: ["es"], fileName: () =&gt; "callout.js" },
+    outDir: "../wwwroot/admin",
+    emptyOutDir: false,
+    rollupOptions: { external: SHARED },
+  },
+});</code></pre>
+<p>工程的 <code>tsconfig.json</code> 用 <code>"jsx": "react-jsx"</code> + <code>"jsxImportSource": "preact"</code>，<code>@netpress/editor-sdk</code> 作为依赖只提供类型与运行期说明符（运行期那一份由后台给，插件装不装它都是同一个实例）。</p>
+
+<h3>路径、CSP、兜底</h3>
+<ul>
+  <li><code>Editor(module, style)</code> 里的路径相对插件 <code>wwwroot</code>；<code>GET /api/v1/blocks</code> 下发时换成站内地址 <code>/_plugins/{插件 ID}/{版本}/admin/callout.js</code>，编辑器 <code>import()</code> 的就是它。<code>editorStyle</code> 由编辑器在第一次加载模块时插一个 <code>&lt;link&gt;</code>。</li>
+  <li>推荐的后台 CSP 是 <code>script-src 'self' 'nonce-{nonce}'</code>，所以<strong>编辑模块必须同源</strong>——从 CDN 直接 <code>import</code> 会被拦掉。第三方库要么打进自己的包，要么等它进 import map。</li>
+  <li>模块取不到、不是 <code>defineBlockEditor</code> 的结果、加载出错，都当「没有编辑模块」：退回服务端预览，控制台记一条，编辑页不会白屏。</li>
+</ul>
+
+<h2>六、测试</h2>
+<p><code>NetPress.Testing</code> 的 <code>ShellFixture</code> 一行起一个完整站点（临时 SQLite 库，内容、路由、主题、区块、API 都就位），把定义、渲染、接口三件事一起断言。</p>
+<pre data-title="tests/Acme.Sample.Tests/CalloutBlockTests.cs"><code class="cs">public sealed class CalloutBlockTests
+{
+    private static CancellationToken Ct =&gt; TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 提示框登记渲染并出现在接口里()
+    {
+        await using var fixture = new ShellFixture();
+        await using var site = await fixture.CreateSiteAsync(new TestSiteOptions(), plugins: [typeof(SamplePlugin)], cancellationToken: Ct);
+
+        // 1. 注册表：定义进来了，而且记在本插件名下
+        var definition = site.Services.GetRequiredService&lt;IBlockRegistry&gt;().Find(SamplePlugin.Callout);
+        Assert.NotNull(definition);
+        Assert.Equal("acme.sample", definition.PluginId);
+        Assert.Equal(BlockRenderKind.Renderer, definition.Render.Kind);
+        var tone = definition.Attribute("tone");
+        Assert.NotNull(tone);
+        Assert.Equal(BlockAttributeType.Enum, tone.Type);
+
+        // 2. 渲染：走一遍真管线（补缺省值、迁移、supports 包装、钩子）
+        var block = new Block
+        {
+            Id = "k3p",
+            Type = SamplePlugin.Callout,
+            Attrs = JsonSerializer.SerializeToElement(new { tone = "warning", title = "升级前", text = "先备份。", align = "wide" }, BlockRenderer.JsonOptions),
+        };
+        var rendered = await site.Services.GetRequiredService&lt;IBlockRenderer&gt;().RenderBlockAsync(block, cancellationToken: Ct);
+        Assert.Equal(
+            "&lt;div class=\"ac-callout ac-callout--warning alignwide\"&gt;&lt;strong class=\"ac-callout__title\"&gt;升级前&lt;/strong&gt;&lt;p&gt;先备份。&lt;/p&gt;&lt;/div&gt;\n",
+            rendered.Html.ToString());
+        Assert.Contains("block:" + SamplePlugin.Callout, rendered.CacheTags);
+
+        // 3. 接口：编辑器启动时取的那份定义列表（要登录）
+        var user = await SignInAsync(site);
+        var list = await site.SendAsync(new TestRequest("/api/v1/blocks") { User = user }, Ct);
+        Assert.Equal(200, list.StatusCode);
+        Assert.Contains(SamplePlugin.Callout, list.Body, StringComparison.Ordinal);
+
+        // 4. 单块预览：画布里看到的就是这段 HTML
+        var preview = await site.SendAsync(new TestRequest("/api/v1/blocks/render")
+        {
+            Method = "POST",
+            User = user,
+            Body = $$"""{ "block": { "type": "{{SamplePlugin.Callout}}", "attrs": { "tone": "info", "text": "你好" } } }""",
+        }, Ct);
+        Assert.Equal(200, preview.StatusCode);
+        Assert.Contains("ac-callout--info", preview.Body, StringComparison.Ordinal);
+    }
+
+    /// &lt;summary&gt;建一个管理员并拿到它的身份（两个接口都要登录）。&lt;/summary&gt;
+    private static async Task&lt;ClaimsPrincipal&gt; SignInAsync(TestSite site)
+    {
+        var result = await site.Users.SaveAsync(new UserDraft { UserName = "admin", Email = "admin@example.com", Roles = [CoreRoles.Administrator] }, "secret-pass-1", Ct);
+        return NetPressClaims.ForUser(result.User!.Id, "admin");
+    }
+}</code></pre>
+<ul>
+  <li>渲染断言用整段字符串相等，class 的顺序、尾部换行都盯住——结构变了测试就该红。</li>
+  <li>只测定义、不需要数据库时，用不带 <code>TestSiteOptions</code> 的 <code>CreateSiteAsync(plugins)</code>，更快。</li>
+  <li>编辑模块的单元测试用 vitest 直接调 <code>edit()</code> / <code>inspector()</code>（props 自己造，<code>preview: () =&gt; null</code>）；整条路（插入器 → 画布 → 检查器）留给 Playwright，不是每个区块都要。</li>
+</ul>
+
+<h2>七、常见问题</h2>
+<h3>属性改了名怎么办</h3>
+<p>把 <code>Version</code> 加一，再给一个 <code>Migrate</code>。读取时发现存储里的 <code>v</code> 低于定义的版本就调用它，已存的内容不用动，也不会「区块校验失败」。</p>
+<pre data-title="v1 的 text → v2 的 body"><code class="cs">.Version(2)
+.Migrate(static (attrs, from) =&gt;
+{
+    if (from &lt; 2 &amp;&amp; attrs["text"] is { } text)
+    {
+        attrs["body"] = text.DeepClone();
+        attrs.Remove("text");
+    }
+
+    return attrs;
+})</code></pre>
+<p>没有迁移函数时只会盖上新版本号，所以<strong>改了属性形状一定要配迁移</strong>。迁移只在渲染 / 读取时生效，不回写数据库；下次保存那块内容才落成新形状。</p>
+
+<h3>我的区块在编辑器里是个灰框 / 空白</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>看到什么</th><th>一般是</th></tr>
+  <tr><td>插入器里根本没有这块</td><td>插件没启用，或登记抛了异常（看日志）；<code>block.json</code> 名字不合法被跳过；<code>Parent(…)</code> 限制了位置</td></tr>
+  <tr><td>画布里一直「正在加载编辑模块…」或退回了预览</td><td>模块地址 404（路径写错、带了 <code>wwwroot/</code> 前缀）、模块没有默认导出 <code>defineBlockEditor</code> 的结果、被 CSP 拦掉。浏览器控制台会有一条 <code>[editor] 区块 … 的编辑模块 … 取不到</code></td></tr>
+  <tr><td>预览是空的</td><td>渲染器返回了 <code>Html.Empty</code>（属性没填全时这是对的）；或者没声明渲染方式（<code>Render.Kind = none</code>）；或者渲染抛了异常——看 <code>POST /blocks/render</code> 的响应</td></tr>
+  <tr><td>预览的样子和前台不一样</td><td>区块的前台样式表没进编辑器：用 <code>Editor(module, style)</code> 的第二个参数给编辑器一份，或让样式随主题进画布（画布套的是主题样式，见 <a href="../design/18-blocks-editor.html">18</a>）</td></tr>
+  <tr><td>停用插件后旧内容里那块变成占位</td><td>正常：未知类型前台不输出、后台显示占位并原样保留，装回插件就恢复</td></tr>
+</table></div>
+
+<h3>不要把 preact / react 打进包里</h3>
+<p>宿主的 import map 已经提供 <code>preact</code>、<code>preact/hooks</code>、<code>react</code>（实为 <code>preact/compat</code>）、<code>react-dom</code>、<code>react/jsx-runtime</code>、<code>prosemirror-*</code>、<code>@netpress/editor-sdk</code>。打一份副本进插件包，轻则体积翻倍，重则两份 preact / ProseMirror 各有一套内部状态，hooks 和插件键会撞，表现是「控件点了没反应」。<code>external</code> 列表照抄上面那份。</p>
+
+<h3>富文本属性会被清洗</h3>
+<p>保存时按白名单清洗所有已登记区块的 <code>richtext</code> 属性（<code>strong</code>、<code>em</code>、<code>a</code>、<code>code</code>、<code>mark</code>、<code>sub</code>、<code>sup</code>、<code>br</code> 等），脚本、事件属性、危险协议一律去掉；<code>PlainText</code> 声明的属性不清洗但输出时整段编码。所以：别想在富文本属性里塞 <code>&lt;iframe&gt;</code> 或行内样式，那是区块结构该做的事。渲染器里拿到的富文本已经干净，可以直接输出；其他字符串一律 <code>Html.Escape</code>。</p>
+
+<h3>几个零碎的坑</h3>
+<ul>
+  <li><strong>属性类型用 <code>record</code> 的位置参数或 <code>set</code>，别用 <code>init</code></strong>：源生成反序列化下 <code>init</code> 属性的缺省值会变 <code>null</code>。</li>
+  <li><strong>资源路径两套规则</strong>：区块定义的 <code>Editor</code> / <code>Assets</code> 写相对 <code>wwwroot</code> 的路径（<code>admin/callout.js</code>），资源注册表 <code>shell.Assets.Style</code> 要带前缀（<code>wwwroot/callout.css</code>）。</li>
+  <li><strong>别在根元素外再包一层</strong>：supports 的 class 与 id 要落在你自己的根元素上，外面再包 <code>&lt;div&gt;</code> 会让对齐和颜色失效。</li>
+  <li><strong><code>Blocks.Rendered</code> 钩子是同步热路径</strong>：别在里面做 I/O。要异步就改属性（<code>Blocks.Attributes</code>）或接管（<code>Blocks.Takeover</code>）。</li>
+  <li><strong>开发时改了 JS 模块没生效</strong>：插件静态资源按版本段长期缓存（<code>immutable</code>），改完硬刷新，或把插件版本号加一。</li>
+</ul>
+
+<h2>相关</h2>
+<ul>
+  <li><a href="../design/18-blocks-editor.html">18 区块与编辑器</a>——存储格式、渲染管线七步与三个钩子、编辑器架构、自动生成的编辑界面。</li>
+  <li><a href="../design/15-plugins.html">15 插件系统设计</a>——插件包布局（<code>wwwroot</code>、<code>blocks/</code>）、清单、加载隔离、生命周期、安装与更新。</li>
+  <li><a href="../design/19-admin-api.html">19 后台、API 与权限</a>——JS 应用页与挂载点约定、import map、CSP 与 nonce、REST 与能力。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

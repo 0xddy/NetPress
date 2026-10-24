@@ -2,8 +2,8 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import { MediaControl } from "./MediaControl";
-import type { MediaValue } from "./types";
+import { MediaControl } from "@netpress/editor-sdk";
+import type { MediaValue } from "@netpress/editor-sdk";
 
 const hosts: HTMLElement[] = [];
 

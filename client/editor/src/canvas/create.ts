@@ -43,7 +43,7 @@ import { clearFormats } from "./marks";
 import { decorationsPlugin } from "./decorations";
 import { filesPlugin } from "./files";
 import { tableKeymap } from "./table";
-import { createNodeViews } from "./views";
+import { createNodeViews, type PluginSupport } from "./views";
 import { createPastePlugin } from "../paste";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
@@ -63,6 +63,8 @@ export interface CanvasOptions {
   readonly media?: MediaService | undefined;
   /** 读屏播报（上传结果等）。 */
   readonly announce?: ((text: string) => void) | undefined;
+  /** 插件区块的依赖（服务端预览、编辑模块、宿主信息）；没有宿主时不给。 */
+  readonly plugins?: PluginSupport | undefined;
 }
 
 /** 画布句柄。 */
@@ -76,6 +78,8 @@ export interface Canvas {
   readonly media: MediaService;
   /** 画布事件总线（工具栏 ↔ 节点视图，见 views/types.ts）。 */
   readonly events: EventTarget;
+  /** 插件区块的依赖；没有宿主时 null。 */
+  readonly plugins: PluginSupport | null;
   /** 当前文档的区块树。 */
   getTree(): BlockTree;
   /** 换一棵树（撤销历史清空）。 */
@@ -249,8 +253,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const catalog = buildCatalog(options.definitions);
   const slash: SlashOptions = {
     codec,
-    search: (query) => searchCatalog(catalog, query).map((item) => item.definition),
-    onInsert: (definition) => pushRecent(definition.name),
+    search: (query) => searchCatalog(catalog, query),
+    onInsert: (key) => void pushRecent(key),
   };
   const media = options.media ?? nullMediaService;
   const announce = options.announce ?? (() => {});
@@ -277,7 +281,11 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   element.classList.add("npe-canvas");
   const view = new EditorView(element, {
     state,
-    nodeViews: createNodeViews({ media, announce, events }),
+    nodeViews: createNodeViews(
+      { media, announce, events, plugins: options.plugins },
+      codec,
+      options.definitions,
+    ),
     attributes: {
       class: "npe-doc",
       role: "textbox",
@@ -312,6 +320,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     slash,
     media,
     events,
+    plugins: options.plugins ?? null,
     getTree: () => docToTree(codec, view.state.doc),
     setTree(tree) {
       view.updateState(EditorState.create({ doc: treeToDoc(codec, tree), plugins: plugins() }));

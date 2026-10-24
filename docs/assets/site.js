@@ -41,6 +41,9 @@
       { href: "plan/37-admin-phase6.html", num: "37", title: "阶段 6 管理后台：实施计划" },
       { href: "plan/38-block-editor-phase7.html", num: "38", title: "阶段 7 区块编辑器：实施计划" },
     ]},
+    { group: "四、指南", items: [
+      { href: "guide/writing-a-block.html", num: "", title: "怎么写一个区块" },
+    ]},
   ];
 
   const body = document.body;

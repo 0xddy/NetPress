@@ -3,7 +3,10 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@netpress/editor-sdk": ["../editor-sdk/src/index.ts"]
+    }
   },
   "include": [
     "src",
@@ -11,6 +14,7 @@
     "shared.ts",
     "vite.config.ts",
     "vite.vendor.config.ts",
+    "vite.sdk.config.ts",
     "vite.spike.config.ts",
     "vitest.config.ts"
   ],

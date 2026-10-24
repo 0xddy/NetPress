@@ -1,12 +1,13 @@
 /**
  * 插入器面板（E2）：搜索框自动聚焦；最近使用排最前；按分类分组，插件区块带「插件」标；
+ * 区块的变体（预设属性组合）各占一条，排在它的定义后面；
  * 点一下插到插入点（当前区块后面 / 区块之间的「+」/ 替换空段落）。所在容器限定子类型时（多列里只能放栏）只放得下的能点。
  */
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   canInsert,
   definitionOf,
-  insertBlock,
+  insertBlockWith,
   insertionPoint,
   type InsertionPoint,
 } from "../canvas/blocks";
@@ -17,6 +18,7 @@ import { clampLeft, px } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import {
   buildCatalog,
+  catalogItems,
   groupCatalog,
   loadRecent,
   pushRecent,
@@ -54,10 +56,10 @@ export function Inserter({ store, at, anchor, container, onClose, announce }: In
   const point: InsertionPoint = insertionPoint(state, at);
   const parentDefinition = definitionOf(codec, point.parent.type);
   const restricted = parentDefinition?.content.allowed ?? [];
-  const allowedItems: CatalogItem[] = restricted
+  const allowedDefinitions: BlockDefinition[] = restricted
     .map((name) => codec.definitions.get(name))
-    .filter((d): d is BlockDefinition => d !== undefined)
-    .map((definition) => ({ definition, plugin: false }));
+    .filter((d): d is BlockDefinition => d !== undefined);
+  const allowedItems: CatalogItem[] = allowedDefinitions.flatMap((d) => catalogItems(d));
 
   const enabled = (definition: BlockDefinition): boolean => {
     const type = codec.schema.nodes[nodeName(definition.name)];
@@ -73,10 +75,11 @@ export function Inserter({ store, at, anchor, container, onClose, announce }: In
     return () => document.removeEventListener("mousedown", onDown, true);
   }, [onClose]);
 
-  const insert = (definition: BlockDefinition) => {
-    if (!insertBlock(codec, definition, at)(view.state, view.dispatch)) return;
-    setRecent(pushRecent(definition.name));
-    announce(`已插入${definition.title}`);
+  const insert = (item: CatalogItem) => {
+    const attrs = item.variation?.attributes;
+    if (!insertBlockWith(codec, item.definition, attrs, at)(view.state, view.dispatch)) return;
+    setRecent(pushRecent(item.key));
+    announce(`已插入${item.title}`);
     onClose();
     view.focus();
   };
@@ -130,7 +133,7 @@ export function Inserter({ store, at, anchor, container, onClose, announce }: In
         items: [...searchCatalog(allowedItems, trimmed), ...searchCatalog(rest, trimmed)],
       },
     ];
-    help = `${parentDefinition.title}里只能放${allowedItems.map((i) => i.definition.title).join("、")}。`;
+    help = `${parentDefinition.title}里只能放${allowedDefinitions.map((d) => d.title).join("、")}。`;
   } else if (trimmed !== "") {
     groups = [{ key: "results", label: "", items: searchCatalog(catalog, trimmed) }];
   } else {
@@ -183,13 +186,13 @@ export function Inserter({ store, at, anchor, container, onClose, announce }: In
                     <button
                       type="button"
                       class="npe-tile"
-                      key={item.definition.name}
+                      key={item.key}
                       disabled={!enabled(item.definition)}
-                      title={item.definition.description ?? undefined}
-                      onClick={() => insert(item.definition)}
+                      title={item.description ?? undefined}
+                      onClick={() => insert(item)}
                     >
-                      <Icon name={item.definition.icon} size={22} />
-                      <span class="npe-tile__title">{item.definition.title}</span>
+                      <Icon name={item.icon} size={22} />
+                      <span class="npe-tile__title">{item.title}</span>
                       {item.plugin && <span class="np-badge np-badge--outline">插件</span>}
                     </button>
                   ))}

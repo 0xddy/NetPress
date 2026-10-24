@@ -4,8 +4,11 @@
  * 没有（验证页、vitest）时用 `nullMediaService`：查不到、传不了、解析不了、选不了，界面据此退化。
  * 节点视图（图片 / 图集 / 视频 / 嵌入）与文件拖放 / 粘贴插件只认这个接口，测试里换成假的。
  */
+import { mediaPicker, type MediaChoice, type PickOptions } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import { Capabilities } from "./capabilities";
+
+export type { MediaChoice, PickOptions } from "@netpress/editor-sdk";
 
 /** 媒体库里的一项（`GET /media/{id}` 的子集）。 */
 export interface MediaInfo {
@@ -32,13 +35,6 @@ export interface EmbedInfo {
 /** 上传进度（0–1）；浏览器 fetch 不报上传进度，所以只有 0 → 1 两档，界面按「上传中」显示。 */
 export type UploadProgress = (fraction: number) => void;
 
-/** 选择器的选项（与 npui 的 PickOptions 一致）。 */
-export interface PickOptions {
-  /** MIME 前缀（`image/`、`video/`）。 */
-  readonly mime?: string | undefined;
-  readonly multiple?: boolean | undefined;
-}
-
 /** 媒体服务。 */
 export interface MediaService {
   /** 能不能上传（有 media:upload 能力且有宿主）。 */
@@ -55,33 +51,8 @@ export interface MediaService {
   pick(options?: PickOptions): Promise<readonly MediaInfo[] | null>;
 }
 
-/** npui 选择器交回来的一项（npui 的 MediaChoice，只声明用得到的字段）。 */
-export interface MediaChoice {
-  readonly id: number;
-  readonly url?: string | undefined;
-  readonly thumbUrl?: string | undefined;
-  readonly title?: string | undefined;
-  readonly fileName?: string | undefined;
-  readonly alt?: string | undefined;
-  readonly mimeType?: string | undefined;
-  readonly width?: number | undefined;
-  readonly height?: number | undefined;
-}
-
-declare global {
-  interface Window {
-    /** 后台的 NP/UI 行为层；编辑器只用媒体选择器。 */
-    npui?:
-      | {
-          readonly pickMedia?: (options?: PickOptions) => Promise<readonly MediaChoice[] | null>;
-        }
-      | undefined;
-  }
-}
-
-function picker(): ((options?: PickOptions) => Promise<readonly MediaChoice[] | null>) | undefined {
-  return typeof window === "undefined" ? undefined : window.npui?.pickMedia;
-}
+// window.npui 的类型与取法在 @netpress/editor-sdk（host.ts），控件与这里共用
+const picker = mediaPicker;
 
 /** 没有宿主时的空服务。 */
 export const nullMediaService: MediaService = {

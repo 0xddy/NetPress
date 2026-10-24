@@ -16,7 +16,7 @@ const source = path.join(
     "canvas-components",
     "Icon.dc.html",
 );
-const target = path.join(here, "..", "src", "ui", "icons.g.ts");
+const target = path.join(here, "..", "..", "editor-sdk", "src", "ui", "icons.g.ts");
 
 const html = fs.readFileSync(source, "utf8");
 const match = html.match(/<script type="text\/x-dc" data-dc-script[^>]*>([\s\S]*?)<\/script>/);

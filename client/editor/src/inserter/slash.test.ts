@@ -2,19 +2,30 @@ import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
-import { buildSchema } from "../schema/schema";
+import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
-import { buildCatalog, searchCatalog } from "./catalog";
+import { buildCatalog, catalogItems, searchCatalog } from "./catalog";
 import { insertFromSlash, slashItems, slashKey, slashPlugin, type SlashOptions } from "./slash";
 
-const schema = buildSchema(CORE_BLOCKS);
-const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
-const catalog = buildCatalog(CORE_BLOCKS);
-const inserted: BlockDefinition[] = [];
+/** 分组加一个「卡片」变体（本地镜像里没有变体）。 */
+const group: BlockDefinition = {
+  ...indexDefinitions(CORE_BLOCKS).get("core/group")!,
+  variations: [
+    { name: "card", title: "卡片", attributes: { tagName: "section", backgroundColor: "primary" } },
+  ],
+};
+const DEFINITIONS: readonly BlockDefinition[] = CORE_BLOCKS.map((d) =>
+  d.name === "core/group" ? group : d,
+);
+
+const schema = buildSchema(DEFINITIONS);
+const codec = createCodec(schema, indexDefinitions(DEFINITIONS));
+const catalog = buildCatalog(DEFINITIONS);
+const inserted: string[] = [];
 const options: SlashOptions = {
   codec,
-  search: (query) => searchCatalog(catalog, query).map((i) => i.definition),
-  onInsert: (d) => inserted.push(d),
+  search: (query) => searchCatalog(catalog, query),
+  onInsert: (key) => inserted.push(key),
 };
 
 function viewOf(json = `{"v":1,"blocks":[]}`): EditorView {
@@ -42,7 +53,7 @@ describe("斜杠菜单", () => {
     expect(slashKey.getState(view.state)).toMatchObject({ active: true, query: "", index: 0 });
     type(view, "标");
     expect(slashKey.getState(view.state)?.query).toBe("标");
-    expect(slashItems(options, view.state).items.map((d) => d.name)).toEqual(["core/heading"]);
+    expect(slashItems(options, view.state).items.map((i) => i.key)).toEqual(["core/heading"]);
   });
 
   it("↑↓ 选、回车插入并把 / 词删掉", () => {
@@ -61,8 +72,22 @@ describe("斜杠菜单", () => {
     const blocks = docToTree(codec, view.state.doc).blocks;
     expect(blocks.map((b) => b.type)).toEqual(["core/quote"]);
     expect(view.state.doc.textContent).toBe("");
-    expect(inserted.at(-1)?.name).toBe("core/quote");
+    expect(inserted.at(-1)).toBe("core/quote");
     expect(slashKey.getState(view.state)?.active).toBe(false);
+  });
+
+  it("变体也在候选里，回车插出来带变体属性", () => {
+    const view = viewOf();
+    type(view, "/卡片");
+    const { items } = slashItems(options, view.state);
+    expect(items.map((i) => i.key)).toEqual(["core/group#card"]);
+    expect(items[0]!.title).toBe("卡片");
+    expect(key(view, "Enter")).toBe(true);
+    const node = view.state.doc.child(0);
+    expect(node.type.name).toBe(nodeName("core/group"));
+    expect(node.attrs.tagName).toBe("section");
+    expect(node.attrs.backgroundColor).toBe("primary");
+    expect(inserted.at(-1)).toBe("core/group#card");
   });
 
   it("Esc 关掉并留下输入的字，文字变了再弹", () => {
@@ -104,9 +129,8 @@ describe("斜杠菜单", () => {
       ),
     );
     type(other, "/");
-    expect(
-      insertFromSlash(other, options, indexDefinitions(CORE_BLOCKS).get("core/separator")!),
-    ).toBe(true);
+    const separator = catalogItems(indexDefinitions(DEFINITIONS).get("core/separator")!)[0]!;
+    expect(insertFromSlash(other, options, separator)).toBe(true);
     expect(docToTree(codec, other.state.doc).blocks.map((b) => b.type)).toEqual([
       "core/paragraph",
       "core/separator",

@@ -4,7 +4,7 @@
  * 没有 apiBase（编辑器单独跑）时退化成一个 ID 输入框。
  */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Icon } from "../../ui/icon";
+import { Icon } from "../ui/icon";
 import { describedBy, FieldFrame } from "./FieldFrame";
 import type { RefControlProps } from "./types";
 

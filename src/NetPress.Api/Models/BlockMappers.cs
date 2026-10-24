@@ -100,6 +100,7 @@ internal static class BlockMappers
         Pattern = attribute.Pattern,
         Items = attribute.Items is { } items ? Name(items) : null,
         To = attribute.To,
+        Plain = attribute.Plain,
     };
 
     private static string Name(BlockContentKind kind) => kind switch

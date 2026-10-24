@@ -3,13 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "插件编辑器扩展用的类型与辅助函数；React 等共享依赖通过 import map 由宿主提供。",
+  "description": "插件写区块编辑模块用的 API：存储格式类型、defineBlockEditor、服务端预览、检查器面板与控件库、规范图标；React / preact 等共享依赖通过 import map 由宿主提供。",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
     }
   },
   "files": [
@@ -20,6 +24,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "preact": "^11.0.1"
+  },
+  "peerDependencies": {
+    "preact": "^11.0.0"
   }
 }

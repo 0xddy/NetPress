@@ -2,8 +2,8 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import { ColorControl } from "./ColorControl";
-import type { ThemePreset } from "./types";
+import { ColorControl } from "@netpress/editor-sdk";
+import type { ThemePreset } from "@netpress/editor-sdk";
 
 const hosts: HTMLElement[] = [];
 

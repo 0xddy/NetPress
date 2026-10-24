@@ -29,6 +29,9 @@ internal static class RepoPaths
     /// <summary>示例插件 HelloHooks 的产物目录：拼测试用的 nupkg 要一个真程序集。</summary>
     public static string SampleBin { get; } = Bin("NetPress.Samples.HelloHooks");
 
+    /// <summary>示例插件 Events 的产物目录：拼「插件区块」用例的 nupkg（主程序集 + 导出的契约程序集 + wwwroot）。</summary>
+    public static string EventsBin { get; } = Bin("NetPress.Samples.Events");
+
     /// <summary>Playwright 的浏览器安装脚本（要 PowerShell 7 的 <c>pwsh</c>）。</summary>
     public static string PlaywrightScript { get; } = Path.Combine(TestOutput, "playwright.ps1");
 

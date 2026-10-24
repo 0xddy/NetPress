@@ -9,7 +9,10 @@ import { createCanvas, type Canvas } from "./canvas/create";
 import type { MountContext } from "./context";
 import { CORE_BLOCKS, type BlockDefinition } from "./schema/definitions";
 import { loadPalette } from "./inspector/palette";
+import { createPreviewClient } from "@netpress/editor-sdk";
+import type { PluginSupport } from "./canvas/views";
 import { createMediaService, nullMediaService, type MediaService } from "./media/service";
+import { createModuleRegistry } from "./plugins/modules";
 import { createAnnouncer } from "./ui/announce";
 import { EditorShell } from "./ui/EditorShell";
 import { createStore, type EditorStore } from "./ui/store";
@@ -52,6 +55,34 @@ export interface EditorOptions {
   readonly inspectorHost?: HTMLElement | null | undefined;
   /** 媒体服务；不给就按上下文建（没有上下文用空服务）。测试里换成假的。 */
   readonly media?: MediaService | undefined;
+  /** 正在编辑的内容（服务端预览的上下文）；新建时 id 为 null。 */
+  readonly content?: { readonly id: number | null; readonly type: string | null } | undefined;
+  /** 插件区块的依赖；不给就按上下文建（没有上下文就没有，插件区块画成静态占位）。测试里换成假的。 */
+  readonly plugins?: PluginSupport | undefined;
+}
+
+/** 按宿主上下文建插件区块的依赖。 */
+export function createPluginSupport(
+  context: MountContext,
+  content: { readonly id: number | null; readonly type: string | null } = { id: null, type: null },
+): PluginSupport {
+  return {
+    preview: createPreviewClient({
+      apiBase: context.apiBase,
+      csrf: context.csrf,
+      contentId: content.id,
+      contentType: content.type,
+    }),
+    modules: createModuleRegistry(),
+    host: {
+      apiBase: context.apiBase,
+      csrf: context.csrf,
+      locale: context.locale,
+      user: context.user,
+      contentId: content.id,
+      contentType: content.type,
+    },
+  };
 }
 
 /** 起好的编辑器：画布句柄 + 状态源。 */
@@ -73,10 +104,13 @@ export function createEditor(
   // 播报区先建（画布里的上传 / 节点视图也要播报）；Preact 接管的是自己的容器，播报区放在它旁边
   const announcer = createAnnouncer(element);
   const media = options.media ?? (context ? createMediaService(context) : nullMediaService);
+  const plugins =
+    options.plugins ?? (context ? createPluginSupport(context, options.content) : undefined);
   const canvas = createCanvas(canvasHost, {
     definitions,
     tree: readTree(textarea),
     media,
+    plugins,
     announce: announcer.announce,
     onChange(tree) {
       if (!textarea) return;
@@ -146,11 +180,17 @@ export default function mount(element: HTMLElement, context: MountContext): () =
     : null;
   const canvasStyle = element.dataset.npCanvasStyle ?? "";
   const removeStylesheet = canvasStyle ? ensureStylesheet(canvasStyle) : () => {};
+  // 正在编辑的内容：插件区块的服务端预览要知道它在哪篇内容里
+  const contentId = Number(element.dataset.npContentId ?? "");
+  const content = {
+    id: Number.isFinite(contentId) && contentId > 0 ? contentId : null,
+    type: element.dataset.npContentType || null,
+  };
   let editor: Editor | null = null;
   let disposed = false;
   void loadDefinitions(context.apiBase).then((definitions) => {
     if (disposed) return;
-    editor = createEditor(element, definitions, textarea, context, { inspectorHost });
+    editor = createEditor(element, definitions, textarea, context, { inspectorHost, content });
   });
   return () => {
     disposed = true;

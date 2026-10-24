@@ -47,6 +47,9 @@ public sealed class ThemeFlowTests(HostFixture host) : E2EFlow(host)
             await route.ContinueAsync();
         });
         await page.ClickAsync("button[name=action][value='activate:starter']");
+        // 撤路由要等这一跳整页加载完：Playwright 一有路由就全局拦网络，提交还在飞的时候撤掉会把这一页
+        // 没发完的子资源（阻塞解析的 blazor.web.js）丢在半路，解析器就停在它前面，npui.js 不会执行，也就没有 toast
+        await page.WaitForLoadStateAsync(LoadState.Load, new PageWaitForLoadStateOptions { Timeout = Timeout });
         await page.UnrouteAsync("**/admin/_actions/themes");
 
         // 长操作对话框出现过

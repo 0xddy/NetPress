@@ -129,6 +129,15 @@ public sealed class BlocksApiTests
             }
             """;
         Assert.Equal(Compact(JsonDocument.Parse(expected).RootElement), Compact(card));
+
+        // plain：代码区块的 text 是「纯文本的行内内容」（不清洗、输出时整段编码），编辑器据此按纯文本编辑；
+        // 普通富文本不带这个字段（只有 true 时才序列化）
+        var code = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == "core/code").GetProperty("attributes").GetProperty("text");
+        Assert.Equal("richtext", code.GetProperty("type").GetString());
+        Assert.True(code.GetProperty("plain").GetBoolean());
+        var paragraph = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == "core/paragraph").GetProperty("attributes").GetProperty("text");
+        Assert.Equal("richtext", paragraph.GetProperty("type").GetString());
+        Assert.False(paragraph.TryGetProperty("plain", out _));
     }
 
     [Fact]

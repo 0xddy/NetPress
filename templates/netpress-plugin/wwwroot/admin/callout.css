@@ -1,0 +1,45 @@
+/* 提示框区块在编辑器里的样式（区块定义里的 .Editor 第二个参数，模块加载时自动挂上）。
+   类名带插件前缀，颜色与间距只用后台的 --npa-* 设计令牌，这样跟着后台的主题走。 */
+
+.acme-callout-ed {
+  display: flex;
+  padding: var(--npa-sp-2) var(--npa-sp-3);
+  border-left: 4px solid var(--npa-info-line);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-info-bg);
+  color: var(--npa-info-fg);
+}
+
+.acme-callout-ed--success {
+  border-color: var(--npa-success-line);
+  background: var(--npa-success-bg);
+  color: var(--npa-success-fg);
+}
+
+.acme-callout-ed--warning {
+  border-color: var(--npa-warning-line);
+  background: var(--npa-warning-bg);
+  color: var(--npa-warning-fg);
+}
+
+/* 就地编辑的文字：一个长得不像输入框的 textarea（随内容长高，字体与颜色都继承外面） */
+.acme-callout-ed__text {
+  flex: 1 1 auto;
+  min-height: var(--npa-lh-md);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+}
+
+.acme-callout-ed__text:focus-visible {
+  outline: none;
+}
+
+.acme-callout-ed__text::placeholder {
+  color: inherit;
+  opacity: 0.6;
+}

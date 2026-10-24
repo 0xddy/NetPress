@@ -1,7 +1,7 @@
 /**
- * 插入器的目录：哪些区块能插、怎么分组、怎么搜、最近用过哪些。纯函数，界面在 Inserter.tsx / SlashMenu.tsx。
+ * 插入器的目录：哪些区块（与变体）能插、怎么分组、怎么搜、最近用过哪些。纯函数，界面在 Inserter.tsx / SlashMenu.tsx。
  */
-import type { BlockDefinition } from "../schema/definitions";
+import type { BlockDefinition, BlockVariationModel } from "../schema/definitions";
 
 /** 核心插件 ID（服务端 RegistrySet.CorePluginId）；本地镜像没有 pluginId，也算核心。 */
 const CORE_PLUGIN = "netpress";
@@ -15,11 +15,45 @@ export function isPluginBlock(definition: Pick<BlockDefinition, "pluginId">): bo
   );
 }
 
-/** 目录里的一项。 */
+/** 目录里的一项：一个区块定义，或者定义的一个变体（预设的属性组合）。 */
 export interface CatalogItem {
   readonly definition: BlockDefinition;
+  /** 变体；没有就是定义本身。 */
+  readonly variation?: BlockVariationModel | undefined;
+  /** 唯一键：`定义名` 或 `定义名#变体名`（最近使用与列表 key 用）。 */
+  readonly key: string;
+  /** 显示用的标题 / 图标 / 说明：变体的优先。 */
+  readonly title: string;
+  readonly icon: string;
+  readonly description?: string | undefined;
   /** 来自插件（插入器里带「插件」标）。 */
   readonly plugin: boolean;
+}
+
+/** 一个定义的目录项：先是定义本身，再按顺序是它的每个变体。 */
+export function catalogItems(definition: BlockDefinition): CatalogItem[] {
+  const plugin = isPluginBlock(definition);
+  const items: CatalogItem[] = [
+    {
+      definition,
+      key: definition.name,
+      title: definition.title,
+      icon: definition.icon,
+      description: definition.description ?? undefined,
+      plugin,
+    },
+  ];
+  for (const variation of definition.variations ?? [])
+    items.push({
+      definition,
+      variation,
+      key: `${definition.name}#${variation.name}`,
+      title: variation.title,
+      icon: variation.icon ?? definition.icon,
+      description: variation.description ?? definition.description ?? undefined,
+      plugin,
+    });
+  return items;
 }
 
 /** 分类的显示名；没列的分类按原名显示。 */
@@ -42,22 +76,22 @@ export function categoryLabel(category: string): string {
 export function buildCatalog(definitions: readonly BlockDefinition[]): CatalogItem[] {
   return definitions
     .filter((d) => !d.parent || d.parent.length === 0)
-    .map((definition) => ({
-      definition,
-      plugin: isPluginBlock(definition),
-    }));
+    .flatMap((definition) => catalogItems(definition));
 }
 
 function normalize(text: string): string {
   return text.trim().toLowerCase();
 }
 
-/** 按标题、关键词、名字（命名空间后面那段）包含匹配；空查询给全部。 */
+/** 按标题（变体的也算）、变体说明、关键词、名字（命名空间后面那段）包含匹配；空查询给全部。 */
 export function searchCatalog(items: readonly CatalogItem[], query: string): CatalogItem[] {
   const q = normalize(query);
   if (q === "") return [...items];
-  return items.filter(({ definition }) => {
+  return items.filter((item) => {
+    const definition = item.definition;
+    if (normalize(item.title).includes(q)) return true;
     if (normalize(definition.title).includes(q)) return true;
+    if (item.variation && normalize(item.variation.description ?? "").includes(q)) return true;
     if (definition.keywords?.some((k) => normalize(k).includes(q))) return true;
     const local = definition.name.slice(definition.name.indexOf("/") + 1);
     return normalize(local).includes(q);
@@ -89,7 +123,7 @@ export function groupCatalog(items: readonly CatalogItem[]): CatalogGroup[] {
   return keys.map((key) => ({ key, label: categoryLabel(key), items: groups.get(key)! }));
 }
 
-/** 最近使用：localStorage 里的区块名列表。 */
+/** 最近使用：localStorage 里的目录项键（`定义名` 或 `定义名#变体名`）列表。 */
 export const RECENT_KEY = "npe.inserter.recent";
 export const RECENT_MAX = 5;
 
@@ -101,7 +135,7 @@ function storage(): Storage | null {
   }
 }
 
-/** 读最近使用的区块名（最近的在前）。 */
+/** 读最近使用的键（最近的在前）。 */
 export function loadRecent(store: Storage | null = storage()): string[] {
   try {
     const raw = store?.getItem(RECENT_KEY);
@@ -113,8 +147,8 @@ export function loadRecent(store: Storage | null = storage()): string[] {
 }
 
 /** 记一次使用；返回新的列表。 */
-export function pushRecent(name: string, store: Storage | null = storage()): string[] {
-  const next = [name, ...loadRecent(store).filter((n) => n !== name)].slice(0, RECENT_MAX);
+export function pushRecent(key: string, store: Storage | null = storage()): string[] {
+  const next = [key, ...loadRecent(store).filter((k) => k !== key)].slice(0, RECENT_MAX);
   try {
     store?.setItem(RECENT_KEY, JSON.stringify(next));
   } catch {
@@ -123,13 +157,10 @@ export function pushRecent(name: string, store: Storage | null = storage()): str
   return next;
 }
 
-/** 最近使用对应的目录项（已经不存在的类型跳过）。 */
-export function recentItems(
-  items: readonly CatalogItem[],
-  names: readonly string[],
-): CatalogItem[] {
-  const byName = new Map(items.map((item) => [item.definition.name, item]));
-  return names
-    .map((name) => byName.get(name))
+/** 最近使用对应的目录项（已经不存在的类型与变体跳过）。 */
+export function recentItems(items: readonly CatalogItem[], keys: readonly string[]): CatalogItem[] {
+  const byKey = new Map(items.map((item) => [item.key, item]));
+  return keys
+    .map((key) => byKey.get(key))
     .filter((item): item is CatalogItem => item !== undefined);
 }

@@ -223,6 +223,11 @@ function firstParagraph(node: Node): Fragment {
   return node.childCount > 0 ? node.child(0).content : Fragment.empty;
 }
 
+/** 一个节点 → 区块（插件编辑模块的 props 用；缺 id 的给临时 id）。 */
+export function blockOf(codec: Codec, node: Node): Block {
+  return nodeToBlock(codec, node);
+}
+
 /** 表格数据 → 行 / 格节点（至少一行一格，readTableRows 已补齐）。 */
 export function tableRows(codec: Codec, rows: readonly (readonly string[])[]): Node[] {
   const row = codec.schema.nodes[TABLE_ROW]!;

@@ -3,8 +3,11 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Caching;
+using NetPress.Data;
 using NetPress.Hooks;
+using NetPress.Kernel.Plugins;
 using NetPress.Modules.Posts;
+using EventsSample = NetPress.Samples.Events.EventsPlugin;
 
 namespace NetPress.Contents.Tests;
 
@@ -40,10 +43,11 @@ public sealed class PipelinePlugin : Plugin
             .RenderWith<LoopBlock>());
         shell.Blocks.Add("acme/title", b => b.Title("标题").UsesContext("contentId").RenderWith<TitleBlock>());
 
-        // supports 包装：渲染器把 Wrapper 放到根元素上
+        // supports 包装：渲染器把 Wrapper 放到根元素上。前台样式表与交互模块（管线第七步：区块出现在页面上才排队）
         shell.Blocks.Add("acme/boxed", b => b
             .Title("框")
             .Supports(new BlockSupports { Align = ["wide", "full"], BackgroundColor = true, TextColor = true, Padding = true, Margin = ["top"], Anchor = true })
+            .Assets("box.css", "box.js")
             .RenderWith<BoxedBlock>());
         shell.Registry<IBlockStyleRegistry>().AddStyle("acme/boxed", "rounded", "圆角");
 
@@ -215,11 +219,112 @@ public sealed class BlockPipelineTests
     }
 
     [Fact]
+    public async Task 区块的样式表与交互模块在区块出现时才排队同一页只排一次()
+    {
+        // 管线第七步：定义里写的是相对插件 wwwroot 的路径，Shell 构建期登记成 block.{区块名}.style / .view 两个句柄，
+        // 渲染到这个区块时排进本次请求的队列；队列按句柄去重，所以一页上出现两次也只输出一条
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(PipelinePlugin)], cancellationToken: Ct);
+        var version = TypePluginSource.Describe(typeof(PipelinePlugin)).Version.ToNormalizedString();
+        await SeedAsync(site, "两个框", "boxes", """
+            { "v": 1, "blocks": [ { "id": "b1", "type": "acme/boxed" }, { "id": "b2", "type": "acme/boxed" } ] }
+            """);
+
+        var page = (await site.SendAsync("/boxes", Ct)).Body;
+        var link = $"<link rel=\"stylesheet\" id=\"block.acme.boxed.style-css\" href=\"/_plugins/netpress.tests.pipeline-plugin/{version}/box.css\">";
+        Assert.Equal(1, Count(page, link));
+        Assert.Contains($"\"block.acme.boxed.view\":\"/_plugins/netpress.tests.pipeline-plugin/{version}/box.js\"", page, StringComparison.Ordinal);
+        Assert.Equal(1, Count(page, "<script type=\"module\" id=\"block.acme.boxed.view-js\""));
+
+        // 页面上没有这个区块就一条都不排（首页列表只用摘要，正文一块都不渲染）
+        var home = (await site.SendAsync("/", Ct)).Body;
+        Assert.DoesNotContain("block.acme.boxed", home, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 区块资源与插件自己登记的同一个文件复用一个句柄预览不排队()
+    {
+        // Events 示例：插件自己登记了 events（只在活动单页排队），两个区块的 .Assets("events.css") 指的是同一个文件，
+        // 所以不会再登记第二个句柄——文章页上的区块与活动单页上的钩子都只出一个 <link>
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsSample)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var version = TypePluginSource.Describe(typeof(EventsSample)).Version.ToNormalizedString();
+        var link = $"<link rel=\"stylesheet\" id=\"events-css\" href=\"/_plugins/netpress.samples.events/{version}/events.css\">";
+        await SeedAsync(site, "活动汇总", "events-digest", $$"""
+            { "v": 1, "blocks": [
+              { "id": "u1", "type": "{{EventsSample.Upcoming}}" },
+              { "id": "u2", "type": "{{EventsSample.Upcoming}}", "attrs": { "count": 1 } }
+            ] }
+            """);
+
+        // 文章页（不是活动单页，插件的排队钩子不开口）：样式表由区块排进来，一次
+        var post = (await site.SendAsync("/events-digest", Ct)).Body;
+        Assert.Equal(1, Count(post, link));
+        Assert.DoesNotContain("block.netpress.samples.events", post, StringComparison.Ordinal);
+
+        // 活动单页：插件的钩子与正文里的区块都排 events，句柄同一个，所以还是一条
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var saved = await store.SaveAsync(
+                new ContentDraft(EventsSample.EventType)
+                {
+                    Title = "年会",
+                    Slug = "annual",
+                    Status = ContentStatus.Published,
+                    Fields = FieldTypeTests.Fields(("starts_at", "\"2026-12-01T19:30:00Z\"")),
+                    Body = BlockTree.Parse($$"""{ "v": 1, "blocks": [ { "id": "u3", "type": "{{EventsSample.Upcoming}}" } ] }"""),
+                },
+                Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        }
+
+        Assert.Equal(1, Count((await site.SendAsync("/events/annual", Ct)).Body, link));
+
+        // 编辑器预览（POST /blocks/render 的 Preview）不排资源：响应里只有这块的 HTML，没有任何资源标记
+        var preview = ApiClient.Json(await ApiClient.SendAsync(
+            site,
+            "POST",
+            "/api/v1/blocks/render",
+            new { block = new { type = EventsSample.Upcoming } },
+            users.Admin,
+            cancellationToken: Ct));
+        var html = preview.GetProperty("html").GetString()!;
+        Assert.DoesNotContain("<link", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("events.css", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void 属性钩子收到的是可写的JSON对象()
     {
         var node = JsonNode.Parse("""{ "text": "a" }""") as JsonObject;
         Assert.NotNull(node);
         node["text"] = "b";
         Assert.Equal("b", JsonSerializer.SerializeToElement(node).GetProperty("text").GetString());
+    }
+
+    /// <summary><paramref name="value"/> 在 <paramref name="text"/> 里出现几次。</summary>
+    private static int Count(string text, string value)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(value, StringComparison.Ordinal); at >= 0; at = text.IndexOf(value, at + value.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>建一个站点标识，再发布一篇正文是给定区块树的文章（固定链接是 <c>/{slug}</c>）。</summary>
+    private static async Task SeedAsync(NetPress.Testing.TestSite site, string title, string slug, string body)
+    {
+        await site.HostServices.GetRequiredService<SiteStore>().SaveAsync("区块站", "https://example.test/", "zh-CN", "Asia/Shanghai", cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var saved = await store.SaveAsync(
+            new ContentDraft("post") { Title = title, Slug = slug, Status = ContentStatus.Published, Body = BlockTree.Parse(body), Excerpt = "摘要" },
+            Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
     }
 }

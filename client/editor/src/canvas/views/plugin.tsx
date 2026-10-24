@@ -1,0 +1,186 @@
+/**
+ * 插件区块的节点视图（38 决定 7、E1「活动卡片 · 插件」）：
+ * - 定义带 editor 模块：动态 import 后把模块的 edit() 画进来（Preact），模块自己的界面可交互；
+ * - 没有模块：POST /blocks/render 的单块预览（防抖、缓存、可取消），点一下选中整块；
+ * - 没有宿主（验证页、测试）：静态占位（区块名）。
+ * 外层 `.npe-plugin[data-block][data-state]`，左上角一个「名字 · 插件」的小标（核心区块没有）。
+ */
+import type { BlockEditorDefinition } from "@netpress/editor-sdk";
+import { h, render } from "preact";
+import type { Node } from "prosemirror-model";
+import type { EditorView, NodeView } from "prosemirror-view";
+import { isPluginBlock } from "../../inserter/catalog";
+import { blockEditProps } from "../../plugins/props";
+import type { BlockDefinition } from "../../schema/definitions";
+import type { Codec } from "../../serialize/json";
+import { el, inChrome } from "./chrome";
+import type { ViewContext } from "./types";
+import { NodeSelection } from "prosemirror-state";
+
+type PluginState = "module" | "loading" | "preview" | "static";
+
+/** 插件区块视图。 */
+export class PluginBlockView implements NodeView {
+  readonly dom: HTMLElement;
+  private readonly body: HTMLElement;
+  private node: Node;
+  private selected = false;
+  private module: BlockEditorDefinition | null | undefined;
+  private readonly unsubscribe: () => void;
+  private destroyed = false;
+
+  constructor(
+    node: Node,
+    private readonly view: EditorView,
+    private readonly getPos: () => number | undefined,
+    private readonly context: ViewContext,
+    private readonly codec: Codec,
+    private readonly definition: BlockDefinition,
+  ) {
+    this.node = node;
+    this.dom = el("div", "npe-plugin");
+    this.dom.dataset.block = definition.name;
+    if (isPluginBlock(definition)) {
+      const tag = el("span", "npe-plugin__tag", `${definition.title} · 插件`);
+      tag.setAttribute("contenteditable", "false");
+      this.dom.appendChild(tag);
+    }
+    this.body = el("div", "npe-plugin__body");
+    this.body.setAttribute("contenteditable", "false");
+    this.dom.appendChild(this.body);
+    // 没有编辑模块时点一下就是选中整块；有模块时交给模块的界面
+    this.body.addEventListener("mousedown", (event) => {
+      if (this.module || event.button !== 0) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest("button, input, a, textarea, select")) return;
+      const pos = this.getPos();
+      if (pos === undefined) return;
+      event.preventDefault();
+      this.view.dispatch(
+        this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
+      );
+      this.view.focus();
+    });
+
+    const plugins = context.plugins;
+    this.module = plugins?.modules.get(definition.name);
+    if (plugins && this.module === undefined && definition.editor) {
+      this.unsubscribe = plugins.modules.subscribe((name) => {
+        if (name === definition.name) this.refresh();
+      });
+      void plugins.modules.load(definition);
+    } else {
+      this.unsubscribe = () => {};
+    }
+    this.render();
+  }
+
+  update(node: Node): boolean {
+    if (node.type !== this.node.type) return false;
+    this.node = node;
+    this.render();
+    return true;
+  }
+
+  selectNode(): void {
+    this.selected = true;
+    this.dom.classList.add("ProseMirror-selectednode");
+    this.render();
+  }
+
+  deselectNode(): void {
+    this.selected = false;
+    this.dom.classList.remove("ProseMirror-selectednode");
+    this.render();
+  }
+
+  stopEvent(event: Event): boolean {
+    // 模块的界面自己处理一切（除了拖动把手）；预览里只有「重试」这类按钮是自己的
+    if (this.module) return !event.type.startsWith("drag") && inChrome(event, this.body);
+    return (
+      event.target instanceof Element &&
+      event.target.closest("button, input, a, textarea, select") !== null
+    );
+  }
+
+  ignoreMutation(): boolean {
+    return true;
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.unsubscribe();
+    render(null, this.body);
+  }
+
+  private refresh(): void {
+    if (this.destroyed) return;
+    this.module = this.context.plugins?.modules.get(this.definition.name);
+    this.render();
+  }
+
+  private state(): PluginState {
+    const plugins = this.context.plugins;
+    if (!plugins) return "static";
+    if (this.module) return "module";
+    if (
+      this.module === undefined &&
+      this.definition.editor &&
+      !plugins.modules.settled(this.definition.name)
+    )
+      return "loading";
+    return "preview";
+  }
+
+  private render(): void {
+    const state = this.state();
+    this.dom.dataset.state = state;
+    const plugins = this.context.plugins;
+    if (state === "static" || !plugins) {
+      render(h("div", { class: "npe-plugin__static" }, this.definition.title), this.body);
+      return;
+    }
+    if (state === "loading") {
+      render(
+        h(
+          "div",
+          { class: "npe-preview npe-preview--loading", role: "status" },
+          "正在加载编辑模块…",
+        ),
+        this.body,
+      );
+      return;
+    }
+    const props = blockEditProps({
+      codec: this.codec,
+      view: this.view,
+      plugins,
+      definition: this.definition,
+      node: this.node,
+      pos: this.getPos,
+      selected: this.selected,
+    });
+    const module = this.module;
+    render(module ? h(ModuleEdit, { module, props }) : props.preview(), this.body);
+  }
+}
+
+/** 模块的 edit() 包一层组件，让 hooks 有归属。 */
+function ModuleEdit(props: {
+  readonly module: BlockEditorDefinition;
+  readonly props: ReturnType<typeof blockEditProps>;
+}) {
+  return h("div", { class: "npe-plugin__edit" }, props.module.edit(props.props));
+}
+
+/** 要不要用插件视图：插件的原子区块，或任何带编辑模块的原子区块。 */
+export function usesPluginView(definition: BlockDefinition): boolean {
+  if (definition.content.kind !== "none") return false;
+  return isPluginBlock(definition) || Boolean(definition.editor);
+}
+
+/** 工厂（给 nodeViews 表）。 */
+export function pluginView(context: ViewContext, codec: Codec, definition: BlockDefinition) {
+  return (node: Node, view: EditorView, getPos: () => number | undefined) =>
+    new PluginBlockView(node, view, getPos, context, codec, definition);
+}

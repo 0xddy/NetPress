@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetPress.Assets;
 using NetPress.Caching;
 using NetPress.Hooks;
 using NetPress.Users;
@@ -14,7 +15,9 @@ namespace NetPress.Blocks;
 /// <summary>
 /// 区块渲染管线（18「渲染管线」的七步）：解析 → 属性（缺省值、版本迁移、<see cref="BlockHooks.Attributes"/>）→ 上下文（父区块按
 /// <see cref="BlockDefinition.ProvidesContext"/> 下传）→ 缓存 / <see cref="BlockHooks.Takeover"/> → 渲染（C# 渲染器或 Liquid 模板）→
-/// supports 包装（<see cref="BlockWrapper"/>，由渲染器放到根元素上）+ <see cref="BlockHooks.Rendered"/> → 资源（第 8 周随插件区块的样式表接上）。
+/// supports 包装（<see cref="BlockWrapper"/>，由渲染器放到根元素上）+ <see cref="BlockHooks.Rendered"/> →
+/// 资源（定义里的 <see cref="BlockDefinition.Style"/> / <see cref="BlockDefinition.ViewModule"/> 进本次请求的
+/// <see cref="IAssetQueue"/>，句柄由 <see cref="BlockAssetContributor"/> 在 Shell 构建期登记）。
 /// 没有定义的类型走 <see cref="BlockHooks.Unknown"/>，缺省什么都不输出。
 /// </summary>
 /// <remarks>
@@ -103,6 +106,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         private readonly IObjectCache? _cache;
         private readonly IBlockStyleRegistry? _styles;
         private readonly IBlockTemplateRenderer? _templates;
+        private readonly IAssetQueue? _queue;
+        private readonly BlockRegistry? _assets;
         private readonly CancellationToken _cancellationToken;
         private readonly Dictionary<Type, BlockRenderer> _renderers = [];
 
@@ -130,6 +135,14 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             _cache = _services.GetService<IObjectCache>();
             _styles = _services.GetService<IBlockStyleRegistry>();
             _templates = _services.GetService<IBlockTemplateRenderer>();
+
+            // 第七步「资源」：只有前台页面请求排队——预览不排（编辑器里是另一套资源），没有请求时（命令行、后台任务）
+            // 根本没有页面可输出，也不去 new 一个没人读的队列。句柄表挂在核心的区块注册表上
+            if (!options.Preview && owner._http?.HttpContext is not null)
+            {
+                _queue = _services.GetService<IAssetQueue>();
+                _assets = owner._registry as BlockRegistry;
+            }
         }
 
         public BlockRenderOptions Options { get; }
@@ -198,8 +211,27 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             return Rendered(definition, html, args);
         }
 
-        private Html Rendered(BlockDefinition definition, Html html, BlockHookArgs args) =>
-            _hooks is null ? html : _hooks.Apply(BlockHooks.Rendered.For(definition.Name), html, args);
+        /// <summary>
+        /// 6. 过滤（<see cref="BlockHooks.Rendered"/>）+ 7. 资源：区块出现在前台页面上就把它的样式表与交互模块排进本次请求的队列。
+        /// </summary>
+        /// <remarks>
+        /// 落点选在管线里而不是 <see cref="BlockHooks.Rendered"/> 的一个内置处理器：那个钩子按区块名分表
+        /// （<c>Rendered.For(name)</c>），内置处理器得为每个定义各登记一条、还拿不到请求作用域的队列；
+        /// 放在这里一处就同时覆盖了正常渲染、缓存命中与 <see cref="BlockHooks.Takeover"/> 接管三条路
+        /// （三条都经过这个方法）。队列按句柄去重，所以同一个区块在一页上出现多次也只排一次。
+        /// </remarks>
+        private Html Rendered(BlockDefinition definition, Html html, BlockHookArgs args)
+        {
+            if (_queue is not null && _assets?.AssetHandles(definition.Name) is { Count: > 0 } handles)
+            {
+                foreach (var handle in handles)
+                {
+                    _queue.Enqueue(handle);
+                }
+            }
+
+            return _hooks is null ? html : _hooks.Apply(BlockHooks.Rendered.For(definition.Name), html, args);
+        }
 
         /// <summary>5. 渲染：先子后父，渲染器或模板，带上 supports 包装；返回 HTML 与这块的缓存标签。</summary>
         private async ValueTask<CachedBlock> RenderCoreAsync(BlockDefinition definition, Block ready, IReadOnlyDictionary<string, object?> childContext)

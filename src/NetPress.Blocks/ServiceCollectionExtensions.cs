@@ -9,7 +9,7 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// 注册区块子系统：每个 Shell 一份区块注册表（核心 18 个区块 + 插件 <c>blocks/*/block.json</c>）与区块样式注册表，
     /// 按定义分发的渲染器，嵌入解析（提供者表是 Shell 单例的列表，开放登记是阶段 8 的事），
-    /// 以及保存前的清洗（富文本白名单、按定义清洗区块树）。
+    /// 保存前的清洗（富文本白名单、按定义清洗区块树），以及区块前台资源的自动登记（<see cref="BlockAssetContributor"/>）。
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <returns>同一个服务集合。</returns>
@@ -26,6 +26,9 @@ public static class ServiceCollectionExtensions
         }));
         services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, BlockRegistryContributor>();
+
+        // 管线第七步「资源」：插件登记完区块之后、冻结之前，把定义里的前台样式表与交互模块登记成资源句柄
+        services.AddSingleton<IShellThemeContributor, BlockAssetContributor>();
         return services;
     }
 }

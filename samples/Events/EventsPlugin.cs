@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using NetPress.Admin;
 using NetPress.Assets;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Samples.Events.Contracts;
@@ -49,6 +50,9 @@ public sealed partial class EventsPlugin : Plugin
 
     /// <summary>活动卡片区块名。</summary>
     public const string EventCard = "netpress.samples.events/event-card";
+
+    /// <summary>近期活动区块名。</summary>
+    public const string Upcoming = "netpress.samples.events/upcoming";
 
     /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services, PluginContext context)
@@ -124,7 +128,8 @@ public sealed partial class EventsPlugin : Plugin
         // 5. 模板标签：{% upcoming_events limit: 3 %}
         shell.Liquid.Tag("upcoming_events", UpcomingEvents.RenderAsync);
 
-        // 6. 样式：登记在插件目录下，只在活动单页排队
+        // 6. 样式：登记在插件目录下，只在活动单页排队（下面两个区块也用这张表，但它们按「区块出现就排队」走——
+        //    同一个文件只有一个句柄，所以两边撞在一页上也只出一个 <link>）
         shell.Assets.Style(StyleHandle, "wwwroot/events.css");
         shell.Hooks.On(AssetHooks.Enqueue, static (e, _) =>
         {
@@ -165,12 +170,33 @@ public sealed partial class EventsPlugin : Plugin
             .Content(BlockContent.None)
             .Supports(new BlockSupports { Align = ["wide", "full"], Anchor = true })
             .Cache(new BlockCache { Vary = ["attrs"], Tags = ["content:{attrs.event}"] })
+            .Assets("events.css")
             .RenderWith<EventCardBlock>());
 
         // 10. JS 应用页：后台只出外壳、标题与一个挂载点，日历本体是插件 wwwroot 下的 ES 模块
         //（共享依赖 react 由后台的 import map 提供，所以模块里不打包副本，也不需要构建步骤）
         shell.Admin.Pages.Module(CalendarUrl, "日历", "admin/calendar.js", style: "admin/calendar.css", capability: Capabilities.Content(EventType, Capabilities.Edit));
         shell.Admin.Menu.AddChild(AdminMenuIds.ContentType(EventType), "event:calendar", "日历", CalendarUrl, order: 40, capability: Capabilities.Content(EventType, Capabilities.Edit));
+
+        // 11. 带 JS 编辑模块的区块：这是「插件自己画编辑界面」那条路的示例（上面第 9 段的活动卡片是零 JS 的那条）。
+        //     编辑模块是插件 wwwroot 下的 ES 模块，用 @netpress/editor-sdk 画画布编辑态、检查器面板与工具栏按钮；
+        //     共享依赖由后台的 import map 提供，所以插件里不打包、也不需要构建步骤。
+        //     缓存：输出只看属性，内容侧随「任何一条活动变了」失效（type:event 是内容存储保存时清的标签）。
+        //     列表是按当前时间算的，所以还靠对象缓存的默认 TTL 收口：最多差一个 TTL，示例里够用。
+        shell.Blocks.Add(Upcoming, b => b
+            .Title("近期活动")
+            .Description("列出接下来要开始的活动。")
+            .Category(BlockCategories.Widgets)
+            .Icon("calendar")
+            .Attribute(BlockAttributeDefinition.Text("heading", "标题", "近期活动", maxLength: 60))
+            .Attribute(BlockAttributeDefinition.WholeNumber("count", "显示条数", UpcomingBlock.DefaultCount, min: 1, max: UpcomingBlock.MaxCount))
+            .Attribute(BlockAttributeDefinition.Boolean("showVenue", "显示地点", defaultValue: true))
+            .Content(BlockContent.None)
+            .Supports(new BlockSupports { Align = ["wide", "full"] })
+            .Cache(new BlockCache { Vary = ["attrs"], Tags = [CacheTags.Type(EventType)] })
+            .Assets("events.css")
+            .Editor("admin/upcoming-block.js", "admin/upcoming-block.css")
+            .RenderWith<UpcomingBlock>());
     }
 
     /// <inheritdoc />

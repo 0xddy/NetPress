@@ -5,7 +5,6 @@
 import { useEditorState, type EditorStore } from "../ui/store";
 import { Icon } from "../ui/icon";
 import { clampLeft, px, rangeRect } from "../ui/position";
-import { isPluginBlock } from "./catalog";
 import { insertFromSlash, slashItems, slashKey, SLASH_LIMIT, type SlashOptions } from "./slash";
 import "./inserter.css";
 
@@ -31,9 +30,9 @@ export function SlashMenu({ store, container, options, announce }: SlashMenuProp
   const top = rect.top + rect.height + 6;
   const left = clampLeft(rect.left - 4, WIDTH, container ? container.clientWidth : WIDTH + 8);
   const pick = (index: number) => {
-    const definition = items[index];
-    if (definition && insertFromSlash(view, options, definition)) {
-      announce(`已插入${definition.title}`);
+    const item = items[index];
+    if (item && insertFromSlash(view, options, item)) {
+      announce(`已插入${item.title}`);
       view.focus();
     }
   };
@@ -47,18 +46,19 @@ export function SlashMenu({ store, container, options, announce }: SlashMenuProp
       {items.length === 0 ? (
         <div class="np-dropdown__hint npe-slash__none">没有叫「{slash.query}」的区块</div>
       ) : (
-        items.map((definition, index) => (
+        items.map((item, index) => (
           <div
             class={`np-dropdown__item ${index === slash.index ? "is-current" : ""}`}
             role="option"
             aria-selected={index === slash.index}
-            key={definition.name}
+            key={item.key}
+            title={item.description ?? undefined}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => pick(index)}
           >
-            <Icon name={definition.icon} size={18} />
-            <span class="npe-menu__text">{definition.title}</span>
-            {isPluginBlock(definition) && <span class="np-badge np-badge--outline">插件</span>}
+            <Icon name={item.icon} size={18} />
+            <span class="npe-menu__text">{item.title}</span>
+            {item.plugin && <span class="np-badge np-badge--outline">插件</span>}
             {index === slash.index && <kbd class="np-kbd">↵</kbd>}
           </div>
         ))
