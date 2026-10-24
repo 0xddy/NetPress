@@ -1,0 +1,180 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Audit;
+using NetPress.Modules.Audit;
+using NetPress.Modules.Posts;
+using NetPress.Modules.Seo;
+using NetPress.Testing;
+using NetPress.Users;
+
+namespace NetPress.Contents.Tests;
+
+/// <summary>审计日志（35 P26）：内置模块从 Action 钩子消费、REST 的查询与筛选、CSV 导出、能力。</summary>
+public sealed class AuditTests
+{
+    private const string SeoId = "netpress.seo";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 钩子写进审计日志_动作人与对象都对()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(AuditPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var adminId = users.Admin.GetUserId()!.Value;
+
+        // 建用户是在作用域里直接调 IUserDirectory 的，没有 HTTP 身份，所以记成系统
+        var seeded = await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.User, Action = AuditActions.Create });
+        Assert.Equal(5, seeded.Total);
+        Assert.All(seeded.Items, static e => Assert.True(e.IsSystem));
+        Assert.Contains(seeded.Items, static e => e.ObjectTitle is not null && e.ObjectTitle.Contains("（admin）", StringComparison.Ordinal));
+
+        // 登录：cookie 方式，动作人就是登录的那个人（此刻请求身份还是匿名）
+        var login = await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "admin", password = TestUsers.Password }, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, login.StatusCode);
+        var loginEntry = Assert.Single((await QueryAsync(site, new AuditQuery { Action = AuditActions.Login })).Items);
+        Assert.Equal(adminId, loginEntry.UserId);
+        Assert.Equal("admin", loginEntry.UserName);
+        Assert.Equal(AuditObjectTypes.User, loginEntry.ObjectType);
+        Assert.Equal("cookie", loginEntry.Details!.Value.GetProperty("method").GetString());
+
+        // 新建内容：一行 create，动作人是请求里的用户，详情带标题
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "审计测试稿", text = "第一段" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        var postId = ApiClient.Json(created).GetProperty("id").GetInt64();
+        var createEntry = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = "content", Action = AuditActions.Create })).Items);
+        Assert.Equal(AuditObjectTypes.Content("post"), createEntry.ObjectType);
+        Assert.Equal(postId.ToString(CultureInfo.InvariantCulture), createEntry.ObjectId);
+        Assert.Equal("审计测试稿", createEntry.ObjectTitle);
+        Assert.Equal(adminId, createEntry.UserId);
+        Assert.Equal("状态：草稿", createEntry.Summary);
+        Assert.Equal("审计测试稿", createEntry.Details!.Value.GetProperty("title").GetProperty("after").GetString());
+
+        // 改标题 + 发布：update 记改了哪些，publish 单独一行
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "审计测试稿 2", status = "published" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var update = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = "content", Action = AuditActions.Update })).Items);
+        Assert.Equal("改了：标题", update.Summary);
+        Assert.Equal("审计测试稿", update.Details!.Value.GetProperty("title").GetProperty("before").GetString());
+        var publish = Assert.Single((await QueryAsync(site, new AuditQuery { Action = AuditActions.Publish })).Items);
+        Assert.Equal(postId.ToString(CultureInfo.InvariantCulture), publish.ObjectId);
+        Assert.Equal("已发布", publish.Summary);
+
+        // 改设置：记键与改了哪些属性，带前后值
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/netpress.seo", new { twitterSite = "@netpress", openGraph = false }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var settings = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Settings })).Items);
+        Assert.Equal("netpress.seo", settings.ObjectId);
+        Assert.Contains("twitterSite", settings.Summary, StringComparison.Ordinal);
+        Assert.Equal("\"@netpress\"", settings.Details!.Value.GetProperty("twitterSite").GetProperty("after").GetString());
+        Assert.Equal(adminId, settings.UserId);
+
+        // 彻底删除
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{postId}", null, users.Admin, cancellationToken: Ct)).StatusCode);
+        var deleted = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = "content", Action = AuditActions.Delete })).Items);
+        Assert.Equal(postId.ToString(CultureInfo.InvariantCulture), deleted.ObjectId);
+
+        // 停用插件：Shell 重建后比对站点描述，记一行 disable。夹具只把 Shell 起到初始描述，先补存一次，否则存新版本必冲突
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<NetPress.Kernel.Shells.IShellDescriptorStore>();
+            if (await store.LoadAsync(Ct) is null)
+            {
+                await store.SaveAsync(site.Shell.Descriptor, Ct);
+            }
+        }
+
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{SeoId}/disable", null, users.Admin, cancellationToken: Ct)).StatusCode);
+        var disabled = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Plugin })).Items);
+        Assert.Equal(AuditActions.Disable, disabled.Action);
+        Assert.Equal(SeoId, disabled.ObjectId);
+        Assert.Equal(adminId, disabled.UserId);
+
+        // 动作人下拉的数据：系统 + admin
+        var actors = await ActorsAsync(site);
+        Assert.Contains(actors, static a => a.UserId is null);
+        Assert.Contains(actors, a => a.UserId == adminId && a.UserName == "admin");
+    }
+
+    [Fact]
+    public async Task 媒体与术语各记一行_媒体不因内容钩子重复()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(AuditPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+
+        var (body, contentType) = ApiClient.Multipart("file", "cover.png", ApiClient.Pixel, "image/png", ("title", "封面"));
+        var uploaded = await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", User = users.Admin, RawBody = body, ContentType = contentType }, Ct);
+        Assert.Equal(StatusCodes.Status201Created, uploaded.StatusCode);
+        var media = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Media })).Items);
+        Assert.Equal(AuditActions.Create, media.Action);
+        Assert.Equal("cover.png", media.ObjectTitle);
+        Assert.Empty((await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Content("media") })).Items);
+
+        var term = await ApiClient.SendAsync(site, "POST", "/api/v1/terms/category", new { name = "装备" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, term.StatusCode);
+        var entry = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = "term" })).Items);
+        Assert.Equal(AuditObjectTypes.Term("category"), entry.ObjectType);
+        Assert.Equal("装备", entry.ObjectTitle);
+    }
+
+    [Fact]
+    public async Task REST筛选与CSV导出_要诊断能力()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(AuditPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var adminId = users.Admin.GetUserId()!.Value;
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "导出用稿" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+
+        // 能力：匿名 401，订阅者 403，管理员 200 并带分页头
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/admin/audit", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/audit", users.Subscriber, cancellationToken: Ct)).StatusCode);
+        var all = await ApiClient.GetAsync(site, "/api/v1/admin/audit", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, all.StatusCode);
+        Assert.Equal("6", all.Headers["X-Total-Count"].ToString());
+        var items = ApiClient.Json(all).GetProperty("items");
+        Assert.Equal(6, items.GetArrayLength());
+        // 最新的在最前
+        Assert.Equal(AuditObjectTypes.Content("post"), items[0].GetProperty("objectType").GetString());
+
+        // objectType 写前缀就包含子类型；user 筛动作人；action 筛动作
+        Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?objectType=content", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        Assert.Equal(5, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?objectType=user", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
+        Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/audit?user={adminId.ToString(CultureInfo.InvariantCulture)}", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        Assert.Equal(5, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?user=0", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
+        Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?q=导出用稿", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?action=login", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+
+        // 时间范围：只写日期时按 UTC 当天算
+        var today = factory.Fixture.Clock.GetUtcNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        Assert.Equal(6, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/audit?from={today}&to={today}", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
+        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?from=2000-01-01&to=2000-01-01", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+
+        // CSV：UTF-8 带 BOM、中文表头、同样的筛选
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/audit.csv", users.Subscriber, cancellationToken: Ct)).StatusCode);
+        var csv = await ApiClient.GetAsync(site, "/api/v1/admin/audit.csv?objectType=content", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, csv.StatusCode);
+        Assert.Contains("text/csv", csv.Headers.ContentType.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith(Encoding.UTF8.GetString(Encoding.UTF8.GetPreamble()), csv.Body, StringComparison.Ordinal);
+        Assert.Contains("时间,用户 ID,用户,动作,对象类型,对象 ID,对象标题,摘要,IP,详情", csv.Body, StringComparison.Ordinal);
+        Assert.Contains("\"导出用稿\"", csv.Body, StringComparison.Ordinal);
+        // 只导出筛选命中的那一行：建用户的记录（对象类型 user）不在里面
+        Assert.DoesNotContain(",\"user\",", csv.Body, StringComparison.Ordinal);
+        Assert.Equal(2, csv.Body.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
+    private static async Task<AuditPage> QueryAsync(TestSite site, AuditQuery query)
+    {
+        await using var scope = site.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IAuditLog>().QueryAsync(query with { PageSize = AuditQuery.MaxPageSize }, Ct);
+    }
+
+    private static async Task<IReadOnlyList<AuditActor>> ActorsAsync(TestSite site)
+    {
+        await using var scope = site.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IAuditLog>().ActorsAsync(Ct);
+    }
+}

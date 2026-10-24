@@ -75,7 +75,8 @@
         </ul>
       }
     </div>
-    <button type="button" class="np-user-btn" id="np-user-btn" popovertarget="np-user-menu" aria-haspopup="menu" aria-label="@("账户菜单：" + _displayName)">
+    @* 可见文字（显示名）就是无障碍名称，不另给 aria-label：axe 的 label-content-name-mismatch 会把 aria-hidden 的头像首字一起算进可见文字 *@
+    <button type="button" class="np-user-btn" id="np-user-btn" popovertarget="np-user-menu" aria-haspopup="menu" title="账户菜单">
       <span class="np-avatar np-avatar--sm" aria-hidden="true">@_initial</span><span class="np-user-btn__name">@_displayName</span><NpIcon Name="chevron-down" Size="16" />
     </button>
     <NpDropdown Id="np-user-menu" Label="账户" Anchor="np-user-btn" Align="end">

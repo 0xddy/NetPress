@@ -1,0 +1,594 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NetPress.Audit;
+using NetPress.Comments;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Documents;
+using NetPress.Hooks;
+using NetPress.Media;
+using NetPress.Settings;
+using NetPress.Shells;
+using NetPress.Users;
+
+namespace NetPress.Modules.Audit;
+
+/// <summary>一次作用域里已经记过「新建」的内容 ID：<c>Saved</c> → <c>StatusChanged</c> → <c>Published</c> 依次触发，后两个据此不再重复记一行。</summary>
+internal sealed class AuditTrail
+{
+    private readonly HashSet<long> _created = [];
+
+    public void MarkCreated(long contentId) => _created.Add(contentId);
+
+    public bool WasCreated(long contentId) => _created.Contains(contentId);
+}
+
+/// <summary>把各子系统的 Action 钩子翻成审计记录。写入失败只记日志：钩子处理器抛异常会算进插件熔断。</summary>
+internal static class AuditWriter
+{
+    /// <summary>值里带这些词的设置属性只记「已改动」，不记前后值。</summary>
+    private static readonly string[] SecretHints = ["password", "secret", "token", "apikey", "api_key", "privatekey", "private_key", "credential"];
+
+    public static ValueTask ContentSavedAsync(ContentSaved e, HookContext context)
+    {
+        if (e.Content.Type == MediaContentType.Name)
+        {
+            // 媒体由 Media.Uploaded / Media.Deleted 记，免得上传一次记两行
+            return ValueTask.CompletedTask;
+        }
+
+        var content = e.Content;
+        var before = e.Before;
+        var changes = new JsonObject();
+        Change(changes, "title", before?.Title, content.Title);
+        Change(changes, "slug", before?.Slug, content.Slug);
+        Change(changes, "excerpt", before?.Excerpt, content.Excerpt);
+        Change(changes, "template", before?.Template, content.Template);
+        Change(changes, "locale", before?.Locale, content.Locale);
+        Change(changes, "authorId", Text(before?.AuthorId), Text(content.AuthorId));
+        Change(changes, "parentId", Text(before?.ParentId), Text(content.ParentId));
+        Change(changes, "featuredMediaId", Text(before?.FeaturedMediaId), Text(content.FeaturedMediaId));
+        Change(changes, "sortOrder", before is null ? null : Text(before.SortOrder), Text(content.SortOrder));
+        Change(changes, "body", before is null ? null : Text(before.Body.Blocks.Count), Text(content.Body.Blocks.Count));
+        foreach (var taxonomy in content.Terms.Keys.Union(before?.Terms.Keys ?? [], StringComparer.Ordinal))
+        {
+            Change(changes, "terms." + taxonomy, Ids(before?.Terms, taxonomy), Ids(content.Terms, taxonomy));
+        }
+
+        foreach (var field in content.Fields.Keys.Union(before?.Fields.Keys ?? [], StringComparer.Ordinal))
+        {
+            Change(changes, "fields." + field, Raw(before?.Fields, field), Raw(content.Fields, field));
+        }
+
+        var statusChanged = before is not null && before.Status != content.Status;
+        if (e.IsNew)
+        {
+            Trail(context)?.MarkCreated(content.Id);
+            return WriteAsync(context, new AuditEntryDraft
+            {
+                Action = AuditActions.Create,
+                ObjectType = AuditObjectTypes.Content(content.Type),
+                ObjectId = Text(content.Id),
+                ObjectTitle = Title(content.Title),
+                Summary = "状态：" + StatusLabel(content.Status),
+                Details = Json(changes),
+            });
+        }
+
+        if (statusChanged && changes.Count == 0)
+        {
+            // 只改了状态：由 StatusChanged / Published 记一行，这里不重复
+            return ValueTask.CompletedTask;
+        }
+
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Update,
+            ObjectType = AuditObjectTypes.Content(content.Type),
+            ObjectId = Text(content.Id),
+            ObjectTitle = Title(content.Title),
+            Summary = changes.Count == 0 ? "保存" : "改了：" + Labels(changes),
+            Details = Json(changes),
+        });
+    }
+
+    public static ValueTask ContentStatusAsync(ContentStatusChanged e, HookContext context)
+    {
+        // 新建（From 为空）由 Saved 记；变成已发布由 Published 记
+        if (e.From is null || e.To == ContentStatus.Published || e.Content.Type == MediaContentType.Name)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Status,
+            ObjectType = AuditObjectTypes.Content(e.Content.Type),
+            ObjectId = Text(e.Content.Id),
+            ObjectTitle = Title(e.Content.Title),
+            Summary = $"状态：{StatusLabel(e.From)} → {StatusLabel(e.To)}",
+            Details = Json(new JsonObject { ["status"] = Pair(e.From, e.To) }),
+        });
+    }
+
+    public static ValueTask ContentPublishedAsync(ContentPublished e, HookContext context)
+    {
+        if (e.Content.Type == MediaContentType.Name || Trail(context)?.WasCreated(e.Content.Id) == true)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Publish,
+            ObjectType = AuditObjectTypes.Content(e.Content.Type),
+            ObjectId = Text(e.Content.Id),
+            ObjectTitle = Title(e.Content.Title),
+            Summary = "已发布",
+            Details = Json(new JsonObject { ["publishedAt"] = JsonValue.Create(e.Content.PublishedAt?.ToString("O", CultureInfo.InvariantCulture)) }),
+        });
+    }
+
+    public static ValueTask ContentDeletedAsync(ContentRef e, HookContext context) =>
+        e.Type == MediaContentType.Name
+            ? ValueTask.CompletedTask
+            : WriteAsync(context, new AuditEntryDraft
+            {
+                Action = AuditActions.Delete,
+                ObjectType = AuditObjectTypes.Content(e.Type),
+                ObjectId = Text(e.Id),
+                Summary = "已彻底删除",
+            });
+
+    public static ValueTask ContentRestoredAsync(ContentRestored e, HookContext context) =>
+        WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Restore,
+            ObjectType = AuditObjectTypes.Content(e.Content.Type),
+            ObjectId = Text(e.Content.Id),
+            ObjectTitle = Title(e.Content.Title),
+            Summary = "恢复自修订 " + e.Revision.Id.ToString(CultureInfo.InvariantCulture),
+            Details = Json(new JsonObject
+            {
+                ["revisionId"] = JsonValue.Create(e.Revision.Id),
+                ["revisionCreatedAt"] = JsonValue.Create(e.Revision.CreatedAt.ToString("O", CultureInfo.InvariantCulture)),
+            }),
+        });
+
+    public static ValueTask TermSavedAsync(TermSaved e, HookContext context)
+    {
+        var changes = new JsonObject();
+        Change(changes, "name", e.Before?.Name, e.Term.Name);
+        Change(changes, "slug", e.Before?.Slug, e.Term.Slug);
+        Change(changes, "description", e.Before?.Description, e.Term.Description);
+        Change(changes, "parentId", Text(e.Before?.ParentId), Text(e.Term.ParentId));
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = e.IsNew ? AuditActions.Create : AuditActions.Update,
+            ObjectType = AuditObjectTypes.Term(e.Term.Taxonomy),
+            ObjectId = Text(e.Term.Id),
+            ObjectTitle = e.Term.Name,
+            Summary = e.IsNew ? "新建术语 " + e.Term.Slug : changes.Count == 0 ? "保存" : "改了：" + Labels(changes),
+            Details = Json(changes),
+        });
+    }
+
+    public static ValueTask TermDeletedAsync(TermRef e, HookContext context) =>
+        WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Delete,
+            ObjectType = AuditObjectTypes.Term(e.Taxonomy),
+            ObjectId = Text(e.Id),
+            Summary = "已删除",
+        });
+
+    public static ValueTask UserSavedAsync(UserSaved e, HookContext context)
+    {
+        var changes = new JsonObject();
+        Change(changes, "userName", e.Before?.UserName, e.User.UserName);
+        Change(changes, "email", e.Before?.Email, e.User.Email);
+        Change(changes, "displayName", e.Before?.DisplayName, e.User.DisplayName);
+        Change(changes, "slug", e.Before?.Slug, e.User.Slug);
+        Change(changes, "bio", e.Before?.Bio, e.User.Bio);
+        Change(changes, "avatarMediaId", Text(e.Before?.AvatarMediaId), Text(e.User.AvatarMediaId));
+        Change(changes, "isLockedOut", e.Before is null ? null : Text(e.Before.IsLockedOut), Text(e.User.IsLockedOut));
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = e.IsNew ? AuditActions.Create : AuditActions.Update,
+            ObjectType = AuditObjectTypes.User,
+            ObjectId = Text(e.User.Id),
+            ObjectTitle = $"{e.User.DisplayName}（{e.User.UserName}）",
+            Summary = e.IsNew
+                ? "角色：" + (e.User.Roles.Count == 0 ? "无" : string.Join("、", e.User.Roles))
+                : changes.Count == 0 ? "保存" : "改了：" + Labels(changes),
+            Details = Json(changes),
+        });
+    }
+
+    public static ValueTask UserRolesAsync(UserRolesChanged e, HookContext context)
+    {
+        var added = e.User.Roles.Except(e.Before, StringComparer.Ordinal).ToList();
+        var removed = e.Before.Except(e.User.Roles, StringComparer.Ordinal).ToList();
+        var parts = new List<string>(2);
+        if (added.Count > 0)
+        {
+            parts.Add("加 " + string.Join("、", added));
+        }
+
+        if (removed.Count > 0)
+        {
+            parts.Add("去 " + string.Join("、", removed));
+        }
+
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Roles,
+            ObjectType = AuditObjectTypes.User,
+            ObjectId = Text(e.User.Id),
+            ObjectTitle = $"{e.User.DisplayName}（{e.User.UserName}）",
+            Summary = parts.Count == 0 ? "角色未变" : "角色：" + string.Join("，", parts),
+            Details = Json(new JsonObject
+            {
+                ["before"] = new JsonArray([.. e.Before.Select(static r => (JsonNode?)JsonValue.Create(r))]),
+                ["after"] = new JsonArray([.. e.User.Roles.Select(static r => (JsonNode?)JsonValue.Create(r))]),
+            }),
+        });
+    }
+
+    public static ValueTask UserDeletedAsync(UserDeleted e, HookContext context) =>
+        WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Delete,
+            ObjectType = AuditObjectTypes.User,
+            ObjectId = Text(e.User.Id),
+            ObjectTitle = $"{e.User.DisplayName}（{e.User.UserName}）",
+            Summary = e.ReassignedTo is { } to ? "内容转给用户 " + to.ToString(CultureInfo.InvariantCulture) : "内容一并删除",
+        });
+
+    public static ValueTask SignedInAsync(UserSignedIn e, HookContext context) =>
+        WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Login,
+            ObjectType = AuditObjectTypes.User,
+            ObjectId = Text(e.UserId),
+            ObjectTitle = e.UserName,
+            Summary = MethodLabel(e.Method) + "登录",
+            Details = Json(new JsonObject { ["method"] = JsonValue.Create(e.Method) }),
+            // 登录那一刻票据刚签发，当前请求的身份还是匿名，所以动作人直接取钩子参数
+            UserId = e.UserId,
+            UserName = e.UserName,
+            Ip = e.Ip,
+        });
+
+    public static ValueTask MediaUploadedAsync(MediaUploaded e, HookContext context) =>
+        WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Create,
+            ObjectType = AuditObjectTypes.Media,
+            ObjectId = Text(e.Item.Id),
+            ObjectTitle = e.Item.FileName,
+            Summary = $"{e.Item.MimeType} · {Size(e.Item.Size)}",
+            Details = Json(new JsonObject
+            {
+                ["fileName"] = JsonValue.Create(e.Item.FileName),
+                ["mimeType"] = JsonValue.Create(e.Item.MimeType),
+                ["size"] = JsonValue.Create(e.Item.Size),
+            }),
+        });
+
+    public static ValueTask MediaDeletedAsync(MediaItem e, HookContext context) =>
+        WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Delete,
+            ObjectType = AuditObjectTypes.Media,
+            ObjectId = Text(e.Id),
+            ObjectTitle = e.FileName,
+            Summary = $"{e.MimeType} · {Size(e.Size)}",
+        });
+
+    public static ValueTask CommentSavedAsync(CommentSaved e, HookContext context)
+    {
+        var changes = new JsonObject();
+        Change(changes, "body", e.Before?.Body, e.Comment.Body);
+        Change(changes, "authorName", e.Before?.AuthorName, e.Comment.AuthorName);
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = e.IsNew ? AuditActions.Create : AuditActions.Update,
+            ObjectType = AuditObjectTypes.Comment,
+            ObjectId = Text(e.Comment.Id),
+            ObjectTitle = e.Comment.AuthorName,
+            Summary = e.IsNew
+                ? $"内容 {e.Comment.ContentId.ToString(CultureInfo.InvariantCulture)} 上的新评论"
+                : changes.Count == 0 ? "保存" : "改了：" + Labels(changes),
+            Details = Json(changes),
+        });
+    }
+
+    public static ValueTask CommentStatusAsync(CommentStatusChanged e, HookContext context) =>
+        e.From is null
+            ? ValueTask.CompletedTask
+            : WriteAsync(context, new AuditEntryDraft
+            {
+                Action = AuditActions.Status,
+                ObjectType = AuditObjectTypes.Comment,
+                ObjectId = Text(e.Comment.Id),
+                ObjectTitle = e.Comment.AuthorName,
+                Summary = $"状态：{e.From} → {e.To}",
+                Details = Json(new JsonObject { ["status"] = Pair(e.From, e.To) }),
+            });
+
+    public static ValueTask CommentDeletedAsync(CommentRef e, HookContext context) =>
+        WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Delete,
+            ObjectType = AuditObjectTypes.Comment,
+            ObjectId = Text(e.Id),
+            Summary = "已彻底删除",
+        });
+
+    public static ValueTask SettingsChangedAsync(SettingChanged e, HookContext context)
+    {
+        var changes = new JsonObject();
+        foreach (var name in Names(e.Before).Union(Names(e.After), StringComparer.Ordinal).OrderBy(static n => n, StringComparer.Ordinal))
+        {
+            var before = Property(e.Before, name);
+            var after = Property(e.After, name);
+            if (before == after)
+            {
+                continue;
+            }
+
+            changes[name] = IsSecret(name) ? Pair("（已隐去）", "（已改动）") : Pair(before, after);
+        }
+
+        var summary = e.After is null
+            ? "已删除"
+            : changes.Count == 0 ? "保存" : "改了：" + string.Join("、", changes.Select(static c => c.Key));
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Settings,
+            ObjectType = AuditObjectTypes.Settings,
+            ObjectId = e.Key,
+            ObjectTitle = e.Key,
+            Summary = summary,
+            Details = Json(changes),
+        });
+    }
+
+    /// <summary>Shell 激活：和上次见过的描述比对，记启用 / 停用的插件与主题切换。</summary>
+    public static async ValueTask ShellActivatedAsync(ShellLifecycleArgs e, HookContext context)
+    {
+        try
+        {
+            var documents = context.Services.GetService<IDocumentStore<AuditShellSnapshot>>();
+            if (documents is null)
+            {
+                return;
+            }
+
+            var plugins = e.Descriptor.Plugins.Select(static p => p.Id).ToArray();
+            var previous = await documents.GetAsync(AuditShellSnapshot.Collection, AuditShellSnapshot.Key, context.CancellationToken);
+            await documents.SaveAsync(
+                AuditShellSnapshot.Collection,
+                AuditShellSnapshot.Key,
+                new AuditShellSnapshot { Version = e.Descriptor.Version, Theme = e.Descriptor.Theme, Plugins = plugins },
+                context.CancellationToken);
+            if (previous is null || previous.Version == e.Descriptor.Version)
+            {
+                // 第一次见（刚装好）或只是进程重启：没有可比的变化
+                return;
+            }
+
+            foreach (var id in plugins.Except(previous.Plugins, StringComparer.Ordinal))
+            {
+                await WriteAsync(context, new AuditEntryDraft
+                {
+                    Action = AuditActions.Enable,
+                    ObjectType = AuditObjectTypes.Plugin,
+                    ObjectId = id,
+                    ObjectTitle = id,
+                    Summary = "运行时重建：" + Versions(previous.Version, e.Descriptor.Version),
+                });
+            }
+
+            foreach (var id in previous.Plugins.Except(plugins, StringComparer.Ordinal))
+            {
+                await WriteAsync(context, new AuditEntryDraft
+                {
+                    Action = AuditActions.Disable,
+                    ObjectType = AuditObjectTypes.Plugin,
+                    ObjectId = id,
+                    ObjectTitle = id,
+                    Summary = "运行时重建：" + Versions(previous.Version, e.Descriptor.Version),
+                });
+            }
+
+            if (previous.Theme != e.Descriptor.Theme)
+            {
+                await WriteAsync(context, new AuditEntryDraft
+                {
+                    Action = AuditActions.Theme,
+                    ObjectType = AuditObjectTypes.Theme,
+                    ObjectId = e.Descriptor.Theme,
+                    ObjectTitle = e.Descriptor.Theme ?? "无主题",
+                    Summary = $"主题：{previous.Theme ?? "无"} → {e.Descriptor.Theme ?? "无"}",
+                    Details = Json(new JsonObject { ["theme"] = Pair(previous.Theme, e.Descriptor.Theme) }),
+                });
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log(context, exception);
+        }
+    }
+
+    private static async ValueTask WriteAsync(HookContext context, AuditEntryDraft draft)
+    {
+        try
+        {
+            if (context.Services.GetService<IAuditLog>() is not { } audit)
+            {
+                return;
+            }
+
+            if (draft.UserId is null && draft.UserName is null)
+            {
+                var (id, name) = Actor(context);
+                draft = draft with { UserId = id, UserName = name, Ip = draft.Ip ?? Ip(context) };
+            }
+
+            await audit.AppendAsync(draft, context.CancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // 审计写不进去不能让业务失败，更不能把插件计进熔断
+            Log(context, exception);
+        }
+    }
+
+    private static (long? Id, string? Name) Actor(HookContext context)
+    {
+        if (context.Services.GetService<ICurrentUser>() is not { } current || current.Id is not { } id)
+        {
+            return (null, "");
+        }
+
+        return (id, current.Principal.FindFirst(NetPressClaims.UserName)?.Value ?? "");
+    }
+
+    private static string? Ip(HookContext context) =>
+        context.Services.GetService<IHttpContextAccessor>()?.HttpContext?.Connection.RemoteIpAddress?.ToString();
+
+    private static void Log(HookContext context, Exception exception) =>
+        context.Services.GetService<ILoggerFactory>()?.CreateLogger("NetPress.Audit").LogWarning(exception, "审计日志写入失败：{Message}", exception.Message);
+
+    private static AuditTrail? Trail(HookContext context) => context.Services.GetService<AuditTrail>();
+
+    private static void Change(JsonObject into, string field, string? before, string? after)
+    {
+        if (string.Equals(before, after, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        into[field] = Pair(before, after);
+    }
+
+    private static JsonObject Pair(string? before, string? after) => new()
+    {
+        ["before"] = before is null ? null : JsonValue.Create(before),
+        ["after"] = after is null ? null : JsonValue.Create(after),
+    };
+
+    private static JsonElement? Json(JsonObject changes)
+    {
+        if (changes.Count == 0)
+        {
+            return null;
+        }
+
+        using var document = JsonDocument.Parse(changes.ToJsonString());
+        return document.RootElement.Clone();
+    }
+
+    private static string Labels(JsonObject changes) =>
+        string.Join("、", changes.Select(static c => FieldLabel(c.Key)).Distinct(StringComparer.Ordinal).Take(8));
+
+    private static string FieldLabel(string field) => field switch
+    {
+        "title" => "标题",
+        "slug" => "固定链接",
+        "excerpt" => "摘要",
+        "body" => "正文",
+        "status" => "状态",
+        "template" => "模板",
+        "locale" => "语言",
+        "authorId" => "作者",
+        "parentId" => "父级",
+        "featuredMediaId" => "特色图",
+        "sortOrder" => "排序",
+        "name" => "名称",
+        "description" => "说明",
+        "userName" => "登录名",
+        "email" => "邮箱",
+        "displayName" => "显示名",
+        "bio" => "简介",
+        "avatarMediaId" => "头像",
+        "isLockedOut" => "锁定",
+        "authorName" => "作者名",
+        _ when field.StartsWith("terms.", StringComparison.Ordinal) => "分类",
+        _ when field.StartsWith("fields.", StringComparison.Ordinal) => "字段",
+        _ => field,
+    };
+
+    private static string StatusLabel(string status) => status switch
+    {
+        ContentStatus.Draft => "草稿",
+        ContentStatus.Pending => "待审核",
+        ContentStatus.Scheduled => "定时发布",
+        ContentStatus.Published => "已发布",
+        ContentStatus.Private => "私密",
+        ContentStatus.Trashed => "回收站",
+        _ => status,
+    };
+
+    private static string MethodLabel(string method) => method switch
+    {
+        SignInMethods.Cookie => "cookie ",
+        SignInMethods.Token => "令牌",
+        _ => method + " ",
+    };
+
+    private static string Versions(long before, long after) =>
+        before.ToString(CultureInfo.InvariantCulture) + " → " + after.ToString(CultureInfo.InvariantCulture);
+
+    private static string Size(long bytes) => bytes switch
+    {
+        < 1024 => bytes.ToString(CultureInfo.InvariantCulture) + " B",
+        < 1024 * 1024 => (bytes / 1024d).ToString("0.#", CultureInfo.InvariantCulture) + " KB",
+        _ => (bytes / (1024d * 1024d)).ToString("0.#", CultureInfo.InvariantCulture) + " MB",
+    };
+
+    private static string? Title(string title) => string.IsNullOrWhiteSpace(title) ? null : title;
+
+    private static string? Text(long? value) => value?.ToString(CultureInfo.InvariantCulture);
+
+    private static string Text(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static string Text(bool value) => value ? "true" : "false";
+
+    private static string? Ids(IReadOnlyDictionary<string, IReadOnlyList<long>>? terms, string taxonomy) =>
+        terms is not null && terms.TryGetValue(taxonomy, out var ids) && ids.Count > 0
+            ? string.Join(",", ids.Select(static id => id.ToString(CultureInfo.InvariantCulture)))
+            : null;
+
+    private static string? Raw(IReadOnlyDictionary<string, JsonElement>? fields, string field) =>
+        fields is not null && fields.TryGetValue(field, out var value) && value.ValueKind != JsonValueKind.Undefined ? value.GetRawText() : null;
+
+    private static IEnumerable<string> Names(JsonElement? value) =>
+        value is { ValueKind: JsonValueKind.Object } obj ? obj.EnumerateObject().Select(static p => p.Name) : [];
+
+    private static string? Property(JsonElement? value, string name) =>
+        value is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty(name, out var property) && property.ValueKind != JsonValueKind.Undefined
+            ? property.GetRawText()
+            : null;
+
+    private static bool IsSecret(string name)
+    {
+        foreach (var hint in SecretHints)
+        {
+            if (name.Contains(hint, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

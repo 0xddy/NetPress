@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.audit",
+  "name": "审计日志",
+  "version": "0.0.0",
+  "description": "记下谁在什么时候改了什么：内容、术语、用户、媒体、评论、设置、插件与主题、登录。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Modules.Audit.dll",
+  "category": "tools"
+}

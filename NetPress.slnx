@@ -43,6 +43,7 @@
     <Project Path="modules/NetPress.Modules.Sitemaps/NetPress.Modules.Sitemaps.csproj" />
     <Project Path="modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
     <Project Path="modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
+    <Project Path="modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
   </Folder>
   <Folder Name="/build/">
     <Project Path="build/NetPress.Plugin.Sdk/NetPress.Plugin.Sdk.csproj" />
@@ -68,5 +69,6 @@
     <Project Path="tests/NetPress.Integration.Tests/NetPress.Integration.Tests.csproj" />
     <Project Path="tests/NetPress.UI.Tests/NetPress.UI.Tests.csproj" />
     <Project Path="tests/NetPress.Admin.Tests/NetPress.Admin.Tests.csproj" />
+    <Project Path="tests/NetPress.E2E.Tests/NetPress.E2E.Tests.csproj" />
   </Folder>
 </Solution>

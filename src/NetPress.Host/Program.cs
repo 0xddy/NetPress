@@ -12,6 +12,7 @@ using NetPress.Kernel;
 using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Shells;
 using NetPress.Media;
+using NetPress.Modules.Audit;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Menus;
@@ -50,7 +51,8 @@ builder.Services
             typeof(FeedsPlugin).Assembly,
             typeof(SitemapsPlugin).Assembly,
             typeof(SearchPlugin).Assembly,
-            typeof(WebhooksPlugin).Assembly)
+            typeof(WebhooksPlugin).Assembly,
+            typeof(AuditPlugin).Assembly)
         // 开发环境里处理器的异常直接抛出，生产环境隔离并计熔断
         .ConfigureShell(shell => shell.Hooks.ExceptionPolicy = builder.Environment.IsDevelopment() ? HookExceptionPolicy.Throw : HookExceptionPolicy.Isolate)
         // 开发目录插件的影子副本放在数据目录下

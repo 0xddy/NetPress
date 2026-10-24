@@ -40,6 +40,13 @@ public sealed class TestSiteOptions
 
     /// <summary>是否跑后台任务循环（默认不跑，测试里用 <c>IJobRunner</c> 手动执行）。</summary>
     public bool RunJobsWorker { get; set; }
+
+    /// <summary>
+    /// 是否算「已安装」：默认写一行站点设置（名字与地址就是 <c>SiteSnapshot.Default</c> 的那几个值），
+    /// 于是 <c>GET /api/v1/settings/site</c> 的 <c>isInstalled</c> 为真、后台照常打开。
+    /// 设成 <see langword="false"/> 起一个没装过的站点（没有站点行）：前台与后台都跳安装向导 <c>/setup</c>，测向导用。
+    /// </summary>
+    public bool Install { get; set; } = true;
 }
 
 /// <summary>完整站点：数据层（SQLite）、内容、路由、主题、区块、用户、媒体、任务、API 全部就位，插件作者一行起站。</summary>
@@ -72,8 +79,18 @@ public sealed partial class ShellFixture
         // 先建库：插件的 OnActivatedAsync（授予能力）在 Shell 启动时就要用到表
         await using (var data = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), connectionString).BuildServiceProvider())
         {
-            await using var migrating = data.CreateAsyncScope();
-            await migrating.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+            await using (var migrating = data.CreateAsyncScope())
+            {
+                await migrating.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+            }
+
+            // 站点行：有它才算装好了（安装向导只在没有它的时候出现）
+            var sites = data.GetRequiredService<SiteStore>();
+            if (options.Install && await sites.LoadAsync(cancellationToken) is null)
+            {
+                var defaults = SiteSnapshot.Default;
+                await sites.SaveAsync(defaults.Name, defaults.PrimaryUrl, defaults.Locale, defaults.TimeZone, cancellationToken: cancellationToken);
+            }
         }
 
         var site = await CreateSiteAsync(

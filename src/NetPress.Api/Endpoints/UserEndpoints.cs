@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Api.Models;
+using NetPress.Hooks;
 using NetPress.Routing;
 using NetPress.Users;
 
@@ -286,17 +288,19 @@ public static class UserEndpoints
         return Results.Ok(new CsrfResponse(tokens.RequestToken ?? "", options.CsrfHeaderName));
     }
 
-    /// <summary>发 cookie：身份只带用户 ID 与登录名，角色每个请求从库里读。</summary>
+    /// <summary>发 cookie：身份只带用户 ID 与登录名，角色每个请求从库里读。签完票据触发 <c>User.SignedIn</c>（审计日志记登录）。</summary>
     /// <param name="http">请求。</param>
     /// <param name="user">用户。</param>
     /// <param name="persistent">是否持久 cookie。</param>
     /// <returns>完成。</returns>
-    public static Task SignInAsync(HttpContext http, User user, bool persistent)
+    public static async Task SignInAsync(HttpContext http, User user, bool persistent)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(user);
         var identity = new ClaimsIdentity([new Claim(NetPressClaims.UserId, user.Id.ToString(CultureInfo.InvariantCulture)), new Claim(NetPressClaims.UserName, user.UserName)], CookieAuthenticationDefaults.AuthenticationScheme);
-        return http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = persistent });
+        await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = persistent });
+        var hooks = http.RequestServices.GetRequiredService<IHooks>();
+        await hooks.DoAsync(UserHooks.SignedIn, new UserSignedIn(user.Id, user.UserName, SignInMethods.Cookie, http.Connection.RemoteIpAddress?.ToString()), http.RequestAborted);
     }
 
     private static UserDraft Apply(UserDraft draft, UserWriteRequest body) => draft with

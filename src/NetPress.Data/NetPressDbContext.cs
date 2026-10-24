@@ -76,6 +76,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>共享存储里的插件包。</summary>
     public DbSet<PluginPackageRecord> PluginPackages => Set<PluginPackageRecord>();
 
+    /// <summary>审计日志。</summary>
+    public DbSet<AuditRecord> AuditLog => Set<AuditRecord>();
+
     /// <inheritdoc />
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
@@ -415,6 +418,24 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             job.HasIndex(static j => new { j.Status, j.RunAt });
             job.HasIndex(static j => j.UniqueKey);
             job.HasIndex(static j => new { j.Type, j.CreatedAt });
+        });
+
+        builder.Entity<AuditRecord>(audit =>
+        {
+            audit.ToTable("audit_log");
+            audit.HasKey(static a => a.Id);
+            audit.Property(static a => a.Id).ValueGeneratedOnAdd();
+            audit.Property(static a => a.UserName).HasMaxLength(256).IsRequired();
+            audit.Property(static a => a.Action).HasMaxLength(50).IsRequired();
+            audit.Property(static a => a.ObjectType).HasMaxLength(100).IsRequired();
+            audit.Property(static a => a.ObjectId).HasMaxLength(200);
+            audit.Property(static a => a.ObjectTitle).HasMaxLength(500);
+            audit.Property(static a => a.Summary).HasMaxLength(1000).IsRequired();
+            audit.Property(static a => a.Details).HasColumnType(json);
+            audit.Property(static a => a.Ip).HasMaxLength(64);
+            audit.HasIndex(static a => a.At);
+            audit.HasIndex(static a => a.UserId);
+            audit.HasIndex(static a => new { a.ObjectType, a.ObjectId });
         });
 
         builder.UseSnakeCaseNames();

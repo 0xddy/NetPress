@@ -591,3 +591,183 @@ static NetPress.Themes.ThemeFile.operator !=(NetPress.Themes.ThemeFile? left, Ne
 static NetPress.Themes.ThemeFile.operator ==(NetPress.Themes.ThemeFile? left, NetPress.Themes.ThemeFile? right) -> bool
 NetPress.Themes.IThemeScreenshots
 NetPress.Themes.IThemeScreenshots.Url(string! themeId) -> string?
+
+NetPress.Audit.AuditActions
+NetPress.Audit.AuditActor
+NetPress.Audit.AuditActor.<Clone>$() -> NetPress.Audit.AuditActor!
+NetPress.Audit.AuditActor.AuditActor(long? UserId, string! UserName, int Count) -> void
+NetPress.Audit.AuditActor.Count.get -> int
+NetPress.Audit.AuditActor.Count.init -> void
+NetPress.Audit.AuditActor.Deconstruct(out long? UserId, out string! UserName, out int Count) -> void
+NetPress.Audit.AuditActor.Equals(NetPress.Audit.AuditActor? other) -> bool
+NetPress.Audit.AuditActor.UserId.get -> long?
+NetPress.Audit.AuditActor.UserId.init -> void
+NetPress.Audit.AuditActor.UserName.get -> string!
+NetPress.Audit.AuditActor.UserName.init -> void
+NetPress.Audit.AuditEntry
+NetPress.Audit.AuditEntry.<Clone>$() -> NetPress.Audit.AuditEntry!
+NetPress.Audit.AuditEntry.Action.get -> string!
+NetPress.Audit.AuditEntry.Action.init -> void
+NetPress.Audit.AuditEntry.At.get -> System.DateTimeOffset
+NetPress.Audit.AuditEntry.At.init -> void
+NetPress.Audit.AuditEntry.AuditEntry() -> void
+NetPress.Audit.AuditEntry.Details.get -> System.Text.Json.JsonElement?
+NetPress.Audit.AuditEntry.Details.init -> void
+NetPress.Audit.AuditEntry.Equals(NetPress.Audit.AuditEntry? other) -> bool
+NetPress.Audit.AuditEntry.Id.get -> long
+NetPress.Audit.AuditEntry.Id.init -> void
+NetPress.Audit.AuditEntry.Ip.get -> string?
+NetPress.Audit.AuditEntry.Ip.init -> void
+NetPress.Audit.AuditEntry.IsSystem.get -> bool
+NetPress.Audit.AuditEntry.ObjectId.get -> string?
+NetPress.Audit.AuditEntry.ObjectId.init -> void
+NetPress.Audit.AuditEntry.ObjectTitle.get -> string?
+NetPress.Audit.AuditEntry.ObjectTitle.init -> void
+NetPress.Audit.AuditEntry.ObjectType.get -> string!
+NetPress.Audit.AuditEntry.ObjectType.init -> void
+NetPress.Audit.AuditEntry.Summary.get -> string!
+NetPress.Audit.AuditEntry.Summary.init -> void
+NetPress.Audit.AuditEntry.UserId.get -> long?
+NetPress.Audit.AuditEntry.UserId.init -> void
+NetPress.Audit.AuditEntry.UserName.get -> string!
+NetPress.Audit.AuditEntry.UserName.init -> void
+NetPress.Audit.AuditEntryDraft
+NetPress.Audit.AuditEntryDraft.<Clone>$() -> NetPress.Audit.AuditEntryDraft!
+NetPress.Audit.AuditEntryDraft.Action.get -> string!
+NetPress.Audit.AuditEntryDraft.Action.init -> void
+NetPress.Audit.AuditEntryDraft.At.get -> System.DateTimeOffset?
+NetPress.Audit.AuditEntryDraft.At.init -> void
+NetPress.Audit.AuditEntryDraft.AuditEntryDraft() -> void
+NetPress.Audit.AuditEntryDraft.Details.get -> System.Text.Json.JsonElement?
+NetPress.Audit.AuditEntryDraft.Details.init -> void
+NetPress.Audit.AuditEntryDraft.Equals(NetPress.Audit.AuditEntryDraft? other) -> bool
+NetPress.Audit.AuditEntryDraft.Ip.get -> string?
+NetPress.Audit.AuditEntryDraft.Ip.init -> void
+NetPress.Audit.AuditEntryDraft.ObjectId.get -> string?
+NetPress.Audit.AuditEntryDraft.ObjectId.init -> void
+NetPress.Audit.AuditEntryDraft.ObjectTitle.get -> string?
+NetPress.Audit.AuditEntryDraft.ObjectTitle.init -> void
+NetPress.Audit.AuditEntryDraft.ObjectType.get -> string!
+NetPress.Audit.AuditEntryDraft.ObjectType.init -> void
+NetPress.Audit.AuditEntryDraft.Summary.get -> string!
+NetPress.Audit.AuditEntryDraft.Summary.init -> void
+NetPress.Audit.AuditEntryDraft.UserId.get -> long?
+NetPress.Audit.AuditEntryDraft.UserId.init -> void
+NetPress.Audit.AuditEntryDraft.UserName.get -> string?
+NetPress.Audit.AuditEntryDraft.UserName.init -> void
+NetPress.Audit.AuditObjectTypes
+NetPress.Audit.AuditPage
+NetPress.Audit.AuditPage.<Clone>$() -> NetPress.Audit.AuditPage!
+NetPress.Audit.AuditPage.AuditPage(System.Collections.Generic.IReadOnlyList<NetPress.Audit.AuditEntry!>! Items, int Page, int PageSize, int Total) -> void
+NetPress.Audit.AuditPage.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Audit.AuditEntry!>! Items, out int Page, out int PageSize, out int Total) -> void
+NetPress.Audit.AuditPage.Equals(NetPress.Audit.AuditPage? other) -> bool
+NetPress.Audit.AuditPage.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Audit.AuditEntry!>!
+NetPress.Audit.AuditPage.Items.init -> void
+NetPress.Audit.AuditPage.Page.get -> int
+NetPress.Audit.AuditPage.Page.init -> void
+NetPress.Audit.AuditPage.PageSize.get -> int
+NetPress.Audit.AuditPage.PageSize.init -> void
+NetPress.Audit.AuditPage.Total.get -> int
+NetPress.Audit.AuditPage.Total.init -> void
+NetPress.Audit.AuditPage.TotalPages.get -> int
+NetPress.Audit.AuditQuery
+NetPress.Audit.AuditQuery.<Clone>$() -> NetPress.Audit.AuditQuery!
+NetPress.Audit.AuditQuery.Action.get -> string?
+NetPress.Audit.AuditQuery.Action.init -> void
+NetPress.Audit.AuditQuery.AuditQuery() -> void
+NetPress.Audit.AuditQuery.Equals(NetPress.Audit.AuditQuery? other) -> bool
+NetPress.Audit.AuditQuery.From.get -> System.DateTimeOffset?
+NetPress.Audit.AuditQuery.From.init -> void
+NetPress.Audit.AuditQuery.ObjectType.get -> string?
+NetPress.Audit.AuditQuery.ObjectType.init -> void
+NetPress.Audit.AuditQuery.Page.get -> int
+NetPress.Audit.AuditQuery.Page.init -> void
+NetPress.Audit.AuditQuery.PageSize.get -> int
+NetPress.Audit.AuditQuery.PageSize.init -> void
+NetPress.Audit.AuditQuery.Paged(int page, int size = 20) -> NetPress.Audit.AuditQuery!
+NetPress.Audit.AuditQuery.Search.get -> string?
+NetPress.Audit.AuditQuery.Search.init -> void
+NetPress.Audit.AuditQuery.To.get -> System.DateTimeOffset?
+NetPress.Audit.AuditQuery.To.init -> void
+NetPress.Audit.AuditQuery.UserId.get -> long?
+NetPress.Audit.AuditQuery.UserId.init -> void
+NetPress.Audit.IAuditLog
+NetPress.Audit.IAuditLog.ActorsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Audit.AuditActor!>!>!
+NetPress.Audit.IAuditLog.AppendAsync(NetPress.Audit.AuditEntryDraft! draft, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Audit.IAuditLog.QueryAsync(NetPress.Audit.AuditQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Audit.AuditPage!>!
+NetPress.Users.SignInMethods
+NetPress.Users.UserSignedIn
+NetPress.Users.UserSignedIn.<Clone>$() -> NetPress.Users.UserSignedIn!
+NetPress.Users.UserSignedIn.Deconstruct(out long UserId, out string! UserName, out string! Method, out string? Ip) -> void
+NetPress.Users.UserSignedIn.Equals(NetPress.Users.UserSignedIn? other) -> bool
+NetPress.Users.UserSignedIn.Ip.get -> string?
+NetPress.Users.UserSignedIn.Ip.init -> void
+NetPress.Users.UserSignedIn.Method.get -> string!
+NetPress.Users.UserSignedIn.Method.init -> void
+NetPress.Users.UserSignedIn.UserId.get -> long
+NetPress.Users.UserSignedIn.UserId.init -> void
+NetPress.Users.UserSignedIn.UserName.get -> string!
+NetPress.Users.UserSignedIn.UserName.init -> void
+NetPress.Users.UserSignedIn.UserSignedIn(long UserId, string! UserName, string! Method, string? Ip) -> void
+const NetPress.Audit.AuditActions.Create = "create" -> string!
+const NetPress.Audit.AuditActions.Delete = "delete" -> string!
+const NetPress.Audit.AuditActions.Disable = "disable" -> string!
+const NetPress.Audit.AuditActions.Enable = "enable" -> string!
+const NetPress.Audit.AuditActions.Install = "install" -> string!
+const NetPress.Audit.AuditActions.Login = "login" -> string!
+const NetPress.Audit.AuditActions.Publish = "publish" -> string!
+const NetPress.Audit.AuditActions.Restore = "restore" -> string!
+const NetPress.Audit.AuditActions.Roles = "roles" -> string!
+const NetPress.Audit.AuditActions.Settings = "settings" -> string!
+const NetPress.Audit.AuditActions.Status = "status" -> string!
+const NetPress.Audit.AuditActions.Theme = "theme" -> string!
+const NetPress.Audit.AuditActions.Uninstall = "uninstall" -> string!
+const NetPress.Audit.AuditActions.Update = "update" -> string!
+const NetPress.Audit.AuditObjectTypes.Comment = "comment" -> string!
+const NetPress.Audit.AuditObjectTypes.Media = "media" -> string!
+const NetPress.Audit.AuditObjectTypes.Plugin = "plugin" -> string!
+const NetPress.Audit.AuditObjectTypes.Role = "role" -> string!
+const NetPress.Audit.AuditObjectTypes.Settings = "settings" -> string!
+const NetPress.Audit.AuditObjectTypes.Theme = "theme" -> string!
+const NetPress.Audit.AuditObjectTypes.User = "user" -> string!
+const NetPress.Audit.AuditQuery.DefaultPageSize = 20 -> int
+const NetPress.Audit.AuditQuery.ExportLimit = 10000 -> int
+const NetPress.Audit.AuditQuery.MaxPageSize = 200 -> int
+const NetPress.Users.SignInMethods.Cookie = "cookie" -> string!
+const NetPress.Users.SignInMethods.Token = "token" -> string!
+override NetPress.Audit.AuditActor.Equals(object? obj) -> bool
+override NetPress.Audit.AuditActor.GetHashCode() -> int
+override NetPress.Audit.AuditActor.ToString() -> string!
+override NetPress.Audit.AuditEntry.Equals(object? obj) -> bool
+override NetPress.Audit.AuditEntry.GetHashCode() -> int
+override NetPress.Audit.AuditEntry.ToString() -> string!
+override NetPress.Audit.AuditEntryDraft.Equals(object? obj) -> bool
+override NetPress.Audit.AuditEntryDraft.GetHashCode() -> int
+override NetPress.Audit.AuditEntryDraft.ToString() -> string!
+override NetPress.Audit.AuditPage.Equals(object? obj) -> bool
+override NetPress.Audit.AuditPage.GetHashCode() -> int
+override NetPress.Audit.AuditPage.ToString() -> string!
+override NetPress.Audit.AuditQuery.Equals(object? obj) -> bool
+override NetPress.Audit.AuditQuery.GetHashCode() -> int
+override NetPress.Audit.AuditQuery.ToString() -> string!
+override NetPress.Users.UserSignedIn.Equals(object? obj) -> bool
+override NetPress.Users.UserSignedIn.GetHashCode() -> int
+override NetPress.Users.UserSignedIn.ToString() -> string!
+static NetPress.Audit.AuditActions.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static NetPress.Audit.AuditActor.operator !=(NetPress.Audit.AuditActor? left, NetPress.Audit.AuditActor? right) -> bool
+static NetPress.Audit.AuditActor.operator ==(NetPress.Audit.AuditActor? left, NetPress.Audit.AuditActor? right) -> bool
+static NetPress.Audit.AuditEntry.operator !=(NetPress.Audit.AuditEntry? left, NetPress.Audit.AuditEntry? right) -> bool
+static NetPress.Audit.AuditEntry.operator ==(NetPress.Audit.AuditEntry? left, NetPress.Audit.AuditEntry? right) -> bool
+static NetPress.Audit.AuditEntryDraft.operator !=(NetPress.Audit.AuditEntryDraft? left, NetPress.Audit.AuditEntryDraft? right) -> bool
+static NetPress.Audit.AuditEntryDraft.operator ==(NetPress.Audit.AuditEntryDraft? left, NetPress.Audit.AuditEntryDraft? right) -> bool
+static NetPress.Audit.AuditObjectTypes.Content(string! type) -> string!
+static NetPress.Audit.AuditObjectTypes.Group(string! objectType) -> string!
+static NetPress.Audit.AuditObjectTypes.Subtype(string! objectType) -> string?
+static NetPress.Audit.AuditObjectTypes.Term(string! taxonomy) -> string!
+static NetPress.Audit.AuditPage.operator !=(NetPress.Audit.AuditPage? left, NetPress.Audit.AuditPage? right) -> bool
+static NetPress.Audit.AuditPage.operator ==(NetPress.Audit.AuditPage? left, NetPress.Audit.AuditPage? right) -> bool
+static NetPress.Audit.AuditQuery.operator !=(NetPress.Audit.AuditQuery? left, NetPress.Audit.AuditQuery? right) -> bool
+static NetPress.Audit.AuditQuery.operator ==(NetPress.Audit.AuditQuery? left, NetPress.Audit.AuditQuery? right) -> bool
+static NetPress.Users.UserSignedIn.operator !=(NetPress.Users.UserSignedIn? left, NetPress.Users.UserSignedIn? right) -> bool
+static NetPress.Users.UserSignedIn.operator ==(NetPress.Users.UserSignedIn? left, NetPress.Users.UserSignedIn? right) -> bool
+static readonly NetPress.Users.UserHooks.SignedIn -> NetPress.Hooks.ActionHook<NetPress.Users.UserSignedIn!>!

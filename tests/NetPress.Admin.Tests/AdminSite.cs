@@ -33,11 +33,23 @@ internal sealed class AdminSite : IAsyncDisposable
     public static Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, CancellationToken cancellationToken) =>
         CreateAsync(plugins, themesPath: null, theme: null, cancellationToken);
 
+    /// <summary>起一个没装过的站点：没有站点行、没有存着的站点描述、没有用户（安装向导 P27 的测试用）。</summary>
+    public static Task<AdminSite> CreateUninstalledAsync(IReadOnlyList<TypePluginSource.Entry> plugins, CancellationToken cancellationToken) =>
+        CreateAsync(plugins, themesPath: null, theme: null, install: false, cancellationToken);
+
     /// <summary>起站点时指定主题目录与启用的主题（主题页测试用；省略时不装主题）。</summary>
-    public static async Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, string? themesPath, string? theme, CancellationToken cancellationToken)
+    public static Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, string? themesPath, string? theme, CancellationToken cancellationToken) =>
+        CreateAsync(plugins, themesPath, theme, install: true, cancellationToken);
+
+    private static async Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, string? themesPath, string? theme, bool install, CancellationToken cancellationToken)
     {
         var result = new AdminSite();
-        result.Site = await result._fixture.CreateSiteAsync(new TestSiteOptions { DatabasePath = result._path, UploadsDirectory = result._uploads, ThemesPath = themesPath, Theme = theme }, plugins, cancellationToken: cancellationToken);
+        result.Site = await result._fixture.CreateSiteAsync(new TestSiteOptions { DatabasePath = result._path, UploadsDirectory = result._uploads, ThemesPath = themesPath, Theme = theme, Install = install }, plugins, cancellationToken: cancellationToken);
+        if (!install)
+        {
+            // 没装过：站点描述也还没存过（安装向导存版本 1），用户一个也没有
+            return result;
+        }
 
         // 夹具只在内存里把 Shell 启动到初始描述，不会先存一次（真宿主启动时 ShellBootstrapper 负责）；
         // ShellChanges（切主题、启停插件）存新版本时要求存储里已有当前版本，这里补上，否则第一次改动必冲突。

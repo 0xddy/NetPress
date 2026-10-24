@@ -11,6 +11,40 @@ using NetPress.Users;
 namespace NetPress.Api;
 
 /// <summary>Problem Details（RFC 9457）的统一写法。</summary>
+/// <summary>本地地址（路径 + 查询 + 片段）的小工具。</summary>
+public static class LocalUrls
+{
+    /// <summary>
+    /// 把地址里的非 ASCII 字符（中文别名、空格）按 UTF-8 百分号编码，其余原样——<c>Location</c> 头只能是 ASCII，
+    /// Kestrel 会拒绝带中文的值（内存管线不检查，所以只在真宿主上炸）。已经编码过的 <c>%XX</c> 不会被二次编码。
+    /// </summary>
+    /// <param name="url">本地地址。</param>
+    /// <returns>ASCII 地址。</returns>
+    public static string EncodeNonAscii(string url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        if (url.All(static c => c > ' ' && c < (char)127))
+        {
+            return url;
+        }
+
+        var builder = new System.Text.StringBuilder(url.Length + 16);
+        foreach (var rune in url.EnumerateRunes())
+        {
+            if (rune.Value > ' ' && rune.Value < 127)
+            {
+                builder.Append((char)rune.Value);
+            }
+            else
+            {
+                builder.Append(Uri.EscapeDataString(rune.ToString()));
+            }
+        }
+
+        return builder.ToString();
+    }
+}
+
 public static class Problems
 {
     /// <summary>400：请求不合法，<paramref name="errors"/> 按字段列原因。</summary>

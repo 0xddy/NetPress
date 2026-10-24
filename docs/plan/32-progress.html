@@ -14,6 +14,58 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-24 · 阶段 6 第 6 周：任务队列 P24、诊断 P25、审计日志 P26、安装向导 P27、Playwright 主流程与 axe——阶段 6「管理后台」收尾</h2>
+<p>按 <a href="37-admin-phase6.html">37</a> 第 6 周的计划：工具页（任务队列、诊断、审计日志）、安装向导、Playwright 主流程、axe、收尾与验收；后端缺口里的审计日志（从 Action 钩子消费起步）与安装向导 API。按 <a href="33-collaboration.html">33</a> 分工：主管做 Events 示例的设置页（补齐 30 的「示例插件不写 Razor 就获得菜单、设置页、列表列」）、1 万条内容的列表基准、验收核对与收尾；五个执行者并行做审计日志（Opus）、安装向导（Opus）、Playwright + axe（Opus）、任务队列页（Sonnet）、诊断页（Sonnet）。</p>
+
+<h3>阶段 6 验收对照（30）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>Playwright 覆盖主流程（发文、审核、上传、换主题、装插件）</td><td>通过</td><td>新测试项目 <code>NetPress.E2E.Tests</code>（xunit v3 + Microsoft.Playwright + Deque.AxeCore.Playwright，<code>NETPRESS_E2E=1</code> 才跑）：夹具用命令行产物 <code>install</code> 一个临时数据目录的站点、起宿主进程（随机端口）、Chromium 无头；六条流程——登录（含密码错）、发文（标题 + 区块编辑器打字 → 发布 → toast → 前台固定链接看到标题与正文）、审核评论（访客在前台留言 → 后台待审计数 +1 → 批量通过 → 前台看到）、上传媒体（真 PNG → 网格 → 抽屉里的尺寸与文件地址 200）、换主题（启用 Starter → 长操作对话框出现过（MutationObserver 记下）→ toast「已生效」→ 前台布局变了 → 切回 Aurora）、装插件（上传拼出来的 nupkg → 结果对话框「已安装」→ 列表里已启用 → 收尾停用）。真跑 8 个用例约 27 秒全绿（axe 那条在修掉顶栏按钮后转绿）</td></tr>
+  <tr><td>一个示例插件不写任何 Razor 组件就获得菜单、设置页和列表列</td><td>通过</td><td>Events 示例：第 1 周 <code>shell.Admin.Menu</code> / <code>Commands</code>（<code>AdminShellTests</code>），第 2 周 <code>shell.Admin.Lists</code>（<code>EventsListTests.插件登记的列与筛选出现在内容列表页</code>），本周 <code>shell.Admin.Settings</code>（<code>EventsListTests.插件声明的设置页出现在菜单里并能保存</code>：页面、菜单子项、REST 都有）；samples/Events 里没有一个 .razor</td></tr>
+  <tr><td>axe 无严重问题</td><td>通过（修了一处）</td><td><code>AccessibilityTests</code>：仪表盘、内容列表、编辑页、媒体库、站点设置、主题设置各跑一次 axe，critical / serious 违例为 0（moderate / minor 也是 0）。第一次跑每页都报同一条 serious：顶栏账户按钮 <code>#np-user-btn</code> 的 <code>aria-label</code>「账户菜单：{显示名}」与可见文字不符（axe 把 aria-hidden 的头像首字也算进可见文字，「e」+「e2e」= 「ee2e」）——去掉这个多余的 aria-label，可见文字就是无障碍名称，<code>aria-haspopup="menu"</code> 已表达菜单语义</td></tr>
+  <tr><td>1 万条内容下列表 p95 &lt; 200 ms（20）</td><td>通过</td><td><code>ListBenchmarkTests.一万条内容下列表页p95低于200毫秒</code>（<code>NETPRESS_BENCHMARK=1</code> 才跑）：SQLite + 内存管线 + 静态渲染，插 1 万条文章后对首页 / 搜索 / 按标题排序 / 第 50 页 / 草稿标签页各量 12 轮共 60 次——中位 15.7 ms、p95 31.3 ms、最大 45.8 ms。顺带发现：逐条 <code>SaveAsync</code> 插 1 万条要 211 秒（每条一个事务 + 修订 + 索引），批量导入要另开路径（记到以后）</td></tr>
+</table></div>
+
+<h3>本周验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（35 / 37）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>任务队列 P24</td><td>通过</td><td><code>JobQueueTests</code> 7 个：列表与标签页计数（「失败」并计死信）、按类型筛选；详情抽屉（负载 JSON、完整错误、按状态给的按钮）；入队（含 JSON 不合法、类型未登记原样回填）；手动跑一轮的闪存；失败任务重试；删除成功任务、执行中的删不掉；403 / 401 / 防伪</td></tr>
+  <tr><td>诊断 P25</td><td>通过</td><td><code>DiagnosticsTests</code> 4 个：运行时分组（版本、步骤条、插件顺序链）；钩子表（登记的处理器 + 按钩子 / 插件 / 只看出错筛选）；被熔断的插件在插件分组里有「恢复」按钮（含左栏计数徽标）；编辑 403</td></tr>
+  <tr><td>审计日志 P26 + 后端（35 标「缺 API」）</td><td>通过</td><td><code>AuditTests</code> 3 个（保存 / 发布 / 删除内容、改设置、停用插件、登录各记一条且动作人与对象正确；媒体与术语各一行且不重复；REST 筛选 + CSV + 401 / 403）；<code>AuditLogTests</code> 3 个（按天分组、对象可点、导出链接、筛选下拉；筛选芯片 + <code>&lt;details&gt;</code> 展开 + 空态；作者 / 订阅者 / 编辑 403）</td></tr>
+  <tr><td>安装向导 P27 + 安装 API（35 标「缺 API」）</td><td>通过</td><td><code>SetupTests</code> 6 个（未安装的站点：<code>/</code>、<code>/admin</code>、<code>/admin/login</code> 都 302 到 <code>/setup</code>；四步渲染与检查项；校验失败回页面带值；安装成功后 <code>/setup</code> 跳登录、管理员能登录、站点名生效）；<code>SetupApiTests</code> 4 个（<code>GET / POST /api/v1/setup</code>、已安装 404 / 409、422）；命令行 <code>install</code> 改成调同一个安装服务后 <code>CliTests</code> 输出逐字不变；真宿主上用空数据目录走了一遍</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>示例与基准（主管）</td><td>Events 示例第 8 条：<code>shell.Admin.Settings.Add("netpress.samples.events", …)</code>（默认名额 / 提前几天提醒 / 默认主办方）；<code>ListBenchmarkTests</code>（门控的 1 万条基准）</td></tr>
+  <tr><td>任务队列 P24（执行者）</td><td><code>JobQueuePage.razor</code>（<code>/admin/jobs</code>：状态标签页（全部 / 待执行 / 运行中 / 成功 / 失败，死信并入失败但徽标照实显示）、类型下拉、九列表格、<code>?job=</code> 详情抽屉（负载 JSON 与完整错误，中文不转义）、<code>?enqueue=1</code> 入队对话框（登记的类型 + 「其它…」、负载 JSON、计划时间、去重键））+ <code>JobListService</code> + <code>JobActionEndpoints</code>（run / enqueue / retry / delete；插件列查目录取显示名并链到详情）</td></tr>
+  <tr><td>诊断 P25（执行者）</td><td><code>DiagnosticsPage.razor</code>（<code>/admin/diagnostics</code>，左栏竖排标签：Shell（安全模式横幅、版本与耗时、各步耗时条、插件顺序链、服务替换、告警、迁移、未回收旧 Shell）/ 钩子（表 + 按钩子 / 插件 / 只看出错筛选、按耗时 / 错误排序）/ 注册表（按插件分组）/ 加载器（泄漏横幅）/ 插件（故障、熔断 + 恢复按钮、更新、观察期、已安装包、目录问题）/ 选项）+ <code>DiagnosticsService</code>（按 REST 处理器的逻辑在 Admin 里组装，没有抽到内核——Admin 能解析那些宿主单例是因为 API 的贡献者把它们转发进了 Shell）</td></tr>
+  <tr><td>审计日志 P26（执行者）</td><td>SDK <code>NetPress.Audit</code>（<code>IAuditLog { AppendAsync / QueryAsync / ActorsAsync }</code>、<code>AuditEntry / AuditEntryDraft / AuditQuery / AuditPage / AuditActor</code>、常量 <code>AuditActions</code>（14 个）与 <code>AuditObjectTypes</code>）与新钩子 <code>UserHooks.SignedIn</code>（cookie 登录签票据处触发）；Data 的 <code>AuditRecord</code> + 迁移 <code>AuditLog</code>（两种提供者）+ <code>AuditLog</code> 实现；内置模块 <code>NetPress.Modules.Audit</code>（订阅内容 / 术语 / 用户 / 媒体 / 评论 / 设置 / Shell 激活 / 登录钩子，动作人取请求作用域的当前用户、IP 取 HttpContext，设置里名字含 password / secret / token 的只记「已改动」，Shell 激活与模块自己存的上一份描述比对得出启停了哪些插件与主题切换；写入失败吞掉只记日志）；REST <code>GET /admin/audit</code>（from / to / user / objectType / action / q + 分页头）与 <code>GET /admin/audit.csv</code>（UTF-8 BOM、中文表头、最多 10000 行）；<code>AuditLogPage.razor</code>（<code>/admin/audit</code>：按天分组、对象链到编辑页、筛选芯片、<code>&lt;details&gt;</code> 展开改动表与原始 JSON、导出 CSV 带当前筛选）</td></tr>
+  <tr><td>安装向导 P27（执行者）</td><td>Data 的 <code>SiteInstaller</code>（命令行、REST、页面三方共用：<code>IsInstalledAsync</code>（有站点行即已安装）、<code>CheckAsync</code>（数据库提供者与位置、待执行迁移、数据 / 上传 / 插件目录可写、检测到的时区与语言）、<code>InstallAsync</code>（六步逐步记录结果：建库 → 迁移 → 构建站点并存描述 → 建核心角色 → 建管理员 → 写设置；站点行最后写，有站点行才算装好；开始写库之后不再理会请求取消）、静态 <code>Validate</code>）；REST <code>GET / POST /api/v1/setup</code>（匿名但只在未安装时可用）；<code>SetupGate</code>（Shell 管线贡献者，Order −500：未安装时放行 <code>/setup*</code>、<code>/api/*</code>、<code>/_*</code>，其余 302 到 <code>/setup</code>）；<code>SetupPage.razor</code>（<code>/setup</code>，<code>AuthLayout</code>，命名表单 <code>setup</code> 四步：检查、站点信息（复用站点设置页的语言 / 时区下拉）、管理员（复用账户页的强度尺）、完成（勾 / 叉 + 用时 + 进入后台 / 查看前台）；前几步的值用隐藏字段带着走，密码不带）；<code>TestSiteOptions.Install</code> 开关、<code>AdminSite.CreateUninstalledAsync</code></td></tr>
+  <tr><td>Playwright 与 axe（执行者）</td><td><code>tests/NetPress.E2E.Tests</code>：<code>HostFixture</code>（临时目录 + 命令行 install + 宿主进程 + 轮询 <code>/_np/hello</code> + Chromium；收尾杀进程树、删目录）、<code>E2EFlow</code> 基类（登录、前台访客上下文、发文）、六个流程文件、<code>AccessibilityTests</code>、现造真 PNG 与拼 nupkg 的工具；README 加「测试」一节（装浏览器要 PowerShell 7，没有就用包内 node 驱动）。发现并报了两个真 bug（见下）</td></tr>
+  <tr><td>测试</td><td>新增 39 个：后台 24（任务队列 7、诊断 4、审计 3、安装向导 8、Events 设置页 1、列表基准 1），内容 7（审计 3、安装 API 4），端到端 8（六条流程 + 登录失败 + axe，<code>NETPRESS_E2E=1</code> 才跑）；命令行测试的迁移数改成 12（多了 AuditLog）。Debug 与 Release 各 853 个测试通过、10 个默认跳过（8 个端到端 + 2 个基准）；集成测试的表清单补上 <code>audit_log</code>，Release 零警告，<code>dotnet format</code> 干净，npui 本周没有改动；端到端真跑 8 / 8、axe 六页零违例；宿主冒烟（空库起宿主 → 跳向导 → REST 装站 → 登录 → 任务队列 / 诊断 / 审计日志）通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>审计从钩子消费，不改各存储</td><td>审计做成内置模块 <code>NetPress.Modules.Audit</code>：订阅现有的 Action 钩子，动作人取请求作用域的当前用户、IP 取 HttpContext，写入失败吞掉只记日志（钩子处理器抛异常会进熔断计数）。启停插件 / 换主题没有专门的钩子，用 <code>ShellHooks.Activated</code> 与模块自己存的上一份描述比对得出；登录原来没有钩子，加了 <code>UserHooks.SignedIn</code>；设置里名字含 password / secret / token 的只记「已改动」。没做：失败登录、装包 / 卸包（没有钩子）</td></tr>
+  <tr><td>安装服务三方共用</td><td>命令行 <code>install</code>、REST <code>/api/v1/setup</code>、向导页都调 Data 的 <code>SiteInstaller</code>；「已安装」= 有站点行（与 <code>GET /settings/site</code> 一致）；未安装时的放行 / 跳转是一个 Order −500 的管线贡献者（认证之后、端点中间件之前，否则端点中间件会先吃掉请求）。安装是一次 POST、结果一次性出来，设计稿的「正在安装… 已用 3.9 s」实时进度没做；PostgreSQL 不会 <code>CREATE DATABASE</code>。宿主冒烟时向导真出过事：站点行一写好，浏览器面板的探活就把页面导走、POST 被取消，留下有站点行没管理员的半装站点（向导也关了门）——于是安装服务开始写库之后不再理会请求取消，站点行改成最后一步写，没装完就还是「未安装」能再来；补了两个测试（中途取消也装完、管理员被否决就不算装好）</td></tr>
+  <tr><td>端到端的夹具与两个只有真宿主才炸的 bug</td><td>夹具用命令行产物装临时站点、起宿主进程（随机端口、<code>ASPNETCORE_ENVIRONMENT=Development</code> 才有静态 Web 资源）；长操作对话框用 <code>AddInitScript</code> 装 MutationObserver 抓（点击返回时它已被整页换掉）。发现：① 前台评论表单回跳的 <code>Location</code> 带中文别名时 Kestrel 500（内存管线不检查头的字符）——加 <code>LocalUrls.EncodeNonAscii</code>；② axe 的 <code>label-content-name-mismatch</code> 把 aria-hidden 的头像首字也算进可见文字，顶栏账户按钮的 <code>aria-label</code>「账户菜单：X」永远对不上——去掉它，可见文字就是无障碍名称。两条都加了断言</td></tr>
+  <tr><td>诊断页不抽内核</td><td>执行者评估后在 Admin 里按 REST 处理器的逻辑重新组装（视图专用的记录类型）：Admin 能解析那些宿主单例是因为 API 的贡献者把它们转发进了 Shell；抽到内核要牵动 API 的 JSON 上下文与现有测试，收益不够</td></tr>
+  <tr><td>执行者回报里规范缺的、怎么拼的</td><td>任务队列：「失败」标签页并计死信但徽标照实显示；任务类型直接读 <code>IJobRegistry</code> + 「其它…」；负载 JSON 显示时中文不再转义（<code>JavaScriptEncoder.Create(UnicodeRanges.All)</code>）。诊断：迁移表只有插件与耗时（报告里没有迁移名）；<code>NpProgress</code> 静态渲染只有空轨道，旁边一直带数字。审计：详情用行内 <code>&lt;details&gt;</code>（无 JS、不用往返）；设计稿的快捷范围段没做。安装：步骤按真实顺序六步；密码强度复用 P15 的尺子。基准：逐条 <code>SaveAsync</code> 插 1 万条 211 秒，批量导入要另开路径</td></tr>
+  <tr><td>这周没做的</td><td>审计：失败登录、装包 / 卸包、保留期 / 清理、快捷范围段与搜索框；安装：实时进度、PostgreSQL 建库、已安装但迁移落后的库别被当成未安装（现阶段迁移可改写、没有这种状态）；诊断：「复制为文本」；任务队列：上一轮的持久化状态；端到端：装浏览器依赖 PowerShell 7（Windows 上给了包内 node 驱动的等效命令）；P28c「站点正在启动」页；通知端点；侧栏「外观」与「主题」两项地址相同（都是 <code>/admin/themes</code>，外观该折成主题或给个总览）</td></tr>
+</table></div>
+
+<h3>阶段 6 到此收尾</h3>
+<p>六周：工程与外壳（npui 独立模块、Blazor 接进 Shell、菜单 / 命令 / 通知）→ 列表声明与四个列表页 → 编辑页、字段编辑器注册表、区块编辑器、媒体库与选择器 → 声明式设置页与用户 / 角色 / 账户 / 菜单 / 站点设置 → 插件与主题页、Shell 重建的长操作 → 工具页、审计日志、安装向导、Playwright 与 axe。路线图阶段 6 的四条验收见上表。遗留项都记在各周「这周没做的」里；横跨几周的几条：NP/UI 的选项标签与列表（重复组）编辑器、拖拽排序（菜单、区块）、修订对比视图、用户与关联字段的内容选择器、P28c「站点正在启动」页、通知端点。</p>
+
+<h3>下一步</h3>
+<ul>
+  <li>阶段 7「区块编辑器」（<a href="30-roadmap.html">30</a>：服务端区块注册表与 block.json、属性 schema 校验与版本迁移、渲染管线；编辑器画布 / 插入器 / 列表视图 / 工具栏 / 检查器 / 撤销重做 / 键盘 / 粘贴 / 媒体集成；编辑器 SDK 与 import map；自动保存、区块级修订对比、预览。验收：能排出含多列、图片、嵌套分组的落地页；只写 C# 的插件区块可插入、可配置、可预览；200 个区块的长文输入延迟 &lt; 50 ms）。按 30「进入时再细化」先写 38 计划；编辑器又是界面层面的大决定（第 3 周的最小区块编辑器只是过渡），开工前与用户确认方案。</li>
+</ul>
+
 <h2>2026-10-24 · 阶段 6 第 5 周：插件 P19–P21、主题 P16–P18、Shell 重建的长操作</h2>
 <p>按 <a href="37-admin-phase6.html">37</a> 第 5 周的计划：插件列表 / 添加 / 详情，主题 / 主题设置 / 模板覆盖编辑器，以及 Shell 重建类操作（启停插件、安装并启用、更新 / 回滚 / 恢复、切换主题）的长操作对话框与结果；后端缺口里的插件清单全文端点、主题截图 URL、主题模板文件列表。阶段 5 已经把插件与主题的 REST 做全了，本周主要是在它们之上做页面；共同的一件事是「改站点描述并重建 Shell」原来只在 REST 处理器里有一份私有实现，现在抽成内核的 <code>ShellChanges</code>，REST 与后台页面共用。按 <a href="33-collaboration.html">33</a> 分工：主管做 <code>ShellChanges</code> 与 REST 的改造、长操作的前端行为、插件列表 P19 与它的动作端点；五个执行者并行做 P20（Opus）、P21 + 清单端点（Sonnet）、P16 + 截图与预览浮条（Sonnet）、P17（Opus）、P18 + 文件清单端点（Opus）。</p>
 

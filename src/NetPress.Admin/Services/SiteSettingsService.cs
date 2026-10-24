@@ -97,13 +97,13 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
         return new SiteSettingsOutcome(errors);
     }
 
-    /// <summary>站点行上次写入的时间（保存条的「上次保存」）；还没有站点行为 <see langword="null"/>。</summary>
+    /// <summary>站点行上次改动的时间（保存条的「上次保存」）；没有站点行、或者安装时写进去之后还没人改过（版本号还是 0）为 <see langword="null"/>。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>时间（UTC）。</returns>
     public async Task<DateTimeOffset?> LastSavedAsync(CancellationToken cancellationToken = default)
     {
-        var at = await db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => (DateTime?)s.UpdatedAt).FirstOrDefaultAsync(cancellationToken);
-        return at is null ? null : new DateTimeOffset(DateTime.SpecifyKind(at.Value, DateTimeKind.Utc));
+        var row = await db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => new { s.Version, s.UpdatedAt }).FirstOrDefaultAsync(cancellationToken);
+        return row is null || row.Version == 0 ? null : new DateTimeOffset(DateTime.SpecifyKind(row.UpdatedAt, DateTimeKind.Utc));
     }
 
     /// <summary>语言下拉的选项：常用区域性在前，其余按本地名排序；<paramref name="current"/> 不在列表里也排在最前面。</summary>

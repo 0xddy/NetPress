@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Data;
 using NetPress.Routing;
 using NetPress.Shells;
 using NetPress.Users;
@@ -49,47 +50,65 @@ internal static class InstallCommand
                 return CliApp.Failed;
             }
 
-            var existing = await runtime.Sites.LoadAsync(cancellationToken);
-            var (descriptor, stored) = await runtime.CurrentDescriptorAsync(cancellationToken);
-            if (existing is not null && stored && !parse.GetValue(force))
+            // 建站的顺序与校验在 SiteInstaller 里，与 REST 的 POST /api/v1/setup 和安装向导（P27）共用
+            var result = await runtime.Installer.InstallAsync(new SiteInstallRequest
             {
-                await runtime.Output.WriteLineAsync($"站点已安装：{existing.Name}（{existing.PrimaryUrl}），描述版本 {descriptor.Version}，主题 {descriptor.Theme ?? "（无）"}。要覆盖请加 --force。");
+                Name = parse.GetValue(name)!,
+                Description = parse.GetValue(description),
+                Url = parse.GetValue(url)!,
+                Locale = parse.GetValue(locale)!,
+                TimeZone = parse.GetValue(timeZone)!,
+                Theme = themeId,
+                AdminUserName = parse.GetValue(adminUser),
+                AdminEmail = parse.GetValue(adminEmail),
+                AdminPassword = parse.GetValue(adminPassword),
+                Force = parse.GetValue(force),
+            }, cancellationToken);
+
+            if (result.Outcome == SiteInstallOutcome.AlreadyInstalled)
+            {
+                var descriptor = result.Descriptor ?? (await runtime.CurrentDescriptorAsync(cancellationToken)).Descriptor;
+                await runtime.Output.WriteLineAsync($"站点已安装：{result.Site!.Name}（{result.Site.PrimaryUrl}），描述版本 {descriptor.Version}，主题 {descriptor.Theme ?? "（无）"}。要覆盖请加 --force。");
                 return CliApp.Ok;
             }
 
-            var site = await runtime.Sites.SaveAsync(parse.GetValue(name)!, parse.GetValue(url)!, parse.GetValue(locale)!, parse.GetValue(timeZone)!, parse.GetValue(description), cancellationToken);
-            var next = descriptor with { Version = descriptor.Version + 1, Theme = themeId };
-            if (!await runtime.ActivateAsync(next, cancellationToken))
+            if (result.Outcome == SiteInstallOutcome.Invalid)
             {
+                await runtime.Error.WriteLineAsync("安装请求不合法：" + string.Join("；", result.FieldErrors.Values));
                 return CliApp.Failed;
             }
 
-            await runtime.Descriptors.SaveAsync(next, cancellationToken);
-            await runtime.Output.WriteLineAsync($"已安装：{site.Name}（{site.PrimaryUrl}，{site.Locale}，{site.TimeZone}）");
-            await runtime.Output.WriteLineAsync($"数据库：{runtime.Database}；数据目录：{runtime.DataDirectory}");
-            await runtime.Output.WriteLineAsync($"站点描述版本 {next.Version}：主题 {next.Theme}，插件 {string.Join(", ", next.Plugins.Select(static p => p.Id))}");
-
-            await using var scope = runtime.ShellHost.Current.CreateScope();
-            var roles = scope.ServiceProvider.GetRequiredService<IRoleDirectory>();
-            await roles.EnsureCoreRolesAsync(cancellationToken);
-            await runtime.Output.WriteLineAsync($"核心角色：{string.Join(", ", (await roles.AllAsync(cancellationToken)).Where(static r => r.IsCore).Select(static r => r.Name))}");
-
-            var adminName = parse.GetValue(adminUser);
-            if (adminName is not null || parse.GetValue(adminEmail) is not null || parse.GetValue(adminPassword) is not null)
+            if (result.Site is { } site)
             {
-                var result = await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SaveAsync(new UserDraft
-                {
-                    UserName = adminName ?? "",
-                    Email = parse.GetValue(adminEmail) ?? "",
-                    Roles = [CoreRoles.Administrator],
-                }, parse.GetValue(adminPassword), cancellationToken);
-                if (result.Vetoed)
-                {
-                    await runtime.Error.WriteLineAsync("管理员没有创建：" + string.Join("；", result.Messages));
-                    return CliApp.Failed;
-                }
+                await runtime.Output.WriteLineAsync($"已安装：{site.Name}（{site.PrimaryUrl}，{site.Locale}，{site.TimeZone}）");
+                await runtime.Output.WriteLineAsync($"数据库：{runtime.Database}；数据目录：{runtime.DataDirectory}");
+            }
 
-                await runtime.Output.WriteLineAsync($"管理员 {result.User!.UserName} 已创建（#{result.User.Id}）");
+            if (result.Descriptor is { } next)
+            {
+                await runtime.Output.WriteLineAsync($"站点描述版本 {next.Version}：主题 {next.Theme}，插件 {string.Join(", ", next.Plugins.Select(static p => p.Id))}");
+            }
+
+            if (result.Roles.Count > 0)
+            {
+                await runtime.Output.WriteLineAsync($"核心角色：{string.Join(", ", result.Roles)}");
+            }
+
+            if (result.Admin is { } admin)
+            {
+                await runtime.Output.WriteLineAsync($"管理员 {admin.UserName} 已创建（#{admin.Id}）");
+            }
+
+            if (!result.Succeeded)
+            {
+                var failed = result.Steps.FirstOrDefault(static s => !s.Ok);
+                await runtime.Error.WriteLineAsync(failed?.Key switch
+                {
+                    "admin" => "管理员没有创建：" + string.Join("；", result.Messages),
+                    "shell" => $"Shell 构建失败（{failed.Error}）",
+                    _ => $"{failed?.Label ?? "安装"}失败：{failed?.Error}",
+                });
+                return CliApp.Failed;
             }
 
             return CliApp.Ok;

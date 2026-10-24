@@ -1,1 +1,4 @@
 #nullable enable
+
+NetPress.Testing.TestSiteOptions.Install.get -> bool
+NetPress.Testing.TestSiteOptions.Install.set -> void

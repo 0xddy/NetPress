@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Modules.Audit</RootNamespace>
+    <Description>NetPress 内置模块：审计日志（订阅各子系统的 Action 钩子写入 audit_log）。</Description>
+  </PropertyGroup>
+
+</Project>

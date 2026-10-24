@@ -40,6 +40,7 @@
     <ProjectReference Include="../../modules/NetPress.Modules.Sitemaps/NetPress.Modules.Sitemaps.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
   </ItemGroup>
 
 </Project>

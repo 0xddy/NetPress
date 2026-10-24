@@ -1,0 +1,357 @@
+@* 安装向导（35 P27、P27b）：站点未安装时的唯一入口，匿名可用，没有外壳（AuthLayout）。
+   四步：检查与数据库 → 站点信息 → 管理员 → 完成。一张命名表单一路提交：当前步的字段可见，前面几步的值用隐藏字段带着走
+   （密码不带，装不成要重填），所以没有 JS 也能走完。第 3 步提交时就执行安装（SiteInstaller，与 netpress install、
+   POST /api/v1/setup 同一套顺序），第 4 步只是把各步结果摊开。装好之后这一页跳登录页。 *@
+@page "/setup"
+@using NetPress.Data
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject SetupService Setup
+@inject NavigationManager Navigation
+<PageTitle>安装 NetPress</PageTitle>
+@if (_input is null)
+{
+  return;
+}
+@{
+  var input = _input;
+}
+<div class="pg-setup @(_step == SetupService.Steps ? "pg-setup--wide" : null)">
+  <header class="pg-setup__brand">
+    <svg class="np-logo pg-setup__logo" width="36" height="36" viewBox="0 0 28 28" aria-hidden="true"><rect class="np-logo__box" width="28" height="28" rx="7"></rect><path class="np-logo__mark" d="M9.5 19V9l9 10V9"></path></svg>
+    <div class="np-stack pg-setup__titles">
+      <h1 class="pg-setup__name">安装 NetPress</h1>
+      <span class="np-text-sm np-muted">@Subtitle(input)</span>
+    </div>
+  </header>
+
+  <ol class="np-steps np-card pg-setup__steps" aria-label="安装步骤">
+    @for (var i = 1; i <= SetupService.Steps; i++)
+    {
+      var step = i;
+      if (step > 1)
+      {
+        <li class="np-step__line" aria-hidden="true"></li>
+      }
+
+      <li class="np-step @(step < _step ? "is-done" : null)" aria-current="@(step == _step ? "step" : null)">
+        <span class="np-step__num">
+          @if (step < _step)
+          {
+            <NpIcon Name="check" Size="14" />
+          }
+          else
+          {
+            @step
+          }
+        </span>@StepLabels[step - 1]
+      </li>
+    }
+  </ol>
+
+  @if (_step == SetupService.Steps && _result is { } result)
+  {
+    <div class="pg-setup__pair">
+      <NpCard Title="@(result.Succeeded ? "装好了" : "没装完")">
+        <ChildContent>
+          <ol class="np-checklist pg-setup__steplist">
+            @foreach (var step in result.Steps)
+            {
+              <li class="@(step.Ok ? "is-done" : "is-failed")">
+                <span class="np-checklist__mark"><NpIcon Name="@(step.Ok ? "check" : "close")" Size="18" /></span>
+                <span>@step.Label<span class="np-checklist__sub">@(step.Error ?? step.Detail)</span></span>
+                <span class="np-checklist__time np-num">@Seconds(step.Elapsed)</span>
+              </li>
+            }
+          </ol>
+          <NpProgress Value="@Percent(result)" Tone="@(result.Succeeded ? NpTone.Success : NpTone.Danger)" Label="安装进度" />
+        </ChildContent>
+      </NpCard>
+
+      @if (result.Succeeded)
+      {
+        <NpCard>
+          <ChildContent>
+            <div class="pg-setup__done">
+              <span class="np-dialog__icon np-dialog__icon--success pg-setup__done-icon"><NpIcon Name="success" Size="26" /></span>
+              <div class="np-stack pg-setup__done-titles">
+                <h2 class="np-h2">@(result.Site?.Name) 已装好</h2>
+                <p class="np-soft">用时 @Seconds(result.Elapsed)。</p>
+              </div>
+              <dl class="np-dl pg-setup__summary">
+                <dt>后台地址</dt><dd>@(result.Site?.PrimaryUrl)@AdminPaths.Root</dd>
+                <dt>管理员</dt><dd>@(result.Admin is { } admin ? $"{admin.DisplayName}（{admin.UserName}）" : "（没建）")</dd>
+                <dt>数据库</dt><dd>@DatabaseLine(result)</dd>
+                <dt>主题</dt><dd>@(result.Descriptor?.Theme ?? "（无）")</dd>
+              </dl>
+              <div class="np-stack np-stack--sm pg-setup__actions">
+                <NpButton Href="@AdminPaths.Root" Variant="NpVariant.Primary" Size="NpSize.Lg" Block Icon="arrow-right" data-enhance-nav="false">进入后台</NpButton>
+                <NpButton Href="/" Size="NpSize.Lg" Block Icon="external" data-enhance-nav="false">查看前台</NpButton>
+              </div>
+            </div>
+          </ChildContent>
+        </NpCard>
+      }
+      else
+      {
+        <NpCard Title="接下来">
+          <ChildContent>
+            <NpBanner Tone="NpTone.Danger" Compact Alert Title="@(Failure(result) ?? "安装没有完成。")">改一改再试一次。已经写进去的部分不会重做。</NpBanner>
+            <form method="post" @formname="setup" @onsubmit="SubmitAsync" class="np-stack np-stack--sm">
+              <AntiforgeryToken />
+              <input type="hidden" name="step" value="@SetupService.Steps" />
+              <input type="hidden" name="name" value="@input.Name" />
+              <input type="hidden" name="description" value="@input.Description" />
+              <input type="hidden" name="url" value="@input.Url" />
+              <input type="hidden" name="locale" value="@input.Locale" />
+              <input type="hidden" name="timeZone" value="@input.TimeZone" />
+              <input type="hidden" name="userName" value="@input.UserName" />
+              <input type="hidden" name="email" value="@input.Email" />
+              <NpButton Type="submit" name="go" value="back" Size="NpSize.Lg" Block Icon="arrow-left">回到上一步</NpButton>
+            </form>
+          </ChildContent>
+        </NpCard>
+      }
+    </div>
+  }
+  else
+  {
+    <form method="post" @formname="setup" @onsubmit="SubmitAsync" class="np-stack">
+      <AntiforgeryToken />
+      <input type="hidden" name="step" value="@_step" />
+      @if (_step != 2)
+      {
+        <input type="hidden" name="name" value="@input.Name" />
+        <input type="hidden" name="description" value="@input.Description" />
+        <input type="hidden" name="url" value="@input.Url" />
+        <input type="hidden" name="locale" value="@input.Locale" />
+        <input type="hidden" name="timeZone" value="@input.TimeZone" />
+      }
+
+      @if (_step != 3)
+      {
+        <input type="hidden" name="userName" value="@input.UserName" />
+        <input type="hidden" name="email" value="@input.Email" />
+      }
+
+      @if (_errors.Count > 0)
+      {
+        <NpErrorSummary Errors="@([.. _errors.Values])" Anchors="@([.. _errors.Keys.Select(FieldId)])" />
+      }
+
+      @if (_step == 1)
+      {
+        <NpCard Title="检查环境">
+          <ChildContent>
+            <p class="np-soft">装之前先看一眼数据库和几个目录。</p>
+            @if (_check is { } check)
+            {
+              <ol class="np-checklist pg-setup__steplist">
+                @foreach (var item in check.Items)
+                {
+                  <li class="@(item.Ok ? "is-done" : "is-failed")">
+                    <span class="np-checklist__mark"><NpIcon Name="@(item.Ok ? "check" : "close")" Size="18" /></span>
+                    <span>@item.Label<span class="np-checklist__sub">@item.Detail</span></span>
+                  </li>
+                }
+              </ol>
+              @if (!check.CanInstall)
+              {
+                <NpBanner Tone="NpTone.Danger" Compact Alert Title="有一项过不去，装不了。">按上面的提示改好，再刷新这一页。</NpBanner>
+              }
+            }
+          </ChildContent>
+          <Footer>
+            <div class="np-card__foot">
+              <span class="np-spacer"></span>
+              <NpButton Type="submit" name="go" value="next" Variant="NpVariant.Primary" Size="NpSize.Lg" Icon="arrow-right" Disabled="@(_check is { CanInstall: false })">下一步</NpButton>
+            </div>
+          </Footer>
+        </NpCard>
+
+        <div class="pg-setup__status">
+          <span class="np-status @(_check is { CanInstall: true } ? "np-status--success" : "np-status--danger")">@(_check?.Database ?? "数据库")</span>
+          <span>@(_check?.DatabaseLocation)</span>
+        </div>
+      }
+      else if (_step == 2)
+      {
+        <NpCard Title="站点信息">
+          <ChildContent>
+            <p class="np-soft">装好后可在「设置 › 常规」里改。</p>
+            <NpFields>
+              <NpInput Id="np-setup-name" Name="name" Label="站点名" Value="@input.Name" Error="@Error("name")" Size="NpSize.Lg" MaxLength="200" Required AutoFocus />
+              <NpInput Id="np-setup-description" Name="description" Label="副标题" Value="@input.Description" Size="NpSize.Lg" MaxLength="200" />
+              <NpInput Id="np-setup-url" Name="url" Type="url" Label="主域名地址" Value="@input.Url" Error="@Error("url")" Help="带 https:// 的完整地址。" Size="NpSize.Lg" MaxLength="300" Required />
+              <div class="np-field-row">
+                <NpSelect Id="np-setup-locale" Name="locale" Label="语言" Value="@input.Locale" Options="@Setup.Locales(input.Locale)" Error="@Error("locale")" Size="NpSize.Lg" />
+                <NpSelect Id="np-setup-timezone" Name="timeZone" Label="时区" Value="@input.TimeZone" Options="@Setup.TimeZones(input.TimeZone)" Error="@Error("timeZone")" Help="@("现在是 " + Setup.Now(input.TimeZone))" Size="NpSize.Lg" />
+              </div>
+            </NpFields>
+          </ChildContent>
+          <Footer>
+            <div class="np-card__foot">
+              <NpButton Type="submit" name="go" value="back" Size="NpSize.Lg" Icon="arrow-left">上一步</NpButton>
+              <span class="np-spacer"></span>
+              <NpButton Type="submit" name="go" value="next" Variant="NpVariant.Primary" Size="NpSize.Lg" Icon="arrow-right">下一步</NpButton>
+            </div>
+          </Footer>
+        </NpCard>
+      }
+      else
+      {
+        <NpCard Title="管理员">
+          <ChildContent>
+            <p class="np-soft">第一个账户，什么都能改。</p>
+            <NpFields>
+              <NpInput Id="np-setup-user" Name="userName" Label="登录名" Value="@input.UserName" Error="@Error("userName")" Size="NpSize.Lg" MaxLength="100" Required AutoFocus autocapitalize="off" spellcheck="false" />
+              <NpInput Id="np-setup-email" Name="email" Type="email" Label="邮箱" Value="@input.Email" Error="@Error("email")" Size="NpSize.Lg" MaxLength="256" Required spellcheck="false" />
+              <NpInput Id="np-setup-password" Name="password" Type="password" Label="密码" Error="@Error("password")" Help="@($"至少 {SiteInstaller.MinPasswordLength} 位。")" Size="NpSize.Lg" Required ShowPassword autocomplete="new-password" />
+              @if (_strength is { } strength)
+              {
+                <div class="pg-setup__strength">
+                  <NpProgress Value="@strength.Percent" Tone="@strength.Tone" Label="密码强度" />
+                  <span class="np-text-sm np-soft">强度：@strength.Label</span>
+                </div>
+              }
+
+              <NpInput Id="np-setup-password-again" Name="passwordConfirm" Type="password" Label="确认密码" Error="@Error("passwordConfirm")" Size="NpSize.Lg" Required autocomplete="new-password" />
+            </NpFields>
+          </ChildContent>
+          <Footer>
+            <div class="np-card__foot">
+              <NpButton Type="submit" name="go" value="back" Size="NpSize.Lg" Icon="arrow-left">上一步</NpButton>
+              <span class="np-spacer"></span>
+              <NpButton Type="submit" name="go" value="next" Variant="NpVariant.Primary" Size="NpSize.Lg" Icon="arrow-right">开始安装</NpButton>
+            </div>
+          </Footer>
+        </NpCard>
+      }
+    </form>
+  }
+</div>
+
+@code {
+    private static readonly string[] StepLabels = ["检查与数据库", "站点信息", "管理员", "完成"];
+
+    private SetupInput? _input;
+    private SiteCheck? _check;
+    private SiteInstallResult? _result;
+    private AccountStrength? _strength;
+    private IReadOnlyDictionary<string, string> _errors = SiteInstallResult.NoErrors;
+    private int _step = 1;
+
+    /// <summary>当前请求（静态渲染时有）。</summary>
+    [CascadingParameter]
+    public HttpContext? HttpContext { get; set; }
+
+    /// <summary>直接进到第几步（1–3）。</summary>
+    [SupplyParameterFromQuery(Name = "step")]
+    public int? Step { get; set; }
+
+    private CancellationToken Token => HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    private bool IsPost => HttpContext is { } http && HttpMethods.IsPost(http.Request.Method);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await Setup.IsInstalledAsync(Token))
+        {
+            // 装好了就没有向导了
+            Navigation.NavigateTo(AdminPaths.Login, forceLoad: true);
+            return;
+        }
+
+        _step = Math.Clamp(Step ?? 1, 1, SetupService.Steps - 1);
+        _input = SetupService.Initial(HttpContext);
+        if (_step == 1 && !IsPost)
+        {
+            _check = await Setup.CheckAsync(Token);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var form = HttpContext.Request.Form;
+        var input = SetupService.Fill(SetupService.Read(form), SetupService.Initial(HttpContext));
+        _input = input;
+        _errors = SiteInstallResult.NoErrors;
+        var current = int.TryParse(form["step"].ToString(), out var posted) ? Math.Clamp(posted, 1, SetupService.Steps) : 1;
+        if (form["go"].ToString() == "back")
+        {
+            await GoAsync(Math.Max(1, current - 1), input);
+            return;
+        }
+
+        var errors = SetupService.Validate(input, current);
+        if (errors.Count > 0)
+        {
+            _errors = errors;
+            await GoAsync(current, input);
+            return;
+        }
+
+        if (current < SetupService.Steps - 1)
+        {
+            await GoAsync(current + 1, input);
+            return;
+        }
+
+        var result = await Setup.InstallAsync(input, Token);
+        if (result.Outcome == SiteInstallOutcome.Invalid)
+        {
+            _errors = result.FieldErrors;
+            await GoAsync(SetupService.Steps - 1, input);
+            return;
+        }
+
+        _result = result;
+        _step = SetupService.Steps;
+    }
+
+    /// <summary>换到某一步：第一步要重新读检查项，管理员那一步要算密码强度。</summary>
+    private async Task GoAsync(int step, SetupInput input)
+    {
+        _step = step;
+        _strength = step == SetupService.Steps - 1 ? SetupService.Strength(input.Password) : null;
+        _check = step == 1 ? await Setup.CheckAsync(Token) : null;
+    }
+
+    private string Subtitle(SetupInput input) => (_step, _result) switch
+    {
+        (SetupService.Steps, { Succeeded: true }) => $"{input.Name} · {input.Url}",
+        (SetupService.Steps, _) => "安装没有完成",
+        _ => "四步，约两分钟",
+    };
+
+    private string? Error(string field) => _errors.TryGetValue(field, out var message) ? message : null;
+
+    private static string FieldId(string field) => "np-setup-" + field switch
+    {
+        "name" => "name",
+        "url" => "url",
+        "locale" => "locale",
+        "timeZone" => "timezone",
+        "userName" => "user",
+        "email" => "email",
+        "passwordConfirm" => "password-again",
+        _ => "password",
+    };
+
+    private static string Seconds(TimeSpan elapsed) => elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
+
+    private static int Percent(SiteInstallResult result) =>
+        result.Steps.Count == 0 ? 0 : 100 * result.Steps.Count(static step => step.Ok) / result.Steps.Count;
+
+    private static string? Failure(SiteInstallResult result) =>
+        result.Steps.FirstOrDefault(static step => !step.Ok) is { } failed ? $"{failed.Label}：{failed.Error}" : null;
+
+    private static string DatabaseLine(SiteInstallResult result) =>
+        result.Steps.FirstOrDefault(static step => step.Key == "database")?.Detail
+        + (result.Migrations.Count == 0 ? "" : $" · {result.Migrations.Count} 项迁移");
+}

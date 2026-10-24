@@ -1,0 +1,205 @@
+@* 审计日志（35 P26）：筛选工具条（GET 表单：时间范围、用户、对象类型、动作）、筛选芯片、按天分组的表格、分页。
+   详情是行内 <details>（原生，无 JS 也能展开）：改动表 + 原始 JSON。「导出 CSV」直接指向 REST 的 /api/v1/admin/audit.csv，带着同一套筛选。 *@
+@page "/admin/audit"
+@inherits AdminPage
+@inject AuditListService Audit
+@inject NavigationManager Navigation
+<PageTitle>审计日志 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="审计日志" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+<NpPageHeader Title="审计日志">
+  <Actions>
+    <NpButton Href="@_model.ExportUrl" Icon="download" download="audit.csv" data-enhance-nav="false">导出 CSV</NpButton>
+  </Actions>
+</NpPageHeader>
+
+<form method="get" action="@_model.Query.Path">
+  <section class="np-dataview" aria-label="审计记录">
+    <NpToolbar>
+      <ChildContent>
+        <div class="np-range" role="group" aria-label="时间范围">
+          <span class="pg-audit__cal" aria-hidden="true"><NpIcon Name="calendar" Size="16" /></span>
+          <label class="np-sr" for="np-audit-from">开始日期</label>
+          <input id="np-audit-from" type="date" name="from" value="@_model.From" />
+          <span class="np-range__sep">至</span>
+          <label class="np-sr" for="np-audit-to">结束日期</label>
+          <input id="np-audit-to" type="date" name="to" value="@_model.To" />
+        </div>
+        <label class="np-sr" for="np-audit-user">用户</label>
+        <select class="np-select np-select--auto" id="np-audit-user" name="user" data-np-autosubmit>
+          <option value="">全部用户</option>
+          @foreach (var option in _model.Users)
+          {
+            <option value="@option.Value" selected="@(option.Value == _model.Query.Text("user"))">@option.Label</option>
+          }
+        </select>
+        <label class="np-sr" for="np-audit-type">对象类型</label>
+        <select class="np-select np-select--auto" id="np-audit-type" name="objectType" data-np-autosubmit>
+          <option value="">全部对象</option>
+          @foreach (var option in _model.Types)
+          {
+            <option value="@option.Value" selected="@(option.Value == _model.Query.Text("objectType"))">@option.Label</option>
+          }
+        </select>
+        <label class="np-sr" for="np-audit-action">动作</label>
+        <select class="np-select np-select--auto" id="np-audit-action" name="action" data-np-autosubmit>
+          <option value="">全部动作</option>
+          @foreach (var option in _model.Actions)
+          {
+            <option value="@option.Value" selected="@(option.Value == _model.Query.Text("action"))">@option.Label</option>
+          }
+        </select>
+      </ChildContent>
+      <End>
+        <button type="submit" class="np-btn">筛选</button>
+      </End>
+    </NpToolbar>
+
+    @if (_model.Chips.Count > 0)
+    {
+      <div class="np-filterbar">
+        <span class="np-muted">筛选：</span>
+        @foreach (var chip in _model.Chips)
+        {
+          <NpChip Key="@chip.Key" RemoveHref="@chip.RemoveUrl">@chip.Value</NpChip>
+        }
+        <a class="np-btn np-btn--link np-btn--sm" href="@_model.ClearUrl">清除全部</a>
+        <span class="np-spacer"></span>
+        <span class="np-muted">@_model.Page.Total 项</span>
+      </div>
+    }
+
+    <NpTable Caption="审计记录" Middle class="pg-audit__table">
+      <Header>
+        <tr>
+          <th class="pg-audit__col-time">时间</th>
+          <th class="pg-audit__col-user">用户</th>
+          <th class="pg-audit__col-action">动作</th>
+          <th class="pg-audit__col-object">对象</th>
+          <th>改动摘要</th>
+        </tr>
+      </Header>
+      <ChildContent>
+        @if (_model.Page.Total == 0)
+        {
+          <NpTableEmpty Columns="5" Title="@(_model.IsFiltered ? "没有匹配的记录" : "还没有记录")" Icon="@(_model.IsFiltered ? "search" : "audit")">
+            <Actions>
+              @if (_model.IsFiltered)
+              {
+                <NpButton Href="@_model.ClearUrl">清除筛选</NpButton>
+              }
+            </Actions>
+          </NpTableEmpty>
+        }
+        @foreach (var group in _model.Groups)
+        {
+          <tr class="np-table__group"><td colspan="5">@group.Label</td></tr>
+          @foreach (var row in group.Rows)
+          {
+            <tr>
+              <td class="np-num np-soft"><time datetime="@row.Entry.At.ToString("O")" title="@row.FullTime">@row.Time</time></td>
+              <td>
+                <div class="np-who pg-audit__who">
+                  @if (row.UserName is null)
+                  {
+                    <span class="np-avatar np-avatar--xs" aria-hidden="true"><NpIcon Name="server" Size="14" /></span>
+                    <span class="np-who__name np-soft">系统</span>
+                  }
+                  else
+                  {
+                    <NpAvatar Size="NpSize.Xs" Name="@row.UserName" />
+                    <span class="np-who__name">@row.UserName</span>
+                  }
+                </div>
+              </td>
+              <td><NpBadge Tone="@row.Action.Tone">@row.Action.Label</NpBadge></td>
+              <td>
+                <span class="np-muted">@row.TypeLabel · </span>@if (row.ObjectUrl is not null)
+                {
+                  <a href="@row.ObjectUrl">@row.ObjectLabel</a>
+                }
+                else
+                {
+                  <span class="np-soft">@row.ObjectLabel</span>
+                }
+              </td>
+              <td class="np-soft">
+                @if (row.HasDetails)
+                {
+                  <details class="pg-audit__details">
+                    <summary>@Summary(row)</summary>
+                    @if (row.Diff.Count > 0)
+                    {
+                      <div class="pg-audit__diff np-diff">
+                        <NpTable Caption="改动明细" Compact>
+                          <Header>
+                            <tr><th class="pg-audit__col-field">字段</th><th>之前</th><th>之后</th></tr>
+                          </Header>
+                          <ChildContent>
+                            @foreach (var change in row.Diff)
+                            {
+                              <tr>
+                                <td class="np-mono">@change.Field</td>
+                                <td>@if (change.Before is null) { <span class="np-cell-empty">—</span> } else { <del>@change.Before</del> }</td>
+                                <td>@if (change.After is null) { <span class="np-cell-empty">—</span> } else { <ins>@change.After</ins> }</td>
+                              </tr>
+                            }
+                          </ChildContent>
+                        </NpTable>
+                      </div>
+                    }
+                    <div class="pg-audit__src">
+                      <span>@row.TypeLabel @row.ObjectLabel</span>
+                      @if (row.Entry.Ip is { Length: > 0 } ip)
+                      {
+                        <span>@ip</span>
+                      }
+                    </div>
+                    @if (row.Json is not null)
+                    {
+                      <NpCode Text="@row.Json" class="pg-audit__json" />
+                    }
+                  </details>
+                }
+                else
+                {
+                  @Summary(row)
+                }
+              </td>
+            </tr>
+          }
+        }
+      </ChildContent>
+    </NpTable>
+    @if (_model.Page.Total > 0)
+    {
+      <NpPagination Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize"
+                    UrlFor="@(p => _model.Query.With("page", p.ToString(System.Globalization.CultureInfo.InvariantCulture), resetPage: false))" />
+    }
+  </section>
+</form>
+
+@code {
+    private AuditListModel? _model;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(global::NetPress.Users.Capabilities.SiteDiagnostics))
+        {
+            return;
+        }
+
+        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        _model = await Audit.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+
+    private static string Summary(AuditListRow row) => row.Entry.Summary.Length == 0 ? "—" : row.Entry.Summary;
+}

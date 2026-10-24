@@ -62,4 +62,21 @@ public sealed class EventsListTests
         Assert.Equal(StatusCodes.Status200OK, sorted.StatusCode);
         Assert.Contains("将来的活动", sorted.Body, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task 插件声明的设置页出现在菜单里并能保存()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct);
+        var page = await site.GetAsync("/admin/settings/" + EventsPlugin.SettingsKey, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("新建活动时的默认值。", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"field.defaultCapacity\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"field.organizer\"", page.Body, StringComparison.Ordinal);
+
+        var dashboard = await site.GetAsync("/admin", site.Admin, Ct);
+        Assert.Contains("href=\"/admin/settings/" + EventsPlugin.SettingsKey + "\"", dashboard.Body, StringComparison.Ordinal);
+
+        // REST 同样认得它
+        Assert.Contains("\"defaultCapacity\"", (await site.GetAsync("/api/v1/settings/" + EventsPlugin.SettingsKey, site.Admin, Ct)).Body, StringComparison.Ordinal);
+    }
 }

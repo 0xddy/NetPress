@@ -29,17 +29,21 @@ internal sealed class SiteFactory : IAsyncDisposable
     /// <summary>仓库里的 themes/ 目录（测试进程的工作目录是 artifacts/bin/…）。</summary>
     public static string ThemesPath { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(SiteFactory).Assembly.Location)!, "..", "..", "..", "..", "themes"));
 
-    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure = null, string? theme = null, CancellationToken cancellationToken = default) =>
-        await CreateAsync(plugins, configure, theme, null, cancellationToken);
+    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure = null, string? theme = null, bool install = true, CancellationToken cancellationToken = default) =>
+        await CreateAsync(plugins, configure, theme, null, install, cancellationToken);
 
     /// <summary>起站点，可指定主题目录（子主题覆盖测试用临时目录）。</summary>
-    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, CancellationToken cancellationToken)
+    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, CancellationToken cancellationToken) =>
+        await CreateAsync(plugins, configure, theme, themesPath, install: true, cancellationToken);
+
+    /// <summary>起站点；<paramref name="install"/> 为假时不写站点行（装之前的样子，安装接口测试用）。</summary>
+    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, bool install, CancellationToken cancellationToken)
     {
         // 完整站点由 NetPress.Testing 组合（插件作者用的就是这一行），这里只加记录器、日志收集与仓库里的主题目录
         var recorder = Recorder;
         var logs = Logs;
         return await _fixture.CreateSiteAsync(
-            new TestSiteOptions { DatabasePath = _path, UploadsDirectory = _uploads, ThemesPath = themesPath ?? ThemesPath, Theme = theme ?? "aurora" },
+            new TestSiteOptions { DatabasePath = _path, UploadsDirectory = _uploads, ThemesPath = themesPath ?? ThemesPath, Theme = theme ?? "aurora", Install = install },
             plugins,
             configure: kernel =>
             {

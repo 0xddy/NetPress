@@ -34,6 +34,9 @@ public sealed partial class EventsPlugin : Plugin
     /// <summary>开始时间字段。</summary>
     public const string StartsAtField = "starts_at";
 
+    /// <summary>后台设置页的设置键。</summary>
+    public const string SettingsKey = "netpress.samples.events";
+
     /// <summary>结束时间字段。</summary>
     public const string EndsAtField = "ends_at";
 
@@ -132,6 +135,16 @@ public sealed partial class EventsPlugin : Plugin
             .Column("capacity", "名额", align: AdminAlign.End)
             .Filter("upcoming", "未开始", (ContentQuery query, TimeProvider clock) => query.WhereField(StartsAtField, FieldOp.GreaterOrEqual, clock.GetUtcNow()))
             .DefaultSort(StartsAtField, descending: true));
+
+        // 8. 后台设置页：声明字段就有页面与 REST，不写任何 Razor（值存通用设置存储的 netpress.samples.events 一行）
+        shell.Admin.Settings.Add(SettingsKey, page => page
+            .Title("活动")
+            .Description("新建活动时的默认值。")
+            .Order(40)
+            .Fields(f => f
+                .Integer("defaultCapacity", "默认名额", min: 0)
+                .Integer("reminderDays", "提前几天提醒", min: 0, max: 30)
+                .Text("organizer", "默认主办方", maxLength: 100)));
     }
 
     /// <inheritdoc />

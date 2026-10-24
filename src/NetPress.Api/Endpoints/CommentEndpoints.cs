@@ -115,7 +115,8 @@ public static class CommentEndpoints
             returnUrl = "/";
         }
 
-        return Results.Redirect(returnUrl + "#comment-" + result.Comment!.Id.ToString(CultureInfo.InvariantCulture));
+        // 内容别名可能带中文：Location 头只能是 ASCII
+        return Results.Redirect(LocalUrls.EncodeNonAscii(returnUrl) + "#comment-" + result.Comment!.Id.ToString(CultureInfo.InvariantCulture));
     }
 
     private static async Task<IResult> SetStatusAsync(long id, CommentStatusRequest body, ICommentStore comments, CancellationToken cancellationToken)

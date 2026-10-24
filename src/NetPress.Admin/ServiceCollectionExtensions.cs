@@ -88,10 +88,15 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AccountService>();
             shell.TryAddSingleton<SiteStore>();
             shell.AddScoped<SiteSettingsService>();
+            shell.AddScoped<SetupService>();
             shell.AddScoped<PluginDetailService>();
+            shell.AddScoped<JobListService>();
+            shell.AddScoped<DiagnosticsService>();
+            shell.AddScoped<AuditListService>();
         }));
         services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();
         services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
+        services.AddSingleton<IShellPipelineContributor, SetupGate>();
         return services;
     }
 
@@ -188,6 +193,7 @@ public static class ServiceCollectionExtensions
             Endpoints.MenuActionEndpoints.Map(endpoints);
             Endpoints.AccountActionEndpoints.Map(endpoints);
             Endpoints.ThemeActionEndpoints.Map(endpoints);
+            Endpoints.JobActionEndpoints.Map(endpoints);
             var components = endpoints.MapRazorComponents<AdminApp>().AddInteractiveServerRenderMode();
             if (catalog.Assemblies.Count > 0)
             {

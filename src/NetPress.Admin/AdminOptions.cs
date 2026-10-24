@@ -22,11 +22,23 @@ public static class AdminPaths
     /// <summary>登录页。</summary>
     public const string Login = "/admin/login";
 
+    /// <summary>安装向导（站点未安装时的唯一入口，不在 <c>/admin</c> 下）。</summary>
+    public const string Setup = "/setup";
+
+    /// <summary>诊断。</summary>
+    public const string Diagnostics = "/admin/diagnostics";
+
     /// <summary>媒体库。</summary>
     public const string Media = "/admin/media";
 
+    /// <summary>任务队列。</summary>
+    public const string Jobs = "/admin/jobs";
+
     /// <summary>菜单页。</summary>
     public const string Menus = "/admin/menus";
+
+    /// <summary>审计日志。</summary>
+    public const string Audit = "/admin/audit";
 
     /// <summary>某内容类型的列表。</summary>
     /// <param name="type">类型名。</param>

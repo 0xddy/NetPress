@@ -243,6 +243,23 @@ public sealed record UserRolesChanged(User User, IReadOnlyList<string> Before);
 /// <param name="ReassignedTo">内容转给了谁；<see langword="null"/> 为内容一并删除。</param>
 public sealed record UserDeleted(User User, long? ReassignedTo);
 
+/// <summary>登录方式。</summary>
+public static class SignInMethods
+{
+    /// <summary>cookie 登录（后台登录页、前台登录表单、REST 的 <c>/account/login</c>）。</summary>
+    public const string Cookie = "cookie";
+
+    /// <summary>个人访问令牌。</summary>
+    public const string Token = "token";
+}
+
+/// <summary>登录成功后。</summary>
+/// <param name="UserId">用户 ID。</param>
+/// <param name="UserName">登录名。</param>
+/// <param name="Method">登录方式，见 <see cref="SignInMethods"/>。</param>
+/// <param name="Ip">来源 IP；取不到为 <see langword="null"/>。</param>
+public sealed record UserSignedIn(long UserId, string UserName, string Method, string? Ip);
+
 /// <summary>用户钩子。</summary>
 public static class UserHooks
 {
@@ -257,6 +274,9 @@ public static class UserHooks
 
     /// <summary>删除后。</summary>
     public static readonly ActionHook<UserDeleted> Deleted = new("user.deleted");
+
+    /// <summary>登录成功后（cookie 登录在签票据处触发）。</summary>
+    public static readonly ActionHook<UserSignedIn> SignedIn = new("user.signed-in");
 }
 
 /// <summary>用户的读写入口（19「用户数据」）。插件不直接碰 Identity 的表。请求作用域服务。</summary>

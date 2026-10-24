@@ -78,6 +78,9 @@ internal sealed class CliRuntime : IAsyncDisposable
     /// <summary>站点设置。</summary>
     public SiteStore Sites => _services.GetRequiredService<SiteStore>();
 
+    /// <summary>建站：安装命令与安装向导共用的那一套步骤。</summary>
+    public SiteInstaller Installer => _services.GetRequiredService<SiteInstaller>();
+
     /// <summary>按设置组合容器。</summary>
     /// <param name="settings">全局参数。</param>
     /// <param name="output">标准输出。</param>

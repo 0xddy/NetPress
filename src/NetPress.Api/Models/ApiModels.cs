@@ -316,6 +316,91 @@ public sealed class SiteSettingsRequest
     public string? TimeZone { get; set; }
 }
 
+/// <summary>安装前的检查（<c>GET /api/v1/setup</c>）。</summary>
+/// <param name="IsInstalled">站点已经装好了（这时端点本身给 404）。</param>
+/// <param name="Database">数据库提供者名。</param>
+/// <param name="DatabaseLocation">库的位置（不含连接串里的密码）。</param>
+/// <param name="PendingMigrations">待执行的迁移数。</param>
+/// <param name="TimeZone">检测到的 IANA 时区。</param>
+/// <param name="Locale">检测到的区域性。</param>
+/// <param name="CanInstall">必需的检查都过了。</param>
+/// <param name="Checks">各项检查。</param>
+public sealed record SetupCheckResponse(
+    bool IsInstalled,
+    string Database,
+    string DatabaseLocation,
+    int PendingMigrations,
+    string TimeZone,
+    string Locale,
+    bool CanInstall,
+    IReadOnlyList<SetupCheckItemResponse> Checks);
+
+/// <summary>一项安装前检查。</summary>
+/// <param name="Key">键。</param>
+/// <param name="Label">名字。</param>
+/// <param name="Detail">说明。</param>
+/// <param name="Ok">通过。</param>
+/// <param name="Required">不通过就不能装。</param>
+public sealed record SetupCheckItemResponse(string Key, string Label, string? Detail, bool Ok, bool Required);
+
+/// <summary>执行安装（<c>POST /api/v1/setup</c>）。反序列化 DTO，属性用 <c>set</c>。</summary>
+public sealed class SetupRequest
+{
+    /// <summary>站点名。</summary>
+    public string? Name { get; set; }
+
+    /// <summary>副标题。</summary>
+    public string? Description { get; set; }
+
+    /// <summary>主域名地址。</summary>
+    public string? Url { get; set; }
+
+    /// <summary>区域性；缺省 <c>zh-CN</c>。</summary>
+    public string? Locale { get; set; }
+
+    /// <summary>IANA 时区；缺省为检测到的本机时区。</summary>
+    public string? TimeZone { get; set; }
+
+    /// <summary>管理员登录名。</summary>
+    public string? UserName { get; set; }
+
+    /// <summary>管理员邮箱。</summary>
+    public string? Email { get; set; }
+
+    /// <summary>管理员密码（至少 8 位）。</summary>
+    public string? Password { get; set; }
+}
+
+/// <summary>安装的结果。</summary>
+/// <param name="Installed">装好了。</param>
+/// <param name="Name">站点名。</param>
+/// <param name="Url">主域名地址。</param>
+/// <param name="Theme">启用的主题。</param>
+/// <param name="DescriptorVersion">站点描述版本。</param>
+/// <param name="AdminUserName">管理员登录名。</param>
+/// <param name="Roles">核心角色。</param>
+/// <param name="ElapsedMs">总耗时（毫秒）。</param>
+/// <param name="Steps">各步结果，按执行顺序。</param>
+public sealed record SetupResultResponse(
+    bool Installed,
+    string Name,
+    string Url,
+    string? Theme,
+    long DescriptorVersion,
+    string? AdminUserName,
+    IReadOnlyList<string> Roles,
+    double ElapsedMs,
+    IReadOnlyList<SetupStepResponse> Steps);
+
+/// <summary>安装的一步。</summary>
+/// <param name="Key">键。</param>
+/// <param name="Label">名字。</param>
+/// <param name="Detail">说明。</param>
+/// <param name="Ok">成了。</param>
+/// <param name="Error">失败原因。</param>
+/// <param name="ElapsedMs">耗时（毫秒）。</param>
+public sealed record SetupStepResponse(string Key, string Label, string? Detail, bool Ok, string? Error, double ElapsedMs);
+
 /// <summary>区块类型。</summary>
 public sealed record BlockTypesResponse(IReadOnlyList<string> Types);
 
@@ -647,6 +732,20 @@ public sealed class JobEnqueueRequest
 
 /// <summary>手动跑一轮的结果。</summary>
 public sealed record JobRunResponse(int Scheduled, int Executed, IReadOnlyDictionary<string, int> Counts);
+
+/// <summary>审计日志里的一条记录（35 P26）。</summary>
+public sealed record AuditEntryResponse(
+    long Id,
+    DateTimeOffset At,
+    long? UserId,
+    string UserName,
+    string Action,
+    string ObjectType,
+    string? ObjectId,
+    string? ObjectTitle,
+    string Summary,
+    JsonElement? Details,
+    string? Ip);
 
 /// <summary>构建流程里一步的耗时（毫秒）。</summary>
 /// <param name="Step">步骤名。</param>
@@ -1050,6 +1149,9 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(MenuWriteRequest))]
 [JsonSerializable(typeof(SiteSettingsResponse))]
 [JsonSerializable(typeof(SiteSettingsRequest))]
+[JsonSerializable(typeof(SetupCheckResponse))]
+[JsonSerializable(typeof(SetupRequest))]
+[JsonSerializable(typeof(SetupResultResponse))]
 [JsonSerializable(typeof(BlockTypesResponse))]
 [JsonSerializable(typeof(BlockRenderRequest))]
 [JsonSerializable(typeof(BlockRenderResponse))]
@@ -1090,6 +1192,8 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(PageResponse<JobResponse>))]
 [JsonSerializable(typeof(JobEnqueueRequest))]
 [JsonSerializable(typeof(JobRunResponse))]
+[JsonSerializable(typeof(AuditEntryResponse))]
+[JsonSerializable(typeof(PageResponse<AuditEntryResponse>))]
 [JsonSerializable(typeof(ContentTypesResponse))]
 [JsonSerializable(typeof(ContentTypeDefinitionResponse))]
 [JsonSerializable(typeof(TaxonomyDefinitionResponse[]))]

@@ -35,6 +35,8 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IPluginPackageStore, PluginPackageStore>();
         services.TryAddSingleton<IDistributedLock>(provider.CreateLock(connectionString) ?? new InProcessLock());
         services.TryAddSingleton<SiteStore>();
+        services.TryAddSingleton(new DatabaseTarget(provider.Name, connectionString));
+        services.TryAddSingleton<SiteInstaller>();
         services.AddOptions<DataOptions>();
         if (configuration is not null)
         {
@@ -49,8 +51,11 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(provider.Features);
             shell.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
             shell.AddSingleton<SiteSnapshotProvider>();
+            shell.AddSingleton(new DatabaseTarget(provider.Name, connectionString));
+            shell.AddScoped<SiteInstaller>();
             shell.AddSingleton<Sites.ISiteInfo, SiteInfoAdapter>();
             shell.AddScoped<Settings.ISettingStore, SettingStore>();
+            shell.AddSingleton<Audit.IAuditLog, AuditLog>();
             shell.AddSingleton<IPluginDatabase>(new PluginDatabase(provider, connectionString));
             shell.AddScoped<NetPress.Documents.IDocumentStoreFactory, DocumentStoreFactory>();
         }));

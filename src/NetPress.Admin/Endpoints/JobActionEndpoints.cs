@@ -1,0 +1,219 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using NetPress.Admin.Services;
+using NetPress.Jobs;
+using NetPress.Users;
+
+namespace NetPress.Admin.Endpoints;
+
+/// <summary>
+/// 任务队列页（35 P24）的表单动作：<c>POST /admin/_actions/jobs</c>，做完写闪存 cookie、302 回来。整页要 <c>site:diagnostics</c>。
+/// 字段：<c>action</c>（<c>run</c> 手动跑一轮 / <c>enqueue</c> 入队 / <c>retry:{id}</c> / <c>delete:{id}</c>）、
+/// 入队还要 <c>type</c>（下拉，选「其它…」时为空）、<c>customType</c>（自定义类型名）、<c>payload</c>（JSON 文本）、
+/// <c>runAt</c>（<c>datetime-local</c>，站点时区，留空立即执行）、<c>uniqueKey</c>；<c>returnUrl</c>、防伪令牌。
+/// 入队没通过（类型没登记、JSON 不合法、负载类型不匹配）把原因与填过的值拼回 <c>?enqueue=1</c> 的地址，页面原样回填。
+/// </summary>
+public static class JobActionEndpoints
+{
+    /// <summary>任务动作的地址。</summary>
+    public const string JobsPath = "/admin/_actions/jobs";
+
+    /// <summary>任务队列页的地址（动作做完回这里）。</summary>
+    public const string ListPath = AdminPaths.Jobs;
+
+    /// <summary>映射。</summary>
+    /// <param name="endpoints">Shell 的端点。</param>
+    public static void Map(IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        endpoints.MapPost(JobsPath, JobsAsync).DisableAntiforgery().ExcludeFromDescription();
+    }
+
+    private static async Task JobsAsync(
+        HttpContext http,
+        IAntiforgery antiforgery,
+        IJobQueue queue,
+        IJobRunner runner,
+        ICapabilityChecker checker,
+        AdminClock clock,
+        CancellationToken cancellationToken)
+    {
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var form = await http.Request.ReadFormAsync(cancellationToken);
+        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? ListPath;
+        try
+        {
+            await antiforgery.ValidateRequestAsync(http);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            AdminFlash.Error(http.Response, "表单已过期，请重试。");
+            http.Response.Redirect(returnUrl);
+            return;
+        }
+
+        if (!await checker.HasAsync(http.User, Capabilities.SiteDiagnostics, cancellationToken))
+        {
+            AdminFlash.Error(http.Response, "没有权限管理任务队列。");
+            http.Response.Redirect(returnUrl);
+            return;
+        }
+
+        var action = form["action"].ToString();
+        if (action == "run")
+        {
+            await RunAsync(http, queue, runner, cancellationToken);
+            http.Response.Redirect(returnUrl);
+            return;
+        }
+
+        if (action == "enqueue")
+        {
+            http.Response.Redirect(await EnqueueAsync(http, queue, clock, form, returnUrl, cancellationToken));
+            return;
+        }
+
+        if (action.StartsWith("retry:", StringComparison.Ordinal) && long.TryParse(action["retry:".Length..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var retryId))
+        {
+            await RetryAsync(http, queue, retryId, cancellationToken);
+            http.Response.Redirect(returnUrl);
+            return;
+        }
+
+        if (action.StartsWith("delete:", StringComparison.Ordinal) && long.TryParse(action["delete:".Length..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var deleteId))
+        {
+            await DeleteAsync(http, queue, deleteId, cancellationToken);
+            http.Response.Redirect(returnUrl);
+            return;
+        }
+
+        AdminFlash.Error(http.Response, "不认识的操作。");
+        http.Response.Redirect(returnUrl);
+    }
+
+    private static async Task RunAsync(HttpContext http, IJobQueue queue, IJobRunner runner, CancellationToken cancellationToken)
+    {
+        var scheduled = await runner.ScheduleDueAsync(cancellationToken);
+        var executed = await runner.RunPendingAsync(cancellationToken: cancellationToken);
+        var counts = await queue.CountsAsync(cancellationToken);
+        var pending = counts.GetValueOrDefault(JobStatus.Pending);
+        var running = counts.GetValueOrDefault(JobStatus.Running);
+        var succeeded = counts.GetValueOrDefault(JobStatus.Succeeded);
+        var failed = counts.GetValueOrDefault(JobStatus.Failed);
+        var dead = counts.GetValueOrDefault(JobStatus.Dead);
+        var text = $"已入队 {scheduled} 个、执行 {executed} 个；待执行 {pending} / 运行中 {running} / 成功 {succeeded} / 失败 {failed}" + (dead > 0 ? $" / 死信 {dead}" : "");
+        AdminFlash.Success(http.Response, text);
+    }
+
+    private static async Task<string> EnqueueAsync(HttpContext http, IJobQueue queue, AdminClock clock, IFormCollection form, string returnUrl, CancellationToken cancellationToken)
+    {
+        var selectedType = form["type"].ToString().Trim();
+        var customType = form["customType"].ToString().Trim();
+        var type = selectedType.Length > 0 ? selectedType : customType;
+        var payloadRaw = form["payload"].ToString();
+        if (string.IsNullOrWhiteSpace(payloadRaw))
+        {
+            payloadRaw = "{}";
+        }
+
+        var runAtRaw = form["runAt"].ToString().Trim();
+        var uniqueKeyRaw = form["uniqueKey"].ToString().Trim();
+
+        var errors = new List<string>();
+        if (type.Length == 0)
+        {
+            errors.Add("请选择或填写任务类型。");
+        }
+
+        JsonDocument? document = null;
+        try
+        {
+            document = JsonDocument.Parse(payloadRaw);
+        }
+        catch (JsonException ex)
+        {
+            errors.Add($"负载不是合法的 JSON：{ex.Message}");
+        }
+
+        DateTimeOffset? runAt = null;
+        if (runAtRaw.Length > 0)
+        {
+            if (DateTime.TryParseExact(runAtRaw, ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            {
+                runAt = new DateTimeOffset(parsed, clock.Zone.GetUtcOffset(parsed));
+            }
+            else
+            {
+                errors.Add("计划时间格式不对。");
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            document?.Dispose();
+            return Failed(returnUrl, selectedType, customType, payloadRaw, runAtRaw, uniqueKeyRaw, errors);
+        }
+
+        using (document)
+        {
+            try
+            {
+                var job = await queue.EnqueueJsonAsync(type, document!.RootElement, new JobEnqueueOptions { RunAt = runAt, UniqueKey = uniqueKeyRaw.Length > 0 ? uniqueKeyRaw : null }, cancellationToken);
+                AdminFlash.Success(http.Response, $"已入队：{type}（#{job.Id}）。");
+                return returnUrl;
+            }
+            catch (ArgumentException ex)
+            {
+                return Failed(returnUrl, selectedType, customType, payloadRaw, runAtRaw, uniqueKeyRaw, [ex.Message]);
+            }
+        }
+    }
+
+    private static async Task RetryAsync(HttpContext http, IJobQueue queue, long id, CancellationToken cancellationToken)
+    {
+        var job = await queue.RetryAsync(id, cancellationToken);
+        if (job is null)
+        {
+            AdminFlash.Error(http.Response, "这个任务已不存在。");
+            return;
+        }
+
+        AdminFlash.Success(http.Response, $"已重新排队：#{id}。");
+    }
+
+    private static async Task DeleteAsync(HttpContext http, IJobQueue queue, long id, CancellationToken cancellationToken)
+    {
+        if (await queue.DeleteAsync(id, cancellationToken))
+        {
+            AdminFlash.Success(http.Response, $"已删除：#{id}。");
+        }
+        else
+        {
+            AdminFlash.Error(http.Response, "这个任务不存在，或正在执行不能删。");
+        }
+    }
+
+    /// <summary>入队没通过：回 <c>?enqueue=1</c> 并把填过的值与原因都带回去，页面原样回填。</summary>
+    private static string Failed(string returnUrl, string selectedType, string customType, string payload, string runAtRaw, string uniqueKeyRaw, IReadOnlyList<string> errors)
+    {
+        var url = With(returnUrl, "enqueue", "1");
+        url = With(url, "type", selectedType.Length > 0 ? selectedType : null);
+        url = With(url, "customType", customType.Length > 0 ? customType : null);
+        url = With(url, "payload", payload);
+        url = With(url, "runAt", runAtRaw.Length > 0 ? runAtRaw : null);
+        url = With(url, "uniqueKey", uniqueKeyRaw.Length > 0 ? uniqueKeyRaw : null);
+        url = With(url, "error", JobListService.Pack(errors));
+        return url;
+    }
+
+    private static string With(string url, string key, string? value) => ListQuery.Parse(url).With(key, value, resetPage: false);
+}
