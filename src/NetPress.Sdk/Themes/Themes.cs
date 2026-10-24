@@ -94,6 +94,43 @@ public interface ITemplateOverrideStore
     Task<bool> DeleteAsync(string themeId, string path, CancellationToken cancellationToken = default);
 }
 
+/// <summary>模板文件来自五层查找的哪一层（16「在哪里找」）。</summary>
+public enum ThemeFileLayer
+{
+    /// <summary>这个主题自己的目录。</summary>
+    Theme,
+
+    /// <summary>父主题的目录。</summary>
+    Parent,
+
+    /// <summary>核心兜底模板。</summary>
+    Core,
+}
+
+/// <summary>主题（含父主题与核心兜底）里一个可以覆盖的模板文件。</summary>
+/// <param name="Path">主题包内的相对路径，如 <c>templates/single.liquid</c>。</param>
+/// <param name="Layer">来自哪一层。</param>
+/// <param name="ThemeId">提供它的主题 ID；核心兜底为 <see langword="null"/>。</param>
+/// <param name="Overridden">这个主题是否已有它的用户覆盖。</param>
+public sealed record ThemeFile(string Path, ThemeFileLayer Layer, string? ThemeId, bool Overridden);
+
+/// <summary>主题的模板文件清单：后台「新建覆盖」的候选，以及没有覆盖时编辑区预填的原内容。每个请求一份。</summary>
+public interface IThemeFileCatalog
+{
+    /// <summary>某个主题及其父主题、核心兜底里全部可覆盖的模板文件（子主题遮住父主题同名的）。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>文件，按路径排序；主题不存在为空列表。</returns>
+    Task<IReadOnlyList<ThemeFile>> ListAsync(string themeId, CancellationToken cancellationToken = default);
+
+    /// <summary>读模板文件在主题链（或核心兜底）里的原内容，不含用户覆盖。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="path">相对路径。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>内容；哪一层都没有为 <see langword="null"/>。</returns>
+    Task<string?> ReadAsync(string themeId, string path, CancellationToken cancellationToken = default);
+}
+
 /// <summary>区域里用户放置的区块（<c>{% region 'sidebar' %}</c> 渲染它），按主题与区域名存库。</summary>
 /// <param name="Id">内部主键。</param>
 /// <param name="ThemeId">主题 ID。</param>

@@ -89,6 +89,29 @@ public sealed class ThemeSystemTests
     }
 
     [Fact]
+    public async Task 主题模板文件清单()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+            Assert.False((await store.SaveAsync("aurora", "templates/single.liquid", "{% layout 'base' %}<p>覆盖</p>", Ct)).Vetoed);
+        }
+
+        var files = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/files", users.Admin, cancellationToken: Ct))
+            .EnumerateArray()
+            .ToDictionary(static e => e.GetProperty("path").GetString()!, static e => (e.GetProperty("layer").GetString(), e.GetProperty("overridden").GetBoolean()), StringComparer.Ordinal);
+        Assert.Equal(("theme", true), files["templates/single.liquid"]);      // 主题自己的，已被覆盖
+        Assert.Equal(("theme", false), files["layouts/base.liquid"]);
+        Assert.Equal(("theme", false), files["parts/header.liquid"]);
+        Assert.Equal(("core", false), files["templates/search.liquid"]);      // aurora 没有，来自核心兜底
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/nope/files", users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/files", users.Subscriber, cancellationToken: Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task 子主题覆盖父主题的模板与片段()
     {
         var themes = Path.Combine(Path.GetTempPath(), "netpress-tests", $"themes-{Guid.NewGuid():N}");

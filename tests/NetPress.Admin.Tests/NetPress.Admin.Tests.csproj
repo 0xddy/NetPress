@@ -20,4 +20,8 @@
     <PackageReference Include="Verify.XunitV3" />
   </ItemGroup>
 
+  <ItemGroup Label="P20 安装测试：拼插件包要一个真程序集，先把示例插件编译出来，不引用它的程序集">
+    <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
 </Project>

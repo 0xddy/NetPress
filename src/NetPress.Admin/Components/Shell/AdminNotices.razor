@@ -11,7 +11,11 @@
           {
             for (var i = 0; i < actions.Count; i++)
             {
-              <NpButton Href="@actions[i].Url" Size="NpSize.Sm" Variant="@(i == actions.Count - 1 && actions.Count > 1 ? NpVariant.Primary : NpVariant.Default)">@actions[i].Label</NpButton>
+              // 按值拷到循环体内的新变量：NpButton 的子内容是延迟执行的 RenderFragment，
+              // 直接闭包 for 的 i / actions 在它真正渲染时会读到循环已经跑完后的值（越界）
+              var action = actions[i];
+              var primary = i == actions.Count - 1 && actions.Count > 1;
+              <NpButton Href="@action.Url" Size="NpSize.Sm" Variant="@(primary ? NpVariant.Primary : NpVariant.Default)">@action.Label</NpButton>
             }
           }
         </Actions>

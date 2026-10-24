@@ -1,0 +1,280 @@
+@* 模板覆盖编辑器（35 P18）：左栏「已覆盖的模板」与「新建覆盖」（候选来自主题文件清单），右栏编辑区。
+   选哪个模板在地址里（?path=），所以左栏是链接与 GET 表单，刷新、收藏、后退都对。
+   保存与「还原到主题文件」是两张 Blazor 命名表单（template / restore）：POST 那次也要把表单渲染出来，
+   被校验拒绝时用用户填的内容重组页面并列出错误（带行号）。行号列是只读的 <pre>，文本域按内容行数给 rows，
+   所以载入时与内容对齐；没有 JS 也照常可改可存。 *@
+@page "/admin/themes/{Id}/templates"
+@inherits AdminPage
+@using NetPress.Themes
+@inject TemplateEditorService Editor
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>模板覆盖 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="模板覆盖" BackUrl="@ThemesPath" BackLabel="主题" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+@{
+  var m = _model;
+  var selected = m.Path;
+}
+<NpPageHeader Title="模板覆盖" Description="保存后立即用在前台。" BackUrl="@ThemesPath" BackLabel="@m.ThemeName" />
+
+<NpAlert Tone="NpTone.Info">Liquid 是沙箱化的，这里写不了程序代码。</NpAlert>
+
+<div class="np-md">
+  <div class="np-stack">
+    <NpCard Title="已覆盖的模板" Count="@m.Overrides.Count" Flush>
+      @if (m.Overrides.Count == 0)
+      {
+        <div class="np-card__body"><span class="np-text-sm np-muted">还没有覆盖。</span></div>
+      }
+      else
+      {
+        <ul class="pg-templates__list">
+          @foreach (var item in m.Overrides)
+          {
+            <li>
+              <a class="pg-templates__item" href="@PathUrl(item.Path)" aria-current="@(string.Equals(item.Path, selected, StringComparison.Ordinal) ? "true" : null)">
+                <span class="pg-templates__icon"><NpIcon Name="code" Size="16" /></span>
+                <span class="pg-templates__main">
+                  <span class="pg-templates__path">@item.Path</span>
+                  <span class="pg-templates__meta"><time datetime="@item.UpdatedAt.ToString("O")" title="@Clock.Full(item.UpdatedAt)">@Clock.Brief(item.UpdatedAt)</time></span>
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </NpCard>
+
+    <NpCard Title="新建覆盖">
+      <form method="get" action="@PagePath" class="np-stack np-stack--sm">
+        <NpSelect Id="np-tpl-pick" Name="path" Label="主题文件" Value="@selected" Options="_candidates" Placeholder="" />
+        <div><NpButton Type="submit">打开</NpButton></div>
+      </form>
+      <hr class="np-divider" />
+      <form method="get" action="@PagePath" class="np-stack np-stack--sm">
+        <NpInput Id="np-tpl-path" Name="path" Label="其它路径" Mono Placeholder="templates/page.liquid" Help="相对主题根目录。" Error="@m.PathError" />
+        <div><NpButton Type="submit" Icon="plus">创建</NpButton></div>
+      </form>
+    </NpCard>
+  </div>
+
+  @if (selected is not null && m.PathError is null)
+  {
+    <form method="post" @formname="template" @onsubmit="SaveAsync" data-np-confirm-leave>
+      <AntiforgeryToken />
+      <input type="hidden" name="path" value="@selected" />
+      <NpCard>
+        <Header>
+          <div class="np-row pg-templates__title">
+            <h2 class="np-card__title np-mono" id="np-tpl-edit">@selected</h2>
+            @if (m.Current is not null)
+            {
+              <NpBadge Tone="NpTone.Info">覆盖中</NpBadge>
+            }
+            else
+            {
+              <NpBadge Outline>@(TemplateEditorService.LayerLabel(m.Source?.Layer ?? ThemeFileLayer.Theme) + "文件")</NpBadge>
+            }
+          </div>
+        </Header>
+        <ChildContent>
+          @if (m.Saved)
+          {
+            <NpAlert Tone="NpTone.Success" Alert>已保存。</NpAlert>
+          }
+          <NpInput Id="np-tpl-current" Label="路径" Value="@selected" Mono ReadOnly />
+          <div class="np-field">
+            <div class="pg-templates__bar">
+              <NpBadge Outline>Liquid</NpBadge>
+              <span>共 @m.LineCount 行</span>
+            </div>
+            <div class="pg-templates__code" role="group" aria-label="@("模板内容 " + selected)">
+              <div class="pg-templates__gutter" aria-hidden="true"><pre>@Gutter(m.LineCount)</pre></div>
+              <NpTextarea Id="np-tpl-content" Name="content" Value="@m.Content" Mono Rows="@Rows(m.LineCount)" class="pg-templates__area" aria-label="模板内容" />
+            </div>
+          </div>
+          @if (m.Errors.Count > 0 || m.Warnings.Count > 0)
+          {
+            <div class="np-field">
+              <span class="np-label">校验结果 <span class="@NpClasses.Join("np-count", m.Errors.Count > 0 ? "np-count--soft-alert" : null)">@(m.Errors.Count + m.Warnings.Count)</span></span>
+              @if (m.Errors.Count > 0)
+              {
+                <NpAlert Tone="NpTone.Danger" Alert>@($"有 {m.Errors.Count} 处错误，没有保存。")</NpAlert>
+              }
+              <ul class="pg-templates__issues">
+                @foreach (var issue in m.Errors)
+                {
+                  <li class="pg-templates__issue">
+                    <NpBadge Tone="NpTone.Danger">错误</NpBadge>
+                    <span class="pg-templates__line">@Line(issue)</span>
+                    <span>@issue.Message</span>
+                  </li>
+                }
+                @foreach (var issue in m.Warnings)
+                {
+                  <li class="pg-templates__issue">
+                    <NpBadge Tone="NpTone.Warning">警告</NpBadge>
+                    <span class="pg-templates__line">@Line(issue)</span>
+                    <span>@issue.Message</span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </ChildContent>
+        <Footer>
+          <div class="np-card__foot">
+            @if (m.Current is not null)
+            {
+              <NpButton Href="@(PathUrl(selected) + "&restore=1")" Variant="NpVariant.DangerQuiet" Icon="undo">还原到主题文件…</NpButton>
+            }
+            <span class="np-spacer"></span>
+            @if (m.Current is { } saved)
+            {
+              <span class="np-text-sm np-muted">上次保存 @Clock.Brief(saved.UpdatedAt) · 版本 @saved.Version</span>
+            }
+            <NpButton Type="submit" Variant="NpVariant.Primary">保存</NpButton>
+          </div>
+        </Footer>
+      </NpCard>
+    </form>
+  }
+  else
+  {
+    <NpCard>
+      <NpEmpty Icon="code" Title="选一个模板">左边选主题文件，或填一个路径新建覆盖。</NpEmpty>
+    </NpCard>
+  }
+</div>
+
+@if (m.Restoring && selected is not null)
+{
+  <form method="post" @formname="restore" @onsubmit="RestoreAsync">
+    <AntiforgeryToken />
+    <input type="hidden" name="path" value="@selected" />
+    <div class="pg-scrim">
+      <NpDialog Id="np-tpl-restore" Open Danger Icon="undo" Title="还原到主题文件？" Sub="@selected">
+        <ChildContent>
+          <p>这份覆盖会被删掉，前台改回主题自带的模板。</p>
+        </ChildContent>
+        <Footer>
+          <NpButton Href="@PathUrl(selected)">取消</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Danger">还原</NpButton>
+        </Footer>
+      </NpDialog>
+    </div>
+  </form>
+}
+
+@code {
+    private const string ThemesPath = "/admin/themes";
+
+    private TemplateEditorModel? _model;
+    private IReadOnlyList<NpOption> _candidates = [];
+    private string _themeId = "";
+
+    /// <summary>主题 ID；<c>current</c> 是当前启用的主题。</summary>
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    private string PagePath => AdminPaths.ThemeTemplates(Id);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        if (!await RequireAsync(Capabilities.SiteThemes))
+        {
+            return;
+        }
+
+        // 菜单里的「模板」指向 current：换主题不用改菜单
+        _themeId = string.Equals(Id, "current", StringComparison.Ordinal) ? Admin.Descriptor.Theme ?? Id : Id;
+        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交）
+        var model = await Editor.LoadAsync(_themeId, query.Text("path"), query.Text("restore") == "1", cancellationToken);
+        if (model is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        Apply(model);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (HttpContext is null || _model is null)
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext.RequestAborted;
+        var form = HttpContext.Request.Form;
+        var path = form["path"].ToString();
+        var content = form["content"].ToString();
+        var result = await Editor.SaveAsync(_themeId, path, content, cancellationToken);
+        // 警告要跟着成功的那次响应显示出来，所以有警告时留在页面上；没有警告就闪存 + 跳回这个模板
+        if (!result.Vetoed && result.Warnings.Count == 0)
+        {
+            AdminFlash.Success(HttpContext.Response, "已保存。");
+            Navigation.NavigateTo(PathUrl(path));
+            return;
+        }
+
+        if (await Editor.RebuildAsync(_themeId, path, content, result, cancellationToken) is { } rebuilt)
+        {
+            Apply(rebuilt);
+        }
+    }
+
+    private async Task RestoreAsync()
+    {
+        if (HttpContext is null || _model is null)
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext.RequestAborted;
+        var path = HttpContext.Request.Form["path"].ToString();
+        if (await Editor.RestoreAsync(_themeId, path, cancellationToken))
+        {
+            AdminFlash.Success(HttpContext.Response, "已还原到主题文件。");
+        }
+        else
+        {
+            AdminFlash.Error(HttpContext.Response, "这个模板已经没有覆盖了。");
+        }
+
+        Navigation.NavigateTo(PathUrl(path));
+    }
+
+    private void Apply(TemplateEditorModel model)
+    {
+        _model = model;
+        // 按层分组（原生 optgroup 只合并相邻的同组项，所以先按层排）
+        _candidates = [.. model.Files
+            .OrderBy(static f => f.Layer)
+            .ThenBy(static f => f.Path, StringComparer.Ordinal)
+            .Select(static f => new NpOption(f.Path, f.Overridden ? f.Path + "（已覆盖）" : f.Path, Group: TemplateEditorService.LayerLabel(f.Layer)))];
+    }
+
+    private string PathUrl(string path) => PagePath + "?path=" + Uri.EscapeDataString(path);
+
+    private static int Rows(int lines) => Math.Clamp(lines, 18, 60);
+
+    // 行号只画到内容的最后一行（最多 60 行，和 rows 的上限一致）
+    private static string Gutter(int lines) =>
+        string.Join('\n', Enumerable.Range(1, Math.Min(lines, 60)).Select(static n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+    private static string Line(TemplateIssue issue) =>
+        issue.Line is { } line ? "第 " + line.ToString(System.Globalization.CultureInfo.CurrentCulture) + " 行" : "—";
+}

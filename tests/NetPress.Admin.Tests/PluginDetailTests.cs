@@ -1,0 +1,67 @@
+using Microsoft.AspNetCore.Http;
+using NetPress.Modules.Comments;
+using NetPress.Modules.Posts;
+
+namespace NetPress.Admin.Tests;
+
+/// <summary>插件详情页（35 P21）：内置模块的清单、依赖关系、权限声明、已安装版本表；不存在 404；没有能力 403；<c>add</c> 不被当成插件 ID。</summary>
+public sealed class PluginDetailTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 管理员看到内置插件的详情()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+
+        // 文章：没有依赖；评论依赖它，所以「依赖它的插件」里有评论；内置模块没有独立的安装包
+        var posts = await site.GetAsync("/admin/plugins/netpress.posts", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, posts.StatusCode);
+        var postsHtml = posts.Body;
+        Assert.Contains("<h1 class=\"np-h1\">文章与页面</h1>", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("np-status np-status--success\">已启用</span>", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("netpress.posts", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("内置模块", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("netpress.comments", postsHtml, StringComparison.Ordinal);   // 依赖它的插件
+        Assert.Contains("要求宿主", postsHtml, StringComparison.Ordinal);   // 文章清单声明了 requires.netpress，没有依赖 / 可选依赖 / 冲突
+        Assert.Contains("0.1.0", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("没有声明权限。", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("内置模块，没有独立的安装包。", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("内置模块不能设自动更新。", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("内置模块不会被熔断。", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("内置模块不能卸载。", postsHtml, StringComparison.Ordinal);
+        // 停用按钮存在（已启用），没有「启用」按钮
+        Assert.Contains("value=\"disable:netpress.posts\"", postsHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"enable:netpress.posts\"", postsHtml, StringComparison.Ordinal);
+
+        // 评论：依赖文章，已启用且满足约束 → 「满足」
+        var comments = await site.GetAsync("/admin/plugins/netpress.comments", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, comments.StatusCode);
+        var commentsHtml = comments.Body;
+        Assert.Contains("<h1 class=\"np-h1\">评论</h1>", commentsHtml, StringComparison.Ordinal);
+        Assert.Contains("np-status np-status--success\">满足</span>", commentsHtml, StringComparison.Ordinal);
+        Assert.Contains("已启用", commentsHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 不存在的插件404且add不是插件ID()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        var missing = await site.GetAsync("/admin/plugins/netpress.nope", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, missing.StatusCode);
+
+        // /admin/plugins/add 是另一个页面（装插件），不该被这个详情页当成插件 ID 吞掉：不会出现详情页特有的「权限声明」卡片
+        var add = await site.GetAsync("/admin/plugins/add", site.Admin, Ct);
+        Assert.DoesNotContain("<h1 class=\"np-h1\">add</h1>", add.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("pg-plugin-detail__head", add.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 没有site_plugins能力403()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var response = await site.GetAsync("/admin/plugins/netpress.posts", site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
+    }
+}

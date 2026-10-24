@@ -1,0 +1,304 @@
+@* 插件列表（35 P19）：目录问题横幅、按状态的标签页、搜索、每个目录条目一行（已安装的包几个版本几行）、行操作与自动更新开关。
+   所有写操作提交到 /admin/_actions/plugins（隐藏 POST 表单，控件用 form 属性挂上去）；启停 / 更新 / 回滚 / 恢复是长操作（data-np-long 弹「正在重建」）。
+   停用被依赖挡住时回到本页带 ?disable={id} 弹确认；卸载走 ?uninstall={id} 的危险对话框。 *@
+@page "/admin/plugins"
+@inherits AdminPage
+@using System.Globalization
+@inject PluginListService Lists
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>插件 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="插件" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+@{
+  var m = _model;
+  var returnUrl = m.Query.Without(["disable", "uninstall"]);
+}
+<form method="post" action="@Endpoints.PluginActionEndpoints.PluginsPath" id="np-plugin-actions" class="np-sr">
+  <AntiforgeryToken />
+  <input type="hidden" name="returnUrl" value="@returnUrl" />
+</form>
+
+<NpPageHeader Title="插件">
+  <Actions>
+    <span class="np-text-sm np-muted">@(m.CheckedAt is { } checkedAt ? "上次检查更新 " + Clock.Brief(checkedAt) : "还没检查过更新")</span>
+    <NpButton Type="submit" form="np-plugin-actions" name="action" value="check-updates" Icon="refresh">检查更新</NpButton>
+    @if (!m.Immutable)
+    {
+      <NpButton Href="@AdminPaths.PluginsAdd" Variant="NpVariant.Primary" Icon="plus">添加插件</NpButton>
+    }
+  </Actions>
+</NpPageHeader>
+
+@if (m.Immutable)
+{
+  <NpBanner Tone="NpTone.Warning" Icon="lock" Title="不可变部署模式">这里不能安装、卸载或更新插件，改动随部署一起发布。</NpBanner>
+}
+@if (m.Problems.Count > 0)
+{
+  <NpBanner Icon="warning" Title="@($"插件目录里有 {m.Problems.Count} 个条目没能加载")" class="pg-plugins__problems">
+    <span>改好清单后点「检查更新」重新扫描。</span>
+    <table class="pg-plugins__problem-table">
+      <thead><tr><th>路径</th><th>原因</th></tr></thead>
+      <tbody>
+        @foreach (var problem in m.Problems)
+        {
+          <tr><td class="np-mono">@problem.Path</td><td>@problem.Message</td></tr>
+        }
+      </tbody>
+    </table>
+  </NpBanner>
+}
+
+<nav class="np-tabs" aria-label="按状态筛选">
+  @foreach (var tab in m.Tabs)
+  {
+    <a class="np-tabs__item" href="@tab.Url" aria-current="@(tab.IsCurrent ? "page" : null)">@tab.Label <span class="@(tab.Alert ? "np-count np-count--soft-alert" : "np-tabs__count")">@tab.Count</span></a>
+  }
+</nav>
+
+<form method="get" action="@m.Query.Path" id="np-filters">
+  <section class="np-dataview" aria-label="插件列表">
+    @foreach (var hidden in m.Query.Hidden())
+    {
+      if (hidden.Key is not ("disable" or "uninstall"))
+      {
+        <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+      }
+    }
+    <NpToolbar>
+      <Search>
+        <div class="np-input-wrap np-input-wrap--icon">
+          <span class="np-input-wrap__icon"><NpIcon Name="search" Size="16" /></span>
+          <label class="np-sr" for="np-filter-q">搜索插件</label>
+          <input class="np-input" id="np-filter-q" type="search" name="q" value="@m.Query.Search" placeholder="搜索插件" />
+        </div>
+      </Search>
+    </NpToolbar>
+
+    <NpTable Caption="插件列表" class="pg-plugins__table">
+      <Header>
+        <tr>
+          <th>插件</th>
+          <th class="pg-plugins__col-version">版本</th>
+          <th class="pg-plugins__col-origin">来源</th>
+          <th class="pg-plugins__col-status">状态</th>
+          <th class="pg-plugins__col-update">更新</th>
+          <th class="pg-plugins__col-auto">自动更新</th>
+        </tr>
+      </Header>
+      <ChildContent>
+        @if (m.Rows.Count == 0)
+        {
+          <NpTableEmpty Columns="6" Title="@(m.IsFiltered ? "没有匹配的插件" : "还没有插件")" Icon="@(m.IsFiltered ? "search" : "plugins")">
+            <Actions>
+              @if (m.IsFiltered)
+              {
+                <NpButton Href="@m.Query.Without(["q", "filter"])">清除筛选</NpButton>
+              }
+            </Actions>
+          </NpTableEmpty>
+        }
+        @foreach (var row in m.Rows)
+        {
+          var id = row.Plugin.Id;
+          var detailUrl = AdminPaths.PluginDetail(id);
+          <tr class="@(row.OtherVersion ? "is-dim" : null)">
+            <td>
+              <div class="pg-plugins__name">
+                @if (row.OtherVersion)
+                {
+                  <span class="np-text-sm">@row.Plugin.Manifest.Name</span>
+                  <span class="np-mono">@id</span>
+                  <NpBadge Outline>未启用的版本</NpBadge>
+                }
+                else
+                {
+                  <a class="np-cell-title" href="@detailUrl">@row.Plugin.Manifest.Name</a>
+                  <span class="np-mono np-muted">@id</span>
+                }
+              </div>
+              @if (!row.OtherVersion && !string.IsNullOrEmpty(row.Plugin.Manifest.Description))
+              {
+                <p class="pg-plugins__desc">@row.Plugin.Manifest.Description</p>
+              }
+              <div class="np-row-actions is-visible">
+                @if (row.OtherVersion)
+                {
+                  @if (!m.Immutable)
+                  {
+                    <a class="is-danger" href="@m.Query.With("uninstall", id, resetPage: false)">卸载此版本</a>
+                  }
+                }
+                else if (row.Suspended)
+                {
+                  <button type="submit" form="np-plugin-actions" name="action" value="@("resume:" + id)" class="is-success" data-np-long="正在重建站点运行时…">恢复</button>
+                  <a href="@detailUrl">详情</a>
+                  @if (row.IsInstalled && !m.Immutable)
+                  {
+                    <a class="is-danger" href="@m.Query.With("uninstall", id, resetPage: false)">卸载</a>
+                  }
+                }
+                else if (row.Enabled)
+                {
+                  <button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + id)" data-np-long="正在重建站点运行时…">停用</button>
+                  <a href="@detailUrl">详情</a>
+                  @if (row.SettingsUrl is not null)
+                  {
+                    <a href="@row.SettingsUrl">设置</a>
+                  }
+                  @if (row.RollbackTarget is not null && !m.Immutable)
+                  {
+                    <button type="submit" form="np-plugin-actions" name="action" value="@("rollback:" + id)" data-np-long="正在回滚并重建站点运行时…">@("回滚到 " + row.RollbackTarget)</button>
+                  }
+                }
+                else
+                {
+                  <button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + id)" data-np-long="正在重建站点运行时…">启用</button>
+                  <a href="@detailUrl">详情</a>
+                  @if (row.IsInstalled && !m.Immutable)
+                  {
+                    <a class="is-danger" href="@m.Query.With("uninstall", id, resetPage: false)">卸载</a>
+                  }
+                }
+              </div>
+            </td>
+            <td class="np-num">@row.Version</td>
+            <td><span class="np-src">@row.OriginLabel</span></td>
+            <td>
+              <NpTag Tone="@row.Status.Tone" title="@row.Status.Title">@row.Status.Label</NpTag>
+              @if (row.Observation is { } observation)
+              {
+                <span class="np-cell-sub">@("至 " + Clock.Local(observation.Until).ToString("HH:mm", CultureInfo.InvariantCulture))</span>
+              }
+            </td>
+            <td>
+              @if (row.OtherVersion)
+              {
+                <span class="np-cell-empty">—</span>
+              }
+              else if (row.IsDevelopment)
+              {
+                <span class="np-text-sm np-muted">不检查更新</span>
+              }
+              else if (row.UpdateAvailable is { } available)
+              {
+                <div class="pg-plugins__update">
+                  <NpBadge Tone="NpTone.Info">@(available + " 可用")</NpBadge>
+                  @if (!m.Immutable)
+                  {
+                    <NpButton Type="submit" form="np-plugin-actions" name="action" value="@("update:" + id)" Size="NpSize.Sm" Icon="download" data-np-long="正在更新并重建站点运行时…">更新</NpButton>
+                  }
+                </div>
+              }
+              else
+              {
+                <span class="np-text-sm np-muted">已是最新</span>
+              }
+            </td>
+            <td>
+              @if (row.Enabled && !row.IsDevelopment && !row.IsBuiltIn)
+              {
+                <form method="post" action="@Endpoints.PluginActionEndpoints.PluginsPath" id="@("np-auto-" + Slug(id))" class="np-sr">
+                  <AntiforgeryToken />
+                  <input type="hidden" name="action" value="@("auto-update:" + id)" />
+                  <input type="hidden" name="returnUrl" value="@returnUrl" />
+                </form>
+                <label class="np-switch"><input type="checkbox" role="switch" name="enabled" value="1" form="@("np-auto-" + Slug(id))" checked="@(row.State?.AutoUpdate == true)" aria-label="@($"自动更新「{row.Plugin.Manifest.Name}」")" data-np-autosubmit /><span class="np-switch__track"></span></label>
+              }
+              else
+              {
+                <span class="np-cell-empty">—</span>
+              }
+            </td>
+          </tr>
+        }
+      </ChildContent>
+    </NpTable>
+    <p class="np-text-sm np-muted pg-plugins__foot">站点描述版本 @m.DescriptorVersion</p>
+  </section>
+</form>
+
+@if (m.DisableBlocked is { } blocked)
+{
+  <form method="post" action="@Endpoints.PluginActionEndpoints.PluginsPath">
+    <AntiforgeryToken />
+    <input type="hidden" name="action" value="@("disable:" + blocked.Id)" />
+    <input type="hidden" name="withDependents" value="1" />
+    <input type="hidden" name="returnUrl" value="@returnUrl" />
+    <div class="pg-scrim">
+      <NpDialog Id="np-plugin-disable" Open Icon="warning" Title="@($"停用「{blocked.Name}」？")" Sub="以下插件依赖它，将一并停用">
+        <ChildContent>
+          <ul class="np-list pg-plugins__dependents">
+            @foreach (var dependent in blocked.Dependents)
+            {
+              <li class="np-list__item"><span class="np-mono">@dependent</span></li>
+            }
+          </ul>
+        </ChildContent>
+        <Footer>
+          <a class="np-btn" href="@returnUrl">取消</a>
+          <NpButton Type="submit" Variant="NpVariant.Primary" data-np-long="正在重建站点运行时…">一并停用</NpButton>
+        </Footer>
+      </NpDialog>
+    </div>
+  </form>
+}
+
+@if (m.Uninstall is { } uninstall)
+{
+  <form method="post" action="@Endpoints.PluginActionEndpoints.PluginsPath">
+    <AntiforgeryToken />
+    <input type="hidden" name="action" value="@("uninstall:" + uninstall.Id)" />
+    <input type="hidden" name="returnUrl" value="@returnUrl" />
+    <div class="pg-scrim">
+      <NpDialog Id="np-plugin-uninstall" Open Danger Icon="trash" Title="@($"卸载「{uninstall.Name}」？")" Sub="@uninstall.Id">
+        <ChildContent>
+          @if (uninstall.Enabled)
+          {
+            <NpAlert Tone="NpTone.Warning">它还在启用中，先停用再卸载。</NpAlert>
+          }
+          @if (uninstall.Versions.Count > 1)
+          {
+            <NpSelect Id="np-plugin-uninstall-version" Name="version" Label="版本" Options="@([.. uninstall.Versions.Select(static v => new NpOption(v, v)), new NpOption("all", "全部版本")])" />
+          }
+          else if (uninstall.Versions.Count == 1)
+          {
+            <input type="hidden" name="version" value="@uninstall.Versions[0]" />
+          }
+          <NpCheckbox Name="deleteData" SubmitValue="1" Text="同时删除它的数据" Help="文档存储、设置、激活状态；插件自己的表由它的卸载逻辑删。" />
+          <NpCheckbox Name="confirm" SubmitValue="1" Text="我知道这不可恢复" Required />
+        </ChildContent>
+        <Footer>
+          <a class="np-btn" href="@returnUrl">取消</a>
+          <NpButton Type="submit" Variant="NpVariant.Danger" Disabled="@uninstall.Enabled">卸载</NpButton>
+        </Footer>
+      </NpDialog>
+    </div>
+  </form>
+}
+
+@code {
+    private PluginListModel? _model;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(global::NetPress.Users.Capabilities.SitePlugins))
+        {
+            return;
+        }
+
+        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        _model = await Lists.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+
+    private static string Slug(string id) => id.Replace('.', '-');
+}

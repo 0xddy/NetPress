@@ -137,6 +137,12 @@ public static class StyleCss
             }
         }
 
+        // 用户在后台写的自定义 CSS（主题设置 → 全局样式）：合并层里的 styles.css，原样接在最后
+        if (root.TryGetProperty("css", out var custom) && custom.ValueKind == JsonValueKind.String && custom.GetString() is { } text && text.Trim() is { Length: > 0 } trimmed)
+        {
+            css.Append(trimmed).Append('\n');
+        }
+
         return css.Length == 0 ? null : css.ToString();
     }
 

@@ -49,6 +49,11 @@ public static class AdminPaths
     /// <returns>路径。</returns>
     public static string Terms(string taxonomy) => $"/admin/terms/{taxonomy}";
 
+    /// <summary>某个主题的模板覆盖编辑器（<c>current</c> 是当前启用的主题）。</summary>
+    /// <param name="id">主题 ID。</param>
+    /// <returns>路径。</returns>
+    public static string ThemeTemplates(string id) => $"/admin/themes/{id}/templates";
+
     /// <summary>新建用户页。</summary>
     public const string UserNew = "/admin/users/new";
 
@@ -70,6 +75,25 @@ public static class AdminPaths
     /// <param name="key">设置键。</param>
     /// <returns>地址。</returns>
     public static string SettingsPage(string key) => "/admin/settings/" + key;
+
+    /// <summary>插件列表。</summary>
+    public const string Plugins = "/admin/plugins";
+
+    /// <summary>添加插件。</summary>
+    public const string PluginsAdd = "/admin/plugins/add";
+
+    /// <summary>插件详情。</summary>
+    /// <param name="id">插件 ID。</param>
+    /// <returns>地址。</returns>
+    public static string PluginDetail(string id) => "/admin/plugins/" + id;
+
+    /// <summary>主题列表。</summary>
+    public const string Themes = "/admin/themes";
+
+    /// <summary>某个主题的设置页。</summary>
+    /// <param name="id">主题 ID。</param>
+    /// <returns>地址。</returns>
+    public static string ThemeSettings(string id) => $"/admin/themes/{id}/settings";
 
     /// <summary>只接受站内路径（防开放跳转）。</summary>
     /// <param name="value">候选值。</param>

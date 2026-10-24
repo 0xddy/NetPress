@@ -74,15 +74,21 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<ContentListService>();
             shell.AddScoped<ContentEditService>();
             shell.AddScoped<AdminSettingsService>();
+            shell.AddScoped<PluginListService>();
+            shell.AddScoped<PluginInstallService>();
             shell.AddScoped<CommentListService>();
             shell.AddScoped<TermListService>();
             shell.AddScoped<MediaListService>();
             shell.AddScoped<MenuEditorService>();
+            shell.AddScoped<TemplateEditorService>();
+            shell.AddScoped<ThemeSettingsService>();
+            shell.AddScoped<ThemeListService>();
             shell.AddScoped<RoleListService>();
             shell.AddScoped<UserEditService>();
             shell.AddScoped<AccountService>();
             shell.TryAddSingleton<SiteStore>();
             shell.AddScoped<SiteSettingsService>();
+            shell.AddScoped<PluginDetailService>();
         }));
         services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();
         services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
@@ -173,6 +179,7 @@ public static class ServiceCollectionExtensions
 
             Endpoints.AdminActionEndpoints.Map(endpoints);
             Endpoints.ContentEditEndpoints.Map(endpoints);
+            Endpoints.PluginActionEndpoints.Map(endpoints);
             Endpoints.CommentActionEndpoints.Map(endpoints);
             Endpoints.UserActionEndpoints.Map(endpoints);
             Endpoints.RoleActionEndpoints.Map(endpoints);
@@ -180,6 +187,7 @@ public static class ServiceCollectionExtensions
             Endpoints.MediaActionEndpoints.Map(endpoints);
             Endpoints.MenuActionEndpoints.Map(endpoints);
             Endpoints.AccountActionEndpoints.Map(endpoints);
+            Endpoints.ThemeActionEndpoints.Map(endpoints);
             var components = endpoints.MapRazorComponents<AdminApp>().AddInteractiveServerRenderMode();
             if (catalog.Assemblies.Count > 0)
             {

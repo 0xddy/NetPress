@@ -638,6 +638,40 @@ public sealed class ThemePreviewApiTests
         var aurora = themes.EnumerateArray().Single(static t => t.GetProperty("id").GetString() == "aurora");
         Assert.True(aurora.TryGetProperty("assembly", out var assembly), "主题列表应有 assembly 字段");
         Assert.Equal(JsonValueKind.Null, assembly.ValueKind);
+
+        // screenshot：内置主题（aurora、starter）都没有 assets/screenshot.*，字段在但为 null
+        Assert.True(aurora.TryGetProperty("screenshot", out var screenshot), "主题列表应有 screenshot 字段");
+        Assert.Equal(JsonValueKind.Null, screenshot.ValueKind);
+    }
+
+    [Fact]
+    public async Task 主题截图地址来自截图文件()
+    {
+        var themesDir = Path.Combine(Path.GetTempPath(), "netpress-tests", $"themes-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Combine(themesDir, "shiny", "assets"));
+        await File.WriteAllTextAsync(Path.Combine(themesDir, "shiny", "theme.json"), """{ "id": "shiny", "name": "Shiny", "version": "1.2.0" }""", Ct);
+        await File.WriteAllBytesAsync(Path.Combine(themesDir, "shiny", "assets", "screenshot.png"), [0x89, 0x50, 0x4E, 0x47], Ct);
+        Directory.CreateDirectory(Path.Combine(themesDir, "plain"));
+        await File.WriteAllTextAsync(Path.Combine(themesDir, "plain", "theme.json"), """{ "id": "plain", "name": "Plain", "version": "1.0.0" }""", Ct);
+        try
+        {
+            await using var factory = new SiteFactory();
+            await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], null, "shiny", themesDir, Ct);
+            var users = await TestUsers.CreateAsync(site, Ct);
+            var themes = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes", users.Admin, cancellationToken: Ct));
+
+            // 有截图：地址按 /_themes/{id}/{version}/{文件名} 拼，与主题资源的静态映射一致
+            var shiny = themes.EnumerateArray().Single(static t => t.GetProperty("id").GetString() == "shiny");
+            Assert.Equal("/_themes/shiny/1.2.0/screenshot.png", shiny.GetProperty("screenshot").GetString());
+
+            // 没有截图文件：字段为 null，不是占位地址
+            var plain = themes.EnumerateArray().Single(static t => t.GetProperty("id").GetString() == "plain");
+            Assert.Equal(JsonValueKind.Null, plain.GetProperty("screenshot").ValueKind);
+        }
+        finally
+        {
+            Directory.Delete(themesDir, recursive: true);
+        }
     }
 
     private static string SetCookie(TestResponse response, string name)
@@ -1029,5 +1063,44 @@ public sealed class PluginInstallApiTests
         {
             // 同上
         }
+    }
+}
+
+/// <summary>插件详情端点（35 P21）：清单全文、依赖是否满足、依赖它的插件、已安装版本表。用两个内置模块（评论依赖文章）不用额外打包。</summary>
+public sealed class PluginDetailApiTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 插件详情给出清单依赖与依赖它的插件()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+
+        // 订阅者没有 site:plugins：403
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/plugins/netpress.posts", users.Subscriber, cancellationToken: Ct)).StatusCode);
+
+        // 文章：没有依赖；评论依赖它，所以 dependents 里有评论；内置模块不是从包安装的，installed 为空
+        var posts = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins/netpress.posts", users.Admin, cancellationToken: Ct));
+        Assert.Equal("文章与页面", posts.GetProperty("name").GetString());
+        Assert.Equal("builtin", posts.GetProperty("origin").GetString());
+        Assert.True(posts.GetProperty("enabled").GetBoolean());
+        Assert.Contains("netpress.comments", posts.GetProperty("dependents").EnumerateArray().Select(static p => p.GetString()));
+        Assert.Empty(posts.GetProperty("dependencies").EnumerateArray());
+        Assert.Empty(posts.GetProperty("installed").EnumerateArray());
+
+        // 评论：依赖文章，已启用且版本满足约束 → satisfied；没有声明权限
+        var comments = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins/netpress.comments", users.Admin, cancellationToken: Ct));
+        var dependency = Assert.Single(comments.GetProperty("dependencies").EnumerateArray());
+        Assert.Equal("netpress.posts", dependency.GetProperty("id").GetString());
+        Assert.True(dependency.GetProperty("satisfied").GetBoolean());
+        Assert.True(dependency.GetProperty("enabled").GetBoolean());
+        Assert.Empty(comments.GetProperty("permissions").EnumerateArray());
+
+        // 不存在：404
+        var missing = await ApiClient.GetAsync(site, "/api/v1/admin/plugins/nope.nope", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, missing.StatusCode);
+        Assert.Equal("不存在", ApiClient.Json(missing).GetProperty("title").GetString());
     }
 }

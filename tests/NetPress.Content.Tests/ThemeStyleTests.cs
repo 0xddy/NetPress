@@ -125,6 +125,9 @@ public sealed class ThemeStyleTests
 
         Assert.Null(StyleCss.Compile(null, settings));
         Assert.Null(StyleCss.Compile(Element("{}"), settings));
+        // 后台「全局样式」里写的自定义 CSS：styles.css 原样接在最后
+        Assert.Equal(".x{color:red}\n", StyleCss.Compile(Element("""{ "css": "  .x{color:red}  " }"""), settings));
+        Assert.EndsWith("p{margin:0}\n", StyleCss.Compile(Element("""{ "elements": { "blockquote": { "color": "primary" } }, "css": "p{margin:0}" }"""), settings)!, StringComparison.Ordinal);
         Assert.Null(StyleCss.Compile(Element("""{ "elements": { "shiny": { "color": "primary" } } }"""), settings));
     }
 

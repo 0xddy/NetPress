@@ -563,3 +563,31 @@ static NetPress.Admin.AdminSettingsPage.operator ==(NetPress.Admin.AdminSettings
 NetPress.Users.IUserDirectory.UnlockAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 
 static NetPress.Admin.AdminMenuIds.SettingsPage(string! key) -> string!
+
+NetPress.Themes.IThemeFileCatalog
+NetPress.Themes.IThemeFileCatalog.ListAsync(string! themeId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeFile!>!>!
+NetPress.Themes.IThemeFileCatalog.ReadAsync(string! themeId, string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+NetPress.Themes.ThemeFile
+NetPress.Themes.ThemeFile.<Clone>$() -> NetPress.Themes.ThemeFile!
+NetPress.Themes.ThemeFile.Deconstruct(out string! Path, out NetPress.Themes.ThemeFileLayer Layer, out string? ThemeId, out bool Overridden) -> void
+NetPress.Themes.ThemeFile.Equals(NetPress.Themes.ThemeFile? other) -> bool
+NetPress.Themes.ThemeFile.Layer.get -> NetPress.Themes.ThemeFileLayer
+NetPress.Themes.ThemeFile.Layer.init -> void
+NetPress.Themes.ThemeFile.Overridden.get -> bool
+NetPress.Themes.ThemeFile.Overridden.init -> void
+NetPress.Themes.ThemeFile.Path.get -> string!
+NetPress.Themes.ThemeFile.Path.init -> void
+NetPress.Themes.ThemeFile.ThemeFile(string! Path, NetPress.Themes.ThemeFileLayer Layer, string? ThemeId, bool Overridden) -> void
+NetPress.Themes.ThemeFile.ThemeId.get -> string?
+NetPress.Themes.ThemeFile.ThemeId.init -> void
+NetPress.Themes.ThemeFileLayer
+NetPress.Themes.ThemeFileLayer.Core = 2 -> NetPress.Themes.ThemeFileLayer
+NetPress.Themes.ThemeFileLayer.Parent = 1 -> NetPress.Themes.ThemeFileLayer
+NetPress.Themes.ThemeFileLayer.Theme = 0 -> NetPress.Themes.ThemeFileLayer
+override NetPress.Themes.ThemeFile.Equals(object? obj) -> bool
+override NetPress.Themes.ThemeFile.GetHashCode() -> int
+override NetPress.Themes.ThemeFile.ToString() -> string!
+static NetPress.Themes.ThemeFile.operator !=(NetPress.Themes.ThemeFile? left, NetPress.Themes.ThemeFile? right) -> bool
+static NetPress.Themes.ThemeFile.operator ==(NetPress.Themes.ThemeFile? left, NetPress.Themes.ThemeFile? right) -> bool
+NetPress.Themes.IThemeScreenshots
+NetPress.Themes.IThemeScreenshots.Url(string! themeId) -> string?

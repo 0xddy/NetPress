@@ -29,6 +29,7 @@ public static class AdminEndpoints
         ArgumentNullException.ThrowIfNull(api);
         var plugins = api.MapGroup("/admin/plugins").WithTags("管理 · 插件").RequireCapability(Capabilities.SitePlugins);
         plugins.MapGet("/", ListPluginsAsync).WithName("ListPlugins");
+        PluginDetailEndpoints.Map(plugins);
         plugins.MapGet("/installed", ListInstalledPackages).WithName("ListInstalledPluginPackages").WithSummary("已安装的插件包：来源、哈希、签名者（装了不等于启用）");
         plugins.MapGet("/search", SearchPackagesAsync).WithName("SearchPluginPackages").WithSummary("在配置的插件源里搜索包：q、take");
         plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery();
@@ -41,8 +42,8 @@ public static class AdminEndpoints
         plugins.MapPost("/{id}/resume", ResumePluginAsync).WithName("ResumePlugin").WithSummary("恢复被熔断暂停的插件：清暂停标记、加回站点描述并重建 Shell；没被熔断 404");
         plugins.MapPut("/{id}/auto-update", SetAutoUpdateAsync).WithName("SetPluginAutoUpdate").WithSummary("开关自动更新（体 enabled）：定时检查到新版本就更新；插件没有激活记录 404");
         plugins.MapPost("/{id}/suspend", SuspendPluginAsync).WithName("SuspendPlugin").WithSummary("手动熔断（体 reason）：从站点描述里拿掉它与依赖它的插件并记下原因；内置模块或没启用 409");
-        plugins.MapPost("/{id}/enable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: true, catalog, shells, store, context, withDependents: false, ct)).WithName("EnablePlugin");
-        plugins.MapPost("/{id}/disable", (HttpContext http, string id, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken ct) => TogglePluginAsync(id, enable: false, catalog, shells, store, context, Flag(http, "withDependents"), ct))
+        plugins.MapPost("/{id}/enable", (string id, ShellChanges changes, CancellationToken ct) => TogglePluginAsync(id, enable: true, changes, withDependents: false, ct)).WithName("EnablePlugin");
+        plugins.MapPost("/{id}/disable", (HttpContext http, string id, ShellChanges changes, CancellationToken ct) => TogglePluginAsync(id, enable: false, changes, Flag(http, "withDependents"), ct))
             .WithName("DisablePlugin")
             .WithSummary("停用插件（重建 Shell，不重启进程）：还有已启用的插件必需地依赖它时 409，detail 里列出它们、extensions.dependents 是 ID 数组；withDependents=true 则把它们一并停用");
 
@@ -51,6 +52,7 @@ public static class AdminEndpoints
         themes.MapPost("/{id}/activate", ActivateThemeAsync).WithName("ActivateTheme");
         themes.MapDelete("/preview", StopPreview).WithName("StopThemePreview").WithSummary("结束预览：删 cookie，前台回到当前主题");
         themes.MapPost("/{id}/preview", StartPreviewAsync).WithName("StartThemePreview").WithSummary("开始预览：主题能构建就签发 cookie，此后只有自己的前台请求用候选主题渲染；站点不变");
+        themes.MapGet("/{id}/files", ListThemeFilesAsync).WithName("ListThemeFiles").WithSummary("某个主题及其父主题、核心兜底里可覆盖的模板文件清单：每项标出所在层与是否已被覆盖");
         themes.MapGet("/{id}/templates", ListTemplatesAsync).WithName("ListTemplateOverrides").WithSummary("某个主题的模板覆盖（五层查找的第一层）");
         themes.MapGet("/{id}/templates/{*path}", GetTemplateAsync).WithName("GetTemplateOverride");
         themes.MapPut("/{id}/templates/{*path}", SaveTemplateAsync).WithName("SaveTemplateOverride").WithSummary("保存模板覆盖：先校验，错误 422，警告随响应返回；改动立即生效");
@@ -185,50 +187,22 @@ public static class AdminEndpoints
         };
     }
 
-    private static async Task<IResult> TogglePluginAsync(string id, bool enable, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, bool withDependents, CancellationToken cancellationToken)
+    private static async Task<IResult> TogglePluginAsync(string id, bool enable, ShellChanges changes, bool withDependents, CancellationToken cancellationToken) =>
+        ToResult(enable ? await changes.EnablePluginAsync(id, cancellationToken) : await changes.DisablePluginAsync(id, withDependents, cancellationToken));
+
+    /// <summary>Shell 变更的结果 → HTTP：生效 200（描述），没安装 404，依赖挡住 409（extensions.dependents），构建失败 422（step / pluginId），保存冲突 409。</summary>
+    private static IResult ToResult(ShellChangeResult result) => result.Kind switch
     {
-        await catalog.RefreshAsync(cancellationToken);
-        var descriptor = context.Descriptor;
-        var plugins = descriptor.Plugins.ToList();
-        var index = plugins.FindIndex(p => p.Id == id);
-        if (enable)
-        {
-            if (index >= 0)
-            {
-                return Results.Ok(Describe(descriptor));
-            }
-
-            var candidates = catalog.Find(id);
-            if (candidates.Count == 0)
-            {
-                return Problems.NotFound($"插件 {id} 没有安装");
-            }
-
-            plugins.Add(new PluginRef(id, candidates[0].Version));
-        }
-        else
-        {
-            if (index < 0)
-            {
-                return Results.Ok(Describe(descriptor));
-            }
-
-            // 依赖它的已启用插件：不一并停用的话，下次构建会在 Resolve 步失败，所以默认拒绝
-            var dependents = PluginDependents.Of(catalog, descriptor, id);
-            if (dependents.Count > 0 && !withDependents)
-            {
-                return Results.Problem(
-                    statusCode: StatusCodes.Status409Conflict,
-                    title: "冲突",
-                    detail: $"停用 {id} 会让依赖它的插件启动失败：{string.Join("、", dependents)}；加 withDependents=true 一并停用",
-                    extensions: new Dictionary<string, object?> { ["dependents"] = dependents.ToArray() });
-            }
-
-            _ = plugins.RemoveAll(p => p.Id == id || dependents.Contains(p.Id, StringComparer.Ordinal));
-        }
-
-        return await ApplyAsync(descriptor with { Version = descriptor.Version + 1, Plugins = plugins }, shells, store, cancellationToken);
-    }
+        ShellChangeKind.Applied or ShellChangeKind.Unchanged => Results.Ok(Describe(result.Descriptor!)),
+        ShellChangeKind.NotFound => Problems.NotFound(result.Message ?? "不存在"),
+        ShellChangeKind.Blocked => Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "冲突",
+            detail: $"{result.Message}；加 withDependents=true 一并停用",
+            extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [] }),
+        ShellChangeKind.BuildFailed => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Shell 构建失败，站点描述未改动", detail: result.Message, extensions: new Dictionary<string, object?> { ["step"] = result.Step, ["pluginId"] = result.PluginId }),
+        _ => Problems.Conflict(result.Message ?? "站点描述刚被改过"),
+    };
 
     /// <summary>查询串里的开关：<c>?name=true</c>（大小写不限）为真。</summary>
     private static bool Flag(HttpContext http, string name) =>
@@ -252,10 +226,7 @@ public static class AdminEndpoints
     /// <param name="enable">装完顺带启用。</param>
     /// <param name="audit">查漏洞库（缺省查）。</param>
     /// <param name="installer">安装器。</param>
-    /// <param name="catalog">插件目录。</param>
-    /// <param name="shells">Shell 宿主。</param>
-    /// <param name="store">站点描述存储。</param>
-    /// <param name="context">当前 Shell 的构建上下文。</param>
+    /// <param name="changes">Shell 变更（装完启用时重建）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>安装结果。</returns>
     private static async Task<IResult> InstallUploadAsync(
@@ -265,35 +236,26 @@ public static class AdminEndpoints
         [FromForm] bool? enable,
         [FromForm] bool? audit,
         IPluginInstaller installer,
-        IPluginCatalog catalog,
-        ShellHost shells,
-        IShellDescriptorStore store,
-        ShellBuildContext context,
+        ShellChanges changes,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         var options = new PluginInstallOptions { ExpectedSha256 = sha256, Force = force ?? false, Audit = audit ?? true };
         await using var stream = file.OpenReadStream();
         var result = await installer.InstallAsync(stream, options, cancellationToken);
-        return await CompleteInstallAsync(result, enable ?? false, catalog, shells, store, context, cancellationToken);
+        return await CompleteInstallAsync(result, enable ?? false, changes, cancellationToken);
     }
 
     /// <summary>从配置的插件源按 ID 安装；源里没有这个包 404。</summary>
     /// <param name="body">包 ID 与选项。</param>
     /// <param name="installer">安装器。</param>
-    /// <param name="catalog">插件目录。</param>
-    /// <param name="shells">Shell 宿主。</param>
-    /// <param name="store">站点描述存储。</param>
-    /// <param name="context">当前 Shell 的构建上下文。</param>
+    /// <param name="changes">Shell 变更（装完启用时重建）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>安装结果。</returns>
     private static async Task<IResult> InstallFromSourceAsync(
         PluginSourceInstallRequest body,
         IPluginInstaller installer,
-        IPluginCatalog catalog,
-        ShellHost shells,
-        IShellDescriptorStore store,
-        ShellBuildContext context,
+        ShellChanges changes,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
@@ -304,7 +266,7 @@ public static class AdminEndpoints
 
         var options = new PluginInstallOptions { ExpectedSha256 = body.Sha256, Force = body.Force, Audit = body.Audit, Source = body.Source };
         var result = await installer.InstallAsync(body.Id, body.Version, options, cancellationToken);
-        return await CompleteInstallAsync(result, body.Enable, catalog, shells, store, context, cancellationToken);
+        return await CompleteInstallAsync(result, body.Enable, changes, cancellationToken);
     }
 
     private static async Task<IResult> UninstallPackageAsync(HttpContext http, string id, IPluginInstaller installer, CancellationToken cancellationToken)
@@ -332,7 +294,7 @@ public static class AdminEndpoints
     }
 
     /// <summary>安装结果 → HTTP：不可变部署模式 403、源里没有 404、其余失败 422（体里带发现），成功 200（可顺带启用）。</summary>
-    private static async Task<IResult> CompleteInstallAsync(PluginInstallResult result, bool enable, IPluginCatalog catalog, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken cancellationToken)
+    private static async Task<IResult> CompleteInstallAsync(PluginInstallResult result, bool enable, ShellChanges changes, CancellationToken cancellationToken)
     {
         var response = DescribeInstall(result);
         if (!result.Succeeded)
@@ -355,7 +317,7 @@ public static class AdminEndpoints
             return Results.Ok(response);
         }
 
-        var toggled = await TogglePluginAsync(result.Id!, enable: true, catalog, shells, store, context, withDependents: false, cancellationToken);
+        var toggled = await TogglePluginAsync(result.Id!, enable: true, changes, withDependents: false, cancellationToken);
         if (toggled is IValueHttpResult<DescriptorResponse> { Value: { } descriptor })
         {
             return Results.Ok(response with { Descriptor = descriptor });
@@ -380,8 +342,8 @@ public static class AdminEndpoints
         result.Replaced,
         null);
 
-    private static IResult ListThemes(IThemeCatalog themes, ShellBuildContext context) =>
-        Results.Ok(themes.List().Select(t => new ThemeResponse(t.Id, t.Name, t.Version, t.Description, t.Parent, t.Id == context.Descriptor.Theme, t.Assembly)).ToArray());
+    private static IResult ListThemes(IThemeCatalog themes, IThemeScreenshots screenshots, ShellBuildContext context) =>
+        Results.Ok(themes.List().Select(t => new ThemeResponse(t.Id, t.Name, t.Version, t.Description, t.Parent, t.Id == context.Descriptor.Theme, t.Assembly, screenshots.Url(t.Id))).ToArray());
 
     /// <summary>开始预览：主题不存在 404，构建失败（或不是登录用户）422。预览当前主题也允许，只是看不出区别。</summary>
     /// <param name="http">当前请求（cookie 写在它的响应上）。</param>
@@ -416,20 +378,17 @@ public static class AdminEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> ActivateThemeAsync(string id, IThemeCatalog themes, ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, CancellationToken cancellationToken)
+    private static async Task<IResult> ActivateThemeAsync(string id, ShellChanges changes, CancellationToken cancellationToken) =>
+        ToResult(await changes.ActivateThemeAsync(id, cancellationToken));
+
+    private static async Task<IResult> ListThemeFilesAsync(string id, IThemeCatalog themes, IThemeFileCatalog files, CancellationToken cancellationToken)
     {
         if (themes.Find(id) is null)
         {
             return Problems.NotFound($"主题 {id} 不存在");
         }
 
-        var descriptor = context.Descriptor;
-        if (descriptor.Theme == id)
-        {
-            return Results.Ok(Describe(descriptor));
-        }
-
-        return await ApplyAsync(descriptor with { Version = descriptor.Version + 1, Theme = id }, shells, store, cancellationToken);
+        return Results.Ok((await files.ListAsync(id, cancellationToken)).Select(static f => new ThemeFileResponse(f.Path, f.Layer.ToString().ToLowerInvariant(), f.Overridden)).ToArray());
     }
 
     private static async Task<IResult> ListTemplatesAsync(string id, IThemeCatalog themes, ITemplateOverrideStore overrides, CancellationToken cancellationToken)
@@ -608,27 +567,6 @@ public static class AdminEndpoints
         JsonValueKind.Array => JsonArray.Create(element),
         _ => JsonValue.Create(element),
     };
-
-    private static async Task<IResult> ApplyAsync(ShellDescriptor next, ShellHost shells, IShellDescriptorStore store, CancellationToken cancellationToken)
-    {
-        var result = await shells.ReloadAsync(next, cancellationToken);
-        if (!result.Succeeded)
-        {
-            var error = result.Error!;
-            return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Shell 构建失败，站点描述未改动", detail: error.Message, extensions: new Dictionary<string, object?> { ["step"] = error.Step.ToString(), ["pluginId"] = error.PluginId });
-        }
-
-        try
-        {
-            await store.SaveAsync(next, CancellationToken.None);
-        }
-        catch (ShellDescriptorConflictException ex)
-        {
-            return Problems.Conflict(ex.Message);
-        }
-
-        return Results.Ok(Describe(next));
-    }
 
     private static DescriptorResponse Describe(ShellDescriptor descriptor) => new(descriptor.Version, descriptor.Theme, [.. descriptor.Plugins.Select(static p => p.Id)]);
 

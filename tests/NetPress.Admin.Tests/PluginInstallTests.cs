@@ -1,0 +1,369 @@
+using System.IO.Compression;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Kernel.Plugins;
+using NetPress.Testing;
+using NetPress.Users;
+
+namespace NetPress.Admin.Tests;
+
+/// <summary>添加插件页（35 P20）：搜索插件源、从源安装（含装完启用）、上传安装、哈希与审计失败的结果页、强制后重试、不可变部署模式与能力。</summary>
+public sealed partial class PluginInstallTests
+{
+    private const string Path20 = "/admin/plugins/add";
+    private const string PluginId = "acme.install";
+    private const string NeedsId = "acme.needs";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 搜索插件源列出包()
+    {
+        await using var site = await InstallSite.CreateAsync(Ct);
+
+        var blank = await site.GetAsync(Path20, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, blank.StatusCode);
+        Assert.Contains("name=\"q\"", blank.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"_handler\" value=\"source\"", blank.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"_handler\" value=\"upload\"", blank.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"local\"", blank.Body, StringComparison.Ordinal);
+
+        var found = await site.GetAsync(Path20 + "?q=acme", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, found.StatusCode);
+        Assert.Contains(PluginId, found.Body, StringComparison.Ordinal);
+        Assert.Contains("install=" + PluginId, found.Body, StringComparison.Ordinal);
+
+        var dialog = await site.GetAsync(Path20 + "?q=acme&install=" + PluginId, site.Admin, Ct);
+        Assert.Contains("name=\"version\"", dialog.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"enable\"", dialog.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"audit\"", dialog.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"force\"", dialog.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"sha256\"", dialog.Body, StringComparison.Ordinal);
+
+        var empty = await site.GetAsync(Path20 + "?q=没有这个包", site.Admin, Ct);
+        Assert.Contains("没有匹配的插件", empty.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 从插件源安装并启用()
+    {
+        await using var site = await InstallSite.CreateAsync(Ct);
+        var (fields, headers) = await FormAsync(site, "source", ("id", PluginId), ("version", "1.0.0"), ("enable", "1"), ("audit", "1"));
+
+        var posted = await site.FormAsync(Path20, fields, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
+        Assert.Contains("已安装", posted.Body, StringComparison.Ordinal);
+        Assert.Contains("已生效，描述版本", posted.Body, StringComparison.Ordinal);
+        Assert.Contains(Sha256(InstallSite.Package()), posted.Body, StringComparison.Ordinal);
+
+        Assert.Equal("1.0.0", site.Installed(PluginId));
+        Assert.Contains(site.Site.ShellHost.Current.Descriptor.Plugins, p => p.Id == PluginId);
+    }
+
+    [Fact]
+    public async Task 上传安装不启用()
+    {
+        await using var site = await InstallSite.CreateAsync(Ct);
+        var (fields, headers) = await FormAsync(site, "upload");
+
+        var posted = await site.MultipartAsync(Path20, [("file", PluginId + ".1.0.0.nupkg", InstallSite.Package(), "application/octet-stream")], fields, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
+        Assert.Contains("已安装", posted.Body, StringComparison.Ordinal);
+        Assert.Contains("未启用", posted.Body, StringComparison.Ordinal);
+        Assert.Contains("去启用", posted.Body, StringComparison.Ordinal);
+
+        Assert.Equal("1.0.0", site.Installed(PluginId));
+        Assert.DoesNotContain(site.Site.ShellHost.Current.Descriptor.Plugins, p => p.Id == PluginId);
+    }
+
+    [Fact]
+    public async Task 哈希不对不装也不能强制()
+    {
+        await using var site = await InstallSite.CreateAsync(Ct);
+        var (fields, headers) = await FormAsync(site, "source", ("id", PluginId), ("sha256", new string('0', 64)));
+
+        var posted = await site.FormAsync(Path20, fields, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
+        Assert.Contains("没有安装", posted.Body, StringComparison.Ordinal);
+        Assert.Contains("hash", posted.Body, StringComparison.Ordinal);
+        Assert.Contains("不能越过", posted.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(">重试<", posted.Body, StringComparison.Ordinal);
+        Assert.Null(site.Installed(PluginId));
+    }
+
+    [Fact]
+    public async Task 审计有错误时列出发现强制后装上()
+    {
+        await using var site = await InstallSite.CreateAsync(Ct);
+        var (fields, headers) = await FormAsync(site, "source", ("id", NeedsId), ("audit", "1"));
+
+        var blocked = await site.FormAsync(Path20, fields, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, blocked.StatusCode);
+        Assert.Contains("审计发现", blocked.Body, StringComparison.Ordinal);
+        Assert.Contains("dependency-missing", blocked.Body, StringComparison.Ordinal);
+        Assert.Contains("可强制", blocked.Body, StringComparison.Ordinal);
+        Assert.Contains(">重试<", blocked.Body, StringComparison.Ordinal);
+        Assert.Null(site.Installed(NeedsId));
+
+        var (retry, retryHeaders) = await FormAsync(site, "source", ("id", NeedsId), ("audit", "1"), ("force", "1"));
+        var forced = await site.FormAsync(Path20, retry, site.Admin, retryHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, forced.StatusCode);
+        Assert.Contains("已安装", forced.Body, StringComparison.Ordinal);
+        Assert.Equal("1.0.0", site.Installed(NeedsId));
+    }
+
+    [Fact]
+    public async Task 不可变部署模式只出横幅提交是403()
+    {
+        await using var site = await InstallSite.CreateAsync(Ct, runtimeInstall: false);
+
+        var page = await site.GetAsync(Path20, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("不可变部署模式", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"q\"", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("type=\"file\"", page.Body, StringComparison.Ordinal);
+
+        var (fields, headers) = await FormAsync(site, "source", ("id", PluginId));
+        var posted = await site.FormAsync(Path20, fields, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, posted.StatusCode);
+        Assert.Null(site.Installed(PluginId));
+    }
+
+    [Fact]
+    public async Task 没有插件能力的用户看不到这一页()
+    {
+        await using var site = await InstallSite.CreateAsync(Ct);
+        var page = await site.GetAsync(Path20, site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
+        Assert.Contains("没有权限", page.Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>取防伪令牌与 cookie，拼一张表单；<paramref name="handler"/> 是 <c>@formname</c>（source / upload）。</summary>
+    private static async Task<(List<KeyValuePair<string, string>> Fields, Dictionary<string, string> Headers)> FormAsync(InstallSite site, string handler, params (string Name, string Value)[] fields)
+    {
+        var page = await site.GetAsync(Path20, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var list = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", token),
+            new("_handler", handler),
+        };
+
+        list.AddRange(fields.Select(static f => new KeyValuePair<string, string>(f.Name, f.Value)));
+        return (list, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie });
+    }
+
+    private static string Sha256(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
+
+    /// <summary>
+    /// 一个带后台、本地目录插件源与安装目录的站点：源里放两个包，一个能装（<c>acme.install</c>），
+    /// 一个清单依赖没装的插件、审计会给 <c>dependency-missing</c> 错误（<c>acme.needs</c>）。
+    /// 包里的主程序集借示例插件 HelloHooks 编译出来的真程序集，审计读元数据那一步才有东西可读。
+    /// </summary>
+    private sealed class InstallSite : IAsyncDisposable
+    {
+        private const string AssemblyFile = "NetPress.Samples.HelloHooks.dll";
+
+        private static readonly Dictionary<string, byte[]> Packages = new(StringComparer.Ordinal);
+
+        private readonly ShellFixture _fixture = new();
+        private readonly string _root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "netpress-tests", $"p20-{Guid.NewGuid():N}");
+
+        public TestSite Site { get; private set; } = null!;
+
+        public ClaimsPrincipal Admin { get; private set; } = null!;
+
+        public ClaimsPrincipal Subscriber { get; private set; } = null!;
+
+        public static async Task<InstallSite> CreateAsync(CancellationToken cancellationToken, bool runtimeInstall = true)
+        {
+            var result = new InstallSite();
+            var feed = System.IO.Path.Combine(result._root, "feed");
+            Directory.CreateDirectory(feed);
+            await File.WriteAllBytesAsync(System.IO.Path.Combine(feed, $"{PluginId}.1.0.0.nupkg"), Package(), cancellationToken);
+            await File.WriteAllBytesAsync(System.IO.Path.Combine(feed, $"{NeedsId}.1.0.0.nupkg"), Package(NeedsId, ["acme.helper"]), cancellationToken);
+
+            result.Site = await result._fixture.CreateSiteAsync(
+                new TestSiteOptions
+                {
+                    DatabasePath = System.IO.Path.Combine(result._root, "site.db"),
+                    UploadsDirectory = System.IO.Path.Combine(result._root, "uploads"),
+                },
+                plugins: [],
+                configure: kernel => kernel.ConfigurePlugins(options =>
+                {
+                    options.AllowRuntimeInstall = runtimeInstall;
+                    options.InstallDirectory = System.IO.Path.Combine(result._root, "plugins");
+                    options.ShadowCopyDirectory = System.IO.Path.Combine(result._root, "shadow");
+                    options.SyncPackages = false;
+                    options.Sources.Add(new PluginSourceOptions { Name = "local", Url = feed });
+                }),
+                cancellationToken: cancellationToken);
+
+            // 「装完启用」要把新描述写回存储：存储里先有当前版本，保存才不冲突
+            await result.Site.Store.SaveAsync(result.Site.Shell.Descriptor, cancellationToken);
+            await using var scope = result.Site.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            result.Admin = await Create(users, "admin", CoreRoles.Administrator, cancellationToken);
+            result.Subscriber = await Create(users, "subscriber", CoreRoles.Subscriber, cancellationToken);
+            return result;
+        }
+
+        /// <summary>拼一个最小插件包：<c>plugin.json</c> + <c>lib/net10.0/</c> 下的主程序集 + nuspec（包 ID = 插件 ID）。
+        /// zip 条目带时间戳，每次拼的字节都不同，所以按 ID 记住第一次的结果：测试才能断言包的 SHA-256。</summary>
+        public static byte[] Package(string id = PluginId, IReadOnlyList<string>? dependencies = null)
+        {
+            lock (Packages)
+            {
+                if (!Packages.TryGetValue(id, out var cached))
+                {
+                    cached = Build(id, dependencies);
+                    Packages[id] = cached;
+                }
+
+                return cached;
+            }
+        }
+
+        private static byte[] Build(string id, IReadOnlyList<string>? dependencies)
+        {
+            var dependsOn = dependencies is { Count: > 0 }
+                ? ",\n  \"dependencies\": { " + string.Join(", ", dependencies.Select(static d => $"\"{d}\": \"*\"")) + " }"
+                : "";
+            var manifest = $$"""
+                {
+                  "id": "{{id}}",
+                  "name": "安装测试插件",
+                  "version": "1.0.0",
+                  "assembly": "{{AssemblyFile}}"{{dependsOn}}
+                }
+                """;
+            var nuspec = $"""
+                <?xml version="1.0" encoding="utf-8"?>
+                <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+                  <metadata>
+                    <id>{id}</id>
+                    <version>1.0.0</version>
+                    <description>安装测试</description>
+                    <authors>netpress</authors>
+                  </metadata>
+                </package>
+                """;
+
+            using var buffer = new MemoryStream();
+            using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                Add(zip, "plugin.json", Encoding.UTF8.GetBytes(manifest));
+                Add(zip, "lib/net10.0/" + AssemblyFile, File.ReadAllBytes(System.IO.Path.Combine(SampleDirectory, AssemblyFile)));
+                Add(zip, id + ".nuspec", Encoding.UTF8.GetBytes(nuspec));
+            }
+
+            return buffer.ToArray();
+        }
+
+        public Task<TestResponse> GetAsync(string path, ClaimsPrincipal? user, CancellationToken cancellationToken) =>
+            Site.SendAsync(new TestRequest(path) { User = user }, cancellationToken);
+
+        public Task<TestResponse> FormAsync(string path, IEnumerable<KeyValuePair<string, string>> fields, ClaimsPrincipal? user, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken) =>
+            Site.SendAsync(new TestRequest(path)
+            {
+                Method = "POST",
+                User = user,
+                Body = string.Join('&', fields.Select(static kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(kv.Value))),
+                ContentType = "application/x-www-form-urlencoded",
+                Headers = headers,
+            }, cancellationToken);
+
+        public Task<TestResponse> MultipartAsync(
+            string path,
+            IEnumerable<(string Field, string FileName, byte[] Content, string Mime)> files,
+            IEnumerable<KeyValuePair<string, string>> fields,
+            ClaimsPrincipal? user,
+            IReadOnlyDictionary<string, string> headers,
+            CancellationToken cancellationToken)
+        {
+            var boundary = "----np" + Guid.NewGuid().ToString("N");
+            using var stream = new MemoryStream();
+            foreach (var (name, value) in fields)
+            {
+                stream.Write(Encoding.UTF8.GetBytes($"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"));
+            }
+
+            foreach (var (field, fileName, content, mime) in files)
+            {
+                stream.Write(Encoding.UTF8.GetBytes($"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{fileName}\"\r\nContent-Type: {mime}\r\n\r\n"));
+                stream.Write(content);
+                stream.Write(Encoding.UTF8.GetBytes("\r\n"));
+            }
+
+            stream.Write(Encoding.UTF8.GetBytes($"--{boundary}--\r\n"));
+            return Site.SendAsync(new TestRequest(path)
+            {
+                Method = "POST",
+                User = user,
+                RawBody = stream.ToArray(),
+                ContentType = "multipart/form-data; boundary=" + boundary,
+                Headers = headers,
+            }, cancellationToken);
+        }
+
+        /// <summary>已安装的某个包的版本；没装为 <see langword="null"/>。</summary>
+        public string? Installed(string id)
+        {
+            using var scope = Site.CreateScope();
+            return scope.ServiceProvider.GetRequiredService<IPluginInstaller>().Installed().FirstOrDefault(p => p.Id == id)?.Version;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _fixture.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+            try
+            {
+                if (Directory.Exists(_root))
+                {
+                    Directory.Delete(_root, recursive: true);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // 加载上下文回收前程序集仍被锁定
+            }
+        }
+
+        /// <summary>示例插件的输出目录：与本测试程序集同一配置（artifacts/bin/{项目}/{debug|release}）。</summary>
+        private static string SampleDirectory
+        {
+            get
+            {
+                var testDirectory = System.IO.Path.GetDirectoryName(typeof(InstallSite).Assembly.Location)!;
+                var configuration = System.IO.Path.GetFileName(testDirectory);
+                return System.IO.Path.GetFullPath(System.IO.Path.Combine(testDirectory, "..", "..", "NetPress.Samples.HelloHooks", configuration));
+            }
+        }
+
+        private static void Add(ZipArchive zip, string path, byte[] content)
+        {
+            using var entry = zip.CreateEntry(path, CompressionLevel.NoCompression).Open();
+            entry.Write(content);
+        }
+
+        private static async Task<ClaimsPrincipal> Create(IUserDirectory users, string name, string role, CancellationToken cancellationToken)
+        {
+            var result = await users.SaveAsync(new UserDraft { UserName = name, Email = $"{name}@example.com", DisplayName = name + "显示名", Roles = [role] }, "secret-pass-1", cancellationToken);
+            Assert.False(result.Vetoed, string.Join("；", result.Messages));
+            return NetPressClaims.ForUser(result.User!.Id, name);
+        }
+    }
+}

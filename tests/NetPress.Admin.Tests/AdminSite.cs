@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
 using NetPress.Testing;
 using NetPress.Users;
 
@@ -29,10 +30,26 @@ internal sealed class AdminSite : IAsyncDisposable
     /// <summary>投稿者：能写草稿、提交审核，不能发布。</summary>
     public ClaimsPrincipal Contributor { get; private set; } = null!;
 
-    public static async Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, CancellationToken cancellationToken)
+    public static Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, CancellationToken cancellationToken) =>
+        CreateAsync(plugins, themesPath: null, theme: null, cancellationToken);
+
+    /// <summary>起站点时指定主题目录与启用的主题（主题页测试用；省略时不装主题）。</summary>
+    public static async Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, string? themesPath, string? theme, CancellationToken cancellationToken)
     {
         var result = new AdminSite();
-        result.Site = await result._fixture.CreateSiteAsync(new TestSiteOptions { DatabasePath = result._path, UploadsDirectory = result._uploads }, plugins, cancellationToken: cancellationToken);
+        result.Site = await result._fixture.CreateSiteAsync(new TestSiteOptions { DatabasePath = result._path, UploadsDirectory = result._uploads, ThemesPath = themesPath, Theme = theme }, plugins, cancellationToken: cancellationToken);
+
+        // 夹具只在内存里把 Shell 启动到初始描述，不会先存一次（真宿主启动时 ShellBootstrapper 负责）；
+        // ShellChanges（切主题、启停插件）存新版本时要求存储里已有当前版本，这里补上，否则第一次改动必冲突。
+        await using (var seedScope = result.Site.CreateScope())
+        {
+            var store = seedScope.ServiceProvider.GetRequiredService<IShellDescriptorStore>();
+            if (await store.LoadAsync(cancellationToken) is null)
+            {
+                await store.SaveAsync(result.Site.Shell.Descriptor, cancellationToken);
+            }
+        }
+
         await using var scope = result.Site.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
         result.Admin = await Create(users, "admin", CoreRoles.Administrator, cancellationToken);
@@ -45,6 +62,10 @@ internal sealed class AdminSite : IAsyncDisposable
 
     public Task<TestResponse> GetAsync(string path, ClaimsPrincipal? user = null, CancellationToken cancellationToken = default) =>
         Site.SendAsync(new TestRequest(path) { User = user }, cancellationToken);
+
+    /// <summary>带自定义请求头的 GET（主题预览测试要带着预览 cookie）。</summary>
+    public Task<TestResponse> GetAsync(string path, ClaimsPrincipal? user, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken) =>
+        Site.SendAsync(new TestRequest(path) { User = user, Headers = headers }, cancellationToken);
 
     public Task<TestResponse> FormAsync(string path, IEnumerable<KeyValuePair<string, string>> fields, ClaimsPrincipal? user = null, IReadOnlyDictionary<string, string>? headers = null, CancellationToken cancellationToken = default) =>
         Site.SendAsync(new TestRequest(path)

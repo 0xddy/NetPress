@@ -13,6 +13,7 @@ import * as dismiss from "./behaviors/dismiss";
 import * as editor from "./behaviors/editor";
 import * as leave from "./behaviors/leave";
 import * as lists from "./behaviors/lists";
+import * as longOps from "./behaviors/long";
 import * as mediaField from "./behaviors/media-field";
 import * as mediaPicker from "./behaviors/media-picker";
 import * as reveal from "./behaviors/reveal";
@@ -51,6 +52,7 @@ function init(): void {
   toast.init();
   leave.init();
   lists.init();
+  longOps.init();
   editor.init();
   copy.init();
   mediaPicker.init();

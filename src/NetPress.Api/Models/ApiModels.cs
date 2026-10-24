@@ -456,6 +456,67 @@ public sealed record PluginPackageResponse(string Id, string Version, string? Ti
 /// <summary>已安装的插件包（装了不等于启用）。</summary>
 public sealed record InstalledPluginResponse(string Id, string Version, string Sha256, DateTimeOffset InstalledAt, string Source, string? Signer, string? Fingerprint);
 
+/// <summary>对宿主版本的要求（清单 <c>requires.netpress</c>）。</summary>
+/// <param name="Constraint">约束原文。</param>
+/// <param name="Satisfied">当前宿主版本是否满足。</param>
+/// <param name="HostVersion">当前宿主版本。</param>
+public sealed record PluginHostRequirementResponse(string Constraint, bool Satisfied, string HostVersion);
+
+/// <summary>
+/// 依赖 / 可选依赖 / 冲突里的一项。<c>Satisfied</c> 对依赖与可选依赖表示「已启用且版本满足约束」；
+/// 对冲突表示「没有冲突」（没启用，或启用的版本不在约束范围内）。
+/// </summary>
+/// <param name="Id">插件 ID。</param>
+/// <param name="Name">名称；目录里找不到（没安装）为 <see langword="null"/>。</param>
+/// <param name="Constraint">版本约束原文。</param>
+/// <param name="Installed">插件目录里能找到（任意版本）。</param>
+/// <param name="Enabled">是否已启用。</param>
+/// <param name="EnabledVersion">已启用的版本；未启用为 <see langword="null"/>。</param>
+/// <param name="Satisfied">见类型说明。</param>
+public sealed record PluginRelationResponse(
+    string Id,
+    string? Name,
+    string Constraint,
+    bool Installed,
+    bool Enabled,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EnabledVersion,
+    bool Satisfied);
+
+/// <summary>
+/// 插件详情（35 P21）：列表那一项的字段，加清单全文、依赖关系是否满足、已安装版本表、可用更新、观察期与熔断信息。
+/// 装了多个版本时，清单按站点描述里启用的那个版本给；没启用就取插件目录给出的第一个（开发副本优先，同来源按版本降序）。
+/// </summary>
+public sealed record PluginDetailResponse(
+    string Id,
+    string Name,
+    string Version,
+    string? Description,
+    string Origin,
+    bool Enabled,
+    IReadOnlyList<string> Dependents,
+    bool Suspended,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SuspendedReason,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? SuspendedAt,
+    bool AutoUpdate,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? UpdateAvailable,
+    IReadOnlyList<string> Authors,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? License,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Homepage,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Category,
+    string? TextDomain,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PluginHostRequirementResponse? Requires,
+    IReadOnlyList<PluginRelationResponse> Dependencies,
+    IReadOnlyList<PluginRelationResponse> OptionalDependencies,
+    IReadOnlyList<PluginRelationResponse> Conflicts,
+    IReadOnlyList<string> Exports,
+    IReadOnlyList<string> Replaces,
+    IReadOnlyList<string> Permissions,
+    IReadOnlyList<string> AvailableVersions,
+    IReadOnlyList<InstalledPluginResponse> Installed,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PluginUpdateResponse? Update,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PluginObservationResponse? Observation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviousVersion);
+
 /// <summary>主题。<c>Assembly</c> 为 <see langword="null"/> 的是纯文件主题（后台据此区分）。</summary>
 public sealed record ThemeResponse(
     string Id,
@@ -464,7 +525,8 @@ public sealed record ThemeResponse(
     string? Description,
     string? Parent,
     bool Active,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Assembly);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Assembly,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Screenshot = null);
 
 /// <summary>预览已开始。</summary>
 /// <param name="Theme">正在预览的主题。</param>
@@ -474,6 +536,12 @@ public sealed record ThemePreviewResponse(string Theme, DateTimeOffset ExpiresAt
 
 /// <summary>模板覆盖。</summary>
 public sealed record TemplateOverrideResponse(string ThemeId, string Path, string Content, DateTimeOffset UpdatedAt, int Version, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Warnings);
+
+/// <summary>主题里一个可以覆盖的模板文件。</summary>
+/// <param name="Path">相对路径，如 <c>templates/single.liquid</c>。</param>
+/// <param name="Layer">来自哪一层：<c>theme</c>（这个主题）、<c>parent</c>（父主题）、<c>core</c>（核心兜底）。</param>
+/// <param name="Overridden">是否已有用户覆盖。</param>
+public sealed record ThemeFileResponse(string Path, string Layer, bool Overridden);
 
 /// <summary>写模板覆盖。</summary>
 public sealed class TemplateWriteRequest
@@ -996,6 +1064,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(PluginUpdateRequest))]
 [JsonSerializable(typeof(PluginAutoUpdateRequest))]
 [JsonSerializable(typeof(PluginSuspendRequest))]
+[JsonSerializable(typeof(PluginDetailResponse))]
 [JsonSerializable(typeof(DiagnosticsResponse))]
 [JsonSerializable(typeof(DiagnosticsShellResponse))]
 [JsonSerializable(typeof(DiagnosticsHooksResponse))]
@@ -1007,6 +1076,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(TemplateOverrideResponse))]
 [JsonSerializable(typeof(TemplateOverrideResponse[]))]
 [JsonSerializable(typeof(TemplateWriteRequest))]
+[JsonSerializable(typeof(ThemeFileResponse[]))]
 [JsonSerializable(typeof(RegionResponse))]
 [JsonSerializable(typeof(RegionResponse[]))]
 [JsonSerializable(typeof(RegionWriteRequest))]

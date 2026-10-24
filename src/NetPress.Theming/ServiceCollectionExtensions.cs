@@ -46,11 +46,13 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddScoped<IThemePreview, ThemePreviewService>();
             shell.AddSingleton<IThemeCatalog>(host.GetRequiredService<ThemeDirectory>());
+            shell.AddSingleton<IThemeScreenshots, ThemeScreenshots>();
             shell.AddSingleton(host.GetRequiredService<IOptions<ThemingOptions>>());
             shell.AddSingleton(host.GetRequiredService<IOptions<SiteOptions>>());
             shell.AddSingleton(shellServices => CreateRuntime(shellServices, context));
             shell.AddSingleton<ITemplateValidator>(static shellServices => new TemplateValidator(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddScoped<ITemplateOverrideStore, TemplateOverrideStore>();
+            shell.AddScoped<IThemeFileCatalog, ThemeFileCatalog>();
             shell.AddScoped<IThemeSettingsStore, ThemeSettingsStore>();
             shell.AddScoped<RegionStore>();
             shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());
