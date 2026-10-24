@@ -1,0 +1,166 @@
+/**
+ * 行内格式工具栏（E3「行内格式与链接」「更多格式」）：选中文字时浮在选区上方。
+ * 只放最常用的六个，别的收进「更多」；链接按钮与 Ctrl K（props.linkRequest 加一）都开链接浮层。
+ * 定位相对画布容器（容器 position: relative），量不出坐标时退到左上角，照样能用。
+ */
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { toggleMark } from "prosemirror-commands";
+import { canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
+import { Icon } from "../ui/icon";
+import { DropMenu, SEPARATOR, type MenuItem } from "../ui/menu";
+import { clampLeft, rangeRect, type Rect } from "../ui/position";
+import { useEditorState, type EditorStore } from "../ui/store";
+import { LinkPopover } from "./LinkPopover";
+import "./inline-toolbar.css";
+
+/** 工具栏高度：定位时从选区顶上抬这么多。 */
+const BAR_HEIGHT = 40;
+/** 工具栏估宽：只用来把 left 夹在容器里。 */
+const BAR_WIDTH = 268;
+/** 链接浮层挂在工具栏下面这么多。 */
+const POPOVER_OFFSET = 44;
+
+const ZERO: Rect = { top: 0, left: 0, width: 0, height: 0 };
+
+export interface InlineToolbarProps {
+  readonly store: EditorStore;
+  /** 定位用的容器（画布那一层）。 */
+  readonly container: HTMLElement | null;
+  /** 外面要求开链接浮层：每按一次 Ctrl K 加一。 */
+  readonly linkRequest: number;
+  readonly announce?: ((text: string) => void) | undefined;
+}
+
+/** 行内格式工具栏。 */
+export function InlineToolbar(props: InlineToolbarProps) {
+  const state = useEditorState(props.store);
+  const view = props.store.canvas.view;
+  const [linkOpen, setLinkOpen] = useState(false);
+  const seen = useRef(props.linkRequest);
+
+  const formattable = canFormat(state);
+  const link = linkAt(state);
+  const hasLink = link !== null;
+
+  // Ctrl K：有选中的文字、或光标就在链接里才开
+  useEffect(() => {
+    if (props.linkRequest === seen.current) return;
+    seen.current = props.linkRequest;
+    if (!canFormat(props.store.state) && linkAt(props.store.state) === null) return;
+    setLinkOpen(true);
+  }, [props.linkRequest, props.store]);
+
+  // 选区挪到不能加格式、也不在链接里的地方：浮层跟着关
+  useEffect(() => {
+    if (!formattable && !hasLink) setLinkOpen(false);
+  }, [formattable, hasLink]);
+
+  const showLink = linkOpen && (formattable || hasLink);
+  if (!formattable && !showLink) return null;
+
+  const { from, to } = state.selection;
+  let rect = ZERO;
+  if (props.container) {
+    try {
+      rect = rangeRect(view, from, to, props.container);
+    } catch {
+      // jsdom / 还没排版的时候量不出坐标：当作左上角
+    }
+  }
+  const width = props.container?.clientWidth ?? 0;
+  const top = Math.max(0, rect.top - BAR_HEIGHT);
+  const left = width > BAR_WIDTH ? clampLeft(rect.left, BAR_WIDTH, width) : 0;
+
+  const toggle = (name: string) => {
+    const type = state.schema.marks[name];
+    if (!type) return;
+    toggleMark(type)(view.state, view.dispatch);
+    view.focus();
+  };
+
+  const active = (name: string) => {
+    const type = state.schema.marks[name];
+    return type ? markActive(state, type) : false;
+  };
+
+  const button = (name: string, label: string, body: ComponentChildren) => (
+    <button
+      type="button"
+      class="np-icon-btn np-icon-btn--sm"
+      aria-label={label}
+      title={label}
+      aria-pressed={active(name)}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => toggle(name)}
+    >
+      {body}
+    </button>
+  );
+
+  const more: MenuItem[] = [
+    { label: "高亮", checked: active("mark"), onSelect: () => toggle("mark") },
+    { label: "上标", checked: active("sup"), onSelect: () => toggle("sup") },
+    { label: "下标", checked: active("sub"), onSelect: () => toggle("sub") },
+    SEPARATOR,
+    {
+      label: "清除格式",
+      icon: "close",
+      kbd: "Ctrl \\",
+      onSelect: () => {
+        clearFormats(view.state, view.dispatch);
+        view.focus();
+        props.announce?.("已清除格式");
+      },
+    },
+  ];
+
+  return (
+    <>
+      <div
+        class="npe-it"
+        role="toolbar"
+        aria-label="格式"
+        style={{ top: `${top}px`, left: `${left}px` }}
+      >
+        {button("strong", "加粗", <Icon name="bold" />)}
+        {button("em", "斜体", <Icon name="italic" />)}
+        {button("underline", "下划线", <span class="npe-it__glyph npe-it__glyph--u">U</span>)}
+        {button("strike", "删除线", <span class="npe-it__glyph npe-it__glyph--s">S</span>)}
+        <span class="npe-it__sep"></span>
+        <button
+          type="button"
+          class="np-icon-btn np-icon-btn--sm"
+          aria-label="链接"
+          title="链接"
+          aria-pressed={hasLink}
+          aria-haspopup="dialog"
+          aria-expanded={showLink}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => setLinkOpen(true)}
+        >
+          <Icon name="link" />
+        </button>
+        {button("code", "行内代码", <Icon name="code" />)}
+        <span class="npe-it__sep"></span>
+        <DropMenu
+          label="更多格式"
+          icon="more-v"
+          align="end"
+          items={more}
+          onClose={() => view.focus()}
+        />
+      </div>
+      {showLink && (
+        <LinkPopover
+          key={link ? `${link.from}-${link.to}` : "new"}
+          store={props.store}
+          top={top + POPOVER_OFFSET}
+          left={left}
+          announce={props.announce}
+          onClose={() => setLinkOpen(false)}
+        />
+      )}
+    </>
+  );
+}

@@ -1,0 +1,87 @@
+/* 区块工具栏（E3）与多选条（E1）：浮在当前区块左上方 / 右上方，不占画布空间 */
+.npe-bt {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface);
+  box-shadow: var(--npa-shadow-2);
+  z-index: var(--npa-z-popover);
+  white-space: nowrap;
+}
+
+.npe-bt--multi {
+  padding-left: var(--npa-sp-3);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-bt__count {
+  color: var(--npa-text-2);
+}
+
+.npe-bt__sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--npa-border);
+}
+
+.npe-bt__type {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 4px 0 6px;
+  border-radius: var(--npa-r-sm);
+}
+
+.npe-bt__type--static {
+  color: var(--npa-text-2);
+}
+
+/* 下拉菜单：按钮下方，np-dropdown 的项在这里是按钮 */
+.npe-menu-host {
+  position: relative;
+  display: inline-flex;
+}
+
+.npe-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 240px;
+  z-index: var(--npa-z-popover);
+}
+
+.npe-menu--end {
+  right: 0;
+  left: auto;
+}
+
+.npe-menu .np-dropdown__item {
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-menu .np-dropdown__item:focus-visible {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: -2px;
+}
+
+.npe-menu__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.npe-kbd {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}

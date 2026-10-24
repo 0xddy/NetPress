@@ -139,6 +139,8 @@ public sealed class EventCardBlock(IContentStore contents) : BlockRenderer&lt;Ev
   <div class="ly"><div class="n">数据</div><div class="d">REST：加载 / 保存内容、自动保存、媒体库、区块预览渲染；SignalR：编辑锁、他人编辑提醒</div></div>
 </div>
 
+<p><strong>实现状态（阶段 7 第 4–5 周，见 <a href="../plan/32-progress.html">32</a>）</strong>：编辑器应用是 Preact + ProseMirror 直用（<code>client/editor</code>），没有自定义元素：宿主页面的正文插槽是一个 JS 应用页挂载点，<code>mount(el, ctx)</code> 起外壳（<code>ui/EditorShell.tsx</code>：工具条 + 画布 + 浮层）。画布层是纯 ProseMirror 命令（<code>canvas/blocks.ts</code>：当前区块、顶层多选、移动 / 重复 / 删除 / 变换 / 包进 / 插入），界面层只把命令挂到按钮与快捷键上：区块工具栏与多选条（<code>toolbar/BlockToolbar.tsx</code>）、行内格式工具栏与链接浮层（<code>toolbar/InlineToolbar.tsx</code>）、插入器 / 斜杠菜单 / 区块之间的「+」（<code>inserter/</code>）、列表视图（<code>list-view/</code>）、快捷键面板（<code>shortcuts/</code>）。区块注册表（前端）就是启动时取回的 <code>GET /blocks</code> 定义列表，插入器的目录、变换菜单、列表视图的类型标签都从它来；有 <code>editor</code> 模块的区块按需加载留到第 8 周，检查器第 6 周。</p>
+
 <h3>自动生成的区块编辑界面</h3>
 <p>这是降低插件门槛的关键。区块没有提供 JS 编辑模块时：</p>
 <ul>

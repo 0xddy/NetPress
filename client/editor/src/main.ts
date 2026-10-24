@@ -1,26 +1,19 @@
 /**
  * `@netpress/editor`：后台 JS 应用页的入口，默认导出 mount(el, ctx)。
- * 启动时从 GET {apiBase}/blocks 取区块定义（取不到就用内置的核心区块镜像），再起工具条与画布；
+ * 启动时从 GET {apiBase}/blocks 取区块定义（取不到就用内置的核心区块镜像），再起外壳（工具条 + 画布 + 浮层）；
  * 宿主把区块树放在 `data-np-body` 指向的 textarea 里，编辑器写回去并触发 input 事件（与第 3 周编辑器的契约相同）。
  */
 import type { BlockTree } from "@netpress/editor-sdk";
+import { h, render } from "preact";
 import { createCanvas, type Canvas } from "./canvas/create";
+import type { MountContext } from "./context";
 import { CORE_BLOCKS, type BlockDefinition } from "./schema/definitions";
-import { createBar } from "./ui/bar";
+import { createAnnouncer } from "./ui/announce";
+import { EditorShell } from "./ui/EditorShell";
+import { createStore, type EditorStore } from "./ui/store";
 import "./editor.css";
 
-/** 宿主给的上下文（与 SDK AdminModulePage 的说明一致）。 */
-export interface MountContext {
-  readonly apiBase: string;
-  readonly csrf: { readonly header: string; readonly token: string };
-  readonly user: {
-    readonly id: number;
-    readonly name: string;
-    readonly capabilities: readonly string[];
-  };
-  readonly locale: string;
-  readonly page: { readonly url: string; readonly title: string; readonly pluginId: string };
-}
+export type { MountContext } from "./context";
 
 function readTree(textarea: HTMLTextAreaElement | null): BlockTree | null {
   if (!textarea || !textarea.value.trim()) return null;
@@ -51,36 +44,57 @@ export async function loadDefinitions(
   }
 }
 
-/** 在挂载点里起编辑器（工具条 + 画布），同步给的定义；供入口与测试用。 */
+/** 起好的编辑器：画布句柄 + 状态源。 */
+export interface Editor extends Canvas {
+  readonly store: EditorStore;
+}
+
+/** 在挂载点里起编辑器（外壳 + 画布），同步给的定义；供入口与测试用。 */
 export function createEditor(
   element: HTMLElement,
   definitions: readonly BlockDefinition[],
   textarea: HTMLTextAreaElement | null,
-): Canvas {
+  context: MountContext | null = null,
+): Editor {
   element.classList.add("npe-editor");
   const canvasHost = document.createElement("div");
+  let store: EditorStore | null = null;
   const canvas = createCanvas(canvasHost, {
     definitions,
     tree: readTree(textarea),
     onChange(tree) {
-      bar.update();
       if (!textarea) return;
       textarea.value = JSON.stringify(tree);
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
     },
     onTransaction(transaction) {
-      if (!transaction.docChanged) bar.update();
+      store?.notify(transaction);
     },
   });
-  const bar = createBar(canvas.view);
-  element.append(bar.element, canvasHost);
-  const destroy = canvas.destroy;
+  store = createStore(canvas, context);
+  // Preact 接管的是自己的容器，播报区放在它旁边（render 会清掉容器里不认识的孩子）
+  const shellHost = document.createElement("div");
+  shellHost.className = "npe-shell";
+  element.appendChild(shellHost);
+  const announcer = createAnnouncer(element);
+  render(
+    h(EditorShell, { store, canvasHost, root: element, announce: announcer.announce }),
+    shellHost,
+  );
+  const setTree = canvas.setTree;
   return {
     ...canvas,
+    store,
+    setTree(tree) {
+      setTree(tree);
+      store?.notify();
+    },
     destroy() {
-      destroy();
-      bar.element.remove();
+      render(null, shellHost);
+      canvas.destroy();
+      announcer.destroy();
       canvasHost.remove();
+      shellHost.remove();
       element.classList.remove("npe-editor");
     },
   };
@@ -90,16 +104,16 @@ export function createEditor(
 export default function mount(element: HTMLElement, context: MountContext): () => void {
   const selector = element.dataset.npBody ?? "";
   const textarea = selector ? document.querySelector<HTMLTextAreaElement>(selector) : null;
-  let canvas: Canvas | null = null;
+  let editor: Editor | null = null;
   let disposed = false;
   void loadDefinitions(context.apiBase).then((definitions) => {
     if (disposed) return;
-    canvas = createEditor(element, definitions, textarea);
+    editor = createEditor(element, definitions, textarea, context);
   });
   return () => {
     disposed = true;
-    canvas?.destroy();
-    canvas = null;
+    editor?.destroy();
+    editor = null;
   };
 }
 

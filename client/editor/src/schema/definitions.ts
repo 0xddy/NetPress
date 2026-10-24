@@ -150,7 +150,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     name: "core/image",
     title: "图片",
     category: "media",
-    icon: "image",
+    icon: "media",
     attributes: {
       media: { type: "media", title: "媒体" },
       src: { type: "url", title: "地址", default: "" },
@@ -171,7 +171,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     name: "core/separator",
     title: "分隔线",
     category: "design",
-    icon: "minus",
+    icon: "divider",
     attributes: {},
     content: { kind: "none" },
   },
@@ -187,7 +187,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     name: "core/columns",
     title: "多列",
     category: "design",
-    icon: "columns",
+    icon: "layout",
     attributes: {
       verticalAlign: {
         type: "enum",
@@ -202,7 +202,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     name: "core/column",
     title: "栏",
     category: "design",
-    icon: "columns",
+    icon: "layout",
     attributes: { width: { type: "string", title: "宽度", default: "" } },
     content: { kind: "blocks" },
     parent: ["core/columns"],
@@ -211,7 +211,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     name: "core/group",
     title: "分组",
     category: "design",
-    icon: "group",
+    icon: "package",
     attributes: {
       tagName: {
         type: "enum",

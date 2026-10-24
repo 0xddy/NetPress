@@ -1,0 +1,155 @@
+/* 列表视图（E4）：面板宽 340，树区最高 520；缩进按 --d，一行固定 34px（窗口化按它算）。 */
+.npe-lv {
+  width: 340px;
+}
+
+.npe-lv__head {
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-2) var(--npa-sp-2) var(--npa-sp-2) var(--npa-sp-4);
+}
+
+.npe-lv__title {
+  font-weight: var(--npa-fw-semibold);
+}
+
+.npe-lv__filter {
+  padding: 0 var(--npa-sp-3) var(--npa-sp-1-5);
+}
+
+.npe-lv__filter .np-input-wrap {
+  width: 100%;
+}
+
+.npe-lv__tree {
+  display: flex;
+  flex-direction: column;
+  padding: var(--npa-sp-1-5);
+  max-height: 520px;
+  overflow: auto;
+}
+
+.npe-lv__tree:focus-visible {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: -2px;
+}
+
+.npe-lv__pad {
+  flex: none;
+}
+
+.npe-lv__row {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-1-5);
+  height: 34px;
+  padding: 0 var(--npa-sp-1-5) 0 calc(var(--npa-sp-1-5) + var(--d, 0) * 20px);
+  border-radius: var(--npa-r-sm);
+  font-size: var(--npa-fs-sm);
+  color: var(--npa-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.npe-lv__row:hover {
+  background: var(--npa-surface-subtle);
+}
+
+.npe-lv__row.is-current {
+  background: var(--npa-accent-soft);
+  outline: 1px solid var(--npa-focus);
+}
+
+.npe-lv__row.is-drag {
+  opacity: 0.5;
+}
+
+.npe-lv__chev {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--npa-r-xs);
+  background: transparent;
+  color: var(--npa-text-3);
+  cursor: pointer;
+}
+
+.npe-lv__chev--leaf {
+  visibility: hidden;
+}
+
+.npe-lv__row > .np-icon {
+  flex: none;
+  color: var(--npa-text-2);
+}
+
+.npe-lv__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-lv__kind {
+  color: var(--npa-text-2);
+}
+
+.npe-lv__kind + span::before {
+  content: " · ";
+  color: var(--npa-text-3);
+}
+
+.npe-lv__row .np-badge {
+  flex: none;
+}
+
+.npe-lv__row .np-grip,
+.npe-lv__act {
+  flex: none;
+  visibility: hidden;
+}
+
+.npe-lv__row .np-grip {
+  width: 20px;
+  height: 24px;
+}
+
+.npe-lv__row:hover .np-grip,
+.npe-lv__row:hover .npe-lv__act,
+.npe-lv__row.is-current .np-grip,
+.npe-lv__row.is-current .npe-lv__act {
+  visibility: visible;
+}
+
+.npe-lv__line {
+  position: relative;
+  flex: none;
+  height: 0;
+  margin: 0 var(--npa-sp-1-5) 0 calc(var(--npa-sp-1-5) + var(--d, 0) * 20px);
+}
+
+.npe-lv__line::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  border-radius: var(--npa-r-xs);
+  background: var(--npa-focus);
+}
+
+.npe-lv__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-3);
+  padding: var(--npa-sp-2) var(--npa-sp-4);
+  border-top: 1px solid var(--npa-border);
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-xs);
+}

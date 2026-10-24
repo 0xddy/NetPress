@@ -1,0 +1,47 @@
+/**
+ * 界面层的状态源：画布每派发一个事务就通知一次，Preact 组件用 useEditorState 订阅重画。
+ * 画布之外的界面状态（插入器开没开、列表视图开没开）各组件自己拿着，不进这里。
+ */
+import type { EditorState, Transaction } from "prosemirror-state";
+import { useEffect, useState } from "preact/hooks";
+import type { Canvas } from "../canvas/create";
+import type { MountContext } from "../context";
+
+/** 编辑器状态源。 */
+export interface EditorStore {
+  readonly canvas: Canvas;
+  /** 宿主给的上下文（API 基址、防伪令牌）；验证页与测试里可以没有。 */
+  readonly context: MountContext | null;
+  /** 当前文档状态。 */
+  readonly state: EditorState;
+  /** 订阅事务；返回退订函数。整棵树换掉（setTree）时没有事务，参数是 undefined。 */
+  subscribe(listener: (transaction?: Transaction) => void): () => void;
+  /** 通知订阅者（画布的 onTransaction 调）。 */
+  notify(transaction?: Transaction): void;
+}
+
+/** 建状态源。 */
+export function createStore(canvas: Canvas, context: MountContext | null): EditorStore {
+  const listeners = new Set<(transaction?: Transaction) => void>();
+  return {
+    canvas,
+    context,
+    get state() {
+      return canvas.view.state;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    notify(transaction) {
+      for (const listener of listeners) listener(transaction);
+    },
+  };
+}
+
+/** 订阅文档状态：每个事务之后重画。 */
+export function useEditorState(store: EditorStore): EditorState {
+  const [, setTick] = useState(0);
+  useEffect(() => store.subscribe(() => setTick((t) => t + 1)), [store]);
+  return store.state;
+}

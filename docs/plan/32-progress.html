@@ -14,6 +14,56 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-24 · 阶段 7 第 5 周：画布交互——区块工具栏、行内格式与链接、插入器与斜杠菜单、列表视图、多选、快捷键面板</h2>
+<p>按 <a href="38-block-editor-phase7.html">38</a> §六第 5 周，照 E1–E4 现稿开工（用户 2026-10-24：「按 E1–E4 现稿直接做；板子我稍后看，有意见再改」）。第 4 周接进 P05 的内核这周长出界面：区块工具栏（E3）、行内格式工具栏与链接浮层（E3）、插入器面板 / 区块之间的「+」/ 斜杠菜单（E2）、列表视图（E4）、顶层多选（E1）、快捷键面板（E7）。界面全部是 Preact（决定 2），每个浮层都定位在画布容器里，不动页面布局；区块级操作是纯 ProseMirror 命令，界面只是把它们挂到按钮和快捷键上。</p>
+
+<h3>本周验收对照（38 §六 第 5 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>区块工具栏（移动、复制、删除、变换、对齐、更多）</td><td>通过</td><td><code>canvas/blocks.ts</code> 27 个 vitest（当前区块 / 多选范围 / 上下移 / 重复 / 删除 / 前后插段落 / 包进分组与多列 / 五种文本区块互换 / 改属性 / 插入新区块 / 多选扩展）；<code>BlockToolbar.test.tsx</code> 4 个（锚点与按钮、变换菜单、多选条、原子只有「包进」）；E2E <code>区块工具栏变换与移动</code>（点菜单变标题、下移、Ctrl Alt ↑、Ctrl Shift D）</td></tr>
+  <tr><td>行内格式工具栏与链接</td><td>通过</td><td><code>canvas/marks.ts</code> 24 个（标记状态、清除格式、链接读写、代码块里不许格式、地址规整）、<code>InlineToolbar.test.tsx</code> 6 个；E2E <code>行内格式与链接</code>（Shift Home 选中 → 加粗 → Ctrl K 浮层 → 回车加链接，后台命令面板没被同一个 Ctrl K 打开）</td></tr>
+  <tr><td>插入器（面板 + 斜杠菜单 + 搜索 + 最近使用）</td><td>通过</td><td><code>inserter/catalog.test.ts</code> 4 个（目录、搜索、分组顺序、最近使用）、<code>slash.test.ts</code> 5 个（筛选、↑↓ 回车、Esc 留字、不在段落开头 / 有空格 / 标题里不弹、无候选回车交给缺省）、<code>Inserter.test.tsx</code> 4 个（自动聚焦与分组、搜到就插并记最近使用、多列里只能放栏、Esc 与 ↓）；E2E <code>斜杠菜单筛选回车插入区块</code>、<code>插入器搜索并插入</code>；真宿主上手测了区块之间的「+」</td></tr>
+  <tr><td>列表视图（树、拖拽）</td><td>通过</td><td><code>list-view/tree.test.ts</code> 11 个、<code>ListView.test.tsx</code> 9 个（行、折叠、当前行跟画布、点行选中、键盘走、拿起放下、拖放）；E2E <code>列表视图点行选中键盘走</code></td></tr>
+  <tr><td>画布内拖放</td><td>通过（沿用第 1 周）</td><td>把手换成规范的 np-grip 样子（悬停 / 选中时出现），原子区块本身 draggable、不再放把手；验证页的拖放用例不变</td></tr>
+  <tr><td>多选</td><td>通过</td><td>Esc 选中整块、Shift ↑ / ↓ 向上向下多选、全选也算；多选条：数量、上下移、包进分组、删除；E2E <code>多选与快捷键面板</code></td></tr>
+  <tr><td>复制 / 剪切 / 粘贴区块</td><td>通过</td><td>Ctrl C / X / V 走 ProseMirror 自己的剪贴板格式（整块选中时带 <code>data-pm-slice</code>，粘回画布无损）；「更多」里的「复制」用 <code>serializeForClipboard</code> 写 HTML + 纯文本，「复制 HTML」调 <code>POST /blocks/render</code> 拿前台 HTML；Del 删整块</td></tr>
+  <tr><td>快捷键面板</td><td>通过</td><td><code>shortcuts/shortcuts.test.tsx</code> 6 个（六组条数与 E7 一致、对话框渲染全部条目）；Shift Alt H 与工具条「更多」都能开；Mac 上 Ctrl / Alt 显示为 ⌘ / ⌥</td></tr>
+  <tr><td>键盘全流程 E2E</td><td>通过</td><td><code>EditorInteractionTests</code> 6 条：斜杠菜单、工具栏变换与移动、插入器、列表视图、行内格式与链接、多选与快捷键面板，都是键盘为主、点按钮为辅</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>区块命令（主管）</td><td><code>canvas/blocks.ts</code>：<code>blockTarget</code>（当前区块：节点选区就是它；光标在文字里时取最深的、父级是自由容器的祖先——列表里算整个列表，栏里的段落算段落）、<code>blockRange</code>（顶层多选：文字选区跨过两个以上顶层块或全选；尾巴刚落在下一块开头不算）、<code>moveBlocks</code> / <code>duplicateBlocks</code> / <code>removeBlocks</code> / <code>insertParagraph</code> / <code>wrapBlocks</code> / <code>transformBlock</code> / <code>setBlockAttr</code> / <code>insertBlockIn</code> / <code>selectBlockAt</code> / <code>extendBlockSelection</code>；<code>canvas/decorations.ts</code> 改用它们标选中态与多选态</td></tr>
+  <tr><td>界面基础（主管）</td><td><code>ui/store.ts</code>（事务 → 订阅者，<code>useEditorState</code>）、<code>ui/menu.tsx</code>（下拉菜单：↑↓ Home End 回车 Esc，点外面关，选完焦点回画布）、<code>ui/icon.tsx</code> + <code>scripts/icons.mjs</code>（从设计规范的 Icon.dc.html 生成 <code>icons.g.ts</code>，与 Blazor 的 NpIcon 同源）、<code>ui/kbd.tsx</code>、<code>ui/position.ts</code>、<code>ui/announce.ts</code>（aria-live 播报）、<code>ui/typing.ts</code>（打字判断）、<code>ui/Bar.tsx</code>（工具条改成 Preact：插入 / 撤销重做 / 列表视图 / 字数 / 更多）、<code>ui/EditorShell.tsx</code>（外壳：焦点在编辑器里才显示浮层；打字时收起区块工具栏；Shift Alt O / Shift Alt H / Ctrl K）</td></tr>
+  <tr><td>区块工具栏与插入（主管）</td><td><code>toolbar/BlockToolbar.tsx</code>（类型按钮点开「变换为 / 包进」、上下移、对齐、宽度（有 wide / full 的区块）、更多；多选条）、<code>toolbar/clipboard.ts</code>；<code>inserter/catalog.ts</code>（目录、搜索、分组、最近使用 localStorage）、<code>inserter/slash.ts</code>（斜杠菜单插件：状态 + 按键）、<code>inserter/SlashMenu.tsx</code>、<code>inserter/Inserter.tsx</code>（面板：搜索自动聚焦、最近使用、分类分组、插件标、空态「找插件」、所在容器限定子类型时只放得下的能点）、<code>inserter/GapInserter.tsx</code>（区块之间的「+」）</td></tr>
+  <tr><td>列表视图（执行者）</td><td><code>list-view/tree.ts</code>（树行：类型标签与摘要、折叠、当前行、筛选）、<code>list-view/ListView.tsx</code>（树：aria-activedescendant 走焦点，↑↓ ← → 回车 Space Esc；行上的「更多」；拖动把手移动；&gt; 300 行出筛选框并窗口化）</td></tr>
+  <tr><td>行内格式与快捷键面板（执行者）</td><td><code>canvas/marks.ts</code>、<code>toolbar/InlineToolbar.tsx</code>（选中文字时浮在选区上方：加粗 / 斜体 / 下划线 / 删除线 | 链接 / 行内代码 | 更多格式：高亮、上标、下标、清除格式）、<code>toolbar/LinkPopover.tsx</code>（地址、新窗口开关、去掉 / 取消 / 应用，地址不对就提示）、<code>shortcuts/shortcuts.ts</code>（E7 六组数据）、<code>shortcuts/ShortcutsDialog.tsx</code>（原生 dialog）</td></tr>
+  <tr><td>键位（主管）</td><td>Ctrl Alt ↑ / ↓ 移动、Ctrl Shift D 重复、Ctrl Alt T / Y 前后插段落、Shift ↑ / ↓ 整块多选、Ctrl \ 清除格式、Ctrl K 链接、Shift Alt O 列表视图、Shift Alt H 快捷键面板；斜杠菜单插件排在键位前面，开着菜单时回车与方向键归它</td></tr>
+  <tr><td>宿主（主管）</td><td>开发环境下后台静态资源 <code>Cache-Control: no-cache</code>（ETag 回源校验）：改了 editor.js 不重编 .NET 时浏览器也拿得到新文件；发布时仍是 <code>public, max-age</code></td></tr>
+  <tr><td>测试</td><td>门禁：Release 构建零警告；Release 测试 973（947 过、26 个门控跳过） 个、Debug 测试 973（947 过、26 个门控跳过） 个全绿；<code>dotnet format</code> 无差异。E2E（<code>NETPRESS_E2E=1</code>）23 个全绿：原有 17 个 + <code>EditorInteractionTests</code> 6 个（斜杠菜单、工具栏变换与移动、插入器、列表视图、行内格式与链接、多选与快捷键面板）。客户端：editor vitest 157 个（主管：<code>blocks</code> 27、<code>catalog</code> 4、<code>slash</code> 5、<code>BlockToolbar</code> 4、<code>Inserter</code> 4、<code>menu</code> 2、<code>typing</code> 2；执行者：<code>marks</code> 24、<code>InlineToolbar</code> 6、<code>shortcuts</code> 6、<code>tree</code> 11、<code>ListView</code> 9；沿用 55），<code>tsc</code> / eslint / stylelint / Prettier 零告警；npui <code>tsc</code> 与 CSS 等价校验通过。真宿主上逐项手测了一遍（工具栏、变换、斜杠、插入器、「+」、列表视图、行内工具栏、链接、多选、快捷键面板、保存后重开），jsdom 里加了 Range 坐标的补丁（<code>src/test-setup.ts</code>）。</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>「当前区块」怎么定</td><td>节点选区就是选中的那个（列表视图点行、Esc）；光标在文字里时取最深的、父级是自由容器（文档 / 分组 / 栏）的祖先。于是列表里的光标操作整个列表（上下移、变换成段落），栏里的段落能在栏内移动；多列 / 列表这种孩子类型固定的容器不算自由容器</td></tr>
+  <tr><td>多选的表示</td><td>不另造选区类型：跨过多个顶层块的文字选区就是多选（Shift ↑ / ↓ 从整块选中扩出来、鼠标拖过也行），装饰标 <code>npe-multi</code>，工具栏换多选条。打字会把它们替换掉，与 WordPress 一致</td></tr>
+  <tr><td>变换的边界</td><td>段落 / 标题 / 代码 / 列表 / 引用五种互换：变成列表每段一项、变成引用每段一段、反向每段一个区块；变成代码去掉标记；第一个产出沿用原 id（修订对比认得出）。原子不能变，只能「包进」分组 / 多列</td></tr>
+  <tr><td>打字时收起工具栏</td><td>WordPress 的做法：事务只在一个文本块里增删行内内容（每一步都是不打开节点边界的替换）才算打字；回车拆块、移动 / 插入 / 变换、粘贴都不算，工具栏照常。鼠标动一下或移光标再出来</td></tr>
+  <tr><td>Preact 11 不给数字加 px</td><td>真宿主上区块工具栏掉到画布下面：<code>style={{ top: 170 }}</code> 在 Preact 11 里不再自动补 px，整条样式被丢掉。所有定位都走 <code>px()</code> 写成字符串</td></tr>
+  <tr><td>Preact 的 render 会清容器</td><td><code>render(vnode, el)</code> 把 <code>el</code> 里不认识的孩子删掉，播报区因此消失。外壳渲染进自己的 <code>.npe-shell</code>，播报区放在它旁边</td></tr>
+  <tr><td>斜杠菜单插件的位置</td><td>插件排在键位插件后面时回车先被 <code>baseKeymap</code> 的拆块吃掉：单元测试里只有它一个插件所以没发现。排到最前</td></tr>
+  <tr><td>Ctrl K 与后台命令面板</td><td>后台的命令面板也听 Ctrl K（document 上）；画布里的 Ctrl K 归编辑器，在根元素捕获阶段 <code>stopPropagation</code></td></tr>
+  <tr><td>开发时的静态资源缓存</td><td>后台静态资源 <code>max-age=604800</code>，版本串只在重编 .NET 时变；只重打 editor.js 时浏览器一直拿旧的（这周的「Adding different instances of a keyed plugin」就是旧 editor.js 配新 vendor）。开发环境改 no-cache</td></tr>
+  <tr><td>原子区块的把手</td><td>把手是放在节点内容开头的装饰；原子没有内容位置，装饰会落到它后面变成一个顶层 span（还吃到顶层块的样式）。原子本身 draggable，不放把手</td></tr>
+  <tr><td>板子与实现的出入（等用户审）</td><td>插入器没有「样板」标签页（还没有样板）；对齐 / 宽度是两个菜单（图片的 align 既含对齐也含宽度）；「新窗口打开」只画了开关不落库（link 标记没有 target）；E3 的 <code>np-sep</code> 在 npui 里不存在，各浮层自己画分隔线；列表视图在画布左边放不下时盖在画布左上；「更多格式」三项是单选项不是复选项</td></tr>
+  <tr><td>这周没做的</td><td>检查器与 supports 控件（第 6 周）；图片等媒体区块的工具栏中段（更换、链接，第 7 周）；跨父级的列表视图拖放；插入器的「样板」；Ctrl A 两次全选区块（PM 的全选已算多选）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>第 6 周按 38：检查器（区块 / 文档标签、schema → 控件、supports 控件：对齐、颜色取调色板、间距、锚点、自定义类）、样式变体、画布套主题样式（决定 4）。E5 是它的板子，仍等用户审；E1–E9 的意见回来后一起返修。</p>
+
 <h2>2026-10-24 · 阶段 7 第 4 周：编辑器内核接进 P05——替换第 3 周编辑器、键盘与输入法、粘贴转换、画布基础</h2>
 <p>按 <a href="38-block-editor-phase7.html">38</a> §六第 4 周。第 1 周验证出来的内核（schema、往返序列化、历史、输入规则、拖放）这周正式挂进内容编辑页：P05 的正文插槽改成 JS 应用页模块（<code>@netpress/editor</code>，经 import map 解析），第 3 周的过渡编辑器从 npui 拆掉；补了编辑区块时缺的几条键盘行为、输入法合成期间的守卫、空段落占位与选中态、工具条；粘贴转换由执行者做。第 3 周留下的「模板渲染器的页面上下文槽」也补了。</p>
 

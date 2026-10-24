@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
+import {
+  buildCatalog,
+  groupCatalog,
+  loadRecent,
+  pushRecent,
+  recentItems,
+  searchCatalog,
+} from "./catalog";
+
+const card: BlockDefinition = {
+  name: "acme.events/event-card",
+  title: "活动卡片",
+  category: "events",
+  icon: "calendar",
+  attributes: {},
+  content: { kind: "none" },
+  keywords: ["活动", "日程"],
+  pluginId: "acme.events",
+};
+
+const items = buildCatalog([...CORE_BLOCKS, card]);
+
+function fakeStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear: () => map.clear(),
+    getItem: (key) => map.get(key) ?? null,
+    key: (index) => [...map.keys()][index] ?? null,
+    removeItem: (key) => void map.delete(key),
+    setItem: (key, value) => void map.set(key, value),
+  };
+}
+
+describe("目录", () => {
+  it("只能在特定父级里的不列；插件区块带标", () => {
+    const names = items.map((i) => i.definition.name);
+    expect(names).not.toContain("core/list-item");
+    expect(names).not.toContain("core/column");
+    expect(names).toContain("core/paragraph");
+    expect(items.find((i) => i.definition.name === card.name)!.plugin).toBe(true);
+    expect(items.find((i) => i.definition.name === "core/paragraph")!.plugin).toBe(false);
+  });
+
+  it("按标题、关键词、名字搜", () => {
+    expect(searchCatalog(items, "标题").map((i) => i.definition.name)).toEqual(["core/heading"]);
+    expect(searchCatalog(items, "日程").map((i) => i.definition.name)).toEqual([card.name]);
+    expect(searchCatalog(items, "SEPAR").map((i) => i.definition.name)).toEqual(["core/separator"]);
+    expect(searchCatalog(items, "轮播")).toEqual([]);
+    expect(searchCatalog(items, "  ")).toHaveLength(items.length);
+  });
+
+  it("分组按固定顺序，插件分类排后面", () => {
+    const groups = groupCatalog(items);
+    expect(groups.map((g) => g.key)).toEqual(["text", "media", "design", "events"]);
+    expect(groups[0]!.label).toBe("文本");
+    expect(groups[3]!.label).toBe("events");
+  });
+
+  it("最近使用：最近的在前、去重、最多五个、坏数据当没有", () => {
+    const storage = fakeStorage();
+    expect(loadRecent(storage)).toEqual([]);
+    for (const name of ["a", "b", "c", "d", "e", "f", "b"]) pushRecent(name, storage);
+    expect(loadRecent(storage)).toEqual(["b", "f", "e", "d", "c"]);
+    storage.setItem("npe.inserter.recent", "{bad");
+    expect(loadRecent(storage)).toEqual([]);
+    expect(
+      recentItems(items, ["core/heading", "gone/block", "core/paragraph"]).map(
+        (i) => i.definition.name,
+      ),
+    ).toEqual(["core/heading", "core/paragraph"]);
+  });
+});

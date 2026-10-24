@@ -1,0 +1,546 @@
+/**
+ * 区块级操作（第 5 周）：当前区块（工具栏锚点）、顶层多选范围、移动 / 重复 / 删除 / 变换 / 包进 / 在前后插入 / 插入新区块。
+ * 全是纯 ProseMirror 命令（state, dispatch），界面在 ui/ 与 toolbar/ 里；界面层只负责把这些命令挂到按钮和快捷键上。
+ */
+import { Fragment, type Node, type NodeType } from "prosemirror-model";
+import {
+  AllSelection,
+  type Command,
+  NodeSelection,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from "prosemirror-state";
+import type { BlockDefinition } from "../schema/definitions";
+import { UNKNOWN, nodeName } from "../schema/schema";
+import type { Codec } from "../serialize/json";
+
+/** 命令只用得到文档与选区；EditorState 与 Transaction 都满足。 */
+export interface DocState {
+  readonly doc: Node;
+  readonly selection: Selection;
+}
+
+/** 当前区块：工具栏锚在它上面，移动 / 删除 / 变换都作用于它。 */
+export interface BlockTarget {
+  readonly node: Node;
+  /** 节点前的位置。 */
+  readonly pos: number;
+  /** 节点后的位置。 */
+  readonly end: number;
+  /** 节点深度（顶层为 1）。 */
+  readonly depth: number;
+  readonly parent: Node;
+  /** 在父节点里的序号。 */
+  readonly index: number;
+}
+
+/** 顶层多选：选区跨过多个顶层区块时的范围。 */
+export interface BlockRange {
+  readonly from: number;
+  readonly to: number;
+  readonly count: number;
+  /** 第一个区块在文档里的序号。 */
+  readonly index: number;
+}
+
+/** 自由容器：孩子可以是任何区块（文档、分组、栏）；多列与列表的孩子是固定类型，不算。 */
+export function isFreeContainer(type: NodeType): boolean {
+  return type.name === "doc" || type.spec.content === "block+";
+}
+
+/**
+ * 当前区块。节点选区就是选中的那个节点（列表视图点一行、Esc 选中整块）；
+ * 光标在文字里时，取最深的、父级是自由容器的祖先：列表里的光标算整个列表，栏里的段落算那个段落。
+ */
+export function blockTarget(state: DocState): BlockTarget | null {
+  const sel = state.selection;
+  if (sel instanceof NodeSelection) {
+    const $pos = sel.$from;
+    return {
+      node: sel.node,
+      pos: sel.from,
+      end: sel.to,
+      depth: $pos.depth + 1,
+      parent: $pos.parent,
+      index: $pos.index(),
+    };
+  }
+  const $from = sel.$from;
+  if ($from.depth === 0) {
+    // 间隙光标 / 全选：落在文档层，取后面那个节点
+    const node = state.doc.nodeAt($from.pos);
+    if (!node) return null;
+    return {
+      node,
+      pos: $from.pos,
+      end: $from.pos + node.nodeSize,
+      depth: 1,
+      parent: state.doc,
+      index: $from.index(0),
+    };
+  }
+  let depth = 1;
+  for (let d = 1; d <= $from.depth; d++) if (isFreeContainer($from.node(d - 1).type)) depth = d;
+  return {
+    node: $from.node(depth),
+    pos: $from.before(depth),
+    end: $from.after(depth),
+    depth,
+    parent: $from.node(depth - 1),
+    index: $from.index(depth - 1),
+  };
+}
+
+function atBlockStart(pos: number, $p: { depth: number; start(d: number): number }): boolean {
+  for (let d = $p.depth; d >= 1; d--) {
+    if ($p.start(d) !== pos) return false;
+    pos--;
+  }
+  return true;
+}
+
+function atBlockEnd(pos: number, $p: { depth: number; end(d: number): number }): boolean {
+  for (let d = $p.depth; d >= 1; d--) {
+    if ($p.end(d) !== pos) return false;
+    pos++;
+  }
+  return true;
+}
+
+function childPos(parent: Node, index: number): number {
+  let pos = 0;
+  for (let i = 0; i < index; i++) pos += parent.child(i).nodeSize;
+  return pos;
+}
+
+/** 顶层多选范围：文字选区跨过两个以上顶层区块、或全选。只在一个区块里的选区给 null。 */
+export function blockRange(state: DocState): BlockRange | null {
+  const sel = state.selection;
+  const doc = state.doc;
+  if (sel instanceof AllSelection)
+    return doc.childCount > 1
+      ? { from: 0, to: doc.content.size, count: doc.childCount, index: 0 }
+      : null;
+  if (sel.empty || sel instanceof NodeSelection) return null;
+  const $from = sel.$from;
+  const $to = sel.$to;
+  if ($from.depth === 0 || $to.depth === 0) return null;
+  let first = $from.index(0);
+  let last = $to.index(0);
+  // 选区尾巴刚好落在下一块开头、或起点在上一块末尾：那一块没真被选中
+  if (last > first && atBlockStart($to.pos, $to)) last--;
+  if (last > first && atBlockEnd($from.pos, $from)) first++;
+  if (last <= first) return null;
+  const from = childPos(doc, first);
+  const to = childPos(doc, last) + doc.child(last).nodeSize;
+  return { from, to, count: last - first + 1, index: first };
+}
+
+/** 命令作用的那一段：多选范围，或当前区块。 */
+export interface BlockSpan {
+  readonly from: number;
+  readonly to: number;
+  readonly parent: Node;
+  readonly index: number;
+  readonly count: number;
+}
+
+/** 多选优先，其次当前区块。 */
+export function blockSpan(state: DocState): BlockSpan | null {
+  const range = blockRange(state);
+  if (range) return { ...range, parent: state.doc };
+  const target = blockTarget(state);
+  return target
+    ? { from: target.pos, to: target.end, parent: target.parent, index: target.index, count: 1 }
+    : null;
+}
+
+function shiftSelection(sel: Selection, doc: Node, delta: number): Selection {
+  if (sel instanceof NodeSelection) return NodeSelection.create(doc, sel.from + delta);
+  if (sel instanceof AllSelection) return new AllSelection(doc);
+  return TextSelection.create(doc, sel.anchor + delta, sel.head + delta);
+}
+
+/** 上移 / 下移：与相邻的兄弟换位置，选区跟着走。 */
+export function moveBlocks(dir: -1 | 1): Command {
+  return (state, dispatch) => {
+    const span = blockSpan(state);
+    if (!span) return false;
+    const lastIndex = span.index + span.count - 1;
+    if (dir < 0 ? span.index === 0 : lastIndex >= span.parent.childCount - 1) return false;
+    if (dispatch) {
+      const sibling = span.parent.child(dir < 0 ? span.index - 1 : lastIndex + 1);
+      const content = state.doc.slice(span.from, span.to).content;
+      const insertAt = dir < 0 ? span.from - sibling.nodeSize : span.from + sibling.nodeSize;
+      const tr = state.tr.delete(span.from, span.to).insert(insertAt, content);
+      tr.setSelection(shiftSelection(state.selection, tr.doc, insertAt - span.from));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
+
+/** 重复一份：副本紧跟在后面，id 由补 id 插件重发，选区移到副本上。 */
+export const duplicateBlocks: Command = (state, dispatch) => {
+  const span = blockSpan(state);
+  if (!span) return false;
+  if (dispatch) {
+    const content = state.doc.slice(span.from, span.to).content;
+    const tr = state.tr.insert(span.to, content);
+    tr.setSelection(shiftSelection(state.selection, tr.doc, span.to - span.from));
+    dispatch(tr.scrollIntoView());
+  }
+  return true;
+};
+
+/** 删除选中的区块；删光了容器会补一个空段落（schema 要求至少一个区块），光标落在前一块末尾。 */
+export const removeBlocks: Command = (state, dispatch) => {
+  const span = blockSpan(state);
+  if (!span) return false;
+  if (dispatch) {
+    const tr = state.tr.delete(span.from, span.to);
+    const pos = Math.min(span.from, tr.doc.content.size);
+    tr.setSelection(Selection.near(tr.doc.resolve(pos), -1));
+    dispatch(tr.scrollIntoView());
+  }
+  return true;
+};
+
+/** 在前面 / 后面插一个空段落并把光标放进去；父级放不下段落（多列里）就不做。 */
+export function insertParagraph(where: "before" | "after"): Command {
+  return (state, dispatch) => {
+    const span = blockSpan(state);
+    const paragraph = state.schema.nodes[nodeName("core/paragraph")];
+    if (!span || !paragraph) return false;
+    const index = where === "before" ? span.index : span.index + span.count;
+    if (!span.parent.canReplaceWith(index, index, paragraph)) return false;
+    if (dispatch) {
+      const pos = where === "before" ? span.from : span.to;
+      const tr = state.tr.insert(pos, paragraph.create());
+      tr.setSelection(TextSelection.create(tr.doc, pos + 1));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
+
+/** 把选中的区块包进分组或多列（多列：第一栏放选中的，再给一个空栏）。 */
+export function wrapBlocks(codec: Codec, name: "core/group" | "core/columns"): Command {
+  return (state, dispatch) => {
+    const span = blockSpan(state);
+    const type = codec.schema.nodes[nodeName(name)];
+    if (!span || !type) return false;
+    const content = state.doc.slice(span.from, span.to).content;
+    let wrapper: Node | null | undefined;
+    try {
+      if (name === "core/columns") {
+        const column = codec.schema.nodes[nodeName("core/column")];
+        const second = column?.createAndFill();
+        if (!column || !second) return false;
+        wrapper = type.createChecked(null, [column.createChecked(null, content), second]);
+      } else {
+        wrapper = type.createChecked(null, content);
+      }
+    } catch {
+      return false;
+    }
+    if (!span.parent.canReplaceWith(span.index, span.index + span.count, type)) return false;
+    if (dispatch) {
+      const tr = state.tr.replaceWith(span.from, span.to, wrapper);
+      tr.setSelection(Selection.near(tr.doc.resolve(span.from + 1), 1));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
+
+const definitionCache = new WeakMap<Codec, Map<string, BlockDefinition>>();
+
+/** 节点类型对应的区块定义（未知节点与 text 给 undefined）。 */
+export function definitionOf(codec: Codec, type: NodeType): BlockDefinition | undefined {
+  let map = definitionCache.get(codec);
+  if (!map) {
+    map = new Map();
+    for (const definition of codec.definitions.values())
+      map.set(nodeName(definition.name), definition);
+    definitionCache.set(codec, map);
+  }
+  return map.get(type.name);
+}
+
+/** 区块里的文字段：文本区块是它自己的行内内容；引用 / 列表是每一段；原子没有。 */
+export function inlineContents(codec: Codec, node: Node): Fragment[] {
+  if (node.type.name === UNKNOWN) return [];
+  const definition = definitionOf(codec, node.type);
+  if (!definition) return [];
+  switch (definition.content.kind) {
+    case "inline":
+      return [node.content];
+    case "none":
+      return [];
+    default: {
+      const out: Fragment[] = [];
+      node.forEach((child) => out.push(...inlineContents(codec, child)));
+      return out;
+    }
+  }
+}
+
+function stripMarks(fragment: Fragment): Fragment {
+  const nodes: Node[] = [];
+  fragment.forEach((node) => nodes.push(node.mark([])));
+  return Fragment.from(nodes);
+}
+
+/** 能互相变换的文本区块（定义里有的才列）。 */
+export const TRANSFORM_TARGETS: readonly string[] = [
+  "core/paragraph",
+  "core/heading",
+  "core/list",
+  "core/quote",
+  "core/code",
+];
+
+/** 当前区块能变成哪些类型；原子（图片、分隔线、插件区块）不能变。 */
+export function transformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
+  const from = definitionOf(codec, target.node.type);
+  if (!from || from.content.kind === "none") return [];
+  if (inlineContents(codec, target.node).length === 0 && from.content.kind !== "inline") return [];
+  return TRANSFORM_TARGETS.map((name) => codec.definitions.get(name)).filter(
+    (d): d is BlockDefinition =>
+      d !== undefined && codec.schema.nodes[nodeName(d.name)] !== undefined,
+  );
+}
+
+/**
+ * 变换当前区块：段落 / 标题 / 代码之间换类型保留文字；变成列表时每段一项；变成引用时每段一段；
+ * 列表 / 引用变回文本区块时每段一个。同类型只改属性（有序 ↔ 无序、标题级别）。第一个产出的区块沿用原 id。
+ */
+export function transformBlock(
+  codec: Codec,
+  toName: string,
+  attrs: Readonly<Record<string, unknown>> = {},
+): Command {
+  return (state, dispatch) => {
+    const target = blockTarget(state);
+    const toType = codec.schema.nodes[nodeName(toName)];
+    const toDefinition = codec.definitions.get(toName);
+    if (!target || !toType || !toDefinition) return false;
+    const fromDefinition = definitionOf(codec, target.node.type);
+    if (!fromDefinition || fromDefinition.content.kind === "none") return false;
+    if (toDefinition.content.kind === "none") return false;
+
+    if (fromDefinition.name === toDefinition.name) {
+      if (dispatch)
+        dispatch(state.tr.setNodeMarkup(target.pos, undefined, { ...target.node.attrs, ...attrs }));
+      return true;
+    }
+
+    const contents = inlineContents(codec, target.node);
+    if (contents.length === 0) return false;
+    const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
+    if (!paragraph) return false;
+    const prepare = (fragment: Fragment) =>
+      toType.spec.marks === "" ? stripMarks(fragment) : fragment;
+    const id = target.node.attrs.id as string | null;
+    let replacement: Node[];
+    try {
+      switch (toDefinition.content.kind) {
+        case "inline":
+          replacement = contents.map((content, i) =>
+            toType.createChecked({ ...attrs, id: i === 0 ? id : null }, prepare(content)),
+          );
+          break;
+        case "textblocks":
+          replacement = [
+            toType.createChecked(
+              { ...attrs, id },
+              contents.map((content) => paragraph.create(null, content)),
+            ),
+          ];
+          break;
+        case "blocks": {
+          const itemName = toDefinition.content.allowed?.[0];
+          const itemType = itemName ? codec.schema.nodes[nodeName(itemName)] : undefined;
+          if (!itemType) return false;
+          replacement = [
+            toType.createChecked(
+              { ...attrs, id },
+              contents.map((content) =>
+                itemType.createChecked(null, [paragraph.create(null, content)]),
+              ),
+            ),
+          ];
+          break;
+        }
+        default:
+          return false;
+      }
+    } catch {
+      return false;
+    }
+    if (!target.parent.canReplace(target.index, target.index + 1, Fragment.from(replacement)))
+      return false;
+    if (dispatch) {
+      const tr = state.tr.replaceWith(target.pos, target.end, replacement);
+      tr.setSelection(Selection.near(tr.doc.resolve(target.pos + 1), 1));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
+
+/** 改当前区块的一个属性（对齐、宽度、标题级别）。 */
+export function setBlockAttr(name: string, value: unknown): Command {
+  return (state, dispatch) => {
+    const target = blockTarget(state);
+    if (!target || !(name in target.node.attrs)) return false;
+    if (dispatch)
+      dispatch(
+        state.tr.setNodeMarkup(target.pos, undefined, { ...target.node.attrs, [name]: value }),
+      );
+    return true;
+  };
+}
+
+/** 空段落（插入新区块时直接替换它）。 */
+export function isEmptyParagraph(node: Node): boolean {
+  return node.type.name === nodeName("core/paragraph") && node.content.size === 0;
+}
+
+/** 按定义造一个新区块：容器填满必需的子节点；多列给两栏。 */
+export function createBlockNode(codec: Codec, definition: BlockDefinition): Node | null {
+  const type = codec.schema.nodes[nodeName(definition.name)];
+  if (!type) return null;
+  if (definition.name === "core/columns") {
+    const column = codec.schema.nodes[nodeName("core/column")];
+    const first = column?.createAndFill();
+    const second = column?.createAndFill();
+    if (first && second) return type.createAndFill(null, [first, second]);
+  }
+  return type.createAndFill();
+}
+
+/** 某个位置能不能放这种节点（位置在父节点的两个孩子之间）。 */
+export function canInsertAt(doc: Node, pos: number, type: NodeType): boolean {
+  const $pos = doc.resolve(pos);
+  const index = $pos.index();
+  return $pos.parent.canReplaceWith(index, index, type);
+}
+
+/** 新区块进文档后把选区放进去：原子选中整块，别的把光标放在第一个文字位置。 */
+function selectInserted(tr: Transaction, node: Node, pos: number): void {
+  if (node.isAtom || (!node.isTextblock && node.type.spec.content === undefined))
+    tr.setSelection(NodeSelection.create(tr.doc, pos));
+  else tr.setSelection(Selection.near(tr.doc.resolve(pos + 1), 1));
+}
+
+/** 新区块放哪：位置、要不要替换掉那里的空段落、所在的父节点。 */
+export interface InsertionPoint {
+  readonly from: number;
+  readonly to: number;
+  readonly parent: Node;
+  readonly index: number;
+}
+
+/**
+ * 插入点：给了 `at` 就是那个位置（区块之间的「+」）；否则是当前区块后面，
+ * 当前区块是空段落时替换它（斜杠菜单与插入器都是这个行为）。
+ */
+export function insertionPoint(state: DocState, at?: number): InsertionPoint {
+  const target = at === undefined ? blockTarget(state) : null;
+  let from: number;
+  let to: number;
+  if (at !== undefined) {
+    from = to = at;
+  } else if (!target) {
+    from = to = state.doc.content.size;
+  } else if (isEmptyParagraph(target.node)) {
+    from = target.pos;
+    to = target.end;
+  } else {
+    from = to = target.end;
+  }
+  const $from = state.doc.resolve(from);
+  return { from, to, parent: $from.parent, index: $from.index() };
+}
+
+/** 这个插入点能不能放这种节点。 */
+export function canInsert(point: InsertionPoint, type: NodeType): boolean {
+  const end = point.from === point.to ? point.index : point.index + 1;
+  return point.parent.canReplaceWith(point.index, end, type);
+}
+
+/** 在事务上插入新区块（见 insertionPoint）。返回 false 表示那里放不下。 */
+export function insertBlockIn(
+  tr: Transaction,
+  codec: Codec,
+  definition: BlockDefinition,
+  at?: number,
+): boolean {
+  const node = createBlockNode(codec, definition);
+  if (!node) return false;
+  const point = insertionPoint(tr, at);
+  if (!canInsert(point, node.type)) return false;
+  tr.replaceWith(point.from, point.to, node);
+  selectInserted(tr, node, point.from);
+  tr.scrollIntoView();
+  return true;
+}
+
+/** 插入新区块的命令（见 insertBlockIn）。 */
+export function insertBlock(codec: Codec, definition: BlockDefinition, at?: number): Command {
+  return (state, dispatch) => {
+    const tr = state.tr;
+    if (!insertBlockIn(tr, codec, definition, at)) return false;
+    dispatch?.(tr);
+    return true;
+  };
+}
+
+/** 选中某个位置上的节点（列表视图点一行）；不能整块选中的（文本区块）把光标放到开头。 */
+export function selectBlockAt(pos: number): Command {
+  return (state, dispatch) => {
+    const node = state.doc.nodeAt(pos);
+    if (!node) return false;
+    if (dispatch) {
+      const tr = state.tr;
+      if (NodeSelection.isSelectable(node)) tr.setSelection(NodeSelection.create(state.doc, pos));
+      else tr.setSelection(Selection.near(state.doc.resolve(pos + 1), 1));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
+
+/** 把多选向上 / 向下再扩一个顶层区块（Shift ↑ / ↓ 在整块选中时）。 */
+export function extendBlockSelection(dir: -1 | 1): Command {
+  return (state, dispatch) => {
+    const sel = state.selection;
+    const doc = state.doc;
+    let first: number;
+    let last: number;
+    if (sel instanceof NodeSelection && sel.$from.depth === 0) {
+      first = last = sel.$from.index(0);
+    } else {
+      const range = blockRange(state);
+      if (!range) return false;
+      first = range.index;
+      last = range.index + range.count - 1;
+    }
+    if (dir < 0 ? first === 0 : last >= doc.childCount - 1) return false;
+    if (dispatch) {
+      if (dir < 0) first--;
+      else last++;
+      const from = childPos(doc, first);
+      const to = childPos(doc, last) + doc.child(last).nodeSize;
+      dispatch(
+        state.tr
+          .setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to)))
+          .scrollIntoView(),
+      );
+    }
+    return true;
+  };
+}

@@ -23,20 +23,31 @@
   margin-bottom: 0;
 }
 
+/* 把手（E1 的 np-grip）：悬停 / 选中时出现在区块左侧 */
 .npe-handle {
   position: absolute;
-  top: 0.35em;
-  left: calc(-1 * var(--npa-sp-6));
-  width: var(--npa-sp-4);
-  height: var(--npa-sp-4);
-  border-radius: var(--npa-r-sm);
-  background: var(--npa-border-strong);
+  top: 2px;
+  left: calc(-1 * var(--npa-sp-8) + 2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  border-radius: var(--npa-r-xs);
+  color: var(--npa-text-subtle);
   opacity: 0;
   cursor: grab;
   user-select: none;
 }
 
+.npe-handle:hover {
+  background: var(--npa-surface-muted);
+  color: var(--npa-text-2);
+}
+
 .npe-doc > *:hover > .npe-handle,
+.npe-doc > .npe-selected > .npe-handle,
+.npe-doc > .npe-multi > .npe-handle,
 .npe-doc > .ProseMirror-selectednode > .npe-handle {
   opacity: 1;
 }
@@ -124,16 +135,22 @@
   border-radius: 0 0 var(--npa-r-md) var(--npa-r-md);
 }
 
-.npe-doc > .npe-empty::before {
+.npe-doc .npe-empty::before {
   content: attr(data-placeholder);
   position: absolute;
   color: var(--npa-text-3);
   pointer-events: none;
 }
 
-.npe-doc > .npe-selected {
+.npe-doc .npe-selected {
   border-color: var(--npa-border-strong);
   box-shadow: var(--npa-shadow-2);
+}
+
+/* 第 5 周：顶层多选 */
+.npe-doc > .npe-multi {
+  border-color: var(--npa-focus);
+  background: var(--npa-accent-soft);
 }
 
 .npe-doc > * {

@@ -1,0 +1,55 @@
+/* 行内格式工具栏与链接浮层（E3）：都绝对定位在画布容器里，容器 position: relative */
+
+.npe-it {
+  position: absolute;
+  z-index: var(--npa-z-popover);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface);
+  box-shadow: var(--npa-shadow-2);
+  white-space: nowrap;
+}
+
+.npe-it__sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--npa-border);
+}
+
+/* 下划线与删除线没有图标，用字母 U / S 带上各自的线 */
+.npe-it__glyph {
+  font-size: var(--npa-fs-sm);
+  font-weight: var(--npa-fw-semibold);
+  line-height: 1;
+}
+
+.npe-it__glyph--u {
+  text-decoration: underline;
+}
+
+.npe-it__glyph--s {
+  text-decoration: line-through;
+}
+
+.npe-link {
+  position: absolute;
+  z-index: var(--npa-z-popover);
+  width: 340px;
+  max-width: 100%;
+}
+
+.npe-link .np-popover__body {
+  gap: var(--npa-sp-3);
+  padding: var(--npa-sp-3);
+}
+
+.npe-link__actions {
+  justify-content: flex-end;
+  gap: var(--npa-sp-2);
+}

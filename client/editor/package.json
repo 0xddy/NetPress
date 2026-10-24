@@ -10,7 +10,8 @@
     "build:spike": "vite build --config vite.spike.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "stylelint \"src/**/*.css\"",
-    "test": "vitest run"
+    "test": "vitest run",
+    "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
     "@netpress/editor-sdk": "workspace:*",

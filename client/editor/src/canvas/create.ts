@@ -30,9 +30,14 @@ import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { newId } from "../serialize/ids";
 import { createCodec, docToTree, treeToDoc, type Codec } from "../serialize/json";
+import { duplicateBlocks, extendBlockSelection, insertParagraph, moveBlocks } from "./blocks";
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
+import { clearFormats } from "./marks";
 import { decorationsPlugin } from "./decorations";
 import { createPastePlugin } from "../paste";
+import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
+import { slashPlugin, type SlashOptions } from "../inserter/slash";
+import { iconSvg } from "../ui/icon";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
@@ -51,6 +56,8 @@ export interface Canvas {
   readonly view: EditorView;
   readonly schema: Schema;
   readonly codec: Codec;
+  /** 斜杠菜单的参数（菜单组件按它取候选与插入）。 */
+  readonly slash: SlashOptions;
   /** 当前文档的区块树。 */
   getTree(): BlockTree;
   /** 换一棵树（撤销历史清空）。 */
@@ -65,6 +72,8 @@ function handlesPlugin(): Plugin {
       decorations(state) {
         const decorations: Decoration[] = [];
         state.doc.forEach((node, offset) => {
+          // 原子（分隔线、图片、插件区块）没有内容位置可放把手，它们本身就是 draggable，直接拖
+          if (node.isLeaf) return;
           decorations.push(
             Decoration.widget(
               offset + 1,
@@ -75,6 +84,7 @@ function handlesPlugin(): Plugin {
                 handle.setAttribute("draggable", "true");
                 handle.setAttribute("aria-hidden", "true");
                 handle.title = "拖动";
+                handle.appendChild(iconSvg("grip"));
                 // 按下把手：把区块选成节点选区；不 preventDefault，否则浏览器不会从把手开始原生拖拽；
                 // dragstart 时 ProseMirror 用当前的节点选区作为被拖的内容
                 handle.addEventListener("mousedown", () => {
@@ -95,7 +105,7 @@ function handlesPlugin(): Plugin {
 }
 
 /** 新插入的区块没有 id：每个事务后给缺 id 的节点补上（复制粘贴出来的重复 id 也换掉）。 */
-function idsPlugin(): Plugin {
+export function idsPlugin(): Plugin {
   return new Plugin({
     appendTransaction(transactions, _old, state) {
       if (!transactions.some((tr) => tr.docChanged)) return null;
@@ -134,11 +144,20 @@ function buildKeymap(schema: Schema) {
     "Mod-i": toggleMark(schema.marks.em!),
     "Mod-u": toggleMark(schema.marks.underline!),
     "Mod-e": toggleMark(schema.marks.code!),
+    "Mod-\\": clearFormats,
     "Shift-Mod-0": setBlockType(paragraph),
     Backspace: chainCommands(joinBackward, selectNodeBackward),
   };
   bindings.Escape = toggleTopLevelBlockSelection();
   bindings.Enter = splitHeadingToParagraph(schema);
+  // 区块级（E7）：移动、重复、前后插入、整块多选
+  bindings["Ctrl-Alt-ArrowUp"] = moveBlocks(-1);
+  bindings["Ctrl-Alt-ArrowDown"] = moveBlocks(1);
+  bindings["Shift-Mod-d"] = duplicateBlocks;
+  bindings["Ctrl-Alt-t"] = insertParagraph("before");
+  bindings["Ctrl-Alt-y"] = insertParagraph("after");
+  bindings["Shift-ArrowUp"] = extendBlockSelection(-1);
+  bindings["Shift-ArrowDown"] = extendBlockSelection(1);
   if (listItem) {
     bindings.Enter = chainCommands(splitListItem(listItem), splitHeadingToParagraph(schema));
     bindings.Tab = sinkListItem(listItem);
@@ -188,7 +207,15 @@ function buildInputRules(schema: Schema): Plugin {
 export function createCanvas(element: HTMLElement, options: CanvasOptions): Canvas {
   const schema = buildSchema(options.definitions);
   const codec = createCodec(schema, indexDefinitions(options.definitions));
+  const catalog = buildCatalog(options.definitions);
+  const slash: SlashOptions = {
+    codec,
+    search: (query) => searchCatalog(catalog, query).map((item) => item.definition),
+    onInsert: (definition) => pushRecent(definition.name),
+  };
   const plugins = () => [
+    // 斜杠菜单先于键位：开着菜单时回车 / 方向键归它
+    slashPlugin(slash),
     buildInputRules(schema),
     buildKeymap(schema),
     keymap(baseKeymap),
@@ -235,6 +262,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     view,
     schema,
     codec,
+    slash,
     getTree: () => docToTree(codec, view.state.doc),
     setTree(tree) {
       view.updateState(EditorState.create({ doc: treeToDoc(codec, tree), plugins: plugins() }));

@@ -272,13 +272,15 @@ public static class ServiceCollectionExtensions
 
         public void Configure(IApplicationBuilder app, ShellBuildContext context)
         {
-            if (app.ApplicationServices.GetService<IWebHostEnvironment>() is not { WebRootFileProvider: { } provider })
+            if (app.ApplicationServices.GetService<IWebHostEnvironment>() is not { WebRootFileProvider: { } provider } environment)
             {
                 return;
             }
 
             // 静态 Web 资源的组合文件提供者已把引用项目的 wwwroot 挂在 /_content/{包}/ 下，所以不设 RequestPath
-            app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, ServeUnknownFileTypes = false, OnPrepareResponse = static ctx => ctx.Context.Response.Headers.CacheControl = "public, max-age=604800" });
+            // 开发时每次都回源校验（ETag 304），否则改了 editor.js 浏览器还拿旧的；发布时版本串变了才换
+            var cacheControl = environment.IsDevelopment() ? "no-cache" : "public, max-age=604800";
+            app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, ServeUnknownFileTypes = false, OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = cacheControl });
         }
     }
 }
