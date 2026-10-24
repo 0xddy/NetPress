@@ -1,0 +1,126 @@
+/* 检查器（E5）：右栏一张卡 */
+.npe-insp__tabs {
+  padding: 0 var(--npa-sp-4);
+}
+
+.npe-insp__body {
+  display: flex;
+  flex-direction: column;
+}
+
+.npe-insp__head {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-3);
+  padding: var(--npa-sp-3) var(--npa-sp-4);
+  border-bottom: 1px solid var(--npa-border);
+}
+
+.npe-insp__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface-subtle);
+  color: var(--npa-text-2);
+}
+
+.npe-insp__title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.npe-insp__title strong {
+  font-weight: var(--npa-fw-semibold);
+}
+
+.npe-insp__title span {
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-xs);
+}
+
+.npe-insp__note {
+  padding: var(--npa-sp-3) var(--npa-sp-4);
+}
+
+/* 卡里的折叠组：平的（np-box 本身带边框与阴影） */
+.npe-insp__box {
+  border: 0;
+  border-bottom: 1px solid var(--npa-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.npe-insp__box:last-child {
+  border-bottom: 0;
+}
+
+.npe-insp__box > summary {
+  padding: var(--npa-sp-3) var(--npa-sp-4);
+  border-radius: 0;
+}
+
+.npe-insp__box > .np-box__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-3);
+  padding: 0 var(--npa-sp-4) var(--npa-sp-4);
+}
+
+.npe-insp__empty {
+  padding: var(--npa-sp-6) var(--npa-sp-4);
+}
+
+/* 样式变体：卡片单选 */
+.npe-styles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--npa-sp-2);
+}
+
+.npe-style {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-2);
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-md);
+  font-size: var(--npa-fs-sm);
+  cursor: pointer;
+}
+
+.npe-style input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.npe-style.is-current {
+  border-color: var(--npa-focus);
+  box-shadow: var(--npa-focus-shadow);
+}
+
+.npe-style:focus-within {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 2px;
+}
+
+.npe-style__demo {
+  height: 34px;
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface-subtle);
+}
+
+.npe-style__demo--rounded {
+  border-radius: var(--npa-r-full);
+}
+
+.npe-style__demo--outline {
+  background: transparent;
+  border: 2px solid var(--npa-border-strong);
+}

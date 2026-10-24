@@ -1,0 +1,165 @@
+import type { BlockTree } from "@netpress/editor-sdk";
+import { render } from "preact";
+import { NodeSelection, TextSelection } from "prosemirror-state";
+import { afterEach, describe, expect, it } from "vitest";
+import { createCanvas, type Canvas } from "../canvas/create";
+import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
+import { docToTree } from "../serialize/json";
+import { createStore } from "../ui/store";
+import { Inspector } from "./Inspector";
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+let mounts: HTMLElement[] = [];
+
+/** 分组带上 supports 与样式变体（本地镜像没有，服务端定义有）。 */
+const definitions: BlockDefinition[] = CORE_BLOCKS.map((d) =>
+  d.name === "core/group"
+    ? {
+        ...d,
+        supports: {
+          align: ["wide", "full"],
+          backgroundColor: true,
+          textColor: true,
+          padding: true,
+          margin: ["top"],
+          anchor: true,
+          className: true,
+        },
+        styles: [{ name: "boxed", label: "带框" }],
+      }
+    : d,
+);
+
+function setup(tree: BlockTree, select?: (canvas: Canvas) => void) {
+  const host = document.createElement("div");
+  const ui = document.createElement("div");
+  document.body.append(host, ui);
+  mounts.push(host, ui);
+  const canvas = createCanvas(host, { definitions, tree });
+  const store = createStore(canvas, null);
+  canvas.view.setProps({
+    dispatchTransaction(tr) {
+      canvas.view.updateState(canvas.view.state.apply(tr));
+      store.notify(tr);
+    },
+  });
+  store.setPalette({
+    colors: [
+      { slug: "primary", name: "主色", value: "#2f5fd0" },
+      { slug: "surface", name: "底色", value: "#fff" },
+    ],
+    fontSizes: [],
+    spacing: [{ slug: "20", name: "小", value: "0.5rem" }],
+  });
+  select?.(canvas);
+  store.notify();
+  const said: string[] = [];
+  render(<Inspector store={store} announce={(t) => said.push(t)} />, ui);
+  return { canvas, store, ui, said };
+}
+
+afterEach(() => {
+  for (const el of mounts) el.remove();
+  mounts = [];
+});
+
+const THREE: BlockTree = {
+  v: 1,
+  blocks: [
+    { id: "a", type: "core/paragraph", attrs: { text: "一" } },
+    { id: "b", type: "core/heading", attrs: { text: "二", level: 2 } },
+    {
+      id: "g",
+      type: "core/group",
+      children: [{ id: "p", type: "core/paragraph", attrs: { text: "里面" } }],
+    },
+  ],
+};
+
+describe("检查器 · 区块标签", () => {
+  it("头部跟着当前区块，属性一组按 schema 出控件，改了就进文档", async () => {
+    const { ui, canvas } = setup(THREE, (c) =>
+      c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4))),
+    );
+    expect(ui.querySelector(".npe-insp__title strong")!.textContent).toBe("标题");
+    expect(ui.querySelector(".npe-insp__title span")!.textContent).toBe("第 2 个区块");
+    const level = ui.querySelector<HTMLInputElement>("input[type=number]")!;
+    expect(level.value).toBe("2");
+    level.value = "3";
+    level.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[1]!.attrs!.level).toBe(3);
+    // 内容属性（text）不出控件；align 在样式一组（标题没有 supports.align，自己也没有 align 以外的）
+    expect(ui.querySelector("textarea")).toBeNull();
+  });
+
+  it("supports：样式变体、对齐、颜色、间距、锚点都落到属性上，画布带同样的类", async () => {
+    const { ui, canvas } = setup(THREE, (c) =>
+      c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 6))),
+    );
+    expect(ui.querySelector(".npe-insp__title strong")!.textContent).toBe("分组");
+    // 样式变体
+    const boxed = ui.querySelector<HTMLInputElement>('.npe-style input[value="boxed"]')!;
+    boxed.click();
+    await flush();
+    // 对齐：分段里的「宽」
+    const wide = [...ui.querySelectorAll<HTMLInputElement>("input[type=radio]")].find(
+      (i) => i.value === "wide",
+    )!;
+    wide.click();
+    await flush();
+    // 背景色：第二个圆点（第一个是无）
+    const swatches = ui.querySelectorAll<HTMLElement>('[aria-label="背景"] [role=radio]');
+    expect(swatches[0]!.getAttribute("aria-label")).toBe("无");
+    swatches[1]!.click();
+    await flush();
+    // 内边距
+    const padding = ui.querySelector<HTMLSelectElement>("select[id$='-padding']")!;
+    padding.value = "20";
+    padding.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    // 锚点
+    const anchor = ui.querySelector<HTMLInputElement>("input[id$='-anchor']")!;
+    anchor.value = "intro";
+    anchor.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+
+    const group = docToTree(canvas.codec, canvas.view.state.doc).blocks[2]!;
+    expect(group.attrs).toMatchObject({
+      style: "boxed",
+      align: "wide",
+      backgroundColor: "primary",
+      padding: "20",
+      anchor: "intro",
+    });
+    const dom = canvas.view.nodeDOM(6) as HTMLElement;
+    expect(dom.className).toContain("alignwide");
+    expect(dom.className).toContain("has-primary-background-color");
+    expect(dom.className).toContain("has-padding-20");
+    expect(dom.className).toContain("is-style-boxed");
+    expect(dom.id).toBe("intro");
+  });
+
+  it("没选中、多选、未知区块各有说法", async () => {
+    const unknown = setup({
+      v: 1,
+      blocks: [{ id: "x", type: "acme/gone", attrs: { a: 1 } }],
+    });
+    expect(unknown.ui.textContent).toContain("该插件没有启用");
+    const multi = setup(THREE, (c) =>
+      c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1, 5))),
+    );
+    expect(multi.ui.textContent).toContain("已选 2 个区块");
+  });
+
+  it("文档标签", async () => {
+    const { ui } = setup(THREE);
+    const tab = [...ui.querySelectorAll<HTMLElement>("[role=tab]")].find(
+      (t) => t.textContent === "文档",
+    )!;
+    tab.click();
+    await flush();
+    expect(ui.textContent).toContain("区块数");
+    expect(ui.querySelectorAll("[aria-level]").length).toBe(1);
+  });
+});

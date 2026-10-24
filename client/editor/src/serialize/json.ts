@@ -8,6 +8,7 @@ import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { Fragment, type Node, type NodeType, type Schema } from "prosemirror-model";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "../schema/definitions";
 import { UNKNOWN, nodeName } from "../schema/schema";
+import { supportAttributes } from "../schema/supports";
 import { isId, newId } from "./ids";
 import { parseInline, serializeInline } from "./inline";
 
@@ -67,6 +68,10 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     if (name === textAttribute) continue;
     const value = block.attrs?.[name];
     attrs[name] = value === undefined ? (definition.attributes[name]?.default ?? null) : value;
+  }
+  for (const name of supportAttributes(definition)) {
+    const value = block.attrs?.[name];
+    attrs[name] = value === undefined ? null : value;
   }
 
   switch (content.kind) {
@@ -154,6 +159,12 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     if (value === undefined || value === null) continue;
     if (schema.default !== undefined && JSON.stringify(value) === JSON.stringify(schema.default))
       continue;
+    attrs[name] = value;
+  }
+  // 隐含属性：有值才存（空串也算没有）
+  for (const name of supportAttributes(definition)) {
+    const value = node.attrs[name];
+    if (value === undefined || value === null || value === "") continue;
     attrs[name] = value;
   }
 

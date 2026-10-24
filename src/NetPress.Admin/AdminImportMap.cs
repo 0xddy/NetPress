@@ -24,6 +24,9 @@ public static class AdminImportMap
     /// <summary>编辑器模块的说明符：内容编辑页的挂载点用它做 <c>data-np-module</c>，经 import map 解析。</summary>
     public const string EditorSpecifier = "@netpress/editor";
 
+    /// <summary>画布样式表（当前主题的令牌与全局样式，改写到 .npe-canvas 之下）；与 NetPress.Theming 的 EditorStylesPipeline.RoutePath 一致。</summary>
+    public const string CanvasStyle = "/_np/editor/styles.css";
+
     /// <summary>编辑器样式表（内容编辑页的挂载点用它做 <c>data-np-style</c>）。</summary>
     public static string EditorStyle { get; } = EditorBase + "editor.css?v=" + Version;
 

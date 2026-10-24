@@ -1,0 +1,210 @@
+/**
+ * 属性 schema → 控件（E5「图片」那一组）：按类型选控件，内容属性（画布里编辑的那个）与 align（样式一组里）不在这里。
+ * 控件只管值，改了就 onChange(name, value)；媒体选完顺手把 src / width / height 填上。
+ */
+import type { Node } from "prosemirror-model";
+import type { AttributeSchema, BlockDefinition } from "../schema/definitions";
+import { contentAttribute } from "../schema/definitions";
+import {
+  ColorControl,
+  JsonControl,
+  MediaControl,
+  NumberControl,
+  RefControl,
+  RichTextControl,
+  SelectControl,
+  TextControl,
+  ToggleControl,
+} from "./controls";
+import type { MediaValue, ThemePalette } from "./controls/types";
+import { enumOptions } from "./labels";
+
+export interface AttributeControlsProps {
+  readonly definition: BlockDefinition;
+  readonly node: Node;
+  readonly palette: ThemePalette;
+  readonly apiBase?: string | undefined;
+  /** 表单 id 前缀（区块 id）。 */
+  readonly prefix: string;
+  readonly onChange: (name: string, value: unknown) => void;
+  /** 一次改多个属性（媒体选完填 src / width / height）。 */
+  readonly onChangeMany: (patch: Readonly<Record<string, unknown>>) => void;
+}
+
+/** 这个属性要不要在「区块」一组里出控件。 */
+export function isEditableAttribute(definition: BlockDefinition, name: string): boolean {
+  if (name === contentAttribute(definition.content)) return false;
+  if (name === "align") return false;
+  return true;
+}
+
+/** 可编辑的属性（按定义顺序）。 */
+export function editableAttributes(definition: BlockDefinition): [string, AttributeSchema][] {
+  return Object.entries(definition.attributes).filter(([name]) =>
+    isEditableAttribute(definition, name),
+  );
+}
+
+function stringOf(value: unknown): string {
+  return typeof value === "string" ? value : value == null ? "" : String(value);
+}
+
+function numberOf(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** 一个属性的控件。 */
+export function AttributeControl(props: {
+  readonly name: string;
+  readonly schema: AttributeSchema;
+  readonly definition: BlockDefinition;
+  readonly node: Node;
+  readonly palette: ThemePalette;
+  readonly apiBase?: string | undefined;
+  readonly id: string;
+  readonly onChange: (value: unknown) => void;
+  readonly onChangeMany: (patch: Readonly<Record<string, unknown>>) => void;
+}) {
+  const { name, schema, node, id } = props;
+  const label = schema.title ?? name;
+  const value = node.attrs[name];
+  switch (schema.type) {
+    case "string":
+      return (
+        <TextControl
+          id={id}
+          label={label}
+          value={stringOf(value)}
+          onChange={props.onChange}
+          multiline={name === "html" || name === "text"}
+          maxLength={schema.maxLength ?? undefined}
+          pattern={schema.pattern ?? undefined}
+        />
+      );
+    case "url":
+      return (
+        <TextControl
+          id={id}
+          label={label}
+          value={stringOf(value)}
+          onChange={props.onChange}
+          type="url"
+          maxLength={schema.maxLength ?? undefined}
+        />
+      );
+    case "integer":
+    case "number":
+      return (
+        <NumberControl
+          id={id}
+          label={label}
+          value={numberOf(value)}
+          onChange={props.onChange}
+          min={schema.min}
+          max={schema.max}
+          step={schema.type === "integer" ? 1 : undefined}
+        />
+      );
+    case "boolean":
+      return (
+        <ToggleControl id={id} label={label} value={value === true} onChange={props.onChange} />
+      );
+    case "enum":
+      return (
+        <SelectControl
+          id={id}
+          label={label}
+          value={stringOf(value)}
+          onChange={props.onChange}
+          options={enumOptions(name, schema.values ?? [])}
+        />
+      );
+    case "richtext":
+      return (
+        <RichTextControl id={id} label={label} value={stringOf(value)} onChange={props.onChange} />
+      );
+    case "color":
+      return (
+        <ColorControl
+          id={id}
+          label={label}
+          value={typeof value === "string" && value !== "" ? value : null}
+          onChange={props.onChange}
+          palette={props.palette.colors}
+        />
+      );
+    case "media": {
+      const attrs = props.definition.attributes;
+      const known: MediaValue | undefined =
+        typeof value === "number"
+          ? {
+              id: value,
+              url: typeof node.attrs.src === "string" ? node.attrs.src : undefined,
+              width: numberOf(node.attrs.width) ?? undefined,
+              height: numberOf(node.attrs.height) ?? undefined,
+            }
+          : undefined;
+      return (
+        <MediaControl
+          id={id}
+          label={label}
+          value={numberOf(value)}
+          media={known}
+          mime={props.definition.name === "core/image" ? "image/" : undefined}
+          onChange={(next) => {
+            const patch: Record<string, unknown> = { [name]: next };
+            if (next === null && "src" in attrs) patch.src = "";
+            props.onChangeMany(patch);
+          }}
+          onPick={(media) => {
+            const patch: Record<string, unknown> = { [name]: media.id };
+            if ("src" in attrs && media.url) patch.src = media.url;
+            if ("width" in attrs && media.width) patch.width = media.width;
+            if ("height" in attrs && media.height) patch.height = media.height;
+            props.onChangeMany(patch);
+          }}
+        />
+      );
+    }
+    case "ref":
+      return (
+        <RefControl
+          id={id}
+          label={label}
+          value={numberOf(value)}
+          onChange={props.onChange}
+          to={schema.to ?? "content:post"}
+          apiBase={props.apiBase}
+        />
+      );
+    case "array":
+    case "object":
+      return <JsonControl id={id} label={label} value={value} onChange={props.onChange} />;
+    default:
+      return null;
+  }
+}
+
+/** 区块一组里的全部属性控件。 */
+export function AttributeControls(props: AttributeControlsProps) {
+  const entries = editableAttributes(props.definition);
+  if (entries.length === 0) return null;
+  return (
+    <>
+      {entries.map(([name, schema]) => (
+        <AttributeControl
+          key={name}
+          name={name}
+          schema={schema}
+          definition={props.definition}
+          node={props.node}
+          palette={props.palette}
+          apiBase={props.apiBase}
+          id={`${props.prefix}-${name}`}
+          onChange={(value) => props.onChange(name, value)}
+          onChangeMany={props.onChangeMany}
+        />
+      ))}
+    </>
+  );
+}

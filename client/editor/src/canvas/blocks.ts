@@ -391,17 +391,29 @@ export function transformBlock(
   };
 }
 
-/** 改当前区块的一个属性（对齐、宽度、标题级别）。 */
-export function setBlockAttr(name: string, value: unknown): Command {
+/**
+ * 改当前区块的几个属性（检查器、工具栏的对齐 / 宽度）。setNodeMarkup 换掉节点后节点选区会被映射到节点里面，
+ * 这里把整块选中的状态留住，检查器才不会因为改了一个值就跳到别的区块。
+ */
+export function setBlockAttrs(patch: Readonly<Record<string, unknown>>): Command {
   return (state, dispatch) => {
     const target = blockTarget(state);
-    if (!target || !(name in target.node.attrs)) return false;
-    if (dispatch)
-      dispatch(
-        state.tr.setNodeMarkup(target.pos, undefined, { ...target.node.attrs, [name]: value }),
-      );
+    if (!target) return false;
+    const names = Object.keys(patch);
+    if (names.length === 0 || !names.every((name) => name in target.node.attrs)) return false;
+    if (dispatch) {
+      const tr = state.tr.setNodeMarkup(target.pos, undefined, { ...target.node.attrs, ...patch });
+      if (state.selection instanceof NodeSelection && state.selection.from === target.pos)
+        tr.setSelection(NodeSelection.create(tr.doc, target.pos));
+      dispatch(tr);
+    }
     return true;
   };
+}
+
+/** 改当前区块的一个属性（对齐、宽度、标题级别）。 */
+export function setBlockAttr(name: string, value: unknown): Command {
+  return setBlockAttrs({ [name]: value });
 }
 
 /** 空段落（插入新区块时直接替换它）。 */

@@ -10,6 +10,7 @@ import {
   type NodeSpec,
 } from "prosemirror-model";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
+import { supportAttributes, wrapperAttrs } from "./supports";
 
 /** 未知区块的节点名。 */
 export const UNKNOWN = "np_unknown";
@@ -24,8 +25,29 @@ export function nodeName(type: string): string {
 
 const SPACING_TYPES = new Set(["core/paragraph", "core/heading", "core/code"]);
 
+/** 把 supports 的包装类与锚点 id 合进最外层元素（画布与前台同一套类名，主题样式表才认得）。 */
+function withWrapper(spec: DOMOutputSpec, definition: BlockDefinition, node: Node): DOMOutputSpec {
+  if (!Array.isArray(spec)) return spec;
+  const extra = wrapperAttrs(definition, node.attrs);
+  if (!extra.class && !extra.id) return spec;
+  const [tag, second, ...rest] = spec as [string, ...unknown[]];
+  const hasAttrs =
+    second !== undefined && second !== null && typeof second === "object" && !Array.isArray(second);
+  const attrs: Record<string, unknown> = hasAttrs ? { ...(second as Record<string, unknown>) } : {};
+  if (extra.class)
+    attrs.class = typeof attrs.class === "string" ? `${attrs.class} ${extra.class}` : extra.class;
+  if (extra.id) attrs.id = extra.id;
+  const tail = hasAttrs ? rest : second === undefined ? [] : [second, ...rest];
+  return [tag, attrs, ...tail] as unknown as DOMOutputSpec;
+}
+
 /** 节点的编辑视图（画布里怎么画）。没列出的容器画成 div.npe-block，原子画成占位。 */
 function toDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
+  const base = baseDOM(definition);
+  return (node) => withWrapper(base(node), definition, node);
+}
+
+function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
   switch (definition.name) {
     case "core/paragraph":
       return (node) => ["p", { class: "npe-p", "data-align": alignAttr(node.attrs.align) }, 0];
@@ -59,15 +81,18 @@ function toDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/html":
       return () => ["div", { class: "npe-atom npe-html" }, "HTML"];
     case "core/columns":
-      return () => ["div", { class: "npe-columns" }, 0];
+      return () => ["div", { class: "npe-columns np-columns" }, 0];
     case "core/column":
       return (node) => [
         "div",
-        { class: "npe-column", style: node.attrs.width ? `flex-basis:${node.attrs.width}` : null },
+        {
+          class: "npe-column np-column",
+          style: node.attrs.width ? `flex-basis:${node.attrs.width}` : null,
+        },
         0,
       ];
     case "core/group":
-      return () => ["div", { class: "npe-group" }, 0];
+      return () => ["div", { class: "npe-group np-group" }, 0];
     default:
       return definition.content.kind === "none"
         ? () => ["div", { class: "npe-atom", "data-block": definition.name }, definition.title]
@@ -140,6 +165,8 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
     if (name === content) continue;
     attrs[name] = { default: schema.default ?? null };
   }
+  // supports 的隐含属性（对齐、颜色、间距、锚点、自定义类、样式变体）
+  for (const name of supportAttributes(definition)) attrs[name] = { default: null };
   return attrs;
 }
 

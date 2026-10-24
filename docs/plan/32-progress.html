@@ -14,6 +14,47 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-25 · 阶段 7 第 6 周：检查器与 supports 控件、画布套主题样式</h2>
+<p>按 <a href="38-block-editor-phase7.html">38</a> §六第 6 周，照 E5 现稿开工（用户 2026-10-25：「按 E5 现稿直接做；板子我稍后看，有意见再改」）。右栏多了检查器：「区块」标签按当前区块的属性 schema 自动出控件，再按 supports 出样式变体、对齐、颜色（取主题调色板）、间距（取主题间距预设）、锚点与自定义类；「文档」标签是统计与大纲。画布套上当前主题的样式（决定 4）：服务端把主题的令牌与全局样式表的选择器改写到 <code>.npe-canvas</code> 之下给编辑器用，画布里的段落、标题、分组的颜色与间距和前台一致，换主题下一次打开就换。</p>
+
+<h3>本周验收对照（38 §六 第 6 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>区块 / 文档标签</td><td>通过</td><td><code>Inspector.tsx</code> 两个标签；区块标签的空态 / 多选态 / 未知区块态；E2E <code>检查器跟着选中的区块走并能改属性</code>、<code>文档标签有统计与大纲</code></td></tr>
+  <tr><td>schema → 控件</td><td>通过</td><td><code>inspector/attributes.tsx</code> 按类型映射：string / url → 文字，integer / number → 数字，boolean → 开关，enum → 选择（≤ 4 项分段），richtext → 多行文本，media → 媒体（选完顺手填 src / width / height），ref → 引用（按 to 搜内容 / 术语 / 用户），color → 调色板，array / object → JSON；每种控件一个 vitest（执行者，<code>inspector/controls/*.test.tsx</code> 41 个）</td></tr>
+  <tr><td>supports 控件（对齐、颜色取调色板、间距、锚点、自定义类）</td><td>通过</td><td><code>inspector/supports.tsx</code>：样式变体卡片、对齐分段、背景 / 文字色圆点、内外边距下拉、锚点（校验）、自定义类；隐含属性进 ProseMirror 节点与存储（<code>schema/supports.ts</code>，4 个 vitest 含往返）；画布节点带与前台相同的包装类与 id；E2E <code>分组的颜色与间距取主题预设画布立刻变</code></td></tr>
+  <tr><td>样式变体与变体</td><td>通过（样式变体）</td><td><code>GET /blocks</code> 的 <code>styles</code> 进定义；检查器「样式」一组按它出卡片，选了存 <code>style</code> 属性、画布带 <code>is-style-*</code>。变体（variations，预设属性组合）进了定义类型，插入器里的独立条目留到第 7 周核心区块体验一起做</td></tr>
+  <tr><td>画布套主题样式（决定 4）</td><td>通过</td><td><code>GET /_np/editor/styles.css</code>：当前主题的令牌 + 全局样式表 + 主题链各自的 <code>assets/editor.css</code>，选择器全部改写到 <code>.npe-canvas</code> 之下（<code>CssScope</code>，5 个 xunit）；按内容 ETag、no-cache；编辑页挂载时加 <code>&lt;link data-npe-canvas&gt;</code></td></tr>
+  <tr><td>每种控件一个 vitest</td><td>通过</td><td>41 个（见上）</td></tr>
+  <tr><td>主题切换后画布样式跟着变</td><td>通过</td><td>样式表按请求从当前 <code>ThemeRuntime</code> 现算，换主题后 ETag 变；E2E 在 Aurora 下断言 <code>.npe-canvas .has-*</code> 规则在、<code>body{</code> 不在</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>服务端（主管）</td><td><code>NetPress.Theming.EditorStylesPipeline</code>（<code>/_np/editor/styles.css</code>，Order 91）；<code>CssScope.Scope(css, scope)</code>：<code>html</code> / <code>body</code> / <code>:root</code> 换成作用域，其他前面加作用域做后代，<code>@media</code> / <code>@supports</code> / <code>@container</code> / <code>@layer</code> 递归，<code>@font-face</code> / <code>@keyframes</code> 原样，注释去掉，字符串与括号里的逗号 / 花括号不算；<code>AdminImportMap.CanvasStyle</code>；<code>ContentEdit.razor</code> 挂载点多了 <code>data-np-canvas-style</code> 与 <code>data-np-inspector="#np-edit-inspector"</code>，右栏顶上一个空的检查器宿主（空时不占位）</td></tr>
+  <tr><td>隐含属性（主管）</td><td><code>schema/supports.ts</code>：<code>supportAttributes(definition)</code>（按 supports 列：align（定义自己没有时）、backgroundColor、textColor、padding、marginTop、marginBottom、anchor、className，style 总在）、<code>wrapperAttrs</code>（与 <code>BlockWrapper.Build</code> 一样的类名与 id 规则）；<code>schema.ts</code> 把它们加进节点属性、<code>toDOM</code> 外层合并包装类与 id、容器带前台类名（<code>np-group</code> / <code>np-columns</code> / <code>np-column</code>）；<code>json.ts</code> 往返；定义类型多了 <code>supports</code> / <code>styles</code> / <code>variations</code> 与属性 schema 的 <code>maxLength</code> / <code>pattern</code> / <code>required</code> / <code>items</code> / <code>to</code></td></tr>
+  <tr><td>检查器（主管）</td><td><code>inspector/Inspector.tsx</code>（两个标签，portal 到宿主给的位置，工具条「检查器」开关记在 localStorage）、<code>BlockPanel.tsx</code>（头部：图标、类型、第几个区块 / 在哪个容器里 / 来自哪个插件、「变换 / 包进」菜单——与区块工具栏共用 <code>toolbar/typeMenu.ts</code>；属性一组 + supports 几组；改属性走 <code>setNodeMarkup</code> 不抢画布焦点）、<code>attributes.tsx</code>、<code>supports.tsx</code>、<code>labels.ts</code>、<code>palette.ts</code>（<code>GET /blocks/palette</code> 进 store）</td></tr>
+  <tr><td>控件库（执行者）</td><td><code>inspector/controls/</code>：FieldFrame、TextControl、NumberControl、ToggleControl、SelectControl、ColorControl、MediaControl（<code>window.npui.pickMedia</code>，没有时退化成 ID 输入）、RefControl（搜索 + 列表框，fetcher 可注入）、JsonControl、RichTextControl；契约 <code>controls/types.ts</code>（第 8 周经 SDK 给插件）</td></tr>
+  <tr><td>文档标签（执行者）</td><td><code>inspector/document/outline.ts</code>（大纲、统计、大纲问题提示）、<code>DocumentPanel.tsx</code>（统计四项、大纲点行选中、提示）</td></tr>
+  <tr><td>测试</td><td>门禁：Release 构建零警告；Release 测试 981（952 过、29 个门控跳过；首轮 <code>CommentStoreTests</code> 一条阶段 3 老测试在整解决方案并行下偶发失败，单跑、整程序集与整轮重跑均绿） 个、Debug 测试 981（952 过、29 个门控跳过） 个全绿（含 <code>CssScopeTests</code> 5 个）；<code>dotnet format</code> 无差异。E2E（<code>NETPRESS_E2E=1</code>）26 个全绿：原有 23 个 + <code>EditorInspectorTests</code> 3 个（检查器跟着选中的区块走并能改属性、分组的颜色与间距取主题预设画布立刻变、文档标签有统计与大纲）。客户端：editor vitest 223 个（+66：控件 41、文档标签 15、区块面板 4、supports 往返 4、显示名 2），<code>tsc</code> / eslint / stylelint / Prettier 零告警。真宿主上手测：分组选「主色」画布底色变成主题蓝、选间距预设画布内边距跟着变、画布字体是主题字体、右栏检查器随当前区块切换。</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>检查器放哪</td><td>E5 画在右栏：编辑器是正文插槽里的 JS 应用页模块，右栏是 Blazor 的。宿主给一个空元素（<code>data-np-inspector</code> 指向它），编辑器 portal 进去；没有宿主（验证页、测试）就不画，工具条也不出开关</td></tr>
+  <tr><td>隐含属性怎么进编辑器</td><td>服务端的 supports 属性不在定义的 attributes 里（包装层直接读 attrs）。编辑器按 supports 把它们当节点属性带着，存储时有值才写；<code>style</code>（样式变体）总带着，因为样式由主题 / 插件登记、不在定义上</td></tr>
+  <tr><td>画布怎么套主题</td><td>不用 iframe、不用 @scope（决定 4）：服务端改写选择器。令牌 <code>:root{--np-*}</code> 也改到 <code>.npe-canvas</code> 下，所以后台外壳不会继承主题颜色；主题的 <code>editor.css</code> 也改写</td></tr>
+  <tr><td>图片的 align</td><td>图片定义自己有 <code>align</code> 枚举（none…full）且 supports 也声明对齐：检查器只画一处（「样式」一组的分段），区块一组里跳过它</td></tr>
+  <tr><td>改属性不抢焦点</td><td>检查器里的输入框改值直接派事务，不 <code>view.focus()</code>，否则每打一个字焦点就跳回画布；「变换」菜单选完才回画布</td></tr>
+  <tr><td>板子与实现的出入（等用户审）</td><td>图片一组里没有「尺寸」「点击后打开」（第 7 周图片体验）；<code>np-box--flat</code> 在 npui 里不存在，检查器自己把折叠组画平；间距一组 E5 没画（图片不支持间距），分组这类区块有</td></tr>
+  <tr><td>这周没做的</td><td>变体（variations）进插入器；插件区块的 JS 编辑模块与服务端预览（第 8 周）；控件经 SDK 导出（第 8 周）；画布字号预设的控件（定义里还没有用 fontSize 的区块）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>第 7 周按 38：核心区块体验——图片（选择器、拖入 / 粘贴上传、替代文本 / 说明 / 尺寸 / 链接）、图集、视频、嵌入、代码（语言）、表格、按钮、列（预设与宽度）、分组、嵌套列表、分隔线的占位态与空态；验收用的落地页能排出来。E1–E9 的意见回来后一起返修。</p>
+
 <h2>2026-10-24 · 阶段 7 第 5 周：画布交互——区块工具栏、行内格式与链接、插入器与斜杠菜单、列表视图、多选、快捷键面板</h2>
 <p>按 <a href="38-block-editor-phase7.html">38</a> §六第 5 周，照 E1–E4 现稿开工（用户 2026-10-24：「按 E1–E4 现稿直接做；板子我稍后看，有意见再改」）。第 4 周接进 P05 的内核这周长出界面：区块工具栏（E3）、行内格式工具栏与链接浮层（E3）、插入器面板 / 区块之间的「+」/ 斜杠菜单（E2）、列表视图（E4）、顶层多选（E1）、快捷键面板（E7）。界面全部是 Preact（决定 2），每个浮层都定位在画布容器里，不动页面布局；区块级操作是纯 ProseMirror 命令，界面只是把它们挂到按钮和快捷键上。</p>
 

@@ -70,6 +70,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellThemeContributor, ThemeConfigurator>();
         services.AddSingleton<IShellPipelineContributor, ThemePreviewPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeStylesPipeline>();
+        services.AddSingleton<IShellPipelineContributor, EditorStylesPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeAssetsPipeline>();
         services.AddSingleton<IShellPipelineContributor, PluginAssetsPipeline>();
         return services;

@@ -111,6 +111,7 @@
 .pg-scrim .np-dialog { position: static; margin: 0; }
 
 /* ── P05 内容编辑 ── */
+.pg-edit__inspector:empty { display: none; }
 .pg-edit { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--npa-sp-6); align-items: start; }
 .pg-edit__head { align-items: center; }
 .pg-edit__title { gap: var(--npa-sp-3); }

@@ -14,17 +14,16 @@ import {
   moveBlocks,
   removeBlocks,
   setBlockAttr,
-  transformBlock,
-  transformOptions,
   wrapBlocks,
   type BlockTarget,
 } from "../canvas/blocks";
 import type { AttributeSchema } from "../schema/definitions";
 import { Icon } from "../ui/icon";
-import { DropMenu, SEPARATOR, menuLabel, type MenuItem } from "../ui/menu";
+import { DropMenu, SEPARATOR, type MenuItem } from "../ui/menu";
 import { px, relativeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
+import { hasTransforms, typeMenuItems } from "./typeMenu";
 import "./block-toolbar.css";
 
 const ALIGN_LABELS: Readonly<Record<string, string>> = {
@@ -213,35 +212,9 @@ function SingleToolbar({ store, target, placement, run, can, copy, copyHtml }: S
   const icon = definition?.icon ?? "code";
   const focus = () => view.focus();
 
-  // 变换为 / 包进
-  const transforms = definition ? transformOptions(codec, target) : [];
-  const typeItems: MenuItem[] = [];
-  if (transforms.length > 0) {
-    typeItems.push(menuLabel("变换为"));
-    for (const option of transforms)
-      typeItems.push({
-        id: option.name,
-        label: option.title,
-        icon: option.icon,
-        checked: option.name === definition?.name,
-        onSelect: () => run(transformBlock(codec, option.name), `已变成${option.title}`),
-      });
-  }
-  const wraps: MenuItem[] = [];
-  for (const name of ["core/group", "core/columns"] as const) {
-    const wrapper = codec.definitions.get(name);
-    if (!wrapper || !can(wrapBlocks(codec, name))) continue;
-    wraps.push({
-      id: `wrap:${name}`,
-      label: wrapper.title,
-      icon: wrapper.icon,
-      onSelect: () => run(wrapBlocks(codec, name), `已包进${wrapper.title}`),
-    });
-  }
-  if (wraps.length > 0) {
-    if (typeItems.length > 0) typeItems.push(SEPARATOR);
-    typeItems.push(menuLabel("包进"), ...wraps);
-  }
+  // 变换为 / 包进（与检查器头部共用）
+  const typeItems = typeMenuItems(codec, target, run, can);
+  const transformable = hasTransforms(codec, target);
 
   // 对齐 / 宽度（定义里有 align 属性才有）
   const align: AttributeSchema | undefined = definition?.attributes.align;
@@ -314,7 +287,7 @@ function SingleToolbar({ store, target, placement, run, can, copy, copyHtml }: S
     >
       {typeItems.length > 0 ? (
         <DropMenu
-          label={`${title}，${transforms.length > 0 ? "变换为" : "包进"}`}
+          label={`${title}，${transformable ? "变换为" : "包进"}`}
           items={typeItems}
           buttonClass="np-btn np-btn--ghost np-btn--sm npe-bt__type"
           onClose={focus}

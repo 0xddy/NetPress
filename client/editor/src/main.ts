@@ -8,6 +8,7 @@ import { h, render } from "preact";
 import { createCanvas, type Canvas } from "./canvas/create";
 import type { MountContext } from "./context";
 import { CORE_BLOCKS, type BlockDefinition } from "./schema/definitions";
+import { loadPalette } from "./inspector/palette";
 import { createAnnouncer } from "./ui/announce";
 import { EditorShell } from "./ui/EditorShell";
 import { createStore, type EditorStore } from "./ui/store";
@@ -44,6 +45,12 @@ export async function loadDefinitions(
   }
 }
 
+/** createEditor 的可选项。 */
+export interface EditorOptions {
+  /** 检查器放哪；没有就不画检查器。 */
+  readonly inspectorHost?: HTMLElement | null | undefined;
+}
+
 /** 起好的编辑器：画布句柄 + 状态源。 */
 export interface Editor extends Canvas {
   readonly store: EditorStore;
@@ -55,6 +62,7 @@ export function createEditor(
   definitions: readonly BlockDefinition[],
   textarea: HTMLTextAreaElement | null,
   context: MountContext | null = null,
+  options: EditorOptions = {},
 ): Editor {
   element.classList.add("npe-editor");
   const canvasHost = document.createElement("div");
@@ -78,9 +86,16 @@ export function createEditor(
   element.appendChild(shellHost);
   const announcer = createAnnouncer(element);
   render(
-    h(EditorShell, { store, canvasHost, root: element, announce: announcer.announce }),
+    h(EditorShell, {
+      store,
+      canvasHost,
+      root: element,
+      announce: announcer.announce,
+      inspectorHost: options.inspectorHost ?? null,
+    }),
     shellHost,
   );
+  if (context) void loadPalette(context.apiBase).then((palette) => store?.setPalette(palette));
   const setTree = canvas.setTree;
   return {
     ...canvas,
@@ -95,25 +110,47 @@ export function createEditor(
       announcer.destroy();
       canvasHost.remove();
       shellHost.remove();
+      if (options.inspectorHost) render(null, options.inspectorHost);
       element.classList.remove("npe-editor");
     },
   };
+}
+
+/** 画布样式表（当前主题，选择器改写到 .npe-canvas 下）：挂一次，卸载时拿掉。 */
+function ensureStylesheet(href: string): () => void {
+  const existing = document.head.querySelector<HTMLLinkElement>(
+    `link[data-npe-canvas][href="${href}"]`,
+  );
+  if (existing) return () => {};
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  link.setAttribute("data-npe-canvas", "");
+  document.head.appendChild(link);
+  return () => link.remove();
 }
 
 /** 挂载编辑器；返回卸载函数。定义是异步取的，卸载早于取回时画布不再创建。 */
 export default function mount(element: HTMLElement, context: MountContext): () => void {
   const selector = element.dataset.npBody ?? "";
   const textarea = selector ? document.querySelector<HTMLTextAreaElement>(selector) : null;
+  const inspectorSelector = element.dataset.npInspector ?? "";
+  const inspectorHost = inspectorSelector
+    ? document.querySelector<HTMLElement>(inspectorSelector)
+    : null;
+  const canvasStyle = element.dataset.npCanvasStyle ?? "";
+  const removeStylesheet = canvasStyle ? ensureStylesheet(canvasStyle) : () => {};
   let editor: Editor | null = null;
   let disposed = false;
   void loadDefinitions(context.apiBase).then((definitions) => {
     if (disposed) return;
-    editor = createEditor(element, definitions, textarea, context);
+    editor = createEditor(element, definitions, textarea, context, { inspectorHost });
   });
   return () => {
     disposed = true;
     editor?.destroy();
     editor = null;
+    removeStylesheet();
   };
 }
 

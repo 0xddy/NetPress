@@ -1,0 +1,155 @@
+/* 检查器控件（E5）：只补 NP/UI 没有的几样——颜色圆点、选择行、引用搜索、JSON 等宽 */
+
+/* 颜色圆点组（E5 的 pg-sw） */
+.npe-sw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-sp-1-5);
+}
+
+.npe-sw__dot {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-full);
+  cursor: pointer;
+}
+
+.npe-sw__dot--none {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--npa-border-strong);
+}
+
+.npe-sw__dot.is-current {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 2px;
+}
+
+.npe-sw__dot:focus-visible {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 2px;
+}
+
+.npe-sw[aria-disabled="true"] .npe-sw__dot {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* 媒体 / 引用的一行（E5 的 pg-pick） */
+.npe-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-2);
+  border: 1px solid var(--npa-border-input);
+  border-radius: var(--npa-r-md);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-pick__thumb {
+  flex: none;
+  width: 56px;
+  height: 40px;
+  border-radius: var(--npa-r-xs);
+  background: var(--npa-surface-muted);
+  object-fit: cover;
+}
+
+.npe-pick__icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--npa-r-xs);
+  background: var(--npa-surface-subtle);
+  color: var(--npa-text-3);
+}
+
+.npe-pick__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.npe-pick__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-pick__meta {
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-xs);
+}
+
+/* 引用的搜索与结果 */
+.npe-ref {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-2);
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface-subtle);
+}
+
+.npe-ref__list {
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow: auto;
+  list-style: none;
+  background: var(--npa-surface);
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-sm);
+}
+
+.npe-ref__item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-1-5) var(--npa-sp-2);
+  font-size: var(--npa-fs-sm);
+  cursor: pointer;
+}
+
+.npe-ref__item:hover,
+.npe-ref__item.is-active {
+  background: var(--npa-surface-muted);
+}
+
+.npe-ref__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-ref__note {
+  flex: none;
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-xs);
+}
+
+/* 文本域：检查器里跟着小号控件走；JSON 用等宽 */
+.npe-ta {
+  min-height: 72px;
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-json {
+  min-height: 120px;
+  font-family: var(--npa-font-mono);
+  font-size: var(--npa-fs-sm);
+  white-space: pre;
+}
+
+/* 数字框不留出两头的步进按钮位置 */
+.npe-num {
+  width: 100%;
+}

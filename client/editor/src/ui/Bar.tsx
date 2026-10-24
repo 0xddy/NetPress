@@ -17,6 +17,9 @@ export interface BarProps {
   readonly listViewOpen: boolean;
   readonly onToggleListView: () => void;
   readonly onShortcuts: () => void;
+  /** 没有检查器宿主（验证页）时不画开关。 */
+  readonly inspectorOpen?: boolean | undefined;
+  readonly onToggleInspector?: (() => void) | undefined;
 }
 
 /** 工具条。 */
@@ -82,6 +85,19 @@ export function Bar(props: BarProps) {
         {words.toLocaleString("zh-CN")} 字 · {state.doc.childCount} 个区块
       </span>
       <span class="npe-bar__sep" />
+      {props.onToggleInspector && (
+        <button
+          type="button"
+          class="np-icon-btn"
+          aria-label="检查器"
+          title="检查器"
+          aria-pressed={props.inspectorOpen === true}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={props.onToggleInspector}
+        >
+          <Icon name="panel" size={18} />
+        </button>
+      )}
       <DropMenu
         label="更多"
         icon="more-v"

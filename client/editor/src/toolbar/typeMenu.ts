@@ -1,0 +1,58 @@
+/**
+ * 「变换为 / 包进」菜单项：区块工具栏的类型按钮与检查器头部的「变换」共用。
+ */
+import type { Command } from "prosemirror-state";
+import {
+  transformBlock,
+  transformOptions,
+  wrapBlocks,
+  definitionOf,
+  type BlockTarget,
+} from "../canvas/blocks";
+import type { Codec } from "../serialize/json";
+import { SEPARATOR, menuLabel, type MenuItem } from "../ui/menu";
+
+/** 建菜单项；没有可变换也没有可包进时给空数组。 */
+export function typeMenuItems(
+  codec: Codec,
+  target: BlockTarget,
+  run: (command: Command, said?: string) => void,
+  can: (command: Command) => boolean,
+): MenuItem[] {
+  const definition = definitionOf(codec, target.node.type);
+  const items: MenuItem[] = [];
+  const transforms = definition ? transformOptions(codec, target) : [];
+  if (transforms.length > 0) {
+    items.push(menuLabel("变换为"));
+    for (const option of transforms)
+      items.push({
+        id: option.name,
+        label: option.title,
+        icon: option.icon,
+        checked: option.name === definition?.name,
+        onSelect: () => run(transformBlock(codec, option.name), `已变成${option.title}`),
+      });
+  }
+  const wraps: MenuItem[] = [];
+  for (const name of ["core/group", "core/columns"] as const) {
+    const wrapper = codec.definitions.get(name);
+    if (!wrapper || !can(wrapBlocks(codec, name))) continue;
+    wraps.push({
+      id: `wrap:${name}`,
+      label: wrapper.title,
+      icon: wrapper.icon,
+      onSelect: () => run(wrapBlocks(codec, name), `已包进${wrapper.title}`),
+    });
+  }
+  if (wraps.length > 0) {
+    if (items.length > 0) items.push(SEPARATOR);
+    items.push(menuLabel("包进"), ...wraps);
+  }
+  return items;
+}
+
+/** 有可变换的类型吗（按钮名用「变换为」还是「包进」）。 */
+export function hasTransforms(codec: Codec, target: BlockTarget): boolean {
+  const definition = definitionOf(codec, target.node.type);
+  return definition !== undefined && transformOptions(codec, target).length > 0;
+}

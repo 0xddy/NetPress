@@ -115,7 +115,7 @@
               </div>
               <div class="pg-edit__blocks">
                 @* 区块编辑器是一个 JS 应用页模块（@netpress/editor，经 import map 解析）：npui.js 挂载它，它读写下面的隐藏字段 *@
-                <div class="pg-edit__canvas" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-body="#np-edit-body" data-enhance-nav="false">
+                <div class="pg-edit__canvas" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-body="#np-edit-body" data-np-canvas-style="@AdminImportMap.CanvasStyle" data-np-inspector="#np-edit-inspector" data-enhance-nav="false">
                   <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_editorContext)</script>
                 </div>
                 <textarea id="np-edit-body" name="body" hidden>@input.BodyJson</textarea>
@@ -141,6 +141,7 @@
     </div>
 
     <div class="np-stack">
+      <div id="np-edit-inspector" class="pg-edit__inspector"></div>
       <NpCollapse Id="np-edit-publish" Title="发布" Open>
         <ChildContent>
           <NpSelect Id="np-edit-status" Name="status" Label="状态" Value="@input.Status" Options="m.StatusOptions" />

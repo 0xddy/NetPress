@@ -1,0 +1,39 @@
+/**
+ * 当前主题的预设（调色板 / 字号 / 间距）：GET {apiBase}/blocks/palette。取不到就是空的（控件各自显示「主题没有调色板」）。
+ */
+import { EMPTY_PALETTE, type ThemePalette, type ThemePreset } from "./controls/types";
+
+interface PaletteResponse {
+  readonly colors?: readonly ThemePreset[];
+  readonly fontSizes?: readonly ThemePreset[];
+  readonly spacing?: readonly ThemePreset[];
+}
+
+function presets(list: readonly ThemePreset[] | undefined): readonly ThemePreset[] {
+  return (list ?? []).filter(
+    (p) => typeof p.slug === "string" && typeof p.name === "string" && typeof p.value === "string",
+  );
+}
+
+/** 取主题预设。 */
+export async function loadPalette(
+  apiBase: string,
+  fetcher: typeof fetch = fetch,
+): Promise<ThemePalette> {
+  try {
+    const response = await fetcher(`${apiBase}/blocks/palette`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = (await response.json()) as PaletteResponse;
+    return {
+      colors: presets(body.colors),
+      fontSizes: presets(body.fontSizes),
+      spacing: presets(body.spacing),
+    };
+  } catch (error) {
+    console.warn("[editor] 取不到主题预设", error);
+    return EMPTY_PALETTE;
+  }
+}

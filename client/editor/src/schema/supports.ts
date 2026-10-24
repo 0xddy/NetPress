@@ -1,0 +1,89 @@
+/**
+ * supports 的隐含属性（第 6 周）：区块定义的 attributes 之外，服务端包装层还认 align / backgroundColor / textColor /
+ * padding / marginTop / marginBottom / anchor / className / style。这里给出：哪些隐含属性要进 ProseMirror 节点属性与存储，
+ * 以及画布上节点的 class / id（与 src/NetPress.Blocks/BlockWrapper.cs 的 Build 一致，所见即所得靠它）。
+ */
+import type { BlockDefinition } from "./definitions";
+
+const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+const CLASS_TOKEN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+const ANCHOR = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+/** 锚点合法吗（页内链接用的 id）。 */
+export function isAnchor(value: string): boolean {
+  return ANCHOR.test(value);
+}
+
+/** 自定义类合法吗（空格分开的 token）。 */
+export function isClassName(value: string): boolean {
+  return value
+    .trim()
+    .split(/\s+/)
+    .every((token) => token === "" || CLASS_TOKEN.test(token));
+}
+
+/** 这个定义支持自定义类吗（服务端缺省支持；本地镜像没有 supports 也算支持）。 */
+export function supportsClassName(definition: BlockDefinition): boolean {
+  return definition.supports?.className !== false;
+}
+
+/**
+ * 定义的 attributes 之外还要带的隐含属性名（按固定顺序，存储时也按这个顺序）。
+ * `align` 只在定义自己没有 align 属性而 supports 有对齐时才算隐含。`style`（样式变体）总带着。
+ */
+export function supportAttributes(definition: BlockDefinition): string[] {
+  const supports = definition.supports;
+  const names: string[] = [];
+  if (!("align" in definition.attributes) && supports?.align && supports.align.length > 0)
+    names.push("align");
+  if (supports?.backgroundColor) names.push("backgroundColor");
+  if (supports?.textColor) names.push("textColor");
+  if (supports?.padding) names.push("padding");
+  if (supports?.margin?.includes("top")) names.push("marginTop");
+  if (supports?.margin?.includes("bottom")) names.push("marginBottom");
+  if (supports?.anchor) names.push("anchor");
+  if (supportsClassName(definition)) names.push("className");
+  names.push("style");
+  return names;
+}
+
+function text(attrs: Readonly<Record<string, unknown>>, name: string): string | null {
+  const value = attrs[name];
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+/** 画布节点的 class 与 id（与前台包装层相同的类名，主题样式表才认得）。 */
+export function wrapperAttrs(
+  definition: BlockDefinition,
+  attrs: Readonly<Record<string, unknown>>,
+): { readonly class: string | null; readonly id: string | null } {
+  const supports = definition.supports;
+  const classes: string[] = [];
+  const align = text(attrs, "align");
+  if (align && align !== "none" && supports?.align?.includes(align) && SLUG.test(align))
+    classes.push(`align${align}`);
+  const background = text(attrs, "backgroundColor");
+  if (supports?.backgroundColor && background && SLUG.test(background))
+    classes.push("has-background", `has-${background}-background-color`);
+  const color = text(attrs, "textColor");
+  if (supports?.textColor && color && SLUG.test(color))
+    classes.push("has-text-color", `has-${color}-color`);
+  const padding = text(attrs, "padding");
+  if (supports?.padding && padding && SLUG.test(padding)) classes.push(`has-padding-${padding}`);
+  const top = text(attrs, "marginTop");
+  if (supports?.margin?.includes("top") && top && SLUG.test(top))
+    classes.push(`has-margin-top-${top}`);
+  const bottom = text(attrs, "marginBottom");
+  if (supports?.margin?.includes("bottom") && bottom && SLUG.test(bottom))
+    classes.push(`has-margin-bottom-${bottom}`);
+  const style = text(attrs, "style");
+  if (style && SLUG.test(style) && definition.styles?.some((s) => s.name === style))
+    classes.push(`is-style-${style}`);
+  const custom = text(attrs, "className");
+  if (supportsClassName(definition) && custom)
+    for (const token of custom.trim().split(/\s+/))
+      if (CLASS_TOKEN.test(token)) classes.push(token);
+  const anchor = text(attrs, "anchor");
+  const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;
+  return { class: classes.length > 0 ? classes.join(" ") : null, id };
+}

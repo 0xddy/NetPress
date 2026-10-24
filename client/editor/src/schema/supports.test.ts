@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
+import { buildSchema, nodeName } from "../schema/schema";
+import { createCodec, docToTree, treeToDoc } from "../serialize/json";
+import { isAnchor, isClassName, supportAttributes, wrapperAttrs } from "./supports";
+
+const group: BlockDefinition = {
+  ...CORE_BLOCKS.find((d) => d.name === "core/group")!,
+  supports: {
+    align: ["wide", "full"],
+    backgroundColor: true,
+    textColor: true,
+    padding: true,
+    margin: ["top", "bottom"],
+    anchor: true,
+    className: true,
+  },
+  styles: [{ name: "boxed", label: "带框" }],
+};
+const definitions = [...CORE_BLOCKS.filter((d) => d.name !== "core/group"), group];
+
+describe("supports 的隐含属性", () => {
+  it("按 supports 列出，自定义类与样式变体总在", () => {
+    expect(supportAttributes(group)).toEqual([
+      "align",
+      "backgroundColor",
+      "textColor",
+      "padding",
+      "marginTop",
+      "marginBottom",
+      "anchor",
+      "className",
+      "style",
+    ]);
+    const paragraph = CORE_BLOCKS.find((d) => d.name === "core/paragraph")!;
+    expect(supportAttributes(paragraph)).toEqual(["className", "style"]);
+    // 定义自己有 align 属性（图片）就不再当隐含属性
+    const image = {
+      ...CORE_BLOCKS.find((d) => d.name === "core/image")!,
+      supports: { align: ["wide"] },
+    };
+    expect(supportAttributes(image)).not.toContain("align");
+  });
+
+  it("画布包装类与前台一致，不合法的值不出类", () => {
+    const attrs = {
+      align: "wide",
+      backgroundColor: "primary",
+      textColor: "Bad Slug",
+      padding: "30",
+      marginTop: "20",
+      anchor: "intro",
+      className: "promo  x-1 9bad",
+      style: "boxed",
+    };
+    expect(wrapperAttrs(group, attrs)).toEqual({
+      class:
+        "alignwide has-background has-primary-background-color has-padding-30 has-margin-top-20 is-style-boxed promo x-1",
+      id: "intro",
+    });
+    expect(wrapperAttrs(group, { align: "left", style: "unknown", anchor: "1abc" })).toEqual({
+      class: null,
+      id: null,
+    });
+  });
+
+  it("隐含属性进节点、进存储，往返不丢", () => {
+    const schema = buildSchema(definitions);
+    const codec = createCodec(schema, indexDefinitions(definitions));
+    const tree = {
+      v: 1 as const,
+      blocks: [
+        {
+          id: "g",
+          type: "core/group",
+          attrs: { backgroundColor: "primary", anchor: "intro", style: "boxed" },
+          children: [{ id: "p", type: "core/paragraph", attrs: { text: "里面" } }],
+        },
+      ],
+    };
+    const doc = treeToDoc(codec, tree);
+    const node = doc.child(0);
+    expect(node.type.name).toBe(nodeName("core/group"));
+    expect(node.attrs.backgroundColor).toBe("primary");
+    expect(schema.nodes[nodeName("core/paragraph")]!.spec.attrs).toHaveProperty("className");
+    expect(docToTree(codec, doc)).toEqual(tree);
+    // 画布 DOM 上带包装类与锚点
+    const spec = schema.nodes[nodeName("core/group")]!.spec.toDOM!(node) as unknown as readonly [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(spec[1]).toMatchObject({
+      class: "npe-group np-group has-background has-primary-background-color is-style-boxed",
+      id: "intro",
+    });
+  });
+
+  it("锚点与类名的校验", () => {
+    expect(isAnchor("intro-1")).toBe(true);
+    expect(isAnchor("1intro")).toBe(false);
+    expect(isClassName("a b-c _d")).toBe(true);
+    expect(isClassName("9a")).toBe(false);
+  });
+});

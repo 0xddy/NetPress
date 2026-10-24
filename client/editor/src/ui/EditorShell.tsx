@@ -2,7 +2,9 @@
  * 编辑器外壳：工具条 + 画布 + 浮层（区块工具栏、行内格式工具栏、插入器、斜杠菜单、区块间插入点、列表视图）+ 快捷键面板。
  * 画布本身是 ProseMirror 的 DOM，这里只把它挂进来；浮层都定位在 .npe-body 里。
  */
+import { createPortal } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Inspector } from "../inspector/Inspector";
 import { GapInserter } from "../inserter/GapInserter";
 import { Inserter } from "../inserter/Inserter";
 import { SlashMenu } from "../inserter/SlashMenu";
@@ -23,6 +25,19 @@ export interface EditorShellProps {
   /** 编辑器根元素（焦点在不在里面决定浮层显不显示）。 */
   readonly root: HTMLElement;
   readonly announce: (text: string) => void;
+  /** 检查器放哪（宿主页面右栏的元素）；没有就不画。 */
+  readonly inspectorHost?: HTMLElement | null | undefined;
+}
+
+/** 检查器开关记在 localStorage。 */
+const INSPECTOR_KEY = "npe.inspector.open";
+
+function readInspectorOpen(): boolean {
+  try {
+    return localStorage.getItem(INSPECTOR_KEY) !== "0";
+  } catch {
+    return true;
+  }
 }
 
 interface InserterRequest {
@@ -34,12 +49,19 @@ interface InserterRequest {
 const LIST_VIEW_WIDTH = 340;
 
 /** 外壳。 */
-export function EditorShell({ store, canvasHost, root, announce }: EditorShellProps) {
+export function EditorShell({
+  store,
+  canvasHost,
+  root,
+  announce,
+  inspectorHost,
+}: EditorShellProps) {
   const body = useRef<HTMLDivElement>(null);
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
   const [inserter, setInserter] = useState<InserterRequest | null>(null);
   const [listView, setListView] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(readInspectorOpen);
   const [active, setActive] = useState(false);
   const [typing, setTyping] = useState(false);
   const [linkRequest, setLinkRequest] = useState(0);
@@ -117,6 +139,16 @@ export function EditorShell({ store, canvasHost, root, announce }: EditorShellPr
   };
   const closeInserter = () => setInserter(null);
   const toggleListView = () => setListView((open) => !open);
+  const toggleInspector = () => {
+    setInspectorOpen((open) => {
+      try {
+        localStorage.setItem(INSPECTOR_KEY, open ? "0" : "1");
+      } catch {
+        // 记不住就算了
+      }
+      return !open;
+    });
+  };
   const closeListView = () => {
     setListView(false);
     view.focus();
@@ -135,6 +167,8 @@ export function EditorShell({ store, canvasHost, root, announce }: EditorShellPr
         listViewOpen={listView}
         onToggleListView={toggleListView}
         onShortcuts={() => setShortcuts(true)}
+        inspectorOpen={inspectorHost ? inspectorOpen : undefined}
+        onToggleInspector={inspectorHost ? toggleInspector : undefined}
       />
       <div class="npe-body" ref={body}>
         {active && !typing && <BlockToolbar store={store} container={bodyEl} announce={announce} />}
@@ -173,6 +207,9 @@ export function EditorShell({ store, canvasHost, root, announce }: EditorShellPr
           </div>
         )}
       </div>
+      {inspectorHost &&
+        inspectorOpen &&
+        createPortal(<Inspector store={store} announce={announce} />, inspectorHost)}
       <ShortcutsDialog
         open={shortcuts}
         onClose={() => {

@@ -1,0 +1,262 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace NetPress.Theming.Liquid;
+
+/// <summary>
+/// 把一段样式表的选择器全部改写到某个作用域之下（编辑器画布用：前台的 <c>body{…}</c>、<c>h2{…}</c>、<c>.has-x{…}</c>
+/// 变成 <c>.npe-canvas{…}</c>、<c>.npe-canvas h2{…}</c>、<c>.npe-canvas .has-x{…}</c>），画布里所见即所得、画布外不受影响。
+/// <c>html</c> / <c>body</c> / <c>:root</c> 换成作用域本身；<c>@media</c> / <c>@supports</c> / <c>@container</c> / <c>@layer</c>
+/// 递归进去改；<c>@font-face</c> / <c>@keyframes</c> 这类原样保留；注释去掉。不是完整的 CSS 解析器，只处理主题样式表这种规整的写法。
+/// </summary>
+public static partial class CssScope
+{
+    private static readonly HashSet<string> Nested = new(StringComparer.Ordinal) { "media", "supports", "container", "layer", "document" };
+
+    /// <summary>改写。</summary>
+    /// <param name="css">样式表。</param>
+    /// <param name="scope">作用域选择器，如 <c>.npe-canvas</c>。</param>
+    /// <returns>改写后的样式表。</returns>
+    public static string Scope(string css, string scope)
+    {
+        ArgumentNullException.ThrowIfNull(css);
+        ArgumentException.ThrowIfNullOrWhiteSpace(scope);
+        var stripped = Comments().Replace(css, "");
+        var output = new StringBuilder(stripped.Length + 256);
+        ScopeBlock(stripped, 0, stripped.Length, scope, output);
+        return output.ToString();
+    }
+
+    private static void ScopeBlock(string css, int start, int end, string scope, StringBuilder output)
+    {
+        var i = start;
+        while (i < end)
+        {
+            var j = i;
+            var found = false;
+            while (j < end)
+            {
+                var c = css[j];
+                if (c is '"' or '\'')
+                {
+                    j = SkipString(css, j, end);
+                    continue;
+                }
+
+                if (c == '(')
+                {
+                    j = SkipParens(css, j, end);
+                    continue;
+                }
+
+                if (c is '{' or ';')
+                {
+                    found = true;
+                    break;
+                }
+
+                j++;
+            }
+
+            if (!found)
+            {
+                var tail = css.AsSpan(i, end - i).Trim();
+                if (tail.Length > 0)
+                {
+                    output.Append(tail).Append('\n');
+                }
+
+                break;
+            }
+
+            var prelude = css.AsSpan(i, j - i).Trim().ToString();
+            if (css[j] == ';')
+            {
+                // 语句型 at 规则（@import、@charset）：原样
+                if (prelude.Length > 0)
+                {
+                    output.Append(prelude).Append(";\n");
+                }
+
+                i = j + 1;
+                continue;
+            }
+
+            var close = FindClose(css, j, end);
+            var bodyStart = j + 1;
+            var bodyEnd = close;
+            if (prelude.StartsWith('@'))
+            {
+                var name = AtName(prelude);
+                if (Nested.Contains(name))
+                {
+                    output.Append(prelude).Append("{\n");
+                    ScopeBlock(css, bodyStart, bodyEnd, scope, output);
+                    output.Append("}\n");
+                }
+                else
+                {
+                    output.Append(prelude).Append('{').Append(css.AsSpan(bodyStart, bodyEnd - bodyStart).Trim()).Append("}\n");
+                }
+            }
+            else if (prelude.Length > 0)
+            {
+                output.Append(ScopeSelectors(prelude, scope)).Append('{').Append(css.AsSpan(bodyStart, bodyEnd - bodyStart).Trim()).Append("}\n");
+            }
+
+            i = close + 1;
+        }
+    }
+
+    private static string AtName(string prelude)
+    {
+        var k = 1;
+        while (k < prelude.Length && (char.IsLetter(prelude[k]) || prelude[k] == '-'))
+        {
+            k++;
+        }
+
+        return prelude[1..k].ToLowerInvariant();
+    }
+
+    private static int SkipString(string css, int i, int end)
+    {
+        var quote = css[i];
+        i++;
+        while (i < end && css[i] != quote)
+        {
+            if (css[i] == '\\')
+            {
+                i++;
+            }
+
+            i++;
+        }
+
+        return Math.Min(i + 1, end);
+    }
+
+    private static int SkipParens(string css, int i, int end)
+    {
+        var depth = 0;
+        while (i < end)
+        {
+            var c = css[i];
+            if (c is '"' or '\'')
+            {
+                i = SkipString(css, i, end);
+                continue;
+            }
+
+            if (c == '(')
+            {
+                depth++;
+            }
+            else if (c == ')')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return i + 1;
+                }
+            }
+
+            i++;
+        }
+
+        return end;
+    }
+
+    /// <summary>从 <c>{</c> 找到配对的 <c>}</c>；没有就当到末尾。</summary>
+    private static int FindClose(string css, int open, int end)
+    {
+        var depth = 0;
+        var i = open;
+        while (i < end)
+        {
+            var c = css[i];
+            if (c is '"' or '\'')
+            {
+                i = SkipString(css, i, end);
+                continue;
+            }
+
+            if (c == '{')
+            {
+                depth++;
+            }
+            else if (c == '}')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return i;
+                }
+            }
+
+            i++;
+        }
+
+        return end;
+    }
+
+    /// <summary>选择器列表（逗号分开，括号里的逗号不算）逐个加作用域。</summary>
+    public static string ScopeSelectors(string selectors, string scope)
+    {
+        ArgumentNullException.ThrowIfNull(selectors);
+        var parts = new List<string>();
+        var depth = 0;
+        var last = 0;
+        for (var i = 0; i < selectors.Length; i++)
+        {
+            var c = selectors[i];
+            if (c is '"' or '\'')
+            {
+                i = SkipString(selectors, i, selectors.Length) - 1;
+                continue;
+            }
+
+            if (c is '(' or '[')
+            {
+                depth++;
+            }
+            else if (c is ')' or ']')
+            {
+                depth--;
+            }
+            else if (c == ',' && depth == 0)
+            {
+                parts.Add(selectors[last..i]);
+                last = i + 1;
+            }
+        }
+
+        parts.Add(selectors[last..]);
+        return string.Join(",", parts.Select(p => p.Trim()).Where(p => p.Length > 0).Select(p => Prefix(p, scope)));
+    }
+
+    /// <summary>单个选择器：根元素换成作用域，其他前面加作用域做后代。</summary>
+    public static string Prefix(string selector, string scope)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        var match = Root().Match(selector);
+        if (!match.Success)
+        {
+            return scope + " " + selector;
+        }
+
+        var rest = selector[match.Length..];
+        // html body p → 作用域 p
+        rest = NestedRoot().Replace(rest, "");
+        return scope + rest;
+    }
+
+    [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
+    private static partial Regex Comments();
+
+    [GeneratedRegex(@"^(?::root|html|body)(?=$|[\s.:\[>+~#])")]
+    private static partial Regex Root();
+
+    [GeneratedRegex(@"^\s+(?:html|body)(?=$|[\s.:\[>+~#])")]
+    private static partial Regex NestedRoot();
+}

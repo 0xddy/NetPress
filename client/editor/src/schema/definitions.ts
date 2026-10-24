@@ -27,6 +27,13 @@ export interface AttributeSchema {
   readonly values?: readonly string[];
   readonly min?: number;
   readonly max?: number;
+  readonly maxLength?: number | null;
+  readonly pattern?: string | null;
+  readonly required?: boolean;
+  /** array 的元素类型。 */
+  readonly items?: AttributeType | null;
+  /** ref 的目标：content:{类型} / term:{分类法} / user。 */
+  readonly to?: string | null;
 }
 
 /** 内容模型的种类（与服务端 BlockContentKind 一致，GET /blocks 用小写）。 */
@@ -57,6 +64,34 @@ export function allowedChildren(content: ContentModel): readonly string[] | unde
   return content.allowed && content.allowed.length > 0 ? content.allowed : undefined;
 }
 
+/** 通用能力（服务端 BlockSupports）：声明了的，检查器自动给控件，渲染与画布都包上 class。 */
+export interface BlockSupportsModel {
+  /** 允许的对齐：left / center / right / wide / full；空表示不支持。 */
+  readonly align?: readonly string[];
+  readonly backgroundColor?: boolean;
+  readonly textColor?: boolean;
+  readonly padding?: boolean;
+  /** top / bottom。 */
+  readonly margin?: readonly string[];
+  readonly anchor?: boolean;
+  readonly className?: boolean;
+}
+
+/** 区块样式（主题 / 插件登记的 is-style-*）。 */
+export interface BlockStyleModel {
+  readonly name: string;
+  readonly label: string;
+}
+
+/** 变体：预设的属性组合。 */
+export interface BlockVariationModel {
+  readonly name: string;
+  readonly title: string;
+  readonly attributes: Readonly<Record<string, unknown>>;
+  readonly icon?: string | null;
+  readonly description?: string | null;
+}
+
 /** 区块定义。 */
 export interface BlockDefinition {
   readonly name: string;
@@ -67,6 +102,11 @@ export interface BlockDefinition {
   readonly content: ContentModel;
   /** 只能出现在这些父区块里（列只能在多列里、列表项只能在列表里）。 */
   readonly parent?: readonly string[];
+  /** 通用能力；没有表示什么都不支持（自定义类仍可用）。 */
+  readonly supports?: BlockSupportsModel;
+  /** 登记的样式变体。 */
+  readonly styles?: readonly BlockStyleModel[];
+  readonly variations?: readonly BlockVariationModel[];
   /** 下面这些来自 GET /blocks，本地镜像里没有。 */
   readonly description?: string | null;
   readonly keywords?: readonly string[];

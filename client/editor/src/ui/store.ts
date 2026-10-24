@@ -6,6 +6,7 @@ import type { EditorState, Transaction } from "prosemirror-state";
 import { useEffect, useState } from "preact/hooks";
 import type { Canvas } from "../canvas/create";
 import type { MountContext } from "../context";
+import { EMPTY_PALETTE, type ThemePalette } from "../inspector/controls/types";
 
 /** 编辑器状态源。 */
 export interface EditorStore {
@@ -14,6 +15,10 @@ export interface EditorStore {
   readonly context: MountContext | null;
   /** 当前文档状态。 */
   readonly state: EditorState;
+  /** 当前主题的预设（异步取回，取回前是空的）。 */
+  readonly palette: ThemePalette;
+  /** 换一份预设并通知。 */
+  setPalette(palette: ThemePalette): void;
   /** 订阅事务；返回退订函数。整棵树换掉（setTree）时没有事务，参数是 undefined。 */
   subscribe(listener: (transaction?: Transaction) => void): () => void;
   /** 通知订阅者（画布的 onTransaction 调）。 */
@@ -23,11 +28,19 @@ export interface EditorStore {
 /** 建状态源。 */
 export function createStore(canvas: Canvas, context: MountContext | null): EditorStore {
   const listeners = new Set<(transaction?: Transaction) => void>();
+  let palette: ThemePalette = EMPTY_PALETTE;
   return {
     canvas,
     context,
     get state() {
       return canvas.view.state;
+    },
+    get palette() {
+      return palette;
+    },
+    setPalette(next) {
+      palette = next;
+      for (const listener of listeners) listener();
     },
     subscribe(listener) {
       listeners.add(listener);

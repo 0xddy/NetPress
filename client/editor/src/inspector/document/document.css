@@ -1,0 +1,86 @@
+/* 检查器「文档」标签：统计与大纲。大纲缩进按 --d（H2 为 0），每级 14px。 */
+.npe-doc {
+  padding: var(--npa-sp-3);
+}
+
+/* 检查器侧栏本身有边界：这里的 np-box 不要阴影与边框，只留分组的标题行。 */
+.npe-doc-group {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.npe-doc-group > summary {
+  padding: var(--npa-sp-2) var(--npa-sp-2);
+}
+
+.npe-doc-group[open] > summary {
+  border-bottom: 0;
+}
+
+.npe-doc-group > .np-box__body {
+  padding: 0 var(--npa-sp-2) var(--npa-sp-2);
+  gap: var(--npa-sp-2);
+}
+
+.npe-doc-outline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.npe-doc-outline__item {
+  min-width: 0;
+}
+
+.npe-doc-outline__row {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-1-5);
+  width: 100%;
+  padding: var(--npa-sp-1) var(--npa-sp-1-5) var(--npa-sp-1)
+    calc(var(--npa-sp-1-5) + var(--d, 0) * 14px);
+  border: 0;
+  border-radius: var(--npa-r-sm);
+  background: transparent;
+  color: var(--npa-text);
+  font-size: var(--npa-fs-sm);
+  line-height: var(--npa-lh-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-doc-outline__row:hover {
+  background: var(--npa-surface-subtle);
+}
+
+.npe-doc-outline__row.is-current {
+  background: var(--npa-accent-soft);
+}
+
+.npe-doc-outline__row:focus-visible {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: -2px;
+}
+
+.npe-doc-outline__level {
+  flex: none;
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.npe-doc-outline__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.npe-doc-outline__hint {
+  margin: 0;
+}
