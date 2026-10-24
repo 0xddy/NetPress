@@ -43,6 +43,9 @@ public sealed partial class EventsPlugin : Plugin
     /// <summary>样式表句柄（输出成 <c>&lt;link id="events-css"&gt;</c>）。</summary>
     public const string StyleHandle = "events";
 
+    /// <summary>JS 应用页「日历」的地址。</summary>
+    public const string CalendarUrl = "/admin/events/calendar";
+
     /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services, PluginContext context)
     {
@@ -145,6 +148,11 @@ public sealed partial class EventsPlugin : Plugin
                 .Integer("defaultCapacity", "默认名额", min: 0)
                 .Integer("reminderDays", "提前几天提醒", min: 0, max: 30)
                 .Text("organizer", "默认主办方", maxLength: 100)));
+
+        // 9. JS 应用页：后台只出外壳、标题与一个挂载点，日历本体是插件 wwwroot 下的 ES 模块
+        //（共享依赖 react 由后台的 import map 提供，所以模块里不打包副本，也不需要构建步骤）
+        shell.Admin.Pages.Module(CalendarUrl, "日历", "admin/calendar.js", style: "admin/calendar.css", capability: Capabilities.Content(EventType, Capabilities.Edit));
+        shell.Admin.Menu.AddChild(AdminMenuIds.ContentType(EventType), "event:calendar", "日历", CalendarUrl, order: 40, capability: Capabilities.Content(EventType, Capabilities.Edit));
     }
 
     /// <inheritdoc />

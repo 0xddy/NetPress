@@ -14,6 +14,59 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-24 · 阶段 7 第 1 周：决定落地与技术验证——ProseMirror 直用、后台 import map 与 JS 应用页、设计板 E1–E4</h2>
+<p>用户确认了 <a href="38-block-editor-phase7.html">38</a> 的八个决定，D2 关闭（<a href="31-decisions.html">31</a>）。第 1 周按 38 §六：<code>client/editor</code> 工程、ProseMirror 直用的技术验证、后台 import map + CSP 随机数 + JS 应用页、设计板 E1–E4。验证数据在下面，周末 go / no-go 的结论：<strong>go</strong>。</p>
+
+<h3>技术验证（38 决定 1 的 go / no-go）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>验证项</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>区块定义 → ProseMirror schema，JSON 区块树 ↔ 文档往返</td><td>通过</td><td><code>client/editor/src/schema</code> 与 <code>src/serialize</code>：15 个核心区块里的 12 个先做定义（本地镜像，第 2 周换成 <code>GET /blocks</code>）；vitest 7 个：往返后字节相同、嵌套（多列 → 栏 → 图片）、未知区块原样保留、等于缺省值的属性省略、缺 id 的补 id、行内标记固定嵌套顺序（链接最外）、实体编码</td></tr>
+  <tr><td>200 个区块的长文输入延迟 p95 &lt; 50 ms</td><td>通过：p95 14.8 ms</td><td><code>EditorSpikeTests.二百个区块的长文输入延迟p95低于50毫秒</code>（Playwright 无头 Chromium，验证页由 <code>pnpm run build:spike</code> 产出，用路由从磁盘喂给浏览器）：在末尾连打 74 个中文字符，按 <code>beforeinput</code> 到下一帧量，200 块 p50 1.5 / p95 14.8 / max 17.4 ms；1000 块 p50 5.8 / p95 14.1 / max 18.7 ms（<code>artifacts/editor-spike/latency.json</code>）</td></tr>
+  <tr><td>中文输入法</td><td>通过</td><td>CDP <code>Input.imeSetComposition</code> + <code>insertText</code>：合成期间 <code>view.composing</code> 为真、候选拼音镜像进文档，合成结束换成「你好」、不留拼音、区块数不变</td></tr>
+  <tr><td>嵌套列表、撤销重做</td><td>通过</td><td>输入规则 <code>- </code> 建列表，Tab 嵌套；Ctrl Z 退回 5 个区块，Ctrl Y 重做</td></tr>
+  <tr><td>行内格式快捷键</td><td>通过</td><td>选中最后一段 Ctrl B → 存储里 <code>&lt;strong&gt;</code> 包住全段、原有 <code>&lt;em&gt;</code> 保留</td></tr>
+  <tr><td>拖放</td><td>通过</td><td>把手 <code>mousedown</code> 设节点选区、不 <code>preventDefault</code>，浏览器原生拖拽；Playwright <code>DragAndDrop</code> 把第一块拖到第四块后面，顺序变了、块数不变</td></tr>
+  <tr><td>复制粘贴后 id 不重复</td><td>通过</td><td>每个事务后 <code>idsPlugin</code> 给缺 id、重复 id 的节点补新 id（无头浏览器没有剪贴板，用 <code>insert</code> 一份同 id 副本代替粘贴）</td></tr>
+</table></div>
+<p>六个用例连跑三次全绿。vendor 构建：每个共享说明符一个文件（<code>wwwroot/editor/vendor/*.js</code>），prosemirror-view 142 KB、model 87 KB、transform 53 KB、state 24 KB，preact 16 KB、compat（<code>react</code>）13 KB；相互之间按相对路径引用，每个包只有一份；编辑器本体 <code>editor.js</code> 21 KB，把共享说明符当外部依赖。</p>
+
+<h3>本周验收对照（38 §六 第 1 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td><code>client/editor</code> 工程（Vite、vitest、stylelint、产物进 Admin）</td><td>通过</td><td><code>pnpm run build</code> = vendor 构建 + 编辑器构建 → <code>src/NetPress.Admin/wwwroot/editor/</code>（不进 git）；<code>typecheck</code> / <code>lint</code> / <code>test</code> 全过；<code>build:spike</code> → <code>artifacts/editor-spike</code></td></tr>
+  <tr><td>后台 import map + CSP 随机数 + JS 应用页</td><td>通过</td><td><code>ModulePageTests</code>（Acme 示例登记 <code>/admin/acme/board</code>：200 + 挂载点 + 模块地址 <code>/_plugins/netpress.tests.acme-plugin/{版本}/admin/board.js</code> + 上下文 JSON；无能力 403；没登记的地址仍 404；末尾斜杠也认；仪表盘含 import map 且排在 <code>blazor.web.js</code> 之前；配了 CSP 后响应头带随机数、四个页面上每个 <code>&lt;script&gt;</code> 都带同一个 nonce）；内核 <code>AdminPageRegistryTests</code>（重复 / 不在 /admin 下 / 大写 / 冻结后登记都报错、末尾斜杠归一、按插件归属）；npui <code>module.test.ts</code>（挂载并传 ctx、增强导航后元素脱离则卸载、失败态）</td></tr>
+  <tr><td>Events 示例顺带得到一个 JS 应用页</td><td>通过（两个示例）</td><td><code>EventsCalendarTests</code>（<code>/admin/events/calendar</code> 200、挂载点与模块 / 样式地址、菜单「日历」、无能力 403）；E2E <code>PluginFlowTests</code>：装上 HelloHooks 包后打开 <code>/admin/hello</code>，等到 <code>data-testid="hello-mounted"</code>、标题含登录名、控制台没有错误——真浏览器里 import map 解析了 <code>react</code>、nonce 放行了插件模块</td></tr>
+  <tr><td>设计板 E1–E4</td><td>已画，待审</td><td><a href="../prototype/ui/E1-Canvas.html">E1 画布与区块状态</a>、<a href="../prototype/ui/E2-Inserter.html">E2 插入器与斜杠菜单</a>、<a href="../prototype/ui/E3-Toolbars.html">E3 区块工具栏与行内格式</a>、<a href="../prototype/ui/E4-ListView.html">E4 列表视图</a>（石墨 1.0 体系，<code>_src/pages/E*.html</code>）</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 与内核（主管）</td><td><code>NetPress.Admin.AdminModulePage</code> / <code>IAdminPageRegistry</code>（<code>shell.Admin.Pages.Module(url, title, module, style, capability)</code>：地址必须在 <code>/admin/</code> 下、小写、全站唯一；模块地址插件写相对 <code>wwwroot</code>，核心写绝对）；内核 <code>AdminPageRegistry</code>（冻结、按插件归属）；<code>AdminImportMap</code>（说明符 → <code>/_content/NetPress.Admin/editor/vendor/*.js?v=</code>，顺序固定）</td></tr>
+  <tr><td>编辑器内核（主管）</td><td><code>client/editor</code>：<code>schema/definitions.ts</code>（定义形状 = 服务端 <code>BlockDefinition</code>：属性 schema + 内容模型 inline / textblocks / blocks / none）、<code>schema/schema.ts</code>（定义 → 节点与标记；<code>core/list-item</code> → <code>core_list_item</code>；未知 → <code>np_unknown</code>）、<code>serialize/json.ts</code>（确定性序列化）、<code>serialize/inline.ts</code>、<code>serialize/ids.ts</code>（8 位 base32）、<code>canvas/create.ts</code>（历史、键盘、输入规则、dropcursor、gapcursor、把手装饰、补 id 插件）、<code>main.ts</code>（<code>mount(el, ctx)</code>，读写 <code>data-np-body</code> 指向的 textarea，与第 3 周编辑器同一契约）、<code>editor.css</code>（<code>npe-*</code>）；三份 Vite 配置（编辑器 / vendor / 验证页）与 <code>shared.ts</code>（共享说明符单一来源）</td></tr>
+  <tr><td>后台运行时（执行者）</td><td><code>ModulePage.razor</code>（原 NotFoundPage：先查注册表，登记过就外壳 + 标题 + <code>data-np-mount="module"</code> + JSON 上下文；能力不够 403；没登记仍 404）、<code>AdminModuleUrls</code>（插件相对路径 → <code>/_plugins/{id}/{version}/…</code>，核心相对 → <code>/_content/NetPress.Admin/…</code>，插件不在列表里给「页面脚本没有加载」并记日志）、<code>AdminModuleContext</code>（源生成 JSON，<code>&lt;</code> 转义）、<code>AdminNonce</code>（每请求 32 位十六进制，存 <code>HttpContext.Items</code>）、<code>AdminApp.razor</code>（import map + 三个脚本的 nonce）、命令面板的数据脚本也带 nonce、<code>AdminOptions.ContentSecurityPolicy</code> + <code>AdminSecurityHeaders</code>（Order −400）、npui <code>behaviors/module.ts</code>（DOMContentLoaded 与 <code>blazor:enhancedload</code> 后挂载未挂的 <code>[data-np-mount="module"]</code>，样式表只加一次，<code>import()</code> 后调 <code>mount(el, ctx)</code>，元素脱离或 <code>pagehide</code> 时 <code>unmount</code>，失败显示「页面脚本没有加载」）</td></tr>
+  <tr><td>示例（执行者）</td><td>Events：<code>shell.Admin.Pages.Module("/admin/events/calendar", "日历", "admin/calendar.js", style: "admin/calendar.css", …)</code> + 菜单子项；<code>wwwroot/admin/calendar.js</code>（纯 ES 模块、<code>createElement</code>，取 <code>/api/{pluginId}/v1/upcoming</code>，按月分组；正在读取 / 最近没有活动 / 读不到活动 + 重试）、<code>calendar.css</code>（<code>ev-*</code>，只用令牌）。HelloHooks：<code>/admin/hello</code>「问候」+ <code>wwwroot/admin/hello.js</code>，csproj 把 <code>wwwroot/**</code> 打进包。顺手修了内核 <code>PluginInstaller</code> 的一个老 bug：非 lib 条目用 <code>ZipArchiveEntry</code> 对象比对，而解包时开的是另一个 ZipArchive——任何包的 <code>wwwroot</code> 从来没解出来过；改按条目名记，<code>PluginInstallerTests</code> 加断言，E2E 的 <code>TestPluginPackage</code> 打包 wwwroot。副作用：同一程序集在测试里用两个 ID 启用会撞 <code>/admin/hello</code>，依赖那一侧改打 ReadingTime 示例</td></tr>
+  <tr><td>设计板（主管）</td><td>E1：编辑器工具条（插入、撤销重做、列表视图、字数与块数、检查器开关）、画布里的静止 / 悬停 / 选中（浮动工具栏）/ 多选 / 拖放占位与幽灵 / 图片 / 多列里的插件预览区块 / 未知区块 / 出错（图片丢失）/ 末尾空段落提示；E2：插入器面板（搜索、区块 / 样板标签、最近使用、按分类、插件分组、搜索命中与空结果、容器里的限制）、斜杠菜单、空文档与区块之间的插入点；E3：区块工具栏（类型 / 变换、上下移、对齐、更多）、变换与更多菜单、行内格式工具栏与链接浮层、更多格式、图片区块的工具栏、对齐与宽度菜单；E4：列表视图（树、折叠、选中、拖动、插件与未知区块的标记、行菜单、键盘表）、长文的筛选</td></tr>
+  <tr><td>测试</td><td>新增：后台 <code>ModulePageTests</code> 与 <code>EventsCalendarTests</code>、内核 <code>AdminPageRegistryTests</code>、<code>PluginInstallerTests</code> 的 wwwroot 断言、端到端 <code>EditorSpikeTests</code> 6 个与 <code>PluginFlowTests</code> 的 JS 应用页步骤、npui <code>module.test.ts</code>、editor 的 vitest 7 个。Debug 与 Release 各 887 个测试：870 过、17 个默认跳过（端到端 8 + 验证 6 + 基准 3），Release 零警告，<code>dotnet format</code> 干净；端到端真跑 15 / 15；npui 与 editor 的 typecheck / lint / test / build 全过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>列表项与引用在 ProseMirror 里的形状</td><td>存储是「<code>text</code> 属性 + <code>children</code>」，ProseMirror 的节点不能既是文本块又装子块：列表项 / 引用的内容表达式是「第一个段落 + 允许的子区块」，序列化器把第一段映射回 <code>text</code>（内容模型 <code>textblocks</code>）。<code>core/list</code> 旧数据的 <code>items</code> 数组第 2 周在服务端读时转成子区块</td></tr>
+  <tr><td>节点名</td><td>内容表达式里只能用字母数字下划线：<code>core/list-item</code> → <code>core_list_item</code>，原名留在定义里；未知类型统一 <code>np_unknown</code>（原子，保留 JSON）</td></tr>
+  <tr><td>输入法与自动保存</td><td>ProseMirror 在合成期间把候选文字镜像进文档（<code>view.composing</code>），合成结束才换成最终文字——第 9 周的自动保存要在 composing 期间按兵不动</td></tr>
+  <tr><td>量延迟的起点</td><td>中文与 Playwright 的 <code>insertText</code> 不发 <code>keydown</code>，起点改用 <code>beforeinput</code>（物理按键、输入法、程序插入都触发）</td></tr>
+  <tr><td>把手拖拽</td><td>把手 <code>mousedown</code> 里 <code>preventDefault</code> 会让浏览器不发起原生拖拽——只设节点选区，不拦默认行为</td></tr>
+  <tr><td>Preact 11 的 compat 类型</td><td><code>preact/compat</code> 的声明用 <code>export =</code>，<code>export *</code> 再导出通不过 tsc；两个再导出文件从类型检查里排除（构建没有问题）</td></tr>
+  <tr><td>后台的 CSP 与管线顺序</td><td>管线贡献者排在 Order 0（API 子系统的路由与端点）之后的那一层，对匹配到端点的请求根本跑不到——CSP 头改到 Order −400；交互式 Blazor 缺省会在端点里写一条 <code>Content-Security-Policy: frame-ancestors 'self'</code> 把中间件的头覆盖掉，配了策略时由后台关掉它、策略缺 <code>frame-ancestors</code> 就补上；Blazor 静态渲染不注入内联脚本，严格的 <code>script-src 'nonce-…'</code> 可用（测试逐页断言）</td></tr>
+  <tr><td>图标</td><td>规范图标集缺图集、视频、嵌入、表格、多列、分组、按钮七个区块图标，设计板暂借 grid / monitor / external / layout / package / link——第 2 周补进 <code>NpIcons</code> 与画布组件</td></tr>
+  <tr><td>这周没做的</td><td>编辑器接进 P05 替换第 3 周编辑器（第 4 周）；<code>core/list</code> 旧 <code>items</code> 数组的读时转换与 <code>GET /blocks</code>（第 2 周）；七个区块图标；验证页里没有插入器 / 工具栏（第 5 周）；E5–E9（第 2 周末）；Events 的 <code>/upcoming</code> 没有地点字段，日历页的地点一行暂时空着</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>第 2 周按 38：block.json schema 文件与解析、<code>BlockDefinition</code> / <code>IBlockRegistry</code> / <code>shell.Blocks</code>、属性 schema 校验与默认值与版本迁移、supports 与约束、核心 15 个区块定义化、<code>GET /blocks</code> 全量定义（含 ETag）、诊断页多出区块注册表；设计板 E5–E9。E1–E4 先审：画布状态、插入器、工具栏、列表视图这四块定了，第 4、5 周照着做。</p>
+
 <h2>2026-10-24 · 阶段 6 第 6 周：任务队列 P24、诊断 P25、审计日志 P26、安装向导 P27、Playwright 主流程与 axe——阶段 6「管理后台」收尾</h2>
 <p>按 <a href="37-admin-phase6.html">37</a> 第 6 周的计划：工具页（任务队列、诊断、审计日志）、安装向导、Playwright 主流程、axe、收尾与验收；后端缺口里的审计日志（从 Action 钩子消费起步）与安装向导 API。按 <a href="33-collaboration.html">33</a> 分工：主管做 Events 示例的设置页（补齐 30 的「示例插件不写 Razor 就获得菜单、设置页、列表列」）、1 万条内容的列表基准、验收核对与收尾；五个执行者并行做审计日志（Opus）、安装向导（Opus）、Playwright + axe（Opus）、任务队列页（Sonnet）、诊断页（Sonnet）。</p>
 

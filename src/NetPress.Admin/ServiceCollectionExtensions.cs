@@ -65,6 +65,7 @@ public static class ServiceCollectionExtensions
             shell.AddCascadingAuthenticationState();
             shell.AddSingleton(new AdminPageCatalog(context.PluginAssemblies));
             shell.AddSingleton<NpText>();
+            shell.AddScoped(static sp => new AdminNonce(sp.GetService<IHttpContextAccessor>()));
             shell.AddScoped<AdminContext>();
             shell.AddScoped<AdminClock>();
             shell.AddScoped<AdminMenuService>();
@@ -96,6 +97,7 @@ public static class ServiceCollectionExtensions
         }));
         services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();
         services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
+        services.AddSingleton<IShellPipelineContributor, AdminSecurityHeaders>();
         services.AddSingleton<IShellPipelineContributor, SetupGate>();
         return services;
     }
@@ -170,7 +172,7 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>把后台的 Razor 组件端点（含插件页面）映射进 Shell 的端点表；插件页面路由不在 /admin/ 下的改成 404。</summary>
-    private sealed class AdminEndpoints(ILogger<AdminPageCatalog> logger) : IShellEndpointContributor
+    private sealed class AdminEndpoints(ILogger<AdminPageCatalog> logger, AdminOptions options) : IShellEndpointContributor
     {
         public int Order => 100;
 
@@ -194,7 +196,10 @@ public static class ServiceCollectionExtensions
             Endpoints.AccountActionEndpoints.Map(endpoints);
             Endpoints.ThemeActionEndpoints.Map(endpoints);
             Endpoints.JobActionEndpoints.Map(endpoints);
-            var components = endpoints.MapRazorComponents<AdminApp>().AddInteractiveServerRenderMode();
+            // 自己发 CSP 时关掉 Blazor 那条 frame-ancestors（它在端点里直接赋值，会盖掉管线里设好的头）；frame-ancestors 由管线补进策略里
+            var components = AdminSecurityHeaders.Template(options) is null
+                ? endpoints.MapRazorComponents<AdminApp>().AddInteractiveServerRenderMode()
+                : endpoints.MapRazorComponents<AdminApp>().AddInteractiveServerRenderMode(static server => server.ContentSecurityFrameAncestorsPolicy = null);
             if (catalog.Assemblies.Count > 0)
             {
                 components.AddAdditionalAssemblies([.. catalog.Assemblies]);
@@ -212,6 +217,49 @@ public static class ServiceCollectionExtensions
                         return Task.CompletedTask;
                     };
                 }
+            });
+        }
+    }
+
+    /// <summary>
+    /// <c>/admin</c> 下响应的 <c>Content-Security-Policy</c> 头：配了 <see cref="AdminOptions.ContentSecurityPolicy"/> 才发，
+    /// <c>{nonce}</c> 换成本次请求的随机数（与页面上每个 <c>&lt;script&gt;</c> 的 <c>nonce</c> 同一个，见 <see cref="AdminNonce"/>）。
+    /// 排在静态资源与端点前面。缺省时交互式 Blazor 自己会发一条 <c>frame-ancestors 'self'</c>（防嵌套），配了策略就由
+    /// <see cref="AdminEndpoints"/> 关掉它改由这里发，策略里没写 <c>frame-ancestors</c> 时自动补上，别把那层防护丢了。
+    /// </summary>
+    private sealed class AdminSecurityHeaders(AdminOptions options) : IShellPipelineContributor
+    {
+        // 必须排在路由与端点（API 子系统的管线，Order 0）前面：端点中间件会吃掉匹配到的请求，排在它后面的一层根本跑不到
+        public int Order => -400;
+
+        /// <summary>配好的策略模板（已补 <c>frame-ancestors</c>）；没配为 <see langword="null"/>。</summary>
+        public static string? Template(AdminOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            if (options.ContentSecurityPolicy is not { Length: > 0 } policy)
+            {
+                return null;
+            }
+
+            return policy.Contains("frame-ancestors", StringComparison.OrdinalIgnoreCase) ? policy : policy.TrimEnd(' ', ';') + "; frame-ancestors 'self'";
+        }
+
+        public void Configure(IApplicationBuilder app, ShellBuildContext context)
+        {
+            ArgumentNullException.ThrowIfNull(app);
+            if (Template(options) is not { } template)
+            {
+                return;
+            }
+
+            app.Use((http, next) =>
+            {
+                if (http.Request.Path.StartsWithSegments(AdminPaths.Root, StringComparison.OrdinalIgnoreCase))
+                {
+                    http.Response.Headers.ContentSecurityPolicy = template.Replace("{nonce}", AdminNonce.For(http), StringComparison.Ordinal);
+                }
+
+                return next(http);
             });
         }
     }
@@ -268,4 +316,7 @@ internal static partial class AdminLog
 {
     [LoggerMessage(EventId = 601, Level = LogLevel.Warning, Message = "插件页面 {Component} 的路由「{Route}」不在 /admin/ 下，不予映射")]
     public static partial void PluginPageRejected(ILogger logger, string component, string route);
+
+    [LoggerMessage(EventId = 602, Level = LogLevel.Warning, Message = "JS 应用页「{Url}」的模块地址「{Module}」解析不出来：插件 {PluginId} 不在当前站点运行时里")]
+    public static partial void ModuleUnresolved(ILogger logger, string url, string pluginId, string module);
 }

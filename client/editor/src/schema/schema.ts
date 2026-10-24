@@ -1,0 +1,208 @@
+/**
+ * 区块定义 → ProseMirror schema。一棵 ProseMirror 文档就是一棵区块树：
+ * 每种区块是一种节点，属性是节点属性，子区块是子节点；编辑器不认识的类型是一个原子节点 `np_unknown`，原样保留 JSON。
+ */
+import {
+  Schema,
+  type DOMOutputSpec,
+  type MarkSpec,
+  type Node,
+  type NodeSpec,
+} from "prosemirror-model";
+import type { BlockDefinition } from "./definitions";
+
+/** 未知区块的节点名。 */
+export const UNKNOWN = "np_unknown";
+
+/** 区块类型 → 节点名（内容表达式里只能用字母数字下划线）：`core/list-item` → `core_list_item`。 */
+export function nodeName(type: string): string {
+  return type.replace(/[^A-Za-z0-9_]/g, "_");
+}
+
+const SPACING_TYPES = new Set(["core/paragraph", "core/heading", "core/code"]);
+
+/** 节点的编辑视图（画布里怎么画）。没列出的容器画成 div.npe-block，原子画成占位。 */
+function toDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
+  switch (definition.name) {
+    case "core/paragraph":
+      return (node) => ["p", { class: "npe-p", "data-align": alignAttr(node.attrs.align) }, 0];
+    case "core/heading":
+      return (node) => [
+        `h${clampLevel(node.attrs.level)}`,
+        { "data-align": alignAttr(node.attrs.align) },
+        0,
+      ];
+    case "core/list":
+      return (node) =>
+        node.attrs.ordered
+          ? ["ol", { start: node.attrs.start === 1 ? null : node.attrs.start }, 0]
+          : ["ul", 0];
+    case "core/list-item":
+      return () => ["li", 0];
+    case "core/quote":
+      return () => ["blockquote", 0];
+    case "core/code":
+      return (node) => ["pre", { "data-language": node.attrs.language || null }, ["code", 0]];
+    case "core/image":
+      return (node) => {
+        const img: DOMOutputSpec = [
+          "img",
+          { src: node.attrs.src || null, alt: node.attrs.alt || "", draggable: "false" },
+        ];
+        return ["figure", { class: "npe-image", "data-align": alignAttr(node.attrs.align) }, img];
+      };
+    case "core/separator":
+      return () => ["hr"];
+    case "core/html":
+      return () => ["div", { class: "npe-atom npe-html" }, "HTML"];
+    case "core/columns":
+      return () => ["div", { class: "npe-columns" }, 0];
+    case "core/column":
+      return (node) => [
+        "div",
+        { class: "npe-column", style: node.attrs.width ? `flex-basis:${node.attrs.width}` : null },
+        0,
+      ];
+    case "core/group":
+      return () => ["div", { class: "npe-group" }, 0];
+    default:
+      return definition.content.kind === "none"
+        ? () => ["div", { class: "npe-atom", "data-block": definition.name }, definition.title]
+        : () => ["div", { class: "npe-block", "data-block": definition.name }, 0];
+  }
+}
+
+/** 粘贴 / 解析 HTML 时认哪些标签（只给核心文本区块；第 4 周的粘贴转换再扩）。 */
+function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
+  switch (definition.name) {
+    case "core/paragraph":
+      return [{ tag: "p" }];
+    case "core/heading":
+      return [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, attrs: { level } }));
+    case "core/list":
+      return [
+        { tag: "ul", attrs: { ordered: false } },
+        { tag: "ol", attrs: { ordered: true } },
+      ];
+    case "core/list-item":
+      return [{ tag: "li" }];
+    case "core/quote":
+      return [{ tag: "blockquote" }];
+    case "core/code":
+      return [{ tag: "pre", preserveWhitespace: "full" }];
+    case "core/separator":
+      return [{ tag: "hr" }];
+    default:
+      return undefined;
+  }
+}
+
+function alignAttr(value: unknown): string | null {
+  return typeof value === "string" && value !== "left" ? value : null;
+}
+
+function clampLevel(value: unknown): number {
+  const level = typeof value === "number" ? Math.round(value) : 2;
+  return Math.min(6, Math.max(1, level));
+}
+
+/** 内容表达式：按内容模型；同一组定义里按名字限定父子。 */
+function contentExpression(definition: BlockDefinition): string | undefined {
+  const content = definition.content;
+  switch (content.kind) {
+    case "inline":
+      return "inline*";
+    case "textblocks":
+      return `${nodeName("core/paragraph")} (${content.allowed.map(nodeName).join(" | ")})*`;
+    case "blocks":
+      return content.allowed ? `(${content.allowed.map(nodeName).join(" | ")})+` : "block+";
+    case "none":
+      return undefined;
+  }
+}
+
+/** 节点属性：`id` + 定义里除内容属性外的属性，缺省值取 schema 的 default（没有就 null）。 */
+function nodeAttrs(definition: BlockDefinition): Record<string, { default: unknown }> {
+  const attrs: Record<string, { default: unknown }> = { id: { default: null } };
+  const contentAttribute = "attribute" in definition.content ? definition.content.attribute : null;
+  for (const [name, schema] of Object.entries(definition.attributes)) {
+    if (name === contentAttribute) continue;
+    attrs[name] = { default: schema.default ?? null };
+  }
+  return attrs;
+}
+
+/** 行内标记：与服务端行内白名单一致；链接排最前，序列化时在最外层。 */
+const MARKS: Record<string, MarkSpec> = {
+  link: {
+    attrs: { href: {}, title: { default: null } },
+    inclusive: false,
+    parseDOM: [
+      {
+        tag: "a[href]",
+        getAttrs: (dom) => ({ href: dom.getAttribute("href"), title: dom.getAttribute("title") }),
+      },
+    ],
+    toDOM: (mark) => ["a", { href: mark.attrs.href, title: mark.attrs.title }, 0],
+  },
+  strong: { parseDOM: [{ tag: "strong" }, { tag: "b" }], toDOM: () => ["strong", 0] },
+  em: { parseDOM: [{ tag: "em" }, { tag: "i" }], toDOM: () => ["em", 0] },
+  underline: { parseDOM: [{ tag: "u" }], toDOM: () => ["u", 0] },
+  strike: { parseDOM: [{ tag: "s" }, { tag: "del" }], toDOM: () => ["s", 0] },
+  code: { parseDOM: [{ tag: "code" }], toDOM: () => ["code", 0] },
+  mark: { parseDOM: [{ tag: "mark" }], toDOM: () => ["mark", 0] },
+  sub: { parseDOM: [{ tag: "sub" }], toDOM: () => ["sub", 0] },
+  sup: { parseDOM: [{ tag: "sup" }], toDOM: () => ["sup", 0] },
+};
+
+/** 由区块定义生成 schema。 */
+export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
+  const nodes: Record<string, NodeSpec> = {
+    doc: { content: "block+" },
+    text: { group: "inline" },
+    hard_break: {
+      inline: true,
+      group: "inline",
+      selectable: false,
+      parseDOM: [{ tag: "br" }],
+      toDOM: () => ["br"],
+    },
+  };
+  for (const definition of definitions) {
+    const name = nodeName(definition.name);
+    const spec: NodeSpec = { attrs: nodeAttrs(definition), toDOM: toDOM(definition) };
+    // 只能出现在特定父区块里的，不进 block 组（内容表达式按名字指定）
+    if (!definition.parent) spec.group = "block";
+    const rules = parseDOM(definition);
+    if (rules) spec.parseDOM = rules;
+    const content = contentExpression(definition);
+    if (content) spec.content = content;
+    if (definition.content.kind === "none") {
+      spec.atom = true;
+      spec.draggable = true;
+      spec.selectable = true;
+    }
+    if (definition.content.kind === "inline") {
+      if (!SPACING_TYPES.has(definition.name)) spec.defining = true;
+      if (definition.name === "core/code") {
+        spec.code = true;
+        spec.marks = "";
+      }
+    }
+    if (definition.content.kind === "blocks") spec.isolating = definition.name === "core/column";
+    nodes[name] = spec;
+  }
+  nodes[UNKNOWN] = {
+    group: "block",
+    atom: true,
+    draggable: true,
+    selectable: true,
+    attrs: { id: { default: null }, type: { default: "" }, json: { default: "{}" } },
+    toDOM: (node) => [
+      "div",
+      { class: "npe-atom npe-unknown", "data-block": node.attrs.type },
+      String(node.attrs.type),
+    ],
+  };
+  return new Schema({ nodes, marks: MARKS });
+}

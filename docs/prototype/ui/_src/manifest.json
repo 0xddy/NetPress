@@ -98,6 +98,38 @@
   "shell": null
  },
  {
+  "id": "E1",
+  "stem": "E1-Canvas",
+  "title": "编辑器：画布与区块状态",
+  "h": 2100,
+  "shell": {
+   "cur": "posts",
+   "sub": 0,
+   "notices": 3
+  }
+ },
+ {
+  "id": "E2",
+  "stem": "E2-Inserter",
+  "title": "编辑器：插入器与斜杠菜单",
+  "h": 1500,
+  "shell": null
+ },
+ {
+  "id": "E3",
+  "stem": "E3-Toolbars",
+  "title": "编辑器：区块工具栏与行内格式",
+  "h": 1700,
+  "shell": null
+ },
+ {
+  "id": "E4",
+  "stem": "E4-ListView",
+  "title": "编辑器：列表视图",
+  "h": 1300,
+  "shell": null
+ },
+ {
   "id": "F0",
   "stem": "F0-Overview",
   "title": "概览",

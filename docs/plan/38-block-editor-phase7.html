@@ -53,9 +53,9 @@
 <div class="tbl-wrap"><table>
   <tr><th>项目</th><th>内容</th><th>依赖</th><th>产物</th></tr>
   <tr><td><code>client/editor</code>（pnpm 包 <code>@netpress/editor</code>）</td><td>编辑器应用：schema 生成、序列化、画布、插入器、列表视图、工具栏、检查器、粘贴转换、核心区块的编辑视图；样式用 npui 的令牌 <code>--npa-*</code>，类名前缀 <code>npe-*</code>（<code>np-editor-*</code> / <code>np-block-*</code> 留给前台，架构测试已锁）；vitest 单元测试</td><td>prosemirror-*（model / state / view / transform / history / keymap / commands / inputrules / dropcursor / gapcursor）、preact；与 <code>client/npui</code> 共用 <code>client/tsconfig.base.json</code> 与 stylelint</td><td><code>src/NetPress.Admin/wwwroot/editor/</code>：<code>editor.js</code>、<code>editor.css</code>、<code>vendor/</code>（prosemirror、preact 各一个文件，供 import map）；不进 git，随 Admin 项目构建</td></tr>
-  <tr><td><code>client/editor/sdk</code>（<code>@netpress/editor-sdk</code>）</td><td>给插件作者的类型与组件：<code>defineBlockEditor</code>、检查器控件、面板与插槽、<code>hooks</code> 过滤器、媒体 / 内容选择器；Vite 预设（外部化 <code>react</code> / <code>@netpress/editor-sdk</code>）</td><td>只依赖 <code>react</code>（= compat）</td><td>阶段 7 作为 workspace 包给模板项目用，类型声明随插件模板发；阶段 8 再发到 npm</td></tr>
+  <tr><td><code>client/editor-sdk</code>（<code>@netpress/editor-sdk</code>，与 <code>client/editor</code> 并列的 workspace 包——阶段 1 基座已经这样摆）</td><td>给插件作者的类型与组件：<code>defineBlockEditor</code>、检查器控件、面板与插槽、<code>hooks</code> 过滤器、媒体 / 内容选择器；Vite 预设（外部化 <code>react</code> / <code>@netpress/editor-sdk</code>）</td><td>只依赖 <code>react</code>（= compat）</td><td>阶段 7 作为 workspace 包给模板项目用，类型声明随插件模板发；阶段 8 再发到 npm</td></tr>
   <tr><td><code>src/NetPress.Blocks</code>（已有）</td><td>服务端区块系统：定义、注册表、schema 校验与迁移、渲染管线、缓存、核心区块渲染器、预览端点的服务</td><td>Sdk、Kernel</td><td>—</td></tr>
-  <tr><td><code>src/NetPress.Admin</code></td><td>编辑器宿主：P05 的正文插槽改成 JS 应用页挂载点；后台的 import map 与 CSP 随机数；<code>AdminPage.Module</code> 落地（编辑器是它的第一个用户，符合「内置模块先行」）</td><td>—</td><td>—</td></tr>
+  <tr><td><code>src/NetPress.Admin</code></td><td>编辑器宿主：P05 的正文插槽改成 JS 应用页挂载点；后台的 import map 与 CSP 随机数；<code>AdminPage.Module</code> 落地——实现为 <code>shell.Admin.Pages.Module(url, title, module, style, capability)</code>（编辑器是它的第一个用户，符合「内置模块先行」）</td><td>—</td><td>—</td></tr>
 </table></div>
 <p>不新开 .NET 项目：编辑器是 JS，服务端的区块系统已经有 <code>NetPress.Blocks</code>。</p>
 

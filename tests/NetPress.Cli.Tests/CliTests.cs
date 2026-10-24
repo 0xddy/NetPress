@@ -19,20 +19,25 @@ public sealed class CliTests : IDisposable
     /// <summary>示例插件的 NuGet 包 ID（nuspec 里的 id）。</summary>
     private const string SamplePackageId = "NetPress.Samples.HelloHooks";
 
+    /// <summary>依赖关系用例里依赖者借的程序集（见 <see cref="PackVariantAsync"/>）。</summary>
+    private const string DependentPackageId = "NetPress.Samples.ReadingTime";
+
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "netpress-tests", $"cli-{Guid.NewGuid():N}");
 
     /// <summary>仓库根：themes/ 与 appsettings 的起点（测试进程的工作目录是 artifacts/bin/…）。</summary>
     private static string RepositoryRoot { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(CliTests).Assembly.Location)!, "..", "..", "..", ".."));
 
     /// <summary>示例插件的输出目录：与本测试程序集同一配置（artifacts/bin/{项目}/{debug|release}）。不需要项目引用，只要路径。</summary>
-    private static string SampleDirectory
+    private static string SampleDirectory => SampleDirectoryOf(SamplePackageId);
+
+    /// <summary>某个示例插件项目的输出目录。</summary>
+    /// <param name="project">项目名。</param>
+    /// <returns>绝对路径。</returns>
+    private static string SampleDirectoryOf(string project)
     {
-        get
-        {
-            var testDirectory = Path.GetDirectoryName(typeof(CliTests).Assembly.Location)!;
-            var configuration = Path.GetFileName(testDirectory);
-            return Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "NetPress.Samples.HelloHooks", configuration));
-        }
+        var testDirectory = Path.GetDirectoryName(typeof(CliTests).Assembly.Location)!;
+        var configuration = Path.GetFileName(testDirectory);
+        return Path.GetFullPath(Path.Combine(testDirectory, "..", "..", project, configuration));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -571,14 +576,19 @@ public sealed class CliTests : IDisposable
         return await File.ReadAllTextAsync(Path.Combine(sample, "plugin.json"), Ct);
     }
 
-    /// <summary>用示例插件的程序集拼一个换了 ID（可带一条必需依赖）的包：依赖检查只看清单，不看代码。</summary>
+    /// <summary>
+    /// 用示例插件的程序集拼一个换了 ID（可带一条必需依赖）的包：依赖检查只看清单，不看代码。
+    /// 被依赖者用 HelloHooks，依赖者换另一个示例插件——同一个入口类当两个插件同时启用会撞上全站唯一的登记
+    /// （HelloHooks 的 JS 应用页地址 <c>/admin/hello</c>）。
+    /// </summary>
     /// <param name="directory">放包的目录。</param>
     /// <param name="pluginId">清单里的插件 ID。</param>
     /// <param name="dependsOn">必需依赖的插件 ID；<see langword="null"/> 为不依赖别人。</param>
     /// <returns>包路径与版本。</returns>
     private static async Task<(string Path, string Version)> PackVariantAsync(string directory, string pluginId, string? dependsOn)
     {
-        var manifest = JsonNode.Parse(await ReadSampleManifestAsync())!.AsObject();
+        var source = SampleDirectoryOf(dependsOn is null ? SamplePackageId : DependentPackageId);
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(source, "plugin.json"), Ct))!.AsObject();
         manifest["id"] = pluginId;
         manifest["name"] = pluginId;
         if (dependsOn is not null)
@@ -587,12 +597,13 @@ public sealed class CliTests : IDisposable
         }
 
         var version = manifest["version"]!.GetValue<string>();
+        var assemblyFile = manifest["assembly"]!.GetValue<string>();
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, $"{pluginId}.{version}.nupkg");
         using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
         {
             await WriteEntryAsync(zip, "plugin.json", manifest.ToJsonString());
-            zip.CreateEntryFromFile(Path.Combine(SampleDirectory, $"{SamplePackageId}.dll"), $"lib/net10.0/{SamplePackageId}.dll");
+            zip.CreateEntryFromFile(Path.Combine(source, assemblyFile), $"lib/net10.0/{assemblyFile}");
         }
 
         return (path, version);

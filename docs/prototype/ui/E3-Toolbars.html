@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetPress 后台设计 · E3 编辑器：区块工具栏与行内格式</title>
+<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="assets/board.css">
+<style>
+.pg-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 32px; }
+.pg-sec { display: flex; flex-direction: column; gap: 12px; }
+.pg-sec__t { font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
+.pg-sec__d { color: var(--npa-text-2); font-size: var(--npa-fs-sm); max-width: 720px; }
+.pg-row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.pg-stage { position: relative; width: 640px; padding: 56px 24px 24px 44px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); background: var(--npa-surface); }
+.pg-stage p { line-height: 26px; margin: 0; }
+.pg-stage .np-grip { position: absolute; top: 56px; left: 14px; }
+.pg-blk { position: relative; padding: 6px 8px; border: 1px solid var(--npa-border-strong); border-radius: var(--npa-r-md); box-shadow: var(--npa-shadow-2); }
+.pg-bt { position: absolute; top: -40px; left: -2px; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); box-shadow: var(--npa-shadow-2); z-index: var(--npa-z-popover); }
+.pg-bt .np-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--npa-border); }
+.pg-bt__type { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 6px; height: 28px; border-radius: var(--npa-r-sm); }
+.pg-tip { position: relative; display: inline-flex; }
+.pg-tip > .np-tooltip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: var(--npa-z-tooltip); white-space: nowrap; display: inline-flex; gap: 8px; align-items: center; }
+.pg-tip .np-kbd { font-size: 10px; background: transparent; color: inherit; border-color: currentColor; opacity: 0.7; }
+.pg-dd { width: 240px; }
+.pg-dd .np-dropdown__item { display: flex; align-items: center; gap: 10px; }
+.pg-dd .np-dropdown__item .np-kbd, .pg-dd .np-dropdown__item .pg-right { margin-left: auto; }
+.pg-sel { background: var(--npa-surface-selected); outline: 1px solid var(--npa-focus); }
+.pg-it { position: absolute; top: 14px; left: 120px; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); box-shadow: var(--npa-shadow-2); z-index: var(--npa-z-popover); }
+.pg-it .np-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--npa-border); }
+.pg-link { position: absolute; top: 58px; left: 120px; width: 340px; }
+.pg-link .np-popover__body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.pg-img { aspect-ratio: 16 / 6; border-radius: var(--npa-r-md); background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%); }
+.pg-cap { margin-top: 6px; color: var(--npa-text-2); font-size: var(--npa-fs-sm); text-align: center; }
+.pg-cap .pg-ph { color: var(--npa-text-3); }
+.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+</style>
+</head>
+<body class="proto">
+<div class="proto-bar"><a href="index.html">← 目录</a><span>E3 编辑器：区块工具栏与行内格式</span><span class="proto-bar__sp"></span><a href="E2-Inserter.html">上一张：E2 编辑器：插入器与斜杠菜单</a><a href="E4-ListView.html">下一张：E4 编辑器：列表视图</a></div>
+<div class="np-scope pg-wrap">
+  <div class="pg-sec">
+    <div class="pg-sec__t">区块工具栏</div>
+    <div class="pg-sec__d">选中区块时浮在区块左上方，不占画布空间；第一个按钮是区块类型，点开可变换；拖动用左侧把手。工具提示带快捷键。</div>
+    <div class="pg-row">
+      <div class="pg-stage">
+        <button type="button" class="np-grip" aria-label="拖动段落"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+        <div class="pg-blk">
+          <div class="pg-bt" role="toolbar" aria-label="段落">
+            <button type="button" class="np-btn np-btn--ghost np-btn--sm pg-bt__type" aria-haspopup="menu" aria-label="段落，变换为"><svg data-icon="paragraph" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13"></path></svg><svg data-icon="chevron-down" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+            <span class="np-sep"></span>
+            <span class="pg-tip"><button type="button" class="np-icon-btn np-icon-btn--sm is-hover" aria-label="上移"><svg data-icon="chevron-up" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 14.5l6-6 6 6"></path></svg></button><span class="np-tooltip np-arrow" data-placement="bottom" role="tooltip">上移<kbd class="np-kbd">Ctrl Alt ↑</kbd></span></span>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下移"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+            <span class="np-sep"></span>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="对齐" aria-haspopup="menu"><svg data-icon="layout" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM3 9.5h18M10 9.5V20"></path></svg></button>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="更多" aria-haspopup="menu"><svg data-icon="more-v" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M11.25 5.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 18.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+          </div>
+          <p>后来定了一个笨办法：先按路线分组，再按一天里的时间段分，最后才挑。</p>
+        </div>
+      </div>
+      <div class="np-stack" style="gap: 16px;">
+        <div class="np-dropdown pg-dd" role="menu" aria-label="变换为">
+          <div class="np-dropdown__label">变换为</div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="true"><svg data-icon="paragraph" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13"></path></svg><span>段落</span><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><svg data-icon="heading" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 4.5v15M18 4.5v15M6 12h12"></path></svg><span>标题</span></div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><svg data-icon="list" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg><span>列表</span></div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><svg data-icon="quote" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 9.75a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0M4 9.75V8.5a3 3 0 0 1 3-3M9.5 9.75a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0M9.5 9.75V8.5a3 3 0 0 1 3-3M16 6.5h4.5M16 10h4.5M3.5 14.5h17M3.5 18.5h17"></path></svg><span>引用</span></div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><svg data-icon="code" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 7.5L3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 5l-3 14"></path></svg><span>代码</span></div>
+          <div class="np-dropdown__sep"></div>
+          <div class="np-dropdown__label">包进</div>
+          <div class="np-dropdown__item" role="menuitem"><svg data-icon="package" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"></path></svg><span>分组</span></div>
+          <div class="np-dropdown__item" role="menuitem"><svg data-icon="layout" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM3 9.5h18M10 9.5V20"></path></svg><span>多列</span></div>
+        </div>
+        <div class="np-dropdown pg-dd" role="menu" aria-label="更多">
+          <div class="np-dropdown__item" role="menuitem"><svg data-icon="chevron-up" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 14.5l6-6 6 6"></path></svg><span>在前面插入</span></div>
+          <div class="np-dropdown__item" role="menuitem"><svg data-icon="chevron-down" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg><span>在后面插入</span></div>
+          <div class="np-dropdown__sep"></div>
+          <div class="np-dropdown__item" role="menuitem"><svg data-icon="copy" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg><span>复制</span><kbd class="np-kbd">Ctrl C</kbd></div>
+          <div class="np-dropdown__item" role="menuitem"><svg data-icon="plus" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg><span>重复一份</span><kbd class="np-kbd">Ctrl Shift D</kbd></div>
+          <div class="np-dropdown__item" role="menuitem"><svg data-icon="code" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 7.5L3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 5l-3 14"></path></svg><span>复制 HTML</span></div>
+          <div class="np-dropdown__sep"></div>
+          <div class="np-dropdown__item np-dropdown__item--danger" role="menuitem"><svg data-icon="trash" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 7h16M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6 7l.8 12.2a2 2 0 0 0 2 1.8h6.4a2 2 0 0 0 2-1.8L18 7M10 11v6M14 11v6"></path></svg><span>删除</span><kbd class="np-kbd">Del</kbd></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-sec">
+    <div class="pg-sec__t">行内格式与链接</div>
+    <div class="pg-sec__d">选中文字时在选区上方出现，只放最常用的；更多格式收进「更多」。点链接按钮或按 Ctrl K 打开链接浮层，回车应用。</div>
+    <div class="pg-row">
+      <div class="pg-stage" style="padding-top: 72px; padding-bottom: 150px;">
+        <button type="button" class="np-grip" aria-label="拖动段落" style="top: 72px;"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+        <div class="pg-it" role="toolbar" aria-label="格式">
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="加粗" aria-pressed="true"><svg data-icon="bold" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M7 4.5h6a3.75 3.75 0 0 1 0 7.5H7zM7 12h7a3.75 3.75 0 0 1 0 7.5H7z"></path></svg></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="斜体" aria-pressed="false"><svg data-icon="italic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 4.5h8M6 19.5h8M15 4.5l-6 15"></path></svg></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下划线" aria-pressed="false"><span style="text-decoration: underline; font-size: 14px; font-weight: 600;">U</span></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="删除线" aria-pressed="false"><span style="text-decoration: line-through; font-size: 14px; font-weight: 600;">S</span></button>
+          <span class="np-sep"></span>
+          <button type="button" class="np-icon-btn np-icon-btn--sm is-hover" aria-label="链接" aria-pressed="true"><svg data-icon="link" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"></path></svg></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="行内代码" aria-pressed="false"><svg data-icon="code" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 7.5L3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 5l-3 14"></path></svg></button>
+          <span class="np-sep"></span>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="更多格式" aria-haspopup="menu"><svg data-icon="more-v" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M11.25 5.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 18.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+        </div>
+        <div class="np-popover pg-link" role="dialog" aria-label="链接">
+          <div class="np-popover__body">
+            <div class="np-field">
+              <label class="np-label" for="e3-url">地址</label>
+              <input class="np-input np-input--sm" id="e3-url" value="https://example.com/qinling">
+            </div>
+            <label class="np-switch"><input type="checkbox"><span class="np-switch__track"></span><span class="np-switch__text">新窗口打开</span></label>
+            <div class="np-row" style="justify-content: flex-end; gap: 8px;">
+              <button type="button" class="np-btn np-btn--sm np-btn--link np-btn--link-danger">去掉链接</button>
+              <span class="np-spacer"></span>
+              <button type="button" class="np-btn np-btn--sm">取消</button>
+              <button type="button" class="np-btn np-btn--sm np-btn--primary">应用</button>
+            </div>
+          </div>
+        </div>
+        <p>后来定了一个笨办法：先按路线分组，再按一天里的时间段分，<strong class="pg-sel">最后才挑</strong>。挑出来的每一张都当场写好替代文本。</p>
+      </div>
+      <div class="np-dropdown pg-dd" role="menu" aria-label="更多格式">
+        <div class="np-dropdown__item" role="menuitemcheckbox" aria-checked="false"><span style="background: #FFF3B0; padding: 0 4px; border-radius: 3px;">高亮</span></div>
+        <div class="np-dropdown__item" role="menuitemcheckbox" aria-checked="false"><span>上标 <sup>2</sup></span></div>
+        <div class="np-dropdown__item" role="menuitemcheckbox" aria-checked="false"><span>下标 <sub>2</sub></span></div>
+        <div class="np-dropdown__sep"></div>
+        <div class="np-dropdown__item" role="menuitem"><svg data-icon="close" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 6l12 12M18 6L6 18"></path></svg><span>清除格式</span><kbd class="np-kbd">Ctrl \</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-sec">
+    <div class="pg-sec__t">媒体区块的工具栏</div>
+    <div class="pg-sec__d">同一条工具栏，按区块换中间那一段：图片多了对齐宽度与「更换」，说明文字就地编辑。</div>
+    <div class="pg-stage">
+      <button type="button" class="np-grip" aria-label="拖动图片"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+      <div class="pg-blk">
+        <div class="pg-bt" role="toolbar" aria-label="图片">
+          <button type="button" class="np-btn np-btn--ghost np-btn--sm pg-bt__type" aria-haspopup="menu" aria-label="图片，变换为"><svg data-icon="media" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg><svg data-icon="chevron-down" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+          <span class="np-sep"></span>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上移"><svg data-icon="chevron-up" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 14.5l6-6 6 6"></path></svg></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下移"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+          <span class="np-sep"></span>
+          <button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-haspopup="menu">宽<svg data-icon="chevron-down" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+          <button type="button" class="np-btn np-btn--ghost np-btn--sm">更换</button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="链接" aria-haspopup="dialog"><svg data-icon="link" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"></path></svg></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="更多" aria-haspopup="menu"><svg data-icon="more-v" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M11.25 5.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 18.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+        </div>
+        <div class="pg-img" role="img" aria-label="图片：秦岭秋色"></div>
+        <div class="pg-cap"><span class="pg-ph">写一句说明…</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-sec">
+    <div class="pg-sec__t">对齐与宽度菜单</div>
+    <div class="pg-grid">
+      <div class="np-dropdown pg-dd" role="menu" aria-label="对齐">
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="true"><span>居左</span><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>居中</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>居右</span></div>
+      </div>
+      <div class="np-dropdown pg-dd" role="menu" aria-label="宽度">
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>正文宽</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="true"><span>宽</span><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>通栏</span></div>
+        <div class="np-dropdown__sep"></div>
+        <div class="np-dropdown__hint">主题 Aurora 支持宽与通栏。</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

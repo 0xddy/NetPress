@@ -1,24 +1,26 @@
 import { fileURLToPath } from "node:url";
-import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { SHARED_SPECIFIERS } from "./shared";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 
-// 产物是 ES 模块，由宿主通过 import map 加载；React 等共享依赖由宿主提供，不重复打包。
+// 编辑器本体：ES 模块，共享依赖（react = preact/compat、prosemirror-*、editor-sdk）不打包，运行期由后台的 import map 解析。
 export default defineConfig({
-  plugins: [react()],
+  esbuild: { jsx: "automatic", jsxImportSource: "preact" },
   build: {
+    cssMinify: false,
     lib: {
-      entry: `${here}src/main.tsx`,
+      entry: `${here}src/main.ts`,
       formats: ["es"],
       fileName: () => "editor.js",
       cssFileName: "editor",
     },
     outDir: `${here}../../src/NetPress.Admin/wwwroot/editor`,
-    emptyOutDir: true,
+    // vendor 构建先清空目录，这里不再清
+    emptyOutDir: false,
     sourcemap: true,
     rollupOptions: {
-      external: ["react", "react-dom", "react-dom/client", "react/jsx-runtime"],
+      external: [...SHARED_SPECIFIERS],
     },
   },
 });

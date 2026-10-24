@@ -703,17 +703,26 @@ public sealed class PluginInstallApiTests
     /// <summary>依赖关系用例里的依赖者。</summary>
     private const string DependentId = "netpress.tests.dep-user";
 
+    /// <summary>
+    /// 依赖者借的程序集：被依赖者用 HelloHooks，依赖者换另一个示例插件。
+    /// 同一个入口类当两个插件同时启用会撞上全站唯一的登记（HelloHooks 的 JS 应用页地址 <c>/admin/hello</c>），
+    /// 而依赖检查只看清单不看代码，所以换个程序集就行。
+    /// </summary>
+    private const string DependentProject = "NetPress.Samples.ReadingTime";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>示例插件的输出目录：与本测试程序集同一配置（artifacts/bin/{项目}/{debug|release}）。</summary>
-    private static string SampleDirectory
+    private static string SampleDirectory => SampleDirectoryOf("NetPress.Samples.HelloHooks");
+
+    /// <summary>某个示例插件项目的输出目录。</summary>
+    /// <param name="project">项目名。</param>
+    /// <returns>绝对路径。</returns>
+    private static string SampleDirectoryOf(string project)
     {
-        get
-        {
-            var testDirectory = Path.GetDirectoryName(typeof(PluginInstallApiTests).Assembly.Location)!;
-            var configuration = Path.GetFileName(testDirectory);
-            return Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "NetPress.Samples.HelloHooks", configuration));
-        }
+        var testDirectory = Path.GetDirectoryName(typeof(PluginInstallApiTests).Assembly.Location)!;
+        var configuration = Path.GetFileName(testDirectory);
+        return Path.GetFullPath(Path.Combine(testDirectory, "..", "..", project, configuration));
     }
 
     [Fact]
@@ -976,7 +985,8 @@ public sealed class PluginInstallApiTests
     /// <summary>示例插件的程序集 + 改过 ID 与 dependencies 的清单：依赖检查只看清单，不看代码。</summary>
     private static byte[] BuildVariantPackage(string pluginId, string? dependsOn)
     {
-        var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(SampleDirectory, "plugin.json")))!.AsObject();
+        var directory = SampleDirectoryOf(dependsOn is null ? PackageId : DependentProject);
+        var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "plugin.json")))!.AsObject();
         manifest["id"] = pluginId;
         manifest["name"] = pluginId;
         if (dependsOn is not null)
@@ -984,11 +994,12 @@ public sealed class PluginInstallApiTests
             manifest["dependencies"] = new JsonObject { [dependsOn] = ">=0.1.0" };
         }
 
+        var assemblyFile = manifest["assembly"]!.GetValue<string>();
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
             Add(zip, "plugin.json", Encoding.UTF8.GetBytes(manifest.ToJsonString()));
-            Add(zip, $"lib/net10.0/{AssemblyFile}", File.ReadAllBytes(Path.Combine(SampleDirectory, AssemblyFile)));
+            Add(zip, $"lib/net10.0/{assemblyFile}", File.ReadAllBytes(Path.Combine(directory, assemblyFile)));
         }
 
         return buffer.ToArray();

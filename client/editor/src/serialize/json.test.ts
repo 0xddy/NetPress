@@ -1,0 +1,141 @@
+import type { BlockTree } from "@netpress/editor-sdk";
+import { describe, expect, it } from "vitest";
+import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
+import { buildSchema, nodeName } from "../schema/schema";
+import { createCodec, docToTree, treeToDoc } from "./json";
+
+const schema = buildSchema(CORE_BLOCKS);
+const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
+
+const sample: BlockTree = {
+  v: 1,
+  blocks: [
+    { id: "h1x", type: "core/heading", attrs: { text: "报名须知", level: 3 } },
+    { id: "p7k", type: "core/paragraph", attrs: { text: "请提前 <strong>15 分钟</strong>到场。" } },
+    {
+      id: "c2m",
+      type: "core/columns",
+      children: [
+        {
+          id: "c2a",
+          type: "core/column",
+          children: [
+            { id: "i9q", type: "core/image", attrs: { media: 42, src: "/u/a.jpg", alt: "会场" } },
+          ],
+        },
+        {
+          id: "c2b",
+          type: "core/column",
+          children: [{ id: "e3d", type: "acme/event-card", attrs: { event: 1024, showMap: true } }],
+        },
+      ],
+    },
+    {
+      id: "l1",
+      type: "core/list",
+      attrs: { ordered: true },
+      children: [
+        { id: "l1a", type: "core/list-item", attrs: { text: "第一" } },
+        {
+          id: "l1b",
+          type: "core/list-item",
+          attrs: { text: "第二" },
+          children: [
+            {
+              id: "l1c",
+              type: "core/list",
+              children: [{ id: "l1d", type: "core/list-item", attrs: { text: "嵌套" } }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "q1",
+      type: "core/quote",
+      attrs: { text: "山不在高", citation: "刘禹锡" },
+      children: [{ id: "q1p", type: "core/paragraph", attrs: { text: "有仙则名" } }],
+    },
+    { id: "s1", type: "core/separator" },
+  ],
+};
+
+describe("区块树 ↔ 文档", () => {
+  it("往返后字节相同", () => {
+    const doc = treeToDoc(codec, sample);
+    const back = docToTree(codec, doc);
+    expect(JSON.stringify(back)).toBe(JSON.stringify(sample));
+    expect(JSON.stringify(docToTree(codec, treeToDoc(codec, back)))).toBe(JSON.stringify(sample));
+  });
+
+  it("类型映射到节点，嵌套保留", () => {
+    const doc = treeToDoc(codec, sample);
+    expect(doc.child(0).type.name).toBe(nodeName("core/heading"));
+    expect(doc.child(2).child(0).type.name).toBe("core_column");
+    expect(doc.child(3).child(1).child(1).type.name).toBe("core_list");
+    expect(doc.child(4).type.name).toBe("core_quote");
+    expect(doc.child(4).childCount).toBe(2);
+  });
+
+  it("未知区块原样保留", () => {
+    const doc = treeToDoc(codec, sample);
+    const unknown = doc.child(2).child(1).child(0);
+    expect(unknown.type.name).toBe("np_unknown");
+    expect(unknown.attrs.type).toBe("acme/event-card");
+    expect(docToTree(codec, doc).blocks[2]!.children![1]!.children![0]).toEqual({
+      id: "e3d",
+      type: "acme/event-card",
+      attrs: { event: 1024, showMap: true },
+    });
+  });
+
+  it("等于缺省值的属性省略，缺 id 的补 id", () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        { id: "a", type: "core/heading", attrs: { level: 2, align: "left", text: "x" } },
+        { id: "", type: "core/paragraph" },
+      ],
+    };
+    const back = docToTree(codec, treeToDoc(codec, tree));
+    expect(back.blocks[0]).toEqual({ id: "a", type: "core/heading", attrs: { text: "x" } });
+    expect(back.blocks[1]!.id).toMatch(/^[0-9a-z]{8}$/);
+    expect(back.blocks[1]!.attrs).toBeUndefined();
+  });
+
+  it("行内标记按固定顺序嵌套，链接在最外层", () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        {
+          id: "p",
+          type: "core/paragraph",
+          attrs: { text: '<em><a href="/x"><strong>粗斜链</strong></a></em> 与 <code>code</code>' },
+        },
+      ],
+    };
+    const back = docToTree(codec, treeToDoc(codec, tree));
+    expect(back.blocks[0]!.attrs!.text).toBe(
+      '<a href="/x"><strong><em>粗斜链</em></strong></a> 与 <code>code</code>',
+    );
+  });
+
+  it("空树给一个空段落，空文档的树是空的", () => {
+    const doc = treeToDoc(codec, { v: 1, blocks: [] });
+    expect(doc.childCount).toBe(1);
+    expect(doc.child(0).type.name).toBe("core_paragraph");
+    const back = docToTree(codec, doc);
+    expect(back.blocks).toHaveLength(1);
+    expect(back.blocks[0]!.type).toBe("core/paragraph");
+  });
+
+  it("文本里的尖括号与和号按实体输出", () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [{ id: "p", type: "core/paragraph", attrs: { text: "a &lt; b &amp;&amp; c" } }],
+    };
+    const back = docToTree(codec, treeToDoc(codec, tree));
+    expect(back.blocks[0]!.attrs!.text).toBe("a &lt; b &amp;&amp; c");
+    expect(treeToDoc(codec, tree).child(0).textContent).toBe("a < b && c");
+  });
+});

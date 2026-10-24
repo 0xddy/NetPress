@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetPress 后台设计 · E2 编辑器：插入器与斜杠菜单</title>
+<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="assets/board.css">
+<style>
+.pg-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 32px; }
+.pg-sec { display: flex; flex-direction: column; gap: 12px; }
+.pg-sec__t { font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
+.pg-sec__d { color: var(--npa-text-2); font-size: var(--npa-fs-sm); max-width: 720px; }
+.pg-two { display: grid; grid-template-columns: 420px 1fr; gap: 24px; align-items: start; }
+.pg-ins { width: 400px; display: flex; flex-direction: column; }
+.pg-ins .np-popover__head { padding: 10px 12px; }
+.pg-ins__body { display: flex; flex-direction: column; gap: 14px; padding: 12px; max-height: 520px; overflow: auto; }
+.pg-ins__group { display: flex; flex-direction: column; gap: 6px; }
+.pg-ins__gt { color: var(--npa-text-2); font-size: var(--npa-fs-xs); font-weight: var(--npa-fw-medium); letter-spacing: 0.02em; }
+.pg-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pg-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px 8px; border: 1px solid transparent; border-radius: var(--npa-r-md); font-size: var(--npa-fs-sm); color: var(--npa-text); background: transparent; }
+.pg-tile:hover, .pg-tile.is-hover { border-color: var(--npa-border); background: var(--npa-surface-subtle); }
+.pg-tile.is-focus { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
+.pg-tile[disabled] { color: var(--npa-text-3); }
+.pg-tile .np-badge { font-size: 10px; }
+.pg-recent { display: flex; gap: 6px; }
+.pg-recent .pg-tile { flex: 1; padding: 8px 4px 6px; }
+.pg-slash { position: relative; max-width: 640px; padding: 20px 24px 200px 44px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); background: var(--npa-surface); }
+.pg-slash p { line-height: 26px; }
+.pg-slash .np-grip { position: absolute; top: 20px; left: 14px; }
+.pg-menu { position: absolute; left: 44px; top: 52px; width: 300px; }
+.pg-menu .np-dropdown__item { display: flex; align-items: center; gap: 10px; }
+.pg-menu .np-dropdown__item .np-kbd { margin-left: auto; }
+.pg-menu__foot { display: flex; gap: 10px; padding: 6px 12px; border-top: 1px solid var(--npa-border); color: var(--npa-text-3); font-size: var(--npa-fs-xs); }
+.pg-canvas { position: relative; max-width: 640px; padding: 20px 24px 20px 44px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); background: var(--npa-surface); }
+.pg-canvas p { line-height: 26px; margin: 0 0 8px; }
+.pg-gap { position: relative; height: 18px; margin: 0; }
+.pg-gap::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--npa-border-strong); }
+.pg-gap .np-icon-btn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--npa-surface); border: 1px solid var(--npa-border-strong); border-radius: 50%; }
+.pg-ph { color: var(--npa-text-3); }
+</style>
+</head>
+<body class="proto">
+<div class="proto-bar"><a href="index.html">← 目录</a><span>E2 编辑器：插入器与斜杠菜单</span><span class="proto-bar__sp"></span><a href="E1-Canvas.html">上一张：E1 编辑器：画布与区块状态</a><a href="E3-Toolbars.html">下一张：E3 编辑器：区块工具栏与行内格式</a></div>
+<div class="np-scope pg-wrap">
+  <div class="pg-sec">
+    <div class="pg-sec__t">插入器面板</div>
+    <div class="pg-sec__d">从工具条的「插入」或区块之间的「+」打开，锚在按钮下方。搜索框自动聚焦；最近用过的排最前；按分类分组，插件的区块单独一组。点一下插到当前区块后面，拖到画布里也行。</div>
+    <div class="pg-two">
+      <div class="np-popover pg-ins" role="dialog" aria-label="插入区块">
+        <div class="np-popover__head">
+          <div class="np-input-wrap" style="width: 100%;"><svg data-icon="search" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><input class="np-input np-input--sm" placeholder="搜索区块" aria-label="搜索区块"></div>
+        </div>
+        <div class="np-tabs np-tabs--card" role="tablist" style="padding: 0 12px;">
+          <button type="button" class="np-tabs__item is-current" role="tab" aria-selected="true">区块</button>
+          <button type="button" class="np-tabs__item" role="tab" aria-selected="false">样板</button>
+        </div>
+        <div class="pg-ins__body">
+          <div class="pg-ins__group">
+            <div class="pg-ins__gt">最近使用</div>
+            <div class="pg-recent">
+              <button type="button" class="pg-tile"><svg data-icon="paragraph" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13"></path></svg>段落</button>
+              <button type="button" class="pg-tile"><svg data-icon="heading" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 4.5v15M18 4.5v15M6 12h12"></path></svg>标题</button>
+              <button type="button" class="pg-tile"><svg data-icon="media" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg>图片</button>
+              <button type="button" class="pg-tile"><svg data-icon="list" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg>列表</button>
+              <button type="button" class="pg-tile"><svg data-icon="calendar" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1 -2.5 2.5h-12a2.5 2.5 0 0 1 -2.5 -2.5v-10.5a2.5 2.5 0 0 1 2.5 -2.5zM3.5 10h17M8 3v4M16 3v4"></path></svg>活动卡片</button>
+            </div>
+          </div>
+          <div class="pg-ins__group">
+            <div class="pg-ins__gt">文本</div>
+            <div class="pg-tiles">
+              <button type="button" class="pg-tile"><svg data-icon="paragraph" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13"></path></svg>段落</button>
+              <button type="button" class="pg-tile"><svg data-icon="heading" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 4.5v15M18 4.5v15M6 12h12"></path></svg>标题</button>
+              <button type="button" class="pg-tile is-hover"><svg data-icon="list" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg>列表</button>
+              <button type="button" class="pg-tile"><svg data-icon="quote" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 9.75a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0M4 9.75V8.5a3 3 0 0 1 3-3M9.5 9.75a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0M9.5 9.75V8.5a3 3 0 0 1 3-3M16 6.5h4.5M16 10h4.5M3.5 14.5h17M3.5 18.5h17"></path></svg>引用</button>
+              <button type="button" class="pg-tile"><svg data-icon="code" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 7.5L3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 5l-3 14"></path></svg>代码</button>
+              <button type="button" class="pg-tile"><svg data-icon="grid" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM5.5 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5z"></path></svg>表格</button>
+            </div>
+          </div>
+          <div class="pg-ins__group">
+            <div class="pg-ins__gt">媒体</div>
+            <div class="pg-tiles">
+              <button type="button" class="pg-tile"><svg data-icon="media" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg>图片</button>
+              <button type="button" class="pg-tile"><svg data-icon="grid" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM5.5 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5z"></path></svg>图集</button>
+              <button type="button" class="pg-tile"><svg data-icon="monitor" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM8 20h8M12 16v4"></path></svg>视频</button>
+              <button type="button" class="pg-tile"><svg data-icon="external" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg>嵌入</button>
+            </div>
+          </div>
+          <div class="pg-ins__group">
+            <div class="pg-ins__gt">设计</div>
+            <div class="pg-tiles">
+              <button type="button" class="pg-tile"><svg data-icon="layout" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM3 9.5h18M10 9.5V20"></path></svg>多列</button>
+              <button type="button" class="pg-tile"><svg data-icon="package" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"></path></svg>分组</button>
+              <button type="button" class="pg-tile"><svg data-icon="link" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"></path></svg>按钮</button>
+              <button type="button" class="pg-tile"><svg data-icon="divider" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.5 3.5h11a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5v-2a1.5 1.5 0 0 1 1.5 -1.5zM3 12h18M6.5 15.5h11a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5v-2a1.5 1.5 0 0 1 1.5 -1.5z"></path></svg>分隔线</button>
+              <button type="button" class="pg-tile"><svg data-icon="code" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 7.5L3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 5l-3 14"></path></svg>HTML</button>
+            </div>
+          </div>
+          <div class="pg-ins__group">
+            <div class="pg-ins__gt">活动日历</div>
+            <div class="pg-tiles">
+              <button type="button" class="pg-tile"><svg data-icon="calendar" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1 -2.5 2.5h-12a2.5 2.5 0 0 1 -2.5 -2.5v-10.5a2.5 2.5 0 0 1 2.5 -2.5zM3.5 10h17M8 3v4M16 3v4"></path></svg>活动卡片</button>
+              <button type="button" class="pg-tile"><svg data-icon="list" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg>近期活动</button>
+            </div>
+          </div>
+        </div>
+        <div class="np-popover__foot np-text-sm np-muted" style="padding: 8px 12px;">也可以在空段落里输入 /</div>
+      </div>
+
+      <div class="np-stack">
+        <div class="np-popover pg-ins" role="dialog" aria-label="插入区块" style="width: 400px;">
+          <div class="np-popover__head">
+            <div class="np-input-wrap" style="width: 100%;"><svg data-icon="search" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><input class="np-input np-input--sm" value="表" aria-label="搜索区块"></div>
+          </div>
+          <div class="pg-ins__body">
+            <div class="pg-ins__group">
+              <div class="pg-tiles">
+                <button type="button" class="pg-tile is-focus"><svg data-icon="grid" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 4h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM5.5 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5zM15 13.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-3.5a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5z"></path></svg>表格</button>
+                <button type="button" class="pg-tile"><svg data-icon="code" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 7.5L3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 5l-3 14"></path></svg>报名表单<span class="np-badge np-badge--outline">插件</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="np-popover pg-ins" role="dialog" aria-label="插入区块" style="width: 400px;">
+          <div class="np-popover__head">
+            <div class="np-input-wrap" style="width: 100%;"><svg data-icon="search" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><input class="np-input np-input--sm" value="轮播" aria-label="搜索区块"></div>
+          </div>
+          <div class="pg-ins__body">
+            <div class="np-empty np-empty--sm">
+              <div class="np-empty__title">没有叫「轮播」的区块</div>
+              <a class="np-btn np-btn--sm" href="P20-PluginInstall.html">找插件</a>
+            </div>
+          </div>
+        </div>
+        <div class="np-popover pg-ins" role="dialog" aria-label="插入区块" style="width: 400px;">
+          <div class="pg-ins__body">
+            <div class="pg-ins__group">
+              <div class="pg-ins__gt">在多列里</div>
+              <div class="pg-tiles">
+                <button type="button" class="pg-tile"><svg data-icon="layout" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM3 9.5h18M10 9.5V20"></path></svg>栏</button>
+                <button type="button" class="pg-tile" disabled><svg data-icon="paragraph" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13"></path></svg>段落</button>
+                <button type="button" class="pg-tile" disabled><svg data-icon="media" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg>图片</button>
+              </div>
+              <span class="np-help">多列里只能放栏。</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-sec">
+    <div class="pg-sec__t">斜杠菜单</div>
+    <div class="pg-sec__d">在空段落或光标处输入 /，边打边筛；回车插入，Esc 关闭并留下输入的字。菜单最多列 8 项，再多就提示去搜索。</div>
+    <div class="pg-slash">
+      <button type="button" class="np-grip" aria-label="拖动段落"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+      <p>/列|</p>
+      <div class="np-dropdown pg-menu" role="listbox" aria-label="插入区块">
+        <div class="np-dropdown__item is-current" role="option" aria-selected="true"><svg data-icon="list" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg><span>列表</span><kbd class="np-kbd">↵</kbd></div>
+        <div class="np-dropdown__item" role="option"><svg data-icon="layout" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM3 9.5h18M10 9.5V20"></path></svg><span>多列</span></div>
+        <div class="np-dropdown__item" role="option"><svg data-icon="list" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg><span>近期活动</span><span class="np-badge np-badge--outline">插件</span></div>
+        <div class="pg-menu__foot"><span>↑↓ 选择</span><span>↵ 插入</span><span>Esc 关闭</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-sec">
+    <div class="pg-sec__t">空文档与区块之间的插入点</div>
+    <div class="pg-sec__d">新文档只有一个空段落和一句提示；鼠标停在两个区块之间时出现插入点，点「+」打开插入器并插在这一位置。</div>
+    <div class="pg-two">
+      <div class="pg-canvas">
+        <p class="pg-ph">输入文字，或按 / 插入区块</p>
+      </div>
+      <div class="pg-canvas">
+        <p>去年秋天从秦岭回来，相机里攒了一千二百多张照片。</p>
+        <div class="pg-gap"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="在这里插入"><svg data-icon="plus" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+        <p>按日期一股脑儿塞进文件夹，过了半年再找，连哪张是在太白山拍的都想不起来。</p>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

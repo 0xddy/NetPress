@@ -1,15 +1,100 @@
-np-block-editor {
-  display: block;
+/* 编辑器画布（第 1 周：只有内核需要的最小样式；前缀 npe-，令牌用 --npa-*，不碰前台保留的 np-block-* / np-editor-*） */
+.npe-canvas {
+  position: relative;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface);
 }
 
-.np-editor-placeholder {
-  padding: 2rem;
-  border: 1px dashed var(--np-admin-border, #d0d7de);
-  border-radius: 0.75rem;
-  color: var(--np-admin-muted, #656d76);
+.npe-doc {
+  outline: none;
+  padding: var(--npa-sp-4) var(--npa-sp-5) var(--npa-sp-4) var(--npa-sp-8);
+  min-height: 12em;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.npe-doc > * {
+  position: relative;
+  margin: 0 0 var(--npa-sp-3);
+}
+
+.npe-doc > *:last-child {
+  margin-bottom: 0;
+}
+
+.npe-handle {
+  position: absolute;
+  top: 0.35em;
+  left: calc(-1 * var(--npa-sp-6));
+  width: var(--npa-sp-4);
+  height: var(--npa-sp-4);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-border-strong);
+  opacity: 0;
+  cursor: grab;
+  user-select: none;
+}
+
+.npe-doc > *:hover > .npe-handle,
+.npe-doc > .ProseMirror-selectednode > .npe-handle {
+  opacity: 1;
+}
+
+.npe-doc .ProseMirror-selectednode {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 2px;
+}
+
+.npe-dropcursor {
+  background: var(--npa-focus);
+}
+
+.npe-columns {
+  display: flex;
+  gap: var(--npa-sp-4);
+}
+
+.npe-column {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: var(--npa-sp-2);
+  border: 1px dashed var(--npa-border);
+  border-radius: var(--npa-r-sm);
+}
+
+.npe-group {
+  padding: var(--npa-sp-3);
+  border: 1px dashed var(--npa-border);
+  border-radius: var(--npa-r-sm);
+}
+
+.npe-atom {
+  padding: var(--npa-sp-3);
+  border: 1px dashed var(--npa-border-strong);
+  border-radius: var(--npa-r-sm);
+  color: var(--npa-text-3);
   text-align: center;
 }
 
-.np-editor-placeholder__meta {
-  font-size: 0.875rem;
+.npe-image img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.npe-doc [data-align="center"] {
+  text-align: center;
+}
+
+.npe-doc [data-align="right"] {
+  text-align: right;
+}
+
+.npe-doc pre {
+  padding: var(--npa-sp-3);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface-subtle);
+  font-family: var(--npa-font-mono);
+  font-size: var(--npa-fs-sm);
 }

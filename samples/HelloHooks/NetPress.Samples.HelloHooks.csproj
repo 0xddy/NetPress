@@ -5,4 +5,9 @@
     <Description>NetPress 示例插件：用 Filter 改标题、用 Action 记日志。</Description>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 插件目录下的 wwwroot 由宿主出成 /_plugins/{id}/{version}/… -->
+    <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
+  </ItemGroup>
+
 </Project>

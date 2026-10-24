@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { init, mountModules } from "./module";
+import type { AdminModule, ModuleContext } from "./module";
+
+const CTX: ModuleContext = {
+  apiBase: "/api/v1",
+  csrf: { header: "X-CSRF-Token", token: "tok" },
+  user: { id: 1, name: "管理员", capabilities: ["site:settings"] },
+  locale: "zh-CN",
+  page: { url: "/admin/acme/board", title: "看板", pluginId: "netpress.tests.acme-plugin" },
+};
+
+function page(ctx: ModuleContext | string = CTX, style?: string): string {
+  const raw = typeof ctx === "string" ? ctx : JSON.stringify(ctx);
+  const styleAttr = style === undefined ? "" : ` data-np-style="${style}"`;
+  return `<div class="pg-module" data-np-mount="module" data-np-module="/_plugins/acme/1.0.0/admin/board.js"${styleAttr} data-enhance-nav="false"><script type="application/json" data-np-ctx>${raw}</script></div>`;
+}
+
+function mount(): HTMLElement {
+  return document.querySelector<HTMLElement>("[data-np-mount='module']")!;
+}
+
+beforeEach(() => {
+  document.body.innerHTML = "";
+  document.head.querySelectorAll("link[rel='stylesheet']").forEach((link) => link.remove());
+  vi.restoreAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  init();
+});
+
+describe('[data-np-mount="module"]', () => {
+  it("挂载时把元素与 ctx 交给默认导出，并加上模块自己的样式表", async () => {
+    document.body.innerHTML = page(CTX, "/_plugins/acme/1.0.0/admin/board.css");
+    const mounted = vi.fn(() => undefined);
+    const load = vi.fn((): Promise<AdminModule> => Promise.resolve({ default: mounted }));
+
+    await mountModules(load);
+
+    expect(load).toHaveBeenCalledWith("/_plugins/acme/1.0.0/admin/board.js");
+    expect(mounted).toHaveBeenCalledWith(mount(), CTX);
+    expect(
+      document.head.querySelector<HTMLLinkElement>("link[rel='stylesheet']")?.getAttribute("href"),
+    ).toBe("/_plugins/acme/1.0.0/admin/board.css");
+
+    // 同一轮里不会挂第二次
+    await mountModules(load);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("换页之后给已经摘掉的挂载点调 unmount", async () => {
+    document.body.innerHTML = page();
+    const unmount = vi.fn();
+    await mountModules(() => Promise.resolve({ default: () => unmount }));
+    const el = mount();
+
+    document.dispatchEvent(new Event("blazor:enhancedload"));
+    expect(unmount).not.toHaveBeenCalled();
+
+    el.remove();
+    document.dispatchEvent(new Event("blazor:enhancedload"));
+    expect(unmount).toHaveBeenCalledTimes(1);
+  });
+
+  it("模块加载失败时页面上只留一句话", async () => {
+    document.body.innerHTML = page();
+
+    await mountModules(() => Promise.reject(new Error("404")));
+
+    const alert = mount().querySelector(".np-inline-alert");
+    expect(alert?.textContent).toBe("页面脚本没有加载");
+    expect(alert?.getAttribute("role")).toBe("alert");
+    expect(alert?.classList.contains("np-inline-alert--danger")).toBe(true);
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it("ctx 不是合法 JSON 时也只留一句话，不去取模块", async () => {
+    document.body.innerHTML = page("{坏的");
+    const load = vi.fn((): Promise<AdminModule> => Promise.resolve({}));
+
+    await mountModules(load);
+
+    expect(load).not.toHaveBeenCalled();
+    expect(mount().querySelector(".np-inline-alert")?.textContent).toBe("页面脚本没有加载");
+  });
+});

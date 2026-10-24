@@ -1,0 +1,162 @@
+<!--page {"id":"E3","stem":"E3-Toolbars","title":"编辑器：区块工具栏与行内格式","h":1700,"shell":null} -->
+<style>
+.pg-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 32px; }
+.pg-sec { display: flex; flex-direction: column; gap: 12px; }
+.pg-sec__t { font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
+.pg-sec__d { color: var(--npa-text-2); font-size: var(--npa-fs-sm); max-width: 720px; }
+.pg-row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.pg-stage { position: relative; width: 640px; padding: 56px 24px 24px 44px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); background: var(--npa-surface); }
+.pg-stage p { line-height: 26px; margin: 0; }
+.pg-stage .np-grip { position: absolute; top: 56px; left: 14px; }
+.pg-blk { position: relative; padding: 6px 8px; border: 1px solid var(--npa-border-strong); border-radius: var(--npa-r-md); box-shadow: var(--npa-shadow-2); }
+.pg-bt { position: absolute; top: -40px; left: -2px; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); box-shadow: var(--npa-shadow-2); z-index: var(--npa-z-popover); }
+.pg-bt .np-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--npa-border); }
+.pg-bt__type { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 6px; height: 28px; border-radius: var(--npa-r-sm); }
+.pg-tip { position: relative; display: inline-flex; }
+.pg-tip > .np-tooltip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: var(--npa-z-tooltip); white-space: nowrap; display: inline-flex; gap: 8px; align-items: center; }
+.pg-tip .np-kbd { font-size: 10px; background: transparent; color: inherit; border-color: currentColor; opacity: 0.7; }
+.pg-dd { width: 240px; }
+.pg-dd .np-dropdown__item { display: flex; align-items: center; gap: 10px; }
+.pg-dd .np-dropdown__item .np-kbd, .pg-dd .np-dropdown__item .pg-right { margin-left: auto; }
+.pg-sel { background: var(--npa-surface-selected); outline: 1px solid var(--npa-focus); }
+.pg-it { position: absolute; top: 14px; left: 120px; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); box-shadow: var(--npa-shadow-2); z-index: var(--npa-z-popover); }
+.pg-it .np-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--npa-border); }
+.pg-link { position: absolute; top: 58px; left: 120px; width: 340px; }
+.pg-link .np-popover__body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.pg-img { aspect-ratio: 16 / 6; border-radius: var(--npa-r-md); background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%); }
+.pg-cap { margin-top: 6px; color: var(--npa-text-2); font-size: var(--npa-fs-sm); text-align: center; }
+.pg-cap .pg-ph { color: var(--npa-text-3); }
+.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+</style>
+<div class="np-scope pg-wrap">
+  <div class="pg-sec">
+    <div class="pg-sec__t">区块工具栏</div>
+    <div class="pg-sec__d">选中区块时浮在区块左上方，不占画布空间；第一个按钮是区块类型，点开可变换；拖动用左侧把手。工具提示带快捷键。</div>
+    <div class="pg-row">
+      <div class="pg-stage">
+        <button type="button" class="np-grip" aria-label="拖动段落"><np-icon name="grip" size="16"></np-icon></button>
+        <div class="pg-blk">
+          <div class="pg-bt" role="toolbar" aria-label="段落">
+            <button type="button" class="np-btn np-btn--ghost np-btn--sm pg-bt__type" aria-haspopup="menu" aria-label="段落，变换为"><np-icon name="paragraph" size="16"></np-icon><np-icon name="chevron-down" size="14"></np-icon></button>
+            <span class="np-sep"></span>
+            <span class="pg-tip"><button type="button" class="np-icon-btn np-icon-btn--sm is-hover" aria-label="上移"><np-icon name="chevron-up" size="16"></np-icon></button><span class="np-tooltip np-arrow" data-placement="bottom" role="tooltip">上移<kbd class="np-kbd">Ctrl Alt ↑</kbd></span></span>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下移"><np-icon name="chevron-down" size="16"></np-icon></button>
+            <span class="np-sep"></span>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="对齐" aria-haspopup="menu"><np-icon name="layout" size="16"></np-icon></button>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="更多" aria-haspopup="menu"><np-icon name="more-v" size="16"></np-icon></button>
+          </div>
+          <p>后来定了一个笨办法：先按路线分组，再按一天里的时间段分，最后才挑。</p>
+        </div>
+      </div>
+      <div class="np-stack" style="gap: 16px;">
+        <div class="np-dropdown pg-dd" role="menu" aria-label="变换为">
+          <div class="np-dropdown__label">变换为</div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="true"><np-icon name="paragraph" size="18"></np-icon><span>段落</span><np-icon name="check" size="16"></np-icon></div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><np-icon name="heading" size="18"></np-icon><span>标题</span></div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><np-icon name="list" size="18"></np-icon><span>列表</span></div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><np-icon name="quote" size="18"></np-icon><span>引用</span></div>
+          <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><np-icon name="code" size="18"></np-icon><span>代码</span></div>
+          <div class="np-dropdown__sep"></div>
+          <div class="np-dropdown__label">包进</div>
+          <div class="np-dropdown__item" role="menuitem"><np-icon name="package" size="18"></np-icon><span>分组</span></div>
+          <div class="np-dropdown__item" role="menuitem"><np-icon name="layout" size="18"></np-icon><span>多列</span></div>
+        </div>
+        <div class="np-dropdown pg-dd" role="menu" aria-label="更多">
+          <div class="np-dropdown__item" role="menuitem"><np-icon name="chevron-up" size="18"></np-icon><span>在前面插入</span></div>
+          <div class="np-dropdown__item" role="menuitem"><np-icon name="chevron-down" size="18"></np-icon><span>在后面插入</span></div>
+          <div class="np-dropdown__sep"></div>
+          <div class="np-dropdown__item" role="menuitem"><np-icon name="copy" size="18"></np-icon><span>复制</span><kbd class="np-kbd">Ctrl C</kbd></div>
+          <div class="np-dropdown__item" role="menuitem"><np-icon name="plus" size="18"></np-icon><span>重复一份</span><kbd class="np-kbd">Ctrl Shift D</kbd></div>
+          <div class="np-dropdown__item" role="menuitem"><np-icon name="code" size="18"></np-icon><span>复制 HTML</span></div>
+          <div class="np-dropdown__sep"></div>
+          <div class="np-dropdown__item np-dropdown__item--danger" role="menuitem"><np-icon name="trash" size="18"></np-icon><span>删除</span><kbd class="np-kbd">Del</kbd></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-sec">
+    <div class="pg-sec__t">行内格式与链接</div>
+    <div class="pg-sec__d">选中文字时在选区上方出现，只放最常用的；更多格式收进「更多」。点链接按钮或按 Ctrl K 打开链接浮层，回车应用。</div>
+    <div class="pg-row">
+      <div class="pg-stage" style="padding-top: 72px; padding-bottom: 150px;">
+        <button type="button" class="np-grip" aria-label="拖动段落" style="top: 72px;"><np-icon name="grip" size="16"></np-icon></button>
+        <div class="pg-it" role="toolbar" aria-label="格式">
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="加粗" aria-pressed="true"><np-icon name="bold" size="16"></np-icon></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="斜体" aria-pressed="false"><np-icon name="italic" size="16"></np-icon></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下划线" aria-pressed="false"><span style="text-decoration: underline; font-size: 14px; font-weight: 600;">U</span></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="删除线" aria-pressed="false"><span style="text-decoration: line-through; font-size: 14px; font-weight: 600;">S</span></button>
+          <span class="np-sep"></span>
+          <button type="button" class="np-icon-btn np-icon-btn--sm is-hover" aria-label="链接" aria-pressed="true"><np-icon name="link" size="16"></np-icon></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="行内代码" aria-pressed="false"><np-icon name="code" size="16"></np-icon></button>
+          <span class="np-sep"></span>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="更多格式" aria-haspopup="menu"><np-icon name="more-v" size="16"></np-icon></button>
+        </div>
+        <div class="np-popover pg-link" role="dialog" aria-label="链接">
+          <div class="np-popover__body">
+            <div class="np-field">
+              <label class="np-label" for="e3-url">地址</label>
+              <input class="np-input np-input--sm" id="e3-url" value="https://example.com/qinling">
+            </div>
+            <label class="np-switch"><input type="checkbox"><span class="np-switch__track"></span><span class="np-switch__text">新窗口打开</span></label>
+            <div class="np-row" style="justify-content: flex-end; gap: 8px;">
+              <button type="button" class="np-btn np-btn--sm np-btn--link np-btn--link-danger">去掉链接</button>
+              <span class="np-spacer"></span>
+              <button type="button" class="np-btn np-btn--sm">取消</button>
+              <button type="button" class="np-btn np-btn--sm np-btn--primary">应用</button>
+            </div>
+          </div>
+        </div>
+        <p>后来定了一个笨办法：先按路线分组，再按一天里的时间段分，<strong class="pg-sel">最后才挑</strong>。挑出来的每一张都当场写好替代文本。</p>
+      </div>
+      <div class="np-dropdown pg-dd" role="menu" aria-label="更多格式">
+        <div class="np-dropdown__item" role="menuitemcheckbox" aria-checked="false"><span style="background: #FFF3B0; padding: 0 4px; border-radius: 3px;">高亮</span></div>
+        <div class="np-dropdown__item" role="menuitemcheckbox" aria-checked="false"><span>上标 <sup>2</sup></span></div>
+        <div class="np-dropdown__item" role="menuitemcheckbox" aria-checked="false"><span>下标 <sub>2</sub></span></div>
+        <div class="np-dropdown__sep"></div>
+        <div class="np-dropdown__item" role="menuitem"><np-icon name="close" size="18"></np-icon><span>清除格式</span><kbd class="np-kbd">Ctrl \</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-sec">
+    <div class="pg-sec__t">媒体区块的工具栏</div>
+    <div class="pg-sec__d">同一条工具栏，按区块换中间那一段：图片多了对齐宽度与「更换」，说明文字就地编辑。</div>
+    <div class="pg-stage">
+      <button type="button" class="np-grip" aria-label="拖动图片"><np-icon name="grip" size="16"></np-icon></button>
+      <div class="pg-blk">
+        <div class="pg-bt" role="toolbar" aria-label="图片">
+          <button type="button" class="np-btn np-btn--ghost np-btn--sm pg-bt__type" aria-haspopup="menu" aria-label="图片，变换为"><np-icon name="media" size="16"></np-icon><np-icon name="chevron-down" size="14"></np-icon></button>
+          <span class="np-sep"></span>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上移"><np-icon name="chevron-up" size="16"></np-icon></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下移"><np-icon name="chevron-down" size="16"></np-icon></button>
+          <span class="np-sep"></span>
+          <button type="button" class="np-btn np-btn--ghost np-btn--sm" aria-haspopup="menu">宽<np-icon name="chevron-down" size="14"></np-icon></button>
+          <button type="button" class="np-btn np-btn--ghost np-btn--sm">更换</button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="链接" aria-haspopup="dialog"><np-icon name="link" size="16"></np-icon></button>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="更多" aria-haspopup="menu"><np-icon name="more-v" size="16"></np-icon></button>
+        </div>
+        <div class="pg-img" role="img" aria-label="图片：秦岭秋色"></div>
+        <div class="pg-cap"><span class="pg-ph">写一句说明…</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-sec">
+    <div class="pg-sec__t">对齐与宽度菜单</div>
+    <div class="pg-grid">
+      <div class="np-dropdown pg-dd" role="menu" aria-label="对齐">
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="true"><span>居左</span><np-icon name="check" size="16"></np-icon></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>居中</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>居右</span></div>
+      </div>
+      <div class="np-dropdown pg-dd" role="menu" aria-label="宽度">
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>正文宽</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="true"><span>宽</span><np-icon name="check" size="16"></np-icon></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>通栏</span></div>
+        <div class="np-dropdown__sep"></div>
+        <div class="np-dropdown__hint">主题 Aurora 支持宽与通栏。</div>
+      </div>
+    </div>
+  </div>
+</div>

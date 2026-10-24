@@ -4,9 +4,10 @@ using System.Text;
 namespace NetPress.E2E.Tests;
 
 /// <summary>
-/// 拼一个能真装上、真启用的插件包：<c>plugin.json</c> + <c>lib/net10.0/</c> 下的主程序集 + nuspec（包 ID = 插件 ID）。
-/// 主程序集借示例插件 HelloHooks 编译出来的真程序集，所以审计读元数据、启用时加载程序集这两步都有东西可读。
-/// 拼包的办法与 <c>tests/NetPress.Admin.Tests/PluginInstallTests.cs</c> 的夹具一样，这里自己一份，不改别人的测试。
+/// 拼一个能真装上、真启用的插件包：<c>plugin.json</c> + <c>lib/net10.0/</c> 下的主程序集 + <c>wwwroot/</c> + nuspec（包 ID = 插件 ID）。
+/// 主程序集借示例插件 HelloHooks 编译出来的真程序集，所以审计读元数据、启用时加载程序集这两步都有东西可读；
+/// <c>wwwroot</c> 原样进包（安装器把 <c>lib/{tfm}/</c> 平铺到根、其余原样解开），装上后由宿主出成 <c>/_plugins/{id}/{version}/…</c>，
+/// 它的 JS 应用页才加载得到。拼包的办法与 <c>tests/NetPress.Admin.Tests/PluginInstallTests.cs</c> 的夹具一样，这里自己一份，不改别人的测试。
 /// </summary>
 internal static class TestPluginPackage
 {
@@ -20,6 +21,18 @@ internal static class TestPluginPackage
     public const string Name = "HelloHooks 示例";
 
     private const string AssemblyFile = "NetPress.Samples.HelloHooks.dll";
+
+    /// <summary>JS 应用页的模块在包里的路径（装上后出成 <c>/_plugins/{id}/{version}/admin/hello.js</c>）。</summary>
+    public const string ModuleEntry = "wwwroot/admin/hello.js";
+
+    /// <summary>包里的全部条目名（装包前看一眼包布局用）。</summary>
+    /// <returns>条目名。</returns>
+    public static IReadOnlyList<string> Entries()
+    {
+        using var buffer = new MemoryStream(Build());
+        using var zip = new ZipArchive(buffer, ZipArchiveMode.Read);
+        return [.. zip.Entries.Select(static e => e.FullName)];
+    }
 
     /// <summary>包内容。</summary>
     /// <returns>nupkg 的字节。</returns>
@@ -61,10 +74,34 @@ internal static class TestPluginPackage
         {
             Add(zip, "plugin.json", Encoding.UTF8.GetBytes(manifest));
             Add(zip, "lib/net10.0/" + AssemblyFile, File.ReadAllBytes(assembly));
+            foreach (var (entry, file) in StaticFiles())
+            {
+                Add(zip, entry, File.ReadAllBytes(file));
+            }
+
             Add(zip, Id + ".nuspec", Encoding.UTF8.GetBytes(nuspec));
         }
 
         return buffer.ToArray();
+    }
+
+    /// <summary>示例插件产物里的 <c>wwwroot</c>（相对路径一律用 <c>/</c>，zip 里不写反斜杠）。</summary>
+    private static List<(string Entry, string File)> StaticFiles()
+    {
+        var root = Path.Combine(RepoPaths.SampleBin, "wwwroot");
+        if (!Directory.Exists(root))
+        {
+            throw new InvalidOperationException($"缺少示例插件的静态资源 {root}。先跑 dotnet build samples/HelloHooks。");
+        }
+
+        var files = new List<(string Entry, string File)>();
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            files.Add(("wwwroot/" + Path.GetRelativePath(root, file).Replace('\\', '/'), file));
+        }
+
+        files.Sort(static (a, b) => string.CompareOrdinal(a.Entry, b.Entry));
+        return files;
     }
 
     private static void Add(ZipArchive zip, string path, byte[] content)

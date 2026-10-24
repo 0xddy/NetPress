@@ -27,11 +27,11 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
     [Fact]
     public async Task 安装上传的包并启用()
     {
-        // 上传 nupkg：解包到 {安装目录}/{id}/{版本}/（lib/net10.0 平铺到根）、留包与元数据、刷新目录，再按版本启用
+        // 上传 nupkg：解包到 {安装目录}/{id}/{版本}/（lib/net10.0 平铺到根，wwwroot 等原样）、留包与元数据、刷新目录，再按版本启用
         var root = NewRoot();
         try
         {
-            var package = TestPackages.Build();
+            var package = TestPackages.Build(extra: [("wwwroot/admin/hello.js", System.Text.Encoding.UTF8.GetBytes("export default () => () => {};\n"))]);
             await using var fixture = new ShellFixture();
             await using var site = await CreateSiteAsync(fixture, root);
             var installer = Installer(site);
@@ -44,6 +44,7 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             Assert.Equal(directory, result.Directory);
             Assert.True(File.Exists(Path.Combine(directory, "plugin.json")), "清单没有解包");
             Assert.True(File.Exists(Path.Combine(directory, TestPackages.AssemblyFile)), "主程序集没有平铺到版本目录的根");
+            Assert.True(File.Exists(Path.Combine(directory, "wwwroot", "admin", "hello.js")), "包里 lib 之外的文件（wwwroot）没有原样解包，JS 应用页的模块就出不去");
             Assert.True(File.Exists(Path.Combine(directory, "package.nupkg")), "没有留下包文件");
             Assert.True(File.Exists(Path.Combine(directory, "install.json")), "没有写安装元数据");
 

@@ -1,0 +1,41 @@
+/** 后台 import map 提供的说明符（与 src/NetPress.Admin/AdminImportMap.cs 一致）：编辑器本体把它们当外部依赖。 */
+export const SHARED_SPECIFIERS: readonly string[] = [
+  "react",
+  "react-dom",
+  "react-dom/client",
+  "react/jsx-runtime",
+  "preact",
+  "preact/hooks",
+  "prosemirror-model",
+  "prosemirror-state",
+  "prosemirror-view",
+  "prosemirror-transform",
+  "prosemirror-history",
+  "prosemirror-keymap",
+  "prosemirror-commands",
+  "prosemirror-inputrules",
+  "prosemirror-dropcursor",
+  "prosemirror-gapcursor",
+  "@netpress/editor-sdk",
+];
+
+/** vendor 构建的入口：产物名（相对 wwwroot/editor）→ 源文件。 */
+export const VENDOR_ENTRIES: Readonly<Record<string, string>> = {
+  "vendor/react": "src/vendor/react.ts",
+  "vendor/react-dom": "src/vendor/react-dom.ts",
+  "vendor/react-dom-client": "src/vendor/react-dom-client.ts",
+  "vendor/jsx-runtime": "src/vendor/jsx-runtime.ts",
+  "vendor/preact": "src/vendor/preact.ts",
+  "vendor/preact-hooks": "src/vendor/preact-hooks.ts",
+  "vendor/prosemirror-model": "src/vendor/prosemirror-model.ts",
+  "vendor/prosemirror-state": "src/vendor/prosemirror-state.ts",
+  "vendor/prosemirror-view": "src/vendor/prosemirror-view.ts",
+  "vendor/prosemirror-transform": "src/vendor/prosemirror-transform.ts",
+  "vendor/prosemirror-history": "src/vendor/prosemirror-history.ts",
+  "vendor/prosemirror-keymap": "src/vendor/prosemirror-keymap.ts",
+  "vendor/prosemirror-commands": "src/vendor/prosemirror-commands.ts",
+  "vendor/prosemirror-inputrules": "src/vendor/prosemirror-inputrules.ts",
+  "vendor/prosemirror-dropcursor": "src/vendor/prosemirror-dropcursor.ts",
+  "vendor/prosemirror-gapcursor": "src/vendor/prosemirror-gapcursor.ts",
+  "editor-sdk": "../editor-sdk/src/index.ts",
+};

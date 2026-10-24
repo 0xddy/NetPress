@@ -1,0 +1,85 @@
+@* /admin 下的兜底路由：先按 JS 应用页注册表（shell.Admin.Pages.Module，19「JS 应用页」）查这个地址——
+   登记过就渲染外壳、标题与一个挂载点，页面本体由 npui.js 以 ES 模块加载（默认导出 mount(el, ctx)，返回 unmount）；
+   没登记过就交给路由器的「找不到」以 404 渲染。这类页面不走增强导航（整页进出，否则 DOM 替换会把应用卸掉）。 *@
+@page "/admin/{*Path:nonfile}"
+@inherits AdminPage
+@inject IAdminPageRegistry Pages
+@inject IReadOnlyList<PluginContext> Plugins
+@inject AdminNonce Nonce
+@inject NavigationManager Navigation
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject Microsoft.Extensions.Logging.ILogger<ModulePage> Logger
+@if (_page is null)
+{
+  return;
+}
+<PageTitle>@_page.Title · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="@_page.Title" />
+@if (Forbidden)
+{
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_module is null)
+{
+  <NpAlert Tone="NpTone.Danger" Alert>页面脚本没有加载</NpAlert>
+  return;
+}
+<div class="pg-module" data-np-mount="module" data-np-module="@_module" data-np-style="@_style" data-enhance-nav="false">
+  <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_ctx)</script>
+</div>
+
+@code {
+    private AdminModulePage? _page;
+    private string? _module;
+    private string? _style;
+    private string _ctx = "{}";
+    private string _nonce = "";
+
+    /// <summary>没匹配上的路径（<c>/admin/</c> 之后那一段）。</summary>
+    [Parameter]
+    public string? Path { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _page = Pages.Find(AdminPaths.Root + "/" + (Path ?? "").Trim('/'));
+        if (_page is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        if (!await RequireAsync(_page.Capabilities))
+        {
+            return;
+        }
+
+        _module = AdminModuleUrls.Resolve(_page.Module, _page.PluginId, Plugins);
+        if (_module is null)
+        {
+            AdminLog.ModuleUnresolved(Logger, _page.Url, _page.PluginId, _page.Module);
+            return;
+        }
+
+        _style = AdminModuleUrls.Resolve(_page.Style, _page.PluginId, Plugins);
+        _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
+        _ctx = AdminModuleJson.Write(new AdminModuleContext
+        {
+            Csrf = new AdminModuleCsrf { Token = HttpContext is { } current ? Antiforgery.GetAndStoreTokens(current).RequestToken ?? "" : "" },
+            User = new AdminModuleUser
+            {
+                Id = Admin.UserId ?? 0,
+                Name = await Name(),
+                Capabilities = [.. (await Admin.GetCapabilitiesAsync(HttpContext?.RequestAborted ?? CancellationToken.None)).Order(StringComparer.Ordinal)],
+            },
+            Locale = string.IsNullOrEmpty(Admin.Site.Locale) ? "zh-CN" : Admin.Site.Locale,
+            Page = new AdminModulePageInfo { Url = _page.Url, Title = _page.Title, PluginId = _page.PluginId },
+        });
+    }
+
+    private async ValueTask<string> Name()
+    {
+        var user = await Admin.GetUserAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        return user?.DisplayName ?? user?.UserName ?? "";
+    }
+}

@@ -2,7 +2,18 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
+    "jsxImportSource": "preact",
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "vite.config.ts"]
+  "include": [
+    "src",
+    "spike",
+    "shared.ts",
+    "vite.config.ts",
+    "vite.vendor.config.ts",
+    "vite.spike.config.ts",
+    "vitest.config.ts"
+  ],
+  "// exclude": "vendor 里的 react / react-dom 只是 preact/compat 的再导出，它的类型声明用 export = 写法，tsc 不接受 export *；构建没有问题",
+  "exclude": ["src/vendor/react.ts", "src/vendor/react-dom.ts"]
 }

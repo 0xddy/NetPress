@@ -771,3 +771,32 @@ static NetPress.Audit.AuditQuery.operator ==(NetPress.Audit.AuditQuery? left, Ne
 static NetPress.Users.UserSignedIn.operator !=(NetPress.Users.UserSignedIn? left, NetPress.Users.UserSignedIn? right) -> bool
 static NetPress.Users.UserSignedIn.operator ==(NetPress.Users.UserSignedIn? left, NetPress.Users.UserSignedIn? right) -> bool
 static readonly NetPress.Users.UserHooks.SignedIn -> NetPress.Hooks.ActionHook<NetPress.Users.UserSignedIn!>!
+
+NetPress.Admin.AdminModulePage
+NetPress.Admin.AdminModulePage.<Clone>$() -> NetPress.Admin.AdminModulePage!
+NetPress.Admin.AdminModulePage.AdminModulePage() -> void
+NetPress.Admin.AdminModulePage.Capabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminModulePage.Capabilities.init -> void
+NetPress.Admin.AdminModulePage.Equals(NetPress.Admin.AdminModulePage? other) -> bool
+NetPress.Admin.AdminModulePage.Module.get -> string!
+NetPress.Admin.AdminModulePage.Module.init -> void
+NetPress.Admin.AdminModulePage.PluginId.get -> string!
+NetPress.Admin.AdminModulePage.PluginId.init -> void
+NetPress.Admin.AdminModulePage.Style.get -> string?
+NetPress.Admin.AdminModulePage.Style.init -> void
+NetPress.Admin.AdminModulePage.Title.get -> string!
+NetPress.Admin.AdminModulePage.Title.init -> void
+NetPress.Admin.AdminModulePage.Url.get -> string!
+NetPress.Admin.AdminModulePage.Url.init -> void
+NetPress.Admin.AdminPageRegistryExtensions
+NetPress.Admin.IAdminBuilder.Pages.get -> NetPress.Admin.IAdminPageRegistry!
+NetPress.Admin.IAdminPageRegistry
+NetPress.Admin.IAdminPageRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminModulePage!>!
+NetPress.Admin.IAdminPageRegistry.Find(string! url) -> NetPress.Admin.AdminModulePage?
+NetPress.Admin.IAdminPageRegistry.Module(NetPress.Admin.AdminModulePage! page) -> void
+override NetPress.Admin.AdminModulePage.Equals(object? obj) -> bool
+override NetPress.Admin.AdminModulePage.GetHashCode() -> int
+override NetPress.Admin.AdminModulePage.ToString() -> string!
+static NetPress.Admin.AdminModulePage.operator !=(NetPress.Admin.AdminModulePage? left, NetPress.Admin.AdminModulePage? right) -> bool
+static NetPress.Admin.AdminModulePage.operator ==(NetPress.Admin.AdminModulePage? left, NetPress.Admin.AdminModulePage? right) -> bool
+static NetPress.Admin.AdminPageRegistryExtensions.Module(this NetPress.Admin.IAdminPageRegistry! registry, string! url, string! title, string! module, string? style = null, params System.Collections.Generic.IReadOnlyList<string!>! capability) -> void

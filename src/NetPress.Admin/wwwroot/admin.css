@@ -365,3 +365,6 @@
 @container npa-main (width < 760px) {
   .pg-setup__pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── JS 应用页（ModulePage）：只给模块自己的样式表一个干净的挂载点 ── */
+.pg-module { display: flow-root; min-height: 1px; }

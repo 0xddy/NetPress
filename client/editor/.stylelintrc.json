@@ -1,0 +1,52 @@
+{
+  "rules": {
+    "color-no-hex": true,
+    "function-disallowed-list": ["rgb", "rgba"],
+    "declaration-no-important": true,
+    "declaration-property-value-allowed-list": {
+      "font-size": [
+        "/^var\\(--npa-[a-z0-9-]+\\)$/",
+        "/^calc\\(var\\(--npa-[a-z0-9-]+\\)[^)]*\\)$/",
+        "none",
+        "0",
+        "inherit"
+      ],
+      "z-index": [
+        "/^var\\(--npa-[a-z0-9-]+\\)$/",
+        "/^calc\\(var\\(--npa-[a-z0-9-]+\\)[^)]*\\)$/",
+        "none",
+        "0",
+        "inherit"
+      ],
+      "border-radius": [
+        "/^var\\(--npa-[a-z0-9-]+\\)$/",
+        "/^calc\\(var\\(--npa-[a-z0-9-]+\\)[^)]*\\)$/",
+        "none",
+        "0",
+        "inherit",
+        "/^(var\\(--npa-[a-z0-9-]+\\)|0)( (var\\(--npa-[a-z0-9-]+\\)|0)){1,3}$/"
+      ],
+      "box-shadow": [
+        "/^var\\(--npa-[a-z0-9-]+\\)$/",
+        "/^calc\\(var\\(--npa-[a-z0-9-]+\\)[^)]*\\)$/",
+        "none",
+        "0",
+        "inherit",
+        "/^var\\(--npa-[a-z0-9-]+\\)(, var\\(--npa-[a-z0-9-]+\\))*$/"
+      ]
+    },
+    "declaration-property-value-disallowed-list": {
+      "/.*/": ["/--npa-(gray|ink|green|amber|red|blue|white|black)-/"]
+    }
+  },
+  "overrides": [
+    {
+      "files": ["src/tokens/**/*.css"],
+      "rules": {
+        "color-no-hex": null,
+        "function-disallowed-list": null,
+        "declaration-property-value-disallowed-list": null
+      }
+    }
+  ]
+}

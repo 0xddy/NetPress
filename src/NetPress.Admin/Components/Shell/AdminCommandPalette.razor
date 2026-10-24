@@ -1,5 +1,6 @@
 @* 命令面板（35 P03）：Ctrl+K 打开；命令列表（新建、跳转、登记的命令）嵌在页面里由 npui.js 过滤，内容搜索走 /api/v1。 *@
 @inject AdminCommandService Commands
+@inject AdminNonce Nonce
 <div class="np-scrim np-scrim--top" id="np-cmdk" hidden data-np-cmdk>
   <div class="np-cmdk" role="dialog" aria-modal="true" aria-label="命令面板">
     <div class="np-cmdk__input">
@@ -16,13 +17,19 @@
     </div>
   </div>
 </div>
-<script type="application/json" id="np-cmdk-data">@((MarkupString)_json)</script>
+<script type="application/json" id="np-cmdk-data" nonce="@_nonce">@((MarkupString)_json)</script>
 
 @code {
     private string _json = "[]";
+    private string _nonce = "";
+
+    /// <summary>当前请求。</summary>
+    [CascadingParameter]
+    public HttpContext? HttpContext { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
+        _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
         var commands = await Commands.GetAsync();
         // 嵌在 <script> 里：把 </ 转义掉，避免提前闭合
         _json = System.Text.Json.JsonSerializer.Serialize(commands, AdminJsonContext.Default.IReadOnlyListAdminCommandEntry).Replace("</", "<\\/", StringComparison.Ordinal);

@@ -4,7 +4,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>一个带后台页面的插件：登记一级菜单（含子项）、挂在「设置」下的子项、一条命令；两个 Razor 组件页面，一个在 /admin 下（应被路由），一个不在（应被拒）。</summary>
+/// <summary>一个带后台页面的插件：登记一级菜单（含子项）、挂在「设置」下的子项、一条命令、一个 JS 应用页；两个 Razor 组件页面，一个在 /admin 下（应被路由），一个不在（应被拒）。</summary>
 public sealed class AcmePlugin : Plugin
 {
     public override void Configure(IShellBuilder shell)
@@ -23,6 +23,9 @@ public sealed class AcmePlugin : Plugin
                 .Text("note", "备注")));
         shell.Admin.Menu.AddChild(AdminMenuIds.ContentType("post"), "post:acme", "Acme 扩展", "/admin/content/post/acme");
         shell.Admin.Commands.Add("acme:export", "导出日历", "/admin/acme/export", icon: "download", capability: Capabilities.Content("post", Capabilities.Edit));
+
+        // JS 应用页：后台只出外壳、标题与挂载点，页面本体是插件 wwwroot 下的 ES 模块
+        shell.Admin.Pages.Module("/admin/acme/board", "看板", "admin/board.js", style: "admin/board.css", capability: Capabilities.SiteSettings);
 
         // 文章列表：一个计算列、一个开关式筛选、一个批量操作（不写任何 Razor）
         shell.Admin.Lists.For("post", list => list

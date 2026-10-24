@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetPress.Admin;
 using NetPress.Contents;
 using NetPress.Documents;
 using NetPress.Shells;
@@ -33,6 +34,9 @@ public sealed partial class HelloHooksPlugin : Plugin
 
     /// <summary>问候上声明的索引字段（<see cref="Greeting.Name"/>）。</summary>
     public const string NameIndex = "name";
+
+    /// <summary>JS 应用页「问候」的地址。</summary>
+    public const string PageUrl = "/admin/hello";
 
     /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services, PluginContext context)
@@ -73,6 +77,11 @@ public sealed partial class HelloHooksPlugin : Plugin
             Log.Ready(logger, e.Descriptor.Version);
             return ValueTask.CompletedTask;
         }, id: "log-ready");
+
+        // 4. JS 应用页：后台只出外壳、标题与一个挂载点，页面本体是插件 wwwroot 下的 ES 模块
+        //（没登记能力，登录就能打开；react 由后台的 import map 提供）
+        shell.Admin.Pages.Module(PageUrl, "问候", "admin/hello.js");
+        shell.Admin.Menu.Add("hello-hooks", "问候", PageUrl, icon: "comments", group: AdminMenuGroups.Manage, order: 90);
     }
 
     /// <summary>一条内容对应的问候键。</summary>

@@ -577,7 +577,9 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             // 2. 清单与布局
             PluginManifest manifest;
             List<ZipArchiveEntry> libEntries;
-            List<ZipArchiveEntry> extraEntries;
+
+            // 非 lib 的条目（wwwroot 等）按条目名记，不能记 ZipArchiveEntry：解包时是另一个 ZipArchive，对象不是同一批
+            HashSet<string> extraEntries;
             string libPrefix;
             using (var zip = ZipFile.OpenRead(temp))
             {
@@ -609,7 +611,9 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
 
                 libPrefix = mainEntry.FullName[..(mainEntry.FullName.IndexOf('/', 4) + 1)];   // lib/net10.0/
                 libEntries = zip.Entries.Where(e => e.FullName.StartsWith(libPrefix, StringComparison.OrdinalIgnoreCase) && e.Name.Length > 0).ToList();
-                extraEntries = zip.Entries.Where(e => e.Name.Length > 0 && !e.FullName.StartsWith("lib/", StringComparison.OrdinalIgnoreCase) && !SkippedRootEntries.Contains(e.FullName.Split('/')[0]) && !e.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase) && !string.Equals(e.FullName, ManifestEntry, StringComparison.OrdinalIgnoreCase)).ToList();
+                extraEntries = new HashSet<string>(
+                    zip.Entries.Where(e => e.Name.Length > 0 && !e.FullName.StartsWith("lib/", StringComparison.OrdinalIgnoreCase) && !SkippedRootEntries.Contains(e.FullName.Split('/')[0]) && !e.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase) && !string.Equals(e.FullName, ManifestEntry, StringComparison.OrdinalIgnoreCase)).Select(static e => e.FullName),
+                    StringComparer.Ordinal);
             }
 
             var version = SemanticVersion.Parse(manifest.Version);
@@ -654,7 +658,7 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
                             continue;
                         }
                     }
-                    else if (string.Equals(entry.FullName, ManifestEntry, StringComparison.OrdinalIgnoreCase) || extraEntries.Contains(entry))
+                    else if (string.Equals(entry.FullName, ManifestEntry, StringComparison.OrdinalIgnoreCase) || extraEntries.Contains(entry.FullName))
                     {
                         relative = entry.FullName;
                     }

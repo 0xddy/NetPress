@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>编辑器内核验证</title>
+    <style>
+      :root {
+        --npa-border: #d9d9d6;
+        --npa-border-strong: #a8a8a3;
+        --npa-surface: #fff;
+        --npa-surface-subtle: #f6f6f4;
+        --npa-text-3: #777;
+        --npa-focus: #1a1a1a;
+        --npa-r-sm: 4px;
+        --npa-r-md: 8px;
+        --npa-sp-2: 8px;
+        --npa-sp-3: 12px;
+        --npa-sp-4: 16px;
+        --npa-sp-5: 20px;
+        --npa-sp-6: 24px;
+        --npa-sp-8: 32px;
+        --npa-fs-sm: 13px;
+        --npa-font-mono: ui-monospace, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        font:
+          16px/1.6 system-ui,
+          "Microsoft YaHei",
+          sans-serif;
+        color: #1a1a1a;
+        background: #f3f3f1;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+      }
+      .bar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 12px;
+        font-size: 13px;
+        color: #555;
+      }
+      .bar button {
+        font: inherit;
+        padding: 4px 10px;
+      }
+      #stats {
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <span>区块数 <span id="count">0</span></span>
+        <button id="undo" type="button">撤销</button>
+        <button id="redo" type="button">重做</button>
+        <button id="list" type="button">变成列表</button>
+        <span id="stats"></span>
+      </div>
+      <div id="editor" data-np-body="#body"></div>
+      <textarea id="body" hidden></textarea>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -78,4 +78,7 @@ public interface IAdminBuilder
 
     /// <summary>设置页：声明一个按字段渲染的设置页（<c>/admin/settings/{key}</c>，值存通用设置存储）。</summary>
     IAdminSettingsRegistry Settings { get; }
+
+    /// <summary>JS 应用页：后台只渲染外壳与挂载点，页面本体是插件 <c>wwwroot</c> 里的 ES 模块（<see cref="AdminModulePage"/>）。</summary>
+    IAdminPageRegistry Pages { get; }
 }

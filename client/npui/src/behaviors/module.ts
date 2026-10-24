@@ -1,0 +1,167 @@
+// JS 应用页（19「JS 应用页」、35 第三档页面）：后台只渲染外壳、标题与一个挂载点，页面本体是插件自己的 ES 模块。
+// 挂载：[data-np-mount="module"]，模块地址在 data-np-module，可选样式表在 data-np-style，ctx 是子元素 script[data-np-ctx] 里的 JSON。
+// 约定：模块默认导出 mount(el, ctx)，返回 unmount()。共享依赖（react 等）由后台的 import map 提供。
+// 这类页面不走增强导航，但外壳换页时元素会被摘掉：换页后给已摘掉的元素调 unmount，离开页面（pagehide）时全部卸掉。
+
+import { make } from "./util";
+
+/** 挂载点上传给模块的 ctx（与后台的 AdminModuleContext 对齐）。 */
+export interface ModuleContext {
+  /** REST 基址。 */
+  apiBase: string;
+
+  /** 防伪令牌与它的头名。 */
+  csrf: { header: string; token: string };
+
+  /** 当前用户与他的能力。 */
+  user: { id: number; name: string; capabilities: string[] };
+
+  /** 界面语言。 */
+  locale: string;
+
+  /** 这一页的地址、标题与登记它的插件。 */
+  page: { url: string; title: string; pluginId: string };
+}
+
+/** 模块卸载自己。 */
+export type Unmount = () => void | Promise<void>;
+
+/** 一个 JS 应用页模块：默认导出 mount(el, ctx)。 */
+export interface AdminModule {
+  /** 挂载；返回 unmount（也可以什么都不返回）。 */
+  default?: (el: HTMLElement, ctx: ModuleContext) => Unmount | void | Promise<Unmount | void>;
+}
+
+/** 取模块（单元测试里换掉它，省得真去网络上拿）。 */
+export type Importer = (url: string) => Promise<AdminModule>;
+
+const MOUNT = '[data-np-mount="module"]';
+
+const mounted = new Map<HTMLElement, Unmount | null>();
+const styles = new Set<string>();
+
+let installed = false;
+
+/** 装上 JS 应用页行为（幂等）。 */
+export function init(): void {
+  if (!installed) {
+    installed = true;
+    document.addEventListener("blazor:enhancedload", sweep);
+    window.addEventListener("pagehide", unmountAll);
+  }
+
+  void mountModules();
+}
+
+/** 把页面上还没挂的挂载点都挂起来。 */
+export async function mountModules(load: Importer = importModule): Promise<void> {
+  for (const el of document.querySelectorAll<HTMLElement>(MOUNT)) {
+    if (!mounted.has(el)) {
+      await mount(el, load);
+    }
+  }
+}
+
+/** 真正的动态 import：地址是运行期才知道的，交给浏览器（import map 负责里面的共享依赖）。 */
+function importModule(url: string): Promise<AdminModule> {
+  return import(/* @vite-ignore */ url) as Promise<AdminModule>;
+}
+
+async function mount(el: HTMLElement, load: Importer): Promise<void> {
+  // 先占位：同一轮里不会挂两次，失败后也不会反复重试
+  mounted.set(el, null);
+  const url = el.dataset["npModule"] ?? "";
+  if (url.length === 0) {
+    fail(el, "挂载点没有模块地址");
+    return;
+  }
+
+  const ctx = read(el);
+  if (ctx === null) {
+    fail(el, "挂载点的 ctx 不是合法 JSON");
+    return;
+  }
+
+  style(el.dataset["npStyle"]);
+  try {
+    const module = await load(url);
+    if (typeof module.default !== "function") {
+      fail(el, `模块 ${url} 没有默认导出的 mount(el, ctx)`);
+      return;
+    }
+
+    const result = await module.default(el, ctx);
+    mounted.set(el, typeof result === "function" ? result : null);
+  } catch (error) {
+    fail(el, error);
+  }
+}
+
+function read(el: HTMLElement): ModuleContext | null {
+  const script = el.querySelector<HTMLScriptElement>("script[data-np-ctx]");
+  const raw = script?.textContent ?? "";
+  if (raw.trim().length === 0) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(raw) as ModuleContext;
+  } catch {
+    return null;
+  }
+}
+
+/** 模块自己的样式表：同一个地址只加一次。 */
+function style(url: string | undefined): void {
+  if (url === undefined || url.length === 0 || styles.has(url)) {
+    return;
+  }
+
+  styles.add(url);
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = url;
+  document.head.append(link);
+}
+
+/** 加载或挂载失败：控制台记原因，页面上只留一句话。 */
+function fail(el: HTMLElement, reason: unknown): void {
+  console.error("JS 应用页没挂上", reason);
+  const alert = make("div", "np-inline-alert np-inline-alert--danger", "页面脚本没有加载");
+  alert.setAttribute("role", "alert");
+  el.replaceChildren(alert);
+}
+
+/** 换页之后：已经被摘掉的挂载点调 unmount。 */
+function sweep(): void {
+  for (const [el, unmount] of mounted) {
+    if (!el.isConnected) {
+      mounted.delete(el);
+      run(unmount);
+    }
+  }
+}
+
+/** 离开页面：全部卸掉。 */
+function unmountAll(): void {
+  for (const unmount of mounted.values()) {
+    run(unmount);
+  }
+
+  mounted.clear();
+}
+
+function run(unmount: Unmount | null): void {
+  if (unmount === null) {
+    return;
+  }
+
+  try {
+    const result = unmount();
+    if (result instanceof Promise) {
+      result.catch((error: unknown) => console.error("JS 应用页卸载失败", error));
+    }
+  } catch (error) {
+    console.error("JS 应用页卸载失败", error);
+  }
+}

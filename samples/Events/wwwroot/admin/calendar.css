@@ -1,0 +1,75 @@
+/* 「日历」这一页自己的样式：类名一律 ev- 前缀，不借后台的 np-* 组件类；颜色与间距只用后台的 --npa-* 设计令牌。 */
+
+.ev-cal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-6);
+}
+
+.ev-cal__heading {
+  margin: 0 0 var(--npa-sp-2);
+  font-size: var(--npa-fs-sm);
+  line-height: var(--npa-lh-sm);
+  font-weight: var(--npa-fw-semibold);
+  color: var(--npa-text-2);
+}
+
+.ev-cal__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--npa-border-subtle);
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface);
+}
+
+.ev-cal__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--npa-sp-1) var(--npa-sp-3);
+  padding: var(--npa-sp-2) var(--npa-sp-3);
+}
+
+.ev-cal__item + .ev-cal__item {
+  border-top: 1px solid var(--npa-border-subtle);
+}
+
+.ev-cal__title {
+  flex: 1 1 12rem;
+  color: var(--npa-link);
+  font-size: var(--npa-fs-md);
+  line-height: var(--npa-lh-md);
+  font-weight: var(--npa-fw-medium);
+}
+
+.ev-cal__when,
+.ev-cal__venue {
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-sm);
+  line-height: var(--npa-lh-sm);
+}
+
+.ev-cal__note {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-3);
+  margin: 0;
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-sm);
+  line-height: var(--npa-lh-sm);
+}
+
+.ev-cal__retry {
+  padding: var(--npa-sp-0-5) var(--npa-sp-2);
+  border: 1px solid var(--npa-border-input);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface);
+  color: var(--npa-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ev-cal__retry:hover {
+  background: var(--npa-surface-subtle);
+}

@@ -11,6 +11,13 @@ public sealed class AdminOptions
 
     /// <summary>是否提供样板页 <c>/admin/ui</c>（用真组件逐一渲染规范 C1–C14；需要 <c>site:diagnostics</c>）。</summary>
     public bool UiBoard { get; set; } = true;
+
+    /// <summary>
+    /// <c>/admin</c> 下响应的 <c>Content-Security-Policy</c> 头，<c>{nonce}</c> 换成本次请求的随机数（页面上每个 <c>&lt;script&gt;</c> 都带它）。
+    /// 默认空：不发（Blazor 自己那条 <c>frame-ancestors 'self'</c> 照旧）。配了就作为另一条同名头追加，浏览器按两条策略的交集执行。
+    /// 例：<c>default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; img-src * data:; object-src 'none'; base-uri 'self'</c>。
+    /// </summary>
+    public string? ContentSecurityPolicy { get; set; }
 }
 
 /// <summary>后台路径的常量与拼接。</summary>

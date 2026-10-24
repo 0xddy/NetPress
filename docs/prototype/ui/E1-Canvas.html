@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetPress 后台设计 · E1 编辑器：画布与区块状态</title>
+<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="assets/board.css">
+<style>
+.pg-ed { border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); background: var(--npa-surface); overflow: visible; }
+.pg-ed__bar { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--npa-border); background: var(--npa-surface-subtle); border-radius: var(--npa-r-md) var(--npa-r-md) 0 0; }
+.pg-ed__bar .np-sep { width: 1px; height: 20px; margin: 0 6px; background: var(--npa-border); }
+.pg-ed__canvas { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 20px 28px 24px 44px; }
+.pg-blk { position: relative; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--npa-r-md); }
+.pg-blk > .np-grip { position: absolute; top: 6px; left: -30px; visibility: hidden; }
+.pg-blk.is-hover { border-color: var(--npa-border); background: var(--npa-surface-subtle); }
+.pg-blk.is-hover > .np-grip, .pg-blk.is-focus > .np-grip, .pg-blk.is-multi > .np-grip { visibility: visible; }
+.pg-blk.is-focus { border-color: var(--npa-border-strong); box-shadow: var(--npa-shadow-2); }
+.pg-blk.is-multi { border-color: var(--npa-focus); background: var(--npa-surface-selected); }
+.pg-blk.is-error { border-color: var(--npa-warning-border); background: var(--npa-warning-bg); }
+.pg-blk p { line-height: 26px; }
+.pg-blk h2 { font-size: var(--npa-fs-xl); line-height: var(--npa-lh-xl); font-weight: var(--npa-fw-semibold); }
+.pg-blk ul, .pg-blk ol { margin: 0; padding-left: 22px; line-height: 26px; }
+.pg-blk blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--npa-border-strong); line-height: 26px; }
+.pg-blk blockquote cite { display: block; margin-top: 4px; color: var(--npa-text-2); font-size: var(--npa-fs-sm); font-style: normal; }
+.pg-blk .pg-placeholder { color: var(--npa-text-3); }
+.pg-bt { position: absolute; top: -40px; left: -2px; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); box-shadow: var(--npa-shadow-2); z-index: var(--npa-z-popover); }
+.pg-bt .np-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--npa-border); }
+.pg-bt__type { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 6px; height: 28px; border-radius: var(--npa-r-sm); }
+.pg-multi { position: absolute; top: -40px; right: -2px; display: flex; align-items: center; gap: 2px; padding: 3px 3px 3px 10px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); box-shadow: var(--npa-shadow-2); font-size: var(--npa-fs-sm); z-index: var(--npa-z-popover); }
+.pg-drop { position: relative; height: 0; margin: 2px 8px; }
+.pg-drop::before { content: ""; position: absolute; inset: -1px 0; height: 2px; background: var(--npa-focus); border-radius: 1px; }
+.pg-ghost { position: absolute; right: 24px; top: -14px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); box-shadow: var(--npa-shadow-3); opacity: 0.85; font-size: var(--npa-fs-sm); transform: rotate(-1deg); }
+.pg-ghost__thumb { width: 36px; height: 24px; border-radius: var(--npa-r-sm); background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%); }
+.pg-img { aspect-ratio: 16 / 6; border-radius: var(--npa-r-md); background: linear-gradient(170deg, #C7D2DC 0%, #9DB0C2 55%, #6E8070 56%, #556355 100%); }
+.pg-cap { margin-top: 6px; color: var(--npa-text-2); font-size: var(--npa-fs-sm); text-align: center; }
+.pg-cols { display: flex; gap: 12px; }
+.pg-col { flex: 1 1 0; min-width: 0; padding: 8px; border: 1px dashed var(--npa-border); border-radius: var(--npa-r-sm); }
+.pg-plugin { position: relative; padding: 14px 14px 12px; border: 1px dashed var(--npa-border-emphasis); border-radius: var(--npa-r-md); }
+.pg-plugin__tag { position: absolute; top: -9px; left: 10px; padding: 0 6px; background: var(--npa-surface); color: var(--npa-text-2); font-size: var(--npa-fs-xs); }
+.pg-card { display: flex; flex-direction: column; gap: 4px; }
+.pg-card__title { font-weight: var(--npa-fw-semibold); }
+.pg-card__meta { color: var(--npa-text-2); font-size: var(--npa-fs-sm); }
+.pg-card__map { height: 72px; border-radius: var(--npa-r-sm); background: repeating-linear-gradient(45deg, #E7EAE3 0 8px, #DDE2D8 8px 16px); }
+.pg-unknown { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed var(--npa-border-emphasis); border-radius: var(--npa-r-md); color: var(--npa-text-2); font-size: var(--npa-fs-sm); }
+.pg-error { display: flex; align-items: center; gap: 10px; font-size: var(--npa-fs-sm); color: var(--npa-warning-fg); }
+.pg-term-tree { display: flex; flex-direction: column; gap: 6px; }
+.pg-term-tree .np-check { padding-left: var(--pg-indent, 0); }
+</style>
+</head>
+<body class="proto">
+<div class="proto-bar"><a href="index.html">← 目录</a><span>E1 编辑器：画布与区块状态</span><span class="proto-bar__sp"></span><a href="E2-Inserter.html">下一张：E2 编辑器：插入器与斜杠菜单</a></div>
+<div class="np-app">
+<header class="np-topbar">
+  <div class="np-topbar__start">
+    <button type="button" class="np-icon-btn np-icon-btn--lg np-topbar__menu" aria-label="打开菜单"><svg data-icon="panel" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM9 4v16"></path></svg></button>
+    <a class="np-brand" href="P02-Dashboard.html"><svg class="np-logo" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" style="fill: #1F2329;"></rect><path d="M9.5 19V9l9 10V9" style="fill: none; stroke: #FFFFFF; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"></path></svg><span>山海笔记</span></a>
+    <a class="np-icon-btn" href="#" aria-label="查看站点（新窗口）"><svg data-icon="external" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg></a>
+  </div>
+  <button type="button" class="np-search-trigger"><svg data-icon="search" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16"></path></svg><span class="np-search-trigger__text">搜索内容，或输入命令…</span><kbd class="np-kbd">Ctrl K</kbd></button>
+  <div class="np-topbar__end">
+    <button type="button" class="np-btn"><svg data-icon="plus" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg><span class="np-btn__label-wide">新建</span><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+    <button type="button" class="np-icon-btn np-icon-btn--lg" aria-label="通知，3 条未读"><svg data-icon="bell" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M18 16.5V11a6 6 0 0 0-12 0v5.5l-1.5 2h15zM10 21h4"></path></svg><span class="np-dot-count" aria-hidden="true">3</span></button>
+    <button type="button" class="np-icon-btn np-icon-btn--lg np-topbar__help" aria-label="帮助"><svg data-icon="help" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.7.3-1.2 1-1.2 1.8v.5M11.25 17a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+    <button type="button" class="np-user-btn" aria-label="账户菜单：周以宁"><span class="np-avatar np-avatar--sm" aria-hidden="true">周</span><span class="np-user-btn__name">周以宁</span><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+  </div>
+</header>
+<div class="np-body">
+<nav class="np-side" aria-label="主菜单">
+  <div class="np-side__list">
+    <a class="np-nav" href="P02-Dashboard.html"><svg data-icon="dashboard" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 3h3.5a2 2 0 0 1 2 2v5a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-5a2 2 0 0 1 2 -2zM5 15h3.5a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zM15.5 3h3.5a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zM15.5 12h3.5a2 2 0 0 1 2 2v5a2 2 0 0 1 -2 2h-3.5a2 2 0 0 1 -2 -2v-5a2 2 0 0 1 2 -2z"></path></svg><span class="np-nav__label">仪表盘</span></a>
+    <div class="np-side__group">内容</div>
+    <a class="np-nav is-current" href="P04-ContentList.html"><svg data-icon="posts" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.5 3h11a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5zM8 8h8M8 12h8M8 16h5"></path></svg><span class="np-nav__label">文章</span></a>
+    <div class="np-nav-sub">
+      <a class="np-nav-sub__item is-current" href="P04-ContentList.html" aria-current="page"><span class="np-nav__label">全部文章</span></a>
+      <a class="np-nav-sub__item" href="P05-ContentEdit.html"><span class="np-nav__label">写文章</span></a>
+      <a class="np-nav-sub__item" href="P07-Terms.html"><span class="np-nav__label">分类</span></a>
+      <a class="np-nav-sub__item" href="P07-Terms.html"><span class="np-nav__label">标签</span></a>
+    </div>
+    <a class="np-nav" href="P04-ContentList.html"><svg data-icon="pages" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v3a2 2 0 0 0 2 2h3"></path></svg><span class="np-nav__label">页面</span></a>
+    <a class="np-nav" href="#"><svg data-icon="calendar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1 -2.5 2.5h-12a2.5 2.5 0 0 1 -2.5 -2.5v-10.5a2.5 2.5 0 0 1 2.5 -2.5zM3.5 10h17M8 3v4M16 3v4"></path></svg><span class="np-nav__label">活动</span></a>
+    <a class="np-nav" href="P10-MediaLibrary.html"><svg data-icon="media" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20"></path></svg><span class="np-nav__label">媒体</span></a>
+    <a class="np-nav" href="P08-Comments.html"><svg data-icon="comments" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 9h8M8 12.5h5"></path></svg><span class="np-nav__label">评论</span><span class="np-nav__badge np-nav__badge--alert">7</span></a>
+    <a class="np-nav" href="#"><svg data-icon="inbox" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 13l2.6-7.2A2.5 2.5 0 0 1 8 4h8a2.5 2.5 0 0 1 2.4 1.8L21 13M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5M3 13h5l1.5 2.5h5L16 13h5"></path></svg><span class="np-nav__label">表单</span></a>
+    <div class="np-side__group">外观与扩展</div>
+    <a class="np-nav" href="P16-Themes.html"><svg data-icon="appearance" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM6.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 7.8a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M13.05 7.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M16.25 10.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg><span class="np-nav__label">外观</span></a>
+    <a class="np-nav" href="P19-Plugins.html"><svg data-icon="plugins" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg><span class="np-nav__label">插件</span><span class="np-nav__badge">2</span></a>
+    <div class="np-side__group">管理</div>
+    <a class="np-nav" href="P12-Users.html"><svg data-icon="users" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2.5 20a6.5 6.5 0 0 1 13 0M15.5 4.7a3.5 3.5 0 0 1 0 6.6M18 14.4a6.5 6.5 0 0 1 3.5 5.6"></path></svg><span class="np-nav__label">用户</span></a>
+    <a class="np-nav" href="P22-SiteSettings.html"><svg data-icon="settings" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path></svg><span class="np-nav__label">设置</span></a>
+    <a class="np-nav" href="P24-Jobs.html"><svg data-icon="tools" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM8.5 8V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2M3 13h18M9 11.5v3M15 11.5v3"></path></svg><span class="np-nav__label">工具</span></a>
+  </div>
+  <div class="np-side__foot"><span>NetPress 1.0 预览版</span><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="收起菜单"><svg data-icon="panel" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM9 4v16"></path></svg></button></div>
+</nav>
+<main class="np-main">
+<div class="np-page-head" style="align-items: center;">
+  <div class="np-page-head__main">
+    <a class="np-link-icon np-text-sm" href="P04-ContentList.html" style="color: var(--npa-text-2); text-decoration: none;"><svg data-icon="arrow-left" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>文章</a>
+    <div class="np-row" style="gap: 10px;"><h1 class="np-h1">编辑文章</h1><span class="np-badge">草稿</span></div>
+  </div>
+  <div class="np-page-head__actions">
+    <span class="np-row np-text-sm np-muted" style="gap: 6px;"><svg data-icon="check" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>已自动保存 17:03</span>
+    <button type="button" class="np-btn np-btn--ghost"><svg data-icon="eye" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M2.5 12C4.5 7.8 8 5.5 12 5.5s7.5 2.3 9.5 6.5c-2 4.2-5.5 6.5-9.5 6.5S4.5 16.2 2.5 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"></path></svg>预览</button>
+    <button type="button" class="np-btn">保存草稿</button>
+    <div class="np-btn-group">
+      <button type="button" class="np-btn np-btn--primary">发布</button>
+      <button type="button" class="np-btn np-btn--primary" aria-label="更多发布选项" style="padding: 0 8px;"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+    </div>
+  </div>
+</div>
+
+<div class="np-edit">
+  <div class="np-stack">
+    <div class="np-card">
+      <div class="np-card__body np-card__body--pad">
+        <div class="np-field">
+          <label class="np-sr" for="e1-title">标题</label>
+          <input class="np-input np-input--title" id="e1-title" value="在 NetPress 里整理旅行照片">
+          <div class="np-row np-text-sm" style="gap: 6px;"><span class="np-muted">永久链接</span><a href="#">shanhai.example.com/posts/<strong>netpress-zhengli-zhaopian</strong></a><button type="button" class="np-btn np-btn--link np-btn--sm">编辑</button></div>
+        </div>
+
+        <div class="np-field">
+          <span class="np-label">正文</span>
+          <div class="pg-ed">
+            <div class="pg-ed__bar" role="toolbar" aria-label="编辑器">
+              <button type="button" class="np-btn np-btn--sm np-btn--primary" aria-haspopup="dialog"><svg data-icon="plus" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 5v14M5 12h14"></path></svg>插入</button>
+              <span class="np-sep"></span>
+              <button type="button" class="np-icon-btn" aria-label="撤销"><svg data-icon="undo" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg></button>
+              <button type="button" class="np-icon-btn" aria-label="重做" disabled><svg data-icon="redo" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path></svg></button>
+              <span class="np-sep"></span>
+              <button type="button" class="np-icon-btn" aria-label="列表视图" aria-pressed="false"><svg data-icon="list" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.75 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M3.75 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M9 6h11M9 12h11M9 18h11"></path></svg></button>
+              <span class="np-spacer"></span>
+              <span class="np-text-sm np-muted">1,286 字 · 11 个区块</span>
+              <span class="np-sep"></span>
+              <button type="button" class="np-icon-btn" aria-label="检查器" aria-pressed="true"><svg data-icon="panel" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM9 4v16"></path></svg></button>
+            </div>
+
+            <div class="pg-ed__canvas">
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动标题"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                <h2>先把照片按路线分组</h2>
+              </div>
+
+              <div class="pg-blk is-hover">
+                <button type="button" class="np-grip" aria-label="拖动段落"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                <p>去年秋天从秦岭回来，相机里攒了一千二百多张照片。按日期一股脑儿塞进文件夹，过了半年再找，连哪张是在太白山拍的都想不起来。</p>
+              </div>
+
+              <div class="pg-blk is-focus">
+                <button type="button" class="np-grip" aria-label="拖动段落"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                <div class="pg-bt" role="toolbar" aria-label="段落">
+                  <button type="button" class="np-btn np-btn--ghost np-btn--sm pg-bt__type" aria-haspopup="menu"><svg data-icon="paragraph" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13"></path></svg><svg data-icon="chevron-down" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+                  <span class="np-sep"></span>
+                  <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上移"><svg data-icon="chevron-up" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 14.5l6-6 6 6"></path></svg></button>
+                  <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下移"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+                  <span class="np-sep"></span>
+                  <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="对齐" aria-haspopup="menu"><svg data-icon="layout" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM3 9.5h18M10 9.5V20"></path></svg></button>
+                  <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="更多" aria-haspopup="menu"><svg data-icon="more-v" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M11.25 5.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M11.25 18.5a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                </div>
+                <p>后来定了一个笨办法：先按路线分组，再按一天里的时间段分，最后才挑。挑出来的每一张都当场写好替代文本|</p>
+              </div>
+
+              <div class="pg-blk is-multi">
+                <button type="button" class="np-grip" aria-label="拖动列表"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                <div class="pg-multi" role="toolbar" aria-label="已选 2 个区块">
+                  <span>2 个区块</span>
+                  <span class="np-sep"></span>
+                  <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="上移"><svg data-icon="chevron-up" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 14.5l6-6 6 6"></path></svg></button>
+                  <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="下移"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></button>
+                  <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="包进分组"><svg data-icon="package" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"></path></svg></button>
+                  <button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="删除"><svg data-icon="trash" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 7h16M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6 7l.8 12.2a2 2 0 0 0 2 1.8h6.4a2 2 0 0 0 2-1.8L18 7M10 11v6M14 11v6"></path></svg></button>
+                </div>
+                <ul><li>每条路线建一个媒体文件夹，文件名带日期和地点</li><li>挑出能用的再写替代文本，别留到发文章时才补</li><li>封面图单独标出来，尺寸至少 1600 宽</li></ul>
+              </div>
+
+              <div class="pg-blk is-multi">
+                <button type="button" class="np-grip" aria-label="拖动引用"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                <blockquote>整理照片不是为了收藏，是为了下次还能找到。<cite>— 一位把硬盘整理了三遍的朋友</cite></blockquote>
+              </div>
+
+              <div class="pg-drop" aria-hidden="true"><div class="pg-ghost"><span class="pg-ghost__thumb"></span><span>图片 · qinling-autumn.jpg</span></div></div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动图片"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                <div class="pg-img" role="img" aria-label="图片：秦岭秋色"></div>
+                <div class="pg-cap">秋天的秦岭，山坡上是黄色和红色的树</div>
+              </div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动多列"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                <div class="pg-cols">
+                  <div class="pg-col"><p>这次活动的报名已经开放，名额有限，先到先得。想一起去的可以在卡片里看时间和地点。</p></div>
+                  <div class="pg-col">
+                    <div class="pg-plugin">
+                      <span class="pg-plugin__tag">活动卡片 · 插件</span>
+                      <div class="pg-card">
+                        <span class="pg-card__title">秦岭秋季徒步</span>
+                        <span class="pg-card__meta">10 月 26 日 09:00 · 太白山游客中心</span>
+                        <div class="pg-card__map" role="img" aria-label="地图"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pg-blk">
+                <span class="np-grip" aria-hidden="true"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></span>
+                <div class="pg-unknown"><svg data-icon="code" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 7.5L3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 5l-3 14"></path></svg><span><strong>报名表单</strong> · 来自插件「表单」，该插件没有启用，这里不能编辑，保存时原样保留。</span></div>
+              </div>
+
+              <div class="pg-blk is-error">
+                <button type="button" class="np-grip" aria-label="拖动图片"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                <div class="pg-error"><svg data-icon="warning" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.3 4.3a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3zM12 9.5v4M11.25 16.6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg><span>图片找不到了，媒体库里已经删除。</span><button type="button" class="np-btn np-btn--sm">更换</button><button type="button" class="np-btn np-btn--sm np-btn--ghost">删除区块</button></div>
+              </div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动段落"><svg data-icon="grip" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 6a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 12a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M8.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M14.25 18a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"></path></svg></button>
+                <p class="pg-placeholder">输入文字，或按 / 插入区块</p>
+              </div>
+            </div>
+          </div>
+          <div class="np-field__foot"><span class="np-counter">1,286 字</span></div>
+        </div>
+
+        <div class="np-field">
+          <label class="np-label" for="e1-excerpt">摘要</label>
+          <textarea class="np-textarea" id="e1-excerpt" rows="2">一千二百张旅行照片怎么整理：按路线分组、及时写替代文本、单独标出封面。</textarea>
+          <span class="np-help">留空取正文第一段。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="np-stack">
+    <details class="np-box" open>
+      <summary>发布<span class="np-spacer"></span><span class="np-box__chev"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></span></summary>
+      <div class="np-box__body">
+        <div class="np-field">
+          <label class="np-label" for="e1-status">状态</label>
+          <select class="np-select" id="e1-status"><option>草稿</option><option>待审</option><option>已发布</option><option>私有</option></select>
+        </div>
+        <dl class="np-dl">
+          <dt>作者</dt><dd>周以宁</dd>
+          <dt>上次保存</dt><dd>今天 17:01</dd>
+        </dl>
+      </div>
+      <div class="np-box__foot">
+        <button type="button" class="np-btn np-btn--link np-btn--link-danger np-btn--sm">移到回收站</button>
+        <span class="np-spacer"></span>
+        <button type="button" class="np-btn np-btn--primary">发布</button>
+      </div>
+    </details>
+
+    <details class="np-box" open>
+      <summary>分类<span class="np-spacer"></span><span class="np-box__chev"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></span></summary>
+      <div class="np-box__body">
+        <div class="pg-term-tree">
+          <label class="np-check"><input type="checkbox"><span class="np-check__text">装备</span></label>
+          <label class="np-check"><input type="checkbox"><span class="np-check__text">行程</span></label>
+          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">摄影</span></label>
+          <label class="np-check"><input type="checkbox" checked><span class="np-check__text">随笔</span></label>
+        </div>
+      </div>
+    </details>
+
+    <details class="np-box" open>
+      <summary>修订<span class="np-count">7</span><span class="np-spacer"></span><span class="np-box__chev"><svg data-icon="chevron-down" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M6 9.5l6 6 6-6"></path></svg></span></summary>
+      <div class="np-box__body" style="gap: 8px;">
+        <ul class="np-list">
+          <li class="np-list__item" style="padding: 6px 0; border-top: 0;"><span class="np-list__main"><span class="np-text-sm">自动保存 · 周以宁</span><span class="np-list__meta">今天 17:03</span></span></li>
+          <li class="np-list__item" style="padding: 6px 0;"><span class="np-list__main"><span class="np-text-sm">修订 · 林舟</span><span class="np-list__meta">今天 16:48</span></span></li>
+        </ul>
+        <a class="np-btn np-btn--sm" href="P06-Revisions.html" style="align-self: flex-start;"><svg data-icon="history" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.5 12A8.5 8.5 0 1 0 6 6M2.5 6H6V2.5M12 7.5V12l3 2"></path></svg>查看全部修订</a>
+      </div>
+    </details>
+  </div>
+</div>
+</main>
+</div>
+
+</div>
+</body>
+</html>
