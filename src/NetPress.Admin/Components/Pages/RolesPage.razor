@@ -1,0 +1,229 @@
+@* 角色与能力（35 P14）：左栏角色（用户数、新建 / 复制 / 删除），右栏能力矩阵（按内容类型、分类法、媒体与评论、用户、站点、插件分节）。
+   选中的角色在查询串 ?role={名}；新建 / 复制 / 删除对话框是 ?new=1 / ?copy={名} / ?delete={名} 静态渲染出来的。
+   整页「保存」与三个对话框都提交到 /admin/_actions/roles，做完写闪存、302 回本页。
+   管理员角色的 site:* 与 users:promote 复选框禁用并带隐藏值；停用插件留下的能力单独一节，灰显且不参与保存。 *@
+@page "/admin/roles"
+@inherits AdminPage
+@inject RoleListService Lists
+@inject NavigationManager Navigation
+<PageTitle>角色与能力 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="角色与能力" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+@{
+  var m = _model;
+  var returnUrl = m.CloseUrl;
+}
+<NpPageHeader Title="角色与能力">
+  <Crumbs>
+    <a href="/admin/users">用户</a>
+  </Crumbs>
+  <Actions>
+    <NpButton Href="@m.Query.With("new", "1")" Icon="plus">新建角色</NpButton>
+  </Actions>
+</NpPageHeader>
+
+<div class="np-md">
+  <NpCard Title="角色" Count="m.Rows.Count">
+    <ChildContent>
+      <nav class="np-vtabs pg-roles__list" aria-label="选择角色">
+        @foreach (var row in m.Rows)
+        {
+          <a class="np-vtabs__item" href="@row.Url" aria-current="@(row.Role.Name == m.Selected.Name ? "page" : null)">
+            @row.Role.Label
+            @if (!row.Role.IsCore)
+            {
+              <span class="np-src">自定义</span>
+            }
+            <span class="np-count">@row.UserCount</span>
+          </a>
+        }
+      </nav>
+      <hr class="np-divider" />
+      <NpDescriptions>
+        <NpDescription Term="标识"><NpCode>@m.Selected.Name</NpCode></NpDescription>
+        <NpDescription Term="能力"><span class="np-num">@m.GrantedCount / @m.TotalCount</span></NpDescription>
+        <NpDescription Term="用户">
+          @if (m.SelectedUserCount == 0)
+          {
+            <span class="np-cell-empty">—</span>
+          }
+          else
+          {
+            <a href="@("/admin/users?role=" + m.Selected.Name)">@m.SelectedUserCount 位</a>
+          }
+        </NpDescription>
+      </NpDescriptions>
+      <div class="np-row">
+        <NpButton Href="@m.Query.With("copy", m.Selected.Name)" Size="NpSize.Sm">复制为新角色</NpButton>
+        @if (m.Selected.IsCore)
+        {
+          <NpButton Size="NpSize.Sm" Disabled>删除</NpButton>
+        }
+        else
+        {
+          <NpButton Href="@m.Query.With("delete", m.Selected.Name)" Size="NpSize.Sm">删除</NpButton>
+        }
+      </div>
+      @if (m.Selected.IsCore)
+      {
+        <span class="np-help">预置角色不能删。</span>
+      }
+    </ChildContent>
+  </NpCard>
+
+  <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath">
+    <AntiforgeryToken />
+    <input type="hidden" name="action" value="save" />
+    <input type="hidden" name="role" value="@m.Selected.Name" />
+    <input type="hidden" name="returnUrl" value="@returnUrl" />
+    <NpCard Title="@(m.Selected.Label + " 的能力")" Flush>
+      <Header>
+        <NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Sm">保存</NpButton>
+      </Header>
+      <ChildContent>
+        @foreach (var group in m.Groups)
+        {
+          <fieldset class="@GroupClass(group)" disabled="@group.Stale">
+            <legend class="np-sr">@group.Label</legend>
+            <div class="pg-roles__group-head">
+              <span class="pg-roles__group-title">@group.Label</span>
+              @if (group.Prefix is { } prefix)
+              {
+                <span class="pg-roles__group-code">@prefix</span>
+              }
+              @if (group.Source is { } source)
+              {
+                <span class="np-src">插件 · @source</span>
+              }
+              @if (group.Stale)
+              {
+                <NpBadge Outline>来源已停用</NpBadge>
+              }
+              <span class="pg-roles__tally">@group.GrantedCount / @group.Items.Count</span>
+            </div>
+            <div class="pg-roles__caps">
+              @foreach (var item in group.Items)
+              {
+                <NpCheckbox Id="@CheckId(item.Name)" Name="capabilities" SubmitValue="@item.Name" Value="item.Granted"
+                            Text="@ItemText(item)" Help="@ItemHelp(item)" Disabled="item.Locked" />
+                @if (item.Locked && !group.Stale)
+                {
+                  @* 禁用的复选框不提交，用隐藏值把它带上，保存时按差集就不会被收回 *@
+                  <input type="hidden" name="capabilities" value="@item.Name" />
+                }
+              }
+            </div>
+            @if (group.Stale)
+            {
+              <span class="np-help">插件停用后这些能力不生效，也不会被改。</span>
+            }
+          </fieldset>
+        }
+      </ChildContent>
+    </NpCard>
+  </form>
+</div>
+
+@if (m.Creating)
+{
+  <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath">
+    <AntiforgeryToken />
+    <input type="hidden" name="action" value="create" />
+    <input type="hidden" name="returnUrl" value="@returnUrl" />
+    <div class="pg-scrim" data-np-scrim>
+      <NpDialog Id="np-role-new" Open Icon="plus" Title="新建角色">
+        <ChildContent>
+          <NpInput Id="np-role-new-label" Name="label" Label="显示名" Required AutoFocus MaxLength="100" />
+          <NpInput Id="np-role-new-name" Name="name" Label="标识" Required Mono MaxLength="50" Help="小写字母、数字、连字符。" />
+        </ChildContent>
+        <Footer>
+          <NpButton Href="@returnUrl">取消</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary">新建</NpButton>
+        </Footer>
+      </NpDialog>
+    </div>
+  </form>
+}
+
+@if (m.Copying is { } copied)
+{
+  <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath">
+    <AntiforgeryToken />
+    <input type="hidden" name="action" value="copy" />
+    <input type="hidden" name="copyFrom" value="@copied.Name" />
+    <input type="hidden" name="returnUrl" value="@returnUrl" />
+    <div class="pg-scrim" data-np-scrim>
+      <NpDialog Id="np-role-copy" Open Icon="copy" Title="@("复制「" + copied.Label + "」")" Sub="新角色的能力与它相同">
+        <ChildContent>
+          <NpInput Id="np-role-copy-label" Name="label" Label="显示名" Required AutoFocus MaxLength="100" />
+          <NpInput Id="np-role-copy-name" Name="name" Label="标识" Required Mono MaxLength="50" Help="小写字母、数字、连字符。" />
+        </ChildContent>
+        <Footer>
+          <NpButton Href="@returnUrl">取消</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary">复制</NpButton>
+        </Footer>
+      </NpDialog>
+    </div>
+  </form>
+}
+
+@if (m.Deleting is { } target)
+{
+  <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath">
+    <AntiforgeryToken />
+    <input type="hidden" name="action" value="delete" />
+    <input type="hidden" name="role" value="@target.Name" />
+    <input type="hidden" name="returnUrl" value="@returnUrl" />
+    <div class="pg-scrim" data-np-scrim>
+      <NpDialog Id="np-role-delete" Open Danger Icon="trash" Title="@("删除角色「" + target.Label + "」？")" Sub="@DeleteSub(m)">
+        <ChildContent>
+          <p>删除后不可恢复。</p>
+          @if (m.DeletingUserCount > 0)
+          {
+            <NpSelect Id="np-role-reassign" Name="reassignTo" Label="把用户转到" Required Placeholder="" Options="m.DeleteTargets" />
+          }
+          <NpCheckbox Id="np-role-confirm" Name="confirm" SubmitValue="1" Text="我知道这不可恢复" Required />
+        </ChildContent>
+        <Footer>
+          <NpButton Href="@returnUrl">取消</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Danger">删除角色</NpButton>
+        </Footer>
+      </NpDialog>
+    </div>
+  </form>
+}
+
+@code {
+    private RoleListModel? _model;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(NetPress.Users.Capabilities.UsersPromote))
+        {
+            return;
+        }
+
+        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        _model = await Lists.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+
+    private static string CheckId(string capability) => "np-cap-" + capability.Replace(':', '-').Replace('_', '-');
+
+    private static string ItemText(RoleCapabilityItem item) => item.Description.Length > 0 ? item.Description : item.Name;
+
+    private static string? ItemHelp(RoleCapabilityItem item) => item.Description.Length > 0 ? item.Name : null;
+
+    private static string GroupClass(RoleCapabilityGroup group) =>
+        group.Stale ? "np-fieldset pg-roles__group pg-roles__group--off" : "np-fieldset pg-roles__group";
+
+    private static string? DeleteSub(RoleListModel model) =>
+        model.DeletingUserCount == 0 ? null : model.DeletingUserCount + " 位用户在这个角色里";
+}

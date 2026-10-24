@@ -332,4 +332,10 @@ public interface IUserDirectory
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否存在并已删除。</returns>
     Task<bool> DeleteAsync(long id, long? reassignTo = null, CancellationToken cancellationToken = default);
+
+    /// <summary>解锁：清掉锁定时间与登录失败计数（<see cref="User.IsLockedOut"/> 变回 <see langword="false"/>）。已经没锁定的也算成功。</summary>
+    /// <param name="id">用户 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>用户存在并已解锁为 <see langword="true"/>；不存在为 <see langword="false"/>。</returns>
+    Task<bool> UnlockAsync(long id, CancellationToken cancellationToken = default);
 }

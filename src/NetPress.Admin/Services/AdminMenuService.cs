@@ -15,7 +15,7 @@ public sealed record AdminMenuSection(AdminMenuGroup? Group, IReadOnlyList<Admin
 /// 登记项 + 按内容类型生成的项（全部 / 新建 / 挂接分类法的术语页）→ <c>Admin.Menu</c> 钩子（插件增删改、加角标）→ 按能力过滤
 /// → 空分组隐藏、只剩一个子项的父级折成那一项 → 分组内按顺序排。请求作用域。
 /// </summary>
-public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IHooks hooks, AdminContext admin)
+public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IHooks hooks, AdminContext admin)
 {
     private IReadOnlyList<AdminMenuSection>? _sections;
 
@@ -124,6 +124,23 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
 
             entries.Add(entry);
             byId[id] = entry;
+        }
+
+        // 声明式设置页（shell.Admin.Settings）：挂在「设置」下，一页一个子项
+        if (byId.TryGetValue(AdminMenuIds.Settings, out var settingsEntry))
+        {
+            foreach (var page in settingsPages.All)
+            {
+                settingsEntry.Children.Add(new AdminMenuEntry
+                {
+                    Id = AdminMenuIds.SettingsPage(page.Key),
+                    Label = page.Title,
+                    Url = AdminPaths.SettingsPage(page.Key),
+                    Order = 100 + page.Order,
+                    Capabilities = [page.Capability],
+                    PluginId = page.PluginId,
+                });
+            }
         }
 
         foreach (var (parentId, children) in registry.Children)

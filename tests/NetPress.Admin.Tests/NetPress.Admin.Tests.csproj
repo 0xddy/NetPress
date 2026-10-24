@@ -15,6 +15,7 @@
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" />
     <PackageReference Include="Verify.XunitV3" />
   </ItemGroup>

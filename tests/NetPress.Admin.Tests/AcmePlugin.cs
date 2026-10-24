@@ -13,7 +13,14 @@ public sealed class AcmePlugin : Plugin
         shell.Admin.Menu.Add("acme", "Acme 日历", null, icon: "calendar", group: AdminMenuGroups.Content, order: 50, capability: Capabilities.Content("post", Capabilities.Edit));
         shell.Admin.Menu.AddChild("acme", "acme:calendar", "日历", "/admin/acme/calendar");
         shell.Admin.Menu.AddChild("acme", "acme:signups", "报名", "/admin/acme/signups", capability: Capabilities.SiteSettings);
-        shell.Admin.Menu.AddChild(AdminMenuIds.Settings, "settings:acme", "Acme", "/admin/settings/acme", capability: Capabilities.SiteSettings);
+        // 声明式设置页：菜单「设置 → Acme」由它自动生成（第 1 周这里是手工登记的菜单子项）
+        shell.Admin.Settings.Add("acme", page => page
+            .Title("Acme")
+            .Description("Acme 日历的接入设置。")
+            .Fields(f => f
+                .Text("apiKey", "API 密钥", required: true, maxLength: 100)
+                .Integer("limit", "上限", min: 0)
+                .Text("note", "备注")));
         shell.Admin.Menu.AddChild(AdminMenuIds.ContentType("post"), "post:acme", "Acme 扩展", "/admin/content/post/acme");
         shell.Admin.Commands.Add("acme:export", "导出日历", "/admin/acme/export", icon: "download", capability: Capabilities.Content("post", Capabilities.Edit));
 

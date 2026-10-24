@@ -1,0 +1,149 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Modules.Posts;
+using NetPress.Sites;
+
+namespace NetPress.Admin.Tests;
+
+/// <summary>站点设置（常规）页（35 P22）：当前值、语言与时区下拉、保存、地址与时区的校验、按能力的 403。</summary>
+public sealed partial class SiteSettingsTests
+{
+    private const string Path = "/admin/settings";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 管理员看到当前值与两个下拉()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var response = await site.GetAsync(Path, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var html = response.Body;
+        Assert.Contains("<h1 class=\"np-h1\">常规设置</h1>", html, StringComparison.Ordinal);
+
+        // 当前值（还没有站点行时是快照的默认值）
+        var current = site.Site.Services.GetRequiredService<ISiteInfo>().Current;
+        Assert.Equal("NetPress", current.Name);
+        Assert.Contains($"name=\"name\" value=\"{current.Name}\"", html, StringComparison.Ordinal);
+        Assert.Contains($"name=\"url\" value=\"{current.Url}\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"description\"", html, StringComparison.Ordinal);
+        Assert.Contains("随请求域名的开关在部署配置里", html, StringComparison.Ordinal);
+
+        // 语言：常用的在前（optgroup 分组），当前值选中
+        Assert.Contains("<optgroup label=\"常用\">", html, StringComparison.Ordinal);
+        Assert.Contains("<optgroup label=\"全部\">", html, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"zh-CN\"[^>]*selected", html);
+        Assert.Contains("zh-TW", html, StringComparison.Ordinal);
+
+        // 时区：IANA id + 当前偏移 + 此刻时间
+        Assert.Matches("<option value=\"Asia/Shanghai\"[^>]*selected", html);
+        Assert.Matches(@">Asia/Shanghai（UTC\+08:00，现在 [0-9]{2}:[0-9]{2}）<", System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains("现在是 <strong class=\"np-num pg-site__now\">", html, StringComparison.Ordinal);
+
+        // 保存条：还没保存过，不显示「上次保存」
+        Assert.Contains(">保存设置<", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("上次保存", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 保存站点名与副标题()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var posted = await PostAsync(site, ("name", "山海笔记"), ("description", "走过的山，记下的路"), ("url", "https://shanhai.example.com/"), ("locale", "zh-TW"), ("timeZone", "Asia/Tokyo"));
+        Assert.Equal(StatusCodes.Status302Found, posted.StatusCode);
+        Assert.Equal(("success", "已保存。"), Flash(posted));
+
+        var current = site.Site.Services.GetRequiredService<ISiteInfo>().Current;
+        Assert.Equal("山海笔记", current.Name);
+        Assert.Equal("走过的山，记下的路", current.Description);
+        Assert.Equal("https://shanhai.example.com", current.Url);
+        Assert.Equal("zh-TW", current.Locale);
+        Assert.Equal("Asia/Tokyo", current.TimeZone);
+
+        // 回到页面：新值在、保存条有「上次保存」
+        var again = await site.GetAsync(Path, site.Admin, Ct);
+        Assert.Contains("name=\"name\" value=\"山海笔记\"", again.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"走过的山，记下的路\"", again.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"Asia/Tokyo\"[^>]*selected", again.Body);
+        Assert.Contains("上次保存", again.Body, StringComparison.Ordinal);
+
+        // 副标题可以清空
+        var cleared = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("locale", "zh-TW"), ("timeZone", "Asia/Tokyo"));
+        Assert.Equal(StatusCodes.Status302Found, cleared.StatusCode);
+        Assert.Null(site.Site.Services.GetRequiredService<ISiteInfo>().Current.Description);
+    }
+
+    [Fact]
+    public async Task 地址不合法与时区不存在都回到页面带错误()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var bad = await PostAsync(site, ("name", "山海笔记"), ("description", "走过的山"), ("url", "shanhai.example.com"), ("locale", "zh-CN"), ("timeZone", "Mars/Olympus"));
+        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
+        Assert.Contains("站点地址必须是 http(s) 绝对地址。", bad.Body, StringComparison.Ordinal);
+        Assert.Contains("时区 Mars/Olympus 不存在。", bad.Body, StringComparison.Ordinal);
+
+        // 已填的值还在（时区不在列表里也列出来并选中）
+        Assert.Contains("name=\"name\" value=\"山海笔记\"", bad.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"url\" value=\"shanhai.example.com\"", bad.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"走过的山\"", bad.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"Mars/Olympus\"[^>]*selected", bad.Body);
+
+        // 什么都没写进库
+        var current = site.Site.Services.GetRequiredService<ISiteInfo>().Current;
+        Assert.Equal("NetPress", current.Name);
+        Assert.Equal("Asia/Shanghai", current.TimeZone);
+
+        // 站点名必填
+        var empty = await PostAsync(site, ("name", "  "), ("description", ""), ("url", "https://shanhai.example.com"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
+        Assert.Equal(StatusCodes.Status200OK, empty.StatusCode);
+        Assert.Contains("要填站点名。", empty.Body, StringComparison.Ordinal);
+        Assert.Equal("NetPress", site.Site.Services.GetRequiredService<ISiteInfo>().Current.Name);
+    }
+
+    [Fact]
+    public async Task 没有站点设置能力的人看不到这一页()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var page = await site.GetAsync(Path, site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
+        Assert.Contains("没有权限打开这一页", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"timeZone\"", page.Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>先 GET 取防伪令牌与表单处理器名，再把字段 POST 回同一个地址。</summary>
+    private static async Task<Testing.TestResponse> PostAsync(AdminSite site, params (string Name, string Value)[] fields)
+    {
+        var page = await site.GetAsync(Path, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        var handler = HandlerPattern().Match(page.Body).Groups[1].Value;
+        Assert.Equal("site", handler);
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var form = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", token),
+            new("_handler", handler),
+        };
+        form.AddRange(fields.Select(static f => new KeyValuePair<string, string>(f.Name, f.Value)));
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+        return await site.FormAsync(Path, form, site.Admin, headers, Ct);
+    }
+
+    private static (string Tone, string Text) Flash(Testing.TestResponse response)
+    {
+        var cookie = response.Headers.SetCookie.Select(static c => c!).FirstOrDefault(static c => c.StartsWith("np_flash=", StringComparison.Ordinal));
+        Assert.NotNull(cookie);
+        var json = Uri.UnescapeDataString(cookie.Split(';')[0]["np_flash=".Length..]);
+        using var document = JsonDocument.Parse(json);
+        return (document.RootElement.GetProperty("tone").GetString()!, document.RootElement.GetProperty("text").GetString()!);
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
+
+    [GeneratedRegex("name=\"_handler\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex HandlerPattern();
+}

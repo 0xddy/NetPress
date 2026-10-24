@@ -75,4 +75,7 @@ public interface IAdminBuilder
 
     /// <summary>字段编辑器：字段类型 → 后台表单里的编辑组件与读表单方法（内容字段、术语字段、设置页共用）。</summary>
     IAdminFieldEditorRegistry FieldEditors { get; }
+
+    /// <summary>设置页：声明一个按字段渲染的设置页（<c>/admin/settings/{key}</c>，值存通用设置存储）。</summary>
+    IAdminSettingsRegistry Settings { get; }
 }

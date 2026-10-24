@@ -425,6 +425,36 @@ public sealed class UserDirectory : IUserDirectory
         return true;
     }
 
+    /// <inheritdoc />
+    public async Task<bool> UnlockAsync(long id, CancellationToken cancellationToken = default)
+    {
+        if (!await _db.Users.AsNoTracking().AnyAsync(u => u.Id == id, cancellationToken))
+        {
+            return false;
+        }
+
+        var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
+        if (account is null)
+        {
+            return false;
+        }
+
+        // 锁定有两处来源：连续输错密码（LockoutEnd + AccessFailedCount）与管理员禁用（只有 LockoutEnd），两处一起清
+        var cleared = await _users.SetLockoutEndDateAsync(account, null);
+        if (!cleared.Succeeded)
+        {
+            throw new UserException($"解锁用户 {id} 失败：{string.Join("；", cleared.Errors.Select(static e => e.Description))}");
+        }
+
+        var reset = await _users.ResetAccessFailedCountAsync(account);
+        if (!reset.Succeeded)
+        {
+            throw new UserException($"解锁用户 {id} 失败：{string.Join("；", reset.Errors.Select(static e => e.Description))}");
+        }
+
+        return true;
+    }
+
     private User Map(UserRecord account, UserProfileRecord profile, IReadOnlyList<string> roles) => new()
     {
         Id = account.Id,

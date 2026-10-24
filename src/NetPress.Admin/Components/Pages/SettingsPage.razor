@@ -1,0 +1,103 @@
+@* 声明式设置页（35 P23）：插件 / 模块用 shell.Admin.Settings.Add(key, …) 声明标题、说明、字段，这里按字段编辑器注册表渲染，
+   值存通用设置存储的一行 JSON。Blazor 命名表单接 POST：没通过时用户填的值与逐字段错误留在页面；成功写闪存并回到本页。 *@
+@page "/admin/settings/{Key}"
+@inherits AdminPage
+@using System.Text.Json
+@inject IAdminSettingsRegistry Pages
+@inject AdminSettingsService Settings
+@inject NavigationManager Navigation
+@if (_page is null)
+{
+  return;
+}
+<PageTitle>@_page.Title · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@_page.Title" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+<NpPageHeader Title="@_page.Title" Description="@_page.Description" />
+<form method="post" @formname="settings" @onsubmit="SubmitAsync" id="np-settings" data-np-confirm-leave class="pg-settings">
+  <AntiforgeryToken />
+  @if (_errors.Count > 0)
+  {
+    <NpErrorSummary Errors="_errors" />
+  }
+  <NpCard>
+    @if (_page.Fields.Count == 0)
+    {
+      <NpEmpty Title="这一页还没有可以改的项" />
+    }
+    else
+    {
+      <FieldPanel Fields="_page.Fields" Values="_values" Errors="_fieldErrors" />
+    }
+  </NpCard>
+  @if (_page.Fields.Count > 0)
+  {
+    <NpSaveBar Static SaveLabel="保存" />
+  }
+</form>
+
+@code {
+    private AdminSettingsPage? _page;
+    private IReadOnlyDictionary<string, JsonElement> _values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, string> _fieldErrors = new Dictionary<string, string>(StringComparer.Ordinal);
+    private IReadOnlyList<string> _errors = [];
+
+    /// <summary>设置键。</summary>
+    [Parameter]
+    public string Key { get; set; } = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _page = Pages.Find(Key);
+        if (_page is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        if (!await RequireAsync(_page.Capability))
+        {
+            return;
+        }
+
+        _values = await Settings.LoadAsync(_page, HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_page is null || HttpContext is null || Forbidden)
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext.RequestAborted;
+        var read = Settings.Parse(_page, HttpContext.Request.Form, _values);
+        if (!read.IsValid)
+        {
+            // 失败：已读到的值 + 原值回填，错误逐字段显示
+            var shown = new Dictionary<string, JsonElement>(_values, StringComparer.Ordinal);
+            foreach (var (name, value) in read.Values)
+            {
+                shown[name] = value;
+            }
+
+            foreach (var name in read.Errors.Keys)
+            {
+                shown.Remove(name);
+            }
+
+            _values = shown;
+            _fieldErrors = read.Errors;
+            _errors = [.. read.Errors.Values];
+            return;
+        }
+
+        await Settings.SaveAsync(_page, read.Values, cancellationToken);
+        AdminFlash.Success(HttpContext.Response, "已保存。");
+        Navigation.NavigateTo(AdminPaths.SettingsPage(_page.Key));
+    }
+}

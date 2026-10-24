@@ -14,6 +14,52 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-24 · 阶段 6 第 4 周：声明式设置页 P23、站点设置 P22、用户编辑 P13、角色与能力 P14、我的账户 P15、菜单 P09</h2>
+<p>按 <a href="37-admin-phase6.html">37</a> 第 4 周的计划：声明式设置页（<code>shell.Admin.Settings</code>，字段面板复用第 3 周的字段编辑器注册表）、站点设置、用户编辑、角色与能力、我的账户、菜单；后端缺口里的角色与能力 API、<code>/settings/{key}</code>、重置密码 / 解锁、菜单位置 API。按 <a href="33-collaboration.html">33</a> 分工：主管做 SDK 的设置页契约与内核注册表、通用设置页与它的 REST、SEO 模块作为第一个声明的设置页、「设置」菜单的自动生成；五个执行者（Opus）并行做 P13（含解锁 / 重置密码的 SDK 与 REST）、P15、P14（含角色与能力 REST）、P09（含位置端点）、P22。执行者在周中撞上 Opus 的周限额停了一夜，限额重置后从各自停下的地方继续。</p>
+<p>另：开工时工作区里有一组不属于本周任务的改动（另一会话留下的安全与健壮性修补：登录 cookie 绑定账户安全戳，密码变更 / 锁定 / 删号后票据失效；任务租约标识，只有持有者能写回状态；查询缓存键按完整身份；Shell 构建的取消以原子交换为提交点；描述保存不受请求取消影响），门禁通过后先单独提交，不混进本周。</p>
+
+<h3>本周验收对照</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求（30 / 35 / 37）</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>声明式设置页 P23：<code>shell.Settings.Add</code> + <code>/settings/{key}</code>，字段面板与内容字段共用；示例插件不写 Razor 就获得设置页（30 的阶段验收之一）</td><td>通过（类型化的 <code>Add&lt;T&gt;</code> 没做）</td><td><code>SettingsPageTests</code> 3 个：SEO 模块声明的页按字段渲染、缺省值勾上、「设置」菜单里多出子项、不存在 404、作者 403；保存后模块用源生成类型读到新值、没声明的属性保留、没勾的布尔是假；<code>AcmePlugin</code> 声明的页必填没填 / 整数填错逐字段报错且已填的值还在。<code>SettingsApiTests</code> 2 个：<code>GET</code> 给声明与缺省值，<code>PUT</code> 按字段类型校验（422）、保留没声明的属性、403 / 401 / 404；设置字段允许 JSON 属性名而内容字段仍要求 snake_case</td></tr>
+  <tr><td>站点设置 P22</td><td>通过</td><td><code>SiteSettingsTests</code> 4 个：看到当前值与语言 / 时区下拉；改站点名与副标题后 <code>ISiteInfo.Current</code> 变了、页面显示「上次保存」；地址不合法 + 时区不存在 + 站点名空同时报错且已填的值还在；编辑 403</td></tr>
+  <tr><td>用户编辑 P13 + 解锁 / 重置密码（35 附录 C）</td><td>通过</td><td><code>UserEditTests</code> 10 个：新建带角色与密码后能登录；密码不一致 / 为空 / 登录名重复回页面且值还在；编辑保存资料与角色；版本过时一句提示；只有 <code>users:promote</code> 能改角色（编辑伪造 <code>roles</code> 被忽略）；自己的角色只读且没有重置密码入口；重置密码三态；锁定 → 解锁 → 能登录；无能力 403。<code>UserApiTests</code> 2 个：<code>POST /users/{id}/unlock</code>、<code>POST /users/{id}/password</code>（含 OpenAPI）</td></tr>
+  <tr><td>角色与能力 P14 + API（35 标「缺 API」）</td><td>通过（改显示名没有）</td><td><code>RoleApiTests</code> 7 个：列表与用户数、能力分组（内容类型 / 分类法 / 内容安全 / 用户 / 站点 / 插件按来源）、新建与复制、差集改能力（没注册的保留、作者改后真的不能发布）、管理员锁死保护（<code>site:*</code> + <code>users:promote</code>）、删除并转移用户、非 promote 403。<code>RolesTests</code> 7 个：矩阵与勾选状态（含「来源已停用」一节）、保存、新建 / 复制 / 删除对话框、锁定项禁用且绕过提交被拒、403 / 401 / 防伪</td></tr>
+  <tr><td>我的账户 P15</td><td>通过</td><td><code>AccountTests</code> 11 个：资料与只读的登录名 / 角色；改显示名与简介；邮箱为空；当前密码不对 / 两次不一致 / 改密码后新密码可用；新建令牌后明文只出现这一次、列表出现、吊销后消失；名字为空 / 没选能力；令牌登录的会话不能建令牌；吊销别人的与防伪不对都不吊销；匿名跳登录</td></tr>
+  <tr><td>菜单 P09 + 位置 API（35 标「缺」）；没有 JS 也能编排</td><td>通过（拖拽没做）</td><td><code>MenuEditorTests</code> 9 个：空态直接给新建对话框；加内容项 / 术语项 / 自定义链接 / 分组标题；上移 / 下移 / 升级 / 降级逐步断言树结构与边界按钮禁用；改标签与地址、移除项（子项升一级）；挂到位置时替换原菜单；版本过时提示；删除菜单；403 / 401 / 防伪。<code>ResourceApiTests</code> 加位置端点：主题声明的 <code>primary</code> / <code>footer</code> 与各自挂的菜单</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK 与内核（主管）</td><td><code>IAdminBuilder.Settings</code> / <code>IAdminSettingsRegistry.Add(key, page =&gt; page.Title().Description().Capability().Order().Fields(f =&gt; …))</code>（<code>AdminSettingsPage</code>、<code>AdminSettingsBuilder</code>；字段用与内容类型同一个 <code>FieldsBuilder</code>，但设置字段的名字规则是「JSON 属性名」——小写字母开头、可含大小写字母数字下划线，内容字段仍是 snake_case）；<code>AdminMenuIds.SettingsPage(key)</code>；内核 <code>AdminSettingsRegistry</code>（同键只登记一次、字段不重复）与另外四个后台注册表一样由 <code>ShellBuilder</code> 直接加入；<code>IUserDirectory.UnlockAsync</code>（执行者）</td></tr>
+  <tr><td>后台子系统 · 设置页（主管）</td><td><code>SettingsPage.razor</code>（<code>/admin/settings/{key}</code>：Blazor 命名表单 <code>settings</code> + <code>FieldPanel</code> + <code>NpSaveBar</code>；按页面声明的能力 403）、<code>AdminSettingsService</code>（读：存储的 JSON 对象拆成字段值，没存过的字段显示声明的缺省；存：声明的字段按新值写、没声明的属性原样保留）、<code>AdminMenuService</code> 在「设置」下按声明生成子项、<code>AdminPaths.Settings / SettingsPage(key)</code>；SEO 模块声明第一页 <code>netpress.seo</code>（openGraph / structuredData / twitterSite / defaultImage / noIndexSearch / noIndexPaged，与 <code>SeoSettings</code> 的 JSON 属性名一致）；<code>AcmePlugin</code> 的设置页 <code>acme</code> 替代第 1 周手工登记的菜单子项</td></tr>
+  <tr><td>API（主管 + 执行者）</td><td><code>GET / PUT /api/v1/settings/{key}</code>（<code>SettingsPageEndpoints</code>：声明 + 当前值，<code>PUT</code> 经 <code>IFieldTypeRegistry</code> 逐字段校验）；<code>RoleEndpoints</code>：<code>GET /roles</code>（含用户数）、<code>GET /capabilities</code>（分组）、<code>POST /roles</code>（可 <code>copyFrom</code>）、<code>PUT /roles/{name}</code>（差集 Grant / Revoke，不在注册表里的保留，管理员锁死项不可去）、<code>DELETE /roles/{name}?reassignTo=</code>；<code>POST /users/{id}/unlock</code>、<code>POST /users/{id}/password</code>；<code>GET /menus/locations</code>（主题声明的位置 + 仍被占着的旧位置，各自挂的菜单）</td></tr>
+  <tr><td>站点设置 P22（执行者）</td><td><code>SiteSettingsPage.razor</code> + <code>SiteSettingsService</code>（命名表单 <code>site</code>：站点名必填、副标题、主域名地址（绝对 http(s)）、语言（常用 9 个在前，其后全部特定区域性按 <code>NativeName</code> 排序）、时区（系统时区换成 IANA id，文字带偏移与此刻时间，行内提示完整当前时间）；校验照 REST 的两条再加站点名必填与语言存在性；保存 <code>SiteStore.SaveAsync</code> + 刷快照；「上次保存」读站点行的 <code>UpdatedAt</code>）。Shell 容器补注册 <code>SiteStore</code></td></tr>
+  <tr><td>用户编辑 P13（执行者）</td><td><code>UserEdit.razor</code>（<code>/admin/users/new</code>、<code>/admin/users/{id}</code>，命名表单 <code>user</code>：登录名只在新建、邮箱必填、显示名 / slug（带作者归档前缀）/ 简介 / 头像 <code>NpMediaField</code>、角色复选（<code>users:promote</code> 且不是自己）、新建时密码 + 确认、编辑时「重置密码」小节与锁定态的「解锁」按钮）、<code>UserEditService</code>（动作 <code>save / password / unlock</code>；版本冲突一句提示）、<code>AdminPaths.UserNew / UserEdit</code>、Identity 的 <code>UnlockAsync</code></td></tr>
+  <tr><td>角色与能力 P14（执行者）</td><td><code>RolesPage.razor</code>（<code>/admin/roles</code>，要 <code>users:promote</code>：左栏角色与用户数 + 新建 / 复制 / 删除对话框，右栏按分组的能力矩阵、「来源已停用」一节灰显保留、管理员锁定项禁用并带隐藏值）、<code>RoleListService</code>、<code>RoleActionEndpoints</code>（<code>save / create / copy / delete</code>）</td></tr>
+  <tr><td>我的账户 P15（执行者）</td><td><code>AccountPage.razor</code>（<code>/admin/account</code>：三张命名表单 <code>profile / password / token</code> + 吊销用的动作端点 <code>AccountActionEndpoints</code>；令牌明文只在创建那一次响应里以对话框显示，不进闪存、不进地址；令牌登录的会话不能建令牌；范围只列本人拥有的能力；密码强度在服务端按提交的值算）、<code>AccountService</code>、<code>AdminPaths.Account</code></td></tr>
+  <tr><td>菜单 P09（执行者）</td><td><code>MenuEditor.razor</code>（<code>/admin/menus</code>，要 <code>site:settings</code>：菜单选择 / 新建 / 重命名 / 删除、位置复选（一个位置只挂一个菜单，勾时标注会替换谁）、嵌套列表的菜单项树，每项上移 / 下移 / 升一级 / 降一级 / 编辑 / 移除都是一次 POST 后整棵 <code>SaveAsync</code>、三个「添加项」面板（内容搜索 / 术语搜索 / 自定义链接或分组标题））、<code>MenuEditorService</code>、<code>MenuActionEndpoints</code>（12 个动作）、<code>AdminPaths.Menus</code>；菜单模块的菜单项能力改成 <code>site:settings</code> 与页面 / API 一致</td></tr>
+  <tr><td>测试</td><td>新增 53 个：后台 44（设置页 3、站点设置 4、用户编辑 10、角色 7、账户 11、菜单 9），内容 11（设置 API 2、角色 API 7、用户 API 2），位置端点并入 <code>ResourceApiTests</code>。Debug 与 Release 各 787 个测试通过（基准默认跳过），Release 零警告，<code>dotnet format</code> 干净；宿主冒烟通过</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>设置页的声明方式</td><td>37 原写 <code>[SiteSettings]</code> 特性 + <code>Add&lt;T&gt;()</code>。落地时改成和列表声明一样的构建器：模块的设置类型（如 <code>SeoSettings</code>）照旧用源生成 JSON 读写，声明只描述「哪些属性给后台改、用什么控件」，两边靠字段名 = JSON 属性名对上。好处是声明可以只覆盖一部分属性、不用反射与特性；代价是名字对不上时页面改的值模块读不到——所以设置字段的名字规则放宽到 JSON 属性名（camelCase），内容字段仍 snake_case（<code>FieldsBuilder</code> 的名字规则可注入）。类型化声明留作以后的糖</td></tr>
+  <tr><td>两种表单范式各就各位</td><td>要保留用户输入的页面（P13 / P15 / P22 / P23）用 Blazor 命名表单；按钮式动作多的页面（P14 的矩阵保存、P09 的树操作）用隐藏 POST 表单 + 动作端点。一页里多个命名表单（P15 三张）没有问题；P09 每个树操作「读菜单 → 改树 → 整棵保存 → 302」，点一下就存住，不需要脏检查</td></tr>
+  <tr><td>令牌明文只出现一次</td><td>创建成功那次响应直接渲染对话框（明文 + 复制 + 「我已保存」是回本页的链接），不跳转、不写闪存、不进地址；下一次 GET 里不再有。测试断言这次响应没有 <code>np_flash</code> 且之后找不到明文</td></tr>
+  <tr><td>菜单编排不靠拖拽</td><td>每项四个方向按钮（上移 / 下移 / 升一级 = 出到父级后面 / 降一级 = 变成上一个兄弟的最后一个子项），边界按钮禁用、服务端再判一次；移除项时子项升一级顶到原位置，不静默丢。位置清单 = 主题声明的 + 仍被占着的旧位置（换主题后不列出来的话一保存就把它丢了）</td></tr>
+  <tr><td>执行者发现的能力不一致</td><td>菜单模块把「外观 → 菜单」登记成 <code>site:themes</code>，而菜单 REST 与页面要 <code>site:settings</code>，只有 <code>site:themes</code> 的自定义角色会看见菜单项却进不去。改模块的登记为 <code>site:settings</code>，三处一致</td></tr>
+  <tr><td>执行者回报里规范缺的、怎么拼的</td><td>P22：语言下拉用 <code>NativeName</code>（.NET Core 下 <code>DisplayName</code> 常退化成英文）；「上次保存」读站点行的更新时间。P13：<code>IUserDirectory.SaveAsync</code> 版本不符直接抛异常、没有「取现值再覆盖」入口，所以没有 P06b 式对话框，只给一句提示；伪造 <code>roles</code> 被忽略而不是拒绝。P14：35 的「媒体；评论；html:unfiltered」按设计稿合成一节；插件分组只能显示插件 ID（注册表没有显示名）；停用插件留下的能力查不到来源，统一一节「来源已停用」；<code>IRoleDirectory</code> 没有改显示名的方法，所以 <code>PUT</code> 只收能力。P15：分组用页内锚点 + 堆叠卡片（<code>NpTabs</code> 的面板语义在无 JS 时会藏起非当前分组）；范围多选是本人能力的复选列表；密码强度在服务端算。P09：位置复选的 key 不能等宽（<code>NpCheckbox.Text</code> 只收字符串）；候选列表固定 20 条</td></tr>
+  <tr><td>这周没做的</td><td><code>[SiteSettings]</code> 类型化声明、设置的分组 / 标签页；用户的自定义字段；角色改显示名（<code>IRoleDirectory.RenameAsync</code>）；用户编辑的冲突对话框；密码强度的实时反馈、令牌范围的搜索框；菜单的拖拽排序、菜单项自定义字段、「预览主导航」、换目标；P14 的「只看已授予」「全选 / 全不选」与未保存提示；主题设置页（第 5 周）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<ul>
+  <li>第 5 周：插件 P19–P21、主题 P16–P18（含模板覆盖的代码编辑器）、Shell 重建的长操作对话框与结果；后端：插件详情端点（清单全文）、主题截图 URL、主题模板文件列表（见 <a href="37-admin-phase6.html">37</a> §四）。</li>
+</ul>
+
 <h2>2026-10-23 · 阶段 6 第 3 周：编辑页 P05 / P06、字段编辑器注册表、区块编辑器、媒体库 P10 与选择器 P11、自动保存与草稿预览</h2>
 <p>按 <a href="37-admin-phase6.html">37</a> 第 3 周的计划：编辑页（字段面板按字段类型自动生成，映射只登记一次）、发布侧栏、分类法、特色图、媒体库与选择器；后端缺口里的自动保存 API 与草稿预览。编辑页与列表页不同：它必须在保存没通过、版本冲突时把用户填的值原样留在页面上，所以改用 Blazor 静态渲染自带的表单处理（<code>@formname</code>）接 POST，而不是列表页那种「动作端点 + 302」；区块编辑器、自动保存、媒体选择器是脚本增强，没有 JS 时切到「纯文本」模式也能写与保存。按 <a href="33-collaboration.html">33</a> 分工：主管做 SDK 的字段编辑器契约与内核注册表、核心字段编辑组件与读表单、编辑页的模型 / 页面 / 自动保存端点 / 编辑行为脚本、把术语页切到同一套字段面板；四个执行者（Opus）并行做区块编辑器（TypeScript）、媒体库 P10、媒体选择器 P11 与媒体字段组件、自动保存 REST 端点 + 单条修订端点 + 草稿预览路由。</p>
 

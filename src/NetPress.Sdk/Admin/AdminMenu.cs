@@ -81,6 +81,11 @@ public static class AdminMenuIds
     /// <summary>工具：任务队列、诊断、审计日志。</summary>
     public const string Tools = "tools";
 
+    /// <summary>某个声明式设置页的菜单项 ID（挂在「设置」下）。</summary>
+    /// <param name="key">设置键。</param>
+    /// <returns>菜单项 ID。</returns>
+    public static string SettingsPage(string key) => "settings:" + key;
+
     /// <summary>某个内容类型的一级项：<c>content:{type}</c>。</summary>
     /// <param name="type">内容类型名。</param>
     /// <returns>ID。</returns>

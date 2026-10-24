@@ -1,0 +1,246 @@
+@* 用户编辑 / 新建（35 P13）：整页一张静态表单，由 Blazor 的表单处理（@formname）接 POST——没通过时用户填的值原样回到页面；
+   成功就写闪存 cookie 并跳到 /admin/users/{id}。三个动作：save（保存资料，新建时连密码）、password（重置别人的密码）、unlock（解锁）。
+   登录名创建后只读；角色要 users:promote 才可编辑，改自己的角色一律不行；删除走列表页已有的确认对话框。
+   头像的「选择」由 npui.js 的媒体选择器接管；没有 JS 时已有的值照常提交。 *@
+@page "/admin/users/new"
+@page "/admin/users/{Id:long}"
+@inherits AdminPage
+@inject UserEditService Edit
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>@_title · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@_title" BackUrl="@UsersPath" BackLabel="用户" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+@{
+  var m = _model;
+  var input = m.Input;
+}
+<form method="post" @formname="user" @onsubmit="SubmitAsync" id="np-user" data-np-confirm-leave>
+  <AntiforgeryToken />
+  @if (m.Existing is { } current)
+  {
+    <input type="hidden" name="id" value="@current.Id" />
+    <input type="hidden" name="version" value="@input.Version" />
+  }
+
+  <NpPageHeader Title="@_title" BackUrl="@UsersPath" BackLabel="用户" class="pg-user__head">
+    <Actions>
+      @if (m.AuthorUrl is { } authorUrl)
+      {
+        <a class="np-btn np-btn--ghost" href="@authorUrl" target="_blank" rel="noopener" data-enhance-nav="false"><NpIcon Name="external" Size="16" />作者归档</a>
+      }
+      @if (m.CanDelete && m.Existing is { } target)
+      {
+        <a class="np-btn np-btn--danger-quiet" href="@(UsersPath + "?delete=" + Str(target.Id))"><NpIcon Name="trash" Size="16" />删除</a>
+      }
+      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save">@(m.IsNew ? "添加用户" : "保存")</NpButton>
+    </Actions>
+  </NpPageHeader>
+
+  @if (m.Errors.Count > 0 || m.FieldErrors.Count > 0)
+  {
+    <NpErrorSummary Errors="@([.. m.Errors, .. m.FieldErrors.Values])" />
+  }
+
+  <div class="np-edit">
+    <div class="np-stack">
+      <NpCard Title="账户">
+        <div class="np-stack">
+          <div class="np-field-row">
+            @if (m.IsNew)
+            {
+              <NpInput Id="np-user-name" Name="userName" Label="登录名" Value="@input.UserName" Required AutoFocus MaxLength="100" Error="@Error(m, "userName")" />
+            }
+            else
+            {
+              <NpInput Id="np-user-name" Label="登录名" Value="@input.UserName" ReadOnly Help="创建后不可改。" />
+            }
+            <NpInput Id="np-user-email" Name="email" Type="email" Label="邮箱" Value="@input.Email" Required MaxLength="200" Error="@Error(m, "email")" />
+          </div>
+          <NpInput Id="np-user-display" Name="displayName" Label="显示名" Value="@input.DisplayName" MaxLength="100" Help="@(m.IsNew ? "留空同登录名。" : null)" />
+          @if (m.IsNew)
+          {
+            <div class="np-field-row">
+              <NpInput Id="np-user-password" Name="password" Type="password" Label="密码" Required ShowPassword Error="@Error(m, "password")" />
+              <NpInput Id="np-user-password-again" Name="passwordConfirm" Type="password" Label="确认密码" Required Error="@Error(m, "passwordConfirm")" />
+            </div>
+          }
+        </div>
+      </NpCard>
+
+      <NpCard Title="个人资料">
+        <div class="np-stack">
+          <NpInput Id="np-user-slug" Name="slug" Label="别名" Value="@input.Slug" Mono Prefix="@m.SlugPrefix" MaxLength="200" Help="@(m.IsNew ? "作者归档地址；留空按显示名生成。" : "作者归档地址；改后旧地址失效。")" />
+          <NpTextarea Id="np-user-bio" Name="bio" Label="简介" Value="@input.Bio" Rows="3" MaxLength="300" ShowCount />
+          <NpMediaField Id="np-user-avatar" Name="avatarMediaId" Label="头像" Value="@input.AvatarMediaId" Url="@m.Avatar?.Url" FileName="@m.Avatar?.Name" Mime="image/" Help="正方形，至少 200 × 200。" />
+        </div>
+      </NpCard>
+    </div>
+
+    <div class="np-stack">
+      <NpCollapse Id="np-user-roles" Title="角色" Open>
+        @if (m.CanEditRoles)
+        {
+          <input type="hidden" name="roles.present" value="1" />
+          <fieldset class="np-fieldset">
+            <legend class="np-sr">角色</legend>
+            <div class="np-choice-list">
+              @foreach (var role in m.Roles)
+              {
+                <label class="np-check">
+                  <input type="checkbox" name="roles" value="@role.Name" checked="@Has(m, role.Name)" />
+                  <span class="np-check__text">@role.Label</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+        }
+        else
+        {
+          @if (Current(m).Count > 0)
+          {
+            <span class="np-row pg-user__roles">
+              @foreach (var name in Current(m))
+              {
+                <NpBadge>@Label(m, name)</NpBadge>
+              }
+            </span>
+          }
+          else if (m.IsNew)
+          {
+            <span class="np-text-sm np-muted">新用户是订阅者。</span>
+          }
+          else
+          {
+            <span class="np-text-sm np-muted">没有角色。</span>
+          }
+          <span class="np-help">@(m.IsSelf ? "不能改自己的角色。" : "你没有改角色的权限。")</span>
+        }
+      </NpCollapse>
+
+      @if (m.Existing is { } user)
+      {
+        <NpCollapse Id="np-user-state" Title="账户状态" Open>
+          <div class="np-row pg-user__state">
+            <span class="@(user.IsLockedOut ? "np-status np-status--warning" : "np-status np-status--success")">@(user.IsLockedOut ? "已锁定" : "正常")</span>
+            @if (user.IsLockedOut)
+            {
+              <NpButton Type="submit" Size="NpSize.Sm" Icon="lock" name="action" value="@UserEditService.Actions.Unlock">解锁</NpButton>
+            }
+          </div>
+          <dl class="np-dl">
+            <dt>注册时间</dt>
+            <dd><time datetime="@user.CreatedAt.ToString("O")" title="@Clock.Full(user.CreatedAt)">@Clock.Brief(user.CreatedAt)</time></dd>
+            <dt>上次更新</dt>
+            <dd><time datetime="@user.UpdatedAt.ToString("O")" title="@Clock.Full(user.UpdatedAt)">@Clock.Brief(user.UpdatedAt)</time></dd>
+          </dl>
+        </NpCollapse>
+
+        @if (m.CanResetPassword)
+        {
+          <NpCollapse Id="np-user-reset" Title="重置密码" Open>
+            <ChildContent>
+              <NpInput Id="np-user-new-password" Name="newPassword" Type="password" Label="新密码" ShowPassword Error="@Error(m, "newPassword")" />
+              <NpInput Id="np-user-new-password-again" Name="newPasswordConfirm" Type="password" Label="确认新密码" Error="@Error(m, "newPasswordConfirm")" />
+              <span class="np-help">改完 TA 要用新密码登录。</span>
+            </ChildContent>
+            <Footer>
+              <NpButton Type="submit" Icon="key" name="action" value="@UserEditService.Actions.Password">重置密码</NpButton>
+            </Footer>
+          </NpCollapse>
+        }
+        else if (m.IsSelf)
+        {
+          <NpCollapse Id="np-user-reset" Title="密码" Open>
+            <span class="np-text-sm np-muted">在「我的账户」里改。</span>
+          </NpCollapse>
+        }
+      }
+    </div>
+  </div>
+</form>
+
+@code {
+    private const string UsersPath = "/admin/users";
+
+    private UserEditModel? _model;
+    private User? _existing;
+    private string _title = "";
+
+    /// <summary>用户 ID；新建没有。</summary>
+    [Parameter]
+    public long? Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _title = Id is null ? "添加用户" : "编辑用户";
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        if (!await RequireAsync(Id is null ? NetPress.Users.Capabilities.UsersCreate : NetPress.Users.Capabilities.UsersEdit))
+        {
+            return;
+        }
+
+        // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 失败时再用用户填的值重组
+        var model = await Edit.LoadAsync(Id, Admin.Principal, cancellationToken);
+        if (model is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _existing = model.Existing;
+        _model = model;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (HttpContext is null || _model is null)
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext.RequestAborted;
+        var form = HttpContext.Request.Form;
+        var action = form["action"].ToString() is { Length: > 0 } given ? given : UserEditService.Actions.Save;
+        var input = UserEditService.Parse(form, _existing);
+        var outcome = (action, _existing) switch
+        {
+            (UserEditService.Actions.Password, { } target) => await Edit.ResetPasswordAsync(target, form, Admin.Principal, cancellationToken),
+            (UserEditService.Actions.Unlock, { } target) => await Edit.UnlockAsync(target, Admin.Principal, cancellationToken),
+            _ => await Edit.SaveAsync(_existing, input, form, Admin.Principal, cancellationToken),
+        };
+
+        switch (outcome)
+        {
+            case UserEditOutcome.Saved saved:
+                AdminFlash.Success(HttpContext.Response, saved.Message);
+                Navigation.NavigateTo(AdminPaths.UserEdit(saved.User.Id));
+                return;
+            case UserEditOutcome.Denied denied:
+                Forbid(denied.Required);
+                return;
+            default:
+                _model = await Edit.RebuildAsync(_existing, input, Admin.Principal, outcome, cancellationToken);
+                return;
+        }
+    }
+
+    private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string? Error(UserEditModel model, string field) => model.FieldErrors.TryGetValue(field, out var text) ? text : null;
+
+    private static IReadOnlyList<string> Current(UserEditModel model) => model.Input.Roles ?? model.Existing?.Roles ?? [];
+
+    private static bool Has(UserEditModel model, string name) => Current(model).Contains(name, StringComparer.Ordinal);
+
+    private static string Label(UserEditModel model, string name) =>
+        model.Roles.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? label : name;
+}

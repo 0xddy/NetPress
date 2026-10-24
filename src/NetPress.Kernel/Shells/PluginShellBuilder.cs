@@ -70,5 +70,7 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
         public IAdminListRegistry Lists => registries.Get<IAdminListRegistry>(plugin);
 
         public IAdminFieldEditorRegistry FieldEditors => registries.Get<IAdminFieldEditorRegistry>(plugin);
+
+        public IAdminSettingsRegistry Settings => registries.Get<IAdminSettingsRegistry>(plugin);
     }
 }

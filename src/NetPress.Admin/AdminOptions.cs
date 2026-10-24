@@ -25,6 +25,9 @@ public static class AdminPaths
     /// <summary>媒体库。</summary>
     public const string Media = "/admin/media";
 
+    /// <summary>菜单页。</summary>
+    public const string Menus = "/admin/menus";
+
     /// <summary>某内容类型的列表。</summary>
     /// <param name="type">类型名。</param>
     /// <returns>路径。</returns>
@@ -45,6 +48,28 @@ public static class AdminPaths
     /// <param name="taxonomy">分类法名。</param>
     /// <returns>路径。</returns>
     public static string Terms(string taxonomy) => $"/admin/terms/{taxonomy}";
+
+    /// <summary>新建用户页。</summary>
+    public const string UserNew = "/admin/users/new";
+
+    /// <summary>某个用户的编辑页。</summary>
+    /// <param name="id">用户 ID。</param>
+    /// <returns>路径。</returns>
+    public static string UserEdit(long id) => $"/admin/users/{id}";
+
+    /// <summary>角色与能力。</summary>
+    public const string Roles = "/admin/roles";
+
+    /// <summary>我的账户。</summary>
+    public const string Account = "/admin/account";
+
+    /// <summary>站点设置（常规）。</summary>
+    public const string Settings = "/admin/settings";
+
+    /// <summary>某个声明式设置页。</summary>
+    /// <param name="key">设置键。</param>
+    /// <returns>地址。</returns>
+    public static string SettingsPage(string key) => "/admin/settings/" + key;
 
     /// <summary>只接受站内路径（防开放跳转）。</summary>
     /// <param name="value">候选值。</param>

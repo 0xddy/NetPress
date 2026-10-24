@@ -417,6 +417,17 @@ public sealed class ResourceApiTests
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/menus/{menuId}", new { name = "顶部导航" }, users.Admin, cancellationToken: Ct)).StatusCode);
         Assert.Equal("顶部导航", ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/menus", cancellationToken: Ct))[0].GetProperty("name").GetString());
 
+        // 菜单位置：主题 aurora 声明 primary / footer，各自挂着谁；要 site:settings
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/menus/locations", users.Editor, cancellationToken: Ct)).StatusCode);
+        var locations = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/menus/locations", users.Admin, cancellationToken: Ct));
+        Assert.Equal(["primary", "footer"], locations.EnumerateArray().Select(static l => l.GetProperty("key").GetString()));
+        Assert.True(locations[0].GetProperty("declared").GetBoolean());
+        Assert.Equal("主导航", locations[0].GetProperty("label").GetString());
+        Assert.Equal(menuId, locations[0].GetProperty("menuId").GetInt64());
+        Assert.Equal("顶部导航", locations[0].GetProperty("menuName").GetString());
+        Assert.Equal("页脚链接", locations[1].GetProperty("label").GetString());
+        Assert.Equal(JsonValueKind.Null, locations[1].GetProperty("menuId").ValueKind);
+
         // 设置：读公开；改要 site:settings；改完立即可读
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/site", new { name = "新名字" }, users.Editor, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/site", new { url = "not-a-url" }, users.Admin, cancellationToken: Ct)).StatusCode);

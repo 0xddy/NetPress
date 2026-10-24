@@ -132,3 +132,65 @@
 @media (max-width: 1023px) {
   .pg-edit { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── P13 用户编辑 ── */
+.pg-user__head { align-items: center; }
+.pg-user__roles { gap: var(--npa-sp-1); flex-wrap: wrap; }
+.pg-user__state { justify-content: space-between; }
+
+/* ── P22 站点设置 ── */
+/* 第一张卡的头部与设置表之间有分隔线（设计稿的 np-card__head--divided，组件没有这个开关） */
+.pg-site__card .np-card__head { border-bottom: 1px solid var(--npa-border); }
+.pg-site__card .np-card__head + .np-card__body { padding-top: var(--npa-sp-5); }
+.pg-site__now { color: var(--npa-text); }
+
+/* ── P14 角色与能力 ── */
+.pg-roles__list .np-vtabs__item { height: auto; min-height: 40px; padding: var(--npa-sp-2); }
+.pg-roles__list .np-count { margin-left: auto; }
+.pg-roles__group { display: flex; flex-direction: column; gap: var(--npa-sp-3); padding: var(--npa-sp-4) var(--npa-sp-5); border-top: 1px solid var(--npa-border-subtle); }
+.pg-roles__group:first-of-type { border-top: 0; }
+.pg-roles__group-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-1-5) var(--npa-sp-3); }
+.pg-roles__group-title { font-weight: var(--npa-fw-semibold); }
+.pg-roles__group-code { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
+.pg-roles__tally { margin-left: auto; font-size: var(--npa-fs-sm); color: var(--npa-text-3); font-variant-numeric: tabular-nums; }
+.pg-roles__caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: var(--npa-sp-3) var(--npa-sp-5); }
+.pg-roles__caps .np-check__help { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); }
+.pg-roles__group--off { background: var(--npa-surface-subtle); }
+
+/* ── P15 我的账户 ── */
+.pg-account__profile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--npa-sp-4) var(--npa-sp-6); align-items: start; }
+.pg-account__fields { gap: var(--npa-sp-4); }
+.pg-account__narrow .np-input { max-width: 360px; }
+.pg-account__tokens .np-table-wrap { border-top: 1px solid var(--npa-border); }
+.pg-account__table { min-width: 900px; }
+.pg-account__col-prefix { width: 110px; }
+.pg-account__col-expires { width: 150px; }
+.pg-account__col-used { width: 120px; }
+.pg-account__col-created { width: 120px; }
+.pg-account__scopes { display: flex; flex-wrap: wrap; gap: var(--npa-sp-1); }
+.pg-account__caps { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); max-height: 196px; overflow: auto; margin: var(--npa-sp-2-5) 0 0 var(--npa-sp-6); padding: var(--npa-sp-0-5); }
+/* 范围选「与我相同」时不用选能力；有效期不是「自定义日期」时不用填日期（纯 CSS，无 JS 也跟着单选走） */
+.pg-account__scope:has(input[name="scope"][value="same"]:checked) .pg-account__caps { display: none; }
+.pg-account__exp:not(:has(input[name="expires"][value="custom"]:checked)) .pg-account__date { display: none; }
+.pg-account__strength { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--npa-sp-2-5); }
+.pg-account__secret { user-select: all; }
+@media (max-width: 767px) {
+  .pg-account__profile { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── P09 菜单 ── */
+.pg-menus__pick { flex-direction: row; gap: var(--npa-sp-2); align-items: center; }
+.pg-menus__meta { display: flex; flex-direction: column; gap: var(--npa-sp-4); max-width: 360px; }
+.pg-menus__list { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); max-height: 188px; overflow: auto; padding: var(--npa-sp-0-5); }
+/* 树是嵌套的 ul；顶层那一层不缩进，往下每层由 np-tree__children 缩 28px */
+.pg-menus__tree ul { list-style: none; padding-left: 0; margin-block: 0; }
+.pg-menus__tree > ul { margin-left: 0; }
+.pg-menus__tree li { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); }
+.pg-menus__item { display: flex; align-items: center; gap: var(--npa-sp-2); width: 100%; min-width: 0; }
+.pg-menus__label { font-weight: var(--npa-fw-medium); white-space: nowrap; }
+.pg-menus__target { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.pg-menus__kind { margin-left: auto; display: flex; align-items: center; gap: var(--npa-sp-1-5); flex: none; }
+.pg-menus__ops { display: flex; align-items: center; gap: var(--npa-sp-0-5); flex: none; }
+.pg-menus__open { flex-direction: column; align-items: stretch; }
+.pg-menus__form { display: flex; flex-direction: column; gap: var(--npa-sp-3); margin: var(--npa-sp-1) 0 0; padding: var(--npa-sp-3) var(--npa-sp-1) 0; border-top: 1px solid var(--npa-border-subtle); }
+.pg-menus__replace { margin-left: var(--npa-sp-6); }

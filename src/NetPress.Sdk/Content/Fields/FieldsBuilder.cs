@@ -6,10 +6,19 @@ namespace NetPress.Contents.Fields;
 public sealed class FieldsBuilder
 {
     private readonly List<FieldDefinition> _fields;
+    private readonly Func<string, bool> _isValidName;
+    private readonly string _nameRule;
 
     internal FieldsBuilder(List<FieldDefinition> fields)
+        : this(fields, FieldNames.IsValid, "小写字母开头，只能含小写字母、数字、下划线，不超过 60 个字符")
+    {
+    }
+
+    internal FieldsBuilder(List<FieldDefinition> fields, Func<string, bool> isValidName, string nameRule)
     {
         _fields = fields;
+        _isValidName = isValidName;
+        _nameRule = nameRule;
     }
 
     /// <summary>已声明的字段。</summary>
@@ -22,9 +31,9 @@ public sealed class FieldsBuilder
     public FieldsBuilder Add(FieldDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        if (!FieldNames.IsValid(definition.Name))
+        if (!_isValidName(definition.Name))
         {
-            throw new ArgumentException($"字段名「{definition.Name}」不合法：小写字母开头，只能含小写字母、数字、下划线", nameof(definition));
+            throw new ArgumentException($"字段名「{definition.Name}」不合法：{_nameRule}", nameof(definition));
         }
 
         if (_fields.Any(f => f.Name == definition.Name))

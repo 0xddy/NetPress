@@ -202,6 +202,7 @@ public sealed class ShellBuilder : IShellContextBuilder
             registries.Add(typeof(IAdminCommandRegistry), new AdminCommandRegistry(), RegistrySet.CorePluginId);
             registries.Add(typeof(IAdminListRegistry), new AdminListRegistry(), RegistrySet.CorePluginId);
             registries.Add(typeof(IAdminFieldEditorRegistry), new AdminFieldEditorRegistry(), RegistrySet.CorePluginId);
+            registries.Add(typeof(IAdminSettingsRegistry), new AdminSettingsRegistry(), RegistrySet.CorePluginId);
             foreach (var contributor in _registryContributors)
             {
                 try

@@ -522,3 +522,44 @@ const NetPress.Routing.ContentPreview.Prefix = "/_np/preview/" -> string!
 static NetPress.Admin.AdminFieldValue.Number(NetPress.Admin.AdminFieldPost! post) -> NetPress.Admin.AdminFieldValue
 static NetPress.Admin.AdminFieldValue.WholeNumber(NetPress.Admin.AdminFieldPost! post) -> NetPress.Admin.AdminFieldValue
 static NetPress.Routing.ContentPreview.Path(long id, bool autosave = false) -> string!
+
+NetPress.Admin.AdminSettingsBuilder
+NetPress.Admin.AdminSettingsBuilder.AdminSettingsBuilder(string! key, string! pluginId) -> void
+NetPress.Admin.AdminSettingsBuilder.Build() -> NetPress.Admin.AdminSettingsPage!
+NetPress.Admin.AdminSettingsBuilder.Capability(string! capability) -> NetPress.Admin.AdminSettingsBuilder!
+NetPress.Admin.AdminSettingsBuilder.Description(string? description) -> NetPress.Admin.AdminSettingsBuilder!
+NetPress.Admin.AdminSettingsBuilder.Fields(System.Action<NetPress.Contents.Fields.FieldsBuilder!>! configure) -> NetPress.Admin.AdminSettingsBuilder!
+NetPress.Admin.AdminSettingsBuilder.Order(int order) -> NetPress.Admin.AdminSettingsBuilder!
+NetPress.Admin.AdminSettingsBuilder.Title(string! title) -> NetPress.Admin.AdminSettingsBuilder!
+NetPress.Admin.AdminSettingsPage
+NetPress.Admin.AdminSettingsPage.<Clone>$() -> NetPress.Admin.AdminSettingsPage!
+NetPress.Admin.AdminSettingsPage.AdminSettingsPage() -> void
+NetPress.Admin.AdminSettingsPage.Capability.get -> string!
+NetPress.Admin.AdminSettingsPage.Capability.init -> void
+NetPress.Admin.AdminSettingsPage.Description.get -> string?
+NetPress.Admin.AdminSettingsPage.Description.init -> void
+NetPress.Admin.AdminSettingsPage.Equals(NetPress.Admin.AdminSettingsPage? other) -> bool
+NetPress.Admin.AdminSettingsPage.Fields.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.Fields.FieldDefinition!>!
+NetPress.Admin.AdminSettingsPage.Fields.init -> void
+NetPress.Admin.AdminSettingsPage.Key.get -> string!
+NetPress.Admin.AdminSettingsPage.Key.init -> void
+NetPress.Admin.AdminSettingsPage.Order.get -> int
+NetPress.Admin.AdminSettingsPage.Order.init -> void
+NetPress.Admin.AdminSettingsPage.PluginId.get -> string!
+NetPress.Admin.AdminSettingsPage.PluginId.init -> void
+NetPress.Admin.AdminSettingsPage.Title.get -> string!
+NetPress.Admin.AdminSettingsPage.Title.init -> void
+NetPress.Admin.IAdminBuilder.Settings.get -> NetPress.Admin.IAdminSettingsRegistry!
+NetPress.Admin.IAdminSettingsRegistry
+NetPress.Admin.IAdminSettingsRegistry.Add(string! key, System.Action<NetPress.Admin.AdminSettingsBuilder!>! configure) -> void
+NetPress.Admin.IAdminSettingsRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminSettingsPage!>!
+NetPress.Admin.IAdminSettingsRegistry.Find(string! key) -> NetPress.Admin.AdminSettingsPage?
+override NetPress.Admin.AdminSettingsPage.Equals(object? obj) -> bool
+override NetPress.Admin.AdminSettingsPage.GetHashCode() -> int
+override NetPress.Admin.AdminSettingsPage.ToString() -> string!
+static NetPress.Admin.AdminSettingsPage.operator !=(NetPress.Admin.AdminSettingsPage? left, NetPress.Admin.AdminSettingsPage? right) -> bool
+static NetPress.Admin.AdminSettingsPage.operator ==(NetPress.Admin.AdminSettingsPage? left, NetPress.Admin.AdminSettingsPage? right) -> bool
+
+NetPress.Users.IUserDirectory.UnlockAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+
+static NetPress.Admin.AdminMenuIds.SettingsPage(string! key) -> string!

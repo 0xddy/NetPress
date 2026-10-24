@@ -1,0 +1,132 @@
+@* 站点设置 · 常规（35 P22、§G3）：整页一张静态表单，由 Blazor 的表单处理接 POST（POST 那次也先把表单渲染出来）；
+   校验没过就用用户填的值回到页面，错误进汇总与控件下方；成功写闪存 cookie 再跳回本页。校验规则与 REST 的 PUT /api/v1/settings/site 一致。 *@
+@page "/admin/settings"
+@inherits AdminPage
+@inject SiteSettingsService Settings
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>常规设置 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="常规设置" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_input is null)
+{
+  return;
+}
+@{
+  var input = _input;
+}
+<NpPageHeader Title="常规设置" />
+
+<form method="post" @formname="site" @onsubmit="SubmitAsync" class="np-narrow np-stack" data-np-confirm-leave>
+  <AntiforgeryToken />
+  @if (_errors.Count > 0)
+  {
+    <NpErrorSummary Errors="@([.. _errors.Values])" Anchors="@([.. _errors.Keys.Select(FieldId)])" />
+  }
+
+  <NpCard Title="站点" class="pg-site__card">
+    <NpSettings>
+      <NpSettingsRow For="np-site-name" Label="站点名" Required>
+        <NpInput Id="np-site-name" Name="name" Value="@input.Name" Error="@Error("name")" MaxLength="200" Required AutoFocus />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-site-description" Label="副标题">
+        <NpInput Id="np-site-description" Name="description" Value="@input.Description" MaxLength="200" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-site-url" Label="主域名地址" Required>
+        <NpInput Id="np-site-url" Name="url" Type="url" Value="@input.Url" Error="@Error("url")" Help="所有链接都指向它；随请求域名的开关在部署配置里。" MaxLength="300" Required />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-site-locale" Label="语言">
+        <NpSelect Id="np-site-locale" Name="locale" Value="@input.Locale" Options="@Settings.Locales(input.Locale)" Error="@Error("locale")" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-site-timezone" Label="时区">
+        <NpSelect Id="np-site-timezone" Name="timeZone" Value="@input.TimeZone" Options="@Settings.TimeZones(input.TimeZone)" Error="@Error("timeZone")" />
+        <div class="np-inline-alert">
+          <span class="np-ico"><NpIcon Name="clock" Size="16" /></span>
+          <span>现在是 <strong class="np-num pg-site__now">@Settings.Now(input.TimeZone)</strong></span>
+        </div>
+      </NpSettingsRow>
+    </NpSettings>
+  </NpCard>
+
+  <NpCard Title="这些设置在别处" Flush>
+    <ul class="np-list">
+      <li class="np-list__item">
+        <span class="np-ico np-muted"><NpIcon Name="media" /></span>
+        <span class="np-list__main"><span class="np-list__title">Logo 与站点图标</span><span class="np-list__meta">主题选项</span></span>
+        <NpButton Href="/admin/themes/current/settings" Size="NpSize.Sm">去主题设置</NpButton>
+      </li>
+      <li class="np-list__item">
+        <span class="np-ico np-muted"><NpIcon Name="home" /></span>
+        <span class="np-list__main"><span class="np-list__title">首页显示什么</span><span class="np-list__meta">主题选项</span></span>
+        <NpButton Href="/admin/themes/current/settings" Size="NpSize.Sm">去主题设置</NpButton>
+      </li>
+      <li class="np-list__item">
+        <span class="np-ico np-muted"><NpIcon Name="list" /></span>
+        <span class="np-list__main"><span class="np-list__title">每页显示几篇</span><span class="np-list__meta">主题选项</span></span>
+        <NpButton Href="/admin/themes/current/settings" Size="NpSize.Sm">去主题设置</NpButton>
+      </li>
+      <li class="np-list__item">
+        <span class="np-ico np-muted"><NpIcon Name="link" /></span>
+        <span class="np-list__main"><span class="np-list__title">永久链接格式</span><span class="np-list__meta">内容类型声明</span></span>
+      </li>
+    </ul>
+  </NpCard>
+
+  <NpSaveBar SaveLabel="保存设置" CancelHref="@AdminPaths.Settings" SavedAt="@_savedAt" />
+</form>
+
+@code {
+    private static readonly IReadOnlyDictionary<string, string> NoErrors = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    private SiteSettingsInput? _input;
+    private IReadOnlyDictionary<string, string> _errors = NoErrors;
+    private string? _savedAt;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(Capabilities.SiteSettings))
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 里再换成用户填的值
+        _input = Settings.Current();
+        _savedAt = await Settings.LastSavedAsync(cancellationToken) is { } at ? Clock.Brief(at) : null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext.RequestAborted;
+        var input = SiteSettingsService.Read(HttpContext.Request.Form);
+        _input = input;
+        var outcome = await Settings.SaveAsync(input, cancellationToken);
+        if (outcome.Saved)
+        {
+            AdminFlash.Success(HttpContext.Response, "已保存。");
+            Navigation.NavigateTo(AdminPaths.Settings);
+            return;
+        }
+
+        _errors = outcome.FieldErrors;
+    }
+
+    private static string FieldId(string field) => field switch
+    {
+        "name" => "np-site-name",
+        "url" => "np-site-url",
+        "locale" => "np-site-locale",
+        _ => "np-site-timezone",
+    };
+
+    private string? Error(string field) => _errors.TryGetValue(field, out var message) ? message : null;
+}

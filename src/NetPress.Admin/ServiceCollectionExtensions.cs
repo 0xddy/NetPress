@@ -73,9 +73,16 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<DashboardService>();
             shell.AddScoped<ContentListService>();
             shell.AddScoped<ContentEditService>();
+            shell.AddScoped<AdminSettingsService>();
             shell.AddScoped<CommentListService>();
             shell.AddScoped<TermListService>();
             shell.AddScoped<MediaListService>();
+            shell.AddScoped<MenuEditorService>();
+            shell.AddScoped<RoleListService>();
+            shell.AddScoped<UserEditService>();
+            shell.AddScoped<AccountService>();
+            shell.TryAddSingleton<SiteStore>();
+            shell.AddScoped<SiteSettingsService>();
         }));
         services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();
         services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
@@ -168,8 +175,11 @@ public static class ServiceCollectionExtensions
             Endpoints.ContentEditEndpoints.Map(endpoints);
             Endpoints.CommentActionEndpoints.Map(endpoints);
             Endpoints.UserActionEndpoints.Map(endpoints);
+            Endpoints.RoleActionEndpoints.Map(endpoints);
             Endpoints.TermActionEndpoints.Map(endpoints);
             Endpoints.MediaActionEndpoints.Map(endpoints);
+            Endpoints.MenuActionEndpoints.Map(endpoints);
+            Endpoints.AccountActionEndpoints.Map(endpoints);
             var components = endpoints.MapRazorComponents<AdminApp>().AddInteractiveServerRenderMode();
             if (catalog.Assemblies.Count > 0)
             {

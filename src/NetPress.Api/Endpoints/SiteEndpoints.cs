@@ -21,6 +21,7 @@ public static class SiteEndpoints
         var settings = api.MapGroup("/settings").WithTags("设置");
         settings.MapGet("/site", GetSite).WithName("GetSiteSettings");
         settings.MapPut("/site", UpdateSiteAsync).WithName("UpdateSiteSettings").RequireCapability(Capabilities.SiteSettings);
+        SettingsPageEndpoints.Map(settings);
 
         var blocks = api.MapGroup("/blocks").WithTags("区块");
         blocks.MapGet("/", Types).WithName("ListBlockTypes");

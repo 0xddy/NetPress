@@ -620,7 +620,7 @@ public static class AdminEndpoints
 
         try
         {
-            await store.SaveAsync(next, cancellationToken);
+            await store.SaveAsync(next, CancellationToken.None);
         }
         catch (ShellDescriptorConflictException ex)
         {

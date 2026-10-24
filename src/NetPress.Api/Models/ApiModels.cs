@@ -62,6 +62,15 @@ public sealed class ContentWriteRequest
 /// <param name="Total">总数，不含回收站。</param>
 public sealed record ContentCountsResponse(IReadOnlyDictionary<string, int> Counts, int Total);
 
+/// <summary>一个声明式设置页（35 P23）：声明与当前值。</summary>
+/// <param name="Key">设置键。</param>
+/// <param name="Title">标题。</param>
+/// <param name="Description">说明。</param>
+/// <param name="Capability">需要的能力。</param>
+/// <param name="Fields">字段声明。</param>
+/// <param name="Values">当前值（字段名 → 值；没存过的字段给声明的缺省值）。</param>
+public sealed record SettingsPageResponse(string Key, string Title, string? Description, string Capability, IReadOnlyList<FieldDefinitionResponse> Fields, JsonObject Values);
+
 /// <summary>修订。</summary>
 public sealed record RevisionResponse(long Id, long ContentId, string Kind, long? AuthorId, string Title, string? Excerpt, BlockTree Body, JsonObject Fields, DateTimeOffset CreatedAt);
 
@@ -150,6 +159,13 @@ public sealed class PasswordChangeRequest
     public string NewPassword { get; set; } = "";
 }
 
+/// <summary>管理员重置别人的密码（<c>POST /users/{id}/password</c>）：不要当前密码，改自己的走 <c>POST /me/password</c>。</summary>
+public sealed class PasswordResetRequest
+{
+    /// <summary>新密码。</summary>
+    public string Password { get; set; } = "";
+}
+
 /// <summary>创建个人访问令牌。</summary>
 public sealed class TokenCreateRequest
 {
@@ -225,6 +241,14 @@ public sealed record MenuResponse(long Id, string Name, string Slug, IReadOnlyLi
 
 /// <summary>解析后的菜单项（渲染用）。</summary>
 public sealed record ResolvedMenuItemResponse(long Id, string Label, string? Url, string Kind, IReadOnlyList<ResolvedMenuItemResponse> Children);
+
+/// <summary>一个菜单位置与挂在它上面的菜单（一个位置只挂一个菜单）。</summary>
+/// <param name="Key">位置名，当前主题 <c>theme.json</c> 的 <c>menus</c> 的键。</param>
+/// <param name="Label">显示名；主题没声明这个位置时与 <paramref name="Key"/> 相同。</param>
+/// <param name="Declared">当前主题是否声明了它；换主题后留下的旧位置为 <see langword="false"/>。</param>
+/// <param name="MenuId">挂着的菜单 ID；没挂为 <see langword="null"/>。</param>
+/// <param name="MenuName">挂着的菜单名；没挂为 <see langword="null"/>。</param>
+public sealed record MenuLocationResponse(string Key, string Label, bool Declared, long? MenuId, string? MenuName);
 
 /// <summary>写菜单。</summary>
 public sealed class MenuWriteRequest
@@ -856,10 +880,76 @@ public sealed record MeResponse(
     }
 }
 
+/// <summary>一个角色（19「角色」）。</summary>
+/// <param name="Name">角色名。</param>
+/// <param name="Label">显示名。</param>
+/// <param name="IsCore">是否核心预置角色（不能删）。</param>
+/// <param name="Capabilities">授予的能力（含已不再注册的）。</param>
+/// <param name="UserCount">在这个角色里的用户数。</param>
+public sealed record RoleResponse(
+    string Name,
+    string Label,
+    bool IsCore,
+    IReadOnlyList<string> Capabilities,
+    int UserCount);
+
+/// <summary>一个能力的定义。</summary>
+/// <param name="Name">能力名。</param>
+/// <param name="Description">说明。</param>
+/// <param name="DefaultRoles">核心角色建出来时默认授予的角色。</param>
+/// <param name="PluginId">登记它的插件；核心为 <c>netpress</c>。</param>
+public sealed record CapabilityResponse(
+    string Name,
+    string Description,
+    IReadOnlyList<string> DefaultRoles,
+    string PluginId);
+
+/// <summary>一组能力（后台的能力矩阵按它分节）。</summary>
+/// <param name="Id">分组标识。</param>
+/// <param name="Label">分组显示名。</param>
+/// <param name="Prefix">这一组能力名的共同前缀，如 <c>content:post:*</c>；没有共同前缀则省略。</param>
+/// <param name="PluginId">登记这一组的插件；核心为 <c>netpress</c>。</param>
+/// <param name="Capabilities">这一组的能力。</param>
+public sealed record CapabilityGroupResponse(
+    string Id,
+    string Label,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Prefix,
+    string PluginId,
+    IReadOnlyList<CapabilityResponse> Capabilities);
+
+/// <summary>新建角色的请求体。</summary>
+public sealed class RoleCreateRequest
+{
+    /// <summary>角色名：小写字母开头，只含小写字母、数字、连字符。</summary>
+    public string? Name { get; set; }
+
+    /// <summary>显示名。</summary>
+    public string? Label { get; set; }
+
+    /// <summary>初始能力。</summary>
+    public string[]? Capabilities { get; set; }
+
+    /// <summary>从哪个角色复制能力（给了就用那个角色的能力，忽略 <see cref="Capabilities"/>）。</summary>
+    public string? CopyFrom { get; set; }
+}
+
+/// <summary>改角色能力的请求体：按差集授予与收回；不在注册表里的能力保持不动。</summary>
+public sealed class RoleUpdateRequest
+{
+    /// <summary>这个角色应当拥有的能力（已注册的那些）。</summary>
+    public string[]? Capabilities { get; set; }
+}
+
 /// <summary>API 的 JSON 上下文：核心 DTO 源生成，其余（插件的类型、<see cref="JsonObject"/>）回退到反射。</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(RoleResponse))]
+[JsonSerializable(typeof(RoleResponse[]))]
+[JsonSerializable(typeof(CapabilityGroupResponse[]))]
+[JsonSerializable(typeof(RoleCreateRequest))]
+[JsonSerializable(typeof(RoleUpdateRequest))]
 [JsonSerializable(typeof(ContentWriteRequest))]
 [JsonSerializable(typeof(ContentCountsResponse))]
+[JsonSerializable(typeof(SettingsPageResponse))]
 [JsonSerializable(typeof(RevisionResponse))]
 [JsonSerializable(typeof(PageResponse<RevisionResponse>))]
 [JsonSerializable(typeof(TermResponse))]
@@ -871,6 +961,7 @@ public sealed record MeResponse(
 [JsonSerializable(typeof(UserWriteRequest))]
 [JsonSerializable(typeof(LoginRequest))]
 [JsonSerializable(typeof(PasswordChangeRequest))]
+[JsonSerializable(typeof(PasswordResetRequest))]
 [JsonSerializable(typeof(TokenCreateRequest))]
 [JsonSerializable(typeof(TokenResponse))]
 [JsonSerializable(typeof(TokenResponse[]))]
@@ -887,6 +978,7 @@ public sealed record MeResponse(
 [JsonSerializable(typeof(MenuResponse))]
 [JsonSerializable(typeof(MenuResponse[]))]
 [JsonSerializable(typeof(ResolvedMenuItemResponse[]))]
+[JsonSerializable(typeof(MenuLocationResponse[]))]
 [JsonSerializable(typeof(MenuWriteRequest))]
 [JsonSerializable(typeof(SiteSettingsResponse))]
 [JsonSerializable(typeof(SiteSettingsRequest))]

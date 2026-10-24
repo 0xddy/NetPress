@@ -26,6 +26,8 @@ public static class UserEndpoints
         users.MapGet("/{id:long}", GetAsync).WithName("GetUser");
         users.MapPut("/{id:long}", UpdateAsync).WithName("UpdateUser");
         users.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteUser").RequireCapability(Capabilities.UsersDelete);
+        users.MapPost("/{id:long}/unlock", UnlockAsync).WithName("UnlockUser").WithSummary("解锁：清掉锁定与登录失败计数").RequireCapability(Capabilities.UsersEdit);
+        users.MapPost("/{id:long}/password", ResetPasswordAsync).WithName("ResetUserPassword").WithSummary("管理员重置别人的密码（不要当前密码）；改自己的走 POST /me/password").RequireCapability(Capabilities.UsersEdit);
 
         var me = api.MapGroup("/me").WithTags("当前用户");
         me.MapGet("/", MeAsync).WithName("GetMe").WithSummary("当前用户：用户字段加上他拥有的全部能力（capabilities）");
@@ -147,6 +149,26 @@ public static class UserEndpoints
 
         var reassign = ContentEndpoints.Long(http.Request.Query["reassignTo"]);
         return await users.DeleteAsync(id, reassign, cancellationToken) ? Results.NoContent() : Problems.NotFound($"用户 {id} 不存在");
+    }
+
+    private static async Task<IResult> UnlockAsync(long id, IUserDirectory users, CancellationToken cancellationToken) =>
+        await users.UnlockAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound($"用户 {id} 不存在");
+
+    private static async Task<IResult> ResetPasswordAsync(HttpContext http, long id, PasswordResetRequest body, IUserDirectory users, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (http.User.GetUserId() == id)
+        {
+            return Problems.BadRequest("改自己的密码走 POST /api/v1/me/password");
+        }
+
+        if (await users.GetAsync(id, cancellationToken) is null)
+        {
+            return Problems.NotFound($"用户 {id} 不存在");
+        }
+
+        var result = await users.SetPasswordAsync(id, body.Password, cancellationToken);
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.NoContent();
     }
 
     private static async Task<IResult> MeAsync(HttpContext http, ICurrentUser current, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)
