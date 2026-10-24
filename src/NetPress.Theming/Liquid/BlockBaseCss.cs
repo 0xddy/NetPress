@@ -1,0 +1,64 @@
+namespace NetPress.Theming.Liquid;
+
+/// <summary>
+/// 核心区块的前台基础样式（38「所见即所得」的兜底）：多列、图集、按钮、表格、嵌入、视频、图片这几个
+/// 「不写布局就看不出结构」的区块，主题没写样式时也得排得像样。只用渲染器实际输出的类选择器
+/// （<c>.np-columns</c> / <c>.np-column</c> / <c>.np-gallery</c> / <c>.np-buttons</c> / <c>.np-button</c> /
+/// <c>.np-table</c> / <c>.np-embed</c> / <c>.np-video</c> / <c>.np-image</c>），不碰元素默认样式，
+/// 颜色一律走调色板令牌（<c>--np-color-*</c>）并带近黑 / 白兜底值，所以换风格变体不用改这里。
+/// </summary>
+/// <remarks>
+/// 这是核心默认，排在全局样式表最前（<c>基础样式 → theme.json 三级规则 → 预设与对齐类</c>），
+/// 主题的 <c>theme.json</c>、编辑器里选的颜色与间距、以及更靠后加载的主题样式表 <c>assets/main.css</c>
+/// 都能覆盖它。编辑器画布的 <c>/_np/editor/styles.css</c> 把整串样式改写到 <c>.npe-canvas</c> 之下
+/// （见 <see cref="CssScope"/>），所以这里的规则在画布里同样生效。
+/// </remarks>
+public static class BlockBaseCss
+{
+    /// <summary>基础样式表（一行一条规则，与 <see cref="StyleCss.Presets"/> 的风格一致）。</summary>
+    public static string Css { get; } = """
+        .np-columns{display:flex;flex-wrap:wrap;gap:2rem}
+        .np-column{flex:1 1 0;min-width:0;box-sizing:border-box}
+        .np-column[style*="flex-basis"]{flex-grow:0}
+        .np-columns.is-vertically-aligned-center{align-items:center}
+        .np-columns.is-vertically-aligned-bottom{align-items:flex-end}
+        @media (min-width:782px){
+        .np-columns{flex-wrap:nowrap}
+        }
+        @media (max-width:781px){
+        .np-column{flex-basis:100%!important}
+        }
+        .np-gallery{display:grid;gap:.75rem;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+        .np-gallery[data-columns="1"]{grid-template-columns:repeat(1,minmax(0,1fr))}
+        .np-gallery[data-columns="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .np-gallery[data-columns="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+        .np-gallery[data-columns="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+        .np-gallery[data-columns="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+        .np-gallery[data-columns="6"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+        .np-gallery[data-columns="7"]{grid-template-columns:repeat(7,minmax(0,1fr))}
+        .np-gallery[data-columns="8"]{grid-template-columns:repeat(8,minmax(0,1fr))}
+        .np-gallery__item{margin:0}
+        .np-gallery__item img{display:block;width:100%;height:100%;aspect-ratio:1/1;object-fit:cover}
+        .np-gallery figcaption{grid-column:1/-1}
+        @media (max-width:600px){
+        .np-gallery,.np-gallery[data-columns]{grid-template-columns:repeat(2,minmax(0,1fr))}
+        }
+        .np-buttons{display:flex;flex-wrap:wrap;gap:.75rem}
+        .np-button{display:inline-block;padding:.6em 1.25em;border-radius:.25em;background:var(--np-color-primary,#111);color:var(--np-color-surface,#fff);text-decoration:none;line-height:1.2}
+        .np-button.is-style-outline{background:transparent;border:2px solid currentColor;color:var(--np-color-primary,#111)}
+        .np-table{width:100%;border-collapse:collapse}
+        .np-table th,.np-table td{padding:.5em .75em;border:1px solid color-mix(in srgb,currentColor 20%,transparent);text-align:left;vertical-align:top}
+        .np-table th{font-weight:600}
+        .np-table caption{caption-side:bottom;margin-top:.5em;font-size:.875em;opacity:.8}
+        .np-embed{margin:0}
+        .np-embed iframe{display:block;width:100%;aspect-ratio:16/9;border:0}
+        .np-video{margin:0}
+        .np-video video{display:block;width:100%;height:auto}
+        .np-image{margin:0 0 1.5em}
+        .np-image img{display:block;max-width:100%;height:auto}
+        .np-image.aligncenter img{margin-left:auto;margin-right:auto}
+        .np-image.alignleft,.np-image.alignright{max-width:50%}
+        .np-image figcaption,.np-gallery figcaption{margin-top:.5em;font-size:.875em;opacity:.8;text-align:center}
+
+        """;
+}

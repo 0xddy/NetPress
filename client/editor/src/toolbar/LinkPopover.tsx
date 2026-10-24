@@ -16,15 +16,26 @@ export interface LinkPopoverProps {
   readonly announce?: ((text: string) => void) | undefined;
   /** 「新窗口打开」变了（主管以后接 target 属性）。 */
   readonly onToggleNewTab?: ((newTab: boolean) => void) | undefined;
+  /**
+   * 属性模式（图片的链接、按钮的地址）：给了 onApply 就不碰行内标记，应用 / 去掉都交出去；
+   * value / newTab 是当前值，label 是浮层名（读屏用）。
+   */
+  readonly value?: string | undefined;
+  readonly newTab?: boolean | undefined;
+  readonly label?: string | undefined;
+  readonly onApply?: ((href: string, newTab: boolean) => void) | undefined;
+  readonly onRemove?: (() => void) | undefined;
 }
 
 /** 链接浮层。 */
 export function LinkPopover(props: LinkPopoverProps) {
   const view = props.store.canvas.view;
-  const link = linkAt(props.store.state);
+  const attrMode = props.onApply !== undefined;
+  const link = attrMode ? null : linkAt(props.store.state);
+  const hasLink = attrMode ? (props.value ?? "") !== "" : link !== null;
   const input = useRef<HTMLInputElement>(null);
-  const [href, setHref] = useState(link?.href ?? "");
-  const [newTab, setNewTab] = useState(false);
+  const [href, setHref] = useState(attrMode ? (props.value ?? "") : (link?.href ?? ""));
+  const [newTab, setNewTab] = useState(props.newTab ?? false);
   const [bad, setBad] = useState(false);
   const fieldId = useId();
   const errorId = `${fieldId}-error`;
@@ -48,13 +59,15 @@ export function LinkPopover(props: LinkPopoverProps) {
       input.current?.focus();
       return;
     }
-    setLink(value, newTab)(view.state, view.dispatch);
+    if (props.onApply) props.onApply(value, newTab);
+    else setLink(value, newTab)(view.state, view.dispatch);
     props.announce?.("已加链接");
     close();
   };
 
   const drop = () => {
-    removeLink(view.state, view.dispatch);
+    if (props.onRemove) props.onRemove();
+    else removeLink(view.state, view.dispatch);
     props.announce?.("已去掉链接");
     close();
   };
@@ -63,7 +76,7 @@ export function LinkPopover(props: LinkPopoverProps) {
     <div
       class="np-popover npe-link"
       role="dialog"
-      aria-label="链接"
+      aria-label={props.label ?? "链接"}
       style={{ top: `${props.top}px`, left: `${props.left}px` }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
@@ -115,7 +128,7 @@ export function LinkPopover(props: LinkPopoverProps) {
           <span class="np-switch__text">新窗口打开</span>
         </label>
         <div class="np-row npe-link__actions">
-          {link && (
+          {hasLink && (
             <button
               type="button"
               class="np-btn np-btn--sm np-btn--link np-btn--link-danger"

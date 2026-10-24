@@ -1,0 +1,129 @@
+import { DOMSerializer } from "prosemirror-model";
+import { describe, expect, it } from "vitest";
+import { TABLE_CELL, TABLE_ROW } from "../schema/canvas";
+import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
+import { buildSchema, nodeName } from "../schema/schema";
+import { createCodec, docToTree, treeToDoc } from "./json";
+
+const schema = buildSchema(CORE_BLOCKS);
+const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
+
+function roundTrip(json: string): string {
+  return JSON.stringify(docToTree(codec, treeToDoc(codec, JSON.parse(json))));
+}
+
+function html(json: string): string {
+  const doc = treeToDoc(codec, JSON.parse(json));
+  const container = document.createElement("div");
+  container.appendChild(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
+  return container.innerHTML;
+}
+
+describe("画布侧展开的内容往返", () => {
+  it("图片的说明是节点内容，往返字节相同，空说明不输出", () => {
+    const json =
+      '{"v":1,"blocks":[{"id":"a","type":"core/image","attrs":{"src":"/a.png","alt":"图","caption":"秦岭 <strong>秋</strong>"}}]}';
+    expect(roundTrip(json)).toBe(json);
+    const doc = treeToDoc(codec, JSON.parse(json));
+    const image = doc.child(0);
+    expect(image.type.name).toBe(nodeName("core/image"));
+    expect("caption" in image.attrs).toBe(false);
+    expect(image.textContent).toBe("秦岭 秋");
+    expect(image.isTextblock).toBe(true);
+
+    const bare = '{"v":1,"blocks":[{"id":"b","type":"core/image","attrs":{"src":"/b.png"}}]}';
+    expect(roundTrip(bare)).toBe(bare);
+  });
+
+  it("图片画成 figure > img + figcaption，带前台类名", () => {
+    expect(
+      html(
+        '{"v":1,"blocks":[{"id":"a","type":"core/image","attrs":{"src":"/a.png","alt":"图","caption":"说","align":"wide"}}]}',
+      ),
+    ).toBe(
+      '<figure class="npe-image np-image alignwide" data-align="wide"><img src="/a.png" alt="图" draggable="false"><figcaption class="npe-caption">说</figcaption></figure>',
+    );
+  });
+
+  it("图集的说明同样是内容；items 留在属性里", () => {
+    const json =
+      '{"v":1,"blocks":[{"id":"g","type":"core/gallery","attrs":{"items":[3,5],"columns":2,"caption":"<em>两张</em>"}}]}';
+    expect(roundTrip(json)).toBe(json);
+    const gallery = treeToDoc(codec, JSON.parse(json)).child(0);
+    expect(gallery.attrs.items).toEqual([3, 5]);
+    expect(gallery.textContent).toBe("两张");
+  });
+
+  it("表格的 rows 变成行 / 格节点，往返字节相同；空表给 1 × 1", () => {
+    const json =
+      '{"v":1,"blocks":[{"id":"t","type":"core/table","attrs":{"rows":[{"cells":["甲","<strong>乙</strong>"]},{"cells":["1","2"]}],"hasHeader":true}}]}';
+    expect(roundTrip(json)).toBe(json);
+    const table = treeToDoc(codec, JSON.parse(json)).child(0);
+    expect(table.childCount).toBe(2);
+    expect(table.child(0).type.name).toBe(TABLE_ROW);
+    expect(table.child(0).child(1).type.name).toBe(TABLE_CELL);
+    expect(
+      table
+        .child(0)
+        .child(1)
+        .firstChild?.marks.map((m) => m.type.name),
+    ).toEqual(["strong"]);
+    expect("rows" in table.attrs).toBe(false);
+
+    const empty = treeToDoc(
+      codec,
+      JSON.parse('{"v":1,"blocks":[{"id":"e","type":"core/table"}]}'),
+    ).child(0);
+    expect(empty.childCount).toBe(1);
+    expect(empty.child(0).childCount).toBe(1);
+    expect(
+      docToTree(codec, treeToDoc(codec, { v: 1, blocks: [{ id: "e", type: "core/table" }] })),
+    ).toEqual({
+      v: 1,
+      blocks: [{ id: "e", type: "core/table", attrs: { rows: [{ cells: [""] }] } }],
+    });
+  });
+
+  it("表格画成 table.np-table > tbody > tr > td，有表头时带 data-header", () => {
+    expect(
+      html(
+        '{"v":1,"blocks":[{"id":"t","type":"core/table","attrs":{"rows":[{"cells":["a","b"]}],"hasHeader":true}}]}',
+      ),
+    ).toBe(
+      '<table class="npe-table np-table" data-header=""><tbody><tr><td>a</td><td>b</td></tr></tbody></table>',
+    );
+  });
+
+  it("按钮组 / 按钮 / 多列 / 视频 / 嵌入也带前台类名", () => {
+    expect(
+      html(
+        '{"v":1,"blocks":[{"id":"bs","type":"core/buttons","children":[{"id":"b1","type":"core/button","attrs":{"text":"去","url":"https://x","style":"outline"}}]}]}',
+      ),
+    ).toBe(
+      // 样式变体类（is-style-*）只在定义登记了该样式时才出，核心镜像没登记，所以这里没有
+      '<div class="npe-buttons np-buttons"><span class="npe-button np-button" data-url="https://x">去</span></div>',
+    );
+    expect(
+      html(
+        '{"v":1,"blocks":[{"id":"c","type":"core/columns","attrs":{"verticalAlign":"center"},"children":[{"id":"c1","type":"core/column","attrs":{"width":"30%"},"children":[{"id":"p","type":"core/paragraph","attrs":{"text":"左"}}]}]}]}',
+      ),
+    ).toBe(
+      // jsdom 会把 style 规范化成「属性: 值;」
+      '<div class="npe-columns np-columns" data-vertical-align="center"><div class="npe-column np-column" style="flex-basis: 30%;"><p class="npe-p">左</p></div></div>',
+    );
+    expect(
+      html(
+        '{"v":1,"blocks":[{"id":"v","type":"core/video","attrs":{"src":"/v.mp4","poster":"/p.jpg"}}]}',
+      ),
+    ).toBe(
+      '<figure class="npe-video np-video"><video src="/v.mp4" poster="/p.jpg" preload="metadata" muted=""></video></figure>',
+    );
+    expect(
+      html(
+        '{"v":1,"blocks":[{"id":"e","type":"core/embed","attrs":{"url":"https://www.youtube.com/watch?v=x","provider":"youtube"}}]}',
+      ),
+    ).toBe(
+      '<figure class="npe-embed np-embed" data-provider="youtube" data-url="https://www.youtube.com/watch?v=x">https://www.youtube.com/watch?v=x</figure>',
+    );
+  });
+});

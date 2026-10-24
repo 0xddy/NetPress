@@ -163,3 +163,500 @@
   border-color: var(--npa-border);
   background: var(--npa-surface-subtle);
 }
+
+/* 第 7 周：核心区块的空态 / 占位 / 上传态（节点视图的外壳），表格、按钮、多列 */
+
+/* 空态盒：E1 原子区块的虚线框 + 图标、名字、动作、提示 */
+.npe-ph {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-4);
+  border: 1px dashed var(--npa-border-strong);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface-subtle);
+  color: var(--npa-text-2);
+  text-align: left;
+}
+
+.npe-ph__head {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-2);
+  font-weight: var(--npa-fw-medium);
+}
+
+.npe-ph__icon {
+  display: inline-flex;
+  color: var(--npa-text-3);
+}
+
+.npe-ph__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-sp-2);
+}
+
+.npe-ph__hint {
+  margin: 0;
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-sm);
+}
+
+/* 提示条：找不到 / 出错 */
+.npe-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-2) var(--npa-sp-3);
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-sm);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-notice--warning,
+.npe-notice--error {
+  border-color: var(--npa-warning-line);
+  background: var(--npa-warning-bg);
+}
+
+.npe-notice__icon {
+  display: inline-flex;
+  color: var(--npa-text-2);
+}
+
+.npe-notice__text {
+  flex: 1 1 auto;
+}
+
+.npe-notice__actions {
+  display: inline-flex;
+  gap: var(--npa-sp-1);
+}
+
+.npe-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 上传中：预览图上盖一条 */
+.npe-uploading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: var(--npa-sp-2);
+  background: linear-gradient(transparent, var(--npa-scrim));
+  color: var(--npa-text-inverse);
+  font-size: var(--npa-fs-sm);
+  pointer-events: none;
+}
+
+.npe-uploading__bar {
+  display: block;
+  height: 3px;
+  margin-bottom: var(--npa-sp-1);
+  border-radius: var(--npa-r-full);
+  background: var(--npa-surface);
+  animation: npe-uploading 1.2s ease-in-out infinite alternate;
+  transform-origin: left;
+}
+
+@keyframes npe-uploading {
+  from {
+    transform: scaleX(0.2);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npe-uploading__bar {
+    animation: none;
+  }
+}
+
+/* 图片：说明就地编辑；空时只在选中 / 光标在里面时显示占位 */
+.npe-image__body {
+  position: relative;
+}
+
+.npe-image[data-align="center"] .npe-image__body,
+.npe-image[data-align="center"] .npe-caption {
+  text-align: center;
+}
+
+.npe-image[data-align="center"] img {
+  margin: 0 auto;
+}
+
+.npe-image[data-align="right"] .npe-image__body {
+  text-align: right;
+}
+
+.npe-image[data-align="right"] img {
+  margin-left: auto;
+}
+
+.npe-image[data-broken] img {
+  min-height: 3em;
+  background: var(--npa-surface-subtle);
+}
+
+.npe-image__link {
+  position: absolute;
+  top: var(--npa-sp-2);
+  right: var(--npa-sp-2);
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--npa-r-xs);
+  background: var(--npa-surface);
+  color: var(--npa-text-2);
+  box-shadow: var(--npa-shadow-1);
+}
+
+.npe-caption {
+  position: relative;
+  margin-top: var(--npa-sp-1);
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-image[data-state="empty"] .npe-caption,
+.npe-image[data-state="missing"] .npe-caption,
+.npe-image[data-state="uploading"] .npe-caption,
+.npe-gallery[data-state="empty"] .npe-caption {
+  display: none;
+}
+
+.npe-doc .npe-empty > .npe-caption::before {
+  content: "写一句说明…";
+  position: absolute;
+  left: 0;
+  right: 0;
+  color: var(--npa-text-3);
+  pointer-events: none;
+}
+
+/* 表格：画布里行列线与前台一致的淡线，表头行加粗 */
+.npe-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.npe-table td {
+  min-width: 3em;
+  padding: var(--npa-sp-1) var(--npa-sp-2);
+  border: 1px solid var(--npa-border);
+  vertical-align: top;
+}
+
+.npe-doc .npe-table[data-header] tr:first-of-type td {
+  background: var(--npa-surface-subtle);
+  font-weight: var(--npa-fw-semibold);
+}
+
+/* 后台 npui 也有 .np-table（列表页的表）：画布里的表不要它的悬停底色 */
+.npe-doc .npe-table tbody tr:hover > td {
+  background: inherit;
+}
+
+/* 按钮组：一行里横排；按钮在画布里是 span，样子跟前台（主题样式表）走，这里只给兜底 */
+.npe-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-sp-2);
+}
+
+.npe-button {
+  display: inline-block;
+  min-width: 2em;
+  padding: 0.5em 1.1em;
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface-inverse);
+  color: var(--npa-text-inverse);
+}
+
+.npe-doc .npe-button.npe-empty::before {
+  position: static;
+  color: inherit;
+  opacity: 0.6;
+}
+
+/* 多列：垂直对齐 */
+.npe-columns[data-vertical-align="center"] {
+  align-items: center;
+}
+
+.npe-columns[data-vertical-align="bottom"] {
+  align-items: flex-end;
+}
+
+/* 代码：右上角标语言 */
+.npe-doc pre {
+  position: relative;
+}
+
+.npe-doc pre[data-language]::after {
+  content: attr(data-language);
+  position: absolute;
+  top: var(--npa-sp-1);
+  right: var(--npa-sp-2);
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-xs);
+  text-transform: uppercase;
+}
+
+/* 图集 / 视频 / 嵌入的外壳在各自的节点视图文件里说明；共用的格子样式 */
+
+/* 前台的 .np-gallery 本身是网格（格子是它的直接孩子）；画布里格子在 .npe-gallery__grid 里，figure 自己不能是网格，
+   否则空态盒、说明都被挤成一列。选择器比画布样式表里的 .npe-canvas .np-gallery 更具体才压得住 */
+.npe-canvas .npe-doc .npe-gallery {
+  display: block;
+}
+
+.npe-gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--npe-columns, 3), minmax(0, 1fr));
+  gap: var(--npa-sp-2);
+}
+
+.npe-gallery[data-columns="1"] {
+  --npe-columns: 1;
+}
+
+.npe-gallery[data-columns="2"] {
+  --npe-columns: 2;
+}
+
+.npe-gallery[data-columns="4"] {
+  --npe-columns: 4;
+}
+
+.npe-gallery[data-columns="5"] {
+  --npe-columns: 5;
+}
+
+.npe-gallery[data-columns="6"] {
+  --npe-columns: 6;
+}
+
+.npe-gallery[data-columns="7"] {
+  --npe-columns: 7;
+}
+
+.npe-gallery[data-columns="8"] {
+  --npe-columns: 8;
+}
+
+/* 第 7 周：图集 / 视频 / 嵌入（节点视图） */
+
+/* 图集：方格网格（列数在上面的 .npe-gallery__grid 一节），格子悬停 / 聚焦才出小操作 */
+.npe-gallery__item {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  margin: 0;
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface-subtle);
+}
+
+.npe-gallery__item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.npe-gallery__item[data-state="missing"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--npa-sp-1);
+  border: 1px solid var(--npa-warning-line);
+  background: var(--npa-warning-bg);
+  color: var(--npa-text-2);
+}
+
+.npe-gallery__miss {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--npa-sp-1);
+}
+
+.npe-gallery__miss-text {
+  font-size: var(--npa-fs-xs);
+}
+
+.npe-gallery__acts {
+  position: absolute;
+  top: var(--npa-sp-1);
+  right: var(--npa-sp-1);
+  display: inline-flex;
+  gap: var(--npa-sp-0-5);
+  padding: var(--npa-sp-0-5);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface);
+  box-shadow: var(--npa-shadow-1);
+  opacity: 0;
+  transition: opacity var(--npa-dur-1) var(--npa-ease);
+}
+
+.npe-gallery__item:hover .npe-gallery__acts,
+.npe-gallery__acts:focus-within {
+  opacity: 1;
+}
+
+.npe-gallery__item[data-state="uploading"] .npe-gallery__acts {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npe-gallery__acts {
+    transition: none;
+  }
+}
+
+/* 添加格：虚线方格，里面放「添加 / 上传」 */
+.npe-gallery__add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--npa-sp-1);
+  aspect-ratio: 1 / 1;
+  border: 1px dashed var(--npa-border-strong);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface);
+}
+
+/* 视频：画布里只是一帧静止的预览，中间盖一个播放三角 */
+.npe-video__body {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface-subtle);
+}
+
+.npe-video__body video {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  pointer-events: none;
+}
+
+.npe-video[data-state="empty"] .npe-video__body,
+.npe-video[data-state="missing"] .npe-video__body {
+  background: none;
+}
+
+.npe-video__play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.npe-video__play-tri {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--npa-r-full);
+  background: var(--npa-scrim);
+  box-shadow: var(--npa-shadow-1);
+}
+
+.npe-video__play-tri::after {
+  content: "";
+  display: block;
+  width: 1rem;
+  height: 1.1rem;
+  margin: 0.95rem 0 0 1.15rem;
+  background: var(--npa-text-inverse);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* 嵌入：头一行是来源 / 标题 / 地址，下面 16:9 的预览框 */
+.npe-embed__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-2);
+}
+
+.npe-embed__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--npa-sp-2);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-embed__provider {
+  padding: 0 var(--npa-sp-1-5);
+  border-radius: var(--npa-r-full);
+  background: var(--npa-surface-subtle);
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-xs);
+}
+
+.npe-embed__title {
+  color: var(--npa-text);
+  font-weight: var(--npa-fw-medium);
+}
+
+.npe-embed__url {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-embed__frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface-sunken);
+}
+
+.npe-embed__frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+
+.npe-embed__loading {
+  margin: 0;
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-sm);
+}
+
+/* 地址表单：输入框 + 嵌入 / 取消排一行 */
+.npe-embed__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--npa-sp-2);
+}
+
+.npe-embed__form .np-input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}

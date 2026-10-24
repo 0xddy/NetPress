@@ -3,7 +3,7 @@
  * 多选时换成多选条（E1）：数量、上移下移、包进分组、删除。
  */
 import type { Command } from "prosemirror-state";
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import {
   blockRange,
   blockSpan,
@@ -23,6 +23,9 @@ import { DropMenu, SEPARATOR, type MenuItem } from "../ui/menu";
 import { px, relativeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
+import { LinkPopover } from "./LinkPopover";
+import { IconButton, Sep } from "./parts";
+import { BlockSegment, type LinkEdit } from "./segments";
 import { hasTransforms, typeMenuItems } from "./typeMenu";
 import "./block-toolbar.css";
 
@@ -50,31 +53,6 @@ interface Placement {
   readonly top: number;
   readonly left: number;
   readonly right: number;
-}
-
-function Sep() {
-  return <span class="npe-bt__sep" />;
-}
-
-function IconButton(props: {
-  readonly label: string;
-  readonly icon: string;
-  readonly disabled?: boolean;
-  readonly onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      class="np-icon-btn np-icon-btn--sm"
-      aria-label={props.label}
-      title={props.label}
-      disabled={props.disabled}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={props.onClick}
-    >
-      <Icon name={props.icon} />
-    </button>
-  );
 }
 
 /** 区块工具栏。 */
@@ -191,6 +169,7 @@ export function BlockToolbar({ store, container, announce }: BlockToolbarProps) 
       can={can}
       copy={copy}
       copyHtml={copyHtml}
+      announce={announce}
     />
   );
 }
@@ -203,14 +182,29 @@ interface SingleProps {
   readonly can: (command: Command) => boolean;
   readonly copy: () => void;
   readonly copyHtml: () => void;
+  readonly announce: (text: string) => void;
 }
 
-function SingleToolbar({ store, target, placement, run, can, copy, copyHtml }: SingleProps) {
+function SingleToolbar({
+  store,
+  target,
+  placement,
+  run,
+  can,
+  copy,
+  copyHtml,
+  announce,
+}: SingleProps) {
   const { view, codec } = store.canvas;
   const definition = definitionOf(codec, target.node.type);
   const title = definition?.title ?? String(target.node.attrs.type ?? "区块");
   const icon = definition?.icon ?? "code";
   const focus = () => view.focus();
+
+  // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
+  const [linkEdit, setLinkEdit] = useState<LinkEdit | null>(null);
+  const targetId = String(target.node.attrs.id ?? target.pos);
+  useEffect(() => setLinkEdit(null), [targetId]);
 
   // 变换为 / 包进（与检查器头部共用）
   const typeItems = typeMenuItems(codec, target, run, can);
@@ -328,7 +322,32 @@ function SingleToolbar({ store, target, placement, run, can, copy, copyHtml }: S
           <Icon name="chevron-down" size={14} />
         </DropMenu>
       )}
+      {definition && (
+        <BlockSegment
+          store={store}
+          target={target}
+          definition={definition}
+          run={run}
+          can={can}
+          announce={announce}
+          openLink={setLinkEdit}
+        />
+      )}
       <DropMenu label="更多" icon="more-v" items={moreItems} align="end" onClose={focus} />
+      {linkEdit && (
+        <LinkPopover
+          store={store}
+          top={40}
+          left={0}
+          label={linkEdit.label}
+          value={linkEdit.value}
+          newTab={linkEdit.newTab}
+          onApply={linkEdit.onApply}
+          onRemove={linkEdit.onRemove}
+          announce={announce}
+          onClose={() => setLinkEdit(null)}
+        />
+      )}
     </div>
   );
 }

@@ -14,6 +14,57 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-25 · 阶段 7 第 7 周：核心区块体验——媒体区块的空态与上传、表格、多列预设、按钮、前台基础样式</h2>
+<p>按 <a href="38-block-editor-phase7.html">38</a> §六第 7 周开工（用户 2026-10-25：「按 38 与 E1–E9 现稿直接做；板子我稍后看，有意见再改」，并补充「设计没有面面俱到，实施时兼职设计」「按推荐 / 行业标准自动推进，派 Opus 时兼顾 UI」）。E1–E3 只画了图片的几个状态，图集 / 视频 / 嵌入 / 表格 / 按钮 / 多列的空态、占位、工具栏段都是这周按规范补的设计，已画回 E1（画布与区块状态）与 E3（按区块换的那一段），和现稿一起等审。</p>
+
+<h3>本周验收对照（38 §六 第 7 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>图片：选择器、拖入 / 粘贴上传、替代文本 / 说明 / 尺寸 / 链接</td><td>通过</td><td>节点视图 <code>canvas/views/image.ts</code> 四态（空态盒：选择图片 / 上传 / 提示；上传中；找不到；正常）；说明是节点内容，figcaption 就地编辑，回车到后面新段落；工具栏「更换」「链接」（浮层写 <code>link</code>）、对齐 / 宽度；替代文本与尺寸在检查器。拖入 / 粘贴文件：<code>canvas/files.ts</code>。E2E <code>排出落地页并在前台渲染正确</code>（上传 → 正常态 → 写说明 → 前台 figcaption）</td></tr>
+  <tr><td>图集</td><td>通过</td><td><code>views/gallery.ts</code>：格子（正方形裁切）、悬停左移 / 右移 / 移除、末格「添加 / 上传」、找不到的格子标出；工具栏「添加」「列数」；说明就地编辑。E2E <code>嵌入填地址出预览图集上传出格子</code></td></tr>
+  <tr><td>视频</td><td>通过</td><td><code>views/video.ts</code>：空态 / 上传中 / 找不到 / 正常（不带 controls，盖播放三角，点一下选中）；工具栏「更换」「封面」；自动播放等开关在检查器</td></tr>
+  <tr><td>嵌入</td><td>通过</td><td><code>views/embed.ts</code>：地址表单 → <code>POST /api/v1/embeds</code> → 来源 + 标题 + 地址 + iframe 预览；不支持的地址就地报错；工具栏「更换地址」；粘贴单个视频地址直接变嵌入（<code>paste/embed.ts</code>）。E2E 覆盖解析成功与不支持两条</td></tr>
+  <tr><td>代码（语言）</td><td>通过</td><td>工具栏「语言」菜单（常见十种，其余检查器填）；画布右上角标语言</td></tr>
+  <tr><td>表格</td><td>通过</td><td>画布里是行 / 格节点（<code>schema/canvas.ts</code> 的 table 模型，rows 往返）；<code>canvas/table.ts</code>：加删行列、表头开关、Tab / Shift-Tab / Enter / Shift-Enter；新表格 2 × 2；粘贴 HTML 表格能解析（执行者，31 个 vitest）。E2E：Tab 走格、末格加行、菜单设表头、前台 th</td></tr>
+  <tr><td>按钮</td><td>通过</td><td>按钮组 / 按钮画成 flex 一行；每个按钮各算一个区块（工具栏与检查器能单独改它的地址 / 打开方式 / 样式）；「链接」浮层、「加一个按钮」；空按钮占位「按钮文字」。E2E：链接写进属性、前台 <code>a.np-button[href]</code></td></tr>
+  <tr><td>列（预设与宽度）</td><td>通过</td><td>「布局」菜单六个预设（<code>canvas/columns.ts</code>，换预设时多出来的栏并进最后一栏）；栏宽存百分比、前台渲染成 <code>flex-basis</code>、手机上每栏占满；垂直对齐出类。E2E：三栏均分、前台三栏 flex</td></tr>
+  <tr><td>分组、嵌套列表、分隔线</td><td>通过</td><td>列表工具栏：有序 / 无序、缩进 / 减少缩进（嵌套）；分组与分隔线沿用，空态占位</td></tr>
+  <tr><td>占位态与空态</td><td>通过</td><td>空文本块按类型占位（标题 / 代码 / 按钮文字 / 写一句说明…，<code>canvas/decorations.ts</code>）；媒体区块空态盒；表格的格不占位</td></tr>
+  <tr><td>每个区块一组 vitest + 渲染快照</td><td>通过</td><td>十五个核心区块的画布 DOM 快照（<code>canvas/blocks-dom.test.ts</code>，与前台同一套 np-* 类名）；每个区块一组 vitest（见下）；服务端渲染器测试（栏宽、垂直对齐、np-image）</td></tr>
+  <tr><td>验收用的落地页能排出来</td><td>通过</td><td>真宿主上排了「图片 + 说明、三栏、表格、按钮、嵌入、图集」一页并发布，前台多列 flex、图片说明、表头、按钮链接、嵌入 iframe、图集网格全对；E2E <code>排出落地页并在前台渲染正确</code> 固化</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>画布内容模型（主管）</td><td><code>schema/canvas.ts</code>：<code>canvasModel</code>（caption：图片 / 图集的说明是节点内容；table：rows 是行 / 格节点）、<code>consumedAttribute</code>、<code>readTableRows</code>；<code>schema.ts</code> 按它出内容表达式、行 / 格节点、各区块与前台同名的类（np-image / np-gallery / np-video / np-embed / np-table / np-buttons / np-button）、图片与表格的 parseDOM；<code>json.ts</code> 往返（<code>tableRows</code> / <code>rowsOf</code>）；<code>blocks.ts</code>：新表格 2 × 2、带说明的媒体插入后整块选中、按钮各算一个区块、父级限定类型的不出「变换为」</td></tr>
+  <tr><td>媒体服务与上传（主管）</td><td><code>media/service.ts</code>：MediaService（get / upload / resolveEmbed / pick / canUpload / canPick），宿主实现（<code>/media</code>、<code>/embeds</code>、<code>window.npui.pickMedia</code>，带防伪头）与空服务；<code>media/testing.ts</code> 假服务；<code>canvas/files.ts</code>：拖入 / 粘贴文件插块并上传、上传进空块、失败恢复空态；store 与 createCanvas 带 media / announce / events</td></tr>
+  <tr><td>节点视图</td><td>主管：<code>views/chrome.ts</code>（空态盒、提示条、按钮、文件框、上传遮罩）、<code>views/image.ts</code>（参考实现）；执行者：<code>views/gallery.ts</code> / <code>video.ts</code> / <code>embed.ts</code>、<code>paste/embed.ts</code>（粘贴地址变嵌入）</td></tr>
+  <tr><td>工具栏与命令（主管）</td><td><code>toolbar/segments.tsx</code>（按区块换的那一段）、<code>toolbar/parts.tsx</code>、LinkPopover 的属性模式；<code>canvas/columns.ts</code>（预设）、<code>canvas/lists.ts</code>、<code>canvas/buttons.ts</code>；<code>decorations.ts</code> 按类型占位</td></tr>
+  <tr><td>表格命令（执行者）</td><td><code>canvas/table.ts</code>：addRow / removeRow / addColumn / removeColumn / toggleHeader / goToCell / goToNextRow / tableKeymap，重建表格节点后按新文档定位光标</td></tr>
+  <tr><td>图标（执行者）</td><td>设计规范图标集加 gallery / video / embed / table / button / columns，两份图标表再生成，<code>CoreBlocks.cs</code> 与镜像改用专名，E2 / E3 / E4 板子重建</td></tr>
+  <tr><td>服务端（执行者）</td><td><code>NetPress.Theming.BlockBaseCss</code>（多列 / 图集 / 按钮 / 表格 / 嵌入 / 视频 / 图片的基础布局，手机断点 782 / 600），<code>ThemeRuntime</code> 把它排在最前；<code>ColumnBlock</code> 栏宽（安全值才输出 flex-basis）、<code>ColumnsBlock</code> 垂直对齐类、<code>ImageBlock</code> np-image；7 个主题页快照哈希更新</td></tr>
+  <tr><td>设计（主管兼）</td><td>E1 补「媒体与结构区块的空态 / 上传中 / 图集格子 / 视频 / 嵌入表单与预览 / 表格 / 按钮组」，E3 补「按区块换的那一段」对照表与布局 / 表格 / 语言三个菜单</td></tr>
+  <tr><td>测试</td><td>门禁：Release 构建零警告；Release 测试 986（955 过、31 个门控跳过） 个、Debug 测试 986（955 过、31 个门控跳过） 个全绿（服务端新增栏宽 / 垂直对齐 / 基础样式测试，7 个主题页快照更新）；<code>dotnet format</code> 无差异。E2E（<code>NETPRESS_E2E=1</code>）28 个全绿：原有 26 个 + <code>EditorBlocksTests</code> 2 个（排出落地页并在前台渲染正确、嵌入填地址出预览图集上传出格子）。客户端：editor vitest 354 个（+131：表格 31、图集 / 视频 / 嵌入视图 32、粘贴地址 7、图片视图 7、文件上传 7、工具栏分段 7、画布 DOM 快照 16、多列预设 4、列表 3、按钮 4、占位 4、画布模型 2、展开往返 6），<code>tsc</code> / eslint / stylelint / Prettier 零告警。真宿主上手测：图片选择器与说明、三栏预设、表格 Tab 与表头、按钮链接浮层、嵌入解析出 B 站播放器、图集选图；发布后前台多列 flex、图片说明、th、按钮主色、嵌入 16:9、图集网格。</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>说明文字怎么就地编辑</td><td>图片 / 图集的 caption 在画布里是节点内容（inline*），不是原子属性：富文本、撤销、输入法全由 ProseMirror 管；节点 isolating，回车在说明里不拆块、而是到后面起新段。表格的说明仍在检查器（表格节点的内容是行，混进说明要么无效 DOM 要么空说明占一行）</td></tr>
+  <tr><td>表格为什么不用 prosemirror-tables</td><td>存储是 rows 二维数组、不需要合并单元格；行 / 格节点 + 重建表格的命令就够，不多带一个依赖；表格进阶（合并、对齐）留给缓冲周</td></tr>
+  <tr><td>画布与前台的类名</td><td>画布节点带前台同名的 np-* 类，主题 / 基础样式经 /_np/editor/styles.css 直接生效（按钮是主题主色、栏宽 flex-basis 一致）；但前台的 .np-gallery 自己是网格、画布的格子在 .npe-gallery__grid 里，所以画布里把 figure 压回 block；后台 npui 也有 .np-table，画布表格的悬停底色要压掉</td></tr>
+  <tr><td>按钮各算一个区块</td><td>按钮有自己的地址 / 打开方式 / 样式，<code>blockTarget</code> 把按钮组当边界（与列表项 / 栏不同），工具栏与检查器能单独改一个按钮；父级限定了孩子类型的区块不出「变换为」</td></tr>
+  <tr><td>上传怎么占位</td><td>先插块、地址是 blob: 预览，节点 id 当句柄（上传期间用户移动了它也找得回来）；成功写媒体 ID / 地址 / 尺寸 / 替代文本，失败恢复空态并播报服务端那句话；媒体上传接口即使 DisableAntiforgery 也要 X-CSRF-Token 头</td></tr>
+  <tr><td>嵌入只存地址</td><td>存 url + provider，预览 HTML 每次由服务端白名单重新生成（画布里 innerHTML 放服务端给的 iframe，盖住点击）；客户端 <code>embedUrlOf</code> 只是粘贴时的粗筛</td></tr>
+  <tr><td>板子没画、这周补的</td><td>空态盒（图标 + 名字 + 动作 + 一句提示）、上传中遮罩、图集格子的小按钮与末格「添加」、找不到的格子、嵌入表单 / 预览卡、表格表头样式、按钮组、多列布局菜单、表格菜单、语言菜单、按类型的占位文案——已画进 E1 / E3</td></tr>
+  <tr><td>与 38 / 板子的出入（等用户审）</td><td>图片「尺寸」只在检查器（宽 / 高数字），没有拖拽改尺寸；图片「点击后打开」只做了链接属性；视频没有说明；变体（variations）仍未进插入器；表格的说明在检查器；图集说明用格子行占位而不是 E3 的图片样式</td></tr>
+  <tr><td>门禁里的坑</td><td>把手 widget 落在 tbody 里，表头样式要用 <code>tr:first-of-type</code>；<code>attr()</code> 读不到父元素的 data-placeholder，说明占位文案写死；浏览器面板的 form_input 不触发 Preact 的 onInput（键盘输入才算）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>第 8 周按 38：插件区块与 SDK——<code>@netpress/editor-sdk</code>、插件 editor 模块按需加载、服务端预览 NodeView、自动生成的检查器接通、第二个示例（带 JS 编辑模块）、插件模板带 editor 工程与类型、文档「怎么写一个区块」。E1–E9 的意见回来后一起返修。</p>
+
 <h2>2026-10-25 · 阶段 7 第 6 周：检查器与 supports 控件、画布套主题样式</h2>
 <p>按 <a href="38-block-editor-phase7.html">38</a> §六第 6 周，照 E5 现稿开工（用户 2026-10-25：「按 E5 现稿直接做；板子我稍后看，有意见再改」）。右栏多了检查器：「区块」标签按当前区块的属性 schema 自动出控件，再按 supports 出样式变体、对齐、颜色（取主题调色板）、间距（取主题间距预设）、锚点与自定义类；「文档」标签是统计与大纲。画布套上当前主题的样式（决定 4）：服务端把主题的令牌与全局样式表的选择器改写到 <code>.npe-canvas</code> 之下给编辑器用，画布里的段落、标题、分组的颜色与间距和前台一致，换主题下一次打开就换。</p>
 

@@ -1,4 +1,4 @@
-<!--page {"id":"E3","stem":"E3-Toolbars","title":"编辑器：区块工具栏与行内格式","h":1700,"shell":null} -->
+<!--page {"id":"E3","stem":"E3-Toolbars","title":"编辑器：区块工具栏与行内格式","h":2600,"shell":null} -->
 <style>
 .pg-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 32px; }
 .pg-sec { display: flex; flex-direction: column; gap: 12px; }
@@ -59,7 +59,7 @@
           <div class="np-dropdown__sep"></div>
           <div class="np-dropdown__label">包进</div>
           <div class="np-dropdown__item" role="menuitem"><np-icon name="package" size="18"></np-icon><span>分组</span></div>
-          <div class="np-dropdown__item" role="menuitem"><np-icon name="layout" size="18"></np-icon><span>多列</span></div>
+          <div class="np-dropdown__item" role="menuitem"><np-icon name="columns" size="18"></np-icon><span>多列</span></div>
         </div>
         <div class="np-dropdown pg-dd" role="menu" aria-label="更多">
           <div class="np-dropdown__item" role="menuitem"><np-icon name="chevron-up" size="18"></np-icon><span>在前面插入</span></div>
@@ -156,6 +156,56 @@
         <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>通栏</span></div>
         <div class="np-dropdown__sep"></div>
         <div class="np-dropdown__hint">主题 Aurora 支持宽与通栏。</div>
+      </div>
+    </div>
+  </div>
+  <div class="pg-sec">
+    <div class="pg-sec__t">按区块换的那一段（第 7 周补）</div>
+    <div class="pg-sec__d">同一条工具栏：类型、上移下移在前，「更多」在后，中间那一段按区块换。对齐 / 宽度只有声明了 align 的区块才有。</div>
+    <table class="np-table" style="max-width: 760px; font-size: var(--npa-fs-sm);">
+      <thead><tr><th style="width: 120px;">区块</th><th>中间那一段</th></tr></thead>
+      <tbody>
+        <tr><td>图片</td><td>对齐、宽度、<strong>更换</strong>、<strong>链接</strong>（浮层同行内链接：地址 + 新窗口 + 去掉链接）</td></tr>
+        <tr><td>图集</td><td><strong>添加</strong>（选择器多选）、<strong>列数</strong>（1–8）</td></tr>
+        <tr><td>视频</td><td><strong>更换</strong>、<strong>封面</strong></td></tr>
+        <tr><td>嵌入</td><td><strong>更换地址</strong>（回到地址表单，预填当前地址）</td></tr>
+        <tr><td>表格</td><td><strong>表格</strong>菜单：第一行是表头 · 上面 / 下面加一行 · 删除这一行 · 左边 / 右边加一列 · 删除这一列</td></tr>
+        <tr><td>多列</td><td>宽度、<strong>布局</strong>菜单（两栏均分 / 33 · 67 / 67 · 33 / 三栏均分 / 25 · 50 · 25 / 四栏均分；换预设时多出来的栏并进最后一栏）</td></tr>
+        <tr><td>列表</td><td><strong>无序 / 有序</strong>（两个按下态按钮）、<strong>减少缩进 / 缩进</strong></td></tr>
+        <tr><td>按钮</td><td><strong>链接</strong>（地址 + 新窗口）、<strong>加一个按钮</strong>；选中整个按钮组时只有「加一个按钮」</td></tr>
+        <tr><td>代码</td><td><strong>语言</strong>菜单（无 / HTML / CSS / JavaScript / TypeScript / C# / Python / Shell / JSON / SQL / Markdown），其余在检查器里填</td></tr>
+        <tr><td>段落 · 标题 · 引用</td><td>对齐（标题与段落三档，引用多宽 / 通栏）</td></tr>
+        <tr><td>分组 · 分隔线 · HTML</td><td>没有中间段；样式变体、颜色、间距在检查器</td></tr>
+      </tbody>
+    </table>
+    <div class="pg-grid">
+      <div class="np-dropdown pg-dd" role="menu" aria-label="布局">
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="true"><span>两栏均分</span><np-icon name="check" size="16"></np-icon></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>两栏 33 / 67</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>两栏 67 / 33</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>三栏均分</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>三栏 25 / 50 / 25</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>四栏均分</span></div>
+      </div>
+      <div class="np-dropdown pg-dd" role="menu" aria-label="表格">
+        <div class="np-dropdown__item" role="menuitemcheckbox" aria-checked="true"><span>第一行是表头</span><np-icon name="check" size="16"></np-icon></div>
+        <div class="np-dropdown__sep"></div>
+        <div class="np-dropdown__label">行</div>
+        <div class="np-dropdown__item" role="menuitem"><span>上面加一行</span></div>
+        <div class="np-dropdown__item" role="menuitem"><span>下面加一行</span></div>
+        <div class="np-dropdown__item" role="menuitem"><span>删除这一行</span></div>
+        <div class="np-dropdown__sep"></div>
+        <div class="np-dropdown__label">列</div>
+        <div class="np-dropdown__item" role="menuitem"><span>左边加一列</span></div>
+        <div class="np-dropdown__item" role="menuitem"><span>右边加一列</span></div>
+        <div class="np-dropdown__item" role="menuitem"><span>删除这一列</span></div>
+      </div>
+      <div class="np-dropdown pg-dd" role="menu" aria-label="语言">
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>无</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>HTML</span></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="true"><span>C#</span><np-icon name="check" size="16"></np-icon></div>
+        <div class="np-dropdown__item" role="menuitemradio" aria-checked="false"><span>Python</span></div>
+        <div class="np-dropdown__hint">别的语言在检查器里填。</div>
       </div>
     </div>
   </div>

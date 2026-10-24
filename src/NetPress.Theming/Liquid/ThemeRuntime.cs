@@ -135,7 +135,7 @@ public sealed partial class ThemeRuntime : IDisposable
     /// <summary>合并后的 <c>styles</c>。</summary>
     public JsonElement? Styles => Volatile.Read(ref _styles).Styles;
 
-    /// <summary>全局样式表（三级样式编译结果）；没有为 <see langword="null"/>。</summary>
+    /// <summary>全局样式表（核心区块基础样式 + 三级样式编译结果 + 预设与对齐类）；基础样式总在，所以实际不会为 <see langword="null"/>。</summary>
     public string? StylesCss => Volatile.Read(ref _styles).StylesCss;
 
     /// <summary>全局样式表的内容哈希（地址 <c>/_themes/_styles/{hash}.css</c>）。</summary>
@@ -257,8 +257,10 @@ public sealed partial class ThemeRuntime : IDisposable
         var settings = StyleMerge.Merge(settingsLayers);
         var styles = StyleMerge.Merge(stylesLayers);
 
-        // 三级规则在前、预设与对齐的类规则在后：编辑器里选的颜色与间距压得住主题默认（见 StyleCss.Presets）
-        var css = Join(StyleCss.Compile(styles, settings), StyleCss.Presets(settings));
+        // 核心区块的基础布局在最前、三级规则居中、预设与对齐的类规则在后：主题的 theme.json 压得住基础布局
+        //（见 BlockBaseCss），编辑器里选的颜色与间距又压得住主题默认（见 StyleCss.Presets）。
+        // 基础样式总是有内容，所以 StylesCss / StylesHash 从此一定非空。
+        var css = Join(Join(BlockBaseCss.Css, StyleCss.Compile(styles, settings)), StyleCss.Presets(settings));
 
         var options = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var declaration in Declarations)

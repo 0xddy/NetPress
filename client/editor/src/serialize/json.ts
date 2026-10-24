@@ -6,6 +6,14 @@
  */
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { Fragment, type Node, type NodeType, type Schema } from "prosemirror-model";
+import {
+  TABLE_CELL,
+  TABLE_ROW,
+  canvasModel,
+  consumedAttribute,
+  readTableRows,
+  type TableRowData,
+} from "../schema/canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "../schema/definitions";
 import { UNKNOWN, nodeName } from "../schema/schema";
 import { supportAttributes } from "../schema/supports";
@@ -64,8 +72,10 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   };
   const content = definition.content;
   const textAttribute = contentAttribute(content);
+  const model = canvasModel(definition);
+  const consumed = consumedAttribute(definition);
   for (const name of Object.keys(definition.attributes)) {
-    if (name === textAttribute) continue;
+    if (name === textAttribute || name === consumed) continue;
     const value = block.attrs?.[name];
     attrs[name] = value === undefined ? (definition.attributes[name]?.default ?? null) : value;
   }
@@ -73,6 +83,14 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     const value = block.attrs?.[name];
     attrs[name] = value === undefined ? null : value;
   }
+
+  // 画布侧的展开：说明进节点内容，表格的 rows 进行 / 格节点
+  if (model.kind === "caption") {
+    const shell = type.create(attrs);
+    return type.create(attrs, parseInline(codec.schema, textOf(block, model.attribute), shell));
+  }
+  if (model.kind === "table")
+    return type.create(attrs, tableRows(codec, readTableRows(block.attrs?.[model.attribute])));
 
   switch (content.kind) {
     case "inline": {
@@ -145,8 +163,18 @@ function nodeToBlock(codec: Codec, node: Node): Block {
   )!;
   const content = definition.content;
   const textAttribute = contentAttribute(content);
+  const model = canvasModel(definition);
   const attrs: Record<string, unknown> = {};
   for (const [name, schema] of Object.entries(definition.attributes)) {
+    if (model.kind !== "default" && name === model.attribute) {
+      if (model.kind === "caption") {
+        const html = serializeInline(codec.schema, node.content);
+        if (html !== "" || schema.default !== "") attrs[name] = html;
+      } else {
+        attrs[name] = rowsOf(codec, node);
+      }
+      continue;
+    }
     if (name === textAttribute) {
       const html =
         content.kind === "inline"
@@ -193,4 +221,28 @@ function nodeToBlock(codec: Codec, node: Node): Block {
 
 function firstParagraph(node: Node): Fragment {
   return node.childCount > 0 ? node.child(0).content : Fragment.empty;
+}
+
+/** 表格数据 → 行 / 格节点（至少一行一格，readTableRows 已补齐）。 */
+export function tableRows(codec: Codec, rows: readonly (readonly string[])[]): Node[] {
+  const row = codec.schema.nodes[TABLE_ROW]!;
+  const cell = codec.schema.nodes[TABLE_CELL]!;
+  const shell = cell.create();
+  return rows.map((cells) =>
+    row.create(
+      null,
+      cells.map((html) => cell.create(null, parseInline(codec.schema, html, shell))),
+    ),
+  );
+}
+
+/** 表格节点 → rows 数据（`[{ cells: [richtext] }]`）。 */
+export function rowsOf(codec: Codec, table: Node): TableRowData[] {
+  const rows: TableRowData[] = [];
+  table.forEach((row) => {
+    const cells: string[] = [];
+    row.forEach((cell) => cells.push(serializeInline(codec.schema, cell.content)));
+    rows.push({ cells });
+  });
+  return rows;
 }

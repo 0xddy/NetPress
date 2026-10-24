@@ -3,6 +3,7 @@
  * 控件只管值，改了就 onChange(name, value)；媒体选完顺手把 src / width / height 填上。
  */
 import type { Node } from "prosemirror-model";
+import { consumedAttribute } from "../schema/canvas";
 import type { AttributeSchema, BlockDefinition } from "../schema/definitions";
 import { contentAttribute } from "../schema/definitions";
 import {
@@ -31,10 +32,18 @@ export interface AttributeControlsProps {
   readonly onChangeMany: (patch: Readonly<Record<string, unknown>>) => void;
 }
 
+/** 在画布里就地编辑、检查器不重复出控件的属性（图集的图在格子里加删，嵌入的来源由地址算出）。 */
+const CANVAS_EDITED: Readonly<Record<string, readonly string[]>> = {
+  "core/gallery": ["items"],
+  "core/embed": ["provider"],
+};
+
 /** 这个属性要不要在「区块」一组里出控件。 */
 export function isEditableAttribute(definition: BlockDefinition, name: string): boolean {
   if (name === contentAttribute(definition.content)) return false;
+  if (name === consumedAttribute(definition)) return false;
   if (name === "align") return false;
+  if (CANVAS_EDITED[definition.name]?.includes(name)) return false;
   return true;
 }
 

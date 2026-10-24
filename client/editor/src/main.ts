@@ -9,6 +9,7 @@ import { createCanvas, type Canvas } from "./canvas/create";
 import type { MountContext } from "./context";
 import { CORE_BLOCKS, type BlockDefinition } from "./schema/definitions";
 import { loadPalette } from "./inspector/palette";
+import { createMediaService, nullMediaService, type MediaService } from "./media/service";
 import { createAnnouncer } from "./ui/announce";
 import { EditorShell } from "./ui/EditorShell";
 import { createStore, type EditorStore } from "./ui/store";
@@ -49,6 +50,8 @@ export async function loadDefinitions(
 export interface EditorOptions {
   /** 检查器放哪；没有就不画检查器。 */
   readonly inspectorHost?: HTMLElement | null | undefined;
+  /** 媒体服务；不给就按上下文建（没有上下文用空服务）。测试里换成假的。 */
+  readonly media?: MediaService | undefined;
 }
 
 /** 起好的编辑器：画布句柄 + 状态源。 */
@@ -67,9 +70,14 @@ export function createEditor(
   element.classList.add("npe-editor");
   const canvasHost = document.createElement("div");
   let store: EditorStore | null = null;
+  // 播报区先建（画布里的上传 / 节点视图也要播报）；Preact 接管的是自己的容器，播报区放在它旁边
+  const announcer = createAnnouncer(element);
+  const media = options.media ?? (context ? createMediaService(context) : nullMediaService);
   const canvas = createCanvas(canvasHost, {
     definitions,
     tree: readTree(textarea),
+    media,
+    announce: announcer.announce,
     onChange(tree) {
       if (!textarea) return;
       textarea.value = JSON.stringify(tree);
@@ -79,12 +87,10 @@ export function createEditor(
       store?.notify(transaction);
     },
   });
-  store = createStore(canvas, context);
-  // Preact 接管的是自己的容器，播报区放在它旁边（render 会清掉容器里不认识的孩子）
+  store = createStore(canvas, context, media);
   const shellHost = document.createElement("div");
   shellHost.className = "npe-shell";
   element.appendChild(shellHost);
-  const announcer = createAnnouncer(element);
   render(
     h(EditorShell, {
       store,

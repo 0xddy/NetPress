@@ -119,7 +119,7 @@ export interface BlockDefinition {
 
 const richtext = (title: string): AttributeSchema => ({ type: "richtext", title, default: "" });
 
-/** 核心区块（第 1 周验证用的子集，属性与 18 / 38 一致）。 */
+/** 核心区块的本地镜像（属性、supports 与服务端 CoreBlocks.cs 一致；样式变体由主题 / 插件登记，镜像里没有）。 */
 export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/paragraph",
@@ -143,6 +143,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       align: { type: "enum", title: "对齐", values: ["left", "center", "right"], default: "left" },
     },
     content: { kind: "inline", attribute: "text" },
+    supports: { anchor: true },
   },
   {
     name: "core/list",
@@ -174,6 +175,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       citation: { type: "richtext", title: "出处", default: "" },
     },
     content: { kind: "textblocks", attribute: "text", allowed: ["core/paragraph", "core/list"] },
+    supports: { align: ["left", "center", "right", "wide", "full"] },
   },
   {
     name: "core/code",
@@ -204,6 +206,47 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         values: ["none", "left", "center", "right", "wide", "full"],
         default: "none",
       },
+      link: { type: "url", title: "链接", default: "" },
+    },
+    content: { kind: "none" },
+    supports: { align: ["left", "center", "right", "wide", "full"], anchor: true },
+  },
+  {
+    name: "core/gallery",
+    title: "图集",
+    category: "media",
+    icon: "gallery",
+    attributes: {
+      items: { type: "array", title: "媒体", items: "media", default: [] },
+      columns: { type: "integer", title: "列数", default: 3, min: 1, max: 8 },
+      caption: richtext("说明"),
+    },
+    content: { kind: "none" },
+  },
+  {
+    name: "core/video",
+    title: "视频",
+    category: "media",
+    icon: "video",
+    attributes: {
+      media: { type: "media", title: "媒体" },
+      src: { type: "url", title: "地址", default: "" },
+      poster: { type: "url", title: "封面", default: "" },
+      autoplay: { type: "boolean", title: "自动播放", default: false },
+      loop: { type: "boolean", title: "循环", default: false },
+      muted: { type: "boolean", title: "静音", default: false },
+      controls: { type: "boolean", title: "显示控件", default: true },
+    },
+    content: { kind: "none" },
+  },
+  {
+    name: "core/embed",
+    title: "嵌入",
+    category: "embed",
+    icon: "embed",
+    attributes: {
+      url: { type: "url", title: "地址", default: "" },
+      provider: { type: "string", title: "来源", default: "" },
     },
     content: { kind: "none" },
   },
@@ -227,7 +270,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     name: "core/columns",
     title: "多列",
     category: "design",
-    icon: "layout",
+    icon: "columns",
     attributes: {
       verticalAlign: {
         type: "enum",
@@ -237,15 +280,50 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "blocks", allowed: ["core/column"] },
+    supports: { align: ["wide", "full"] },
   },
   {
     name: "core/column",
     title: "栏",
     category: "design",
-    icon: "layout",
+    icon: "columns",
     attributes: { width: { type: "string", title: "宽度", default: "" } },
     content: { kind: "blocks" },
     parent: ["core/columns"],
+  },
+  {
+    name: "core/buttons",
+    title: "按钮组",
+    category: "design",
+    icon: "button",
+    attributes: {},
+    content: { kind: "blocks", allowed: ["core/button"] },
+  },
+  {
+    name: "core/button",
+    title: "按钮",
+    category: "design",
+    icon: "button",
+    attributes: {
+      text: richtext("文字"),
+      url: { type: "url", title: "地址", default: "" },
+      target: { type: "enum", title: "打开方式", values: ["_self", "_blank"], default: "_self" },
+      style: { type: "string", title: "样式", default: "" },
+    },
+    content: { kind: "inline", attribute: "text" },
+    parent: ["core/buttons"],
+  },
+  {
+    name: "core/table",
+    title: "表格",
+    category: "text",
+    icon: "table",
+    attributes: {
+      rows: { type: "array", title: "行", items: "object", default: [] },
+      hasHeader: { type: "boolean", title: "有表头", default: false },
+      caption: richtext("说明"),
+    },
+    content: { kind: "none" },
   },
   {
     name: "core/group",
@@ -261,6 +339,13 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "blocks" },
+    supports: {
+      align: ["wide", "full"],
+      backgroundColor: true,
+      textColor: true,
+      padding: true,
+      anchor: true,
+    },
   },
 ];
 

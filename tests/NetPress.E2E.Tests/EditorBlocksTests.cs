@@ -1,0 +1,181 @@
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+
+namespace NetPress.E2E.Tests;
+
+/// <summary>
+/// 核心区块体验（38 第 7 周）：用编辑器排一个落地页——上传图片并写说明、三栏预设、表格（Tab 走格、表头）、
+/// 按钮链接、分隔线——发布后前台按核心基础样式渲染；嵌入填地址出预览、图集上传出格子。
+/// </summary>
+public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
+{
+    private static async Task<IPage> OpenEditorAsync(AdminSession session)
+    {
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+        await page.GotoAsync("/admin/content/post/new");
+        var canvas = page.Locator(".npe-doc[contenteditable=true]");
+        await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await canvas.ClickAsync();
+        return page;
+    }
+
+    /// <summary>从工具条的「插入」搜一个区块并插进去（当前区块后面；当前是空段落就替换掉）。</summary>
+    private static async Task InsertAsync(IPage page, string name)
+    {
+        await page.ClickAsync(".npe-bar button:has-text('插入')");
+        var panel = page.Locator(".npe-ins[role=dialog]");
+        await Assertions.Expect(panel.Locator("input[aria-label=搜索区块]")).ToBeFocusedAsync();
+        await page.Keyboard.TypeAsync(name);
+        await panel.Locator(".npe-tile", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
+        await Assertions.Expect(panel).ToHaveCountAsync(0);
+    }
+
+    private static FilePayload Png(string name, (byte R, byte G, byte B) color) =>
+        new() { Name = name, MimeType = "image/png", Buffer = TestImage.Png(320, 200, color) };
+
+    [Fact]
+    public async Task 排出落地页并在前台渲染正确()
+    {
+        Ready();
+        var title = "E2E 落地页 " + Guid.NewGuid().ToString("N")[..6];
+        await using var session = await SignInAsync();
+        var page = await OpenEditorAsync(session);
+        await page.FillAsync("#np-edit-title", title);
+        await page.Locator(".npe-doc[contenteditable=true]").ClickAsync();
+        await page.Keyboard.TypeAsync("开头一段");
+        var toolbar = page.Locator(".npe-bt[role=toolbar]");
+
+        // 图片：空态 → 上传 → 正常态（媒体库地址）→ 说明就地编辑 → 回车到后面的新段落
+        await InsertAsync(page, "图片");
+        var image = page.Locator("figure.npe-image");
+        await Assertions.Expect(image).ToHaveAttributeAsync("data-state", "empty");
+        await Assertions.Expect(image).ToContainTextAsync("选择图片");
+        await image.Locator("input[type=file]").SetInputFilesAsync(Png("hero.png", (40, 80, 120)));
+        await Assertions.Expect(image).ToHaveAttributeAsync("data-state", "ready");
+        // 空说明里 ProseMirror 会放一个 img.ProseMirror-separator，只看外壳里的那张图
+        await Assertions.Expect(image.Locator(".npe-image__body img")).ToHaveAttributeAsync("src", new Regex("^/media/"));
+        await image.Locator("figcaption").ClickAsync();
+        await page.Keyboard.TypeAsync("封面说明");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync("图下一段");
+
+        // 三栏：插进来光标在第一栏，Esc 选中整个多列，布局菜单换三栏均分，再回第一栏写字
+        await InsertAsync(page, "多列");
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(toolbar).ToHaveAttributeAsync("aria-label", "多列");
+        await toolbar.Locator("button[aria-label=布局]").ClickAsync();
+        await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "三栏均分" }).ClickAsync();
+        var columns = page.Locator(".npe-doc > .npe-columns");
+        await Assertions.Expect(columns.Locator(":scope > .npe-column")).ToHaveCountAsync(3);
+        await columns.Locator(".npe-column p").First.ClickAsync();
+        await page.Keyboard.TypeAsync("左栏");
+        await page.Keyboard.PressAsync("Escape");
+
+        // 表格：2 × 2 起步，Tab 走格，最后一格再 Tab 加一行；「表格」菜单设表头
+        await InsertAsync(page, "表格");
+        var table = page.Locator("table.npe-table");
+        await Assertions.Expect(table.Locator("tr")).ToHaveCountAsync(2);
+        foreach (var cell in new[] { "名", "值", "甲", "1" })
+        {
+            await page.Keyboard.TypeAsync(cell);
+            await page.Keyboard.PressAsync("Tab");
+        }
+
+        await Assertions.Expect(table.Locator("tr")).ToHaveCountAsync(3);
+        await table.HoverAsync();
+        await toolbar.Locator("button[aria-label=表格]").ClickAsync();
+        await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "第一行是表头" }).ClickAsync();
+        await Assertions.Expect(table).ToHaveAttributeAsync("data-header", "");
+        await page.Keyboard.PressAsync("Escape");
+
+        // 按钮：文字 + 链接浮层（回车应用）
+        await InsertAsync(page, "按钮组");
+        await page.Keyboard.TypeAsync("看全部照片");
+        await page.Locator(".npe-doc .npe-button").HoverAsync();
+        await Assertions.Expect(toolbar).ToHaveAttributeAsync("aria-label", "按钮");
+        await toolbar.Locator("button[aria-label=链接]").ClickAsync();
+        var popover = page.Locator(".npe-link[role=dialog]");
+        await Assertions.Expect(popover.Locator("input[type=text]")).ToBeFocusedAsync();
+        await page.Keyboard.TypeAsync("https://example.com/photos");
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(popover).ToHaveCountAsync(0);
+        await page.Keyboard.PressAsync("Escape");
+        await InsertAsync(page, "分隔线");
+
+        // 发布 → 前台：核心区块按基础样式渲染
+        await page.ClickAsync("button[name=action][value=publish]");
+        var view = page.Locator("a.np-btn:text-is('查看')").First;
+        await Assertions.Expect(view).ToBeVisibleAsync();
+        var permalink = await view.GetAttributeAsync("href");
+        Assert.False(string.IsNullOrEmpty(permalink), "发布后没有拿到固定链接。");
+
+        var front = await page.Context.NewPageAsync();
+        front.SetDefaultTimeout(Timeout);
+        await front.GotoAsync(permalink!);
+        await Assertions.Expect(front.Locator("h1").First).ToContainTextAsync(title);
+        var main = front.Locator("main");
+        await Assertions.Expect(main.Locator("figure.np-image img")).ToHaveAttributeAsync("src", new Regex("^/media/"));
+        await Assertions.Expect(main.Locator("figure.np-image figcaption")).ToHaveTextAsync("封面说明");
+        var cols = main.Locator(".np-columns > .np-column");
+        await Assertions.Expect(cols).ToHaveCountAsync(3);
+        await Assertions.Expect(cols.First).ToHaveAttributeAsync("style", new Regex("flex-basis:33\\.33%"));
+        await Assertions.Expect(cols.First).ToContainTextAsync("左栏");
+        Assert.Equal("flex", await main.Locator(".np-columns").EvaluateAsync<string>("el => getComputedStyle(el).display"));
+        await Assertions.Expect(main.Locator("table.np-table th")).ToHaveCountAsync(2);
+        await Assertions.Expect(main.Locator("table.np-table tbody tr")).ToHaveCountAsync(2);
+        await Assertions.Expect(main.Locator(".np-buttons a.np-button")).ToHaveAttributeAsync("href", "https://example.com/photos");
+        await Assertions.Expect(main.Locator(".np-buttons a.np-button")).ToHaveTextAsync("看全部照片");
+        await Assertions.Expect(main.Locator("hr")).ToHaveCountAsync(1);
+    }
+
+    [Fact]
+    public async Task 嵌入填地址出预览图集上传出格子()
+    {
+        Ready();
+        await using var session = await SignInAsync();
+        var page = await OpenEditorAsync(session);
+
+        // 嵌入：地址表单 → 回车 → 服务端按白名单解析 → 来源与预览
+        await InsertAsync(page, "嵌入");
+        var embed = page.Locator("figure.npe-embed");
+        await Assertions.Expect(embed).ToHaveAttributeAsync("data-state", "empty");
+        await embed.Locator("input[aria-label=嵌入地址]").ClickAsync();
+        await page.Keyboard.TypeAsync("https://www.bilibili.com/video/BV1xx411c7mD");
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(embed).ToHaveAttributeAsync("data-state", "ready");
+        await Assertions.Expect(embed).ToHaveAttributeAsync("data-provider", "bilibili");
+        await Assertions.Expect(embed.Locator("iframe")).ToHaveAttributeAsync("src", new Regex("player\\.bilibili\\.com"));
+        await Assertions.Expect(embed).ToContainTextAsync("哔哩哔哩");
+
+        // 不支持的地址留在表单里并提示
+        await InsertAsync(page, "嵌入");
+        var second = page.Locator("figure.npe-embed").Nth(1);
+        await second.Locator("input[aria-label=嵌入地址]").ClickAsync();
+        await page.Keyboard.TypeAsync("https://example.com/not-a-video");
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(second).ToContainTextAsync("不支持这个地址");
+        await Assertions.Expect(second.Locator("input[aria-label=嵌入地址]")).ToHaveValueAsync("https://example.com/not-a-video");
+        await page.Keyboard.PressAsync("Escape");
+
+        // 图集：空态 → 一次上传两张 → 两个格子；发布后前台是网格里的两张图
+        await InsertAsync(page, "图集");
+        var gallery = page.Locator("figure.npe-gallery");
+        await Assertions.Expect(gallery).ToHaveAttributeAsync("data-state", "empty");
+        await gallery.Locator("input[type=file]").SetInputFilesAsync([Png("a.png", (200, 120, 60)), Png("b.png", (60, 120, 200))]);
+        await Assertions.Expect(gallery.Locator(".npe-gallery__item img")).ToHaveCountAsync(2);
+        await Assertions.Expect(gallery).ToHaveAttributeAsync("data-state", "ready");
+
+        await page.FillAsync("#np-edit-title", "E2E 嵌入与图集 " + Guid.NewGuid().ToString("N")[..6]);
+        await page.ClickAsync("button[name=action][value=publish]");
+        var view = page.Locator("a.np-btn:text-is('查看')").First;
+        await Assertions.Expect(view).ToBeVisibleAsync();
+        var front = await page.Context.NewPageAsync();
+        front.SetDefaultTimeout(Timeout);
+        await front.GotoAsync((await view.GetAttributeAsync("href"))!);
+        var main = front.Locator("main");
+        await Assertions.Expect(main.Locator("figure.np-embed iframe")).ToHaveAttributeAsync("src", new Regex("player\\.bilibili\\.com"));
+        await Assertions.Expect(main.Locator("figure.np-gallery img")).ToHaveCountAsync(2);
+        Assert.Equal("grid", await main.Locator("figure.np-gallery").EvaluateAsync<string>("el => getComputedStyle(el).display"));
+    }
+}

@@ -24,16 +24,26 @@ import {
 import { keymap } from "prosemirror-keymap";
 import type { Schema } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
-import { EditorState, NodeSelection, Plugin, type Transaction } from "prosemirror-state";
+import {
+  EditorState,
+  NodeSelection,
+  Plugin,
+  TextSelection,
+  type Transaction,
+} from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import { nullMediaService, type MediaService } from "../media/service";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
-import { buildSchema, nodeName } from "../schema/schema";
+import { buildSchema, canvasKind, nodeName } from "../schema/schema";
 import { newId } from "../serialize/ids";
 import { createCodec, docToTree, treeToDoc, type Codec } from "../serialize/json";
 import { duplicateBlocks, extendBlockSelection, insertParagraph, moveBlocks } from "./blocks";
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
 import { clearFormats } from "./marks";
 import { decorationsPlugin } from "./decorations";
+import { filesPlugin } from "./files";
+import { tableKeymap } from "./table";
+import { createNodeViews } from "./views";
 import { createPastePlugin } from "../paste";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
@@ -49,6 +59,10 @@ export interface CanvasOptions {
   readonly onChange?: (tree: BlockTree) => void;
   /** 事务派发后（量延迟用）。 */
   readonly onTransaction?: (transaction: Transaction) => void;
+  /** 媒体服务（节点视图、拖入 / 粘贴上传）；没有就是空服务。 */
+  readonly media?: MediaService | undefined;
+  /** 读屏播报（上传结果等）。 */
+  readonly announce?: ((text: string) => void) | undefined;
 }
 
 /** 画布句柄。 */
@@ -58,6 +72,10 @@ export interface Canvas {
   readonly codec: Codec;
   /** 斜杠菜单的参数（菜单组件按它取候选与插入）。 */
   readonly slash: SlashOptions;
+  /** 媒体服务。 */
+  readonly media: MediaService;
+  /** 画布事件总线（工具栏 ↔ 节点视图，见 views/types.ts）。 */
+  readonly events: EventTarget;
   /** 当前文档的区块树。 */
   getTree(): BlockTree;
   /** 换一棵树（撤销历史清空）。 */
@@ -149,7 +167,7 @@ function buildKeymap(schema: Schema) {
     Backspace: chainCommands(joinBackward, selectNodeBackward),
   };
   bindings.Escape = toggleTopLevelBlockSelection();
-  bindings.Enter = splitHeadingToParagraph(schema);
+  bindings.Enter = chainCommands(exitCaption(schema), splitHeadingToParagraph(schema));
   // 区块级（E7）：移动、重复、前后插入、整块多选
   bindings["Ctrl-Alt-ArrowUp"] = moveBlocks(-1);
   bindings["Ctrl-Alt-ArrowDown"] = moveBlocks(1);
@@ -159,7 +177,11 @@ function buildKeymap(schema: Schema) {
   bindings["Shift-ArrowUp"] = extendBlockSelection(-1);
   bindings["Shift-ArrowDown"] = extendBlockSelection(1);
   if (listItem) {
-    bindings.Enter = chainCommands(splitListItem(listItem), splitHeadingToParagraph(schema));
+    bindings.Enter = chainCommands(
+      exitCaption(schema),
+      splitListItem(listItem),
+      splitHeadingToParagraph(schema),
+    );
     bindings.Tab = sinkListItem(listItem);
     bindings["Shift-Tab"] = liftListItem(listItem);
   }
@@ -175,6 +197,23 @@ function buildKeymap(schema: Schema) {
       return true;
     });
   return keymap(bindings);
+}
+
+/** 说明（图片 / 图集的 figcaption）里按回车：不拆成两张图，而是在这块后面起一个段落。 */
+function exitCaption(schema: Schema) {
+  return (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
+    const $from = state.selection.$from;
+    if (!state.selection.empty || canvasKind($from.parent.type) !== "caption") return false;
+    const paragraph = schema.nodes[nodeName("core/paragraph")];
+    if (!paragraph) return false;
+    if (dispatch) {
+      const after = $from.after();
+      const tr = state.tr.insert(after, paragraph.create());
+      tr.setSelection(TextSelection.create(tr.doc, after + 1));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
 }
 
 function buildInputRules(schema: Schema): Plugin {
@@ -213,10 +252,15 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     search: (query) => searchCatalog(catalog, query).map((item) => item.definition),
     onInsert: (definition) => pushRecent(definition.name),
   };
+  const media = options.media ?? nullMediaService;
+  const announce = options.announce ?? (() => {});
+  const events = new EventTarget();
   const plugins = () => [
     // 斜杠菜单先于键位：开着菜单时回车 / 方向键归它
     slashPlugin(slash),
     buildInputRules(schema),
+    // 表格里的 Tab / Enter 先于通用键位
+    tableKeymap(),
     buildKeymap(schema),
     keymap(baseKeymap),
     history({ newGroupDelay: 500 }),
@@ -225,12 +269,15 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     handlesPlugin(),
     idsPlugin(),
     decorationsPlugin(),
+    // 文件先于文本粘贴：剪贴板里有图就上传
+    filesPlugin({ media, announce }),
     createPastePlugin(codec),
   ];
   const state = EditorState.create({ doc: treeToDoc(codec, options.tree), plugins: plugins() });
   element.classList.add("npe-canvas");
   const view = new EditorView(element, {
     state,
+    nodeViews: createNodeViews({ media, announce, events }),
     attributes: {
       class: "npe-doc",
       role: "textbox",
@@ -263,6 +310,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     schema,
     codec,
     slash,
+    media,
+    events,
     getTree: () => docToTree(codec, view.state.doc),
     setTree(tree) {
       view.updateState(EditorState.create({ doc: treeToDoc(codec, tree), plugins: plugins() }));

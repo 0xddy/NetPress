@@ -1,4 +1,4 @@
-<!--page {"id":"E1","stem":"E1-Canvas","title":"编辑器：画布与区块状态","h":2100,"shell":{"cur":"posts","sub":0,"notices":3}} -->
+<!--page {"id":"E1","stem":"E1-Canvas","title":"编辑器：画布与区块状态","h":3200,"shell":{"cur":"posts","sub":0,"notices":3}} -->
 <style>
 .pg-ed { border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); background: var(--npa-surface); overflow: visible; }
 .pg-ed__bar { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--npa-border); background: var(--npa-surface-subtle); border-radius: var(--npa-r-md) var(--npa-r-md) 0 0; }
@@ -39,6 +39,35 @@
 .pg-error { display: flex; align-items: center; gap: 10px; font-size: var(--npa-fs-sm); color: var(--npa-warning-fg); }
 .pg-term-tree { display: flex; flex-direction: column; gap: 6px; }
 .pg-term-tree .np-check { padding-left: var(--pg-indent, 0); }
+.pg-note { margin: 0; color: var(--npa-text-2); font-size: var(--npa-fs-sm); }
+.pg-ph { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px dashed var(--npa-border-strong); border-radius: var(--npa-r-sm); background: var(--npa-surface-subtle); color: var(--npa-text-2); }
+.pg-ph__head { display: flex; align-items: center; gap: 8px; font-weight: var(--npa-fw-medium); }
+.pg-ph__head .np-icon { color: var(--npa-text-3); }
+.pg-ph__acts { display: flex; gap: 8px; }
+.pg-ph__hint { margin: 0; color: var(--npa-text-3); font-size: var(--npa-fs-sm); }
+.pg-up { position: relative; }
+.pg-up__bar { position: absolute; inset: auto 8px 8px 8px; display: flex; flex-direction: column; gap: 4px; color: var(--npa-text-inverse); font-size: var(--npa-fs-sm); }
+.pg-up__bar::before { content: ""; display: block; width: 40%; height: 3px; border-radius: var(--npa-r-full); background: var(--npa-surface); }
+.pg-gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pg-gal__item { position: relative; aspect-ratio: 1 / 1; border-radius: var(--npa-r-sm); background: linear-gradient(160deg, #D7DDD3 0%, #9DB0C2 60%, #556355 100%); }
+.pg-gal__item:nth-child(2) { background: linear-gradient(200deg, #E6D9C3 0%, #B99A6B 55%, #6E5A3E 100%); }
+.pg-gal__acts { position: absolute; top: 4px; right: 4px; display: flex; gap: 2px; padding: 2px; border-radius: var(--npa-r-sm); background: var(--npa-surface); box-shadow: var(--npa-shadow-1); }
+.pg-gal__missing { display: grid; place-items: center; gap: 4px; background: var(--npa-warning-bg); color: var(--npa-warning-fg); font-size: var(--npa-fs-xs); }
+.pg-gal__add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 1 / 1; border: 1px dashed var(--npa-border-strong); border-radius: var(--npa-r-sm); color: var(--npa-text-3); font-size: var(--npa-fs-sm); }
+.pg-emb__head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: var(--npa-fs-sm); }
+.pg-emb__url { color: var(--npa-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-emb__frame { display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: var(--npa-r-sm); background: var(--npa-surface-sunken); color: var(--npa-text-3); font-size: var(--npa-fs-sm); }
+.pg-emb__form { display: flex; gap: 8px; align-items: center; }
+.pg-emb__form .np-input { flex: 1 1 auto; }
+.pg-tbl { width: 100%; border-collapse: collapse; }
+.pg-tbl td { padding: 4px 8px; border: 1px solid var(--npa-border); }
+.pg-tbl tr:first-child td { background: var(--npa-surface-subtle); font-weight: var(--npa-fw-semibold); }
+.pg-btns { display: flex; gap: 8px; }
+.pg-btn { display: inline-block; padding: 6px 16px; border-radius: var(--npa-r-sm); background: var(--npa-surface-inverse); color: var(--npa-text-inverse); }
+.pg-btn--outline { background: transparent; border: 2px solid currentColor; color: var(--npa-text); }
+.pg-btn--empty { color: var(--npa-white-a75); }
+.pg-video { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 7; border-radius: var(--npa-r-md); background: linear-gradient(170deg, #4B5563 0%, #1F2937 100%); color: var(--npa-text-inverse); }
+.pg-video__play { width: 0; height: 0; border-style: solid; border-width: 14px 0 14px 24px; border-color: transparent transparent transparent currentColor; opacity: 0.9; }
 </style>
 <div class="np-page-head" style="align-items: center;">
   <div class="np-page-head__main">
@@ -160,6 +189,76 @@
                 <div class="pg-error"><np-icon name="warning" size="16"></np-icon><span>图片找不到了，媒体库里已经删除。</span><button type="button" class="np-btn np-btn--sm">更换</button><button type="button" class="np-btn np-btn--sm np-btn--ghost">删除区块</button></div>
               </div>
 
+
+              <!-- 第 7 周补的状态：媒体与结构区块的空态 / 占位 / 上传中 / 找不到 / 就地编辑 -->
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动图片"><np-icon name="grip" size="16"></np-icon></button>
+                <div class="pg-ph">
+                  <div class="pg-ph__head"><np-icon name="media" size="20"></np-icon><span>图片</span></div>
+                  <div class="pg-ph__acts"><button type="button" class="np-btn np-btn--sm np-btn--primary">选择图片</button><button type="button" class="np-btn np-btn--sm">上传</button></div>
+                  <p class="pg-ph__hint">也可以把图片拖进来，或直接粘贴。</p>
+                </div>
+              </div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动图片"><np-icon name="grip" size="16"></np-icon></button>
+                <div class="pg-up">
+                  <div class="pg-img" role="img" aria-label="正在上传的图片"></div>
+                  <div class="pg-up__bar" role="status"><span>上传中…</span></div>
+                </div>
+              </div>
+
+              <div class="pg-blk is-focus">
+                <button type="button" class="np-grip" aria-label="拖动图集"><np-icon name="grip" size="16"></np-icon></button>
+                <div class="pg-gal">
+                  <div class="pg-gal__item" role="img" aria-label="太白山"></div>
+                  <div class="pg-gal__item" role="img" aria-label="山谷">
+                    <div class="pg-gal__acts"><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="左移"><np-icon name="chevron-left" size="16"></np-icon></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="右移"><np-icon name="chevron-right" size="16"></np-icon></button><button type="button" class="np-icon-btn np-icon-btn--sm" aria-label="移除"><np-icon name="close" size="16"></np-icon></button></div>
+                  </div>
+                  <div class="pg-gal__item pg-gal__missing"><np-icon name="warning" size="16"></np-icon><span>找不到</span></div>
+                  <div class="pg-gal__add"><button type="button" class="np-btn np-btn--sm">添加</button><button type="button" class="np-btn np-btn--sm np-btn--ghost">上传</button></div>
+                </div>
+                <div class="pg-cap"><span class="pg-placeholder">写一句说明…</span></div>
+              </div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动视频"><np-icon name="grip" size="16"></np-icon></button>
+                <div class="pg-ph">
+                  <div class="pg-ph__head"><np-icon name="video" size="20"></np-icon><span>视频</span></div>
+                  <div class="pg-ph__acts"><button type="button" class="np-btn np-btn--sm np-btn--primary">选择视频</button><button type="button" class="np-btn np-btn--sm">上传</button></div>
+                  <p class="pg-ph__hint">mp4 / webm；也可以把视频拖进来。</p>
+                </div>
+              </div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动视频"><np-icon name="grip" size="16"></np-icon></button>
+                <div class="pg-video" role="img" aria-label="视频：太白山日出"><span class="pg-video__play" aria-hidden="true"></span></div>
+              </div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动嵌入"><np-icon name="grip" size="16"></np-icon></button>
+                <div class="np-field">
+                  <div class="pg-emb__form"><input class="np-input np-input--sm" placeholder="粘贴视频地址…" aria-label="嵌入地址"><button type="button" class="np-btn np-btn--sm np-btn--primary">嵌入</button></div>
+                  <span class="np-help">支持哔哩哔哩、YouTube、Vimeo。</span>
+                </div>
+              </div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动嵌入"><np-icon name="grip" size="16"></np-icon></button>
+                <div class="pg-emb__head"><span class="np-badge">哔哩哔哩</span><span>秦岭秋季徒步 · 太白山两日</span><span class="pg-emb__url">https://www.bilibili.com/video/BV1xx411c7mD</span></div>
+                <div class="pg-emb__frame" role="img" aria-label="视频预览">视频预览</div>
+              </div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动表格"><np-icon name="grip" size="16"></np-icon></button>
+                <table class="pg-tbl"><tr><td>路线</td><td>天数</td><td>照片</td></tr><tr><td>太白山</td><td>2</td><td>412</td></tr><tr><td>翠华山</td><td>1</td><td>168</td></tr></table>
+              </div>
+
+              <div class="pg-blk">
+                <button type="button" class="np-grip" aria-label="拖动按钮组"><np-icon name="grip" size="16"></np-icon></button>
+                <div class="pg-btns"><span class="pg-btn">看全部照片</span><span class="pg-btn pg-btn--outline">下载整理表</span><span class="pg-btn pg-btn--empty">按钮文字</span></div>
+              </div>
+
               <div class="pg-blk">
                 <button type="button" class="np-grip" aria-label="拖动段落"><np-icon name="grip" size="16"></np-icon></button>
                 <p class="pg-placeholder">输入文字，或按 / 插入区块</p>
@@ -167,6 +266,7 @@
             </div>
           </div>
           <div class="np-field__foot"><span class="np-counter">1,286 字</span></div>
+          <p class="pg-note">第 7 周补的状态：空态盒（图标 + 名字 + 动作 + 一句提示）、上传中（本地预览 + 「上传中…」）、图集格子悬停出左移 / 右移 / 移除、最后一格是「添加」、找不到的格子标出来、嵌入先填地址再出预览、表格第一行表头、按钮组里空按钮显示「按钮文字」。说明文字（图片 / 图集）就地编辑，选中时才显示占位。</p>
         </div>
 
         <div class="np-field">

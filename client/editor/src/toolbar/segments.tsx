@@ -1,0 +1,402 @@
+/**
+ * 区块工具栏「按区块换的那一段」（E3「媒体区块的工具栏」推广到所有核心区块，第 7 周补的设计）：
+ * - 图片：更换、链接；图集：添加、列数；视频：更换、封面；嵌入：更换地址；
+ * - 表格：「表格」菜单（表头、加删行列）；多列：「布局」预设；列表：有序 / 无序、缩进；
+ * - 按钮：链接、加按钮；按钮组：加按钮；代码：语言。
+ * 对齐 / 宽度与「更多」在 BlockToolbar 里，这里只放中间那一段。
+ */
+import type { Command } from "prosemirror-state";
+import { setBlockAttrs, type BlockTarget } from "../canvas/blocks";
+import { addButton } from "../canvas/buttons";
+import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset } from "../canvas/columns";
+import { indentListItem, outdentListItem, setListOrdered } from "../canvas/lists";
+import { addColumn, addRow, removeColumn, removeRow, tableAt, toggleHeader } from "../canvas/table";
+import { EMBED_EDIT_EVENT } from "../canvas/views";
+import type { BlockDefinition } from "../schema/definitions";
+import { clampColumns } from "../schema/schema";
+import { Icon } from "../ui/icon";
+import { DropMenu, SEPARATOR, menuLabel, type MenuItem } from "../ui/menu";
+import type { EditorStore } from "../ui/store";
+import { IconButton, Sep, TextButton } from "./parts";
+
+/** 打开属性模式的链接浮层。 */
+export interface LinkEdit {
+  readonly label: string;
+  readonly value: string;
+  readonly newTab?: boolean | undefined;
+  readonly onApply: (href: string, newTab: boolean) => void;
+  readonly onRemove: () => void;
+}
+
+export interface SegmentProps {
+  readonly store: EditorStore;
+  readonly target: BlockTarget;
+  readonly definition: BlockDefinition;
+  readonly run: (command: Command, said?: string) => void;
+  readonly can: (command: Command) => boolean;
+  readonly announce: (text: string) => void;
+  readonly openLink: (edit: LinkEdit) => void;
+}
+
+/** 常见语言（代码区块的「语言」菜单）；其余在检查器里填。 */
+export const CODE_LANGUAGES: readonly { readonly id: string; readonly label: string }[] = [
+  { id: "", label: "无" },
+  { id: "html", label: "HTML" },
+  { id: "css", label: "CSS" },
+  { id: "javascript", label: "JavaScript" },
+  { id: "typescript", label: "TypeScript" },
+  { id: "csharp", label: "C#" },
+  { id: "python", label: "Python" },
+  { id: "bash", label: "Shell" },
+  { id: "json", label: "JSON" },
+  { id: "sql", label: "SQL" },
+  { id: "markdown", label: "Markdown" },
+];
+
+/** 中间那一段；没有的区块给 null。 */
+export function BlockSegment(props: SegmentProps) {
+  switch (props.definition.name) {
+    case "core/image":
+      return <ImageSegment {...props} />;
+    case "core/gallery":
+      return <GallerySegment {...props} />;
+    case "core/video":
+      return <VideoSegment {...props} />;
+    case "core/embed":
+      return <EmbedSegment {...props} />;
+    case "core/table":
+      return <TableSegment {...props} />;
+    case "core/columns":
+      return <ColumnsSegment {...props} />;
+    case "core/list":
+      return <ListSegment {...props} />;
+    case "core/button":
+      return <ButtonSegment {...props} />;
+    case "core/buttons":
+      return <ButtonsSegment {...props} />;
+    case "core/code":
+      return <CodeSegment {...props} />;
+    default:
+      return null;
+  }
+}
+
+function patch(props: SegmentProps, values: Record<string, unknown>, said?: string) {
+  props.run(setBlockAttrs(values), said);
+}
+
+function ImageSegment(props: SegmentProps) {
+  const { media } = props.store;
+  const attrs = props.target.node.attrs;
+  const replace = async () => {
+    const chosen = await media.pick({ mime: "image/" });
+    const info = chosen?.[0];
+    if (!info) return;
+    patch(
+      props,
+      {
+        media: info.id,
+        src: info.url,
+        alt: attrs.alt || info.alt,
+        width: info.width ?? null,
+        height: info.height ?? null,
+      },
+      `已换成 ${info.title || info.fileName}`,
+    );
+  };
+  const link = typeof attrs.link === "string" ? attrs.link : "";
+  return (
+    <>
+      <Sep />
+      {media.canPick && <TextButton label="更换" onClick={() => void replace()} />}
+      <IconButton
+        label={link ? "链接（已设置）" : "链接"}
+        icon="link"
+        pressed={link !== ""}
+        haspopup="dialog"
+        onClick={() =>
+          props.openLink({
+            label: "图片链接",
+            value: link,
+            onApply: (href) => patch(props, { link: href }),
+            onRemove: () => patch(props, { link: "" }),
+          })
+        }
+      />
+    </>
+  );
+}
+
+function GallerySegment(props: SegmentProps) {
+  const { media } = props.store;
+  const attrs = props.target.node.attrs;
+  const items = Array.isArray(attrs.items) ? (attrs.items as unknown[]) : [];
+  const columns = clampColumns(attrs.columns);
+  const add = async () => {
+    const chosen = await media.pick({ mime: "image/", multiple: true });
+    if (!chosen || chosen.length === 0) return;
+    const ids = chosen.map((info) => info.id).filter((id) => !items.includes(id));
+    if (ids.length === 0) return;
+    patch(props, { items: [...items, ...ids] }, `已添加 ${ids.length} 张`);
+  };
+  const columnItems: MenuItem[] = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
+    id: `columns:${n}`,
+    label: `${n} 列`,
+    checked: n === columns,
+    onSelect: () => patch(props, { columns: n }, `${n} 列`),
+  }));
+  return (
+    <>
+      <Sep />
+      {media.canPick && <TextButton label="添加" onClick={() => void add()} />}
+      <DropMenu
+        label="列数"
+        items={columnItems}
+        buttonClass="np-btn np-btn--ghost np-btn--sm"
+        onClose={() => props.store.canvas.view.focus()}
+      >
+        {columns} 列<Icon name="chevron-down" size={14} />
+      </DropMenu>
+    </>
+  );
+}
+
+function VideoSegment(props: SegmentProps) {
+  const { media } = props.store;
+  if (!media.canPick) return null;
+  const replace = async () => {
+    const chosen = await media.pick({ mime: "video/" });
+    const info = chosen?.[0];
+    if (!info) return;
+    patch(props, { media: info.id, src: info.url }, `已换成 ${info.title || info.fileName}`);
+  };
+  const poster = async () => {
+    const chosen = await media.pick({ mime: "image/" });
+    const info = chosen?.[0];
+    if (!info) return;
+    patch(props, { poster: info.url }, "已设封面");
+  };
+  return (
+    <>
+      <Sep />
+      <TextButton label="更换" onClick={() => void replace()} />
+      <TextButton label="封面" onClick={() => void poster()} />
+    </>
+  );
+}
+
+function EmbedSegment(props: SegmentProps) {
+  const url = typeof props.target.node.attrs.url === "string" ? props.target.node.attrs.url : "";
+  if (!url) return null;
+  return (
+    <>
+      <Sep />
+      <TextButton
+        label="更换地址"
+        onClick={() =>
+          props.store.canvas.events.dispatchEvent(
+            new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: props.target.pos } }),
+          )
+        }
+      />
+    </>
+  );
+}
+
+function TableSegment(props: SegmentProps) {
+  const { run, can } = props;
+  const location = tableAt(props.store.state);
+  const inCell = location?.row !== null && location?.row !== undefined;
+  const hasHeader = props.target.node.attrs.hasHeader === true;
+  const items: MenuItem[] = [
+    {
+      id: "header",
+      label: "第一行是表头",
+      checked: hasHeader,
+      onSelect: () => run(toggleHeader, hasHeader ? "已取消表头" : "已设为表头"),
+    },
+    SEPARATOR,
+    menuLabel("行"),
+    {
+      id: "row-above",
+      label: "上面加一行",
+      disabled: !can(addRow(-1)),
+      onSelect: () => run(addRow(-1), "已加一行"),
+    },
+    {
+      id: "row-below",
+      label: "下面加一行",
+      disabled: !can(addRow(1)),
+      onSelect: () => run(addRow(1), "已加一行"),
+    },
+    {
+      id: "row-remove",
+      label: "删除这一行",
+      disabled: !inCell || !can(removeRow),
+      onSelect: () => run(removeRow, "已删一行"),
+    },
+    SEPARATOR,
+    menuLabel("列"),
+    {
+      id: "col-left",
+      label: "左边加一列",
+      disabled: !can(addColumn(-1)),
+      onSelect: () => run(addColumn(-1), "已加一列"),
+    },
+    {
+      id: "col-right",
+      label: "右边加一列",
+      disabled: !can(addColumn(1)),
+      onSelect: () => run(addColumn(1), "已加一列"),
+    },
+    {
+      id: "col-remove",
+      label: "删除这一列",
+      disabled: !inCell || !can(removeColumn),
+      onSelect: () => run(removeColumn, "已删一列"),
+    },
+  ];
+  return (
+    <>
+      <Sep />
+      <DropMenu
+        label="表格"
+        items={items}
+        buttonClass="np-btn np-btn--ghost np-btn--sm"
+        onClose={() => props.store.canvas.view.focus()}
+      >
+        表格
+        <Icon name="chevron-down" size={14} />
+      </DropMenu>
+    </>
+  );
+}
+
+function ColumnsSegment(props: SegmentProps) {
+  const { codec, view } = props.store.canvas;
+  const current = currentPreset(props.target.node);
+  const items: MenuItem[] = COLUMNS_PRESETS.map((preset) => ({
+    id: preset.id,
+    label: preset.label,
+    checked: current?.id === preset.id,
+    onSelect: () => props.run(applyColumnsPreset(codec, preset), `布局：${preset.label}`),
+  }));
+  return (
+    <>
+      <Sep />
+      <DropMenu
+        label="布局"
+        items={items}
+        buttonClass="np-btn np-btn--ghost np-btn--sm"
+        onClose={() => view.focus()}
+      >
+        {current?.label ?? `${props.target.node.childCount} 栏`}
+        <Icon name="chevron-down" size={14} />
+      </DropMenu>
+    </>
+  );
+}
+
+function ListSegment(props: SegmentProps) {
+  const { codec } = props.store.canvas;
+  const ordered = props.target.node.attrs.ordered === true;
+  return (
+    <>
+      <Sep />
+      <IconButton
+        label="无序列表"
+        icon="list"
+        pressed={!ordered}
+        onClick={() => props.run(setListOrdered(codec, false), "已变成无序列表")}
+      />
+      <IconButton
+        label="有序列表"
+        icon="sort"
+        pressed={ordered}
+        onClick={() => props.run(setListOrdered(codec, true), "已变成有序列表")}
+      />
+      <Sep />
+      <IconButton
+        label="减少缩进"
+        icon="chevron-left"
+        disabled={!props.can(outdentListItem(codec))}
+        onClick={() => props.run(outdentListItem(codec), "已减少缩进")}
+      />
+      <IconButton
+        label="缩进"
+        icon="chevron-right"
+        disabled={!props.can(indentListItem(codec))}
+        onClick={() => props.run(indentListItem(codec), "已缩进")}
+      />
+    </>
+  );
+}
+
+function ButtonSegment(props: SegmentProps) {
+  const { codec } = props.store.canvas;
+  const attrs = props.target.node.attrs;
+  const url = typeof attrs.url === "string" ? attrs.url : "";
+  return (
+    <>
+      <Sep />
+      <IconButton
+        label={url ? "链接（已设置）" : "链接"}
+        icon="link"
+        pressed={url !== ""}
+        haspopup="dialog"
+        onClick={() =>
+          props.openLink({
+            label: "按钮链接",
+            value: url,
+            newTab: attrs.target === "_blank",
+            onApply: (href, newTab) =>
+              patch(props, { url: href, target: newTab ? "_blank" : "_self" }),
+            onRemove: () => patch(props, { url: "" }),
+          })
+        }
+      />
+      <IconButton
+        label="加一个按钮"
+        icon="plus"
+        onClick={() => props.run(addButton(codec), "已加按钮")}
+      />
+    </>
+  );
+}
+
+function ButtonsSegment(props: SegmentProps) {
+  const { codec } = props.store.canvas;
+  return (
+    <>
+      <Sep />
+      <TextButton label="加一个按钮" onClick={() => props.run(addButton(codec), "已加按钮")} />
+    </>
+  );
+}
+
+function CodeSegment(props: SegmentProps) {
+  const language =
+    typeof props.target.node.attrs.language === "string" ? props.target.node.attrs.language : "";
+  const known = CODE_LANGUAGES.find((item) => item.id === language);
+  const items: MenuItem[] = CODE_LANGUAGES.map((item) => ({
+    id: `lang:${item.id || "none"}`,
+    label: item.label,
+    checked: item.id === language,
+    onSelect: () =>
+      patch(props, { language: item.id }, item.id ? `语言：${item.label}` : "已清除语言"),
+  }));
+  return (
+    <>
+      <Sep />
+      <DropMenu
+        label="语言"
+        items={items}
+        buttonClass="np-btn np-btn--ghost np-btn--sm"
+        onClose={() => props.store.canvas.view.focus()}
+      >
+        {known && known.id ? known.label : language || "语言"}
+        <Icon name="chevron-down" size={14} />
+      </DropMenu>
+    </>
+  );
+}

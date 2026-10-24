@@ -17,7 +17,8 @@ namespace NetPress.Blocks;
 public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? Alt, string? Caption, int? Width, int? Height, string? Link);
 
 /// <summary>
-/// <c>core/image</c> 的渲染器：<c>&lt;figure&gt;&lt;img …&gt;&lt;figcaption&gt;…&lt;/figcaption&gt;&lt;/figure&gt;</c>。
+/// <c>core/image</c> 的渲染器：<c>&lt;figure class="np-image"&gt;&lt;img …&gt;&lt;figcaption&gt;…&lt;/figcaption&gt;&lt;/figure&gt;</c>
+/// （类名让 <c>BlockBaseCss</c> 的基础样式认得出根元素，与图集 / 视频 / 嵌入一致）。
 /// 地址与替代文本 HTML 编码，说明是行内富文本原样输出；一律带 <c>loading="lazy" decoding="async"</c>。
 /// 没给 <c>src</c> 但给了 <c>media</c> 时去媒体库取地址与尺寸，并加一条 <c>media:{id}</c> 缓存失效标签。
 /// 对齐、颜色这些 supports 的 class 由管线算好放在 <c>&lt;figure&gt;</c> 上。
@@ -47,7 +48,7 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         }
 
         var html = new StringBuilder(192);
-        html.Append("<figure").Append(context.Wrapper()).Append('>');
+        html.Append("<figure").Append(context.Wrapper("np-image")).Append('>');
         if (attrs?.Link is { Length: > 0 } link)
         {
             html.Append("<a href=\"").Append(Html.Escape(link)).Append("\">");

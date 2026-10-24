@@ -1,0 +1,113 @@
+import { Slice } from "prosemirror-model";
+import { EditorState, NodeSelection } from "prosemirror-state";
+import { EditorView } from "prosemirror-view";
+import { afterEach, describe, expect, it } from "vitest";
+import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
+import { buildSchema } from "../schema/schema";
+import { createCodec, docToTree, treeToDoc } from "../serialize/json";
+import { embedUrlOf } from "./embed";
+import { createPastePlugin } from "./index";
+
+const schema = buildSchema(CORE_BLOCKS);
+const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
+
+const views: EditorView[] = [];
+
+function open(): EditorView {
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const view = new EditorView(element, {
+    state: EditorState.create({
+      doc: treeToDoc(codec, null),
+      plugins: [createPastePlugin(codec)],
+    }),
+  });
+  views.push(view);
+  return view;
+}
+
+function paste(view: EditorView, text: string): boolean {
+  const event = {
+    clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "") },
+  } as unknown as ClipboardEvent;
+  return view.someProp("handlePaste", (handler) => handler(view, event, Slice.empty)) === true;
+}
+
+function blocks(view: EditorView) {
+  return docToTree(codec, view.state.doc).blocks;
+}
+
+afterEach(() => {
+  while (views.length > 0) views.pop()!.destroy();
+  document.body.innerHTML = "";
+});
+
+describe("embedUrlOf", () => {
+  it("认哔哩哔哩 / YouTube / Vimeo 的视频地址", () => {
+    const urls = [
+      "https://www.bilibili.com/video/BV1xx411c7mD",
+      "https://bilibili.com/video/BV1xx411c7mD?p=2",
+      "https://m.bilibili.com/video/av170001",
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "https://www.youtube.com/watch?t=10s&v=dQw4w9WgXcQ",
+      "http://youtu.be/dQw4w9WgXcQ",
+      "https://vimeo.com/76979871",
+      "https://player.vimeo.com/video/76979871",
+    ];
+    for (const url of urls) expect(embedUrlOf(url)).toBe(url);
+  });
+
+  it("首尾空白去掉", () => {
+    expect(embedUrlOf("  https://vimeo.com/76979871\n")).toBe("https://vimeo.com/76979871");
+  });
+
+  it("不是单行地址、不在白名单里的都不认", () => {
+    const no = [
+      "",
+      "   ",
+      "一句普通的话。",
+      "看这个 https://vimeo.com/76979871",
+      "https://vimeo.com/76979871\nhttps://vimeo.com/2",
+      "https://example.com/video/BV1xx411c7mD",
+      "https://www.bilibili.com/read/cv123",
+      "https://www.youtube.com/channel/UC123",
+      "https://vimeo.com/channels/staffpicks",
+      "ftp://vimeo.com/76979871",
+    ];
+    for (const text of no) expect(embedUrlOf(text)).toBeNull();
+  });
+});
+
+describe("粘贴视频地址", () => {
+  it("粘一个 B 站地址：变成嵌入区块并整块选中", () => {
+    const view = open();
+    const url = "https://www.bilibili.com/video/BV1xx411c7mD";
+    expect(paste(view, url)).toBe(true);
+    const list = blocks(view);
+    expect(list.map((block) => block.type)).toEqual(["core/embed"]);
+    expect(list[0]?.attrs?.url).toBe(url);
+    // 来源还没解析：空的（节点视图随后写回）
+    expect(list[0]?.attrs?.provider ?? "").toBe("");
+    expect(list[0]?.id).toBeTruthy();
+    expect(view.state.selection instanceof NodeSelection).toBe(true);
+  });
+
+  it("空段落被替换掉，不会留一个空段落", () => {
+    const view = open();
+    paste(view, "https://vimeo.com/76979871");
+    expect(blocks(view).map((block) => block.type)).toEqual(["core/embed"]);
+  });
+
+  it("普通文字还按原来的路走", () => {
+    const view = open();
+    expect(paste(view, "一句普通的话。")).toBe(false);
+    expect(paste(view, "第一段\n\n第二段")).toBe(true);
+    expect(blocks(view).map((block) => block.type)).toEqual(["core/paragraph", "core/paragraph"]);
+  });
+
+  it("Markdown 里带地址的一行不算嵌入", () => {
+    const view = open();
+    expect(paste(view, "# 标题\n\nhttps://vimeo.com/76979871")).toBe(true);
+    expect(blocks(view).map((block) => block.type)).toEqual(["core/heading", "core/paragraph"]);
+  });
+});

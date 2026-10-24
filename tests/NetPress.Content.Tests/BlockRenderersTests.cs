@@ -170,17 +170,65 @@ public sealed class CoreBlockRendererHtmlTests
         var result = await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "link": "/go", "caption": "说明", "align": "wide", "anchor": "pic" } }""");
 
         Assert.Equal(
-            "<figure class=\"alignwide\" id=\"pic\"><a href=\"/go\">"
+            "<figure class=\"np-image alignwide\" id=\"pic\"><a href=\"/go\">"
             + "<img src=\"/media/a.webp\" alt=\"甲图\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\">"
             + "</a><figcaption>说明</figcaption></figure>\n",
             result.Html.Value);
         Assert.Equal(["media:1"], result.CacheTags);
 
-        // img 标签本身和阶段 2 一样（UnitTests 里那条断言钉的就是它）；图片的 align 缺省值是 "left"
-        //（编辑器镜像如此），所以 figure 上一定有一个 align* class——这是管线的 supports 包装算的，不是渲染器加的
+        // img 标签本身和阶段 2 一样（UnitTests 里那条断言钉的就是它）；figure 的 np-image 是渲染器自己加的
+        //（基础样式认它），align* class 是管线的 supports 包装算的
         Assert.Equal(
-            "<figure><img src=\"/a.webp\" alt=\"图\" loading=\"lazy\" decoding=\"async\"></figure>\n",
+            "<figure class=\"np-image\"><img src=\"/a.webp\" alt=\"图\" loading=\"lazy\" decoding=\"async\"></figure>\n",
             (await RenderAsync("""{ "type": "core/image", "attrs": { "url": "/a.webp", "alt": "图" } }""")).Html.Value);
+    }
+
+    [Fact]
+    public async Task 栏宽只在是安全值时输出flex_basis()
+    {
+        // 百分比、px、rem、em：进 style
+        Assert.Equal(
+            "<div class=\"np-column\" style=\"flex-basis:33.3%\">\n</div>\n",
+            (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "33.3%" } }""")).Html.Value);
+        Assert.Equal(
+            "<div class=\"np-column\" style=\"flex-basis:240px\">\n</div>\n",
+            (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "240px" } }""")).Html.Value);
+        Assert.Equal(
+            "<div class=\"np-column\" style=\"flex-basis:20rem\">\n</div>\n",
+            (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "20rem" } }""")).Html.Value);
+
+        // 空、没单位、带函数或引号的值：一律不输出（style 里只放自己可控的值）
+        foreach (var width in new[] { "", "30", "calc(100% - 1rem)", "30%;color:red", "auto", "30 %", "\"30%\"", "-30%" })
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(width);
+            Assert.Equal(
+                "<div class=\"np-column\">\n</div>\n",
+                (await RenderAsync($$"""{ "type": "core/column", "attrs": { "width": {{json}} } }""")).Html.Value);
+        }
+    }
+
+    [Fact]
+    public async Task 多列的垂直对齐出类名top不出()
+    {
+        Assert.Equal(
+            "<div class=\"np-columns is-vertically-aligned-center\">\n</div>\n",
+            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "center" } }""")).Html.Value);
+        Assert.Equal(
+            "<div class=\"np-columns is-vertically-aligned-bottom\">\n</div>\n",
+            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "bottom" } }""")).Html.Value);
+
+        // top 是缺省值，不出类；不认识的值也不出
+        Assert.Equal(
+            "<div class=\"np-columns\">\n</div>\n",
+            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "top" } }""")).Html.Value);
+        Assert.Equal(
+            "<div class=\"np-columns\">\n</div>\n",
+            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "middle" } }""")).Html.Value);
+
+        // 自定义 class 与对齐一起：渲染器的类在前、supports 包装的类在后
+        Assert.Equal(
+            "<div class=\"np-columns is-vertically-aligned-center alignwide\">\n</div>\n",
+            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "center", "align": "wide" } }""")).Html.Value);
     }
 
     private static async Task<BlockRenderResult> RenderAsync(string blockJson)

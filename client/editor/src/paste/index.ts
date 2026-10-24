@@ -1,17 +1,22 @@
 /**
- * 粘贴转换插件。两条路：
+ * 粘贴转换插件。三条路：
  * - 剪贴板里有 text/html：清洗后交给 ProseMirror 自己解析（`transformPastedHTML`）；
- * - 只有 text/plain：像 Markdown 就按 Markdown 转成区块，多段纯文本按段落切开，单行文字走默认行为。
+ * - 只有 text/plain，而且整段就是一个视频地址：插一个嵌入区块（节点视图随后解析、把来源写回）；
+ * - 其余纯文本：像 Markdown 就按 Markdown 转成区块，多段纯文本按段落切开，单行文字走默认行为。
  */
 import type { Block } from "@netpress/editor-sdk";
 import { Slice } from "prosemirror-model";
-import { Plugin } from "prosemirror-state";
+import { NodeSelection, Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
+import { canInsert, insertionPoint } from "../canvas/blocks";
+import { nodeName } from "../schema/schema";
 import { treeToDoc, type Codec } from "../serialize/json";
+import { embedUrlOf } from "./embed";
 import { cleanPastedHtml } from "./html";
 import { looksLikeMarkdown, markdownToBlocks, textToParagraphs } from "./markdown";
 
 export { cleanPastedHtml } from "./html";
+export { embedUrlOf } from "./embed";
 export { looksLikeMarkdown, markdownToBlocks } from "./markdown";
 
 /** 建粘贴插件。 */
@@ -26,6 +31,8 @@ export function createPastePlugin(codec: Codec): Plugin {
         if (data.getData("text/html").trim() !== "") return false;
         const text = data.getData("text/plain");
         if (text.trim() === "") return false;
+        // 整段就是一个视频地址：变成嵌入区块
+        if (insertEmbed(view, text)) return true;
         const blocks = looksLikeMarkdown(text) ? markdownToBlocks(text) : textToParagraphs(text);
         if (blocks.length === 0) return false;
         insert(view, codec, blocks);
@@ -33,6 +40,25 @@ export function createPastePlugin(codec: Codec): Plugin {
       },
     },
   });
+}
+
+/**
+ * 粘的是视频地址：在插入点放一个嵌入区块并整块选中（与斜杠菜单一致：当前是空段落就替换掉它）。
+ * 只写 url，来源由节点视图解析后写回；id 由补 id 插件补。
+ */
+function insertEmbed(view: EditorView, text: string): boolean {
+  const url = embedUrlOf(text);
+  if (!url) return false;
+  const type = view.state.schema.nodes[nodeName("core/embed")];
+  if (!type) return false;
+  const node = type.createAndFill({ url });
+  if (!node) return false;
+  const point = insertionPoint(view.state);
+  if (!canInsert(point, type)) return false;
+  const tr = view.state.tr.replaceWith(point.from, point.to, node);
+  if (NodeSelection.isSelectable(node)) tr.setSelection(NodeSelection.create(tr.doc, point.from));
+  view.dispatch(tr.scrollIntoView());
+  return true;
 }
 
 /** 区块当成一个块级切片插进选区（openStart / openEnd 为 0：整块插入，不与当前段落合并）。 */

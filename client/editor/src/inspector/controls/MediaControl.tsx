@@ -7,30 +7,7 @@ import { Icon } from "../../ui/icon";
 import { describedBy, FieldFrame } from "./FieldFrame";
 import type { MediaControlProps, MediaValue } from "./types";
 
-/** npui 选择器交回来的一项（npui 的 MediaChoice，这里只声明用得到的字段）。 */
-interface MediaChoice {
-  readonly id: number;
-  readonly url?: string | undefined;
-  readonly thumbUrl?: string | undefined;
-  readonly title?: string | undefined;
-  readonly fileName?: string | undefined;
-  readonly width?: number | undefined;
-  readonly height?: number | undefined;
-}
-
-declare global {
-  interface Window {
-    /** 后台的 NP/UI 行为层；编辑器只用媒体选择器。 */
-    npui?:
-      | {
-          readonly pickMedia?: (options?: {
-            mime?: string | undefined;
-            multiple?: boolean | undefined;
-          }) => Promise<readonly MediaChoice[] | null>;
-        }
-      | undefined;
-  }
-}
+// window.npui 的类型声明在 media/service.ts（节点视图与这里共用同一个选择器）
 
 /** 媒体控件。 */
 export function MediaControl(props: MediaControlProps) {

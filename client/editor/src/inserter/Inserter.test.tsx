@@ -49,7 +49,7 @@ describe("插入器", () => {
     const search = ui.querySelector<HTMLInputElement>('[aria-label="搜索区块"]')!;
     expect(document.activeElement).toBe(search);
     const groups = [...ui.querySelectorAll(".npe-ins__gt")].map((g) => g.textContent);
-    expect(groups).toEqual(["文本", "媒体", "设计"]);
+    expect(groups).toEqual(["文本", "媒体", "设计", "嵌入"]);
     expect(ui.textContent).toContain("也可以在空段落里输入 /");
   });
 

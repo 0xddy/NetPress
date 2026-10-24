@@ -38,8 +38,8 @@ internal static class CoreBlocks
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        // 图标名取自设计板（E2 插入器）；gallery / video / embed / buttons / button / table / column 这七个的专用图标还没画，
-        // 先借用 grid / monitor / external / link / layout 这几个通用名，画好后在这里改成专名。
+        // 图标名取自设计规范的图标集（docs/prototype/ui/_src/canvas-components/Icon.dc.html，单一来源），
+        // 用法见设计板 E2 插入器。
         registry.Add("core/paragraph", b => b
             .Title("段落").Category(BlockCategories.Text).Icon("paragraph")
             .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
@@ -103,7 +103,7 @@ internal static class CoreBlocks
             .RenderWith<ImageBlock>());
 
         registry.Add("core/gallery", b => b
-            .Title("图集").Category(BlockCategories.Media).Icon("grid")
+            .Title("图集").Category(BlockCategories.Media).Icon("gallery")
             .Attribute(BlockAttributeDefinition.List("items", BlockAttributeType.Media, "媒体"))
             .Attribute(BlockAttributeDefinition.WholeNumber("columns", "列数", 3, 1, 8))
             .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
@@ -111,7 +111,7 @@ internal static class CoreBlocks
             .RenderWith<GalleryBlock>());
 
         registry.Add("core/video", b => b
-            .Title("视频").Category(BlockCategories.Media).Icon("monitor")
+            .Title("视频").Category(BlockCategories.Media).Icon("video")
             .Attribute(BlockAttributeDefinition.Media("media", "媒体"))
             .Attribute(BlockAttributeDefinition.Url("src", "地址"))
             .Attribute(BlockAttributeDefinition.Url("poster", "封面"))
@@ -125,7 +125,7 @@ internal static class CoreBlocks
         // 存储里只留地址与提供者名：嵌入的 HTML 每次按 IEmbedResolver 的白名单重新生成，
         // 所以没有「嵌入代码」属性——存下来的 HTML 既不可信，也会随提供者改版过期
         registry.Add("core/embed", b => b
-            .Title("嵌入").Category(BlockCategories.Embed).Icon("external")
+            .Title("嵌入").Category(BlockCategories.Embed).Icon("embed")
             .Attribute(BlockAttributeDefinition.Url("url", "地址"))
             .Attribute(BlockAttributeDefinition.Text("provider", "来源"))
             .Content(BlockContent.None)
@@ -137,12 +137,12 @@ internal static class CoreBlocks
             .RenderWith<SeparatorBlock>());
 
         registry.Add("core/buttons", b => b
-            .Title("按钮组").Category(BlockCategories.Design).Icon("link")
+            .Title("按钮组").Category(BlockCategories.Design).Icon("button")
             .Content(BlockContent.Blocks("core/button"))
             .RenderWith<ButtonsBlock>());
 
         registry.Add("core/button", b => b
-            .Title("按钮").Category(BlockCategories.Design).Icon("link")
+            .Title("按钮").Category(BlockCategories.Design).Icon("button")
             .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
             .Attribute(BlockAttributeDefinition.Url("url", "地址"))
             .Attribute(BlockAttributeDefinition.Enum("target", ["_self", "_blank"], "打开方式", "_self"))
@@ -152,14 +152,14 @@ internal static class CoreBlocks
             .RenderWith<ButtonBlock>());
 
         registry.Add("core/columns", b => b
-            .Title("多列").Category(BlockCategories.Design).Icon("layout")
+            .Title("多列").Category(BlockCategories.Design).Icon("columns")
             .Attribute(BlockAttributeDefinition.Enum("verticalAlign", ["top", "center", "bottom"], "垂直对齐", "top"))
             .Content(BlockContent.Blocks("core/column"))
             .Supports(new BlockSupports { Align = WideAligns })
             .RenderWith<ColumnsBlock>());
 
         registry.Add("core/column", b => b
-            .Title("栏").Category(BlockCategories.Design).Icon("layout")
+            .Title("栏").Category(BlockCategories.Design).Icon("columns")
             .Attribute(BlockAttributeDefinition.Text("width", "宽度"))
             .Content(BlockContent.Blocks())
             .Parent("core/columns")
@@ -183,7 +183,7 @@ internal static class CoreBlocks
         // 表达不了「数组的数组」，所以用这个约定代替嵌套类型——BlockSanitizer 按「数组 + 对象元素」认出表格型属性，
         // 清洗每格的行内富文本（见 TableBlock 的注释）
         registry.Add("core/table", b => b
-            .Title("表格").Category(BlockCategories.Text).Icon("grid")
+            .Title("表格").Category(BlockCategories.Text).Icon("table")
             .Attribute(BlockAttributeDefinition.List("rows", BlockAttributeType.Record, "行"))
             .Attribute(BlockAttributeDefinition.Boolean("hasHeader", "有表头"))
             .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))

@@ -4,6 +4,7 @@ using NetPress.Data;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
 using NetPress.Themes;
+using NetPress.Theming;
 using NetPress.Theming.Liquid;
 using NetPress.Theming.Views;
 
@@ -289,6 +290,47 @@ public sealed class BlockThemingTests
         // 真的出到样式表端点上
         var served = await site.SendAsync($"/_themes/_styles/{runtime.StylesHash}.css", Ct);
         Assert.Contains(".alignwide{", served.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 全局样式表最前面是核心区块的基础布局()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+        var css = runtime.StylesCss!;
+
+        // 七个区块各自的布局兜底（主题没写也排得像样）
+        Assert.Contains(".np-columns{display:flex", css, StringComparison.Ordinal);
+        Assert.Contains(".np-column{flex:1 1 0;", css, StringComparison.Ordinal);
+        Assert.Contains(".np-column[style*=\"flex-basis\"]{flex-grow:0}", css, StringComparison.Ordinal);
+        Assert.Contains(".np-columns.is-vertically-aligned-center{align-items:center}", css, StringComparison.Ordinal);
+        Assert.Contains(".np-columns.is-vertically-aligned-bottom{align-items:flex-end}", css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width:781px){", css, StringComparison.Ordinal);
+        Assert.Contains(".np-gallery{display:grid", css, StringComparison.Ordinal);
+        Assert.Contains(".np-gallery[data-columns=\"4\"]{grid-template-columns:repeat(4,minmax(0,1fr))}", css, StringComparison.Ordinal);
+        Assert.Contains(".np-gallery__item img{display:block", css, StringComparison.Ordinal);
+        Assert.Contains(".np-buttons{display:flex", css, StringComparison.Ordinal);
+        Assert.Contains(".np-button{display:inline-block", css, StringComparison.Ordinal);
+        Assert.Contains("background:var(--np-color-primary,#111)", css, StringComparison.Ordinal);
+        Assert.Contains(".np-button.is-style-outline{", css, StringComparison.Ordinal);
+        Assert.Contains(".np-table{width:100%;border-collapse:collapse}", css, StringComparison.Ordinal);
+        Assert.Contains(".np-table th,.np-table td{padding:", css, StringComparison.Ordinal);
+        Assert.Contains(".np-embed iframe{display:block;width:100%;aspect-ratio:16/9", css, StringComparison.Ordinal);
+        Assert.Contains(".np-video video{display:block", css, StringComparison.Ordinal);
+        Assert.Contains(".np-image img{display:block;max-width:100%", css, StringComparison.Ordinal);
+
+        // 顺序：基础布局 → theme.json 三级规则 → 预设与对齐类。基础布局最弱，主题压得住
+        var basics = css.IndexOf(".np-columns{display:flex", StringComparison.Ordinal);
+        Assert.True(basics >= 0 && basics < css.IndexOf("blockquote{", StringComparison.Ordinal));
+        Assert.True(basics < css.IndexOf(".has-primary-color{", StringComparison.Ordinal));
+
+        // 画布样式表：同一串规则改写到 .npe-canvas 之下，编辑器里所见即所得
+        var canvas = await EditorStylesPipeline.BuildAsync(runtime, Ct);
+        Assert.Contains(".npe-canvas .np-columns{display:flex", canvas, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .np-column[style*=\"flex-basis\"]{flex-grow:0}", canvas, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .np-gallery__item img{", canvas, StringComparison.Ordinal);
+        Assert.Contains("@media (min-width:782px){\n.npe-canvas .np-columns{flex-wrap:nowrap}", canvas, StringComparison.Ordinal);
     }
 
     private static System.Text.Json.JsonElement Json(string json)

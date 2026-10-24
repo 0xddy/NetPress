@@ -1,0 +1,183 @@
+import { render } from "preact";
+import { NodeSelection, TextSelection } from "prosemirror-state";
+import { afterEach, describe, expect, it } from "vitest";
+import { createCanvas, type Canvas } from "../canvas/create";
+import { fakeMediaService, mediaInfo } from "../media/testing";
+import { CORE_BLOCKS } from "../schema/definitions";
+import { createStore } from "../ui/store";
+import { BlockToolbar } from "./BlockToolbar";
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+let mounts: HTMLElement[] = [];
+
+const DOC = {
+  v: 1 as const,
+  blocks: [
+    { id: "img", type: "core/image", attrs: { src: "/a.png" } },
+    {
+      id: "l",
+      type: "core/list",
+      children: [
+        { id: "i1", type: "core/list-item", attrs: { text: "一" } },
+        { id: "i2", type: "core/list-item", attrs: { text: "二" } },
+      ],
+    },
+    {
+      id: "c",
+      type: "core/columns",
+      children: [
+        { id: "c1", type: "core/column", children: [{ id: "p1", type: "core/paragraph" }] },
+        { id: "c2", type: "core/column", children: [{ id: "p2", type: "core/paragraph" }] },
+      ],
+    },
+    { id: "code", type: "core/code", attrs: { text: "x", language: "csharp" } },
+    {
+      id: "bs",
+      type: "core/buttons",
+      children: [{ id: "b1", type: "core/button", attrs: { text: "去", url: "https://x" } }],
+    },
+    { id: "g", type: "core/gallery", attrs: { items: [1], columns: 2 } },
+    { id: "t", type: "core/table", attrs: { rows: [{ cells: ["a"] }] } },
+  ],
+};
+
+/** 顶层各块的位置。 */
+function posOf(canvas: Canvas, id: string): number {
+  let found = -1;
+  canvas.view.state.doc.forEach((node, offset) => {
+    if (node.attrs.id === id) found = offset;
+  });
+  return found;
+}
+
+async function setup(media = fakeMediaService()) {
+  const host = document.createElement("div");
+  const ui = document.createElement("div");
+  document.body.append(host, ui);
+  mounts.push(host, ui);
+  const said: string[] = [];
+  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree: DOC, media });
+  const store = createStore(canvas, null, media);
+  canvas.view.setProps({
+    dispatchTransaction(tr) {
+      canvas.view.updateState(canvas.view.state.apply(tr));
+      store.notify(tr);
+    },
+  });
+  const select = async (id: string, inside = false) => {
+    const pos = posOf(canvas, id);
+    const sel = inside
+      ? TextSelection.create(canvas.view.state.doc, pos + 2)
+      : NodeSelection.create(canvas.view.state.doc, pos);
+    canvas.view.dispatch(canvas.view.state.tr.setSelection(sel));
+    await flush();
+  };
+  render(<BlockToolbar store={store} container={host} announce={(t) => said.push(t)} />, ui);
+  await flush();
+  return { canvas, store, ui, said, select };
+}
+
+afterEach(() => {
+  for (const el of mounts) el.remove();
+  mounts = [];
+});
+
+function labels(ui: ParentNode): string[] {
+  return [...ui.querySelectorAll<HTMLElement>('[role="toolbar"] button')].map(
+    (b) => b.getAttribute("aria-label") ?? b.textContent?.trim() ?? "",
+  );
+}
+
+function clickText(root: ParentNode, text: string) {
+  const button = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+  if (!button) throw new Error(`没有「${text}」`);
+  button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+}
+
+describe("工具栏按区块换的那一段", () => {
+  it("图片：更换、链接；链接浮层写进 link 属性", async () => {
+    const { ui, canvas, select } = await setup();
+    await select("img");
+    expect(labels(ui)).toEqual(expect.arrayContaining(["更换", "链接", "对齐", "宽度"]));
+    ui.querySelector<HTMLElement>('[aria-label="链接"]')!.click();
+    await flush();
+    const dialog = ui.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.getAttribute("aria-label")).toBe("图片链接");
+    const input = dialog.querySelector("input")!;
+    input.value = "https://example.com/go";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    clickText(dialog, "应用");
+    await flush();
+    expect(canvas.view.state.doc.child(0).attrs.link).toBe("https://example.com/go");
+    expect(ui.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("图片：「更换」走选择器并换图", async () => {
+    const media = fakeMediaService({ picks: [[mediaInfo(42, { alt: "新" })]] });
+    const { ui, canvas, select } = await setup(media);
+    await select("img");
+    clickText(ui, "更换");
+    await flush();
+    expect(canvas.view.state.doc.child(0).attrs.media).toBe(42);
+    expect(canvas.view.state.doc.child(0).attrs.src).toBe("/media/42.png");
+  });
+
+  it("列表：有序 / 无序与缩进", async () => {
+    const { ui, canvas, select, said } = await setup();
+    await select("l", true);
+    expect(labels(ui)).toEqual(
+      expect.arrayContaining(["无序列表", "有序列表", "减少缩进", "缩进"]),
+    );
+    expect(ui.querySelector('[aria-label="无序列表"]')!.getAttribute("aria-pressed")).toBe("true");
+    ui.querySelector<HTMLElement>('[aria-label="有序列表"]')!.click();
+    await flush();
+    expect(canvas.view.state.doc.child(1).attrs.ordered).toBe(true);
+    expect(said).toContain("已变成有序列表");
+  });
+
+  it("多列：布局菜单显示当前预设并能换", async () => {
+    const { ui, canvas, select } = await setup();
+    await select("c");
+    const button = [...ui.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("两栏均分"),
+    )!;
+    expect(button).toBeDefined();
+    button.click();
+    await flush();
+    clickText(document.body, "三栏均分");
+    await flush();
+    expect(canvas.view.state.doc.child(2).childCount).toBe(3);
+  });
+
+  it("代码：语言菜单显示当前语言", async () => {
+    const { ui, select } = await setup();
+    await select("code", true);
+    expect(labels(ui)).toContain("语言");
+    const button = ui.querySelector<HTMLElement>('[aria-label="语言"]')!;
+    expect(button.textContent).toContain("C#");
+  });
+
+  it("按钮：链接（已设置）与加一个按钮", async () => {
+    const { ui, canvas, select } = await setup();
+    await select("bs", true);
+    expect(labels(ui)).toEqual(expect.arrayContaining(["链接（已设置）", "加一个按钮"]));
+    ui.querySelector<HTMLElement>('[aria-label="加一个按钮"]')!.click();
+    await flush();
+    expect(canvas.view.state.doc.child(4).childCount).toBe(2);
+  });
+
+  it("图集：添加与列数；表格：表格菜单", async () => {
+    const media = fakeMediaService({ picks: [[mediaInfo(2), mediaInfo(3)]] });
+    const { ui, canvas, select } = await setup(media);
+    await select("g");
+    expect(labels(ui)).toContain("添加");
+    expect(ui.querySelector<HTMLElement>('[aria-label="列数"]')!.textContent).toContain("2 列");
+    clickText(ui, "添加");
+    await flush();
+    expect(canvas.view.state.doc.child(5).attrs.items).toEqual([1, 2, 3]);
+
+    await select("t");
+    expect(labels(ui)).toContain("表格");
+  });
+});

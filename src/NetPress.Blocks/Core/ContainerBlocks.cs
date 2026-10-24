@@ -1,10 +1,12 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace NetPress.Blocks;
 
 /// <summary>
 /// 容器区块的渲染器基类：<c>&lt;div class="np-{名字}"&gt;</c> 包住已渲染的子区块，根元素带上 supports 包装
 /// （对齐、颜色、间距、锚点、自定义 class、样式变体都由管线算好，见 <see cref="BlockWrapperAttributes"/>）。
+/// 按属性算出来的类名与属性由 <see cref="ExtraClass"/> / <see cref="ExtraAttributes"/> 两个扩展点加。
 /// </summary>
 public abstract class ContainerBlockRenderer : BlockRenderer
 {
@@ -16,27 +18,73 @@ public abstract class ContainerBlockRenderer : BlockRenderer
     /// <returns>标签名。</returns>
     protected virtual string Tag(BlockRenderContext context) => "div";
 
+    /// <summary>按属性算出来的额外类名（如多列的垂直对齐）；缺省没有。</summary>
+    /// <param name="context">上下文。</param>
+    /// <returns>类名，空或 <see langword="null"/> 表示没有。</returns>
+    protected virtual string? ExtraClass(BlockRenderContext context) => null;
+
+    /// <summary>按属性算出来的额外属性串，以空格开头（如栏宽的 <c> style="flex-basis:30%"</c>）；缺省没有。</summary>
+    /// <param name="context">上下文。</param>
+    /// <returns>属性串，空串表示没有。</returns>
+    protected virtual string ExtraAttributes(BlockRenderContext context) => "";
+
     /// <inheritdoc />
     public override ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         var tag = Tag(context);
-        return ValueTask.FromResult(new Html($"<{tag}{context.Wrapper("np-" + ClassName)}>\n{context.ChildrenHtml.Value}</{tag}>\n"));
+        var className = ExtraClass(context) is { Length: > 0 } extra ? "np-" + ClassName + " " + extra : "np-" + ClassName;
+        return ValueTask.FromResult(new Html($"<{tag}{context.Wrapper(className)}{ExtraAttributes(context)}>\n{context.ChildrenHtml.Value}</{tag}>\n"));
+    }
+
+    /// <summary>读一个字符串属性；没有或不是字符串为 <see langword="null"/>。</summary>
+    /// <param name="context">上下文。</param>
+    /// <param name="name">属性名。</param>
+    /// <returns>值。</returns>
+    protected static string? StringAttr(BlockRenderContext context, string name)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Attrs.ValueKind == JsonValueKind.Object
+            && context.Attrs.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
     }
 }
 
-/// <summary><c>core/columns</c> 的渲染器。</summary>
+/// <summary>
+/// <c>core/columns</c> 的渲染器：<c>verticalAlign</c> 为 <c>center</c> / <c>bottom</c> 时根元素多一个
+/// <c>is-vertically-aligned-{值}</c> 类（<c>top</c> 是缺省，不出类），规则在 <c>BlockBaseCss</c> 里。
+/// </summary>
 public sealed class ColumnsBlock : ContainerBlockRenderer
 {
     /// <inheritdoc />
     protected override string ClassName => "columns";
+
+    /// <inheritdoc />
+    protected override string? ExtraClass(BlockRenderContext context) =>
+        StringAttr(context, "verticalAlign") is { } align && align is "center" or "bottom" ? "is-vertically-aligned-" + align : null;
 }
 
-/// <summary><c>core/column</c> 的渲染器。</summary>
-public sealed class ColumnBlock : ContainerBlockRenderer
+/// <summary>
+/// <c>core/column</c> 的渲染器：<c>width</c> 是 <c>30%</c> / <c>240px</c> 这样的安全值时输出
+/// <c>style="flex-basis:{宽}"</c>（配合 <c>BlockBaseCss</c> 里 <c>.np-column[style*="flex-basis"]{flex-grow:0}</c>
+/// 让设了宽度的栏不再伸展）；为空或不合法就不输出，这栏按 <c>flex:1 1 0</c> 均分。
+/// </summary>
+public sealed partial class ColumnBlock : ContainerBlockRenderer
 {
     /// <inheritdoc />
     protected override string ClassName => "column";
+
+    /// <inheritdoc />
+    protected override string ExtraAttributes(BlockRenderContext context) =>
+        StringAttr(context, "width") is { Length: > 0 } width && Width().IsMatch(width)
+            ? $" style=\"flex-basis:{width}\""
+            : "";
+
+    /// <summary>只认数字加 <c>%</c> / <c>px</c> / <c>rem</c> / <c>em</c>（百分比最常见）：进 style 的值必须自己可控。</summary>
+    [GeneratedRegex(@"^\d+(\.\d+)?(%|px|rem|em)$")]
+    private static partial Regex Width();
 }
 
 /// <summary><c>core/group</c> 的渲染器：<c>tagName</c> 决定根元素标签（只认定义里枚举的那几个，其余一律 <c>div</c>）。</summary>

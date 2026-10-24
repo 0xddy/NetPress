@@ -11,9 +11,10 @@ import {
   TextSelection,
   type Transaction,
 } from "prosemirror-state";
+import { canvasModel } from "../schema/canvas";
 import type { BlockDefinition } from "../schema/definitions";
-import { UNKNOWN, nodeName } from "../schema/schema";
-import type { Codec } from "../serialize/json";
+import { UNKNOWN, canvasKind, nodeName } from "../schema/schema";
+import { tableRows, type Codec } from "../serialize/json";
 
 /** 命令只用得到文档与选区；EditorState 与 Transaction 都满足。 */
 export interface DocState {
@@ -50,6 +51,14 @@ export function isFreeContainer(type: NodeType): boolean {
 }
 
 /**
+ * 当前区块的边界：父级是自由容器的节点算一个区块；按钮组里的每个按钮也各算一个
+ * （按钮有自己的地址 / 打开方式，工具栏与检查器要能单独改它），列表项与栏则归它们的容器。
+ */
+function isTargetBoundary(parent: NodeType): boolean {
+  return isFreeContainer(parent) || parent.name === nodeName("core/buttons");
+}
+
+/**
  * 当前区块。节点选区就是选中的那个节点（列表视图点一行、Esc 选中整块）；
  * 光标在文字里时，取最深的、父级是自由容器的祖先：列表里的光标算整个列表，栏里的段落算那个段落。
  */
@@ -81,7 +90,7 @@ export function blockTarget(state: DocState): BlockTarget | null {
     };
   }
   let depth = 1;
-  for (let d = 1; d <= $from.depth; d++) if (isFreeContainer($from.node(d - 1).type)) depth = d;
+  for (let d = 1; d <= $from.depth; d++) if (isTargetBoundary($from.node(d - 1).type)) depth = d;
   return {
     node: $from.node(depth),
     pos: $from.before(depth),
@@ -306,6 +315,8 @@ export const TRANSFORM_TARGETS: readonly string[] = [
 export function transformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
   const from = definitionOf(codec, target.node.type);
   if (!from || from.content.kind === "none") return [];
+  // 父级限定了孩子类型的（按钮组里的按钮）不能变成别的
+  if (!isFreeContainer(target.parent.type)) return [];
   if (inlineContents(codec, target.node).length === 0 && from.content.kind !== "inline") return [];
   return TRANSFORM_TARGETS.map((name) => codec.definitions.get(name)).filter(
     (d): d is BlockDefinition =>
@@ -431,7 +442,24 @@ export function createBlockNode(codec: Codec, definition: BlockDefinition): Node
     const second = column?.createAndFill();
     if (first && second) return type.createAndFill(null, [first, second]);
   }
+  // 新表格 2 行 2 格（行业惯例：Gutenberg 也是 2 × 2 起步）
+  if (canvasModel(definition).kind === "table") return createTableNode(codec, definition, 2, 2);
   return type.createAndFill();
+}
+
+/** 建一个空表格节点（rows 行 × cols 格）。 */
+export function createTableNode(
+  codec: Codec,
+  definition: BlockDefinition,
+  rows: number,
+  cols: number,
+): Node | null {
+  const type = codec.schema.nodes[nodeName(definition.name)];
+  if (!type) return null;
+  const grid = Array.from({ length: Math.max(1, rows) }, () =>
+    Array<string>(Math.max(1, cols)).fill(""),
+  );
+  return type.create(null, tableRows(codec, grid));
 }
 
 /** 某个位置能不能放这种节点（位置在父节点的两个孩子之间）。 */
@@ -441,9 +469,13 @@ export function canInsertAt(doc: Node, pos: number, type: NodeType): boolean {
   return $pos.parent.canReplaceWith(index, index, type);
 }
 
-/** 新区块进文档后把选区放进去：原子选中整块，别的把光标放在第一个文字位置。 */
+/** 新区块进文档后把选区放进去：原子与带说明的媒体选中整块（空态先选图），别的把光标放在第一个文字位置。 */
 function selectInserted(tr: Transaction, node: Node, pos: number): void {
-  if (node.isAtom || (!node.isTextblock && node.type.spec.content === undefined))
+  if (
+    node.isAtom ||
+    (!node.isTextblock && node.type.spec.content === undefined) ||
+    canvasKind(node.type) === "caption"
+  )
     tr.setSelection(NodeSelection.create(tr.doc, pos));
   else tr.setSelection(Selection.near(tr.doc.resolve(pos + 1), 1));
 }

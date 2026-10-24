@@ -1,6 +1,7 @@
 /**
  * 区块定义 → ProseMirror schema。一棵 ProseMirror 文档就是一棵区块树：
  * 每种区块是一种节点，属性是节点属性，子区块是子节点；编辑器不认识的类型是一个原子节点 `np_unknown`，原样保留 JSON。
+ * 画布侧另有两处「展开」（见 ./canvas.ts）：图片 / 图集的说明是节点内容（figcaption 就地编辑），表格的 rows 是行 / 格节点。
  */
 import {
   Schema,
@@ -8,7 +9,9 @@ import {
   type MarkSpec,
   type Node,
   type NodeSpec,
+  type NodeType,
 } from "prosemirror-model";
+import { TABLE_CELL, TABLE_ROW, canvasModel, consumedAttribute } from "./canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
 import { supportAttributes, wrapperAttrs } from "./supports";
 
@@ -24,6 +27,12 @@ export function nodeName(type: string): string {
 }
 
 const SPACING_TYPES = new Set(["core/paragraph", "core/heading", "core/code"]);
+
+/** 节点类型在画布里的内容模型（buildSchema 记在 spec 上）。 */
+export function canvasKind(type: NodeType): "default" | "caption" | "table" {
+  const kind = (type.spec as { canvasModel?: unknown }).canvasModel;
+  return kind === "caption" || kind === "table" ? kind : "default";
+}
 
 /** 把 supports 的包装类与锚点 id 合进最外层元素（画布与前台同一套类名，主题样式表才认得）。 */
 function withWrapper(spec: DOMOutputSpec, definition: BlockDefinition, node: Node): DOMOutputSpec {
@@ -47,6 +56,14 @@ function toDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
   return (node) => withWrapper(base(node), definition, node);
 }
 
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+/**
+ * 画布里的 DOM 与前台同一套类名（np-*），再加编辑器自己的（npe-*）。
+ * 图片 / 图集 / 视频 / 嵌入在画布里由节点视图接管（canvas/views），这里的 toDOM 供剪贴板、序列化与测试用。
+ */
 function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
   switch (definition.name) {
     case "core/paragraph":
@@ -70,18 +87,90 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => ["pre", { "data-language": node.attrs.language || null }, ["code", 0]];
     case "core/image":
       return (node) => {
+        const src = text(node.attrs.src);
         const img: DOMOutputSpec = [
           "img",
-          { src: node.attrs.src || null, alt: node.attrs.alt || "", draggable: "false" },
+          { src: src || null, alt: text(node.attrs.alt), draggable: "false" },
         ];
-        return ["figure", { class: "npe-image", "data-align": alignAttr(node.attrs.align) }, img];
+        return [
+          "figure",
+          {
+            class: "npe-image np-image",
+            "data-align": alignAttr(node.attrs.align),
+            "data-empty": src ? null : "",
+          },
+          img,
+          ["figcaption", { class: "npe-caption" }, 0],
+        ];
       };
+    case "core/gallery":
+      return (node) => [
+        "figure",
+        {
+          class: "npe-gallery np-gallery",
+          "data-columns": String(clampColumns(node.attrs.columns)),
+        },
+        ["div", { class: "npe-gallery__grid", contenteditable: "false" }],
+        ["figcaption", { class: "npe-caption" }, 0],
+      ];
+    case "core/video":
+      return (node) => {
+        const src = text(node.attrs.src);
+        return src
+          ? [
+              "figure",
+              { class: "npe-video np-video" },
+              [
+                "video",
+                { src, poster: text(node.attrs.poster) || null, preload: "metadata", muted: "" },
+              ],
+            ]
+          : [
+              "figure",
+              { class: "npe-video np-video npe-atom", "data-block": definition.name },
+              "视频",
+            ];
+      };
+    case "core/embed":
+      return (node) => [
+        "figure",
+        {
+          class: "npe-embed np-embed",
+          "data-provider": text(node.attrs.provider) || null,
+          "data-url": text(node.attrs.url) || null,
+        },
+        text(node.attrs.url) || "嵌入",
+      ];
+    case "core/table":
+      return (node) => [
+        "table",
+        { class: "npe-table np-table", "data-header": node.attrs.hasHeader === true ? "" : null },
+        ["tbody", 0],
+      ];
     case "core/separator":
       return () => ["hr"];
     case "core/html":
       return () => ["div", { class: "npe-atom npe-html" }, "HTML"];
+    case "core/buttons":
+      return () => ["div", { class: "npe-buttons np-buttons" }, 0];
+    case "core/button":
+      return (node) => [
+        "span",
+        { class: "npe-button np-button", "data-url": text(node.attrs.url) || null },
+        0,
+      ];
     case "core/columns":
-      return () => ["div", { class: "npe-columns np-columns" }, 0];
+      return (node) => [
+        "div",
+        {
+          class: "npe-columns np-columns",
+          "data-vertical-align":
+            typeof node.attrs.verticalAlign === "string" && node.attrs.verticalAlign !== "top"
+              ? node.attrs.verticalAlign
+              : null,
+        },
+        0,
+      ];
     case "core/column":
       return (node) => [
         "div",
@@ -100,7 +189,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
   }
 }
 
-/** 粘贴 / 解析 HTML 时认哪些标签（只给核心文本区块；第 4 周的粘贴转换再扩）。 */
+/** 粘贴 / 解析 HTML 时认哪些标签（核心文本区块、图片、表格）。 */
 function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
   switch (definition.name) {
     case "core/paragraph":
@@ -120,9 +209,34 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
       return [{ tag: "pre", preserveWhitespace: "full" }];
     case "core/separator":
       return [{ tag: "hr" }];
+    case "core/image":
+      return [
+        {
+          tag: "figure",
+          contentElement: "figcaption",
+          getAttrs: (dom) => {
+            const img = dom.querySelector("img");
+            return img ? imageAttrs(img) : false;
+          },
+        },
+        { tag: "img[src]", getAttrs: (dom) => imageAttrs(dom) },
+      ];
+    case "core/table":
+      return [
+        {
+          tag: "table",
+          getAttrs: (dom) => ({
+            hasHeader: dom.querySelector("thead th, tr:first-child th") !== null,
+          }),
+        },
+      ];
     default:
       return undefined;
   }
+}
+
+function imageAttrs(img: Element): Record<string, unknown> {
+  return { src: img.getAttribute("src") ?? "", alt: img.getAttribute("alt") ?? "" };
 }
 
 function alignAttr(value: unknown): string | null {
@@ -134,8 +248,17 @@ function clampLevel(value: unknown): number {
   return Math.min(6, Math.max(1, level));
 }
 
-/** 内容表达式：按内容模型；同一组定义里按名字限定父子。 */
+/** 图集列数 1–8，缺省 3。 */
+export function clampColumns(value: unknown): number {
+  const columns = typeof value === "number" ? Math.round(value) : 3;
+  return Math.min(8, Math.max(1, columns));
+}
+
+/** 内容表达式：按内容模型；同一组定义里按名字限定父子；画布侧的展开优先。 */
 function contentExpression(definition: BlockDefinition): string | undefined {
+  const model = canvasModel(definition);
+  if (model.kind === "caption") return "inline*";
+  if (model.kind === "table") return `${TABLE_ROW}+`;
   const content = definition.content;
   switch (content.kind) {
     case "inline":
@@ -153,7 +276,7 @@ function contentExpression(definition: BlockDefinition): string | undefined {
   }
 }
 
-/** 节点属性：`id` + 定义里除内容属性外的属性，缺省值取 schema 的 default（没有就 null）。 */
+/** 节点属性：`id` + 定义里除内容属性（与画布展开的属性）外的属性，缺省值取 schema 的 default（没有就 null）。 */
 function nodeAttrs(definition: BlockDefinition): Record<string, { default: unknown }> {
   // v：属性结构的版本（存储里的 v），原样带着走
   const attrs: Record<string, { default: unknown }> = {
@@ -161,8 +284,9 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
     v: { default: null },
   };
   const content = contentAttribute(definition.content);
+  const consumed = consumedAttribute(definition);
   for (const [name, schema] of Object.entries(definition.attributes)) {
-    if (name === content) continue;
+    if (name === content || name === consumed) continue;
     attrs[name] = { default: schema.default ?? null };
   }
   // supports 的隐含属性（对齐、颜色、间距、锚点、自定义类、样式变体）
@@ -206,8 +330,10 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
       toDOM: () => ["br"],
     },
   };
+  let hasTable = false;
   for (const definition of definitions) {
     const name = nodeName(definition.name);
+    const model = canvasModel(definition);
     const spec: NodeSpec = { attrs: nodeAttrs(definition), toDOM: toDOM(definition) };
     // 只能出现在特定父区块里的，不进 block 组（内容表达式按名字指定）
     // GET /blocks 给的是空数组、本地镜像是 undefined：都算「没有父级限制」
@@ -216,7 +342,14 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     if (rules) spec.parseDOM = rules;
     const content = contentExpression(definition);
     if (content) spec.content = content;
-    if (definition.content.kind === "none") {
+    if (model.kind !== "default") {
+      // 展开成内容的原子：边界不让退格 / 回车跨过去，整块可拖
+      (spec as Record<string, unknown>).canvasModel = model.kind;
+      spec.isolating = true;
+      spec.defining = true;
+      spec.draggable = true;
+      if (model.kind === "table") hasTable = true;
+    } else if (definition.content.kind === "none") {
       spec.atom = true;
       spec.draggable = true;
       spec.selectable = true;
@@ -230,6 +363,19 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     }
     if (definition.content.kind === "blocks") spec.isolating = definition.name === "core/column";
     nodes[name] = spec;
+  }
+  if (hasTable) {
+    nodes[TABLE_ROW] = {
+      content: `${TABLE_CELL}+`,
+      parseDOM: [{ tag: "tr" }],
+      toDOM: () => ["tr", 0],
+    };
+    nodes[TABLE_CELL] = {
+      content: "inline*",
+      isolating: true,
+      parseDOM: [{ tag: "td" }, { tag: "th" }],
+      toDOM: () => ["td", 0],
+    };
   }
   nodes[UNKNOWN] = {
     group: "block",

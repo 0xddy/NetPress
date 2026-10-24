@@ -56,9 +56,10 @@ describe("目录", () => {
 
   it("分组按固定顺序，插件分类排后面", () => {
     const groups = groupCatalog(items);
-    expect(groups.map((g) => g.key)).toEqual(["text", "media", "design", "events"]);
+    expect(groups.map((g) => g.key)).toEqual(["text", "media", "design", "embed", "events"]);
     expect(groups[0]!.label).toBe("文本");
-    expect(groups[3]!.label).toBe("events");
+    expect(groups[3]!.label).toBe("嵌入");
+    expect(groups[4]!.label).toBe("events");
   });
 
   it("最近使用：最近的在前、去重、最多五个、坏数据当没有", () => {

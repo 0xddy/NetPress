@@ -7,12 +7,15 @@ import { useEffect, useState } from "preact/hooks";
 import type { Canvas } from "../canvas/create";
 import type { MountContext } from "../context";
 import { EMPTY_PALETTE, type ThemePalette } from "../inspector/controls/types";
+import { nullMediaService, type MediaService } from "../media/service";
 
 /** 编辑器状态源。 */
 export interface EditorStore {
   readonly canvas: Canvas;
   /** 宿主给的上下文（API 基址、防伪令牌）；验证页与测试里可以没有。 */
   readonly context: MountContext | null;
+  /** 媒体服务（媒体库、上传、嵌入解析、选择器）；没有宿主时是空服务。 */
+  readonly media: MediaService;
   /** 当前文档状态。 */
   readonly state: EditorState;
   /** 当前主题的预设（异步取回，取回前是空的）。 */
@@ -26,12 +29,17 @@ export interface EditorStore {
 }
 
 /** 建状态源。 */
-export function createStore(canvas: Canvas, context: MountContext | null): EditorStore {
+export function createStore(
+  canvas: Canvas,
+  context: MountContext | null,
+  media: MediaService = nullMediaService,
+): EditorStore {
   const listeners = new Set<(transaction?: Transaction) => void>();
   let palette: ThemePalette = EMPTY_PALETTE;
   return {
     canvas,
     context,
+    media,
     get state() {
       return canvas.view.state;
     },

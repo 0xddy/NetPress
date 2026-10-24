@@ -26,3 +26,8 @@ if (typeof Range !== "undefined") {
     proto.getBoundingClientRect = zero;
   }
 }
+
+// jsdom 没有 elementFromPoint：ProseMirror 处理鼠标按下时要用它算位置，补成「没找到」
+if (typeof document !== "undefined" && typeof document.elementFromPoint !== "function") {
+  (document as unknown as { elementFromPoint: () => Element | null }).elementFromPoint = () => null;
+}

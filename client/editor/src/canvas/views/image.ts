@@ -1,0 +1,236 @@
+/**
+ * 图片的节点视图（E1 / E3 + 第 7 周补的空态与上传态）。四个状态按属性算出来，不另存：
+ * - 空态：没有地址也没有媒体 → 虚线框，「选择图片 / 上传」，提示能拖能粘贴；
+ * - 上传中：地址是 blob: 预览 → 预览图 + 「上传中…」遮罩；
+ * - 找不到：有媒体 ID 但媒体库查不到 → 提示条「图片找不到了，媒体库里已经删除。」+ 更换 / 删除区块；
+ * - 正常：图 + 说明（figcaption 就地编辑，是节点内容）；有链接时右上角一个链接角标。
+ * 其他节点视图（图集 / 视频 / 嵌入）按这个文件的结构写：dom / chrome / contentDOM 三段，stopEvent 与 ignoreMutation 一样。
+ */
+import type { Node } from "prosemirror-model";
+import type { EditorView, NodeView } from "prosemirror-view";
+import { iconSvg } from "../../ui/icon";
+import { isUploading, uploadInto } from "../files";
+import {
+  button,
+  el,
+  fileInput,
+  inChrome,
+  notice,
+  placeholderBox,
+  selectOnMouseDown,
+  uploadingOverlay,
+} from "./chrome";
+import type { ViewContext } from "./types";
+
+type ImageState = "empty" | "uploading" | "missing" | "ready";
+
+/** 图片节点视图。 */
+export class ImageView implements NodeView {
+  readonly dom: HTMLElement;
+  readonly contentDOM: HTMLElement;
+  private readonly chrome: HTMLElement;
+  private node: Node;
+  private destroyed = false;
+  /** 媒体库查过的那个 ID 与结果（undefined = 还没查 / 在查）。 */
+  private checked: { id: number; found: boolean } | null = null;
+  private readonly input: HTMLInputElement;
+
+  constructor(
+    node: Node,
+    private readonly view: EditorView,
+    private readonly getPos: () => number | undefined,
+    private readonly context: ViewContext,
+  ) {
+    this.node = node;
+    this.dom = el("figure", "npe-image np-image");
+    this.chrome = el("div", "npe-image__body");
+    this.chrome.setAttribute("contenteditable", "false");
+    selectOnMouseDown(this.chrome, view, getPos);
+    this.contentDOM = el("figcaption", "npe-caption");
+    this.input = fileInput("image/*", false, (files) => {
+      const pos = this.getPos();
+      const file = files[0];
+      if (pos !== undefined && file) uploadInto(this.view, pos, file, this.context);
+    });
+    this.dom.appendChild(this.chrome);
+    this.dom.appendChild(this.contentDOM);
+    this.dom.appendChild(this.input);
+    this.render();
+  }
+
+  update(node: Node): boolean {
+    if (node.type !== this.node.type) return false;
+    const changed = node.attrs !== this.node.attrs && !sameAttrs(node.attrs, this.node.attrs);
+    this.node = node;
+    if (changed) this.render();
+    return true;
+  }
+
+  stopEvent(event: Event): boolean {
+    // 外壳里的按钮与文件框自己处理；图本身交给 ProseMirror（点一下选中、能拖）
+    if (event.target === this.input) return true;
+    return (
+      inChrome(event, this.chrome) &&
+      event.target instanceof Element &&
+      event.target.closest("button, input, a") !== null
+    );
+  }
+
+  ignoreMutation(mutation: { type: string; target: globalThis.Node }): boolean {
+    if (mutation.type === "selection") return false;
+    return !this.contentDOM.contains(mutation.target);
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+  }
+
+  private state(): ImageState {
+    const { src, media } = this.node.attrs;
+    if (isUploading(this.node)) return "uploading";
+    if (typeof media === "number" && media > 0) {
+      if (this.checked?.id === media && !this.checked.found) return "missing";
+      if (!src && this.checked?.id !== media) return "ready";
+    }
+    if (!src && !(typeof media === "number" && media > 0)) return "empty";
+    return "ready";
+  }
+
+  private render(): void {
+    const state = this.state();
+    this.dom.dataset.state = state;
+    this.dom.dataset.align = alignOf(this.node.attrs.align);
+    this.chrome.replaceChildren();
+    switch (state) {
+      case "empty":
+        this.chrome.appendChild(this.emptyBox());
+        break;
+      case "uploading": {
+        this.chrome.appendChild(this.image());
+        this.chrome.appendChild(uploadingOverlay());
+        break;
+      }
+      case "missing":
+        this.chrome.appendChild(
+          notice({
+            tone: "warning",
+            text: "图片找不到了，媒体库里已经删除。",
+            actions: [
+              { label: "更换", onClick: () => void this.pick() },
+              { label: "删除区块", onClick: () => this.remove() },
+            ],
+          }),
+        );
+        break;
+      case "ready": {
+        this.chrome.appendChild(this.image());
+        if (typeof this.node.attrs.link === "string" && this.node.attrs.link) {
+          const badge = el("span", "npe-image__link");
+          badge.title = this.node.attrs.link;
+          badge.appendChild(iconSvg("link", 14));
+          this.chrome.appendChild(badge);
+        }
+        this.verify();
+        break;
+      }
+    }
+  }
+
+  private image(): HTMLImageElement {
+    const img = el("img");
+    const { src, alt } = this.node.attrs;
+    if (typeof src === "string" && src) img.src = src;
+    img.alt = typeof alt === "string" ? alt : "";
+    img.draggable = false;
+    // 地址失效（媒体文件被删、外链挂了）：按找不到处理
+    img.addEventListener("error", () => {
+      if (this.destroyed || isUploading(this.node)) return;
+      const media = this.node.attrs.media;
+      if (typeof media === "number" && media > 0 && this.checked?.id !== media) return;
+      this.dom.dataset.broken = "";
+    });
+    return img;
+  }
+
+  private emptyBox(): HTMLElement {
+    const { media } = this.context;
+    const actions = [];
+    if (media.canPick)
+      actions.push({ label: "选择图片", primary: true, onClick: () => void this.pick() });
+    if (media.canUpload) actions.push({ label: "上传", onClick: () => this.input.click() });
+    let hint = "也可以把图片拖进来，或直接粘贴。";
+    if (actions.length === 0) hint = "在右侧检查器里填图片地址。";
+    else if (!media.canUpload) hint = "从媒体库里选一张。";
+    return placeholderBox({ icon: "media", title: "图片", hint, actions });
+  }
+
+  /** 有媒体 ID 的图：查一次媒体库，查不到就进「找不到」态；地址为空的顺手补上。 */
+  private verify(): void {
+    const media = this.node.attrs.media;
+    if (typeof media !== "number" || media <= 0 || this.checked?.id === media) return;
+    void this.context.media.get(media).then((info) => {
+      if (this.destroyed) return;
+      const current = this.node.attrs.media;
+      if (current !== media) return;
+      this.checked = { id: media, found: info !== null };
+      if (info && !this.node.attrs.src) {
+        this.setAttrs({ src: info.url, width: info.width ?? null, height: info.height ?? null });
+        return;
+      }
+      this.render();
+    });
+  }
+
+  private async pick(): Promise<void> {
+    const chosen = await this.context.media.pick({ mime: "image/" });
+    const info = chosen?.[0];
+    if (!info || this.destroyed) return;
+    this.checked = { id: info.id, found: true };
+    this.setAttrs({
+      media: info.id,
+      src: info.url,
+      alt: this.node.attrs.alt || info.alt,
+      width: info.width ?? null,
+      height: info.height ?? null,
+    });
+    this.context.announce(`已选择 ${info.title || info.fileName}`);
+  }
+
+  private setAttrs(patch: Record<string, unknown>): void {
+    const pos = this.getPos();
+    if (pos === undefined) return;
+    const node = this.view.state.doc.nodeAt(pos);
+    if (!node) return;
+    this.view.dispatch(
+      this.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...patch }),
+    );
+  }
+
+  private remove(): void {
+    const pos = this.getPos();
+    if (pos === undefined) return;
+    const node = this.view.state.doc.nodeAt(pos);
+    if (!node) return;
+    this.view.dispatch(this.view.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView());
+    this.context.announce("已删除图片");
+    this.view.focus();
+  }
+}
+
+function alignOf(value: unknown): string {
+  return typeof value === "string" && value ? value : "none";
+}
+
+function sameAttrs(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => a[key] === b[key]);
+}
+
+/** 工厂（给 nodeViews 表）。 */
+export function imageView(context: ViewContext) {
+  return (node: Node, view: EditorView, getPos: () => number | undefined) =>
+    new ImageView(node, view, getPos, context);
+}
+
+export { button };
