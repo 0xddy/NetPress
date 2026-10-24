@@ -1,0 +1,236 @@
+/* 修订对比页（P06 / E8）：左列表、右对比表；前缀 npe-rev，令牌 --npa-* */
+.npe-rev {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--npa-sp-4);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .npe-rev {
+    grid-template-columns: 1fr;
+  }
+}
+
+.npe-rev__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-2);
+}
+
+.npe-rev__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--npa-sp-2);
+  padding: 0 var(--npa-sp-2);
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-rev__items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.npe-rev__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--npa-sp-2) var(--npa-sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--npa-r-sm);
+  background: transparent;
+  color: var(--npa-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-rev__item:hover {
+  background: var(--npa-surface-subtle);
+}
+
+.npe-rev__item[aria-selected="true"] {
+  background: var(--npa-surface-muted);
+  border-color: var(--npa-focus);
+}
+
+.npe-rev__item--current {
+  cursor: default;
+}
+
+.npe-rev__line {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-2);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-rev__same {
+  padding: 0 6px;
+  border-radius: var(--npa-r-full);
+  background: var(--npa-surface-sunken);
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-xs);
+}
+
+.npe-rev__meta {
+  margin-left: auto;
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-xs);
+}
+
+.npe-rev__title {
+  overflow: hidden;
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-rev__cmp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-3);
+}
+
+.npe-rev__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--npa-sp-2);
+}
+
+.npe-rev__bar h2 {
+  margin: 0;
+  font-size: var(--npa-fs-md);
+  font-weight: var(--npa-fw-semibold);
+}
+
+.npe-rev__spacer {
+  flex: 1 1 auto;
+}
+
+/* 对比表（E8 的 pg-cmp） */
+.npe-cmp {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-md);
+  overflow: hidden;
+}
+
+.npe-cmp__row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  border-top: 1px solid var(--npa-border);
+}
+
+.npe-cmp__row:first-child {
+  border-top: 0;
+}
+
+.npe-cmp__kind {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--npa-sp-1);
+  padding: var(--npa-sp-2) var(--npa-sp-3);
+  background: var(--npa-surface-subtle);
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-xs);
+}
+
+.npe-cmp__kind strong {
+  color: var(--npa-text);
+  font-size: var(--npa-fs-sm);
+  font-weight: var(--npa-fw-medium);
+}
+
+.npe-cmp__body {
+  padding: var(--npa-sp-2) var(--npa-sp-3);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.npe-cmp__row--same .npe-cmp__body,
+.npe-cmp__row--run .npe-cmp__body {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-2);
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-sm);
+  line-height: 1.4;
+}
+
+.npe-cmp__row--add .npe-cmp__body {
+  background: var(--npa-success-bg);
+}
+
+.npe-cmp__row--del .npe-cmp__body {
+  background: var(--npa-danger-bg);
+  color: var(--npa-text-2);
+  text-decoration: line-through;
+}
+
+.npe-cmp__row--move .npe-cmp__body {
+  background: var(--npa-info-bg);
+}
+
+.npe-cmp__body del {
+  background: var(--npa-danger-bg);
+  color: var(--npa-danger-fg);
+  text-decoration: line-through;
+}
+
+.npe-cmp__body ins {
+  background: var(--npa-success-bg);
+  color: var(--npa-success-fg);
+  text-decoration: none;
+}
+
+.npe-cmp__child {
+  padding-left: calc(var(--npa-sp-3) * var(--npe-depth, 0));
+}
+
+.npe-cmp__attrs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--npa-sp-3);
+  margin: var(--npa-sp-1) 0 0;
+  font-size: var(--npa-fs-sm);
+  line-height: 1.5;
+}
+
+.npe-cmp__attrs dt {
+  color: var(--npa-text-2);
+}
+
+.npe-cmp__attrs dd {
+  margin: 0;
+}
+
+.npe-cmp__arrow {
+  margin: 0 var(--npa-sp-1);
+  color: var(--npa-text-3);
+}
+
+.npe-rev__empty,
+.npe-rev__loading {
+  padding: var(--npa-sp-6) var(--npa-sp-4);
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-sm);
+  text-align: center;
+}
+
+.npe-rev__note {
+  margin: 0;
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-xs);
+}

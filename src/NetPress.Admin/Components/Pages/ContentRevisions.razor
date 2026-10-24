@@ -1,0 +1,125 @@
+@* 修订对比（35 P06、E8）：左边是修订记录（含自动保存），右边是「某一版 → 当前版本」的区块级对比与恢复。
+   对比在前端按区块 id 算（38 第 9 周「不新增接口」）：这页只出外壳、修订列表（带作者名）与一个 JS 应用页挂载点，
+   模块 @netpress/editor/revisions 读列表、按需取修订正文（GET /api/v1/content/{type}/{id}/revisions/{rid}）、恢复走 POST …/restore。
+   没有脚本时留一张能看的列表（恢复仍走编辑页里的「恢复」）。 *@
+@page "/admin/content/{Type}/{Id:long}/revisions"
+@inherits AdminPage
+@using System.Globalization
+@using System.Text.Json
+@inject IContentTypeRegistry Types
+@inject IContentStore Contents
+@inject ContentEditService Edit
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+@inject AdminNonce Nonce
+@inject AdminModuleContextFactory ModuleContext
+@if (_definition is null)
+{
+  return;
+}
+<PageTitle>@_title · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@_title" BackUrl="@AdminPaths.ContentEdit(_definition.Name, Id)" BackLabel="回到编辑" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+<NpPageHeader Title="@_title" BackUrl="@AdminPaths.ContentEdit(_definition.Name, Id)" BackLabel="回到编辑" />
+
+<div class="pg-revisions" data-np-mount="module" data-np-module="@AdminImportMap.RevisionsSpecifier" data-np-style="@AdminImportMap.RevisionsStyle"
+     data-np-content-type="@_definition.Name" data-np-content-id="@Id" data-np-edit-url="@AdminPaths.ContentEdit(_definition.Name, Id)" data-enhance-nav="false">
+  <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_context)</script>
+  <script type="application/json" data-np-revisions nonce="@_nonce">@((MarkupString)_revisions)</script>
+  @* 没有脚本时的兜底：一张纯列表 *@
+  <div class="np-card pg-revisions__nojs">
+    <div class="np-card__body">
+      <p class="np-help">对比两个版本要脚本。下面是修订记录；要恢复请回到编辑页，在「修订」一组里点「恢复」。</p>
+      <ul class="np-list">
+        @foreach (var revision in _model.Revisions)
+        {
+          <li class="np-list__item">
+            <span class="np-list__main">
+              <span class="np-text-sm">@revision.KindLabel · @revision.AuthorName</span>
+              <span class="np-list__meta"><time datetime="@revision.Revision.CreatedAt.ToString("O")">@Clock.Brief(revision.Revision.CreatedAt)</time> · @revision.Revision.Title</span>
+            </span>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</div>
+
+@code {
+    private ContentTypeDefinition? _definition;
+    private Content? _existing;
+    private ContentEditModel? _model;
+    private string _title = "修订";
+    private string _context = "{}";
+    private string _revisions = "[]";
+    private string _nonce = "";
+
+    /// <summary>内容类型。</summary>
+    [Parameter]
+    public string Type { get; set; } = "";
+
+    /// <summary>内容 ID。</summary>
+    [Parameter]
+    public long Id { get; set; }
+
+    /// <summary>每次保存都给保存后的状态留一条修订，所以最新那条往往就是当前版本的快照：内容逐项相同（与 ContentStore 判「有变化」同一把尺）。</summary>
+    private bool IsCurrent(Revision revision) =>
+        _existing is not null
+        && revision.Kind != RevisionKind.Autosave
+        && revision.Title == _existing.Title
+        && revision.Excerpt == _existing.Excerpt
+        && revision.Body.Equals(_existing.Body)
+        && ContentFields.Equal(revision.Fields, _existing.Fields);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _definition = Types.Find(Type);
+        if (_definition is null || !_definition.ShowInAdmin || !_definition.Supports.HasFlag(ContentFeature.Revisions))
+        {
+            _definition = null;
+            Navigation.NotFound();
+            return;
+        }
+
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        _existing = await Contents.GetAsync(Id, cancellationToken);
+        if (_existing is null || _existing.Type != _definition.Name)
+        {
+            _definition = null;
+            Navigation.NotFound();
+            return;
+        }
+
+        // 与编辑页同一份模型（全部修订、作者名、能否编辑）；看不了的人在这里也看不了
+        var model = await Edit.LoadAsync(_definition, Id, Admin.Principal, allRevisions: true, cancellationToken);
+        if (model is null)
+        {
+            _definition = null;
+            Navigation.NotFound();
+            return;
+        }
+
+        if (model.Denied is { } denied)
+        {
+            Forbid(denied);
+            return;
+        }
+
+        _model = model;
+        _title = "修订：" + (string.IsNullOrEmpty(_existing.Title) ? "（无标题）" : _existing.Title);
+        _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
+        _context = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
+        _revisions = JsonSerializer.Serialize(new ContentRevisionsPayload(
+            new ContentRevisionsCurrent(_existing.Title, model.AuthorName ?? "—", Clock.Brief(_existing.UpdatedAt), Clock.Full(_existing.UpdatedAt), _existing.Version, Admin.UserId),
+            [.. model.Revisions.Select(r => new ContentRevisionsItem(r.Revision.Id, r.Revision.Kind.ToString().ToLowerInvariant(), r.KindLabel, r.AuthorName, r.Revision.AuthorId, r.Revision.CreatedAt, Clock.Brief(r.Revision.CreatedAt), Clock.Full(r.Revision.CreatedAt), r.Revision.Title, IsCurrent(r.Revision)))]),
+            ContentRevisionsJsonContext.Default.ContentRevisionsPayload);
+    }
+}

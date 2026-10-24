@@ -26,6 +26,8 @@
 .pg-rev { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--npa-r-sm); font-size: var(--npa-fs-sm); }
 .pg-rev[aria-selected="true"] { background: var(--npa-surface-selected); outline: 1px solid var(--npa-focus); }
 .pg-rev__meta { margin-left: auto; color: var(--npa-text-2); font-size: var(--npa-fs-xs); }
+.pg-note { margin: 0; color: var(--npa-text-2); font-size: var(--npa-fs-sm); }
+.pg-rev__same { padding: 0 6px; border-radius: var(--npa-r-full); background: var(--npa-surface-sunken); color: var(--npa-text-3); font-size: var(--npa-fs-xs); }
 </style>
 </head>
 <body class="proto">
@@ -84,18 +86,19 @@
   <div class="np-card">
     <div class="np-card__head"><h2 class="np-card__title">修订记录</h2><span class="np-spacer"></span><label class="np-switch np-switch--sm"><input type="checkbox" checked><span class="np-switch__track"></span><span class="np-switch__text">含自动保存</span></label></div>
     <div class="np-card__body np-card__body--pad">
-      <div class="pg-revs" role="listbox" aria-multiselectable="true" aria-label="修订记录，选两条对比">
-        <div class="pg-rev" role="option" aria-selected="true"><span class="np-badge np-badge--solid">当前版本</span><span>周以宁</span><span class="pg-rev__meta">今天 17:03</span></div>
+      <div class="pg-revs" role="listbox" aria-label="修订记录，选一条与当前版本对比">
+        <div class="pg-rev" aria-current="true"><span class="np-badge np-badge--solid">当前版本</span><span>周以宁</span><span class="pg-rev__meta">今天 17:03</span></div>
         <div class="pg-rev" role="option" aria-selected="false"><span class="np-badge">自动保存</span><span>周以宁</span><span class="pg-rev__meta">今天 17:01</span></div>
-        <div class="pg-rev" role="option" aria-selected="true"><span class="np-badge">修订 #5</span><span>林舟</span><span class="pg-rev__meta">今天 16:48</span></div>
-        <div class="pg-rev" role="option" aria-selected="false"><span class="np-badge">修订 #4</span><span>周以宁</span><span class="pg-rev__meta">昨天 21:10</span></div>
+        <div class="pg-rev" role="option" aria-selected="false"><span class="np-badge">修订</span><span class="pg-rev__same">同当前</span><span>周以宁</span><span class="pg-rev__meta">今天 17:03</span></div>
+        <div class="pg-rev" role="option" aria-selected="true"><span class="np-badge">修订</span><span>林舟</span><span class="pg-rev__meta">今天 16:48</span></div>
+        <div class="pg-rev" role="option" aria-selected="false"><span class="np-badge">修订</span><span>周以宁</span><span class="pg-rev__meta">昨天 21:10</span></div>
       </div>
     </div>
   </div>
 
   <div class="np-card">
     <div class="np-card__head">
-      <h2 class="np-card__title">对比 修订 #5（林舟 16:48）→ 当前版本</h2>
+      <h2 class="np-card__title">对比 修订（林舟 16:48）→ 当前版本</h2>
       <span class="np-spacer"></span>
       <div class="np-seg" role="radiogroup" aria-label="显示范围">
         <label><input type="radio" name="e8-range" checked><span class="np-seg__item">只看差异</span></label>
@@ -127,6 +130,7 @@
       </div>
     </div>
     <div class="np-card__foot np-text-sm np-muted">恢复会存成一条新修订，当前版本仍可换回。</div>
+    <p class="pg-note" style="padding: 8px 16px 0;">第 9 周实现：左栏选一条与当前版本对比（不是任意两条）；修订不编号；每次保存都留一条修订，所以最新那条通常与当前相同，标「同当前」并缺省跳过它；对比在前端按区块 id 算，文本区块里字级 diff；恢复后回编辑页。</p>
   </div>
 </div>
 </main>

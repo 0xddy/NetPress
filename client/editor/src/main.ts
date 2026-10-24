@@ -7,9 +7,11 @@ import type { BlockTree } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import { createCanvas, type Canvas } from "./canvas/create";
 import type { MountContext } from "./context";
-import { CORE_BLOCKS, type BlockDefinition } from "./schema/definitions";
+import type { BlockDefinition } from "./schema/definitions";
+import { loadDefinitions } from "./schema/load";
 import { loadPalette } from "./inspector/palette";
 import { createPreviewClient } from "@netpress/editor-sdk";
+import { createAutosave, interceptPreview, type Autosave } from "./autosave/autosave";
 import type { PluginSupport } from "./canvas/views";
 import { createMediaService, nullMediaService, type MediaService } from "./media/service";
 import { createModuleRegistry } from "./plugins/modules";
@@ -26,26 +28,6 @@ function readTree(textarea: HTMLTextAreaElement | null): BlockTree | null {
     return JSON.parse(textarea.value) as BlockTree;
   } catch {
     return null;
-  }
-}
-
-/** 取区块定义：GET /blocks 的 items；失败时退回内置镜像（能编辑核心区块，插件区块按未知保留）。 */
-export async function loadDefinitions(
-  apiBase: string,
-  fetcher: typeof fetch = fetch,
-): Promise<readonly BlockDefinition[]> {
-  try {
-    const response = await fetcher(`${apiBase}/blocks`, {
-      credentials: "same-origin",
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const body = (await response.json()) as { items?: BlockDefinition[] };
-    if (!body.items || body.items.length === 0) throw new Error("定义列表是空的");
-    return body.items;
-  } catch (error) {
-    console.warn("[editor] 取不到区块定义，先用内置的核心区块", error);
-    return CORE_BLOCKS;
   }
 }
 
@@ -122,6 +104,31 @@ export function createEditor(
     },
   });
   store = createStore(canvas, context, media);
+  // 自动保存与「预览先存后看」（第 9 周）：已存在的内容才有；冲突对话框开着时先把这版存上（给「对比两个版本」用）
+  let autosave: Autosave | null = null;
+  let unintercept = () => {};
+  const form = textarea?.form ?? null;
+  if (context && options.content?.id && options.content.type) {
+    const saver = createAutosave({
+      context,
+      content: { id: options.content.id, type: options.content.type },
+      getTree: () => canvas.getTree(),
+      form,
+    });
+    autosave = saver;
+    const unsubscribe = store.subscribe((transaction) => {
+      if (transaction?.docChanged) saver.markChanged();
+    });
+    const stopPreview = form ? interceptPreview(form, saver) : () => {};
+    unintercept = () => {
+      unsubscribe();
+      stopPreview();
+    };
+    if (document.getElementById("np-edit-conflict")) {
+      saver.markChanged();
+      void saver.flush();
+    }
+  }
   const shellHost = document.createElement("div");
   shellHost.className = "npe-shell";
   element.appendChild(shellHost);
@@ -145,6 +152,8 @@ export function createEditor(
       store?.notify();
     },
     destroy() {
+      unintercept();
+      autosave?.destroy();
       render(null, shellHost);
       canvas.destroy();
       announcer.destroy();
@@ -201,4 +210,5 @@ export default function mount(element: HTMLElement, context: MountContext): () =
 }
 
 export { createCanvas } from "./canvas/create";
+export { loadDefinitions } from "./schema/load";
 export { CORE_BLOCKS } from "./schema/definitions";

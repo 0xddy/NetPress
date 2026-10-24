@@ -14,6 +14,48 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-25 · 阶段 7 第 9 周：自动保存、修订、预览——编辑器只发区块树的自动保存、冲突对话框接对比、修订对比页（前端区块级 diff）与恢复、预览先存后看</h2>
+<p>按 <a href="38-block-editor-phase7.html">38</a> §六第 9 周开工（用户：「按推荐自动往下推进，没法推荐就按行业标准」）。核心承诺兑现：自动保存改由编辑器自己发、只带标题 / 摘要 / 区块树；版本冲突时对话框直接给「对比两个版本」；修订对比页（P06 / E8）用 Blazor 出外壳与修订列表、JS 模块在前端按区块 id 算 diff（文本区块里字级 diff），不新增接口；「预览」先把手头的改动存上再带 <code>?autosave=1</code> 打开。大纲 / 字数 / 文档面板第 6 周已随 E6 做了，本周核对未改。</p>
+
+<h3>本周验收对照（38 §六 第 9 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>自动保存只发区块树</td><td>通过</td><td><code>autosave/autosave.ts</code>：画布 / 标题 / 摘要有改动后停 10 秒 <code>POST /api/v1/content/{type}/{id}/autosave</code>，体只有 <code>title</code> / <code>excerpt</code> / <code>body</code>，同样的载荷不重发，状态写进页头「已自动保存 HH:mm」，失败「自动保存失败，稍后再试」且改动留着；表单标 <code>data-np-autosave-owner="editor"</code>，npui 的整表单自动保存让路，切到「纯文本」模式让回；表单正式提交取消排着的那次；新建（没有 id）不自动保存。vitest：editor 9、npui 2；真宿主手测一次 POST → 200 与状态文字</td></tr>
+  <tr><td>冲突流程接通</td><td>通过</td><td>冲突对话框（P06b）多一句「你的这版已自动保存，可以先<u>对比两个版本</u>再决定」，链接 <code>…/revisions?compare=mine</code>（新窗口）；编辑器挂载时见到 <code>#np-edit-conflict</code> 就立刻 flush 一次，所以对比页能拿到我的那版；对比页 <code>compare=mine</code> 缺省选我的自动保存。Admin 测试断言对话框与链接；真宿主两个标签页手测：A 改标题未存、B 改标题保存、A 保存 → 对话框 → 对比页默认选「自动保存 · 我」，标题行 <code>&lt;del&gt;我&lt;/del&gt;&lt;ins&gt;别人&lt;/ins&gt;</code></td></tr>
+  <tr><td>修订的区块级对比（E8，前端按 id 算，文本块内字级 diff）</td><td>通过</td><td>页面 <code>/admin/content/{type}/{id}/revisions</code>（<code>ContentRevisions.razor</code>：能力同编辑页、修订列表 JSON（驼峰，源生成）、JS 应用页挂载点、没脚本时的兜底列表）+ 模块 <code>@netpress/editor/revisions</code>（第四个产物 <code>revisions.js</code> / <code>.css</code>）。<code>revisions/diff.ts</code>（执行者）：两棵树按 id 对齐，same / changed / added / removed / moved（移动用 LIS 判，删一块不会让后面全变「移动」；删除行紧跟它在旧树里前一个仍存在的区块），子区块作为子行跟在父行后，父行只看自己的属性；内容属性做字级 diff（中日韩按字、字母数字按词、LCS，超过 4000 单位整段换），其他属性含 supports 隐含属性列「前 → 后」；摘要（内容去标签截 120 字，没有文字的用「表格 2 行 × 3 列」「替代文本」这类）。界面：标题 / 摘要两行字级 diff、「正文：N 处改动，N 处新增…」、连续无变化合成「第 a–b 个区块 段落无变化 · 展开」、只看差异、全部展开。正文按需取（<code>GET …/revisions/{id}</code> 与 <code>GET …/content/{type}/{id}</code>），没有新接口。vitest：diff 31、界面 6；真宿主手测两稿对比与 E8 一致</td></tr>
+  <tr><td>恢复</td><td>通过</td><td>「恢复此版本」→ confirm → <code>POST …/revisions/{id}/restore</code> → 回编辑页（标题与正文回到那一版，恢复前的当前版本成为一条修订）；编辑页「修订」一组多了「对比与恢复」入口。Admin 测试 + E2E + 真宿主</td></tr>
+  <tr><td>草稿预览</td><td>通过</td><td><code>interceptPreview</code>：点「预览」时表单脏或有没发的自动保存 → 先在点击的同步阶段开空窗（不然被拦弹窗）、flush、再把窗导到 <code>href?autosave=1</code>；预览把最近一条自动保存盖到内容上渲染。真宿主手测：没正式保存的字出现在预览里；E2E 同</td></tr>
+  <tr><td>离开确认</td><td>通过（核对，未改）</td><td>画布每次改动给隐藏字段派 <code>input</code>，npui <code>leave.ts</code> 标脏：关标签 / 刷新由 beforeunload 拦，站内链接 confirm；「预览」「对比两个版本」是新窗口不拦</td></tr>
+  <tr><td>大纲与字数、文档面板</td><td>已有（第 6 周）</td><td>检查器「文档」标签（E6）：字数 / 区块 / 字符 / 预计阅读、大纲（点一行选中标题）、大纲提示；工具条字数与块数。本周核对未改</td></tr>
+  <tr><td>P06 的测试</td><td>通过</td><td>Admin <code>ContentRevisionsTests</code> 3 个：页面给脚本的列表 JSON（当前版本、修订新的在前、<code>isCurrent</code>）与挂载点、兜底列表；编辑页与冲突对话框链到对比页；没权限 403 / 匿名 302 / 不存在与类型不对 404</td></tr>
+  <tr><td>E2E：改两稿对比并恢复</td><td>通过</td><td>E2E <code>EditorRevisionsTests</code> 2 个（执行者写，主管按「同当前」改了缺省选中的断言）。<code>改两稿后对比并恢复</code>：新建两段 → 保存 → 改标题、第一段末尾追加、再加一段 → 保存 → 对比页两条修订，最新那条标「同当前」且未选中，缺省选中第一稿；标题 <code>&lt;ins&gt;（改）&lt;/ins&gt;</code>、「1 处改动」「1 处新增」、改动行 <code>&lt;ins&gt;追加的几个字&lt;/ins&gt;</code>、新增行「新加的第二段。」、无变化行「第二段不动。」；只看差异后无变化行消失；点「同当前」那条是「（相同）」+「正文没有改动」；恢复（挂 confirm）→ 回编辑页，标题与正文回到第一稿，「对比与恢复」入口在，再开对比页 ≥ 3 条（恢复也留一条）。<code>预览先存后看与自动保存</code>：保存后的干净页点预览，popup 不带 <code>autosave=1</code>；打字后等到 <code>POST …/autosave</code>（体只有 title / excerpt / body，没有 status）与「已自动保存 HH:mm」；再打字不保存就点预览 → popup 先是 about:blank 再到 <code>/_np/preview/{id}?autosave=1</code>，正文里两段新字都在。执行者连跑四次全绿；真宿主手测同上</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>编辑器（主管）</td><td><code>autosave/autosave.ts</code>（<code>createAutosave</code> / <code>interceptPreview</code>）；<code>main.ts</code> 接线：有内容 id 才建，订阅 store 的 docChanged，预览拦截，见到冲突对话框先 flush，<code>loadDefinitions</code> 搬到 <code>schema/load.ts</code>（对比页也用）；<code>revisions/</code>：<code>main.ts</code>（挂载、读 <code>script[data-np-revisions]</code> 与 <code>?compare</code>）、<code>RevisionsApp.tsx</code>（列表、取数、diff 表、只看差异 / 展开 / 恢复）、<code>revisions.css</code>（E8 样式）、<code>diff.ts</code> 契约；<code>vite.revisions.config.ts</code>；测试 autosave 9、RevisionsApp 6</td></tr>
+  <tr><td>diff 算法（执行者）</td><td><code>revisions/diff.ts</code> 三个函数体 + <code>diff.test.ts</code> 31 个（字级 diff 8、区块级 21、摘要 2）：键 <code>#id</code> / <code>@序号:类型</code>、selfKey / deepKey 两套指纹、LIS 判移动、删除行分桶、分词与后缀 LCS、退化开关、摘要规则</td></tr>
+  <tr><td>服务端（主管）</td><td><code>ContentRevisions.razor</code>、<code>Services/ContentRevisionsPayload.cs</code>（载荷记录 + <code>JsonSerializerContext</code>，含 <code>isCurrent</code>）、<code>AdminPaths.ContentRevisions</code>、<code>AdminImportMap</code> 的 <code>RevisionsSpecifier</code> / <code>RevisionsStyle</code>；<code>ContentEdit.razor</code> 修订组的「对比与恢复」、冲突对话框的对比句；npui <code>behaviors/editor.ts</code> 让路 + <code>editor.test.ts</code></td></tr>
+  <tr><td>E2E（执行者）</td><td><code>EditorRevisionsTests</code> 2 个：改两稿后对比并恢复；预览先存后看与自动保存</td></tr>
+  <tr><td>板子</td><td>E8：列表改成「选一条与当前版本对比」（原来画的是多选任意两条）、修订不编号、最新一条正式修订标「同当前」；P06b 原稿已有「对比两个版本」，实现照做</td></tr>
+  <tr><td>测试</td><td>门禁：Release 构建零警告；Release 测试 997（962 过、35 个门控跳过） 个、Debug 测试 997（962 过、35 个门控跳过） 个全绿（服务端新增：Admin <code>ContentRevisionsTests</code> 3）；<code>dotnet format</code> 无差异。E2E（<code>NETPRESS_E2E=1</code>）32 个全绿：原有 30 个 + <code>EditorRevisionsTests</code> 2 个。客户端：editor vitest 420 个（+46：自动保存 9、diff 31、对比页 6）、npui vitest 35 个（+2），<code>tsc</code>（editor 与 editor-sdk）/ eslint / stylelint / Prettier 零告警。真宿主上手测：自动保存一次 POST 与状态文字；预览带 <code>?autosave=1</code> 且没正式保存的字在预览里；两稿对比（标题 ins、段落 ins、新增段落、无变化合并）；只看差异；恢复回第一版；两个标签页制造冲突 → 对话框 → 对比页默认选我的自动保存。</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>自动保存谁来发</td><td>编辑器自己发到 API 的 <code>/autosave</code>（体只有标题、摘要、区块树），不再由 npui 把整张表单 POST 到 <code>/admin/_actions/content-autosave</code>——整表单会把状态、分类等一起带上，而且纯文本框与区块树哪个是真相说不清。npui 看表单上的 <code>data-np-autosave-owner</code> 让路；没有编辑器（纯文本模式、脚本没挂上）时老路照走，服务端那条动作端点保留</td></tr>
+  <tr><td>最新一条修订就是当前版本</td><td><code>ContentStore</code> 每次保存都给保存后的状态留一条修订，所以列表最新那条正式修订通常与当前内容逐项相同。对比页标「同当前」、缺省跳过它选再早一条；判定用内容逐项相等（标题 / 摘要 / 区块树 / 字段，与 store 判「有变化」同一把尺），不用时间戳——修订的 CreatedAt 来自 store 的时钟、内容的 UpdatedAt 来自 DbContext 的时钟，不相等</td></tr>
+  <tr><td>与 E8 的出入</td><td>只能选一版与当前版本对比（板子画的是多选任意两条；一版 → 当前是最常用的，任意两版等有人要再加）；修订不编号（id 是全局的，编号没意义）；「同当前」标记；恢复走 API 后回编辑页没有闪现消息（表单路径有「已恢复到那个版本。」，API 路径留到以后加）</td></tr>
+  <tr><td>字级 diff 的呈现（执行者）</td><td>纯 LCS 会把整句重写切成碎片，与 E8 画的整句 <code>&lt;del&gt;…&lt;/del&gt;&lt;ins&gt;…&lt;/ins&gt;</code> 不像，所以加了一条契约外规则：对齐后相同字数不到较长一边的 30% 就整段换；E8 的「一千多 → 一千二百多」实际是 <code>同:一千|增:二百|同:多</code>（最小编辑），板上整句是示意。子树变了但自己没变又挪了位的父块按契约判 same；HTML 实体不解码（摘要与 diff 一致）</td></tr>
+  <tr><td>预览窗口</td><td>要在点击的同步阶段 <code>window.open("")</code>，flush 完再把窗导过去，否则被浏览器当弹窗拦。应用内浏览器把 <code>window.open</code> 变成当前标签页导航（真 Chromium 是弹窗，E2E 用 popup 断言）</td></tr>
+  <tr><td>坑</td><td><code>JsonSerializerContext</code> 不能写在 Razor 的 <code>@code</code> 里（源生成器不跑，CS0534），放单独 .cs；取数的 effect 用 <code>useLayoutEffect</code>（jsdom 里 <code>useEffect</code> 等 rAF）；<code>dotnet test --filter-class</code> 不支持 <code>|</code>，分两次跑；Prettier 改写过的测试文件再用脚本打补丁要重找锚点；开发站上周 Events 走开发目录装的插件目录没了，站点进安全模式（本地数据，不影响仓库）</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>第 10 周按 38：性能与无障碍收尾——200 区块基准、长文档速度、axe 与屏幕阅读器走查、E2E 全量回归、18 / 19 实现状态、32 验收对照；SDK 的几条反馈（autoInspector 按属性、NumberControl 的 null、插件模块静态检查、SDK 发布）与 E1–E9 意见回来后一起返修。</p>
+
 <h2>2026-10-25 · 阶段 7 第 8 周：插件区块与 SDK——editor-sdk 运行时、编辑模块按需加载、服务端预览、示例与模板、指南</h2>
 <p>按 <a href="38-block-editor-phase7.html">38</a> §六第 8 周与决定 7 开工（用户：「按推荐自动往下推进」）。核心承诺兑现：区块定义没有编辑模块时，画布里是服务端预览、检查器按 schema 自动生成（Events 的「活动卡片」只写 C#）；有编辑模块时按需动态 import，<code>@netpress/editor-sdk</code> 给 <code>defineBlockEditor</code> 的 edit / inspector / toolbar 三个插槽、预览、面板与控件库（Events 的「近期活动」、模板的「提示框」）。</p>
 

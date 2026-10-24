@@ -1,0 +1,223 @@
+/**
+ * 自动保存（38 第 9 周「自动保存只发区块树」）：编辑器自己管，不再让 npui 把整张表单 POST 出去。
+ * - 文档 / 标题 / 摘要有改动后停 10 秒发一次 `POST {apiBase}/content/{type}/{id}/autosave`，体只带 title / excerpt / body（区块树）；
+ * - 同样的内容不重复发（按序列化后的载荷比）；
+ * - 结果写进页面的 `[data-np-autosave-status]`（「已自动保存 HH:mm」/「自动保存失败」）；
+ * - `flush()` 给「预览」与冲突对话框用：立刻把手头的改动存上；
+ * - 正文模式切到「纯文本」时停下（纯文本框的内容由表单提交，编辑器的树不是最新的）；表单正式提交时取消排着的那次。
+ * 新建（还没有 id）的内容没有自动保存，与之前的行为一致。
+ */
+import type { BlockTree } from "@netpress/editor-sdk";
+import type { MountContext } from "../context";
+
+export interface AutosaveOptions {
+  readonly context: MountContext;
+  readonly content: { readonly id: number; readonly type: string };
+  readonly getTree: () => BlockTree;
+  /** 编辑表单（标题、摘要、模式都在里面）；没有就只发区块树。 */
+  readonly form?: HTMLFormElement | null | undefined;
+  /** 状态文字放哪（页头的「已自动保存 17:03」）。 */
+  readonly status?: HTMLElement | null | undefined;
+  /** 停多久发（毫秒），缺省 10 秒。 */
+  readonly delay?: number | undefined;
+  readonly fetcher?: typeof fetch | undefined;
+  readonly now?: (() => Date) | undefined;
+}
+
+export interface Autosave {
+  /** 有改动了（画布每个改文档的事务、标题 / 摘要每次输入都调）。 */
+  markChanged(): void;
+  /** 立刻保存（有未发的改动才发）；返回这次有没有真的发出去并成功。 */
+  flush(): Promise<boolean>;
+  /** 有没有还没发的改动。 */
+  readonly pending: boolean;
+  /** 现在归不归编辑器管（正文是区块模式）。 */
+  readonly active: boolean;
+  destroy(): void;
+}
+
+/** 缺省的停顿时间。 */
+export const AUTOSAVE_DELAY = 10_000;
+
+/** 页面上与自动保存相关的几个元素（与 ContentEdit.razor 的 id / 属性一致）。 */
+export const AUTOSAVE_SELECTORS = {
+  title: "#np-edit-title",
+  excerpt: "#np-edit-excerpt",
+  mode: "input[name=mode]",
+  status: "[data-np-autosave-status]",
+  /** 表单上这个属性 = editor 时 npui 的整表单自动保存让路。 */
+  owner: "npAutosaveOwner",
+} as const;
+
+function hhmm(date: Date): string {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/** 建自动保存。 */
+export function createAutosave(options: AutosaveOptions): Autosave {
+  const { context, content, form } = options;
+  const delay = options.delay ?? AUTOSAVE_DELAY;
+  const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
+  const now = options.now ?? (() => new Date());
+  const status =
+    options.status ?? form?.querySelector<HTMLElement>(AUTOSAVE_SELECTORS.status) ?? null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let dirty = false;
+  let lastSaved: string | null = null;
+  let inflight: Promise<boolean> | null = null;
+  let destroyed = false;
+
+  const field = (selector: string): HTMLInputElement | HTMLTextAreaElement | null =>
+    form?.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector) ?? null;
+  const isBlocksMode = (): boolean => {
+    const checked = form?.querySelector<HTMLInputElement>(`${AUTOSAVE_SELECTORS.mode}:checked`);
+    return !checked || checked.value !== "text";
+  };
+  const say = (text: string) => {
+    if (!status) return;
+    status.textContent = text;
+    status.hidden = false;
+  };
+  const claim = () => {
+    if (!form) return;
+    if (isBlocksMode()) form.dataset[AUTOSAVE_SELECTORS.owner] = "editor";
+    else delete form.dataset[AUTOSAVE_SELECTORS.owner];
+  };
+
+  const payload = () => ({
+    title: field(AUTOSAVE_SELECTORS.title)?.value ?? undefined,
+    excerpt: field(AUTOSAVE_SELECTORS.excerpt)?.value ?? undefined,
+    body: options.getTree(),
+  });
+
+  const save = (): Promise<boolean> => {
+    if (inflight) return inflight;
+    if (!isBlocksMode()) return Promise.resolve(false);
+    const body = payload();
+    const key = JSON.stringify(body);
+    dirty = false;
+    if (key === lastSaved) return Promise.resolve(false);
+    inflight = (async () => {
+      try {
+        const response = await fetcher(
+          `${context.apiBase}/content/${content.type}/${content.id}/autosave`,
+          {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              [context.csrf.header]: context.csrf.token,
+            },
+            body: key,
+          },
+        );
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        lastSaved = key;
+        say(`已自动保存 ${hhmm(now())}`);
+        return true;
+      } catch (error) {
+        console.warn("[editor] 自动保存失败", error);
+        say("自动保存失败，稍后再试");
+        dirty = true;
+        return false;
+      } finally {
+        inflight = null;
+      }
+    })();
+    return inflight;
+  };
+
+  const schedule = () => {
+    if (destroyed || !isBlocksMode()) return;
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      void save();
+    }, delay);
+  };
+
+  const onFieldInput = () => autosave.markChanged();
+  // 表单正式提交（保存 / 发布）：手头的改动随表单走，别再追一条自动保存
+  const onSubmit = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    dirty = false;
+  };
+  const onModeChange = () => {
+    claim();
+    if (!isBlocksMode() && timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  const titleField = field(AUTOSAVE_SELECTORS.title);
+  const excerptField = field(AUTOSAVE_SELECTORS.excerpt);
+  titleField?.addEventListener("input", onFieldInput);
+  excerptField?.addEventListener("input", onFieldInput);
+  const modes = form ? [...form.querySelectorAll<HTMLInputElement>(AUTOSAVE_SELECTORS.mode)] : [];
+  for (const mode of modes) mode.addEventListener("change", onModeChange);
+  form?.addEventListener("submit", onSubmit);
+  claim();
+
+  const autosave: Autosave = {
+    markChanged() {
+      if (destroyed) return;
+      dirty = true;
+      schedule();
+    },
+    flush() {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (!dirty && !inflight) return Promise.resolve(false);
+      return save();
+    },
+    get pending() {
+      return dirty || inflight !== null;
+    },
+    get active() {
+      return isBlocksMode();
+    },
+    destroy() {
+      destroyed = true;
+      if (timer !== null) clearTimeout(timer);
+      titleField?.removeEventListener("input", onFieldInput);
+      excerptField?.removeEventListener("input", onFieldInput);
+      for (const mode of modes) mode.removeEventListener("change", onModeChange);
+      form?.removeEventListener("submit", onSubmit);
+      if (form) delete form.dataset[AUTOSAVE_SELECTORS.owner];
+    },
+  };
+  return autosave;
+}
+
+/**
+ * 「预览」先存后看：表单里指向 /_np/preview/{id} 的链接，点下去时有没存的改动就先 flush，
+ * 再带 `?autosave=1` 打开（预览把最近一条自动保存盖到内容上渲染）；没改动就按原地址开。
+ * 新窗口要在点击的同步阶段开好，不然会被拦弹窗。
+ */
+export function interceptPreview(form: HTMLFormElement, autosave: Autosave): () => void {
+  const onClick = (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest<HTMLAnchorElement>('a[href*="/_np/preview/"]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey)
+      return;
+    const dirtyForm = form.hasAttribute("data-np-dirty");
+    if (!dirtyForm && !autosave.pending) return;
+    event.preventDefault();
+    const href = link.getAttribute("href") ?? "";
+    const url = href + (href.includes("?") ? "&" : "?") + "autosave=1";
+    const opened = window.open("", link.target || "_blank");
+    void autosave.flush().finally(() => {
+      if (opened) opened.location.href = url;
+      else window.open(url, link.target || "_blank");
+    });
+  };
+  form.addEventListener("click", onClick);
+  return () => form.removeEventListener("click", onClick);
+}

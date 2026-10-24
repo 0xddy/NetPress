@@ -63,6 +63,12 @@ public static class AdminPaths
     /// <returns>路径。</returns>
     public static string ContentEdit(string type, long id) => $"/admin/content/{type}/{id}";
 
+    /// <summary>某条内容的修订对比页（P06 / E8）。</summary>
+    /// <param name="type">类型名。</param>
+    /// <param name="id">内容 ID。</param>
+    /// <returns>路径。</returns>
+    public static string ContentRevisions(string type, long id) => $"/admin/content/{type}/{id}/revisions";
+
     /// <summary>某分类法的术语页。</summary>
     /// <param name="taxonomy">分类法名。</param>
     /// <returns>路径。</returns>

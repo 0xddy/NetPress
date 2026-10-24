@@ -259,10 +259,13 @@
               </li>
             }
           </ul>
-          @if (m.RevisionCount > 5 && !_allRevisions)
-          {
-            <a class="np-btn np-btn--sm" href="@(Navigation.Uri.Contains('?') ? Navigation.Uri + "&revisions=1" : "?revisions=1")"><NpIcon Name="history" Size="16" />全部 @m.RevisionCount 条</a>
-          }
+          <div class="np-row" style="gap: var(--npa-sp-2); flex-wrap: wrap;">
+            <a class="np-btn np-btn--sm" href="@AdminPaths.ContentRevisions(_definition.Name, m.Existing.Id)"><NpIcon Name="history" Size="16" />对比与恢复</a>
+            @if (m.RevisionCount > 5 && !_allRevisions)
+            {
+              <a class="np-btn np-btn--sm np-btn--ghost" href="@(Navigation.Uri.Contains('?') ? Navigation.Uri + "&revisions=1" : "?revisions=1")">全部 @m.RevisionCount 条</a>
+            }
+          </div>
         </NpCollapse>
       }
     </div>
@@ -273,7 +276,7 @@
     <div class="pg-scrim" data-np-scrim>
       <NpDialog Id="np-edit-conflict" Open Danger Icon="warning" Title="这条内容在你打开后被改过" Sub="@($"{conflict.Who} 于 {Clock.Brief(conflict.When)} 修改过")">
         <ChildContent>
-          <p>重新加载会丢掉你这次的改动；覆盖会用你的版本盖掉对方的。</p>
+          <p>重新加载会丢掉你这次的改动；覆盖会用你的版本盖掉对方的。你的这版已自动保存，可以先<a href="@(AdminPaths.ContentRevisions(_definition.Name, m.Existing!.Id) + "?compare=mine")" target="_blank" rel="noopener" data-enhance-nav="false">对比两个版本</a>再决定。</p>
         </ChildContent>
         <Footer>
           <a class="np-btn" href="@Navigation.Uri" data-enhance-nav="false">重新加载</a>
