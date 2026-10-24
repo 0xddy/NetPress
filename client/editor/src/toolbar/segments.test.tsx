@@ -98,7 +98,7 @@ describe("工具栏按区块换的那一段", () => {
   it("图片：更换、链接；链接浮层写进 link 属性", async () => {
     const { ui, canvas, select } = await setup();
     await select("img");
-    expect(labels(ui)).toEqual(expect.arrayContaining(["更换", "链接", "对齐", "宽度"]));
+    expect(labels(ui)).toEqual(expect.arrayContaining(["更换", "链接", "对齐", "宽度：正文宽"]));
     ui.querySelector<HTMLElement>('[aria-label="链接"]')!.click();
     await flush();
     const dialog = ui.querySelector<HTMLElement>('[role="dialog"]')!;
@@ -153,8 +153,8 @@ describe("工具栏按区块换的那一段", () => {
   it("代码：语言菜单显示当前语言", async () => {
     const { ui, select } = await setup();
     await select("code", true);
-    expect(labels(ui)).toContain("语言");
-    const button = ui.querySelector<HTMLElement>('[aria-label="语言"]')!;
+    expect(labels(ui)).toContain("语言：C#");
+    const button = ui.querySelector<HTMLElement>('[aria-label="语言：C#"]')!;
     expect(button.textContent).toContain("C#");
   });
 
@@ -172,12 +172,33 @@ describe("工具栏按区块换的那一段", () => {
     const { ui, canvas, select } = await setup(media);
     await select("g");
     expect(labels(ui)).toContain("添加");
-    expect(ui.querySelector<HTMLElement>('[aria-label="列数"]')!.textContent).toContain("2 列");
+    expect(ui.querySelector<HTMLElement>('[aria-label="列数：2 列"]')!.textContent).toContain(
+      "2 列",
+    );
     clickText(ui, "添加");
     await flush();
     expect(canvas.view.state.doc.child(5).attrs.items).toEqual([1, 2, 3]);
 
     await select("t");
     expect(labels(ui)).toContain("表格");
+  });
+
+  it("写着当前值的按钮，名字里含看得见的那几个字", async () => {
+    const { ui, select } = await setup();
+    for (const [id, name] of [
+      ["c", "布局"],
+      ["g", "列数"],
+      ["code", "语言"],
+    ] as const) {
+      await select(id);
+      const button = [...ui.querySelectorAll<HTMLElement>('[role="toolbar"] button')].find((b) =>
+        (b.getAttribute("aria-label") ?? "").startsWith(name),
+      );
+      expect(button, name).toBeDefined();
+      const text = button!.textContent!.trim();
+      expect(text).not.toBe("");
+      // axe 的 label-content-name-mismatch：无障碍名必须含按钮上的可见文字
+      expect(button!.getAttribute("aria-label")).toContain(text);
+    }
   });
 });

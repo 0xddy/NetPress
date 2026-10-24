@@ -20,6 +20,7 @@ export interface BarProps {
   /** 没有检查器宿主（验证页）时不画开关。 */
   readonly inspectorOpen?: boolean | undefined;
   readonly onToggleInspector?: (() => void) | undefined;
+  readonly announce?: ((text: string) => void) | undefined;
 }
 
 /** 工具条。 */
@@ -28,9 +29,10 @@ export function Bar(props: BarProps) {
   const { view } = props.store.canvas;
   const insertButton = useRef<HTMLButtonElement>(null);
   const words = countWords(state.doc.textContent);
-  const run = (command: typeof undo) => {
-    command(view.state, view.dispatch);
+  const run = (command: typeof undo, said: string) => {
+    if (!command(view.state, view.dispatch)) return;
     view.focus();
+    props.announce?.(said);
   };
   return (
     <div class="npe-bar" role="toolbar" aria-label="编辑器">
@@ -54,7 +56,7 @@ export function Bar(props: BarProps) {
         title="撤销"
         disabled={undoDepth(state) === 0}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => run(undo)}
+        onClick={() => run(undo, "已撤销")}
       >
         <Icon name="undo" size={18} />
       </button>
@@ -65,7 +67,7 @@ export function Bar(props: BarProps) {
         title="重做"
         disabled={redoDepth(state) === 0}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => run(redo)}
+        onClick={() => run(redo, "已重做")}
       >
         <Icon name="redo" size={18} />
       </button>

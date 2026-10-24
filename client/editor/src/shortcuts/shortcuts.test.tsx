@@ -68,6 +68,11 @@ describe("快捷键面板", () => {
     expect(dialog.querySelector(".np-btn--primary")?.textContent).toBe("知道了");
   });
 
+  it("会滚的那一块自己可聚焦（键盘滚得动）", () => {
+    const body = draw(true).querySelector<HTMLElement>(".np-dialog__body")!;
+    expect(body.getAttribute("tabindex")).toBe("0");
+  });
+
   it("关着的时候不显示", () => {
     const element = draw(false);
     expect(element.querySelector("dialog")?.hasAttribute("open")).toBe(false);

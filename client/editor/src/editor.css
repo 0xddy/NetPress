@@ -277,12 +277,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .npe-uploading__bar {
-    animation: none;
-  }
-}
-
 /* 图片：说明就地编辑；空时只在选中 / 光标在里面时显示占位 */
 .npe-image__body {
   position: relative;
@@ -520,12 +514,6 @@
   display: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .npe-gallery__acts {
-    transition: none;
-  }
-}
-
 /* 添加格：虚线方格，里面放「添加 / 上传」 */
 .npe-gallery__add {
   display: flex;
@@ -720,4 +708,31 @@
 
 .npe-preview.is-stale {
   opacity: 0.6;
+}
+
+/*
+ * 减少动效（第 10 周的无障碍收尾）：系统里开了「减少动态效果」就把编辑器里的过渡与动画全关掉。
+ * 范围限在编辑器自己的几个根上（外壳、画布、检查器——检查器是 portal 到宿主右栏的，不在 .npe-editor 里），
+ * 不碰全局 *。要 !important 是因为画布还会套当前主题的样式表（运行时插进 head，比这里晚），
+ * 里面的过渡否则盖不住；npui 的 responsive.css 里是一样的写法。
+ */
+@media (prefers-reduced-motion: reduce) {
+  /* stylelint-disable declaration-no-important -- 要盖住运行时插进来的主题样式表 */
+  .npe-editor,
+  .npe-editor *,
+  .npe-editor *::before,
+  .npe-editor *::after,
+  .npe-canvas,
+  .npe-canvas *,
+  .npe-canvas *::before,
+  .npe-canvas *::after,
+  .npe-insp,
+  .npe-insp *,
+  .npe-insp *::before,
+  .npe-insp *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  /* stylelint-enable declaration-no-important */
 }

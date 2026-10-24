@@ -6,6 +6,7 @@
 import { h, render } from "preact";
 import type { MountContext } from "../context";
 import { loadDefinitions } from "../schema/load";
+import { createAnnouncer } from "../ui/announce";
 import { RevisionsApp, type RevisionsPayload } from "./RevisionsApp";
 import "./revisions.css";
 
@@ -45,17 +46,29 @@ export default function mount(element: HTMLElement, context: MountContext): () =
   const host = document.createElement("div");
   host.className = "npe-rev-host";
   element.appendChild(host);
+  // 播报区放在 Preact 接管的容器旁边（不然重画时会被拿掉）
+  const announcer = createAnnouncer(element);
   let disposed = false;
   void loadDefinitions(context.apiBase).then((definitions) => {
     if (disposed) return;
     render(
-      h(RevisionsApp, { context, contentType, contentId, editUrl, payload, definitions, compare }),
+      h(RevisionsApp, {
+        context,
+        contentType,
+        contentId,
+        editUrl,
+        payload,
+        definitions,
+        compare,
+        announce: announcer.announce,
+      }),
       host,
     );
   });
   return () => {
     disposed = true;
     render(null, host);
+    announcer.destroy();
     host.remove();
   };
 }

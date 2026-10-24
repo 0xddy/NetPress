@@ -169,6 +169,7 @@ export function EditorShell({
         onShortcuts={() => setShortcuts(true)}
         inspectorOpen={inspectorHost ? inspectorOpen : undefined}
         onToggleInspector={inspectorHost ? toggleInspector : undefined}
+        announce={announce}
       />
       <div class="npe-body" ref={body}>
         {active && !typing && <BlockToolbar store={store} container={bodyEl} announce={announce} />}

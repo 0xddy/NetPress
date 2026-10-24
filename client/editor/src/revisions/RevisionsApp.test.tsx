@@ -305,10 +305,37 @@ describe("修订对比页", () => {
     expect(navigate).toHaveBeenCalledWith("/admin/content/post/7");
   });
 
-  it("没有修订时提示", async () => {
+  it("没有修订时提示，列表框也不画（空的 listbox 对读屏没意义）", async () => {
     const { host } = mount({ payload: { current: PAYLOAD.current, revisions: [] } });
     await settle();
     expect(host.querySelector(".npe-rev__note")?.textContent).toBe("还没有修订。");
     expect(host.querySelector(".npe-rev__empty")).not.toBeNull();
+    expect(host.querySelector("[role=listbox]")).toBeNull();
+  });
+
+  it("列表框里只有 role=option，当前版本那行在它外面", async () => {
+    const { host } = mount();
+    await settle();
+    const listbox = host.querySelector(".npe-rev__opts[role=listbox]")!;
+    expect(listbox).not.toBeNull();
+    for (const child of listbox.children) expect(child.getAttribute("role")).toBe("option");
+    const current = host.querySelector(".npe-rev__item--current")!;
+    expect(current.closest("[role=listbox]")).toBeNull();
+    expect(current.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("右栏比出来了播报概要，恢复前播「已恢复」", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const said: string[] = [];
+    const { host } = mount({ announce: (text) => said.push(text) });
+    await settle();
+    expect(said).toEqual(["已载入对比：1 处改动，1 处新增"]);
+
+    const restore = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === "恢复此版本",
+    )!;
+    restore.click();
+    await settle();
+    expect(said).toContain("已恢复");
   });
 });

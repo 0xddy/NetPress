@@ -28,13 +28,11 @@
   font-size: var(--npa-fs-sm);
 }
 
-.npe-rev__items {
+.npe-rev__items,
+.npe-rev__opts {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .npe-rev__item {
@@ -233,4 +231,18 @@
   margin: 0;
   color: var(--npa-text-3);
   font-size: var(--npa-fs-xs);
+}
+
+/* 减少动效：对比页是另一张样式表（另一个入口），自己来一段；写法同 editor.css 末尾那段。 */
+@media (prefers-reduced-motion: reduce) {
+  /* stylelint-disable declaration-no-important -- 要盖住 npui 与主题里的过渡 */
+  .npe-rev,
+  .npe-rev *,
+  .npe-rev *::before,
+  .npe-rev *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  /* stylelint-enable declaration-no-important */
 }

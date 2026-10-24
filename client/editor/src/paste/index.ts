@@ -19,11 +19,24 @@ export { cleanPastedHtml } from "./html";
 export { embedUrlOf } from "./embed";
 export { looksLikeMarkdown, markdownToBlocks } from "./markdown";
 
-/** 建粘贴插件。 */
-export function createPastePlugin(codec: Codec): Plugin {
+/**
+ * 建粘贴插件。
+ * @param codec 序列化。
+ * @param announce 读屏播报（粘进来几个区块）；行内粘贴（openStart 不为 0）不播，连着打字不吵。
+ */
+export function createPastePlugin(
+  codec: Codec,
+  announce: (text: string) => void = () => {},
+): Plugin {
   return new Plugin({
     props: {
       transformPastedHTML: (html: string) => cleanPastedHtml(html),
+      // 整块粘贴（复制出去的区块粘回来）：切片两头都是闭合的，数一下几块
+      transformPasted(slice) {
+        if (slice.openStart === 0 && slice.openEnd === 0 && slice.content.childCount > 0)
+          announce(`已粘贴 ${slice.content.childCount} 个区块`);
+        return slice;
+      },
       handlePaste(view, event) {
         const data = event.clipboardData;
         if (!data) return false;
@@ -32,10 +45,14 @@ export function createPastePlugin(codec: Codec): Plugin {
         const text = data.getData("text/plain");
         if (text.trim() === "") return false;
         // 整段就是一个视频地址：变成嵌入区块
-        if (insertEmbed(view, text)) return true;
+        if (insertEmbed(view, text)) {
+          announce("已插入嵌入");
+          return true;
+        }
         const blocks = looksLikeMarkdown(text) ? markdownToBlocks(text) : textToParagraphs(text);
         if (blocks.length === 0) return false;
         insert(view, codec, blocks);
+        announce(`已粘贴 ${blocks.length} 个区块`);
         return true;
       },
     },

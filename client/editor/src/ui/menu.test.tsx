@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { afterEach, describe, expect, it } from "vitest";
-import { DropMenu, SEPARATOR, menuLabel } from "./menu";
+import { DropMenu, SEPARATOR, menuLabel, valueLabel } from "./menu";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let root: HTMLElement | null = null;
@@ -78,5 +78,15 @@ describe("下拉菜单", () => {
     expect(closed()).toBe(1);
     expect(menu()).toBeNull();
     expect(items[3]!.className).toContain("np-dropdown__item--danger");
+  });
+});
+
+describe("带当前值的按钮名", () => {
+  it("把看得见的字拼进无障碍名，一样就不重复", () => {
+    // 按钮上写着「两栏均分」，名字只叫「布局」的话 axe 报 label-content-name-mismatch
+    expect(valueLabel("布局", "两栏均分")).toBe("布局：两栏均分");
+    expect(valueLabel("语言", "语言")).toBe("语言");
+    expect(valueLabel("宽度", undefined)).toBe("宽度");
+    expect(valueLabel("宽度", "")).toBe("宽度");
   });
 });

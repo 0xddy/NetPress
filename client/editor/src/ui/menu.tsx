@@ -32,6 +32,14 @@ export function menuLabel(label: string): MenuItem {
   return { kind: "label", label };
 }
 
+/**
+ * 按钮上写着当前值（「两栏均分」）时的无障碍名：要含看得见的那几个字，
+ * 否则读屏念的名字和屏幕上的字对不上（axe 的 label-content-name-mismatch）。
+ */
+export function valueLabel(name: string, value: string | null | undefined): string {
+  return value && value !== name ? `${name}：${value}` : name;
+}
+
 export interface DropMenuProps {
   /** 按钮的无障碍名（也是菜单的名）。 */
   readonly label: string;

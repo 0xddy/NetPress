@@ -14,6 +14,22 @@
 <h1>区块与编辑器</h1>
 <p class="lead">区块是内容和版面的通用单位。保留 WordPress 区块体系的精华（block.json、supports、动态渲染、上下文、样板、区块钩子），换掉它的存储格式：内容存成 JSON 区块树，所有区块都在服务端渲染。另外让只会 C# 的插件作者也能做区块——编辑界面可以由属性 schema 自动生成。</p>
 
+<h2>实现状态总览（阶段 7 收尾，2026-10-25）</h2>
+<p>阶段 7「区块编辑器」十周做完，本文各节的落地情况如下；每周的细节在各节末尾的「实现状态（阶段 7 第 N 周）」段里，验收对照见 <a href="../plan/32-progress.html">32</a>。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>节</th><th>状态</th><th>要点与出入</th></tr>
+  <tr><td>存储格式：JSON 区块树</td><td>已做</td><td><code>BlockTree</code> / <code>Block</code>（v、id、type、attrs、children）；保存时清洗、补缺省、迁移。出入：<code>BlockSchema.Validate</code> 没接到保存路径</td></tr>
+  <tr><td>区块定义</td><td>已做</td><td><code>shell.Blocks</code> / <code>BlockDefinition</code>（属性类型与 schema、内容模型、supports、缓存、变体、editor / editorStyle / style / viewModule）、block.json 读取与扫描、核心 18 个区块、<code>GET /api/v1/blocks</code> 全量定义。出入：block.json 路线不支持 C# 渲染器与 Migrate</td></tr>
+  <tr><td>服务端渲染</td><td>已做</td><td>每块一个渲染器：C#（<code>ValueTask&lt;Html&gt; RenderAsync(BlockRenderContext&lt;TAttrs&gt;)</code>）或 Liquid（<code>blocks/{命名空间}/{名字}.liquid</code>，主题可覆盖且优先于 C#）。出入：Liquid 方式属性被转义、没有 raw 过滤器，富文本属性要用 C# 渲染器</td></tr>
+  <tr><td>渲染管线</td><td>已做</td><td>七步（属性 → 接管 → 渲染 → supports 包装 → 渲染后 → 未知 → 资源）与 <code>Blocks.Attributes / Takeover / Rendered / Unknown</code> 钩子、区块级缓存与标签、<code>BlockAssetContributor</code> 的资源句柄随区块出现进队列</td></tr>
+  <tr><td>区块体系的其他部件</td><td>部分</td><td>单块预览 <code>POST /blocks/render</code>、调色板 <code>GET /blocks/palette</code>、嵌入 <code>POST /embeds</code>（oEmbed）做了；样板、区块钩子、绑定、查询循环属于第二期，没动</td></tr>
+  <tr><td>编辑器架构</td><td>已做</td><td>自研外壳（Preact 11）+ ProseMirror 直用，一棵 ProseMirror 文档就是一棵区块树；JS 应用页挂载、import map 与 CSP 随机数；画布套当前主题样式（<code>/_np/editor/styles.css</code>）；插入器 / 斜杠菜单、区块工具栏、行内格式、列表视图、检查器（区块 / 文档）、快捷键面板、多选、粘贴转换（HTML 清理、Markdown）、媒体上传；自动保存由编辑器发、修订对比在前端算、预览先存后看</td></tr>
+  <tr><td>自动生成的区块编辑界面</td><td>已做</td><td>属性 schema → 控件（文字 / 多行 / 数字 / 开关 / 选择 / 调色板颜色 / 媒体 / 内容引用 / JSON），supports 的隐含属性各成一组；没有编辑模块的原子区块在画布里是服务端预览。出入：<code>autoInspector</code> 只能整组开关</td></tr>
+  <tr><td>JS 编辑模块</td><td>已做</td><td><code>@netpress/editor-sdk</code> 运行时（<code>defineBlockEditor</code> 的 edit / inspector / toolbar 三插槽、预览客户端与 hook、面板、控件库、图标、<code>apiFetch</code> / <code>pluginApi</code> / <code>controlId</code>、vite 外部清单）；按需动态 import，失败退回预览；模板 editor 工程与指南。出入：只对原子区块生效；SDK 未发布、dist 不进仓库；插件能依赖的 CSS 类没有契约</td></tr>
+  <tr><td>编辑内核选型</td><td>已做</td><td>第 1 周验证页 200 块输入延迟 p95 14.8 ms（go）；第 10 周真编辑页 200 区块 p95 ≈ 15 ms（p50 5 ms，样本 111）、1000 区块 p95 ≈ 21 ms（E2E <code>EditorBenchmarkTests</code>，2026-10-25）</td></tr>
+  <tr><td>分期</td><td>第一期完成</td><td>第一期除 HTML / Markdown 区块（38 列在缓冲周）外都做了；第二期（样板、区块钩子、绑定、查询循环、区域可视化编辑）起未动</td></tr>
+</table></div>
+
 <h2>存储格式：JSON 区块树</h2>
 <pre data-title="contents.body"><code class="json">{
   "v": 1,
@@ -186,7 +202,7 @@ export default defineBlockEditor&lt;{ event?: { id: number }; showMap: boolean }
 <h2>分期</h2>
 <div class="tbl-wrap"><table>
   <tr><th>期</th><th>范围</th></tr>
-  <tr><td>第一期</td><td>核心区块：段落、标题、列表、引用、图片、图集、视频、嵌入、代码、表格、分隔线、按钮、列、分组、HTML、Markdown；自动生成的检查器；插入器；列表视图；自动保存；修订对比；预览</td></tr>
+  <tr><td>第一期</td><td>核心区块：段落、标题、列表、引用、图片、图集、视频、嵌入、代码、表格、分隔线、按钮、列、分组、HTML、Markdown；自动生成的检查器；插入器；列表视图；自动保存；修订对比；预览。<strong>状态（2026-10-25）</strong>：阶段 7 做完，除 HTML / Markdown 区块外均已落地（见上方总览）</td></tr>
   <tr><td>第二期</td><td>样板与同步样板、区块钩子、绑定、查询循环、区域（侧栏 / 页脚）可视化编辑</td></tr>
   <tr><td>第三期</td><td>站点编辑器（区块模板）、全局样式可视化编辑</td></tr>
   <tr><td>远期</td><td>多人实时协作。吸取 WordPress 7.0 的教训：协作同步数据从一开始就放在专用表 / 专用通道（SignalR + Yjs 更新流），不借用内容表或字段存储</td></tr>

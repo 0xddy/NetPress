@@ -17,7 +17,7 @@ import { useModule } from "../plugins/useModule";
 import type { BlockDefinition } from "../schema/definitions";
 import { clampColumns } from "../schema/schema";
 import { Icon } from "../ui/icon";
-import { DropMenu, SEPARATOR, menuLabel, type MenuItem } from "../ui/menu";
+import { DropMenu, SEPARATOR, menuLabel, valueLabel, type MenuItem } from "../ui/menu";
 import type { EditorStore } from "../ui/store";
 import { IconButton, Sep, TextButton } from "./parts";
 
@@ -177,7 +177,7 @@ function GallerySegment(props: SegmentProps) {
       <Sep />
       {media.canPick && <TextButton label="添加" onClick={() => void add()} />}
       <DropMenu
-        label="列数"
+        label={valueLabel("列数", `${columns} 列`)}
         items={columnItems}
         buttonClass="np-btn np-btn--ghost np-btn--sm"
         onClose={() => props.store.canvas.view.focus()}
@@ -308,16 +308,17 @@ function ColumnsSegment(props: SegmentProps) {
     checked: current?.id === preset.id,
     onSelect: () => props.run(applyColumnsPreset(codec, preset), `布局：${preset.label}`),
   }));
+  const shown = current?.label ?? `${props.target.node.childCount} 栏`;
   return (
     <>
       <Sep />
       <DropMenu
-        label="布局"
+        label={valueLabel("布局", shown)}
         items={items}
         buttonClass="np-btn np-btn--ghost np-btn--sm"
         onClose={() => view.focus()}
       >
-        {current?.label ?? `${props.target.node.childCount} 栏`}
+        {shown}
         <Icon name="chevron-down" size={14} />
       </DropMenu>
     </>
@@ -412,16 +413,17 @@ function CodeSegment(props: SegmentProps) {
     onSelect: () =>
       patch(props, { language: item.id }, item.id ? `语言：${item.label}` : "已清除语言"),
   }));
+  const shown = known && known.id ? known.label : language || "语言";
   return (
     <>
       <Sep />
       <DropMenu
-        label="语言"
+        label={valueLabel("语言", shown)}
         items={items}
         buttonClass="np-btn np-btn--ghost np-btn--sm"
         onClose={() => props.store.canvas.view.focus()}
       >
-        {known && known.id ? known.label : language || "语言"}
+        {shown}
         <Icon name="chevron-down" size={14} />
       </DropMenu>
     </>

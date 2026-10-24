@@ -58,6 +58,8 @@ export interface RevisionsAppProps {
   readonly fetcher?: typeof fetch | undefined;
   /** 恢复成功后去哪（测试里换掉 location.assign）。 */
   readonly navigate?: ((url: string) => void) | undefined;
+  /** 读屏播报（右栏是异步载入的，看不见的人要知道比出来了）。 */
+  readonly announce?: ((text: string) => void) | undefined;
 }
 
 const EMPTY_TREE: BlockTree = { v: 1, blocks: [] };
@@ -202,6 +204,19 @@ function runLabel(rows: readonly BlockRow[]): string {
   return `第 ${a}–${b} 个区块 ${titles}无变化`;
 }
 
+/** 正文那一行的概要（也用来播报）。 */
+export function bodySummary(diff: TreeDiff): string {
+  if (diff.changed + diff.added + diff.removed + diff.moved === 0) return "正文没有改动";
+  return [
+    diff.changed > 0 ? `${diff.changed} 处改动` : null,
+    diff.added > 0 ? `${diff.added} 处新增` : null,
+    diff.removed > 0 ? `${diff.removed} 处删除` : null,
+    diff.moved > 0 ? `${diff.moved} 处移动` : null,
+  ]
+    .filter((text): text is string => text !== null)
+    .join("，");
+}
+
 function TextRow(props: {
   readonly label: string;
   readonly before: string;
@@ -295,6 +310,12 @@ export function RevisionsApp(props: RevisionsAppProps) {
     [current, before, definitions],
   );
 
+  // 右栏比出来了说一句（「正在载入…」的时候读屏那边是静的）
+  const announce = props.announce;
+  useLayoutEffect(() => {
+    if (diff) announce?.(`已载入对比：${bodySummary(diff)}`);
+  }, [diff, announce]);
+
   const restore = async () => {
     if (!selectedItem) return;
     if (!window.confirm("恢复到这个版本？现在的内容会先存成一条修订。")) return;
@@ -309,6 +330,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
           fetcher,
         },
       );
+      announce?.("已恢复");
       (props.navigate ?? ((url) => window.location.assign(url)))(props.editUrl);
     } catch (e) {
       setError(e instanceof Error ? e.message : "恢复失败");
@@ -332,41 +354,43 @@ export function RevisionsApp(props: RevisionsAppProps) {
             <span class="np-check__text">含自动保存</span>
           </label>
         </div>
-        <ul class="npe-rev__items" role="listbox" aria-label="选一版与当前版本对比">
-          <li>
-            <div class="npe-rev__item npe-rev__item--current" aria-current="true">
-              <span class="npe-rev__line">
-                <span class="np-badge">当前版本</span>
-                <span>{payload.current.author}</span>
-                <span class="npe-rev__meta" title={payload.current.atFull}>
-                  {payload.current.at}
-                </span>
+        {/* 当前版本那行不可选，所以在列表框外面：role=listbox 里只放 role=option */}
+        <div class="npe-rev__items">
+          <div class="npe-rev__item npe-rev__item--current" aria-current="true">
+            <span class="npe-rev__line">
+              <span class="np-badge">当前版本</span>
+              <span>{payload.current.author}</span>
+              <span class="npe-rev__meta" title={payload.current.atFull}>
+                {payload.current.at}
               </span>
-              <span class="npe-rev__title">{payload.current.title || "（无标题）"}</span>
-            </div>
-          </li>
-          {visible.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                class="npe-rev__item"
-                role="option"
-                aria-selected={item.id === selected}
-                onClick={() => setSelected(item.id)}
-              >
-                <span class="npe-rev__line">
-                  <span>{item.kindLabel}</span>
-                  {item.isCurrent && <span class="npe-rev__same">同当前</span>}
-                  <span>{item.author}</span>
-                  <span class="npe-rev__meta" title={item.atFull}>
-                    {item.at}
+            </span>
+            <span class="npe-rev__title">{payload.current.title || "（无标题）"}</span>
+          </div>
+          {visible.length > 0 && (
+            <div class="npe-rev__opts" role="listbox" aria-label="选一版与当前版本对比">
+              {visible.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  class="npe-rev__item"
+                  role="option"
+                  aria-selected={item.id === selected}
+                  onClick={() => setSelected(item.id)}
+                >
+                  <span class="npe-rev__line">
+                    <span>{item.kindLabel}</span>
+                    {item.isCurrent && <span class="npe-rev__same">同当前</span>}
+                    <span>{item.author}</span>
+                    <span class="npe-rev__meta" title={item.atFull}>
+                      {item.at}
+                    </span>
                   </span>
-                </span>
-                <span class="npe-rev__title">{item.title || "（无标题）"}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+                  <span class="npe-rev__title">{item.title || "（无标题）"}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         {visible.length === 0 && <p class="npe-rev__note">还没有修订。</p>}
       </aside>
 
@@ -418,18 +442,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                   <div class="npe-cmp__kind">
                     <strong>正文</strong>
                   </div>
-                  <div class="npe-cmp__body">
-                    {diff.changed + diff.added + diff.removed + diff.moved === 0
-                      ? "正文没有改动"
-                      : [
-                          diff.changed > 0 ? `${diff.changed} 处改动` : null,
-                          diff.added > 0 ? `${diff.added} 处新增` : null,
-                          diff.removed > 0 ? `${diff.removed} 处删除` : null,
-                          diff.moved > 0 ? `${diff.moved} 处移动` : null,
-                        ]
-                          .filter((s): s is string => s !== null)
-                          .join("，")}
-                  </div>
+                  <div class="npe-cmp__body">{bodySummary(diff)}</div>
                 </div>
                 {groups.map((group) => {
                   if (group.kind === "row") {

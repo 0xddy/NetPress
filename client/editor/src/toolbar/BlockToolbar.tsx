@@ -19,7 +19,7 @@ import {
 } from "../canvas/blocks";
 import type { AttributeSchema } from "../schema/definitions";
 import { Icon } from "../ui/icon";
-import { DropMenu, SEPARATOR, type MenuItem } from "../ui/menu";
+import { DropMenu, SEPARATOR, valueLabel, type MenuItem } from "../ui/menu";
 import { px, relativeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
@@ -313,7 +313,7 @@ function SingleToolbar({
       )}
       {widthItems.length > 0 && (
         <DropMenu
-          label="宽度"
+          label={valueLabel("宽度", WIDTH_LABELS[current])}
           items={widthItems}
           buttonClass="np-btn np-btn--ghost np-btn--sm"
           onClose={focus}

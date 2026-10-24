@@ -46,6 +46,7 @@ function create(
   el: HTMLFormElement | null,
   fetcher: typeof fetch,
   tree: () => unknown = () => TREE,
+  announce?: (text: string) => void,
 ): Autosave {
   const saver = createAutosave({
     context: CTX,
@@ -55,6 +56,7 @@ function create(
     delay: 1000,
     fetcher,
     now: () => new Date(2026, 9, 25, 17, 3),
+    announce,
   });
   created.push(saver);
   return saver;
@@ -135,6 +137,31 @@ describe("自动保存", () => {
     );
     expect(saver.pending).toBe(true);
     expect(warn).toHaveBeenCalled();
+  });
+
+  it("存上了与没存上都播报给读屏", async () => {
+    const good: string[] = [];
+    const ok = create(
+      form(),
+      fakeFetch().fetcher,
+      () => TREE,
+      (text) => good.push(text),
+    );
+    ok.markChanged();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(good).toEqual(["已自动保存 17:03"]);
+
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const bad: string[] = [];
+    const failing = create(
+      form(),
+      fakeFetch(500).fetcher,
+      () => TREE,
+      (text) => bad.push(text),
+    );
+    failing.markChanged();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(bad).toEqual(["自动保存失败，稍后再试"]);
   });
 
   it("flush 立刻发；没改动就不发", async () => {

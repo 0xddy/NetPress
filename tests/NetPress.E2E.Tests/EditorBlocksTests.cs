@@ -64,7 +64,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await InsertAsync(page, "多列");
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(toolbar).ToHaveAttributeAsync("aria-label", "多列");
-        await toolbar.Locator("button[aria-label=布局]").ClickAsync();
+        await toolbar.Locator("button[aria-label^=布局]").ClickAsync();
         await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "三栏均分" }).ClickAsync();
         var columns = page.Locator(".npe-doc > .npe-columns");
         await Assertions.Expect(columns.Locator(":scope > .npe-column")).ToHaveCountAsync(3);

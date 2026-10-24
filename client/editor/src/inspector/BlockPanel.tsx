@@ -18,6 +18,7 @@ import { DropMenu } from "../ui/menu";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { blockEditProps } from "../plugins/props";
 import { useModule } from "../plugins/useModule";
+import { attributeSaid } from "./announce";
 import { AttributeControls, editableAttributes } from "./attributes";
 import { Box, SupportsPanels } from "./supports";
 
@@ -79,8 +80,16 @@ export function BlockPanel({ store, announce }: BlockPanelProps) {
   const plugins = store.canvas.plugins;
   const module = useModule(store, definition);
   const autoInspector = module?.autoInspector !== false;
+  // 改属性：看不见的那几类（对齐、样式、间距、开关）顺手播一句
   const setAttrs = (patch: Readonly<Record<string, unknown>>) => {
-    setBlockAttrs(patch)(view.state, view.dispatch);
+    if (!setBlockAttrs(patch)(view.state, view.dispatch)) return;
+    for (const [name, value] of Object.entries(patch)) {
+      const said = attributeSaid(definition, store.palette, name, value);
+      if (said !== null) {
+        announce(said);
+        break;
+      }
+    }
   };
   const run = (
     command: Parameters<typeof typeMenuItems>[2] extends (c: infer C, ...r: never[]) => void

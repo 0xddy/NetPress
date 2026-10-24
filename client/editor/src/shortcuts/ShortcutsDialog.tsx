@@ -84,7 +84,8 @@ export function ShortcutsDialog(props: ShortcutsDialogProps) {
           <Icon name="close" size={18} />
         </button>
       </div>
-      <div class="np-dialog__body">
+      {/* 这一块会滚（六组键位比面板高）：没有可聚焦的内容，键盘用户滚不动它，所以自己可聚焦 */}
+      <div class="np-dialog__body" tabIndex={0}>
         <div class="npe-sc__cols">
           {COLUMNS.map((groups, column) => (
             <div key={column}>

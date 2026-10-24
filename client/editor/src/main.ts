@@ -114,6 +114,7 @@ export function createEditor(
       content: { id: options.content.id, type: options.content.type },
       getTree: () => canvas.getTree(),
       form,
+      announce: announcer.announce,
     });
     autosave = saver;
     const unsubscribe = store.subscribe((transaction) => {

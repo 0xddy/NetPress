@@ -9,6 +9,7 @@ import type { Command } from "prosemirror-state";
 import { duplicateBlocks, moveBlocks, removeBlocks, selectBlockAt } from "../canvas/blocks";
 import { Icon } from "../ui/icon";
 import { DropMenu, SEPARATOR, type MenuItem } from "../ui/menu";
+import { scrollBehavior } from "../ui/motion";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { countWords } from "../ui/words";
 import { buildTree, currentRowIndex, filterRows, type TreeRow } from "./tree";
@@ -70,11 +71,11 @@ export function ListView(props: ListViewProps) {
   // 画布里换了选区：当前行跟着选区走
   useEffect(() => setCursor(null), [state.selection]);
 
-  // 当前行滚进视野（jsdom 里没有 scrollIntoView）
+  // 当前行滚进视野（jsdom 里没有 scrollIntoView）；开了「减少动态效果」就不平滑
   useEffect(() => {
     if (current < 0) return;
     const row = treeRef.current?.querySelector<HTMLElement>(`[data-row="${current}"]`);
-    row?.scrollIntoView?.({ block: "nearest" });
+    row?.scrollIntoView?.({ block: "nearest", behavior: scrollBehavior() });
   }, [current]);
 
   const run = (command: Command): boolean => command(view.state, view.dispatch);

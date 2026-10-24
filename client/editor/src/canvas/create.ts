@@ -29,6 +29,7 @@ import {
   NodeSelection,
   Plugin,
   TextSelection,
+  type Command,
   type Transaction,
 } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
@@ -37,7 +38,13 @@ import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema, canvasKind, nodeName } from "../schema/schema";
 import { newId } from "../serialize/ids";
 import { createCodec, docToTree, treeToDoc, type Codec } from "../serialize/json";
-import { duplicateBlocks, extendBlockSelection, insertParagraph, moveBlocks } from "./blocks";
+import {
+  blockRange,
+  duplicateBlocks,
+  extendBlockSelection,
+  insertParagraph,
+  moveBlocks,
+} from "./blocks";
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
 import { clearFormats } from "./marks";
 import { decorationsPlugin } from "./decorations";
@@ -151,17 +158,52 @@ export function idsPlugin(): Plugin {
   });
 }
 
-function buildKeymap(schema: Schema) {
+/**
+ * 顶层多选的块数变了、或往画布里拖放落位时说一句（第 10 周）。
+ * 放在插件数组最后：文件拖入由 filesPlugin 先接住（它自己播「正在上传…」），这里不会重复播。
+ */
+function announcePlugin(announce: (text: string) => void): Plugin {
+  let count = 0;
+  return new Plugin({
+    props: {
+      handleDrop(_view, _event, _slice, moved) {
+        announce(moved ? "已移动" : "已放下");
+        return false;
+      },
+    },
+    view() {
+      return {
+        update(view, previous) {
+          if (view.state.selection === previous.selection) return;
+          const next = blockRange(view.state)?.count ?? 0;
+          if (next === count) return;
+          count = next;
+          if (next > 1) announce(`已选 ${next} 个区块`);
+        },
+      };
+    },
+  });
+}
+
+function buildKeymap(schema: Schema, announce: (text: string) => void) {
   const paragraph = schema.nodes[nodeName("core/paragraph")]!;
   const heading = schema.nodes[nodeName("core/heading")];
   const listItem = schema.nodes[nodeName("core/list-item")];
+  // 命令成了就说一句（键盘走的这条路上没有按钮可看）
+  const said =
+    (command: Command, text: string): Command =>
+    (state, dispatch, view) => {
+      if (!command(state, dispatch, view)) return false;
+      if (dispatch) announce(text);
+      return true;
+    };
   const bindings: Record<
     string,
     (state: EditorState, dispatch?: (tr: Transaction) => void, view?: EditorView) => boolean
   > = {
-    "Mod-z": undo,
-    "Shift-Mod-z": redo,
-    "Mod-y": redo,
+    "Mod-z": said(undo, "已撤销"),
+    "Shift-Mod-z": said(redo, "已重做"),
+    "Mod-y": said(redo, "已重做"),
     "Mod-b": toggleMark(schema.marks.strong!),
     "Mod-i": toggleMark(schema.marks.em!),
     "Mod-u": toggleMark(schema.marks.underline!),
@@ -173,11 +215,11 @@ function buildKeymap(schema: Schema) {
   bindings.Escape = toggleTopLevelBlockSelection();
   bindings.Enter = chainCommands(exitCaption(schema), splitHeadingToParagraph(schema));
   // 区块级（E7）：移动、重复、前后插入、整块多选
-  bindings["Ctrl-Alt-ArrowUp"] = moveBlocks(-1);
-  bindings["Ctrl-Alt-ArrowDown"] = moveBlocks(1);
-  bindings["Shift-Mod-d"] = duplicateBlocks;
-  bindings["Ctrl-Alt-t"] = insertParagraph("before");
-  bindings["Ctrl-Alt-y"] = insertParagraph("after");
+  bindings["Ctrl-Alt-ArrowUp"] = said(moveBlocks(-1), "已上移");
+  bindings["Ctrl-Alt-ArrowDown"] = said(moveBlocks(1), "已下移");
+  bindings["Shift-Mod-d"] = said(duplicateBlocks, "已重复一份");
+  bindings["Ctrl-Alt-t"] = said(insertParagraph("before"), "已插入段落");
+  bindings["Ctrl-Alt-y"] = said(insertParagraph("after"), "已插入段落");
   bindings["Shift-ArrowUp"] = extendBlockSelection(-1);
   bindings["Shift-ArrowDown"] = extendBlockSelection(1);
   if (listItem) {
@@ -265,7 +307,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     buildInputRules(schema),
     // 表格里的 Tab / Enter 先于通用键位
     tableKeymap(),
-    buildKeymap(schema),
+    buildKeymap(schema, announce),
     keymap(baseKeymap),
     history({ newGroupDelay: 500 }),
     dropCursor({ class: "npe-dropcursor", width: 2 }),
@@ -275,7 +317,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     decorationsPlugin(),
     // 文件先于文本粘贴：剪贴板里有图就上传
     filesPlugin({ media, announce }),
-    createPastePlugin(codec),
+    createPastePlugin(codec, announce),
+    announcePlugin(announce),
   ];
   const state = EditorState.create({ doc: treeToDoc(codec, options.tree), plugins: plugins() });
   element.classList.add("npe-canvas");

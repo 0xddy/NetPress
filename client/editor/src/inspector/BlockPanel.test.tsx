@@ -94,7 +94,7 @@ describe("检查器 · 区块标签", () => {
   });
 
   it("supports：样式变体、对齐、颜色、间距、锚点都落到属性上，画布带同样的类", async () => {
-    const { ui, canvas } = setup(THREE, (c) =>
+    const { ui, canvas, said } = setup(THREE, (c) =>
       c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 6))),
     );
     expect(ui.querySelector(".npe-insp__title strong")!.textContent).toBe("分组");
@@ -138,6 +138,8 @@ describe("检查器 · 区块标签", () => {
     expect(dom.className).toContain("has-padding-20");
     expect(dom.className).toContain("is-style-boxed");
     expect(dom.id).toBe("intro");
+    // 画布上看不出变化的播一句；颜色与锚点眼睛看得见，不播
+    expect(said).toEqual(["样式：带框", "对齐：宽", "内边距：小"]);
   });
 
   it("没选中、多选、未知区块各有说法", async () => {

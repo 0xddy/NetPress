@@ -18,6 +18,8 @@ export interface AutosaveOptions {
   readonly form?: HTMLFormElement | null | undefined;
   /** 状态文字放哪（页头的「已自动保存 17:03」）。 */
   readonly status?: HTMLElement | null | undefined;
+  /** 读屏播报（状态文字看不见的时候也要知道存上了没）。 */
+  readonly announce?: ((text: string) => void) | undefined;
   /** 停多久发（毫秒），缺省 10 秒。 */
   readonly delay?: number | undefined;
   readonly fetcher?: typeof fetch | undefined;
@@ -74,6 +76,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     return !checked || checked.value !== "text";
   };
   const say = (text: string) => {
+    options.announce?.(text);
     if (!status) return;
     status.textContent = text;
     status.hidden = false;

@@ -12,13 +12,13 @@ const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
 
 const views: EditorView[] = [];
 
-function open(): EditorView {
+function open(announce?: (text: string) => void): EditorView {
   const element = document.createElement("div");
   document.body.appendChild(element);
   const view = new EditorView(element, {
     state: EditorState.create({
       doc: treeToDoc(codec, null),
-      plugins: [createPastePlugin(codec)],
+      plugins: [createPastePlugin(codec, announce)],
     }),
   });
   views.push(view);
@@ -102,5 +102,32 @@ describe("粘贴插件", () => {
     const types = docToTree(codec, view.state.doc).blocks.map((block) => block.type);
     expect(types).toContain("core/heading");
     expect(types.filter((type) => type === "core/paragraph").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("播报粘进来几个区块；行内粘贴与一句话不播", () => {
+    const said: string[] = [];
+    const view = open((text) => said.push(text));
+    paste(view, { "text/plain": "# 标题\n\n- 一项\n- 二项" });
+    expect(said).toEqual(["已粘贴 2 个区块"]);
+
+    // 整块粘贴（复制出去的区块粘回来）：切片两头都是闭合的
+    const block = treeToDoc(codec, {
+      v: 1,
+      blocks: [{ id: "x", type: "core/paragraph", attrs: { text: "块" } }],
+    }).content;
+    view.someProp("transformPasted", (f) => f(new Slice(block, 0, 0), view, false));
+    expect(said).toEqual(["已粘贴 2 个区块", "已粘贴 1 个区块"]);
+
+    // 行内粘贴（openStart 不为 0）与单行文字：不播
+    view.someProp("transformPasted", (f) => f(new Slice(block, 1, 1), view, false));
+    paste(view, { "text/plain": "一句普通的话。" });
+    expect(said).toHaveLength(2);
+  });
+
+  it("粘一个视频地址播「已插入嵌入」", () => {
+    const said: string[] = [];
+    const view = open((text) => said.push(text));
+    expect(paste(view, { "text/plain": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" })).toBe(true);
+    expect(said).toEqual(["已插入嵌入"]);
   });
 });

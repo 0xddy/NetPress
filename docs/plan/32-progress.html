@@ -14,6 +14,44 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-25 · 阶段 7 第 10 周：性能、无障碍与收尾——真编辑页 200 区块基准、旧内容往返、axe 走查、屏幕阅读器播报、减少动效、验收对照</h2>
+<p>按 <a href="38-block-editor-phase7.html">38</a> §六第 10 周开工（用户：「按推荐自动往下推进」）。这周不加功能：把 §七的验收逐条跑一遍并记下证据，无障碍补齐（axe 扩到编辑器各种打开状态与修订页、播报补全、减少动效），18 / 19 写实现状态总览。阶段 7 到此收尾；缓冲周（11–12）的项与 E1–E9 的意见等用户定。</p>
+
+<h3>验收对照（38 §七）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>证据</th></tr>
+  <tr><td>验收一：用编辑器排出含两栏、图片、嵌套分组的落地页，Aurora 前台渲染正确</td><td>通过</td><td>E2E <code>EditorBlocksTests.排出落地页并在前台渲染正确</code>（第 7 周：标题、图片空态与上传、多列两栏、表格、按钮组、分隔线、嵌套分组 → 发布 → 前台逐个断言）、<code>嵌入填地址出预览图集上传出格子</code>；真宿主手测（第 7 周）</td></tr>
+  <tr><td>验收二：只写 C# 的插件区块在编辑器里可插入、可配置、可预览</td><td>通过</td><td>E2E <code>EditorPluginBlocksTests.插件区块可插入可配置可预览并在前台渲染</code>（第 8 周：装 Events 包 → 活动卡片预览空态 + 自动检查器 → 近期活动的编辑模块 → 发布 → 前台）；模板项目「提示框」区块与校验脚本</td></tr>
+  <tr><td>验收三：200 个区块的长文输入延迟 p95 &lt; 50 ms</td><td>通过（p95 ≈ 15 ms）</td><td>E2E <code>EditorBenchmarkTests.真编辑器二百个区块的输入延迟p95低于50毫秒</code>（执行者）：登录后用 API 建一篇 200 个区块的文章（段落为主，每 10 个夹标题 / 列表 / 引用），打开真编辑页，在画布上以 <code>beforeinput</code> → <code>MutationObserver</code> → 下一帧 rAF 量每次按键到画面更新（与第 1 周验证页同一条线）；打 114 字、样本 111 个：p50 5.0 ms、p95 15.0–15.6 ms、max 16.8–18.7 ms（三次一致）。1000 个区块只记录：p50 19 ms、p95 20.6–21.1 ms、max 42–45 ms。数字在 <code>artifacts/editor-bench/latency.json</code>（不进仓库）</td></tr>
+  <tr><td>旧内容（第 3 周编辑器与命令行建的）打开、保存后前台输出不变</td><td>通过</td><td>E2E <code>EditorBenchmarkTests.旧内容打开保存后前台不变</code>（执行者）：API 用 <code>text</code>（走 <code>BlockTree.FromText</code>，与命令行建内容同一条路）建一篇已发布文章，访客取前台正文 HTML；管理员打开编辑页不改直接「更新」，再打一个空格退掉让编辑器真的往返一次再「更新」；三次前台 HTML 逐字节一致（含 <code>&amp;lt;b&amp;gt;</code> 与 <code>&amp;amp;</code> 的实体原样），隐藏字段仍是 3 个 core/paragraph</td></tr>
+  <tr><td>主题用 blocks/core/quote.liquid 覆盖引用区块生效</td><td>通过</td><td>第 3 周：<code>BlockThemingTests</code>（主题的 <code>blocks/core/quote.liquid</code> 被认出来并优先于核心的 C# 渲染器，渲染出模板的输出）；18「服务端渲染」实现状态</td></tr>
+  <tr><td>修订对比按区块显示增删改并能恢复</td><td>通过</td><td>第 9 周：E2E <code>EditorRevisionsTests.改两稿后对比并恢复</code>、Admin <code>ContentRevisionsTests</code>、diff vitest 31</td></tr>
+  <tr><td>Playwright 覆盖发文（新编辑器）、插入插件区块、键盘操作、输入法</td><td>通过</td><td><code>PublishFlowTests</code>、<code>EditorFlowTests</code>（含 CDP 输入法合成）、<code>EditorInteractionTests</code>（插入器、斜杠菜单、工具栏、行内格式、多选与快捷键面板、列表视图键盘）、<code>EditorPluginBlocksTests</code>、<code>EditorSpikeTests</code>；全量 35 个</td></tr>
+  <tr><td>axe 无严重问题</td><td>通过（12 个状态零违例）</td><td>E2E <code>AccessibilityTests</code>（执行者）拆成两条、12 个状态各扫一次：原有 6 页 + 编辑页里内容丰富的文章（Markdown 粘出标题 / 两段 / 列表 / 引用 / 分隔线，插入器插表格、图片空态、多列）、检查器「区块」标签、列表视图、插入器面板、快捷键面板、修订对比页（存两稿、等对比行出现）。走查出 4 条、全修在编辑器里：<code>label-content-name-mismatch</code>（「布局」按钮可见文字是「两栏均分」→ 按钮名改成「布局：两栏均分」，列数 / 语言 / 宽度同修）、<code>scrollable-region-focusable</code>（快捷键面板会滚的正文 → <code>tabIndex=0</code>）、<code>aria-required-children</code> / <code>aria-required-parent</code>（修订列表 <code>ul[role=listbox] &gt; li &gt; button[role=option]</code> → <code>div[role=listbox] &gt; button[role=option]</code>，「当前版本」挪到列表框外）。修后连 moderate / minor 都是 0；Razor 页面没有违例</td></tr>
+  <tr><td>Release 零警告、format 干净、Debug / Release 全绿</td><td>通过</td><td>门禁：Release 构建零警告；Release 测试 1000 个、Debug 测试 1000 个全绿（962 过、38 个门控跳过）；<code>dotnet format</code> 无差异。E2E（<code>NETPRESS_E2E=1</code>）35 个全绿：原有 32 个 + <code>EditorBenchmarkTests</code> 2 个 + <code>AccessibilityTests</code> 拆成 2 个（+1）；<code>EditorBlocksTests</code> 的「布局」按钮选择器改成前缀匹配。客户端：editor vitest 444 个（+24：播报 / 减少动效 / 菜单名 / 快捷键面板 / 修订页）、npui 35 个，<code>tsc</code>（editor 与 editor-sdk）/ eslint / stylelint / Prettier 零告警。</td></tr>
+</table></div>
+
+<h3>本周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>基准与往返（执行者）</td><td><code>tests/NetPress.E2E.Tests/EditorBenchmarkTests.cs</code>：真编辑页 200 / 1000 区块输入延迟（量法与第 1 周验证页同源，数字写 <code>artifacts/editor-bench/latency.json</code>）；旧内容往返（API 用 <code>text</code> 建已发布文章 → 前台 HTML → 编辑页不改直接「更新」→ 前台 HTML 逐字节比）</td></tr>
+  <tr><td>无障碍（执行者）</td><td>axe 扩到 12 个状态并修掉 4 条违例（见验收表）；播报补全：撤销 / 重做（按钮与快捷键）、键盘的上移 / 下移 / 重复 / 插入段落、顶层多选「已选 N 个区块」（块数变了才播）、粘贴「已粘贴 N 个区块」/「已插入嵌入」、拖放落位、自动保存成功 / 失败、修订对比页「已载入对比：…」与「已恢复」（新建播报区）、检查器里画布看不出的属性改动（对齐 / 样式 / 内边距 / 有序，新 <code>inspector/announce.ts</code>）；播报区核对（polite + atomic、挪出视口不 display:none、同句先清空再写）钉进 <code>ui/announce.test.ts</code>。减少动效：<code>editor.css</code> 末尾一段 <code>prefers-reduced-motion</code>（范围 .npe-editor / .npe-canvas / .npe-insp，关 animation / transition / scroll-behavior，散落的两小段删掉）、<code>revisions.css</code> 一段、<code>ui/motion.ts</code>（<code>scrollBehavior()</code>）用在列表视图滚到当前行。留意：<code>.np-dialog__body</code> 是 npui 共享类，Blazor 那边内容长到会滚的对话框会撞同一条规则，这周只修了编辑器自己的</td></tr>
+  <tr><td>文档（主管）</td><td>18 顶部「实现状态总览」表（各节已做 / 部分 / 出入）与分期状态；19「阶段 7 收尾」接口一览；32 本条验收对照；README</td></tr>
+  <tr><td>测试</td><td>门禁：Release 构建零警告；Release 测试 1000 个、Debug 测试 1000 个全绿（962 过、38 个门控跳过）；<code>dotnet format</code> 无差异。E2E（<code>NETPRESS_E2E=1</code>）35 个全绿：原有 32 个 + <code>EditorBenchmarkTests</code> 2 个 + <code>AccessibilityTests</code> 拆成 2 个（+1）；<code>EditorBlocksTests</code> 的「布局」按钮选择器改成前缀匹配。客户端：editor vitest 444 个（+24：播报 / 减少动效 / 菜单名 / 快捷键面板 / 修订页）、npui 35 个，<code>tsc</code>（editor 与 editor-sdk）/ eslint / stylelint / Prettier 零告警。</td></tr>
+</table></div>
+
+<h3>本周做出的决定与发现</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>事项</th><th>决定 / 发现</th></tr>
+  <tr><td>验收三在哪测</td><td>第 1 周的数字来自验证页（没有检查器、工具栏、自动保存、主题样式），本周在真编辑页重测才算数；量法同源（按键到下一帧），样本 ≥ 60</td></tr>
+  <tr><td>旧内容往返</td><td>前台输出不变。区块树层面有两处无害差异：<code>FromText</code> 建的区块没有 id、带空 <code>children</code>，编辑器往返后补了稳定 id、省掉空 children。「什么都不改就保存」时编辑器的 onChange 不触发、隐藏字段还是服务端那份，所以用例多走一步「打一个空格再退掉」才真的考到编辑器往返</td></tr>
+  <tr><td>无障碍走查的范围</td><td>axe 不只扫静态页：编辑页的插入器 / 列表视图 / 检查器 / 快捷键面板各打开一次、修订对比页载入后一次；播报按动作补（插入 / 删除 / 移动 / 变换 / 多选 / 撤销重做 / 上传 / 自动保存），文案照 COPY.md；<code>prefers-reduced-motion</code> 下关掉编辑器与对比页的过渡与平滑滚动</td></tr>
+  <tr><td>阶段 7 留下的</td><td>缓冲周（38 §六 11–12，可不做）：粘贴 Word / 在线文档的清洗、表格合并与对齐、Markdown 区块、手机布局；SDK 反馈（autoInspector 按属性、NumberControl 的 null、插件模块静态检查、SDK 发布与 CSS 类契约）；<code>BlockSchema.Validate</code> 接到保存；Liquid 区块的 raw 过滤器；恢复走 API 后的闪现消息；E1–E9 与各周的界面意见待用户审</td></tr>
+</table></div>
+
+<h3>下一步</h3>
+<p>阶段 7「区块编辑器」收尾。等用户审 E1–E9 与第 5–10 周按现稿做的界面，有意见一起返修；缓冲周的项按用户决定；下一阶段开工前先对照路线图。</p>
+
 <h2>2026-10-25 · 阶段 7 第 9 周：自动保存、修订、预览——编辑器只发区块树的自动保存、冲突对话框接对比、修订对比页（前端区块级 diff）与恢复、预览先存后看</h2>
 <p>按 <a href="38-block-editor-phase7.html">38</a> §六第 9 周开工（用户：「按推荐自动往下推进，没法推荐就按行业标准」）。核心承诺兑现：自动保存改由编辑器自己发、只带标题 / 摘要 / 区块树；版本冲突时对话框直接给「对比两个版本」；修订对比页（P06 / E8）用 Blazor 出外壳与修订列表、JS 模块在前端按区块 id 算 diff（文本区块里字级 diff），不新增接口；「预览」先把手头的改动存上再带 <code>?autosave=1</code> 打开。大纲 / 字数 / 文档面板第 6 周已随 E6 做了，本周核对未改。</p>
 
