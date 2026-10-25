@@ -235,7 +235,7 @@ function edit(button: Element): void {
   setValue(editRow, "[data-np-inline-field='order']", data.order);
   setValue(editRow, "[data-np-inline-field='template']", data.template);
 
-  // 作者：下拉里没有这一行的作者就补一项（同 WordPress）；只有一个人可选时整项藏起来
+  // 作者：下拉里没有这一行的作者就补一项（同 WordPress）；只有一个人可选时照样显示（WordPress 的 hide_if_only_one_author 在快速编辑里是关的）
   const author = editRow.querySelector<HTMLSelectElement>("[data-np-inline-field='author']");
   if (author !== null && data.author !== undefined && data.author !== "") {
     if (![...author.options].some((option) => option.value === data.author)) {
@@ -244,9 +244,6 @@ function edit(button: Element): void {
     }
 
     author.value = data.author;
-    if (author.options.length === 1) {
-      author.closest("label")?.setAttribute("hidden", "");
-    }
   }
 
   // 状态：私密走勾选框；没有到期的定时去掉「已计划」，定时的去掉「已发布」（同 WordPress）

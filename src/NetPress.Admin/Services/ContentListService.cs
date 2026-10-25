@@ -591,7 +591,8 @@ public sealed class ContentListService(
         return new ContentQuickEditOptions
         {
             CanPublish = canPublish,
-            Authors = type.Supports.HasFlag(ContentFeature.Author) ? [.. authors.Select(static u => new NpOption(u.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), u.DisplayName))] : [],
+            // 同 WordPress 的 display_name_with_login：「显示名（登录名）」
+            Authors = type.Supports.HasFlag(ContentFeature.Author) ? [.. authors.Select(static u => new NpOption(u.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{u.DisplayName}（{u.UserName}）"))] : [],
             Parents = parents,
             Taxonomies = panels,
             HasTitle = type.Supports.HasFlag(ContentFeature.Title),
@@ -599,7 +600,8 @@ public sealed class ContentListService(
             HasAuthor = type.Supports.HasFlag(ContentFeature.Author) && authors.Count > 0,
             HasParent = type.Supports.HasFlag(ContentFeature.Hierarchy),
             HasOrder = type.Supports.HasFlag(ContentFeature.Ordering),
-            HasTemplate = type.IsPublic,
+            // WordPress 只在这个类型有模板文件时才出「模板」；NetPress 没有主题模板清单，先按「分层的（页面）才出」——参考站的文章快速编辑里没有这一项
+            HasTemplate = type.IsPublic && type.Supports.HasFlag(ContentFeature.Hierarchy),
             HasPassword = type.IsPublic,
             HasSticky = type.Supports.HasFlag(ContentFeature.Sticky) && canPublish,
             HasComments = type.Supports.HasFlag(ContentFeature.Comments),

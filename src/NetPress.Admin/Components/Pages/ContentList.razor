@@ -327,8 +327,8 @@
     private static string TaxonomyLabel(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : taxonomy.Label;
 
     /// <summary>
-    /// 快速编辑的一行（照 WordPress inline_edit() 的 #inline-edit）：左栏标题 / 别名 / 日期 / 作者 / 允许评论 / 密码 –或– 私密，中栏分层分类法的复选框，
-    /// 右栏父级 / 排序 / 模板 / 标签 / 状态 + 置顶，底下「更新」「取消」、转圈与出错提示。控件挂在 np-inline-form 上。
+    /// 快速编辑的一行（照 WordPress 7.1 inline_edit() 的 #inline-edit）：左栏标题 / 别名 / 日期 / 作者（能编辑别人的内容才有，显示名（登录名））/ 密码 –或– 私密，
+    /// 中栏分层分类法的复选框，右栏父级 / 排序 / 模板 / 标签 / 允许评论 / 状态 + 置顶，底下「更新」「取消」、转圈与出错提示。控件挂在 np-inline-form 上。
     /// </summary>
     private RenderFragment QuickEditTemplate(ContentQuickEditOptions quick) => __builder =>
     {
@@ -351,20 +351,18 @@
                     }
                     <fieldset class="pg-inline__date">
                       <legend><span class="pg-inline__title">日期</span></legend>
+                      @* 同 WordPress touch_time()：每个框包在 label 里（读屏名在里面），中文的顺序是「年 月 日 时:分」；框的宽度由 size 决定（4 / 2 格），不另给 *@
                       <div class="pg-inline__stamp">
-                        <label class="np-sr" for="np-inline-aa">年</label><input class="np-input pg-inline__aa" id="np-inline-aa" name="aa" form="np-inline-form" size="4" maxlength="4" inputmode="numeric" autocomplete="off" data-np-inline-field="aa" />年
-                        <label class="np-sr" for="np-inline-mm">月</label>
-                        <select class="np-select pg-inline__mm" id="np-inline-mm" name="mm" form="np-inline-form" data-np-inline-field="mm">
+                        <label><span class="np-sr">年</span><input class="np-input pg-inline__aa" name="aa" form="np-inline-form" size="4" maxlength="4" inputmode="numeric" autocomplete="off" data-np-inline-field="aa" /></label> 年 <label><span class="np-sr">月</span><select class="np-select pg-inline__mm" name="mm" form="np-inline-form" data-np-inline-field="mm">
                           @for (var month = 1; month <= 12; month++)
                           {
                             <option value="@month.ToString("00", CultureInfo.InvariantCulture)">@(month + " 月")</option>
                           }
-                        </select>
-                        <label class="np-sr" for="np-inline-jj">日</label><input class="np-input pg-inline__jj" id="np-inline-jj" name="jj" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="jj" />日
-                        <label class="np-sr" for="np-inline-hh">时</label><input class="np-input pg-inline__hh" id="np-inline-hh" name="hh" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="hh" />:<label class="np-sr" for="np-inline-mn">分</label><input class="np-input pg-inline__mn" id="np-inline-mn" name="mn" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="mn" />
+                        </select></label> <label><span class="np-sr">日</span><input class="np-input pg-inline__jj" name="jj" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="jj" /></label> 日 <label><span class="np-sr">时</span><input class="np-input pg-inline__hh" name="hh" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="hh" /></label>:<label><span class="np-sr">分</span><input class="np-input pg-inline__mn" name="mn" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="mn" /></label>
                       </div>
                       <input type="hidden" name="origDate" form="np-inline-form" data-np-inline-orig-date />
                     </fieldset>
+                    <br class="pg-inline__clear" />
                     @if (quick.HasAuthor)
                     {
                       <label class="pg-inline__field pg-inline__author"><span class="pg-inline__title">作者</span>
@@ -375,14 +373,6 @@
                           }
                         </select>
                       </label>
-                    }
-                    @if (quick.HasComments)
-                    {
-                      @* 照 WordPress 的「允许评论」（comment_status）；没勾时浏览器不提交，另带 commentsPresent *@
-                      <div class="pg-inline__group">
-                        <input type="hidden" name="commentsPresent" value="1" form="np-inline-form" />
-                        <label class="np-check pg-inline__comments"><input type="checkbox" name="commentsOpen" value="open" form="np-inline-form" data-np-inline-comments /><span class="pg-inline__check-title">允许评论</span></label>
-                      </div>
                     }
                     @if (quick.HasPassword || quick.CanPublish)
                     {
@@ -398,7 +388,7 @@
                         }
                         @if (quick.CanPublish)
                         {
-                          <label class="np-check pg-inline__private"><input type="checkbox" name="keepPrivate" value="private" form="np-inline-form" data-np-inline-private /><span class="pg-inline__check-title">私密</span></label>
+                          <label class="np-check pg-inline__private"><input type="checkbox" name="keepPrivate" value="private" form="np-inline-form" data-np-inline-private /> <span class="pg-inline__check-title">私密</span></label>
                         }
                       </div>
                     }
@@ -455,6 +445,14 @@
                         <p class="np-help pg-inline__howto" id="@("np-inline-" + key + "-desc")">多个@(TaxonomyLabel(panel.Taxonomy))请用英文逗号（,）分开</p>
                       </div>
                     }
+                    @if (quick.HasComments)
+                    {
+                      @* 照 WordPress：「允许评论」（comment_status）在右栏、标签之后、状态之前；没勾时浏览器不提交，另带 commentsPresent。没有「允许引用通告」（NetPress 没有 pingback） *@
+                      <div class="pg-inline__group">
+                        <input type="hidden" name="commentsPresent" value="1" form="np-inline-form" />
+                        <label class="np-check pg-inline__comments"><input type="checkbox" name="commentsOpen" value="open" form="np-inline-form" data-np-inline-comments /> <span class="pg-inline__check-title">允许评论</span></label>
+                      </div>
+                    }
                     <div class="pg-inline__group">
                       <label class="pg-inline__field pg-inline__status"><span class="pg-inline__title">状态</span>
                         <select class="np-select" name="status" form="np-inline-form" data-np-inline-status>
@@ -471,7 +469,7 @@
                       {
                         @* 照 WordPress：置顶的复选框和状态下拉在同一组里（文章才有）；没勾时浏览器不提交，另带一个 stickyPresent 说明这组控件在 *@
                         <input type="hidden" name="stickyPresent" value="1" form="np-inline-form" />
-                        <label class="np-check pg-inline__sticky"><input type="checkbox" name="sticky" value="sticky" form="np-inline-form" data-np-inline-sticky /><span class="pg-inline__check-title">@("置顶这篇" + _definition!.Label)</span></label>
+                        <label class="np-check pg-inline__sticky"><input type="checkbox" name="sticky" value="sticky" form="np-inline-form" data-np-inline-sticky /> <span class="pg-inline__check-title">@("置顶这篇" + _definition!.Label)</span></label>
                       }
                     </div>
                   </div>

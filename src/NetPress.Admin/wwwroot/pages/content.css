@@ -31,45 +31,49 @@
 .pg-inline__legend { margin: 0; padding: 0.2em 0; line-height: 2.5; font-weight: var(--npa-fw-semibold); text-transform: uppercase; color: var(--npa-text-heading); }
 .pg-inline__field, .pg-inline__cats-label { display: block; margin: 0.2em 0; line-height: 2.5; }
 .pg-inline__title { margin: 0; padding: 0; }
+.pg-inline__cats-label { margin: 0.2em 0; }   /* WordPress 的 span.inline-edit-categories-label 后出，压过 span.title 的 margin: 0 */
 .pg-inline__field > .pg-inline__title { display: block; float: left; width: 6em; line-height: 2.5; }
 .pg-inline__input, .pg-inline__stamp { display: block; margin-left: 6em; }
 .pg-inline__input .np-input { width: 100%; }
 .pg-inline--post:not(.pg-inline--bulk) .pg-inline__col--right .pg-inline__field > .pg-inline__title { width: auto; padding-right: 0.5em; }
-.pg-inline .np-input, .pg-inline .np-select { min-height: 32px; height: 32px; padding: 0 8px; font-size: var(--npa-fs-lg); }
-.pg-inline .np-select { width: auto; max-width: 100%; padding-right: 24px; line-height: 2.14285714; }
+.pg-inline .np-input, .pg-inline .np-select { min-height: 32px; height: 32px; margin: 0 1px; padding: 0 8px; font-size: var(--npa-fs-lg); }   /* 左右 1px 同 WordPress forms.css 的 input, select */
+.pg-inline .np-select { width: auto; max-width: 100%; padding-right: 24px; line-height: 2.14285714; vertical-align: middle; }   /* WordPress forms.css 的 select 是 middle：在 2.5 行高的 label 里比标题低 2px、撑高 1.25px */
 .pg-inline select[name="parentId"] { max-width: 80%; }
 .pg-inline__input .np-input.pg-inline__order { width: 6em; }
 .pg-inline__col--right .pg-inline__input .np-input[name="template"] { width: 15em; max-width: 80%; }
 .pg-inline--bulk .pg-inline__input .np-input { width: 15em; max-width: 100%; }
-.pg-inline__group { clear: both; line-height: 2.5; }
+.pg-inline__group { display: flow-root; clear: both; line-height: 2.5; }   /* flow-root = WordPress 的 .wp-clearfix，把里面左浮动的那几样包住 */
 .pg-inline__check-title { margin: 0; padding: 0; }
 /* 密码 –或– 私密（WordPress 的 .inline-edit-group：三样左浮动排一行，密码框 8em、「–或–」右边距 6） */
 .pg-inline__password { float: left; margin: 0.2em 0.5em 0.2em 0; }
-.pg-inline__password .np-input { width: 8em; }
+/* 密码框不另给宽：同 WordPress，100% 撑在左浮动的 label 里 = 浏览器按 size=20 算的自然宽（1440 宽下 179px） */
 .pg-inline__or { float: left; margin: 0.2em 6px 0.2em 0; line-height: 2.5; }
-.pg-inline__private { float: left; line-height: 2.5; }
-.pg-inline__comments { line-height: 2.5; }
+/* 私密 / 允许评论 / 置顶：WordPress 的 label.alignleft（块、左浮动、上下 .2em、行高 2.5），复选框居中对齐、上提 4、右 4，后面一个空格再接文字 */
+.pg-inline__private, .pg-inline__comments, .pg-inline__sticky { display: block; float: left; margin: 0.2em 0; line-height: 2.5; }
+.pg-inline__comments { margin-right: 0.5em; }   /* 一组里第一个 label.alignleft 的右边距 */
+.pg-inline .np-check > input { margin: -4px 4px 0 0; vertical-align: middle; }
 /* 状态 + 置顶也是一行（WordPress 的 label.alignleft） */
-.pg-inline__group:has(> .pg-inline__sticky) > .pg-inline__status { float: left; margin-right: 1em; }
-.pg-inline__sticky { float: left; line-height: 2.5; }
+.pg-inline__group:has(> .pg-inline__sticky) > .pg-inline__status { float: left; margin-right: 0.5em; }
+.pg-inline__clear { clear: both; }   /* WordPress 日期 fieldset 后面的 br.clear */
 
 /* 日期：年月日时分一排，数字框居中、左右 4 */
 .pg-inline__date { float: left; width: 100%; margin: 0; padding: 0; border: 0; }
 .pg-inline__date > legend { display: block; float: left; width: 6em; padding: 0; line-height: 2.5; }
-.pg-inline__stamp { line-height: 2.5; white-space: nowrap; }
-.pg-inline__stamp .np-input { width: 3em; vertical-align: middle; text-align: center; padding: 0 4px; }
-.pg-inline__stamp .np-input.pg-inline__aa { width: 4em; }
+.pg-inline__stamp { white-space: nowrap; }
+.pg-inline__stamp label { display: inline-block; margin: 0; vertical-align: baseline; line-height: 2; }   /* WordPress 的 fieldset.inline-edit-date label */
+.pg-inline__stamp .np-input { width: auto; vertical-align: middle; text-align: center; padding: 0 4px; }   /* 宽由 size 定（年 4 格 66px、其余 2 格 53px） */
 .pg-inline__stamp .np-select { vertical-align: middle; }
 
 /* 分类复选框与批量编辑的标题列表：14em 高、细边、滚动 */
-.pg-inline__checklist, .pg-inline__titles { height: 14em; margin: 0 0 5px; padding: 0.2em 5px; overflow-y: scroll; border: 1px solid var(--npa-border-disabled); list-style: none; }
+.pg-inline__checklist, .pg-inline__titles { box-sizing: content-box; height: 14em; margin: 0 0 5px; padding: 0.2em 5px; overflow-y: scroll; border: 1px solid var(--npa-border-disabled); list-style: none; }   /* content-box：WordPress 的 14em 不含内边距与边 */
 .pg-inline__checklist li { margin: 0; }
 .pg-inline__checklist .np-check { display: inline-flex; margin: 0; padding: 3px 0; line-height: 20px; vertical-align: top; }
 .pg-inline__checklist input:indeterminate { background: var(--npa-surface); }
 
-.pg-inline__tags-label .pg-inline__title { float: none; width: auto; margin: 0.2em 0; }
+.pg-inline__tags-label { margin-top: 0; }   /* WordPress 的 label.inline-edit-tags：只有里面的标题带 .2em 上边距 */
+.pg-inline__tags-label .pg-inline__title { width: auto; margin: 0.2em 0; }   /* 仍左浮动（WordPress 的 label.inline-edit-tags span.title），100% 宽的框自己落到下一行 */
 .pg-inline__tags .np-textarea { width: 100%; height: 4em; min-height: 0; vertical-align: top; }
-.pg-inline__howto { margin: 0; color: var(--npa-text-3); }
+.pg-inline__howto { margin: 2px 0 0.8em; color: var(--npa-text-3); }   /* 参考站量得 p.howto 上 2 下 10.4 */
 
 /* 批量编辑：标题前面一个 26 方的移除按钮（左边留 23） */
 .pg-inline__ntdel-list { margin: 0; padding: 0; list-style: none; }
