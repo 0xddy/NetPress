@@ -63,6 +63,15 @@ public sealed record Content
     /// <summary>发布时间；未发布为 <see langword="null"/>。</summary>
     public DateTimeOffset? PublishedAt { get; init; }
 
+    /// <summary>访问密码（WordPress 的 <c>post_password</c>）：设了前台要输密码才看得到正文、摘要与评论；<see langword="null"/> 不保护。</summary>
+    public string? Password { get; init; }
+
+    /// <summary>置顶（WordPress 的 sticky）：首页列表排在最前。只有类型声明了 <see cref="ContentFeature.Sticky"/> 才会存。</summary>
+    public bool Sticky { get; init; }
+
+    /// <summary>是不是密码保护的。</summary>
+    public bool IsProtected => Password is not null;
+
     /// <summary>创建时间。</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
@@ -112,6 +121,8 @@ public sealed record Content
         Template = Template,
         Locale = Locale,
         PublishedAt = PublishedAt,
+        Password = Password,
+        Sticky = Sticky,
     };
 }
 
@@ -172,6 +183,12 @@ public sealed record ContentDraft(string Type)
 
     /// <summary>发布时间；状态变为已发布且这里为空时取当前时间。</summary>
     public DateTimeOffset? PublishedAt { get; init; }
+
+    /// <summary>访问密码；空白为不保护（存的时候去掉首尾空白，最长 <see cref="ContentPassword.MaxLength"/>）。</summary>
+    public string? Password { get; init; }
+
+    /// <summary>置顶；类型没声明 <see cref="ContentFeature.Sticky"/> 时忽略。</summary>
+    public bool Sticky { get; init; }
 
     /// <summary>是否新内容。</summary>
     public bool IsNew => Id is null;

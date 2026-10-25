@@ -53,6 +53,12 @@ public sealed class ContentWriteRequest
     /// <summary>发布时间（定时发布时给将来的时间）。</summary>
     public DateTimeOffset? PublishedAt { get; set; }
 
+    /// <summary>访问密码；空字符串表示去掉密码，<see langword="null"/> 不改。</summary>
+    public string? Password { get; set; }
+
+    /// <summary>置顶；<see langword="null"/> 不改。</summary>
+    public bool? Sticky { get; set; }
+
     /// <summary>并发版本；也可以用 <c>If-Match</c> 头。</summary>
     public int? Version { get; set; }
 }
@@ -320,6 +326,37 @@ public sealed class SiteSettingsRequest
 
     /// <summary>时区。</summary>
     public string? TimeZone { get; set; }
+}
+
+/// <summary>常规设置（站点行之外的那几项）。</summary>
+/// <param name="AdminEmail">管理员电子邮箱；没单独指定为 <see langword="null"/>。</param>
+/// <param name="Membership">任何人都可以注册。</param>
+/// <param name="DefaultRole">新用户默认角色。</param>
+/// <param name="DateFormat">日期格式（.NET 格式串）。</param>
+/// <param name="TimeFormat">时间格式。</param>
+/// <param name="WeekStart">一周开始于（0 = 周日 … 6 = 周六）。</param>
+public sealed record GeneralSettingsResponse(string? AdminEmail, bool Membership, string DefaultRole, string DateFormat, string TimeFormat, int WeekStart);
+
+/// <summary>改常规设置；只改给了的字段（<see langword="null"/> 表示不动）。</summary>
+public sealed class GeneralSettingsRequest
+{
+    /// <summary>管理员电子邮箱；空串表示不单独指定。</summary>
+    public string? AdminEmail { get; set; }
+
+    /// <summary>任何人都可以注册。</summary>
+    public bool? Membership { get; set; }
+
+    /// <summary>新用户默认角色。</summary>
+    public string? DefaultRole { get; set; }
+
+    /// <summary>日期格式。</summary>
+    public string? DateFormat { get; set; }
+
+    /// <summary>时间格式。</summary>
+    public string? TimeFormat { get; set; }
+
+    /// <summary>一周开始于（0–6）。</summary>
+    public int? WeekStart { get; set; }
 }
 
 /// <summary>安装前的检查（<c>GET /api/v1/setup</c>）。</summary>
@@ -1412,6 +1449,8 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(MenuWriteRequest))]
 [JsonSerializable(typeof(SiteSettingsResponse))]
 [JsonSerializable(typeof(SiteSettingsRequest))]
+[JsonSerializable(typeof(GeneralSettingsResponse))]
+[JsonSerializable(typeof(GeneralSettingsRequest))]
 [JsonSerializable(typeof(SetupCheckResponse))]
 [JsonSerializable(typeof(SetupRequest))]
 [JsonSerializable(typeof(SetupResultResponse))]

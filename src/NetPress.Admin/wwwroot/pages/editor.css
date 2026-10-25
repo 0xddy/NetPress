@@ -142,6 +142,10 @@
 .pg-misc__buttons { display: flex; align-items: center; gap: 4px; margin: 0; }
 .pg-misc__buttons .np-btn--link { padding: 0 5px; }
 .pg-misc__visibility { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 2px 0 0; }
+/* 「公开」下面的置顶、「密码保护」下面的密码框（WordPress 的 #sticky-span / #password-span）：缩进一个复选框的宽度 */
+.pg-misc__sticky, .pg-misc__password { display: block; padding-left: 21px; }
+.pg-misc__sticky[hidden], .pg-misc__password[hidden] { display: none; }
+.pg-misc__password .np-input { width: 100%; max-width: none; margin-top: 2px; font-size: var(--npa-fs-lg); }
 /* 年月日时分（WordPress #timestampdiv）：一行排开，12px 小字，年 41、日 / 时 / 分 24 宽 */
 .pg-misc__date { margin: 0 0 8px; padding: 0; border: 0; white-space: nowrap; }
 .pg-misc__date .np-input { width: 24px; min-width: 0; margin: 0 1px; padding: 6px 1px; font-size: var(--npa-fs-sm); text-align: center; }

@@ -1,4 +1,5 @@
-@* 登录（照 WordPress wp-login.php）：居中 84 标志、320 宽白卡（40 高输入框、「记住我」+ 右侧登录按钮），卡片下「忘记密码？」与「← 返回到 站点名」。
+@* 登录（照 WordPress wp-login.php）：居中 84 标志、320 宽白卡（40 高输入框、「记住我」+ 右侧登录按钮），卡片下「注册 | 忘记密码？」与「← 返回到 站点名」。
+   「注册」只在常规设置开了成员资格时出现（同 wp-login.php 的 #nav）。
    静态表单提交到 /account/login（API 子系统的 cookie 登录端点）；失败回到这页带 error=1。已登录就跳回去。刚重置过密码回到这里带 reset=1。
    交互照 wp-login.php 与 user-profile.js：失败时整张表单左右抖 3 下（is-shake，0.2s × 3）；200ms 后聚焦（失败且带回了登录名时聚焦密码框，否则聚焦登录名）并全选；
    密码框右侧「显示密码 / 隐藏密码」（visibility ↔ hidden 图标，提交前改回密文）、大写锁定提示；「记住我」旁的帮助气泡（WordPress 7.1，原生 popover）。 *@
@@ -7,6 +8,7 @@
 @attribute [AllowAnonymous]
 @inject AdminContext Admin
 @inject NavigationManager Navigation
+@inject NetPress.Settings.IGeneralSettings Settings
 <PageTitle>登录 · @Admin.Site.Name</PageTitle>
 <div class="pg-auth__login">
   <h1 class="pg-auth__logo" id="login-title">
@@ -57,7 +59,14 @@
     </div>
   </form>
 
-  <p class="pg-auth__nav"><a href="/admin/lost-password">忘记密码？</a></p>
+  <p class="pg-auth__nav">
+    @if (_register)
+    {
+      <a href="/admin/register">注册</a>
+      <span class="pg-auth__nav-sep" aria-hidden="true">|</span>
+    }
+    <a href="/admin/lost-password">忘记密码？</a>
+  </p>
   <p class="pg-auth__back"><a href="/" data-enhance-nav="false">&larr; 返回到 @Admin.Site.Name</a></p>
 </div>
 
@@ -81,11 +90,17 @@
     /// <summary>失败且带回了登录名：聚焦密码框（wp_attempt_focus 的 user_pass 分支）。</summary>
     private bool FocusPassword => !string.IsNullOrEmpty(UserName);
 
-    protected override void OnInitialized()
+    /// <summary>开着成员资格才画「注册」。</summary>
+    private bool _register;
+
+    protected override async Task OnInitializedAsync()
     {
         if (Admin.IsAuthenticated)
         {
             Navigation.NavigateTo(AdminPaths.Local(ReturnUrl) ?? AdminPaths.Root, forceLoad: true);
+            return;
         }
+
+        _register = (await Settings.GetAsync()).Membership;
     }
 }

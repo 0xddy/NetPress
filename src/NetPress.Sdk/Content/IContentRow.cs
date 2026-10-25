@@ -30,6 +30,9 @@ public interface IContentRow
     /// <summary>手动排序值。</summary>
     int SortOrder { get; }
 
+    /// <summary>置顶。</summary>
+    bool Sticky { get; }
+
     /// <summary>作者用户 ID。</summary>
     long? AuthorId { get; }
 

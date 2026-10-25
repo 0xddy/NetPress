@@ -94,7 +94,7 @@ public sealed class ContentStatusRegistry : IContentStatusRegistry, IFreezableRe
         new(ContentStatus.Pending, "待审核", IsPublic: false),
         new(ContentStatus.Scheduled, "定时发布", IsPublic: false),
         new(ContentStatus.Published, "已发布", IsPublic: true),
-        new(ContentStatus.Private, "私有", IsPublic: false),
+        new(ContentStatus.Private, "私密", IsPublic: false),
         new(ContentStatus.Trashed, "回收站", IsPublic: false),
     ];
 

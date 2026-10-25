@@ -114,6 +114,7 @@ public static class ContentEndpoints
             Search = Value(q["search"]) ?? Value(q["q"]),
             ParentId = Long(q["parent"]),
             AuthorId = Long(q["author"]),
+            Sticky = Value(q["sticky"]) is { } sticky && bool.TryParse(sticky, out var stickyValue) ? stickyValue : null,
         };
 
         // 非公开状态（状态不限时也算）：要能编辑；只能编辑自己的就只看自己的
@@ -426,6 +427,8 @@ public static class ContentEndpoints
         Template = body.Template ?? draft.Template,
         Locale = body.Locale ?? draft.Locale,
         PublishedAt = body.PublishedAt ?? draft.PublishedAt,
+        Password = body.Password is null ? draft.Password : (body.Password.Length == 0 ? null : body.Password),
+        Sticky = body.Sticky ?? draft.Sticky,
         Version = body.Version ?? draft.Version,
     };
 

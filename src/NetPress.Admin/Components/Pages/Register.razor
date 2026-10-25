@@ -1,0 +1,102 @@
+@* 注册（照 WordPress wp-login.php?action=register）：登录页同一套 pg-auth 版式——84 标志、320 宽白卡里「用户名」「电子邮箱」
+   与一句「注册确认将会通过电子邮件发送给您。」，按钮「注册」，卡片下「登录 | 忘记密码？」。匿名可用，没有外壳（AuthLayout）。
+   静态表单提交到 /account/register；成功回这页带 registered=1，失败回这页带 error= 与填过的值。
+   常规设置没开「成员资格」时这一页不存在（404，同前台 /account/register）。 *@
+@page "/admin/register"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject AdminContext Admin
+@inject NetPress.Settings.IGeneralSettings Settings
+<PageTitle>注册 · @Admin.Site.Name</PageTitle>
+<div class="pg-auth__login">
+  <h1 class="pg-auth__logo" id="login-title">
+    <a href="/" data-enhance-nav="false">
+      <svg class="pg-auth__mark" width="84" height="84" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect class="pg-auth__mark-box" width="28" height="28" rx="14"></rect><path class="pg-auth__mark-n" d="M9.5 19V9l9 10V9"></path></svg>
+      <span class="np-sr">注册</span>
+    </a>
+  </h1>
+
+  @if (!Open)
+  {
+    <NpBanner Tone="NpTone.Danger" Alert Title="错误：" class="pg-auth__notice">用户注册当前未开放。</NpBanner>
+  }
+  else
+  {
+    @if (Registered)
+    {
+      <NpBanner Tone="NpTone.Success" class="pg-auth__notice">注册完成，请查收电子邮件设置密码。</NpBanner>
+    }
+    else if (!string.IsNullOrEmpty(Error))
+    {
+      <NpBanner Tone="NpTone.Danger" Alert Title="错误：" class="pg-auth__notice">@Error</NpBanner>
+    }
+
+    <form method="post" action="/account/register" class="@NpClasses.Join("pg-auth__form", string.IsNullOrEmpty(Error) ? null : "is-shake")">
+      <AntiforgeryToken />
+      <input type="hidden" name="resetUrl" value="/admin/reset-password" />
+      <input type="hidden" name="doneUrl" value="/admin/register" />
+      <input type="hidden" name="failureUrl" value="/admin/register" />
+      <p class="pg-auth__field">
+        <label for="user-login">用户名</label>
+        <input class="np-input pg-auth__input" id="user-login" name="userName" value="@UserName" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="100" required data-np-focus-delay />
+      </p>
+      <p class="pg-auth__field">
+        <label for="user-email">电子邮箱</label>
+        <input class="np-input pg-auth__input" id="user-email" name="email" type="email" value="@Email" autocomplete="email" spellcheck="false" maxlength="256" required />
+      </p>
+      <p class="pg-auth__hint">注册确认将会通过电子邮件发送给您。</p>
+      <div class="pg-auth__submit pg-auth__submit--end">
+        <button type="submit" class="np-btn np-btn--primary">注册</button>
+      </div>
+    </form>
+  }
+
+  <p class="pg-auth__nav">
+    <a href="@AdminPaths.Login">登录</a>
+    <span class="pg-auth__nav-sep" aria-hidden="true">|</span>
+    <a href="/admin/lost-password">忘记密码？</a>
+  </p>
+  <p class="pg-auth__back"><a href="/" data-enhance-nav="false">&larr; 返回到 @Admin.Site.Name</a></p>
+</div>
+
+@code {
+    /// <summary>当前请求（静态渲染时有）：关着注册时把响应码改成 404。</summary>
+    [CascadingParameter]
+    public HttpContext? HttpContext { get; set; }
+
+    /// <summary>刚注册成功的标记（端点 302 回来带的）。</summary>
+    [SupplyParameterFromQuery(Name = "registered")]
+    public string? RegisteredFlag { get; set; }
+
+    /// <summary>端点带回来的错误整句。</summary>
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    /// <summary>失败时回填的用户名。</summary>
+    [SupplyParameterFromQuery(Name = "userName")]
+    public string? UserName { get; set; }
+
+    /// <summary>失败时回填的邮箱。</summary>
+    [SupplyParameterFromQuery(Name = "email")]
+    public string? Email { get; set; }
+
+    private bool Registered => !string.IsNullOrEmpty(RegisteredFlag);
+
+    /// <summary>常规设置里的「成员资格」。</summary>
+    private bool Open { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Open = (await Settings.GetAsync(HttpContext?.RequestAborted ?? CancellationToken.None)).Membership;
+        if (!Open && HttpContext is { Response.HasStarted: false } http)
+        {
+            // 渲染中途把响应码改成 404，Blazor 会当成「这一页不存在」，丢掉已渲染的内容去画 Router 的 NotFoundPage
+            // （那一页要登录，匿名访客拿到的就是一个空白 404）。所以等响应真要发出去时再改，内容照画。
+            http.Response.OnStarting(static state =>
+            {
+                ((HttpResponse)state).StatusCode = StatusCodes.Status404NotFound;
+                return Task.CompletedTask;
+            }, http.Response);
+        }
+    }
+}

@@ -151,6 +151,12 @@ public sealed record ContentQuery
     /// <summary>跳过查询缓存（任务、依赖请求状态的表达式钩子、管理列表用）。</summary>
     public bool NoCache { get; init; }
 
+    /// <summary>只要置顶的（<see langword="true"/>）/ 只要没置顶的（<see langword="false"/>）/ 不管（<see langword="null"/>）。</summary>
+    public bool? Sticky { get; init; }
+
+    /// <summary>置顶的排最前（首页用；其余排序不变）。按字段排序时忽略。</summary>
+    public bool StickyFirst { get; init; }
+
     /// <summary>某些类型的内容。</summary>
     /// <param name="types">类型。</param>
     /// <returns>查询。</returns>
@@ -170,7 +176,8 @@ public sealed record ContentQuery
         return route.Kind switch
         {
             RouteKind.Singular => query with { Slug = route.Slug, Ids = route.ContentId is { } id ? [id] : [], PageSize = 1 },
-            RouteKind.FrontPage or RouteKind.Archive => query,
+            RouteKind.FrontPage => query with { StickyFirst = true },
+            RouteKind.Archive => query,
             RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => query with { TermFilters = [new TermFilter(taxonomy, [term], [])] },
             RouteKind.AuthorArchive => query,   // 作者 ID 由前端控制器按 slug 查到后填入
             RouteKind.Search => query with { Search = route.Search },

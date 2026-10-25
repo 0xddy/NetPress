@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -75,7 +74,7 @@ public sealed partial class LostPasswordFlowTests(HostFixture host) : E2EFlow(ho
         {
             foreach (var file in Mails(directory).Except(before).OrderByDescending(static f => f, StringComparer.Ordinal))
             {
-                var match = LinkPattern().Match(await BodyAsync(file, cancellationToken));
+                var match = LinkPattern().Match(await MailBody.ReadAsync(file, cancellationToken));
                 if (match.Success)
                 {
                     return match.Value;
@@ -88,62 +87,6 @@ public sealed partial class LostPasswordFlowTests(HostFixture host) : E2EFlow(ho
         throw new InvalidOperationException($"60 秒内 {directory} 里没出现带重置链接的邮件。");
     }
 
-    /// <summary>一封 .eml 的纯文本正文（只有一个 text/plain 部分；按头里的传输编码解码）。</summary>
-    private static async Task<string> BodyAsync(string path, CancellationToken cancellationToken)
-    {
-        string raw;
-        try
-        {
-            raw = await File.ReadAllTextAsync(path, cancellationToken);
-        }
-        catch (IOException)
-        {
-            // 还在写
-            return "";
-        }
-
-        var normalized = raw.Replace("\r\n", "\n", StringComparison.Ordinal);
-        var separator = normalized.IndexOf("\n\n", StringComparison.Ordinal);
-        if (separator < 0)
-        {
-            return normalized;
-        }
-
-        var headers = normalized[..separator];
-        var body = normalized[(separator + 2)..];
-        if (headers.Contains("base64", StringComparison.OrdinalIgnoreCase))
-        {
-            return Encoding.UTF8.GetString(Convert.FromBase64String(WhitespacePattern().Replace(body, "")));
-        }
-
-        if (headers.Contains("quoted-printable", StringComparison.OrdinalIgnoreCase))
-        {
-            var folded = body.Replace("=\n", "", StringComparison.Ordinal);
-            return Encoding.UTF8.GetString([.. Bytes(folded)]);
-        }
-
-        return body;
-    }
-
-    private static IEnumerable<byte> Bytes(string quotedPrintable)
-    {
-        for (var i = 0; i < quotedPrintable.Length; i++)
-        {
-            if (quotedPrintable[i] == '=' && i + 2 < quotedPrintable.Length)
-            {
-                yield return Convert.ToByte(quotedPrintable.Substring(i + 1, 2), 16);
-                i += 2;
-            }
-            else
-            {
-                yield return (byte)quotedPrintable[i];
-            }
-        }
-    }
-
     [GeneratedRegex(@"https?://\S*reset-password\?\S+")]
     private static partial Regex LinkPattern();
-
-    [GeneratedRegex(@"\s")]
-    private static partial Regex WhitespacePattern();
 }

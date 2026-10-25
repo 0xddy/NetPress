@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
 using NetPress.Kernel.Shells;
 
 namespace NetPress.Routing;
@@ -21,6 +22,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<IRequestContext>(static sp => sp.GetRequiredService<RequestContext>());
             shell.AddScoped<FrontController>();
             shell.AddScoped<ContentPreviewHandler>();
+            shell.AddScoped<IContentPasswordGate, ContentPasswordGate>();
         }));
         services.AddSingleton<IShellPipelineContributor, ContentPreviewPipeline>();
         services.AddSingleton<IShellPipelineContributor, FrontControllerPipeline>();

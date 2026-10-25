@@ -233,6 +233,8 @@ public sealed class ContentStore : IContentStore
         row.SortOrder = draft.SortOrder;
         row.Template = draft.Template;
         row.PublishedAt = publishedAt?.UtcDateTime;
+        row.Password = string.IsNullOrWhiteSpace(draft.Password) ? null : draft.Password.Trim();
+        row.Sticky = draft.Sticky && type.Has(ContentFeature.Sticky);
 
         var indexRows = _fields.IndexValues(type, draft.Fields).ToList();
         var affectedTerms = new HashSet<long>(draft.Terms.Values.SelectMany(static ids => ids));
@@ -466,6 +468,11 @@ public sealed class ContentStore : IContentStore
             rows = rows.Where(c => c.AuthorId == authorId);
         }
 
+        if (query.Sticky is { } sticky)
+        {
+            rows = rows.Where(c => c.Sticky == sticky);
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
@@ -532,19 +539,35 @@ public sealed class ContentStore : IContentStore
         {
             // 只查已发布 / 定时的内容时发布时间一定有值，直接按它排，索引能用上；否则没发布的按创建时间
             var publishedOnly = query.Statuses.Count > 0 && query.Statuses.All(static s => s is ContentStatus.Published or ContentStatus.Scheduled);
-            ordered = query.Order switch
-            {
-                ContentOrder.PublishedAscending when publishedOnly => rows.OrderBy(c => c.PublishedAt).ThenBy(c => c.Id),
-                ContentOrder.PublishedAscending => rows.OrderBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
-                ContentOrder.UpdatedDescending => rows.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
-                ContentOrder.TitleAscending => rows.OrderBy(c => c.Title).ThenBy(c => c.Id),
-                ContentOrder.SortOrder => rows.OrderBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
-                ContentOrder.PublishedDescending when publishedOnly => rows.OrderByDescending(c => c.PublishedAt).ThenByDescending(c => c.Id),
-                _ => rows.OrderByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
-            };
+            // 置顶排最前（首页）：先按 Sticky 排，再接原来的次序
+            ordered = query.StickyFirst
+                ? Then(rows.OrderByDescending(c => c.Sticky), query.Order, publishedOnly)
+                : Order(rows, query.Order, publishedOnly);
         }
 
         var records = (await ordered.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
+
+        static IOrderedQueryable<IContentRow> Order(IQueryable<IContentRow> rows, ContentOrder order, bool publishedOnly) => order switch
+        {
+            ContentOrder.PublishedAscending when publishedOnly => rows.OrderBy(c => c.PublishedAt).ThenBy(c => c.Id),
+            ContentOrder.PublishedAscending => rows.OrderBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
+            ContentOrder.UpdatedDescending => rows.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
+            ContentOrder.TitleAscending => rows.OrderBy(c => c.Title).ThenBy(c => c.Id),
+            ContentOrder.SortOrder => rows.OrderBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
+            ContentOrder.PublishedDescending when publishedOnly => rows.OrderByDescending(c => c.PublishedAt).ThenByDescending(c => c.Id),
+            _ => rows.OrderByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
+        };
+
+        static IOrderedQueryable<IContentRow> Then(IOrderedQueryable<IContentRow> rows, ContentOrder order, bool publishedOnly) => order switch
+        {
+            ContentOrder.PublishedAscending when publishedOnly => rows.ThenBy(c => c.PublishedAt).ThenBy(c => c.Id),
+            ContentOrder.PublishedAscending => rows.ThenBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
+            ContentOrder.UpdatedDescending => rows.ThenByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
+            ContentOrder.TitleAscending => rows.ThenBy(c => c.Title).ThenBy(c => c.Id),
+            ContentOrder.SortOrder => rows.ThenBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
+            ContentOrder.PublishedDescending when publishedOnly => rows.ThenByDescending(c => c.PublishedAt).ThenByDescending(c => c.Id),
+            _ => rows.ThenByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
+        };
         var terms = await LoadTermsAsync([.. records.Select(static r => r.Id)], cancellationToken);
         return new ContentPage([.. records.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], page, size, total);
     }
@@ -570,6 +593,8 @@ public sealed class ContentStore : IContentStore
         text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.PageSize.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.Order.ToString()).Append('|');
+        text.Append(query.Sticky switch { true => "s1", false => "s0", null => "" }).Append('|');
+        text.Append(query.StickyFirst ? "f" : "").Append('|');
         foreach (var filter in query.FieldFilters)
         {
             text.Append(filter.Field).Append(':').Append(filter.Op.ToString()).Append(':').Append(filter.Value).Append(';');
@@ -742,6 +767,8 @@ public sealed class ContentStore : IContentStore
             SortOrder = row.SortOrder,
             Template = row.Template,
             Locale = row.Locale,
+            Password = row.Password,
+            Sticky = row.Sticky,
             PublishedAt = row.PublishedAt is { } published ? new DateTimeOffset(DateTime.SpecifyKind(published, DateTimeKind.Utc)) : null,
             CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)),
             UpdatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.UpdatedAt, DateTimeKind.Utc)),

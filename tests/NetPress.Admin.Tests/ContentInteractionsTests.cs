@@ -90,7 +90,7 @@ public sealed partial class ContentInteractionsTests
             var row = json.RootElement.GetProperty("row").GetString()!;
             Assert.StartsWith($"<tr id=\"post-{seeded.Apple}\"", row, StringComparison.Ordinal);
             Assert.Contains("苹果之歌（改）", row, StringComparison.Ordinal);
-            Assert.Contains(" — 私有", row, StringComparison.Ordinal);
+            Assert.Contains(" — 私密", row, StringComparison.Ordinal);
         }
 
         var saved = await GetAsync(site, seeded.Apple);
@@ -117,6 +117,92 @@ public sealed partial class ContentInteractionsTests
         // 没有防伪令牌：400；匿名：401
         Assert.Equal(StatusCodes.Status400BadRequest, (await site.FormAsync(Endpoints.ContentEditEndpoints.InlinePath, Fields(("type", "post"), ("id", Id(seeded.Apple))), site.Admin, headers, Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(Endpoints.ContentEditEndpoints.InlinePath, Fields(("type", "post")), cancellationToken: Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task 快速编辑保存密码私密与置顶()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var seeded = await SeedAsync(site);
+        var (token, cookie) = await CsrfAsync(site, site.Admin, "/admin/content/post");
+        var headers = Cookie(cookie);
+
+        // 快速编辑的模板里有密码框、「–或–」、私密与「置顶这篇文章」（照 WordPress 的 inline-edit-group）；每行的值带 password / sticky
+        var html = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;
+        Assert.Contains("data-np-inline-field=\"password\"", html, StringComparison.Ordinal);
+        Assert.Contains("–或–", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-inline-private", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-inline-sticky", html, StringComparison.Ordinal);
+        Assert.Contains("置顶这篇文章", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"stickyPresent\" value=\"1\"", html, StringComparison.Ordinal);
+        var inline = Regex.Match(html, $"<tr id=\"post-{seeded.Apple}\"[\\s\\S]*?data-np-inline=\"([^\"]+)\"").Groups[1].Value;
+        using (var json = JsonDocument.Parse(System.Net.WebUtility.HtmlDecode(inline)))
+        {
+            Assert.Equal("", json.RootElement.GetProperty("password").GetString());
+            Assert.False(json.RootElement.GetProperty("sticky").GetBoolean());
+        }
+
+        // 存密码 + 置顶：新的一行标注「密码保护, 置顶」
+        var response = await site.FormAsync(Endpoints.ContentEditEndpoints.InlinePath, Fields(
+            ("__RequestVerificationToken", token), ("type", "post"), ("id", Id(seeded.Apple)), ("version", Id((await GetAsync(site, seeded.Apple)).Version)), ("returnUrl", "/admin/content/post"),
+            ("title", "苹果之歌"), ("status", "publish"), ("password", "秋天"), ("stickyPresent", "1"), ("sticky", "sticky")), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        using (var json = JsonDocument.Parse(response.Body))
+        {
+            Assert.Contains(" — 密码保护, 置顶", json.RootElement.GetProperty("row").GetString(), StringComparison.Ordinal);
+        }
+
+        var saved = await GetAsync(site, seeded.Apple);
+        Assert.Equal("秋天", saved.Password);
+        Assert.True(saved.Sticky);
+
+        // 勾「私密」：状态私密、密码清掉、置顶去掉（同 WordPress wp_ajax_inline_save 的 visibility = private）
+        await site.FormAsync(Endpoints.ContentEditEndpoints.InlinePath, Fields(
+            ("__RequestVerificationToken", token), ("type", "post"), ("id", Id(seeded.Apple)), ("version", Id(saved.Version)), ("returnUrl", "/admin/content/post"),
+            ("title", "苹果之歌"), ("status", "publish"), ("keepPrivate", "private"), ("password", "秋天"), ("stickyPresent", "1"), ("sticky", "sticky")), site.Admin, headers, Ct);
+        var secret = await GetAsync(site, seeded.Apple);
+        Assert.Equal(ContentStatus.Private, secret.Status);
+        Assert.Null(secret.Password);
+        Assert.False(secret.Sticky);
+
+        // 密码框留空 = 不保护；表单里没有置顶那一组（stickyPresent）就不动置顶
+        await site.FormAsync(Endpoints.ContentEditEndpoints.InlinePath, Fields(
+            ("__RequestVerificationToken", token), ("type", "post"), ("id", Id(seeded.Draft)), ("version", Id((await GetAsync(site, seeded.Draft)).Version)), ("returnUrl", "/admin/content/post"),
+            ("title", "草稿一篇"), ("status", "draft"), ("password", "")), site.Admin, headers, Ct);
+        var plain = await GetAsync(site, seeded.Draft);
+        Assert.Null(plain.Password);
+        Assert.False(plain.Sticky);
+    }
+
+    [Fact]
+    public async Task 批量编辑的置顶下拉()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var seeded = await SeedAsync(site);
+        var (token, cookie) = await CsrfAsync(site, site.Admin, "/admin/content/post");
+        var html = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;
+        Assert.Contains("<option value=\"sticky\">置顶</option>", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"unsticky\">不置顶</option>", html, StringComparison.Ordinal);
+
+        async Task BulkAsync(string sticky)
+        {
+            var response = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(
+                ("__RequestVerificationToken", token), ("type", "post"), ("action", "edit"), ("returnUrl", "/admin/content/post"),
+                ("ids", Id(seeded.Apple)), ("ids", Id(seeded.Draft)), ("status", ""), ("authorId", ""), ("template", ""), ("sticky", sticky)), site.Admin, Cookie(cookie), Ct);
+            Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        }
+
+        await BulkAsync("sticky");
+        Assert.True((await GetAsync(site, seeded.Apple)).Sticky);
+        Assert.True((await GetAsync(site, seeded.Draft)).Sticky);
+
+        // 「— 无更改 —」（空值）不动它
+        await BulkAsync("");
+        Assert.True((await GetAsync(site, seeded.Apple)).Sticky);
+
+        await BulkAsync("unsticky");
+        Assert.False((await GetAsync(site, seeded.Apple)).Sticky);
+        Assert.False((await GetAsync(site, seeded.Draft)).Sticky);
     }
 
     [Fact]

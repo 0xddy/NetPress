@@ -83,6 +83,72 @@ describe("标签框", () => {
   });
 });
 
+describe("「发布」框的可见性（post.js 的 updateVisibility / save-post-visibility）", () => {
+  function mount(): void {
+    document.body.innerHTML = `<form id="np-edit">
+      <div class="pg-publish" data-np-publish data-np-publish-original="published" data-np-publish-now="2026-10-25T10:00">
+        <button type="submit" data-np-publish-save>保存草稿</button>
+        <div class="pg-misc"><span>状态：<strong data-np-misc-label>已发布</strong></span>
+          <details data-np-misc data-np-misc-status><summary>编辑</summary>
+            <select name="status" data-np-original="published"><option value="published" selected>已发布</option><option value="pending">等待复审</option><option value="draft">草稿</option></select>
+            <button type="button" data-np-misc-ok>确定</button><button type="button" data-np-misc-cancel>取消</button>
+          </details></div>
+        <div class="pg-misc"><span>可见性：<strong data-np-misc-label>公开</strong></span>
+          <details data-np-misc data-np-misc-visibility><summary>编辑</summary>
+            <label class="np-check"><input type="radio" name="visibility" value="public" checked>公开</label>
+            <span data-np-visibility-sticky><label class="np-check"><input type="checkbox" name="sticky" value="sticky" data-np-sticky>将此文章置于首页顶端</label></span>
+            <label class="np-check"><input type="radio" name="visibility" value="password">密码保护</label>
+            <span data-np-visibility-password hidden><label for="pw">密码：</label><input id="pw" type="text" name="password" value=""></span>
+            <label class="np-check"><input type="radio" name="visibility" value="private">私密</label>
+            <button type="button" data-np-misc-ok>确定</button><button type="button" data-np-misc-cancel>取消</button>
+          </details></div>
+        <button type="submit" data-np-publish-primary name="action" value="publish">更新</button>
+      </div></form>`;
+  }
+
+  const radio = (value: string) => document.querySelector<HTMLInputElement>(`input[name=visibility][value=${value}]`)!;
+  const label = () => document.querySelectorAll<HTMLElement>("[data-np-misc-label]")[1]!.textContent;
+  const ok = () => document.querySelectorAll<HTMLElement>("[data-np-misc-ok]")[1]!;
+
+  it("公开 + 置顶：那一行是「公开，置顶」", () => {
+    mount();
+    document.querySelector<HTMLInputElement>("[data-np-sticky]")!.click();
+    ok().click();
+    expect(label()).toBe("公开，置顶");
+  });
+
+  it("选「密码保护」：密码框露出来、置顶藏起来并取消勾选；确定后是「密码保护」", () => {
+    mount();
+    const sticky = document.querySelector<HTMLInputElement>("[data-np-sticky]")!;
+    sticky.click();
+    radio("password").click();
+    expect(document.querySelector<HTMLElement>("[data-np-visibility-password]")!.hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>("[data-np-visibility-sticky]")!.hidden).toBe(true);
+    expect(sticky.checked).toBe(false);
+    ok().click();
+    expect(label()).toBe("密码保护");
+  });
+
+  it("选「私密」：状态行变「已私密发布」、状态的「编辑」藏起来，主按钮是「更新」", () => {
+    mount();
+    radio("private").click();
+    ok().click();
+    expect(label()).toBe("私密");
+    expect(document.querySelector<HTMLElement>("[data-np-misc-label]")!.textContent).toBe("已私密发布");
+    expect(document.querySelector<HTMLElement>("details[data-np-misc-status]")!.hidden).toBe(true);
+    expect(document.querySelector<HTMLElement>("[data-np-publish-primary]")!.textContent).toBe("更新");
+    expect(document.querySelector<HTMLElement>("[data-np-publish-save]")!.hidden).toBe(true);
+  });
+
+  it("「取消」还原成打开页面时的值", () => {
+    mount();
+    radio("private").click();
+    document.querySelectorAll<HTMLElement>("[data-np-misc-cancel]")[1]!.click();
+    expect(radio("public").checked).toBe(true);
+    expect(label()).toBe("公开");
+  });
+});
+
 describe("编辑框跨列挪动（postboxes.handleOrder）", () => {
   const box = (id: string) => `<div class="np-postbox" id="${id}" data-np-postbox>
     <div class="np-postbox__head"><h2 class="np-postbox__title">${id}</h2>

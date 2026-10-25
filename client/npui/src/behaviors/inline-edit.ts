@@ -1,6 +1,7 @@
 // 内容列表的快速编辑与批量编辑（WordPress inline-edit-post.js），以及动作结果提示后的地址清理。
 // 快速编辑：行操作 [data-np-quick-edit] 把这一行藏起来，后面插一行空的（保住斑马纹）和 template[data-np-inline-template] 克隆出的编辑行，
-//   用这一行的 [data-np-inline]（JSON）填好标题、别名、年月日时分、作者、私密、状态、父级（去掉自己和子孙）、排序、模板、术语，焦点给标题。
+//   用这一行的 [data-np-inline]（JSON）填好标题、别名、年月日时分、作者、密码、私密、置顶、状态、父级（去掉自己和子孙）、排序、模板、术语，
+//   焦点给标题；私密的（以及勾上「私密」时）密码框清空并禁用（两者互斥，同 WordPress）。
 //   「更新」或在格子里回车：把 #np-inline-form 的控件 POST 到它的 action（转圈）；回来 { row } 就用新的一行换掉，新行从透明淡入（400ms），
 //   淡入完焦点回到它的「快速编辑」并播报「更改已保存。」；回来 { error } 在编辑行里出一条错误提示并播报。「取消」或 Esc：收起，焦点回「快速编辑」。
 // 批量编辑：批量下拉选「批量编辑」点「应用」（lists.ts 先校验选没选东西）时不提交，在表格最上面展开 template[data-np-bulk-template]：
@@ -27,6 +28,8 @@ interface InlineData {
   hh?: string;
   mn?: string;
   author?: string;
+  password?: string;
+  sticky?: boolean;
   parent?: string;
   order?: string;
   template?: string;
@@ -151,12 +154,29 @@ function onKeyUp(event: KeyboardEvent): void {
 }
 
 function onChange(event: Event): void {
-  // 批量编辑里半选的分类被点过：不再算「各自保留」
   const box = event.target;
-  if (box instanceof HTMLInputElement && box.type === "checkbox" && box.dataset["npIndeterminate"] !== undefined) {
+  if (!(box instanceof HTMLInputElement)) {
+    return;
+  }
+
+  // 批量编辑里半选的分类被点过：不再算「各自保留」
+  if (box.type === "checkbox" && box.dataset["npIndeterminate"] !== undefined) {
     delete box.dataset["npIndeterminate"];
     box.removeAttribute("aria-label");
     box.parentElement?.querySelector("input[data-np-indeterminate-value]")?.remove();
+    return;
+  }
+
+  // 快速编辑：勾「私密」就清空并禁用密码框（两者互斥，同 WordPress）
+  if (box.dataset["npInlinePrivate"] !== undefined) {
+    const password = box.closest(QUICK_ROW)?.querySelector<HTMLInputElement>("[data-np-inline-field='password']") ?? null;
+    if (password !== null) {
+      if (box.checked) {
+        password.value = "";
+      }
+
+      password.disabled = box.checked;
+    }
   }
 }
 
@@ -233,6 +253,18 @@ function edit(button: Element): void {
   const privateBox = editRow.querySelector<HTMLInputElement>("[data-np-inline-private]");
   if (privateBox !== null) {
     privateBox.checked = isPrivate;
+  }
+
+  // 密码与置顶：私密的清空并禁用密码框（WordPress 的 pw.val('').prop('disabled', true)）
+  const password = editRow.querySelector<HTMLInputElement>("[data-np-inline-field='password']");
+  if (password !== null) {
+    password.value = isPrivate ? "" : (data.password ?? "");
+    password.disabled = isPrivate;
+  }
+
+  const sticky = editRow.querySelector<HTMLInputElement>("[data-np-inline-sticky]");
+  if (sticky !== null) {
+    sticky.checked = data.sticky === true;
   }
 
   const status = editRow.querySelector<HTMLSelectElement>("[data-np-inline-status]");

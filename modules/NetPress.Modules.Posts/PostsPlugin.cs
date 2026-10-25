@@ -42,7 +42,7 @@ public sealed class PostsPlugin : Plugin
         // 文章：固定链接 /{slug}，出现在首页列表；没有单独的归档页（首页就是）
         shell.ContentTypes.Add(PostType, t => t
             .Label("文章")
-            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author)
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author | ContentFeature.Sticky)
             .Admin(icon: "posts", order: 10, newLabel: "写文章")
             .Public("/{slug}", showOnFrontPage: true));
 

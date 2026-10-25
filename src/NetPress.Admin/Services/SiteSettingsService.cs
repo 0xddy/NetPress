@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data;
@@ -15,13 +13,34 @@ namespace NetPress.Admin.Services;
 /// <param name="Name">站点名。</param>
 /// <param name="Description">副标题；空为 <see langword="null"/>。</param>
 /// <param name="Url">主域名的完整基址。</param>
-/// <param name="AdminEmail">管理员邮箱（设置 <c>netpress.general</c> 的 <c>adminEmail</c>）；没设过取第一个管理员的邮箱。</param>
+/// <param name="AdminEmail">管理员邮箱（<see cref="GeneralSettings.AdminEmail"/>）；没设过取第一个管理员的邮箱。</param>
+/// <param name="Membership">任何人都可以注册。</param>
+/// <param name="DefaultRole">新用户默认角色。</param>
+/// <param name="DateFormat">日期格式（.NET 格式串）。</param>
+/// <param name="TimeFormat">时间格式。</param>
+/// <param name="WeekStart">一周开始于。</param>
 /// <param name="Locale">区域性，如 <c>zh-CN</c>。</param>
 /// <param name="TimeZone">IANA 时区，如 <c>Asia/Shanghai</c>。</param>
-public sealed record SiteSettingsInput(string Name, string? Description, string Url, string AdminEmail, string Locale, string TimeZone);
+public sealed record SiteSettingsInput(
+    string Name,
+    string? Description,
+    string Url,
+    string AdminEmail,
+    bool Membership,
+    string DefaultRole,
+    string DateFormat,
+    string TimeFormat,
+    DayOfWeek WeekStart,
+    string Locale,
+    string TimeZone);
+
+/// <summary>日期 / 时间格式的一个预设：格式串与按当前时间的预览。</summary>
+/// <param name="Format">格式串。</param>
+/// <param name="Preview">按站点时区与语言写出来的样子。</param>
+public sealed record FormatChoice(string Format, string Preview);
 
 /// <summary>保存站点设置的结果。</summary>
-/// <param name="FieldErrors">按字段名（<c>name</c> / <c>url</c> / <c>adminEmail</c> / <c>locale</c> / <c>timeZone</c>）的错误整句；空表示已保存。</param>
+/// <param name="FieldErrors">按字段名（<c>name</c> / <c>url</c> / <c>adminEmail</c> / <c>defaultRole</c> / <c>dateFormat</c> / <c>timeFormat</c> / <c>weekStart</c> / <c>locale</c> / <c>timeZone</c>）的错误整句；空表示已保存。</param>
 public sealed record SiteSettingsOutcome(IReadOnlyDictionary<string, string> FieldErrors)
 {
     /// <summary>已保存。</summary>
@@ -36,16 +55,25 @@ public sealed record SiteSettingsOutcome(IReadOnlyDictionary<string, string> Fie
 /// <param name="store">站点行的读写。</param>
 /// <param name="snapshots">站点快照（保存后刷新）。</param>
 /// <param name="site">当前站点信息。</param>
-/// <param name="settings">设置存储（管理员邮箱）。</param>
+/// <param name="general">常规设置（管理员邮箱、注册、默认角色、日期与时间格式）。</param>
+/// <param name="roles">角色目录（默认角色的下拉与校验）。</param>
 /// <param name="users">用户目录（没设过管理员邮箱时取第一个管理员的）。</param>
+/// <param name="clock">后台时钟（格式预览按站点时区与语言算）。</param>
 /// <param name="db">核心库：只用来读站点行的更新时间（保存条的「上次保存」）。</param>
 /// <param name="time">时间源（时区预览）。</param>
-public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider snapshots, ISiteInfo site, ISettingStore settings, IUserDirectory users, NetPressDbContext db, TimeProvider time)
+public sealed class SiteSettingsService(
+    SiteStore store,
+    SiteSnapshotProvider snapshots,
+    ISiteInfo site,
+    IGeneralSettings general,
+    IRoleDirectory roles,
+    IUserDirectory users,
+    AdminClock clock,
+    NetPressDbContext db,
+    TimeProvider time)
 {
-    /// <summary>设置表里存管理员邮箱的键与属性名（同通知模块读的那个）。</summary>
-    private const string GeneralKey = "netpress.general";
-
-    private const string AdminEmailProperty = "adminEmail";
+    /// <summary>日期 / 时间格式单选里「自定义」那一项的值（同 WordPress 的 <c>\c\u\s\t\o\m</c>）。</summary>
+    public const string Custom = "custom";
 
     /// <summary>当前已保存的值；管理员邮箱没设过时填第一个管理员的邮箱。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -53,38 +81,67 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
     public async Task<SiteSettingsInput> CurrentAsync(CancellationToken cancellationToken = default)
     {
         var current = site.Current;
-        return new SiteSettingsInput(current.Name, current.Description, current.Url, await AdminEmailAsync(cancellationToken), current.Locale, current.TimeZone);
+        var settings = await general.GetAsync(cancellationToken);
+        return new SiteSettingsInput(
+            current.Name,
+            current.Description,
+            current.Url,
+            settings.AdminEmail ?? await FirstAdminEmailAsync(cancellationToken),
+            settings.Membership,
+            settings.DefaultRole,
+            settings.DateFormat,
+            settings.TimeFormat,
+            settings.WeekStart,
+            current.Locale,
+            current.TimeZone);
     }
 
-    /// <summary>当前的管理员邮箱：设置里存了就用它，否则第一个管理员的邮箱（按登录名排序），都没有就空。</summary>
+    /// <summary>新用户默认角色的下拉选项（全部角色，核心的在前）。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>邮箱。</returns>
-    public async Task<string> AdminEmailAsync(CancellationToken cancellationToken = default)
-    {
-        if (await settings.GetAsync(GeneralKey, cancellationToken) is { ValueKind: JsonValueKind.Object } general
-            && general.TryGetProperty(AdminEmailProperty, out var stored)
-            && stored.ValueKind == JsonValueKind.String
-            && stored.GetString() is { Length: > 0 } configured)
-        {
-            return configured;
-        }
+    /// <returns>选项。</returns>
+    public async Task<IReadOnlyList<NpOption>> Roles(CancellationToken cancellationToken = default) =>
+        [.. (await roles.AllAsync(cancellationToken)).Select(static role => new NpOption(role.Name, role.Label))];
 
-        var administrators = await users.QueryAsync(new UserQuery { Role = CoreRoles.Administrator, Order = UserOrder.UserName, PageSize = 20 }, cancellationToken);
-        return administrators.Items.Select(static user => user.Email).FirstOrDefault(static email => !string.IsNullOrWhiteSpace(email)) ?? "";
+    /// <summary>一周开始于的下拉选项（按站点语言写星期名，值是 <see cref="DayOfWeek"/> 的数字）。</summary>
+    /// <returns>选项。</returns>
+    public IReadOnlyList<NpOption> WeekDays()
+    {
+        var names = clock.Culture.DateTimeFormat.DayNames;
+        return [.. Enumerable.Range(0, 7).Select(day => new NpOption(day.ToString(CultureInfo.InvariantCulture), names[day]))];
     }
+
+    /// <summary>日期格式的预设与各自的预览。</summary>
+    /// <returns>预设。</returns>
+    public IReadOnlyList<FormatChoice> DateFormats() => [.. GeneralSettings.DateFormats.Select(f => new FormatChoice(f, Preview(f)))];
+
+    /// <summary>时间格式的预设与各自的预览。</summary>
+    /// <returns>预设。</returns>
+    public IReadOnlyList<FormatChoice> TimeFormats() => [.. GeneralSettings.TimeFormats.Select(f => new FormatChoice(f, Preview(f)))];
+
+    /// <summary>某个格式串此刻写出来的样子（站点时区与语言）；格式串不合法为空串。</summary>
+    /// <param name="format">格式串。</param>
+    /// <returns>预览。</returns>
+    public string Preview(string format) => AdminClock.IsValidFormat(format) ? clock.Write(clock.Now, format) : "";
 
     /// <summary>从提交的表单里读一组值（都去掉首尾空白；副标题空串算没填）。</summary>
     /// <param name="form">表单。</param>
+    /// <param name="current">当前已保存的值：单选没选、数字读不出来时按它兜底。</param>
     /// <returns>用户填的值。</returns>
-    public static SiteSettingsInput Read(IFormCollection form)
+    public static SiteSettingsInput Read(IFormCollection form, SiteSettingsInput current)
     {
         ArgumentNullException.ThrowIfNull(form);
+        ArgumentNullException.ThrowIfNull(current);
         var description = Field(form, "description");
         return new SiteSettingsInput(
             Field(form, "name"),
             string.IsNullOrEmpty(description) ? null : description,
             Field(form, "url"),
             Field(form, "adminEmail"),
+            form.ContainsKey("membership"),
+            Field(form, "defaultRole") is { Length: > 0 } role ? role : current.DefaultRole,
+            Chosen(form, "dateFormat", current.DateFormat),
+            Chosen(form, "timeFormat", current.TimeFormat),
+            int.TryParse(Field(form, "weekStart"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var day) && day is >= 0 and <= 6 ? (DayOfWeek)day : current.WeekStart,
             Field(form, "locale"),
             Field(form, "timeZone"));
     }
@@ -94,6 +151,34 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>
     public async Task<SiteSettingsOutcome> SaveAsync(SiteSettingsInput input, CancellationToken cancellationToken = default)
+    {
+        var outcome = await ValidateAsync(input, cancellationToken);
+        if (!outcome.Saved)
+        {
+            return outcome;
+        }
+
+        await store.SaveAsync(input.Name, input.Url, input.Locale, input.TimeZone, input.Description, cancellationToken);
+        await general.SaveAsync(
+            (await general.GetAsync(cancellationToken)) with
+            {
+                AdminEmail = input.AdminEmail.Length == 0 ? null : input.AdminEmail,
+                Membership = input.Membership,
+                DefaultRole = input.DefaultRole,
+                DateFormat = input.DateFormat,
+                TimeFormat = input.TimeFormat,
+                WeekStart = input.WeekStart,
+            },
+            cancellationToken);
+        snapshots.Refresh();
+        return outcome;
+    }
+
+    /// <summary>只校验不保存（「预览」动作，与 REST 的 PUT 同一套规则）。</summary>
+    /// <param name="input">用户填的值。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    public async Task<SiteSettingsOutcome> ValidateAsync(SiteSettingsInput input, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -113,6 +198,26 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
             errors["adminEmail"] = "邮箱不合法。";
         }
 
+        if (await roles.FindAsync(input.DefaultRole, cancellationToken) is null)
+        {
+            errors["defaultRole"] = $"角色 {input.DefaultRole} 不存在。";
+        }
+
+        if (!AdminClock.IsValidFormat(input.DateFormat))
+        {
+            errors["dateFormat"] = "日期格式不对。";
+        }
+
+        if (!AdminClock.IsValidFormat(input.TimeFormat))
+        {
+            errors["timeFormat"] = "时间格式不对。";
+        }
+
+        if (input.WeekStart is < DayOfWeek.Sunday or > DayOfWeek.Saturday)
+        {
+            errors["weekStart"] = "一周开始于不对。";
+        }
+
         if (string.IsNullOrWhiteSpace(input.Locale) || Culture(input.Locale) is null)
         {
             errors["locale"] = $"语言 {input.Locale} 不存在。";
@@ -123,14 +228,6 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
             errors["timeZone"] = $"时区 {input.TimeZone} 不存在。";
         }
 
-        if (errors.Count > 0)
-        {
-            return new SiteSettingsOutcome(errors);
-        }
-
-        await store.SaveAsync(input.Name, input.Url, input.Locale, input.TimeZone, input.Description, cancellationToken);
-        await SaveAdminEmailAsync(input.AdminEmail, cancellationToken);
-        snapshots.Refresh();
         return new SiteSettingsOutcome(errors);
     }
 
@@ -206,32 +303,23 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
         return TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).ToString("yyyy-MM-dd dddd HH:mm", culture);
     }
 
-    /// <summary>把管理员邮箱写进 <c>netpress.general</c>（留空就去掉这个属性）；没变就不写，免得每次保存都记一条设置改动。</summary>
-    private async Task SaveAdminEmailAsync(string email, CancellationToken cancellationToken)
+    /// <summary>第一个管理员的邮箱（按登录名排序，取第一个有邮箱的）；站点里没有管理员就空。</summary>
+    private async Task<string> FirstAdminEmailAsync(CancellationToken cancellationToken)
     {
-        var stored = await settings.GetAsync(GeneralKey, cancellationToken);
-        var current = stored is { ValueKind: JsonValueKind.Object } existing
-            && existing.TryGetProperty(AdminEmailProperty, out var found)
-            && found.ValueKind == JsonValueKind.String
-                ? found.GetString() ?? ""
-                : "";
-        if (string.Equals(current, email, StringComparison.Ordinal))
+        var administrators = await users.QueryAsync(new UserQuery { Role = CoreRoles.Administrator, Order = UserOrder.UserName, PageSize = 20 }, cancellationToken);
+        return administrators.Items.Select(static user => user.Email).FirstOrDefault(static email => !string.IsNullOrWhiteSpace(email)) ?? "";
+    }
+
+    /// <summary>读一组「预设单选 + 自定义输入框」：选了「自定义」取输入框，单选没来取当前值。</summary>
+    private static string Chosen(IFormCollection form, string name, string fallback)
+    {
+        var chosen = Field(form, name);
+        if (chosen == Custom)
         {
-            return;
+            return Field(form, name + "Custom");
         }
 
-        var general = stored is { ValueKind: JsonValueKind.Object } root ? JsonNode.Parse(root.GetRawText())!.AsObject() : [];
-        if (email.Length == 0)
-        {
-            general.Remove(AdminEmailProperty);
-        }
-        else
-        {
-            general[AdminEmailProperty] = JsonValue.Create(email);
-        }
-
-        using var document = JsonDocument.Parse(general.ToJsonString());
-        await settings.SaveAsync(GeneralKey, document.RootElement.Clone(), cancellationToken: cancellationToken);
+        return chosen.Length > 0 ? chosen : fallback;
     }
 
     private static string Field(IFormCollection form, string name) => form[name].ToString().Trim();

@@ -27,7 +27,7 @@ public sealed class NotificationsTests
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
         var author = await UserAsync(site, "mod-author", "mod-author@example.com", CoreRoles.Author);
         var post = await PostAsync(site, "黄山三日", author.Id);
-        await SaveSettingAsync(site, NotificationSettings.GeneralKey, """{"adminEmail":"mod-boss@example.com"}""");
+        await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"mod-boss@example.com"}""");
 
         var before = Files(site);
         var comment = await GuestCommentAsync(site, post.Id, "甲", "jia@example.com", "https://jia.example.com", "好文，路线很清楚。");
@@ -54,7 +54,7 @@ public sealed class NotificationsTests
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
         var author = await UserAsync(site, "ok-author", "ok-author@example.com", CoreRoles.Author);
         var post = await PostAsync(site, "雨中登山", author.Id);
-        await SaveSettingAsync(site, NotificationSettings.GeneralKey, """{"adminEmail":"ok-boss@example.com"}""");
+        await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"ok-boss@example.com"}""");
 
         var pending = await GuestCommentAsync(site, post.Id, "乙", "yi@example.com", null, "跟着走了一遍。");
         await DeliveredAsync(site, Files(site));
@@ -121,7 +121,7 @@ public sealed class NotificationsTests
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
         var author = await UserAsync(site, "off-author", "off-author@example.com", CoreRoles.Author);
         var post = await PostAsync(site, "关掉通知", author.Id);
-        await SaveSettingAsync(site, NotificationSettings.GeneralKey, """{"adminEmail":"off-boss@example.com"}""");
+        await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"off-boss@example.com"}""");
         await SaveSettingAsync(site, NotificationSettings.DiscussionKey, """{"notifyAuthor":false,"notifyModeration":false}""");
 
         var before = Files(site);
@@ -145,7 +145,7 @@ public sealed class NotificationsTests
         var author = await UserAsync(site, "fb-author", "fb-author@example.com", CoreRoles.Author);
         await UserAsync(site, "fb-root", "fb-root@example.com", CoreRoles.Administrator);
         var post = await PostAsync(site, "兜底收件人", author.Id);
-        Assert.Null(await site.Settings.GetAsync(NotificationSettings.GeneralKey, Ct));
+        Assert.Null(await site.Settings.GetAsync(GeneralSettings.Key, Ct));
 
         var before = Files(site);
         await GuestCommentAsync(site, post.Id, "丁", "ding@example.com", null, "谁来审这条？");

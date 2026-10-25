@@ -11,5 +11,5 @@
     <p><label><input name="remember" type="checkbox" value="1"> {{ '记住我' | t }}</label></p>
     <p><button type="submit">{{ '登录' | t }}</button></p>
   </form>
-  <p class="account-nav"><a href="{{ page.lost_password_url }}">{{ '忘记密码？' | t }}</a></p>
+  <p class="account-nav">{% if page.register_url %}<a href="{{ page.register_url }}">{{ '注册' | t }}</a> · {% endif %}<a href="{{ page.lost_password_url }}">{{ '忘记密码？' | t }}</a></p>
 </section>

@@ -1,10 +1,13 @@
-@* 常规选项（照 WordPress options-general.php）：整页一张静态表单，标题下直接是 .form-table（没有卡片）：站点标题、副标题、站点地址（URL）、
-   管理员电子邮箱、站点语言、时区（下面写当地时间），最后「保存更改」。由 Blazor 的表单处理接 POST（POST 那次也先把表单渲染出来）；
-   校验没过就用用户填的值回到页面，错误进汇总与控件下方；成功后照 WordPress 跳回 ?settings-updated=true，标题下出可关闭的「设置已保存。」，
-   地址栏随即去掉这个参数（data-np-canonical，刷新不再出）。校验规则与 REST 的 PUT /api/v1/settings/site 一致。
+@* 常规选项（照 WordPress options-general.php 的行序）：整页一张静态表单，标题下直接是 .form-table（没有卡片）：站点标题、副标题、
+   站点地址（URL）、管理员电子邮箱、成员资格、新用户默认角色、站点语言、时区（下面写当地时间）、日期格式、时间格式、一周开始于，
+   最后「保存更改」。由 Blazor 的表单处理接 POST（POST 那次也先把表单渲染出来）；校验没过就用用户填的值回到页面，错误进汇总与控件下方；
+   成功后照 WordPress 跳回 ?settings-updated=true，标题下出可关闭的「设置已保存。」，地址栏随即去掉这个参数（data-np-canonical，刷新不再出）。
+   站点那几项的校验规则与 REST 的 PUT /api/v1/settings/site 一致，其余几项与 PUT /api/v1/settings/general 一致。
    交互照 options_general_add_js：改站点标题时管理栏里的站点名当场跟着变（options.ts）。WordPress 的设置页没有「离开前提醒」，这里也不加。
-   管理员电子邮箱不在站点行里，存设置表的 netpress.general（通知模块据此发评论审核通知）；没设过时填第一个管理员的邮箱，留空就是不单独指定。
-   WordPress 的其余几行（站点图标、成员资格、日期 / 时间格式…）在 NetPress 里不是站点设置：Logo / 图标与首页在主题选项，注册在用户设置。 *@
+   站点行之外的几项存设置表的 netpress.general（GeneralSettings）：管理员电子邮箱没设过时填第一个管理员的邮箱、留空就是不单独指定；
+   日期 / 时间格式是 .NET 格式串，预设各一行、右边是按当前时间的预览，最后一行「自定义」——WordPress 用 AJAX 实时预览，这里不引脚本：
+   「预览」按钮是同一张表单的另一个动作（不保存，只按填的值重新渲染预览）。表单开头藏一个保存按钮，输入框里回车走保存而不是预览。
+   WordPress 的站点图标在 NetPress 里不是站点设置（在主题选项）。 *@
 @page "/admin/settings"
 @inherits AdminPage
 @inject SiteSettingsService Settings
@@ -31,6 +34,8 @@
 
 <form method="post" @formname="site" @onsubmit="SubmitAsync" class="pg-site">
   <AntiforgeryToken />
+  @* 回车提交时浏览器用表单里的第一个提交按钮：放一个看不见的「保存更改」在最前面，免得回车走「预览」 *@
+  <button type="submit" name="action" value="@Save" class="np-sr" tabindex="-1" aria-hidden="true">保存更改</button>
   @if (_errors.Count > 0)
   {
     <NpErrorSummary Errors="@([.. _errors.Values])" Anchors="@([.. _errors.Keys.Select(FieldId)])" />
@@ -49,12 +54,23 @@
     <NpSettingsRow For="np-site-admin-email" Label="管理员电子邮箱">
       <NpInput Id="np-site-admin-email" Name="adminEmail" Type="email" Value="@input.AdminEmail" Error="@Error("adminEmail")" Help="用于管理事项，例如评论审核通知。" MaxLength="200" />
     </NpSettingsRow>
+    <NpSettingsRow Label="成员资格">
+      <NpCheckbox Name="membership" Value="@input.Membership" Text="任何人都可以注册" />
+    </NpSettingsRow>
+    <NpSettingsRow For="np-site-default-role" Label="新用户默认角色">
+      <NpSelect Id="np-site-default-role" Name="defaultRole" Value="@input.DefaultRole" Options="@_roles" Error="@Error("defaultRole")" />
+    </NpSettingsRow>
     <NpSettingsRow For="np-site-locale" Label="站点语言" Icon="translation">
       <NpSelect Id="np-site-locale" Name="locale" Value="@input.Locale" Options="@SiteSettingsService.Locales(input.Locale)" Error="@Error("locale")" />
     </NpSettingsRow>
     <NpSettingsRow For="np-site-timezone" Label="时区">
       <NpSelect Id="np-site-timezone" Name="timeZone" Value="@input.TimeZone" Options="@Settings.TimeZones(input.TimeZone)" Error="@Error("timeZone")" Help="选择与您在同一时区的城市或一个 UTC（协调世界时）时区偏移。" />
       <p class="pg-site__time">当地时间为 <code class="pg-site__now">@Settings.Now(input.TimeZone)</code>。</p>
+    </NpSettingsRow>
+    @FormatRow("日期格式", "dateFormat", "np-site-date", Settings.DateFormats(), input.DateFormat)
+    @FormatRow("时间格式", "timeFormat", "np-site-time", Settings.TimeFormats(), input.TimeFormat)
+    <NpSettingsRow For="np-site-week-start" Label="一周开始于">
+      <NpSelect Id="np-site-week-start" Name="weekStart" Value="@Day(input.WeekStart)" Options="@Settings.WeekDays()" Error="@Error("weekStart")" />
     </NpSettingsRow>
   </NpSettings>
 
@@ -64,7 +80,13 @@
 @code {
     private static readonly IReadOnlyDictionary<string, string> NoErrors = new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>表单里的两个动作：保存、只看预览。</summary>
+    private const string Save = "save";
+
+    private const string Preview = "preview";
+
     private SiteSettingsInput? _input;
+    private IReadOnlyList<NpOption> _roles = [];
     private IReadOnlyDictionary<string, string> _errors = NoErrors;
 
     protected override async Task OnInitializedAsync()
@@ -74,20 +96,30 @@
             return;
         }
 
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 里再换成用户填的值
-        _input = await Settings.CurrentAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        _input = await Settings.CurrentAsync(cancellationToken);
+        _roles = await Settings.Roles(cancellationToken);
     }
 
     private async Task SubmitAsync()
     {
-        if (HttpContext is null)
+        if (HttpContext is null || _input is null)
         {
             return;
         }
 
         var cancellationToken = HttpContext.RequestAborted;
-        var input = SiteSettingsService.Read(HttpContext.Request.Form);
+        var form = HttpContext.Request.Form;
+        var input = SiteSettingsService.Read(form, _input);
         _input = input;
+        if (form["action"].ToString() == Preview)
+        {
+            // 「预览」：不保存，按填的值重新渲染（格式串不对也在这里说）
+            _errors = (await Settings.ValidateAsync(input, cancellationToken)).FieldErrors;
+            return;
+        }
+
         var outcome = await Settings.SaveAsync(input, cancellationToken);
         if (outcome.Saved)
         {
@@ -97,6 +129,35 @@
 
         _errors = outcome.FieldErrors;
     }
+
+    /// <summary>日期 / 时间格式一行：预设各一个单选（文字就是预览），最后「自定义」+ 输入框 +「预览」按钮 + 当前预览。</summary>
+    private RenderFragment FormatRow(string label, string name, string id, IReadOnlyList<FormatChoice> choices, string current) => __builder =>
+    {
+        var custom = !choices.Any(c => string.Equals(c.Format, current, StringComparison.Ordinal));
+        <NpSettingsRow Label="@label">
+          <fieldset class="np-fieldset">
+            <legend class="np-sr">@label</legend>
+            <div class="np-choice-list">
+              @foreach (var choice in choices)
+              {
+                <label class="np-check">
+                  <input type="radio" name="@name" value="@choice.Format" checked="@(!custom && string.Equals(choice.Format, current, StringComparison.Ordinal))" />
+                  <span class="np-check__text">@choice.Preview</span>
+                </label>
+              }
+              <label class="np-check">
+                <input type="radio" name="@name" value="@SiteSettingsService.Custom" checked="@custom" />
+                <span class="np-check__text">自定义</span>
+              </label>
+            </div>
+            <p class="pg-site__format">
+              <NpInput Id="@id" Name="@(name + "Custom")" Value="@current" Error="@Error(name)" MaxLength="100" Mono aria-label="@(label + "（自定义）")" />
+              <NpButton Type="submit" name="action" value="@Preview" Size="NpSize.Sm">预览</NpButton>
+              <span class="pg-site__preview">预览：@Settings.Preview(current)</span>
+            </p>
+          </fieldset>
+        </NpSettingsRow>
+    };
 
     /// <summary>刚保存完（WordPress 的 settings-updated=true）：标题下出「设置已保存。」。</summary>
     [SupplyParameterFromQuery(Name = "settings-updated")]
@@ -109,9 +170,15 @@
         "name" => "np-site-name",
         "url" => "np-site-url",
         "adminEmail" => "np-site-admin-email",
+        "defaultRole" => "np-site-default-role",
+        "dateFormat" => "np-site-date",
+        "timeFormat" => "np-site-time",
+        "weekStart" => "np-site-week-start",
         "locale" => "np-site-locale",
         _ => "np-site-timezone",
     };
 
     private string? Error(string field) => _errors.TryGetValue(field, out var message) ? message : null;
+
+    private static string Day(DayOfWeek day) => ((int)day).ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

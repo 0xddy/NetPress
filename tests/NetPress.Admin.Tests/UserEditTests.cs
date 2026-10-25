@@ -100,6 +100,23 @@ public sealed partial class UserEditTests
     }
 
     [Fact]
+    public async Task 新建页的角色缺省勾上常规选项里的默认角色()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        Assert.Contains("name=\"roles\" value=\"subscriber\" checked", (await site.GetAsync(NewPath, site.Admin, Ct)).Body, StringComparison.Ordinal);
+
+        await using (var scope = site.Site.CreateScope())
+        {
+            var general = scope.ServiceProvider.GetRequiredService<NetPress.Settings.IGeneralSettings>();
+            await general.SaveAsync((await general.GetAsync(Ct)) with { DefaultRole = CoreRoles.Author }, Ct);
+        }
+
+        var body = (await site.GetAsync(NewPath, site.Admin, Ct)).Body;
+        Assert.Contains("name=\"roles\" value=\"author\" checked", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"roles\" value=\"subscriber\" checked", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 勾了发送用户通知就给新用户发设密码的邮件()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);

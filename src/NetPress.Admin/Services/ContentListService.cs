@@ -75,8 +75,8 @@ public sealed record ContentListRow
     /// <summary>前台地址（已发布且公开）。</summary>
     public string? Url { get; init; }
 
-    /// <summary>状态标签：文字、色调、图标；已发布不显示。</summary>
-    public (string Label, NpTone Tone, string? Icon)? Status { get; init; }
+    /// <summary>标题后面的标注（同 WordPress get_post_states 的顺序）：密码保护、状态（草稿 / 待审 / 定时 / 私密）、置顶。</summary>
+    public IReadOnlyList<string> States { get; init; } = [];
 
     /// <summary>日期列：说明（已发布 / 定于 / 提交于 / 上次修改）与时间。</summary>
     public (string Label, DateTimeOffset Time) Date { get; init; }
@@ -129,6 +129,12 @@ public sealed record ContentQuickEditOptions
 
     /// <summary>有模板（公开类型）。</summary>
     public bool HasTemplate { get; init; }
+
+    /// <summary>有密码（公开类型；快速编辑里和「私密」互斥，同 WordPress）。</summary>
+    public bool HasPassword { get; init; }
+
+    /// <summary>有置顶（类型声明了 <see cref="ContentFeature.Sticky"/>，且能发布）。</summary>
+    public bool HasSticky { get; init; }
 }
 
 /// <summary>快速编辑里的一个分类法。</summary>
@@ -467,7 +473,7 @@ public sealed class ContentListService(
                 Terms = rowTerms,
                 Url = content.Status == ContentStatus.Published && type.IsPublic ? permalinks.PermalinkFor(content) : null,
                 PreviewUrl = canEdit && type.IsPublic && content.Status is ContentStatus.Draft or ContentStatus.Pending or ContentStatus.Scheduled or ContentStatus.Private ? ContentPreview.Path(content.Id) : null,
-                Status = DescribeStatus(content.Status),
+                States = DescribeStates(content),
                 Date = DescribeDate(content),
                 CanEdit = canEdit,
                 CanDelete = await authorizer.CanAsync(admin.Principal, ContentOperation.Delete, content, cancellationToken),
@@ -479,7 +485,7 @@ public sealed class ContentListService(
         return rows;
     }
 
-    /// <summary>一行的快速编辑值（同 WordPress get_inline_data()）：标题、别名、状态、日期的年月日时分、作者、父级、排序、模板、术语、版本号。</summary>
+    /// <summary>一行的快速编辑值（同 WordPress get_inline_data()）：标题、别名、状态、日期的年月日时分、作者、密码、置顶、父级、排序、模板、术语、版本号。</summary>
     private string InlineData(Content content, IReadOnlyDictionary<string, IReadOnlyList<Term>> rowTerms)
     {
         var local = clock.Local(content.PublishedAt ?? content.UpdatedAt);
@@ -497,6 +503,8 @@ public sealed class ContentListService(
             json.WriteString("hh", local.ToString("HH", i));
             json.WriteString("mn", local.ToString("mm", i));
             json.WriteString("author", content.AuthorId?.ToString(i) ?? "");
+            json.WriteString("password", content.Password ?? "");
+            json.WriteBoolean("sticky", content.Sticky);
             json.WriteString("parent", content.ParentId?.ToString(i) ?? "");
             json.WriteString("order", content.SortOrder.ToString(i));
             json.WriteString("template", content.Template ?? "");
@@ -588,6 +596,8 @@ public sealed class ContentListService(
             HasParent = type.Supports.HasFlag(ContentFeature.Hierarchy),
             HasOrder = type.Supports.HasFlag(ContentFeature.Ordering),
             HasTemplate = type.IsPublic,
+            HasPassword = type.IsPublic,
+            HasSticky = type.Supports.HasFlag(ContentFeature.Sticky) && canPublish,
         };
     }
 
@@ -699,11 +709,36 @@ public sealed class ContentListService(
         ContentStatus.Published => null,
         ContentStatus.Pending => ("待审", NpTone.Warning, null),
         ContentStatus.Scheduled => ("定时", NpTone.Info, "clock"),
-        ContentStatus.Private => ("私有", NpTone.Neutral, "lock"),
+        ContentStatus.Private => ("私密", NpTone.Neutral, "lock"),
         ContentStatus.Trashed => ("回收站", NpTone.Neutral, "trash"),
         ContentStatus.Draft => ("草稿", NpTone.Neutral, null),
         _ => (status, NpTone.Neutral, null),
     };
+
+    /// <summary>标题后面的标注（照 WordPress get_post_states 的顺序与文案）：密码保护 → 状态 → 置顶。</summary>
+    /// <param name="content">内容。</param>
+    /// <returns>标注，一个也没有就是空。</returns>
+    internal static IReadOnlyList<string> DescribeStates(Content content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var states = new List<string>(3);
+        if (content.IsProtected)
+        {
+            states.Add("密码保护");
+        }
+
+        if (DescribeStatus(content.Status) is { } status)
+        {
+            states.Add(status.Label);
+        }
+
+        if (content.Sticky)
+        {
+            states.Add("置顶");
+        }
+
+        return states;
+    }
 
     private static (string Label, DateTimeOffset Time) DescribeDate(Content content) => content.Status switch
     {

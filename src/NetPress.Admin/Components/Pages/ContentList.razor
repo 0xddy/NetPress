@@ -327,8 +327,8 @@
     private static string TaxonomyLabel(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : taxonomy.Label;
 
     /// <summary>
-    /// 快速编辑的一行（照 WordPress inline_edit() 的 #inline-edit）：左栏标题 / 别名 / 日期 / 作者 / 私密，中栏分层分类法的复选框，
-    /// 右栏父级 / 排序 / 模板 / 标签 / 状态，底下「更新」「取消」、转圈与出错提示。控件挂在 np-inline-form 上。
+    /// 快速编辑的一行（照 WordPress inline_edit() 的 #inline-edit）：左栏标题 / 别名 / 日期 / 作者 / 密码 —或— 私密，中栏分层分类法的复选框，
+    /// 右栏父级 / 排序 / 模板 / 标签 / 状态 + 置顶，底下「更新」「取消」、转圈与出错提示。控件挂在 np-inline-form 上。
     /// </summary>
     private RenderFragment QuickEditTemplate(ContentQuickEditOptions quick) => __builder =>
     {
@@ -376,10 +376,22 @@
                         </select>
                       </label>
                     }
-                    @if (quick.CanPublish)
+                    @if (quick.HasPassword || quick.CanPublish)
                     {
+                      @* 照 WordPress 的 .inline-edit-group：「密码」—或—「私密」；勾私密就清空并禁用密码（inline-edit.ts） *@
                       <div class="pg-inline__group">
-                        <label class="np-check pg-inline__private"><input type="checkbox" name="keepPrivate" value="private" form="np-inline-form" data-np-inline-private /><span class="pg-inline__check-title">私密</span></label>
+                        @if (quick.HasPassword)
+                        {
+                          <label class="pg-inline__field pg-inline__password"><span class="pg-inline__title">密码</span><span class="pg-inline__input"><input type="text" class="np-input" name="password" form="np-inline-form" maxlength="@ContentPassword.MaxLength" autocomplete="off" spellcheck="false" data-np-inline-field="password" /></span></label>
+                        }
+                        @if (quick.HasPassword && quick.CanPublish)
+                        {
+                          <em class="pg-inline__or">–或–</em>
+                        }
+                        @if (quick.CanPublish)
+                        {
+                          <label class="np-check pg-inline__private"><input type="checkbox" name="keepPrivate" value="private" form="np-inline-form" data-np-inline-private /><span class="pg-inline__check-title">私密</span></label>
+                        }
                       </div>
                     }
                   </div>
@@ -447,6 +459,12 @@
                           <option value="draft">草稿</option>
                         </select>
                       </label>
+                      @if (quick.HasSticky)
+                      {
+                        @* 照 WordPress：置顶的复选框和状态下拉在同一组里（文章才有）；没勾时浏览器不提交，另带一个 stickyPresent 说明这组控件在 *@
+                        <input type="hidden" name="stickyPresent" value="1" form="np-inline-form" />
+                        <label class="np-check pg-inline__sticky"><input type="checkbox" name="sticky" value="sticky" form="np-inline-form" data-np-inline-sticky /><span class="pg-inline__check-title">@("置顶这篇" + _definition!.Label)</span></label>
+                      }
                     </div>
                   </div>
                 </fieldset>
@@ -464,7 +482,8 @@
 
     /// <summary>
     /// 批量编辑的一行（WordPress 的 #bulk-edit）：左栏是选中的标题（逐个可移除），中栏分层分类法（全部有的勾上、部分有的半选），
-    /// 右栏标签（追加）、作者、父级、模板、状态，缺省都是「— 无更改 —」。控件挂在 np-actions 上，「更新」照常整页提交（动作 = 编辑）。
+    /// 右栏标签（追加）、作者、父级、模板、状态、置顶，缺省都是「— 无更改 —」。控件挂在 np-actions 上，「更新」照常整页提交（动作 = 编辑）。
+    /// 没有密码 / 私密（同 WordPress：批量编辑里只有状态下拉的「私密」）。
     /// </summary>
     private RenderFragment BulkEditTemplate(ContentQuickEditOptions quick) => __builder =>
     {
@@ -553,6 +572,17 @@
                           <option value="draft">草稿</option>
                         </select>
                       </label>
+                      @if (quick.HasSticky)
+                      {
+                        @* 照 WordPress 批量编辑的 .inline-edit-sticky：置顶是个下拉（文章才有） *@
+                        <label class="pg-inline__field pg-inline__sticky"><span class="pg-inline__title">置顶</span>
+                          <select class="np-select" name="sticky" form="np-actions">
+                            <option value="">— 无更改 —</option>
+                            <option value="sticky">置顶</option>
+                            <option value="unsticky">不置顶</option>
+                          </select>
+                        </label>
+                      }
                     </div>
                   </div>
                 </fieldset>

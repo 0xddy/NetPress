@@ -20,6 +20,7 @@ public sealed class ContentViewFactory
     private readonly IUserDirectory _users;
     private readonly IMediaLibrary _media;
     private readonly ICommentStore _comments;
+    private readonly IContentPasswordGate? _passwordGate;
 
     /// <summary>创建工厂。</summary>
     /// <param name="hooks">钩子。</param>
@@ -30,7 +31,8 @@ public sealed class ContentViewFactory
     /// <param name="users">用户目录。</param>
     /// <param name="media">媒体库。</param>
     /// <param name="comments">评论存储。</param>
-    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments)
+    /// <param name="passwordGate">密码保护的门；没有（命令行、任务）时密码保护的内容一律当锁着。</param>
+    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null)
     {
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -48,6 +50,7 @@ public sealed class ContentViewFactory
         _users = users;
         _media = media;
         _comments = comments;
+        _passwordGate = passwordGate;
     }
 
     /// <summary>一批内容的视图（顺序不变），关联已填好。</summary>
@@ -58,6 +61,15 @@ public sealed class ContentViewFactory
     {
         ArgumentNullException.ThrowIfNull(items);
         var views = items.Select(c => new ContentView(c, _hooks, _blocks, _router.PermalinkFor(c))).ToList();
+        // 密码保护：锁着的那几条正文换成密码表单、摘要换成提示；没有请求（命令行、任务）时一律算锁着
+        for (var i = 0; i < views.Count; i++)
+        {
+            if (items[i].IsProtected && (_passwordGate is null || _passwordGate.IsLocked(items[i])))
+            {
+                views[i].Protected = true;
+                views[i].PasswordForm = _passwordGate?.PasswordForm(items[i]) ?? Html.Empty;
+            }
+        }
         if (views.Count == 0)
         {
             return views;

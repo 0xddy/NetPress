@@ -185,6 +185,8 @@ public sealed class ContentJson
     private readonly IUserDirectory _users;
     private readonly ITermStore _terms;
     private readonly IMediaLibrary _media;
+    private readonly IContentAuthorizer _authorizer;
+    private readonly IContentPasswordGate? _passwordGate;
 
     /// <summary>创建。</summary>
     /// <param name="router">固定链接。</param>
@@ -192,18 +194,23 @@ public sealed class ContentJson
     /// <param name="users">用户目录。</param>
     /// <param name="terms">术语存储。</param>
     /// <param name="media">媒体库。</param>
-    public ContentJson(IPermalinkRouter router, IHooks hooks, IUserDirectory users, ITermStore terms, IMediaLibrary media)
+    /// <param name="authorizer">内容授权（密码保护的内容：能编辑的人才看得到正文）。</param>
+    /// <param name="passwordGate">密码保护的门（看请求有没有输过密码 / 带 <c>?password=</c>）；没有就只认能不能编辑。</param>
+    public ContentJson(IPermalinkRouter router, IHooks hooks, IUserDirectory users, ITermStore terms, IMediaLibrary media, IContentAuthorizer authorizer, IContentPasswordGate? passwordGate = null)
     {
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(users);
         ArgumentNullException.ThrowIfNull(terms);
         ArgumentNullException.ThrowIfNull(media);
+        ArgumentNullException.ThrowIfNull(authorizer);
         _router = router;
         _hooks = hooks;
         _users = users;
         _terms = terms;
         _media = media;
+        _authorizer = authorizer;
+        _passwordGate = passwordGate;
     }
 
     /// <summary>一条。</summary>
@@ -230,8 +237,12 @@ public sealed class ContentJson
         var media = include.Featured ? await _media.ForIdsAsync([.. items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).Distinct()], cancellationToken) : null;
 
         var result = new List<JsonObject>(items.Count);
+        var queryPassword = http.Request.Query["password"].ToString();
         foreach (var content in items)
         {
+            // 密码保护（同 WordPress REST）：能编辑的人、输过密码的（cookie）或带 ?password= 的看得到正文与摘要，其余只给 protected: true
+            var canEdit = content.IsProtected && await _authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken);
+            var unlocked = !content.IsProtected || canEdit || (_passwordGate is not null && (_passwordGate.Matches(content, queryPassword) || !_passwordGate.IsLocked(content)));
             var json = new JsonObject
             {
                 ["id"] = content.Id,
@@ -240,8 +251,10 @@ public sealed class ContentJson
                 ["status"] = content.Status,
                 ["slug"] = content.Slug,
                 ["title"] = content.Title,
-                ["excerpt"] = content.Excerpt,
-                ["body"] = JsonSerializer.SerializeToNode(content.Body, BlockTreeJsonContext.Default.BlockTree),
+                ["excerpt"] = unlocked ? content.Excerpt : null,
+                ["body"] = JsonSerializer.SerializeToNode(unlocked ? content.Body : BlockTree.Empty, BlockTreeJsonContext.Default.BlockTree),
+                ["protected"] = content.IsProtected,
+                ["sticky"] = content.Sticky,
                 ["fields"] = JsonFields.ToNode(content.Fields),
                 ["terms"] = JsonFields.TermsToNode(content.Terms),
                 ["featuredMediaId"] = content.FeaturedMediaId,
@@ -256,6 +269,10 @@ public sealed class ContentJson
                 ["version"] = content.Version,
                 ["url"] = _router.PermalinkFor(content),
             };
+            if (canEdit)
+            {
+                json["password"] = content.Password;   // 只给能编辑的人（编辑页回填）
+            }
             if (authors is not null && content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var author))
             {
                 json["author"] = JsonSerializer.SerializeToNode(Mappers.ToResponse(author, _router, includeEmail: false), ApiJsonContext.Default.UserResponse);

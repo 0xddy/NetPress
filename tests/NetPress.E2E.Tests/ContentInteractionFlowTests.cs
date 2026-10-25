@@ -6,7 +6,8 @@ namespace NetPress.E2E.Tests;
 /// <summary>
 /// 内容列表与经典编辑页照 WordPress 的交互（docs/plan/40-admin-wp-interactions-content.html）：
 /// 快速编辑（行内展开、回车保存、新行淡入、焦点回「快速编辑」）、批量编辑（顶上展开、Esc 收起、焦点回「应用」）、
-/// 显示选项里关列当场生效、移至回收站后标题下的提示与「撤销」；经典编辑页的固定链接「确定」经服务端变干净。
+/// 显示选项里关列当场生效、移至回收站后标题下的提示与「撤销」；经典编辑页的固定链接「确定」经服务端变干净；
+/// 「可见性」设密码保护 + 快速编辑置顶后，列表的标注与前台的密码表单。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host)
@@ -77,6 +78,60 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         Assert.DoesNotContain("trashed=", page.Url, StringComparison.Ordinal);
         await notice.Locator("button[form=np-undo]").ClickAsync();
         await Assertions.Expect(page.Locator("[data-np-clean-url]")).ToContainTextAsync("1 篇文章已从回收站中恢复。");
+    }
+
+    [Fact]
+    public async Task 经典编辑页设密码保护与置顶后前台要先输密码()
+    {
+        Ready();
+        var title = "E2E password " + Guid.NewGuid().ToString("N")[..6];
+        const string password = "qiutian2026";
+        await using var session = await SignInAsync();
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+
+        // 经典编辑页：写一篇，在「发布」框的「可见性」里选「密码保护」填密码（同 WordPress：选密码保护会去掉置顶，所以置顶后面用快速编辑加）
+        await page.GotoAsync("/admin/content/post/new");
+        await page.FillAsync("#np-edit-title", title);
+        await page.ClickAsync("[data-np-classic-mode=html]");
+        await page.FillAsync("#np-edit-content", "密码保护的正文。");
+        var visibility = page.Locator("details[data-np-misc-visibility]");
+        var label = page.Locator(".pg-misc:has(details[data-np-misc-visibility]) [data-np-misc-label]");
+        await visibility.Locator("summary").ClickAsync();
+        await visibility.Locator("input[name=visibility][value=password]").CheckAsync();
+        await Assertions.Expect(page.Locator("[data-np-visibility-sticky]")).ToBeHiddenAsync();
+        await page.FillAsync("#np-edit-password", password);
+        await visibility.Locator("[data-np-misc-ok]").ClickAsync();
+        await Assertions.Expect(label).ToHaveTextAsync("密码保护");
+        await page.ClickAsync("[data-np-publish-primary]");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/content/post/\d+$"));
+        await Assertions.Expect(label).ToHaveTextAsync("密码保护");
+        var permalink = await page.Locator("[data-np-slug] a").First.GetAttributeAsync("href");
+        Assert.False(string.IsNullOrEmpty(permalink), "没有拿到固定链接。");
+
+        // 列表：标题后面「— 密码保护」；快速编辑再勾上「置顶这篇文章」→「— 密码保护, 置顶」
+        await page.GotoAsync("/admin/content/post?q=" + Uri.EscapeDataString(title));
+        var row = page.Locator("tr[data-np-row]", new PageLocatorOptions { HasText = title });
+        await Assertions.Expect(row.Locator(".np-cell-state")).ToHaveTextAsync("— 密码保护");
+        await row.HoverAsync();
+        await row.Locator("[data-np-quick-edit]").ClickAsync();
+        await Assertions.Expect(page.Locator("[data-np-inline-field=password]")).ToHaveValueAsync(password);
+        await page.CheckAsync("[data-np-inline-sticky]");
+        await page.ClickAsync("[data-np-inline-save]");
+        await Assertions.Expect(page.Locator("tr[data-np-inline-row]")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("tr[data-np-row]", new PageLocatorOptions { HasText = title }).Locator(".np-cell-state")).ToHaveTextAsync("— 密码保护, 置顶");
+
+        // 前台：访客先看到密码表单，输对了才看到正文
+        await using var guest = await VisitAsync();
+        guest.Page.SetDefaultTimeout(Timeout);
+        await guest.Page.GotoAsync(permalink!);
+        var form = guest.Page.Locator(".post-password-form");
+        await Assertions.Expect(form).ToBeVisibleAsync();
+        await Assertions.Expect(guest.Page.Locator("body")).Not.ToContainTextAsync("密码保护的正文。");
+        await form.Locator("input[name=password]").FillAsync(password);
+        await form.Locator("input[type=submit]").ClickAsync();
+        await Assertions.Expect(guest.Page.Locator("body")).ToContainTextAsync("密码保护的正文。");
+        await Assertions.Expect(guest.Page.Locator(".post-password-form")).ToHaveCountAsync(0);
     }
 
     [Fact]

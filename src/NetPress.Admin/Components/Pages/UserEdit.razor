@@ -291,7 +291,7 @@
           }
           else
           {
-            <span class="pg-user__roles">@(Current(m).Count > 0 ? string.Join(", ", Current(m).Select(n => Label(m, n))) : m.IsNew ? "订阅者" : "无此站点的角色")</span>
+            <span class="pg-user__roles">@(Current(m).Count > 0 ? string.Join(", ", Current(m).Select(n => Label(m, n))) : m.IsNew ? Label(m, m.DefaultRole) : "无此站点的角色")</span>
             <span class="np-help">@(m.IsSelf ? "不能改自己的角色。" : "你没有改角色的权限。")</span>
           }
         </NpSettingsRow>

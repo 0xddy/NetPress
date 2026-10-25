@@ -40,6 +40,18 @@ public sealed record ContentEditInput
     /// <summary>状态下拉的值。</summary>
     public string Status { get; init; } = ContentStatus.Draft;
 
+    /// <summary>
+    /// 可见性（表单字段 <c>visibility</c>，同 WordPress 的 <c>#visibility-radio-select</c>）：<c>public</c> / <c>password</c> / <c>private</c>；
+    /// <see langword="null"/> 表示这张表单没有这组控件（自动保存、没有发布能力），保存时不动密码与置顶。
+    /// </summary>
+    public string? Visibility { get; init; }
+
+    /// <summary>访问密码（<see langword="null"/> 不保护）；可见性不是密码保护时为 <see langword="null"/>。</summary>
+    public string? Password { get; init; }
+
+    /// <summary>置顶（只有声明了 <see cref="ContentFeature.Sticky"/> 的类型有）。</summary>
+    public bool Sticky { get; init; }
+
     /// <summary>发布时间：定时（<see langword="true"/>）还是立即。</summary>
     public bool Later { get; init; }
 
@@ -364,6 +376,9 @@ public sealed class ContentEditService(
         }
 
         var fields = AdminFieldForm.Read(type.Fields, form, services, editors, existing?.Fields);
+
+        // 可见性照 WordPress _wp_translate_postdata：公开 → 清掉密码；密码保护 → 去掉置顶；私密 → 状态私密、清掉密码、去掉置顶
+        var visibility = Text(form, "visibility") switch { "private" => "private", "password" => "password", "public" => "public", _ => null };
         var input = new ContentEditInput
         {
             Title = Text(form, "title") ?? "",
@@ -373,12 +388,15 @@ public sealed class ContentEditService(
             BodyJson = form["body"].ToString(),
             Text = form["text"].ToString(),
             Excerpt = Text(form, "excerpt"),
-            Status = Text(form, "visibility") switch
+            Status = visibility switch
             {
                 "private" => ContentStatus.Private,
-                "public" when Text(form, "status") == ContentStatus.Private => ContentStatus.Published,
+                "public" or "password" when Text(form, "status") == ContentStatus.Private => ContentStatus.Published,
                 _ => Text(form, "status") ?? ContentStatus.Draft,
             },
+            Visibility = visibility,
+            Password = visibility == "password" ? Text(form, "password") : null,
+            Sticky = visibility == "public" && Text(form, "sticky") is not null,
             Later = Text(form, "when") == "later" || DateEdited(form),
             PublishBox = Text(form, "origDate") is not null,
             PublishedAtLocal = DateParts(form) ?? Text(form, "publishedAt"),
@@ -440,6 +458,11 @@ public sealed class ContentEditService(
             errors.Add("你没有发布的权限，只能保存草稿或提交审核。");
         }
 
+        if (input.Password is { } typed && typed.Trim().Length > ContentPassword.MaxLength)
+        {
+            errors.Add($"密码最多 {ContentPassword.MaxLength.ToString(CultureInfo.InvariantCulture)} 个字符。");
+        }
+
         // 2. 发布时间：定时 = 将来的时间，状态变成 scheduled
         DateTimeOffset? publishedAt = null;
         if (input.Later)
@@ -480,6 +503,9 @@ public sealed class ContentEditService(
             Title = input.Title,
             Slug = string.IsNullOrWhiteSpace(input.Slug) ? (existing?.Slug is { Length: > 0 } ? existing.Slug : null) : CleanSlug(input.Slug),
             Status = status,
+            // 可见性：表单没有这组控件（自动保存、没有发布能力）就保留现在的密码与置顶
+            Password = input.Visibility is not null && type.IsPublic ? input.Password : existing?.Password,
+            Sticky = input.Visibility is not null && type.Has(ContentFeature.Sticky) ? input.Sticky : existing?.Sticky ?? false,
             Excerpt = input.Excerpt,
             Body = body,
             Fields = input.Fields,
@@ -583,7 +609,8 @@ public sealed class ContentEditService(
 
     /// <summary>
     /// 列表页的快速编辑（WordPress inline-save）：以这条内容现在的值为底，换上表单里的标题、别名、日期（年月日时分与打开时不同才算改了）、
-    /// 作者、私密 / 状态（publish / future / pending / draft）、父级、排序、模板与术语；正文不动。版本号用打开列表时那一行的，被别人改过就是冲突。
+    /// 作者、密码 / 私密 / 置顶 / 状态（publish / future / pending / draft）、父级、排序、模板与术语；正文不动。
+    /// 版本号用打开列表时那一行的，被别人改过就是冲突。
     /// </summary>
     /// <param name="type">内容类型。</param>
     /// <param name="existing">内容。</param>
@@ -612,7 +639,8 @@ public sealed class ContentEditService(
             input = input with { Later = true, PublishedAtLocal = parts };
         }
 
-        var status = Text(form, "keepPrivate") == "private" ? ContentStatus.Private : Text(form, "status") switch
+        var keepPrivate = Text(form, "keepPrivate") == "private";
+        var status = keepPrivate ? ContentStatus.Private : Text(form, "status") switch
         {
             "publish" or "future" => ContentStatus.Published,
             "pending" => ContentStatus.Pending,
@@ -620,6 +648,28 @@ public sealed class ContentEditService(
             _ => input.Status == ContentStatus.Private ? ContentStatus.Published : input.Status,
         };
         input = input with { Status = status };
+
+        // 密码与私密（同 WordPress wp_ajax_inline_save：勾了私密就等于可见性「私密」——状态私密、清掉密码、去掉置顶）；
+        // 密码框是空的就等于不保护。置顶的复选框没勾时浏览器不提交，所以表单里另带一个 stickyPresent 说明这一组控件在
+        if (keepPrivate)
+        {
+            input = input with { Visibility = "private", Password = null, Sticky = false };
+        }
+        else
+        {
+            if (form.ContainsKey("password"))
+            {
+                input = input with { Password = Text(form, "password") };
+            }
+
+            if (form.ContainsKey("stickyPresent"))
+            {
+                input = input with { Sticky = Text(form, "sticky") is not null };
+            }
+
+            input = input with { Visibility = input.Password is not null ? "password" : "public" };
+        }
+
         if (form.ContainsKey("authorId"))
         {
             input = input with { AuthorId = Long(form, "authorId") ?? input.AuthorId };
@@ -665,7 +715,8 @@ public sealed class ContentEditService(
 
     /// <summary>
     /// 列表页的批量编辑（WordPress bulk_edit_posts）：每条以自己现在的值为底，只改表单里选了的——作者、父级（<c>-1</c> 无更改、<c>0</c> 无父级）、
-    /// 模板（留空无更改）、状态（留空无更改）；分层分类法：勾上的都挂上、仍是半选的（<c>terms.{分类法}.indeterminate</c>）各自保留、其余去掉；
+    /// 模板（留空无更改）、状态（留空无更改）、置顶（<c>sticky</c> / <c>unsticky</c>，留空无更改）；
+    /// 分层分类法：勾上的都挂上、仍是半选的（<c>terms.{分类法}.indeterminate</c>）各自保留、其余去掉；
     /// 不分层的把填的名字追加上去。逐条做对象级授权，没权限或失败的算失败、不中断。
     /// </summary>
     /// <param name="type">内容类型。</param>
@@ -691,6 +742,13 @@ public sealed class ContentEditService(
             "pending" => ContentStatus.Pending,
             "draft" => ContentStatus.Draft,
             _ => null,
+        };
+        // 置顶（同 WordPress bulk_edit_posts 的 sticky / unsticky，「— 无更改 —」是空值）
+        var sticky = Text(form, "sticky") switch
+        {
+            "sticky" => true,
+            "unsticky" => false,
+            _ => (bool?)null,
         };
         foreach (var id in ids.Distinct())
         {
@@ -720,6 +778,11 @@ public sealed class ContentEditService(
             if (status is not null)
             {
                 input = input with { Status = status };
+            }
+
+            if (sticky is { } stick)
+            {
+                input = input with { Sticky = stick };
             }
 
             var termIds = new Dictionary<string, IReadOnlyList<long>>(input.TermIds, StringComparer.Ordinal);
@@ -960,6 +1023,9 @@ public sealed class ContentEditService(
             Text = "",
             Excerpt = content.Excerpt,
             Status = content.Status == ContentStatus.Scheduled ? ContentStatus.Published : content.Status == ContentStatus.Trashed ? ContentStatus.Draft : content.Status,
+            Visibility = content.Status == ContentStatus.Private ? "private" : content.Password is not null ? "password" : "public",
+            Password = content.Password,
+            Sticky = content.Sticky,
             Later = content.Status == ContentStatus.Scheduled,
             PublishedAtLocal = content.PublishedAt is { } at ? clock.Local(at).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture) : null,
             AuthorId = content.AuthorId,

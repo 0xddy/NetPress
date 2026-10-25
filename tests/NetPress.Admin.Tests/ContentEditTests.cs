@@ -135,6 +135,90 @@ public sealed partial class ContentEditTests
     }
 
     [Fact]
+    public async Task 可见性公开置顶密码保护与私密()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var id = await SeedPostAsync(site, "可见性试稿", ContentStatus.Published, site.Admin);
+        var path = $"/admin/content/post/{id}";
+
+        // 「发布」框的可见性（照 WordPress #visibility-radio-select）：三个单选、「公开」下面的置顶、「密码保护」下面的密码框
+        var page = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains("可见性：<strong data-np-misc-label>公开</strong>", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"visibility\" value=\"public\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"visibility\" value=\"password\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"visibility\" value=\"private\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("将此文章置于首页顶端", page.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-edit-password\" name=\"password\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains($"maxlength=\"{ContentPassword.MaxLength}\"", page.Body, StringComparison.Ordinal);
+
+        // 区块版式的侧栏「发布」面板同一组字段；私密不在状态下拉里（由可见性定）
+        var blocks = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
+        Assert.Contains("name=\"visibility\" value=\"public\"", blocks.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"visibility\" value=\"private\"", blocks.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"password\"", blocks.Body, StringComparison.Ordinal);
+        Assert.Contains("将此文章置于首页顶端", blocks.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("<option value=\"private\"", blocks.Body, StringComparison.Ordinal);
+
+        // 公开 + 置顶
+        var (sticky, h1) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可见性试稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("sticky", "sticky"));
+        Redirected(await site.FormAsync(path, sticky, site.Admin, h1, Ct));
+        var stuck = await GetAsync(site, id);
+        Assert.True(stuck.Sticky);
+        Assert.Null(stuck.Password);
+        Assert.Equal(ContentStatus.Published, stuck.Status);
+        var reopened = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains("可见性：<strong data-np-misc-label>公开，置顶</strong>", reopened.Body, StringComparison.Ordinal);
+        Assert.Matches("name=\"sticky\" value=\"sticky\"[^>]*checked", reopened.Body);
+
+        // 密码保护：存去掉首尾空白的密码，并去掉置顶（同 WordPress _wp_translate_postdata）
+        var (locked, h2) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可见性试稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "password"), ("password", " 秋天 "), ("sticky", "sticky"));
+        Redirected(await site.FormAsync(path, locked, site.Admin, h2, Ct));
+        var guarded = await GetAsync(site, id);
+        Assert.Equal("秋天", guarded.Password);
+        Assert.True(guarded.IsProtected);
+        Assert.False(guarded.Sticky);
+        var withPassword = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains("可见性：<strong data-np-misc-label>密码保护</strong>", withPassword.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"password\" value=\"秋天\"", withPassword.Body, StringComparison.Ordinal);
+        Assert.Matches("name=\"visibility\" value=\"password\"[^>]*checked", withPassword.Body);
+
+        // 私密：状态变私密、密码清空
+        var (hidden, h3) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可见性试稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "private"), ("password", "秋天"));
+        var saved = await site.FormAsync(path, hidden, site.Admin, h3, Ct);
+        Redirected(saved);
+        Assert.Equal("已私密发布。", Flash(saved).Text);
+        var secret = await GetAsync(site, id);
+        Assert.Equal(ContentStatus.Private, secret.Status);
+        Assert.Null(secret.Password);
+        Assert.Contains("可见性：<strong data-np-misc-label>私密</strong>", (await site.GetAsync(path, site.Admin, Ct)).Body, StringComparison.Ordinal);
+
+        // 密码太长：不保存
+        var (tooLong, h4) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可见性试稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("visibility", "password"), ("password", new string('a', ContentPassword.MaxLength + 1)));
+        var rejected = await site.FormAsync(path, tooLong, site.Admin, h4, Ct);
+        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
+        Assert.Contains($"密码最多 {ContentPassword.MaxLength} 个字符。", rejected.Body, StringComparison.Ordinal);
+        Assert.Equal(ContentStatus.Private, (await GetAsync(site, id)).Status);
+    }
+
+    [Fact]
+    public async Task 置顶只对声明了置顶的类型生效()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        const string path = "/admin/content/page/new";
+        var page = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        // 页面没有置顶（类型没声明 ContentFeature.Sticky），但有密码保护
+        Assert.DoesNotContain("置于首页顶端", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"visibility\" value=\"password\"", page.Body, StringComparison.Ordinal);
+
+        var (fields, headers) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("visibility", "public"), ("sticky", "sticky"));
+        var created = await site.FormAsync(path, fields, site.Admin, headers, Ct);
+        Redirected(created);
+        var saved = await GetAsync(site, long.Parse(PathOf(created.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
+        Assert.False(saved.Sticky);
+    }
+
+    [Fact]
     public async Task 字段经编辑器注册表读写并逐字段报错()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct);

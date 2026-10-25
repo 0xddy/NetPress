@@ -36,6 +36,9 @@ public enum ContentFeature
 
     /// <summary>作者。</summary>
     Author = 1 << 8,
+
+    /// <summary>可置顶（WordPress 的 sticky，只有文章有）。</summary>
+    Sticky = 1 << 9,
 }
 
 /// <summary>内容状态。状态本身也是注册表（阶段 3），这里是核心预置的几个。</summary>

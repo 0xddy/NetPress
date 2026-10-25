@@ -56,6 +56,28 @@ public sealed partial class ContentListTests
     }
 
     [Fact]
+    public async Task 标题后面的标注照WordPress的顺序()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var admin = site.Admin.GetUserId()!.Value;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            await Save(contents, new ContentDraft("post") { Title = "置顶的公告", Status = ContentStatus.Published, AuthorId = admin, Sticky = true });
+            await Save(contents, new ContentDraft("post") { Title = "带密码的稿", Status = ContentStatus.Published, AuthorId = admin, Password = "秋天" });
+            await Save(contents, new ContentDraft("post") { Title = "密码又置顶的草稿", Status = ContentStatus.Draft, AuthorId = admin, Password = "秋天", Sticky = true });
+            await Save(contents, new ContentDraft("post") { Title = "只给自己看", Status = ContentStatus.Private, AuthorId = admin });
+        }
+
+        var html = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;
+        // 照 WordPress _post_states()：密码保护 → 状态 → 置顶，逗号分隔；已发布的不标
+        Assert.Contains("置顶的公告</a><span class=\"np-cell-state\"> — 置顶</span>", html, StringComparison.Ordinal);
+        Assert.Contains("带密码的稿</a><span class=\"np-cell-state\"> — 密码保护</span>", html, StringComparison.Ordinal);
+        Assert.Contains("密码又置顶的草稿</a><span class=\"np-cell-state\"> — 密码保护, 草稿, 置顶</span>", html, StringComparison.Ordinal);
+        Assert.Contains("只给自己看</a><span class=\"np-cell-state\"> — 私密</span>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 作者只看到自己的内容没有作者筛选()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);

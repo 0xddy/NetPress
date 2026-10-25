@@ -421,17 +421,33 @@
                 </details>
               </div>
               <div class="pg-misc">
+                @* 照 WordPress 的 #visibility-radio-select：三个单选，「公开」下面是置顶、「密码保护」下面是密码框（脚本按选中项显隐，
+                   没有脚本时三组都在；「确定」后那一行的文字变「公开」「公开，置顶」「密码保护」「私密」）。 *@
                 <NpIcon Name="visibility" Size="20" Filled class="pg-misc__icon" />
-                <span>可见性：<strong data-np-misc-label>@(input.Status == ContentStatus.Private ? "私密" : "公开")</strong>@(" ")</span>
+                <span>可见性：<strong data-np-misc-label>@VisibilityLabel(m)</strong>@(" ")</span>
                 @if (m.CanPublish)
                 {
+                  var visibility = Visibility(m);
                   <details class="pg-misc__edit" data-np-slide data-np-misc data-np-misc-visibility>
                     <summary>编辑<span class="np-sr">可见性</span></summary>
                     <div class="pg-misc__panel">
                       <fieldset class="np-fieldset pg-misc__visibility">
                         <legend class="np-sr">可见性</legend>
-                        <label class="np-check"><input type="radio" name="visibility" value="public" checked="@(input.Status != ContentStatus.Private)" />公开</label>
-                        <label class="np-check"><input type="radio" name="visibility" value="private" checked="@(input.Status == ContentStatus.Private)" />私密</label>
+                        <label class="np-check"><input type="radio" name="visibility" value="public" checked="@(visibility == "public")" />公开</label>
+                        @if (_definition.Supports.HasFlag(ContentFeature.Sticky))
+                        {
+                          <span class="pg-misc__sticky" data-np-visibility-sticky hidden="@(visibility != "public")">
+                            <label class="np-check"><input type="checkbox" name="sticky" value="sticky" checked="@input.Sticky" data-np-sticky />@("将此" + label + "置于首页顶端")</label>
+                          </span>
+                        }
+                        @if (_definition.IsPublic)
+                        {
+                          <label class="np-check"><input type="radio" name="visibility" value="password" checked="@(visibility == "password")" />密码保护</label>
+                          <span class="pg-misc__password" data-np-visibility-password hidden="@(visibility != "password")">
+                            <label for="np-edit-password">密码：</label><input class="np-input" type="text" id="np-edit-password" name="password" value="@input.Password" maxlength="@ContentPassword.MaxLength" autocomplete="off" spellcheck="false" />
+                          </span>
+                        }
+                        <label class="np-check"><input type="radio" name="visibility" value="private" checked="@(visibility == "private")" />私密</label>
                       </fieldset>
                       <p class="pg-misc__buttons np-hide-if-no-js">
                         <button type="button" class="np-btn" data-np-misc-ok>确定</button>
@@ -756,7 +772,31 @@
           </NpCollapse>
           <NpCollapse Id="np-edit-publish" Title="发布" Open>
             <ChildContent>
-              <NpSelect Id="np-edit-status" Name="status" Label="状态" Value="@input.Status" Options="m.StatusOptions" />
+              @* 状态与可见性分两件事（同经典版式与 WordPress）：私密不在状态下拉里，由「可见性」定 *@
+              <NpSelect Id="np-edit-status" Name="status" Label="状态" Value="@(m.CanPublish && input.Status == ContentStatus.Private ? ContentStatus.Published : input.Status)" Options="@BlockStatusOptions(m)" />
+              @if (m.CanPublish)
+              {
+                var visibility = Visibility(m);
+                <div class="np-field pg-edit__visibility">
+                  <span class="np-label" id="np-edit-visibility">可见性</span>
+                  <div class="np-choice-list" role="radiogroup" aria-labelledby="np-edit-visibility">
+                    <label class="np-check"><input type="radio" name="visibility" value="public" checked="@(visibility == "public")" /><span class="np-check__text">公开</span></label>
+                    @if (_definition.Supports.HasFlag(ContentFeature.Sticky))
+                    {
+                      <label class="np-check pg-edit__sticky"><input type="checkbox" name="sticky" value="sticky" checked="@input.Sticky" data-np-sticky /><span class="np-check__text">@("将此" + _definition.Label + "置于首页顶端")</span></label>
+                    }
+                    @if (_definition.IsPublic)
+                    {
+                      <label class="np-check"><input type="radio" name="visibility" value="password" checked="@(visibility == "password")" /><span class="np-check__text">密码保护</span></label>
+                    }
+                    <label class="np-check"><input type="radio" name="visibility" value="private" checked="@(visibility == "private")" /><span class="np-check__text">私密</span></label>
+                  </div>
+                  @if (_definition.IsPublic)
+                  {
+                    <NpInput Id="np-edit-password" Name="password" Label="密码" Value="@input.Password" MaxLength="@ContentPassword.MaxLength" />
+                  }
+                </div>
+              }
               <div class="np-field pg-edit__when">
                 <span class="np-label" id="np-edit-when">发布时间</span>
                 <div class="np-choice-list" role="radiogroup" aria-labelledby="np-edit-when">
@@ -961,6 +1001,23 @@
         ContentStatus.Published when m.Existing?.Status == ContentStatus.Scheduled => "已计划",
         _ => m.StatusOptions.FirstOrDefault(o => o.Value == m.Input.Status)?.Label ?? m.Input.Status,
     };
+
+    /// <summary>区块版式的状态下拉：去掉「私密」（它由可见性定；没有发布能力时没有可见性那一组，就留着）。</summary>
+    private static IReadOnlyList<NpOption> BlockStatusOptions(ContentEditModel m) =>
+        m.CanPublish ? [.. m.StatusOptions.Where(static o => o.Value != ContentStatus.Private)] : m.StatusOptions;
+
+    /// <summary>可见性那一行的文字（同 WordPress post.js 的 visibilityLabel）：公开 / 公开，置顶 / 密码保护 / 私密。</summary>
+    private static string VisibilityLabel(ContentEditModel m) => Visibility(m) switch
+    {
+        "private" => "私密",
+        "password" => "密码保护",
+        _ => m.Input.Sticky ? "公开，置顶" : "公开",
+    };
+
+    /// <summary>可见性单选选中的那一项：私密 → 状态是私密；密码保护 → 设了密码；否则公开。</summary>
+    private static string Visibility(ContentEditModel m) => m.Input.Status == ContentStatus.Private
+        ? "private"
+        : m.Input.Password is { Length: > 0 } ? "password" : "public";
 
     /// <summary>状态下拉（同 WordPress 的 #post_status）：已发布 / 已计划 / 已私密发布的才有那一项，放最前；然后待审、草稿。</summary>
     private static IEnumerable<NpOption> StatusChoices(ContentEditModel m)

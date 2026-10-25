@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -8,6 +9,7 @@ using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -27,6 +29,12 @@ public static class SiteEndpoints
         var settings = api.MapGroup("/settings").WithTags("设置");
         settings.MapGet("/site", GetSite).WithName("GetSiteSettings");
         settings.MapPut("/site", UpdateSiteAsync).WithName("UpdateSiteSettings").RequireCapability(Capabilities.SiteSettings);
+        settings.MapGet("/general", GetGeneralAsync).WithName("GetGeneralSettings")
+            .WithSummary("常规设置：管理员邮箱、注册开关、新用户默认角色、日期与时间格式、一周开始于（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
+        settings.MapPut("/general", UpdateGeneralAsync).WithName("UpdateGeneralSettings")
+            .WithSummary("改常规设置：只改给了的字段；角色要存在，日期 / 时间格式要能用，weekStart 是 0–6（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
         SettingsPageEndpoints.Map(settings);
 
         var blocks = api.MapGroup("/blocks").WithTags("区块");
@@ -66,6 +74,65 @@ public static class SiteEndpoints
         site.Refresh();
         return Results.Ok(new SiteSettingsResponse(saved.Name, saved.Description, saved.PrimaryUrl, saved.Locale, saved.TimeZone, saved.IsInstalled));
     }
+
+    private static async Task<IResult> GetGeneralAsync(IGeneralSettings general, CancellationToken cancellationToken) =>
+        Results.Ok(Mapped(await general.GetAsync(cancellationToken)));
+
+    /// <summary>
+    /// 改常规设置：只改给了的字段，校验与后台常规选项页一致——角色要存在、日期与时间格式要能用来写时间、<c>weekStart</c> 是 0–6；
+    /// 管理员邮箱给空串表示不单独指定（通知发给第一个管理员）。
+    /// </summary>
+    private static async Task<IResult> UpdateGeneralAsync(GeneralSettingsRequest body, IGeneralSettings general, IRoleDirectory roles, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var current = await general.GetAsync(cancellationToken);
+        var adminEmail = body.AdminEmail is null ? current.AdminEmail : body.AdminEmail.Trim() is { Length: > 0 } given ? given : null;
+        if (adminEmail is { Length: > 0 } && (!MailAddress.TryCreate(adminEmail, out var address) || address.Address != adminEmail))
+        {
+            return Problems.BadRequest("邮箱不合法", ["adminEmail"]);
+        }
+
+        var defaultRole = body.DefaultRole?.Trim() is { Length: > 0 } role ? role : current.DefaultRole;
+        if (await roles.FindAsync(defaultRole, cancellationToken) is null)
+        {
+            return Problems.BadRequest($"角色 {defaultRole} 不存在", ["defaultRole"]);
+        }
+
+        var dateFormat = body.DateFormat ?? current.DateFormat;
+        if (!IsValidFormat(dateFormat))
+        {
+            return Problems.BadRequest("日期格式不对", ["dateFormat"]);
+        }
+
+        var timeFormat = body.TimeFormat ?? current.TimeFormat;
+        if (!IsValidFormat(timeFormat))
+        {
+            return Problems.BadRequest("时间格式不对", ["timeFormat"]);
+        }
+
+        var weekStart = body.WeekStart ?? (int)current.WeekStart;
+        if (weekStart is < 0 or > 6)
+        {
+            return Problems.BadRequest("一周开始于要是 0–6", ["weekStart"]);
+        }
+
+        var saved = current with
+        {
+            AdminEmail = adminEmail,
+            Membership = body.Membership ?? current.Membership,
+            DefaultRole = defaultRole,
+            DateFormat = dateFormat,
+            TimeFormat = timeFormat,
+            WeekStart = (DayOfWeek)weekStart,
+        };
+        await general.SaveAsync(saved, cancellationToken);
+        return Results.Ok(Mapped(saved));
+    }
+
+    private static GeneralSettingsResponse Mapped(GeneralSettings settings) =>
+        new(settings.AdminEmail, settings.Membership, settings.DefaultRole, settings.DateFormat, settings.TimeFormat, (int)settings.WeekStart);
+
+    private static bool IsValidFormat(string? format) => GeneralSettings.IsValidFormat(format);
 
     /// <summary>
     /// 全部区块定义（要登录）。响应带内容哈希的强 ETag：注册表随 Shell 冻结，所以同一个 Shell 下这份 JSON 不会变，

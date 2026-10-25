@@ -1,12 +1,14 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Admin.Services;
 using NetPress.Modules.Posts;
+using NetPress.Settings;
 using NetPress.Sites;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>站点设置（常规）页（35 P22）：当前值、语言与时区下拉、保存、地址与时区的校验、按能力的 403。</summary>
+/// <summary>站点设置（常规）页（35 P22）：当前值、语言与时区下拉、管理员邮箱、成员资格与默认角色、日期 / 时间格式与一周开始于、保存与校验、按能力的 403。</summary>
 public sealed partial class SiteSettingsTests
 {
     private const string Path = "/admin/settings";
@@ -36,6 +38,35 @@ public sealed partial class SiteSettingsTests
         Assert.Contains("用于管理事项，例如评论审核通知。", html, StringComparison.Ordinal);
         Assert.True(html.IndexOf("name=\"url\"", StringComparison.Ordinal) < html.IndexOf("name=\"adminEmail\"", StringComparison.Ordinal));
         Assert.True(html.IndexOf("name=\"adminEmail\"", StringComparison.Ordinal) < html.IndexOf("name=\"locale\"", StringComparison.Ordinal));
+
+        // 成员资格与新用户默认角色（紧跟管理员邮箱）：缺省不开放注册、默认订阅者
+        Assert.Contains("成员资格", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"membership\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"membership\" checked", html, StringComparison.Ordinal);
+        Assert.Contains("任何人都可以注册", html, StringComparison.Ordinal);
+        Assert.Contains("新用户默认角色", html, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"subscriber\"[^>]*selected[^>]*>订阅者</option>", html);
+        Assert.True(html.IndexOf("name=\"adminEmail\"", StringComparison.Ordinal) < html.IndexOf("name=\"membership\"", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("name=\"membership\"", StringComparison.Ordinal) < html.IndexOf("name=\"defaultRole\"", StringComparison.Ordinal));
+
+        // 日期 / 时间格式（时区之后）：每个预设一行、文字就是按当前时间的预览，最后一行「自定义」+ 输入框 +「预览」按钮
+        Assert.Contains("日期格式", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"dateFormat\" value=\"yyyy年M月d日\" checked", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"dateFormat\" value=\"yyyy-MM-dd\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"dateFormat\" value=\"custom\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"dateFormatCustom\" value=\"yyyy年M月d日\"", html, StringComparison.Ordinal);
+        Assert.Contains("时间格式", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"timeFormat\" value=\"tth:mm\" checked", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"timeFormatCustom\" value=\"tth:mm\"", html, StringComparison.Ordinal);
+        Assert.Contains(">自定义<", html, StringComparison.Ordinal);
+        Assert.Contains("value=\"preview\"", html, StringComparison.Ordinal);
+        Assert.Matches(@"预览：[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日", html);
+        Assert.Matches(@">[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日</span>", html);
+        Assert.True(html.IndexOf("name=\"timeZone\"", StringComparison.Ordinal) < html.IndexOf("name=\"dateFormat\"", StringComparison.Ordinal));
+
+        // 一周开始于：缺省周一
+        Assert.Contains("一周开始于", html, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"1\"[^>]*selected[^>]*>星期一</option>", html);
 
         // 语言（照 WordPress 的 WPLANG）：「已安装」「可用」两组，文字是本地名、不带代码，当前值选中；标签后面有 translation 图标
         Assert.Contains("<optgroup label=\"已安装\">", html, StringComparison.Ordinal);
@@ -140,6 +171,79 @@ public sealed partial class SiteSettingsTests
     }
 
     [Fact]
+    public async Task 成员资格默认角色与日期时间格式的保存校验与预览()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Shanghai");
+        // 夹具的时钟是固定的（2026-01-01 UTC）：预览与页面上的时间都按它算
+        var today = TimeZoneInfo.ConvertTime(site.Site.HostServices.GetRequiredService<TimeProvider>().GetUtcNow(), zone);
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("zh-CN");
+
+        // 缺省格式下，后台别处的时间就是「yyyy年M月d日」（诊断页的构建时间）
+        var before = await site.GetAsync("/admin/diagnostics?tab=debug", site.Admin, Ct);
+        Assert.Contains(today.ToString("yyyy年M月d日", culture), before.Body, StringComparison.Ordinal);
+
+        var saved = await PostAsync(
+            site,
+            ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss@shanhai.example.com"),
+            ("membership", "on"), ("defaultRole", "author"),
+            ("dateFormat", "yyyy-MM-dd"), ("dateFormatCustom", "yyyy年M月d日"),
+            ("timeFormat", SiteSettingsService.Custom), ("timeFormatCustom", "HH时mm分"),
+            ("weekStart", "0"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
+        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
+
+        var general = await GeneralAsync(site);
+        Assert.True(general.Membership);
+        Assert.Equal("author", general.DefaultRole);
+        // 单选选了预设就用预设（自定义框里的值不算），选了「自定义」才取输入框
+        Assert.Equal("yyyy-MM-dd", general.DateFormat);
+        Assert.Equal("HH时mm分", general.TimeFormat);
+        Assert.Equal(DayOfWeek.Sunday, general.WeekStart);
+
+        // 回到页面：预设选中、自定义框回填、一周开始于跟着变
+        var again = await site.GetAsync(Path, site.Admin, Ct);
+        Assert.Contains("name=\"dateFormat\" value=\"yyyy-MM-dd\" checked", again.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"timeFormat\" value=\"custom\" checked", again.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"timeFormatCustom\" value=\"HH时mm分\"", again.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"0\"[^>]*selected[^>]*>星期日</option>", again.Body);
+        Assert.Contains("name=\"membership\" checked", again.Body, StringComparison.Ordinal);
+
+        // 格式真的生效了：诊断页的时间换成了新格式
+        var after = await site.GetAsync("/admin/diagnostics?tab=debug", site.Admin, Ct);
+        Assert.Contains(today.ToString("yyyy-MM-dd", culture), after.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(today.ToString("yyyy年M月d日", culture), after.Body, StringComparison.Ordinal);
+        // 一周开始于给日期选择器（npui 读这个 meta）
+        Assert.Contains("<meta name=\"np-week-start\" content=\"0\"", after.Body, StringComparison.Ordinal);
+
+        // 校验：角色要存在、格式串要能用；一处不对就全都不保存
+        var bad = await PostAsync(
+            site,
+            ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss@shanhai.example.com"),
+            ("defaultRole", "nope"),
+            ("dateFormat", SiteSettingsService.Custom), ("dateFormatCustom", "yyyy年%"),
+            ("timeFormat", SiteSettingsService.Custom), ("timeFormatCustom", " "),
+            ("weekStart", "0"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
+        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
+        Assert.Contains("角色 nope 不存在。", bad.Body, StringComparison.Ordinal);
+        Assert.Contains("日期格式不对。", bad.Body, StringComparison.Ordinal);
+        Assert.Contains("时间格式不对。", bad.Body, StringComparison.Ordinal);
+        Assert.Equal("author", (await GeneralAsync(site)).DefaultRole);
+        Assert.Equal("yyyy-MM-dd", (await GeneralAsync(site)).DateFormat);
+
+        // 「预览」动作：不保存，只按填的值重新渲染预览
+        var preview = await PostAsync(
+            site,
+            ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss@shanhai.example.com"),
+            ("membership", "on"), ("defaultRole", "author"),
+            ("dateFormat", SiteSettingsService.Custom), ("dateFormatCustom", "yyyy/MM/dd"),
+            ("timeFormat", "HH:mm"), ("weekStart", "0"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"),
+            ("action", "preview"));
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        Assert.Contains("预览：" + today.ToString("yyyy/MM/dd", culture), preview.Body, StringComparison.Ordinal);
+        Assert.Equal("yyyy-MM-dd", (await GeneralAsync(site)).DateFormat);
+    }
+
+    [Fact]
     public async Task 没有站点设置能力的人看不到这一页()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
@@ -149,17 +253,15 @@ public sealed partial class SiteSettingsTests
         Assert.DoesNotContain("name=\"timeZone\"", page.Body, StringComparison.Ordinal);
     }
 
-    /// <summary>设置表 netpress.general 里存着的管理员邮箱（没存过为 <see langword="null"/>）；通知模块读的就是它。</summary>
-    private static async Task<string?> AdminEmailAsync(AdminSite site)
+    /// <summary>设置表 netpress.general 里存着的常规设置（通知模块、后台时钟读的就是它）。</summary>
+    private static async Task<GeneralSettings> GeneralAsync(AdminSite site)
     {
         await using var scope = site.Site.CreateScope();
-        var general = await scope.ServiceProvider.GetRequiredService<NetPress.Settings.ISettingStore>().GetAsync("netpress.general", Ct);
-        return general is { ValueKind: System.Text.Json.JsonValueKind.Object } root
-            && root.TryGetProperty("adminEmail", out var email)
-            && email.ValueKind == System.Text.Json.JsonValueKind.String
-                ? email.GetString()
-                : null;
+        return await scope.ServiceProvider.GetRequiredService<IGeneralSettings>().GetAsync(Ct);
     }
+
+    /// <summary>存着的管理员邮箱（没存过为 <see langword="null"/>）。</summary>
+    private static async Task<string?> AdminEmailAsync(AdminSite site) => (await GeneralAsync(site)).AdminEmail;
 
     /// <summary>先 GET 取防伪令牌与表单处理器名，再把字段 POST 回同一个地址。</summary>
     private static async Task<Testing.TestResponse> PostAsync(AdminSite site, params (string Name, string Value)[] fields)

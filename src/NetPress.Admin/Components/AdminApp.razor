@@ -13,6 +13,8 @@
     <meta name="np-csrf" content="@_csrf" data-header="X-CSRF-Token" />
     @* 站点时区现在的 UTC 偏移（分钟）：日期选择器的「现在」「今天」按站点时区算 *@
     <meta name="np-utc-offset" content="@Clock.OffsetMinutes" />
+    @* 一周从哪天开始（0 = 周日，常规选项）：日期选择器的星期表头按它排 *@
+    <meta name="np-week-start" content="@((int)Clock.Formats.WeekStart)" />
     <base href="/" />
     <link rel="stylesheet" href="@AdminAssets.Css" />
     <link rel="stylesheet" href="@AdminAssets.PagesCss" />
@@ -37,9 +39,11 @@
     [CascadingParameter]
     public HttpContext? HttpContext { get; set; }
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         _csrf = HttpContext is { } http ? Antiforgery.GetAndStoreTokens(http).RequestToken ?? "" : "";
         _nonce = HttpContext is { } current ? AdminNonce.For(current) : Nonce.Value;
+        // 日期 / 时间格式：根组件先读一遍，页面与组件里的 AdminClock 就能同步用（谁改的设置都在下一个页面生效）
+        await Clock.ReadFormatsAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
     }
 }

@@ -24,7 +24,8 @@ public sealed class LostPasswordPagesTests
         Assert.Contains("用户名或电子邮箱地址", html, StringComparison.Ordinal);
         Assert.Contains(">获取新密码</button>", html, StringComparison.Ordinal);
         Assert.Contains("请输入你的用户名或电子邮箱地址，你会收到一封设置新密码的电子邮件。", html, StringComparison.Ordinal);
-        Assert.Contains("<p class=\"pg-auth__nav\"><a href=\"/admin/login\">登录</a></p>", html, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"pg-auth__nav\">", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/login\">登录</a>", html, StringComparison.Ordinal);
         Assert.Contains("&larr; 返回到 ", html, StringComparison.Ordinal);
         Assert.DoesNotContain("np-banner--success", html, StringComparison.Ordinal);
 
@@ -84,7 +85,7 @@ public sealed class LostPasswordPagesTests
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var page = await site.GetAsync("/admin/login", cancellationToken: Ct);
-        Assert.Contains("<p class=\"pg-auth__nav\"><a href=\"/admin/lost-password\">忘记密码？</a></p>", page.Body, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/lost-password\">忘记密码？</a>", page.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("np-banner--success", page.Body, StringComparison.Ordinal);
 
         var reset = await site.GetAsync("/admin/login?reset=1", cancellationToken: Ct);

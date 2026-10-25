@@ -68,6 +68,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped(static sp => new AdminNonce(sp.GetService<IHttpContextAccessor>()));
             shell.AddScoped<AdminModuleContextFactory>();
             shell.AddScoped<AdminContext>();
+            shell.AddSingleton<AdminFormats>();
             shell.AddScoped<AdminClock>();
             shell.AddScoped<AdminMenuService>();
             shell.AddScoped<AdminNoticeService>();

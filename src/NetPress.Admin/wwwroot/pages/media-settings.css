@@ -244,6 +244,10 @@ html.np-modal-open { overflow: hidden; }
 /* ── 常规选项（options-general.php）与声明式设置页（options-*.php）：标题下直接是 .form-table，没有卡片 ── */
 .pg-site__time { margin: 8px 0 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-site__now { padding: 3px 5px 2px; background: var(--npa-code-bg); font-family: var(--npa-font-mono); font-size: var(--npa-fs-md); }
+/* 日期 / 时间格式的「自定义」一行：输入框 +「预览」按钮 + 预览文字 */
+.pg-site__format { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.pg-site__format .np-input { width: 15em; }
+.pg-site__preview { color: var(--npa-text-body); font-size: var(--npa-fs-md); }
 .pg-settings__table { gap: 0; }
 .pg-settings__none { margin: 1em 0; }
 .pg-settings__desc { margin: 1em 0 0; font-size: var(--npa-fs-md); line-height: 1.5; }

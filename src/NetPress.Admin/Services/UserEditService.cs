@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Users;
 
@@ -73,6 +74,9 @@ public sealed record UserEditModel
     /// <summary>头像：地址与名字。</summary>
     public (string? Url, string Name)? Avatar { get; init; }
 
+    /// <summary>新用户默认角色（常规选项）：新建页缺省勾它，不能改角色时写它的显示名。</summary>
+    public string DefaultRole { get; init; } = CoreRoles.Subscriber;
+
     /// <summary>作者归档地址（已有用户）。</summary>
     public string? AuthorUrl { get; init; }
 
@@ -119,6 +123,7 @@ public abstract record UserEditOutcome
 /// <param name="permalinks">永久链接（作者归档地址）。</param>
 /// <param name="site">站点信息。</param>
 /// <param name="mailer">发信（新用户的「你的账户」邮件）。</param>
+/// <param name="general">常规选项（新用户默认角色）。</param>
 public sealed class UserEditService(
     IUserDirectory users,
     IRoleDirectory roles,
@@ -126,8 +131,11 @@ public sealed class UserEditService(
     IMediaLibrary media,
     IPermalinkRouter permalinks,
     ISiteInfo site,
-    IMailer mailer)
+    IMailer mailer,
+    IGeneralSettings general)
 {
+    private GeneralSettings? _general;
+
     /// <summary>「向新用户发送关于账户的电子邮件」复选框的字段名（同 WordPress user-new.php）。</summary>
     public const string NotifyField = "send_user_notification";
 
@@ -164,7 +172,10 @@ public sealed class UserEditService(
             }
         }
 
-        var input = existing is null ? new UserEditInput() : FromUser(existing);
+        // 新建：角色缺省勾上常规选项里的「新用户默认角色」（同 WordPress user-new.php 的 default_role）
+        var input = existing is null
+            ? new UserEditInput { Roles = [(await GeneralAsync(cancellationToken)).DefaultRole] }
+            : FromUser(existing);
         return await BuildAsync(existing, input, principal, [], Empty, null, cancellationToken);
     }
 
@@ -392,6 +403,10 @@ public sealed class UserEditService(
         await mailer.SendAsync(AccountMail.NewUser(current, user, link), cancellationToken);
     }
 
+    /// <summary>常规选项（一次请求读一遍就够）。</summary>
+    private async ValueTask<GeneralSettings> GeneralAsync(CancellationToken cancellationToken) =>
+        _general ??= await general.GetAsync(cancellationToken);
+
     private static IReadOnlyDictionary<string, string> Empty => new Dictionary<string, string>(StringComparer.Ordinal);
 
     private static string? Text(IFormCollection form, string key) =>
@@ -446,6 +461,7 @@ public sealed class UserEditService(
             CanResetPassword = canEdit && !isSelf && existing is not null,
             Roles = await roles.AllAsync(cancellationToken),
             Avatar = avatar,
+            DefaultRole = (await GeneralAsync(cancellationToken)).DefaultRole,
             AuthorUrl = existing is null ? null : baseUrl + permalinks.AuthorArchiveFor(existing.Slug),
             SlugPrefix = baseUrl + (cut >= 0 ? sample[..cut] : sample),
             Errors = errors,

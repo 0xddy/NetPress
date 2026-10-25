@@ -188,6 +188,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             content.Property(static c => c.Slug).HasMaxLength(200).IsRequired();
             content.Property(static c => c.Title).HasMaxLength(500).IsRequired();
             content.Property(static c => c.Excerpt).HasMaxLength(2000);
+            content.Property(static c => c.Password).HasMaxLength(255);
             content.Property(static c => c.Body).HasColumnType(json).IsRequired();
             content.Property(static c => c.Fields).HasColumnType(json).IsRequired();
             content.Property(static c => c.Template).HasMaxLength(100);

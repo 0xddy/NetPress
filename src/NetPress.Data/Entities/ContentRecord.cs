@@ -47,6 +47,12 @@ public sealed class ContentRecord : ITimestamped, IVersioned, IContentRow
     /// <summary>手动排序值。</summary>
     public int SortOrder { get; set; }
 
+    /// <summary>访问密码；<see langword="null"/> 不保护。</summary>
+    public string? Password { get; set; }
+
+    /// <summary>置顶。</summary>
+    public bool Sticky { get; set; }
+
     /// <summary>用户指定的模板名。</summary>
     public string? Template { get; set; }
 

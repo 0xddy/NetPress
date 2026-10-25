@@ -1397,3 +1397,59 @@ NetPress.Mail.AccountMail
 static NetPress.Mail.AccountMail.NewUser(NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
 static NetPress.Mail.AccountMail.PasswordChanged(NetPress.Sites.SiteInfo! site, NetPress.Users.User! user) -> NetPress.Mail.MailMessage!
 static NetPress.Mail.AccountMail.PasswordReset(NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
+
+NetPress.Contents.Content.IsProtected.get -> bool
+NetPress.Contents.Content.Password.get -> string?
+NetPress.Contents.Content.Password.init -> void
+NetPress.Contents.Content.Sticky.get -> bool
+NetPress.Contents.Content.Sticky.init -> void
+NetPress.Contents.ContentDraft.Password.get -> string?
+NetPress.Contents.ContentDraft.Password.init -> void
+NetPress.Contents.ContentDraft.Sticky.get -> bool
+NetPress.Contents.ContentDraft.Sticky.init -> void
+NetPress.Contents.ContentFeature.Sticky = 512 -> NetPress.Contents.ContentFeature
+NetPress.Contents.ContentPassword
+NetPress.Contents.ContentQuery.Sticky.get -> bool?
+NetPress.Contents.ContentQuery.Sticky.init -> void
+NetPress.Contents.ContentQuery.StickyFirst.get -> bool
+NetPress.Contents.ContentQuery.StickyFirst.init -> void
+NetPress.Contents.IContentPasswordGate
+NetPress.Contents.IContentPasswordGate.IsLocked(NetPress.Contents.Content! content) -> bool
+NetPress.Contents.IContentPasswordGate.Matches(NetPress.Contents.Content! content, string? password) -> bool
+NetPress.Contents.IContentPasswordGate.PasswordForm(NetPress.Contents.Content! content) -> NetPress.Html
+NetPress.Contents.IContentPasswordGate.Unlock(string! password) -> void
+NetPress.Contents.IContentRow.Sticky.get -> bool
+NetPress.Settings.GeneralSettings
+NetPress.Settings.GeneralSettings.<Clone>$() -> NetPress.Settings.GeneralSettings!
+NetPress.Settings.GeneralSettings.AdminEmail.get -> string?
+NetPress.Settings.GeneralSettings.AdminEmail.init -> void
+NetPress.Settings.GeneralSettings.DateFormat.get -> string!
+NetPress.Settings.GeneralSettings.DateFormat.init -> void
+NetPress.Settings.GeneralSettings.DefaultRole.get -> string!
+NetPress.Settings.GeneralSettings.DefaultRole.init -> void
+NetPress.Settings.GeneralSettings.Equals(NetPress.Settings.GeneralSettings? other) -> bool
+NetPress.Settings.GeneralSettings.GeneralSettings() -> void
+NetPress.Settings.GeneralSettings.Membership.get -> bool
+NetPress.Settings.GeneralSettings.Membership.init -> void
+NetPress.Settings.GeneralSettings.TimeFormat.get -> string!
+NetPress.Settings.GeneralSettings.TimeFormat.init -> void
+NetPress.Settings.GeneralSettings.WeekStart.get -> System.DayOfWeek
+NetPress.Settings.GeneralSettings.WeekStart.init -> void
+NetPress.Settings.IGeneralSettings
+NetPress.Settings.IGeneralSettings.GetAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Settings.GeneralSettings!>!
+NetPress.Settings.IGeneralSettings.SaveAsync(NetPress.Settings.GeneralSettings! settings, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+const NetPress.Contents.ContentPassword.CookieName = "np_postpass" -> string!
+const NetPress.Contents.ContentPassword.FormAction = "/account/post-password" -> string!
+const NetPress.Contents.ContentPassword.MaxLength = 255 -> int
+const NetPress.Contents.ContentPassword.ProtectedExcerpt = "此内容受密码保护。如需查阅，请在下列字段中输入您的密码。" -> string!
+const NetPress.Settings.GeneralSettings.Key = "netpress.general" -> string!
+override NetPress.Settings.GeneralSettings.Equals(object? obj) -> bool
+override NetPress.Settings.GeneralSettings.GetHashCode() -> int
+override NetPress.Settings.GeneralSettings.ToString() -> string!
+static NetPress.Settings.GeneralSettings.operator !=(NetPress.Settings.GeneralSettings? left, NetPress.Settings.GeneralSettings? right) -> bool
+static NetPress.Settings.GeneralSettings.operator ==(NetPress.Settings.GeneralSettings? left, NetPress.Settings.GeneralSettings? right) -> bool
+static readonly NetPress.Contents.ContentPassword.CookieLifetime -> System.TimeSpan
+static readonly NetPress.Settings.GeneralSettings.DateFormats -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly NetPress.Settings.GeneralSettings.TimeFormats -> System.Collections.Generic.IReadOnlyList<string!>!
+
+static NetPress.Settings.GeneralSettings.IsValidFormat(string? format) -> bool

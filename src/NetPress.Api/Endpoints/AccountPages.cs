@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
 using NetPress.Mail;
 using NetPress.Rendering;
+using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Users;
 
@@ -15,8 +17,9 @@ namespace NetPress.Api.Endpoints;
 
 /// <summary>
 /// 前台账户页面：<c>/account/login</c>（GET 渲染模板 <c>account-login</c>，POST 表单登录）、<c>/account/logout</c>（POST）、<c>/account/denied</c>、
-/// <c>/account/lost-password</c> 与 <c>/account/reset-password</c>（找回密码，模板 <c>account-lost-password</c> / <c>account-reset-password</c>）。主题可整体覆盖模板。
-/// 后台的登录页与找回密码页也提交到这里（<c>failureUrl</c> / <c>doneUrl</c> / <c>resetUrl</c> 这几个站内地址参数决定去向）。
+/// <c>/account/lost-password</c> 与 <c>/account/reset-password</c>（找回密码，模板 <c>account-lost-password</c> / <c>account-reset-password</c>）、
+/// <c>/account/register</c>（注册，模板 <c>account-register</c>；「成员资格」关着时 404）。主题可整体覆盖模板。
+/// 后台的登录、找回密码与注册页也提交到这里（<c>failureUrl</c> / <c>doneUrl</c> / <c>resetUrl</c> 这几个站内地址参数决定去向）。
 /// </summary>
 public static class AccountPages
 {
@@ -25,6 +28,12 @@ public static class AccountPages
 
     /// <summary>令牌不对、过期或链接缺参数。</summary>
     public const string LinkExpired = "这个链接已失效，重新申请一次。";
+
+    /// <summary>注册成功。</summary>
+    public const string Registered = "注册完成，请查收电子邮件设置密码。";
+
+    /// <summary>注册页的地址（开放注册时登录页与找回密码页也链过去）。</summary>
+    public const string RegisterPath = "/account/register";
 
     /// <summary>缺省的重置页（表单没给 <c>resetUrl</c> 时）。</summary>
     private const string DefaultResetPath = "/account/reset-password";
@@ -36,6 +45,13 @@ public static class AccountPages
 
     private const string PasswordMismatch = "两次输入的密码不一样。";
 
+    // 注册的几句（照 WordPress register_new_user 的措辞）
+    private const string NameRequired = "请输入用户名。";
+    private const string NameTaken = "该用户名已被注册。";
+    private const string EmailInvalid = "请输入有效的电子邮箱地址。";
+    private const string EmailTaken = "该电子邮箱地址已被注册，请换一个。";
+    private const string TooManyTries = "请求太频繁，过一会儿再试。";
+
     /// <summary>映射。</summary>
     /// <param name="endpoints">Shell 的端点。</param>
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -46,27 +62,30 @@ public static class AccountPages
         account.MapPost("/login", LoginAsync).DisableAntiforgery();
         account.MapPost("/logout", LogoutAsync).DisableAntiforgery();
         account.MapGet("/denied", DeniedAsync);
+        account.MapPost("/post-password", PostPasswordAsync).DisableAntiforgery();
         account.MapGet("/lost-password", LostPasswordPageAsync);
         account.MapPost("/lost-password", LostPasswordAsync).DisableAntiforgery();
         account.MapGet("/reset-password", ResetPasswordPageAsync);
         account.MapPost("/reset-password", ResetPasswordAsync).DisableAntiforgery();
+        account.MapGet("/register", RegisterPageAsync);
+        account.MapPost("/register", RegisterAsync).DisableAntiforgery();
     }
 
-    private static Task LoginPageAsync(HttpContext http, IPageRenderer renderer, CancellationToken cancellationToken)
+    private static async Task LoginPageAsync(HttpContext http, IPageRenderer renderer, IGeneralSettings settings, CancellationToken cancellationToken)
     {
         var returnUrl = LocalUrl(http.Request.Query["returnUrl"].ToString());
         if (http.User.Identity?.IsAuthenticated == true)
         {
             http.Response.Redirect(returnUrl ?? "/");
-            return Task.CompletedTask;
+            return;
         }
 
         // 刚改完密码回到这里（/account/reset-password 的缺省去向带 reset=1）
         var notice = http.Request.Query["reset"].Count > 0 ? "密码已重置，请登录。" : null;
-        return renderer.RenderPageAsync(http, "account-login", Data(null, returnUrl, null, notice), StatusCodes.Status200OK, cancellationToken);
+        await renderer.RenderPageAsync(http, "account-login", Data(null, returnUrl, null, notice, await RegisterUrlAsync(settings, cancellationToken)), StatusCodes.Status200OK, cancellationToken);
     }
 
-    private static async Task LoginAsync(HttpContext http, IAntiforgery antiforgery, IUserDirectory users, IPageRenderer renderer, CancellationToken cancellationToken)
+    private static async Task LoginAsync(HttpContext http, IAntiforgery antiforgery, IUserDirectory users, IGeneralSettings settings, IPageRenderer renderer, CancellationToken cancellationToken)
     {
         var form = await http.Request.ReadFormAsync(cancellationToken);
         var userName = form["userName"].ToString().Trim();
@@ -77,7 +96,7 @@ public static class AccountPages
         }
         catch (AntiforgeryValidationException)
         {
-            await renderer.RenderPageAsync(http, "account-login", Data(FormExpired, returnUrl, userName), StatusCodes.Status400BadRequest, cancellationToken);
+            await renderer.RenderPageAsync(http, "account-login", Data(FormExpired, returnUrl, userName, null, await RegisterUrlAsync(settings, cancellationToken)), StatusCodes.Status400BadRequest, cancellationToken);
             return;
         }
 
@@ -92,7 +111,7 @@ public static class AccountPages
                 return;
             }
 
-            await renderer.RenderPageAsync(http, "account-login", Data("登录名或密码不对，或账户已锁定", returnUrl, userName), StatusCodes.Status200OK, cancellationToken);
+            await renderer.RenderPageAsync(http, "account-login", Data("登录名或密码不对，或账户已锁定", returnUrl, userName, null, await RegisterUrlAsync(settings, cancellationToken)), StatusCodes.Status200OK, cancellationToken);
             return;
         }
 
@@ -118,16 +137,40 @@ public static class AccountPages
         http.Response.Redirect(LocalUrl(form?["returnUrl"].ToString()) ?? "/");
     }
 
+    /// <summary>密码保护的内容：记住输入的密码（cookie，十天）再回到那一页。密码对不对由那一页自己判断（不对就还是密码表单）。</summary>
+    private static async Task PostPasswordAsync(HttpContext http, IAntiforgery antiforgery, IContentPasswordGate gate, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await antiforgery.ValidateRequestAsync(http);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await http.Response.WriteAsync("表单已过期，请重试", cancellationToken);
+            return;
+        }
+
+        var form = await http.Request.ReadFormAsync(cancellationToken);
+        var password = form["password"].ToString();
+        if (password.Length > 0)
+        {
+            gate.Unlock(password);
+        }
+
+        http.Response.Redirect(LocalUrl(form["returnUrl"].ToString()) ?? "/");
+    }
+
     private static Task DeniedAsync(HttpContext http, IPageRenderer renderer, CancellationToken cancellationToken) =>
         renderer.RenderPageAsync(http, "account-denied", new Dictionary<string, object?>(StringComparer.Ordinal) { ["return_url"] = LocalUrl(http.Request.Query["returnUrl"].ToString()) }, StatusCodes.Status403Forbidden, cancellationToken);
 
     // ───────────── 找回密码 ─────────────
 
-    private static Task LostPasswordPageAsync(HttpContext http, IPageRenderer renderer, CancellationToken cancellationToken) =>
-        renderer.RenderPageAsync(
+    private static async Task LostPasswordPageAsync(HttpContext http, IPageRenderer renderer, IGeneralSettings settings, CancellationToken cancellationToken) =>
+        await renderer.RenderPageAsync(
             http,
             "account-lost-password",
-            LostPasswordData(http.Request.Query["sent"].Count > 0 ? ResetRequested : null, null, LocalUrl(http.Request.Query["resetUrl"].ToString())),
+            LostPasswordData(http.Request.Query["sent"].Count > 0 ? ResetRequested : null, null, LocalUrl(http.Request.Query["resetUrl"].ToString()), null, await RegisterUrlAsync(settings, cancellationToken)),
             StatusCodes.Status200OK,
             cancellationToken);
 
@@ -140,7 +183,8 @@ public static class AccountPages
         IAntiforgery antiforgery,
         IUserDirectory users,
         ISiteInfo site,
-        PasswordResetThrottle throttle,
+        IGeneralSettings settings,
+        AccountThrottle throttle,
         IPageRenderer renderer,
         CancellationToken cancellationToken)
     {
@@ -148,17 +192,18 @@ public static class AccountPages
         var userName = form["userName"].ToString().Trim();
         var resetUrl = LocalUrl(form["resetUrl"].ToString()) ?? DefaultResetPath;
         var doneUrl = LocalUrl(form["doneUrl"].ToString());
+        var registerUrl = await RegisterUrlAsync(settings, cancellationToken);
         try
         {
             await antiforgery.ValidateRequestAsync(http);
         }
         catch (AntiforgeryValidationException)
         {
-            await renderer.RenderPageAsync(http, "account-lost-password", LostPasswordData(null, userName, resetUrl, FormExpired), StatusCodes.Status400BadRequest, cancellationToken);
+            await renderer.RenderPageAsync(http, "account-lost-password", LostPasswordData(null, userName, resetUrl, FormExpired, registerUrl), StatusCodes.Status400BadRequest, cancellationToken);
             return;
         }
 
-        if (userName.Length > 0 && throttle.TryAddress(http.Connection.RemoteIpAddress))
+        if (userName.Length > 0 && throttle.TryAddress(http.Connection.RemoteIpAddress, AccountThrottle.ResetScope))
         {
             await SendResetAsync(http, users, site, throttle, userName, resetUrl, cancellationToken);
         }
@@ -169,14 +214,14 @@ public static class AccountPages
             return;
         }
 
-        await renderer.RenderPageAsync(http, "account-lost-password", LostPasswordData(ResetRequested, null, resetUrl), StatusCodes.Status200OK, cancellationToken);
+        await renderer.RenderPageAsync(http, "account-lost-password", LostPasswordData(ResetRequested, null, resetUrl, null, registerUrl), StatusCodes.Status200OK, cancellationToken);
     }
 
     private static async Task SendResetAsync(
         HttpContext http,
         IUserDirectory users,
         ISiteInfo site,
-        PasswordResetThrottle throttle,
+        AccountThrottle throttle,
         string userName,
         string resetUrl,
         CancellationToken cancellationToken)
@@ -288,7 +333,161 @@ public static class AccountPages
         return null;
     }
 
-    private static Dictionary<string, object?> Data(string? error, string? returnUrl, string? userName, string? notice = null) => new(StringComparer.Ordinal)
+    // ───────────── 注册 ─────────────
+
+    /// <summary>注册页；「成员资格」关着时整条路都不存在（404，同 41 的验收）。</summary>
+    private static async Task RegisterPageAsync(HttpContext http, IPageRenderer renderer, IGeneralSettings settings, CancellationToken cancellationToken)
+    {
+        if (!(await settings.GetAsync(cancellationToken)).Membership)
+        {
+            await NotFoundAsync(http, renderer, cancellationToken);
+            return;
+        }
+
+        var error = http.Request.Query["error"].ToString();
+        await renderer.RenderPageAsync(
+            http,
+            "account-register",
+            RegisterData(
+                http.Request.Query["registered"].Count > 0 ? Registered : null,
+                error.Length > 0 ? error : null,
+                http.Request.Query["userName"].ToString(),
+                http.Request.Query["email"].ToString(),
+                LocalUrl(http.Request.Query["resetUrl"].ToString())),
+            StatusCodes.Status200OK,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 注册：校验用户名与邮箱（照 WordPress 的措辞），建一个还没密码的用户（角色取「新用户默认角色」），
+    /// 发「你的账户」邮件让他照链接设密码。给了 <c>doneUrl</c>（后台页用）就 302 到它并带 <c>registered=1</c>；
+    /// 失败给了 <c>failureUrl</c> 就 302 回去带 <c>error=</c> 与填过的值。同一来源十分钟最多 5 次。
+    /// </summary>
+    private static async Task RegisterAsync(
+        HttpContext http,
+        IAntiforgery antiforgery,
+        IUserDirectory users,
+        IRoleDirectory roles,
+        IGeneralSettings settings,
+        ISiteInfo site,
+        AccountThrottle throttle,
+        IPageRenderer renderer,
+        CancellationToken cancellationToken)
+    {
+        var general = await settings.GetAsync(cancellationToken);
+        if (!general.Membership)
+        {
+            await NotFoundAsync(http, renderer, cancellationToken);
+            return;
+        }
+
+        var form = await http.Request.ReadFormAsync(cancellationToken);
+        var userName = form["userName"].ToString().Trim();
+        var email = form["email"].ToString().Trim();
+        var resetUrl = LocalUrl(form["resetUrl"].ToString()) ?? DefaultResetPath;
+        var doneUrl = LocalUrl(form["doneUrl"].ToString());
+        var valid = true;
+        try
+        {
+            await antiforgery.ValidateRequestAsync(http);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            valid = false;
+        }
+
+        // 先记限速：错的尝试也算一次，免得这几句错误提示变成查账号的工具
+        var error = !valid ? FormExpired
+            : !throttle.TryAddress(http.Connection.RemoteIpAddress, AccountThrottle.RegisterScope) ? TooManyTries
+            : await CreateAsync(http, users, roles, site, general, userName, email, resetUrl, cancellationToken);
+        if (error is null)
+        {
+            if (doneUrl is not null)
+            {
+                http.Response.Redirect(doneUrl + (doneUrl.Contains('?') ? '&' : '?') + "registered=1");
+                return;
+            }
+
+            await renderer.RenderPageAsync(http, "account-register", RegisterData(Registered, null, null, null, resetUrl), StatusCodes.Status200OK, cancellationToken);
+            return;
+        }
+
+        if (LocalUrl(form["failureUrl"].ToString()) is { } failureUrl)
+        {
+            http.Response.Redirect(
+                failureUrl + (failureUrl.Contains('?') ? '&' : '?')
+                + "error=" + Uri.EscapeDataString(error)
+                + "&userName=" + Uri.EscapeDataString(userName)
+                + "&email=" + Uri.EscapeDataString(email));
+            return;
+        }
+
+        await renderer.RenderPageAsync(http, "account-register", RegisterData(null, error, userName, email, resetUrl), valid ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest, cancellationToken);
+    }
+
+    /// <summary>校验并建号、发信；成功返回 <see langword="null"/>，失败返回要显示的整句。</summary>
+    private static async Task<string?> CreateAsync(
+        HttpContext http,
+        IUserDirectory users,
+        IRoleDirectory roles,
+        ISiteInfo site,
+        GeneralSettings general,
+        string userName,
+        string email,
+        string resetUrl,
+        CancellationToken cancellationToken)
+    {
+        if (userName.Length == 0)
+        {
+            return NameRequired;
+        }
+
+        if (await users.FindByNameAsync(userName, cancellationToken) is not null)
+        {
+            return NameTaken;
+        }
+
+        if (email.Length == 0 || !System.Net.Mail.MailAddress.TryCreate(email, out var address) || address.Address != email)
+        {
+            return EmailInvalid;
+        }
+
+        if (await users.FindByEmailAsync(email, cancellationToken) is not null)
+        {
+            return EmailTaken;
+        }
+
+        // 设置里的角色被删过就退回订阅者
+        var role = await roles.FindAsync(general.DefaultRole, cancellationToken) is null ? CoreRoles.Subscriber : general.DefaultRole;
+        // 注册的人还没有密码，只能照邮件里的链接设；这里先放一个没人知道的随机串占位（设密码时换掉）
+        var result = await users.SaveAsync(
+            new UserDraft { UserName = userName, Email = email, DisplayName = userName, Roles = [role] },
+            Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(30)),
+            cancellationToken);
+        if (result.Vetoed)
+        {
+            return result.Messages.Count > 0 ? result.Messages[0] + "。" : "注册没成功，稍后再试。";
+        }
+
+        var user = result.User!;
+        if (http.RequestServices.GetService<IMailer>() is { } mailer && await users.CreatePasswordResetTokenAsync(user.Id, cancellationToken) is { } token)
+        {
+            var query = resetUrl.Contains('?') ? '&' : '?';
+            var link = $"{site.Current.Absolute(resetUrl)}{query}uid={user.Id.ToString(CultureInfo.InvariantCulture)}&token={Uri.EscapeDataString(token)}";
+            await mailer.SendAsync(AccountMail.NewUser(site.Current, user, link), cancellationToken);
+        }
+
+        return null;
+    }
+
+    /// <summary>开放注册时给模板一个注册页地址；关着就不给（模板据此决定画不画那个链接）。</summary>
+    private static async Task<string?> RegisterUrlAsync(IGeneralSettings settings, CancellationToken cancellationToken) =>
+        (await settings.GetAsync(cancellationToken)).Membership ? RegisterPath : null;
+
+    private static Task NotFoundAsync(HttpContext http, IPageRenderer renderer, CancellationToken cancellationToken) =>
+        renderer.RenderPageAsync(http, "404", new Dictionary<string, object?>(StringComparer.Ordinal), StatusCodes.Status404NotFound, cancellationToken);
+
+    private static Dictionary<string, object?> Data(string? error, string? returnUrl, string? userName, string? notice = null, string? registerUrl = null) => new(StringComparer.Ordinal)
     {
         ["error"] = error,
         ["notice"] = notice,
@@ -296,9 +495,10 @@ public static class AccountPages
         ["user_name"] = userName,
         ["action"] = "/account/login",
         ["lost_password_url"] = "/account/lost-password",
+        ["register_url"] = registerUrl,
     };
 
-    private static Dictionary<string, object?> LostPasswordData(string? message, string? userName, string? resetUrl, string? error = null) => new(StringComparer.Ordinal)
+    private static Dictionary<string, object?> LostPasswordData(string? message, string? userName, string? resetUrl, string? error = null, string? registerUrl = null) => new(StringComparer.Ordinal)
     {
         ["error"] = error,
         ["message"] = message,
@@ -306,6 +506,19 @@ public static class AccountPages
         ["reset_url"] = resetUrl,
         ["action"] = "/account/lost-password",
         ["login_url"] = "/account/login",
+        ["register_url"] = registerUrl,
+    };
+
+    private static Dictionary<string, object?> RegisterData(string? message, string? error, string? userName, string? email, string? resetUrl) => new(StringComparer.Ordinal)
+    {
+        ["error"] = error,
+        ["message"] = message,
+        ["user_name"] = userName,
+        ["email"] = email,
+        ["reset_url"] = resetUrl,
+        ["action"] = RegisterPath,
+        ["login_url"] = "/account/login",
+        ["lost_password_url"] = "/account/lost-password",
     };
 
     private static Dictionary<string, object?> ResetPasswordData(string? error, string? uid, string? token) => new(StringComparer.Ordinal)

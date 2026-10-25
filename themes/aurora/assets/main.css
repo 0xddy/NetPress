@@ -50,3 +50,8 @@ main:focus-visible {
   outline: 2px solid var(--np-color-primary, #2f5fd0);
   outline-offset: 2px;
 }
+
+/* 置顶与密码保护（核心功能补齐第 2 周） */
+.sticky-label { display: inline-block; padding: 0 .4em; border-radius: .2em; background: var(--np-color-accent, #1d4ed8); color: #fff; font-size: .75em; vertical-align: middle; }
+.post-password-form { margin: 1.5rem 0; padding: 1rem 1.25rem; border: 1px solid var(--np-color-border, #ddd); border-radius: .5rem; }
+.post-password-form label { margin-right: .5rem; }

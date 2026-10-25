@@ -15,10 +15,10 @@
       {
         <span class="np-cell-title">@Dashes@Title</span>
       }
-      @* 照 WordPress：「标题 — 草稿」 *@
-      @if (Row.Status is { } status)
+      @* 照 WordPress _post_states()：「标题 — 密码保护, 置顶」（密码保护 → 状态 → 置顶，逗号分隔） *@
+      @if (Row.States.Count > 0)
       {
-        <span class="np-cell-state"> — @status.Label</span>
+        <span class="np-cell-state"> — @string.Join(", ", Row.States)</span>
       }
     </strong>
     @if (Row.Inline is not null)

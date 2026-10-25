@@ -95,6 +95,8 @@ public sealed class ContentView
     private Html? _body;
     private Dictionary<string, object?>? _fields;
 
+    private readonly string _excerpt;
+
     internal ContentView(Content content, IHooks hooks, IBlockRenderer blocks, string? url)
     {
         _content = content;
@@ -102,7 +104,7 @@ public sealed class ContentView
         _blocks = blocks;
         Url = url ?? "#";
         Title = hooks.Apply(ContentHooks.Title.For(content.Type), content.Title, content.Ref);
-        Excerpt = content.Excerpt is null ? "" : hooks.Apply(ContentHooks.Excerpt.For(content.Type), content.Excerpt, content.Ref);
+        _excerpt = content.Excerpt is null ? "" : hooks.Apply(ContentHooks.Excerpt.For(content.Type), content.Excerpt, content.Ref);
     }
 
     /// <summary>ID。</summary>
@@ -127,7 +129,17 @@ public sealed class ContentView
     public string Url { get; }
 
     /// <summary>摘要（已过 <c>Content.Excerpt</c>）；没有为空字符串。</summary>
-    public string Excerpt { get; }
+    /// <summary>摘要；密码保护且没输密码时是那句「此内容受密码保护…」（同 WordPress）。</summary>
+    public string Excerpt => Protected ? ContentPassword.ProtectedExcerpt : _excerpt;
+
+    /// <summary>置顶。</summary>
+    public bool Sticky => _content.Sticky;
+
+    /// <summary>设了密码且这次请求还没输对：正文、摘要、评论都不该出。</summary>
+    public bool Protected { get; internal set; }
+
+    /// <summary>前台的密码表单（锁着时 <c>content.body</c> 输出的就是它；模板也可以自己放）。</summary>
+    public Html PasswordForm { get; internal set; } = Html.Empty;
 
     /// <summary>发布时间。</summary>
     public DateTimeOffset? PublishedAt => _content.PublishedAt;
@@ -177,6 +189,11 @@ public sealed class ContentView
     /// <returns>HTML。</returns>
     internal async ValueTask<Html> BodyAsync(PageContext? page)
     {
+        if (Protected)
+        {
+            return PasswordForm;
+        }
+
         if (_body is { } ready)
         {
             return ready;

@@ -3,6 +3,8 @@
 //    [data-np-misc-cancel] 把里面的控件还原成打开页面时的值（同 WordPress 回到 hidden_* 的值）后收起；确定或取消之后都照 WordPress post.js 的
 //    updateText 重算一遍：时间行（预定发布于 / 发布于 / 原样）、主按钮（定时发布 / 发布 / 更新）、可见性私密时状态行「已私密发布」、
 //    「保存草稿」的显隐与文字。年月日不合法时日期框标红、不收起，也拦下提交。
+//    可见性那一组还照 updateVisibility：「公开」才显示置顶（换走就取消勾选）、「密码保护」才显示密码框；确定后那一行的文字是
+//    「公开」「公开，置顶」「密码保护」「私密」。
 // 2) 「标签」框 [data-np-tags]（WordPress tags-box.js）：服务端给的是一个带 name 的文本框（逗号分隔，没有脚本时直接改它）；有脚本时换成
 //    「输入框 + 添加」+ 下面一串带 ⓧ 的标签，真正提交的值放进一个隐藏字段（同名）。回车或「添加」加进去，ⓧ 去掉，各播报一句；
 //    分隔符认英文逗号、中文逗号与顿号（WordPress 中文的标签分隔符是「、」）。提交时输入框里还没加进去的也算上（flushTags）。
@@ -21,6 +23,7 @@ export function init(): void {
     installed = true;
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("change", onChange);
     document.addEventListener("toggle", onToggle, true);
     document.addEventListener("submit", onSubmit, true);
   }
@@ -42,7 +45,23 @@ function onToggle(event: Event): void {
     return;
   }
 
+  // 可见性：打开时先按选中项显隐置顶 / 密码（WordPress 在 slideDown 前调 updateVisibility），焦点给第一个单选
+  if (details.hasAttribute("data-np-misc-visibility")) {
+    updateVisibility(details);
+    details.querySelector<HTMLInputElement>("input[type=radio]")?.focus();
+    return;
+  }
+
   details.querySelector<HTMLElement>("select, input:not([type=hidden]):not([type=radio])")?.focus();
+}
+
+/** 可见性的单选一变就显隐置顶 / 密码（WordPress 给单选绑的 change）。 */
+function onChange(event: Event): void {
+  const radio = closestFrom<HTMLInputElement>(event.target, "input[name=visibility]");
+  const details = radio === null ? null : radio.closest("details[data-np-misc-visibility]");
+  if (details !== null) {
+    updateVisibility(details);
+  }
 }
 
 function onClick(event: MouseEvent): void {
@@ -251,13 +270,44 @@ function restore(details: HTMLDetailsElement): void {
   }
 }
 
+/** 可见性面板里选中的那一项（public / password / private）。 */
+function visibility(details: Element): string {
+  return details.querySelector<HTMLInputElement>("input[name=visibility]:checked")?.value ?? "public";
+}
+
+/**
+ * 照 WordPress post.js 的 updateVisibility：「公开」才显示置顶（换到别的就取消勾选并藏起来），「密码保护」才显示密码框。
+ * 没有脚本时两组都在（服务端按当前值出 hidden）。
+ */
+function updateVisibility(details: Element): void {
+  const selected = visibility(details);
+  const sticky = details.querySelector<HTMLElement>("[data-np-visibility-sticky]");
+  if (sticky !== null) {
+    if (selected !== "public") {
+      const box = sticky.querySelector<HTMLInputElement>("[data-np-sticky]");
+      if (box !== null) {
+        box.checked = false;
+      }
+    }
+
+    sticky.hidden = selected !== "public";
+  }
+
+  const password = details.querySelector<HTMLElement>("[data-np-visibility-password]");
+  if (password !== null) {
+    password.hidden = selected !== "password";
+  }
+}
+
 /** 确定 / 取消之后：可见性写摘要，整个「发布」框重算；日期不合法返回 false。 */
 function apply(details: HTMLDetailsElement): boolean {
   if (details.hasAttribute("data-np-misc-visibility")) {
+    // WordPress：确定时非「公开」的先取消置顶，再按 public / public+sticky / password / private 写那一行的文字
+    updateVisibility(details);
     const label = details.parentElement?.querySelector<HTMLElement>("[data-np-misc-label]") ?? null;
-    const checked = details.querySelector<HTMLInputElement>("input[type=radio]:checked");
     if (label !== null) {
-      label.textContent = checked?.parentElement?.textContent?.trim() ?? "";
+      const sticky = details.querySelector<HTMLInputElement>("[data-np-sticky]")?.checked === true;
+      label.textContent = { private: "私密", password: "密码保护" }[visibility(details)] ?? (sticky ? "公开，置顶" : "公开");
     }
   }
 

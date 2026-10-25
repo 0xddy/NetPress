@@ -3,11 +3,18 @@ using System.Net;
 namespace NetPress.Api.Endpoints;
 
 /// <summary>
-/// 「找回密码」的限速（每个 Shell 一份单例，只在内存里）：同一账号两分钟内只发一封、同一来源地址十分钟内最多 5 次。
-/// 超了的请求照样回同一句「如果这个账号存在……」，只是不发信。时间全走 <see cref="TimeProvider"/>，测试里可以拨表。
+/// 账户表单的限速（每个 Shell 一份单例，只在内存里）：同一来源地址十分钟内最多 5 次（找回密码与注册各一份额度，
+/// 由 <see cref="ResetScope"/> / <see cref="RegisterScope"/> 分开），另外同一账号两分钟内只发一封重置信。
+/// 超了的请求照常出页面，只是不发信、不建账号。时间全走 <see cref="TimeProvider"/>，测试里可以拨表。
 /// </summary>
-internal sealed class PasswordResetThrottle
+internal sealed class AccountThrottle
 {
+    /// <summary>找回密码的额度。</summary>
+    public const string ResetScope = "reset";
+
+    /// <summary>注册的额度。</summary>
+    public const string RegisterScope = "register";
+
     /// <summary>同一账号两封信之间至少隔这么久。</summary>
     public static readonly TimeSpan AccountInterval = TimeSpan.FromMinutes(2);
 
@@ -24,18 +31,20 @@ internal sealed class PasswordResetThrottle
 
     /// <summary>创建。</summary>
     /// <param name="time">时钟。</param>
-    public PasswordResetThrottle(TimeProvider time)
+    public AccountThrottle(TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(time);
         _time = time;
     }
 
-    /// <summary>记一次来自某个地址的申请；窗口里已经满了就返回假（不再往下查账号、不发信）。</summary>
+    /// <summary>记一次来自某个地址的申请；窗口里已经满了就返回假（不再往下做）。</summary>
     /// <param name="address">来源地址；内存请求与代理后面取不到时按同一个桶算。</param>
+    /// <param name="scope">哪种表单的额度（<see cref="ResetScope"/> / <see cref="RegisterScope"/>）。</param>
     /// <returns>可以继续为真。</returns>
-    public bool TryAddress(IPAddress? address)
+    public bool TryAddress(IPAddress? address, string scope)
     {
-        var key = address?.ToString() ?? "-";
+        ArgumentException.ThrowIfNullOrEmpty(scope);
+        var key = scope + "|" + (address?.ToString() ?? "-");
         var now = _time.GetUtcNow();
         lock (_gate)
         {
@@ -56,7 +65,7 @@ internal sealed class PasswordResetThrottle
         }
     }
 
-    /// <summary>记一次给某个账号发信；离上一封不到两分钟就返回假（不发）。</summary>
+    /// <summary>记一次给某个账号发重置信；离上一封不到两分钟就返回假（不发）。</summary>
     /// <param name="id">用户 ID。</param>
     /// <returns>可以发为真。</returns>
     public bool TryAccount(long id)
