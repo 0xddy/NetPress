@@ -36,6 +36,14 @@
 .np-postbox__inside { margin: 11px 0; padding: 0 12px 12px; line-height: 1.4; }
 .np-postbox__inside--flush { margin: 0; padding: 0; }
 .np-postbox.is-closed > .np-postbox__inside { display: none; }
+/* 标题可点（开合）；能拖的一组里标题是拖把手（WordPress .js .postbox .hndle { cursor: move }） */
+.np-js .np-postbox__title { cursor: pointer; }
+.np-js [data-np-sortable] > .np-postbox > .np-postbox__head > .np-postbox__title { cursor: move; }
+/* 拖动：原处同高的虚线占位、跟手的 65% 不透明副本；各列显出可放的浅底（WordPress .sortable-placeholder / .is-dragging-metaboxes） */
+.np-postbox-placeholder { margin-bottom: 20px; border: 1px dashed var(--npa-border); border-radius: var(--npa-r-lg); box-sizing: border-box; }
+.np-postbox--helper { position: fixed; z-index: var(--npa-z-popover); margin: 0; opacity: 0.65; pointer-events: none; }
+.is-dragging-metaboxes { cursor: move; user-select: none; }
+.is-dragging-metaboxes [data-np-sortable] { min-height: 60px; margin-bottom: 20px; border-radius: var(--npa-r-lg); background: var(--npa-accent-soft); }
 
 /* 可折叠面板（WordPress 带开合按钮的 postbox）：details / summary */
 .np-box { min-width: 0; background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }

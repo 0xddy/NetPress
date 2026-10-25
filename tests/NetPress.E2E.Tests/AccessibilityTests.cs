@@ -155,7 +155,9 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await SaveAsync(page);
 
         await page.GotoAsync($"/admin/content/post/{id}/revisions");
-        await ExpectVisibleAsync(page.Locator(".npe-cmp__row").First);
+        await ExpectVisibleAsync(page.Locator(".npe-revs__table").First);
+        // 正文取回来后对比区从半透明渐变回来（0.5s，同 WordPress 的 .revisions.loading .diff）：等它停稳再扫
+        await Assertions.Expect(page.Locator(".npe-revs__fields")).ToHaveCSSAsync("opacity", "1", new LocatorAssertionsToHaveCSSOptions { Timeout = Timeout });
         await ScanAsync(page, $"修订对比页（/admin/content/post/{id}/revisions）");
 
         Report();

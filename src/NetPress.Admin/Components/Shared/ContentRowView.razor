@@ -1,0 +1,169 @@
+@* 内容列表的一行（照 WordPress WP_Posts_List_Table::single_row）：复选框、标题列（「标题 — 草稿」+ 快速编辑要的隐藏值 + 行操作）、其余各列。
+   列表页（ContentList.razor）逐行用它；快速编辑保存后端点用同一个组件渲染新的一行回给脚本换上（同 WordPress 的 inline-save 回一行 tr）。
+   每个单元格带 data-np-col，「显示选项」里关掉的列也照样输出、只是 hidden，脚本当场开关（common.js 的 columns）。 *@
+@using System.Globalization
+@inject AdminClock Clock
+<tr id="@("post-" + Content.Id.ToString(CultureInfo.InvariantCulture))" data-np-row="@Content.Id">
+  <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@Content.Id" form="np-actions" aria-label="@("选择" + Title)" /></th>
+  <td class="pg-list__col-title" data-np-col-primary>
+    <strong>
+      @if (Row.CanEdit && !InTrash)
+      {
+        <a class="np-cell-title" href="@EditUrl" aria-label="@("「" + Title + "」（编辑）")">@Dashes@Title</a>
+      }
+      else
+      {
+        <span class="np-cell-title">@Dashes@Title</span>
+      }
+      @* 照 WordPress：「标题 — 草稿」 *@
+      @if (Row.Status is { } status)
+      {
+        <span class="np-cell-state"> — @status.Label</span>
+      }
+    </strong>
+    @if (Row.Inline is not null)
+    {
+      <div hidden data-np-inline="@Row.Inline"></div>
+    }
+    <div class="np-row-actions">
+      @if (InTrash)
+      {
+        if (Row.CanEdit)
+        {
+          <span><button type="submit" form="np-actions" name="action" value="@("restore:" + Content.Id)" aria-label="@("从回收站中恢复「" + Title + "」")">恢复</button></span>
+        }
+        if (Row.CanDelete)
+        {
+          <span><button type="submit" form="np-actions" name="action" value="@("delete:" + Content.Id)" class="is-danger" aria-label="@("永久删除「" + Title + "」")" data-np-confirm="永久删除后不能恢复。">永久删除</button></span>
+        }
+      }
+      else
+      {
+        if (Row.CanEdit)
+        {
+          <span><a href="@EditUrl" aria-label="@("编辑「" + Title + "」")">编辑</a></span>
+          @if (Row.Inline is not null)
+          {
+            <span class="np-hide-if-no-js"><button type="button" data-np-quick-edit aria-label="@("快速编辑「" + Title + "」")" aria-expanded="false">快速编辑</button></span>
+          }
+        }
+        if (Row.CanDelete)
+        {
+          <span><button type="submit" form="np-actions" name="action" value="@("trash:" + Content.Id)" class="is-danger" aria-label="@("移动「" + Title + "」到回收站")">移至回收站</button></span>
+        }
+        if (Row.PreviewUrl is not null)
+        {
+          <span><a href="@Row.PreviewUrl" target="@("np-preview-" + Content.Id.ToString(CultureInfo.InvariantCulture))" rel="bookmark" data-enhance-nav="false" aria-label="@((Content.Status == ContentStatus.Private ? "查看「" : "预览「") + Title + "」")">@(Content.Status == ContentStatus.Private ? "查看" : "预览")</a></span>
+        }
+        else if (Row.Url is not null)
+        {
+          <span><a href="@Row.Url" target="_blank" rel="bookmark noopener" data-enhance-nav="false" aria-label="@("查看「" + Title + "」")">查看</a></span>
+        }
+      }
+    </div>
+  </td>
+  @foreach (var column in Columns)
+  {
+    <td class="@ColumnClass(column)" data-np-col="@column.Id" hidden="@Hidden.Contains(column.Id)">
+      @switch (column.Kind)
+      {
+        case ContentColumnKind.Author:
+          if (Row.AuthorName is null)
+          {
+            <span aria-hidden="true">—</span>
+          }
+          else if (Row.AuthorUrl is not null)
+          {
+            <a href="@Row.AuthorUrl">@Row.AuthorName</a>
+          }
+          else
+          {
+            @Row.AuthorName
+          }
+          break;
+        case ContentColumnKind.Taxonomy:
+          {
+            var items = column.Taxonomy is { } taxonomy && Row.Terms.TryGetValue(taxonomy.Name, out var list) ? list : [];
+            if (items.Count == 0)
+            {
+              <span aria-hidden="true">—</span>
+            }
+            else
+            {
+              for (var i = 0; i < items.Count; i++)
+              {
+                if (i > 0)
+                {
+                  <text>, </text>
+                }
+                <a href="@Query.With("term." + column.Taxonomy!.Name, items[i].Slug)">@items[i].Name</a>
+              }
+            }
+            break;
+          }
+        case ContentColumnKind.Date:
+          @Row.Date.Label<br /><time datetime="@Row.Date.Time.ToString("O")" title="@Clock.Full(Row.Date.Time)">@Clock.Listed(Row.Date.Time)</time>
+          break;
+        default:
+          if (Row.Cells.TryGetValue(column.Id, out var text) && !string.IsNullOrEmpty(text))
+          {
+            @text
+          }
+          else
+          {
+            <span aria-hidden="true">—</span>
+          }
+          break;
+      }
+    </td>
+  }
+</tr>
+
+@code {
+    /// <summary>内容类型。</summary>
+    [Parameter, EditorRequired]
+    public ContentTypeDefinition Definition { get; set; } = null!;
+
+    /// <summary>全部可开关的列（含隐藏的）。</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ContentListColumn> Columns { get; set; } = [];
+
+    /// <summary>「显示选项」里关掉的列。</summary>
+    [Parameter]
+    public IReadOnlySet<string> Hidden { get; set; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>列表页当前的地址状态（术语链接用）。</summary>
+    [Parameter, EditorRequired]
+    public ListQuery Query { get; set; } = null!;
+
+    /// <summary>是否在回收站标签页。</summary>
+    [Parameter]
+    public bool InTrash { get; set; }
+
+    /// <summary>这一行。</summary>
+    [Parameter, EditorRequired]
+    public ContentListRow Row { get; set; } = null!;
+
+    /// <summary>分层类型按父级缩进的层级（WordPress 页面列表的「— 子页面」）。</summary>
+    [Parameter]
+    public int Level { get; set; }
+
+    private Content Content => Row.Content;
+
+    private string Title => string.IsNullOrEmpty(Content.Title) ? "（无标题）" : Content.Title;
+
+    private string EditUrl => AdminPaths.ContentEdit(Definition.Name, Content.Id);
+
+    private string Dashes => Level > 0 ? string.Concat(Enumerable.Repeat("— ", Level)) : "";
+
+    /// <summary>单元格的类名（WordPress 的 column-{名}）。</summary>
+    /// <param name="column">列。</param>
+    /// <returns>类名；没有为 <see langword="null"/>。</returns>
+    public static string? ColumnClass(ContentListColumn column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return NpClasses.Join(
+            column.Align == AdminAlign.End ? "np-col-num" : null,
+            column.Kind == ContentColumnKind.Author ? "pg-list__col-author" : column.Kind == ContentColumnKind.Date ? "pg-list__col-date" : column.Kind == ContentColumnKind.Taxonomy ? "pg-list__col-tax" : null) is { Length: > 0 } value ? value : null;
+    }
+}

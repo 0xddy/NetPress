@@ -1,11 +1,16 @@
 @* 内容列表（照 WordPress edit.php，每个内容类型一份）：视图链接 + 搜索框、上下两条 tablenav（批量操作、筛选、分页）、
    带斑马纹的表格（表头在底部重复）、「显示选项」（列与每页条数）。
-   行操作与批量操作提交到 /admin/_actions/content（隐藏的 POST 表单，控件用 form 属性挂上去，避免和筛选的 GET 表单嵌套）；做完回到本页，结果由闪存 cookie 弹 toast。 *@
+   行操作与批量操作提交到 /admin/_actions/content（隐藏的 POST 表单，控件用 form 属性挂上去，避免和筛选的 GET 表单嵌套）；
+   做完回到本页，地址带上结果（trashed / untrashed / deleted / updated + ids，同 WordPress），标题下出一条可关闭的提示，移到回收站的带「撤销」；
+   脚本把这些参数从地址栏去掉（WordPress 的 wp_removable_query_args）。
+   有脚本时（npui.js，behaviors/inline-edit.ts）：「快速编辑」在行内展开表单、保存走 POST /admin/_actions/content-inline，回来的新行淡入换上；
+   批量操作选「批量编辑」时在表格顶上展开批量编辑（标题列表可逐个移除），「更新」照常提交。 *@
 @page "/admin/content/{Type}"
 @inherits AdminPage
+@using System.Globalization
+@using NetPress.Contents.Taxonomies
 @inject IContentTypeRegistry Types
 @inject ContentListService Lists
-@inject AdminClock Clock
 @inject NavigationManager Navigation
 @if (_definition is null)
 {
@@ -31,6 +36,31 @@
   </Actions>
 </NpPageHeader>
 
+@if (_notice is { } notice)
+{
+  @* 照 WordPress 的 #message.updated.notice.is-dismissible；脚本读 data-np-clean-url 把结果参数从地址栏去掉 *@
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" data-np-clean-url="@_model.Query.ToString()">
+    @notice.Text
+    @if (notice.Undo.Count > 0)
+    {
+      <text> </text><button type="submit" form="np-undo" class="np-btn np-btn--link pg-list__undo">撤销</button>
+    }
+  </NpBanner>
+  @if (notice.Undo.Count > 0)
+  {
+    <form method="post" action="@Endpoints.AdminActionEndpoints.ContentPath" id="np-undo" class="np-sr">
+      <AntiforgeryToken />
+      <input type="hidden" name="type" value="@_definition.Name" />
+      <input type="hidden" name="returnUrl" value="@_model.Query.ToString()" />
+      <input type="hidden" name="action" value="@ContentListService.Actions.Restore" />
+      @foreach (var id in notice.Undo)
+      {
+        <input type="hidden" name="ids" value="@id" />
+      }
+    </form>
+  }
+}
+
 <ListScreenOptions List="@ScreenKey" Columns="@ToggleColumns" Hidden="@_screen.Hidden" PerPage="@_model.Page.PageSize" ReturnUrl="@_model.Query.ToString()" />
 
 @* 行操作与批量操作共用的 POST 表单：按钮与复选框用 form="np-actions" 挂上来 *@
@@ -39,6 +69,18 @@
   <input type="hidden" name="type" value="@_definition.Name" />
   <input type="hidden" name="returnUrl" value="@_model.Query.ToString()" />
 </form>
+
+@if (_model.QuickEdit is { } quick)
+{
+  @* 快速编辑的表单（控件在行内，用 form="np-inline-form" 挂上来；脚本序列化后 POST，不整页提交） *@
+  <form method="post" action="@Endpoints.ContentEditEndpoints.InlinePath" id="np-inline-form" class="np-sr" data-np-inline-form>
+    <AntiforgeryToken />
+    <input type="hidden" name="type" value="@_definition.Name" />
+    <input type="hidden" name="returnUrl" value="@_model.Query.ToString()" />
+  </form>
+  @QuickEditTemplate(quick)
+  @BulkEditTemplate(quick)
+}
 
 <form method="get" action="@_model.Query.Path" id="np-filters">
   <section class="np-dataview" aria-label="@(_definition.Label + "列表")">
@@ -66,7 +108,7 @@
               <option value="@id" data-np-danger="@(danger ? "不能恢复。" : null)">@label</option>
             }
           </select>
-          <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>应用</button>
+          <button type="submit" class="np-btn" form="np-actions" id="np-bulk-apply" data-np-bulk-apply>应用</button>
         }
       </Bulk>
       <ChildContent>
@@ -108,6 +150,11 @@
         {
           <button type="submit" class="np-btn">筛选</button>
         }
+        @if (_model.CanEmptyTrash)
+        {
+          @* 照 WordPress 回收站里的「清空回收站」（#delete_all）：不再确认，直接永久删除本类型回收站里能删的全部 *@
+          <button type="submit" class="np-btn" form="np-actions" name="action" value="@ContentListService.Actions.EmptyTrash">清空回收站</button>
+        }
       </ChildContent>
       <End>
         <NpPagination Id="np-pager-top" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
@@ -126,121 +173,16 @@
       </div>
     }
 
-    <NpTable Caption="@(_definition.Label + "列表")" class="np-table--fixed pg-list__table">
+    <NpTable Caption="@(_definition.Label + "列表")" class="np-table--fixed pg-list__table" data-np-list-table>
       <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_model.Rows.Count == 0)
         {
-          <NpTableEmpty Columns="@(_columns.Count + 2)" Title="@(_model.InTrash ? "回收站中未找到" + _definition.Label + "。" : "未找到" + _definition.Label + "。")" />
+          <NpTableEmpty Columns="@(VisibleColumns + 2)" Title="@(_model.InTrash ? "回收站中未找到" + _definition.Label + "。" : "未找到" + _definition.Label + "。")" />
         }
         @foreach (var row in _model.Rows)
         {
-          var content = row.Content;
-          var title = string.IsNullOrEmpty(content.Title) ? "（无标题）" : content.Title;
-          var editUrl = AdminPaths.ContentEdit(_definition.Name, content.Id);
-          <tr>
-            <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@content.Id" form="np-actions" aria-label="@("选择" + title)" /></th>
-            <td class="pg-list__col-title">
-              <strong>
-                @if (row.CanEdit && !_model.InTrash)
-                {
-                  <a class="np-cell-title" href="@editUrl">@title</a>
-                }
-                else
-                {
-                  <span class="np-cell-title">@title</span>
-                }
-                @* 照 WordPress：「标题 — 草稿」 *@
-                @if (row.Status is { } status)
-                {
-                  <span class="np-cell-state"> — @status.Label</span>
-                }
-              </strong>
-              <div class="np-row-actions">
-                @if (_model.InTrash)
-                {
-                  if (row.CanEdit)
-                  {
-                    <span><button type="submit" form="np-actions" name="action" value="@("restore:" + content.Id)">还原</button></span>
-                  }
-                  if (row.CanDelete)
-                  {
-                    <span><button type="submit" form="np-actions" name="action" value="@("delete:" + content.Id)" class="is-danger" data-np-confirm="永久删除后不能恢复。">永久删除</button></span>
-                  }
-                }
-                else
-                {
-                  if (row.CanEdit)
-                  {
-                    <span><a href="@editUrl">编辑</a></span>
-                  }
-                  if (row.CanDelete)
-                  {
-                    <span><button type="submit" form="np-actions" name="action" value="@("trash:" + content.Id)" class="is-danger">移至回收站</button></span>
-                  }
-                  if (row.Url is not null)
-                  {
-                    <span><a href="@row.Url" target="_blank" rel="noopener" data-enhance-nav="false">查看</a></span>
-                  }
-                }
-              </div>
-            </td>
-            @foreach (var column in _columns)
-            {
-              <td class="@ColumnClass(column)">
-                @switch (column.Kind)
-                {
-                  case ContentColumnKind.Author:
-                    if (row.AuthorName is null)
-                    {
-                      <span aria-hidden="true">—</span>
-                    }
-                    else if (row.AuthorUrl is not null)
-                    {
-                      <a href="@row.AuthorUrl">@row.AuthorName</a>
-                    }
-                    else
-                    {
-                      @row.AuthorName
-                    }
-                    break;
-                  case ContentColumnKind.Taxonomy:
-                    {
-                      var items = column.Taxonomy is { } taxonomy && row.Terms.TryGetValue(taxonomy.Name, out var list) ? list : [];
-                      if (items.Count == 0)
-                      {
-                        <span aria-hidden="true">—</span>
-                      }
-                      else
-                      {
-                        for (var i = 0; i < items.Count; i++)
-                        {
-                          if (i > 0)
-                          {
-                            <text>, </text>
-                          }
-                          <a href="@_model.Query.With("term." + column.Taxonomy!.Name, items[i].Slug)">@items[i].Name</a>
-                        }
-                      }
-                      break;
-                    }
-                  case ContentColumnKind.Date:
-                    @row.Date.Label<br /><time datetime="@row.Date.Time.ToString("O")" title="@Clock.Full(row.Date.Time)">@Clock.Listed(row.Date.Time)</time>
-                    break;
-                  default:
-                    if (row.Cells.TryGetValue(column.Id, out var text) && !string.IsNullOrEmpty(text))
-                    {
-                      @text
-                    }
-                    else
-                    {
-                      <span aria-hidden="true">—</span>
-                    }
-                    break;
-                }
-              </td>
-            }
-          </tr>
+          <ContentRowView Definition="_definition" Columns="_model.Columns" Hidden="_screen.Hidden" Query="_model.Query" InTrash="_model.InTrash" Row="row" />
         }
       </ChildContent>
       <Footer>@HeaderRow("np-check-all-bottom")</Footer>
@@ -261,6 +203,12 @@
           <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>应用</button>
         }
       </Bulk>
+      <ChildContent>
+        @if (_model.CanEmptyTrash)
+        {
+          <button type="submit" class="np-btn" form="np-actions" name="action" value="@ContentListService.Actions.EmptyTrash">清空回收站</button>
+        }
+      </ChildContent>
       <End>
         <NpPagination Id="np-pager-bottom" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
       </End>
@@ -273,7 +221,13 @@
     private ContentListModel? _model;
     private (string Url, string? Sorted) _titleSort;
     private AdminScreenPreferences _screen = AdminScreenPreferences.None;
-    private IReadOnlyList<ContentListColumn> _columns = [];
+    private ListNotice? _notice;
+
+    /// <summary>做完动作后地址里带的结果参数（WordPress 的 trashed / untrashed / deleted / updated / ids）。</summary>
+    internal static readonly string[] NoticeKeys = ["trashed", "untrashed", "deleted", "updated", "ids"];
+
+    /// <summary>标题下面那条结果提示：一句话与「撤销」要恢复的 ID。</summary>
+    private sealed record ListNotice(string Text, IReadOnlyList<long> Undo);
 
     /// <summary>内容类型名。</summary>
     [Parameter]
@@ -289,10 +243,11 @@
         }
 
         _screen = AdminScreenOptions.Read(HttpContext, ScreenKey);
-        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri)).WithDefaultPageSize(_screen.PerPage);
+        var raw = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        _notice = Notice(raw, _definition);
+        var query = (_notice is null ? raw : ListQuery.Parse(raw.Without(NoticeKeys))).WithDefaultPageSize(_screen.PerPage);
         _titleSort = ContentListService.TitleSort(query);
         _model = await Lists.LoadAsync(_definition, query, HttpContext?.RequestAborted ?? CancellationToken.None);
-        _columns = _model is null ? [] : [.. _model.Columns.Where(c => !_screen.Hidden.Contains(c.Id))];
         if (_model is null)
         {
             var group = _definition.EffectiveCapabilityType;
@@ -300,30 +255,68 @@
         }
     }
 
+    /// <summary>结果参数 → 提示（照 WordPress edit.php 的 $bulk_messages；页面用「个页面」，别的类型用「个 + 类型名」）。</summary>
+    private static ListNotice? Notice(ListQuery query, ContentTypeDefinition type)
+    {
+        string Noun(int n) => type.Name switch { "post" => n + " 篇文章", "page" => n + " 个页面", _ => n + " 个" + type.Label };
+        var ids = (query.Text("ids") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0)
+            .Where(static id => id > 0)
+            .Take(200)
+            .ToList();
+        var parts = new List<string>();
+        var undo = new List<long>();
+        if (query.Number("updated") is > 0 and var updated)
+        {
+            parts.Add(Noun(updated) + "已更新。");
+        }
+
+        if (query.Number("deleted") is > 0 and var deleted)
+        {
+            parts.Add("已永久删除 " + Noun(deleted) + "。");
+        }
+
+        if (query.Number("trashed") is > 0 and var trashed)
+        {
+            parts.Add("已移动 " + Noun(trashed) + "到回收站。");
+            undo.AddRange(ids);
+        }
+
+        if (query.Number("untrashed") is > 0 and var untrashed)
+        {
+            parts.Add(Noun(untrashed) + "已从回收站中恢复。");
+        }
+
+        return parts.Count == 0 ? null : new ListNotice(string.Join(" ", parts), undo);
+    }
+
     private string ScreenKey => "content." + Type;
+
+    private int VisibleColumns => _model is null ? 0 : _model.Columns.Count(c => !_screen.Hidden.Contains(c.Id));
 
     private IReadOnlyList<(string Id, string Label)> ToggleColumns => _model is null ? [] : [.. _model.Columns.Select(static c => (c.Id, c.Label))];
 
     /// <summary>视图链接：「全部」总是在；其余状态没有内容就不列（同 WordPress）。</summary>
     private IReadOnlyList<NpViewLink> Views => _model is null ? [] : [.. _model.Tabs.Where(static (t, i) => i == 0 || t.Count > 0 || t.IsCurrent).Select(static t => new NpViewLink(t.Label, t.Url, t.Count, t.IsCurrent))];
 
-    private string PageUrl(int page) => _model!.Query.With("page", page.ToString(System.Globalization.CultureInfo.InvariantCulture), resetPage: false);
+    private string PageUrl(int page) => _model!.Query.With("page", page.ToString(CultureInfo.InvariantCulture), resetPage: false);
 
-    /// <summary>表头一行（thead 与 tfoot 各一份，WordPress 在表格底部重复表头）。</summary>
+    /// <summary>表头一行（thead 与 tfoot 各一份，WordPress 在表格底部重复表头）。关掉的列也输出，只是 hidden（脚本当场开关）。</summary>
     private RenderFragment HeaderRow(string checkId) => __builder =>
     {
         <tr>
           <td class="np-col-check"><label class="np-sr" for="@checkId">全选</label><input type="checkbox" id="@checkId" data-np-check-all="np-actions" /></td>
           <NpSortHeader Label="标题" Url="@_titleSort.Url" Sorted="@_titleSort.Sorted" class="pg-list__col-title" />
-          @foreach (var column in _columns)
+          @foreach (var column in _model!.Columns)
           {
+            var hidden = _screen.Hidden.Contains(column.Id);
             if (column.SortUrl is not null)
             {
-              <NpSortHeader Label="@column.Label" Url="@column.SortUrl" Sorted="@column.Sorted" class="@ColumnClass(column)" />
+              <NpSortHeader Label="@column.Label" Url="@column.SortUrl" Sorted="@column.Sorted" class="@ContentRowView.ColumnClass(column)" data-np-col="@column.Id" hidden="@hidden" />
             }
             else
             {
-              <th scope="col" class="@ColumnClass(column)">@column.Label</th>
+              <th scope="col" class="@ContentRowView.ColumnClass(column)" data-np-col="@column.Id" hidden="@hidden">@column.Label</th>
             }
           }
         </tr>
@@ -331,7 +324,245 @@
 
     private static string TaxonomyLabel(ContentTaxonomyFilter filter) => TermListService.Item(filter.Taxonomy);
 
-    private static string? ColumnClass(ContentListColumn column) => NpClasses.Join(
-        column.Align == AdminAlign.End ? "np-col-num" : null,
-        column.Kind == ContentColumnKind.Author ? "pg-list__col-author" : column.Kind == ContentColumnKind.Date ? "pg-list__col-date" : column.Kind == ContentColumnKind.Taxonomy ? "pg-list__col-tax" : null) is { Length: > 0 } value ? value : null;
+    private static string TaxonomyLabel(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : taxonomy.Label;
+
+    /// <summary>
+    /// 快速编辑的一行（照 WordPress inline_edit() 的 #inline-edit）：左栏标题 / 别名 / 日期 / 作者 / 私密，中栏分层分类法的复选框，
+    /// 右栏父级 / 排序 / 模板 / 标签 / 状态，底下「更新」「取消」、转圈与出错提示。控件挂在 np-inline-form 上。
+    /// </summary>
+    private RenderFragment QuickEditTemplate(ContentQuickEditOptions quick) => __builder =>
+    {
+        var hier = quick.Taxonomies.Where(static t => t.Taxonomy.Hierarchical && t.CanAssign).ToList();
+        var flat = quick.Taxonomies.Where(static t => !t.Taxonomy.Hierarchical && t.CanAssign).ToList();
+        <template data-np-inline-template>
+          <tr class="@(hier.Count > 0 ? "pg-inline pg-inline--post" : "pg-inline")" data-np-inline-row>
+            <td colspan="@(VisibleColumns + 2)" data-np-colspan>
+              <div class="pg-inline__wrap" role="region" aria-labelledby="np-quick-edit-legend">
+                <fieldset class="pg-inline__col pg-inline__col--left">
+                  <legend class="pg-inline__legend" id="np-quick-edit-legend">快速编辑</legend>
+                  <div class="pg-inline__inner">
+                    @if (quick.HasTitle)
+                    {
+                      <label class="pg-inline__field"><span class="pg-inline__title">标题</span><span class="pg-inline__input"><input type="text" class="np-input" name="title" form="np-inline-form" data-np-inline-field="title" /></span></label>
+                    }
+                    @if (quick.HasSlug)
+                    {
+                      <label class="pg-inline__field"><span class="pg-inline__title">别名</span><span class="pg-inline__input"><input type="text" class="np-input" name="slug" form="np-inline-form" autocomplete="off" spellcheck="false" data-np-inline-field="slug" /></span></label>
+                    }
+                    <fieldset class="pg-inline__date">
+                      <legend><span class="pg-inline__title">日期</span></legend>
+                      <div class="pg-inline__stamp">
+                        <label class="np-sr" for="np-inline-aa">年</label><input class="np-input pg-inline__aa" id="np-inline-aa" name="aa" form="np-inline-form" size="4" maxlength="4" inputmode="numeric" autocomplete="off" data-np-inline-field="aa" />年
+                        <label class="np-sr" for="np-inline-mm">月</label>
+                        <select class="np-select pg-inline__mm" id="np-inline-mm" name="mm" form="np-inline-form" data-np-inline-field="mm">
+                          @for (var month = 1; month <= 12; month++)
+                          {
+                            <option value="@month.ToString("00", CultureInfo.InvariantCulture)">@(month + " 月")</option>
+                          }
+                        </select>
+                        <label class="np-sr" for="np-inline-jj">日</label><input class="np-input pg-inline__jj" id="np-inline-jj" name="jj" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="jj" />日
+                        <label class="np-sr" for="np-inline-hh">时</label><input class="np-input pg-inline__hh" id="np-inline-hh" name="hh" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="hh" />:<label class="np-sr" for="np-inline-mn">分</label><input class="np-input pg-inline__mn" id="np-inline-mn" name="mn" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="mn" />
+                      </div>
+                      <input type="hidden" name="origDate" form="np-inline-form" data-np-inline-orig-date />
+                    </fieldset>
+                    @if (quick.HasAuthor)
+                    {
+                      <label class="pg-inline__field pg-inline__author"><span class="pg-inline__title">作者</span>
+                        <select class="np-select" name="authorId" form="np-inline-form" data-np-inline-field="author">
+                          @foreach (var author in quick.Authors)
+                          {
+                            <option value="@author.Value">@author.Label</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                    @if (quick.CanPublish)
+                    {
+                      <div class="pg-inline__group">
+                        <label class="np-check pg-inline__private"><input type="checkbox" name="keepPrivate" value="private" form="np-inline-form" data-np-inline-private /><span class="pg-inline__check-title">私密</span></label>
+                      </div>
+                    }
+                  </div>
+                </fieldset>
+                @if (hier.Count > 0)
+                {
+                  <fieldset class="pg-inline__col pg-inline__col--center">
+                    <div class="pg-inline__inner">
+                      @foreach (var panel in hier)
+                      {
+                        var key = panel.Taxonomy.Name;
+                        <span class="pg-inline__title pg-inline__cats-label">@TaxonomyLabel(panel.Taxonomy)</span>
+                        <input type="hidden" name="@("terms." + key + ".present")" value="1" form="np-inline-form" />
+                        <ul class="pg-inline__checklist" data-np-inline-terms="@key">
+                          @foreach (var (term, depth) in panel.Tree)
+                          {
+                            <li style="@(depth > 0 ? $"margin-left: {depth * 18}px" : null)"><label class="np-check"><input type="checkbox" name="@("terms." + key)" value="@term.Id" form="np-inline-form" />@term.Name</label></li>
+                          }
+                        </ul>
+                      }
+                    </div>
+                  </fieldset>
+                }
+                <fieldset class="pg-inline__col pg-inline__col--right">
+                  <div class="pg-inline__inner">
+                    @if (quick.HasParent)
+                    {
+                      <label class="pg-inline__field"><span class="pg-inline__title">父级</span>
+                        <select class="np-select" name="parentId" form="np-inline-form" data-np-inline-field="parent" data-np-inline-parents>
+                          <option value="">主页面（无父级）</option>
+                          @foreach (var (value, label, level) in quick.Parents)
+                          {
+                            <option value="@value" data-level="@level">@(new string(' ', level * 3))@label</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                    @if (quick.HasOrder)
+                    {
+                      <label class="pg-inline__field"><span class="pg-inline__title">排序</span><span class="pg-inline__input"><input type="text" class="np-input pg-inline__order" name="sortOrder" form="np-inline-form" inputmode="numeric" data-np-inline-field="order" /></span></label>
+                    }
+                    @if (quick.HasTemplate)
+                    {
+                      <label class="pg-inline__field"><span class="pg-inline__title">模板</span><span class="pg-inline__input"><input type="text" class="np-input" name="template" form="np-inline-form" placeholder="默认模板" data-np-inline-field="template" /></span></label>
+                    }
+                    @foreach (var panel in flat)
+                    {
+                      var key = panel.Taxonomy.Name;
+                      <div class="pg-inline__tags">
+                        <label class="pg-inline__field pg-inline__tags-label"><span class="pg-inline__title">@TaxonomyLabel(panel.Taxonomy)</span>
+                          <textarea class="np-textarea" name="@("terms." + key + ".names")" form="np-inline-form" rows="1" cols="22" data-np-inline-tags="@key" data-np-tag-suggest="@key" aria-describedby="@("np-inline-" + key + "-desc")"></textarea>
+                        </label>
+                        <p class="np-help pg-inline__howto" id="@("np-inline-" + key + "-desc")">多个@(TaxonomyLabel(panel.Taxonomy))请用英文逗号（,）分开</p>
+                      </div>
+                    }
+                    <div class="pg-inline__group">
+                      <label class="pg-inline__field pg-inline__status"><span class="pg-inline__title">状态</span>
+                        <select class="np-select" name="status" form="np-inline-form" data-np-inline-status>
+                          @if (quick.CanPublish)
+                          {
+                            <option value="publish">已发布</option>
+                            <option value="future">已计划</option>
+                          }
+                          <option value="pending">等待复审</option>
+                          <option value="draft">草稿</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                </fieldset>
+                <div class="pg-inline__save">
+                  <button type="button" class="np-btn np-btn--primary" data-np-inline-save>更新</button>
+                  <button type="button" class="np-btn" data-np-inline-cancel>取消</button>
+                  <span class="np-spinner np-spinner--sm" hidden data-np-inline-spinner></span>
+                  <div class="np-banner np-banner--danger np-banner--compact pg-inline__error" role="alert" hidden data-np-inline-error><span class="np-banner__text" data-np-inline-error-text></span></div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </template>
+    };
+
+    /// <summary>
+    /// 批量编辑的一行（WordPress 的 #bulk-edit）：左栏是选中的标题（逐个可移除），中栏分层分类法（全部有的勾上、部分有的半选），
+    /// 右栏标签（追加）、作者、父级、模板、状态，缺省都是「— 无更改 —」。控件挂在 np-actions 上，「更新」照常整页提交（动作 = 编辑）。
+    /// </summary>
+    private RenderFragment BulkEditTemplate(ContentQuickEditOptions quick) => __builder =>
+    {
+        var hier = quick.Taxonomies.Where(static t => t.Taxonomy.Hierarchical && t.CanAssign).ToList();
+        var flat = quick.Taxonomies.Where(static t => !t.Taxonomy.Hierarchical && t.CanAssign).ToList();
+        <template data-np-bulk-template>
+          <tr class="@(hier.Count > 0 ? "pg-inline pg-inline--bulk pg-inline--post" : "pg-inline pg-inline--bulk")" data-np-bulk-row>
+            <td colspan="@(VisibleColumns + 2)" data-np-colspan>
+              <div class="pg-inline__wrap" role="region" aria-labelledby="np-bulk-edit-legend" data-np-bulk-wrap>
+                <fieldset class="pg-inline__col pg-inline__col--left">
+                  <legend class="pg-inline__legend" id="np-bulk-edit-legend">批量编辑</legend>
+                  <div class="pg-inline__inner">
+                    <div class="pg-inline__titles"><div data-np-bulk-titles></div></div>
+                  </div>
+                </fieldset>
+                @if (hier.Count > 0)
+                {
+                  <fieldset class="pg-inline__col pg-inline__col--center">
+                    <div class="pg-inline__inner">
+                      @foreach (var panel in hier)
+                      {
+                        var key = panel.Taxonomy.Name;
+                        <span class="pg-inline__title pg-inline__cats-label">@TaxonomyLabel(panel.Taxonomy)</span>
+                        <input type="hidden" name="@("terms." + key + ".present")" value="1" form="np-actions" />
+                        <ul class="pg-inline__checklist" data-np-bulk-terms="@key">
+                          @foreach (var (term, depth) in panel.Tree)
+                          {
+                            <li style="@(depth > 0 ? $"margin-left: {depth * 18}px" : null)"><label class="np-check"><input type="checkbox" name="@("terms." + key)" value="@term.Id" form="np-actions" />@term.Name</label></li>
+                          }
+                        </ul>
+                      }
+                    </div>
+                  </fieldset>
+                }
+                <fieldset class="pg-inline__col pg-inline__col--right">
+                  <div class="pg-inline__inner">
+                    @foreach (var panel in flat)
+                    {
+                      var key = panel.Taxonomy.Name;
+                      <div class="pg-inline__tags">
+                        <label class="pg-inline__field pg-inline__tags-label"><span class="pg-inline__title">@TaxonomyLabel(panel.Taxonomy)</span>
+                          <textarea class="np-textarea" name="@("terms." + key + ".names")" form="np-actions" rows="1" cols="22" data-np-tag-suggest="@key" aria-describedby="@("np-bulk-" + key + "-desc")"></textarea>
+                        </label>
+                        <p class="np-help pg-inline__howto" id="@("np-bulk-" + key + "-desc")">多个@(TaxonomyLabel(panel.Taxonomy))请用英文逗号（,）分开</p>
+                      </div>
+                    }
+                    @if (quick.HasAuthor)
+                    {
+                      <label class="pg-inline__field pg-inline__author"><span class="pg-inline__title">作者</span>
+                        <select class="np-select" name="authorId" form="np-actions">
+                          <option value="">— 无更改 —</option>
+                          @foreach (var author in quick.Authors)
+                          {
+                            <option value="@author.Value">@author.Label</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                    @if (quick.HasParent)
+                    {
+                      <label class="pg-inline__field"><span class="pg-inline__title">父级</span>
+                        <select class="np-select" name="parentId" form="np-actions">
+                          <option value="-1">— 无更改 —</option>
+                          <option value="0">主页面（无父级）</option>
+                          @foreach (var (value, label, level) in quick.Parents)
+                          {
+                            <option value="@value">@(new string(' ', level * 3))@label</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                    @if (quick.HasTemplate)
+                    {
+                      <label class="pg-inline__field"><span class="pg-inline__title">模板</span><span class="pg-inline__input"><input type="text" class="np-input" name="template" form="np-actions" placeholder="— 无更改 —" /></span></label>
+                    }
+                    <div class="pg-inline__group">
+                      <label class="pg-inline__field pg-inline__status"><span class="pg-inline__title">状态</span>
+                        <select class="np-select" name="status" form="np-actions">
+                          <option value="">— 无更改 —</option>
+                          @if (quick.CanPublish)
+                          {
+                            <option value="publish">已发布</option>
+                            <option value="private">私密</option>
+                          }
+                          <option value="pending">等待复审</option>
+                          <option value="draft">草稿</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                </fieldset>
+                <div class="pg-inline__save">
+                  <button type="submit" class="np-btn np-btn--primary" form="np-actions" data-np-bulk-save>更新</button>
+                  <button type="button" class="np-btn" data-np-inline-cancel>取消</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </template>
+    };
 }

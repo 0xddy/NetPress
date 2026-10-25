@@ -1,5 +1,7 @@
 @* 列表页的「显示选项」（WordPress screen options）：哪些列显示、每页多少项。填进外壳的页头插槽，
-   提交到 POST /admin/_actions/screen-options 写 cookie，回到本页生效（AdminScreenOptions）。 *@
+   提交到 POST /admin/_actions/screen-options 写 cookie，回到本页生效（AdminScreenOptions）。
+   列的勾选框带 data-np-col-toggle：表格把关掉的列也输出（单元格带 data-np-col、hidden）的页面，脚本当场开关并在后台保存
+   （WordPress common.js 的 columns，behaviors/columns.ts）；没有这样输出的页面照旧点「应用」。 *@
 <SectionContent SectionName="@AdminSections.ScreenMeta">
   <NpScreenMeta>
     <form method="post" action="@Endpoints.ScreenOptionsEndpoints.Path" class="np-screen-meta__form">
@@ -14,7 +16,7 @@
             @foreach (var (id, label) in Columns)
             {
               <input type="hidden" name="columns" value="@id" />
-              <label class="np-check"><input type="checkbox" name="show" value="@id" checked="@(!Hidden.Contains(id))" />@label</label>
+              <label class="np-check"><input type="checkbox" name="show" value="@id" checked="@(!Hidden.Contains(id))" data-np-col-toggle="@List" />@label</label>
             }
           </div>
         </fieldset>

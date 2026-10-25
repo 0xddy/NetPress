@@ -1,5 +1,5 @@
 /**
- * `@netpress/editor/revisions`：修订对比页（P06 / E8）的 JS 应用页模块，默认导出 mount(el, ctx)。
+ * `@netpress/editor/revisions`：修订对比页（照 WordPress revision.php）的 JS 应用页模块，默认导出 mount(el, ctx)。
  * 宿主页面（ContentRevisions.razor）给挂载点的 data-np-content-type / data-np-content-id / data-np-edit-url，
  * 修订列表在子元素 script[data-np-revisions] 里；正文按需从 API 取，对比在前端算。
  */
@@ -60,6 +60,8 @@ export default function mount(element: HTMLElement, context: MountContext): () =
         payload,
         definitions,
         compare,
+        search: window.location.search,
+        restoredMessage: element.dataset.npRestored,
         announce: announcer.announce,
       }),
       host,

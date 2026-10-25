@@ -68,8 +68,10 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已发布");
         Assert.Matches(@"/admin/content/post/\d+$", page.Url);
 
-        var permalink = await page.Locator(".pg-publish a.np-btn:has-text('查看')").GetAttributeAsync("href");
-        Assert.False(string.IsNullOrEmpty(permalink), "发布后「发布」框里没有「查看」。");
+        // 已发布的「发布」框里是「预览更改」（同 WordPress）；前台地址取固定链接那一行
+        await Assertions.Expect(page.Locator(".pg-publish [data-np-preview]")).ToHaveTextAsync("预览更改");
+        var permalink = await page.Locator(".pg-post__slug-view a").GetAttributeAsync("href");
+        Assert.False(string.IsNullOrEmpty(permalink), "发布后没有固定链接。");
         var front = await page.Context.NewPageAsync();
         await front.GotoAsync(permalink!);
         await Assertions.Expect(front.Locator("main p", new PageLocatorOptions { HasText = "第一段" })).ToHaveCountAsync(1);

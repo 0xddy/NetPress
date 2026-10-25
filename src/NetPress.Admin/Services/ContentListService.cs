@@ -89,7 +89,53 @@ public sealed record ContentListRow
 
     /// <summary>计算列与字段列的单元格文字（列 ID → 文字）。</summary>
     public IReadOnlyDictionary<string, string?> Cells { get; init; } = new Dictionary<string, string?>(StringComparer.Ordinal);
+
+    /// <summary>草稿 / 待审 / 定时 / 私密的预览地址（行操作「预览」，同 WordPress）；已发布或不公开的类型为 <see langword="null"/>。</summary>
+    public string? PreviewUrl { get; init; }
+
+    /// <summary>快速编辑要的这一行的值（WordPress 每行藏的 <c>div#inline_{id}</c>），JSON；不能编辑为 <see langword="null"/>。</summary>
+    public string? Inline { get; init; }
 }
+
+/// <summary>快速编辑 / 批量编辑面板（WordPress <c>inline_edit()</c>）的选项。</summary>
+public sealed record ContentQuickEditOptions
+{
+    /// <summary>能发布（状态里有「已发布 / 已计划」与「私密」）。</summary>
+    public bool CanPublish { get; init; }
+
+    /// <summary>作者下拉；空表示不能改作者（没有 edit_others）。</summary>
+    public IReadOnlyList<NpOption> Authors { get; init; } = [];
+
+    /// <summary>父级下拉（分层类型）：值、显示名与层级（缩进）。</summary>
+    public IReadOnlyList<(string Value, string Label, int Level)> Parents { get; init; } = [];
+
+    /// <summary>挂接的分类法：分层的给整棵树（复选框），不分层的给标签框。</summary>
+    public IReadOnlyList<ContentQuickEditTaxonomy> Taxonomies { get; init; } = [];
+
+    /// <summary>有标题。</summary>
+    public bool HasTitle { get; init; }
+
+    /// <summary>有别名（公开类型）。</summary>
+    public bool HasSlug { get; init; }
+
+    /// <summary>能改作者的类型。</summary>
+    public bool HasAuthor { get; init; }
+
+    /// <summary>分层类型（父级）。</summary>
+    public bool HasParent { get; init; }
+
+    /// <summary>有排序。</summary>
+    public bool HasOrder { get; init; }
+
+    /// <summary>有模板（公开类型）。</summary>
+    public bool HasTemplate { get; init; }
+}
+
+/// <summary>快速编辑里的一个分类法。</summary>
+/// <param name="Taxonomy">分类法。</param>
+/// <param name="CanAssign">能不能给内容挂它的术语。</param>
+/// <param name="Tree">分层分类法的术语树（术语、深度）；不分层的为空。</param>
+public sealed record ContentQuickEditTaxonomy(TaxonomyDefinition Taxonomy, bool CanAssign, IReadOnlyList<(Term Term, int Depth)> Tree);
 
 /// <summary>内容列表页（35 P04）的数据。</summary>
 public sealed record ContentListModel
@@ -133,8 +179,14 @@ public sealed record ContentListModel
     /// <summary>是否在回收站标签页。</summary>
     public bool InTrash { get; init; }
 
-    /// <summary>批量操作：核心的（trash / restore / delete / publish）与插件登记的。</summary>
+    /// <summary>批量操作：核心的（edit / trash / restore / delete / publish）与插件登记的。</summary>
     public required IReadOnlyList<(string Id, string Label, bool Danger)> BulkActions { get; init; }
+
+    /// <summary>快速编辑 / 批量编辑的选项；本页没有能编辑的行或在回收站里为 <see langword="null"/>。</summary>
+    public ContentQuickEditOptions? QuickEdit { get; init; }
+
+    /// <summary>回收站里能「清空回收站」（同 WordPress 的 delete_all）。</summary>
+    public bool CanEmptyTrash { get; init; }
 
     /// <summary>是否有任何筛选在生效。</summary>
     public bool IsFiltered => Chips.Count > 0 || Query.Search is not null;
@@ -151,6 +203,7 @@ public sealed class ContentListService(
     IUserDirectory users,
     IContentAuthorizer authorizer,
     IPermalinkRouter permalinks,
+    AdminClock clock,
     IServiceProvider services)
 {
     /// <summary>核心批量操作的 ID。</summary>
@@ -167,6 +220,12 @@ public sealed class ContentListService(
 
         /// <summary>发布。</summary>
         public const string Publish = "publish";
+
+        /// <summary>批量编辑（同 WordPress 的「批量编辑」，表单在列表顶上就地展开）。</summary>
+        public const string Edit = "edit";
+
+        /// <summary>清空回收站（同 WordPress 的 delete_all）。</summary>
+        public const string EmptyTrash = "empty-trash";
     }
 
     /// <summary>组装。</summary>
@@ -250,42 +309,8 @@ public sealed class ContentListService(
         var page = await contents.QueryAsync(pageQuery, cancellationToken);
 
         // 行：术语、作者、地址、能力、单元格
-        var ids = page.Items.Select(static c => c.Id).ToList();
-        var termsByContent = ids.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await terms.ForContentsAsync(ids, cancellationToken);
-        var authorIds = page.Items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList();
-        var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await users.ForIdsAsync(authorIds, cancellationToken);
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
-        var rows = new List<ContentListRow>(page.Items.Count);
-        foreach (var content in page.Items)
-        {
-            var cells = new Dictionary<string, string?>(StringComparer.Ordinal);
-            foreach (var column in columns)
-            {
-                if (column.Kind == ContentColumnKind.Field && column.Column?.Field is { } field)
-                {
-                    cells[column.Id] = content.Fields.TryGetValue(field, out var value) ? FormatField(value) : null;
-                }
-                else if (column.Kind == ContentColumnKind.Computed && column.Column?.Render is { } render)
-                {
-                    cells[column.Id] = await render(new AdminCellContext(content, services, cancellationToken));
-                }
-            }
-
-            var author = content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var user) ? user : null;
-            rows.Add(new ContentListRow
-            {
-                Content = content,
-                AuthorName = author?.DisplayName,
-                AuthorUrl = author is null || !editOthers ? null : query.With("author", author.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                Terms = termsByContent.GetValueOrDefault(content.Id) ?? new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal),
-                Url = content.Status == ContentStatus.Published && type.IsPublic ? permalinks.PermalinkFor(content) : null,
-                Status = DescribeStatus(content.Status),
-                Date = DescribeDate(content),
-                CanEdit = await authorizer.CanAsync(admin.Principal, ContentOperation.Edit, content, cancellationToken),
-                CanDelete = await authorizer.CanAsync(admin.Principal, ContentOperation.Delete, content, cancellationToken),
-                Cells = cells,
-            });
-        }
+        var rows = await BuildRowsAsync(type, page.Items, columns, query, editOthers, cancellationToken);
 
         // 芯片与分类法下拉
         var chips = new List<ContentListChip>();
@@ -313,7 +338,7 @@ public sealed class ContentListService(
 
         if (editOthers && query.Author is { } selectedAuthor)
         {
-            var name = authors.TryGetValue(selectedAuthor, out var u) ? u.DisplayName : (await users.ForIdsAsync([selectedAuthor], cancellationToken)).Values.FirstOrDefault()?.DisplayName ?? selectedAuthor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var name = rows.FirstOrDefault(r => r.Content.AuthorId == selectedAuthor)?.AuthorName ?? (await users.ForIdsAsync([selectedAuthor], cancellationToken)).Values.FirstOrDefault()?.DisplayName ?? selectedAuthor.ToString(System.Globalization.CultureInfo.InvariantCulture);
             chips.Add(new ContentListChip("作者", name, query.With("author", null)));
         }
 
@@ -323,15 +348,26 @@ public sealed class ContentListService(
             chips.Add(new ContentListChip("筛选", filter.Label, query.With("filter", null)));
         }
 
+        // 快速编辑 / 批量编辑：本页有能编辑的行、不在回收站（同 WordPress：回收站里没有「快速编辑」与「编辑」）
+        var canPublish = owned.Contains(Capabilities.Content(group, Capabilities.Publish));
+        var quick = !inTrash && rows.Any(static r => r.CanEdit)
+            ? await QuickEditOptionsAsync(type, attached, canPublish, editOthers ? authorOptions : [], cancellationToken)
+            : null;
+
         var bulk = new List<(string Id, string Label, bool Danger)>();
         if (inTrash)
         {
-            bulk.Add((Actions.Restore, "还原", false));
+            bulk.Add((Actions.Restore, "恢复", false));
             bulk.Add((Actions.Delete, "永久删除", true));
         }
         else
         {
-            if (owned.Contains(Capabilities.Content(group, Capabilities.Publish)))
+            if (quick is not null)
+            {
+                bulk.Add((Actions.Edit, "批量编辑", false));
+            }
+
+            if (canPublish)
             {
                 bulk.Add((Actions.Publish, "发布", false));
             }
@@ -366,6 +402,192 @@ public sealed class ContentListService(
             CanCreate = owned.Contains(Capabilities.Content(group, Capabilities.Create)),
             InTrash = inTrash,
             BulkActions = bulk,
+            QuickEdit = quick,
+            CanEmptyTrash = inTrash && page.Total > 0 && rows.Any(static r => r.CanDelete),
+        };
+    }
+
+    /// <summary>快速编辑保存后重画的那一行（WordPress 的 inline-save 回一行 <c>tr</c>）：列与地址照列表页的算法。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <param name="query">列表页当前的地址状态（行里的筛选链接用它）。</param>
+    /// <param name="content">内容。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>列与那一行；没有查看能力为 <see langword="null"/>。</returns>
+    public async Task<(IReadOnlyList<ContentListColumn> Columns, ContentListRow Row)?> LoadRowAsync(ContentTypeDefinition type, ListQuery query, Content content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(content);
+        var owned = await admin.GetCapabilitiesAsync(cancellationToken);
+        var group = type.EffectiveCapabilityType;
+        var editOthers = owned.Contains(Capabilities.Content(group, Capabilities.EditOthers));
+        if (!editOthers && !owned.Contains(Capabilities.Content(group, Capabilities.Edit)))
+        {
+            return null;
+        }
+
+        var definition = lists.Find(type.Name);
+        var attached = taxonomies.All.Where(t => t.AppliesTo(type)).ToList();
+        var (_, _, sortKey, descending) = ParseOrder(query.Order, definition, type);
+        var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
+        var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, cancellationToken);
+        return (columns, rows[0]);
+    }
+
+    private async Task<List<ContentListRow>> BuildRowsAsync(ContentTypeDefinition type, IReadOnlyList<Content> items, IReadOnlyList<ContentListColumn> columns, ListQuery query, bool editOthers, CancellationToken cancellationToken)
+    {
+        var ids = items.Select(static c => c.Id).ToList();
+        var termsByContent = ids.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await terms.ForContentsAsync(ids, cancellationToken);
+        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList();
+        var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await users.ForIdsAsync(authorIds, cancellationToken);
+        var rows = new List<ContentListRow>(items.Count);
+        foreach (var content in items)
+        {
+            var cells = new Dictionary<string, string?>(StringComparer.Ordinal);
+            foreach (var column in columns)
+            {
+                if (column.Kind == ContentColumnKind.Field && column.Column?.Field is { } field)
+                {
+                    cells[column.Id] = content.Fields.TryGetValue(field, out var value) ? FormatField(value) : null;
+                }
+                else if (column.Kind == ContentColumnKind.Computed && column.Column?.Render is { } render)
+                {
+                    cells[column.Id] = await render(new AdminCellContext(content, services, cancellationToken));
+                }
+            }
+
+            var author = content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var user) ? user : null;
+            var rowTerms = termsByContent.GetValueOrDefault(content.Id) ?? new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal);
+            var canEdit = await authorizer.CanAsync(admin.Principal, ContentOperation.Edit, content, cancellationToken);
+            rows.Add(new ContentListRow
+            {
+                Content = content,
+                AuthorName = author?.DisplayName,
+                AuthorUrl = author is null || !editOthers ? null : query.With("author", author.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                Terms = rowTerms,
+                Url = content.Status == ContentStatus.Published && type.IsPublic ? permalinks.PermalinkFor(content) : null,
+                PreviewUrl = canEdit && type.IsPublic && content.Status is ContentStatus.Draft or ContentStatus.Pending or ContentStatus.Scheduled or ContentStatus.Private ? ContentPreview.Path(content.Id) : null,
+                Status = DescribeStatus(content.Status),
+                Date = DescribeDate(content),
+                CanEdit = canEdit,
+                CanDelete = await authorizer.CanAsync(admin.Principal, ContentOperation.Delete, content, cancellationToken),
+                Cells = cells,
+                Inline = canEdit && content.Status != ContentStatus.Trashed ? InlineData(content, rowTerms) : null,
+            });
+        }
+
+        return rows;
+    }
+
+    /// <summary>一行的快速编辑值（同 WordPress get_inline_data()）：标题、别名、状态、日期的年月日时分、作者、父级、排序、模板、术语、版本号。</summary>
+    private string InlineData(Content content, IReadOnlyDictionary<string, IReadOnlyList<Term>> rowTerms)
+    {
+        var local = clock.Local(content.PublishedAt ?? content.UpdatedAt);
+        var i = System.Globalization.CultureInfo.InvariantCulture;
+        using var buffer = new MemoryStream();
+        using (var json = new System.Text.Json.Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteString("title", content.Title);
+            json.WriteString("slug", content.Slug);
+            json.WriteString("status", content.Status);
+            json.WriteString("aa", local.ToString("yyyy", i));
+            json.WriteString("mm", local.ToString("MM", i));
+            json.WriteString("jj", local.ToString("dd", i));
+            json.WriteString("hh", local.ToString("HH", i));
+            json.WriteString("mn", local.ToString("mm", i));
+            json.WriteString("author", content.AuthorId?.ToString(i) ?? "");
+            json.WriteString("parent", content.ParentId?.ToString(i) ?? "");
+            json.WriteString("order", content.SortOrder.ToString(i));
+            json.WriteString("template", content.Template ?? "");
+            json.WriteNumber("version", content.Version);
+            json.WriteStartObject("terms");
+            foreach (var (taxonomyName, list) in rowTerms)
+            {
+                if (taxonomies.Find(taxonomyName) is { Hierarchical: true })
+                {
+                    json.WriteStartArray(taxonomyName);
+                    foreach (var term in list)
+                    {
+                        json.WriteStringValue(term.Id.ToString(i));
+                    }
+
+                    json.WriteEndArray();
+                }
+                else
+                {
+                    // 不分层的写成标签框里的样子（WordPress 中文的分隔符是「、」）
+                    json.WriteString(taxonomyName, string.Join("、", list.Select(static t => t.Name)));
+                }
+            }
+
+            json.WriteEndObject();
+            json.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    private async Task<ContentQuickEditOptions> QuickEditOptionsAsync(ContentTypeDefinition type, List<TaxonomyDefinition> attached, bool canPublish, IReadOnlyList<User> authors, CancellationToken cancellationToken)
+    {
+        var owned = await admin.GetCapabilitiesAsync(cancellationToken);
+        var panels = new List<ContentQuickEditTaxonomy>(attached.Count);
+        foreach (var taxonomy in attached)
+        {
+            var canAssign = owned.Contains(Capabilities.Terms(taxonomy.Name, Capabilities.Assign)) || owned.Contains(Capabilities.Terms(taxonomy.Name, Capabilities.Manage));
+            IReadOnlyList<(Term, int)> tree = [];
+            if (taxonomy.Hierarchical)
+            {
+                var all = await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
+                tree = TermListService.Arrange(all.Items, hierarchical: true);
+            }
+
+            panels.Add(new ContentQuickEditTaxonomy(taxonomy, canAssign, tree));
+        }
+
+        // 父级：同 WordPress wp_dropdown_pages，按树排、每层缩进；脚本打开某一行时把它自己和它的子孙去掉
+        var parents = new List<(string, string, int)>();
+        if (type.Supports.HasFlag(ContentFeature.Hierarchy))
+        {
+            var page = await contents.QueryAsync(new ContentQuery { Types = [type.Name], Statuses = [.. ContentStatus.All.Where(static s => s != ContentStatus.Trashed)], PageSize = 200, Order = ContentOrder.TitleAscending, NoCache = true }, cancellationToken);
+            var byParent = page.Items.GroupBy(static c => c.ParentId ?? 0).ToDictionary(static g => g.Key, static g => g.ToList());
+            var seen = new HashSet<long>();
+            void Walk(long parent, int level)
+            {
+                if (!byParent.TryGetValue(parent, out var children))
+                {
+                    return;
+                }
+
+                foreach (var child in children)
+                {
+                    if (seen.Add(child.Id))
+                    {
+                        parents.Add((child.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), string.IsNullOrEmpty(child.Title) ? "（无标题）" : child.Title, level));
+                        Walk(child.Id, level + 1);
+                    }
+                }
+            }
+
+            Walk(0, 0);
+            foreach (var orphan in page.Items.Where(c => !seen.Contains(c.Id)))
+            {
+                parents.Add((orphan.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), string.IsNullOrEmpty(orphan.Title) ? "（无标题）" : orphan.Title, 0));
+            }
+        }
+
+        return new ContentQuickEditOptions
+        {
+            CanPublish = canPublish,
+            Authors = type.Supports.HasFlag(ContentFeature.Author) ? [.. authors.Select(static u => new NpOption(u.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), u.DisplayName))] : [],
+            Parents = parents,
+            Taxonomies = panels,
+            HasTitle = type.Supports.HasFlag(ContentFeature.Title),
+            HasSlug = type.IsPublic,
+            HasAuthor = type.Supports.HasFlag(ContentFeature.Author) && authors.Count > 0,
+            HasParent = type.Supports.HasFlag(ContentFeature.Hierarchy),
+            HasOrder = type.Supports.HasFlag(ContentFeature.Ordering),
+            HasTemplate = type.IsPublic,
         };
     }
 

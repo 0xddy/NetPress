@@ -1,6 +1,7 @@
 // 列表页（35 G2）的小行为，全部事件委托、幂等：
 // - [data-np-autosubmit]：筛选下拉改了就提交它所在的 GET 表单（无 JS 时靠回车 / 表单按钮）。
-// - [data-np-check-all="<表单 id>"]：表头的「全选本页」——勾 / 不勾挂在该表单上的全部 ids 复选框；部分选中时 aria-checked="mixed"。
+// - [data-np-check-all="<表单 id>"]：表头的「全选本页」——勾 / 不勾挂在该表单上的全部 ids 复选框；部分选中时 aria-checked="mixed"；
+//   上下两个全选框同步。照 WordPress common.js：行复选框按住 Shift 点连选一段，全选框按住 Shift 点是逐行反选。
 // - [data-np-bulk-apply]：批量操作的「应用」——没选动作或一项都没勾时拦住并提示；属性值给了下拉 id 时看那个下拉（用户列表的「更改」）。
 // - [data-np-confirm="一句话"]：提交前 confirm（彻底删除、危险操作）；取消就不提交。
 // - [data-np-pager-size] / [data-np-seg]：每页条数、分段按钮改了立即提交（NpPagination / NpSegmented 输出的属性）。
@@ -23,8 +24,77 @@ export function init(): void {
   installed = true;
   document.addEventListener("change", onChange);
   document.addEventListener("click", onClick, true);
+  document.addEventListener("click", onCheckClick);
   document.addEventListener("keydown", onKeyDown);
   syncCheckAll();
+}
+
+/** 上一次点的行复选框（WordPress common.js 的 lastClicked），按住 Shift 再点一个就连选中间那一段。 */
+let lastClicked: HTMLInputElement | null = null;
+
+/** 刚被 Shift 点过的全选框：它随后的 change 不再做「全选 / 全不选」。 */
+let shiftToggled: HTMLInputElement | null = null;
+
+/**
+ * 照 WordPress common.js：
+ * - 行复选框按住 Shift 点：从上次点的那个到这个之间（往下连选含上次那个、往上连选不含）都设成这个的新状态；藏起来的行（快速编辑中）取消勾选。
+ * - 全选框按住 Shift 点：每一行反选，全选框自己不勾（data-wp-toggle 的行为）。
+ * 上下两个全选框始终同步。
+ */
+function onCheckClick(event: MouseEvent): void {
+  const box = event.target;
+  if (!(box instanceof HTMLInputElement) || box.type !== "checkbox") {
+    return;
+  }
+
+  const allFor = box.dataset["npCheckAll"];
+  if (allFor !== undefined) {
+    if (event.shiftKey) {
+      for (const row of boxesOf(allFor)) {
+        if (!row.disabled) {
+          row.checked = isVisible(row) ? !row.checked : false;
+        }
+      }
+
+      for (const all of checkAlls(allFor)) {
+        all.checked = false;
+        all.removeAttribute("aria-checked");
+      }
+
+      shiftToggled = box;
+    }
+
+    return;
+  }
+
+  if (box.name !== "ids" || box.form === null) {
+    return;
+  }
+
+  const formId = box.form.id;
+  if (event.shiftKey && lastClicked !== null && lastClicked.form?.id === formId && lastClicked.isConnected) {
+    const checks = boxesOf(formId).filter((b) => !b.disabled && isVisible(b));
+    const first = checks.indexOf(lastClicked);
+    const last = checks.indexOf(box);
+    if (first >= 0 && last >= 0 && first !== last) {
+      const range = last > first ? checks.slice(first, last) : checks.slice(last, first);
+      for (const each of range) {
+        each.checked = box.checked;
+      }
+    }
+  }
+
+  lastClicked = box;
+  syncOne(formId);
+}
+
+function isVisible(box: HTMLInputElement): boolean {
+  const row = box.closest("tr");
+  return row === null || !row.hidden;
+}
+
+function checkAlls(formId: string): HTMLInputElement[] {
+  return [...document.querySelectorAll<HTMLInputElement>(`[data-np-check-all='${formId}']`)];
 }
 
 /** 分页框里占位页码（同 NpPagination.PagePlaceholder）。 */
@@ -70,11 +140,23 @@ function onChange(event: Event): void {
   if (target instanceof HTMLInputElement && target.type === "checkbox") {
     const formId = target.dataset["npCheckAll"];
     if (formId !== undefined) {
-      for (const box of boxesOf(formId)) {
-        box.checked = target.checked;
+      // Shift 点的反选在 click 里做完了（全选框已是不勾），这里只处理普通的全选 / 全不选
+      if (shiftToggled === target) {
+        shiftToggled = null;
+        return;
       }
 
-      target.removeAttribute("aria-checked");
+      for (const box of boxesOf(formId)) {
+        if (!box.disabled) {
+          box.checked = target.checked && isVisible(box);
+        }
+      }
+
+      for (const all of checkAlls(formId)) {
+        all.checked = target.checked;
+        all.removeAttribute("aria-checked");
+      }
+
       return;
     }
 
@@ -141,18 +223,15 @@ function boxesOf(formId: string): HTMLInputElement[] {
 }
 
 function syncOne(formId: string): void {
-  const all = document.querySelector<HTMLInputElement>(`[data-np-check-all='${formId}']`);
-  if (all === null) {
-    return;
-  }
-
-  const boxes = boxesOf(formId);
+  const boxes = boxesOf(formId).filter((box) => !box.disabled && isVisible(box));
   const checked = boxes.filter((box) => box.checked).length;
-  all.checked = boxes.length > 0 && checked === boxes.length;
-  if (checked > 0 && checked < boxes.length) {
-    all.setAttribute("aria-checked", "mixed");
-  } else {
-    all.removeAttribute("aria-checked");
+  for (const all of checkAlls(formId)) {
+    all.checked = boxes.length > 0 && checked === boxes.length;
+    if (checked > 0 && checked < boxes.length) {
+      all.setAttribute("aria-checked", "mixed");
+    } else {
+      all.removeAttribute("aria-checked");
+    }
   }
 }
 

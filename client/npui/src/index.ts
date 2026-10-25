@@ -11,6 +11,7 @@ import * as categories from "./behaviors/categories";
 import * as classic from "./behaviors/classic";
 import * as cmdk from "./behaviors/cmdk";
 import * as comments from "./behaviors/comments";
+import * as columns from "./behaviors/columns";
 import * as connection from "./behaviors/connection";
 import * as copy from "./behaviors/copy";
 import * as dashboard from "./behaviors/dashboard";
@@ -20,6 +21,7 @@ import * as editor from "./behaviors/editor";
 import * as health from "./behaviors/health";
 import * as hint from "./behaviors/hint";
 import * as fileEditor from "./behaviors/file-editor";
+import * as inlineEdit from "./behaviors/inline-edit";
 import * as leave from "./behaviors/leave";
 import * as lists from "./behaviors/lists";
 import * as liveSearch from "./behaviors/live-search";
@@ -44,6 +46,7 @@ import * as saveState from "./behaviors/save-state";
 import * as sidebar from "./behaviors/sidebar";
 import * as slide from "./behaviors/slide";
 import * as themes from "./behaviors/themes";
+import * as tagSuggest from "./behaviors/tag-suggest";
 import * as toast from "./behaviors/toast";
 import * as toggle from "./behaviors/toggle";
 import * as tree from "./behaviors/tree";
@@ -115,6 +118,9 @@ function init(): void {
   classic.init();
   categories.init();
   datepicker.init();
+  columns.init();
+  inlineEdit.init();
+  tagSuggest.init();
   connection.start();
 }
 

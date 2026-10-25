@@ -36,7 +36,7 @@
   var input = m.Input;
   var locked = m.InTrash;
 }
-<form method="post" @formname="edit" @onsubmit="SubmitAsync" id="np-edit" class="pg-edit-form" data-np-editor data-np-confirm-leave data-np-autosave="@(m.Existing is null ? null : Endpoints.ContentEditEndpoints.AutosavePath)">
+<form method="post" @formname="edit" @onsubmit="SubmitAsync" id="np-edit" class="pg-edit-form" data-np-editor data-np-confirm-leave="离开这个页面，您所做的更改将丢失。" data-np-autosave="@(m.Existing is null ? null : Endpoints.ContentEditEndpoints.AutosavePath)">
   <AntiforgeryToken />
   <input type="hidden" name="type" value="@_definition.Name" />
   @if (m.Existing is { } existing)
@@ -136,7 +136,8 @@
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 失败时再用用户填的值重组
         _screen = AdminScreenOptions.Read(HttpContext, "edit." + Type);
         var editor = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).TryGetValue("editor", out var chosen) ? chosen.ToString() : null;
-        var model = await Edit.LoadAsync(_definition, Id, Admin.Principal, _allRevisions, editor, cancellationToken);
+        // 经典编辑器的「修订版本」框列全部修订（同 WordPress）；区块编辑器的「修订」组只列最近 5 条，除非地址带 revisions=1
+        var model = await Edit.LoadAsync(_definition, Id, Admin.Principal, allRevisions: true, editor, cancellationToken);
         if (model is null)
         {
             _definition = null;
@@ -205,13 +206,22 @@
     <text>
     <SectionContent SectionName="@AdminSections.ScreenMeta">
       <NpScreenMeta>
+        @* 照 WordPress post.php 的显示选项：界面元素（除「发布」外的全部编辑框）、布局（1 栏 / 2 栏）；勾选当场生效并在后台保存 *@
         <fieldset class="np-fieldset" data-np-screen-boxes="@ScreenKey" data-np-screen-save="@Endpoints.ScreenOptionsEndpoints.Path">
-          <legend class="np-screen-meta__legend">屏幕元素</legend>
+          <legend class="np-screen-meta__legend">界面元素</legend>
+          <p class="pg-post__screen-help">通过使用复选框，可以显示或隐藏某些界面元素。 通过单击标题展开或折叠元素，并通过拖动标题或单击向上和向下箭头来排列它们。</p>
           <div class="np-screen-meta__row">
-            @foreach (var (id, boxTitle) in NormalBoxes(m))
+            @foreach (var (id, boxTitle) in ScreenBoxes(m))
             {
               <label class="np-check"><input type="checkbox" value="@id" checked="@(!IsHidden(id))" data-np-screen-box="@id" />@boxTitle</label>
             }
+          </div>
+        </fieldset>
+        <fieldset class="np-fieldset" data-np-screen-layout="@ScreenKey">
+          <legend class="np-screen-meta__legend">布局</legend>
+          <div class="np-screen-meta__row">
+            <label class="np-check"><input type="radio" name="np-screen-columns" value="1" checked="@(_screen.Columns == 1)" data-np-screen-columns />1 栏</label>
+            <label class="np-check"><input type="radio" name="np-screen-columns" value="2" checked="@(_screen.Columns != 1)" data-np-screen-columns />2 栏</label>
           </div>
         </fieldset>
       </NpScreenMeta>
@@ -233,18 +243,36 @@
     {
       <NpErrorSummary Errors="@([.. m.Errors, .. m.FieldErrors.Values])" />
     }
+    @if (NewerAutosave(m) is { } newer)
+    {
+      @* 照 WordPress edit-form-advanced.php：自己的自动保存比内容新且不一样 *@
+      <NpBanner Tone="NpTone.Warning">此文章存在比以下修订版本更新的自动保存。 <a href="@(AdminPaths.ContentRevisions(_definition.Name, m.Existing!.Id) + "?revision=" + newer.Revision.Id.ToString(CultureInfo.InvariantCulture))">查看自动保存</a></NpBanner>
+    }
+    @if (m.Existing is { } backupOf && !locked)
+    {
+      @* 照 WordPress 的 #local-storage-notice：浏览器里（sessionStorage）的备份和页面上的不一样时由脚本滑出来（behaviors/editor.ts） *@
+      <div class="np-banner np-banner--warning pg-post__local-notice" role="status" hidden data-np-dismiss="" data-np-local-backup="@("np-autosave-" + backupOf.Id.ToString(CultureInfo.InvariantCulture))">
+        <div class="np-banner__body">
+          <p class="pg-post__local-restore">此文章在您浏览器中的备份与以下版本不同。<button type="button" class="np-btn np-btn--sm" data-np-restore-backup>恢复此备份</button></p>
+          <p class="pg-post__local-help">这将用上次备份的版本来替换当前编辑器的内容。您可以通过撤销和重做来取回旧内容或回到恢复的内容。</p>
+        </div>
+        <NpIconButton Icon="close" Label="忽略此通知。" Size="NpSize.Sm" class="np-banner__close" data-np-dismiss-button />
+      </div>
+    }
 
-    <div class="pg-post">
+    <div class="@(_screen.Columns == 1 ? "pg-post is-columns-1" : "pg-post")" data-np-post-body>
       <div class="pg-post__main">
         @if (_definition.Supports.HasFlag(ContentFeature.Title))
         {
           <div class="pg-post__titlediv">
             <label class="np-sr" for="np-edit-title">添加标题</label>
             <input class="pg-post__title" id="np-edit-title" name="title" value="@input.Title" placeholder="添加标题" maxlength="200" spellcheck="true" autocomplete="off" autofocus="@(m.IsNew)" />
-            @if (m.PermalinkPrefix is not null && (!m.IsNew || !string.IsNullOrEmpty(input.Slug)))
+            @if (m.PermalinkPrefix is not null)
             {
+              @* 新建还没有别名时先藏着：标题框失焦后脚本按标题问一次 sample-permalink 再露出来（WordPress 自动草稿后出现 #edit-slug-box） *@
               var slugUrl = string.IsNullOrEmpty(input.Slug) ? null : m.ViewUrl ?? m.PreviewUrl;
-              <div class="pg-post__slug" data-np-slug>
+              var pending = m.IsNew && string.IsNullOrEmpty(input.Slug);
+              <div class="pg-post__slug" data-np-slug data-np-slug-sample="@Endpoints.ContentEditEndpoints.SamplePermalinkPath" hidden="@pending" data-np-slug-pending="@(pending ? "" : null)">
                 <strong>固定链接：</strong>
                 <span class="pg-post__slug-view" data-np-slug-view>
                   @if (slugUrl is not null)
@@ -258,15 +286,11 @@
                   <button type="button" class="np-btn np-btn--xs np-hide-if-no-js" data-np-slug-edit aria-label="编辑固定链接">编辑</button>
                 </span>
                 <span class="pg-post__slug-field" data-np-slug-field hidden>
-                  <span>@m.PermalinkPrefix</span><input class="np-input np-input--sm pg-post__slug-input" id="np-edit-slug" name="slug" value="@input.Slug" maxlength="200" aria-label="别名" />@m.PermalinkSuffix
+                  <span>@m.PermalinkPrefix</span><input class="np-input np-input--sm pg-post__slug-input" id="np-edit-slug" name="slug" value="@input.Slug" maxlength="200" aria-label="URL 别名" autocomplete="off" spellcheck="false" />@m.PermalinkSuffix
                   <button type="button" class="np-btn np-btn--xs" data-np-slug-ok>确定</button>
                   <button type="button" class="np-btn np-btn--link" data-np-slug-cancel>取消</button>
                 </span>
               </div>
-            }
-            else if (m.PermalinkPrefix is not null)
-            {
-              <input type="hidden" name="slug" value="@input.Slug" />
             }
           </div>
         }
@@ -296,10 +320,11 @@
               <tr>
                 <td class="npc-status__count">字数统计：<span id="np-word-count">@WordCount(input.Content)</span></td>
                 <td class="npc-status__saved">
-                  <span data-np-autosave-status hidden></span>
+                  @* 照 WordPress 的 .autosave-message + #last-edit：自动保存时先写「草稿保存中…」，回来写「草稿保存于 下午5:30:12。」 *@
+                  <span class="npc-status__autosave" data-np-autosave-status></span>
                   @if (m.SavedAt is { } saved)
                   {
-                    <span>最后编辑于 <time datetime="@saved.ToString("O")">@LongDate(saved)</time></span>
+                    <span>最后编辑于 <time datetime="@saved.ToString("O")">@ContentDates.LastEdited(Clock.Local(saved))</time></span>
                   }
                 </td>
               </tr>
@@ -307,7 +332,24 @@
           </table>
         }
 
-        <div class="pg-post__normal" data-np-postboxes="@("edit-" + _definition.Name + "-normal")">
+        <div class="pg-post__normal" data-np-postboxes="@("edit-" + _definition.Name + "-normal")" data-np-sortable="@ScreenKey" data-np-postboxes-index="2">
+          @if (m.Existing is not null && _definition.Supports.HasFlag(ContentFeature.Revisions) && m.RevisionCount > 0)
+          {
+            @* 照 WordPress 的 #revisionsdiv（wp_list_post_revisions）：「作者，4 分 前（日期）」，日期链到修订对比页；自动保存、当前版本各带标注 *@
+            var now = Clock.Now;
+            <NpPostbox Id="revisionsdiv" hidden="@IsHidden("revisionsdiv")" Title="修订版本">
+              <ul class="pg-post__revisions">
+                @foreach (var revision in m.Revisions)
+                {
+                  var local = Clock.Local(revision.Revision.CreatedAt);
+                  var tag = revision.Revision.Kind == RevisionKind.Autosave ? " [自动保存]" : null;
+                  <li>
+                    @revision.AuthorName，@ContentDates.Diff(local, now) 前（<a href="@(AdminPaths.ContentRevisions(_definition.Name, m.Existing.Id) + "?revision=" + revision.Revision.Id.ToString(CultureInfo.InvariantCulture))"><time datetime="@revision.Revision.CreatedAt.ToString("O")">@ContentDates.Revision(local)</time></a>）@tag
+                  </li>
+                }
+              </ul>
+            </NpPostbox>
+          }
           @if (_definition.Supports.HasFlag(ContentFeature.Excerpt))
           {
             <NpPostbox Id="postexcerpt" hidden="@IsHidden("postexcerpt")" Title="摘要">
@@ -334,28 +376,10 @@
               </select>
             </NpPostbox>
           }
-          @if (m.Existing is not null && _definition.Supports.HasFlag(ContentFeature.Revisions) && m.RevisionCount > 0)
-          {
-            <NpPostbox Id="revisionsdiv" hidden="@IsHidden("revisionsdiv")" Title="修订版本">
-              <ul class="pg-post__revisions">
-                @foreach (var revision in m.Revisions.Take(_allRevisions ? int.MaxValue : 5))
-                {
-                  <li>
-                    <span>@revision.AuthorName，<time datetime="@revision.Revision.CreatedAt.ToString("O")">@LongDate(revision.Revision.CreatedAt)</time>（@revision.KindLabel）</span>
-                    @if (!locked)
-                    {
-                      <button type="submit" name="action" value="@(ContentEditService.Actions.Restore + ":" + revision.Revision.Id)" class="np-btn np-btn--link" data-np-confirm="恢复到这个版本？现在的内容会先存成一条修订。">恢复</button>
-                    }
-                  </li>
-                }
-              </ul>
-              <a href="@AdminPaths.ContentRevisions(_definition.Name, m.Existing.Id)">对比修订版本</a>
-            </NpPostbox>
-          }
         </div>
       </div>
 
-      <div class="pg-post__side" data-np-postboxes="@("edit-" + _definition.Name + "-side")">
+      <div class="pg-post__side" data-np-postboxes="@("edit-" + _definition.Name + "-side")" data-np-sortable="@ScreenKey" data-np-postboxes-index="1">
         <NpPostbox Id="submitdiv" Title="发布" Flush>
           @* 照 WordPress 的 #submitdiv：三行「状态 / 可见性 / 发布时间」各带一个「编辑」面板；有脚本时「确定」按 post.js 的 updateText 改时间行、
              主按钮（发布 / 定时发布 / 更新）、状态行（私密时「已私密发布」）与「保存草稿」（behaviors/classic.ts）。 *@
@@ -369,13 +393,10 @@
               {
                 <span></span>
               }
-              @if (m.ViewUrl is not null)
+              @if (m.PreviewUrl is not null && m.Existing is { } previewed)
               {
-                <a class="np-btn" href="@m.ViewUrl" target="_blank" rel="noopener" data-enhance-nav="false">查看</a>
-              }
-              else if (m.PreviewUrl is not null)
-              {
-                <a class="np-btn" href="@m.PreviewUrl" target="_blank" rel="noopener" data-enhance-nav="false">预览</a>
+                @* 照 WordPress 的 #post-preview：已发布的叫「预览更改」；有改动时脚本先自动保存再在 np-preview-{id} 窗口里打开（带 autosave=1） *@
+                <a class="np-btn" href="@m.PreviewUrl" target="@("np-preview-" + previewed.Id.ToString(CultureInfo.InvariantCulture))" rel="noopener" data-enhance-nav="false" data-np-preview>@(previewed.Status == ContentStatus.Published ? "预览更改" : "预览")</a>
               }
             </div>
             <div class="pg-publish__misc">
@@ -528,23 +549,29 @@
           }
           else
           {
-            <NpPostbox Id="@("tagsdiv-" + key)" Title="@taxLabel">
+            @* 照 WordPress 的标签框（tags-box.js + tags-suggest.js）：输入框带联想，「添加」或回车加进下面的列表，ⓧ 移除；
+               「从常用标签中选择」第一次点时去取标签云（GET tag-cloud），之后点它只是开合；提交时输入框里没加进去的也算上。 *@
+            <NpPostbox Id="@("tagsdiv-" + key)" Title="@taxLabel" hidden="@IsHidden("tagsdiv-" + key)">
               <div class="pg-tags" data-np-tags>
                 <div class="pg-tags__add">
-                  <label class="np-sr" for="@("np-edit-terms-" + key)">@("添加新" + taxLabel)</label>
-                  <input class="np-input" id="@("np-edit-terms-" + key)" name="@("terms." + key + ".names")" value="@panel.Names" autocomplete="off" disabled="@(!panel.CanAssign)" data-np-tags-input />
+                  <label class="np-sr" for="@("np-edit-terms-" + key)">@("添加" + taxLabel)</label>
+                  <input class="np-input" id="@("np-edit-terms-" + key)" name="@("terms." + key + ".names")" value="@panel.Names" autocomplete="off" disabled="@(!panel.CanAssign)" data-np-tags-input data-np-tag-suggest="@key" aria-describedby="@("np-edit-terms-" + key + "-desc")" />
                   <button type="button" class="np-btn np-hide-if-no-js" data-np-tags-add disabled="@(!panel.CanAssign)">添加</button>
                 </div>
-                <p class="np-help pg-tags__howto">多个@(taxLabel)请用英文逗号（,）分开</p>
-                <ul class="pg-tags__list" data-np-tags-list></ul>
+                <p class="np-help pg-tags__howto" id="@("np-edit-terms-" + key + "-desc")">多个@(taxLabel)请用英文逗号（,）分开</p>
+                <ul class="pg-tags__list" role="list" data-np-tags-list></ul>
               </div>
+              @if (panel.CanAssign)
+              {
+                <p class="np-hide-if-no-js pg-tags__cloud-wrap"><button type="button" class="np-btn np-btn--link pg-tags__cloud-link" data-np-tag-cloud="@key" data-np-tag-cloud-url="@Endpoints.ContentEditEndpoints.TagCloudPath" data-np-tag-cloud-empty="@("未找到" + taxLabel + "。")" aria-expanded="false">@("从常用" + taxLabel + "中选择")</button></p>
+              }
             </NpPostbox>
           }
         }
 
         @if (_definition.Supports.HasFlag(ContentFeature.Hierarchy) || _definition.Supports.HasFlag(ContentFeature.Ordering) || _definition.IsPublic)
         {
-          <NpPostbox Id="pageparentdiv" Title="@(_definition.Supports.HasFlag(ContentFeature.Hierarchy) ? "页面属性" : label + "属性")">
+          <NpPostbox Id="pageparentdiv" hidden="@IsHidden("pageparentdiv")" Title="@(_definition.Supports.HasFlag(ContentFeature.Hierarchy) ? "页面属性" : label + "属性")">
             <div class="pg-attrs">
               @if (_definition.Supports.HasFlag(ContentFeature.Hierarchy))
               {
@@ -572,7 +599,7 @@
 
         @if (supportsBody)
         {
-          <NpPostbox Id="classic-editor-switch-editor" Title="编辑器">
+          <NpPostbox Id="classic-editor-switch-editor" hidden="@IsHidden("classic-editor-switch-editor")" Title="编辑器">
             <a href="@EditorSwitchUrl("block")" data-enhance-nav="false">切换到区块编辑器</a>
           </NpPostbox>
         }
@@ -580,7 +607,7 @@
         @if (_definition.Supports.HasFlag(ContentFeature.FeaturedImage))
         {
           var hasImage = input.FeaturedMediaId is not null;
-          <NpPostbox Id="postimagediv" Title="特色图片">
+          <NpPostbox Id="postimagediv" hidden="@IsHidden("postimagediv")" Title="特色图片">
             <div class="pg-featured" data-np-media-field data-np-media-mime="image/" data-np-media-title="特色图片" data-np-media-button="设置特色图片">
               <input type="hidden" name="featuredMediaId" id="np-edit-featured-id" value="@input.FeaturedMediaId" />
               <p data-np-media-when="set" hidden="@(!hasImage)">
@@ -591,7 +618,7 @@
                   }
                 </a>
               </p>
-              <p class="np-help" data-np-media-when="set" hidden="@(!hasImage)">点击上方图片以编辑或更新</p>
+              <p class="np-help" data-np-media-when="set" hidden="@(!hasImage)">点击图片来修改或更新</p>
               <p data-np-media-when="set" hidden="@(!hasImage)"><a href="#" data-np-media-clear>移除特色图片</a></p>
               <p data-np-media-when="empty" hidden="@hasImage"><a href="#" data-np-media-pick data-np-media-keep-label>设置特色图片</a></p>
             </div>
@@ -634,6 +661,10 @@
       @if (m.Errors.Count > 0 || m.FieldErrors.Count > 0)
       {
         <NpErrorSummary Errors="@([.. m.Errors, .. m.FieldErrors.Values])" />
+      }
+      @if (NewerAutosave(m) is { } newerBlock)
+      {
+        <NpBanner Tone="NpTone.Warning">此文章存在比以下修订版本更新的自动保存。 <a href="@(AdminPaths.ContentRevisions(_definition.Name, m.Existing!.Id) + "?revision=" + newerBlock.Revision.Id.ToString(CultureInfo.InvariantCulture))">查看自动保存</a></NpBanner>
       }
 
       <div class="pg-edit">
@@ -858,16 +889,21 @@
 
     private AdminScreenPreferences _screen = AdminScreenPreferences.None;
 
-    /// <summary>WordPress 缺省收起的编辑框（摘要、作者、修订版本）；字段是内容类型自己声明的，缺省显示。</summary>
-    private static readonly string[] HiddenByDefault = ["postexcerpt", "authordiv", "revisionsdiv"];
+    /// <summary>WordPress 缺省藏起来的编辑框（摘要、作者）；修订版本缺省显示；字段是内容类型自己声明的，缺省显示。</summary>
+    private static readonly string[] HiddenByDefault = ["postexcerpt", "authordiv"];
 
     private string ScreenKey => "edit." + Type;
 
     private bool IsHidden(string box) => _screen.IsSaved ? _screen.Hidden.Contains(box) : HiddenByDefault.Contains(box, StringComparer.Ordinal);
 
-    /// <summary>编辑器下方能在「显示选项」里开关的编辑框。</summary>
-    private IEnumerable<(string Id, string Title)> NormalBoxes(ContentEditModel m)
+    /// <summary>「显示选项」里能开关的编辑框（同 WordPress：除「发布」外的全部，先编辑器下方的、再侧栏的）。</summary>
+    private IEnumerable<(string Id, string Title)> ScreenBoxes(ContentEditModel m)
     {
+        if (m.Existing is not null && _definition!.Supports.HasFlag(ContentFeature.Revisions) && m.RevisionCount > 0)
+        {
+            yield return ("revisionsdiv", "修订版本");
+        }
+
         if (_definition!.Supports.HasFlag(ContentFeature.Excerpt))
         {
             yield return ("postexcerpt", "摘要");
@@ -883,11 +919,33 @@
             yield return ("authordiv", "作者");
         }
 
-        if (m.Existing is not null && _definition.Supports.HasFlag(ContentFeature.Revisions) && m.RevisionCount > 0)
+        foreach (var panel in m.Taxonomies)
         {
-            yield return ("revisionsdiv", "修订版本");
+            yield return ((panel.Taxonomy.Hierarchical ? panel.Taxonomy.Name + "div" : "tagsdiv-" + panel.Taxonomy.Name), TermListService.Label(panel.Taxonomy));
+        }
+
+        if (_definition.Supports.HasFlag(ContentFeature.Hierarchy) || _definition.Supports.HasFlag(ContentFeature.Ordering) || _definition.IsPublic)
+        {
+            yield return ("pageparentdiv", _definition.Supports.HasFlag(ContentFeature.Hierarchy) ? "页面属性" : _definition.Label + "属性");
+        }
+
+        if (_definition.Supports.HasFlag(ContentFeature.Body))
+        {
+            yield return ("classic-editor-switch-editor", "编辑器");
+        }
+
+        if (_definition.Supports.HasFlag(ContentFeature.FeaturedImage))
+        {
+            yield return ("postimagediv", "特色图片");
         }
     }
+
+    /// <summary>自己的自动保存比内容新、而且标题 / 摘要 / 正文不一样（WordPress edit-form-advanced.php 的「此文章存在比以下修订版本更新的自动保存」）。</summary>
+    private ContentEditRevision? NewerAutosave(ContentEditModel m) =>
+        m.Existing is not { } existing
+            ? null
+            : m.Revisions.FirstOrDefault(r => r.Revision.Kind == RevisionKind.Autosave && r.Revision.AuthorId == Admin.UserId && r.Revision.CreatedAt >= existing.UpdatedAt
+                && (r.Revision.Title != existing.Title || r.Revision.Excerpt != existing.Excerpt || !r.Revision.Body.Equals(existing.Body)));
 
     /// <summary>切换编辑器的地址（当前地址加 editor 参数）。</summary>
     private string EditorSwitchUrl(string editor)
@@ -963,13 +1021,6 @@
         var local = DateTime.TryParseExact(input.PublishedAtLocal, AdminClock.LocalFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) ? parsed : Clock.Local(Clock.Now).DateTime;
         var i = CultureInfo.InvariantCulture;
         return (local.ToString("yyyy-MM-dd'T'HH:mm", i), local.ToString("yyyy", i), local.Month, local.ToString("dd", i), local.ToString("HH", i), local.ToString("mm", i));
-    }
-
-    /// <summary>WordPress 中文的长日期：2026年10月25日 13:57。</summary>
-    private string LongDate(DateTimeOffset value)
-    {
-        var local = Clock.Local(value);
-        return local.ToString("yyyy年M月d日 HH:mm", CultureInfo.InvariantCulture);
     }
 
     /// <summary>字数（与经典编辑器脚本一样：去掉标签与空白后的字符数），没有脚本时也显示。</summary>

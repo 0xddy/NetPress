@@ -2,58 +2,115 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { init } from "./editor";
 
-function page(owner: string | null): HTMLFormElement {
+function page(owner: string | null, extra = ""): HTMLFormElement {
   const ownerAttr = owner === null ? "" : ` data-np-autosave-owner="${owner}"`;
   document.body.innerHTML = `<form data-np-editor data-np-autosave="/admin/_actions/content-autosave"${ownerAttr}>
     <input id="np-edit-title" name="title" value="标题" />
-    <span data-np-autosave-status hidden></span>
+    <textarea name="content">正文</textarea>
+    <span data-np-autosave-status></span>
+    <div data-np-publish><button type="submit" name="action" value="publish">更新</button></div>
+    ${extra}
   </form>`;
+  init();
   return document.querySelector("form")!;
 }
 
-function typed(form: HTMLFormElement): void {
-  form.querySelector("input")!.dispatchEvent(new Event("input", { bubbles: true }));
+function typed(form: HTMLFormElement, value?: string): void {
+  const input = form.querySelector("input")!;
+  if (value !== undefined) {
+    input.value = value;
+  }
+
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function saved(): Response {
+  return new Response(JSON.stringify({ savedAt: "17:03", message: "草稿保存于 下午5:03:12。" }), { status: 200 });
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
-  init();
+  sessionStorage.clear();
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   document.body.innerHTML = "";
+  sessionStorage.clear();
 });
 
-describe("编辑页的整表单自动保存", () => {
-  it("停止输入 10 秒后把表单 POST 出去，写回保存时刻", async () => {
+describe("编辑页的整表单自动保存（WordPress autosave.js）", () => {
+  it("打开页面 60 秒后看一眼，标题变了才 POST，状态栏先「草稿保存中…」再写服务端那句", async () => {
     const form = page(null);
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response(JSON.stringify({ savedAt: "17:03" }), { status: 200 }));
-    typed(form);
-    await vi.advanceTimersByTimeAsync(9_999);
+    let resolve: (value: Response) => void = () => {};
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>((r) => (resolve = r)));
+    typed(form, "新标题");
+    await vi.advanceTimersByTimeAsync(59_999);
     expect(fetchSpy).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(fetchSpy.mock.calls[0]![0]).toBe("/admin/_actions/content-autosave");
-    expect(form.querySelector("[data-np-autosave-status]")!.textContent).toBe("已自动保存 17:03");
+    const status = form.querySelector("[data-np-autosave-status]")!;
+    expect(status.textContent).toBe("草稿保存中…");
+    expect(form.querySelector("[data-np-publish] button")!.getAttribute("aria-disabled")).toBe("true");
+    resolve(saved());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status.textContent).toBe("草稿保存于 下午5:03:12。");
+    expect(form.querySelector("[data-np-publish] button")!.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("没改（标题 / 正文 / 摘要和上次一样）就不发", async () => {
+    const form = page(null);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(saved());
+    typed(form);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("区块编辑器接手（data-np-autosave-owner=editor）时让路，标记拿掉后恢复", async () => {
     const form = page("editor");
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response(JSON.stringify({ savedAt: "17:03" }), { status: 200 }));
-    typed(form);
-    await vi.advanceTimersByTimeAsync(10_000);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(saved());
+    typed(form, "改了");
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(fetchSpy).not.toHaveBeenCalled();
 
     delete form.dataset["npAutosaveOwner"];
-    typed(form);
-    await vi.advanceTimersByTimeAsync(10_000);
+    typed(form, "又改了");
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("代码视图里 Ctrl+S 立刻保存，不弹另存为", async () => {
+    const form = page(null);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(saved());
+    const area = form.querySelector("textarea")!;
+    area.value = "改过的正文";
+    const event = new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true });
+    area.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("浏览器里的备份和页面上的不一样时露出提示，「恢复此备份」填回去", async () => {
+    sessionStorage.setItem("np-autosave-7", JSON.stringify({ title: "备份的标题", content: "备份的正文", excerpt: "", time: 1 }));
+    const form = page(
+      null,
+      `<div data-np-local-backup="np-autosave-7" hidden><button type="button" data-np-restore-backup>恢复此备份</button></div>`,
+    );
+    const notice = form.querySelector<HTMLElement>("[data-np-local-backup]")!;
+    expect(notice.hidden).toBe(false);
+    notice.querySelector<HTMLElement>("[data-np-restore-backup]")!.click();
+    expect(form.querySelector("input")!.value).toBe("备份的标题");
+    expect(form.querySelector("textarea")!.value).toBe("备份的正文");
+  });
+
+  it("备份和页面一样（保存成功了）：删掉备份，不提示", () => {
+    sessionStorage.setItem("np-autosave-7", JSON.stringify({ title: "标题", content: "正文", excerpt: "", time: 1 }));
+    const form = page(null, `<div data-np-local-backup="np-autosave-7" hidden></div>`);
+    expect(form.querySelector<HTMLElement>("[data-np-local-backup]")!.hidden).toBe(true);
+    expect(sessionStorage.getItem("np-autosave-7")).toBeNull();
   });
 });
 
@@ -68,6 +125,7 @@ describe("永久链接行内编辑", () => {
           <button type="button" data-np-slug-cancel>取消</button></span>
       </div>
     </form>`;
+    init();
     return document.querySelector("[data-np-slug]")!;
   }
 

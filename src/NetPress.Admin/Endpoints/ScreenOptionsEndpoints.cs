@@ -9,7 +9,7 @@ namespace NetPress.Admin.Endpoints;
 
 /// <summary>
 /// 「显示选项」的保存：<c>POST /admin/_actions/screen-options</c>，字段 <c>list</c>（列表键）、<c>perPage</c>、
-/// <c>columns</c>（可开关的全部列 / 编辑框 ID，多个）、<c>show</c>（勾上的 ID，多个）、<c>returnUrl</c>、防伪令牌。
+/// <c>columns</c>（可开关的全部列 / 编辑框 ID，多个）、<c>show</c>（勾上的 ID，多个）、<c>layout</c>（编辑页的 1 / 2 栏）、<c>returnUrl</c>、防伪令牌。
 /// 写 cookie 后 302 回列表（去掉地址里的 pageSize 与 page，让新设置生效）；带 <c>ajax=1</c> 时回 204（编辑页的勾选框由脚本当场显隐）。
 /// </summary>
 public static class ScreenOptionsEndpoints
@@ -56,7 +56,8 @@ public static class ScreenOptionsEndpoints
         int? per = int.TryParse(form["perPage"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0 ? Math.Min(n, AdminScreenOptions.MaxPerPage) : null;
         var shown = form["show"].Where(static v => !string.IsNullOrEmpty(v)).ToHashSet(StringComparer.Ordinal);
         var hidden = form["columns"].Where(c => !string.IsNullOrEmpty(c) && !shown.Contains(c!)).Select(static c => c!).ToHashSet(StringComparer.Ordinal);
-        AdminScreenOptions.Write(http.Response, list, new AdminScreenPreferences(per, hidden));
+        int? columns = int.TryParse(form["layout"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var layout) && layout is 1 or 2 ? layout : null;
+        AdminScreenOptions.Write(http.Response, list, new AdminScreenPreferences(per, hidden) { Columns = columns });
         if (form["ajax"].ToString() == "1")
         {
             // 编辑页的「显示选项」：勾选框当场显隐编辑框，脚本只要把设置存下来

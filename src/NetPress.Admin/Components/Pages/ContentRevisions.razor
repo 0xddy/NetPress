@@ -1,7 +1,7 @@
-@* 修订对比（35 P06、E8）：左边是修订记录（含自动保存），右边是「某一版 → 当前版本」的区块级对比与恢复。
-   对比在前端按区块 id 算（38 第 9 周「不新增接口」）：这页只出外壳、修订列表（带作者名）与一个 JS 应用页挂载点，
-   模块 @netpress/editor/revisions 读列表、按需取修订正文（GET /api/v1/content/{type}/{id}/revisions/{rid}）、恢复走 POST …/restore。
-   没有脚本时留一张能看的列表（恢复仍走编辑页里的「恢复」）。 *@
+@* 修订对比（照 WordPress revision.php）：标题「比较《标题》的修订版本」+「← 转到编辑器」，下面是 JS 应用页（@netpress/editor/revisions）：
+   滑块与刻度、上一个 / 下一个、比较任意两个版本、作者卡片与「恢复此版本」、「已删除 | 已添加」两栏对比（revisions.js 的同等实现）。
+   对比在前端算：这页只出外壳、修订列表（带作者名、「N 分 前」与日期）与挂载点；模块按需取修订正文（GET /api/v1/content/{type}/{id}/revisions/{rid}），
+   恢复走 POST …/restore。地址 ?revision=ID / ?from=ID&to=ID 决定打开时指着哪一版。没有脚本时留一张能看的列表（恢复仍走编辑页）。 *@
 @page "/admin/content/{Type}/{Id:long}/revisions"
 @inherits AdminPage
 @using System.Globalization
@@ -20,24 +20,28 @@
 <PageTitle>@_title · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@_title" BackUrl="@AdminPaths.ContentEdit(_definition.Name, Id)" BackLabel="回到编辑" />
+  <NpPageHeader Title="@_title" BackUrl="@AdminPaths.ContentEdit(_definition.Name, Id)" BackLabel="转到编辑器" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
-@if (_model is null)
+@if (_model is null || _existing is null)
 {
   return;
 }
-<NpPageHeader Title="@_title" BackUrl="@AdminPaths.ContentEdit(_definition.Name, Id)" BackLabel="回到编辑" />
+@{ var editUrl = AdminPaths.ContentEdit(_definition.Name, Id); }
+<div class="np-page-head pg-revs__head">
+  <h1 class="np-h1 pg-revs__title">比较《<a href="@editUrl">@(string.IsNullOrEmpty(_existing.Title) ? "（无标题）" : _existing.Title)</a>》的修订版本</h1>
+</div>
+<a class="pg-revs__back" href="@editUrl">&larr; 转到编辑器</a>
 
 <div class="pg-revisions" data-np-mount="module" data-np-module="@AdminImportMap.RevisionsSpecifier" data-np-style="@AdminImportMap.RevisionsStyle"
-     data-np-content-type="@_definition.Name" data-np-content-id="@Id" data-np-edit-url="@AdminPaths.ContentEdit(_definition.Name, Id)" data-enhance-nav="false">
+     data-np-content-type="@_definition.Name" data-np-content-id="@Id" data-np-edit-url="@editUrl" data-np-restored="@RestoredMessage" data-enhance-nav="false">
   <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_context)</script>
   <script type="application/json" data-np-revisions nonce="@_nonce">@((MarkupString)_revisions)</script>
   @* 没有脚本时的兜底：一张纯列表 *@
   <div class="np-card pg-revisions__nojs">
     <div class="np-card__body">
-      <p class="np-help">对比两个版本要脚本。下面是修订记录；要恢复请回到编辑页，在「修订」一组里点「恢复」。</p>
+      <p class="np-help">对比两个版本要脚本。下面是修订记录；要恢复请回到编辑页。</p>
       <ul class="np-list">
         @foreach (var revision in _model.Revisions)
         {
@@ -79,6 +83,15 @@
         && revision.Body.Equals(_existing.Body)
         && ContentFields.Equal(revision.Fields, _existing.Fields);
 
+    /// <summary>WordPress 修订卡片上的日期（revision date short format「Y年n月j日 @ H:i」）。</summary>
+    private string DateShort(DateTimeOffset value) => Clock.Local(value).ToString("yyyy年M月d日 @ HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>恢复后回编辑页时那句（WordPress revision.php 的 $messages[5]），{date} 换成修订的日期。</summary>
+    private string RestoredMessage => _definition?.Name == "page" ? "页面已从 {date} 的修订版本中还原。" : "文章已还原到在 {date} 的版本。";
+
+    /// <summary>「45 分 前」（human_time_diff + %s 前）。</summary>
+    private string Ago(DateTimeOffset value) => ContentDates.Diff(value, Clock.Now) + " 前";
+
     protected override async Task OnInitializedAsync()
     {
         _definition = Types.Find(Type);
@@ -114,12 +127,12 @@
         }
 
         _model = model;
-        _title = "修订：" + (string.IsNullOrEmpty(_existing.Title) ? "（无标题）" : _existing.Title);
+        _title = "比较《" + (string.IsNullOrEmpty(_existing.Title) ? "（无标题）" : _existing.Title) + "》的修订版本";
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
         _context = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
         _revisions = JsonSerializer.Serialize(new ContentRevisionsPayload(
-            new ContentRevisionsCurrent(_existing.Title, model.AuthorName ?? "—", Clock.Brief(_existing.UpdatedAt), Clock.Full(_existing.UpdatedAt), _existing.Version, Admin.UserId),
-            [.. model.Revisions.Select(r => new ContentRevisionsItem(r.Revision.Id, r.Revision.Kind.ToString().ToLowerInvariant(), r.KindLabel, r.AuthorName, r.Revision.AuthorId, r.Revision.CreatedAt, Clock.Brief(r.Revision.CreatedAt), Clock.Full(r.Revision.CreatedAt), r.Revision.Title, IsCurrent(r.Revision)))]),
+            new ContentRevisionsCurrent(_existing.Title, model.AuthorName ?? "—", Clock.Brief(_existing.UpdatedAt), Clock.Full(_existing.UpdatedAt), _existing.Version, Admin.UserId) { Ago = Ago(_existing.UpdatedAt), DateShort = DateShort(_existing.UpdatedAt) },
+            [.. model.Revisions.Select(r => new ContentRevisionsItem(r.Revision.Id, r.Revision.Kind.ToString().ToLowerInvariant(), r.KindLabel, r.AuthorName, r.Revision.AuthorId, r.Revision.CreatedAt, Clock.Brief(r.Revision.CreatedAt), Clock.Full(r.Revision.CreatedAt), r.Revision.Title, IsCurrent(r.Revision)) { Ago = Ago(r.Revision.CreatedAt), DateShort = DateShort(r.Revision.CreatedAt), RevisionDate = ContentDates.Revision(Clock.Local(r.Revision.CreatedAt)) + (r.Revision.Kind == RevisionKind.Autosave ? " [自动保存]" : "") })]),
             ContentRevisionsJsonContext.Default.ContentRevisionsPayload);
     }
 }

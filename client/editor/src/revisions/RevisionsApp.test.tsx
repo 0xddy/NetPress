@@ -2,12 +2,12 @@ import type { BlockTree } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MountContext } from "../context";
-import { CORE_BLOCKS } from "../schema/definitions";
-import type { BlockRow } from "./diff";
+import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
+import { blockLines, diffLines } from "./lines";
 import {
   RevisionsApp,
-  defaultSelection,
-  groupRows,
+  buildPositions,
+  initialSelection,
   type RevisionsAppProps,
   type RevisionsPayload,
 } from "./RevisionsApp";
@@ -28,6 +28,8 @@ const PAYLOAD: RevisionsPayload = {
     atFull: "2026-10-25 17:03",
     version: 3,
     userId: 1,
+    ago: "1 分 前",
+    dateShort: "2026年10月25日 @ 17:03",
   },
   revisions: [
     {
@@ -38,8 +40,10 @@ const PAYLOAD: RevisionsPayload = {
       authorId: 1,
       createdAt: "2026-10-25T17:02:00+08:00",
       at: "17:02",
-      atFull: "2026-10-25 17:02",
+      atFull: "",
       title: "自动保存的标题",
+      ago: "2 分 前",
+      dateShort: "2026年10月25日 @ 17:02",
     },
     {
       id: 12,
@@ -49,9 +53,11 @@ const PAYLOAD: RevisionsPayload = {
       authorId: 1,
       createdAt: "2026-10-25T17:03:00+08:00",
       at: "17:03",
-      atFull: "2026-10-25 17:03",
+      atFull: "",
       title: "新标题",
       isCurrent: true,
+      ago: "1 分 前",
+      dateShort: "2026年10月25日 @ 17:03",
     },
     {
       id: 10,
@@ -61,8 +67,10 @@ const PAYLOAD: RevisionsPayload = {
       authorId: 2,
       createdAt: "2026-10-25T16:00:00+08:00",
       at: "16:00",
-      atFull: "2026-10-25 16:00",
+      atFull: "",
       title: "旧标题",
+      ago: "1 小时 前",
+      dateShort: "2026年10月25日 @ 16:00",
     },
     {
       id: 9,
@@ -72,8 +80,10 @@ const PAYLOAD: RevisionsPayload = {
       authorId: 2,
       createdAt: "2026-10-24T09:00:00+08:00",
       at: "昨天 09:00",
-      atFull: "2026-10-24 09:00",
+      atFull: "",
       title: "更早",
+      ago: "1 天 前",
+      dateShort: "2026年10月24日 @ 09:00",
     },
   ],
 };
@@ -81,17 +91,9 @@ const PAYLOAD: RevisionsPayload = {
 const paragraph = (id: string, text: string) => ({ id, type: "core/paragraph", attrs: { text } });
 const CURRENT: BlockTree = {
   v: 1,
-  blocks: [
-    paragraph("a", "你好世界"),
-    paragraph("b", "第二段不变"),
-    paragraph("c", "第三段不变"),
-    paragraph("d", "新加的一段"),
-  ],
+  blocks: [paragraph("a", "你好世界"), paragraph("b", "第二段不变"), paragraph("d", "新加的一段")],
 };
-const OLD: BlockTree = {
-  v: 1,
-  blocks: [paragraph("a", "你好"), paragraph("b", "第二段不变"), paragraph("c", "第三段不变")],
-};
+const OLD: BlockTree = { v: 1, blocks: [paragraph("a", "你好"), paragraph("b", "第二段不变")] };
 
 function fakeFetch() {
   const calls: { url: string; method: string }[] = [];
@@ -106,6 +108,8 @@ function fakeFetch() {
     if (url.endsWith("/restore")) return Promise.resolve(json({ id: 7, version: 4 }));
     if (url.endsWith("/content/post/7"))
       return Promise.resolve(json({ id: 7, title: "新标题", excerpt: "摘要", body: CURRENT }));
+    if (url.endsWith("/revisions/9"))
+      return Promise.resolve(json({ id: 9, title: "更早", excerpt: "摘要", body: OLD }));
     if (url.endsWith("/revisions/10"))
       return Promise.resolve(json({ id: 10, title: "旧标题", excerpt: "摘要", body: OLD }));
     if (url.endsWith("/revisions/11"))
@@ -132,6 +136,7 @@ afterEach(() => {
   }
   hosts = [];
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 function mount(props: Partial<RevisionsAppProps> = {}) {
@@ -140,6 +145,7 @@ function mount(props: Partial<RevisionsAppProps> = {}) {
   hosts.push(host);
   const { fetcher, calls } = fakeFetch();
   const navigate = vi.fn();
+  const replaceUrl = vi.fn();
   render(
     h(RevisionsApp, {
       context: CTX,
@@ -150,192 +156,167 @@ function mount(props: Partial<RevisionsAppProps> = {}) {
       definitions: CORE_BLOCKS,
       fetcher,
       navigate,
+      replaceUrl,
       ...props,
     }),
     host,
   );
-  return { host, calls, navigate };
+  return { host, calls, navigate, replaceUrl };
 }
 
-describe("缺省选中", () => {
-  it("冲突对话框过来（compare=mine）选我的自动保存，否则第一条不是当前快照的正式修订", () => {
-    expect(defaultSelection(PAYLOAD, "mine")).toBe(11);
-    expect(defaultSelection(PAYLOAD, null)).toBe(10);
-    expect(
-      defaultSelection({ current: PAYLOAD.current, revisions: [PAYLOAD.revisions[1]!] }, null),
-    ).toBe(12);
-    expect(
-      defaultSelection({ ...PAYLOAD, current: { ...PAYLOAD.current, userId: 99 } }, "mine"),
-    ).toBe(10);
-    expect(
-      defaultSelection({ current: PAYLOAD.current, revisions: [PAYLOAD.revisions[0]!] }, null),
-    ).toBe(11);
-    expect(defaultSelection({ current: PAYLOAD.current, revisions: [] }, null)).toBeNull();
-  });
-});
+const text = (host: HTMLElement, selector: string) =>
+  host.querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 
-describe("无变化的行合并", () => {
-  const row = (id: string, kind: BlockRow["kind"], depth = 0): BlockRow => ({
-    kind,
-    id,
-    type: "core/paragraph",
-    title: "段落",
-    depth,
-    indexBefore: 1,
-    indexAfter: 1,
-    summary: "",
-    attrs: [],
+describe("刻度与缺省选中（WordPress revisions.js）", () => {
+  it("修订按时间从旧到新排，含自动保存；最新那条与当前一样的是「当前修订版本」", () => {
+    const positions = buildPositions(PAYLOAD);
+    expect(positions.map((p) => p.key)).toEqual(["9", "10", "11", "12"]);
+    expect(positions.map((p) => p.current)).toEqual([false, false, false, true]);
+    expect(positions[2]!.autosave).toBe(true);
   });
 
-  it("连续两个以上顶层无变化合成一组；单个与子行照旧", () => {
-    const groups = groupRows([
-      row("a", "changed"),
-      row("b", "same"),
-      row("c", "same"),
-      row("d", "same"),
-      row("e", "added"),
-      row("f", "same"),
-      row("g", "same", 1),
-    ]);
-    expect(groups.map((g) => (g.kind === "run" ? `run:${g.rows.length}` : `${g.row.id}`))).toEqual([
-      "a",
-      "run:3",
-      "e",
-      "f",
-      "g",
-    ]);
-  });
-});
-
-describe("修订对比页", () => {
-  it("列出修订、取两版正文，标题与改过的段落带字级 diff，不变的合成一组", async () => {
-    const { host, calls } = mount();
-    await settle();
-
-    const items = [...host.querySelectorAll<HTMLElement>(".npe-rev__item[role=option]")];
-    expect(items.map((i) => i.textContent?.includes("旧标题"))).toContain(true);
-    expect(items.find((i) => i.getAttribute("aria-selected") === "true")?.textContent).toContain(
-      "旧标题",
-    );
-    expect(calls.map((c) => c.url).sort()).toEqual([
-      "/api/v1/content/post/7",
-      "/api/v1/content/post/7/revisions/10",
-    ]);
-
-    const title = host.querySelector<HTMLElement>('[data-field="标题"]')!;
-    expect(title.querySelector("del")?.textContent).toBe("旧");
-    expect(title.querySelector("ins")?.textContent).toBe("新");
-    expect(host.querySelector<HTMLElement>('[data-field="摘要"]')!.textContent).toContain("相同");
-
-    expect(host.querySelector("[data-summary]")!.textContent).toContain("1 处改动");
-    expect(host.querySelector("[data-summary]")!.textContent).toContain("1 处新增");
-    const changed = host.querySelector<HTMLElement>('.npe-cmp__row[data-kind="changed"]')!;
-    expect(changed.querySelector("ins")?.textContent).toBe("世界");
-    expect(host.querySelector('.npe-cmp__row[data-kind="added"]')?.textContent).toContain(
-      "新加的一段",
-    );
-    const run = host.querySelector<HTMLElement>("[data-run]")!;
-    expect(run.textContent).toContain("第 2–3 个区块");
-    expect(run.textContent).toContain("2 个区块无变化");
-
-    // 展开那一组
-    run.querySelector("button")!.click();
-    await tick();
-    expect(host.querySelector("[data-run]")).toBeNull();
-    expect(host.querySelectorAll('.npe-cmp__row[data-kind="same"]')).toHaveLength(2);
-  });
-
-  it("只看差异隐藏无变化；不含自动保存就不列自动保存；换一版再取一次正文", async () => {
-    const { host, calls } = mount();
-    await settle();
-    const onlyDiff = [...host.querySelectorAll("button")].find(
-      (b) => b.textContent === "只看差异",
-    )!;
-    onlyDiff.click();
-    await tick();
-    expect(onlyDiff.getAttribute("aria-pressed")).toBe("true");
-    expect(host.querySelector("[data-run]")).toBeNull();
-    expect(host.querySelector('.npe-cmp__row[data-kind="same"]')).toBeNull();
-    expect(host.querySelector('.npe-cmp__row[data-kind="changed"]')).not.toBeNull();
-
-    const check = host.querySelector<HTMLInputElement>(".npe-rev__head input[type=checkbox]")!;
-    expect(host.querySelectorAll(".npe-rev__item[role=option]")).toHaveLength(4);
-    expect(host.querySelector(".npe-rev__same")?.closest(".npe-rev__item")?.textContent).toContain(
-      "17:03",
-    );
-    check.checked = false;
-    check.dispatchEvent(new Event("change", { bubbles: true }));
-    await tick();
-    expect(host.querySelectorAll(".npe-rev__item[role=option]")).toHaveLength(3);
-
-    const publish = [...host.querySelectorAll<HTMLElement>(".npe-rev__item[role=option]")].find(
-      (i) => i.textContent?.includes("更早"),
-    )!;
-    publish.click();
-    await settle();
-    expect(calls.map((c) => c.url)).toContain("/api/v1/content/post/7/revisions/9");
-    expect(host.querySelector(".npe-notice--error")?.textContent).toContain("没有");
-  });
-
-  it("compare=mine 先选我的自动保存；恢复先确认，成功后回编辑页", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    const { host, calls, navigate } = mount({ compare: "mine" });
-    await settle();
-    expect(host.querySelector('.npe-rev__item[aria-selected="true"]')?.textContent).toContain(
-      "自动保存的标题",
-    );
-    expect(host.querySelector("[data-summary]")!.textContent).toContain("正文没有改动");
-
-    const restore = [...host.querySelectorAll("button")].find(
-      (b) => b.textContent === "恢复此版本",
-    )!;
-    restore.click();
-    await settle();
-    expect(confirm).toHaveBeenCalled();
-    expect(calls.some((c) => c.url.endsWith("/restore"))).toBe(false);
-    expect(navigate).not.toHaveBeenCalled();
-
-    confirm.mockReturnValue(true);
-    restore.click();
-    await settle();
-    expect(calls.find((c) => c.url.endsWith("/restore"))).toEqual({
-      url: "/api/v1/content/post/7/revisions/11/restore",
-      method: "POST",
+  it("没有和当前一样的修订时，最后补一格「当前修订版本」直接取内容", () => {
+    const positions = buildPositions({
+      ...PAYLOAD,
+      revisions: PAYLOAD.revisions.filter((r) => r.id !== 12),
     });
-    expect(navigate).toHaveBeenCalledWith("/admin/content/post/7");
+    expect(positions.map((p) => p.key)).toEqual(["9", "10", "11", "current"]);
+    expect(positions[3]!.current).toBe(true);
+    expect(positions[3]!.revisionId).toBeNull();
   });
 
-  it("没有修订时提示，列表框也不画（空的 listbox 对读屏没意义）", async () => {
-    const { host } = mount({ payload: { current: PAYLOAD.current, revisions: [] } });
+  it("?revision= 选那一版、?from=&to= 是两版模式、compare=mine 选我的自动保存、缺省最后一个", () => {
+    const positions = buildPositions(PAYLOAD);
+    expect(initialSelection(positions, PAYLOAD, "?revision=10")).toEqual({
+      compareTwo: false,
+      from: 0,
+      to: 1,
+    });
+    expect(initialSelection(positions, PAYLOAD, "?from=9&to=12")).toEqual({
+      compareTwo: true,
+      from: 0,
+      to: 3,
+    });
+    expect(initialSelection(positions, PAYLOAD, "", "mine")).toEqual({
+      compareTwo: false,
+      from: 1,
+      to: 2,
+    });
+    expect(initialSelection(positions, PAYLOAD, "")).toEqual({ compareTwo: false, from: 2, to: 3 });
+  });
+});
+
+describe("对比的行（lines.ts）", () => {
+  it("区块一块一行，经典区块按 HTML 分行", () => {
+    const definitions = indexDefinitions(CORE_BLOCKS);
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        paragraph("a", "第一段"),
+        { id: "f", type: "core/freeform", attrs: { html: "<p>甲</p>\n\n<p>乙</p>" } },
+      ],
+    };
+    expect(blockLines(tree, definitions)).toEqual(["第一段", "<p>甲</p>", "<p>乙</p>"]);
+  });
+
+  it("连着的删除与添加两两配对做字级对比，多的单独成行，没变的两边都有", () => {
+    const rows = diffLines(["你好", "不变", "删掉的"], ["你好世界", "不变"]);
+    expect(rows.map((r) => r.kind)).toEqual(["changed", "context", "deleted"]);
+    expect(rows[0]!.right!.map((s) => `${s.kind}:${s.text}`)).toEqual(["same:你好", "ins:世界"]);
+    expect(rows[2]!.right).toBeNull();
+  });
+});
+
+describe("对比页", () => {
+  it("打开时指着当前修订版本：作者卡片、恢复灰掉、下一个灰掉，标题改了出两栏对比", async () => {
+    const { host, calls } = mount();
     await settle();
-    expect(host.querySelector(".npe-rev__note")?.textContent).toBe("还没有修订。");
-    expect(host.querySelector(".npe-rev__empty")).not.toBeNull();
-    expect(host.querySelector("[role=listbox]")).toBeNull();
+    expect(calls.map((c) => c.url)).toEqual([
+      "/api/v1/content/post/7/revisions/11",
+      "/api/v1/content/post/7/revisions/12",
+    ]);
+    expect(text(host, ".npe-revs__diff-meta--to .npe-revs__byline")).toBe(
+      "当前修订版本由 管理员 作出",
+    );
+    expect(text(host, ".npe-revs__diff-meta--to .npe-revs__date")).toBe("(2026年10月25日 @ 17:03)");
+    expect(host.querySelector<HTMLButtonElement>(".npe-revs__restore")!.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>(".npe-revs__next button")!.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>(".npe-revs__prev button")!.disabled).toBe(false);
+    const headings = [...host.querySelectorAll(".npe-revs__fields > h2")].map((e) => e.textContent);
+    expect(headings).toEqual(["标题"]);
+    expect(text(host, ".npe-revs__table .npe-revs__deleted del")).toBe("自动保存的");
+    expect(text(host, ".npe-revs__table .npe-revs__added ins")).toBe("新");
+    expect(host.querySelector(".npe-revs__handle")!.getAttribute("style")).toContain("left: 100%");
   });
 
-  it("列表框里只有 role=option，当前版本那行在它外面", async () => {
+  it("「上一个」到自动保存：红字卡片「管理员 的自动保存」、「恢复此自动保存」可点，地址栏换成 ?revision=11", async () => {
+    const { host, replaceUrl } = mount();
+    await settle();
+    host.querySelector<HTMLButtonElement>(".npe-revs__prev button")!.click();
+    await settle();
+    expect(text(host, ".npe-revs__diff-meta--to .npe-revs__byline")).toBe("管理员 的自动保存");
+    expect(
+      host
+        .querySelector(".npe-revs__diff-meta--to .npe-revs__card")!
+        .classList.contains("is-autosave"),
+    ).toBe(true);
+    const restore = host.querySelector<HTMLButtonElement>(".npe-revs__restore")!;
+    expect(restore.textContent).toBe("恢复此自动保存");
+    expect(restore.disabled).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(replaceUrl).toHaveBeenLastCalledWith("?revision=11");
+  });
+
+  it("把手上按 Home 到最早一版（和空的比，全是添加），→ 往后一版", async () => {
     const { host } = mount();
     await settle();
-    const listbox = host.querySelector(".npe-rev__opts[role=listbox]")!;
-    expect(listbox).not.toBeNull();
-    for (const child of listbox.children) expect(child.getAttribute("role")).toBe("option");
-    const current = host.querySelector(".npe-rev__item--current")!;
-    expect(current.closest("[role=listbox]")).toBeNull();
-    expect(current.getAttribute("aria-current")).toBe("true");
+    const handle = host.querySelector<HTMLElement>(".npe-revs__handle")!;
+    handle.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(handle.getAttribute("style")).toContain("left: 0%");
+    expect([...host.querySelectorAll(".npe-revs__fields > h2")].map((e) => e.textContent)).toEqual([
+      "标题",
+      "内容",
+      "摘要",
+    ]);
+    expect(host.querySelectorAll(".npe-revs__deleted").length).toBe(0);
+    handle.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(text(host, ".npe-revs__diff-meta--to .npe-revs__byline")).toBe("由 小编 作出的版本");
   });
 
-  it("右栏比出来了播报概要，恢复前播「已恢复」", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    const said: string[] = [];
-    const { host } = mount({ announce: (text) => said.push(text) });
+  it("「比较任意两个版本」：两个把手、「从：」那一行露出来，上一个 / 下一个收起，地址栏 ?from=&to=", async () => {
+    const { host, replaceUrl } = mount();
     await settle();
-    expect(said).toEqual(["已载入对比：1 处改动，1 处新增"]);
+    const box = host.querySelector<HTMLInputElement>(".npe-revs__toggle input")!;
+    box.click();
+    await settle();
+    expect(host.querySelectorAll(".npe-revs__handle").length).toBe(2);
+    expect(host.querySelector(".npe-revs__buttons")).toBeNull();
+    expect(text(host, ".npe-revs__diff-meta--from strong")).toBe("从：");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(replaceUrl).toHaveBeenLastCalledWith("?from=11&to=12");
+    // 「从」不能越过「到」
+    const fromHandle = host.querySelector<HTMLElement>(".npe-revs__handle.is-from")!;
+    fromHandle.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(fromHandle.getAttribute("style")).toContain(`left: ${(2 / 3) * 100}%`);
+  });
 
-    const restore = [...host.querySelectorAll("button")].find(
-      (b) => b.textContent === "恢复此版本",
-    )!;
-    restore.click();
+  it("恢复：POST …/revisions/{id}/restore 后回编辑页", async () => {
+    const { host, calls, navigate } = mount({ search: "?revision=10" });
     await settle();
-    expect(said).toContain("已恢复");
+    host.querySelector<HTMLButtonElement>(".npe-revs__restore")!.click();
+    await settle();
+    expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/revisions/10/restore"))).toBe(
+      true,
+    );
+    expect(navigate).toHaveBeenCalledWith("/admin/content/post/7");
   });
 });

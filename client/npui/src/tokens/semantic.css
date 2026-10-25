@@ -253,6 +253,20 @@
   --npa-z-toast: 70;
   --npa-z-tooltip: 80;
 
+  /* 联想列表（WordPress 标签联想 .ui-autocomplete：#4f94d4 细边 + 同色阴影；当前项主题色底白字） */
+  --npa-suggest-border: #4f94d4;
+  --npa-shadow-suggest: 0 1px 2px rgba(79, 148, 212, 0.8);
+
+  /* 修订对比（WordPress revisions.css：删除行 / 删掉的字、添加行 / 加上的字；自动保存的作者卡片是红字；框的阴影） */
+  --npa-diff-del-bg: #fcf0f1;
+  --npa-diff-del-mark: #ffabaf;
+  --npa-diff-add-bg: #edfaef;
+  --npa-diff-add-mark: #68de7c;
+  --npa-revision-autosave: var(--npa-red-450);
+  --npa-shadow-revisions: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --npa-shadow-slider-handle: 0 1px 0 var(--npa-gray-300);
+  --npa-shadow-slider-handle-active: inset 0 2px 5px -3px rgba(0, 0, 0, 0.5);
+
   /* 动效 */
   --npa-dur-1: 100ms;
   --npa-dur-2: 150ms;

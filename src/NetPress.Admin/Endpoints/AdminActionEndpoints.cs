@@ -11,8 +11,10 @@ namespace NetPress.Admin.Endpoints;
 
 /// <summary>
 /// 后台静态页的表单动作（35 G2 / P04）：列表页的行操作与批量操作提交到 <c>POST /admin/_actions/content</c>，
-/// 做完写闪存 cookie、302 回列表。字段：<c>type</c>、<c>action</c>（<c>trash</c> / <c>restore</c> / <c>delete</c> / <c>publish</c> / <c>bulk:{id}</c>，
-/// 行操作把 ID 带在动作里 <c>trash:42</c>）、<c>ids</c>（多个）、<c>returnUrl</c>、防伪令牌。对象级授权逐条判定，没权限的算失败、不中断。
+/// 做完 302 回列表，地址带上结果（照 WordPress edit.php：<c>trashed=N&amp;ids=…</c> / <c>untrashed</c> / <c>deleted</c> / <c>updated</c>，页面在标题下出提示，
+/// 移到回收站的带「撤销」），有失败的另写闪存 cookie。字段：<c>type</c>、<c>action</c>（<c>trash</c> / <c>restore</c> / <c>delete</c> / <c>publish</c> /
+/// <c>edit</c>（批量编辑）/ <c>empty-trash</c> / <c>bulk:{id}</c>，行操作把 ID 带在动作里 <c>trash:42</c>）、<c>ids</c>（多个）、<c>returnUrl</c>、防伪令牌。
+/// 对象级授权逐条判定，没权限的算失败、不中断。
 /// </summary>
 public static class AdminActionEndpoints
 {
@@ -39,6 +41,7 @@ public static class AdminActionEndpoints
         IContentAuthorizer authorizer,
         ICapabilityChecker checker,
         IAdminListRegistry lists,
+        ContentEditService edit,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -67,7 +70,15 @@ public static class AdminActionEndpoints
             return;
         }
 
-        var action = form["action"].ToString();
+        // 行操作按钮（trash:42）与顶上的批量下拉同名：两个都会提交，行操作优先，其次最后一个非空的
+        var actions = form["action"].Where(static v => !string.IsNullOrEmpty(v)).Select(static v => v!).ToList();
+        var action = actions.LastOrDefault(static v => v.Contains(':', StringComparison.Ordinal) && !v.StartsWith("bulk:", StringComparison.Ordinal)) ?? actions.LastOrDefault() ?? "";
+        if (action == ContentListService.Actions.EmptyTrash)
+        {
+            await EmptyTrashAsync(http, type, returnUrl, contents, authorizer, cancellationToken);
+            return;
+        }
+
         var ids = new List<long>();
         var colon = action.IndexOf(':', StringComparison.Ordinal);
         if (colon > 0 && !action.StartsWith("bulk:", StringComparison.Ordinal))
@@ -102,12 +113,84 @@ public static class AdminActionEndpoints
         {
             await RunPluginBulkAsync(http, type, action["bulk:".Length..], ids, lists, checker, cancellationToken);
         }
+        else if (action == ContentListService.Actions.Edit)
+        {
+            // 批量编辑（WordPress bulk_edit_posts）：做完回列表，标题下「N 篇文章已更新。」
+            var (succeeded, failed) = await edit.BulkEditAsync(type, ids, form, http.User, cancellationToken);
+            if (failed > 0)
+            {
+                AdminFlash.Set(http.Response, succeeded == 0 ? "error" : "warning", succeeded == 0 ? "没有更新任何一项（没有权限或已不存在）。" : $"{failed} 项没有更新（没有权限或已不存在）。");
+            }
+
+            returnUrl = WithNotice(returnUrl, ("updated", succeeded), null);
+        }
         else
         {
-            await RunCoreAsync(http, type, action, ids, contents, authorizer, cancellationToken);
+            returnUrl = await RunCoreAsync(http, type, action, ids, returnUrl, contents, authorizer, cancellationToken);
         }
 
         http.Response.Redirect(returnUrl);
+    }
+
+    /// <summary>做完之后回列表的地址：带上结果参数（同 WordPress 的 trashed / untrashed / deleted / updated，移到回收站的再带 ids 给「撤销」）。数为 0 不带。</summary>
+    private static string WithNotice(string returnUrl, (string Key, int Count) notice, IReadOnlyList<long>? ids)
+    {
+        if (notice.Count <= 0)
+        {
+            return returnUrl;
+        }
+
+        var values = new Dictionary<string, string?>(StringComparer.Ordinal) { [notice.Key] = notice.Count.ToString(CultureInfo.InvariantCulture) };
+        if (ids is { Count: > 0 })
+        {
+            values["ids"] = string.Join(',', ids.Select(static id => id.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(returnUrl, values);
+    }
+
+    /// <summary>清空回收站（WordPress 的 delete_all）：本类型回收站里当前用户能删的全部永久删除，回来带 deleted=N。</summary>
+    private static async Task EmptyTrashAsync(HttpContext http, ContentTypeDefinition type, string returnUrl, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    {
+        var deleted = 0;
+        var failed = 0;
+        for (var round = 0; round < 50; round++)
+        {
+            var page = await contents.QueryAsync(new ContentQuery { Types = [type.Name], Statuses = [ContentStatus.Trashed], PageSize = 100, NoCache = true }, cancellationToken);
+            var removable = new List<Content>();
+            foreach (var content in page.Items)
+            {
+                if (await authorizer.CanAsync(http.User, ContentOperation.Delete, content, cancellationToken))
+                {
+                    removable.Add(content);
+                }
+            }
+
+            if (removable.Count == 0)
+            {
+                failed = page.Items.Count;
+                break;
+            }
+
+            foreach (var content in removable)
+            {
+                if (await contents.DeleteAsync(content.Id, cancellationToken))
+                {
+                    deleted++;
+                }
+                else
+                {
+                    failed++;
+                }
+            }
+        }
+
+        if (deleted == 0)
+        {
+            AdminFlash.Error(http.Response, failed > 0 ? "回收站里的项目你都没有权限删除。" : "回收站已经是空的。");
+        }
+
+        http.Response.Redirect(WithNotice(ListQuery.Parse(returnUrl).Without(["page"]), ("deleted", deleted), null));
     }
 
     private static async Task QuickDraftAsync(
@@ -191,24 +274,26 @@ public static class AdminActionEndpoints
         }
     }
 
-    private static async Task RunCoreAsync(HttpContext http, ContentTypeDefinition type, string action, List<long> ids, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    /// <summary>核心动作；成功的条数写进回列表的地址（标题下出提示），有失败的另用闪存说。</summary>
+    private static async Task<string> RunCoreAsync(HttpContext http, ContentTypeDefinition type, string action, List<long> ids, string returnUrl, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
     {
-        var (operation, status, verb) = action switch
+        var (operation, status, verb, notice) = action switch
         {
-            ContentListService.Actions.Trash => (ContentOperation.Delete, ContentStatus.Trashed, "移到回收站"),
-            ContentListService.Actions.Restore => (ContentOperation.Edit, ContentStatus.Draft, "恢复"),
-            ContentListService.Actions.Publish => (ContentOperation.Publish, ContentStatus.Published, "发布"),
-            ContentListService.Actions.Delete => (ContentOperation.Delete, (string?)null, "彻底删除"),
-            _ => (ContentOperation.Edit, (string?)"?", "?"),
+            ContentListService.Actions.Trash => (ContentOperation.Delete, ContentStatus.Trashed, "移到回收站", "trashed"),
+            ContentListService.Actions.Restore => (ContentOperation.Edit, ContentStatus.Draft, "恢复", "untrashed"),
+            ContentListService.Actions.Publish => (ContentOperation.Publish, ContentStatus.Published, "发布", "updated"),
+            ContentListService.Actions.Delete => (ContentOperation.Delete, (string?)null, "彻底删除", "deleted"),
+            _ => (ContentOperation.Edit, (string?)"?", "?", ""),
         };
         if (verb == "?")
         {
             AdminFlash.Error(http.Response, "不认识的操作。");
-            return;
+            return returnUrl;
         }
 
         var succeeded = 0;
         var failed = 0;
+        var done = new List<long>();
         foreach (var id in ids)
         {
             var content = await contents.GetAsync(id, cancellationToken);
@@ -237,6 +322,7 @@ public static class AdminActionEndpoints
                 if (content.Status == status)
                 {
                     succeeded++;
+                    done.Add(id);
                     continue;
                 }
 
@@ -248,6 +334,7 @@ public static class AdminActionEndpoints
                 else
                 {
                     succeeded++;
+                    done.Add(id);
                 }
             }
             catch (ContentException)
@@ -256,7 +343,12 @@ public static class AdminActionEndpoints
             }
         }
 
-        Report(http, verb, succeeded, failed);
+        if (failed > 0)
+        {
+            Report(http, verb, succeeded, failed);
+        }
+
+        return WithNotice(returnUrl, (notice, succeeded), status == ContentStatus.Trashed ? done : null);
     }
 
     private static async Task RunPluginBulkAsync(HttpContext http, ContentTypeDefinition type, string actionId, List<long> ids, IAdminListRegistry lists, ICapabilityChecker checker, CancellationToken cancellationToken)

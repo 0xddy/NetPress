@@ -86,7 +86,7 @@ class ClassicEditor {
     wrap.classList.add("is-ready");
 
     this.on(wrap, "click", (event) => this.onToolsClick(event as MouseEvent));
-    this.on(textarea, "input", () => this.updateCount());
+    this.on(textarea, "input", () => this.scheduleCount());
     const form = textarea.form;
     if (form) {
       this.on(form, "submit", () => this.sync(), true);
@@ -193,10 +193,19 @@ class ClassicEditor {
       this.textarea.value = serializeHtml(this.view.state.doc);
     }
 
-    this.updateCount();
+    this.scheduleCount();
+  }
+
+  private countTimer: number | undefined;
+
+  /** 照 WordPress post.js：输入停 1 秒再数（_.debounce(update, 1000)）。 */
+  private scheduleCount(): void {
+    window.clearTimeout(this.countTimer);
+    this.countTimer = window.setTimeout(() => this.updateCount(), 1000);
   }
 
   private updateCount(): void {
+    window.clearTimeout(this.countTimer);
     if (this.counter !== null) {
       this.counter.textContent = String(countWords(this.textarea.value));
     }
