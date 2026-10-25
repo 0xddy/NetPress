@@ -93,10 +93,12 @@ public sealed partial class MenuEditorTests
         Assert.Contains("<span class=\"pg-menus__label\">武功山露营</span>", tree.Body, StringComparison.Ordinal);
         Assert.Contains("<span class=\"pg-menus__label\">装备</span>", tree.Body, StringComparison.Ordinal);
         Assert.Contains("分组标题", tree.Body, StringComparison.Ordinal);
-        // 「移动至」在展开的那一项里
-        Assert.DoesNotContain("value=\"move-down:", tree.Body, StringComparison.Ordinal);
+        // 「移动至」在每项的设置区里；没展开的都带 hidden（有脚本时就地 slideDown，同 WordPress nav-menu.js）
+        Assert.Matches("<div class=\"pg-menus__settings\" id=\"np-menu-settings-[0-9]+\" hidden", tree.Body);
+        Assert.DoesNotMatch("<div class=\"pg-menus__settings\" id=\"np-menu-settings-[0-9]+\">", tree.Body);
         var first = menu.Items.OrderBy(static i => i.SortOrder).First().Id;
         var open = await site.GetAsync(AdminPaths.Menus + "?menu=" + Str(menuId) + "&item=" + Str(first), site.Admin, Ct);
+        Assert.Contains("<div class=\"pg-menus__settings\" id=\"np-menu-settings-" + Str(first) + "\">", open.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"move-down:" + Str(first) + "\"", open.Body, StringComparison.Ordinal);
         Assert.Contains(">移动至</legend>", open.Body, StringComparison.Ordinal);
 
@@ -174,7 +176,7 @@ public sealed partial class MenuEditorTests
 
         // 展开那一项：编辑表单带标签与地址
         var open = await site.GetAsync(AdminPaths.Menus + "?menu=" + Str(menuId) + "&item=" + Str(home), site.Admin, Ct);
-        Assert.Contains("id=\"np-menu-item\"", open.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-menu-item-" + Str(home) + "\"", open.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"edit:" + Str(home) + "\"", open.Body, StringComparison.Ordinal);
         Assert.Contains("id=\"np-menu-item-label-" + Str(home) + "\"", open.Body, StringComparison.Ordinal);
         Assert.Contains("id=\"np-menu-item-url-" + Str(home) + "\"", open.Body, StringComparison.Ordinal);

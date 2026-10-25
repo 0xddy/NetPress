@@ -36,7 +36,9 @@
 
 /* ── 经典编辑器（照 WordPress 经典编辑器的 post-new.php / post.php）── */
 /* 两栏：左边标题、编辑器、下方编辑框；右边 280 宽的编辑框（WordPress #post-body.columns-2：右侧外边距 300） */
-.pg-post { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0 20px; align-items: start; margin-top: 10px; }
+/* 标题框离页头 11（WordPress：hr.wp-header-end 上提 2 + #poststuff 顶内边距 10） */
+.pg-edit-form:has(> .pg-post) { gap: 11px; }
+.pg-post { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0 20px; align-items: start; }
 .pg-post__main { min-width: 0; }
 .pg-post__side { min-width: 0; }
 .pg-post__normal { margin-top: 20px; }
@@ -63,17 +65,16 @@
 .pg-post__title:focus { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
 .pg-post__slug { min-height: 25px; margin-top: 5px; padding: 0 10px; color: var(--npa-text-3); line-height: 24px; }
 .pg-post__slug strong { color: var(--npa-text-body); font-weight: var(--npa-fw-semibold); }
-.pg-post__slug a { text-decoration: none; }
 .pg-post__slug-name { font-weight: var(--npa-fw-semibold); }
-.pg-post__slug .np-btn--xs { margin-left: 4px; vertical-align: baseline; }
+.pg-post__slug .np-btn--xs { margin-left: 3px; vertical-align: top; font-size: var(--npa-fs-xs); }
 .pg-post__slug-input { width: 16em; height: 24px; min-height: 24px; padding: 0 4px; font-size: var(--npa-fs-md); }
 
 /* 编辑器外壳：上方工具区（添加媒体 + 可视化 / 代码标签）、细边容器、文本框；下面字数统计条 */
 .npc-wrap { position: relative; }
 .npc-tools { display: flow-root; padding-top: 20px; }
 .npc-media { float: left; }
-.npc-add-media { margin: 0 5px 4px 0; padding: 0 7px 0 5px; }
-.npc-add-media svg { margin: 0 2px; }
+.npc-add-media { gap: 0; margin: 0 5px 4px 0; padding: 0 7px 0 5px; }
+.npc-add-media svg { margin: 0 6.5px 0 3px; } /* WordPress：20 宽的图标位（左右 2）里放 18 的图标，后面还有一个空格 */
 .npc-tabs { float: right; }
 .npc-tab {
   float: left;
@@ -123,18 +124,22 @@
 .pg-publish__minor { display: flex; justify-content: space-between; gap: 8px; padding: 10px 10px 0; }
 .pg-publish__misc { padding: 6px 0 0; }
 .pg-misc { padding: 6px 10px 8px; line-height: 1.4; }
-.pg-misc__icon { display: inline-block; margin: -2px 4px 0 -1px; vertical-align: middle; color: var(--npa-text-3); }
+.pg-misc__icon { display: inline-block; margin: 0 3px 0 -1px; vertical-align: top; color: var(--npa-text-3); }
 .pg-misc strong { font-weight: var(--npa-fw-semibold); }
 .pg-misc__edit { display: inline; }
 .pg-misc__edit > summary { display: inline; white-space: nowrap; list-style: none; color: var(--npa-link); text-decoration: underline; cursor: pointer; }
 .pg-misc__edit > summary::-webkit-details-marker { display: none; }
-.pg-misc__edit[open] > summary { display: none; }
+.pg-misc__edit[open]:not(.is-closing) > summary { display: none; }
 /* 编辑面板（WordPress #post-status-select 等）：下拉整宽；下面「确定」按钮 +「取消」链接 */
-.pg-misc__panel { margin-top: 6px; }
+/* 间距照 WordPress：状态 / 可见性面板上边距 3（可见性再缩进 3）、按钮上 12；日期面板顶内边距 5、按钮行上 8 下 6 */
+.pg-misc__panel { margin-top: 3px; }
+.pg-misc__edit[data-np-misc-visibility] .pg-misc__panel { margin-left: 3px; }
+.pg-misc__edit[data-np-misc-date] .pg-misc__panel { margin-top: 0; padding-top: 5px; }
+.pg-misc__edit[data-np-misc-date] .pg-misc__buttons { margin-bottom: 6px; }
 .pg-misc__panel > .np-select { display: block; width: 100%; max-width: none; margin-bottom: 8px; font-size: var(--npa-fs-lg); }
 .pg-misc__buttons { display: flex; align-items: center; gap: 4px; margin: 0; }
 .pg-misc__buttons .np-btn--link { padding: 0 5px; }
-.pg-misc__visibility { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding: 4px 0 0; }
+.pg-misc__visibility { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 2px 0 0; }
 /* 年月日时分（WordPress #timestampdiv）：一行排开，12px 小字，年 41、日 / 时 / 分 24 宽 */
 .pg-misc__date { margin: 0 0 8px; padding: 0; border: 0; white-space: nowrap; }
 .pg-misc__date .np-input { width: 24px; min-width: 0; margin: 0 1px; padding: 6px 1px; font-size: var(--npa-fs-sm); text-align: center; }

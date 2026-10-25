@@ -14,6 +14,21 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-25 · 后台照 WordPress 7.1 复刻：NP/UI 推翻重来、全部后台页面对照重做、经典编辑器缺省</h2>
+<p>用户对石墨方案的界面与交互不满意：「直接按 WordPress 复刻吧……现有的 NP/UI 设计推翻重来，NetPress 后台管理页面也重构」；之后陆续要求侧栏图标、菜单悬停的「粘性」切换、改页面前先看 WordPress 对应页「不要靠猜」、媒体库交互、缺省用经典编辑器、字体一样、图标直接用 Dashicons、「发布」框照 WordPress。契约见 <a href="39-admin-wp.html">39</a>。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>处理</th></tr>
+  <tr><td>令牌与组件</td><td>NP/UI 的颜色、字号、控件尺寸、圆角、阴影全部换成 WordPress 7.1（现代配色）实测值；组件样式按 wp-admin 的 .button / .notice / .postbox / .form-table / .wp-list-table 重写；字体与 WordPress 一字不差。类名、令牌名、组件名不变，区块编辑器与插件页面照常工作</td></tr>
+  <tr><td>外壳</td><td>管理栏、左侧菜单（当前项小三角、悬停弹出照 common.js 的 hoverIntent：采样 90ms、灵敏度 7px、离开 200ms，逐帧对照过）、收起菜单、页脚、显示选项</td></tr>
+  <tr><td>图标</td><td>先自画了一套实心图标，用户嫌不够圆润，改为直接用 WordPress 的 Dashicons（46 个，GPL，隔离在 <code>client/npui/icons/dashicons</code>）</td></tr>
+  <tr><td>经典编辑器</td><td>编辑页缺省用经典编辑器：可视化（ProseMirror，工具条照 TinyMCE 两行）/ 代码（文本框 + quicktags）、字数统计；正文存成一个 <code>core/freeform</code> 区块，前台按 wpautop 补段落；编辑框可开合、上下移、在显示选项里勾选；区块编辑器在「编辑器」框里切换</td></tr>
+  <tr><td>「发布」框</td><td>状态 / 可见性 / 发布时间三个编辑面板与 WordPress 截图对齐；确定 / 取消后照 post.js 的 updateText 改时间行、主按钮（发布 / 定时发布 / 更新）、「已私密发布」、保存草稿的显隐；日期不合法拦下提交。服务端：私密发布记发布时间、已发布的改回草稿再「更新」即退回</td></tr>
+  <tr><td>页面</td><td>分四组并行（各在独立工作树、各自对照 WordPress 截图逐页重做，结果合并）：分类 / 标签、评论、用户、个人资料、角色；媒体库、媒体窗口、菜单、设置；插件、主题、模板编辑；仪表盘、站点健康、任务队列、审计日志、登录、安装向导、403 / 404。共享组件按各组反馈补齐（设置表标签列 210、NpSearchBox Filter、NpTable Striped、页头按钮 32 高）</td></tr>
+  <tr><td>验证</td><td>每页 WordPress / NetPress 同宽截图上下拼图逐块对照（<code>tools/wp-compare</code>）；后台测试 172、NP/UI 192（快照换成 WordPress 式分页、头像、空态行）、内容 324、内核 209、架构 47 全过；npui / editor 的 stylelint、tsc、eslint、vitest 全过</td></tr>
+  <tr><td>不同于 WordPress</td><td>见 39 §六：NetPress 没有的功能不画（密码保护、置顶、安装主题、忘记密码……），几处交互简化（回车搜索、小工具不能拖、菜单项按钮移动、新建未保存的文章没有预览）</td></tr>
+</table></div>
+<p>旧的石墨规范（<code>docs/prototype/ui</code> 的 F / C / P 板）作废；活的规范是后台的 <code>/admin/ui</code>。E1–E9（区块编辑器）板仍待用户审。</p>
+
 <h2>2026-10-25 · 日期时间选择器（C11）、列表细节对齐 WordPress、本地 WordPress 参考站</h2>
 <p>用户继续在浏览器里挑问题：「复选框改变状态高度还会变」「还有这个时间选择器」（原生 datetime-local 的蓝色弹层）「操作下拉有的页面没有左对齐」「不需要显示固定链接的名称，和 WordPress 一样」，并建议本地用 Docker 装一个 WordPress 做交互与设计参考。</p>
 <div class="tbl-wrap"><table>

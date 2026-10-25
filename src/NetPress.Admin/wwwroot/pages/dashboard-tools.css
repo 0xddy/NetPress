@@ -43,6 +43,9 @@
 .pg-health-ring svg { display: block; transform: rotate(-90deg); }
 .pg-health-ring circle { stroke: var(--npa-border); stroke-width: 13px; }
 .pg-health-ring .pg-health-ring__bar { stroke: var(--npa-bubble-alert); }
+/* 进度照 WordPress site-health.js：从满圈用 1 秒（线性）退到实际值 */
+@keyframes pg-health-fill { from { stroke-dashoffset: 0; } }
+.pg-health-ring .pg-health-ring__bar { animation: pg-health-fill 1s linear; }
 .is-green .pg-health-ring .pg-health-ring__bar { stroke: var(--npa-success-solid); }
 .is-orange .pg-health-ring .pg-health-ring__bar { stroke: var(--npa-warning-solid); }
 .pg-health-label { font-weight: var(--npa-fw-semibold); line-height: 20px; margin-left: 4.8px; color: var(--npa-text-body); }

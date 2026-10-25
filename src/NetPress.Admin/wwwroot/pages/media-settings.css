@@ -129,7 +129,8 @@
 .pg-menus__controls { flex: none; display: flex; align-items: center; }
 .pg-menus__type { padding: 0 6px 0 16px; color: var(--npa-text-3); font-size: var(--npa-fs-sm); }
 .pg-menus__toggle { display: flex; align-items: center; justify-content: center; width: 30px; height: 40px; margin-right: 4px; color: var(--npa-text-3); }
-.pg-menus__toggle > svg { fill: currentColor; }
+.pg-menus__toggle > svg { fill: currentColor; transform-origin: 50% 52.5%; }
+.pg-menus__item.is-open > .pg-menus__bar .pg-menus__toggle > svg { transform: rotate(180deg); }
 :where(.np-app) a.pg-menus__toggle { color: var(--npa-text-3); }
 :where(.np-app) a.pg-menus__toggle:hover { color: var(--npa-accent); }
 .pg-menus__settings { max-width: 414px; padding: 10px; border: 1px solid var(--npa-tab-bg); border-top: 0; background: var(--npa-surface); box-shadow: var(--npa-shadow-1); }

@@ -165,14 +165,14 @@
           @if (row.Replying)
           {
             @* WordPress 的 #replyrow：整行宽的回复框，标题「回复评论」、文本框、「回复」+「取消」 *@
-            <tr class="pg-comments__reply-row">
+            <tr class="pg-comments__reply-row np-fade-in">
               <td colspan="5">
                 <div class="np-reply-box">
                   <label class="pg-comments__reply-title" for="@replyId">回复评论</label>
                   <textarea class="np-textarea" id="@replyId" name="body" rows="5" form="np-actions" aria-label="@("回复 " + name)"></textarea>
                   <div class="pg-comments__reply-actions">
                     <button type="submit" class="np-btn np-btn--primary" form="np-actions" name="action" value="@("reply:" + id)">回复</button>
-                    <a class="np-btn" href="@row.CancelUrl">取消</a>
+                    <a class="np-btn" href="@row.CancelUrl" data-np-fade-leave=".pg-comments__reply-row">取消</a>
                   </div>
                 </div>
               </td>

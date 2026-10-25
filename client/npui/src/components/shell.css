@@ -44,7 +44,7 @@
   cursor: pointer;
 }
 :where(.np-app) .np-ab__link { color: var(--npa-chrome-text); }
-.np-ab__icon { display: flex; color: var(--npa-chrome-icon); }
+.np-ab__icon { display: flex; color: var(--npa-chrome-icon); transition: color var(--npa-dur-1) var(--npa-ease); }
 .np-ab__item:hover > .np-ab__link, .np-ab__item:focus-within > .np-ab__link, .np-ab__item.is-open > .np-ab__link { background: var(--npa-chrome-bg-2); color: var(--npa-chrome-hover); }
 .np-ab__item:hover > .np-ab__link .np-ab__icon, .np-ab__item:focus-within > .np-ab__link .np-ab__icon { color: var(--npa-chrome-hover); }
 .np-ab__link:focus-visible { box-shadow: none; outline: 2px solid transparent; }
@@ -118,13 +118,13 @@
   text-decoration: none;
 }
 :where(.np-app) .np-menu__link, :where(.np-app) .np-menu__link:hover { color: var(--npa-chrome-text); }
-.np-menu__icon { position: absolute; top: 0; left: 0; width: 36px; height: 34px; display: flex; align-items: center; justify-content: center; color: var(--npa-chrome-icon); }
+.np-menu__icon { position: absolute; top: 0; left: 0; width: 36px; height: 34px; display: flex; align-items: center; justify-content: center; color: var(--npa-chrome-icon); transition: color var(--npa-dur-1) var(--npa-ease); }
 .np-menu__name { display: block; padding: 8px 8px 8px 36px; overflow-wrap: break-word; }
 /* 悬停：主题色底 + 左侧 4 宽的白条（WordPress #adminmenu a:hover 的 inset 竖线，0.1s 过渡）；
    弹出中的项（is-open，由 npui.js 按 hoverIntent 加上，离开后还保留 200ms）也保持高亮——从一项滑到下一项时两项会同时亮一下 */
-.np-menu__link { transition: box-shadow var(--npa-dur-1) linear; }
 .np-menu__top:hover > .np-menu__link, .np-menu__top.is-open > .np-menu__link, .np-menu__link:focus-visible { background: var(--npa-chrome-current); color: var(--npa-chrome-text); }
-.np-menu__link:hover, .np-menu__link:focus-visible { box-shadow: var(--npa-bar-hover); }
+/* 竖条的 0.1s 过渡只写在悬停态上（同 WordPress）：移入时渐出、移出时立刻消失 */
+.np-menu__link:hover, .np-menu__link:focus-visible { box-shadow: var(--npa-bar-hover); transition: box-shadow var(--npa-dur-1) linear; }
 .np-menu__top:hover > .np-menu__link .np-menu__icon, .np-menu__top.is-current .np-menu__icon { color: var(--npa-chrome-text); }
 .np-menu__top.is-current > .np-menu__link { background: var(--npa-chrome-current); color: var(--npa-chrome-text); }
 /* 当前项指向主区的小三角（页面底色） */
@@ -293,7 +293,8 @@
 .np-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; padding: 0; }
 .np-page-head__main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-width: 0; }
 .np-page-head .np-h1 { padding: 9px 0 4px; margin-right: 5px; }
-.np-page-head__actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-top: 2px; }
+/* 「写文章」这类按钮：离标题 4（WordPress 里是行内空白），顶端比标题低 9（与标题的上内边距齐） */
+.np-page-head__actions { display: inline-flex; flex-wrap: wrap; align-items: center; align-self: flex-start; gap: 4px; margin-left: 4px; padding-top: 9px; }
 .np-page-head__actions .np-btn { height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 12px; }
 .np-page-head__desc { flex-basis: 100%; color: var(--npa-text-3); max-width: var(--npa-read-max); }
 .np-page-head__back { flex-basis: 100%; margin-top: 4px; }

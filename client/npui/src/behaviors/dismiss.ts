@@ -2,6 +2,7 @@
 // 挂载：[data-np-dismiss-button]（点它关掉最近的 [data-np-dismiss] 祖先，值记进 localStorage np.dismissed，上限 100 条；
 // 初始化时把记过的直接隐藏）；[data-np-notices]（容器里可见横幅超过 3 条时只显示前 3 条，末尾插一个「还有 n 条」按钮，点了展开全部）。
 
+import { fadeTo, resetFade, slideUp } from "./slide";
 import { closestFrom, make, readList, writeList } from "./util";
 
 const KEY = "np.dismissed";
@@ -47,15 +48,19 @@ function onClick(event: MouseEvent): void {
   }
 
   event.preventDefault();
-  banner.hidden = true;
+  // 照 WordPress common.js 的 .notice-dismiss：先淡到透明（100ms），再收起（100ms）
+  void fadeTo(banner, 100, 0).then(() =>
+    slideUp(banner, 100).then(() => {
+      resetFade(banner);
+      collapseAll();
+    }),
+  );
   const id = banner.getAttribute("data-np-dismiss");
   if (id !== null && id.length > 0) {
     const kept = readList(KEY).filter((value) => value !== id);
     kept.push(id);
     writeList(KEY, kept, MAX);
   }
-
-  collapseAll();
 }
 
 function applyDismissed(): void {

@@ -23,6 +23,7 @@ import * as postbox from "./behaviors/postbox";
 import * as progress from "./behaviors/progress";
 import * as reveal from "./behaviors/reveal";
 import * as sidebar from "./behaviors/sidebar";
+import * as slide from "./behaviors/slide";
 import * as toast from "./behaviors/toast";
 import * as toggle from "./behaviors/toggle";
 
@@ -56,6 +57,7 @@ function init(): void {
   cmdk.init();
   reveal.init();
   toggle.init();
+  slide.init();
   connection.init();
   toast.init();
   leave.init();

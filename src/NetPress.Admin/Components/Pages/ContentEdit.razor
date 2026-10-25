@@ -382,7 +382,7 @@
               <div class="pg-misc">
                 <NpIcon Name="post-status" Size="20" Filled class="pg-misc__icon" />
                 <span>状态：<strong data-np-misc-label>@StatusLabel(m)</strong>@(" ")</span>
-                <details class="pg-misc__edit" data-np-misc data-np-misc-status hidden="@(input.Status == ContentStatus.Private)">
+                <details class="pg-misc__edit" data-np-slide data-np-misc data-np-misc-status hidden="@(input.Status == ContentStatus.Private)">
                   <summary>编辑<span class="np-sr">状态</span></summary>
                   <div class="pg-misc__panel">
                     <label class="np-sr" for="np-edit-status">设置状态</label>
@@ -404,7 +404,7 @@
                 <span>可见性：<strong data-np-misc-label>@(input.Status == ContentStatus.Private ? "私密" : "公开")</strong>@(" ")</span>
                 @if (m.CanPublish)
                 {
-                  <details class="pg-misc__edit" data-np-misc data-np-misc-visibility>
+                  <details class="pg-misc__edit" data-np-slide data-np-misc data-np-misc-visibility>
                     <summary>编辑<span class="np-sr">可见性</span></summary>
                     <div class="pg-misc__panel">
                       <fieldset class="np-fieldset pg-misc__visibility">
@@ -424,7 +424,7 @@
                 <NpIcon Name="calendar" Size="20" Filled class="pg-misc__icon" />
                 <span><span data-np-misc-label>@((MarkupString)PublishLabel(m))</span>@(" ")</span>
                 @{ var at = DateFields(input); }
-                <details class="pg-misc__edit" data-np-misc data-np-misc-date="@at.Value">
+                <details class="pg-misc__edit" data-np-slide data-np-misc data-np-misc-date="@at.Value">
                   <summary>编辑<span class="np-sr">日期和时间</span></summary>
                   <div class="pg-misc__panel">
                     <input type="hidden" name="when" value="@(input.Later ? "later" : "now")" data-np-when />

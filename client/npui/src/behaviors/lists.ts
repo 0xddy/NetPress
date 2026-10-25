@@ -7,7 +7,8 @@
 // - [data-np-bulk-mirror="<上面那个批量下拉的 id>"]：表格底下的批量下拉没有 name，改了就同步到上面那个（真正提交的）。
 // - [data-np-page-template]：分页里的当前页框，回车跳到那一页（模板里的占位页码换成输入值，超出范围就夹到首 / 尾页）。
 
-import { closestFrom } from "./util";
+import { scrollToTop } from "./slide";
+import { closestFrom, make } from "./util";
 
 let installed = false;
 
@@ -82,6 +83,34 @@ function onChange(event: Event): void {
   }
 }
 
+/** 标题下面插一条可关闭的错误提示（WordPress 的 addAdminNotice），并滚回顶部。 */
+function bulkNotice(id: string, text: string): void {
+  const banner = make("div", "np-banner np-banner--danger");
+  banner.id = id;
+  banner.setAttribute("role", "alert");
+  banner.setAttribute("data-np-dismiss", "");
+  const body = make("div", "np-banner__body");
+  body.append(make("span", "np-banner__text", text));
+  const close = make("button", "np-icon-btn np-icon-btn--sm np-banner__close");
+  close.type = "button";
+  close.setAttribute("data-np-dismiss-button", "");
+  close.setAttribute("aria-label", "忽略此通知。");
+  close.innerHTML = '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
+  banner.append(body, close);
+
+  const existing = document.getElementById(id);
+  const head = document.querySelector(".np-main > .np-page-head, .np-wrap > .np-page-head");
+  if (existing !== null) {
+    existing.replaceWith(banner);
+  } else if (head !== null) {
+    head.after(banner);
+  } else {
+    document.querySelector(".np-main")?.prepend(banner);
+  }
+
+  scrollToTop();
+}
+
 function onClick(event: MouseEvent): void {
   const control = closestFrom(event.target, "[data-np-confirm], [data-np-bulk-apply]");
   if (control === null) {
@@ -92,18 +121,18 @@ function onClick(event: MouseEvent): void {
     const form = (control as HTMLButtonElement).form;
     const select = form?.querySelector<HTMLSelectElement>("select[name='action']") ?? document.querySelector<HTMLSelectElement>(`select[name='action'][form='${form?.id ?? ""}']`);
     const checked = form === null ? 0 : boxesOf(form.id).filter((box) => box.checked).length;
+    // 照 WordPress common.js：拦下提交，滚回顶部，标题下面出一条可关闭的错误提示（同一种只留一条）
     if (select !== null && select.value.length === 0) {
       event.preventDefault();
       event.stopPropagation();
-      window.npui?.toast({ tone: "warning", text: "先选一个批量操作。" });
-      select.focus();
+      bulkNotice("np-no-bulk-action-selected", "请选择要执行的批量操作。");
       return;
     }
 
     if (checked === 0) {
       event.preventDefault();
       event.stopPropagation();
-      window.npui?.toast({ tone: "warning", text: "先勾选要处理的项。" });
+      bulkNotice("np-no-items-selected", "请为此操作选择至少一个项目。");
       return;
     }
 

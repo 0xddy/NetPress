@@ -80,12 +80,13 @@
   var previous = index > 0 ? _shown[index - 1] : null;
   var next = index >= 0 && index < _shown.Count - 1 ? _shown[index + 1] : null;
   <div class="@NpClasses.Join("pg-overlay", detail.IsActive ? "is-active" : null)">
-    <a class="pg-overlay__backdrop" href="@ListUrl" tabindex="-1" aria-hidden="true"></a>
+    @* 关闭照 WordPress theme.js：fadeOut(130) 再回到列表；Esc 也能关 *@
+    <a class="pg-overlay__backdrop" href="@ListUrl" tabindex="-1" aria-hidden="true" data-np-fade-leave=".pg-overlay" data-np-fade-ms="130"></a>
     <div class="pg-overlay__wrap" role="dialog" aria-modal="true" aria-labelledby="pg-overlay-name">
       <div class="pg-overlay__header">
         @Nav(previous, "chevron-left", "显示上一个主题")
         @Nav(next, "chevron-right", "显示下一个主题")
-        <a class="pg-overlay__close" href="@ListUrl"><NpIcon Name="close" Size="22" /><span class="np-sr">关闭详情对话框</span></a>
+        <a class="pg-overlay__close" href="@ListUrl" data-np-fade-leave=".pg-overlay" data-np-fade-ms="130" data-np-esc><NpIcon Name="close" Size="22" /><span class="np-sr">关闭详情对话框</span></a>
       </div>
       <div class="pg-overlay__about">
         <div class="pg-overlay__shots">

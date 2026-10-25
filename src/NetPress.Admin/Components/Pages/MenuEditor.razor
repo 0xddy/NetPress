@@ -27,7 +27,6 @@
   var menu = _model.Menu;
   var selfUrl = _model.SelfUrl;
   var version = menu is null ? "" : Str(menu.Version);
-  var openItem = query.Number("item");
   var creating = _model.Creating || menu is null;
   var newUrl = query.With("new", "1", resetPage: false);
 
@@ -38,7 +37,7 @@
       @foreach (var row in branch)
       {
         var id = Str(row.Item.Id);
-        <li class="@NpClasses.Join("pg-menus__item", row.Open ? "is-open" : null)">
+        <li class="@NpClasses.Join("pg-menus__item", row.Open ? "is-open" : null)" data-np-slide-owner>
           <div class="pg-menus__bar">
             <span class="pg-menus__title">
               <span class="pg-menus__label">@row.Label</span>
@@ -49,25 +48,24 @@
             </span>
             <span class="pg-menus__controls">
               <span class="pg-menus__type">@row.Kind</span>
-              <a class="pg-menus__toggle" href="@row.ToggleUrl" aria-expanded="@(row.Open ? "true" : "false")">
-                <span class="np-sr">@((row.Open ? "收起「" : "编辑「") + row.Label + "」")</span>
-                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="@(row.Open ? "M5 13l5-5 5 5z" : "M5 8l5 5 5-5z")"></path></svg>
+              <a class="pg-menus__toggle" href="@row.ToggleUrl" aria-expanded="@(row.Open ? "true" : "false")" aria-controls="@("np-menu-settings-" + id)" data-np-slide-toggle="@("np-menu-settings-" + id)">
+                <span class="np-sr">@("编辑「" + row.Label + "」")</span>
+                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 8l5 5 5-5z"></path></svg>
               </a>
             </span>
           </div>
-          @if (row.Open)
-          {
-            <div class="pg-menus__settings">
+          @* 照 WordPress nav-menu.js：展开 slideDown('fast')、再点 slideUp('fast')；「取消」把值还原后直接藏起来 *@
+          <div class="pg-menus__settings" id="@("np-menu-settings-" + id)" hidden="@(!row.Open)">
               @if (row.Item.Kind == MenuItemKinds.Url)
               {
                 <p class="pg-menus__field">
                   <label for="@("np-menu-item-url-" + id)">网址</label>
-                  <input class="np-input np-mono" id="@("np-menu-item-url-" + id)" name="url" value="@row.Item.Url" form="np-menu-item" />
+                  <input class="np-input np-mono" id="@("np-menu-item-url-" + id)" name="url" value="@row.Item.Url" form="@("np-menu-item-" + id)" />
                 </p>
               }
               <p class="pg-menus__field">
                 <label for="@("np-menu-item-label-" + id)">导航标签</label>
-                <input class="np-input" id="@("np-menu-item-label-" + id)" name="label" value="@row.Item.Label" maxlength="200" form="np-menu-item"
+                <input class="np-input" id="@("np-menu-item-label-" + id)" name="label" value="@row.Item.Label" maxlength="200" form="@("np-menu-item-" + id)"
                        placeholder="@(row.Item.Kind is MenuItemKinds.Content or MenuItemKinds.Term ? row.Label : null)" />
               </p>
               <fieldset class="pg-menus__move">
@@ -82,13 +80,12 @@
                 {
                   <p class="pg-menus__original">原始：<span class="@(row.Mono ? "np-mono" : null)">@row.Target</span></p>
                 }
-                <button type="submit" class="np-btn np-btn--sm" form="np-menu-item">保存这一项</button>
+                <button type="submit" class="np-btn np-btn--sm" form="@("np-menu-item-" + id)">保存这一项</button>
                 <button type="submit" class="pg-menus__link pg-menus__delete" form="np-menu-actions" name="action" value="@("remove:" + id)" data-np-confirm="它的子项会升一级。">移除</button>
                 <span aria-hidden="true">|</span>
-                <a class="pg-menus__link" href="@row.ToggleUrl">取消</a>
+                <a class="pg-menus__link" href="@row.ToggleUrl" data-np-slide-cancel="@("np-menu-settings-" + id)">取消</a>
               </div>
             </div>
-          }
           @if (row.Children.Count > 0)
           {
             @(rows!(row.Children))
@@ -139,14 +136,14 @@
     <input type="hidden" name="version" value="@version" />
     <input type="hidden" name="returnUrl" value="@selfUrl" />
   </form>
-  @if (openItem is { } item)
+  @foreach (var item in Flatten(_model.Items))
   {
-    <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="np-menu-item" class="np-sr">
+    <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="@("np-menu-item-" + Str(item.Item.Id))" class="np-sr">
       <AntiforgeryToken />
-      <input type="hidden" name="action" value="@("edit:" + Str(item))" />
+      <input type="hidden" name="action" value="@("edit:" + Str(item.Item.Id))" />
       <input type="hidden" name="menu" value="@Str(menu.Id)" />
       <input type="hidden" name="version" value="@version" />
-      <input type="hidden" name="returnUrl" value="@selfUrl" />
+      <input type="hidden" name="returnUrl" value="@(item.Open ? selfUrl : item.ToggleUrl)" />
     </form>
   }
   @foreach (var kind in _panels)
@@ -166,7 +163,7 @@
   <div class="@NpClasses.Join("pg-menus__side", creating ? "is-disabled" : null)" inert="@creating">
     <h2 class="pg-menus__h2">添加菜单项</h2>
     <div class="pg-menus__accordion">
-      <details class="pg-menus__section" name="np-menu-add" open="@(!creating && _model.AddPanel is null or "content")">
+      <details class="pg-menus__section" name="np-menu-add" data-np-slide="150" open="@(!creating && _model.AddPanel is null or "content")">
         <summary class="pg-menus__section-title">内容</summary>
         @if (!creating)
         {
@@ -204,7 +201,7 @@
           </div>
         }
       </details>
-      <details class="pg-menus__section" name="np-menu-add" open="@(!creating && _model.AddPanel == "term")">
+      <details class="pg-menus__section" name="np-menu-add" data-np-slide="150" open="@(!creating && _model.AddPanel == "term")">
         <summary class="pg-menus__section-title">分类法</summary>
         @if (!creating)
         {
@@ -242,7 +239,7 @@
           </div>
         }
       </details>
-      <details class="pg-menus__section" name="np-menu-add" open="@(!creating && _model.AddPanel == "url")">
+      <details class="pg-menus__section" name="np-menu-add" data-np-slide="150" open="@(!creating && _model.AddPanel == "url")">
         <summary class="pg-menus__section-title">自定义链接</summary>
         @if (!creating)
         {
@@ -372,6 +369,10 @@
     }
 
     private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>菜单项树按先序摊平（每项一张保存表单）。</summary>
+    private static IEnumerable<MenuItemRow> Flatten(IReadOnlyList<MenuItemRow> rows) =>
+        rows.SelectMany(static row => Flatten(row.Children).Prepend(row));
 
     private static string Str(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 

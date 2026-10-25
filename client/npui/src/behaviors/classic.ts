@@ -6,6 +6,7 @@
 // 2) 「标签」框 [data-np-tags]：服务端给的是一个带 name 的文本框（逗号分隔，没有脚本时直接改它）；有脚本时换成
 //    「输入框 + 添加」+ 下面一串带 ⓧ 的标签，真正提交的值放进一个隐藏字段（同名）。回车或「添加」加进去，ⓧ 去掉。
 
+import { closeDetails } from "./slide";
 import { closestFrom } from "./util";
 
 let installed = false;
@@ -117,8 +118,9 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 }
 
+/** 收起（照 post.js：slideUp('fast')，「编辑」链接立刻露出来并拿到焦点）。 */
 function close(details: HTMLDetailsElement): void {
-  details.open = false;
+  void closeDetails(details);
   details.querySelector<HTMLElement>("summary")?.focus();
 }
 

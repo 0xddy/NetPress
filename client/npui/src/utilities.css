@@ -7,3 +7,6 @@
 /* 只在有脚本 / 没脚本时出现（WordPress 的 hide-if-no-js / hide-if-js；有脚本的标记是 npui.js 加在 html 上的 np-js） */
 :root:not(.np-js) .np-hide-if-no-js { display: none; }
 :root.np-js .np-hide-if-js { display: none; }
+/* 出现时淡入（WordPress 的 fadeIn(300)）：服务端渲染出来、照 WordPress 是脚本淡入的块用它 */
+@keyframes np-fade-in { from { opacity: 0; } }
+.np-fade-in { animation: np-fade-in var(--npa-dur-fade) var(--npa-ease-swing); }

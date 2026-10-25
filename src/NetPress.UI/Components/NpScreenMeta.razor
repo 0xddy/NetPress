@@ -1,6 +1,6 @@
 @* 「显示选项」（WordPress #screen-meta）：从管理栏下沿垂下来的标签，点开是一块白底面板（列的开关、每页条数…）。
    放进外壳的页头插槽里（后台用 SectionContent 填 AdminSections.ScreenMeta）。没有 JS 时面板默认收着、标签不起作用。渲染方式：增强。 *@
-<div class="np-screen-meta" id="@Id" hidden aria-label="@Label">
+<div class="np-screen-meta" id="@Id" hidden aria-label="@Label" data-np-slide>
   @ChildContent
 </div>
 <div class="np-screen-meta-links">
