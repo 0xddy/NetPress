@@ -40,6 +40,8 @@
       { href: "plan/36-np-ui.html", num: "36", title: "NP/UI 后台组件库规划" },
       { href: "plan/37-admin-phase6.html", num: "37", title: "阶段 6 管理后台：实施计划" },
       { href: "plan/38-block-editor-phase7.html", num: "38", title: "阶段 7 区块编辑器：实施计划" },
+      { href: "plan/39-admin-wp.html", num: "39", title: "后台照 WordPress 7.1 复刻" },
+      { href: "plan/40-admin-wp-interactions.html", num: "40", title: "后台交互照 WordPress 逐页复刻" },
     ]},
     { group: "四、指南", items: [
       { href: "guide/writing-a-block.html", num: "", title: "怎么写一个区块" },
