@@ -112,7 +112,7 @@
   --npa-danger-solid-hover: var(--npa-red-700);
   --npa-danger-solid-active: var(--npa-red-700);
   --npa-success-on-dark: var(--npa-green-500);
-  --npa-row-deleted: var(--npa-red-200);        /* Ajax 删掉的行先变这个底色再淡出 */
+  --npa-row-deleted: var(--npa-red-150);        /* Ajax 删掉的行先变这个底色再淡出 */
   --npa-update-icon: var(--npa-red-450);        /* 「有新版本」「正在更新」的更新图标 */
   --npa-updated-icon: var(--npa-green-400);     /* 「已更新！」「已安装！」的对勾 */
   --npa-danger-on-dark: var(--npa-red-450);
@@ -157,6 +157,7 @@
   --npa-fs-2xl: 20px; --npa-lh-2xl: 28px;  /* 对话框标题 */
   --npa-fs-3xl: 23px; --npa-lh-3xl: 30px;  /* 页面标题（h1） */
   --npa-fs-4xl: 32px; --npa-lh-4xl: 40px;  /* 大号数字 */
+  --npa-fs-5xl: 39px;                      /* 拖文件进来时蒙层上的字（WordPress 3em） */
   --npa-fs-content: 16px;                   /* 经典编辑器可视化视图里的正文 */
   --npa-fw-regular: 400;
   --npa-fw-medium: 500;
@@ -216,6 +217,12 @@
   --npa-bar-warning: inset 4px 0 0 var(--npa-yellow-500);
   --npa-bar-hover: inset 4px 0 0 0 currentColor;
   --npa-bar-tab: inset 0 -3px var(--npa-blue-500);
+  --npa-shadow-sticky-foot: 0 -1px 0 0 var(--npa-border-light);       /* 吸底的操作条（菜单页 #nav-menu-footer） */
+  --npa-shadow-invalid: 0 0 2px var(--npa-red-450-a80);              /* WordPress 的 .form-invalid 输入框 */
+  --npa-deleting-bg: var(--npa-red-300);                              /* 菜单项移除时的条 */
+  --npa-upload-overlay: var(--npa-blue-a90);                          /* 拖文件进来时的整屏蒙层 */
+  --npa-upload-overlay-fg: var(--npa-gray-0);                        /* 蒙层上的虚线框与字 */
+  --npa-progress-track: var(--npa-black-a10);                         /* 媒体上传进度条的轨道（.media-progress-bar） */
 
   /* 布局（WordPress：管理栏 32，菜单 160 / 收起 36，主区左内边距 20） */
   --npa-adminbar-h: 32px;

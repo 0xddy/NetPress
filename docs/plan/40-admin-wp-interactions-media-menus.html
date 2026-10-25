@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>媒体与菜单：照 WordPress 7.1 复刻交互 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/40-admin-wp-interactions-media-menus.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 40（媒体 / 菜单）</p>
+<h1>媒体与菜单：照 WordPress 7.1 复刻交互</h1>
+<p class="lead">接 <a href="39-admin-wp.html">39</a>：样子对齐之后补交互。这一组是媒体库（<code>upload.php</code> 网格与列表、<code>media-new.php</code>）、编辑器里的媒体窗口（「添加媒体」、特色图片）与菜单（<code>nav-menus.php</code>）。逐项先在参考站上看 WordPress 怎么做（读 <code>media-views.js</code> / <code>media-grid.js</code> / <code>plupload/handlers.js</code> / <code>nav-menu.js</code> 与对应模板、CSS，Playwright 逐帧量），再在 NetPress 上做同样的事；WordPress 用 Ajax 的地方 NetPress 用脚本 + 端点就地完成，没有脚本时表单照常提交。下面每张表一页：「WordPress 的交互 | 来源（文件:行）| NetPress 原来 | 处理」；行号指 WordPress 7.1.3 的源码（参考站容器里的 <code>/var/www/html</code>）。</p>
+
+<h2>一、做法与核对</h2>
+<ul>
+  <li>参考站是区块主题，<code>nav-menus.php</code> 打不开；调研时加了一个只对带 <code>np_ix_survey</code> cookie 的请求生效的 mu-plugin（注册两个菜单位置；另一个 cookie 把媒体网格每页改成 2 项好看「往下滚动接下一页」），做完已删掉。为菜单页建的五个测试页面已移到回收站（可恢复），「Survey Menu」留着（区块主题下看不到菜单页）。</li>
+  <li>WordPress 7.1 把媒体网格缺省改成了<strong>无限滚动</strong>（<code>media.php:5080</code>，「加载更多」按钮只在用户关掉无限滚动时出现），所以 NetPress 照无限滚动做，不画「加载更多」。</li>
+  <li>WordPress 7.1 的附件详情窗口里切换上一个 / 下一个要按 <strong>Alt + ← / →</strong>（<code>media-grid.js:697</code>，避免和读屏冲突），NetPress 原来是不按 Alt，照新的改。</li>
+  <li>逐帧记录、对照图与调研脚本在会话草稿目录 <code>ix-media-menus/</code>（<code>frames-*.txt</code>、<code>wp-*/</code>、<code>np-*/</code>）。新行为的单元测试：<code>menus.test.ts</code>、<code>media-library.test.ts</code>；E2E：<code>MenuFlowTests</code>（添加、键盘、拖动、移除、保存）、<code>MediaFlowTests</code>（就地开窗口、改了就存、Esc），无障碍扫描加了菜单页。</li>
+</ul>
+
+<h2>二、媒体库网格（upload.php，网格模式）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>类型下拉改了就地重查，不整页刷新；工具条上转圈</td><td><code>media-views.js:4531</code> createToolbar、<code>4780</code> updateContent</td><td>改了提交 GET 表单（整页）</td><td>已做：<code>media-library.ts</code> 取同一页 <code>?mime=</code> 的 HTML 换掉格子，地址 replaceState；没有脚本照旧提交</td></tr>
+  <tr><td>搜索：输入停 500ms、2 个字起才搜（1 个字清掉搜索）；地址跟着变成 <code>?search=</code></td><td><code>media-views.js:8758</code>、<code>media-grid.js:823</code></td><td>回车提交</td><td>已做：同样 500ms / 2 字，地址写 <code>?q=</code>（NetPress 的参数名）；回车也就地搜</td></tr>
+  <tr><td>搜索结果念给读屏（「找到的媒体项目数量：%d」「显示的媒体数量：%d。向下滚动页面来获取更多结果。」「未找到媒体项目，请重新搜索。」）</td><td><code>media-views.js:4490</code></td><td>无</td><td>已做（新的 <code>speak.ts</code>，同 <code>wp.a11y.speak</code>）</td></tr>
+  <tr><td>往下滚动自动接下一页：离底不到 1/3 屏时转圈，剩不到 2 屏时取（节流 200ms）；一页 80 项</td><td><code>media-views.js:4325</code>、<code>media.php:5080</code>、<code>media-models.js:1143</code></td><td>分页条</td><td>已做：网格一页 80 项，脚本按 <code>?page=n+1</code> 取 HTML 接在后面；分页条只给没有脚本时用。顺带修了 <code>MediaListService</code> 里翻页被 <code>ListQuery.Without</code> 去掉页码的老毛病（第二页一直是第一页）</td></tr>
+  <tr><td>「加载更多」「跳至首个加载的项目」与「显示 Y 个中的 X 个媒体项目」</td><td><code>media-views.js:4939</code></td><td>无</td><td>不做：7.1 缺省是无限滚动，这一套只在用户关掉无限滚动时出现，NetPress 没有这个个人选项</td></tr>
+  <tr><td>格子上的方向键按列数移焦点（不绕回），回车 / 空格打开</td><td><code>media-views.js:4079</code>、<code>3067</code></td><td>格子是链接，只有 Tab</td><td>已做</td></tr>
+  <tr><td>点格子就地打开「附件详情」，地址 pushState 成 <code>?item=ID</code></td><td><code>media-grid.js:945</code>、<code>577</code></td><td>链接到 <code>?media=ID</code>，整页渲染窗口</td><td>已做：从 <code>?media=ID</code> 那一页取回 <code>[data-np-media-detail]</code> 换上，地址 pushState（参数仍叫 <code>media</code>）；后退 / 前进由 Blazor 增强导航按地址重画</td></tr>
+  <tr><td>「批量选择」就地切换：别的筛选藏起来，出现「永久删除」（选了才可点）与「取消」；点格子选中 / 取消；Esc 退出</td><td><code>media-grid.js:329</code>、<code>896</code>，<code>media-views.js:4631</code></td><td><code>?select=1</code> 整页换成复选框</td><td>已做（没有脚本时仍是 <code>?select=1</code>）</td></tr>
+  <tr><td>批量删除先确认（「您即将从您的站点永久删除这些项目。…」），逐个删除后退出批量选择</td><td><code>media-views.js:4647</code>、<code>media.php:5178</code></td><td>表单提交，确认文案是自拟的</td><td>已做：确认用原话，逐个 <code>DELETE /api/v1/media/{id}</code>，格子就地去掉</td></tr>
+  <tr><td>批量选择时筛选条滚过管理栏就吸顶</td><td><code>media-grid.js:911</code></td><td>无</td><td>已做</td></tr>
+  <tr><td>「添加媒体文件」不跳页，在网格上方开合上传区（aria-expanded），右上角关闭后焦点回到按钮</td><td><code>media-grid.js:933</code>、<code>media-views.js:4823</code>、<code>9891</code></td><td>跳到 <code>?upload=1</code></td><td>已做（列表模式与没有脚本时仍跳 <code>?upload=1</code>）</td></tr>
+  <tr><td>文件拖进窗口：整屏主题色 90% 蒙层「拖文件至此可上传」，不透明度 250ms 淡入、离开 / 放下淡出后藏起</td><td><code>media-views.js:10226</code>、<code>media-views.css:1535</code>、<code>wp-plupload.js:287</code></td><td>只有上传页的虚线框变色</td><td>已做（共用的 <code>.np-drop-overlay</code>）；只认带文件的拖动（WordPress 任何拖动都会弹）</td></tr>
+  <tr><td>上传中：网格最前面是带进度条的格子（10 高圆角条、宽度 300ms 过渡），传完换成真的一格</td><td><code>media-template.php</code> tmpl-attachment、<code>media-views.css:1428</code></td><td>无（上传在单独一页）</td><td>已做</td></tr>
+  <tr><td>上传失败列在错误区，「忽略错误」清掉并播报「错误驳回。」</td><td><code>media-views.js:10064</code> UploaderStatus</td><td>无</td><td>已做：放在网格上方（WordPress 在右侧错误栏）</td></tr>
+  <tr><td>「全部日期」筛选、「最大上传文件大小：X。」</td><td><code>media-views.js:4610</code>、<code>media-template.php:233</code></td><td>无</td><td>不做：39 已定不画日期筛选；上传上限在 NetPress.Media 的选项里，后台不引用它（超限时上传结果里给原因）</td></tr>
+</table></div>
+
+<h2>三、附件详情窗口</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>上一个 / 下一个按已加载的格子顺序，到头灰掉；切换后焦点留在同方向按钮（到头换另一个），停 500ms 念「正在查看媒体项目：…」；地址每次 pushState</td><td><code>media-grid.js:611</code>、<code>639</code>、<code>453</code></td><td>只在服务端这一页里找相邻项，整页跳</td><td>已做：按网格里的顺序（含往下滚动接上的），就地换</td></tr>
+  <tr><td>Alt + ← / → 切换（输入框里不管）；Esc 关</td><td><code>media-grid.js:697</code>、<code>media-views.js:8517</code></td><td>不按 Alt 的 ← / →；Esc 关</td><td>已做：照 7.1 改成 Alt</td></tr>
+  <tr><td>关掉：地址 replaceState 回去，焦点回到当前那一格</td><td><code>media-grid.js:526</code>、<code>719</code></td><td>链接回网格（整页）</td><td>已做</td></tr>
+  <tr><td>打开时页面不滚（body.modal-open）、焦点关在窗口里</td><td><code>media-views.js:8384</code>、FocusManager</td><td>无</td><td>已做</td></tr>
+  <tr><td>字段改了就存：转圈（save-waiting），存好「已保存。」2 秒（save-complete → ready）</td><td><code>media-views.js:3305</code>、<code>3327</code>，<code>media-views.css:1874</code></td><td>存完右上角写「已保存。」不消失</td><td>已做，逐帧对过（见八）</td></tr>
+  <tr><td>字段不在表单里：输入框里回车只触发保存，不提交、不跳页</td><td><code>media-template.php:440</code> attachment-details-two-column</td><td>回车提交「保存更改」表单（整页）</td><td>已做：有脚本时拦下提交、就地存；值没变不重复存</td></tr>
+  <tr><td>标题改了，网格里那一格的名字跟着变</td><td><code>media-views.js:3437</code> _syncTitle</td><td>无</td><td>已做</td></tr>
+  <tr><td>「复制网址至剪贴板」后旁边「已复制！」3 秒，念「文件 URL 已复制至剪贴板」</td><td><code>media-views.js:3547</code></td><td>弹 toast「已复制」</td><td>已做（<code>copy.ts</code> 加了就地提示：按钮在 <code>.np-copy</code> 里且有 <code>.np-copy__success</code> 时用它）</td></tr>
+  <tr><td>「永久删除」：确认「您即将从您的站点永久删除这个项目。…」→ 删除 → 窗口关掉、焦点到前一格（没有就后一格）；失败提示「删除附件时发生错误。」</td><td><code>media-views.js:3656</code>、<code>3611</code></td><td>表单提交，确认文案自拟</td><td>已做</td></tr>
+  <tr><td>「编辑图片」、「编辑详细信息」、「描述」字段</td><td><code>media-template.php</code> attachment-details-two-column</td><td>无</td><td>不做：NetPress 没有图片编辑器、没有单独的附件编辑页、媒体没有描述字段</td></tr>
+</table></div>
+
+<h2>四、媒体库列表（upload.php?mode=list）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>行内「复制 URL」后同一处「已复制！」3 秒（上一个先藏起），念「文件 URL 已复制至剪贴板」</td><td><code>media.js:221</code></td><td>弹 toast</td><td>已做</td></tr>
+  <tr><td>行内「永久删除」与批量「永久删除」前 <code>showNotice.warn()</code> 确认</td><td><code>class-wp-media-list-table.php:835</code>、<code>media.js:196</code></td><td>确认文案自拟</td><td>已做：用原话（「您即将从您的站点永久删除这些项目。…」）</td></tr>
+  <tr><td>筛选、搜索都是提交（列表模式不即时）</td><td><code>upload.php</code></td><td>同</td><td>已有</td></tr>
+  <tr><td>「附加」到文章的查找窗口</td><td><code>media.js</code> findPosts</td><td>无</td><td>不做：NetPress 的媒体不挂在文章下</td></tr>
+</table></div>
+
+<h2>五、上传媒体（media-new.php）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>选了或拖进来就逐个上传，每个文件一行：文件名 + 200 × 22 的圆角进度条（百分比写在条上）</td><td><code>handlers.js:5</code>、<code>36</code>，<code>media.css:187</code></td><td>有，进度条 8 高、百分比在条外</td><td>已做：照 WordPress 的条</td></tr>
+  <tr><td>传完先写「处理中…」，再换成缩略图、标题、文件名、「编辑」「复制网址至剪贴板」（「已复制！」3 秒）</td><td><code>handlers.js:80</code>、<code>376</code>，<code>async-upload.php</code></td><td>有结果行，复制弹 toast</td><td>已做</td></tr>
+  <tr><td>失败一行：「不再显示」+「“x”上传失败。」+ 原因；「不再显示」淡出 200ms 后删掉</td><td><code>handlers.js:215</code>、<code>422</code></td><td>红字原因，不能关</td><td>已做，逐帧对过</td></tr>
+  <tr><td>拖进上传区时虚线框变色</td><td><code>media.css:442</code></td><td>有</td><td>已有</td></tr>
+  <tr><td>「您正在使用多文件上传器。遇到问题？请尝试使用浏览器上传器。」切换</td><td><code>handlers.js</code> switchUploader</td><td>没有脚本时就是整张表单提交</td><td>不做：NetPress 没有脚本时自动退回表单，不需要手动切</td></tr>
+</table></div>
+
+<h2>六、编辑器里的媒体窗口（「添加媒体」、特色图片）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>窗口标题与主按钮按用途：「添加媒体 / 插入至文章」「特色图片 / 设置特色图片」</td><td><code>media.php</code> l10n、<code>media-editor.js</code></td><td>都是「选择或上传媒体 / 选择」</td><td>已做：经典编辑器的「添加媒体」与两种编辑页的特色图片都传了标题与按钮（编辑器 SDK 的 <code>PickOptions</code> 加了可选的 <code>title</code> / <code>button</code>）</td></tr>
+  <tr><td>搜索停 500ms、2 个字起</td><td><code>media-views.js:8758</code></td><td>停 300ms、1 个字就搜</td><td>已做</td></tr>
+  <tr><td>往下滚动接下一页（无限滚动），转圈在工具条上</td><td><code>media-views.js:4325</code></td><td>分页条</td><td>已做</td></tr>
+  <tr><td>选法：单选时点别的换成它、再点当前项取消；多选（'add'）时点一下加进来并成为当前项、点已选的只是变成当前项；Ctrl / ⌘ 切换，Shift 选一段；缩略右上角的勾取消</td><td><code>media-views.js:3121</code>、<code>3417</code></td><td>多选时点已选的就取消；没有 Ctrl / Shift</td><td>已做</td></tr>
+  <tr><td>Ctrl / ⌘ + 回车直接确认</td><td><code>media-views.js:8473</code></td><td>无</td><td>已做</td></tr>
+  <tr><td>附件详情：改了就存（转圈、「已保存。」2 秒）、复制后「已复制！」、删除确认原话、删后焦点到前一格</td><td><code>media-views.js:3327</code>、<code>3547</code>、<code>3656</code></td><td>失败才弹 toast、复制弹 toast、确认自拟</td><td>已做</td></tr>
+  <tr><td>拖文件进窗口：整个窗口淡入「拖文件至此可上传」，放下就传、切到媒体库、新项自动选中</td><td><code>media-views.js:10226</code></td><td>上传区描边变色</td><td>已做（蒙层只盖窗口）</td></tr>
+  <tr><td>媒体库里没有东西时直接给上传区，带「找不到条目。」</td><td><code>media-views.js:4780</code>、<code>4811</code></td><td>「未找到媒体项目。」</td><td>已做</td></tr>
+  <tr><td>多选时底部「已选%d 个」与「清除」</td><td><code>media.php</code> l10n.selected</td><td>「已选择 N 项」</td><td>已做（原话）；底部的已选缩略条不做（NetPress 的窗口没有「编辑所选 / 相册」）</td></tr>
+  <tr><td>Esc / 关闭 / 点遮罩关掉，焦点回到打开它的元素</td><td><code>media-views.js:8413</code></td><td>有</td><td>已有；特色图片选完后原来的「设置特色图片」会藏起来，焦点改落到缩略图链接上（不然掉到 body）</td></tr>
+  <tr><td>左侧「插入媒体 / 创建相册 / 从 URL 插入」菜单、「附件显示设置」（对齐、链接到、尺寸）、日期筛选</td><td><code>media-views.js:6475</code> MediaFrame.Post</td><td>无</td><td>不做：NetPress 的经典编辑器只插图片 / 链接，没有相册与显示设置</td></tr>
+</table></div>
+
+<h2>七、菜单（nav-menus.php）</h2>
+<p>结构改成和 WordPress 一样：菜单项是一串扁平的 <code>&lt;li&gt;</code>，深度用 <code>pg-menus__item--dN</code>（左边距 30 × N）表示；顺序、深度、标签、地址都是「保存菜单」那张表单的字段（<code>order</code> / <code>depth.{键}</code> / <code>label.{键}</code> / <code>url.{键}</code>，刚加的项键是 <code>n1</code>…），页面上的改动都只动 DOM、标脏，「保存菜单」一起存（服务端整体替换菜单项树，已有项按 ID 保留）。以前每挪一下就 POST 一次、改标签要点「保存这一项」，都去掉了。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>拖动排序与缩进：条是把手；被拖的项连同子项一起走；原处一个 1px 虚线、圆角 8、上边距 9 的占位，宽跟着子项深度；按拖动条左边缘离菜单左边的距离定深度（30 一层），夹在 [后一项深度, 前一项深度 + 1]（最深 11），往上拖过前一项时取最大；盖住后一项 1/3 时占位往下挪；松手直接落位（不回弹）；靠近视口上下边 20px 自动滚动</td><td><code>nav-menu.js:872</code>–<code>1062</code>（sort <code>987</code>、updateSharedVars <code>1015</code>、stop <code>939</code>），<code>nav-menus.css:623</code></td><td>不能拖（39 记为「用四个按钮代替」）</td><td>已做：<code>menus.ts</code> 用指针事件自己实现同样的规则（没有 jQuery UI）；触屏不接管拖动（WordPress 也拖不了），用「移动至」</td></tr>
+  <tr><td>「移动至」：上一位 / 下一位 / X 下 / X 之外 / 最顶，按位置只露出能用的几个，名字与 aria-label 跟着结构变；点了就地挪、焦点回到编辑箭头、播报（「菜单项已上移」等）</td><td><code>nav-menu.js:416</code>、<code>679</code>，<code>class-walker-nav-menu-edit.php:283</code></td><td>上一位 / 下一位 / 升一级 / 降一级四个按钮，每点一下 POST 一次，挪法是「兄弟换位」</td><td>已做：照 <code>moveMenuItem</code> 的扁平表规则（上一位遇到子项会跟着变层级、下一位遇到有子项的会成为它的第一个子项……）；没有脚本时这几个按钮提交「保存菜单」表单，服务端按同样的规则挪（<code>MenuEditorService.Move</code>）再存</td></tr>
+  <tr><td>编辑箭头上按 ↑ ↓ ← → 挪动</td><td><code>nav-menu.js:785</code></td><td>无</td><td>已做</td></tr>
+  <tr><td>编辑箭头的说明「编辑 X（类型，n 个中的第 m 个）」「…，Y 下 n 个子项目中的第 m 个」</td><td><code>nav-menu.js:743</code>、<code>nav-menus.php:570</code></td><td>「编辑「X」」</td><td>已做</td></tr>
+  <tr><td>「菜单父级 / 菜单排序」两个下拉（6.7 起），改了就地挪，念「菜单父级已更新」「菜单排序已更新」</td><td><code>nav-menu.js:294</code>、<code>577</code>、<code>633</code>，<code>class-walker-nav-menu-edit.php:251</code></td><td>无</td><td>已做（只在有脚本时显示）</td></tr>
+  <tr><td>条上的「子项目」字样，深度为 0 时藏</td><td><code>class-walker-nav-menu-edit.php</code> is-submenu</td><td>无</td><td>已做</td></tr>
+  <tr><td>改「导航标签」时条上的标题跟着变，清空显示「（无标签）」</td><td><code>nav-menu.js:831</code></td><td>无</td><td>已做</td></tr>
+  <tr><td>设置区展开 slideDown('fast') / 收起；「取消」把值还原后直接藏起来，标题也还原</td><td><code>nav-menu.js:1684</code>、<code>1709</code></td><td>展开与取消已有（527dc6e）；标题不还原</td><td>已有；标题还原已做（<code>slide.ts</code> 取消后派发 <code>np-slide-cancel</code>）</td></tr>
+  <tr><td>「移除」：条变 <code>#f86368</code>，整项高度与不透明度 350ms（swing）收到 0 后删掉，子项升一级留在原处，播报「菜单项已移除」</td><td><code>nav-menu.js:1834</code>、<code>nav-menus.css:587</code></td><td>POST 后整页回来</td><td>已做，逐帧对过（见八）</td></tr>
+  <tr><td>「添加至菜单」：转圈、Ajax 拿到新项的 HTML 追加到末尾、新项淡入（fadeIn('slow') 600ms）、清掉勾选与「全选」、播报「菜单项已添加」；新项保存菜单时才存</td><td><code>nav-menu.js:183</code>、<code>1503</code>、<code>1526</code></td><td>每加一次 POST 并直接存</td><td>已做：新端点 <code>POST /admin/_actions/menus/items</code> 用页面上同一个组件（<code>MenuItemRows</code>）画新行；没有脚本时仍是直接存</td></tr>
+  <tr><td>面板里搜索：输入停 500ms，1 个字以下清掉结果并念「搜索结果已清除」，否则就地换结果并念「找到 %d 搜索结果」/「未找到结果。」，转圈</td><td><code>nav-menu.js:1382</code>、<code>1407</code>、<code>1773</code></td><td>回车提交（整页）</td><td>已做：取同一页带搜索词的 HTML 换掉候选列表；1 个字以下换回不带搜索的列表</td></tr>
+  <tr><td>「全选」：勾上全选、全都勾着时取消就全不选；单个勾满了「全选」也勾上</td><td><code>nav-menu.js:1618</code></td><td>无</td><td>已做（有脚本才显示）</td></tr>
+  <tr><td>自定义链接：网址先按正则校验，不对时标红、显示「请提供有效链接。」并 assertive 播报；改了就撤掉提示；回车等于点「添加至菜单」</td><td><code>nav-menu.js:1108</code>、<code>1119</code>、<code>1450</code></td><td>无校验</td><td>已做；空网址放行（NetPress 的「分组标题」）</td></tr>
+  <tr><td>「批量选择」（上下各一个开关）：条上出现复选框，下面「选择要删除的菜单项列表：名字 (类型), …」与「移除所选项目」（没选时藏），移除后播报「已删除菜单项：项目 A, 项目 B。」并退出</td><td><code>nav-menu.js:1163</code>、<code>1236</code>、<code>1279</code>，<code>nav-menus.php:1128</code></td><td>无</td><td>已做（有脚本才显示）</td></tr>
+  <tr><td>页面上有改动时离开提醒「离开这个页面，您所做的更改将丢失。」；保存、确认删除菜单时不提醒</td><td><code>nav-menu.js:1567</code>、<code>1721</code>、<code>1749</code></td><td>无（改动都是立即存的）</td><td>已做：表单 <code>data-np-confirm-leave</code>（<code>leave.ts</code> 支持自带提醒语），拖动 / 挪动 / 添加 / 移除直接标脏</td></tr>
+  <tr><td>在菜单项的输入框里回车 = 保存菜单（表单的缺省按钮是头部那个吸底时藏起来的「保存菜单」）</td><td><code>nav-menus.php:1103</code> #save_menu_header</td><td>回车提交那一项自己的表单</td><td>已做：表单最前面一个视觉隐藏的「保存菜单」当缺省按钮（不然回车会点到第一个「移动至」按钮）</td></tr>
+  <tr><td>菜单名称为空：停 500ms 标红；保存时为空就拦下</td><td><code>nav-menu.js:1095</code>、<code>1721</code></td><td>浏览器 required</td><td>已做</td></tr>
+  <tr><td>删除菜单确认「您将永久删除这一菜单。点击「取消」停止，点击「确定」删除。」</td><td><code>nav-menu.js:1749</code></td><td>确认文案自拟</td><td>已做</td></tr>
+  <tr><td>宽 ≥ 783 时底部操作条吸底；聚焦到被它挡住的控件时页面往上滚</td><td><code>nav-menus.css</code>（sticky 段）、<code>nav-menu.js:1870</code></td><td>无</td><td>已做</td></tr>
+  <tr><td>提示语：「将各个项目拖到您喜欢的顺序。点击项目右边的箭头可显示其他配置选项。」、「…不要忘记保存您的更改！」、位置被占时「（当前设置为：X）」</td><td><code>nav-menus.php:1123</code>、<code>960</code>、<code>1214</code></td><td>自拟的说法</td><td>已做（原话）</td></tr>
+  <tr><td>「添加菜单项」折叠面板（互斥、展开 150）</td><td><code>accordion.js</code></td><td>已有（527dc6e）</td><td>已有</td></tr>
+  <tr><td>每种内容的「最近 / 查看所有 / 搜索」三个标签与「查看所有」的翻页（menu-get-metabox）</td><td><code>nav-menu.js:1587</code>、<code>1656</code></td><td>类型下拉 + 搜索，列 20 项</td><td>不做：NetPress 用一个类型下拉代替逐类型的面板，搜索代替标签；类型下拉改了就地换列表</td></tr>
+  <tr><td>「显示选项」里的高级属性（title 属性、新标签页打开、CSS 类、XFN、描述）、「自动添加页面」、「管理位置」标签、「使用实时预览管理」</td><td><code>nav-menu.js:846</code>、<code>1064</code></td><td>无</td><td>不做：NetPress 的菜单项没有这些字段，没有自动添加与定制器；39 已定不画「管理位置」</td></tr>
+</table></div>
+
+<h2>八、逐帧对照（requestAnimationFrame 记录，WordPress → NetPress）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>动效</th><th>WordPress</th><th>NetPress</th></tr>
+  <tr><td>菜单项移除（高度 / 不透明度，红底）</td><td>320px → 0，1 → 0，349ms 到 0、368ms 删掉；约 200ms 时高 0.39、不透明 0.389</td><td>260px → 0，344ms 到 0、361ms 删掉；194ms 时高 0.39、不透明 0.389（同一条 swing 曲线）</td></tr>
+  <tr><td>新菜单项淡入</td><td>Ajax 回来后 600ms，起步后 216ms 时 0.28</td><td>端点回来后 600ms，起步后 234ms 时 0.33（swing，p = 0.39）</td></tr>
+  <tr><td>拖文件进来的蒙层</td><td>0 → 1 约 265ms（ease），离开后 0 → 隐藏约 235ms</td><td>0 → 1 约 257ms，离开后约 233ms 隐藏</td></tr>
+  <tr><td>「已保存。」</td><td>waiting 6ms → complete 39ms → ready 2039ms</td><td>waiting 8ms → complete 126ms → ready 2141ms（请求时间不同，持续 2000ms 一样）</td></tr>
+  <tr><td>「已复制！」</td><td>显示 3000ms 后藏</td><td>显示 3000ms 后藏</td></tr>
+  <tr><td>上传失败行「不再显示」</td><td>fadeOut(200)</td><td>200ms 淡出后删掉</td></tr>
+  <tr><td>拖动时的占位</td><td>414 × 42，1px dashed #c3c4c7，圆角 8，上边距 9，左边距随深度 30</td><td>414 × 42，同样的边、圆角、上边距与左边距</td></tr>
+</table></div>
+
+<h2>九、动到的共享部分</h2>
+<ul>
+  <li><code>slide.ts</code>：「取消」还原控件后在目标上派发冒泡的 <code>np-slide-cancel</code>（菜单条标题跟着还原）。</li>
+  <li><code>leave.ts</code>：<code>data-np-confirm-leave</code> 的值非空时当提醒语用。</li>
+  <li><code>copy.ts</code>：按钮在 <code>.np-copy</code> 里且旁边有 <code>.np-copy__success</code> 时就地显示 3 秒并念 <code>data-np-copy-speak</code>，否则照旧弹 toast。</li>
+  <li>新 <code>speak.ts</code>（同 <code>wp.a11y.speak</code> 的两块 live region）；新 <code>menus.ts</code>、<code>media-library.ts</code>（媒体库页的增强从 <code>media-picker.ts</code> 里拆出来）。</li>
+  <li>令牌：<code>--npa-blue-a90</code>、<code>--npa-red-300</code>、<code>--npa-red-450-a80</code>；语义层 <code>--npa-upload-overlay(-fg)</code>、<code>--npa-progress-track</code>、<code>--npa-deleting-bg</code>、<code>--npa-shadow-sticky-foot</code>、<code>--npa-shadow-invalid</code>、<code>--npa-fs-5xl</code>（39px）。</li>
+  <li>组件样式 <code>special.css</code>：<code>.np-drop-overlay</code>、<code>.np-media-progress</code>、<code>.np-copy__success</code>、上传页的新行样式（旧的 <code>np-upload-item</code> 规则没动，规范页还在用）；<code>picker.css</code> 去掉分页条、加存状态。</li>
+  <li>编辑器：<code>@netpress/editor-sdk</code> 的 <code>PickOptions</code> 加可选 <code>title</code> / <code>button</code>；经典编辑器「添加媒体」传「添加媒体 / 插入至文章」。编辑页两处特色图片加了 <code>data-np-media-title</code> / <code>data-np-media-button</code>。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

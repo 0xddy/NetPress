@@ -45,6 +45,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
             ("编辑页", editPath),
             ("经典编辑页（新建）", "/admin/content/post/new"),
             ("媒体库", "/admin/media"),
+            ("菜单", "/admin/menus"),
             ("站点设置", "/admin/settings"),
             ("主题设置", "/admin/themes/aurora/settings"),
         ];

@@ -7,20 +7,25 @@ using NetPress.UI;
 
 namespace NetPress.Admin.Services;
 
-/// <summary>菜单项能往哪个方向挪（35 P09，没有拖拽时的四个按钮）。</summary>
+/// <summary>
+/// 菜单项的挪法（照 WordPress nav-menu.js 的 <c>moveMenuItem</c>：菜单项是一张按先序排好的扁平表，每项带深度）。
+/// </summary>
 public enum MenuItemMove
 {
-    /// <summary>和上一个兄弟换位。</summary>
+    /// <summary>「上一位」：连同子项挪到前一项前面；前一项是子项时跟着变成同一层。</summary>
     Up,
 
-    /// <summary>和下一个兄弟换位。</summary>
+    /// <summary>「下一位」：挪到后一项（连同它的子项）后面；后一项有子项时成为它的第一个子项。</summary>
     Down,
 
-    /// <summary>升一级：挪到父项后面。</summary>
-    Promote,
+    /// <summary>「最顶」：连同子项挪到最前面（只对顶层项）。</summary>
+    Top,
 
-    /// <summary>降一级：成为上一个兄弟的最后一个子项。</summary>
-    Demote,
+    /// <summary>「X 之外」：连同子项升一级，位置不动。</summary>
+    Left,
+
+    /// <summary>「X 下」：连同子项降一级，成为前一个同级项的子项，位置不动。</summary>
+    Right,
 }
 
 /// <summary>改完菜单项树的结果：改好的树，或一句改不动的原因。</summary>
@@ -28,7 +33,7 @@ public enum MenuItemMove
 /// <param name="Error">改不动的原因；成功为 <see langword="null"/>。</param>
 public sealed record MenuTreeEdit(IReadOnlyList<MenuItemDraft>? Items, string? Error);
 
-/// <summary>「显示位置」里的一行。</summary>
+/// <summary>「菜单位置」里的一行。</summary>
 /// <param name="Key">位置名。</param>
 /// <param name="Label">显示名；主题没声明时就是位置名。</param>
 /// <param name="Declared">当前主题是否声明了它。</param>
@@ -36,42 +41,80 @@ public sealed record MenuTreeEdit(IReadOnlyList<MenuItemDraft>? Items, string? E
 /// <param name="TakenBy">被别的菜单占着时它的名字；没被占为 <see langword="null"/>。</param>
 public sealed record MenuLocationRow(string Key, string Label, bool Declared, bool Checked, string? TakenBy);
 
-/// <summary>菜单项树里的一行。</summary>
-/// <param name="Item">菜单项。</param>
-/// <param name="Label">显示标签（内容 / 术语项留空时用目标标题）。</param>
-/// <param name="Target">目标或地址的说明。</param>
-/// <param name="Mono">目标是否按等宽显示（自定义链接的地址）。</param>
-/// <param name="Kind">种类徽标的文字。</param>
-/// <param name="Outline">种类徽标是否用描边（分组标题）。</param>
-/// <param name="Missing">目标已经不在了。</param>
-/// <param name="Open">这一行是否展开成编辑表单。</param>
-/// <param name="ToggleUrl">展开 / 收起的地址。</param>
-/// <param name="CanMoveUp">能不能上移。</param>
-/// <param name="CanMoveDown">能不能下移。</param>
-/// <param name="CanPromote">能不能升一级。</param>
-/// <param name="CanDemote">能不能降一级。</param>
-/// <param name="Children">子项。</param>
-public sealed record MenuItemRow(
-    MenuItem Item,
-    string Label,
-    string Target,
-    bool Mono,
-    string Kind,
-    bool Outline,
-    bool Missing,
-    bool Open,
-    string ToggleUrl,
-    bool CanMoveUp,
-    bool CanMoveDown,
-    bool CanPromote,
-    bool CanDemote,
-    IReadOnlyList<MenuItemRow> Children);
+/// <summary>「移动至」里这一项能用的挪法（照 WordPress 的 <c>refreshAdvancedAccessibilityOfItem</c>）。</summary>
+/// <param name="Shown">整组是否显示（菜单里不止一项）。</param>
+/// <param name="Up">「上一位」。</param>
+/// <param name="Down">「下一位」。</param>
+/// <param name="Top">「最顶」。</param>
+/// <param name="OutFrom">「X 之外」的 X（父项名）；不能升级为 <see langword="null"/>。</param>
+/// <param name="Under">「X 下」的 X（前一个同级项名）；不能降级为 <see langword="null"/>。</param>
+public sealed record MenuItemMoves(bool Shown, bool Up, bool Down, bool Top, string? OutFrom, string? Under);
 
-/// <summary>「添加项」面板里的一个候选。</summary>
+/// <summary>菜单项扁平表里的一行（按先序；<see cref="Depth"/> 表示层级，子项紧跟在父项后面）。</summary>
+public sealed record MenuItemRow
+{
+    /// <summary>表单里的键：已有项是它的 ID，刚加进来还没保存的是 <c>n1</c>、<c>n2</c>……</summary>
+    public required string Key { get; init; }
+
+    /// <summary>菜单项；还没保存的为 <see langword="null"/>。</summary>
+    public MenuItem? Item { get; init; }
+
+    /// <summary>种类，见 <see cref="MenuItemKinds"/>。</summary>
+    public required string Kind { get; init; }
+
+    /// <summary>目标：内容 ID 或术语 ID。</summary>
+    public long? TargetId { get; init; }
+
+    /// <summary>条上显示的标签（内容 / 术语项留空时用目标标题）。</summary>
+    public required string Label { get; init; }
+
+    /// <summary>「导航标签」框里的值（存着的标签，可能为空）。</summary>
+    public required string Value { get; init; }
+
+    /// <summary>地址（自定义链接）。</summary>
+    public string? Url { get; init; }
+
+    /// <summary>「导航标签」留空时的占位（目标标题）；自定义链接没有。</summary>
+    public string? Placeholder { get; init; }
+
+    /// <summary>目标或地址的说明（「原始：」后面那段）。</summary>
+    public required string Target { get; init; }
+
+    /// <summary>目标是否按等宽显示。</summary>
+    public bool Mono { get; init; }
+
+    /// <summary>种类徽标的文字。</summary>
+    public required string KindLabel { get; init; }
+
+    /// <summary>目标已经不在了。</summary>
+    public bool Missing { get; init; }
+
+    /// <summary>深度（顶层 0）。</summary>
+    public int Depth { get; init; }
+
+    /// <summary>这一行是否展开着设置（地址里的 <c>item</c>）。</summary>
+    public bool Open { get; init; }
+
+    /// <summary>展开 / 收起的地址（没有脚本时用）。</summary>
+    public required string ToggleUrl { get; init; }
+
+    /// <summary>「移动至」能用的挪法。</summary>
+    public required MenuItemMoves Moves { get; init; }
+
+    /// <summary>是否刚加进来、还没保存（WordPress 的 <c>pending</c>）。</summary>
+    public bool Pending => Item is null;
+}
+
+/// <summary>「添加菜单项」面板里的一个候选。</summary>
 /// <param name="Id">内容或术语 ID。</param>
 /// <param name="Label">标题或名称。</param>
 /// <param name="Note">附注（未发布的状态）；没有为 <see langword="null"/>。</param>
 public sealed record MenuCandidate(long Id, string Label, string? Note);
+
+/// <summary>扁平表里的一项：键与深度（挪动只改这两样）。</summary>
+/// <param name="Key">表单键。</param>
+/// <param name="Depth">深度。</param>
+public sealed record MenuFlatItem(string Key, int Depth);
 
 /// <summary>菜单页（35 P09）的数据。</summary>
 public sealed record MenuEditorModel
@@ -79,16 +122,16 @@ public sealed record MenuEditorModel
     /// <summary>当前地址状态。</summary>
     public required ListQuery Query { get; init; }
 
-    /// <summary>菜单下拉的选项（标明项数与位置）。</summary>
+    /// <summary>菜单下拉的选项。</summary>
     public required IReadOnlyList<NpOption> Choices { get; init; }
 
     /// <summary>正在编辑的菜单；一个都没有为 <see langword="null"/>。</summary>
     public Menu? Menu { get; init; }
 
-    /// <summary>菜单项树。</summary>
+    /// <summary>菜单项（扁平、按先序）。</summary>
     public IReadOnlyList<MenuItemRow> Items { get; init; } = [];
 
-    /// <summary>显示位置。</summary>
+    /// <summary>菜单位置。</summary>
     public IReadOnlyList<MenuLocationRow> Locations { get; init; } = [];
 
     /// <summary>上一次保存没通过的原因。</summary>
@@ -97,7 +140,7 @@ public sealed record MenuEditorModel
     /// <summary>是否在新建菜单（<c>?new=1</c>）。</summary>
     public bool Creating { get; init; }
 
-    /// <summary>默认展开的「添加项」面板：<c>content</c> / <c>term</c> / <c>url</c>。</summary>
+    /// <summary>默认展开的「添加菜单项」面板：<c>content</c> / <c>term</c> / <c>url</c>。</summary>
     public string? AddPanel { get; init; }
 
     /// <summary>内容类型下拉。</summary>
@@ -121,13 +164,13 @@ public sealed record MenuEditorModel
     /// <summary>这一页的地址（动作做完回到这里）。</summary>
     public required string SelfUrl { get; init; }
 
-    /// <summary>关掉新建对话框的地址。</summary>
+    /// <summary>关掉新建的地址。</summary>
     public required string CloseUrl { get; init; }
 }
 
 /// <summary>
-/// 组装菜单页（35 P09）：菜单下拉、菜单项树（标签与目标已解析）、主题声明的位置、「添加项」三个面板的候选；
-/// 另外提供菜单项树的四种挪动、删除、改标签与追加（动作端点用）。请求作用域。
+/// 组装菜单页（35 P09）：菜单下拉、菜单项扁平表（标签与目标已解析、每项能用的挪法）、主题声明的位置、「添加菜单项」三个面板的候选；
+/// 另外提供照 WordPress nav-menu.js 的扁平表挪动 / 移除 / 还原成树（动作端点与「保存菜单」用）。请求作用域。
 /// </summary>
 public sealed class MenuEditorService(
     IMenuStore menus,
@@ -138,7 +181,10 @@ public sealed class MenuEditorService(
     IThemeCatalog themes,
     AdminContext admin)
 {
-    /// <summary>「添加项」面板一次列多少候选。</summary>
+    /// <summary>WordPress 的 <c>globalMaxDepth</c>：最深 11 层。</summary>
+    public const int MaxDepth = 11;
+
+    /// <summary>「添加菜单项」面板一次列多少候选。</summary>
     private const int CandidateCount = 20;
 
     /// <summary>组装。</summary>
@@ -167,7 +213,7 @@ public sealed class MenuEditorService(
             Items = current is null ? [] : await RowsAsync(current, query, cancellationToken),
             Locations = current is null ? [] : Locations(all, current),
             Errors = query.Text("error") is { } packed ? [.. packed.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] : [],
-            // 一个菜单都没有时直接给新建对话框；「取消」带 new=0 回来，免得关了又自己弹出来
+            // 一个菜单都没有时直接给新建；「取消」带 new=0 回来，免得关了又自己弹出来
             Creating = query.Text("new") == "1" || (all.Count == 0 && query.Text("new") != "0"),
             AddPanel = query.Text("add"),
             Types = [.. adminTypes.Select(static t => new NpOption(t.Name, t.Label))],
@@ -181,7 +227,31 @@ public sealed class MenuEditorService(
         };
     }
 
-    /// <summary>没有菜单时「取消」回到的地址：带上 <c>new=0</c>，页面就不再自动弹新建对话框。</summary>
+    /// <summary>
+    /// 「添加至菜单」脚本请求的那几行（WordPress 的 <c>add-menu-item</c>：返回菜单项的 HTML，追加到菜单结构末尾，保存菜单时才真的存）。
+    /// </summary>
+    /// <param name="kind">种类。</param>
+    /// <param name="targets">内容或术语 ID（内容 / 术语项）。</param>
+    /// <param name="label">标签（自定义链接）。</param>
+    /// <param name="url">地址（自定义链接；空的是分组标题）。</param>
+    /// <param name="start">新键从几开始编号（<c>n{start}</c>、<c>n{start+1}</c>……）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>新行（深度 0）。</returns>
+    public async Task<IReadOnlyList<MenuItemRow>> PendingRowsAsync(string kind, IReadOnlyList<long> targets, string? label, string? url, int start, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(targets);
+        var items = kind switch
+        {
+            MenuItemKinds.Content or MenuItemKinds.Term => targets.Select(t => new MenuItem { Id = 0, MenuId = 0, Kind = kind, TargetId = t }).ToList(),
+            _ => [new MenuItem { Id = 0, MenuId = 0, Kind = string.IsNullOrWhiteSpace(url) ? MenuItemKinds.Custom : MenuItemKinds.Url, Url = url?.Trim(), Label = label?.Trim() ?? "" }],
+        };
+        var resolver = await ResolverAsync(items, cancellationToken);
+        var none = new MenuItemMoves(false, false, false, false, null, null);
+        return [.. items.Select((item, i) => resolver.Row(item, "n" + (start + i).ToString(CultureInfo.InvariantCulture), depth: 0, open: false, toggleUrl: "#", none, pending: true))];
+    }
+
+    /// <summary>没有菜单时「取消」回到的地址：带上 <c>new=0</c>，页面就不再自动弹新建。</summary>
     private static string CloseWithoutMenus(string url) => url + (url.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "new=0";
 
     /// <summary>把保存失败的原因拼进地址（与术语页同一套 <c>|</c> 分隔）。</summary>
@@ -189,100 +259,230 @@ public sealed class MenuEditorService(
     /// <returns>查询串里的值。</returns>
     public static string Pack(IReadOnlyList<string> messages) => TermListService.Pack(messages);
 
-    /// <summary>挪一个菜单项：上移 / 下移 / 升一级 / 降一级。</summary>
+    /// <summary>菜单项树按先序拍成扁平表。</summary>
     /// <param name="menu">菜单。</param>
-    /// <param name="itemId">菜单项 ID。</param>
-    /// <param name="move">方向。</param>
-    /// <returns>改好的树，或一句改不动的原因。</returns>
-    public static MenuTreeEdit Move(Menu menu, long itemId, MenuItemMove move)
+    /// <returns>键（ID）与深度。</returns>
+    public static List<MenuFlatItem> Flatten(Menu menu)
     {
         ArgumentNullException.ThrowIfNull(menu);
-        var items = Mutable(menu.ToDraft().Items);
-        if (Locate(items, itemId) is not { Count: > 0 } path)
+        var byParent = menu.Items.ToLookup(static i => i.ParentId);
+        var flat = new List<MenuFlatItem>(menu.Items.Count);
+        Walk(null, 0);
+        return flat;
+
+        void Walk(long? parentId, int depth)
         {
-            return new MenuTreeEdit(null, "这一项已经不在了。");
+            foreach (var item in byParent[parentId].OrderBy(static i => i.SortOrder).ThenBy(static i => i.Id))
+            {
+                flat.Add(new MenuFlatItem(Str(item.Id), depth));
+                Walk(item.Id, depth + 1);
+            }
+        }
+    }
+
+    /// <summary>挪一项（照 WordPress nav-menu.js 的 <c>moveMenuItem</c>，连同子项一起挪）。</summary>
+    /// <param name="flat">扁平表（会被改动）。</param>
+    /// <param name="key">要挪的项。</param>
+    /// <param name="move">挪法。</param>
+    /// <returns>挪不动的原因；挪好了为 <see langword="null"/>。</returns>
+    public static string? Move(List<MenuFlatItem> flat, string key, MenuItemMove move)
+    {
+        ArgumentNullException.ThrowIfNull(flat);
+        var index = flat.FindIndex(i => i.Key == key);
+        if (index < 0)
+        {
+            return "这一项已经不在了。";
         }
 
-        var (list, index) = path[^1];
+        var depth = flat[index].Depth;
+        var count = BlockLength(flat, index);
         switch (move)
         {
-            case MenuItemMove.Up when index == 0:
-                return new MenuTreeEdit(null, "已经在最上面了。");
-            case MenuItemMove.Down when index == list.Count - 1:
-                return new MenuTreeEdit(null, "已经在最下面了。");
-            case MenuItemMove.Promote when path.Count < 2:
-                return new MenuTreeEdit(null, "已经是顶层了。");
-            case MenuItemMove.Demote when index == 0:
-                return new MenuTreeEdit(null, "上面没有可以放进去的项。");
             case MenuItemMove.Up:
-                (list[index - 1], list[index]) = (list[index], list[index - 1]);
-                break;
+                if (index == 0)
+                {
+                    return "已经在最上面了。";
+                }
+
+                var prevDepth = flat[index - 1].Depth;
+                if (index - 1 == 0 && depth != 0)
+                {
+                    Shift(flat, index, count, -depth);
+                }
+                else if (prevDepth != 0)
+                {
+                    Shift(flat, index, count, prevDepth - depth);
+                }
+
+                Relocate(flat, index, count, index - 1);
+                return null;
             case MenuItemMove.Down:
-                (list[index + 1], list[index]) = (list[index], list[index + 1]);
-                break;
-            case MenuItemMove.Promote:
-                var (parentList, parentIndex) = path[^2];
-                var promoted = list[index];
-                list.RemoveAt(index);
-                parentList.Insert(parentIndex + 1, promoted);
-                break;
+                var after = index + count;
+                if (after >= flat.Count)
+                {
+                    return "已经在最下面了。";
+                }
+
+                var next = flat[after];
+                if (BlockLength(flat, after) > 1)
+                {
+                    // 后一项有子项：成为它的第一个子项
+                    Shift(flat, index, count, next.Depth + 1 - depth);
+                }
+
+                // 挪到后一项（不带它的子项，同 WordPress）后面
+                Relocate(flat, index, count, after + 1 - count);
+                return null;
+            case MenuItemMove.Top:
+                if (index == 0)
+                {
+                    return "已经在最上面了。";
+                }
+
+                Relocate(flat, index, count, 0);
+                return null;
+            case MenuItemMove.Left:
+                if (depth == 0)
+                {
+                    return "已经是顶层了。";
+                }
+
+                Shift(flat, index, count, -1);
+                return null;
             default:
-                var demoted = list[index];
-                var target = Children(list[index - 1]);
-                list.RemoveAt(index);
-                target.Add(demoted);
-                break;
-        }
+                if (index == 0 || ParentIndex(flat, index) == index - 1 || flat[index - 1].Depth < depth)
+                {
+                    return "上面没有可以放进去的项。";
+                }
 
-        return new MenuTreeEdit(items, null);
+                if (depth + 1 > MaxDepth)
+                {
+                    return "菜单最深 11 层。";
+                }
+
+                Shift(flat, index, count, 1);
+                return null;
+        }
     }
 
-    /// <summary>删掉一个菜单项；它的子项升一级，顶到它原来的位置。</summary>
-    /// <param name="menu">菜单。</param>
-    /// <param name="itemId">菜单项 ID。</param>
-    /// <returns>改好的树，或一句原因。</returns>
-    public static MenuTreeEdit Remove(Menu menu, long itemId)
+    /// <summary>移除一项：它的子项升一级，留在原处（同 WordPress 的 <c>removeMenuItem</c>）。</summary>
+    /// <param name="flat">扁平表（会被改动）。</param>
+    /// <param name="key">要移除的项。</param>
+    /// <returns>移掉了没有。</returns>
+    public static bool Remove(List<MenuFlatItem> flat, string key)
     {
-        ArgumentNullException.ThrowIfNull(menu);
-        var items = Mutable(menu.ToDraft().Items);
-        if (Locate(items, itemId) is not { Count: > 0 } path)
+        ArgumentNullException.ThrowIfNull(flat);
+        var index = flat.FindIndex(i => i.Key == key);
+        if (index < 0)
         {
-            return new MenuTreeEdit(null, "这一项已经不在了。");
+            return false;
         }
 
-        var (list, index) = path[^1];
-        var children = Children(list[index]);
-        list.RemoveAt(index);
-        list.InsertRange(index, children);
-        return new MenuTreeEdit(items, null);
+        var count = BlockLength(flat, index);
+        Shift(flat, index + 1, count - 1, -1);
+        flat.RemoveAt(index);
+        return true;
     }
 
-    /// <summary>改一个菜单项的标签与地址（地址只对自定义链接有意义）。</summary>
-    /// <param name="menu">菜单。</param>
-    /// <param name="itemId">菜单项 ID。</param>
-    /// <param name="label">标签。</param>
-    /// <param name="url">地址。</param>
-    /// <returns>改好的树，或一句原因。</returns>
-    public static MenuTreeEdit Relabel(Menu menu, long itemId, string? label, string? url)
+    /// <summary>把扁平表理顺：第一项是顶层，每项最多比前一项深一层，最深 11 层。</summary>
+    /// <param name="flat">扁平表（会被改动）。</param>
+    public static void Normalize(List<MenuFlatItem> flat)
     {
-        ArgumentNullException.ThrowIfNull(menu);
-        var items = Mutable(menu.ToDraft().Items);
-        if (Locate(items, itemId) is not { Count: > 0 } path)
+        ArgumentNullException.ThrowIfNull(flat);
+        var previous = -1;
+        for (var i = 0; i < flat.Count; i++)
         {
-            return new MenuTreeEdit(null, "这一项已经不在了。");
+            var depth = Math.Clamp(flat[i].Depth, 0, Math.Min(previous + 1, MaxDepth));
+            flat[i] = flat[i] with { Depth = depth };
+            previous = depth;
         }
-
-        var (list, index) = path[^1];
-        var item = list[index];
-        list[index] = item with
-        {
-            Label = label?.Trim() ?? "",
-            Url = item.Kind == MenuItemKinds.Url ? url?.Trim() : item.Url,
-        };
-        return new MenuTreeEdit(items, null);
     }
 
-    /// <summary>往顶层末尾追加菜单项。</summary>
+    /// <summary>扁平表还原成树。</summary>
+    /// <param name="flat">扁平表（已理顺）。</param>
+    /// <param name="draftFor">按键取那一项的草稿（不带子项）；取不到的项连同子项丢掉。</param>
+    /// <returns>菜单项树。</returns>
+    public static List<MenuItemDraft> ToTree(IReadOnlyList<MenuFlatItem> flat, Func<string, MenuItemDraft?> draftFor)
+    {
+        ArgumentNullException.ThrowIfNull(flat);
+        ArgumentNullException.ThrowIfNull(draftFor);
+        var roots = new List<MenuItemDraft>();
+        var stack = new List<List<MenuItemDraft>> { roots };
+        var skipBelow = int.MaxValue;
+        foreach (var entry in flat)
+        {
+            if (entry.Depth > skipBelow)
+            {
+                continue;
+            }
+
+            skipBelow = int.MaxValue;
+            var depth = Math.Min(entry.Depth, stack.Count - 1);
+            if (draftFor(entry.Key) is not { } draft)
+            {
+                skipBelow = depth;
+                continue;
+            }
+
+            var children = new List<MenuItemDraft>();
+            stack[depth].Add(draft with { Children = children });
+            stack.RemoveRange(depth + 1, stack.Count - depth - 1);
+            stack.Add(children);
+        }
+
+        return roots;
+    }
+
+    /// <summary>每一项能用的挪法（照 WordPress 的 <c>refreshAdvancedAccessibilityOfItem</c>）。</summary>
+    /// <param name="flat">扁平表。</param>
+    /// <param name="labelOf">按键取条上的标签。</param>
+    /// <returns>与 <paramref name="flat"/> 一一对应。</returns>
+    public static List<MenuItemMoves> Moves(IReadOnlyList<MenuFlatItem> flat, Func<string, string> labelOf)
+    {
+        ArgumentNullException.ThrowIfNull(flat);
+        ArgumentNullException.ThrowIfNull(labelOf);
+        var result = new List<MenuItemMoves>(flat.Count);
+        for (var i = 0; i < flat.Count; i++)
+        {
+            var depth = flat[i].Depth;
+            var sameDepthAfter = false;
+            for (var j = i + 1; j < flat.Count && !sameDepthAfter; j++)
+            {
+                sameDepthAfter = flat[j].Depth == depth;
+            }
+
+            string? outFrom = null;
+            if (depth > 0 && ParentIndex(flat, i) is var parent and >= 0)
+            {
+                outFrom = labelOf(flat[parent].Key);
+            }
+
+            string? under = null;
+            if (i > 0 && ParentIndex(flat, i) != i - 1 && flat[i - 1].Depth >= depth && depth < MaxDepth)
+            {
+                for (var j = i - 1; j >= 0; j--)
+                {
+                    if (flat[j].Depth == depth)
+                    {
+                        under = labelOf(flat[j].Key);
+                        break;
+                    }
+                }
+            }
+
+            result.Add(new MenuItemMoves(
+                flat.Count > 1,
+                Up: i != 0,
+                Down: (i + 1 != flat.Count && i != 0) || (i == 0 && sameDepthAfter),
+                Top: i != 0 && depth == 0,
+                outFrom,
+                under));
+        }
+
+        return result;
+    }
+
+    /// <summary>往顶层末尾追加菜单项（没有脚本时「添加至菜单」直接存）。</summary>
     /// <param name="menu">菜单。</param>
     /// <param name="added">要加的项。</param>
     /// <returns>改好的树。</returns>
@@ -295,49 +495,77 @@ public sealed class MenuEditorService(
             return new MenuTreeEdit(null, "没有选中任何项。");
         }
 
-        var items = Mutable(menu.ToDraft().Items);
+        var items = menu.ToDraft().Items.ToList();
         items.AddRange(added);
         return new MenuTreeEdit(items, null);
     }
 
     private static string Str(long value) => value.ToString(CultureInfo.InvariantCulture);
 
-    private static List<MenuItemDraft> Mutable(IReadOnlyList<MenuItemDraft> items) =>
-        [.. items.Select(static i => i with { Children = Mutable(i.Children) })];
-
-    private static List<MenuItemDraft> Children(MenuItemDraft item) => (List<MenuItemDraft>)item.Children;
-
-    /// <summary>找一项：从顶层到它自己的 (所在列表, 下标) 路径；没找到为 <see langword="null"/>。</summary>
-    private static List<(List<MenuItemDraft> List, int Index)>? Locate(List<MenuItemDraft> items, long itemId)
+    /// <summary>一项连同它的子项占几行。</summary>
+    private static int BlockLength(List<MenuFlatItem> flat, int index)
     {
-        for (var i = 0; i < items.Count; i++)
+        var end = index + 1;
+        while (end < flat.Count && flat[end].Depth > flat[index].Depth)
         {
-            if (items[i].Id == itemId)
-            {
-                return [(items, i)];
-            }
+            end++;
+        }
 
-            if (Locate(Children(items[i]), itemId) is { } deeper)
+        return end - index;
+    }
+
+    /// <summary>父项的下标；顶层为 -1。</summary>
+    private static int ParentIndex(IReadOnlyList<MenuFlatItem> flat, int index)
+    {
+        for (var j = index - 1; j >= 0; j--)
+        {
+            if (flat[j].Depth < flat[index].Depth)
             {
-                deeper.Insert(0, (items, i));
-                return deeper;
+                return j;
             }
         }
 
-        return null;
+        return -1;
     }
 
-    private static string Describe(Menu menu)
+    private static void Shift(List<MenuFlatItem> flat, int index, int count, int delta)
     {
-        var suffix = menu.Locations.Count > 0 ? " · " + string.Join("、", menu.Locations) : " · 未分配";
-        return menu.Name + "（" + menu.Items.Count.ToString(CultureInfo.CurrentCulture) + " 项）" + suffix;
+        for (var i = index; i < index + count; i++)
+        {
+            flat[i] = flat[i] with { Depth = Math.Max(0, flat[i].Depth + delta) };
+        }
+    }
+
+    /// <summary>把 <paramref name="index"/> 起的 <paramref name="count"/> 行挪到（拿掉它们之后的）<paramref name="target"/> 位置。</summary>
+    private static void Relocate(List<MenuFlatItem> flat, int index, int count, int target)
+    {
+        var block = flat.GetRange(index, count);
+        flat.RemoveRange(index, count);
+        flat.InsertRange(Math.Clamp(target, 0, flat.Count), block);
+    }
+
+    /// <summary>当前主题声明的菜单位置（位置名 → 显示名）。</summary>
+    private IReadOnlyDictionary<string, string> Declared() =>
+        admin.Descriptor.Theme is { } theme && themes.Find(theme) is { } manifest
+            ? manifest.Menus
+            : new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>菜单下拉里的一项（WordPress：名字，挂在位置上的后面跟「（当前设置为：位置）」）。</summary>
+    private string Describe(Menu menu)
+    {
+        if (menu.Locations.Count == 0)
+        {
+            return menu.Name;
+        }
+
+        var declared = Declared();
+        var names = menu.Locations.Select(l => declared.TryGetValue(l, out var label) && !string.IsNullOrWhiteSpace(label) ? label : l);
+        return menu.Name + "（当前设置为：" + string.Join("、", names) + "）";
     }
 
     private List<MenuLocationRow> Locations(IReadOnlyList<Menu> all, Menu current)
     {
-        var declared = admin.Descriptor.Theme is { } theme && themes.Find(theme) is { } manifest
-            ? manifest.Menus
-            : new Dictionary<string, string>(StringComparer.Ordinal);
+        var declared = Declared();
         var taken = new Dictionary<string, Menu>(StringComparer.Ordinal);
         foreach (var menu in all)
         {
@@ -396,9 +624,34 @@ public sealed class MenuEditorService(
 
     private async Task<List<MenuItemRow>> RowsAsync(Menu menu, ListQuery query, CancellationToken cancellationToken)
     {
-        var open = query.Number("item");
-        var contentIds = menu.Items.Where(static i => i.Kind == MenuItemKinds.Content && i.TargetId is not null).Select(static i => i.TargetId!.Value).Distinct().ToList();
-        var termIds = menu.Items.Where(static i => i.Kind == MenuItemKinds.Term && i.TargetId is not null).Select(static i => i.TargetId!.Value).Distinct().ToList();
+        var open = query.Text("item");
+        var resolver = await ResolverAsync(menu.Items, cancellationToken);
+        var byId = menu.Items.ToDictionary(static i => Str(i.Id));
+        var flat = Flatten(menu);
+        var moves = Moves(flat, key => resolver.Label(byId[key]));
+        var rows = new List<MenuItemRow>(flat.Count);
+        for (var i = 0; i < flat.Count; i++)
+        {
+            var key = flat[i].Key;
+            var expanded = open == key;
+            rows.Add(resolver.Row(
+                byId[key],
+                key,
+                flat[i].Depth,
+                expanded,
+                expanded ? query.Without(["item", "error"]) : query.With("item", key, resetPage: false),
+                moves[i],
+                pending: false));
+        }
+
+        return rows;
+    }
+
+    /// <summary>查好一批菜单项要用的内容与术语。</summary>
+    private async Task<Resolver> ResolverAsync(IReadOnlyList<MenuItem> items, CancellationToken cancellationToken)
+    {
+        var contentIds = items.Where(static i => i.Kind == MenuItemKinds.Content && i.TargetId is not null).Select(static i => i.TargetId!.Value).Distinct().ToList();
+        var termIds = items.Where(static i => i.Kind == MenuItemKinds.Term && i.TargetId is not null).Select(static i => i.TargetId!.Value).Distinct().ToList();
         var byContent = new Dictionary<long, Content>();
         if (contentIds.Count > 0)
         {
@@ -413,70 +666,56 @@ public sealed class MenuEditorService(
             byTerm = found.Items.ToDictionary(static t => t.Id);
         }
 
-        var byParent = menu.Items.ToLookup(static i => i.ParentId);
-        return Build(null, 0);
+        return new Resolver(byContent, byTerm, types, taxonomies);
+    }
 
-        List<MenuItemRow> Build(long? parentId, int depth)
+    /// <summary>把菜单项解析成行：标签、目标、种类徽标。</summary>
+    private sealed class Resolver(Dictionary<long, Content> byContent, Dictionary<long, Term> byTerm, IContentTypeRegistry types, ITaxonomyRegistry taxonomies)
+    {
+        public MenuItemRow Row(MenuItem item, string key, int depth, bool open, string toggleUrl, MenuItemMoves moves, bool pending) => new()
         {
-            var siblings = byParent[parentId].OrderBy(static i => i.SortOrder).ThenBy(static i => i.Id).ToList();
-            var rows = new List<MenuItemRow>(siblings.Count);
-            for (var i = 0; i < siblings.Count; i++)
-            {
-                var item = siblings[i];
-                var expanded = open == item.Id;
-                rows.Add(new MenuItemRow(
-                    item,
-                    Label(item),
-                    Target(item),
-                    item.Kind == MenuItemKinds.Url,
-                    Kind(item),
-                    item.Kind == MenuItemKinds.Custom,
-                    Missing(item),
-                    expanded,
-                    expanded ? query.Without(["item", "error"]) : query.With("item", Str(item.Id), resetPage: false),
-                    i > 0,
-                    i < siblings.Count - 1,
-                    depth > 0,
-                    i > 0,
-                    Build(item.Id, depth + 1)));
-            }
+            Key = key,
+            Item = pending ? null : item,
+            Kind = item.Kind,
+            TargetId = item.TargetId,
+            Label = Label(item),
+            Value = item.Label,
+            Url = item.Kind == MenuItemKinds.Url ? item.Url ?? "" : null,
+            Placeholder = item.Kind is MenuItemKinds.Content or MenuItemKinds.Term ? Original(item) : null,
+            Target = Target(item),
+            Mono = item.Kind == MenuItemKinds.Url,
+            KindLabel = Kind(item),
+            Missing = Missing(item),
+            Depth = depth,
+            Open = open,
+            ToggleUrl = toggleUrl,
+            Moves = moves,
+        };
 
-            return rows;
-        }
+        public string Label(MenuItem item) => item.Label.Length > 0 ? item.Label : Original(item) ?? "（无标签）";
 
-        bool Missing(MenuItem item) => item.Kind switch
+        private string? Original(MenuItem item) => item.Kind switch
+        {
+            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) => content.Title.Length > 0 ? content.Title : "（无标题）",
+            MenuItemKinds.Term when item.TargetId is { } id && byTerm.TryGetValue(id, out var term) => term.Name,
+            _ => null,
+        };
+
+        private bool Missing(MenuItem item) => item.Kind switch
         {
             MenuItemKinds.Content => item.TargetId is not { } id || !byContent.ContainsKey(id),
             MenuItemKinds.Term => item.TargetId is not { } id || !byTerm.ContainsKey(id),
             _ => false,
         };
 
-        string Label(MenuItem item)
+        private string Target(MenuItem item) => item.Kind switch
         {
-            if (item.Label.Length > 0)
-            {
-                return item.Label;
-            }
-
-            return item.Kind switch
-            {
-                MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) && content.Title.Length > 0 => content.Title,
-                MenuItemKinds.Term when item.TargetId is { } id && byTerm.TryGetValue(id, out var term) => term.Name,
-                _ => "（未命名）",
-            };
-        }
-
-        string Target(MenuItem item) => item.Kind switch
-        {
-            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) =>
-                content.Title.Length > 0 ? content.Title : "（无标题）",
-            MenuItemKinds.Term when item.TargetId is { } id && byTerm.TryGetValue(id, out var term) => term.Name,
-            MenuItemKinds.Content or MenuItemKinds.Term => "目标已经不在了",
+            MenuItemKinds.Content or MenuItemKinds.Term => Original(item) ?? "目标已经不在了",
             MenuItemKinds.Url => item.Url ?? "",
             _ => "不链接",
         };
 
-        string Kind(MenuItem item) => item.Kind switch
+        private string Kind(MenuItem item) => item.Kind switch
         {
             MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) && types.Find(content.Type) is { } definition => definition.Label,
             MenuItemKinds.Content => "内容",

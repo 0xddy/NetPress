@@ -6,7 +6,7 @@
 // input 事件（冒泡）——离开确认与自动保存听这个。「移除」清空。
 // 事件委托挂在 document 上，服务端重新渲染这块也不用再初始化。
 // WordPress「特色图片」那种写法：[data-np-media-when="empty" | "set"] 按有没有值显隐；选择按钮带 data-np-media-keep-label 时不改它的字；
-// 缩略框带 data-np-media-no-placeholder 时清空后不放占位图标。
+// 缩略框带 data-np-media-no-placeholder 时清空后不放占位图标；外层的 data-np-media-title / data-np-media-button 给选择器窗口的标题与主按钮。
 
 import { closestFrom } from "./util";
 import { pickMedia } from "./media-picker";
@@ -59,10 +59,22 @@ function onClick(event: MouseEvent): void {
 }
 
 async function choose(field: HTMLElement, mime: string): Promise<void> {
-  const chosen = await pickMedia(mime.length > 0 ? { mime, multiple: false } : { multiple: false });
+  // 窗口标题与主按钮可由字段给（WordPress 特色图片：「特色图片」「设置特色图片」）
+  const title = field.dataset["npMediaTitle"];
+  const button = field.dataset["npMediaButton"];
+  const chosen = await pickMedia({
+    multiple: false,
+    ...(mime.length > 0 ? { mime } : {}),
+    ...(title !== undefined && title.length > 0 ? { title } : {}),
+    ...(button !== undefined && button.length > 0 ? { button } : {}),
+  });
   const first = chosen?.[0];
   if (first !== undefined) {
     write(field, { id: first.id, url: first.thumbUrl ?? first.url, name: first.title });
+    // 打开选择器的那个链接（「设置特色图片」）随之藏起来了：焦点落到现在看得见的那个（缩略图）上，别丢到 body
+    if (document.activeElement === document.body || document.activeElement === null) {
+      [...field.querySelectorAll<HTMLElement>("[data-np-media-pick]")].find((pick) => pick.getClientRects().length > 0)?.focus();
+    }
   }
 }
 

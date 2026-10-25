@@ -1,4 +1,5 @@
-// 离开确认。挂载：form[data-np-confirm-leave]（编辑页、设置页）。
+// 离开确认。挂载：form[data-np-confirm-leave]（编辑页、设置页、菜单页；属性值非空时用它当提醒的话）。
+// 别的行为改了页面却没有 input 事件（如菜单项拖动）时，直接给表单加 data-np-dirty。
 // 表单里任一控件有 input 事件就把表单标脏（data-np-dirty，样式可以认它显示「有未保存的改动」）；提交时清掉。
 // 脏的时候：关标签 / 刷新由 beforeunload 拦（浏览器自带文案）；点站内链接（增强导航不触发 beforeunload）由 confirm 拦。
 // confirm 的话缺省是 MESSAGE；表单上给了 data-np-leave-message 就用它（模板编辑器、主题设置用 WordPress 的原话）。
@@ -30,6 +31,13 @@ function isDirty(): boolean {
 
 function dirtyForm(): HTMLElement | null {
   return document.querySelector<HTMLElement>(`${FORM}[${DIRTY}]`);
+}
+
+/** 提醒的话：脏表单的 data-np-leave-message 或 data-np-confirm-leave 写了就用它（模板编辑器、主题设置、菜单页用 WordPress 的原话），否则用缺省的。 */
+function message(): string {
+  const form = dirtyForm();
+  const text = form?.dataset["npLeaveMessage"] ?? form?.getAttribute("data-np-confirm-leave") ?? "";
+  return text.length > 0 ? text : MESSAGE;
 }
 
 function onInput(event: Event): void {
@@ -84,7 +92,7 @@ function onClick(event: MouseEvent): void {
     return;
   }
 
-  if (!confirm(dirtyForm()?.dataset["npLeaveMessage"] ?? MESSAGE)) {
+  if (!confirm(message())) {
     event.preventDefault();
   }
 }

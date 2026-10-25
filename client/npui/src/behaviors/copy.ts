@@ -1,13 +1,19 @@
 // 复制到剪贴板。挂载：[data-np-copy]（属性值就是要复制的文本），
 // 或配 data-np-copy-target="<元素 id>"（取那个元素的 value 或 textContent，用于令牌、地址、诊断信息）。
-// 成功后弹一条「已复制」；给了 data-np-copy-success="<元素 id>" 时改成把那个元素（「已复制！」）显示 3 秒，
-// 并播报 data-np-copy-speak 的那句话（WordPress 站点健康「复制站点信息到剪贴板」）。
+// 成功后：按钮在 .np-copy 里、旁边有 .np-copy__success（WordPress 的 .copy-to-clipboard-container .success「已复制！」）时，
+// 就地显示它 3 秒（再点一次重新计时，别处先显示着的先藏起来），并念 data-np-copy-speak（有的话）；
+// 也可以用 data-np-copy-success="<元素 id>" 直接指定那个「已复制！」（站点健康「复制站点信息到剪贴板」）；都没有就弹一条「已复制」。
 
 import { speak } from "./speak";
 import { toast } from "./toast";
 import { closestFrom } from "./util";
 
+/** 「已复制！」显示多久（WordPress 的 successTimeout）。 */
+const SUCCESS_MS = 3000;
+
 let installed = false;
+let shown: HTMLElement | null = null;
+let timer = 0;
 
 /** 装上复制行为（幂等）。 */
 export function init(): void {
@@ -41,6 +47,28 @@ function textOf(button: HTMLElement): string {
   return button.dataset["npCopy"] ?? "";
 }
 
+/** 就地显示「已复制！」；找不到就给 false。 */
+function showSuccess(button: HTMLElement): boolean {
+  const byId = button.dataset["npCopySuccess"];
+  const success = (byId !== undefined && byId.length > 0 ? document.getElementById(byId) : null) ?? button.closest(".np-copy")?.querySelector<HTMLElement>(".np-copy__success") ?? null;
+  if (success === null) {
+    return false;
+  }
+
+  window.clearTimeout(timer);
+  if (shown !== null && shown !== success) {
+    shown.hidden = true;
+  }
+
+  shown = success;
+  success.hidden = false;
+  timer = window.setTimeout(() => {
+    success.hidden = true;
+    shown = null;
+  }, SUCCESS_MS);
+  return true;
+}
+
 function onClick(event: MouseEvent): void {
   const button = closestFrom(event.target, "[data-np-copy]");
   if (button === null) {
@@ -55,17 +83,12 @@ function onClick(event: MouseEvent): void {
   event.preventDefault();
   void navigator.clipboard.writeText(text).then(
     () => {
-      // 按钮旁边自带「已复制！」的（站点健康「信息」，WordPress site-health.js）：显示 3 秒（再点从头计时）并播报，不弹轻提示
-      const done = document.getElementById(button.dataset["npCopySuccess"] ?? "");
-      if (done !== null) {
-        window.clearTimeout(Number(done.dataset["npCopyTimer"] ?? "0"));
-        done.hidden = false;
-        done.dataset["npCopyTimer"] = String(
-          window.setTimeout(() => {
-            done.hidden = true;
-          }, 3000),
-        );
-        speak(button.dataset["npCopySpeak"] ?? done.textContent ?? "");
+      if (showSuccess(button)) {
+        const words = button.dataset["npCopySpeak"] ?? shown?.textContent ?? "";
+        if (words.length > 0) {
+          speak(words);
+        }
+
         return;
       }
 

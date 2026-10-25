@@ -36,6 +36,7 @@
   --npa-blue-a04: rgba(56, 88, 233, 0.04);
   --npa-blue-a08: rgba(56, 88, 233, 0.08);
   --npa-blue-a20: rgba(56, 88, 233, 0.2);
+  --npa-blue-a90: rgba(56, 88, 233, 0.9);    /* 媒体库拖文件进来时的整屏蒙层（.uploader-window） */
 
   /* 状态色：alert-*（左边线、图标）+ 浅底 + 文字色 */
   --npa-green-500: #4AB866;
@@ -53,7 +54,6 @@
   --npa-red-600: #B32D2E;
   --npa-red-700: #9E1313;
   --npa-red-50: #FCF0F0;
-  --npa-red-200: #FAAFAA;     /* WordPress 删除行的红底（wp-lists / updates.js） */
 
   /* 交互里才出现的颜色（WordPress 的 jQuery 底色闪烁、forms.css 的密码强度与大写锁定、wp-tooltip.css） */
   --npa-yellow-25: #FFFBE5;  /* 快速草稿新建的那条（dashboard.js highlightLatestPost） */
@@ -72,6 +72,8 @@
   --npa-black-a01: rgba(0, 0, 0, 0.01);
   --npa-black-a08: rgba(0, 0, 0, 0.08);
   --npa-black-a15: rgba(0, 0, 0, 0.15);
+  --npa-red-300: #F86368;    /* 菜单项移除时条的底色（nav-menus .deleting） */
+  --npa-red-450-a80: rgba(214, 54, 56, 0.8);
 
   --npa-black-a04: rgba(0, 0, 0, 0.04);
   --npa-black-a05: rgba(0, 0, 0, 0.05);

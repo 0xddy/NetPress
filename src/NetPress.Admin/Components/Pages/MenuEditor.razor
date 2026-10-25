@@ -1,10 +1,10 @@
 @* 菜单（照 WordPress nav-menus.php）：上方白框选要编辑的菜单（「选择要编辑的菜单：[下拉] 选择 或创建新菜单。」）；
-   左栏「添加菜单项」是折叠面板（<details name> 互斥展开：内容 / 术语 / 自定义链接，勾选后「添加至菜单」），
-   右栏「菜单结构」是一个带框的编辑区：头部「菜单名称」、中间灰色的菜单项条（点右边的箭头展开：导航标签 / 地址、「移动至」上一位 / 下一位 / 升一级 / 降一级、
-   「移除 | 取消」）、「菜单设置」（别名、菜单位置），底部「保存菜单」与红色「删除菜单」。
-   全部状态在查询串里（menu / new / item / add / type / qc / taxonomy / qt），没有 JS 也能用：拖拽没做，挪动靠「移动至」的四个按钮，
-   每点一下就是一次 POST /admin/_actions/menus，服务端改完整棵树整体保存。页面上有几张隐藏 POST 表单（行上的动作、展开那一项的编辑、
-   三个「添加菜单项」），控件用 form="…" 挂上来，避免表单嵌套；「保存菜单」只管名称 / 别名 / 菜单位置。
+   左栏「添加菜单项」是折叠面板（<details name> 互斥展开：内容 / 分类法 / 自定义链接，勾选后「添加至菜单」），
+   右栏「菜单结构」是一张表单（id=np-menu-save）：头部「菜单名称」、中间扁平的菜单项（MenuItemRows：深度用缩进表示，点右边的箭头展开设置）、
+   「菜单设置」（别名、菜单位置），底部「保存菜单」与红色「删除菜单」。菜单项的顺序、层级、标签都在这张表单里，「保存菜单」一起存（同 WordPress）。
+   有脚本时（npui 的 menus 行为，挂在 [data-np-menu-editor]）：拖动排序与缩进、「移动至」与方向键就地挪、改标签时条上的标题跟着变、移除的红底收起动画、
+   「添加至菜单」脚本请求后淡入追加、面板里即时搜索与「全选」、批量选择后移除、未保存离开提醒——这些都只改页面，「保存菜单」才提交。
+   没有脚本时：「移动至」与「移除」提交这张表单（服务端按同样的规则挪好再存），「添加至菜单」各自提交（直接存），面板搜索回车提交。
    新建（?new=1，或一个菜单都没有时）照 WordPress：右栏换成只有「菜单名称」和「创建菜单」的编辑区，左栏变灰。 *@
 @page "/admin/menus"
 @inherits AdminPage
@@ -29,70 +29,7 @@
   var version = menu is null ? "" : Str(menu.Version);
   var creating = _model.Creating || menu is null;
   var newUrl = query.With("new", "1", resetPage: false);
-
-  // 菜单项树：一条灰色的条 + 展开时的设置，子项嵌一层 ul 缩进 30（递归，所以先声明后赋值）
-  RenderFragment<IReadOnlyList<MenuItemRow>>? rows = null;
-  rows = branch =>
-    @<ul class="pg-menus__items">
-      @foreach (var row in branch)
-      {
-        var id = Str(row.Item.Id);
-        <li class="@NpClasses.Join("pg-menus__item", row.Open ? "is-open" : null)" data-np-slide-owner>
-          <div class="pg-menus__bar">
-            <span class="pg-menus__title">
-              <span class="pg-menus__label">@row.Label</span>
-              @if (row.Missing)
-              {
-                <span class="pg-menus__missing">（目标不在了）</span>
-              }
-            </span>
-            <span class="pg-menus__controls">
-              <span class="pg-menus__type">@row.Kind</span>
-              <a class="pg-menus__toggle" href="@row.ToggleUrl" aria-expanded="@(row.Open ? "true" : "false")" aria-controls="@("np-menu-settings-" + id)" data-np-slide-toggle="@("np-menu-settings-" + id)">
-                <span class="np-sr">@("编辑「" + row.Label + "」")</span>
-                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 8l5 5 5-5z"></path></svg>
-              </a>
-            </span>
-          </div>
-          @* 照 WordPress nav-menu.js：展开 slideDown('fast')、再点 slideUp('fast')；「取消」把值还原后直接藏起来 *@
-          <div class="pg-menus__settings" id="@("np-menu-settings-" + id)" hidden="@(!row.Open)">
-              @if (row.Item.Kind == MenuItemKinds.Url)
-              {
-                <p class="pg-menus__field">
-                  <label for="@("np-menu-item-url-" + id)">网址</label>
-                  <input class="np-input np-mono" id="@("np-menu-item-url-" + id)" name="url" value="@row.Item.Url" form="@("np-menu-item-" + id)" />
-                </p>
-              }
-              <p class="pg-menus__field">
-                <label for="@("np-menu-item-label-" + id)">导航标签</label>
-                <input class="np-input" id="@("np-menu-item-label-" + id)" name="label" value="@row.Item.Label" maxlength="200" form="@("np-menu-item-" + id)"
-                       placeholder="@(row.Item.Kind is MenuItemKinds.Content or MenuItemKinds.Term ? row.Label : null)" />
-              </p>
-              <fieldset class="pg-menus__move">
-                <legend class="pg-menus__move-label">移动至</legend>
-                <button type="submit" class="pg-menus__link" disabled="@(!row.CanMoveUp)" form="np-menu-actions" name="action" value="@("move-up:" + id)">上一位</button>
-                <button type="submit" class="pg-menus__link" disabled="@(!row.CanMoveDown)" form="np-menu-actions" name="action" value="@("move-down:" + id)">下一位</button>
-                <button type="submit" class="pg-menus__link" disabled="@(!row.CanPromote)" form="np-menu-actions" name="action" value="@("promote:" + id)">升一级</button>
-                <button type="submit" class="pg-menus__link" disabled="@(!row.CanDemote)" form="np-menu-actions" name="action" value="@("demote:" + id)">降一级</button>
-              </fieldset>
-              <div class="pg-menus__item-actions">
-                @if (row.Item.Kind != MenuItemKinds.Url && !string.IsNullOrEmpty(row.Target))
-                {
-                  <p class="pg-menus__original">原始：<span class="@(row.Mono ? "np-mono" : null)">@row.Target</span></p>
-                }
-                <button type="submit" class="np-btn np-btn--sm" form="@("np-menu-item-" + id)">保存这一项</button>
-                <button type="submit" class="pg-menus__link pg-menus__delete" form="np-menu-actions" name="action" value="@("remove:" + id)" data-np-confirm="它的子项会升一级。">移除</button>
-                <span aria-hidden="true">|</span>
-                <a class="pg-menus__link" href="@row.ToggleUrl" data-np-slide-cancel="@("np-menu-settings-" + id)">取消</a>
-              </div>
-            </div>
-          @if (row.Children.Count > 0)
-          {
-            @(rows!(row.Children))
-          }
-        </li>
-      }
-    </ul>;
+  var hasItems = _model.Items.Count > 0;
 }
 <NpPageHeader Title="菜单" />
 
@@ -114,12 +51,12 @@
         }
       </select>
       <button type="submit" class="np-btn np-btn--sm">选择</button>
-      <span>或<a href="@newUrl">创建新菜单</a>。</span>
+      <span>或<a href="@newUrl">创建一个新菜单</a>。不要忘记保存您的更改！</span>
     </form>
   }
   else if (_model.Choices.Count == 1 && !creating)
   {
-    <span>在下面编辑您的菜单，或<a href="@newUrl">创建一个新菜单</a>。</span>
+    <span>在下面编辑您的菜单，或<a href="@newUrl">创建一个新菜单</a>。不要忘记保存您的更改！</span>
   }
   else
   {
@@ -129,26 +66,17 @@
 
 @if (menu is not null && !creating)
 {
-  @* 行上的动作共用这张表单：按钮用 form="np-menu-actions" 挂上来，action 由按钮的 name / value 给 *@
+  @* 「删除菜单」用这张表单（按钮用 form="np-menu-actions" 挂上来） *@
   <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="np-menu-actions" class="np-sr">
     <AntiforgeryToken />
     <input type="hidden" name="menu" value="@Str(menu.Id)" />
     <input type="hidden" name="version" value="@version" />
     <input type="hidden" name="returnUrl" value="@selfUrl" />
   </form>
-  @foreach (var item in Flatten(_model.Items))
-  {
-    <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="@("np-menu-item-" + Str(item.Item.Id))" class="np-sr">
-      <AntiforgeryToken />
-      <input type="hidden" name="action" value="@("edit:" + Str(item.Item.Id))" />
-      <input type="hidden" name="menu" value="@Str(menu.Id)" />
-      <input type="hidden" name="version" value="@version" />
-      <input type="hidden" name="returnUrl" value="@(item.Open ? selfUrl : item.ToggleUrl)" />
-    </form>
-  }
+  @* 三个「添加至菜单」：没有脚本时各自提交（直接存）；有脚本时改成脚本请求，新项追加到菜单结构里，保存菜单时才存 *@
   @foreach (var kind in _panels)
   {
-    <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="@("np-menu-add-" + kind)" class="np-sr">
+    <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="@("np-menu-add-" + kind)" class="np-sr" data-np-menu-add="@KindOf(kind)">
       <AntiforgeryToken />
       <input type="hidden" name="action" value="@("add-" + kind)" />
       <input type="hidden" name="menu" value="@Str(menu.Id)" />
@@ -158,7 +86,7 @@
   }
 }
 
-<div class="pg-menus">
+<div class="pg-menus" data-np-menu-page="@Endpoints.MenuActionEndpoints.ItemsPath">
   @* 左栏：添加菜单项（新建时整栏变灰，同 WordPress 的 .metabox-holder-disabled） *@
   <div class="@NpClasses.Join("pg-menus__side", creating ? "is-disabled" : null)" inert="@creating">
     <h2 class="pg-menus__h2">添加菜单项</h2>
@@ -168,24 +96,27 @@
         @if (!creating)
         {
           <div class="pg-menus__section-body">
-            <form method="get" action="@query.Path" class="pg-menus__find">
+            <form method="get" action="@query.Path" class="pg-menus__find" data-np-menu-find="np-menu-list-content">
               @foreach (var hidden in Keep("type", "qc"))
               {
                 <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
               }
               <input type="hidden" name="add" value="content" />
               <label class="np-sr" for="np-menu-type">类型</label>
-              <select class="np-select" id="np-menu-type" name="type" data-np-autosubmit>
+              <select class="np-select" id="np-menu-type" name="type">
                 @foreach (var option in _model.Types)
                 {
                   <option value="@option.Value" selected="@(option.Value == _model.Type)">@option.Label</option>
                 }
               </select>
-              <label class="np-sr" for="np-menu-qc">搜索</label>
-              <input class="np-input" id="np-menu-qc" type="search" name="qc" value="@query.Text("qc")" placeholder="搜索" />
+              <span class="pg-menus__search">
+                <label class="np-sr" for="np-menu-qc">搜索</label>
+                <input class="np-input" id="np-menu-qc" type="search" name="qc" value="@query.Text("qc")" placeholder="搜索" autocomplete="off" />
+                <span class="np-spinner" hidden data-np-menu-spinner></span>
+              </span>
               <button class="np-sr" type="submit">搜索</button>
             </form>
-            <div class="pg-menus__list">
+            <div class="pg-menus__list" id="np-menu-list-content" role="group" aria-label="内容">
               @if (_model.Contents.Count == 0)
               {
                 <p class="pg-menus__nothing">未找到结果。</p>
@@ -195,9 +126,7 @@
                 <label class="np-check"><input type="checkbox" name="target" value="@Str(candidate.Id)" id="@("np-menu-c-" + Str(candidate.Id))" form="np-menu-add-content" /><span>@Caption(candidate)</span></label>
               }
             </div>
-            <p class="pg-menus__controls-row">
-              <button type="submit" class="np-btn" form="np-menu-add-content">添加至菜单</button>
-            </p>
+            @Controls("content", "np-menu-list-content")
           </div>
         }
       </details>
@@ -206,24 +135,27 @@
         @if (!creating)
         {
           <div class="pg-menus__section-body">
-            <form method="get" action="@query.Path" class="pg-menus__find">
+            <form method="get" action="@query.Path" class="pg-menus__find" data-np-menu-find="np-menu-list-term">
               @foreach (var hidden in Keep("taxonomy", "qt"))
               {
                 <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
               }
               <input type="hidden" name="add" value="term" />
               <label class="np-sr" for="np-menu-taxonomy">分类法</label>
-              <select class="np-select" id="np-menu-taxonomy" name="taxonomy" data-np-autosubmit>
+              <select class="np-select" id="np-menu-taxonomy" name="taxonomy">
                 @foreach (var option in _model.Taxonomies)
                 {
                   <option value="@option.Value" selected="@(option.Value == _model.Taxonomy)">@option.Label</option>
                 }
               </select>
-              <label class="np-sr" for="np-menu-qt">搜索</label>
-              <input class="np-input" id="np-menu-qt" type="search" name="qt" value="@query.Text("qt")" placeholder="搜索" />
+              <span class="pg-menus__search">
+                <label class="np-sr" for="np-menu-qt">搜索</label>
+                <input class="np-input" id="np-menu-qt" type="search" name="qt" value="@query.Text("qt")" placeholder="搜索" autocomplete="off" />
+                <span class="np-spinner" hidden data-np-menu-spinner></span>
+              </span>
               <button class="np-sr" type="submit">搜索</button>
             </form>
-            <div class="pg-menus__list">
+            <div class="pg-menus__list" id="np-menu-list-term" role="group" aria-label="分类法">
               @if (_model.Terms.Count == 0)
               {
                 <p class="pg-menus__nothing">未找到结果。</p>
@@ -233,9 +165,7 @@
                 <label class="np-check"><input type="checkbox" name="target" value="@Str(candidate.Id)" id="@("np-menu-t-" + Str(candidate.Id))" form="np-menu-add-term" /><span>@candidate.Label</span></label>
               }
             </div>
-            <p class="pg-menus__controls-row">
-              <button type="submit" class="np-btn" form="np-menu-add-term">添加至菜单</button>
-            </p>
+            @Controls("term", "np-menu-list-term")
           </div>
         }
       </details>
@@ -243,16 +173,18 @@
         <summary class="pg-menus__section-title">自定义链接</summary>
         @if (!creating)
         {
-          <div class="pg-menus__section-body">
+          <div class="pg-menus__section-body" data-np-menu-custom>
             <p class="pg-menus__inline">
-              <label for="np-menu-url">URL</label>
-              <input class="np-input np-mono" id="np-menu-url" name="url" placeholder="https://" form="np-menu-add-url" />
+              <label for="np-menu-url">网址</label>
+              <input class="np-input np-mono" id="np-menu-url" name="url" placeholder="https://" form="np-menu-add-url" aria-describedby="np-menu-url-error" />
             </p>
+            <p class="pg-menus__url-error" id="np-menu-url-error" hidden>请提供有效链接。</p>
             <p class="pg-menus__inline">
               <label for="np-menu-label">链接文字</label>
               <input class="np-input" id="np-menu-label" name="label" required maxlength="200" form="np-menu-add-url" />
             </p>
             <p class="pg-menus__controls-row">
+              <span class="np-spinner" hidden data-np-menu-spinner></span>
               <button type="submit" class="np-btn" form="np-menu-add-url">添加至菜单</button>
             </p>
           </div>
@@ -272,10 +204,10 @@
         <input type="hidden" name="returnUrl" value="@_model.CloseUrl" />
         <div class="pg-menus__head">
           <label for="np-menu-new-name">菜单名称</label>
-          <input class="np-input" id="np-menu-new-name" name="name" required maxlength="200" autofocus />
+          <input class="np-input" id="np-menu-new-name" name="name" required maxlength="200" autofocus aria-describedby="np-menu-name-desc" />
         </div>
         <div class="pg-menus__body">
-          <p class="pg-menus__hint">给菜单命名，然后点击「创建菜单」。</p>
+          <p class="pg-menus__hint" id="np-menu-name-desc">给菜单命名，然后点击「创建菜单」。</p>
         </div>
         <div class="pg-menus__foot">
           <button type="submit" class="np-btn np-btn--primary">创建菜单</button>
@@ -288,28 +220,27 @@
     }
     else
     {
-      <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" class="pg-menus__edit">
+      <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="np-menu-save" class="pg-menus__edit" data-np-menu-editor data-np-confirm-leave="离开这个页面，您所做的更改将丢失。">
         <AntiforgeryToken />
         <input type="hidden" name="action" value="save" />
         <input type="hidden" name="menu" value="@Str(menu!.Id)" />
         <input type="hidden" name="version" value="@version" />
         <input type="hidden" name="returnUrl" value="@selfUrl" />
+        <input type="hidden" name="structure" value="1" />
+        @* 表单的缺省按钮（在输入框里回车 = 保存菜单），排在各项「移动至」按钮前面；同 WordPress 头部那个吸底时藏起来的 #save_menu_header *@
+        <button type="submit" class="np-sr" tabindex="-1" aria-hidden="true">保存菜单</button>
         <div class="pg-menus__head">
           <label for="np-menu-name">菜单名称</label>
           <input class="np-input" id="np-menu-name" name="name" value="@menu.Name" required maxlength="200" />
         </div>
         <div class="pg-menus__body">
-          @if (_model.Items.Count == 0)
-          {
-            <p class="pg-menus__hint">从左边栏中添加菜单项目。</p>
-          }
-          else
-          {
-            <p class="pg-menus__hint">点击项目右边的箭头可显示其他配置选项。</p>
-            <div class="pg-menus__tree" role="group" aria-label="菜单项">
-              @(rows!(_model.Items))
-            </div>
-          }
+          <p class="pg-menus__hint" hidden="@hasItems" data-np-menu-empty>从左边栏中添加菜单项目。</p>
+          <p class="pg-menus__hint" hidden="@(!hasItems)" data-np-menu-instructions>将各个项目拖到您喜欢的顺序。点击项目右边的箭头可显示其他配置选项。</p>
+          @Bulk("top")
+          <ul class="pg-menus__items" id="np-menu-to-edit" aria-label="菜单项" data-np-menu-list>
+            <MenuItemRows Rows="_model.Items" />
+          </ul>
+          @Bulk("bottom")
 
           <div class="pg-menus__menu-settings">
             <h3 class="pg-menus__h3">菜单设置</h3>
@@ -329,15 +260,13 @@
                 @foreach (var location in _model.Locations)
                 {
                   <label class="np-check">
-                    <input type="checkbox" name="location" value="@location.Key" id="@("np-menu-loc-" + location.Key)" checked="@location.Checked" />
-                    <span>
-                      @location.Label
-                      @if (location.TakenBy is { } owner)
-                      {
-                        <span class="pg-menus__taken">（现在挂着「@owner」，保存后替换。）</span>
-                      }
-                    </span>
+                    <input type="checkbox" name="location" value="@location.Key" id="@("np-menu-loc-" + location.Key)" checked="@location.Checked" aria-describedby="@(location.TakenBy is null ? null : "np-menu-loc-set-" + location.Key)" />
+                    <span>@location.Label</span>
                   </label>
+                  @if (location.TakenBy is { } owner)
+                  {
+                    <span class="pg-menus__taken" id="@("np-menu-loc-set-" + location.Key)">（当前设置为：@owner）</span>
+                  }
                 }
               </div>
             </div>
@@ -345,7 +274,7 @@
         </div>
         <div class="pg-menus__foot">
           <button type="submit" class="np-btn np-btn--primary">保存菜单</button>
-          <button type="submit" class="pg-menus__link pg-menus__delete" form="np-menu-actions" name="action" value="delete" data-np-confirm="菜单项一起删除，不可恢复。">删除菜单</button>
+          <button type="submit" class="pg-menus__link pg-menus__delete" form="np-menu-actions" name="action" value="delete" formnovalidate data-np-confirm="@DeleteWarning" data-np-menu-delete>删除菜单</button>
         </div>
       </form>
     }
@@ -354,6 +283,9 @@
 
 @code {
     private static readonly string[] _panels = ["content", "term", "url"];
+
+    /// <summary>WordPress 删除菜单前的确认（nav-menu.js）。</summary>
+    private const string DeleteWarning = "您将永久删除这一菜单。\n点击「取消」停止，点击「确定」删除。";
 
     private MenuEditorModel? _model;
 
@@ -370,15 +302,47 @@
 
     private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>菜单项树按先序摊平（每项一张保存表单）。</summary>
-    private static IEnumerable<MenuItemRow> Flatten(IReadOnlyList<MenuItemRow> rows) =>
-        rows.SelectMany(static row => Flatten(row.Children).Prepend(row));
-
-    private static string Str(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static string KindOf(string panel) => panel switch
+    {
+        "content" => MenuItemKinds.Content,
+        "term" => MenuItemKinds.Term,
+        _ => MenuItemKinds.Url,
+    };
 
     private static string Caption(MenuCandidate candidate) => candidate.Note is { } note ? candidate.Label + "（" + note + "）" : candidate.Label;
 
     /// <summary>GET 表单要原样带上的其它查询串参数（去掉这个表单自己管的，以及新建与上次的错误）。</summary>
     private IEnumerable<KeyValuePair<string, string>> Keep(params string[] owned) =>
-        _model!.Query.Hidden().Where(h => h.Key is not ("add" or "new" or "error") && !owned.Contains(h.Key, StringComparer.Ordinal));
+        _model!.Query.Hidden().Where(h => h.Key is not ("add" or "new" or "error" or "item") && !owned.Contains(h.Key, StringComparer.Ordinal));
+
+    /// <summary>面板底部：「全选」（有脚本才显示，同 WordPress 的 hide-if-no-js）+ 转圈 +「添加至菜单」。</summary>
+    private static RenderFragment Controls(string panel, string list) => __builder =>
+    {
+        <p class="pg-menus__controls-row">
+          <label class="np-check pg-menus__select-all" hidden data-np-menu-select-all="@list">
+            <input type="checkbox" id="@("np-menu-all-" + panel)" /><span>全选</span>
+          </label>
+          <span class="np-spinner" hidden data-np-menu-spinner></span>
+          <button type="submit" class="np-btn" form="@("np-menu-add-" + panel)">添加至菜单</button>
+        </p>
+    };
+
+    /// <summary>「批量选择」（WordPress 5.8 起，菜单项上下各一个；只有脚本时可用，所以先藏着）。下面那个带「移除所选项目」与待删列表。</summary>
+    private static RenderFragment Bulk(string where) => __builder =>
+    {
+        <div class="pg-menus__bulk" hidden data-np-menu-bulk="@where">
+          <label class="pg-menus__bulk-button" for="@("np-menu-bulk-" + where)">
+            <input type="checkbox" id="@("np-menu-bulk-" + where)" data-np-menu-bulk-switch />
+            <span>批量选择</span>
+          </label>
+          @if (where == "bottom")
+          {
+            <button type="button" class="pg-menus__bulk-remove" hidden aria-describedby="np-menu-pending-delete" data-np-menu-bulk-remove>移除所选项目</button>
+            <div class="pg-menus__pending" id="np-menu-pending-delete" hidden data-np-menu-pending>
+              <p>选择要删除的菜单项列表：</p>
+              <ul></ul>
+            </div>
+          }
+        </div>
+    };
 }
