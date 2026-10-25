@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Services;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
+using NetPress.UI;
 
 namespace NetPress.Admin.Tests;
 
@@ -250,6 +251,23 @@ public sealed partial class AdminShellTests
 
         Assert.Contains("class=\"np-btn np-btn--primary\"", html, StringComparison.Ordinal);
         Assert.Contains("np-dialog", html, StringComparison.Ordinal);
+
+        // 两栏：左边目录（基础 → 组件 → 页面范式）链到每一节，新组件与页面范式各有锚点
+        foreach (var anchor in (string[])["ui-color", "ui-type", "ui-size", "ui-icons", "ui-postbox", "ui-settings", "ui-table", "ui-pager", "ui-views", "ui-search", "ui-header", "ui-screen", "ui-p-list", "ui-p-publish", "ui-p-settings"])
+        {
+            Assert.Contains($"id=\"{anchor}\"", html, StringComparison.Ordinal);
+            Assert.Contains($"href=\"#{anchor}\"", html, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("href=\"#ui-c1\"", html, StringComparison.Ordinal);
+
+        // 令牌值从令牌文件读、参数表从组件的 [Parameter] 反射（说明取 XML 注释），都不是手抄的
+        Assert.Contains("--npa-accent", html, StringComparison.Ordinal);
+        Assert.Contains(NpTokens.Resolve("--npa-accent")!, html, StringComparison.Ordinal);
+        Assert.DoesNotContain("没有这个令牌", html, StringComparison.Ordinal);
+        Assert.Contains("<code>Variant</code>", html, StringComparison.Ordinal);
+        Assert.Contains("外观变体。", html, StringComparison.Ordinal);
+        Assert.Contains("data-icon-fill=\"dashboard\"", html, StringComparison.Ordinal);
 
         // 作者没有 site:diagnostics：403 + 「没有权限」整页状态
         var author = await site.GetAsync("/admin/ui", site.Author, Ct);

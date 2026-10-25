@@ -1,0 +1,26 @@
+@* 规范页的一个示例：小标题 + 白底细边框的示例区（里面是真组件）。Plain 去掉白底（示例本身就是白卡片时用）。 *@
+<div class="pg-ui__demo">
+  @if (Title is not null)
+  {
+    <h3 class="pg-ui__h3">@Title</h3>
+  }
+  <div class="@NpClasses.Join("pg-ui__example", Plain ? "pg-ui__example--plain" : null, Class)">@ChildContent</div>
+</div>
+
+@code {
+    /// <summary>小标题。</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>示例区不画白底与边框。</summary>
+    [Parameter]
+    public bool Plain { get; set; }
+
+    /// <summary>示例区另加的类（排法）。</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>示例。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

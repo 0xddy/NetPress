@@ -1,0 +1,253 @@
+@* 规范页 · 组件 · 反馈：提示与状态（ui-c7）、浮层与对话框（ui-c8）、通知（ui-c12）、上传与时间线（ui-c13）。
+   下拉菜单这类浮层不打开看不见，配一个 popovertarget 的「打开」按钮；对话框、提示框直接展开。 *@
+
+<UiSection Anchor="ui-c7" Lead="横幅是 WordPress 的 .notice（左边色条）；行内提示放在表单里。">
+  <UiDemo Title="横幅" Plain>
+    <div class="np-stack np-stack--sm">
+      <NpBanner Tone="NpTone.Danger" Title="站点运行在安全模式">
+        <ChildContent>插件 acme.newsletter 缺少依赖 netpress.forms ≥ 1.3。</ChildContent>
+        <Actions><NpButton Size="NpSize.Sm" Href="/admin/ui#ui-c7">去诊断</NpButton></Actions>
+      </NpBanner>
+      <NpBanner Tone="NpTone.Warning" Title="插件「相关文章」已被自动暂停">
+        <ChildContent>10 分钟内出错 5 次。</ChildContent>
+        <Actions><NpButton Size="NpSize.Sm" Variant="NpVariant.Primary">恢复插件</NpButton></Actions>
+      </NpBanner>
+      <NpBanner Tone="NpTone.Success" Title="设置已保存。" />
+      <NpBanner Tone="NpTone.Info" Title="不可变部署：安装、卸载和更新已关闭。" />
+      <NpBanner Compact Title="2 个插件有更新。" Dismissible Id="pg-ui-banner-updates" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="行内提示" Class="np-stack np-stack--sm">
+    <NpAlert Tone="NpTone.Info">改后旧地址自动跳转。</NpAlert>
+    <NpAlert Tone="NpTone.Success">连接正常。</NpAlert>
+    <NpAlert Tone="NpTone.Warning">图片宽 4800，上传后会缩到 2560。</NpAlert>
+    <NpAlert Tone="NpTone.Danger" Alert>别名已被使用。</NpAlert>
+  </UiDemo>
+
+  <UiDemo Title="轻提示">
+    <div class="pg-ui__toasts">
+      <NpToast Tone="NpTone.Success" Message="已移至回收站。" Icon="trash" ActionText="撤销" ActionHref="/admin/ui#ui-c7" />
+      <NpToast Tone="NpTone.Info" Message="已开始检查更新。" />
+      <NpToast Tone="NpTone.Warning" Message="已发布，但特色图片没有替代文本。" />
+      <NpToast Tone="NpTone.Danger" Message="没有权限发布这篇文章。" Detail="需要「发布他人内容」能力。" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="进度、转圈、骨架">
+    <div class="np-grid pg-ui__cols">
+      <div class="np-stack np-stack--sm">
+        <NpProgress Value="64" Label="上传进度" />
+        <NpProgress Value="85" Tone="NpTone.Warning" Label="磁盘占用" />
+        <NpProgress Value="100" Tone="NpTone.Success" Label="导入进度" />
+        <NpProgress Value="42" Thin Label="重建索引" />
+        <div class="np-row">
+          <NpSpinner Size="NpSize.Sm" />
+          <NpSpinner />
+          <NpSpinner Size="NpSize.Lg" />
+        </div>
+      </div>
+      <div class="np-stack np-stack--sm">
+        <NpSkeleton Title Lines="3" />
+        <div class="np-row"><NpSkeleton Circle /><NpSkeleton Box /></div>
+      </div>
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="空状态">
+    <div class="np-grid pg-ui__cols">
+      <NpEmpty Icon="media" Title="媒体库是空的">
+        <ChildContent>上传图片、PDF 或视频。</ChildContent>
+        <Actions><NpButton Variant="NpVariant.Primary" Icon="upload">上传媒体</NpButton></Actions>
+      </NpEmpty>
+      <NpEmpty Icon="search" Title="没有找到插件">
+        <Actions><NpButton>清除搜索</NpButton></Actions>
+      </NpEmpty>
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpBanner)" />
+  <UiParams Component="typeof(NpAlert)" />
+  <UiParams Component="typeof(NpToast)" />
+  <UiParams Component="typeof(NpProgress)" />
+  <UiParams Component="typeof(NpSpinner)" />
+  <UiParams Component="typeof(NpSkeleton)" />
+  <UiParams Component="typeof(NpEmpty)" />
+</UiSection>
+
+<UiSection Anchor="ui-c8" Lead="下拉与提示框是原生 popover，对话框是原生 dialog。">
+  <UiDemo Title="下拉菜单（点「打开」）" Class="np-row">
+    <button type="button" class="np-btn" id="pg-ui-menu-btn" popovertarget="pg-ui-menu" aria-haspopup="menu">打开<NpIcon Name="chevron-down" Size="16" /></button>
+    <NpDropdown Id="pg-ui-menu" Label="行操作" Anchor="pg-ui-menu-btn">
+      <NpDropdownItem Href="/admin/ui#ui-c8" Icon="edit">编辑</NpDropdownItem>
+      <NpDropdownItem Href="/admin/ui#ui-c8" Icon="copy">复制</NpDropdownItem>
+      <NpDropdownItem Href="/admin/ui#ui-c8" Icon="external">查看</NpDropdownItem>
+      <div class="np-dropdown__sep"></div>
+      <NpDropdownItem Icon="clock" Disabled>定时发布</NpDropdownItem>
+      <NpDropdownItem Icon="trash" Danger>移至回收站</NpDropdownItem>
+    </NpDropdown>
+  </UiDemo>
+
+  <UiDemo Title="提示框（直接展开）">
+    <div class="pg-ui__tips">
+      <NpTooltip Id="pg-ui-tip-1" Text="悬停 400 ms 后出现" Open>
+        <NpIconButton Icon="help" Label="说明" aria-describedby="pg-ui-tip-1-tip" />
+      </NpTooltip>
+      <NpTooltip Id="pg-ui-tip-2" Text="在下方" Placement="bottom" Open>
+        <NpButton Size="NpSize.Sm">下方</NpButton>
+      </NpTooltip>
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="对话框（直接展开）" Plain>
+    <div class="pg-ui__dlg">
+      <NpDialog Id="pg-ui-dialog-confirm" Title="停用插件「表单」？" Open>
+        <ChildContent><p>前台表单停止工作，数据保留。</p></ChildContent>
+        <Footer>
+          <NpButton>取消</NpButton>
+          <NpButton Variant="NpVariant.Primary">停用</NpButton>
+        </Footer>
+      </NpDialog>
+      <NpDialog Id="pg-ui-dialog-danger" Title="永久删除 3 条评论？" Size="NpDialog.DialogSize.Sm" Danger Open>
+        <ChildContent><p>5 条回复会一起删除，不能恢复。</p></ChildContent>
+        <Footer>
+          <NpButton>取消</NpButton>
+          <NpButton Variant="NpVariant.Danger">永久删除</NpButton>
+        </Footer>
+      </NpDialog>
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="气泡确认（标记，没有组件）">
+    <div class="np-popconfirm np-popconfirm--danger" role="dialog" aria-labelledby="pg-ui-pop-title">
+      <span class="np-popconfirm__icon"><NpIcon Name="warning" Size="18" /></span>
+      <div class="np-popconfirm__body">
+        <strong class="np-popconfirm__title" id="pg-ui-pop-title">移至回收站？</strong>
+        <span class="np-popconfirm__text">30 天后自动清除。</span>
+      </div>
+      <div class="np-popconfirm__actions">
+        <NpButton Size="NpSize.Sm">取消</NpButton>
+        <NpButton Size="NpSize.Sm" Variant="NpVariant.Danger">移至回收站</NpButton>
+      </div>
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpDropdown)" />
+  <UiParams Component="typeof(NpDropdownItem)" />
+  <UiParams Component="typeof(NpTooltip)" />
+  <UiParams Component="typeof(NpDialog)" />
+</UiSection>
+
+<UiSection Anchor="ui-c12" Lead="通知卡片（标记 np-notify，没有组件），里面的图标与按钮用现有组件。">
+  <UiDemo Title="四种色调" Plain>
+    <div class="np-notify-stack" role="region" aria-label="通知" aria-live="polite">
+      @foreach (var notice in Notices)
+      {
+        <div class="@("np-notify np-notify--" + notice.Tone)" role="@notice.Role">
+          <span class="np-notify__icon"><NpIcon Name="@notice.Icon" Size="20" /></span>
+          <div class="np-notify__body">
+            <strong class="np-notify__title">@notice.Title</strong>
+            <span class="np-notify__text">@notice.Text</span>
+            <span class="np-notify__meta">@notice.Meta</span>
+            <div class="np-notify__actions"><NpButton Size="NpSize.Sm" Href="/admin/ui#ui-c12">@notice.Action</NpButton></div>
+          </div>
+          <NpIconButton Icon="close" Label="关闭这条通知" Size="NpSize.Sm" class="np-notify__close" />
+        </div>
+      }
+    </div>
+  </UiDemo>
+</UiSection>
+
+<UiSection Anchor="ui-c13" Lead="拖放区、上传队列与时间线是标记（np-dropzone、np-upload-list、np-timeline），没有组件。">
+  <UiDemo Title="拖放区：默认 / 拖入中">
+    <div class="np-grid pg-ui__cols">
+      <div class="np-dropzone">
+        <span class="np-dropzone__icon"><NpIcon Name="upload" Size="24" /></span>
+        <span class="np-dropzone__title">把文件拖到这里</span>
+        <span class="np-text-sm">最大上传文件大小：64 MB</span>
+        <NpButton Size="NpSize.Sm">选择文件</NpButton>
+      </div>
+      <div class="np-dropzone is-over">
+        <span class="np-dropzone__icon"><NpIcon Name="upload" Size="24" /></span>
+        <span class="np-strong">松开上传 5 个文件</span>
+        <span class="np-text-sm">最大上传文件大小：64 MB</span>
+        <span class="np-btn np-btn--sm" aria-hidden="true">选择文件</span>
+      </div>
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="上传队列">
+    <ul class="np-upload-list">
+      <li class="np-upload-item">
+        <span class="np-upload-item__icon"><NpIcon Name="media" Size="18" /></span>
+        <div class="np-upload-item__main">
+          <span class="np-upload-item__name">qinling-autumn-02.jpg</span>
+          <div class="np-upload-item__meta">
+            <NpProgress Value="64" Label="qinling-autumn-02.jpg 上传进度" />
+            <span class="np-num">64% · 4.6 / 7.2 MB</span>
+          </div>
+        </div>
+        <div class="np-upload-item__actions"><NpIconButton Icon="close" Label="取消上传 qinling-autumn-02.jpg" Size="NpSize.Sm" /></div>
+      </li>
+      <li class="np-upload-item" data-state="done">
+        <span class="np-upload-item__icon"><NpIcon Name="pages" Size="18" /></span>
+        <div class="np-upload-item__main">
+          <span class="np-upload-item__name">chuanxi-route-map.pdf</span>
+          <div class="np-upload-item__meta"><span>已上传 · 2.1 MB</span><a href="/admin/ui#ui-c13">查看</a></div>
+        </div>
+        <div class="np-upload-item__actions"><NpIconButton Icon="copy" Label="复制链接 chuanxi-route-map.pdf" Size="NpSize.Sm" /></div>
+      </li>
+      <li class="np-upload-item" data-state="failed">
+        <span class="np-upload-item__icon"><NpIcon Name="media" Size="18" /></span>
+        <div class="np-upload-item__main">
+          <span class="np-upload-item__name">wugongshan-camp-4k.mov</span>
+          <div class="np-upload-item__meta"><span>超过 64 MB 上限</span></div>
+        </div>
+        <div class="np-upload-item__actions">
+          <NpButton Size="NpSize.Sm" Variant="NpVariant.Ghost">重试</NpButton>
+          <NpIconButton Icon="close" Label="从队列移除 wugongshan-camp-4k.mov" Size="NpSize.Sm" />
+        </div>
+      </li>
+    </ul>
+  </UiDemo>
+
+  <UiDemo Title="时间线">
+    <ol class="np-timeline">
+      @foreach (var entry in Timeline)
+      {
+        <li class="np-timeline__item">
+          <span class="@entry.DotClass"><NpIcon Name="@entry.Icon" Size="14" /></span>
+          <div class="np-timeline__main">
+            <div class="np-timeline__head">
+              <span class="np-timeline__title">@entry.Title</span>
+              <time class="np-timeline__time" datetime="@entry.Iso">@entry.Time</time>
+            </div>
+            <p class="np-timeline__text">@entry.Text</p>
+          </div>
+        </li>
+      }
+    </ol>
+  </UiDemo>
+</UiSection>
+
+@code {
+    private static readonly Notice[] Notices =
+    [
+        new("danger", "error", "alert", "插件「相关文章」已被自动暂停", "10 分钟内出错 5 次。", "今天 09:12 · 插件", "查看原因"),
+        new("success", "success", null, "3 个插件已更新", "表单 1.3.2、活动日历 2.1.0、邮件订阅 1.4.1。", "今天 03:00 · 自动更新", "查看"),
+        new("warning", "warning", null, "sitemap.rebuild 连续失败 3 次", "10:30 再试一次。", "今天 08:40 · 任务队列", "去任务队列"),
+        new("info", "info", null, "陈晓提交了一篇待审文章", "「徒步鞋的选择与保养」", "今天 10:42", "去审核"),
+    ];
+
+    private static readonly Entry[] Timeline =
+    [
+        new("np-timeline__dot np-timeline__dot--success", "check", "发布文章", "2026-10-23T17:02:00+08:00", "17:02", "周以宁 发布了《秋日登山装备清单》"),
+        new("np-timeline__dot np-timeline__dot--danger", "error", "登录失败", "2026-10-23T16:40:00+08:00", "16:40", "zhou 连续 3 次密码不对，已锁定 15 分钟"),
+        new("np-timeline__dot np-timeline__dot--warning", "roles", "修改角色", "2026-10-23T15:18:00+08:00", "15:18", "周以宁 把 陈晓 从「作者」改为「编辑」"),
+        new("np-timeline__dot", "settings", "修改设置", "2026-10-23T10:05:00+08:00", "10:05", "周以宁 修改了 常规 › 副标题"),
+    ];
+
+    private sealed record Notice(string Tone, string Icon, string? Role, string Title, string Text, string Meta, string Action);
+
+    private sealed record Entry(string DotClass, string Icon, string Title, string Iso, string Time, string Text);
+}

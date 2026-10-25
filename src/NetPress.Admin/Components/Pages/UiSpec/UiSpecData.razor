@@ -1,0 +1,171 @@
+@* 规范页 · 组件 · 数据：表格（ui-table）、工具条（ui-c6）、分页（ui-pager）、视图链接（ui-views）、搜索框（ui-search）。 *@
+
+<UiSection Anchor="ui-table" Lead="WordPress 的 .widefat.striped：白底细边、表头 14、斑马纹；外面一层横向滚动。">
+  <UiDemo Title="斑马纹、可排序表头（按日期降序）、底部重复表头" Plain>
+    <NpTable Caption="文章">
+      <Header>@SortRow</Header>
+      <ChildContent>
+        @foreach (var row in Rows)
+        {
+          <tr>
+            <td><strong><a class="np-cell-title" href="/admin/ui#ui-table">@row.Title</a>@if (row.State is not null)
+              {
+                <span class="np-cell-state"> — @row.State</span>
+              }</strong></td>
+            <td>@row.Author</td>
+            <td>@row.Date</td>
+          </tr>
+        }
+      </ChildContent>
+      <Footer>@SortRow</Footer>
+    </NpTable>
+  </UiDemo>
+
+  <UiDemo Title="无斑马纹（Striped=false）、紧凑（Compact）" Plain>
+    <div class="np-grid pg-ui__cols">
+      <NpTable Caption="无斑马纹" Striped="false">
+        <Header><tr><th scope="col">插件</th><th scope="col">版本</th></tr></Header>
+        <ChildContent>
+          <tr><td>表单</td><td>1.3.2</td></tr>
+          <tr><td>活动日历</td><td>2.1.0</td></tr>
+          <tr><td>邮件订阅</td><td>1.4.1</td></tr>
+        </ChildContent>
+      </NpTable>
+      <NpTable Caption="紧凑" Compact>
+        <Header><tr><th scope="col">插件</th><th scope="col">版本</th></tr></Header>
+        <ChildContent>
+          <tr><td>表单</td><td>1.3.2</td></tr>
+          <tr><td>活动日历</td><td>2.1.0</td></tr>
+          <tr><td>邮件订阅</td><td>1.4.1</td></tr>
+        </ChildContent>
+      </NpTable>
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="居中对齐（Middle）+ 骨架行" Plain>
+    <NpTable Caption="正在加载的文章" Middle aria-busy="true">
+      <Header><tr><th scope="col">标题</th><th scope="col">作者</th><th scope="col">日期</th></tr></Header>
+      <ChildContent>
+        <NpSkeleton Rows="3" Columns="3" />
+      </ChildContent>
+    </NpTable>
+  </UiDemo>
+
+  <UiDemo Title="空表" Plain>
+    <NpTable Caption="没有文章">
+      <Header><tr><th scope="col">标题</th><th scope="col">作者</th><th scope="col">日期</th></tr></Header>
+      <ChildContent>
+        <NpTableEmpty Columns="3" Title="未找到文章。" />
+      </ChildContent>
+    </NpTable>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpTable)" />
+  <UiParams Component="typeof(NpSortHeader)" />
+  <UiParams Component="typeof(NpTableEmpty)" />
+</UiSection>
+
+<UiSection Anchor="ui-c6" Lead="WordPress 的 .tablenav：批量操作、筛选、右边分页；表格上下各一条。">
+  <UiDemo Title="上方工具条" Plain>
+    <NpToolbar>
+      <Bulk>
+        <label class="np-sr" for="pg-ui-c6-bulk">选择批量操作</label>
+        <select class="np-select" id="pg-ui-c6-bulk"><option>批量操作</option><option>编辑</option><option>移至回收站</option></select>
+        <button type="button" class="np-btn">应用</button>
+      </Bulk>
+      <ChildContent>
+        <label class="np-sr" for="pg-ui-c6-cat">按分类筛选</label>
+        <select class="np-select" id="pg-ui-c6-cat"><option>所有分类</option><option>装备</option></select>
+        <label class="np-sr" for="pg-ui-c6-author">按作者筛选</label>
+        <select class="np-select" id="pg-ui-c6-author"><option>所有作者</option><option>周以宁</option></select>
+        <button type="button" class="np-btn">筛选</button>
+      </ChildContent>
+      <End>
+        <NpPagination Id="pg-ui-c6-pager" Page="1" PageCount="7" Total="128" UrlFor="@PagerUrl" />
+      </End>
+    </NpToolbar>
+  </UiDemo>
+
+  <UiDemo Title="筛选条" Plain>
+    <div class="np-filterbar">
+      <span>筛选：</span>
+      <NpChip Key="作者：" RemoveHref="/admin/ui#ui-c6">周以宁</NpChip>
+      <NpChip Key="分类：" RemoveHref="/admin/ui#ui-c6">装备</NpChip>
+      <a class="np-btn np-btn--link" href="/admin/ui#ui-c6">清除筛选</a>
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpToolbar)" />
+</UiSection>
+
+<UiSection Anchor="ui-pager" Lead="WordPress 的 .tablenav-pages：翻页是链接，当前页框回车跳页；只有一页时只写条数。">
+  <UiDemo Title="第一页 / 中间 / 最后一页 / 只有一页">
+    <div class="np-stack np-stack--sm pg-ui__pagers">
+      <NpPagination Id="pg-ui-pager-first" Page="1" PageCount="5" Total="98" UrlFor="@PagerUrl" />
+      <NpPagination Id="pg-ui-pager-mid" Page="3" PageCount="5" Total="98" UrlFor="@PagerUrl" />
+      <NpPagination Id="pg-ui-pager-last" Page="5" PageCount="5" Total="98" UrlFor="@PagerUrl" />
+      <NpPagination Id="pg-ui-pager-one" Page="1" Total="4" UrlFor="@PagerUrl" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="带「每页」">
+    <div class="pg-ui__pagers">
+      <NpPagination Id="pg-ui-pager-size" Page="2" PageCount="5" Total="98" PageSize="20" PageSizes="PageSizes" UrlFor="@PagerUrl" />
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpPagination)" />
+</UiSection>
+
+<UiSection Anchor="ui-views" Lead="WordPress 的 .subsubsub；Items 是一串 NpViewLink（名字、地址、条数、是否当前）。">
+  <UiDemo Title="视图链接">
+    <NpViews Label="按状态筛选" Items="Views" />
+  </UiDemo>
+
+  <UiParams Component="typeof(NpViews)" />
+</UiSection>
+
+<UiSection Anchor="ui-search" Lead="列表页的 p.search-box；Filter 是插件、主题页的版式。">
+  <UiDemo Title="列表搜索框">
+    <NpSearchBox Id="pg-ui-search-list" Button="搜索文章" Value="装备" />
+  </UiDemo>
+
+  <UiDemo Title="Filter">
+    <NpSearchBox Id="pg-ui-search-filter" Button="搜索插件" Filter />
+  </UiDemo>
+
+  <UiParams Component="typeof(NpSearchBox)" />
+</UiSection>
+
+@code {
+    private static readonly Row[] Rows =
+    [
+        new("秋日登山装备清单", null, "周以宁", "已发布 2026-10-23"),
+        new("武功山两天一夜露营攻略", "等待复审", "陈晓", "最后修改 2026-10-22"),
+        new("川西环线路书", "草稿", "周以宁", "最后修改 2026-10-21"),
+    ];
+
+    private static readonly NpViewLink[] Views =
+    [
+        new("全部", "/admin/ui#ui-views", 128, true),
+        new("我的", "/admin/ui#ui-views", 41, false),
+        new("已发布", "/admin/ui#ui-views", 120, false),
+        new("草稿", "/admin/ui#ui-views", 5, false),
+        new("回收站", "/admin/ui#ui-views", 3, false),
+    ];
+
+    private static readonly int[] PageSizes = [20, 50, 100];
+
+    private static string PagerUrl(int page) => "/admin/ui?page=" + page.ToString(System.Globalization.CultureInfo.InvariantCulture) + "#ui-pager";
+
+    private RenderFragment SortRow => __builder =>
+    {
+        <tr>
+          <NpSortHeader Label="标题" Url="/admin/ui?orderby=title#ui-table" />
+          <th scope="col" class="pg-ui__col-author">作者</th>
+          <NpSortHeader Label="日期" Url="/admin/ui?order=asc#ui-table" Sorted="desc" class="pg-ui__col-date" />
+        </tr>
+    };
+
+    private sealed record Row(string Title, string? State, string Author, string Date);
+}

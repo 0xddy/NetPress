@@ -1,0 +1,230 @@
+@* 规范页 · 组件 · 表单：输入框（ui-c2）、选择器（ui-c10）、复选单选与开关（ui-c14）、日期与时间（ui-c11）、
+   表单布局与校验（ui-c3）、设置表（ui-settings）。 *@
+
+<UiSection Anchor="ui-c2" Lead="默认 40 高，标签在上；页面级设置放进设置表。">
+  <UiDemo Title="尺寸与标题输入">
+    <div class="np-grid pg-ui__grid">
+      <NpInput Id="pg-ui-c2-sm" Label="紧凑" Size="NpSize.Sm" Value="秋日登山装备清单" />
+      <NpInput Id="pg-ui-c2-md" Label="默认" Value="秋日登山装备清单" />
+      <NpInput Id="pg-ui-c2-lg" Label="加大" Size="NpSize.Lg" Value="秋日登山装备清单" />
+    </div>
+    <NpInput Id="pg-ui-c2-title" Label="标题" Title Placeholder="添加标题" />
+  </UiDemo>
+
+  <UiDemo Title="类型">
+    <div class="np-grid pg-ui__grid">
+      <NpInput Id="pg-ui-c2-text" Label="文字" Value="周以宁" />
+      <NpInput Id="pg-ui-c2-mail" Label="邮箱" Type="email" Value="zhou@@shanhai.example.com" />
+      <NpInput Id="pg-ui-c2-url" Label="网址" Type="url" Prefix="https://" Value="shanhai.example.com" />
+      <NpInput Id="pg-ui-c2-search" Label="搜索" Type="search" Icon="search" Placeholder="搜索文章" Clearable />
+      <NpInput Id="pg-ui-c2-num" Label="每页" Type="number" Suffix="篇" Value="10" Help="1–50。" />
+      <NpInput Id="pg-ui-c2-mono" Label="令牌" Mono ReadOnly Value="np_pat_7f3c9a12e4b8" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="前后缀、清除、显示密码、字数">
+    <div class="np-grid pg-ui__grid">
+      <NpInput Id="pg-ui-c2-slug" Label="别名" Prefix="/posts/" Value="qiuri-dengshan" />
+      <NpInput Id="pg-ui-c2-clear" Label="可清除" Clearable Value="徒步" />
+      <NpInput Id="pg-ui-c2-pass" Label="密码" Type="password" ShowPassword Value="" />
+      <NpInput Id="pg-ui-c2-count" Label="SEO 标题" MaxLength="60" ShowCount Value="秋日登山装备清单：从鞋到睡袋" />
+      <NpInput Id="pg-ui-c2-over" Label="字数超限" MaxLength="12" ShowCount Value="秋日登山装备清单：从鞋说起" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="错误、只读、禁用">
+    <div class="np-grid pg-ui__grid">
+      <NpInput Id="pg-ui-c2-err" Label="别名" Required Value="wugongshan" Error="别名已被使用。" />
+      <NpInput Id="pg-ui-c2-ro" Label="站点地址" ReadOnly Value="https://shanhai.example.com" />
+      <NpInput Id="pg-ui-c2-dis" Label="数据目录" Disabled Value="/var/lib/netpress" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="多行文本与数字">
+    <div class="np-grid pg-ui__grid">
+      <NpTextarea Id="pg-ui-c2-ta" Label="摘要" Rows="3" MaxLength="300" ShowCount Value="一份按季节整理的登山装备清单。" />
+      <NpTextarea Id="pg-ui-c2-ta2" Label="robots 附加规则" Rows="3" Mono Placeholder="Disallow: /admin" />
+      <NpNumberInput Id="pg-ui-c2-n1" Label="每页条数" Value="20" Min="5" Max="100" Step="5" Help="5–100，步长 5。" />
+      <NpNumberInput Id="pg-ui-c2-n2" Label="名额" Value="30" Min="0" Unit="人" Split />
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpInput)" />
+  <UiParams Component="typeof(NpTextarea)" />
+  <UiParams Component="typeof(NpNumberInput)" />
+</UiSection>
+
+<UiSection Anchor="ui-c10" Lead="原生 select；选项是一串 NpOption（值、文字、禁用、分组、说明）。">
+  <UiDemo Title="下拉">
+    <div class="np-grid pg-ui__grid">
+      <NpSelect Id="pg-ui-c10-1" Name="pg-ui-c10-1" Label="状态" Value="draft" Options="StatusOptions" />
+      <NpSelect Id="pg-ui-c10-2" Name="pg-ui-c10-2" Label="分组" Value="gear" Options="GroupedOptions" />
+      <NpSelect Id="pg-ui-c10-3" Name="pg-ui-c10-3" Label="时区" Placeholder="选择时区" Options="ZoneOptions" />
+      <NpSelect Id="pg-ui-c10-4" Name="pg-ui-c10-4" Label="紧凑" Size="NpSize.Sm" Value="draft" Options="StatusOptions" />
+      <NpSelect Id="pg-ui-c10-6" Name="pg-ui-c10-6" Label="角色" Required Value="" Placeholder="选择角色" Options="RoleOptions" Error="请选择角色。" />
+      <NpSelect Id="pg-ui-c10-8" Name="pg-ui-c10-8" Label="禁用" Disabled Value="draft" Options="StatusOptions" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="媒体">
+    <div class="np-grid pg-ui__grid">
+      <NpMediaField Id="pg-ui-c10-media" Name="pg-ui-c10-media" Label="特色图片" Mime="image/" Wide />
+      <NpMediaField Id="pg-ui-c10-icon" Name="pg-ui-c10-icon" Label="图标" Mime="image/" Value="12" FileName="shanhai-icon.png" />
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpSelect)" />
+  <UiParams Component="typeof(NpMediaField)" />
+</UiSection>
+
+<UiSection Anchor="ui-c14">
+  <UiDemo Title="复选框">
+    <div class="np-grid pg-ui__grid">
+      <div class="np-stack np-stack--sm">
+        <NpCheckbox Id="pg-ui-c14-1" Text="允许评论" Value="true" />
+        <NpCheckbox Id="pg-ui-c14-2" Text="置顶" />
+        <NpCheckbox Id="pg-ui-c14-3" Text="全选本页" Indeterminate Value="true" />
+        <NpCheckbox Id="pg-ui-c14-5" Text="同时删除它的数据" Help="表单、报名记录、上传的附件。" />
+      </div>
+      <div class="np-stack np-stack--sm">
+        <NpCheckbox Id="pg-ui-c14-6" Text="禁用" Disabled />
+        <NpCheckbox Id="pg-ui-c14-7" Text="我已备份数据库" Required Error="删除前必须确认。" />
+      </div>
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="单选：竖排 / 横排 / 卡片 / 禁用">
+    <div class="np-grid pg-ui__cols">
+      <NpRadioGroup Name="pg-ui-c14-r1" Id="pg-ui-c14-r1" Label="您的主页显示" Value="latest" Options="HomeOptions" />
+      <NpRadioGroup Name="pg-ui-c14-r2" Id="pg-ui-c14-r2" Label="日期格式" Value="iso" Vertical="false" Options="DateOptions" />
+      <NpRadioGroup Name="pg-ui-c14-r3" Id="pg-ui-c14-r3" Label="自动更新" Value="security" Cards Options="UpdateOptions" />
+      <NpRadioGroup Name="pg-ui-c14-r4" Id="pg-ui-c14-r4" Label="布局" Value="two" Disabled Options="LayoutOptions" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="开关">
+    <div class="np-grid pg-ui__grid">
+      <div class="np-stack np-stack--sm">
+        <NpSwitch Id="pg-ui-c14-s1" Text="开" Value="true" />
+        <NpSwitch Id="pg-ui-c14-s2" Text="关" />
+        <NpSwitch Id="pg-ui-c14-s4" Text="正在切换" Value="true" Busy />
+      </div>
+      <div class="np-stack np-stack--sm">
+        <NpSwitch Id="pg-ui-c14-s5" Text="禁用" Disabled />
+        <NpSwitch Id="pg-ui-c14-s7" Text="自动更新" Error="不可变部署下不能自动更新。" />
+      </div>
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpCheckbox)" />
+  <UiParams Component="typeof(NpRadioGroup)" />
+  <UiParams Component="typeof(NpSwitch)" />
+</UiSection>
+
+<UiSection Anchor="ui-c11" Lead="NpInput 的 Type 给 date 或 datetime-local；npui.js 换成 NP/UI 的日期面板，没有脚本时是原生输入框。">
+  <UiDemo Title="日期与日期时间">
+    <div class="np-grid pg-ui__grid">
+      <NpInput Id="pg-ui-c11-1" Label="活动日期" Type="date" Value="2026-10-25" />
+      <NpInput Id="pg-ui-c11-2" Label="截止日期" Type="date" />
+      <NpInput Id="pg-ui-c11-3" Label="结束日期" Type="date" Value="2026-10-20" Error="早于开始日期。" />
+      <NpInput Id="pg-ui-c11-4" Label="定时发布" Type="datetime-local" Value="2026-10-25T08:00" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="日期范围（标记，没有组件）">
+    <div class="np-range" role="group" aria-label="日期范围">
+      <span><NpIcon Name="calendar" Size="16" /></span>
+      <input aria-label="开始日期" placeholder="开始日期" />
+      <span class="np-range__sep">至</span>
+      <input aria-label="结束日期" placeholder="结束日期" />
+    </div>
+  </UiDemo>
+</UiSection>
+
+<UiSection Anchor="ui-c3" Lead="对话框、侧栏里的表单用上方标签（NpFields）；页面级设置用设置表。">
+  <UiDemo Title="上方标签">
+    <div class="pg-ui__form">
+      <NpFields>
+        <NpInput Id="pg-ui-c3-term" Label="名称" Required Value="装备" />
+        <NpInput Id="pg-ui-c3-slug" Label="别名" Value="gear" Help="小写字母、数字和连字符。" />
+        <NpField For="pg-ui-c3-parent" Label="父级分类">
+          <select class="np-select" id="pg-ui-c3-parent"><option>无</option><option>户外</option></select>
+        </NpField>
+      </NpFields>
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="错误汇总" Plain>
+    <NpErrorSummary Errors="FormErrors" Anchors="FormAnchors" />
+  </UiDemo>
+
+  <UiDemo Title="保存条：无改动 / 有改动 / 正在保存 / 已保存 / 失败">
+    <div class="np-stack np-stack--sm">
+      <NpSaveBar Static CancelHref="/admin/ui#ui-c3" />
+      <NpSaveBar Static Dirty CancelHref="/admin/ui#ui-c3" />
+      <NpSaveBar Static Saving CancelHref="/admin/ui#ui-c3" />
+      <NpSaveBar Static SavedAt="17:02" CancelHref="/admin/ui#ui-c3" />
+      <NpSaveBar Static Error="保存失败：数据库连接超时。" CancelHref="/admin/ui#ui-c3" />
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpFields)" />
+  <UiParams Component="typeof(NpField)" />
+  <UiParams Component="typeof(NpErrorSummary)" />
+  <UiParams Component="typeof(NpSaveBar)" />
+</UiSection>
+
+<UiSection Anchor="ui-settings" Lead="WordPress 的 .form-table：标签列 210，窄屏变成上方标签。">
+  <UiDemo Title="设置表" Plain>
+    <NpSettings>
+      <NpSettingsRow For="pg-ui-set-name" Label="站点标题" Required>
+        <NpInput Id="pg-ui-set-name" Value="山海" />
+      </NpSettingsRow>
+      <NpSettingsRow For="pg-ui-set-tag" Label="副标题" Help="用几句话解释一下这个站点的内容。">
+        <NpInput Id="pg-ui-set-tag" Value="一个关于山和海的记录" />
+      </NpSettingsRow>
+      <NpSettingsRow For="pg-ui-set-mail" Label="管理员邮箱" Error="邮箱格式不对。">
+        <NpInput Id="pg-ui-set-mail" Type="email" Value="zhou@@" />
+      </NpSettingsRow>
+      <NpSettingsRow Label="您的主页显示">
+        <NpRadioGroup Name="pg-ui-set-home" Id="pg-ui-set-home" Value="latest" Options="HomeOptions" aria-label="您的主页显示" />
+      </NpSettingsRow>
+    </NpSettings>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpSettings)" />
+  <UiParams Component="typeof(NpSettingsRow)" />
+</UiSection>
+
+@code {
+    private static readonly string[] FormErrors = ["标题不能为空。", "别名已被使用。", "插件「表单」拒绝保存：必填项「报名截止」没有填。"];
+
+    private static readonly string[] FormAnchors = ["pg-ui-c3-term", "pg-ui-c3-slug"];
+
+    private static readonly NpOption[] HomeOptions = [new("latest", "您的最新文章"), new("page", "一个静态页面")];
+
+    private static readonly NpOption[] DateOptions = [new("iso", "2026-10-23"), new("cn", "2026 年 10 月 23 日"), new("us", "10/23/2026")];
+
+    private static readonly NpOption[] UpdateOptions =
+    [
+        new("security", "安全更新") { Description = "只自动装安全补丁。" },
+        new("all", "全部更新") { Description = "主版本也自动装。" },
+        new("off", "不自动更新"),
+    ];
+
+    private static readonly NpOption[] LayoutOptions = [new("two", "两栏"), new("one", "单栏")];
+
+    private static readonly NpOption[] StatusOptions = [new("draft", "草稿"), new("pending", "等待复审"), new("published", "已发布"), new("private", "私密", true)];
+
+    private static readonly NpOption[] GroupedOptions =
+    [
+        new("gear", "装备", Group: "分类"),
+        new("route", "路线", Group: "分类"),
+        new("hiking", "徒步", Group: "标签"),
+        new("camping", "露营", Group: "标签"),
+    ];
+
+    private static readonly NpOption[] ZoneOptions = [new("utc", "UTC+0"), new("shanghai", "上海")];
+
+    private static readonly NpOption[] RoleOptions = [new("author", "作者"), new("editor", "编辑"), new("administrator", "管理员")];
+}

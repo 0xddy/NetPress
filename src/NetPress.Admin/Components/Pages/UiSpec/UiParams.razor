@@ -1,0 +1,47 @@
+@* 参数表：组件真实的 [Parameter]（反射得来，见 UiParamDocs），说明取组件源码的 XML 注释。 *@
+<div class="pg-ui__api">
+  <h3 class="pg-ui__h3"><code>@Component.Name</code> 参数</h3>
+  <NpTable Caption="@(Component.Name + " 参数")" Compact class="pg-ui__params">
+    <Header>
+      <tr>
+        <th scope="col" class="pg-ui__p-name">参数</th>
+        <th scope="col">说明</th>
+        <th scope="col" class="pg-ui__p-type">类型</th>
+        <th scope="col" class="pg-ui__p-def">缺省</th>
+      </tr>
+    </Header>
+    <ChildContent>
+      @foreach (var param in UiParamDocs.For(Component))
+      {
+        <tr>
+          <td class="pg-ui__p-name"><code>@param.Name</code>@if (param.Required)
+            {
+              <span class="pg-ui__p-req">必填</span>
+            }</td>
+          <td class="pg-ui__p-doc">@foreach (var run in param.Summary)
+            {
+              if (run.Code)
+              {
+                <code>@run.Text</code>
+              }
+              else
+              {
+                @run.Text
+              }
+            }</td>
+          <td class="pg-ui__p-type"><span class="pg-ui__mono">@param.Type</span>@if (param.Values.Count > 0)
+            {
+              <span class="pg-ui__p-values">@string.Join(" · ", param.Values)</span>
+            }</td>
+          <td class="pg-ui__p-def"><span class="pg-ui__p-def-label">缺省 </span><span class="pg-ui__mono">@(param.Default ?? "—")</span></td>
+        </tr>
+      }
+    </ChildContent>
+  </NpTable>
+</div>
+
+@code {
+    /// <summary>组件类型。</summary>
+    [Parameter, EditorRequired]
+    public Type Component { get; set; } = typeof(object);
+}

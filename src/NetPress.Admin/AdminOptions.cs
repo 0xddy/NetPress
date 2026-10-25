@@ -9,7 +9,7 @@ public sealed class AdminOptions
     /// <summary>后台地址前缀（固定 <c>/admin</c>；页面路由在组件上写死，这里只给外壳拼链接用）。</summary>
     public string BasePath { get; } = "/admin";
 
-    /// <summary>是否提供样板页 <c>/admin/ui</c>（用真组件逐一渲染规范 C1–C14；需要 <c>site:diagnostics</c>）。</summary>
+    /// <summary>是否提供规范页 <c>/admin/ui</c>（NP/UI 的活规范：令牌、组件与页面范式，用真组件渲染；需要 <c>site:diagnostics</c>）。</summary>
     public bool UiBoard { get; set; } = true;
 
     /// <summary>

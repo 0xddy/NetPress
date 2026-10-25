@@ -1,0 +1,259 @@
+@* 规范页 · 基础：颜色、字体、尺寸与圆角、图标。值都从令牌文件读（NpTokens），色块与字号样本用规范页 CSS 里每个令牌一条的类
+   （pg-ui__sw--*、pg-ui__fs--* …，CSP 不许行内样式）；图标从 NpIcons 的名字表逐个画。 *@
+
+<UiSection Anchor="ui-color" Lead="页面只用语义令牌（--npa-*），不直接写色值，也不用色板令牌。">
+  @foreach (var (title, tokens) in Colors)
+  {
+    <UiDemo Title="@title" Plain>
+      <ul class="pg-ui__swatches">
+        @foreach (var (name, label) in tokens)
+        {
+          <li class="pg-ui__swatch">
+            <span class="@("pg-ui__sw pg-ui__sw--" + Short(name))" aria-hidden="true"></span>
+            <span class="pg-ui__swatch-label">@label</span>
+            <code class="pg-ui__swatch-name">@name</code>
+            <span class="pg-ui__swatch-value">@Value(name)@if (Alias(name) is { } alias)
+              {
+                <span class="pg-ui__swatch-alias"> · @alias</span>
+              }</span>
+          </li>
+        }
+      </ul>
+    </UiDemo>
+  }
+</UiSection>
+
+<UiSection Anchor="ui-type" Lead="字体栈与 WordPress 后台相同，中文按系统回退。">
+  <UiDemo Title="字号与行高">
+    <ul class="pg-ui__scale">
+      @foreach (var (size, label) in FontSizes)
+      {
+        <li class="pg-ui__scale-row">
+          <span class="@("pg-ui__fs pg-ui__fs--" + size)">秋日登山装备清单 Aa 0123</span>
+          <span class="pg-ui__scale-meta"><code>--npa-fs-@size</code> @Value("--npa-fs-" + size)@if (NpTokens.Find("--npa-lh-" + size) is not null)
+            {
+              <text> / <code>--npa-lh-@size</code> @Value("--npa-lh-" + size)</text>
+            } · @label</span>
+        </li>
+      }
+    </ul>
+  </UiDemo>
+
+  <UiDemo Title="字重">
+    <ul class="pg-ui__scale">
+      @foreach (var (weight, label) in FontWeights)
+      {
+        <li class="pg-ui__scale-row">
+          <span class="@("pg-ui__fs pg-ui__fs--lg pg-ui__fw--" + weight)">秋日登山装备清单 Aa 0123</span>
+          <span class="pg-ui__scale-meta"><code>--npa-fw-@weight</code> @Value("--npa-fw-" + weight) · @label</span>
+        </li>
+      }
+    </ul>
+  </UiDemo>
+
+  <UiDemo Title="字体">
+    <ul class="pg-ui__scale">
+      <li class="pg-ui__scale-row">
+        <span class="pg-ui__fs pg-ui__fs--lg">后台正文 The quick brown fox 0123</span>
+        <span class="pg-ui__scale-meta"><code>--npa-font</code> @Value("--npa-font")</span>
+      </li>
+      <li class="pg-ui__scale-row">
+        <span class="pg-ui__fs pg-ui__fs--lg pg-ui__ff--mono">site.url = https://example.com/ 0123</span>
+        <span class="pg-ui__scale-meta"><code>--npa-font-mono</code> @Value("--npa-font-mono")</span>
+      </li>
+    </ul>
+  </UiDemo>
+</UiSection>
+
+<UiSection Anchor="ui-size" Lead="尺寸、圆角、阴影与层级都写成 var(--npa-*)；字号、圆角、阴影、z-index 不许写字面值。">
+  <UiDemo Title="控件高度">
+    <ul class="pg-ui__boxes">
+      @foreach (var (size, label) in Heights)
+      {
+        <li class="pg-ui__box-item">
+          <span class="@("pg-ui__bar-h pg-ui__h--" + size)" aria-hidden="true"></span>
+          <code>--npa-h-@size</code>
+          <span class="pg-ui__swatch-value">@Value("--npa-h-" + size) · @label</span>
+        </li>
+      }
+    </ul>
+  </UiDemo>
+
+  <UiDemo Title="圆角">
+    <ul class="pg-ui__boxes">
+      @foreach (var (size, label) in Radii)
+      {
+        <li class="pg-ui__box-item">
+          <span class="@("pg-ui__radius pg-ui__r--" + size)" aria-hidden="true"></span>
+          <code>--npa-r-@size</code>
+          <span class="pg-ui__swatch-value">@Value("--npa-r-" + size) · @label</span>
+        </li>
+      }
+    </ul>
+  </UiDemo>
+
+  <UiDemo Title="间距">
+    <ul class="pg-ui__spaces">
+      @foreach (var size in Spaces)
+      {
+        <li class="pg-ui__space-row">
+          <code>--npa-sp-@size</code>
+          <span class="pg-ui__swatch-value">@Value("--npa-sp-" + size)</span>
+          <span class="@("pg-ui__bar-w pg-ui__sp--" + size)" aria-hidden="true"></span>
+        </li>
+      }
+    </ul>
+  </UiDemo>
+
+  <UiDemo Title="阴影" Class="pg-ui__shadow-demo">
+    <ul class="pg-ui__boxes pg-ui__boxes--wide">
+      @foreach (var (name, label) in Shadows)
+      {
+        <li class="pg-ui__box-item">
+          <span class="@("pg-ui__shadow pg-ui__shadow--" + name)" aria-hidden="true"></span>
+          <code>--npa-shadow-@name</code>
+          <span class="pg-ui__swatch-value">@label</span>
+        </li>
+      }
+    </ul>
+  </UiDemo>
+
+  <UiDemo Title="版式与层级" Plain>
+    <div class="np-grid pg-ui__cols">
+      <NpTable Caption="版式令牌" Compact>
+        <Header><tr><th scope="col">令牌</th><th scope="col">值</th><th scope="col">用途</th></tr></Header>
+        <ChildContent>
+          @foreach (var (name, label) in Layout)
+          {
+            <tr><td><code>@name</code></td><td class="pg-ui__mono">@Value(name)</td><td>@label</td></tr>
+          }
+        </ChildContent>
+      </NpTable>
+      <NpTable Caption="层级令牌" Compact>
+        <Header><tr><th scope="col">令牌</th><th scope="col">值</th><th scope="col">用途</th></tr></Header>
+        <ChildContent>
+          @foreach (var (name, label) in Layers)
+          {
+            <tr><td><code>@name</code></td><td class="pg-ui__mono">@Value(name)</td><td>@label</td></tr>
+          }
+        </ChildContent>
+      </NpTable>
+    </div>
+  </UiDemo>
+</UiSection>
+
+<UiSection Anchor="ui-icons" Lead="Filled 先找 Dashicon，再找自画实心，都没有就画线性图标。">
+  <UiDemo Title="@("Dashicons（" + NpIcons.DashiconNames.Count + " 个，Filled 优先）")">
+    <ul class="pg-ui__icons">
+      @foreach (var name in NpIcons.DashiconNames)
+      {
+        <li class="pg-ui__icon"><NpIcon Name="@name" Size="20" Filled /><code>@name</code></li>
+      }
+    </ul>
+  </UiDemo>
+
+  <UiDemo Title="@("自画实心（" + NpIcons.FilledNames.Count + " 个）")">
+    <ul class="pg-ui__icons">
+      @foreach (var name in NpIcons.FilledNames)
+      {
+        <li class="pg-ui__icon"><svg data-icon-fill="@name" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="@NpIcons.FindFilled(name)"></path></svg><code>@name</code></li>
+      }
+    </ul>
+  </UiDemo>
+
+  <UiDemo Title="@("线性（" + NpIcons.Count + " 个，缺省）")">
+    <ul class="pg-ui__icons">
+      @foreach (var name in StrokeNames)
+      {
+        <li class="pg-ui__icon"><NpIcon Name="@name" Size="24" /><code>@name</code></li>
+      }
+    </ul>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpIcon)" />
+</UiSection>
+
+@code {
+    private static readonly string[] StrokeNames = [.. NpIcons.Names.Order(StringComparer.Ordinal)];
+
+    private static readonly (string Title, (string Name, string Label)[] Tokens)[] Colors =
+    [
+        ("文字", [
+            ("--npa-text-heading", "标题"), ("--npa-text-body", "正文"), ("--npa-text", "输入、强调"), ("--npa-text-th", "表头"),
+            ("--npa-text-2", "次要"), ("--npa-text-3", "说明、元信息"), ("--npa-text-placeholder", "占位"), ("--npa-text-disabled", "禁用"),
+        ]),
+        ("主题色与链接", [
+            ("--npa-accent", "主题色"), ("--npa-accent-hover", "主题色悬停"), ("--npa-accent-active", "主题色按下"), ("--npa-link", "链接"),
+            ("--npa-link-hover", "链接悬停"), ("--npa-focus", "焦点环"), ("--npa-accent-soft", "启用行底"), ("--npa-accent-soft-2", "选中行底"),
+        ]),
+        ("线", [
+            ("--npa-border", "卡片、表格"), ("--npa-border-subtle", "卡片内分隔"), ("--npa-border-light", "编辑器分隔"),
+            ("--npa-border-input", "输入框"), ("--npa-border-strong", "芯片、虚线框"), ("--npa-border-emphasis", "排序箭头"),
+        ]),
+        ("底与面", [
+            ("--npa-bg", "页面底"), ("--npa-surface", "卡片、表格"), ("--npa-surface-subtle", "斑马纹、悬停"), ("--npa-surface-muted", "禁用、分组"),
+            ("--npa-surface-sunken", "骨架、轨道"), ("--npa-surface-inverse", "提示气泡"),
+        ]),
+        ("状态", [
+            ("--npa-success-fg", "成功文字"), ("--npa-success-bg", "成功浅底"), ("--npa-success-line", "成功边线"), ("--npa-success-solid", "成功图标"),
+            ("--npa-warning-fg", "警告文字"), ("--npa-warning-bg", "警告浅底"), ("--npa-warning-line", "警告边线"), ("--npa-warning-solid", "警告图标"),
+            ("--npa-danger-fg", "错误文字"), ("--npa-danger-bg", "错误浅底"), ("--npa-danger-line", "错误边线"), ("--npa-danger-link", "删除链接"),
+            ("--npa-info-fg", "提示文字"), ("--npa-info-bg", "提示浅底"), ("--npa-info-line", "提示边线"), ("--npa-info-solid", "提示图标"),
+        ]),
+        ("管理栏与菜单", [
+            ("--npa-chrome-bg", "管理栏、菜单"), ("--npa-chrome-bg-2", "子菜单"), ("--npa-chrome-bg-3", "下拉第二段"), ("--npa-chrome-text", "菜单文字"),
+            ("--npa-chrome-text-2", "子菜单文字"), ("--npa-chrome-icon", "菜单图标"), ("--npa-chrome-hover", "悬停"), ("--npa-chrome-current", "当前项"),
+        ]),
+        ("计数与控件", [
+            ("--npa-bubble-bg", "菜单待办数"), ("--npa-bubble-alert", "待审评论数"), ("--npa-count-bg", "计数"), ("--npa-control-checked", "选中"),
+            ("--npa-chip-bg", "芯片"), ("--npa-code-bg", "行内代码"),
+        ]),
+    ];
+
+    private static readonly (string Size, string Label)[] FontSizes =
+    [
+        ("xs", "计数角标"), ("sm", "小字"), ("md", "正文、按钮"), ("lg", "表头、表单、卡片标题"), ("xl", "分区标题"),
+        ("2xl", "对话框标题"), ("3xl", "页面标题"), ("4xl", "大号数字"), ("content", "经典编辑器正文"),
+    ];
+
+    private static readonly (string Weight, string Label)[] FontWeights = [("regular", "正文"), ("medium", "按钮"), ("semibold", "标题、强调")];
+
+    private static readonly (string Size, string Label)[] Heights = [("xs", "小"), ("sm", "紧凑"), ("md", "默认"), ("lg", "加大")];
+
+    private static readonly (string Size, string Label)[] Radii = [("xs", "按钮、输入"), ("sm", "按钮、输入"), ("md", "焦点环"), ("lg", "卡片"), ("xl", "大卡片"), ("full", "圆")];
+
+    private static readonly string[] Spaces = ["0-5", "1", "1-5", "2", "2-5", "3", "4", "5", "6", "8", "10", "12", "16"];
+
+    private static readonly (string Name, string Label)[] Shadows = [("1", "卡片、表格"), ("2", "浮起"), ("3", "下拉、弹出"), ("4", "对话框"), ("menu", "菜单弹出"), ("popover", "气泡")];
+
+    private static readonly (string Name, string Label)[] Layout =
+    [
+        ("--npa-adminbar-h", "管理栏高"), ("--npa-menu-w", "左侧菜单宽"), ("--npa-menu-folded-w", "收起的菜单宽"), ("--npa-page-px", "主区左内边距"),
+        ("--npa-page-pt", "主区上边距"), ("--npa-form-max", "表单最大宽"), ("--npa-read-max", "阅读最大宽"), ("--npa-aside-w", "编辑页侧栏宽"),
+        ("--npa-th-w", "设置表标签列"),
+    ];
+
+    private static readonly (string Name, string Label)[] Layers =
+    [
+        ("--npa-z-raise", "略高一层"), ("--npa-z-sticky", "吸顶"), ("--npa-z-sidebar", "左侧菜单"), ("--npa-z-flyout", "菜单弹出"),
+        ("--npa-z-topbar", "管理栏"), ("--npa-z-popover", "下拉、气泡"), ("--npa-z-drawer", "抽屉"), ("--npa-z-dialog", "对话框"),
+        ("--npa-z-toast", "轻提示"), ("--npa-z-tooltip", "提示"),
+    ];
+
+    private static string Short(string name) => name["--npa-".Length..];
+
+    private static string Value(string name) => NpTokens.Resolve(name) ?? "（没有这个令牌）";
+
+    /// <summary>语义令牌直接指向色板时的色板名（<c>gray-700</c>）；指向别的语义令牌或是组合值时不写。</summary>
+    private static string? Alias(string name)
+    {
+        const string Prefix = "var(--npa-";
+        if (NpTokens.Find(name) is not { } raw || !raw.StartsWith(Prefix, StringComparison.Ordinal) || !raw.EndsWith(')') || raw.IndexOf('(', Prefix.Length) >= 0)
+        {
+            return null;
+        }
+
+        var target = raw[Prefix.Length..^1];
+        return NpTokens.Names.Contains("--npa-" + target) ? null : target;
+    }
+}

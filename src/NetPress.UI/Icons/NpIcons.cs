@@ -9,6 +9,12 @@ public static partial class NpIcons
     /// <summary>全部图标名，按字母序。</summary>
     public static IReadOnlyCollection<string> Names => Paths.Keys;
 
+    /// <summary>有自画实心版（<see cref="FindFilled"/>，20 网格、evenodd）的图标名，按字母序。</summary>
+    public static IReadOnlyList<string> FilledNames => Sorted.Filled;
+
+    /// <summary>有 WordPress Dashicon（<see cref="FindDashicon"/>，20 网格）的图标名，按字母序；<c>NpIcon Filled</c> 先用这一套。</summary>
+    public static IReadOnlyList<string> DashiconNames => Sorted.Dashicons;
+
     /// <summary>某个名字的路径；没有时为 <see langword="null"/>。</summary>
     /// <param name="name">图标名。</param>
     /// <returns>SVG 路径数据。</returns>
@@ -33,4 +39,12 @@ public static partial class NpIcons
     /// <param name="name">图标名。</param>
     /// <returns>有则为 <see langword="true"/>。</returns>
     public static bool Contains(string? name) => name is not null && Paths.ContainsKey(name);
+
+    /// <summary>排好序的名字表；放在嵌套类里，第一次用到时才建（路径表在另一个分部文件里，静态字段的初始化顺序跨文件不定）。</summary>
+    private static class Sorted
+    {
+        public static readonly string[] Filled = [.. FilledPaths.Keys.Order(StringComparer.Ordinal)];
+
+        public static readonly string[] Dashicons = [.. DashiconPaths.Keys.Order(StringComparer.Ordinal)];
+    }
 }

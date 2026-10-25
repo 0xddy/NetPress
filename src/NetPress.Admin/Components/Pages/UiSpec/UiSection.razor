@@ -1,0 +1,23 @@
+@* 规范页的一节：id 是目录里的锚点，标题从目录（UiToc）取，下面可选一句话说这是什么。 *@
+<section class="pg-ui__sec" id="@Anchor" aria-labelledby="@(Anchor + "-title")">
+  <h2 class="pg-ui__h2" id="@(Anchor + "-title")">@UiToc.Label(Anchor)</h2>
+  @if (Lead is not null)
+  {
+    <p class="pg-ui__lead">@Lead</p>
+  }
+  @ChildContent
+</section>
+
+@code {
+    /// <summary>锚点（目录里的 id）。</summary>
+    [Parameter, EditorRequired]
+    public string Anchor { get; set; } = "";
+
+    /// <summary>一句话：这是什么、对应 WordPress 的哪一块。</summary>
+    [Parameter]
+    public string? Lead { get; set; }
+
+    /// <summary>示例与参数表。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

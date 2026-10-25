@@ -11,7 +11,14 @@ NetPress 后台组件库：Blazor 组件 `Np*` 只输出「后台设计规范 ·
 - **渲染方式**：能用原生 HTML 的不用交互式电路——对话框用 `<dialog>`、下拉和气泡用 `popover`、折叠用 `<details>`；行为由 `npui.js` 按 `data-np-*` 属性挂载，无 JS 时退化成可用的样子。只有要来回取数据、拖拽后保存、批量进度的才标 `@rendermode InteractiveServer`。
 - **文案**：组件内置的字符串走 `NpText`（可被 `IStringLocalizer` 替换），不写死在标记里；预留英文长 30–50% 的空间。
 - **每个组件配 bUnit 快照**（`tests/NetPress.UI.Tests`）：每个变体与状态一张，锁定结构、类名与 ARIA。
-- **评审清单**：外观与规范一致、状态齐全、键盘可操作、ARIA 正确、写明渲染方式与无 JS 退化、文案可翻译、窄屏可用、样板页（`/admin/ui`）有条目、快照已更新。
+- **评审清单**：外观与规范一致、状态齐全、键盘可操作、ARIA 正确、写明渲染方式与无 JS 退化、文案可翻译、窄屏可用、规范页（`/admin/ui`）有条目、快照已更新。
+
+## 查询入口
+
+- `NpIcons`：`Names`（线性，24 网格）、`FilledNames`（自画实心，20 网格）、`DashiconNames`（WordPress Dashicons），`Find` / `FindFilled` / `FindDashicon` 取路径。
+- `NpTokens`：语义令牌名 `Names`、令牌文件里的写法 `Find`、`var()` 展开到色板后的值 `Resolve`；两份令牌文件作为嵌入资源随程序集附带。
+
+后台规范页 `/admin/ui` 用它们画图标表与色板；组件的参数表由反射 `[Parameter]` 得来，说明取 XML 注释。
 
 ## 版本
 

@@ -15,4 +15,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <!-- 令牌文件随程序集附带，NpTokens 从这里读语义令牌的名字与取值（后台的规范页 /admin/ui 用它画色板与字号表） -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../client/npui/src/tokens/palette.css" LogicalName="NetPress.UI.Tokens.palette.css" Visible="false" />
+    <EmbeddedResource Include="../../client/npui/src/tokens/semantic.css" LogicalName="NetPress.UI.Tokens.semantic.css" Visible="false" />
+  </ItemGroup>
+
 </Project>

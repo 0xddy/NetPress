@@ -1,0 +1,110 @@
+@* 规范页 · 组件 · 导航：页头（ui-header）、标签页与分段（ui-c5）、显示选项（ui-screen）、外壳（ui-c9）。 *@
+
+<UiSection Anchor="ui-header" Lead="WordPress 的 h1.wp-heading-inline + .page-title-action。">
+  <UiDemo Title="标题 + 紧凑按钮">
+    <NpPageHeader Title="文章">
+      <Actions><NpButton Href="/admin/ui#ui-header" Size="NpSize.Sm">写文章</NpButton></Actions>
+    </NpPageHeader>
+  </UiDemo>
+
+  <UiDemo Title="返回链接 + 一句说明">
+    <NpPageHeader Title="编辑文章" BackUrl="/admin/ui#ui-header" BackLabel="文章" Description="草稿 · 上次保存 17:02" />
+  </UiDemo>
+
+  <UiDemo Title="面包屑">
+    <NpPageHeader Title="表单 1.3.2">
+      <Crumbs><a href="/admin/ui#ui-header">插件</a><span class="np-crumbs__sep" aria-hidden="true">/</span><span>表单</span></Crumbs>
+    </NpPageHeader>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpPageHeader)" />
+</UiSection>
+
+<UiSection Anchor="ui-c5">
+  <UiDemo Title="标签页">
+    <NpTabs Id="pg-ui-tabs" Label="按状态筛选" Value="all">
+      <NpTab Value="all" Label="全部" Count="128">全部 128 篇。</NpTab>
+      <NpTab Value="published" Label="已发布" Count="120">已发布 120 篇。</NpTab>
+      <NpTab Value="pending" Label="等待复审" Count="3">等待复审 3 篇。</NpTab>
+      <NpTab Value="trash" Label="回收站" Icon="trash">回收站里 5 篇。</NpTab>
+    </NpTabs>
+  </UiDemo>
+
+  <UiDemo Title="居中（Card）">
+    <NpTabs Id="pg-ui-tabs-card" Label="设置分组" Value="status" Card>
+      <NpTab Value="status" Label="状态">状态。</NpTab>
+      <NpTab Value="info" Label="信息">信息。</NpTab>
+    </NpTabs>
+  </UiDemo>
+
+  <UiDemo Title="分段" Class="np-stack np-stack--sm">
+    <div class="np-row">
+      <NpSegmented Name="pg-ui-seg-view" Label="视图" Value="list" Options="ViewSegments" />
+      <NpSegmented Name="pg-ui-seg-icon" Label="视图" Value="grid" Options="ViewSegments" IconOnly />
+      <NpSegmented Name="pg-ui-seg-dis" Label="视图" Value="list" Options="ViewSegments" Disabled />
+    </div>
+    <NpSegmented Label="媒体类型" Value="image" Options="MediaSegments" UrlFor="@(static v => "/admin/ui?type=" + v + "#ui-c5")" />
+  </UiDemo>
+
+  <UiParams Component="typeof(NpTabs)" />
+  <UiParams Component="typeof(NpTab)" />
+  <UiParams Component="typeof(NpSegmented)" />
+</UiSection>
+
+<UiSection Anchor="ui-screen" Lead="WordPress 的 #screen-meta：放进外壳的 ScreenMeta 插槽，从管理栏下沿垂下来；窄屏不显示。">
+  <UiDemo Title="显示选项（点标签展开）" Class="pg-ui__screen">
+    <NpScreenMeta Id="pg-ui-screen-options">
+      <fieldset class="np-fieldset">
+        <legend class="np-screen-meta__legend">栏目</legend>
+        <div class="np-screen-meta__row">
+          <label class="np-check"><input type="checkbox" checked />作者</label>
+          <label class="np-check"><input type="checkbox" checked />分类</label>
+          <label class="np-check"><input type="checkbox" />标签</label>
+          <label class="np-check"><input type="checkbox" checked />日期</label>
+        </div>
+      </fieldset>
+      <fieldset class="np-fieldset">
+        <legend class="np-screen-meta__legend">分页</legend>
+        <label for="pg-ui-screen-per">每页的项目数：</label>
+        <input class="np-input np-screen-meta__number" id="pg-ui-screen-per" type="number" min="1" max="999" value="20" />
+      </fieldset>
+      <p class="np-screen-meta__submit"><button type="button" class="np-btn np-btn--primary">应用</button></p>
+    </NpScreenMeta>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpScreenMeta)" />
+</UiSection>
+
+<UiSection Anchor="ui-c9" Lead="NpShell 排出管理栏、左侧菜单、主区；左侧菜单是 NpSidebar。">
+  <UiDemo Title="左侧菜单（假数据）" Plain>
+    <div class="pg-ui__side">
+      <NpSidebar Sections="MenuSections" Label="示例菜单" />
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpShell)" />
+  <UiParams Component="typeof(NpSidebar)" />
+</UiSection>
+
+@code {
+    private static readonly NpSegment[] ViewSegments = [new("list", "列表", "list"), new("grid", "网格", "grid")];
+
+    private static readonly NpSegment[] MediaSegments = [new("image", "图片"), new("video", "视频"), new("doc", "文档")];
+
+    private static readonly NpMenuSection[] MenuSections =
+    [
+        new(null, [new NpMenuItem("ui-dashboard", "仪表盘", "/admin/ui#ui-c9", "dashboard")]),
+        new("内容", [
+            new NpMenuItem("ui-posts", "文章", "/admin/ui#ui-c9", "posts", IsCurrent: true, Children: [
+                new NpMenuItem("ui-posts-all", "所有文章", "/admin/ui#ui-c9", IsCurrent: true),
+                new NpMenuItem("ui-posts-new", "写文章", "/admin/ui#ui-c9"),
+            ]),
+            new NpMenuItem("ui-media", "媒体", "/admin/ui#ui-c9", "media"),
+            new NpMenuItem("ui-comments", "评论", "/admin/ui#ui-c9", "comments", Badge: 7, BadgeAlert: true),
+        ]),
+        new("管理", [
+            new NpMenuItem("ui-plugins", "插件", "/admin/ui#ui-c9", "plugins", Badge: 2),
+            new NpMenuItem("ui-settings", "设置", "/admin/ui#ui-c9", "settings"),
+        ]),
+    ];
+}
