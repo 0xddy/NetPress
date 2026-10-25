@@ -14,6 +14,18 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-25 · 后台交互照 WordPress 逐页复刻、分类目录与固定链接设置</h2>
+<p>复刻的样子对上之后，用户接连指出：「点击编辑都是有展开动画效果，现在很多地方只复刻了样子，没有复刻动画效果」「点击新建分类可以这样快捷新建，而不是跳转到新建页面去」「分类页面也和 wp 不太一致」「wp 的设计是至少有一个默认 Uncategorized 分类」「分类路径不应该写死 category，应该和 wp 一样在固定路径设置里面可以设置，复刻 wp 页面的时候除了页面也要搞清楚交互效果，然后逐页修复现在的页面」，还拿截图要求编辑页顶部的间距微调、固定链接加下划线。做法定在 <a href="40-admin-wp-interactions.html">40</a>。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>处理</th></tr>
+  <tr><td>动效</td><td>盘点 WordPress 后台 JS（slideDown / slideUp / fadeTo / animate）与 CSS 过渡，写 <code>behaviors/slide.ts</code>（jQuery 等价，swing 用 linear() 逐点、fast 200ms、减少动效时不动）；「发布」框、显示选项、关提示、菜单项、评论回复、主题详情、站点健康圆环等逐处接上，requestAnimationFrame 逐帧与 WordPress 曲线对照</td></tr>
+  <tr><td>逐页交互</td><td>五组代理并行，每页先从 WordPress 那一页加载的脚本把交互列成清单（40 各组），再实现：列表的快速编辑 / 批量编辑 / 列显隐 / Shift 选一段；编辑页的标签建议与常用标签、自动保存、预览先存、编辑框拖放与 1 / 2 栏；修订页滑块；评论就地批准 / 垃圾 / 撤销与行内回复；用户密码生成与强度；媒体库附件详情、无限滚动、拖入上传；菜单拖动排序与缩进；插件就地更新 / 删除、即时搜索、详情弹窗；主题详情浮层；模板编辑器就地保存；仪表盘小工具拖放与快速草稿；站点健康；登录抖动；安装向导密码</td></tr>
+  <tr><td>分类目录</td><td>编辑页「+ 添加分类」就地新建（Ajax、高亮、父级下拉刷新）与「最多使用」；分类目录 / 标签页照 edit-tags.php；默认分类（新站与旧站都补上「未分类」，不能删，没分类的文章落到它，删分类时孤儿文章归它）与设置 → 撰写；SDK 加 <code>TaxonomyBuilder.DefaultTerm</code></td></tr>
+  <tr><td>固定链接</td><td>设置 → 固定链接照 options-permalink.php：常用结构、自定义结构与「可用标签」按钮、分类 / 标签前缀；路由器支持全部十个结构标签与「朴素」<code>/?p=</code>，按 ID 找（<code>RouteValues.ContentId</code>）；改结构后旧链接按别名猜 301</td></tr>
+  <tr><td>全站统一</td><td>表单提交后的结果在经典后台页面是标题下可关闭的提示条（区块编辑器仍是 snackbar）；<code>[hidden]</code> 与 hide-if 压过页面 CSS；读屏播报 <code>speak.ts</code>、提示条 <code>notice.ts</code></td></tr>
+  <tr><td>验证</td><td>后台测试 199、NP/UI 196、内容 341、内核 209、架构 47、CLI 11；npui vitest 169、editor 444；各组新增 E2E（内容、评论用户、媒体菜单、插件主题、站点）与 axe 扫描</td></tr>
+</table></div>
+
 <h2>2026-10-25 · 后台照 WordPress 7.1 复刻：NP/UI 推翻重来、全部后台页面对照重做、经典编辑器缺省</h2>
 <p>用户对石墨方案的界面与交互不满意：「直接按 WordPress 复刻吧……现有的 NP/UI 设计推翻重来，NetPress 后台管理页面也重构」；之后陆续要求侧栏图标、菜单悬停的「粘性」切换、改页面前先看 WordPress 对应页「不要靠猜」、媒体库交互、缺省用经典编辑器、字体一样、图标直接用 Dashicons、「发布」框照 WordPress。契约见 <a href="39-admin-wp.html">39</a>。</p>
 <div class="tbl-wrap"><table>
