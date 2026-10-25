@@ -165,14 +165,14 @@ public sealed class MediaListService(
         // Without 会顺手去掉页码：翻页（与网格往下滚动取下一页）要把它留着
         var withoutPanels = query.Without(PanelKeys);
         var listQuery = ListQuery.Parse(query.Page > 1 ? ListQuery.Parse(withoutPanels).With("page", query.Page.ToString(CultureInfo.InvariantCulture), resetPage: false) : withoutPanels);
-        var view =(listQuery.Text("mode") ?? listQuery.Text("view")) == "list" ? "list" : "grid";
+        var view = (listQuery.Text("mode") ?? listQuery.Text("view")) == "list" ? "list" : "grid";
         if (view == "grid")
         {
             // 网格一页 80 项（WordPress 媒体网格 Query 的 posts_per_page），往下滚动再一页页接上
             listQuery = listQuery.WithDefaultPageSize(GridPageSize);
         }
 
-        var type =listQuery.Text("mime") is { } raw && TypeFilters.Any(t => t.Key.Length > 0 && t.Key == raw) ? raw : "";
+        var type = listQuery.Text("mime") is { } raw && TypeFilters.Any(t => t.Key.Length > 0 && t.Key == raw) ? raw : "";
         var selected = TypeFilters.First(t => t.Key == type);
         var author = editOthers ? (type == MineKey ? admin.UserId ?? -1 : listQuery.Author) : admin.UserId ?? -1;
         var page = await media.QueryAsync(
