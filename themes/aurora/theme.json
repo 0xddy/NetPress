@@ -10,6 +10,7 @@
   "menus": { "primary": "主导航", "footer": "页脚链接" },
   "regions": { "sidebar": "侧栏", "footer-widgets": "页脚区块" },
   "imageSizes": { "card": { "width": 640, "height": 360, "crop": true } },
+  "templates": { "custom": [ { "name": "page-no-title", "title": "无标题页面", "for": [ "page" ] } ] },
   "settings": {
     "color": {
       "palette": [

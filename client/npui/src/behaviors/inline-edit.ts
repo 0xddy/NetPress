@@ -233,7 +233,17 @@ function edit(button: Element): void {
 
   setValue(editRow, "[data-np-inline-orig-date]", `${data.aa}-${data.mm}-${data.jj}T${data.hh}:${data.mn}`);
   setValue(editRow, "[data-np-inline-field='order']", data.order);
-  setValue(editRow, "[data-np-inline-field='template']", data.template);
+
+  // 模板：下拉里没有这一行的模板（换过主题）就补一项（同作者的做法，文字就用那个值）；空值选「默认模板」
+  const template = editRow.querySelector<HTMLSelectElement>("[data-np-inline-field='template']");
+  if (template !== null) {
+    const name = data.template ?? "";
+    if (name !== "" && ![...template.options].some((option) => option.value === name)) {
+      template.prepend(new Option(name, name));
+    }
+
+    template.value = name === "" ? "default" : name;
+  }
 
   // 作者：下拉里没有这一行的作者就补一项（同 WordPress）；只有一个人可选时照样显示（WordPress 的 hide_if_only_one_author 在快速编辑里是关的）
   const author = editRow.querySelector<HTMLSelectElement>("[data-np-inline-field='author']");

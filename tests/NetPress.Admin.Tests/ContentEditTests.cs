@@ -409,6 +409,79 @@ public sealed partial class ContentEditTests
         Assert.DoesNotContain("value=\"trash\"", page.Body, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task 模板是主题声明的那几项的下拉()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", Ct);
+        const string path = "/admin/content/page/new";
+
+        // 页面：aurora 的 theme.json 给 page 声明了 page-no-title，「页面属性」框里出下拉（默认模板 + 无标题页面），不再是文本框
+        var page = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("<select class=\"np-select\" id=\"np-edit-template\" name=\"template\">", page.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"default\" selected>默认模板</option>", page.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"page-no-title\">无标题页面</option>", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"template\" value=", page.Body, StringComparison.Ordinal);
+
+        // 区块版式侧栏「模板与作者」里也是下拉
+        var blocks = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
+        Assert.Contains("id=\"np-edit-template\"", blocks.Body, StringComparison.Ordinal);
+        Assert.Contains(">无标题页面</option>", blocks.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("留空用默认模板", blocks.Body, StringComparison.Ordinal);
+
+        // 文章：主题没给它声明模板，整项不出（同 WordPress get_page_templates() 为空）
+        var post = await site.GetAsync(NewPath, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, post.StatusCode);
+        Assert.DoesNotContain("name=\"template\"", post.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-edit-template", post.Body, StringComparison.Ordinal);
+
+        // 不在清单里的名字：报 WordPress 的原话
+        var (bad, h1) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("template", "no-such-template"));
+        var rejected = await site.FormAsync(path, bad, site.Admin, h1, Ct);
+        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
+        Assert.Contains("无效的页面模板。", rejected.Body, StringComparison.Ordinal);
+
+        // 清单里的名字：存下来，重新打开时选中
+        var (good, h2) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("template", "page-no-title"));
+        var created = await site.FormAsync(path, good, site.Admin, h2, Ct);
+        Redirected(created);
+        var id = long.Parse(PathOf(created.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture);
+        Assert.Equal("page-no-title", (await GetAsync(site, id)).Template);
+        var reopened = await site.GetAsync($"/admin/content/page/{id}", site.Admin, Ct);
+        Assert.Contains("<option value=\"page-no-title\" selected>无标题页面</option>", reopened.Body, StringComparison.Ordinal);
+
+        // 「默认模板」（值 default）= 清空
+        var (cleared, h3) = await FormAsync(site, $"/admin/content/page/{id}", site.Admin, ("action", "publish"), ("id", Id(id)), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("template", Services.ContentEditService.DefaultTemplate));
+        Redirected(await site.FormAsync($"/admin/content/page/{id}", cleared, site.Admin, h3, Ct));
+        Assert.Null((await GetAsync(site, id)).Template);
+    }
+
+    [Fact]
+    public async Task 原来的模板不在清单里也能原样保存()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", Ct);
+        long id;
+        await using (var scope = site.Site.CreateScope())
+        {
+            // 换过主题留下来的模板名（aurora 没有声明它）
+            var result = await scope.ServiceProvider.GetRequiredService<IContentStore>()
+                .SaveAsync(new ContentDraft("page") { Title = "老页面", Status = ContentStatus.Published, Template = "legacy-page", AuthorId = site.Admin.GetUserId() }, Ct);
+            Assert.False(result.Vetoed, string.Join("；", result.Messages));
+            id = result.Content!.Id;
+        }
+
+        // 下拉里仍列出它（文字就用那个值）并选中
+        var path = $"/admin/content/page/{id}";
+        var opened = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains("<option value=\"legacy-page\" selected>legacy-page</option>", opened.Body, StringComparison.Ordinal);
+
+        var (fields, headers) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("id", Id(id)), ("title", "老页面"), ("mode", "text"), ("text", "正文"), ("template", "legacy-page"));
+        Redirected(await site.FormAsync(path, fields, site.Admin, headers, Ct));
+        Assert.Equal("legacy-page", (await GetAsync(site, id)).Template);
+    }
+
+    private static string Id(long id) => id.ToString(CultureInfo.InvariantCulture);
+
     private static async Task<long> SeedPostAsync(AdminSite site, string title, string status, System.Security.Claims.ClaimsPrincipal author)
     {
         await using var scope = site.Site.CreateScope();

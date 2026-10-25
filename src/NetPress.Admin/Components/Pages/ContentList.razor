@@ -433,7 +433,16 @@
                     }
                     @if (quick.HasTemplate)
                     {
-                      <label class="pg-inline__field"><span class="pg-inline__title">模板</span><span class="pg-inline__input"><input type="text" class="np-input" name="template" form="np-inline-form" placeholder="默认模板" data-np-inline-field="template" /></span></label>
+                      @* 照 WordPress inline_edit()：模板是个下拉，第一项「默认模板」（值 default） *@
+                      <label class="pg-inline__field"><span class="pg-inline__title">模板</span>
+                        <select class="np-select" name="template" form="np-inline-form" data-np-inline-field="template">
+                          <option value="@ContentEditService.DefaultTemplate">默认模板</option>
+                          @foreach (var option in quick.Templates)
+                          {
+                            <option value="@option.Value">@option.Label</option>
+                          }
+                        </select>
+                      </label>
                     }
                     @foreach (var panel in flat)
                     {
@@ -563,7 +572,17 @@
                     }
                     @if (quick.HasTemplate)
                     {
-                      <label class="pg-inline__field"><span class="pg-inline__title">模板</span><span class="pg-inline__input"><input type="text" class="np-input" name="template" form="np-actions" placeholder="— 无更改 —" /></span></label>
+                      @* 照 WordPress 批量编辑：同一个模板下拉，最前面多一项「— 无更改 —」（NetPress 用空串，和其他字段一致） *@
+                      <label class="pg-inline__field"><span class="pg-inline__title">模板</span>
+                        <select class="np-select" name="template" form="np-actions">
+                          <option value="">— 无更改 —</option>
+                          <option value="@ContentEditService.DefaultTemplate">默认模板</option>
+                          @foreach (var option in quick.Templates)
+                          {
+                            <option value="@option.Value">@option.Label</option>
+                          }
+                        </select>
+                      </label>
                     }
                     @if (quick.HasComments)
                     {

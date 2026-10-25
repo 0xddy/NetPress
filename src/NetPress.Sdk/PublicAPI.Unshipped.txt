@@ -1636,3 +1636,52 @@ override NetPress.Comments.CommentNormalizing.ToString() -> string!
 static NetPress.Comments.CommentNormalizing.operator !=(NetPress.Comments.CommentNormalizing? left, NetPress.Comments.CommentNormalizing? right) -> bool
 static NetPress.Comments.CommentNormalizing.operator ==(NetPress.Comments.CommentNormalizing? left, NetPress.Comments.CommentNormalizing? right) -> bool
 static readonly NetPress.Comments.CommentHooks.Normalize -> NetPress.Hooks.KeyedAsyncFilterHook<NetPress.Comments.CommentDraft!, NetPress.Comments.CommentNormalizing!>!
+
+NetPress.Themes.ContentTemplate
+NetPress.Themes.ContentTemplate.<Clone>$() -> NetPress.Themes.ContentTemplate!
+NetPress.Themes.ContentTemplate.ContentTemplate(string! Name, string! Title) -> void
+NetPress.Themes.ContentTemplate.Deconstruct(out string! Name, out string! Title) -> void
+NetPress.Themes.ContentTemplate.Equals(NetPress.Themes.ContentTemplate? other) -> bool
+NetPress.Themes.ContentTemplate.Name.get -> string!
+NetPress.Themes.ContentTemplate.Name.init -> void
+NetPress.Themes.ContentTemplate.Title.get -> string!
+NetPress.Themes.ContentTemplate.Title.init -> void
+NetPress.Themes.CustomTemplate
+NetPress.Themes.CustomTemplate.<Clone>$() -> NetPress.Themes.CustomTemplate!
+NetPress.Themes.CustomTemplate.CustomTemplate() -> void
+NetPress.Themes.CustomTemplate.Equals(NetPress.Themes.CustomTemplate? other) -> bool
+NetPress.Themes.CustomTemplate.For.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Themes.CustomTemplate.For.set -> void
+NetPress.Themes.CustomTemplate.Name.get -> string!
+NetPress.Themes.CustomTemplate.Name.set -> void
+NetPress.Themes.CustomTemplate.Title.get -> string!
+NetPress.Themes.CustomTemplate.Title.set -> void
+NetPress.Themes.IContentTemplates
+NetPress.Themes.IContentTemplates.ForTypeAsync(string! type, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Themes.ContentTemplate!>!>!
+NetPress.Themes.ThemeManifest.Templates.get -> NetPress.Themes.ThemeTemplates!
+NetPress.Themes.ThemeManifest.Templates.set -> void
+NetPress.Themes.ThemeTemplates
+NetPress.Themes.ThemeTemplates.<Clone>$() -> NetPress.Themes.ThemeTemplates!
+NetPress.Themes.ThemeTemplates.Custom.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.CustomTemplate!>!
+NetPress.Themes.ThemeTemplates.Custom.set -> void
+NetPress.Themes.ThemeTemplates.Equals(NetPress.Themes.ThemeTemplates? other) -> bool
+NetPress.Themes.ThemeTemplates.ThemeTemplates() -> void
+override NetPress.Themes.ContentTemplate.Equals(object? obj) -> bool
+override NetPress.Themes.ContentTemplate.GetHashCode() -> int
+override NetPress.Themes.ContentTemplate.ToString() -> string!
+override NetPress.Themes.CustomTemplate.Equals(object? obj) -> bool
+override NetPress.Themes.CustomTemplate.GetHashCode() -> int
+override NetPress.Themes.CustomTemplate.ToString() -> string!
+override NetPress.Themes.ThemeTemplates.Equals(object? obj) -> bool
+override NetPress.Themes.ThemeTemplates.GetHashCode() -> int
+override NetPress.Themes.ThemeTemplates.ToString() -> string!
+static NetPress.Themes.ContentTemplate.operator !=(NetPress.Themes.ContentTemplate? left, NetPress.Themes.ContentTemplate? right) -> bool
+static NetPress.Themes.ContentTemplate.operator ==(NetPress.Themes.ContentTemplate? left, NetPress.Themes.ContentTemplate? right) -> bool
+static NetPress.Themes.CustomTemplate.operator !=(NetPress.Themes.CustomTemplate? left, NetPress.Themes.CustomTemplate? right) -> bool
+static NetPress.Themes.CustomTemplate.operator ==(NetPress.Themes.CustomTemplate? left, NetPress.Themes.CustomTemplate? right) -> bool
+static NetPress.Themes.ThemeManifest.IsValidTemplateName(string? name) -> bool
+static NetPress.Themes.ThemeTemplates.operator !=(NetPress.Themes.ThemeTemplates? left, NetPress.Themes.ThemeTemplates? right) -> bool
+static NetPress.Themes.ThemeTemplates.operator ==(NetPress.Themes.ThemeTemplates? left, NetPress.Themes.ThemeTemplates? right) -> bool
+~NetPress.Themes.ThemeManifestJsonContext.CustomTemplate.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<NetPress.Themes.CustomTemplate>
+~NetPress.Themes.ThemeManifestJsonContext.IReadOnlyListCustomTemplate.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<NetPress.Themes.CustomTemplate>>
+~NetPress.Themes.ThemeManifestJsonContext.ThemeTemplates.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<NetPress.Themes.ThemeTemplates>

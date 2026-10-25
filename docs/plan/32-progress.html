@@ -14,6 +14,25 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-26 · 模板下拉：theme.json 的 templates.custom 进 SDK，后台编辑页 / 快速编辑 / 批量编辑照 WordPress 换成下拉</h2>
+<p>用户看快速编辑时发现「允许评论」错放左栏等几处（已单独提交 719771a 改正），随后定了两件事：「模板」做成 WordPress 那样的下拉；页面不需要评论（WordPress 的页面是 posts 的一种，NetPress 的内容模型不是这样设计的，页面类型本来就不开 <code>ContentFeature.Comments</code>，不改）。这条记录模板下拉。</p>
+
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>SDK（主管）</td><td><code>ThemeManifest.Templates</code>（<code>ThemeTemplates.Custom</code>：<code>CustomTemplate { Name, Title, For }</code>，照 16 早就写好的 <code>templates.custom</code> 形状；<code>Validate()</code> 查名字合法与重复，<code>IsValidTemplateName</code>）；<code>IContentTemplates.ForTypeAsync(type)</code> + <code>ContentTemplate(Name, Title)</code>——同 WordPress 的 <code>get_page_templates()</code></td></tr>
+  <tr><td>主题子系统（主管）</td><td><code>ContentTemplates</code>：沿主题链子 → 父收声明、同名先到先得、<code>for</code> 为空即所有类型、<code>templates/{name}.liquid</code> 在层叠文件提供者（含用户覆盖）里真有的才算，按显示名排；每个 Shell 一份。Aurora 给页面带一个 <code>page-no-title</code>「无标题页面」（同 WordPress 默认主题）。测试 <code>ContentTemplatesTests</code> 3（子遮父 / 文件不在不算 / 不给 for 全类型可选；Aurora 的页面清单与前台按选的模板渲染；清单名字校验）</td></tr>
+  <tr><td>后台（执行者）</td><td><code>ContentEditService</code>：<code>DefaultTemplate = "default"</code>、模型 <code>TemplateOptions</code>、<code>ResolveTemplateAsync</code>（空 / default → 清空；其他必须在清单里，否则「无效的页面模板。」；等于内容原值的放行）；<code>ContentEdit.razor</code> 经典「页面属性 / 文章属性」框与区块侧栏「模板与作者」都换成 select，清单为空整框不出（同 WordPress 没注册 page_template_meta_box），原值不在清单时仍列为一项免得一保存就丢；<code>ContentListService</code> 的 <code>ContentQuickEditOptions.Templates</code>、<code>HasTemplate = Templates.Count &gt; 0</code>；<code>ContentList.razor</code> 快速编辑（默认模板 + 清单）与批量编辑（— 无更改 —（空串）+ 默认模板 + 清单）的 select，<code>data-np-inline-field="template"</code> 不变；<code>inline-edit.ts</code> 填值时清单里没有的先补一项（同作者下拉）；<code>content.css</code> 下拉 max-width 80%（同 WordPress 的 <code>select[name=page_template]</code>）。测试：<code>AdminSite.ThemesPath</code> 让测试站起真 aurora，<code>ContentEditTests</code> +2、<code>ContentInteractionsTests</code> +1、npui <code>content-list.test</code> +1；Admin 全套 246、架构 50、npui 182 绿</td></tr>
+  <tr><td>文档</td><td>16（templates.custom 的语义与实现状态）、40 内容交互表的快速编辑一行、本条</td></tr>
+</table></div>
+
+<h3>决定</h3>
+<ul>
+  <li>声明在 <code>theme.json</code> 而不是像经典 WordPress 那样读文件头：NetPress 的主题清单本来就是 theme.json 一个文件（16），区块主题的 WordPress 也是在 theme.json 的 <code>customTemplates</code> 里声明。字段名照 16 的稿子（<code>name / title / for</code>）。</li>
+  <li>文件不在就不出现在清单里，而不是报错：主题作者少放一个文件时后台只是少一项，前台也不会因为选了个不存在的模板白屏（模板层级往下找）。</li>
+  <li>内容原来的 <code>Template</code> 即便已不在清单里也允许原样保存（换主题不该让旧内容保存不了）；只有新选的值才校验，文案同 WordPress「无效的页面模板。」。</li>
+  <li>批量编辑的「— 无更改 —」用空串（NetPress 其他批量字段都这样）而不是 WordPress 的 -1；快速编辑只在类型有模板时出这一项，原值不在清单的行保存时原样不动（同 WordPress）；「文章属性」框在文章没模板、没层级、没排序时整个不出，显示选项里也没有（同 WordPress）；标记用 NetPress 自己的类名（<code>pg-attrs__label</code> / <code>pg-inline__field</code>），不照搬 <code>post-attributes-label-wrapper</code></li>
+</ul>
+
 <h2>2026-10-25 · 核心功能补齐 第 3 周：阅读 / 讨论 / 媒体 / 隐私设置并生效——静态首页与文章页、每页篇数、评论规则、允许评论、派生尺寸、隐私政策页</h2>
 <p>按 <a href="41-core-gaps.html">41</a> §三第 3 周（用户：「照 41 的顺序继续做第 3 周」）。四组设置进 SDK（<code>ReadingSettings</code> / <code>DiscussionSettings</code> / <code>MediaSettings</code> / <code>PrivacySettings</code> + <code>ISiteOptions</code>），四张页面照 WordPress options-*.php，REST 四组端点；每一项都接到生效的地方：阅读改写路由与每页篇数、讨论进评论管线与前台评论、媒体进上传目录与派生尺寸（这周才有的派生尺寸：SkiaSharp）、隐私进页脚。顺带补了 WordPress 的 <code>comment_status</code>：内容多了「允许评论」。</p>
 

@@ -594,7 +594,7 @@
           }
         }
 
-        @if (_definition.Supports.HasFlag(ContentFeature.Hierarchy) || _definition.Supports.HasFlag(ContentFeature.Ordering) || _definition.IsPublic)
+        @if (_definition.Supports.HasFlag(ContentFeature.Hierarchy) || _definition.Supports.HasFlag(ContentFeature.Ordering) || m.TemplateOptions.Count > 0)
         {
           <NpPostbox Id="pageparentdiv" hidden="@IsHidden("pageparentdiv")" Title="@(_definition.Supports.HasFlag(ContentFeature.Hierarchy) ? "页面属性" : label + "属性")">
             <div class="pg-attrs">
@@ -608,10 +608,16 @@
                   }
                 </select>
               }
-              @if (_definition.IsPublic)
+              @if (m.TemplateOptions.Count > 0)
               {
+                @* 照 WordPress page_template_meta_box：有可选模板才出，第一项是「默认模板」（值 default） *@
                 <p class="pg-attrs__label"><label for="np-edit-template">模板</label></p>
-                <input class="np-input np-input--mono" id="np-edit-template" name="template" value="@input.Template" placeholder="默认模板" />
+                <select class="np-select" id="np-edit-template" name="template">
+                  @foreach (var option in m.TemplateOptions)
+                  {
+                    <option value="@option.Value" selected="@(option.Value == TemplateValue(input))">@option.Label</option>
+                  }
+                </select>
               }
               @if (_definition.Supports.HasFlag(ContentFeature.Ordering))
               {
@@ -889,12 +895,12 @@
             </NpCollapse>
           }
 
-          @if (_definition.IsPublic || m.CanChangeAuthor || _definition.Supports.HasFlag(ContentFeature.Hierarchy) || _definition.Supports.HasFlag(ContentFeature.Ordering))
+          @if (m.TemplateOptions.Count > 0 || m.CanChangeAuthor || _definition.Supports.HasFlag(ContentFeature.Hierarchy) || _definition.Supports.HasFlag(ContentFeature.Ordering))
           {
             <NpCollapse Id="np-edit-more" Title="模板与作者">
-              @if (_definition.IsPublic)
+              @if (m.TemplateOptions.Count > 0)
               {
-                <NpInput Id="np-edit-template" Name="template" Label="模板" Value="@input.Template" Mono Placeholder="留空用默认模板" Help="主题提供的模板名。" />
+                <NpSelect Id="np-edit-template" Name="template" Label="模板" Value="@TemplateValue(input)" Options="m.TemplateOptions" />
               }
               @if (m.CanChangeAuthor)
               {
@@ -986,7 +992,7 @@
             yield return ((panel.Taxonomy.Hierarchical ? panel.Taxonomy.Name + "div" : "tagsdiv-" + panel.Taxonomy.Name), TermListService.Label(panel.Taxonomy));
         }
 
-        if (_definition.Supports.HasFlag(ContentFeature.Hierarchy) || _definition.Supports.HasFlag(ContentFeature.Ordering) || _definition.IsPublic)
+        if (_definition.Supports.HasFlag(ContentFeature.Hierarchy) || _definition.Supports.HasFlag(ContentFeature.Ordering) || m.TemplateOptions.Count > 0)
         {
             yield return ("pageparentdiv", _definition.Supports.HasFlag(ContentFeature.Hierarchy) ? "页面属性" : _definition.Label + "属性");
         }
@@ -1023,6 +1029,10 @@
         ContentStatus.Published when m.Existing?.Status == ContentStatus.Scheduled => "已计划",
         _ => m.StatusOptions.FirstOrDefault(o => o.Value == m.Input.Status)?.Label ?? m.Input.Status,
     };
+
+    /// <summary>模板下拉选中的那一项：没有模板就是「默认模板」（值 <c>default</c>，同 WordPress）。</summary>
+    private static string TemplateValue(ContentEditInput input) =>
+        input.Template is { Length: > 0 } name ? name : ContentEditService.DefaultTemplate;
 
     /// <summary>区块版式的状态下拉：去掉「私密」（它由可见性定；没有发布能力时没有可见性那一组，就留着）。</summary>
     private static IReadOnlyList<NpOption> BlockStatusOptions(ContentEditModel m) =>

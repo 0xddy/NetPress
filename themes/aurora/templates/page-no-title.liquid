@@ -1,0 +1,10 @@
+{% layout 'base' %}
+{% comment %}自定义模板「无标题页面」（theme.json 的 templates.custom）：不出标题与元信息，正文顶到最上面；同 WordPress 默认主题的 page-no-title{% endcomment %}
+{% assign can_edit = user | can: 'edit', content %}
+<article class="entry entry--no-title">
+  {% if content.featured_image %}
+    {{ content.featured_image | image_tag: 'card', loading: 'lazy' }}
+  {% endif %}
+  {{ content.body }}
+  {% if can_edit %}<p class="meta"><a class="edit-link" href="/admin/content/{{ content.type }}/{{ content.id }}">{{ '编辑' | t }}</a></p>{% endif %}
+</article>

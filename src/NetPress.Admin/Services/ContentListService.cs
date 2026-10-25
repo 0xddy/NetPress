@@ -1,6 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Routing;
+using NetPress.Themes;
 using NetPress.UI;
 using NetPress.Users;
 
@@ -109,6 +111,9 @@ public sealed record ContentQuickEditOptions
     /// <summary>父级下拉（分层类型）：值、显示名与层级（缩进）。</summary>
     public IReadOnlyList<(string Value, string Label, int Level)> Parents { get; init; } = [];
 
+    /// <summary>模板下拉里主题声明的那几项（「默认模板」与「— 无更改 —」由页面自己画）。</summary>
+    public IReadOnlyList<NpOption> Templates { get; init; } = [];
+
     /// <summary>挂接的分类法：分层的给整棵树（复选框），不分层的给标签框。</summary>
     public IReadOnlyList<ContentQuickEditTaxonomy> Taxonomies { get; init; } = [];
 
@@ -127,8 +132,8 @@ public sealed record ContentQuickEditOptions
     /// <summary>有排序。</summary>
     public bool HasOrder { get; init; }
 
-    /// <summary>有模板（公开类型）。</summary>
-    public bool HasTemplate { get; init; }
+    /// <summary>有模板：这个类型有可选模板才出（同 WordPress 的 <c>get_page_templates()</c> 非空）。</summary>
+    public bool HasTemplate => Templates.Count > 0;
 
     /// <summary>有密码（公开类型；快速编辑里和「私密」互斥，同 WordPress）。</summary>
     public bool HasPassword { get; init; }
@@ -588,20 +593,24 @@ public sealed class ContentListService(
             }
         }
 
+        // 模板：主题给这个类型声明的自定义模板（同 WordPress 的 get_page_templates()）；一个都没有就不出「模板」这一项
+        IReadOnlyList<ContentTemplate> templates = type.IsPublic && services.GetService<IContentTemplates>() is { } catalog
+            ? await catalog.ForTypeAsync(type.Name, cancellationToken)
+            : [];
+
         return new ContentQuickEditOptions
         {
             CanPublish = canPublish,
             // 同 WordPress 的 display_name_with_login：「显示名（登录名）」
             Authors = type.Supports.HasFlag(ContentFeature.Author) ? [.. authors.Select(static u => new NpOption(u.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{u.DisplayName}（{u.UserName}）"))] : [],
             Parents = parents,
+            Templates = [.. templates.Select(static t => new NpOption(t.Name, t.Title))],
             Taxonomies = panels,
             HasTitle = type.Supports.HasFlag(ContentFeature.Title),
             HasSlug = type.IsPublic,
             HasAuthor = type.Supports.HasFlag(ContentFeature.Author) && authors.Count > 0,
             HasParent = type.Supports.HasFlag(ContentFeature.Hierarchy),
             HasOrder = type.Supports.HasFlag(ContentFeature.Ordering),
-            // WordPress 只在这个类型有模板文件时才出「模板」；NetPress 没有主题模板清单，先按「分层的（页面）才出」——参考站的文章快速编辑里没有这一项
-            HasTemplate = type.IsPublic && type.Supports.HasFlag(ContentFeature.Hierarchy),
             HasPassword = type.IsPublic,
             HasSticky = type.Supports.HasFlag(ContentFeature.Sticky) && canPublish,
             HasComments = type.Supports.HasFlag(ContentFeature.Comments),

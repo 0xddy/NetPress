@@ -17,6 +17,10 @@ internal sealed class AdminSite : IAsyncDisposable
 
     public const string Password = "secret-pass-1";
 
+    /// <summary>仓库里的 themes/ 目录（测试进程的工作目录是 artifacts/bin/…）：要真主题（模板清单之类）的测试起站点时用它。</summary>
+    public static string ThemesPath { get; } =
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(AdminSite).Assembly.Location)!, "..", "..", "..", "..", "themes"));
+
     public TestSite Site { get; private set; } = null!;
 
     public ClaimsPrincipal Admin { get; private set; } = null!;

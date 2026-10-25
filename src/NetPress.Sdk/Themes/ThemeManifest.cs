@@ -53,6 +53,9 @@ public sealed record ThemeManifest
     /// <summary>区域：区域名 → 显示名。</summary>
     public IReadOnlyDictionary<string, string> Regions { get; set; } = ReadOnlyDictionary<string, string>.Empty;
 
+    /// <summary>模板声明：<c>custom</c> 是内容可选的自定义模板（16「theme.json」；同 WordPress 的页面模板）。</summary>
+    public ThemeTemplates Templates { get; set; } = new();
+
     /// <summary>设计令牌（调色板、字体、字号、布局、间距）。</summary>
     public JsonElement? Settings { get; set; }
 
@@ -136,10 +139,44 @@ public sealed record ThemeManifest
             errors.Add($"requires.netpress 的版本约束「{Requires.NetPress}」不合法。");
         }
 
+        var templateNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var template in Templates.Custom)
+        {
+            if (!IsValidTemplateName(template.Name))
+            {
+                errors.Add($"templates.custom 里的模板名「{template.Name}」不合法：只能含小写字母、数字、连字符、下划线。");
+            }
+            else if (!templateNames.Add(template.Name))
+            {
+                errors.Add($"templates.custom 里的模板名「{template.Name}」重复。");
+            }
+        }
+
         if (errors.Count > 0)
         {
             throw new PluginManifestException(errors);
         }
+    }
+
+    /// <summary>自定义模板名是否合法：非空，只含小写字母、数字、连字符、下划线（就是 <c>templates/</c> 下的文件名）。</summary>
+    /// <param name="name">模板名。</param>
+    /// <returns>合法为 <see langword="true"/>。</returns>
+    public static bool IsValidTemplateName(string? name)
+    {
+        if (string.IsNullOrEmpty(name) || name.Length > 100)
+        {
+            return false;
+        }
+
+        foreach (var c in name)
+        {
+            if (!(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '-' or '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>主题 ID 是否合法。</summary>
@@ -180,6 +217,27 @@ public sealed record ThemeRecommendations
 {
     /// <summary>推荐的插件 ID。</summary>
     public IReadOnlyList<string> Plugins { get; set; } = [];
+}
+
+/// <summary>主题声明的模板。</summary>
+public sealed record ThemeTemplates
+{
+    /// <summary>自定义模板：编辑内容时可选，文件是 <c>templates/{name}.liquid</c>（子主题同名的遮住父主题的）。</summary>
+    public IReadOnlyList<CustomTemplate> Custom { get; set; } = [];
+}
+
+/// <summary>一个自定义模板的声明。</summary>
+public sealed record CustomTemplate
+{
+    /// <summary>模板名：也是文件名（<c>templates/{name}.liquid</c>）与内容上存的值；只含小写字母、数字、连字符、下划线。</summary>
+    [JsonRequired]
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名（后台下拉里的文字）；缺省用模板名。</summary>
+    public string Title { get; set; } = "";
+
+    /// <summary>适用的内容类型；空表示所有公开类型。</summary>
+    public IReadOnlyList<string> For { get; set; } = [];
 }
 
 /// <summary><see cref="ThemeManifest"/> 的 JSON 源生成上下文。</summary>

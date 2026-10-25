@@ -366,6 +366,63 @@ public sealed partial class ContentInteractionsTests
         Assert.Contains("class=\"pg-post is-columns-1\"", oneColumn.Body, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task 快速编辑与批量编辑的模板下拉()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", Ct);
+        long id;
+        await using (var scope = site.Site.CreateScope())
+        {
+            id = await Save(scope.ServiceProvider.GetRequiredService<IContentStore>(), new ContentDraft("page")
+            {
+                Title = "关于我们",
+                Status = ContentStatus.Published,
+                Template = "page-no-title",
+                AuthorId = site.Admin.GetUserId(),
+            });
+        }
+
+        // 页面列表：快速编辑是下拉（默认模板 + 主题声明的），批量编辑同一个下拉最前面多「— 无更改 —」（空串）
+        var pages = await site.GetAsync("/admin/content/page", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, pages.StatusCode);
+        Assert.Contains("<select class=\"np-select\" name=\"template\" form=\"np-inline-form\" data-np-inline-field=\"template\">", pages.Body, StringComparison.Ordinal);
+        Assert.Contains("<select class=\"np-select\" name=\"template\" form=\"np-actions\">", pages.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"default\">默认模板</option>", pages.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"page-no-title\">无标题页面</option>", pages.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("<input type=\"text\" class=\"np-input\" name=\"template\"", pages.Body, StringComparison.Ordinal);
+
+        // 文章列表：主题没给文章声明模板，快速编辑与批量编辑里都没有这一项
+        var posts = await site.GetAsync("/admin/content/post", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, posts.StatusCode);
+        Assert.DoesNotContain("name=\"template\"", posts.Body, StringComparison.Ordinal);
+
+        var (token, cookie) = await CsrfAsync(site, site.Admin, "/admin/content/page");
+        var headers = Cookie(cookie);
+
+        // 批量编辑：空串 = 无更改
+        async Task BulkAsync(string template)
+        {
+            var response = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(
+                ("__RequestVerificationToken", token), ("type", "page"), ("action", "edit"), ("returnUrl", "/admin/content/page"),
+                ("ids", Id(id)), ("status", ""), ("authorId", ""), ("parentId", "-1"), ("template", template)), site.Admin, headers, Ct);
+            Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        }
+
+        await BulkAsync("");
+        Assert.Equal("page-no-title", (await GetAsync(site, id)).Template);
+
+        // default = 清空
+        await BulkAsync(Services.ContentEditService.DefaultTemplate);
+        Assert.Null((await GetAsync(site, id)).Template);
+
+        // 快速编辑：清单里的名字存下来
+        var inline = await site.FormAsync(Endpoints.ContentEditEndpoints.InlinePath, Fields(
+            ("__RequestVerificationToken", token), ("type", "page"), ("id", Id(id)), ("version", Id((await GetAsync(site, id)).Version)), ("returnUrl", "/admin/content/page"),
+            ("title", "关于我们"), ("status", "publish"), ("template", "page-no-title")), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, inline.StatusCode);
+        Assert.Equal("page-no-title", (await GetAsync(site, id)).Template);
+    }
+
     private sealed record Seeded(long Apple, long Draft, long Trashed, long Fruit, long Vegetable);
 
     /// <summary>已发布「苹果之歌」（分类「水果」、标签红色 / 甜）、草稿、回收站里一篇；另有分类「蔬菜」。</summary>

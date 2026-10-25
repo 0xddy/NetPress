@@ -38,6 +38,7 @@ const PAGE = `
   <input type="text" name="password" form="np-inline-form" data-np-inline-field="password">
   <input type="checkbox" name="keepPrivate" value="private" form="np-inline-form" data-np-inline-private>
   <input type="hidden" name="stickyPresent" value="1" form="np-inline-form"><input type="checkbox" name="sticky" value="sticky" form="np-inline-form" data-np-inline-sticky>
+  <select name="template" form="np-inline-form" data-np-inline-field="template"><option value="default">默认模板</option><option value="page-no-title">无标题页面</option></select>
   <select name="status" form="np-inline-form" data-np-inline-status><option value="publish">已发布</option><option value="future">已计划</option><option value="pending">等待复审</option><option value="draft">草稿</option></select>
   <ul data-np-inline-terms="category"><li><input type="checkbox" name="terms.category" value="5" form="np-inline-form"></li><li><input type="checkbox" name="terms.category" value="6" form="np-inline-form"></li></ul>
   <textarea name="terms.tag.names" form="np-inline-form" data-np-inline-tags="tag"></textarea>
@@ -52,8 +53,8 @@ const PAGE = `
 <table data-np-list-table>
   <thead><tr><td><input type="checkbox" id="all-top" data-np-check-all="np-actions"></td><th>标题</th><th data-np-col="author">作者</th></tr></thead>
   <tbody>
-    ${ROW(1, "苹果", { title: "苹果", slug: "apple", status: "published", aa: "2026", mm: "10", jj: "01", hh: "09", mn: "30", password: "秋天", sticky: true, commentsOpen: true, version: 3, terms: { category: ["5"], tag: "红色、甜" } })}
-    ${ROW(2, "香蕉", { title: "香蕉", slug: "banana", status: "draft", aa: "2026", mm: "09", jj: "02", hh: "08", mn: "00", version: 1, terms: { category: ["5", "6"] } })}
+    ${ROW(1, "苹果", { title: "苹果", slug: "apple", status: "published", aa: "2026", mm: "10", jj: "01", hh: "09", mn: "30", password: "秋天", sticky: true, commentsOpen: true, template: "page-no-title", version: 3, terms: { category: ["5"], tag: "红色、甜" } })}
+    ${ROW(2, "香蕉", { title: "香蕉", slug: "banana", status: "draft", aa: "2026", mm: "09", jj: "02", hh: "08", mn: "00", template: "legacy-page", version: 1, terms: { category: ["5", "6"] } })}
     ${ROW(3, "橙子", { title: "橙子", slug: "orange", status: "private", aa: "2026", mm: "09", jj: "03", hh: "08", mn: "00", password: "", sticky: false, commentsOpen: false, version: 1, terms: {} })}
     ${ROW(4, "葡萄", { title: "葡萄", slug: "grape", status: "pending", aa: "2026", mm: "09", jj: "04", hh: "08", mn: "00", version: 1, terms: {} })}
   </tbody>
@@ -135,6 +136,23 @@ describe("快速编辑（inline-edit-post.js）", () => {
     expect([...status.options].map((o) => o.value)).toEqual(["publish", "pending", "draft"]);
     expect(status.value).toBe("publish");
     expect(document.activeElement).toBe(edit.querySelector("[data-np-inline-field=title]"));
+  });
+
+  it("模板：清单里的直接选中；换过主题的未知值补一项（文字就用那个值）；没有模板选「默认模板」", () => {
+    mount();
+    click(document.querySelector("tr[data-np-row='1'] [data-np-quick-edit]")!);
+    const known = document.querySelector<HTMLSelectElement>("[data-np-inline-field=template]")!;
+    expect([...known.options].map((o) => o.value)).toEqual(["default", "page-no-title"]);
+    expect(known.value).toBe("page-no-title");
+
+    click(document.querySelector("tr[data-np-row='2'] [data-np-quick-edit]")!);
+    const unknown = document.querySelector<HTMLSelectElement>("[data-np-inline-field=template]")!;
+    expect([...unknown.options].map((o) => o.value)).toEqual(["legacy-page", "default", "page-no-title"]);
+    expect(unknown.options[0]!.text).toBe("legacy-page");
+    expect(unknown.value).toBe("legacy-page");
+
+    click(document.querySelector("tr[data-np-row='3'] [data-np-quick-edit]")!);
+    expect(document.querySelector<HTMLSelectElement>("[data-np-inline-field=template]")!.value).toBe("default");
   });
 
   it("密码、置顶与允许评论：按这一行的值填好；勾「私密」就清空并禁用密码框", () => {

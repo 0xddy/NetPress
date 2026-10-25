@@ -10,6 +10,7 @@ using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Themes;
 using NetPress.UI;
 using NetPress.Users;
 
@@ -175,6 +176,12 @@ public sealed record ContentEditModel
     /// <summary>父级下拉的候选。</summary>
     public IReadOnlyList<NpOption> Parents { get; init; } = [];
 
+    /// <summary>
+    /// 模板下拉的选项（<see cref="ContentEditService.DefaultTemplate"/>「默认模板」打头，再是主题声明的）；
+    /// 空表示不出「模板」这一项（同 WordPress 的 <c>get_page_templates()</c> 为空）。
+    /// </summary>
+    public IReadOnlyList<NpOption> TemplateOptions { get; init; } = [];
+
     /// <summary>挂接的分类法。</summary>
     public IReadOnlyList<ContentEditTaxonomy> Taxonomies { get; init; } = [];
 
@@ -284,6 +291,9 @@ public sealed class ContentEditService(
 
     /// <summary>经典区块的类型名。</summary>
     public const string FreeformBlock = "core/freeform";
+
+    /// <summary>模板下拉里「默认模板」那一项的值（同 WordPress 的 <c>&lt;option value="default"&gt;</c>）：存起来是空的。</summary>
+    public const string DefaultTemplate = "default";
 
     /// <summary>表单里的动作。</summary>
     public static class Actions
@@ -502,6 +512,7 @@ public sealed class ContentEditService(
         // 4. 正文、术语、字段（快速编辑 / 批量编辑不带正文：原样保留）
         var body = input.KeepBody && existing is not null ? existing.Body : ParseBody(input, existing, errors);
         var termsResult = await ResolveTermsAsync(type, existing, input, user, errors, cancellationToken);
+        var template = await ResolveTemplateAsync(type, existing, input, errors, cancellationToken);
         var allFieldErrors = new Dictionary<string, string>(fieldErrors, StringComparer.Ordinal);
         if (errors.Count > 0 || allFieldErrors.Count > 0)
         {
@@ -527,7 +538,7 @@ public sealed class ContentEditService(
             AuthorId = canChangeAuthor && input.AuthorId is { } author ? author : existing?.AuthorId ?? user.GetUserId(),
             ParentId = type.Supports.HasFlag(ContentFeature.Hierarchy) ? input.ParentId : existing?.ParentId,
             SortOrder = type.Supports.HasFlag(ContentFeature.Ordering) ? input.SortOrder : existing?.SortOrder ?? 0,
-            Template = type.IsPublic ? input.Template : existing?.Template,
+            Template = template,
             // 私密也记发布时间（同 WordPress 的 post_date；内容库只给 published 补现在）
             PublishedAt = publishedAt ?? (input.Later ? existing?.PublishedAt : status == ContentStatus.Private ? existing?.PublishedAt ?? clock.Now : null),
             Version = existing is null ? 0 : input.Force ? existing.Version : input.Version,
@@ -734,7 +745,7 @@ public sealed class ContentEditService(
 
     /// <summary>
     /// 列表页的批量编辑（WordPress bulk_edit_posts）：每条以自己现在的值为底，只改表单里选了的——作者、父级（<c>-1</c> 无更改、<c>0</c> 无父级）、
-    /// 模板（留空无更改）、状态（留空无更改）、置顶（<c>sticky</c> / <c>unsticky</c>，留空无更改）、
+    /// 模板（留空无更改、<c>default</c> 清空、其余要是主题声明过的）、状态（留空无更改）、置顶（<c>sticky</c> / <c>unsticky</c>，留空无更改）、
     /// 允许评论（<c>open</c> / <c>closed</c>，留空无更改）；
     /// 分层分类法：勾上的都挂上、仍是半选的（<c>terms.{分类法}.indeterminate</c>）各自保留、其余去掉；
     /// 不分层的把填的名字追加上去。逐条做对象级授权，没权限或失败的算失败、不中断。
@@ -897,6 +908,41 @@ public sealed class ContentEditService(
 
     private static List<long> Ids(Microsoft.Extensions.Primitives.StringValues values) =>
         [.. values.Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0).Where(static id => id > 0).Distinct()];
+
+    /// <summary>
+    /// 这个类型可选的自定义模板（同 WordPress 的 <c>get_page_templates()</c>）：类型不公开、Shell 没注入
+    /// <see cref="IContentTemplates"/>（没装主题子系统）或主题没给它声明都是空的。
+    /// </summary>
+    private async Task<IReadOnlyList<ContentTemplate>> TemplatesAsync(ContentTypeDefinition type, CancellationToken cancellationToken) =>
+        type.IsPublic && services.GetService<IContentTemplates>() is { } catalog
+            ? await catalog.ForTypeAsync(type.Name, cancellationToken)
+            : [];
+
+    /// <summary>
+    /// 要存的模板：空或「默认模板」就是不用模板（存 <see langword="null"/>），其余必须是主题声明过的，不是就报「无效的页面模板。」
+    /// （同 WordPress 的 <c>wp_insert_post</c>）；和内容原来的值一样时放过——换了主题不该让旧内容存不了。
+    /// 类型不公开就一直保留原值（页面上没有这一项）。
+    /// </summary>
+    private async Task<string?> ResolveTemplateAsync(ContentTypeDefinition type, Content? existing, ContentEditInput input, List<string> errors, CancellationToken cancellationToken)
+    {
+        if (!type.IsPublic)
+        {
+            return existing?.Template;
+        }
+
+        var wanted = input.Template?.Trim() is { Length: > 0 } typed && typed != DefaultTemplate ? typed : null;
+        if (wanted is null || wanted == existing?.Template)
+        {
+            return wanted;
+        }
+
+        if (!(await TemplatesAsync(type, cancellationToken)).Any(t => string.Equals(t.Name, wanted, StringComparison.Ordinal)))
+        {
+            errors.Add("无效的页面模板。");
+        }
+
+        return wanted;
+    }
 
     /// <summary>这个类型挂接的分类法。</summary>
     /// <param name="type">内容类型。</param>
@@ -1266,6 +1312,22 @@ public sealed class ContentEditService(
             parents.AddRange(page.Items.Where(c => !seen.Contains(c.Id) && !descendants.Contains(c.Id)).Select(static c => new NpOption(c.Id.ToString(CultureInfo.InvariantCulture), string.IsNullOrEmpty(c.Title) ? "（无标题）" : c.Title)));
         }
 
+        // 模板（照 WordPress 的 page_template_meta_box）：「默认模板」打头，再是主题给这个类型声明的；一个都没有就不出这一项。
+        // 内容现在用的模板不在清单里（换过主题）也列出来（文字就用那个值），免得一保存就把它弄丢
+        var templateOptions = new List<NpOption>();
+        var templates = await TemplatesAsync(type, cancellationToken);
+        var currentTemplate = type.IsPublic && input.Template is { Length: > 0 } named && named != DefaultTemplate ? named : null;
+        if (templates.Count > 0 || currentTemplate is not null)
+        {
+            templateOptions.Add(new NpOption(DefaultTemplate, "默认模板"));
+            if (currentTemplate is not null && !templates.Any(t => string.Equals(t.Name, currentTemplate, StringComparison.Ordinal)))
+            {
+                templateOptions.Add(new NpOption(currentTemplate, currentTemplate));
+            }
+
+            templateOptions.AddRange(templates.Select(static t => new NpOption(t.Name, t.Title)));
+        }
+
         var taxonomyPanels = new List<ContentEditTaxonomy>();
         foreach (var taxonomy in TaxonomiesOf(type))
         {
@@ -1356,6 +1418,7 @@ public sealed class ContentEditService(
             StatusOptions = statusOptions,
             Authors = authors,
             Parents = parents,
+            TemplateOptions = templateOptions,
             Taxonomies = taxonomyPanels,
             Featured = featured,
             Errors = errors,

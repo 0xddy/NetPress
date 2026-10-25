@@ -38,9 +38,8 @@
 .pg-inline--post:not(.pg-inline--bulk) .pg-inline__col--right .pg-inline__field > .pg-inline__title { width: auto; padding-right: 0.5em; }
 .pg-inline .np-input, .pg-inline .np-select { min-height: 32px; height: 32px; margin: 0 1px; padding: 0 8px; font-size: var(--npa-fs-lg); }   /* 左右 1px 同 WordPress forms.css 的 input, select */
 .pg-inline .np-select { width: auto; max-width: 100%; padding-right: 24px; line-height: 2.14285714; vertical-align: middle; }   /* WordPress forms.css 的 select 是 middle：在 2.5 行高的 label 里比标题低 2px、撑高 1.25px */
-.pg-inline select[name="parentId"] { max-width: 80%; }
+.pg-inline select[name="parentId"], .pg-inline select[name="template"] { max-width: 80%; }
 .pg-inline__input .np-input.pg-inline__order { width: 6em; }
-.pg-inline__col--right .pg-inline__input .np-input[name="template"] { width: 15em; max-width: 80%; }
 .pg-inline--bulk .pg-inline__input .np-input { width: 15em; max-width: 100%; }
 .pg-inline__group { display: flow-root; clear: both; line-height: 2.5; }   /* flow-root = WordPress 的 .wp-clearfix，把里面左浮动的那几样包住 */
 .pg-inline__check-title { margin: 0; padding: 0; }
