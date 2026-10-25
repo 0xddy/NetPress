@@ -79,7 +79,9 @@ function onClick(event: MouseEvent): void {
     return;
   }
 
-  if (!confirm(MESSAGE)) {
+  // 表单可以自己给一句（data-np-confirm-leave="…"，编辑页用 WordPress post.js 的原话），没给用缺省的
+  const own = document.querySelector<HTMLElement>(`${FORM}[${DIRTY}]`)?.getAttribute("data-np-confirm-leave");
+  if (!confirm(own !== null && own !== undefined && own.length > 0 ? own : MESSAGE)) {
     event.preventDefault();
   }
 }

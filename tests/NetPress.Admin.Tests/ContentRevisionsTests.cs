@@ -23,7 +23,10 @@ public sealed partial class ContentRevisionsTests
 
         var page = await site.GetAsync($"/admin/content/post/{id}/revisions", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Contains("修订：第三版", page.Body, StringComparison.Ordinal);
+        // 照 WordPress revision.php：「比较《标题》的修订版本」，标题链到编辑页；下面「← 转到编辑器」
+        Assert.Contains($"比较《<a href=\"/admin/content/post/{id}\">第三版</a>》的修订版本", page.Body, StringComparison.Ordinal);
+        Assert.Contains("转到编辑器", page.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-restored=\"文章已还原到在 {date} 的版本。\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-mount=\"module\" data-np-module=\"@netpress/editor/revisions\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-style=\"/_content/NetPress.Admin/editor/revisions.css?v=", page.Body, StringComparison.Ordinal);
         Assert.Contains($"data-np-content-type=\"post\" data-np-content-id=\"{id}\" data-np-edit-url=\"/admin/content/post/{id}\"", page.Body, StringComparison.Ordinal);
@@ -56,6 +59,11 @@ public sealed partial class ContentRevisionsTests
             Assert.True(revisions[0].GetProperty("id").GetInt64() > 0);
             Assert.False(string.IsNullOrEmpty(revisions[0].GetProperty("author").GetString()));
             Assert.False(string.IsNullOrEmpty(revisions[0].GetProperty("at").GetString()));
+            // 作者卡片上的「N 分 前」与「2026年10月25日 @ 17:20」，恢复提示里的「2026年10月25日 17:20:36」
+            Assert.EndsWith(" 前", revisions[0].GetProperty("ago").GetString(), StringComparison.Ordinal);
+            Assert.Matches("^[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日 @ [0-9]{2}:[0-9]{2}$", revisions[0].GetProperty("dateShort").GetString());
+            Assert.Matches("^[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日 [0-9]{2}:[0-9]{2}:[0-9]{2}$", revisions[0].GetProperty("revisionDate").GetString());
+            Assert.EndsWith(" 前", current.GetProperty("ago").GetString(), StringComparison.Ordinal);
         }
 
         // 没有脚本时的兜底列表

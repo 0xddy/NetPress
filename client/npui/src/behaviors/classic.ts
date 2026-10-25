@@ -3,11 +3,15 @@
 //    [data-np-misc-cancel] 把里面的控件还原成打开页面时的值（同 WordPress 回到 hidden_* 的值）后收起；确定或取消之后都照 WordPress post.js 的
 //    updateText 重算一遍：时间行（预定发布于 / 发布于 / 原样）、主按钮（定时发布 / 发布 / 更新）、可见性私密时状态行「已私密发布」、
 //    「保存草稿」的显隐与文字。年月日不合法时日期框标红、不收起，也拦下提交。
-// 2) 「标签」框 [data-np-tags]：服务端给的是一个带 name 的文本框（逗号分隔，没有脚本时直接改它）；有脚本时换成
-//    「输入框 + 添加」+ 下面一串带 ⓧ 的标签，真正提交的值放进一个隐藏字段（同名）。回车或「添加」加进去，ⓧ 去掉。
+// 2) 「标签」框 [data-np-tags]（WordPress tags-box.js）：服务端给的是一个带 name 的文本框（逗号分隔，没有脚本时直接改它）；有脚本时换成
+//    「输入框 + 添加」+ 下面一串带 ⓧ 的标签，真正提交的值放进一个隐藏字段（同名）。回车或「添加」加进去，ⓧ 去掉，各播报一句；
+//    分隔符认英文逗号、中文逗号与顿号（WordPress 中文的标签分隔符是「、」）。提交时输入框里还没加进去的也算上（flushTags）。
+//    [data-np-tag-cloud]「从常用标签中选择」：第一次点时 GET 它的 data-np-tag-cloud-url 取用得最多的标签，按次数排成 8–22pt 的标签云
+//    （wp_generate_tag_cloud），点一个就加进去；之后再点只是开合（aria-expanded）。
 
 import { closeDetails } from "./slide";
-import { closestFrom } from "./util";
+import { speak } from "./speak";
+import { closestFrom, make } from "./util";
 
 let installed = false;
 
@@ -18,6 +22,7 @@ export function init(): void {
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("toggle", onToggle, true);
+    document.addEventListener("submit", onSubmit, true);
   }
 
   for (const box of document.querySelectorAll<HTMLElement>("[data-np-tags]:not([data-np-tags-ready])")) {
@@ -88,9 +93,116 @@ function onClick(event: MouseEvent): void {
     const name = remove.dataset["npTagRemove"] ?? "";
     if (box !== null) {
       setTags(box, tags(box).filter((t) => t !== name));
+      speak("已移除标签项目。", "assertive");
       box.querySelector<HTMLInputElement>("[data-np-tags-input]")?.focus();
     }
+
+    return;
   }
+
+  const cloudLink = closestFrom<HTMLButtonElement>(event.target, "[data-np-tag-cloud]");
+  if (cloudLink !== null) {
+    event.preventDefault();
+    void toggleCloud(cloudLink);
+    return;
+  }
+
+  const cloudTag = closestFrom<HTMLAnchorElement>(event.target, "[data-np-cloud-tag]");
+  if (cloudTag !== null) {
+    event.preventDefault();
+    const box = cloudTag.closest(".np-postbox__inside, .np-postbox")?.querySelector<HTMLElement>("[data-np-tags]") ?? null;
+    const name = cloudTag.textContent?.trim() ?? "";
+    if (box !== null && name.length > 0) {
+      if (!tags(box).includes(name)) {
+        setTags(box, [...tags(box), name]);
+      }
+
+      speak("已新增标签项目。", "assertive");
+    }
+  }
+}
+
+/** 提交前把输入框里还没加进去的标签加上（tags-box.js 在 #post 的 submit 里 flushTags）。 */
+function onSubmit(event: SubmitEvent): void {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) {
+    return;
+  }
+
+  for (const box of form.querySelectorAll<HTMLElement>("[data-np-tags][data-np-tags-ready]")) {
+    const input = box.querySelector<HTMLInputElement>("[data-np-tags-input]");
+    if (input !== null && input.value.trim().length > 0) {
+      const next = [...tags(box)];
+      for (const name of split(input.value)) {
+        if (!next.includes(name)) {
+          next.push(name);
+        }
+      }
+
+      input.value = "";
+      setTags(box, next, false);
+    }
+  }
+}
+
+/** 标签云的字号：用得最少 8pt、最多 22pt，中间按次数线性（wp_generate_tag_cloud 的缺省）。 */
+export function cloudSize(count: number, min: number, max: number): number {
+  const spread = Math.max(1, max - min);
+  return 8 + ((count - min) * (22 - 8)) / spread;
+}
+
+async function toggleCloud(link: HTMLButtonElement): Promise<void> {
+  const holder = link.closest(".np-postbox__inside") ?? link.parentElement?.parentElement ?? null;
+  const existing = holder?.querySelector<HTMLElement>("[data-np-tags-cloud-for]") ?? null;
+  if (existing !== null) {
+    const open = link.getAttribute("aria-expanded") !== "true";
+    link.setAttribute("aria-expanded", open ? "true" : "false");
+    existing.hidden = !open;
+    return;
+  }
+
+  if (link.dataset["npLoading"] !== undefined) {
+    return;
+  }
+
+  link.dataset["npLoading"] = "";
+  link.setAttribute("aria-expanded", "true");
+  const taxonomy = link.dataset["npTagCloud"] ?? "";
+  const cloud = make("div", "pg-tags__cloud");
+  cloud.dataset["npTagsCloudFor"] = taxonomy;
+  cloud.id = `tagcloud-${taxonomy}`;
+  try {
+    const response = await fetch(`${link.dataset["npTagCloudUrl"] ?? ""}?taxonomy=${encodeURIComponent(taxonomy)}`, { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const items = response.ok ? ((await response.json()) as Array<{ name: string; count: number }>) : [];
+    if (items.length === 0) {
+      cloud.textContent = link.dataset["npTagCloudEmpty"] ?? "";
+    } else {
+      const counts = items.map((item) => item.count);
+      const min = Math.min(...counts);
+      const max = Math.max(...counts);
+      const list = make("ul", "pg-tags__cloud-list");
+      list.setAttribute("role", "list");
+      for (const item of items) {
+        const li = make("li");
+        const a = make("a", "pg-tags__cloud-tag", item.name);
+        a.href = "#";
+        a.setAttribute("role", "button");
+        a.dataset["npCloudTag"] = "";
+        a.style.fontSize = `${Math.round(cloudSize(item.count, min, max) * 1000) / 1000}pt`;
+        a.setAttribute("aria-label", `${item.name} (${item.count} 项)`);
+        li.append(a);
+        list.append(li);
+      }
+
+      cloud.append(list);
+    }
+  } catch {
+    delete link.dataset["npLoading"];
+    return;
+  }
+
+  link.parentElement?.after(cloud);
+  delete link.dataset["npLoading"];
 }
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -299,7 +411,7 @@ function upgradeTags(box: HTMLElement): void {
 
 function split(value: string): string[] {
   return value
-    .split(/[,，\n]/)
+    .split(/[,，、\n]/)
     .map((t) => t.trim())
     .filter((t) => t.length > 0);
 }
@@ -314,6 +426,13 @@ function addTyped(box: HTMLElement): void {
     return;
   }
 
+  // 什么都没填：不加、不播报（tags-box.js 的 flushTags 直接返回）
+  if (split(input.value).length === 0) {
+    input.value = "";
+    input.focus();
+    return;
+  }
+
   const next = [...tags(box)];
   for (const name of split(input.value)) {
     if (!next.includes(name)) {
@@ -323,6 +442,7 @@ function addTyped(box: HTMLElement): void {
 
   input.value = "";
   setTags(box, next);
+  speak("已新增标签项目。", "assertive");
   input.focus();
 }
 
@@ -341,7 +461,7 @@ function setTags(box: HTMLElement, list: string[], notify = true): void {
       remove.type = "button";
       remove.className = "pg-tags__remove";
       remove.dataset["npTagRemove"] = name;
-      remove.setAttribute("aria-label", `移除项：${name}`);
+      remove.setAttribute("aria-label", `移除标签项目： ${name}`);
       remove.innerHTML = '<span aria-hidden="true">×</span>';
       li.append(remove, document.createTextNode(" " + name));
       return li;

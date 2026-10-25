@@ -1,0 +1,6 @@
+/* ───────────────────────── 联想列表（WordPress 标签联想 .ui-autocomplete.wp-tags-autocomplete，behaviors/tag-suggest.ts） ─────────────────────────
+   挂在 body 上、绝对定位在输入框下方 2px；细边 + 同色阴影，每项 4/10 内边距、不换行；当前项主题色底白字。 */
+.np-suggest { position: absolute; z-index: var(--npa-z-popover); margin: 0; padding: 0; list-style: none; background: var(--npa-surface); border: 1px solid var(--npa-suggest-border); box-shadow: var(--npa-shadow-suggest); color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.4; }
+.np-suggest[hidden] { display: none; }
+.np-suggest__item { margin: 0; padding: 4px 10px; white-space: nowrap; text-align: left; cursor: pointer; }
+.np-suggest__item.is-active { background: var(--npa-accent); color: var(--npa-on-accent); outline: 2px solid transparent; }

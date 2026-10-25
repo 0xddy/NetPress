@@ -115,25 +115,31 @@ public sealed partial class ContentListTests
         var (token, cookie) = await CsrfAsync(site, site.Editor);
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
 
-        // 行操作：编辑把作者的草稿移到回收站 → 302 回列表、闪存成功、状态变了
+        // 行操作：编辑把作者的草稿移到回收站 → 302 回列表、地址带结果（同 WordPress 的 trashed=1&ids=…，标题下出提示与「撤销」）、状态变了
         var trash = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", $"trash:{ids.Draft}"), ("returnUrl", "/admin/content/post?status=draft"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
         Assert.Equal(StatusCodes.Status302Found, trash.StatusCode);
-        Assert.Equal("/admin/content/post?status=draft", trash.Headers.Location.ToString());
-        Assert.Equal("success", Flash(trash).Tone);
+        Assert.Equal($"/admin/content/post?status=draft&trashed=1&ids={ids.Draft}", trash.Headers.Location.ToString());
         Assert.Equal(ContentStatus.Trashed, (await GetAsync(site, ids.Draft)).Status);
 
-        // 批量：发布待审与已发布（已是目标状态的算成功）
+        // 行操作按钮与顶上的批量下拉同名：两个都提交时行操作优先（批量下拉没选是空值）
+        var both = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", ""), ("action", $"trash:{ids.Scheduled}"), ("returnUrl", "/admin/content/post"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
+        Assert.Equal($"/admin/content/post?trashed=1&ids={ids.Scheduled}", both.Headers.Location.ToString());
+        Assert.Equal(ContentStatus.Trashed, (await GetAsync(site, ids.Scheduled)).Status);
+
+        // 批量：发布待审与已发布（已是目标状态的算成功）→ updated=2（「2 篇文章已更新。」）
         var publish = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", "publish"), ("ids", ids.Pending.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("ids", ids.Published.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("returnUrl", "/admin/content/post"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
         Assert.Equal(StatusCodes.Status302Found, publish.StatusCode);
         Assert.Equal(ContentStatus.Published, (await GetAsync(site, ids.Pending)).Status);
-        Assert.Equal("已发布 2 项。", Flash(publish).Text);
+        Assert.Equal("/admin/content/post?updated=2", publish.Headers.Location.ToString());
 
-        // 恢复 → 草稿；彻底删除 → 没了
+        // 恢复 → 草稿（untrashed=1）；彻底删除 → 没了（deleted=1）
         var restore = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", $"restore:{ids.Trashed}"), ("returnUrl", "/admin/content/post"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
         Assert.Equal(StatusCodes.Status302Found, restore.StatusCode);
+        Assert.Equal("/admin/content/post?untrashed=1", restore.Headers.Location.ToString());
         Assert.Equal(ContentStatus.Draft, (await GetAsync(site, ids.Trashed)).Status);
         var delete = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", "delete"), ("ids", ids.Draft.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("returnUrl", "/admin/content/post"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
         Assert.Equal(StatusCodes.Status302Found, delete.StatusCode);
+        Assert.Equal("/admin/content/post?deleted=1", delete.Headers.Location.ToString());
         await using (var scope = site.Site.CreateScope())
         {
             Assert.Null(await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(ids.Draft, Ct));

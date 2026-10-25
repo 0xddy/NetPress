@@ -118,7 +118,7 @@
 .pg-post__excerpt { height: 4em; min-height: 4em; }
 .pg-post__box-help { margin-top: 6px; }
 .pg-post__revisions { list-style: none; margin: 0 0 8px; padding: 0; }
-.pg-post__revisions li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--npa-border-subtle); }
+.pg-post__revisions li { margin: 0 0 6px; line-height: 1.4; }
 
 /* 「发布」框：上面保存草稿 / 预览两个按钮，中间状态 / 可见性 / 发布时间（带图标与「编辑」），底部灰底一条：移至回收站 + 发布 */
 .pg-publish__minor { display: flex; justify-content: space-between; gap: 8px; padding: 10px 10px 0; }
@@ -185,3 +185,34 @@
 .pg-featured p:last-child { margin-bottom: 0; }
 .pg-featured__thumb { display: block; }
 .pg-featured__thumb img { display: block; max-width: 100%; height: auto; }
+
+/* ── 修订对比（revision.php）：标题里的文章名是链接，下面一行「← 转到编辑器」；对比本身在 @netpress/editor/revisions 的样式里 ── */
+.pg-revs__head { margin-bottom: 0; }
+.pg-revs__title a { color: var(--npa-link); }
+/* WordPress 的 .wrap 不留间距：标题、「← 转到编辑器」、控件区一个挨一个（抵掉 np-main 的 gap） */
+.pg-revs__back { align-self: flex-start; margin-top: calc(-1 * var(--npa-sp-2)); }
+.pg-revisions { margin-top: calc(-1 * var(--npa-sp-2)); }
+.pg-revisions:has(.npe-revs) > .pg-revisions__nojs { display: none; }
+
+/* ── 经典编辑页的交互（照 WordPress post.js / postbox.js / tags-box.js / autosave.js） ── */
+/* 显示选项里「界面元素」下面那句说明 */
+.pg-post__screen-help { margin: 0 0 8px; }
+/* 布局 1 栏：侧栏排到编辑器下面、正文下方的编辑框之上（WordPress #post-body.columns-1 的 #postbox-container-1） */
+.pg-post.is-columns-1 { display: flex; flex-direction: column; }
+.pg-post.is-columns-1 > .pg-post__main { display: contents; }
+.pg-post.is-columns-1 > .pg-post__side { order: 1; width: 100%; margin-top: 20px; }
+.pg-post.is-columns-1 .pg-post__normal { order: 2; margin-top: 0; }
+/* 浏览器备份的提示：两段，「恢复此备份」按钮跟在第一句后面 */
+.pg-post__local-notice .np-banner__body p { margin: 0.5em 0; }
+.pg-post__local-restore .np-btn { margin-left: 8px; vertical-align: baseline; }
+/* 状态栏的自动保存消息与「最后编辑于」之间空一格 */
+.npc-status__autosave:not(:empty) { margin-right: 4px; }
+/* 「发布」框提交后点过的按钮旁边转圈 */
+.pg-publish__spinner { align-self: center; margin-right: 6px; }
+.pg-publish__action { display: flex; align-items: center; }
+/* 标签云（#poststuff .inside .the-tagcloud）：浅边框、8 内边距、行内排、词间距 3 */
+.pg-tags__cloud-wrap { margin: 1em 0 0; }
+.pg-tags__cloud-link.np-btn--link { height: auto; min-height: 0; padding: 0; }
+.pg-tags__cloud { margin: 5px 0 10px; padding: 8px; border: 1px solid var(--npa-border-light); line-height: 1.2; word-spacing: 3px; }
+.pg-tags__cloud-list { margin: 0; padding: 0; list-style: none; }
+.pg-tags__cloud-list li { display: inline-block; }

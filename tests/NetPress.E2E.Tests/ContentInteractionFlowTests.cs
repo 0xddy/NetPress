@@ -1,0 +1,109 @@
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+
+namespace NetPress.E2E.Tests;
+
+/// <summary>
+/// 内容列表与经典编辑页照 WordPress 的交互（docs/plan/40-admin-wp-interactions-content.html）：
+/// 快速编辑（行内展开、回车保存、新行淡入、焦点回「快速编辑」）、批量编辑（顶上展开、Esc 收起、焦点回「应用」）、
+/// 显示选项里关列当场生效、移至回收站后标题下的提示与「撤销」；经典编辑页的固定链接「确定」经服务端变干净。
+/// </summary>
+/// <param name="host">夹具。</param>
+public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host)
+{
+    [Fact]
+    public async Task 快速编辑批量编辑与撤销移至回收站()
+    {
+        Ready();
+        var title = "E2E 快编 " + Guid.NewGuid().ToString("N")[..6];
+        await using var session = await SignInAsync();
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+        await PublishPostAsync(page, title, "快速编辑用的正文。");
+
+        await page.GotoAsync("/admin/content/post?q=" + Uri.EscapeDataString(title));
+        var row = page.Locator("tr[data-np-row]", new PageLocatorOptions { HasText = title });
+        await Assertions.Expect(row).ToHaveCountAsync(1);
+
+        // 快速编辑：行藏起来、编辑行出现、焦点在标题框；回车保存，新的一行淡入，焦点回到它的「快速编辑」
+        await row.HoverAsync();
+        await row.Locator("[data-np-quick-edit]").ClickAsync();
+        var editRow = page.Locator("tr[data-np-inline-row]");
+        await Assertions.Expect(editRow).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("[data-np-inline-field=title]")).ToBeFocusedAsync();
+        await Assertions.Expect(page.Locator("[data-np-inline-field=title]")).ToHaveValueAsync(title);
+        await page.FillAsync("[data-np-inline-field=title]", title + "（改）");
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(editRow).ToHaveCountAsync(0);
+        var updated = page.Locator("tr[data-np-row]", new PageLocatorOptions { HasText = title + "（改）" });
+        await Assertions.Expect(updated).ToBeVisibleAsync();
+        await Assertions.Expect(updated.Locator("[data-np-quick-edit]")).ToBeFocusedAsync();
+        await Assertions.Expect(page.Locator("#np-a11y-speak-polite")).ToHaveTextAsync("更改已保存。");
+
+        // Esc 收起不保存，焦点回「快速编辑」
+        await updated.Locator("[data-np-quick-edit]").ClickAsync();
+        await Assertions.Expect(editRow).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(editRow).ToHaveCountAsync(0);
+        await Assertions.Expect(updated.Locator("[data-np-quick-edit]")).ToBeFocusedAsync();
+
+        // 批量编辑：勾上 → 批量操作选「编辑」→ 应用：表格顶上展开，左栏列出标题；Esc 收起，焦点回「应用」
+        await updated.Locator("input[name=ids]").CheckAsync();
+        await page.SelectOptionAsync("#np-bulk-action", "edit");
+        await page.ClickAsync("#np-bulk-apply");
+        var bulk = page.Locator("tr[data-np-bulk-row]");
+        await Assertions.Expect(bulk).ToBeVisibleAsync();
+        await Assertions.Expect(bulk.Locator(".pg-inline__ntdel-title")).ToHaveTextAsync([title + "（改）"]);
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(bulk).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("#np-bulk-apply")).ToBeFocusedAsync();
+
+        // 显示选项：关掉「作者」列，表头与单元格当场藏起来
+        await page.ClickAsync(".np-screen-meta-toggle");
+        var author = page.Locator("input[data-np-col-toggle][value=author]");
+        await Assertions.Expect(author).ToBeVisibleAsync();
+        await author.UncheckAsync();
+        await Assertions.Expect(page.Locator("thead [data-np-col=author]")).ToBeHiddenAsync();
+        await author.CheckAsync();
+        await Assertions.Expect(page.Locator("thead [data-np-col=author]")).ToBeVisibleAsync();
+        await page.ClickAsync(".np-screen-meta-toggle");
+
+        // 移至回收站：标题下「已移动 1 篇文章到回收站。」带「撤销」，地址栏去掉结果参数；撤销后「1 篇文章已从回收站中恢复。」
+        await updated.HoverAsync();
+        await updated.Locator("button[value^='trash:']").ClickAsync();
+        var notice = page.Locator("[data-np-clean-url]");
+        await Assertions.Expect(notice).ToContainTextAsync("已移动 1 篇文章到回收站。");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/content/post\?q="));
+        Assert.DoesNotContain("trashed=", page.Url, StringComparison.Ordinal);
+        await notice.Locator("button[form=np-undo]").ClickAsync();
+        await Assertions.Expect(page.Locator("[data-np-clean-url]")).ToContainTextAsync("1 篇文章已从回收站中恢复。");
+    }
+
+    [Fact]
+    public async Task 经典编辑页的固定链接经服务端变干净()
+    {
+        Ready();
+        var title = "E2E 别名 " + Guid.NewGuid().ToString("N")[..6];
+        await using var session = await SignInAsync();
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+
+        // 新建：标题框失焦后按标题问一次固定链接，那一行才露出来
+        await page.GotoAsync("/admin/content/post/new");
+        var slugRow = page.Locator("[data-np-slug]");
+        await Assertions.Expect(slugRow).ToBeHiddenAsync();
+        await page.FillAsync("#np-edit-title", title);
+        await page.Locator("#np-edit-title").BlurAsync();
+        await Assertions.Expect(slugRow).ToBeVisibleAsync();
+
+        // 保存草稿，再改别名：「确定」后输入框与显示态都是干净的别名，焦点回「编辑」
+        await page.ClickAsync("[data-np-publish-save]");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/content/post/\d+$"));
+        await page.ClickAsync("[data-np-slug-edit]");
+        await page.FillAsync("#np-edit-slug", "My Slug Test");
+        await page.ClickAsync("[data-np-slug-ok]");
+        await Assertions.Expect(page.Locator("[data-np-slug-text]")).ToHaveTextAsync("my-slug-test");
+        await Assertions.Expect(page.Locator("#np-edit-slug")).ToHaveValueAsync("my-slug-test");
+        await Assertions.Expect(page.Locator("[data-np-slug-edit]")).ToBeFocusedAsync();
+    }
+}

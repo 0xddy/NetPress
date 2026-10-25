@@ -1,248 +1,398 @@
-/* 修订对比页（P06 / E8）：左列表、右对比表；前缀 npe-rev，令牌 --npa-* */
-.npe-rev {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: var(--npa-sp-4);
-  align-items: start;
+/* 修订对比页（照 WordPress revisions.css 11.2 Post Revisions）：前缀 npe-revs，令牌 --npa-*。
+   控件区顶上留 40；滑块宽 = 个数 × 50、最宽 70%、居中；刻度与轨道叠在一起；把手 18 + 2 内边距 + 1 边的圆；
+   作者卡片一行白底带阴影；对比区白底 15 内边距，两栏表格等宽字 14、行高 1.57，删除行 / 添加行浅红 / 浅绿底，改动的字深红 / 深绿底。 */
+.npe-revs__control-frame,
+.npe-revs__diff-frame {
+  position: relative;
+}
+.npe-revs__diff-frame {
+  top: 10px;
+}
+.npe-revs__controls {
+  position: relative;
+  z-index: var(--npa-z-raise);
+  padding-top: 40px;
+}
+.npe-revs.is-pinned .npe-revs__controls {
+  position: fixed;
+  top: var(--npa-adminbar-h, 32px);
+  height: 82px;
+  background: var(--npa-surface);
+  box-shadow: var(--npa-shadow-revisions);
+  z-index: var(--npa-z-sticky);
+}
+.npe-revs.is-comparing .npe-revs__controls {
+  min-height: 100px;
 }
 
-@media (max-width: 900px) {
-  .npe-rev {
-    grid-template-columns: 1fr;
-  }
+/* 「比较任意两个版本」在右上角 */
+.npe-revs__toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
-
-.npe-rev__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--npa-sp-2);
-}
-
-.npe-rev__head {
-  display: flex;
+.npe-revs__toggle .np-check {
   align-items: center;
-  justify-content: space-between;
-  gap: var(--npa-sp-2);
-  padding: 0 var(--npa-sp-2);
-  color: var(--npa-text-2);
-  font-size: var(--npa-fs-sm);
+  gap: 4px;
 }
 
-.npe-rev__items,
-.npe-rev__opts {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+/* 上一个 / 下一个 */
+.npe-revs__prev,
+.npe-revs__next {
+  position: relative;
+  z-index: var(--npa-z-raise);
+}
+.npe-revs__prev {
+  float: left;
+}
+.npe-revs__next {
+  float: right;
+}
+.npe-revs.is-pinned .npe-revs__buttons {
+  padding: 0 11px;
 }
 
-.npe-rev__item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding: var(--npa-sp-2) var(--npa-sp-3);
-  border: 1px solid transparent;
-  border-radius: var(--npa-r-sm);
-  background: transparent;
-  color: var(--npa-text);
-  font: inherit;
+/* 刻度：白底细线，第一条不画 */
+.npe-revs__ticks {
+  position: relative;
+  top: 7px;
+  max-width: 70%;
+  height: 0.7em;
+  margin: 0 auto;
+  box-sizing: border-box;
+  background: var(--npa-surface);
+}
+.npe-revs__ticks > div {
+  position: absolute;
+  height: 100%;
+  border-left: 1px solid var(--npa-border-emphasis);
+  box-sizing: border-box;
+}
+.npe-revs__ticks > div:first-child {
+  border-width: 0;
+}
+
+/* 轨道与把手 */
+.npe-revs__slider {
+  position: relative;
+  top: -3px;
+  box-sizing: content-box;
+  max-width: 70%;
+  height: 0.7em;
+  margin: 0 auto;
+  border: 1px solid var(--npa-border-light);
   text-align: left;
   cursor: pointer;
 }
-
-.npe-rev__item:hover {
+.npe-revs__handle {
+  position: absolute;
+  z-index: calc(var(--npa-z-raise) + 1);
+  top: -0.25em;
+  box-sizing: content-box;
+  width: 18px;
+  height: 18px;
+  margin: -5px 0 0 -10px;
+  padding: 2px;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-full);
   background: var(--npa-surface-subtle);
+  box-shadow: var(--npa-shadow-slider-handle);
+  color: var(--npa-text-2);
+  outline: none;
+  touch-action: none;
 }
-
-.npe-rev__item[aria-selected="true"] {
+.npe-revs__handle::before,
+.npe-revs__handle::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  border: 4px solid transparent;
+}
+/* 单个把手：左右两个小三角（Dashicons leftright 的样子）；两版模式：从 ▸、到 ◂ */
+.npe-revs__handle::before {
+  left: 3px;
+  border-right: 5px solid currentColor;
+  border-left-width: 0;
+}
+.npe-revs__handle::after {
+  right: 3px;
+  border-left: 5px solid currentColor;
+  border-right-width: 0;
+}
+.npe-revs__handle.is-from::before {
+  display: none;
+}
+.npe-revs__handle.is-from::after {
+  right: 7px;
+}
+.npe-revs__handle.is-to::after {
+  display: none;
+}
+.npe-revs__handle.is-to::before {
+  left: 7px;
+}
+.npe-revs__handle:hover {
+  border-color: var(--npa-border-strong);
+  color: var(--npa-text-heading);
+}
+.npe-revs__handle:active {
   background: var(--npa-surface-muted);
-  border-color: var(--npa-focus);
+  border-color: var(--npa-border-strong);
+  box-shadow: var(--npa-shadow-slider-handle-active);
+  transform: translateY(1px);
+}
+.npe-revs__handle:focus {
+  background: var(--npa-surface-muted);
+  border-color: var(--npa-border-strong);
+  box-shadow: var(--npa-focus-shadow);
+  outline: 2px solid transparent;
 }
 
-.npe-rev__item--current {
-  cursor: default;
+/* 作者卡片那一行 */
+.npe-revs__meta {
+  margin-top: 20px;
+  overflow: hidden;
+  background: var(--npa-surface);
+  box-shadow: var(--npa-shadow-revisions);
 }
-
-.npe-rev__line {
-  display: flex;
-  align-items: center;
-  gap: var(--npa-sp-2);
+.npe-revs.is-pinned .npe-revs__meta {
+  box-shadow: none;
+}
+.npe-revs__diff-meta {
+  clear: both;
+  box-sizing: content-box;
+  min-height: 32px;
+  padding: 5px;
+}
+.npe-revs__diff-title strong {
+  float: left;
+  min-width: 60px;
+  margin-right: 5px;
+  line-height: 2.46153846;
+  text-align: right;
+}
+.npe-revs:not(.is-comparing) .npe-revs__diff-title strong {
+  display: none;
+}
+.npe-revs__card {
+  float: left;
+}
+.npe-revs__card.is-autosave {
+  color: var(--npa-revision-autosave);
+}
+.npe-revs__avatar,
+.npe-revs__author-info {
+  float: left;
+  margin: 0 6px;
+}
+.npe-revs__avatar {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  background: var(--npa-surface-sunken);
+  color: var(--npa-surface);
+  vertical-align: middle;
+}
+.npe-revs__author-info {
+  font-size: var(--npa-fs-sm);
+  line-height: 1.33333333;
+}
+.npe-revs__byline {
+  display: block;
   font-size: var(--npa-fs-sm);
 }
-
-.npe-rev__same {
-  padding: 0 6px;
-  border-radius: var(--npa-r-full);
-  background: var(--npa-surface-sunken);
-  color: var(--npa-text-2); /* 灰底上的 11px 小字：text-3 对比度不到 4.5 */
-  font-size: var(--npa-fs-xs);
-}
-
-.npe-rev__meta {
-  margin-left: auto;
-  color: var(--npa-text-2);
-  font-size: var(--npa-fs-xs);
-}
-
-.npe-rev__title {
-  overflow: hidden;
-  color: var(--npa-text-2);
-  font-size: var(--npa-fs-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.npe-rev__cmp {
-  display: flex;
-  flex-direction: column;
-  gap: var(--npa-sp-3);
-}
-
-.npe-rev__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--npa-sp-2);
-}
-
-.npe-rev__bar h2 {
-  margin: 0;
-  font-size: var(--npa-fs-md);
+.npe-revs__author-name {
   font-weight: var(--npa-fw-semibold);
 }
-
-.npe-rev__spacer {
-  flex: 1 1 auto;
+.npe-revs__date {
+  color: var(--npa-text-3);
+}
+.npe-revs__restore {
+  float: right;
+  margin: 0 6px;
 }
 
-/* 对比表（E8 的 pg-cmp） */
-.npe-cmp {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--npa-border);
-  border-radius: var(--npa-r-md);
+/* 悬停提示：刻度上方、左 −69（翻过来右 −70），白底浅边，下面一个小三角 */
+.npe-revs__tooltip {
+  position: absolute;
+  bottom: 105px;
+  z-index: 0;
+  min-width: 130px;
+  max-width: 350px;
+  margin-left: -69px;
+  padding: 8px 4px;
+  border: 1px solid var(--npa-border-light);
+  background: var(--npa-surface);
+  opacity: 0;
+}
+.npe-revs__tooltip[hidden] {
+  display: none;
+}
+.npe-revs__tooltip.is-flipped {
+  margin-left: 0;
+  margin-right: -70px;
+}
+.npe-revs.is-comparing .npe-revs__tooltip {
+  bottom: 145px;
+}
+.npe-revs.is-pinned .npe-revs__tooltip {
+  display: none;
+}
+.npe-revs__tooltip-arrow {
+  position: absolute;
+  bottom: -15px;
+  left: 0;
+  width: 70px;
+  height: 15px;
+  margin-left: 35px;
   overflow: hidden;
 }
-
-.npe-cmp__row {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  border-top: 1px solid var(--npa-border);
+.npe-revs__tooltip.is-flipped .npe-revs__tooltip-arrow {
+  left: auto;
+  right: 0;
+  margin-left: 0;
+  margin-right: 35px;
+}
+.npe-revs__tooltip-arrow > span {
+  position: absolute;
+  top: -20px;
+  left: 20px;
+  width: 25px;
+  height: 25px;
+  border: 1px solid var(--npa-border-light);
+  background: var(--npa-surface);
+  transform: rotate(45deg);
+}
+.npe-revs__tooltip.is-flipped .npe-revs__tooltip-arrow > span {
+  left: auto;
+  right: 20px;
 }
 
-.npe-cmp__row:first-child {
-  border-top: 0;
+/* 对比区：载入时半透明 + 中间转圈（0.5s 渐变） */
+.npe-revs__diff {
+  position: relative;
+  padding: 15px;
+  background: var(--npa-surface);
+  box-shadow: var(--npa-shadow-revisions);
 }
-
-.npe-cmp__kind {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--npa-sp-1);
-  padding: var(--npa-sp-2) var(--npa-sp-3);
-  background: var(--npa-surface-subtle);
-  color: var(--npa-text-2);
-  font-size: var(--npa-fs-xs);
+.npe-revs__loading {
+  position: absolute;
+  top: calc(50% - 10px);
+  left: 0;
+  width: 100%;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
 }
-
-.npe-cmp__kind strong {
-  color: var(--npa-text);
-  font-size: var(--npa-fs-sm);
-  font-weight: var(--npa-fw-medium);
+.npe-revs.is-loading .npe-revs__loading {
+  opacity: 1;
 }
-
-.npe-cmp__body {
-  padding: var(--npa-sp-2) var(--npa-sp-3);
-  line-height: 1.7;
-  overflow-wrap: anywhere;
+.npe-revs__fields {
+  min-height: 20px;
+  transition: opacity 0.5s;
 }
-
-.npe-cmp__row--same .npe-cmp__body,
-.npe-cmp__row--run .npe-cmp__body {
-  display: flex;
-  align-items: center;
-  gap: var(--npa-sp-2);
-  color: var(--npa-text-3);
-  font-size: var(--npa-fs-sm);
-  line-height: 1.4;
+.npe-revs.is-loading .npe-revs__fields {
+  opacity: 0.5;
 }
-
-.npe-cmp__row--add .npe-cmp__body {
-  background: var(--npa-success-bg);
+.npe-revs.has-error .npe-revs__fields {
+  visibility: hidden;
 }
-
-.npe-cmp__row--del .npe-cmp__body {
-  background: var(--npa-danger-bg);
-  color: var(--npa-text-2);
-  text-decoration: line-through;
-}
-
-.npe-cmp__row--move .npe-cmp__body {
-  background: var(--npa-info-bg);
-}
-
-.npe-cmp__body del {
-  background: var(--npa-danger-bg);
-  color: var(--npa-danger-fg);
-  text-decoration: line-through;
-}
-
-.npe-cmp__body ins {
-  background: var(--npa-success-bg);
-  color: var(--npa-success-fg);
-  text-decoration: none;
-}
-
-.npe-cmp__child {
-  padding-left: calc(var(--npa-sp-3) * var(--npe-depth, 0));
-}
-
-.npe-cmp__attrs {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px var(--npa-sp-3);
-  margin: var(--npa-sp-1) 0 0;
-  font-size: var(--npa-fs-sm);
-  line-height: 1.5;
-}
-
-.npe-cmp__attrs dt {
-  color: var(--npa-text-2);
-}
-
-.npe-cmp__attrs dd {
-  margin: 0;
-}
-
-.npe-cmp__arrow {
-  margin: 0 var(--npa-sp-1);
-  color: var(--npa-text-3);
-}
-
-.npe-rev__empty,
-.npe-rev__loading {
-  padding: var(--npa-sp-6) var(--npa-sp-4);
-  color: var(--npa-text-3);
-  font-size: var(--npa-fs-sm);
+.npe-revs__error {
   text-align: center;
 }
-
-.npe-rev__note {
-  margin: 0;
-  color: var(--npa-text-3);
-  font-size: var(--npa-fs-xs);
+/* 字段名：WordPress 的 h2（1.3em、上下 1em，行高沿用正文的 18.2px） */
+.npe-revs__fields > h2 {
+  margin: 1em 0;
+  color: var(--npa-text-heading);
+  font-size: var(--npa-fs-xl);
+  font-weight: var(--npa-fw-semibold);
+  line-height: 18.2px;
 }
 
-/* 减少动效：对比页是另一张样式表（另一个入口），自己来一段；写法同 editor.css 末尾那段。 */
-@media (prefers-reduced-motion: reduce) {
-  /* stylelint-disable declaration-no-important -- 要盖住 npui 与主题里的过渡 */
-  .npe-rev,
-  .npe-rev *,
-  .npe-rev *::before,
-  .npe-rev *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+/* 两栏表格 */
+.npe-revs__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+  white-space: pre-wrap;
+}
+.npe-revs__table td,
+.npe-revs__table th {
+  padding: 0.5em 0.5em 0.5em 2em;
+  font-family: Consolas, Monaco, monospace;
+  font-size: var(--npa-fs-lg);
+  line-height: 1.57142857;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.npe-revs__table th {
+  text-align: center;
+  font-weight: 700;
+}
+.npe-revs__table td.npe-revs__middle {
+  width: 48px;
+}
+.npe-revs__table:not(.is-split-view) td:first-child,
+.npe-revs__table:not(.is-split-view) td:last-child {
+  width: 48%;
+}
+.npe-revs__table del,
+.npe-revs__table ins {
+  text-decoration: none;
+}
+.npe-revs__deleted {
+  position: relative;
+  background: var(--npa-diff-del-bg);
+}
+.npe-revs__deleted del {
+  background: var(--npa-diff-del-mark);
+}
+.npe-revs__added {
+  position: relative;
+  background: var(--npa-diff-add-bg);
+}
+.npe-revs__added ins {
+  background: var(--npa-diff-add-mark);
+}
+.npe-revs__sign {
+  position: absolute;
+  top: 0.85714286em;
+  left: 0.5em;
+  display: inline-flex;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+}
+
+@media screen and (max-width: 782px) {
+  .npe-revs__buttons {
+    overflow: hidden;
+    margin-bottom: 15px;
   }
-  /* stylelint-enable declaration-no-important */
+  .npe-revs__tooltip {
+    bottom: 155px;
+    z-index: calc(var(--npa-z-raise) + 1);
+  }
+  .npe-revs__diff-meta {
+    overflow: hidden;
+  }
+  .npe-revs__table {
+    word-break: break-all;
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .npe-revs__controls {
+    padding-top: 0;
+  }
+  .npe-revs__toggle {
+    position: relative;
+    padding: 1rem 0;
+  }
 }

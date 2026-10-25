@@ -208,11 +208,16 @@ public sealed partial class ContentEditTests
         {
             Assert.Matches("^[0-9]{2}:[0-9]{2}$", json.RootElement.GetProperty("savedAt").GetString());
             Assert.True(json.RootElement.GetProperty("revisionId").GetInt64() > 0);
+            // 状态栏那句照 WordPress：「草稿保存于 下午5:30:12。」
+            Assert.Matches("^草稿保存于 (上午|下午)[0-9]{1,2}:[0-9]{2}:[0-9]{2}。$", json.RootElement.GetProperty("message").GetString());
         }
 
         Assert.Equal("第一版", (await GetAsync(site, id)).Title);
         var page = await site.GetAsync(path, site.Admin, Ct);
-        Assert.Contains("（自动保存）", page.Body, StringComparison.Ordinal);
+        // 「修订版本」框（wp_list_post_revisions）：自动保存带「[自动保存]」，日期链到修订对比页；标题下提示有更新的自动保存
+        Assert.Contains(" [自动保存]", page.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/content/post/{id}/revisions?revision=", page.Body, StringComparison.Ordinal);
+        Assert.Contains("此文章存在比以下修订版本更新的自动保存。", page.Body, StringComparison.Ordinal);
 
         // 正式保存第二版，第一版成为修订；恢复回第一版
         var (second, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "第二版"), ("mode", "text"), ("text", "第二版正文"));

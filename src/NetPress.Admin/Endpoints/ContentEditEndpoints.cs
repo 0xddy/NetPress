@@ -19,12 +19,28 @@ public static class ContentEditEndpoints
     /// <summary>自动保存的地址。</summary>
     public const string AutosavePath = "/admin/_actions/content-autosave";
 
+    /// <summary>列表页快速编辑的保存（WordPress 的 inline-save）：回 JSON <c>{ row }</c>（新的一行 HTML）或 <c>{ error }</c>。</summary>
+    public const string InlinePath = "/admin/_actions/content-inline";
+
+    /// <summary>固定链接的样子（WordPress 的 sample-permalink）：字段 <c>type</c>、<c>id</c>、<c>slug</c>、<c>title</c>，回 JSON <c>{ slug }</c>。</summary>
+    public const string SamplePermalinkPath = "/admin/_actions/content-sample-permalink";
+
+    /// <summary>标签联想（WordPress 的 ajax-tag-search）：<c>GET ?taxonomy=&amp;q=</c>，回名字数组（最多 20 个）。</summary>
+    public const string TagSearchPath = "/admin/_actions/tag-search";
+
+    /// <summary>常用标签（WordPress 的 get-tagcloud）：<c>GET ?taxonomy=</c>，回用得最多的 45 个 <c>[{ name, count }]</c>（按名字排）。</summary>
+    public const string TagCloudPath = "/admin/_actions/tag-cloud";
+
     /// <summary>映射。</summary>
     /// <param name="endpoints">Shell 的端点。</param>
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapPost(AutosavePath, AutosaveAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapPost(InlinePath, ContentInlineEndpoints.InlineSaveAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapPost(SamplePermalinkPath, ContentInlineEndpoints.SamplePermalinkAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapGet(TagSearchPath, ContentInlineEndpoints.TagSearchAsync).ExcludeFromDescription();
+        endpoints.MapGet(TagCloudPath, ContentInlineEndpoints.TagCloudAsync).ExcludeFromDescription();
     }
 
     private static async Task AutosaveAsync(
@@ -70,7 +86,17 @@ public static class ContentEditEndpoints
             return;
         }
 
-        await WriteAsync(http, StatusCodes.Status200OK, new AutosaveResponse(clock.Local(revision.CreatedAt).ToString("HH:mm", CultureInfo.InvariantCulture), revision.Id, null), cancellationToken);
+        var local = clock.Local(revision.CreatedAt);
+        await WriteAsync(http, StatusCodes.Status200OK, new AutosaveResponse(local.ToString("HH:mm", CultureInfo.InvariantCulture), revision.Id, null, "草稿保存于 " + DraftSavedTime(local) + "。"), cancellationToken);
+    }
+
+    /// <summary>WordPress 简体中文的「ag:i:s」：上午 / 下午 + 12 小时制的时（不补零）:分:秒。</summary>
+    /// <param name="local">站点时区的时刻。</param>
+    /// <returns>如「下午5:30:12」。</returns>
+    internal static string DraftSavedTime(DateTimeOffset local)
+    {
+        var hour = local.Hour % 12 == 0 ? 12 : local.Hour % 12;
+        return (local.Hour < 12 ? "上午" : "下午") + hour.ToString(CultureInfo.InvariantCulture) + local.ToString(":mm:ss", CultureInfo.InvariantCulture);
     }
 
     private static Task WriteAsync(HttpContext http, int status, AutosaveResponse body, CancellationToken cancellationToken)
@@ -85,7 +111,8 @@ public static class ContentEditEndpoints
 /// <param name="SavedAt">保存时刻（站点时区的 <c>HH:mm</c>）。</param>
 /// <param name="RevisionId">自动保存修订的 ID。</param>
 /// <param name="Error">没保存成的原因。</param>
-public sealed record AutosaveResponse(string? SavedAt, long? RevisionId, string? Error);
+/// <param name="Message">状态栏里那句（WordPress 的 autosave-message：「草稿保存于 下午5:30:12。」）。</param>
+public sealed record AutosaveResponse(string? SavedAt, long? RevisionId, string? Error, string? Message = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(AutosaveResponse))]

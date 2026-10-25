@@ -22,6 +22,7 @@
 @import url("./components/notify.css") layer(np.components);
 @import url("./components/timeline.css") layer(np.components);
 @import url("./components/picker.css") layer(np.components);
+@import url("./components/suggest.css") layer(np.components);
 
 @import url("./responsive.css") layer(np.components);
 

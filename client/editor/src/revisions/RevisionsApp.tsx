@@ -1,15 +1,21 @@
 /**
- * 修订对比页（P06 / E8）：左边修订记录（含自动保存可开关），右边「选中的那一版 → 当前版本」的区块级对比；
- * 只看差异 / 全部展开；「恢复此版本」走 POST …/revisions/{id}/restore 后回编辑页。
- * 正文按需取（GET …/revisions/{id} 与 GET …/content/{type}/{id}），对比在前端算（revisions/diff.ts）。
+ * 修订对比页，照 WordPress revision.php（revisions.js）：
+ * - 上面一条滑块：每个修订一个刻度（宽 = 个数 × 50px，最宽 70%），把手指着「到」那一版；拖、点轨道、方向键 / Home / End / PageUp / PageDown 换版本；
+ *   悬停滑块时（hoverIntent：停 100ms 才算）指着的刻度上方淡入（100ms）一张作者卡片，移开 800ms 后淡出（300ms）；拖动时卡片跟着把手。
+ * - 「上一个 / 下一个」按钮（到头变灰）；「比较任意两个版本」（3 个以上才有）：两个把手（从 / 到），之间不能相交。
+ * - 下面一行（两版模式两行）作者卡片：「由 X 作出的版本 / 当前修订版本由 X 作出 / X 的自动保存」、「N 分 前」、日期；「恢复此版本」（当前版本时灰掉）。
+ * - 对比：标题（没变也两边各显示一次）、内容、摘要（没变的不显示），「已删除 | 已添加」两栏，删掉的字红底、加上的字绿底；正文按需取，取的时候整块半透明转圈。
+ * - 地址栏跟着换成 ?revision=ID 或 ?from=ID&to=ID（replaceState，250ms 防抖）；往下滚过控件时控件钉在顶上。
+ * 正文按需取（GET …/revisions/{id} 与 GET …/content/{type}/{id}），对比在前端算（lines.ts / diff.ts）；恢复走 POST …/revisions/{id}/restore 后回编辑页。
  */
 import { apiFetch, Icon, type BlockTree } from "@netpress/editor-sdk";
-import { useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { MountContext } from "../context";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
-import { diffText, diffTrees, type BlockRow, type TextSegment, type TreeDiff } from "./diff";
+import type { TextSegment } from "./diff";
+import { blockLines, diffLines, hasChanges, textLines, type DiffLine } from "./lines";
 
-/** 页面给的一条修订（ContentRevisions.razor 的 RevisionPayload）。 */
+/** 页面给的一条修订（ContentRevisions.razor 的 ContentRevisionsItem）。 */
 export interface RevisionItem {
   readonly id: number;
   readonly kind: "manual" | "publish" | "autosave" | string;
@@ -20,8 +26,14 @@ export interface RevisionItem {
   readonly at: string;
   readonly atFull: string;
   readonly title: string;
-  /** 当前版本那次保存留下的快照（内容与当前相同）：列表里标出来，缺省不选它。 */
+  /** 当前版本那次保存留下的快照（内容与当前相同）。 */
   readonly isCurrent?: boolean | undefined;
+  /** 「45 分 前」。 */
+  readonly ago?: string | undefined;
+  /** 「2026年10月25日 @ 17:20」。 */
+  readonly dateShort?: string | undefined;
+  /** 恢复提示里的日期（「2026年10月25日 17:20:36」）。 */
+  readonly revisionDate?: string | undefined;
 }
 
 /** 当前版本（页面给）。 */
@@ -32,6 +44,8 @@ export interface CurrentInfo {
   readonly atFull: string;
   readonly version: number;
   readonly userId: number | null;
+  readonly ago?: string | undefined;
+  readonly dateShort?: string | undefined;
 }
 
 export interface RevisionsPayload {
@@ -53,16 +67,23 @@ export interface RevisionsAppProps {
   readonly editUrl: string;
   readonly payload: RevisionsPayload;
   readonly definitions: readonly BlockDefinition[];
+  /** 地址栏的查询串（?revision= / ?from=&to= / ?compare=mine）。 */
+  readonly search?: string | undefined;
   /** `?compare=mine`：先选我的自动保存（冲突对话框过来的）。 */
   readonly compare?: string | null | undefined;
   readonly fetcher?: typeof fetch | undefined;
   /** 恢复成功后去哪（测试里换掉 location.assign）。 */
   readonly navigate?: ((url: string) => void) | undefined;
-  /** 读屏播报（右栏是异步载入的，看不见的人要知道比出来了）。 */
+  /** 读屏播报。 */
   readonly announce?: ((text: string) => void) | undefined;
+  /** 换地址栏（测试里换掉 history.replaceState）。 */
+  readonly replaceUrl?: ((query: string) => void) | undefined;
+  /** 恢复后回编辑页时弹的那句（{date} 换成修订日期；WordPress revision.php 的 $messages[5]）。 */
+  readonly restoredMessage?: string | undefined;
 }
 
 const EMPTY_TREE: BlockTree = { v: 1, blocks: [] };
+const EMPTY_BODY: VersionBody = { title: "", excerpt: "", body: EMPTY_TREE };
 
 function asBody(raw: unknown): VersionBody {
   const r = (raw ?? {}) as { title?: unknown; excerpt?: unknown; body?: unknown };
@@ -74,21 +95,92 @@ function asBody(raw: unknown): VersionBody {
   };
 }
 
+/** 滑块上的一个刻度。 */
+export interface Position {
+  /** 取正文用的键：修订 ID，或「current」（没有和当前内容一样的修订时补的那一格）。 */
+  readonly key: string;
+  readonly revisionId: number | null;
+  readonly author: string;
+  readonly ago: string;
+  readonly dateShort: string;
+  readonly current: boolean;
+  readonly autosave: boolean;
+}
+
 /**
- * 缺省选中：对话框过来的选我的自动保存；否则第一条不等于当前版本的正式修订（最新那条往往就是当前版本的快照，
- * 和自己比没意思）；再不然第一条。
+ * 刻度：修订按时间从旧到新（含自动保存）；最新那条与当前内容相同的正式修订就是「当前修订版本」，
+ * 没有这样的修订时在最后补一格「当前修订版本」（直接取内容）。
  */
-export function defaultSelection(
-  payload: RevisionsPayload,
-  compare: string | null | undefined,
-): number | null {
-  const { revisions, current } = payload;
-  if (compare === "mine") {
-    const mine = revisions.find((r) => r.kind === "autosave" && r.authorId === current.userId);
-    if (mine) return mine.id;
+export function buildPositions(payload: RevisionsPayload): Position[] {
+  const sorted = [...payload.revisions].sort((a, b) =>
+    a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id - b.id,
+  );
+  let currentId: number | null = null;
+  for (const item of sorted) {
+    if (item.isCurrent === true && item.kind !== "autosave") currentId = item.id;
   }
-  const manual = revisions.find((r) => r.kind !== "autosave" && !r.isCurrent);
-  return manual?.id ?? revisions[0]?.id ?? null;
+
+  const list: Position[] = sorted.map((item) => ({
+    key: String(item.id),
+    revisionId: item.id,
+    author: item.author,
+    ago: item.ago ?? item.at,
+    dateShort: item.dateShort ?? item.atFull,
+    current: item.id === currentId,
+    autosave: item.kind === "autosave",
+  }));
+  if (currentId === null) {
+    list.push({
+      key: "current",
+      revisionId: null,
+      author: payload.current.author,
+      ago: payload.current.ago ?? payload.current.at,
+      dateShort: payload.current.dateShort ?? payload.current.atFull,
+      current: true,
+      autosave: false,
+    });
+  }
+
+  return list;
+}
+
+/** 选中的状态：to 是「到」的刻度，from 是「从」的刻度（单版模式下是 to − 1，第一个时为 −1：和空的比）。 */
+export interface Selection {
+  readonly compareTwo: boolean;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** 打开页面时选哪个：?from=&to= → 两版模式；?revision= → 那一版；?compare=mine → 我的自动保存；都没有 → 最后一个（当前修订版本）。 */
+export function initialSelection(
+  positions: readonly Position[],
+  payload: RevisionsPayload,
+  search: string,
+  compare?: string | null,
+): Selection {
+  const params = new URLSearchParams(search);
+  const indexOf = (id: string | null): number =>
+    id === null
+      ? -1
+      : positions.findIndex((p) => p.revisionId !== null && String(p.revisionId) === id);
+  const last = positions.length - 1;
+  const from = indexOf(params.get("from"));
+  const to = indexOf(params.get("to"));
+  if (from >= 0 && to > from) return { compareTwo: true, from, to };
+  const one = indexOf(params.get("revision"));
+  if (one >= 0) return { compareTwo: false, from: one - 1, to: one };
+  if (compare === "mine") {
+    const mine = positions.findIndex(
+      (p) =>
+        p.autosave &&
+        payload.revisions.some(
+          (r) => r.id === p.revisionId && r.authorId === payload.current.userId,
+        ),
+    );
+    if (mine >= 0) return { compareTwo: false, from: mine - 1, to: mine };
+  }
+
+  return { compareTwo: false, from: last - 1, to: last };
 }
 
 function Segments({ segments }: { readonly segments: readonly TextSegment[] }) {
@@ -100,191 +192,155 @@ function Segments({ segments }: { readonly segments: readonly TextSegment[] }) {
         ) : segment.kind === "del" ? (
           <del key={index}>{segment.text}</del>
         ) : (
-          <span key={index}>{segment.text}</span>
+          segment.text
         ),
       )}
     </>
   );
 }
 
-const KIND_LABEL: Readonly<Record<BlockRow["kind"], string>> = {
-  same: "无变化",
-  changed: "改动",
-  added: "新增",
-  removed: "删除",
-  moved: "移动",
-};
-
-const KIND_CLASS: Readonly<Record<BlockRow["kind"], string>> = {
-  same: "npe-cmp__row--same",
-  changed: "npe-cmp__row--chg",
-  added: "npe-cmp__row--add",
-  removed: "npe-cmp__row--del",
-  moved: "npe-cmp__row--move",
-};
-
-function valueText(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "（无）";
-  if (typeof value === "boolean") return value ? "开" : "关";
-  if (typeof value === "string" || typeof value === "number") return String(value);
-  return JSON.stringify(value);
-}
-
-function BlockRowView({ row }: { readonly row: BlockRow }) {
+/** 一个字段的两栏对比表（WordPress 的 table.diff.is-split-view）。 */
+function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
   return (
-    <div class={`npe-cmp__row ${KIND_CLASS[row.kind]}`} data-kind={row.kind} data-block={row.type}>
-      <div class="npe-cmp__kind">
-        <strong>{row.title}</strong>
-        <span class="np-badge">{KIND_LABEL[row.kind]}</span>
-        {row.moved && (
-          <span>
-            从第 {row.moved.from} 个区块移到第 {row.moved.to} 个
-          </span>
-        )}
-      </div>
-      <div class="npe-cmp__body npe-cmp__child" style={{ "--npe-depth": String(row.depth) }}>
-        {row.text ? <Segments segments={row.text} /> : <span>{row.summary}</span>}
-        {row.attrs.length > 0 && (
-          <dl class="npe-cmp__attrs">
-            {row.attrs.map((attr) => (
-              <>
-                <dt key={`${attr.name}-t`}>{attr.label}</dt>
-                <dd key={`${attr.name}-d`}>
-                  {attr.text ? (
-                    <Segments segments={attr.text} />
-                  ) : (
-                    <>
-                      <span>{valueText(attr.before)}</span>
-                      <span class="npe-cmp__arrow">→</span>
-                      <span>{valueText(attr.after)}</span>
-                    </>
-                  )}
-                </dd>
-              </>
-            ))}
-          </dl>
-        )}
-      </div>
-    </div>
+    <table class="npe-revs__table is-split-view">
+      <thead>
+        <tr class="npe-revs__sub-title">
+          <th>已删除</th>
+          <th>已添加</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, index) => (
+          <tr key={index}>
+            {row.left === null ? (
+              <td>&nbsp;</td>
+            ) : row.kind === "context" ? (
+              <td class="npe-revs__context">
+                <span class="np-sr">未更改：</span>
+                <Segments segments={row.left} />
+              </td>
+            ) : (
+              <td class="npe-revs__deleted">
+                <span class="npe-revs__sign" aria-hidden="true">
+                  <Icon name="minus" size={14} />
+                </span>
+                <span class="np-sr">已删除：</span>
+                <Segments segments={row.left} />
+              </td>
+            )}
+            {row.right === null ? (
+              <td>&nbsp;</td>
+            ) : row.kind === "context" ? (
+              <td class="npe-revs__context">
+                <span class="np-sr">未更改：</span>
+                <Segments segments={row.right} />
+              </td>
+            ) : (
+              <td class="npe-revs__added">
+                <span class="npe-revs__sign" aria-hidden="true">
+                  <Icon name="plus" size={14} />
+                </span>
+                <span class="np-sr">已添加：</span>
+                <Segments segments={row.right} />
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
-/** 连续的「无变化」行合并成一行（E8「第 3–5 个区块 段落、列表、引用无变化 展开」）。 */
-type Group =
-  | { readonly kind: "row"; readonly row: BlockRow }
-  | { readonly kind: "run"; readonly key: string; readonly rows: readonly BlockRow[] };
-
-export function groupRows(rows: readonly BlockRow[]): Group[] {
-  const groups: Group[] = [];
-  let run: BlockRow[] = [];
-  const flush = () => {
-    if (run.length >= 2)
-      groups.push({ kind: "run", key: run.map((r) => r.id).join(","), rows: run });
-    else for (const row of run) groups.push({ kind: "row", row });
-    run = [];
-  };
-  for (const row of rows) {
-    if (row.kind === "same" && row.depth === 0) {
-      run.push(row);
-      continue;
-    }
-    flush();
-    groups.push({ kind: "row", row });
-  }
-  flush();
-  return groups;
-}
-
-function runLabel(rows: readonly BlockRow[]): string {
-  const first = rows[0]!;
-  const last = rows[rows.length - 1]!;
-  const a = first.indexAfter ?? first.indexBefore ?? 0;
-  const b = last.indexAfter ?? last.indexBefore ?? 0;
-  const titles = [...new Set(rows.map((r) => r.title))].slice(0, 3).join("、");
-  return `第 ${a}–${b} 个区块 ${titles}无变化`;
-}
-
-/** 正文那一行的概要（也用来播报）。 */
-export function bodySummary(diff: TreeDiff): string {
-  if (diff.changed + diff.added + diff.removed + diff.moved === 0) return "正文没有改动";
-  return [
-    diff.changed > 0 ? `${diff.changed} 处改动` : null,
-    diff.added > 0 ? `${diff.added} 处新增` : null,
-    diff.removed > 0 ? `${diff.removed} 处删除` : null,
-    diff.moved > 0 ? `${diff.moved} 处移动` : null,
-  ]
-    .filter((text): text is string => text !== null)
-    .join("，");
-}
-
-function TextRow(props: {
-  readonly label: string;
-  readonly before: string;
-  readonly after: string;
+/** 作者卡片（WordPress 的 tmpl-revisions-meta）。 */
+function AuthorCard({
+  position,
+  labelId,
+}: {
+  readonly position: Position;
+  readonly labelId?: string | undefined;
 }) {
-  const same = props.before === props.after;
-  const segments = useMemo(
-    () => (same ? [] : diffText(props.before, props.after)),
-    [same, props.before, props.after],
-  );
   return (
-    <div
-      class={`npe-cmp__row ${same ? "npe-cmp__row--same" : "npe-cmp__row--chg"}`}
-      data-field={props.label}
-    >
-      <div class="npe-cmp__kind">
-        <strong>{props.label}</strong>
-        {!same && <span class="np-badge">改动</span>}
-      </div>
-      <div class="npe-cmp__body">
-        {same ? (
-          <>
-            <span>{props.after || "（空）"}</span>
-            <span>（相同）</span>
-          </>
-        ) : (
-          <Segments segments={segments} />
-        )}
+    <div class={position.autosave ? "npe-revs__card is-autosave" : "npe-revs__card"}>
+      <span class="npe-revs__avatar" aria-hidden="true">
+        <Icon name="account" size={24} />
+      </span>
+      <div class="npe-revs__author-info" id={labelId}>
+        <span class="npe-revs__byline">
+          {position.autosave ? (
+            <>
+              <span class="npe-revs__author-name">{position.author}</span> 的自动保存
+            </>
+          ) : position.current ? (
+            <>
+              当前修订版本由 <span class="npe-revs__author-name">{position.author}</span> 作出
+            </>
+          ) : (
+            <>
+              由 <span class="npe-revs__author-name">{position.author}</span> 作出的版本
+            </>
+          )}
+        </span>
+        <span class="npe-revs__ago">{position.ago}</span>{" "}
+        <span class="npe-revs__date">({position.dateShort})</span>
       </div>
     </div>
   );
+}
+
+/** jQuery UI 滑块的 PageUp / PageDown：一次走 (max − min) / 5。 */
+function pageStep(count: number): number {
+  return Math.max(1, Math.round((count - 1) / 5));
 }
 
 /** 对比页。 */
 export function RevisionsApp(props: RevisionsAppProps) {
-  const { payload, context, contentType, contentId } = props;
+  const { payload, context, contentType, contentId, fetcher } = props;
   const definitions = useMemo(() => indexDefinitions(props.definitions), [props.definitions]);
-  const [showAutosaves, setShowAutosaves] = useState(true);
-  const [selected, setSelected] = useState<number | null>(() =>
-    defaultSelection(payload, props.compare),
+  const positions = useMemo(() => buildPositions(payload), [payload]);
+  const count = positions.length;
+  const max = count - 1;
+  const [selection, setSelection] = useState<Selection>(() =>
+    initialSelection(positions, payload, props.search ?? "", props.compare),
   );
-  const [onlyDiff, setOnlyDiff] = useState(false);
-  const [expandAll, setExpandAll] = useState(false);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [bodies, setBodies] = useState<ReadonlyMap<string, VersionBody>>(new Map());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const fetcher = props.fetcher;
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [hovering, setHovering] = useState(false);
+  const [scrubbing, setScrubbing] = useState<{ handle: "from" | "to"; x: number } | null>(null);
+  const [pinned, setPinned] = useState(false);
+  const sliderRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const hoverTimer = useRef<number | undefined>(undefined);
 
-  const visible = useMemo(
-    () => payload.revisions.filter((r) => showAutosaves || r.kind !== "autosave"),
-    [payload.revisions, showAutosaves],
-  );
-  const selectedItem = payload.revisions.find((r) => r.id === selected) ?? null;
+  const { compareTwo, from, to } = selection;
+  const toPos = positions[to]!;
+  const fromPos = from >= 0 ? positions[from] : undefined;
 
-  // 取当前版本与选中那一版的正文（各取一次）；useLayoutEffect：jsdom 里 useEffect 要等 rAF，首屏取数别等
+  // 取「从」与「到」两版的正文（各取一次）
   useLayoutEffect(() => {
     const base = `${context.apiBase}/content/${contentType}/${contentId}`;
-    const want: { key: string; url: string }[] = [];
-    if (!bodies.has("current")) want.push({ key: "current", url: base });
-    if (selected !== null && !bodies.has(String(selected)))
-      want.push({ key: String(selected), url: `${base}/revisions/${selected}` });
+    const want = [fromPos, toPos].filter(
+      (p): p is Position => p !== undefined && !bodies.has(p.key),
+    );
     if (want.length === 0) return;
     let cancelled = false;
-    setError(null);
+    setError(false);
     void Promise.all(
       want.map(
-        async ({ key, url }) => [key, asBody(await apiFetch(context, url, { fetcher }))] as const,
+        async (p) =>
+          [
+            p.key,
+            asBody(
+              await apiFetch(
+                context,
+                p.revisionId === null ? base : `${base}/revisions/${p.revisionId}`,
+                { fetcher },
+              ),
+            ),
+          ] as const,
       ),
     )
       .then((pairs) => {
@@ -295,191 +351,459 @@ export function RevisionsApp(props: RevisionsAppProps) {
           return next;
         });
       })
-      .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : "载入失败");
+      .catch(() => {
+        if (!cancelled) setError(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [bodies, selected, context, contentType, contentId, fetcher]);
+  }, [bodies, fromPos, toPos, context, contentType, contentId, fetcher]);
 
-  const current = bodies.get("current");
-  const before = selected !== null ? bodies.get(String(selected)) : undefined;
-  const diff: TreeDiff | null = useMemo(
-    () => (current && before ? diffTrees(before.body, current.body, definitions) : null),
-    [current, before, definitions],
+  const toBody = bodies.get(toPos.key);
+  const fromBody = fromPos === undefined ? EMPTY_BODY : bodies.get(fromPos.key);
+  const loading = toBody === undefined || fromBody === undefined;
+  const fields = useMemo(() => {
+    if (toBody === undefined || fromBody === undefined) return null;
+    const title = diffLines(textLines(fromBody.title), textLines(toBody.title));
+    const content = diffLines(
+      blockLines(fromBody.body, definitions),
+      blockLines(toBody.body, definitions),
+    );
+    const excerpt = diffLines(textLines(fromBody.excerpt), textLines(toBody.excerpt));
+    return {
+      title,
+      titleChanged: hasChanges(title),
+      content: hasChanges(content) ? content : null,
+      excerpt: hasChanges(excerpt) ? excerpt : null,
+      plainTitle: toBody.title,
+    };
+  }, [fromBody, toBody, definitions]);
+
+  // 地址栏：?revision=ID 或 ?from=ID&to=ID（Router.updateUrl，250ms 防抖）
+  const replaceUrl = props.replaceUrl;
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const query =
+        compareTwo && fromPos?.revisionId != null && toPos.revisionId !== null
+          ? `?from=${fromPos.revisionId}&to=${toPos.revisionId}`
+          : toPos.revisionId !== null
+            ? `?revision=${toPos.revisionId}`
+            : "";
+      if (replaceUrl) replaceUrl(query);
+      else history.replaceState(history.state, "", location.pathname + query);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [compareTwo, fromPos, toPos, replaceUrl]);
+
+  // 控件往下滚过就钉在顶上（Controls.ready 的 pinned）
+  useEffect(() => {
+    const onScroll = () => {
+      const frame = frameRef.current;
+      if (frame === null) return;
+      const top = frame.getBoundingClientRect().top;
+      setPinned(top < 0);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const announce = props.announce;
+  useEffect(() => {
+    if (fields) announce?.(`已载入${compareTwo ? "两个版本" : ""}的对比`);
+  }, [fields, compareTwo, announce]);
+
+  const go = useCallback(
+    (next: Selection) => {
+      setSelection(next);
+    },
+    [setSelection],
   );
 
-  // 右栏比出来了说一句（「正在载入…」的时候读屏那边是静的）
-  const announce = props.announce;
+  const goTo = (index: number) => {
+    const clamped = Math.max(0, Math.min(max, index));
+    go({ compareTwo: false, from: clamped - 1, to: clamped });
+  };
+
+  // 两版模式下把手不能相交、不能重合（slide 里 values[0] === values[1] 时 return false）
+  const moveHandle = (handle: "from" | "to", index: number) => {
+    const clamped = Math.max(0, Math.min(max, index));
+    if (!compareTwo) {
+      goTo(clamped);
+      return;
+    }
+
+    if (handle === "from") {
+      if (clamped < to) go({ compareTwo: true, from: clamped, to });
+    } else if (clamped > from) {
+      go({ compareTwo: true, from, to: clamped });
+    }
+  };
+
+  const toggleCompare = (on: boolean) => {
+    if (on) {
+      const nextTo = to === 0 ? Math.min(1, max) : to;
+      go({ compareTwo: true, from: Math.max(0, nextTo - 1), to: nextTo });
+    } else {
+      go({ compareTwo: false, from: to - 1, to });
+    }
+  };
+
+  // ───── 滑块：鼠标 ─────
+
+  const indexAt = (clientX: number): number => {
+    const slider = sliderRef.current;
+    if (slider === null || max <= 0) return 0;
+    const rect = slider.getBoundingClientRect();
+    const zone = rect.width / max;
+    return Math.max(0, Math.min(max, Math.floor((clientX - rect.left + zone / 2) / zone)));
+  };
+
+  const onSliderMove = (event: MouseEvent) => setHovered(indexAt(event.clientX));
+
+  const onSliderEnter = () => {
+    window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => setHovering(true), 100);
+  };
+
+  const onSliderLeave = () => {
+    window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => setHovering(false), 800);
+  };
+
+  const startDrag = (event: MouseEvent, handle: "from" | "to") => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const slider = sliderRef.current;
+    if (slider === null) return;
+    (event.currentTarget as HTMLElement | null)?.focus?.();
+    const rect = slider.getBoundingClientRect();
+    const place = (clientX: number) => {
+      const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+      setScrubbing({ handle, x });
+      const index = indexAt(clientX);
+      setHovered(index);
+      moveHandle(handle, index);
+    };
+    place(event.clientX);
+    const onMove = (e: MouseEvent) => place(e.clientX);
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      setScrubbing(null); // 松手回到刻度上
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
+  // 点轨道：离得近的那个把手跳过去并开始拖（jQuery UI 的 _mouseCapture）
+  const onTrackDown = (event: MouseEvent) => {
+    if ((event.target as Element | null)?.closest?.(".npe-revs__handle")) return;
+    const index = indexAt(event.clientX);
+    const handle = compareTwo && Math.abs(index - from) < Math.abs(index - to) ? "from" : "to";
+    startDrag(event, handle);
+  };
+
+  // ───── 滑块：键盘 ─────
+
+  const onHandleKey = (event: KeyboardEvent, handle: "from" | "to") => {
+    const value = handle === "from" ? from : to;
+    let next: number | null = null;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowDown":
+        next = value - 1;
+        break;
+      case "ArrowRight":
+      case "ArrowUp":
+        next = value + 1;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = max;
+        break;
+      case "PageUp":
+        next = value + pageStep(count);
+        break;
+      case "PageDown":
+        next = value - pageStep(count);
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    moveHandle(handle, next);
+  };
+
+  // ───── 悬停提示：淡入 100ms、淡出 300ms（Tooltip.toggleVisibility） ─────
+
+  const tooltipIndex = scrubbing !== null ? (scrubbing.handle === "from" ? from : to) : hovered;
+  const tooltipVisible = !pinned && (scrubbing !== null || (hovering && hovered !== null));
   useLayoutEffect(() => {
-    if (diff) announce?.(`已载入对比：${bodySummary(diff)}`);
-  }, [diff, announce]);
+    const tip = tooltipRef.current;
+    if (tip === null) return;
+    const opacity = Number(getComputedStyle(tip).opacity) || 0;
+    const reduce =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const animation of tip.getAnimations?.() ?? []) animation.cancel();
+    if (tooltipVisible) {
+      tip.hidden = false;
+      tip.style.opacity = "1";
+      const duration = 100 - opacity * 100;
+      if (!reduce && duration > 0 && typeof tip.animate === "function")
+        tip.animate([{ opacity }, { opacity: 1 }], {
+          duration,
+          easing:
+            "linear(0, 0.0062, 0.0245, 0.0545, 0.0955, 0.1464, 0.2061, 0.273, 0.3455, 0.4218, 0.5, 0.5782, 0.6545, 0.727, 0.7939, 0.8536, 0.9045, 0.9455, 0.9755, 0.9938, 1)",
+        });
+    } else if (!tip.hidden) {
+      const duration = opacity * 300;
+      tip.style.opacity = "0";
+      if (!reduce && duration > 0 && typeof tip.animate === "function") {
+        const animation = tip.animate([{ opacity }, { opacity: 0 }], {
+          duration,
+          easing:
+            "linear(0, 0.0062, 0.0245, 0.0545, 0.0955, 0.1464, 0.2061, 0.273, 0.3455, 0.4218, 0.5, 0.5782, 0.6545, 0.727, 0.7939, 0.8536, 0.9045, 0.9455, 0.9755, 0.9938, 1)",
+        });
+        void animation.finished.then(
+          () => {
+            tip.hidden = true;
+          },
+          () => {},
+        );
+      } else {
+        tip.hidden = true;
+      }
+    }
+  }, [tooltipVisible]);
+
+  // ───── 恢复 ─────
 
   const restore = async () => {
-    if (!selectedItem) return;
-    if (!window.confirm("恢复到这个版本？现在的内容会先存成一条修订。")) return;
+    if (toPos.current || toPos.revisionId === null) return;
     setRestoring(true);
     try {
       await apiFetch(
         context,
-        `${context.apiBase}/content/${contentType}/${contentId}/revisions/${selectedItem.id}/restore`,
-        {
-          method: "POST",
-          body: {},
-          fetcher,
-        },
+        `${context.apiBase}/content/${contentType}/${contentId}/revisions/${toPos.revisionId}/restore`,
+        { method: "POST", body: {}, fetcher },
       );
       announce?.("已恢复");
+      // 编辑页打开时弹一句（同静态页表单的闪存 cookie，toast.ts 读完就删）
+      const item = payload.revisions.find((r) => r.id === toPos.revisionId);
+      const message = (props.restoredMessage ?? "已恢复到那个版本。").replace(
+        "{date}",
+        item?.revisionDate ?? item?.dateShort ?? "",
+      );
+      document.cookie = `np_flash=${encodeURIComponent(JSON.stringify({ tone: "success", text: message }))}; path=/; max-age=300; samesite=lax`;
       (props.navigate ?? ((url) => window.location.assign(url)))(props.editUrl);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "恢复失败");
+    } catch {
+      setError(true);
       setRestoring(false);
     }
   };
 
-  const groups = diff ? groupRows(diff.rows) : [];
+  // ───── 画 ─────
+
+  const width = `${count * 50}px`;
+  const percent = (index: number) => (max <= 0 ? 0 : (index / max) * 100);
+  const handleLeft = (handle: "from" | "to") =>
+    scrubbing !== null && scrubbing.handle === handle
+      ? `${scrubbing.x}px`
+      : `${percent(handle === "from" ? from : to)}%`;
+  const tipPosition =
+    tooltipIndex === null || tooltipIndex === undefined ? null : positions[tooltipIndex];
+  const flipped =
+    tooltipIndex !== null && tooltipIndex !== undefined && (tooltipIndex + 1) / count > 0.5;
+  const tipStyle = (() => {
+    const slider = sliderRef.current;
+    const controls = controlsRef.current;
+    if (slider === null || controls === null || tooltipIndex === null || tooltipIndex === undefined)
+      return {};
+    const s = slider.getBoundingClientRect();
+    const c = controls.getBoundingClientRect();
+    const x =
+      scrubbing !== null ? s.left + scrubbing.x : s.left + (percent(tooltipIndex) / 100) * s.width;
+    return flipped
+      ? { right: `${Math.round(c.right - x)}px`, left: "auto" }
+      : { left: `${Math.round(x - c.left)}px`, right: "auto" };
+  })();
 
   return (
-    <div class="npe-rev">
-      <aside class="npe-rev__list" aria-label="修订记录">
-        <div class="npe-rev__head">
-          <span>修订记录</span>
-          <label class="np-check">
-            <input
-              type="checkbox"
-              checked={showAutosaves}
-              onChange={(event) => setShowAutosaves(event.currentTarget.checked)}
-            />
-            <span class="np-check__text">含自动保存</span>
-          </label>
-        </div>
-        {/* 当前版本那行不可选，所以在列表框外面：role=listbox 里只放 role=option */}
-        <div class="npe-rev__items">
-          <div class="npe-rev__item npe-rev__item--current" aria-current="true">
-            <span class="npe-rev__line">
-              <span class="np-badge">当前版本</span>
-              <span>{payload.current.author}</span>
-              <span class="npe-rev__meta" title={payload.current.atFull}>
-                {payload.current.at}
-              </span>
-            </span>
-            <span class="npe-rev__title">{payload.current.title || "（无标题）"}</span>
-          </div>
-          {visible.length > 0 && (
-            <div class="npe-rev__opts" role="listbox" aria-label="选一版与当前版本对比">
-              {visible.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  class="npe-rev__item"
-                  role="option"
-                  aria-selected={item.id === selected}
-                  onClick={() => setSelected(item.id)}
-                >
-                  <span class="npe-rev__line">
-                    <span>{item.kindLabel}</span>
-                    {item.isCurrent && <span class="npe-rev__same">同当前</span>}
-                    <span>{item.author}</span>
-                    <span class="npe-rev__meta" title={item.atFull}>
-                      {item.at}
-                    </span>
-                  </span>
-                  <span class="npe-rev__title">{item.title || "（无标题）"}</span>
-                </button>
-              ))}
+    <div
+      class={`npe-revs${compareTwo ? " is-comparing" : ""}${loading ? " is-loading" : ""}${pinned ? " is-pinned" : ""}${error ? " has-error" : ""}`}
+    >
+      <div
+        class="npe-revs__control-frame"
+        ref={frameRef}
+        style={pinned ? { height: `${controlsRef.current?.offsetHeight ?? 0}px` } : undefined}
+      >
+        <div class="npe-revs__controls" ref={controlsRef}>
+          {count >= 3 && (
+            <div class="npe-revs__toggle">
+              <label class="np-check">
+                <input
+                  type="checkbox"
+                  checked={compareTwo}
+                  onChange={(event) => toggleCompare(event.currentTarget.checked)}
+                />
+                比较任意两个版本
+              </label>
             </div>
           )}
-        </div>
-        {visible.length === 0 && <p class="npe-rev__note">还没有修订。</p>}
-      </aside>
-
-      <section class="npe-rev__cmp" aria-label="对比">
-        {selectedItem ? (
-          <>
-            <div class="npe-rev__bar">
-              <h2>
-                对比 {selectedItem.kindLabel}（{selectedItem.author} {selectedItem.at}）→ 当前版本
-              </h2>
-              <span class="npe-rev__spacer" />
-              <button
-                type="button"
-                class="np-btn np-btn--sm"
-                aria-pressed={onlyDiff}
-                onClick={() => setOnlyDiff((v) => !v)}
-              >
-                只看差异
-              </button>
-              <button type="button" class="np-btn np-btn--sm" onClick={() => setExpandAll(true)}>
-                全部展开
-              </button>
-              <button
-                type="button"
-                class="np-btn np-btn--sm np-btn--primary"
-                disabled={restoring || !before}
-                onClick={() => void restore()}
-              >
-                恢复此版本
-              </button>
+          {!compareTwo && (
+            <div class="npe-revs__buttons">
+              <div class="npe-revs__prev">
+                <button
+                  type="button"
+                  class="np-btn np-btn--sm"
+                  disabled={to <= 0}
+                  onClick={() => goTo(to - 1)}
+                >
+                  上一个
+                </button>
+              </div>
+              <div class="npe-revs__next">
+                <button
+                  type="button"
+                  class="np-btn np-btn--sm"
+                  disabled={to >= max}
+                  onClick={() => goTo(to + 1)}
+                >
+                  下一个
+                </button>
+              </div>
             </div>
-            {error && (
-              <div class="npe-notice npe-notice--error" role="alert">
-                <span class="npe-notice__icon">
-                  <Icon name="warning" size={16} />
-                </span>
-                <span class="npe-notice__text">{error}</span>
-              </div>
+          )}
+          <div
+            class={`npe-revs__tooltip${flipped ? " is-flipped" : ""}`}
+            ref={tooltipRef}
+            hidden
+            style={tipStyle}
+            aria-hidden="true"
+          >
+            {tipPosition && <AuthorCard position={tipPosition} />}
+            <div class="npe-revs__tooltip-arrow">
+              <span />
+            </div>
+          </div>
+          <div class="npe-revs__ticks" style={{ width }}>
+            {positions.slice(0, -1).map((p, index) => (
+              <div key={p.key} style={{ left: `${percent(index)}%` }} />
+            ))}
+          </div>
+          <div class="np-sr">
+            <h2>选择修订</h2>
+            <p id="npe-revs-help" hidden>
+              使用左右方向键更改版本
+            </p>
+          </div>
+          <div
+            class="npe-revs__slider"
+            ref={sliderRef}
+            style={{ width }}
+            onMouseDown={onTrackDown}
+            onMouseMove={onSliderMove}
+            onMouseEnter={onSliderEnter}
+            onMouseLeave={onSliderLeave}
+          >
+            {compareTwo && (
+              <span
+                class="npe-revs__handle is-from"
+                tabIndex={0}
+                role="button"
+                aria-labelledby="npe-revs-from npe-revs-from-author"
+                aria-describedby="npe-revs-help"
+                style={{ left: handleLeft("from") }}
+                onMouseDown={(event) => startDrag(event, "from")}
+                onKeyDown={(event) => onHandleKey(event, "from")}
+              />
             )}
-            {!diff || !current || !before ? (
-              <div class="npe-rev__loading" role="status">
-                正在载入…
-              </div>
-            ) : (
-              <div class="npe-cmp">
-                <TextRow label="标题" before={before.title} after={current.title} />
-                <TextRow label="摘要" before={before.excerpt} after={current.excerpt} />
-                <div class="npe-cmp__row npe-cmp__row--run" data-summary>
-                  <div class="npe-cmp__kind">
-                    <strong>正文</strong>
-                  </div>
-                  <div class="npe-cmp__body">{bodySummary(diff)}</div>
+            <span
+              class={compareTwo ? "npe-revs__handle is-to" : "npe-revs__handle"}
+              tabIndex={0}
+              role="button"
+              aria-labelledby="npe-revs-to npe-revs-to-author"
+              aria-describedby="npe-revs-help"
+              style={{ left: handleLeft("to") }}
+              onMouseDown={(event) => startDrag(event, "to")}
+              onKeyDown={(event) => onHandleKey(event, "to")}
+            />
+          </div>
+          <div class="npe-revs__meta">
+            {compareTwo && fromPos && (
+              <div class="npe-revs__diff-meta npe-revs__diff-meta--from">
+                <div class="npe-revs__diff-title">
+                  <strong id="npe-revs-from">从：</strong>
+                  <AuthorCard position={fromPos} labelId="npe-revs-from-author" />
                 </div>
-                {groups.map((group) => {
-                  if (group.kind === "row") {
-                    if (onlyDiff && group.row.kind === "same") return null;
-                    return (
-                      <BlockRowView key={`${group.row.id}-${group.row.kind}`} row={group.row} />
-                    );
-                  }
-                  if (onlyDiff) return null;
-                  const open = expandAll || expanded.has(group.key);
-                  if (open) return group.rows.map((row) => <BlockRowView key={row.id} row={row} />);
-                  return (
-                    <div key={group.key} class="npe-cmp__row npe-cmp__row--run" data-run>
-                      <div class="npe-cmp__kind">
-                        <strong>{runLabel(group.rows)}</strong>
-                      </div>
-                      <div class="npe-cmp__body">
-                        <span>{group.rows.length} 个区块无变化</span>
-                        <button
-                          type="button"
-                          class="np-btn np-btn--sm np-btn--link"
-                          onClick={() => setExpanded((prev) => new Set(prev).add(group.key))}
-                        >
-                          展开
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             )}
-            <p class="npe-rev__note">恢复会存成一条新修订，当前版本仍可换回。</p>
-          </>
-        ) : (
-          <div class="npe-rev__empty">左边选一版，和当前版本对比。</div>
-        )}
-      </section>
+            <div class="npe-revs__diff-meta npe-revs__diff-meta--to">
+              <div class="npe-revs__diff-title">
+                <strong id="npe-revs-to">到：</strong>
+                <AuthorCard position={toPos} labelId="npe-revs-to-author" />
+                <button
+                  type="button"
+                  class="np-btn np-btn--primary np-btn--sm npe-revs__restore"
+                  disabled={toPos.current || toPos.revisionId === null || restoring}
+                  onClick={() => void restore()}
+                >
+                  {toPos.autosave ? "恢复此自动保存" : "恢复此版本"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="npe-revs__diff-frame">
+        <div class="npe-revs__diff">
+          <div class="npe-revs__loading" aria-hidden="true">
+            <span class="np-spinner" />
+          </div>
+          {error && (
+            <div class="npe-revs__error" role="alert">
+              加载比较时发生错误。请刷新页面并重试。
+            </div>
+          )}
+          <div class="npe-revs__fields" aria-busy={loading ? "true" : "false"}>
+            {fields && (
+              <>
+                <h2>标题</h2>
+                {fields.titleChanged ? (
+                  <DiffTable rows={fields.title} />
+                ) : (
+                  <table class="npe-revs__table">
+                    <tbody>
+                      <tr>
+                        <td>{fields.plainTitle}</td>
+                        <td class="npe-revs__middle" />
+                        <td>{fields.plainTitle}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                )}
+                {fields.content && (
+                  <>
+                    <h2>内容</h2>
+                    <DiffTable rows={fields.content} />
+                  </>
+                )}
+                {fields.excerpt && (
+                  <>
+                    <h2>摘要</h2>
+                    <DiffTable rows={fields.excerpt} />
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

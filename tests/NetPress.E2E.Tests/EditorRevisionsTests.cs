@@ -7,8 +7,8 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 自动保存、修订对比与预览（38 第 9 周）：
-/// 改两稿后在对比页（P06 / E8）看标题与正文的字级 diff、「只看差异」、「恢复此版本」，恢复后内容回到那一版，恢复本身又留下一条修订；
-/// 保存留的修订是「保存后的那一版」，所以缺省选中的最近一条和当前版本一模一样，要往前翻一条才看得到改动；
+/// 改两稿后在对比页（照 WordPress revision.php：滑块、上一个 / 下一个、比较任意两个版本、「已删除 | 已添加」两栏）看标题与正文的字级 diff、
+/// 「恢复此版本」，恢复后内容回到那一版，恢复本身又留下一条修订；保存留的修订是「保存后的那一版」，所以最后一个刻度就是当前修订版本；
 /// 自动保存由编辑器自己发（<c>POST /api/v1/content/post/{id}/autosave</c>，体里只有 title / excerpt / body），页头显示「已自动保存 HH:mm」；
 /// 「预览」先存后看——有没正式保存的改动时先 flush 自动保存，再带 <c>?autosave=1</c> 开预览，没存的字也看得见。
 /// </summary>
@@ -55,57 +55,37 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         await ExpectCountAsync(page.Locator(".npe-doc > p"), 3);
         await SaveAsync(page);
 
-        // 对比页：每次正式保存都给「保存后的那一版」留一条修订，所以两稿留下两条（当前版本那行不是 option）
+        // 对比页（照 WordPress revision.php）：每次正式保存都给「保存后的那一版」留一条修订，所以两稿留下两个刻度；
+        // 缺省指着最后一个（当前修订版本），和前一版（第一稿）比；当前版本的「恢复此版本」是灰的，「下一个」也是灰的
         await page.GotoAsync($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions");
-        var options = page.Locator(".npe-rev__item[role=option]");
-        await ExpectCountAsync(options, 2);
+        await ExpectTextAsync(page.Locator("h1"), "比较《修订对比（改）》的修订版本");
+        await ExpectCountAsync(page.Locator(".npe-revs__ticks > div"), 1);
+        var toMeta = page.Locator(".npe-revs__diff-meta--to");
+        await ExpectTextAsync(toMeta.Locator(".npe-revs__byline"), "当前修订版本由");
+        await Assertions.Expect(page.Locator(".npe-revs__restore")).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".npe-revs__next button")).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = Timeout });
+        // 只有两版时没有「比较任意两个版本」（WordPress：少于 3 个修订就藏起来）
+        await ExpectCountAsync(page.Locator(".npe-revs__toggle"), 0);
 
-        // 最近那条正式修订 = 刚保存的那一版，与当前版本一模一样：列表标「同当前」，缺省跳过它选第一稿（列表按时间倒序，所以它在最后）
-        await ExpectTextAsync(options.First, "修订对比（改）");
-        await ExpectTextAsync(options.First.Locator(".npe-rev__same"), "同当前");
-        var firstDraft = options.Last;
-        await ExpectTextAsync(firstDraft, "修订对比");
-        await Assertions.Expect(firstDraft).ToHaveAttributeAsync(
-            "aria-selected", "true", new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
-        await Assertions.Expect(options.First).ToHaveAttributeAsync(
-            "aria-selected", "false", new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
+        // 「已删除 | 已添加」两栏：正文是异步取的，下面每条断言都自己等
+        await ExpectTextAsync(page.Locator(".npe-revs__fields > h2").First, "标题");
+        await ExpectTextAsync(page.Locator(".npe-revs__added ins").First, "（改）");
+        await ExpectTextAsync(page.Locator(".npe-revs__added ins").Nth(1), "追加的几个字");
+        await ExpectTextAsync(page.Locator(".npe-revs__added").Nth(2), "新加的第二段。");
+        await ExpectTextAsync(page.Locator(".npe-revs__context").Last, "第二段不动。");
 
-        // 点「同当前」那条：标题「（相同）」、正文没有改动；再点回第一稿
-        await options.First.ClickAsync();
-        await ExpectTextAsync(page.Locator("[data-field=\"标题\"]"), "（相同）");
-        await ExpectTextAsync(page.Locator("[data-summary]"), "正文没有改动");
-        await firstDraft.ClickAsync();
-        await Assertions.Expect(firstDraft).ToHaveAttributeAsync(
-            "aria-selected", "true", new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
+        // 「上一个」：指着第一稿（和空的比，全是添加），地址栏换成 ?revision=…，「恢复此版本」能点
+        await page.Locator(".npe-revs__prev button").ClickAsync();
+        await ExpectTextAsync(toMeta.Locator(".npe-revs__byline"), "作出的版本");
+        await page.WaitForURLAsync(new Regex(@"/revisions\?revision=\d+$"), new PageWaitForURLOptions { Timeout = Timeout });
+        await ExpectCountAsync(page.Locator(".npe-revs__deleted"), 0);
 
-        // 右栏正文是异步取的（先「正在载入…」）：下面每条断言都自己等
-        await ExpectTextAsync(page.Locator("[data-field=\"标题\"] ins").First, "（改）");
-        await ExpectTextAsync(page.Locator("[data-summary]"), "1 处改动");
-        await ExpectTextAsync(page.Locator("[data-summary]"), "1 处新增");
-        await ExpectTextAsync(page.Locator(".npe-cmp__row[data-kind=changed] ins").First, "追加的几个字");
-        await ExpectTextAsync(page.Locator(".npe-cmp__row[data-kind=added]"), "新加的第二段");
-        await ExpectTextAsync(page.Locator(".npe-cmp__row[data-kind=same]"), "第二段不动。");
-
-        // 只看差异：无变化的那一行不画了
-        var onlyDiff = page.Locator(".npe-rev__bar button:text-is('只看差异')");
-        await onlyDiff.ClickAsync();
-        await Assertions.Expect(onlyDiff).ToHaveAttributeAsync(
-            "aria-pressed", "true", new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
-        await ExpectCountAsync(page.Locator(".npe-cmp__row[data-kind=same]"), 0);
-
-        // 恢复此版本：confirm 要在点之前接住；成功后 location.assign 回编辑页
-        page.Dialog += AcceptDialog;
-        try
-        {
-            await page.Locator(".npe-rev__bar button.np-btn--primary:text-is('恢复此版本')").ClickAsync();
-            await page.WaitForURLAsync(
-                new Regex($@"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}$"),
-                new PageWaitForURLOptions { Timeout = Timeout });
-        }
-        finally
-        {
-            page.Dialog -= AcceptDialog;
-        }
+        // 恢复此版本：不再确认（同 WordPress），成功后回编辑页并弹「文章已还原到在 … 的版本。」
+        await page.Locator(".npe-revs__restore").ClickAsync();
+        await page.WaitForURLAsync(
+            new Regex($@"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}$"),
+            new PageWaitForURLOptions { Timeout = Timeout });
+        await ExpectTextAsync(page.Locator(".np-toast"), "文章已还原到在");
 
         // 回到第一稿的样子
         await Assertions.Expect(page.Locator("#np-edit-title")).ToHaveValueAsync(
@@ -120,10 +100,16 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         await ExpectVisibleAsync(compare);
         Assert.EndsWith($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions", await compare.GetAttributeAsync("href") ?? "", StringComparison.Ordinal);
 
-        // 恢复本身也存成了一条修订（恢复前的「当前版本」仍换得回来）
+        // 恢复本身也存成了一条修订（恢复前的「当前版本」仍换得回来）：三个刻度，有了「比较任意两个版本」
         await page.GotoAsync($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions");
-        await ExpectVisibleAsync(options.Nth(2));
-        Assert.True(await options.CountAsync() >= 3, "恢复之后应该多出一条修订。");
+        await ExpectVisibleAsync(page.Locator(".npe-revs__toggle input"));
+        Assert.True(await page.Locator(".npe-revs__ticks > div").CountAsync() >= 2, "恢复之后应该多出一条修订。");
+
+        // 比较任意两个版本：两个把手，「从：」那一行露出来，地址栏 ?from=…&to=…
+        await page.Locator(".npe-revs__toggle input").CheckAsync();
+        await ExpectCountAsync(page.Locator(".npe-revs__handle"), 2);
+        await ExpectVisibleAsync(page.Locator(".npe-revs__diff-meta--from"));
+        await page.WaitForURLAsync(new Regex(@"/revisions\?from=\d+&to=\d+$"), new PageWaitForURLOptions { Timeout = Timeout });
     }
 
     [Fact]
@@ -213,9 +199,6 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         Assert.True(match.Success, $"地址里没有内容 ID：{url}");
         return long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
     }
-
-    /// <summary>接住 <c>window.confirm</c>（「恢复此版本」）。</summary>
-    private static void AcceptDialog(object? sender, IDialog dialog) => _ = dialog.AcceptAsync();
 
     private static Task ExpectVisibleAsync(ILocator locator) =>
         Assertions.Expect(locator).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });

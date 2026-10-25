@@ -9,6 +9,9 @@ namespace NetPress.Admin.Services;
 /// <param name="Hidden">隐藏的列 ID。</param>
 public sealed record AdminScreenPreferences(int? PerPage, IReadOnlySet<string> Hidden)
 {
+    /// <summary>编辑页的布局栏数（WordPress 显示选项里的「布局：1 栏 / 2 栏」）；没设为 <see langword="null"/>（两栏）。</summary>
+    public int? Columns { get; init; }
+
     /// <summary>什么都没设。</summary>
     public static AdminScreenPreferences None { get; } = new(null, new HashSet<string>(StringComparer.Ordinal));
 
@@ -44,7 +47,8 @@ public static class AdminScreenOptions
         var hidden = values.TryGetValue("hide", out var h)
             ? h.ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal)
             : [];
-        return new AdminScreenPreferences(per, hidden);
+        int? columns = values.TryGetValue("cols", out var c) && int.TryParse(c.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var cols) && cols is 1 or 2 ? cols : null;
+        return new AdminScreenPreferences(per, hidden) { Columns = columns };
     }
 
     /// <summary>写某张列表的设置（一年，只在 /admin 下发送）。</summary>
@@ -64,6 +68,11 @@ public static class AdminScreenOptions
         if (preferences.Hidden.Count > 0)
         {
             parts.Add("hide=" + Uri.EscapeDataString(string.Join(',', preferences.Hidden.Order(StringComparer.Ordinal))));
+        }
+
+        if (preferences.Columns is { } columns)
+        {
+            parts.Add("cols=" + columns.ToString(CultureInfo.InvariantCulture));
         }
 
         response.Cookies.Append(CookieName(list), string.Join('&', parts), new CookieOptions
