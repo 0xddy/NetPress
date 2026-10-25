@@ -47,7 +47,7 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题", "--admin-user", "admin", "--admin-email", "admin@cli.test", "--admin-password", "admin-pass-1");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 13 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 14 个迁移", install.Output, StringComparison.Ordinal);
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);

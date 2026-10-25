@@ -118,7 +118,7 @@
   <tr><td>插件</td><td>见 <a href="15-plugins.html">15</a>：签名、权限声明、依赖审计、不可变部署模式</td></tr>
   <tr><td>依赖漏洞</td><td>NuGet 审计 + 前端依赖审计进 CI</td></tr>
 </table></div>
-<p>安全响应头（HSTS、<code>X-Content-Type-Options</code>、<code>Referrer-Policy</code>、<code>Permissions-Policy</code>）默认开启。隐私工具对应 WordPress 的个人数据导出 / 擦除：插件注册导出器和擦除器，评论者 IP 默认只存哈希。</p>
+<p>安全响应头（HSTS、<code>X-Content-Type-Options</code>、<code>Referrer-Policy</code>、<code>Permissions-Policy</code>）默认开启。隐私工具对应 WordPress 的个人数据导出 / 擦除：插件注册导出器和擦除器。评论者 IP 照 WordPress 存原文（<code>comments.author_ip</code>，后台评论列表显示、可按 IP 搜索），另存一份加站点盐的哈希；用户 2026-10-25 定，原先的「只存哈希」作废，擦除器要连 IP 一起清。</p>
 
 <h2>可观测性</h2>
 <ul>

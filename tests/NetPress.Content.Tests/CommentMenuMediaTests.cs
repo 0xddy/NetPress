@@ -84,6 +84,9 @@ public sealed class CommentStoreTests
             Assert.Equal("好文<b>赞</b>", guest.Body);
             Assert.Equal(64, guest.IpHash!.Length);
             Assert.DoesNotContain("203", guest.IpHash, StringComparison.Ordinal);
+            // 同 WordPress 的 comment_author_IP：原文也存下（后台列表显示、按 IP 搜）
+            Assert.Equal("203.0.113.9", guest.AuthorIp);
+            Assert.Equal(guest.Id, Assert.Single((await comments.QueryAsync(new CommentQuery { Search = "203.0.113.9" }, Ct)).Items).Id);
             Assert.Null(guest.UserId);
             guestId = guest.Id;
             Assert.Equal([$"comment-saved:{guest.Id}:new", $"comment-status:{guest.Id}:->pending"], factory.Recorder.Events);

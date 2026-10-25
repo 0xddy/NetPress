@@ -40,6 +40,11 @@ public sealed partial class CommentsTests
         Assert.Contains("<strong class=\"pg-comments__name\">王磊</strong>", html, StringComparison.Ordinal);
         Assert.Contains("<a href=\"http://wanglei.example/blog/\" rel=\"noopener noreferrer\">wanglei.example/blog</a>", html, StringComparison.Ordinal);
         Assert.Contains("href=\"mailto:wanglei@example.com\"", html, StringComparison.Ordinal);
+        // IP 在邮箱下面，链到按这个 IP 搜评论（同 WordPress 的 ?s=IP）
+        Assert.Contains("<a href=\"/admin/comments?q=203.0.113.7\">203.0.113.7</a>", html, StringComparison.Ordinal);
+        var byIp = (await site.GetAsync("/admin/comments?q=203.0.113.7", site.Editor, Ct)).Body;
+        Assert.Contains("登山杖选碳纤维还是铝合金？", byIp, StringComparison.Ordinal);
+        Assert.DoesNotContain("十一月上山还能露营吗？", byIp, StringComparison.Ordinal);
         Assert.Contains("<p>登山杖选碳纤维还是铝合金？</p>", html, StringComparison.Ordinal);
         Assert.Contains("author显示名", html, StringComparison.Ordinal);
         Assert.DoesNotContain($"href=\"/admin/users/{site.Author.GetUserId()!.Value.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
@@ -309,7 +314,7 @@ public sealed partial class CommentsTests
         var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
         var post = await SaveContent(contents, new ContentDraft("post") { Title = "秋日登山装备清单", Status = ContentStatus.Published, AuthorId = site.Editor.GetUserId() });
         var other = await SaveContent(contents, new ContentDraft("post") { Title = "川西小环线", Status = ContentStatus.Published, AuthorId = site.Editor.GetUserId() });
-        var pending = await Save(comments, new CommentDraft(post) { AuthorName = "王磊", AuthorEmail = "wanglei@example.com", AuthorUrl = "wanglei.example/blog/", Body = "登山杖选碳纤维还是铝合金？", Status = CommentStatus.Pending });
+        var pending = await Save(comments, new CommentDraft(post) { AuthorName = "王磊", AuthorEmail = "wanglei@example.com", AuthorUrl = "wanglei.example/blog/", IpAddress = "203.0.113.7", Body = "登山杖选碳纤维还是铝合金？", Status = CommentStatus.Pending });
         var pending2 = await Save(comments, new CommentDraft(post) { AuthorName = "张先生", AuthorEmail = "zhang@example.net", Body = "十一月上山还能露营吗？", Status = CommentStatus.Pending });
         var approved = await Save(comments, new CommentDraft(post) { UserId = site.Author.GetUserId(), Body = "碳纤维轻，但侧向受力容易断。", Status = CommentStatus.Approved });
         var spam = await Save(comments, new CommentDraft(post) { AuthorName = "推广", AuthorEmail = "promo@example.net", Body = "户外装备批发，全网最低价。", Status = CommentStatus.Spam });
