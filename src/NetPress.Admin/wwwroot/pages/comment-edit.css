@@ -1,0 +1,93 @@
+/* 编辑评论（照 WordPress comment.php?action=editcomment）。页面专用版式（pg-cedit*）；两栏、「保存」框的状态行与日期面板沿用经典编辑页的 pg-post / pg-misc / pg-publish（editor.css）。 */
+
+/* 页头到两栏 10（WordPress #poststuff 的顶内边距 10，这一页没有 hr.wp-header-end） */
+.pg-cedit-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pg-cedit__die { margin: 13px 0; }
+
+/* 「固定链接：」（#comment-link-box）：上 6（外面 .inside 的 6 与自己的 5 合并）下 5、行高 24、左右 5，灰字；链接可折行 */
+.pg-cedit__link { min-height: 25px; margin: 6px 0 5px; padding: 0 5px; color: var(--npa-text-3); line-height: 24px; }
+.pg-cedit__link strong { font-weight: var(--npa-fw-semibold); }
+.pg-cedit__permalink { display: inline-block; max-width: 100%; overflow-wrap: break-word; }
+
+/* 编辑框（WordPress .stuffbox）：没有开合按钮；标题 14 粗体、内边距 8 / 10、下面一条 #f0f0f1 */
+.pg-cedit__box { margin-bottom: 20px; padding: 0; border: 1px solid var(--npa-border); background: var(--npa-surface); box-shadow: var(--npa-shadow-1); line-height: 1; }
+.pg-cedit__title { margin: 0; padding: 8px 10px; border-bottom: 1px solid var(--npa-border-subtle); color: var(--npa-text-heading); font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); line-height: 1.4; }
+
+/* 「作者」（#namediv .form-table.editcomment）：标签列按最长的字收窄不折行，单元格内边距 10；输入框 40 高、整宽（左右 1 的外边距同 WordPress） */
+.pg-cedit__author { font-size: var(--npa-fs-md); line-height: 1.4; }
+.pg-cedit__author .np-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.pg-cedit__fields { width: 100%; border-collapse: collapse; }
+.pg-cedit__fields td { padding: 10px; color: var(--npa-text-body); font-size: var(--npa-fs-lg); line-height: 1.3; vertical-align: middle; }
+.pg-cedit__fields td.pg-cedit__label { width: 10px; white-space: nowrap; }
+.pg-cedit__fields .np-input { margin: 0 1px; }
+.pg-cedit__error { margin-top: 4px; }
+
+/* 正文：#dcdcde 细边的编辑器外壳，上面 #f6f7f7 的快捷标签栏（内边距 3、最低 30、下边一条线），文本框 200 高、等宽 13 号、行高 150%，聚焦不出框 */
+.pg-cedit__editor { border: 1px solid var(--npa-border-light); background: var(--npa-surface); }
+.pg-cedit__qt { position: relative; display: flex; flex-wrap: wrap; min-height: 30px; padding: 3px; border-bottom: 1px solid var(--npa-border-light); background: var(--npa-surface-subtle); }
+.pg-cedit__area {
+  display: block;
+  width: 100%;
+  height: 200px;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  background: var(--npa-surface);
+  box-shadow: none;
+  color: var(--npa-text);
+  font-family: var(--npa-font-mono);
+  font-size: var(--npa-fs-md);
+  line-height: 150%;
+}
+.pg-cedit__area:focus, .pg-cedit__area:focus-visible { outline: none; box-shadow: none; }
+
+/* 「保存」框（#submitdiv）：#misc-publishing-actions 顶内边距 6；各行 6 / 10 / 8（.pg-misc）；状态、回应给的图标 #8c8f94，日历是正文色并上提 1 */
+.pg-cedit__misc { padding: 6px 0 0; font-size: var(--npa-fs-md); line-height: 1.4; }
+.pg-cedit .pg-misc__icon { color: var(--npa-gray-450); }
+.pg-cedit .pg-misc__icon.pg-cedit__calendar { position: relative; top: -1px; color: var(--npa-text-body); }
+.pg-cedit__status strong { font-weight: var(--npa-fw-semibold); }
+.pg-cedit__misc b { font-weight: var(--npa-fw-semibold); }
+
+/* 状态单选（#comment-status-radio）：行高 1.5、上 3；每项一行（<br>），标签上下 5，单选右 3、上 2 下 5 */
+.pg-cedit__radios { min-width: 0; margin: 3px 0 0; padding: 0; border: 0; line-height: 1.5; }
+.pg-cedit__radios .np-check { display: inline; gap: 0; padding: 5px 0; line-height: inherit; }
+.pg-cedit__radios .np-check > input { margin: 2px 3px 5px 0; vertical-align: middle; }
+
+/* 提交于（#timestampdiv）：面板顶内边距 5、行高 23；年月日时分一行 40 高，月份下拉顶对齐；按钮行上 8 下 6 */
+.pg-cedit__curtime .pg-cedit__panel { margin-top: 0; padding-top: 5px; line-height: 1.76923076; }
+.pg-cedit__date { margin: 0; }
+.pg-cedit__date .np-select { vertical-align: top; line-height: 28px; }
+.pg-cedit__curtime .pg-cedit__buttons { margin: 8px 0 6px; }
+/* 日期不合法（comment.js 给 .timestamp-wrap 加 form-invalid）：五个框红边 + 2px 红晕 */
+.pg-cedit__date.is-invalid .np-input, .pg-cedit__date.is-invalid .np-select { border-color: var(--npa-red-450); box-shadow: 0 0 2px rgba(214, 54, 56, 0.8); }
+
+/* 回复给（#comment-parent-div）：面板顶内边距 5；「上级评论」标签一行、下拉整宽另起一行；按钮行上下 13 */
+.pg-cedit__parent { min-width: 0; margin: 0; padding: 5px 0 0; border: 0; }
+.pg-cedit__parent .np-select { display: block; width: 100%; max-width: none; margin: 0 1px; }
+.pg-cedit__parent .pg-cedit__buttons { margin: 13px 0; }
+
+/* 「取消」同 .button-cancel：最低 28、行高 26（字和「确定」的字在同一条中线上） */
+.pg-cedit__buttons .np-btn--link { min-height: 28px; padding: 0 5px; line-height: 26px; }
+
+/* 底部一条（#major-publishing-actions）：紧接着上面各行，没有上外边距；「移动至回收站」的行高同 #delete-action（30） */
+.pg-cedit__major { margin-top: 0; }
+.pg-cedit__major .pg-publish__trash { line-height: 30px; }
+
+/* 两栏叠成一栏时左栏下面空 20（#post-body-content 的下外边距） */
+@media (max-width: 850px) {
+  .pg-cedit > .pg-post__main { margin-bottom: 20px; }
+}
+
+/* 窄屏（WordPress 782 以下）：作者的标签在输入框上面（单元格 5 / 10，标签上 0.35em），快捷标签换成 40 高的触屏按钮，
+   「保存」框各行内边距 12、底部一条行高 47，年月日时分放大成触屏尺寸、月份独占一行 */
+@media (max-width: 782px) {
+  .pg-cedit__fields td, .pg-cedit__fields td.pg-cedit__label { display: block; width: auto; padding: 5px 10px; }
+  .pg-cedit__fields td.pg-cedit__label label { display: inline-block; margin-top: 0.35em; }
+  .pg-cedit__qt .np-qt__button { min-height: 40px; padding: 0 14px; font-size: var(--npa-fs-lg); line-height: 38px; }
+  .pg-cedit .pg-misc { padding: 12px 10px; }
+  .pg-cedit__major .pg-publish__trash { line-height: 47px; }
+  .pg-cedit__date .np-select { display: block; width: 100%; max-width: none; margin-bottom: 10px; }
+  .pg-cedit__date .np-input { width: auto; margin-bottom: 5px; padding: 12px 3px; font-size: var(--npa-fs-lg); }
+}

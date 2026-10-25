@@ -61,7 +61,9 @@
 .pg-comments__reply-title { padding: 0.2em 5px 0; font-weight: var(--npa-fw-semibold); line-height: 1.4; }
 .pg-comments__reply-body { padding: 5px; }
 .pg-comments__qt { display: flex; flex-wrap: wrap; min-height: 30px; padding: 3px; border: 1px solid var(--npa-border-light); background: var(--npa-surface-subtle); }
-.np-qt__button { min-height: 26px; margin: 2px; padding: 0 8px; border: 1px solid var(--npa-accent); border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-accent); font: inherit; font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-semibold); line-height: 24px; cursor: pointer; }
+.np-qt__button { min-height: 26px; margin: 2px; padding: 0 8px; border: 1px solid var(--npa-accent); border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-accent); font: inherit; font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-medium); line-height: 24px; cursor: pointer; }
+/* 同 WordPress 7：按钮都是 500，只有 b 是 600 */
+.np-qt__button[data-np-qt-tag="strong"] { font-weight: var(--npa-fw-semibold); }
 .np-qt__button:hover { border-color: var(--npa-accent-hover); color: var(--npa-accent-hover); }
 /* 按钮字照 quicktags：i 斜体、link 下划线、del 删除线 */
 .np-qt__button[data-np-qt-tag="em"] { font-style: italic; }

@@ -60,7 +60,11 @@
 <h2>三、单条评论编辑（comment.php?action=editcomment）</h2>
 <div class="tbl-wrap"><table>
   <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 改之前</th><th>处理</th></tr>
-  <tr><td>状态单选、「提交于」的编辑（年月日时分 slideDown('fast')，确定校验日期、取消还原）、上级评论的编辑</td><td>comment.js:1–179</td><td>没有这一页</td><td>不做：NetPress 没有单条评论编辑页；改正文与访客名字邮箱用快速编辑，改状态用行操作</td></tr>
+  <tr><td>页面：「编辑评论」；已批准时「固定链接：」整条地址；「作者」框（显示名称 / 邮箱 / 网址，进页聚焦名字）；带快捷标签的正文框；右栏「保存」框：状态单选、提交于、回应给、回复给，底部「移动至回收站」+「更新」；窄屏（≤ 850 / ≤ 782）排法</td><td>comment.php、edit-form-comment.php；edit.css、common.css</td><td>没有这一页</td><td>已做（2026-10-25，<code>CommentEdit.razor</code> + <code>CommentEditService</code> + <code>pages/comment-edit.css</code>）：1440 宽下各框与 WordPress 差 0.1px 以内；登录用户的评论作者三项只读、不提交（存评论时取账户的值）；快捷标签只给评论存得下的 b / i / link / del / ins / code；没有「帮助」标签（39 §六）</td></tr>
+  <tr><td>「提交于」「回复给」的「编辑」：slideDown('fast') 后聚焦第一个控件；日期「确定」按 comment.js 核对（年月日分，时不查），不合法五个框标红、面板不收；合法就改写那一行（「提交于：<b>2026 年 3 月 5 日 07:03</b>」）；上级「确定」写「回复给：<b>作者</b>」或「无」；「取消」还原控件与那一行（红框留着，同 WordPress）；两者把焦点还给「编辑」并 slideUp('fast')</td><td>comment.js:1–179</td><td>—</td><td>已做（<code>behaviors/comment-edit.ts</code>，动效用 <code>slide.ts</code>，减少动态效果时不动）</td></tr>
+  <tr><td>上级评论下拉：同一篇、最近 100 条；评论已批准时只列已批准的（否则已批准 + 待审）；去掉自己和自己的回复；当前上级不在里面也补上；文字「作者: 摘要…」（20 个字）</td><td>edit-form-comment.php、wp_comment_reply / get_comments</td><td>—</td><td>已做；没有线程深度上限（NetPress 没有这个设置）</td></tr>
+  <tr><td>保存：年月日时分有一项和原来不同才改时间（日 &gt; 31 按 31、时 &gt; 23 减 24、分 &gt; 59 减 60，秒不变）；换上级按 WordPress 的规则与原话（不能是自己、要同一篇、不能在垃圾 / 回收站、已批准的只能挂在已批准下面、不能挂到自己的回复下）；存好跳回点进来的那一页 + <code>#comment-{id}</code>，不出提示</td><td>edit_comment()、comment.php editedcomment</td><td>—</td><td>已做；版本冲突「这条评论刚被人改过，重新打开再试。」；校验没过留在本页、填的值原样回来（WordPress 是错误页）；回去的地址去掉残留的 approved= / ids= 参数</td></tr>
+  <tr><td>「移动至回收站」（带 nonce 的 trashcomment 链接）；评论或所属内容在回收站里时整页一句话</td><td>comment.php trashcomment、comment_footer_die</td><td>—</td><td>已做：提交到评论动作端点（POST），做完回到点进来的那一页并出「撤销」提示</td></tr>
 </table></div>
 
 <h2>四、用户（users.php ← <code>UserList.razor</code>）</h2>

@@ -1,0 +1,289 @@
+@* 编辑评论（照 WordPress comment.php?action=editcomment 与 edit-form-comment.php）：标题「编辑评论」；左栏「固定链接：」（已批准时）、「作者」框
+   （显示名称 / 邮箱 / 网址，登录用户的评论跟着账户走、只读）、带快捷标签的正文框；右栏「保存」框：状态（已批准 / 待审 / 垃圾单选）、提交于（「编辑」滑出年月日时分）、
+   回应给（所属内容，能编辑时链到编辑页）、回复给（「编辑」滑出上级评论下拉），底部「移动至回收站」+「更新」。
+   整页一张静态表单，由 Blazor 的表单处理（@formname）接 POST：没通过时填的值原样回到页面；存好了照 WordPress 跳回点进来的那一页（没有就是这篇内容的评论列表）
+   并带 #comment-{id}，不出提示。「移动至回收站」提交到评论动作端点（另一张表单），做完回到同一页并出 WordPress 的「撤销」提示。
+   有脚本时（npui.js behaviors/comment-edit.ts，照 comment.js）：「编辑」slideDown('fast') 后聚焦第一个控件；「确定」核对日期（不合法标红、不收起）并改写
+   「提交于：」/「回复给：」那一行，「取消」还原控件与那一行；两者都把焦点还给「编辑」并 slideUp('fast')。快捷标签只给评论存得下的 b / i / link / del / ins / code。
+   评论或所属内容在回收站里时整页只有一句话（同 WordPress comment_footer_die）。 *@
+@page "/admin/comments/{Id:long}"
+@inherits AdminPage
+@using System.Globalization
+@using NetPress.Comments
+@inject CommentEditService Edit
+@inject NavigationManager Navigation
+<PageTitle>编辑评论 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="编辑评论" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+@{
+  var m = _model;
+  var input = m.Input;
+  var dateError = Error(m, "date");
+  var parentEdited = input.ParentId != (m.Comment.ParentId ?? 0);
+}
+@if (m.Blocked is { } blocked)
+{
+  <h1 class="np-sr">编辑评论</h1>
+  <p class="pg-cedit__die">@blocked</p>
+  return;
+}
+<form method="post" @formname="comment" @onsubmit="SubmitAsync" id="np-comment" class="pg-cedit-form" data-np-comment-edit>
+  <AntiforgeryToken />
+  <input type="hidden" name="version" value="@input.Version" />
+  @if (input.ReferredBy is not null)
+  {
+    <input type="hidden" name="referredby" value="@input.ReferredBy" />
+  }
+  <NpPageHeader Title="编辑评论" />
+
+  @if (m.Errors.Count > 0 || m.FieldErrors.Count > 0)
+  {
+    <NpErrorSummary Errors="@([.. m.Errors, .. m.FieldErrors.Values])" />
+  }
+
+  <div class="pg-post pg-cedit">
+    <div class="pg-post__main">
+      @if (m.Permalink is { } permalink)
+      {
+        @* WordPress #comment-link-box：只在已批准时出现 *@
+        <div class="pg-cedit__link">
+          <strong>固定链接：</strong>
+          <span class="pg-cedit__permalink"><a href="@permalink" data-enhance-nav="false">@permalink</a></span>
+        </div>
+      }
+
+      <div class="pg-cedit__box pg-cedit__author" id="namediv">
+        <h2 class="pg-cedit__title">作者</h2>
+        <fieldset class="np-fieldset">
+          <legend class="np-sr">评论者</legend>
+          <table class="pg-cedit__fields" role="presentation">
+            <tbody>
+              <tr>
+                <td class="pg-cedit__label"><label for="np-comment-name">显示名称</label></td>
+                <td>@Field(m, "np-comment-name", "authorName", input.AuthorName, mono: false, focus: true)</td>
+              </tr>
+              <tr>
+                <td class="pg-cedit__label"><label for="np-comment-email">邮箱</label></td>
+                <td>@Field(m, "np-comment-email", "authorEmail", input.AuthorEmail, mono: true, focus: false)</td>
+              </tr>
+              <tr>
+                <td class="pg-cedit__label"><label for="np-comment-url">网址</label></td>
+                <td>@Field(m, "np-comment-url", "authorUrl", input.AuthorUrl, mono: true, focus: false)</td>
+              </tr>
+            </tbody>
+          </table>
+        </fieldset>
+      </div>
+
+      <div class="pg-cedit__postdiv">
+        <label class="np-sr" for="np-comment-content">评论</label>
+        <div class="pg-cedit__editor">
+          <div class="pg-cedit__qt np-hide-if-no-js" role="toolbar" aria-label="快捷标签" aria-controls="np-comment-content" data-np-qt="np-comment-content"></div>
+          <textarea class="pg-cedit__area" id="np-comment-content" name="content" rows="20" cols="40" aria-invalid="@(Error(m, "content") is null ? null : "true")" aria-describedby="@(Error(m, "content") is null ? null : "np-comment-content-error")">@input.Content</textarea>
+        </div>
+        @if (Error(m, "content") is { } contentError)
+        {
+          <span class="np-field-error pg-cedit__error" id="np-comment-content-error"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@contentError</span>
+        }
+      </div>
+    </div>
+
+    <div class="pg-post__side">
+      <div class="pg-cedit__box" id="submitdiv">
+        <h2 class="pg-cedit__title">保存</h2>
+        <div class="pg-cedit__misc">
+          <div class="pg-misc pg-cedit__status">
+            <NpIcon Name="post-status" Size="20" Filled class="pg-misc__icon" />
+            <span>状态： <strong>@StatusLabel(m.Comment.Status)</strong></span>
+            <fieldset class="np-fieldset pg-cedit__radios">
+              <legend class="np-sr">评论状态</legend>
+              @for (var i = 0; i < CommentEditService.Statuses.Count; i++)
+              {
+                var (value, label) = CommentEditService.Statuses[i];
+                if (i > 0)
+                {
+                  <br />
+                }
+                <label class="np-check"><input type="radio" name="status" value="@value" checked="@(input.Status == value)" />@label</label>
+              }
+            </fieldset>
+          </div>
+
+          <div class="pg-misc pg-cedit__curtime">
+            <NpIcon Name="calendar" Size="20" Filled class="pg-misc__icon pg-cedit__calendar" />
+            <span class="pg-cedit__stamp" data-np-cedit-label>提交于：<b>@CommentEditService.Stamp(m.Submitted)</b></span>
+            <details class="pg-misc__edit pg-cedit__edit" data-np-slide data-np-cedit-date open="@(dateError is not null || DateChanged(m))">
+              <summary>编辑<span class="np-sr">日期和时间</span></summary>
+              <div class="pg-misc__panel pg-cedit__panel">
+                <fieldset class="@(dateError is null ? "np-fieldset pg-misc__date pg-cedit__date" : "np-fieldset pg-misc__date pg-cedit__date is-invalid")" data-np-cedit-wrap>
+                  <legend class="np-sr">日期和时间</legend>
+                  @* WordPress 简体中文的顺序：%3$s 年 %1$s %2$s 日 %4$s:%5$s；月份的选项只写「10 月」（data-text 给「确定」改写那一行用） *@
+                  <label class="np-sr" for="np-comment-aa">年</label><input class="np-input pg-misc__aa" id="np-comment-aa" name="aa" value="@input.Year" size="4" maxlength="4" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" /> 年
+                  <label class="np-sr" for="np-comment-mm">月</label><select class="np-select pg-misc__mm" id="np-comment-mm" name="mm" aria-invalid="@Invalid(dateError)">
+                    @for (var month = 1; month <= 12; month++)
+                    {
+                      var text = month.ToString(CultureInfo.InvariantCulture) + " 月";
+                      <option value="@month.ToString("00", CultureInfo.InvariantCulture)" data-text="@text" selected="@(int.TryParse(input.Month, NumberStyles.None, CultureInfo.InvariantCulture, out var chosen) && chosen == month)">@text</option>
+                    }
+                  </select>
+                  <label class="np-sr" for="np-comment-jj">日</label><input class="np-input pg-misc__jj" id="np-comment-jj" name="jj" value="@input.Day" size="2" maxlength="2" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" /> 日
+                  <label class="np-sr" for="np-comment-hh">时</label><input class="np-input pg-misc__hh" id="np-comment-hh" name="hh" value="@input.Hour" size="2" maxlength="2" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" />:<label class="np-sr" for="np-comment-mn">分</label><input class="np-input pg-misc__mn" id="np-comment-mn" name="mn" value="@input.Minute" size="2" maxlength="2" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" />
+                </fieldset>
+                <p class="pg-misc__buttons pg-cedit__buttons np-hide-if-no-js">
+                  <button type="button" class="np-btn" data-np-cedit-ok>确定</button>
+                  <button type="button" class="np-btn np-btn--link" data-np-cedit-cancel>取消</button>
+                </p>
+              </div>
+            </details>
+          </div>
+
+          <div class="pg-misc pg-cedit__response">
+            <NpIcon Name="comments" Size="20" Filled class="pg-misc__icon" />
+            <span>回应给：<b>@if (m.ContentEditUrl is { } contentEdit)
+              {<a href="@contentEdit">@m.ContentTitle</a>}
+              else
+              {@m.ContentTitle}</b></span>
+          </div>
+
+          <div class="pg-misc pg-cedit__replyto">
+            <span data-np-cedit-label>回复给：<b>@if (m.ParentName is null)
+              {<text>无</text>}
+              else if (m.ParentUrl is { } parentUrl)
+              {<a href="@parentUrl" data-enhance-nav="false">@m.ParentName</a>}
+              else
+              {@m.ParentName}</b></span>
+            <details class="pg-misc__edit pg-cedit__edit" data-np-slide data-np-cedit-parent open="@parentEdited">
+              <summary>编辑<span class="np-sr">上级评论</span></summary>
+              <fieldset class="np-fieldset pg-misc__panel pg-cedit__panel pg-cedit__parent">
+                <legend class="np-sr">上级评论</legend>
+                <label for="np-comment-parent">上级评论</label>
+                <select class="np-select" id="np-comment-parent" name="parent">
+                  <option value="0" selected="@(input.ParentId == 0)">无（顶级评论）</option>
+                  @foreach (var option in m.Parents)
+                  {
+                    <option value="@option.Id.ToString(CultureInfo.InvariantCulture)" data-author="@option.Author" selected="@(input.ParentId == option.Id)">@option.Label</option>
+                  }
+                </select>
+                <p class="pg-misc__buttons pg-cedit__buttons np-hide-if-no-js">
+                  <button type="button" class="np-btn" data-np-cedit-ok>确定</button>
+                  <button type="button" class="np-btn np-btn--link" data-np-cedit-cancel>取消</button>
+                </p>
+              </fieldset>
+            </details>
+          </div>
+        </div>
+
+        <div class="pg-publish__major pg-cedit__major">
+          <div class="pg-publish__delete">
+            <button type="submit" class="pg-publish__trash" form="np-comment-trash" name="action" value="@("trash:" + Str(m.Comment.Id))">移动至回收站</button>
+          </div>
+          <div class="pg-publish__action">
+            <button type="submit" class="np-btn np-btn--primary" name="save" value="1">更新</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+@* 「移动至回收站」（WordPress 是带 nonce 的 trashcomment 链接）：做完回到点进来的那一页，地址带 trashed=1&ids=…，那边出「撤销」 *@
+<form method="post" action="@Endpoints.CommentActionEndpoints.Path" id="np-comment-trash" class="np-sr">
+  <AntiforgeryToken />
+  <input type="hidden" name="returnUrl" value="@m.ReturnUrl" />
+</form>
+
+@code {
+    private CommentEditModel? _model;
+    private Comment? _comment;
+
+    /// <summary>评论 ID。</summary>
+    [Parameter]
+    public long Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(NetPress.Users.Capabilities.CommentsModerate))
+        {
+            return;
+        }
+
+        // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交）；从哪一页来的 POST 时取表单里的 referredby（SubmitAsync 里解析）
+        var model = await Edit.LoadAsync(Id, Admin.Principal, Referer(), HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (model is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _comment = model.Comment;
+        _model = model;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (HttpContext is null || _comment is null)
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext.RequestAborted;
+        var input = CommentEditService.Parse(HttpContext.Request.Form, _comment);
+        switch (await Edit.SaveAsync(_comment, input, cancellationToken))
+        {
+            case CommentEditOutcome.Saved saved:
+                // 同 WordPress：不出提示，回到列表里这一条
+                Navigation.NavigateTo(saved.RedirectUrl);
+                return;
+            case CommentEditOutcome.Invalid invalid:
+                _model = await Edit.RebuildAsync(_comment, input, Admin.Principal, invalid, cancellationToken);
+                return;
+        }
+    }
+
+    /// <summary>
+    /// 从哪一页点进来的（WordPress wp_get_referer()）：本站的地址，不是这一页本身；表单提交时 Referer 是这一页，返回 <see langword="null"/>，由表单里的 referredby 接上。
+    /// </summary>
+    private string? Referer()
+    {
+        if (HttpContext is not { } http || !Uri.TryCreate(http.Request.Headers.Referer.ToString(), UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Authority, http.Request.Host.Value, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var local = AdminPaths.Local(uri.PathAndQuery);
+        return local is null || string.Equals(uri.AbsolutePath, AdminPaths.CommentEdit(Id), StringComparison.OrdinalIgnoreCase) ? null : local;
+    }
+
+    /// <summary>作者的一项：访客评论可改；登录用户的评论只读、不提交（存储按账户覆盖）。邮箱与网址用等宽字（WordPress 的 class="code"）。</summary>
+    private static RenderFragment Field(CommentEditModel m, string id, string name, string value, bool mono, bool focus) => __builder =>
+    {
+        var error = Error(m, name);
+        <input type="text" class="@(mono ? "np-input np-input--mono" : "np-input")" id="@id" name="@(m.IsGuest ? name : null)" value="@value" size="30"
+               readonly="@(!m.IsGuest)" autofocus="@focus" aria-invalid="@Invalid(error)" aria-describedby="@(error is null ? null : id + "-error")" />
+        @if (error is not null)
+        {
+          <span class="np-field-error pg-cedit__error" id="@(id + "-error")"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@error</span>
+        }
+    };
+
+    /// <summary>没通过时年月日时分和库里的不同：日期面板保持展开，让人看见填过的值。</summary>
+    private static bool DateChanged(CommentEditModel m) =>
+        m.Errors.Count + m.FieldErrors.Count > 0
+        && (m.Input.Year, m.Input.Month, m.Input.Day, m.Input.Hour, m.Input.Minute) != (m.Submitted.ToString("yyyy", CultureInfo.InvariantCulture), m.Submitted.ToString("MM", CultureInfo.InvariantCulture), m.Submitted.ToString("dd", CultureInfo.InvariantCulture), m.Submitted.ToString("HH", CultureInfo.InvariantCulture), m.Submitted.ToString("mm", CultureInfo.InvariantCulture));
+
+    private static string StatusLabel(string status) => CommentEditService.Statuses.FirstOrDefault(s => s.Value == status).Label ?? status;
+
+    private static string? Error(CommentEditModel model, string field) => model.FieldErrors.TryGetValue(field, out var text) ? text : null;
+
+    private static string? Invalid(string? error) => error is null ? null : "true";
+
+    private static string Str(long value) => value.ToString(CultureInfo.InvariantCulture);
+}

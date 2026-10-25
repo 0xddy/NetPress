@@ -63,7 +63,7 @@
   color: var(--npa-accent);
   font-size: var(--npa-fs-sm);
   line-height: 22px;
-  font-weight: var(--npa-fw-regular);
+  font-weight: var(--npa-fw-medium);
   cursor: pointer;
 }
 .npc-qt:hover { background: var(--npa-accent-soft); border-color: var(--npa-accent-active); color: var(--npa-accent-active); }

@@ -10,6 +10,7 @@ import * as anchor from "./behaviors/anchor";
 import * as categories from "./behaviors/categories";
 import * as classic from "./behaviors/classic";
 import * as cmdk from "./behaviors/cmdk";
+import * as commentEdit from "./behaviors/comment-edit";
 import * as comments from "./behaviors/comments";
 import * as columns from "./behaviors/columns";
 import * as connection from "./behaviors/connection";
@@ -88,6 +89,7 @@ function init(): void {
   leave.init();
   lists.init();
   comments.init();
+  commentEdit.init();
   account.init();
   passwordField.init();
   roles.init();
