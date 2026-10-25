@@ -7,69 +7,118 @@
 .pg-list__col-tax { width: 140px; }
 .pg-list__col-date { width: 170px; }
 
-/* ── P12 用户 ── */
-.pg-users__table { min-width: 860px; }
-.pg-users__col-mail { width: 240px; }
-.pg-users__col-roles { width: 170px; }
-.pg-users__col-state { width: 100px; }
-.pg-users__name { gap: var(--npa-sp-1-5); }
-.pg-users__roles { gap: var(--npa-sp-1); flex-wrap: wrap; }
-/* 删除确认是服务端渲染的（没有 showModal），所以自己铺一层遮罩把 dialog[open] 居中 */
-.pg-users__scrim { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: flex-start; justify-content: center; padding: var(--npa-sp-16) var(--npa-sp-6) var(--npa-sp-6); }
-.pg-users__scrim .np-dialog { position: static; margin: 0; }
+/* ── 用户（users.php：角色 15%；用户名列 32 方头像左浮） ── */
+.pg-users__table { min-width: 640px; }
+.pg-users__col-role { width: 15%; }
+.pg-users__avatar { float: left; margin: 1px 10px 0 0; }
+.pg-users__subtitle { padding-left: 25px; color: var(--npa-text-2); font-size: var(--npa-fs-lg); line-height: 1; }
+/* 删除确认页（users.php?action=delete）：段落、归属下拉、「确认删除」 */
+.pg-users-delete p { margin: 1em 0; }
+.pg-users-delete__reassign { margin: 0; padding: 0; border: 0; }
+.pg-users-delete__reassign legend { margin: 1em 0 0.5em; padding: 0; }
+.pg-users-delete__reassign label { margin-right: 6px; }
+.pg-users-delete__reassign .np-select { width: auto; }
+.pg-users-delete__submit { padding-top: 10px; }
 
-/* ── P08 评论 ── */
-.pg-comments__table { min-width: 960px; }
-.pg-comments__col-author { width: 210px; }
-.pg-comments__col-content { width: 180px; }
-.pg-comments__col-time { width: 110px; }
-.pg-comments__col-status { width: 80px; }
-.pg-comment { line-height: var(--npa-lh-md); max-width: 640px; }
-.pg-comment__to { color: var(--npa-text-3); }
+/* ── 评论（edit-comments.php：作者 20%、回复至 15%、提交于 14%，其余给评论） ── */
+.pg-comments__table { min-width: 760px; }
+.pg-comments__col-author { width: 20%; }
+.pg-comments__col-response { width: 15%; }
+.pg-comments__col-date { width: 14%; }
+/* 作者列：32 方头像左浮、右边 10；名字粗体，下面是邮箱 */
+.pg-comments__avatar { float: left; margin: 1px 10px 0 0; }
+.pg-comments__name { font-weight: var(--npa-fw-semibold); }
+.pg-comments__name a { color: inherit; }
+/* 评论列：「回复给 某某。」与正文的段落都是 .6em 上下距 */
+.pg-comments__to { margin: 0 0 0.6em; }
+.pg-comments__text > :first-child { margin-top: 0; }
+.pg-comments__text p { margin: 0.6em 0; }
+.pg-comments__text > :last-child { margin-bottom: 0; }
+/* 回复至：标题粗体、「查看文章」12px，各占一行；下面评论数气泡（.response-links 下距 1em） */
+.pg-comments__post { display: block; margin-bottom: 1em; }
+.pg-comments__post-title, .pg-comments__post-view { display: block; }
+.pg-comments__post-title { font-weight: var(--npa-fw-semibold); }
+.pg-comments__post-view { font-size: var(--npa-fs-sm); }
+.pg-comments__count { display: inline-flex; align-items: flex-start; margin-top: 5px; white-space: nowrap; }
+:where(.np-app) a.np-comment-count__pending:hover { background: var(--npa-danger-solid-hover); }
+/* 行内回复（#replyrow）：整行宽，标题 13 粗体，文本框，「回复」+「取消」 */
+.np-table tbody tr.pg-comments__reply-row > td { padding: 2px; background: var(--npa-surface-subtle); }
+.pg-comments__reply-row .np-reply-box { max-width: none; margin: 0; padding: 0; gap: 6px; border: 0; background: none; }
+.pg-comments__reply-title { padding: 0.2em 5px 0; font-weight: var(--npa-fw-semibold); line-height: 1.4; color: var(--npa-text-heading); }
+.pg-comments__reply-row .np-textarea { width: 100%; min-height: 120px; }
+.pg-comments__reply-actions { display: flex; align-items: center; gap: 8px; padding: 6px 0 4px; }
 
-/* ── P07 术语 ── */
-.pg-terms__errors { margin-bottom: var(--npa-sp-4); }
-.pg-terms__table { min-width: 680px; }
-.pg-terms__col-slug { width: 130px; }
-.pg-terms__col-count { width: 80px; }
-.pg-terms__desc { display: block; max-width: 260px; }
-.pg-terms__indent { color: var(--npa-text-3); }
-/* ── P13 用户编辑 ── */
-.pg-user__head { align-items: center; }
-.pg-user__roles { gap: var(--npa-sp-1); flex-wrap: wrap; }
-.pg-user__state { justify-content: space-between; }
+/* ── 分类目录 / 标签（edit-tags.php：#col-left 35% + #col-right 65%，两栏各 6px 内边距；term.php 的 form-table） ── */
+.pg-terms__search { display: flex; justify-content: flex-end; }
+.pg-terms.np-md { grid-template-columns: 35% 65%; gap: 0; }
+@media (max-width: 782px) {
+  .pg-terms.np-md { grid-template-columns: minmax(0, 1fr); }
+}
+.pg-terms__left { min-width: 0; padding-right: 6px; }
+.pg-terms__right { min-width: 0; padding-left: 6px; }
+.pg-terms__title { margin: 12px 0; font-size: 1.1em; line-height: 1.4; font-weight: var(--npa-fw-semibold); color: var(--npa-text-heading); }
+/* .form-wrap .form-field：上下 1em；输入框 95% 宽；说明 13px 次要色、上 2 下 5 */
+.pg-terms__form > .np-field { margin: 1em 0; gap: 0; }
+.pg-terms__form > .np-field > .np-label { padding: 2px 0; }
+.pg-terms__form > .np-field > .np-input, .pg-terms__form > .np-field > .np-textarea { width: 95%; }
+.pg-terms__form > .np-field > .np-select { width: auto; max-width: 95%; align-self: flex-start; }
+.pg-terms__form > .np-field > .np-help { max-width: 95%; margin: 2px 0 5px; }
+.pg-terms__form .np-textarea { min-height: 118px; }
+.pg-terms__submit { margin: 0; padding: 3px 0 10px; }
+.pg-terms__errors { margin: 0 0 var(--npa-sp-3); }
+/* 一条都没有时 WordPress 仍留着一条空的 tablenav 的高度 */
+.pg-terms__none { padding-top: 35px; }
+.pg-terms .np-toolbar .np-check { margin-right: 12px; align-items: center; }
+.pg-terms__col-slug { width: 25%; }
+.pg-terms__col-count { width: 74px; }
+.pg-terms__indent { color: inherit; }
+/* term.php：#edittag 最宽 800，form-table 里的输入框 95%（.form-field input），下拉按内容宽 */
+.pg-term-edit { max-width: 800px; }
+.pg-term-edit .np-settings__control, .pg-term-edit .np-settings__control > .np-field { align-self: stretch; }
+.pg-term-edit .np-settings__control > .np-field > .np-input, .pg-term-edit .np-settings__control > .np-field > .np-textarea { width: 95%; }
+.pg-term-edit .np-settings__control > .np-field > .np-select { width: auto; align-self: flex-start; }
+.pg-term-edit .np-settings__control > .np-field > .np-help { max-width: 95%; }
+.pg-term-edit .np-textarea { min-height: 118px; }
+/* 表单下面「更新」+ 删除链接（.edit-tag-actions：flex、间距 8、上 20） */
+.pg-term-edit__actions { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
+.pg-terms__fields { max-width: calc(var(--npa-th-w) + 25em + 20px); margin-top: var(--npa-sp-3); }
+/* ── 添加用户 / 编辑用户（user-new.php / user-edit.php：form-table，分区标题 1.3em 粗体，p.submit 上 20、上下内边距 10） ── */
+.pg-user__intro { margin: 1em 0 0; }
+.pg-user__inline, .pg-account__inline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pg-user__inline > .np-input, .pg-account__inline > .np-input { width: 25em; max-width: 100%; }
+/* form-table 里的文本框 500 宽（#profile-page textarea）、带「显示密码」的输入框也是 25em（控件都包在 np-field 里，共享规则够不着） */
+:is(.pg-user, .pg-account) .np-settings__control > .np-field > .np-textarea { width: 500px; max-width: 100%; }
+:is(.pg-user, .pg-account) .np-settings__control > .np-field > .np-input-wrap { width: 25em; max-width: 100%; }
+.pg-user__submit, .pg-account__submit { display: flex; align-items: center; gap: 8px; margin: 20px 0 0; padding: 10px 0; }
 
-/* ── P14 角色与能力 ── */
-.pg-roles__list .np-vtabs__item { height: auto; min-height: 40px; padding: var(--npa-sp-2); }
-.pg-roles__list .np-count { margin-left: auto; }
-.pg-roles__group { display: flex; flex-direction: column; gap: var(--npa-sp-3); padding: var(--npa-sp-4) var(--npa-sp-5); border-top: 1px solid var(--npa-border-subtle); }
-.pg-roles__group:first-of-type { border-top: 0; }
-.pg-roles__group-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-1-5) var(--npa-sp-3); }
-.pg-roles__group-title { font-weight: var(--npa-fw-semibold); }
-.pg-roles__group-code { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
-.pg-roles__tally { margin-left: auto; font-size: var(--npa-fs-sm); color: var(--npa-text-3); font-variant-numeric: tabular-nums; }
-.pg-roles__caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: var(--npa-sp-3) var(--npa-sp-5); }
-.pg-roles__caps .np-check__help { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); }
-.pg-roles__group--off { background: var(--npa-surface-subtle); }
+/* ── 角色（没有 WordPress 对应页：列表照 edit-tags.php 复用 pg-terms 的两栏；编辑态照 term.php 的 form-table，每节能力一行） ── */
+.pg-roles__col-name { width: 25%; }
+.pg-roles__col-count { width: 74px; }
+.pg-roles__submit { display: flex; align-items: center; gap: 8px; }
+.pg-roles__notes { margin-top: 26px; color: var(--npa-text-3); }
+.pg-roles__notes p { margin: 2px 0 5px; }
+.pg-roles__group > .np-settings__label { display: flex; flex-direction: column; gap: 2px; }
+.pg-roles__group-code { font-size: var(--npa-fs-md); font-weight: var(--npa-fw-regular); color: var(--npa-text-3); }
+/* 一节里的复选框排成几列（同 WordPress options-discussion 的 fieldset：每项 label 上下 .35em/.5em） */
+.pg-roles__caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 0 var(--npa-sp-5); width: 100%; margin: 0; padding: 0; border: 0; }
+.pg-roles__caps .np-check__help { display: block; font-size: var(--npa-fs-sm); color: var(--npa-text-3); }
+.pg-roles__group--off { opacity: 0.7; }
+.pg-roles-edit .np-settings__control { align-self: stretch; }
 
-/* ── P15 我的账户 ── */
-.pg-account__profile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--npa-sp-4) var(--npa-sp-6); align-items: start; }
-.pg-account__fields { gap: var(--npa-sp-4); }
-.pg-account__narrow .np-input { max-width: 360px; }
-.pg-account__tokens .np-table-wrap { border-top: 1px solid var(--npa-border); }
-.pg-account__table { min-width: 900px; }
+/* ── 个人资料（profile.php；「个人访问令牌」照「应用程序密码」一节：说明、新建、列表表格） ── */
+.pg-account__desc { margin: 1em 0; max-width: var(--npa-read-max); }
+.pg-account__tokens .np-table-wrap { margin-top: 1em; }
+.pg-account__table { min-width: 760px; }
 .pg-account__col-prefix { width: 110px; }
 .pg-account__col-expires { width: 150px; }
 .pg-account__col-used { width: 120px; }
 .pg-account__col-created { width: 120px; }
-.pg-account__scopes { display: flex; flex-wrap: wrap; gap: var(--npa-sp-1); }
-.pg-account__caps { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); max-height: 196px; overflow: auto; margin: var(--npa-sp-3) 0 0 var(--npa-sp-6); padding: var(--npa-sp-0-5); }
+.pg-account__scope { margin: 0; padding: 0; border: 0; }
+.pg-account__caps { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); max-height: 196px; overflow: auto; margin: var(--npa-sp-2) 0 0 var(--npa-sp-6); padding: var(--npa-sp-0-5); }
+.pg-account__exp { display: flex; flex-direction: column; align-items: flex-start; gap: var(--npa-sp-3); }
 /* 范围选「与我相同」时不用选能力；有效期不是「自定义日期」时不用填日期（纯 CSS，无 JS 也跟着单选走） */
 .pg-account__scope:has(input[name="scope"][value="same"]:checked) .pg-account__caps { display: none; }
 .pg-account__exp:not(:has(input[name="expires"][value="custom"]:checked)) .pg-account__date { display: none; }
-.pg-account__strength { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--npa-sp-3); }
+.pg-account__strength { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--npa-sp-3); width: 25em; max-width: 100%; }
 .pg-account__secret { user-select: all; }
-@media (max-width: 767px) {
-  .pg-account__profile { grid-template-columns: minmax(0, 1fr); }
-}
 

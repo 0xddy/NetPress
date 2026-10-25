@@ -1,4 +1,6 @@
-@* 我的账户（35 P15）：一页三个互不相干的命名表单——资料、修改密码、新建令牌。每个都由 Blazor 的表单处理接 POST，
+@* 个人资料（照 WordPress profile.php）：整页 form-table，分区「显示名称 / 联系信息 / 关于您自己」→「更新个人资料」，
+   「账户管理」（当前密码 / 新密码 / 重复新密码 →「设置新密码」），「个人访问令牌」（照「应用程序密码」：一句说明、新建表单、列表表格 + 吊销）。
+   一页三个互不相干的命名表单——资料、修改密码、新建令牌。每个都由 Blazor 的表单处理接 POST，
    没通过时用户填的值原样回到页面，成功就写闪存 cookie 并跳回本页。新建令牌的明文只在创建那一次的响应里（对话框）渲染，
    不进闪存 cookie、不进地址。吊销是纯动作：隐藏的 POST 表单提交到 /admin/_actions/account。登录即可打开。 *@
 @page "/admin/account"
@@ -6,7 +8,7 @@
 @inject AccountService Account
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>我的账户 · @Admin.Site.Name</PageTitle>
+<PageTitle>个人资料 · @Admin.Site.Name</PageTitle>
 @if (_model is null)
 {
   return;
@@ -17,13 +19,7 @@
   var password = m.Password;
   var token = m.Token;
 }
-<NpPageHeader Title="我的账户" />
-
-<nav class="np-tabs" aria-label="账户分组">
-  <a class="np-tabs__item" href="#np-account-profile">资料</a>
-  <a class="np-tabs__item" href="#np-account-password">密码</a>
-  <a class="np-tabs__item" href="#np-account-tokens">访问令牌 <span class="np-tabs__count">@m.Tokens.Count</span></a>
-</nav>
+<NpPageHeader Title="个人资料" />
 
 @* 吊销令牌：表格里的按钮用 form 属性挂到这张表上 *@
 <form method="post" action="@Endpoints.AccountActionEndpoints.Path" id="np-account-actions" class="np-sr">
@@ -31,206 +27,175 @@
   <input type="hidden" name="returnUrl" value="@AdminPaths.Account" />
 </form>
 
-<form method="post" @formname="profile" @onsubmit="SaveProfileAsync">
+<form method="post" @formname="profile" @onsubmit="SaveProfileAsync" id="np-account-profile" class="pg-account">
   <AntiforgeryToken />
   <input type="hidden" name="version" value="@profile.Version" />
-  <NpCard id="np-account-profile" Title="资料">
-    <ChildContent>
-      @if (m.ProfileErrors.Count > 0)
-      {
-        <NpErrorSummary Errors="m.ProfileErrors" />
-      }
-      <div class="pg-account__profile">
-        <NpMediaField Id="np-account-avatar" Name="avatarMediaId" Label="头像" Value="@profile.AvatarMediaId" Url="@m.AvatarUrl" FileName="@m.AvatarName" />
-        <div class="np-fields pg-account__fields">
-          <NpInput Id="np-account-display" Name="displayName" Label="显示名" Value="@profile.DisplayName" Required MaxLength="100" />
-          <NpInput Id="np-account-slug" Name="slug" Label="别名" Value="@profile.Slug" Mono MaxLength="100" Help="作者归档地址用它。" />
-          <NpInput Id="np-account-email" Name="email" Label="邮箱" Value="@profile.Email" Type="email" Required />
-          <NpTextarea Id="np-account-bio" Name="bio" Label="简介" Value="@profile.Bio" Rows="3" MaxLength="500" />
-          <dl class="np-dl">
-            <dt>登录名</dt>
-            <dd>@m.User.UserName</dd>
-            <dt>角色</dt>
-            <dd>@(m.Roles.Count == 0 ? "—" : string.Join("、", m.Roles))</dd>
-          </dl>
-        </div>
-      </div>
-    </ChildContent>
-    <Footer>
-      <div class="np-card__foot">
-        <NpButton Type="submit" Variant="NpVariant.Primary">保存</NpButton>
-        <span class="np-spacer"></span>
-        <span class="np-text-sm np-muted">上次保存 @Clock.Brief(m.User.UpdatedAt)</span>
-      </div>
-    </Footer>
-  </NpCard>
+  @if (m.ProfileErrors.Count > 0)
+  {
+    <NpErrorSummary Errors="m.ProfileErrors" />
+  }
+  <h2 class="np-settings__title">显示名称</h2>
+  <NpSettings>
+    <NpSettingsRow For="np-account-login" Label="用户名">
+      <span class="pg-account__inline">
+        <input class="np-input" id="np-account-login" value="@m.User.UserName" readonly aria-describedby="np-account-login-note" />
+        <span class="np-help" id="np-account-login-note">用户名不可更改。</span>
+      </span>
+    </NpSettingsRow>
+    <NpSettingsRow Label="角色">
+      <span>@(m.Roles.Count == 0 ? "无此站点的角色" : string.Join(", ", m.Roles))</span>
+    </NpSettingsRow>
+    <NpSettingsRow For="np-account-display" Label="显示名称 （必填）">
+      <NpInput Id="np-account-display" Name="displayName" Value="@profile.DisplayName" aria-required="true" MaxLength="100" />
+    </NpSettingsRow>
+    <NpSettingsRow For="np-account-slug" Label="别名">
+      <NpInput Id="np-account-slug" Name="slug" Value="@profile.Slug" MaxLength="100" Help="作者归档地址用它。" />
+    </NpSettingsRow>
+  </NpSettings>
+
+  <h2 class="np-settings__title">联系信息</h2>
+  <NpSettings>
+    <NpSettingsRow For="np-account-email" Label="邮箱 （必填）">
+      <NpInput Id="np-account-email" Name="email" Value="@profile.Email" Type="email" aria-required="true" />
+    </NpSettingsRow>
+  </NpSettings>
+
+  <h2 class="np-settings__title">关于您自己</h2>
+  <NpSettings>
+    <NpSettingsRow For="np-account-bio" Label="个人说明">
+      <NpTextarea Id="np-account-bio" Name="bio" Value="@profile.Bio" Rows="5" MaxLength="500" Help="分享关于您的一些信息。可能会被公开。" />
+    </NpSettingsRow>
+    <NpSettingsRow For="np-account-avatar" Label="资料图片">
+      <NpMediaField Id="np-account-avatar" Name="avatarMediaId" Value="@profile.AvatarMediaId" Url="@m.AvatarUrl" FileName="@m.AvatarName" />
+    </NpSettingsRow>
+  </NpSettings>
+  <p class="pg-account__submit">
+    <NpButton Type="submit" Variant="NpVariant.Primary">更新个人资料</NpButton>
+  </p>
 </form>
 
-<NpCard id="np-account-tokens" Title="个人访问令牌" Count="@m.Tokens.Count" Flush class="pg-account__tokens">
-  <div class="np-card__body">
-    <NpBanner Tone="NpTone.Info" Compact Icon="key">令牌只在创建时显示一次。</NpBanner>
-  </div>
-  @if (m.Tokens.Count == 0)
+<form method="post" @formname="password" @onsubmit="ChangePasswordAsync" id="np-account-password" class="pg-account">
+  <AntiforgeryToken />
+  <h2 class="np-settings__title">账户管理</h2>
+  @if (m.PasswordErrors.Count > 0)
   {
-    <div class="np-card__body">
-      <NpEmpty Icon="key" Title="还没有令牌" />
-    </div>
+    <NpErrorSummary Errors="m.PasswordErrors" />
   }
-  else
-  {
-    <NpTable Middle Caption="个人访问令牌" class="pg-account__table">
-      <Header>
-        <tr>
-          <th>名称</th>
-          <th class="pg-account__col-prefix">前缀</th>
-          <th>范围</th>
-          <th class="pg-account__col-expires">过期</th>
-          <th class="pg-account__col-used">最后使用</th>
-          <th class="pg-account__col-created">创建</th>
-          <th class="np-col-actions"><span class="np-sr">操作</span></th>
-        </tr>
-      </Header>
-      <ChildContent>
-        @foreach (var row in m.Tokens)
-        {
-          var item = row.Token;
-          <tr class="@(row.Expired ? "is-dim" : null)">
-            <td><span class="np-cell-title">@item.Name</span></td>
-            <td><NpCode Inline Text="@("np_" + item.Prefix)" /></td>
-            <td>
-              @if (row.Scopes.Count == 0)
-              {
-                <span class="np-soft">与我相同</span>
-              }
-              else
-              {
-                <span class="pg-account__scopes">
-                  @foreach (var scope in row.Scopes)
-                  {
-                    <NpBadge Outline>@scope</NpBadge>
-                  }
-                </span>
-              }
-            </td>
-            <td class="np-text-sm">
-              @if (row.Expired)
-              {
-                <NpBadge Tone="NpTone.Warning" Icon="clock">@row.ExpiresLabel</NpBadge>
-              }
-              else
-              {
-                <span class="@(item.ExpiresAt is null ? "np-soft" : "np-num")">@row.ExpiresLabel</span>
-              }
-            </td>
-            <td class="np-text-sm np-soft">
-              @if (item.LastUsedAt is { } used)
-              {
-                <time datetime="@used.ToString("O")" title="@Clock.Full(used)">@Clock.Brief(used)</time>
-              }
-              else
-              {
-                <span class="np-cell-empty">从未使用</span>
-              }
-            </td>
-            <td class="np-text-sm np-soft np-num"><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Clock.Brief(item.CreatedAt)</time></td>
-            <td class="np-col-actions">
-              <button type="submit" form="np-account-actions" name="action" value="@(Endpoints.AccountActionEndpoints.Revoke + item.Id)" class="np-btn np-btn--sm np-btn--danger-quiet" data-np-confirm="@("吊销「" + item.Name + "」？用它的程序会立刻失效。")">吊销</button>
-            </td>
-          </tr>
-        }
-      </ChildContent>
-    </NpTable>
-  }
-</NpCard>
+  <NpSettings>
+    <NpSettingsRow For="np-account-current" Label="当前密码">
+      <NpInput Id="np-account-current" Name="currentPassword" Type="password" ShowPassword Value="@password.Current" Error="@m.CurrentError" autocomplete="current-password" />
+    </NpSettingsRow>
+    <NpSettingsRow For="np-account-new" Label="新密码">
+      <NpInput Id="np-account-new" Name="newPassword" Type="password" ShowPassword Value="@password.Fresh" Help="至少 8 位。" autocomplete="new-password" />
+      @if (m.Strength is { } strength)
+      {
+        <div class="pg-account__strength">
+          <NpProgress Value="@strength.Percent" Tone="@strength.Tone" Label="密码强度" />
+          <span class="np-help">强度：@strength.Label</span>
+        </div>
+      }
+    </NpSettingsRow>
+    <NpSettingsRow For="np-account-confirm" Label="重复新密码">
+      <NpInput Id="np-account-confirm" Name="confirmPassword" Type="password" Value="@password.Confirm" Error="@m.ConfirmError" Help="再输入一遍新密码。" autocomplete="new-password" />
+      <NpButton Type="submit">设置新密码</NpButton>
+    </NpSettingsRow>
+  </NpSettings>
+</form>
 
-<div class="np-cols">
-  <div class="np-cols__main">
-    <form method="post" @formname="token" @onsubmit="CreateTokenAsync">
-      <AntiforgeryToken />
-      <NpCard Title="新建令牌">
-        <ChildContent>
-          @if (m.TokenErrors.Count > 0)
-          {
-            <NpErrorSummary Errors="m.TokenErrors" />
-          }
-          <div class="pg-account__narrow">
-            <NpInput Id="np-account-token-name" Name="tokenName" Label="名称" Value="@token.Name" Required MaxLength="100" Error="@m.TokenNameError" Help="创建后不能改。" Disabled="@m.TokenSession" />
+<section id="np-account-tokens" class="pg-account pg-account__tokens" aria-labelledby="np-account-tokens-title">
+  <h2 class="np-settings__title" id="np-account-tokens-title">个人访问令牌</h2>
+  <p class="pg-account__desc">个人访问令牌让程序（脚本、REST API 客户端）不用你的密码就能以你的身份调用接口，可以随时吊销。令牌只在创建时显示一次。</p>
+
+  <form method="post" @formname="token" @onsubmit="CreateTokenAsync">
+    <AntiforgeryToken />
+    @if (m.TokenErrors.Count > 0)
+    {
+      <NpErrorSummary Errors="m.TokenErrors" />
+    }
+    <NpSettings>
+      <NpSettingsRow For="np-account-token-name" Label="新令牌名称">
+        <NpInput Id="np-account-token-name" Name="tokenName" Value="@token.Name" aria-required="true" MaxLength="100" Error="@m.TokenNameError" Help="创建后不能改。" Disabled="@m.TokenSession" />
+      </NpSettingsRow>
+      <NpSettingsRow Label="范围">
+        <fieldset class="np-fieldset pg-account__scope">
+          <legend class="np-sr">范围</legend>
+          <div class="np-choice-list">
+            <label class="np-check"><input type="radio" name="scope" value="@AccountService.ScopeChoices.Same" checked="@(token.Scope != AccountService.ScopeChoices.Pick)" disabled="@m.TokenSession" /><span class="np-check__text">与我相同</span></label>
+            <label class="np-check"><input type="radio" name="scope" value="@AccountService.ScopeChoices.Pick" checked="@(token.Scope == AccountService.ScopeChoices.Pick)" disabled="@m.TokenSession" /><span class="np-check__text">指定能力</span></label>
           </div>
-          <fieldset class="np-fieldset pg-account__scope">
-            <legend>范围</legend>
-            <div class="np-choice-list">
-              <label class="np-check"><input type="radio" name="scope" value="@AccountService.ScopeChoices.Same" checked="@(token.Scope != AccountService.ScopeChoices.Pick)" disabled="@m.TokenSession" /><span class="np-check__text">与我相同</span></label>
-              <label class="np-check"><input type="radio" name="scope" value="@AccountService.ScopeChoices.Pick" checked="@(token.Scope == AccountService.ScopeChoices.Pick)" disabled="@m.TokenSession" /><span class="np-check__text">指定能力</span></label>
-            </div>
-            <div class="pg-account__caps" role="group" aria-label="指定能力">
-              @foreach (var capability in m.Capabilities)
-              {
-                <label class="np-check" title="@capability.Description"><input type="checkbox" name="caps" value="@capability.Value" checked="@token.Capabilities.Contains(capability.Value)" disabled="@m.TokenSession" /><span class="np-check__text">@capability.Label</span></label>
-              }
-            </div>
-          </fieldset>
-          <div class="np-field pg-account__exp">
-            <span class="np-label">有效期</span>
-            <NpSegmented Name="expires" Label="有效期" Value="@token.Expires" Options="ExpiryOptions" Disabled="@m.TokenSession" />
-            <div class="pg-account__date">
-              <NpInput Id="np-account-expires-at" Name="expiresAt" Label="过期日期" Type="date" Value="@token.ExpiresAt" Disabled="@m.TokenSession" />
-            </div>
-          </div>
-        </ChildContent>
-        <Footer>
-          <div class="np-card__foot">
-            <NpButton Type="submit" Variant="NpVariant.Primary" Icon="key" Disabled="@m.TokenSession">创建令牌</NpButton>
-            @if (m.TokenSession)
+          <div class="pg-account__caps" role="group" aria-label="指定能力">
+            @foreach (var capability in m.Capabilities)
             {
-              <span class="np-text-sm np-muted">用令牌登录时不能建令牌。</span>
+              <label class="np-check" title="@capability.Description"><input type="checkbox" name="caps" value="@capability.Value" checked="@token.Capabilities.Contains(capability.Value)" disabled="@m.TokenSession" /><span class="np-check__text">@capability.Label</span></label>
             }
           </div>
-        </Footer>
-      </NpCard>
-    </form>
-  </div>
-
-  <div class="np-cols__side">
-    <form method="post" @formname="password" @onsubmit="ChangePasswordAsync">
-      <AntiforgeryToken />
-      <NpCard id="np-account-password" Title="修改密码">
-        <ChildContent>
-          @if (m.PasswordErrors.Count > 0)
-          {
-            <NpErrorSummary Errors="m.PasswordErrors" />
-          }
-          <NpInput Id="np-account-current" Name="currentPassword" Label="当前密码" Type="password" ShowPassword Value="@password.Current" Error="@m.CurrentError" autocomplete="current-password" />
-          <NpInput Id="np-account-new" Name="newPassword" Label="新密码" Type="password" ShowPassword Value="@password.Fresh" Help="至少 8 位。" autocomplete="new-password" />
-          @if (m.Strength is { } strength)
-          {
-            <div class="pg-account__strength">
-              <NpProgress Value="@strength.Percent" Tone="@strength.Tone" Label="密码强度" />
-              <span class="np-text-sm np-soft">强度：@strength.Label</span>
-            </div>
-          }
-          <NpInput Id="np-account-confirm" Name="confirmPassword" Label="确认新密码" Type="password" Value="@password.Confirm" Error="@m.ConfirmError" autocomplete="new-password" />
-        </ChildContent>
-        <Footer>
-          <div class="np-card__foot">
-            <NpButton Type="submit" Variant="NpVariant.Primary">修改密码</NpButton>
+        </fieldset>
+      </NpSettingsRow>
+      <NpSettingsRow Label="有效期">
+        <div class="pg-account__exp">
+          <NpSegmented Name="expires" Label="有效期" Value="@token.Expires" Options="ExpiryOptions" Disabled="@m.TokenSession" />
+          <div class="pg-account__date">
+            <NpInput Id="np-account-expires-at" Name="expiresAt" Label="过期日期" Type="date" Value="@token.ExpiresAt" Disabled="@m.TokenSession" />
           </div>
-        </Footer>
-      </NpCard>
-    </form>
-  </div>
-</div>
+        </div>
+      </NpSettingsRow>
+    </NpSettings>
+    <p class="pg-account__submit">
+      <NpButton Type="submit" Disabled="@m.TokenSession">创建令牌</NpButton>
+      @if (m.TokenSession)
+      {
+        <span class="np-help">用令牌登录时不能建令牌。</span>
+      }
+    </p>
+  </form>
+
+  <NpTable Caption="个人访问令牌" class="pg-account__table">
+    <Header>@TokenHeader</Header>
+    <ChildContent>
+      @if (m.Tokens.Count == 0)
+      {
+        <NpTableEmpty Columns="7" Title="还没有令牌。" />
+      }
+      @foreach (var row in m.Tokens)
+      {
+        var item = row.Token;
+        <tr class="@(row.Expired ? "is-dim" : null)">
+          <td><strong>@item.Name</strong></td>
+          <td><code>@("np_" + item.Prefix)</code></td>
+          <td>@(row.Scopes.Count == 0 ? "与我相同" : string.Join(", ", row.Scopes))</td>
+          <td>@row.ExpiresLabel</td>
+          <td>
+            @if (item.LastUsedAt is { } used)
+            {
+              <time datetime="@used.ToString("O")" title="@Clock.Full(used)">@Clock.Brief(used)</time>
+            }
+            else
+            {
+              <text>—</text>
+            }
+          </td>
+          <td><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Clock.Brief(item.CreatedAt)</time></td>
+          <td class="np-col-actions">
+            <button type="submit" form="np-account-actions" name="action" value="@(Endpoints.AccountActionEndpoints.Revoke + item.Id)" class="np-btn np-btn--sm np-btn--danger-quiet" data-np-confirm="@("吊销「" + item.Name + "」？用它的程序会立刻失效。")">吊销</button>
+          </td>
+        </tr>
+      }
+    </ChildContent>
+    <Footer>@TokenHeader</Footer>
+  </NpTable>
+</section>
 
 @if (m.Created is { } created)
 {
   @* 明文只在这一次的响应里：没有跳转、没有闪存 cookie；「我已保存」是回到本页的普通链接，再打开就看不到了 *@
   <div class="pg-scrim" data-np-scrim>
-    <NpDialog Id="np-account-secret" Open Icon="key" Title="令牌已创建" Sub="@created.Token.Name">
+    <NpDialog Id="np-account-secret" Open Title="令牌已创建" Sub="@created.Token.Name">
       <ChildContent>
-        <p>现在复制保存。离开这一页就看不到了。</p>
+        <p>请务必把它保存在安全的地方，离开这一页就无法再看到它。</p>
         <NpCode Text="@created.Secret" class="pg-account__secret" />
       </ChildContent>
       <Footer>
-        <NpButton Icon="copy" data-np-copy="@created.Secret">复制</NpButton>
+        <NpButton data-np-copy="@created.Secret">复制</NpButton>
         <NpButton Href="@AdminPaths.Account" Variant="NpVariant.Primary">我已保存</NpButton>
       </Footer>
     </NpDialog>
@@ -249,6 +214,20 @@
     private AccountModel? _model;
 
     private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    /// <summary>令牌表的表头（thead 与 tfoot 各一份，同 WordPress 应用程序密码表）。</summary>
+    private static RenderFragment TokenHeader => __builder =>
+    {
+        <tr>
+          <th scope="col">名称</th>
+          <th scope="col" class="pg-account__col-prefix">前缀</th>
+          <th scope="col">范围</th>
+          <th scope="col" class="pg-account__col-expires">过期</th>
+          <th scope="col" class="pg-account__col-used">最后使用</th>
+          <th scope="col" class="pg-account__col-created">创建</th>
+          <th scope="col" class="np-col-actions">吊销</th>
+        </tr>
+    };
 
     protected override async Task OnInitializedAsync()
     {

@@ -7,7 +7,7 @@ using NetPress.Modules.Posts;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>术语页（35 P07）：左栏表单、分层列表与数量列、保存 / 删除动作端点、能力与 404。</summary>
+/// <summary>分类目录 / 标签页（照 WordPress edit-tags.php / term.php）：左栏表单、分层列表与数量列、保存 / 删除 / 批量删除动作端点、编辑态、能力与 404。</summary>
 public sealed partial class TermsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -20,8 +20,8 @@ public sealed partial class TermsTests
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
 
-        // 页头带内容类型与返回链接
-        Assert.Contains("<h1 class=\"np-h1\">文章 · 分类</h1>", html, StringComparison.Ordinal);
+        // 页头就是分类法名（同 WordPress「分类目录」）
+        Assert.Contains("<h1 class=\"np-h1\">分类</h1>", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/content/post\"", html, StringComparison.Ordinal);
 
         // 左栏表单：提交到动作端点、带防伪、名称必填、别名有归档前缀、父分类下拉、描述
@@ -35,11 +35,10 @@ public sealed partial class TermsTests
         Assert.Contains("id=\"np-term-description\"", html, StringComparison.Ordinal);
         Assert.Contains("value=\"save\"", html, StringComparison.Ordinal);
 
-        // 右栏工具条与空态
-        Assert.Contains("name=\"topLevel\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"hideEmpty\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"order\"", html, StringComparison.Ordinal);
-        Assert.Contains("还没有分类", html, StringComparison.Ordinal);
+        // 一条都没有：同 WordPress 只有表头与「未找到分类。」，不出搜索框与 tablenav
+        Assert.Contains("未找到分类。", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"topLevel\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-term-q\"", html, StringComparison.Ordinal);
 
         // 扁平分类法没有「父标签」与「只看顶层」
         var tags = await site.GetAsync("/admin/terms/tag", site.Admin, Ct);
@@ -81,7 +80,14 @@ public sealed partial class TermsTests
         var child = html.IndexOf("帐篷", StringComparison.Ordinal);
         Assert.True(parent > 0 && child > parent, "子术语应排在父术语之后");
         Assert.Contains("pg-terms__indent", html, StringComparison.Ordinal);
-        Assert.Contains("<td class=\"np-mono np-soft\">gear</td>", html, StringComparison.Ordinal);
+        Assert.Contains("<td class=\"pg-terms__col-slug\">gear</td>", html, StringComparison.Ordinal);
+
+        // 有术语时：搜索框、两个筛选、按总数排序的表头、批量删除
+        Assert.Contains("id=\"np-term-q\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"topLevel\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"hideEmpty\"", html, StringComparison.Ordinal);
+        Assert.Contains("order=count", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"delete\"", html, StringComparison.Ordinal);
 
         // 数量列链到内容列表并按这个术语筛选；0 条不给链接
         Assert.Contains("href=\"/admin/content/post?term.category=gear\"", html, StringComparison.Ordinal);
@@ -101,9 +107,11 @@ public sealed partial class TermsTests
         Assert.DoesNotContain(">随笔</a>", hideEmpty.Body, StringComparison.Ordinal);
         Assert.Contains(">装备</a>", hideEmpty.Body, StringComparison.Ordinal);
 
-        // 编辑态：左栏回填并带版本号
+        // 编辑态（照 term.php）：整页表单回填并带版本号，「更新」与删除
         var editing = await site.GetAsync($"/admin/terms/category?edit={gear}", site.Admin, Ct);
-        Assert.Contains("编辑分类", editing.Body, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"np-h1\">编辑分类</h1>", editing.Body, StringComparison.Ordinal);
+        Assert.Contains(">更新<", editing.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("添加分类", editing.Body, StringComparison.Ordinal);
         Assert.Contains($"name=\"id\" value=\"{gear}\"", editing.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"装备\"", editing.Body, StringComparison.Ordinal);
         // 自己不在父分类候选里
@@ -210,7 +218,48 @@ public sealed partial class TermsTests
 
         var list = await site.GetAsync("/admin/terms/category", site.Admin, Ct);
         Assert.DoesNotContain(">photo</td>", list.Body, StringComparison.Ordinal);
-        Assert.Contains("还没有分类", list.Body, StringComparison.Ordinal);
+        Assert.Contains("未找到分类。", list.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 批量删除勾选的术语()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        long a, b;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            a = (await terms.SaveAsync(new TermDraft("tag") { Name = "露营", Slug = "camp" }, Ct)).Term!.Id;
+            b = (await terms.SaveAsync(new TermDraft("tag") { Name = "徒步", Slug = "hike" }, Ct)).Term!.Id;
+            await terms.SaveAsync(new TermDraft("tag") { Name = "摄影", Slug = "photo" }, Ct);
+        }
+
+        var (token, cookie) = await TokenAsync(site, "/admin/terms/tag");
+        var body = string.Join('&', new[]
+        {
+            "taxonomy=tag",
+            "action=delete",
+            "ids=" + a.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "ids=" + b.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "returnUrl=" + Uri.EscapeDataString("/admin/terms/tag"),
+            "__RequestVerificationToken=" + Uri.EscapeDataString(token),
+        });
+        var deleted = await site.Site.SendAsync(new NetPress.Testing.TestRequest("/admin/_actions/terms")
+        {
+            Method = "POST",
+            User = site.Admin,
+            Body = body,
+            ContentType = "application/x-www-form-urlencoded",
+            Headers = Headers(cookie),
+        }, Ct);
+        Assert.Equal(StatusCodes.Status302Found, deleted.StatusCode);
+        Assert.Equal("/admin/terms/tag", deleted.Headers.Location.ToString());
+        Assert.Contains(deleted.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal) && c.Contains("success", StringComparison.Ordinal));
+
+        var list = await site.GetAsync("/admin/terms/tag", site.Admin, Ct);
+        Assert.DoesNotContain(">camp</td>", list.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(">hike</td>", list.Body, StringComparison.Ordinal);
+        Assert.Contains(">photo</td>", list.Body, StringComparison.Ordinal);
     }
 
     [Fact]

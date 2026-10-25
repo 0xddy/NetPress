@@ -12,7 +12,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>评论审核页（35 P08）：状态标签页与计数、各行的作者 / 正文 / 所属内容、按状态筛选、行操作与批量操作的动作端点、行内回复、彻底删除、能力。</summary>
+/// <summary>评论页（照 WordPress edit-comments.php）：状态标签页与计数、各行的作者 / 正文 / 所属内容、按状态筛选、行操作与批量操作的动作端点、行内回复、彻底删除、能力。</summary>
 public sealed partial class CommentsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -28,25 +28,26 @@ public sealed partial class CommentsTests
         Assert.Contains("<h1 class=\"np-h1\">评论</h1>", html, StringComparison.Ordinal);
         Assert.Contains("<title>评论 · ", html, StringComparison.Ordinal);
 
-        // 标签页：全部 = 待审 + 已通过 + 垃圾（不含回收站）；待审有积压用警示色计数
-        Assert.Contains("全部 <span class=\"np-tabs__count\">5</span>", html, StringComparison.Ordinal);
-        Assert.Contains("待审 <span class=\"np-count np-count--soft-alert\">2</span>", html, StringComparison.Ordinal);
-        Assert.Contains("已通过 <span class=\"np-tabs__count\">2</span>", html, StringComparison.Ordinal);
-        Assert.Contains("垃圾 <span class=\"np-tabs__count\">1</span>", html, StringComparison.Ordinal);
-        Assert.Contains("回收站 <span class=\"np-tabs__count\">1</span>", html, StringComparison.Ordinal);
+        // 视图链接：全部 = 待审 + 已批准 + 垃圾（不含回收站）
+        Assert.Contains("全部<span class=\"np-views__count\">（5）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("待审<span class=\"np-views__count\">（2）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("已批准<span class=\"np-views__count\">（2）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("垃圾<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("回收站<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
 
-        // 行：访客（名 + 邮箱）、登录用户（显示名 + 资料页链接）、正文、所属内容的编辑页与前台地址
+        // 行：访客（名 + 邮箱）、登录用户（显示名 + 资料页链接）、正文、回复至（内容的编辑页、评论数气泡）
         Assert.Contains("王磊", html, StringComparison.Ordinal);
-        Assert.Contains("访客 · wanglei@example.com", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"mailto:wanglei@example.com\"", html, StringComparison.Ordinal);
         Assert.Contains("登山杖选碳纤维还是铝合金？", html, StringComparison.Ordinal);
         Assert.Contains("author显示名", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/users/{site.Author.GetUserId()!.Value.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/content/post/{ids.Post.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/comments?content={ids.Post.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
-        Assert.Contains("只看这篇", html, StringComparison.Ordinal);
         Assert.Contains("秋日登山装备清单", html, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"np-badge np-badge--warning\">待审</span>", html, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"np-badge np-badge--success\">已通过</span>", html, StringComparison.Ordinal);
+        Assert.Contains("np-comment-count__pending", html, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/comments?content={ids.Post.ToString(CultureInfo.InvariantCulture)}&amp;status=pending\"", html, StringComparison.Ordinal);
+        // 待审的行浅黄底 + 左边红线
+        Assert.Contains("<tr class=\"is-warn is-unapproved\">", html, StringComparison.Ordinal);
 
         // 行操作按当前状态给可去的状态；批量操作、回复链接
         Assert.Contains($"value=\"approve:{ids.Pending.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
@@ -54,8 +55,10 @@ public sealed partial class CommentsTests
         Assert.Contains($"value=\"trash:{ids.Pending.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"value=\"pending:{ids.Approved.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/comments?reply={ids.Pending.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"approve\">通过</option>", html, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"trash\">回收站</option>", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"approve\">批准</option>", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"trash\">移动至回收站</option>", html, StringComparison.Ordinal);
+        Assert.Contains(">批准</button>", html, StringComparison.Ordinal);
+        Assert.Contains(">移至回收站</button>", html, StringComparison.Ordinal);
         Assert.Contains("action=\"/admin/_actions/comments\"", html, StringComparison.Ordinal);
     }
 
@@ -77,7 +80,7 @@ public sealed partial class CommentsTests
         Assert.Contains("这条已经删掉了", trash.Body, StringComparison.Ordinal);
         Assert.Contains($"value=\"delete:{ids.Trashed.ToString(CultureInfo.InvariantCulture)}\"", trash.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-confirm=\"回复会一起删除。\"", trash.Body, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"delete\">彻底删除</option>", trash.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"delete\">永久删除</option>", trash.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("登山杖选碳纤维还是铝合金？", trash.Body, StringComparison.Ordinal);
 
         // 按内容筛选：另一篇下的评论不见了，筛选芯片上是那篇的标题
@@ -93,7 +96,7 @@ public sealed partial class CommentsTests
         Assert.DoesNotContain("收藏了，明年秋天去。", search.Body, StringComparison.Ordinal);
 
         var empty = await site.GetAsync("/admin/comments?q=" + Uri.EscapeDataString("没有这种评论"), site.Editor, Ct);
-        Assert.Contains("没有匹配的评论", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("未找到评论。", empty.Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -162,7 +165,7 @@ public sealed partial class CommentsTests
         Assert.Equal(CommentStatus.Approved, created.Status);
         var list = await site.GetAsync("/admin/comments", site.Editor, Ct);
         Assert.Contains("碎石坡多的话铝合金更放心。", list.Body, StringComparison.Ordinal);
-        Assert.Contains("回复 王磊：", list.Body, StringComparison.Ordinal);
+        Assert.Contains("回复给 王磊。", list.Body, StringComparison.Ordinal);
 
         // 空正文：回列表带错误，不会多出评论
         var blank = await PostAsync(site, site.Editor, cookie, [("action", $"reply:{ids.Pending}"), ("body", "   "), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);

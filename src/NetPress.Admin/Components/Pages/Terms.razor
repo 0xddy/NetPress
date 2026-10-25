@@ -1,5 +1,7 @@
-@* 术语（35 P07，每个分类法一份）：左栏新建 / 编辑表单，右栏列表（分层分类法按父子缩进）。
-   表单与行上的删除都提交到 /admin/_actions/terms；筛选是 GET 表单，删除按钮用 form 属性挂到隐藏的 POST 表单上，避免表单嵌套。 *@
+@* 分类目录 / 标签（照 WordPress edit-tags.php，每个分类法一份）：标题、右上角搜索框；左 35% 「添加分类」表单（form-wrap：标签、输入框、一句说明），
+   右 65% 列表（上下两条 tablenav、表头在底部重复、批量删除、分层按「— 」缩进、行操作 编辑 | 删除 | 查看）。
+   点「编辑」进编辑态 ?edit={id}，照 WordPress term.php 换成整页 form-table（「更新」+「删除」）。
+   左栏表单、行上的删除与批量删除都提交到 /admin/_actions/terms；删除按钮与批量控件用 form 属性挂到隐藏的 POST 表单上，避免和筛选的 GET 表单嵌套。 *@
 @page "/admin/terms/{Taxonomy}"
 @inherits AdminPage
 @using NetPress.Contents.Taxonomies
@@ -25,142 +27,184 @@
   var editing = _model.Editing;
   var returnUrl = _model.Query.ToString();
 }
-<NpPageHeader Title="@_model.Title" BackUrl="@_model.BackUrl" BackLabel="@_model.BackLabel" />
 
-@* 行上的删除共用的 POST 表单：按钮用 form="np-term-actions" 挂上来 *@
+@* 行上的删除与批量删除共用的 POST 表单：控件用 form="np-term-actions" 挂上来 *@
 <form method="post" action="@Endpoints.TermActionEndpoints.TermPath" id="np-term-actions" class="np-sr">
   <AntiforgeryToken />
   <input type="hidden" name="taxonomy" value="@_definition.Name" />
   <input type="hidden" name="returnUrl" value="@returnUrl" />
 </form>
 
-<div class="np-md">
-  <form method="post" action="@Endpoints.TermActionEndpoints.TermPath">
+@if (editing is not null)
+{
+  @* 编辑态（照 term.php）：标题「编辑分类」，form-table，「更新」主按钮 + 右边红色「删除」链接 *@
+  <NpPageHeader Title="@("编辑" + _label)" />
+  <form method="post" action="@Endpoints.TermActionEndpoints.TermPath" class="pg-term-edit">
     <AntiforgeryToken />
     <input type="hidden" name="taxonomy" value="@_definition.Name" />
     <input type="hidden" name="returnUrl" value="@returnUrl" />
-    @if (editing is not null)
+    <input type="hidden" name="id" value="@editing.Id" />
+    <input type="hidden" name="version" value="@editing.Version" />
+    @if (_model.Errors.Count > 0)
     {
-      <input type="hidden" name="id" value="@editing.Id" />
-      <input type="hidden" name="version" value="@editing.Version" />
+      <NpErrorSummary Errors="_model.Errors" class="pg-terms__errors" />
     }
-    <NpCard Title="@(editing is null ? "添加" + _label : "编辑" + _label)">
-      <ChildContent>
-        @if (_model.Errors.Count > 0)
-        {
-          <NpErrorSummary Errors="_model.Errors" class="pg-terms__errors" />
-        }
-        <NpInput Id="np-term-name" Name="name" Label="名称" Value="@editing?.Name" Required MaxLength="200" AutoFocus="@(editing is not null)" />
-        <NpInput Id="np-term-slug" Name="slug" Label="别名" Value="@editing?.Slug" Mono Prefix="@_slugPrefix" Help="留空按名称生成。" MaxLength="200" />
-        @if (_definition.Hierarchical)
-        {
-          <NpSelect Id="np-term-parent" Name="parentId" Label="@("父" + _label)" Value="@editing?.ParentId?.ToString(System.Globalization.CultureInfo.InvariantCulture)" Options="_model.Parents" />
-        }
-        <NpTextarea Id="np-term-description" Name="description" Label="描述" Value="@editing?.Description" Rows="3" MaxLength="1000" />
-        @if (_definition.Fields.Count > 0)
-        {
-          <hr class="np-divider" />
-          <FieldPanel Fields="_definition.Fields" Values="editing?.Fields" Errors="_model.FieldErrors" />
-        }
-      </ChildContent>
-      <Footer>
-        <div class="np-card__foot">
-          <NpButton Type="submit" Variant="NpVariant.Primary" Icon="@(editing is null ? "plus" : null)" name="action" value="save">@(editing is null ? "添加" + _label : "保存")</NpButton>
-          @if (editing is null)
-          {
-            <NpButton Type="reset" Variant="NpVariant.Ghost">清空</NpButton>
-          }
-          else
-          {
-            <NpButton Href="@_model.ClearEditUrl" Variant="NpVariant.Ghost">取消</NpButton>
-          }
-        </div>
-      </Footer>
-    </NpCard>
+    <NpSettings>
+      <NpSettingsRow For="np-term-name" Label="名称">
+        <NpInput Id="np-term-name" Name="name" Value="@editing.Name" MaxLength="200" aria-required="true" AutoFocus Help="名称是它在您网站上的显示方式。" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-term-slug" Label="别名">
+        <NpInput Id="np-term-slug" Name="slug" Value="@editing.Slug" MaxLength="200" Help="@SlugHelp" />
+      </NpSettingsRow>
+      @if (_definition.Hierarchical)
+      {
+        <NpSettingsRow For="np-term-parent" Label="@("父级" + _label)">
+          <NpSelect Id="np-term-parent" Name="parentId" Value="@editing.ParentId?.ToString(System.Globalization.CultureInfo.InvariantCulture)" Options="_model.Parents" Help="@ParentHelp" />
+        </NpSettingsRow>
+      }
+      <NpSettingsRow For="np-term-description" Label="描述">
+        <NpTextarea Id="np-term-description" Name="description" Value="@editing.Description" Rows="5" MaxLength="1000" Help="描述默认不显示，但某些主题可能会显示。" />
+      </NpSettingsRow>
+    </NpSettings>
+    @if (_definition.Fields.Count > 0)
+    {
+      <div class="pg-terms__fields">
+        <FieldPanel Fields="_definition.Fields" Values="editing.Fields" Errors="_model.FieldErrors" />
+      </div>
+    }
+    <div class="pg-term-edit__actions">
+      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="save">更新</NpButton>
+      <button type="submit" form="np-term-actions" name="action" value="@("delete:" + editing.Id)" class="np-btn np-btn--link np-btn--link-danger" data-np-confirm="挂着的内容不会被删，只是不再带这个术语。">删除</button>
+    </div>
   </form>
+  return;
+}
 
-  <form method="get" action="@_model.Query.Path" class="np-stack np-stack--sm">
-    @if (_model.Query.Text("type") is { } type)
+<NpPageHeader Title="@_label" />
+
+@* 右上角的搜索框是单独的 GET 表单（WordPress 也是），带上分类法以外的地址状态；一条术语都没有时同 WordPress 不出搜索框与 tablenav *@
+@{
+  var any = _model.Page.Total > 0 || _model.IsFiltered;
+}
+@if (any)
+{
+<form method="get" action="@_model.Query.Path" class="pg-terms__search">
+  @foreach (var hidden in _model.Query.Hidden())
+  {
+    if (hidden.Key is not "error")
     {
-      <input type="hidden" name="type" value="@type" />
+      <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
     }
-    <section class="np-dataview" aria-label="@(_label + "列表")">
+  }
+  <NpSearchBox Id="np-term-q" Button="@("搜索" + _label)" Value="@_model.Query.Search" />
+</form>
+}
+
+<div class="np-md pg-terms">
+  <div class="pg-terms__left">
+    <h2 class="pg-terms__title">@("添加" + _label)</h2>
+    <form method="post" action="@Endpoints.TermActionEndpoints.TermPath" class="pg-terms__form">
+      <AntiforgeryToken />
+      <input type="hidden" name="taxonomy" value="@_definition.Name" />
+      <input type="hidden" name="returnUrl" value="@returnUrl" />
+      @if (_model.Errors.Count > 0)
+      {
+        <NpErrorSummary Errors="_model.Errors" class="pg-terms__errors" />
+      }
+      <NpInput Id="np-term-name" Name="name" Label="名称" MaxLength="200" aria-required="true" Help="名称是它在您网站上的显示方式。" />
+      <NpInput Id="np-term-slug" Name="slug" Label="别名" MaxLength="200" Help="@SlugHelp" />
+      @if (_definition.Hierarchical)
+      {
+        <NpSelect Id="np-term-parent" Name="parentId" Label="@("父级" + _label)" Options="_model.Parents" Help="@ParentHelp" />
+      }
+      <NpTextarea Id="np-term-description" Name="description" Label="描述" Rows="5" MaxLength="1000" Help="描述默认不显示，但某些主题可能会显示。" />
+      @if (_definition.Fields.Count > 0)
+      {
+        <FieldPanel Fields="_definition.Fields" Values="null" Errors="_model.FieldErrors" />
+      }
+      <p class="pg-terms__submit">
+        <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="save">@("添加" + _label)</NpButton>
+      </p>
+    </form>
+  </div>
+
+  <form method="get" action="@_model.Query.Path" id="np-term-filters" class="pg-terms__right">
+    @foreach (var hidden in _model.Query.Hidden())
+    {
+      if (hidden.Key is not "topLevel" and not "hideEmpty" and not "error")
+      {
+        <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+      }
+    }
+    @if (_model.Query.Search is { } search)
+    {
+      <input type="hidden" name="q" value="@search" />
+    }
+    <section class="@NpClasses.Join("np-dataview", any ? null : "pg-terms__none")" aria-label="@(_label + "列表")">
+      @if (any)
+      {
       <NpToolbar>
+        <Bulk>
+          @if (_model.Rows.Count > 0)
+          {
+            <label class="np-sr" for="np-bulk-action">选择批量操作</label>
+            <select class="np-select" id="np-bulk-action" name="action" form="np-term-actions">
+              <option value="">批量操作</option>
+              <option value="delete" data-np-danger="挂着的内容不会被删，只是不再带这些术语。">删除</option>
+            </select>
+            <button type="submit" class="np-btn" form="np-term-actions" data-np-bulk-apply>应用</button>
+          }
+        </Bulk>
         <ChildContent>
+          @* NetPress 自己的两个筛选（WordPress 没有）：勾了立即生效 *@
           @if (_definition.Hierarchical)
           {
-            <NpCheckbox Name="topLevel" SubmitValue="1" Value="@_model.TopLevel" Text="只看顶层" data-np-autosubmit />
+            <NpCheckbox Name="topLevel" SubmitValue="1" Value="@_model.TopLevel" Text="只看顶层" data-np-autosubmit class="pg-terms__filter" />
           }
-          <NpCheckbox Name="hideEmpty" SubmitValue="1" Value="@_model.HideEmpty" Text="@("隐藏空" + _label)" data-np-autosubmit />
+          <NpCheckbox Name="hideEmpty" SubmitValue="1" Value="@_model.HideEmpty" Text="@("隐藏空" + _label)" data-np-autosubmit class="pg-terms__filter" />
         </ChildContent>
-        <Search>
-          <div class="np-input-wrap np-input-wrap--icon">
-            <span class="np-input-wrap__icon"><NpIcon Name="search" Size="16" /></span>
-            <label class="np-sr" for="np-term-q">@("搜索" + _label)</label>
-            <input class="np-input" id="np-term-q" type="search" name="q" value="@_model.Query.Search" placeholder="@("搜索" + _label)" />
-          </div>
-        </Search>
         <End>
-          <label class="np-sr" for="np-term-order">排序</label>
-          <select class="np-select np-select--auto" id="np-term-order" name="order" data-np-autosubmit>
-            <option value="" selected="@(!_model.ByCount)">按名称</option>
-            <option value="@TermListService.CountOrder" selected="@_model.ByCount">按数量</option>
-          </select>
+          <NpPagination Id="np-pager-top" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
         </End>
       </NpToolbar>
+      }
 
-      <NpTable Caption="@(_label + "列表")" class="pg-terms__table">
-        <Header>
-          <tr>
-            <th><a class="@NpClasses.Join("np-th-sort", !_model.ByCount ? "is-sorted" : null)" href="@_model.NameSortUrl" aria-sort="@(!_model.ByCount ? "ascending" : null)">名称<NpIcon Name="@(!_model.ByCount ? "chevron-up" : "sort")" Size="14" /></a></th>
-            <th class="pg-terms__col-slug">别名</th>
-            <th>描述</th>
-            <th class="np-col-num pg-terms__col-count"><a class="@NpClasses.Join("np-th-sort", _model.ByCount ? "is-sorted" : null)" href="@_model.CountSortUrl" aria-sort="@(_model.ByCount ? "descending" : null)">数量<NpIcon Name="@(_model.ByCount ? "chevron-down" : "sort")" Size="14" /></a></th>
-          </tr>
-        </Header>
+      <NpTable Caption="@(_label + "列表")" class="np-table--fixed pg-terms__table">
+        <Header>@HeaderRow("np-check-all-top")</Header>
         <ChildContent>
           @if (_model.Rows.Count == 0)
           {
-            <NpTableEmpty Columns="4" Title="@(_model.IsFiltered ? "没有匹配的" + _label : "还没有" + _label)" Icon="@(_model.IsFiltered ? "search" : "tag")">
-              <Actions>
-                @if (_model.IsFiltered)
-                {
-                  <NpButton Href="@_model.ClearUrl">清除筛选</NpButton>
-                }
-              </Actions>
-            </NpTableEmpty>
+            <NpTableEmpty Columns="5" Title="@("未找到" + _label + "。")" />
           }
           @foreach (var row in _model.Rows)
           {
             var term = row.Term;
             <tr>
-              <td>
-                @if (row.Depth > 0)
-                {
-                  <span class="pg-terms__indent" aria-hidden="true">@IndentFor(row.Depth)</span>
-                }
-                <a class="np-cell-title" href="@row.EditUrl">@term.Name</a>
+              <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@term.Id" form="np-term-actions" aria-label="@("选择" + term.Name)" /></th>
+              <td class="pg-terms__col-name">
+                <strong><a class="np-cell-title" href="@row.EditUrl">@if (row.Depth > 0)
+                  {<span class="pg-terms__indent" aria-hidden="true">@IndentFor(row.Depth)</span>}@term.Name</a></strong>
                 <div class="np-row-actions">
-                  <a href="@row.EditUrl">编辑</a>
+                  <span><a href="@row.EditUrl">编辑</a></span>
+                  <span><button type="submit" form="np-term-actions" name="action" value="@("delete:" + term.Id)" class="is-danger" data-np-confirm="挂着的内容不会被删，只是不再带这个术语。">删除</button></span>
                   @if (row.ViewUrl is not null)
                   {
-                    <a href="@row.ViewUrl" target="_blank" rel="noopener" data-enhance-nav="false">查看</a>
+                    <span><a href="@row.ViewUrl" target="_blank" rel="noopener" data-enhance-nav="false">查看</a></span>
                   }
-                  <button type="submit" form="np-term-actions" name="action" value="@("delete:" + term.Id)" class="is-danger" data-np-confirm="挂着的内容不会被删，只是不再带这个术语。">删除</button>
                 </div>
               </td>
-              <td class="np-mono np-soft">@term.Slug</td>
               <td>
                 @if (string.IsNullOrEmpty(term.Description))
                 {
-                  <span class="np-cell-empty">—</span>
+                  <span aria-hidden="true">—</span>
                 }
                 else
                 {
-                  <span class="np-truncate np-soft pg-terms__desc" title="@term.Description">@term.Description</span>
+                  @term.Description
                 }
               </td>
-              <td class="@NpClasses.Join("np-num", term.Count == 0 ? "np-cell-empty" : null)">
+              <td class="pg-terms__col-slug">@term.Slug</td>
+              <td class="np-col-num pg-terms__col-count">
                 @if (row.CountUrl is not null)
                 {
                   <a href="@row.CountUrl">@term.Count</a>
@@ -173,10 +217,27 @@
             </tr>
           }
         </ChildContent>
+        <Footer>@HeaderRow("np-check-all-bottom")</Footer>
       </NpTable>
-      @if (_model.Page.Total > 0)
+
+      @if (any)
       {
-        <NpPagination Id="np-term-pager" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@(p => _model.Query.With("page", p.ToString(System.Globalization.CultureInfo.InvariantCulture), resetPage: false))" />
+      <NpToolbar>
+        <Bulk>
+          @if (_model.Rows.Count > 0)
+          {
+            <label class="np-sr" for="np-bulk-action-bottom">选择批量操作</label>
+            <select class="np-select" id="np-bulk-action-bottom" data-np-bulk-mirror="np-bulk-action">
+              <option value="">批量操作</option>
+              <option value="delete">删除</option>
+            </select>
+            <button type="submit" class="np-btn" form="np-term-actions" data-np-bulk-apply>应用</button>
+          }
+        </Bulk>
+        <End>
+          <NpPagination Id="np-pager-bottom" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
+        </End>
+      </NpToolbar>
       }
     </section>
   </form>
@@ -186,7 +247,6 @@
     private TaxonomyDefinition? _definition;
     private TermListModel? _model;
     private string _label = "";
-    private string? _slugPrefix;
 
     /// <summary>分类法名。</summary>
     [Parameter]
@@ -202,7 +262,6 @@
         }
 
         _label = TermListService.Label(_definition);
-        _slugPrefix = _definition is { IsPublic: true, Archive: { Length: > 0 } archive } ? "/" + archive + "/" : null;
         if (!await RequireAsync(global::NetPress.Users.Capabilities.Terms(_definition.Name, global::NetPress.Users.Capabilities.Manage)))
         {
             return;
@@ -212,6 +271,26 @@
         _model = await Lists.LoadAsync(_definition, query, HttpContext?.RequestAborted ?? CancellationToken.None);
     }
 
-    private static string IndentFor(int depth) => string.Concat(Enumerable.Repeat("— ", depth));
+    /// <summary>别名的说明（WordPress 原话）；公开的分类法再补一句归档地址的前缀。</summary>
+    private string SlugHelp => _definition is { IsPublic: true, Archive: { Length: > 0 } archive }
+        ? "「别名」是名称的 URL 友好版本。它通常都是小写的，并且只包含字母、数字和连字符。归档地址：/" + archive + "/别名"
+        : "「别名」是名称的 URL 友好版本。它通常都是小写的，并且只包含字母、数字和连字符。";
 
+    private string ParentHelp => "分类和标签不同，它可以有层级关系。您可以有一个名为「音乐」的" + _label + "，在该" + _label + "下可以有名为「流行」和「古典」的子" + _label + "（完全可选）。";
+
+    private string PageUrl(int page) => _model!.Query.With("page", page.ToString(System.Globalization.CultureInfo.InvariantCulture), resetPage: false);
+
+    /// <summary>表头一行（thead 与 tfoot 各一份）：勾选、名称（可排序）、描述、别名、总数（可排序）。</summary>
+    private RenderFragment HeaderRow(string checkId) => __builder =>
+    {
+        <tr>
+          <td class="np-col-check"><label class="np-sr" for="@checkId">全选</label><input type="checkbox" id="@checkId" data-np-check-all="np-term-actions" /></td>
+          <NpSortHeader Label="名称" Url="@_model!.NameSortUrl" Sorted="@(_model.ByCount ? null : "asc")" class="pg-terms__col-name" />
+          <th scope="col">描述</th>
+          <th scope="col" class="pg-terms__col-slug">别名</th>
+          <NpSortHeader Label="总数" Url="@_model.CountSortUrl" Sorted="@(_model.ByCount ? "desc" : null)" class="np-col-num pg-terms__col-count" />
+        </tr>
+    };
+
+    private static string IndentFor(int depth) => string.Concat(Enumerable.Repeat("— ", depth));
 }

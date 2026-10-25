@@ -4,7 +4,7 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 流程 ③：前台访客（独立上下文，没有后台 cookie，所以评论落在「待审」）在已发布文章下留一条评论 →
-/// 后台评论页的「待审」计数加上了 → 勾上这一条、批量「通过」→ toast → 前台看得到这条评论。
+/// 后台评论页的「待审」计数加上了 → 勾上这一条、批量「批准」→ toast → 前台看得到这条评论。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
@@ -24,7 +24,7 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
 
         // 待审计数的基线
         await page.GotoAsync("/admin/comments");
-        var pendingTab = page.Locator("nav.np-tabs a:has-text('待审')").First;
+        var pendingTab = page.Locator("ul.np-views a:has-text('待审')").First;
         await Assertions.Expect(pendingTab).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         var before = await CountAsync(pendingTab);
 
@@ -42,10 +42,11 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
 
         // 后台：待审计数 +1，待审列表里有这条
         await page.GotoAsync("/admin/comments?status=pending");
-        await Assertions.Expect(page.Locator("nav.np-tabs a:has-text('待审')").First).ToContainTextAsync((before + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator("ul.np-views a:has-text('待审')").First).ToContainTextAsync("（" + (before + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "）", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         var row = page.Locator("tbody tr", new PageLocatorOptions { HasTextString = comment }).First;
         await Assertions.Expect(row).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await Assertions.Expect(row).ToContainTextAsync("待审", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        // 待审的行（照 WordPress）浅黄底 + 左边红线
+        await Assertions.Expect(row).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("is-unapproved"), new LocatorAssertionsToHaveClassOptions { Timeout = Timeout });
 
         // 勾上 → 批量操作「通过」→ 应用
         await row.Locator("input[name=ids]").CheckAsync();
@@ -53,7 +54,7 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
         await page.ClickAsync("[data-np-bulk-apply]");
         await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已通过", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
 
-        // 已通过标签页里有它
+        // 已批准视图里有它
         await page.GotoAsync("/admin/comments?status=approved");
         await Assertions.Expect(page.Locator("tbody tr", new PageLocatorOptions { HasTextString = comment }).First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
 
@@ -62,10 +63,10 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(guest.Page.Locator("#comments")).ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
     }
 
-    /// <summary>读标签页上的计数（<c>.np-tabs__count</c> 或告警样式的 <c>.np-count</c>）。</summary>
+    /// <summary>读视图链接上的计数（<c>.np-views__count</c>，形如「（2）」）。</summary>
     private static async Task<int> CountAsync(ILocator tab)
     {
-        var text = await tab.Locator(".np-tabs__count, .np-count").First.InnerTextAsync();
-        return int.Parse(text.Trim(), System.Globalization.CultureInfo.InvariantCulture);
+        var text = await tab.Locator(".np-views__count").First.InnerTextAsync();
+        return int.Parse(text.Trim().Trim('（', '）'), System.Globalization.CultureInfo.InvariantCulture);
     }
 }

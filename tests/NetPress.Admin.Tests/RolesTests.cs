@@ -8,7 +8,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>角色与能力页（35 P14）：左栏角色列表、右栏能力矩阵与勾选状态、保存、新建 / 复制 / 删除（含转移用户）、管理员锁死保护、按能力的 403。</summary>
+/// <summary>角色页（照 WordPress edit-tags.php / term.php 的范式）：角色列表与「添加角色」、编辑态的能力 form-table 与勾选状态、保存、新建 / 复制 / 删除（含转移用户）、管理员锁死保护、按能力的 403。</summary>
 public sealed partial class RolesTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -20,21 +20,30 @@ public sealed partial class RolesTests
         var response = await site.GetAsync("/admin/roles", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
-        Assert.Contains("<h1 class=\"np-h1\">角色与能力</h1>", html, StringComparison.Ordinal);
-        Assert.Contains("<title>角色与能力 · ", html, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"np-h1\">角色</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>角色 · ", html, StringComparison.Ordinal);
 
-        // 左栏：五个核心角色与各自的用户数；缺省选中管理员
+        // 列表：五个核心角色与各自的用户数（点进用户列表）；左栏「添加角色」
         foreach (var label in new[] { "管理员", "编辑", "作者", "投稿者", "订阅者" })
         {
             Assert.Contains(label, html, StringComparison.Ordinal);
         }
 
-        Assert.Contains("class=\"np-vtabs pg-roles__list\"", html, StringComparison.Ordinal);
+        Assert.Contains("pg-roles__table", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/roles?role=editor\"", html, StringComparison.Ordinal);
-        Assert.Contains("aria-current=\"page\"", html, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"np-count\">1</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/admin/users?role=administrator\">1</a>", html, StringComparison.Ordinal);
+        Assert.Contains("添加角色", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"action\" value=\"create\"", html, StringComparison.Ordinal);
 
-        // 右栏：按内容类型、分类法、媒体与评论、用户、站点分节
+        // 复制 / 删除是行操作；预置角色不能删
+        Assert.Contains("href=\"/admin/roles?copy=administrator\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/admin/roles?delete=administrator\"", html, StringComparison.Ordinal);
+        Assert.Contains("预置角色不能删。", html, StringComparison.Ordinal);
+
+        // 编辑态：按内容类型、分类法、媒体与评论、用户、站点分节的 form-table
+        html = (await site.GetAsync("/admin/roles?role=administrator", site.Admin, Ct)).Body;
+        Assert.Contains("<h1 class=\"np-h1\">编辑角色 管理员</h1>", html, StringComparison.Ordinal);
+
         Assert.Contains("pg-roles__group-title\">文章</span>", html, StringComparison.Ordinal);
         Assert.Contains("pg-roles__group-code\">content:post:*</span>", html, StringComparison.Ordinal);
         Assert.Contains("分类与标签", html, StringComparison.Ordinal);
@@ -46,13 +55,8 @@ public sealed partial class RolesTests
         Assert.Contains($"action=\"{RoleActionEndpoints.RolesPath}\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"action\" value=\"save\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"role\" value=\"administrator\"", html, StringComparison.Ordinal);
-        Assert.Contains("保存", html, StringComparison.Ordinal);
-
-        // 新建 / 复制 / 删除：链接打开对话框；预置角色不能删
-        Assert.Contains("href=\"/admin/roles?new=1\"", html, StringComparison.Ordinal);
-        Assert.Contains("href=\"/admin/roles?copy=administrator\"", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("href=\"/admin/roles?delete=administrator\"", html, StringComparison.Ordinal);
-        Assert.Contains("预置角色不能删。", html, StringComparison.Ordinal);
+        Assert.Contains(">更新角色<", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("?delete=administrator", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -119,15 +123,15 @@ public sealed partial class RolesTests
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
 
-        // 对话框由查询串渲染出来
+        // 左栏的「添加角色」表单；?copy= 时换成「复制角色」
         var dialog = (await site.GetAsync("/admin/roles?new=1", site.Admin, Ct)).Body;
-        Assert.Contains("新建角色", dialog, StringComparison.Ordinal);
+        Assert.Contains("添加角色", dialog, StringComparison.Ordinal);
         Assert.Contains("name=\"action\" value=\"create\"", dialog, StringComparison.Ordinal);
         Assert.Contains("name=\"label\"", dialog, StringComparison.Ordinal);
         Assert.Contains("name=\"name\"", dialog, StringComparison.Ordinal);
 
         var copy = (await site.GetAsync("/admin/roles?copy=editor", site.Admin, Ct)).Body;
-        Assert.Contains("复制「编辑」", copy, StringComparison.Ordinal);
+        Assert.Contains("复制角色「编辑」", copy, StringComparison.Ordinal);
         Assert.Contains("name=\"copyFrom\" value=\"editor\"", copy, StringComparison.Ordinal);
 
         var created = await Post(site, [new("action", "create"), new("name", "lead"), new("label", "主编"), new("returnUrl", "/admin/roles?new=1")]);
@@ -163,14 +167,15 @@ public sealed partial class RolesTests
             Assert.False((await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SetRolesAsync(author.Id, ["lead"], Ct)).Vetoed);
         }
 
-        // 有用户的角色：对话框要求选转到哪个角色
+        // 有用户的角色：删除确认页要求选转到哪个角色
         var dialog = (await site.GetAsync("/admin/roles?delete=lead", site.Admin, Ct)).Body;
-        Assert.Contains("删除角色「主编」？", dialog, StringComparison.Ordinal);
-        Assert.Contains("role=\"alertdialog\"", dialog, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"np-h1\">删除角色</h1>", dialog, StringComparison.Ordinal);
+        Assert.Contains("<strong>主编</strong>", dialog, StringComparison.Ordinal);
         Assert.Contains("name=\"reassignTo\"", dialog, StringComparison.Ordinal);
+        Assert.Contains("name=\"confirm\" value=\"1\"", dialog, StringComparison.Ordinal);
         Assert.Contains("1 位用户在这个角色里", dialog, StringComparison.Ordinal);
-        // 预置角色没有删除对话框
-        Assert.DoesNotContain("role=\"alertdialog\"", (await site.GetAsync("/admin/roles?delete=editor", site.Admin, Ct)).Body, StringComparison.Ordinal);
+        // 预置角色没有删除确认页
+        Assert.DoesNotContain("删除角色</h1>", (await site.GetAsync("/admin/roles?delete=editor", site.Admin, Ct)).Body, StringComparison.Ordinal);
 
         // 没选接收角色、没勾确认都不删
         AssertFlash(await Post(site, [new("action", "delete"), new("role", "lead"), new("confirm", "1"), new("returnUrl", "/admin/roles")]), "error");
