@@ -1,12 +1,16 @@
 .np-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .np-truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
-.np-app [hidden], .np-scope [hidden] { display: none; }
+/* 「藏起来」类的规则要压过页面 CSS 里写的 display（页面 CSS 不在层里，层里的普通声明比不过它）：层里的 !important 比层外的普通声明优先 */
+/* stylelint-disable-next-line declaration-no-important */
+.np-app [hidden], .np-scope [hidden] { display: none !important; }
 @media screen and (max-width: 782px) {
   .np-hide-sm { display: none; }
 }
 /* 只在有脚本 / 没脚本时出现（WordPress 的 hide-if-no-js / hide-if-js；有脚本的标记是 npui.js 加在 html 上的 np-js） */
-:root:not(.np-js) .np-hide-if-no-js { display: none; }
-:root.np-js .np-hide-if-js { display: none; }
+/* stylelint-disable-next-line declaration-no-important */
+:root:not(.np-js) .np-hide-if-no-js { display: none !important; }
+/* stylelint-disable-next-line declaration-no-important */
+:root.np-js .np-hide-if-js { display: none !important; }
 /* 出现时淡入（WordPress 的 fadeIn(300)）：服务端渲染出来、照 WordPress 是脚本淡入的块用它 */
 @keyframes np-fade-in { from { opacity: 0; } }
 .np-fade-in { animation: np-fade-in var(--npa-dur-fade) var(--npa-ease-swing); }
