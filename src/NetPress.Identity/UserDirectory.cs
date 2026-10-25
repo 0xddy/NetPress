@@ -379,7 +379,40 @@ public sealed class UserDirectory : IUserDirectory
             return UserSaveResult.Rejected([.. updated.Errors.Select(static e => e.Description)]);
         }
 
-        return UserSaveResult.Saved((await GetAsync(id, cancellationToken))!);
+        var user = (await GetAsync(id, cancellationToken))!;
+        await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: false), cancellationToken);
+        return UserSaveResult.Saved(user);
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> CreatePasswordResetTokenAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
+        return account is null ? null : await _users.GeneratePasswordResetTokenAsync(account);
+    }
+
+    /// <inheritdoc />
+    public async Task<UserSaveResult> ResetPasswordAsync(long id, string token, string password, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        ArgumentNullException.ThrowIfNull(password);
+        var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
+        if (account is null)
+        {
+            return UserSaveResult.Rejected(["这个链接已失效。"]);
+        }
+
+        // Identity 的 ResetPasswordAsync 自己验令牌、跑密码校验器、改哈希并更新安全戳（所有会话失效）
+        var result = await _users.ResetPasswordAsync(account, token, password);
+        if (!result.Succeeded)
+        {
+            var messages = result.Errors.Select(static e => e.Code == "InvalidToken" ? "这个链接已失效，重新申请一次。" : e.Description).Distinct(StringComparer.Ordinal).ToList();
+            return UserSaveResult.Rejected(messages);
+        }
+
+        var user = (await GetAsync(id, cancellationToken))!;
+        await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: true), cancellationToken);
+        return UserSaveResult.Saved(user);
     }
 
     /// <inheritdoc />

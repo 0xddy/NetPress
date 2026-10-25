@@ -305,6 +305,11 @@ namespace NetPress.Data.PostgreSql.Migrations
                         .HasColumnType("character varying(320)")
                         .HasColumnName("author_email");
 
+                    b.Property<string>("AuthorIp")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("author_ip");
+
                     b.Property<string>("AuthorName")
                         .IsRequired()
                         .HasMaxLength(200)

@@ -29,6 +29,7 @@
 <section class="account account-login">
   <h1>登录</h1>
   
+  
   <form method="post" action="/account/login" class="account-form">
     <input type="hidden" name="__RequestVerificationToken" value="{csrf}">
     <input type="hidden" name="returnUrl" value="">
@@ -37,6 +38,7 @@
     <p><label><input name="remember" type="checkbox" value="1"> 记住我</label></p>
     <p><button type="submit">登录</button></p>
   </form>
+  <p class="account-nav"><a href="/account/lost-password">忘记密码？</a></p>
 </section>
 </main>
   <footer class="site-footer">

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>NetPress.Mail</RootNamespace>
+    <Description>NetPress 邮件子系统：SMTP 与投递目录两种传输，发件走任务队列。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+  </ItemGroup>
+
+</Project>

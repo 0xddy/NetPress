@@ -42,6 +42,7 @@
       { href: "plan/38-block-editor-phase7.html", num: "38", title: "阶段 7 区块编辑器：实施计划" },
       { href: "plan/39-admin-wp.html", num: "39", title: "后台照 WordPress 7.1 复刻" },
       { href: "plan/40-admin-wp-interactions.html", num: "40", title: "后台交互照 WordPress 逐页复刻" },
+      { href: "plan/41-core-gaps.html", num: "41", title: "核心功能补齐：盘点、排序与六周划分" },
     ]},
     { group: "四、指南", items: [
       { href: "guide/writing-a-block.html", num: "", title: "怎么写一个区块" },

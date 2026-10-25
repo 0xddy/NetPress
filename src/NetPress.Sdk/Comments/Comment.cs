@@ -63,7 +63,10 @@ public sealed record Comment
     /// <summary>状态，见 <see cref="CommentStatus"/>。</summary>
     public required string Status { get; init; }
 
-    /// <summary>作者 IP 的哈希（只存哈希，见 20「安全」）。</summary>
+    /// <summary>作者 IP（同 WordPress 的 <c>comment_author_IP</c>：后台评论列表显示、可按 IP 搜索）；取不到为 <see langword="null"/>。</summary>
+    public string? AuthorIp { get; init; }
+
+    /// <summary>作者 IP 加站点盐的哈希（不暴露原文时比对同一来源用）。</summary>
     public string? IpHash { get; init; }
 
     /// <summary>插件挂的字段。</summary>
@@ -90,7 +93,7 @@ public sealed record Comment
     public bool Equals(Comment? other) =>
         other is not null
         && Id == other.Id && ContentId == other.ContentId && ParentId == other.ParentId && UserId == other.UserId && AuthorName == other.AuthorName
-        && AuthorEmail == other.AuthorEmail && AuthorUrl == other.AuthorUrl && Body == other.Body && Status == other.Status && IpHash == other.IpHash && ContentFields.Equal(Fields, other.Fields)
+        && AuthorEmail == other.AuthorEmail && AuthorUrl == other.AuthorUrl && Body == other.Body && Status == other.Status && AuthorIp == other.AuthorIp && IpHash == other.IpHash && ContentFields.Equal(Fields, other.Fields)
         && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
 
     /// <inheritdoc />
@@ -147,7 +150,7 @@ public sealed record CommentDraft(long ContentId)
     /// <summary>状态；新评论为 <see langword="null"/> 时由 <c>Comment.InitialStatus</c> 决定（能审核评论的人直接通过，否则待审核）。</summary>
     public string? Status { get; init; }
 
-    /// <summary>作者 IP（只存哈希）；修改时忽略。</summary>
+    /// <summary>作者 IP（存原文与加盐哈希）；修改时忽略。</summary>
     public string? IpAddress { get; init; }
 
     /// <summary>字段值。</summary>
@@ -188,7 +191,7 @@ public sealed record CommentQuery
     /// <summary>只要顶层评论。</summary>
     public bool TopLevel { get; init; }
 
-    /// <summary>作者名、邮箱或正文包含。</summary>
+    /// <summary>作者名、邮箱、网址、IP 或正文包含（同 WordPress 的评论搜索）。</summary>
     public string? Search { get; init; }
 
     /// <summary>页码，从 1 起。</summary>

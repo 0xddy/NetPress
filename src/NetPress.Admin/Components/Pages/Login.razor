@@ -1,5 +1,5 @@
-@* 登录（照 WordPress wp-login.php）：居中 84 标志、320 宽白卡（40 高输入框、「记住我」+ 右侧登录按钮），卡片下「← 返回到 站点名」。
-   NetPress 没有找回密码，所以不画「忘记密码？」。静态表单提交到 /account/login（API 子系统的 cookie 登录端点）；失败回到这页带 error=1。已登录就跳回去。
+@* 登录（照 WordPress wp-login.php）：居中 84 标志、320 宽白卡（40 高输入框、「记住我」+ 右侧登录按钮），卡片下「忘记密码？」与「← 返回到 站点名」。
+   静态表单提交到 /account/login（API 子系统的 cookie 登录端点）；失败回到这页带 error=1。已登录就跳回去。刚重置过密码回到这里带 reset=1。
    交互照 wp-login.php 与 user-profile.js：失败时整张表单左右抖 3 下（is-shake，0.2s × 3）；200ms 后聚焦（失败且带回了登录名时聚焦密码框，否则聚焦登录名）并全选；
    密码框右侧「显示密码 / 隐藏密码」（visibility ↔ hidden 图标，提交前改回密文）、大写锁定提示；「记住我」旁的帮助气泡（WordPress 7.1，原生 popover）。 *@
 @page "/admin/login"
@@ -19,6 +19,10 @@
   @if (Error is not null)
   {
     <NpBanner Tone="NpTone.Danger" Alert Title="错误：" class="pg-auth__notice">登录名或密码不对。</NpBanner>
+  }
+  else if (Reset is not null)
+  {
+    <NpBanner Tone="NpTone.Success" class="pg-auth__notice">密码已重置，请登录。</NpBanner>
   }
 
   <form method="post" action="/account/login" class="@NpClasses.Join("pg-auth__form", Error is not null ? "is-shake" : null)">
@@ -53,6 +57,7 @@
     </div>
   </form>
 
+  <p class="pg-auth__nav"><a href="/admin/lost-password">忘记密码？</a></p>
   <p class="pg-auth__back"><a href="/" data-enhance-nav="false">&larr; 返回到 @Admin.Site.Name</a></p>
 </div>
 
@@ -64,6 +69,10 @@
     /// <summary>登录失败的标记。</summary>
     [SupplyParameterFromQuery(Name = "error")]
     public string? Error { get; set; }
+
+    /// <summary>刚重置过密码的标记（/account/reset-password 成功后带回来）。</summary>
+    [SupplyParameterFromQuery(Name = "reset")]
+    public string? Reset { get; set; }
 
     /// <summary>失败时回填的登录名。</summary>
     [SupplyParameterFromQuery(Name = "userName")]

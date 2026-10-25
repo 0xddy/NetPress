@@ -1,0 +1,97 @@
+using System.Net;
+
+namespace NetPress.Api.Endpoints;
+
+/// <summary>
+/// 「找回密码」的限速（每个 Shell 一份单例，只在内存里）：同一账号两分钟内只发一封、同一来源地址十分钟内最多 5 次。
+/// 超了的请求照样回同一句「如果这个账号存在……」，只是不发信。时间全走 <see cref="TimeProvider"/>，测试里可以拨表。
+/// </summary>
+internal sealed class PasswordResetThrottle
+{
+    /// <summary>同一账号两封信之间至少隔这么久。</summary>
+    public static readonly TimeSpan AccountInterval = TimeSpan.FromMinutes(2);
+
+    /// <summary>同一来源地址的计数窗口。</summary>
+    public static readonly TimeSpan AddressWindow = TimeSpan.FromMinutes(10);
+
+    /// <summary>一个窗口里同一来源地址最多几次申请。</summary>
+    public const int AddressLimit = 5;
+
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, List<DateTimeOffset>> _addresses = new(StringComparer.Ordinal);
+    private readonly Dictionary<long, DateTimeOffset> _accounts = new();
+    private readonly TimeProvider _time;
+
+    /// <summary>创建。</summary>
+    /// <param name="time">时钟。</param>
+    public PasswordResetThrottle(TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(time);
+        _time = time;
+    }
+
+    /// <summary>记一次来自某个地址的申请；窗口里已经满了就返回假（不再往下查账号、不发信）。</summary>
+    /// <param name="address">来源地址；内存请求与代理后面取不到时按同一个桶算。</param>
+    /// <returns>可以继续为真。</returns>
+    public bool TryAddress(IPAddress? address)
+    {
+        var key = address?.ToString() ?? "-";
+        var now = _time.GetUtcNow();
+        lock (_gate)
+        {
+            Prune(now);
+            if (!_addresses.TryGetValue(key, out var hits))
+            {
+                hits = [];
+                _addresses[key] = hits;
+            }
+
+            if (hits.Count >= AddressLimit)
+            {
+                return false;
+            }
+
+            hits.Add(now);
+            return true;
+        }
+    }
+
+    /// <summary>记一次给某个账号发信；离上一封不到两分钟就返回假（不发）。</summary>
+    /// <param name="id">用户 ID。</param>
+    /// <returns>可以发为真。</returns>
+    public bool TryAccount(long id)
+    {
+        var now = _time.GetUtcNow();
+        lock (_gate)
+        {
+            Prune(now);
+            if (_accounts.TryGetValue(id, out var last) && now - last < AccountInterval)
+            {
+                return false;
+            }
+
+            _accounts[id] = now;
+            return true;
+        }
+    }
+
+    private void Prune(DateTimeOffset now)
+    {
+        foreach (var (key, hits) in _addresses)
+        {
+            hits.RemoveAll(hit => now - hit >= AddressWindow);
+            if (hits.Count == 0)
+            {
+                _addresses.Remove(key);
+            }
+        }
+
+        foreach (var (id, last) in _accounts)
+        {
+            if (now - last >= AccountInterval)
+            {
+                _accounts.Remove(id);
+            }
+        }
+    }
+}

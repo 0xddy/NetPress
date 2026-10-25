@@ -225,6 +225,7 @@ public sealed class CommentStore : ICommentStore
                 AuthorUrl = draft.AuthorUrl,
                 Body = draft.Body,
                 Status = draft.Status!,
+                AuthorIp = draft.IpAddress is { Length: > 0 } address ? address.Trim() : null,
                 IpHash = draft.IpAddress is { Length: > 0 } ip ? await HashIpAsync(ip, cancellationToken) : null,
                 Fields = SerializeFields(draft.Fields),
             };
@@ -303,7 +304,12 @@ public sealed class CommentStore : ICommentStore
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(c => EF.Functions.Like(c.AuthorName, pattern, "\\") || (c.AuthorEmail != null && EF.Functions.Like(c.AuthorEmail, pattern, "\\")) || EF.Functions.Like(c.Body, pattern, "\\"));
+            // 同 WP_Comment_Query 的搜索列：名字、邮箱、网址、IP、正文
+            source = source.Where(c => EF.Functions.Like(c.AuthorName, pattern, "\\")
+                || (c.AuthorEmail != null && EF.Functions.Like(c.AuthorEmail, pattern, "\\"))
+                || (c.AuthorUrl != null && EF.Functions.Like(c.AuthorUrl, pattern, "\\"))
+                || (c.AuthorIp != null && EF.Functions.Like(c.AuthorIp, pattern, "\\"))
+                || EF.Functions.Like(c.Body, pattern, "\\"));
         }
 
         var total = await source.CountAsync(cancellationToken);
@@ -393,6 +399,7 @@ public sealed class CommentStore : ICommentStore
         AuthorUrl = row.AuthorUrl,
         Body = row.Body,
         Status = row.Status,
+        AuthorIp = row.AuthorIp,
         IpHash = row.IpHash,
         Fields = DeserializeFields(row.Fields),
         CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)),

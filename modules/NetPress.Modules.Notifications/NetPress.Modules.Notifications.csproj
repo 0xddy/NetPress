@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Modules.Notifications</RootNamespace>
+    <Description>NetPress 内置模块：通知邮件（评论待审核与新评论、密码已更改）。</Description>
+  </PropertyGroup>
+
+</Project>

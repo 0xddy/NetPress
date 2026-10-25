@@ -18,6 +18,7 @@ using NetPress.Modules.Audit;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Menus;
+using NetPress.Modules.Notifications;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Search;
 using NetPress.Modules.Seo;
@@ -127,7 +128,8 @@ internal sealed class CliRuntime : IAsyncDisposable
                     typeof(SitemapsPlugin).Assembly,
                     typeof(SearchPlugin).Assembly,
                     typeof(WebhooksPlugin).Assembly,
-                    typeof(AuditPlugin).Assembly)
+                    typeof(AuditPlugin).Assembly,
+                    typeof(NotificationsPlugin).Assembly)
                 .ConfigurePlugins(plugins =>
                 {
                     plugins.WatchDevPaths = false;

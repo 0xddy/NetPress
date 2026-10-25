@@ -28,7 +28,7 @@
 .pg-comments__col-author { width: 20%; }
 .pg-comments__col-response { width: 15%; }
 .pg-comments__col-date { width: 14%; }
-/* 作者列：32 方头像左浮、右边 10；名字粗体，下面各占一行的网址、邮箱（同 WordPress column_author） */
+/* 作者列：32 方头像左浮、右边 10；名字粗体，下面各占一行的网址、邮箱、IP（同 WordPress column_author） */
 .pg-comments__avatar { float: left; margin: 1px 10px 0 0; }
 .pg-comments__name { font-weight: var(--npa-fw-semibold); }
 /* 评论列照 WordPress：「回复给 …。」是行高 1.3 的一行（WordPress 里这一格是 th），正文段落上下各 0.6em、颜色 #2c3338（.widefat p） */

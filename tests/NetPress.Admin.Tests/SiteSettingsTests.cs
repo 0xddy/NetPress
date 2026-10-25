@@ -30,6 +30,13 @@ public sealed partial class SiteSettingsTests
         Assert.Contains("name=\"description\"", html, StringComparison.Ordinal);
         Assert.Contains("随请求域名的开关在部署配置里", html, StringComparison.Ordinal);
 
+        // 管理员电子邮箱（WordPress options-general.php 里紧跟站点地址）：没设过时填第一个管理员的邮箱
+        Assert.Contains("管理员电子邮箱", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"adminEmail\" value=\"admin@example.com\"", html, StringComparison.Ordinal);
+        Assert.Contains("用于管理事项，例如评论审核通知。", html, StringComparison.Ordinal);
+        Assert.True(html.IndexOf("name=\"url\"", StringComparison.Ordinal) < html.IndexOf("name=\"adminEmail\"", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("name=\"adminEmail\"", StringComparison.Ordinal) < html.IndexOf("name=\"locale\"", StringComparison.Ordinal));
+
         // 语言（照 WordPress 的 WPLANG）：「已安装」「可用」两组，文字是本地名、不带代码，当前值选中；标签后面有 translation 图标
         Assert.Contains("<optgroup label=\"已安装\">", html, StringComparison.Ordinal);
         Assert.Contains("<optgroup label=\"可用\">", html, StringComparison.Ordinal);
@@ -110,6 +117,29 @@ public sealed partial class SiteSettingsTests
     }
 
     [Fact]
+    public async Task 管理员邮箱存进设置并校验格式()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var saved = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss@shanhai.example.com"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
+        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
+        Assert.Equal("boss@shanhai.example.com", await AdminEmailAsync(site));
+        Assert.Contains("name=\"adminEmail\" value=\"boss@shanhai.example.com\"", (await site.GetAsync(Path, site.Admin, Ct)).Body, StringComparison.Ordinal);
+
+        // 格式不对：回到页面带错误，设置不动
+        var bad = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss(at)example.com"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
+        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
+        Assert.Contains("邮箱不合法。", bad.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"boss(at)example.com\"", bad.Body, StringComparison.Ordinal);
+        Assert.Equal("boss@shanhai.example.com", await AdminEmailAsync(site));
+
+        // 留空就是不单独指定：设置里去掉这个属性，页面回到第一个管理员的邮箱
+        var cleared = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", ""), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
+        Assert.Equal(StatusCodes.Status302Found, cleared.StatusCode);
+        Assert.Null(await AdminEmailAsync(site));
+        Assert.Contains("name=\"adminEmail\" value=\"admin@example.com\"", (await site.GetAsync(Path, site.Admin, Ct)).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 没有站点设置能力的人看不到这一页()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
@@ -117,6 +147,18 @@ public sealed partial class SiteSettingsTests
         Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
         Assert.Contains("没有权限打开这一页", page.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"timeZone\"", page.Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>设置表 netpress.general 里存着的管理员邮箱（没存过为 <see langword="null"/>）；通知模块读的就是它。</summary>
+    private static async Task<string?> AdminEmailAsync(AdminSite site)
+    {
+        await using var scope = site.Site.CreateScope();
+        var general = await scope.ServiceProvider.GetRequiredService<NetPress.Settings.ISettingStore>().GetAsync("netpress.general", Ct);
+        return general is { ValueKind: System.Text.Json.JsonValueKind.Object } root
+            && root.TryGetProperty("adminEmail", out var email)
+            && email.ValueKind == System.Text.Json.JsonValueKind.String
+                ? email.GetString()
+                : null;
     }
 
     /// <summary>先 GET 取防伪令牌与表单处理器名，再把字段 POST 回同一个地址。</summary>

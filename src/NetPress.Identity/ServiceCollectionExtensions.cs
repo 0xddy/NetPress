@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -63,7 +64,8 @@ public static class ServiceCollectionExtensions
                     identity.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 })
                 .AddRoles<RoleRecord>()
-                .AddEntityFrameworkStores<NetPressDbContext>();
+                .AddEntityFrameworkStores<NetPressDbContext>()
+                .AddDefaultTokenProviders();   // 找回密码的令牌（数据保护签名，默认一天有效）
 
             // 默认方案按请求选：带 Bearer 令牌走令牌方案，否则 cookie；API 路径下未登录给 401 / 403 而不是跳登录页
             shell.AddAuthentication(NetPressAuthentication.DefaultScheme)

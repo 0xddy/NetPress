@@ -23,6 +23,7 @@
     <ProjectReference Include="../../src/NetPress.Identity/NetPress.Identity.csproj" />
     <ProjectReference Include="../../src/NetPress.Media/NetPress.Media.csproj" />
     <ProjectReference Include="../../src/NetPress.Jobs/NetPress.Jobs.csproj" />
+    <ProjectReference Include="../../src/NetPress.Mail/NetPress.Mail.csproj" />
     <ProjectReference Include="../../src/NetPress.Api/NetPress.Api.csproj" />
     <ProjectReference Include="../../src/NetPress.Admin/NetPress.Admin.csproj" />
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
@@ -35,6 +36,7 @@
     <ProjectReference Include="../../modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Notifications/NetPress.Modules.Notifications.csproj" />
     <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" />
     <ProjectReference Include="../../samples/Events/Contracts/NetPress.Samples.Events.Contracts.csproj" />

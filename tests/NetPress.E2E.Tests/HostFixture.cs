@@ -43,6 +43,12 @@ public sealed class HostFixture : IAsyncLifetime
     /// <summary>站点基址，如 <c>http://127.0.0.1:51234</c>（末尾没有斜杠）。</summary>
     public string BaseUrl { get; private set; } = "";
 
+    /// <summary>临时数据目录（SQLite 库、上传、密钥，以及开发环境下的邮件投递目录 <c>mail/</c>）。</summary>
+    public string DataDirectory => _dataDirectory ?? throw new InvalidOperationException("站点还没起。");
+
+    /// <summary>邮件投递目录：宿主在 Development 下没配 SMTP 时每封邮件写成这里的一个 .eml。</summary>
+    public string MailDirectory => Path.Combine(DataDirectory, "mail");
+
     /// <summary>宿主进程写出来的日志（排查用）。</summary>
     public string HostLog
     {

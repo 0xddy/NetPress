@@ -23,6 +23,7 @@
     <ProjectReference Include="../NetPress.Identity/NetPress.Identity.csproj" />
     <ProjectReference Include="../NetPress.Media/NetPress.Media.csproj" />
     <ProjectReference Include="../NetPress.Jobs/NetPress.Jobs.csproj" />
+    <ProjectReference Include="../NetPress.Mail/NetPress.Mail.csproj" />
     <ProjectReference Include="../NetPress.Api/NetPress.Api.csproj" />
     <ProjectReference Include="../NetPress.Admin/NetPress.Admin.csproj" />
   </ItemGroup>
@@ -41,6 +42,7 @@
     <ProjectReference Include="../../modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Notifications/NetPress.Modules.Notifications.csproj" />
   </ItemGroup>
 
 </Project>

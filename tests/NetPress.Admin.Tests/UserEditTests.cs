@@ -31,6 +31,11 @@ public sealed partial class UserEditTests
         Assert.Contains("name=\"passwordConfirm\"", fresh.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"avatarMediaId\"", fresh.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"roles.present\"", fresh.Body, StringComparison.Ordinal);
+        // 「发送用户通知」缺省勾上，放在密码之后、角色之前（同 WordPress user-new.php）
+        Assert.Contains("name=\"send_user_notification\" checked", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("向新用户发送关于账户的电子邮件", fresh.Body, StringComparison.Ordinal);
+        Assert.True(fresh.Body.IndexOf("name=\"passwordConfirm\"", StringComparison.Ordinal) < fresh.Body.IndexOf("name=\"send_user_notification\"", StringComparison.Ordinal));
+        Assert.True(fresh.Body.IndexOf("name=\"send_user_notification\"", StringComparison.Ordinal) < fresh.Body.IndexOf("name=\"roles.present\"", StringComparison.Ordinal));
         Assert.Contains("name=\"roles\" value=\"administrator\"", fresh.Body, StringComparison.Ordinal);
         Assert.Contains(">添加用户<", fresh.Body, StringComparison.Ordinal);
         // 新建没有版本号、没有重置密码与账户状态
@@ -57,6 +62,7 @@ public sealed partial class UserEditTests
         // 登录名只读，所以不作为字段提交
         Assert.DoesNotContain("name=\"userName\"", edit.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"password\"", edit.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"send_user_notification\"", edit.Body, StringComparison.Ordinal);
 
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/users/987654", site.Admin, Ct)).StatusCode);
     }
@@ -91,6 +97,68 @@ public sealed partial class UserEditTests
         Assert.Equal(CoreRoles.Editor, Assert.Single(saved.Roles));
         Assert.NotEmpty(saved.Slug);
         Assert.NotNull(await site.Site.Users.CheckPasswordAsync("林舟", "trail-pass-7", Ct));
+    }
+
+    [Fact]
+    public async Task 勾了发送用户通知就给新用户发设密码的邮件()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var (fields, headers) = await FormAsync(
+            site,
+            NewPath,
+            site.Admin,
+            ("action", "save"),
+            ("userName", "新同事"),
+            ("email", "xin@example.com"),
+            ("password", "trail-pass-7"),
+            ("passwordConfirm", "trail-pass-7"),
+            ("send_user_notification", "on"));
+        Redirected(await site.FormAsync(NewPath, fields, site.Admin, headers, Ct));
+
+        var created = (await site.Site.Users.FindByNameAsync("新同事", Ct))!;
+        var mail = await NewUserMailAsync(site);
+        Assert.NotNull(mail);
+        Assert.Contains("X-NetPress-Mail: new-user", mail, StringComparison.Ordinal);
+        Assert.Contains("xin@example.com", mail, StringComparison.Ordinal);
+        Assert.Contains($"/admin/reset-password?uid={created.Id}&token=", mail, StringComparison.Ordinal);
+
+        // 没勾就不发
+        var (silent, headers2) = await FormAsync(
+            site,
+            NewPath,
+            site.Admin,
+            ("action", "save"),
+            ("userName", "不打扰"),
+            ("email", "quiet@example.com"),
+            ("password", "trail-pass-7"),
+            ("passwordConfirm", "trail-pass-7"));
+        Redirected(await site.FormAsync(NewPath, silent, site.Admin, headers2, Ct));
+        Assert.DoesNotContain("quiet@example.com", await AllMailAsync(site), StringComparison.Ordinal);
+    }
+
+    /// <summary>跑一轮任务队列，把投递目录里的 .eml 连起来（邮件正文是 base64 的，这里只断言 ASCII 的头与链接）。</summary>
+    private static async Task<string> AllMailAsync(AdminSite site)
+    {
+        await site.Site.Shell.Services.GetRequiredService<NetPress.Jobs.IJobRunner>().RunPendingAsync(cancellationToken: Ct);
+        if (!Directory.Exists(site.Site.MailDirectory!))
+        {
+            return "";
+        }
+
+        var parts = new List<string>();
+        foreach (var file in Directory.GetFiles(site.Site.MailDirectory!, "*.eml").Order(StringComparer.Ordinal))
+        {
+            parts.Add(await File.ReadAllTextAsync(file, Ct));
+        }
+
+        return string.Join("\n", parts);
+    }
+
+    /// <summary>投递目录里那封「你的账户」；没有为 <see langword="null"/>。</summary>
+    private static async Task<string?> NewUserMailAsync(AdminSite site)
+    {
+        var all = await AllMailAsync(site);
+        return all.Contains("X-NetPress-Mail: new-user", StringComparison.Ordinal) ? all : null;
     }
 
     [Fact]

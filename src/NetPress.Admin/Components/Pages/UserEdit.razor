@@ -7,7 +7,8 @@
    头像的「选择」由 npui.js 的媒体选择器接管；没有 JS 时已有的值照常提交。
    密码照 WordPress（Shared/PasswordField + npui.js behaviors/password.ts）：添加用户一进页面就生成一个 24 位密码明文显示（「生成密码」换一个、「隐藏」切密文），
    编辑别人时「新密码」平时只有「设置新密码」按钮；「重复密码」有脚本时藏起来、提交时自动填；强度是「非常弱 / 弱」时要勾「确认使用弱密码」才能提交。
-   编辑别人时新密码跟着「更新用户」一起提交（同 WordPress）：先重置密码，成了再存资料。「会话 · 注销所有会话」就地完成（behaviors/account.ts）。 *@
+   编辑别人时新密码跟着「更新用户」一起提交（同 WordPress）：先重置密码，成了再存资料。「会话 · 注销所有会话」就地完成（behaviors/account.ts）。
+   添加用户的「发送用户通知」（WordPress 的 send_user_notification）缺省勾上：新建成功后给新用户发一封带设密码链接的邮件，密码照旧必填。 *@
 @page "/admin/users/new"
 @page "/admin/users/{Id:long}"
 @inherits AdminPage
@@ -78,6 +79,12 @@
         <NpInput Id="np-user-password-again" Name="passwordConfirm" Type="password" autocomplete="new-password" Help="再次输入密码。" Error="@Error(m, "passwordConfirm")" />
       </NpSettingsRow>
       @WeakRow("np-user-password")
+      <NpSettingsRow Label="发送用户通知">
+        <label class="np-check">
+          <input type="checkbox" name="@UserEditService.NotifyField" checked="@input.NotifyUser" />
+          <span class="np-check__text">向新用户发送关于账户的电子邮件</span>
+        </label>
+      </NpSettingsRow>
       @RolesRow(m)
       <NpSettingsRow For="np-user-bio" Label="个人说明">
         <NpTextarea Id="np-user-bio" Name="bio" Value="@input.Bio" Rows="5" MaxLength="300" Help="分享关于此用户的一些信息。可能会被公开。" />

@@ -26,6 +26,7 @@
     <Project Path="src/NetPress.Identity/NetPress.Identity.csproj" />
     <Project Path="src/NetPress.Media/NetPress.Media.csproj" />
     <Project Path="src/NetPress.Jobs/NetPress.Jobs.csproj" />
+    <Project Path="src/NetPress.Mail/NetPress.Mail.csproj" />
     <Project Path="src/NetPress.Api/NetPress.Api.csproj" />
     <Project Path="src/NetPress.UI/NetPress.UI.csproj" />
     <Project Path="src/NetPress.Admin/NetPress.Admin.csproj" />
@@ -44,6 +45,7 @@
     <Project Path="modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
     <Project Path="modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
     <Project Path="modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
+    <Project Path="modules/NetPress.Modules.Notifications/NetPress.Modules.Notifications.csproj" />
   </Folder>
   <Folder Name="/build/">
     <Project Path="build/NetPress.Plugin.Sdk/NetPress.Plugin.Sdk.csproj" />

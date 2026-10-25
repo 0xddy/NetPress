@@ -267,6 +267,11 @@ public static class SignInMethods
 /// <param name="Ip">来源 IP；取不到为 <see langword="null"/>。</param>
 public sealed record UserSignedIn(long UserId, string UserName, string Method, string? Ip);
 
+/// <summary>密码改过之后（自己改、管理员重置、找回密码都算）。</summary>
+/// <param name="User">用户。</param>
+/// <param name="ByReset">是不是走「找回密码」的令牌改的。</param>
+public sealed record UserPasswordChanged(User User, bool ByReset);
+
 /// <summary>用户钩子。</summary>
 public static class UserHooks
 {
@@ -284,6 +289,9 @@ public static class UserHooks
 
     /// <summary>登录成功后（cookie 登录在签票据处触发）。</summary>
     public static readonly ActionHook<UserSignedIn> SignedIn = new("user.signed-in");
+
+    /// <summary>密码改过之后。</summary>
+    public static readonly ActionHook<UserPasswordChanged> PasswordChanged = new("user.password-changed");
 }
 
 /// <summary>用户的读写入口（19「用户数据」）。插件不直接碰 Identity 的表。请求作用域服务。</summary>
@@ -345,6 +353,20 @@ public interface IUserDirectory
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>
     Task<UserSaveResult> SetPasswordAsync(long id, string password, CancellationToken cancellationToken = default);
+
+    /// <summary>给「找回密码」签一个一次性令牌（Identity 的密码重置令牌，默认一天内有效；改过密码或再签一次都会让旧的失效）。</summary>
+    /// <param name="id">用户 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>令牌；用户不存在为 <see langword="null"/>。</returns>
+    Task<string?> CreatePasswordResetTokenAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>用「找回密码」的令牌改密码：令牌不对或过期算拒绝（信息里说明），改成后安全戳更新、所有会话失效。</summary>
+    /// <param name="id">用户 ID。</param>
+    /// <param name="token">令牌。</param>
+    /// <param name="password">新密码。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    Task<UserSaveResult> ResetPasswordAsync(long id, string token, string password, CancellationToken cancellationToken = default);
 
     /// <summary>核对登录名（或邮箱）与密码。</summary>
     /// <param name="userNameOrEmail">登录名或邮箱。</param>

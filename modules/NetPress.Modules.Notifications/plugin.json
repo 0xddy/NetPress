@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.notifications",
+  "name": "通知",
+  "version": "0.0.0",
+  "description": "发通知邮件：评论等待审核、文章有了新评论、账户密码已更改。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Modules.Notifications.dll",
+  "category": "tools"
+}

@@ -11,6 +11,7 @@ using NetPress.Data.Entities;
 using NetPress.Jobs;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Mail;
 using NetPress.Modules.Posts;
 using NetPress.Users;
 
@@ -77,7 +78,7 @@ public sealed class JobQueueTests
         var start = clock.GetUtcNow();
 
         var registry = site.Shell.Registries.Get<IJobRegistry>();
-        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.ReindexFields, "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
+        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.ReindexFields, MailJobs.Send, "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
         Assert.Equal(RegistrySet.CorePluginId, registry.Find(CoreJobs.PublishScheduled)!.PluginId);
         Assert.NotEqual(RegistrySet.CorePluginId, registry.Find("acme.ping")!.PluginId);
         Assert.True(registry.Find("acme.tick")!.IsRecurring);

@@ -62,6 +62,8 @@ public static class ServiceCollectionExtensions
                 antiforgery.Cookie.SameSite = SameSiteMode.Lax;
             });
             shell.AddProblemDetails();
+            // 找回密码的限速（每个 Shell 一份，只在内存里）
+            shell.AddSingleton<PasswordResetThrottle>();
             shell.ConfigureHttpJsonOptions(static json => json.SerializerOptions.TypeInfoResolverChain.Insert(0, ApiJsonContext.Default));
             shell.AddScoped<ContentJson>();
             if (settings.Docs)

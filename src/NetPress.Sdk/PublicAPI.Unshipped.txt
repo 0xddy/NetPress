@@ -1269,6 +1269,8 @@ static NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.operator !=(NetPress.Con
 static NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.operator ==(NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? left, NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? right) -> bool
 NetPress.Comments.Comment.AuthorUrl.get -> string?
 NetPress.Comments.Comment.AuthorUrl.init -> void
+NetPress.Comments.Comment.AuthorIp.get -> string?
+NetPress.Comments.Comment.AuthorIp.init -> void
 NetPress.Comments.CommentDraft.AuthorUrl.get -> string?
 NetPress.Comments.CommentDraft.AuthorUrl.init -> void
 NetPress.Comments.CommentDraft.CreatedAt.get -> System.DateTimeOffset?
@@ -1277,3 +1279,121 @@ NetPress.Users.User.Website.get -> string?
 NetPress.Users.User.Website.init -> void
 NetPress.Users.UserDraft.Website.get -> string?
 NetPress.Users.UserDraft.Website.init -> void
+NetPress.Mail.IMailTransport
+NetPress.Mail.IMailTransport.DeliverAsync(NetPress.Mail.MailMessage! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Mail.IMailTransport.IsConfigured.get -> bool
+NetPress.Mail.IMailTransport.Name.get -> string!
+NetPress.Mail.IMailer
+NetPress.Mail.IMailer.SendAsync(NetPress.Mail.MailMessage! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Mail.MailSendResult!>!
+NetPress.Mail.MailAddress
+NetPress.Mail.MailAddress.<Clone>$() -> NetPress.Mail.MailAddress!
+NetPress.Mail.MailAddress.Address.get -> string!
+NetPress.Mail.MailAddress.Address.init -> void
+NetPress.Mail.MailAddress.Deconstruct(out string! Address, out string? Name) -> void
+NetPress.Mail.MailAddress.Equals(NetPress.Mail.MailAddress? other) -> bool
+NetPress.Mail.MailAddress.MailAddress(string! Address, string? Name = null) -> void
+NetPress.Mail.MailAddress.Name.get -> string?
+NetPress.Mail.MailAddress.Name.init -> void
+NetPress.Mail.MailFailed
+NetPress.Mail.MailFailed.<Clone>$() -> NetPress.Mail.MailFailed!
+NetPress.Mail.MailFailed.Attempt.get -> int
+NetPress.Mail.MailFailed.Attempt.init -> void
+NetPress.Mail.MailFailed.Deconstruct(out NetPress.Mail.MailMessage! Message, out string! Error, out int Attempt, out bool Final) -> void
+NetPress.Mail.MailFailed.Equals(NetPress.Mail.MailFailed? other) -> bool
+NetPress.Mail.MailFailed.Error.get -> string!
+NetPress.Mail.MailFailed.Error.init -> void
+NetPress.Mail.MailFailed.Final.get -> bool
+NetPress.Mail.MailFailed.Final.init -> void
+NetPress.Mail.MailFailed.MailFailed(NetPress.Mail.MailMessage! Message, string! Error, int Attempt, bool Final) -> void
+NetPress.Mail.MailFailed.Message.get -> NetPress.Mail.MailMessage!
+NetPress.Mail.MailFailed.Message.init -> void
+NetPress.Mail.MailHooks
+NetPress.Mail.MailMessage
+NetPress.Mail.MailMessage.<Clone>$() -> NetPress.Mail.MailMessage!
+NetPress.Mail.MailMessage.Equals(NetPress.Mail.MailMessage? other) -> bool
+NetPress.Mail.MailMessage.From.get -> NetPress.Mail.MailAddress?
+NetPress.Mail.MailMessage.From.init -> void
+NetPress.Mail.MailMessage.HtmlBody.get -> string?
+NetPress.Mail.MailMessage.HtmlBody.init -> void
+NetPress.Mail.MailMessage.Kind.get -> string?
+NetPress.Mail.MailMessage.Kind.init -> void
+NetPress.Mail.MailMessage.MailMessage() -> void
+NetPress.Mail.MailMessage.ReplyTo.get -> NetPress.Mail.MailAddress?
+NetPress.Mail.MailMessage.ReplyTo.init -> void
+NetPress.Mail.MailMessage.Subject.get -> string!
+NetPress.Mail.MailMessage.Subject.init -> void
+NetPress.Mail.MailMessage.TextBody.get -> string!
+NetPress.Mail.MailMessage.TextBody.init -> void
+NetPress.Mail.MailMessage.To.get -> System.Collections.Generic.IReadOnlyList<NetPress.Mail.MailAddress!>!
+NetPress.Mail.MailMessage.To.init -> void
+NetPress.Mail.MailSendResult
+NetPress.Mail.MailSendResult.<Clone>$() -> NetPress.Mail.MailSendResult!
+NetPress.Mail.MailSendResult.Deconstruct(out bool Queued, out long? JobId, out string? Reason) -> void
+NetPress.Mail.MailSendResult.Equals(NetPress.Mail.MailSendResult? other) -> bool
+NetPress.Mail.MailSendResult.JobId.get -> long?
+NetPress.Mail.MailSendResult.JobId.init -> void
+NetPress.Mail.MailSendResult.MailSendResult(bool Queued, long? JobId, string? Reason) -> void
+NetPress.Mail.MailSendResult.Queued.get -> bool
+NetPress.Mail.MailSendResult.Queued.init -> void
+NetPress.Mail.MailSendResult.Reason.get -> string?
+NetPress.Mail.MailSendResult.Reason.init -> void
+NetPress.Mail.MailSent
+NetPress.Mail.MailSent.<Clone>$() -> NetPress.Mail.MailSent!
+NetPress.Mail.MailSent.Deconstruct(out NetPress.Mail.MailMessage! Message, out string! Transport) -> void
+NetPress.Mail.MailSent.Equals(NetPress.Mail.MailSent? other) -> bool
+NetPress.Mail.MailSent.MailSent(NetPress.Mail.MailMessage! Message, string! Transport) -> void
+NetPress.Mail.MailSent.Message.get -> NetPress.Mail.MailMessage!
+NetPress.Mail.MailSent.Message.init -> void
+NetPress.Mail.MailSent.Transport.get -> string!
+NetPress.Mail.MailSent.Transport.init -> void
+NetPress.Users.IUserDirectory.CreatePasswordResetTokenAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+NetPress.Users.IUserDirectory.ResetPasswordAsync(long id, string! token, string! password, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Users.UserSaveResult!>!
+NetPress.Users.UserPasswordChanged
+NetPress.Users.UserPasswordChanged.<Clone>$() -> NetPress.Users.UserPasswordChanged!
+NetPress.Users.UserPasswordChanged.ByReset.get -> bool
+NetPress.Users.UserPasswordChanged.ByReset.init -> void
+NetPress.Users.UserPasswordChanged.Deconstruct(out NetPress.Users.User! User, out bool ByReset) -> void
+NetPress.Users.UserPasswordChanged.Equals(NetPress.Users.UserPasswordChanged? other) -> bool
+NetPress.Users.UserPasswordChanged.User.get -> NetPress.Users.User!
+NetPress.Users.UserPasswordChanged.User.init -> void
+NetPress.Users.UserPasswordChanged.UserPasswordChanged(NetPress.Users.User! User, bool ByReset) -> void
+override NetPress.Mail.MailAddress.Equals(object? obj) -> bool
+override NetPress.Mail.MailAddress.GetHashCode() -> int
+override NetPress.Mail.MailAddress.ToString() -> string!
+override NetPress.Mail.MailFailed.Equals(object? obj) -> bool
+override NetPress.Mail.MailFailed.GetHashCode() -> int
+override NetPress.Mail.MailFailed.ToString() -> string!
+override NetPress.Mail.MailMessage.Equals(object? obj) -> bool
+override NetPress.Mail.MailMessage.GetHashCode() -> int
+override NetPress.Mail.MailMessage.ToString() -> string!
+override NetPress.Mail.MailSendResult.Equals(object? obj) -> bool
+override NetPress.Mail.MailSendResult.GetHashCode() -> int
+override NetPress.Mail.MailSendResult.ToString() -> string!
+override NetPress.Mail.MailSent.Equals(object? obj) -> bool
+override NetPress.Mail.MailSent.GetHashCode() -> int
+override NetPress.Mail.MailSent.ToString() -> string!
+override NetPress.Users.UserPasswordChanged.Equals(object? obj) -> bool
+override NetPress.Users.UserPasswordChanged.GetHashCode() -> int
+override NetPress.Users.UserPasswordChanged.ToString() -> string!
+static NetPress.Mail.MailAddress.operator !=(NetPress.Mail.MailAddress? left, NetPress.Mail.MailAddress? right) -> bool
+static NetPress.Mail.MailAddress.operator ==(NetPress.Mail.MailAddress? left, NetPress.Mail.MailAddress? right) -> bool
+static NetPress.Mail.MailFailed.operator !=(NetPress.Mail.MailFailed? left, NetPress.Mail.MailFailed? right) -> bool
+static NetPress.Mail.MailFailed.operator ==(NetPress.Mail.MailFailed? left, NetPress.Mail.MailFailed? right) -> bool
+static NetPress.Mail.MailMessage.operator !=(NetPress.Mail.MailMessage? left, NetPress.Mail.MailMessage? right) -> bool
+static NetPress.Mail.MailMessage.operator ==(NetPress.Mail.MailMessage? left, NetPress.Mail.MailMessage? right) -> bool
+static NetPress.Mail.MailSendResult.Sent(long jobId) -> NetPress.Mail.MailSendResult!
+static NetPress.Mail.MailSendResult.Skipped(string! reason) -> NetPress.Mail.MailSendResult!
+static NetPress.Mail.MailSendResult.operator !=(NetPress.Mail.MailSendResult? left, NetPress.Mail.MailSendResult? right) -> bool
+static NetPress.Mail.MailSendResult.operator ==(NetPress.Mail.MailSendResult? left, NetPress.Mail.MailSendResult? right) -> bool
+static NetPress.Mail.MailSent.operator !=(NetPress.Mail.MailSent? left, NetPress.Mail.MailSent? right) -> bool
+static NetPress.Mail.MailSent.operator ==(NetPress.Mail.MailSent? left, NetPress.Mail.MailSent? right) -> bool
+static NetPress.Users.UserPasswordChanged.operator !=(NetPress.Users.UserPasswordChanged? left, NetPress.Users.UserPasswordChanged? right) -> bool
+static NetPress.Users.UserPasswordChanged.operator ==(NetPress.Users.UserPasswordChanged? left, NetPress.Users.UserPasswordChanged? right) -> bool
+static readonly NetPress.Mail.MailHooks.Failed -> NetPress.Hooks.ActionHook<NetPress.Mail.MailFailed!>!
+static readonly NetPress.Mail.MailHooks.Sending -> NetPress.Hooks.FilterHook<NetPress.Mail.MailMessage?, NetPress.Mail.MailMessage!>!
+static readonly NetPress.Mail.MailHooks.Sent -> NetPress.Hooks.ActionHook<NetPress.Mail.MailSent!>!
+static readonly NetPress.Users.UserHooks.PasswordChanged -> NetPress.Hooks.ActionHook<NetPress.Users.UserPasswordChanged!>!
+NetPress.Mail.AccountMail
+static NetPress.Mail.AccountMail.NewUser(NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.PasswordChanged(NetPress.Sites.SiteInfo! site, NetPress.Users.User! user) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.PasswordReset(NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!

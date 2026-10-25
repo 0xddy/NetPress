@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
+using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Sites;
@@ -34,6 +35,9 @@ public sealed record UserEditInput
 
     /// <summary>勾选的角色；<see langword="null"/> 表示页面没渲染角色（没有 <c>users:promote</c>，或在编辑自己），不改。</summary>
     public IReadOnlyList<string>? Roles { get; init; }
+
+    /// <summary>新建时是否给新用户发一封「你的账户」邮件（同 WordPress user-new.php 的 send_user_notification，缺省勾上）。</summary>
+    public bool NotifyUser { get; init; } = true;
 
     /// <summary>打开时的资料版本号（并发检查）。</summary>
     public int Version { get; init; }
@@ -114,14 +118,19 @@ public abstract record UserEditOutcome
 /// <param name="media">媒体库（头像缩略）。</param>
 /// <param name="permalinks">永久链接（作者归档地址）。</param>
 /// <param name="site">站点信息。</param>
+/// <param name="mailer">发信（新用户的「你的账户」邮件）。</param>
 public sealed class UserEditService(
     IUserDirectory users,
     IRoleDirectory roles,
     ICapabilityChecker capabilities,
     IMediaLibrary media,
     IPermalinkRouter permalinks,
-    ISiteInfo site)
+    ISiteInfo site,
+    IMailer mailer)
 {
+    /// <summary>「向新用户发送关于账户的电子邮件」复选框的字段名（同 WordPress user-new.php）。</summary>
+    public const string NotifyField = "send_user_notification";
+
     /// <summary>表单里的动作。</summary>
     public static class Actions
     {
@@ -194,6 +203,7 @@ public sealed class UserEditService(
             Website = Text(form, "website"),
             AvatarMediaId = Long(form, "avatarMediaId"),
             Roles = form.ContainsKey("roles.present") ? [.. form["roles"].Where(static r => !string.IsNullOrEmpty(r)).Select(static r => r!)] : null,
+            NotifyUser = existing is null && form.ContainsKey(NotifyField),
             Version = int.TryParse(Text(form, "version"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var version) ? version : 0,
         };
     }
@@ -279,6 +289,11 @@ public sealed class UserEditService(
                 saved = changed.User;
             }
 
+            if (existing is null && input.NotifyUser)
+            {
+                await NotifyNewUserAsync(saved, cancellationToken);
+            }
+
             return new UserEditOutcome.Saved(saved, existing is null ? "已添加。" : "已保存。");
         }
         catch (UserConflictException)
@@ -358,6 +373,23 @@ public sealed class UserEditService(
         }
 
         return new UserEditOutcome.Saved(await users.GetAsync(existing.Id, cancellationToken) ?? existing, "已解锁。");
+    }
+
+    /// <summary>
+    /// 新用户的「你的账户」邮件（同 WordPress <c>wp_new_user_notification</c>）：签一个找回密码的令牌，让新用户自己设密码。
+    /// 没有邮箱就不发；发信本身只是排进任务队列。
+    /// </summary>
+    private async Task NotifyNewUserAsync(User user, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(user.Email)
+            || await users.CreatePasswordResetTokenAsync(user.Id, cancellationToken) is not { Length: > 0 } token)
+        {
+            return;
+        }
+
+        var current = site.Current;
+        var link = current.Absolute($"/admin/reset-password?uid={user.Id.ToString(CultureInfo.InvariantCulture)}&token={Uri.EscapeDataString(token)}");
+        await mailer.SendAsync(AccountMail.NewUser(current, user, link), cancellationToken);
     }
 
     private static IReadOnlyDictionary<string, string> Empty => new Dictionary<string, string>(StringComparer.Ordinal);

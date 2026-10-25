@@ -30,6 +30,9 @@ public sealed class CommentRecord : ITimestamped, IVersioned
     /// <summary>状态。</summary>
     public required string Status { get; set; }
 
+    /// <summary>作者 IP。</summary>
+    public string? AuthorIp { get; set; }
+
     /// <summary>IP 哈希。</summary>
     public string? IpHash { get; set; }
 

@@ -11,11 +11,13 @@ using NetPress.Jobs;
 using NetPress.Kernel;
 using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Shells;
+using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Modules.Audit;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Menus;
+using NetPress.Modules.Notifications;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Search;
 using NetPress.Modules.Seo;
@@ -52,7 +54,8 @@ builder.Services
             typeof(SitemapsPlugin).Assembly,
             typeof(SearchPlugin).Assembly,
             typeof(WebhooksPlugin).Assembly,
-            typeof(AuditPlugin).Assembly)
+            typeof(AuditPlugin).Assembly,
+            typeof(NotificationsPlugin).Assembly)
         // 开发环境里处理器的异常直接抛出，生产环境隔离并计熔断
         .ConfigureShell(shell => shell.Hooks.ExceptionPolicy = builder.Environment.IsDevelopment() ? HookExceptionPolicy.Throw : HookExceptionPolicy.Isolate)
         // 开发目录插件的影子副本放在数据目录下
@@ -76,6 +79,15 @@ builder.Services
     .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
     .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
     .AddNetPressJobs(jobs => builder.Configuration.GetSection(JobsOptions.SectionName).Bind(jobs))
+    .AddNetPressMail(mail =>
+    {
+        builder.Configuration.GetSection(MailOptions.SectionName).Bind(mail);
+        // 开发环境没配 SMTP 就把邮件写进数据目录的 mail/（.eml 文件），找回密码之类的流程照样能走通
+        if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(mail.Host) && string.IsNullOrWhiteSpace(mail.PickupDirectory))
+        {
+            mail.PickupDirectory = Path.Combine(dataDirectory, "mail");
+        }
+    })
     .AddNetPressApi()
     .AddNetPressAdmin();
 

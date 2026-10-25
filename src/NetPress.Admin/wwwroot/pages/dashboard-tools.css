@@ -512,6 +512,15 @@
   .pg-auth__tip-bubble::before { margin-left: -8px; border-top-color: var(--npa-border); }
   .pg-auth__tip-bubble::after { margin-left: -7px; border-width: 7px; border-bottom: 0; border-top-color: var(--npa-surface); }
 }
+/* 设置新密码：强度条紧跟在密码框下面 */
+.pg-auth__field .np-pw-strength { margin: -12px 0 16px; }
+/* 没有「记住我」的表单（找回密码、设置新密码）：按钮靠右 */
+.pg-auth__submit--end { justify-content: flex-end; }
+/* 卡片下的导航（wp-login.php 的 #nav）：登录 / 忘记密码？/ 重新申请 */
+.pg-auth__nav { margin: 24px 0 0; padding: 0 24px; line-height: 1.5; }
+.pg-auth__nav a { color: var(--npa-text-2); }
+.pg-auth__nav a:hover, .pg-auth__nav a:focus { color: var(--npa-link-hover); }
+.pg-auth__nav + .pg-auth__back { margin-top: 8px; }
 .pg-auth__back { margin: 24px 0 16px; padding: 0 24px; line-height: 1.5; }
 .pg-auth__back a { color: var(--npa-text-2); }
 .pg-auth__back a:hover, .pg-auth__back a:focus { color: var(--npa-link-hover); }

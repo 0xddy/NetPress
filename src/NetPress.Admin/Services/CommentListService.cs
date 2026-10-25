@@ -62,6 +62,12 @@ public sealed record CommentListRow
     /// <summary>作者邮箱（访客填的，或登录用户的账户邮箱）；没有为 <see langword="null"/>。</summary>
     public string? AuthorEmail { get; init; }
 
+    /// <summary>作者 IP；没记下的（旧评论只有哈希）为 <see langword="null"/>。</summary>
+    public string? AuthorIp { get; init; }
+
+    /// <summary>按这个 IP 搜评论的地址（同 WordPress：<c>?s=IP</c>，在「垃圾」视图里留在垃圾里搜）。</summary>
+    public string? AuthorIpUrl { get; init; }
+
     /// <summary>所属内容下已通过的评论数（「回复至」列的评论数气泡）。</summary>
     public int ContentApproved { get; init; }
 
@@ -538,6 +544,10 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
                 AuthorUrl = string.IsNullOrEmpty(website) ? null : website,
                 AuthorUrlLabel = string.IsNullOrEmpty(website) ? null : UrlLabel(website),
                 AuthorEmail = author?.Email ?? (comment.AuthorEmail is { Length: > 0 } guestEmail ? guestEmail : null),
+                AuthorIp = comment.AuthorIp,
+                AuthorIpUrl = comment.AuthorIp is { Length: > 0 } ip
+                    ? query.Path + "?q=" + Uri.EscapeDataString(ip) + (view == CommentStatus.Spam ? "&status=" + CommentStatus.Spam : "")
+                    : null,
                 ContentApproved = tally.Approved,
                 ContentPending = tally.Pending,
                 ContentPendingUrl = ListQuery.Parse(query.With("content", comment.ContentId.ToString(CultureInfo.InvariantCulture))).With("status", CommentStatus.Pending),

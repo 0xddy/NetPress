@@ -1,6 +1,7 @@
 using NetPress.Jobs;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Mail;
 
 namespace NetPress.Admin.Services;
 
@@ -80,10 +81,10 @@ public sealed record SiteHealthReport(IReadOnlyList<SiteHealthCheck> Checks)
 
 /// <summary>
 /// 站点健康检查（仪表盘「站点健康状态」小工具与诊断页「状态」标签共用，保证两边数字一致）：
-/// 运行时是否安全模式、插件熔断 / 故障、失败的任务、未回收的旧运行时与插件上下文、可用更新、钩子出错、构建告警、插件目录问题。
+/// 运行时是否安全模式、插件熔断 / 故障、失败的任务、邮件有没有配置、未回收的旧运行时与插件上下文、可用更新、钩子出错、构建告警、插件目录问题。
 /// 只读内核快照，不刷新插件目录（刷新是诊断页自己的事）。请求作用域。
 /// </summary>
-public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states, IPluginUpdater updater, IPluginCatalog catalog, IJobQueue jobs, TimeProvider time)
+public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states, IPluginUpdater updater, IPluginCatalog catalog, IJobQueue jobs, IMailTransport mail, TimeProvider time)
 {
     /// <summary>「性能」徽标。</summary>
     public const string Performance = "性能";
@@ -105,6 +106,9 @@ public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states
 
         /// <summary>失败的任务。</summary>
         public const string Jobs = "jobs";
+
+        /// <summary>邮件发送。</summary>
+        public const string Mail = "mail";
 
         /// <summary>未回收的旧运行时与插件上下文。</summary>
         public const string Memory = "memory";
@@ -129,7 +133,7 @@ public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states
     {
         var diagnostics = shells.Diagnostics();
         var hooks = shells.Current.Hooks;
-        var checks = new List<SiteHealthCheck>(9);
+        var checks = new List<SiteHealthCheck>(10);
 
         if (diagnostics.IsSafeMode)
         {
@@ -165,6 +169,11 @@ public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states
             ? new SiteHealthCheck(Keys.Jobs, failedJobs == 1 ? "一个计划任务已失败" : $"{failedJobs} 个计划任务已失败", SiteHealthSeverity.Recommended, Performance,
                 ["站点仍然工作，但这可能意味着定时发布、更新检查之类的后台任务没有正常运行。"])
             : new SiteHealthCheck(Keys.Jobs, "计划任务运行正常", SiteHealthSeverity.Good, Performance, ["任务队列里没有失败的任务。"]));
+
+        checks.Add(mail.IsConfigured
+            ? new SiteHealthCheck(Keys.Mail, $"邮件通过 {mail.Name} 发送", SiteHealthSeverity.Good, Performance, ["找回密码、新用户与评论通知都走这个传输。"])
+            : new SiteHealthCheck(Keys.Mail, "没有配置邮件发送", SiteHealthSeverity.Recommended, Performance,
+                ["配置 Mail:Host 或 Mail:PickupDirectory 之后才能发信。现在找回密码与通知都发不出去。"]));
 
         var leaked = diagnostics.Loader.CountLeaked(time.GetUtcNow(), PluginLoader.LeakGracePeriod);
         checks.Add(diagnostics.RetiredAlive > 0 || leaked > 0

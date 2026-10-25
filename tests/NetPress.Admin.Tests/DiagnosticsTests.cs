@@ -36,6 +36,9 @@ public sealed partial class DiagnosticsTests
         Assert.Contains("站点运行时构建正常", html, StringComparison.Ordinal);
         Assert.Contains("没有被自动暂停的插件", html, StringComparison.Ordinal);
         Assert.Contains("计划任务运行正常", html, StringComparison.Ordinal);
+        // 邮件：测试站点配了投递目录，所以是通过项
+        Assert.Contains("邮件通过 pickup 发送", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("没有配置邮件发送", html, StringComparison.Ordinal);
         Assert.Contains("通过测试", html, StringComparison.Ordinal);
         Assert.Contains("个没有问题的项目", html, StringComparison.Ordinal);
         Assert.Contains("<span class=\"pg-health-badge\">性能</span>", html, StringComparison.Ordinal);

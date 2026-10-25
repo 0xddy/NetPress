@@ -14,6 +14,7 @@ using NetPress.Jobs;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Menus;
 using NetPress.Routing;
@@ -73,6 +74,8 @@ public sealed partial class ShellFixture
         var temporary = options.DatabasePath is null || options.UploadsDirectory is null ? Path.Combine(Path.GetTempPath(), "netpress-tests", Guid.NewGuid().ToString("N")) : null;
         var databasePath = options.DatabasePath ?? Path.Combine(temporary!, "site.db");
         var uploads = options.UploadsDirectory ?? Path.Combine(temporary!, "uploads");
+        // 投递目录每个站点一个（共用数据库目录的站点之间也不串），用完删掉
+        var mail = Path.Combine(temporary ?? Path.Combine(Path.GetTempPath(), "netpress-tests"), "mail-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
         var connectionString = $"Data Source={databasePath}";
 
@@ -111,6 +114,7 @@ public sealed partial class ShellFixture
                     .AddNetPressIdentity()
                     .AddNetPressMedia(media => media.UploadsDirectory = uploads)
                     .AddNetPressJobs(jobs => jobs.Worker = options.RunJobsWorker)
+                    .AddNetPressMail(m => m.PickupDirectory = mail)
                     .AddNetPressApi()
                     .AddNetPressAdmin();
                 if (options.ThemesPath is { } themes)
@@ -122,6 +126,7 @@ public sealed partial class ShellFixture
             },
             cancellationToken);
         site.TemporaryDirectory = temporary;
+        site.MailDirectory = mail;
         site.DatabasePath = databasePath;
         return site;
     }
@@ -176,6 +181,9 @@ public sealed partial class TestSite
 
     internal string? TemporaryDirectory { get; set; }
 
+    /// <summary>邮件投递目录：站点里发的每封邮件都写成这里的一个 .eml 文件（测试据此断言收到了什么）。</summary>
+    public string? MailDirectory { get; internal set; }
+
     private void DisposeStack()
     {
         _scope?.Dispose();
@@ -183,6 +191,18 @@ public sealed partial class TestSite
         if (DatabasePath is not null)
         {
             SqliteConnection.ClearAllPools();
+        }
+
+        if (MailDirectory is { } mailDirectory && Directory.Exists(mailDirectory))
+        {
+            try
+            {
+                Directory.Delete(mailDirectory, recursive: true);
+            }
+            catch (IOException)
+            {
+                // 留着也无妨
+            }
         }
 
         if (TemporaryDirectory is { } directory && Directory.Exists(directory))

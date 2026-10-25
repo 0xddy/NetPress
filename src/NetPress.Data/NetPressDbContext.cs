@@ -353,6 +353,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             comment.Property(static c => c.AuthorUrl).HasMaxLength(200);
             comment.Property(static c => c.Body).HasMaxLength(20000).IsRequired();
             comment.Property(static c => c.Status).HasMaxLength(20).IsRequired();
+            comment.Property(static c => c.AuthorIp).HasMaxLength(100);
             comment.Property(static c => c.IpHash).HasMaxLength(64);
             comment.Property(static c => c.Fields).HasColumnType(json).IsRequired();
             comment.Property(static c => c.Version).IsConcurrencyToken();

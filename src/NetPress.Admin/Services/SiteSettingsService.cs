@@ -1,22 +1,27 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data;
+using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.UI;
+using NetPress.Users;
 
 namespace NetPress.Admin.Services;
 
-/// <summary>站点设置（常规）页上的一组值，字段名与 REST 的 <c>PUT /api/v1/settings/site</c> 一致。</summary>
+/// <summary>站点设置（常规）页上的一组值，站点那几项的字段名与 REST 的 <c>PUT /api/v1/settings/site</c> 一致。</summary>
 /// <param name="Name">站点名。</param>
 /// <param name="Description">副标题；空为 <see langword="null"/>。</param>
 /// <param name="Url">主域名的完整基址。</param>
+/// <param name="AdminEmail">管理员邮箱（设置 <c>netpress.general</c> 的 <c>adminEmail</c>）；没设过取第一个管理员的邮箱。</param>
 /// <param name="Locale">区域性，如 <c>zh-CN</c>。</param>
 /// <param name="TimeZone">IANA 时区，如 <c>Asia/Shanghai</c>。</param>
-public sealed record SiteSettingsInput(string Name, string? Description, string Url, string Locale, string TimeZone);
+public sealed record SiteSettingsInput(string Name, string? Description, string Url, string AdminEmail, string Locale, string TimeZone);
 
 /// <summary>保存站点设置的结果。</summary>
-/// <param name="FieldErrors">按字段名（<c>name</c> / <c>url</c> / <c>locale</c> / <c>timeZone</c>）的错误整句；空表示已保存。</param>
+/// <param name="FieldErrors">按字段名（<c>name</c> / <c>url</c> / <c>adminEmail</c> / <c>locale</c> / <c>timeZone</c>）的错误整句；空表示已保存。</param>
 public sealed record SiteSettingsOutcome(IReadOnlyDictionary<string, string> FieldErrors)
 {
     /// <summary>已保存。</summary>
@@ -25,20 +30,47 @@ public sealed record SiteSettingsOutcome(IReadOnlyDictionary<string, string> Fie
 
 /// <summary>
 /// 站点设置（常规）页（35 P22）的数据：读当前值、拼语言与时区的下拉选项、读表单、校验与保存。
-/// 校验规则与 REST 的 <c>PUT /api/v1/settings/site</c> 一致（地址要 http(s) 绝对地址、时区要系统认识），保存后刷新站点快照。请求作用域。
+/// 站点那几项的校验规则与 REST 的 <c>PUT /api/v1/settings/site</c> 一致（地址要 http(s) 绝对地址、时区要系统认识），保存后刷新站点快照；
+/// 管理员邮箱存在设置表的 <c>netpress.general</c> 里（通知模块读它）。请求作用域。
 /// </summary>
 /// <param name="store">站点行的读写。</param>
 /// <param name="snapshots">站点快照（保存后刷新）。</param>
 /// <param name="site">当前站点信息。</param>
+/// <param name="settings">设置存储（管理员邮箱）。</param>
+/// <param name="users">用户目录（没设过管理员邮箱时取第一个管理员的）。</param>
 /// <param name="db">核心库：只用来读站点行的更新时间（保存条的「上次保存」）。</param>
 /// <param name="time">时间源（时区预览）。</param>
-public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider snapshots, ISiteInfo site, NetPressDbContext db, TimeProvider time)
+public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider snapshots, ISiteInfo site, ISettingStore settings, IUserDirectory users, NetPressDbContext db, TimeProvider time)
 {
-    /// <summary>当前已保存的值。</summary>
-    public SiteSettingsInput Current()
+    /// <summary>设置表里存管理员邮箱的键与属性名（同通知模块读的那个）。</summary>
+    private const string GeneralKey = "netpress.general";
+
+    private const string AdminEmailProperty = "adminEmail";
+
+    /// <summary>当前已保存的值；管理员邮箱没设过时填第一个管理员的邮箱。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>页面上的值。</returns>
+    public async Task<SiteSettingsInput> CurrentAsync(CancellationToken cancellationToken = default)
     {
         var current = site.Current;
-        return new SiteSettingsInput(current.Name, current.Description, current.Url, current.Locale, current.TimeZone);
+        return new SiteSettingsInput(current.Name, current.Description, current.Url, await AdminEmailAsync(cancellationToken), current.Locale, current.TimeZone);
+    }
+
+    /// <summary>当前的管理员邮箱：设置里存了就用它，否则第一个管理员的邮箱（按登录名排序），都没有就空。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>邮箱。</returns>
+    public async Task<string> AdminEmailAsync(CancellationToken cancellationToken = default)
+    {
+        if (await settings.GetAsync(GeneralKey, cancellationToken) is { ValueKind: JsonValueKind.Object } general
+            && general.TryGetProperty(AdminEmailProperty, out var stored)
+            && stored.ValueKind == JsonValueKind.String
+            && stored.GetString() is { Length: > 0 } configured)
+        {
+            return configured;
+        }
+
+        var administrators = await users.QueryAsync(new UserQuery { Role = CoreRoles.Administrator, Order = UserOrder.UserName, PageSize = 20 }, cancellationToken);
+        return administrators.Items.Select(static user => user.Email).FirstOrDefault(static email => !string.IsNullOrWhiteSpace(email)) ?? "";
     }
 
     /// <summary>从提交的表单里读一组值（都去掉首尾空白；副标题空串算没填）。</summary>
@@ -52,6 +84,7 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
             Field(form, "name"),
             string.IsNullOrEmpty(description) ? null : description,
             Field(form, "url"),
+            Field(form, "adminEmail"),
             Field(form, "locale"),
             Field(form, "timeZone"));
     }
@@ -74,6 +107,12 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
             errors["url"] = "站点地址必须是 http(s) 绝对地址。";
         }
 
+        // 留空就是不单独指定，通知发给第一个管理员
+        if (input.AdminEmail.Length > 0 && (!System.Net.Mail.MailAddress.TryCreate(input.AdminEmail, out var address) || address.Address != input.AdminEmail))
+        {
+            errors["adminEmail"] = "邮箱不合法。";
+        }
+
         if (string.IsNullOrWhiteSpace(input.Locale) || Culture(input.Locale) is null)
         {
             errors["locale"] = $"语言 {input.Locale} 不存在。";
@@ -90,6 +129,7 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
         }
 
         await store.SaveAsync(input.Name, input.Url, input.Locale, input.TimeZone, input.Description, cancellationToken);
+        await SaveAdminEmailAsync(input.AdminEmail, cancellationToken);
         snapshots.Refresh();
         return new SiteSettingsOutcome(errors);
     }
@@ -164,6 +204,34 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
         var zone = TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out var found) ? found : TimeZoneInfo.Utc;
         var culture = Culture(site.Current.Locale) ?? CultureInfo.GetCultureInfo("zh-CN");
         return TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).ToString("yyyy-MM-dd dddd HH:mm", culture);
+    }
+
+    /// <summary>把管理员邮箱写进 <c>netpress.general</c>（留空就去掉这个属性）；没变就不写，免得每次保存都记一条设置改动。</summary>
+    private async Task SaveAdminEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        var stored = await settings.GetAsync(GeneralKey, cancellationToken);
+        var current = stored is { ValueKind: JsonValueKind.Object } existing
+            && existing.TryGetProperty(AdminEmailProperty, out var found)
+            && found.ValueKind == JsonValueKind.String
+                ? found.GetString() ?? ""
+                : "";
+        if (string.Equals(current, email, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var general = stored is { ValueKind: JsonValueKind.Object } root ? JsonNode.Parse(root.GetRawText())!.AsObject() : [];
+        if (email.Length == 0)
+        {
+            general.Remove(AdminEmailProperty);
+        }
+        else
+        {
+            general[AdminEmailProperty] = JsonValue.Create(email);
+        }
+
+        using var document = JsonDocument.Parse(general.ToJsonString());
+        await settings.SaveAsync(GeneralKey, document.RootElement.Clone(), cancellationToken: cancellationToken);
     }
 
     private static string Field(IFormCollection form, string name) => form[name].ToString().Trim();

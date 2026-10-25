@@ -26,6 +26,10 @@
     {
       <a href="@("mailto:" + email)">@email</a><br />
     }
+    @if (Row.AuthorIp is { } ip)
+    {
+      <a href="@Row.AuthorIpUrl">@ip</a>
+    }
   </td>
   <td class="pg-comments__col-comment">
     @if (Row.ReplyToName is not null)
