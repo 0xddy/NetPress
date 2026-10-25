@@ -12,7 +12,7 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
     {
         var page = session.Page;
         page.SetDefaultTimeout(Timeout);
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/content/post/new?editor=block");
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
         await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         await canvas.ClickAsync();

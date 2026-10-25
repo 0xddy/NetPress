@@ -35,7 +35,7 @@ public sealed class ThemeFlowTests(HostFixture host) : E2EFlow(host)
 
         // 起点：Aurora 是当前主题
         await page.GotoAsync("/admin/themes");
-        await Assertions.Expect(page.Locator("article:has(#pg-theme-aurora) .np-badge--solid")).ToContainTextAsync("当前", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-aurora")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         var front = await page.Context.NewPageAsync();
         await front.GotoAsync("/");
         await Assertions.Expect(front.Locator(AuroraMarker)).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
@@ -55,7 +55,7 @@ public sealed class ThemeFlowTests(HostFixture host) : E2EFlow(host)
         // 长操作对话框出现过
         Assert.Equal("1", await page.EvaluateAsync<string?>("sessionStorage.getItem('np-long-seen')"));
         await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已生效", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-        await Assertions.Expect(page.Locator("article:has(#pg-theme-starter) .np-badge--solid")).ToContainTextAsync("当前", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-starter")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
 
         // 前台换了主题：Aurora 的标记没了，Starter 的首页模板在
         await front.GotoAsync("/");
@@ -66,7 +66,7 @@ public sealed class ThemeFlowTests(HostFixture host) : E2EFlow(host)
         await page.GotoAsync("/admin/themes");
         await page.ClickAsync("button[name=action][value='activate:aurora']");
         await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已生效", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-        await Assertions.Expect(page.Locator("article:has(#pg-theme-aurora) .np-badge--solid")).ToContainTextAsync("当前", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-aurora")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await front.GotoAsync("/");
         await Assertions.Expect(front.Locator(AuroraMarker)).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
     }

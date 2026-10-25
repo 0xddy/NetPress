@@ -43,6 +43,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
             ("仪表盘", "/admin"),
             ("内容列表", "/admin/content/post"),
             ("编辑页", editPath),
+            ("经典编辑页（新建）", "/admin/content/post/new"),
             ("媒体库", "/admin/media"),
             ("站点设置", "/admin/settings"),
             ("主题设置", "/admin/themes/aurora/settings"),
@@ -54,6 +55,17 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
             await ExpectVisibleAsync(page.Locator("h1.np-h1"));
             await ScanAsync(page, $"{name}（{path}）");
         }
+
+        // 经典编辑页「发布」框三个编辑面板都展开（下拉、单选、年月日时分）
+        await page.GotoAsync("/admin/content/post/new");
+        foreach (var summary in await page.Locator("details[data-np-misc] > summary").AllAsync())
+        {
+            await summary.ClickAsync();
+        }
+
+        await ExpectVisibleAsync(page.Locator("#np-edit-aa"));
+        await page.WaitForTimeoutAsync(300);
+        await ScanAsync(page, "经典编辑页（发布框展开）");
 
         Report();
     }
@@ -72,7 +84,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
         var title = "E2E 无障碍富内容 " + Guid.NewGuid().ToString("N")[..6];
 
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/content/post/new?editor=block");
         await page.FillAsync("#np-edit-title", title);
         await ExpectVisibleAsync(canvas);
         await canvas.ClickAsync();

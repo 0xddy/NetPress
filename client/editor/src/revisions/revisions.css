@@ -74,7 +74,7 @@
   padding: 0 6px;
   border-radius: var(--npa-r-full);
   background: var(--npa-surface-sunken);
-  color: var(--npa-text-3);
+  color: var(--npa-text-2); /* 灰底上的 11px 小字：text-3 对比度不到 4.5 */
   font-size: var(--npa-fs-xs);
 }
 

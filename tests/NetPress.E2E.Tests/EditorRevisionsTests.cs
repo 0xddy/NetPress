@@ -32,7 +32,7 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
 
         // 第一稿：新建 → 标题 + 两段正文 → 保存（新建还没有 id，所以这一段没有自动保存）
         // 第二段后面一直不动，用来看「无变化」的行与「只看差异」
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/content/post/new?editor=block");
         await page.FillAsync("#np-edit-title", "修订对比");
         await ExpectVisibleAsync(canvas);
         await canvas.ClickAsync();
@@ -137,7 +137,7 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         var paragraph = page.Locator(".npe-doc > p").Last;
 
         // 先存一稿，拿到 id（新建没有自动保存）
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/content/post/new?editor=block");
         await page.FillAsync("#np-edit-title", "预览自动保存");
         await ExpectVisibleAsync(canvas);
         await canvas.ClickAsync();

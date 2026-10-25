@@ -13,7 +13,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         var page = session.Page;
         // 点击 / 输入默认不限时：元素不可点就会永远等；统一给个上限，让卡住变成带原因的失败
         page.SetDefaultTimeout(Timeout);
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/content/post/new?editor=block");
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
         await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         await canvas.ClickAsync();

@@ -40,7 +40,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         await InstallEventsAsync(page);
         try
         {
-            await page.GotoAsync("/admin/content/post/new");
+            await page.GotoAsync("/admin/content/post/new?editor=block");
             var canvas = page.Locator(".npe-doc[contenteditable=true]");
             await Assertions.Expect(canvas).ToBeVisibleAsync();
             await canvas.ClickAsync();

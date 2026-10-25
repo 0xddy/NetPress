@@ -53,7 +53,7 @@ public abstract class E2EFlow(HostFixture host)
     /// <returns>发布后前台的固定链接。</returns>
     protected static async Task<string> PublishPostAsync(IPage page, string title, string body)
     {
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/content/post/new?editor=block");
         await page.FillAsync("#np-edit-title", title);
 
         // 区块编辑器（@netpress/editor）由 npui.js 以 JS 应用页模块挂上：画布出现了才算挂好；新文档是一个带占位的空段落

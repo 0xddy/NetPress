@@ -80,7 +80,12 @@ function syncToggle(app: HTMLElement): void {
   const folded = app.classList.contains("is-folded");
   for (const button of app.querySelectorAll<HTMLElement>("[data-np-sidebar-toggle]")) {
     button.setAttribute("aria-expanded", folded ? "false" : "true");
-    button.setAttribute("aria-label", folded ? "展开主菜单" : "收起主菜单");
+    // 展开时名字就是看得见的「收起菜单」（axe：可见文字要在名字里）；收起后文字藏起来，名字换成「展开菜单」
+    if (folded) {
+      button.setAttribute("aria-label", "展开菜单");
+    } else {
+      button.removeAttribute("aria-label");
+    }
   }
 }
 

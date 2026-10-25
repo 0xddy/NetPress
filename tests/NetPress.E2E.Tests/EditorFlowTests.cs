@@ -15,7 +15,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         Ready();
         await using var session = await SignInAsync();
         var page = session.Page;
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/content/post/new?editor=block");
         await page.FillAsync("#np-edit-title", "编辑器往返");
 
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
@@ -59,7 +59,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         Ready();
         await using var session = await SignInAsync();
         var page = session.Page;
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/content/post/new?editor=block");
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
         await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         await canvas.ClickAsync();
