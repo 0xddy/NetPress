@@ -10,6 +10,7 @@ using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
 using NetPress.Settings;
+using NetPress.Sites;
 
 namespace NetPress.Media;
 
@@ -28,6 +29,8 @@ public sealed class MediaLibrary : IMediaLibrary
     private readonly TimeProvider _time;
     private readonly MediaOptions _options;
     private readonly ISiteOptions? _siteOptions;
+    private readonly ISiteInfo? _site;
+    private TimeZoneInfo? _zone;
     private readonly IImageResizer? _resizer;
     private readonly IImageSizeRegistry? _sizes;
     private readonly ILogger<MediaLibrary> _logger;
@@ -43,6 +46,7 @@ public sealed class MediaLibrary : IMediaLibrary
     /// <param name="siteOptions">站点选项（「媒体」设置：三档尺寸、上传按年月放目录）；没有就用缺省。</param>
     /// <param name="resizer">图像缩放；没有就不生成派生尺寸。</param>
     /// <param name="sizes">图片尺寸注册表；没有就不生成派生尺寸。</param>
+    /// <param name="site">站点信息（时区：按月筛选与月份清单按站点时区算）；没有按 UTC。</param>
     public MediaLibrary(
         NetPressDbContext db,
         IFileStore store,
@@ -53,8 +57,10 @@ public sealed class MediaLibrary : IMediaLibrary
         ILogger<MediaLibrary> logger,
         ISiteOptions? siteOptions = null,
         IImageResizer? resizer = null,
-        IImageSizeRegistry? sizes = null)
+        IImageSizeRegistry? sizes = null,
+        ISiteInfo? site = null)
     {
+        _site = site;
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(contents);
@@ -129,6 +135,12 @@ public sealed class MediaLibrary : IMediaLibrary
             return MediaSaveResult.Rejected(uploading.VetoReasons);
         }
 
+        // 「上传至」：从编辑器里上传时记下那篇内容；不存在或是媒体就拒
+        if (upload.AttachedTo is { } attachedTo && await LookupAttachTargetAsync(attachedTo, cancellationToken) is { } problem)
+        {
+            return Reject(originalName, problem);
+        }
+
         var path = await UniquePathAsync(stem, type.Extension, cancellationToken);
         buffer.Position = 0;
         await _store.SaveAsync(path, buffer, cancellationToken);
@@ -161,6 +173,7 @@ public sealed class MediaLibrary : IMediaLibrary
             Alt = upload.Alt?.Trim() ?? "",
             Caption = string.IsNullOrWhiteSpace(upload.Caption) ? null : upload.Caption.Trim(),
             Variants = SerializeVariants(derived.Variants),
+            AttachedTo = upload.AttachedTo,
         };
         _db.MediaFiles.Add(row);
         await _db.SaveChangesAsync(cancellationToken);
@@ -229,6 +242,23 @@ public sealed class MediaLibrary : IMediaLibrary
         if (query.AuthorId is { } authorId)
         {
             source = source.Where(x => x.Content.AuthorId == authorId);
+        }
+
+        if (query.AttachedTo is { } attachedTo)
+        {
+            source = source.Where(x => x.File.AttachedTo == attachedTo);
+        }
+
+        if (query.Unattached)
+        {
+            source = source.Where(x => x.File.AttachedTo == null);
+        }
+
+        if (query is { Year: { } year, Month: { } month } && month is >= 1 and <= 12)
+        {
+            // 按站点时区的那个月（同 WordPress 的 m=yyyymm 按 post_date）
+            var (from, to) = MonthRange(year, month);
+            source = source.Where(x => x.Content.CreatedAt >= from && x.Content.CreatedAt < to);
         }
 
         var total = await source.CountAsync(cancellationToken);
@@ -385,9 +415,275 @@ public sealed class MediaLibrary : IMediaLibrary
         FocalPoint = file.FocalX is { } x && file.FocalY is { } y ? (x, y) : null,
         Variants = DeserializeVariants(file.Variants),
         AuthorId = content.AuthorId,
+        AttachedTo = file.AttachedTo,
+        OriginalPath = file.OriginalPath,
         Url = _store.PublicUrl(file.Path),
         CreatedAt = content.CreatedAt,
     };
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MediaMonth>> MonthsAsync(CancellationToken cancellationToken = default)
+    {
+        var stamps = await _db.Contents.AsNoTracking().Where(c => c.Type == MediaContentType.Name).Select(static c => c.CreatedAt).ToListAsync(cancellationToken);
+        var zone = Zone;
+        return [.. stamps
+            .Select(stamp => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(stamp, DateTimeKind.Utc), zone))
+            .GroupBy(static local => (local.Year, local.Month))
+            .Select(static group => new MediaMonth(group.Key.Year, group.Key.Month, group.Count()))
+            .OrderByDescending(static m => m.Year).ThenByDescending(static m => m.Month)];
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaItem> AttachAsync(long id, long? contentId, CancellationToken cancellationToken = default)
+    {
+        var row = await _db.MediaFiles.SingleOrDefaultAsync(f => f.ContentId == id, cancellationToken) ?? throw new ContentNotFoundException(id);
+        try
+        {
+            if (contentId is { } target && await LookupAttachTargetAsync(target, cancellationToken) is { } problem)
+            {
+                throw problem.Contains("不存在", StringComparison.Ordinal) ? new ContentNotFoundException(target) : new ContentException(problem);
+            }
+
+            row.AttachedTo = contentId;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            _db.Entry(row).State = EntityState.Detached;
+        }
+
+        MediaLog.Attached(_logger, id, contentId);
+        return (await GetAsync(id, cancellationToken))!;
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaItem> EditImageAsync(long id, ImageEdit edit, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
+        if (edit.Operations.Count == 0 || edit.Operations.Any(static o => !o.IsValid))
+        {
+            throw new ContentException("编辑步骤不合法：至少一步，每步只能是裁剪、旋转、翻转、缩放之一，数值要合法");
+        }
+
+        if (_resizer is null || !_resizer.Supports(item.MimeType))
+        {
+            throw new ContentException($"{item.MimeType} 不是能编辑的图片");
+        }
+
+        var source = await ReadAllAsync(item.Path, cancellationToken) ?? throw new ContentException($"媒体 {id} 的原件 {item.Path} 不在存储里");
+        var result = await _resizer.TransformAsync(source, item.MimeType, edit.Operations, cancellationToken) ?? throw new ContentException("图片解不开、裁剪越界，或缩放会放大");
+        var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
+        try
+        {
+            var variants = new Dictionary<string, MediaVariant>(item.Variants, StringComparer.Ordinal);
+            if (edit.Target == ImageEditTarget.Thumbnail)
+            {
+                // 只换缩略图：原件与别的档不动，按缩略图那一档从编辑结果缩，写成 -e 名字的派生文件
+                var sizes = await EffectiveSizesAsync(cancellationToken);
+                var thumbnailSize = sizes.FirstOrDefault(static s => s.Name == ImageSizes.Thumbnail) ?? throw new ContentException("「媒体」设置里没有缩略图这一档");
+                var set = await _resizer.ResizeAsync(result.Content, result.MimeType, [thumbnailSize], cancellationToken);
+                var thumbnail = set.Sizes.TryGetValue(ImageSizes.Thumbnail, out var scaled) ? scaled : result;   // 编辑结果比缩略图还小就直接用（不放大）
+                var thumbnailPath = VariantPath(await EditedPathAsync(item.Path, result.MimeType, cancellationToken), thumbnail.Width, thumbnail.Height, thumbnail.MimeType);
+                using (var stream = new MemoryStream(thumbnail.Content.ToArray(), writable: false))
+                {
+                    await _store.SaveAsync(thumbnailPath, stream, cancellationToken);
+                }
+
+                variants[ImageSizes.Thumbnail] = new MediaVariant(thumbnailPath, thumbnail.Width, thumbnail.Height, thumbnail.MimeType);
+                row.Variants = SerializeVariants(variants);
+            }
+            else
+            {
+                // 另存原件（同 WordPress：{主干}-e{时间戳}，不覆盖；第一次编辑留下的原件记在 OriginalPath，原件的派生文件也留着给还原用）
+                var newPath = await EditedPathAsync(item.Path, result.MimeType, cancellationToken);
+                using (var stream = new MemoryStream(result.Content.ToArray(), writable: false))
+                {
+                    await _store.SaveAsync(newPath, stream, cancellationToken);
+                }
+
+                var derived = await DeriveAsync(result.Content, result.MimeType, newPath, cancellationToken);
+                var fresh = derived.Variants;
+                if (edit.Target == ImageEditTarget.AllButThumbnail && item.Variants.TryGetValue(ImageSizes.Thumbnail, out var oldThumbnail))
+                {
+                    if (fresh.TryGetValue(ImageSizes.Thumbnail, out var replaced))
+                    {
+                        await TryDeleteAsync(replaced.Path, cancellationToken);
+                    }
+
+                    fresh[ImageSizes.Thumbnail] = oldThumbnail;
+                }
+
+                row.OriginalPath ??= item.Path;
+                row.Path = newPath;
+                row.MimeType = result.MimeType;
+                row.Size = result.Content.Length;
+                row.Sha256 = Convert.ToHexStringLower(SHA256.HashData(result.Content.Span));
+                row.Width = result.Width;
+                row.Height = result.Height;
+                row.Variants = SerializeVariants(fresh);
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            _db.Entry(row).State = EntityState.Detached;
+        }
+
+        var edited = (await GetAsync(id, cancellationToken))!;
+        MediaLog.Edited(_logger, id, edited.Path, edit.Target);
+        await _hooks.DoAsync(MediaHooks.Edited, edited, cancellationToken);
+        return edited;
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaItem> RestoreOriginalAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
+        if (item.OriginalPath is not { } originalPath)
+        {
+            return item;
+        }
+
+        var source = await ReadAllAsync(originalPath, cancellationToken) ?? throw new ContentException($"媒体 {id} 的原始图片 {originalPath} 不在存储里");
+        var detected = MediaSniffer.Detect(source.AsSpan(0, Math.Min(source.Length, MediaSniffer.HeaderLength)));
+        var mime = detected?.Mime ?? item.MimeType;
+        // 同 WordPress：编辑另存的副本不删（文章里可能还引用着它们的地址）；派生尺寸按原件重做
+        var derived = await DeriveAsync(source, mime, originalPath, cancellationToken);
+        var dimensions = derived.SourceWidth > 0 ? (derived.SourceWidth, derived.SourceHeight) : MediaSniffer.ReadDimensions(source, mime) ?? (0, 0);
+        var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
+        try
+        {
+            row.Path = originalPath;
+            row.OriginalPath = null;
+            row.MimeType = mime;
+            row.Size = source.Length;
+            row.Sha256 = Convert.ToHexStringLower(SHA256.HashData(source));
+            row.Width = dimensions.Item1 > 0 ? dimensions.Item1 : null;
+            row.Height = dimensions.Item2 > 0 ? dimensions.Item2 : null;
+            row.Variants = SerializeVariants(derived.Variants);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            _db.Entry(row).State = EntityState.Detached;
+        }
+
+        var restored = (await GetAsync(id, cancellationToken))!;
+        MediaLog.Restored(_logger, id, restored.Path);
+        await _hooks.DoAsync(MediaHooks.Edited, restored, cancellationToken);
+        return restored;
+    }
+
+    /// <summary>「上传至」的内容能不能挂：要存在、不能是媒体；不行就给原因。</summary>
+    private async Task<string?> LookupAttachTargetAsync(long contentId, CancellationToken cancellationToken)
+    {
+        var type = await _db.Contents.AsNoTracking().Where(c => c.Id == contentId).Select(static c => c.Type).SingleOrDefaultAsync(cancellationToken);
+        return type is null ? $"「上传至」的内容 {contentId} 不存在" : type == MediaContentType.Name ? "媒体不能挂在媒体下" : null;
+    }
+
+    /// <summary>读整个文件；不在存储里为 <see langword="null"/>。</summary>
+    private async Task<byte[]?> ReadAllAsync(string path, CancellationToken cancellationToken)
+    {
+        var source = await _store.OpenReadAsync(path, cancellationToken);
+        if (source is null)
+        {
+            return null;
+        }
+
+        using var buffer = new MemoryStream();
+        await using (source)
+        {
+            await source.CopyToAsync(buffer, cancellationToken);
+        }
+
+        return buffer.ToArray();
+    }
+
+    /// <summary>编辑另存的路径（同 WordPress <c>wp_save_image</c>）：同目录，主干去掉旧的 <c>-e…</c> 再加 <c>-e{10 位秒 + 3 位随机}</c>，撞名就把数字加一；扩展名按输出类型（gif 编辑后是 png）。</summary>
+    private async Task<string> EditedPathAsync(string path, string mimeType, CancellationToken cancellationToken)
+    {
+        var slash = path.LastIndexOf('/');
+        var folder = slash < 0 ? "" : path[..(slash + 1)];
+        var stem = Path.GetFileNameWithoutExtension(path.AsSpan(folder.Length)).ToString();
+        var marker = stem.LastIndexOf("-e", StringComparison.Ordinal);
+        if (marker > 0 && stem.AsSpan(marker + 2).Length > 0 && stem.AsSpan(marker + 2).ToArray().All(char.IsAsciiDigit))
+        {
+            stem = stem[..marker];
+        }
+
+        var extension = mimeType switch
+        {
+            "image/jpeg" => "jpg",
+            "image/png" => "png",
+            "image/webp" => "webp",
+            _ => Path.GetExtension(path).TrimStart('.'),
+        };
+        var suffix = _time.GetUtcNow().ToUnixTimeSeconds() * 1000 + Random.Shared.Next(100, 1000);
+        var candidate = string.Create(CultureInfo.InvariantCulture, $"{folder}{stem}-e{suffix}.{extension}");
+        while (await _db.MediaFiles.AsNoTracking().AnyAsync(f => f.Path == candidate, cancellationToken) || await _store.ExistsAsync(candidate, cancellationToken))
+        {
+            suffix++;
+            candidate = string.Create(CultureInfo.InvariantCulture, $"{folder}{stem}-e{suffix}.{extension}");
+        }
+
+        return candidate;
+    }
+
+    private async Task TryDeleteAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _store.DeleteAsync(path, cancellationToken);
+        }
+        catch (IOException ex)
+        {
+            MediaLog.DeleteFileFailed(_logger, ex, path);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            MediaLog.DeleteFileFailed(_logger, ex, path);
+        }
+    }
+
+    /// <summary>站点时区；没有站点信息或时区 ID 不认识就按 UTC。</summary>
+    private TimeZoneInfo Zone
+    {
+        get
+        {
+            if (_zone is { } zone)
+            {
+                return zone;
+            }
+
+            var id = _site?.Current.TimeZone;
+            try
+            {
+                _zone = string.IsNullOrEmpty(id) ? TimeZoneInfo.Utc : TimeZoneInfo.FindSystemTimeZoneById(id);
+            }
+            catch (TimeZoneNotFoundException)
+            {
+                _zone = TimeZoneInfo.Utc;
+            }
+            catch (InvalidTimeZoneException)
+            {
+                _zone = TimeZoneInfo.Utc;
+            }
+
+            return _zone;
+        }
+    }
+
+    /// <summary>站点时区里某个月对应的 UTC 区间 [from, to)。</summary>
+    private (DateTime From, DateTime To) MonthRange(int year, int month)
+    {
+        // contents.created_at 存的是 UTC 的 DateTime（SQLite 的 EF 不能比 DateTimeOffset）
+        var zone = Zone;
+        var start = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var end = start.AddMonths(1);
+        return (TimeZoneInfo.ConvertTimeToUtc(start, zone), TimeZoneInfo.ConvertTimeToUtc(end, zone));
+    }
 
     private MediaSaveResult Reject(string fileName, string reason)
     {

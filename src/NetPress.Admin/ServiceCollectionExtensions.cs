@@ -83,6 +83,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<CommentEditService>();
             shell.AddScoped<TermListService>();
             shell.AddScoped<MediaListService>();
+            shell.AddScoped<MediaImageEditService>();
             shell.AddScoped<MenuEditorService>();
             shell.AddScoped<TemplateEditorService>();
             shell.AddScoped<ThemeSettingsService>();

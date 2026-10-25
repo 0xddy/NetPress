@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// 媒体库页：批量选择就地切换、搜索停 500ms 才取、拖文件进来的蒙层、复制后就地「已复制！」。
+// 媒体库页：批量选择就地切换、搜索停 500ms 才取、按月下拉就地刷新、查找浮层（附加）、拖文件进来的蒙层、复制后就地「已复制！」。
 const library = await import("./media-library");
 const picker = await import("./media-picker");
 const copy = await import("./copy");
@@ -26,6 +26,44 @@ function grid(tiles = 3): string {
       </div>
     </form>
     <div class="np-drop-overlay" hidden data-np-media-drop></div>`;
+}
+
+/** 列表模式：行里的「现在附加到文章或页面」+ 批量表单 + 藏着的查找浮层。 */
+function listWithFind(): string {
+  return `
+    <form method="post" id="np-media-bulk">
+      <input type="hidden" name="returnUrl" value="/admin/media?mode=list">
+    </form>
+    <form id="np-filters" method="get" action="/admin/media">
+      <select id="np-bulk-action" name="action" form="np-media-bulk"><option value="">批量操作</option><option value="delete">永久删除</option><option value="attach">现在附加到文章或页面</option></select>
+      <button type="submit" form="np-media-bulk" data-np-bulk-apply>应用</button>
+      <table><tbody>
+        <tr><th><input type="checkbox" name="ids" value="7" form="np-media-bulk"></th>
+          <td>（尚未附加）<a href="/admin/media?attach=7&amp;mode=list" data-np-media-attach="7">现在附加到文章或页面</a></td></tr>
+        <tr><th><input type="checkbox" name="ids" value="8" form="np-media-bulk"></th>
+          <td>（尚未附加）<a href="/admin/media?attach=8&amp;mode=list" data-np-media-attach="8">现在附加到文章或页面</a></td></tr>
+      </tbody></table>
+    </form>
+    <div class="pg-media__find" hidden data-np-media-find>
+      <a class="pg-media__find-overlay" href="/admin/media?mode=list" data-np-media-find-close></a>
+      <div class="pg-media__find-box">
+        <div class="pg-media__find-search">
+          <input id="np-media-find-input" type="search" name="ps" form="np-media-find-form">
+          <button type="submit" form="np-media-find-form" data-np-media-find-search>搜索</button>
+          <span class="np-spinner" hidden data-np-media-find-spinner></span>
+        </div>
+        <div class="pg-media__find-results" data-np-media-find-results><table><tbody></tbody></table></div>
+        <button type="submit" form="np-media-attach" data-np-media-find-submit>选择</button>
+      </div>
+    </div>
+    <form method="get" action="/admin/media" id="np-media-find-form"></form>
+    <form method="post" id="np-media-attach"><input type="hidden" name="ids" value="" data-np-media-affected></form>`;
+}
+
+/** 查找端点的回答。 */
+function foundResponse(): Response {
+  const rows = [{ id: 31, title: "云海记", typeLabel: "文章", date: "2026-10-25", status: "已发布" }];
+  return new Response(JSON.stringify(rows), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
 function click(element: Element): MouseEvent {
@@ -83,6 +121,73 @@ describe("媒体网格", () => {
     vi.advanceTimersByTime(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("q=ab");
+  });
+
+  it("「全部日期」下拉改了就地刷新，m 进地址", async () => {
+    document.body.innerHTML = grid().replace(
+      `<select id="np-filter-mime"`,
+      `<select id="np-filter-date" name="m" data-np-autosubmit><option value="0">全部日期</option><option value="202610">2026 年 10 月</option></select><select id="np-filter-mime"`,
+    );
+    library.init();
+    const date = document.getElementById("np-filter-date") as HTMLSelectElement;
+    // 和类型下拉一样：不再整页提交
+    expect(date.hasAttribute("data-np-autosubmit")).toBe(false);
+    const fetchMock = vi.fn(() => Promise.resolve(new Response("<html><body></body></html>", { status: 200 })));
+    vi.stubGlobal("fetch", fetchMock);
+    date.value = "202610";
+    date.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("m=202610");
+  });
+});
+
+describe("查找浮层（附加到已有内容）", () => {
+  beforeEach(() => {
+    document.body.innerHTML = listWithFind();
+    library.init();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("行里的「现在附加到文章或页面」就地开浮层、记下这一项、取回候选", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(foundResponse()));
+    vi.stubGlobal("fetch", fetchMock);
+    const link = document.querySelector("[data-np-media-attach='7']")!;
+    expect(click(link).defaultPrevented).toBe(true);
+    const box = document.querySelector<HTMLElement>("[data-np-media-find]")!;
+    expect(box.hidden).toBe(false);
+    expect(document.querySelector<HTMLInputElement>("[data-np-media-affected]")!.value).toBe("7");
+    await vi.waitFor(() => expect(document.querySelectorAll("[data-np-media-found]").length).toBe(1));
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("/admin/_actions/media/find-posts?ps=");
+
+    // 点整行就选中那一行；选了才让「选择」提交
+    const row = document.querySelector<HTMLElement>("[data-np-media-found]")!;
+    const submit = document.querySelector("[data-np-media-find-submit]")!;
+    expect(click(submit).defaultPrevented).toBe(true);
+    click(row);
+    expect(document.querySelector<HTMLInputElement>("input[name='found_post_id']")!.checked).toBe(true);
+    expect(click(submit).defaultPrevented).toBe(false);
+
+    // Esc 关掉，结果清空
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(box.hidden).toBe(true);
+    expect(document.querySelectorAll("[data-np-media-found]").length).toBe(0);
+  });
+
+  it("批量「附加」点「应用」时开浮层，带上勾中的几项", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(foundResponse()));
+    vi.stubGlobal("fetch", fetchMock);
+    (document.getElementById("np-bulk-action") as HTMLSelectElement).value = "attach";
+    for (const box of document.querySelectorAll<HTMLInputElement>("input[name='ids']")) {
+      box.checked = true;
+    }
+
+    expect(click(document.querySelector("[data-np-bulk-apply]")!).defaultPrevented).toBe(true);
+    expect(document.querySelector<HTMLInputElement>("[data-np-media-affected]")!.value).toBe("7,8");
+    expect(document.querySelector<HTMLElement>("[data-np-media-find]")!.hidden).toBe(false);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   });
 });
 

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using NetPress.Api.Models;
 using NetPress.Contents;
 using NetPress.Media;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -19,10 +20,14 @@ public static class MediaEndpoints
     {
         ArgumentNullException.ThrowIfNull(api);
         var group = api.MapGroup("/media").WithTags("媒体");
-        group.MapGet("/", ListAsync).WithName("ListMedia").WithSummary("列出媒体：search、mime（前缀，如 image/）、author、page、pageSize");
+        group.MapGet("/", ListAsync).WithName("ListMedia").WithSummary("列出媒体：search、mime（前缀，如 image/）、author、attachedTo、unattached、month（yyyyMM，站点时区）、page、pageSize");
+        group.MapGet("/months", MonthsAsync).WithName("ListMediaMonths").WithSummary("有上传记录的月份（站点时区），最近的在前");
+        group.MapGet("/defaults", DefaultsAsync).WithName("GetMediaDefaults").WithSummary("「附件显示设置」的缺省（对齐 / 链接到 / 尺寸）与可选尺寸；要登录");
         group.MapGet("/{id:long}", GetAsync).WithName("GetMedia");
-        group.MapPost("/", UploadAsync).WithName("UploadMedia").WithSummary("上传（multipart/form-data：file、title、alt、caption）").RequireCapability(Capabilities.MediaUpload).DisableAntiforgery();
-        group.MapPatch("/{id:long}", UpdateAsync).WithName("UpdateMedia");
+        group.MapPost("/", UploadAsync).WithName("UploadMedia").WithSummary("上传（multipart/form-data：file、title、alt、caption、attachedTo）").RequireCapability(Capabilities.MediaUpload).DisableAntiforgery();
+        group.MapPatch("/{id:long}", UpdateAsync).WithName("UpdateMedia").WithSummary("改标题 / 替代文本 / 说明 / 上传至（attachedTo，0 解开）");
+        group.MapPost("/{id:long}/edit", EditAsync).WithName("EditMediaImage").WithSummary("编辑图片：operations（每步 crop / rotate / flip / scale 之一）与 target（all / thumbnail / allButThumbnail）；原件另存，可还原");
+        group.MapPost("/{id:long}/restore", RestoreAsync).WithName("RestoreMediaImage").WithSummary("还原原始图片");
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteMedia");
     }
 
@@ -30,25 +35,58 @@ public static class MediaEndpoints
     {
         var q = http.Request.Query;
         var (page, size) = Paging.Read(http, MediaQuery.DefaultPageSize, options.MaxPageSize);
+        var month = ContentEndpoints.Value(q["month"]) ?? ContentEndpoints.Value(q["m"]);
+        var (year, monthNumber) = month is { Length: 6 } && int.TryParse(month, NumberStyles.None, CultureInfo.InvariantCulture, out var yyyymm) && yyyymm % 100 is >= 1 and <= 12
+            ? (yyyymm / 100, yyyymm % 100)
+            : ((int?)null, (int?)null);
+        var unattached = ContentEndpoints.Value(q["unattached"]) is "1" or "true";
         var result = await media.QueryAsync(new MediaQuery
         {
             Search = ContentEndpoints.Value(q["search"]) ?? ContentEndpoints.Value(q["q"]),
             MimePrefix = ContentEndpoints.Value(q["mime"]),
             AuthorId = ContentEndpoints.Long(q["author"]),
+            AttachedTo = ContentEndpoints.Long(q["attachedTo"]),
+            Unattached = unattached,
+            Year = year,
+            Month = monthNumber,
             Page = page,
             PageSize = size,
         }, cancellationToken);
         Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
-        return Results.Ok(new PageResponse<MediaResponse>([.. result.Items.Select(Mappers.ToResponse)], result.Page, result.PageSize, result.Total));
+        return Results.Ok(new PageResponse<MediaResponse>([.. result.Items.Select(i => Mappers.ToResponse(i, media))], result.Page, result.PageSize, result.Total));
     }
 
     private static async Task<IResult> GetAsync(long id, IMediaLibrary media, CancellationToken cancellationToken)
     {
         var item = await media.GetAsync(id, cancellationToken);
-        return item is null ? Problems.NotFound($"媒体 {id} 不存在") : Results.Ok(Mappers.ToResponse(item));
+        return item is null ? Problems.NotFound($"媒体 {id} 不存在") : Results.Ok(Mappers.ToResponse(item, media));
     }
 
-    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, IMediaLibrary media, CancellationToken cancellationToken)
+    private static async Task<IResult> DefaultsAsync(HttpContext http, ISiteOptions options, CancellationToken cancellationToken)
+    {
+        if (!RequestIdentity.IsAuthenticated(http.User))
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        var settings = await options.MediaAsync(cancellationToken);
+        // 同 WordPress 的 image_size_names_choose：只列核心三档（full 前端自己补），宽高按「媒体」设置
+        MediaSizeResponse[] sizes =
+        [
+            new(ImageSizes.Thumbnail, "缩略图", settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop),
+            new(ImageSizes.Medium, "中等", settings.MediumWidth, settings.MediumHeight, false),
+            new(ImageSizes.Large, "大", settings.LargeWidth, settings.LargeHeight, false),
+        ];
+        return Results.Ok(new MediaDefaultsResponse(settings.ImageDefaultAlign, settings.ImageDefaultLink, settings.ImageDefaultSize, [.. sizes.Where(static s => s.Width > 0 || s.Height > 0)]));
+    }
+
+    private static async Task<IResult> MonthsAsync(IMediaLibrary media, CancellationToken cancellationToken)
+    {
+        var months = await media.MonthsAsync(cancellationToken);
+        return Results.Ok(months.Select(static m => new MediaMonthResponse(m.Year, m.Month, m.Count)).ToArray());
+    }
+
+    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] long? attachedTo, IMediaLibrary media, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         await using var stream = file.OpenReadStream();
@@ -61,13 +99,14 @@ public static class MediaEndpoints
             Alt = alt,
             Caption = caption,
             AuthorId = http.User.GetUserId(),
+            AttachedTo = attachedTo is > 0 ? attachedTo : null,
         }, cancellationToken);
         if (result.Vetoed)
         {
             return Problems.Rejected(result.Messages);
         }
 
-        return Results.Created($"/api/v1/media/{result.Item!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Item));
+        return Results.Created($"/api/v1/media/{result.Item!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Item, media));
     }
 
     private static async Task<IResult> UpdateAsync(HttpContext http, long id, MediaUpdateRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
@@ -78,7 +117,94 @@ public static class MediaEndpoints
         }
 
         var item = await media.UpdateAsync(id, body.Title, body.Alt, body.Caption, cancellationToken);
-        return Results.Ok(Mappers.ToResponse(item));
+        if (body.AttachedTo is { } target)
+        {
+            try
+            {
+                item = await media.AttachAsync(id, target > 0 ? target : null, cancellationToken);
+            }
+            catch (ContentNotFoundException)
+            {
+                return Problems.Rejected([$"「上传至」的内容 {target} 不存在"]);
+            }
+            catch (ContentException ex)
+            {
+                return Problems.Rejected([ex.Message]);
+            }
+        }
+
+        return Results.Ok(Mappers.ToResponse(item, media));
+    }
+
+    private static async Task<IResult> EditAsync(HttpContext http, long id, MediaEditRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var target = body.Target?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "all" => ImageEditTarget.All,
+            "thumbnail" => ImageEditTarget.Thumbnail,
+            "allbutthumbnail" or "nothumb" => ImageEditTarget.AllButThumbnail,
+            _ => (ImageEditTarget?)null,
+        };
+        if (target is null)
+        {
+            return Problems.Rejected(["target 只能是 all、thumbnail 或 allButThumbnail"]);
+        }
+
+        var operations = new List<ImageOperation>(body.Operations.Count);
+        foreach (var step in body.Operations)
+        {
+            var flip = step.Flip?.Trim().ToLowerInvariant() switch
+            {
+                null or "" => (ImageFlip?)null,
+                "horizontal" or "h" => ImageFlip.Horizontal,
+                "vertical" or "v" => ImageFlip.Vertical,
+                _ => (ImageFlip?)null,
+            };
+            if (step.Flip is { Length: > 0 } && flip is null)
+            {
+                return Problems.Rejected(["flip 只能是 horizontal 或 vertical"]);
+            }
+
+            operations.Add(new ImageOperation
+            {
+                Crop = step.Crop is { } crop ? new ImageCrop(crop.X, crop.Y, crop.Width, crop.Height) : null,
+                Rotate = step.Rotate,
+                Flip = flip,
+                Scale = step.Scale is { } scale ? new ImageScale(scale.Width, scale.Height) : null,
+            });
+        }
+
+        try
+        {
+            return Results.Ok(Mappers.ToResponse(await media.EditImageAsync(id, new ImageEdit(operations, target.Value), cancellationToken), media));
+        }
+        catch (ContentException ex)
+        {
+            return Problems.Rejected([ex.Message]);
+        }
+    }
+
+    private static async Task<IResult> RestoreAsync(HttpContext http, long id, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    {
+        if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        try
+        {
+            return Results.Ok(Mappers.ToResponse(await media.RestoreOriginalAsync(id, cancellationToken), media));
+        }
+        catch (ContentException ex)
+        {
+            return Problems.Rejected([ex.Message]);
+        }
     }
 
     private static async Task<IResult> DeleteAsync(HttpContext http, long id, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)

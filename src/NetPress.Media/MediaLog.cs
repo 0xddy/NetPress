@@ -31,4 +31,16 @@ internal static partial class MediaLog
 
     [LoggerMessage(EventId = 508, Level = LogLevel.Warning, Message = "编码 {Size} 档（{MimeType}）失败，跳过这一档")]
     public static partial void EncodeFailed(ILogger logger, string size, string mimeType);
+
+    [LoggerMessage(EventId = 509, Level = LogLevel.Information, Message = "媒体 {Id} 已编辑：{Path}（{Target}）")]
+    public static partial void Edited(ILogger logger, long id, string path, ImageEditTarget target);
+
+    [LoggerMessage(EventId = 510, Level = LogLevel.Information, Message = "媒体 {Id} 已还原原始图片：{Path}")]
+    public static partial void Restored(ILogger logger, long id, string path);
+
+    [LoggerMessage(EventId = 511, Level = LogLevel.Debug, Message = "媒体 {Id} 的「上传至」改为 {ContentId}")]
+    public static partial void Attached(ILogger logger, long id, long? contentId);
+
+    [LoggerMessage(EventId = 512, Level = LogLevel.Warning, Message = "编辑 {MimeType} 失败：{Reason}")]
+    public static partial void TransformFailed(ILogger logger, string mimeType, string reason);
 }

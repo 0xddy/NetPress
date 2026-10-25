@@ -136,6 +136,7 @@ export function BlockPanel({ store, announce }: BlockPanelProps) {
             node={node}
             palette={store.palette}
             apiBase={store.context?.apiBase}
+            attachedTo={store.media.attachedTo ?? undefined}
             prefix={prefix}
             onChange={(name, value) => setAttrs({ [name]: value })}
             onChangeMany={setAttrs}

@@ -138,6 +138,50 @@ describe("媒体控件", () => {
     expect(ids).toEqual([]);
   });
 
+  it("带上「上传至」，并把「附件显示设置」交出去", async () => {
+    const asked: unknown[] = [];
+    window.npui = {
+      pickMedia: (options) => {
+        asked.push(options);
+        return Promise.resolve([
+          {
+            id: 7,
+            url: "/media/a.jpg",
+            title: "照片 A",
+            width: 800,
+            height: 600,
+            variants: { thumbnail: { url: "/media/a-150x150.jpg", width: 150, height: 150 } },
+            align: "left",
+            link: "custom",
+            linkUrl: "https://example.com/a",
+            size: "thumbnail",
+          },
+        ]);
+      },
+    };
+    const picked: MediaValue[] = [];
+    const host = mount(
+      <MediaControl
+        id="g-img"
+        label="媒体"
+        mime="image/"
+        attachedTo={42}
+        value={null}
+        onChange={() => {}}
+        onPick={(m) => picked.push(m)}
+      />,
+    );
+    await click(button(host, "选择"));
+    expect(asked).toEqual([{ mime: "image/", attachedTo: 42 }]);
+    expect(picked[0]?.display).toEqual({
+      align: "left",
+      link: "custom",
+      linkUrl: "https://example.com/a",
+      size: "thumbnail",
+    });
+    expect(picked[0]?.variants?.["thumbnail"]?.url).toBe("/media/a-150x150.jpg");
+  });
+
   it("没有 npui 时退化成媒体 ID 输入框", () => {
     const ids: (number | null)[] = [];
     const host = mount(

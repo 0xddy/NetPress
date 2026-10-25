@@ -853,6 +853,10 @@ namespace NetPress.Data.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("alt");
 
+                    b.Property<long?>("AttachedTo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("attached_to");
+
                     b.Property<string>("Caption")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT")
@@ -881,6 +885,11 @@ namespace NetPress.Data.Sqlite.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT")
                         .HasColumnName("mime_type");
+
+                    b.Property<string>("OriginalPath")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("original_path");
 
                     b.Property<string>("Path")
                         .IsRequired()
@@ -915,6 +924,9 @@ namespace NetPress.Data.Sqlite.Migrations
 
                     b.HasKey("ContentId")
                         .HasName("pk_media_files");
+
+                    b.HasIndex("AttachedTo")
+                        .HasDatabaseName("ix_media_files_attached_to");
 
                     b.HasIndex("MimeType")
                         .HasDatabaseName("ix_media_files_mime_type");
@@ -1772,6 +1784,12 @@ namespace NetPress.Data.Sqlite.Migrations
 
             modelBuilder.Entity("NetPress.Data.Entities.MediaFileRecord", b =>
                 {
+                    b.HasOne("NetPress.Data.Entities.ContentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("AttachedTo")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_media_files_contents_attached_to");
+
                     b.HasOne("NetPress.Data.Entities.ContentRecord", null)
                         .WithOne()
                         .HasForeignKey("NetPress.Data.Entities.MediaFileRecord", "ContentId")

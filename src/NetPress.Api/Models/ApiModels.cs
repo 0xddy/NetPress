@@ -200,8 +200,21 @@ public sealed record TokenCreatedResponse(TokenResponse Token, string Secret);
 /// <summary>防伪令牌：cookie 登录的写请求把它放到响应里说的头。</summary>
 public sealed record CsrfResponse(string Token, string HeaderName);
 
-/// <summary>媒体。</summary>
-public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, string? Caption, string FileName, string Path, string MimeType, long Size, int? Width, int? Height, string Url, long? AuthorId, DateTimeOffset CreatedAt);
+/// <summary>媒体。<c>attachedTo</c> 是「上传至」的内容；<c>canRestore</c> 表示编辑过图片、原件还在；<c>variants</c> 是已生成的派生尺寸（尺寸名 → 地址与宽高）。</summary>
+public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, string? Caption, string FileName, string Path, string MimeType, long Size, int? Width, int? Height, string Url, long? AuthorId, DateTimeOffset CreatedAt, long? AttachedTo, bool CanRestore, IReadOnlyDictionary<string, MediaVariantResponse> Variants);
+
+/// <summary>一档派生尺寸。</summary>
+public sealed record MediaVariantResponse(string Url, int Width, int Height);
+
+/// <summary>「附件显示设置」的缺省与可选尺寸（媒体窗口、经典编辑器插入、图片区块共用一份）。</summary>
+/// <param name="Align">缺省对齐：none / left / center / right。</param>
+/// <param name="Link">缺省链接：none / file / custom。</param>
+/// <param name="Size">缺省尺寸：尺寸名或 full。</param>
+/// <param name="Sizes">可选的派生尺寸（按「媒体」设置；full 由前端自己补）。</param>
+public sealed record MediaDefaultsResponse(string Align, string Link, string Size, MediaSizeResponse[] Sizes);
+
+/// <summary>一档可选尺寸：名字、显示名、最大宽高、是否裁剪。</summary>
+public sealed record MediaSizeResponse(string Name, string Label, int Width, int Height, bool Crop);
 
 /// <summary>改媒体元数据。</summary>
 public sealed class MediaUpdateRequest
@@ -214,6 +227,64 @@ public sealed class MediaUpdateRequest
 
     /// <summary>说明。</summary>
     public string? Caption { get; set; }
+
+    /// <summary>「上传至」：内容 ID；<c>0</c> 解开（同 WordPress 的 post_parent = 0）；<see langword="null"/> 不改。</summary>
+    public long? AttachedTo { get; set; }
+}
+
+/// <summary>媒体库里有上传记录的一个月（站点时区）。</summary>
+public sealed record MediaMonthResponse(int Year, int Month, int Count);
+
+/// <summary>编辑图片：按顺序的步骤与作用范围。</summary>
+public sealed class MediaEditRequest
+{
+    /// <summary>步骤，每步四选一。</summary>
+    public List<MediaEditStep> Operations { get; set; } = [];
+
+    /// <summary><c>all</c>（缺省）/ <c>thumbnail</c> / <c>allButThumbnail</c>。</summary>
+    public string? Target { get; set; }
+}
+
+/// <summary>编辑图片的一步（四选一）。</summary>
+public sealed class MediaEditStep
+{
+    /// <summary>裁剪（原图像素）。</summary>
+    public MediaCropRequest? Crop { get; set; }
+
+    /// <summary>旋转：90 向左、-90 向右、180。</summary>
+    public int? Rotate { get; set; }
+
+    /// <summary>翻转：<c>horizontal</c> / <c>vertical</c>。</summary>
+    public string? Flip { get; set; }
+
+    /// <summary>缩放（只缩小）。</summary>
+    public MediaScaleRequest? Scale { get; set; }
+}
+
+/// <summary>裁剪框。</summary>
+public sealed class MediaCropRequest
+{
+    /// <summary>左边距。</summary>
+    public int X { get; set; }
+
+    /// <summary>上边距。</summary>
+    public int Y { get; set; }
+
+    /// <summary>宽。</summary>
+    public int Width { get; set; }
+
+    /// <summary>高。</summary>
+    public int Height { get; set; }
+}
+
+/// <summary>缩放到。</summary>
+public sealed class MediaScaleRequest
+{
+    /// <summary>宽。</summary>
+    public int Width { get; set; }
+
+    /// <summary>高。</summary>
+    public int Height { get; set; }
 }
 
 /// <summary>评论；树形读取时带回复。</summary>
@@ -502,6 +573,9 @@ public sealed class DiscussionSettingsRequest
 /// <param name="LargeWidth">大图最大宽。</param>
 /// <param name="LargeHeight">大图最大高。</param>
 /// <param name="OrganizeByDate">按年月组织上传目录。</param>
+/// <param name="ImageDefaultAlign">插图缺省对齐：none / left / center / right。</param>
+/// <param name="ImageDefaultLink">插图缺省链接：none / file / custom。</param>
+/// <param name="ImageDefaultSize">插图缺省尺寸：尺寸名或 full。</param>
 public sealed record MediaSettingsResponse(
     int ThumbnailWidth,
     int ThumbnailHeight,
@@ -510,7 +584,10 @@ public sealed record MediaSettingsResponse(
     int MediumHeight,
     int LargeWidth,
     int LargeHeight,
-    bool OrganizeByDate);
+    bool OrganizeByDate,
+    string ImageDefaultAlign,
+    string ImageDefaultLink,
+    string ImageDefaultSize);
 
 /// <summary>改「媒体」设置；只改给了的字段。</summary>
 public sealed class MediaSettingsRequest
@@ -538,6 +615,15 @@ public sealed class MediaSettingsRequest
 
     /// <summary>按年月组织上传目录。</summary>
     public bool? OrganizeByDate { get; set; }
+
+    /// <summary>插图缺省对齐：none / left / center / right。</summary>
+    public string? ImageDefaultAlign { get; set; }
+
+    /// <summary>插图缺省链接：none / file / custom。</summary>
+    public string? ImageDefaultLink { get; set; }
+
+    /// <summary>插图缺省尺寸：尺寸名或 full。</summary>
+    public string? ImageDefaultSize { get; set; }
 }
 
 /// <summary>「隐私」设置。</summary>
@@ -1629,6 +1715,9 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(MediaResponse))]
 [JsonSerializable(typeof(PageResponse<MediaResponse>))]
 [JsonSerializable(typeof(MediaUpdateRequest))]
+[JsonSerializable(typeof(MediaMonthResponse[]))]
+[JsonSerializable(typeof(MediaEditRequest))]
+[JsonSerializable(typeof(MediaDefaultsResponse))]
 [JsonSerializable(typeof(CommentResponse))]
 [JsonSerializable(typeof(CommentResponse[]))]
 [JsonSerializable(typeof(PageResponse<CommentResponse>))]

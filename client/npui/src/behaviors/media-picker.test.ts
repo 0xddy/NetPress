@@ -1,0 +1,264 @@
+// 媒体窗口的「附件显示设置」（照 WordPress 的 AttachmentDisplay）：缺省从 /media/defaults 与 localStorage 来、
+// 改了就记住、链接到 custom 才出网址框、交回去的选择带上面板的四项、窗口里上传带「上传至」。
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { init, pickMedia, sizeChoices, type Item, type MediaChoice } from "./media-picker";
+
+const DEFAULTS = {
+  align: "none",
+  link: "none",
+  size: "medium",
+  sizes: [
+    { name: "thumbnail", label: "缩略图", width: 150, height: 150, crop: true },
+    { name: "medium", label: "中等", width: 300, height: 300, crop: false },
+    { name: "large", label: "大", width: 1024, height: 1024, crop: false },
+  ],
+};
+
+const IMAGE = {
+  id: 7,
+  url: "/media/2026/10/cover.webp",
+  title: "云海",
+  alt: "云海",
+  caption: "山顶的云海",
+  fileName: "cover.webp",
+  mimeType: "image/webp",
+  size: 40960,
+  width: 1600,
+  height: 900,
+  createdAt: "2026-10-26T08:00:00+08:00",
+  variants: {
+    thumbnail: { url: "/media/2026/10/cover-150x150.webp", width: 150, height: 150 },
+    medium: { url: "/media/2026/10/cover-300x169.webp", width: 300, height: 169 },
+  },
+};
+
+const DOC = { ...IMAGE, id: 9, url: "/media/2026/10/note.pdf", fileName: "note.pdf", mimeType: "application/pdf", width: null, height: null, variants: {} };
+
+/** 列表与 defaults 的假响应。 */
+function respond(body: unknown, headers: Record<string, string> = {}): Response {
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: (name: string) => headers[name] ?? null },
+    json: () => Promise.resolve(body),
+  } as unknown as Response;
+}
+
+let listed: unknown[] = [IMAGE];
+
+function stubFetch(): void {
+  globalThis.fetch = vi.fn((input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith("/api/v1/media/defaults")) {
+      return Promise.resolve(respond(DEFAULTS));
+    }
+
+    if (url.startsWith("/api/v1/media")) {
+      return Promise.resolve(respond({ items: listed }, { "X-Total-Count": String(listed.length), "X-Total-Pages": "1" }));
+    }
+
+    return Promise.resolve(respond(null));
+  }) as unknown as typeof fetch;
+}
+
+/** 让挂着的 Promise 都跑完（取列表、取 defaults 各一轮）。 */
+async function settle(): Promise<void> {
+  for (let round = 0; round < 6; round += 1) {
+    await Promise.resolve();
+  }
+}
+
+function dialog(): HTMLDialogElement {
+  return document.querySelector<HTMLDialogElement>("dialog.np-picker")!;
+}
+
+function panel(): HTMLElement {
+  return dialog().querySelector<HTMLElement>(".np-picker__display")!;
+}
+
+function select(id: string): HTMLSelectElement {
+  return dialog().querySelector<HTMLSelectElement>(`#${id}`)!;
+}
+
+function linkUrl(): HTMLInputElement {
+  return dialog().querySelector<HTMLInputElement>("#np-picker-link-url")!;
+}
+
+function urlRow(): HTMLElement {
+  return linkUrl().closest<HTMLElement>(".np-picker__setting")!;
+}
+
+function change(control: HTMLSelectElement, value: string): void {
+  control.value = value;
+  control.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+/** 打开窗口并选中第一格；包一层是因为 await 会把 Promise<Promise<…>> 拍平。 */
+async function open(options: Parameters<typeof pickMedia>[0] = {}): Promise<{ pending: Promise<MediaChoice[] | null> }> {
+  const pending = pickMedia({ mime: "image/", ...options });
+  await settle();
+  dialog().querySelector<HTMLElement>(".np-media-tile")!.click();
+  return { pending };
+}
+
+beforeEach(() => {
+  document.head.innerHTML = `<meta name="np-csrf" content="t0ken">`;
+  document.body.innerHTML = "";
+  // 换掉 body 后缓存的弹窗已经不在页面上：init 把它丢掉，下一次 pickMedia 重新建
+  init();
+  window.localStorage.clear();
+  listed = [IMAGE];
+  stubFetch();
+  // jsdom 不认 showModal / close
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement): void {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement): void {
+    this.open = false;
+  };
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("附件显示设置", () => {
+  it("缺省来自站点设置，没选中时整块不出", async () => {
+    const pending = pickMedia({ mime: "image/" });
+    await settle();
+    expect(panel().hidden).toBe(true);
+
+    dialog().querySelector<HTMLElement>(".np-media-tile")!.click();
+    expect(panel().hidden).toBe(false);
+    expect(panel().querySelector("h2")?.textContent).toBe("附件显示设置");
+    expect(select("np-picker-align").value).toBe("none");
+    expect(select("np-picker-link").value).toBe("none");
+    expect(select("np-picker-size").value).toBe("medium");
+    // 链接到「无」：网址框藏着
+    expect(urlRow().hidden).toBe(true);
+
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await expect(pending).resolves.toBeNull();
+  });
+
+  it("只列这张图真有的派生档，最后是全尺寸", async () => {
+    const { pending } = await open();
+    const labels = [...select("np-picker-size").options].map((option) => `${option.value}|${option.textContent ?? ""}`);
+    expect(labels).toEqual([
+      "thumbnail|缩略图 – 150 × 150",
+      "medium|中等 – 300 × 169",
+      "full|全尺寸 – 1600 × 900",
+    ]);
+
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await pending;
+  });
+
+  it("改了就记住，下次打开按记住的来", async () => {
+    const { pending: first } = await open();
+    change(select("np-picker-align"), "left");
+    change(select("np-picker-size"), "thumbnail");
+    change(select("np-picker-link"), "file");
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await first;
+
+    expect(window.localStorage.getItem("np-media-align")).toBe("left");
+    expect(window.localStorage.getItem("np-media-imgsize")).toBe("thumbnail");
+    expect(window.localStorage.getItem("np-media-urlbutton")).toBe("file");
+
+    const { pending: second } = await open();
+    expect(select("np-picker-align").value).toBe("left");
+    expect(select("np-picker-size").value).toBe("thumbnail");
+    expect(select("np-picker-link").value).toBe("file");
+    // 链接到「媒体文件」：只读显示文件地址
+    expect(urlRow().hidden).toBe(false);
+    expect(linkUrl().readOnly).toBe(true);
+    expect(linkUrl().value).toBe(IMAGE.url);
+
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await second;
+  });
+
+  it("自定义 URL 才出可填的网址框，交回去的 linkUrl 是填的那个", async () => {
+    const { pending } = await open();
+    change(select("np-picker-link"), "custom");
+    expect(urlRow().hidden).toBe(false);
+    expect(linkUrl().readOnly).toBe(false);
+    linkUrl().value = "https://example.com/a";
+    linkUrl().dispatchEvent(new Event("input", { bubbles: true }));
+
+    dialog().querySelector<HTMLButtonElement>(".np-picker__confirm, .np-btn--primary")!.click();
+    const chosen = await pending;
+    expect(chosen).toHaveLength(1);
+    expect(chosen?.[0]).toMatchObject({
+      id: 7,
+      caption: "山顶的云海",
+      align: "none",
+      link: "custom",
+      linkUrl: "https://example.com/a",
+      size: "medium",
+    });
+    expect(chosen?.[0]?.variants["thumbnail"]?.url).toBe("/media/2026/10/cover-150x150.webp");
+  });
+
+  it("记住的那一档这张图没有时退回全尺寸", async () => {
+    window.localStorage.setItem("np-media-imgsize", "large");
+    const { pending } = await open();
+    expect(select("np-picker-size").value).toBe("full");
+
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await pending;
+  });
+
+  it("非图片不出这一块", async () => {
+    listed = [DOC];
+    const pending = pickMedia({});
+    await settle();
+    dialog().querySelector<HTMLElement>(".np-media-tile")!.click();
+    expect(panel().hidden).toBe(true);
+
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await pending;
+  });
+
+  it("窗口里上传带上「上传至」", async () => {
+    const sent: FormData[] = [];
+    class FakeXhr {
+      status = 201;
+      responseText = JSON.stringify(IMAGE);
+      readonly upload = { addEventListener: (): void => {} };
+      private readonly handlers = new Map<string, () => void>();
+      open(): void {}
+      setRequestHeader(): void {}
+      addEventListener(type: string, handler: () => void): void {
+        this.handlers.set(type, handler);
+      }
+      send(body: FormData): void {
+        sent.push(body);
+        this.handlers.get("load")?.();
+      }
+    }
+
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const pending = pickMedia({ mime: "image/", attachedTo: 42 });
+    await settle();
+    const file = dialog().querySelector<HTMLInputElement>("input[type='file']")!;
+    Object.defineProperty(file, "files", { value: [new File(["x"], "cover.webp", { type: "image/webp" })], configurable: true });
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.get("attachedTo")).toBe("42");
+
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await pending;
+  });
+});
+
+describe("sizeChoices", () => {
+  it("没有宽高的图只给「全尺寸」", () => {
+    const item: Item = { ...DOC, mimeType: "image/webp" } as Item;
+    expect(sizeChoices(item, DEFAULTS.sizes)).toEqual([{ value: "full", label: "全尺寸" }]);
+  });
+});

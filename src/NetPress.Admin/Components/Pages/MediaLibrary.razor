@@ -2,7 +2,10 @@
    - 网格（缺省，upload.php?mode=grid）：白色筛选条（视图切换、类型下拉、「批量选择」、右侧「搜索媒体」）+ 方形缩略图网格；
      点缩略图是 ?media={id}，服务端直接画出「附件详情」大窗口（左大图、右信息与可编辑字段、上一张 / 下一张、「永久删除」），关是回到去掉 media 的地址。
      「批量选择」是 ?select=1：缩略图变成复选框，筛选条换成「永久删除 / 取消」。
-   - 列表（?mode=list，WP_List_Table）：筛选条 + 上下两条 tablenav（批量操作、分页）+「文件 / 作者 / 日期」表格。
+   - 列表（?mode=list，WP_List_Table）：筛选条 + 上下两条 tablenav（批量操作、分页）+「文件 / 作者 / 上传至 / 日期」表格；
+     「上传至」列（column_parent）挂着的写标题 +「分离」，没挂的写「（尚未附加）」+「现在附加到文章或页面」（?attach={id} 打开查找浮层，
+     浮层里选一条内容再提交 attach 动作）；批量操作里也有「现在附加到文章或页面」。
+   - 两种模式都有「全部日期」下拉（?m=yyyymm）与类型下拉里的「孤立」（?mime=detached）。
    - 「添加媒体文件」是 ?upload=1，整页换成 media-new.php 的上传区（4px 虚线框）；npui.js 接管后逐个上传、显示进度，没有 JS 时整张表单提交。
    改字段、删除、上传都提交到 /admin/_actions/media，做完写闪存 cookie、302 回来。
    有脚本时网格照 WordPress 7.1 的媒体网格（npui 的 media-library 行为，挂在 [data-np-media-grid]）：筛选与搜索就地换（搜索停 500ms、2 个字起），
@@ -87,7 +90,7 @@
 <form method="get" action="@query.Path" id="np-filters">
   @foreach (var hidden in query.Hidden())
   {
-    if (hidden.Key is not ("mime" or "q" or "view" or "mode"))
+    if (hidden.Key is not ("mime" or "m" or "q" or "view" or "mode"))
     {
       <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
     }
@@ -130,6 +133,18 @@
               <option value="@type.Key" selected="@(type.Key == _model.Type)">@type.Label</option>
             }
           </select>
+          @if (_model.Months.Count > 0)
+          {
+            @* 「全部日期」下拉（列表模式 months_dropdown 的 select[name=m]；网格模式是 media-attachment-date-filters，放在类型下拉旁边） *@
+            <label class="np-sr" for="np-filter-date">按日期筛选</label>
+            <select class="np-select" id="np-filter-date" name="m" data-np-autosubmit="@(list ? null : "")">
+              <option value="0" selected="@(_model.Month.Length == 0)">全部日期</option>
+              @foreach (var month in _model.Months)
+              {
+                <option value="@month.Key" selected="@(month.Key == _model.Month)">@month.Label</option>
+              }
+            </select>
+          }
           @if (list)
           {
             <button type="submit" class="np-btn np-btn--sm">筛选</button>
@@ -168,6 +183,11 @@
             <select class="np-select" id="np-bulk-action" name="action" form="np-media-bulk">
               <option value="">批量操作</option>
               <option value="delete" data-np-danger="@WarnBulkDelete">永久删除</option>
+              @if (_model.CanAttach)
+              {
+                @* WordPress 的 bulk attach：选了媒体点「应用」打开查找浮层（没有脚本时先 302 回来把浮层打开） *@
+                <option value="attach">现在附加到文章或页面</option>
+              }
             </select>
             <button type="submit" class="np-btn" form="np-media-bulk" data-np-bulk-apply>应用</button>
           }
@@ -182,7 +202,7 @@
         <ChildContent>
           @if (_model.Rows.Count == 0)
           {
-            <NpTableEmpty Columns="4" Title="未找到媒体文件。" />
+            <NpTableEmpty Columns="5" Title="未找到媒体文件。" />
           }
           @foreach (var row in _model.Rows)
           {
@@ -231,6 +251,39 @@
                   @row.AuthorName
                 }
               </td>
+              @* 「上传至」列（column_parent）：挂着的写标题（能编辑那条就链到它）+「分离」；没挂的写「（尚未附加）」+ 打开查找浮层的「现在附加到文章或页面」 *@
+              <td class="pg-media__col-parent">
+                @if (row.Parent is { } parent)
+                {
+                  if (!parent.Readable)
+                  {
+                    <text>（私密文章）</text>
+                  }
+                  else if (parent.EditUrl is { } editUrl)
+                  {
+                    <strong><a href="@editUrl">@parent.Title</a></strong>
+                  }
+                  else
+                  {
+                    <strong>@parent.Title</strong>
+                  }
+
+                  if (row.CanEdit)
+                  {
+                    <br />
+                    <button type="submit" class="pg-media__detach" form="np-media-bulk" name="action" value="@("detach:" + id)" aria-label="@("从「" + parent.Title + "」分离")">分离</button>
+                  }
+                }
+                else
+                {
+                  <text>（尚未附加）</text>
+                  if (row.CanEdit)
+                  {
+                    <br />
+                    <a class="pg-media__attach" href="@query.With("attach", id, resetPage: false)" aria-label="@("附加「" + title + "」到已有内容")" data-np-media-attach="@id">现在附加到文章或页面</a>
+                  }
+                }
+              </td>
               <td class="pg-media__col-date"><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Ago(item.CreatedAt)</time></td>
             </tr>
           }
@@ -246,6 +299,10 @@
             <select class="np-select" id="np-bulk-action-bottom" data-np-bulk-mirror="np-bulk-action">
               <option value="">批量操作</option>
               <option value="delete">永久删除</option>
+              @if (_model.CanAttach)
+              {
+                <option value="attach">现在附加到文章或页面</option>
+              }
             </select>
             <button type="submit" class="np-btn" form="np-media-bulk" data-np-bulk-apply>应用</button>
           }
@@ -291,6 +348,59 @@
     }
   </section>
 </form>
+
+@if (list && (_model.CanAttach || _model.Attaching.Count > 0))
+{
+  var attachIds = string.Join(",", _model.Attaching.Select(Str));
+  @* 查找浮层（template.php 的 find_posts_div + js/media.js 的 findPosts）：黑遮罩 + 600 宽的白框，
+     标题「附加到已有内容」、搜索框与「搜索」、结果表（每行一个 radio，点整行就选中）、右下「选择」。
+     没有脚本时：地址带 attach={媒体 ID} 就是开着，搜索是下面那张 GET 表单（回到本页，候选重新列一遍），
+     「选择」提交 np-media-attach 那张 POST 表单；有脚本时就地开合、就地取候选。 *@
+  <div class="pg-media__find" hidden="@(_model.Attaching.Count == 0)" data-np-media-find>
+    <a class="pg-media__find-overlay" href="@listUrl" tabindex="-1" aria-hidden="true" data-np-media-find-close></a>
+    <div class="pg-media__find-box" role="dialog" aria-modal="true" aria-labelledby="np-media-find-title">
+      <div class="pg-media__find-head">
+        <h2 class="pg-media__find-title" id="np-media-find-title">附加到已有内容</h2>
+        <a class="pg-media__find-close" href="@listUrl" data-np-media-find-close><span class="np-sr">关闭媒体附件面板</span><NpIcon Name="close" Size="20" /></a>
+      </div>
+      <div class="pg-media__find-inside">
+        <div class="pg-media__find-search">
+          <label class="np-sr" for="np-media-find-input">搜索</label>
+          <input class="np-input" id="np-media-find-input" type="search" name="ps" value="@_model.FindSearch" form="np-media-find-form" />
+          <button type="submit" class="np-btn np-btn--sm" form="np-media-find-form" data-np-media-find-search>搜索</button>
+          <span class="np-spinner" hidden data-np-media-find-spinner></span>
+        </div>
+        <div class="pg-media__find-results" data-np-media-find-results>
+          @FoundTable(_model.Finding)
+        </div>
+      </div>
+      <div class="pg-media__find-buttons">
+        <button type="submit" class="np-btn np-btn--primary" form="np-media-attach" data-np-media-find-submit>选择</button>
+      </div>
+    </div>
+  </div>
+  <form method="get" action="@query.Path" id="np-media-find-form" class="np-sr">
+    @foreach (var hidden in query.Hidden())
+    {
+      if (hidden.Key is not ("view" or "mode"))
+      {
+        <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+      }
+    }
+    <input type="hidden" name="mode" value="list" />
+    <input type="hidden" name="attach" value="@attachIds" />
+    @if (query.Search is { } term)
+    {
+      <input type="hidden" name="q" value="@term" />
+    }
+  </form>
+  <form method="post" action="@Endpoints.MediaActionEndpoints.MediaPath" id="np-media-attach" class="np-sr">
+    <AntiforgeryToken />
+    <input type="hidden" name="action" value="attach" />
+    <input type="hidden" name="returnUrl" value="@listUrl" />
+    <input type="hidden" name="ids" value="@attachIds" data-np-media-affected />
+  </form>
+}
 
 @if (_model.Detail is { } detail)
 {
@@ -351,6 +461,21 @@
           <div class="pg-media__facts">
             <div><strong>上传于：</strong>@Clock.Local(item.CreatedAt).ToString("yyyy年M月d日", System.Globalization.CultureInfo.InvariantCulture)</div>
             <div><strong>上传者：</strong>@(detail.AuthorName ?? "—")</div>
+            @if (detail.Parent is { } parent)
+            {
+              @* 「上传至：」（media-template.php 的 uploaded-to）：没挂就不出这一行；详情里没有附加按钮，同 WordPress *@
+              <div>
+                <strong>上传至：</strong>
+                @if (parent.EditUrl is { } parentUrl)
+                {
+                  <a href="@parentUrl">@parent.Title</a>
+                }
+                else
+                {
+                  @parent.Title
+                }
+              </div>
+            }
             <div><strong>文件名：</strong>@item.FileName</div>
             <div><strong>文件类型：</strong>@item.MimeType</div>
             <div><strong>文件大小：</strong>@detail.Size</div>
@@ -400,6 +525,12 @@
             </div>
           </div>
           <div class="pg-media__actions">
+            @if (detail.CanEdit && item.IsImage)
+            {
+              @* 同 WordPress 附件详情的「编辑图片」：NetPress 的编辑器在单独一页（image-edit.php 的裁剪 / 旋转 / 翻转 / 缩放 / 还原） *@
+              <a href="@($"/admin/media/{item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/edit-image")">编辑图片</a>
+              <span aria-hidden="true">|</span>
+            }
             <a href="@detail.Url" target="_blank" rel="noopener" data-enhance-nav="false">查看媒体文件</a>
             <span aria-hidden="true">|</span>
             <a href="@detail.Url" download="@item.FileName" data-enhance-nav="false">下载文件</a>
@@ -509,6 +640,39 @@
         }
     };
 
+    /// <summary>查找浮层里的结果表（照 wp_ajax_find_posts 回的那张表）：每行一个 radio，挂在附加表单上；点整行就选中（脚本做）。</summary>
+    private static RenderFragment FoundTable(IReadOnlyList<MediaFindRow> rows) => __builder =>
+    {
+        <table class="np-table pg-media__find-table">
+          <thead>
+            <tr>
+              <th scope="col" class="pg-media__found-radio"><span class="np-sr">选择</span></th>
+              <th scope="col">标题</th>
+              <th scope="col">类型</th>
+              <th scope="col">日期</th>
+              <th scope="col">状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (rows.Count == 0)
+            {
+              <tr><td colspan="5">找不到条目。</td></tr>
+            }
+            @foreach (var found in rows)
+            {
+              var id = "np-found-" + Str(found.Id);
+              <tr data-np-media-found>
+                <td class="pg-media__found-radio"><input type="radio" id="@id" name="found_post_id" value="@Str(found.Id)" form="np-media-attach" /></td>
+                <td><label for="@id">@found.Title</label></td>
+                <td>@found.TypeLabel</td>
+                <td>@found.Date</td>
+                <td>@found.Status</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+    };
+
     /// <summary>列表的表头一行（thead 与 tfoot 各一份）。</summary>
     private static RenderFragment HeaderRow(string checkId) => __builder =>
     {
@@ -516,6 +680,7 @@
           <td class="np-col-check"><label class="np-sr" for="@checkId">全选</label><input type="checkbox" id="@checkId" data-np-check-all="np-media-bulk" /></td>
           <th scope="col" class="pg-media__col-file">文件</th>
           <th scope="col" class="pg-media__col-author">作者</th>
+          <th scope="col" class="pg-media__col-parent">上传至</th>
           <th scope="col" class="pg-media__col-date">日期</th>
         </tr>
     };

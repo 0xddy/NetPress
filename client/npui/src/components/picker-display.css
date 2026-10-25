@@ -1,0 +1,11 @@
+/* ───────────────────────── 17b. 媒体窗口的「附件显示设置」（WordPress 的 .attachment-display-settings） ─────────────────────────
+   位置照 media-views.js：在右栏「附件详情」下面，整块宽 100%；标题是小号粗体的 h2（同 .np-picker__side-title），
+   下面每项一行「右对齐小号标签 + 控件」，盒模型沿用 picker.css 的 .np-picker__setting 网格。
+   选 custom 才出「网址」框（.setting.hidden 在 WordPress 里是 display: none，这里用 hidden 属性）。 */
+.np-picker__display { padding-bottom: 16px; }
+.np-picker__display[hidden] { display: none; }
+.np-picker__display > h2 { margin: 24px 0 8px; }
+.np-picker__display .np-picker__setting[hidden] { display: none; }
+/* WordPress 的 .media-sidebar .setting select { max-width: 65% }：下拉不撑满，文本框撑满 */
+.np-picker__display .np-select { max-width: 100%; }
+.np-picker__display .np-input { width: 100%; }

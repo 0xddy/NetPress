@@ -67,6 +67,12 @@ public sealed record MediaItem
     /// <summary>上传者。</summary>
     public long? AuthorId { get; init; }
 
+    /// <summary>「上传至」：挂在哪条内容下（从编辑器里上传时记下的那篇；同 WordPress 附件的 <c>post_parent</c>）；<see langword="null"/> 未附加。那条内容删了会自动解开。</summary>
+    public long? AttachedTo { get; init; }
+
+    /// <summary>编辑图片前的原件路径；编辑过（<c>Path</c> 已是另存的 <c>-e{时间戳}</c> 文件）才有，「还原原始图片」靠它；没编辑过为 <see langword="null"/>。</summary>
+    public string? OriginalPath { get; init; }
+
     /// <summary>原件的公开地址。</summary>
     public required string Url { get; init; }
 
@@ -76,6 +82,9 @@ public sealed record MediaItem
     /// <summary>是否图片。</summary>
     public bool IsImage => MimeType.StartsWith("image/", StringComparison.Ordinal);
 
+    /// <summary>编辑过图片、原件还留着，可以还原。</summary>
+    public bool CanRestore => OriginalPath is not null;
+
     /// <summary>按值比较（派生尺寸按内容比）。</summary>
     /// <param name="other">另一个媒体。</param>
     /// <returns>相等时为 <see langword="true"/>。</returns>
@@ -83,7 +92,8 @@ public sealed record MediaItem
         other is not null
         && Id == other.Id && Uid == other.Uid && Title == other.Title && Alt == other.Alt && Caption == other.Caption && FileName == other.FileName
         && Storage == other.Storage && Path == other.Path && MimeType == other.MimeType && Size == other.Size && Width == other.Width && Height == other.Height
-        && Sha256 == other.Sha256 && FocalPoint == other.FocalPoint && AuthorId == other.AuthorId && Url == other.Url && CreatedAt == other.CreatedAt
+        && Sha256 == other.Sha256 && FocalPoint == other.FocalPoint && AuthorId == other.AuthorId && AttachedTo == other.AttachedTo && OriginalPath == other.OriginalPath
+        && Url == other.Url && CreatedAt == other.CreatedAt
         && Variants.Count == other.Variants.Count && Variants.All(v => other.Variants.TryGetValue(v.Key, out var variant) && variant == v.Value);
 
     /// <inheritdoc />
@@ -113,6 +123,9 @@ public sealed record MediaUpload
 
     /// <summary>上传者。</summary>
     public long? AuthorId { get; init; }
+
+    /// <summary>「上传至」：从哪条内容的编辑器里上传的（同 WordPress 的 <c>post_parent</c>）；内容要存在且不是媒体，否则上传被拒。</summary>
+    public long? AttachedTo { get; init; }
 }
 
 /// <summary>媒体查询。不可变。</summary>
@@ -132,6 +145,18 @@ public sealed record MediaQuery
 
     /// <summary>上传者。</summary>
     public long? AuthorId { get; init; }
+
+    /// <summary>只要挂在这条内容下的（「上传至」）。</summary>
+    public long? AttachedTo { get; init; }
+
+    /// <summary>只要没挂在任何内容下的（WordPress 媒体库的「未附加」）。</summary>
+    public bool Unattached { get; init; }
+
+    /// <summary>只要这一年的（按站点时区的上传时间）；与 <see cref="Month"/> 一起用。</summary>
+    public int? Year { get; init; }
+
+    /// <summary>只要这一月的（1–12，按站点时区）；要配 <see cref="Year"/>。</summary>
+    public int? Month { get; init; }
 
     /// <summary>页码，从 1 起。</summary>
     public int Page { get; init; } = 1;
@@ -217,9 +242,81 @@ public static class MediaHooks
     /// <summary>上传完成、已入库。</summary>
     public static readonly ActionHook<MediaUploaded> Uploaded = new("media.uploaded");
 
+    /// <summary>编辑图片或还原原图之后：原件已换、派生尺寸已重做（缓存与 CDN 该失效了）。</summary>
+    public static readonly ActionHook<MediaItem> Edited = new("media.edited");
+
     /// <summary>删除后（文件已删）。</summary>
     public static readonly ActionHook<MediaItem> Deleted = new("media.deleted");
 }
+
+/// <summary>媒体库里有上传记录的一个月（站点时区），媒体库「所有日期」下拉用。</summary>
+/// <param name="Year">年。</param>
+/// <param name="Month">月（1–12）。</param>
+/// <param name="Count">这个月的媒体数。</param>
+public sealed record MediaMonth(int Year, int Month, int Count);
+
+/// <summary>裁剪：原图像素坐标，左上角与宽高。</summary>
+/// <param name="X">左边距。</param>
+/// <param name="Y">上边距。</param>
+/// <param name="Width">宽。</param>
+/// <param name="Height">高。</param>
+public sealed record ImageCrop(int X, int Y, int Width, int Height);
+
+/// <summary>缩放到的尺寸（只缩小，不放大）。</summary>
+/// <param name="Width">目标宽。</param>
+/// <param name="Height">目标高。</param>
+public sealed record ImageScale(int Width, int Height);
+
+/// <summary>翻转方向。</summary>
+public enum ImageFlip
+{
+    /// <summary>水平翻转（左右镜像）。</summary>
+    Horizontal,
+
+    /// <summary>垂直翻转（上下镜像）。</summary>
+    Vertical,
+}
+
+/// <summary>编辑图片的一步，四选一（同 WordPress image-edit 的 history：<c>c</c> 裁剪、<c>r</c> 旋转、<c>f</c> 翻转，加缩放）。按顺序作用在前一步的结果上。</summary>
+public sealed record ImageOperation
+{
+    /// <summary>裁剪。</summary>
+    public ImageCrop? Crop { get; init; }
+
+    /// <summary>旋转角度：同 WordPress 的 <c>r</c>——90 向左（逆时针）、-90 向右（顺时针）、180。</summary>
+    public int? Rotate { get; init; }
+
+    /// <summary>翻转。</summary>
+    public ImageFlip? Flip { get; init; }
+
+    /// <summary>缩放。</summary>
+    public ImageScale? Scale { get; init; }
+
+    /// <summary>恰好给了一样，且数值合法（裁剪宽高为正、旋转是 ±90 / 180、缩放宽高为正）。</summary>
+    public bool IsValid =>
+        (Crop is not null ? 1 : 0) + (Rotate is not null ? 1 : 0) + (Flip is not null ? 1 : 0) + (Scale is not null ? 1 : 0) == 1
+        && (Crop is null || (Crop.X >= 0 && Crop.Y >= 0 && Crop.Width > 0 && Crop.Height > 0))
+        && (Rotate is null || Rotate is 90 or -90 or 180 or -180 or 270)
+        && (Scale is null || (Scale.Width > 0 && Scale.Height > 0));
+}
+
+/// <summary>编辑的结果作用到哪些尺寸（WordPress 的「应用更改到」）。</summary>
+public enum ImageEditTarget
+{
+    /// <summary>所有图片尺寸：原件另存，派生全部重做。</summary>
+    All,
+
+    /// <summary>只有缩略图：原件不动，只按编辑结果重出缩略图。</summary>
+    Thumbnail,
+
+    /// <summary>除缩略图外全部：原件另存、派生重做，缩略图留原来的。</summary>
+    AllButThumbnail,
+}
+
+/// <summary>一次图片编辑。</summary>
+/// <param name="Operations">按顺序的步骤，至少一步。</param>
+/// <param name="Target">作用到哪些尺寸。</param>
+public sealed record ImageEdit(IReadOnlyList<ImageOperation> Operations, ImageEditTarget Target = ImageEditTarget.All);
 
 /// <summary>媒体库：上传、查询、删除、取地址（17「数据访问规则」）。请求作用域服务。</summary>
 public interface IMediaLibrary
@@ -277,6 +374,40 @@ public interface IMediaLibrary
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>重做后的媒体；不存在为 <see langword="null"/>（不是图片、原件丢了时原样返回）。</returns>
     Task<MediaItem?> RegenerateAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>媒体库里有上传记录的月份（站点时区），最近的在前；「所有日期」下拉用。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>月份与各月条数。</returns>
+    Task<IReadOnlyList<MediaMonth>> MonthsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>「上传至」：把媒体挂到一条内容下，或解开（WordPress 的附加 / 分离）。</summary>
+    /// <param name="id">媒体 ID。</param>
+    /// <param name="contentId">内容 ID；<see langword="null"/> 解开。内容要存在且不是媒体。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>改后的媒体。</returns>
+    /// <exception cref="Contents.ContentNotFoundException">媒体或内容不存在。</exception>
+    /// <exception cref="Contents.ContentException">内容是媒体。</exception>
+    Task<MediaItem> AttachAsync(long id, long? contentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 编辑图片（同 WordPress image-edit）：按步骤裁剪 / 旋转 / 翻转 / 缩放。作用到所有尺寸时原件另存为 <c>{主干}-e{时间戳}.{扩展名}</c>、
+    /// 第一次编辑留下的原件记在 <c>OriginalPath</c>（可还原），派生尺寸按目标重做；只作用到缩略图时原件不动。之后触发 <c>Media.Edited</c>。
+    /// </summary>
+    /// <param name="id">媒体 ID。</param>
+    /// <param name="edit">步骤与作用范围。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>编辑后的媒体。</returns>
+    /// <exception cref="Contents.ContentNotFoundException">媒体不存在。</exception>
+    /// <exception cref="Contents.ContentException">不是能编辑的图片、步骤不合法、裁剪越界、原件丢了或解不开。</exception>
+    Task<MediaItem> EditImageAsync(long id, ImageEdit edit, CancellationToken cancellationToken = default);
+
+    /// <summary>还原原始图片：换回 <c>OriginalPath</c> 的原件、删掉编辑另存的文件、派生尺寸重做；之后触发 <c>Media.Edited</c>。没编辑过就原样返回。</summary>
+    /// <param name="id">媒体 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>还原后的媒体。</returns>
+    /// <exception cref="Contents.ContentNotFoundException">媒体不存在。</exception>
+    /// <exception cref="Contents.ContentException">原件丢了。</exception>
+    Task<MediaItem> RestoreOriginalAsync(long id, CancellationToken cancellationToken = default);
 }
 
 /// <summary>文件存储（20「媒体」）：本地磁盘，或 S3 兼容存储。每个 Shell 一份。</summary>
@@ -380,6 +511,14 @@ public interface IImageResizer
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果；类型不支持或解不开时为 <see cref="ImageResizeSet.Empty"/>。</returns>
     Task<ImageResizeSet> ResizeAsync(ReadOnlyMemory<byte> source, string mimeType, IReadOnlyList<ImageSize> sizes, CancellationToken cancellationToken = default);
+
+    /// <summary>编辑：解码一次、EXIF 方向转正，再按顺序裁剪 / 旋转 / 翻转 / 缩放（缩放只缩小），按原格式编码。</summary>
+    /// <param name="source">原图内容。</param>
+    /// <param name="mimeType">按魔数识别出来的类型。</param>
+    /// <param name="operations">步骤（都要 <see cref="ImageOperation.IsValid"/>）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果；类型不支持、解不开或裁剪越界时为 <see langword="null"/>。</returns>
+    Task<ImageResizeResult?> TransformAsync(ReadOnlyMemory<byte> source, string mimeType, IReadOnlyList<ImageOperation> operations, CancellationToken cancellationToken = default);
 }
 
 /// <summary>核心预置的尺寸名。</summary>

@@ -209,6 +209,13 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         default: "none",
       },
       link: { type: "url", title: "链接", default: "" },
+      // 「附件显示设置」的「尺寸」：没给 src、按 media 取地址时服务端照它选派生档（ImageBlock 的 Size）
+      size: {
+        type: "enum",
+        title: "尺寸",
+        values: ["thumbnail", "medium", "large", "full"],
+        default: "full",
+      },
     },
     content: { kind: "none" },
     supports: { align: ["left", "center", "right", "wide", "full"], anchor: true },

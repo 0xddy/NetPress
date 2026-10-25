@@ -76,3 +76,16 @@ main:focus-visible {
 .must-log-in { color: var(--np-color-muted, #656d76); }
 .comment-respond { margin-top: 1.5rem; }
 .comment-reply-title { margin: 0 0 .5rem; font-size: .9em; }
+
+/* 对齐与图片说明（核心功能补齐第 4 周「附件显示设置」）：经典编辑器插入的 alignX / wp-caption / size-* */
+.alignleft { float: left; margin: .5em 1.5em 1em 0; }
+.alignright { float: right; margin: .5em 0 1em 1.5em; }
+.aligncenter { display: block; margin-left: auto; margin-right: auto; }
+.alignnone { margin: .5em 0 1em; }
+img.alignleft,
+img.alignright,
+img.aligncenter,
+img.alignnone { height: auto; max-width: 100%; }
+.wp-caption { max-width: 100%; margin-bottom: 1.5em; }
+.wp-caption img { display: block; height: auto; max-width: 100%; margin: 0; }
+.wp-caption-text { margin: .5em 0 0; color: var(--np-color-muted, #656d76); font-size: .9em; text-align: center; }

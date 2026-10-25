@@ -86,7 +86,7 @@
   <tr><td><code>/api/v1/content/{type}</code></td><td>任意内容类型的列表与增删改查；类型注册即出现</td></tr>
   <tr><td><code>/api/v1/content/{type}/{id}/revisions</code></td><td>修订</td></tr>
   <tr><td><code>/api/v1/terms/{taxonomy}</code></td><td>术语</td></tr>
-  <tr><td><code>/api/v1/media</code></td><td>上传（分片）、列表、元数据</td></tr>
+  <tr><td><code>/api/v1/media</code></td><td>上传（分片未做；<code>attachedTo</code>）、列表（<code>attachedTo</code> / <code>unattached</code> / <code>month=yyyyMM</code>）、<code>months</code>、<code>defaults</code>（附件显示设置的缺省与可选尺寸）、元数据（含 <code>attachedTo</code>，0 解开）、<code>{id}/edit</code>（裁剪 / 旋转 / 翻转 / 缩放）与 <code>{id}/restore</code>；响应带 <code>variants</code>、<code>canRestore</code></td></tr>
   <tr><td><code>/api/v1/users</code>、<code>/api/v1/me</code></td><td>用户、当前用户</td></tr>
   <tr><td><code>/api/v1/comments</code>、<code>/api/v1/menus</code>、<code>/api/v1/settings/{key}</code></td><td>评论、菜单、设置</td></tr>
   <tr><td><code>/api/v1/blocks</code>、<code>/api/v1/blocks/render</code></td><td>区块定义、服务端预览</td></tr>

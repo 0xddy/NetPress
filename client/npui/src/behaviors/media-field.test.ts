@@ -59,7 +59,13 @@ describe("[data-np-media-field]", () => {
         thumbUrl: "/media/cover.webp",
         alt: "云海",
         title: "cover.webp",
+        caption: "",
         mimeType: "image/webp",
+        variants: {},
+        align: "none",
+        link: "none",
+        linkUrl: "",
+        size: "full",
       },
     ]);
     const events: string[] = [];
@@ -91,7 +97,19 @@ describe("[data-np-media-field]", () => {
 
   it("移除清空并把文案改回「选择」", async () => {
     picked.push([
-      { id: 7, url: "/media/cover.webp", alt: "", title: "cover.webp", mimeType: "image/webp" },
+      {
+        id: 7,
+        url: "/media/cover.webp",
+        alt: "",
+        title: "cover.webp",
+        caption: "",
+        mimeType: "image/webp",
+        variants: {},
+        align: "none",
+        link: "none",
+        linkUrl: "",
+        size: "full",
+      },
     ]);
     pick().click();
     await settle();

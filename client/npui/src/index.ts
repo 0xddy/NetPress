@@ -21,6 +21,7 @@ import * as dismiss from "./behaviors/dismiss";
 import * as editor from "./behaviors/editor";
 import * as health from "./behaviors/health";
 import * as hint from "./behaviors/hint";
+import * as imageEdit from "./behaviors/image-edit";
 import * as fileEditor from "./behaviors/file-editor";
 import * as inlineEdit from "./behaviors/inline-edit";
 import * as leave from "./behaviors/leave";
@@ -106,6 +107,7 @@ function init(): void {
   copy.init();
   mediaPicker.init();
   mediaLibrary.init();
+  imageEdit.init();
   mediaField.init();
   menus.init();
   modulePage.init();

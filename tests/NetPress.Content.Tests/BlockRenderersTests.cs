@@ -181,6 +181,14 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal(
             "<figure class=\"np-image\"><img src=\"/a.webp\" alt=\"图\" loading=\"lazy\" decoding=\"async\"></figure>\n",
             (await RenderAsync("""{ "type": "core/image", "attrs": { "url": "/a.webp", "alt": "图" } }""")).Html.Value);
+
+        // 「附件显示设置」选的尺寸：有那一档就用它的地址与宽高；full 或没那一档就是原件
+        Assert.Equal(
+            "<figure class=\"np-image\"><img src=\"/media/a-150x150.webp\" alt=\"甲图\" width=\"150\" height=\"150\" loading=\"lazy\" decoding=\"async\"></figure>\n",
+            (await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "size": "thumbnail" } }""")).Html.Value);
+        Assert.Equal(
+            "<figure class=\"np-image\"><img src=\"/media/a.webp\" alt=\"甲图\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\"></figure>\n",
+            (await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "size": "full" } }""")).Html.Value);
     }
 
     [Fact]
@@ -250,13 +258,17 @@ public sealed class CoreBlockRendererHtmlTests
     /// <summary>只认 1 和 2 两个 ID 的媒体库。</summary>
     private sealed class FakeMediaLibrary : IMediaLibrary
     {
-        private static readonly MediaItem A = Item(1, "a.webp", "甲图", 800, 600);
+        private static readonly MediaItem A = Item(1, "a.webp", "甲图", 800, 600) with
+        {
+            Variants = new Dictionary<string, MediaVariant>(StringComparer.Ordinal) { ["thumbnail"] = new MediaVariant("a-150x150.webp", 150, 150, "image/webp") },
+        };
+
         private static readonly MediaItem B = Item(2, "b.webp", "", null, null);
 
         public Task<MediaItem?> GetAsync(long id, CancellationToken cancellationToken = default) =>
             Task.FromResult<MediaItem?>(id switch { 1 => A, 2 => B, _ => null });
 
-        public string UrlFor(MediaItem item, string? size = null) => item.Url;
+        public string UrlFor(MediaItem item, string? size = null) => size is not null && item.Variants.TryGetValue(size, out var variant) ? "/media/" + variant.Path : item.Url;
 
         public Task<MediaSaveResult> UploadAsync(MediaUpload upload, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
@@ -269,6 +281,14 @@ public sealed class CoreBlockRendererHtmlTests
         public Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<MediaItem?> RegenerateAsync(long id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<MediaMonth>> MonthsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<MediaItem> AttachAsync(long id, long? contentId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<MediaItem> EditImageAsync(long id, ImageEdit edit, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<MediaItem> RestoreOriginalAsync(long id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         private static MediaItem Item(long id, string name, string alt, int? width, int? height) => new()
         {

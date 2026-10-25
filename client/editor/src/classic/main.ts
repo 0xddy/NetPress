@@ -11,7 +11,7 @@ import type { Node as PmNode } from "prosemirror-model";
 import { EditorState, type Command } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { splitListItem } from "prosemirror-schema-list";
-import { mediaPicker } from "@netpress/editor-sdk";
+import { mediaPicker, type MediaChoice } from "@netpress/editor-sdk";
 import { DASHICON_PATHS, FILLED_ICON_PATHS } from "../../../editor-sdk/src/ui/icons.g";
 import {
   clearFormatting,
@@ -564,19 +564,20 @@ class ClassicEditor {
       return;
     }
 
-    const chosen = await pick({ multiple: true, title: "添加媒体", button: "插入至文章" });
+    const parent = Number(this.wrap.dataset["npContentId"] ?? "");
+    const chosen = await pick({
+      multiple: true,
+      title: "添加媒体",
+      button: "插入至文章",
+      ...(Number.isFinite(parent) && parent > 0 ? { attachedTo: parent } : {}),
+    });
     if (chosen === null || chosen.length === 0) {
       return;
     }
 
     const html = chosen
       .filter((m) => m.url !== undefined)
-      .map((m) => ({ ...m, url: m.url ?? "" }))
-      .map((m) =>
-        m.mimeType?.startsWith("image/") === true || m.width !== undefined
-          ? `<img src="${attr(m.url)}" alt="${attr(m.alt ?? "")}"${m.width ? ` width="${m.width}"` : ""}${m.height ? ` height="${m.height}"` : ""} />`
-          : `<a href="${attr(m.url)}">${escapeText(m.title ?? m.url)}</a>`,
-      )
+      .map((m) => sendToEditor(m))
       .join("\n");
     if (this.mode === "html" || this.view === null) {
       this.insertText(html, html.length);
@@ -630,6 +631,54 @@ function button(cmd: string, label: string, content: string, extra = ""): HTMLBu
   b.setAttribute("aria-label", label);
   b.innerHTML = content;
   return b;
+}
+
+/**
+ * 媒体窗口「插入至文章」的 HTML，照 WordPress 的 get_image_send_to_editor / get_image_tag / img_caption_shortcode：
+ * - 图片：`<img src alt width height class="align{对齐} size-{尺寸名} wp-image-{id}" />`（对齐 none 也写 alignnone）；
+ *   「链接到」不是无时整体包 `<a href>`；有说明时按前台 HTML5 的输出包 `<figure class="wp-caption align{对齐}">`，
+ *   这时 img 的 class 里没有 align（同 image_add_caption 的做法），对齐在 figure 上。
+ * - 非图片：`<a href>标题</a>`。
+ */
+export function sendToEditor(media: MediaChoice): string {
+  const url = media.url ?? "";
+  const image = media.mimeType?.startsWith("image/") === true || media.width !== undefined;
+  if (!image) {
+    return `<a href="${attr(url)}">${escapeText(media.title ?? url)}</a>`;
+  }
+
+  const size = media.size ?? "full";
+  const variant = size !== "full" ? media.variants?.[size] : undefined;
+  const src = variant?.url ?? url;
+  const width = variant?.width ?? media.width;
+  const height = variant?.height ?? media.height;
+  const align = media.align ?? "none";
+  const caption = media.caption ?? "";
+  // 有说明时对齐挪到 figure 上
+  const classes = [...(caption ? [] : [`align${align}`]), `size-${size}`, `wp-image-${String(media.id)}`];
+  let html =
+    `<img src="${attr(src)}" alt="${attr(media.alt ?? "")}"` +
+    (width ? ` width="${String(width)}"` : "") +
+    (height ? ` height="${String(height)}"` : "") +
+    ` class="${attr(classes.join(" "))}" />`;
+  const href = media.link === "file" ? url : media.link === "custom" ? (media.linkUrl ?? "") : "";
+  if (href) {
+    html = `<a href="${attr(href)}">${html}</a>`;
+  }
+
+  // 说明要有宽才能出 figure（同 image_add_caption：匹配不到 width= 就原样返回）
+  if (!caption || !width) {
+    return html;
+  }
+
+  const id = `attachment_${String(media.id)}`;
+  const captionId = `caption-attachment-${String(media.id)}`;
+  return (
+    `<figure id="${attr(id)}" aria-describedby="${attr(captionId)}" style="width: ${String(width)}px" class="wp-caption align${attr(align)}">` +
+    html +
+    `<figcaption id="${attr(captionId)}" class="wp-caption-text">${escapeText(caption)}</figcaption>` +
+    `</figure>`
+  );
 }
 
 function attr(value: string): string {

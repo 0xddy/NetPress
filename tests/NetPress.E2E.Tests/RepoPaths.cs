@@ -12,10 +12,13 @@ internal static class RepoPaths
     /// <summary>仓库根：从输出目录往上找 <c>NetPress.slnx</c>。</summary>
     public static string Root { get; } = FindRoot();
 
-    /// <summary>某个项目的产物目录。</summary>
+    /// <summary>产物根：测试程序集所在的那一份（<c>artifacts</c>，或 <c>-p:ArtifactsPath=…</c> 换到的 <c>artifacts-alt</c>），输出目录往上三层。</summary>
+    public static string Artifacts { get; } = Path.GetFullPath(Path.Combine(TestOutput, "..", "..", ".."));
+
+    /// <summary>某个项目的产物目录（与测试程序集同一份产物）。</summary>
     /// <param name="project">项目名（产物目录名）。</param>
     /// <returns>绝对路径。</returns>
-    public static string Bin(string project) => Path.Combine(Root, "artifacts", "bin", project, Configuration);
+    public static string Bin(string project) => Path.Combine(Artifacts, "bin", project, Configuration);
 
     /// <summary>命令行的入口程序集（程序集名是 <c>netpress</c>）。</summary>
     public static string CliDll { get; } = Path.Combine(Bin("NetPress.Cli"), "netpress.dll");

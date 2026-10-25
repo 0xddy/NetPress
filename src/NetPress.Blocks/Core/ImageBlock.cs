@@ -14,7 +14,8 @@ namespace NetPress.Blocks;
 /// <param name="Width">宽。</param>
 /// <param name="Height">高。</param>
 /// <param name="Link">点击后跳转的地址；有就把图片包进 <c>&lt;a&gt;</c>。</param>
-public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? Alt, string? Caption, int? Width, int? Height, string? Link);
+/// <param name="Size">用哪一档派生尺寸（<c>thumbnail</c> / <c>medium</c> / <c>large</c>……；空或 <c>full</c> 是原件）；只在没给 <c>src</c>、按 <c>media</c> 取地址时起作用。</param>
+public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? Alt, string? Caption, int? Width, int? Height, string? Link, string? Size = null);
 
 /// <summary>
 /// <c>core/image</c> 的渲染器：<c>&lt;figure class="np-image"&gt;&lt;img …&gt;&lt;figcaption&gt;…&lt;/figcaption&gt;&lt;/figure&gt;</c>
@@ -40,10 +41,12 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
             if (context.Services.GetService<IMediaLibrary>() is { } library
                 && await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is { } item)
             {
-                source = source.Length > 0 ? source : item.Url;
+                // 「附件显示设置」选的尺寸：有那一档派生文件就用它的地址与宽高，没有（没生成、full）就是原件
+                var variant = attrs.Size is { Length: > 0 } size && size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
+                source = source.Length > 0 ? source : variant is null ? item.Url : library.UrlFor(item, attrs.Size);
                 alt = alt.Length > 0 ? alt : item.Alt;
-                width ??= item.Width;
-                height ??= item.Height;
+                width ??= variant?.Width ?? item.Width;
+                height ??= variant?.Height ?? item.Height;
             }
         }
 

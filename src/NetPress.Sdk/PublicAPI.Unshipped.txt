@@ -1685,3 +1685,120 @@ static NetPress.Themes.ThemeTemplates.operator ==(NetPress.Themes.ThemeTemplates
 ~NetPress.Themes.ThemeManifestJsonContext.CustomTemplate.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<NetPress.Themes.CustomTemplate>
 ~NetPress.Themes.ThemeManifestJsonContext.IReadOnlyListCustomTemplate.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<NetPress.Themes.CustomTemplate>>
 ~NetPress.Themes.ThemeManifestJsonContext.ThemeTemplates.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<NetPress.Themes.ThemeTemplates>
+
+NetPress.Media.IImageResizer.TransformAsync(System.ReadOnlyMemory<byte> source, string! mimeType, System.Collections.Generic.IReadOnlyList<NetPress.Media.ImageOperation!>! operations, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.ImageResizeResult?>!
+NetPress.Media.IMediaLibrary.AttachAsync(long id, long? contentId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaItem!>!
+NetPress.Media.IMediaLibrary.EditImageAsync(long id, NetPress.Media.ImageEdit! edit, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaItem!>!
+NetPress.Media.IMediaLibrary.MonthsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Media.MediaMonth!>!>!
+NetPress.Media.IMediaLibrary.RestoreOriginalAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaItem!>!
+NetPress.Media.ImageCrop
+NetPress.Media.ImageCrop.<Clone>$() -> NetPress.Media.ImageCrop!
+NetPress.Media.ImageCrop.Deconstruct(out int X, out int Y, out int Width, out int Height) -> void
+NetPress.Media.ImageCrop.Equals(NetPress.Media.ImageCrop? other) -> bool
+NetPress.Media.ImageCrop.Height.get -> int
+NetPress.Media.ImageCrop.Height.init -> void
+NetPress.Media.ImageCrop.ImageCrop(int X, int Y, int Width, int Height) -> void
+NetPress.Media.ImageCrop.Width.get -> int
+NetPress.Media.ImageCrop.Width.init -> void
+NetPress.Media.ImageCrop.X.get -> int
+NetPress.Media.ImageCrop.X.init -> void
+NetPress.Media.ImageCrop.Y.get -> int
+NetPress.Media.ImageCrop.Y.init -> void
+NetPress.Media.ImageEdit
+NetPress.Media.ImageEdit.<Clone>$() -> NetPress.Media.ImageEdit!
+NetPress.Media.ImageEdit.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Media.ImageOperation!>! Operations, out NetPress.Media.ImageEditTarget Target) -> void
+NetPress.Media.ImageEdit.Equals(NetPress.Media.ImageEdit? other) -> bool
+NetPress.Media.ImageEdit.ImageEdit(System.Collections.Generic.IReadOnlyList<NetPress.Media.ImageOperation!>! Operations, NetPress.Media.ImageEditTarget Target = NetPress.Media.ImageEditTarget.All) -> void
+NetPress.Media.ImageEdit.Operations.get -> System.Collections.Generic.IReadOnlyList<NetPress.Media.ImageOperation!>!
+NetPress.Media.ImageEdit.Operations.init -> void
+NetPress.Media.ImageEdit.Target.get -> NetPress.Media.ImageEditTarget
+NetPress.Media.ImageEdit.Target.init -> void
+NetPress.Media.ImageEditTarget
+NetPress.Media.ImageEditTarget.All = 0 -> NetPress.Media.ImageEditTarget
+NetPress.Media.ImageEditTarget.AllButThumbnail = 2 -> NetPress.Media.ImageEditTarget
+NetPress.Media.ImageEditTarget.Thumbnail = 1 -> NetPress.Media.ImageEditTarget
+NetPress.Media.ImageFlip
+NetPress.Media.ImageFlip.Horizontal = 0 -> NetPress.Media.ImageFlip
+NetPress.Media.ImageFlip.Vertical = 1 -> NetPress.Media.ImageFlip
+NetPress.Media.ImageOperation
+NetPress.Media.ImageOperation.<Clone>$() -> NetPress.Media.ImageOperation!
+NetPress.Media.ImageOperation.Crop.get -> NetPress.Media.ImageCrop?
+NetPress.Media.ImageOperation.Crop.init -> void
+NetPress.Media.ImageOperation.Equals(NetPress.Media.ImageOperation? other) -> bool
+NetPress.Media.ImageOperation.Flip.get -> NetPress.Media.ImageFlip?
+NetPress.Media.ImageOperation.Flip.init -> void
+NetPress.Media.ImageOperation.ImageOperation() -> void
+NetPress.Media.ImageOperation.IsValid.get -> bool
+NetPress.Media.ImageOperation.Rotate.get -> int?
+NetPress.Media.ImageOperation.Rotate.init -> void
+NetPress.Media.ImageOperation.Scale.get -> NetPress.Media.ImageScale?
+NetPress.Media.ImageOperation.Scale.init -> void
+NetPress.Media.ImageScale
+NetPress.Media.ImageScale.<Clone>$() -> NetPress.Media.ImageScale!
+NetPress.Media.ImageScale.Deconstruct(out int Width, out int Height) -> void
+NetPress.Media.ImageScale.Equals(NetPress.Media.ImageScale? other) -> bool
+NetPress.Media.ImageScale.Height.get -> int
+NetPress.Media.ImageScale.Height.init -> void
+NetPress.Media.ImageScale.ImageScale(int Width, int Height) -> void
+NetPress.Media.ImageScale.Width.get -> int
+NetPress.Media.ImageScale.Width.init -> void
+NetPress.Media.MediaItem.AttachedTo.get -> long?
+NetPress.Media.MediaItem.AttachedTo.init -> void
+NetPress.Media.MediaItem.CanRestore.get -> bool
+NetPress.Media.MediaItem.OriginalPath.get -> string?
+NetPress.Media.MediaItem.OriginalPath.init -> void
+NetPress.Media.MediaMonth
+NetPress.Media.MediaMonth.<Clone>$() -> NetPress.Media.MediaMonth!
+NetPress.Media.MediaMonth.Count.get -> int
+NetPress.Media.MediaMonth.Count.init -> void
+NetPress.Media.MediaMonth.Deconstruct(out int Year, out int Month, out int Count) -> void
+NetPress.Media.MediaMonth.Equals(NetPress.Media.MediaMonth? other) -> bool
+NetPress.Media.MediaMonth.MediaMonth(int Year, int Month, int Count) -> void
+NetPress.Media.MediaMonth.Month.get -> int
+NetPress.Media.MediaMonth.Month.init -> void
+NetPress.Media.MediaMonth.Year.get -> int
+NetPress.Media.MediaMonth.Year.init -> void
+NetPress.Media.MediaQuery.AttachedTo.get -> long?
+NetPress.Media.MediaQuery.AttachedTo.init -> void
+NetPress.Media.MediaQuery.Month.get -> int?
+NetPress.Media.MediaQuery.Month.init -> void
+NetPress.Media.MediaQuery.Unattached.get -> bool
+NetPress.Media.MediaQuery.Unattached.init -> void
+NetPress.Media.MediaQuery.Year.get -> int?
+NetPress.Media.MediaQuery.Year.init -> void
+NetPress.Media.MediaUpload.AttachedTo.get -> long?
+NetPress.Media.MediaUpload.AttachedTo.init -> void
+NetPress.Settings.MediaSettings.ImageDefaultAlign.get -> string!
+NetPress.Settings.MediaSettings.ImageDefaultAlign.init -> void
+NetPress.Settings.MediaSettings.ImageDefaultLink.get -> string!
+NetPress.Settings.MediaSettings.ImageDefaultLink.init -> void
+NetPress.Settings.MediaSettings.ImageDefaultSize.get -> string!
+NetPress.Settings.MediaSettings.ImageDefaultSize.init -> void
+override NetPress.Media.ImageCrop.Equals(object? obj) -> bool
+override NetPress.Media.ImageCrop.GetHashCode() -> int
+override NetPress.Media.ImageCrop.ToString() -> string!
+override NetPress.Media.ImageEdit.Equals(object? obj) -> bool
+override NetPress.Media.ImageEdit.GetHashCode() -> int
+override NetPress.Media.ImageEdit.ToString() -> string!
+override NetPress.Media.ImageOperation.Equals(object? obj) -> bool
+override NetPress.Media.ImageOperation.GetHashCode() -> int
+override NetPress.Media.ImageOperation.ToString() -> string!
+override NetPress.Media.ImageScale.Equals(object? obj) -> bool
+override NetPress.Media.ImageScale.GetHashCode() -> int
+override NetPress.Media.ImageScale.ToString() -> string!
+override NetPress.Media.MediaMonth.Equals(object? obj) -> bool
+override NetPress.Media.MediaMonth.GetHashCode() -> int
+override NetPress.Media.MediaMonth.ToString() -> string!
+static NetPress.Media.ImageCrop.operator !=(NetPress.Media.ImageCrop? left, NetPress.Media.ImageCrop? right) -> bool
+static NetPress.Media.ImageCrop.operator ==(NetPress.Media.ImageCrop? left, NetPress.Media.ImageCrop? right) -> bool
+static NetPress.Media.ImageEdit.operator !=(NetPress.Media.ImageEdit? left, NetPress.Media.ImageEdit? right) -> bool
+static NetPress.Media.ImageEdit.operator ==(NetPress.Media.ImageEdit? left, NetPress.Media.ImageEdit? right) -> bool
+static NetPress.Media.ImageOperation.operator !=(NetPress.Media.ImageOperation? left, NetPress.Media.ImageOperation? right) -> bool
+static NetPress.Media.ImageOperation.operator ==(NetPress.Media.ImageOperation? left, NetPress.Media.ImageOperation? right) -> bool
+static NetPress.Media.ImageScale.operator !=(NetPress.Media.ImageScale? left, NetPress.Media.ImageScale? right) -> bool
+static NetPress.Media.ImageScale.operator ==(NetPress.Media.ImageScale? left, NetPress.Media.ImageScale? right) -> bool
+static NetPress.Media.MediaMonth.operator !=(NetPress.Media.MediaMonth? left, NetPress.Media.MediaMonth? right) -> bool
+static NetPress.Media.MediaMonth.operator ==(NetPress.Media.MediaMonth? left, NetPress.Media.MediaMonth? right) -> bool
+static NetPress.Settings.MediaSettings.ImageAligns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static NetPress.Settings.MediaSettings.ImageLinks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly NetPress.Media.MediaHooks.Edited -> NetPress.Hooks.ActionHook<NetPress.Media.MediaItem!>!

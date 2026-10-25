@@ -85,7 +85,11 @@ export function createEditor(
   let store: EditorStore | null = null;
   // 播报区先建（画布里的上传 / 节点视图也要播报）；Preact 接管的是自己的容器，播报区放在它旁边
   const announcer = createAnnouncer(element);
-  const media = options.media ?? (context ? createMediaService(context) : nullMediaService);
+  const media =
+    options.media ??
+    (context
+      ? createMediaService(context, undefined, options.content?.id ?? null)
+      : nullMediaService);
   const plugins =
     options.plugins ?? (context ? createPluginSupport(context, options.content) : undefined);
   const canvas = createCanvas(canvasHost, {

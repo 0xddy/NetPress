@@ -149,4 +149,10 @@ public sealed class MediaFileRecord
 
     /// <summary>派生尺寸 JSON 对象（尺寸名 → 路径、宽、高、类型）。</summary>
     public required string Variants { get; set; }
+
+    /// <summary>「上传至」：挂在哪条内容下；那条内容删了置空。</summary>
+    public long? AttachedTo { get; set; }
+
+    /// <summary>编辑图片前的原件路径；没编辑过为 <see langword="null"/>。</summary>
+    public string? OriginalPath { get; set; }
 }

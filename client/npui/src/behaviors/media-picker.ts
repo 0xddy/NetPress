@@ -49,6 +49,30 @@ const PATHS: Record<string, string> = {
     "M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20",
 };
 
+/** 一档派生尺寸（`GET /api/v1/media/{id}` 的 variants 的一项）。 */
+export interface MediaVariant {
+  url: string;
+  width: number;
+  height: number;
+}
+
+/** 可选的一档尺寸（`GET /api/v1/media/defaults` 的 sizes 的一项）。 */
+export interface MediaSize {
+  name: string;
+  label: string;
+  width: number;
+  height: number;
+  crop: boolean;
+}
+
+/** 「附件显示设置」的站点缺省与可选档（`GET /api/v1/media/defaults`）。 */
+export interface MediaDefaults {
+  align: string;
+  link: string;
+  size: string;
+  sizes: MediaSize[];
+}
+
 /** 调用方拿到的一项。 */
 export interface MediaChoice {
   /** 媒体 ID。 */
@@ -72,8 +96,26 @@ export interface MediaChoice {
   /** 标题。 */
   title: string;
 
+  /** 说明（caption）。 */
+  caption: string;
+
   /** MIME 类型。 */
   mimeType: string;
+
+  /** 真生成了的派生档，按档名索引（`thumbnail` / `medium` / `large`……）；非图片是空的。 */
+  variants: Record<string, MediaVariant>;
+
+  /** 「附件显示设置」选的对齐（`left` / `center` / `right` / `none`）。 */
+  align: string;
+
+  /** 「附件显示设置」选的链接到（`none` / `file` / `custom`）。 */
+  link: string;
+
+  /** 链接到 `custom` 时用户填的地址；其他时候空。 */
+  linkUrl: string;
+
+  /** 「附件显示设置」选的尺寸档名（`thumbnail` / `medium` / `large` / `full`）。 */
+  size: string;
 }
 
 /** 打开选择器的参数。 */
@@ -89,6 +131,9 @@ export interface PickOptions {
 
   /** 主按钮文字；缺省「选择」（如「设置特色图片」「插入至文章」由调用方给）。 */
   button?: string | undefined;
+
+  /** 窗口里上传的文件挂到哪篇内容（照 WordPress 的「上传至」post_parent）；新建还没有 ID 就不给。 */
+  attachedTo?: number | undefined;
 }
 
 /** 媒体库里的一项（从 MediaResponse 收窄）。 */
@@ -104,6 +149,8 @@ export interface Item {
   width: number | null;
   height: number | null;
   createdAt: string;
+  /** 真生成了的派生档（列表项与 `GET /media/{id}` 都带）。 */
+  variants: Record<string, MediaVariant>;
 }
 
 /** 弹窗里要反复用到的节点。 */
@@ -139,7 +186,41 @@ interface Parts {
   confirm: HTMLButtonElement;
   file: HTMLInputElement;
   drop: HTMLElement;
+  /** 「附件显示设置」整块（AttachmentDisplay）。 */
+  display: HTMLElement;
+  alignRow: HTMLElement;
+  align: HTMLSelectElement;
+  linkRow: HTMLElement;
+  linkTo: HTMLSelectElement;
+  linkUrlRow: HTMLElement;
+  linkUrl: HTMLInputElement;
+  sizeRow: HTMLElement;
+  size: HTMLSelectElement;
 }
+
+/** 「对齐方式」的选项（DOM 顺序照 media-template.php 的 tmpl-attachment-display-settings）。 */
+const ALIGNS: readonly { readonly value: string; readonly label: string }[] = [
+  { value: "left", label: "左" },
+  { value: "center", label: "中" },
+  { value: "right", label: "右" },
+  { value: "none", label: "无" },
+];
+
+/** 「链接到」的选项；WordPress 还有「附件页面」（post），NetPress 没有附件页，不出。 */
+const LINKS: readonly { readonly value: string; readonly label: string }[] = [
+  { value: "none", label: "无" },
+  { value: "file", label: "媒体文件" },
+  { value: "custom", label: "自定义 URL" },
+];
+
+/** 记住用户选择用的 localStorage 键（WordPress 用 setUserSetting 的 align / urlbutton / imgsize）。 */
+const ALIGN_KEY = "np-media-align";
+const LINK_KEY = "np-media-urlbutton";
+const SIZE_KEY = "np-media-imgsize";
+
+/** 原件那一档的档名与文案（WordPress 的 image_size_names_choose 里的 full）。 */
+const FULL = "full";
+const FULL_LABEL = "全尺寸";
 
 const KINDS: readonly { readonly value: string; readonly label: string }[] = [
   { value: "", label: "所有多媒体项目" },
@@ -166,6 +247,12 @@ let savedTimer = 0;
 let copiedTimer = 0;
 let loadSeq = 0;
 let loading = false;
+let attachedTo: number | null = null;
+/** 站点缺省与可选档，取一次就留着（整页都没换过）。 */
+let defaults: MediaDefaults | null = null;
+let defaultsPending: Promise<MediaDefaults | null> | null = null;
+/** 「附件显示设置」当前的选择，插入时按它算；缺省取 localStorage，没记过用站点缺省。 */
+let display = { align: "none", link: "none", linkUrl: "", size: FULL };
 
 /** 装上选择器（幂等）。增强导航换掉 body 时弹窗会跟着没了，这里丢掉缓存并结束等待中的调用。 */
 export function init(): void {
@@ -181,6 +268,7 @@ export function pickMedia(options: PickOptions = {}): Promise<MediaChoice[] | nu
   const ui = parts ?? (parts = build());
   multiple = options.multiple === true;
   lockedMime = options.mime !== undefined && options.mime.length > 0 ? options.mime : null;
+  attachedTo = options.attachedTo !== undefined && options.attachedTo > 0 ? options.attachedTo : null;
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   selected.clear();
   activeId = null;
@@ -193,10 +281,17 @@ export function pickMedia(options: PickOptions = {}): Promise<MediaChoice[] | nu
   ui.search.value = "";
   fillKinds(ui);
   showTab(true);
+  resetDisplay();
   renderSide(ui);
   renderFoot(ui);
   ui.dialog.showModal();
   void load(false);
+  void loadDefaults().then(() => {
+    if (parts !== null && parts.dialog.open) {
+      resetDisplay();
+      renderDisplay(parts);
+    }
+  });
   return new Promise((resolve) => {
     resolver = resolve;
   });
@@ -324,7 +419,34 @@ function build(): Parts {
   const settings = make("div", "np-picker__settings");
   settings.append(altRow, setting("标题", name), captionRow, setting("文件 URL：", url), copyRow);
   sideBody.append(info, settings);
-  side.append(sideHead, sideBody);
+
+  // 「附件显示设置」（AttachmentDisplay）：对齐方式 / 链接到 / URL / 尺寸，在「附件详情」下面
+  const align = document.createElement("select");
+  align.className = "np-select";
+  align.id = "np-picker-align";
+  align.dataset["setting"] = "align";
+  fillOptions(align, ALIGNS);
+  const alignRow = setting("对齐方式", align);
+  const linkTo = document.createElement("select");
+  linkTo.className = "np-select";
+  linkTo.id = "np-picker-link";
+  linkTo.dataset["setting"] = "link";
+  fillOptions(linkTo, LINKS);
+  const linkRow = setting("链接到", linkTo);
+  const linkUrl = document.createElement("input");
+  linkUrl.className = "np-input";
+  linkUrl.id = "np-picker-link-url";
+  linkUrl.type = "text";
+  linkUrl.dataset["setting"] = "linkUrl";
+  const linkUrlRow = setting("网址", linkUrl);
+  const size = document.createElement("select");
+  size.className = "np-select";
+  size.id = "np-picker-size";
+  size.dataset["setting"] = "size";
+  const sizeRow = setting("尺寸", size);
+  const displayPanel = make("div", "np-picker__display");
+  displayPanel.append(make("h2", "np-picker__side-title", "附件显示设置"), alignRow, linkRow, linkUrlRow, sizeRow);
+  side.append(sideHead, sideBody, displayPanel);
 
   const panelLibrary = make("div", "np-picker__panel np-picker__browser");
   panelLibrary.id = "np-picker-panel-library";
@@ -392,6 +514,15 @@ function build(): Parts {
     confirm,
     file,
     drop,
+    display: displayPanel,
+    alignRow,
+    align,
+    linkRow,
+    linkTo,
+    linkUrlRow,
+    linkUrl,
+    sizeRow,
+    size,
   };
 
   wire(ui, close);
@@ -409,6 +540,17 @@ function dropzone(file: HTMLInputElement, message?: string): HTMLElement {
   browse.htmlFor = file.id;
   zone.append(make("p", "np-dropzone__title", "拖文件至此可上传"), make("p", "np-dropzone__or", "或"), file, browse);
   return zone;
+}
+
+/** 往 select 里填一组固定选项。 */
+function fillOptions(select: HTMLSelectElement, entries: readonly { readonly value: string; readonly label: string }[]): void {
+  select.textContent = "";
+  for (const entry of entries) {
+    const option = document.createElement("option");
+    option.value = entry.value;
+    option.textContent = entry.label;
+    select.append(option);
+  }
 }
 
 /** 附件详情里的一行：右对齐的小号标签 + 控件。 */
@@ -500,6 +642,26 @@ function wire(ui: Parts, close: HTMLButtonElement): void {
   ui.caption.addEventListener("change", () => void saveMeta("caption", ui.caption.value));
   ui.copy.addEventListener("click", () => void copyUrl(ui));
   ui.remove.addEventListener("click", () => void removeActive());
+
+  // 「附件显示设置」：改了就记住（Settings.updateHandler 的 data-user-setting）
+  ui.align.addEventListener("change", () => {
+    display.align = ui.align.value;
+    remember(ALIGN_KEY, display.align);
+  });
+  ui.linkTo.addEventListener("change", () => {
+    display.link = ui.linkTo.value;
+    remember(LINK_KEY, display.link);
+    updateLinkTo(ui);
+  });
+  ui.linkUrl.addEventListener("input", () => {
+    if (display.link === "custom") {
+      display.linkUrl = ui.linkUrl.value;
+    }
+  });
+  ui.size.addEventListener("change", () => {
+    display.size = ui.size.value;
+    remember(SIZE_KEY, display.size);
+  });
 
   ui.dialog.addEventListener("change", (event) => {
     const input = event.target;
@@ -972,6 +1134,7 @@ function renderSide(ui: Parts): void {
   ui.status.hidden = item === null;
   ui.side.classList.toggle("is-empty", item === null);
   if (item === null) {
+    ui.display.hidden = true;
     return;
   }
 
@@ -1003,6 +1166,152 @@ function renderSide(ui: Parts): void {
   ui.captionLabel.textContent = image ? "图片说明" : "说明";
   ui.caption.value = item.caption;
   ui.url.value = item.url;
+  renderDisplay(ui);
+}
+
+// ───────── 附件显示设置 ─────────
+
+/** 取站点缺省与可选档（只取一次；取不到就用内置缺省）。 */
+async function loadDefaults(): Promise<MediaDefaults | null> {
+  if (defaults !== null) {
+    return defaults;
+  }
+
+  defaultsPending ??= (async () => {
+    try {
+      const payload = await apiJson<unknown>("/api/v1/media/defaults");
+      defaults = toDefaults(payload);
+    } catch {
+      // 取不到（没权限、网络不通）：面板用内置缺省（无 / 无 / 全尺寸），只列这张图真有的档
+      defaults = null;
+    }
+
+    return defaults;
+  })();
+  return defaultsPending;
+}
+
+function toDefaults(payload: unknown): MediaDefaults | null {
+  if (typeof payload !== "object" || payload === null) {
+    return null;
+  }
+
+  const record = payload as Record<string, unknown>;
+  const raw = Array.isArray(record["sizes"]) ? record["sizes"] : [];
+  const sizes: MediaSize[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "object" || entry === null) {
+      continue;
+    }
+
+    const size = entry as Record<string, unknown>;
+    if (typeof size["name"] !== "string") {
+      continue;
+    }
+
+    sizes.push({
+      name: size["name"],
+      label: text(size["label"]),
+      width: typeof size["width"] === "number" ? size["width"] : 0,
+      height: typeof size["height"] === "number" ? size["height"] : 0,
+      crop: size["crop"] === true,
+    });
+  }
+
+  return {
+    align: text(record["align"]) || "none",
+    link: text(record["link"]) || "none",
+    size: text(record["size"]) || FULL,
+    sizes,
+  };
+}
+
+/** 记一条用户选择；隐私模式下 localStorage 会抛，忽略。 */
+function remember(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // 存不了就只在这一次有效
+  }
+}
+
+function recalled(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** 打开窗口时的缺省：记过的用记的，没记过用站点缺省。 */
+function resetDisplay(): void {
+  const allowed = (entries: readonly { readonly value: string }[], value: string | null): string | null =>
+    value !== null && entries.some((entry) => entry.value === value) ? value : null;
+  display = {
+    align: allowed(ALIGNS, recalled(ALIGN_KEY)) ?? allowed(ALIGNS, defaults?.align ?? null) ?? "none",
+    link: allowed(LINKS, recalled(LINK_KEY)) ?? allowed(LINKS, defaults?.link ?? null) ?? "none",
+    linkUrl: "",
+    size: recalled(SIZE_KEY) ?? defaults?.size ?? FULL,
+  };
+}
+
+/** 这张图能选的尺寸档：只列真生成了的派生档（按 defaults 的顺序），最后是全尺寸。 */
+export function sizeChoices(item: Item, sizes: readonly MediaSize[]): { value: string; label: string }[] {
+  const choices: { value: string; label: string }[] = [];
+  for (const size of sizes) {
+    const variant = item.variants[size.name];
+    if (variant === undefined) {
+      continue;
+    }
+
+    choices.push({ value: size.name, label: `${size.label} – ${String(variant.width)} × ${String(variant.height)}` });
+  }
+
+  if (item.width !== null && item.height !== null) {
+    choices.push({ value: FULL, label: `${FULL_LABEL} – ${String(item.width)} × ${String(item.height)}` });
+  } else {
+    choices.push({ value: FULL, label: FULL_LABEL });
+  }
+
+  return choices;
+}
+
+/** 画面板：非图片不出（对齐 / 尺寸没有意义，插入时按标题链接）。 */
+function renderDisplay(ui: Parts): void {
+  const item = active();
+  const image = item !== null && isImage(item.mimeType);
+  ui.display.hidden = !image;
+  if (item === null || !image) {
+    return;
+  }
+
+  ui.alignRow.hidden = false;
+  ui.align.value = display.align;
+  ui.linkTo.value = display.link;
+  const choices = sizeChoices(item, defaults?.sizes ?? []);
+  fillOptions(ui.size, choices);
+  // 记住的那一档这张图没有（没生成）：退回全尺寸，不改记住的值
+  ui.size.value = choices.some((choice) => choice.value === display.size) ? display.size : FULL;
+  updateLinkTo(ui);
+}
+
+/** 链接到变了：none 藏起 URL 框，file 只读显示文件地址，custom 可填（AttachmentDisplay.updateLinkTo）。 */
+function updateLinkTo(ui: Parts): void {
+  const item = active();
+  if (display.link === "none") {
+    ui.linkUrlRow.hidden = true;
+    return;
+  }
+
+  ui.linkUrlRow.hidden = false;
+  if (display.link === "file") {
+    ui.linkUrl.value = item?.url ?? "";
+    ui.linkUrl.readOnly = true;
+    return;
+  }
+
+  ui.linkUrl.readOnly = false;
+  ui.linkUrl.value = display.linkUrl;
 }
 
 function renderFoot(ui: Parts): void {
@@ -1138,7 +1447,7 @@ async function send(files: readonly File[]): Promise<void> {
     }
 
     try {
-      const item = await upload(file, (ratio) => setProgress(slot.bar, slot.fill, null, ratio));
+      const item = await upload(file, (ratio) => setProgress(slot.bar, slot.fill, null, ratio), undefined, attachedTo);
       if (!multiple) {
         selected.clear();
       }
@@ -1160,8 +1469,8 @@ async function send(files: readonly File[]): Promise<void> {
   }
 }
 
-/** 上传一个文件（XHR 才有上传进度）：POST /api/v1/media，带防伪头。 */
-export function upload(file: File, onProgress: (ratio: number) => void, onSent?: () => void): Promise<Item> {
+/** 上传一个文件（XHR 才有上传进度）：POST /api/v1/media，带防伪头；`parent` 是「上传至」的内容 ID。 */
+export function upload(file: File, onProgress: (ratio: number) => void, onSent?: () => void, parent?: number | null): Promise<Item> {
   return new Promise<Item>((resolve, reject) => {
     const token = csrfToken();
     if (token === null) {
@@ -1171,6 +1480,10 @@ export function upload(file: File, onProgress: (ratio: number) => void, onSent?:
 
     const form = new FormData();
     form.append("file", file);
+    if (parent !== undefined && parent !== null && parent > 0) {
+      form.append("attachedTo", String(parent));
+    }
+
     const request = new XMLHttpRequest();
     request.open("POST", "/api/v1/media");
     request.setRequestHeader("Accept", "application/json");
@@ -1259,12 +1572,19 @@ function toChoice(item: Item): MediaChoice {
   return {
     id: item.id,
     url: item.url,
-    thumbUrl: isImage(item.mimeType) ? item.url : undefined,
+    thumbUrl: isImage(item.mimeType) ? (item.variants["thumbnail"]?.url ?? item.url) : undefined,
     width: item.width ?? undefined,
     height: item.height ?? undefined,
     alt: item.alt,
     title: displayName(item),
+    caption: item.caption,
     mimeType: item.mimeType,
+    variants: item.variants,
+    // 「附件显示设置」是整窗口一份，多选时每一项都按它插入（同 WordPress）
+    align: display.align,
+    link: display.link,
+    linkUrl: display.link === "custom" ? display.linkUrl : "",
+    size: display.size,
   };
 }
 
@@ -1313,7 +1633,31 @@ export function toItem(entry: unknown): Item | null {
     width: typeof record["width"] === "number" ? record["width"] : null,
     height: typeof record["height"] === "number" ? record["height"] : null,
     createdAt: text(record["createdAt"]),
+    variants: toVariants(record["variants"]),
   };
+}
+
+/** 读 variants：只收齐了地址与宽高的档。 */
+function toVariants(value: unknown): Record<string, MediaVariant> {
+  const variants: Record<string, MediaVariant> = {};
+  if (typeof value !== "object" || value === null) {
+    return variants;
+  }
+
+  for (const [name, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry !== "object" || entry === null) {
+      continue;
+    }
+
+    const variant = entry as Record<string, unknown>;
+    if (typeof variant["url"] !== "string" || typeof variant["width"] !== "number" || typeof variant["height"] !== "number") {
+      continue;
+    }
+
+    variants[name] = { url: variant["url"], width: variant["width"], height: variant["height"] };
+  }
+
+  return variants;
 }
 
 function text(value: unknown): string {

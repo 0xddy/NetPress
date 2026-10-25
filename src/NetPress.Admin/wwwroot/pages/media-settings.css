@@ -40,13 +40,42 @@ html.np-modal-open { overflow: hidden; }
 /* 列表（upload.php?mode=list）：「文件」列左边 60 的缩略图（浮动），标题 14 粗体，文件名与行内操作缩进到缩略图右边 */
 .pg-media__table { min-width: 720px; }
 .pg-media__col-author { width: 10%; }
+.pg-media__col-parent { width: 14%; }
 .pg-media__col-date { width: 14%; }
+/* 「上传至」列（column_parent）：标题粗体，下一行「分离」/「现在附加到文章或页面」（WordPress 是 hide-if-no-js 的链接，这里分离做成挂在批量表单上的按钮，没脚本也能用） */
+.pg-media__detach, .pg-media__attach { font-size: var(--npa-fs-md); line-height: 1.5; }
+.pg-media__detach { padding: 0; border: 0; background: none; color: var(--npa-link); font-family: inherit; cursor: pointer; }
+.pg-media__detach:hover { color: var(--npa-link-hover); }
 .pg-media__file { display: block; font-size: var(--npa-fs-lg); line-height: 1.2; font-weight: var(--npa-fw-semibold); }
 .pg-media__icon { float: left; display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; margin-right: 9px; overflow: hidden; border: 1px solid var(--npa-border-subtle); background: var(--npa-surface); color: var(--npa-text-3); }
 .pg-media__icon > img { width: 100%; height: 100%; object-fit: cover; }
 .pg-media__filename { margin: 6px 0 0 71px; font-size: var(--npa-fs-md); line-height: 1.5; color: var(--npa-text-th); overflow-wrap: anywhere; }
 .pg-media__row-actions { margin-left: 71px; }
 .pg-media__col-file::after { content: ""; display: block; clear: both; }
+
+/* 查找浮层（.find-box + .ui-find-overlay）：黑 70% 遮罩上一张居中 600 宽的白框，上下各留 30；
+   标题栏 36 高（18 粗体，右上角 36 方块的关闭），中间可滚（16 内边距），底部按钮条 37/45 高；窄屏（660 以下）铺满 */
+.pg-media__find { position: fixed; inset: 0; z-index: var(--npa-z-dialog); }
+.pg-media__find[hidden] { display: none; }
+.pg-media__find-overlay { position: absolute; inset: 0; display: block; background: var(--npa-scrim-media); }
+.pg-media__find-box { position: absolute; top: 30px; bottom: 30px; left: 50%; width: 600px; max-width: calc(100% - 32px); margin-left: -300px; display: flex; flex-direction: column; overflow: hidden; background: var(--npa-surface); box-shadow: var(--npa-shadow-3); color: var(--npa-text-body); }
+.pg-media__find-head { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 0 0 16px; border-bottom: 1px solid var(--npa-border); }
+.pg-media__find-title { margin: 0; color: var(--npa-text-heading); font-size: calc(var(--npa-fs-xl) + 1px); line-height: 2; font-weight: var(--npa-fw-semibold); }
+.pg-media__find-close { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; color: var(--npa-text-3); }
+:where(.np-app) a.pg-media__find-close { color: var(--npa-text-3); }
+:where(.np-app) a.pg-media__find-close:hover { color: var(--npa-accent); }
+.pg-media__find-inside { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; }
+.pg-media__find-search { display: flex; align-items: center; gap: 8px; padding-bottom: 16px; }
+.pg-media__find-search .np-input { width: 140px; height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 8px; }
+.pg-media__find-search .np-spinner[hidden] { display: none; }
+.pg-media__find-table { width: 100%; }
+.pg-media__found-radio { width: 16px; padding-right: 0; }
+.pg-media__find-table tbody tr { cursor: pointer; }
+.pg-media__find-buttons { flex: none; display: flex; justify-content: flex-end; padding: 8px 16px; border-top: 1px solid var(--npa-border); }
+
+@media (max-width: 660px) {
+  .pg-media__find-box { inset: 0; width: auto; max-width: none; margin: 0; }
+}
 
 /* 附件详情（.media-modal.edit-attachment-frame）：四边留 30 的白窗口，黑 70% 遮罩；标题栏 50 高 + 右上角「上一个 / 下一个 / 关闭」三个 50 方块；
    左 65% 大图，右 35% 浅灰信息栏（文件信息、可编辑字段：右对齐的小号标签 35% + 控件 65%、底部「查看媒体文件 | 下载文件 | 永久删除」） */

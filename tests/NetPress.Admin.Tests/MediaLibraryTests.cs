@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Endpoints;
+using NetPress.Admin.Services;
+using NetPress.Contents;
 using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
@@ -11,7 +13,8 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>媒体库页（照 WordPress upload.php / media-new.php）：网格与列表两种视图、搜索与类型筛选、批量选择、附件详情、改元数据 / 删除 / 批量删除 / 上传的动作端点、按能力的 403。</summary>
+/// <summary>媒体库页（照 WordPress upload.php / media-new.php）：网格与列表两种视图、搜索与类型筛选（含「孤立」与按月）、批量选择、附件详情、
+/// 列表的「上传至」列与查找浮层、改元数据 / 删除 / 批量删除 / 上传 / 附加 / 分离的动作端点、按能力的 403。</summary>
 public sealed partial class MediaLibraryTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -414,7 +417,247 @@ public sealed partial class MediaLibraryTests
         Assert.Equal("云海", (await GetMediaAsync(site, seeded.Image))!.Title);
     }
 
+    [Fact]
+    public async Task 列表的上传至列有挂着不能编辑与尚未附加三种样子()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var seeded = await SeedAsync(site);
+        var post = await SeedPostAsync(site, "秋日登山装备清单");
+        await AttachAsync(site, seeded.Image, post);
+
+        var response = await site.GetAsync("/admin/media?mode=list", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var html = response.Body;
+        Assert.Contains(">上传至</th>", html, StringComparison.Ordinal);
+
+        // 一、挂着且能编辑那条内容：标题粗体链到编辑页，下一行「分离」（挂在批量表单上的按钮）
+        Assert.Contains($"<strong><a href=\"/admin/content/post/{Str(post)}\">秋日登山装备清单</a></strong>", html, StringComparison.Ordinal);
+        Assert.Contains($"value=\"detach:{Str(seeded.Image)}\" aria-label=\"从「秋日登山装备清单」分离\">分离</button>", html, StringComparison.Ordinal);
+
+        // 二、没挂：「（尚未附加）」+ 打开查找浮层的「现在附加到文章或页面」
+        Assert.Contains("（尚未附加）", html, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/media?attach={Str(seeded.Doc)}&amp;mode=list\" aria-label=\"附加「路书」到已有内容\" data-np-media-attach=\"{Str(seeded.Doc)}\">现在附加到文章或页面</a>", html, StringComparison.Ordinal);
+        // 批量操作里也有「附加」
+        Assert.Contains("<option value=\"attach\">现在附加到文章或页面</option>", html, StringComparison.Ordinal);
+
+        // 三、挂着但不能编辑那条内容（作者只能管自己上传的那张图，改不了管理员的文章）：只出标题，不链过去
+        var author = await site.GetAsync("/admin/media?mode=list", site.Author, Ct);
+        Assert.Contains("<strong>秋日登山装备清单</strong>", author.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain($"/admin/content/post/{Str(post)}", author.Body, StringComparison.Ordinal);
+        // 自己上传的那一条还是能分离
+        Assert.Contains($"value=\"detach:{Str(seeded.Image)}\"", author.Body, StringComparison.Ordinal);
+
+        // 详情里「上传至：」（uploaded-to）：没挂的那条不出这一行，详情里也没有附加按钮
+        var detail = await site.GetAsync($"/admin/media?media={Str(seeded.Image)}", site.Admin, Ct);
+        Assert.Contains("<strong>上传至：</strong>", detail.Body, StringComparison.Ordinal);
+        Assert.Contains($"<a href=\"/admin/content/post/{Str(post)}\">秋日登山装备清单</a>", detail.Body, StringComparison.Ordinal);
+        var unattached = await site.GetAsync($"/admin/media?media={Str(seeded.Doc)}", site.Admin, Ct);
+        Assert.DoesNotContain("上传至：", unattached.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-media-attach", unattached.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 孤立与按月筛选()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var seeded = await SeedAsync(site);
+        var post = await SeedPostAsync(site, "秋日登山装备清单");
+        await AttachAsync(site, seeded.Image, post);
+
+        // 「孤立」（WordPress 的 Unattached）：排在「我的」前面，只剩没挂在任何内容下的
+        var grid = await site.GetAsync("/admin/media", site.Admin, Ct);
+        Assert.Contains(">孤立</option>", grid.Body, StringComparison.Ordinal);
+        var detached = await site.GetAsync("/admin/media?mime=detached", site.Admin, Ct);
+        Assert.Contains("路书", detached.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("云海", detached.Body, StringComparison.Ordinal);
+
+        // 「全部日期」下拉：两种模式都有，值是 yyyymm
+        var months = await MonthsAsync(site);
+        var month = Assert.Single(months);
+        var key = MediaListService.MonthKey(month.Year, month.Month);
+        foreach (var mode in new[] { "/admin/media", "/admin/media?mode=list" })
+        {
+            var page = await site.GetAsync(mode, site.Admin, Ct);
+            Assert.Contains("id=\"np-filter-date\" name=\"m\"", page.Body, StringComparison.Ordinal);
+            Assert.Contains(">按日期筛选</label>", page.Body, StringComparison.Ordinal);
+            Assert.Contains("<option value=\"0\" selected>全部日期</option>", page.Body, StringComparison.Ordinal);
+            Assert.Contains($"<option value=\"{key}\">{MediaListService.MonthLabel(month.Year, month.Month)}</option>", page.Body, StringComparison.Ordinal);
+        }
+
+        // 选中的月份留在下拉里；别的月份一项都筛不出来
+        var picked = await site.GetAsync("/admin/media?m=" + key, site.Admin, Ct);
+        Assert.Contains($"<option value=\"{key}\" selected>", picked.Body, StringComparison.Ordinal);
+        Assert.Contains("云海", picked.Body, StringComparison.Ordinal);
+        var other = await site.GetAsync("/admin/media?m=190001", site.Admin, Ct);
+        Assert.Contains("未找到媒体项目。", other.Body, StringComparison.Ordinal);
+        // 不合法的值当「全部日期」
+        var bogus = await site.GetAsync("/admin/media?m=0", site.Admin, Ct);
+        Assert.Contains("云海", bogus.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 附加与分离经动作端点生效()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var seeded = await SeedAsync(site);
+        var post = await SeedPostAsync(site, "秋日登山装备清单");
+        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        var returnUrl = "/admin/media?mode=list";
+
+        // 还没选内容（批量「附加」直接点应用）：302 回列表把查找浮层打开
+        var opening = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", "attach"), ("ids", Str(seeded.Doc)), ("ids", Str(seeded.Audio)), ("returnUrl", returnUrl), ("__RequestVerificationToken", token)),
+            site.Admin,
+            Cookie(cookie),
+            Ct);
+        Assert.Equal(StatusCodes.Status302Found, opening.StatusCode);
+        Assert.Equal($"/admin/media?attach={Str(seeded.Doc)}%2C{Str(seeded.Audio)}&mode=list", opening.Headers.Location.ToString());
+
+        // 浮层开着：标题、搜索、候选表（每行一个 radio）、「选择」
+        var panel = await site.GetAsync($"/admin/media?mode=list&attach={Str(seeded.Doc)}", site.Admin, Ct);
+        Assert.Contains(">附加到已有内容</h2>", panel.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-media-find-input\"", panel.Body, StringComparison.Ordinal);
+        Assert.Contains($"name=\"found_post_id\" value=\"{Str(post)}\" form=\"np-media-attach\"", panel.Body, StringComparison.Ordinal);
+        Assert.Contains("秋日登山装备清单", panel.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-media-find-submit>选择</button>", panel.Body, StringComparison.Ordinal);
+        Assert.Contains($"name=\"ids\" value=\"{Str(seeded.Doc)}\" data-np-media-affected", panel.Body, StringComparison.Ordinal);
+
+        // 选中一条内容：一个是「已附加媒体文件。」
+        var one = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", "attach"), ("ids", Str(seeded.Doc)), ("found_post_id", Str(post)), ("returnUrl", $"/admin/media?mode=list&attach={Str(seeded.Doc)}"), ("__RequestVerificationToken", token)),
+            site.Admin,
+            Cookie(cookie),
+            Ct);
+        Assert.Equal(StatusCodes.Status302Found, one.StatusCode);
+        // 做完关掉浮层
+        Assert.Equal("/admin/media?mode=list", one.Headers.Location.ToString());
+        Assert.Equal(("success", "已附加媒体文件。"), Flash(one));
+        Assert.Equal(post, (await GetMediaAsync(site, seeded.Doc))!.AttachedTo);
+
+        // 几个一起：「已附加 2 个媒体文件。」（ids 也认逗号分隔，查找浮层里只有一个隐藏字段）
+        var many = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", "attach"), ("ids", $"{Str(seeded.Audio)},{Str(seeded.Video)}"), ("found_post_id", Str(post)), ("returnUrl", returnUrl), ("__RequestVerificationToken", token)),
+            site.Admin,
+            Cookie(cookie),
+            Ct);
+        Assert.Equal(("success", "已附加 2 个媒体文件。"), Flash(many));
+        Assert.Equal(post, (await GetMediaAsync(site, seeded.Video))!.AttachedTo);
+
+        // 行内「分离」
+        var detached = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", ""), ("action", "detach:" + Str(seeded.Doc)), ("returnUrl", returnUrl), ("__RequestVerificationToken", token)),
+            site.Admin,
+            Cookie(cookie),
+            Ct);
+        Assert.Equal(("success", "已分离媒体文件。"), Flash(detached));
+        Assert.Null((await GetMediaAsync(site, seeded.Doc))!.AttachedTo);
+
+        // 批量分离
+        var detachedMany = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", "detach"), ("ids", Str(seeded.Audio)), ("ids", Str(seeded.Video)), ("returnUrl", returnUrl), ("__RequestVerificationToken", token)),
+            site.Admin,
+            Cookie(cookie),
+            Ct);
+        Assert.Equal(("success", "已分离 2 个媒体文件。"), Flash(detachedMany));
+        Assert.Null((await GetMediaAsync(site, seeded.Video))!.AttachedTo);
+
+        // 一项都没选
+        var nothing = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", "attach"), ("found_post_id", Str(post)), ("returnUrl", returnUrl), ("__RequestVerificationToken", token)),
+            site.Admin,
+            Cookie(cookie),
+            Ct);
+        Assert.Equal(("error", "没有选中任何项。"), Flash(nothing));
+
+        // 挂到媒体上不行（核心的 AttachAsync 拒了，原因照搬）
+        var toMedia = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", "attach"), ("ids", Str(seeded.Doc)), ("found_post_id", Str(seeded.Image)), ("returnUrl", returnUrl), ("__RequestVerificationToken", token)),
+            site.Admin,
+            Cookie(cookie),
+            Ct);
+        Assert.Equal("error", Flash(toMedia).Tone);
+        Assert.Null((await GetMediaAsync(site, seeded.Doc))!.AttachedTo);
+
+        // 作者附加别人上传的：拦住
+        var (authorToken, authorCookie) = await CsrfAsync(site, site.Author);
+        var forbidden = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", "attach"), ("ids", Str(seeded.Doc)), ("found_post_id", Str(post)), ("returnUrl", returnUrl), ("__RequestVerificationToken", authorToken)),
+            site.Author,
+            Cookie(authorCookie),
+            Ct);
+        Assert.Equal(("error", "没有权限附加这些文件。"), Flash(forbidden));
+        Assert.Null((await GetMediaAsync(site, seeded.Doc))!.AttachedTo);
+    }
+
+    [Fact]
+    public async Task 查找端点只回公开类型不含媒体()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await SeedAsync(site);
+        var post = await SeedPostAsync(site, "秋日登山装备清单");
+        var draft = await SeedPostAsync(site, "川西小环线", ContentStatus.Draft);
+
+        var response = await site.GetAsync(MediaActionEndpoints.FindPostsPath, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        // 任何状态都列（WordPress 的 post_status=any），类型与状态写显示名；媒体不在候选里（媒体类型不是公开类型）
+        var found = Found(response);
+        Assert.Equal(2, found.Count);
+        Assert.Contains(found, row => row.Id == post && row.Title == "秋日登山装备清单" && row.TypeLabel == "文章" && row.Status == "已发布");
+        Assert.Contains(found, row => row.Id == draft && row.Status == "草稿");
+        Assert.DoesNotContain(found, static row => row.Title is "云海" or "路书");
+
+        // 带关键词就按标题搜
+        var searched = Found(await site.GetAsync(MediaActionEndpoints.FindPostsPath + "?ps=川西", site.Admin, Ct));
+        Assert.Equal("川西小环线", Assert.Single(searched).Title);
+
+        // 管不了媒体的人要不到
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(MediaActionEndpoints.FindPostsPath, site.Subscriber, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.GetAsync(MediaActionEndpoints.FindPostsPath, cancellationToken: Ct)).StatusCode);
+    }
+
     private sealed record Seeded(long Image, long Doc, long Audio, long Video);
+
+    /// <summary>管理员发一篇文章（「上传至」的目标）。</summary>
+    private static async Task<long> SeedPostAsync(AdminSite site, string title, string status = ContentStatus.Published)
+    {
+        await using var scope = site.Site.CreateScope();
+        var result = await scope.ServiceProvider.GetRequiredService<IContentStore>()
+            .SaveAsync(new ContentDraft("post") { Title = title, Status = status, AuthorId = site.Admin.GetUserId() }, Ct);
+        Assert.False(result.Vetoed, string.Join("；", result.Messages));
+        return result.Content!.Id;
+    }
+
+    private static async Task AttachAsync(AdminSite site, long id, long? contentId)
+    {
+        await using var scope = site.Site.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IMediaLibrary>().AttachAsync(id, contentId, Ct);
+    }
+
+    /// <summary>读查找端点回的 JSON（非 ASCII 的标题是转义过的，按形状解出来比对）。</summary>
+    private static List<MediaFindRow> Found(TestResponse response)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(response.Body);
+        return [.. document.RootElement.EnumerateArray().Select(static row => new MediaFindRow(
+            row.GetProperty("id").GetInt64(),
+            row.GetProperty("title").GetString()!,
+            row.GetProperty("typeLabel").GetString()!,
+            row.GetProperty("date").GetString()!,
+            row.GetProperty("status").GetString()!))];
+    }
+
+    private static async Task<IReadOnlyList<MediaMonth>> MonthsAsync(AdminSite site)
+    {
+        await using var scope = site.Site.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IMediaLibrary>().MonthsAsync(Ct);
+    }
 
     /// <summary>作者上传图片；管理员上传 PDF、MP3、MP4。</summary>
     private static async Task<Seeded> SeedAsync(AdminSite site)

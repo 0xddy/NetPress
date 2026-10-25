@@ -1,6 +1,6 @@
 // 媒体库页的增强（照 WordPress upload.php 网格模式的 media-grid.js / media-views.js，与 media-new.php 的 plupload handlers.js）。
 // 服务端渲染的页面没有脚本也能用（状态都在查询串里）；有脚本时：
-// - 网格 [data-np-media-grid]：类型下拉改了、搜索框停 500ms（2 个字起）就地换结果，地址跟着改（replaceState）；往下滚动离底不到 2 屏时
+// - 网格 [data-np-media-grid]：类型下拉与「全部日期」下拉改了、搜索框停 500ms（2 个字起）就地换结果，地址跟着改（replaceState）；往下滚动离底不到 2 屏时
 //   取下一页接在后面（7.1 缺省的无限滚动，离底不到 1/3 屏时工具条上转圈）；方向键在格子间移焦点；搜索结果念给读屏。
 // - 点缩略图就地开「附件详情」：从 ?media={id} 那一页取回 [data-np-media-detail] 换上，地址 pushState；上一个 / 下一个按网格里的顺序
 //   （到头就灰掉），Alt + ← / → 也行（7.1：要按 Alt，免得和读屏冲突），切换后念「正在查看媒体项目：…」；Esc、关闭、点遮罩关掉，
@@ -12,6 +12,9 @@
 //   传的时候网格最前面是带进度条的占位格，传完换成真的一格；失败的列在网格上方，「忽略错误」清掉。
 // - 「上传媒体」页 form[data-np-media-upload]：选了或拖进文件就逐个上传，下面每个文件一行：文件名 + 进度条（百分比），传完显示「处理中…」，
 //   再换成缩略图、标题、文件名、「编辑」「复制网址至剪贴板」（旁边「已复制！」3 秒）；失败的一行「不再显示」可关（淡出 200ms）。
+// - 列表的查找浮层 [data-np-media-find]（照 js/media.js 的 findPosts）：行里的「现在附加到文章或页面」与批量「附加」就地打开（不跳 ?attach=），
+//   记下要附加哪几项（[data-np-media-affected]，同 WordPress 的 #affected），候选从 /admin/_actions/media/find-posts 取；
+//   点整行就选中那一行的 radio，没选就不许提交「选择」；Esc、×、点遮罩关掉，Tab 关在浮层里。
 
 import { ApiError, apiFetch, apiJson, problemText } from "../api";
 import {
@@ -92,8 +95,9 @@ export function init(): void {
       pager.hidden = true;
     }
 
-    // 类型下拉改了不再整页提交，就地换
+    // 类型与「全部日期」下拉改了不再整页提交，就地换
     document.getElementById("np-filter-mime")?.removeAttribute("data-np-autosubmit");
+    document.getElementById("np-filter-date")?.removeAttribute("data-np-autosubmit");
     lastSearch = searchTerm();
     checkScroll();
   }
@@ -129,7 +133,7 @@ function searchTerm(): string {
 /** 当前筛选的地址（去掉附件详情、上传、批量选择与页码）。 */
 function filterUrl(): URL {
   const url = new URL(location.href);
-  for (const key of ["media", "upload", "select", "page", "error"]) {
+  for (const key of ["media", "upload", "select", "attach", "ps", "page", "error"]) {
     url.searchParams.delete(key);
   }
 
@@ -139,6 +143,15 @@ function filterUrl(): URL {
       url.searchParams.set("mime", mime.value);
     } else {
       url.searchParams.delete("mime");
+    }
+  }
+
+  const date = document.getElementById("np-filter-date");
+  if (date instanceof HTMLSelectElement) {
+    if (date.value.length > 0 && date.value !== "0") {
+      url.searchParams.set("m", date.value);
+    } else {
+      url.searchParams.delete("m");
     }
   }
 
@@ -675,6 +688,136 @@ function trapTab(event: KeyboardEvent, modal: HTMLElement): void {
   }
 }
 
+// ───────── 列表的查找浮层（findPosts） ─────────
+
+/** 查找浮层里的一条候选内容（/admin/_actions/media/find-posts 回的形状）。 */
+interface Found {
+  id: number;
+  title: string;
+  typeLabel: string;
+  date: string;
+  status: string;
+}
+
+function findBox(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-np-media-find]");
+}
+
+/** 打开浮层：记下要附加哪几项（同 findPosts.open 写 #affected），再把候选取回来。 */
+function openFind(ids: string): void {
+  const box = findBox();
+  if (box === null || ids.length === 0) {
+    return;
+  }
+
+  const affected = document.querySelector<HTMLInputElement>("[data-np-media-affected]");
+  if (affected !== null) {
+    affected.value = ids;
+  }
+
+  box.hidden = false;
+  document.documentElement.classList.add("np-modal-open");
+  const input = document.getElementById("np-media-find-input");
+  if (input instanceof HTMLInputElement) {
+    input.focus();
+  }
+
+  void findSend();
+}
+
+/** 关掉浮层并清掉结果（findPosts.close）。 */
+function closeFind(): void {
+  const box = findBox();
+  if (box === null) {
+    return;
+  }
+
+  box.hidden = true;
+  document.documentElement.classList.remove("np-modal-open");
+  box.querySelector("[data-np-media-find-results] tbody")?.replaceChildren();
+}
+
+/** 按搜索框里的词取候选，结果表就地换掉（findPosts.send）。 */
+async function findSend(): Promise<void> {
+  const box = findBox();
+  const results = box?.querySelector<HTMLElement>("[data-np-media-find-results]");
+  if (box === null || results === null || results === undefined) {
+    return;
+  }
+
+  const input = document.getElementById("np-media-find-input");
+  const ps = input instanceof HTMLInputElement ? input.value.trim() : "";
+  const spinner = box.querySelector<HTMLElement>("[data-np-media-find-spinner]");
+  if (spinner !== null) {
+    spinner.hidden = false;
+  }
+
+  try {
+    const rows = await apiJson<Found[]>(`/admin/_actions/media/find-posts?ps=${encodeURIComponent(ps)}`);
+    results.replaceChildren(foundTable(rows));
+  } catch (error) {
+    results.replaceChildren(make("p", undefined, message(error)));
+  } finally {
+    if (spinner !== null) {
+      spinner.hidden = true;
+    }
+  }
+}
+
+/** 候选表（和服务端画的一样）：每行一个挂在附加表单上的 radio。 */
+function foundTable(rows: readonly Found[]): HTMLElement {
+  const table = make("table", "np-table pg-media__find-table");
+  const headRow = make("tr");
+  const radioHead = make("th", "pg-media__found-radio");
+  radioHead.setAttribute("scope", "col");
+  radioHead.append(make("span", "np-sr", "选择"));
+  headRow.append(radioHead);
+  for (const label of ["标题", "类型", "日期", "状态"]) {
+    const cell = make("th", undefined, label);
+    cell.setAttribute("scope", "col");
+    headRow.append(cell);
+  }
+
+  const head = make("thead");
+  head.append(headRow);
+  const body = make("tbody");
+  if (rows.length === 0) {
+    const empty = make("tr");
+    const cell = make("td", undefined, "找不到条目。");
+    cell.setAttribute("colspan", "5");
+    empty.append(cell);
+    body.append(empty);
+  }
+
+  for (const row of rows) {
+    const id = `np-found-${String(row.id)}`;
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.id = id;
+    radio.name = "found_post_id";
+    radio.value = String(row.id);
+    radio.setAttribute("form", "np-media-attach");
+    const radioCell = make("td", "pg-media__found-radio");
+    radioCell.append(radio);
+    const label = make("label", undefined, row.title);
+    label.setAttribute("for", id);
+    const titleCell = make("td");
+    titleCell.append(label);
+    const tr = make("tr");
+    tr.dataset["npMediaFound"] = "";
+    tr.append(radioCell, titleCell, make("td", undefined, row.typeLabel), make("td", undefined, row.date), make("td", undefined, row.status));
+    body.append(tr);
+  }
+
+  table.append(head, body);
+  return table;
+}
+
+/** 浮层里有没有选中一条内容（#find-posts-submit 没选就不提交）。 */
+function foundChecked(): boolean {
+  return document.querySelector("[data-np-media-find] input[name='found_post_id']:checked") !== null;
+}
+
 // ───────── 上传：网格上方的上传区、整屏蒙层、上传媒体页 ─────────
 
 function toggleUploader(open?: boolean): void {
@@ -919,6 +1062,57 @@ function onClick(event: MouseEvent): void {
     return;
   }
 
+  if (findBox() !== null) {
+    if (closestFrom(target, "[data-np-media-find-close], .pg-media__find-overlay") !== null && plain) {
+      event.preventDefault();
+      closeFind();
+      return;
+    }
+
+    const attach = closestFrom<HTMLElement>(target, "[data-np-media-attach]");
+    if (attach !== null && plain) {
+      event.preventDefault();
+      openFind(attach.dataset["npMediaAttach"] ?? "");
+      return;
+    }
+
+    if (closestFrom(target, "[data-np-media-find-search]") !== null) {
+      event.preventDefault();
+      void findSend();
+      return;
+    }
+
+    // 点整行就选中那一行（.find-box-inside 上的 tr 点击）
+    const found = closestFrom<HTMLElement>(target, "[data-np-media-found]");
+    if (found !== null) {
+      const radio = found.querySelector<HTMLInputElement>("input[name='found_post_id']");
+      if (radio !== null) {
+        radio.checked = true;
+      }
+
+      return;
+    }
+
+    if (closestFrom(target, "[data-np-media-find-submit]") !== null && !foundChecked()) {
+      event.preventDefault();
+      return;
+    }
+
+    // 批量「附加」：点「应用」时打开浮层，不提交（media.js 的 #doaction）
+    if (closestFrom(target, "[data-np-bulk-apply]") !== null) {
+      const bulk = document.getElementById("np-bulk-action");
+      if (bulk instanceof HTMLSelectElement && bulk.value === "attach") {
+        const ids = [...document.querySelectorAll<HTMLInputElement>("input[name='ids']:checked")].map((box) => box.value);
+        if (ids.length > 0) {
+          event.preventDefault();
+          openFind(ids.join(","));
+        }
+
+        return;
+      }
+    }
+  }
+
   const modal = closestFrom(target, "[data-np-media-modal]");
   if (modal !== null) {
     const nav = closestFrom<HTMLElement>(target, "a[data-np-media-nav]");
@@ -993,7 +1187,7 @@ function onChange(event: Event): void {
     return;
   }
 
-  if (target instanceof HTMLSelectElement && target.id === "np-filter-mime" && browserOf() !== null) {
+  if (target instanceof HTMLSelectElement && (target.id === "np-filter-mime" || target.id === "np-filter-date") && browserOf() !== null) {
     void requery();
   }
 }
@@ -1015,6 +1209,13 @@ function onInput(event: Event): void {
 }
 
 function onSubmit(event: SubmitEvent): void {
+  // 查找浮层的搜索（回车或「搜索」）：就地取候选，不整页提交
+  if (event.target instanceof HTMLFormElement && event.target.getAttribute("id") === "np-media-find-form" && findBox() !== null) {
+    event.preventDefault();
+    void findSend();
+    return;
+  }
+
   // 表单的 id 用 getAttribute 读：表单里有 name="id" 的控件时 form.id 拿到的是那个控件
   // 附件详情里的输入框回车：就地存这一项（WordPress 的字段不在表单里，回车不提交），不整页提交
   if (event.target instanceof HTMLFormElement && event.target.getAttribute("id") === "np-media-update" && document.querySelector("[data-np-media-modal]") !== null) {
@@ -1037,6 +1238,18 @@ function onSubmit(event: SubmitEvent): void {
 }
 
 function onKeyDown(event: KeyboardEvent): void {
+  const find = findBox();
+  if (find !== null && !find.hidden && !event.defaultPrevented) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeFind();
+    } else if (event.key === "Tab") {
+      trapTab(event, find);
+    }
+
+    return;
+  }
+
   const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
   if (modal !== null && !event.defaultPrevented && document.querySelector("dialog[open]") === null) {
     const typing = closestFrom(event.target, "input, textarea, select, [contenteditable]") !== null;

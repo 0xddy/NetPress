@@ -14,6 +14,9 @@ internal static class CoreBlocks
     /// <summary>图片的对齐：缺省 none——没有对齐 class；left 是真正的左浮动。</summary>
     private static readonly string[] ImageAligns = ["none", "left", "center", "right", "wide", "full"];
 
+    /// <summary>图片区块「尺寸」的可选值：核心三档派生尺寸加原件（同 WordPress 媒体窗口的 image_size_names_choose）。</summary>
+    private static readonly string[] ImageSizeNames = ["thumbnail", "medium", "large", "full"];
+
     /// <summary>只有宽屏与通栏两档（容器区块用）。</summary>
     private static readonly string[] WideAligns = ["wide", "full"];
 
@@ -98,6 +101,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.WholeNumber("height", "高"))
             .Attribute(BlockAttributeDefinition.Enum("align", ImageAligns, "对齐", "none"))
             .Attribute(BlockAttributeDefinition.Url("link", "链接"))
+            .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, "尺寸", "full"))
             .Content(BlockContent.None)
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true })
             .RenderWith<ImageBlock>());

@@ -166,7 +166,7 @@ public sealed class CoreBlockDefinitionTests
 
         // 服务端在镜像之外多声明的属性
         Assert.Equal(["text", "align", "dropCap"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
-        Assert.Equal(["media", "src", "alt", "caption", "width", "height", "align", "link"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
+        Assert.Equal(["media", "src", "alt", "caption", "width", "height", "align", "link", "size"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
 
         // 约束
         var level = registry.Find("core/heading")!.Attribute("level")!;

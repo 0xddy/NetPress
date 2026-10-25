@@ -291,6 +291,9 @@ public static class SiteEndpoints
             LargeWidth = body.LargeWidth ?? current.LargeWidth,
             LargeHeight = body.LargeHeight ?? current.LargeHeight,
             OrganizeByDate = body.OrganizeByDate ?? current.OrganizeByDate,
+            ImageDefaultAlign = body.ImageDefaultAlign?.Trim().ToLowerInvariant() ?? current.ImageDefaultAlign,
+            ImageDefaultLink = body.ImageDefaultLink?.Trim().ToLowerInvariant() ?? current.ImageDefaultLink,
+            ImageDefaultSize = body.ImageDefaultSize?.Trim() ?? current.ImageDefaultSize,
         };
         foreach (var (field, value) in new[]
         {
@@ -306,6 +309,21 @@ public static class SiteEndpoints
             {
                 return Problems.BadRequest($"{field} 要在 0 到 {MaxImageSize.ToString(CultureInfo.InvariantCulture)} 之间", [field]);
             }
+        }
+
+        if (!MediaSettings.ImageAligns.Contains(saved.ImageDefaultAlign, StringComparer.Ordinal))
+        {
+            return Problems.BadRequest("imageDefaultAlign 只能是 none、left、center 或 right", ["imageDefaultAlign"]);
+        }
+
+        if (!MediaSettings.ImageLinks.Contains(saved.ImageDefaultLink, StringComparer.Ordinal))
+        {
+            return Problems.BadRequest("imageDefaultLink 只能是 none、file 或 custom", ["imageDefaultLink"]);
+        }
+
+        if (saved.ImageDefaultSize.Length is 0 or > 50)
+        {
+            return Problems.BadRequest("imageDefaultSize 是尺寸名或 full", ["imageDefaultSize"]);
         }
 
         await options.SaveMediaAsync(saved, cancellationToken);
@@ -368,7 +386,7 @@ public static class SiteEndpoints
     };
 
     private static MediaSettingsResponse Mapped(MediaSettings settings) =>
-        new(settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop, settings.MediumWidth, settings.MediumHeight, settings.LargeWidth, settings.LargeHeight, settings.OrganizeByDate);
+        new(settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop, settings.MediumWidth, settings.MediumHeight, settings.LargeWidth, settings.LargeHeight, settings.OrganizeByDate, settings.ImageDefaultAlign, settings.ImageDefaultLink, settings.ImageDefaultSize);
 
     private static GeneralSettingsResponse Mapped(GeneralSettings settings) =>
         new(settings.AdminEmail, settings.Membership, settings.DefaultRole, settings.DateFormat, settings.TimeFormat, (int)settings.WeekStart);

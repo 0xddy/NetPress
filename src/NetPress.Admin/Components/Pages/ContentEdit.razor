@@ -298,7 +298,7 @@
         @if (supportsBody)
         {
           <input type="hidden" name="mode" value="@ContentEditService.Modes.Classic" />
-          <div class="npc-wrap is-html" id="np-classic" data-np-word-count="np-word-count">
+          <div class="npc-wrap is-html" id="np-classic" data-np-word-count="np-word-count" data-np-content-id="@_existing?.Id">
             <div class="npc-tools">
               <div class="npc-media np-hide-if-no-js">
                 <button type="button" class="np-btn npc-add-media" data-np-classic-media><NpIcon Name="media" Size="18" Filled />添加媒体</button>

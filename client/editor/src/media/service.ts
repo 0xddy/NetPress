@@ -4,11 +4,17 @@
  * 没有（验证页、vitest）时用 `nullMediaService`：查不到、传不了、解析不了、选不了，界面据此退化。
  * 节点视图（图片 / 图集 / 视频 / 嵌入）与文件拖放 / 粘贴插件只认这个接口，测试里换成假的。
  */
-import { mediaPicker, type MediaChoice, type PickOptions } from "@netpress/editor-sdk";
+import {
+  mediaPicker,
+  type MediaChoice,
+  type MediaDisplay,
+  type MediaVariant,
+  type PickOptions,
+} from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import { Capabilities } from "./capabilities";
 
-export type { MediaChoice, PickOptions } from "@netpress/editor-sdk";
+export type { MediaChoice, MediaDisplay, MediaVariant, PickOptions } from "@netpress/editor-sdk";
 
 /** 媒体库里的一项（`GET /media/{id}` 的子集）。 */
 export interface MediaInfo {
@@ -18,8 +24,13 @@ export interface MediaInfo {
   readonly title: string;
   readonly alt: string;
   readonly fileName: string;
+  readonly caption?: string | undefined;
   readonly width?: number | undefined;
   readonly height?: number | undefined;
+  /** 真生成了的派生档，按档名索引（`thumbnail` / `medium` / `large`……）。 */
+  readonly variants?: Readonly<Record<string, MediaVariant>> | undefined;
+  /** 这一次从媒体窗口选的「附件显示设置」；查媒体库得到的项没有（不缓存）。 */
+  readonly display?: MediaDisplay | undefined;
 }
 
 /** 解析好的嵌入（`POST /embeds` 的回应）。 */
@@ -41,6 +52,8 @@ export interface MediaService {
   readonly canUpload: boolean;
   /** 有没有宿主的选择器（window.npui.pickMedia）。 */
   readonly canPick: boolean;
+  /** 正在编辑的内容 ID（上传 / 媒体窗口的「上传至」）；新建或不知道时 null。 */
+  readonly attachedTo?: number | null | undefined;
   /** 按 ID 查媒体；查不到（删了、没权限、没宿主）给 null。同一 ID 只查一次。 */
   get(id: number): Promise<MediaInfo | null>;
   /** 上传一个文件；失败抛 Error，message 是能给用户看的一句话。 */
@@ -60,6 +73,7 @@ export const nullMediaService: MediaService = {
   get canPick() {
     return picker() !== undefined;
   },
+  attachedTo: null,
   get: () => Promise.resolve(null),
   upload: () => Promise.reject(new Error("这里不能上传")),
   resolveEmbed: () => Promise.resolve(null),
@@ -77,9 +91,71 @@ function fromChoice(choice: MediaChoice): MediaInfo {
     title: choice.title ?? "",
     alt: choice.alt ?? "",
     fileName: choice.fileName ?? "",
+    caption: choice.caption,
     width: choice.width,
     height: choice.height,
+    variants: choice.variants,
+    // 「附件显示设置」：宿主给了这一块才有（非图片没有）
+    display:
+      choice.align !== undefined
+        ? {
+            align: choice.align,
+            link: choice.link ?? "none",
+            linkUrl: choice.linkUrl ?? "",
+            size: choice.size ?? "full",
+          }
+        : undefined,
   };
+}
+
+/** 缓存里只留媒体本身，不留这一次的「附件显示设置」。 */
+function withoutDisplay(info: MediaInfo): MediaInfo {
+  if (!info.display) return info;
+  const rest: Record<string, unknown> = { ...info };
+  delete rest.display;
+  return rest as unknown as MediaInfo;
+}
+
+/** 从媒体窗口选完的一项里，算属性要用到的那几个字段（MediaInfo 与控件的 MediaValue 都合得上）。 */
+export interface PickedMedia {
+  readonly id: number;
+  readonly url?: string | undefined;
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+  readonly variants?: Readonly<Record<string, MediaVariant>> | undefined;
+  readonly display?: MediaDisplay | undefined;
+}
+
+/** 「附件显示设置」选的那一档的地址与宽高；没这一档（没生成、full）就是原件。 */
+export function variantOf(
+  media: PickedMedia,
+  size: string | undefined,
+): { url: string; width?: number | undefined; height?: number | undefined } {
+  const variant = size !== undefined && size !== "full" ? media.variants?.[size] : undefined;
+  if (variant) return { url: variant.url, width: variant.width, height: variant.height };
+  return { url: media.url ?? "", width: media.width, height: media.height };
+}
+
+/**
+ * 从媒体窗口选完图要写进 core/image 的属性：
+ * src / width / height 取「尺寸」那一档，align 是「对齐方式」，link 按「链接到」（file 是原件地址，custom 是填的那个）。
+ * 没有「附件显示设置」（非图片、旧宿主）就只有地址与宽高。节点视图与检查器共用。
+ */
+export function imageAttrsFrom(media: PickedMedia): Record<string, unknown> {
+  const display = media.display;
+  const chosen = variantOf(media, display?.size);
+  const patch: Record<string, unknown> = {
+    media: media.id,
+    src: chosen.url,
+    width: chosen.width ?? null,
+    height: chosen.height ?? null,
+  };
+  if (!display) return patch;
+  patch.size = display.size;
+  patch.align = display.align;
+  patch.link =
+    display.link === "file" ? (media.url ?? "") : display.link === "custom" ? display.linkUrl : "";
+  return patch;
 }
 
 /** `GET /media/{id}` / `POST /media` 的回应。 */
@@ -92,6 +168,8 @@ interface MediaResponse {
   readonly fileName: string;
   readonly width: number | null;
   readonly height: number | null;
+  readonly caption?: string | null;
+  readonly variants?: Readonly<Record<string, MediaVariant>>;
 }
 
 function fromResponse(body: MediaResponse): MediaInfo {
@@ -102,8 +180,10 @@ function fromResponse(body: MediaResponse): MediaInfo {
     title: body.title,
     alt: body.alt,
     fileName: body.fileName,
+    caption: body.caption ?? undefined,
     width: body.width ?? undefined,
     height: body.height ?? undefined,
+    variants: body.variants,
   };
 }
 
@@ -121,6 +201,7 @@ async function problemText(response: Response, fallback: string): Promise<string
 export function createMediaService(
   context: MountContext,
   fetcher: typeof fetch = (input, init) => fetch(input, init),
+  attachedTo: number | null = null,
 ): MediaService {
   const items = new Map<number, Promise<MediaInfo | null>>();
   const embeds = new Map<string, Promise<EmbedInfo | null>>();
@@ -136,6 +217,7 @@ export function createMediaService(
     get canPick() {
       return picker() !== undefined;
     },
+    attachedTo,
     get(id) {
       let pending = items.get(id);
       if (!pending) {
@@ -162,6 +244,8 @@ export function createMediaService(
       const form = new FormData();
       form.append("file", file, file.name);
       form.append("title", file.name.replace(/\.[^.]+$/, ""));
+      // 「上传至」：在内容编辑器里传的文件挂到这篇内容上（WordPress 的 post_parent）
+      if (attachedTo !== null && attachedTo > 0) form.append("attachedTo", String(attachedTo));
       let response: Response;
       try {
         response = await fetcher(`${context.apiBase}/media`, {
@@ -175,7 +259,7 @@ export function createMediaService(
       }
       if (!response.ok) throw new Error(await problemText(response, "上传失败"));
       const info = fromResponse((await response.json()) as MediaResponse);
-      items.set(info.id, Promise.resolve(info));
+      items.set(info.id, Promise.resolve(withoutDisplay(info)));
       onProgress?.(1);
       return info;
     },
@@ -209,10 +293,13 @@ export function createMediaService(
     async pick(options) {
       const pick = picker();
       if (!pick) return null;
-      const chosen = await pick(options);
+      const chosen = await pick(
+        attachedTo !== null && attachedTo > 0 ? { ...options, attachedTo } : options,
+      );
       if (!chosen) return null;
       const infos = chosen.map(fromChoice);
-      for (const info of infos) items.set(info.id, Promise.resolve(info));
+      // 缓存里不留这一次的「附件显示设置」：它是插入时的选择，不是媒体本身
+      for (const info of infos) items.set(info.id, Promise.resolve(withoutDisplay(info)));
       return infos;
     },
   };

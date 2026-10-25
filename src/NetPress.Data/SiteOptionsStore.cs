@@ -113,6 +113,9 @@ public sealed class SiteOptionsStore : ISiteOptions
             LargeWidth = Size(json.LargeWidth, d.LargeWidth),
             LargeHeight = Size(json.LargeHeight, d.LargeHeight),
             OrganizeByDate = json.OrganizeByDate ?? d.OrganizeByDate,
+            ImageDefaultAlign = string.IsNullOrWhiteSpace(json.ImageDefaultAlign) ? d.ImageDefaultAlign : json.ImageDefaultAlign,
+            ImageDefaultLink = string.IsNullOrWhiteSpace(json.ImageDefaultLink) ? d.ImageDefaultLink : json.ImageDefaultLink,
+            ImageDefaultSize = string.IsNullOrWhiteSpace(json.ImageDefaultSize) ? d.ImageDefaultSize : json.ImageDefaultSize,
         };
     }
 
@@ -130,6 +133,9 @@ public sealed class SiteOptionsStore : ISiteOptions
             node["largeWidth"] = settings.LargeWidth;
             node["largeHeight"] = settings.LargeHeight;
             node["organizeByDate"] = settings.OrganizeByDate;
+            node["imageDefaultAlign"] = settings.ImageDefaultAlign;
+            node["imageDefaultLink"] = settings.ImageDefaultLink;
+            node["imageDefaultSize"] = settings.ImageDefaultSize;
         }, cancellationToken);
     }
 
@@ -253,6 +259,12 @@ internal sealed class MediaJson
     public int? LargeHeight { get; set; }
 
     public bool? OrganizeByDate { get; set; }
+
+    public string? ImageDefaultAlign { get; set; }
+
+    public string? ImageDefaultLink { get; set; }
+
+    public string? ImageDefaultSize { get; set; }
 }
 
 internal sealed class PrivacyJson

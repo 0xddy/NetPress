@@ -41,6 +41,11 @@ public static class AdminPaths
     /// <summary>任务队列。</summary>
     public const string Jobs = "/admin/jobs";
 
+    /// <summary>某条媒体的「编辑图片」页（照 WordPress image-edit.php）。</summary>
+    /// <param name="id">媒体 ID。</param>
+    /// <returns>路径。</returns>
+    public static string MediaEditImage(long id) => $"/admin/media/{id}/edit-image";
+
     /// <summary>菜单页。</summary>
     public const string Menus = "/admin/menus";
 

@@ -51,11 +51,19 @@ public static class Mappers
 
     /// <summary>媒体。</summary>
     /// <param name="item">媒体。</param>
+    /// <param name="media">媒体库（算派生尺寸的地址）。</param>
     /// <returns>DTO。</returns>
-    public static MediaResponse ToResponse(MediaItem item)
+    public static MediaResponse ToResponse(MediaItem item, IMediaLibrary media)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return new MediaResponse(item.Id, item.Uid, item.Title, item.Alt, item.Caption, item.FileName, item.Path, item.MimeType, item.Size, item.Width, item.Height, item.Url, item.AuthorId, item.CreatedAt);
+        ArgumentNullException.ThrowIfNull(media);
+        var variants = new Dictionary<string, MediaVariantResponse>(StringComparer.Ordinal);
+        foreach (var (name, variant) in item.Variants)
+        {
+            variants[name] = new MediaVariantResponse(media.UrlFor(item, name), variant.Width, variant.Height);
+        }
+
+        return new MediaResponse(item.Id, item.Uid, item.Title, item.Alt, item.Caption, item.FileName, item.Path, item.MimeType, item.Size, item.Width, item.Height, item.Url, item.AuthorId, item.CreatedAt, item.AttachedTo, item.CanRestore, variants);
     }
 
     /// <summary>评论。</summary>
@@ -292,7 +300,7 @@ public sealed class ContentJson
 
             if (media is not null && content.FeaturedMediaId is { } mediaId && media.TryGetValue(mediaId, out var item))
             {
-                json["featuredMedia"] = JsonSerializer.SerializeToNode(Mappers.ToResponse(item), ApiJsonContext.Default.MediaResponse);
+                json["featuredMedia"] = JsonSerializer.SerializeToNode(Mappers.ToResponse(item, _media), ApiJsonContext.Default.MediaResponse);
             }
 
             result.Add(await _hooks.ApplyAsync(ApiHooks.ContentResponse.For(content.Type), json, new ContentResponseArgs(content, http), cancellationToken));

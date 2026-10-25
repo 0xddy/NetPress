@@ -14,6 +14,14 @@ const ALIGN: Readonly<Record<string, string>> = {
 
 const VERTICAL: Readonly<Record<string, string>> = { top: "顶", center: "中", bottom: "底" };
 
+/** 「附件显示设置」的尺寸档（WordPress 的 image_size_names_choose）。 */
+const SIZE: Readonly<Record<string, string>> = {
+  thumbnail: "缩略图",
+  medium: "中等",
+  large: "大",
+  full: "全尺寸",
+};
+
 /** 枚举值 → 显示名（不认识的原样）。 */
 export function enumLabel(attribute: string, value: string): string {
   switch (attribute) {
@@ -21,6 +29,8 @@ export function enumLabel(attribute: string, value: string): string {
       return ALIGN[value] ?? value;
     case "verticalAlign":
       return VERTICAL[value] ?? value;
+    case "size":
+      return SIZE[value] ?? value;
     default:
       return value;
   }

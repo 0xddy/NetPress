@@ -88,6 +88,141 @@ public sealed class SkiaImageResizer : IImageResizer
         return new ImageResizeSet(image.Width, image.Height, results);
     }
 
+    /// <inheritdoc />
+    public Task<ImageResizeResult?> TransformAsync(ReadOnlyMemory<byte> source, string mimeType, IReadOnlyList<ImageOperation> operations, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(operations);
+        return Task.FromResult(Transform(source, mimeType, operations, cancellationToken));
+    }
+
+    private ImageResizeResult? Transform(ReadOnlyMemory<byte> source, string mimeType, IReadOnlyList<ImageOperation> operations, CancellationToken cancellationToken)
+    {
+        if (OutputFor(mimeType) is not { } output || source.IsEmpty || operations.Count == 0)
+        {
+            return null;
+        }
+
+        using var data = SKData.CreateCopy(source.ToArray());
+        using var codec = SKCodec.Create(data);
+        if (codec is null)
+        {
+            MediaLog.DecodeFailed(_logger, mimeType);
+            return null;
+        }
+
+        var origin = codec.EncodedOrigin;
+        var decoded = SKBitmap.Decode(codec);
+        if (decoded is null)
+        {
+            MediaLog.DecodeFailed(_logger, mimeType);
+            return null;
+        }
+
+        var image = Orient(decoded, origin);
+        try
+        {
+            foreach (var operation in operations)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var next = Apply(image, operation);
+                if (next is null)
+                {
+                    MediaLog.TransformFailed(_logger, mimeType, "裁剪越界、缩放会放大，或步骤不合法");
+                    return null;
+                }
+
+                if (!ReferenceEquals(next, image))
+                {
+                    image.Dispose();
+                    image = next;
+                }
+            }
+
+            using var encoded = image.Encode(output.Format, output.Quality);
+            if (encoded is null || encoded.Size == 0)
+            {
+                MediaLog.EncodeFailed(_logger, "edit", output.Mime);
+                return null;
+            }
+
+            return new ImageResizeResult(encoded.ToArray(), image.Width, image.Height, output.Mime);
+        }
+        finally
+        {
+            image.Dispose();
+        }
+    }
+
+    /// <summary>作用一步：裁剪越界、缩放会放大或步骤不合法时为 <see langword="null"/>；没变化就原样返回。</summary>
+    private static SKBitmap? Apply(SKBitmap image, ImageOperation operation)
+    {
+        if (!operation.IsValid)
+        {
+            return null;
+        }
+
+        if (operation.Crop is { } crop)
+        {
+            if (crop.X + crop.Width > image.Width || crop.Y + crop.Height > image.Height)
+            {
+                return null;
+            }
+
+            using var subset = new SKBitmap();
+            // ExtractSubset 只是借原图的像素；拷一份再丢原图
+            return image.ExtractSubset(subset, new SKRectI(crop.X, crop.Y, crop.X + crop.Width, crop.Y + crop.Height)) ? subset.Copy() : null;
+        }
+
+        if (operation.Rotate is { } degrees)
+        {
+            var turn = ((degrees % 360) + 360) % 360;
+            if (turn == 0)
+            {
+                return image;
+            }
+
+            // WordPress 的正角度是向左（逆时针）；Skia 的 RotateDegrees 正角度是顺时针
+            var swap = turn is 90 or 270;
+            var target = new SKBitmap(swap ? image.Height : image.Width, swap ? image.Width : image.Height, image.ColorType, image.AlphaType);
+            using var canvas = new SKCanvas(target);
+            canvas.Clear(SKColors.Transparent);
+            canvas.Translate(target.Width / 2f, target.Height / 2f);
+            canvas.RotateDegrees(-turn);
+            canvas.Translate(-image.Width / 2f, -image.Height / 2f);
+            using var rotatedSource = SKImage.FromBitmap(image);
+            canvas.DrawImage(rotatedSource, 0f, 0f, Sampling);
+            return target;
+        }
+
+        if (operation.Flip is { } flip)
+        {
+            var target = new SKBitmap(image.Width, image.Height, image.ColorType, image.AlphaType);
+            using var canvas = new SKCanvas(target);
+            canvas.Clear(SKColors.Transparent);
+            canvas.Scale(flip == ImageFlip.Horizontal ? -1f : 1f, flip == ImageFlip.Vertical ? -1f : 1f, image.Width / 2f, image.Height / 2f);
+            using var flippedSource = SKImage.FromBitmap(image);
+            canvas.DrawImage(flippedSource, 0f, 0f, Sampling);
+            return target;
+        }
+
+        if (operation.Scale is { } scale)
+        {
+            if (scale.Width > image.Width || scale.Height > image.Height)
+            {
+                return null;   // 同 WordPress：不能放大
+            }
+
+            if (scale.Width == image.Width && scale.Height == image.Height)
+            {
+                return image;
+            }
+
+            return image.Resize(new SKImageInfo(scale.Width, scale.Height, image.ColorType, image.AlphaType), Sampling);
+        }
+
+        return null;
+    }
+
     /// <summary>缩到目标尺寸；裁剪档从原图居中裁出目标比例的最大区域。</summary>
     private static SKBitmap? Render(SKBitmap image, (SKRectI Source, int Width, int Height) plan)
     {

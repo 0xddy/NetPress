@@ -9,6 +9,7 @@
 import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { iconSvg } from "../../ui/icon";
+import { imageAttrsFrom } from "../../media/service";
 import { isUploading, uploadInto } from "../files";
 import {
   button,
@@ -186,13 +187,8 @@ export class ImageView implements NodeView {
     const info = chosen?.[0];
     if (!info || this.destroyed) return;
     this.checked = { id: info.id, found: true };
-    this.setAttrs({
-      media: info.id,
-      src: info.url,
-      alt: this.node.attrs.alt || info.alt,
-      width: info.width ?? null,
-      height: info.height ?? null,
-    });
+    // 媒体窗口「附件显示设置」选的尺寸 / 对齐 / 链接到一起写进属性
+    this.setAttrs({ ...imageAttrsFrom(info), alt: this.node.attrs.alt || info.alt });
     this.context.announce(`已选择 ${info.title || info.fileName}`);
   }
 

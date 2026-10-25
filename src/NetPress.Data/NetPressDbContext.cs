@@ -404,9 +404,13 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             file.Property(static f => f.Alt).HasMaxLength(500).IsRequired();
             file.Property(static f => f.Caption).HasMaxLength(2000);
             file.Property(static f => f.Variants).HasColumnType(json).IsRequired();
+            file.Property(static f => f.OriginalPath).HasMaxLength(500);
             file.HasOne<ContentRecord>().WithOne().HasForeignKey<MediaFileRecord>(static f => f.ContentId).OnDelete(DeleteBehavior.Cascade);
+            // 「上传至」：挂着的内容删了就解开（同 WordPress 删文章时把附件的 post_parent 清掉）
+            file.HasOne<ContentRecord>().WithMany().HasForeignKey(static f => f.AttachedTo).OnDelete(DeleteBehavior.SetNull);
             file.HasIndex(static f => f.Sha256);
             file.HasIndex(static f => f.MimeType);
+            file.HasIndex(static f => f.AttachedTo);
         });
 
         builder.Entity<JobRecord>(job =>

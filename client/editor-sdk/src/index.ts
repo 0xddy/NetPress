@@ -36,7 +36,7 @@ export {
 } from "./preview";
 export type { InspectorPanelProps } from "./panel";
 export { InspectorPanel } from "./panel";
-export type { MediaChoice, MediaPicker, PickOptions } from "./host";
+export type { MediaChoice, MediaDisplay, MediaPicker, MediaVariant, PickOptions } from "./host";
 export { mediaPicker } from "./host";
 export * from "./controls";
 export { Icon, iconPath, iconSvg } from "./ui/icon";

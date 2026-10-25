@@ -44,7 +44,10 @@ export function MediaControl(props: MediaControlProps) {
 
   const open = async () => {
     setError(null);
-    const chosen = await picker(props.mime !== undefined ? { mime: props.mime } : {});
+    const chosen = await picker({
+      ...(props.mime !== undefined ? { mime: props.mime } : {}),
+      ...(props.attachedTo !== undefined ? { attachedTo: props.attachedTo } : {}),
+    });
     const first = chosen?.[0];
     if (!first) return;
     props.onChange(first.id);
@@ -55,6 +58,17 @@ export function MediaControl(props: MediaControlProps) {
       name: first.title !== undefined && first.title.length > 0 ? first.title : first.fileName,
       width: first.width,
       height: first.height,
+      variants: first.variants,
+      // 「附件显示设置」：宿主给了这一块才有（非图片没有）
+      display:
+        first.align !== undefined
+          ? {
+              align: first.align,
+              link: first.link ?? "none",
+              linkUrl: first.linkUrl ?? "",
+              size: first.size ?? "full",
+            }
+          : undefined,
     };
     props.onPick?.(value);
   };

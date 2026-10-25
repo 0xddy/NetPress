@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -12,16 +13,23 @@ namespace NetPress.Admin.Endpoints;
 
 /// <summary>
 /// 媒体库页（35 P10）的表单动作：<c>POST /admin/_actions/media</c>，做完写闪存 cookie、302 回 <c>returnUrl</c>。
-/// 字段：<c>action</c>（<c>upload</c> / <c>update</c> / <c>delete:{id}</c> / <c>delete</c>）、<c>returnUrl</c>、防伪令牌；
+/// 字段：<c>action</c>（<c>upload</c> / <c>update</c> / <c>delete:{id}</c> / <c>delete</c> / <c>attach</c> / <c>detach:{id}</c> / <c>detach</c>）、
+/// <c>returnUrl</c>、防伪令牌；
 /// <c>delete</c> 是批量永久删除（网格的「批量选择」与列表的批量操作），带若干 <c>ids</c>；
 /// <c>upload</c> 是 <c>multipart/form-data</c>（<c>file</c> 可多选，逐个处理，另带 <c>title</c> / <c>alt</c> / <c>caption</c>），
-/// <c>update</c> 带 <c>id</c> 与 <c>title</c> / <c>alt</c> / <c>caption</c>。
-/// 上传要 <c>media:upload</c>；改与删按这一条媒体的资源授权（作者只能管自己上传的）。
+/// <c>update</c> 带 <c>id</c> 与 <c>title</c> / <c>alt</c> / <c>caption</c>；
+/// <c>attach</c> 带 <c>ids</c>（可逗号分隔）与查找浮层选中的 <c>found_post_id</c>，没给 <c>found_post_id</c> 就 302 回列表把浮层打开（<c>attach=</c>），
+/// <c>detach</c> 解开（批量带 <c>ids</c>，行内用 <c>detach:{id}</c>）。
+/// 另有 <c>GET /admin/_actions/media/find-posts?ps=</c>：查找浮层的候选内容（公开类型、不含媒体），回 JSON。
+/// 上传要 <c>media:upload</c>；改、删、附加 / 分离都按这一条媒体的资源授权（作者只能管自己上传的）。
 /// </summary>
 public static class MediaActionEndpoints
 {
     /// <summary>媒体动作的地址。</summary>
     public const string MediaPath = "/admin/_actions/media";
+
+    /// <summary>查找浮层候选内容的地址。</summary>
+    public const string FindPostsPath = "/admin/_actions/media/find-posts";
 
     /// <summary>媒体库的地址（动作做完回这里）。</summary>
     public const string ListPath = AdminPaths.Media;
@@ -32,6 +40,7 @@ public static class MediaActionEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapPost(MediaPath, MediaAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapGet(FindPostsPath, FindPostsAsync).ExcludeFromDescription();
     }
 
     private static async Task MediaAsync(
@@ -94,6 +103,43 @@ public static class MediaActionEndpoints
         if (action.StartsWith("delete:", StringComparison.Ordinal))
         {
             await DeleteAsync(http, action["delete:".Length..], media, contents, authorizer, cancellationToken);
+            http.Response.Redirect(Closed(returnUrl));
+            return;
+        }
+
+        if (action == "attach")
+        {
+            // 还没选内容（列表的批量「附加」直接点了应用）：回列表把查找浮层打开，选中之后再提交一次
+            var ids = Ids(form["ids"]);
+            if (!TryId(form["found_post_id"].ToString(), out var target))
+            {
+                if (ids.Count == 0)
+                {
+                    AdminFlash.Error(http.Response, "没有选中任何项。");
+                    http.Response.Redirect(Closed(returnUrl));
+                    return;
+                }
+
+                var picked = string.Join(',', ids.Select(static id => id.ToString(CultureInfo.InvariantCulture)));
+                http.Response.Redirect(ListQuery.Parse(Closed(returnUrl)).With("attach", picked, resetPage: false));
+                return;
+            }
+
+            await AttachAsync(http, ids, target, media, contents, authorizer, cancellationToken);
+            http.Response.Redirect(Closed(returnUrl));
+            return;
+        }
+
+        if (action == "detach")
+        {
+            await AttachAsync(http, Ids(form["ids"]), null, media, contents, authorizer, cancellationToken);
+            http.Response.Redirect(Closed(returnUrl));
+            return;
+        }
+
+        if (action.StartsWith("detach:", StringComparison.Ordinal))
+        {
+            await AttachAsync(http, Ids([action["detach:".Length..]]), null, media, contents, authorizer, cancellationToken);
             http.Response.Redirect(Closed(returnUrl));
             return;
         }
@@ -303,6 +349,102 @@ public static class MediaActionEndpoints
         AdminFlash.Error(http.Response, deleted == 0 ? "选中的文件都没能删除。" : $"已永久删除 {Count(deleted)} 个媒体文件，{Count(skipped)} 个没能删除。");
     }
 
+    /// <summary>
+    /// 附加 / 分离（WordPress upload.php 的 attach / detach）：逐条按资源授权（作者只能管自己上传的），
+    /// 完成后闪存 zh_CN 的「已附加媒体文件。」/「已分离媒体文件。」（多个用「已附加 %s 个媒体文件。」）。
+    /// </summary>
+    private static async Task AttachAsync(
+        HttpContext http,
+        IReadOnlyList<long> ids,
+        long? target,
+        IMediaLibrary media,
+        IContentStore contents,
+        IContentAuthorizer authorizer,
+        CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            AdminFlash.Error(http.Response, "没有选中任何项。");
+            return;
+        }
+
+        var done = 0;
+        var skipped = 0;
+        string? problem = null;
+        foreach (var id in ids)
+        {
+            var content = await contents.GetAsync(id, cancellationToken);
+            if (content is null || content.Type != MediaContentType.Name
+                || !await authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
+            {
+                skipped++;
+                continue;
+            }
+
+            try
+            {
+                await media.AttachAsync(id, target, cancellationToken);
+                done++;
+            }
+            catch (ContentException exception)
+            {
+                // 选的内容不存在或本身是媒体：把原因报出来
+                problem ??= exception.Message;
+                skipped++;
+            }
+        }
+
+        var attaching = target is not null;
+        if (skipped == 0)
+        {
+            AdminFlash.Success(
+                http.Response,
+                done == 1
+                    ? (attaching ? "已附加媒体文件。" : "已分离媒体文件。")
+                    : (attaching ? $"已附加 {Count(done)} 个媒体文件。" : $"已分离 {Count(done)} 个媒体文件。"));
+            return;
+        }
+
+        if (done == 0)
+        {
+            AdminFlash.Error(http.Response, problem ?? (attaching ? "没有权限附加这些文件。" : "没有权限分离这些文件。"));
+            return;
+        }
+
+        AdminFlash.Error(
+            http.Response,
+            (attaching ? $"已附加 {Count(done)} 个媒体文件，" : $"已分离 {Count(done)} 个媒体文件，") + $"{Count(skipped)} 个没能处理。");
+    }
+
+    /// <summary>
+    /// 查找浮层的候选内容（照 <c>wp_ajax_find_posts</c>）：要能管媒体才给；回 JSON 数组
+    /// （<c>id</c> / <c>title</c> / <c>typeLabel</c> / <c>date</c> / <c>status</c>，最近的在前，最多 50 条）。
+    /// </summary>
+    private static async Task FindPostsAsync(
+        HttpContext http,
+        MediaListService lists,
+        ICapabilityChecker checker,
+        CancellationToken cancellationToken)
+    {
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        if (!await checker.HasAsync(http.User, Capabilities.Content(MediaContentType.Name, Capabilities.Edit), cancellationToken)
+            && !await checker.HasAsync(http.User, Capabilities.Content(MediaContentType.Name, Capabilities.EditOthers), cancellationToken))
+        {
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        var ps = http.Request.Query["ps"].ToString().Trim();
+        var rows = await lists.FindAsync(ps.Length > 0 ? ps : null, cancellationToken);
+        http.Response.Headers.CacheControl = "no-store";
+        await http.Response.WriteAsJsonAsync(rows, MediaFindJsonContext.Default.IReadOnlyListMediaFindRow, cancellationToken: cancellationToken);
+    }
+
     private static async Task<bool> AllowedAsync(
         HttpContext http,
         long id,
@@ -345,4 +487,13 @@ public static class MediaActionEndpoints
 
     private static bool TryId(string? value, out long id) =>
         long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out id) && id > 0;
+
+    /// <summary>表单里的 <c>ids</c>：可以是多个同名字段（批量操作的复选框），也可以是一个逗号分隔的值（查找浮层里只有一个隐藏字段）。</summary>
+    private static IReadOnlyList<long> Ids(IEnumerable<string?> raw) =>
+        MediaListService.ParseIds(string.Join(',', raw.Where(static value => !string.IsNullOrEmpty(value))));
 }
+
+/// <summary>查找浮层候选内容的 JSON 形状。</summary>
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(IReadOnlyList<MediaFindRow>))]
+internal sealed partial class MediaFindJsonContext : JsonSerializerContext;

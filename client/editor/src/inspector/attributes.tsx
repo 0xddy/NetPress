@@ -3,6 +3,7 @@
  * 控件只管值，改了就 onChange(name, value)；媒体选完顺手把 src / width / height 填上。
  */
 import type { Node } from "prosemirror-model";
+import { imageAttrsFrom } from "../media/service";
 import { consumedAttribute } from "../schema/canvas";
 import type { AttributeSchema, BlockDefinition } from "../schema/definitions";
 import { contentAttribute } from "../schema/definitions";
@@ -25,6 +26,8 @@ export interface AttributeControlsProps {
   readonly node: Node;
   readonly palette: ThemePalette;
   readonly apiBase?: string | undefined;
+  /** 正在编辑的内容 ID（媒体窗口里上传时的「上传至」）。 */
+  readonly attachedTo?: number | undefined;
   /** 表单 id 前缀（区块 id）。 */
   readonly prefix: string;
   readonly onChange: (name: string, value: unknown) => void;
@@ -70,6 +73,7 @@ export function AttributeControl(props: {
   readonly node: Node;
   readonly palette: ThemePalette;
   readonly apiBase?: string | undefined;
+  readonly attachedTo?: number | undefined;
   readonly id: string;
   readonly onChange: (value: unknown) => void;
   readonly onChangeMany: (patch: Readonly<Record<string, unknown>>) => void;
@@ -170,16 +174,19 @@ export function AttributeControl(props: {
           value={numberOf(value)}
           media={known}
           mime={props.definition.name === "core/image" ? "image/" : undefined}
+          attachedTo={props.attachedTo}
           onChange={(next) => {
             const patch: Record<string, unknown> = { [name]: next };
             if (next === null && "src" in attrs) patch.src = "";
             props.onChangeMany(patch);
           }}
           onPick={(media) => {
+            // 「附件显示设置」选的尺寸 / 对齐 / 链接到：算法与节点视图共用，只写这个区块真有的属性
             const patch: Record<string, unknown> = { [name]: media.id };
-            if ("src" in attrs && media.url) patch.src = media.url;
-            if ("width" in attrs && media.width) patch.width = media.width;
-            if ("height" in attrs && media.height) patch.height = media.height;
+            for (const [key, next] of Object.entries(imageAttrsFrom(media))) {
+              if (key !== "media" && key in attrs) patch[key] = next;
+            }
+
             props.onChangeMany(patch);
           }}
         />
@@ -219,6 +226,7 @@ export function AttributeControls(props: AttributeControlsProps) {
           node={props.node}
           palette={props.palette}
           apiBase={props.apiBase}
+          attachedTo={props.attachedTo}
           id={`${props.prefix}-${name}`}
           onChange={(value) => props.onChange(name, value)}
           onChangeMany={props.onChangeMany}

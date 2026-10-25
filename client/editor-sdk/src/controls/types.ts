@@ -3,6 +3,7 @@
  * 不知道区块、不碰 ProseMirror；检查器把属性 schema 映射成控件、把 onChange 变成改属性，
  * 插件的编辑模块在 inspector / edit 里也直接用它们。props 形状是公开契约，要稳。
  */
+import type { MediaDisplay, MediaVariant } from "../host";
 
 /** 主题预设（调色板 / 字号 / 间距），与 GET /blocks/palette 的一项一致。 */
 export interface ThemePreset {
@@ -79,6 +80,10 @@ export interface MediaValue {
   readonly name?: string | undefined;
   readonly width?: number | undefined;
   readonly height?: number | undefined;
+  /** 真生成了的派生档，按档名索引（「附件显示设置」选的尺寸要用）。 */
+  readonly variants?: Readonly<Record<string, MediaVariant>> | undefined;
+  /** 媒体窗口「附件显示设置」里选的四项；没有这一块（非图片、旧宿主）就没有。 */
+  readonly display?: MediaDisplay | undefined;
 }
 
 /** 媒体：media 属性存的是媒体 ID；选完把整个 MediaValue 交出去（检查器顺手填 src / width / height）。 */
@@ -87,6 +92,8 @@ export interface MediaControlProps extends ControlProps<number | null> {
   readonly media?: MediaValue | undefined;
   /** 只给某类：MIME 前缀（如 image/）。 */
   readonly mime?: string | undefined;
+  /** 窗口里上传的文件挂到哪篇内容（WordPress 的「上传至」）。 */
+  readonly attachedTo?: number | undefined;
   readonly onPick?: ((media: MediaValue) => void) | undefined;
 }
 
