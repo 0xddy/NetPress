@@ -41,7 +41,8 @@ function onSubmit(event: SubmitEvent): void {
 
 function open(text: string): void {
   close();
-  dialog = make("dialog", "np-dialog np-dialog--sm np-dialog--busy");
+  // 挂在 body 上：np-scope 给它 NP/UI 的字体与字号
+  dialog = make("dialog", "np-scope np-dialog np-dialog--sm np-dialog--busy");
   dialog.setAttribute("aria-busy", "true");
   dialog.setAttribute("aria-live", "assertive");
   const body = make("div", "np-dialog__body np-row");

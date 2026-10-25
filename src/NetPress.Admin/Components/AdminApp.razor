@@ -2,6 +2,7 @@
 @inject ISiteInfo Site
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @inject AdminNonce Nonce
+@inject AdminClock Clock
 <!DOCTYPE html>
 <html lang="@(string.IsNullOrEmpty(Site.Current.Locale) ? "zh-CN" : Site.Current.Locale)">
 <head>
@@ -10,6 +11,8 @@
     <meta name="robots" content="noindex" />
     @* 后台脚本用登录 cookie 调 REST API 时带的防伪令牌（头名 X-CSRF-Token，见 ApiOptions.CsrfHeaderName） *@
     <meta name="np-csrf" content="@_csrf" data-header="X-CSRF-Token" />
+    @* 站点时区现在的 UTC 偏移（分钟）：日期选择器的「现在」「今天」按站点时区算 *@
+    <meta name="np-utc-offset" content="@Clock.OffsetMinutes" />
     <base href="/" />
     <link rel="stylesheet" href="@AdminAssets.Css" />
     <link rel="stylesheet" href="@AdminAssets.PagesCss" />

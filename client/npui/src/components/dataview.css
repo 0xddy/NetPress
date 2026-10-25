@@ -8,6 +8,8 @@
 .np-toolbar .np-btn { height: var(--npa-h-md); }
 .np-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--npa-border); background: var(--npa-surface-subtle); font-size: var(--npa-fs-sm); }
 .np-bulk { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-right: 1px solid var(--npa-border); }
+/* 没有批量操作（列表为空、没有可用动作）时批量区整个不占位，筛选从左边开始 */
+.np-bulk:empty { display: none; }
 .np-bulk__count { font-weight: var(--npa-fw-semibold); white-space: nowrap; }
 .np-bulkprogress { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--npa-border); background: var(--npa-accent-soft); font-size: var(--npa-fs-sm); }
 
@@ -30,8 +32,6 @@
 .np-table--compact td { padding-top: 5px; padding-bottom: 5px; }
 .np-table--middle td { vertical-align: middle; }
 .np-table .np-col-check { width: 44px; padding-right: 0; }
-.np-table td.np-col-check { padding-top: 13px; }
-.np-table--middle td.np-col-check { padding-top: 10px; }
 .np-table .np-col-num, .np-table .np-num { text-align: right; font-variant-numeric: tabular-nums; }
 .np-table .np-col-actions { width: 1%; white-space: nowrap; text-align: right; }
 .np-th-sort { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 0; background: none; color: inherit; font-weight: inherit; cursor: pointer; }

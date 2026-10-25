@@ -390,7 +390,7 @@ public sealed class ContentEditService(
         DateTimeOffset? publishedAt = null;
         if (input.Later)
         {
-            if (input.PublishedAtLocal is { Length: > 0 } local && DateTime.TryParseExact(local, ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            if (input.PublishedAtLocal is { Length: > 0 } local && DateTime.TryParseExact(local, AdminClock.LocalFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
             {
                 publishedAt = new DateTimeOffset(parsed, clock.Zone.GetUtcOffset(parsed));
                 if (status == ContentStatus.Published && publishedAt > clock.Now)

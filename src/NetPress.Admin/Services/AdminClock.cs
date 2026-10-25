@@ -11,6 +11,15 @@ public sealed class AdminClock(TimeProvider time, ISiteInfo site)
     /// <summary>站点时区。</summary>
     public TimeZoneInfo Zone => _zone ??= Resolve(site.Current.TimeZone);
 
+    /// <summary>
+    /// 表单里站点时区的本地时间写法：原生 <c>datetime-local</c> 交上来的 <c>yyyy-MM-ddTHH:mm</c>，
+    /// 与 npui 日期选择器显示并提交的 <c>yyyy-MM-dd HH:mm</c>（各自可带秒）。
+    /// </summary>
+    public static readonly string[] LocalFormats = ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss"];
+
+    /// <summary>站点时区现在相对 UTC 的偏移（分钟）：后台页面放在 <c>&lt;meta name="np-utc-offset"&gt;</c> 里给日期选择器算「现在」。</summary>
+    public int OffsetMinutes => (int)Zone.GetUtcOffset(time.GetUtcNow()).TotalMinutes;
+
     /// <summary>站点时区里的现在。</summary>
     public DateTimeOffset Now => TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone);
 

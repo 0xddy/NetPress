@@ -78,6 +78,7 @@
   gap: 8px;
   border-radius: var(--npa-r-sm);
   color: var(--npa-text-nav);
+  font-size: var(--npa-fs-lg);
   font-weight: var(--npa-fw-semibold);
   text-decoration: none;
   position: relative;

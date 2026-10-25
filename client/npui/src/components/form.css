@@ -77,7 +77,8 @@
 .np-check.is-disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
 .np-choice-list { display: flex; flex-direction: column; gap: 10px; }
 .np-choice-list--inline { flex-direction: row; flex-wrap: wrap; gap: 8px 20px; }
-table .np-check > input, .np-col-check > input { width: 16px; height: 16px; margin: 0; accent-color: var(--npa-accent); cursor: pointer; }
+/* 表格里的复选框垂直居中：「部分选中」是自绘的（appearance: none），按基线对齐会让行高跟着状态变 */
+table .np-check > input, .np-col-check > input { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--npa-accent); cursor: pointer; }
 
 /* 开关：给 boolean，只用于「立刻生效」或独立的开 / 关设置 */
 .np-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; position: relative; line-height: 20px; }

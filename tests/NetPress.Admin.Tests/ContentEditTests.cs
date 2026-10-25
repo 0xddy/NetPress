@@ -115,6 +115,13 @@ public sealed partial class ContentEditTests
         var again = await site.GetAsync(path, site.Admin, Ct);
         Assert.Contains("value=\"2030-01-01T08:00\"", again.Body, StringComparison.Ordinal);
         Assert.Matches("name=\"when\" value=\"later\"[^>]*checked", again.Body);
+        Assert.Contains("<meta name=\"np-utc-offset\" content=\"480\"", again.Body, StringComparison.Ordinal);
+
+        // npui 日期选择器交上来的是空格写法（2031-02-03 09:15），服务端同样认
+        var (picked, headers4) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "川西小环线"), ("mode", "blocks"), ("body", live.Body.ToJson()), ("when", "later"), ("publishedAt", "2031-02-03 09:15"));
+        Redirected(await site.FormAsync(path, picked, site.Admin, headers4, Ct));
+        var moved = await GetAsync(site, id);
+        Assert.Equal(new DateTime(2031, 2, 3, 9, 15, 0), moved.PublishedAt!.Value.ToOffset(TimeSpan.FromHours(8)).DateTime);
     }
 
     [Fact]

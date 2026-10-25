@@ -9,6 +9,7 @@ import * as anchor from "./behaviors/anchor";
 import * as cmdk from "./behaviors/cmdk";
 import * as connection from "./behaviors/connection";
 import * as copy from "./behaviors/copy";
+import * as datepicker from "./behaviors/datepicker";
 import * as dismiss from "./behaviors/dismiss";
 import * as editor from "./behaviors/editor";
 import * as leave from "./behaviors/leave";
@@ -60,6 +61,7 @@ function init(): void {
   mediaField.init();
   modulePage.init();
   progress.init();
+  datepicker.init();
   connection.start();
 }
 

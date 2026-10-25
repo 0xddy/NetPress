@@ -14,6 +14,18 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-25 · 日期时间选择器（C11）、列表细节对齐 WordPress、本地 WordPress 参考站</h2>
+<p>用户继续在浏览器里挑问题：「复选框改变状态高度还会变」「还有这个时间选择器」（原生 datetime-local 的蓝色弹层）「操作下拉有的页面没有左对齐」「不需要显示固定链接的名称，和 WordPress 一样」，并建议本地用 Docker 装一个 WordPress 做交互与设计参考。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>处理</th></tr>
+  <tr><td>日期 / 日期时间选择器</td><td>新增 npui 行为 <code>behaviors/datepicker.ts</code>，按规范 C11 实现：<code>.np-app</code> 里的 <code>input[type=date|datetime-local]</code> 有脚本时换成文本框（<code>2026-10-25</code> / <code>2026-10-25 08:00</code>）+ 日历图标 + 清除；面板挂在 body（<code>np-scope np-picker--float</code>）：周一开头 6 周 42 格、今天加粗带点、选中石墨实心、标题切月份；日期时间面板右侧时 / 分两列（分钟步长 5，已有值不在步长上也列出），「现在」按站点时区，「确定」才写回；方向键 / PageUp / PageDown / Home / End / Esc；直接键入认 <code>2026/10/23</code>、<code>20261023</code>，写错标 <code>aria-invalid</code>。服务端 <code>AdminClock.LocalFormats</code> 同时认 <code>T</code> 与空格两种写法；后台页面 <code>&lt;meta name="np-utc-offset"&gt;</code> 给站点偏移。没有脚本时仍是原生输入框。vitest 10 条；审计日志工具条的两个日期框也换成了这套面板（范围面板以后再做）</td></tr>
+  <tr><td>复选框切换状态时行高变化</td><td>表头「部分选中」是自绘的（appearance: none），按基线对齐时表头矮 1px、方框下移 4px：表格里的复选框统一 <code>vertical-align: middle</code>，去掉按旧行高凑的 <code>td.np-col-check</code> 顶边距</td></tr>
+  <tr><td>空列表时筛选条左边空一块</td><td>内容列表与评论列表在 NpToolbar 的批量插槽里又包了一层 <code>np-bulk</code>：没有行时外层成了带分隔线的空盒子、有行时两层嵌套。去掉内层，<code>.np-bulk:empty</code> 不占位</td></tr>
+  <tr><td>列表标题下面的别名</td><td>照 WordPress：只写「标题 — 草稿」，不再列别名；状态由徽标改成标题后的粗体文字</td></tr>
+  <tr><td>本地 WordPress 参考站</td><td>仓库外 <code>G:\Development\Project\wp-reference</code>：docker compose（WordPress php8.3-apache + MariaDB 11.4），<code>http://localhost:8080/wp-admin/</code>，WP-CLI 装好中文、上海时区、<code>/%postname%/</code> 固定链接；登录信息在该目录 README</td></tr>
+</table></div>
+<p>验证：后台测试 163 过（含空格写法的定时发布与偏移 meta）、npui vitest 48 过、E2E 全量 35 个过、CSS 等价校验 / stylelint / eslint / Prettier 干净；在浏览器里逐项看过。</p>
+
 <h2>2026-10-25 · 后台密度对齐 WordPress、侧栏加粗、无头卡片的顶边距</h2>
 <p>用户拿 WordPress 写文章页对比：「WordPress 的 UI 大小比较适合 CMS 这种内容多的」「左侧导航中文有点太纤细」「发布文章的 UI 错位都没发现」。三处都改在 NP/UI 令牌与组件上（npui 源文件与设计规范 <code>assets/admin.css</code> 同步改，CSS 等价校验通过；F2 / F3 两张板子上的数值同步）：</p>
 <div class="tbl-wrap"><table>
@@ -24,6 +36,8 @@
   <tr><td>主区内边距（上 / 左右 / 下）</td><td>24 / 32 / 48</td><td>16 / 20 / 32</td></tr>
   <tr><td>卡片、折叠面板、表格、工具条、标签页、分页、横幅、下拉项的内边距</td><td>卡片 14–20、表格 10×12</td><td>卡片 10–14、面板 8–12、表格 8×10，其余按比例收紧</td></tr>
   <tr><td>侧栏一级菜单</td><td>中粗（500）：微软雅黑没有这一档，落回常规体，白底上发虚</td><td>粗体；子菜单用菜单色（gray-800）常规体，高 28</td></tr>
+  <tr><td>侧栏层级（用户追问「协调吗」）</td><td>一级、二级菜单同为 13px，只靠粗细区分，展开后当前二级项与其他一级项一样粗</td><td>一级 14px 粗体、二级 13px 常规（当前项粗体），同 WordPress 的一级 14 / 二级 13</td></tr>
+  <tr><td>悬浮子菜单字号不搭</td><td>悬浮子菜单、轻提示、长操作对话框是脚本挂到 body 上的，不在 <code>.np-app</code> 里，字体字号落回浏览器默认 16px</td><td>三处都加 <code>np-scope</code>（媒体选择器早就这么做）</td></tr>
   <tr><td>写文章页错位</td><td>没有头部的 NpCard 正文顶边距是 0，标题框顶在卡片上沿</td><td><code>.np-card &gt; .np-card__body:first-child</code> 补顶边距（所有无头卡片一起修好）</td></tr>
 </table></div>
 <p>标题框 38px 高、18px 字。验证：npui CSS 等价校验 / stylelint / 令牌纪律检查通过；E2E 全量 35 个过（含 axe 零违例）；在用户的 Chrome 里看过写文章、仪表盘、文章列表、设置页。</p>

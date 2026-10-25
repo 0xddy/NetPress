@@ -57,17 +57,15 @@
       <Bulk>
         @if (_model.Rows.Count > 0 && _model.BulkActions.Count > 0)
         {
-          <div class="np-bulk">
-            <label class="np-sr" for="np-bulk-action">批量操作</label>
-            <select class="np-select np-select--auto" id="np-bulk-action" name="action" form="np-actions">
-              <option value="">批量操作</option>
-              @foreach (var (id, label, danger) in _model.BulkActions)
-              {
-                <option value="@id" data-np-danger="@(danger ? "不能恢复。" : null)">@label</option>
-              }
-            </select>
-            <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>应用</button>
-          </div>
+          <label class="np-sr" for="np-bulk-action">批量操作</label>
+          <select class="np-select np-select--auto" id="np-bulk-action" name="action" form="np-actions">
+            <option value="">批量操作</option>
+            @foreach (var (id, label, danger) in _model.BulkActions)
+            {
+              <option value="@id" data-np-danger="@(danger ? "不能恢复。" : null)">@label</option>
+            }
+          </select>
+          <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>应用</button>
         }
       </Bulk>
       <ChildContent>
@@ -181,11 +179,11 @@
               {
                 <span class="@NpClasses.Join("np-cell-title", string.IsNullOrEmpty(content.Title) ? "np-soft" : null)">@title</span>
               }
+              @* 照 WordPress：「标题 — 草稿」，不在标题下面再列别名 *@
               @if (row.Status is { } status)
               {
-                <text> </text><NpBadge Tone="@status.Tone" Icon="@status.Icon">@status.Label</NpBadge>
+                <span class="pg-list__state"> — @status.Label</span>
               }
-              <span class="np-cell-sub">@content.Slug</span>
               <div class="np-row-actions">
                 @if (_model.InTrash)
                 {

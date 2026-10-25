@@ -147,7 +147,7 @@ public static class JobActionEndpoints
         DateTimeOffset? runAt = null;
         if (runAtRaw.Length > 0)
         {
-            if (DateTime.TryParseExact(runAtRaw, ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            if (DateTime.TryParseExact(runAtRaw, AdminClock.LocalFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
             {
                 runAt = new DateTimeOffset(parsed, clock.Zone.GetUtcOffset(parsed));
             }

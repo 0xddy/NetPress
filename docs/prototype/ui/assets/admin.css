@@ -379,6 +379,7 @@
   gap: 8px;
   border-radius: var(--npa-r-sm);
   color: var(--npa-text-nav);
+  font-size: var(--npa-fs-lg);
   font-weight: var(--npa-fw-semibold);
   text-decoration: none;
   position: relative;
@@ -595,7 +596,8 @@
 .np-check.is-disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
 .np-choice-list { display: flex; flex-direction: column; gap: 10px; }
 .np-choice-list--inline { flex-direction: row; flex-wrap: wrap; gap: 8px 20px; }
-table .np-check > input, .np-col-check > input { width: 16px; height: 16px; margin: 0; accent-color: var(--npa-accent); cursor: pointer; }
+/* 表格里的复选框垂直居中：「部分选中」是自绘的（appearance: none），按基线对齐会让行高跟着状态变 */
+table .np-check > input, .np-col-check > input { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--npa-accent); cursor: pointer; }
 
 /* 开关：给 boolean，只用于「立刻生效」或独立的开 / 关设置 */
 .np-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; position: relative; line-height: 20px; }
@@ -808,6 +810,8 @@ a.np-list__title:hover { text-decoration: underline; }
 .np-toolbar .np-btn { height: var(--npa-h-md); }
 .np-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--npa-border); background: var(--npa-surface-subtle); font-size: var(--npa-fs-sm); }
 .np-bulk { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-right: 1px solid var(--npa-border); }
+/* 没有批量操作（列表为空、没有可用动作）时批量区整个不占位，筛选从左边开始 */
+.np-bulk:empty { display: none; }
 .np-bulk__count { font-weight: var(--npa-fw-semibold); white-space: nowrap; }
 .np-bulkprogress { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--npa-border); background: var(--npa-accent-soft); font-size: var(--npa-fs-sm); }
 
@@ -830,8 +834,6 @@ a.np-list__title:hover { text-decoration: underline; }
 .np-table--compact td { padding-top: 5px; padding-bottom: 5px; }
 .np-table--middle td { vertical-align: middle; }
 .np-table .np-col-check { width: 44px; padding-right: 0; }
-.np-table td.np-col-check { padding-top: 13px; }
-.np-table--middle td.np-col-check { padding-top: 10px; }
 .np-table .np-col-num, .np-table .np-num { text-align: right; font-variant-numeric: tabular-nums; }
 .np-table .np-col-actions { width: 1%; white-space: nowrap; text-align: right; }
 .np-th-sort { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 0; background: none; color: inherit; font-weight: inherit; cursor: pointer; }
@@ -1200,6 +1202,8 @@ dialog.np-dialog:not([open]) { display: none; }
 .np-picker__body { display: flex; align-items: stretch; }
 .np-picker__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--npa-border-subtle); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
 .np-picker__foot-end { margin-left: auto; display: flex; gap: 8px; }
+/* 脚本挂到 body 上的浮动面板（datepicker.ts 设 top / left）；窄屏不超出视口 */
+.np-picker--float { position: fixed; z-index: var(--npa-z-popover); width: max-content; max-width: calc(100vw - 16px); overflow: auto; }
 
 .np-calendar { width: 288px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .np-calendar + .np-calendar { border-left: 1px solid var(--npa-border-subtle); }
@@ -1216,15 +1220,15 @@ dialog.np-dialog:not([open]) { display: none; }
 .np-day.is-preview { background: var(--npa-surface-muted); }
 .np-day.is-range-start { border-radius: var(--npa-r-sm) 0 0 var(--npa-r-sm); }
 .np-day.is-range-end { border-radius: 0 var(--npa-r-sm) var(--npa-r-sm) 0; }
-.np-day[aria-selected="true"] { background: var(--npa-accent); color: var(--npa-on-accent); font-weight: var(--npa-fw-semibold); }
-.np-day[aria-selected="true"]::after { background: var(--npa-on-accent); }
+.np-day[aria-selected="true"], .np-day[aria-pressed="true"] { background: var(--npa-accent); color: var(--npa-on-accent); font-weight: var(--npa-fw-semibold); }
+.np-day[aria-selected="true"]::after, .np-day[aria-pressed="true"]::after { background: var(--npa-on-accent); }
 .np-day:disabled, .np-day[aria-disabled="true"] { color: var(--npa-text-disabled); text-decoration: line-through; background: transparent; cursor: not-allowed; }
 .np-calendar__months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .np-calendar__months .np-day { height: 40px; }
 
 .np-timecols { display: flex; border-left: 1px solid var(--npa-border-subtle); }
 .np-picker__body > .np-timecols:first-child { border-left: 0; }
-.np-timecol { width: 64px; max-height: 296px; padding: 6px; display: flex; flex-direction: column; gap: 1px; overflow: auto; }
+.np-timecol { width: 64px; max-height: 296px; padding: 6px; display: flex; flex-direction: column; gap: 1px; overflow: auto; scrollbar-width: thin; }
 .np-timecol + .np-timecol { border-left: 1px solid var(--npa-border-subtle); }
 .np-timecol__head { position: sticky; top: 0; padding: 4px 0 6px; background: var(--npa-surface); text-align: center; font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
 .np-timecell { flex: none; height: 30px; border: 0; padding: 0; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text); font-size: var(--npa-fs-sm); font-variant-numeric: tabular-nums; cursor: pointer; }

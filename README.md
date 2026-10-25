@@ -90,6 +90,8 @@ curl -H "Authorization: Bearer np_..." http://localhost:5080/api/v1/content/post
 dotnet run --project src/NetPress.Host
 ```
 
+Windows 上也可以用启动器一键编译、启动、重启（`dotnet publish tools/NetPress.Launcher -c Release -o artifacts/launcher` 得到 `NetPress.Launcher.exe`，带 `--start` 打开即启动）。
+
 然后打开 <http://localhost:5080/hello-world>（默认主题 Aurora 渲染），<http://localhost:5080/admin> 是管理后台（用 `install --admin-*` 建的管理员登录；后台的样式与脚本来自前端工作区的构建产物，先跑一次下面的 `pnpm build`），<http://localhost:5080/_np/hello> 是宿主状态页。插件启停不重启宿主：
 
 ```bash

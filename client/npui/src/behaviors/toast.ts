@@ -89,7 +89,8 @@ function stackFor(tone: ToastTone): HTMLElement {
     return existing;
   }
 
-  const stack = make("div", "np-toast-stack");
+  // 挂在 body 上：np-scope 给它 NP/UI 的字体与字号
+  const stack = make("div", "np-scope np-toast-stack");
   stack.dataset["npToastStack"] = assertive ? "assertive" : "polite";
   stack.setAttribute("aria-live", assertive ? "assertive" : "polite");
   document.body.append(stack);

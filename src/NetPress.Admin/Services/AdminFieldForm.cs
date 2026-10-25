@@ -116,7 +116,7 @@ public static class AdminFieldReaders
             return AdminFieldValue.Of(withOffset.ToString("O", CultureInfo.InvariantCulture));
         }
 
-        if (System.DateTime.TryParseExact(text, ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+        if (System.DateTime.TryParseExact(text, AdminClock.LocalFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
         {
             var zone = post.Services.GetService(typeof(AdminClock)) is AdminClock clock ? clock.Zone : TimeZoneInfo.Utc;
             var value = new DateTimeOffset(local, zone.GetUtcOffset(local));

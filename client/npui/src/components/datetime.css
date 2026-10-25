@@ -14,6 +14,8 @@
 .np-picker__body { display: flex; align-items: stretch; }
 .np-picker__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--npa-border-subtle); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
 .np-picker__foot-end { margin-left: auto; display: flex; gap: 8px; }
+/* 脚本挂到 body 上的浮动面板（datepicker.ts 设 top / left）；窄屏不超出视口 */
+.np-picker--float { position: fixed; z-index: var(--npa-z-popover); width: max-content; max-width: calc(100vw - 16px); overflow: auto; }
 
 .np-calendar { width: 288px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .np-calendar + .np-calendar { border-left: 1px solid var(--npa-border-subtle); }
@@ -30,15 +32,15 @@
 .np-day.is-preview { background: var(--npa-surface-muted); }
 .np-day.is-range-start { border-radius: var(--npa-r-sm) 0 0 var(--npa-r-sm); }
 .np-day.is-range-end { border-radius: 0 var(--npa-r-sm) var(--npa-r-sm) 0; }
-.np-day[aria-selected="true"] { background: var(--npa-accent); color: var(--npa-on-accent); font-weight: var(--npa-fw-semibold); }
-.np-day[aria-selected="true"]::after { background: var(--npa-on-accent); }
+.np-day[aria-selected="true"], .np-day[aria-pressed="true"] { background: var(--npa-accent); color: var(--npa-on-accent); font-weight: var(--npa-fw-semibold); }
+.np-day[aria-selected="true"]::after, .np-day[aria-pressed="true"]::after { background: var(--npa-on-accent); }
 .np-day:disabled, .np-day[aria-disabled="true"] { color: var(--npa-text-disabled); text-decoration: line-through; background: transparent; cursor: not-allowed; }
 .np-calendar__months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .np-calendar__months .np-day { height: 40px; }
 
 .np-timecols { display: flex; border-left: 1px solid var(--npa-border-subtle); }
 .np-picker__body > .np-timecols:first-child { border-left: 0; }
-.np-timecol { width: 64px; max-height: 296px; padding: 6px; display: flex; flex-direction: column; gap: 1px; overflow: auto; }
+.np-timecol { width: 64px; max-height: 296px; padding: 6px; display: flex; flex-direction: column; gap: 1px; overflow: auto; scrollbar-width: thin; }
 .np-timecol + .np-timecol { border-left: 1px solid var(--npa-border-subtle); }
 .np-timecol__head { position: sticky; top: 0; padding: 4px 0 6px; background: var(--npa-surface); text-align: center; font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
 .np-timecell { flex: none; height: 30px; border: 0; padding: 0; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text); font-size: var(--npa-fs-sm); font-variant-numeric: tabular-nums; cursor: pointer; }

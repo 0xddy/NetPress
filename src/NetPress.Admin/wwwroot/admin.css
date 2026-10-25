@@ -35,6 +35,7 @@ body { margin: 0; }
 
 /* ── P04 内容列表（也给 P07 / P08 / P12 的列表复用） ── */
 .pg-list__table { min-width: 900px; }
+.pg-list__state { font-weight: var(--npa-fw-semibold); color: var(--npa-text-2); }
 .pg-list__col-author { width: 110px; }
 .pg-list__col-tax { width: 140px; }
 .pg-list__col-date { width: 170px; }

@@ -195,7 +195,8 @@ function showFlyout(nav: HTMLAnchorElement): void {
 
   closeFlyout();
 
-  const panel = make("div", "np-nav-flyout");
+  // 挂在 body 上、不在 .np-app 里：np-scope 给它字体、字号与颜色，否则落回浏览器默认的 16px
+  const panel = make("div", "np-scope np-nav-flyout");
   panel.setAttribute("role", "group");
   const title = nav.querySelector<HTMLElement>(".np-nav__label")?.textContent?.trim() ?? "";
   panel.append(make("div", "np-nav-flyout__title", title));

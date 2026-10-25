@@ -51,7 +51,7 @@ public sealed class CliTests : IDisposable
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
-        Assert.Contains("站点描述版本 1：主题 aurora，插件 netpress.comments", install.Output, StringComparison.Ordinal);
+        Assert.Contains("站点描述版本 1：主题 aurora，插件 netpress.audit, netpress.comments", install.Output, StringComparison.Ordinal);
 
         var again = await RunAsync("install", "--name", "另一个名字");
         Assert.Equal(0, again.ExitCode);
@@ -170,19 +170,19 @@ public sealed class CliTests : IDisposable
 
         var list = await RunAsync("plugin", "list");
         Assert.Equal(0, list.ExitCode);
-        Assert.Contains("描述版本 1，主题 aurora，插件 8 个", list.Output, StringComparison.Ordinal);
+        Assert.Contains("描述版本 1，主题 aurora，插件 9 个", list.Output, StringComparison.Ordinal);
         Assert.Contains("[启用] netpress.seo", list.Output, StringComparison.Ordinal);
 
         var disable = await RunAsync("plugin", "disable", "netpress.seo");
         Assert.Equal(0, disable.ExitCode);
-        Assert.Contains("已停用 netpress.seo；描述版本 2，主题 aurora，插件 7 个", disable.Output, StringComparison.Ordinal);
+        Assert.Contains("已停用 netpress.seo；描述版本 2，主题 aurora，插件 8 个", disable.Output, StringComparison.Ordinal);
 
         // 评论模块依赖文章模块：停用前就拦下来（不加 --with-dependents 连候选 Shell 都不构建），描述不动
         var dependency = await RunAsync("plugin", "disable", "netpress.posts");
         Assert.Equal(1, dependency.ExitCode);
         Assert.Contains("停用 netpress.posts 会让依赖它的插件启动失败：netpress.comments", dependency.Error, StringComparison.Ordinal);
         Assert.Contains("加 --with-dependents 一并停用", dependency.Error, StringComparison.Ordinal);
-        Assert.Contains("描述版本 2，主题 aurora，插件 7 个", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains("描述版本 2，主题 aurora，插件 8 个", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
 
         var unknown = await RunAsync("plugin", "enable", "acme.missing");
         Assert.Equal(1, unknown.ExitCode);
@@ -281,6 +281,13 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, list.ExitCode);
         Assert.Contains("站点尚未安装", list.Output, StringComparison.Ordinal);
         Assert.Contains("[启用] netpress.posts", list.Output, StringComparison.Ordinal);
+
+        // 命令行与宿主各有一份内置模块清单：modules/ 下每个模块命令行都要认得，否则宿主启用了它的站点命令行改不了描述
+        foreach (var manifest in Directory.EnumerateFiles(Path.Combine(RepositoryRoot, "modules"), "plugin.json", SearchOption.AllDirectories))
+        {
+            var id = JsonNode.Parse(await File.ReadAllTextAsync(manifest, Ct))!["id"]!.GetValue<string>();
+            Assert.Contains($"[启用] {id} ", list.Output, StringComparison.Ordinal);
+        }
 
         var help = await RunAsync("--help");
         Assert.Equal(0, help.ExitCode);
@@ -613,7 +620,8 @@ public sealed class CliTests : IDisposable
     {
         await using var services = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), ConnectionString).BuildServiceProvider();
         await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Documents.CountAsync(Ct);
+        // 只数示例插件的：审计模块也往文档存储里存它自己的快照
+        return await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Documents.CountAsync(d => d.PluginId == SampleId, Ct);
     }
 
     private static async Task<(string Path, string Version)> PackSampleAsync(string directory)

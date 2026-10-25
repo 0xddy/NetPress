@@ -44,17 +44,15 @@
       <Bulk>
         @if (_model.Rows.Count > 0)
         {
-          <div class="np-bulk">
-            <label class="np-sr" for="np-bulk-action">批量操作</label>
-            <select class="np-select np-select--auto" id="np-bulk-action" name="action" form="np-actions">
-              <option value="">批量操作</option>
-              @foreach (var action in _model.BulkActions)
-              {
-                <option value="@action.Action">@action.Label</option>
-              }
-            </select>
-            <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>应用</button>
-          </div>
+          <label class="np-sr" for="np-bulk-action">批量操作</label>
+          <select class="np-select np-select--auto" id="np-bulk-action" name="action" form="np-actions">
+            <option value="">批量操作</option>
+            @foreach (var action in _model.BulkActions)
+            {
+              <option value="@action.Action">@action.Label</option>
+            }
+          </select>
+          <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>应用</button>
         }
       </Bulk>
       <Search>

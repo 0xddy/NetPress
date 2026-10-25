@@ -14,6 +14,7 @@ using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Media;
+using NetPress.Modules.Audit;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Menus;
@@ -125,7 +126,8 @@ internal sealed class CliRuntime : IAsyncDisposable
                     typeof(FeedsPlugin).Assembly,
                     typeof(SitemapsPlugin).Assembly,
                     typeof(SearchPlugin).Assembly,
-                    typeof(WebhooksPlugin).Assembly)
+                    typeof(WebhooksPlugin).Assembly,
+                    typeof(AuditPlugin).Assembly)
                 .ConfigurePlugins(plugins =>
                 {
                     plugins.WatchDevPaths = false;
