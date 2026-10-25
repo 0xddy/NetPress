@@ -1,4 +1,4 @@
-@* 预览浮条（35 P16）：当前请求在预览某主题时，在页面标题之上显示「正在预览 X · 剩余 n 分钟 · 在新标签打开前台 · 启用此主题 / 结束预览」。
+@* 预览提示条（WordPress 没有对应物，照它的 .notice-info 画）：当前请求在预览某主题时，在页面标题之上显示「正在预览主题 X，剩余 n 分钟。在新标签打开前台 | 启用 | 结束预览」。
    判定：IThemePreview.ResolveAsync(HttpContext) 看签名 cookie（只对本人生效，过期或失效就不显示）；「剩余 n 分钟」读 ThemeActionEndpoints
    另外写的明文提示 cookie（签名 cookie 本身不带到期时间，只给主题 ID），没有这个提示 cookie 时就不显示倒计时，不影响浮条本身的显示判定。 *@
 @using NetPress.Themes
@@ -7,21 +7,22 @@
 @inject TimeProvider Clock
 @if (_themeId is not null)
 {
-  <div class="np-floatwrap pg-themes__previewbar">
-    <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath" class="np-floatbar" role="status">
-      <AntiforgeryToken />
-      <input type="hidden" name="returnUrl" value="@_returnUrl" />
-      <NpIcon Name="eye" Size="16" />
-      <span>正在预览 <strong>@_themeName</strong></span>
-      @if (_minutesLeft is { } minutes)
+  @* 照 WordPress 的提示条（.notice.notice-info）：左边主题色线、白底，一行写清在预览什么，后面跟操作 *@
+  <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath" class="pg-previewbar" role="status">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@_returnUrl" />
+    <p class="pg-previewbar__text">
+      正在预览主题 <strong>@_themeName</strong>（只有您自己能看到）@if (_minutesLeft is { } minutes)
       {
-        <span class="np-floatbar__meta">剩余 @minutes 分钟</span>
-      }
-      <a class="np-btn" href="/" target="_blank" rel="noopener">在新标签打开前台</a>
-      <button type="submit" name="action" value="stop-preview" class="np-btn">结束预览</button>
-      <button type="submit" name="action" value="@("activate:" + _themeId)" class="np-btn np-btn--primary" data-np-long="正在重建站点运行时…">启用</button>
-    </form>
-  </div>
+        <text>，剩余 @minutes 分钟</text>
+      }。
+      <a href="/" target="_blank" rel="noopener">在新标签打开前台</a>
+    </p>
+    <span class="pg-previewbar__actions">
+      <button type="submit" name="action" value="@("activate:" + _themeId)" class="np-btn np-btn--sm np-btn--primary" data-np-long="正在重建站点运行时…">启用</button>
+      <button type="submit" name="action" value="stop-preview" class="np-btn np-btn--sm">结束预览</button>
+    </span>
+  </form>
 }
 
 @code {

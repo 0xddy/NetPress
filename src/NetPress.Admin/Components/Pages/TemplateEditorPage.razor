@@ -1,18 +1,20 @@
-@* 模板覆盖编辑器（35 P18）：左栏「已覆盖的模板」与「新建覆盖」（候选来自主题文件清单），右栏编辑区。
-   选哪个模板在地址里（?path=），所以左栏是链接与 GET 表单，刷新、收藏、后退都对。
+@* 模板覆盖编辑器（照 WordPress theme-editor.php「主题文件编辑器」）：标题下一条「您知道吗？」信息提示；
+   左上「正在编辑 主题名（覆盖中）/ 文件：路径」，右上「选择要编辑的主题」下拉 + 「选择」；右侧 16em 的「主题文件」树（按层、按目录，已覆盖的标出来，
+   底下可以填路径新建覆盖）；左侧「选择的文件内容：」代码框（行号列 + 文本域），下面「更新文件」。
+   选哪个模板在地址里（?path=），换主题是 ?theme={id}（跳到那个主题的这一页），所以都是链接与 GET 表单，刷新、收藏、后退都对。
    保存与「还原到主题文件」是两张 Blazor 命名表单（template / restore）：POST 那次也要把表单渲染出来，
-   被校验拒绝时用用户填的内容重组页面并列出错误（带行号）。行号列是只读的 <pre>，文本域按内容行数给 rows，
-   所以载入时与内容对齐；没有 JS 也照常可改可存。 *@
+   被校验拒绝时用用户填的内容重组页面并列出错误（带行号）。行号列是只读的 <pre>，文本域按内容行数给 rows，载入时与内容对齐；没有 JS 也照常可改可存。 *@
 @page "/admin/themes/{Id}/templates"
 @inherits AdminPage
 @using NetPress.Themes
 @inject TemplateEditorService Editor
+@inject IThemeCatalog Catalog
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>模板覆盖 · @Admin.Site.Name</PageTitle>
+<PageTitle>编辑模板 · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="模板覆盖" BackUrl="@ThemesPath" BackLabel="主题" />
+  <NpPageHeader Title="编辑模板" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -23,137 +25,119 @@
 @{
   var m = _model;
   var selected = m.Path;
+  var editing = selected is not null && m.PathError is null;
 }
-<NpPageHeader Title="模板覆盖" Description="保存后立即用在前台。" BackUrl="@ThemesPath" BackLabel="@m.ThemeName" />
+<NpPageHeader Title="编辑模板" />
 
-<NpAlert Tone="NpTone.Info">Liquid 是沙箱化的，这里写不了程序代码。</NpAlert>
+<NpBanner Tone="NpTone.Info" Title="您知道吗？">模板用 Liquid 写，Liquid 是沙箱化的，这里写不了程序代码。保存后立即用在前台。</NpBanner>
 
-<div class="np-md">
-  <div class="np-stack">
-    <NpCard Title="已覆盖的模板" Count="@m.Overrides.Count" Flush>
-      @if (m.Overrides.Count == 0)
+<div class="pg-templates__sub">
+  <div class="pg-templates__sub-start">
+    <h2>正在编辑 <strong>@m.ThemeName</strong>@(_themeId == Admin.Descriptor.Theme ? "（已启用）" : "（未启用）")</h2>
+    @if (editing)
+    {
+      <span><strong>文件：@selected</strong>@(m.Current is not null ? "（覆盖中）" : "（" + TemplateEditorService.LayerLabel(m.Source?.Layer ?? ThemeFileLayer.Theme) + "文件）")</span>
+    }
+  </div>
+  <form method="get" action="@PagePath" class="pg-templates__pick">
+    <label for="np-tpl-theme">选择要编辑的主题：</label>
+    <select class="np-select np-select--auto" id="np-tpl-theme" name="theme">
+      @foreach (var theme in Catalog.List().OrderBy(static t => t.Name, StringComparer.Ordinal))
       {
-        <div class="np-card__body"><span class="np-text-sm np-muted">还没有覆盖。</span></div>
+        <option value="@theme.Id" selected="@(theme.Id == _themeId)">@theme.Name</option>
+      }
+    </select>
+    <button type="submit" class="np-btn">选择</button>
+  </form>
+</div>
+
+<div class="pg-templates">
+  <div class="pg-templates__side">
+    <h2 id="pg-templates-files">主题文件</h2>
+    <div class="pg-templates__tree">
+      @foreach (var layer in _tree)
+      {
+        if (_tree.Count > 1)
+        {
+          <h3 class="pg-templates__layer">@layer.Label</h3>
+        }
+        @Tree(layer.Root, selected)
+      }
+    </div>
+    <p class="pg-templates__count">@(m.Overrides.Count == 0 ? "还没有覆盖。" : $"已覆盖 {m.Overrides.Count} 个模板。")</p>
+    <form method="get" action="@PagePath" class="pg-templates__new">
+      <label for="np-tpl-path">新建覆盖</label>
+      <input class="np-input np-mono" id="np-tpl-path" type="text" name="path" placeholder="templates/page.liquid" aria-describedby="@(m.PathError is null ? "np-tpl-path-help" : "np-tpl-path-error")" aria-invalid="@(m.PathError is null ? null : "true")" />
+      @if (m.PathError is { } pathError)
+      {
+        <span class="np-field-error" id="np-tpl-path-error">@pathError</span>
       }
       else
       {
-        <ul class="pg-templates__list">
-          @foreach (var item in m.Overrides)
-          {
-            <li>
-              <a class="pg-templates__item" href="@PathUrl(item.Path)" aria-current="@(string.Equals(item.Path, selected, StringComparison.Ordinal) ? "true" : null)">
-                <span class="pg-templates__icon"><NpIcon Name="code" Size="16" /></span>
-                <span class="pg-templates__main">
-                  <span class="pg-templates__path">@item.Path</span>
-                  <span class="pg-templates__meta"><time datetime="@item.UpdatedAt.ToString("O")" title="@Clock.Full(item.UpdatedAt)">@Clock.Brief(item.UpdatedAt)</time></span>
-                </span>
-              </a>
-            </li>
-          }
-        </ul>
+        <span class="pg-templates__help" id="np-tpl-path-help">相对主题根目录。</span>
       }
-    </NpCard>
-
-    <NpCard Title="新建覆盖">
-      <form method="get" action="@PagePath" class="np-stack np-stack--sm">
-        <NpSelect Id="np-tpl-pick" Name="path" Label="主题文件" Value="@selected" Options="_candidates" Placeholder="" />
-        <div><NpButton Type="submit">打开</NpButton></div>
-      </form>
-      <hr class="np-divider" />
-      <form method="get" action="@PagePath" class="np-stack np-stack--sm">
-        <NpInput Id="np-tpl-path" Name="path" Label="其它路径" Mono Placeholder="templates/page.liquid" Help="相对主题根目录。" Error="@m.PathError" />
-        <div><NpButton Type="submit" Icon="plus">创建</NpButton></div>
-      </form>
-    </NpCard>
+      <button type="submit" class="np-btn np-btn--sm">创建</button>
+    </form>
   </div>
 
-  @if (selected is not null && m.PathError is null)
-  {
-    <form method="post" @formname="template" @onsubmit="SaveAsync" data-np-confirm-leave>
-      <AntiforgeryToken />
-      <input type="hidden" name="path" value="@selected" />
-      <NpCard>
-        <Header>
-          <div class="np-row pg-templates__title">
-            <h2 class="np-card__title np-mono" id="np-tpl-edit">@selected</h2>
-            @if (m.Current is not null)
-            {
-              <NpBadge Tone="NpTone.Info">覆盖中</NpBadge>
-            }
-            else
-            {
-              <NpBadge Outline>@(TemplateEditorService.LayerLabel(m.Source?.Layer ?? ThemeFileLayer.Theme) + "文件")</NpBadge>
-            }
-          </div>
-        </Header>
-        <ChildContent>
-          @if (m.Saved)
+  <div class="pg-templates__main">
+    @if (editing)
+    {
+      <form method="post" @formname="template" @onsubmit="SaveAsync" data-np-confirm-leave>
+        <AntiforgeryToken />
+        <input type="hidden" name="path" value="@selected" />
+        @if (m.Saved)
+        {
+          <NpBanner Tone="NpTone.Success" Alert>已保存。</NpBanner>
+        }
+        <label for="np-tpl-content" class="pg-templates__label">选择的文件内容：</label>
+        <div class="pg-templates__code" role="group" aria-label="@("模板内容 " + selected)">
+          <div class="pg-templates__gutter" aria-hidden="true"><pre>@Gutter(m.LineCount)</pre></div>
+          <textarea class="pg-templates__area" id="np-tpl-content" name="content" rows="@Rows(m.LineCount)" spellcheck="false">@m.Content</textarea>
+        </div>
+        @if (m.Errors.Count > 0 || m.Warnings.Count > 0)
+        {
+          @if (m.Errors.Count > 0)
           {
-            <NpAlert Tone="NpTone.Success" Alert>已保存。</NpAlert>
+            <NpBanner Tone="NpTone.Danger" Alert>@($"有 {m.Errors.Count} 处错误，没有保存。")</NpBanner>
           }
-          <NpInput Id="np-tpl-current" Label="路径" Value="@selected" Mono ReadOnly />
-          <div class="np-field">
-            <div class="pg-templates__bar">
-              <NpBadge Outline>Liquid</NpBadge>
-              <span>共 @m.LineCount 行</span>
-            </div>
-            <div class="pg-templates__code" role="group" aria-label="@("模板内容 " + selected)">
-              <div class="pg-templates__gutter" aria-hidden="true"><pre>@Gutter(m.LineCount)</pre></div>
-              <NpTextarea Id="np-tpl-content" Name="content" Value="@m.Content" Mono Rows="@Rows(m.LineCount)" class="pg-templates__area" aria-label="模板内容" />
-            </div>
-          </div>
-          @if (m.Errors.Count > 0 || m.Warnings.Count > 0)
+          <ul class="pg-templates__issues" aria-label="校验结果">
+            @foreach (var issue in m.Errors)
+            {
+              <li class="pg-templates__issue">
+                <span class="pg-templates__level is-error">错误</span>
+                <span class="pg-templates__line">@Line(issue)</span>
+                <span>@issue.Message</span>
+              </li>
+            }
+            @foreach (var issue in m.Warnings)
+            {
+              <li class="pg-templates__issue">
+                <span class="pg-templates__level is-warning">警告</span>
+                <span class="pg-templates__line">@Line(issue)</span>
+                <span>@issue.Message</span>
+              </li>
+            }
+          </ul>
+        }
+        <p class="pg-templates__submit">
+          <NpButton Type="submit" Variant="NpVariant.Primary">更新文件</NpButton>
+          @if (m.Current is { } saved)
           {
-            <div class="np-field">
-              <span class="np-label">校验结果 <span class="@NpClasses.Join("np-count", m.Errors.Count > 0 ? "np-count--soft-alert" : null)">@(m.Errors.Count + m.Warnings.Count)</span></span>
-              @if (m.Errors.Count > 0)
-              {
-                <NpAlert Tone="NpTone.Danger" Alert>@($"有 {m.Errors.Count} 处错误，没有保存。")</NpAlert>
-              }
-              <ul class="pg-templates__issues">
-                @foreach (var issue in m.Errors)
-                {
-                  <li class="pg-templates__issue">
-                    <NpBadge Tone="NpTone.Danger">错误</NpBadge>
-                    <span class="pg-templates__line">@Line(issue)</span>
-                    <span>@issue.Message</span>
-                  </li>
-                }
-                @foreach (var issue in m.Warnings)
-                {
-                  <li class="pg-templates__issue">
-                    <NpBadge Tone="NpTone.Warning">警告</NpBadge>
-                    <span class="pg-templates__line">@Line(issue)</span>
-                    <span>@issue.Message</span>
-                  </li>
-                }
-              </ul>
-            </div>
+            <a class="pg-templates__restore" href="@(PathUrl(selected!) + "&restore=1")">还原到主题文件</a>
+            <span class="pg-templates__saved">上次保存 @Clock.Brief(saved.UpdatedAt) · 第 @saved.Version 版</span>
           }
-        </ChildContent>
-        <Footer>
-          <div class="np-card__foot">
-            @if (m.Current is not null)
-            {
-              <NpButton Href="@(PathUrl(selected) + "&restore=1")" Variant="NpVariant.DangerQuiet" Icon="undo">还原到主题文件…</NpButton>
-            }
-            <span class="np-spacer"></span>
-            @if (m.Current is { } saved)
-            {
-              <span class="np-text-sm np-muted">上次保存 @Clock.Brief(saved.UpdatedAt) · 版本 @saved.Version</span>
-            }
-            <NpButton Type="submit" Variant="NpVariant.Primary">保存</NpButton>
-          </div>
-        </Footer>
-      </NpCard>
-    </form>
-  }
-  else
-  {
-    <NpCard>
-      <NpEmpty Icon="code" Title="选一个模板">左边选主题文件，或填一个路径新建覆盖。</NpEmpty>
-    </NpCard>
-  }
+        </p>
+      </form>
+    }
+    else
+    {
+      <p class="pg-templates__label">选择的文件内容：</p>
+      <div class="pg-templates__blank">
+        <p>选一个模板：点右边「主题文件」里的文件，或填一个路径新建覆盖。</p>
+      </div>
+    }
+  </div>
 </div>
 
 @if (m.Restoring && selected is not null)
@@ -162,7 +146,7 @@
     <AntiforgeryToken />
     <input type="hidden" name="path" value="@selected" />
     <div class="pg-scrim">
-      <NpDialog Id="np-tpl-restore" Open Danger Icon="undo" Title="还原到主题文件？" Sub="@selected">
+      <NpDialog Id="np-tpl-restore" Open Danger Title="还原到主题文件？" Sub="@selected">
         <ChildContent>
           <p>这份覆盖会被删掉，前台改回主题自带的模板。</p>
         </ChildContent>
@@ -176,15 +160,17 @@
 }
 
 @code {
-    private const string ThemesPath = "/admin/themes";
-
     private TemplateEditorModel? _model;
-    private IReadOnlyList<NpOption> _candidates = [];
+    private List<(string Label, Folder Root)> _tree = [];
     private string _themeId = "";
 
     /// <summary>主题 ID；<c>current</c> 是当前启用的主题。</summary>
     [Parameter]
     public string Id { get; set; } = "";
+
+    /// <summary>「选择要编辑的主题」提交过来的主题 ID：跳到那个主题的这一页。</summary>
+    [SupplyParameterFromQuery(Name = "theme")]
+    public string? Theme { get; set; }
 
     private string PagePath => AdminPaths.ThemeTemplates(Id);
 
@@ -198,6 +184,12 @@
 
         // 菜单里的「模板」指向 current：换主题不用改菜单
         _themeId = string.Equals(Id, "current", StringComparison.Ordinal) ? Admin.Descriptor.Theme ?? Id : Id;
+        if (Theme is { Length: > 0 } wanted && wanted != _themeId && Catalog.Find(wanted) is not null && HttpMethods.IsGet(HttpContext?.Request.Method ?? "GET"))
+        {
+            Navigation.NavigateTo(AdminPaths.ThemeTemplates(wanted));
+            return;
+        }
+
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交）
         var model = await Editor.LoadAsync(_themeId, query.Text("path"), query.Text("restore") == "1", cancellationToken);
@@ -260,11 +252,15 @@
     private void Apply(TemplateEditorModel model)
     {
         _model = model;
-        // 按层分组（原生 optgroup 只合并相邻的同组项，所以先按层排）
-        _candidates = [.. model.Files
-            .OrderBy(static f => f.Layer)
-            .ThenBy(static f => f.Path, StringComparer.Ordinal)
-            .Select(static f => new NpOption(f.Path, f.Overridden ? f.Path + "（已覆盖）" : f.Path, Group: TemplateEditorService.LayerLabel(f.Layer)))];
+        // 文件树：先按层（主题 / 父主题 / 核心），层里按目录；新建的覆盖（主题文件清单里没有的路径）算在主题层
+        var overridden = new HashSet<string>(model.Overrides.Select(static o => o.Path), StringComparer.Ordinal);
+        var entries = model.Files.Select(static f => (f.Path, f.Layer, f.Overridden))
+            .Concat(model.Overrides.Where(o => !model.Files.Any(f => f.Path == o.Path)).Select(static o => (o.Path, ThemeFileLayer.Theme, true)))
+            .Select(e => (e.Path, e.Item2, Overridden: e.Item3 || overridden.Contains(e.Path)));
+        _tree = [.. entries
+            .GroupBy(static e => e.Item2)
+            .OrderBy(static g => g.Key)
+            .Select(g => (TemplateEditorService.LayerLabel(g.Key), Folder.Build(g.Select(static e => (e.Path, e.Overridden)))))];
     }
 
     private string PathUrl(string path) => PagePath + "?path=" + Uri.EscapeDataString(path);
@@ -277,4 +273,62 @@
 
     private static string Line(TemplateIssue issue) =>
         issue.Line is { } line ? "第 " + line.ToString(System.Globalization.CultureInfo.CurrentCulture) + " 行" : "—";
+
+    /// <summary>文件树的一层目录（WordPress #templateside 的 tree-folder）。</summary>
+    private sealed class Folder
+    {
+        public SortedDictionary<string, Folder> Folders { get; } = new(StringComparer.Ordinal);
+
+        public List<(string Name, string Path, bool Overridden)> Files { get; } = [];
+
+        public bool Contains(string? path) => path is not null && (Files.Exists(f => f.Path == path) || Folders.Values.Any(f => f.Contains(path)));
+
+        public static Folder Build(IEnumerable<(string Path, bool Overridden)> files)
+        {
+            var root = new Folder();
+            foreach (var (path, overridden) in files.OrderBy(static f => f.Path, StringComparer.Ordinal))
+            {
+                var parts = path.Split('/');
+                var folder = root;
+                for (var i = 0; i < parts.Length - 1; i++)
+                {
+                    if (!folder.Folders.TryGetValue(parts[i], out var child))
+                    {
+                        child = new Folder();
+                        folder.Folders[parts[i]] = child;
+                    }
+
+                    folder = child;
+                }
+
+                folder.Files.Add((parts[^1], path, overridden));
+            }
+
+            return root;
+        }
+    }
+
+    /// <summary>画一层：目录用 details（含当前文件的展开），文件是链接。</summary>
+    private RenderFragment Tree(Folder folder, string? selected) => __builder =>
+    {
+        <ul>
+          @foreach (var (name, child) in folder.Folders)
+          {
+            <li>
+              <details class="pg-templates__folder" open="@child.Contains(selected)">
+                <summary>@name</summary>
+                @Tree(child, selected)
+              </details>
+            </li>
+          }
+          @foreach (var file in folder.Files)
+          {
+            var current = string.Equals(file.Path, selected, StringComparison.Ordinal);
+            <li class="@(current ? "is-current" : null)">
+              <a href="@PathUrl(file.Path)" aria-current="@(current ? "true" : null)">@file.Name@if (file.Overridden)
+                {<span class="pg-templates__mark">（已覆盖）</span>}</a>
+            </li>
+          }
+        </ul>
+    };
 }

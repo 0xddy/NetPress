@@ -28,11 +28,12 @@ public sealed partial class TemplateEditorTests
         Assert.Contains("选一个模板", empty.Body, StringComparison.Ordinal);
         Assert.Contains("写不了程序代码", empty.Body, StringComparison.Ordinal);
         // 候选来自主题目录（aurora 的 templates/ parts/ layouts/）与核心兜底（aurora 没有 search.liquid）
-        Assert.Contains("value=\"templates/single.liquid\"", empty.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"parts/header.liquid\"", empty.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"layouts/base.liquid\"", empty.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"templates/search.liquid\"", empty.Body, StringComparison.Ordinal);
-        Assert.Contains("<optgroup label=\"核心\"", empty.Body, StringComparison.Ordinal);
+        // 右侧「主题文件」树：每个文件是 ?path= 链接，按层分组（有核心兜底时出「核心」一组）
+        Assert.Contains("?path=templates%2Fsingle.liquid\"", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("?path=parts%2Fheader.liquid\"", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("?path=layouts%2Fbase.liquid\"", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("?path=templates%2Fsearch.liquid\"", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("<h3 class=\"pg-templates__layer\">核心</h3>", empty.Body, StringComparison.Ordinal);
 
         await using (var scope = site.Site.CreateScope())
         {

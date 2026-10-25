@@ -313,7 +313,8 @@ public sealed partial class ThemeSettingsTests
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
 
-    [GeneratedRegex("class=\"np-nav(?:-sub__item)?(?: is-current)?\" href=\"([^\"]+)\"")]
+    // 左侧菜单（NpSidebar）：一级项是 a.np-menu__link，子菜单项是 data-np-nav 的 li 里的 a
+    [GeneratedRegex("(?:class=\"np-menu__link\"|data-np-nav=\"[^\"]+\">\\s*<a) href=\"([^\"]+)\"")]
     private static partial Regex NavLinkPattern();
 
     /// <summary>临时主题目录：一个父主题（令牌、区域、变体、一个选项）与一个子主题（十种类型的选项、区域、变体）。</summary>

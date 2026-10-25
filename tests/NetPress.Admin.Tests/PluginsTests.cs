@@ -28,11 +28,16 @@ public sealed partial class PluginsTests
         Assert.Contains("href=\"/admin/plugins/add\"", html, StringComparison.Ordinal);
         Assert.Contains($"value=\"disable:{AcmeId}\"", html, StringComparison.Ordinal);
         Assert.Contains("data-np-long=", html, StringComparison.Ordinal);
-        Assert.Contains("站点描述版本", html, StringComparison.Ordinal);
-        // 标签页：全部 / 已启用 / 已停用 … 都在
-        foreach (var label in new[] { "全部", "已启用", "已停用", "内置", "已安装", "开发目录", "有更新", "被暂停" })
+        Assert.Contains("value=\"bulk-enable\"", html, StringComparison.Ordinal);   // 批量操作
+        // 视图链接（照 WordPress：「全部」总在，其余没有插件就不列）：全部 / 已启用 / 内置 有，没有已停用、开发目录、有更新、被暂停
+        foreach (var label in new[] { "全部", "已启用", "内置" })
         {
-            Assert.Contains(label + " <span class=\"np-", html, StringComparison.Ordinal);
+            Assert.Contains(">" + label + "<span class=\"np-views__count\">", html, StringComparison.Ordinal);
+        }
+
+        foreach (var label in new[] { "已停用", "开发目录", "有更新", "被暂停" })
+        {
+            Assert.DoesNotContain(">" + label + "<span class=\"np-views__count\">", html, StringComparison.Ordinal);
         }
 
         var searched = await site.GetAsync(Path + "?q=acme", site.Admin, Ct);
@@ -121,6 +126,34 @@ public sealed partial class PluginsTests
         Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}")), null, null, Ct)).StatusCode);
         var expired = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", "bad")), site.Admin, null, Ct);
         Assert.Equal("表单已过期，请重试。", Flash(expired).Text);
+    }
+
+    [Fact]
+    public async Task 批量停用与启用合成一次重建()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+
+        // 一项都没勾：不动
+        var none = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-disable"), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        Assert.Equal("error", Flash(none).Tone);
+
+        var disabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-disable"), ("ids", AcmeId), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status302Found, disabled.StatusCode);
+        Assert.Equal("success", Flash(disabled).Tone);
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.DoesNotContain(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);
+        }
+
+        var (token2, cookie2) = await CsrfAsync(site, site.Admin);
+        var enabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-enable"), ("ids", AcmeId), ("ids", "netpress.posts"), ("returnUrl", Path), ("__RequestVerificationToken", token2)), site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie2 }, Ct);
+        Assert.Equal("success", Flash(enabled).Tone);
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.Contains(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);
+        }
     }
 
     private static async Task<(string Token, string Cookie)> CsrfAsync(AdminSite site, System.Security.Claims.ClaimsPrincipal user, string path = Path)

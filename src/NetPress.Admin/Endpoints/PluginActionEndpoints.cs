@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using NetPress.Admin.Services;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Shells;
 using NetPress.Users;
 using NuGet.Versioning;
 
@@ -15,7 +16,7 @@ namespace NetPress.Admin.Endpoints;
 /// 插件列表 / 详情（35 P19 / P21）的动作：都提交到 <c>POST /admin/_actions/plugins</c>，做完写闪存、302 回 <c>returnUrl</c>。
 /// <c>action</c>：<c>enable:{id}</c>、<c>disable:{id}</c>（<c>withDependents=1</c> 一并停用依赖者；否则被挡住时回到列表并带 <c>?disable={id}</c> 弹确认）、
 /// <c>update:{id}</c>（可带 <c>version</c>）、<c>rollback:{id}</c>、<c>resume:{id}</c>、<c>suspend:{id}</c>（<c>reason</c>）、<c>auto-update:{id}</c>（<c>enabled=1|0</c>）、
-/// <c>uninstall:{id}</c>（<c>version</c> 可选、<c>deleteData=1</c>、<c>confirm=1</c>）、<c>check-updates</c>。整组要 <c>site:plugins</c>。
+/// <c>uninstall:{id}</c>（<c>version</c> 可选、<c>deleteData=1</c>、<c>confirm=1</c>）、<c>check-updates</c>；批量的 <c>bulk-*</c> 见 <see cref="BulkAsync"/>。整组要 <c>site:plugins</c>。
 /// 启停 / 更新 / 回滚 / 恢复会重建站点运行时（长操作，35 G4）：请求同步等到新 Shell 生效才返回。
 /// </summary>
 public static class PluginActionEndpoints
@@ -39,6 +40,8 @@ public static class PluginActionEndpoints
         IPluginUpdater updater,
         IPluginInstaller installer,
         PluginCircuitBreaker breaker,
+        ShellBuildContext context,
+        IPluginCatalog catalog,
         AdminClock clock,
         CancellationToken cancellationToken)
     {
@@ -72,6 +75,13 @@ public static class PluginActionEndpoints
         var colon = raw.IndexOf(':', StringComparison.Ordinal);
         var action = colon > 0 ? raw[..colon] : raw;
         var id = colon > 0 ? raw[(colon + 1)..] : "";
+        if (colon < 0 && action.StartsWith(BulkPrefix, StringComparison.Ordinal))
+        {
+            await BulkAsync(http, action[BulkPrefix.Length..], [.. form["ids"].Where(static v => !string.IsNullOrWhiteSpace(v)).Select(static v => v!.Trim()).Distinct(StringComparer.Ordinal)], changes, context, catalog, updater);
+            http.Response.Redirect(returnUrl);
+            return;
+        }
+
         if (action != "check-updates" && string.IsNullOrWhiteSpace(id))
         {
             AdminFlash.Error(http.Response, "不认识的操作。");
@@ -218,6 +228,87 @@ public static class PluginActionEndpoints
             AdminFlash.Error(http.Response, failure ?? "没有做成。");
         }
     }
+
+    /// <summary>
+    /// 批量操作（插件列表的「批量操作」下拉，照 plugins.php）：<c>action=bulk-enable|bulk-disable|bulk-auto-update-on|bulk-auto-update-off</c>，勾选的插件 ID 在 <c>ids</c> 里。
+    /// 启用 / 停用合成一份新描述只重建一次 Shell（逐个调 <see cref="ShellChanges"/> 会拿着旧 Shell 的描述互相覆盖）；
+    /// 停用时还有没勾上的已启用插件依赖它们就整批挡住。
+    /// </summary>
+    private static async Task BulkAsync(HttpContext http, string bulk, IReadOnlyList<string> ids, ShellChanges changes, ShellBuildContext context, IPluginCatalog catalog, IPluginUpdater updater)
+    {
+        if (ids.Count == 0)
+        {
+            AdminFlash.Error(http.Response, "先勾选要处理的插件。");
+            return;
+        }
+
+        switch (bulk)
+        {
+            case "enable":
+            case "disable":
+            {
+                await catalog.RefreshAsync(CancellationToken.None);
+                var descriptor = context.Descriptor;
+                var plugins = descriptor.Plugins.ToList();
+                if (bulk == "enable")
+                {
+                    foreach (var pluginId in ids.Where(i => !plugins.Any(p => p.Id == i)))
+                    {
+                        if (catalog.Find(pluginId) is { Count: > 0 } candidates)
+                        {
+                            plugins.Add(new PluginRef(pluginId, candidates[0].Version));
+                        }
+                    }
+                }
+                else
+                {
+                    var blocked = ids.SelectMany(changes.DependentsOf).Where(d => !ids.Contains(d, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+                    if (blocked.Count > 0)
+                    {
+                        AdminFlash.Error(http.Response, $"没有停用：{string.Join("、", blocked)} 依赖勾选的插件，一并勾上再停用。");
+                        return;
+                    }
+
+                    plugins.RemoveAll(p => ids.Contains(p.Id, StringComparer.Ordinal));
+                }
+
+                if (plugins.Count == descriptor.Plugins.Count && plugins.All(p => descriptor.Plugins.Contains(p)))
+                {
+                    AdminFlash.Success(http.Response, "没有变化。");
+                    return;
+                }
+
+                Flash(http, await changes.ApplyAsync(descriptor with { Version = descriptor.Version + 1, Plugins = plugins }, CancellationToken.None));
+                return;
+            }
+
+            case "auto-update-on":
+            case "auto-update-off":
+            {
+                var enabled = bulk == "auto-update-on";
+                var done = 0;
+                foreach (var pluginId in ids)
+                {
+                    if (await updater.SetAutoUpdateAsync(pluginId, enabled, CancellationToken.None))
+                    {
+                        done++;
+                    }
+                }
+
+                var skipped = ids.Count - done;
+                var text = "已为 " + done.ToString(CultureInfo.InvariantCulture) + (enabled ? " 个插件开启自动更新。" : " 个插件关闭自动更新。")
+                    + (skipped > 0 ? $"{skipped} 个没有启用过，设不了。" : "");
+                AdminFlash.Set(http.Response, done > 0 ? "success" : "error", text);
+                return;
+            }
+
+            default:
+                AdminFlash.Error(http.Response, "不认识的操作。");
+                return;
+        }
+    }
+
+    private const string BulkPrefix = "bulk-";
 
     private static bool Checked(Microsoft.Extensions.Primitives.StringValues values) =>
         values.Count > 0 && values[^1] is not (null or "" or "0" or "false");

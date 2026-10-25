@@ -211,7 +211,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
     private static async Task UninstallEventsAsync(IPage page)
     {
         await page.GotoAsync("/admin/plugins");
-        var row = page.Locator("tbody tr", new PageLocatorOptions { HasTextString = EventsPluginPackage.Id }).First;
+        var row = page.Locator($"tbody tr[data-plugin='{EventsPluginPackage.Id}']").First;
         await Assertions.Expect(row).ToBeVisibleAsync();
         var disable = row.Locator($"button[value='disable:{EventsPluginPackage.Id}']");
         if (await disable.CountAsync() > 0)
@@ -226,6 +226,6 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         await dialog.Locator("input[name=deleteData]").CheckAsync();
         await dialog.Locator("input[name=confirm]").CheckAsync();
         await dialog.Locator("button[type=submit]").ClickAsync();
-        await Assertions.Expect(page.Locator("tbody tr", new PageLocatorOptions { HasTextString = EventsPluginPackage.Id })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator($"tbody tr[data-plugin='{EventsPluginPackage.Id}']")).ToHaveCountAsync(0);
     }
 }
