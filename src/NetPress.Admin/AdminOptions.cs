@@ -107,6 +107,9 @@ public static class AdminPaths
     /// <summary>添加插件。</summary>
     public const string PluginsAdd = "/admin/plugins/add";
 
+    /// <summary>插件列表的「有更新」标签页。</summary>
+    public const string PluginUpdates = "/admin/plugins?filter=updates";
+
     /// <summary>插件详情。</summary>
     /// <param name="id">插件 ID。</param>
     /// <returns>地址。</returns>

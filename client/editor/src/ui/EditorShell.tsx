@@ -1,5 +1,5 @@
 /**
- * 编辑器外壳：工具条 + 画布 + 浮层（区块工具栏、行内格式工具栏、插入器、斜杠菜单、区块间插入点、列表视图）+ 快捷键面板。
+ * 编辑器外壳：工具条 + 画布 + 浮层（区块工具栏、行内格式工具栏、插入器、斜杠菜单、区块间插入点、列表视图）。
  * 画布本身是 ProseMirror 的 DOM，这里只把它挂进来；浮层都定位在 .npe-body 里。
  */
 import { createPortal } from "preact";
@@ -9,7 +9,6 @@ import { GapInserter } from "../inserter/GapInserter";
 import { Inserter } from "../inserter/Inserter";
 import { SlashMenu } from "../inserter/SlashMenu";
 import { ListView } from "../list-view/ListView";
-import { ShortcutsDialog } from "../shortcuts/ShortcutsDialog";
 import { BlockToolbar } from "../toolbar/BlockToolbar";
 import { InlineToolbar } from "../toolbar/InlineToolbar";
 import { Bar } from "./Bar";
@@ -60,7 +59,6 @@ export function EditorShell({
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
   const [inserter, setInserter] = useState<InserterRequest | null>(null);
   const [listView, setListView] = useState(false);
-  const [shortcuts, setShortcuts] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(readInspectorOpen);
   const [active, setActive] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -97,7 +95,7 @@ export function EditorShell({
     };
   }, [root, store]);
 
-  // 外壳层的快捷键（E7）：列表视图 Shift Alt O、快捷键面板 Shift Alt H、链接 Ctrl K
+  // 外壳层的快捷键：列表视图 Shift Alt O、链接 Ctrl K
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
@@ -105,11 +103,6 @@ export function EditorShell({
         if (event.code === "KeyO") {
           event.preventDefault();
           setListView((open) => !open);
-          return;
-        }
-        if (event.code === "KeyH") {
-          event.preventDefault();
-          setShortcuts(true);
           return;
         }
       }
@@ -166,7 +159,6 @@ export function EditorShell({
         onInsert={openInserterFromBar}
         listViewOpen={listView}
         onToggleListView={toggleListView}
-        onShortcuts={() => setShortcuts(true)}
         inspectorOpen={inspectorHost ? inspectorOpen : undefined}
         onToggleInspector={inspectorHost ? toggleInspector : undefined}
         announce={announce}
@@ -211,13 +203,6 @@ export function EditorShell({
       {inspectorHost &&
         inspectorOpen &&
         createPortal(<Inspector store={store} announce={announce} />, inspectorHost)}
-      <ShortcutsDialog
-        open={shortcuts}
-        onClose={() => {
-          setShortcuts(false);
-          view.focus();
-        }}
-      />
     </>
   );
 }

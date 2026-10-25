@@ -14,6 +14,40 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-25 · 后台密度对齐 WordPress、侧栏加粗、无头卡片的顶边距</h2>
+<p>用户拿 WordPress 写文章页对比：「WordPress 的 UI 大小比较适合 CMS 这种内容多的」「左侧导航中文有点太纤细」「发布文章的 UI 错位都没发现」。三处都改在 NP/UI 令牌与组件上（npui 源文件与设计规范 <code>assets/admin.css</code> 同步改，CSS 等价校验通过；F2 / F3 两张板子上的数值同步）：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>原来</th><th>现在</th></tr>
+  <tr><td>字号（xs / sm / md / lg / xl / 2xl / 3xl / 4xl）</td><td>12 / 13 / 14 / 16 / 18 / 20 / 24 / 28</td><td>12 / 12 / 13 / 14 / 16 / 18 / 22 / 24（正文 13，与 WordPress 同）</td></tr>
+  <tr><td>控件高（xs / sm / md / lg）</td><td>24 / 30 / 36 / 44</td><td>22 / 26 / 30 / 38</td></tr>
+  <tr><td>顶栏 / 侧栏 / 编辑页右栏 / 主从左栏</td><td>56 / 240 / 320 / 320</td><td>48 / 200 / 280 / 280</td></tr>
+  <tr><td>主区内边距（上 / 左右 / 下）</td><td>24 / 32 / 48</td><td>16 / 20 / 32</td></tr>
+  <tr><td>卡片、折叠面板、表格、工具条、标签页、分页、横幅、下拉项的内边距</td><td>卡片 14–20、表格 10×12</td><td>卡片 10–14、面板 8–12、表格 8×10，其余按比例收紧</td></tr>
+  <tr><td>侧栏一级菜单</td><td>中粗（500）：微软雅黑没有这一档，落回常规体，白底上发虚</td><td>粗体；子菜单用菜单色（gray-800）常规体，高 28</td></tr>
+  <tr><td>写文章页错位</td><td>没有头部的 NpCard 正文顶边距是 0，标题框顶在卡片上沿</td><td><code>.np-card &gt; .np-card__body:first-child</code> 补顶边距（所有无头卡片一起修好）</td></tr>
+</table></div>
+<p>标题框 38px 高、18px 字。验证：npui CSS 等价校验 / stylelint / 令牌纪律检查通过；E2E 全量 35 个过（含 axe 零违例）；在用户的 Chrome 里看过写文章、仪表盘、文章列表、设置页。</p>
+
+<h2>2026-10-25 · 后台 UI 走查：用户在真浏览器里逐页看了一遍，修出的问题与三处交互改动</h2>
+<p>用户开着 Chrome 让我逐页做视觉检查（仪表盘、文章 / 页面列表与编辑、分类、媒体、评论、外观四页、插件三页、用户 / 角色 / 账户、设置、工具三页），中途提了三条要求：永久链接照 WordPress 的行内编辑、标题输入框别太大、删掉编辑器的快捷键弹窗。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>问题 / 要求</th><th>处理</th></tr>
+  <tr><td>永久链接改成 WordPress 式行内编辑</td><td>显示态「链接 + 编辑」，点「编辑」把别名那一段换成输入框 +「确定 / 取消」，回车 = 确定、Esc = 取消；原来单独一行的「别名」字段去掉。别名输入框一直在表单里随保存提交。模式里 slug 后面还有东西（如 <code>.html</code>）时一并显示（<code>ContentEditModel.PermalinkSuffix</code>）。草稿的链接指向预览。行为在 npui <code>behaviors/editor.ts</code>，vitest 3 条</td></tr>
+  <tr><td>标题输入框太大</td><td><code>.np-input--title</code> 48px / 24px 半粗 → 40px / 20px 中粗（npui 与设计规范 <code>assets/admin.css</code> 同改）</td></tr>
+  <tr><td>删掉编辑器的快捷键弹窗</td><td>用户要求删除：<code>client/editor/src/shortcuts/</code> 整个删掉，Shift Alt H 键位、工具条「更多」菜单（里面只有这一项）一起去掉；E2E 里打开面板的两段删掉。设计板 E7 留档不再实现</td></tr>
+  <tr><td>所有服务端对话框带浏览器默认的 3px 黑框与 14px 内边距</td><td>NpDialog 是原生 <code>&lt;dialog&gt;</code>，<code>.np-dialog</code> 没去 UA 样式：补 <code>dialog.np-dialog { padding: 0; border: 0 }</code> 与关闭后 <code>display: none</code></td></tr>
+  <tr><td>每页标题载入后有一圈黑色焦点框</td><td>换页后焦点落到 <code>h1[tabindex=-1]</code>（给读屏），标题不可操作，不画焦点框</td></tr>
+  <tr><td>整页总多出 16px 滚动</td><td>后台 HTML 的 body 没去 UA 外边距（npui 只管 <code>.np-app</code> 里面）：admin.css 补 <code>body { margin: 0 }</code></td></tr>
+  <tr><td>编辑页页头和正文贴在一起</td><td>整页表单把页头与两栏包住，主区的纵向间距断了：<code>.pg-edit-form</code> 再给一次</td></tr>
+  <tr><td>侧栏「外观 › 区域」404；「插件 › 更新」404</td><td>区域指到 <code>/admin/themes/current/settings?tab=regions</code>；更新指到插件列表的「有更新」标签页（<code>AdminPaths.PluginUpdates</code>），通知与命令面板同改；仪表盘「检查插件更新」原来是个 GET 链接到不存在的页，改成提交到插件动作端点的表单，检查完回「有更新」。新测试 <code>ThemeSettingsTests.侧栏里的每个链接都打得开</code> 把侧栏每个链接都请求一遍</td></tr>
+  <tr><td>菜单页没有菜单时自动弹的新建对话框关不掉</td><td>「取消」回到同一页又弹出来，遮罩还盖住侧栏：取消带 <code>new=0</code>；没有菜单时不再画空的「要编辑的菜单」下拉框</td></tr>
+  <tr><td>诊断页「各步耗时」进度条全是满格</td><td>NpProgress 写的是 <code>data-np-progress</code>（CSP 不许行内样式），约定由 npui.js 设宽度，但这个行为没写：补 <code>behaviors/progress.ts</code></td></tr>
+  <tr><td>主题设置的颜色字段是一整行色条</td><td>原生取色框被 <code>.np-input</code> 的 100% 宽拉长：画成 64px 色块</td></tr>
+  <tr><td>主题设置切标签页后侧栏跳回「主题」</td><td>标签页地址沿用路由里的 <code>current</code></td></tr>
+  <tr><td>仪表盘统计卡只占三分之二宽；分类页排序下拉被挤得截字；检查器的对齐分段控件拉满一行；媒体库卡片文字带下划线；插件版本号折行；用户列表「注册时间」表头与值对不齐；编辑页「+ 新建分类」居中</td><td>统计卡 <code>auto-fit</code>；<code>.np-select--auto</code> / <code>.np-input--auto</code> 加 <code>flex: none</code>；<code>.np-field &gt; .np-seg</code> 靠左；<code>.np-media-tile</code> 去下划线；版本列 150px 不折行、表头右对齐；表头补 <code>np-num</code>；侧栏面板里的链接按钮靠左</td></tr>
+</table></div>
+<p>验证：后台测试 163 过、组件 192 过、editor vitest 437 过、npui 38 过，E2E <code>EditorInteractionTests</code> + <code>AccessibilityTests</code> 8 个过（axe 零违例），npui CSS 等价校验、stylelint、eslint、<code>dotnet format</code> 干净；在用户的 Chrome 里逐项复查过。</p>
+
 <h2>2026-10-25 · 阶段 7 第 10 周：性能、无障碍与收尾——真编辑页 200 区块基准、旧内容往返、axe 走查、屏幕阅读器播报、减少动效、验收对照</h2>
 <p>按 <a href="38-block-editor-phase7.html">38</a> §六第 10 周开工（用户：「按推荐自动往下推进」）。这周不加功能：把 §七的验收逐条跑一遍并记下证据，无障碍补齐（axe 扩到编辑器各种打开状态与修订页、播报补全、减少动效），18 / 19 写实现状态总览。阶段 7 到此收尾；缓冲周（11–12）的项与 E1–E9 的意见等用户定。</p>
 

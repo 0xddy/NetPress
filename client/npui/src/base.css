@@ -22,6 +22,8 @@
 .np-app :focus-visible, .np-scope :focus-visible { outline: 2px solid var(--npa-focus); outline-offset: 2px; }
 
 .np-h1 { font-size: var(--npa-fs-3xl); line-height: var(--npa-lh-3xl); font-weight: var(--npa-fw-semibold); letter-spacing: -0.005em; }
+/* 换页后焦点落到页标题上（给读屏），标题不可操作，不画焦点框 */
+.np-h1[tabindex="-1"]:focus { outline: none; }
 .np-h2 { font-size: var(--npa-fs-xl); line-height: var(--npa-lh-xl); font-weight: var(--npa-fw-semibold); }
 .np-h3 { font-size: var(--npa-fs-lg); line-height: var(--npa-lh-lg); font-weight: var(--npa-fw-semibold); }
 .np-h4 { font-size: var(--npa-fs-md); line-height: var(--npa-lh-md); font-weight: var(--npa-fw-semibold); }

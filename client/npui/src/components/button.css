@@ -1,7 +1,7 @@
 /* ───────────────────────── 5. 按钮 ───────────────────────── */
 .np-btn {
   height: var(--npa-h-md);
-  padding: 0 14px;
+  padding: 0 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -38,10 +38,10 @@
 .np-btn--link:hover, .np-btn--link.is-hover { background: none; text-decoration-color: var(--npa-link); }
 .np-btn--link-danger { color: var(--npa-danger-solid); text-decoration-color: var(--npa-danger-line-strong); }
 .np-btn--link-danger:hover { text-decoration-color: var(--npa-danger-solid); }
-.np-btn--sm { height: var(--npa-h-sm); padding: 0 10px; gap: 4px; font-size: var(--npa-fs-sm); }
+.np-btn--sm { height: var(--npa-h-sm); padding: 0 8px; gap: 4px; font-size: var(--npa-fs-sm); }
 .np-btn--link.np-btn--sm { height: auto; padding: 0; }
 .np-btn--link[disabled], .np-btn--link[aria-disabled="true"] { background: none; border: 0; color: var(--npa-text-disabled); text-decoration-color: transparent; cursor: not-allowed; }
-.np-btn--lg { height: var(--npa-h-lg); padding: 0 18px; gap: 8px; font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
+.np-btn--lg { height: var(--npa-h-lg); padding: 0 16px; gap: 8px; font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
 .np-btn--block { width: 100%; }
 .np-btn[disabled], .np-btn[aria-disabled="true"], .np-btn.is-disabled {
   background: var(--npa-surface-muted);
@@ -76,7 +76,7 @@
 .np-icon-btn:hover, .np-icon-btn.is-hover { background: var(--npa-surface-muted); color: var(--npa-text); }
 .np-icon-btn--sm { width: var(--npa-h-sm); height: var(--npa-h-sm); }
 .np-icon-btn--xs { width: var(--npa-h-xs); height: var(--npa-h-xs); border-radius: var(--npa-r-xs); }
-.np-icon-btn--lg { width: 40px; height: 40px; border-radius: var(--npa-r-md); }
+.np-icon-btn--lg { width: 36px; height: 36px; border-radius: var(--npa-r-md); }
 .np-icon-btn--outline { border: 1px solid var(--npa-border-strong); background: var(--npa-surface); }
 .np-icon-btn[disabled] { color: var(--npa-text-disabled); cursor: not-allowed; background: transparent; }
 .np-icon-btn--outline[disabled] { background: var(--npa-surface-subtle); border-color: var(--npa-border); }

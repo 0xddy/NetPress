@@ -37,7 +37,7 @@
 .np-status--info { color: var(--npa-info-fg); }       .np-status--info::before { background: var(--npa-info-solid); }
 .np-status--neutral { color: var(--npa-text-2); }
 
-.np-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border: 1px solid var(--npa-border-strong); border-radius: var(--npa-r-sm); background: var(--npa-surface); color: var(--npa-text); font-size: var(--npa-fs-sm); white-space: nowrap; }
+.np-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 10px; border: 1px solid var(--npa-border-strong); border-radius: var(--npa-r-sm); background: var(--npa-surface); color: var(--npa-text); font-size: var(--npa-fs-sm); white-space: nowrap; }
 .np-chip__key { color: var(--npa-text-3); }
 .np-chip__x { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: var(--npa-r-xs); background: transparent; color: var(--npa-text-3); cursor: pointer; }
 .np-chip__x:hover { background: var(--npa-surface-muted); color: var(--npa-text); }

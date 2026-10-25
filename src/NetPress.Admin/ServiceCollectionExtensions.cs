@@ -146,12 +146,12 @@ public static class ServiceCollectionExtensions
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes", Label = "主题", Url = "/admin/themes", Order = 10 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:settings", Label = "主题设置", Url = "/admin/themes/current/settings", Order = 20 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:templates", Label = "模板", Url = "/admin/themes/current/templates", Order = 40 });
-            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = "区域", Url = "/admin/themes/current/regions", Order = 50 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = "区域", Url = "/admin/themes/current/settings?tab=" + ThemeSettingsTabs.Regions, Order = 50 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Plugins, Label = "插件", Icon = "plugins", Group = AdminMenuGroups.Appearance, Order = 20, Capabilities = [Capabilities.SitePlugins] });
             menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:installed", Label = "已安装的插件", Url = "/admin/plugins", Order = 10 });
             menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:add", Label = "安装插件", Url = "/admin/plugins/add", Order = 20 });
-            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:updates", Label = "更新", Url = "/admin/plugins/updates", Order = 30 });
+            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:updates", Label = "更新", Url = AdminPaths.PluginUpdates, Order = 30 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Users, Label = "用户", Icon = "users", Group = AdminMenuGroups.Manage, Order = 10 });
             menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:all", Label = "全部用户", Url = "/admin/users", Order = 10, Capabilities = [Capabilities.UsersList] });
@@ -168,7 +168,7 @@ public static class ServiceCollectionExtensions
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "audit", Label = "审计日志", Url = "/admin/audit", Order = 30 });
 
             var commands = registries.Get<IAdminCommandRegistry>();
-            commands.Add(new AdminCommand { Id = "plugins:check-updates", Label = "检查插件更新", Url = "/admin/plugins/updates?check=1", Icon = "refresh", Group = "命令", Capabilities = [Capabilities.SitePlugins] });
+            commands.Add(new AdminCommand { Id = "plugins:check-updates", Label = "检查插件更新", Url = AdminPaths.PluginUpdates, Icon = "refresh", Group = "命令", Capabilities = [Capabilities.SitePlugins] });
         }
     }
 

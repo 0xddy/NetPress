@@ -167,7 +167,8 @@ public sealed class MenuEditorService(
             Items = current is null ? [] : await RowsAsync(current, query, cancellationToken),
             Locations = current is null ? [] : Locations(all, current),
             Errors = query.Text("error") is { } packed ? [.. packed.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] : [],
-            Creating = query.Text("new") == "1" || all.Count == 0,
+            // 一个菜单都没有时直接给新建对话框；「取消」带 new=0 回来，免得关了又自己弹出来
+            Creating = query.Text("new") == "1" || (all.Count == 0 && query.Text("new") != "0"),
             AddPanel = query.Text("add"),
             Types = [.. adminTypes.Select(static t => new NpOption(t.Name, t.Label))],
             Type = type,
@@ -176,9 +177,12 @@ public sealed class MenuEditorService(
             Taxonomy = taxonomy,
             Terms = taxonomy is null ? [] : await TermsAsync(taxonomy, query.Text("qt"), cancellationToken),
             SelfUrl = query.ToString(),
-            CloseUrl = query.Without(["new", "error"]),
+            CloseUrl = all.Count == 0 ? CloseWithoutMenus(query.Without(["new", "error"])) : query.Without(["new", "error"]),
         };
     }
+
+    /// <summary>没有菜单时「取消」回到的地址：带上 <c>new=0</c>，页面就不再自动弹新建对话框。</summary>
+    private static string CloseWithoutMenus(string url) => url + (url.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "new=0";
 
     /// <summary>把保存失败的原因拼进地址（与术语页同一套 <c>|</c> 分隔）。</summary>
     /// <param name="messages">原因。</param>

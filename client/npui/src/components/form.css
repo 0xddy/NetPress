@@ -17,7 +17,7 @@
   background-color: var(--npa-surface);
   color: var(--npa-text);
   font-size: var(--npa-fs-md);
-  line-height: 22px;
+  line-height: 20px;
   transition: border-color var(--npa-dur-1) var(--npa-ease), box-shadow var(--npa-dur-1) var(--npa-ease);
 }
 .np-input::placeholder, .np-textarea::placeholder { color: var(--npa-text-placeholder); }
@@ -31,9 +31,14 @@
 .np-select--sm { padding-right: 28px; }
 .np-input--lg { height: var(--npa-h-lg); padding: 0 12px; }
 .np-select--lg { height: var(--npa-h-lg); padding-left: 12px; }
-.np-input--title { height: 48px; padding: 0 14px; font-size: var(--npa-fs-3xl); line-height: var(--npa-lh-3xl); font-weight: var(--npa-fw-semibold); }
+.np-input--title { height: var(--npa-h-lg); padding: 0 10px; font-size: var(--npa-fs-2xl); line-height: var(--npa-lh-2xl); font-weight: var(--npa-fw-medium); }
+/* 原生取色框：画成一个色块按钮，别被 .np-input 的 width: 100% 拉成整行色条 */
+.np-input[type="color"] { width: 64px; padding: 3px; cursor: pointer; }
+.np-input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.np-input[type="color"]::-webkit-color-swatch { border: 0; border-radius: var(--npa-r-xs); }
+.np-input[type="color"]::-moz-color-swatch { border: 0; border-radius: var(--npa-r-xs); }
 .np-input--mono, .np-textarea--mono { font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); }
-.np-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; }
+.np-textarea { height: auto; min-height: 72px; padding: 6px 10px; resize: vertical; }
 .np-select {
   appearance: none;
   -webkit-appearance: none;
@@ -44,8 +49,9 @@
   background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
 }
-.np-select--auto { width: auto; }
-.np-input--auto { width: auto; }
+/* 按内容定宽：在工具条这类 flex 行里不许被挤窄（选项文字会被截断） */
+.np-select--auto { width: auto; flex: none; }
+.np-input--auto { width: auto; flex: none; }
 
 .np-input-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
 .np-input-wrap > .np-input { flex: 1 1 auto; }
@@ -64,8 +70,8 @@
 .np-input-group > .np-btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; height: auto; min-height: var(--npa-h-md); }
 
 /* 复选、单选：原生控件 + 石墨强调色 */
-.np-check { display: inline-flex; align-items: flex-start; gap: 8px; cursor: pointer; line-height: 22px; }
-.np-check > input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--npa-accent); cursor: pointer; }
+.np-check { display: inline-flex; align-items: flex-start; gap: 6px; cursor: pointer; line-height: 20px; }
+.np-check > input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--npa-accent); cursor: pointer; }
 .np-check__text { display: flex; flex-direction: column; min-width: 0; }
 .np-check__help { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
 .np-check.is-disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
@@ -74,7 +80,7 @@
 table .np-check > input, .np-col-check > input { width: 16px; height: 16px; margin: 0; accent-color: var(--npa-accent); cursor: pointer; }
 
 /* 开关：给 boolean，只用于「立刻生效」或独立的开 / 关设置 */
-.np-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; position: relative; line-height: 22px; }
+.np-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; position: relative; line-height: 20px; }
 .np-switch > input { position: absolute; opacity: 0; width: 32px; height: 20px; margin: 0; cursor: pointer; }
 .np-switch__track { flex: none; position: relative; width: 32px; height: 20px; border-radius: var(--npa-r-full); background: var(--npa-control-off); transition: background-color var(--npa-dur-1) var(--npa-ease); }
 .np-switch__track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: var(--npa-r-full); background: var(--npa-surface); box-shadow: var(--npa-shadow-knob); transition: transform var(--npa-dur-1) var(--npa-ease); }
@@ -87,18 +93,19 @@ table .np-check > input, .np-col-check > input { width: 16px; height: 16px; marg
 
 /* 分段按钮：≤ 6 项的单选、视图切换 */
 .np-seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-sm); background: var(--npa-surface-muted); }
+.np-field > .np-seg { align-self: flex-start; }
 .np-seg > label { position: relative; display: inline-flex; }
 .np-seg > label > input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.np-seg__item { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--npa-r-xs); color: var(--npa-text-2); font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-medium); white-space: nowrap; cursor: pointer; }
+.np-seg__item { height: 24px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--npa-r-xs); color: var(--npa-text-2); font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-medium); white-space: nowrap; cursor: pointer; }
 .np-seg > label > input:checked + .np-seg__item { background: var(--npa-surface); color: var(--npa-text); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-shadow-seg); }
 /* 链接形态的分段按钮（静态页按查询参数选中） */
 .np-seg__item[aria-current="page"] { background: var(--npa-surface); color: var(--npa-text); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-shadow-seg); }
 .np-seg > label > input:focus-visible + .np-seg__item { outline: 2px solid var(--npa-focus); outline-offset: 1px; }
-.np-seg--icon .np-seg__item { width: 32px; padding: 0; justify-content: center; }
+.np-seg--icon .np-seg__item { width: 28px; padding: 0; justify-content: center; }
 
 /* 颜色、媒体、标签输入 */
 .np-color { display: flex; align-items: center; gap: 8px; }
-.np-color__swatch { flex: none; width: 36px; height: 36px; border-radius: var(--npa-r-sm); border: 1px solid var(--npa-border-input); position: relative; overflow: hidden; }
+.np-color__swatch { flex: none; width: 30px; height: 30px; border-radius: var(--npa-r-sm); border: 1px solid var(--npa-border-input); position: relative; overflow: hidden; }
 .np-color__swatch > input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .np-color .np-input { width: 120px; font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); }
 
@@ -109,12 +116,12 @@ table .np-check > input, .np-col-check > input { width: 16px; height: 16px; marg
 
 .np-tag-input { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: var(--npa-h-md); padding: 4px 6px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-sm); background: var(--npa-surface); }
 .np-tag-input:focus-within { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
-.np-tag-input > input { flex: 1 1 80px; min-width: 80px; height: 26px; border: 0; outline: none; padding: 0 4px; background: transparent; }
+.np-tag-input > input { flex: 1 1 80px; min-width: 80px; height: 22px; border: 0; outline: none; padding: 0 4px; background: transparent; }
 
 /* 表单布局：页面级设置用左标签（WordPress 的 form-table 习惯），对话框与编辑页用上标签 */
 .np-fields { display: flex; flex-direction: column; gap: var(--npa-sp-5); }
 .np-settings { display: flex; flex-direction: column; }
-.np-settings__row { display: grid; grid-template-columns: 200px minmax(0, 520px); gap: 8px 24px; padding: 18px 0; border-top: 1px solid var(--npa-border-subtle); }
+.np-settings__row { display: grid; grid-template-columns: 180px minmax(0, 520px); gap: 6px 20px; padding: 12px 0; border-top: 1px solid var(--npa-border-subtle); }
 .np-settings__row:first-child { border-top: 0; padding-top: 4px; }
 .np-settings__label { padding-top: 7px; font-weight: var(--npa-fw-medium); }
 .np-settings__control { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

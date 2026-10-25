@@ -107,7 +107,7 @@ public sealed class AdminNoticeService(ShellHost shells, IPluginStateStore state
                 $"{updates.Count} 个插件有更新",
                 names + (updates.Count > 3 ? " 等" : "") + "。",
                 Dismissible: true,
-                Actions: [new AdminNoticeAction("查看更新", "/admin/plugins/updates")]));
+                Actions: [new AdminNoticeAction("查看更新", AdminPaths.PluginUpdates)]));
         }
     }
 }

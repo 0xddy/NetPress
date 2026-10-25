@@ -33,7 +33,7 @@
   var input = m.Input;
   var locked = m.InTrash;
 }
-<form method="post" @formname="edit" @onsubmit="SubmitAsync" id="np-edit" data-np-editor data-np-confirm-leave data-np-autosave="@(m.Existing is null ? null : Endpoints.ContentEditEndpoints.AutosavePath)">
+<form method="post" @formname="edit" @onsubmit="SubmitAsync" id="np-edit" class="pg-edit-form" data-np-editor data-np-confirm-leave data-np-autosave="@(m.Existing is null ? null : Endpoints.ContentEditEndpoints.AutosavePath)">
   <AntiforgeryToken />
   <input type="hidden" name="type" value="@_definition.Name" />
   @if (m.Existing is { } existing)
@@ -85,20 +85,36 @@
               <input class="np-input np-input--title" id="np-edit-title" name="title" value="@input.Title" placeholder="标题" maxlength="200" autofocus="@(m.IsNew)" />
               @if (m.PermalinkPrefix is not null)
               {
-                <div class="np-row np-text-sm pg-edit__slug">
-                  <span class="np-muted">永久链接</span>
-                  @if (m.Existing is not null && !string.IsNullOrEmpty(input.Slug))
-                  {
-                    <a href="@(m.ViewUrl ?? "#")" target="_blank" rel="noopener" data-enhance-nav="false">@m.PermalinkPrefix<strong>@input.Slug</strong></a>
-                    <button type="button" class="np-btn np-btn--link np-btn--sm" data-np-slug-edit>编辑</button>
-                  }
-                  else
-                  {
-                    <span class="np-soft">@m.PermalinkPrefix<em>按标题生成</em></span>
-                  }
-                </div>
-                <div class="np-row pg-edit__slug-field" data-np-slug-field hidden="@(m.Existing is not null && !string.IsNullOrEmpty(input.Slug))">
-                  <NpInput Id="np-edit-slug" Name="slug" Label="别名" Value="@input.Slug" Mono Prefix="@m.PermalinkPrefix" Help="@(m.Existing is null ? "留空按标题生成。" : "改了别名，旧地址会自动跳转到新地址。")" MaxLength="200" />
+                @* WordPress 式行内编辑：显示态是链接 +「编辑」，编辑态把别名那一段换成输入框 +「确定 / 取消」（npui.js，editor.ts）。
+                   别名输入框一直在表单里，保存时随表单提交。已发布的链到前台，草稿链到预览。 *@
+                var slugUrl = string.IsNullOrEmpty(input.Slug) ? null : m.ViewUrl ?? m.PreviewUrl;
+                <div class="np-text-sm pg-edit__slug" data-np-slug>
+                  <span class="pg-edit__slug-label">永久链接</span>
+                  <span class="pg-edit__slug-view" data-np-slug-view>
+                    @if (slugUrl is not null)
+                    {
+                      <a class="pg-edit__slug-url" href="@slugUrl" target="_blank" rel="noopener" data-enhance-nav="false">@m.PermalinkPrefix<strong data-np-slug-text data-np-slug-empty="按标题生成">@input.Slug</strong>@m.PermalinkSuffix</a>
+                    }
+                    else
+                    {
+                      <span class="pg-edit__slug-url">@m.PermalinkPrefix<strong data-np-slug-text data-np-slug-empty="按标题生成">@(string.IsNullOrEmpty(input.Slug) ? "按标题生成" : input.Slug)</strong>@m.PermalinkSuffix</span>
+                    }
+                    <button type="button" class="np-btn np-btn--sm" data-np-slug-edit aria-label="编辑永久链接">编辑</button>
+                  </span>
+                  <span class="pg-edit__slug-field" data-np-slug-field hidden>
+                    <span class="pg-edit__slug-url">@m.PermalinkPrefix</span>
+                    <input class="np-input np-input--sm np-input--mono pg-edit__slug-input" id="np-edit-slug" name="slug" value="@input.Slug" maxlength="200" placeholder="按标题生成" aria-label="别名" />
+                    @if (m.PermalinkSuffix.Length > 0)
+                    {
+                      <span class="pg-edit__slug-url">@m.PermalinkSuffix</span>
+                    }
+                    <button type="button" class="np-btn np-btn--sm" data-np-slug-ok>确定</button>
+                    <button type="button" class="np-btn np-btn--link np-btn--sm" data-np-slug-cancel>取消</button>
+                    @if (m.ViewUrl is not null)
+                    {
+                      <span class="np-help pg-edit__slug-help">改了别名，旧地址会自动跳到新地址。</span>
+                    }
+                  </span>
                 </div>
               }
             </div>

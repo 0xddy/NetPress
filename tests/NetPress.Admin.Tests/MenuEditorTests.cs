@@ -29,6 +29,12 @@ public sealed partial class MenuEditorTests
         Assert.Contains("id=\"np-menu-new\"", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-menu-new-name\"", html, StringComparison.Ordinal);
         Assert.Contains("value=\"create\"", html, StringComparison.Ordinal);
+
+        // 「取消」带 new=0：回来只剩空态，对话框不再自己弹出来
+        Assert.Contains("href=\"/admin/menus?new=0\"", html, StringComparison.Ordinal);
+        var dismissed = await site.GetAsync(AdminPaths.Menus + "?new=0", site.Admin, Ct);
+        Assert.Contains("还没有菜单", dismissed.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-menu-new\"", dismissed.Body, StringComparison.Ordinal);
     }
 
     [Fact]

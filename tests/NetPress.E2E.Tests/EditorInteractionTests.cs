@@ -3,8 +3,8 @@ using Microsoft.Playwright;
 namespace NetPress.E2E.Tests;
 
 /// <summary>
-/// 画布交互（38 第 5 周，按 E1–E4 / E7）：斜杠菜单、区块工具栏（变换 / 移动）、插入器、列表视图、
-/// 行内格式与链接、多选、快捷键面板——键盘全流程。
+/// 画布交互（38 第 5 周，按 E1–E4）：斜杠菜单、区块工具栏（变换 / 移动）、插入器、列表视图、
+/// 行内格式与链接、多选——键盘全流程。
 /// </summary>
 public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 {
@@ -171,7 +171,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
     }
 
     [Fact]
-    public async Task 多选与快捷键面板()
+    public async Task 多选()
     {
         Ready();
         await using var session = await SignInAsync();
@@ -191,14 +191,5 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await multi.Locator("[aria-label=包进分组]").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group > p")).ToHaveCountAsync(2);
-
-        await page.Keyboard.PressAsync("Shift+Alt+h");
-        var dialog = page.Locator("dialog.npe-sc");
-        await Assertions.Expect(dialog).ToBeVisibleAsync();
-        await Assertions.Expect(dialog.Locator(".np-dialog__title")).ToHaveTextAsync("快捷键");
-        await Assertions.Expect(dialog).ToContainTextAsync("列表视图里");
-        await dialog.Locator("button:has-text('知道了')").ClickAsync();
-        await Assertions.Expect(dialog).Not.ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator(".npe-doc")).ToBeFocusedAsync();
     }
 }

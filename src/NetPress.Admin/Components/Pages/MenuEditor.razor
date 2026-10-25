@@ -85,20 +85,24 @@
   <NpErrorSummary Errors="_model.Errors" />
 }
 
-<NpCard>
-  <form method="get" action="@query.Path" class="np-row pg-menus__pick">
-    <label class="np-label" for="np-menu-pick">要编辑的菜单</label>
-    <select class="np-select np-select--auto" id="np-menu-pick" name="menu" data-np-autosubmit>
-      @foreach (var choice in _model.Choices)
-      {
-        <option value="@choice.Value" selected="@(menu is not null && choice.Value == Str(menu.Id))">@choice.Label</option>
-      }
-    </select>
-    <button class="np-sr" type="submit">打开</button>
-    <span class="np-spacer"></span>
-    <NpButton Href="@query.With("new", "1", resetPage: false)" Icon="plus">新建菜单</NpButton>
-  </form>
-</NpCard>
+@* 一个菜单都没有时只给空态（它自己带「新建菜单」），不画一个空的下拉框 *@
+@if (_model.Choices.Count > 0)
+{
+  <NpCard>
+    <form method="get" action="@query.Path" class="np-row pg-menus__pick">
+      <label class="np-label" for="np-menu-pick">要编辑的菜单</label>
+      <select class="np-select np-select--auto" id="np-menu-pick" name="menu" data-np-autosubmit>
+        @foreach (var choice in _model.Choices)
+        {
+          <option value="@choice.Value" selected="@(menu is not null && choice.Value == Str(menu.Id))">@choice.Label</option>
+        }
+      </select>
+      <button class="np-sr" type="submit">打开</button>
+      <span class="np-spacer"></span>
+      <NpButton Href="@query.With("new", "1", resetPage: false)" Icon="plus">新建菜单</NpButton>
+    </form>
+  </NpCard>
+}
 
 @if (menu is null)
 {

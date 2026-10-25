@@ -34,7 +34,6 @@ function setup() {
         onInsert={() => {}}
         listViewOpen={false}
         onToggleListView={() => {}}
-        onShortcuts={() => {}}
         announce={(text) => said.push(text)}
       />,
       ui,

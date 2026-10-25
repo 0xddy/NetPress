@@ -1,6 +1,9 @@
 /* NetPress 后台核心页面的专用版式（pg-*，docs/plan/36-np-ui.html §六）。只放只属于某一页的布局；同一种版式两页出现就升成 NP/UI 组件。
    取值只用语义令牌（--npa-*），由 client/npui 的 stylelint 同一套规则检查。按页分节。 */
 
+/* ── 共用：后台文档本身（npui 只管 .np-app 里面，body 的 UA 外边距会让整页多出一截滚动） ── */
+body { margin: 0; }
+
 /* ── P01 登录（AuthLayout + Login） ── */
 .pg-auth { align-items: center; justify-content: center; gap: var(--npa-sp-5); padding: var(--npa-sp-16) var(--npa-sp-4) var(--npa-sp-8); }
 .pg-auth__col { width: 400px; max-width: 100%; display: flex; flex-direction: column; gap: var(--npa-sp-4); }
@@ -19,8 +22,9 @@
 .pg-auth__powered { display: flex; align-items: center; gap: var(--npa-sp-1-5); margin-top: auto; padding-top: var(--npa-sp-8); font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-3); }
 
 /* ── P02 仪表盘 ── */
-.pg-dash__stats { --npa-grid-min: 220px; }
-.pg-dash__stats .np-stat { padding: 16px 20px; }
+/* 卡片数固定（4 张）：宽屏也只排这几列，不留空轨道 */
+.pg-dash__stats { --npa-grid-min: 220px; grid-template-columns: repeat(auto-fit, minmax(min(var(--npa-grid-min), 100%), 1fr)); }
+.pg-dash__stats .np-stat { padding: 12px 14px; }
 .pg-dash__glance { --npa-grid-min: 120px; gap: 10px; }
 .pg-dash__quick { gap: 8px; }
 .pg-dash__quick .np-btn { justify-content: flex-start; }
@@ -111,14 +115,22 @@
 .pg-scrim .np-dialog { position: static; margin: 0; }
 
 /* ── P05 内容编辑 ── */
+/* 整页一张表单：表单把页头和两栏包在一起，主区的纵向间距要在表单里再给一次 */
+.pg-edit-form { display: flex; flex-direction: column; gap: var(--npa-sp-4); min-width: 0; }
 .pg-edit__inspector:empty { display: none; }
-.pg-edit { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--npa-sp-6); align-items: start; }
+.pg-edit { display: grid; grid-template-columns: minmax(0, 1fr) var(--npa-aside-w); gap: var(--npa-sp-5); align-items: start; }
 .pg-edit__head { align-items: center; }
 .pg-edit__title { gap: var(--npa-sp-3); }
-.pg-edit__slug { gap: var(--npa-sp-1-5); flex-wrap: wrap; }
-.pg-edit__slug a { color: inherit; }
-.pg-edit__slug-field { gap: var(--npa-sp-2); align-items: center; }
-.pg-edit__slug-field .np-input { max-width: 360px; }
+/* 永久链接行（WordPress 式行内编辑）：显示态「链接 + 编辑」，编辑态「前缀 + 别名输入框 + 后缀 + 确定 / 取消」 */
+.pg-edit__slug { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--npa-sp-1-5) var(--npa-sp-2); min-height: var(--npa-h-sm); color: var(--npa-text-2); }
+.pg-edit__slug-label { flex: none; line-height: var(--npa-h-sm); font-weight: var(--npa-fw-medium); }
+.pg-edit__slug-view, .pg-edit__slug-field { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-1-5); min-width: 0; min-height: var(--npa-h-sm); }
+.pg-edit__slug-field { flex: 1 1 auto; }
+.pg-edit__slug-view[hidden], .pg-edit__slug-field[hidden] { display: none; }
+.pg-edit__slug-url { min-width: 0; overflow-wrap: anywhere; }
+.pg-edit__slug-url strong { color: var(--npa-text); font-weight: var(--npa-fw-semibold); }
+.pg-edit__slug-input { width: 260px; max-width: 100%; }
+.pg-edit__slug-help { flex-basis: 100%; }
 .pg-edit__body-head { justify-content: space-between; }
 .pg-edit__body:has(input[name="mode"][value="text"]:checked) .pg-edit__blocks { display: none; }
 .pg-edit__body:has(input[name="mode"][value="blocks"]:checked) .pg-edit__text { display: none; }
@@ -127,6 +139,7 @@
 .pg-edit__when:has(input[name="when"][value="now"]:checked) .pg-edit__at { display: none; }
 .pg-edit__tree { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); max-height: 196px; overflow: auto; padding: var(--npa-sp-0-5); }
 .pg-edit__tree .np-check { padding-left: var(--pg-indent, 0); }
+.pg-edit .np-box__body > .np-btn--link { align-self: flex-start; }
 .pg-edit__revisions .np-list__item { padding: var(--npa-sp-1-5) 0; }
 .pg-edit__revisions .np-list__item:first-child { border-top: 0; }
 .pg-edit__autosave { gap: var(--npa-sp-1-5); }
@@ -198,7 +211,8 @@
 
 /* ── P19 插件 ── */
 .pg-plugins__table { min-width: 1040px; }
-.pg-plugins__col-version { width: 96px; }
+.pg-plugins__col-version { width: 150px; }
+.pg-plugins__table td.np-num { white-space: nowrap; }
 .pg-plugins__col-origin { width: 92px; }
 .pg-plugins__col-status { width: 170px; }
 .pg-plugins__col-update { width: 150px; }

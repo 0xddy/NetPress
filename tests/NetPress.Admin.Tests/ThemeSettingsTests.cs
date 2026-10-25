@@ -285,8 +285,36 @@ public sealed partial class ThemeSettingsTests
         return (document.RootElement.GetProperty("tone").GetString()!, document.RootElement.GetProperty("text").GetString()!);
     }
 
+    [Fact]
+    public async Task 侧栏里的每个链接都打得开()
+    {
+        // 「外观」下的主题设置 / 模板 / 区域都指向 current，要有启用的主题才打得开，所以放在这里测
+        using var themes = new DemoThemes();
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct, themesPath: themes.Directory, theme: DemoThemes.Child);
+        var dashboard = await site.GetAsync("/admin", site.Admin, cancellationToken: Ct);
+        var links = NavLinkPattern().Matches(dashboard.Body).Select(static m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value)).Distinct().ToList();
+        Assert.Contains("/admin/themes/current/settings?tab=regions", links);
+        Assert.Contains("/admin/plugins?filter=updates", links);
+
+        // 仪表盘的「检查插件更新」是提交到插件动作端点的表单，检查完回到「有更新」
+        Assert.Contains("form=\"np-dash-check-updates\"", dashboard.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"returnUrl\" value=\"/admin/plugins?filter=updates\"", dashboard.Body, StringComparison.Ordinal);
+        foreach (var link in links)
+        {
+            var response = await site.GetAsync(link, site.Admin, cancellationToken: Ct);
+            Assert.True(response.StatusCode == StatusCodes.Status200OK, $"{link} → {response.StatusCode}");
+        }
+
+        // 主题设置页的标签页沿用地址里的 current：切标签页后侧栏还停在「主题设置」
+        var settings = await site.GetAsync("/admin/themes/current/settings", site.Admin, cancellationToken: Ct);
+        Assert.Contains("href=\"/admin/themes/current/settings?tab=styles\"", settings.Body, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex("class=\"np-nav(?:-sub__item)?(?: is-current)?\" href=\"([^\"]+)\"")]
+    private static partial Regex NavLinkPattern();
 
     /// <summary>临时主题目录：一个父主题（令牌、区域、变体、一个选项）与一个子主题（十种类型的选项、区域、变体）。</summary>
     private sealed class DemoThemes : IDisposable

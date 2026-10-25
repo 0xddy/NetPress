@@ -9,9 +9,9 @@
 .np-switch__text { display: flex; flex-direction: column; min-width: 0; }
 .np-switch__help { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
 .np-choice-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
-.np-choice-card { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border: 1px solid var(--npa-border-strong); border-radius: var(--npa-r-md); background: var(--npa-surface); cursor: pointer; min-width: 0; }
+.np-choice-card { position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--npa-border-strong); border-radius: var(--npa-r-md); background: var(--npa-surface); cursor: pointer; min-width: 0; }
 .np-choice-card:hover { border-color: var(--npa-border-emphasis); }
-.np-choice-card > input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--npa-accent); cursor: pointer; }
+.np-choice-card > input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--npa-accent); cursor: pointer; }
 .np-choice-card:has(> input:checked) { border-color: var(--npa-accent); box-shadow: var(--npa-ring-selected); }
 .np-choice-card:has(> input:focus-visible) { outline: 2px solid var(--npa-focus); outline-offset: 2px; }
 .np-choice-card:has(> input:disabled) { background: var(--npa-surface-muted); border-color: var(--npa-border); color: var(--npa-text-disabled); cursor: not-allowed; }

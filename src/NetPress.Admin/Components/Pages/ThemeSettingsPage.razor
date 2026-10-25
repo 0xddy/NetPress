@@ -362,8 +362,9 @@
         Navigation.NavigateTo(Url(tab));
     }
 
+    // 用地址里的 Id（current 保持 current）：从侧栏「主题设置」进来，切标签页后侧栏仍停在「主题设置」
     private string Url(string tab, bool reset = false) =>
-        AdminPaths.ThemeSettings(_themeId) + "?tab=" + tab + (reset ? "&reset=1" : "");
+        AdminPaths.ThemeSettings(Id) + "?tab=" + tab + (reset ? "&reset=1" : "");
 
     private static IReadOnlyList<FieldDefinition> One(FieldDefinition field) => [field];
 

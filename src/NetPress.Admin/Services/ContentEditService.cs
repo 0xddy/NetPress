@@ -152,6 +152,9 @@ public sealed record ContentEditModel
     /// <summary>永久链接的前缀（slug 之前的部分）；类型不公开为 <see langword="null"/>。</summary>
     public string? PermalinkPrefix { get; init; }
 
+    /// <summary>永久链接里 slug 之后的部分（比如 <c>.html</c>）；没有为空串。</summary>
+    public string PermalinkSuffix { get; init; } = "";
+
     /// <summary>前台地址（已发布）。</summary>
     public string? ViewUrl { get; init; }
 
@@ -779,10 +782,12 @@ public sealed class ContentEditService(
         }
 
         string? permalinkPrefix = null;
+        var permalinkSuffix = "";
         if (type.IsPublic && permalinks.PermalinkFor(type.Name, "__slug__") is { } sample)
         {
             var cut = sample.IndexOf("__slug__", StringComparison.Ordinal);
             permalinkPrefix = site.Current.Url.TrimEnd('/') + (cut >= 0 ? sample[..cut] : sample);
+            permalinkSuffix = cut >= 0 ? sample[(cut + "__slug__".Length)..] : "";
         }
 
         var authorName = (input.AuthorId ?? existing?.AuthorId) is { } author ? (await users.GetAsync(author, cancellationToken))?.DisplayName : null;
@@ -805,6 +810,7 @@ public sealed class ContentEditService(
             RevisionCount = revisionCount,
             Conflict = conflict,
             PermalinkPrefix = permalinkPrefix,
+            PermalinkSuffix = permalinkSuffix,
             ViewUrl = existing is { Status: ContentStatus.Published } ? permalinks.PermalinkFor(existing) : null,
             PreviewUrl = existing is null ? null : ContentPreview.Path(existing.Id),
             AuthorName = authorName,

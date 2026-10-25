@@ -17,6 +17,7 @@ import * as longOps from "./behaviors/long";
 import * as mediaField from "./behaviors/media-field";
 import * as mediaPicker from "./behaviors/media-picker";
 import * as modulePage from "./behaviors/module";
+import * as progress from "./behaviors/progress";
 import * as reveal from "./behaviors/reveal";
 import * as sidebar from "./behaviors/sidebar";
 import * as toast from "./behaviors/toast";
@@ -58,6 +59,7 @@ function init(): void {
   mediaPicker.init();
   mediaField.init();
   modulePage.init();
+  progress.init();
   connection.start();
 }
 

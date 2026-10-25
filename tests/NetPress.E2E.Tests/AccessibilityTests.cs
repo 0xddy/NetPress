@@ -8,7 +8,7 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 无障碍：后台关键页面（仪表盘、内容列表、编辑页、媒体库、站点设置、主题设置）各跑一次 axe；
-/// 区块编辑器的几个状态（内容丰富的文章、检查器「区块」、列表视图、插入器、快捷键面板）与修订对比页也各跑一次。
+/// 区块编辑器的几个状态（内容丰富的文章、检查器「区块」、列表视图、插入器）与修订对比页也各跑一次。
 /// 判定线是 critical / serious 为 0；moderate / minor 只列进测试输出，不算失败。
 /// </summary>
 /// <param name="host">夹具。</param>
@@ -129,15 +129,6 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await ScanAsync(page, "编辑页（插入器）");
         await page.Keyboard.PressAsync("Escape");
         await ExpectCountAsync(panel, 0);
-
-        // 快捷键面板（Shift Alt H）
-        await canvas.ClickAsync();
-        await page.Keyboard.PressAsync("Shift+Alt+KeyH");
-        var shortcuts = page.Locator("dialog.npe-sc[open]");
-        await ExpectVisibleAsync(shortcuts);
-        await ScanAsync(page, "编辑页（快捷键面板）");
-        await shortcuts.Locator("button:text-is('知道了')").ClickAsync();
-        await ExpectCountAsync(shortcuts, 0);
 
         // 修订对比页：存两稿，列表才有东西比
         await SaveAsync(page);

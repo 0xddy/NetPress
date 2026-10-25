@@ -19,7 +19,7 @@
   background: var(--npa-surface);
   border-bottom: 1px solid var(--npa-border);
 }
-.np-topbar__start { display: flex; align-items: center; gap: 10px; min-width: 204px; }
+.np-topbar__start { display: flex; align-items: center; gap: 10px; min-width: 164px; }
 .np-topbar .np-topbar__menu { display: none; }
 .np-topbar__end { margin-left: auto; display: flex; align-items: center; gap: var(--npa-sp-1-5); }
 .np-brand { display: flex; align-items: center; gap: 10px; color: var(--npa-text); text-decoration: none; font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
@@ -27,8 +27,8 @@
 .np-search-trigger {
   flex: 1 1 260px;
   max-width: 480px;
-  height: 38px;
-  padding: 0 8px 0 12px;
+  height: 32px;
+  padding: 0 8px 0 10px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -41,7 +41,7 @@
 }
 .np-search-trigger:hover { border-color: var(--npa-border-strong); }
 .np-search-trigger__text { flex: 1 1 auto; min-width: 0; }
-.np-user-btn { height: 40px; padding: 0 8px 0 4px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: var(--npa-r-md); background: transparent; color: var(--npa-text); font-weight: var(--npa-fw-medium); cursor: pointer; }
+.np-user-btn { height: 32px; padding: 0 8px 0 4px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: var(--npa-r-md); background: transparent; color: var(--npa-text); font-weight: var(--npa-fw-medium); cursor: pointer; }
 .np-user-btn:hover { background: var(--npa-surface-muted); }
 
 .np-body { flex: 1 0 auto; display: flex; align-items: stretch; }
@@ -52,7 +52,7 @@
   padding: var(--npa-page-pt) var(--npa-page-px) var(--npa-page-pb);
   display: flex;
   flex-direction: column;
-  gap: var(--npa-sp-4);
+  gap: var(--npa-sp-3);
 }
 
 /* 侧栏：WordPress 式分组菜单。当前项石墨底，当前项的子菜单竖向展开，其余悬浮弹出（交互见 Sidebar 组件） */
@@ -63,22 +63,22 @@
   width: var(--npa-sidebar-w);
   display: flex;
   flex-direction: column;
-  gap: var(--npa-sp-3);
-  padding: var(--npa-sp-3);
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-2);
   background: var(--npa-surface);
   border-right: 1px solid var(--npa-border);
 }
 .np-side__list { display: flex; flex-direction: column; gap: 2px; }
-.np-side__group { padding: 14px 10px 4px; font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); font-weight: var(--npa-fw-medium); color: var(--npa-text-subtle); }
+.np-side__group { padding: 12px 8px 4px; font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); font-weight: var(--npa-fw-medium); color: var(--npa-text-subtle); }
 .np-nav {
-  height: 36px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 8px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   border-radius: var(--npa-r-sm);
   color: var(--npa-text-nav);
-  font-weight: var(--npa-fw-medium);
+  font-weight: var(--npa-fw-semibold);
   text-decoration: none;
   position: relative;
 }
@@ -88,8 +88,8 @@
 .np-nav__badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--npa-r-full); background: var(--npa-count-bg); color: var(--npa-count-fg); font-size: var(--npa-fs-xs); line-height: 20px; font-weight: var(--npa-fw-semibold); text-align: center; }
 .np-nav__badge--alert { background: var(--npa-danger-solid); color: var(--npa-text-inverse); }
 .np-nav.is-current .np-nav__badge:not(.np-nav__badge--alert) { background: var(--npa-inverse-subtle); color: var(--npa-text-inverse); }
-.np-nav-sub { display: flex; flex-direction: column; gap: 1px; padding: 4px 0 8px; }
-.np-nav-sub__item { height: 32px; padding: 0 10px 0 38px; display: flex; align-items: center; gap: 8px; border-radius: var(--npa-r-sm); color: var(--npa-text-2); text-decoration: none; }
+.np-nav-sub { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 6px; }
+.np-nav-sub__item { height: 28px; padding: 0 8px 0 32px; display: flex; align-items: center; gap: 8px; border-radius: var(--npa-r-sm); color: var(--npa-text-nav); text-decoration: none; }
 .np-nav-sub__item:hover { background: var(--npa-surface-subtle); color: var(--npa-text); }
 .np-nav-sub__item.is-current, .np-nav-sub__item[aria-current="page"] { background: var(--npa-accent-soft); color: var(--npa-text); font-weight: var(--npa-fw-semibold); }
 .np-nav-sub__item .np-nav__badge { min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: var(--npa-r-full); font-size: var(--npa-fs-xs); }

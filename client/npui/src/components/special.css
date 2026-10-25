@@ -1,6 +1,6 @@
 /* ───────────────────────── 13. 专用部件：媒体、上传、代码、差异、树、拖拽 ───────────────────────── */
 .np-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
-.np-media-tile { position: relative; display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; background: none; text-align: left; cursor: pointer; min-width: 0; color: var(--npa-text); }
+.np-media-tile { position: relative; display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; background: none; text-align: left; cursor: pointer; min-width: 0; color: var(--npa-text); text-decoration: none; }
 .np-media-tile__thumb { position: relative; aspect-ratio: 1 / 1; border-radius: var(--npa-r-md); overflow: hidden; background: var(--npa-surface-sunken); border: 1px solid var(--npa-border); display: flex; align-items: center; justify-content: center; color: var(--npa-text-3); }
 .np-media-tile__name { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .np-media-tile__meta { font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-3); margin-top: -4px; }
@@ -56,7 +56,7 @@
 
 .np-tree { display: flex; flex-direction: column; gap: 6px; }
 .np-tree__children { display: flex; flex-direction: column; gap: 6px; margin-left: 28px; }
-.np-tree__row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 8px 6px 6px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); }
+.np-tree__row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px 4px 6px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); }
 .np-tree__row.is-open { border-color: var(--npa-border-strong); box-shadow: var(--npa-shadow-2); }
 .np-tree__row.is-dragging { border-color: var(--npa-accent); box-shadow: var(--npa-shadow-3); }
 .np-tree__drop { height: 2px; border-radius: var(--npa-r-full); background: var(--npa-accent); margin: -4px 0 -4px 28px; }

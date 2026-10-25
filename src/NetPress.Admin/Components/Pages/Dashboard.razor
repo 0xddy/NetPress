@@ -100,7 +100,7 @@
               }
               @if (s.UpdatablePlugins > 0)
               {
-                <span> · </span><a href="/admin/plugins/updates">@s.UpdatablePlugins 个可更新</a>
+                <span> · </span><a href="@AdminPaths.PluginUpdates">@s.UpdatablePlugins 个可更新</a>
               }
             </dd>
             <dt>任务队列</dt>
@@ -151,10 +151,18 @@
         }
         @if (_model.Status is not null)
         {
-          <NpButton Href="/admin/plugins/updates?check=1" Icon="refresh">检查插件更新</NpButton>
+          @* 检查更新要 POST（插件动作端点），表单放在卡片外面，按钮用 form 属性挂过去，不打乱这一列按钮的版式 *@
+          <NpButton Type="submit" form="np-dash-check-updates" name="action" value="check-updates" Icon="refresh">检查插件更新</NpButton>
         }
       </div>
     </NpCard>
+    @if (_model.Status is not null)
+    {
+      <form method="post" action="@Endpoints.PluginActionEndpoints.PluginsPath" id="np-dash-check-updates" hidden>
+        <AntiforgeryToken />
+        <input type="hidden" name="returnUrl" value="@AdminPaths.PluginUpdates" />
+      </form>
+    }
 
     @if (_model.Glance.Count > 0)
     {

@@ -1,11 +1,10 @@
 /**
- * 编辑器工具条（E1 顶部那一行）：插入、撤销 / 重做、列表视图、字数与块数、更多（快捷键）。
+ * 编辑器工具条（E1 顶部那一行）：插入、撤销 / 重做、列表视图、字数与块数、检查器开关。
  * 检查器的开关第 6 周加。按钮 mousedown 不抢画布焦点。
  */
 import { redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { useRef } from "preact/hooks";
 import { Icon } from "./icon";
-import { DropMenu } from "./menu";
 import { useEditorState, type EditorStore } from "./store";
 import { countWords } from "./words";
 
@@ -16,7 +15,6 @@ export interface BarProps {
   readonly onInsert: (button: HTMLElement) => void;
   readonly listViewOpen: boolean;
   readonly onToggleListView: () => void;
-  readonly onShortcuts: () => void;
   /** 没有检查器宿主（验证页）时不画开关。 */
   readonly inspectorOpen?: boolean | undefined;
   readonly onToggleInspector?: (() => void) | undefined;
@@ -86,7 +84,7 @@ export function Bar(props: BarProps) {
       <span class="npe-bar__stats np-text-sm np-muted">
         {words.toLocaleString("zh-CN")} 字 · {state.doc.childCount} 个区块
       </span>
-      <span class="npe-bar__sep" />
+      {props.onToggleInspector && <span class="npe-bar__sep" />}
       {props.onToggleInspector && (
         <button
           type="button"
@@ -100,16 +98,6 @@ export function Bar(props: BarProps) {
           <Icon name="panel" size={18} />
         </button>
       )}
-      <DropMenu
-        label="更多"
-        icon="more-v"
-        buttonClass="np-icon-btn"
-        align="end"
-        items={[
-          { id: "shortcuts", label: "快捷键", kbd: "Shift Alt H", onSelect: props.onShortcuts },
-        ]}
-        onClose={() => view.focus()}
-      />
     </div>
   );
 }
