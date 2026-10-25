@@ -58,6 +58,7 @@
 /* 待审评论：浅黄底 + 复选列左侧红线；已启用插件：主题色浅底 + 左侧主题色线 */
 .np-table tbody tr.is-warn > td, .np-table tbody tr.is-warn > th { background: var(--npa-warning-bg); }
 .np-table tbody tr.is-unapproved > :first-child { box-shadow: var(--npa-bar-danger); }
+.np-table tbody tr.is-unapproved + tr:not(.is-unapproved, [hidden]) > :is(td, th) { border-top: 1px solid var(--npa-border-faint); }
 .np-table tbody tr.is-active > td, .np-table tbody tr.is-active > th { background: var(--npa-accent-soft); }
 .np-table tbody tr.is-active > :first-child { box-shadow: var(--npa-bar-accent); }
 .np-table tbody tr.is-paused > :first-child { box-shadow: var(--npa-bar-danger); }
@@ -105,7 +106,8 @@
 .np-table tbody tr:focus-within .np-row-actions, .np-row-actions.is-visible { visibility: visible; }
 
 /* 评论数气泡（WordPress .post-com-count）：深灰圆角块 + 左下小尾巴；待审的红圆点压在右上 */
-.np-comment-count { position: relative; display: inline-flex; align-items: flex-start; }
+/* 气泡下面的小尖角也算在链接里（WordPress 的 :after 是 display: block，整个链接 27 高） */
+.np-comment-count { position: relative; display: inline-flex; align-items: flex-start; padding-bottom: 5px; }
 .np-comment-count__num { display: block; min-width: 24px; height: 2em; padding: 0 8px; border-radius: var(--npa-r-md); background: var(--npa-count-bg); color: var(--npa-count-fg); font-size: var(--npa-fs-xs); line-height: 2em; text-align: center; }
 .np-comment-count__num::after { content: ""; position: absolute; left: 8px; top: 2em; border-top: 5px solid var(--npa-count-bg); border-right: 5px solid transparent; }
 :where(.np-app) a.np-comment-count:hover .np-comment-count__num { background: var(--npa-accent); }

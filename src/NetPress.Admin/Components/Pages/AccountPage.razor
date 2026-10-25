@@ -60,6 +60,9 @@
     <NpSettingsRow For="np-account-email" Label="邮箱 （必填）">
       <NpInput Id="np-account-email" Name="email" Value="@profile.Email" Type="email" aria-required="true" />
     </NpSettingsRow>
+    <NpSettingsRow For="np-account-website" Label="站点">
+      <NpInput Id="np-account-website" Name="website" Value="@profile.Website" Type="url" MaxLength="200" Mono />
+    </NpSettingsRow>
   </NpSettings>
 
   <h2 class="np-settings__title">关于您自己</h2>

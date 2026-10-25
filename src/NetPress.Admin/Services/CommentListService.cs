@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Routing;
@@ -52,11 +53,11 @@ public sealed record CommentListRow
     /// <summary>作者显示名；访客没填名字时为 <see langword="null"/>。</summary>
     public string? AuthorName { get; init; }
 
-    /// <summary>作者资料页地址（登录用户）。</summary>
+    /// <summary>作者网址（访客填的，或登录用户账户的「站点」）；没有为 <see langword="null"/>。</summary>
     public string? AuthorUrl { get; init; }
 
-    /// <summary>作者副行：登录名，或「访客 · 邮箱」。</summary>
-    public string? AuthorSub { get; init; }
+    /// <summary>作者网址显示的文字：去掉协议与 www.、末尾的斜杠，超过 50 个字符截断（同 WordPress column_author）。</summary>
+    public string? AuthorUrlLabel { get; init; }
 
     /// <summary>作者邮箱（访客填的，或登录用户的账户邮箱）；没有为 <see langword="null"/>。</summary>
     public string? AuthorEmail { get; init; }
@@ -75,6 +76,12 @@ public sealed record CommentListRow
 
     /// <summary>被回复的那条评论的作者名。</summary>
     public string? ReplyToName { get; init; }
+
+    /// <summary>被回复的那条评论在前台的地址（所属内容已发布时）。</summary>
+    public string? ReplyToUrl { get; init; }
+
+    /// <summary>这条评论的编辑页（「编辑」）。</summary>
+    public string? EditUrl { get; init; }
 
     /// <summary>所属内容的标题。</summary>
     public string? ContentTitle { get; init; }
@@ -184,7 +191,7 @@ public sealed record CommentListModel
 /// 组装评论审核页：状态标签页计数（每个状态各取一次总数）、按内容与关键词筛选、作者（登录用户 / 访客）、所属内容标题与前台地址、
 /// 按视图与状态给出 WordPress 那样的行操作与批量操作。动作端点就地完成时也用它算计数、重画一行。请求作用域。
 /// </summary>
-public sealed class CommentListService(ICommentStore comments, IContentStore contents, IContentTypeRegistry types, IUserDirectory users, IPermalinkRouter permalinks)
+public sealed partial class CommentListService(ICommentStore comments, IContentStore contents, IContentTypeRegistry types, IUserDirectory users, IPermalinkRouter permalinks)
 {
     /// <summary>正文超过这么多字符就折叠成两行。</summary>
     private const int ClampLength = 140;
@@ -222,7 +229,7 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
         /// <summary>回复（带 <c>body</c>）。</summary>
         public const string Reply = "reply";
 
-        /// <summary>快速编辑（带 <c>body</c>，访客评论另有 <c>authorName</c> / <c>authorEmail</c>）。</summary>
+        /// <summary>快速编辑（带 <c>body</c>，访客评论另有 <c>authorName</c> / <c>authorEmail</c> / <c>authorUrl</c>）。</summary>
         public const string Edit = "edit";
     }
 
@@ -420,6 +427,16 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
         return actions;
     }
 
+    /// <summary>网址显示的文字（同 WordPress column_author）：去掉 http(s):// 与 www.、末尾的斜杠；超过 50 个字符取前 49 个加「…」。</summary>
+    private static string UrlLabel(string url)
+    {
+        var label = UrlPrefix().Replace(url, "").TrimEnd('/');
+        return label.Length > 50 ? label[..49] + "…" : label;
+    }
+
+    [GeneratedRegex(@"^https?://(www\.)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UrlPrefix();
+
     /// <summary>某个视图列出哪些状态：「全部」是待审 + 已批准（同 WordPress，不含垃圾与回收站）。</summary>
     private static IReadOnlyList<string> ViewStatuses(string? view) => view is null ? [CommentStatus.Pending, CommentStatus.Approved] : [view];
 
@@ -512,18 +529,22 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
             var tally = tallies.GetValueOrDefault(comment.ContentId);
             var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true ? null : permalinks.PermalinkFor(content);
             var inline = comment.Status is not CommentStatus.Spam and not CommentStatus.Trashed;
+            var website = comment.UserId is null ? comment.AuthorUrl : author?.Website;
+            var parent = comment.ParentId is { } parentId ? parents.GetValueOrDefault(parentId) : null;
             rows.Add(new CommentListRow
             {
                 Comment = comment,
                 AuthorName = author?.DisplayName ?? (comment.AuthorName.Length > 0 ? comment.AuthorName : null),
-                AuthorUrl = author is null ? null : "/admin/users/" + author.Id.ToString(CultureInfo.InvariantCulture),
-                AuthorSub = author?.UserName ?? (comment.AuthorEmail is { Length: > 0 } email ? "访客 · " + email : "访客"),
+                AuthorUrl = string.IsNullOrEmpty(website) ? null : website,
+                AuthorUrlLabel = string.IsNullOrEmpty(website) ? null : UrlLabel(website),
                 AuthorEmail = author?.Email ?? (comment.AuthorEmail is { Length: > 0 } guestEmail ? guestEmail : null),
                 ContentApproved = tally.Approved,
                 ContentPending = tally.Pending,
                 ContentPendingUrl = ListQuery.Parse(query.With("content", comment.ContentId.ToString(CultureInfo.InvariantCulture))).With("status", CommentStatus.Pending),
                 CommentUrl = contentUrl is not null && comment.Status == CommentStatus.Approved ? contentUrl + "#comment-" + key : null,
-                ReplyToName = comment.ParentId is { } parentId && parents.TryGetValue(parentId, out var parent) ? parent.AuthorName : null,
+                ReplyToName = parent?.AuthorName,
+                ReplyToUrl = parent is not null && contentUrl is not null ? contentUrl + "#comment-" + parent.Id.ToString(CultureInfo.InvariantCulture) : null,
+                EditUrl = inline ? AdminPaths.CommentEdit(comment.Id) : null,
                 ContentTitle = content is null ? null : string.IsNullOrEmpty(content.Title) ? "(无标题)" : content.Title,
                 ContentEditUrl = content is null || type is null || !type.ShowInAdmin ? null : AdminPaths.ContentEdit(content.Type, content.Id),
                 ContentUrl = contentUrl,

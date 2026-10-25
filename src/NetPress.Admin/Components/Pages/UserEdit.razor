@@ -68,6 +68,9 @@
       <NpSettingsRow For="np-user-slug" Label="别名">
         <NpInput Id="np-user-slug" Name="slug" Value="@input.Slug" MaxLength="200" Help="@SlugHelp(m)" />
       </NpSettingsRow>
+      <NpSettingsRow For="np-user-website" Label="站点">
+        <NpInput Id="np-user-website" Name="website" Type="url" Value="@input.Website" MaxLength="200" Mono />
+      </NpSettingsRow>
       <NpSettingsRow For="np-user-password" Label="密码 （必填）">
         <PasswordField Id="np-user-password" Name="password" Reveal Error="@Error(m, "password")" />
       </NpSettingsRow>
@@ -108,6 +111,9 @@
     <NpSettings>
       <NpSettingsRow For="np-user-email" Label="邮箱 （必填）">
         <NpInput Id="np-user-email" Name="email" Type="email" Value="@input.Email" aria-required="true" MaxLength="200" Error="@Error(m, "email")" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-user-website" Label="站点">
+        <NpInput Id="np-user-website" Name="website" Type="url" Value="@input.Website" MaxLength="200" Mono />
       </NpSettingsRow>
     </NpSettings>
 

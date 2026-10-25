@@ -21,6 +21,9 @@ public sealed class CommentRecord : ITimestamped, IVersioned
     /// <summary>作者邮箱。</summary>
     public string? AuthorEmail { get; set; }
 
+    /// <summary>作者网址。</summary>
+    public string? AuthorUrl { get; set; }
+
     /// <summary>正文（清洗过的受限 HTML）。</summary>
     public required string Body { get; set; }
 

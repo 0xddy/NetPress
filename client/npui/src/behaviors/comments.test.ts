@@ -32,7 +32,7 @@ function page(): void {
           <th><input type="checkbox" name="ids" value="7" form="np-actions" checked /></th>
           <td><span class="pg-comments__avatar"></span><strong class="pg-comments__name">王磊</strong></td>
           <td><div class="pg-comments__text">登山杖选哪种？</div>
-            <textarea class="pg-comments__raw" hidden data-np-author="王磊" data-np-email="w@example.com" data-np-guest="1">登山杖选哪种？</textarea>
+            <textarea class="pg-comments__raw" hidden data-np-author="王磊" data-np-email="w@example.com" data-np-url="https://wanglei.example" data-np-guest="1">登山杖选哪种？</textarea>
             <div class="np-row-actions">
               <span><button type="submit" value="approve:7" data-np-comment-act="dim" data-np-flash="dim">批准</button></span>
               <span><a href="?reply=7" data-np-comment-inline="replyto" aria-expanded="false">回复</a></span>
@@ -47,7 +47,7 @@ function page(): void {
     <template id="np-replyrow-template"><tr id="np-replyrow"><td colspan="4"><fieldset>
       <legend><span data-np-reply-when="edit">编辑评论</span><span data-np-reply-when="replyto">回复评论</span></legend>
       <div data-np-qt="np-replycontent"></div><textarea id="np-replycontent"></textarea>
-      <div data-np-reply-when="edit"><input id="np-author-name" /><input id="np-author-email" /></div>
+      <div data-np-reply-when="edit"><input id="np-author-name" /><input id="np-author-email" /><input id="np-author-url" /></div>
       <button type="button" data-np-reply-save><span data-np-reply-when="edit">更新评论</span><span data-np-reply-when="replyto" data-np-reply-label>回复</span></button>
       <button type="button" data-np-reply-cancel>取消</button><span hidden data-np-reply-spinner></span>
       <div hidden data-np-reply-error><span class="np-banner__text"></span></div>
@@ -149,12 +149,13 @@ describe("回复 / 快速编辑", () => {
     const reply = document.getElementById("np-replyrow")!;
     expect((reply.querySelector("textarea") as HTMLTextAreaElement).value).toBe("登山杖选哪种？");
     expect((reply.querySelector("#np-author-name") as HTMLInputElement).value).toBe("王磊");
+    expect((reply.querySelector("#np-author-url") as HTMLInputElement).value).toBe("https://wanglei.example");
     (reply.querySelector("textarea") as HTMLTextAreaElement).value = "改过的正文";
     respond({ ok: true, status: "pending", counts, post: { id: 3, approved: 1, pending: 2 }, row: '<tr id="comment-7" data-np-comment="7"><td class="pg-comments__text">改过的正文</td></tr>' });
     click(reply.querySelector("[data-np-reply-save]")!);
     await flush();
     await flush();
-    expect(sent[0]).toMatchObject({ action: "edit:7", body: "改过的正文", authorName: "王磊", authorEmail: "w@example.com" });
+    expect(sent[0]).toMatchObject({ action: "edit:7", body: "改过的正文", authorName: "王磊", authorEmail: "w@example.com", authorUrl: "https://wanglei.example" });
     expect(document.getElementById("comment-7")!.textContent).toContain("改过的正文");
   });
 

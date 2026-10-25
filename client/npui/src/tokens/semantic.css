@@ -30,6 +30,7 @@
   --npa-border-input-hover: var(--npa-gray-900);
   --npa-border-emphasis: var(--npa-gray-350);
   --npa-border-light: var(--npa-gray-150);      /* 编辑器、编辑页里的浅分隔线 #dcdcde */
+  --npa-border-faint: rgba(0, 0, 0, 0.03);      /* 待审行下面紧跟的已批准行的上边线（WordPress #the-comment-list） */
   --npa-border-disabled: var(--npa-gray-200);
   --npa-border-input-disabled: var(--npa-gray-250);
 

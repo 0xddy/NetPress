@@ -17,30 +17,32 @@
   <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@comment.Id" form="np-actions" aria-label="@("选择" + name + "的评论")" /></th>
   <td class="pg-comments__col-author">
     <NpAvatar Name="@Row.AuthorName" class="np-avatar--square pg-comments__avatar" />
-    <strong class="pg-comments__name">
-      @if (Row.AuthorUrl is not null)
-      {
-        <a href="@Row.AuthorUrl">@name</a>
-      }
-      else
-      {
-        @name
-      }
-    </strong>
+    <strong class="pg-comments__name">@name</strong><br />
+    @if (Row.AuthorUrl is { } url)
+    {
+      <a href="@url" rel="noopener noreferrer">@Row.AuthorUrlLabel</a><br />
+    }
     @if (Row.AuthorEmail is { } email)
     {
-      <br /><a href="@("mailto:" + email)">@email</a>
+      <a href="@("mailto:" + email)">@email</a><br />
     }
   </td>
   <td class="pg-comments__col-comment">
     @if (Row.ReplyToName is not null)
     {
-      <p class="pg-comments__to">回复给 @Row.ReplyToName。</p>
+      <div class="pg-comments__to">@("回复给 ")@if (Row.ReplyToUrl is { } parentUrl)
+        {
+          <a href="@parentUrl">@Row.ReplyToName</a>
+        }
+        else
+        {
+          @Row.ReplyToName
+        }。</div>
     }
-    <div class="pg-comments__text">@((MarkupString)comment.Body)</div>
+    <div class="pg-comments__text">@((MarkupString)Paragraphs(comment.Body))</div>
     @if (Row.Inline)
     {
-      <textarea class="pg-comments__raw" hidden aria-hidden="true" tabindex="-1" data-np-author="@comment.AuthorName" data-np-email="@comment.AuthorEmail" data-np-guest="@(Row.IsGuest ? "1" : null)">@comment.Body</textarea>
+      <textarea class="pg-comments__raw" hidden aria-hidden="true" tabindex="-1" data-np-author="@comment.AuthorName" data-np-email="@comment.AuthorEmail" data-np-url="@Row.AuthorUrl" data-np-guest="@(Row.IsGuest ? "1" : null)">@comment.Body</textarea>
     }
     <div class="@NpClasses.Join("np-row-actions", Row.Replying ? "is-visible" : null)">
       @foreach (var action in lead)
@@ -51,6 +53,7 @@
       {
         <span class="pg-comments__act pg-comments__act--reply"><a href="@Row.ReplyUrl" data-np-comment-inline="replyto" aria-expanded="false" aria-label="回复此评论">回复</a></span>
         <span class="pg-comments__act pg-comments__act--quickedit np-hide-if-no-js"><button type="button" data-np-comment-inline="edit" aria-expanded="false" aria-label="快速编辑此评论">快速编辑</button></span>
+        <span class="pg-comments__act pg-comments__act--edit"><a href="@Row.EditUrl" aria-label="编辑此评论">编辑</a></span>
       }
       @foreach (var action in rest)
       {
@@ -101,6 +104,20 @@
     /// <summary>这一行的数据。</summary>
     [Parameter, EditorRequired]
     public CommentListRow Row { get; set; } = default!;
+
+    /// <summary>
+    /// 正文按 WordPress 的 comment_text（wpautop）分段：空行隔开的成 <c>p</c>，段内单个换行成 <c>br</c>。
+    /// 正文是按行内白名单清洗过的 HTML，只有行内标签，分段不会拆开标签。
+    /// </summary>
+    private static string Paragraphs(string body)
+    {
+        var text = body.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        var parts = System.Text.RegularExpressions.Regex.Split(text, @"\n[ \t]*\n+")
+            .Select(static part => part.Trim())
+            .Where(static part => part.Length > 0)
+            .Select(static part => "<p>" + part.Replace("\n", "<br />\n", StringComparison.Ordinal) + "</p>");
+        return string.Join("\n", parts);
+    }
 
     /// <summary>一个行操作：提交按钮，带就地完成要的 data-np-*。</summary>
     private static RenderFragment Action(CommentRowAction action) => __builder =>

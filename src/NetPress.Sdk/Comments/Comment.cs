@@ -54,6 +54,9 @@ public sealed record Comment
     /// <summary>作者邮箱（访客评论）。</summary>
     public string? AuthorEmail { get; init; }
 
+    /// <summary>作者网址（WordPress 的 <c>comment_author_url</c>）：访客自己填的，登录用户取账户的「站点」；没有为 <see langword="null"/>。</summary>
+    public string? AuthorUrl { get; init; }
+
     /// <summary>正文：按行内白名单清洗过的受限 HTML，段落用换行表示。</summary>
     public required string Body { get; init; }
 
@@ -87,7 +90,7 @@ public sealed record Comment
     public bool Equals(Comment? other) =>
         other is not null
         && Id == other.Id && ContentId == other.ContentId && ParentId == other.ParentId && UserId == other.UserId && AuthorName == other.AuthorName
-        && AuthorEmail == other.AuthorEmail && Body == other.Body && Status == other.Status && IpHash == other.IpHash && ContentFields.Equal(Fields, other.Fields)
+        && AuthorEmail == other.AuthorEmail && AuthorUrl == other.AuthorUrl && Body == other.Body && Status == other.Status && IpHash == other.IpHash && ContentFields.Equal(Fields, other.Fields)
         && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
 
     /// <inheritdoc />
@@ -103,6 +106,7 @@ public sealed record Comment
         UserId = UserId,
         AuthorName = AuthorName,
         AuthorEmail = AuthorEmail,
+        AuthorUrl = AuthorUrl,
         Body = Body,
         Status = Status,
         Fields = Fields,
@@ -130,6 +134,12 @@ public sealed record CommentDraft(long ContentId)
 
     /// <summary>作者邮箱（访客评论必填）。</summary>
     public string? AuthorEmail { get; init; }
+
+    /// <summary>作者网址（访客评论选填；登录用户的评论取账户的「站点」）。没写协议的补 <c>http://</c>，只认 http(s)。</summary>
+    public string? AuthorUrl { get; init; }
+
+    /// <summary>改已有评论的提交时间（WordPress 编辑评论页的「提交于」）；<see langword="null"/> 不改。新评论忽略，一律取此刻。</summary>
+    public DateTimeOffset? CreatedAt { get; init; }
 
     /// <summary>正文。</summary>
     public string Body { get; init; } = "";

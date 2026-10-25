@@ -37,7 +37,7 @@ public static class Mappers
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(router);
-        return new UserResponse(user.Id, user.UserName, includeEmail ? user.Email : null, user.DisplayName, user.Slug, user.Bio, user.AvatarMediaId, JsonFields.ToNode(user.Fields), user.Roles, user.IsLockedOut, router.AuthorArchiveFor(user.Slug), user.CreatedAt, user.UpdatedAt, user.Version);
+        return new UserResponse(user.Id, user.UserName, includeEmail ? user.Email : null, user.DisplayName, user.Slug, user.Bio, user.Website, user.AvatarMediaId, JsonFields.ToNode(user.Fields), user.Roles, user.IsLockedOut, router.AuthorArchiveFor(user.Slug), user.CreatedAt, user.UpdatedAt, user.Version);
     }
 
     /// <summary>令牌。</summary>
@@ -65,7 +65,7 @@ public static class Mappers
     public static CommentResponse ToResponse(Comment comment, IReadOnlyList<CommentResponse>? replies = null)
     {
         ArgumentNullException.ThrowIfNull(comment);
-        return new CommentResponse(comment.Id, comment.ContentId, comment.ParentId, comment.UserId, comment.AuthorName, comment.Body, comment.Status, comment.CreatedAt, comment.UpdatedAt, comment.Version, replies);
+        return new CommentResponse(comment.Id, comment.ContentId, comment.ParentId, comment.UserId, comment.AuthorName, comment.AuthorUrl, comment.Body, comment.Status, comment.CreatedAt, comment.UpdatedAt, comment.Version, replies);
     }
 
     /// <summary>评论树。</summary>

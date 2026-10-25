@@ -26,6 +26,9 @@ public sealed record AccountProfileInput
 
     /// <summary>邮箱。</summary>
     public string Email { get; init; } = "";
+
+    /// <summary>站点（个人网址）。</summary>
+    public string? Website { get; init; }
 }
 
 /// <summary>改密码表单里的值。</summary>
@@ -268,6 +271,7 @@ public sealed class AccountService(
             Bio = user.Bio,
             AvatarMediaId = user.AvatarMediaId,
             Email = user.Email,
+            Website = user.Website,
         };
     }
 
@@ -287,6 +291,7 @@ public sealed class AccountService(
             Bio = Text(form, "bio"),
             AvatarMediaId = Long(form, "avatarMediaId"),
             Email = Raw(form, "email") ?? "",
+            Website = Text(form, "website"),
         };
     }
 
@@ -346,6 +351,7 @@ public sealed class AccountService(
             Bio = input.Bio,
             AvatarMediaId = input.AvatarMediaId,
             Email = input.Email,
+            Website = input.Website ?? "",
             Roles = null,
         };
 

@@ -76,7 +76,7 @@ public static class CommentEndpoints
 
     private static async Task<IResult> CreateAsync(HttpContext http, CommentWriteRequest body, ICommentStore comments, CancellationToken cancellationToken)
     {
-        var result = await comments.SaveAsync(Draft(http, body.ContentId, body.ParentId, body.AuthorName, body.AuthorEmail, body.Body), cancellationToken);
+        var result = await comments.SaveAsync(Draft(http, body.ContentId, body.ParentId, body.AuthorName, body.AuthorEmail, body.AuthorUrl, body.Body), cancellationToken);
         if (result.Vetoed)
         {
             return Problems.Rejected(result.Messages);
@@ -103,7 +103,7 @@ public static class CommentEndpoints
         }
 
         long? parentId = long.TryParse(form["parentId"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedParent) ? parsedParent : null;
-        var result = await comments.SaveAsync(Draft(http, contentId, parentId, form["authorName"].ToString(), form["authorEmail"].ToString(), form["body"].ToString()), cancellationToken);
+        var result = await comments.SaveAsync(Draft(http, contentId, parentId, form["authorName"].ToString(), form["authorEmail"].ToString(), form["authorUrl"].ToString(), form["body"].ToString()), cancellationToken);
         if (result.Vetoed)
         {
             return Problems.Rejected(result.Messages);
@@ -144,7 +144,7 @@ public static class CommentEndpoints
         return Results.Ok(tree.Select(Mappers.ToResponse).ToArray());
     }
 
-    private static CommentDraft Draft(HttpContext http, long contentId, long? parentId, string? authorName, string? authorEmail, string body)
+    private static CommentDraft Draft(HttpContext http, long contentId, long? parentId, string? authorName, string? authorEmail, string? authorUrl, string body)
     {
         var userId = http.User.GetUserId();
         return new CommentDraft(contentId)
@@ -153,6 +153,7 @@ public static class CommentEndpoints
             UserId = userId,
             AuthorName = userId is null ? (authorName ?? "").Trim() : "",
             AuthorEmail = userId is null ? authorEmail?.Trim() : null,
+            AuthorUrl = userId is null ? authorUrl : null,
             Body = body,
             IpAddress = http.Connection.RemoteIpAddress?.ToString(),
         };

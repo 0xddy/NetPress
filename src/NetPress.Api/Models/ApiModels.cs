@@ -100,7 +100,7 @@ public sealed class TermWriteRequest
 }
 
 /// <summary>用户。邮箱只对本人与能管理用户的人可见。</summary>
-public sealed record UserResponse(long Id, string UserName, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email, string DisplayName, string Slug, string? Bio, long? AvatarMediaId, JsonObject Fields, IReadOnlyList<string> Roles, bool IsLockedOut, string Url, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version);
+public sealed record UserResponse(long Id, string UserName, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email, string DisplayName, string Slug, string? Bio, string? Website, long? AvatarMediaId, JsonObject Fields, IReadOnlyList<string> Roles, bool IsLockedOut, string Url, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version);
 
 /// <summary>写用户的请求体。</summary>
 public sealed class UserWriteRequest
@@ -119,6 +119,9 @@ public sealed class UserWriteRequest
 
     /// <summary>简介。</summary>
     public string? Bio { get; set; }
+
+    /// <summary>站点（个人网址）；空串清掉。</summary>
+    public string? Website { get; set; }
 
     /// <summary>头像媒体 ID。</summary>
     public long? AvatarMediaId { get; set; }
@@ -205,7 +208,7 @@ public sealed class MediaUpdateRequest
 }
 
 /// <summary>评论；树形读取时带回复。</summary>
-public sealed record CommentResponse(long Id, long ContentId, long? ParentId, long? UserId, string AuthorName, string Body, string Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CommentResponse>? Replies);
+public sealed record CommentResponse(long Id, long ContentId, long? ParentId, long? UserId, string AuthorName, string? AuthorUrl, string Body, string Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CommentResponse>? Replies);
 
 /// <summary>发评论。</summary>
 public sealed class CommentWriteRequest
@@ -221,6 +224,9 @@ public sealed class CommentWriteRequest
 
     /// <summary>访客邮箱（登录用户忽略）。</summary>
     public string? AuthorEmail { get; set; }
+
+    /// <summary>访客网址，选填（登录用户忽略，取账户的「站点」）。</summary>
+    public string? AuthorUrl { get; set; }
 
     /// <summary>正文。</summary>
     public string Body { get; set; } = "";
@@ -1249,6 +1255,7 @@ public sealed record ContentTypesResponse(
 /// <param name="DisplayName">显示名。</param>
 /// <param name="Slug">slug。</param>
 /// <param name="Bio">简介。</param>
+/// <param name="Website">站点（个人网址）。</param>
 /// <param name="AvatarMediaId">头像媒体 ID。</param>
 /// <param name="Fields">字段值。</param>
 /// <param name="Roles">角色。</param>
@@ -1265,6 +1272,7 @@ public sealed record MeResponse(
     string DisplayName,
     string Slug,
     string? Bio,
+    string? Website,
     long? AvatarMediaId,
     JsonObject Fields,
     IReadOnlyList<string> Roles,
@@ -1289,6 +1297,7 @@ public sealed record MeResponse(
             user.DisplayName,
             user.Slug,
             user.Bio,
+            user.Website,
             user.AvatarMediaId,
             user.Fields,
             user.Roles,

@@ -87,6 +87,11 @@ public static class AdminPaths
     /// <returns>路径。</returns>
     public static string UserEdit(long id) => $"/admin/users/{id}";
 
+    /// <summary>单条评论的编辑页（WordPress 的 <c>comment.php?action=editcomment</c>）。</summary>
+    /// <param name="id">评论 ID。</param>
+    /// <returns>路径。</returns>
+    public static string CommentEdit(long id) => $"/admin/comments/{id}";
+
     /// <summary>角色与能力。</summary>
     public const string Roles = "/admin/roles";
 

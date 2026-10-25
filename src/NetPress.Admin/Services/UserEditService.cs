@@ -26,6 +26,9 @@ public sealed record UserEditInput
     /// <summary>简介。</summary>
     public string? Bio { get; init; }
 
+    /// <summary>站点（个人网址）。</summary>
+    public string? Website { get; init; }
+
     /// <summary>头像媒体 ID。</summary>
     public long? AvatarMediaId { get; init; }
 
@@ -188,6 +191,7 @@ public sealed class UserEditService(
             DisplayName = Text(form, "displayName"),
             Slug = Text(form, "slug"),
             Bio = Text(form, "bio"),
+            Website = Text(form, "website"),
             AvatarMediaId = Long(form, "avatarMediaId"),
             Roles = form.ContainsKey("roles.present") ? [.. form["roles"].Where(static r => !string.IsNullOrEmpty(r)).Select(static r => r!)] : null,
             Version = int.TryParse(Text(form, "version"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var version) ? version : 0,
@@ -249,6 +253,7 @@ public sealed class UserEditService(
             DisplayName = input.DisplayName,
             Slug = input.Slug,
             Bio = input.Bio,
+            Website = input.Website ?? "",
             AvatarMediaId = input.AvatarMediaId,
             Roles = existing is null ? wanted : existing.Roles,
             Version = existing is null ? 0 : input.Version,
@@ -370,6 +375,7 @@ public sealed class UserEditService(
         DisplayName = user.DisplayName,
         Slug = user.Slug,
         Bio = user.Bio,
+        Website = user.Website,
         AvatarMediaId = user.AvatarMediaId,
         Roles = user.Roles,
         Version = user.Version,

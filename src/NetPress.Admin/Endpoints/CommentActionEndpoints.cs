@@ -19,7 +19,7 @@ namespace NetPress.Admin.Endpoints;
 /// <summary>
 /// 评论审核页（35 P08）的动作：行操作、批量操作、回复与快速编辑都提交到 <c>POST /admin/_actions/comments</c>。
 /// 字段：<c>action</c>（<c>approve</c> / <c>pending</c> / <c>spam</c> / <c>unspam</c> / <c>trash</c> / <c>untrash</c> / <c>delete</c>，行操作把 ID 带在动作里
-/// <c>approve:42</c>；回复是 <c>reply:42</c> + <c>body</c>；快速编辑是 <c>edit:42</c> + <c>body</c>，访客评论另有 <c>authorName</c> / <c>authorEmail</c>）、
+/// <c>approve:42</c>；回复是 <c>reply:42</c> + <c>body</c>；快速编辑是 <c>edit:42</c> + <c>body</c>，访客评论另有 <c>authorName</c> / <c>authorEmail</c> / <c>authorUrl</c>）、
 /// <c>ids</c>（批量，多个）、<c>from.{id}</c>（撤销时恢复到的状态）、<c>returnUrl</c>、防伪令牌。整页要 <c>comments:moderate</c>。
 /// <para>
 /// 表单提交（没有脚本）：做完 302 回 <c>returnUrl</c>，改状态的带 WordPress 那样的参数（<c>approved=1</c>、<c>trashed=2&amp;ids=…</c>），页面据此出提示；
@@ -377,6 +377,7 @@ public static class CommentActionEndpoints
             {
                 AuthorName = form.ContainsKey("authorName") ? form["authorName"].ToString() : comment.AuthorName,
                 AuthorEmail = form.ContainsKey("authorEmail") ? form["authorEmail"].ToString() : comment.AuthorEmail,
+                AuthorUrl = form.ContainsKey("authorUrl") ? form["authorUrl"].ToString() : comment.AuthorUrl,
             };
         }
 

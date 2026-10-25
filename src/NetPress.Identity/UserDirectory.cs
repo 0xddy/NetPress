@@ -123,6 +123,11 @@ public sealed class UserDirectory : IUserDirectory
             }
         }
 
+        if (!WebsiteUrl.TryNormalize(draft.Website, out var website, out var websiteError))
+        {
+            errors.Add(websiteError!);
+        }
+
         if (errors.Count > 0)
         {
             return UserSaveResult.Rejected(errors);
@@ -135,6 +140,7 @@ public sealed class UserDirectory : IUserDirectory
             DisplayName = displayName,
             Slug = await EnsureUniqueSlugAsync(slug!, draft.Id, cancellationToken),
             Bio = string.IsNullOrWhiteSpace(draft.Bio) ? null : draft.Bio.Trim(),
+            Website = website,
             Roles = roles,
         };
 
@@ -177,6 +183,7 @@ public sealed class UserDirectory : IUserDirectory
         }
 
         profile.Bio = draft.Bio;
+        profile.Website = draft.Website;
         profile.AvatarMediaId = draft.AvatarMediaId;
         try
         {
@@ -463,6 +470,7 @@ public sealed class UserDirectory : IUserDirectory
         DisplayName = profile.DisplayName,
         Slug = profile.Slug,
         Bio = profile.Bio,
+        Website = profile.Website,
         AvatarMediaId = profile.AvatarMediaId,
         Fields = DeserializeFields(profile.Fields),
         Roles = roles,

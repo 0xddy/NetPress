@@ -29,6 +29,9 @@ public sealed record User
     /// <summary>简介。</summary>
     public string? Bio { get; init; }
 
+    /// <summary>站点（个人网址，同 WordPress 的 <c>user_url</c>）；用户发评论时记成评论的作者网址。</summary>
+    public string? Website { get; init; }
+
     /// <summary>头像媒体 ID（媒体模块加入后生效）。</summary>
     public long? AvatarMediaId { get; init; }
 
@@ -64,7 +67,7 @@ public sealed record User
     public bool Equals(User? other) =>
         other is not null
         && Id == other.Id && UserName == other.UserName && Email == other.Email && DisplayName == other.DisplayName && Slug == other.Slug
-        && Bio == other.Bio && AvatarMediaId == other.AvatarMediaId && ContentFields.Equal(Fields, other.Fields) && Roles.SequenceEqual(other.Roles)
+        && Bio == other.Bio && Website == other.Website && AvatarMediaId == other.AvatarMediaId && ContentFields.Equal(Fields, other.Fields) && Roles.SequenceEqual(other.Roles)
         && IsLockedOut == other.IsLockedOut && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
 
     /// <inheritdoc />
@@ -81,6 +84,7 @@ public sealed record User
         DisplayName = DisplayName,
         Slug = Slug,
         Bio = Bio,
+        Website = Website,
         AvatarMediaId = AvatarMediaId,
         Fields = Fields,
         Roles = Roles,
@@ -110,6 +114,9 @@ public sealed record UserDraft
 
     /// <summary>简介。</summary>
     public string? Bio { get; init; }
+
+    /// <summary>站点（个人网址）；空为没有。没写协议的补 <c>http://</c>，只认 http(s)。</summary>
+    public string? Website { get; init; }
 
     /// <summary>头像媒体 ID。</summary>
     public long? AvatarMediaId { get; init; }

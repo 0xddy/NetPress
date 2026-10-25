@@ -12,9 +12,9 @@
 //    动画一点击就开始（不等响应），响应回来再更新计数：视图链接（全部 / 待审 / 已批准 / 垃圾 / 回收站）、左侧菜单「评论」的气泡、
 //    管理栏的待审数、这篇内容的评论数气泡、tablenav 的「N 项」；整页都没行了补一行「无评论。」。
 // 2) 回复 / 快速编辑 [data-np-comment-inline="replyto|edit"]（commentReply）：从 #np-replyrow-template 克隆一行插在这行下面，
-//    回复：300ms 淡入（待审的按钮是「批准并回复」）；快速编辑：这一行 200ms 淡出后回复行 300ms 淡入，填好原文 / 名字 / 邮箱，
+//    回复：300ms 淡入（待审的按钮是「批准并回复」）；快速编辑：这一行 200ms 淡出后回复行 300ms 淡入，填好原文 / 名字 / 邮箱 / 网址，
 //    正文框高度跟原行（120–500）。600ms 后滚到看得见并聚焦正文框。取消或在正文框按 Esc（输入法组字、右键菜单开着时不算）：
-//    200ms 淡出后拿掉，快速编辑的原行 300ms 淡回来，焦点回到触发按钮（aria-expanded 复位）。名字 / 邮箱框里回车等于提交。
+//    200ms 淡出后拿掉，快速编辑的原行 300ms 淡回来，焦点回到触发按钮（aria-expanded 复位）。名字 / 邮箱 / 网址框里回车等于提交。
 //    提交：转圈，成功后回复行淡出，新行（服务端用同一个组件画的）插在原处，底色 300ms 到 --npa-flash-success 再 300ms 回去；
 //    回复的是待审评论时它被一起批准：新行动画完后它也闪一下、换成已批准（「待审」视图里则 400ms 变色后淡出离开）。
 //    失败：回复行里出错误提示（role=alert）。另开一行、批量「应用」、双击正文（= 快速编辑）时，改过没提交的先 confirm。
@@ -541,13 +541,16 @@ function open(trigger: HTMLElement, act: "replyto" | "edit"): void {
     area.value = raw?.value ?? "";
     const name = replyRow.querySelector<HTMLInputElement>("#np-author-name");
     const email = replyRow.querySelector<HTMLInputElement>("#np-author-email");
+    const url = replyRow.querySelector<HTMLInputElement>("#np-author-url");
     const guest = raw?.dataset["npGuest"] === "1";
-    if (name !== null && email !== null) {
+    if (name !== null && email !== null && url !== null) {
       name.value = raw?.dataset["npAuthor"] ?? "";
       email.value = raw?.dataset["npEmail"] ?? "";
-      // 登录用户的名字与邮箱跟着账户走（NetPress 存评论时用账户的值），只读
+      url.value = raw?.dataset["npUrl"] ?? "";
+      // 登录用户的名字、邮箱、网址跟着账户走（NetPress 存评论时用账户的值），只读
       name.readOnly = !guest;
       email.readOnly = !guest;
+      url.readOnly = !guest;
     }
 
     const height = row.getBoundingClientRect().height;
@@ -671,12 +674,17 @@ async function send(root: HTMLElement): Promise<void> {
   if (act === "edit") {
     const name = replyRow.querySelector<HTMLInputElement>("#np-author-name");
     const email = replyRow.querySelector<HTMLInputElement>("#np-author-email");
+    const url = replyRow.querySelector<HTMLInputElement>("#np-author-url");
     if (name !== null && !name.readOnly) {
       fields["authorName"] = name.value;
     }
 
     if (email !== null && !email.readOnly) {
       fields["authorEmail"] = email.value;
+    }
+
+    if (url !== null && !url.readOnly) {
+      fields["authorUrl"] = url.value;
     }
   }
 
@@ -746,7 +754,7 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
 
-  // 名字 / 邮箱框里回车 = 提交（commentReply.init 的 keypress 13）
+  // 名字 / 邮箱 / 网址框里回车 = 提交（commentReply.init 的 keypress 13）
   if (event.key === "Enter" && target instanceof HTMLInputElement) {
     event.preventDefault();
     const root = target.closest<HTMLElement>(ROOT);

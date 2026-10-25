@@ -1,5 +1,5 @@
 @* 评论（照 WordPress edit-comments.php）：视图链接（全部 / 待审 / 已批准 / 垃圾 / 回收站，带计数）+ 搜索框一行；上下两条 tablenav（批量操作、分页）；
-   表格 作者（方头像 + 名字 + 邮箱）| 评论（「回复给 某某。」+ 正文 + 悬停出现的行操作）| 回复至（内容标题、查看、评论数气泡）| 提交于（可排序）；
+   表格 作者（方头像 + 粗体名字，下面网址、邮箱各一行）| 评论（「回复给 某某。」+ 分段的正文 + 悬停出现的行操作）| 回复至（内容标题、查看、评论数气泡）| 提交于（可排序）；
    待审的行浅黄底、勾选列左边红线（is-warn / is-unapproved），表头在底部重复。一行的画法在 Shared/CommentRow.razor（动作端点就地重画时也用它）。
    有脚本时（npui.js behaviors/comments.ts，挂在 [data-np-comments] 上）照 edit-comments.js + wp-lists.js 就地完成：行操作 Ajax 改状态并带 WordPress 的底色与淡出、
    移到回收站 / 标为垃圾留一行「撤销」、视图计数 / 菜单气泡 / 管理栏 / 文章气泡 / 条数当场更新；「回复」「快速编辑」在这一行下面插入 #np-replyrow（模板在页尾）。
@@ -182,6 +182,7 @@
         <div class="pg-comments__edithead" data-np-reply-when="edit">
           <span class="pg-comments__edithead-field"><label for="np-author-name">显示名称</label><input type="text" class="np-input" id="np-author-name" size="50" /></span>
           <span class="pg-comments__edithead-field"><label for="np-author-email">邮箱</label><input type="text" class="np-input np-input--mono" id="np-author-email" size="50" /></span>
+          <span class="pg-comments__edithead-field"><label for="np-author-url">网址</label><input type="text" class="np-input np-input--mono" id="np-author-url" size="103" /></span>
         </div>
         <div class="pg-comments__reply-submit">
           <p class="pg-comments__reply-actions">

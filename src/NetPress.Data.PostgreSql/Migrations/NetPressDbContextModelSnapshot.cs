@@ -311,6 +311,11 @@ namespace NetPress.Data.PostgreSql.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("author_name");
 
+                    b.Property<string>("AuthorUrl")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("author_url");
+
                     b.Property<string>("Body")
                         .IsRequired()
                         .HasMaxLength(20000)
@@ -1561,6 +1566,11 @@ namespace NetPress.Data.PostgreSql.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("version");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("website");
 
                     b.HasKey("UserId")
                         .HasName("pk_user_profiles");

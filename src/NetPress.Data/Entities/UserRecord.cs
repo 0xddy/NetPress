@@ -32,6 +32,9 @@ public sealed class UserProfileRecord : ITimestamped, IVersioned
     /// <summary>简介。</summary>
     public string? Bio { get; set; }
 
+    /// <summary>站点（个人网址）。</summary>
+    public string? Website { get; set; }
+
     /// <summary>头像媒体 ID。</summary>
     public long? AvatarMediaId { get; set; }
 

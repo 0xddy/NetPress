@@ -301,6 +301,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             profile.Property(static p => p.DisplayName).HasMaxLength(200).IsRequired();
             profile.Property(static p => p.Slug).HasMaxLength(200).IsRequired();
             profile.Property(static p => p.Bio).HasMaxLength(2000);
+            profile.Property(static p => p.Website).HasMaxLength(200);
             profile.Property(static p => p.Fields).HasColumnType(json).IsRequired();
             profile.Property(static p => p.Version).IsConcurrencyToken();
             profile.HasOne<UserRecord>().WithOne().HasForeignKey<UserProfileRecord>(static p => p.UserId).OnDelete(DeleteBehavior.Cascade);
@@ -349,6 +350,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             comment.Property(static c => c.Id).ValueGeneratedOnAdd();
             comment.Property(static c => c.AuthorName).HasMaxLength(200).IsRequired();
             comment.Property(static c => c.AuthorEmail).HasMaxLength(320);
+            comment.Property(static c => c.AuthorUrl).HasMaxLength(200);
             comment.Property(static c => c.Body).HasMaxLength(20000).IsRequired();
             comment.Property(static c => c.Status).HasMaxLength(20).IsRequired();
             comment.Property(static c => c.IpHash).HasMaxLength(64);

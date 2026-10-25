@@ -1267,3 +1267,13 @@ override NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.ToString() -> string!
 static NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.NoNames.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 static NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.operator !=(NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? left, NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? right) -> bool
 static NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.operator ==(NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? left, NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? right) -> bool
+NetPress.Comments.Comment.AuthorUrl.get -> string?
+NetPress.Comments.Comment.AuthorUrl.init -> void
+NetPress.Comments.CommentDraft.AuthorUrl.get -> string?
+NetPress.Comments.CommentDraft.AuthorUrl.init -> void
+NetPress.Comments.CommentDraft.CreatedAt.get -> System.DateTimeOffset?
+NetPress.Comments.CommentDraft.CreatedAt.init -> void
+NetPress.Users.User.Website.get -> string?
+NetPress.Users.User.Website.init -> void
+NetPress.Users.UserDraft.Website.get -> string?
+NetPress.Users.UserDraft.Website.init -> void

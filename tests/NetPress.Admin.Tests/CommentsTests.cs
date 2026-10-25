@@ -35,12 +35,14 @@ public sealed partial class CommentsTests
         Assert.Contains("垃圾<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
         Assert.Contains("回收站<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
 
-        // 行：访客（名 + 邮箱）、登录用户（显示名 + 资料页链接）、正文、回复至（内容的编辑页、评论数气泡）
-        Assert.Contains("王磊", html, StringComparison.Ordinal);
+        // 行（照 WordPress column_author / column_comment）：粗体名字，下面网址（去掉协议与末尾斜杠）、邮箱各占一行，名字不链到资料页；
+        // 正文按 wpautop 成段；回复至（内容的编辑页、评论数气泡）
+        Assert.Contains("<strong class=\"pg-comments__name\">王磊</strong>", html, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"http://wanglei.example/blog/\" rel=\"noopener noreferrer\">wanglei.example/blog</a>", html, StringComparison.Ordinal);
         Assert.Contains("href=\"mailto:wanglei@example.com\"", html, StringComparison.Ordinal);
-        Assert.Contains("登山杖选碳纤维还是铝合金？", html, StringComparison.Ordinal);
+        Assert.Contains("<p>登山杖选碳纤维还是铝合金？</p>", html, StringComparison.Ordinal);
         Assert.Contains("author显示名", html, StringComparison.Ordinal);
-        Assert.Contains($"href=\"/admin/users/{site.Author.GetUserId()!.Value.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain($"href=\"/admin/users/{site.Author.GetUserId()!.Value.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/content/post/{ids.Post.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/comments?content={ids.Post.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains("秋日登山装备清单", html, StringComparison.Ordinal);
@@ -55,6 +57,8 @@ public sealed partial class CommentsTests
         Assert.Contains($"value=\"trash:{ids.Pending.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"value=\"pending:{ids.Approved.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/comments?reply={ids.Pending.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
+        // 「编辑」进单条评论的编辑页，排在「快速编辑」后面（同 WordPress handle_row_actions）
+        Assert.Matches($"快速编辑</button></span>\\s*<span class=\"pg-comments__act pg-comments__act--edit\"><a href=\"/admin/comments/{ids.Pending.ToString(CultureInfo.InvariantCulture)}\" aria-label=\"编辑此评论\">编辑</a></span>", html);
         Assert.Contains("<option value=\"approve\">批准</option>", html, StringComparison.Ordinal);
         Assert.Contains("<option value=\"trash\">移动至回收站</option>", html, StringComparison.Ordinal);
         Assert.Contains(">批准</button>", html, StringComparison.Ordinal);
@@ -195,7 +199,7 @@ public sealed partial class CommentsTests
         Assert.Equal(CommentStatus.Approved, created.Status);
         var list = await site.GetAsync("/admin/comments", site.Editor, Ct);
         Assert.Contains("碎石坡多的话铝合金更放心。", list.Body, StringComparison.Ordinal);
-        Assert.Contains("回复给 王磊。", list.Body, StringComparison.Ordinal);
+        Assert.Matches($"回复给 <a href=\"[^\"]+#comment-{ids.Pending.ToString(CultureInfo.InvariantCulture)}\">王磊</a>。", list.Body);
 
         // 空正文：回列表带错误，不会多出评论
         var blank = await PostAsync(site, site.Editor, cookie, [("action", $"reply:{ids.Pending}"), ("body", "   "), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
@@ -249,7 +253,7 @@ public sealed partial class CommentsTests
             var row = root.GetProperty("row").GetString();
             Assert.NotNull(row);
             Assert.Contains("十一月可以，带好防寒睡袋。", row, StringComparison.Ordinal);
-            Assert.Contains("回复给 张先生。", row, StringComparison.Ordinal);
+            Assert.Matches($"回复给 <a href=\"[^\"]+#comment-{ids.Pending2.ToString(CultureInfo.InvariantCulture)}\">张先生</a>。", row);
             Assert.StartsWith("<tr id=\"comment-", row, StringComparison.Ordinal);
         }
 
@@ -261,12 +265,13 @@ public sealed partial class CommentsTests
         Assert.Contains("\"ok\":false", blank.Body, StringComparison.Ordinal);
         Assert.Contains("请输入您的评论文字。", System.Text.RegularExpressions.Regex.Unescape(blank.Body), StringComparison.Ordinal);
 
-        // 快速编辑访客评论：正文与名字一起改
-        var edited = await Ajax(("action", $"edit:{ids.Pending}"), ("body", "登山杖到底选哪种？"), ("authorName", "王磊磊"), ("authorEmail", "wanglei@example.com"));
+        // 快速编辑访客评论：正文与名字、网址一起改（网址没写协议的补 http://）
+        var edited = await Ajax(("action", $"edit:{ids.Pending}"), ("body", "登山杖到底选哪种？"), ("authorName", "王磊磊"), ("authorEmail", "wanglei@example.com"), ("authorUrl", "wanglei.example"));
         Assert.Contains("\"ok\":true", edited.Body, StringComparison.Ordinal);
         var after = await GetAsync(site, ids.Pending);
         Assert.Equal("登山杖到底选哪种？", after.Body);
         Assert.Equal("王磊磊", after.AuthorName);
+        Assert.Equal("http://wanglei.example", after.AuthorUrl);
 
         // 永久删除
         Assert.Contains("\"ok\":true", (await Ajax(("action", $"delete:{ids.Trashed}"))).Body, StringComparison.Ordinal);
@@ -304,7 +309,7 @@ public sealed partial class CommentsTests
         var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
         var post = await SaveContent(contents, new ContentDraft("post") { Title = "秋日登山装备清单", Status = ContentStatus.Published, AuthorId = site.Editor.GetUserId() });
         var other = await SaveContent(contents, new ContentDraft("post") { Title = "川西小环线", Status = ContentStatus.Published, AuthorId = site.Editor.GetUserId() });
-        var pending = await Save(comments, new CommentDraft(post) { AuthorName = "王磊", AuthorEmail = "wanglei@example.com", Body = "登山杖选碳纤维还是铝合金？", Status = CommentStatus.Pending });
+        var pending = await Save(comments, new CommentDraft(post) { AuthorName = "王磊", AuthorEmail = "wanglei@example.com", AuthorUrl = "wanglei.example/blog/", Body = "登山杖选碳纤维还是铝合金？", Status = CommentStatus.Pending });
         var pending2 = await Save(comments, new CommentDraft(post) { AuthorName = "张先生", AuthorEmail = "zhang@example.net", Body = "十一月上山还能露营吗？", Status = CommentStatus.Pending });
         var approved = await Save(comments, new CommentDraft(post) { UserId = site.Author.GetUserId(), Body = "碳纤维轻，但侧向受力容易断。", Status = CommentStatus.Approved });
         var spam = await Save(comments, new CommentDraft(post) { AuthorName = "推广", AuthorEmail = "promo@example.net", Body = "户外装备批发，全网最低价。", Status = CommentStatus.Spam });

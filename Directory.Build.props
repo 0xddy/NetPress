@@ -18,7 +18,8 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <UseArtifactsOutput>true</UseArtifactsOutput>
-    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <!-- 可用环境变量 ArtifactsPath 换到别处（宿主占着 artifacts 时，dotnet ef 加迁移也能用另一份构建） -->
+    <ArtifactsPath Condition="'$(ArtifactsPath)' == ''">$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
     <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
     <!-- 公共 API（NetPress.Sdk*）之外不强制 XML 注释；见 Directory.Build.targets -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>

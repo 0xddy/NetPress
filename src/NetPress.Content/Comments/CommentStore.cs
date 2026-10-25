@@ -110,6 +110,7 @@ public sealed class CommentStore : ICommentStore
 
         var authorName = draft.AuthorName.Trim();
         var authorEmail = draft.AuthorEmail?.Trim();
+        string? authorUrl = null;
         if (draft.UserId is { } userId)
         {
             var user = await _users.GetAsync(userId, cancellationToken);
@@ -119,12 +120,19 @@ public sealed class CommentStore : ICommentStore
             }
             else
             {
+                // 同 WordPress：登录用户的评论记账户的名字、邮箱与「站点」
                 authorName = user.DisplayName;
                 authorEmail = user.Email;
+                authorUrl = user.Website;
             }
         }
         else
         {
+            if (!WebsiteUrl.TryNormalize(draft.AuthorUrl, out authorUrl, out var urlError))
+            {
+                errors.Add(urlError!);
+            }
+
             if (authorName.Length == 0)
             {
                 errors.Add("访客评论必须填名字");
@@ -192,6 +200,7 @@ public sealed class CommentStore : ICommentStore
         {
             AuthorName = authorName,
             AuthorEmail = authorEmail,
+            AuthorUrl = authorUrl,
             Body = _sanitizer.SanitizeInline(body),
             Status = status,
         };
@@ -213,6 +222,7 @@ public sealed class CommentStore : ICommentStore
                 UserId = draft.UserId,
                 AuthorName = draft.AuthorName,
                 AuthorEmail = draft.AuthorEmail,
+                AuthorUrl = draft.AuthorUrl,
                 Body = draft.Body,
                 Status = draft.Status!,
                 IpHash = draft.IpAddress is { Length: > 0 } ip ? await HashIpAsync(ip, cancellationToken) : null,
@@ -226,9 +236,14 @@ public sealed class CommentStore : ICommentStore
             row.UserId = draft.UserId;
             row.AuthorName = draft.AuthorName;
             row.AuthorEmail = draft.AuthorEmail;
+            row.AuthorUrl = draft.AuthorUrl;
             row.Body = draft.Body;
             row.Status = draft.Status!;
             row.Fields = SerializeFields(draft.Fields);
+            if (draft.CreatedAt is { } createdAt)
+            {
+                row.CreatedAt = createdAt.UtcDateTime;
+            }
         }
 
         try
@@ -375,6 +390,7 @@ public sealed class CommentStore : ICommentStore
         UserId = row.UserId,
         AuthorName = row.AuthorName,
         AuthorEmail = row.AuthorEmail,
+        AuthorUrl = row.AuthorUrl,
         Body = row.Body,
         Status = row.Status,
         IpHash = row.IpHash,

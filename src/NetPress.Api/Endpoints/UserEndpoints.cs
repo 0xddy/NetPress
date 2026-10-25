@@ -310,6 +310,7 @@ public static class UserEndpoints
         DisplayName = body.DisplayName ?? draft.DisplayName,
         Slug = body.Slug ?? draft.Slug,
         Bio = body.Bio ?? draft.Bio,
+        Website = body.Website ?? draft.Website,
         AvatarMediaId = body.AvatarMediaId ?? draft.AvatarMediaId,
         Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
         Roles = body.Roles ?? draft.Roles,
