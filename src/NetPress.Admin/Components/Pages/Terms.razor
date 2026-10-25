@@ -89,7 +89,8 @@
 
 <ListScreenOptions List="@ScreenKey" Columns="@ToggleColumns" Hidden="@_screen.Hidden" PerPage="@_model.Page.PageSize" ReturnUrl="@returnUrl" />
 
-@* 右上角的搜索框是单独的 GET 表单（WordPress 也是），带上分类法以外的地址状态；一条术语都没有时同 WordPress 不出搜索框与 tablenav *@
+@* 右上角的搜索框是单独的 GET 表单（WordPress 也是），带上分类法以外的地址状态。一条术语都没有时同 WordPress：不出搜索框与下面的 tablenav，
+   上面的 tablenav 照样占位（WordPress 的批量操作带 hidden、「0 项」是 .no-pages 不显示），表格位置不变 *@
 @{
   var any = _model.Page.Total > 0 || _model.IsFiltered;
 }
@@ -136,9 +137,7 @@
   </div>
 
   <div class="pg-terms__right">
-    <section class="@NpClasses.Join("np-dataview", any ? null : "pg-terms__none")" aria-label="@(_item + "列表")">
-      @if (any)
-      {
+    <section class="np-dataview" aria-label="@(_item + "列表")">
       <NpToolbar>
         <Bulk>
           @if (_model.Rows.Count > 0)
@@ -152,10 +151,12 @@
           }
         </Bulk>
         <End>
-          <NpPagination Id="np-pager-top" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
+          @if (any)
+          {
+            <NpPagination Id="np-pager-top" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
+          }
         </End>
       </NpToolbar>
-      }
 
       <NpTable Caption="@(_item + "列表")" class="np-table--fixed pg-terms__table">
         <Header>@HeaderRow("np-check-all-top")</Header>

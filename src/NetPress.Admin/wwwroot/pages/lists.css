@@ -104,7 +104,6 @@
 .pg-terms__submit { margin: 0; padding: 0 0 10px; }
 .pg-terms__errors { margin: 0 0 var(--npa-sp-3); }
 /* 一条都没有时 WordPress 仍留着一条空的 tablenav 的高度 */
-.pg-terms__none { padding-top: 35px; }
 .pg-terms__col-slug { width: 25%; }
 /* .fixed .column-posts：74 宽、居中 */
 .pg-terms__col-count { width: 74px; }

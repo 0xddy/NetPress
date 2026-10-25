@@ -54,13 +54,17 @@ public sealed partial class TermsTests
         // 「显示选项」：描述 / 别名 / 总数三列与每页条数
         Assert.Contains("name=\"list\" value=\"terms.category\"", html, StringComparison.Ordinal);
 
-        // 扁平分类法没有「父级」也没有默认术语；一条都没有：同 WordPress 只有表头与「未找到标签。」，不出搜索框与 tablenav
+        // 扁平分类法没有「父级」也没有默认术语；一条都没有：同 WordPress 只有表头与「未找到标签。」，不出搜索框与下面的 tablenav；
+        // 上面的 tablenav 照样占位（WordPress 的批量操作带 hidden、「0 项」不显示），表格的位置和有术语时一样
         var tags = await site.GetAsync("/admin/terms/tag", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, tags.StatusCode);
         Assert.Contains("<h1 class=\"np-h1\">标签</h1>", tags.Body, StringComparison.Ordinal);
         Assert.Contains("添加标签", tags.Body, StringComparison.Ordinal);
         Assert.Contains("未找到标签。", tags.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"np-term-q\"", tags.Body, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(tags.Body, "class=\"np-toolbar[\" ]"));
+        Assert.DoesNotContain("id=\"np-bulk-action\"", tags.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-pager-top\"", tags.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"np-term-parent\"", tags.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("pg-terms__notes", tags.Body, StringComparison.Ordinal);
     }

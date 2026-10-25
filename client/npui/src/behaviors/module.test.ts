@@ -62,6 +62,40 @@ describe('[data-np-mount="module"]', () => {
     expect(unmount).toHaveBeenCalledTimes(1);
   });
 
+  it("增强导航把 <head> 里的样式表拿掉后，下一次挂载补回来", async () => {
+    document.body.innerHTML = page(CTX, "/_np/editor/classic.css");
+    const load = vi.fn((): Promise<AdminModule> => Promise.resolve({ default: () => undefined }));
+    await mountModules(load);
+    expect(document.head.querySelectorAll("link[href='/_np/editor/classic.css']")).toHaveLength(1);
+
+    // 同步后：样式表没了，挂载点被换成服务端的样子（没有 data-np-mounted）
+    document.head.querySelectorAll("link[rel='stylesheet']").forEach((link) => link.remove());
+    document.body.innerHTML = page(CTX, "/_np/editor/classic.css");
+    await mountModules(load);
+    expect(document.head.querySelectorAll("link[href='/_np/editor/classic.css']")).toHaveLength(1);
+  });
+
+  it("挂载点被同步复用（打的标记没了）时先卸旧的再重挂；标记还在就不动", async () => {
+    document.body.innerHTML = page();
+    const unmount = vi.fn();
+    const mounted = vi.fn(() => unmount);
+    const load = vi.fn((): Promise<AdminModule> => Promise.resolve({ default: mounted }));
+    await mountModules(load);
+    const el = mount();
+    expect(el.hasAttribute("data-np-mounted")).toBe(true);
+
+    await mountModules(load);
+    expect(mounted).toHaveBeenCalledTimes(1);
+
+    // Blazor 按服务端 HTML 同步属性：同一个元素，标记被拿掉
+    el.removeAttribute("data-np-mounted");
+    await mountModules(load);
+    expect(unmount).toHaveBeenCalledTimes(1);
+    expect(mounted).toHaveBeenCalledTimes(2);
+    expect(mount()).toBe(el);
+    expect(el.hasAttribute("data-np-mounted")).toBe(true);
+  });
+
   it("模块加载失败时页面上只留一句话", async () => {
     document.body.innerHTML = page();
 

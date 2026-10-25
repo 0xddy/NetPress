@@ -97,4 +97,33 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".pg-misc").First).ToContainTextAsync("已计划");
         await Assertions.Expect(primary).ToHaveTextAsync("更新");
     }
+
+    /// <summary>
+    /// 站内点「写文章」「新建页面」（增强导航，不整页刷新）进经典编辑器：样式表还在、工具条挂上；
+    /// 从一个编辑页直接点到另一个，编辑器重挂，上一页没保存的字不会跑进新页面。
+    /// </summary>
+    [Fact]
+    public async Task 站内切换编辑页时经典编辑器每次都重新挂上()
+    {
+        Ready();
+        await using var session = await SignInAsync();
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+        page.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
+
+        await page.GotoAsync("/admin/content/post");
+        await page.EvalOnSelectorAsync("#np-menu a[href='/admin/content/post/new']", "a => a.click()");
+        await page.WaitForURLAsync("**/admin/content/post/new");
+        await Assertions.Expect(page.Locator(".npc-format")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("link[href*='classic.css']")).ToHaveCountAsync(1);
+
+        await page.ClickAsync(".ProseMirror");
+        await page.Keyboard.TypeAsync("这段字不该跑到新页面里");
+        await page.EvalOnSelectorAsync("#np-menu a[href='/admin/content/page/new']", "a => a.click()");
+        await page.WaitForURLAsync("**/admin/content/page/new");
+        await Assertions.Expect(page.Locator(".npc-format")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("link[href*='classic.css']")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator("#np-edit-content")).ToHaveValueAsync("");
+        await Assertions.Expect(page.Locator(".ProseMirror")).ToHaveTextAsync("");
+    }
 }

@@ -2,6 +2,9 @@
 // 挂载：[data-np-mount="module"]，模块地址在 data-np-module，可选样式表在 data-np-style，ctx 是子元素 script[data-np-ctx] 里的 JSON。
 // 约定：模块默认导出 mount(el, ctx)，返回 unmount()。共享依赖（react 等）由后台的 import map 提供。
 // 这类页面不走增强导航，但外壳换页时元素会被摘掉：换页后给已摘掉的元素调 unmount，离开页面（pagehide）时全部卸掉。
+// 增强导航（站内点「写文章」等）会按服务端的 HTML 同步整页：挂载点元素可能被原样复用、里面模块画的东西被换回服务端的样子，
+// <head> 里脚本加的样式表也会被拿掉。所以：挂上时给挂载点打 data-np-mounted，同步后这个属性没了就先卸旧的再重挂；
+// 样式表每次挂载都看一眼还在不在，不在就补上。
 
 import { make } from "./util";
 
@@ -38,7 +41,9 @@ export type Importer = (url: string) => Promise<AdminModule>;
 const MOUNT = '[data-np-mount="module"]';
 
 const mounted = new Map<HTMLElement, Unmount | null>();
-const styles = new Set<string>();
+
+/** 挂上了的标记：增强导航按服务端 HTML 同步后它会被拿掉，据此知道要重挂。 */
+const STAMP = "data-np-mounted";
 
 let installed = false;
 
@@ -56,9 +61,17 @@ export function init(): void {
 /** 把页面上还没挂的挂载点都挂起来。 */
 export async function mountModules(load: Importer = importModule): Promise<void> {
   for (const el of document.querySelectorAll<HTMLElement>(MOUNT)) {
-    if (!mounted.has(el)) {
-      await mount(el, load);
+    if (mounted.has(el)) {
+      if (el.hasAttribute(STAMP)) {
+        continue;
+      }
+
+      // 元素被复用了，但里面已经换回服务端的样子：旧的卸掉再挂
+      run(mounted.get(el) ?? null);
+      mounted.delete(el);
     }
+
+    await mount(el, load);
   }
 }
 
@@ -70,6 +83,7 @@ function importModule(url: string): Promise<AdminModule> {
 async function mount(el: HTMLElement, load: Importer): Promise<void> {
   // 先占位：同一轮里不会挂两次，失败后也不会反复重试
   mounted.set(el, null);
+  el.setAttribute(STAMP, "");
   const url = el.dataset["npModule"] ?? "";
   if (url.length === 0) {
     fail(el, "挂载点没有模块地址");
@@ -111,13 +125,18 @@ function read(el: HTMLElement): ModuleContext | null {
   }
 }
 
-/** 模块自己的样式表：同一个地址只加一次。 */
+/** 模块自己的样式表：页面上没有这个地址的就加上（增强导航同步 <head> 时会把它拿掉，所以每次都看）。 */
 function style(url: string | undefined): void {
-  if (url === undefined || url.length === 0 || styles.has(url)) {
+  if (url === undefined || url.length === 0) {
     return;
   }
 
-  styles.add(url);
+  for (const existing of document.head.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")) {
+    if (existing.getAttribute("href") === url) {
+      return;
+    }
+  }
+
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = url;

@@ -99,7 +99,11 @@ class ClassicEditor {
   }
 
   destroy(): void {
-    this.sync();
+    // 增强导航按服务端 HTML 同步过页面（工具条已经不在文档里）：文本框可能已经是下一页的了，别把这一页的内容写回去
+    if (this.toolbar.isConnected) {
+      this.sync();
+    }
+
     this.view?.destroy();
     this.view = null;
     for (const undo of this.cleanup) {
