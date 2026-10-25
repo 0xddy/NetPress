@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<IContentStore, ContentStore>();
             shell.AddScoped<IContentIndexer, ContentIndexer>();
             shell.AddScoped<ITermStore, TermStore>();
+            shell.AddSingleton<Microsoft.Extensions.Hosting.IHostedService, DefaultTermSeeder>();
             shell.AddScoped<ICommentStore, CommentStore>();
             shell.AddScoped<IMenuStore, MenuStore>();
         }));

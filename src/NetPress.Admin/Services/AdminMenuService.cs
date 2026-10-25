@@ -129,6 +129,19 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
         // 声明式设置页（shell.Admin.Settings）：挂在「设置」下，一页一个子项
         if (byId.TryGetValue(AdminMenuIds.Settings, out var settingsEntry))
         {
+            // 「撰写」（同 WordPress 设置 → 撰写，排在「常规」后面）：有分类法声明了默认术语（文章模块的「默认文章分类」）才有
+            if (taxonomies.All.Any(t => t.DefaultTerm is not null && contentTypes.All.Any(type => type.ShowInAdmin && t.AppliesTo(type))))
+            {
+                settingsEntry.Children.Add(new AdminMenuEntry
+                {
+                    Id = "settings:writing",
+                    Label = "撰写",
+                    Url = AdminPaths.WritingSettings,
+                    Order = 20,
+                    Capabilities = [Capabilities.SiteSettings],
+                });
+            }
+
             foreach (var page in settingsPages.All)
             {
                 settingsEntry.Children.Add(new AdminMenuEntry

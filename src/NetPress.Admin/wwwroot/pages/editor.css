@@ -150,20 +150,33 @@
 .pg-publish__trash { padding: 0; border: 0; background: none; color: var(--npa-danger-link); font-size: var(--npa-fs-md); text-decoration: underline; cursor: pointer; }
 .pg-publish__trash:hover { color: var(--npa-danger-solid-hover); }
 
-/* 分类目录框：「所有分类」标签 + 有边框的勾选列表（最高 200 滚动）+「+ 添加分类」 */
+/* 分类目录框（WordPress #categorydiv）：「所有分类 / 最多使用」标签 + 有边框的勾选列表（最高 200 滚动）+「+ 添加分类」就地展开的快速添加 */
+/* #poststuff .inside 下边距是 0：框底就是「+ 添加分类」的下边距 10 + 内边距 12（别的框里的段落自带 1em 下边距，用的是 11 的近似） */
+.pg-post .np-postbox__inside:has(> .pg-tax) { margin-bottom: 0; }
 .pg-tax__tabs { list-style: none; margin: 12px 0 5px; padding: 0; }
-.pg-tax__tabs li { display: inline; position: relative; margin: 0 0 6px; padding: 3px 5px 6px; border: 1px solid transparent; }
+.pg-tax__tabs li { display: inline; position: relative; margin: 0 0 6px; padding: 3px 5px 6px; border: 1px solid transparent; line-height: 1.35; }
 .pg-tax__tabs li.is-current { border-color: var(--npa-border-light) var(--npa-border-light) var(--npa-surface); background: var(--npa-surface); }
+:where(.np-app) .pg-tax__tabs a { text-decoration: none; }
+:where(.np-app) .pg-tax__tabs li.is-current a { color: var(--npa-text-2); }
 .pg-tax__panel { max-height: 200px; min-height: 42px; overflow: auto; padding: 0 0.9em; border: 1px solid var(--npa-border-light); background: var(--npa-surface); }
-.pg-tax__checklist { list-style: none; margin: 13px 0; padding: 0; }
-.pg-tax__checklist li { margin: 0; line-height: 22px; }
-.pg-tax__checklist .np-check { align-items: center; }
-.pg-tax__depth-1 { margin-left: 18px; }
-.pg-tax__depth-2 { margin-left: 36px; }
-.pg-tax__depth-3 { margin-left: 54px; }
-.pg-tax__depth-4 { margin-left: 72px; }
-.pg-tax__none { margin: 12px 0; color: var(--npa-text-3); }
+.pg-tax__panel[hidden] { display: none; }
+/* 勾选列表（ul.categorychecklist）：每项行高 22；子项缩进 18；复选框照 forms.css 的 input[type=checkbox]（上 -4、右 4、居中对齐），后面一个空格再是名字 */
+.pg-tax__checklist, .pg-tax__children { list-style: none; margin: 13px 0; padding: 0; }
+.pg-tax__children { margin: 0 0 0 18px; }
+.pg-tax__checklist li { margin: 0; padding: 0; line-height: 22px; overflow-wrap: break-word; }
+.pg-tax__checklist .np-check { display: inline; line-height: inherit; vertical-align: middle; }
+.pg-tax__checklist .np-check > input { display: inline-flex; margin: -4px 4px 0 0; vertical-align: middle; }
+/* 快速添加刚插进来的项：wp-lists.js 的 addColor（#ffff33）停 400ms 后直接去掉 */
+.pg-tax__checklist li.is-added { background: var(--npa-added-highlight); }
+/* 「+ 添加分类」（.taxonomy-add-new）与展开的 p.category-add：输入框、父级下拉整宽（最宽 260）、下距 1em（14px）；「添加分类」次按钮 */
 .pg-tax__add { display: inline-block; margin: 10px 0; font-weight: var(--npa-fw-semibold); }
+/* 页面样式不在 np.* 层里，会盖过 np-hide-if-js / np-hide-if-no-js：给了 display 的这几个要再说一遍 */
+:root.np-js .pg-tax__add.np-hide-if-js, :root:not(.np-js) .pg-tax__add.np-hide-if-no-js, :root:not(.np-js) .pg-tax__tabs li.np-hide-if-no-js { display: none; }
+.pg-tax__new { margin: 13px 0; line-height: 1.5; }
+.pg-tax__new[hidden] { display: none; }
+.pg-tax__new > .np-input, .pg-tax__new > .np-select { display: inline-block; width: 100%; max-width: 260px; margin: 0 0 1em; vertical-align: baseline; font-size: var(--npa-fs-lg); }
+.pg-tax__response:empty { display: none; }
+.pg-tax__response { display: block; margin-top: 6px; color: var(--npa-danger-fg); }
 
 /* 标签框：输入框 + 添加；说明；下面一串带 ⓧ 的标签 */
 .pg-tags__add { display: flex; gap: 8px; }

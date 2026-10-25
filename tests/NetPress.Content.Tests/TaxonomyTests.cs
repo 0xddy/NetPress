@@ -69,6 +69,10 @@ public sealed class TermStoreTests
         await using var scope = site.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<ITermStore>();
 
+        // 站点启动时建默认分类「未分类」也会触发保存钩子，这里只看之后的
+        Assert.Equal(["term-saved:category/uncategorized:new"], factory.Recorder.Events);
+        factory.Recorder.Clear();
+
         var tech = (await store.SaveAsync(new TermDraft("category") { Name = " 技术 ", Description = " 技术文章 " }, Ct)).Term!;
         Assert.True(tech.Id > 0);
         Assert.NotEqual(Guid.Empty, tech.Uid);
@@ -115,10 +119,10 @@ public sealed class TermStoreTests
         Assert.Equal(tech, await store.GetAsync(tech.Id, Ct));
         Assert.Equal(dotnet, await store.FindAsync("category", "dotnet", Ct));
         Assert.Null(await store.FindAsync("tag", "dotnet", Ct));
-        Assert.Equal(["技术", "技术-2"], (await store.QueryAsync(TermQuery.For("category") with { TopLevel = true }, Ct)).Items.Select(static t => t.Slug));
+        Assert.Equal(["技术", "技术-2", "uncategorized"], (await store.QueryAsync(TermQuery.For("category") with { TopLevel = true }, Ct)).Items.Select(static t => t.Slug));
         Assert.Equal(["dotnet"], (await store.QueryAsync(TermQuery.For("category") with { ParentId = tech.Id }, Ct)).Items.Select(static t => t.Slug));
         Assert.Equal(["ef-core"], (await store.QueryAsync(new TermQuery { Search = "ef" }, Ct)).Items.Select(static t => t.Slug));
-        Assert.Equal(4, (await store.QueryAsync(TermQuery.For("category"), Ct)).Total);
+        Assert.Equal(5, (await store.QueryAsync(TermQuery.For("category"), Ct)).Total);
         Assert.Equal(2, (await store.QueryAsync(TermQuery.For("category").Paged(1, 2), Ct)).Items.Count);
         Assert.Equal(["dotnet", "ef-core"], (await store.DescendantsAsync(tech.Id, Ct)).Select(static t => t.Slug));
         Assert.Empty(await store.DescendantsAsync(efcore.Id, Ct));
@@ -187,7 +191,9 @@ public sealed class TermStoreTests
         Assert.Equal(0, (await terms.GetAsync(tech.Id, Ct))!.Count);
         Assert.Equal(0, (await terms.GetAsync(a.Id, Ct))!.Count);
         var swapped = (await contents.SaveAsync(draft.ToDraft() with { Status = ContentStatus.Published, Terms = new Dictionary<string, IReadOnlyList<long>> { ["tag"] = [a.Id] } }, Ct)).Content!;
-        Assert.Equal(["tag"], swapped.Terms.Keys);
+        Assert.Equal([a.Id], swapped.Terms["tag"]);
+        // 分类一个都没选：进默认分类「未分类」（同 WordPress）
+        Assert.Equal([(await terms.DefaultAsync("category", Ct))!.Id], swapped.Terms["category"]);
         Assert.Equal(1, (await terms.GetAsync(a.Id, Ct))!.Count);
         Assert.Equal(0, (await terms.GetAsync(b.Id, Ct))!.Count);
         Assert.Equal(0, (await terms.GetAsync(tech.Id, Ct))!.Count);

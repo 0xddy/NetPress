@@ -96,6 +96,9 @@ public static class AdminPaths
     /// <summary>站点设置（常规）。</summary>
     public const string Settings = "/admin/settings";
 
+    /// <summary>撰写设置（默认文章分类）。</summary>
+    public const string WritingSettings = "/admin/settings/writing";
+
     /// <summary>某个声明式设置页。</summary>
     /// <param name="key">设置键。</param>
     /// <returns>地址。</returns>

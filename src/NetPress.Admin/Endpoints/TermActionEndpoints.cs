@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -11,15 +12,19 @@ using NetPress.Users;
 namespace NetPress.Admin.Endpoints;
 
 /// <summary>
-/// 术语页（35 P07）的表单动作：左栏的新建 / 编辑与行上的删除都提交到 <c>POST /admin/_actions/terms</c>，
+/// 术语页（照 WordPress edit-tags.php）的表单动作：左栏的新建 / 编辑与行上的删除都提交到 <c>POST /admin/_actions/terms</c>，
 /// 做完写闪存 cookie、302 回列表。字段：<c>taxonomy</c>、<c>action</c>（<c>save</c> / <c>delete:{id}</c> / 批量的 <c>delete</c> + <c>ids</c>）、
 /// <c>id</c>、<c>version</c>、<c>name</c>、<c>slug</c>、<c>parentId</c>、<c>description</c>、<c>field.{名}</c>、<c>returnUrl</c>、防伪令牌。
-/// 保存没通过时把原因拼进回跳地址的 <c>error</c>（多条用 <c>|</c> 分隔），页面用 <c>NpErrorSummary</c> 列出来。
+/// 保存没通过时把原因拼进回跳地址的 <c>error</c>（多条用 <c>|</c> 分隔），页面用 <c>NpErrorSummary</c> 列出来。默认术语不能删（批量删除里跳过它）。
+/// 另有编辑页「分类目录」框的快速添加（照 WordPress 的 add-category Ajax）：<c>POST /admin/_actions/terms/quick-add</c>，返回 JSON。
 /// </summary>
 public static class TermActionEndpoints
 {
     /// <summary>术语动作的地址。</summary>
     public const string TermPath = "/admin/_actions/terms";
+
+    /// <summary>编辑页快速添加分类的地址。</summary>
+    public const string QuickAddPath = "/admin/_actions/terms/quick-add";
 
     /// <summary>映射。</summary>
     /// <param name="endpoints">Shell 的端点。</param>
@@ -27,6 +32,7 @@ public static class TermActionEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapPost(TermPath, TermsAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapPost(QuickAddPath, QuickAddAsync).DisableAntiforgery().ExcludeFromDescription();
     }
 
     private static async Task TermsAsync(
@@ -71,18 +77,19 @@ public static class TermActionEndpoints
             return;
         }
 
+        var item = TermListService.Item(taxonomy);
         var action = form["action"].ToString();
         if (action == "delete")
         {
             // 列表底下的批量删除（同 WordPress edit-tags.php 的「批量操作 → 删除」）：勾选的 ids
-            await DeleteManyAsync(http, terms, form["ids"], cancellationToken);
+            await DeleteManyAsync(http, taxonomy, terms, form["ids"], item, cancellationToken);
             http.Response.Redirect(Done(returnUrl));
             return;
         }
 
         if (action.StartsWith("delete:", StringComparison.Ordinal))
         {
-            await DeleteAsync(http, terms, action["delete:".Length..], cancellationToken);
+            await DeleteAsync(http, terms, action["delete:".Length..], item, cancellationToken);
             http.Response.Redirect(Done(returnUrl));
             return;
         }
@@ -94,10 +101,10 @@ public static class TermActionEndpoints
             return;
         }
 
-        http.Response.Redirect(await SaveAsync(http, taxonomy, terms, editors, form, returnUrl, cancellationToken));
+        http.Response.Redirect(await SaveAsync(http, taxonomy, terms, editors, form, returnUrl, item, cancellationToken));
     }
 
-    private static async Task DeleteAsync(HttpContext http, ITermStore terms, string raw, CancellationToken cancellationToken)
+    private static async Task DeleteAsync(HttpContext http, ITermStore terms, string raw, string item, CancellationToken cancellationToken)
     {
         if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
         {
@@ -109,7 +116,7 @@ public static class TermActionEndpoints
         {
             if (await terms.DeleteAsync(id, cancellationToken))
             {
-                AdminFlash.Success(http.Response, "已删除。");
+                AdminFlash.Success(http.Response, item + "已删除。");
             }
             else
             {
@@ -122,28 +129,31 @@ public static class TermActionEndpoints
         }
     }
 
-    private static async Task DeleteManyAsync(HttpContext http, ITermStore terms, Microsoft.Extensions.Primitives.StringValues raw, CancellationToken cancellationToken)
+    private static async Task DeleteManyAsync(HttpContext http, TaxonomyDefinition taxonomy, ITermStore terms, Microsoft.Extensions.Primitives.StringValues raw, string item, CancellationToken cancellationToken)
     {
         var ids = raw
             .Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0)
             .Where(static id => id > 0)
             .Distinct()
             .ToList();
+
+        // 默认术语在列表里没有勾选框；手拼的请求里带上了也跳过（同 WordPress：删默认分类什么都不做）
+        if (taxonomy.DefaultTerm is not null && await terms.DefaultAsync(taxonomy.Name, cancellationToken) is { } fallback)
+        {
+            ids.Remove(fallback.Id);
+        }
+
         if (ids.Count == 0)
         {
             AdminFlash.Error(http.Response, "没有选中任何项。");
             return;
         }
 
-        var deleted = 0;
         try
         {
             foreach (var id in ids)
             {
-                if (await terms.DeleteAsync(id, cancellationToken))
-                {
-                    deleted++;
-                }
+                await terms.DeleteAsync(id, cancellationToken);
             }
         }
         catch (ContentException exception)
@@ -152,7 +162,7 @@ public static class TermActionEndpoints
             return;
         }
 
-        AdminFlash.Success(http.Response, "已删除 " + deleted.ToString(CultureInfo.InvariantCulture) + " 项。");
+        AdminFlash.Success(http.Response, item + "已被删除。");
     }
 
     private static async Task<string> SaveAsync(
@@ -162,6 +172,7 @@ public static class TermActionEndpoints
         IAdminFieldEditorRegistry editors,
         IFormCollection form,
         string returnUrl,
+        string item,
         CancellationToken cancellationToken)
     {
         var errors = new List<string>();
@@ -197,10 +208,10 @@ public static class TermActionEndpoints
             var result = await terms.SaveAsync(draft, cancellationToken);
             if (result.Vetoed)
             {
-                return Failed(returnUrl, result.Messages.Count > 0 ? result.Messages : ["没有保存。"]);
+                return Failed(returnUrl, result.Messages.Count > 0 ? result.Messages : [item + "未被添加。"]);
             }
 
-            AdminFlash.Success(http.Response, id is null ? "已添加。" : "已保存。");
+            AdminFlash.Success(http.Response, item + (id is null ? "已添加。" : "已更新。"));
             return Done(returnUrl);
         }
         catch (ContentConflictException)
@@ -223,4 +234,177 @@ public static class TermActionEndpoints
         var cleared = ListQuery.Parse(returnUrl).With("edit", null, resetPage: false);
         return ListQuery.Parse(cleared).With("error", null, resetPage: false);
     }
+
+    /// <summary>
+    /// 编辑页「分类目录」框的快速添加（照 WordPress wp_ajax_add_category / _wp_ajax_add_hierarchical_term）：
+    /// 字段 <c>taxonomy</c>、<c>name</c>（逗号分隔可一次加几个）、<c>parentId</c>、防伪令牌；要有这个分类法的管理能力（WordPress 的 edit_terms）。
+    /// 同一父级下已有同名的不建。返回要插进勾选列表的子树（没有父级：新术语自己；有父级：它最上层祖先的整棵子树）与刷新后的父级下拉。
+    /// </summary>
+    private static async Task QuickAddAsync(
+        HttpContext http,
+        IAntiforgery antiforgery,
+        ITaxonomyRegistry taxonomies,
+        ITermStore terms,
+        ICapabilityChecker checker,
+        CancellationToken cancellationToken)
+    {
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            await WriteAsync(http, StatusCodes.Status401Unauthorized, TermQuickAddResponse.Failure("请先登录。"), cancellationToken);
+            return;
+        }
+
+        var form = await http.Request.ReadFormAsync(cancellationToken);
+        try
+        {
+            await antiforgery.ValidateRequestAsync(http);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure("表单已过期，请刷新页面。"), cancellationToken);
+            return;
+        }
+
+        if (taxonomies.Find(form["taxonomy"].ToString()) is not { Hierarchical: true } taxonomy)
+        {
+            await WriteAsync(http, StatusCodes.Status404NotFound, TermQuickAddResponse.Failure("没有这个分类法。"), cancellationToken);
+            return;
+        }
+
+        var item = TermListService.Item(taxonomy);
+        if (!await checker.HasAsync(http.User, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken))
+        {
+            await WriteAsync(http, StatusCodes.Status403Forbidden, TermQuickAddResponse.Failure("没有权限添加" + item + "。"), cancellationToken);
+            return;
+        }
+
+        var all = (await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken)).Items.ToList();
+        long? parentId = long.TryParse(form["parentId"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedParent) && parsedParent > 0 ? parsedParent : null;
+        if (parentId is { } requested && all.All(t => t.Id != requested))
+        {
+            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure("父级" + item + "不存在。"), cancellationToken);
+            return;
+        }
+
+        var names = form["name"].ToString()
+            .Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var added = new List<long>();
+        string? error = null;
+        foreach (var name in names)
+        {
+            // 同 WordPress wp_insert_term：同一父级下已有同名的不建
+            if (all.Any(t => t.ParentId == parentId && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                error ??= "父项目中已存在同名项目。";
+                continue;
+            }
+
+            try
+            {
+                var saved = await terms.SaveAsync(new TermDraft(taxonomy.Name) { Name = name, ParentId = parentId }, cancellationToken);
+                if (saved.Term is { } term)
+                {
+                    added.Add(term.Id);
+                    all.Add(term);
+                }
+                else
+                {
+                    error ??= saved.Messages.Count > 0 ? saved.Messages[0] : item + "未被添加。";
+                }
+            }
+            catch (ContentException exception)
+            {
+                error ??= exception.Message;
+            }
+        }
+
+        // 要插进列表的子树：有父级时是最上层祖先的整棵（WordPress 把它整棵换掉并挪到最上面），没有父级时每个新术语一棵
+        var byId = all.ToDictionary(static t => t.Id);
+        var trees = new List<TermQuickAddTree>();
+        if (added.Count > 0)
+        {
+            if (parentId is { } parent)
+            {
+                var root = byId[parent];
+                var guard = 0;
+                while (root.ParentId is { } up && byId.TryGetValue(up, out var next) && guard++ < 1000)
+                {
+                    root = next;
+                }
+
+                trees.Add(Subtree(root, all));
+            }
+            else
+            {
+                trees.AddRange(added.Select(id => Subtree(byId[id], all)));
+            }
+        }
+
+        var parents = TermListService.DropdownOptions(all).Select(static o => new TermQuickAddOption(long.Parse(o.Value, CultureInfo.InvariantCulture), o.Label, o.Depth)).ToList();
+        await WriteAsync(http, StatusCodes.Status200OK, new TermQuickAddResponse(trees, added, parents, error), cancellationToken);
+    }
+
+    /// <summary>一棵子树：根与它的全部后代（按层级、同级按名称），带父级 ID 让脚本拼成嵌套列表。</summary>
+    private static TermQuickAddTree Subtree(Term root, IReadOnlyList<Term> all)
+    {
+        var members = new HashSet<long> { root.Id };
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var term in all)
+            {
+                if (term.ParentId is { } parent && members.Contains(parent) && members.Add(term.Id))
+                {
+                    changed = true;
+                }
+            }
+        }
+
+        var ordered = TermListService.Arrange([.. all.Where(t => members.Contains(t.Id))], hierarchical: true);
+        return new TermQuickAddTree(root.Id, [.. ordered.Select(static x => new TermQuickAddItem(x.Term.Id, x.Term.Name, x.Depth == 0 ? null : x.Term.ParentId))]);
+    }
+
+    private static Task WriteAsync(HttpContext http, int status, TermQuickAddResponse body, CancellationToken cancellationToken)
+    {
+        http.Response.StatusCode = status;
+        http.Response.Headers.CacheControl = "no-store";
+        return http.Response.WriteAsJsonAsync(body, TermQuickAddJsonContext.Default.TermQuickAddResponse, cancellationToken: cancellationToken);
+    }
 }
+
+/// <summary>快速添加的响应。</summary>
+/// <param name="Trees">要插进勾选列表的子树（每棵先删掉列表里同 ID 的旧项再放到最上面）。</param>
+/// <param name="Added">新建的术语 ID（勾上并高亮）。</param>
+/// <param name="Parents">刷新后的父级下拉（「— 父级分类 —」那一项由脚本保留）。</param>
+/// <param name="Error">没建成的原因（同名、被否决）；全建成为 <see langword="null"/>。</param>
+public sealed record TermQuickAddResponse(IReadOnlyList<TermQuickAddTree> Trees, IReadOnlyList<long> Added, IReadOnlyList<TermQuickAddOption> Parents, string? Error)
+{
+    /// <summary>整个请求不成（没登录、令牌过期、没权限）。</summary>
+    /// <param name="error">原因。</param>
+    /// <returns>响应。</returns>
+    public static TermQuickAddResponse Failure(string error) => new([], [], [], error);
+}
+
+/// <summary>一棵子树。</summary>
+/// <param name="RootId">根术语 ID。</param>
+/// <param name="Terms">根与后代，按层级排（父在子前）。</param>
+public sealed record TermQuickAddTree(long RootId, IReadOnlyList<TermQuickAddItem> Terms);
+
+/// <summary>子树里的一个术语。</summary>
+/// <param name="Id">术语 ID。</param>
+/// <param name="Name">名称。</param>
+/// <param name="ParentId">在这棵子树里的父术语；根为 <see langword="null"/>。</param>
+public sealed record TermQuickAddItem(long Id, string Name, long? ParentId);
+
+/// <summary>父级下拉的一项。</summary>
+/// <param name="Id">术语 ID。</param>
+/// <param name="Label">显示文字（每深一层前面三个不换行空格）。</param>
+/// <param name="Depth">深度。</param>
+public sealed record TermQuickAddOption(long Id, string Label, int Depth);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(TermQuickAddResponse))]
+internal sealed partial class TermQuickAddJsonContext : JsonSerializerContext;

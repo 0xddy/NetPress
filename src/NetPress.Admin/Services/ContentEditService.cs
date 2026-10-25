@@ -90,7 +90,22 @@ public sealed record ContentEditInput
 /// <param name="Tree">分层：全部术语按父子排好并带深度。</param>
 /// <param name="Selected">分层：勾选的术语 ID。</param>
 /// <param name="Names">平铺：逗号分隔的术语名。</param>
-public sealed record ContentEditTaxonomy(TaxonomyDefinition Taxonomy, bool CanAssign, bool CanManage, IReadOnlyList<(Term Term, int Depth)> Tree, IReadOnlySet<long> Selected, string Names);
+public sealed record ContentEditTaxonomy(TaxonomyDefinition Taxonomy, bool CanAssign, bool CanManage, IReadOnlyList<(Term Term, int Depth)> Tree, IReadOnlySet<long> Selected, string Names)
+{
+    /// <summary>分层：经典编辑页的勾选列表（照 WordPress wp_terms_checklist：勾选的排最上面，再是其余的；子术语嵌在父术语下面）。</summary>
+    public IReadOnlyList<ContentEditTermNode> Checklist { get; init; } = [];
+
+    /// <summary>分层：「最多使用」标签页（挂着内容最多的 10 个，没有内容的不列，同 WordPress wp_popular_terms_checklist）。</summary>
+    public IReadOnlyList<Term> Popular { get; init; } = [];
+
+    /// <summary>分层：快速添加的「— 父级分类 —」下拉（值、带缩进的文字、深度）。</summary>
+    public IReadOnlyList<(string Value, string Label, int Depth)> ParentOptions { get; init; } = [];
+}
+
+/// <summary>勾选列表里的一项与它的子项。</summary>
+/// <param name="Term">术语。</param>
+/// <param name="Children">子项。</param>
+public sealed record ContentEditTermNode(Term Term, IReadOnlyList<ContentEditTermNode> Children);
 
 /// <summary>侧栏修订列表的一行。</summary>
 /// <param name="Revision">修订。</param>
@@ -734,6 +749,43 @@ public sealed class ContentEditService(
         };
     }
 
+    /// <summary>把一批术语拼成嵌套列表：父术语不在这一批里的当顶层，同级按名称（同 WordPress Walker 走一组术语）。</summary>
+    /// <param name="items">术语。</param>
+    /// <returns>顶层项。</returns>
+    internal static IReadOnlyList<ContentEditTermNode> Nest(IReadOnlyList<Term> items)
+    {
+        var present = items.Select(static t => t.Id).ToHashSet();
+        var byParent = items
+            .GroupBy(t => t.ParentId is { } parent && present.Contains(parent) ? parent : 0L)
+            .ToDictionary(static g => g.Key, static g => g.OrderBy(static t => t.Name, StringComparer.Ordinal).ToList());
+        var seen = new HashSet<long>();
+
+        IReadOnlyList<ContentEditTermNode> Build(long parent, int depth)
+        {
+            if (depth > 100 || !byParent.TryGetValue(parent, out var children))
+            {
+                return [];
+            }
+
+            var nodes = new List<ContentEditTermNode>(children.Count);
+            foreach (var child in children)
+            {
+                if (seen.Add(child.Id))
+                {
+                    nodes.Add(new ContentEditTermNode(child, Build(child.Id, depth + 1)));
+                }
+            }
+
+            return nodes;
+        }
+
+        var roots = Build(0L, 0).ToList();
+
+        // 成环之类走不到的兜底放在最后
+        roots.AddRange(items.Where(t => seen.Add(t.Id)).Select(static t => new ContentEditTermNode(t, [])));
+        return roots;
+    }
+
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<long>>> ResolveTermsAsync(ContentTypeDefinition type, Content? existing, ContentEditInput input, ClaimsPrincipal user, List<string> errors, CancellationToken cancellationToken)
     {
         var result = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
@@ -771,7 +823,7 @@ public sealed class ContentEditService(
                 {
                     if (!canManage)
                     {
-                        errors.Add($"没有「{name}」这个{TermListService.Label(taxonomy)}，你没有权限新建。");
+                        errors.Add($"没有「{name}」这个{TermListService.Item(taxonomy)}，你没有权限新建。");
                         continue;
                     }
 
@@ -845,11 +897,24 @@ public sealed class ContentEditService(
         {
             var canManage = await capabilities.HasAsync(user, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken);
             var canAssign = canManage || await capabilities.HasAsync(user, Capabilities.Terms(taxonomy.Name, Capabilities.Assign), cancellationToken);
+            var selected = input.TermIds.TryGetValue(taxonomy.Name, out var ids) ? ids.ToHashSet() : [];
             IReadOnlyList<(Term, int)> tree = [];
+            IReadOnlyList<ContentEditTermNode> checklist = [];
+            IReadOnlyList<Term> popular = [];
+            IReadOnlyList<(string, string, int)> parentOptions = [];
             if (taxonomy.Hierarchical)
             {
+                // 有默认术语的分类法先确认它在（这个版本之前的站点第一次打开编辑页时补上）
+                if (taxonomy.DefaultTerm is not null)
+                {
+                    await terms.DefaultAsync(taxonomy.Name, cancellationToken);
+                }
+
                 var all = await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
                 tree = TermListService.Arrange(all.Items, hierarchical: true);
+                checklist = [.. Nest([.. all.Items.Where(t => selected.Contains(t.Id))]), .. Nest([.. all.Items.Where(t => !selected.Contains(t.Id))])];
+                popular = (await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, HideEmpty = true, PageSize = 10, Order = TermOrder.CountDescending }, cancellationToken)).Items;
+                parentOptions = TermListService.DropdownOptions(all.Items);
             }
 
             taxonomyPanels.Add(new ContentEditTaxonomy(
@@ -857,8 +922,13 @@ public sealed class ContentEditService(
                 canAssign,
                 canManage,
                 tree,
-                input.TermIds.TryGetValue(taxonomy.Name, out var ids) ? ids.ToHashSet() : [],
-                input.TermNames.TryGetValue(taxonomy.Name, out var names) ? names : ""));
+                selected,
+                input.TermNames.TryGetValue(taxonomy.Name, out var names) ? names : "")
+            {
+                Checklist = checklist,
+                Popular = popular,
+                ParentOptions = parentOptions,
+            });
         }
 
         (string?, string)? featured = null;

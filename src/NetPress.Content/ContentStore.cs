@@ -47,6 +47,7 @@ public sealed class ContentStore : IContentStore
     private readonly TimeProvider _time;
     private readonly IObjectCache _cache;
     private readonly ICurrentUser? _currentUser;
+    private readonly ITermStore? _terms;
     private readonly ILogger<ContentStore> _logger;
     private string? _siteLocale;
 
@@ -63,6 +64,7 @@ public sealed class ContentStore : IContentStore
     /// <param name="cache">对象缓存（查询结果、术语解析）。</param>
     /// <param name="logger">日志。</param>
     /// <param name="currentUser">当前用户（表达式钩子的参数与缓存键）；没有身份子系统时按系统身份。</param>
+    /// <param name="terms">术语存储（保存时一个术语都没选的分类法挂上它的默认术语）；没有时不补。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -75,7 +77,8 @@ public sealed class ContentStore : IContentStore
         TimeProvider timeProvider,
         IObjectCache cache,
         ILogger<ContentStore> logger,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null,
+        ITermStore? terms = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -99,6 +102,7 @@ public sealed class ContentStore : IContentStore
         _time = timeProvider;
         _cache = cache;
         _currentUser = currentUser;
+        _terms = terms;
         _logger = logger;
     }
 
@@ -127,7 +131,8 @@ public sealed class ContentStore : IContentStore
                 throw new ContentConflictException(id, draft.Version);
             }
 
-            before = Map(row);
+            // 改前的样子连术语一起取：被去掉的术语要重算计数，钩子拿到的 Before 也要有术语
+            before = Map(row, (await LoadTermsAsync([row.Id], cancellationToken)).GetValueOrDefault(row.Id) ?? EmptyTerms);
         }
 
         var title = draft.Title.Trim();
@@ -176,6 +181,7 @@ public sealed class ContentStore : IContentStore
             return ContentSaveResult.Rejected([.. validation.Errors, .. termErrors, .. featuredErrors]);
         }
 
+        terms = await WithDefaultTermsAsync(type, terms, cancellationToken);
         draft = draft with
         {
             Fields = validation.Fields,
@@ -877,6 +883,35 @@ public sealed class ContentStore : IContentStore
         }
 
         return (normalized, errors);
+    }
+
+    /// <summary>
+    /// 有默认术语的分类法（<see cref="TaxonomyDefinition.DefaultTerm"/>）一个术语都没选时挂上默认术语
+    /// （同 WordPress wp_insert_post：文章没选分类就进「默认文章分类」）。
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<long>>> WithDefaultTermsAsync(ContentTypeDefinition type, IReadOnlyDictionary<string, IReadOnlyList<long>> terms, CancellationToken cancellationToken)
+    {
+        if (_terms is null)
+        {
+            return terms;
+        }
+
+        Dictionary<string, IReadOnlyList<long>>? result = null;
+        foreach (var taxonomy in _taxonomies.ForContentType(type))
+        {
+            if (taxonomy.DefaultTerm is null || (terms.TryGetValue(taxonomy.Name, out var ids) && ids.Count > 0))
+            {
+                continue;
+            }
+
+            if (await _terms.DefaultAsync(taxonomy.Name, cancellationToken) is { } fallback)
+            {
+                result ??= new Dictionary<string, IReadOnlyList<long>>(terms, StringComparer.Ordinal);
+                result[taxonomy.Name] = [fallback.Id];
+            }
+        }
+
+        return result ?? terms;
     }
 
     /// <summary>重算这些术语挂着的已发布内容数。</summary>

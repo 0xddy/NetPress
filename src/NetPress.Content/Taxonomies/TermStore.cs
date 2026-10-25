@@ -8,16 +8,22 @@ using NetPress.Contents.Fields;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Settings;
 
 namespace NetPress.Contents.Taxonomies;
 
 /// <summary>
 /// <see cref="ITermStore"/> 的 EF 实现，请求作用域。写入路径：校验分类法与父术语 → 生成 slug → 字段校验 → 保证 slug 唯一 →
 /// <c>Term.Saving</c>（可否决）→ 并发检查并写库 → <c>Term.Saved</c>。术语的 <c>count</c> 由内容存储在保存 / 删除内容时重算。
+/// 默认术语（<see cref="TaxonomyDefinition.DefaultTerm"/>）选的是哪一条记在设置 <see cref="DefaultTermsKey"/>（分类法 → 术语 ID）。
 /// </summary>
 public sealed class TermStore : ITermStore
 {
+    /// <summary>各分类法默认术语的设置键：JSON 对象，分类法名 → 术语 ID（同 WordPress 的 <c>default_category</c> / <c>default_term_{taxonomy}</c>）。</summary>
+    public const string DefaultTermsKey = "netpress.default-terms";
+
     private const string FallbackSlug = "term";
+    private const string DefaultLocale = "zh-CN";
 
     private readonly NetPressDbContext _db;
     private readonly ITaxonomyRegistry _taxonomies;
@@ -26,6 +32,7 @@ public sealed class TermStore : ITermStore
     private readonly IHooks _hooks;
     private readonly IObjectCache _cache;
     private readonly ILogger<TermStore> _logger;
+    private readonly ISettingStore? _settings;
 
     /// <summary>创建存储。</summary>
     /// <param name="db">核心数据库上下文。</param>
@@ -35,7 +42,8 @@ public sealed class TermStore : ITermStore
     /// <param name="hooks">钩子。</param>
     /// <param name="cache">对象缓存（术语变动让术语解析与内容查询失效）。</param>
     /// <param name="logger">日志。</param>
-    public TermStore(NetPressDbContext db, ITaxonomyRegistry taxonomies, FieldValidator fields, ISlugGenerator slugs, IHooks hooks, IObjectCache cache, ILogger<TermStore> logger)
+    /// <param name="settings">设置存储（记各分类法选的默认术语）；没有时默认术语按声明的 slug 找。</param>
+    public TermStore(NetPressDbContext db, ITaxonomyRegistry taxonomies, FieldValidator fields, ISlugGenerator slugs, IHooks hooks, IObjectCache cache, ILogger<TermStore> logger, ISettingStore? settings = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(taxonomies);
@@ -51,6 +59,7 @@ public sealed class TermStore : ITermStore
         _hooks = hooks;
         _cache = cache;
         _logger = logger;
+        _settings = settings;
     }
 
     /// <inheritdoc />
@@ -253,6 +262,12 @@ public sealed class TermStore : ITermStore
         source = query.Order switch
         {
             TermOrder.CountDescending => source.OrderByDescending(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
+            TermOrder.Count => source.OrderBy(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
+            TermOrder.NameDescending => source.OrderByDescending(t => t.Name).ThenByDescending(t => t.Id),
+            TermOrder.Slug => source.OrderBy(t => t.Slug).ThenBy(t => t.Id),
+            TermOrder.SlugDescending => source.OrderByDescending(t => t.Slug).ThenByDescending(t => t.Id),
+            TermOrder.Description => source.OrderBy(t => t.Description).ThenBy(t => t.Name).ThenBy(t => t.Id),
+            TermOrder.DescriptionDescending => source.OrderByDescending(t => t.Description).ThenBy(t => t.Name).ThenBy(t => t.Id),
             _ => source.OrderBy(t => t.Name).ThenBy(t => t.Id),
         };
         var rows = await source.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
@@ -295,12 +310,26 @@ public sealed class TermStore : ITermStore
     /// <inheritdoc />
     public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
-        var row = await _db.Terms.SingleOrDefaultAsync(t => t.Id == id, cancellationToken);
-        if (row is null)
+        var existing = await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken);
+        if (existing is null)
         {
             return false;
         }
 
+        // 默认术语不能删；删别的时，只挂着这一条的内容改挂默认术语（同 WordPress wp_delete_term）
+        long? fallback = null;
+        if (_taxonomies.Find(existing.Taxonomy) is { DefaultTerm: not null } taxonomy)
+        {
+            var current = await DefaultAsync(taxonomy.Name, cancellationToken);
+            if (current?.Id == id)
+            {
+                throw new ContentException($"「{existing.Name}」是默认{ItemLabel(taxonomy)}，不能删除。");
+            }
+
+            fallback = current?.Id;
+        }
+
+        var row = await _db.Terms.SingleAsync(t => t.Id == id, cancellationToken);
         await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
         var parentId = row.ParentId;
         await _db.Terms.Where(t => t.ParentId == id).ExecuteUpdateAsync(s => s.SetProperty(t => t.ParentId, parentId), cancellationToken);
@@ -311,8 +340,14 @@ public sealed class TermStore : ITermStore
             child.State = EntityState.Detached;
         }
 
+        var reassigned = fallback is { } defaultId ? await ReassignToDefaultAsync(row.Taxonomy, id, defaultId, cancellationToken) : 0;
         _db.Terms.Remove(row);
         await _db.SaveChangesAsync(cancellationToken);
+        if (reassigned > 0)
+        {
+            await RecountAsync(fallback!.Value, cancellationToken);
+        }
+
         if (transaction is not null)
         {
             await transaction.CommitAsync(cancellationToken);
@@ -322,6 +357,180 @@ public sealed class TermStore : ITermStore
         await _hooks.DoAsync(TermHooks.Deleted.For(row.Taxonomy), new TermRef(row.Id, row.Taxonomy), cancellationToken);
         return true;
     }
+
+    /// <inheritdoc />
+    public async Task<Term?> DefaultAsync(string taxonomy, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        if (_taxonomies.Find(taxonomy) is not { DefaultTerm: { } declared })
+        {
+            return null;
+        }
+
+        // 设置里选的那一条还在就用它
+        if (await ChosenDefaultAsync(taxonomy, cancellationToken) is { } chosenId
+            && await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Id == chosenId && t.Taxonomy == taxonomy, cancellationToken) is { } chosen)
+        {
+            return Map(chosen);
+        }
+
+        // 没选过（新站点、这个版本之前的站点）或选的那条不在了：按声明的 slug 找，找不到按站点语言的名称建
+        var row = await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Taxonomy == taxonomy && t.Slug == declared.Slug, cancellationToken);
+        if (row is null)
+        {
+            var name = declared.NameFor(await SiteLocaleAsync(cancellationToken));
+            try
+            {
+                var created = await SaveAsync(new TermDraft(taxonomy) { Name = name, Slug = declared.Slug }, cancellationToken);
+                if (created.Term is { } term && term.Slug == declared.Slug)
+                {
+                    await RememberDefaultAsync(taxonomy, term.Id, cancellationToken);
+                    ContentLog.DefaultTermCreated(_logger, term.Id, taxonomy, term.Slug);
+                    return term;
+                }
+
+                if (created.Term is { } duplicate)
+                {
+                    // 并发：别的请求刚建了同 slug 的那条，自己这条拿到了 -2 后缀，删掉
+                    await _db.Terms.Where(t => t.Id == duplicate.Id).ExecuteDeleteAsync(cancellationToken);
+                    DetachTerms(e => e.Entity.Id == duplicate.Id);
+                    Invalidate(duplicate.Id, membershipChanged: true);
+                }
+            }
+            catch (ContentException)
+            {
+                // 并发建同一条撞了唯一索引：没写进去的那条放开，下面再找一次（只放开术语，调用方跟踪的别的行不动）
+                DetachTerms(static e => e.State == EntityState.Added);
+            }
+
+            row = await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Taxonomy == taxonomy && t.Slug == declared.Slug, cancellationToken);
+            if (row is null)
+            {
+                return null;
+            }
+        }
+
+        await RememberDefaultAsync(taxonomy, row.Id, cancellationToken);
+        return Map(row);
+    }
+
+    /// <inheritdoc />
+    public async Task SetDefaultAsync(string taxonomy, long termId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        if (_taxonomies.Find(taxonomy) is not { DefaultTerm: not null })
+        {
+            throw new ContentException($"分类法 {taxonomy} 没有默认术语");
+        }
+
+        if (!await _db.Terms.AsNoTracking().AnyAsync(t => t.Id == termId && t.Taxonomy == taxonomy, cancellationToken))
+        {
+            throw new ContentException($"术语 {termId} 不存在或不属于分类法 {taxonomy}");
+        }
+
+        await RememberDefaultAsync(taxonomy, termId, cancellationToken);
+    }
+
+    private void DetachTerms(Func<Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<TermRecord>, bool> predicate)
+    {
+        foreach (var entry in _db.ChangeTracker.Entries<TermRecord>().Where(predicate).ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+    }
+
+    /// <summary>短语里用的名词（「默认分类」里的「分类」）。</summary>
+    private static string ItemLabel(TaxonomyDefinition taxonomy) =>
+        taxonomy.ItemLabel.Length > 0 ? taxonomy.ItemLabel : taxonomy.Label.Length > 0 ? taxonomy.Label : taxonomy.Name;
+
+    /// <summary>设置里记的默认术语 ID。</summary>
+    private async Task<long?> ChosenDefaultAsync(string taxonomy, CancellationToken cancellationToken)
+    {
+        if (_settings is null)
+        {
+            return null;
+        }
+
+        var stored = await _settings.GetAsync(DefaultTermsKey, cancellationToken);
+        return stored is { ValueKind: JsonValueKind.Object } map && map.TryGetProperty(taxonomy, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var id) ? id : null;
+    }
+
+    /// <summary>把默认术语记进设置（值没变就不写）。</summary>
+    private async Task RememberDefaultAsync(string taxonomy, long termId, CancellationToken cancellationToken)
+    {
+        if (_settings is null)
+        {
+            return;
+        }
+
+        var stored = await _settings.GetAsync(DefaultTermsKey, cancellationToken);
+        var map = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        if (stored is { ValueKind: JsonValueKind.Object } existing)
+        {
+            foreach (var property in existing.EnumerateObject())
+            {
+                if (property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetInt64(out var id))
+                {
+                    map[property.Name] = id;
+                }
+            }
+        }
+
+        if (map.TryGetValue(taxonomy, out var current) && current == termId)
+        {
+            return;
+        }
+
+        map[taxonomy] = termId;
+        using var buffer = new MemoryStream();
+        await using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (var (name, id) in map)
+            {
+                writer.WriteNumber(name, id);
+            }
+
+            writer.WriteEndObject();
+        }
+
+        using var document = JsonDocument.Parse(buffer.ToArray());
+        await _settings.SaveAsync(DefaultTermsKey, document.RootElement.Clone(), cancellationToken: cancellationToken);
+    }
+
+    /// <summary>删一个术语前：同一分类法里只挂着它的内容改挂默认术语。返回改了几条。</summary>
+    private async Task<int> ReassignToDefaultAsync(string taxonomy, long termId, long defaultId, CancellationToken cancellationToken)
+    {
+        var linked = await _db.ContentTerms.AsNoTracking().Where(l => l.TermId == termId).Select(static l => l.ContentId).ToListAsync(cancellationToken);
+        if (linked.Count == 0)
+        {
+            return 0;
+        }
+
+        var stillTagged = await _db.ContentTerms.AsNoTracking()
+            .Where(l => linked.Contains(l.ContentId) && l.TermId != termId)
+            .Join(_db.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomy), static l => l.TermId, static t => t.Id, static (l, _) => l.ContentId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var orphans = linked.Except(stillTagged).ToList();
+        foreach (var contentId in orphans)
+        {
+            _db.ContentTerms.Add(new ContentTermRecord { ContentId = contentId, TermId = defaultId, SortOrder = 0 });
+        }
+
+        return orphans.Count;
+    }
+
+    /// <summary>重算一个术语挂着的已发布内容数（同内容存储的算法）。</summary>
+    private async Task RecountAsync(long termId, CancellationToken cancellationToken)
+    {
+        var published = ContentStatus.Published;
+        var count = await _db.ContentTerms.AsNoTracking().CountAsync(l => l.TermId == termId && _db.Contents.Any(c => c.Id == l.ContentId && c.Status == published), cancellationToken);
+        await _db.Terms.Where(t => t.Id == termId && t.Count != count).ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, count), cancellationToken);
+    }
+
+    private async Task<string> SiteLocaleAsync(CancellationToken cancellationToken) =>
+        await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Locale).FirstOrDefaultAsync(cancellationToken) ?? DefaultLocale;
 
     /// <summary>术语变动：解析缓存与按它过滤的查询失效；新建、改 slug、换父级或删除会改变别的术语解析到的集合，连内容查询一起失效。</summary>
     private void Invalidate(long termId, bool membershipChanged)

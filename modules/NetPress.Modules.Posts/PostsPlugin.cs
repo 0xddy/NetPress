@@ -17,6 +17,23 @@ public sealed class PostsPlugin : Plugin
     /// <summary>标签（扁平）。</summary>
     public const string TagTaxonomy = "tag";
 
+    /// <summary>默认分类的 slug（同 WordPress）。</summary>
+    public const string UncategorizedSlug = "uncategorized";
+
+    /// <summary>默认分类在各站点语言里的名字（WordPress 各语言包里的译法）；没列出的语言用中文「未分类」。</summary>
+    private static readonly Dictionary<string, string> UncategorizedNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["zh-TW"] = "未分類",
+        ["zh-HK"] = "未分類",
+        ["en"] = "Uncategorized",
+        ["en-GB"] = "Uncategorised",
+        ["ja"] = "未分類",
+        ["ko"] = "미분류",
+        ["de"] = "Allgemein",
+        ["fr"] = "Non classé",
+        ["es"] = "Sin categoría",
+    };
+
     /// <inheritdoc />
     public override void Configure(IShellBuilder shell)
     {
@@ -37,8 +54,16 @@ public sealed class PostsPlugin : Plugin
             .Admin(icon: "pages", order: 20)
             .Public("/{slug}"));
 
-        // 分类：分层，归档在 /category/{slug}；标签：扁平，归档在 /tag/{slug}；都只挂在文章上
-        shell.Taxonomies.Add(CategoryTaxonomy, t => t.Label("分类").Hierarchical().Public("category").For(PostType));
+        // 分类：分层，归档在 /category/{slug}；标签：扁平，归档在 /tag/{slug}；都只挂在文章上。
+        // 名字照 WordPress 中文版：分类法叫「分类目录」，短语里说「分类」（添加分类、所有分类）；总有一个默认分类「未分类」（slug uncategorized），
+        // 文章没选分类就进它，它不能删（设置 → 撰写里可以换成别的分类）
+        shell.Taxonomies.Add(CategoryTaxonomy, t => t
+            .Label("分类目录")
+            .ItemLabel("分类")
+            .Hierarchical()
+            .Public("category")
+            .For(PostType)
+            .DefaultTerm(UncategorizedSlug, "未分类", UncategorizedNames));
         shell.Taxonomies.Add(TagTaxonomy, t => t.Label("标签").Public("tag").For(PostType));
     }
 }

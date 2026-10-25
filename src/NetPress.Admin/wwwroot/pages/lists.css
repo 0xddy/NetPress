@@ -49,29 +49,41 @@
 .pg-comments__reply-actions { display: flex; align-items: center; gap: 8px; padding: 6px 0 4px; }
 
 /* ── 分类目录 / 标签（edit-tags.php：#col-left 35% + #col-right 65%，两栏各 6px 内边距；term.php 的 form-table） ── */
-.pg-terms__search { display: flex; justify-content: flex-end; }
-.pg-terms.np-md { grid-template-columns: 35% 65%; gap: 0; }
+/* 标题下面紧跟搜索框（p.search-box 上下 11），再是两栏：主区各块之间的 8 间距这里不要（WordPress 是普通文档流） */
+.pg-terms__search { display: flex; justify-content: flex-end; margin-top: calc(-1 * var(--npa-sp-2)); }
+.pg-terms.np-md { grid-template-columns: 35% 65%; gap: 0; margin-top: calc(-1 * var(--npa-sp-2)); }
 @media (max-width: 782px) {
   .pg-terms.np-md { grid-template-columns: minmax(0, 1fr); }
 }
 .pg-terms__left { min-width: 0; padding-right: 6px; }
 .pg-terms__right { min-width: 0; padding-left: 6px; }
-.pg-terms__title { margin: 12px 0; font-size: 1.1em; line-height: 1.4; font-weight: var(--npa-fw-semibold); color: var(--npa-text-heading); }
-/* .form-wrap .form-field：上下 1em；输入框 95% 宽；说明 13px 次要色、上 2 下 5 */
+/* .col-wrap h2：上下 12、1.1em 粗体；行高沿用正文的 18.2px（WordPress body 的 1.4em 是绝对值继承下来的） */
+.pg-terms__title { margin: 12px 0; font-size: 1.1em; line-height: 18.2px; font-weight: var(--npa-fw-semibold); color: var(--npa-text-heading); }
+/* .form-wrap .form-field：上下 1em；输入框 95% 宽、左右 1（forms.css 的 input / select）；说明 13px 次要色、上 2 下 5（下 5 与 1em 折叠，这里 flex 里不折叠，直接不要） */
 .pg-terms__form > .np-field { margin: 1em 0; gap: 0; }
 .pg-terms__form > .np-field > .np-label { padding: 2px 0; }
 .pg-terms__form > .np-field > .np-input, .pg-terms__form > .np-field > .np-textarea { width: 95%; }
+.pg-terms__form > .np-field > .np-input, .pg-terms__form > .np-field > .np-select { margin: 0 1px; }
 .pg-terms__form > .np-field > .np-select { width: auto; max-width: 95%; align-self: flex-start; }
-.pg-terms__form > .np-field > .np-help { max-width: 95%; margin: 2px 0 5px; }
+.pg-terms__form > .np-field > .np-help { max-width: 95%; margin: 2px 0 0; }
+/* 文本框在 WordPress 里是行内块，下面留着一截字的下沿（约 4px）才到说明 */
 .pg-terms__form .np-textarea { min-height: 118px; }
-.pg-terms__submit { margin: 0; padding: 3px 0 10px; }
+.pg-terms__form > .np-field > .np-textarea { margin-bottom: 4px; }
+/* .col-wrap p.submit：上 -10 与字段的 1em 折叠成 3，再加上内边距 10 —— 这里字段的 1em 不折叠，直接从说明下面 13 开始 */
+.pg-terms__submit { margin: 0; padding: 0 0 10px; }
 .pg-terms__errors { margin: 0 0 var(--npa-sp-3); }
 /* 一条都没有时 WordPress 仍留着一条空的 tablenav 的高度 */
 .pg-terms__none { padding-top: 35px; }
-.pg-terms .np-toolbar .np-check { margin-right: 12px; align-items: center; }
 .pg-terms__col-slug { width: 25%; }
+/* .fixed .column-posts：74 宽、居中 */
 .pg-terms__col-count { width: 74px; }
+.np-table .pg-terms__col-count { text-align: center; }
 .pg-terms__indent { color: inherit; }
+/* 名称格在 WordPress 是 tbody th（.widefat th 行高 1.3em），比别的格的 1.5em 矮 */
+.np-table td.pg-terms__col-name { line-height: 1.3; }
+/* .edit-term-notes：表格下 2em；.form-wrap p 上 2 下 5、13px 次要色 */
+.pg-terms__notes { margin-top: 2em; }
+.pg-terms__notes p { margin: 2px 0 5px; color: var(--npa-text-3); line-height: 1.5; }
 /* term.php：#edittag 最宽 800，form-table 里的输入框 95%（.form-field input），下拉按内容宽 */
 .pg-term-edit { max-width: 800px; }
 .pg-term-edit .np-settings__control, .pg-term-edit .np-settings__control > .np-field { align-self: stretch; }

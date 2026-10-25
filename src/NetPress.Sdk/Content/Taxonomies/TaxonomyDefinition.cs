@@ -11,8 +11,14 @@ public sealed record TaxonomyDefinition
     /// <summary>分类法名：小写字母开头，只含小写字母、数字、连字符，如 <c>category</c>、<c>tag</c>、<c>event-category</c>。</summary>
     public required string Name { get; init; }
 
-    /// <summary>显示名。</summary>
+    /// <summary>显示名：页面标题、菜单、编辑页的框标题、列表的列名（WordPress 的分类法名 <c>name</c>，如「分类目录」）。</summary>
     public string Label { get; init; } = "";
+
+    /// <summary>短语里用的名词：「添加分类」「所有分类」「搜索分类」「父级分类」里的「分类」（WordPress 的分类目录在这些短语里说「分类」）；空时同 <see cref="Label"/>。</summary>
+    public string ItemLabel { get; init; } = "";
+
+    /// <summary>默认术语（同 WordPress 的「默认文章分类」与 <c>register_taxonomy</c> 的 <c>default_term</c>）；没有为 <see langword="null"/>。</summary>
+    public TaxonomyDefaultTerm? DefaultTerm { get; init; }
 
     /// <summary>是否分层（术语可有父术语）。</summary>
     public bool Hierarchical { get; init; }
@@ -85,6 +91,42 @@ public sealed class TaxonomyBuilder
         return this;
     }
 
+    /// <summary>短语里用的名词（「添加分类」「所有分类」里的「分类」）；不设时同显示名。</summary>
+    /// <param name="label">名词。</param>
+    /// <returns>构建器。</returns>
+    public TaxonomyBuilder ItemLabel(string label)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(label);
+        _definition = _definition with { ItemLabel = label };
+        return this;
+    }
+
+    /// <summary>
+    /// 默认术语：站点里总有这一条（没有就按站点语言的名称建）；挂着这个分类法的内容保存时一个术语都没选就挂上它；它不能删；
+    /// 删别的术语时只挂着那一条的内容改挂它。站点设置可以换成别的术语（设置 → 撰写）。
+    /// </summary>
+    /// <param name="slug">缺省术语的 slug：小写字母开头，只含小写字母、数字、连字符，如 <c>uncategorized</c>。</param>
+    /// <param name="name">缺省名称（站点语言在 <paramref name="names"/> 里找不到时用）。</param>
+    /// <param name="names">各语言的名称：键是区域性（<c>zh-TW</c>）或语言（<c>en</c>）。</param>
+    /// <returns>构建器。</returns>
+    public TaxonomyBuilder DefaultTerm(string slug, string name, IReadOnlyDictionary<string, string>? names = null)
+    {
+        if (!ContentTypeNames.IsValidSegment(slug))
+        {
+            throw new ArgumentException($"默认术语的 slug「{slug}」不合法：小写字母开头，只能含小写字母、数字、连字符", nameof(slug));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        _definition = _definition with
+        {
+            DefaultTerm = new TaxonomyDefaultTerm(slug, name)
+            {
+                Names = names is null ? TaxonomyDefaultTerm.NoNames : new Dictionary<string, string>(names, StringComparer.OrdinalIgnoreCase),
+            },
+        };
+        return this;
+    }
+
     /// <summary>分层（术语可有父术语）。</summary>
     /// <param name="hierarchical">是否分层。</param>
     /// <returns>构建器。</returns>
@@ -146,6 +188,47 @@ public sealed class TaxonomyBuilder
         _definition = _definition with { Fields = [.. _definition.Fields.Where(f => f.Name != name)] };
         return this;
     }
+}
+
+/// <summary>分类法的默认术语声明（见 <see cref="TaxonomyBuilder.DefaultTerm"/>）。站点实际用哪一条由设置决定，经 <see cref="ITermStore.DefaultAsync"/> 取。</summary>
+/// <param name="Slug">缺省术语的 slug。</param>
+/// <param name="Name">缺省名称。</param>
+public sealed record TaxonomyDefaultTerm(string Slug, string Name)
+{
+    /// <summary>没有译名。</summary>
+    public static IReadOnlyDictionary<string, string> NoNames { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>各语言的名称：键是区域性（<c>zh-TW</c>）或语言（<c>en</c>），不分大小写。</summary>
+    public IReadOnlyDictionary<string, string> Names { get; init; } = NoNames;
+
+    /// <summary>按站点语言取名称：先找完整区域性（<c>en-GB</c>），再找语言（<c>en</c>），都没有用 <see cref="Name"/>。</summary>
+    /// <param name="locale">站点语言，如 <c>zh-CN</c>。</param>
+    /// <returns>名称。</returns>
+    public string NameFor(string? locale)
+    {
+        if (string.IsNullOrWhiteSpace(locale))
+        {
+            return Name;
+        }
+
+        if (Names.TryGetValue(locale, out var exact))
+        {
+            return exact;
+        }
+
+        var dash = locale.IndexOf('-', StringComparison.Ordinal);
+        return dash > 0 && Names.TryGetValue(locale[..dash], out var language) ? language : Name;
+    }
+
+    /// <summary>按值比较（译名按内容比）。</summary>
+    /// <param name="other">另一份声明。</param>
+    /// <returns>相等时为 <see langword="true"/>。</returns>
+    public bool Equals(TaxonomyDefaultTerm? other) =>
+        other is not null && Slug == other.Slug && Name == other.Name
+        && Names.Count == other.Names.Count && Names.All(p => other.Names.TryGetValue(p.Key, out var value) && value == p.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(Slug, Name, Names.Count);
 }
 
 /// <summary>分类法注册表：核心预置由文章模块注册的分类与标签；插件在 <c>Configure</c> 里加自己的。冻结后只读。</summary>

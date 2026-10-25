@@ -1233,3 +1233,35 @@ NetPress.Blocks.IBlockTemplateRenderer.HasThemeTemplate(string! blockName) -> bo
 
 NetPress.Blocks.BlockRenderOptions.Page.get -> object?
 NetPress.Blocks.BlockRenderOptions.Page.init -> void
+NetPress.Contents.Taxonomies.ITermStore.DefaultAsync(string! taxonomy, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.Taxonomies.Term?>!
+NetPress.Contents.Taxonomies.ITermStore.SetDefaultAsync(string! taxonomy, long termId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Contents.Taxonomies.TaxonomyBuilder.DefaultTerm(string! slug, string! name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? names = null) -> NetPress.Contents.Taxonomies.TaxonomyBuilder!
+NetPress.Contents.Taxonomies.TaxonomyBuilder.ItemLabel(string! label) -> NetPress.Contents.Taxonomies.TaxonomyBuilder!
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.<Clone>$() -> NetPress.Contents.Taxonomies.TaxonomyDefaultTerm!
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.Deconstruct(out string! Slug, out string! Name) -> void
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.Equals(NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? other) -> bool
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.Name.get -> string!
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.Name.init -> void
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.NameFor(string? locale) -> string!
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.Names.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.Names.init -> void
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.Slug.get -> string!
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.Slug.init -> void
+NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.TaxonomyDefaultTerm(string! Slug, string! Name) -> void
+NetPress.Contents.Taxonomies.TaxonomyDefinition.DefaultTerm.get -> NetPress.Contents.Taxonomies.TaxonomyDefaultTerm?
+NetPress.Contents.Taxonomies.TaxonomyDefinition.DefaultTerm.init -> void
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ItemLabel.get -> string!
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ItemLabel.init -> void
+NetPress.Contents.Taxonomies.TermOrder.Count = 3 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermOrder.Description = 6 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermOrder.DescriptionDescending = 7 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermOrder.NameDescending = 2 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermOrder.Slug = 4 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermOrder.SlugDescending = 5 -> NetPress.Contents.Taxonomies.TermOrder
+override NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.Equals(object? obj) -> bool
+override NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.GetHashCode() -> int
+override NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.ToString() -> string!
+static NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.NoNames.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.operator !=(NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? left, NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? right) -> bool
+static NetPress.Contents.Taxonomies.TaxonomyDefaultTerm.operator ==(NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? left, NetPress.Contents.Taxonomies.TaxonomyDefaultTerm? right) -> bool
