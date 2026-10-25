@@ -5,10 +5,12 @@ import "./index.css";
 // DOMContentLoaded 与 Blazor 增强导航（blazor:enhancedload）之后各跑一次，所以换页不会重复绑定、也不会失效。
 // 对外只暴露 window.npui = { toast, pickMedia }。
 
+import * as account from "./behaviors/account";
 import * as anchor from "./behaviors/anchor";
 import * as categories from "./behaviors/categories";
 import * as classic from "./behaviors/classic";
 import * as cmdk from "./behaviors/cmdk";
+import * as comments from "./behaviors/comments";
 import * as connection from "./behaviors/connection";
 import * as copy from "./behaviors/copy";
 import * as dashboard from "./behaviors/dashboard";
@@ -28,12 +30,14 @@ import * as modulePage from "./behaviors/module";
 import * as permalinks from "./behaviors/permalinks";
 import * as options from "./behaviors/options";
 import * as password from "./behaviors/password";
+import * as passwordField from "./behaviors/password-field";
 import * as pluginInstall from "./behaviors/plugin-install";
 import * as pluginModal from "./behaviors/plugin-modal";
 import * as plugins from "./behaviors/plugins";
 import * as postbox from "./behaviors/postbox";
 import * as progress from "./behaviors/progress";
 import * as reveal from "./behaviors/reveal";
+import * as roles from "./behaviors/roles";
 import * as saveState from "./behaviors/save-state";
 import * as sidebar from "./behaviors/sidebar";
 import * as slide from "./behaviors/slide";
@@ -78,6 +82,10 @@ function init(): void {
   toast.init();
   leave.init();
   lists.init();
+  comments.init();
+  account.init();
+  passwordField.init();
+  roles.init();
   liveSearch.init();
   plugins.init();
   pluginInstall.init();

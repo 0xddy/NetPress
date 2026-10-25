@@ -1,0 +1,35 @@
+@* 个人访问令牌表格的一行（照 WordPress 应用程序密码表）：个人资料页与动作端点共用——就地新建令牌后，端点用它画好这一行发回去。
+   「吊销」没有脚本时是提交到 /admin/_actions/account 的表单按钮（form="np-account-actions"）；有脚本时 npui.js（behaviors/account.ts）就地吊销。 *@
+@inject AdminClock Clock
+@{
+  var item = Row.Token;
+}
+<tr class="@(Row.Expired ? "is-dim" : null)" data-np-token="@item.Id">
+  <td><strong>@item.Name</strong></td>
+  <td><code>@("np_" + item.Prefix)</code></td>
+  <td>@(Row.Scopes.Count == 0 ? "与我相同" : string.Join(", ", Row.Scopes))</td>
+  <td>@Row.ExpiresLabel</td>
+  <td>
+    @if (item.LastUsedAt is { } used)
+    {
+      <time datetime="@used.ToString("O")" title="@Clock.Full(used)">@Clock.Brief(used)</time>
+    }
+    else
+    {
+      <text>—</text>
+    }
+  </td>
+  <td><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Clock.Brief(item.CreatedAt)</time></td>
+  <td class="np-col-actions">
+    <button type="submit" form="np-account-actions" name="action" value="@(Endpoints.AccountActionEndpoints.Revoke + item.Id)" class="np-btn np-btn--sm np-btn--danger-quiet" aria-label="@("吊销「" + item.Name + "」")" data-np-confirm="@RevokeConfirm" data-np-token-revoke>吊销</button>
+  </td>
+</tr>
+
+@code {
+    /// <summary>吊销前的确认（WordPress：「您确定要撤销这个密码吗？此操作无法撤消。」）。</summary>
+    public const string RevokeConfirm = "您确定要吊销这个令牌吗？此操作无法撤消。";
+
+    /// <summary>这一行的数据。</summary>
+    [Parameter, EditorRequired]
+    public AccountTokenRow Row { get; set; } = default!;
+}

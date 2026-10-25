@@ -1,11 +1,13 @@
 @* 评论（照 WordPress edit-comments.php）：视图链接（全部 / 待审 / 已批准 / 垃圾 / 回收站，带计数）+ 搜索框一行；上下两条 tablenav（批量操作、分页）；
    表格 作者（方头像 + 名字 + 邮箱）| 评论（「回复给 某某。」+ 正文 + 悬停出现的行操作）| 回复至（内容标题、查看、评论数气泡）| 提交于（可排序）；
-   待审的行浅黄底、勾选列左边红线（is-warn / is-unapproved），表头在底部重复。点「回复」在这一行下面展开整行宽的回复框（WordPress 的 #replyrow）。
-   行操作、批量操作与回复都提交到 /admin/_actions/comments（隐藏的 POST 表单，控件用 form 属性挂上去）；做完回到本页，结果由闪存 cookie 弹 toast。 *@
+   待审的行浅黄底、勾选列左边红线（is-warn / is-unapproved），表头在底部重复。一行的画法在 Shared/CommentRow.razor（动作端点就地重画时也用它）。
+   有脚本时（npui.js behaviors/comments.ts，挂在 [data-np-comments] 上）照 edit-comments.js + wp-lists.js 就地完成：行操作 Ajax 改状态并带 WordPress 的底色与淡出、
+   移到回收站 / 标为垃圾留一行「撤销」、视图计数 / 菜单气泡 / 管理栏 / 文章气泡 / 条数当场更新；「回复」「快速编辑」在这一行下面插入 #np-replyrow（模板在页尾）。
+   没有脚本时：行操作、批量操作与回复都提交到 /admin/_actions/comments（隐藏的 POST 表单，控件用 form 属性挂上去），做完回到本页、地址带
+   approved=1 / trashed=2&ids=… 这类参数，标题下面出 WordPress 那样的提示（移到回收站 / 标为垃圾的带「撤销」）；「回复」是 ?reply= 展开的服务端回复框。 *@
 @page "/admin/comments"
 @inherits AdminPage
 @inject CommentListService Lists
-@inject AdminClock Clock
 @inject NavigationManager Navigation
 <PageTitle>评论 · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -19,6 +21,42 @@
   return;
 }
 <NpPageHeader Title="评论" />
+@if (_model.Notice is { } notice)
+{
+  @* 批量操作做完（照 WordPress 的 #moderated）：几句话各占一行，移到回收站 / 标为垃圾的后面跟「撤销」 *@
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" class="pg-comments__notice">
+    @for (var i = 0; i < notice.Lines.Count; i++)
+    {
+      var (text, undo) = notice.Lines[i];
+      if (i > 0)
+      {
+        <br />
+      }
+      @text
+      if (undo is not null && notice.Ids is not null)
+      {
+        <text> </text><button type="submit" form="np-comments-undo" name="action" value="@undo" class="pg-comments__undo">撤销</button>
+      }
+    }
+  </NpBanner>
+  @if (notice.Ids is { } undoIds)
+  {
+    <form method="post" action="@Endpoints.CommentActionEndpoints.Path" id="np-comments-undo" class="np-sr">
+      <AntiforgeryToken />
+      <input type="hidden" name="returnUrl" value="@_model.Query.ToString()" />
+      @foreach (var pair in undoIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+      {
+        @* id:原状态——撤销回到原状态（WordPress 记在评论元数据里，NetPress 放在地址里） *@
+        var parts = pair.Split(':', 2);
+        <input type="hidden" name="ids" value="@parts[0]" />
+        @if (parts.Length == 2)
+        {
+          <input type="hidden" name="@("from." + parts[0])" value="@parts[1]" />
+        }
+      }
+    </form>
+  }
+}
 
 @* 行操作、批量操作与回复共用的 POST 表单：按钮、复选框与回复框用 form="np-actions" 挂上来 *@
 <form method="post" action="@Endpoints.CommentActionEndpoints.Path" id="np-actions" class="np-sr">
@@ -28,7 +66,7 @@
 </form>
 
 <form method="get" action="@_model.Query.Path" id="np-filters">
-  <section class="np-dataview" aria-label="评论列表">
+  <section class="np-dataview" aria-label="评论列表" data-np-comments="@_model.Query.With("reply", null, resetPage: false)" data-np-comments-view="@(_model.View ?? "all")">
     @foreach (var hidden in _model.Query.Hidden())
     {
       if (hidden.Key is not "reply" and not "full")
@@ -37,7 +75,7 @@
       }
     }
     <div class="np-list-head">
-      <NpViews Label="按状态筛选" Items="@Views" />
+      <NpViews Label="按状态筛选" Items="@Views" data-np-comment-views />
       <NpSearchBox Button="搜索评论" Value="@_model.Query.Search" />
     </div>
 
@@ -75,104 +113,29 @@
       <ChildContent>
         @if (_model.Rows.Count == 0)
         {
-          <NpTableEmpty Columns="5" Title="@(_model.InTrash && !_model.IsFiltered ? "回收站中未找到评论。" : "未找到评论。")" />
+          <NpTableEmpty Columns="5" Title="@_model.EmptyText" />
         }
         @foreach (var row in _model.Rows)
         {
           var comment = row.Comment;
-          var name = row.AuthorName ?? "（未填名字）";
           var id = comment.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
           var replyId = "np-reply-" + id;
-          var pending = comment.Status == global::NetPress.Comments.CommentStatus.Pending;
-          <tr class="@(pending ? "is-warn is-unapproved" : null)">
-            <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@comment.Id" form="np-actions" aria-label="@("选择" + name + "的评论")" /></th>
-            <td class="pg-comments__col-author">
-              <NpAvatar Name="@row.AuthorName" class="np-avatar--square pg-comments__avatar" />
-              <strong class="pg-comments__name">
-                @if (row.AuthorUrl is not null)
-                {
-                  <a href="@row.AuthorUrl">@name</a>
-                }
-                else
-                {
-                  @name
-                }
-              </strong>
-              @if (row.AuthorEmail is { } email)
-              {
-                <br /><a href="@("mailto:" + email)">@email</a>
-              }
-            </td>
-            <td class="pg-comments__col-comment">
-              @if (row.ReplyToName is not null)
-              {
-                <p class="pg-comments__to">回复给 @row.ReplyToName。</p>
-              }
-              <div class="pg-comments__text">@((MarkupString)comment.Body)</div>
-              <div class="@NpClasses.Join("np-row-actions", row.Replying ? "is-visible" : null)">
-                @for (var i = 0; i < row.Actions.Count; i++)
-                {
-                  var action = row.Actions[i];
-                  <span><button type="submit" form="np-actions" name="action" value="@action.Action" class="@action.Class" data-np-confirm="@action.Confirm">@action.Label</button></span>
-                  if (i == 0 && row.ReplyUrl is not null && !_model.InTrash && comment.Status != global::NetPress.Comments.CommentStatus.Spam)
-                  {
-                    <span><a href="@row.ReplyUrl" aria-expanded="false">回复</a></span>
-                  }
-                }
-              </div>
-            </td>
-            <td class="pg-comments__col-response">
-              @if (row.ContentTitle is null)
-              {
-                <span aria-hidden="true">—</span>
-              }
-              else
-              {
-                <div class="pg-comments__post">
-                  @if (row.ContentEditUrl is not null)
-                  {
-                    <a class="pg-comments__post-title" href="@row.ContentEditUrl">@row.ContentTitle</a>
-                  }
-                  else
-                  {
-                    <span class="pg-comments__post-title">@row.ContentTitle</span>
-                  }
-                  @if (row.ContentUrl is not null)
-                  {
-                    <a class="pg-comments__post-view" href="@row.ContentUrl" target="_blank" rel="noopener" data-enhance-nav="false">查看文章</a>
-                  }
-                  <span class="pg-comments__count">
-                    <a class="np-comment-count" href="@row.ContentFilterUrl"><span class="np-comment-count__num" aria-hidden="true">@row.ContentApproved</span><span class="np-sr">@(row.ContentApproved + " 条已批准的评论")</span></a>
-                    @if (row.ContentPending > 0)
-                    {
-                      <a class="np-comment-count__pending" href="@row.ContentPendingUrl"><span aria-hidden="true">@row.ContentPending</span><span class="np-sr">@(row.ContentPending + " 条待审评论")</span></a>
-                    }
-                  </span>
-                </div>
-              }
-            </td>
-            <td class="pg-comments__col-date">
-              @if (row.CommentUrl is not null)
-              {
-                <a href="@row.CommentUrl" target="_blank" rel="noopener" data-enhance-nav="false"><time datetime="@comment.CreatedAt.ToString("O")" title="@Clock.Full(comment.CreatedAt)">@Clock.Listed(comment.CreatedAt)</time></a>
-              }
-              else
-              {
-                <time datetime="@comment.CreatedAt.ToString("O")" title="@Clock.Full(comment.CreatedAt)">@Clock.Listed(comment.CreatedAt)</time>
-              }
-            </td>
-          </tr>
+          <CommentRow Row="row" />
           @if (row.Replying)
           {
-            @* WordPress 的 #replyrow：整行宽的回复框，标题「回复评论」、文本框、「回复」+「取消」 *@
+            @* 没有脚本时的回复框（?reply=）：整行宽，标题「回复评论」、文本框、「回复」（待审的是「批准并回复」）+「取消」 *@
             <tr class="pg-comments__reply-row np-fade-in">
               <td colspan="5">
-                <div class="np-reply-box">
+                <div class="pg-comments__reply">
                   <label class="pg-comments__reply-title" for="@replyId">回复评论</label>
-                  <textarea class="np-textarea" id="@replyId" name="body" rows="5" form="np-actions" aria-label="@("回复 " + name)"></textarea>
-                  <div class="pg-comments__reply-actions">
-                    <button type="submit" class="np-btn np-btn--primary" form="np-actions" name="action" value="@("reply:" + id)">回复</button>
-                    <a class="np-btn" href="@row.CancelUrl" data-np-fade-leave=".pg-comments__reply-row">取消</a>
+                  <div class="pg-comments__reply-body">
+                    <textarea class="np-textarea pg-comments__reply-text" id="@replyId" name="body" rows="5" form="np-actions" aria-label="@("回复 " + (row.AuthorName ?? "（未填名字）"))"></textarea>
+                  </div>
+                  <div class="pg-comments__reply-submit">
+                    <p class="pg-comments__reply-actions">
+                      <button type="submit" class="np-btn np-btn--primary" form="np-actions" name="action" value="@("reply:" + id)">@(comment.Status == global::NetPress.Comments.CommentStatus.Pending ? "批准并回复" : "回复")</button>
+                      <a class="np-btn" href="@row.CancelUrl" data-np-fade-leave=".pg-comments__reply-row">取消</a>
+                    </p>
                   </div>
                 </div>
               </td>
@@ -205,6 +168,34 @@
   </section>
 </form>
 
+@* 就地回复 / 快速编辑的那一行（WordPress 的 #replyrow）：comments.ts 克隆它插到被点的那一行下面。快捷标签按钮由脚本画（只给评论能存的行内标签）。 *@
+<template id="np-replyrow-template">
+  <tr class="pg-comments__reply-row" id="np-replyrow">
+    <td colspan="5">
+      <fieldset class="pg-comments__reply">
+        <legend class="pg-comments__reply-title"><span data-np-reply-when="edit">编辑评论</span><span data-np-reply-when="replyto">回复评论</span></legend>
+        <div class="pg-comments__reply-body">
+          <label class="np-sr" for="np-replycontent">评论</label>
+          <div class="pg-comments__qt" role="toolbar" aria-label="快捷标签" aria-controls="np-replycontent" data-np-qt="np-replycontent"></div>
+          <textarea class="np-textarea pg-comments__reply-text" id="np-replycontent" rows="5"></textarea>
+        </div>
+        <div class="pg-comments__edithead" data-np-reply-when="edit">
+          <span class="pg-comments__edithead-field"><label for="np-author-name">显示名称</label><input type="text" class="np-input" id="np-author-name" size="50" /></span>
+          <span class="pg-comments__edithead-field"><label for="np-author-email">邮箱</label><input type="text" class="np-input np-input--mono" id="np-author-email" size="50" /></span>
+        </div>
+        <div class="pg-comments__reply-submit">
+          <p class="pg-comments__reply-actions">
+            <button type="button" class="np-btn np-btn--primary" data-np-reply-save><span data-np-reply-when="edit">更新评论</span><span data-np-reply-when="replyto" data-np-reply-label>回复</span></button>
+            <button type="button" class="np-btn" data-np-reply-cancel>取消</button>
+            <span class="np-spinner np-spinner--sm" hidden data-np-reply-spinner></span>
+          </p>
+          <div class="np-banner np-banner--danger pg-comments__reply-error" hidden data-np-reply-error><div class="np-banner__body"><span class="np-banner__text"></span></div></div>
+        </div>
+      </fieldset>
+    </td>
+  </tr>
+</template>
+
 @code {
     private CommentListModel? _model;
 
@@ -219,7 +210,7 @@
         _model = await Lists.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
     }
 
-    /// <summary>视图链接：WordPress 的评论页每个状态都列出来（含 0 条的）。</summary>
+    /// <summary>视图链接：WordPress 的评论页每个状态都列出来（含 0 条的）；data-np-view 给脚本按状态找计数。</summary>
     private IReadOnlyList<NpViewLink> Views => _model is null ? [] : [.. _model.Tabs.Select(static t => new NpViewLink(t.Label, t.Url, t.Count, t.IsCurrent))];
 
     private string PageUrl(int page) => _model!.Query.With("page", page.ToString(System.Globalization.CultureInfo.InvariantCulture), resetPage: false);

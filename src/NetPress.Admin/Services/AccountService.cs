@@ -493,6 +493,12 @@ public sealed class AccountService(
         return new AccountStrength(score, score switch { <= 1 => "弱", >= 4 => "强", _ => "中" });
     }
 
+    /// <summary>当前用户没吊销的令牌（表格行，新的在前）；就地新建令牌后端点用它画那一行。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表格行；没登录为空。</returns>
+    public async Task<IReadOnlyList<AccountTokenRow>> TokenRowsAsync(CancellationToken cancellationToken = default) =>
+        admin.UserId is { } userId ? await RowsAsync(userId, cancellationToken) : [];
+
     /// <summary>没吊销的令牌，新的在前。</summary>
     /// <param name="userId">用户。</param>
     /// <param name="cancellationToken">取消令牌。</param>

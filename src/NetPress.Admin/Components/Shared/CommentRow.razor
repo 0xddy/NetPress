@@ -1,0 +1,110 @@
+@* 评论表格的一行（照 WordPress WP_Comments_List_Table::single_row）：评论页与动作端点共用——就地回复 / 快速编辑做完，端点用它重画这一行发回去。
+   tr 带 id="comment-{id}"、data-np-comment / data-np-post / data-np-status，npui.js（behaviors/comments.ts）凭这些就地改状态、更新计数。
+   行操作的按钮没有脚本时是提交到 /admin/_actions/comments 的表单按钮（form="np-actions"）；有脚本时由 comments.ts 接过去，照 wp-lists.js 就地完成。
+   「全部」视图里批准与驳回两个都画，按行状态由 CSS 显示其一（同 WordPress 的 .approve / .unapprove）。
+   「回复」没有脚本时是 ?reply= 链接；「快速编辑」只在有脚本时出现（np-hide-if-no-js）。快速编辑要的原文、名字、邮箱放在一个不提交的隐藏 textarea 上。 *@
+@inject AdminClock Clock
+@{
+  var comment = Row.Comment;
+  var id = comment.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+  var post = comment.ContentId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+  var name = Row.AuthorName ?? "（未填名字）";
+  var pending = comment.Status == global::NetPress.Comments.CommentStatus.Pending;
+  var lead = Row.Actions.Where(static a => a.Key is "approve" or "unapprove").ToList();
+  var rest = Row.Actions.Where(static a => a.Key is not "approve" and not "unapprove").ToList();
+}
+<tr id="@("comment-" + id)" class="@(pending ? "is-warn is-unapproved" : null)" data-np-comment="@id" data-np-post="@post" data-np-status="@comment.Status">
+  <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@comment.Id" form="np-actions" aria-label="@("选择" + name + "的评论")" /></th>
+  <td class="pg-comments__col-author">
+    <NpAvatar Name="@Row.AuthorName" class="np-avatar--square pg-comments__avatar" />
+    <strong class="pg-comments__name">
+      @if (Row.AuthorUrl is not null)
+      {
+        <a href="@Row.AuthorUrl">@name</a>
+      }
+      else
+      {
+        @name
+      }
+    </strong>
+    @if (Row.AuthorEmail is { } email)
+    {
+      <br /><a href="@("mailto:" + email)">@email</a>
+    }
+  </td>
+  <td class="pg-comments__col-comment">
+    @if (Row.ReplyToName is not null)
+    {
+      <p class="pg-comments__to">回复给 @Row.ReplyToName。</p>
+    }
+    <div class="pg-comments__text">@((MarkupString)comment.Body)</div>
+    @if (Row.Inline)
+    {
+      <textarea class="pg-comments__raw" hidden aria-hidden="true" tabindex="-1" data-np-author="@comment.AuthorName" data-np-email="@comment.AuthorEmail" data-np-guest="@(Row.IsGuest ? "1" : null)">@comment.Body</textarea>
+    }
+    <div class="@NpClasses.Join("np-row-actions", Row.Replying ? "is-visible" : null)">
+      @foreach (var action in lead)
+      {
+        @Action(action)
+      }
+      @if (Row.Inline)
+      {
+        <span class="pg-comments__act pg-comments__act--reply"><a href="@Row.ReplyUrl" data-np-comment-inline="replyto" aria-expanded="false" aria-label="回复此评论">回复</a></span>
+        <span class="pg-comments__act pg-comments__act--quickedit np-hide-if-no-js"><button type="button" data-np-comment-inline="edit" aria-expanded="false" aria-label="快速编辑此评论">快速编辑</button></span>
+      }
+      @foreach (var action in rest)
+      {
+        @Action(action)
+      }
+    </div>
+  </td>
+  <td class="pg-comments__col-response">
+    @if (Row.ContentTitle is null)
+    {
+      <span aria-hidden="true">—</span>
+    }
+    else
+    {
+      <div class="pg-comments__post">
+        @if (Row.ContentEditUrl is not null)
+        {
+          <a class="pg-comments__post-title" href="@Row.ContentEditUrl">@Row.ContentTitle</a>
+        }
+        else
+        {
+          <span class="pg-comments__post-title">@Row.ContentTitle</span>
+        }
+        @if (Row.ContentUrl is not null)
+        {
+          <a class="pg-comments__post-view" href="@Row.ContentUrl" target="_blank" rel="noopener" data-enhance-nav="false">查看文章</a>
+        }
+        <span class="pg-comments__count" data-np-post-count="@post">
+          <a class="np-comment-count" href="@Row.ContentFilterUrl"><span class="np-comment-count__num" aria-hidden="true" data-np-count="approved">@Row.ContentApproved</span><span class="np-sr" data-np-count-sr="approved">@(Row.ContentApproved + " 条已批准的评论")</span></a>
+          <a class="np-comment-count__pending" href="@Row.ContentPendingUrl" hidden="@(Row.ContentPending == 0)"><span aria-hidden="true" data-np-count="pending">@Row.ContentPending</span><span class="np-sr" data-np-count-sr="pending">@(Row.ContentPending + " 条待审评论")</span></a>
+        </span>
+      </div>
+    }
+  </td>
+  <td class="pg-comments__col-date">
+    @if (Row.CommentUrl is not null)
+    {
+      <a href="@Row.CommentUrl" target="_blank" rel="noopener" data-enhance-nav="false"><time datetime="@comment.CreatedAt.ToString("O")" title="@Clock.Full(comment.CreatedAt)">@Clock.Listed(comment.CreatedAt)</time></a>
+    }
+    else
+    {
+      <time datetime="@comment.CreatedAt.ToString("O")" title="@Clock.Full(comment.CreatedAt)">@Clock.Listed(comment.CreatedAt)</time>
+    }
+  </td>
+</tr>
+
+@code {
+    /// <summary>这一行的数据。</summary>
+    [Parameter, EditorRequired]
+    public CommentListRow Row { get; set; } = default!;
+
+    /// <summary>一个行操作：提交按钮，带就地完成要的 data-np-*。</summary>
+    private static RenderFragment Action(CommentRowAction action) => __builder =>
+    {
+        <span class="@("pg-comments__act pg-comments__act--" + action.Key)"><button type="submit" form="np-actions" name="action" value="@action.Action" class="@action.Class" aria-label="@action.AriaLabel" data-np-confirm="@action.Confirm" data-np-comment-act="@action.Kind" data-np-flash="@action.Flash" data-np-undo="@action.Undo">@action.Label</button></span>
+    };
+}

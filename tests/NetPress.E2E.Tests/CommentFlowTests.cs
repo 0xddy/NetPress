@@ -4,7 +4,7 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 流程 ③：前台访客（独立上下文，没有后台 cookie，所以评论落在「待审」）在已发布文章下留一条评论 →
-/// 后台评论页的「待审」计数加上了 → 勾上这一条、批量「批准」→ toast → 前台看得到这条评论。
+/// 后台评论页的「待审」计数加上了 → 勾上这一条、批量「批准」→ 标题下的提示 → 前台看得到这条评论。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
@@ -52,7 +52,8 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
         await row.Locator("input[name=ids]").CheckAsync();
         await page.SelectOptionAsync("#np-bulk-action", "approve");
         await page.ClickAsync("[data-np-bulk-apply]");
-        await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已通过", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        // 批量操作整页提交回来，标题下面出 WordPress 那样的提示（#moderated）
+        await Assertions.Expect(page.Locator(".pg-comments__notice")).ToContainTextAsync("已批准 1 条评论。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
 
         // 已批准视图里有它
         await page.GotoAsync("/admin/comments?status=approved");

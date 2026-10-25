@@ -10,7 +10,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>我的账户页（35 P15）：三个命名表单（资料 / 密码 / 新建令牌）、令牌明文只出现一次、吊销动作端点、匿名跳登录。</summary>
+/// <summary>我的账户页（35 P15，照 profile.php）：两个命名表单（资料连同改密码 / 新建令牌）、令牌明文只出现一次、吊销与会话动作端点（表单与脚本就地两种）、匿名跳登录。</summary>
 public sealed partial class AccountTests
 {
     private const string Path = "/admin/account";
@@ -41,16 +41,25 @@ public sealed partial class AccountTests
         Assert.DoesNotContain("name=\"userName\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"roles\"", html, StringComparison.Ordinal);
 
-        // 三张命名表单各有自己的处理器名
-        foreach (var handler in new[] { "profile", "password", "token" })
+        // 两张命名表单（资料连同改密码、新建令牌）各有自己的处理器名（照 profile.php：密码跟着「更新个人资料」一起提交）
+        foreach (var handler in new[] { "profile", "token" })
         {
             Assert.NotEmpty(HandlerValue(html, handler));
         }
 
-        // 密码与新建令牌的字段
+        // 账户管理：「设置新密码」+ 收起的密码区（data-np-pw）、藏起来的「重复新密码」与「确认使用弱密码」、密码区打开才出现的「当前密码」、会话
         Assert.Contains("name=\"currentPassword\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"newPassword\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"confirmPassword\"", html, StringComparison.Ordinal);
+        Assert.Contains(">设置新密码</button>", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw=\"np-account-new\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-collapsible", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-confirm=\"np-account-new\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-weak=\"np-account-new\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-extra=\"np-account-new\"", html, StringComparison.Ordinal);
+        Assert.Contains("确认使用弱密码", html, StringComparison.Ordinal);
+        Assert.Contains($"value=\"{AccountActionEndpoints.DestroySessions}\"", html, StringComparison.Ordinal);
+        Assert.Contains("注销除此之外的所有会话", html, StringComparison.Ordinal);
         Assert.Contains("name=\"tokenName\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"scope\" value=\"pick\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"expires\" value=\"90\"", html, StringComparison.Ordinal);
@@ -116,14 +125,18 @@ public sealed partial class AccountTests
         var (fields, headers) = await FormAsync(
             site,
             site.Author,
-            "password",
+            "profile",
+            ("displayName", "author显示名"),
+            ("email", "author@example.com"),
             ("currentPassword", "不是我的密码"),
             ("newPassword", "another-pass-2"),
             ("confirmPassword", "another-pass-2"));
         var posted = await site.FormAsync(Path, fields, site.Author, headers, Ct);
         Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
         Assert.Contains("当前密码不对。", posted.Body, StringComparison.Ordinal);
-        Assert.Contains("强度：", posted.Body, StringComparison.Ordinal);
+        // 密码不回显；密码区一回来就是打开的
+        Assert.DoesNotContain("another-pass-2", posted.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-open", posted.Body, StringComparison.Ordinal);
         Assert.NotNull(await site.Site.Users.CheckPasswordAsync("author", AdminSite.Password, Ct));
     }
 
@@ -134,7 +147,9 @@ public sealed partial class AccountTests
         var (fields, headers) = await FormAsync(
             site,
             site.Author,
-            "password",
+            "profile",
+            ("displayName", "author显示名"),
+            ("email", "author@example.com"),
             ("currentPassword", AdminSite.Password),
             ("newPassword", "another-pass-2"),
             ("confirmPassword", "another-pass-3"));
@@ -152,7 +167,9 @@ public sealed partial class AccountTests
         var (fields, headers) = await FormAsync(
             site,
             site.Author,
-            "password",
+            "profile",
+            ("displayName", "author显示名"),
+            ("email", "author@example.com"),
             ("currentPassword", AdminSite.Password),
             ("newPassword", fresh),
             ("confirmPassword", fresh));
@@ -299,6 +316,46 @@ public sealed partial class AccountTests
     }
 
     [Fact]
+    public async Task 脚本就地新建与吊销令牌并注销其他会话()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
+        Assert.NotNull(author);
+        Assert.NotNull(editor);
+
+        // 新建（照 application-passwords.js）：回明文与画好的那一行，不写闪存、不跳转
+        var created = await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.CreateToken), ("tokenName", "同步脚本"), ("scope", "same"), ("expires", "never"));
+        Assert.Equal(StatusCodes.Status200OK, created.StatusCode);
+        Assert.DoesNotContain(created.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal));
+        using (var json = System.Text.Json.JsonDocument.Parse(created.Body))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.Equal("同步脚本", root.GetProperty("name").GetString());
+            Assert.StartsWith("np_", root.GetProperty("secret").GetString(), StringComparison.Ordinal);
+            var row = root.GetProperty("row").GetString();
+            Assert.NotNull(row);
+            Assert.Contains("同步脚本", row, StringComparison.Ordinal);
+            Assert.Contains("data-np-token-revoke", row, StringComparison.Ordinal);
+        }
+
+        var token = Assert.Single(await TokensAsync(site, author.Id));
+        var revoked = await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.Revoke + token.Id.ToString(CultureInfo.InvariantCulture)));
+        Assert.Equal(("True", "已吊销令牌。"), Json(revoked, "message"));
+        Assert.Empty(await TokensAsync(site, author.Id));
+        Assert.Equal(("False", "没有可吊销的令牌。"), Json(await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.RevokeAll)), "error"));
+
+        // 名字空着：回错误
+        Assert.Equal(("False", "令牌要有名字。"), Json(await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.CreateToken), ("tokenName", " "), ("expires", "never")), "error"));
+
+        // 注销会话：自己（保留当前浏览器）；作者不能注销别人，管理员可以
+        Assert.Equal(("True", "您已成功注销除此之外的所有会话。"), Json(await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.DestroySessions)), "message"));
+        Assert.Equal("False", Json(await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.DestroySessions), ("userId", editor.Id.ToString(CultureInfo.InvariantCulture))), "error").Ok);
+        Assert.Equal(("True", "已成功注销 editor显示名 的会话。"), Json(await AjaxAsync(site, site.Admin, ("action", AccountActionEndpoints.DestroySessions), ("userId", editor.Id.ToString(CultureInfo.InvariantCulture))), "message"));
+    }
+
+    [Fact]
     public async Task 匿名跳登录()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
@@ -354,6 +411,31 @@ public sealed partial class AccountTests
             user,
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie },
             Ct);
+    }
+
+    /// <summary>脚本就地动作：带防伪令牌与 ajax=1 提交到动作端点。</summary>
+    private static async Task<TestResponse> AjaxAsync(AdminSite site, ClaimsPrincipal user, params (string Name, string Value)[] fields)
+    {
+        var page = await site.GetAsync(Path, user, Ct);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var body = new Dictionary<string, string>(StringComparer.Ordinal) { ["__RequestVerificationToken"] = token, ["ajax"] = "1", ["returnUrl"] = Path };
+        foreach (var (name, value) in fields)
+        {
+            body[name] = value;
+        }
+
+        return await site.FormAsync(AccountActionEndpoints.Path, body, user, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie }, Ct);
+    }
+
+    /// <summary>JSON 回应里的 ok 与某个字段。</summary>
+    private static (string Ok, string? Value) Json(TestResponse response, string field)
+    {
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        using var json = System.Text.Json.JsonDocument.Parse(response.Body);
+        var root = json.RootElement;
+        return (root.GetProperty("ok").GetBoolean().ToString(), root.TryGetProperty(field, out var value) ? value.GetString() : null);
     }
 
     /// <summary>页面上某张命名表单的 <c>_handler</c> 值（有表单映射范围时会带前缀）。</summary>

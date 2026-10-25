@@ -1,7 +1,7 @@
 // 列表页（35 G2）的小行为，全部事件委托、幂等：
 // - [data-np-autosubmit]：筛选下拉改了就提交它所在的 GET 表单（无 JS 时靠回车 / 表单按钮）。
 // - [data-np-check-all="<表单 id>"]：表头的「全选本页」——勾 / 不勾挂在该表单上的全部 ids 复选框；部分选中时 aria-checked="mixed"。
-// - [data-np-bulk-apply]：批量操作的「应用」——没选动作或一项都没勾时拦住并提示。
+// - [data-np-bulk-apply]：批量操作的「应用」——没选动作或一项都没勾时拦住并提示；属性值给了下拉 id 时看那个下拉（用户列表的「更改」）。
 // - [data-np-confirm="一句话"]：提交前 confirm（彻底删除、危险操作）；取消就不提交。
 // - [data-np-pager-size] / [data-np-seg]：每页条数、分段按钮改了立即提交（NpPagination / NpSegmented 输出的属性）。
 // - [data-np-bulk-mirror="<上面那个批量下拉的 id>"]：表格底下的批量下拉没有 name，改了就同步到上面那个（真正提交的）。
@@ -119,7 +119,11 @@ function onClick(event: MouseEvent): void {
 
   if (control.hasAttribute("data-np-bulk-apply")) {
     const form = (control as HTMLButtonElement).form;
-    const select = form?.querySelector<HTMLSelectElement>("select[name='action']") ?? document.querySelector<HTMLSelectElement>(`select[name='action'][form='${form?.id ?? ""}']`);
+    // data-np-bulk-apply="<下拉 id>"：不是批量操作下拉的那种（用户列表的「将角色变更为…」+「更改」，WordPress 也一样拦）
+    const own = document.getElementById(control.dataset["npBulkApply"] ?? "");
+    const select = own instanceof HTMLSelectElement
+      ? own
+      : form?.querySelector<HTMLSelectElement>("select[name='action']") ?? document.querySelector<HTMLSelectElement>(`select[name='action'][form='${form?.id ?? ""}']`);
     const checked = form === null ? 0 : boxesOf(form.id).filter((box) => box.checked).length;
     // 照 WordPress common.js：拦下提交，滚回顶部，标题下面出一条可关闭的错误提示（同一种只留一条）
     if (select !== null && select.value.length === 0) {

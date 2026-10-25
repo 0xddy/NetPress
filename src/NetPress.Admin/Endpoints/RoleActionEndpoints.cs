@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -13,6 +14,8 @@ namespace NetPress.Admin.Endpoints;
 /// <c>capabilities</c>（保存时勾选的能力，多值）、<c>name</c> 与 <c>label</c>（新建 / 复制）、
 /// <c>reassignTo</c>（删除时把用户转到哪个角色）、<c>confirm</c>（危险确认）、<c>returnUrl</c>、防伪令牌。
 /// 保存按差集授予 / 收回；没注册的能力（停用插件留下的）不参与差集；管理员角色的 <c>site:*</c> 与 <c>users:promote</c> 去不掉。
+/// 列表里没有用户的自定义角色「删除」由脚本就地完成（照 WordPress edit-tags.php 删标签的 Ajax）：<c>action=delete</c> + <c>ajax=1</c>，回 JSON
+/// <see cref="RoleActionResponse"/>；有用户的要先到确认页选把用户转到哪里。
 /// </summary>
 public static class RoleActionEndpoints
 {
@@ -47,12 +50,19 @@ public static class RoleActionEndpoints
 
         var form = await http.Request.ReadFormAsync(cancellationToken);
         var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? ListPath;
+        var ajax = form["ajax"].ToString() == "1";
         try
         {
             await antiforgery.ValidateRequestAsync(http);
         }
         catch (AntiforgeryValidationException)
         {
+            if (ajax)
+            {
+                await JsonAsync(http, new RoleActionResponse { Error = "表单已过期，请刷新页面。" }, cancellationToken);
+                return;
+            }
+
             AdminFlash.Error(http.Response, "表单已过期，请重试。");
             http.Response.Redirect(returnUrl);
             return;
@@ -60,8 +70,20 @@ public static class RoleActionEndpoints
 
         if (!await checker.HasAsync(http.User, Capabilities.UsersPromote, cancellationToken))
         {
+            if (ajax)
+            {
+                await JsonAsync(http, new RoleActionResponse { Error = "抱歉，您不能进行此操作。" }, cancellationToken);
+                return;
+            }
+
             AdminFlash.Error(http.Response, "没有权限管理角色。");
             http.Response.Redirect(returnUrl);
+            return;
+        }
+
+        if (ajax && form["action"].ToString() == "delete")
+        {
+            await JsonAsync(http, await DeleteEmptyAsync(form["role"].ToString(), roles, users, cancellationToken), cancellationToken);
             return;
         }
 
@@ -202,6 +224,36 @@ public static class RoleActionEndpoints
         return null;
     }
 
+    /// <summary>就地删一个没有用户的自定义角色（脚本已经 confirm 过）。</summary>
+    private static async Task<RoleActionResponse> DeleteEmptyAsync(string name, IRoleDirectory roles, IUserDirectory users, CancellationToken cancellationToken)
+    {
+        if (await roles.FindAsync(name, cancellationToken) is not { } role)
+        {
+            return new RoleActionResponse { Error = "这个角色已不存在。" };
+        }
+
+        if (role.IsCore)
+        {
+            return new RoleActionResponse { Error = "预置角色不能删。" };
+        }
+
+        if ((await users.QueryAsync(new UserQuery { Role = role.Name, Page = 1, PageSize = 1 }, cancellationToken)).Total > 0)
+        {
+            return new RoleActionResponse { Error = "这个角色里还有用户，先选把他们转到哪个角色。" };
+        }
+
+        await roles.DeleteAsync(role.Name, cancellationToken);
+        return new RoleActionResponse { Ok = true, Message = $"已删除角色「{role.Label}」。" };
+    }
+
+    private static Task JsonAsync(HttpContext http, RoleActionResponse body, CancellationToken cancellationToken)
+    {
+        // 没做成也回 200：脚本按 ok 判断（WordPress 的 admin-ajax 同样回 200）
+        http.Response.StatusCode = StatusCodes.Status200OK;
+        http.Response.Headers.CacheControl = "no-store";
+        return http.Response.WriteAsJsonAsync(body, RoleActionJsonContext.Default.RoleActionResponse, cancellationToken: cancellationToken);
+    }
+
     /// <summary>把一位用户的角色里的 <paramref name="from"/> 换成 <paramref name="to"/>。</summary>
     /// <param name="roles">现有角色。</param>
     /// <param name="from">要去掉的角色。</param>
@@ -220,3 +272,20 @@ public static class RoleActionEndpoints
     private static bool IsChecked(string value) =>
         value is "1" or "on" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>就地删除角色的结果。</summary>
+public sealed record RoleActionResponse
+{
+    /// <summary>做成了没有。</summary>
+    public bool Ok { get; init; }
+
+    /// <summary>做成后的一句（读屏播报）。</summary>
+    public string? Message { get; init; }
+
+    /// <summary>没做成的原因。</summary>
+    public string? Error { get; init; }
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(RoleActionResponse))]
+internal sealed partial class RoleActionJsonContext : JsonSerializerContext;

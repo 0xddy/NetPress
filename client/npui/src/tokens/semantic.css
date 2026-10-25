@@ -254,6 +254,26 @@
   --npa-ease-swing: linear(0, 0.0062, 0.0245, 0.0545, 0.0955, 0.1464, 0.2061, 0.273, 0.3455, 0.4218, 0.5, 0.5782, 0.6545, 0.727, 0.7939, 0.8536, 0.9045, 0.9455, 0.9755, 0.9938, 1); /* jQuery 的 swing（0.5 − cos(πp)/2）：WordPress 后台的展开、淡入都用它 */
   --npa-dur-fast: 200ms;                             /* jQuery 'fast' */
   --npa-dur-fade: 300ms;                             /* WordPress 回复框、快速编辑的 fadeIn(300) */
+
+  /* 列表行就地操作时的底色（WordPress wp-lists.js / edit-comments.js 的原值；npui.js 用 getComputedStyle 读来做 WAAPI 动画） */
+  --npa-flash-dim: #e7e7d3;      /* 批准 / 驳回 */
+  --npa-flash-delete: #faafaa;   /* 移到回收站、标为垃圾、永久删除：行淡出前 */
+  --npa-flash-restore: #66cc66;  /* 恢复、不是垃圾评论：行淡出前 */
+  --npa-flash-success: #cceebb;  /* 回复 / 快速编辑后新行闪一下；点「撤销」时撤销行的底色 */
+  --npa-flash-error: #ff3333;    /* 批准 / 驳回没做成 */
+  --npa-flash-failed: #ffaaaa;   /* 删除没做成，行回来时 */
+
+  /* 密码强度条（WordPress #pass-strength-result 与 #pass1 的边框）：非常弱 / 弱 / 中等 / 强 / 空 */
+  --npa-pw-short-bg: #ffabaf;
+  --npa-pw-short-line: #e65054;
+  --npa-pw-bad-bg: #facfd2;
+  --npa-pw-bad-line: #f86368;
+  --npa-pw-good-bg: #f5e6ab;
+  --npa-pw-good-line: #f0c33c;
+  --npa-pw-strong-bg: #b8e6bf;
+  --npa-pw-strong-line: #68de7c;
+  --npa-pw-empty-bg: #f0f0f0;
+  --npa-pw-empty-line: #cccccc;
 }
 
 @media screen and (max-width: 782px) {

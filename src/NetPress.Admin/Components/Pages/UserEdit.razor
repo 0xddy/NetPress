@@ -4,7 +4,10 @@
    整页一张静态表单，由 Blazor 的表单处理（@formname）接 POST——没通过时用户填的值原样回到页面；成功就写闪存 cookie 并跳到 /admin/users/{id}。
    三个动作：save（保存资料，新建时连密码）、password（重置别人的密码）、unlock（解锁）。表单开头藏一个 save 按钮，输入框里回车走保存而不是别的动作。
    登录名创建后只读；角色要 users:promote 才可编辑，改自己的角色一律不行；删除走列表页的删除确认页。
-   头像的「选择」由 npui.js 的媒体选择器接管；没有 JS 时已有的值照常提交。 *@
+   头像的「选择」由 npui.js 的媒体选择器接管；没有 JS 时已有的值照常提交。
+   密码照 WordPress（Shared/PasswordField + npui.js behaviors/password.ts）：添加用户一进页面就生成一个 24 位密码明文显示（「生成密码」换一个、「隐藏」切密文），
+   编辑别人时「新密码」平时只有「设置新密码」按钮；「重复密码」有脚本时藏起来、提交时自动填；强度是「非常弱 / 弱」时要勾「确认使用弱密码」才能提交。
+   编辑别人时新密码跟着「更新用户」一起提交（同 WordPress）：先重置密码，成了再存资料。「会话 · 注销所有会话」就地完成（behaviors/account.ts）。 *@
 @page "/admin/users/new"
 @page "/admin/users/{Id:long}"
 @inherits AdminPage
@@ -66,11 +69,12 @@
         <NpInput Id="np-user-slug" Name="slug" Value="@input.Slug" MaxLength="200" Help="@SlugHelp(m)" />
       </NpSettingsRow>
       <NpSettingsRow For="np-user-password" Label="密码 （必填）">
-        <NpInput Id="np-user-password" Name="password" Type="password" ShowPassword autocomplete="new-password" Error="@Error(m, "password")" />
+        <PasswordField Id="np-user-password" Name="password" Reveal Error="@Error(m, "password")" />
       </NpSettingsRow>
-      <NpSettingsRow For="np-user-password-again" Label="重复密码 （必填）">
+      <NpSettingsRow For="np-user-password-again" Label="重复密码 （必填）" data-np-pw-confirm="np-user-password">
         <NpInput Id="np-user-password-again" Name="passwordConfirm" Type="password" autocomplete="new-password" Help="再次输入密码。" Error="@Error(m, "passwordConfirm")" />
       </NpSettingsRow>
+      @WeakRow("np-user-password")
       @RolesRow(m)
       <NpSettingsRow For="np-user-bio" Label="个人说明">
         <NpTextarea Id="np-user-bio" Name="bio" Value="@input.Bio" Rows="5" MaxLength="300" Help="分享关于此用户的一些信息。可能会被公开。" />
@@ -78,7 +82,7 @@
       @AvatarRow(m)
     </NpSettings>
     <p class="pg-user__submit">
-      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save">添加用户</NpButton>
+      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save" data-np-pw-submit>添加用户</NpButton>
     </p>
   }
   else if (m.Existing is { } user)
@@ -119,12 +123,18 @@
     <NpSettings>
       @if (m.CanResetPassword)
       {
-        <NpSettingsRow For="np-user-new-password" Label="新密码">
-          <NpInput Id="np-user-new-password" Name="newPassword" Type="password" ShowPassword autocomplete="new-password" Error="@Error(m, "newPassword")" />
+        <NpSettingsRow For="np-user-new-password" Label="新密码" id="password">
+          <PasswordField Id="np-user-new-password" Name="newPassword" GenerateLabel="设置新密码" Collapsible Open="@(Error(m, "newPassword") is not null || Error(m, "newPasswordConfirm") is not null)" Error="@Error(m, "newPassword")" />
         </NpSettingsRow>
-        <NpSettingsRow For="np-user-new-password-again" Label="重复新密码">
-          <NpInput Id="np-user-new-password-again" Name="newPasswordConfirm" Type="password" autocomplete="new-password" Help="再输入新密码。改完 TA 要用新密码登录。" Error="@Error(m, "newPasswordConfirm")" />
-          <NpButton Type="submit" name="action" value="@UserEditService.Actions.Password">设置新密码</NpButton>
+        <NpSettingsRow For="np-user-new-password-again" Label="重复新密码" data-np-pw-confirm="np-user-new-password">
+          <NpInput Id="np-user-new-password-again" Name="newPasswordConfirm" Type="password" autocomplete="new-password" Help="再输入新密码。" Error="@Error(m, "newPasswordConfirm")" />
+        </NpSettingsRow>
+        @WeakRow("np-user-new-password")
+        <NpSettingsRow Label="会话" class="pg-user__sessions">
+          <div class="pg-user__sessions-box">
+            <button type="submit" class="np-btn" form="np-account-actions" name="action" value="@Endpoints.AccountActionEndpoints.DestroySessions" data-np-sessions data-np-sessions-user="@Str(user.Id)">注销所有会话</button>
+            <span class="np-help">@("注销 " + user.DisplayName + " 的所有会话。")</span>
+          </div>
         </NpSettingsRow>
       }
       else if (m.IsSelf)
@@ -153,10 +163,19 @@
     </NpSettings>
 
     <p class="pg-user__submit">
-      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save">更新用户</NpButton>
+      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save" data-np-pw-submit>更新用户</NpButton>
     </p>
   }
 </form>
+@if (m.Existing is { } sessionsUser && m.CanResetPassword)
+{
+  @* 「注销所有会话」的表单（没有脚本时提交过去；有脚本时 account.ts 就地完成） *@
+  <form method="post" action="@Endpoints.AccountActionEndpoints.Path" id="np-account-actions" class="np-sr">
+    <AntiforgeryToken />
+    <input type="hidden" name="userId" value="@Str(sessionsUser.Id)" />
+    <input type="hidden" name="returnUrl" value="@AdminPaths.UserEdit(sessionsUser.Id)" />
+  </form>
+}
 
 @code {
     private const string UsersPath = "/admin/users";
@@ -204,6 +223,17 @@
         var form = HttpContext.Request.Form;
         var action = form["action"].ToString() is { Length: > 0 } given ? given : UserEditService.Actions.Save;
         var input = UserEditService.Parse(form, _existing);
+        // 编辑别人时新密码跟着「更新用户」一起提交（WordPress 同一张表单）：先重置密码，没通过就不存资料
+        if (action == UserEditService.Actions.Save && _existing is { } other && _model.CanResetPassword && form["newPassword"].ToString().Trim().Length > 0)
+        {
+            var reset = await Edit.ResetPasswordAsync(other, form, Admin.Principal, cancellationToken);
+            if (reset is not UserEditOutcome.Saved)
+            {
+                _model = await Edit.RebuildAsync(_existing, input, Admin.Principal, reset, cancellationToken);
+                return;
+            }
+        }
+
         var outcome = (action, _existing) switch
         {
             (UserEditService.Actions.Password, { } target) => await Edit.ResetPasswordAsync(target, form, Admin.Principal, cancellationToken),
@@ -251,6 +281,14 @@
             <span class="pg-user__roles">@(Current(m).Count > 0 ? string.Join(", ", Current(m).Select(n => Label(m, n))) : m.IsNew ? "订阅者" : "无此站点的角色")</span>
             <span class="np-help">@(m.IsSelf ? "不能改自己的角色。" : "你没有改角色的权限。")</span>
           }
+        </NpSettingsRow>
+    };
+
+    /// <summary>「确认密码 · 确认使用弱密码」一行（WordPress .pw-weak）：平时藏着，强度是「非常弱 / 弱」时由 password.ts 露出来。</summary>
+    private static RenderFragment WeakRow(string passwordId) => __builder =>
+    {
+        <NpSettingsRow Label="确认密码" class="pg-user__weak" data-np-pw-weak="@passwordId" hidden>
+          <label class="np-check"><input type="checkbox" name="pw_weak" /><span class="np-check__text">确认使用弱密码</span></label>
         </NpSettingsRow>
     };
 
