@@ -38,6 +38,21 @@ public sealed record CommentListRow
     /// <summary>作者副行：登录名，或「访客 · 邮箱」。</summary>
     public string? AuthorSub { get; init; }
 
+    /// <summary>作者邮箱（访客填的，或登录用户的账户邮箱）；没有为 <see langword="null"/>。</summary>
+    public string? AuthorEmail { get; init; }
+
+    /// <summary>所属内容下已通过的评论数（「回复至」列的评论数气泡）。</summary>
+    public int ContentApproved { get; init; }
+
+    /// <summary>所属内容下待审的评论数（气泡右上角的红圈）。</summary>
+    public int ContentPending { get; init; }
+
+    /// <summary>只看所属内容下待审评论的地址。</summary>
+    public string? ContentPendingUrl { get; init; }
+
+    /// <summary>前台这条评论的地址（已通过且内容已发布时）。</summary>
+    public string? CommentUrl { get; init; }
+
     /// <summary>被回复的那条评论的作者名。</summary>
     public string? ReplyToName { get; init; }
 
@@ -105,6 +120,12 @@ public sealed record CommentListModel
     /// <summary>清除全部筛选后的地址。</summary>
     public required string ClearUrl { get; init; }
 
+    /// <summary>「提交于」列当前的排序方向：<c>asc</c>（最早的在前）/ <c>desc</c>（缺省，最新的在前）。</summary>
+    public string DateSorted { get; init; } = "desc";
+
+    /// <summary>点「提交于」表头切换排序的地址。</summary>
+    public string DateSortUrl { get; init; } = "";
+
     /// <summary>是否有筛选在生效。</summary>
     public bool IsFiltered => ContentFilterLabel is not null || Query.Search is not null;
 }
@@ -117,6 +138,9 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
 {
     /// <summary>正文超过这么多字符就折叠成两行。</summary>
     private const int ClampLength = 140;
+
+    /// <summary>查询串里「按提交时间正序」的值。</summary>
+    public const string DateOrder = "date";
 
     /// <summary>动作端点认的动作 ID。</summary>
     public static class Actions
@@ -148,7 +172,7 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
     /// <returns>文字、色调与图标。</returns>
     public static (string Label, NpTone Tone, string? Icon) Describe(string status) => status switch
     {
-        CommentStatus.Approved => ("已通过", NpTone.Success, null),
+        CommentStatus.Approved => ("已批准", NpTone.Success, null),
         CommentStatus.Pending => ("待审", NpTone.Warning, null),
         CommentStatus.Spam => ("垃圾", NpTone.Danger, null),
         CommentStatus.Trashed => ("回收站", NpTone.Neutral, "trash"),
@@ -163,7 +187,9 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
     {
         ArgumentNullException.ThrowIfNull(query);
         var contentId = query.Number("content") is { } id && id > 0 ? id : (long?)null;
-        var baseQuery = new CommentQuery { ContentId = contentId, Search = query.Search, Order = CommentOrder.NewestFirst };
+        // 「提交于」可排序（同 WordPress）：缺省最新的在前，order=date 最早的在前
+        var oldestFirst = query.Order == DateOrder;
+        var baseQuery = new CommentQuery { ContentId = contentId, Search = query.Search, Order = oldestFirst ? CommentOrder.OldestFirst : CommentOrder.NewestFirst };
 
         // 标签页计数：每个状态各取一条拿总数；「全部」是待审 + 已通过 + 垃圾（不含回收站）
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -180,7 +206,7 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
         {
             new(null, "全部", all, query.With("status", null), current is null, false),
             new(CommentStatus.Pending, "待审", counts[CommentStatus.Pending], query.With("status", CommentStatus.Pending), current == CommentStatus.Pending, counts[CommentStatus.Pending] > 0),
-            new(CommentStatus.Approved, "已通过", counts[CommentStatus.Approved], query.With("status", CommentStatus.Approved), current == CommentStatus.Approved, false),
+            new(CommentStatus.Approved, "已批准", counts[CommentStatus.Approved], query.With("status", CommentStatus.Approved), current == CommentStatus.Approved, false),
             new(CommentStatus.Spam, "垃圾", counts[CommentStatus.Spam], query.With("status", CommentStatus.Spam), current == CommentStatus.Spam, false),
             new(CommentStatus.Trashed, "回收站", counts[CommentStatus.Trashed], query.With("status", CommentStatus.Trashed), current == CommentStatus.Trashed, false),
         };
@@ -214,6 +240,15 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
             }
         }
 
+        // 「回复至」列的评论数气泡：每篇内容的已通过 / 待审条数（每篇各取两次总数）
+        var tallies = new Dictionary<long, (int Approved, int Pending)>();
+        foreach (var post in posts.Keys)
+        {
+            var approvedCount = await comments.QueryAsync(new CommentQuery { ContentId = post, Statuses = [CommentStatus.Approved], Page = 1, PageSize = 1 }, cancellationToken);
+            var pendingCount = await comments.QueryAsync(new CommentQuery { ContentId = post, Statuses = [CommentStatus.Pending], Page = 1, PageSize = 1 }, cancellationToken);
+            tallies[post] = (approvedCount.Total, pendingCount.Total);
+        }
+
         var replyTo = query.Number("reply");
         var full = query.Number("full");
         var rows = new List<CommentListRow>(page.Items.Count);
@@ -224,16 +259,23 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
             var content = posts.GetValueOrDefault(comment.ContentId);
             var type = content is null ? null : types.Find(content.Type);
             var clamped = comment.Body.Length > ClampLength && full != comment.Id;
+            var tally = tallies.GetValueOrDefault(comment.ContentId);
+            var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true ? null : permalinks.PermalinkFor(content);
             rows.Add(new CommentListRow
             {
                 Comment = comment,
                 AuthorName = author?.DisplayName ?? (comment.AuthorName.Length > 0 ? comment.AuthorName : null),
                 AuthorUrl = author is null ? null : "/admin/users/" + author.Id.ToString(CultureInfo.InvariantCulture),
                 AuthorSub = author?.UserName ?? (comment.AuthorEmail is { Length: > 0 } email ? "访客 · " + email : "访客"),
+                AuthorEmail = author?.Email ?? (comment.AuthorEmail is { Length: > 0 } guestEmail ? guestEmail : null),
+                ContentApproved = tally.Approved,
+                ContentPending = tally.Pending,
+                ContentPendingUrl = ListQuery.Parse(query.With("content", comment.ContentId.ToString(CultureInfo.InvariantCulture))).With("status", CommentStatus.Pending),
+                CommentUrl = contentUrl is not null && comment.Status == CommentStatus.Approved ? contentUrl + "#comment-" + key : null,
                 ReplyToName = comment.ParentId is { } parentId && parents.TryGetValue(parentId, out var parent) ? parent.AuthorName : null,
                 ContentTitle = content is null ? null : string.IsNullOrEmpty(content.Title) ? "(无标题)" : content.Title,
                 ContentEditUrl = content is null || type is null || !type.ShowInAdmin ? null : AdminPaths.ContentEdit(content.Type, content.Id),
-                ContentUrl = content is null || !content.IsPublished || type?.IsPublic != true ? null : permalinks.PermalinkFor(content),
+                ContentUrl = contentUrl,
                 ContentFilterUrl = query.With("content", comment.ContentId.ToString(CultureInfo.InvariantCulture)),
                 Clamped = clamped,
                 FullUrl = clamped ? query.With("full", key, resetPage: false) : null,
@@ -261,41 +303,43 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
             Rows = rows,
             Page = page,
             BulkActions = inTrash
-                ? [new CommentRowAction(Actions.Approve, "通过"), new CommentRowAction(Actions.Pending, "待审"), new CommentRowAction(Actions.Delete, "彻底删除", "is-danger", DeleteConfirm)]
-                : [new CommentRowAction(Actions.Approve, "通过"), new CommentRowAction(Actions.Pending, "待审"), new CommentRowAction(Actions.Spam, "垃圾"), new CommentRowAction(Actions.Trash, "回收站")],
+                ? [new CommentRowAction(Actions.Pending, "驳回"), new CommentRowAction(Actions.Approve, "批准"), new CommentRowAction(Actions.Delete, "永久删除", "is-danger", DeleteConfirm)]
+                : [new CommentRowAction(Actions.Pending, "驳回"), new CommentRowAction(Actions.Approve, "批准"), new CommentRowAction(Actions.Spam, "标记为垃圾评论"), new CommentRowAction(Actions.Trash, "移动至回收站")],
             InTrash = inTrash,
             ContentFilterLabel = contentLabel,
             ContentFilterRemoveUrl = contentId is null ? null : query.With("content", null),
             ClearUrl = query.Without(["content", "q", "full", "reply"]),
+            DateSorted = oldestFirst ? "asc" : "desc",
+            DateSortUrl = query.With("order", oldestFirst ? null : DateOrder),
         };
     }
 
-    /// <summary>按当前状态给出可去的状态（不含「回复」，它是链接）。</summary>
+    /// <summary>按当前状态给出可去的状态（不含「回复」，它是链接）；文字与颜色照 WordPress 的行操作：批准绿、驳回黄、垃圾与回收站红。</summary>
     private static List<CommentRowAction> RowActions(Comment comment, string key) => comment.Status switch
     {
         CommentStatus.Pending =>
         [
-            new CommentRowAction(Actions.Approve + ":" + key, "通过", "is-success"),
-            new CommentRowAction(Actions.Spam + ":" + key, "垃圾"),
-            new CommentRowAction(Actions.Trash + ":" + key, "回收站", "is-danger"),
+            new CommentRowAction(Actions.Approve + ":" + key, "批准", "is-success"),
+            new CommentRowAction(Actions.Spam + ":" + key, "标记为垃圾", "is-danger"),
+            new CommentRowAction(Actions.Trash + ":" + key, "移至回收站", "is-danger"),
         ],
         CommentStatus.Approved =>
         [
-            new CommentRowAction(Actions.Pending + ":" + key, "待审"),
-            new CommentRowAction(Actions.Spam + ":" + key, "垃圾"),
-            new CommentRowAction(Actions.Trash + ":" + key, "回收站", "is-danger"),
+            new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning"),
+            new CommentRowAction(Actions.Spam + ":" + key, "标记为垃圾", "is-danger"),
+            new CommentRowAction(Actions.Trash + ":" + key, "移至回收站", "is-danger"),
         ],
         CommentStatus.Spam =>
         [
-            new CommentRowAction(Actions.Approve + ":" + key, "通过", "is-success"),
-            new CommentRowAction(Actions.Pending + ":" + key, "待审"),
-            new CommentRowAction(Actions.Trash + ":" + key, "回收站", "is-danger"),
+            new CommentRowAction(Actions.Approve + ":" + key, "不是垃圾评论", "is-success"),
+            new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning"),
+            new CommentRowAction(Actions.Trash + ":" + key, "移至回收站", "is-danger"),
         ],
         _ =>
         [
-            new CommentRowAction(Actions.Approve + ":" + key, "通过", "is-success"),
-            new CommentRowAction(Actions.Pending + ":" + key, "待审"),
-            new CommentRowAction(Actions.Delete + ":" + key, "彻底删除", "is-danger", DeleteConfirm),
+            new CommentRowAction(Actions.Approve + ":" + key, "还原", "is-success"),
+            new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning"),
+            new CommentRowAction(Actions.Delete + ":" + key, "永久删除", "is-danger", DeleteConfirm),
         ],
     };
 }

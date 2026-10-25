@@ -7,7 +7,7 @@ using NetPress.Testing;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>用户列表页（35 P12）：列、角色徽标、搜索与角色筛选、删除对话框、删除动作端点、按能力的 403。</summary>
+/// <summary>用户列表页（照 WordPress users.php）：列、按角色的视图链接、搜索、删除确认页、删除动作端点、按能力的 403。</summary>
 public sealed partial class UsersTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -24,19 +24,20 @@ public sealed partial class UsersTests
         foreach (var name in new[] { "admin", "editor", "author", "subscriber" })
         {
             Assert.Contains(name + "显示名", html, StringComparison.Ordinal);
-            Assert.Contains($"<span class=\"np-who__sub\">{name}</span>", html, StringComparison.Ordinal);
+            Assert.Contains($">{name}</a>", html, StringComparison.Ordinal);
             Assert.Contains(name + "@example.com", html, StringComparison.Ordinal);
         }
 
-        // 角色徽标用角色的显示名；管理员是实心徽标，其它核心角色是普通徽标
-        Assert.Contains("np-badge--solid\">管理员</span>", html, StringComparison.Ordinal);
-        Assert.Contains("class=\"np-badge\">编辑</span>", html, StringComparison.Ordinal);
-        Assert.Contains("class=\"np-badge\">作者</span>", html, StringComparison.Ordinal);
-        Assert.Contains("class=\"np-badge\">订阅者</span>", html, StringComparison.Ordinal);
+        // 视图链接按角色（用角色的显示名，带人数）
+        Assert.Contains("全部<span class=\"np-views__count\">（5）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("管理员<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("编辑<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("订阅者<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
 
-        // 当前用户标「这是你」，并且没有删除自己的入口；状态列正常
-        Assert.Contains("这是你", html, StringComparison.Ordinal);
-        Assert.Contains("正常", html, StringComparison.Ordinal);
+        // 当前用户没有删除自己的入口
+        var self = await site.Site.Users.FindByNameAsync("admin", Ct);
+        Assert.NotNull(self);
+        Assert.DoesNotContain($"?delete={self.Id}", html, StringComparison.Ordinal);
 
         // 行操作：编辑进 P13；其他人可删（链接打开对话框）
         var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
@@ -48,8 +49,7 @@ public sealed partial class UsersTests
         // 筛选是 GET 表单：搜索框与角色下拉
         Assert.Contains("<form method=\"get\" action=\"/admin/users\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"q\"", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"np-filter-role\" name=\"role\"", html, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"administrator\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/users?role=administrator\"", html, StringComparison.Ordinal);
         // 没有批量端点，所以没有勾选列
         Assert.DoesNotContain("np-col-check", html, StringComparison.Ordinal);
     }
@@ -63,9 +63,8 @@ public sealed partial class UsersTests
         Assert.Contains("author显示名", search.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("editor显示名", search.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("subscriber显示名", search.Body, StringComparison.Ordinal);
-        // 筛选芯片与「清除全部」
-        Assert.Contains("np-chip", search.Body, StringComparison.Ordinal);
-        Assert.Contains("清除全部", search.Body, StringComparison.Ordinal);
+        // 标题旁的「搜索结果：」
+        Assert.Contains("搜索结果：<strong>author</strong>", search.Body, StringComparison.Ordinal);
 
         var role = await site.GetAsync("/admin/users?role=editor", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, role.StatusCode);
@@ -74,12 +73,11 @@ public sealed partial class UsersTests
         Assert.DoesNotContain("admin@example.com", role.Body, StringComparison.Ordinal);
 
         var none = await site.GetAsync("/admin/users?q=没有这个人", site.Admin, Ct);
-        Assert.Contains("没有匹配的用户", none.Body, StringComparison.Ordinal);
-        Assert.Contains("清除筛选", none.Body, StringComparison.Ordinal);
+        Assert.Contains("未找到用户。", none.Body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task 删除对话框要选接收内容的用户且不含被删的人自己()
+    public async Task 删除确认页要选接收内容的用户且不含被删的人自己()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var author = await site.Site.Users.FindByNameAsync("author", Ct);
@@ -87,13 +85,16 @@ public sealed partial class UsersTests
         var response = await site.GetAsync($"/admin/users?delete={author.Id}", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
-        Assert.Contains("删除用户「author显示名」？", html, StringComparison.Ordinal);
-        Assert.Contains("role=\"alertdialog\"", html, StringComparison.Ordinal);
+        // 整页换成删除确认页（照 users.php?action=delete）：这一页本身就是确认，confirm 随表单带上
+        Assert.Contains("<h1 class=\"np-h1\">删除用户</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("您已指定删除此用户：", html, StringComparison.Ordinal);
+        Assert.Contains("<strong>author</strong>", html, StringComparison.Ordinal);
         Assert.Contains($"action=\"{UserActionEndpoints.UsersPath}\"", html, StringComparison.Ordinal);
-        Assert.Contains("把 TA 的内容转移给", html, StringComparison.Ordinal);
-        Assert.Contains("我知道这不可恢复", html, StringComparison.Ordinal);
+        Assert.Contains("将所有内容归属给：", html, StringComparison.Ordinal);
         Assert.Contains("name=\"reassignTo\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"confirm\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"confirm\" value=\"1\"", html, StringComparison.Ordinal);
+        Assert.Contains(">确认删除<", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("pg-users__table", html, StringComparison.Ordinal);
         Assert.Contains($"name=\"id\" value=\"{author.Id}\"", html, StringComparison.Ordinal);
 
         // 转移下拉里有其他用户，没有被删的人自己
@@ -106,11 +107,12 @@ public sealed partial class UsersTests
         Assert.NotNull(editor);
         Assert.Contains(editor.Id.ToString(CultureInfo.InvariantCulture), options);
 
-        // 删自己：不给对话框
+        // 删自己：不给确认页，还是列表
         var self = await site.Site.Users.FindByNameAsync("admin", Ct);
         Assert.NotNull(self);
         var mine = await site.GetAsync($"/admin/users?delete={self.Id}", site.Admin, Ct);
-        Assert.DoesNotContain("role=\"alertdialog\"", mine.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("删除用户</h1>", mine.Body, StringComparison.Ordinal);
+        Assert.Contains("pg-users__table", mine.Body, StringComparison.Ordinal);
     }
 
     [Fact]

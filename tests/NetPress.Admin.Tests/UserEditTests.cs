@@ -11,7 +11,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>用户编辑 / 新建页（35 P13）：静态表单由 Blazor 表单处理接 POST；新建、改资料、角色（要 users:promote，改自己的不行）、重置密码、解锁、按能力的 403。</summary>
+/// <summary>用户编辑 / 新建页（照 WordPress user-edit.php / user-new.php）：静态表单由 Blazor 表单处理接 POST；新建、改资料、角色（要 users:promote，改自己的不行）、重置密码、解锁、按能力的 403。</summary>
 public sealed partial class UserEditTests
 {
     private const string NewPath = "/admin/users/new";
@@ -51,7 +51,9 @@ public sealed partial class UserEditTests
         Assert.Contains("正常", edit.Body, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/users?delete={author.Id}\"", edit.Body, StringComparison.Ordinal);
         Assert.Contains("/author/", edit.Body, StringComparison.Ordinal);
-        Assert.Contains(">保存<", edit.Body, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"np-h1\">编辑用户 author显示名</h1>", edit.Body, StringComparison.Ordinal);
+        Assert.Contains(">更新用户<", edit.Body, StringComparison.Ordinal);
+        Assert.Contains("用户名不可更改。", edit.Body, StringComparison.Ordinal);
         // 登录名只读，所以不作为字段提交
         Assert.DoesNotContain("name=\"userName\"", edit.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"password\"", edit.Body, StringComparison.Ordinal);
@@ -201,10 +203,10 @@ public sealed partial class UserEditTests
         var path = $"/admin/users/{author.Id}";
         var page = await site.GetAsync(path, site.Editor, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        // 角色只读：没有复选框，只有徽标与一句说明
+        // 角色只读：没有复选框，只有角色名与一句说明
         Assert.DoesNotContain("name=\"roles.present\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("你没有改角色的权限。", page.Body, StringComparison.Ordinal);
-        Assert.Contains("np-badge\">作者</span>", page.Body, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"pg-user__roles\">作者</span>", page.Body, StringComparison.Ordinal);
         // 没有 users:delete，所以也没有删除入口
         Assert.DoesNotContain("?delete=", page.Body, StringComparison.Ordinal);
 
@@ -230,7 +232,7 @@ public sealed partial class UserEditTests
         // 自己既不能删也不能在这里重置密码
         Assert.DoesNotContain("?delete=", page.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"newPassword\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("在「我的账户」里改。", page.Body, StringComparison.Ordinal);
+        Assert.Contains("「个人资料」</a>里改。", page.Body, StringComparison.Ordinal);
 
         var (fields, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("email", "admin@example.com"), ("displayName", "管理员本人"), ("roles.present", "1"), ("roles", "subscriber"));
         var saved = await site.FormAsync(path, fields, site.Admin, headers, Ct);

@@ -1,17 +1,19 @@
-@* 用户编辑 / 新建（35 P13）：整页一张静态表单，由 Blazor 的表单处理（@formname）接 POST——没通过时用户填的值原样回到页面；
-   成功就写闪存 cookie 并跳到 /admin/users/{id}。三个动作：save（保存资料，新建时连密码）、password（重置别人的密码）、unlock（解锁）。
-   登录名创建后只读；角色要 users:promote 才可编辑，改自己的角色一律不行；删除走列表页已有的确认对话框。
+@* 添加用户 / 编辑用户（照 WordPress user-new.php 与 user-edit.php）：整页 form-table（左 200 标签、右控件 + 一句说明），没有卡片。
+   新建：一句「新建用户，并将用户加入此站点。」+ 一张表 +「添加用户」；编辑：标题「编辑用户 名字」+「添加用户」，
+   分区「显示名称 / 联系信息 / 关于该用户 / 账户管理」，最后「更新用户」。
+   整页一张静态表单，由 Blazor 的表单处理（@formname）接 POST——没通过时用户填的值原样回到页面；成功就写闪存 cookie 并跳到 /admin/users/{id}。
+   三个动作：save（保存资料，新建时连密码）、password（重置别人的密码）、unlock（解锁）。表单开头藏一个 save 按钮，输入框里回车走保存而不是别的动作。
+   登录名创建后只读；角色要 users:promote 才可编辑，改自己的角色一律不行；删除走列表页的删除确认页。
    头像的「选择」由 npui.js 的媒体选择器接管；没有 JS 时已有的值照常提交。 *@
 @page "/admin/users/new"
 @page "/admin/users/{Id:long}"
 @inherits AdminPage
 @inject UserEditService Edit
-@inject AdminClock Clock
 @inject NavigationManager Navigation
 <PageTitle>@_title · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@_title" BackUrl="@UsersPath" BackLabel="用户" />
+  <NpPageHeader Title="@_title" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -23,157 +25,147 @@
   var m = _model;
   var input = m.Input;
 }
-<form method="post" @formname="user" @onsubmit="SubmitAsync" id="np-user" data-np-confirm-leave>
+<NpPageHeader Title="@(m.Existing is { } shown ? "编辑用户 " + shown.DisplayName : _title)">
+  <Actions>
+    @if (!m.IsNew && _canCreate)
+    {
+      <NpButton Href="@UsersNewPath" Size="NpSize.Sm">添加用户</NpButton>
+    }
+  </Actions>
+</NpPageHeader>
+
+<form method="post" @formname="user" @onsubmit="SubmitAsync" id="np-user" class="pg-user" data-np-confirm-leave>
   <AntiforgeryToken />
+  @* 回车提交时浏览器用表单里的第一个提交按钮：放一个看不见的「保存」在最前面 *@
+  <button type="submit" name="action" value="@UserEditService.Actions.Save" class="np-sr" tabindex="-1" aria-hidden="true">@(m.IsNew ? "添加用户" : "更新用户")</button>
   @if (m.Existing is { } current)
   {
     <input type="hidden" name="id" value="@current.Id" />
     <input type="hidden" name="version" value="@input.Version" />
   }
 
-  <NpPageHeader Title="@_title" BackUrl="@UsersPath" BackLabel="用户" class="pg-user__head">
-    <Actions>
-      @if (m.AuthorUrl is { } authorUrl)
-      {
-        <a class="np-btn np-btn--ghost" href="@authorUrl" target="_blank" rel="noopener" data-enhance-nav="false"><NpIcon Name="external" Size="16" />作者归档</a>
-      }
-      @if (m.CanDelete && m.Existing is { } target)
-      {
-        <a class="np-btn np-btn--danger-quiet" href="@(UsersPath + "?delete=" + Str(target.Id))"><NpIcon Name="trash" Size="16" />删除</a>
-      }
-      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save">@(m.IsNew ? "添加用户" : "保存")</NpButton>
-    </Actions>
-  </NpPageHeader>
-
   @if (m.Errors.Count > 0 || m.FieldErrors.Count > 0)
   {
     <NpErrorSummary Errors="@([.. m.Errors, .. m.FieldErrors.Values])" />
   }
 
-  <div class="np-edit">
-    <div class="np-stack">
-      <NpCard Title="账户">
-        <div class="np-stack">
-          <div class="np-field-row">
-            @if (m.IsNew)
-            {
-              <NpInput Id="np-user-name" Name="userName" Label="登录名" Value="@input.UserName" Required AutoFocus MaxLength="100" Error="@Error(m, "userName")" />
-            }
-            else
-            {
-              <NpInput Id="np-user-name" Label="登录名" Value="@input.UserName" ReadOnly Help="创建后不可改。" />
-            }
-            <NpInput Id="np-user-email" Name="email" Type="email" Label="邮箱" Value="@input.Email" Required MaxLength="200" Error="@Error(m, "email")" />
-          </div>
-          <NpInput Id="np-user-display" Name="displayName" Label="显示名" Value="@input.DisplayName" MaxLength="100" Help="@(m.IsNew ? "留空同登录名。" : null)" />
-          @if (m.IsNew)
-          {
-            <div class="np-field-row">
-              <NpInput Id="np-user-password" Name="password" Type="password" Label="密码" Required ShowPassword Error="@Error(m, "password")" />
-              <NpInput Id="np-user-password-again" Name="passwordConfirm" Type="password" Label="确认密码" Required Error="@Error(m, "passwordConfirm")" />
-            </div>
-          }
-        </div>
-      </NpCard>
+  @if (m.IsNew)
+  {
+    <p class="pg-user__intro">新建用户，并将用户加入此站点。</p>
+    <NpSettings>
+      <NpSettingsRow For="np-user-name" Label="用户名 （必填）">
+        <NpInput Id="np-user-name" Name="userName" Value="@input.UserName" aria-required="true" AutoFocus MaxLength="100" Error="@Error(m, "userName")" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-user-email" Label="邮箱 （必填）">
+        <NpInput Id="np-user-email" Name="email" Type="email" Value="@input.Email" aria-required="true" MaxLength="200" Error="@Error(m, "email")" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-user-display" Label="显示名称">
+        <NpInput Id="np-user-display" Name="displayName" Value="@input.DisplayName" MaxLength="100" Help="留空同用户名。" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-user-slug" Label="别名">
+        <NpInput Id="np-user-slug" Name="slug" Value="@input.Slug" MaxLength="200" Help="@SlugHelp(m)" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-user-password" Label="密码 （必填）">
+        <NpInput Id="np-user-password" Name="password" Type="password" ShowPassword autocomplete="new-password" Error="@Error(m, "password")" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-user-password-again" Label="重复密码 （必填）">
+        <NpInput Id="np-user-password-again" Name="passwordConfirm" Type="password" autocomplete="new-password" Help="再次输入密码。" Error="@Error(m, "passwordConfirm")" />
+      </NpSettingsRow>
+      @RolesRow(m)
+      <NpSettingsRow For="np-user-bio" Label="个人说明">
+        <NpTextarea Id="np-user-bio" Name="bio" Value="@input.Bio" Rows="5" MaxLength="300" Help="分享关于此用户的一些信息。可能会被公开。" />
+      </NpSettingsRow>
+      @AvatarRow(m)
+    </NpSettings>
+    <p class="pg-user__submit">
+      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save">添加用户</NpButton>
+    </p>
+  }
+  else if (m.Existing is { } user)
+  {
+    <h2 class="np-settings__title">显示名称</h2>
+    <NpSettings>
+      <NpSettingsRow For="np-user-name" Label="用户名">
+        <span class="pg-user__inline">
+          <input class="np-input" id="np-user-name" value="@input.UserName" readonly aria-describedby="np-user-name-note" />
+          <span class="np-help" id="np-user-name-note">用户名不可更改。</span>
+        </span>
+      </NpSettingsRow>
+      @RolesRow(m)
+      <NpSettingsRow For="np-user-display" Label="显示名称">
+        <NpInput Id="np-user-display" Name="displayName" Value="@input.DisplayName" MaxLength="100" />
+      </NpSettingsRow>
+      <NpSettingsRow For="np-user-slug" Label="别名">
+        <NpInput Id="np-user-slug" Name="slug" Value="@input.Slug" MaxLength="200" Help="@SlugHelp(m)" />
+      </NpSettingsRow>
+    </NpSettings>
 
-      <NpCard Title="个人资料">
-        <div class="np-stack">
-          <NpInput Id="np-user-slug" Name="slug" Label="别名" Value="@input.Slug" Mono Prefix="@m.SlugPrefix" MaxLength="200" Help="@(m.IsNew ? "作者归档地址；留空按显示名生成。" : "作者归档地址；改后旧地址失效。")" />
-          <NpTextarea Id="np-user-bio" Name="bio" Label="简介" Value="@input.Bio" Rows="3" MaxLength="300" ShowCount />
-          <NpMediaField Id="np-user-avatar" Name="avatarMediaId" Label="头像" Value="@input.AvatarMediaId" Url="@m.Avatar?.Url" FileName="@m.Avatar?.Name" Mime="image/" Help="正方形，至少 200 × 200。" />
-        </div>
-      </NpCard>
-    </div>
+    <h2 class="np-settings__title">联系信息</h2>
+    <NpSettings>
+      <NpSettingsRow For="np-user-email" Label="邮箱 （必填）">
+        <NpInput Id="np-user-email" Name="email" Type="email" Value="@input.Email" aria-required="true" MaxLength="200" Error="@Error(m, "email")" />
+      </NpSettingsRow>
+    </NpSettings>
 
-    <div class="np-stack">
-      <NpCollapse Id="np-user-roles" Title="角色" Open>
-        @if (m.CanEditRoles)
+    <h2 class="np-settings__title">关于该用户</h2>
+    <NpSettings>
+      <NpSettingsRow For="np-user-bio" Label="个人说明">
+        <NpTextarea Id="np-user-bio" Name="bio" Value="@input.Bio" Rows="5" MaxLength="300" Help="分享关于此用户的一些信息。可能会被公开。" />
+      </NpSettingsRow>
+      @AvatarRow(m)
+    </NpSettings>
+
+    <h2 class="np-settings__title">账户管理</h2>
+    <NpSettings>
+      @if (m.CanResetPassword)
+      {
+        <NpSettingsRow For="np-user-new-password" Label="新密码">
+          <NpInput Id="np-user-new-password" Name="newPassword" Type="password" ShowPassword autocomplete="new-password" Error="@Error(m, "newPassword")" />
+        </NpSettingsRow>
+        <NpSettingsRow For="np-user-new-password-again" Label="重复新密码">
+          <NpInput Id="np-user-new-password-again" Name="newPasswordConfirm" Type="password" autocomplete="new-password" Help="再输入新密码。改完 TA 要用新密码登录。" Error="@Error(m, "newPasswordConfirm")" />
+          <NpButton Type="submit" name="action" value="@UserEditService.Actions.Password">设置新密码</NpButton>
+        </NpSettingsRow>
+      }
+      else if (m.IsSelf)
+      {
+        <NpSettingsRow Label="新密码">
+          <span>在<a href="@AdminPaths.Account">「个人资料」</a>里改。</span>
+        </NpSettingsRow>
+      }
+      <NpSettingsRow Label="账户状态">
+        @if (user.IsLockedOut)
         {
-          <input type="hidden" name="roles.present" value="1" />
-          <fieldset class="np-fieldset">
-            <legend class="np-sr">角色</legend>
-            <div class="np-choice-list">
-              @foreach (var role in m.Roles)
-              {
-                <label class="np-check">
-                  <input type="checkbox" name="roles" value="@role.Name" checked="@Has(m, role.Name)" />
-                  <span class="np-check__text">@role.Label</span>
-                </label>
-              }
-            </div>
-          </fieldset>
+          <span>已锁定</span>
+          <NpButton Type="submit" name="action" value="@UserEditService.Actions.Unlock">解锁</NpButton>
         }
         else
         {
-          @if (Current(m).Count > 0)
-          {
-            <span class="np-row pg-user__roles">
-              @foreach (var name in Current(m))
-              {
-                <NpBadge>@Label(m, name)</NpBadge>
-              }
-            </span>
-          }
-          else if (m.IsNew)
-          {
-            <span class="np-text-sm np-muted">新用户是订阅者。</span>
-          }
-          else
-          {
-            <span class="np-text-sm np-muted">没有角色。</span>
-          }
-          <span class="np-help">@(m.IsSelf ? "不能改自己的角色。" : "你没有改角色的权限。")</span>
+          <span>正常</span>
         }
-      </NpCollapse>
-
-      @if (m.Existing is { } user)
+      </NpSettingsRow>
+      @if (m.CanDelete)
       {
-        <NpCollapse Id="np-user-state" Title="账户状态" Open>
-          <div class="np-row pg-user__state">
-            <span class="@(user.IsLockedOut ? "np-status np-status--warning" : "np-status np-status--success")">@(user.IsLockedOut ? "已锁定" : "正常")</span>
-            @if (user.IsLockedOut)
-            {
-              <NpButton Type="submit" Size="NpSize.Sm" Icon="lock" name="action" value="@UserEditService.Actions.Unlock">解锁</NpButton>
-            }
-          </div>
-          <dl class="np-dl">
-            <dt>注册时间</dt>
-            <dd><time datetime="@user.CreatedAt.ToString("O")" title="@Clock.Full(user.CreatedAt)">@Clock.Brief(user.CreatedAt)</time></dd>
-            <dt>上次更新</dt>
-            <dd><time datetime="@user.UpdatedAt.ToString("O")" title="@Clock.Full(user.UpdatedAt)">@Clock.Brief(user.UpdatedAt)</time></dd>
-          </dl>
-        </NpCollapse>
-
-        @if (m.CanResetPassword)
-        {
-          <NpCollapse Id="np-user-reset" Title="重置密码" Open>
-            <ChildContent>
-              <NpInput Id="np-user-new-password" Name="newPassword" Type="password" Label="新密码" ShowPassword Error="@Error(m, "newPassword")" />
-              <NpInput Id="np-user-new-password-again" Name="newPasswordConfirm" Type="password" Label="确认新密码" Error="@Error(m, "newPasswordConfirm")" />
-              <span class="np-help">改完 TA 要用新密码登录。</span>
-            </ChildContent>
-            <Footer>
-              <NpButton Type="submit" Icon="key" name="action" value="@UserEditService.Actions.Password">重置密码</NpButton>
-            </Footer>
-          </NpCollapse>
-        }
-        else if (m.IsSelf)
-        {
-          <NpCollapse Id="np-user-reset" Title="密码" Open>
-            <span class="np-text-sm np-muted">在「我的账户」里改。</span>
-          </NpCollapse>
-        }
+        <NpSettingsRow Label="删除用户">
+          <a class="np-btn np-btn--danger-quiet" href="@(UsersPath + "?delete=" + Str(user.Id))">删除此用户</a>
+        </NpSettingsRow>
       }
-    </div>
-  </div>
+    </NpSettings>
+
+    <p class="pg-user__submit">
+      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save">更新用户</NpButton>
+    </p>
+  }
 </form>
 
 @code {
     private const string UsersPath = "/admin/users";
+    private const string UsersNewPath = "/admin/users/new";
 
     private UserEditModel? _model;
     private User? _existing;
     private string _title = "";
+    private bool _canCreate;
 
     /// <summary>用户 ID；新建没有。</summary>
     [Parameter]
@@ -198,6 +190,7 @@
 
         _existing = model.Existing;
         _model = model;
+        _canCreate = Id is not null && await Admin.HasAsync(NetPress.Users.Capabilities.UsersCreate, cancellationToken);
     }
 
     private async Task SubmitAsync()
@@ -232,6 +225,45 @@
                 return;
         }
     }
+
+    /// <summary>角色一行：能改时是复选框列表（NetPress 允许多个角色，WordPress 是单选下拉），不能改时是文字 + 原因。</summary>
+    private RenderFragment RolesRow(UserEditModel m) => __builder =>
+    {
+        <NpSettingsRow Label="角色">
+          @if (m.CanEditRoles)
+          {
+            <input type="hidden" name="roles.present" value="1" />
+            <fieldset class="np-fieldset">
+              <legend class="np-sr">角色</legend>
+              <div class="np-choice-list">
+                @foreach (var role in m.Roles)
+                {
+                  <label class="np-check">
+                    <input type="checkbox" name="roles" value="@role.Name" checked="@Has(m, role.Name)" />
+                    <span class="np-check__text">@role.Label</span>
+                  </label>
+                }
+              </div>
+            </fieldset>
+          }
+          else
+          {
+            <span class="pg-user__roles">@(Current(m).Count > 0 ? string.Join(", ", Current(m).Select(n => Label(m, n))) : m.IsNew ? "订阅者" : "无此站点的角色")</span>
+            <span class="np-help">@(m.IsSelf ? "不能改自己的角色。" : "你没有改角色的权限。")</span>
+          }
+        </NpSettingsRow>
+    };
+
+    /// <summary>资料图片一行（WordPress 的「资料图片」）。</summary>
+    private RenderFragment AvatarRow(UserEditModel m) => __builder =>
+    {
+        <NpSettingsRow For="np-user-avatar" Label="资料图片">
+          <NpMediaField Id="np-user-avatar" Name="avatarMediaId" Value="@m.Input.AvatarMediaId" Url="@m.Avatar?.Url" FileName="@m.Avatar?.Name" Mime="image/" Help="正方形，至少 200 × 200。" />
+        </NpSettingsRow>
+    };
+
+    private static string SlugHelp(UserEditModel m) =>
+        "作者归档地址：" + m.SlugPrefix + (string.IsNullOrEmpty(m.Input.Slug) ? "别名" : m.Input.Slug) + (m.IsNew ? "；留空按显示名称生成。" : "；改后旧地址失效。");
 
     private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 

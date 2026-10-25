@@ -24,8 +24,8 @@ public sealed partial class AccountTests
         var response = await site.GetAsync(Path, site.Author, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
-        Assert.Contains("<h1 class=\"np-h1\">我的账户</h1>", html, StringComparison.Ordinal);
-        Assert.Contains("<title>我的账户 · ", html, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"np-h1\">个人资料</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>个人资料 · ", html, StringComparison.Ordinal);
 
         // 资料表单回填的是本人的值
         Assert.Contains("name=\"displayName\" value=\"author显示名\"", html, StringComparison.Ordinal);
@@ -34,11 +34,10 @@ public sealed partial class AccountTests
         Assert.Contains("name=\"slug\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"bio\"", html, StringComparison.Ordinal);
 
-        // 登录名与角色只读：只在 dl 里显示，没有对应的输入框
-        Assert.Contains("<dt>登录名</dt>", html, StringComparison.Ordinal);
-        Assert.Contains("<dd>author</dd>", html, StringComparison.Ordinal);
-        Assert.Contains("<dt>角色</dt>", html, StringComparison.Ordinal);
-        Assert.Contains("<dd>作者</dd>", html, StringComparison.Ordinal);
+        // 用户名与角色只读（照 profile.php：只读输入框 +「用户名不可更改。」），不作为字段提交
+        Assert.Contains("value=\"author\" readonly", html, StringComparison.Ordinal);
+        Assert.Contains("用户名不可更改。", html, StringComparison.Ordinal);
+        Assert.Contains("<span>作者</span>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"userName\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"roles\"", html, StringComparison.Ordinal);
 

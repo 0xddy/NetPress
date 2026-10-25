@@ -12,7 +12,7 @@ namespace NetPress.Admin.Endpoints;
 
 /// <summary>
 /// 术语页（35 P07）的表单动作：左栏的新建 / 编辑与行上的删除都提交到 <c>POST /admin/_actions/terms</c>，
-/// 做完写闪存 cookie、302 回列表。字段：<c>taxonomy</c>、<c>action</c>（<c>save</c> / <c>delete:{id}</c>）、
+/// 做完写闪存 cookie、302 回列表。字段：<c>taxonomy</c>、<c>action</c>（<c>save</c> / <c>delete:{id}</c> / 批量的 <c>delete</c> + <c>ids</c>）、
 /// <c>id</c>、<c>version</c>、<c>name</c>、<c>slug</c>、<c>parentId</c>、<c>description</c>、<c>field.{名}</c>、<c>returnUrl</c>、防伪令牌。
 /// 保存没通过时把原因拼进回跳地址的 <c>error</c>（多条用 <c>|</c> 分隔），页面用 <c>NpErrorSummary</c> 列出来。
 /// </summary>
@@ -72,6 +72,14 @@ public static class TermActionEndpoints
         }
 
         var action = form["action"].ToString();
+        if (action == "delete")
+        {
+            // 列表底下的批量删除（同 WordPress edit-tags.php 的「批量操作 → 删除」）：勾选的 ids
+            await DeleteManyAsync(http, terms, form["ids"], cancellationToken);
+            http.Response.Redirect(Done(returnUrl));
+            return;
+        }
+
         if (action.StartsWith("delete:", StringComparison.Ordinal))
         {
             await DeleteAsync(http, terms, action["delete:".Length..], cancellationToken);
@@ -112,6 +120,39 @@ public static class TermActionEndpoints
         {
             AdminFlash.Error(http.Response, exception.Message);
         }
+    }
+
+    private static async Task DeleteManyAsync(HttpContext http, ITermStore terms, Microsoft.Extensions.Primitives.StringValues raw, CancellationToken cancellationToken)
+    {
+        var ids = raw
+            .Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0)
+            .Where(static id => id > 0)
+            .Distinct()
+            .ToList();
+        if (ids.Count == 0)
+        {
+            AdminFlash.Error(http.Response, "没有选中任何项。");
+            return;
+        }
+
+        var deleted = 0;
+        try
+        {
+            foreach (var id in ids)
+            {
+                if (await terms.DeleteAsync(id, cancellationToken))
+                {
+                    deleted++;
+                }
+            }
+        }
+        catch (ContentException exception)
+        {
+            AdminFlash.Error(http.Response, exception.Message);
+            return;
+        }
+
+        AdminFlash.Success(http.Response, "已删除 " + deleted.ToString(CultureInfo.InvariantCulture) + " 项。");
     }
 
     private static async Task<string> SaveAsync(
