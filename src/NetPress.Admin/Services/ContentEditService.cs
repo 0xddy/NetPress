@@ -1060,9 +1060,55 @@ public sealed class ContentEditService(
         var parents = new List<NpOption>();
         if (type.Supports.HasFlag(ContentFeature.Hierarchy))
         {
+            // 照 WordPress 页面属性框的 wp_dropdown_pages：按树排、每层缩进三个空格；自己和自己的子孙不能当父级（exclude_tree）
             parents.Add(new NpOption("", "（无父级）"));
             var page = await contents.QueryAsync(new ContentQuery { Types = [type.Name], Statuses = [.. ContentStatus.All.Where(static s => s != ContentStatus.Trashed)], PageSize = 200, Order = ContentOrder.TitleAscending }, cancellationToken);
-            parents.AddRange(page.Items.Where(c => c.Id != existing?.Id).Select(static c => new NpOption(c.Id.ToString(CultureInfo.InvariantCulture), string.IsNullOrEmpty(c.Title) ? "(无标题)" : c.Title)));
+            var byParent = page.Items.GroupBy(static c => c.ParentId ?? 0).ToDictionary(static g => g.Key, static g => g.ToList());
+            var seen = new HashSet<long>();
+            void Walk(long parent, int depth)
+            {
+                if (!byParent.TryGetValue(parent, out var children))
+                {
+                    return;
+                }
+
+                foreach (var child in children)
+                {
+                    if (child.Id == existing?.Id || !seen.Add(child.Id))
+                    {
+                        continue;
+                    }
+
+                    parents.Add(new NpOption(child.Id.ToString(CultureInfo.InvariantCulture), new string(' ', depth * 3) + (string.IsNullOrEmpty(child.Title) ? "（无标题）" : child.Title)));
+                    Walk(child.Id, depth + 1);
+                }
+            }
+
+            Walk(0, 0);
+            if (existing is not null)
+            {
+                seen.Add(existing.Id);
+            }
+
+            // 父级不在列表里的（分页截断）兜底排在最后；自己的子孙在 Walk 里已经跳过了
+            var descendants = new HashSet<long>();
+            void Mark(long id)
+            {
+                foreach (var child in byParent.GetValueOrDefault(id) ?? [])
+                {
+                    if (descendants.Add(child.Id))
+                    {
+                        Mark(child.Id);
+                    }
+                }
+            }
+
+            if (existing is not null)
+            {
+                Mark(existing.Id);
+            }
+
+            parents.AddRange(page.Items.Where(c => !seen.Contains(c.Id) && !descendants.Contains(c.Id)).Select(static c => new NpOption(c.Id.ToString(CultureInfo.InvariantCulture), string.IsNullOrEmpty(c.Title) ? "（无标题）" : c.Title)));
         }
 
         var taxonomyPanels = new List<ContentEditTaxonomy>();

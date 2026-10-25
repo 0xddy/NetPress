@@ -11,8 +11,10 @@ namespace NetPress.Admin.Endpoints;
 
 /// <summary>
 /// 后台静态页的表单动作（35 G2 / P04）：列表页的行操作与批量操作提交到 <c>POST /admin/_actions/content</c>，
-/// 做完写闪存 cookie、302 回列表。字段：<c>type</c>、<c>action</c>（<c>trash</c> / <c>restore</c> / <c>delete</c> / <c>publish</c> / <c>bulk:{id}</c>，
-/// 行操作把 ID 带在动作里 <c>trash:42</c>）、<c>ids</c>（多个）、<c>returnUrl</c>、防伪令牌。对象级授权逐条判定，没权限的算失败、不中断。
+/// 做完 302 回列表，地址带上结果（照 WordPress edit.php：<c>trashed=N&amp;ids=…</c> / <c>untrashed</c> / <c>deleted</c> / <c>updated</c>，页面在标题下出提示，
+/// 移到回收站的带「撤销」），有失败的另写闪存 cookie。字段：<c>type</c>、<c>action</c>（<c>trash</c> / <c>restore</c> / <c>delete</c> / <c>publish</c> /
+/// <c>edit</c>（批量编辑）/ <c>empty-trash</c> / <c>bulk:{id}</c>，行操作把 ID 带在动作里 <c>trash:42</c>）、<c>ids</c>（多个）、<c>returnUrl</c>、防伪令牌。
+/// 对象级授权逐条判定，没权限的算失败、不中断。
 /// </summary>
 public static class AdminActionEndpoints
 {

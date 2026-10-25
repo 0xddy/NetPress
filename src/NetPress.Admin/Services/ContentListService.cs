@@ -221,7 +221,7 @@ public sealed class ContentListService(
         /// <summary>发布。</summary>
         public const string Publish = "publish";
 
-        /// <summary>批量编辑（同 WordPress 的「编辑」，表单在列表顶上就地展开）。</summary>
+        /// <summary>批量编辑（同 WordPress 的「批量编辑」，表单在列表顶上就地展开）。</summary>
         public const string Edit = "edit";
 
         /// <summary>清空回收站（同 WordPress 的 delete_all）。</summary>
@@ -364,7 +364,7 @@ public sealed class ContentListService(
         {
             if (quick is not null)
             {
-                bulk.Add((Actions.Edit, "编辑", false));
+                bulk.Add((Actions.Edit, "批量编辑", false));
             }
 
             if (canPublish)

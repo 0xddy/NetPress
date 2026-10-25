@@ -11,7 +11,7 @@
 
 import { closeDetails } from "./slide";
 import { speak } from "./speak";
-import { closestFrom, make } from "./util";
+import { closestFrom, icon, make } from "./util";
 
 let installed = false;
 
@@ -462,7 +462,7 @@ function setTags(box: HTMLElement, list: string[], notify = true): void {
       remove.className = "pg-tags__remove";
       remove.dataset["npTagRemove"] = name;
       remove.setAttribute("aria-label", `移除标签项目： ${name}`);
-      remove.innerHTML = '<span aria-hidden="true">×</span>';
+      remove.append(icon("close", 20));
       li.append(remove, document.createTextNode(" " + name));
       return li;
     }),

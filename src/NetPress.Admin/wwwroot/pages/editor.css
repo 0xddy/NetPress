@@ -169,10 +169,12 @@
 .pg-tags__add { display: flex; gap: 8px; }
 .pg-tags__add .np-input { flex: 1 1 auto; }
 .pg-tags__howto { margin: 13px 0 6px; }
-.pg-tags__list { list-style: none; margin: 0; padding: 0; }
-.pg-tags__list li { display: inline-flex; align-items: center; gap: 2px; margin: 0 16px 4px 0; line-height: 1.8; }
-.pg-tags__remove { width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--npa-r-full); background: var(--npa-text-3); color: var(--npa-surface); font-size: var(--npa-fs-lg); line-height: 1; cursor: pointer; }
-.pg-tags__remove:hover { background: var(--npa-danger-solid); }
+/* 标签列表（WordPress .tagchecklist）：左缩 14，每个标签左浮、右距 25；前面一个主题色的细 ×（Dashicons no-alt 的样子），悬停 / 聚焦变红 */
+.pg-tags__list { list-style: none; margin: 0 0 0 14px; padding: 0; overflow: auto; }
+.pg-tags__list li { float: left; max-width: 100%; margin-right: 25px; overflow: hidden; font-size: var(--npa-fs-md); line-height: 1.8; text-overflow: ellipsis; cursor: default; }
+.pg-tags__remove { position: absolute; width: 24px; height: 24px; margin: 0 0 0 -19px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--npa-r-full); background: none; color: var(--npa-accent); cursor: pointer; }
+.pg-tags__remove:hover, .pg-tags__remove:focus-visible { color: var(--npa-danger-on-dark); }
+.pg-tags__remove:focus-visible { box-shadow: var(--npa-focus-shadow); outline: 2px solid transparent; }
 
 /* 属性框（父级 / 模板 / 排序） */
 .pg-attrs__label { margin: 1em 0 0.5em; font-weight: var(--npa-fw-semibold); }

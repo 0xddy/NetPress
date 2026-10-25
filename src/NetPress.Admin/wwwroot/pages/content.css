@@ -38,7 +38,8 @@
 .pg-inline .np-input, .pg-inline .np-select { min-height: 32px; height: 32px; padding: 0 8px; font-size: var(--npa-fs-lg); }
 .pg-inline .np-select { width: auto; max-width: 100%; padding-right: 24px; line-height: 2.14285714; }
 .pg-inline select[name="parentId"] { max-width: 80%; }
-.pg-inline__order { width: 3em; }
+.pg-inline__input .np-input.pg-inline__order { width: 6em; }
+.pg-inline__col--right .pg-inline__input .np-input[name="template"] { width: 15em; max-width: 80%; }
 .pg-inline--bulk .pg-inline__input .np-input { width: 15em; max-width: 100%; }
 .pg-inline__group { clear: both; line-height: 2.5; }
 .pg-inline__check-title { margin: 0; padding: 0; }

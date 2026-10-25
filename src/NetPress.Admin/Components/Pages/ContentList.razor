@@ -4,7 +4,7 @@
    做完回到本页，地址带上结果（trashed / untrashed / deleted / updated + ids，同 WordPress），标题下出一条可关闭的提示，移到回收站的带「撤销」；
    脚本把这些参数从地址栏去掉（WordPress 的 wp_removable_query_args）。
    有脚本时（npui.js，behaviors/inline-edit.ts）：「快速编辑」在行内展开表单、保存走 POST /admin/_actions/content-inline，回来的新行淡入换上；
-   批量操作选「编辑」时在表格顶上展开批量编辑（标题列表可逐个移除），「更新」照常提交。 *@
+   批量操作选「批量编辑」时在表格顶上展开批量编辑（标题列表可逐个移除），「更新」照常提交。 *@
 @page "/admin/content/{Type}"
 @inherits AdminPage
 @using System.Globalization
