@@ -22,6 +22,7 @@ import * as progress from "./behaviors/progress";
 import * as reveal from "./behaviors/reveal";
 import * as sidebar from "./behaviors/sidebar";
 import * as toast from "./behaviors/toast";
+import * as toggle from "./behaviors/toggle";
 
 import type { MediaChoice, PickOptions } from "./behaviors/media-picker";
 import type { ToastOptions } from "./behaviors/toast";
@@ -45,11 +46,14 @@ declare global {
 let scheduled = false;
 
 function init(): void {
+  // 有脚本的标记：菜单的悬停弹出交给 hoverIntent（没有脚本时 CSS 按 :hover 弹出）
+  document.documentElement.classList.add("np-js");
   anchor.init();
   dismiss.init();
   sidebar.init();
   cmdk.init();
   reveal.init();
+  toggle.init();
   connection.init();
   toast.init();
   leave.init();

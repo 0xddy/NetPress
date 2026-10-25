@@ -1,50 +1,48 @@
-/* ───────────────────────── 13d. 日期与时间 ───────────────────────── */
-.np-range { display: inline-flex; align-items: center; gap: 8px; height: var(--npa-h-md); padding: 0 8px 0 10px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-sm); background: var(--npa-surface); color: var(--npa-text-3); }
-.np-range:hover { border-color: var(--npa-border-input-hover); }
+/* ───────────────────────── 13d. 日期与时间（Gutenberg DateTimePicker 的样子） ───────────────────────── */
+.np-range { display: inline-flex; align-items: center; gap: 8px; height: var(--npa-h-md); padding: 0 8px 0 12px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-sm); background: var(--npa-surface); color: var(--npa-text-3); }
+.np-toolbar .np-range { height: var(--npa-h-sm); }
 .np-range:focus-within, .np-range[data-state="open"] { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
-.np-range > input { width: 96px; height: 100%; border: 0; outline: none; padding: 0; background: transparent; color: var(--npa-text); font-variant-numeric: tabular-nums; }
+.np-range > input { width: 96px; height: 100%; border: 0; outline: none; padding: 0; background: transparent; color: var(--npa-text); font-size: var(--npa-fs-lg); font-variant-numeric: tabular-nums; }
 .np-range__sep { color: var(--npa-text-3); }
 
-.np-picker { display: inline-flex; align-items: stretch; background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); box-shadow: var(--npa-shadow-3); overflow: hidden; max-width: 100%; }
-.np-picker__shortcuts { flex: none; display: flex; flex-direction: column; gap: 2px; min-width: 120px; padding: 8px; border-right: 1px solid var(--npa-border-subtle); background: var(--npa-surface-subtle); }
-.np-picker__shortcut { height: 32px; padding: 0 10px; border: 0; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text); font-size: var(--npa-fs-sm); text-align: left; cursor: pointer; white-space: nowrap; }
-.np-picker__shortcut:hover, .np-picker__shortcut[aria-pressed="true"] { background: var(--npa-surface-muted); }
-.np-picker__shortcut[aria-pressed="true"] { font-weight: var(--npa-fw-semibold); }
+.np-picker { display: inline-flex; align-items: stretch; background: var(--npa-surface); border-radius: var(--npa-r-md); box-shadow: var(--npa-shadow-popover); overflow: hidden; max-width: 100%; color: var(--npa-text); }
+.np-picker__shortcuts { flex: none; display: flex; flex-direction: column; gap: 0; min-width: 120px; padding: 8px; border-right: 1px solid var(--npa-border-disabled); }
+.np-picker__shortcut { min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text); text-align: left; cursor: pointer; white-space: nowrap; }
+.np-picker__shortcut:hover { color: var(--npa-accent); }
+.np-picker__shortcut[aria-pressed="true"] { background: var(--npa-accent-soft-2); color: var(--npa-accent-active); font-weight: var(--npa-fw-semibold); }
 .np-picker__main { display: flex; flex-direction: column; min-width: 0; }
 .np-picker__body { display: flex; align-items: stretch; }
-.np-picker__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--npa-border-subtle); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+.np-picker__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--npa-border-disabled); color: var(--npa-text-3); }
 .np-picker__foot-end { margin-left: auto; display: flex; gap: 8px; }
 /* 脚本挂到 body 上的浮动面板（datepicker.ts 设 top / left）；窄屏不超出视口 */
 .np-picker--float { position: fixed; z-index: var(--npa-z-popover); width: max-content; max-width: calc(100vw - 16px); overflow: auto; }
 
-.np-calendar { width: 288px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-.np-calendar + .np-calendar { border-left: 1px solid var(--npa-border-subtle); }
+.np-calendar { width: 280px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.np-calendar + .np-calendar { border-left: 1px solid var(--npa-border-disabled); }
 .np-calendar__head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .np-calendar__title { flex: 1 1 auto; text-align: center; font-weight: var(--npa-fw-semibold); }
-.np-calendar__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; }
-.np-calendar__dow { height: 28px; display: flex; align-items: center; justify-content: center; font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
-.np-day { position: relative; height: 34px; border: 0; padding: 0; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text); font-size: var(--npa-fs-sm); font-variant-numeric: tabular-nums; cursor: pointer; }
-.np-day:hover, .np-day.is-hover { background: var(--npa-surface-muted); }
-.np-day.is-outside { color: var(--npa-text-subtle); }
-.np-day[aria-current="date"] { font-weight: var(--npa-fw-semibold); }
-.np-day[aria-current="date"]::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px; border-radius: var(--npa-r-full); background: var(--npa-accent); }
-.np-day.is-in-range, .np-day.is-preview { border-radius: 0; background: var(--npa-accent-soft); }
-.np-day.is-preview { background: var(--npa-surface-muted); }
-.np-day.is-range-start { border-radius: var(--npa-r-sm) 0 0 var(--npa-r-sm); }
-.np-day.is-range-end { border-radius: 0 var(--npa-r-sm) var(--npa-r-sm) 0; }
+.np-calendar__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; }
+.np-calendar__dow { height: 28px; display: flex; align-items: center; justify-content: center; font-size: var(--npa-fs-sm); color: var(--npa-text-subtle); }
+.np-day { position: relative; width: 32px; height: 32px; justify-self: center; border: 0; padding: 0; border-radius: var(--npa-r-full); background: transparent; color: var(--npa-text); font-size: var(--npa-fs-md); font-variant-numeric: tabular-nums; cursor: pointer; }
+.np-day:hover, .np-day.is-hover { background: var(--npa-accent-soft-2); color: var(--npa-accent-active); }
+.np-day.is-outside { color: var(--npa-text-disabled); }
+.np-day[aria-current="date"] { font-weight: var(--npa-fw-semibold); color: var(--npa-accent); }
+.np-day[aria-current="date"]::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: var(--npa-r-full); background: var(--npa-accent); }
+.np-day.is-in-range, .np-day.is-preview { border-radius: 0; background: var(--npa-accent-soft-2); }
+.np-day.is-range-start { border-radius: var(--npa-r-full) 0 0 var(--npa-r-full); }
+.np-day.is-range-end { border-radius: 0 var(--npa-r-full) var(--npa-r-full) 0; }
 .np-day[aria-selected="true"], .np-day[aria-pressed="true"] { background: var(--npa-accent); color: var(--npa-on-accent); font-weight: var(--npa-fw-semibold); }
 .np-day[aria-selected="true"]::after, .np-day[aria-pressed="true"]::after { background: var(--npa-on-accent); }
 .np-day:disabled, .np-day[aria-disabled="true"] { color: var(--npa-text-disabled); text-decoration: line-through; background: transparent; cursor: not-allowed; }
 .np-calendar__months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.np-calendar__months .np-day { height: 40px; }
+.np-calendar__months .np-day { width: auto; height: 40px; border-radius: var(--npa-r-sm); }
 
-.np-timecols { display: flex; border-left: 1px solid var(--npa-border-subtle); }
+.np-timecols { display: flex; border-left: 1px solid var(--npa-border-disabled); }
 .np-picker__body > .np-timecols:first-child { border-left: 0; }
-.np-timecol { width: 64px; max-height: 296px; padding: 6px; display: flex; flex-direction: column; gap: 1px; overflow: auto; scrollbar-width: thin; }
-.np-timecol + .np-timecol { border-left: 1px solid var(--npa-border-subtle); }
-.np-timecol__head { position: sticky; top: 0; padding: 4px 0 6px; background: var(--npa-surface); text-align: center; font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
-.np-timecell { flex: none; height: 30px; border: 0; padding: 0; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text); font-size: var(--npa-fs-sm); font-variant-numeric: tabular-nums; cursor: pointer; }
-.np-timecell:hover { background: var(--npa-surface-muted); }
+.np-timecol { width: 64px; max-height: 296px; padding: 8px 6px; display: flex; flex-direction: column; gap: 0; overflow: auto; scrollbar-width: thin; }
+.np-timecol + .np-timecol { border-left: 1px solid var(--npa-border-disabled); }
+.np-timecol__head { position: sticky; top: -8px; padding: 4px 0 6px; background: var(--npa-surface); text-align: center; font-size: var(--npa-fs-sm); color: var(--npa-text-subtle); }
+.np-timecell { flex: none; height: 32px; border: 0; padding: 0; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text); font-size: var(--npa-fs-md); font-variant-numeric: tabular-nums; cursor: pointer; }
+.np-timecell:hover { background: var(--npa-accent-soft-2); color: var(--npa-accent-active); }
 .np-timecell[aria-selected="true"] { background: var(--npa-accent); color: var(--npa-on-accent); font-weight: var(--npa-fw-semibold); }
 .np-timecell:disabled, .np-timecell[aria-disabled="true"] { color: var(--npa-text-disabled); background: transparent; cursor: not-allowed; }
-

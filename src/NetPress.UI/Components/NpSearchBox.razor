@@ -1,0 +1,33 @@
+@* 列表的搜索框（WordPress p.search-box）：紧凑输入框 + 「搜索文章」按钮，排在视图链接同一行的右边。渲染方式：静态。
+   放在列表的 GET 表单里；不在表单里时给 Form（表单 id）。 *@
+<p @attributes="AdditionalAttributes" class="@NpClasses.Join("np-search-box", NpClasses.Extra(AdditionalAttributes))">
+  <label class="np-sr" for="@Id">@Button:</label>
+  <input class="np-input" type="search" id="@Id" name="@Name" value="@Value" form="@Form" />
+  <button type="submit" class="np-btn np-btn--sm" form="@Form">@Button</button>
+</p>
+
+@code {
+    /// <summary>输入框 id。</summary>
+    [Parameter]
+    public string Id { get; set; } = "np-search-input";
+
+    /// <summary>查询参数名。</summary>
+    [Parameter]
+    public string Name { get; set; } = "q";
+
+    /// <summary>当前的搜索词。</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>按钮文字（「搜索文章」），也是输入框的无障碍名字。</summary>
+    [Parameter, EditorRequired]
+    public string Button { get; set; } = "";
+
+    /// <summary>所属表单 id；在表单里面时不用给。</summary>
+    [Parameter]
+    public string? Form { get; set; }
+
+    /// <summary>其余属性原样输出。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

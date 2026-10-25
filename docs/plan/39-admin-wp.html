@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后台照 WordPress 7.1 复刻：决定、令牌与页面对照 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/39-admin-wp.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 39</p>
+<h1>后台照 WordPress 7.1 复刻：决定、令牌与页面对照</h1>
+<p class="lead">2026-10-25 用户对石墨方案的界面与交互不满意，要求「直接按 WordPress 复刻」：NP/UI 的配色、尺寸、组件推翻重来，后台页面全部重构。参考标准是本地 Docker 里的 WordPress 7.1（<code>http://localhost:8080/wp-admin/</code>，见仓库外 <code>G:\Development\Project\wp-reference</code>）。本文是这次重做的契约：取值从哪来、哪些不变、每个页面对着 WordPress 的哪一屏、怎么验收。它取代 <a href="36-np-ui.html">36</a> 里「视觉以 docs/prototype/ui 为准」的说法；36 的工程部分（分层、渲染方式、类名约定、令牌纪律）仍然有效。</p>
+
+<h2>一、决定</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>决定</th></tr>
+  <tr><td>标准</td><td>WordPress 7.1 后台（现代配色）：深色管理栏 + 左侧菜单 <code>#1e1e1e</code>，主题色 <code>#3858e9</code>，页面底 <code>#f0f0f0</code>，正文 13px <code>#3c434a</code>。经典页面（列表、设置、插件、主题、媒体）照 wp-admin，没有经典对应物的控件（开关、分段、弹出层、提示气泡、snackbar、命令面板、区块编辑器）照 Gutenberg 组件。</td></tr>
+  <tr><td>不靠猜</td><td>改任何页面前，先在参考站打开对应的 WordPress 页面截图、量计算样式；截图看不出来的交互（悬停、过渡、键盘）读 WordPress 的 CSS / JS 源码（<code>tools/wp-compare/fetch-wp-source.sh</code> 拷到 <code>artifacts/wp-source</code>）。</td></tr>
+  <tr><td>许可</td><td>WordPress 与 Dashicons 是 GPL，NetPress 是 Apache-2.0：只取数值（尺寸、颜色、间距、时序），CSS 与图标路径自己写、自己画，不复制源码。</td></tr>
+  <tr><td>不变的</td><td>后台仍是 Blazor 静态渲染 + 增强（ADR-009）；类名契约 <code>np-*</code>、令牌名 <code>--npa-*</code>、组件名 <code>Np*</code> 尽量不改（区块编辑器、媒体选择器、插件页面都依赖它们），改的是取值、结构与外观；令牌纪律（组件里不写死颜色、字号、圆角、阴影，stylelint 拦）照旧。</td></tr>
+  <tr><td>旧规范</td><td><code>docs/prototype/ui</code>（石墨 1.0 的 F/C/P/E 板）作废，不再与 npui 做等价校验；图标的单一来源改为 <code>client/npui/icons/icons.json</code>。</td></tr>
+</table></div>
+
+<h2>二、令牌（取自 WordPress Design System 与 wp-admin 实测）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>类</th><th>取值</th></tr>
+  <tr><td>外壳</td><td>管理栏 32 高（≤ 782 为 46）；菜单 160 宽、收起 36；主区左内边距 20，<code>.np-main</code> 外边距 10 / 20 / 0 / 2；页脚贴底、斜体致谢 + 版本号</td></tr>
+  <tr><td>颜色</td><td>主题 <code>#3858e9</code>（悬停 <code>#2145e6</code>、按下 / 链接悬停 <code>#183ad6</code>）；深底上的悬停字 <code>#7b90ff</code>；子菜单底 <code>#0c0c0c</code>；卡片与表格边 <code>#c3c4c7</code>；输入框边 <code>#949494</code>；斑马纹 <code>#f6f7f7</code>；标题 <code>#1d2327</code>；说明 <code>#646970</code>；提示条：成功 <code>#4ab866</code> / <code>#eff9f1</code>、警告 <code>#f0b849</code> / <code>#fef8ee</code>、错误 <code>#cc1818</code> / <code>#fcf0f0</code>、信息 <code>#3858e9</code> / 白</td></tr>
+  <tr><td>字号</td><td>正文与按钮 13；表头、行标题、表单、输入框 14；页面标题 23 / 常规体；分区标题 1.3em（17）粗体；对话框标题 20；计数 11</td></tr>
+  <tr><td>控件</td><td>默认 40 高、紧凑 32（列表的 tablenav、搜索框、页面标题旁的按钮）、小 24、加大 48；圆角 2；焦点：主题色边 + 1.5px 外环；复选 / 单选 16 自绘；开关 32×16</td></tr>
+  <tr><td>容器</td><td>卡片（postbox）白底、细边、圆角 8、阴影 <code>0 1px 1px rgba(0,0,0,.04)</code>，头部 14 粗体 12/16 内边距；列表表格方角；对话框圆角 8、宽 384 / 512 / 840</td></tr>
+</table></div>
+
+<h2>三、外壳与组件对照</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>NetPress</th><th>WordPress</th><th>说明</th></tr>
+  <tr><td>管理栏 <code>AdminTopbar</code>（np-ab）</td><td>#wpadminbar</td><td>标志 / 站点名（查看站点）/ 更新数 / Ctrl+K / 待审评论数 / 新建；右侧「您好，名字」+ 头像下拉。下拉纯 CSS 悬停 / 聚焦展开</td></tr>
+  <tr><td>左侧菜单 <code>NpSidebar</code>（np-menu）</td><td>#adminmenu</td><td>顺序 仪表盘 | 文章 媒体 页面 评论 | 外观 插件 用户 工具 设置；当前项主题色底 + 小三角；悬停弹出照 common.js 的 hoverIntent（采样 90ms、灵敏度 7px、离开 200ms 后收起），悬停左侧 4px 竖条；收起菜单记在 localStorage；≤ 960 自动收起、≤ 782 由管理栏按钮打开</td></tr>
+  <tr><td>实心图标 <code>NpIcon Filled</code></td><td>Dashicons</td><td>菜单与管理栏用 20 网格实心图标，<code>client/npui/icons/filled.py</code> 自己画</td></tr>
+  <tr><td>显示选项 <code>NpScreenMeta</code> / <code>ListScreenOptions</code></td><td>#screen-meta</td><td>列表页的列开关与每页条数，<code>POST /admin/_actions/screen-options</code> 写 cookie <code>np_screen_{列表}</code>，<code>ListQuery.WithDefaultPageSize</code> 读</td></tr>
+  <tr><td><code>NpPageHeader</code></td><td>h1.wp-heading-inline + .page-title-action</td><td>标题后紧跟紧凑的次按钮（不是主按钮，不带图标）；提示条排在标题下面（CSS order）</td></tr>
+  <tr><td><code>NpViews</code> / <code>NpSearchBox</code> / <code>NpToolbar</code> / <code>NpSortHeader</code> / <code>NpPagination</code> / <code>NpTable</code></td><td>.subsubsub / p.search-box / .tablenav / th.sortable / .tablenav-pages / .wp-list-table</td><td>列表页范式见 <code>ContentList.razor</code>：视图链接 + 搜索一行，上下两条 tablenav，表头在 tfoot 重复，底部批量下拉用 <code>data-np-bulk-mirror</code> 同步到上面那个</td></tr>
+  <tr><td><code>NpButton</code></td><td>.button / .button-primary / .button-link</td><td>默认 = 主题色描边；Primary = 实心；Ghost = 第三级；DangerQuiet = 红描边；Text = 文字按钮</td></tr>
+  <tr><td><code>NpSettings</code> / <code>NpSettingsRow</code></td><td>.form-table</td><td>标签列 200、14 粗体；文字框 25em；没有卡片，直接在页面底上</td></tr>
+  <tr><td><code>NpBanner</code></td><td>.notice</td><td>左边 4px 色线 + 浅底，不显示图标</td></tr>
+  <tr><td><code>NpCard</code> / <code>np-box</code></td><td>.postbox</td><td>仪表盘小工具、编辑页以外的分组框</td></tr>
+  <tr><td><code>NpDialog</code>、弹出层、提示、snackbar、开关、分段</td><td>Gutenberg Modal / Popover / Tooltip / Snackbar / ToggleControl / ToggleGroupControl</td><td>没有经典对应物的照 Gutenberg</td></tr>
+</table></div>
+
+<h2>四、页面对照</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>NetPress 页面</th><th>对照的 WordPress 页面</th></tr>
+  <tr><td>仪表盘 <code>Dashboard</code></td><td>index.php（站点健康状态 / 概览 / 动态 / 快速草稿 小工具）</td></tr>
+  <tr><td>内容列表 <code>ContentList</code></td><td>edit.php、edit.php?post_type=page</td></tr>
+  <tr><td>内容编辑 <code>ContentEdit</code></td><td>post.php / post-new.php（区块编辑器）</td></tr>
+  <tr><td>修订 <code>ContentRevisions</code></td><td>revision.php</td></tr>
+  <tr><td>分类目录 / 标签 <code>Terms</code></td><td>edit-tags.php</td></tr>
+  <tr><td>评论 <code>CommentList</code></td><td>edit-comments.php</td></tr>
+  <tr><td>媒体库 <code>MediaLibrary</code>、媒体选择器</td><td>upload.php（网格 / 列表）、media-new.php、媒体窗口</td></tr>
+  <tr><td>用户 <code>UserList</code> / <code>UserEdit</code> / 个人资料 <code>AccountPage</code> / 角色 <code>RolesPage</code></td><td>users.php / user-new.php、user-edit.php / profile.php（角色没有对应物，用列表 + form-table）</td></tr>
+  <tr><td>插件 <code>PluginsPage</code> / <code>PluginInstallPage</code> / <code>PluginDetailPage</code></td><td>plugins.php / plugin-install.php / 插件信息窗口</td></tr>
+  <tr><td>主题 <code>ThemesPage</code> / <code>ThemeSettingsPage</code> / <code>TemplateEditorPage</code></td><td>themes.php / options 页 / theme-editor.php</td></tr>
+  <tr><td>菜单 <code>MenuEditor</code></td><td>nav-menus.php</td></tr>
+  <tr><td>站点设置 <code>SiteSettingsPage</code>、声明式设置 <code>SettingsPage</code></td><td>options-general.php 等 options-*.php</td></tr>
+  <tr><td>任务队列 <code>JobQueuePage</code>、审计日志 <code>AuditLogPage</code></td><td>列表表格（edit.php 的范式）</td></tr>
+  <tr><td>诊断 <code>DiagnosticsPage</code></td><td>site-health.php（状态 / 信息）</td></tr>
+  <tr><td>登录 <code>Login</code>、安装向导 <code>SetupPage</code>、403 / 404</td><td>wp-login.php、wp-admin/install.php、wp_die</td></tr>
+</table></div>
+
+<h2>五、做法与验收</h2>
+<ol>
+  <li>开工前：<code>node tools/wp-compare/shot.cjs wp out/wp /wp-admin/对应页面</code>（加 <code>HTML=1 STYLES=1</code> 存结构与计算样式）；交互看 <code>artifacts/wp-source</code> 里的 CSS / JS。</li>
+  <li>改页面：只用 NP/UI 组件与令牌；页面专用版式写进 <code>NetPress.Admin/wwwroot/pages/</code> 对应分组的 css。文案照 WordPress 中文版的说法（「移至回收站」「未找到文章。」「搜索文章」）。</li>
+  <li>验收：同宽（1440）截两边，<code>tools/wp-compare/compose.cjs</code> 拼一张上下对照图逐块看：位置、尺寸、颜色、字重、间距、对齐；悬停与弹出用 Playwright 逐帧截。</li>
+  <li>门禁：Release 零警告、后台测试与 NP/UI 快照更新后全过、npui 的 stylelint / tsc / eslint / vitest、E2E（含 axe）。</li>
+</ol>
+
+<h2>六、刻意不做 / 不同于 WordPress 的地方</h2>
+<ul>
+  <li>「帮助」标签：NetPress 没有上下文帮助内容，不画空标签（界面不写解释性文字）。</li>
+  <li>快速编辑（列表行内编辑）：后续再做。</li>
+  <li>菜单项与页面是 NetPress 自己的功能（任务队列、诊断、审计日志、角色、模板），没有 WordPress 对应页面的，按同类 WordPress 页面的范式画。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

@@ -138,9 +138,9 @@ public static class ServiceCollectionExtensions
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Dashboard, Label = "仪表盘", Icon = "dashboard", Url = AdminPaths.Root, Group = null, Order = 0 });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Media, Label = "媒体", Icon = "media", Group = AdminMenuGroups.Content, Order = 500, Capabilities = [Capabilities.MediaUpload, Capabilities.Content("media", Capabilities.Edit), Capabilities.Content("media", Capabilities.EditOthers)] });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Media, Label = "媒体", Icon = "media", Group = AdminMenuGroups.Content, Order = 15, Capabilities = [Capabilities.MediaUpload, Capabilities.Content("media", Capabilities.Edit), Capabilities.Content("media", Capabilities.EditOthers)] });
             menu.AddChild(AdminMenuIds.Media, new AdminMenuItem { Id = "media:library", Label = "媒体库", Url = "/admin/media", Order = 10 });
-            menu.AddChild(AdminMenuIds.Media, new AdminMenuItem { Id = "media:upload", Label = "上传文件", Url = "/admin/media?upload=1", Order = 20, Capabilities = [Capabilities.MediaUpload] });
+            menu.AddChild(AdminMenuIds.Media, new AdminMenuItem { Id = "media:upload", Label = "添加媒体文件", Url = "/admin/media?upload=1", Order = 20, Capabilities = [Capabilities.MediaUpload] });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Appearance, Label = "外观", Icon = "appearance", Group = AdminMenuGroups.Appearance, Order = 10, Capabilities = [Capabilities.SiteThemes] });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes", Label = "主题", Url = "/admin/themes", Order = 10 });
@@ -149,20 +149,20 @@ public static class ServiceCollectionExtensions
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = "区域", Url = "/admin/themes/current/settings?tab=" + ThemeSettingsTabs.Regions, Order = 50 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Plugins, Label = "插件", Icon = "plugins", Group = AdminMenuGroups.Appearance, Order = 20, Capabilities = [Capabilities.SitePlugins] });
-            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:installed", Label = "已安装的插件", Url = "/admin/plugins", Order = 10 });
+            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:installed", Label = "已安装插件", Url = "/admin/plugins", Order = 10 });
             menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:add", Label = "安装插件", Url = "/admin/plugins/add", Order = 20 });
             menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:updates", Label = "更新", Url = AdminPaths.PluginUpdates, Order = 30 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Users, Label = "用户", Icon = "users", Group = AdminMenuGroups.Manage, Order = 10 });
-            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:all", Label = "全部用户", Url = "/admin/users", Order = 10, Capabilities = [Capabilities.UsersList] });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:all", Label = "所有用户", Url = "/admin/users", Order = 10, Capabilities = [Capabilities.UsersList] });
             menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:new", Label = "添加用户", Url = "/admin/users/new", Order = 20, Capabilities = [Capabilities.UsersCreate] });
             menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "roles", Label = "角色", Url = "/admin/roles", Order = 30, Capabilities = [Capabilities.UsersPromote] });
-            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "account", Label = "我的账户", Icon = "account", Url = "/admin/account", Order = 40 });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "account", Label = "个人资料", Icon = "account", Url = "/admin/account", Order = 40 });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Settings, Label = "设置", Icon = "settings", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteSettings] });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Settings, Label = "设置", Icon = "settings", Group = AdminMenuGroups.Manage, Order = 30, Capabilities = [Capabilities.SiteSettings] });
             menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:site", Label = "常规", Url = "/admin/settings", Order = 10 });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = "工具", Icon = "tools", Group = AdminMenuGroups.Manage, Order = 30, Capabilities = [Capabilities.SiteDiagnostics] });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = "工具", Icon = "tools", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteDiagnostics] });
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "jobs", Label = "任务队列", Url = "/admin/jobs", Order = 10 });
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "diagnostics", Label = "诊断", Url = "/admin/diagnostics", Order = 20 });
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "audit", Label = "审计日志", Url = "/admin/audit", Order = 30 });
@@ -186,6 +186,7 @@ public static class ServiceCollectionExtensions
             }
 
             Endpoints.AdminActionEndpoints.Map(endpoints);
+            Endpoints.ScreenOptionsEndpoints.Map(endpoints);
             Endpoints.ContentEditEndpoints.Map(endpoints);
             Endpoints.PluginActionEndpoints.Map(endpoints);
             Endpoints.CommentActionEndpoints.Map(endpoints);

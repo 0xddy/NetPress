@@ -1,0 +1,75 @@
+/* 列表与用户：内容列表（edit.php）、分类目录 / 标签（edit-tags.php）、评论（edit-comments.php）、用户（users.php / user-edit.php / profile.php）、角色。页面专用版式（pg-*）；只属于这一组页面，别的页面不要依赖。 */
+
+/* ── P04 内容列表（也给 P07 / P08 / P12 的列表复用） ── */
+.pg-list__table { min-width: 900px; }
+.pg-list__state { font-weight: var(--npa-fw-semibold); color: var(--npa-text-2); }
+.pg-list__col-author { width: 110px; }
+.pg-list__col-tax { width: 140px; }
+.pg-list__col-date { width: 170px; }
+
+/* ── P12 用户 ── */
+.pg-users__table { min-width: 860px; }
+.pg-users__col-mail { width: 240px; }
+.pg-users__col-roles { width: 170px; }
+.pg-users__col-state { width: 100px; }
+.pg-users__name { gap: var(--npa-sp-1-5); }
+.pg-users__roles { gap: var(--npa-sp-1); flex-wrap: wrap; }
+/* 删除确认是服务端渲染的（没有 showModal），所以自己铺一层遮罩把 dialog[open] 居中 */
+.pg-users__scrim { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: flex-start; justify-content: center; padding: var(--npa-sp-16) var(--npa-sp-6) var(--npa-sp-6); }
+.pg-users__scrim .np-dialog { position: static; margin: 0; }
+
+/* ── P08 评论 ── */
+.pg-comments__table { min-width: 960px; }
+.pg-comments__col-author { width: 210px; }
+.pg-comments__col-content { width: 180px; }
+.pg-comments__col-time { width: 110px; }
+.pg-comments__col-status { width: 80px; }
+.pg-comment { line-height: var(--npa-lh-md); max-width: 640px; }
+.pg-comment__to { color: var(--npa-text-3); }
+
+/* ── P07 术语 ── */
+.pg-terms__errors { margin-bottom: var(--npa-sp-4); }
+.pg-terms__table { min-width: 680px; }
+.pg-terms__col-slug { width: 130px; }
+.pg-terms__col-count { width: 80px; }
+.pg-terms__desc { display: block; max-width: 260px; }
+.pg-terms__indent { color: var(--npa-text-3); }
+/* ── P13 用户编辑 ── */
+.pg-user__head { align-items: center; }
+.pg-user__roles { gap: var(--npa-sp-1); flex-wrap: wrap; }
+.pg-user__state { justify-content: space-between; }
+
+/* ── P14 角色与能力 ── */
+.pg-roles__list .np-vtabs__item { height: auto; min-height: 40px; padding: var(--npa-sp-2); }
+.pg-roles__list .np-count { margin-left: auto; }
+.pg-roles__group { display: flex; flex-direction: column; gap: var(--npa-sp-3); padding: var(--npa-sp-4) var(--npa-sp-5); border-top: 1px solid var(--npa-border-subtle); }
+.pg-roles__group:first-of-type { border-top: 0; }
+.pg-roles__group-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-1-5) var(--npa-sp-3); }
+.pg-roles__group-title { font-weight: var(--npa-fw-semibold); }
+.pg-roles__group-code { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); color: var(--npa-text-3); }
+.pg-roles__tally { margin-left: auto; font-size: var(--npa-fs-sm); color: var(--npa-text-3); font-variant-numeric: tabular-nums; }
+.pg-roles__caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: var(--npa-sp-3) var(--npa-sp-5); }
+.pg-roles__caps .np-check__help { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); }
+.pg-roles__group--off { background: var(--npa-surface-subtle); }
+
+/* ── P15 我的账户 ── */
+.pg-account__profile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--npa-sp-4) var(--npa-sp-6); align-items: start; }
+.pg-account__fields { gap: var(--npa-sp-4); }
+.pg-account__narrow .np-input { max-width: 360px; }
+.pg-account__tokens .np-table-wrap { border-top: 1px solid var(--npa-border); }
+.pg-account__table { min-width: 900px; }
+.pg-account__col-prefix { width: 110px; }
+.pg-account__col-expires { width: 150px; }
+.pg-account__col-used { width: 120px; }
+.pg-account__col-created { width: 120px; }
+.pg-account__scopes { display: flex; flex-wrap: wrap; gap: var(--npa-sp-1); }
+.pg-account__caps { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); max-height: 196px; overflow: auto; margin: var(--npa-sp-3) 0 0 var(--npa-sp-6); padding: var(--npa-sp-0-5); }
+/* 范围选「与我相同」时不用选能力；有效期不是「自定义日期」时不用填日期（纯 CSS，无 JS 也跟着单选走） */
+.pg-account__scope:has(input[name="scope"][value="same"]:checked) .pg-account__caps { display: none; }
+.pg-account__exp:not(:has(input[name="expires"][value="custom"]:checked)) .pg-account__date { display: none; }
+.pg-account__strength { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--npa-sp-3); }
+.pg-account__secret { user-select: all; }
+@media (max-width: 767px) {
+  .pg-account__profile { grid-template-columns: minmax(0, 1fr); }
+}
+

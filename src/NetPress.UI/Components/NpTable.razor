@@ -1,5 +1,5 @@
-@* 表格（规范 C6，np-table）：外面一层 np-table-wrap 横向滚动（页面本身永不横向滚动）。渲染方式：静态。
-   Header 写 thead 的内容（自己带 tr，表头可以有两行）；ChildContent 写 tbody 的内容（行、骨架行、空态行）。
+@* 表格（WordPress .widefat.striped）：白底、#c3c4c7 细边、表头 14、斑马纹；外面一层 np-table-wrap 横向滚动。渲染方式：静态。
+   Header 写 thead 的内容（自己带 tr）；ChildContent 写 tbody；Footer 写 tfoot（列表页在底部重复表头，同 WordPress）。
    Compact 收紧行高（--compact），Middle 让单元格垂直居中（--middle，行内只有一行字时用）。
    Caption 是给读屏的表名（np-sr），页面上已经有可见标题时也要给。 *@
 <div class="np-table-wrap">
@@ -13,6 +13,10 @@
       <thead>@Header</thead>
     }
     <tbody>@ChildContent</tbody>
+    @if (Footer is not null)
+    {
+      <tfoot>@Footer</tfoot>
+    }
   </table>
 </div>
 
@@ -36,6 +40,10 @@
     /// <summary>tbody 的内容。</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>tfoot 的内容（自己带 tr）。</summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
 
     /// <summary>透传到 <c>table</c>。</summary>
     [Parameter(CaptureUnmatchedValues = true)]

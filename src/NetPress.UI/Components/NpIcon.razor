@@ -1,16 +1,28 @@
-@* 规范图标（C4）：24 网格、描边 1.75、currentColor；装饰性，aria-hidden。样式在 npui.css 的 svg[data-icon] 规则里，不写行内样式（CSP）。 *@
-<svg @attributes="AdditionalAttributes" data-icon="@Name" width="@Size" height="@Size" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="@NpIcons.Get(Name)"></path></svg>
+@* 图标：缺省是 24 网格、描边 1.75、currentColor 的线性图标；Filled 时如果有实心版（左侧菜单、管理栏用，照 WordPress Dashicons 的样子）
+   就画 20 网格的实心图标，没有就退回线性图标。装饰性，aria-hidden。样式在 npui.css 的 svg[data-icon] / svg[data-icon-fill] 规则里（CSP 不许行内样式）。 *@
+@if (Filled && NpIcons.FindFilled(Name) is { } solid)
+{
+  <svg @attributes="AdditionalAttributes" data-icon-fill="@Name" width="@Size" height="@Size" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="@solid"></path></svg>
+}
+else
+{
+  <svg @attributes="AdditionalAttributes" data-icon="@Name" width="@Size" height="@Size" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="@NpIcons.Get(Name)"></path></svg>
+}
 
 @code {
-    /// <summary>图标名（规范图标集里的名字，如 <c>posts</c>）；没有这个图标时画「缺失」图标。</summary>
+    /// <summary>图标名。</summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = NpIcons.Missing;
 
-    /// <summary>边长（像素）：按钮里 18 / 16，统计 16，大空态 24。</summary>
+    /// <summary>边长（像素）。</summary>
     [Parameter]
     public int Size { get; set; } = 18;
 
-    /// <summary>透传到根元素：id、data-*、aria-* 与布局类。</summary>
+    /// <summary>有实心版就画实心版。</summary>
+    [Parameter]
+    public bool Filled { get; set; }
+
+    /// <summary>其余属性原样输出。</summary>
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 }

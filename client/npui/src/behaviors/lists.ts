@@ -4,6 +4,8 @@
 // - [data-np-bulk-apply]：批量操作的「应用」——没选动作或一项都没勾时拦住并提示。
 // - [data-np-confirm="一句话"]：提交前 confirm（彻底删除、危险操作）；取消就不提交。
 // - [data-np-pager-size] / [data-np-seg]：每页条数、分段按钮改了立即提交（NpPagination / NpSegmented 输出的属性）。
+// - [data-np-bulk-mirror="<上面那个批量下拉的 id>"]：表格底下的批量下拉没有 name，改了就同步到上面那个（真正提交的）。
+// - [data-np-page-template]：分页里的当前页框，回车跳到那一页（模板里的占位页码换成输入值，超出范围就夹到首 / 尾页）。
 
 import { closestFrom } from "./util";
 
@@ -19,12 +21,42 @@ export function init(): void {
   installed = true;
   document.addEventListener("change", onChange);
   document.addEventListener("click", onClick, true);
+  document.addEventListener("keydown", onKeyDown);
   syncCheckAll();
+}
+
+/** 分页框里占位页码（同 NpPagination.PagePlaceholder）。 */
+const PAGE_PLACEHOLDER = "987654321";
+
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) {
+    return;
+  }
+
+  const template = event.target.dataset["npPageTemplate"];
+  if (template === undefined || template.length === 0) {
+    return;
+  }
+
+  event.preventDefault();
+  const max = Number(event.target.dataset["npPageMax"] ?? "1");
+  const wanted = Math.min(Math.max(1, Math.trunc(Number(event.target.value)) || 1), Math.max(1, max));
+  window.location.assign(template.replace(PAGE_PLACEHOLDER, String(wanted)));
 }
 
 function onChange(event: Event): void {
   const target = event.target;
   if (!(target instanceof HTMLSelectElement) && !(target instanceof HTMLInputElement)) {
+    return;
+  }
+
+  const mirror = target.dataset["npBulkMirror"];
+  if (mirror !== undefined) {
+    const main = document.getElementById(mirror);
+    if (main instanceof HTMLSelectElement) {
+      main.value = target.value;
+    }
+
     return;
   }
 

@@ -8,9 +8,8 @@
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "stylelint \"src/**/*.css\"",
-    "lint:built": "node ../../docs/prototype/ui/_src/lint-css.mjs ../../src/NetPress.UI/wwwroot/npui.css",
-    "check": "node scripts/check-css.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "icons": "python -I icons/filled.py && node scripts/icons.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

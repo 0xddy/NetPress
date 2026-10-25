@@ -12,11 +12,15 @@ public sealed class ListQuery
 {
     private readonly Dictionary<string, StringValues> _values;
 
-    private ListQuery(string path, Dictionary<string, StringValues> values)
+    private ListQuery(string path, Dictionary<string, StringValues> values, int? defaultPageSize = null)
     {
         Path = path;
         _values = values;
+        DefaultPageSize = defaultPageSize;
     }
+
+    /// <summary>地址里没写 pageSize 时的每页条数（「显示选项」里存的）；没有为 <see langword="null"/>（20）。</summary>
+    public int? DefaultPageSize { get; }
 
     /// <summary>路径（不含查询串）。</summary>
     public string Path { get; }
@@ -24,14 +28,13 @@ public sealed class ListQuery
     /// <summary>页码（从 1 起）。</summary>
     public int Page => Number("page") is { } page && page > 0 ? page : 1;
 
-    /// <summary>每页条数（20 / 50 / 100，其它值按最近的一档）。</summary>
-    public int PageSize => Number("pageSize") switch
-    {
-        null => 20,
-        <= 20 => 20,
-        <= 50 => 50,
-        _ => 100,
-    };
+    /// <summary>每页条数：地址里的 pageSize，没有就用「显示选项」的设置，再没有是 20；限 1–200。</summary>
+    public int PageSize => Math.Clamp(Number("pageSize") ?? DefaultPageSize ?? 20, 1, AdminScreenOptions.MaxPerPage);
+
+    /// <summary>带上「显示选项」里存的每页条数（不进地址，生成的链接里不会出现）。</summary>
+    /// <param name="pageSize">每页条数。</param>
+    /// <returns>新的查询状态。</returns>
+    public ListQuery WithDefaultPageSize(int? pageSize) => new(Path, _values, pageSize);
 
     /// <summary>搜索词。</summary>
     public string? Search => Text("q");

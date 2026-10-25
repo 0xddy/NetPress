@@ -1,137 +1,338 @@
-/* ───────────────────────── 4. 外壳：顶栏、侧栏、主区、页头 ───────────────────────── */
+/* ───────────────────────── 4. 外壳：管理栏、左侧菜单、主区、页头、页脚 ─────────────────────────
+   照 WordPress 后台：顶上 32 高的深色管理栏（固定）；左边 160 宽的深色菜单（当前项主题色底 + 指向主区的小三角，
+   当前项的子菜单竖向展开，其余悬浮弹出）；主区左内边距 20，.np-wrap 外边距 10 20 0 2；页脚贴底。 */
 .np-app {
-  container: npa-app / inline-size;
   position: relative;
+  box-sizing: border-box;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  padding-top: var(--npa-adminbar-h);
   background: var(--npa-bg);
 }
-.np-topbar {
-  position: relative;
+.np-skip { position: absolute; top: -1000em; left: 6px; z-index: var(--npa-z-tooltip); padding: 15px 23px 14px; background: var(--npa-bg); color: var(--npa-link); font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
+.np-skip:focus { top: 7px; }
+
+/* ── 管理栏 ── */
+.np-adminbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: var(--npa-z-topbar);
-  min-height: var(--npa-topbar-h);
+  height: var(--npa-adminbar-h);
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--npa-sp-2) var(--npa-sp-4);
-  padding: var(--npa-sp-2) var(--npa-sp-4) var(--npa-sp-2) var(--npa-sp-5);
-  background: var(--npa-surface);
-  border-bottom: 1px solid var(--npa-border);
+  justify-content: space-between;
+  background: var(--npa-chrome-bg);
+  color: var(--npa-chrome-text);
+  font-size: var(--npa-fs-md);
+  line-height: var(--npa-adminbar-h);
 }
-.np-topbar__start { display: flex; align-items: center; gap: 10px; min-width: 164px; }
-.np-topbar .np-topbar__menu { display: none; }
-.np-topbar__end { margin-left: auto; display: flex; align-items: center; gap: var(--npa-sp-1-5); }
-.np-brand { display: flex; align-items: center; gap: 10px; color: var(--npa-text); text-decoration: none; font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
-.np-logo { display: block; flex: none; }
-.np-search-trigger {
-  flex: 1 1 260px;
-  max-width: 480px;
-  height: 32px;
-  padding: 0 8px 0 10px;
+.np-ab { display: flex; list-style: none; margin: 0; padding: 0; min-width: 0; }
+.np-ab__item { position: relative; flex: none; }
+.np-ab__link {
+  height: var(--npa-adminbar-h);
+  padding: 0 8px 0 7px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  border: 1px solid var(--npa-border);
-  border-radius: var(--npa-r-md);
-  background: var(--npa-surface-subtle);
-  color: var(--npa-text-2);
-  text-align: left;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--npa-chrome-text);
+  font: inherit;
+  line-height: inherit;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
-.np-search-trigger:hover { border-color: var(--npa-border-strong); }
-.np-search-trigger__text { flex: 1 1 auto; min-width: 0; }
-.np-user-btn { height: 32px; padding: 0 8px 0 4px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: var(--npa-r-md); background: transparent; color: var(--npa-text); font-weight: var(--npa-fw-medium); cursor: pointer; }
-.np-user-btn:hover { background: var(--npa-surface-muted); }
-
-.np-body { flex: 1 0 auto; display: flex; align-items: stretch; }
-.np-main {
-  container: npa-main / inline-size;
-  flex: 1 1 0;
-  min-width: 0;
-  padding: var(--npa-page-pt) var(--npa-page-px) var(--npa-page-pb);
-  display: flex;
-  flex-direction: column;
-  gap: var(--npa-sp-3);
+:where(.np-app) .np-ab__link { color: var(--npa-chrome-text); }
+.np-ab__icon { display: flex; color: var(--npa-chrome-icon); }
+.np-ab__item:hover > .np-ab__link, .np-ab__item:focus-within > .np-ab__link, .np-ab__item.is-open > .np-ab__link { background: var(--npa-chrome-bg-2); color: var(--npa-chrome-hover); }
+.np-ab__item:hover > .np-ab__link .np-ab__icon, .np-ab__item:focus-within > .np-ab__link .np-ab__icon { color: var(--npa-chrome-hover); }
+.np-ab__link:focus-visible { box-shadow: none; outline: 2px solid transparent; }
+.np-ab__label { font-variant-numeric: tabular-nums; }
+.np-ab__item--logo > .np-ab__link { padding: 0 7px; }
+.np-ab__item--toggle { display: none; }
+.np-ab__avatar { display: inline-flex; margin: -2px 0 0; }
+.np-ab__sub {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 100%;
+  padding: 6px 0;
+  background: var(--npa-chrome-bg-2);
+  box-shadow: var(--npa-shadow-menu);
 }
+.np-ab--end .np-ab__sub { left: auto; right: 0; }
+.np-ab__item:hover > .np-ab__sub, .np-ab__item:focus-within > .np-ab__sub, .np-ab__item.is-open > .np-ab__sub { display: block; }
+.np-ab__menu { list-style: none; margin: 0; padding: 0; }
+.np-ab__menu a, .np-ab__menu button {
+  display: block;
+  width: 100%;
+  min-width: 140px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--npa-chrome-text-2);
+  font: inherit;
+  line-height: 26px;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.np-ab__menu a:hover, .np-ab__menu a:focus-visible, .np-ab__menu button:hover, .np-ab__menu button:focus-visible { color: var(--npa-chrome-hover); box-shadow: none; }
+.np-ab__menu--secondary { margin: 6px 0 -6px; padding: 6px 0; background: var(--npa-chrome-bg-3); }
+.np-ab__menu form { margin: 0; }
+/* 「您好，xxx」的下拉：左边 64 的大头像，右边显示名 / 登录名 / 操作 */
+.np-ab__menu--account { min-width: 270px; padding: 6px 0 12px; }
+.np-ab__menu--account > li { margin: 0 16px 0 88px; }
+.np-ab__user { position: relative; margin-top: 6px; margin-bottom: 15px; }
+.np-ab__menu .np-ab__user a { height: auto; padding: 0; line-height: 18px; }
+.np-ab__user .np-avatar { position: absolute; left: -72px; top: 4px; }
+.np-ab__display { display: block; color: var(--npa-chrome-text); }
+.np-ab__username { display: block; color: var(--npa-chrome-text-2); font-size: var(--npa-fs-xs); }
+.np-ab__user a:hover .np-ab__display { color: var(--npa-chrome-hover); }
 
-/* 侧栏：WordPress 式分组菜单。当前项石墨底，当前项的子菜单竖向展开，其余悬浮弹出（交互见 Sidebar 组件） */
-.np-side {
+/* ── 左侧菜单 ── */
+.np-body { display: flex; align-items: flex-start; min-height: calc(100vh - var(--npa-adminbar-h)); }
+.np-menu-back { position: fixed; top: 0; bottom: 0; left: 0; width: var(--npa-menu-w); background: var(--npa-chrome-bg); }
+.np-menu {
   position: relative;
   z-index: var(--npa-z-sidebar);
   flex: none;
-  width: var(--npa-sidebar-w);
+  width: var(--npa-menu-w);
+  background: var(--npa-chrome-bg);
+  user-select: none;
+}
+.np-menu.is-sticky { position: sticky; top: var(--npa-adminbar-h); }
+.np-menu__list { list-style: none; margin: 12px 0; padding: 0; }
+.np-menu__top { position: relative; min-height: 34px; }
+.np-menu__link {
+  position: relative;
+  display: block;
+  min-height: 34px;
+  color: var(--npa-chrome-text);
+  font-size: var(--npa-fs-lg);
+  line-height: 1.3;
+  text-decoration: none;
+}
+:where(.np-app) .np-menu__link, :where(.np-app) .np-menu__link:hover { color: var(--npa-chrome-text); }
+.np-menu__icon { position: absolute; top: 0; left: 0; width: 36px; height: 34px; display: flex; align-items: center; justify-content: center; color: var(--npa-chrome-icon); }
+.np-menu__name { display: block; padding: 8px 8px 8px 36px; overflow-wrap: break-word; }
+/* 悬停：主题色底 + 左侧 4 宽的白条（WordPress #adminmenu a:hover 的 inset 竖线，0.1s 过渡）；
+   弹出中的项（is-open，由 npui.js 按 hoverIntent 加上，离开后还保留 200ms）也保持高亮——从一项滑到下一项时两项会同时亮一下 */
+.np-menu__link { transition: box-shadow var(--npa-dur-1) linear; }
+.np-menu__top:hover > .np-menu__link, .np-menu__top.is-open > .np-menu__link, .np-menu__link:focus-visible { background: var(--npa-chrome-current); color: var(--npa-chrome-text); }
+.np-menu__link:hover, .np-menu__link:focus-visible { box-shadow: var(--npa-bar-hover); }
+.np-menu__top:hover > .np-menu__link .np-menu__icon, .np-menu__top.is-current .np-menu__icon { color: var(--npa-chrome-text); }
+.np-menu__top.is-current > .np-menu__link { background: var(--npa-chrome-current); color: var(--npa-chrome-text); }
+/* 当前项指向主区的小三角（页面底色） */
+.np-menu__top.is-current > .np-menu__link::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  margin-top: -8px;
+  border: 8px solid transparent;
+  border-right-color: var(--npa-bg);
+  pointer-events: none;
+}
+.np-menu__sep { height: 5px; margin: 0 0 6px; }
+
+/* 子菜单：当前项的竖向展开（流内），其余项的悬浮弹出（绝对定位在右侧） */
+.np-menu__sub { list-style: none; margin: 0; padding: 6px 0; background: var(--npa-chrome-bg-2); }
+.np-menu__top:not(.is-current) > .np-menu__sub {
+  position: absolute;
+  top: -1000em;
+  left: var(--npa-menu-w);
+  z-index: var(--npa-z-flyout);
+  min-width: var(--npa-menu-w);
+  border: 1px solid transparent;
+  border-left-width: 5px;
+  box-shadow: var(--npa-shadow-menu);
+}
+/* 有脚本时由 hoverIntent 控制（is-open）；没有脚本时纯悬停；键盘聚焦到项里时也弹出 */
+:root:not(.np-js) .np-menu__top:not(.is-current):hover > .np-menu__sub,
+.np-menu__top:not(.is-current):focus-within > .np-menu__sub,
+.np-menu__top:not(.is-current).is-open > .np-menu__sub { top: -1px; }
+/* 弹出时父项右侧的小三角，指向子菜单（只在弹出且指针还在这一项上时画） */
+.np-menu__top.has-sub:not(.is-current).is-open:hover::after, .np-menu__top.has-sub:not(.is-current):focus-within::after,
+:root:not(.np-js) .np-menu__top.has-sub:not(.is-current):hover::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 10px;
+  z-index: var(--npa-z-flyout);
+  border: 8px solid transparent;
+  border-right-color: var(--npa-chrome-bg-2);
+  pointer-events: none;
+}
+.np-menu__sub-head { display: none; }
+.np-menu__sub a {
+  display: block;
+  padding: 5px 16px 5px 14px;
+  color: var(--npa-chrome-text-2);
+  font-size: var(--npa-fs-md);
+  line-height: 1.4;
+  text-decoration: none;
+  transition: color var(--npa-dur-1) var(--npa-ease), box-shadow var(--npa-dur-1) linear;
+}
+.np-menu__top.is-current > .np-menu__sub a { padding: 5px 12px; }
+:where(.np-app) .np-menu__sub a { color: var(--npa-chrome-text-2); }
+.np-menu__sub a:hover, .np-menu__sub a:focus-visible { color: var(--npa-chrome-hover); box-shadow: var(--npa-bar-hover); }
+.np-menu__sub li.is-current > a { color: var(--npa-chrome-text); font-weight: var(--npa-fw-semibold); }
+.np-menu__sub li.is-current > a:hover { color: var(--npa-chrome-hover); }
+.np-menu__hint { color: var(--npa-chrome-text-2); font-size: var(--npa-fs-xs); }
+
+/* 待办数气泡 */
+.np-bubble {
+  display: inline-block;
+  vertical-align: top;
+  min-width: 18px;
+  height: 18px;
+  margin: 1px 0 -1px 2px;
+  padding: 0 5px;
+  border-radius: var(--npa-r-full);
+  background: var(--npa-bubble-bg);
+  color: var(--npa-text-inverse);
+  font-size: var(--npa-fs-xs);
+  line-height: 18px;
+  font-weight: var(--npa-fw-regular);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.np-menu__top.is-current > .np-menu__link .np-bubble, .np-menu__top:hover > .np-menu__link .np-bubble { background: var(--npa-chrome-bg-2); }
+
+/* 收起菜单 */
+.np-menu__collapse { margin-top: 0; }
+.np-menu__collapse-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--npa-chrome-icon);
+  font-size: var(--npa-fs-md);
+  text-align: left;
+  cursor: pointer;
+}
+.np-menu__collapse-btn:hover, .np-menu__collapse-btn:focus-visible { background: var(--npa-chrome-current); color: var(--npa-chrome-text); box-shadow: none; }
+.np-menu__collapse-icon { position: absolute; top: 0; left: 0; width: 36px; height: 34px; display: flex; align-items: center; justify-content: center; transition: transform var(--npa-dur-1) var(--npa-ease); }
+.np-menu__collapse-label { display: block; padding: 8px 8px 8px 36px; line-height: 18px; }
+
+/* 收起成 36 宽的图标栏（手动 .is-folded，或窄于 960 自动） */
+.np-app.is-folded .np-menu, .np-app.is-folded .np-menu-back { width: var(--npa-menu-folded-w); }
+.np-app.is-folded .np-menu__name, .np-app.is-folded .np-menu__collapse-label { position: absolute; left: -999px; }
+.np-app.is-folded .np-menu__collapse-icon { transform: rotate(180deg); }
+.np-app.is-folded .np-menu__top > .np-menu__sub {
+  position: absolute;
+  top: -1000em;
+  left: var(--npa-menu-folded-w);
+  z-index: var(--npa-z-flyout);
+  min-width: var(--npa-menu-w);
+  padding: 0 0 6px;
+  border: 1px solid transparent;
+  border-left-width: 5px;
+  box-shadow: var(--npa-shadow-menu);
+}
+:root:not(.np-js) .np-app.is-folded .np-menu__top:hover > .np-menu__sub,
+.np-app.is-folded .np-menu__top:focus-within > .np-menu__sub,
+.np-app.is-folded .np-menu__top.is-open > .np-menu__sub { top: 0; }
+.np-app.is-folded .np-menu__sub-head { display: block; margin: 0 0 4px -5px; padding: 8px 4px 8px 16px; color: var(--npa-chrome-text); font-size: var(--npa-fs-lg); line-height: 18px; }
+.np-app.is-folded .np-menu__top.is-current > .np-menu__sub .np-menu__sub-head { background: var(--npa-chrome-current); }
+.np-app.is-folded .np-menu__top > .np-menu__sub a { padding: 5px 12px; }
+.np-app.is-folded .np-menu__top.is-current > .np-menu__link::after { border-width: 4px; margin-top: -4px; }
+.np-app.is-folded .np-menu__top.is-current:hover > .np-menu__link::after { display: none; }
+.np-app.is-folded .np-menu__top.has-sub:hover::after { border-width: 4px; top: 13px; }
+.np-app.is-folded .np-menu__link .np-bubble { position: absolute; left: 20px; top: 1px; min-width: 16px; height: 16px; padding: 0 4px; line-height: 16px; }
+
+/* ── 主区 ── */
+.np-content { position: relative; flex: 1 1 0; min-width: 0; padding-left: var(--npa-page-px); padding-bottom: var(--npa-page-pb); }
+.np-main, .np-wrap {
+  margin: var(--npa-page-pt) 20px 0 2px;
   display: flex;
   flex-direction: column;
   gap: var(--npa-sp-2);
-  padding: var(--npa-sp-2);
-  background: var(--npa-surface);
-  border-right: 1px solid var(--npa-border);
 }
-.np-side__list { display: flex; flex-direction: column; gap: 2px; }
-.np-side__group { padding: 12px 8px 4px; font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); font-weight: var(--npa-fw-medium); color: var(--npa-text-subtle); }
-.np-nav {
+.np-main:focus { outline: none; box-shadow: none; }
+/* WordPress 把提示放在页面标题下面：页头排第一、提示第二，其余按源顺序 */
+.np-wrap > .np-page-head, .np-main > .np-page-head { order: -2; }
+.np-wrap > .np-notices, .np-main > .np-notices { order: -1; }
+
+/* 「显示选项」「帮助」：从管理栏下沿垂下来的标签 */
+.np-screen-meta-links { position: relative; z-index: var(--npa-z-raise); height: 0; margin-right: 20px; display: flex; justify-content: flex-end; gap: 6px; }
+.np-screen-meta-toggle {
   height: 32px;
-  padding: 0 8px;
-  display: flex;
+  padding: 0 6px 0 16px;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  border-radius: var(--npa-r-sm);
-  color: var(--npa-text-nav);
-  font-size: var(--npa-fs-lg);
-  font-weight: var(--npa-fw-semibold);
-  text-decoration: none;
-  position: relative;
+  gap: 2px;
+  border: 1px solid var(--npa-border);
+  border-top: 0;
+  border-radius: 0 0 var(--npa-r-md) var(--npa-r-md);
+  background: var(--npa-surface);
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-md);
+  font-weight: var(--npa-fw-medium);
+  cursor: pointer;
 }
-.np-nav:hover, .np-nav.is-hover { background: var(--npa-surface-muted); color: var(--npa-text); }
-.np-nav.is-current, .np-nav[aria-current="page"] { background: var(--npa-accent); color: var(--npa-on-accent); font-weight: var(--npa-fw-semibold); }
-.np-nav__label { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.np-nav__badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--npa-r-full); background: var(--npa-count-bg); color: var(--npa-count-fg); font-size: var(--npa-fs-xs); line-height: 20px; font-weight: var(--npa-fw-semibold); text-align: center; }
-.np-nav__badge--alert { background: var(--npa-danger-solid); color: var(--npa-text-inverse); }
-.np-nav.is-current .np-nav__badge:not(.np-nav__badge--alert) { background: var(--npa-inverse-subtle); color: var(--npa-text-inverse); }
-.np-nav-sub { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 6px; }
-.np-nav-sub__item { height: 28px; padding: 0 8px 0 32px; display: flex; align-items: center; gap: 8px; border-radius: var(--npa-r-sm); color: var(--npa-text-nav); text-decoration: none; }
-.np-nav-sub__item:hover { background: var(--npa-surface-subtle); color: var(--npa-text); }
-.np-nav-sub__item.is-current, .np-nav-sub__item[aria-current="page"] { background: var(--npa-accent-soft); color: var(--npa-text); font-weight: var(--npa-fw-semibold); }
-.np-nav-sub__item .np-nav__badge { min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: var(--npa-r-full); font-size: var(--npa-fs-xs); }
-.np-side__foot { margin-top: auto; padding: 12px 10px 4px; border-top: 1px solid var(--npa-border-subtle); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-subtle); }
+.np-screen-meta-toggle:hover, .np-screen-meta-toggle:focus-visible { color: var(--npa-text-th); }
+.np-screen-meta-toggle:focus-visible { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
+.np-screen-meta-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.np-screen-meta { margin: 0 20px -1px 0; padding: 4px 20px 12px; background: var(--npa-surface); border: 1px solid var(--npa-border); border-top: 0; }
+.np-screen-meta[hidden] { display: none; }
+.np-screen-meta__legend { padding: 8px 0; font-weight: var(--npa-fw-semibold); }
+.np-screen-meta__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 15px; }
+.np-screen-meta__number { width: 70px; }
+.np-screen-meta__submit { margin-top: 12px; }
 
-/* 页头 */
-.np-page-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--npa-sp-3) var(--npa-sp-4); }
-.np-page-head__main { display: flex; flex-direction: column; gap: var(--npa-sp-1); min-width: 0; flex: 1 1 320px; }
-.np-page-head__desc { color: var(--npa-text-2); max-width: var(--npa-read-max); }
-.np-page-head__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-2); }
-.np-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
-.np-crumbs a { color: var(--npa-text-2); text-decoration: none; }
-.np-crumbs a:hover { color: var(--npa-text); text-decoration: underline; }
+/* ── 页头：标题 + 紧跟的「新建」类按钮（WordPress .wp-heading-inline + .page-title-action） ── */
+.np-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; padding: 0; }
+.np-page-head__main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-width: 0; }
+.np-page-head .np-h1 { padding: 9px 0 4px; margin-right: 5px; }
+.np-page-head__actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-top: 2px; }
+.np-page-head__actions .np-btn { height: var(--npa-h-sm); padding: 0 12px; }
+.np-page-head__desc { flex-basis: 100%; color: var(--npa-text-3); max-width: var(--npa-read-max); }
+.np-page-head__back { flex-basis: 100%; margin-top: 4px; }
+.np-crumbs { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--npa-fs-md); color: var(--npa-text-3); }
+.np-crumbs a { text-decoration: none; }
 .np-crumbs__sep { color: var(--npa-border-emphasis); }
-.np-notices { display: flex; flex-direction: column; gap: var(--npa-sp-3); }
+.np-page-head--center { justify-content: center; text-align: center; }
+.np-notices { display: flex; flex-direction: column; gap: 0; }
 
-/* 页面布局 */
+/* ── 页脚 ── */
+.np-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin-left: var(--npa-menu-w);
+  padding: 10px 20px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-md);
+  line-height: 1.55;
+}
+.np-footer__thanks { font-style: italic; }
+.np-app.is-folded .np-footer { margin-left: var(--npa-menu-folded-w); }
+
+/* ── 页面布局 ── */
 .np-cols { display: flex; flex-wrap: wrap; gap: var(--npa-sp-5); align-items: flex-start; }
 .np-cols__main { flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: var(--npa-sp-5); }
 .np-cols__side { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: var(--npa-sp-5); }
-.np-grid { display: grid; gap: var(--npa-sp-4); grid-template-columns: repeat(auto-fill, minmax(min(var(--npa-grid-min, 280px), 100%), 1fr)); }
-.np-edit { display: grid; grid-template-columns: minmax(0, 1fr) var(--npa-aside-w); gap: var(--npa-sp-6); align-items: start; }
-.np-md { display: grid; grid-template-columns: var(--npa-md-side) minmax(0, 1fr); gap: var(--npa-sp-6); align-items: start; }
+.np-grid { display: grid; gap: var(--npa-sp-5); grid-template-columns: repeat(auto-fill, minmax(min(var(--npa-grid-min, 280px), 100%), 1fr)); }
+.np-edit { display: grid; grid-template-columns: minmax(0, 1fr) var(--npa-aside-w); gap: var(--npa-sp-5); align-items: start; }
+/* 主从布局：左栏 35%（「添加分类」表单）、右栏列表，同 WordPress #col-left / #col-right */
+.np-md { display: grid; grid-template-columns: var(--npa-md-side) minmax(0, 1fr); gap: 0 var(--npa-sp-5); align-items: start; }
 .np-narrow { width: 100%; max-width: var(--npa-form-max); }
 
-.np-logo__box { fill: var(--npa-accent); }
-.np-logo__mark { fill: none; stroke: var(--npa-on-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.np-logo--muted .np-logo__box { fill: var(--npa-text-3); }
-.np-logo--muted .np-logo__mark { stroke: var(--npa-surface); }
-
-.np-app.is-rail .np-side { width: var(--npa-rail-w); padding: 12px 0; align-items: center; }
-.np-app.is-rail .np-side__group { width: 24px; height: 1px; padding: 0; margin: 8px 0; background: var(--npa-border); font-size: 0; }
-.np-app.is-rail .np-side__list { align-items: center; }
-.np-app.is-rail .np-nav { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: var(--npa-r-md); }
-.np-app.is-rail .np-nav__label, .np-app.is-rail .np-nav-sub, .np-app.is-rail .np-side__foot > span { display: none; }
-.np-app.is-rail .np-nav__badge { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; font-size: var(--npa-fs-xs); line-height: 16px; box-shadow: var(--npa-ring-surface); }
-.np-app.is-rail .np-nav__badge:not(.np-nav__badge--alert) { background: var(--npa-neutral-solid); color: var(--npa-text-inverse); }
-.np-app.is-rail .np-side__foot { border-top: 0; padding: 0; }
-.np-app.is-rail .np-topbar__start { min-width: 0; }
-
-.np-nav-flyout { position: fixed; z-index: var(--npa-z-popover); min-width: 196px; padding: 6px; display: flex; flex-direction: column; gap: 1px; background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-lg); box-shadow: var(--npa-shadow-3); }
-.np-nav-flyout .np-nav-sub__item { padding-left: 10px; }
-.np-nav-flyout__title { padding: 6px 10px 4px; font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); font-weight: var(--npa-fw-medium); color: var(--npa-text-3); }
-
+.np-logo { display: block; flex: none; }
+.np-logo__box { fill: currentColor; }
+.np-logo__mark { fill: none; stroke: var(--npa-chrome-bg); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.np-logo--muted { color: var(--npa-text-2); }
+.np-logo--muted .np-logo__mark { stroke: var(--npa-bg); }

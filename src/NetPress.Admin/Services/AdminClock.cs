@@ -45,6 +45,16 @@ public sealed class AdminClock(TimeProvider time, ISiteInfo site)
         };
     }
 
+    /// <summary>列表里的写法（WordPress 中文的「Y-m-d ag:i」）：<c>2026-10-25 下午1:57</c>。</summary>
+    /// <param name="value">时间。</param>
+    /// <returns>文字。</returns>
+    public string Listed(DateTimeOffset value)
+    {
+        var local = Local(value);
+        var hour = local.Hour % 12 == 0 ? 12 : local.Hour % 12;
+        return local.ToString("yyyy-MM-dd ", CultureInfo.InvariantCulture) + (local.Hour < 12 ? "上午" : "下午") + hour.ToString(CultureInfo.InvariantCulture) + local.ToString(":mm", CultureInfo.InvariantCulture);
+    }
+
     /// <summary>完整写法（悬停提示）：<c>2026-10-23 17:01 (UTC+08:00)</c>。</summary>
     /// <param name="value">时间。</param>
     /// <returns>文字。</returns>

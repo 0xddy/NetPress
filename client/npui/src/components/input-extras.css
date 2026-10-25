@@ -1,27 +1,27 @@
-/* ───────────────────────── 13a. 输入框补充：清除、字数、步进、组合 ───────────────────────── */
+/* ───────────────────────── 13a. 输入框补充：字数、步进、组合 ───────────────────────── */
 .np-field__foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.np-counter { margin-left: auto; flex: none; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.np-counter[data-state="over"] { color: var(--npa-danger-solid); font-weight: var(--npa-fw-medium); }
-.np-input-wrap--end2 > .np-input { padding-right: 68px; }
+.np-counter { margin-left: auto; flex: none; color: var(--npa-text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.np-counter[data-state="over"] { color: var(--npa-danger-fg); font-weight: var(--npa-fw-semibold); }
+.np-input-wrap--end2 > .np-input { padding-right: 72px; }
 .np-input-wrap__end .np-spinner { margin: 0 8px; }
 .np-input-wrap__ok { display: flex; margin: 0 8px; color: var(--npa-success-solid); }
-.np-input-group > .np-select { flex: none; width: auto; padding-right: 30px; background-color: var(--npa-surface-subtle); }
+.np-input-group > .np-select { flex: none; width: auto; background-color: var(--npa-surface-muted); }
 .np-input-group > .np-select:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -1px; }
 .np-input-group > .np-input:focus, .np-input-group > .np-select:focus { position: relative; z-index: var(--npa-z-raise); }
 .np-textarea--auto { resize: none; overflow: hidden; }
 
-.np-number { position: relative; display: inline-flex; width: 148px; max-width: 100%; }
-.np-number > .np-input { padding-right: 34px; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+/* 数字框：原生的上下箭头换成右侧两格（WordPress 只用原生；这里保留步进按钮但贴近 WP 的扁平样子） */
+.np-number { position: relative; display: inline-flex; width: 120px; max-width: 100%; }
+.np-number > .np-input { padding-right: 32px; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
 .np-number > .np-input::-webkit-inner-spin-button, .np-number > .np-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.np-number__steps { position: absolute; top: 1px; right: 1px; bottom: 1px; width: 26px; display: flex; flex-direction: column; border-left: 1px solid var(--npa-border); border-radius: 0 var(--npa-r-sm) var(--npa-r-sm) 0; overflow: hidden; }
-.np-number__step { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; background: var(--npa-surface-subtle); color: var(--npa-text-2); cursor: pointer; }
-.np-number__step + .np-number__step { border-top: 1px solid var(--npa-border); }
-.np-number__step:hover { background: var(--npa-surface-muted); color: var(--npa-text); }
-.np-number__step:disabled { color: var(--npa-text-disabled); background: var(--npa-surface-subtle); cursor: not-allowed; }
-.np-number--split > .np-input { padding: 0 42px; text-align: center; }
-.np-number__btn { position: absolute; top: 1px; bottom: 1px; width: 34px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; background: var(--npa-surface-subtle); color: var(--npa-text-2); cursor: pointer; }
-.np-number__btn:hover { background: var(--npa-surface-muted); color: var(--npa-text); }
+.np-number__steps { position: absolute; top: 1px; right: 1px; bottom: 1px; width: 24px; display: flex; flex-direction: column; border-left: 1px solid var(--npa-border-disabled); }
+.np-number__step { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; background: var(--npa-surface); color: var(--npa-text); cursor: pointer; }
+.np-number__step + .np-number__step { border-top: 1px solid var(--npa-border-disabled); }
+.np-number__step:hover { color: var(--npa-accent); }
+.np-number__step:disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-number--split > .np-input { padding: 0 40px; text-align: center; }
+.np-number__btn { position: absolute; top: 1px; bottom: 1px; width: 32px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; background: var(--npa-surface); color: var(--npa-text); cursor: pointer; }
+.np-number__btn:hover { color: var(--npa-accent); }
 .np-number__btn:disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
-.np-number__btn--minus { left: 1px; border-right: 1px solid var(--npa-border); border-radius: var(--npa-r-sm) 0 0 var(--npa-r-sm); }
-.np-number__btn--plus { right: 1px; border-left: 1px solid var(--npa-border); border-radius: 0 var(--npa-r-sm) var(--npa-r-sm) 0; }
-
+.np-number__btn--minus { left: 1px; border-right: 1px solid var(--npa-border-disabled); }
+.np-number__btn--plus { right: 1px; border-left: 1px solid var(--npa-border-disabled); }

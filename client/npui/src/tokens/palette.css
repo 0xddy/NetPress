@@ -1,62 +1,66 @@
-/* ───────────────────────── 1. 基础色板（只在语义层里引用） ───────────────────────── */
+/* ───────────────────────── 1. 基础色板（只在语义层里引用） ─────────────────────────
+   取值照 WordPress 7 后台（WordPress Design System 令牌 + 经典后台页面实际用到的灰阶）：
+   参考站 http://localhost:8080/wp-admin/ 量出来的计算值，见 docs/plan/39-admin-wp.html。 */
 :root {
-  /* 中性灰：zinc 系，冷中性，不带色相 */
+  /* 中性灰：浅 → 深 */
   --npa-gray-0: #FFFFFF;
-  --npa-gray-25: #FAFAFA;
-  --npa-gray-50: #F4F4F5;
-  --npa-gray-75: #F0F0F2;
-  --npa-gray-100: #E4E4E7;
-  --npa-gray-200: #D4D4D8;
-  --npa-gray-300: #A1A1AA;
-  --npa-gray-400: #8E8E96;
-  --npa-gray-500: #71717A;
-  --npa-gray-600: #63636B;
-  --npa-gray-700: #52525B;
-  --npa-gray-800: #3F3F46;
-  --npa-gray-850: #27272A;
-  --npa-gray-900: #18181B;
+  --npa-gray-1000: #000000;
+  --npa-gray-25: #F6F7F7;   /* 表格斑马纹、浅底 */
+  --npa-gray-50: #F0F0F0;   /* 页面底、禁用输入底（DS gray-100） */
+  --npa-gray-75: #F0F0F1;   /* 卡片内的细分隔 */
+  --npa-gray-100: #E0E0E0;  /* 轨道、骨架（DS gray-200） */
+  --npa-gray-150: #DCDCDE;  /* 经典标签页底 */
+  --npa-gray-200: #DDDDDD;  /* 禁用按钮边（DS gray-300） */
+  --npa-gray-250: #CCCCCC;  /* 禁用输入边（DS gray-400） */
+  --npa-gray-300: #C3C4C7;  /* 卡片、表格、筛选条的边 */
+  --npa-gray-350: #A7AAAD;  /* 排序箭头、禁用图标 */
+  --npa-gray-400: #949494;  /* 输入框边、禁用文字（DS gray-600） */
+  --npa-gray-450: #8C8F94;
+  --npa-gray-500: #757575;  /* 占位文字（DS gray-700） */
+  --npa-gray-600: #646970;  /* 说明、元信息、行内操作 */
+  --npa-gray-650: #50575E;  /* 次要文字、计数、页脚 */
+  --npa-gray-700: #3C434A;  /* 正文 */
+  --npa-gray-750: #2C3338;  /* 表头 */
+  --npa-gray-800: #2F2F2F;  /* 深底上的次级底（DS gray-800） */
+  --npa-gray-850: #1D2327;  /* 标题 */
+  --npa-gray-900: #1E1E1E;  /* 主文字、管理栏与菜单底（DS gray-900） */
+  --npa-gray-950: #0C0C0C;  /* 菜单子菜单、管理栏下拉底 */
+  --npa-gray-chrome-2: #BCBCBC;   /* 深底上的次要文字（子菜单项） */
+  --npa-gray-chrome-icon: #F3F1F1; /* 深底上的图标 */
 
-  /* 石墨：唯一的主色 */
-  --npa-ink-50: #F1F2F4;
-  --npa-ink-700: #33383F;
-  --npa-ink-800: #1F2329;
-  --npa-ink-900: #0F1216;
+  /* 主题色：WordPress「默认（现代）」配色 */
+  --npa-blue-500: #3858E9;
+  --npa-blue-600: #2145E6;   /* darker-10：主按钮悬停 */
+  --npa-blue-700: #183AD6;   /* darker-20：次按钮悬停、链接悬停 */
+  --npa-blue-300: #7B90FF;   /* 深底上的悬停文字 */
+  --npa-blue-a04: rgba(56, 88, 233, 0.04);
+  --npa-blue-a08: rgba(56, 88, 233, 0.08);
+  --npa-blue-a20: rgba(56, 88, 233, 0.2);
 
-  /* 状态色：绿 / 琥珀 / 红 / 灰蓝，各 50 底、200 边、600 图标与实心、700+ 文字 */
-  --npa-green-50: #EAF6EF;
-  --npa-green-200: #BFE3CC;
-  --npa-green-600: #1E7B45;
-  --npa-green-700: #1E6B3F;
-  --npa-green-300: #86EFAC;   /* 只给深底上的成功图标 */
-  --npa-green-900: #14432A;
-  --npa-amber-50: #FDF5E6;
-  --npa-amber-100: #FDF4E3;
-  --npa-amber-200: #F0D9A8;
-  --npa-amber-300: #E2C68A;
-  --npa-amber-600: #9A5B00;
-  --npa-amber-700: #7A4A00;
-  --npa-amber-750: #6B4A12;
-  --npa-amber-800: #5C3A00;
-  --npa-red-50: #FDECEC;
-  --npa-red-200: #F3C1C1;
-  --npa-red-250: #E8A5A5;
-  --npa-red-300: #FCA5A5;     /* 只给深底上的错误图标 */
-  --npa-yellow-300: #FCD34D;  /* 只给深底上的警告图标 */
-  --npa-ink-a92: rgba(15, 18, 22, 0.92);
-  --npa-red-600: #B91C1C;
-  --npa-red-700: #991B1B;
-  --npa-red-900: #6B1414;
-  --npa-white-a10: rgba(255, 255, 255, 0.10);
-  --npa-white-a20: rgba(255, 255, 255, 0.20);
-  --npa-white-a28: rgba(255, 255, 255, 0.28);
-  --npa-white-a75: rgba(255, 255, 255, 0.75);
-  --npa-ink-a16: rgba(31, 35, 41, 0.16);
-  --npa-red-a16: rgba(185, 28, 28, 0.16);
-  --npa-blue-50: #EEF2F8;
-  --npa-blue-200: #C9D6EA;
-  --npa-blue-300: #A9C0E8;     /* 只给深底上的信息图标 */
-  --npa-blue-600: #3B5E94;
-  --npa-blue-700: #2B4A7A;
-  --npa-blue-900: #1C3254;
+  /* 状态色：alert-*（左边线、图标）+ 浅底 + 文字色 */
+  --npa-green-500: #4AB866;
+  --npa-green-600: #00A32A;
+  --npa-green-700: #007017;
+  --npa-green-50: #EFF9F1;
+  --npa-yellow-500: #F0B849;
+  --npa-yellow-600: #DBA617;
+  --npa-yellow-800: #8A5A00;
+  --npa-yellow-50: #FEF8EE;
+  --npa-red-500: #CC1818;
+  --npa-red-450: #D63638;
+  --npa-red-600: #B32D2E;
+  --npa-red-700: #9E1313;
+  --npa-red-50: #FCF0F0;
+
+  --npa-black-a04: rgba(0, 0, 0, 0.04);
+  --npa-black-a05: rgba(0, 0, 0, 0.05);
+  --npa-black-a07: rgba(0, 0, 0, 0.07);
+  --npa-black-a10: rgba(0, 0, 0, 0.1);
+  --npa-black-a20: rgba(0, 0, 0, 0.2);
+  --npa-black-a35: rgba(0, 0, 0, 0.35);
+  --npa-black-a70: rgba(0, 0, 0, 0.7);
+  --npa-black-a90: rgba(0, 0, 0, 0.9);
+  --npa-white-a10: rgba(255, 255, 255, 0.1);
+  --npa-white-a20: rgba(255, 255, 255, 0.2);
+  --npa-white-a70: rgba(255, 255, 255, 0.7);
 }
-

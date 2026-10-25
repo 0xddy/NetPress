@@ -1,26 +1,85 @@
-/* ───────────────────────── 9. 导航类：标签页、分页、步骤 ───────────────────────── */
-.np-tabs { display: flex; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--npa-border); }
-.np-tabs__item { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0 7px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--npa-text-nav); text-decoration: none; white-space: nowrap; cursor: pointer; background: none; border-top: 0; border-left: 0; border-right: 0; }
-.np-tabs__item:hover, .np-tabs__item.is-hover { color: var(--npa-text); border-bottom-color: var(--npa-border-strong); }
-.np-tabs__item.is-current, .np-tabs__item[aria-current="page"], .np-tabs__item[aria-selected="true"] { color: var(--npa-text); font-weight: var(--npa-fw-semibold); border-bottom-color: var(--npa-accent); }
-.np-tabs__count { color: var(--npa-text-3); font-weight: var(--npa-fw-medium); font-variant-numeric: tabular-nums; }
-.np-tabs--card { padding: 0 14px; }
+/* ───────────────────────── 9. 导航类：视图链接、标签页、分页、步骤 ───────────────────────── */
+/* 视图链接（WordPress .subsubsub）：「全部（2）| 我的（1）| 已发布（1）」 */
+.np-views { display: flex; flex-wrap: wrap; align-items: center; list-style: none; margin: 0; padding: 0; color: var(--npa-text-3); font-size: var(--npa-fs-md); }
+.np-views > li { display: inline-block; white-space: nowrap; }
+.np-views > li + li::before { content: "|"; margin: 0 4px 0 6px; color: var(--npa-text-3); }
+.np-views a { padding: 0.2em; line-height: 2; text-decoration: none; }
+.np-views a.is-current, .np-views a[aria-current="page"] { color: var(--npa-text-th); font-weight: var(--npa-fw-semibold); }
+:where(.np-app) .np-views a.is-current, :where(.np-app) .np-views a[aria-current="page"] { color: var(--npa-text-current); }
+.np-views__count { color: var(--npa-text-2); font-weight: var(--npa-fw-regular); }
 
-.np-vtabs { display: flex; flex-direction: column; gap: 2px; }
-.np-vtabs__item { height: 30px; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: var(--npa-r-sm); color: var(--npa-text-nav); text-decoration: none; }
-.np-vtabs__item:hover { background: var(--npa-surface-muted); }
-.np-vtabs__item.is-current, .np-vtabs__item[aria-current="page"], .np-vtabs__item[aria-selected="true"] { background: var(--npa-accent-soft); color: var(--npa-text); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-bar-accent); }
+/* 标签页：站点健康那种下划线标签（主题色 3 粗下边）；--card 用在白底页头里居中 */
+.np-tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--npa-border); }
+.np-tabs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 -1px;
+  padding: 8px 16px 12px;
+  border: 0;
+  background: none;
+  color: var(--npa-text-body);
+  font-size: var(--npa-fs-md);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: box-shadow var(--npa-dur-3) var(--npa-ease);
+}
+:where(.np-app) a.np-tabs__item { color: var(--npa-text-body); text-decoration: none; }
+.np-tabs__item:hover, .np-tabs__item.is-hover, :where(.np-app) a.np-tabs__item:hover { color: var(--npa-accent); }
+.np-tabs__item:focus-visible { box-shadow: var(--npa-focus-shadow-inset); }
+.np-tabs__item.is-current, .np-tabs__item[aria-current="page"], .np-tabs__item[aria-selected="true"] { color: var(--npa-text-heading); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-bar-tab); }
+.np-tabs__count { color: var(--npa-text-3); font-weight: var(--npa-fw-regular); font-variant-numeric: tabular-nums; }
+.np-tabs--card { justify-content: center; border-bottom: 0; }
 
-.np-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--npa-border); font-size: var(--npa-fs-sm); color: var(--npa-text-2); }
-.np-pager__nav { display: flex; align-items: center; gap: 8px; }
-.np-pager__size { display: flex; align-items: center; gap: 8px; }
+/* 经典标签（WordPress .nav-tab）：灰底方块，当前项与页面底连成一片 */
+.np-navtabs { display: flex; flex-wrap: wrap; gap: 0 0.5em; padding-top: 9px; border-bottom: 1px solid var(--npa-border); }
+.np-navtabs__item { margin-bottom: -1px; padding: 5px 10px; border: 1px solid var(--npa-border); background: var(--npa-tab-bg); color: var(--npa-text-2); font-size: var(--npa-fs-lg); line-height: 1.71428571; font-weight: var(--npa-fw-semibold); text-decoration: none; white-space: nowrap; }
+:where(.np-app) a.np-navtabs__item { color: var(--npa-text-2); text-decoration: none; }
+.np-navtabs__item:hover, :where(.np-app) a.np-navtabs__item:hover { background: var(--npa-surface); color: var(--npa-text-body); }
+.np-navtabs__item.is-current, .np-navtabs__item[aria-current="page"], :where(.np-app) a.np-navtabs__item[aria-current="page"] { border-bottom-color: var(--npa-bg); background: var(--npa-bg); color: var(--npa-text); }
 
+/* 竖向标签（主从页的左栏、主题设置） */
+.np-vtabs { display: flex; flex-direction: column; gap: 0; background: var(--npa-surface); border: 1px solid var(--npa-border); }
+.np-vtabs__item { min-height: 40px; padding: 10px 12px 10px 14px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--npa-border-subtle); color: var(--npa-text-heading); text-decoration: none; }
+.np-vtabs__item:first-child { border-top: 0; }
+:where(.np-app) a.np-vtabs__item { color: var(--npa-text-heading); text-decoration: none; }
+.np-vtabs__item:hover, :where(.np-app) a.np-vtabs__item:hover { color: var(--npa-accent); box-shadow: var(--npa-bar-accent); }
+.np-vtabs__item.is-current, .np-vtabs__item[aria-current="page"], .np-vtabs__item[aria-selected="true"] { color: var(--npa-accent); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-bar-accent); }
+
+/* 分页（WordPress .tablenav-pages）：「2 项  « ‹ [1] / 共 3 页 › »」 */
+.np-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 7px; color: var(--npa-text-body); }
+.np-pager__total { margin: 5px 0; }
+.np-pager__nav { display: inline-flex; align-items: center; gap: 2px; }
+.np-pager__btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--npa-accent);
+  border-radius: var(--npa-r-sm);
+  background: transparent;
+  color: var(--npa-accent);
+  font-size: var(--npa-fs-xl);
+  line-height: 1;
+  text-decoration: none;
+}
+:where(.np-app) a.np-pager__btn { color: var(--npa-accent); text-decoration: none; }
+:where(.np-app) a.np-pager__btn:hover { background: var(--npa-accent-soft); border-color: var(--npa-accent-active); color: var(--npa-accent-active); }
+.np-pager__btn[aria-disabled="true"], span.np-pager__btn { border-color: var(--npa-border-disabled); color: var(--npa-text-disabled); cursor: default; }
+.np-pager__input { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px; }
+.np-pager__current { width: 3em; height: 32px; min-height: 32px; padding: 0 8px; text-align: center; font-size: var(--npa-fs-md); }
+.np-pager__size { display: inline-flex; align-items: center; gap: 6px; }
+.np-pager--one .np-pager__nav { display: none; }
+
+/* 步骤 */
 .np-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 4px; list-style: none; margin: 0; padding: 0; }
-.np-step { display: flex; align-items: center; gap: 8px; color: var(--npa-text-3); font-size: var(--npa-fs-sm); }
-.np-step__num { width: 24px; height: 24px; flex: none; border-radius: var(--npa-r-full); display: flex; align-items: center; justify-content: center; border: 1px solid var(--npa-border-strong); background: var(--npa-surface); font-size: var(--npa-fs-xs); font-weight: var(--npa-fw-semibold); color: var(--npa-text-2); }
-.np-step.is-current, .np-step[aria-current="step"] { color: var(--npa-text); font-weight: var(--npa-fw-semibold); }
-.np-step.is-current .np-step__num, .np-step[aria-current="step"] .np-step__num { border-color: var(--npa-accent); color: var(--npa-text); box-shadow: var(--npa-ring-current); }
+.np-step { display: flex; align-items: center; gap: 8px; color: var(--npa-text-3); }
+.np-step__num { width: 24px; height: 24px; flex: none; border-radius: var(--npa-r-full); display: flex; align-items: center; justify-content: center; border: 1px solid var(--npa-border-input); background: var(--npa-surface); font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-semibold); color: var(--npa-text-2); }
+.np-step.is-current, .np-step[aria-current="step"] { color: var(--npa-text-heading); font-weight: var(--npa-fw-semibold); }
+.np-step.is-current .np-step__num, .np-step[aria-current="step"] .np-step__num { border-color: var(--npa-accent); color: var(--npa-accent); }
 .np-step.is-done { color: var(--npa-text-2); }
-.np-step.is-done .np-step__num { background: var(--npa-accent); border-color: var(--npa-accent); color: var(--npa-text-inverse); }
-.np-step__line { width: 32px; height: 1px; background: var(--npa-border-strong); margin: 0 4px; }
-
+.np-step.is-done .np-step__num { background: var(--npa-accent); border-color: var(--npa-accent); color: var(--npa-on-accent); }
+.np-step__line { width: 32px; height: 1px; background: var(--npa-border); margin: 0 4px; }

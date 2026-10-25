@@ -1,0 +1,123 @@
+/* 仪表盘、工具、登录与安装：index.php、任务队列、站点健康（诊断）、审计日志、wp-login.php、安装向导、样板页。页面专用版式（pg-*）；只属于这一组页面，别的页面不要依赖。 */
+
+/* ── P01 登录（AuthLayout + Login） ── */
+.pg-auth { align-items: center; justify-content: center; gap: var(--npa-sp-5); padding: var(--npa-sp-16) var(--npa-sp-4) var(--npa-sp-8); }
+.pg-auth__col { width: 400px; max-width: 100%; display: flex; flex-direction: column; gap: var(--npa-sp-4); }
+.pg-auth__brand { display: flex; flex-direction: column; align-items: center; gap: var(--npa-sp-3); text-align: center; }
+.pg-auth__mark { width: 48px; height: 48px; border-radius: var(--npa-r-lg); background: var(--npa-accent); color: var(--npa-on-accent); font-size: var(--npa-fs-2xl); }
+.pg-auth__titles { gap: 2px; }
+.pg-auth__site { font-size: var(--npa-fs-lg); line-height: var(--npa-lh-lg); font-weight: var(--npa-fw-semibold); }
+.pg-auth__title { font-size: var(--npa-fs-2xl); line-height: var(--npa-lh-2xl); font-weight: var(--npa-fw-semibold); }
+.pg-auth__card { padding: var(--npa-sp-8) var(--npa-sp-8) var(--npa-sp-6); display: flex; flex-direction: column; gap: var(--npa-sp-5); }
+.pg-auth__form { gap: var(--npa-sp-4); }
+.pg-auth__label-row { justify-content: space-between; }
+.pg-auth__forgot { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-disabled); cursor: not-allowed; }
+.pg-auth__below { display: flex; align-items: center; justify-content: space-between; gap: var(--npa-sp-3); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); padding: 0 var(--npa-sp-1); }
+.pg-auth__below a { color: var(--npa-text-2); text-decoration: none; }
+.pg-auth__below a:hover { color: var(--npa-text); text-decoration: underline; }
+.pg-auth__powered { display: flex; align-items: center; gap: var(--npa-sp-1-5); margin-top: auto; padding-top: var(--npa-sp-8); font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-3); }
+
+/* ── P02 仪表盘 ── */
+/* 卡片数固定（4 张）：宽屏也只排这几列，不留空轨道 */
+.pg-dash__stats { --npa-grid-min: 220px; grid-template-columns: repeat(auto-fit, minmax(min(var(--npa-grid-min), 100%), 1fr)); }
+.pg-dash__stats .np-stat { padding: 12px 14px; }
+.pg-dash__glance { --npa-grid-min: 120px; gap: 10px; }
+.pg-dash__quick { gap: 8px; }
+.pg-dash__quick .np-btn { justify-content: flex-start; }
+.pg-dash__col-type { width: 72px; }
+.pg-dash__col-status { width: 92px; }
+.pg-dash__col-author { width: 96px; }
+.pg-dash__col-time { width: 132px; }
+
+/* ── 样板页 /admin/ui ── */
+.pg-ui__toc { gap: var(--npa-sp-1-5) var(--npa-sp-4); padding: 0 var(--npa-sp-0-5) var(--npa-sp-2); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.pg-ui__toc a { color: var(--npa-link); text-decoration: none; }
+.pg-ui__toc a:hover { text-decoration: underline; }
+.pg-ui__stack { gap: var(--npa-sp-6); }
+.pg-ui__sec { scroll-margin-top: var(--npa-sp-5); }
+.pg-ui__demo { display: flex; flex-direction: column; gap: var(--npa-sp-3); align-items: flex-start; }
+.pg-ui__demo > * { max-width: 100%; }
+.pg-ui__demo + .pg-ui__demo { margin-top: var(--npa-sp-5); padding-top: var(--npa-sp-5); border-top: 1px solid var(--npa-border-subtle); }
+.pg-ui__demo .np-grid, .pg-ui__demo .np-stack, .pg-ui__demo .np-table-wrap, .pg-ui__demo .np-toolbar, .pg-ui__demo .np-settings { align-self: stretch; }
+.pg-ui__grid { --npa-grid-min: 260px; }
+.pg-ui__cols { --npa-grid-min: 320px; }
+.pg-ui__stats { --npa-grid-min: 200px; }
+.pg-ui__block { width: 320px; max-width: 100%; }
+.pg-ui__form { width: var(--npa-form-max); max-width: 100%; }
+.pg-ui__col-sm { width: 96px; }
+.pg-ui__col-time { width: 112px; }
+.pg-ui__toasts { display: flex; flex-direction: column; gap: var(--npa-sp-2); align-items: flex-start; }
+.pg-ui__tips { display: flex; flex-wrap: wrap; gap: var(--npa-sp-8); padding: var(--npa-sp-6) var(--npa-sp-2); }
+.pg-ui__dlg { display: flex; flex-wrap: wrap; gap: var(--npa-sp-4); align-self: stretch; }
+.pg-ui__dlg .np-dialog { position: static; margin: 0; }
+.pg-ui__side { display: flex; max-width: 100%; overflow: hidden; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); }
+
+/* ── P24 任务队列 ── */
+.pg-jobs__table { min-width: 1240px; }
+.pg-jobs__col-id { width: 72px; }
+.pg-jobs__col-plugin { width: 150px; }
+.pg-jobs__col-status { width: 100px; }
+.pg-jobs__col-time { width: 100px; }
+.pg-jobs__col-attempts { width: 64px; }
+.pg-jobs__err { display: inline-block; max-width: 260px; }
+.pg-jobs__err--past { color: var(--npa-text-3); }
+.pg-jobs__overlay { position: fixed; inset: 0; z-index: var(--npa-z-drawer); }
+.pg-jobs__scrim { position: absolute; inset: 0; display: block; }
+.pg-jobs__drawer { position: absolute; }
+.pg-jobs__drawer-title { display: flex; align-items: center; gap: var(--npa-sp-2); }
+.pg-jobs__code { max-height: 260px; }
+.pg-jobs__dialog { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: flex-start; justify-content: center; padding: var(--npa-sp-16) var(--npa-sp-6) var(--npa-sp-6); }
+.pg-jobs__dialog .np-dialog { position: static; margin: 0; }
+.pg-jobs__errors { margin-bottom: var(--npa-sp-4); }
+
+/* ── P25 诊断 ── */
+.pg-diag__layout { --npa-md-side: 200px; }
+.pg-diag__summary { --npa-grid-min: 160px; gap: var(--npa-sp-2); }
+.pg-diag__meter { row-gap: var(--npa-sp-3); }
+.pg-diag__meter .np-meter__label { font-family: var(--npa-font-mono); color: var(--npa-text); }
+.pg-diag__meter-val--warn { color: var(--npa-warning-fg); }
+.pg-diag__chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; color: var(--npa-text-3); }
+.pg-diag__hooks { min-width: 1280px; }
+.pg-diag__hooks td, .pg-diag__hooks th { white-space: nowrap; }
+
+/* ── P26 审计日志 ── */
+.pg-audit__table { min-width: 980px; }
+.pg-audit__col-time { width: 76px; }
+.pg-audit__col-user { width: 150px; }
+.pg-audit__col-action { width: 92px; }
+.pg-audit__col-object { width: 280px; }
+.pg-audit__col-field { width: 110px; }
+.pg-audit__cal { display: flex; }
+.pg-audit__who { gap: var(--npa-sp-2); }
+/* 详情是原生 <details>：摘要那一行点开，里面是改动表、来源与原始 JSON */
+.pg-audit__details > summary { cursor: pointer; }
+.pg-audit__details[open] > summary { margin-bottom: var(--npa-sp-2); color: var(--npa-text); }
+.pg-audit__diff { border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); overflow: hidden; }
+.pg-audit__diff .np-table th { background: var(--npa-surface-subtle); }
+.pg-audit__src { display: flex; flex-wrap: wrap; gap: var(--npa-sp-1) var(--npa-sp-4); margin-top: var(--npa-sp-2); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+.pg-audit__json { margin-top: var(--npa-sp-2); }
+/* ── P27 安装向导 ── */
+/* 未登录的整页，用 AuthLayout（.pg-auth 居中一栏）；向导要更宽的一栏，完成那一步再宽一些放两张卡片 */
+.pg-setup { width: 640px; max-width: 100%; display: flex; flex-direction: column; gap: var(--npa-sp-5); }
+.pg-setup--wide { width: 960px; }
+.pg-setup__brand { display: flex; align-items: center; gap: var(--npa-sp-3); }
+.pg-setup__logo { flex: none; }
+.pg-setup__titles { gap: 0; }
+.pg-setup__name { font-size: var(--npa-fs-2xl); line-height: var(--npa-lh-2xl); font-weight: var(--npa-fw-semibold); }
+.pg-setup__steps { justify-content: space-between; padding: var(--npa-sp-4) var(--npa-sp-5); }
+.pg-setup__steps .np-step__line { flex: 1 1 24px; width: auto; }
+.pg-setup__status { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-2) var(--npa-sp-4); padding: 0 var(--npa-sp-1); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+.pg-setup__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--npa-sp-5); align-items: start; }
+.pg-setup__steplist { font-size: var(--npa-fs-md); line-height: var(--npa-lh-md); gap: var(--npa-sp-3); margin-bottom: var(--npa-sp-4); }
+.pg-setup__steplist .np-checklist__sub { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); font-weight: var(--npa-fw-regular); }
+.pg-setup__strength { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--npa-sp-3); }
+.pg-setup__done { display: flex; flex-direction: column; align-items: center; gap: var(--npa-sp-4); text-align: center; }
+.pg-setup__done-icon { width: 48px; height: 48px; }
+.pg-setup__done-titles { gap: var(--npa-sp-1); }
+.pg-setup__summary { width: 100%; text-align: left; padding: var(--npa-sp-3) var(--npa-sp-4); border: 1px solid var(--npa-border-subtle); border-radius: var(--npa-r-md); background: var(--npa-surface-subtle); }
+.pg-setup__actions { width: 100%; }
+
+@container npa-main (width < 760px) {
+  .pg-setup__pair { grid-template-columns: minmax(0, 1fr); }
+}
+

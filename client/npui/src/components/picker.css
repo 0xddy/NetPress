@@ -1,22 +1,31 @@
-/* ───────────────────────── 17. 媒体选择器弹窗与媒体字段（规范 P11、P05 特色图） ───────────────────────── */
-/* 弹窗是脚本建的原生 <dialog>（showModal）：去掉 UA 的边框与内边距，关着时别让组件规则的 display 把它露出来 */
-dialog.np-picker { padding: 0; border: 0; color: var(--npa-text); }
+/* ───────────────────────── 17. 媒体选择器弹窗（WordPress 的「添加媒体」窗口）与媒体字段 ─────────────────────────
+   窗口四边各留 30、标题栏 50、下方「上传文件 / 媒体库」标签、右侧 267 宽的附件详情（浅灰底）、底部工具条放主按钮。 */
+dialog.np-picker { padding: 0; border: 0; color: var(--npa-text-body); }
 dialog.np-picker:not([open]) { display: none; }
-dialog.np-picker::backdrop { background: var(--npa-scrim); }
-.np-picker__tabs { padding: 0 24px; }
-.np-picker__split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0; }
-.np-picker__main { display: flex; flex-direction: column; min-width: 0; }
-.np-picker__grid { padding: 16px; max-height: 420px; overflow: auto; }
-.np-picker__grid .np-media-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
-.np-picker__side { padding: 16px; display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow: auto; border-left: 1px solid var(--npa-border); background: var(--npa-surface-subtle); color: var(--npa-text); }
-.np-picker__preview { aspect-ratio: 3 / 2; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface-muted); color: var(--npa-text-3); }
+dialog.np-picker::backdrop { background: var(--npa-scrim-media); }
+.np-dialog.np-picker { width: calc(100vw - 60px); max-width: none; height: calc(100vh - 60px); max-height: none; border-radius: 0; }
+.np-picker .np-dialog__head { min-height: 50px; padding: 0 0 0 16px; }
+.np-picker .np-dialog__title { font-size: var(--npa-fs-2xl); line-height: 50px; }
+.np-picker .np-dialog__head > .np-icon-btn { align-self: center; margin: 0; width: 50px; height: 50px; }
+.np-picker__tabs { justify-content: flex-start; padding: 0 16px; border-bottom: 1px solid var(--npa-tab-bg); }
+.np-picker__split { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) 267px; min-height: 0; }
+.np-picker__main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.np-picker__main > .np-toolbar { margin: 0; padding: 8px 16px; }
+.np-picker__grid { flex: 1 1 auto; padding: 8px 16px 16px; overflow: auto; }
+.np-picker__grid .np-media-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; }
+.np-picker__side { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; overflow: auto; border-left: 1px solid var(--npa-tab-bg); background: var(--npa-surface-subtle); color: var(--npa-text-2); }
+.np-picker__side .np-h4 { margin-top: 16px; color: var(--npa-text-2); font-size: var(--npa-fs-sm); text-transform: uppercase; }
+.np-picker__preview { aspect-ratio: 3 / 2; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--npa-surface-muted); box-shadow: var(--npa-thumb-shadow); color: var(--npa-text-3); }
 .np-picker__preview > img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.np-picker__upload { padding: 20px 24px; gap: 16px; }
+.np-picker__upload { flex: 1 1 auto; padding: 24px 16px; gap: 16px; overflow: auto; }
+.np-picker .np-dialog__body { flex: 1 1 auto; min-height: 0; }
+.np-picker .np-dialog__foot { min-height: 60px; padding: 0 16px; border-top: 1px solid var(--npa-tab-bg); }
 .np-media-tile__thumb > img { width: 100%; height: 100%; object-fit: cover; }
 .np-media-field__thumb > img { width: 100%; height: 100%; object-fit: cover; }
 .np-media-field--wide { flex-direction: column; align-items: stretch; }
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
+  .np-dialog.np-picker { width: 100vw; height: 100vh; }
   .np-picker__split { grid-template-columns: minmax(0, 1fr); }
-  .np-picker__side { max-height: none; border-left: 0; border-top: 1px solid var(--npa-border); }
+  .np-picker__side { max-height: 40vh; border-left: 0; border-top: 1px solid var(--npa-tab-bg); }
 }

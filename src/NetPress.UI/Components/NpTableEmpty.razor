@@ -1,8 +1,15 @@
-@* 表格的空态行（规范 C6、C7）：一整行跨全部列，里面是 NpEmpty。渲染方式：静态。
-   两种说法分清楚（C6）：一条都还没有 → 「还没有文章」+ 新建按钮；筛选后没有 → 「没有匹配的文章」+ 清除筛选。 *@
-<tr>
+@* 表格的空态行（WordPress tr.no-items）：一整行跨全部列，一句「未找到文章。」；给了 Actions 就跟在后面。渲染方式：静态。 *@
+<tr class="np-table__empty">
   <td colspan="@Columns">
-    <NpEmpty Title="@Title" Icon="@Icon" Actions="@Actions" ChildContent="@ChildContent" />
+    @Title
+    @if (ChildContent is not null)
+    {
+      <text> </text>@ChildContent
+    }
+    @if (Actions is not null)
+    {
+      <span class="np-table__empty-actions">@Actions</span>
+    }
   </td>
 </tr>
 

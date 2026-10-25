@@ -1,24 +1,19 @@
 /* ───────────────────────── 13b. 复选半选、卡片式单选、开关加载中 ───────────────────────── */
-.np-check > input[aria-checked="mixed"], table input[aria-checked="mixed"] { appearance: none; -webkit-appearance: none; display: inline-grid; place-content: center; border-radius: var(--npa-r-xs); background: var(--npa-accent); border: 0; }
-.np-check > input[aria-checked="mixed"]::before, table input[aria-checked="mixed"]::before { content: ""; width: 8px; height: 2px; border-radius: var(--npa-r-full); background: var(--npa-on-accent); }
-.np-check > input[aria-checked="mixed"]:focus-visible, table input[aria-checked="mixed"]:focus-visible { outline: 2px solid var(--npa-focus); outline-offset: 2px; }
-.np-check > input[aria-checked="mixed"]:disabled, table input[aria-checked="mixed"]:disabled { background: var(--npa-control-off); cursor: not-allowed; }
+.np-check > input[aria-checked="mixed"], table input[aria-checked="mixed"] { background: var(--npa-control-checked); border-color: var(--npa-control-checked); }
+.np-check > input[aria-checked="mixed"]::before, table input[aria-checked="mixed"]::before { content: ""; width: 8px; height: 2px; background: var(--npa-on-accent); }
 .np-fieldset:disabled .np-check, .np-fieldset:disabled .np-switch, .np-fieldset:disabled .np-check__help { color: var(--npa-text-disabled); cursor: not-allowed; }
 .np-switch--top { align-items: flex-start; }
-.np-switch--top > input, .np-switch--top .np-switch__track { margin-top: 1px; }
+.np-switch--top .np-switch__track { margin-top: 2px; }
 .np-switch__text { display: flex; flex-direction: column; min-width: 0; }
-.np-switch__help { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
-.np-choice-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
-.np-choice-card { position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--npa-border-strong); border-radius: var(--npa-r-md); background: var(--npa-surface); cursor: pointer; min-width: 0; }
-.np-choice-card:hover { border-color: var(--npa-border-emphasis); }
-.np-choice-card > input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--npa-accent); cursor: pointer; }
-.np-choice-card:has(> input:checked) { border-color: var(--npa-accent); box-shadow: var(--npa-ring-selected); }
-.np-choice-card:has(> input:focus-visible) { outline: 2px solid var(--npa-focus); outline-offset: 2px; }
-.np-choice-card:has(> input:disabled) { background: var(--npa-surface-muted); border-color: var(--npa-border); color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-switch__help { color: var(--npa-text-3); }
+/* 卡片式单选（WordPress「管理区配色方案」那种：选中项灰底） */
+.np-choice-cards { display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
+.np-choice-card { position: relative; display: flex; align-items: flex-start; gap: 6px; padding: 8px 15px 12px; border: 0; background: transparent; cursor: pointer; min-width: 0; }
+.np-choice-card:hover, .np-choice-card:has(> input:checked) { background: var(--npa-tab-bg); }
+.np-choice-card:has(> input:disabled) { color: var(--npa-text-disabled); cursor: not-allowed; }
 .np-choice-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.np-choice-card__title { font-weight: var(--npa-fw-semibold); }
-.np-choice-card__desc { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-2); }
+.np-choice-card__title { color: var(--npa-text-heading); font-weight: var(--npa-fw-semibold); }
+.np-choice-card__desc { color: var(--npa-text-3); }
 .np-switch:has(> input[aria-busy="true"]) { cursor: progress; }
 .np-switch:has(> input[aria-busy="true"]) .np-switch__track { opacity: 0.55; }
 .np-switch__busy { display: inline-flex; color: var(--npa-text-2); }
-

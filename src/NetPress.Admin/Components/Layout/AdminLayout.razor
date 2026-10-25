@@ -1,4 +1,4 @@
-@* 后台外壳（35 G1）：顶栏、侧栏（菜单注册表驱动、按能力过滤）、通知区、主区；命令面板作浮层。每个请求组装一次。 *@
+@* 后台外壳（照 WordPress）：管理栏、左侧菜单（菜单注册表驱动、按能力过滤）、「显示选项」插槽、提示区、主区、页脚；命令面板作浮层。每个请求组装一次。 *@
 @inherits LayoutComponentBase
 @inject AdminContext Admin
 @inject AdminMenuService Menu
@@ -6,22 +6,31 @@
 @inject NavigationManager Navigation
 <NpShell>
   <Topbar>
-    <AdminTopbar NoticeCount="@_notices.Count" />
+    <AdminTopbar PendingComments="@_pendingComments" />
   </Topbar>
   <ConnectionBar>
     <div class="np-conn" role="status" hidden data-np-conn>
       <span class="np-spinner np-spinner--sm" aria-hidden="true"></span><span data-np-conn-text>连接已断开，正在重连…</span>
-      <button type="button" class="np-btn np-btn--link np-btn--sm" data-np-conn-retry>立即重试</button>
+      <button type="button" class="np-btn np-btn--link" data-np-conn-retry>立即重试</button>
     </div>
   </ConnectionBar>
   <Sidebar>
-    <NpSidebar Sections="_sections" Footer="@Footer" />
+    <NpSidebar Sections="_sections" />
   </Sidebar>
+  <Header>
+    <SectionOutlet SectionName="@AdminSections.ScreenMeta" />
+  </Header>
   <ChildContent>
     <ThemePreviewBar />
     <AdminNotices Items="_notices" />
     @Body
   </ChildContent>
+  <Footer>
+    <footer class="np-footer">
+      <span class="np-footer__thanks">感谢使用 NetPress 进行创作。</span>
+      <span>@Version</span>
+    </footer>
+  </Footer>
   <Overlays>
     <AdminCommandPalette />
   </Overlays>
@@ -30,8 +39,9 @@
 @code {
     private IReadOnlyList<NpMenuSection> _sections = [];
     private IReadOnlyList<AdminNotice> _notices = [];
+    private int _pendingComments;
 
-    private static string Footer => "NetPress " + NetPress.Kernel.NetPressVersion.Release.ToNormalizedString() + (NetPress.Kernel.NetPressVersion.Current.IsPrerelease ? " 预览版" : "");
+    private static string Version => NetPress.Kernel.NetPressVersion.Release.ToNormalizedString() + (NetPress.Kernel.NetPressVersion.Current.IsPrerelease ? " 预览版" : "") + " 版本";
 
     protected override async Task OnInitializedAsync()
     {
@@ -43,6 +53,7 @@
         var sections = await Menu.GetAsync();
         _notices = await NoticeService.GetAsync();
         _sections = Project(sections, "/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        _pendingComments = sections.SelectMany(static s => s.Items).FirstOrDefault(static i => i.Id == AdminMenuIds.Comments)?.Badge ?? 0;
     }
 
     /// <summary>把组装好的菜单换成侧栏组件的数据，并按当前地址标出当前项：所有叶子里匹配最长的那个是当前页，它的父级一起点亮。</summary>
@@ -50,6 +61,7 @@
     {
         var best = BestMatch(sections, current);
         var result = new List<NpMenuSection>(sections.Count);
+        string? previousGroup = null;
         foreach (var section in sections)
         {
             var items = new List<NpMenuItem>(section.Items.Count);
@@ -60,7 +72,17 @@
                 items.Add(ToItem(item, isCurrent, children));
             }
 
-            result.Add(new NpMenuSection(section.Group?.Label, items));
+            // WordPress 只在「仪表盘」后、「评论」后各画一道分隔：外观到设置是连着的一段
+            if (section.Group?.Id == AdminMenuGroups.Manage && result.Count > 0 && previousGroup == AdminMenuGroups.Appearance)
+            {
+                result[^1] = result[^1] with { Items = [.. result[^1].Items, .. items] };
+            }
+            else
+            {
+                result.Add(new NpMenuSection(section.Group?.Label, items));
+            }
+
+            previousGroup = section.Group?.Id;
         }
 
         return result;

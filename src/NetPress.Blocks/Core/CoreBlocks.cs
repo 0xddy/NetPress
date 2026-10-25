@@ -38,7 +38,7 @@ internal static class CoreBlocks
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        // 图标名取自设计规范的图标集（docs/prototype/ui/_src/canvas-components/Icon.dc.html，单一来源），
+        // 图标名取自设计规范的图标集（client/npui/icons/icons.json，单一来源），
         // 用法见设计板 E2 插入器。
         registry.Add("core/paragraph", b => b
             .Title("段落").Category(BlockCategories.Text).Icon("paragraph")

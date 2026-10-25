@@ -87,7 +87,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             entry.Children.Add(new AdminMenuEntry
             {
                 Id = id + ":all",
-                Label = "全部" + type.Label,
+                Label = "所有" + type.Label,
                 Url = AdminPaths.ContentList(type.Name),
                 Order = 10,
                 Capabilities = entry.Capabilities,

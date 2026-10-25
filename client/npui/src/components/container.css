@@ -1,45 +1,70 @@
-/* ───────────────────────── 8. 容器：卡片、面板、键值、统计 ───────────────────────── */
-.np-card { background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-lg); box-shadow: var(--npa-shadow-1); min-width: 0; }
-.np-card__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; }
+/* ───────────────────────── 8. 容器：卡片（postbox）、折叠面板、键值、统计、列表 ─────────────────────────
+   卡片照 WordPress 7 仪表盘小工具：白底、#c3c4c7 细边、圆角 8、极轻阴影；头部 14 粗体、下边线；正文内边距 12。 */
+.np-card { position: relative; min-width: 0; background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-lg); box-shadow: var(--npa-shadow-1); }
+.np-card__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 0 12px 0 0; border-bottom: 1px solid var(--npa-border); }
+.np-card__head:not(:has(.np-card__title)) { padding: 8px 12px; }
 .np-card__head--divided { border-bottom: 1px solid var(--npa-border); }
-.np-card__title { font-size: var(--npa-fs-lg); line-height: var(--npa-lh-lg); font-weight: var(--npa-fw-semibold); display: flex; align-items: center; gap: 8px; }
-.np-card__desc { color: var(--npa-text-2); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
-.np-card__body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: var(--npa-sp-3); }
-.np-card__head--divided + .np-card__body, .np-card__body--pad { padding-top: 14px; }
-.np-card > .np-card__body:first-child:not(.np-card__body--flush) { padding-top: 14px; }
+.np-card__title { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; padding: 12px 16px; color: var(--npa-text-heading); font-size: var(--npa-fs-lg); line-height: 1.4; font-weight: var(--npa-fw-semibold); }
+.np-card__desc { padding: 0 16px 10px; flex-basis: 100%; color: var(--npa-text-3); }
+.np-card__body { padding: 12px; display: flex; flex-direction: column; gap: var(--npa-sp-3); }
+.np-card__body--pad { padding-top: 12px; }
 .np-card__body--flush { padding: 0; gap: 0; }
-.np-card__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--npa-border); }
+.np-card__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid var(--npa-border-subtle); }
 .np-card__foot--end { justify-content: flex-end; }
 .np-card--danger { border-color: var(--npa-danger-line); }
-.np-card--danger .np-card__head--divided { border-bottom-color: var(--npa-danger-line); }
-.np-card--selected { border-color: var(--npa-accent); box-shadow: var(--npa-ring-selected), var(--npa-shadow-2); }
+.np-card--danger .np-card__head { border-bottom-color: var(--npa-danger-line); }
+.np-card--selected { border-color: var(--npa-accent); box-shadow: var(--npa-focus-shadow); }
+.np-card--flat { border-radius: 0; }
+/* 卡片里的表格贴边：去掉表格自己的外框 */
+.np-card .np-table-wrap > .np-table, .np-card > .np-table-wrap { border: 0; box-shadow: none; }
 
-/* 可折叠面板（编辑页侧栏的「发布」「分类」等），用 details / summary */
-.np-box { background: var(--npa-surface); border: 1px solid var(--npa-border); border-radius: var(--npa-r-lg); box-shadow: var(--npa-shadow-1); }
-.np-box > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; font-weight: var(--npa-fw-semibold); cursor: pointer; border-radius: var(--npa-r-lg); }
+/* 可折叠面板（WordPress 带开合按钮的 postbox）：details / summary */
+.np-box { min-width: 0; background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }
+.np-box > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  color: var(--npa-text-heading);
+  font-size: var(--npa-fs-lg);
+  line-height: 1.4;
+  font-weight: var(--npa-fw-semibold);
+  cursor: pointer;
+  user-select: none;
+}
 .np-box > summary::-webkit-details-marker { display: none; }
-.np-box > summary:hover { background: var(--npa-surface-subtle); }
-.np-box[open] > summary { border-bottom: 1px solid var(--npa-border-subtle); border-radius: var(--npa-r-lg) var(--npa-r-lg) 0 0; }
+.np-box > summary:focus-visible { box-shadow: var(--npa-focus-shadow-inset); }
+.np-box[open] > summary { border-bottom: 1px solid var(--npa-border); }
 .np-box__chev { display: flex; color: var(--npa-text-3); transition: transform var(--npa-dur-2) var(--npa-ease); }
+.np-box > summary:hover .np-box__chev { color: var(--npa-text-heading); }
 .np-box[open] > summary .np-box__chev { transform: rotate(180deg); }
-.np-box__body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
-.np-box__foot { padding: 8px 12px; border-top: 1px solid var(--npa-border-subtle); display: flex; align-items: center; gap: 8px; background: var(--npa-surface-subtle); border-radius: 0 0 var(--npa-r-lg) var(--npa-r-lg); }
+.np-box__body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.np-box__foot { padding: 10px 12px; border-top: 1px solid var(--npa-border); display: flex; align-items: center; gap: 8px; background: var(--npa-surface-subtle); }
 
-.np-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
-.np-dl > dt { color: var(--npa-text-3); }
-.np-dl > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.np-dl--wide { grid-template-columns: 160px minmax(0, 1fr); }
+/* 键值（站点健康「信息」那种两列） */
+.np-dl { display: grid; grid-template-columns: minmax(120px, 30%) minmax(0, 1fr); gap: 0; }
+.np-dl > dt, .np-dl > dd { margin: 0; padding: 8px 10px; border-top: 1px solid var(--npa-border-subtle); }
+.np-dl > dt:first-of-type, .np-dl > dt:first-of-type + dd { border-top: 0; }
+.np-dl > dt { color: var(--npa-text-th); }
+.np-dl > dd { min-width: 0; color: var(--npa-text-2); overflow-wrap: anywhere; }
+.np-dl--wide { grid-template-columns: 200px minmax(0, 1fr); }
 
-.np-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--npa-border-subtle); border-radius: var(--npa-r-md); color: var(--npa-text); text-decoration: none; min-width: 0; }
-a.np-stat:hover, .np-stat.is-hover { border-color: var(--npa-border-strong); background: var(--npa-surface-subtle); }
-.np-stat__label { display: flex; align-items: center; gap: 6px; color: var(--npa-text-2); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
-.np-stat__value { font-size: var(--npa-fs-3xl); line-height: var(--npa-lh-3xl); font-weight: var(--npa-fw-semibold); font-variant-numeric: tabular-nums; }
-.np-stat__meta { font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-3); }
+/* 统计：图标 + 数字 + 说明（「概览」小工具里的一行） */
+.np-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--npa-text-body); text-decoration: none; }
+:where(.np-app) a.np-stat { color: var(--npa-text-body); text-decoration: none; }
+:where(.np-app) a.np-stat:hover .np-stat__value { color: var(--npa-link-hover); }
+.np-stat__label { display: flex; align-items: center; gap: 6px; color: var(--npa-text-3); }
+.np-stat__value { color: var(--npa-link); font-size: var(--npa-fs-3xl); line-height: var(--npa-lh-3xl); font-weight: var(--npa-fw-regular); font-variant-numeric: tabular-nums; }
+.np-stat__meta { color: var(--npa-text-3); }
 
+/* 列表：行间细线（小工具里的「最近发布」「动态」） */
 .np-list { list-style: none; margin: 0; padding: 0; }
-.np-list__item { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--npa-border-subtle); min-width: 0; }
+.np-list__item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--npa-border-subtle); min-width: 0; }
+.np-list__item:first-child { border-top: 0; }
 .np-list__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.np-list__title { font-weight: var(--npa-fw-medium); color: var(--npa-text); text-decoration: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-a.np-list__title:hover { text-decoration: underline; }
-.np-list__meta { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
-
+.np-list__title { color: var(--npa-link); text-decoration: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.np-app) a.np-list__title { text-decoration: none; }
+.np-list__meta { color: var(--npa-text-3); }
+.np-list--striped > .np-list__item:nth-child(odd) { background: var(--npa-surface-subtle); }

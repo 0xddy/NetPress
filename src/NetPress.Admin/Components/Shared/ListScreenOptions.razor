@@ -1,0 +1,54 @@
+@* 列表页的「显示选项」（WordPress screen options）：哪些列显示、每页多少项。填进外壳的页头插槽，
+   提交到 POST /admin/_actions/screen-options 写 cookie，回到本页生效（AdminScreenOptions）。 *@
+<SectionContent SectionName="@AdminSections.ScreenMeta">
+  <NpScreenMeta>
+    <form method="post" action="@Endpoints.ScreenOptionsEndpoints.Path" class="np-screen-meta__form">
+      <AntiforgeryToken />
+      <input type="hidden" name="list" value="@List" />
+      <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+      @if (Columns.Count > 0)
+      {
+        <fieldset class="np-fieldset">
+          <legend class="np-screen-meta__legend">栏目</legend>
+          <div class="np-screen-meta__row">
+            @foreach (var (id, label) in Columns)
+            {
+              <input type="hidden" name="columns" value="@id" />
+              <label class="np-check"><input type="checkbox" name="show" value="@id" checked="@(!Hidden.Contains(id))" />@label</label>
+            }
+          </div>
+        </fieldset>
+      }
+      <fieldset class="np-fieldset">
+        <legend class="np-screen-meta__legend">分页</legend>
+        <div class="np-screen-meta__row">
+          <label for="np-screen-per-page">每页的项目数：</label>
+          <input class="np-input np-input--sm np-screen-meta__number" type="number" id="np-screen-per-page" name="perPage" min="1" max="@AdminScreenOptions.MaxPerPage" step="1" value="@PerPage" />
+        </div>
+      </fieldset>
+      <p class="np-screen-meta__submit"><NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Sm">应用</NpButton></p>
+    </form>
+  </NpScreenMeta>
+</SectionContent>
+
+@code {
+    /// <summary>列表键（cookie 名的一部分）。</summary>
+    [Parameter, EditorRequired]
+    public string List { get; set; } = "";
+
+    /// <summary>可开关的列（ID、名字）。</summary>
+    [Parameter]
+    public IReadOnlyList<(string Id, string Label)> Columns { get; set; } = [];
+
+    /// <summary>已隐藏的列。</summary>
+    [Parameter]
+    public IReadOnlySet<string> Hidden { get; set; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>当前每页条数。</summary>
+    [Parameter]
+    public int PerPage { get; set; } = 20;
+
+    /// <summary>保存后回到的地址。</summary>
+    [Parameter, EditorRequired]
+    public string ReturnUrl { get; set; } = "";
+}

@@ -1,35 +1,37 @@
-/* ───────────────────────── 7. 标签、徽标、芯片、头像 ───────────────────────── */
+/* ───────────────────────── 7. 徽标、计数、芯片、头像 ───────────────────────── */
+/* 徽标（Gutenberg Badge）：24 高、圆角 2、浅色底；--outline 是站点健康里那种主题色细框 */
 .np-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: var(--npa-r-xs);
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: var(--npa-r-sm);
   background: var(--npa-neutral-bg);
-  color: var(--npa-neutral-fg);
-  font-size: var(--npa-fs-xs);
-  line-height: 20px;
-  font-weight: var(--npa-fw-medium);
+  color: var(--npa-text);
+  font-size: var(--npa-fs-sm);
+  line-height: var(--npa-lh-sm);
+  font-weight: var(--npa-fw-regular);
   white-space: nowrap;
-  vertical-align: 1px;
+  vertical-align: middle;
 }
 .np-badge--success { background: var(--npa-success-bg); color: var(--npa-success-fg); }
 .np-badge--warning { background: var(--npa-warning-bg); color: var(--npa-warning-fg); }
 .np-badge--danger { background: var(--npa-danger-bg); color: var(--npa-danger-fg); }
 .np-badge--info { background: var(--npa-info-bg); color: var(--npa-info-fg); }
-.np-badge--outline { background: var(--npa-surface); box-shadow: var(--npa-ring-inset); color: var(--npa-text-2); }
+.np-badge--outline { min-height: 22px; padding: 0 6px; background: transparent; border: 1px solid var(--npa-accent); border-radius: 0; color: var(--npa-text-heading); }
 .np-badge--solid { background: var(--npa-accent); color: var(--npa-on-accent); }
 .np-badge--dot::before { content: ""; width: 6px; height: 6px; border-radius: var(--npa-r-full); background: currentColor; flex: none; }
 
-/* 来源标记：插件 / 模块 / 开发目录（虚线框，只在需要说明来源时出现） */
-.np-src { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border: 1px dashed var(--npa-border-emphasis); border-radius: var(--npa-r-xs); color: var(--npa-text-2); font-size: var(--npa-fs-xs); line-height: 16px; font-weight: var(--npa-fw-medium); white-space: nowrap; }
+/* 来源标记：插件 / 模块 / 开发目录 */
+.np-src { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border: 1px dashed var(--npa-border-strong); border-radius: var(--npa-r-sm); color: var(--npa-text-2); font-size: var(--npa-fs-sm); line-height: 16px; white-space: nowrap; vertical-align: middle; }
 
-.np-count { display: inline-block; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--npa-r-full); background: var(--npa-count-bg); color: var(--npa-count-fg); font-size: var(--npa-fs-xs); line-height: 20px; font-weight: var(--npa-fw-semibold); text-align: center; font-variant-numeric: tabular-nums; }
-.np-count--alert { background: var(--npa-danger-solid); color: var(--npa-text-inverse); }
-.np-count--soft-alert { background: var(--npa-danger-bg); color: var(--npa-danger-fg); }
+/* 计数（WordPress .title-count：灰底白字的小圆角块） */
+.np-count { display: inline-block; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--npa-r-full); background: var(--npa-count-bg); color: var(--npa-count-fg); font-size: var(--npa-fs-sm); line-height: 20px; font-weight: var(--npa-fw-regular); text-align: center; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.np-count--alert { background: var(--npa-bubble-alert); color: var(--npa-text-inverse); }
+.np-count--soft-alert { background: var(--npa-bubble-alert); color: var(--npa-text-inverse); }
 
-.np-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-medium); white-space: nowrap; }
+.np-status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .np-status::before { content: ""; width: 8px; height: 8px; border-radius: var(--npa-r-full); background: var(--npa-border-emphasis); flex: none; }
 .np-status--success { color: var(--npa-success-fg); } .np-status--success::before { background: var(--npa-success-solid); }
 .np-status--warning { color: var(--npa-warning-fg); } .np-status--warning::before { background: var(--npa-warning-solid); }
@@ -37,27 +39,30 @@
 .np-status--info { color: var(--npa-info-fg); }       .np-status--info::before { background: var(--npa-info-solid); }
 .np-status--neutral { color: var(--npa-text-2); }
 
-.np-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 10px; border: 1px solid var(--npa-border-strong); border-radius: var(--npa-r-sm); background: var(--npa-surface); color: var(--npa-text); font-size: var(--npa-fs-sm); white-space: nowrap; }
-.np-chip__key { color: var(--npa-text-3); }
-.np-chip__x { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: var(--npa-r-xs); background: transparent; color: var(--npa-text-3); cursor: pointer; }
-.np-chip__x:hover { background: var(--npa-surface-muted); color: var(--npa-text); }
-.np-chip--static { padding-right: 10px; }
-.np-chip--add { border-style: dashed; color: var(--npa-text-2); padding-right: 10px; cursor: pointer; background: transparent; }
+/* 芯片（Gutenberg FormTokenField 的标记） */
+.np-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 0 0 8px; border-radius: var(--npa-r-sm); background: var(--npa-chip-bg); color: var(--npa-text); font-size: var(--npa-fs-md); white-space: nowrap; }
+.np-chip__key { color: var(--npa-text-2); margin-right: 4px; }
+.np-chip__x { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: 0 var(--npa-r-sm) var(--npa-r-sm) 0; background: transparent; color: var(--npa-text-2); cursor: pointer; }
+.np-chip__x:hover { color: var(--npa-text); background: var(--npa-chip-bg-hover); }
+.np-chip--static { padding-right: 8px; }
+.np-chip--add { border: 1px dashed var(--npa-border-strong); background: transparent; color: var(--npa-text-2); padding-right: 8px; cursor: pointer; }
 
-.np-avatar { flex: none; width: 32px; height: 32px; border-radius: var(--npa-r-full); display: inline-flex; align-items: center; justify-content: center; background: var(--npa-neutral-bg); color: var(--npa-neutral-fg); font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-semibold); overflow: hidden; }
-.np-avatar--xs { width: 24px; height: 24px; font-size: var(--npa-fs-xs); }
-.np-avatar--sm { width: 30px; height: 30px; font-size: var(--npa-fs-sm); }
-.np-avatar--lg { width: 48px; height: 48px; font-size: var(--npa-fs-xl); }
-.np-avatar--xl { width: 72px; height: 72px; font-size: var(--npa-fs-4xl); }
+/* 头像：圆形；没有图片时是 WordPress「神秘人」那样的灰底白剪影 */
+.np-avatar { flex: none; width: 32px; height: 32px; border-radius: var(--npa-r-full); display: inline-flex; align-items: flex-end; justify-content: center; background: var(--npa-avatar-bg); color: var(--npa-avatar-fg); font-size: var(--npa-fs-md); overflow: hidden; vertical-align: middle; }
+.np-avatar > svg { width: 100%; height: 100%; fill: currentColor; stroke: none; }
+.np-avatar > img { width: 100%; height: 100%; object-fit: cover; }
+.np-avatar--xs { width: 20px; height: 20px; }
+.np-avatar--sm { width: 26px; height: 26px; }
+.np-avatar--lg { width: 64px; height: 64px; }
+.np-avatar--xl { width: 96px; height: 96px; }
+.np-avatar--square { border-radius: 0; }
 
-/* 人：头像 + 显示名 + 登录名 */
-.np-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* 人：头像 + 显示名 + 登录名（用户列表、评论列表的作者列） */
+.np-who { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 .np-who__text { display: flex; flex-direction: column; min-width: 0; }
-.np-who__name { font-weight: var(--npa-fw-medium); color: var(--npa-text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.np-who__sub { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.np-who__name { font-weight: var(--npa-fw-semibold); color: var(--npa-text-th); overflow: hidden; text-overflow: ellipsis; }
+.np-who__sub { color: var(--npa-text-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 带图标的链接：返回、新窗口打开 */
 .np-link-icon { display: inline-flex; align-items: center; gap: 4px; }
 
-.np-kbd { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--npa-border); border-bottom-width: 2px; border-radius: var(--npa-r-xs); background: var(--npa-surface); color: var(--npa-text-2); font-family: var(--npa-font); font-size: var(--npa-fs-xs); line-height: 1; white-space: nowrap; }
-.np-code-inline { font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); padding: 1px 5px; border-radius: var(--npa-r-xs); background: var(--npa-surface-muted); color: var(--npa-text); }
-
+.np-kbd { display: inline-flex; align-items: center; padding: 3px 5px 2px; margin: 0 1px; background: var(--npa-code-bg); color: var(--npa-text-body); font-family: var(--npa-font); font-size: var(--npa-fs-md); line-height: 1; white-space: nowrap; }

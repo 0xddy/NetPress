@@ -1,0 +1,35 @@
+/* 内容编辑页（区块编辑器外壳，post.php）。页面专用版式（pg-*）；只属于这一组页面，别的页面不要依赖。 */
+
+/* ── P05 内容编辑 ── */
+/* 整页一张表单：表单把页头和两栏包在一起，主区的纵向间距要在表单里再给一次 */
+.pg-edit-form { display: flex; flex-direction: column; gap: var(--npa-sp-4); min-width: 0; }
+.pg-edit__inspector:empty { display: none; }
+.pg-edit { display: grid; grid-template-columns: minmax(0, 1fr) var(--npa-aside-w); gap: var(--npa-sp-5); align-items: start; }
+.pg-edit__head { align-items: center; }
+.pg-edit__title { gap: var(--npa-sp-3); }
+/* 永久链接行（WordPress 式行内编辑）：显示态「链接 + 编辑」，编辑态「前缀 + 别名输入框 + 后缀 + 确定 / 取消」 */
+.pg-edit__slug { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--npa-sp-1-5) var(--npa-sp-2); min-height: var(--npa-h-sm); color: var(--npa-text-2); }
+.pg-edit__slug-label { flex: none; line-height: var(--npa-h-sm); font-weight: var(--npa-fw-medium); }
+.pg-edit__slug-view, .pg-edit__slug-field { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-1-5); min-width: 0; min-height: var(--npa-h-sm); }
+.pg-edit__slug-field { flex: 1 1 auto; }
+.pg-edit__slug-view[hidden], .pg-edit__slug-field[hidden] { display: none; }
+.pg-edit__slug-url { min-width: 0; overflow-wrap: anywhere; }
+.pg-edit__slug-url strong { color: var(--npa-text); font-weight: var(--npa-fw-semibold); }
+.pg-edit__slug-input { width: 260px; max-width: 100%; }
+.pg-edit__slug-help { flex-basis: 100%; }
+.pg-edit__body-head { justify-content: space-between; }
+.pg-edit__body:has(input[name="mode"][value="text"]:checked) .pg-edit__blocks { display: none; }
+.pg-edit__body:has(input[name="mode"][value="blocks"]:checked) .pg-edit__text { display: none; }
+.pg-edit__body:has(input[name="mode"][value="blocks"]:checked) [data-np-blocks]:empty + .pg-edit__nojs { display: block; }
+.pg-edit__nojs { display: none; }
+.pg-edit__when:has(input[name="when"][value="now"]:checked) .pg-edit__at { display: none; }
+.pg-edit__tree { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); max-height: 196px; overflow: auto; padding: var(--npa-sp-0-5); }
+.pg-edit__tree .np-check { padding-left: var(--pg-indent, 0); }
+.pg-edit .np-box__body > .np-btn--link { align-self: flex-start; }
+.pg-edit__revisions .np-list__item { padding: var(--npa-sp-1-5) 0; }
+.pg-edit__revisions .np-list__item:first-child { border-top: 0; }
+.pg-edit__autosave { gap: var(--npa-sp-1-5); }
+@media (max-width: 1023px) {
+  .pg-edit { grid-template-columns: minmax(0, 1fr); }
+}
+

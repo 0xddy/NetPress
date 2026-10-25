@@ -1,110 +1,112 @@
-@* 顶栏（35 G1）：站点名（回仪表盘）、查看站点、命令面板入口、「新建」菜单（只列能新建的类型 + 上传媒体 + 用户）、通知、用户菜单（我的账户、退出）。 *@
+@* 管理栏（WordPress #wpadminbar）：左边 标志 / 站点名（查看站点）/ 更新数 / 命令面板 / 待审评论数 / 「新建」，右边「您好，名字」+ 头像。
+   下拉是悬停 / 聚焦展开的纯 CSS；手机上最左边多一个菜单按钮，打开左侧菜单。 *@
 @inject AdminContext Admin
-@inject AdminNoticeService NoticeService
 @inject IContentTypeRegistry Types
-<header class="np-topbar">
-  <div class="np-topbar__start">
-    <NpIconButton Icon="panel" Label="打开菜单" Size="NpSize.Lg" class="np-topbar__menu" data-np-sidebar-open />
-    <a class="np-brand" href="@AdminPaths.Root">
-      <svg class="np-logo" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect class="np-logo__box" width="28" height="28" rx="7"></rect><path class="np-logo__mark" d="M9.5 19V9l9 10V9"></path></svg>
-      <span>@Admin.Site.Name</span>
-    </a>
-    <NpIconButton Icon="external" Label="查看站点（新窗口）" Size="NpSize.Md" Href="/" target="_blank" rel="noopener" data-enhance-nav="false" />
-  </div>
-  <button type="button" class="np-search-trigger" data-np-cmdk-open aria-haspopup="dialog" aria-controls="np-cmdk">
-    <NpIcon Name="search" Size="18" /><span class="np-search-trigger__text">搜索内容，或输入命令…</span><kbd class="np-kbd">Ctrl K</kbd>
-  </button>
-  <div class="np-topbar__end">
-    @if (_create.Count > 0 || _canUpload || _canCreateUser)
-    {
-      <button type="button" class="np-btn" id="np-new-btn" popovertarget="np-new-menu" aria-haspopup="menu">
-        <NpIcon Name="plus" Size="18" /><span class="np-btn__label-wide">新建</span><NpIcon Name="chevron-down" Size="16" />
-      </button>
-      <NpDropdown Id="np-new-menu" Label="新建" Anchor="np-new-btn" Align="end">
-        <div class="np-dropdown__label">新建</div>
-        @foreach (var type in _create)
-        {
-          <NpDropdownItem Href="@AdminPaths.ContentNew(type.Name)" Icon="@type.Icon">@type.Label</NpDropdownItem>
-        }
-        @if (_canUpload || _canCreateUser)
-        {
-          if (_create.Count > 0)
+@inject NetPress.Kernel.Plugins.IPluginUpdater Updater
+<div class="np-adminbar" id="np-adminbar" role="navigation" aria-label="工具栏">
+  <ul class="np-ab np-ab--start">
+    <li class="np-ab__item np-ab__item--toggle">
+      <button type="button" class="np-ab__link" data-np-sidebar-open aria-expanded="false" aria-controls="np-menu"><span class="np-ab__icon"><NpIcon Name="list" Size="20" Filled /></span><span class="np-sr">菜单</span></button>
+    </li>
+    <li class="np-ab__item np-ab__item--logo">
+      <a class="np-ab__link" href="@AdminPaths.Root" aria-haspopup="true">
+        <span class="np-ab__icon"><svg class="np-logo" width="20" height="20" viewBox="0 0 28 28" aria-hidden="true"><rect class="np-logo__box" width="28" height="28" rx="14"></rect><path class="np-logo__mark" d="M9.5 19V9l9 10V9"></path></svg></span><span class="np-sr">NetPress</span>
+      </a>
+      <div class="np-ab__sub">
+        <ul class="np-ab__menu">
+          <li><a href="@AdminPaths.Root">@Version</a></li>
+          @if (_canDiagnose)
           {
-            <div class="np-dropdown__sep" role="separator"></div>
-          }
-          if (_canUpload)
-          {
-            <NpDropdownItem Href="/admin/media?upload=1" Icon="upload">上传媒体</NpDropdownItem>
-          }
-          if (_canCreateUser)
-          {
-            <NpDropdownItem Href="/admin/users/new" Icon="user-plus">用户</NpDropdownItem>
-          }
-        }
-      </NpDropdown>
-    }
-    <button type="button" class="np-icon-btn np-icon-btn--lg" id="np-notify-btn" popovertarget="np-notify" aria-label="@(NoticeCount > 0 ? $"通知，{NoticeCount} 条" : "通知")">
-      <NpIcon Name="bell" Size="20" />
-      @if (NoticeCount > 0)
-      {
-        <span class="np-dot-count" aria-hidden="true">@NoticeCount</span>
-      }
-    </button>
-    <div class="np-popover np-arrow" id="np-notify" popover role="dialog" aria-labelledby="np-notify-title" data-placement="bottom" data-align="end" data-np-anchor="np-notify-btn">
-      <div class="np-popover__head"><strong id="np-notify-title">通知</strong></div>
-      @if (_notices.Count == 0)
-      {
-        <div class="np-popover__body"><NpEmpty Title="没有新通知" /></div>
-      }
-      else
-      {
-        <ul class="np-list np-list--notify">
-          @foreach (var notice in _notices)
-          {
-            <li class="np-list__item">
-              <span class="@NpClasses.Join("np-ico", ToneClass(notice.Tone))"><NpIcon Name="@ToneIcon(notice.Tone)" Size="18" /></span>
-              <div class="np-list__main">
-                <span>@notice.Title</span>
-                @if (notice.Actions is { Count: > 0 } actions)
-                {
-                  <span class="np-list__meta">@foreach (var action in actions) { <a href="@action.Url">@action.Label</a><text> </text> }</span>
-                }
-              </div>
-            </li>
+            <li><a href="/admin/diagnostics">站点诊断</a></li>
           }
         </ul>
-      }
-    </div>
-    @* 可见文字（显示名）就是无障碍名称，不另给 aria-label：axe 的 label-content-name-mismatch 会把 aria-hidden 的头像首字一起算进可见文字 *@
-    <button type="button" class="np-user-btn" id="np-user-btn" popovertarget="np-user-menu" aria-haspopup="menu" title="账户菜单">
-      <span class="np-avatar np-avatar--sm" aria-hidden="true">@_initial</span><span class="np-user-btn__name">@_displayName</span><NpIcon Name="chevron-down" Size="16" />
-    </button>
-    <NpDropdown Id="np-user-menu" Label="账户" Anchor="np-user-btn" Align="end">
-      <div class="np-dropdown__head"><span class="np-who"><span class="np-avatar" aria-hidden="true">@_initial</span><span class="np-who__text"><span class="np-who__name">@_displayName</span><span class="np-who__sub">@_userName</span></span></span></div>
-      <NpDropdownItem Href="/admin/account" Icon="account">我的账户</NpDropdownItem>
-      <NpDropdownItem Href="/" Icon="external" target="_blank" rel="noopener" data-enhance-nav="false">查看站点</NpDropdownItem>
-      <div class="np-dropdown__sep" role="separator"></div>
-      <form method="post" action="/account/logout" class="np-dropdown__form">
-        <AntiforgeryToken />
-        <input type="hidden" name="returnUrl" value="@AdminPaths.Login" />
-        <NpDropdownItem Type="submit" Icon="logout">退出</NpDropdownItem>
-      </form>
-    </NpDropdown>
-  </div>
-</header>
+      </div>
+    </li>
+    <li class="np-ab__item">
+      <a class="np-ab__link" href="/" target="_blank" rel="noopener" data-enhance-nav="false" aria-haspopup="true"><span class="np-ab__icon"><NpIcon Name="home" Size="20" Filled /></span><span class="np-ab__label np-ab__site">@Admin.Site.Name</span></a>
+      <div class="np-ab__sub">
+        <ul class="np-ab__menu">
+          <li><a href="/" target="_blank" rel="noopener" data-enhance-nav="false">查看站点</a></li>
+        </ul>
+      </div>
+    </li>
+    @if (_updates > 0)
+    {
+      <li class="np-ab__item np-ab__item--updates">
+        <a class="np-ab__link" href="/admin/plugins?filter=updates" title="@($"{_updates} 个插件更新")"><span class="np-ab__icon"><NpIcon Name="refresh" Size="20" Filled /></span><span class="np-ab__label" aria-hidden="true">@_updates</span><span class="np-sr">@($"{_updates} 个插件更新")</span></a>
+      </li>
+    }
+    <li class="np-ab__item np-ab__item--cmdk">
+      <button type="button" class="np-ab__link" data-np-cmdk-open aria-haspopup="dialog" aria-controls="np-cmdk"><span class="np-ab__icon"><NpIcon Name="search" Size="20" Filled /></span><span class="np-ab__label">Ctrl+K</span><span class="np-sr">命令面板</span></button>
+    </li>
+    @if (_canModerate)
+    {
+      <li class="np-ab__item">
+        <a class="np-ab__link" href="/admin/comments?status=pending"><span class="np-ab__icon"><NpIcon Name="comments" Size="20" Filled /></span><span class="np-ab__label" aria-hidden="true">@PendingComments</span><span class="np-sr">@($"{PendingComments} 条评论待审")</span></a>
+      </li>
+    }
+    @if (_create.Count > 0 || _canUpload || _canCreateUser)
+    {
+      <li class="np-ab__item">
+        <a class="np-ab__link" href="@NewUrl" aria-haspopup="true"><span class="np-ab__icon"><NpIcon Name="plus" Size="20" Filled /></span><span class="np-ab__label">新建</span></a>
+        <div class="np-ab__sub">
+          <ul class="np-ab__menu">
+            @foreach (var type in _create)
+            {
+              <li><a href="@AdminPaths.ContentNew(type.Name)">@type.Label</a></li>
+            }
+            @if (_canUpload)
+            {
+              <li><a href="/admin/media?upload=1">媒体</a></li>
+            }
+            @if (_canCreateUser)
+            {
+              <li><a href="/admin/users/new">用户</a></li>
+            }
+          </ul>
+        </div>
+      </li>
+    }
+  </ul>
+  <ul class="np-ab np-ab--end">
+    <li class="np-ab__item np-ab__item--account">
+      <a class="np-ab__link" href="/admin/account" aria-haspopup="true"><span class="np-ab__hello">您好，</span><span class="np-ab__name">@_displayName</span><span class="np-ab__avatar"><NpAvatar Size="NpSize.Xs" /></span></a>
+      <div class="np-ab__sub">
+        <ul class="np-ab__menu np-ab__menu--account">
+          <li class="np-ab__user">
+            <a href="/admin/account"><NpAvatar Size="NpSize.Lg" /><span class="np-ab__display">@_displayName</span><span class="np-ab__username">@_userName</span></a>
+          </li>
+          <li><a href="/admin/account">编辑个人资料</a></li>
+          <li>
+            <form method="post" action="/account/logout">
+              <AntiforgeryToken />
+              <input type="hidden" name="returnUrl" value="@AdminPaths.Login" />
+              <button type="submit">注销</button>
+            </form>
+          </li>
+        </ul>
+      </div>
+    </li>
+  </ul>
+</div>
 
 @code {
     private IReadOnlyList<ContentTypeDefinition> _create = [];
-    private IReadOnlyList<AdminNotice> _notices = [];
     private bool _canUpload;
     private bool _canCreateUser;
+    private bool _canModerate;
+    private bool _canDiagnose;
+    private int _updates;
     private string _displayName = "";
     private string _userName = "";
-    private string _initial = "";
 
-    /// <summary>未读通知数（角标）。</summary>
+    /// <summary>待审评论数（菜单里「评论」的角标）。</summary>
     [Parameter]
-    public int NoticeCount { get; set; }
+    public int PendingComments { get; set; }
+
+    private static string Version => "NetPress " + NetPress.Kernel.NetPressVersion.Release.ToNormalizedString();
+
+    private string NewUrl => _create.Count > 0 ? AdminPaths.ContentNew(_create[0].Name) : _canUpload ? "/admin/media?upload=1" : "/admin/users/new";
 
     protected override async Task OnInitializedAsync()
     {
@@ -112,25 +114,11 @@
         _create = [.. Types.All.Where(t => t.ShowInAdmin && owned.Contains(Users.Capabilities.Content(t.EffectiveCapabilityType, Users.Capabilities.Create))).OrderBy(static t => t.MenuOrder)];
         _canUpload = owned.Contains(Users.Capabilities.MediaUpload);
         _canCreateUser = owned.Contains(Users.Capabilities.UsersCreate);
-        _notices = await NoticeService.GetAsync();
+        _canModerate = owned.Contains(Users.Capabilities.CommentsModerate);
+        _canDiagnose = owned.Contains(Users.Capabilities.SiteDiagnostics);
+        _updates = owned.Contains(Users.Capabilities.SitePlugins) ? Updater.Available.Count : 0;
         var user = await Admin.GetUserAsync();
         _displayName = user?.DisplayName ?? user?.UserName ?? "";
         _userName = user?.UserName ?? "";
-        _initial = _displayName.Length > 0 ? _displayName[..1] : "?";
     }
-
-    private static string ToneIcon(AdminNoticeTone tone) => tone switch
-    {
-        AdminNoticeTone.Danger => "error",
-        AdminNoticeTone.Warning => "warning",
-        AdminNoticeTone.Success => "success",
-        _ => "info",
-    };
-
-    private static string? ToneClass(AdminNoticeTone tone) => tone switch
-    {
-        AdminNoticeTone.Danger => "np-danger-text",
-        AdminNoticeTone.Warning => "np-warning-text",
-        _ => "np-muted",
-    };
 }

@@ -19,6 +19,11 @@ public static partial class NpIcons
     /// <returns>SVG 路径数据。</returns>
     public static string Get(string? name) => Find(name) ?? Paths[Missing];
 
+    /// <summary>某个名字的实心版路径（20 网格、evenodd）；没有实心版为 <see langword="null"/>。</summary>
+    /// <param name="name">图标名。</param>
+    /// <returns>SVG 路径数据。</returns>
+    public static string? FindFilled(string? name) => name is not null && FilledPaths.TryGetValue(name, out var path) ? path : null;
+
     /// <summary>是否有这个图标。</summary>
     /// <param name="name">图标名。</param>
     /// <returns>有则为 <see langword="true"/>。</returns>

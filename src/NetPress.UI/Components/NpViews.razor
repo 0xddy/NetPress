@@ -1,0 +1,24 @@
+@* 视图链接（WordPress .subsubsub）：「全部（4）| 我的（1）| 已发布（2）」，当前项黑色粗体。渲染方式：静态。 *@
+<ul @attributes="AdditionalAttributes" class="@NpClasses.Join("np-views", NpClasses.Extra(AdditionalAttributes))" aria-label="@Label">
+  @foreach (var item in Items)
+  {
+    <li><a href="@item.Url" class="@(item.IsCurrent ? "is-current" : null)" aria-current="@(item.IsCurrent ? "page" : null)">@item.Label@if (item.Count is { } count) { <span class="np-views__count">@Text.Get("viewCount", count)</span> }</a></li>
+  }
+</ul>
+
+@code {
+    /// <summary>各视图。</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<NpViewLink> Items { get; set; } = [];
+
+    /// <summary>无障碍名字（「按状态筛选」）。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>其余属性原样输出。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+}

@@ -1,28 +1,32 @@
-@* 分页（规范 C5，np-pager）：左边总数与「每页」，右边页码与上 / 下一页。渲染方式：静态。
-   翻页是链接（UrlFor 生成地址），无 JS 时照样能翻；到头的那一侧退化成 disabled 的按钮，不是看不见的链接。
-   每页条数是原生 select（name="pageSize"），放在页面的 GET 表单里就能提交；npui.js 认 data-np-pager-size，改完立即提交。
-   文案全部走 NpText（total、perPage、pageOf、previous、next）。 *@
-<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-pager", NpClasses.Extra(AdditionalAttributes))">
-  <div class="np-row">
-    <span>@Text.Get("total", Total)</span>
-    @if (PageSizes.Count > 0)
-    {
-      <div class="np-pager__size">
-        <label for="@SizeId">@Text["perPage"]</label>
-        <select class="np-select np-select--sm np-select--auto" id="@SizeId" name="pageSize" data-np-pager-size>
-          @foreach (var size in PageSizes)
-          {
-            <option value="@size" selected="@(size == PageSize)">@size</option>
-          }
-        </select>
-      </div>
-    }
-  </div>
-  <div class="np-pager__nav">
-    <span>@Text.Get("pageOf", Current, Pages)</span>
-    <NpIconButton Icon="chevron-left" Label="@Text["previous"]" Outline Size="NpSize.Sm" Disabled="@(Current <= 1)" Href="@Link(Current - 1)" />
-    <NpIconButton Icon="chevron-right" Label="@Text["next"]" Outline Size="NpSize.Sm" Disabled="@(Current >= Pages)" Href="@Link(Current + 1)" />
-  </div>
+@* 分页（WordPress .tablenav-pages）：「2 项  « ‹ 第 [1] 页，共 3 页 › »」。渲染方式：静态。
+   翻页是链接（UrlFor 生成地址），无 JS 时照样能翻；到头的那一侧是灰掉的 span。当前页框回车跳页由 npui.js 认 data-np-page-template。
+   只有一页时只写条数（同 WordPress .one-page）。给了 PageSizes 才在前面多一个「每页」下拉（一般放进「显示选项」）。 *@
+<div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-pager", Pages <= 1 ? "np-pager--one" : null, NpClasses.Extra(AdditionalAttributes))">
+  @if (PageSizes.Count > 0)
+  {
+    <span class="np-pager__size">
+      <label for="@SizeId">@Text["perPage"]</label>
+      <select class="np-select np-select--sm np-select--auto" id="@SizeId" name="pageSize" data-np-pager-size>
+        @foreach (var size in PageSizes)
+        {
+          <option value="@size" selected="@(size == PageSize)">@size</option>
+        }
+      </select>
+    </span>
+  }
+  <span class="np-pager__total">@Text.Get("items", Total)</span>
+  <span class="np-pager__nav">
+    @Nav(1, "«", Text["firstPage"], Current > 1)
+    @Nav(Current - 1, "‹", Text["previous"], Current > 1)
+    <span class="np-pager__input">
+      <label class="np-sr" for="@CurrentId">@Text["currentPage"]</label>
+      @Text["pageBefore"]
+      <input class="np-input np-pager__current" id="@CurrentId" type="text" inputmode="numeric" size="1" value="@Current" aria-describedby="@(Id + "-of")" data-np-page-template="@Template" data-np-page-max="@Pages" />
+      <span id="@(Id + "-of")">@Text.Get("pageAfter", Pages)</span>
+    </span>
+    @Nav(Current + 1, "›", Text["next"], Current < Pages)
+    @Nav(Pages, "»", Text["lastPage"], Current < Pages)
+  </span>
 </div>
 
 @code {
@@ -48,9 +52,9 @@
 
     /// <summary>「每页」的可选值；空列表就不画这一段。</summary>
     [Parameter]
-    public IReadOnlyList<int> PageSizes { get; set; } = [20, 50, 100];
+    public IReadOnlyList<int> PageSizes { get; set; } = [];
 
-    /// <summary>id 前缀（「每页」下拉的 id 是 <c>{Id}-size</c>）。</summary>
+    /// <summary>id 前缀（「每页」下拉是 <c>{Id}-size</c>，当前页框是 <c>{Id}-current</c>）。</summary>
     [Parameter]
     public string Id { get; set; } = "np-pager";
 
@@ -63,9 +67,45 @@
 
     private string SizeId => Id + "-size";
 
+    private string CurrentId => Id + "-current";
+
+    /// <summary>跳页地址模板：页码位置是一个占位数字，脚本替换成输入的页码。</summary>
+    private string? Template => UrlFor?.Invoke(PagePlaceholder);
+
+    /// <summary>地址模板里页码的占位数。</summary>
+    public const int PagePlaceholder = 987654321;
+
     private int Pages => PageCount > 0 ? PageCount : PageSize > 0 ? Math.Max(1, (Total + PageSize - 1) / PageSize) : 1;
 
     private int Current => Math.Clamp(Page, 1, Pages);
 
     private string? Link(int page) => UrlFor is null || page < 1 || page > Pages ? null : UrlFor(page);
+
+    /// <summary>一个翻页按钮：能翻是链接，到头是灰掉的 span。</summary>
+    private RenderFragment Nav(int page, string glyph, string label, bool enabled) => builder =>
+    {
+        var href = enabled ? Link(page) : null;
+        if (href is null)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "np-pager__btn");
+            builder.AddAttribute(2, "aria-hidden", "true");
+            builder.AddContent(3, glyph);
+            builder.CloseElement();
+            return;
+        }
+
+        builder.OpenElement(4, "a");
+        builder.AddAttribute(5, "class", "np-pager__btn");
+        builder.AddAttribute(6, "href", href);
+        builder.OpenElement(7, "span");
+        builder.AddAttribute(8, "class", "np-sr");
+        builder.AddContent(9, label);
+        builder.CloseElement();
+        builder.OpenElement(10, "span");
+        builder.AddAttribute(11, "aria-hidden", "true");
+        builder.AddContent(12, glyph);
+        builder.CloseElement();
+        builder.CloseElement();
+    };
 }

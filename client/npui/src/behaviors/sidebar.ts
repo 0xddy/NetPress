@@ -1,374 +1,327 @@
-// 侧栏的三件事。
-// 1) 手动收起：[data-np-sidebar-toggle] 点击切 .np-app 上的 is-rail，记 localStorage np.sidebar（"rail" | "full"），
-//    初始化时恢复；按钮 aria-label 在「收起菜单」/「展开菜单」间换。
-// 2) 窄屏抽屉：[data-np-sidebar-open] 点击给 .np-side 加 is-open，并在 .np-body 里插 .np-side-scrim；
-//    点遮罩或 Esc 关闭；打开时焦点进侧栏第一项，关闭时回按钮。
-// 3) 悬浮子菜单：a.np-nav[data-np-flyout]（非当前的父级）悬停 / 聚焦 300ms 后，把它对应的
-//    .np-nav-sub[data-np-flyout-for="同一个 id"] 克隆成 .np-nav-flyout 挂到 body，定位在侧栏右侧；
-//    离开 200ms 后关闭；→ / Tab 进面板、↑↓ 在面板里移动、Esc 回父项。同一时间只有一个面板。
+// 左侧菜单（WordPress #adminmenu）的五件事。
+// 1) 收起菜单：[data-np-sidebar-toggle] 点击切 .np-app 上的 is-folded，记 localStorage np.sidebar（"folded" | "full"），
+//    初始化时恢复；按钮的 aria-expanded 跟着变。
+// 2) 手机版：[data-np-sidebar-open]（管理栏最左边的菜单按钮）切 .np-app 上的 is-menu-open；点菜单外面或 Esc 收起。
+// 3) 菜单比视口矮时加 is-sticky（随页面滚动时贴在管理栏下面），否则跟着页面滚（WordPress 的 sticky-menu）。
+// 4) 悬停弹出照 WordPress common.js 的 hoverIntent：指针在一项上放慢（每 90ms 采样一次，两次之间移动 < 7px）才弹出（is-open），
+//    离开 200ms 后才收起；弹出新的一项时立刻收起别的。所以从一项划到下一项时，上一项会多亮一会儿（WordPress 那种「粘」的感觉）。
+//    触屏没有悬停：第一次点有子菜单的项只弹出、不跳转。
+// 5) 弹出的子菜单会超出视口底部时往上挪。
 
-import { closestFrom, make } from "./util";
+import { closestFrom } from "./util";
 
 const KEY = "np.sidebar";
-const OPEN_DELAY = 300;
-const CLOSE_DELAY = 200;
-const FLYOUT_GAP = 6;
-const EDGE = 8;
 
-const FOCUSABLE = "a[href], button:not([disabled])";
+/** hoverIntent 的参数（同 WordPress：interval 90、sensitivity 7、timeout 200）。 */
+const INTERVAL = 90;
+const SENSITIVITY = 7;
+const TIMEOUT = 200;
+
+interface Intent {
+  /** 上一次采样的位置。 */
+  sx: number;
+  sy: number;
+  /** 当前位置。 */
+  x: number;
+  y: number;
+  timer: number;
+  /** 已经弹出（over 已触发）。 */
+  over: boolean;
+}
+
+const intents = new WeakMap<HTMLElement, Intent>();
+
+/** 最近一次按下的指针类型：触屏的第一次点击只弹出。 */
+let lastPointer = "mouse";
 
 let installed = false;
 
-/** 抽屉打开前的焦点，关闭时还回去。 */
-let drawerTrigger: HTMLElement | null = null;
-
-let flyoutNav: HTMLAnchorElement | null = null;
-let flyout: HTMLElement | null = null;
-let openTimer = 0;
-let closeTimer = 0;
-
-/** 刚用 Esc 关掉面板、焦点回到的那个父项：别因为这次聚焦又把它弹开。 */
-let escapedNav: HTMLAnchorElement | null = null;
-
-/** 装上侧栏行为（幂等；DOM 换了之后重跑一次恢复收起状态）。 */
+/** 装上菜单行为（幂等；DOM 换了之后重跑一次恢复收起状态与吸顶）。 */
 export function init(): void {
   if (!installed) {
     installed = true;
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerover", onPointerOver);
+    document.addEventListener("pointerout", onPointerOut);
+    document.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("pointerdown", (event) => {
+      lastPointer = event.pointerType;
+    }, { passive: true });
     document.addEventListener("focusin", onFocusIn);
-    window.addEventListener("resize", closeFlyout, { passive: true });
+    document.addEventListener("focusout", onFocusOut);
+    window.addEventListener("resize", syncSticky, { passive: true });
   }
 
-  closeFlyout();
-  restoreRail();
-  syncToggleLabels();
+  restoreFolded();
+  syncSticky();
 }
 
-// ───────── 手动收起 ─────────
+// ───────── 收起菜单 ─────────
 
-function restoreRail(): void {
-  const rail = localStorageRail();
-  if (rail === null) {
-    return;
+function restoreFolded(): void {
+  let value: string | null = null;
+  try {
+    value = localStorage.getItem(KEY);
+  } catch {
+    // 存储不可用：用标记里的默认
   }
 
   for (const app of document.querySelectorAll<HTMLElement>(".np-app")) {
-    app.classList.toggle("is-rail", rail);
+    if (value !== null) {
+      app.classList.toggle("is-folded", value === "folded");
+    }
+
+    syncToggle(app);
   }
 }
 
-function localStorageRail(): boolean | null {
-  try {
-    const value = localStorage.getItem(KEY);
-    return value === "rail" ? true : value === "full" ? false : null;
-  } catch {
-    // 存储不可用：用标记里的默认
-    return null;
+function syncToggle(app: HTMLElement): void {
+  const folded = app.classList.contains("is-folded");
+  for (const button of app.querySelectorAll<HTMLElement>("[data-np-sidebar-toggle]")) {
+    button.setAttribute("aria-expanded", folded ? "false" : "true");
+    button.setAttribute("aria-label", folded ? "展开主菜单" : "收起主菜单");
   }
 }
 
-function syncToggleLabels(): void {
-  for (const button of document.querySelectorAll<HTMLElement>("[data-np-sidebar-toggle]")) {
-    const app = button.closest<HTMLElement>(".np-app");
-    const rail = app?.classList.contains("is-rail") === true;
-    button.setAttribute("aria-label", rail ? "展开菜单" : "收起菜单");
-    button.setAttribute("aria-pressed", rail ? "true" : "false");
-  }
-}
-
-function toggleRail(button: HTMLElement): void {
-  const app = button.closest<HTMLElement>(".np-app") ?? document.querySelector<HTMLElement>(".np-app");
+function toggleFolded(button: HTMLElement): void {
+  const app = button.closest<HTMLElement>(".np-app");
   if (app === null) {
     return;
   }
 
-  const rail = app.classList.toggle("is-rail");
+  const folded = app.classList.toggle("is-folded");
   try {
-    localStorage.setItem(KEY, rail ? "rail" : "full");
+    localStorage.setItem(KEY, folded ? "folded" : "full");
   } catch {
-    // 存储不可用：这次切换只在本页生效
+    // 存储不可用：只在本页生效
   }
 
-  closeFlyout();
-  syncToggleLabels();
+  syncToggle(app);
+  syncSticky();
 }
 
-// ───────── 窄屏抽屉 ─────────
+// ───────── 手机版 ─────────
 
-function openDrawer(button: HTMLElement): void {
-  const app = button.closest<HTMLElement>(".np-app") ?? document.querySelector<HTMLElement>(".np-app");
-  const side = app?.querySelector<HTMLElement>(".np-side") ?? null;
-  const body = app?.querySelector<HTMLElement>(".np-body") ?? null;
-  if (side === null || body === null) {
+function setMenuOpen(app: HTMLElement, open: boolean): void {
+  app.classList.toggle("is-menu-open", open);
+  for (const button of app.querySelectorAll<HTMLElement>("[data-np-sidebar-open]")) {
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  if (open) {
+    app.querySelector<HTMLElement>(".np-menu a[href]")?.focus();
+  }
+}
+
+// ───────── 吸顶 ─────────
+
+function syncSticky(): void {
+  for (const menu of document.querySelectorAll<HTMLElement>(".np-menu")) {
+    const bar = document.querySelector<HTMLElement>(".np-adminbar")?.offsetHeight ?? 0;
+    menu.classList.toggle("is-sticky", menu.offsetHeight + bar <= window.innerHeight);
+  }
+}
+
+// ───────── 悬停弹出（hoverIntent） ─────────
+
+function topOf(target: EventTarget | null): HTMLElement | null {
+  const top = closestFrom(target, ".np-menu__top.has-sub");
+  return top !== null && !isResponsive(top) ? top : null;
+}
+
+/** 手机版（菜单是抽屉）不弹出。 */
+function isResponsive(top: HTMLElement): boolean {
+  return window.matchMedia("(max-width: 782px)").matches || top.closest(".np-menu") === null;
+}
+
+function onPointerOver(event: PointerEvent): void {
+  if (event.pointerType === "touch") {
     return;
   }
 
-  drawerTrigger = button;
-  side.classList.add("is-open");
-  button.setAttribute("aria-expanded", "true");
-  if (body.querySelector(".np-side-scrim") === null) {
-    body.append(make("div", "np-side-scrim"));
-  }
-
-  side.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-}
-
-function closeDrawer(): void {
-  let closed = false;
-  for (const side of document.querySelectorAll<HTMLElement>(".np-side.is-open")) {
-    side.classList.remove("is-open");
-    closed = true;
-  }
-
-  for (const scrim of document.querySelectorAll(".np-side-scrim")) {
-    scrim.remove();
-  }
-
-  for (const button of document.querySelectorAll<HTMLElement>("[data-np-sidebar-open]")) {
-    button.setAttribute("aria-expanded", "false");
-  }
-
-  if (closed && drawerTrigger !== null && drawerTrigger.isConnected) {
-    drawerTrigger.focus();
-  }
-
-  drawerTrigger = null;
-}
-
-function isDrawerOpen(): boolean {
-  return document.querySelector(".np-side.is-open") !== null;
-}
-
-// ───────── 悬浮子菜单 ─────────
-
-function navOf(target: EventTarget | null): HTMLAnchorElement | null {
-  return closestFrom<HTMLAnchorElement>(target, "a.np-nav[data-np-flyout]");
-}
-
-function inFlyout(target: EventTarget | null): boolean {
-  return flyout !== null && target instanceof Node && flyout.contains(target);
-}
-
-function scheduleOpen(nav: HTMLAnchorElement): void {
-  window.clearTimeout(openTimer);
-  openTimer = window.setTimeout(() => {
-    showFlyout(nav);
-  }, OPEN_DELAY);
-}
-
-function scheduleClose(): void {
-  window.clearTimeout(closeTimer);
-  closeTimer = window.setTimeout(closeFlyout, CLOSE_DELAY);
-}
-
-function closeFlyout(): void {
-  window.clearTimeout(openTimer);
-  window.clearTimeout(closeTimer);
-  flyout?.remove();
-  flyout = null;
-  flyoutNav = null;
-}
-
-function showFlyout(nav: HTMLAnchorElement): void {
-  if (!nav.isConnected) {
+  const top = topOf(event.target);
+  if (top === null || top.contains(event.relatedTarget as Node | null)) {
     return;
   }
 
-  const id = nav.dataset["npFlyout"];
-  if (id === undefined || id.length === 0) {
+  let state = intents.get(top);
+  if (state === undefined) {
+    state = { sx: event.clientX, sy: event.clientY, x: event.clientX, y: event.clientY, timer: 0, over: false };
+    intents.set(top, state);
+  }
+
+  window.clearTimeout(state.timer);
+  state.x = event.clientX;
+  state.y = event.clientY;
+  if (state.over) {
     return;
   }
 
-  const source = document.querySelector<HTMLElement>(
-    `.np-nav-sub[data-np-flyout-for="${CSS.escape(id)}"]`,
-  );
-  if (source === null) {
-    return;
-  }
-
-  if (flyoutNav === nav && flyout !== null) {
-    placeFlyout(nav, flyout);
-    return;
-  }
-
-  closeFlyout();
-
-  // 挂在 body 上、不在 .np-app 里：np-scope 给它字体、字号与颜色，否则落回浏览器默认的 16px
-  const panel = make("div", "np-scope np-nav-flyout");
-  panel.setAttribute("role", "group");
-  const title = nav.querySelector<HTMLElement>(".np-nav__label")?.textContent?.trim() ?? "";
-  panel.append(make("div", "np-nav-flyout__title", title));
-  for (const item of source.querySelectorAll<HTMLAnchorElement>(".np-nav-sub__item")) {
-    const clone = item.cloneNode(true) as HTMLAnchorElement;
-    clone.removeAttribute("id");
-    panel.append(clone);
-  }
-
-  if (panel.querySelector(".np-nav-sub__item") === null) {
-    return;
-  }
-
-  document.body.append(panel);
-  flyout = panel;
-  flyoutNav = nav;
-  placeFlyout(nav, panel);
+  state.sx = event.clientX;
+  state.sy = event.clientY;
+  state.timer = window.setTimeout(() => compare(top), INTERVAL);
 }
 
-function placeFlyout(nav: HTMLAnchorElement, panel: HTMLElement): void {
-  const side = nav.closest<HTMLElement>(".np-side");
-  const navRect = nav.getBoundingClientRect();
-  const sideRect = side?.getBoundingClientRect() ?? navRect;
-  const height = panel.getBoundingClientRect().height;
-  const viewportHeight = document.documentElement.clientHeight;
-
-  let top = navRect.top;
-  if (top + height > viewportHeight - EDGE) {
-    top = viewportHeight - height - EDGE;
+function onPointerMove(event: PointerEvent): void {
+  const top = topOf(event.target);
+  const state = top === null ? undefined : intents.get(top);
+  if (state !== undefined) {
+    state.x = event.clientX;
+    state.y = event.clientY;
   }
-
-  panel.style.left = `${Math.round(sideRect.right + FLYOUT_GAP)}px`;
-  panel.style.top = `${Math.round(Math.max(EDGE, top))}px`;
 }
 
-function flyoutItems(): HTMLAnchorElement[] {
-  return flyout === null ? [] : [...flyout.querySelectorAll<HTMLAnchorElement>(".np-nav-sub__item")];
-}
-
-function focusFlyoutItem(offset: number): void {
-  const items = flyoutItems();
-  if (items.length === 0) {
+function compare(top: HTMLElement): void {
+  const state = intents.get(top);
+  if (state === undefined) {
     return;
   }
 
-  const active = document.activeElement;
-  const current = items.findIndex((item) => item === active);
-  const next = current < 0 ? (offset < 0 ? items.length - 1 : 0) : current + offset;
-  items[(next + items.length) % items.length]?.focus();
+  if (Math.hypot(state.x - state.sx, state.y - state.sy) < SENSITIVITY) {
+    state.over = true;
+    openSub(top);
+    return;
+  }
+
+  state.sx = state.x;
+  state.sy = state.y;
+  state.timer = window.setTimeout(() => compare(top), INTERVAL);
+}
+
+function onPointerOut(event: PointerEvent): void {
+  const top = topOf(event.target);
+  if (top === null || top.contains(event.relatedTarget as Node | null)) {
+    return;
+  }
+
+  const state = intents.get(top);
+  if (state === undefined) {
+    return;
+  }
+
+  window.clearTimeout(state.timer);
+  if (!state.over) {
+    intents.delete(top);
+    return;
+  }
+
+  state.timer = window.setTimeout(() => {
+    intents.delete(top);
+    closeSub(top);
+  }, TIMEOUT);
+}
+
+/** 弹出一项（已经在流里展开的当前项不用弹），同时收起别的。 */
+function openSub(top: HTMLElement): void {
+  const sub = top.querySelector<HTMLElement>(":scope > .np-menu__sub");
+  if (sub === null) {
+    return;
+  }
+
+  for (const other of top.parentElement?.querySelectorAll<HTMLElement>(":scope > .np-menu__top.is-open") ?? []) {
+    if (other !== top) {
+      closeSub(other);
+    }
+  }
+
+  top.classList.add("is-open");
+  if (getComputedStyle(sub).position !== "absolute") {
+    // 当前项的子菜单本来就竖着展开（没收起菜单时），只留高亮
+    return;
+  }
+
+  adjust(top, sub);
+}
+
+function closeSub(top: HTMLElement): void {
+  const state = intents.get(top);
+  if (state !== undefined) {
+    window.clearTimeout(state.timer);
+    intents.delete(top);
+  }
+
+  top.classList.remove("is-open");
+  const sub = top.querySelector<HTMLElement>(":scope > .np-menu__sub");
+  if (sub !== null) {
+    sub.style.marginTop = "";
+  }
+}
+
+/** 弹出的子菜单超出视口底部时往上挪（WordPress adjustSubmenu）。 */
+function adjust(top: HTMLElement, sub: HTMLElement): void {
+  sub.style.marginTop = "";
+  const rect = sub.getBoundingClientRect();
+  const overflow = rect.bottom - window.innerHeight + 8;
+  if (overflow > 1) {
+    sub.style.marginTop = `-${Math.min(overflow, Math.max(0, top.getBoundingClientRect().top - 40))}px`;
+  }
+}
+
+function onFocusIn(event: FocusEvent): void {
+  const top = closestFrom(event.target, ".np-menu__top.has-sub");
+  if (top !== null && closestFrom(event.target, ".np-menu__sub") !== null && !isResponsive(top)) {
+    top.classList.add("is-open");
+  }
+}
+
+function onFocusOut(event: FocusEvent): void {
+  const top = closestFrom(event.target, ".np-menu__top.has-sub");
+  if (top !== null && !top.contains(event.relatedTarget as Node | null) && intents.get(top)?.over !== true) {
+    top.classList.remove("is-open");
+  }
 }
 
 // ───────── 事件 ─────────
 
 function onClick(event: MouseEvent): void {
-  if (closestFrom(event.target, ".np-side-scrim") !== null) {
-    event.preventDefault();
-    closeDrawer();
-    return;
+  // 触屏：第一次点有子菜单的项只弹出，第二次才跳转（WordPress wp-mobile-hover）
+  if (lastPointer === "touch") {
+    const link = closestFrom(event.target, ".np-menu__top.has-sub > .np-menu__link");
+    const top = link?.parentElement ?? null;
+    if (top !== null && !isResponsive(top) && !top.classList.contains("is-open")) {
+      const sub = top.querySelector<HTMLElement>(":scope > .np-menu__sub");
+      if (sub !== null && (getComputedStyle(sub).position === "absolute" || !top.classList.contains("is-current"))) {
+        event.preventDefault();
+        openSub(top);
+        return;
+      }
+    }
   }
 
   const toggle = closestFrom(event.target, "[data-np-sidebar-toggle]");
   if (toggle !== null) {
     event.preventDefault();
-    toggleRail(toggle);
+    toggleFolded(toggle);
     return;
   }
 
   const opener = closestFrom(event.target, "[data-np-sidebar-open]");
   if (opener !== null) {
     event.preventDefault();
-    if (isDrawerOpen()) {
-      closeDrawer();
-      return;
-    }
-
-    openDrawer(opener);
-  }
-}
-
-function onPointerOver(event: PointerEvent): void {
-  const nav = navOf(event.target);
-  if (nav !== null) {
-    // 鼠标主动移上来：之前按 Esc 的抑制作废
-    escapedNav = null;
-    window.clearTimeout(closeTimer);
-    if (flyoutNav !== nav) {
-      scheduleOpen(nav);
+    const app = opener.closest<HTMLElement>(".np-app");
+    if (app !== null) {
+      setMenuOpen(app, !app.classList.contains("is-menu-open"));
     }
 
     return;
   }
 
-  if (inFlyout(event.target)) {
-    window.clearTimeout(closeTimer);
-    window.clearTimeout(openTimer);
-    return;
+  // 手机版菜单开着时点菜单外面收起
+  const open = document.querySelector<HTMLElement>(".np-app.is-menu-open");
+  if (open !== null && closestFrom(event.target, ".np-menu") === null) {
+    setMenuOpen(open, false);
   }
-
-  window.clearTimeout(openTimer);
-  if (flyout !== null) {
-    scheduleClose();
-  }
-}
-
-function onFocusIn(event: FocusEvent): void {
-  const nav = navOf(event.target);
-  if (nav !== null) {
-    window.clearTimeout(closeTimer);
-    if (flyoutNav !== nav && escapedNav !== nav) {
-      scheduleOpen(nav);
-    }
-
-    return;
-  }
-
-  escapedNav = null;
-  if (inFlyout(event.target)) {
-    window.clearTimeout(closeTimer);
-    return;
-  }
-
-  window.clearTimeout(openTimer);
-  closeFlyout();
 }
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (event.key === "Escape") {
-    if (flyout !== null) {
-      const nav = flyoutNav;
-      closeFlyout();
-      escapedNav = nav;
-      nav?.focus();
-      event.preventDefault();
-      return;
-    }
-
-    if (isDrawerOpen()) {
-      closeDrawer();
-      event.preventDefault();
-    }
-
+  if (event.key !== "Escape") {
     return;
   }
 
-  if (inFlyout(event.target)) {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      focusFlyoutItem(1);
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      focusFlyoutItem(-1);
-    }
-
-    return;
-  }
-
-  const nav = navOf(event.target);
-  if (nav === null) {
-    return;
-  }
-
-  if (event.key === "ArrowRight" || (event.key === "Tab" && !event.shiftKey)) {
-    window.clearTimeout(openTimer);
-    escapedNav = null;
-    showFlyout(nav);
-    const first = flyoutItems()[0];
-    if (first !== undefined) {
-      event.preventDefault();
-      first.focus();
-    }
+  const open = document.querySelector<HTMLElement>(".np-app.is-menu-open");
+  if (open !== null) {
+    setMenuOpen(open, false);
+    open.querySelector<HTMLElement>("[data-np-sidebar-open]")?.focus();
   }
 }

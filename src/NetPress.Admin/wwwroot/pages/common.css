@@ -1,0 +1,11 @@
+/* 共用：后台文档本身、服务端渲染的对话框遮罩、JS 应用页挂载点。页面专用版式（pg-*）；只属于这一组页面，别的页面不要依赖。 */
+
+/* ── 共用：后台文档本身（npui 只管 .np-app 里面，body 的 UA 外边距会让整页多出一截滚动） ── */
+body { margin: 0; }
+
+/* ── 共用：服务端渲染的对话框（没有 showModal，所以自己铺遮罩把 dialog[open] 居中） ── */
+.pg-scrim { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: flex-start; justify-content: center; padding: var(--npa-sp-16) var(--npa-sp-6) var(--npa-sp-6); }
+.pg-scrim .np-dialog { position: static; margin: 0; }
+
+/* ── JS 应用页（ModulePage）：只给模块自己的样式表一个干净的挂载点 ── */
+.pg-module { display: flow-root; min-height: 1px; }

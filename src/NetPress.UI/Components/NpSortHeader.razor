@@ -1,0 +1,25 @@
+@* 可排序的表头（WordPress th.sortable / th.sorted）：整格是链接，文字右边上下两个小三角，按这一列排序时对应的三角变深。
+   给 Url 才可点；Sorted 是 "asc" / "desc" / null。渲染方式：静态。 *@
+<th @attributes="AdditionalAttributes" scope="col" class="@NpClasses.Join("np-th-sortable", NpClasses.Extra(AdditionalAttributes))" aria-sort="@Aria">
+  <a class="@NpClasses.Join("np-th-sort", Sorted == "asc" ? "is-asc" : Sorted == "desc" ? "is-desc" : null)" href="@Url"><span>@Label</span><span class="np-th-sort__ind" aria-hidden="true"></span></a>
+</th>
+
+@code {
+    /// <summary>列名。</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>点一下切换排序的地址。</summary>
+    [Parameter, EditorRequired]
+    public string Url { get; set; } = "";
+
+    /// <summary>当前按这一列排序的方向："asc" / "desc"；不是这一列为 <see langword="null"/>。</summary>
+    [Parameter]
+    public string? Sorted { get; set; }
+
+    /// <summary>其余属性原样输出（列宽的 class 等）。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string? Aria => Sorted switch { "asc" => "ascending", "desc" => "descending", _ => null };
+}

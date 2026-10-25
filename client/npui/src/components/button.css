@@ -1,62 +1,98 @@
-/* ───────────────────────── 5. 按钮 ───────────────────────── */
+/* ───────────────────────── 5. 按钮 ─────────────────────────
+   WordPress 7：默认（次）按钮 = 主题色描边 + 主题色字、透明底；主按钮 = 主题色实心；圆角 2；
+   高度：默认 40 / 紧凑 32（--sm）/ 小 24（--xs）/ 加大 48（--lg）。字号 13、中粗。 */
 .np-btn {
   height: var(--npa-h-md);
-  padding: 0 12px;
+  min-height: var(--npa-h-md);
+  padding: 0 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   flex: none;
-  border: 1px solid var(--npa-border-strong);
+  border: 1px solid var(--npa-accent);
   border-radius: var(--npa-r-sm);
-  background: var(--npa-surface);
-  color: var(--npa-text);
+  background: transparent;
+  color: var(--npa-accent);
   font-size: var(--npa-fs-md);
-  line-height: 20px;
+  line-height: 1;
   font-weight: var(--npa-fw-medium);
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--npa-dur-1) var(--npa-ease), border-color var(--npa-dur-1) var(--npa-ease);
+  -webkit-appearance: none;
+  appearance: none;
 }
-.np-btn:hover, .np-btn.is-hover { background: var(--npa-surface-subtle); border-color: var(--npa-border-emphasis); }
-.np-btn:active, .np-btn.is-active { background: var(--npa-surface-muted); }
-.np-btn.is-focus, .np-icon-btn.is-focus { outline: 2px solid var(--npa-focus); outline-offset: 2px; }
-.np-btn--primary { background: var(--npa-accent); border-color: var(--npa-accent); color: var(--npa-on-accent); }
-.np-btn--primary:hover, .np-btn--primary.is-hover { background: var(--npa-accent-hover); border-color: var(--npa-accent-hover); }
-.np-btn--primary:active, .np-btn--primary.is-active { background: var(--npa-accent-active); border-color: var(--npa-accent-active); }
-.np-btn--primary:focus-visible, .np-btn--danger:focus-visible { outline: 2px solid var(--npa-focus); outline-offset: 2px; }
-.np-btn--danger { background: var(--npa-danger-solid); border-color: var(--npa-danger-solid); color: var(--npa-text-inverse); }
-.np-btn--danger:hover, .np-btn--danger.is-hover { background: var(--npa-danger-solid-hover); border-color: var(--npa-danger-solid-hover); }
-.np-btn--danger:active, .np-btn--danger.is-active { background: var(--npa-danger-solid-active); border-color: var(--npa-danger-solid-active); }
-.np-btn--danger-quiet:active, .np-btn--danger-quiet.is-active { background: var(--npa-danger-bg); }
-.np-btn--danger-quiet { color: var(--npa-danger-solid); }
-.np-btn--danger-quiet:hover, .np-btn--danger-quiet.is-hover { background: var(--npa-danger-bg); border-color: var(--npa-danger-line); }
-.np-btn--ghost { background: transparent; border-color: transparent; }
-.np-btn--ghost:hover, .np-btn--ghost.is-hover { background: var(--npa-surface-muted); border-color: transparent; }
-.np-btn--link { height: auto; padding: 0; border: 0; background: none; text-decoration: underline; text-decoration-color: var(--npa-link-underline); text-underline-offset: 3px; font-weight: var(--npa-fw-medium); }
-.np-btn--link:hover, .np-btn--link.is-hover { background: none; text-decoration-color: var(--npa-link); }
-.np-btn--link-danger { color: var(--npa-danger-solid); text-decoration-color: var(--npa-danger-line-strong); }
-.np-btn--link-danger:hover { text-decoration-color: var(--npa-danger-solid); }
-.np-btn--sm { height: var(--npa-h-sm); padding: 0 8px; gap: 4px; font-size: var(--npa-fs-sm); }
-.np-btn--link.np-btn--sm { height: auto; padding: 0; }
-.np-btn--link[disabled], .np-btn--link[aria-disabled="true"] { background: none; border: 0; color: var(--npa-text-disabled); text-decoration-color: transparent; cursor: not-allowed; }
-.np-btn--lg { height: var(--npa-h-lg); padding: 0 16px; gap: 8px; font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-semibold); }
+:where(.np-app, .np-scope) a.np-btn { color: var(--npa-accent); text-decoration: none; }
+.np-btn:hover, .np-btn.is-hover, :where(.np-app, .np-scope) a.np-btn:hover { background: var(--npa-accent-soft); border-color: var(--npa-accent-active); color: var(--npa-accent-active); }
+.np-btn:focus-visible, .np-btn.is-focus { background: transparent; border-color: var(--npa-accent); color: var(--npa-accent); box-shadow: var(--npa-focus-shadow); outline: 1px solid transparent; }
+.np-btn:active, .np-btn.is-active { background: var(--npa-accent-soft-2); border-color: var(--npa-accent-active); color: var(--npa-accent-active); box-shadow: none; }
+.np-btn[aria-pressed="true"] { background: var(--npa-accent-soft-2); border-color: var(--npa-accent); color: var(--npa-accent-active); }
+
+.np-btn--primary, :where(.np-app, .np-scope) a.np-btn--primary { background: var(--npa-accent); border-color: transparent; color: var(--npa-on-accent); }
+.np-btn--primary:hover, .np-btn--primary.is-hover, :where(.np-app, .np-scope) a.np-btn--primary:hover { background: var(--npa-accent-hover); border-color: transparent; color: var(--npa-on-accent); }
+.np-btn--primary:focus-visible, .np-btn--primary.is-focus { background: var(--npa-accent); border-color: transparent; color: var(--npa-on-accent); box-shadow: var(--npa-focus-shadow-primary); }
+.np-btn--primary:active, .np-btn--primary.is-active { background: var(--npa-accent-active); border-color: transparent; color: var(--npa-on-accent); }
+
+/* 危险：实心红（删除确认）；--danger-quiet 是红色描边（「移至回收站」这类） */
+.np-btn--danger, :where(.np-app, .np-scope) a.np-btn--danger { background: var(--npa-danger-solid); border-color: transparent; color: var(--npa-text-inverse); }
+.np-btn--danger:hover, .np-btn--danger.is-hover { background: var(--npa-danger-solid-hover); border-color: transparent; color: var(--npa-text-inverse); }
+.np-btn--danger:focus-visible { background: var(--npa-danger-solid); color: var(--npa-text-inverse); box-shadow: var(--npa-danger-focus-shadow); }
+.np-btn--danger:active, .np-btn--danger.is-active { background: var(--npa-danger-solid-active); color: var(--npa-text-inverse); }
+.np-btn--danger-quiet, :where(.np-app, .np-scope) a.np-btn--danger-quiet { border-color: var(--npa-danger-solid); color: var(--npa-danger-solid); }
+.np-btn--danger-quiet:hover, .np-btn--danger-quiet.is-hover, .np-btn--danger-quiet:active, .np-btn--danger-quiet.is-active { background: var(--npa-danger-bg); border-color: var(--npa-danger-solid-hover); color: var(--npa-danger-solid-hover); }
+.np-btn--danger-quiet:focus-visible { border-color: var(--npa-danger-solid); color: var(--npa-danger-solid); box-shadow: var(--npa-danger-focus-shadow); }
+
+/* 第三级：无边框（工具条、对话框里的「取消」） */
+.np-btn--ghost, :where(.np-app, .np-scope) a.np-btn--ghost { border-color: transparent; color: var(--npa-accent); }
+.np-btn--ghost:hover, .np-btn--ghost.is-hover { background: var(--npa-accent-soft); border-color: transparent; color: var(--npa-accent-active); }
+.np-btn--ghost:focus-visible { border-color: transparent; }
+
+/* 文字按钮（WordPress .button-link）：主题色、带下划线、没有边框与高度 */
+.np-btn--link, :where(.np-app, .np-scope) a.np-btn--link {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--npa-link);
+  font-weight: var(--npa-fw-regular);
+  line-height: inherit;
+  text-decoration: underline;
+}
+.np-btn--link:hover, .np-btn--link.is-hover, .np-btn--link:active, :where(.np-app, .np-scope) a.np-btn--link:hover { background: none; color: var(--npa-link-hover); }
+.np-btn--link:focus-visible { border-radius: var(--npa-r-sm); background: none; color: var(--npa-link); box-shadow: var(--npa-focus-shadow); }
+.np-btn--link-danger, :where(.np-app, .np-scope) a.np-btn--link-danger { color: var(--npa-danger-solid); }
+.np-btn--link-danger:hover, :where(.np-app, .np-scope) a.np-btn--link-danger:hover { color: var(--npa-danger-solid-hover); }
+
+.np-btn--sm { height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 12px; }
+.np-btn--xs { height: var(--npa-h-xs); min-height: var(--npa-h-xs); padding: 0 8px; font-size: var(--npa-fs-sm); }
+.np-btn--lg { height: var(--npa-h-lg); min-height: var(--npa-h-lg); padding: 0 36px; font-size: var(--npa-fs-lg); }
+.np-btn--link.np-btn--sm, .np-btn--link.np-btn--xs, .np-btn--link.np-btn--lg { height: auto; min-height: 0; padding: 0; }
 .np-btn--block { width: 100%; }
+
 .np-btn[disabled], .np-btn[aria-disabled="true"], .np-btn.is-disabled {
-  background: var(--npa-surface-muted);
-  border-color: var(--npa-border);
+  background: transparent;
+  border-color: var(--npa-border-disabled);
   color: var(--npa-text-disabled);
+  box-shadow: none;
   cursor: not-allowed;
 }
+.np-btn--primary[disabled], .np-btn--primary[aria-disabled="true"], .np-btn--primary.is-disabled,
+.np-btn--danger[disabled], .np-btn--danger[aria-disabled="true"] { background: var(--npa-surface-muted); border-color: transparent; color: var(--npa-text-disabled); }
+.np-btn--link[disabled], .np-btn--link[aria-disabled="true"], .np-btn--ghost[disabled] { background: none; border-color: transparent; color: var(--npa-text-disabled); }
 .np-btn.is-loading, .np-btn[aria-busy="true"] { cursor: progress; }
+
+/* 按钮组：相邻边合并（视图切换、分段） */
 .np-btn-group { display: inline-flex; }
 .np-btn-group > .np-btn { border-radius: 0; }
 .np-btn-group > .np-btn + .np-btn { margin-left: -1px; }
 .np-btn-group > .np-btn:first-child { border-radius: var(--npa-r-sm) 0 0 var(--npa-r-sm); }
 .np-btn-group > .np-btn:last-child { border-radius: 0 var(--npa-r-sm) var(--npa-r-sm) 0; }
-.np-btn-group > .np-btn--primary + .np-btn--primary { border-left-color: var(--npa-inverse-line); }
+.np-btn-group > .np-btn[aria-pressed="true"], .np-btn-group > .np-btn.is-current { position: relative; background: var(--npa-accent-soft-2); }
 
+/* 图标按钮（Gutenberg 的图标按钮）：深灰图标，悬停主题色，按下深底白图标 */
 .np-icon-btn {
   width: var(--npa-h-md);
   height: var(--npa-h-md);
@@ -69,32 +105,36 @@
   border: 0;
   border-radius: var(--npa-r-sm);
   background: transparent;
-  color: var(--npa-text-2);
+  color: var(--npa-text);
   text-decoration: none;
   cursor: pointer;
 }
-.np-icon-btn:hover, .np-icon-btn.is-hover { background: var(--npa-surface-muted); color: var(--npa-text); }
+:where(.np-app, .np-scope) a.np-icon-btn { color: var(--npa-text); }
+.np-icon-btn:hover, .np-icon-btn.is-hover, :where(.np-app, .np-scope) a.np-icon-btn:hover { color: var(--npa-accent); }
+.np-icon-btn:focus-visible, .np-icon-btn.is-focus { box-shadow: var(--npa-focus-shadow-inset); }
 .np-icon-btn--sm { width: var(--npa-h-sm); height: var(--npa-h-sm); }
-.np-icon-btn--xs { width: var(--npa-h-xs); height: var(--npa-h-xs); border-radius: var(--npa-r-xs); }
-.np-icon-btn--lg { width: 36px; height: 36px; border-radius: var(--npa-r-md); }
-.np-icon-btn--outline { border: 1px solid var(--npa-border-strong); background: var(--npa-surface); }
-.np-icon-btn[disabled] { color: var(--npa-text-disabled); cursor: not-allowed; background: transparent; }
-.np-icon-btn--outline[disabled] { background: var(--npa-surface-subtle); border-color: var(--npa-border); }
-.np-icon-btn[aria-pressed="true"] { background: var(--npa-accent-soft); color: var(--npa-text); box-shadow: var(--npa-ring-inset); }
-.np-dot-count { position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--npa-r-full); background: var(--npa-danger-solid); color: var(--npa-text-inverse); font-size: var(--npa-fs-xs); line-height: 16px; font-weight: var(--npa-fw-semibold); text-align: center; box-shadow: var(--npa-ring-surface); }
+.np-icon-btn--xs { width: var(--npa-h-xs); height: var(--npa-h-xs); }
+.np-icon-btn--lg { width: var(--npa-h-lg); height: var(--npa-h-lg); }
+.np-icon-btn--outline { border: 1px solid var(--npa-border-input); background: var(--npa-surface); }
+.np-icon-btn--outline:hover { border-color: var(--npa-accent); }
+.np-icon-btn[disabled], .np-icon-btn[aria-disabled="true"] { color: var(--npa-text-disabled); cursor: not-allowed; background: transparent; }
+.np-icon-btn--outline[disabled], .np-icon-btn--outline[aria-disabled="true"] { background: var(--npa-surface); border-color: var(--npa-border-disabled); }
+.np-icon-btn[aria-pressed="true"], .np-icon-btn[aria-expanded="true"].np-icon-btn--toggle { background: var(--npa-text); color: var(--npa-text-inverse); }
+.np-icon-btn[aria-pressed="true"]:hover { color: var(--npa-text-inverse); }
+.np-dot-count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--npa-r-full); background: var(--npa-bubble-alert); color: var(--npa-text-inverse); font-size: var(--npa-fs-xs); line-height: 16px; text-align: center; box-shadow: var(--npa-ring-surface); }
 
+/* 转圈：灰轨道 + 主题色弧；按钮里跟文字同色 */
 .np-spinner {
   display: inline-block;
   width: 16px;
   height: 16px;
   flex: none;
   border-radius: var(--npa-r-full);
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  opacity: 0.85;
-  animation: npa-spin 0.8s linear infinite;
+  border: 1.5px solid var(--npa-surface-sunken);
+  border-top-color: var(--npa-accent);
+  animation: npa-spin 1.4s linear infinite;
 }
-.np-spinner--sm { width: 12px; height: 12px; border-width: 1.5px; }
-.np-spinner--lg { width: 24px; height: 24px; border-width: 2.5px; }
+.np-btn .np-spinner, .np-floatbar .np-spinner, .np-conn .np-spinner { border-color: currentColor; border-right-color: transparent; opacity: 0.8; }
+.np-spinner--sm { width: 12px; height: 12px; }
+.np-spinner--lg { width: 24px; height: 24px; border-width: 2px; }
 @keyframes npa-spin { to { transform: rotate(360deg); } }
-

@@ -1,0 +1,105 @@
+/* 插件与主题：plugins.php、plugin-install.php、插件详情、themes.php、主题设置、主题文件编辑器。页面专用版式（pg-*）；只属于这一组页面，别的页面不要依赖。 */
+
+/* ── P19 插件 ── */
+.pg-plugins__table { min-width: 1040px; }
+.pg-plugins__col-version { width: 150px; }
+.pg-plugins__table td.np-num { white-space: nowrap; }
+.pg-plugins__col-origin { width: 92px; }
+.pg-plugins__col-status { width: 170px; }
+.pg-plugins__col-update { width: 150px; }
+.pg-plugins__col-auto { width: 96px; }
+.pg-plugins__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-1) var(--npa-sp-2); }
+.pg-plugins__desc { margin-top: var(--npa-sp-0-5); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-2); }
+.pg-plugins__update { display: flex; flex-direction: column; align-items: flex-start; gap: var(--npa-sp-1-5); }
+.pg-plugins__problem-table { width: 100%; margin-top: var(--npa-sp-2); border-collapse: collapse; font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.pg-plugins__problem-table th { text-align: left; padding: var(--npa-sp-1-5) var(--npa-sp-3) var(--npa-sp-1-5) 0; font-weight: var(--npa-fw-medium); color: var(--npa-text-3); }
+.pg-plugins__problem-table td { padding: var(--npa-sp-1-5) var(--npa-sp-3) var(--npa-sp-1-5) 0; border-top: 1px solid var(--npa-border-subtle); vertical-align: top; }
+.pg-plugins__foot { padding: var(--npa-sp-2) var(--npa-sp-5); }
+.pg-plugins__dependents .np-list__item { padding: var(--npa-sp-1-5) 0; }
+
+/* ── P20 添加插件 ── */
+.pg-install__bar { gap: var(--npa-sp-3); flex-wrap: nowrap; }
+.pg-install__q { flex: 1 1 auto; max-width: 520px; }
+.pg-install__grid { --npa-grid-min: 300px; }
+.pg-install__pkg { display: flex; flex-direction: column; }
+.pg-install__pkg .np-card__body { flex: 1 1 auto; gap: var(--npa-sp-3); }
+.pg-install__id { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pg-install__desc { margin: 0; color: var(--npa-text-2); }
+.pg-install__meta { margin-top: auto; display: flex; flex-wrap: wrap; gap: 2px var(--npa-sp-3); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+.pg-install__findings { border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); overflow: hidden; }
+.pg-install__findings .np-table th, .pg-install__findings .np-table td { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.pg-install__file { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-2); }
+.pg-install__col-level { width: 72px; }
+.pg-install__col-code { width: 156px; }
+.pg-install__col-force { width: 92px; }
+
+/* ── P17 主题设置 ── */
+.pg-theme__groups { display: flex; flex-direction: column; gap: var(--npa-sp-3); }
+.pg-theme__opt { display: flex; flex-direction: column; gap: var(--npa-sp-1-5); }
+.pg-theme__opt + .pg-theme__opt { margin-top: var(--npa-sp-4); }
+.pg-theme__hint { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-1) var(--npa-sp-3); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+.pg-theme__group { display: flex; flex-direction: column; padding: var(--npa-sp-1) var(--npa-sp-5) var(--npa-sp-2); border-top: 1px solid var(--npa-border); }
+.pg-theme__group:first-child { border-top: 0; }
+.pg-theme__group-title { padding: var(--npa-sp-4) 0 var(--npa-sp-1); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); font-weight: var(--npa-fw-semibold); color: var(--npa-text-2); }
+.pg-theme__group .np-settings__row { grid-template-columns: 180px minmax(0, 560px); }
+.pg-theme__group .np-input[type="color"] { max-width: 120px; }
+.pg-theme__region { display: flex; flex-direction: column; gap: var(--npa-sp-3); padding: var(--npa-sp-4) var(--npa-sp-5) var(--npa-sp-5); border-top: 1px solid var(--npa-border); }
+.pg-theme__region-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-1-5) var(--npa-sp-3); }
+.pg-theme__region-name { font-weight: var(--npa-fw-semibold); }
+.pg-theme__blocks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); }
+.pg-theme__blocks > li { display: flex; align-items: center; gap: var(--npa-sp-3); padding: var(--npa-sp-2) var(--npa-sp-3); border-top: 1px solid var(--npa-border-subtle); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.pg-theme__blocks > li:first-child { border-top: 0; }
+.pg-theme__blocks-kind { color: var(--npa-text-3); }
+
+/* ── P18 模板覆盖 ── */
+.pg-templates__list { list-style: none; margin: 0; padding: 0 var(--npa-sp-2) var(--npa-sp-2); display: flex; flex-direction: column; gap: var(--npa-sp-0-5); }
+.pg-templates__item { display: flex; align-items: flex-start; gap: var(--npa-sp-2); padding: var(--npa-sp-2); border-radius: var(--npa-r-sm); color: var(--npa-text); text-decoration: none; }
+.pg-templates__item:hover { background: var(--npa-surface-muted); }
+.pg-templates__item[aria-current="true"] { background: var(--npa-accent-soft); box-shadow: var(--npa-bar-accent); }
+.pg-templates__icon { display: flex; padding-top: 2px; color: var(--npa-text-3); }
+.pg-templates__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.pg-templates__path { font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); line-height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pg-templates__item[aria-current="true"] .pg-templates__path { font-weight: var(--npa-fw-semibold); }
+.pg-templates__meta { font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); color: var(--npa-text-3); }
+.pg-templates__title { gap: var(--npa-sp-2); }
+.pg-templates__bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--npa-sp-2) var(--npa-sp-3); margin-bottom: var(--npa-sp-1-5); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+/* 代码框：行号列是只读的 <pre>，绝对定位所以不参与行高计算——高度由文本域的 rows 决定（载入时 = 内容行数），
+   两边同一个字号与 20px 行高才对得上；没有 JS 不跟着滚，所以文本域不内滚，而是整块随页面长高。 */
+.pg-templates__code { display: flex; align-items: stretch; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-md); background: var(--npa-surface); overflow: hidden; }
+.pg-templates__gutter { position: relative; flex: 0 0 auto; width: 52px; background: var(--npa-surface-subtle); border-right: 1px solid var(--npa-border); }
+.pg-templates__gutter pre { position: absolute; inset: 0; overflow: hidden; margin: 0; padding: var(--npa-sp-3) var(--npa-sp-2) var(--npa-sp-3) 0; font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); line-height: 20px; color: var(--npa-text-subtle); text-align: right; user-select: none; }
+.pg-templates__code .np-field { flex: 1 1 auto; min-width: 0; }
+.pg-templates__area { border: 0; border-radius: 0; background: transparent; padding: var(--npa-sp-3); line-height: 20px; resize: vertical; }
+.pg-templates__area:focus { border-color: transparent; box-shadow: none; }
+.pg-templates__issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); overflow: hidden; }
+.pg-templates__issue { display: grid; grid-template-columns: 44px 72px minmax(0, 1fr); align-items: center; gap: var(--npa-sp-3); padding: var(--npa-sp-2) var(--npa-sp-3); border-top: 1px solid var(--npa-border-subtle); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.pg-templates__issue:first-child { border-top: 0; }
+.pg-templates__line { font-variant-numeric: tabular-nums; color: var(--npa-text-2); }
+
+/* ── P16 主题 ── */
+.pg-themes__grid { --npa-grid-min: 300px; }
+.pg-themes__card { display: flex; flex-direction: column; overflow: hidden; }
+.pg-themes__shot { position: relative; aspect-ratio: 16 / 9; border-bottom: 1px solid var(--npa-border); background: var(--npa-surface-sunken); display: flex; align-items: center; justify-content: center; color: var(--npa-text-3); }
+.pg-themes__shot img { width: 100%; height: 100%; object-fit: cover; }
+.pg-themes__flags { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; }
+.pg-themes__body { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--npa-sp-2); padding: var(--npa-sp-3) var(--npa-sp-4) var(--npa-sp-4); }
+.pg-themes__name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px var(--npa-sp-2); }
+.pg-themes__name strong { font-size: var(--npa-fs-lg); line-height: var(--npa-lh-lg); }
+.pg-themes__desc { color: var(--npa-text-2); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); }
+.pg-themes__card .np-card__foot { gap: 6px; }
+.pg-themes__previewbar { position: sticky; top: var(--npa-sp-4); z-index: var(--npa-z-sticky); display: flex; justify-content: center; margin-bottom: var(--npa-sp-4); }
+
+/* ── P21 插件详情 ── */
+.pg-plugin-detail__head { align-items: center; }
+.pg-plugin-detail__meta { gap: var(--npa-sp-2); }
+.pg-plugin-detail__col-kind { width: 110px; }
+.pg-plugin-detail__col-status { width: 300px; }
+.pg-plugin-detail__deps-foot { border-top: 1px solid var(--npa-border-subtle); }
+.pg-plugin-detail__kv { display: flex; flex-direction: column; gap: var(--npa-sp-2); }
+.pg-plugin-detail__kv-label { font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); color: var(--npa-text-3); }
+.pg-plugin-detail__sha { font-family: var(--npa-font-mono); font-size: var(--npa-fs-xs); color: var(--npa-text-2); }
+.pg-plugin-detail__perms { list-style: none; margin: 0; padding: 0; }
+.pg-plugin-detail__perm { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--npa-sp-1) var(--npa-sp-4); padding: var(--npa-sp-3) var(--npa-sp-5); border-top: 1px solid var(--npa-border-subtle); }
+.pg-plugin-detail__perm:first-child { border-top: 0; }
+.pg-plugin-detail__start { align-self: flex-start; }
+

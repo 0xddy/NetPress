@@ -1,18 +1,28 @@
-@* 外壳（规范 C9）：顶栏 + （侧栏 + 主区）。连接状态条在顶栏之下横贯整页；浮层（对话框、抽屉）放在最外层。渲染方式：增强。 *@
+@* 外壳：WordPress 后台的骨架——顶上固定的管理栏、左侧深色菜单（背后一条贴满视口的深色底）、
+   主区（「显示选项」这类页头标签 + .np-main）、贴底的页脚；浮层（对话框、命令面板）放在最外层。渲染方式：增强。 *@
 <div class="np-app" data-np-shell>
+  <a class="np-skip" href="#np-main">@Text["skipToContent"]</a>
   @Topbar
   @ConnectionBar
   <div class="np-body">
-    @Sidebar
-    <main class="np-main" id="np-main" tabindex="-1">
-      @ChildContent
-    </main>
+    @if (Sidebar is not null)
+    {
+      <div class="np-menu-back" aria-hidden="true"></div>
+      @Sidebar
+    }
+    <div class="np-content">
+      @Header
+      <main class="np-main" id="np-main" tabindex="-1">
+        @ChildContent
+      </main>
+    </div>
   </div>
+  @Footer
   @Overlays
 </div>
 
 @code {
-    /// <summary>顶栏。</summary>
+    /// <summary>管理栏。</summary>
     [Parameter]
     public RenderFragment? Topbar { get; set; }
 
@@ -20,15 +30,26 @@
     [Parameter]
     public RenderFragment? ConnectionBar { get; set; }
 
-    /// <summary>侧栏。</summary>
+    /// <summary>左侧菜单（通常是 <see cref="NpSidebar"/>）。</summary>
     [Parameter]
     public RenderFragment? Sidebar { get; set; }
 
-    /// <summary>主区内容（通知区 + 页头 + 页面）。</summary>
+    /// <summary>主区顶上、页面内容之前的东西（「显示选项」「帮助」标签与面板）。</summary>
+    [Parameter]
+    public RenderFragment? Header { get; set; }
+
+    /// <summary>主区内容（页头 + 提示 + 页面）。</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>页脚。</summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
 
     /// <summary>浮层：对话框、抽屉、命令面板。</summary>
     [Parameter]
     public RenderFragment? Overlays { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
 }
