@@ -1,7 +1,7 @@
 @* 任务队列（NetPress 自己的页面，按 WordPress edit.php 的列表范式画）：标题后紧跟「入队」「手动跑一轮」紧凑按钮；
    视图链接按状态（「失败」并计死信）、上下两条 tablenav（按类型筛选 + 分页）、表头在 tfoot 重复、「显示选项」（列与每页条数）。
-   行内详情（?job={id} 抽屉：负载 JSON、完整错误）、重试（失败 / 死信）、删除。写操作都提交到 /admin/_actions/jobs（隐藏 POST 表单 + 动作端点），
-   做完写闪存 cookie、302 回来。任务类型没有列出接口，这里直接读 IJobRegistry（后台是 Blazor，不受 REST 限制）。
+   行内详情（?job={id} 抽屉：负载 JSON、完整错误，Esc 关）、重试（失败 / 死信）、删除；同 edit.php 有勾选列与「批量操作」（重试 / 删除，没选东西时标题下出错误提示）。
+   写操作都提交到 /admin/_actions/jobs（隐藏 POST 表单 + 动作端点），做完写闪存 cookie、302 回来。任务类型没有列出接口，这里直接读 IJobRegistry（后台是 Blazor，不受 REST 限制）。
    任务存储不支持搜索与排序（IJobQueue 只按状态 / 类型筛选），所以没有搜索框、表头不可排序。 *@
 @page "/admin/jobs"
 @inherits AdminPage
@@ -53,6 +53,18 @@
     </div>
 
     <NpToolbar>
+      <Bulk>
+        @if (_model.Rows.Count > 0)
+        {
+          <label class="np-sr" for="np-bulk-action">选择批量操作</label>
+          <select class="np-select" id="np-bulk-action" name="action" form="np-jobs-actions">
+            <option value="">批量操作</option>
+            <option value="retry">重试</option>
+            <option value="delete" data-np-danger="删除后不可恢复。">删除</option>
+          </select>
+          <button type="submit" class="np-btn" form="np-jobs-actions" data-np-bulk-apply>应用</button>
+        }
+      </Bulk>
       <ChildContent>
         <label class="np-sr" for="np-filter-type">按类型筛选</label>
         <select class="np-select" id="np-filter-type" name="type">
@@ -69,17 +81,18 @@
     </NpToolbar>
 
     <NpTable Caption="任务列表" class="np-table--fixed pg-jobs__table">
-      <Header>@HeaderRow</Header>
+      <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_model.Rows.Count == 0)
         {
-          <NpTableEmpty Columns="@(1 + _visible.Count)" Title="@(_model.IsFiltered ? "没有找到匹配的任务。" : "还没有任务。")" />
+          <NpTableEmpty Columns="@(2 + _visible.Count)" Title="@(_model.IsFiltered ? "没有找到匹配的任务。" : "还没有任务。")" />
         }
         @foreach (var row in _model.Rows)
         {
           var job = row.Job;
           var idText = Str(job.Id);
           <tr>
+            <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@idText" form="np-jobs-actions" aria-label="@("选择任务 " + idText)" /></th>
             @if (Shows("id"))
             {
               <td class="np-num np-soft">@idText</td>
@@ -147,10 +160,22 @@
           </tr>
         }
       </ChildContent>
-      <Footer>@HeaderRow</Footer>
+      <Footer>@HeaderRow("np-check-all-bottom")</Footer>
     </NpTable>
 
     <NpToolbar>
+      <Bulk>
+        @if (_model.Rows.Count > 0)
+        {
+          <label class="np-sr" for="np-bulk-action-bottom">选择批量操作</label>
+          <select class="np-select" id="np-bulk-action-bottom" data-np-bulk-mirror="np-bulk-action">
+            <option value="">批量操作</option>
+            <option value="retry">重试</option>
+            <option value="delete">删除</option>
+          </select>
+          <button type="submit" class="np-btn" form="np-jobs-actions" data-np-bulk-apply>应用</button>
+        }
+      </Bulk>
       <End>
         <NpPagination Id="np-pager-bottom" Page="@_model.Page.Page" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
       </End>
@@ -184,7 +209,7 @@
     <aside class="np-drawer np-drawer--lg pg-jobs__drawer" role="dialog" aria-modal="true" aria-labelledby="np-job-detail-title">
       <div class="np-drawer__head">
         <div class="pg-jobs__drawer-title"><h2 class="np-drawer__title" id="np-job-detail-title">任务 @detailId</h2><NpBadge Tone="@detail.StatusTone">@detail.StatusLabel</NpBadge></div>
-        <NpIconButton Icon="close" Label="关闭" Size="NpSize.Sm" Href="@listUrl" />
+        <NpIconButton Icon="close" Label="关闭" Size="NpSize.Sm" Href="@listUrl" data-np-esc />
       </div>
       <div class="np-drawer__body">
         <NpDescriptions Wide>
@@ -325,9 +350,10 @@
     private string PageUrl(int page) => _model!.Query.With("page", Str(page), resetPage: false);
 
     /// <summary>表头一行（thead 与 tfoot 各一份）。</summary>
-    private RenderFragment HeaderRow => __builder =>
+    private RenderFragment HeaderRow(string checkId) => __builder =>
     {
         <tr>
+          <td class="np-col-check"><label class="np-sr" for="@checkId">全选</label><input type="checkbox" id="@checkId" data-np-check-all="np-jobs-actions" /></td>
           @if (Shows("id"))
           {
             <th scope="col" class="np-col-num pg-jobs__col-id">ID</th>

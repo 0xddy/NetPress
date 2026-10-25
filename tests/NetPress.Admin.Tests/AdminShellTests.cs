@@ -118,7 +118,7 @@ public sealed partial class AdminShellTests
         Assert.Contains("id=\"np-dash-glance-title\">概览</h2>", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-dash-activity-title\">动态</h2>", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-dash-quick-draft-title\">快速草稿</h2>", html, StringComparison.Ordinal);
-        Assert.Contains("data-np-toggle=\"np-dash-glance-inside\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-dash-box=\"glance\"", html, StringComparison.Ordinal);
         Assert.Contains("action=\"/admin/_actions/quick-draft\"", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-cmdk-data\"", html, StringComparison.Ordinal);
         Assert.Contains("\"id\":\"new:post\"", html, StringComparison.Ordinal);

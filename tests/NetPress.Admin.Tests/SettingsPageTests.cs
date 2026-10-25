@@ -49,7 +49,13 @@ public sealed partial class SettingsPageTests
         var (fields, headers) = await FormAsync(site, "/admin/settings/netpress.seo", site.Admin, ("field.twitterSite", "@netpress"), ("field.structuredData", "true"), ("field.noIndexPaged", "true"), ("field.defaultImage", "/media/cover.webp"));
         var saved = await site.FormAsync("/admin/settings/netpress.seo", fields, site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
-        Assert.Equal("已保存。", Flash(saved).Text);
+        // 照 WordPress：回到 ?settings-updated=true，标题下出「设置已保存。」（不写闪存）
+        Assert.EndsWith("/admin/settings/netpress.seo?settings-updated=true", saved.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(saved.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal));
+        var notice = await site.GetAsync("/admin/settings/netpress.seo?settings-updated=true", site.Admin, Ct);
+        Assert.Contains("设置已保存。", notice.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-canonical=\"/admin/settings/netpress.seo\"", notice.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-confirm-leave", notice.Body, StringComparison.Ordinal);
 
         await using (var scope = site.Site.CreateScope())
         {
@@ -101,15 +107,6 @@ public sealed partial class SettingsPageTests
         var list = new List<KeyValuePair<string, string>> { new("__RequestVerificationToken", token), new("_handler", handler) };
         list.AddRange(fields.Select(static f => new KeyValuePair<string, string>(f.Name, f.Value)));
         return (list, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie });
-    }
-
-    private static (string Tone, string Text) Flash(Testing.TestResponse response)
-    {
-        var cookie = response.Headers.SetCookie.Select(static c => c!).FirstOrDefault(static c => c.StartsWith("np_flash=", StringComparison.Ordinal));
-        Assert.NotNull(cookie);
-        var json = Uri.UnescapeDataString(cookie.Split(';')[0]["np_flash=".Length..]);
-        using var document = System.Text.Json.JsonDocument.Parse(json);
-        return (document.RootElement.GetProperty("tone").GetString()!, document.RootElement.GetProperty("text").GetString()!);
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]

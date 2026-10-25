@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后台交互照 WordPress：仪表盘、站点健康、任务与审计、设置、登录与安装 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/40-admin-wp-interactions-site.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 40（site 组）</p>
+<h1>后台交互照 WordPress：仪表盘、站点健康、任务与审计、设置、登录与安装</h1>
+<p class="lead">接 <a href="39-admin-wp.html">39</a>：样子对齐之后逐页补交互。每一项先在参考站（WordPress 7.1，<code>localhost:8080</code>）上用 Playwright 点一遍、逐帧量，再读对应源码（<code>artifacts/wp-source</code> 与容器里的 <code>/var/www/html</code>），文案取简体中文语言包原话。下面每页一张表：「WordPress 的交互 | 来源 | NetPress 原来 | 处理」，处理写「已做 / 已有 / 不做（原因）」。对照图与逐帧记录在会话草稿目录的 <code>ix-site/</code> 里（<code>frames-wp-*.txt</code> / <code>frames-np-*.txt</code>、<code>cmp-*.png</code>）。</p>
+
+<h2>一、新增与改动的 NP/UI 行为（client/npui）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>文件</th><th>做什么</th><th>对照</th></tr>
+  <tr><td><code>behaviors/speak.ts</code>（新）</td><td>读屏播报：两个视觉隐藏的实时区域（polite / assertive），先清空再写；和上一句相同时末尾补不换行空格，读屏才会再读</td><td>wp.a11y.speak</td></tr>
+  <tr><td><code>behaviors/hint.ts</code>（新）</td><td><code>[data-np-hint]</code>：移入或聚焦 300ms 后在正上方出黑底灰边小气泡（4 圆角、4/8 内边距、13 号），移出 / 失焦 / Esc 立刻收起；上面放不下翻到下面</td><td>wp-tooltip.js、wp-tooltip.css（is-tooltip）</td></tr>
+  <tr><td><code>behaviors/dashboard.ts</code>（新）</td><td>仪表盘：开合、上移 / 下移（跨列）、拖放排序、空列标记、按钮可用状态、排布保存与播报、快速草稿脚本提交与高亮、内容框长高、近期评论批准 / 驳回 / 垃圾 / 回收站 / 撤销与计数</td><td>postbox.js、dashboard.js、edit-comments.js、wp-lists.js</td></tr>
+  <tr><td><code>behaviors/health.ts</code>（新）</td><td><code>[data-np-health]</code> 圆环：加载样子 → 下一帧换色调、总评与 dashoffset（CSS 1 秒线性过渡），站点健康页再播报；「信息」折叠项与地址的 # 互相对应</td><td>site-health.js</td></tr>
+  <tr><td><code>behaviors/password.ts</code>（新）</td><td>密码框：大写锁定提示（<code>data-np-caps</code>）、实时强度（<code>data-np-pw-strength</code>）、弱密码确认卡住提交（<code>data-np-pw-weak</code> / <code>data-np-pw-submit</code>）、生成 18 位随机密码（<code>data-np-pw-generate</code>）、藏起来的重复密码随输入抄过去（<code>data-np-pw-sync</code>）、200ms 后聚焦全选（<code>data-np-focus-delay</code>）</td><td>user-profile.js、password-strength-meter.js、wp-login.php</td></tr>
+  <tr><td><code>behaviors/options.ts</code>（新）</td><td>改站点标题时管理栏站点名当场跟着变（<code>data-np-site-title</code>）；<code>data-np-canonical</code> 把地址栏里只用一次的参数去掉</td><td>options_general_add_js、wp_admin_canonical_url</td></tr>
+  <tr><td><code>behaviors/reveal.ts</code>（改，共享）</td><td>提交前把明文密码框改回密文；按钮里有 <code>[data-np-reveal-text]</code> 时文字跟着换「显示 / 隐藏」；图标随 <code>aria-pressed</code> 由 CSS 换（visibility ↔ hidden）</td><td>user-profile.js bindToggleButton / resetToggle</td></tr>
+  <tr><td><code>behaviors/copy.ts</code>（改，共享）</td><td>给了 <code>data-np-copy-success</code> 时不弹轻提示，改成把旁边的「已复制！」显示 3 秒（再点重新计时）并播报 <code>data-np-copy-speak</code></td><td>site-health.js 的 clipboard success</td></tr>
+  <tr><td>令牌（<code>tokens/palette.css</code>、<code>semantic.css</code>，共享）</td><td>只在交互里出现的颜色：<code>--npa-flash-new / -dim / -del / -undo</code>（#fffbe5 / #e7e7d3 / #faafaa / #ceb）、拖放的 <code>--npa-drop-*</code>、密码强度 <code>--npa-pw-*</code>、大写锁定 <code>--npa-caps-*</code>、提示气泡 <code>--npa-hint-*</code>、<code>--npa-shadow-toggletip</code>、<code>--npa-health-pending</code></td><td>forms.css、wp-lists.js、wp-tooltip.css</td></tr>
+  <tr><td>组件样式（共享）</td><td><code>container.css</code>：编辑框三个按钮悬停 / 聚焦变主题色（不可用的除外）；<code>overlay.css</code>：<code>.np-hint</code>；<code>input-extras.css</code>：强度结果、大写锁定、显示 / 隐藏图标</td><td>wp-tooltip.css、forms.css</td></tr>
+  <tr><td>Dashicons（共享，生成）</td><td>新增 <code>hidden</code>、<code>editor-help</code>、<code>no-alt</code>（显示 / 隐藏密码、「记住我」帮助与关闭）；<code>extract.py</code> 加了映射，重新生成 <code>NpIconPaths.g.cs</code> 与 <code>editor-sdk/src/ui/icons.g.ts</code></td><td>dashicons.svg</td></tr>
+</table></div>
+
+<h2>二、仪表盘 <code>Dashboard.razor</code> ← index.php</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>每个小工具标题栏「上移 / 下移 / 显示或隐藏面板」三个按钮，没有脚本时不出现</td><td>postbox.js:255 add_postbox_toggles；do_meta_boxes 的 handle-actions hide-if-no-js</td><td>只有开合按钮</td><td>已做（同 NpPostbox 的按钮与样式，<code>np-hide-if-no-js</code>）</td></tr>
+  <tr><td>点标题或「显示或隐藏面板」立刻开合（没有动画），按钮 aria-expanded；收起的框记下来（Ajax closed-postboxes），存好播报「屏幕选项已更新。」</td><td>postbox.js:43 handle_click、453 save_state</td><td>只有按钮，切 hidden，不记</td><td>已做（记在 cookie <code>np_dashboard</code>，服务端按它渲染，刷新不闪）</td></tr>
+  <tr><td>上移 / 下移：越过前 / 后一个可见框；到了列边挪进相邻的可见列（前一列末尾 / 后一列开头）；焦点留在按钮；首框在首列时不能上移、末框在末个可见列时不能下移（aria-disabled，点了播报「模块已位于顶端位置 / 尾端位置」）；存好播报「模块顺序已保存。」</td><td>postbox.js:98 handleOrder、162 handleOrderBetweenSortables、205 updateOrderButtonsProperties、491 save_order</td><td>没有</td><td>已做（参考站与 NetPress 都跑过：快速草稿上移进左列末尾、再下移回右列开头，播报一致）</td></tr>
+  <tr><td>三个按钮悬停 / 聚焦 300ms 后正上方出黑底提示，按钮变主题色</td><td>wp-tooltip.js（setTimeout 300）、wp-tooltip.css</td><td>没有</td><td>已做（<code>data-np-hint</code>；量过：气泡 44×28 / 紧贴按钮，NetPress 同尺寸同位置）</td></tr>
+  <tr><td>拖标题排序（jQuery UI sortable）：移动 2px 才开始；原框藏起，0.65 透明的副本跟着指针；原位是同高虚线占位（1px #c3c4c7、圆角 8、下边距 20）；拖动中各列主题色 4% 底、最小 100 高，指针靠近窗口上下沿自动滚动；松手就存</td><td>postbox.js:369–420；common.css:2296；dashboard.css:78–90</td><td>没有</td><td>已做（逐帧对过：占位 617 宽 / 框高、副本 0.65、列底 rgba(56,88,233,.04)、最小 100）。只认鼠标；触屏用上移 / 下移（WordPress 在手机上靠 touch-punch）</td></tr>
+  <tr><td>四列：800–1499 两列、1500–1800 三列、≥ 1801 四列，窄于 800 一列；空列 250 高虚线框「拖动模块至此」，都空了是「自显示选项菜单中新增模块」，只剩一个可见框时哪列都不算空</td><td>dashboard.css:1–100、1279–1390；postbox.js:530 _mark_area、560</td><td>两列固定</td><td>已做（1440 / 1600 / 1900 / 700 四个宽度量过）</td></tr>
+  <tr><td>「显示选项」：「界面元素」每个小工具一个复选框，勾掉当场藏起（没有动画），存 metaboxhidden，播报「屏幕选项已更新。」；上面一句说明</td><td>postbox.js:305 hide-postbox-tog；screen.php</td><td>仪表盘没有「显示选项」</td><td>已做（复用 postbox.ts 的 <code>data-np-screen-box</code> 与 screen-options 端点，cookie <code>np_screen_dashboard</code>）</td></tr>
+  <tr><td>「欢迎」面板、「WordPress 活动及新闻」、布局列数单选</td><td>dashboard.js:16–128</td><td>—</td><td>不做（NetPress 没有这两个小工具；7.1 的仪表盘「显示选项」里也没有列数）</td></tr>
+  <tr><td>快速草稿：脚本提交，按钮先禁用；回来整块换掉——表单顶上提示（role=alert）「草稿创建成功。」/「无法创建标题和内容为空的草稿文章。」，表单清空，「您最近的草稿」第一条 #fffbe5 底 1 秒后直接去掉，焦点回到标题</td><td>dashboard.js:139–181；post.php:73–121；dashboard.php:551</td><td>整页提交 + 轻提示</td><td>已做（<code>ajax=1</code> 回 JSON；没有脚本照旧整页提交）</td></tr>
+  <tr><td>内容框随输入长高，最高到窗口高减 100</td><td>dashboard.js:203–270</td><td>固定高</td><td>已做</td></tr>
+  <tr><td>「动态 · 近期评论」行操作悬停 / 聚焦出现；批准与驳回、「[待审]」随状态换</td><td>dashboard.php 的 row-actions；dashboard.css:970–1030</td><td>悬停出现；状态换要整页</td><td>已有 / 已做</td></tr>
+  <tr><td>批准 / 驳回：底色 fast（200）闪到 #e7e7d3，这时切状态，再 400 缓回新状态的底色；失败复原</td><td>wp-lists.js:525–575；data-wp-lists="dim:…:e7e7d3:e7e7d3"</td><td>整页提交</td><td>已做（逐帧：200ms 到 rgb(231,231,211) 并换类，600ms 回到 #f6f7f7）</td></tr>
+  <tr><td>标记为垃圾 / 移至回收站：#faafaa 底淡出 350；前面插一行（带头像）「某某 的评论已移动至回收站。/已被标记为垃圾评论。撤销」淡入 300；撤销：#ceb 底淡出 350 后拿掉、原评论淡入 300；视图计数、概览、管理栏待审数跟着变</td><td>edit-comments.js:405–460、765–771、128–176；wp-lists.js:444</td><td>整页提交</td><td>已做（新端点 <code>POST /admin/_actions/dashboard/comment</code>，回状态与各视图条数）</td></tr>
+  <tr><td>回复 / 编辑 / 查看（行内回复框 commentReply）</td><td>edit-comments.js:859–1030</td><td>没有这几个行操作</td><td>不做（行内回复、快速编辑与评论页 edit-comments.php 是同一套，等评论组做完再接进仪表盘）</td></tr>
+  <tr><td>删掉一条后从 extra list 补一条</td><td>edit-comments.js:710 refillTheExtraList</td><td>—</td><td>不做（要另开取「下一条」的接口；下次打开仪表盘就补上）</td></tr>
+  <tr><td>「站点健康状态」：先「结果载入中…」+ 满圈灰 ↔ 主题色脉动（3 秒 ease-in-out），算完换色调——分数 ≥ 80 且没有关键问题绿色「良好」，否则橙色「有待改进」——圆环 1 秒线性退到分数；没有脚本时不出现</td><td>site-health.js:206–267；site-health.css:43–90；dashboard.php 的 loading hide-if-no-js</td><td>只有 CSS 的 1 秒动画；总评是服务端三档（含红色「有关键问题」）</td><td>已做（<code>health.ts</code>；总评与色调改成 WordPress 的两档；逐帧：0 → 目标值线性 1 秒）</td></tr>
+</table></div>
+
+<h2>三、站点健康 <code>DiagnosticsPage.razor</code> ← site-health.php</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>页头进度圆环同上；全部测试跑完播报「所有站点健康测试均已完成。您的站点运行良好。/有些项目需要处理。」（只在站点健康页）</td><td>site-health.js:206–267、480–499</td><td>静态圆环与总评</td><td>已做</td></tr>
+  <tr><td>异步测试逐个回来，问题分组与计数逐个长出来，菜单里的计数跟着变</td><td>site-health.js:141–199、274–391</td><td>服务端一次算完</td><td>不做（NetPress 的检查都在本机一次算完，没有要异步跑的测试；保留「加载 → 结果」的圆环过渡）</td></tr>
+  <tr><td>折叠项：按钮切 aria-expanded 与 hidden，没有动画</td><td>site-health.js:44–58</td><td>原生 details</td><td>已有（同样立刻开合）</td></tr>
+  <tr><td>「信息」里点折叠项把地址的 # 换成这一节（location.hash，多一条历史、页面滚到它）；带 # 打开时展开那一节</td><td>site-health.js:47–72</td><td>没有</td><td>已做（<code>details[data-np-hash]</code>）</td></tr>
+  <tr><td>「通过测试」切出没有问题的项目，没有动画</td><td>site-health.js:76–81</td><td>原生 details</td><td>已有</td></tr>
+  <tr><td>「复制站点信息到剪贴板」：按钮右边深绿「已复制！」3 秒（再点重新计时），播报「站点信息已被复制到您的剪贴板。」</td><td>site-health.js:23–41；site-health.css:216–229</td><td>轻提示「已复制」；按钮文案「将站点信息复制到剪贴板」</td><td>已做（文案改成 WordPress 原话）</td></tr>
+  <tr><td>「目录和大小」异步计算（转圈）</td><td>site-health.js:393–456</td><td>—</td><td>不做（没有这一节）</td></tr>
+  <tr><td>标签是普通链接，下划线 box-shadow 0.5s 过渡；窄屏多出来的标签收进「更多」</td><td>site-health.css:111–140；site-health.js:467</td><td>两个标签</td><td>已有 / 不做（两个标签放得下）</td></tr>
+</table></div>
+
+<h2>四、任务队列 <code>JobQueuePage.razor</code>、审计日志 <code>AuditLogPage.razor</code>（edit.php 的列表范式）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>行操作悬停 / 键盘聚焦到行时出现</td><td>list-tables.css 的 .row-actions</td><td>已有（<code>.np-row-actions</code>）</td><td>已有</td></tr>
+  <tr><td>勾选列 + 表头 / 表尾全选（部分选中 mixed）</td><td>common.js:1183–1215</td><td>任务队列没有</td><td>已做（任务队列：勾选列、上下两条 tablenav 的「批量操作」= 重试 / 删除）；审计日志不做（记录只读，没有可批量的操作）</td></tr>
+  <tr><td>批量操作没选动作 / 没勾项目：标题下出可关闭的错误提示并滚回顶部；下面的下拉同步到上面</td><td>common.js:1280 marryControls、1336–1370</td><td><code>lists.ts</code> 已有</td><td>已有（任务队列接上；端点按 <code>ids</code> 逐个重试 / 删除，做不了的算跳过）</td></tr>
+  <tr><td>Shift 点选一段</td><td>common.js:1135–1160</td><td>没有</td><td>不做（共享的 <code>lists.ts</code>，edit.php 那组补上后这两页自动有）</td></tr>
+  <tr><td>搜索框回车提交</td><td>edit.php、p.search-box</td><td>审计有，任务没有</td><td>已有 / 不做（任务存储不支持搜索）</td></tr>
+  <tr><td>操作后标题下的可关闭提示（edit.php 的 $messages）</td><td>edit.php；common.js makeNoticesDismissible</td><td>闪存轻提示</td><td>不做（闪存换成提示条是外壳层的事，主管统一定）</td></tr>
+  <tr><td>「显示选项」的列开关当场显隐（Ajax 存）</td><td>common.js columns</td><td>「应用」整页提交</td><td>不做（共享组件 <code>ListScreenOptions</code>，统一做）</td></tr>
+  <tr><td>（NetPress 自有）任务详情抽屉</td><td>—</td><td>只能点关闭</td><td>已做（Esc 关：<code>a[data-np-esc]</code>）</td></tr>
+  <tr><td>（NetPress 自有）审计详情是行内 details</td><td>—</td><td>原生开合</td><td>已有</td></tr>
+</table></div>
+
+<h2>五、设置 <code>SiteSettingsPage.razor</code>、<code>SettingsPage.razor</code> ← options-*.php</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>改站点标题时管理栏站点名当场跟着变：去首尾空白，超过 40 字截断加「…」，空了显示站点地址（去掉协议与 www.）</td><td>wp-admin/includes/options.php options_general_add_js</td><td>没有</td><td>已做</td></tr>
+  <tr><td>日期 / 时间格式：单选 + 「自定义」框，点单选把格式抄进框、改框自动选「自定义」，500ms 防抖后 Ajax 出「预览：」（转圈）</td><td>options.php options_general_add_js</td><td>NetPress 的站点设置没有日期 / 时间格式</td><td>不做（要先有站点级日期格式设置并让主题读它，是功能不是交互；报主管定）</td></tr>
+  <tr><td>站点语言：选了没装的语言，提交时按钮旁转圈（去下载）</td><td>options.php options_general_add_js</td><td>语言是 .NET 区域性，不下载</td><td>不做</td></tr>
+  <tr><td>时区下面的协调世界时 / 当地时间（静态，改时区不即时变）</td><td>options-general.php:400–440</td><td>只有当地时间</td><td>已有</td></tr>
+  <tr><td>阅读：「您的主页显示」决定两个页面下拉可不可用；讨论：头像开关显隐子项</td><td>options.php options_reading_add_js、options_discussion_add_js</td><td>首页在主题选项（不在本组）；声明式设置页的字段没有依赖关系</td><td>不做（SDK 1.0 的字段声明没有「依赖」，加要改 SDK）</td></tr>
+  <tr><td>保存后回 <code>?settings-updated=true</code>，标题下可关闭的「设置已保存。」（关闭：淡出 100 再收起 100），地址栏随即去掉参数，刷新不再出</td><td>options.php → settings_errors；wp_admin_canonical_url；common.js 的 notice-dismiss</td><td>闪存轻提示「已保存。」</td><td>已做（两种设置页；逐帧：0–177ms 透明度 1 → 0，177–277ms 高 49 → 0）</td></tr>
+  <tr><td>保存按钮是表单末尾的 p.submit（不粘底，没有「上次保存」）</td><td>options-general.php</td><td>粘底保存条 + 「上次保存」</td><td>已做（常规选项改成 <code>Static</code>）</td></tr>
+  <tr><td>离开前提醒</td><td>WordPress 设置页没有</td><td>有（<code>data-np-confirm-leave</code>）</td><td>已去掉（同 WordPress）</td></tr>
+</table></div>
+
+<h2>六、登录 <code>Login.razor</code> ← wp-login.php</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>登录失败时整张表单左右抖 3 下：0.2s × 3，cubic-bezier(.19,.49,.38,.79)，±20px；减少动态效果时不动</td><td>wp-login.php:455 wp_shake_js；login.css:162–185</td><td>没有</td><td>已做（逐帧对过：−20 → +10 → +20 → 0，共约 0.6 秒，两边一致）</td></tr>
+  <tr><td>页面不 autofocus，200ms 后聚焦并全选：带回了登录名（密码错）聚焦并清空密码框，否则聚焦登录名</td><td>wp-login.php:1624–1652 wp_attempt_focus</td><td>登录名 autofocus</td><td>已做（<code>data-np-focus-delay</code>；量过：约 200ms 时焦点到位）</td></tr>
+  <tr><td>显示密码按钮：visibility ↔ hidden 图标，aria-label「显示密码 / 隐藏密码」，焦点留在按钮；提交前改回密文</td><td>user-profile.js:84–130</td><td>换 type 与标签，图标不换</td><td>已做</td></tr>
+  <tr><td>大写锁定：按可打印键时检测，开着在密码框下出「大写锁定已打开。」（浅黄底黄边 + 图标）并 assertive 播报，关了或失焦收起</td><td>user-profile.js:343–409；forms.css:779–807</td><td>没有</td><td>已做</td></tr>
+  <tr><td>「记住我」旁的帮助（7.1 新增 toggletip）：原生 popover，白底 280 宽气泡在问号正上方带向下箭头，右上角关闭，打开时焦点进气泡，Esc / 点外面关</td><td>wp-login.php:1540–1565；wp-tooltip.js / .css</td><td>没有</td><td>已做（量过：两边气泡 314×85、同一位置）</td></tr>
+  <tr><td>错误提示按情况分（未知用户名 / 密码错）</td><td>wp-login.php</td><td>统一「登录名或密码不对。」</td><td>不做（不暴露用户名是否存在）</td></tr>
+  <tr><td>忘记密码？、语言切换</td><td>wp-login.php</td><td>—</td><td>不做（39 已定）</td></tr>
+</table></div>
+
+<h2>七、安装向导 <code>SetupPage.razor</code> ← wp-admin/install.php</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
+  <tr><td>密码：打开就填好 18 位随机密码并明文显示，右边「隐藏」按钮（图标 + 字，切成「显示」）；装不成回来时不再生成</td><td>install.php:133–155（data-reveal、data-start-masked）；user-profile.js:29–60</td><td>两个空密码框</td><td>已做（浏览器里生成；保证大小写、数字、符号都有，开出来就是「强」）</td></tr>
+  <tr><td>强度：输入时实时「非常弱 / 弱 / 中等 / 强 / 不匹配」及配色，输入框边色跟着变</td><td>password-strength-meter.js；user-profile.js:306–335；forms.css:676–735</td><td>提交后服务端算一条进度条</td><td>已做（规则沿用 AccountService.Measure，不引入 zxcvbn）</td></tr>
+  <tr><td>非常弱 / 弱时出「确认使用弱密码」，没勾「安装」不能点；空密码也不能点</td><td>user-profile.js:207、411–435</td><td>没有</td><td>已做</td></tr>
+  <tr><td>「重复密码」一行有脚本时藏起来，提交时抄过去</td><td>install.php:157；user-profile.js:197、290</td><td>一直显示</td><td>已做（随输入就抄，免得浏览器的 required 校验先卡住）</td></tr>
+  <tr><td>「重要：您将需要此密码来登录，请将其保存在安全的位置。」</td><td>install.php:149</td><td>没有</td><td>已做</td></tr>
+  <tr><td>大写锁定提示</td><td>user-profile.js:84</td><td>没有</td><td>已做</td></tr>
+  <tr><td>（NetPress 自有）「上一步」</td><td>—</td><td>密码空着时被 required 卡住</td><td>已做（<code>formnovalidate</code>）</td></tr>
+</table></div>
+
+<h2>八、403 / 404（<code>ForbiddenPanel</code>、<code>NotFoundView</code>）← wp_die</h2>
+<p>wp_die 页是静态的一段话，没有交互：不做。</p>
+
+<h2>九、验收</h2>
+<ul>
+  <li>参考站与 NetPress 同宽（1440）各跑一遍：仪表盘的点标题、上移 / 下移、拖放中途、显示选项；站点健康圆环逐帧；登录抖动与聚焦逐帧；帮助气泡与提示气泡的位置尺寸；快速草稿与近期评论的底色逐帧。记录与对照图在会话草稿目录 <code>ix-site/</code>。</li>
+  <li>单元测试：<code>dashboard.test.ts</code>、<code>password.test.ts</code>、<code>options.test.ts</code>（含 speak 与 health）、<code>hint.test.ts</code>。后台测试：仪表盘的排布 cookie、脚本快速草稿、近期评论端点；设置页的 <code>settings-updated</code>；安装页与诊断页的新标记。E2E：<code>SiteInteractionTests</code>（跨列挪动与刷新后保留、拖放、快速草稿、登录抖动与聚焦、设置提示、圆环）。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

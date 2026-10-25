@@ -34,10 +34,7 @@
   <div class="pg-health-head__title">
     <h1 class="np-h1">站点健康</h1>
   </div>
-  <div class="@("pg-health-head__progress " + Dashboard.RingTone(health))">
-    @Dashboard.Ring(health)
-    <div class="pg-health-label">@health.Label</div>
-  </div>
+  @Dashboard.Progress(health, "pg-health-head__progress", speak: !isDebug)
   <nav class="pg-health-tabs" aria-label="站点健康">
     <a class="@NpClasses.Join("pg-health-tab", isDebug ? null : "is-active")" href="@AdminPaths.Diagnostics" aria-current="@(isDebug ? null : "page")">状态</a>
     <a class="@NpClasses.Join("pg-health-tab", isDebug ? "is-active" : null)" href="@(AdminPaths.Diagnostics + "?tab=" + DiagnosticsModel.DebugTab)" aria-current="@(isDebug ? "page" : null)">信息</a>
@@ -92,13 +89,14 @@
     <p>此页面能向您显示您的 NetPress 站点的每一个配置详情。想知道可被改善之处，请查阅<a href="@AdminPaths.Diagnostics">站点健康状态</a>页面。</p>
     <p>如果您希望导出此页所有信息的列表，您可以使用下方的按钮将其复制到剪贴板。这样您就可以将其粘贴到文本文件并保存到本地，或粘贴到邮件正文并发送给您的支持工程师或是插件 / 主题开发者。</p>
     <div class="pg-health-copy">
-      <button type="button" class="np-btn" data-np-copy="@CopyText(sections, m)">将站点信息复制到剪贴板</button>
+      <button type="button" class="np-btn" data-np-copy="@CopyText(sections, m)" data-np-copy-success="np-health-copied" data-np-copy-speak="站点信息已被复制到您的剪贴板。">复制站点信息到剪贴板</button>
+      <span class="pg-health-copy__done" id="np-health-copied" hidden aria-hidden="true">已复制！</span>
     </div>
 
     <div class="pg-health-acc" id="np-health-debug">
       @foreach (var section in sections)
       {
-        <details class="pg-health-acc__item" id="@("np-info-" + section.Key)" open="@section.Open">
+        <details class="pg-health-acc__item" id="@("np-info-" + section.Key)" open="@section.Open" data-np-hash>
           <summary class="pg-health-acc__trigger">
             <span class="pg-health-acc__title">@section.Title@if (section.Count is { } count)
               {

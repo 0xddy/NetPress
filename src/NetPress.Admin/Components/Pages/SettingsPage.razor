@@ -1,6 +1,7 @@
 @* 声明式设置页（插件 / 模块用 shell.Admin.Settings.Add(key, …) 声明标题、说明、字段），照 WordPress options-*.php 的写法：
    标题（+ 一句说明）下直接是 .form-table——字段按字段编辑器注册表渲染，经级联值「NpFieldTable」画成左标签的行——最后「保存更改」。
-   值存通用设置存储的一行 JSON。Blazor 命名表单接 POST：没通过时用户填的值与逐字段错误留在页面；成功写闪存并回到本页。 *@
+   值存通用设置存储的一行 JSON。Blazor 命名表单接 POST：没通过时用户填的值与逐字段错误留在页面；成功后照 WordPress 回到 ?settings-updated=true，
+   标题下出可关闭的「设置已保存。」，地址栏随即去掉这个参数（data-np-canonical）。WordPress 的设置页没有「离开前提醒」，这里也不加。 *@
 @page "/admin/settings/{Key}"
 @inherits AdminPage
 @using System.Text.Json
@@ -19,12 +20,16 @@
   return;
 }
 <NpPageHeader Title="@_page.Title" />
+@if (Updated && _errors.Count == 0)
+{
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="设置已保存。" data-np-canonical="@AdminPaths.SettingsPage(_page.Key)" />
+}
 @if (!string.IsNullOrEmpty(_page.Description))
 {
   @* 说明是标题下面的一段话（WordPress 设置页里 form-table 前的 <p>），不挤在标题后面 *@
   <p class="pg-settings__desc">@_page.Description</p>
 }
-<form method="post" @formname="settings" @onsubmit="SubmitAsync" id="np-settings" data-np-confirm-leave class="pg-settings">
+<form method="post" @formname="settings" @onsubmit="SubmitAsync" id="np-settings" class="pg-settings">
   <AntiforgeryToken />
   @if (_errors.Count > 0)
   {
@@ -100,7 +105,12 @@
         }
 
         await Settings.SaveAsync(_page, read.Values, cancellationToken);
-        AdminFlash.Success(HttpContext.Response, "已保存。");
-        Navigation.NavigateTo(AdminPaths.SettingsPage(_page.Key));
+        Navigation.NavigateTo(AdminPaths.SettingsPage(_page.Key) + "?settings-updated=true");
     }
+
+    /// <summary>刚保存完（WordPress 的 settings-updated=true）：标题下出「设置已保存。」。</summary>
+    [SupplyParameterFromQuery(Name = "settings-updated")]
+    public string? SettingsUpdated { get; set; }
+
+    private bool Updated => SettingsUpdated == "true" && HttpContext is { } http && !HttpMethods.IsPost(http.Request.Method);
 }

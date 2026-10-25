@@ -52,6 +52,24 @@
   --npa-red-700: #9E1313;
   --npa-red-50: #FCF0F0;
 
+  /* 交互里才出现的颜色（WordPress 的 jQuery 底色闪烁、forms.css 的密码强度与大写锁定、wp-tooltip.css） */
+  --npa-yellow-25: #FFFBE5;  /* 快速草稿新建的那条（dashboard.js highlightLatestPost） */
+  --npa-yellow-75: #FCF9E8;  /* 大写锁定提示底 */
+  --npa-yellow-200: #F5E6AB; /* 密码「中等」底 */
+  --npa-yellow-400: #F0C33C; /* 密码「中等」边、大写锁定边 */
+  --npa-olive-100: #E7E7D3;  /* 评论批准 / 驳回时闪一下（data-wp-lists 的 dim 色） */
+  --npa-red-100: #FACFD2;    /* 密码「弱」底 */
+  --npa-red-150: #FAAFAA;    /* 删掉的行淡出前的红底（wp-lists delColor） */
+  --npa-red-200: #FFABAF;    /* 密码「非常弱」「不匹配」底 */
+  --npa-red-350: #F86368;    /* 密码「弱」边 */
+  --npa-red-400: #E65054;    /* 密码「非常弱」边 */
+  --npa-green-100: #CCEEBB;  /* 撤销时的绿底（edit-comments.js） */
+  --npa-green-150: #B8E6BF;  /* 密码「强」底 */
+  --npa-green-400: #68DE7C;  /* 密码「强」边 */
+  --npa-black-a01: rgba(0, 0, 0, 0.01);
+  --npa-black-a08: rgba(0, 0, 0, 0.08);
+  --npa-black-a15: rgba(0, 0, 0, 0.15);
+
   --npa-black-a04: rgba(0, 0, 0, 0.04);
   --npa-black-a05: rgba(0, 0, 0, 0.05);
   --npa-black-a07: rgba(0, 0, 0, 0.07);

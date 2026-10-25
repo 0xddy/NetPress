@@ -176,18 +176,7 @@ public sealed class DashboardService(
             recentComments = await RecentCommentsAsync(commentStore, cancellationToken);
         }
 
-        IReadOnlyList<DashboardDraft> drafts = [];
-        if (draftType is not null && admin.UserId is { } userId)
-        {
-            var page = await contents.QueryAsync(ContentQuery.For(draftType.Name).WithStatus(ContentStatus.Draft).OrderBy(ContentOrder.UpdatedDescending).Paged(1, DraftCount) with { AuthorId = userId, NoCache = true }, cancellationToken);
-            drafts = [.. page.Items.Select(c => new DashboardDraft(
-                string.IsNullOrEmpty(c.Title) ? "（无标题）" : c.Title,
-                AdminPaths.ContentEdit(c.Type, c.Id),
-                DateText(c.UpdatedAt),
-                c.UpdatedAt,
-                Excerpt(c.Body, 40)))];
-        }
-
+        IReadOnlyList<DashboardDraft> drafts = draftType is null ? [] : await DraftsAsync(draftType.Name, cancellationToken);
         var theme = admin.Descriptor.Theme is { } themeId ? themes.Find(themeId) : null;
         return new DashboardModel
         {
@@ -205,6 +194,26 @@ public sealed class DashboardService(
             DraftType = draftType,
             Drafts = drafts,
         };
+    }
+
+    /// <summary>当前用户最近改过的几篇草稿（「快速草稿」下面「您最近的草稿」，新的在前）。</summary>
+    /// <param name="type">内容类型名。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>草稿；没登录为空。</returns>
+    public async Task<IReadOnlyList<DashboardDraft>> DraftsAsync(string type, CancellationToken cancellationToken = default)
+    {
+        if (admin.UserId is not { } userId)
+        {
+            return [];
+        }
+
+        var page = await contents.QueryAsync(ContentQuery.For(type).WithStatus(ContentStatus.Draft).OrderBy(ContentOrder.UpdatedDescending).Paged(1, DraftCount) with { AuthorId = userId, NoCache = true }, cancellationToken);
+        return [.. page.Items.Select(c => new DashboardDraft(
+            string.IsNullOrEmpty(c.Title) ? "（无标题）" : c.Title,
+            AdminPaths.ContentEdit(c.Type, c.Id),
+            DateText(c.UpdatedAt),
+            c.UpdatedAt,
+            Excerpt(c.Body, 40)))];
     }
 
     /// <summary>「动态」里的时间写法（WordPress 中文）：今天 / 明天 / 昨天 + 时刻，今年「10月25日」，更早带年份；时刻是「5:57 上午」。</summary>

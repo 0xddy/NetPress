@@ -175,7 +175,9 @@ public sealed partial class SetupTests
         Assert.Contains("邮箱不合法。", bad.Body, StringComparison.Ordinal);
         Assert.Contains("密码至少 8 位。", bad.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"userName\" value=\"zhou\"", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("强度：弱", bad.Body, StringComparison.Ordinal);
+        // 强度由脚本实时算（install.php 的 #pass-strength-result）；填过密码再回来时不再生成新密码
+        Assert.Contains("data-np-pw-strength=\"np-setup-pass-strength\"", bad.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-pw-generate", bad.Body, StringComparison.Ordinal);
         Assert.False(await site.Site.Services.GetRequiredService<SiteInstaller>().IsInstalledAsync(Ct));
 
         // 两次不一致单独报
