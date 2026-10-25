@@ -8,7 +8,8 @@
 // - [data-np-page-template]：分页里的当前页框，回车跳到那一页（模板里的占位页码换成输入值，超出范围就夹到首 / 尾页）。
 
 import { scrollToTop } from "./slide";
-import { closestFrom, make } from "./util";
+import { addNotice } from "./notice";
+import { closestFrom } from "./util";
 
 let installed = false;
 
@@ -85,29 +86,7 @@ function onChange(event: Event): void {
 
 /** 标题下面插一条可关闭的错误提示（WordPress 的 addAdminNotice），并滚回顶部。 */
 function bulkNotice(id: string, text: string): void {
-  const banner = make("div", "np-banner np-banner--danger");
-  banner.id = id;
-  banner.setAttribute("role", "alert");
-  banner.setAttribute("data-np-dismiss", "");
-  const body = make("div", "np-banner__body");
-  body.append(make("span", "np-banner__text", text));
-  const close = make("button", "np-icon-btn np-icon-btn--sm np-banner__close");
-  close.type = "button";
-  close.setAttribute("data-np-dismiss-button", "");
-  close.setAttribute("aria-label", "忽略此通知。");
-  close.innerHTML = '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
-  banner.append(body, close);
-
-  const existing = document.getElementById(id);
-  const head = document.querySelector(".np-main > .np-page-head, .np-wrap > .np-page-head");
-  if (existing !== null) {
-    existing.replaceWith(banner);
-  } else if (head !== null) {
-    head.after(banner);
-  } else {
-    document.querySelector(".np-main")?.prepend(banner);
-  }
-
+  addNotice({ id, tone: "error", text });
   scrollToTop();
 }
 

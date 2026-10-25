@@ -65,7 +65,7 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         var primary = page.Locator("[data-np-publish-primary]");
         await Assertions.Expect(primary).ToHaveTextAsync("发布");
         await primary.ClickAsync();
-        await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已发布");
+        await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已发布");
         Assert.Matches(@"/admin/content/post/\d+$", page.Url);
 
         var permalink = await page.Locator(".pg-publish a.np-btn:has-text('查看')").GetAttributeAsync("href");
@@ -91,7 +91,7 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(primary).ToHaveTextAsync("定时发布");
 
         await primary.ClickAsync();
-        await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已定时发布");
+        await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已定时发布");
         await Assertions.Expect(page.Locator(".pg-misc").First).ToContainTextAsync("已计划");
         await Assertions.Expect(primary).ToHaveTextAsync("更新");
     }

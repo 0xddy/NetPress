@@ -217,7 +217,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         if (await disable.CountAsync() > 0)
         {
             await disable.ClickAsync();
-            await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已生效");
+            await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已生效");
         }
 
         await page.GotoAsync($"/admin/plugins?uninstall={EventsPluginPackage.Id}");

@@ -1,8 +1,10 @@
 // 轻提示。对外是 window.npui.toast({ tone, text, action })，没有要挂的属性。
 // 两个堆叠：polite 的给成功 / 信息 / 警告，assertive 的给错误（规范 C12）。成功与信息 3 秒、警告 5 秒自动消失，
 // 悬停或聚焦时暂停计时；错误常驻，带关闭按钮。最多同时 3 条，多的排队。
-// 初始化时读 cookie np_flash（URL 编码的 JSON {tone,text}）：静态页表单提交的结果在下一页弹出，读完就删 cookie。
+// 初始化时读 cookie np_flash（URL 编码的 JSON {tone,text}）：静态页表单提交的结果在下一页出来，读完就删 cookie。
+// 照 WordPress：经典后台页面上它是标题下一条可关闭的提示条（#np-flash，notice.ts）；区块编辑器（Gutenberg 用 snackbar）与没有页头的页面才弹轻提示。
 
+import { addNotice, pageHead } from "./notice";
 import { deleteCookie, icon, make, readCookie } from "./util";
 
 /** 色调。 */
@@ -71,6 +73,11 @@ export function init(): void {
     tone = toTone(record["tone"]);
   } catch {
     // cookie 里不是合法 JSON：丢掉
+    return;
+  }
+
+  if (pageHead() !== null && document.querySelector(".pg-edit") === null) {
+    addNotice({ id: "np-flash", tone, text });
     return;
   }
 

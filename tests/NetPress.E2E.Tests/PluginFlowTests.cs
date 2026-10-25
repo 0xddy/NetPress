@@ -96,7 +96,7 @@ public sealed class PluginFlowTests(HostFixture host) : E2EFlow(host)
         row = page.Locator($"tbody tr[data-plugin='{TestPluginPackage.Id}']").First;
         await Assertions.Expect(row).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         await row.Locator($"button[value='disable:{TestPluginPackage.Id}']").ClickAsync();
-        await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已生效", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已生效", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         var after = page.Locator($"tbody tr[data-plugin='{TestPluginPackage.Id}']").First;
         await Assertions.Expect(after.Locator($"button[value='enable:{TestPluginPackage.Id}']")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
     }
