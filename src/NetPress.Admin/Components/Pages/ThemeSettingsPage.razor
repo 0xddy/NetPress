@@ -1,6 +1,7 @@
-@* 主题设置（35 P17、P17b）：一页四个分组——选项（清单 options 声明，按 group 折叠，走内容字段的同一套编辑器）、
-   风格变体、全局样式（设计令牌 + 自定义 CSS）、区域（阶段 6 只做纯文本填入与清空）。四组各一张 Blazor 命名表单，
-   POST 那次也先渲染出全部表单；没通过时用户填的值与逐字段错误留在页面，成功就写闪存 cookie 并回到本页。
+@* 主题设置（WordPress 没有完全对应的页面，照 options-*.php 的 form-table 画，四个分组用站点健康那种标签切换）：
+   选项（清单 options 声明，按 group 分节，节标题 h2 + 左标签表，走内容字段的同一套编辑器）、风格变体、全局样式（设计令牌 + 自定义 CSS）、
+   区域（阶段 6 只做纯文本填入与清空）。四组各一张 Blazor 命名表单，POST 那次也先渲染出全部表单（非当前的标签面板 hidden）；
+   没通过时用户填的值与逐字段错误留在页面，成功就写闪存 cookie 并回到本页。底部「保存更改」照 WordPress 的 p.submit。
    「重置为默认」是 ?reset=1 的危险确认，清空这个主题存的设置（区域内容不动）。 *@
 @page "/admin/themes/{Id}/settings"
 @inherits AdminPage
@@ -10,7 +11,7 @@
 <PageTitle>@_title · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="主题设置" BackUrl="@AdminPaths.Themes" BackLabel="主题" />
+  <NpPageHeader Title="主题设置" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -21,169 +22,163 @@
 @{
   var m = _model;
 }
-<NpPageHeader Title="@_title" BackUrl="@AdminPaths.Themes" BackLabel="主题" Description="@m.Theme.Description">
+<NpPageHeader Title="@_title">
   <Actions>
-    <span class="np-text-sm np-muted np-num">@m.Theme.Version</span>
-    @if (m.Active)
-    {
-      <NpBadge>当前主题</NpBadge>
-    }
-    @if (m.Parent is { } parent)
-    {
-      <NpBadge Outline>父主题 @parent.Name</NpBadge>
-    }
-    <a class="np-btn" href="/" target="_blank" rel="noopener" data-enhance-nav="false"><NpIcon Name="eye" Size="16" />预览</a>
-    <NpButton Href="@Url(m.Tab, reset: true)" Variant="NpVariant.DangerQuiet" Icon="undo">重置为默认…</NpButton>
+    <a class="np-btn np-btn--sm" href="/" target="_blank" rel="noopener" data-enhance-nav="false">查看站点</a>
+    <NpButton Href="@Url(m.Tab, reset: true)" Variant="NpVariant.DangerQuiet" Size="NpSize.Sm">重置为默认</NpButton>
   </Actions>
 </NpPageHeader>
+<p class="pg-ts__meta">
+  <span>版本 @m.Theme.Version</span>
+  @if (m.Active)
+  {
+    <span>当前主题</span>
+  }
+  @if (m.Parent is { } parent)
+  {
+    <span>父主题 @parent.Name</span>
+  }
+  <span><a href="@AdminPaths.Themes">所有主题</a></span>
+</p>
 
 @if (m.Errors.Count > 0)
 {
   <NpErrorSummary Errors="m.Errors" />
 }
 
-<NpTabs Id="np-theme-tabs" Label="设置分组" Value="@m.Tab">
-  <NpTab Value="@ThemeSettingsTabs.Options" Label="选项" Count="@m.Declarations.Count" Href="@Url(ThemeSettingsTabs.Options)">
-    <form method="post" @formname="options" @onsubmit="SaveOptionsAsync" data-np-confirm-leave>
+<NpTabs Id="np-theme-tabs" Label="设置分组" Value="@m.Tab" class="pg-ts__tabs">
+  <NpTab Value="@ThemeSettingsTabs.Options" Label="选项" Href="@Url(ThemeSettingsTabs.Options)">
+    <form method="post" @formname="options" @onsubmit="SaveOptionsAsync" data-np-confirm-leave class="pg-ts">
       <AntiforgeryToken />
       @if (m.Groups.Count == 0)
       {
-        <NpCard>
-          <NpEmpty Icon="appearance" Title="这个主题没有可设置的选项" />
-        </NpCard>
+        <p class="pg-ts__empty">这个主题没有可设置的选项。</p>
       }
       else
       {
-        <div class="pg-theme__groups">
-          @if (m.CustomizedCount > 0)
-          {
-            <span class="np-text-sm np-muted">已自定义 @m.CustomizedCount 项</span>
-          }
-          @for (var i = 0; i < m.Groups.Count; i++)
-          {
-            var group = m.Groups[i];
-            <NpCollapse Id="@("np-theme-group-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture))" Title="@group.Label" Open>
-              @foreach (var field in group.Fields)
-              {
-                <div class="pg-theme__opt">
-                  <FieldPanel Fields="One(field)" Values="m.Values" Errors="m.FieldErrors" />
-                  @if (m.Customized.Contains(field.Name) || ThemeSettingsService.DefaultHint(m, field.Name) is not null)
-                  {
-                    <div class="pg-theme__hint">
-                      @if (m.Customized.Contains(field.Name))
-                      {
-                        <NpBadge Outline>已自定义</NpBadge>
-                      }
-                      @if (ThemeSettingsService.DefaultHint(m, field.Name) is { } hint)
-                      {
-                        <span>默认 @hint</span>
-                      }
-                    </div>
-                  }
-                </div>
-              }
-            </NpCollapse>
-          }
-        </div>
-        <NpSaveBar Static SaveLabel="保存设置" />
+        @if (m.CustomizedCount > 0)
+        {
+          <p class="pg-ts__note">已自定义 @m.CustomizedCount 项。</p>
+        }
+        @for (var i = 0; i < m.Groups.Count; i++)
+        {
+          var group = m.Groups[i];
+          <h2 class="np-settings__title">@group.Label</h2>
+          <div class="pg-ftable">
+            @foreach (var field in group.Fields)
+            {
+              <div class="pg-ftable__row">
+                <FieldPanel Fields="One(field)" Values="m.Values" Errors="m.FieldErrors" />
+                @if (m.Customized.Contains(field.Name) || ThemeSettingsService.DefaultHint(m, field.Name) is not null)
+                {
+                  <p class="pg-ftable__hint">
+                    @if (m.Customized.Contains(field.Name))
+                    {
+                      <span>已自定义。</span>
+                    }
+                    @if (ThemeSettingsService.DefaultHint(m, field.Name) is { } hint)
+                    {
+                      <span>默认 @hint</span>
+                    }
+                  </p>
+                }
+              </div>
+            }
+          </div>
+        }
+        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary">保存更改</NpButton></p>
       }
     </form>
   </NpTab>
 
-  <NpTab Value="@ThemeSettingsTabs.Variation" Label="风格变体" Count="@(m.Variations.Count - 1)" Href="@Url(ThemeSettingsTabs.Variation)">
-    <form method="post" @formname="variation" @onsubmit="SaveVariationAsync">
+  <NpTab Value="@ThemeSettingsTabs.Variation" Label="风格变体" Href="@Url(ThemeSettingsTabs.Variation)">
+    <form method="post" @formname="variation" @onsubmit="SaveVariationAsync" class="pg-ts">
       <AntiforgeryToken />
-      <NpCard Title="风格变体">
-        @if (m.Variations.Count <= 1)
-        {
-          <NpEmpty Icon="appearance" Title="这个主题没有风格变体" />
-        }
-        else
-        {
-          <NpRadioGroup Name="@ThemeSettingsService.VariationField" Cards Options="VariationOptions(m)" Value="@(m.Stored.Variation ?? "")" aria-label="风格变体" />
-        }
-      </NpCard>
-      @if (m.Variations.Count > 1)
+      @if (m.Variations.Count <= 1)
       {
-        <NpSaveBar Static SaveLabel="保存设置" />
+        <p class="pg-ts__empty">这个主题没有风格变体。</p>
+      }
+      else
+      {
+        <NpSettings>
+          <NpSettingsRow Label="风格变体">
+            <NpRadioGroup Name="@ThemeSettingsService.VariationField" Options="VariationOptions(m)" Value="@(m.Stored.Variation ?? "")" aria-label="风格变体" />
+          </NpSettingsRow>
+        </NpSettings>
+        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary">保存更改</NpButton></p>
       }
     </form>
   </NpTab>
 
   <NpTab Value="@ThemeSettingsTabs.Styles" Label="全局样式" Href="@Url(ThemeSettingsTabs.Styles)">
-    <form method="post" @formname="styles" @onsubmit="SaveStylesAsync" data-np-confirm-leave>
+    <form method="post" @formname="styles" @onsubmit="SaveStylesAsync" data-np-confirm-leave class="pg-ts">
       <AntiforgeryToken />
-      <NpCard Flush>
-        @foreach (var group in m.Tokens)
-        {
-          <div class="pg-theme__group">
-            <h3 class="pg-theme__group-title">@group.Label</h3>
-            <NpSettings>
-              @foreach (var token in group.Tokens)
-              {
-                <NpSettingsRow For="@TokenId(token)" Label="@token.Label">
-                  <NpInput Name="@token.Name" Id="@TokenId(token)" Type="@(token.Color ? "color" : "text")"
-                           Value="@(token.Color ? token.Value ?? token.ThemeValue : token.Value)"
-                           Placeholder="@(token.Color ? null : token.ThemeValue)" Mono="@(!token.Color)" />
-                  <span class="np-help">主题的值 @token.ThemeValue</span>
-                </NpSettingsRow>
-              }
-            </NpSettings>
-          </div>
-        }
-        <div class="pg-theme__group">
-          <h3 class="pg-theme__group-title">自定义 CSS</h3>
-          <NpTextarea Name="@ThemeSettingsService.CssField" Id="np-theme-css" Label="自定义 CSS" Rows="6" Mono Value="@m.Css" Help="加在全局样式之后。不收 < 与 >。" />
-        </div>
-      </NpCard>
-      <NpSaveBar Static SaveLabel="保存设置" />
+      @foreach (var group in m.Tokens)
+      {
+        <h2 class="np-settings__title">@group.Label</h2>
+        <NpSettings>
+          @foreach (var token in group.Tokens)
+          {
+            <NpSettingsRow For="@TokenId(token)" Label="@token.Label" Help="@("主题的值 " + token.ThemeValue)">
+              <input class="@NpClasses.Join("np-input", token.Color ? "pg-ts__color" : "np-mono")" id="@TokenId(token)" name="@token.Name" type="@(token.Color ? "color" : "text")"
+                     value="@(token.Color ? token.Value ?? token.ThemeValue : token.Value)" placeholder="@(token.Color ? null : token.ThemeValue)" aria-describedby="@(TokenId(token) + "-help")" />
+            </NpSettingsRow>
+          }
+        </NpSettings>
+      }
+      <h2 class="np-settings__title">自定义 CSS</h2>
+      <NpSettings>
+        <NpSettingsRow For="np-theme-css" Label="自定义 CSS" Help="加在全局样式之后。不收 < 与 >。">
+          <textarea class="np-textarea np-mono" id="np-theme-css" name="@ThemeSettingsService.CssField" rows="8" aria-describedby="np-theme-css-help">@m.Css</textarea>
+        </NpSettingsRow>
+      </NpSettings>
+      <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary">保存更改</NpButton></p>
     </form>
   </NpTab>
 
-  <NpTab Value="@ThemeSettingsTabs.Regions" Label="区域" Count="@m.Regions.Count" Href="@Url(ThemeSettingsTabs.Regions)">
-    <form method="post" @formname="region" @onsubmit="SaveRegionAsync">
+  <NpTab Value="@ThemeSettingsTabs.Regions" Label="区域" Href="@Url(ThemeSettingsTabs.Regions)">
+    <form method="post" @formname="region" @onsubmit="SaveRegionAsync" class="pg-ts">
       <AntiforgeryToken />
-      <NpCard Title="区域" Count="@m.Regions.Count" Flush>
-        <div class="np-card__body">
-          <span class="np-help">现在只能清空，或用纯文本填入。</span>
-        </div>
-        @if (m.Regions.Count == 0)
-        {
-          <div class="np-card__body">
-            <NpEmpty Icon="appearance" Title="这个主题没有声明区域" />
-          </div>
-        }
-        @foreach (var region in m.Regions)
-        {
-          <div class="pg-theme__region">
-            <div class="pg-theme__region-head">
-              <span class="pg-theme__region-name">@region.Label</span>
-              <NpCode Inline Text="@region.Name" />
-              <span class="np-text-sm np-muted">@(region.Count == 0 ? "没有内容" : region.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " 个区块")</span>
-              <span class="np-spacer"></span>
-              <NpButton Type="submit" Size="NpSize.Sm" name="@ThemeSettingsService.RegionOpField" value="@("save:" + region.Name)">填入</NpButton>
-              <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.DangerQuiet" Disabled="@(region.Count == 0)"
-                        name="@ThemeSettingsService.RegionOpField" value="@("clear:" + region.Name)"
-                        data-np-confirm="@("清空「" + region.Label + "」里的内容？")">清空</NpButton>
-            </div>
-            @if (region.Kinds.Count > 0)
-            {
-              <ul class="pg-theme__blocks">
-                @foreach (var kind in region.Kinds)
-                {
-                  <li><span class="pg-theme__blocks-kind">@kind</span></li>
-                }
-                @foreach (var line in region.Lines)
-                {
-                  <li><span class="np-truncate">@line</span></li>
-                }
-              </ul>
-            }
-            <NpTextarea Name="@(ThemeSettingsService.RegionTextPrefix + region.Name)" Id="@("np-theme-region-" + region.Name)"
-                        Label="纯文本内容" Rows="4" Help="空行分段；填入会替换原有内容。" />
-          </div>
-        }
-      </NpCard>
+      @if (m.Regions.Count == 0)
+      {
+        <p class="pg-ts__empty">这个主题没有声明区域。</p>
+      }
+      else
+      {
+        <p class="pg-ts__note">现在只能清空，或用纯文本填入（空行分段，填入会替换原有内容）。</p>
+        <NpSettings>
+          @foreach (var region in m.Regions)
+          {
+            var textId = "np-theme-region-" + region.Name;
+            <NpSettingsRow For="@textId" Label="@region.Label">
+              <span class="pg-ts__region">
+                <code>@region.Name</code>
+                <span>@(region.Count == 0 ? "没有内容" : region.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " 个区块")</span>
+              </span>
+              @if (region.Kinds.Count > 0)
+              {
+                <ul class="pg-ts__blocks">
+                  @foreach (var kind in region.Kinds)
+                  {
+                    <li class="pg-ts__blocks-kind">@kind</li>
+                  }
+                  @foreach (var line in region.Lines)
+                  {
+                    <li>@line</li>
+                  }
+                </ul>
+              }
+              <textarea class="np-textarea" id="@textId" name="@(ThemeSettingsService.RegionTextPrefix + region.Name)" rows="4" aria-label="@(region.Label + "的纯文本内容")"></textarea>
+              <span class="pg-ts__region-actions">
+                <NpButton Type="submit" Size="NpSize.Sm" name="@ThemeSettingsService.RegionOpField" value="@("save:" + region.Name)">填入</NpButton>
+                <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.DangerQuiet" Disabled="@(region.Count == 0)"
+                          name="@ThemeSettingsService.RegionOpField" value="@("clear:" + region.Name)"
+                          data-np-confirm="@("清空「" + region.Label + "」里的内容？")">清空</NpButton>
+              </span>
+            </NpSettingsRow>
+          }
+        </NpSettings>
+      }
     </form>
   </NpTab>
 </NpTabs>
@@ -193,7 +188,7 @@
   <form method="post" @formname="reset" @onsubmit="ResetAsync">
     <AntiforgeryToken />
     <div class="pg-scrim" data-np-scrim>
-      <NpDialog Id="np-theme-reset" Open Danger Icon="undo" Title="@("重置「" + m.Theme.Name + "」的设置？")" Sub="回到主题自带的默认">
+      <NpDialog Id="np-theme-reset" Open Danger Title="@("重置「" + m.Theme.Name + "」的设置？")" Sub="回到主题自带的默认">
         <ChildContent>
           <p>选项、风格变体与全局样式都清空。区域里的内容不动。</p>
           <NpCheckbox Id="np-theme-reset-confirm" Name="confirm" SubmitValue="1" Text="我知道这不可恢复" Required />

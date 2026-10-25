@@ -1,4 +1,7 @@
-@* 主题页（35 P16）：卡片网格（截图或占位、名称、版本、描述、父主题、带程序集标签、当前主题置顶高亮）；预览、启用（长操作）、设置（P17）、模板覆盖（P18）。
+@* 主题（照 WordPress themes.php）：标题旁灰底计数；右边「搜索已安装主题」；三列主题卡片（截图 3:2、底部主题名条）。
+   当前主题排第一，底部是主题色条「已启用：名称」+「自定义」（去主题设置）；其余卡片悬停时截图上浮出「主题详情」、底部右侧出「启用」「实时预览」。
+   点卡片打开主题详情浮层（?theme={id}，服务端渲染：左截图、右名称版本说明，上方左右切换与关闭，底部操作条），关闭就是回到列表。
+   NetPress 不能从后台装主题（主题放进 themes/ 目录），所以没有 WordPress 的「安装主题」按钮与虚线卡。
    预览浮条见 Components/Shell/ThemePreviewBar.razor（挂在 AdminLayout 里，不在这页单独画）。 *@
 @page "/admin/themes"
 @inherits AdminPage
@@ -14,106 +17,160 @@
 {
   return;
 }
-<NpPageHeader Title="主题" Description="把主题放到 themes/ 目录；主题不能从后台安装。" />
+<NpPageHeader Title="主题">
+  <Actions>
+    <span class="pg-themes__count" aria-label="@($"共 {_model.Themes.Count} 个主题")">@_model.Themes.Count</span>
+  </Actions>
+</NpPageHeader>
 
-<div class="np-grid pg-themes__grid">
-  @foreach (var theme in _model.Themes)
+<form method="get" action="@ListPath" class="pg-themes__search" role="search">
+  <label for="np-theme-search">搜索已安装主题</label>
+  <input class="np-input" type="search" id="np-theme-search" name="q" value="@Query" />
+  <button type="submit" class="np-btn np-btn--sm np-sr">搜索已安装主题</button>
+</form>
+
+@if (_shown.Count == 0)
+{
+  <p class="pg-themes__none">未找到主题。请重新搜索。</p>
+}
+<div class="pg-themes">
+  @foreach (var theme in _shown)
   {
-    <article class="@NpClasses.Join("np-card pg-themes__card", theme.IsActive ? "np-card--selected" : null)" aria-labelledby="@TitleId(theme.Id)">
-      <div class="pg-themes__shot">
+    <div class="@NpClasses.Join("pg-theme", theme.IsActive ? "is-active" : null)" aria-labelledby="@TitleId(theme.Id)">
+      <a class="pg-theme__shot" href="@DetailUrl(theme.Id)" aria-label="@("主题详情：" + theme.Name)">
         @if (theme.Screenshot is { } shot)
         {
-          <img src="@shot" alt="@(theme.Name + " 截图")" loading="lazy" />
+          <img src="@shot" alt="" loading="lazy" />
         }
         else
         {
-          <NpIcon Name="layout" Size="28" />
+          <span class="pg-theme__blank" aria-hidden="true"></span>
         }
-        @if (theme.IsActive || theme.IsPreviewing)
-        {
-          <span class="pg-themes__flags">
-            @if (theme.IsActive)
-            {
-              <NpBadge class="np-badge--solid" Icon="check">当前</NpBadge>
-            }
-            @if (theme.IsPreviewing)
-            {
-              <NpBadge Tone="NpTone.Info" Icon="eye">正在预览</NpBadge>
-            }
-          </span>
-        }
-      </div>
-      <div class="pg-themes__body">
-        <div class="pg-themes__name">
-          <strong id="@TitleId(theme.Id)">@theme.Name</strong>
-          <span class="np-text-sm np-muted np-num">@theme.Version</span>
-          @if (theme.HasAssembly)
+        <span class="pg-theme__more" aria-hidden="true">主题详情</span>
+      </a>
+      <div class="pg-theme__bar">
+        <h2 class="pg-theme__name" id="@TitleId(theme.Id)">
+          @if (theme.IsActive)
           {
-            <NpBadge Outline Icon="code">带程序集</NpBadge>
+            <span>已启用：</span>
           }
-          @if (theme.Parent is not null)
+          @theme.Name
+        </h2>
+        <div class="pg-theme__actions">
+          @if (theme.IsActive)
           {
-            <NpBadge Outline>子主题</NpBadge>
+            <a class="np-btn np-btn--sm np-btn--primary" href="@AdminPaths.ThemeSettings(theme.Id)" aria-label="@("自定义" + theme.Name)">自定义</a>
+          }
+          else if (theme.ParentMissing)
+          {
+            <span class="pg-theme__broken">缺少父主题 @theme.Parent</span>
+          }
+          else
+          {
+            @Activate(theme, primary: false)
+            @Preview(theme, primary: true)
           }
         </div>
-        @if (theme.Description is { Length: > 0 } description)
-        {
-          <p class="pg-themes__desc">@description</p>
-        }
-        <dl class="np-dl">
-          <dt>父主题</dt><dd>@(theme.Parent ?? "无")</dd>
-        </dl>
-        @if (theme.ParentMissing)
-        {
-          <div class="np-inline-alert np-inline-alert--warning">
-            <NpIcon Name="warning" Size="16" />
-            <span>缺少父主题 @theme.Parent，不能预览或启用。</span>
-          </div>
-        }
       </div>
-      <div class="np-card__foot">
-        @if (!theme.ParentMissing)
-        {
-          @if (theme.IsPreviewing)
-          {
-            <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath">
-              <AntiforgeryToken />
-              <input type="hidden" name="action" value="stop-preview" />
-              <input type="hidden" name="returnUrl" value="@Endpoints.ThemeActionEndpoints.ListPath" />
-              <button type="submit" class="np-btn np-btn--sm">结束预览</button>
-            </form>
-          }
-          else if (!theme.IsActive)
-          {
-            <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath">
-              <AntiforgeryToken />
-              <input type="hidden" name="returnUrl" value="@Endpoints.ThemeActionEndpoints.ListPath" />
-              <button type="submit" name="action" value="@("preview:" + theme.Id)" class="np-btn np-btn--sm">预览</button>
-            </form>
-          }
-          @if (!theme.IsActive)
-          {
-            <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath">
-              <AntiforgeryToken />
-              <input type="hidden" name="returnUrl" value="@Endpoints.ThemeActionEndpoints.ListPath" />
-              <button
-                type="submit" name="action" value="@("activate:" + theme.Id)"
-                class="np-btn np-btn--sm np-btn--primary"
-                data-np-long="正在重建站点运行时…"
-                data-np-confirm="@(theme.HasAssembly ? "这个主题带程序集，启用会重建站点运行时。" : null)">启用</button>
-            </form>
-          }
-        }
-        <span class="np-spacer"></span>
-        <a class="np-btn np-btn--sm np-btn--ghost" href="@("/admin/themes/" + theme.Id + "/settings")">设置</a>
-        <a class="np-btn np-btn--sm np-btn--ghost" href="@AdminPaths.ThemeTemplates(theme.Id)">模板</a>
-      </div>
-    </article>
+    </div>
   }
 </div>
 
+@if (_detail is { } detail)
+{
+  var index = _shown.IndexOf(detail);
+  var previous = index > 0 ? _shown[index - 1] : null;
+  var next = index >= 0 && index < _shown.Count - 1 ? _shown[index + 1] : null;
+  <div class="@NpClasses.Join("pg-overlay", detail.IsActive ? "is-active" : null)">
+    <a class="pg-overlay__backdrop" href="@ListUrl" tabindex="-1" aria-hidden="true"></a>
+    <div class="pg-overlay__wrap" role="dialog" aria-modal="true" aria-labelledby="pg-overlay-name">
+      <div class="pg-overlay__header">
+        @Nav(previous, "chevron-left", "显示上一个主题")
+        @Nav(next, "chevron-right", "显示下一个主题")
+        <a class="pg-overlay__close" href="@ListUrl"><NpIcon Name="close" Size="22" /><span class="np-sr">关闭详情对话框</span></a>
+      </div>
+      <div class="pg-overlay__about">
+        <div class="pg-overlay__shots">
+          <div class="pg-overlay__shot">
+            @if (detail.Screenshot is { } shot)
+            {
+              <img src="@shot" alt="@(detail.Name + " 截图")" />
+            }
+            else
+            {
+              <span class="pg-theme__blank" aria-hidden="true"></span>
+            }
+          </div>
+        </div>
+        <div class="pg-overlay__info">
+          @if (detail.IsActive)
+          {
+            <span class="pg-overlay__current">已启用的主题</span>
+          }
+          @if (detail.IsPreviewing)
+          {
+            <span class="pg-overlay__current">正在预览</span>
+          }
+          <h2 class="pg-overlay__name" id="pg-overlay-name">@detail.Name<span class="pg-overlay__version">版本：@detail.Version</span></h2>
+          <p class="pg-overlay__author">主题 ID：<code>@detail.Id</code></p>
+          @if (detail.Description is { Length: > 0 } description)
+          {
+            <p class="pg-overlay__desc">@description</p>
+          }
+          @if (detail.Parent is { } parent)
+          {
+            <p class="pg-overlay__parent">
+              @if (detail.ParentMissing)
+              {
+                <text>这是 <strong>@parent</strong> 的子主题，但找不到父主题，不能预览或启用。</text>
+              }
+              else
+              {
+                <text>这是 <strong>@parent</strong> 的子主题。</text>
+              }
+            </p>
+          }
+          @if (detail.HasAssembly)
+          {
+            <p class="pg-overlay__tags"><span>特性：</span>带程序集（启用会重建站点运行时）</p>
+          }
+        </div>
+      </div>
+      <div class="pg-overlay__actions">
+        @if (detail.IsActive)
+        {
+          <a class="np-btn np-btn--primary" href="@AdminPaths.ThemeSettings(detail.Id)">自定义</a>
+          <a class="np-btn" href="@AdminPaths.ThemeTemplates(detail.Id)">模板</a>
+        }
+        else
+        {
+          @if (!detail.ParentMissing)
+          {
+            @Preview(detail, primary: true, large: true)
+            @Activate(detail, primary: false, large: true)
+          }
+          <a class="np-btn" href="@AdminPaths.ThemeSettings(detail.Id)">设置</a>
+          <a class="np-btn" href="@AdminPaths.ThemeTemplates(detail.Id)">模板</a>
+        }
+      </div>
+    </div>
+  </div>
+}
+
 @code {
+    private const string ListPath = "/admin/themes";
+
     private ThemesPageModel? _model;
+    private List<ThemeRow> _shown = [];
+    private ThemeRow? _detail;
+
+    /// <summary>打开详情浮层的主题 ID。</summary>
+    [SupplyParameterFromQuery(Name = "theme")]
+    public string? Theme { get; set; }
+
+    /// <summary>搜索词（名称、ID、说明）。</summary>
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Query { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -124,7 +181,65 @@
 
         var http = HttpContext!;
         _model = await ThemeList.GetAsync(http, http.RequestAborted);
+        var q = Query?.Trim();
+        _shown = string.IsNullOrEmpty(q)
+            ? [.. _model.Themes]
+            : [.. _model.Themes.Where(t => t.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || t.Id.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (t.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))];
+        _detail = Theme is { Length: > 0 } id ? _model.Themes.FirstOrDefault(t => t.Id == id) : null;
     }
 
+    private string ListUrl => string.IsNullOrEmpty(Query) ? ListPath : ListPath + "?q=" + Uri.EscapeDataString(Query);
+
+    private string DetailUrl(string id) => ListPath + "?theme=" + Uri.EscapeDataString(id) + (string.IsNullOrEmpty(Query) ? "" : "&q=" + Uri.EscapeDataString(Query));
+
     private static string TitleId(string themeId) => "pg-theme-" + themeId;
+
+    /// <summary>做完回到哪里：在详情浮层里就回到浮层。</summary>
+    private string ReturnUrl => _detail is { } detail ? DetailUrl(detail.Id) : ListUrl;
+
+    private RenderFragment Nav(ThemeRow? target, string icon, string label) => __builder =>
+    {
+        if (target is null)
+        {
+            <span class="pg-overlay__nav is-disabled" aria-hidden="true"><NpIcon Name="@icon" Size="20" /></span>
+        }
+        else
+        {
+            <a class="pg-overlay__nav" href="@DetailUrl(target.Id)"><NpIcon Name="@icon" Size="20" /><span class="np-sr">@label</span></a>
+        }
+    };
+
+    /// <summary>「启用」：带程序集的主题先确认（会重建站点运行时）。</summary>
+    private RenderFragment Activate(ThemeRow theme, bool primary, bool large = false) => __builder =>
+    {
+        <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath">
+          <AntiforgeryToken />
+          <input type="hidden" name="returnUrl" value="@Endpoints.ThemeActionEndpoints.ListPath" />
+          <button
+            type="submit" name="action" value="@("activate:" + theme.Id)"
+            class="@NpClasses.Join("np-btn", large ? null : "np-btn--sm", primary ? "np-btn--primary" : null)"
+            aria-label="@("启用" + theme.Name)"
+            data-np-long="正在重建站点运行时…"
+            data-np-confirm="@(theme.HasAssembly ? "这个主题带程序集，启用会重建站点运行时。" : null)">启用</button>
+        </form>
+    };
+
+    /// <summary>「实时预览」（只对自己生效的预览 cookie）；正在预览的换成「结束预览」。</summary>
+    private RenderFragment Preview(ThemeRow theme, bool primary, bool large = false) => __builder =>
+    {
+        <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath">
+          <AntiforgeryToken />
+          <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+          @if (theme.IsPreviewing)
+          {
+            <button type="submit" name="action" value="stop-preview" class="@NpClasses.Join("np-btn", large ? null : "np-btn--sm")">结束预览</button>
+          }
+          else
+          {
+            <button type="submit" name="action" value="@("preview:" + theme.Id)" class="@NpClasses.Join("np-btn", large ? null : "np-btn--sm", primary ? "np-btn--primary" : null)" aria-label="@("实时预览" + theme.Name)">实时预览</button>
+          }
+        </form>
+    };
 }

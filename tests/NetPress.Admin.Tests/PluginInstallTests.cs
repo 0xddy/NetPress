@@ -31,7 +31,7 @@ public sealed partial class PluginInstallTests
         Assert.Contains("name=\"q\"", blank.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"_handler\" value=\"source\"", blank.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"_handler\" value=\"upload\"", blank.Body, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"local\"", blank.Body, StringComparison.Ordinal);
+        Assert.Contains("source=local\"", blank.Body, StringComparison.Ordinal);   // 插件源是筛选条左边的链接
 
         var found = await site.GetAsync(Path20 + "?q=acme", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, found.StatusCode);

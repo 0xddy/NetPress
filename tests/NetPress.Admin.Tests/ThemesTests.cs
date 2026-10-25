@@ -45,8 +45,8 @@ public sealed partial class ThemesTests
 
             // 当前主题：截图地址 + 高亮 + 当前徽标
             Assert.Contains("/_themes/ink/1.0.0/screenshot.png", html, StringComparison.Ordinal);
-            Assert.Contains("np-card--selected", html, StringComparison.Ordinal);
-            Assert.Contains("当前", html, StringComparison.Ordinal);
+            Assert.Contains("pg-theme is-active", html, StringComparison.Ordinal);
+            Assert.Contains("已启用：", html, StringComparison.Ordinal);
 
             // 没有截图的主题：不出现它的截图地址（画占位图标）
             Assert.DoesNotContain("/_themes/paper/", html, StringComparison.Ordinal);
@@ -60,9 +60,14 @@ public sealed partial class ThemesTests
             Assert.Contains("value=\"preview:paper\"", html, StringComparison.Ordinal);
             Assert.Contains("value=\"activate:paper\"", html, StringComparison.Ordinal);
 
-            // 设置 / 模板链接
-            Assert.Contains("href=\"/admin/themes/paper/settings\"", html, StringComparison.Ordinal);
-            Assert.Contains("href=\"/admin/themes/paper/templates\"", html, StringComparison.Ordinal);
+            // 当前主题的「自定义」去主题设置；别的主题的设置 / 模板链接在详情浮层（?theme=）里
+            Assert.Contains("href=\"/admin/themes/ink/settings\"", html, StringComparison.Ordinal);
+            Assert.Contains("href=\"/admin/themes?theme=paper\"", html, StringComparison.Ordinal);
+            var overlay = (await site.GetAsync("/admin/themes?theme=paper", site.Admin, Ct)).Body;
+            Assert.Contains("role=\"dialog\"", overlay, StringComparison.Ordinal);
+            Assert.Contains("href=\"/admin/themes/paper/settings\"", overlay, StringComparison.Ordinal);
+            Assert.Contains("href=\"/admin/themes/paper/templates\"", overlay, StringComparison.Ordinal);
+            Assert.Contains("value=\"activate:paper\"", overlay, StringComparison.Ordinal);
         }
         finally
         {
@@ -148,7 +153,8 @@ public sealed partial class ThemesTests
 
             // 页面再打开一次：Paper 现在是「当前」，Ink 不再是
             var after = await site.GetAsync("/admin/themes", site.Admin, Ct);
-            Assert.Contains("np-card--selected", after.Body, StringComparison.Ordinal);
+            Assert.Contains("aria-label=\"自定义Paper\"", after.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("aria-label=\"自定义Ink\"", after.Body, StringComparison.Ordinal);
         }
         finally
         {
