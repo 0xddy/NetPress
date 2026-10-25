@@ -39,6 +39,10 @@
 
 .np-tooltip { display: inline-block; padding: 4px 8px; border-radius: var(--npa-r-sm); background: var(--npa-surface-inverse); color: var(--npa-text-inverse); font-size: var(--npa-fs-sm); line-height: 1.4; white-space: nowrap; }
 
+/* 按钮上的提示气泡（[data-np-hint]，hint.ts；WordPress 7.1 wp-tooltip.css 的 is-tooltip）：黑底灰边、4 圆角、4/8 内边距，13 号居中，紧贴在元素正上方 */
+.np-hint { position: absolute; z-index: var(--npa-z-tooltip); max-width: min(280px, calc(100vw - 32px)); padding: 4px 8px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-hint-bg); color: var(--npa-hint-text); font-size: var(--npa-fs-md); font-weight: var(--npa-fw-regular); line-height: 1.4; text-align: center; pointer-events: none; }
+.np-hint[hidden] { display: none; }
+
 .np-scrim { position: absolute; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .np-scrim--top { align-items: flex-start; padding-top: 15vh; }
 .np-scrim--light { background: var(--npa-scrim-light); }

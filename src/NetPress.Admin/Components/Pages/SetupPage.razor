@@ -134,7 +134,7 @@
           </NpSettingsRow>
         </NpSettings>
         <p class="pg-setup__step">
-          <button type="submit" name="go" value="back" class="np-btn np-btn--lg">上一步</button>
+          <button type="submit" name="go" value="back" class="np-btn np-btn--lg" formnovalidate>上一步</button>
           <button type="submit" name="go" value="next" class="np-btn np-btn--lg">下一步</button>
         </p>
       }
@@ -147,29 +147,33 @@
           <NpSettingsRow For="np-setup-user" Label="用户名" Error="@Error("userName")">
             <input class="np-input" id="np-setup-user" name="userName" value="@input.UserName" maxlength="100" required autofocus autocapitalize="off" spellcheck="false" aria-invalid="@Invalid("userName")" />
           </NpSettingsRow>
-          <NpSettingsRow For="np-setup-password" Label="密码" Help="@($"至少 {SiteInstaller.MinPasswordLength} 位。")" Error="@Error("password")">
-            <div class="np-input-wrap np-input-wrap--end">
-              <input class="np-input" id="np-setup-password" name="password" type="password" required autocomplete="new-password" aria-invalid="@Invalid("password")" />
-              <span class="np-input-wrap__end"><NpIconButton Icon="eye" Label="显示密码" Pressed="false" aria-controls="np-setup-password" data-np-reveal="np-setup-password" /></span>
-            </div>
-            @if (_strength is { } strength)
-            {
-              <div class="pg-setup__strength">
-                <NpProgress Value="@strength.Percent" Tone="@strength.Tone" Label="密码强度" />
-                <span class="np-help">强度：@strength.Label</span>
+          <NpSettingsRow For="np-setup-password" Label="密码" Error="@Error("password")">
+            @* 照 install.php 的 .wp-pwd：有脚本时先填一个 18 位的随机密码并明文显示，右边「隐藏」按钮，下面实时强度；没有脚本时就是两个空的密码框 *@
+            <div class="pg-setup__pwd" data-np-caps-host>
+              <div class="pg-setup__pwd-input">
+                <input class="np-input pg-setup__pass" id="np-setup-password" name="password" type="password" required autocomplete="new-password" spellcheck="false" aria-invalid="@Invalid("password")" aria-describedby="np-setup-pass-strength np-setup-pass-desc"
+                       data-np-caps data-np-pw-strength="np-setup-pass-strength" data-np-pw-generate="@(PostedPassword ? null : "")" />
+                <div class="np-pw-strength np-hide-if-no-js" id="np-setup-pass-strength" aria-live="polite"></div>
               </div>
-            }
+              <button type="button" class="np-btn pg-setup__hide-pw np-hide-if-no-js" aria-label="显示密码" aria-pressed="false" aria-controls="np-setup-password" data-np-reveal="np-setup-password"><NpIcon Name="visibility" Size="20" Filled class="np-reveal__on" /><NpIcon Name="hidden" Size="20" Filled class="np-reveal__off" /><span data-np-reveal-text>显示</span></button>
+            </div>
+            <p class="pg-setup__pass-desc np-hide-if-no-js" id="np-setup-pass-desc"><strong>重要：</strong>您将需要此密码来登录，请将其保存在安全的位置。</p>
           </NpSettingsRow>
-          <NpSettingsRow For="np-setup-password-again" Label="确认密码" Error="@Error("passwordConfirm")">
-            <input class="np-input" id="np-setup-password-again" name="passwordConfirm" type="password" required autocomplete="new-password" aria-invalid="@Invalid("passwordConfirm")" />
+          @* 「重复密码」：有脚本时整行藏起来，提交前把上面的密码抄过来（install.php 的 user-pass2-wrap hide-if-js） *@
+          <NpSettingsRow For="np-setup-password-again" Label="重复密码" Error="@Error("passwordConfirm")" class="np-hide-if-js">
+            <input class="np-input" id="np-setup-password-again" name="passwordConfirm" type="password" required autocomplete="new-password" spellcheck="false" aria-invalid="@Invalid("passwordConfirm")" data-np-pw-sync="np-setup-password" />
+          </NpSettingsRow>
+          @* 密码非常弱 / 弱时出现，没勾上之前「安装 NetPress」不能点（install.php 的 pw-weak） *@
+          <NpSettingsRow Label="确认密码" class="pg-setup__weak" hidden data-np-pw-weak>
+            <label class="np-check"><input type="checkbox" name="pwWeak" value="1" /><span class="np-check__text">确认使用弱密码</span></label>
           </NpSettingsRow>
           <NpSettingsRow For="np-setup-email" Label="您的电子邮箱" Help="请仔细检查电子邮箱地址后再继续。" Error="@Error("email")">
             <input class="np-input" id="np-setup-email" name="email" value="@input.Email" type="email" maxlength="256" required spellcheck="false" aria-invalid="@Invalid("email")" />
           </NpSettingsRow>
         </NpSettings>
         <p class="pg-setup__step">
-          <button type="submit" name="go" value="back" class="np-btn np-btn--lg">上一步</button>
-          <button type="submit" name="go" value="next" class="np-btn np-btn--lg">安装 NetPress</button>
+          <button type="submit" name="go" value="back" class="np-btn np-btn--lg" formnovalidate>上一步</button>
+          <button type="submit" name="go" value="next" class="np-btn np-btn--lg" data-np-pw-submit>安装 NetPress</button>
         </p>
       }
     </form>
@@ -181,7 +185,6 @@
     private SetupInput? _input;
     private SiteCheck? _check;
     private SiteInstallResult? _result;
-    private AccountStrength? _strength;
     private IReadOnlyDictionary<string, string> _errors = SiteInstallResult.NoErrors;
     private int _step = 1;
 
@@ -196,6 +199,9 @@
     private CancellationToken Token => HttpContext?.RequestAborted ?? CancellationToken.None;
 
     private bool IsPost => HttpContext is { } http && HttpMethods.IsPost(http.Request.Method);
+
+    /// <summary>这次提交里填过密码（安装没成、回到管理员这一步）：不再生成新密码，让用户重填（install.php 的 data-start-masked）。</summary>
+    private bool PostedPassword => IsPost && HttpContext!.Request.HasFormContentType && HttpContext.Request.Form["password"].ToString().Length > 0;
 
     protected override async Task OnInitializedAsync()
     {
@@ -228,7 +234,7 @@
         var current = int.TryParse(form["step"].ToString(), out var posted) ? Math.Clamp(posted, 1, SetupService.Steps) : 1;
         if (form["go"].ToString() == "back")
         {
-            await GoAsync(Math.Max(1, current - 1), input);
+            await GoAsync(Math.Max(1, current - 1));
             return;
         }
 
@@ -236,13 +242,13 @@
         if (errors.Count > 0)
         {
             _errors = errors;
-            await GoAsync(current, input);
+            await GoAsync(current);
             return;
         }
 
         if (current < SetupService.Steps - 1)
         {
-            await GoAsync(current + 1, input);
+            await GoAsync(current + 1);
             return;
         }
 
@@ -250,7 +256,7 @@
         if (result.Outcome == SiteInstallOutcome.Invalid)
         {
             _errors = result.FieldErrors;
-            await GoAsync(SetupService.Steps - 1, input);
+            await GoAsync(SetupService.Steps - 1);
             return;
         }
 
@@ -258,11 +264,10 @@
         _step = SetupService.Steps;
     }
 
-    /// <summary>换到某一步：第一步要重新读检查项，管理员那一步要算密码强度。</summary>
-    private async Task GoAsync(int step, SetupInput input)
+    /// <summary>换到某一步：第一步要重新读检查项。</summary>
+    private async Task GoAsync(int step)
     {
         _step = step;
-        _strength = step == SetupService.Steps - 1 ? SetupService.Strength(input.Password) : null;
         _check = step == 1 ? await Setup.CheckAsync(Token) : null;
     }
 

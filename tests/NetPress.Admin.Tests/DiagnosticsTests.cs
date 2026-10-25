@@ -54,7 +54,9 @@ public sealed partial class DiagnosticsTests
 
         Assert.Contains("<h2>站点健康信息</h2>", html, StringComparison.Ordinal);
         Assert.Matches("<a class=\"pg-health-tab is-active\" href=\"/admin/diagnostics\\?tab=debug\" aria-current=\"page\">信息</a>", html);
-        Assert.Contains("将站点信息复制到剪贴板", html, StringComparison.Ordinal);
+        Assert.Contains("复制站点信息到剪贴板", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-copy-success=\"np-health-copied\"", html, StringComparison.Ordinal);
+        Assert.Contains(">已复制！</span>", html, StringComparison.Ordinal);
         Assert.Contains("data-np-copy=\"`", html, StringComparison.Ordinal);
         Assert.Contains("### 运行时 ###", html, StringComparison.Ordinal);
 
@@ -99,7 +101,7 @@ public sealed partial class DiagnosticsTests
         Assert.Contains("统计从运行时重建那一刻起累计", html, StringComparison.Ordinal);
         Assert.Contains("netpress.audit.content-saved", html, StringComparison.Ordinal);
         Assert.Contains(">content.saved<", html, StringComparison.Ordinal);
-        Assert.Contains("<details class=\"pg-health-acc__item\" id=\"np-info-hooks\">", html, StringComparison.Ordinal);
+        Assert.Matches("<details class=\"pg-health-acc__item\" id=\"np-info-hooks\" data-np-hash", html);
 
         // 按钩子筛选：只剩 content.saved 那一行，这一节默认展开
         var byHook = await site.GetAsync(Debug + "&hook=content.saved", site.Admin, Ct);
@@ -140,7 +142,8 @@ public sealed partial class DiagnosticsTests
         var html = after.Body;
         Assert.Contains("<span>1</span> 个关键问题", html, StringComparison.Ordinal);
         Assert.Contains("有 1 个插件被自动暂停", html, StringComparison.Ordinal);
-        Assert.Contains("有关键问题", html, StringComparison.Ordinal);
+        // 圆环照 site-health.js：有关键问题时是橙色「有待改进」，先输出「结果载入中…」，脚本算完再换
+        Assert.Contains("data-np-health=\"is-orange\" data-np-health-label=\"有待改进\"", html, StringComparison.Ordinal);
         Assert.Contains("诊断页测试熔断", html, StringComparison.Ordinal);
         Assert.Contains($"value=\"resume:{AcmeId}\"", html, StringComparison.Ordinal);
         Assert.Contains("data-np-long=", html, StringComparison.Ordinal);

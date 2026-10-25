@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,7 +52,13 @@ public sealed partial class SiteSettingsTests
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var posted = await PostAsync(site, ("name", "山海笔记"), ("description", "走过的山，记下的路"), ("url", "https://shanhai.example.com/"), ("locale", "zh-TW"), ("timeZone", "Asia/Tokyo"));
         Assert.Equal(StatusCodes.Status302Found, posted.StatusCode);
-        Assert.Equal(("success", "已保存。"), Flash(posted));
+        // 照 WordPress：回到 ?settings-updated=true，标题下出可关闭的「设置已保存。」，地址栏随后去掉参数
+        Assert.EndsWith("/admin/settings?settings-updated=true", posted.Headers.Location.ToString(), StringComparison.Ordinal);
+        var notice = await site.GetAsync("/admin/settings?settings-updated=true", site.Admin, Ct);
+        Assert.Contains("设置已保存。", notice.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-canonical=\"/admin/settings\"", notice.Body, StringComparison.Ordinal);
+        Assert.Matches(@"data-np-site-title=""https://shanhai\.example\.com/?""", notice.Body);
+        Assert.DoesNotContain("设置已保存。", (await site.GetAsync("/admin/settings", site.Admin, Ct)).Body, StringComparison.Ordinal);
 
         var current = site.Site.Services.GetRequiredService<ISiteInfo>().Current;
         Assert.Equal("山海笔记", current.Name);
@@ -62,12 +67,12 @@ public sealed partial class SiteSettingsTests
         Assert.Equal("zh-TW", current.Locale);
         Assert.Equal("Asia/Tokyo", current.TimeZone);
 
-        // 回到页面：新值在、保存条有「上次保存」
+        // 回到页面：新值在；同 WordPress 的 p.submit，只有「保存更改」，没有「上次保存」
         var again = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Contains("name=\"name\" value=\"山海笔记\"", again.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"走过的山，记下的路\"", again.Body, StringComparison.Ordinal);
         Assert.Matches("<option value=\"Asia/Tokyo\"[^>]*selected", again.Body);
-        Assert.Contains("上次保存", again.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("上次保存", again.Body, StringComparison.Ordinal);
 
         // 副标题可以清空
         var cleared = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("locale", "zh-TW"), ("timeZone", "Asia/Tokyo"));
@@ -130,15 +135,6 @@ public sealed partial class SiteSettingsTests
         form.AddRange(fields.Select(static f => new KeyValuePair<string, string>(f.Name, f.Value)));
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
         return await site.FormAsync(Path, form, site.Admin, headers, Ct);
-    }
-
-    private static (string Tone, string Text) Flash(Testing.TestResponse response)
-    {
-        var cookie = response.Headers.SetCookie.Select(static c => c!).FirstOrDefault(static c => c.StartsWith("np_flash=", StringComparison.Ordinal));
-        Assert.NotNull(cookie);
-        var json = Uri.UnescapeDataString(cookie.Split(';')[0]["np_flash=".Length..]);
-        using var document = JsonDocument.Parse(json);
-        return (document.RootElement.GetProperty("tone").GetString()!, document.RootElement.GetProperty("text").GetString()!);
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]

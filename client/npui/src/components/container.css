@@ -27,7 +27,8 @@
 .np-postbox--rounded .np-postbox__title { padding: 12px 16px; }
 .np-postbox__actions { flex: none; display: flex; padding-right: 0; }
 .np-postbox__btn { width: 1.62rem; height: 1.62rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--npa-r-full); background: none; color: var(--npa-text-3); cursor: pointer; }
-.np-postbox__btn:hover { color: var(--npa-text-heading); }
+/* WordPress 7.1 把这三个按钮包进 wp-tooltip：悬停 / 聚焦变主题色（不可用的除外），上方出提示气泡（data-np-hint） */
+.np-postbox__btn:not([aria-disabled="true"]):hover, .np-postbox__btn:not([aria-disabled="true"]):focus { color: var(--npa-accent); }
 .np-postbox__btn:focus-visible { box-shadow: var(--npa-focus-shadow-inset); }
 .np-postbox__btn[aria-disabled="true"] { color: var(--npa-border-emphasis); cursor: default; }
 .np-postbox__toggle { color: var(--npa-text-2); }

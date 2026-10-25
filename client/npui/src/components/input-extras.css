@@ -25,3 +25,24 @@
 .np-number__btn:disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
 .np-number__btn--minus { left: 1px; border-right: 1px solid var(--npa-border-disabled); }
 .np-number__btn--plus { right: 1px; border-left: 1px solid var(--npa-border-disabled); }
+
+/* 密码框（password.ts / reveal.ts；WordPress forms.css 的 #pass-strength-result、.caps-warning）：
+   强度结果在输入框正下方，没算之前透明；非常弱 / 弱 / 中等 / 强四种底色与边色，输入框的边跟着变 */
+.np-pw-strength { box-sizing: border-box; width: 100%; margin: -1px 1px 5px; padding: 3px 5px; border: 1px solid var(--npa-pw-line); border-radius: var(--npa-r-sm); background: var(--npa-pw-bg); color: var(--npa-pw-text); text-align: center; opacity: 0; }
+.np-pw-strength.is-short { background: var(--npa-pw-short-bg); border-color: var(--npa-pw-short-line); opacity: 1; }
+.np-pw-strength.is-bad { background: var(--npa-pw-bad-bg); border-color: var(--npa-pw-bad-line); opacity: 1; }
+.np-pw-strength.is-good { background: var(--npa-pw-good-bg); border-color: var(--npa-pw-good-line); opacity: 1; }
+.np-pw-strength.is-strong { background: var(--npa-pw-strong-bg); border-color: var(--npa-pw-strong-line); opacity: 1; }
+.np-input.is-short { border-color: var(--npa-pw-short-line); }
+.np-input.is-bad { border-color: var(--npa-pw-bad-line); }
+.np-input.is-good { border-color: var(--npa-pw-good-line); }
+.np-input.is-strong { border-color: var(--npa-pw-strong-line); }
+/* 大写锁定：浅黄底黄边的一条，图标 20 + 文字 */
+.np-caps-warning { position: relative; top: -8px; padding: 6px 10px; border: 1px solid var(--npa-caps-line); background: var(--npa-caps-bg); color: var(--npa-text-heading); }
+.np-caps-warning[hidden] { display: none; }
+.np-caps-warning__icon { display: inline-flex; justify-content: center; width: 20px; height: 20px; margin-right: 5px; vertical-align: middle; }
+.np-caps-warning__icon svg { fill: var(--npa-text-body); stroke: var(--npa-text-body); stroke-width: 0.5; }
+.np-caps-warning__text { vertical-align: middle; }
+/* 显示 / 隐藏密码按钮里的两个图标（visibility / hidden）随 aria-pressed 换 */
+[data-np-reveal] .np-reveal__off, [data-np-reveal][aria-pressed="true"] .np-reveal__on { display: none; }
+[data-np-reveal][aria-pressed="true"] .np-reveal__off { display: inline-block; }

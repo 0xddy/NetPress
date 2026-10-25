@@ -1,11 +1,12 @@
 @* 常规选项（照 WordPress options-general.php）：整页一张静态表单，标题下直接是 .form-table（没有卡片）：站点标题、副标题、站点地址（URL）、
    站点语言、时区（下面写当地时间），最后「保存更改」。由 Blazor 的表单处理接 POST（POST 那次也先把表单渲染出来）；
-   校验没过就用用户填的值回到页面，错误进汇总与控件下方；成功写闪存 cookie 再跳回本页。校验规则与 REST 的 PUT /api/v1/settings/site 一致。
+   校验没过就用用户填的值回到页面，错误进汇总与控件下方；成功后照 WordPress 跳回 ?settings-updated=true，标题下出可关闭的「设置已保存。」，
+   地址栏随即去掉这个参数（data-np-canonical，刷新不再出）。校验规则与 REST 的 PUT /api/v1/settings/site 一致。
+   交互照 options_general_add_js：改站点标题时管理栏里的站点名当场跟着变（options.ts）。WordPress 的设置页没有「离开前提醒」，这里也不加。
    WordPress 的其余几行（站点图标、管理员邮箱、成员资格、日期 / 时间格式…）在 NetPress 里不是站点设置：Logo / 图标与首页在主题选项，注册在用户设置。 *@
 @page "/admin/settings"
 @inherits AdminPage
 @inject SiteSettingsService Settings
-@inject AdminClock Clock
 @inject NavigationManager Navigation
 <PageTitle>常规选项 · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -22,8 +23,12 @@
   var input = _input;
 }
 <NpPageHeader Title="常规选项" />
+@if (Updated && _errors.Count == 0)
+{
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="设置已保存。" class="pg-site__updated" data-np-canonical="@AdminPaths.Settings" />
+}
 
-<form method="post" @formname="site" @onsubmit="SubmitAsync" class="pg-site" data-np-confirm-leave>
+<form method="post" @formname="site" @onsubmit="SubmitAsync" class="pg-site">
   <AntiforgeryToken />
   @if (_errors.Count > 0)
   {
@@ -32,7 +37,7 @@
 
   <NpSettings>
     <NpSettingsRow For="np-site-name" Label="站点标题">
-      <NpInput Id="np-site-name" Name="name" Value="@input.Name" Error="@Error("name")" MaxLength="200" Required />
+      <NpInput Id="np-site-name" Name="name" Value="@input.Name" Error="@Error("name")" MaxLength="200" Required data-np-site-title="@input.Url" />
     </NpSettingsRow>
     <NpSettingsRow For="np-site-description" Label="副标题">
       <NpInput Id="np-site-description" Name="description" Value="@input.Description" MaxLength="200" Help="用几句话解释一下这个站点的内容。" />
@@ -49,7 +54,7 @@
     </NpSettingsRow>
   </NpSettings>
 
-  <NpSaveBar SaveLabel="保存更改" SavedAt="@_savedAt" />
+  <NpSaveBar Static SaveLabel="保存更改" />
 </form>
 
 @code {
@@ -57,7 +62,6 @@
 
     private SiteSettingsInput? _input;
     private IReadOnlyDictionary<string, string> _errors = NoErrors;
-    private string? _savedAt;
 
     protected override async Task OnInitializedAsync()
     {
@@ -66,10 +70,8 @@
             return;
         }
 
-        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 里再换成用户填的值
         _input = Settings.Current();
-        _savedAt = await Settings.LastSavedAsync(cancellationToken) is { } at ? Clock.Brief(at) : null;
     }
 
     private async Task SubmitAsync()
@@ -85,13 +87,18 @@
         var outcome = await Settings.SaveAsync(input, cancellationToken);
         if (outcome.Saved)
         {
-            AdminFlash.Success(HttpContext.Response, "已保存。");
-            Navigation.NavigateTo(AdminPaths.Settings);
+            Navigation.NavigateTo(AdminPaths.Settings + "?settings-updated=true");
             return;
         }
 
         _errors = outcome.FieldErrors;
     }
+
+    /// <summary>刚保存完（WordPress 的 settings-updated=true）：标题下出「设置已保存。」。</summary>
+    [SupplyParameterFromQuery(Name = "settings-updated")]
+    public string? SettingsUpdated { get; set; }
+
+    private bool Updated => SettingsUpdated == "true" && HttpContext is { } http && !HttpMethods.IsPost(http.Request.Method);
 
     private static string FieldId(string field) => field switch
     {

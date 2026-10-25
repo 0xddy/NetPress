@@ -116,6 +116,31 @@
   --npa-warning-on-dark: var(--npa-yellow-500);
   --npa-info-on-dark: var(--npa-blue-300);
 
+  /* 交互：一闪而过的底色、拖放、密码强度、大写锁定、提示气泡（取值见色板里「交互里才出现的颜色」） */
+  --npa-flash-new: var(--npa-yellow-25);
+  --npa-flash-dim: var(--npa-olive-100);
+  --npa-flash-del: var(--npa-red-150);
+  --npa-flash-undo: var(--npa-green-100);
+  --npa-drop-tint: var(--npa-blue-a04);          /* 拖动时各列的底（is-dragging-metaboxes） */
+  --npa-drop-outline: var(--npa-black-a15);      /* 空列的虚线框 */
+  --npa-drop-empty: var(--npa-black-a01);
+  --npa-pw-bg: var(--npa-gray-50);
+  --npa-pw-line: var(--npa-gray-250);
+  --npa-pw-text: var(--npa-gray-900);
+  --npa-pw-short-bg: var(--npa-red-200);
+  --npa-pw-short-line: var(--npa-red-400);
+  --npa-pw-bad-bg: var(--npa-red-100);
+  --npa-pw-bad-line: var(--npa-red-350);
+  --npa-pw-good-bg: var(--npa-yellow-200);
+  --npa-pw-good-line: var(--npa-yellow-400);
+  --npa-pw-strong-bg: var(--npa-green-150);
+  --npa-pw-strong-line: var(--npa-green-400);
+  --npa-caps-bg: var(--npa-yellow-75);
+  --npa-caps-line: var(--npa-yellow-400);
+  --npa-hint-bg: var(--npa-gray-1000);           /* 按钮上的提示气泡（wp-tooltip 的 is-tooltip） */
+  --npa-hint-text: var(--npa-gray-50);
+  --npa-health-pending: var(--npa-gray-300);     /* 站点健康圆环加载时的灰 */
+
   /* 字体：与 WordPress 后台完全相同的系统字体栈（中文由浏览器按系统设置回退，不另列中文字体） */
   --npa-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
   --npa-font-mono: Consolas, Monaco, monospace;
@@ -174,6 +199,7 @@
   --npa-scrim-strong: var(--npa-black-a90);
   --npa-scrim-light: var(--npa-black-a20);
   --npa-scrim-media: var(--npa-black-a70);
+  --npa-shadow-toggletip: 0 3px 6px var(--npa-black-a08);                         /* 「记住我」旁的帮助气泡（wp-tooltip.css） */
   --npa-shadow-knob: none;
   --npa-shadow-seg: none;
   --npa-ring-surface: 0 0 0 2px var(--npa-gray-0);

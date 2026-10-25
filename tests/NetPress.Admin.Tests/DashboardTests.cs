@@ -30,7 +30,7 @@ public sealed partial class DashboardTests
             Ct);
         Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
         Assert.Equal(AdminPaths.Root, response.Headers.Location.ToString());
-        Assert.Equal(("success", "草稿已保存。"), Flash(response));
+        Assert.Equal(("success", "草稿创建成功。"), Flash(response));
 
         await using (var scope = site.Site.CreateScope())
         {
@@ -60,11 +60,21 @@ public sealed partial class DashboardTests
         foreach (var (key, title) in new[] { ("health", "站点健康状态"), ("glance", "概览"), ("activity", "动态"), ("quick-draft", "快速草稿") })
         {
             Assert.Contains($"id=\"np-dash-{key}-title\">{title}</h2>", html, StringComparison.Ordinal);
-            Assert.Contains($"data-np-toggle=\"np-dash-{key}-inside\"", html, StringComparison.Ordinal);
+            Assert.Contains($"data-np-dash-box=\"{key}\"", html, StringComparison.Ordinal);
+            Assert.Contains($"aria-controls=\"np-dash-{key}-inside\" aria-expanded=\"true\"", html, StringComparison.Ordinal);
         }
 
-        // 站点健康状态：圆环、总评与诊断页链接；概览：已发布条数、评论数、版本与主题
+        // 四列：缺省左列三个、右列快速草稿，三、四列空着（「拖动模块至此」）；首个框不能上移
+        Assert.Matches(@"id=""np-dash-sortables-1""[^>]*>\s*<section[^>]*id=""np-dash-health""", html);
+        Assert.Matches("id=\"np-dash-sortables-3\"[^>]*data-empty=\"拖动模块至此\"", html);
+        Assert.Matches(@"data-np-dash-up[^>]*aria-describedby=""np-dash-health-title"" aria-disabled=""true""", html);
+        Assert.Matches(@"data-np-dash-down[^>]*aria-describedby=""np-dash-quick-draft-title"" aria-disabled=""true""", html);
+        Assert.Contains("data-np-screen-boxes=\"dashboard\"", html, StringComparison.Ordinal);
+        Assert.Contains("<legend class=\"np-screen-meta__legend\">界面元素</legend>", html, StringComparison.Ordinal);
+
+        // 站点健康状态：圆环（先是「结果载入中…」，脚本换成总评）、诊断页链接；概览：已发布条数、评论数、版本与主题
         Assert.Contains("class=\"pg-health-ring\"", html, StringComparison.Ordinal);
+        Assert.Contains("结果载入中…", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/diagnostics\">站点健康界面</a>", html, StringComparison.Ordinal);
         Assert.Contains("0 篇已发布的文章", html, StringComparison.Ordinal);
         Assert.Contains("0 条评论", html, StringComparison.Ordinal);
@@ -81,7 +91,7 @@ public sealed partial class DashboardTests
         var (token, cookie) = await CsrfAsync(site, site.Admin);
         var response = await site.FormAsync(Path, Fields(("type", "post"), ("title", " "), ("content", ""), ("__RequestVerificationToken", token)), site.Admin, Headers(cookie), Ct);
         Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal(("error", "标题和内容不能都为空。"), Flash(response));
+        Assert.Equal(("error", "无法创建标题和内容为空的草稿文章。"), Flash(response));
 
         await using var scope = site.Site.CreateScope();
         var page = await scope.ServiceProvider.GetRequiredService<IContentStore>().QueryAsync(ContentQuery.For("post").WithStatus(ContentStatus.Draft) with { NoCache = true }, Ct);
@@ -106,7 +116,7 @@ public sealed partial class DashboardTests
 
         var expired = await site.FormAsync(Path, Fields(("type", "post"), ("title", "不该存")), site.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status302Found, expired.StatusCode);
-        Assert.Equal(("error", "表单已过期，请重试。"), Flash(expired));
+        Assert.Equal(("error", "无法提交此表单，请刷新并重试。"), Flash(expired));
 
         await using var scope = site.Site.CreateScope();
         var page = await scope.ServiceProvider.GetRequiredService<IContentStore>().QueryAsync(ContentQuery.For("post").WithStatus(ContentStatus.Draft) with { NoCache = true }, Ct);
@@ -132,6 +142,109 @@ public sealed partial class DashboardTests
         Assert.Contains(">明天再发</a>", html, StringComparison.Ordinal);
         Assert.Contains("1 篇已发布的文章", html, StringComparison.Ordinal);
         Assert.DoesNotContain("还没有任何动态！", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 快速草稿脚本提交回提示与最近的草稿()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        var ok = await site.FormAsync(Path, Fields(("type", "post"), ("title", "脚本草稿"), ("content", "正文"), ("ajax", "1"), ("__RequestVerificationToken", token)), site.Admin, Headers(cookie), Ct);
+        Assert.Equal(StatusCodes.Status200OK, ok.StatusCode);
+        using (var json = System.Text.Json.JsonDocument.Parse(ok.Body))
+        {
+            Assert.True(json.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal("草稿创建成功。", json.RootElement.GetProperty("message").GetString());
+            var first = json.RootElement.GetProperty("drafts")[0];
+            Assert.Equal("脚本草稿", first.GetProperty("title").GetString());
+            Assert.StartsWith("/admin/content/post/", first.GetProperty("editUrl").GetString(), StringComparison.Ordinal);
+            Assert.Equal("正文", first.GetProperty("excerpt").GetString());
+        }
+
+        // 不写闪存（页面就地出提示）
+        Assert.DoesNotContain(ok.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal));
+
+        var empty = await site.FormAsync(Path, Fields(("type", "post"), ("title", ""), ("content", " "), ("ajax", "1"), ("__RequestVerificationToken", token)), site.Admin, Headers(cookie), Ct);
+        using var failed = System.Text.Json.JsonDocument.Parse(empty.Body);
+        Assert.False(failed.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal("无法创建标题和内容为空的草稿文章。", failed.RootElement.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task 排布与显隐存进_cookie_仪表盘按它渲染()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        var saved = await site.FormAsync(
+            Endpoints.DashboardEndpoints.LayoutPath,
+            Fields(("1", "activity,glance"), ("2", "health,quick-draft,不认识的"), ("3", ""), ("4", ""), ("closed", "glance"), ("__RequestVerificationToken", token)),
+            site.Admin,
+            Headers(cookie),
+            Ct);
+        Assert.Equal(StatusCodes.Status204NoContent, saved.StatusCode);
+        var layout = saved.Headers.SetCookie.Select(static c => c!.Split(';')[0]).Single(static c => c.StartsWith(Services.DashboardLayout.CookieName + "=", StringComparison.Ordinal));
+        Assert.Equal("1=activity%2Cglance&2=health%2Cquick-draft&3=&4=&closed=glance", Uri.UnescapeDataString(layout[(Services.DashboardLayout.CookieName.Length + 1)..]));
+
+        var html = (await site.GetAsync(AdminPaths.Root, site.Admin, Headers(layout + "; np_screen_dashboard=hide%3Dnp-dash-quick-draft"), Ct)).Body;
+        Assert.Matches(@"id=""np-dash-sortables-1""[^>]*>\s*<section[^>]*id=""np-dash-activity""", html);
+        Assert.Matches(@"id=""np-dash-sortables-2""[^>]*>\s*<section[^>]*id=""np-dash-health""", html);
+        Assert.Contains("class=\"np-postbox np-postbox--rounded pg-dash__box is-closed\" id=\"np-dash-glance\"", html, StringComparison.Ordinal);
+        Assert.Matches(@"id=""np-dash-quick-draft"" data-np-dash-box=""quick-draft"" hidden", html);
+        Assert.Matches(@"<input type=""checkbox"" value=""np-dash-quick-draft""(?! checked)", html);
+
+        // 没有防伪令牌不写
+        var forged = await site.FormAsync(Endpoints.DashboardEndpoints.LayoutPath, Fields(("1", "glance")), site.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status400BadRequest, forged.StatusCode);
+    }
+
+    [Fact]
+    public async Task 近期评论脚本批准_回收站与撤销()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+        long id;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var post = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("post") { Title = "秋日登山", Status = ContentStatus.Published, AuthorId = site.Admin.GetUserId() }, Ct);
+            var saved = await scope.ServiceProvider.GetRequiredService<NetPress.Comments.ICommentStore>().SaveAsync(
+                new NetPress.Comments.CommentDraft(post.Content!.Id) { AuthorName = "王磊", AuthorEmail = "wanglei@example.com", Body = "登山杖选碳纤维还是铝合金？", Status = NetPress.Comments.CommentStatus.Pending },
+                Ct);
+            id = saved.Comment!.Id;
+        }
+
+        var dashboard = await site.GetAsync(AdminPaths.Root, site.Admin, Ct);
+        Assert.Contains($"id=\"np-dash-comment-{id}\" data-np-dash-comment=\"{id}\"", dashboard.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-dash-act=\"approve\"", dashboard.Body, StringComparison.Ordinal);
+        Assert.Contains("<template id=\"np-dash-undo-trash\"><strong></strong> 的评论已移动至回收站。</template>", dashboard.Body, StringComparison.Ordinal);
+
+        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        async Task<System.Text.Json.JsonElement> ActAsync(params (string Name, string Value)[] fields)
+        {
+            var response = await site.FormAsync(Endpoints.DashboardEndpoints.CommentPath, Fields([.. fields, ("id", id.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("__RequestVerificationToken", token)]), site.Admin, Headers(cookie), Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var json = System.Text.Json.JsonDocument.Parse(response.Body);
+            return json.RootElement.Clone();
+        }
+
+        var approved = await ActAsync(("action", "approve"));
+        Assert.Equal("approved", approved.GetProperty("status").GetString());
+        Assert.Equal(1, approved.GetProperty("counts").GetProperty("approved").GetInt32());
+        Assert.Equal(0, approved.GetProperty("counts").GetProperty("pending").GetInt32());
+
+        var trashed = await ActAsync(("action", "trash"));
+        Assert.Equal("trashed", trashed.GetProperty("status").GetString());
+        Assert.Equal(0, trashed.GetProperty("counts").GetProperty("all").GetInt32());
+        Assert.Equal(1, trashed.GetProperty("counts").GetProperty("trashed").GetInt32());
+
+        // 撤销：回到操作之前的状态（只认待审与已批准）
+        var restored = await ActAsync(("action", "restore"), ("status", "approved"));
+        Assert.Equal("approved", restored.GetProperty("status").GetString());
+        var bad = await site.FormAsync(Endpoints.DashboardEndpoints.CommentPath, Fields(("action", "restore"), ("status", "spam"), ("id", id.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("__RequestVerificationToken", token)), site.Admin, Headers(cookie), Ct);
+        Assert.Equal(StatusCodes.Status400BadRequest, bad.StatusCode);
+
+        // 不能审核评论的人
+        var (authorToken, authorCookie) = await CsrfAsync(site, site.Author);
+        var forbidden = await site.FormAsync(Endpoints.DashboardEndpoints.CommentPath, Fields(("action", "approve"), ("id", id.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("__RequestVerificationToken", authorToken)), site.Author, Headers(authorCookie), Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
     }
 
     private static Dictionary<string, string> Headers(string cookie) => new(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };

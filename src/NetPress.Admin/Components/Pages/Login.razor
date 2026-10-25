@@ -1,5 +1,7 @@
 @* 登录（照 WordPress wp-login.php）：居中 84 标志、320 宽白卡（40 高输入框、「记住我」+ 右侧登录按钮），卡片下「← 返回到 站点名」。
-   NetPress 没有找回密码，所以不画「忘记密码？」。静态表单提交到 /account/login（API 子系统的 cookie 登录端点）；失败回到这页带 error=1。已登录就跳回去。 *@
+   NetPress 没有找回密码，所以不画「忘记密码？」。静态表单提交到 /account/login（API 子系统的 cookie 登录端点）；失败回到这页带 error=1。已登录就跳回去。
+   交互照 wp-login.php 与 user-profile.js：失败时整张表单左右抖 3 下（is-shake，0.2s × 3）；200ms 后聚焦（失败且带回了登录名时聚焦密码框，否则聚焦登录名）并全选；
+   密码框右侧「显示密码 / 隐藏密码」（visibility ↔ hidden 图标，提交前改回密文）、大写锁定提示；「记住我」旁的帮助气泡（WordPress 7.1，原生 popover）。 *@
 @page "/admin/login"
 @layout AuthLayout
 @attribute [AllowAnonymous]
@@ -19,23 +21,34 @@
     <NpBanner Tone="NpTone.Danger" Alert Title="错误：" class="pg-auth__notice">登录名或密码不对。</NpBanner>
   }
 
-  <form method="post" action="/account/login" class="pg-auth__form">
+  <form method="post" action="/account/login" class="@NpClasses.Join("pg-auth__form", Error is not null ? "is-shake" : null)">
     <AntiforgeryToken />
     <input type="hidden" name="returnUrl" value="@(AdminPaths.Local(ReturnUrl) ?? AdminPaths.Root)" />
     <input type="hidden" name="failureUrl" value="@AdminPaths.Login" />
     <p class="pg-auth__field">
       <label for="login-user">用户名或邮箱地址</label>
-      <input class="np-input pg-auth__input" id="login-user" name="userName" value="@UserName" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus />
+      <input class="np-input pg-auth__input" id="login-user" name="userName" value="@UserName" autocomplete="username" autocapitalize="off" spellcheck="false" required data-np-focus-delay="@(FocusPassword ? null : "")" />
     </p>
-    <div class="pg-auth__field">
+    <div class="pg-auth__field" data-np-caps-host>
       <label for="login-pass">密码</label>
       <div class="np-input-wrap np-input-wrap--end pg-auth__pwd">
-        <input class="np-input pg-auth__input" id="login-pass" name="password" type="password" autocomplete="current-password" spellcheck="false" required />
-        <span class="np-input-wrap__end"><NpIconButton Icon="eye" Label="显示密码" Pressed="false" aria-controls="login-pass" data-np-reveal="login-pass" /></span>
+        <input class="np-input pg-auth__input" id="login-pass" name="password" type="password" autocomplete="current-password" spellcheck="false" required data-np-caps data-np-focus-delay="@(FocusPassword ? "" : null)" />
+        <span class="np-input-wrap__end np-hide-if-no-js">
+          <button type="button" class="np-icon-btn pg-auth__reveal" aria-label="显示密码" aria-pressed="false" aria-controls="login-pass" data-np-reveal="login-pass"><NpIcon Name="visibility" Size="20" Filled class="np-reveal__on" /><NpIcon Name="hidden" Size="20" Filled class="np-reveal__off" /></button>
+        </span>
       </div>
     </div>
     <div class="pg-auth__submit">
-      <label class="np-check pg-auth__remember"><input type="checkbox" name="remember" value="1" /><span class="np-check__text">记住我</span></label>
+      <p class="pg-auth__forgetmenot">
+        <label class="np-check pg-auth__remember"><input type="checkbox" name="remember" value="1" /><span class="np-check__text">记住我</span></label>
+        <span class="pg-auth__tip">
+          <button type="button" class="pg-auth__tip-toggle" popovertarget="np-remember-help" aria-haspopup="dialog" aria-label="帮助"><NpIcon Name="editor-help" Size="20" Filled /></button>
+          <span popover="auto" id="np-remember-help" class="pg-auth__tip-bubble" role="dialog" aria-label="帮助" tabindex="-1" autofocus>
+            <span class="pg-auth__tip-text">选择「记住我」会延长此设备再次要求您登录前的时间。为确保账户安全，请仅在个人设备上使用此选项。</span>
+            <button type="button" class="pg-auth__tip-close" popovertarget="np-remember-help" popovertargetaction="hide" aria-label="关闭"><NpIcon Name="no-alt" Size="18" Filled /></button>
+          </span>
+        </span>
+      </p>
       <button type="submit" class="np-btn np-btn--primary">登录</button>
     </div>
   </form>
@@ -55,6 +68,9 @@
     /// <summary>失败时回填的登录名。</summary>
     [SupplyParameterFromQuery(Name = "userName")]
     public string? UserName { get; set; }
+
+    /// <summary>失败且带回了登录名：聚焦密码框（wp_attempt_focus 的 user_pass 分支）。</summary>
+    private bool FocusPassword => !string.IsNullOrEmpty(UserName);
 
     protected override void OnInitialized()
     {

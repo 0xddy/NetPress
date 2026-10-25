@@ -1,11 +1,28 @@
-@* 仪表盘（照 WordPress index.php）：两列 postbox 小工具——左列「站点健康状态」「概览」「动态」，右列「快速草稿」；全部按能力显隐。
-   小工具头部只做「显示或隐藏面板」（data-np-toggle 切 .pg-dash__inside 的 hidden），不做上移 / 下移与拖拽排序。
-   快速草稿提交到 POST /admin/_actions/quick-draft（存成当前用户的草稿，闪存提示后回到这里）；近期评论的行操作提交到评论动作端点。 *@
+@* 仪表盘（照 WordPress index.php）：四列 postbox 小工具（缺省左列「站点健康状态」「概览」「动态」，右列「快速草稿」；三、四列只在宽屏出现），全部按能力显隐。
+   交互照 postbox.js / dashboard.js / edit-comments.js（npui 的 dashboard.ts）：标题栏「上移 / 下移 / 显示或隐藏面板」、点标题开合、拖标题跨列排序（虚线占位、空列「拖动模块至此」）、
+   「显示选项」勾选当场显隐；排布与收起记在 cookie np_dashboard（DashboardLayout），显隐记在「显示选项」的 cookie（列表键 dashboard），服务端按它们渲染。
+   快速草稿用脚本提交（就地出提示、刷新「您最近的草稿」并把新的一条高亮 1 秒），没有脚本时照常提交到 POST /admin/_actions/quick-draft；
+   近期评论的批准 / 驳回 / 垃圾 / 回收站用脚本就地完成（底色闪一下、删掉的行淡出并留一行「撤销」），没有脚本时照常提交到评论动作端点。 *@
 @page "/admin"
 @inherits AdminPage
 @inject DashboardService Data
 <PageTitle>仪表盘 · @Admin.Site.Name</PageTitle>
 <NpPageHeader Title="仪表盘" />
+
+<SectionContent SectionName="@AdminSections.ScreenMeta">
+  <NpScreenMeta>
+    <fieldset class="np-fieldset" data-np-screen-boxes="@DashboardLayout.ScreenKey" data-np-screen-save="@Endpoints.ScreenOptionsEndpoints.Path">
+      <legend class="np-screen-meta__legend">界面元素</legend>
+      <p class="pg-dash__prefs-help">通过使用复选框，可以显示或隐藏某些界面元素。通过单击标题展开或折叠元素，并通过拖动标题或单击向上和向下箭头来排列它们。</p>
+      <div class="np-screen-meta__row">
+        @foreach (var (key, title) in _widgets)
+        {
+          <label class="np-check"><input type="checkbox" value="@Id(key)" checked="@(!_hidden.Contains(key))" data-np-screen-box="@Id(key)" />@title</label>
+        }
+      </div>
+    </fieldset>
+  </NpScreenMeta>
+</SectionContent>
 
 @if (_model.CanModerate && _model.Comments.Count > 0)
 {
@@ -13,45 +30,114 @@
     <AntiforgeryToken />
     <input type="hidden" name="returnUrl" value="@AdminPaths.Root" />
   </form>
+  <template id="np-dash-undo-trash"><strong></strong> 的评论已移动至回收站。</template>
+  <template id="np-dash-undo-spam"><strong></strong> 的评论已被标记为垃圾评论。</template>
 }
 
-<div class="pg-dash" id="np-dashboard-widgets">
-  <div class="pg-dash__col">
-    @if (_model.Health is { } health)
-    {
-      @Box("health", "站点健康状态", HealthBody(health))
-    }
-    @Box("glance", "概览", GlanceBody)
-    @Box("activity", "动态", ActivityBody, "pg-dash__inside--activity")
-  </div>
-  <div class="pg-dash__col">
-    @if (_model.DraftType is { } draftType)
-    {
-      @Box("quick-draft", "快速草稿", QuickDraftBody(draftType), "pg-dash__inside--flush")
-    }
-  </div>
+<div class="pg-dash" id="np-dashboard-widgets" data-np-dashboard="@Endpoints.DashboardEndpoints.LayoutPath" data-np-dashboard-comment="@Endpoints.DashboardEndpoints.CommentPath">
+  @for (var i = 0; i < DashboardLayout.ColumnCount; i++)
+  {
+    var column = _layout.Columns[i].Where(_widgetTitles.ContainsKey).ToList();
+    var visible = column.Count(key => !_hidden.Contains(key));
+    <div class="@("pg-dash__col pg-dash__col--" + (i + 1))">
+      <div class="@NpClasses.Join("pg-dash__sortables", visible == 0 && _visibleTotal != 1 ? "is-empty" : null)" id="@("np-dash-sortables-" + (i + 1))" data-np-dash-sortables="@(i + 1)" data-empty="@(_visibleTotal == 0 ? EmptyAll : EmptySome)">
+        @foreach (var key in column)
+        {
+          @Widget(key)
+        }
+      </div>
+    </div>
+  }
 </div>
 
 @code {
+    private const string EmptySome = "拖动模块至此";
+    private const string EmptyAll = "自显示选项菜单中新增模块";
+
     private DashboardModel _model = DashboardModel.Empty;
+    private DashboardLayout _layout = DashboardLayout.Default;
+    private IReadOnlySet<string> _hidden = new HashSet<string>(StringComparer.Ordinal);
+    private List<(string Key, string Title)> _widgets = [];
+    private Dictionary<string, string> _widgetTitles = new(StringComparer.Ordinal);
+    private List<string> _order = [];
+    private int _visibleTotal;
+    private Dictionary<string, int> _columnOf = new(StringComparer.Ordinal);
+    private int _lastShownColumn = 1;
 
     protected override async Task OnInitializedAsync()
     {
         _model = await Data.LoadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        _layout = DashboardLayout.Read(HttpContext);
+        // 「显示选项」里存的是小工具元素的 id（np-dash-键）
+        _hidden = AdminScreenOptions.Read(HttpContext, DashboardLayout.ScreenKey).Hidden
+            .Where(static id => id.StartsWith("np-dash-", StringComparison.Ordinal))
+            .Select(static id => id["np-dash-".Length..])
+            .ToHashSet(StringComparer.Ordinal);
+        if (_model.Health is not null)
+        {
+            _widgets.Add(("health", "站点健康状态"));
+        }
+
+        _widgets.Add(("glance", "概览"));
+        _widgets.Add(("activity", "动态"));
+        if (_model.DraftType is not null)
+        {
+            _widgets.Add(("quick-draft", "快速草稿"));
+        }
+
+        _widgetTitles = _widgets.ToDictionary(static w => w.Key, static w => w.Title, StringComparer.Ordinal);
+        _order = [.. _layout.Columns.SelectMany(static c => c).Where(key => _widgetTitles.ContainsKey(key) && !_hidden.Contains(key))];
+        _visibleTotal = _order.Count;
+        for (var i = 0; i < _layout.Columns.Count; i++)
+        {
+            foreach (var key in _layout.Columns[i])
+            {
+                _columnOf[key] = i;
+            }
+
+            if (i >= 2 && _layout.Columns[i].Any(key => _widgetTitles.ContainsKey(key) && !_hidden.Contains(key)))
+            {
+                _lastShownColumn = i;
+            }
+        }
     }
+
+    private static string Id(string key) => "np-dash-" + key;
 
     private static string N(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>一个 postbox 小工具：标题 + 「显示或隐藏面板」按钮 + 内容。</summary>
-    private static RenderFragment Box(string key, string title, RenderFragment body, string? insideClass = null) => __builder =>
+    private RenderFragment Widget(string key) => key switch
     {
-        var id = "np-dash-" + key;
-        <section class="np-card pg-dash__box" id="@id" aria-labelledby="@(id + "-title")">
-          <div class="np-card__head pg-dash__head">
-            <h2 class="np-card__title" id="@(id + "-title")">@title</h2>
-            <button type="button" class="pg-dash__toggle" data-np-toggle="@(id + "-inside")" aria-controls="@(id + "-inside")" aria-expanded="true" title="显示或隐藏面板"><span class="np-sr">显示或隐藏面板：@title</span><span class="pg-dash__indicator" aria-hidden="true"></span></button>
+        "health" when _model.Health is { } health => Box(key, HealthBody(health)),
+        "glance" => Box(key, GlanceBody),
+        "activity" => Box(key, ActivityBody, "pg-dash__inside--activity"),
+        "quick-draft" when _model.DraftType is { } draftType => Box(key, QuickDraftBody(draftType), "pg-dash__inside--flush"),
+        _ => static _ => { },
+    };
+
+    /// <summary>
+    /// 一个 postbox 小工具（WordPress 的 .postbox + .postbox-header）：标题（拖动的把手，点了开合）+ 「上移 / 下移 / 显示或隐藏面板」三个按钮（没有脚本时不出现）+ 内容。
+    /// 第一个可见框的「上移」、最后一个的「下移」标 aria-disabled（同 postboxes.updateOrderButtonsProperties）。
+    /// </summary>
+    private RenderFragment Box(string key, RenderFragment body, string? insideClass = null) => __builder =>
+    {
+        var id = Id(key);
+        var title = _widgetTitles[key];
+        var closed = _layout.Closed.Contains(key);
+        var index = _order.IndexOf(key);
+        // 同 postboxes.updateOrderButtonsProperties：首个可见框在第一列才不能上移；末个可见框在最后一个看得见的列（一、二列总在，三、四列有框才在）才不能下移
+        var upDisabled = index == 0 && _columnOf[key] == 0;
+        var downDisabled = index == _order.Count - 1 && _columnOf[key] == _lastShownColumn;
+        <section class="@NpClasses.Join("np-postbox np-postbox--rounded pg-dash__box", closed ? "is-closed" : null)" id="@id" data-np-dash-box="@key" hidden="@_hidden.Contains(key)" aria-labelledby="@(id + "-title")">
+          <div class="np-postbox__head">
+            <h2 class="np-postbox__title pg-dash__handle" id="@(id + "-title")">@title</h2>
+            <div class="np-postbox__actions np-hide-if-no-js">
+              <button type="button" class="np-postbox__btn" data-np-dash-up data-np-hint="上移" aria-label="上移" aria-describedby="@(id + "-title")" aria-disabled="@(upDisabled ? "true" : "false")"><NpIcon Name="arrow-up-alt2" Size="20" Filled /></button>
+              <button type="button" class="np-postbox__btn" data-np-dash-down data-np-hint="下移" aria-label="下移" aria-describedby="@(id + "-title")" aria-disabled="@(downDisabled ? "true" : "false")"><NpIcon Name="arrow-down-alt2" Size="20" Filled /></button>
+              <button type="button" class="np-postbox__btn np-postbox__toggle" data-np-dash-toggle data-np-hint="显示或隐藏面板" aria-label="显示或隐藏面板" aria-describedby="@(id + "-title")" aria-controls="@(id + "-inside")" aria-expanded="@(closed ? "false" : "true")"><NpIcon Name="caret-up" Size="20" Filled /></button>
+            </div>
           </div>
-          <div class="@NpClasses.Join("pg-dash__inside", insideClass)" id="@(id + "-inside")">@body</div>
+          <div class="@NpClasses.Join("np-postbox__inside pg-dash__inside", insideClass)" id="@(id + "-inside")">@body</div>
         </section>
     };
 
@@ -59,10 +145,7 @@
     private static RenderFragment HealthBody(SiteHealthReport health) => __builder =>
     {
         <div class="pg-dash__health">
-          <div class="@("pg-dash__health-title " + RingTone(health))">
-            @Ring(health)
-            <div class="pg-health-label">@health.Label</div>
-          </div>
+          @Progress(health, "pg-dash__health-title")
           <div class="pg-dash__health-details">
             @if (health.Overall == SiteHealthSeverity.Critical)
             {
@@ -88,24 +171,25 @@
         </div>
     };
 
-    /// <summary>站点健康的进度圆环（20×20，同 WordPress .site-health-progress）。</summary>
-    internal static RenderFragment Ring(SiteHealthReport health) => __builder =>
+    /// <summary>
+    /// 站点健康的进度（WordPress .site-health-progress-wrapper）：服务端输出「结果载入中…」与满圈的灰色脉动（loading），
+    /// npui 的 health.ts 随即换成总评与色调、圆环 1 秒线性退到实际分数（site-health.js 的 recalculateProgression）。
+    /// 同 WordPress，没有脚本时整块不出现（hide-if-no-js）。<paramref name="speak"/> 给了就在算完后播报（只在站点健康页）。
+    /// </summary>
+    internal static RenderFragment Progress(SiteHealthReport health, string cssClass, bool speak = false) => __builder =>
     {
+        var good = health.Score >= 80 && health.Critical.Count == 0;
         var offset = Math.Round((100 - health.Score) / 100.0 * 565.48, 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        <div class="pg-health-ring">
-          <svg width="100%" height="100%" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-            <circle r="90" cx="100" cy="100" fill="transparent" stroke-dasharray="565.48" stroke-dashoffset="0"></circle>
-            <circle class="pg-health-ring__bar" r="90" cx="100" cy="100" fill="transparent" stroke-dasharray="565.48" stroke-dashoffset="@offset"></circle>
-          </svg>
+        <div class="@(cssClass + " pg-health-progress is-loading np-hide-if-no-js")" data-np-health="@(good ? "is-green" : "is-orange")" data-np-health-label="@(good ? "良好" : "有待改进")" data-np-health-offset="@offset"
+             data-np-health-speak="@(speak ? good ? "所有站点健康测试均已完成。您的站点运行良好。" : "所有站点健康测试均已完成。有些项目需要处理。" : null)">
+          <div class="pg-health-ring">
+            <svg width="100%" height="100%" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+              <circle r="90" cx="100" cy="100" fill="transparent" stroke-dasharray="565.48" stroke-dashoffset="0"></circle>
+              <circle class="pg-health-ring__bar" r="90" cx="100" cy="100" fill="transparent" stroke-dasharray="565.48" stroke-dashoffset="0"></circle>
+            </svg>
+          </div>
+          <div class="pg-health-label">结果载入中…</div>
         </div>
-    };
-
-    /// <summary>圆环与总评的色调类。</summary>
-    internal static string RingTone(SiteHealthReport health) => health.Overall switch
-    {
-        SiteHealthSeverity.Critical => "is-red",
-        SiteHealthSeverity.Recommended => "is-orange",
-        _ => "is-green",
     };
 
     /// <summary>概览（WordPress 的 #dashboard_right_now）：各类型已发布条数、评论数，下面一行版本与主题。</summary>
@@ -118,11 +202,8 @@
           }
           @if (_model.ApprovedComments is { } approved)
           {
-            <li><a href="/admin/comments"><NpIcon Name="comments" Size="20" Filled />@N(approved) 条评论</a></li>
-            @if (_model.PendingComments > 0)
-            {
-              <li><a href="/admin/comments?status=pending"><NpIcon Name="comments" Size="20" Filled />@N(_model.PendingComments) 条评论待审</a></li>
-            }
+            <li><a href="/admin/comments"><NpIcon Name="comments" Size="20" Filled /><span data-np-dash-count="approved">@N(approved)</span> 条评论</a></li>
+            <li hidden="@(_model.PendingComments == 0)" data-np-dash-pending-row><a href="/admin/comments?status=pending"><NpIcon Name="comments" Size="20" Filled /><span data-np-dash-count="pending">@N(_model.PendingComments)</span> 条评论待审</a></li>
           }
         </ul>
         <p class="pg-dash__version">
@@ -168,40 +249,31 @@
         {
           <div class="pg-dash__block" id="np-dash-comments">
             <h3>近期评论</h3>
-            <ul class="pg-dash__comments">
+            <ul class="pg-dash__comments" id="np-dash-comment-list">
               @foreach (var item in _model.Comments)
               {
                 var comment = item.Comment;
                 var pending = comment.Status == global::NetPress.Comments.CommentStatus.Pending;
                 var id = N(comment.Id);
-                <li class="@NpClasses.Join("pg-dash__comment", pending ? "is-pending" : null)">
+                <li class="@NpClasses.Join("pg-dash__comment", pending ? "is-pending" : "is-approved")" id="@("np-dash-comment-" + id)" data-np-dash-comment="@id">
                   <NpAvatar Name="@comment.AuthorName" Size="NpSize.Lg" class="pg-dash__avatar" />
                   <div class="pg-dash__comment-wrap">
                     <p class="pg-dash__comment-meta">
-                      由 <cite>@comment.AuthorName</cite> 发表在《@if (item.ContentUrl is not null)
+                      由 <cite class="pg-dash__comment-author">@comment.AuthorName</cite> 发表在《@if (item.ContentUrl is not null)
                       {
                         <a href="@item.ContentUrl">@item.ContentTitle</a>
                       }
                       else
                       {
                         @item.ContentTitle
-                      }》@if (pending)
-                      {
-                        <span class="pg-dash__pending">[待审]</span>
-                      }
+                      }》<span class="pg-dash__pending">[待审]</span>
                     </p>
                     <blockquote><p>@item.Excerpt</p></blockquote>
                     <p class="np-row-actions">
-                      @if (pending)
-                      {
-                        <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("approve:" + id)" class="is-success">批准</button></span>
-                      }
-                      else
-                      {
-                        <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("pending:" + id)" class="is-warning">驳回</button></span>
-                      }
-                      <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("spam:" + id)" class="is-danger">标记为垃圾</button></span>
-                      <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("trash:" + id)" class="is-danger">移至回收站</button></span>
+                      <span class="pg-dash__act-approve"><button type="submit" form="np-dash-comment-actions" name="action" value="@("approve:" + id)" class="is-success" data-np-dash-act="approve" aria-label="批准此评论">批准</button></span>
+                      <span class="pg-dash__act-unapprove"><button type="submit" form="np-dash-comment-actions" name="action" value="@("pending:" + id)" class="is-warning" data-np-dash-act="pending" aria-label="驳回此评论">驳回</button></span>
+                      <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("spam:" + id)" class="is-danger" data-np-dash-act="spam" aria-label="将此评论标记为垃圾">标记为垃圾</button></span>
+                      <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("trash:" + id)" class="is-danger" data-np-dash-act="trash" aria-label="将此评论移至回收站">移至回收站</button></span>
                     </p>
                   </div>
                 </li>
@@ -211,12 +283,19 @@
             <ul class="np-views pg-dash__views">
               @foreach (var view in _model.CommentViews)
               {
-                <li><a href="@view.Url">@view.Label<span class="pg-dash__count">（@N(view.Count)）</span></a></li>
+                <li><a href="@view.Url">@view.Label<span class="pg-dash__count">（<span data-np-dash-count="@ViewKey(view.Url)">@N(view.Count)</span>）</span></a></li>
               }
             </ul>
           </div>
         }
     };
+
+    /// <summary>视图链接对应的计数键（同 DashboardCommentCounts 的属性名）。</summary>
+    private static string ViewKey(string url)
+    {
+        var status = url.Contains("status=", StringComparison.Ordinal) ? url[(url.IndexOf("status=", StringComparison.Ordinal) + "status=".Length)..] : "";
+        return status.Length == 0 ? "all" : status;
+    }
 
     private static RenderFragment Posts(IReadOnlyList<DashboardActivityItem> items) => __builder =>
     {
@@ -241,7 +320,7 @@
     /// <summary>快速草稿（WordPress 的 #dashboard_quick_press）：标题、内容、保存草稿，下面「您最近的草稿」。</summary>
     private RenderFragment QuickDraftBody(ContentTypeDefinition type) => __builder =>
     {
-        <form method="post" action="@Endpoints.AdminActionEndpoints.QuickDraftPath" class="pg-dash__quick" id="np-quick-press">
+        <form method="post" action="@Endpoints.AdminActionEndpoints.QuickDraftPath" class="pg-dash__quick" id="np-quick-press" data-np-quick-draft>
           <AntiforgeryToken />
           <input type="hidden" name="type" value="@type.Name" />
           <div class="pg-dash__field">
@@ -254,23 +333,20 @@
           </div>
           <p class="pg-dash__submit"><button type="submit" class="np-btn np-btn--primary">保存草稿</button></p>
         </form>
-        @if (_model.Drafts.Count > 0)
-        {
-          <div class="pg-dash__drafts">
-            <h3>您最近的草稿</h3>
-            <ul>
-              @foreach (var draft in _model.Drafts)
-              {
-                <li>
-                  <div class="pg-dash__draft-title"><a href="@draft.EditUrl" aria-label="@("编辑「" + draft.Title + "」")">@draft.Title</a><time datetime="@draft.At.ToString("O")">@draft.Date</time></div>
-                  @if (draft.Excerpt is not null)
-                  {
-                    <p class="pg-dash__draft-content">@draft.Excerpt</p>
-                  }
-                </li>
-              }
-            </ul>
-          </div>
-        }
+        <div class="pg-dash__drafts" id="np-quick-drafts" hidden="@(_model.Drafts.Count == 0)">
+          <h3>您最近的草稿</h3>
+          <ul>
+            @foreach (var draft in _model.Drafts)
+            {
+              <li>
+                <div class="pg-dash__draft-title"><a href="@draft.EditUrl" aria-label="@("编辑「" + draft.Title + "」")">@draft.Title</a><time datetime="@draft.At.ToString("O")">@draft.Date</time></div>
+                @if (draft.Excerpt is not null)
+                {
+                  <p class="pg-dash__draft-content">@draft.Excerpt</p>
+                }
+              </li>
+            }
+          </ul>
+        </div>
     };
 }

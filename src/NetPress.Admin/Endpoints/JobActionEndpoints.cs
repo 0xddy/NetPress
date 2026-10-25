@@ -12,7 +12,7 @@ namespace NetPress.Admin.Endpoints;
 
 /// <summary>
 /// 任务队列页（35 P24）的表单动作：<c>POST /admin/_actions/jobs</c>，做完写闪存 cookie、302 回来。整页要 <c>site:diagnostics</c>。
-/// 字段：<c>action</c>（<c>run</c> 手动跑一轮 / <c>enqueue</c> 入队 / <c>retry:{id}</c> / <c>delete:{id}</c>）、
+/// 字段：<c>action</c>（<c>run</c> 手动跑一轮 / <c>enqueue</c> 入队 / <c>retry:{id}</c> / <c>delete:{id}</c>；批量操作是 <c>retry</c> / <c>delete</c> + 多个 <c>ids</c>）、
 /// 入队还要 <c>type</c>（下拉，选「其它…」时为空）、<c>customType</c>（自定义类型名）、<c>payload</c>（JSON 文本）、
 /// <c>runAt</c>（<c>datetime-local</c>，站点时区，留空立即执行）、<c>uniqueKey</c>；<c>returnUrl</c>、防伪令牌。
 /// 入队没通过（类型没登记、JSON 不合法、负载类型不匹配）把原因与填过的值拼回 <c>?enqueue=1</c> 的地址，页面原样回填。
@@ -68,7 +68,16 @@ public static class JobActionEndpoints
             return;
         }
 
-        var action = form["action"].ToString();
+        // 行操作按钮与「批量操作」下拉都叫 action（都挂在同一张隐藏表单上）：按钮带着 ID，优先认它；其次是下拉里选的
+        var actions = form["action"].Where(static v => !string.IsNullOrEmpty(v)).Select(static v => v!).ToList();
+        var action = actions.FirstOrDefault(static v => v.Contains(':', StringComparison.Ordinal)) ?? actions.FirstOrDefault() ?? "";
+        if (action is "retry" or "delete")
+        {
+            await BulkAsync(http, queue, action, form["ids"], cancellationToken);
+            http.Response.Redirect(returnUrl);
+            return;
+        }
+
         if (action == "run")
         {
             await RunAsync(http, queue, runner, cancellationToken);
@@ -188,6 +197,43 @@ public static class JobActionEndpoints
         }
 
         AdminFlash.Success(http.Response, $"已重新排队：#{id}。");
+    }
+
+    /// <summary>批量重试 / 删除（edit.php 的批量操作）：逐个做，能做的算成功，不能做的（不是失败或死信、正在执行、已不存在）算跳过。</summary>
+    private static async Task BulkAsync(HttpContext http, IJobQueue queue, string action, Microsoft.Extensions.Primitives.StringValues raw, CancellationToken cancellationToken)
+    {
+        var ids = raw.Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0).Where(static id => id > 0).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            AdminFlash.Error(http.Response, "没有选中任何项。");
+            return;
+        }
+
+        var done = 0;
+        foreach (var id in ids)
+        {
+            var ok = action == "retry"
+                ? await queue.GetAsync(id, cancellationToken) is { Status: JobStatus.Failed or JobStatus.Dead } && await queue.RetryAsync(id, cancellationToken) is not null
+                : await queue.DeleteAsync(id, cancellationToken);
+            if (ok)
+            {
+                done++;
+            }
+        }
+
+        var verb = action == "retry" ? "重新排队" : "删除";
+        if (done == 0)
+        {
+            AdminFlash.Error(http.Response, action == "retry" ? "选中的任务都不能重试（只有失败或死信的可以）。" : "选中的任务都没删成（正在执行或已不存在）。");
+        }
+        else if (done == ids.Count)
+        {
+            AdminFlash.Success(http.Response, $"已{verb} {done} 个任务。");
+        }
+        else
+        {
+            AdminFlash.Set(http.Response, "warning", $"已{verb} {done} 个任务，{ids.Count - done} 个跳过。");
+        }
     }
 
     private static async Task DeleteAsync(HttpContext http, IJobQueue queue, long id, CancellationToken cancellationToken)

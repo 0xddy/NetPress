@@ -1,7 +1,9 @@
 // 复制到剪贴板。挂载：[data-np-copy]（属性值就是要复制的文本），
 // 或配 data-np-copy-target="<元素 id>"（取那个元素的 value 或 textContent，用于令牌、地址、诊断信息）。
-// 成功后弹一条「已复制」。
+// 成功后弹一条「已复制」；给了 data-np-copy-success="<元素 id>" 时改成把那个元素（「已复制！」）显示 3 秒，
+// 并播报 data-np-copy-speak 的那句话（WordPress 站点健康「复制站点信息到剪贴板」）。
 
+import { speak } from "./speak";
 import { toast } from "./toast";
 import { closestFrom } from "./util";
 
@@ -53,6 +55,20 @@ function onClick(event: MouseEvent): void {
   event.preventDefault();
   void navigator.clipboard.writeText(text).then(
     () => {
+      // 按钮旁边自带「已复制！」的（站点健康「信息」，WordPress site-health.js）：显示 3 秒（再点从头计时）并播报，不弹轻提示
+      const done = document.getElementById(button.dataset["npCopySuccess"] ?? "");
+      if (done !== null) {
+        window.clearTimeout(Number(done.dataset["npCopyTimer"] ?? "0"));
+        done.hidden = false;
+        done.dataset["npCopyTimer"] = String(
+          window.setTimeout(() => {
+            done.hidden = true;
+          }, 3000),
+        );
+        speak(button.dataset["npCopySpeak"] ?? done.textContent ?? "");
+        return;
+      }
+
       toast({ tone: "success", text: "已复制" });
     },
     () => {

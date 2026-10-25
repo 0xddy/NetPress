@@ -116,6 +116,7 @@ public static class AdminActionEndpoints
         IContentTypeRegistry types,
         IContentStore contents,
         ICapabilityChecker checker,
+        DashboardService dashboard,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -125,32 +126,54 @@ public static class AdminActionEndpoints
         }
 
         var form = await http.Request.ReadFormAsync(cancellationToken);
+        // 脚本提交（WordPress dashboard.js 的 quickPressLoad）：不整页回来，回 JSON 让小工具就地换掉提示与「您最近的草稿」
+        var ajax = form["ajax"].ToString() == "1";
+        var (ok, message, type) = await SaveQuickDraftAsync(http, form, antiforgery, types, contents, checker, cancellationToken);
+        if (ajax)
+        {
+            IReadOnlyList<DashboardDraft> drafts = type is null ? [] : await dashboard.DraftsAsync(type.Name, cancellationToken);
+            http.Response.Headers.CacheControl = "no-store";
+            await http.Response.WriteAsJsonAsync(
+                new QuickDraftResponse { Ok = ok, Message = message, Drafts = [.. drafts.Select(static d => new QuickDraftItem(d.Title, d.EditUrl, d.Date, d.At.ToString("O", CultureInfo.InvariantCulture), d.Excerpt))] },
+                DashboardJsonContext.Default.QuickDraftResponse,
+                cancellationToken: cancellationToken);
+            return;
+        }
+
+        AdminFlash.Set(http.Response, ok ? "success" : "error", message);
+        http.Response.Redirect(AdminPaths.Root);
+    }
+
+    /// <summary>存快速草稿；提示文字照 WordPress post.php 的 post-quickdraft-save。</summary>
+    private static async Task<(bool Ok, string Message, ContentTypeDefinition? Type)> SaveQuickDraftAsync(
+        HttpContext http,
+        IFormCollection form,
+        IAntiforgery antiforgery,
+        IContentTypeRegistry types,
+        IContentStore contents,
+        ICapabilityChecker checker,
+        CancellationToken cancellationToken)
+    {
         try
         {
             await antiforgery.ValidateRequestAsync(http);
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, "表单已过期，请重试。");
-            http.Response.Redirect(AdminPaths.Root);
-            return;
+            return (false, "无法提交此表单，请刷新并重试。", null);
         }
 
         if (types.Find(form["type"].ToString()) is not { ShowInAdmin: true } type
             || !await checker.HasAsync(http.User, Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Create), cancellationToken))
         {
-            AdminFlash.Error(http.Response, "没有权限新建草稿。");
-            http.Response.Redirect(AdminPaths.Root);
-            return;
+            return (false, "没有权限新建草稿。", null);
         }
 
         var title = form["title"].ToString().Trim();
         var text = form["content"].ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
         if (title.Length == 0 && string.IsNullOrWhiteSpace(text))
         {
-            AdminFlash.Error(http.Response, "标题和内容不能都为空。");
-            http.Response.Redirect(AdminPaths.Root);
-            return;
+            return (false, "无法创建标题和内容为空的草稿文章。", type);
         }
 
         try
@@ -158,21 +181,14 @@ public static class AdminActionEndpoints
             var result = await contents.SaveAsync(
                 new ContentDraft(type.Name) { Title = title, Body = NetPress.Blocks.BlockTree.FromText(text), Status = ContentStatus.Draft, AuthorId = http.User.GetUserId() },
                 cancellationToken);
-            if (result.Vetoed)
-            {
-                AdminFlash.Error(http.Response, result.Messages.Count > 0 ? string.Join("；", result.Messages) : "草稿没有保存。");
-            }
-            else
-            {
-                AdminFlash.Success(http.Response, "草稿已保存。");
-            }
+            return result.Vetoed
+                ? (false, result.Messages.Count > 0 ? string.Join("；", result.Messages) : "草稿没有保存。", type)
+                : (true, "草稿创建成功。", type);
         }
         catch (ContentException exception)
         {
-            AdminFlash.Error(http.Response, exception.Message);
+            return (false, exception.Message, type);
         }
-
-        http.Response.Redirect(AdminPaths.Root);
     }
 
     private static async Task RunCoreAsync(HttpContext http, ContentTypeDefinition type, string action, List<long> ids, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
