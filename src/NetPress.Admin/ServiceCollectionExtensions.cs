@@ -94,6 +94,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<PluginDetailService>();
             shell.AddScoped<JobListService>();
             shell.AddScoped<DiagnosticsService>();
+            shell.AddScoped<SiteHealthService>();
             shell.AddScoped<AuditListService>();
         }));
         services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();

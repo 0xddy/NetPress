@@ -150,7 +150,7 @@ public sealed record DiagnosticsPluginsModel(
 /// <param name="SyncPackages">是否把包同步到共享存储供其他节点取。</param>
 public sealed record DiagnosticsOptionsModel(bool AllowRuntimeInstall, bool AutoSuspend, double UpdateCheckIntervalSeconds, double UpdateObservationPeriodSeconds, bool SyncPackages);
 
-/// <summary>诊断页（35 P25）整页数据：六个分组 + 当前打开的分组。</summary>
+/// <summary>诊断页（照 WordPress site-health.php）整页数据：运行时、钩子、注册表、加载器、插件、选项，与当前标签（「状态」或「信息」）。</summary>
 /// <param name="Shell">运行时。</param>
 /// <param name="Hooks">钩子。</param>
 /// <param name="Registries">注册表，按插件分组。</param>
@@ -158,7 +158,7 @@ public sealed record DiagnosticsOptionsModel(bool AllowRuntimeInstall, bool Auto
 /// <param name="Loader">加载器。</param>
 /// <param name="Plugins">插件健康。</param>
 /// <param name="Options">运行选项。</param>
-/// <param name="Tab">当前打开的分组键。</param>
+/// <param name="Tab">当前标签：<c>status</c>（状态，缺省）或 <c>debug</c>（信息）。</param>
 public sealed record DiagnosticsModel(
     DiagnosticsShellModel Shell,
     DiagnosticsHooksModel Hooks,
@@ -169,8 +169,14 @@ public sealed record DiagnosticsModel(
     DiagnosticsOptionsModel Options,
     string Tab)
 {
-    /// <summary>分组键，按呈现顺序（也是 <c>?tab=</c> 认得的值）。</summary>
-    public static readonly IReadOnlyList<string> Tabs = ["shell", "hooks", "registries", "loader", "plugins", "options"];
+    /// <summary>「状态」标签。</summary>
+    public const string StatusTab = "status";
+
+    /// <summary>「信息」标签（同 WordPress 的 <c>?tab=debug</c>）。</summary>
+    public const string DebugTab = "debug";
+
+    /// <summary>标签键，按呈现顺序（也是 <c>?tab=</c> 认得的值）。</summary>
+    public static readonly IReadOnlyList<string> Tabs = [StatusTab, DebugTab];
 }
 
 /// <summary>
@@ -206,7 +212,7 @@ public sealed class DiagnosticsService(
     }
 
     /// <summary>组装整页数据。</summary>
-    /// <param name="query">地址状态：<c>tab</c> 选分组，钩子分组另认 <c>hook</c> / <c>plugin</c> / <c>onlyErrors</c> / <c>sort</c>。</param>
+    /// <param name="query">地址状态：<c>tab</c> 选标签，「信息」里的钩子表另认 <c>hook</c> / <c>plugin</c> / <c>onlyErrors</c> / <c>sort</c>。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>整页数据。</returns>
     public async Task<DiagnosticsModel> LoadAsync(ListQuery query, CancellationToken cancellationToken = default)

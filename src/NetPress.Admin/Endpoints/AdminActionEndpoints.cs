@@ -19,12 +19,16 @@ public static class AdminActionEndpoints
     /// <summary>内容动作的地址。</summary>
     public const string ContentPath = "/admin/_actions/content";
 
+    /// <summary>仪表盘「快速草稿」的地址（照 WordPress index.php 的 quick-press）：字段 <c>type</c>、<c>title</c>、<c>content</c>、防伪令牌，存成当前用户的草稿后回仪表盘。</summary>
+    public const string QuickDraftPath = "/admin/_actions/quick-draft";
+
     /// <summary>映射。</summary>
     /// <param name="endpoints">Shell 的端点。</param>
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapPost(ContentPath, ContentAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapPost(QuickDraftPath, QuickDraftAsync).DisableAntiforgery().ExcludeFromDescription();
     }
 
     private static async Task ContentAsync(
@@ -104,6 +108,71 @@ public static class AdminActionEndpoints
         }
 
         http.Response.Redirect(returnUrl);
+    }
+
+    private static async Task QuickDraftAsync(
+        HttpContext http,
+        IAntiforgery antiforgery,
+        IContentTypeRegistry types,
+        IContentStore contents,
+        ICapabilityChecker checker,
+        CancellationToken cancellationToken)
+    {
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var form = await http.Request.ReadFormAsync(cancellationToken);
+        try
+        {
+            await antiforgery.ValidateRequestAsync(http);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            AdminFlash.Error(http.Response, "表单已过期，请重试。");
+            http.Response.Redirect(AdminPaths.Root);
+            return;
+        }
+
+        if (types.Find(form["type"].ToString()) is not { ShowInAdmin: true } type
+            || !await checker.HasAsync(http.User, Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Create), cancellationToken))
+        {
+            AdminFlash.Error(http.Response, "没有权限新建草稿。");
+            http.Response.Redirect(AdminPaths.Root);
+            return;
+        }
+
+        var title = form["title"].ToString().Trim();
+        var text = form["content"].ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
+        if (title.Length == 0 && string.IsNullOrWhiteSpace(text))
+        {
+            AdminFlash.Error(http.Response, "标题和内容不能都为空。");
+            http.Response.Redirect(AdminPaths.Root);
+            return;
+        }
+
+        try
+        {
+            var result = await contents.SaveAsync(
+                new ContentDraft(type.Name) { Title = title, Body = NetPress.Blocks.BlockTree.FromText(text), Status = ContentStatus.Draft, AuthorId = http.User.GetUserId() },
+                cancellationToken);
+            if (result.Vetoed)
+            {
+                AdminFlash.Error(http.Response, result.Messages.Count > 0 ? string.Join("；", result.Messages) : "草稿没有保存。");
+            }
+            else
+            {
+                AdminFlash.Success(http.Response, "草稿已保存。");
+            }
+        }
+        catch (ContentException exception)
+        {
+            AdminFlash.Error(http.Response, exception.Message);
+        }
+
+        http.Response.Redirect(AdminPaths.Root);
     }
 
     private static async Task RunCoreAsync(HttpContext http, ContentTypeDefinition type, string action, List<long> ids, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)

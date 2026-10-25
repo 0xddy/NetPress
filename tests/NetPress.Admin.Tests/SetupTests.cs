@@ -8,7 +8,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>安装向导（35 P27）：未安装时后台与前台都跳 <c>/setup</c>、四步的渲染与校验、装完之后向导关门。</summary>
+/// <summary>安装向导（照 WordPress wp-admin/install.php）：未安装时后台与前台都跳 <c>/setup</c>、四步的渲染与校验、装完之后向导关门。</summary>
 public sealed partial class SetupTests
 {
     private const string Path = "/setup";
@@ -38,8 +38,10 @@ public sealed partial class SetupTests
         var page = await site.GetAsync(Path, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var html = page.Body;
-        Assert.Contains("安装 NetPress", html, StringComparison.Ordinal);
-        Assert.Contains("检查与数据库", html, StringComparison.Ordinal);
+        Assert.Contains("<title>安装 NetPress</title>", html, StringComparison.Ordinal);
+        Assert.Contains("<h1>欢迎</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<h2>检查环境</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"pg-setup__card\"", html, StringComparison.Ordinal);
 
         // 检查项：数据库连上了，三个目录可写
         Assert.Contains("数据库连接", html, StringComparison.Ordinal);
@@ -47,7 +49,7 @@ public sealed partial class SetupTests
         Assert.Contains("上传目录", html, StringComparison.Ordinal);
         Assert.Contains("插件目录", html, StringComparison.Ordinal);
         Assert.DoesNotContain("is-failed", html, StringComparison.Ordinal);
-        Assert.Contains("np-status--success", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"np-settings__row is-done\"", html, StringComparison.Ordinal);
         Assert.Contains(">下一步<", Compact(html), StringComparison.Ordinal);
     }
 
@@ -97,16 +99,13 @@ public sealed partial class SetupTests
             ("password", "shanhai-pass-1"),
             ("passwordConfirm", "shanhai-pass-1"));
         Assert.Equal(StatusCodes.Status200OK, done.StatusCode);
-        Assert.Contains("山海笔记 已装好", done.Body, StringComparison.Ordinal);
+        // 照 install.php 的「成功！」：站点、用户名、「您选择的密码。」，下面一个「登录」按钮
+        Assert.Contains("<h1>成功！</h1>", done.Body, StringComparison.Ordinal);
+        Assert.Contains("山海笔记 · https://shanhai.example.com", done.Body, StringComparison.Ordinal);
+        Assert.Contains("您选择的密码。", done.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("is-failed", done.Body, StringComparison.Ordinal);
-        foreach (var step in new[] { "建库", "执行迁移", "写设置", "构建站点", "建核心角色", "建管理员" })
-        {
-            Assert.Contains(step, done.Body, StringComparison.Ordinal);
-        }
-
-        Assert.Contains($"href=\"{AdminPaths.Root}\"", done.Body, StringComparison.Ordinal);
-        Assert.Contains("进入后台", done.Body, StringComparison.Ordinal);
-        Assert.Contains("查看前台", done.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"{AdminPaths.Login}\"", done.Body, StringComparison.Ordinal);
+        Assert.Contains(">登录</a>", done.Body, StringComparison.Ordinal);
 
         // 站点设置生效（地址去掉尾斜杠）
         var current = site.Site.Services.GetRequiredService<ISiteInfo>().Current;

@@ -21,7 +21,7 @@ public sealed class PingHandler : IJobHandler<Ping>
     public Task HandleAsync(Ping payload, JobContext context) => Task.CompletedTask;
 }
 
-/// <summary>任务队列页（35 P24）：状态标签页（「失败」并计死信）、类型筛选、详情抽屉、入队（含 JSON 不合法）、手动跑一轮、重试、删除、按能力的 401 / 403 与防伪。</summary>
+/// <summary>任务队列页（edit.php 的列表范式）：状态标签页（「失败」并计死信）、类型筛选、详情抽屉、入队（含 JSON 不合法）、手动跑一轮、重试、删除、按能力的 401 / 403 与防伪。</summary>
 public sealed partial class JobQueueTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -46,11 +46,17 @@ public sealed partial class JobQueueTests
         var all = await site.GetAsync("/admin/jobs", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, all.StatusCode);
         Assert.Contains("<h1 class=\"np-h1\">任务队列</h1>", all.Body, StringComparison.Ordinal);
-        Assert.Contains("全部 <span class=\"np-tabs__count\">5</span>", all.Body, StringComparison.Ordinal);
-        Assert.Contains("待执行 <span class=\"np-tabs__count\">1</span>", all.Body, StringComparison.Ordinal);
-        Assert.Contains("运行中 <span class=\"np-tabs__count\">1</span>", all.Body, StringComparison.Ordinal);
-        Assert.Contains("成功 <span class=\"np-tabs__count\">1</span>", all.Body, StringComparison.Ordinal);
-        Assert.Contains("失败 <span class=\"np-tabs__count\">2</span>", all.Body, StringComparison.Ordinal);
+        // 视图链接（同 edit.php 的 .subsubsub）：全部（5）| 待执行（1）| …，「失败」并计死信
+        Assert.Contains("全部<span class=\"np-views__count\">（5）</span>", all.Body, StringComparison.Ordinal);
+        Assert.Contains("待执行<span class=\"np-views__count\">（1）</span>", all.Body, StringComparison.Ordinal);
+        Assert.Contains("运行中<span class=\"np-views__count\">（1）</span>", all.Body, StringComparison.Ordinal);
+        Assert.Contains("成功<span class=\"np-views__count\">（1）</span>", all.Body, StringComparison.Ordinal);
+        Assert.Contains("失败<span class=\"np-views__count\">（2）</span>", all.Body, StringComparison.Ordinal);
+        // 列表范式：上下两条分页、表头在 tfoot 重复、「显示选项」
+        Assert.Contains("id=\"np-pager-top-current\"", all.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-pager-bottom-current\"", all.Body, StringComparison.Ordinal);
+        Assert.Contains("<tfoot>", all.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"list\" value=\"jobs\"", all.Body, StringComparison.Ordinal);
         Assert.Contains("<option value=\"acme.ping\">acme.ping</option>", all.Body, StringComparison.Ordinal);
         Assert.Contains("核心", all.Body, StringComparison.Ordinal);
         Assert.Contains(RowMarker(pendingId), all.Body, StringComparison.Ordinal);
@@ -60,7 +66,7 @@ public sealed partial class JobQueueTests
         Assert.Contains(RowMarker(deadId), all.Body, StringComparison.Ordinal);
 
         var succeededOnly = await site.GetAsync("/admin/jobs?status=succeeded", site.Admin, Ct);
-        Assert.Contains("成功 <span class=\"np-tabs__count\">1</span>", succeededOnly.Body, StringComparison.Ordinal);
+        Assert.Contains("成功<span class=\"np-views__count\">（1）</span>", succeededOnly.Body, StringComparison.Ordinal);
         Assert.Contains(RowMarker(succeededId), succeededOnly.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(RowMarker(failedId), succeededOnly.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("故意失败", succeededOnly.Body, StringComparison.Ordinal);
@@ -80,7 +86,7 @@ public sealed partial class JobQueueTests
         var byPublishType = await site.GetAsync("/admin/jobs?type=content.publish-scheduled", site.Admin, Ct);
         Assert.Contains(RowMarker(deadId), byPublishType.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(RowMarker(pendingId), byPublishType.Body, StringComparison.Ordinal);
-        Assert.Contains("清除全部", byPublishType.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"content.publish-scheduled\" selected", byPublishType.Body, StringComparison.Ordinal);
     }
 
     [Fact]

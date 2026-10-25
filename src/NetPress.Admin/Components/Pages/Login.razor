@@ -1,55 +1,47 @@
-@* 登录（35 P01）：静态表单提交到 /account/login（API 子系统的 cookie 登录端点）；失败回到这页带 error=1。已登录就跳回去。 *@
+@* 登录（照 WordPress wp-login.php）：居中 84 标志、320 宽白卡（40 高输入框、「记住我」+ 右侧登录按钮），卡片下「← 返回到 站点名」。
+   NetPress 没有找回密码，所以不画「忘记密码？」。静态表单提交到 /account/login（API 子系统的 cookie 登录端点）；失败回到这页带 error=1。已登录就跳回去。 *@
 @page "/admin/login"
 @layout AuthLayout
 @attribute [AllowAnonymous]
 @inject AdminContext Admin
 @inject NavigationManager Navigation
 <PageTitle>登录 · @Admin.Site.Name</PageTitle>
-<div class="pg-auth__col">
+<div class="pg-auth__login">
+  <h1 class="pg-auth__logo" id="login-title">
+    <a href="/" data-enhance-nav="false">
+      <svg class="pg-auth__mark" width="84" height="84" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect class="pg-auth__mark-box" width="28" height="28" rx="14"></rect><path class="pg-auth__mark-n" d="M9.5 19V9l9 10V9"></path></svg>
+      <span class="np-sr">登录</span>
+    </a>
+  </h1>
+
   @if (Error is not null)
   {
-    <NpBanner Tone="NpTone.Danger" Compact Alert Title="登录名或密码不对。" />
+    <NpBanner Tone="NpTone.Danger" Alert Title="错误：" class="pg-auth__notice">登录名或密码不对。</NpBanner>
   }
 
-  <section class="np-card pg-auth__card" aria-labelledby="login-title">
-    <div class="pg-auth__brand">
-      <span class="np-avatar pg-auth__mark" aria-hidden="true">@Initial</span>
-      <div class="np-stack pg-auth__titles">
-        <span class="pg-auth__site">@Admin.Site.Name</span>
-        <h1 class="pg-auth__title" id="login-title">登录</h1>
+  <form method="post" action="/account/login" class="pg-auth__form">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@(AdminPaths.Local(ReturnUrl) ?? AdminPaths.Root)" />
+    <input type="hidden" name="failureUrl" value="@AdminPaths.Login" />
+    <p class="pg-auth__field">
+      <label for="login-user">用户名或邮箱地址</label>
+      <input class="np-input pg-auth__input" id="login-user" name="userName" value="@UserName" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus />
+    </p>
+    <div class="pg-auth__field">
+      <label for="login-pass">密码</label>
+      <div class="np-input-wrap np-input-wrap--end pg-auth__pwd">
+        <input class="np-input pg-auth__input" id="login-pass" name="password" type="password" autocomplete="current-password" spellcheck="false" required />
+        <span class="np-input-wrap__end"><NpIconButton Icon="eye" Label="显示密码" Pressed="false" aria-controls="login-pass" data-np-reveal="login-pass" /></span>
       </div>
     </div>
+    <div class="pg-auth__submit">
+      <label class="np-check pg-auth__remember"><input type="checkbox" name="remember" value="1" /><span class="np-check__text">记住我</span></label>
+      <button type="submit" class="np-btn np-btn--primary">登录</button>
+    </div>
+  </form>
 
-    <form method="post" action="/account/login" class="np-fields pg-auth__form">
-      <AntiforgeryToken />
-      <input type="hidden" name="returnUrl" value="@(AdminPaths.Local(ReturnUrl) ?? AdminPaths.Root)" />
-      <input type="hidden" name="failureUrl" value="@AdminPaths.Login" />
-      <div class="np-field">
-        <label class="np-label" for="login-user">登录名或邮箱</label>
-        <input class="np-input np-input--lg" id="login-user" name="userName" value="@UserName" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus />
-      </div>
-      <div class="np-field">
-        <div class="np-row pg-auth__label-row">
-          <label class="np-label" for="login-pass">密码</label>
-          <span class="pg-auth__forgot" aria-disabled="true">忘记密码？</span>
-        </div>
-        <div class="np-input-wrap np-input-wrap--end">
-          <input class="np-input np-input--lg" id="login-pass" name="password" type="password" autocomplete="current-password" required />
-          <span class="np-input-wrap__end"><NpIconButton Icon="eye" Label="显示密码" Pressed="false" aria-controls="login-pass" data-np-reveal="login-pass" /></span>
-        </div>
-      </div>
-      <label class="np-check"><input type="checkbox" name="remember" value="1" checked /><span class="np-check__text">保持登录</span></label>
-      <NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Lg" Block>登录</NpButton>
-    </form>
-  </section>
-
-  <div class="pg-auth__below">
-    <a class="np-link-icon" href="/" data-enhance-nav="false"><NpIcon Name="arrow-left" Size="16" />返回@(Admin.Site.Name)</a>
-  </div>
+  <p class="pg-auth__back"><a href="/" data-enhance-nav="false">&larr; 返回到 @Admin.Site.Name</a></p>
 </div>
-<p class="pg-auth__powered">
-  <svg class="np-logo np-logo--muted" width="16" height="16" viewBox="0 0 28 28" aria-hidden="true"><rect class="np-logo__box" width="28" height="28" rx="7"></rect><path class="np-logo__mark" d="M9.5 19V9l9 10V9"></path></svg>由 NetPress 驱动
-</p>
 
 @code {
     /// <summary>登录后回到的站内路径。</summary>
@@ -63,8 +55,6 @@
     /// <summary>失败时回填的登录名。</summary>
     [SupplyParameterFromQuery(Name = "userName")]
     public string? UserName { get; set; }
-
-    private string Initial => Admin.Site.Name.Length > 0 ? Admin.Site.Name[..1] : "N";
 
     protected override void OnInitialized()
     {
