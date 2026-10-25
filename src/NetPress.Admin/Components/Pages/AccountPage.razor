@@ -1,12 +1,15 @@
-@* 个人资料（照 WordPress profile.php）：整页 form-table，分区「显示名称 / 联系信息 / 关于您自己」→「更新个人资料」，
-   「账户管理」（当前密码 / 新密码 / 重复新密码 →「设置新密码」），「个人访问令牌」（照「应用程序密码」：一句说明、新建表单、列表表格 + 吊销）。
-   一页三个互不相干的命名表单——资料、修改密码、新建令牌。每个都由 Blazor 的表单处理接 POST，
-   没通过时用户填的值原样回到页面，成功就写闪存 cookie 并跳回本页。新建令牌的明文只在创建那一次的响应里（对话框）渲染，
-   不进闪存 cookie、不进地址。吊销是纯动作：隐藏的 POST 表单提交到 /admin/_actions/account。登录即可打开。 *@
+@* 个人资料（照 WordPress profile.php）：整页 form-table，分区「显示名称 / 联系信息 / 关于您自己 / 账户管理」→「更新个人资料」，
+   之后是「个人访问令牌」（照「应用程序密码」：一句说明、新建表单、列表表格 + 吊销 / 全部吊销）。
+   账户管理照 profile.php：「新密码」平时只有「设置新密码」按钮，点了才露出密码区（生成的密码明文显示、强度条、隐藏 / 取消），「重复新密码」有脚本时藏起来、
+   提交时自动填，弱密码要勾「确认使用弱密码」；NetPress 改密码还要当前密码，那一行在密码区打开时才出现（npui.js behaviors/password.ts）。
+   改密码跟着「更新个人资料」一起提交（同 WordPress）：先核对密码再存资料，改成后用新安全戳重发当前浏览器的 cookie，别处的登录失效、这里保持登录。
+   「会话」：注销除此之外的所有会话——有脚本时就地完成（behaviors/account.ts），没有脚本时提交到 /admin/_actions/account。
+   两个命名表单——资料（含密码）、新建令牌——都由 Blazor 的表单处理接 POST，没通过时用户填的值原样回到页面（密码不回显），成功就写闪存 cookie 跳回本页。
+   新建令牌有脚本时就地完成：明文在表单下面的提示里出现一次（带「复制」），新行插到表格最上面；没有脚本时明文只在创建那一次的响应里（对话框）。
+   吊销是纯动作：有脚本时就地删行并出提示，没有脚本时隐藏的 POST 表单提交到 /admin/_actions/account。登录即可打开。 *@
 @page "/admin/account"
 @inherits AdminPage
 @inject AccountService Account
-@inject AdminClock Clock
 @inject NavigationManager Navigation
 <PageTitle>个人资料 · @Admin.Site.Name</PageTitle>
 @if (_model is null)
@@ -16,23 +19,22 @@
 @{
   var m = _model;
   var profile = m.Profile;
-  var password = m.Password;
   var token = m.Token;
 }
 <NpPageHeader Title="个人资料" />
 
-@* 吊销令牌：表格里的按钮用 form 属性挂到这张表上 *@
+@* 吊销令牌、注销会话：表格里与会话行的按钮用 form 属性挂到这张表上 *@
 <form method="post" action="@Endpoints.AccountActionEndpoints.Path" id="np-account-actions" class="np-sr">
   <AntiforgeryToken />
   <input type="hidden" name="returnUrl" value="@AdminPaths.Account" />
 </form>
 
-<form method="post" @formname="profile" @onsubmit="SaveProfileAsync" id="np-account-profile" class="pg-account">
+<form method="post" @formname="profile" @onsubmit="SaveProfileAsync" id="np-account-profile" class="pg-account" data-np-confirm-leave>
   <AntiforgeryToken />
   <input type="hidden" name="version" value="@profile.Version" />
-  @if (m.ProfileErrors.Count > 0)
+  @if (m.ProfileErrors.Count > 0 || m.PasswordErrors.Count > 0)
   {
-    <NpErrorSummary Errors="m.ProfileErrors" />
+    <NpErrorSummary Errors="@([.. m.PasswordErrors, .. m.ProfileErrors])" />
   }
   <h2 class="np-settings__title">显示名称</h2>
   <NpSettings>
@@ -69,44 +71,39 @@
       <NpMediaField Id="np-account-avatar" Name="avatarMediaId" Value="@profile.AvatarMediaId" Url="@m.AvatarUrl" FileName="@m.AvatarName" />
     </NpSettingsRow>
   </NpSettings>
+
+  <h2 class="np-settings__title">账户管理</h2>
+  <NpSettings>
+    <NpSettingsRow For="np-account-new" Label="新密码" id="password">
+      <PasswordField Id="np-account-new" Name="newPassword" GenerateLabel="设置新密码" Collapsible Open="@(m.PasswordErrors.Count > 0)" />
+    </NpSettingsRow>
+    <NpSettingsRow For="np-account-confirm" Label="重复新密码" data-np-pw-confirm="np-account-new">
+      <NpInput Id="np-account-confirm" Name="confirmPassword" Type="password" Error="@m.ConfirmError" Help="再输入一遍新密码。" autocomplete="new-password" />
+    </NpSettingsRow>
+    <NpSettingsRow Label="确认密码" class="pg-user__weak" data-np-pw-weak="np-account-new" hidden>
+      <label class="np-check"><input type="checkbox" name="pw_weak" /><span class="np-check__text">确认使用弱密码</span></label>
+    </NpSettingsRow>
+    @* NetPress 改密码要先核对当前密码（WordPress 没有这一行）：密码区打开时才出现 *@
+    <NpSettingsRow For="np-account-current" Label="当前密码" data-np-pw-extra="np-account-new">
+      <NpInput Id="np-account-current" Name="currentPassword" Type="password" ShowPassword Error="@m.CurrentError" autocomplete="current-password" />
+    </NpSettingsRow>
+    <NpSettingsRow Label="会话" class="pg-user__sessions">
+      <div class="pg-user__sessions-box" aria-live="assertive">
+        <button type="submit" class="np-btn" form="np-account-actions" name="action" value="@Endpoints.AccountActionEndpoints.DestroySessions" data-np-sessions>注销除此之外的所有会话</button>
+        <span class="np-help">如果您丢失了您的手机或是在公共电脑上登录了您的账户，您可以立即注销其他设备的登陆状态，并只保留此处的登录状态。</span>
+      </div>
+    </NpSettingsRow>
+  </NpSettings>
   <p class="pg-account__submit">
-    <NpButton Type="submit" Variant="NpVariant.Primary">更新个人资料</NpButton>
+    <NpButton Type="submit" Variant="NpVariant.Primary" data-np-pw-submit>更新个人资料</NpButton>
   </p>
 </form>
 
-<form method="post" @formname="password" @onsubmit="ChangePasswordAsync" id="np-account-password" class="pg-account">
-  <AntiforgeryToken />
-  <h2 class="np-settings__title">账户管理</h2>
-  @if (m.PasswordErrors.Count > 0)
-  {
-    <NpErrorSummary Errors="m.PasswordErrors" />
-  }
-  <NpSettings>
-    <NpSettingsRow For="np-account-current" Label="当前密码">
-      <NpInput Id="np-account-current" Name="currentPassword" Type="password" ShowPassword Value="@password.Current" Error="@m.CurrentError" autocomplete="current-password" />
-    </NpSettingsRow>
-    <NpSettingsRow For="np-account-new" Label="新密码">
-      <NpInput Id="np-account-new" Name="newPassword" Type="password" ShowPassword Value="@password.Fresh" Help="至少 8 位。" autocomplete="new-password" />
-      @if (m.Strength is { } strength)
-      {
-        <div class="pg-account__strength">
-          <NpProgress Value="@strength.Percent" Tone="@strength.Tone" Label="密码强度" />
-          <span class="np-help">强度：@strength.Label</span>
-        </div>
-      }
-    </NpSettingsRow>
-    <NpSettingsRow For="np-account-confirm" Label="重复新密码">
-      <NpInput Id="np-account-confirm" Name="confirmPassword" Type="password" Value="@password.Confirm" Error="@m.ConfirmError" Help="再输入一遍新密码。" autocomplete="new-password" />
-      <NpButton Type="submit">设置新密码</NpButton>
-    </NpSettingsRow>
-  </NpSettings>
-</form>
-
-<section id="np-account-tokens" class="pg-account pg-account__tokens" aria-labelledby="np-account-tokens-title">
+<section id="np-account-tokens" class="pg-account pg-account__tokens" aria-labelledby="np-account-tokens-title" data-np-tokens>
   <h2 class="np-settings__title" id="np-account-tokens-title">个人访问令牌</h2>
   <p class="pg-account__desc">个人访问令牌让程序（脚本、REST API 客户端）不用你的密码就能以你的身份调用接口，可以随时吊销。令牌只在创建时显示一次。</p>
 
-  <form method="post" @formname="token" @onsubmit="CreateTokenAsync">
+  <form method="post" @formname="token" @onsubmit="CreateTokenAsync" data-np-token-form>
     <AntiforgeryToken />
     @if (m.TokenErrors.Count > 0)
     {
@@ -141,7 +138,8 @@
       </NpSettingsRow>
     </NpSettings>
     <p class="pg-account__submit">
-      <NpButton Type="submit" Disabled="@m.TokenSession">创建令牌</NpButton>
+      <NpButton Type="submit" Disabled="@m.TokenSession" data-np-token-create>创建令牌</NpButton>
+      <span class="np-spinner np-spinner--sm" hidden data-np-token-spinner></span>
       @if (m.TokenSession)
       {
         <span class="np-help">用令牌登录时不能建令牌。</span>
@@ -158,36 +156,20 @@
       }
       @foreach (var row in m.Tokens)
       {
-        var item = row.Token;
-        <tr class="@(row.Expired ? "is-dim" : null)">
-          <td><strong>@item.Name</strong></td>
-          <td><code>@("np_" + item.Prefix)</code></td>
-          <td>@(row.Scopes.Count == 0 ? "与我相同" : string.Join(", ", row.Scopes))</td>
-          <td>@row.ExpiresLabel</td>
-          <td>
-            @if (item.LastUsedAt is { } used)
-            {
-              <time datetime="@used.ToString("O")" title="@Clock.Full(used)">@Clock.Brief(used)</time>
-            }
-            else
-            {
-              <text>—</text>
-            }
-          </td>
-          <td><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Clock.Brief(item.CreatedAt)</time></td>
-          <td class="np-col-actions">
-            <button type="submit" form="np-account-actions" name="action" value="@(Endpoints.AccountActionEndpoints.Revoke + item.Id)" class="np-btn np-btn--sm np-btn--danger-quiet" data-np-confirm="@("吊销「" + item.Name + "」？用它的程序会立刻失效。")">吊销</button>
-          </td>
-        </tr>
+        <TokenRow Row="row" />
       }
     </ChildContent>
     <Footer>@TokenHeader</Footer>
   </NpTable>
+  @* WordPress 的「撤消所有应用程序密码」：一个令牌都没有时藏着（就地新建后由脚本露出来） *@
+  <p class="pg-account__revoke-all" hidden="@(m.Tokens.Count == 0)">
+    <button type="submit" class="np-btn np-btn--danger-quiet" form="np-account-actions" name="action" value="@Endpoints.AccountActionEndpoints.RevokeAll" data-np-confirm="您确定要吊销所有令牌吗？此操作无法撤消。" data-np-token-revoke-all>吊销全部令牌</button>
+  </p>
 </section>
 
 @if (m.Created is { } created)
 {
-  @* 明文只在这一次的响应里：没有跳转、没有闪存 cookie；「我已保存」是回到本页的普通链接，再打开就看不到了 *@
+  @* 没有脚本时：明文只在这一次的响应里——没有跳转、没有闪存 cookie；「我已保存」是回到本页的普通链接，再打开就看不到了 *@
   <div class="pg-scrim" data-np-scrim>
     <NpDialog Id="np-account-secret" Open Title="令牌已创建" Sub="@created.Token.Name">
       <ChildContent>
@@ -231,10 +213,11 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // POST 也要先把三张表单渲染出来（Blazor 按 @formname 找表单再派发提交），处理器没通过时再用用户填的值重组
+        // POST 也要先把两张表单渲染出来（Blazor 按 @formname 找表单再派发提交），处理器没通过时再用用户填的值重组
         _model = await Account.LoadAsync(Aborted);
     }
 
+    /// <summary>「更新个人资料」：填了新密码就先改密码（核对当前密码、两次一致、规则），改成了再存资料（同 WordPress 一张表单一起提交）。</summary>
     private async Task SaveProfileAsync()
     {
         if (_model is not { } model || HttpContext is null)
@@ -242,42 +225,40 @@
             return;
         }
 
-        var input = AccountService.ParseProfile(HttpContext.Request.Form, model.User);
-        var outcome = await Account.SaveProfileAsync(input, Aborted);
-        if (outcome is AccountOutcome.Saved saved)
+        var form = HttpContext.Request.Form;
+        var input = AccountService.ParseProfile(form, model.User);
+        var password = AccountService.ParsePassword(form);
+        var changed = false;
+        if (password.Fresh.Length > 0)
         {
-            AdminFlash.Success(HttpContext.Response, saved.Message);
+            // 改密码会换安全戳：先取当前 cookie，改完用新戳重发，当前浏览器保持登录
+            var session = await AdminSessions.CurrentAsync(HttpContext);
+            var outcome = await Account.ChangePasswordAsync(password, Aborted);
+            if (outcome is not AccountOutcome.Saved)
+            {
+                _model = model with
+                {
+                    Profile = input,
+                    PasswordErrors = Summary(outcome),
+                    CurrentError = FieldError(outcome, AccountService.Fields.Current),
+                    ConfirmError = FieldError(outcome, AccountService.Fields.Confirm),
+                };
+                return;
+            }
+
+            await AdminSessions.ReissueAsync(HttpContext, session, model.User.Id, model.User.UserName);
+            changed = true;
+        }
+
+        var saved = await Account.SaveProfileAsync(input, Aborted);
+        if (saved is AccountOutcome.Saved ok)
+        {
+            AdminFlash.Success(HttpContext.Response, changed ? "已改密码。" : ok.Message);
             Navigation.NavigateTo(AdminPaths.Account);
             return;
         }
 
-        _model = model with { Profile = input, ProfileErrors = Summary(outcome) };
-    }
-
-    private async Task ChangePasswordAsync()
-    {
-        if (_model is not { } model || HttpContext is null)
-        {
-            return;
-        }
-
-        var input = AccountService.ParsePassword(HttpContext.Request.Form);
-        var outcome = await Account.ChangePasswordAsync(input, Aborted);
-        if (outcome is AccountOutcome.Saved saved)
-        {
-            AdminFlash.Success(HttpContext.Response, saved.Message);
-            Navigation.NavigateTo(AdminPaths.Account);
-            return;
-        }
-
-        _model = model with
-        {
-            Password = input,
-            PasswordErrors = Summary(outcome),
-            CurrentError = FieldError(outcome, AccountService.Fields.Current),
-            ConfirmError = FieldError(outcome, AccountService.Fields.Confirm),
-            Strength = AccountService.Measure(input.Fresh),
-        };
+        _model = model with { Profile = input, ProfileErrors = Summary(saved), PasswordErrors = changed ? ["密码已改，资料没有保存。"] : [] };
     }
 
     private async Task CreateTokenAsync()

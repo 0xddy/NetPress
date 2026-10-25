@@ -1,8 +1,14 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NetPress.Admin.Components.Shared;
 using NetPress.Admin.Services;
 using NetPress.Comments;
 using NetPress.Contents;
@@ -11,9 +17,15 @@ using NetPress.Users;
 namespace NetPress.Admin.Endpoints;
 
 /// <summary>
-/// 评论审核页（35 P08）的表单动作：行操作、批量操作与行内回复都提交到 <c>POST /admin/_actions/comments</c>，做完写闪存 cookie、302 回列表。
-/// 字段：<c>action</c>（<c>approve</c> / <c>pending</c> / <c>spam</c> / <c>trash</c> / <c>delete</c>，行操作把 ID 带在动作里 <c>approve:42</c>；
-/// 回复是 <c>reply:42</c> + <c>body</c>）、<c>ids</c>（多个）、<c>returnUrl</c>、防伪令牌。整页要 <c>comments:moderate</c>。
+/// 评论审核页（35 P08）的动作：行操作、批量操作、回复与快速编辑都提交到 <c>POST /admin/_actions/comments</c>。
+/// 字段：<c>action</c>（<c>approve</c> / <c>pending</c> / <c>spam</c> / <c>unspam</c> / <c>trash</c> / <c>untrash</c> / <c>delete</c>，行操作把 ID 带在动作里
+/// <c>approve:42</c>；回复是 <c>reply:42</c> + <c>body</c>；快速编辑是 <c>edit:42</c> + <c>body</c>，访客评论另有 <c>authorName</c> / <c>authorEmail</c>）、
+/// <c>ids</c>（批量，多个）、<c>from.{id}</c>（撤销时恢复到的状态）、<c>returnUrl</c>、防伪令牌。整页要 <c>comments:moderate</c>。
+/// <para>
+/// 表单提交（没有脚本）：做完 302 回 <c>returnUrl</c>，改状态的带 WordPress 那样的参数（<c>approved=1</c>、<c>trashed=2&amp;ids=…</c>），页面据此出提示；
+/// 回复与出错写闪存 cookie。带 <c>ajax=1</c>（npui.js 就地完成，照 WordPress 的 admin-ajax）：回 JSON <see cref="CommentActionResponse"/>——
+/// 新状态、发起页筛选下的各种计数、这篇内容的评论数，回复 / 快速编辑另带重画的那一行（<see cref="CommentRow"/>）。
+/// </para>
 /// </summary>
 public static class CommentActionEndpoints
 {
@@ -34,6 +46,8 @@ public static class CommentActionEndpoints
         HttpContext http,
         IAntiforgery antiforgery,
         ICommentStore comments,
+        IContentStore contents,
+        CommentListService lists,
         ICapabilityChecker checker,
         CancellationToken cancellationToken)
     {
@@ -44,6 +58,7 @@ public static class CommentActionEndpoints
         }
 
         var form = await http.Request.ReadFormAsync(cancellationToken);
+        var ajax = form["ajax"].ToString() == "1";
         var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? ListPath;
         try
         {
@@ -51,6 +66,12 @@ public static class CommentActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
+            if (ajax)
+            {
+                await JsonAsync(http, StatusCodes.Status400BadRequest, Fail("表单已过期，请刷新页面。"), cancellationToken);
+                return;
+            }
+
             AdminFlash.Error(http.Response, "表单已过期，请重试。");
             http.Response.Redirect(returnUrl);
             return;
@@ -67,7 +88,7 @@ public static class CommentActionEndpoints
         var colon = action.IndexOf(':', StringComparison.Ordinal);
         if (colon > 0)
         {
-            // 行操作与回复：approve:42、reply:42
+            // 行操作、回复与快速编辑：approve:42、reply:42、edit:42
             if (long.TryParse(action[(colon + 1)..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var single))
             {
                 ids.Add(single);
@@ -88,51 +109,97 @@ public static class CommentActionEndpoints
 
         if (ids.Count == 0)
         {
+            if (ajax)
+            {
+                await JsonAsync(http, StatusCodes.Status400BadRequest, Fail("没有选中任何项。"), cancellationToken);
+                return;
+            }
+
             AdminFlash.Error(http.Response, "没有选中任何项。");
             http.Response.Redirect(returnUrl);
             return;
         }
 
-        if (action == CommentListService.Actions.Reply)
+        var query = ListQuery.Parse(returnUrl);
+        if (ajax)
         {
-            await ReplyAsync(http, comments, ids[0], form["body"].ToString(), cancellationToken);
-        }
-        else
-        {
-            await RunAsync(http, comments, action, ids, cancellationToken);
-        }
-
-        http.Response.Redirect(returnUrl);
-    }
-
-    private static async Task RunAsync(HttpContext http, ICommentStore comments, string action, List<long> ids, CancellationToken cancellationToken)
-    {
-        var (status, verb) = action switch
-        {
-            CommentListService.Actions.Approve => ((string?)CommentStatus.Approved, "通过"),
-            CommentListService.Actions.Pending => (CommentStatus.Pending, "打回待审"),
-            CommentListService.Actions.Spam => (CommentStatus.Spam, "标为垃圾"),
-            CommentListService.Actions.Trash => (CommentStatus.Trashed, "移到回收站"),
-            CommentListService.Actions.Delete => (null, "彻底删除"),
-            _ => ("?", "?"),
-        };
-        if (verb == "?")
-        {
-            AdminFlash.Error(http.Response, "不认识的操作。");
+            var response = action switch
+            {
+                CommentListService.Actions.Reply => await ReplyAsync(http, comments, contents, lists, query, ids[0], form, cancellationToken),
+                CommentListService.Actions.Edit => await EditAsync(http, comments, lists, query, ids[0], form, cancellationToken),
+                _ => await StatusAsync(comments, lists, query, action, ids[0], form, cancellationToken),
+            };
+            // 没做成（空正文、评论已不存在……）也回 200：脚本按 ok 判断，浏览器控制台不报资源加载失败（WordPress 的 admin-ajax 同样回 200）
+            await JsonAsync(http, StatusCodes.Status200OK, response, cancellationToken);
             return;
         }
 
-        var succeeded = 0;
+        switch (action)
+        {
+            case CommentListService.Actions.Reply:
+                var replied = await ReplyAsync(http, comments, contents, lists, query, ids[0], form, cancellationToken);
+                if (replied.Ok)
+                {
+                    AdminFlash.Success(http.Response, "已回复。");
+                }
+                else
+                {
+                    AdminFlash.Error(http.Response, replied.Error ?? "没有回复成。");
+                }
+
+                http.Response.Redirect(returnUrl);
+                return;
+            case CommentListService.Actions.Edit:
+                var edited = await EditAsync(http, comments, lists, query, ids[0], form, cancellationToken);
+                if (edited.Ok)
+                {
+                    AdminFlash.Success(http.Response, "已更新评论。");
+                }
+                else
+                {
+                    AdminFlash.Error(http.Response, edited.Error ?? "没有更新。");
+                }
+
+                http.Response.Redirect(returnUrl);
+                return;
+            default:
+                http.Response.Redirect(await RunAsync(http, comments, action, ids, form, returnUrl, cancellationToken));
+                return;
+        }
+    }
+
+    /// <summary>没有脚本时改状态（单条或批量）：做完回到发起页，地址带 WordPress 那样的结果参数。</summary>
+    private static async Task<string> RunAsync(HttpContext http, ICommentStore comments, string action, List<long> ids, IFormCollection form, string returnUrl, CancellationToken cancellationToken)
+    {
+        string? target;
+        try
+        {
+            target = CommentListService.TargetStatus(action);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            AdminFlash.Error(http.Response, "不认识的操作。");
+            return returnUrl;
+        }
+
+        var done = new List<(long Id, string From)>();
         var failed = 0;
         foreach (var id in ids)
         {
             try
             {
-                if (status is null)
+                var before = await comments.GetAsync(id, cancellationToken);
+                if (before is null)
+                {
+                    failed++;
+                    continue;
+                }
+
+                if (target is null)
                 {
                     if (await comments.DeleteAsync(id, cancellationToken))
                     {
-                        succeeded++;
+                        done.Add((id, before.Status));
                     }
                     else
                     {
@@ -142,8 +209,8 @@ public static class CommentActionEndpoints
                     continue;
                 }
 
-                await comments.SetStatusAsync(id, status, cancellationToken);
-                succeeded++;
+                await comments.SetStatusAsync(id, Restore(action, id, form) ?? target, cancellationToken);
+                done.Add((id, before.Status));
             }
             catch (ContentException)
             {
@@ -151,57 +218,264 @@ public static class CommentActionEndpoints
             }
         }
 
-        Report(http, verb, succeeded, failed);
+        if (done.Count == 0)
+        {
+            AdminFlash.Error(http.Response, failed == 1 ? "这条评论已不存在。" : $"{failed} 条评论都已不存在。");
+            return returnUrl;
+        }
+
+        if (failed > 0)
+        {
+            AdminFlash.Set(http.Response, "warning", $"{failed} 条评论已不存在。");
+        }
+
+        // 照 WordPress：approved=1、unapproved=…、spammed=2&ids=…（「撤销」要知道每条原来是什么状态：id:状态）
+        var query = ListQuery.Parse(returnUrl);
+        foreach (var key in CommentListService.NoticeKeys)
+        {
+            query = ListQuery.Parse(query.With(key, null, resetPage: false));
+        }
+
+        var param = action switch
+        {
+            CommentListService.Actions.Approve => "approved",
+            CommentListService.Actions.Pending => "unapproved",
+            CommentListService.Actions.Spam => "spammed",
+            CommentListService.Actions.Unspam => "unspammed",
+            CommentListService.Actions.Trash => "trashed",
+            CommentListService.Actions.Untrash => "untrashed",
+            _ => "deleted",
+        };
+        var url = query.With(param, done.Count.ToString(CultureInfo.InvariantCulture), resetPage: false);
+        if (action is CommentListService.Actions.Spam or CommentListService.Actions.Trash)
+        {
+            url = ListQuery.Parse(url).With("ids", string.Join(',', done.Select(static d => d.Id.ToString(CultureInfo.InvariantCulture) + ":" + d.From)), resetPage: false);
+        }
+
+        return url;
     }
 
-    private static async Task ReplyAsync(HttpContext http, ICommentStore comments, long parentId, string body, CancellationToken cancellationToken)
+    /// <summary>撤销移到回收站 / 标为垃圾时恢复到的状态：表单里 <c>from.{id}</c> 给了原状态就回到它，否则（WordPress 记着原状态，NetPress 不记）回到已批准。</summary>
+    private static string? Restore(string action, long id, IFormCollection form)
     {
+        if (action is not CommentListService.Actions.Untrash and not CommentListService.Actions.Unspam)
+        {
+            return null;
+        }
+
+        var from = form["from." + id.ToString(CultureInfo.InvariantCulture)].ToString();
+        return CommentStatus.IsKnown(from) && from != CommentStatus.Trashed && from != CommentStatus.Spam ? from : null;
+    }
+
+    /// <summary>就地改状态（行操作与撤销）。</summary>
+    private static async Task<CommentActionResponse> StatusAsync(ICommentStore comments, CommentListService lists, ListQuery query, string action, long id, IFormCollection form, CancellationToken cancellationToken)
+    {
+        string? target;
+        try
+        {
+            target = CommentListService.TargetStatus(action);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return Fail("不认识的操作。");
+        }
+
+        var before = await comments.GetAsync(id, cancellationToken);
+        if (before is null)
+        {
+            return Fail("这条评论已不存在。");
+        }
+
+        string? status;
+        try
+        {
+            if (target is null)
+            {
+                await comments.DeleteAsync(id, cancellationToken);
+                status = null;
+            }
+            else
+            {
+                // 撤销：回到原来的状态（脚本把原状态放在 from.{id} 里）
+                var restored = form["from." + id.ToString(CultureInfo.InvariantCulture)].ToString();
+                status = (await comments.SetStatusAsync(id, CommentStatus.IsKnown(restored) ? restored : target, cancellationToken)).Status;
+            }
+        }
+        catch (ContentException)
+        {
+            return Fail("这条评论已不存在。");
+        }
+
+        return await DoneAsync(lists, query, id, before.ContentId, status, cancellationToken);
+    }
+
+    /// <summary>回复：照 wp_ajax_replyto_comment——内容没发布不能回复；回复待审的那条时先批准它（「批准并回复」）。</summary>
+    private static async Task<CommentActionResponse> ReplyAsync(HttpContext http, ICommentStore comments, IContentStore contents, CommentListService lists, ListQuery query, long parentId, IFormCollection form, CancellationToken cancellationToken)
+    {
+        var body = form["body"].ToString();
         if (string.IsNullOrWhiteSpace(body))
         {
-            AdminFlash.Error(http.Response, "回复不能为空。");
-            return;
+            return Fail("请输入您的评论文字。");
         }
 
         var parent = await comments.GetAsync(parentId, cancellationToken);
         if (parent is null)
         {
-            AdminFlash.Error(http.Response, "这条评论已不存在。");
-            return;
+            return Fail("这条评论已不存在。");
+        }
+
+        if (await contents.GetAsync(parent.ContentId, cancellationToken) is not { IsPublished: true })
+        {
+            return Fail("您不能回复草稿文章上的评论。");
+        }
+
+        long? approvedParent = null;
+        try
+        {
+            if (parent.Status == CommentStatus.Pending)
+            {
+                await comments.SetStatusAsync(parent.Id, CommentStatus.Approved, cancellationToken);
+                approvedParent = parent.Id;
+            }
+
+            var result = await comments.SaveAsync(
+                new CommentDraft(parent.ContentId) { ParentId = parent.Id, UserId = http.User.GetUserId(), Body = body },
+                cancellationToken);
+            if (result.Vetoed || result.Comment is null)
+            {
+                return Fail(result.Messages.Count > 0 ? result.Messages[0] : "没有回复成。");
+            }
+
+            var done = await DoneAsync(lists, query, result.Comment.Id, parent.ContentId, result.Comment.Status, cancellationToken);
+            return done with { Row = await RenderRowAsync(http, lists, query, result.Comment.Id, cancellationToken), ParentApproved = approvedParent };
+        }
+        catch (ContentException)
+        {
+            return Fail("没有回复成。");
+        }
+    }
+
+    /// <summary>快速编辑：改正文；访客评论连名字与邮箱一起改（登录用户的跟着账户走）。</summary>
+    private static async Task<CommentActionResponse> EditAsync(HttpContext http, ICommentStore comments, CommentListService lists, ListQuery query, long id, IFormCollection form, CancellationToken cancellationToken)
+    {
+        var body = form["body"].ToString();
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return Fail("请输入您的评论文字。");
+        }
+
+        var comment = await comments.GetAsync(id, cancellationToken);
+        if (comment is null)
+        {
+            return Fail("这条评论已不存在。");
+        }
+
+        var draft = comment.ToDraft() with { Body = body };
+        if (comment.UserId is null)
+        {
+            draft = draft with
+            {
+                AuthorName = form.ContainsKey("authorName") ? form["authorName"].ToString() : comment.AuthorName,
+                AuthorEmail = form.ContainsKey("authorEmail") ? form["authorEmail"].ToString() : comment.AuthorEmail,
+            };
         }
 
         try
         {
-            var result = await comments.SaveAsync(
-                new CommentDraft(parent.ContentId) { ParentId = parent.Id, UserId = http.User.GetUserId(), Body = body },
-                cancellationToken);
-            if (result.Vetoed)
+            var result = await comments.SaveAsync(draft, cancellationToken);
+            if (result.Vetoed || result.Comment is null)
             {
-                AdminFlash.Error(http.Response, result.Messages.Count > 0 ? result.Messages[0] : "没有回复成。");
+                return Fail(result.Messages.Count > 0 ? result.Messages[0] : "没有更新。");
             }
-            else
-            {
-                AdminFlash.Success(http.Response, "已回复。");
-            }
+
+            var done = await DoneAsync(lists, query, id, comment.ContentId, result.Comment.Status, cancellationToken);
+            return done with { Row = await RenderRowAsync(http, lists, query, id, cancellationToken) };
+        }
+        catch (ContentConflictException)
+        {
+            return Fail("这条评论刚被人改过，刷新页面再试。");
         }
         catch (ContentException)
         {
-            AdminFlash.Error(http.Response, "没有回复成。");
+            return Fail("没有更新。");
         }
     }
 
-    private static void Report(HttpContext http, string verb, int succeeded, int failed)
+    private static async Task<CommentActionResponse> DoneAsync(CommentListService lists, ListQuery query, long id, long contentId, string? status, CancellationToken cancellationToken)
     {
-        if (succeeded == 0)
+        var counts = await lists.CountsAsync(query, cancellationToken);
+        var (approved, pending) = await lists.TallyAsync(contentId, cancellationToken);
+        return new CommentActionResponse
         {
-            AdminFlash.Error(http.Response, failed == 1 ? $"没有{verb}这一条（已不存在）。" : $"{failed} 条都没有{verb}（已不存在）。");
-        }
-        else if (failed == 0)
+            Ok = true,
+            Id = id,
+            Status = status,
+            Counts = counts,
+            Post = new CommentPostTally(contentId, approved, pending),
+        };
+    }
+
+    /// <summary>用评论页同一个组件把一行画成 HTML（HtmlRenderer，跑在这次请求的服务作用域里）。</summary>
+    private static async Task<string?> RenderRowAsync(HttpContext http, CommentListService lists, ListQuery query, long id, CancellationToken cancellationToken)
+    {
+        // 没有脚本的表单提交整页回来，用不着这一行
+        if (http.Request.Form["ajax"].ToString() != "1" || await lists.RowAsync(id, query, cancellationToken) is not { } row)
         {
-            AdminFlash.Success(http.Response, succeeded == 1 ? $"已{verb}。" : $"已{verb} {succeeded} 条。");
+            return null;
         }
-        else
+
+        await using var renderer = new HtmlRenderer(http.RequestServices, http.RequestServices.GetRequiredService<ILoggerFactory>());
+        return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            AdminFlash.Set(http.Response, "warning", $"已{verb} {succeeded} 条，{failed} 条失败。");
-        }
+            var output = await renderer.RenderComponentAsync<CommentRow>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(CommentRow.Row)] = row }));
+            return output.ToHtmlString();
+        });
+    }
+
+    private static CommentActionResponse Fail(string error) => new() { Ok = false, Error = error };
+
+    private static Task JsonAsync(HttpContext http, int status, CommentActionResponse body, CancellationToken cancellationToken)
+    {
+        http.Response.StatusCode = status;
+        http.Response.Headers.CacheControl = "no-store";
+        return http.Response.WriteAsJsonAsync(body, CommentActionJsonContext.Default.CommentActionResponse, cancellationToken: cancellationToken);
     }
 }
+
+/// <summary>一篇内容下的评论数（「回复至」列的气泡）。</summary>
+/// <param name="Id">内容 ID。</param>
+/// <param name="Approved">已批准。</param>
+/// <param name="Pending">待审。</param>
+public sealed record CommentPostTally(long Id, int Approved, int Pending);
+
+/// <summary>就地完成一个评论动作的结果。</summary>
+public sealed record CommentActionResponse
+{
+    /// <summary>做成了没有。</summary>
+    public bool Ok { get; init; }
+
+    /// <summary>动的那条评论（回复时是新评论）。</summary>
+    public long? Id { get; init; }
+
+    /// <summary>新状态；永久删除为 <see langword="null"/>。</summary>
+    public string? Status { get; init; }
+
+    /// <summary>没做成的原因（WordPress 的原话）。</summary>
+    public string? Error { get; init; }
+
+    /// <summary>发起页筛选下的各种计数。</summary>
+    public CommentCounts? Counts { get; init; }
+
+    /// <summary>这篇内容下的评论数。</summary>
+    public CommentPostTally? Post { get; init; }
+
+    /// <summary>回复 / 快速编辑后重画的那一行（<c>&lt;tr&gt;</c>）。</summary>
+    public string? Row { get; init; }
+
+    /// <summary>回复时顺带批准的那条（被回复的待审评论）。</summary>
+    public long? ParentApproved { get; init; }
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(CommentActionResponse))]
+internal sealed partial class CommentActionJsonContext : JsonSerializerContext;

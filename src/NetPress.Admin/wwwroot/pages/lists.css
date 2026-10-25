@@ -11,6 +11,9 @@
 .pg-users__table { min-width: 640px; }
 .pg-users__col-role { width: 15%; }
 .pg-users__avatar { float: left; margin: 1px 10px 0 0; }
+/* 「将角色变更为…」+「更改」（users.php 的 .alignleft.actions）：与批量操作那组隔开 17（工具条间距 6 + 11），组内 6 */
+.pg-users__role-change { display: inline-flex; align-items: center; gap: 6px; margin-left: 11px; }
+.pg-users__role-change .np-select { width: auto; }
 .pg-users__subtitle { padding-left: 25px; color: var(--npa-text-2); font-size: var(--npa-fs-lg); line-height: 1; }
 /* 删除确认页（users.php?action=delete）：段落、归属下拉、「确认删除」 */
 .pg-users-delete p { margin: 1em 0; }
@@ -41,12 +44,40 @@
 .pg-comments__post-view { font-size: var(--npa-fs-sm); }
 .pg-comments__count { display: inline-flex; align-items: flex-start; margin-top: 5px; white-space: nowrap; }
 :where(.np-app) a.np-comment-count__pending:hover { background: var(--npa-danger-solid-hover); }
-/* 行内回复（#replyrow）：整行宽，标题 13 粗体，文本框，「回复」+「取消」 */
-.np-table tbody tr.pg-comments__reply-row > td { padding: 2px; background: var(--npa-surface-subtle); }
-.pg-comments__reply-row .np-reply-box { max-width: none; margin: 0; padding: 0; gap: 6px; border: 0; background: none; }
-.pg-comments__reply-title { padding: 0.2em 5px 0; font-weight: var(--npa-fw-semibold); line-height: 1.4; color: var(--npa-text-heading); }
-.pg-comments__reply-row .np-textarea { width: 100%; min-height: 120px; }
-.pg-comments__reply-actions { display: flex; align-items: center; gap: 8px; padding: 6px 0 4px; }
+/* 行操作：「全部」视图里批准与驳回都画，按行状态显示其一（WordPress：.approve 只在 .unapproved 行里出现，.unapproved .unapprove 藏起来）；
+   它俩是第一组，第二个前面不画竖线 */
+.pg-comments__table tr:not(.is-unapproved) .pg-comments__act--approve,
+.pg-comments__table tr.is-unapproved .pg-comments__act--unapprove { display: none; }
+.np-row-actions > .pg-comments__act--approve + .pg-comments__act--unapprove::before { content: none; }
+/* 撤销行（#undo-{id}：浅灰底，20 方头像在前，「某某 的评论已移动至回收站。撤销」） */
+.np-table tbody tr.pg-comments__undo-row > td { background: var(--npa-surface-subtle); }
+.pg-comments__undo-inside { margin: 1px 8px 1px 0; line-height: 1.23076923; }
+.pg-comments__undo-inside .pg-comments__avatar { float: none; width: 20px; height: 20px; margin: 0 8px 0 0; vertical-align: middle; }
+/* 「撤销」是普通链接的样子（WordPress 的 .undo a：主题色、不带下划线） */
+.pg-comments__undo { min-height: 0; padding: 0; border: 0; background: none; color: var(--npa-link); font: inherit; line-height: inherit; text-decoration: none; vertical-align: baseline; cursor: pointer; }
+.pg-comments__undo:hover { color: var(--npa-link-hover); }
+/* 就地回复 / 快速编辑（#replyrow）：td 内边距 2，透明底；标题 13 粗体；正文区 5 内边距，上面一条 #f6f7f7 的快捷标签栏，文本框高 120；
+   快速编辑多一排「显示名称 / 邮箱」（180 宽）；按钮区 5/7/10，按钮间距 5，转圈在后面；出错的提示在按钮下面（上 13、下 15） */
+.np-table tbody tr.pg-comments__reply-row > td { padding: 2px; background: transparent; }
+.pg-comments__reply { min-width: 0; margin: 0; padding: 0; border: 0; }
+.pg-comments__reply-title { padding: 0.2em 5px 0; font-weight: var(--npa-fw-semibold); line-height: 1.4; }
+.pg-comments__reply-body { padding: 5px; }
+.pg-comments__qt { display: flex; flex-wrap: wrap; min-height: 30px; padding: 3px; border: 1px solid var(--npa-border-light); background: var(--npa-surface-subtle); }
+.np-qt__button { min-height: 26px; margin: 2px; padding: 0 8px; border: 1px solid var(--npa-accent); border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-accent); font: inherit; font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-semibold); line-height: 24px; cursor: pointer; }
+.np-qt__button:hover { border-color: var(--npa-accent-hover); color: var(--npa-accent-hover); }
+/* 按钮字照 quicktags：i 斜体、link 下划线、del 删除线 */
+.np-qt__button[data-np-qt-tag="em"] { font-style: italic; }
+.np-qt__button[data-np-qt-tag="link"] { text-decoration: underline; }
+.np-qt__button[data-np-qt-tag="del"] { text-decoration: line-through; }
+.pg-comments__reply-text { display: block; width: 100%; height: 120px; font-family: var(--npa-font-mono); resize: vertical; }
+.pg-comments__qt + .pg-comments__reply-text { border-color: var(--npa-border-light); border-top: 0; border-radius: 0; }
+.pg-comments__edithead:not([hidden]) { display: flex; flex-wrap: wrap; }
+.pg-comments__edithead-field { display: inline-flex; align-items: center; gap: 4px; padding: 3px 0 2px 5px; }
+.pg-comments__edithead .np-input { width: 180px; height: 32px; min-height: 32px; }
+.pg-comments__edithead .np-input[readonly] { background: var(--npa-surface-subtle); }
+.pg-comments__reply-submit { padding: 5px 7px 10px; }
+.pg-comments__reply-actions { display: flex; align-items: center; gap: 5px; margin: 2px 0 0; }
+.pg-comments__reply-error { margin: 13px 0 15px; }
 
 /* ── 分类目录 / 标签（edit-tags.php：#col-left 35% + #col-right 65%，两栏各 6px 内边距；term.php 的 form-table） ── */
 .pg-terms__search { display: flex; justify-content: flex-end; }
@@ -88,6 +119,34 @@
 .pg-user__inline > .np-input, .pg-account__inline > .np-input { width: 25em; max-width: 100%; }
 /* form-table 里的文本框 500 宽（#profile-page textarea）、带「显示密码」的输入框也是 25em（控件都包在 np-field 里，共享规则够不着） */
 .pg-user__submit, .pg-account__submit { display: flex; align-items: center; gap: 8px; margin: 20px 0 0; padding: 10px 0; }
+/* 设密码（.wp-pwd，Shared/PasswordField）：生成按钮下面 1em 是密码区；密码框 25em、等宽、40 高，强度条贴在它下面（上 −1、25em 宽、3/5 内边距、居中、
+   空的时候看不见）；「隐藏」「取消」在右边，与密码框顶对齐、间距 5；按钮里眼睛图标与文字间距 4。大写锁定的提示在密码框下面（#fcf9e8 底、#f0c33c 边） */
+.np-pw-field { align-self: stretch; }
+.np-pw__generate { align-self: flex-start; }
+.np-pw__wrap { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 5px; margin-top: 1em; }
+.np-pw:not(.np-pw--collapsible) .np-pw__wrap:first-child { margin-top: 0; }
+.np-pw__field { display: flex; flex-direction: column; width: 25em; max-width: 100%; }
+.np-pw__input.np-input { width: 100%; min-height: 40px; font-family: var(--npa-font-mono); }
+.np-pw__input.is-short { border-color: var(--npa-pw-short-line); }
+.np-pw__input.is-bad { border-color: var(--npa-pw-bad-line); }
+.np-pw__input.is-good { border-color: var(--npa-pw-good-line); }
+.np-pw__input.is-strong { border-color: var(--npa-pw-strong-line); }
+.np-pw__input.np-input:focus { border-color: var(--npa-accent); }
+.np-pw__strength { box-sizing: border-box; width: calc(100% - 2px); margin: -1px 1px 5px; padding: 3px 5px; border: 1px solid var(--npa-pw-empty-line); border-radius: var(--npa-r-sm); background: var(--npa-pw-empty-bg); color: var(--npa-text-heading); text-align: center; opacity: 0; }
+.np-pw__strength.is-short { border-color: var(--npa-pw-short-line); background: var(--npa-pw-short-bg); opacity: 1; }
+.np-pw__strength.is-bad { border-color: var(--npa-pw-bad-line); background: var(--npa-pw-bad-bg); opacity: 1; }
+.np-pw__strength.is-good { border-color: var(--npa-pw-good-line); background: var(--npa-pw-good-bg); opacity: 1; }
+.np-pw__strength.is-strong { border-color: var(--npa-pw-strong-line); background: var(--npa-pw-strong-bg); opacity: 1; }
+/* npui 的 [hidden] / np-hide-if-no-js 规则在 cascade layer 里，压不过这里的 display：自己写一遍 */
+.np-pw__wrap[hidden], .np-pw__icon[hidden] { display: none; }
+:root.np-js .np-pw__toggle, :root.np-js .np-pw__cancel { display: inline-flex; align-items: center; column-gap: 4px; min-height: 40px; }
+.np-pw__icon { display: inline-flex; }
+.np-pw__caps { position: relative; top: -4px; padding: 3px 5px; border: 1px solid var(--npa-warning-line); border-radius: var(--npa-r-sm); background: var(--npa-warning-bg); color: var(--npa-text-heading); }
+.np-pw__caps-icon { display: inline-flex; justify-content: center; width: 20px; margin-right: 5px; }
+/* 「确认使用弱密码」、会话一行：复选框 + 文字；会话按钮下面一句说明 */
+.pg-user__weak .np-check { margin: 0; }
+.pg-user__sessions-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pg-user__sessions-box .pg-account__notice { align-self: stretch; margin: 0; }
 
 /* ── 角色（没有 WordPress 对应页：列表照 edit-tags.php 复用 pg-terms 的两栏；编辑态照 term.php 的 form-table，每节能力一行） ── */
 .pg-roles__col-name { width: 25%; }
@@ -119,4 +178,11 @@
 .pg-account__exp:not(:has(input[name="expires"][value="custom"]:checked)) .pg-account__date { display: none; }
 .pg-account__strength { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--npa-sp-3); width: 25em; max-width: 100%; }
 .pg-account__secret { user-select: all; }
+/* 就地新建 / 吊销令牌后的提示（WordPress 的 .new-application-password-notice 与 notice is-dismissible）：表单下面；明文框 25em 等宽 + 「复制」+「已复制！」 */
+.pg-account__notice { margin: 1em 0; }
+.pg-account__display { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 0.5em; }
+.pg-account__display .np-input { width: 25em; max-width: 100%; }
+.pg-account__created p { margin: 0.5em 0; }
+.pg-account__copied { color: var(--npa-success-fg); }
+.pg-account__revoke-all { margin: 1em 0 0; }
 

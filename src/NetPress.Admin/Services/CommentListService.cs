@@ -16,12 +16,32 @@ namespace NetPress.Admin.Services;
 /// <param name="Alert">计数用警示色（待审有积压时）。</param>
 public sealed record CommentStatusTab(string? Key, string Label, int Count, string Url, bool IsCurrent, bool Alert);
 
-/// <summary>一条评论的行操作（提交到动作端点的按钮）。</summary>
+/// <summary>
+/// 一条评论的行操作（提交到动作端点的按钮）。有脚本时由 npui.js 就地完成（照 WordPress wp-lists.js）：
+/// <see cref="Kind"/> 为 <c>dim</c> 的（「全部」视图里的批准 / 驳回）底色闪一下、行换状态；<c>remove</c> 的行先上底色再淡出，
+/// 移到回收站 / 标为垃圾的在原处留一行「撤销」。
+/// </summary>
 /// <param name="Action">表单里 <c>action</c> 的值。</param>
 /// <param name="Label">按钮文字。</param>
 /// <param name="Class">按钮上的状态类（<c>is-success</c> / <c>is-danger</c>）。</param>
 /// <param name="Confirm">需要确认时的一句话。</param>
-public sealed record CommentRowAction(string Action, string Label, string? Class = null, string? Confirm = null);
+public sealed record CommentRowAction(string Action, string Label, string? Class = null, string? Confirm = null)
+{
+    /// <summary>WordPress 行操作的类名：approve / unapprove / spam / unspam / trash / untrash / delete。</summary>
+    public string Key { get; init; } = "";
+
+    /// <summary>就地完成的方式：<c>dim</c>（行换状态）或 <c>remove</c>（行淡出）。</summary>
+    public string Kind { get; init; } = "remove";
+
+    /// <summary>行的底色：<c>dim</c>（#e7e7d3）、<c>delete</c>（#faafaa）、<c>restore</c>（#66cc66），取值在令牌 <c>--npa-flash-*</c>。</summary>
+    public string Flash { get; init; } = "delete";
+
+    /// <summary>做完在原处留的撤销行：<c>trash</c> / <c>spam</c>；没有为 <see langword="null"/>。</summary>
+    public string? Undo { get; init; }
+
+    /// <summary>读屏名（「批准此评论」）。</summary>
+    public string? AriaLabel { get; init; }
+}
 
 /// <summary>评论表格的一行。</summary>
 public sealed record CommentListRow
@@ -74,27 +94,51 @@ public sealed record CommentListRow
     /// <summary>「展开全文」的地址；不折叠时为 <see langword="null"/>。</summary>
     public string? FullUrl { get; init; }
 
-    /// <summary>是否展开了回复框。</summary>
+    /// <summary>是否展开了回复框（没有脚本时的 <c>?reply=</c>）。</summary>
     public bool Replying { get; init; }
 
-    /// <summary>回复框的「回复」入口地址；已展开为 <see langword="null"/>。</summary>
+    /// <summary>回复框的「回复」入口地址；不能回复（垃圾、回收站）时为 <see langword="null"/>。</summary>
     public string? ReplyUrl { get; init; }
 
     /// <summary>收起回复框后的地址。</summary>
     public required string CancelUrl { get; init; }
 
+    /// <summary>能就地回复与快速编辑（不在垃圾、回收站里）。</summary>
+    public bool Inline { get; init; }
+
+    /// <summary>访客评论（快速编辑时名字与邮箱可改；登录用户的跟着账户走）。</summary>
+    public bool IsGuest { get; init; }
+
     /// <summary>状态标签：文字与色调。</summary>
     public (string Label, NpTone Tone, string? Icon) Status { get; init; }
 
-    /// <summary>行操作。</summary>
+    /// <summary>行操作（不含「回复」「快速编辑」，它们在第一个之后单独画）。</summary>
     public IReadOnlyList<CommentRowAction> Actions { get; init; } = [];
 }
+
+/// <summary>批量操作 / 没有脚本的行操作做完后，标题下面的那条提示（照 WordPress edit-comments.php 的 #moderated）。</summary>
+/// <param name="Lines">每一句；带撤销的给出撤销动作（<c>untrash</c> / <c>unspam</c>）。</param>
+/// <param name="Ids">撤销要带的评论 ID（逗号分隔）。</param>
+public sealed record CommentNotice(IReadOnlyList<(string Text, string? Undo)> Lines, string? Ids);
+
+/// <summary>某一刻的各种计数：标签页（受内容与搜索筛选影响）、全站待审（菜单气泡与管理栏）、当前视图条数。</summary>
+/// <param name="All">「全部」= 待审 + 已批准。</param>
+/// <param name="Pending">待审。</param>
+/// <param name="Approved">已批准。</param>
+/// <param name="Spam">垃圾。</param>
+/// <param name="Trashed">回收站。</param>
+/// <param name="PendingTotal">全站待审（不受筛选影响）。</param>
+/// <param name="Total">当前视图（状态 + 筛选）的条数。</param>
+public sealed record CommentCounts(int All, int Pending, int Approved, int Spam, int Trashed, int PendingTotal, int Total);
 
 /// <summary>评论审核页（35 P08）的数据。</summary>
 public sealed record CommentListModel
 {
-    /// <summary>当前地址状态。</summary>
+    /// <summary>当前地址状态（已去掉提示用的参数）。</summary>
     public required ListQuery Query { get; init; }
+
+    /// <summary>当前视图：状态值；「全部」为 <see langword="null"/>。</summary>
+    public string? View { get; init; }
 
     /// <summary>状态标签页。</summary>
     public required IReadOnlyList<CommentStatusTab> Tabs { get; init; }
@@ -126,13 +170,19 @@ public sealed record CommentListModel
     /// <summary>点「提交于」表头切换排序的地址。</summary>
     public string DateSortUrl { get; init; } = "";
 
+    /// <summary>空表时的一句（照 WordPress：回收站「回收站中没有评论。」、待审「尚无评论待审。」、其余「无评论。」）。</summary>
+    public string EmptyText { get; init; } = "无评论。";
+
+    /// <summary>批量操作做完的提示；没有为 <see langword="null"/>。</summary>
+    public CommentNotice? Notice { get; init; }
+
     /// <summary>是否有筛选在生效。</summary>
     public bool IsFiltered => ContentFilterLabel is not null || Query.Search is not null;
 }
 
 /// <summary>
 /// 组装评论审核页：状态标签页计数（每个状态各取一次总数）、按内容与关键词筛选、作者（登录用户 / 访客）、所属内容标题与前台地址、
-/// 按当前状态给出可去的行操作与批量操作。请求作用域。
+/// 按视图与状态给出 WordPress 那样的行操作与批量操作。动作端点就地完成时也用它算计数、重画一行。请求作用域。
 /// </summary>
 public sealed class CommentListService(ICommentStore comments, IContentStore contents, IContentTypeRegistry types, IUserDirectory users, IPermalinkRouter permalinks)
 {
@@ -142,29 +192,41 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
     /// <summary>查询串里「按提交时间正序」的值。</summary>
     public const string DateOrder = "date";
 
+    /// <summary>批量操作做完后地址里带的提示参数（照 WordPress：approved=2、trashed=1&amp;ids=…）。</summary>
+    public static readonly IReadOnlyList<string> NoticeKeys = ["approved", "unapproved", "spammed", "unspammed", "trashed", "untrashed", "deleted", "ids"];
+
     /// <summary>动作端点认的动作 ID。</summary>
     public static class Actions
     {
-        /// <summary>通过。</summary>
+        /// <summary>批准。</summary>
         public const string Approve = "approve";
 
-        /// <summary>打回待审。</summary>
+        /// <summary>驳回（打回待审）。</summary>
         public const string Pending = "pending";
 
-        /// <summary>标为垃圾。</summary>
+        /// <summary>标记为垃圾。</summary>
         public const string Spam = "spam";
 
-        /// <summary>移到回收站。</summary>
+        /// <summary>不是垃圾评论（恢复为已批准）。</summary>
+        public const string Unspam = "unspam";
+
+        /// <summary>移至回收站。</summary>
         public const string Trash = "trash";
 
-        /// <summary>彻底删除。</summary>
+        /// <summary>从回收站恢复（恢复为已批准）。</summary>
+        public const string Untrash = "untrash";
+
+        /// <summary>永久删除。</summary>
         public const string Delete = "delete";
 
         /// <summary>回复（带 <c>body</c>）。</summary>
         public const string Reply = "reply";
+
+        /// <summary>快速编辑（带 <c>body</c>，访客评论另有 <c>authorName</c> / <c>authorEmail</c>）。</summary>
+        public const string Edit = "edit";
     }
 
-    /// <summary>彻底删除前的确认话术（回复会一起删）。</summary>
+    /// <summary>永久删除前的确认话术（NetPress 删评论会连回复一起删，WordPress 是把回复挂到上一层）。</summary>
     public const string DeleteConfirm = "回复会一起删除。";
 
     /// <summary>某个状态对应的标签文字与色调。</summary>
@@ -179,6 +241,19 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
         _ => (status, NpTone.Neutral, null),
     };
 
+    /// <summary>动作做完后评论变成的状态；永久删除为 <see langword="null"/>，不认识的动作抛异常。</summary>
+    /// <param name="action">动作。</param>
+    /// <returns>新状态。</returns>
+    public static string? TargetStatus(string action) => action switch
+    {
+        Actions.Approve or Actions.Unspam or Actions.Untrash => CommentStatus.Approved,
+        Actions.Pending => CommentStatus.Pending,
+        Actions.Spam => CommentStatus.Spam,
+        Actions.Trash => CommentStatus.Trashed,
+        Actions.Delete => null,
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "不认识的评论动作"),
+    };
+
     /// <summary>组装。</summary>
     /// <param name="query">地址状态。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -186,12 +261,180 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
     public async Task<CommentListModel> LoadAsync(ListQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var contentId = query.Number("content") is { } id && id > 0 ? id : (long?)null;
-        // 「提交于」可排序（同 WordPress）：缺省最新的在前，order=date 最早的在前
-        var oldestFirst = query.Order == DateOrder;
-        var baseQuery = new CommentQuery { ContentId = contentId, Search = query.Search, Order = oldestFirst ? CommentOrder.OldestFirst : CommentOrder.NewestFirst };
+        var notice = Notice(query);
+        foreach (var key in NoticeKeys)
+        {
+            if (query.Text(key) is not null)
+            {
+                query = ListQuery.Parse(query.With(key, null, resetPage: false));
+            }
+        }
 
-        // 标签页计数：每个状态各取一条拿总数；「全部」是待审 + 已通过 + 垃圾（不含回收站）
+        var contentId = ContentFilter(query);
+        var oldestFirst = query.Order == DateOrder;
+        var baseQuery = BaseQuery(query);
+        var counts = await TabCountsAsync(baseQuery, cancellationToken);
+        var current = View(query);
+        var tabs = new List<CommentStatusTab>
+        {
+            new(null, "全部", counts.All, query.With("status", null), current is null, false),
+            new(CommentStatus.Pending, "待审", counts.Pending, query.With("status", CommentStatus.Pending), current == CommentStatus.Pending, counts.Pending > 0),
+            new(CommentStatus.Approved, "已批准", counts.Approved, query.With("status", CommentStatus.Approved), current == CommentStatus.Approved, false),
+            new(CommentStatus.Spam, "垃圾", counts.Spam, query.With("status", CommentStatus.Spam), current == CommentStatus.Spam, false),
+            new(CommentStatus.Trashed, "回收站", counts.Trashed, query.With("status", CommentStatus.Trashed), current == CommentStatus.Trashed, false),
+        };
+        var inTrash = current == CommentStatus.Trashed;
+
+        var page = await comments.QueryAsync(baseQuery with
+        {
+            Statuses = ViewStatuses(current),
+            Page = query.Page,
+            PageSize = query.PageSize,
+        }, cancellationToken);
+        var rows = await RowsAsync(page.Items, query, current, cancellationToken);
+
+        string? contentLabel = null;
+        if (contentId is { } filtered)
+        {
+            var content = await contents.GetAsync(filtered, cancellationToken);
+            contentLabel = content is null
+                ? filtered.ToString(CultureInfo.InvariantCulture)
+                : string.IsNullOrEmpty(content.Title) ? "(无标题)" : content.Title;
+        }
+
+        return new CommentListModel
+        {
+            Query = query,
+            View = current,
+            Tabs = tabs,
+            Rows = rows,
+            Page = page,
+            BulkActions = BulkActions(current),
+            InTrash = inTrash,
+            ContentFilterLabel = contentLabel,
+            ContentFilterRemoveUrl = contentId is null ? null : query.With("content", null),
+            ClearUrl = query.Without(["content", "q", "full", "reply"]),
+            DateSorted = oldestFirst ? "asc" : "desc",
+            DateSortUrl = query.With("order", oldestFirst ? null : DateOrder),
+            EmptyText = current switch
+            {
+                CommentStatus.Trashed => "回收站中没有评论。",
+                CommentStatus.Pending => "尚无评论待审。",
+                _ => "无评论。",
+            },
+            Notice = notice,
+        };
+    }
+
+    /// <summary>就地完成一个动作后重画的那一行（回复出来的新评论、快速编辑后的评论）；评论不存在为 <see langword="null"/>。</summary>
+    /// <param name="id">评论 ID。</param>
+    /// <param name="query">发起动作的那一页的地址状态（决定行操作按哪个视图给）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表格行。</returns>
+    public async Task<CommentListRow?> RowAsync(long id, ListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (await comments.GetAsync(id, cancellationToken) is not { } comment)
+        {
+            return null;
+        }
+
+        var view = View(query);
+        // 新回复在「待审」「垃圾」视图里也按它自己的状态给操作（WordPress 也是插进当前列表、按全部视图的样子画）
+        var rows = await RowsAsync([comment], query, ViewStatuses(view).Contains(comment.Status) ? view : null, cancellationToken);
+        return rows[0];
+    }
+
+    /// <summary>动作做完后的各种计数（标签页按发起页的筛选算）。</summary>
+    /// <param name="query">发起动作的那一页的地址状态。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>计数。</returns>
+    public async Task<CommentCounts> CountsAsync(ListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var baseQuery = BaseQuery(query);
+        var tabs = await TabCountsAsync(baseQuery, cancellationToken);
+        var pendingTotal = (await comments.QueryAsync(new CommentQuery { Statuses = [CommentStatus.Pending], PageSize = 1 }, cancellationToken)).Total;
+        var total = View(query) switch
+        {
+            null => tabs.All,
+            CommentStatus.Pending => tabs.Pending,
+            CommentStatus.Approved => tabs.Approved,
+            CommentStatus.Spam => tabs.Spam,
+            _ => tabs.Trashed,
+        };
+        return tabs with { PendingTotal = pendingTotal, Total = total };
+    }
+
+    /// <summary>一篇内容下已通过 / 待审的条数（「回复至」列的气泡）。</summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>两个数。</returns>
+    public async Task<(int Approved, int Pending)> TallyAsync(long contentId, CancellationToken cancellationToken = default)
+    {
+        var approved = await comments.QueryAsync(new CommentQuery { ContentId = contentId, Statuses = [CommentStatus.Approved], Page = 1, PageSize = 1 }, cancellationToken);
+        var pending = await comments.QueryAsync(new CommentQuery { ContentId = contentId, Statuses = [CommentStatus.Pending], Page = 1, PageSize = 1 }, cancellationToken);
+        return (approved.Total, pending.Total);
+    }
+
+    /// <summary>当前视图：<c>status</c> 是已知状态就是它，否则「全部」。</summary>
+    /// <param name="query">地址状态。</param>
+    /// <returns>状态；「全部」为 <see langword="null"/>。</returns>
+    public static string? View(ListQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return CommentStatus.IsKnown(query.Status) ? query.Status : null;
+    }
+
+    /// <summary>批量操作（照 WordPress get_bulk_actions：全部 / 已批准有驳回，全部 / 待审有批准，回收站有恢复、垃圾有不是垃圾评论，回收站 / 垃圾是永久删除、其余移动至回收站）。</summary>
+    private static List<CommentRowAction> BulkActions(string? view)
+    {
+        var actions = new List<CommentRowAction>();
+        if (view is null or CommentStatus.Approved)
+        {
+            actions.Add(new CommentRowAction(Actions.Pending, "驳回"));
+        }
+
+        if (view is null or CommentStatus.Pending)
+        {
+            actions.Add(new CommentRowAction(Actions.Approve, "批准"));
+        }
+
+        if (view is not CommentStatus.Spam)
+        {
+            actions.Add(new CommentRowAction(Actions.Spam, "标记为垃圾评论"));
+        }
+
+        if (view == CommentStatus.Trashed)
+        {
+            actions.Add(new CommentRowAction(Actions.Untrash, "恢复"));
+        }
+        else if (view == CommentStatus.Spam)
+        {
+            actions.Add(new CommentRowAction(Actions.Unspam, "不是垃圾评论"));
+        }
+
+        actions.Add(view is CommentStatus.Trashed or CommentStatus.Spam
+            ? new CommentRowAction(Actions.Delete, "永久删除", "is-danger", DeleteConfirm)
+            : new CommentRowAction(Actions.Trash, "移动至回收站"));
+        return actions;
+    }
+
+    /// <summary>某个视图列出哪些状态：「全部」是待审 + 已批准（同 WordPress，不含垃圾与回收站）。</summary>
+    private static IReadOnlyList<string> ViewStatuses(string? view) => view is null ? [CommentStatus.Pending, CommentStatus.Approved] : [view];
+
+    private static long? ContentFilter(ListQuery query) => query.Number("content") is { } id && id > 0 ? id : null;
+
+    private static CommentQuery BaseQuery(ListQuery query) => new()
+    {
+        ContentId = ContentFilter(query),
+        Search = query.Search,
+        Order = query.Order == DateOrder ? CommentOrder.OldestFirst : CommentOrder.NewestFirst,
+    };
+
+    /// <summary>标签页计数：每个状态各取一条拿总数。</summary>
+    private async Task<CommentCounts> TabCountsAsync(CommentQuery baseQuery, CancellationToken cancellationToken)
+    {
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var status in CommentStatus.All)
         {
@@ -199,31 +442,40 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
             counts[status] = one.Total;
         }
 
-        var visible = new[] { CommentStatus.Pending, CommentStatus.Approved, CommentStatus.Spam };
-        var all = visible.Sum(s => counts[s]);
-        var current = CommentStatus.IsKnown(query.Status) ? query.Status : null;
-        var tabs = new List<CommentStatusTab>
-        {
-            new(null, "全部", all, query.With("status", null), current is null, false),
-            new(CommentStatus.Pending, "待审", counts[CommentStatus.Pending], query.With("status", CommentStatus.Pending), current == CommentStatus.Pending, counts[CommentStatus.Pending] > 0),
-            new(CommentStatus.Approved, "已批准", counts[CommentStatus.Approved], query.With("status", CommentStatus.Approved), current == CommentStatus.Approved, false),
-            new(CommentStatus.Spam, "垃圾", counts[CommentStatus.Spam], query.With("status", CommentStatus.Spam), current == CommentStatus.Spam, false),
-            new(CommentStatus.Trashed, "回收站", counts[CommentStatus.Trashed], query.With("status", CommentStatus.Trashed), current == CommentStatus.Trashed, false),
-        };
-        var inTrash = current == CommentStatus.Trashed;
+        var pending = counts[CommentStatus.Pending];
+        var approved = counts[CommentStatus.Approved];
+        return new CommentCounts(pending + approved, pending, approved, counts[CommentStatus.Spam], counts[CommentStatus.Trashed], 0, 0);
+    }
 
-        var page = await comments.QueryAsync(baseQuery with
+    /// <summary>地址里批量操作做完的参数 → 提示（照 WordPress edit-comments.php 的消息与「撤销」）。</summary>
+    private static CommentNotice? Notice(ListQuery query)
+    {
+        var lines = new List<(string, string?)>();
+        void Add(string key, string format, string? undo = null)
         {
-            Statuses = current is null ? [.. visible] : [current],
-            Page = query.Page,
-            PageSize = query.PageSize,
-        }, cancellationToken);
+            if (query.Number(key) is { } n && n > 0)
+            {
+                lines.Add((string.Format(CultureInfo.InvariantCulture, format, n), undo));
+            }
+        }
 
-        // 行要的旁路数据：登录用户、被回复的那条、所属内容
-        var userIds = page.Items.Where(static c => c.UserId is not null).Select(static c => c.UserId!.Value).Distinct().ToList();
+        Add("approved", "已批准 {0} 条评论。");
+        Add("unapproved", "已驳回 {0} 条评论。");
+        Add("spammed", "已标记 {0} 条评论为垃圾评论。", Actions.Unspam);
+        Add("unspammed", "已从垃圾评论中恢复 {0} 条评论。");
+        Add("trashed", "已移动 {0} 条评论到回收站。", Actions.Untrash);
+        Add("untrashed", "{0} 条评论已从回收站中恢复。");
+        Add("deleted", "已永久删除 {0} 条评论。");
+        return lines.Count == 0 ? null : new CommentNotice(lines, query.Text("ids"));
+    }
+
+    /// <summary>行要的旁路数据（登录用户、被回复的那条、所属内容与它的评论数）一次取齐，再逐条组装。</summary>
+    private async Task<List<CommentListRow>> RowsAsync(IReadOnlyList<Comment> items, ListQuery query, string? view, CancellationToken cancellationToken)
+    {
+        var userIds = items.Where(static c => c.UserId is not null).Select(static c => c.UserId!.Value).Distinct().ToList();
         var authors = userIds.Count == 0 ? new Dictionary<long, User>() : await users.ForIdsAsync(userIds, cancellationToken);
         var parents = new Dictionary<long, Comment>();
-        foreach (var parentId in page.Items.Where(static c => c.ParentId is not null).Select(static c => c.ParentId!.Value).Distinct())
+        foreach (var parentId in items.Where(static c => c.ParentId is not null).Select(static c => c.ParentId!.Value).Distinct())
         {
             if (await comments.GetAsync(parentId, cancellationToken) is { } parent)
             {
@@ -232,7 +484,7 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
         }
 
         var posts = new Dictionary<long, Content>();
-        foreach (var post in page.Items.Select(static c => c.ContentId).Distinct())
+        foreach (var post in items.Select(static c => c.ContentId).Distinct())
         {
             if (await contents.GetAsync(post, cancellationToken) is { } content)
             {
@@ -244,15 +496,13 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
         var tallies = new Dictionary<long, (int Approved, int Pending)>();
         foreach (var post in posts.Keys)
         {
-            var approvedCount = await comments.QueryAsync(new CommentQuery { ContentId = post, Statuses = [CommentStatus.Approved], Page = 1, PageSize = 1 }, cancellationToken);
-            var pendingCount = await comments.QueryAsync(new CommentQuery { ContentId = post, Statuses = [CommentStatus.Pending], Page = 1, PageSize = 1 }, cancellationToken);
-            tallies[post] = (approvedCount.Total, pendingCount.Total);
+            tallies[post] = await TallyAsync(post, cancellationToken);
         }
 
         var replyTo = query.Number("reply");
         var full = query.Number("full");
-        var rows = new List<CommentListRow>(page.Items.Count);
-        foreach (var comment in page.Items)
+        var rows = new List<CommentListRow>(items.Count);
+        foreach (var comment in items)
         {
             var key = comment.Id.ToString(CultureInfo.InvariantCulture);
             var author = comment.UserId is { } userId && authors.TryGetValue(userId, out var user) ? user : null;
@@ -261,6 +511,7 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
             var clamped = comment.Body.Length > ClampLength && full != comment.Id;
             var tally = tallies.GetValueOrDefault(comment.ContentId);
             var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true ? null : permalinks.PermalinkFor(content);
+            var inline = comment.Status is not CommentStatus.Spam and not CommentStatus.Trashed;
             rows.Add(new CommentListRow
             {
                 Comment = comment,
@@ -279,67 +530,60 @@ public sealed class CommentListService(ICommentStore comments, IContentStore con
                 ContentFilterUrl = query.With("content", comment.ContentId.ToString(CultureInfo.InvariantCulture)),
                 Clamped = clamped,
                 FullUrl = clamped ? query.With("full", key, resetPage: false) : null,
-                Replying = replyTo == comment.Id,
-                ReplyUrl = replyTo == comment.Id ? null : query.With("reply", key, resetPage: false),
+                Replying = inline && replyTo == comment.Id,
+                ReplyUrl = inline ? query.With("reply", key, resetPage: false) : null,
                 CancelUrl = query.With("reply", null, resetPage: false),
+                Inline = inline,
+                IsGuest = comment.UserId is null,
                 Status = Describe(comment.Status),
-                Actions = RowActions(comment, key),
+                Actions = RowActions(comment, key, view),
             });
         }
 
-        string? contentLabel = null;
-        if (contentId is { } filtered)
-        {
-            var content = posts.GetValueOrDefault(filtered) ?? await contents.GetAsync(filtered, cancellationToken);
-            contentLabel = content is null
-                ? filtered.ToString(CultureInfo.InvariantCulture)
-                : string.IsNullOrEmpty(content.Title) ? "(无标题)" : content.Title;
-        }
-
-        return new CommentListModel
-        {
-            Query = query,
-            Tabs = tabs,
-            Rows = rows,
-            Page = page,
-            BulkActions = inTrash
-                ? [new CommentRowAction(Actions.Pending, "驳回"), new CommentRowAction(Actions.Approve, "批准"), new CommentRowAction(Actions.Delete, "永久删除", "is-danger", DeleteConfirm)]
-                : [new CommentRowAction(Actions.Pending, "驳回"), new CommentRowAction(Actions.Approve, "批准"), new CommentRowAction(Actions.Spam, "标记为垃圾评论"), new CommentRowAction(Actions.Trash, "移动至回收站")],
-            InTrash = inTrash,
-            ContentFilterLabel = contentLabel,
-            ContentFilterRemoveUrl = contentId is null ? null : query.With("content", null),
-            ClearUrl = query.Without(["content", "q", "full", "reply"]),
-            DateSorted = oldestFirst ? "asc" : "desc",
-            DateSortUrl = query.With("order", oldestFirst ? null : DateOrder),
-        };
+        return rows;
     }
 
-    /// <summary>按当前状态给出可去的状态（不含「回复」，它是链接）；文字与颜色照 WordPress 的行操作：批准绿、驳回黄、垃圾与回收站红。</summary>
-    private static List<CommentRowAction> RowActions(Comment comment, string key) => comment.Status switch
+    /// <summary>
+    /// 行操作，照 WordPress handle_row_actions 的次序与分视图规则：
+    /// 「全部」里批准 / 驳回两个都给（按行状态显示其一，就地换状态）；「待审」「已批准」里批准 / 驳回会让行离开当前视图；
+    /// 不是垃圾的都有「标记为垃圾」；回收站给「恢复」、垃圾给「不是垃圾评论」；回收站与垃圾里是「永久删除」，其余是「移至回收站」。
+    /// 「回复」「快速编辑」在第一组之后由页面单独画（垃圾、回收站里没有）。
+    /// </summary>
+    private static List<CommentRowAction> RowActions(Comment comment, string key, string? view)
     {
-        CommentStatus.Pending =>
-        [
-            new CommentRowAction(Actions.Approve + ":" + key, "批准", "is-success"),
-            new CommentRowAction(Actions.Spam + ":" + key, "标记为垃圾", "is-danger"),
-            new CommentRowAction(Actions.Trash + ":" + key, "移至回收站", "is-danger"),
-        ],
-        CommentStatus.Approved =>
-        [
-            new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning"),
-            new CommentRowAction(Actions.Spam + ":" + key, "标记为垃圾", "is-danger"),
-            new CommentRowAction(Actions.Trash + ":" + key, "移至回收站", "is-danger"),
-        ],
-        CommentStatus.Spam =>
-        [
-            new CommentRowAction(Actions.Approve + ":" + key, "不是垃圾评论", "is-success"),
-            new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning"),
-            new CommentRowAction(Actions.Trash + ":" + key, "移至回收站", "is-danger"),
-        ],
-        _ =>
-        [
-            new CommentRowAction(Actions.Approve + ":" + key, "还原", "is-success"),
-            new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning"),
-            new CommentRowAction(Actions.Delete + ":" + key, "永久删除", "is-danger", DeleteConfirm),
-        ],
-    };
+        var status = comment.Status;
+        var actions = new List<CommentRowAction>();
+        if (view is null)
+        {
+            actions.Add(new CommentRowAction(Actions.Approve + ":" + key, "批准", "is-success") { Key = "approve", Kind = "dim", Flash = "dim", AriaLabel = "批准此评论" });
+            actions.Add(new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning") { Key = "unapprove", Kind = "dim", Flash = "dim", AriaLabel = "驳回此评论" });
+        }
+        else if (status == CommentStatus.Approved)
+        {
+            actions.Add(new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning") { Key = "unapprove", Flash = "dim", AriaLabel = "驳回此评论" });
+        }
+        else if (status == CommentStatus.Pending)
+        {
+            actions.Add(new CommentRowAction(Actions.Approve + ":" + key, "批准", "is-success") { Key = "approve", Flash = "dim", AriaLabel = "批准此评论" });
+        }
+
+        if (status != CommentStatus.Spam)
+        {
+            actions.Add(new CommentRowAction(Actions.Spam + ":" + key, "标记为垃圾", "is-danger") { Key = "spam", Undo = "spam", AriaLabel = "将此评论标记为垃圾" });
+        }
+        else
+        {
+            actions.Add(new CommentRowAction(Actions.Unspam + ":" + key, "不是垃圾评论", "is-success") { Key = "unspam", Flash = "restore", AriaLabel = "从垃圾评论中恢复此评论" });
+        }
+
+        if (status == CommentStatus.Trashed)
+        {
+            actions.Add(new CommentRowAction(Actions.Untrash + ":" + key, "恢复", "is-success") { Key = "untrash", Flash = "restore", AriaLabel = "从回收站中恢复此评论" });
+        }
+
+        actions.Add(status is CommentStatus.Spam or CommentStatus.Trashed
+            ? new CommentRowAction(Actions.Delete + ":" + key, "永久删除", "is-danger", DeleteConfirm) { Key = "delete", AriaLabel = "永久删除此评论" }
+            : new CommentRowAction(Actions.Trash + ":" + key, "移至回收站", "is-danger") { Key = "trash", Undo = "trash", AriaLabel = "将此评论移至回收站" });
+        return actions;
+    }
 }

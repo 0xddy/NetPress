@@ -3,7 +3,9 @@
    - ?role={名}：编辑态，照 term.php 整页 form-table——每节能力一行（左节名、右复选框），「更新角色」；
    - ?delete={名}：照删除用户的确认页，选把用户转到哪个角色再「确认删除」。
    全部提交到 /admin/_actions/roles，做完写闪存、302 回本页（新建 / 复制后到新角色的编辑态）。
-   管理员角色的 site:* 与 users:promote 复选框禁用并带隐藏值；停用插件留下的能力单独一节，灰显且不参与保存。 *@
+   管理员角色的 site:* 与 users:promote 复选框禁用并带隐藏值；停用插件留下的能力单独一节，灰显且不参与保存。
+   交互照 WordPress 同类页面：行操作悬停 / 聚焦出现；没有用户的自定义角色「删除」照 edit-tags.php 删标签就地完成（npui.js behaviors/roles.ts：
+   confirm → 行标红 → 400ms 淡出 → 条数减一、焦点移到相邻一行），有用户的去确认页；编辑态改了没保存就离开时提醒（同 user-profile.js 的 beforeunload）。 *@
 @page "/admin/roles"
 @inherits AdminPage
 @inject RoleListService Lists
@@ -58,7 +60,7 @@
 {
   @* 编辑态（照 term.php）：整页 form-table，每节能力一行 *@
   <NpPageHeader Title="@("编辑角色 " + m.Selected.Label)" />
-  <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath" class="pg-roles-edit">
+  <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath" class="pg-roles-edit" data-np-confirm-leave>
     <AntiforgeryToken />
     <input type="hidden" name="action" value="save" />
     <input type="hidden" name="role" value="@m.Selected.Name" />
@@ -162,7 +164,7 @@
   </div>
 
   <div class="pg-terms__right">
-    <section class="np-dataview" aria-label="角色列表">
+    <section class="np-dataview" aria-label="角色列表" data-np-roles="@Endpoints.RoleActionEndpoints.RolesPath">
       <NpToolbar>
         <End>
           <NpPagination Id="np-pager-top" Page="1" PageCount="1" Total="@m.Rows.Count" PageSize="@Math.Max(1, m.Rows.Count)" />
@@ -182,7 +184,7 @@
                   <span><a href="@m.Query.With("copy", role.Name)">复制</a></span>
                   @if (!role.IsCore)
                   {
-                    <span><a class="is-danger" href="@m.Query.With("delete", role.Name)">删除</a></span>
+                    <span><a class="is-danger" href="@m.Query.With("delete", role.Name)" data-np-role-delete="@(row.UserCount == 0 ? role.Name : null)">删除</a></span>
                   }
                 </div>
               </td>

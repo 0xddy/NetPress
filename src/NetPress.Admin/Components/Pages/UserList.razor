@@ -1,11 +1,14 @@
-@* 用户（照 WordPress users.php）：标题 +「添加用户」；按角色的视图链接（全部（n）| 管理员（n）…）+ 搜索框一行；tablenav（分页）；
-   表格 用户名（方头像 + 粗体登录名 + 悬停出现的 编辑 | 删除）| 显示名称 | 邮箱 | 角色，表头在底部重复。
-   删除照 WordPress users.php?action=delete 的确认页：?delete={id} 时整页换成「删除用户」，选内容归属给谁再「确认删除」，
-   提交到 /admin/_actions/users，做完写闪存 cookie、302 回列表。删用户必须给 reassignTo、不能删自己；没有批量端点，所以没有勾选列与批量操作。 *@
+@* 用户（照 WordPress users.php）：标题 +「添加用户」；按角色的视图链接（全部（n）| 管理员（n）…）+ 搜索框一行；
+   上下两条 tablenav：批量操作（删除）+「应用」、「将角色变更为…」+「更改」（照 WordPress，两组都在没选东西时由 lists.ts 拦下、标题下出错误提示并滚回顶部）、分页；
+   表格 勾选 | 用户名（方头像 + 粗体登录名 + 悬停 / 聚焦出现的 编辑 | 删除 | 查看）| 显示名称 | 邮箱 | 角色，表头在底部重复。
+   批量操作与「更改」提交到 /admin/_actions/users（隐藏的 POST 表单 np-users-actions，控件用 form 属性挂上去）：
+   「删除」去删除确认页（?delete=1,2：照 users.php?action=delete，当前用户不会被删除，选内容归属给谁再「确认删除」）；
+   「更改」把勾选的人换成那一个角色（要 users:promote；自己的角色不改）。做完写闪存 cookie、302 回列表。WordPress 的用户页没有 Ajax。 *@
 @page "/admin/users"
 @inherits AdminPage
 @inject IUserDirectory UserDir
 @inject IRoleDirectory RoleDir
+@inject NetPress.Routing.IPermalinkRouter Permalinks
 @inject NavigationManager Navigation
 <PageTitle>用户 · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -18,20 +21,28 @@
 {
   return;
 }
-@if (_deleting is { } target)
+@if (_deleting.Count > 0)
 {
-  @* 删除确认页（users.php?action=delete）：一句话、被删的人、内容归属、「确认删除」 *@
+  @* 删除确认页（users.php?action=delete）：一句话、被删的人（当前用户不会被删除）、内容归属、「确认删除」 *@
   <NpPageHeader Title="删除用户" />
   <form method="post" action="@Endpoints.UserActionEndpoints.UsersPath" class="pg-users-delete">
     <AntiforgeryToken />
     <input type="hidden" name="action" value="delete" />
-    <input type="hidden" name="id" value="@Str(target.Id)" />
     <input type="hidden" name="confirm" value="1" />
     <input type="hidden" name="returnUrl" value="@_base.ToString()" />
-    <p>您已指定删除此用户：</p>
-    <p><strong>@target.UserName</strong> (ID #@Str(target.Id))</p>
+    <p>@(_deleting.Count + (_selfInDelete ? 1 : 0) == 1 ? "您已指定删除此用户：" : "您已指定删除下列用户：")</p>
+    <ul class="pg-users-delete__list">
+      @if (_selfInDelete)
+      {
+        <li>ID #@Str(Admin.UserId ?? 0)：@_selfName <strong>当前用户不会被删除。</strong></li>
+      }
+      @foreach (var target in _deleting)
+      {
+        <li><input type="hidden" name="ids" value="@Str(target.Id)" /><strong>@target.UserName</strong> (ID #@Str(target.Id))</li>
+      }
+    </ul>
     <fieldset class="pg-users-delete__reassign">
-      <legend>该用户拥有的内容要如何处理？</legend>
+      <legend>@(_deleting.Count == 1 ? "该用户拥有的内容要如何处理？" : "这些用户拥有的内容要如何处理？")</legend>
       <label for="np-user-reassign">将所有内容归属给：</label>
       <select class="np-select" id="np-user-reassign" name="reassignTo" required>
         @foreach (var option in _candidates)
@@ -59,6 +70,12 @@
   </Actions>
 </NpPageHeader>
 
+@* 批量操作与「更改」共用的 POST 表单：下拉、按钮与勾选框用 form="np-users-actions" 挂上来 *@
+<form method="post" action="@Endpoints.UserActionEndpoints.UsersPath" id="np-users-actions" class="np-sr">
+  <AntiforgeryToken />
+  <input type="hidden" name="returnUrl" value="@_base.ToString()" />
+</form>
+
 <form method="get" action="@_base.Path" id="np-filters">
   <section class="np-dataview" aria-label="用户列表">
     @foreach (var hidden in _base.Hidden())
@@ -71,23 +88,28 @@
     </div>
 
     <NpToolbar>
+      <Bulk>@BulkControls("top")</Bulk>
       <End>
         <NpPagination Id="np-pager-top" Page="@_users.Page" PageCount="@_users.TotalPages" Total="@_users.Total" PageSize="@_users.PageSize" UrlFor="@PageUrl" />
       </End>
     </NpToolbar>
 
     <NpTable Caption="用户列表" class="np-table--fixed pg-users__table">
-      <Header>@HeaderRow</Header>
+      <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_users.Items.Count == 0)
         {
-          <NpTableEmpty Columns="4" Title="未找到用户。" />
+          <NpTableEmpty Columns="@(HasBulk ? 5 : 4)" Title="未找到用户。" />
         }
         @foreach (var user in _users.Items)
         {
           var isSelf = user.Id == Admin.UserId;
-          var editUrl = "/admin/users/" + Str(user.Id);
+          var editUrl = isSelf ? AdminPaths.Account : "/admin/users/" + Str(user.Id);
           <tr>
+            @if (HasBulk)
+            {
+              <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@Str(user.Id)" form="np-users-actions" aria-label="@("选择" + user.UserName)" /></th>
+            }
             <td class="pg-users__col-username">
               @* 头像媒体还没接：一律是灰底剪影（NpAvatar 在没有图片时整块 aria-hidden） *@
               <NpAvatar Name="@user.DisplayName" class="np-avatar--square pg-users__avatar" />
@@ -114,6 +136,7 @@
                 {
                   <span><a class="is-danger" href="@_base.With("delete", Str(user.Id), resetPage: false)">删除</a></span>
                 }
+                <span><a href="@Permalinks.AuthorArchiveFor(user.Slug)" aria-label="@("阅读 " + user.DisplayName + " 的文章")" data-enhance-nav="false">查看</a></span>
               </div>
             </td>
             <td>@user.DisplayName</td>
@@ -131,10 +154,11 @@
           </tr>
         }
       </ChildContent>
-      <Footer>@HeaderRow</Footer>
+      <Footer>@HeaderRow("np-check-all-bottom")</Footer>
     </NpTable>
 
     <NpToolbar>
+      <Bulk>@BulkControls("bottom")</Bulk>
       <End>
         <NpPagination Id="np-pager-bottom" Page="@_users.Page" PageCount="@_users.TotalPages" Total="@_users.Total" PageSize="@_users.PageSize" UrlFor="@PageUrl" />
       </End>
@@ -148,13 +172,19 @@
     private IReadOnlyList<Role> _roles = [];
     private IReadOnlyList<NpOption> _candidates = [];
     private IReadOnlyList<NpViewLink> _views = [];
-    private User? _deleting;
+    private List<User> _deleting = [];
+    private bool _selfInDelete;
+    private string _selfName = "";
     private string? _role;
     private bool _canCreate;
     private bool _canEdit;
     private bool _canDelete;
+    private bool _canPromote;
 
     private IReadOnlyList<NpViewLink> Views => _views;
+
+    /// <summary>有勾选列与批量操作（能删或能改角色时）。</summary>
+    private bool HasBulk => _canDelete || _canPromote;
 
     protected override async Task OnInitializedAsync()
     {
@@ -171,6 +201,7 @@
         _canCreate = await Admin.HasAsync(NetPress.Users.Capabilities.UsersCreate, cancellationToken);
         _canEdit = await Admin.HasAsync(NetPress.Users.Capabilities.UsersEdit, cancellationToken);
         _canDelete = await Admin.HasAsync(NetPress.Users.Capabilities.UsersDelete, cancellationToken);
+        _canPromote = await Admin.HasAsync(NetPress.Users.Capabilities.UsersPromote, cancellationToken);
         _roles = await RoleDir.AllAsync(cancellationToken);
         _users = await UserDir.QueryAsync(
             new UserQuery { Search = _base.Search, Role = _role, Order = UserOrder.UserName }.Paged(_base.Page, _base.PageSize),
@@ -190,14 +221,28 @@
 
         _views = views;
 
-        if (_canDelete && long.TryParse(query.Text("delete"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id) && id != Admin.UserId)
+        // ?delete=1,2：批量「删除」与行操作「删除」都到这里确认（照 users.php?action=delete&users[]=…）
+        if (_canDelete && query.Text("delete") is { } wanted)
         {
-            _deleting = await UserDir.GetAsync(id, cancellationToken);
-            if (_deleting is not null)
+            var ids = wanted.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(static v => long.TryParse(v, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : 0)
+                .Where(static id => id > 0)
+                .Distinct()
+                .ToList();
+            _selfInDelete = Admin.UserId is { } self && ids.Contains(self);
+            if (_selfInDelete && await UserDir.GetAsync(Admin.UserId!.Value, cancellationToken) is { } me)
+            {
+                _selfName = me.UserName;
+            }
+
+            var others = ids.Where(id => id != Admin.UserId).ToList();
+            var found = others.Count == 0 ? new Dictionary<long, User>() : await UserDir.ForIdsAsync(others, cancellationToken);
+            _deleting = [.. others.Where(found.ContainsKey).Select(id => found[id])];
+            if (_deleting.Count > 0)
             {
                 // 接收内容的候选：前 100 位其他用户（用户选择器是缺口，35 §D）
                 var page = await UserDir.QueryAsync(new UserQuery { Order = UserOrder.UserName }.Paged(1, 100), cancellationToken);
-                _candidates = [.. page.Items.Where(u => u.Id != id).Select(static u => new NpOption(Str(u.Id), u.UserName + "（" + u.DisplayName + "）"))];
+                _candidates = [.. page.Items.Where(u => !others.Contains(u.Id)).Select(static u => new NpOption(Str(u.Id), u.UserName + "（" + u.DisplayName + "）"))];
             }
         }
     }
@@ -209,10 +254,53 @@
     private string RoleLabel(string name) =>
         _roles.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? label : name;
 
-    /// <summary>表头一行（thead 与 tfoot 各一份）：用户名（按登录名正序，同 WordPress 的缺省排序）、显示名称、邮箱、角色。</summary>
-    private RenderFragment HeaderRow => __builder =>
+    /// <summary>
+    /// tablenav 左边：批量操作（删除）+「应用」、「将角色变更为…」+「更改」（照 users.php）。上面那组是真正提交的（name），
+    /// 下面那组的下拉没有 name、改了由 lists.ts 同步到上面（data-np-bulk-mirror），按钮提交同一张表单。
+    /// </summary>
+    private RenderFragment BulkControls(string where) => __builder =>
+    {
+        if (!HasBulk || _users is null || _users.Items.Count == 0)
+        {
+            return;
+        }
+
+        var top = where == "top";
+        if (_canDelete)
+        {
+          <label class="np-sr" for="@(top ? "np-bulk-action" : "np-bulk-action-bottom")">选择批量操作</label>
+          <select class="np-select" id="@(top ? "np-bulk-action" : "np-bulk-action-bottom")" name="@(top ? "action" : null)" form="@(top ? "np-users-actions" : null)" data-np-bulk-mirror="@(top ? null : "np-bulk-action")">
+            <option value="">批量操作</option>
+            <option value="delete">删除</option>
+          </select>
+          <button type="submit" class="np-btn" form="np-users-actions" data-np-bulk-apply="np-bulk-action">应用</button>
+        }
+
+        if (_canPromote)
+        {
+          <span class="pg-users__role-change">
+            <label class="np-sr" for="@(top ? "np-new-role" : "np-new-role-bottom")">将角色变更为…</label>
+            <select class="np-select" id="@(top ? "np-new-role" : "np-new-role-bottom")" name="@(top ? "newRole" : null)" form="@(top ? "np-users-actions" : null)" data-np-bulk-mirror="@(top ? null : "np-new-role")">
+              <option value="">将角色变更为…</option>
+              @foreach (var role in _roles)
+              {
+                <option value="@role.Name">@RoleLabel(role.Name)</option>
+              }
+              <option value="none">—这个站点没有任何用户角色—</option>
+            </select>
+            <button type="submit" class="np-btn" form="np-users-actions" name="changeit" value="1" data-np-bulk-apply="np-new-role">更改</button>
+          </span>
+        }
+    };
+
+    /// <summary>表头一行（thead 与 tfoot 各一份）：勾选、用户名（按登录名正序，同 WordPress 的缺省排序）、显示名称、邮箱、角色。</summary>
+    private RenderFragment HeaderRow(string checkId) => __builder =>
     {
         <tr>
+          @if (HasBulk)
+          {
+            <td class="np-col-check"><label class="np-sr" for="@checkId">全选</label><input type="checkbox" id="@checkId" data-np-check-all="np-users-actions" /></td>
+          }
           <NpSortHeader Label="用户名" Url="@_base.With("order", null)" Sorted="asc" class="pg-users__col-username" />
           <th scope="col">显示名称</th>
           <th scope="col">邮箱</th>

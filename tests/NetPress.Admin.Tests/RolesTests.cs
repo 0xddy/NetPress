@@ -196,6 +196,43 @@ public sealed partial class RolesTests
     }
 
     [Fact]
+    public async Task 列表里没有用户的角色就地删除()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        Assert.Equal(StatusCodes.Status302Found, (await Post(site, [new("action", "create"), new("name", "temp"), new("label", "临时"), new("returnUrl", "/admin/roles")])).StatusCode);
+        Assert.Equal(StatusCodes.Status302Found, (await Post(site, [new("action", "create"), new("name", "busy"), new("label", "忙碌"), new("returnUrl", "/admin/roles")])).StatusCode);
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        Assert.NotNull(author);
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.False((await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SetRolesAsync(author.Id, ["busy"], Ct)).Vetoed);
+        }
+
+        // 列表：没有用户的「删除」带 data-np-role-delete（脚本就地删），有用户的只是去确认页的链接
+        var list = (await site.GetAsync("/admin/roles", site.Admin, Ct)).Body;
+        Assert.Contains("data-np-roles=\"/admin/_actions/roles\"", list, StringComparison.Ordinal);
+        Assert.Contains("data-np-role-delete=\"temp\"", list, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-role-delete=\"busy\"", list, StringComparison.Ordinal);
+
+        // ajax=1：回 JSON，不写闪存
+        var deleted = await Post(site, [new("action", "delete"), new("role", "temp"), new("ajax", "1")]);
+        Assert.Equal(StatusCodes.Status200OK, deleted.StatusCode);
+        Assert.Contains("\"ok\":true", deleted.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(deleted.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal));
+        Assert.Null(await RoleAsync(site, "temp", required: false));
+
+        // 有用户的、预置的：不删，回原因
+        var busy = await Post(site, [new("action", "delete"), new("role", "busy"), new("ajax", "1")]);
+        Assert.Contains("\"ok\":false", busy.Body, StringComparison.Ordinal);
+        Assert.NotNull(await RoleAsync(site, "busy", required: false));
+        Assert.Contains("\"ok\":false", (await Post(site, [new("action", "delete"), new("role", CoreRoles.Editor), new("ajax", "1")])).Body, StringComparison.Ordinal);
+        Assert.NotNull(await RoleAsync(site, CoreRoles.Editor, required: false));
+
+        // 编辑态改了没保存离开时提醒
+        Assert.Contains("class=\"pg-roles-edit\" data-np-confirm-leave", (await site.GetAsync("/admin/roles?role=busy", site.Admin, Ct)).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 管理员的站点与改角色能力不能去掉()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);

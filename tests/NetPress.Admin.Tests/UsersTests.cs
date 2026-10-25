@@ -7,7 +7,7 @@ using NetPress.Testing;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>用户列表页（照 WordPress users.php）：列、按角色的视图链接、搜索、删除确认页、删除动作端点、按能力的 403。</summary>
+/// <summary>用户列表页（照 WordPress users.php）：列、按角色的视图链接、搜索、批量删除与「将角色变更为…」、删除确认页、删除动作端点、按能力的 403。</summary>
 public sealed partial class UsersTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -50,8 +50,15 @@ public sealed partial class UsersTests
         Assert.Contains("<form method=\"get\" action=\"/admin/users\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"q\"", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/users?role=administrator\"", html, StringComparison.Ordinal);
-        // 没有批量端点，所以没有勾选列
-        Assert.DoesNotContain("np-col-check", html, StringComparison.Ordinal);
+        // 勾选列 + 批量操作（删除）+「将角色变更为…」+「更改」（上下两组，下面的同步到上面）；行操作多一个「查看」（作者归档）
+        Assert.Contains("data-np-check-all=\"np-users-actions\"", html, StringComparison.Ordinal);
+        Assert.Contains($"name=\"ids\" value=\"{editor.Id}\" form=\"np-users-actions\"", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"delete\">删除</option>", html, StringComparison.Ordinal);
+        Assert.Contains("<option value>将角色变更为", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"none\">—这个站点没有任何用户角色—</option>", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"changeit\" value=\"1\" data-np-bulk-apply=\"np-new-role\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-bulk-mirror=\"np-new-role\"", html, StringComparison.Ordinal);
+        Assert.Contains(">查看</a>", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -95,7 +102,7 @@ public sealed partial class UsersTests
         Assert.Contains("name=\"confirm\" value=\"1\"", html, StringComparison.Ordinal);
         Assert.Contains(">确认删除<", html, StringComparison.Ordinal);
         Assert.DoesNotContain("pg-users__table", html, StringComparison.Ordinal);
-        Assert.Contains($"name=\"id\" value=\"{author.Id}\"", html, StringComparison.Ordinal);
+        Assert.Contains($"name=\"ids\" value=\"{author.Id}\"", html, StringComparison.Ordinal);
 
         // 转移下拉里有其他用户，没有被删的人自己
         var select = ReassignSelectPattern().Match(html);
@@ -171,9 +178,62 @@ public sealed partial class UsersTests
             ["reassignTo"] = editor.Id.ToString(CultureInfo.InvariantCulture),
             ["returnUrl"] = "/admin/users",
         });
+        // 没有 confirm（批量「删除」）：先去确认页，不删
         Assert.Equal(StatusCodes.Status302Found, noConfirm.StatusCode);
-        AssertFlashError(noConfirm);
+        Assert.Equal($"/admin/users?delete={id}", noConfirm.Headers.Location.ToString());
         Assert.NotNull(await site.Site.Users.GetAsync(author.Id, Ct));
+    }
+
+    [Fact]
+    public async Task 批量改角色跳过自己批量删除先到确认页()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var self = await site.Site.Users.FindByNameAsync("admin", Ct);
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        var subscriber = await site.Site.Users.FindByNameAsync("subscriber", Ct);
+        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
+        Assert.NotNull(self);
+        Assert.NotNull(author);
+        Assert.NotNull(subscriber);
+        Assert.NotNull(editor);
+        static string Id(NetPress.Users.User user) => user.Id.ToString(CultureInfo.InvariantCulture);
+
+        // 「将角色变更为…编辑」+「更改」：作者、订阅者都成了编辑
+        var promoted = await PostList(site, [("changeit", "1"), ("newRole", "editor"), ("ids", Id(author)), ("ids", Id(subscriber)), ("returnUrl", "/admin/users")]);
+        Assert.Equal(StatusCodes.Status302Found, promoted.StatusCode);
+        Assert.Contains(promoted.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal) && c.Contains("success", StringComparison.Ordinal));
+        Assert.Equal(["editor"], (await site.Site.Users.GetAsync(author.Id, Ct))!.Roles);
+        Assert.Equal(["editor"], (await site.Site.Users.GetAsync(subscriber.Id, Ct))!.Roles);
+
+        // 勾了自己：自己的不改，提示出错；没有角色（none）清空
+        var mine = await PostList(site, [("changeit", "1"), ("newRole", "none"), ("ids", Id(self)), ("ids", Id(author)), ("returnUrl", "/admin/users")]);
+        AssertFlashError(mine);
+        Assert.Contains("administrator", (await site.Site.Users.GetAsync(self.Id, Ct))!.Roles);
+        Assert.Empty((await site.Site.Users.GetAsync(author.Id, Ct))!.Roles);
+
+        // 不认识的角色：不改
+        var bad = await PostList(site, [("changeit", "1"), ("newRole", "no-such-role"), ("ids", Id(subscriber)), ("returnUrl", "/admin/users")]);
+        AssertFlashError(bad);
+        Assert.Equal(["editor"], (await site.Site.Users.GetAsync(subscriber.Id, Ct))!.Roles);
+
+        // 批量删除：先去确认页（两个人 + 自己），确认页说明当前用户不会被删除
+        var bulk = await PostList(site, [("action", "delete"), ("ids", Id(author)), ("ids", Id(subscriber)), ("ids", Id(self)), ("returnUrl", "/admin/users")]);
+        Assert.Equal(StatusCodes.Status302Found, bulk.StatusCode);
+        var confirmUrl = bulk.Headers.Location.ToString();
+        Assert.StartsWith("/admin/users?delete=", confirmUrl, StringComparison.Ordinal);
+        var page = await site.GetAsync(confirmUrl, site.Admin, Ct);
+        Assert.Contains("您已指定删除下列用户：", page.Body, StringComparison.Ordinal);
+        Assert.Contains("当前用户不会被删除。", page.Body, StringComparison.Ordinal);
+        Assert.Contains($"name=\"ids\" value=\"{author.Id}\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains($"name=\"ids\" value=\"{subscriber.Id}\"", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain($"name=\"ids\" value=\"{self.Id}\"", page.Body, StringComparison.Ordinal);
+
+        // 确认：两个都删了，内容归给编辑；自己还在
+        var done = await PostList(site, [("action", "delete"), ("confirm", "1"), ("ids", Id(author)), ("ids", Id(subscriber)), ("reassignTo", Id(editor)), ("returnUrl", "/admin/users")]);
+        Assert.Equal(StatusCodes.Status302Found, done.StatusCode);
+        Assert.Null(await site.Site.Users.GetAsync(author.Id, Ct));
+        Assert.Null(await site.Site.Users.GetAsync(subscriber.Id, Ct));
+        Assert.NotNull(await site.Site.Users.GetAsync(self.Id, Ct));
     }
 
     [Fact]
@@ -273,6 +333,23 @@ public sealed partial class UsersTests
             user,
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie },
             Ct);
+    }
+
+    /// <summary>同名多值（ids）：自己拼字段列表提交。</summary>
+    private static async Task<TestResponse> PostList(AdminSite site, IReadOnlyList<(string Name, string Value)> fields)
+    {
+        var page = await site.GetAsync("/admin/users", site.Admin, Ct);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        return await site.Site.SendAsync(new TestRequest(UserActionEndpoints.UsersPath)
+        {
+            Method = "POST",
+            User = site.Admin,
+            Body = string.Join('&', fields.Append((Name: "__RequestVerificationToken", Value: token)).Select(static f => Uri.EscapeDataString(f.Name) + "=" + Uri.EscapeDataString(f.Value))),
+            ContentType = "application/x-www-form-urlencoded",
+            Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie },
+        }, Ct);
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]

@@ -12,7 +12,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>评论页（照 WordPress edit-comments.php）：状态标签页与计数、各行的作者 / 正文 / 所属内容、按状态筛选、行操作与批量操作的动作端点、行内回复、彻底删除、能力。</summary>
+/// <summary>评论页（照 WordPress edit-comments.php）：状态标签页与计数、各行的作者 / 正文 / 所属内容、按状态筛选、行操作与批量操作的动作端点（表单与脚本就地两种）、行内回复与快速编辑、彻底删除、能力。</summary>
 public sealed partial class CommentsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -28,8 +28,8 @@ public sealed partial class CommentsTests
         Assert.Contains("<h1 class=\"np-h1\">评论</h1>", html, StringComparison.Ordinal);
         Assert.Contains("<title>评论 · ", html, StringComparison.Ordinal);
 
-        // 视图链接：全部 = 待审 + 已批准 + 垃圾（不含回收站）
-        Assert.Contains("全部<span class=\"np-views__count\">（5）</span>", html, StringComparison.Ordinal);
+        // 视图链接：全部 = 待审 + 已批准（同 WordPress，不含垃圾与回收站）
+        Assert.Contains("全部<span class=\"np-views__count\">（4）</span>", html, StringComparison.Ordinal);
         Assert.Contains("待审<span class=\"np-views__count\">（2）</span>", html, StringComparison.Ordinal);
         Assert.Contains("已批准<span class=\"np-views__count\">（2）</span>", html, StringComparison.Ordinal);
         Assert.Contains("垃圾<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
@@ -46,8 +46,8 @@ public sealed partial class CommentsTests
         Assert.Contains("秋日登山装备清单", html, StringComparison.Ordinal);
         Assert.Contains("np-comment-count__pending", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/comments?content={ids.Post.ToString(CultureInfo.InvariantCulture)}&amp;status=pending\"", html, StringComparison.Ordinal);
-        // 待审的行浅黄底 + 左边红线
-        Assert.Contains("<tr class=\"is-warn is-unapproved\">", html, StringComparison.Ordinal);
+        // 待审的行浅黄底 + 左边红线；行上带脚本就地操作要的 id / 状态 / 所属内容
+        Assert.Contains($"<tr id=\"comment-{ids.Pending}\" class=\"is-warn is-unapproved\" data-np-comment=\"{ids.Pending}\" data-np-post=\"{ids.Post}\" data-np-status=\"pending\">", html, StringComparison.Ordinal);
 
         // 行操作按当前状态给可去的状态；批量操作、回复链接
         Assert.Contains($"value=\"approve:{ids.Pending.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
@@ -60,6 +60,17 @@ public sealed partial class CommentsTests
         Assert.Contains(">批准</button>", html, StringComparison.Ordinal);
         Assert.Contains(">移至回收站</button>", html, StringComparison.Ordinal);
         Assert.Contains("action=\"/admin/_actions/comments\"", html, StringComparison.Ordinal);
+
+        // 「全部」里批准与驳回都画（按行状态由 CSS 显示其一，脚本就地 dim）；移到回收站 / 标为垃圾留撤销行；快速编辑只在有脚本时出现；#replyrow 模板
+        Assert.Contains($"value=\"pending:{ids.Pending}\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-comment-act=\"dim\" data-np-flash=\"dim\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-comment-act=\"remove\" data-np-flash=\"delete\" data-np-undo=\"trash\"", html, StringComparison.Ordinal);
+        Assert.Contains("pg-comments__act--quickedit np-hide-if-no-js", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-comment-inline=\"edit\"", html, StringComparison.Ordinal);
+        Assert.Contains("<template id=\"np-replyrow-template\">", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-comments=\"/admin/comments\"", html, StringComparison.Ordinal);
+        // 「全部」里没有垃圾评论（同 WordPress）
+        Assert.DoesNotContain("户外装备批发", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -81,6 +92,13 @@ public sealed partial class CommentsTests
         Assert.Contains($"value=\"delete:{ids.Trashed.ToString(CultureInfo.InvariantCulture)}\"", trash.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-confirm=\"回复会一起删除。\"", trash.Body, StringComparison.Ordinal);
         Assert.Contains("<option value=\"delete\">永久删除</option>", trash.Body, StringComparison.Ordinal);
+        // 回收站：标记为垃圾 | 恢复 | 永久删除（照 WordPress）；垃圾：不是垃圾评论 | 永久删除
+        Assert.Contains($"value=\"untrash:{ids.Trashed}\"", trash.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"spam:{ids.Trashed}\"", trash.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"untrash\">恢复</option>", trash.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"unspam:{ids.Spam}\"", spam.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"delete:{ids.Spam}\"", spam.Body, StringComparison.Ordinal);
+        Assert.Contains("回收站中没有评论。", (await site.GetAsync("/admin/comments?status=trashed&q=" + Uri.EscapeDataString("没有这种评论"), site.Editor, Ct)).Body, StringComparison.Ordinal);
         Assert.DoesNotContain("登山杖选碳纤维还是铝合金？", trash.Body, StringComparison.Ordinal);
 
         // 按内容筛选：另一篇下的评论不见了，筛选芯片上是那篇的标题
@@ -96,7 +114,7 @@ public sealed partial class CommentsTests
         Assert.DoesNotContain("收藏了，明年秋天去。", search.Body, StringComparison.Ordinal);
 
         var empty = await site.GetAsync("/admin/comments?q=" + Uri.EscapeDataString("没有这种评论"), site.Editor, Ct);
-        Assert.Contains("未找到评论。", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("无评论。", empty.Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -106,19 +124,29 @@ public sealed partial class CommentsTests
         var ids = await SeedAsync(site);
         var (token, cookie) = await CsrfAsync(site, site.Editor);
 
-        // 行操作：通过一条待审 → 302 回列表、闪存成功、状态变了
+        // 行操作（没有脚本）：通过一条待审 → 302 回列表，地址带 approved=1（照 WordPress，页面据此出提示）、状态变了
         var approve = await PostAsync(site, site.Editor, cookie, [("action", $"approve:{ids.Pending}"), ("returnUrl", "/admin/comments?status=pending"), ("__RequestVerificationToken", token)]);
         Assert.Equal(StatusCodes.Status302Found, approve.StatusCode);
-        Assert.Equal("/admin/comments?status=pending", approve.Headers.Location.ToString());
-        Assert.Contains("success", Flash(approve), StringComparison.Ordinal);
+        Assert.Equal("/admin/comments?approved=1&status=pending", approve.Headers.Location.ToString());
+        Assert.Equal("", Flash(approve));
         Assert.Equal(CommentStatus.Approved, (await GetAsync(site, ids.Pending)).Status);
+        Assert.Contains("已批准 1 条评论。", (await site.GetAsync(approve.Headers.Location.ToString(), site.Editor, Ct)).Body, StringComparison.Ordinal);
 
-        // 批量：两条一起标垃圾
+        // 批量：两条一起标垃圾 → spammed=2&ids=id:原状态；提示带「撤销」，撤销回到各自原来的状态
         var spam = await PostAsync(site, site.Editor, cookie, [("action", "spam"), ("ids", ids.Pending.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
         Assert.Equal(StatusCodes.Status302Found, spam.StatusCode);
-        Assert.Equal("已标为垃圾 2 条。", FlashText(spam));
+        var spammed = spam.Headers.Location.ToString();
+        Assert.Contains("spammed=2", spammed, StringComparison.Ordinal);
         Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Pending)).Status);
         Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Approved)).Status);
+        var notice = (await site.GetAsync(spammed, site.Editor, Ct)).Body;
+        Assert.Contains("已标记 2 条评论为垃圾评论。", notice, StringComparison.Ordinal);
+        Assert.Contains("value=\"unspam\" class=\"pg-comments__undo\">撤销</button>", notice, StringComparison.Ordinal);
+        Assert.Contains($"name=\"from.{ids.Approved}\" value=\"approved\"", notice, StringComparison.Ordinal);
+        var undo = await PostAsync(site, site.Editor, cookie, [("action", "unspam"), ("ids", ids.Pending.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ($"from.{ids.Approved}", "approved"), ($"from.{ids.Pending}", "approved"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+        Assert.Contains("unspammed=2", undo.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.Equal(CommentStatus.Approved, (await GetAsync(site, ids.Approved)).Status);
+        await PostAsync(site, site.Editor, cookie, [("action", "spam"), ("ids", ids.Pending.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
 
         // 打回待审
         var pending = await PostAsync(site, site.Editor, cookie, [("action", $"pending:{ids.Approved}"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
@@ -128,7 +156,7 @@ public sealed partial class CommentsTests
         // 回收站页彻底删除 → 没了
         var delete = await PostAsync(site, site.Editor, cookie, [("action", $"delete:{ids.Trashed}"), ("returnUrl", "/admin/comments?status=trashed"), ("__RequestVerificationToken", token)]);
         Assert.Equal(StatusCodes.Status302Found, delete.StatusCode);
-        Assert.Contains("success", Flash(delete), StringComparison.Ordinal);
+        Assert.Contains("deleted=1", delete.Headers.Location.ToString(), StringComparison.Ordinal);
         Assert.Null(await FindAsync(site, ids.Trashed));
         Assert.DoesNotContain("这条已经删掉了", (await site.GetAsync("/admin/comments?status=trashed", site.Editor, Ct)).Body, StringComparison.Ordinal);
 
@@ -147,7 +175,9 @@ public sealed partial class CommentsTests
         var ids = await SeedAsync(site);
         var expanded = await site.GetAsync($"/admin/comments?reply={ids.Pending.ToString(CultureInfo.InvariantCulture)}", site.Editor, Ct);
         Assert.Equal(StatusCodes.Status200OK, expanded.StatusCode);
-        Assert.Contains("np-reply-box", expanded.Body, StringComparison.Ordinal);
+        Assert.Contains("pg-comments__reply-row", expanded.Body, StringComparison.Ordinal);
+        // 回复的是待审评论：按钮是「批准并回复」（WordPress 同样会顺带批准它）
+        Assert.Contains(">批准并回复</button>", expanded.Body, StringComparison.Ordinal);
         Assert.Contains("回复 王磊", expanded.Body, StringComparison.Ordinal);
         Assert.Contains($"id=\"np-reply-{ids.Pending.ToString(CultureInfo.InvariantCulture)}\"", expanded.Body, StringComparison.Ordinal);
         Assert.Contains($"value=\"reply:{ids.Pending.ToString(CultureInfo.InvariantCulture)}\"", expanded.Body, StringComparison.Ordinal);
@@ -172,6 +202,75 @@ public sealed partial class CommentsTests
         Assert.Equal(StatusCodes.Status302Found, blank.StatusCode);
         Assert.Contains("error", Flash(blank), StringComparison.Ordinal);
         Assert.Equal(created.Id, (await LatestAsync(site, ids.Post)).Id);
+    }
+
+    [Fact]
+    public async Task 脚本就地改状态回复与快速编辑回JSON()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+        var ids = await SeedAsync(site);
+        var (token, cookie) = await CsrfAsync(site, site.Editor);
+        Task<TestResponse> Ajax(params (string Name, string Value)[] fields) =>
+            PostAsync(site, site.Editor, cookie, [.. fields, ("ajax", "1"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+
+        // 批准（「全部」视图里的 dim）：新状态、标签页计数、全站待审、这篇的气泡，不写闪存、不跳转
+        var approved = await Ajax(("action", $"approve:{ids.Pending}"));
+        Assert.Equal(StatusCodes.Status200OK, approved.StatusCode);
+        Assert.Equal("", Flash(approved));
+        using (var json = System.Text.Json.JsonDocument.Parse(approved.Body))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.Equal("approved", root.GetProperty("status").GetString());
+            var counts = root.GetProperty("counts");
+            Assert.Equal(4, counts.GetProperty("all").GetInt32());
+            Assert.Equal(1, counts.GetProperty("pending").GetInt32());
+            Assert.Equal(3, counts.GetProperty("approved").GetInt32());
+            Assert.Equal(1, counts.GetProperty("pendingTotal").GetInt32());
+            Assert.Equal(4, counts.GetProperty("total").GetInt32());
+            Assert.Equal(ids.Post, root.GetProperty("post").GetProperty("id").GetInt64());
+            Assert.Equal(2, root.GetProperty("post").GetProperty("approved").GetInt32());
+        }
+
+        // 移到回收站，再撤销：回到原来的状态（from.{id}）
+        Assert.Contains("\"status\":\"trashed\"", (await Ajax(("action", $"trash:{ids.Pending2}"))).Body, StringComparison.Ordinal);
+        Assert.Equal(CommentStatus.Trashed, (await GetAsync(site, ids.Pending2)).Status);
+        var restored = await Ajax(("action", $"untrash:{ids.Pending2}"), ($"from.{ids.Pending2}", "pending"));
+        Assert.Contains("\"status\":\"pending\"", restored.Body, StringComparison.Ordinal);
+        Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Pending2)).Status);
+
+        // 回复待审的那条：顺带批准它（parentApproved），回画好的新行
+        var reply = await Ajax(("action", $"reply:{ids.Pending2}"), ("body", "十一月可以，带好防寒睡袋。"));
+        using (var json = System.Text.Json.JsonDocument.Parse(reply.Body))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.Equal(ids.Pending2, root.GetProperty("parentApproved").GetInt64());
+            var row = root.GetProperty("row").GetString();
+            Assert.NotNull(row);
+            Assert.Contains("十一月可以，带好防寒睡袋。", row, StringComparison.Ordinal);
+            Assert.Contains("回复给 张先生。", row, StringComparison.Ordinal);
+            Assert.StartsWith("<tr id=\"comment-", row, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(CommentStatus.Approved, (await GetAsync(site, ids.Pending2)).Status);
+
+        // 空正文：WordPress 的原话，200 + ok=false
+        var blank = await Ajax(("action", $"reply:{ids.Approved}"), ("body", " "));
+        Assert.Equal(StatusCodes.Status200OK, blank.StatusCode);
+        Assert.Contains("\"ok\":false", blank.Body, StringComparison.Ordinal);
+        Assert.Contains("请输入您的评论文字。", System.Text.RegularExpressions.Regex.Unescape(blank.Body), StringComparison.Ordinal);
+
+        // 快速编辑访客评论：正文与名字一起改
+        var edited = await Ajax(("action", $"edit:{ids.Pending}"), ("body", "登山杖到底选哪种？"), ("authorName", "王磊磊"), ("authorEmail", "wanglei@example.com"));
+        Assert.Contains("\"ok\":true", edited.Body, StringComparison.Ordinal);
+        var after = await GetAsync(site, ids.Pending);
+        Assert.Equal("登山杖到底选哪种？", after.Body);
+        Assert.Equal("王磊磊", after.AuthorName);
+
+        // 永久删除
+        Assert.Contains("\"ok\":true", (await Ajax(("action", $"delete:{ids.Trashed}"))).Body, StringComparison.Ordinal);
+        Assert.Null(await FindAsync(site, ids.Trashed));
     }
 
     [Fact]
@@ -274,14 +373,6 @@ public sealed partial class CommentsTests
 
     private static string Flash(TestResponse response) =>
         response.Headers.SetCookie.Select(static c => c!).FirstOrDefault(static c => c.StartsWith("np_flash=", StringComparison.Ordinal)) ?? "";
-
-    /// <summary>闪存 cookie 里那句话（URL 编码的 JSON）。</summary>
-    private static string FlashText(TestResponse response)
-    {
-        var raw = Flash(response);
-        var value = Uri.UnescapeDataString(raw["np_flash=".Length..].Split(';')[0]);
-        return System.Text.Json.JsonDocument.Parse(value).RootElement.GetProperty("text").GetString() ?? "";
-    }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();

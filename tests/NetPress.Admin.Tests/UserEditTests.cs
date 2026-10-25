@@ -269,6 +269,35 @@ public sealed partial class UserEditTests
     }
 
     [Fact]
+    public async Task 更新用户时带着新密码一起重置()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var author = (await site.Site.Users.FindByNameAsync("author", Ct))!;
+        var path = $"/admin/users/{author.Id}";
+
+        // 页面照 user-edit.php：「设置新密码」+ 收起的密码区、藏起来的「重复新密码」、弱密码确认、会话「注销所有会话」
+        var page = (await site.GetAsync(path, site.Admin, Ct)).Body;
+        Assert.Contains(">设置新密码</button>", page, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw=\"np-user-new-password\"", page, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-confirm=\"np-user-new-password\"", page, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-weak=\"np-user-new-password\"", page, StringComparison.Ordinal);
+        Assert.Contains("注销所有会话", page, StringComparison.Ordinal);
+        Assert.Contains($"data-np-sessions-user=\"{author.Id}\"", page, StringComparison.Ordinal);
+
+        // 两次不一致：密码不改、资料也不存
+        var (mismatch, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("email", "author@example.com"), ("displayName", "改了名字"), ("newPassword", "fresh-pass-9"), ("newPasswordConfirm", "fresh-pass-8"));
+        var rejected = await site.FormAsync(path, mismatch, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
+        Assert.Contains("两次输入不一致。", rejected.Body, StringComparison.Ordinal);
+        Assert.NotEqual("改了名字", (await site.Site.Users.GetAsync(author.Id, Ct))!.DisplayName);
+
+        var (good, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("email", "author@example.com"), ("displayName", "改了名字"), ("newPassword", "fresh-pass-9"), ("newPasswordConfirm", "fresh-pass-9"));
+        Redirected(await site.FormAsync(path, good, site.Admin, headers2, Ct));
+        Assert.NotNull(await CheckAuthorPasswordAsync(site, "fresh-pass-9"));
+        Assert.Equal("改了名字", (await site.Site.Users.GetAsync(author.Id, Ct))!.DisplayName);
+    }
+
+    [Fact]
     public async Task 锁定的用户可以解锁()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
