@@ -63,7 +63,7 @@
   color: var(--npa-accent);
   font-size: var(--npa-fs-sm);
   line-height: 22px;
-  font-weight: var(--npa-fw-semibold);
+  font-weight: var(--npa-fw-regular);
   cursor: pointer;
 }
 .npc-qt:hover { background: var(--npa-accent-soft); border-color: var(--npa-accent-active); color: var(--npa-accent-active); }
@@ -71,6 +71,7 @@
 .npc-qt[value="link"] { text-decoration: underline; }
 .npc-qt[value="del"] { text-decoration: line-through; }
 .npc-qt[value="i"] { font-style: italic; }
+.npc-qt[value="b"] { font-weight: var(--npa-fw-semibold); }
 .npc-qt-dfw { position: absolute; top: 5px; right: 5px; width: 28px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text-2); cursor: pointer; }
 .npc-qt-dfw:hover { box-shadow: var(--npa-focus-shadow); }
 .npc-qt-dfw > svg { display: block; fill: currentColor; }

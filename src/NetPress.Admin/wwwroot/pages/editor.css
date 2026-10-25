@@ -110,6 +110,8 @@
   line-height: 150%;
 }
 .npc-area[hidden] { display: none; }
+/* 编辑区聚焦时不出框（同 WordPress .wp-editor-container textarea.wp-editor-area { box-shadow: none }）：外面的细边框就够了 */
+.npc-area:focus, .npc-area:focus-visible { box-shadow: none; outline: none; }
 .npc-status { width: 100%; border-collapse: collapse; border: 1px solid var(--npa-border); border-top: 0; background: var(--npa-surface-subtle); box-shadow: var(--npa-shadow-1); color: var(--npa-text-body); font-size: var(--npa-fs-sm); }
 .npc-status td { padding: 2px 10px; line-height: 20px; }
 .npc-status__saved { text-align: right; color: var(--npa-text-3); }
