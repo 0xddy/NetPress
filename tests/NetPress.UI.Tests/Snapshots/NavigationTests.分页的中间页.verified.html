@@ -1,38 +1,49 @@
 ﻿<div class="np-pager">
-  <div class="np-row">
-    <span>
-      共 128 条
-    </span>
-    <div class="np-pager__size">
-      <label for="np-pager-size">
-        每页
+  <span class="np-pager__total">
+    128 项
+  </span>
+  <span class="np-pager__nav">
+    <a class="np-pager__btn" href="/admin/content/post?page=1">
+      <span class="np-sr">
+        首页
+      </span>
+      <span aria-hidden="true">
+        «
+      </span>
+    </a>
+    <a class="np-pager__btn" href="/admin/content/post?page=3">
+      <span class="np-sr">
+        上一页
+      </span>
+      <span aria-hidden="true">
+        ‹
+      </span>
+    </a>
+    <span class="np-pager__input">
+      <label class="np-sr" for="np-pager-current">
+        当前页
       </label>
-      <select class="np-select np-select--sm np-select--auto" data-np-pager-size="" id="np-pager-size" name="pageSize">
-        <option selected value="20">
-          20
-        </option>
-        <option value="50">
-          50
-        </option>
-        <option value="100">
-          100
-        </option>
-      </select>
-    </div>
-  </div>
-  <div class="np-pager__nav">
-    <span>
-      第 4 页 / 共 7 页
+      第
+      <input aria-describedby="np-pager-of" class="np-input np-pager__current" data-np-page-max="7" data-np-page-template="/admin/content/post?page=987654321" id="np-pager-current" inputmode="numeric" size="1" type="text" value="4">
+      <span id="np-pager-of">
+        页，共 7 页
+      </span>
     </span>
-    <a aria-label="上一页" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" href="/admin/content/post?page=3">
-      <svg aria-hidden="true" data-icon="chevron-left" focusable="false" height="16" viewBox="0 0 24 24" width="16">
-        <path d="M14.5 6l-6 6 6 6">
-      </svg>
+    <a class="np-pager__btn" href="/admin/content/post?page=5">
+      <span class="np-sr">
+        下一页
+      </span>
+      <span aria-hidden="true">
+        ›
+      </span>
     </a>
-    <a aria-label="下一页" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" href="/admin/content/post?page=5">
-      <svg aria-hidden="true" data-icon="chevron-right" focusable="false" height="16" viewBox="0 0 24 24" width="16">
-        <path d="M9.5 6l6 6-6 6">
-      </svg>
+    <a class="np-pager__btn" href="/admin/content/post?page=7">
+      <span class="np-sr">
+        尾页
+      </span>
+      <span aria-hidden="true">
+        »
+      </span>
     </a>
-  </div>
+  </span>
 </div>

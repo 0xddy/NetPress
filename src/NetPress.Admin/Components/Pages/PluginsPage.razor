@@ -79,11 +79,7 @@
     }
     <NpViews Label="按状态筛选" Items="@Views" />
     @* 照 WordPress：标签常显、280 宽、没有可见按钮（WordPress 是即时搜索；这里回车提交，按钮只给读屏） *@
-    <p class="np-search-box pg-plugins__search">
-      <label for="np-plugin-search">搜索已安装插件</label>
-      <input class="np-input" type="search" id="np-plugin-search" name="q" value="@m.Query.Search" />
-      <button type="submit" class="np-btn np-btn--sm np-sr">搜索已安装插件</button>
-    </p>
+    <NpSearchBox Id="np-plugin-search" Value="@m.Query.Search" Button="搜索已安装插件" Filter />
   </form>
 
   @BulkBar("np-bulk-action", mirror: false)

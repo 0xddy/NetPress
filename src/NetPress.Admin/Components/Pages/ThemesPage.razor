@@ -24,9 +24,7 @@
 </NpPageHeader>
 
 <form method="get" action="@ListPath" class="pg-themes__search" role="search">
-  <label for="np-theme-search">搜索已安装主题</label>
-  <input class="np-input" type="search" id="np-theme-search" name="q" value="@Query" />
-  <button type="submit" class="np-btn np-btn--sm np-sr">搜索已安装主题</button>
+  <NpSearchBox Id="np-theme-search" Value="@Query" Button="搜索已安装主题" Filter />
 </form>
 
 @if (_shown.Count == 0)

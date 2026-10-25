@@ -130,18 +130,18 @@ public sealed class CoreBlockDefinitionTests
     };
 
     [Fact]
-    public void 十八个核心区块的名字标题分类与渲染方式()
+    public void 十九个核心区块的名字标题分类与渲染方式()
     {
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
 
-        Assert.Equal(18, registry.All.Count);
+        Assert.Equal(19, registry.All.Count);
         Assert.Equal(CoreBlocks.Names, registry.All.Select(static d => d.Name).ToList());
         Assert.All(registry.All, static d => Assert.False(string.IsNullOrWhiteSpace(d.Title)));
         Assert.All(registry.All, static d => Assert.Contains(d.Category, new[] { "text", "media", "design", "embed" }, StringComparer.Ordinal));
         Assert.All(registry.All, static d => Assert.Equal("netpress", d.PluginId));
 
-        // 18 个全部有 C# 渲染器（第 3 周把图集、视频、嵌入、表格、按钮组、按钮也补齐了），没有一个是「不渲染」
+        // 19 个全部有 C# 渲染器（第 3 周把图集、视频、嵌入、表格、按钮组、按钮也补齐了；经典编辑器的 core/freeform 后加），没有一个是「不渲染」
         Assert.Equal(
             CoreBlocks.Names.Order(StringComparer.Ordinal),
             registry.All.Where(static d => d.Render.Kind == BlockRenderKind.Renderer).Select(static d => d.Name).Order(StringComparer.Ordinal));
@@ -517,7 +517,7 @@ public sealed class BlockManifestTests
             Assert.Equal(Path.Combine(root, "blocks", "card", "render.liquid"), card.Render.Template);
 
             // 核心区块照样在，抢名字的与名字不合法的都被跳过
-            Assert.Equal(19, registry.All.Count);
+            Assert.Equal(20, registry.All.Count);
             Assert.Equal("netpress", registry.Find("core/paragraph")!.PluginId);
         }
         finally
@@ -562,8 +562,17 @@ public sealed class BlockDispatcherTests
         // SupportedTypes 跟着注册表走
         Assert.DoesNotContain("core/separator", renderer.SupportedTypes);
         Assert.Contains("core/paragraph", renderer.SupportedTypes);
-        Assert.Equal(17, renderer.SupportedTypes.Count);
-        Assert.Equal(18, new CoreBlockRenderer().SupportedTypes.Count);
+        Assert.Equal(18, renderer.SupportedTypes.Count);
+        Assert.Equal(19, new CoreBlockRenderer().SupportedTypes.Count);
+    }
+
+    [Fact]
+    public void 经典区块按WordPress的自动分段输出()
+    {
+        // 空行隔开的文字成段、段内换行成 <br>；块级元素与注释原样；可视化视图产出的 <p> 不再套一层
+        Assert.Equal("<p>第一段<br>\n还是第一段</p>\n<p>第二段</p>\n", FreeformBlock.Autop("第一段\n还是第一段\n\n第二段"));
+        Assert.Equal("<p>甲</p>\n<ul><li>一</li></ul>\n<p>乙</p>\n", FreeformBlock.Autop("<p>甲</p><ul><li>一</li></ul>乙"));
+        Assert.Equal("", FreeformBlock.Autop("  \n "));
     }
 
     [Fact]

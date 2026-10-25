@@ -87,8 +87,6 @@
 .pg-user__inline, .pg-account__inline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .pg-user__inline > .np-input, .pg-account__inline > .np-input { width: 25em; max-width: 100%; }
 /* form-table 里的文本框 500 宽（#profile-page textarea）、带「显示密码」的输入框也是 25em（控件都包在 np-field 里，共享规则够不着） */
-:is(.pg-user, .pg-account) .np-settings__control > .np-field > .np-textarea { width: 500px; max-width: 100%; }
-:is(.pg-user, .pg-account) .np-settings__control > .np-field > .np-input-wrap { width: 25em; max-width: 100%; }
 .pg-user__submit, .pg-account__submit { display: flex; align-items: center; gap: 8px; margin: 20px 0 0; padding: 10px 0; }
 
 /* ── 角色（没有 WordPress 对应页：列表照 edit-tags.php 复用 pg-terms 的两栏；编辑态照 term.php 的 form-table，每节能力一行） ── */

@@ -1,9 +1,10 @@
 @* 列表的搜索框（WordPress p.search-box）：紧凑输入框 + 「搜索文章」按钮，排在视图链接同一行的右边。渲染方式：静态。
+   Filter：插件 / 主题页的版式（WordPress .wp-filter-search）——标签常显、输入框 280 宽，按钮只给读屏（回车提交）。
    放在列表的 GET 表单里；不在表单里时给 Form（表单 id）。 *@
-<p @attributes="AdditionalAttributes" class="@NpClasses.Join("np-search-box", NpClasses.Extra(AdditionalAttributes))">
-  <label class="np-sr" for="@Id">@Button:</label>
+<p @attributes="AdditionalAttributes" class="@NpClasses.Join("np-search-box", Filter ? "np-search-box--filter" : null, NpClasses.Extra(AdditionalAttributes))">
+  <label class="@(Filter ? null : "np-sr")" for="@Id">@(Filter ? Button : Button + ":")</label>
   <input class="np-input" type="search" id="@Id" name="@Name" value="@Value" form="@Form" />
-  <button type="submit" class="np-btn np-btn--sm" form="@Form">@Button</button>
+  <button type="submit" class="@NpClasses.Join("np-btn np-btn--sm", Filter ? "np-sr" : null)" form="@Form">@Button</button>
 </p>
 
 @code {
@@ -22,6 +23,10 @@
     /// <summary>按钮文字（「搜索文章」），也是输入框的无障碍名字。</summary>
     [Parameter, EditorRequired]
     public string Button { get; set; } = "";
+
+    /// <summary>插件 / 主题页的版式：标签常显、280 宽、按钮只给读屏。</summary>
+    [Parameter]
+    public bool Filter { get; set; }
 
     /// <summary>所属表单 id；在表单里面时不用给。</summary>
     [Parameter]

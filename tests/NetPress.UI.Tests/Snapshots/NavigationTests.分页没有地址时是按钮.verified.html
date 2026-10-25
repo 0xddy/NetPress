@@ -1,22 +1,29 @@
 ﻿<div class="np-pager">
-  <div class="np-row">
-    <span>
-      共 128 条
+  <span class="np-pager__total">
+    128 项
+  </span>
+  <span class="np-pager__nav">
+    <span aria-hidden="true" class="np-pager__btn">
+      «
     </span>
-  </div>
-  <div class="np-pager__nav">
-    <span>
-      第 2 页 / 共 7 页
+    <span aria-hidden="true" class="np-pager__btn">
+      ‹
     </span>
-    <button aria-label="上一页" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" type="button">
-      <svg aria-hidden="true" data-icon="chevron-left" focusable="false" height="16" viewBox="0 0 24 24" width="16">
-        <path d="M14.5 6l-6 6 6 6">
-      </svg>
-    </button>
-    <button aria-label="下一页" class="np-icon-btn np-icon-btn--outline np-icon-btn--sm" type="button">
-      <svg aria-hidden="true" data-icon="chevron-right" focusable="false" height="16" viewBox="0 0 24 24" width="16">
-        <path d="M9.5 6l6 6-6 6">
-      </svg>
-    </button>
-  </div>
+    <span class="np-pager__input">
+      <label class="np-sr" for="np-pager-current">
+        当前页
+      </label>
+      第
+      <input aria-describedby="np-pager-of" class="np-input np-pager__current" data-np-page-max="7" id="np-pager-current" inputmode="numeric" size="1" type="text" value="2">
+      <span id="np-pager-of">
+        页，共 7 页
+      </span>
+    </span>
+    <span aria-hidden="true" class="np-pager__btn">
+      ›
+    </span>
+    <span aria-hidden="true" class="np-pager__btn">
+      »
+    </span>
+  </span>
 </div>

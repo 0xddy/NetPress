@@ -1,6 +1,6 @@
 @* 表格（WordPress .widefat.striped）：白底、#c3c4c7 细边、表头 14、斑马纹；外面一层 np-table-wrap 横向滚动。渲染方式：静态。
    Header 写 thead 的内容（自己带 tr）；ChildContent 写 tbody；Footer 写 tfoot（列表页在底部重复表头，同 WordPress）。
-   Compact 收紧行高（--compact），Middle 让单元格垂直居中（--middle，行内只有一行字时用）。
+   Compact 收紧行高（--compact），Middle 让单元格垂直居中（--middle，行内只有一行字时用），Striped=false 不要斑马纹（--plain）。
    Caption 是给读屏的表名（np-sr），页面上已经有可见标题时也要给。 *@
 <div class="np-table-wrap">
   <table @attributes="AdditionalAttributes" class="@Class">
@@ -45,9 +45,13 @@
     [Parameter]
     public RenderFragment? Footer { get; set; }
 
+    /// <summary>斑马纹（缺省有，同 WordPress .striped）；关掉时行间一条细线（--plain）。</summary>
+    [Parameter]
+    public bool Striped { get; set; } = true;
+
     /// <summary>透传到 <c>table</c>。</summary>
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    private string Class => NpClasses.Join("np-table", Compact ? "np-table--compact" : null, Middle ? "np-table--middle" : null, NpClasses.Extra(AdditionalAttributes));
+    private string Class => NpClasses.Join("np-table", Compact ? "np-table--compact" : null, Middle ? "np-table--middle" : null, Striped ? null : "np-table--plain", NpClasses.Extra(AdditionalAttributes));
 }

@@ -7,6 +7,7 @@
 .np-search-box { display: flex; align-items: center; gap: 8px; margin: 11px 0; margin-left: auto; }
 .np-search-box > .np-input { width: 177px; height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 8px; }
 .np-search-box > .np-btn { height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 12px; }
+.np-search-box--filter > .np-input { width: 280px; max-width: 100%; }
 
 /* tablenav：一行 32 高，控件都是紧凑尺寸 */
 .np-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; min-height: var(--npa-h-sm); margin: 6px 0 4px; }
