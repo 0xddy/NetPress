@@ -6,7 +6,7 @@ out="${1:-$(cd "$(dirname "$0")/../.." && (pwd -W 2>/dev/null || pwd))/artifacts
 mkdir -p "$out"
 export MSYS_NO_PATHCONV=1
 container="${WP_CONTAINER:-wp-reference-wordpress-1}"
-for dir in wp-admin/css wp-admin/js wp-includes/css wp-includes/js/dist; do
+for dir in wp-admin/css wp-admin/js wp-includes/css wp-includes/js/dist wp-includes/fonts; do
   mkdir -p "$out/$dir"
   docker cp "$container:/var/www/html/$dir/." "$out/$dir/" >/dev/null
 done

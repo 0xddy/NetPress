@@ -33,3 +33,150 @@
   .pg-edit { grid-template-columns: minmax(0, 1fr); }
 }
 
+
+/* ── 经典编辑器（照 WordPress 经典编辑器的 post-new.php / post.php）── */
+/* 两栏：左边标题、编辑器、下方编辑框；右边 280 宽的编辑框（WordPress #post-body.columns-2：右侧外边距 300） */
+.pg-post { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0 20px; align-items: start; margin-top: 10px; }
+.pg-post__main { min-width: 0; }
+.pg-post__side { min-width: 0; }
+.pg-post__normal { margin-top: 20px; }
+@media (max-width: 850px) {
+  .pg-post { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 标题框：40 高、1.7em（22px）字、内边距 3 / 8；下面一行固定链接 */
+.pg-post__titlediv { min-height: 73px; }
+.pg-post__title {
+  width: 100%;
+  height: 40px;
+  margin: 0 0 3px;
+  padding: 3px 8px;
+  border: 1px solid var(--npa-border-input);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface);
+  color: var(--npa-text);
+  font-size: 1.7em;
+  line-height: 100%;
+  outline: none;
+}
+.pg-post__title::placeholder { color: var(--npa-text-3); }
+.pg-post__title:focus { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
+.pg-post__slug { min-height: 25px; margin-top: 5px; padding: 0 10px; color: var(--npa-text-3); line-height: 24px; }
+.pg-post__slug strong { color: var(--npa-text-body); font-weight: var(--npa-fw-semibold); }
+.pg-post__slug a { text-decoration: none; }
+.pg-post__slug-name { font-weight: var(--npa-fw-semibold); }
+.pg-post__slug .np-btn--xs { margin-left: 4px; vertical-align: baseline; }
+.pg-post__slug-input { width: 16em; height: 24px; min-height: 24px; padding: 0 4px; font-size: var(--npa-fs-md); }
+
+/* 编辑器外壳：上方工具区（添加媒体 + 可视化 / 代码标签）、细边容器、文本框；下面字数统计条 */
+.npc-wrap { position: relative; }
+.npc-tools { display: flow-root; padding-top: 20px; }
+.npc-media { float: left; }
+.npc-add-media { margin: 0 5px 4px 0; padding: 0 7px 0 5px; }
+.npc-add-media svg { margin: 0 2px; }
+.npc-tabs { float: right; }
+.npc-tab {
+  float: left;
+  position: relative;
+  top: 1px;
+  height: 20px;
+  box-sizing: content-box;
+  margin: 15px 0 0 5px;
+  padding: 3px 8px 4px;
+  border: 1px solid var(--npa-border-light);
+  background: var(--npa-surface-muted);
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-md);
+  line-height: 1.46153846;
+  cursor: pointer;
+}
+.npc-tab[aria-pressed="true"] { background: var(--npa-surface-subtle); border-bottom-color: var(--npa-surface-subtle); color: var(--npa-text-2); }
+.npc-tab:focus-visible { box-shadow: var(--npa-focus-shadow); outline: 2px solid transparent; color: var(--npa-text-heading); }
+.npc-container { position: relative; clear: both; border: 1px solid var(--npa-border-light); background: var(--npa-surface); }
+.npc-area {
+  display: block;
+  width: 100%;
+  min-height: 300px;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  background: var(--npa-surface);
+  color: var(--npa-text-body);
+  font-family: var(--npa-font-mono);
+  font-size: var(--npa-fs-md);
+  line-height: 150%;
+}
+.npc-area[hidden] { display: none; }
+.npc-status { width: 100%; border-collapse: collapse; border: 1px solid var(--npa-border); border-top: 0; background: var(--npa-surface-subtle); box-shadow: var(--npa-shadow-1); color: var(--npa-text-body); font-size: var(--npa-fs-sm); }
+.npc-status td { padding: 2px 10px; line-height: 20px; }
+.npc-status__saved { text-align: right; color: var(--npa-text-3); }
+
+/* 编辑框里的说明与小件 */
+.pg-post__excerpt { height: 4em; min-height: 4em; }
+.pg-post__box-help { margin-top: 6px; }
+.pg-post__revisions { list-style: none; margin: 0 0 8px; padding: 0; }
+.pg-post__revisions li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--npa-border-subtle); }
+
+/* 「发布」框：上面保存草稿 / 预览两个按钮，中间状态 / 可见性 / 发布时间（带图标与「编辑」），底部灰底一条：移至回收站 + 发布 */
+.pg-publish__minor { display: flex; justify-content: space-between; gap: 8px; padding: 10px 10px 0; }
+.pg-publish__misc { padding: 6px 0 0; }
+.pg-misc { padding: 6px 10px 8px; line-height: 1.4; }
+.pg-misc__icon { display: inline-block; margin: -2px 4px 0 -1px; vertical-align: middle; color: var(--npa-text-3); }
+.pg-misc strong { font-weight: var(--npa-fw-semibold); }
+.pg-misc__edit { display: inline; }
+.pg-misc__edit > summary { display: inline; white-space: nowrap; list-style: none; color: var(--npa-link); text-decoration: underline; cursor: pointer; }
+.pg-misc__edit > summary::-webkit-details-marker { display: none; }
+.pg-misc__edit[open] > summary { display: none; }
+/* 编辑面板（WordPress #post-status-select 等）：下拉整宽；下面「确定」按钮 +「取消」链接 */
+.pg-misc__panel { margin-top: 6px; }
+.pg-misc__panel > .np-select { display: block; width: 100%; max-width: none; margin-bottom: 8px; font-size: var(--npa-fs-lg); }
+.pg-misc__buttons { display: flex; align-items: center; gap: 4px; margin: 0; }
+.pg-misc__buttons .np-btn--link { padding: 0 5px; }
+.pg-misc__visibility { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding: 4px 0 0; }
+/* 年月日时分（WordPress #timestampdiv）：一行排开，12px 小字，年 41、日 / 时 / 分 24 宽 */
+.pg-misc__date { margin: 0 0 8px; padding: 0; border: 0; white-space: nowrap; }
+.pg-misc__date .np-input { width: 24px; min-width: 0; margin: 0 1px; padding: 6px 1px; font-size: var(--npa-fs-sm); text-align: center; }
+.pg-misc__date .np-input.pg-misc__aa { width: 41px; }
+.pg-misc__date .np-select { width: auto; min-width: 0; margin: 0 1px; padding: 0 24px 0 12px; font-size: var(--npa-fs-sm); }
+.pg-misc__edit[hidden] { display: none; }
+.pg-publish__major { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 10px; border-top: 1px solid var(--npa-border-light); background: var(--npa-surface-subtle); }
+.pg-publish__trash { padding: 0; border: 0; background: none; color: var(--npa-danger-link); font-size: var(--npa-fs-md); text-decoration: underline; cursor: pointer; }
+.pg-publish__trash:hover { color: var(--npa-danger-solid-hover); }
+
+/* 分类目录框：「所有分类」标签 + 有边框的勾选列表（最高 200 滚动）+「+ 添加分类」 */
+.pg-tax__tabs { list-style: none; margin: 12px 0 5px; padding: 0; }
+.pg-tax__tabs li { display: inline; position: relative; margin: 0 0 6px; padding: 3px 5px 6px; border: 1px solid transparent; }
+.pg-tax__tabs li.is-current { border-color: var(--npa-border-light) var(--npa-border-light) var(--npa-surface); background: var(--npa-surface); }
+.pg-tax__panel { max-height: 200px; min-height: 42px; overflow: auto; padding: 0 0.9em; border: 1px solid var(--npa-border-light); background: var(--npa-surface); }
+.pg-tax__checklist { list-style: none; margin: 13px 0; padding: 0; }
+.pg-tax__checklist li { margin: 0; line-height: 22px; }
+.pg-tax__checklist .np-check { align-items: center; }
+.pg-tax__depth-1 { margin-left: 18px; }
+.pg-tax__depth-2 { margin-left: 36px; }
+.pg-tax__depth-3 { margin-left: 54px; }
+.pg-tax__depth-4 { margin-left: 72px; }
+.pg-tax__none { margin: 12px 0; color: var(--npa-text-3); }
+.pg-tax__add { display: inline-block; margin: 10px 0; font-weight: var(--npa-fw-semibold); }
+
+/* 标签框：输入框 + 添加；说明；下面一串带 ⓧ 的标签 */
+.pg-tags__add { display: flex; gap: 8px; }
+.pg-tags__add .np-input { flex: 1 1 auto; }
+.pg-tags__howto { margin: 13px 0 6px; }
+.pg-tags__list { list-style: none; margin: 0; padding: 0; }
+.pg-tags__list li { display: inline-flex; align-items: center; gap: 2px; margin: 0 16px 4px 0; line-height: 1.8; }
+.pg-tags__remove { width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--npa-r-full); background: var(--npa-text-3); color: var(--npa-surface); font-size: var(--npa-fs-lg); line-height: 1; cursor: pointer; }
+.pg-tags__remove:hover { background: var(--npa-danger-solid); }
+
+/* 属性框（父级 / 模板 / 排序） */
+.pg-attrs__label { margin: 1em 0 0.5em; font-weight: var(--npa-fw-semibold); }
+.pg-attrs__label:first-child { margin-top: 0; }
+.pg-attrs .np-select, .pg-attrs .np-input { width: 100%; max-width: none; }
+.pg-attrs__order { width: 6em; }
+
+/* 特色图片框 */
+.pg-featured p { margin: 0 0 8px; }
+.pg-featured p:last-child { margin-bottom: 0; }
+.pg-featured__thumb { display: block; }
+.pg-featured__thumb img { display: block; max-width: 100%; height: auto; }

@@ -72,10 +72,13 @@ public sealed partial class ContentRevisionsTests
         var path = $"/admin/content/post/{id}";
         await SaveAgainAsync(site, id, "改过一次");
 
-        var edit = await site.GetAsync(path, site.Admin, Ct);
+        // 区块编辑器的版式：侧栏「修订」里的「对比与恢复」；经典编辑器：「发布」框里「修订版本：N 浏览」
+        var edit = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, edit.StatusCode);
         Assert.Contains($"href=\"/admin/content/post/{id}/revisions\"", edit.Body, StringComparison.Ordinal);
         Assert.Contains("对比与恢复", edit.Body, StringComparison.Ordinal);
+        var classic = await site.GetAsync(path + "?editor=classic", site.Admin, Ct);
+        Assert.Matches($"修订版本：<strong>[0-9]+</strong></span>\\s*<a href=\"/admin/content/post/{id}/revisions\">浏览</a>", classic.Body);
         // 编辑器拿到内容类型与 ID（自动保存与服务端预览的上下文）
         Assert.Contains($"data-np-content-type=\"post\" data-np-content-id=\"{id}\"", edit.Body, StringComparison.Ordinal);
 

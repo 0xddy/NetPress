@@ -72,7 +72,7 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
 
 /// <summary>
 /// 保存前按区块定义清洗区块树：定义里每个 <see cref="BlockAttributeType.RichText"/> 属性按行内白名单清洗；
-/// <c>core/html</c> 的 <c>html</c> 在没有 <c>html:unfiltered</c> 能力时按块级白名单清洗；子区块递归。
+/// <c>core/html</c> 与 <c>core/freeform</c>（经典）的 <c>html</c> 在没有 <c>html:unfiltered</c> 能力时按块级白名单清洗；子区块递归。
 /// 注册表里没有定义的区块（插件停用、未知类型）属性一律不动，原样留着。
 /// 顺便把 <c>core/list</c> 的旧 <c>items</c> 字符串数组升级成 <c>core/list-item</c> 子区块——旧内容下次保存时就升上来，
 /// 渲染器仍然认 <c>items</c>。
@@ -140,7 +140,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
                 }
             }
 
-            if (string.Equals(block.Type, "core/html", StringComparison.Ordinal) && !context.AllowUnfilteredHtml)
+            if ((string.Equals(block.Type, "core/html", StringComparison.Ordinal) || string.Equals(block.Type, "core/freeform", StringComparison.Ordinal)) && !context.AllowUnfilteredHtml)
             {
                 attrsChanged |= Clean(attrs, "html", _sanitizer.SanitizeBlock);
             }

@@ -6,7 +6,7 @@
   "description": "NetPress 区块编辑器：Preact + ProseMirror，作为后台的 JS 应用页挂进内容编辑页。",
   "scripts": {
     "dev": "vite --config vite.spike.config.ts",
-    "build": "vite build --config vite.vendor.config.ts && vite build --config vite.sdk.config.ts && vite build && vite build --config vite.revisions.config.ts",
+    "build": "vite build --config vite.vendor.config.ts && vite build --config vite.sdk.config.ts && vite build && vite build --config vite.revisions.config.ts && vite build --config vite.classic.config.ts",
     "build:spike": "vite build --config vite.spike.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "stylelint \"src/**/*.css\"",

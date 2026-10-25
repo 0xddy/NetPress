@@ -95,15 +95,16 @@ public sealed partial class AdminShellTests
 
         // 「设置」这周只有「常规」一个子项：折成一项但保留父级的名字（子项没有自己的图标）
         Assert.DoesNotContain("data-np-nav=\"settings\"", html, StringComparison.Ordinal);
-        Assert.Matches("(?s)<a class=\"np-nav\" href=\"/admin/settings\"[^>]*data-np-nav=\"settings:site\"[^>]*>\\s*<svg[^>]*data-icon=\"settings\"[^>]*>.*?<span class=\"np-nav__label\">设置</span>", html);
-        // 仪表盘是当前项；文章这一组的子菜单没展开（hidden），仪表盘所在段没有分组标题
+        Assert.Matches("(?s)<li class=\"np-menu__top\" data-np-nav=\"settings:site\">\\s*<a class=\"np-menu__link\" href=\"/admin/settings\"[^>]*>\\s*<span class=\"np-menu__icon\"><svg[^>]*data-icon-fill=\"settings\"[^>]*>.*?<span class=\"np-menu__name\">设置</span>", html);
+        // 仪表盘是当前项；文章这一组不是当前项（子菜单悬停弹出）；段与段之间是分隔线，没有分组标题（同 WordPress）
         Assert.Contains("data-np-nav=\"dashboard\"", html, StringComparison.Ordinal);
-        Assert.Matches("<a class=\"np-nav is-current\" href=\"/admin\" aria-current=\"page\"", html);
-        Assert.Contains("<div class=\"np-side__group\">内容</div>", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"np-nav-sub-content:post\" hidden", html, StringComparison.Ordinal);
+        Assert.Matches("<li class=\"np-menu__top is-current\" data-np-nav=\"dashboard\">\\s*<a class=\"np-menu__link\" href=\"/admin\" aria-current=\"page\"", html);
+        Assert.Contains("<li class=\"np-menu__sep\" aria-hidden=\"true\"></li>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(">内容</div>", html, StringComparison.Ordinal);
+        Assert.Contains("<li class=\"np-menu__top has-sub\" data-np-nav=\"content:post\">", html, StringComparison.Ordinal);
 
-        // 顶栏：站点名、新建菜单里有文章与页面、用户菜单显示名、退出表单带回跳
-        Assert.Contains("popovertarget=\"np-new-menu\"", html, StringComparison.Ordinal);
+        // 管理栏：站点名、「新建」下拉里有文章与页面、「您好，显示名」、注销表单带回跳
+        Assert.Contains("<span class=\"np-ab__label\">新建</span>", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/content/post/new\"", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/content/page/new\"", html, StringComparison.Ordinal);
         Assert.Contains("admin显示名", html, StringComparison.Ordinal);
@@ -136,7 +137,7 @@ public sealed partial class AdminShellTests
         // 「用户」只剩「我的账户」一项：父级折成那一项，用它的图标
         Assert.Contains("data-np-nav=\"account\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-nav=\"users\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-icon=\"account\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-icon-fill=\"account\"", html, StringComparison.Ordinal);
         // 没有站点状态卡；新建菜单只有文章
         Assert.DoesNotContain("站点状态", html, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"/admin/content/page/new\"", html, StringComparison.Ordinal);
@@ -169,11 +170,9 @@ public sealed partial class AdminShellTests
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         Assert.Contains("Acme 日历页", response.Body, StringComparison.Ordinal);
         Assert.Contains("data-acme-user=\"", response.Body, StringComparison.Ordinal);
-        // 父级 acme 点亮，子项「日历」是当前页，子菜单展开（没有 hidden）
-        Assert.Matches("<a class=\"np-nav is-current\" href=\"/admin/acme/calendar\"[^>]*data-np-nav=\"acme\"", response.Body);
-        Assert.Matches("<a class=\"np-nav-sub__item is-current\" href=\"/admin/acme/calendar\" aria-current=\"page\" data-np-nav=\"acme:calendar\"", response.Body);
-        Assert.Contains("id=\"np-nav-sub-acme\" aria-label", response.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("id=\"np-nav-sub-acme\" hidden", response.Body, StringComparison.Ordinal);
+        // 父级 acme 点亮（子菜单在流里竖着展开），子项「日历」是当前页
+        Assert.Matches("<li class=\"np-menu__top has-sub is-current\" data-np-nav=\"acme\">\\s*<a class=\"np-menu__link\" href=\"/admin/acme/calendar\"", response.Body);
+        Assert.Matches("<li class=\"is-current\" data-np-nav=\"acme:calendar\">\\s*<a href=\"/admin/acme/calendar\" aria-current=\"page\"", response.Body);
     }
 
     [Fact]
@@ -192,7 +191,7 @@ public sealed partial class AdminShellTests
         // 作者：Acme 只剩「日历」一项（报名要 site:settings），父级折成它；子项没有图标，所以名字与图标都沿用父级
         var author = await site.GetAsync("/admin", site.Author, Ct);
         Assert.Contains("data-np-nav=\"acme:calendar\"", author.Body, StringComparison.Ordinal);
-        Assert.Matches("(?s)data-np-nav=\"acme:calendar\"[^>]*>\\s*<svg[^>]*data-icon=\"calendar\"[^>]*>.*?<span class=\"np-nav__label\">Acme 日历</span>", author.Body);
+        Assert.Matches("(?s)data-np-nav=\"acme:calendar\">\\s*<a class=\"np-menu__link\"[^>]*>\\s*<span class=\"np-menu__icon\"><svg[^>]*data-icon-fill=\"calendar\"[^>]*>.*?<span class=\"np-menu__name\">Acme 日历</span>", author.Body);
         Assert.DoesNotContain("data-np-nav=\"acme:signups\"", author.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-nav=\"settings:acme\"", author.Body, StringComparison.Ordinal);
         Assert.Contains("\"id\":\"acme:export\"", author.Body, StringComparison.Ordinal);

@@ -1,0 +1,163 @@
+// 经典 HTML 与可视化文档之间的转换，以及字数统计。
+// - 进可视化：先 autop（同服务端 FreeformBlock.Autop：块级元素之外空行隔开的文字成段，段内单换行成 <br>），<!--more--> 换成占位，再按 schema 解析。
+// - 回代码：同 WordPress 的 removep——没带属性的段落去掉 <p>，段与段之间空一行，段内 <br> 变换行；别的块原样，列表一项一行。
+
+import { DOMParser as PmDOMParser, DOMSerializer, type Node as PmNode } from "prosemirror-model";
+import { schema } from "./schema";
+
+const BLOCK_TAGS = new Set(
+  "p h1 h2 h3 h4 h5 h6 ul ol li blockquote pre figure figcaption table thead tbody tfoot tr td th caption div hr dl dt dd details summary section article aside header footer nav address iframe video audio form fieldset legend style script noscript".split(
+    " ",
+  ),
+);
+const VOID_TAGS = new Set(["hr", "br", "img", "input", "source", "track", "wbr", "col", "embed"]);
+const TOKEN = /(<!--[\s\S]*?-->)|<(\/)?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g;
+
+/** 自动分段（与服务端一致）。 */
+export function autop(html: string): string {
+  const text = html.replace(/\r\n?/g, "\n");
+  let out = "";
+  let inline = "";
+  let position = 0;
+  const flush = (): void => {
+    for (const chunk of inline.split(/\n\s*\n/)) {
+      const trimmed = chunk.trim();
+      if (trimmed.length > 0) {
+        out += `<p>${trimmed.replace(/\n/g, "<br>\n")}</p>\n`;
+      }
+    }
+
+    inline = "";
+  };
+
+  while (position < text.length) {
+    TOKEN.lastIndex = position;
+    const match = TOKEN.exec(text);
+    if (match === null) {
+      inline += text.slice(position);
+      break;
+    }
+
+    inline += text.slice(position, match.index);
+    const end = match.index + match[0].length;
+    if (match[1] !== undefined) {
+      flush();
+      out += match[0] + "\n";
+      position = end;
+      continue;
+    }
+
+    const name = (match[3] ?? "").toLowerCase();
+    if (match[2] !== undefined || !BLOCK_TAGS.has(name)) {
+      inline += match[0];
+      position = end;
+      continue;
+    }
+
+    flush();
+    const close = VOID_TAGS.has(name) || match[0].endsWith("/>") ? end : closeOf(text, name, end);
+    out += text.slice(match.index, close) + "\n";
+    position = close;
+  }
+
+  flush();
+  return out;
+}
+
+function closeOf(text: string, name: string, from: number): number {
+  let depth = 1;
+  const token = new RegExp(TOKEN.source, "g");
+  token.lastIndex = from;
+  for (;;) {
+    const match = token.exec(text);
+    if (match === null) {
+      return text.length;
+    }
+
+    if (match[1] !== undefined || (match[3] ?? "").toLowerCase() !== name) {
+      continue;
+    }
+
+    depth += match[2] !== undefined ? -1 : match[0].endsWith("/>") ? 0 : 1;
+    if (depth === 0) {
+      return match.index + match[0].length;
+    }
+  }
+}
+
+/** 经典 HTML → 可视化文档。 */
+export function parseHtml(html: string): PmNode {
+  const prepared = autop(html.replace(/<!--\s*more\s*-->/gi, '<hr data-np-more="">'));
+  const dom = new window.DOMParser().parseFromString(`<!doctype html><body>${prepared}</body>`, "text/html");
+  return PmDOMParser.fromSchema(schema).parse(dom.body);
+}
+
+/** 可视化文档 → 经典 HTML（removep 形态）。 */
+export function serializeHtml(doc: PmNode): string {
+  const raws: string[] = [];
+  const base = DOMSerializer.fromSchema(schema);
+  const serializer = new DOMSerializer(
+    {
+      ...base.nodes,
+      raw: (node) => {
+        raws.push(String(node.attrs["html"]));
+        return ["np-raw", { "data-i": String(raws.length - 1) }];
+      },
+      more: () => ["np-more"],
+    },
+    base.marks,
+  );
+
+  const holder = document.createElement("div");
+  holder.append(serializer.serializeFragment(doc.content));
+  // 列表项只有一段时不要 <p>（同 TinyMCE 的输出）
+  for (const li of Array.from(holder.querySelectorAll("li"))) {
+    const only = li.firstElementChild;
+    if (only?.tagName === "P" && only.attributes.length === 0 && only.nextSibling === null) {
+      only.replaceWith(...Array.from(only.childNodes));
+    }
+  }
+  const parts: string[] = [];
+  for (const child of Array.from(holder.childNodes)) {
+    if (!(child instanceof HTMLElement)) {
+      continue;
+    }
+
+    if (child.tagName === "P" && child.attributes.length === 0) {
+      const inner = child.innerHTML.replace(/<br\s*\/?>/gi, "\n");
+      if (inner.trim().length > 0) {
+        parts.push(inner);
+      }
+
+      continue;
+    }
+
+    parts.push(pretty(child.outerHTML));
+  }
+
+  return parts
+    .join("\n\n")
+    .replace(/<np-more><\/np-more>/g, "<!--more-->")
+    .replace(/<np-raw data-i="(\d+)"><\/np-raw>/g, (_, i: string) => raws[Number(i)] ?? "");
+}
+
+/** 列表、引用里每一项 / 每一段换一行，代码视图里好读一些。 */
+function pretty(html: string): string {
+  return html
+    .replace(/<(ul|ol)([^>]*)><li>/g, "<$1$2>\n<li>")
+    .replace(/<\/li><li>/g, "</li>\n<li>")
+    .replace(/<\/li><\/(ul|ol)>/g, "</li>\n</$1>")
+    .replace(/<blockquote><p>/g, "<blockquote>\n<p>")
+    .replace(/<\/p><p>/g, "</p>\n<p>")
+    .replace(/<\/p><\/blockquote>/g, "</p>\n</blockquote>");
+}
+
+/** 字数（WordPress 中文版的「字数统计」：去掉标签与空白后的字符数）。 */
+export function countWords(html: string): number {
+  const text = html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/&[a-z]+;|&#\d+;/gi, "x");
+  return text.replace(/\s+/g, "").length;
+}

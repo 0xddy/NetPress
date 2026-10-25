@@ -1,0 +1,128 @@
+/* 经典编辑器（照 WordPress 的 TinyMCE 与快捷标签）：可视化工具条、代码视图的快捷标签、可视化正文、链接小框、无干扰写作。
+   外壳（添加媒体、两个标签、文本框、字数统计）是服务端渲染的，样式在 NetPress.Admin 的 pages/editor.css。 */
+
+/* 工具条：#f6f7f7 底、下边浅线；按钮透明，悬停主题色外环，按下 #f0f0f1 底 + 深边 */
+.npc-toolbar { position: relative; background: var(--npa-surface-subtle); border-bottom: 1px solid var(--npa-border-light); }
+.npc-wrap.is-html .npc-toolbar { display: none; }
+.npc-toolbar__row { display: flex; flex-wrap: wrap; align-items: center; padding: 3px 32px 3px 3px; }
+.npc-toolbar__row[hidden] { display: none; }
+.npc-toolbar__row--2 { padding-top: 0; }
+.npc-btn {
+  width: 28px;
+  height: 28px;
+  margin: 2px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--npa-r-sm);
+  background: transparent;
+  color: var(--npa-text-2);
+  cursor: pointer;
+}
+.npc-btn:hover, .npc-btn:focus-visible { background: var(--npa-surface-subtle); color: var(--npa-text-heading); box-shadow: var(--npa-focus-shadow); outline: 2px solid transparent; }
+.npc-btn[aria-pressed="true"], .npc-btn:active { background: var(--npa-surface-muted); border-color: var(--npa-text-2); }
+.npc-btn[aria-pressed="true"]:hover { border-color: var(--npa-text-heading); }
+.npc-btn > svg { display: block; fill: currentColor; }
+.npc-btn--dfw { position: absolute; top: 3px; right: 3px; }
+.npc-glyph { font-family: Arial, sans-serif; font-size: var(--npa-fs-xl); line-height: 1; }
+.npc-glyph--b { font-weight: var(--npa-fw-semibold); }
+.npc-glyph--i { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+.npc-glyph--s { font-size: var(--npa-fs-xs); font-weight: var(--npa-fw-semibold); text-decoration: line-through; }
+
+/* 段落格式下拉（TinyMCE 的 listbox）：白底、浅边、方角 */
+.npc-listbox { position: relative; display: inline-flex; margin: 2px; }
+.npc-format {
+  width: 113px;
+  height: 26px;
+  padding: 2px 20px 2px 6px;
+  border: 1px solid var(--npa-border-light);
+  border-radius: 0;
+  background: var(--npa-surface);
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-md);
+  line-height: 20px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.npc-listbox::after { content: ""; position: absolute; right: 6px; top: 11px; border-top: 6px solid var(--npa-text-2); border-left: 4px solid transparent; border-right: 4px solid transparent; pointer-events: none; }
+.npc-format:hover, .npc-format:focus { box-shadow: var(--npa-focus-shadow); outline: 2px solid transparent; }
+
+/* 代码视图的快捷标签：小号描边按钮 */
+.npc-quicktags { position: relative; min-height: 30px; padding: 3px 35px 3px 3px; background: var(--npa-surface-subtle); border-bottom: 1px solid var(--npa-border-light); }
+.npc-wrap.is-tmce .npc-quicktags { display: none; }
+.npc-qt {
+  min-height: 24px;
+  margin: 2px;
+  padding: 0 8px;
+  border: 1px solid var(--npa-accent);
+  border-radius: var(--npa-r-sm);
+  background: transparent;
+  color: var(--npa-accent);
+  font-size: var(--npa-fs-sm);
+  line-height: 22px;
+  font-weight: var(--npa-fw-semibold);
+  cursor: pointer;
+}
+.npc-qt:hover { background: var(--npa-accent-soft); border-color: var(--npa-accent-active); color: var(--npa-accent-active); }
+.npc-qt:focus-visible { box-shadow: var(--npa-focus-shadow); outline: 1px solid transparent; }
+.npc-qt[value="link"] { text-decoration: underline; }
+.npc-qt[value="del"] { text-decoration: line-through; }
+.npc-qt[value="i"] { font-style: italic; }
+.npc-qt-dfw { position: absolute; top: 5px; right: 5px; width: 28px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text-2); cursor: pointer; }
+.npc-qt-dfw:hover { box-shadow: var(--npa-focus-shadow); }
+.npc-qt-dfw > svg { display: block; fill: currentColor; }
+
+/* 可视化正文（TinyMCE 的 wp-content.css：Georgia 衬线、16、1.5 行高） */
+.npc-visual { background: var(--npa-surface); }
+.npc-wrap.is-html .npc-visual { display: none; }
+.npc-content {
+  min-height: 334px;
+  padding: 9px 10px;
+  outline: none;
+  color: var(--npa-text-body);
+  font-family: Georgia, "Times New Roman", "Bitstream Charter", Times, serif;
+  font-size: var(--npa-fs-content);
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  cursor: text;
+}
+.npc-content:focus, .npc-content:focus-visible { box-shadow: none; outline: none; }
+.npc-content > :first-child { margin-top: 0; }
+.npc-content p, .npc-content ul, .npc-content ol, .npc-content blockquote, .npc-content pre { margin: 1em 0; }
+.npc-content ul, .npc-content ol { padding-left: 40px; }
+.npc-content li > p { margin: 0; }
+.npc-content blockquote { margin-left: 40px; margin-right: 40px; }
+.npc-content pre { font-family: var(--npa-font-mono); white-space: pre-wrap; }
+.npc-content img { max-width: 100%; height: auto; }
+.npc-content img.ProseMirror-selectednode { box-shadow: var(--npa-focus-shadow); }
+.npc-content .has-text-align-center { text-align: center; }
+.npc-content .has-text-align-right { text-align: right; }
+.npc-content hr { border: 0; border-top: 1px solid var(--npa-border-light); margin: 1em 0; }
+.npc-content a { color: var(--npa-link); }
+/* 「阅读更多」：一道虚线 + 中间小字（TinyMCE 的 wp-more-tag） */
+.npc-more { position: relative; height: 16px; margin: 15px 0; border-top: 1px dashed var(--npa-border-strong); }
+.npc-more > span { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); padding: 0 6px; background: var(--npa-surface); color: var(--npa-text-3); font-family: var(--npa-font); font-size: var(--npa-fs-sm); }
+.npc-more.ProseMirror-selectednode { border-top-color: var(--npa-accent); }
+/* 认不出的块：原样预览，虚线框，不可编辑 */
+.npc-raw { margin: 1em 0; padding: 6px; border: 1px dashed var(--npa-border-strong); }
+.npc-raw.ProseMirror-selectednode { border-color: var(--npa-accent); }
+
+/* 链接小框（WordPress 的行内链接工具） */
+.npc-linkbox { position: absolute; z-index: var(--npa-z-popover); width: 340px; max-width: calc(100% - 8px); padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--npa-surface); border-radius: var(--npa-r-sm); box-shadow: var(--npa-shadow-popover); }
+.npc-linkbox__row { display: flex; gap: 6px; }
+.npc-linkbox__url { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-sm); font-size: var(--npa-fs-lg); }
+.npc-linkbox__url:focus { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); outline: 2px solid transparent; }
+.npc-linkbox__apply { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--npa-r-sm); background: var(--npa-accent); color: var(--npa-on-accent); cursor: pointer; }
+.npc-linkbox__apply > svg { fill: currentColor; }
+.npc-linkbox__tab { display: flex; align-items: center; gap: 6px; color: var(--npa-text-body); font-size: var(--npa-fs-md); }
+
+/* 无干扰写作：编辑器铺满窗口 */
+.npc-wrap.is-dfw { position: fixed; inset: 0; z-index: var(--npa-z-dialog); padding: 20px 40px; background: var(--npa-surface); overflow: auto; }
+.npc-wrap.is-dfw .npc-tools { display: none; }
+.npc-wrap.is-dfw .npc-container { max-width: 880px; margin: 0 auto; border: 0; }
+.npc-wrap.is-dfw .npc-content { min-height: calc(100vh - 120px); }
+:root.npc-dfw-open { overflow: hidden; }

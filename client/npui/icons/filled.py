@@ -235,6 +235,94 @@ icons["caret-down"] = poly((5.5, 7.5), (14.5, 7.5), (10, 12.5)).d()
 # 手机版管理栏：菜单（三道横杠）
 icons["list"] = join(rect(2.4, 4, 17.6, 6.2, 0.4), rect(2.4, 8.9, 17.6, 11.1, 0.4), rect(2.4, 13.8, 17.6, 16, 0.4))
 
+# 「显示选项」展开后的小三角、编辑框头部的开合三角
+icons["caret-up"] = poly((5.5, 12.5), (14.5, 12.5), (10, 7.5)).d()
+
+# 编辑框的上移 / 下移：粗折线箭头
+icons["arrow-up-alt2"] = poly((10, 5.6), (16.6, 12.2), (15, 13.8), (10, 8.8), (5, 13.8), (3.4, 12.2)).d()
+icons["arrow-down-alt2"] = poly((10, 14.4), (16.6, 7.8), (15, 6.2), (10, 11.2), (5, 6.2), (3.4, 7.8)).d()
+
+# ───────── 经典编辑器（照 WordPress 的 TinyMCE 工具条，自画） ─────────
+# 无序列表：三个圆点 + 三道横线
+icons["editor-ul"] = join(circle(4.2, 5, 1.5), circle(4.2, 10, 1.5), circle(4.2, 15, 1.5),
+                          rect(7.4, 4.2, 17.4, 5.8), rect(7.4, 9.2, 17.4, 10.8), rect(7.4, 14.2, 17.4, 15.8))
+# 有序列表：小号 1 2 3 + 三道横线
+one = poly((3.2, 3.6), (4.4, 2.6), (5.2, 2.6), (5.2, 7.2), (4.2, 7.2), (4.2, 4), (3.6, 4.4))
+two = poly((2.8, 7.8), (5.4, 7.8), (5.4, 10.4), (3.8, 10.4), (3.8, 11.4), (5.6, 11.4), (5.6, 12.4), (2.8, 12.4), (2.8, 9.6), (4.4, 9.6), (4.4, 8.8), (2.8, 8.8))
+three = poly((2.8, 13), (5.4, 13), (5.4, 17.6), (2.8, 17.6), (2.8, 16.6), (4.4, 16.6), (4.4, 15.7), (3.2, 15.7), (3.2, 14.9), (4.4, 14.9), (4.4, 14), (2.8, 14))
+icons["editor-ol"] = join(one, two, three, rect(7.4, 4.2, 17.4, 5.8), rect(7.4, 9.2, 17.4, 10.8), rect(7.4, 14.2, 17.4, 15.8))
+# 引用：两个「66」
+def quote_mark(x):
+    return (P().m(x, 11.8).a(2.7, 1, 0, x + 2.7, 9.1).c(x + 2.7, 7.3, x + 3.6, 6, x + 5.2, 5.2)
+            .l((x + 4.6, 4)).c(x + 1.8, 5.2, x, 7.8, x, 11.8).z())
+icons["editor-quote"] = join(quote_mark(2.4), quote_mark(10.4))
+# 对齐：四道横线，短线靠左 / 居中 / 靠右
+def align(short_x1, short_x2):
+    return join(rect(2.6, 3.6, 17.4, 5.2), rect(short_x1, 7.6, short_x2, 9.2), rect(2.6, 11.6, 17.4, 13.2), rect(short_x1, 15.6, short_x2, 17.2))
+icons["editor-alignleft"] = align(2.6, 12.4)
+icons["editor-aligncenter"] = align(5.6, 14.4)
+icons["editor-alignright"] = align(7.6, 17.4)
+# 链接：两个相对的 C 形环 + 中间一根横杆，转 -45°
+left_c = (P().m(8.2, 6.8).l((5.4, 6.8)).a(3.2, 0, 0, 5.4, 13.2).l((8.2, 13.2), (8.2, 11.6), (5.4, 11.6))
+          .a(1.6, 0, 1, 5.4, 8.4).l((8.2, 8.4)).z())
+right_c = (P().m(11.8, 6.8).l((14.6, 6.8)).a(3.2, 0, 1, 14.6, 13.2).l((11.8, 13.2), (11.8, 11.6), (14.6, 11.6))
+           .a(1.6, 0, 0, 14.6, 8.4).l((11.8, 8.4)).z())
+bar = rect(6.8, 9.25, 13.2, 10.75)
+icons["editor-link"] = join(*[p.rotated(-45) for p in (left_c, right_c, bar)])
+# 插入「阅读更多」：上下两块 + 中间一行虚线
+icons["editor-more"] = join(rect(2.6, 2.6, 17.4, 8), *[rect(x, 9.3, x + 2, 10.7) for x in (2.6, 5.8, 9, 12.2, 15.4)], rect(2.6, 12, 17.4, 17.4))
+# 工具栏开关：键盘
+board_outer = rect(1.8, 4.2, 18.2, 15.8, 1)
+board_inner = rect(3, 5.4, 17, 14.6)
+keys = [rect(x, y, x + 1.6, y + 1.6) for y in (6.6, 9.2) for x in (4.2, 6.9, 9.6, 12.3, 15)] + [rect(6.9, 11.8, 13.1, 13.4)]
+icons["editor-kitchensink"] = join(board_outer, board_inner, *keys)
+# 全屏：四角的箭头三角
+icons["editor-expand"] = join(poly((2.4, 2.4), (8.2, 2.4), (2.4, 8.2)), poly((17.6, 2.4), (11.8, 2.4), (17.6, 8.2)),
+                              poly((2.4, 17.6), (2.4, 11.8), (8.2, 17.6)), poly((17.6, 17.6), (17.6, 11.8), (11.8, 17.6)),
+                              rect(8.6, 8.6, 11.4, 11.4))
+# 水平线
+icons["editor-hr"] = join(rect(2.4, 9.2, 17.6, 10.8), rect(5, 4, 15, 5.2), rect(5, 14.8, 15, 16))
+# 粘贴为文本：剪贴板 + T 字
+clip_board = rect(3.6, 3.4, 16.4, 18, 1)
+clip_hole = rect(5, 5.6, 15, 16.6)
+clip_t = poly((6.8, 7.6), (13.2, 7.6), (13.2, 9.2), (10.8, 9.2), (10.8, 15), (9.2, 15), (9.2, 9.2), (6.8, 9.2))
+clip_top = rect(7, 1.8, 13, 4.6, 0.6)
+icons["editor-paste-text"] = join(clip_board, clip_hole, clip_t) + clip_top.d()
+# 清除格式：斜放的橡皮
+eraser = [rect(5.6, 2.6, 14.4, 9.6, 0.8), rect(5.6, 10.6, 14.4, 15.6, 0.8)]
+icons["editor-removeformatting"] = join(*[p.rotated(45) for p in eraser]) + rect(10.6, 16.6, 18, 17.8).d()
+# 减少 / 增加缩进：四道线，中间两道缩进，左侧小三角朝左 / 朝右
+lines = [rect(2.4, 3.4, 17.6, 5), rect(9, 7.4, 17.6, 9), rect(9, 11, 17.6, 12.6), rect(2.4, 15, 17.6, 16.6)]
+icons["editor-outdent"] = join(*lines, poly((6.6, 7.2), (6.6, 12.8), (2.6, 10)))
+icons["editor-indent"] = join(*lines, poly((2.6, 7.2), (2.6, 12.8), (6.6, 10)))
+# 撤销 / 重做：一段粗弧 + 箭头
+def turn(mirror):
+    p = (P().m(5.2, 9.4).l((9.4, 5.2), (9.4, 8.2)).c(13.8, 8.2, 16.8, 10.6, 16.8, 15.6).c(15.2, 12.6, 12.8, 11.4, 9.4, 11.4)
+         .l((9.4, 13.6)).z())
+    if not mirror:
+        return p
+    out = P()
+    for op, args in p.cmds:
+        if op == "A":
+            out.cmds.append((op, [args[0], args[1], 1 - args[2], (20 - args[3][0], args[3][1])]))
+        else:
+            out.cmds.append((op, [(20 - x, y) for x, y in args]))
+    return out
+icons["editor-undo"] = turn(False).d()
+icons["editor-redo"] = turn(True).d()
+
+# ───────── 发布框 ─────────
+# 状态：竖着的图钉
+icons["post-status"] = join(rect(6.4, 2.6, 13.6, 4.4, 0.6), poly((7.4, 4.4), (12.6, 4.4), (12, 9), (8, 9)),
+                            rect(5.2, 9, 14.8, 10.8, 0.5), poly((9.3, 10.8), (10.7, 10.8), (10, 17.8)))
+# 可见性：眼睛（外形 + 瞳孔洞 + 瞳孔点）
+eye = P().m(1.8, 10).c(3.8, 6.4, 6.6, 4.6, 10, 4.6).c(13.4, 4.6, 16.2, 6.4, 18.2, 10).c(16.2, 13.6, 13.4, 15.4, 10, 15.4).c(6.6, 15.4, 3.8, 13.6, 1.8, 10).z()
+icons["visibility"] = join(eye, circle(10, 10, 3.6), circle(10, 10, 1.8))
+# 修订：带箭头的时钟
+clock = join(circle(10.6, 10, 7), circle(10.6, 10, 5.4))
+hands = poly((9.8, 6.2), (11.4, 6.2), (11.4, 9.4), (13.8, 11.2), (13, 12.4), (9.8, 10.2))
+icons["backup"] = clock + hands.d() + poly((1.2, 8.2), (5.6, 8.2), (3.4, 11.4)).d()
+
 path = HERE / "icons.json"
 data = json.loads(path.read_text(encoding="utf-8"))
 stroke = data.get("stroke", {k: v for k, v in data.items() if k not in ("stroke", "filled")})

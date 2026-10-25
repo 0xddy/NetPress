@@ -18,6 +18,24 @@
 /* 卡片里的表格贴边：去掉表格自己的外框 */
 .np-card .np-table-wrap > .np-table, .np-card > .np-table-wrap { border: 0; box-shadow: none; }
 
+/* 编辑框（WordPress .postbox，NpPostbox）：方角、细边、标题栏 14 粗体 8/12 内边距；右侧上移 / 下移 / 开合三个 24 的小按钮 */
+.np-postbox { position: relative; min-width: 0; margin-bottom: 20px; background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }
+.np-postbox--rounded { border-radius: var(--npa-r-lg); }
+.np-postbox__head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--npa-border); }
+.np-postbox.is-closed > .np-postbox__head { border-bottom: 0; }
+.np-postbox__title { flex: 1 1 auto; margin: 0; padding: 8px 12px; color: var(--npa-text-heading); font-size: var(--npa-fs-lg); line-height: 1.4; font-weight: var(--npa-fw-semibold); user-select: none; }
+.np-postbox--rounded .np-postbox__title { padding: 12px 16px; }
+.np-postbox__actions { flex: none; display: flex; padding-right: 0; }
+.np-postbox__btn { width: 1.62rem; height: 1.62rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--npa-r-full); background: none; color: var(--npa-text-3); cursor: pointer; }
+.np-postbox__btn:hover { color: var(--npa-text-heading); }
+.np-postbox__btn:focus-visible { box-shadow: var(--npa-focus-shadow-inset); }
+.np-postbox__btn[aria-disabled="true"] { color: var(--npa-border-emphasis); cursor: default; }
+.np-postbox__toggle { color: var(--npa-text-2); }
+.np-postbox.is-closed .np-postbox__toggle svg { transform: rotate(180deg); }
+.np-postbox__inside { margin: 11px 0; padding: 0 12px 12px; line-height: 1.4; }
+.np-postbox__inside--flush { margin: 0; padding: 0; }
+.np-postbox.is-closed > .np-postbox__inside { display: none; }
+
 /* 可折叠面板（WordPress 带开合按钮的 postbox）：details / summary */
 .np-box { min-width: 0; background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }
 .np-box > summary {

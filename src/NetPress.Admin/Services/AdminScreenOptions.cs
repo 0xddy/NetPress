@@ -11,6 +11,9 @@ public sealed record AdminScreenPreferences(int? PerPage, IReadOnlySet<string> H
 {
     /// <summary>什么都没设。</summary>
     public static AdminScreenPreferences None { get; } = new(null, new HashSet<string>(StringComparer.Ordinal));
+
+    /// <summary>浏览器里有没有存过这张列表 / 编辑页的设置（没存过时用页面自己的缺省隐藏项）。</summary>
+    public bool IsSaved => !ReferenceEquals(this, None);
 }
 
 /// <summary>

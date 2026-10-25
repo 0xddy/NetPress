@@ -1,6 +1,10 @@
-@* 图标：缺省是 24 网格、描边 1.75、currentColor 的线性图标；Filled 时如果有实心版（左侧菜单、管理栏用，照 WordPress Dashicons 的样子）
-   就画 20 网格的实心图标，没有就退回线性图标。装饰性，aria-hidden。样式在 npui.css 的 svg[data-icon] / svg[data-icon-fill] 规则里（CSP 不许行内样式）。 *@
-@if (Filled && NpIcons.FindFilled(Name) is { } solid)
+@* 图标：缺省是 24 网格、描边 1.75、currentColor 的线性图标；Filled 时（左侧菜单、管理栏、编辑框按钮）先找 WordPress 的 Dashicon，
+   再找 NP/UI 自画的实心图标（20 网格），都没有就退回线性图标。装饰性，aria-hidden。样式在 npui.css 的 svg[data-icon] / svg[data-icon-fill] 规则里（CSP 不许行内样式）。 *@
+@if (Filled && NpIcons.FindDashicon(Name) is { } dashicon)
+{
+  <svg @attributes="AdditionalAttributes" data-icon-fill="@Name" width="@Size" height="@Size" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="@dashicon"></path></svg>
+}
+else if (Filled && NpIcons.FindFilled(Name) is { } solid)
 {
   <svg @attributes="AdditionalAttributes" data-icon-fill="@Name" width="@Size" height="@Size" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="@solid"></path></svg>
 }

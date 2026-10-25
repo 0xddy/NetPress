@@ -5,6 +5,8 @@
 // 点「选择 / 更换」开媒体选择器（单选），选完写 hidden 的值、换缩略与名字，并在 hidden input 上派发
 // input 事件（冒泡）——离开确认与自动保存听这个。「移除」清空。
 // 事件委托挂在 document 上，服务端重新渲染这块也不用再初始化。
+// WordPress「特色图片」那种写法：[data-np-media-when="empty" | "set"] 按有没有值显隐；选择按钮带 data-np-media-keep-label 时不改它的字；
+// 缩略框带 data-np-media-no-placeholder 时清空后不放占位图标。
 
 import { closestFrom } from "./util";
 import { pickMedia } from "./media-picker";
@@ -72,10 +74,16 @@ function write(field: HTMLElement, value: { id: number; url: string; name: strin
   const pick = field.querySelector<HTMLElement>("[data-np-media-pick]");
   const clear = field.querySelector<HTMLElement>("[data-np-media-clear]");
 
+  for (const part of field.querySelectorAll<HTMLElement>("[data-np-media-when]")) {
+    part.hidden = (part.dataset["npMediaWhen"] === "set") !== (value !== null);
+  }
+
   if (thumb !== null) {
     thumb.textContent = "";
     if (value === null) {
-      thumb.append(placeholder());
+      if (!thumb.hasAttribute("data-np-media-no-placeholder")) {
+        thumb.append(placeholder());
+      }
     } else {
       const img = document.createElement("img");
       img.src = value.url;
@@ -88,7 +96,7 @@ function write(field: HTMLElement, value: { id: number; url: string; name: strin
     name.textContent = value?.name ?? "";
   }
 
-  if (pick !== null) {
+  if (pick !== null && !pick.hasAttribute("data-np-media-keep-label")) {
     pick.textContent = value === null ? PICK : REPLACE;
   }
 

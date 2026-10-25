@@ -326,8 +326,8 @@ public sealed class ContentListService(
         var bulk = new List<(string Id, string Label, bool Danger)>();
         if (inTrash)
         {
-            bulk.Add((Actions.Restore, "恢复", false));
-            bulk.Add((Actions.Delete, "彻底删除", true));
+            bulk.Add((Actions.Restore, "还原", false));
+            bulk.Add((Actions.Delete, "永久删除", true));
         }
         else
         {
@@ -336,7 +336,7 @@ public sealed class ContentListService(
                 bulk.Add((Actions.Publish, "发布", false));
             }
 
-            bulk.Add((Actions.Trash, "移到回收站", false));
+            bulk.Add((Actions.Trash, "移至回收站", false));
         }
 
         if (definition is not null)

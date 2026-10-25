@@ -313,7 +313,7 @@ public sealed partial class ThemeSettingsTests
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
 
-    [GeneratedRegex("class=\"np-nav(?:-sub__item)?(?: is-current)?\" href=\"([^\"]+)\"")]
+    [GeneratedRegex("data-np-nav=\"[^\"]+\">\\s*<a (?:class=\"np-menu__link\" )?href=\"([^\"]+)\"")]
     private static partial Regex NavLinkPattern();
 
     /// <summary>临时主题目录：一个父主题（令牌、区域、变体、一个选项）与一个子主题（十种类型的选项、区域、变体）。</summary>

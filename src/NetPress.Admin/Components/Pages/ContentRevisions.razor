@@ -99,7 +99,7 @@
         }
 
         // 与编辑页同一份模型（全部修订、作者名、能否编辑）；看不了的人在这里也看不了
-        var model = await Edit.LoadAsync(_definition, Id, Admin.Principal, allRevisions: true, cancellationToken);
+        var model = await Edit.LoadAsync(_definition, Id, Admin.Principal, allRevisions: true, cancellationToken: cancellationToken);
         if (model is null)
         {
             _definition = null;

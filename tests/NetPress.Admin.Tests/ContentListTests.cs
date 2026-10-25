@@ -23,10 +23,10 @@ public sealed partial class ContentListTests
         var html = response.Body;
         Assert.Contains("<h1 class=\"np-h1\">文章</h1>", html, StringComparison.Ordinal);
         Assert.Contains("写文章", html, StringComparison.Ordinal);
-        Assert.Contains("全部 <span class=\"np-tabs__count\">4</span>", html, StringComparison.Ordinal);
-        Assert.Contains("已发布 <span class=\"np-tabs__count\">2</span>", html, StringComparison.Ordinal);
-        Assert.Contains("待审核 <span class=\"np-tabs__count\">1</span>", html, StringComparison.Ordinal);
-        Assert.Contains("回收站 <span class=\"np-tabs__count\">1</span>", html, StringComparison.Ordinal);
+        Assert.Contains("全部<span class=\"np-views__count\">（4）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("已发布<span class=\"np-views__count\">（2）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("待审核<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("回收站<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
         foreach (var title in new[] { "秋日登山装备清单", "川西小环线", "冬季装备保养", "徒步鞋的选择与保养" })
         {
             Assert.Contains(title, html, StringComparison.Ordinal);
@@ -37,7 +37,7 @@ public sealed partial class ContentListTests
         Assert.Contains(">字数<", html, StringComparison.Ordinal);
         Assert.Contains("<option value=\"gear\">装备相关</option>", html, StringComparison.Ordinal);
         Assert.Contains("<option value=\"bulk:acme-tag\">标记为 Acme</option>", html, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"trash\">移到回收站</option>", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"trash\">移至回收站</option>", html, StringComparison.Ordinal);
         Assert.Contains("<option value=\"publish\">发布</option>", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-filter-author\"", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-filter-category\"", html, StringComparison.Ordinal);
@@ -46,12 +46,12 @@ public sealed partial class ContentListTests
         Assert.Contains($"href=\"/admin/content/post/{ids.Published}\"", html, StringComparison.Ordinal);
         Assert.Contains("data-np-nav=\"content:post:all\"", html, StringComparison.Ordinal);
 
-        // 回收站标签页：恢复与彻底删除
+        // 回收站标签页：还原与永久删除
         var trash = await site.GetAsync("/admin/content/post?status=trashed", site.Admin, Ct);
         Assert.Contains("已删除的旧文", trash.Body, StringComparison.Ordinal);
         Assert.Contains($"value=\"restore:{ids.Trashed}\"", trash.Body, StringComparison.Ordinal);
         Assert.Contains($"value=\"delete:{ids.Trashed}\"", trash.Body, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"delete\" data-np-danger=\"不能恢复。\">彻底删除</option>", trash.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"delete\" data-np-danger=\"不能恢复。\">永久删除</option>", trash.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("秋日登山装备清单", trash.Body, StringComparison.Ordinal);
     }
 
@@ -65,7 +65,7 @@ public sealed partial class ContentListTests
         Assert.Contains("秋日登山装备清单", response.Body, StringComparison.Ordinal);
         Assert.Contains("冬季装备保养", response.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("徒步鞋的选择与保养", response.Body, StringComparison.Ordinal);
-        Assert.Contains("全部 <span class=\"np-tabs__count\">3</span>", response.Body, StringComparison.Ordinal);
+        Assert.Contains("全部<span class=\"np-views__count\">（3）</span>", response.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"np-filter-author\"", response.Body, StringComparison.Ordinal);
         // 作者有发布能力，批量里有「发布」
         Assert.Contains("<option value=\"publish\">发布</option>", response.Body, StringComparison.Ordinal);
@@ -92,8 +92,8 @@ public sealed partial class ContentListTests
         Assert.DoesNotContain("川西小环线", byTerm.Body, StringComparison.Ordinal);
         Assert.Contains("np-chip__key", byTerm.Body, StringComparison.Ordinal);
         Assert.Contains("装备", byTerm.Body, StringComparison.Ordinal);
-        Assert.Contains("清除全部", byTerm.Body, StringComparison.Ordinal);
-        Assert.Contains("全部 <span class=\"np-tabs__count\">1</span>", byTerm.Body, StringComparison.Ordinal);
+        Assert.Contains("清除筛选", byTerm.Body, StringComparison.Ordinal);
+        Assert.Contains("全部<span class=\"np-views__count\">（1）</span>", byTerm.Body, StringComparison.Ordinal);
 
         var filtered = await site.GetAsync("/admin/content/post?filter=gear", site.Admin, Ct);
         Assert.Contains("装备相关", filtered.Body, StringComparison.Ordinal);

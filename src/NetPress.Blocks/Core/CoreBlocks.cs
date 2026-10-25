@@ -26,7 +26,7 @@ internal static class CoreBlocks
         "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code",
         "core/image", "core/gallery", "core/video", "core/embed",
         "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
-        "core/table", "core/html",
+        "core/table", "core/html", "core/freeform",
     ];
 
     /// <summary>一份只含核心区块的、已冻结的注册表：给没有 Shell 容器的场合（单元测试、<c>new CoreBlockRenderer()</c>）兜底。</summary>
@@ -195,6 +195,13 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("html", "HTML"))
             .Content(BlockContent.None)
             .RenderWith<HtmlBlock>());
+
+        // 经典：经典编辑器（默认的编辑方式，照 WordPress）存下的整段 HTML；渲染时自动分段
+        registry.Add("core/freeform", b => b
+            .Title("经典").Category(BlockCategories.Text).Icon("posts")
+            .Attribute(BlockAttributeDefinition.Text("html", "HTML"))
+            .Content(BlockContent.None)
+            .RenderWith<FreeformBlock>());
     }
 
     private static BlockRegistry CreateDefault()

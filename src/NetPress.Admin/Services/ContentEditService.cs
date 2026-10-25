@@ -22,8 +22,11 @@ public sealed record ContentEditInput
     /// <summary>别名；空的由存储按标题生成。</summary>
     public string? Slug { get; init; }
 
-    /// <summary>正文模式：<c>blocks</c> 区块 / <c>text</c> 纯文本。</summary>
-    public string Mode { get; init; } = "blocks";
+    /// <summary>正文模式：<c>classic</c> 经典编辑器（缺省，照 WordPress）/ <c>blocks</c> 区块 / <c>text</c> 纯文本。</summary>
+    public string Mode { get; init; } = ContentEditService.Modes.Classic;
+
+    /// <summary>经典编辑器的 HTML（经典模式；表单字段 <c>content</c>，同 WordPress）。</summary>
+    public string Content { get; init; } = "";
 
     /// <summary>区块树 JSON（区块模式）。</summary>
     public string BodyJson { get; init; } = "";
@@ -39,6 +42,12 @@ public sealed record ContentEditInput
 
     /// <summary>发布时间：定时（<see langword="true"/>）还是立即。</summary>
     public bool Later { get; init; }
+
+    /// <summary>
+    /// 表单来自经典编辑器的「发布」框（带 <c>origDate</c>）：已发布 / 已计划 / 私密的内容点主按钮「更新」时按状态下拉保存，
+    /// 下拉改成草稿或待审就退回去（同 WordPress，那时主按钮只是保存）。
+    /// </summary>
+    public bool PublishBox { get; init; }
 
     /// <summary>定时的发布时间（站点时区的 <c>yyyy-MM-ddTHH:mm</c>）。</summary>
     public string? PublishedAtLocal { get; init; }
@@ -222,6 +231,22 @@ public sealed class ContentEditService(
     AdminClock clock,
     IServiceProvider services)
 {
+    /// <summary>正文的编辑方式（表单字段 <c>mode</c>，地址参数 <c>editor</c> 用 classic / block 切换）。</summary>
+    public static class Modes
+    {
+        /// <summary>经典编辑器：整段 HTML，存成一个 <c>core/freeform</c> 区块。</summary>
+        public const string Classic = "classic";
+
+        /// <summary>区块编辑器。</summary>
+        public const string Blocks = "blocks";
+
+        /// <summary>纯文本（每行一段）。</summary>
+        public const string Text = "text";
+    }
+
+    /// <summary>经典区块的类型名。</summary>
+    public const string FreeformBlock = "core/freeform";
+
     /// <summary>表单里的动作。</summary>
     public static class Actions
     {
@@ -251,9 +276,10 @@ public sealed class ContentEditService(
     /// <param name="id">内容 ID；新建为 <see langword="null"/>。</param>
     /// <param name="user">当前用户。</param>
     /// <param name="allRevisions">侧栏列出全部修订（否则最近 5 条）。</param>
+    /// <param name="editor">地址参数要的编辑器：<c>classic</c> / <c>block</c>；<see langword="null"/> 按内容自己定（同 WordPress 经典编辑器插件：新建与经典内容用经典编辑器，用区块写的内容用区块编辑器）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>页面数据；内容不存在或类型不符为 <see langword="null"/>。</returns>
-    public async Task<ContentEditModel?> LoadAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions = false, CancellationToken cancellationToken = default)
+    public async Task<ContentEditModel?> LoadAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions = false, string? editor = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(user);
@@ -269,6 +295,7 @@ public sealed class ContentEditService(
 
         var denied = await DeniedAsync(type, existing, ContentOperation.Edit, user, cancellationToken);
         var input = existing is null ? NewInput(user) : await FromContentAsync(existing, cancellationToken);
+        input = await ChooseEditorAsync(input, existing, editor, cancellationToken);
         return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions);
     }
 
@@ -323,13 +350,20 @@ public sealed class ContentEditService(
         {
             Title = Text(form, "title") ?? "",
             Slug = Text(form, "slug"),
-            Mode = Text(form, "mode") == "text" ? "text" : "blocks",
+            Mode = Text(form, "mode") switch { Modes.Text => Modes.Text, Modes.Blocks => Modes.Blocks, _ => Modes.Classic },
+            Content = form["content"].ToString(),
             BodyJson = form["body"].ToString(),
             Text = form["text"].ToString(),
             Excerpt = Text(form, "excerpt"),
-            Status = Text(form, "status") ?? ContentStatus.Draft,
-            Later = Text(form, "when") == "later",
-            PublishedAtLocal = Text(form, "publishedAt"),
+            Status = Text(form, "visibility") switch
+            {
+                "private" => ContentStatus.Private,
+                "public" when Text(form, "status") == ContentStatus.Private => ContentStatus.Published,
+                _ => Text(form, "status") ?? ContentStatus.Draft,
+            },
+            Later = Text(form, "when") == "later" || DateEdited(form),
+            PublishBox = Text(form, "origDate") is not null,
+            PublishedAtLocal = DateParts(form) ?? Text(form, "publishedAt"),
             AuthorId = Long(form, "authorId"),
             ParentId = Long(form, "parentId"),
             SortOrder = int.TryParse(Text(form, "sortOrder"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var sort) ? sort : 0,
@@ -365,6 +399,8 @@ public sealed class ContentEditService(
         // 1. 动作 → 状态
         var status = action switch
         {
+            Actions.Publish when canPublish && input.Status == ContentStatus.Private => ContentStatus.Private,
+            Actions.Publish when canPublish && input.PublishBox && existing?.Status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private && input.Status is ContentStatus.Draft or ContentStatus.Pending => input.Status,
             Actions.Publish when canPublish => ContentStatus.Published,
             Actions.Publish or Actions.Submit => ContentStatus.Pending,
             Actions.Trash => ContentStatus.Trashed,
@@ -435,7 +471,8 @@ public sealed class ContentEditService(
             ParentId = type.Supports.HasFlag(ContentFeature.Hierarchy) ? input.ParentId : existing?.ParentId,
             SortOrder = type.Supports.HasFlag(ContentFeature.Ordering) ? input.SortOrder : existing?.SortOrder ?? 0,
             Template = type.IsPublic ? input.Template : existing?.Template,
-            PublishedAt = publishedAt ?? (input.Later ? existing?.PublishedAt : null),
+            // 私密也记发布时间（同 WordPress 的 post_date；内容库只给 published 补现在）
+            PublishedAt = publishedAt ?? (input.Later ? existing?.PublishedAt : status == ContentStatus.Private ? existing?.PublishedAt ?? clock.Now : null),
             Version = existing is null ? 0 : input.Force ? existing.Version : input.Version,
             AllowUnfilteredHtml = await capabilities.HasAsync(user, Capabilities.HtmlUnfiltered, cancellationToken),
         };
@@ -537,6 +574,22 @@ public sealed class ContentEditService(
 
     private static bool NeedsPublish(string status) => status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private;
 
+    /// <summary>经典编辑器「发布」框分开的年 / 月 / 日 / 时 / 分（同 WordPress 的 aa / mm / jj / hh / mn）拼成本地时间；没给或不合法为 <see langword="null"/>。</summary>
+    private static string? DateParts(IFormCollection form)
+    {
+        int Part(string key) => int.TryParse(Text(form, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : -1;
+        var (year, month, day, hour, minute) = (Part("aa"), Part("mm"), Part("jj"), Part("hh"), Part("mn"));
+        if (year is < 1 or > 9999 || month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(Math.Max(year, 1), Math.Clamp(month, 1, 12)) || hour is < 0 or > 23 || minute is < 0 or > 59)
+        {
+            return null;
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{year:0000}-{month:00}-{day:00}T{hour:00}:{minute:00}");
+    }
+
+    /// <summary>年月日时分和打开页面时（<c>origDate</c>）不一样：用户改了发布时间，按定时 / 补填时间处理（同 WordPress 比较 hidden_aa 等）。</summary>
+    private static bool DateEdited(IFormCollection form) => DateParts(form) is { } parts && Text(form, "origDate") is { } original && !string.Equals(parts, original, StringComparison.Ordinal);
+
     private static string? Text(IFormCollection form, string key) => form.TryGetValue(key, out var values) && values.Count > 0 && values[^1] is { } last && last.Trim() is { Length: > 0 } text ? text : null;
 
     private static long? Long(IFormCollection form, string key) => long.TryParse(Text(form, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : null;
@@ -546,13 +599,20 @@ public sealed class ContentEditService(
         Actions.Trash => "已移到回收站。",
         Actions.Publish when saved.Status == ContentStatus.Scheduled => "已定时发布。",
         Actions.Publish when saved.Status == ContentStatus.Published => before?.Status == ContentStatus.Published ? "已更新。" : "已发布。",
+        Actions.Publish when saved.Status == ContentStatus.Private => before?.Status == ContentStatus.Private ? "已更新。" : "已私密发布。",
+        Actions.Publish when saved.Status is ContentStatus.Draft or ContentStatus.Pending && before?.Status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private => "已更新。",
         Actions.Publish or Actions.Submit => "已提交审核。",
         _ => before is null ? "已保存。" : "已保存。",
     };
 
     private static BlockTree ParseBody(ContentEditInput input, Content? existing, List<string> errors)
     {
-        if (input.Mode == "text")
+        if (input.Mode == Modes.Classic)
+        {
+            return Classic(input.Content);
+        }
+
+        if (input.Mode == Modes.Text)
         {
             return BlockTree.FromText(input.Text);
         }
@@ -571,6 +631,54 @@ public sealed class ContentEditService(
             errors.Add("正文的区块数据不对，没有保存。");
             return existing?.Body ?? BlockTree.Empty;
         }
+    }
+
+    /// <summary>经典 HTML 存成一个经典区块；空白就是空正文。</summary>
+    /// <param name="html">经典编辑器的 HTML。</param>
+    /// <returns>区块树。</returns>
+    public static BlockTree Classic(string? html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return BlockTree.Empty;
+        }
+
+        var attrs = new System.Text.Json.Nodes.JsonObject { ["html"] = html.Replace("\r\n", "\n", StringComparison.Ordinal) };
+        using var document = JsonDocument.Parse(attrs.ToJsonString());
+        return new BlockTree { Blocks = [new Block { Type = FreeformBlock, Attrs = document.RootElement.Clone() }] };
+    }
+
+    /// <summary>正文是不是一个经典区块：是就给出它的 HTML，否则 <see langword="null"/>。</summary>
+    /// <param name="body">正文。</param>
+    /// <returns>经典 HTML。</returns>
+    public static string? ClassicHtml(BlockTree body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return body.Blocks is [{ Type: FreeformBlock, Attrs: { ValueKind: JsonValueKind.Object } attrs }] && attrs.TryGetProperty("html", out var html) && html.ValueKind == JsonValueKind.String
+            ? html.GetString()
+            : null;
+    }
+
+    /// <summary>按地址参数换编辑器：要经典而正文是区块，就把区块渲染成 HTML 交给经典编辑器（区块结构会丢，同 WordPress）。</summary>
+    private async Task<ContentEditInput> ChooseEditorAsync(ContentEditInput input, Content? existing, string? editor, CancellationToken cancellationToken)
+    {
+        if (editor == "block" && input.Mode == Modes.Classic)
+        {
+            return input with { Mode = Modes.Blocks };
+        }
+
+        if (editor != "classic" || input.Mode == Modes.Classic)
+        {
+            return input;
+        }
+
+        var html = "";
+        if (existing is { Body.IsEmpty: false } && services.GetService(typeof(IBlockRenderer)) is IBlockRenderer renderer)
+        {
+            html = (await renderer.RenderAsync(existing.Body, null, cancellationToken)).Value ?? "";
+        }
+
+        return input with { Mode = Modes.Classic, Content = html.Trim() };
     }
 
     private async Task<IReadOnlyList<string>?> DeniedAsync(ContentTypeDefinition type, Content? existing, ContentOperation operation, ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -606,7 +714,8 @@ public sealed class ContentEditService(
         {
             Title = content.Title,
             Slug = content.Slug,
-            Mode = "blocks",
+            Mode = content.Body.IsEmpty || ClassicHtml(content.Body) is not null ? Modes.Classic : Modes.Blocks,
+            Content = ClassicHtml(content.Body) ?? "",
             BodyJson = content.Body.IsEmpty ? "" : content.Body.ToJson(),
             Text = "",
             Excerpt = content.Excerpt,

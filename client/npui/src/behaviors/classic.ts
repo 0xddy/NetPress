@@ -1,0 +1,351 @@
+// 经典编辑页（照 WordPress post.php）上的两个小部件：
+// 1) 「发布」框 [data-np-publish] 里「状态」「可见性」「发布时间」的「编辑」：是一个 <details>（没有脚本也能展开改），这里补「确定 / 取消」：
+//    [data-np-misc-cancel] 把里面的控件还原成打开页面时的值（同 WordPress 回到 hidden_* 的值）后收起；确定或取消之后都照 WordPress post.js 的
+//    updateText 重算一遍：时间行（预定发布于 / 发布于 / 原样）、主按钮（定时发布 / 发布 / 更新）、可见性私密时状态行「已私密发布」、
+//    「保存草稿」的显隐与文字。年月日不合法时日期框标红、不收起，也拦下提交。
+// 2) 「标签」框 [data-np-tags]：服务端给的是一个带 name 的文本框（逗号分隔，没有脚本时直接改它）；有脚本时换成
+//    「输入框 + 添加」+ 下面一串带 ⓧ 的标签，真正提交的值放进一个隐藏字段（同名）。回车或「添加」加进去，ⓧ 去掉。
+
+import { closestFrom } from "./util";
+
+let installed = false;
+
+/** 装上（幂等；标签框每次换页后重新接管）。 */
+export function init(): void {
+  if (!installed) {
+    installed = true;
+    document.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("toggle", onToggle, true);
+  }
+
+  for (const box of document.querySelectorAll<HTMLElement>("[data-np-tags]:not([data-np-tags-ready])")) {
+    upgradeTags(box);
+  }
+}
+
+// ───────── 状态 / 发布时间的「编辑」 ─────────
+
+function controls(details: Element): Array<HTMLInputElement | HTMLSelectElement> {
+  return Array.from(details.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select"));
+}
+
+function onToggle(event: Event): void {
+  const details = event.target;
+  if (!(details instanceof HTMLDetailsElement) || !details.hasAttribute("data-np-misc") || !details.open) {
+    return;
+  }
+
+  details.querySelector<HTMLElement>("select, input:not([type=hidden]):not([type=radio])")?.focus();
+}
+
+function onClick(event: MouseEvent): void {
+  const ok = closestFrom(event.target, "[data-np-misc-ok]");
+  const cancel = ok === null ? closestFrom(event.target, "[data-np-misc-cancel]") : null;
+  const misc = (ok ?? cancel)?.closest<HTMLDetailsElement>("details[data-np-misc]") ?? null;
+  if (misc !== null) {
+    event.preventDefault();
+    if (cancel !== null) {
+      restore(misc);
+      apply(misc);
+      close(misc);
+    } else if (apply(misc)) {
+      close(misc);
+    }
+
+    return;
+  }
+
+  // 提交前再核一遍日期（WordPress：#post 的 submit 里 updateText() 为假就拦下并展开日期框）
+  const submit = closestFrom(event.target, "button[type=submit]");
+  const box = submit?.closest<HTMLElement>("form")?.querySelector<HTMLElement>("[data-np-publish]") ?? null;
+  if (box !== null && !updatePublish(box)) {
+    event.preventDefault();
+    const date = box.querySelector<HTMLDetailsElement>("details[data-np-misc-date]");
+    if (date !== null) {
+      date.open = true;
+    }
+
+    return;
+  }
+
+  const add = closestFrom(event.target, "[data-np-tags-add]");
+  if (add !== null) {
+    event.preventDefault();
+    const box = add.closest<HTMLElement>("[data-np-tags]");
+    if (box !== null) {
+      addTyped(box);
+    }
+
+    return;
+  }
+
+  const remove = closestFrom(event.target, "[data-np-tag-remove]");
+  if (remove !== null) {
+    event.preventDefault();
+    const box = remove.closest<HTMLElement>("[data-np-tags]");
+    const name = remove.dataset["npTagRemove"] ?? "";
+    if (box !== null) {
+      setTags(box, tags(box).filter((t) => t !== name));
+      box.querySelector<HTMLInputElement>("[data-np-tags-input]")?.focus();
+    }
+  }
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) {
+    return;
+  }
+
+  if (event.target.hasAttribute("data-np-tags-input")) {
+    event.preventDefault();
+    const box = event.target.closest<HTMLElement>("[data-np-tags]");
+    if (box !== null) {
+      addTyped(box);
+    }
+
+    return;
+  }
+
+  // 「编辑」面板里回车 = 确定，不提交整张表单
+  const misc = event.target.closest<HTMLDetailsElement>("details[data-np-misc]");
+  if (misc !== null) {
+    event.preventDefault();
+    if (apply(misc)) {
+      close(misc);
+    }
+  }
+}
+
+function close(details: HTMLDetailsElement): void {
+  details.open = false;
+  details.querySelector<HTMLElement>("summary")?.focus();
+}
+
+/** 还原成打开页面时的值（HTML 里写的缺省值）。toggle 事件晚到，不能拿它记原值。 */
+function restore(details: HTMLDetailsElement): void {
+  for (const control of controls(details)) {
+    if (control instanceof HTMLSelectElement) {
+      for (const option of control.options) {
+        option.selected = option.defaultSelected;
+      }
+    } else if (control.type === "radio" || control.type === "checkbox") {
+      control.checked = control.defaultChecked;
+    } else {
+      control.value = control.defaultValue;
+    }
+  }
+}
+
+/** 确定 / 取消之后：可见性写摘要，整个「发布」框重算；日期不合法返回 false。 */
+function apply(details: HTMLDetailsElement): boolean {
+  if (details.hasAttribute("data-np-misc-visibility")) {
+    const label = details.parentElement?.querySelector<HTMLElement>("[data-np-misc-label]") ?? null;
+    const checked = details.querySelector<HTMLInputElement>("input[type=radio]:checked");
+    if (label !== null) {
+      label.textContent = checked?.parentElement?.textContent?.trim() ?? "";
+    }
+  }
+
+  const box = details.closest<HTMLElement>("[data-np-publish]");
+  const valid = box === null || updatePublish(box);
+  // 改了就派发 input，自动保存与离开确认照常
+  details.dispatchEvent(new Event("input", { bubbles: true }));
+  return valid;
+}
+
+/** "yyyy-MM-ddTHH:mm"（站点时区）→ 本地 Date；不合法为 null。 */
+function localDate(value: string | undefined): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value ?? "");
+  return m === null ? null : new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+}
+
+/** WordPress 简体中文「发布」框的日期写法（%3$s 年 %1$s %2$s 日 %4$s:%5$s，月份取「10 月」）。 */
+function stampDate(at: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${at.getFullYear()} 年 ${at.getMonth() + 1} 月 ${at.getDate()} 日 ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+/** 照 WordPress post.js 的 updateText 重算「发布」框；年月日不合法返回 false。 */
+function updatePublish(box: HTMLElement): boolean {
+  const original = box.dataset["npPublishOriginal"] ?? "";
+  const primary = box.querySelector<HTMLButtonElement>("[data-np-publish-primary]");
+  const status = box.querySelector<HTMLSelectElement>("select[name=status]");
+  const isPrivate = box.querySelector<HTMLInputElement>("input[name=visibility][value=private]")?.checked === true;
+
+  const date = box.querySelector<HTMLDetailsElement>("details[data-np-misc-date]");
+  if (date !== null) {
+    const fields = Array.from(date.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name=aa], [name=mm], [name=jj], [name=hh], [name=mn]"));
+    const [aa, mm, jj, hh, mn] = ["aa", "mm", "jj", "hh", "mn"].map((name) => Number(fields.find((f) => f.name === name)?.value.trim() || Number.NaN)) as [number, number, number, number, number];
+    const attempted = new Date(aa, mm - 1, jj, hh, mn);
+    const invalid = Number.isNaN(attempted.getTime()) || attempted.getFullYear() !== aa || attempted.getMonth() + 1 !== mm || attempted.getDate() !== jj || attempted.getMinutes() !== mn;
+    for (const field of fields) {
+      if (invalid) {
+        field.setAttribute("aria-invalid", "true");
+      } else {
+        field.removeAttribute("aria-invalid");
+      }
+    }
+
+    if (invalid) {
+      return false;
+    }
+
+    const now = localDate(box.dataset["npPublishNow"]) ?? new Date();
+    let publishOn = "发布于：";
+    let action = "发布";
+    if (attempted > now) {
+      publishOn = "预定发布于：";
+      action = "定时发布";
+    } else if (original === "published") {
+      action = "更新";
+    }
+
+    if (primary !== null) {
+      primary.textContent = action;
+    }
+
+    // 和打开页面时一样：时间行还原、when 回原值；不一样：写新时间、按定时提交
+    const label = date.parentElement?.querySelector<HTMLElement>("[data-np-misc-label]") ?? null;
+    const when = date.querySelector<HTMLInputElement>("[data-np-when]");
+    const same = localDate(date.dataset["npMiscDate"])?.getTime() === attempted.getTime();
+    if (label !== null) {
+      label.dataset["npStamp"] ??= label.innerHTML;
+      if (same) {
+        label.innerHTML = label.dataset["npStamp"];
+      } else {
+        const b = document.createElement("b");
+        b.textContent = stampDate(attempted);
+        label.replaceChildren(publishOn, b);
+      }
+    }
+
+    if (when !== null) {
+      when.value = same ? when.defaultValue : "later";
+    }
+  }
+
+  // 可见性私密：状态下拉多一项「已私密发布」并选中，状态的「编辑」藏起来；改回公开时去掉加的那项
+  if (status !== null) {
+    let publish = status.querySelector<HTMLOptionElement>("option[value=published]");
+    const statusEdit = box.querySelector<HTMLElement>("details[data-np-misc-status]");
+    if (isPrivate) {
+      if (primary !== null) {
+        primary.textContent = "更新";
+      }
+
+      if (publish === null) {
+        publish = new Option("已私密发布", "published");
+        publish.dataset["npAdded"] = "";
+        status.prepend(publish);
+      } else {
+        publish.dataset["npText"] ??= publish.textContent ?? "";
+        publish.textContent = "已私密发布";
+      }
+
+      publish.selected = true;
+      statusEdit?.setAttribute("hidden", "");
+    } else {
+      if (publish?.dataset["npAdded"] !== undefined) {
+        publish.remove();
+        status.value = status.dataset["npOriginal"] ?? "draft";
+      } else if (publish !== null) {
+        publish.textContent = original === "private" ? "已发布" : (publish.dataset["npText"] ?? publish.textContent);
+        if (original === "private" && status.value === "published") {
+          publish.selected = true;
+        }
+      }
+
+      statusEdit?.removeAttribute("hidden");
+    }
+
+    const statusLabel = statusEdit?.parentElement?.querySelector<HTMLElement>("[data-np-misc-label]") ?? null;
+    if (statusLabel !== null) {
+      statusLabel.textContent = status.selectedOptions[0]?.textContent ?? status.value;
+    }
+
+    // 「保存草稿」：已发布 / 私密时藏起来，待审时叫「保存为待审」
+    const save = box.querySelector<HTMLButtonElement>("[data-np-publish-save]");
+    if (save !== null) {
+      save.hidden = status.value === "published" || status.value === "private";
+      save.textContent = status.value === "pending" ? "保存为待审" : "保存草稿";
+    }
+  }
+
+  return true;
+}
+
+// ───────── 标签框 ─────────
+
+function upgradeTags(box: HTMLElement): void {
+  const input = box.querySelector<HTMLInputElement>("[data-np-tags-input]");
+  if (input === null || input.name.length === 0) {
+    return;
+  }
+
+  const hidden = document.createElement("input");
+  hidden.type = "hidden";
+  hidden.name = input.name;
+  hidden.setAttribute("data-np-tags-value", "");
+  input.removeAttribute("name");
+  input.after(hidden);
+  box.setAttribute("data-np-tags-ready", "");
+  const initial = split(input.value);
+  input.value = "";
+  setTags(box, initial, false);
+}
+
+function split(value: string): string[] {
+  return value
+    .split(/[,，\n]/)
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0);
+}
+
+function tags(box: HTMLElement): string[] {
+  return split(box.querySelector<HTMLInputElement>("[data-np-tags-value]")?.value ?? "");
+}
+
+function addTyped(box: HTMLElement): void {
+  const input = box.querySelector<HTMLInputElement>("[data-np-tags-input]");
+  if (input === null) {
+    return;
+  }
+
+  const next = [...tags(box)];
+  for (const name of split(input.value)) {
+    if (!next.includes(name)) {
+      next.push(name);
+    }
+  }
+
+  input.value = "";
+  setTags(box, next);
+  input.focus();
+}
+
+function setTags(box: HTMLElement, list: string[], notify = true): void {
+  const hidden = box.querySelector<HTMLInputElement>("[data-np-tags-value]");
+  const holder = box.querySelector<HTMLElement>("[data-np-tags-list]");
+  if (hidden === null || holder === null) {
+    return;
+  }
+
+  hidden.value = list.join(",");
+  holder.replaceChildren(
+    ...list.map((name) => {
+      const li = document.createElement("li");
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "pg-tags__remove";
+      remove.dataset["npTagRemove"] = name;
+      remove.setAttribute("aria-label", `移除项：${name}`);
+      remove.innerHTML = '<span aria-hidden="true">×</span>';
+      li.append(remove, document.createTextNode(" " + name));
+      return li;
+    }),
+  );
+  if (notify) {
+    hidden.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}

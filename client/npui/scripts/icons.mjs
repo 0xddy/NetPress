@@ -10,6 +10,8 @@ const source = path.join(here, "..", "icons", "icons.json");
 const target = path.join(repo, "src", "NetPress.UI", "Icons", "NpIconPaths.g.cs");
 
 const set = JSON.parse(fs.readFileSync(source, "utf8"));
+const dashiconsFile = path.join(here, "..", "icons", "dashicons", "dashicons.json");
+const dashicons = fs.existsSync(dashiconsFile) ? JSON.parse(fs.readFileSync(dashiconsFile, "utf8")) : {};
 const paths = set.stroke;
 const filled = set.filled;
 const names = Object.keys(paths).sort();
@@ -38,6 +40,15 @@ const lines = [
   "    private static readonly FrozenDictionary<string, string> FilledPaths = new Dictionary<string, string>(StringComparer.Ordinal)",
   "    {",
   ...Object.keys(filled).sort().map((n) => `        ["${n}"] = "${escape(filled[n])}",`),
+  "    }.ToFrozenDictionary(StringComparer.Ordinal);",
+  "",
+  "    /// <summary>",
+  "    /// WordPress 的 Dashicons（GPL-2.0-or-later，见 client/npui/icons/dashicons/README.md）：名字 → 20 网格上的路径，nonzero 填充。",
+  "    /// 有这一张时实心图标优先用它。",
+  "    /// </summary>",
+  "    private static readonly FrozenDictionary<string, string> DashiconPaths = new Dictionary<string, string>(StringComparer.Ordinal)",
+  "    {",
+  ...Object.keys(dashicons).sort().map((n) => `        ["${n}"] = "${escape(dashicons[n])}",`),
   "    }.ToFrozenDictionary(StringComparer.Ordinal);",
   "}",
   "",

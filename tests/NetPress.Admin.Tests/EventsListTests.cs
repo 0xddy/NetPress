@@ -41,7 +41,7 @@ public sealed class EventsListTests
         var page = await site.GetAsync("/admin/content/event", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var html = page.Body;
-        Assert.Matches(@"<th[^>]*>\s*(<a[^>]*>)?\s*开始时间", html);
+        Assert.Matches(@"<th[^>]*>\s*(<a[^>]*>)?\s*(<span>)?开始时间", html);
         Assert.Matches(@"<th[^>]*np-col-num[^>]*>\s*名额", html);
         Assert.Matches(@"<td[^>]*np-col-num[^>]*>\s*30\s*</td>", html);
         Assert.Contains("<option value=\"upcoming\"", html, StringComparison.Ordinal);

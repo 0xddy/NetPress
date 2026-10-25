@@ -4,3 +4,6 @@
 @media screen and (max-width: 782px) {
   .np-hide-sm { display: none; }
 }
+/* 只在有脚本 / 没脚本时出现（WordPress 的 hide-if-no-js / hide-if-js；有脚本的标记是 npui.js 加在 html 上的 np-js） */
+:root:not(.np-js) .np-hide-if-no-js { display: none; }
+:root.np-js .np-hide-if-js { display: none; }

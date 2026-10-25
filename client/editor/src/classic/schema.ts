@@ -1,0 +1,196 @@
+// 经典编辑器（照 WordPress 的 TinyMCE）可视化视图的文档模型：经典 HTML 能表达的那些块与行内格式。
+// 段落 / 标题的对齐存成 class（has-text-align-*，与区块渲染一致；服务端清洗不放行 style）。
+// 认不出的块级元素（表格、div、iframe…）整段收进 raw 节点，原样保留、不可编辑，保证切到可视化再切回来不丢东西。
+// <!--more--> 是一个 more 节点。
+
+import { Schema, type DOMOutputSpec, type Node as PmNode, type Mark } from "prosemirror-model";
+
+type Align = "left" | "center" | "right" | null;
+
+function alignOf(dom: HTMLElement): Align {
+  const style = dom.style?.textAlign;
+  for (const value of ["left", "center", "right"] as const) {
+    if (dom.classList.contains(`has-text-align-${value}`) || style === value) {
+      return value;
+    }
+  }
+
+  return null;
+}
+
+function alignClass(align: unknown): Record<string, string> {
+  return align === "center" || align === "right" ? { class: `has-text-align-${align}` } : {};
+}
+
+/** 收进 raw 节点的块级元素（除了 schema 自己认识的那些）。 */
+export const RAW_TAGS = ["table", "div", "figure", "iframe", "video", "audio", "dl", "details", "section", "article", "aside", "header", "footer", "nav", "address", "form", "object", "embed"];
+
+export const schema = new Schema({
+  nodes: {
+    doc: { content: "block+" },
+    paragraph: {
+      group: "block",
+      content: "inline*",
+      attrs: { align: { default: null } },
+      parseDOM: [{ tag: "p", getAttrs: (dom) => ({ align: alignOf(dom as HTMLElement) }) }],
+      toDOM: (node): DOMOutputSpec => ["p", alignClass(node.attrs["align"]), 0],
+    },
+    heading: {
+      group: "block",
+      content: "inline*",
+      defining: true,
+      attrs: { level: { default: 2 }, align: { default: null } },
+      parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, getAttrs: (dom: HTMLElement) => ({ level, align: alignOf(dom) }) })),
+      toDOM: (node): DOMOutputSpec => [`h${node.attrs["level"]}`, alignClass(node.attrs["align"]), 0],
+    },
+    blockquote: {
+      group: "block",
+      content: "block+",
+      defining: true,
+      parseDOM: [{ tag: "blockquote" }],
+      toDOM: (): DOMOutputSpec => ["blockquote", 0],
+    },
+    code_block: {
+      group: "block",
+      content: "text*",
+      marks: "",
+      code: true,
+      defining: true,
+      parseDOM: [{ tag: "pre", preserveWhitespace: "full" }],
+      toDOM: (): DOMOutputSpec => ["pre", 0],
+    },
+    bullet_list: {
+      group: "block",
+      content: "list_item+",
+      parseDOM: [{ tag: "ul" }],
+      toDOM: (): DOMOutputSpec => ["ul", 0],
+    },
+    ordered_list: {
+      group: "block",
+      content: "list_item+",
+      attrs: { start: { default: 1 } },
+      parseDOM: [{ tag: "ol", getAttrs: (dom) => ({ start: (dom as HTMLElement).hasAttribute("start") ? Number((dom as HTMLElement).getAttribute("start")) || 1 : 1 }) }],
+      toDOM: (node): DOMOutputSpec => ["ol", node.attrs["start"] === 1 ? {} : { start: String(node.attrs["start"]) }, 0],
+    },
+    list_item: {
+      content: "paragraph block*",
+      defining: true,
+      parseDOM: [{ tag: "li" }],
+      toDOM: (): DOMOutputSpec => ["li", 0],
+    },
+    horizontal_rule: {
+      group: "block",
+      parseDOM: [{ tag: "hr:not([data-np-more])" }],
+      toDOM: (): DOMOutputSpec => ["hr"],
+    },
+    more: {
+      group: "block",
+      atom: true,
+      selectable: true,
+      parseDOM: [{ tag: "hr[data-np-more]", priority: 60 }],
+      toDOM: (): DOMOutputSpec => ["div", { class: "npc-more", "data-np-more": "", contenteditable: "false" }, ["span", "更多"]],
+    },
+    raw: {
+      group: "block",
+      atom: true,
+      selectable: true,
+      attrs: { html: { default: "" } },
+      parseDOM: [{ tag: RAW_TAGS.join(","), priority: 40, getAttrs: (dom) => ({ html: (dom as HTMLElement).outerHTML }) }],
+      toDOM: (node): DOMOutputSpec => {
+        const box = document.createElement("div");
+        box.className = "npc-raw";
+        box.contentEditable = "false";
+        box.dataset["npRaw"] = "";
+        // 只为预览：去掉脚本，别的照原样显示
+        const template = document.createElement("template");
+        template.innerHTML = String(node.attrs["html"]);
+        template.content.querySelectorAll("script").forEach((s) => s.remove());
+        box.append(template.content);
+        return box;
+      },
+    },
+    text: { group: "inline" },
+    image: {
+      group: "inline",
+      inline: true,
+      draggable: true,
+      attrs: { src: {}, alt: { default: null }, title: { default: null }, width: { default: null }, height: { default: null }, class: { default: null } },
+      parseDOM: [
+        {
+          tag: "img[src]",
+          getAttrs: (dom) => {
+            const img = dom as HTMLImageElement;
+            return {
+              src: img.getAttribute("src"),
+              alt: img.getAttribute("alt"),
+              title: img.getAttribute("title"),
+              width: img.getAttribute("width"),
+              height: img.getAttribute("height"),
+              class: img.getAttribute("class"),
+            };
+          },
+        },
+      ],
+      toDOM: (node): DOMOutputSpec => {
+        const attrs: Record<string, string> = {};
+        for (const key of ["src", "alt", "title", "width", "height", "class"]) {
+          const value = node.attrs[key] as string | null;
+          if (value !== null && value !== undefined && value !== "") {
+            attrs[key] = value;
+          }
+        }
+
+        return ["img", attrs];
+      },
+    },
+    hard_break: {
+      group: "inline",
+      inline: true,
+      selectable: false,
+      parseDOM: [{ tag: "br" }],
+      toDOM: (): DOMOutputSpec => ["br"],
+    },
+  },
+  marks: {
+    link: {
+      attrs: { href: {}, target: { default: null }, title: { default: null } },
+      inclusive: false,
+      parseDOM: [{ tag: "a[href]", getAttrs: (dom) => ({ href: (dom as HTMLElement).getAttribute("href"), target: (dom as HTMLElement).getAttribute("target"), title: (dom as HTMLElement).getAttribute("title") }) }],
+      toDOM: (mark: Mark): DOMOutputSpec => {
+        const attrs: Record<string, string> = { href: String(mark.attrs["href"]) };
+        if (mark.attrs["target"]) {
+          attrs["target"] = String(mark.attrs["target"]);
+          attrs["rel"] = "noopener";
+        }
+
+        if (mark.attrs["title"]) {
+          attrs["title"] = String(mark.attrs["title"]);
+        }
+
+        return ["a", attrs, 0];
+      },
+    },
+    strong: {
+      parseDOM: [{ tag: "strong" }, { tag: "b", getAttrs: (dom) => ((dom as HTMLElement).style.fontWeight !== "normal" ? null : false) }, { style: "font-weight=bold" }],
+      toDOM: (): DOMOutputSpec => ["strong", 0],
+    },
+    em: {
+      parseDOM: [{ tag: "em" }, { tag: "i" }, { style: "font-style=italic" }],
+      toDOM: (): DOMOutputSpec => ["em", 0],
+    },
+    del: {
+      parseDOM: [{ tag: "del" }, { tag: "s" }, { tag: "strike" }, { style: "text-decoration=line-through" }],
+      toDOM: (): DOMOutputSpec => ["del", 0],
+    },
+    ins: { parseDOM: [{ tag: "ins" }], toDOM: (): DOMOutputSpec => ["ins", 0] },
+    u: { parseDOM: [{ tag: "u" }], toDOM: (): DOMOutputSpec => ["u", 0] },
+    code: { parseDOM: [{ tag: "code" }], toDOM: (): DOMOutputSpec => ["code", 0] },
+    sub: { excludes: "sup", parseDOM: [{ tag: "sub" }], toDOM: (): DOMOutputSpec => ["sub", 0] },
+    sup: { excludes: "sub", parseDOM: [{ tag: "sup" }], toDOM: (): DOMOutputSpec => ["sup", 0] },
+  },
+});
+
+/** 节点是不是带对齐的文本块。 */
+export function isAlignable(node: PmNode): boolean {
+  return node.type === schema.nodes["paragraph"] || node.type === schema.nodes["heading"];
+}

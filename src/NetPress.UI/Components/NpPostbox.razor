@@ -1,0 +1,54 @@
+@* 编辑框（WordPress .postbox）：标题栏（14 粗体）+ 右侧「上移 / 下移 / 显示或隐藏」三个小按钮 + 内容。
+   同一列的编辑框放在带 data-np-postboxes="键" 的容器里，npui.js 负责开合与上下挪，并把顺序与收起状态按键记在浏览器本地。
+   方角（编辑页的元框）；仪表盘的小工具用 Rounded（圆角 8）。Flush 去掉内容区的内边距（「发布」框自己排版）。渲染方式：增强。 *@
+<div @attributes="AdditionalAttributes" class="@Class" id="@Id" data-np-postbox>
+  <div class="np-postbox__head">
+    <h2 class="np-postbox__title">@Title</h2>
+    <div class="np-postbox__actions">
+      @if (Movable)
+      {
+        <button type="button" class="np-postbox__btn" data-np-postbox-up aria-label="@Text.Get("postboxUp", Title)"><NpIcon Name="arrow-up-alt2" Size="20" Filled /></button>
+        <button type="button" class="np-postbox__btn" data-np-postbox-down aria-label="@Text.Get("postboxDown", Title)"><NpIcon Name="arrow-down-alt2" Size="20" Filled /></button>
+      }
+      <button type="button" class="np-postbox__btn np-postbox__toggle" data-np-postbox-toggle aria-expanded="true" aria-controls="@(Id + "-inside")" aria-label="@Text.Get("postboxToggle", Title)"><NpIcon Name="caret-up" Size="20" Filled /></button>
+    </div>
+  </div>
+  <div class="@NpClasses.Join("np-postbox__inside", Flush ? "np-postbox__inside--flush" : null)" id="@(Id + "-inside")">
+    @ChildContent
+  </div>
+</div>
+
+@code {
+    /// <summary>id（记顺序与收起状态用，同一页里唯一）。</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    /// <summary>标题。</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>内容。</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>内容区不留内边距。</summary>
+    [Parameter]
+    public bool Flush { get; set; }
+
+    /// <summary>有上移 / 下移按钮（缺省有）。</summary>
+    [Parameter]
+    public bool Movable { get; set; } = true;
+
+    /// <summary>圆角 8（仪表盘小工具）。</summary>
+    [Parameter]
+    public bool Rounded { get; set; }
+
+    /// <summary>其余属性原样输出。</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private string Class => NpClasses.Join("np-postbox", Rounded ? "np-postbox--rounded" : null, NpClasses.Extra(AdditionalAttributes));
+}

@@ -9,7 +9,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const source = path.join(here, "..", "..", "npui", "icons", "icons.json");
 const target = path.join(here, "..", "..", "editor-sdk", "src", "ui", "icons.g.ts");
 
-const paths = JSON.parse(fs.readFileSync(source, "utf8")).stroke;
+const set = JSON.parse(fs.readFileSync(source, "utf8"));
+const paths = set.stroke;
+const filled = set.filled;
+const dashiconsFile = path.join(here, "..", "..", "npui", "icons", "dashicons", "dashicons.json");
+const dashicons = fs.existsSync(dashiconsFile) ? JSON.parse(fs.readFileSync(dashiconsFile, "utf8")) : {};
 const names = Object.keys(paths).sort();
 
 const lines = [
@@ -22,6 +26,16 @@ const lines = [
     "",
     "/** 图标名。 */",
     "export type IconName = keyof typeof ICON_PATHS;",
+    "",
+    "/** 实心图标（20 网格、evenodd；经典编辑器工具条、后台菜单用）：名字 → 路径。 */",
+    "export const FILLED_ICON_PATHS: Readonly<Record<string, string>> = {",
+    ...Object.keys(filled).sort().map((n) => `  "${n}": ${JSON.stringify(filled[n])},`),
+    "};",
+    "",
+    "/** WordPress 的 Dashicons（GPL-2.0-or-later，见 client/npui/icons/dashicons/README.md）：20 网格、nonzero 填充；有就优先用。 */",
+    "export const DASHICON_PATHS: Readonly<Record<string, string>> = {",
+    ...Object.keys(dashicons).sort().map((n) => `  "${n}": ${JSON.stringify(dashicons[n])},`),
+    "};",
     "",
 ];
 fs.mkdirSync(path.dirname(target), { recursive: true });

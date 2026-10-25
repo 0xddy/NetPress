@@ -19,6 +19,11 @@ public static partial class NpIcons
     /// <returns>SVG 路径数据。</returns>
     public static string Get(string? name) => Find(name) ?? Paths[Missing];
 
+    /// <summary>某个名字的 WordPress Dashicon 路径（20 网格、nonzero）；没有为 <see langword="null"/>。</summary>
+    /// <param name="name">图标名。</param>
+    /// <returns>SVG 路径数据。</returns>
+    public static string? FindDashicon(string? name) => name is not null && DashiconPaths.TryGetValue(name, out var path) ? path : null;
+
     /// <summary>某个名字的实心版路径（20 网格、evenodd）；没有实心版为 <see langword="null"/>。</summary>
     /// <param name="name">图标名。</param>
     /// <returns>SVG 路径数据。</returns>

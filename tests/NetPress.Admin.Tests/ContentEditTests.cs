@@ -28,17 +28,27 @@ public sealed partial class ContentEditTests
         Assert.Equal(StatusCodes.Status200OK, fresh.StatusCode);
         Assert.Contains("name=\"title\"", fresh.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"_handler\"", fresh.Body, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"published\"", fresh.Body, StringComparison.Ordinal);
+        // 经典编辑器的「发布」框（同 WordPress）：新建时状态下拉只有待审 / 草稿，「已发布」靠主按钮；私密在「可见性」里
+        Assert.DoesNotContain("<option value=\"published\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"visibility\" value=\"private\"", fresh.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"terms.category.present\"", fresh.Body, StringComparison.Ordinal);
         Assert.Contains("装备", fresh.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"terms.tag.names\"", fresh.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"featuredMediaId\"", fresh.Body, StringComparison.Ordinal);
-        // 区块编辑器以 JS 应用页模块挂进来：挂载点指向隐藏字段，上下文 JSON 带 nonce
-        Assert.Contains("data-np-mount=\"module\" data-np-module=\"@netpress/editor\"", fresh.Body, StringComparison.Ordinal);
-        Assert.Contains("data-np-body=\"#np-edit-body\"", fresh.Body, StringComparison.Ordinal);
-        Assert.Contains("data-np-ctx nonce=\"", fresh.Body, StringComparison.Ordinal);
-        Assert.Contains("\"apiBase\":\"/api/v1\"", fresh.Body, StringComparison.Ordinal);
+        // 新建缺省是经典编辑器（照 WordPress 经典编辑器插件）：正文是 name=content 的 HTML 文本框，可视化视图是 JS 应用页模块
+        Assert.Contains("name=\"mode\" value=\"classic\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"content\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-mount=\"module\" data-np-module=\"@netpress/editor/classic\"", fresh.Body, StringComparison.Ordinal);
+        Assert.Contains("切换到区块编辑器", fresh.Body, StringComparison.Ordinal);
         Assert.Contains(">发布<", fresh.Body, StringComparison.Ordinal);
+
+        // ?editor=block：区块编辑器以 JS 应用页模块挂进来，挂载点指向隐藏字段，上下文 JSON 带 nonce
+        var blocks = await site.GetAsync(NewPath + "?editor=block", site.Admin, Ct);
+        Assert.Contains("data-np-mount=\"module\" data-np-module=\"@netpress/editor\"", blocks.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-body=\"#np-edit-body\"", blocks.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-ctx nonce=\"", blocks.Body, StringComparison.Ordinal);
+        Assert.Contains("\"apiBase\":\"/api/v1\"", blocks.Body, StringComparison.Ordinal);
+        Assert.Contains("切换到经典编辑器", blocks.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"id\"", fresh.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-autosave=", fresh.Body, StringComparison.Ordinal);
 
@@ -49,7 +59,7 @@ public sealed partial class ContentEditTests
         Assert.Contains("name=\"version\"", edit.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-autosave=\"/admin/_actions/content-autosave\"", edit.Body, StringComparison.Ordinal);
         Assert.Contains(">更新<", edit.Body, StringComparison.Ordinal);
-        Assert.Contains("永久链接", edit.Body, StringComparison.Ordinal);
+        Assert.Contains("固定链接：", edit.Body, StringComparison.Ordinal);
         Assert.Contains("checked", Regex.Match(edit.Body, "<input[^>]*value=\"[0-9]+\"[^>]*name=\"terms.category\"[^>]*>|<input[^>]*name=\"terms.category\"[^>]*>").Value, StringComparison.Ordinal);
 
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/post/987654", site.Admin, Ct)).StatusCode);
@@ -202,7 +212,7 @@ public sealed partial class ContentEditTests
 
         Assert.Equal("第一版", (await GetAsync(site, id)).Title);
         var page = await site.GetAsync(path, site.Admin, Ct);
-        Assert.Contains("自动保存 ·", page.Body, StringComparison.Ordinal);
+        Assert.Contains("（自动保存）", page.Body, StringComparison.Ordinal);
 
         // 正式保存第二版，第一版成为修订；恢复回第一版
         var (second, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "第二版"), ("mode", "text"), ("text", "第二版正文"));
