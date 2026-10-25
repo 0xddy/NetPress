@@ -1,9 +1,15 @@
-// 媒体选择器弹窗（规范 P11）。
-// 对外是 window.npui.pickMedia({ mime, multiple }) → Promise<MediaChoice[] | null>：取消或 Esc 给 null。
-// 弹窗 DOM 由脚本按需建一次（<dialog class="np-dialog np-dialog--xl np-picker">，showModal 打开），
-// 左右两栏：左边媒体库（搜索 300ms 防抖、类型筛选、网格、分页、骨架 / 空态 / 失败重试），右边选中项的替代文本与说明（改了走 PATCH）。
-// 「上传」标签页逐个 POST /api/v1/media，每个文件显示进度 / 成功 / 失败原因，成功的自动加入选中。
-// 关掉后焦点回到打开前的元素。
+// 媒体：选择器弹窗（照 WordPress 的媒体窗口）与媒体库页面的增强（照 upload.php / media-new.php）。
+//
+// 选择器：对外是 window.npui.pickMedia({ mime, multiple, title, button }) → Promise<MediaChoice[] | null>：取消、Esc、点遮罩给 null。
+// 弹窗 DOM 由脚本按需建一次（<dialog class="np-scope np-picker">，showModal 打开）：四边留 30 的白窗口，
+// 标题栏（缺省「选择或上传媒体」）+ 右上角关闭；「上传文件 / 媒体库」两个标签；媒体库是左边工具条（按类型筛选、搜索媒体，300ms 防抖）
+// + 方形缩略图网格 + 分页（NpPagination 的结构），右边 267 宽的「附件详情」（缩略、文件信息、永久删除、替代文本 / 标题 / 说明，改了走 PATCH）；
+// 底部工具条左边是已选数量，右边主按钮（缺省「选择」）。上传：拖进来或「选择文件」，切到媒体库、网格最前面出现带进度条的占位格，
+// 传完换成真的一格并选中；失败弹 toast。关掉后焦点回到打开前的元素。
+//
+// 页面增强（媒体库页服务端已经能用，这里只让它更顺手）：
+// - [data-np-media-upload]（上传媒体页的表单）：选了或拖进文件就逐个 POST /api/v1/media，下面列出进度与结果（「编辑」「复制网址至剪贴板」），不整页提交；
+// - [data-np-media-modal]（附件详情窗口）：Esc 关、← → 上一个 / 下一个；字段改了自动保存（隐藏「保存更改」按钮），状态写在右上角。
 
 import {
   ApiError,
@@ -14,10 +20,10 @@ import {
   problemText,
   readPaging,
 } from "../api";
-import { make } from "./util";
+import { closestFrom, make } from "./util";
 import { toast } from "./toast";
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 40;
 const SEARCH_DELAY = 300;
 const SKELETON_COUNT = 12;
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -26,11 +32,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const PATHS: Record<string, string> = {
   close: "M6 6l12 12M18 6L6 18",
   check: "M5 12.5l4.5 4.5L19 7.5",
-  search: "M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20.5 20.5L16 16",
   media:
     "M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20",
-  upload: "M12 15V4M7.5 8.5L12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
-  lock: "M7.5 10.5h9a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1 -2.5 2.5h-9a2.5 2.5 0 0 1 -2.5 -2.5v-5a2.5 2.5 0 0 1 2.5 -2.5zM8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2",
 };
 
 /** 调用方拿到的一项。 */
@@ -67,6 +70,12 @@ export interface PickOptions {
 
   /** 多选；缺省单选。 */
   multiple?: boolean | undefined;
+
+  /** 窗口标题；缺省「选择或上传媒体」（WordPress 的说法，如「特色图片」由调用方给）。 */
+  title?: string | undefined;
+
+  /** 主按钮文字；缺省「选择」（如「设置特色图片」由调用方给）。 */
+  button?: string | undefined;
 }
 
 /** 媒体库里的一项（从 MediaResponse 收窄）。 */
@@ -81,40 +90,44 @@ interface Item {
   size: number;
   width: number | null;
   height: number | null;
+  createdAt: string;
 }
 
 /** 弹窗里要反复用到的节点。 */
 interface Parts {
   dialog: HTMLDialogElement;
+  title: HTMLElement;
   tabLibrary: HTMLButtonElement;
   tabUpload: HTMLButtonElement;
   panelLibrary: HTMLElement;
   panelUpload: HTMLElement;
   kind: HTMLSelectElement;
-  kindLock: HTMLElement;
   search: HTMLInputElement;
   grid: HTMLElement;
-  pageInfo: HTMLElement;
-  prev: HTMLButtonElement;
-  next: HTMLButtonElement;
+  pager: HTMLElement;
   side: HTMLElement;
-  sideEmpty: HTMLElement;
   sideBody: HTMLElement;
-  preview: HTMLElement;
+  thumb: HTMLElement;
   facts: HTMLElement;
-  alt: HTMLInputElement;
+  altRow: HTMLElement;
+  alt: HTMLTextAreaElement;
+  name: HTMLInputElement;
+  captionLabel: HTMLElement;
   caption: HTMLTextAreaElement;
+  url: HTMLInputElement;
+  copy: HTMLButtonElement;
+  remove: HTMLButtonElement;
   count: HTMLElement;
+  clear: HTMLButtonElement;
   confirm: HTMLButtonElement;
   file: HTMLInputElement;
-  queue: HTMLElement;
 }
 
 const KINDS: readonly { readonly value: string; readonly label: string }[] = [
-  { value: "", label: "全部类型" },
+  { value: "", label: "所有多媒体项目" },
   { value: "image/", label: "图片" },
-  { value: "video/", label: "视频" },
   { value: "audio/", label: "音频" },
+  { value: "video/", label: "视频" },
   { value: "application/", label: "文档" },
 ];
 
@@ -125,21 +138,34 @@ let multiple = false;
 let lockedMime: string | null = null;
 let page = 1;
 let totalPages = 0;
+let total = 0;
 let items: Item[] = [];
 const selected = new Map<number, Item>();
 let activeId: number | null = null;
 let searchTimer = 0;
 let loadSeq = 0;
+let installed = false;
 
-/** 装上选择器（幂等）。增强导航换掉 body 时弹窗会跟着没了，这里丢掉缓存并结束等待中的调用。 */
+/** 装上选择器与页面增强（幂等）。增强导航换掉 body 时弹窗会跟着没了，这里丢掉缓存并结束等待中的调用。 */
 export function init(): void {
   if (parts !== null && !parts.dialog.isConnected) {
     parts = null;
     finish(null);
   }
+
+  if (!installed) {
+    installed = true;
+    document.addEventListener("change", onDocumentChange);
+    document.addEventListener("dragover", onDragOver);
+    document.addEventListener("dragleave", onDragLeave);
+    document.addEventListener("drop", onDrop);
+    document.addEventListener("keydown", onModalKeyDown);
+  }
+
+  enhanceModal();
 }
 
-/** 打开选择器；取消或 Esc 给 null，「使用所选」给选中项（单选时一项）。 */
+/** 打开选择器；取消或 Esc 给 null，主按钮给选中项（单选时一项）。 */
 export function pickMedia(options: PickOptions = {}): Promise<MediaChoice[] | null> {
   finish(null);
   const ui = parts ?? (parts = build());
@@ -151,10 +177,12 @@ export function pickMedia(options: PickOptions = {}): Promise<MediaChoice[] | nu
   items = [];
   page = 1;
   totalPages = 0;
+  total = 0;
+  ui.title.textContent = options.title ?? "选择或上传媒体";
+  ui.confirm.textContent = options.button ?? "选择";
   ui.search.value = "";
-  ui.queue.textContent = "";
+  fillKinds(ui);
   showTab(true);
-  applyLock(ui);
   renderSide(ui);
   renderFoot(ui);
   ui.dialog.showModal();
@@ -168,181 +196,198 @@ export function pickMedia(options: PickOptions = {}): Promise<MediaChoice[] | nu
 
 function build(): Parts {
   const dialog = document.createElement("dialog");
-  dialog.className = "np-scope np-dialog np-dialog--xl np-picker";
+  dialog.className = "np-scope np-picker";
   dialog.setAttribute("aria-labelledby", "np-picker-title");
 
-  const head = make("div", "np-dialog__head");
-  const titles = make("div", "np-dialog__titles");
-  const title = make("h2", "np-dialog__title", "选择媒体");
+  const head = make("div", "np-picker__head");
+  const title = make("h1", "np-picker__title");
   title.id = "np-picker-title";
-  titles.append(title);
-  const close = iconButton("close", "关闭");
-  head.append(titles, close);
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "np-picker__close";
+  close.append(make("span", "np-sr", "关闭对话框"), icon("close", 24));
+  head.append(title, close);
 
-  const tabs = make("div", "np-tabs np-tabs--card np-picker__tabs");
-  tabs.setAttribute("role", "tablist");
-  tabs.setAttribute("aria-label", "来源");
-  const tabLibrary = tab("np-picker-tab-library", "np-picker-panel-library", "媒体库", null);
-  const tabUpload = tab("np-picker-tab-upload", "np-picker-panel-upload", "上传文件", "upload");
-  tabs.append(tabLibrary, tabUpload);
+  const router = make("div", "np-picker__router");
+  router.setAttribute("role", "tablist");
+  router.setAttribute("aria-label", "操作");
+  const tabUpload = tab("np-picker-tab-upload", "np-picker-panel-upload", "上传文件");
+  const tabLibrary = tab("np-picker-tab-library", "np-picker-panel-library", "媒体库");
+  router.append(tabUpload, tabLibrary);
 
-  // 左：媒体库
-  const toolbar = make("div", "np-toolbar");
-  const kindLock = make("span", "np-chip np-chip--static");
-  kindLock.append(icon("lock", 14), make("span", "np-chip__key", "类型"), make("span"));
-  const kindLabel = make("label", "np-sr", "类型");
+  // 上传
+  const panelUpload = make("div", "np-picker__panel np-picker__upload");
+  panelUpload.id = "np-picker-panel-upload";
+  panelUpload.setAttribute("role", "tabpanel");
+  panelUpload.setAttribute("aria-labelledby", "np-picker-tab-upload");
+  const zone = make("div", "np-dropzone np-dropzone--plain");
+  const file = document.createElement("input");
+  file.type = "file";
+  file.multiple = true;
+  file.id = "np-picker-file";
+  file.className = "np-sr np-dropzone__input";
+  const browse = make("label", "np-btn np-btn--lg", "选择文件");
+  browse.htmlFor = "np-picker-file";
+  zone.append(
+    make("p", "np-dropzone__title", "拖文件至此可上传"),
+    make("p", "np-dropzone__or", "或"),
+    file,
+    browse,
+  );
+  panelUpload.append(zone);
+
+  // 媒体库：左边工具条 + 网格 + 分页，右边附件详情
+  const kindField = make("div", "np-picker__filter");
+  const kindLabel = make("label", undefined, "按类型筛选");
   kindLabel.htmlFor = "np-picker-kind";
   const kind = document.createElement("select");
-  kind.className = "np-select np-select--auto";
+  kind.className = "np-select";
   kind.id = "np-picker-kind";
-  for (const entry of KINDS) {
-    const option = document.createElement("option");
-    option.value = entry.value;
-    option.textContent = entry.label;
-    kind.append(option);
-  }
-
-  const end = make("div", "np-toolbar__end");
-  const wrap = make("div", "np-input-wrap np-input-wrap--icon np-toolbar__search");
-  const wrapIcon = make("span", "np-input-wrap__icon");
-  wrapIcon.append(icon("search", 16));
-  const searchLabel = make("label", "np-sr", "搜索媒体");
+  kindField.append(kindLabel, kind);
+  const searchField = make("div", "np-picker__filter np-picker__search");
+  const searchLabel = make("label", undefined, "搜索媒体");
   searchLabel.htmlFor = "np-picker-q";
   const search = document.createElement("input");
   search.className = "np-input";
   search.id = "np-picker-q";
   search.type = "search";
-  search.placeholder = "搜索标题、文件名";
-  wrap.append(wrapIcon, searchLabel, search);
-  end.append(wrap);
-  toolbar.append(kindLock, kindLabel, kind, end);
+  searchField.append(searchLabel, search);
+  const toolbar = make("div", "np-picker__toolbar");
+  toolbar.append(kindField, searchField);
 
   const grid = make("div", "np-picker__grid");
-  const pager = make("div", "np-pager");
-  const pageInfo = make("span");
-  const nav = make("div", "np-pager__nav");
-  const prev = textButton("上一页", "np-btn np-btn--sm");
-  const next = textButton("下一页", "np-btn np-btn--sm");
-  nav.append(prev, next);
-  pager.append(pageInfo, nav);
-
+  grid.setAttribute("tabindex", "-1");
+  const pager = make("div", "np-pager np-picker__pager");
   const main = make("div", "np-picker__main");
   main.append(toolbar, grid, pager);
 
-  // 右：选中项
   const side = make("aside", "np-picker__side");
-  side.setAttribute("aria-labelledby", "np-picker-sel");
-  const sideTitle = make("h3", "np-h4", "已选");
-  sideTitle.id = "np-picker-sel";
-  const sideEmpty = make("span", "np-help", "先在左边选一项。");
-  const sideBody = make("div", "np-stack");
-  const preview = make("div", "np-picker__preview");
-  const facts = make("dl", "np-dl");
-  const altField = make("div", "np-field");
-  const altLabel = make("label", "np-label", "替代文本");
-  altLabel.htmlFor = "np-picker-alt";
-  const alt = document.createElement("input");
-  alt.className = "np-input";
+  side.setAttribute("aria-labelledby", "np-picker-details");
+  const sideTitle = make("h2", "np-picker__side-title", "附件详情");
+  sideTitle.id = "np-picker-details";
+  const sideBody = make("div", "np-picker__details");
+  const info = make("div", "np-picker__info");
+  const thumb = make("div", "np-picker__thumb");
+  const factsWrap = make("div", "np-picker__facts");
+  const facts = make("div");
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "np-picker__remove";
+  remove.textContent = "永久删除";
+  factsWrap.append(facts, remove);
+  info.append(thumb, factsWrap);
+
+  const altRow = make("div");
+  const alt = document.createElement("textarea");
+  alt.className = "np-textarea np-picker__alt";
   alt.id = "np-picker-alt";
-  altField.append(altLabel, alt, make("span", "np-help", "描述画面内容；装饰图可留空。"));
-  const capField = make("div", "np-field");
-  const capLabel = make("label", "np-label", "说明");
-  capLabel.htmlFor = "np-picker-cap";
+  alt.setAttribute("aria-describedby", "np-picker-alt-desc");
+  altRow.append(
+    setting("替代文本", alt),
+    make("p", "np-picker__desc", "描述此图片的用途。如此图片仅作装饰用，请留空。"),
+  );
+  altRow.lastElementChild?.setAttribute("id", "np-picker-alt-desc");
+  const name = document.createElement("input");
+  name.className = "np-input";
+  name.id = "np-picker-name";
   const caption = document.createElement("textarea");
   caption.className = "np-textarea";
   caption.id = "np-picker-cap";
-  caption.rows = 2;
-  capField.append(capLabel, caption);
-  sideBody.append(
-    preview,
-    facts,
-    altField,
-    capField,
-    make("span", "np-help", "改动会同步到媒体库。"),
-  );
-  side.append(sideTitle, sideEmpty, sideBody);
+  const captionRow = setting("说明", caption);
+  const captionLabel = captionRow.querySelector("label") ?? make("label");
+  const url = document.createElement("input");
+  url.className = "np-input";
+  url.id = "np-picker-url";
+  url.readOnly = true;
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "np-btn np-btn--xs";
+  copy.textContent = "复制网址至剪贴板";
+  const copyRow = make("div", "np-picker__desc");
+  copyRow.append(copy);
+  const settings = make("div", "np-picker__settings");
+  settings.append(altRow, setting("标题", name), captionRow, setting("文件 URL：", url), copyRow);
+  sideBody.append(info, settings);
+  side.append(sideTitle, sideBody);
 
-  const panelLibrary = make("div", "np-dialog__body np-dialog__body--flush");
+  const panelLibrary = make("div", "np-picker__panel np-picker__browser");
   panelLibrary.id = "np-picker-panel-library";
   panelLibrary.setAttribute("role", "tabpanel");
   panelLibrary.setAttribute("aria-labelledby", "np-picker-tab-library");
-  const split = make("div", "np-picker__split");
-  split.append(main, side);
-  panelLibrary.append(split);
+  panelLibrary.append(main, side);
 
-  // 上传
-  const panelUpload = make("div", "np-dialog__body np-dialog__body--flush np-picker__upload");
-  panelUpload.id = "np-picker-panel-upload";
-  panelUpload.setAttribute("role", "tabpanel");
-  panelUpload.setAttribute("aria-labelledby", "np-picker-tab-upload");
-  panelUpload.hidden = true;
-  const zone = make("div", "np-dropzone");
-  const zoneText = make("div", "np-dropzone__text");
-  zoneText.append(
-    make("span", "np-dropzone__title", "把文件拖到这里"),
-    make("span", "np-dropzone__hint", "一次可以选多个；大小上限由服务器设置。"),
-  );
-  const browse = textButton("选择文件", "np-btn");
-  const file = document.createElement("input");
-  file.type = "file";
-  file.multiple = true;
-  file.className = "np-sr";
-  zone.append(zoneText, browse, file);
-  const queue = make("ul", "np-upload-list");
-  panelUpload.append(zone, queue);
+  const content = make("div", "np-picker__content");
+  content.append(panelUpload, panelLibrary);
 
-  const foot = make("div", "np-dialog__foot");
-  const count = make("span", "np-dialog__foot-start");
-  const cancel = textButton("取消", "np-btn");
-  const confirm = textButton("使用所选", "np-btn np-btn--primary");
+  const foot = make("div", "np-picker__foot");
+  const selection = make("div", "np-picker__selection");
+  const count = make("span");
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "np-picker__clear";
+  clear.textContent = "清除";
+  selection.append(count, clear);
+  const confirm = document.createElement("button");
+  confirm.type = "button";
+  confirm.className = "np-btn np-btn--primary";
   confirm.disabled = true;
-  foot.append(count, cancel, confirm);
+  foot.append(selection, confirm);
 
-  dialog.append(head, tabs, panelLibrary, panelUpload, foot);
+  dialog.append(head, router, content, foot);
   document.body.append(dialog);
 
   const ui: Parts = {
     dialog,
+    title,
     tabLibrary,
     tabUpload,
     panelLibrary,
     panelUpload,
     kind,
-    kindLock,
     search,
     grid,
-    pageInfo,
-    prev,
-    next,
+    pager,
     side,
-    sideEmpty,
     sideBody,
-    preview,
+    thumb,
     facts,
+    altRow,
     alt,
+    name,
+    captionLabel,
     caption,
+    url,
+    copy,
+    remove,
     count,
+    clear,
     confirm,
     file,
-    queue,
   };
 
-  wire(ui, { close, cancel, browse, zone });
+  wire(ui, close, zone);
   return ui;
 }
 
-function wire(
-  ui: Parts,
-  extra: {
-    close: HTMLButtonElement;
-    cancel: HTMLButtonElement;
-    browse: HTMLButtonElement;
-    zone: HTMLElement;
-  },
-): void {
-  extra.close.addEventListener("click", () => finish(null));
-  extra.cancel.addEventListener("click", () => finish(null));
+/** 附件详情里的一行：右对齐的小号标签 + 控件。 */
+function setting(label: string, control: HTMLElement): HTMLElement {
+  const row = make("div", "np-picker__setting");
+  const name = make("label", "np-picker__name", label);
+  name.htmlFor = control.id;
+  row.append(name, control);
+  return row;
+}
+
+function wire(ui: Parts, close: HTMLButtonElement, zone: HTMLElement): void {
+  close.addEventListener("click", () => finish(null));
   ui.confirm.addEventListener("click", () => finish([...selected.values()].map(toChoice)));
+  ui.clear.addEventListener("click", () => {
+    selected.clear();
+    activeId = null;
+    syncTiles(ui);
+    renderSide(ui);
+    renderFoot(ui);
+  });
   // Esc：原生 dialog 的 cancel
   ui.dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
@@ -370,22 +415,30 @@ function wire(
     }, SEARCH_DELAY);
   });
 
-  ui.prev.addEventListener("click", () => {
-    if (page > 1) {
-      page -= 1;
+  ui.pager.addEventListener("click", (event) => {
+    const button = closestFrom<HTMLButtonElement>(event.target, "button[data-np-page]");
+    const target = Number.parseInt(button?.dataset["npPage"] ?? "", 10);
+    if (button !== null && !Number.isNaN(target) && target !== page) {
+      page = target;
       void load();
     }
   });
-  ui.next.addEventListener("click", () => {
-    if (page < totalPages) {
-      page += 1;
+  ui.pager.addEventListener("keydown", (event) => {
+    const input = closestFrom<HTMLInputElement>(event.target, ".np-pager__current");
+    if (input === null || event.key !== "Enter") {
+      return;
+    }
+
+    event.preventDefault();
+    const target = Number.parseInt(input.value, 10);
+    if (!Number.isNaN(target)) {
+      page = Math.min(Math.max(target, 1), Math.max(totalPages, 1));
       void load();
     }
   });
 
   ui.grid.addEventListener("click", (event) => {
-    const button =
-      event.target instanceof Element ? event.target.closest<HTMLElement>(".np-media-tile") : null;
+    const button = closestFrom(event.target, ".np-media-tile:not(.is-uploading)");
     if (button !== null) {
       choose(button);
     }
@@ -393,41 +446,57 @@ function wire(
   ui.grid.addEventListener("keydown", onGridKeyDown);
 
   ui.alt.addEventListener("change", () => void saveMeta("alt", ui.alt.value));
+  ui.name.addEventListener("change", () => void saveMeta("title", ui.name.value));
   ui.caption.addEventListener("change", () => void saveMeta("caption", ui.caption.value));
+  ui.copy.addEventListener("click", () => void copyUrl(ui));
+  ui.remove.addEventListener("click", () => void removeActive());
 
-  extra.browse.addEventListener("click", () => ui.file.click());
   ui.file.addEventListener("change", () => {
     const list = [...(ui.file.files ?? [])];
     ui.file.value = "";
     void send(list);
   });
-  extra.zone.addEventListener("dragover", (event) => {
-    event.preventDefault();
+  // 整个窗口都能接拖进来的文件（同 WordPress）
+  ui.dialog.addEventListener("dragover", (event) => {
+    if (hasFiles(event)) {
+      event.preventDefault();
+      zone.classList.add("is-over");
+    }
   });
-  extra.zone.addEventListener("drop", (event) => {
+  ui.dialog.addEventListener("dragleave", (event) => {
+    if (event.target === zone || event.relatedTarget === null) {
+      zone.classList.remove("is-over");
+    }
+  });
+  ui.dialog.addEventListener("drop", (event) => {
+    if (!hasFiles(event)) {
+      return;
+    }
+
     event.preventDefault();
+    event.stopPropagation();
+    zone.classList.remove("is-over");
     void send([...(event.dataTransfer?.files ?? [])]);
   });
 }
 
 // ───────── 媒体库 ─────────
 
-function applyLock(ui: Parts): void {
-  const locked = lockedMime !== null;
-  ui.kindLock.hidden = !locked;
-  ui.kind.hidden = locked;
-  ui.kind.disabled = locked;
-  const label = ui.kindLock.lastElementChild;
-  if (label !== null) {
-    label.textContent = locked ? kindName(lockedMime ?? "") : "";
+function fillKinds(ui: Parts): void {
+  ui.kind.textContent = "";
+  const entries =
+    lockedMime === null
+      ? KINDS
+      : [{ value: lockedMime, label: KINDS.find((k) => k.value === lockedMime)?.label ?? kindName(lockedMime) }];
+  for (const entry of entries) {
+    const option = document.createElement("option");
+    option.value = entry.value;
+    option.textContent = entry.label;
+    ui.kind.append(option);
   }
 
-  ui.kind.value = "";
-  ui.file.accept = locked ? `${lockedMime ?? ""}*` : "";
-}
-
-function mimeFilter(ui: Parts): string {
-  return lockedMime ?? ui.kind.value;
+  ui.kind.value = lockedMime ?? "";
+  ui.file.accept = lockedMime !== null ? `${lockedMime}*` : "";
 }
 
 async function load(): Promise<void> {
@@ -444,7 +513,7 @@ async function load(): Promise<void> {
     query.set("search", search);
   }
 
-  const mime = mimeFilter(ui);
+  const mime = lockedMime ?? ui.kind.value;
   if (mime.length > 0) {
     query.set("mime", mime);
   }
@@ -466,7 +535,8 @@ async function load(): Promise<void> {
 
     items = readItems(payload);
     totalPages = paging.totalPages;
-    renderGrid(ui, paging.total);
+    total = paging.total;
+    renderGrid(ui);
   } catch (error) {
     if (seq !== loadSeq) {
       return;
@@ -479,77 +549,112 @@ async function load(): Promise<void> {
 function renderLoading(ui: Parts): void {
   ui.grid.textContent = "";
   ui.grid.setAttribute("aria-busy", "true");
-  const grid = make("div", "np-media-grid");
+  const grid = make("ul", "np-media-grid");
   for (let i = 0; i < SKELETON_COUNT; i++) {
-    grid.append(make("span", "np-skel np-skel--box"));
+    const cell = make("li");
+    const tile = make("span", "np-media-tile is-uploading");
+    tile.append(make("span", "np-media-tile__thumb np-skel"));
+    cell.append(tile);
+    grid.append(cell);
   }
 
   ui.grid.append(grid);
-  ui.pageInfo.textContent = "正在加载…";
-  ui.prev.disabled = true;
-  ui.next.disabled = true;
+  ui.pager.hidden = true;
 }
 
 function renderFailed(ui: Parts, text: string): void {
   ui.grid.textContent = "";
   ui.grid.removeAttribute("aria-busy");
-  const empty = make("div", "np-empty np-empty--compact");
-  const box = make("span", "np-empty__icon");
-  box.append(icon("media", 24));
+  const box = make("div", "np-picker__none");
   const retry = textButton("重试", "np-btn np-btn--sm");
   retry.addEventListener("click", () => void load());
-  const actions = make("div", "np-empty__actions");
-  actions.append(retry);
-  empty.append(
-    box,
-    make("div", "np-empty__title", "没能加载媒体库"),
-    make("p", "np-empty__text", text),
-    actions,
-  );
-  ui.grid.append(empty);
-  ui.pageInfo.textContent = "";
-  ui.prev.disabled = true;
-  ui.next.disabled = true;
+  box.append(make("p", undefined, `没能加载媒体库：${text}`), retry);
+  ui.grid.append(box);
+  ui.pager.hidden = true;
 }
 
-function renderGrid(ui: Parts, total: number): void {
+function renderGrid(ui: Parts): void {
   ui.grid.textContent = "";
   ui.grid.removeAttribute("aria-busy");
   if (items.length === 0) {
-    const empty = make("div", "np-empty np-empty--compact");
-    const box = make("span", "np-empty__icon");
-    box.append(icon("media", 24));
-    empty.append(
-      box,
-      make("div", "np-empty__title", "没有匹配的媒体"),
-      make("p", "np-empty__text", "换个关键词，或者去「上传文件」。"),
-    );
-    ui.grid.append(empty);
+    ui.grid.append(make("p", "np-picker__none", "未找到媒体项目。"));
   } else {
-    const grid = make("div", "np-media-grid");
-    grid.setAttribute("role", multiple ? "group" : "radiogroup");
-    grid.setAttribute("aria-label", "媒体");
+    const grid = make("ul", "np-media-grid");
+    grid.setAttribute("role", "listbox");
+    grid.setAttribute("aria-label", "媒体列表");
+    grid.setAttribute("aria-multiselectable", multiple ? "true" : "false");
     for (const item of items) {
-      grid.append(tile(item));
+      grid.append(cell(tile(item)));
     }
 
     ui.grid.append(grid);
   }
 
-  ui.pageInfo.textContent =
-    total > 0
-      ? `共 ${String(total)} 条 · 第 ${String(page)} / ${String(Math.max(totalPages, 1))} 页`
-      : "";
-  ui.prev.disabled = page <= 1;
-  ui.next.disabled = page >= totalPages;
+  renderPager(ui);
+}
+
+/** 分页：与服务端 NpPagination 一样的结构（「N 项  « ‹ 第 [n] 页，共 m 页 › »」），按钮带 data-np-page。 */
+function renderPager(ui: Parts): void {
+  ui.pager.textContent = "";
+  // 只有一页时不画（WordPress 的媒体窗口没有页码条）
+  ui.pager.hidden = totalPages <= 1;
+  ui.pager.classList.toggle("np-pager--one", totalPages <= 1);
+  const pages = Math.max(totalPages, 1);
+  const nav = make("span", "np-pager__nav");
+  const input = document.createElement("input");
+  input.className = "np-input np-pager__current";
+  input.id = "np-picker-page";
+  input.type = "text";
+  input.inputMode = "numeric";
+  input.size = 1;
+  input.value = String(page);
+  input.setAttribute("aria-describedby", "np-picker-page-of");
+  const label = make("label", "np-sr", "当前页");
+  label.htmlFor = input.id;
+  const of = make("span", undefined, `页，共 ${String(pages)} 页`);
+  of.id = "np-picker-page-of";
+  const box = make("span", "np-pager__input");
+  box.append(label, "第", input, of);
+  nav.append(
+    pageButton(1, "«", "首页", page > 1),
+    pageButton(page - 1, "‹", "上一页", page > 1),
+    box,
+    pageButton(page + 1, "›", "下一页", page < pages),
+    pageButton(pages, "»", "尾页", page < pages),
+  );
+  ui.pager.append(make("span", "np-pager__total", `${String(total)} 项`), nav);
+}
+
+function pageButton(target: number, glyph: string, label: string, enabled: boolean): HTMLElement {
+  if (!enabled) {
+    const span = make("span", "np-pager__btn", glyph);
+    span.setAttribute("aria-hidden", "true");
+    return span;
+  }
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "np-pager__btn";
+  button.dataset["npPage"] = String(target);
+  button.append(make("span", "np-sr", label));
+  const mark = make("span", undefined, glyph);
+  mark.setAttribute("aria-hidden", "true");
+  button.append(mark);
+  return button;
+}
+
+function cell(content: HTMLElement): HTMLLIElement {
+  const li = make("li");
+  li.append(content);
+  return li;
 }
 
 function tile(item: Item): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "np-media-tile";
-  button.setAttribute("role", multiple ? "checkbox" : "radio");
-  button.setAttribute("aria-checked", selected.has(item.id) ? "true" : "false");
+  button.setAttribute("role", "option");
+  button.setAttribute("aria-label", displayName(item));
   button.dataset["npPickerId"] = String(item.id);
   const thumb = make("span", "np-media-tile__thumb");
   if (isImage(item.mimeType)) {
@@ -557,27 +662,53 @@ function tile(item: Item): HTMLButtonElement {
     img.src = item.url;
     img.alt = "";
     img.loading = "lazy";
+    img.draggable = false;
     thumb.append(img);
   } else {
-    thumb.append(icon("media", 24));
-    const extension = extensionOf(item.fileName);
-    if (extension.length > 0) {
-      thumb.append(make("span", "np-media-tile__type np-badge np-badge--outline", extension));
-    }
+    const box = make("span", "np-media-tile__icon");
+    box.append(icon("media", 48));
+    thumb.append(box);
   }
 
-  if (selected.has(item.id)) {
-    const check = make("span", "np-media-tile__check");
-    check.append(icon("check", 14));
-    thumb.append(check);
-  }
-
-  button.append(
-    thumb,
-    make("span", "np-media-tile__name", item.title.length > 0 ? item.title : item.fileName),
-    make("span", "np-media-tile__meta", `${kindName(item.mimeType)} · ${sizeText(item.size)}`),
-  );
+  const strip = make("span", "np-media-tile__name", isImage(item.mimeType) ? displayName(item) : item.fileName);
+  strip.setAttribute("aria-hidden", "true");
+  thumb.append(strip);
+  const check = make("span", "np-media-tile__check");
+  check.setAttribute("aria-hidden", "true");
+  check.append(icon("check", 16));
+  button.append(thumb, check);
+  stateOf(button);
   return button;
+}
+
+/** 上传中的占位格：缩略位置放一根进度条。 */
+function placeholder(): { tile: HTMLElement; fill: HTMLElement; bar: HTMLElement } {
+  const box = make("div", "np-media-tile is-uploading");
+  const thumb = make("div", "np-media-tile__thumb");
+  const bar = make("div", "np-progress np-media-tile__progress");
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", "100");
+  bar.setAttribute("aria-valuenow", "0");
+  bar.setAttribute("aria-label", "上传进度");
+  const fill = make("div", "np-progress__bar");
+  fill.style.setProperty("width", "0%");
+  bar.append(fill);
+  thumb.append(bar);
+  box.append(thumb);
+  return { tile: box, fill, bar };
+}
+
+function stateOf(button: HTMLElement): void {
+  const id = Number.parseInt(button.dataset["npPickerId"] ?? "", 10);
+  const on = selected.has(id);
+  button.setAttribute("aria-checked", on ? "true" : "false");
+  button.setAttribute("aria-selected", on ? "true" : "false");
+  if (on && id === activeId) {
+    button.setAttribute("aria-current", "true");
+  } else {
+    button.removeAttribute("aria-current");
+  }
 }
 
 function choose(button: HTMLElement): void {
@@ -593,16 +724,15 @@ function choose(button: HTMLElement): void {
     return;
   }
 
-  if (multiple) {
-    if (selected.has(id)) {
-      selected.delete(id);
-      activeId = activeId === id ? null : activeId;
-    } else {
-      selected.set(id, item);
-      activeId = id;
-    }
+  if (selected.has(id) && (activeId === id || multiple)) {
+    // 再点一次当前项（或多选里的已选项）取消选中（WordPress 点右上角的勾）
+    selected.delete(id);
+    activeId = multiple ? ([...selected.keys()].at(-1) ?? null) : null;
   } else {
-    selected.clear();
+    if (!multiple) {
+      selected.clear();
+    }
+
     selected.set(id, item);
     activeId = id;
   }
@@ -613,19 +743,8 @@ function choose(button: HTMLElement): void {
 }
 
 function syncTiles(ui: Parts): void {
-  for (const button of ui.grid.querySelectorAll<HTMLElement>(".np-media-tile")) {
-    const raw = button.dataset["npPickerId"];
-    const on = raw !== undefined && selected.has(Number.parseInt(raw, 10));
-    button.setAttribute("aria-checked", on ? "true" : "false");
-    const thumb = button.querySelector(".np-media-tile__thumb");
-    const mark = button.querySelector(".np-media-tile__check");
-    if (on && mark === null && thumb !== null) {
-      const check = make("span", "np-media-tile__check");
-      check.append(icon("check", 14));
-      thumb.append(check);
-    } else if (!on && mark !== null) {
-      mark.remove();
-    }
+  for (const button of ui.grid.querySelectorAll<HTMLElement>(".np-media-tile[data-np-picker-id]")) {
+    stateOf(button);
   }
 }
 
@@ -635,109 +754,134 @@ function onGridKeyDown(event: KeyboardEvent): void {
     return;
   }
 
-  const tiles = [...ui.grid.querySelectorAll<HTMLElement>(".np-media-tile")];
-  const current =
-    event.target instanceof Element ? event.target.closest<HTMLElement>(".np-media-tile") : null;
+  const tiles = [...ui.grid.querySelectorAll<HTMLElement>(".np-media-tile[data-np-picker-id]")];
+  const current = closestFrom(event.target, ".np-media-tile");
   if (current === null || tiles.length === 0) {
     return;
   }
 
   event.preventDefault();
-  const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+  // 上下按一行的列数跳
+  const first = tiles[0]?.getBoundingClientRect().top ?? 0;
+  const columns = Math.max(1, tiles.filter((t) => t.getBoundingClientRect().top === first).length);
+  const step =
+    event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" ? -columns : columns;
   const index = tiles.indexOf(current);
-  const target = tiles[(index + step + tiles.length) % tiles.length];
-  if (target === undefined) {
-    return;
-  }
-
-  target.focus();
-  // 单选的网格是 radiogroup：方向键跟着选
-  if (!multiple) {
-    choose(target);
-  }
+  const target = tiles[Math.min(Math.max(index + step, 0), tiles.length - 1)];
+  target?.focus();
 }
 
-// ───────── 选中项 ─────────
+// ───────── 附件详情 ─────────
 
 function active(): Item | null {
   if (activeId !== null) {
     return selected.get(activeId) ?? null;
   }
 
-  const first = [...selected.values()][0];
-  return first ?? null;
+  return null;
 }
 
 function renderSide(ui: Parts): void {
   const item = active();
-  ui.sideEmpty.hidden = item !== null;
   ui.sideBody.hidden = item === null;
+  ui.side.classList.toggle("is-empty", item === null);
   if (item === null) {
     return;
   }
 
-  ui.preview.textContent = "";
+  ui.thumb.textContent = "";
   if (isImage(item.mimeType)) {
     const img = document.createElement("img");
     img.src = item.url;
     img.alt = "";
-    ui.preview.append(img);
+    ui.thumb.append(img);
   } else {
-    ui.preview.append(icon("media", 24));
+    ui.thumb.append(icon("media", 48));
   }
 
   ui.facts.textContent = "";
-  fact(ui.facts, "文件名", item.fileName, true);
-  fact(
-    ui.facts,
-    "尺寸",
-    item.width !== null && item.height !== null
-      ? `${String(item.width)} × ${String(item.height)} · ${sizeText(item.size)}`
-      : sizeText(item.size),
-    false,
-  );
-  ui.alt.value = item.alt;
-  ui.caption.value = item.caption;
-}
+  ui.facts.append(make("div", "np-picker__filename", item.fileName));
+  if (item.createdAt.length > 0) {
+    ui.facts.append(make("div", undefined, dateText(item.createdAt)));
+  }
 
-function fact(list: HTMLElement, key: string, value: string, mono: boolean): void {
-  list.append(make("dt", undefined, key), make("dd", mono ? "np-mono" : undefined, value));
+  ui.facts.append(make("div", undefined, sizeText(item.size)));
+  if (item.width !== null && item.height !== null) {
+    ui.facts.append(make("div", undefined, `${String(item.width)}×${String(item.height)} 像素`));
+  }
+
+  const image = isImage(item.mimeType);
+  ui.altRow.hidden = !image;
+  ui.alt.value = item.alt;
+  ui.name.value = item.title;
+  ui.captionLabel.textContent = image ? "图片说明" : "说明";
+  ui.caption.value = item.caption;
+  ui.url.value = item.url;
 }
 
 function renderFoot(ui: Parts): void {
-  ui.count.textContent = "";
-  if (selected.size > 0) {
-    const mark = make("span", "np-ico");
-    mark.append(icon("check", 16));
-    ui.count.append(mark, make("span", undefined, `已选 ${String(selected.size)} 项`));
-  }
-
+  ui.count.textContent = multiple && selected.size > 0 ? `已选择 ${String(selected.size)} 项` : "";
+  ui.clear.hidden = !multiple || selected.size === 0;
   ui.confirm.disabled = selected.size === 0;
 }
 
-async function saveMeta(field: "alt" | "caption", value: string): Promise<void> {
-  const ui = parts;
+async function saveMeta(field: "alt" | "title" | "caption", value: string): Promise<void> {
   const item = active();
-  if (ui === null || item === null) {
+  if (item === null) {
     return;
   }
 
-  const body = field === "alt" ? { alt: value } : { caption: value };
   try {
     await apiJson<unknown>(`/api/v1/media/${String(item.id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ [field]: value }),
     });
   } catch (error) {
     toast({ tone: "error", text: message(error) });
     return;
   }
 
-  if (field === "alt") {
-    item.alt = value;
-  } else {
-    item.caption = value;
+  item[field] = value;
+  if (field === "title" && parts !== null) {
+    const strip = parts.grid.querySelector(`[data-np-picker-id="${String(item.id)}"] .np-media-tile__name`);
+    if (strip !== null && isImage(item.mimeType)) {
+      strip.textContent = displayName(item);
+    }
+  }
+}
+
+async function copyUrl(ui: Parts): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(ui.url.value);
+    toast({ tone: "success", text: "已复制。" });
+  } catch {
+    ui.url.select();
+  }
+}
+
+async function removeActive(): Promise<void> {
+  const item = active();
+  if (item === null || !window.confirm("永久删除后不能恢复。")) {
+    return;
+  }
+
+  try {
+    const response = await apiFetch(`/api/v1/media/${String(item.id)}`, { method: "DELETE" });
+    if (!response.ok) {
+      throw new ApiError(response.status, problemText(null, response.status));
+    }
+  } catch (error) {
+    toast({ tone: "error", text: message(error) });
+    return;
+  }
+
+  selected.delete(item.id);
+  activeId = null;
+  void load();
+  if (parts !== null) {
+    renderSide(parts);
+    renderFoot(parts);
   }
 }
 
@@ -749,25 +893,39 @@ async function send(files: readonly File[]): Promise<void> {
     return;
   }
 
-  showTab(false);
-  const rows = files.map((file) => queueRow(ui, file));
+  showTab(true);
+  let list = ui.grid.querySelector<HTMLElement>(".np-media-grid");
+  if (list === null) {
+    ui.grid.textContent = "";
+    list = make("ul", "np-media-grid");
+    ui.grid.append(list);
+  }
+
+  const slots = files.map(() => {
+    const slot = placeholder();
+    list.prepend(cell(slot.tile));
+    return slot;
+  });
   for (const [index, file] of files.entries()) {
-    const row = rows[index];
-    if (row === undefined) {
+    const slot = slots[index];
+    if (slot === undefined) {
       continue;
     }
 
     try {
-      const item = await upload(file, (ratio) => progress(row, ratio));
-      done(row, "已上传");
+      const item = await upload(file, (ratio) => setProgress(slot.bar, slot.fill, null, ratio));
       if (!multiple) {
         selected.clear();
       }
 
       selected.set(item.id, item);
       activeId = item.id;
+      items.unshift(item);
+      total += 1;
+      slot.tile.replaceWith(tile(item));
     } catch (error) {
-      failed(row, message(error));
+      slot.tile.parentElement?.remove();
+      toast({ tone: "error", text: `“${file.name}”上传失败：${message(error)}` });
     }
   }
 
@@ -788,7 +946,6 @@ function upload(file: File, onProgress: (ratio: number) => void): Promise<Item> 
 
     const form = new FormData();
     form.append("file", file);
-    form.append("title", file.name);
     const request = new XMLHttpRequest();
     request.open("POST", "/api/v1/media");
     request.setRequestHeader("Accept", "application/json");
@@ -825,15 +982,113 @@ function upload(file: File, onProgress: (ratio: number) => void): Promise<Item> 
   });
 }
 
-function queueRow(ui: Parts, file: File): HTMLElement {
+function setProgress(bar: HTMLElement, fill: HTMLElement, text: HTMLElement | null, ratio: number): void {
+  const percent = Math.round(Math.min(Math.max(ratio, 0), 1) * 100);
+  // 走 CSSOM 改宽度（不是行内 style 属性，CSP 的 style-src 不拦）
+  fill.style.setProperty("width", `${String(percent)}%`);
+  bar.setAttribute("aria-valuenow", String(percent));
+  if (text !== null) {
+    text.textContent = `${String(percent)}%`;
+  }
+}
+
+// ───────── 媒体库页：上传媒体（media-new.php） ─────────
+
+function uploadFormOf(target: EventTarget | null): HTMLFormElement | null {
+  return closestFrom<HTMLFormElement>(target, "form[data-np-media-upload]");
+}
+
+function onDocumentChange(event: Event): void {
+  const target = event.target;
+  if (target instanceof HTMLInputElement && target.type === "file") {
+    const form = uploadFormOf(target);
+    if (form !== null) {
+      const files = [...(target.files ?? [])];
+      target.value = "";
+      void sendPage(form, files);
+    }
+
+    return;
+  }
+
+  const field = closestFrom<HTMLInputElement | HTMLTextAreaElement>(target, "[data-np-media-modal] [data-np-media-field]");
+  if (field !== null) {
+    void autosave(field);
+  }
+}
+
+function hasFiles(event: DragEvent): boolean {
+  return event.dataTransfer?.types.includes("Files") === true;
+}
+
+function onDragOver(event: DragEvent): void {
+  const form = uploadFormOf(event.target);
+  if (form === null || !hasFiles(event)) {
+    return;
+  }
+
+  event.preventDefault();
+  form.querySelector("[data-np-dropzone]")?.classList.add("is-over");
+}
+
+function onDragLeave(event: DragEvent): void {
+  const zone = closestFrom(event.target, "form[data-np-media-upload] [data-np-dropzone]");
+  if (zone !== null && (event.relatedTarget === null || !zone.contains(event.relatedTarget as Node))) {
+    zone.classList.remove("is-over");
+  }
+}
+
+function onDrop(event: DragEvent): void {
+  const form = uploadFormOf(event.target);
+  if (form === null || !hasFiles(event)) {
+    return;
+  }
+
+  event.preventDefault();
+  form.querySelector("[data-np-dropzone]")?.classList.remove("is-over");
+  void sendPage(form, [...(event.dataTransfer?.files ?? [])]);
+}
+
+async function sendPage(form: HTMLFormElement, files: readonly File[]): Promise<void> {
+  const list = form.querySelector<HTMLElement>("[data-np-upload-list]");
+  if (list === null || files.length === 0) {
+    return;
+  }
+
+  list.hidden = false;
+  const rows = files.map((file) => pageRow(list, file));
+  for (const [index, file] of files.entries()) {
+    const row = rows[index];
+    if (row === undefined) {
+      continue;
+    }
+
+    try {
+      const item = await upload(file, (ratio) => setProgress(row.bar, row.fill, row.percent, ratio));
+      pageDone(row.element, item);
+    } catch (error) {
+      row.element.dataset["state"] = "failed";
+      const meta = row.element.querySelector(".np-upload-item__meta");
+      if (meta !== null) {
+        meta.textContent = `“${file.name}”上传失败：${message(error)}`;
+      }
+    }
+  }
+}
+
+function pageRow(
+  list: HTMLElement,
+  file: File,
+): { element: HTMLElement; bar: HTMLElement; fill: HTMLElement; percent: HTMLElement } {
   const row = make("li", "np-upload-item");
   row.dataset["state"] = "uploading";
   const box = make("span", "np-upload-item__icon");
-  box.append(icon("media", 20));
+  box.append(icon("media", 24));
   const main = make("span", "np-upload-item__main");
   const meta = make("span", "np-upload-item__meta");
   const bar = make("div", "np-progress");
   const fill = make("div", "np-progress__bar");
+  fill.style.setProperty("width", "0%");
   bar.append(fill);
   bar.setAttribute("role", "progressbar");
   bar.setAttribute("aria-valuemin", "0");
@@ -841,44 +1096,110 @@ function queueRow(ui: Parts, file: File): HTMLElement {
   bar.setAttribute("aria-valuenow", "0");
   bar.setAttribute("aria-label", `${file.name} 的上传进度`);
   const percent = make("span", undefined, "0%");
-  percent.dataset["npPct"] = "";
   meta.append(bar, percent);
-  main.append(make("span", "np-upload-item__name", file.name), meta);
+  main.append(make("strong", "np-upload-item__name", file.name), meta);
   row.append(box, main);
-  ui.queue.append(row);
-  return row;
+  list.append(row);
+  return { element: row, bar, fill, percent };
 }
 
-function progress(row: HTMLElement, ratio: number): void {
-  const percent = Math.round(Math.min(Math.max(ratio, 0), 1) * 100);
-  const bar = row.querySelector<HTMLElement>(".np-progress");
-  const fill = row.querySelector<HTMLElement>(".np-progress__bar");
-  const text = row.querySelector<HTMLElement>("[data-np-pct]");
-  // 走 CSSOM 改宽度（不是行内 style 属性，CSP 的 style-src 不拦）
-  fill?.style.setProperty("width", `${String(percent)}%`);
-  bar?.setAttribute("aria-valuenow", String(percent));
-  if (text !== null) {
-    text.textContent = `${String(percent)}%`;
-  }
-}
-
-function done(row: HTMLElement, text: string): void {
+function pageDone(row: HTMLElement, item: Item): void {
   row.dataset["state"] = "done";
-  replaceMeta(row, text);
-}
+  const box = row.querySelector(".np-upload-item__icon");
+  if (box !== null && isImage(item.mimeType)) {
+    const img = document.createElement("img");
+    img.src = item.url;
+    img.alt = "";
+    box.replaceChildren(img);
+  }
 
-function failed(row: HTMLElement, text: string): void {
-  row.dataset["state"] = "failed";
-  replaceMeta(row, text);
-}
-
-function replaceMeta(row: HTMLElement, text: string): void {
-  const meta = row.querySelector<HTMLElement>(".np-upload-item__meta");
-  if (meta === null) {
+  const main = row.querySelector(".np-upload-item__main");
+  if (main === null) {
     return;
   }
 
-  meta.textContent = text;
+  const edit = make("a", undefined, "编辑");
+  edit.href = `/admin/media?media=${String(item.id)}`;
+  const copy = textButton("复制网址至剪贴板", "np-btn np-btn--xs");
+  copy.dataset["npCopy"] = item.url;
+  const meta = make("span", "np-upload-item__meta");
+  meta.append(edit, copy);
+  main.replaceChildren(
+    make("strong", "np-upload-item__name", displayName(item)),
+    make("span", "np-upload-item__file", item.fileName),
+    meta,
+  );
+}
+
+// ───────── 媒体库页：附件详情窗口 ─────────
+
+function enhanceModal(): void {
+  const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
+  if (modal === null) {
+    return;
+  }
+
+  // 有脚本时字段改了就存，「保存更改」按钮用不着
+  for (const button of modal.querySelectorAll<HTMLElement>("[data-np-media-save]")) {
+    button.hidden = true;
+  }
+
+  if (document.activeElement === document.body || document.activeElement === null) {
+    modal.querySelector<HTMLElement>("[data-np-media-close]")?.focus();
+  }
+}
+
+function onModalKeyDown(event: KeyboardEvent): void {
+  const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
+  if (modal === null || event.defaultPrevented || document.querySelector("dialog[open]") !== null) {
+    return;
+  }
+
+  const typing = closestFrom(event.target, "input, textarea, select, [contenteditable]") !== null;
+  let link: HTMLElement | null = null;
+  if (event.key === "Escape") {
+    link = modal.querySelector("[data-np-media-close]");
+  } else if (!typing && event.key === "ArrowLeft") {
+    link = modal.querySelector("[data-np-media-nav='prev']");
+  } else if (!typing && event.key === "ArrowRight") {
+    link = modal.querySelector("[data-np-media-nav='next']");
+  }
+
+  if (link !== null) {
+    event.preventDefault();
+    link.click();
+  }
+}
+
+async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<void> {
+  const modal = field.closest<HTMLElement>("[data-np-media-modal]");
+  const id = modal?.dataset["npMediaId"];
+  const name = field.dataset["npMediaField"];
+  if (modal === null || id === undefined || name === undefined) {
+    return;
+  }
+
+  const status = modal.querySelector<HTMLElement>("[data-np-media-status]");
+  if (status !== null) {
+    status.textContent = "正在保存…";
+  }
+
+  try {
+    await apiJson<unknown>(`/api/v1/media/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [name]: field.value }),
+    });
+    if (status !== null) {
+      status.textContent = "已保存。";
+    }
+  } catch (error) {
+    if (status !== null) {
+      status.textContent = "";
+    }
+
+    toast({ tone: "error", text: message(error) });
+  }
 }
 
 // ───────── 开关与收尾 ─────────
@@ -891,6 +1212,8 @@ function showTab(library: boolean): void {
 
   ui.tabLibrary.setAttribute("aria-selected", library ? "true" : "false");
   ui.tabUpload.setAttribute("aria-selected", library ? "false" : "true");
+  ui.tabLibrary.tabIndex = library ? 0 : -1;
+  ui.tabUpload.tabIndex = library ? -1 : 0;
   ui.panelLibrary.hidden = !library;
   ui.panelUpload.hidden = library;
 }
@@ -924,9 +1247,13 @@ function toChoice(item: Item): MediaChoice {
     width: item.width ?? undefined,
     height: item.height ?? undefined,
     alt: item.alt,
-    title: item.title.length > 0 ? item.title : item.fileName,
+    title: displayName(item),
     mimeType: item.mimeType,
   };
+}
+
+function displayName(item: Item): string {
+  return item.title.length > 0 ? item.title : item.fileName;
 }
 
 function readItems(payload: unknown): Item[] {
@@ -969,6 +1296,7 @@ function toItem(entry: unknown): Item | null {
     size: typeof record["size"] === "number" ? record["size"] : 0,
     width: typeof record["width"] === "number" ? record["width"] : null,
     height: typeof record["height"] === "number" ? record["height"] : null,
+    createdAt: text(record["createdAt"]),
   };
 }
 
@@ -996,9 +1324,14 @@ function kindName(mimeType: string): string {
   return "文档";
 }
 
-function extensionOf(fileName: string): string {
-  const dot = fileName.lastIndexOf(".");
-  return dot > 0 ? fileName.slice(dot + 1).toUpperCase() : "";
+/** 「2026年10月25日」（WordPress 中文的日期写法，按浏览器时区）。 */
+function dateText(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return `${String(date.getFullYear())}年${String(date.getMonth() + 1)}月${String(date.getDate())}日`;
 }
 
 function sizeText(size: number): string {
@@ -1017,24 +1350,15 @@ function message(error: unknown): string {
   return error instanceof Error && error.message.length > 0 ? error.message : "请求失败";
 }
 
-function tab(
-  id: string,
-  panelId: string,
-  label: string,
-  iconName: string | null,
-): HTMLButtonElement {
+function tab(id: string, panelId: string, label: string): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "np-tabs__item";
+  button.className = "np-picker__tab";
   button.id = id;
+  button.textContent = label;
   button.setAttribute("role", "tab");
   button.setAttribute("aria-controls", panelId);
   button.setAttribute("aria-selected", "false");
-  if (iconName !== null) {
-    button.append(icon(iconName, 16));
-  }
-
-  button.append(make("span", undefined, label));
   return button;
 }
 
@@ -1043,15 +1367,6 @@ function textButton(label: string, className: string): HTMLButtonElement {
   button.type = "button";
   button.className = className;
   button.textContent = label;
-  return button;
-}
-
-function iconButton(name: string, label: string): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "np-icon-btn";
-  button.setAttribute("aria-label", label);
-  button.append(icon(name, 18));
   return button;
 }
 

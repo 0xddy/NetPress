@@ -1,5 +1,7 @@
-@* 布尔字段的编辑器：一个复选框，标签就是字段名；没勾时表单里没有这一项（读表单按假处理）。 *@
-<NpCheckbox Name="@Field.Name" Id="@Field.Id" Text="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Disabled="@Field.Disabled" Value="@Field.IsTrue" SubmitValue="true" />
+@* 布尔字段的编辑器：一个复选框，标签就是字段名（form-table 里左边是字段名、复选框文字用说明，同 WordPress 的「成员资格 □ 任何人都可以注册」）；没勾时表单里没有这一项（读表单按假处理）。 *@
+<FieldRow Label="@Field.Field.Label" Context="stacked">
+  <NpCheckbox Name="@Field.Name" Id="@Field.Id" Text="@(stacked || string.IsNullOrEmpty(Field.Field.Description) ? Field.Field.Label : Field.Field.Description)" Help="@(stacked ? Field.Field.Description : null)" Error="@Field.Error" Disabled="@Field.Disabled" Value="@Field.IsTrue" SubmitValue="true" />
+</FieldRow>
 
 @code {
     /// <summary>字段上下文。</summary>

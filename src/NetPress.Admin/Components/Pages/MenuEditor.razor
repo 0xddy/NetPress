@@ -1,7 +1,11 @@
-@* 菜单（35 P09）：全部状态在查询串里（menu / new / item / add / type / qc / taxonomy / qt），没有 JS 也能用——
-   拖拽这一周没做，排序与层级靠每行的四个按钮，每点一下就是一次 POST /admin/_actions/menus，服务端改完整棵树整体保存。
-   页面上有几张隐藏 POST 表单（行上的动作、展开那一项的编辑、三个「添加项」面板），控件用 form="…" 挂上来，避免表单嵌套；
-   「保存菜单」只管名称 / 别名 / 显示位置。 *@
+@* 菜单（照 WordPress nav-menus.php）：上方白框选要编辑的菜单（「选择要编辑的菜单：[下拉] 选择 或创建新菜单。」）；
+   左栏「添加菜单项」是折叠面板（<details name> 互斥展开：内容 / 术语 / 自定义链接，勾选后「添加至菜单」），
+   右栏「菜单结构」是一个带框的编辑区：头部「菜单名称」、中间灰色的菜单项条（点右边的箭头展开：导航标签 / 地址、「移动至」上一位 / 下一位 / 升一级 / 降一级、
+   「移除 | 取消」）、「菜单设置」（别名、菜单位置），底部「保存菜单」与红色「删除菜单」。
+   全部状态在查询串里（menu / new / item / add / type / qc / taxonomy / qt），没有 JS 也能用：拖拽没做，挪动靠「移动至」的四个按钮，
+   每点一下就是一次 POST /admin/_actions/menus，服务端改完整棵树整体保存。页面上有几张隐藏 POST 表单（行上的动作、展开那一项的编辑、
+   三个「添加菜单项」），控件用 form="…" 挂上来，避免表单嵌套；「保存菜单」只管名称 / 别名 / 菜单位置。
+   新建（?new=1，或一个菜单都没有时）照 WordPress：右栏换成只有「菜单名称」和「创建菜单」的编辑区，左栏变灰。 *@
 @page "/admin/menus"
 @inherits AdminPage
 @using NetPress.Menus
@@ -24,52 +28,67 @@
   var selfUrl = _model.SelfUrl;
   var version = menu is null ? "" : Str(menu.Version);
   var openItem = query.Number("item");
+  var creating = _model.Creating || menu is null;
+  var newUrl = query.With("new", "1", resetPage: false);
 
-  // 菜单项树：一行 + 展开时的编辑表单，子项嵌一层 ul（递归，所以先声明后赋值）
+  // 菜单项树：一条灰色的条 + 展开时的设置，子项嵌一层 ul 缩进 30（递归，所以先声明后赋值）
   RenderFragment<IReadOnlyList<MenuItemRow>>? rows = null;
   rows = branch =>
-    @<ul class="np-tree__children">
+    @<ul class="pg-menus__items">
       @foreach (var row in branch)
       {
         var id = Str(row.Item.Id);
-        <li>
-          <div class="@NpClasses.Join("np-tree__row", row.Open ? "is-open pg-menus__open" : null)">
-            <div class="pg-menus__item">
+        <li class="@NpClasses.Join("pg-menus__item", row.Open ? "is-open" : null)">
+          <div class="pg-menus__bar">
+            <span class="pg-menus__title">
               <span class="pg-menus__label">@row.Label</span>
-              <span class="@NpClasses.Join("pg-menus__target", row.Mono ? "np-mono" : null)" title="@row.Target">@row.Target</span>
-              <span class="pg-menus__kind">
-                @if (row.Missing)
-                {
-                  <NpBadge Tone="NpTone.Warning" Icon="warning">目标不在了</NpBadge>
-                }
-                <NpBadge Outline="@row.Outline">@row.Kind</NpBadge>
-              </span>
-              <span class="pg-menus__ops">
-                <NpIconButton Icon="chevron-up" Label="@("上移「" + row.Label + "」")" Size="NpSize.Sm" Type="submit" Disabled="@(!row.CanMoveUp)" form="np-menu-actions" name="action" value="@("move-up:" + id)" />
-                <NpIconButton Icon="chevron-down" Label="@("下移「" + row.Label + "」")" Size="NpSize.Sm" Type="submit" Disabled="@(!row.CanMoveDown)" form="np-menu-actions" name="action" value="@("move-down:" + id)" />
-                <NpIconButton Icon="arrow-left" Label="@("升一级「" + row.Label + "」")" Size="NpSize.Sm" Type="submit" Disabled="@(!row.CanPromote)" form="np-menu-actions" name="action" value="@("promote:" + id)" />
-                <NpIconButton Icon="arrow-right" Label="@("降一级「" + row.Label + "」")" Size="NpSize.Sm" Type="submit" Disabled="@(!row.CanDemote)" form="np-menu-actions" name="action" value="@("demote:" + id)" />
-                <NpIconButton Icon="@(row.Open ? "chevron-up" : "edit")" Label="@((row.Open ? "收起「" : "编辑「") + row.Label + "」")" Size="NpSize.Sm" Href="@row.ToggleUrl" aria-expanded="@(row.Open ? "true" : "false")" />
-              </span>
-            </div>
-            @if (row.Open)
-            {
-              <div class="pg-menus__form">
-                <NpInput Id="@("np-menu-item-label-" + id)" Name="label" Label="导航标签" Value="@row.Item.Label" MaxLength="200"
-                         Help="@(row.Item.Kind is MenuItemKinds.Content or MenuItemKinds.Term ? "留空用目标标题。" : null)" form="np-menu-item" />
-                @if (row.Item.Kind == MenuItemKinds.Url)
-                {
-                  <NpInput Id="@("np-menu-item-url-" + id)" Name="url" Label="链接" Value="@row.Item.Url" Mono form="np-menu-item" />
-                }
-                <div class="np-row">
-                  <NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Sm" form="np-menu-item">保存这一项</NpButton>
-                  <span class="np-spacer"></span>
-                  <NpButton Type="submit" Variant="NpVariant.DangerQuiet" Size="NpSize.Sm" form="np-menu-actions" name="action" value="@("remove:" + id)"
-                            data-np-confirm="它的子项会升一级。">移除</NpButton>
-                </div>
-              </div>
-            }
+              @if (row.Missing)
+              {
+                <span class="pg-menus__missing">（目标不在了）</span>
+              }
+            </span>
+            <span class="pg-menus__controls">
+              <span class="pg-menus__type">@row.Kind</span>
+              <a class="pg-menus__toggle" href="@row.ToggleUrl" aria-expanded="@(row.Open ? "true" : "false")">
+                <span class="np-sr">@((row.Open ? "收起「" : "编辑「") + row.Label + "」")</span>
+                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="@(row.Open ? "M5 13l5-5 5 5z" : "M5 8l5 5 5-5z")"></path></svg>
+              </a>
+            </span>
           </div>
+          @if (row.Open)
+          {
+            <div class="pg-menus__settings">
+              @if (row.Item.Kind == MenuItemKinds.Url)
+              {
+                <p class="pg-menus__field">
+                  <label for="@("np-menu-item-url-" + id)">网址</label>
+                  <input class="np-input np-mono" id="@("np-menu-item-url-" + id)" name="url" value="@row.Item.Url" form="np-menu-item" />
+                </p>
+              }
+              <p class="pg-menus__field">
+                <label for="@("np-menu-item-label-" + id)">导航标签</label>
+                <input class="np-input" id="@("np-menu-item-label-" + id)" name="label" value="@row.Item.Label" maxlength="200" form="np-menu-item"
+                       placeholder="@(row.Item.Kind is MenuItemKinds.Content or MenuItemKinds.Term ? row.Label : null)" />
+              </p>
+              <fieldset class="pg-menus__move">
+                <legend class="pg-menus__move-label">移动至</legend>
+                <button type="submit" class="pg-menus__link" disabled="@(!row.CanMoveUp)" form="np-menu-actions" name="action" value="@("move-up:" + id)">上一位</button>
+                <button type="submit" class="pg-menus__link" disabled="@(!row.CanMoveDown)" form="np-menu-actions" name="action" value="@("move-down:" + id)">下一位</button>
+                <button type="submit" class="pg-menus__link" disabled="@(!row.CanPromote)" form="np-menu-actions" name="action" value="@("promote:" + id)">升一级</button>
+                <button type="submit" class="pg-menus__link" disabled="@(!row.CanDemote)" form="np-menu-actions" name="action" value="@("demote:" + id)">降一级</button>
+              </fieldset>
+              <div class="pg-menus__item-actions">
+                @if (row.Item.Kind != MenuItemKinds.Url && !string.IsNullOrEmpty(row.Target))
+                {
+                  <p class="pg-menus__original">原始：<span class="@(row.Mono ? "np-mono" : null)">@row.Target</span></p>
+                }
+                <button type="submit" class="np-btn np-btn--sm" form="np-menu-item">保存这一项</button>
+                <button type="submit" class="pg-menus__link pg-menus__delete" form="np-menu-actions" name="action" value="@("remove:" + id)" data-np-confirm="它的子项会升一级。">移除</button>
+                <span aria-hidden="true">|</span>
+                <a class="pg-menus__link" href="@row.ToggleUrl">取消</a>
+              </div>
+            </div>
+          }
           @if (row.Children.Count > 0)
           {
             @(rows!(row.Children))
@@ -85,34 +104,33 @@
   <NpErrorSummary Errors="_model.Errors" />
 }
 
-@* 一个菜单都没有时只给空态（它自己带「新建菜单」），不画一个空的下拉框 *@
-@if (_model.Choices.Count > 0)
-{
-  <NpCard>
-    <form method="get" action="@query.Path" class="np-row pg-menus__pick">
-      <label class="np-label" for="np-menu-pick">要编辑的菜单</label>
-      <select class="np-select np-select--auto" id="np-menu-pick" name="menu" data-np-autosubmit>
+@* 选菜单（.manage-menus）：只有一个菜单时是一句话 + 「创建一个新菜单」链接 *@
+<div class="pg-menus__manage">
+  @if (_model.Choices.Count > 1)
+  {
+    <form method="get" action="@query.Path" class="pg-menus__pick">
+      <label for="np-menu-pick">选择要编辑的菜单：</label>
+      <select class="np-select" id="np-menu-pick" name="menu">
         @foreach (var choice in _model.Choices)
         {
-          <option value="@choice.Value" selected="@(menu is not null && choice.Value == Str(menu.Id))">@choice.Label</option>
+          <option value="@choice.Value" selected="@(menu is not null && !_model.Creating && choice.Value == Str(menu.Id))">@choice.Label</option>
         }
       </select>
-      <button class="np-sr" type="submit">打开</button>
-      <span class="np-spacer"></span>
-      <NpButton Href="@query.With("new", "1", resetPage: false)" Icon="plus">新建菜单</NpButton>
+      <button type="submit" class="np-btn np-btn--sm">选择</button>
+      <span>或<a href="@newUrl">创建新菜单</a>。</span>
     </form>
-  </NpCard>
-}
+  }
+  else if (_model.Choices.Count == 1 && !creating)
+  {
+    <span>在下面编辑您的菜单，或<a href="@newUrl">创建一个新菜单</a>。</span>
+  }
+  else
+  {
+    <span>在此创建您的第一个菜单。</span>
+  }
+</div>
 
-@if (menu is null)
-{
-  <NpEmpty Title="还没有菜单" Icon="menus">
-    <Actions>
-      <NpButton Href="@query.With("new", "1", resetPage: false)" Variant="NpVariant.Primary" Icon="plus">新建菜单</NpButton>
-    </Actions>
-  </NpEmpty>
-}
-else
+@if (menu is not null && !creating)
 {
   @* 行上的动作共用这张表单：按钮用 form="np-menu-actions" 挂上来，action 由按钮的 name / value 给 *@
   <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="np-menu-actions" class="np-sr">
@@ -141,162 +159,201 @@ else
       <input type="hidden" name="returnUrl" value="@selfUrl" />
     </form>
   }
+}
 
-  <div class="np-md">
-    <div class="np-stack np-stack--sm">
-      <h2 class="np-h3">添加菜单项</h2>
-      <NpCollapse Id="np-menu-contents" Title="内容" Open="@(_model.AddPanel is null or "content")">
-        <ChildContent>
-          <form method="get" action="@query.Path" class="np-stack np-stack--sm">
-            @foreach (var hidden in Keep("type", "qc"))
-            {
-              <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
-            }
-            <input type="hidden" name="add" value="content" />
-            <NpSelect Id="np-menu-type" Name="type" Label="类型" Value="@_model.Type" Options="_model.Types" data-np-autosubmit />
-            <div class="np-input-wrap np-input-wrap--icon">
-              <span class="np-input-wrap__icon"><NpIcon Name="search" Size="16" /></span>
-              <label class="np-sr" for="np-menu-qc">搜索内容</label>
-              <input class="np-input np-input--sm" id="np-menu-qc" type="search" name="qc" value="@query.Text("qc")" placeholder="搜索内容" />
+<div class="pg-menus">
+  @* 左栏：添加菜单项（新建时整栏变灰，同 WordPress 的 .metabox-holder-disabled） *@
+  <div class="@NpClasses.Join("pg-menus__side", creating ? "is-disabled" : null)" inert="@creating">
+    <h2 class="pg-menus__h2">添加菜单项</h2>
+    <div class="pg-menus__accordion">
+      <details class="pg-menus__section" name="np-menu-add" open="@(!creating && _model.AddPanel is null or "content")">
+        <summary class="pg-menus__section-title">内容</summary>
+        @if (!creating)
+        {
+          <div class="pg-menus__section-body">
+            <form method="get" action="@query.Path" class="pg-menus__find">
+              @foreach (var hidden in Keep("type", "qc"))
+              {
+                <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+              }
+              <input type="hidden" name="add" value="content" />
+              <label class="np-sr" for="np-menu-type">类型</label>
+              <select class="np-select" id="np-menu-type" name="type" data-np-autosubmit>
+                @foreach (var option in _model.Types)
+                {
+                  <option value="@option.Value" selected="@(option.Value == _model.Type)">@option.Label</option>
+                }
+              </select>
+              <label class="np-sr" for="np-menu-qc">搜索</label>
+              <input class="np-input" id="np-menu-qc" type="search" name="qc" value="@query.Text("qc")" placeholder="搜索" />
+              <button class="np-sr" type="submit">搜索</button>
+            </form>
+            <div class="pg-menus__list">
+              @if (_model.Contents.Count == 0)
+              {
+                <p class="pg-menus__nothing">未找到结果。</p>
+              }
+              @foreach (var candidate in _model.Contents)
+              {
+                <label class="np-check"><input type="checkbox" name="target" value="@Str(candidate.Id)" id="@("np-menu-c-" + Str(candidate.Id))" form="np-menu-add-content" /><span>@Caption(candidate)</span></label>
+              }
             </div>
-            <button class="np-sr" type="submit">搜索</button>
-          </form>
-          <div class="pg-menus__list">
-            @if (_model.Contents.Count == 0)
-            {
-              <span class="np-cell-empty">没有匹配的内容</span>
-            }
-            @foreach (var candidate in _model.Contents)
-            {
-              <NpCheckbox Id="@("np-menu-c-" + Str(candidate.Id))" Name="target" SubmitValue="@Str(candidate.Id)" Text="@Caption(candidate)" form="np-menu-add-content" />
-            }
+            <p class="pg-menus__controls-row">
+              <button type="submit" class="np-btn" form="np-menu-add-content">添加至菜单</button>
+            </p>
           </div>
-        </ChildContent>
-        <Footer>
-          <span class="np-spacer"></span>
-          <NpButton Type="submit" Size="NpSize.Sm" form="np-menu-add-content">加入菜单</NpButton>
-        </Footer>
-      </NpCollapse>
-
-      <NpCollapse Id="np-menu-terms" Title="术语" Open="@(_model.AddPanel == "term")">
-        <ChildContent>
-          <form method="get" action="@query.Path" class="np-stack np-stack--sm">
-            @foreach (var hidden in Keep("taxonomy", "qt"))
-            {
-              <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
-            }
-            <input type="hidden" name="add" value="term" />
-            <NpSelect Id="np-menu-taxonomy" Name="taxonomy" Label="分类法" Value="@_model.Taxonomy" Options="_model.Taxonomies" data-np-autosubmit />
-            <div class="np-input-wrap np-input-wrap--icon">
-              <span class="np-input-wrap__icon"><NpIcon Name="search" Size="16" /></span>
-              <label class="np-sr" for="np-menu-qt">搜索术语</label>
-              <input class="np-input np-input--sm" id="np-menu-qt" type="search" name="qt" value="@query.Text("qt")" placeholder="搜索术语" />
+        }
+      </details>
+      <details class="pg-menus__section" name="np-menu-add" open="@(!creating && _model.AddPanel == "term")">
+        <summary class="pg-menus__section-title">分类法</summary>
+        @if (!creating)
+        {
+          <div class="pg-menus__section-body">
+            <form method="get" action="@query.Path" class="pg-menus__find">
+              @foreach (var hidden in Keep("taxonomy", "qt"))
+              {
+                <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+              }
+              <input type="hidden" name="add" value="term" />
+              <label class="np-sr" for="np-menu-taxonomy">分类法</label>
+              <select class="np-select" id="np-menu-taxonomy" name="taxonomy" data-np-autosubmit>
+                @foreach (var option in _model.Taxonomies)
+                {
+                  <option value="@option.Value" selected="@(option.Value == _model.Taxonomy)">@option.Label</option>
+                }
+              </select>
+              <label class="np-sr" for="np-menu-qt">搜索</label>
+              <input class="np-input" id="np-menu-qt" type="search" name="qt" value="@query.Text("qt")" placeholder="搜索" />
+              <button class="np-sr" type="submit">搜索</button>
+            </form>
+            <div class="pg-menus__list">
+              @if (_model.Terms.Count == 0)
+              {
+                <p class="pg-menus__nothing">未找到结果。</p>
+              }
+              @foreach (var candidate in _model.Terms)
+              {
+                <label class="np-check"><input type="checkbox" name="target" value="@Str(candidate.Id)" id="@("np-menu-t-" + Str(candidate.Id))" form="np-menu-add-term" /><span>@candidate.Label</span></label>
+              }
             </div>
-            <button class="np-sr" type="submit">搜索</button>
-          </form>
-          <div class="pg-menus__list">
-            @if (_model.Terms.Count == 0)
-            {
-              <span class="np-cell-empty">没有匹配的术语</span>
-            }
-            @foreach (var candidate in _model.Terms)
-            {
-              <NpCheckbox Id="@("np-menu-t-" + Str(candidate.Id))" Name="target" SubmitValue="@Str(candidate.Id)" Text="@candidate.Label" form="np-menu-add-term" />
-            }
+            <p class="pg-menus__controls-row">
+              <button type="submit" class="np-btn" form="np-menu-add-term">添加至菜单</button>
+            </p>
           </div>
-        </ChildContent>
-        <Footer>
-          <span class="np-spacer"></span>
-          <NpButton Type="submit" Size="NpSize.Sm" form="np-menu-add-term">加入菜单</NpButton>
-        </Footer>
-      </NpCollapse>
-
-      <NpCollapse Id="np-menu-link" Title="自定义链接" Open="@(_model.AddPanel == "url")">
-        <ChildContent>
-          <NpInput Id="np-menu-url" Name="url" Label="链接" Mono Placeholder="https://" form="np-menu-add-url" />
-          <NpInput Id="np-menu-label" Name="label" Label="导航标签" Required MaxLength="200" Help="不填链接则为分组标题。" form="np-menu-add-url" />
-        </ChildContent>
-        <Footer>
-          <span class="np-spacer"></span>
-          <NpButton Type="submit" Size="NpSize.Sm" form="np-menu-add-url">加入菜单</NpButton>
-        </Footer>
-      </NpCollapse>
+        }
+      </details>
+      <details class="pg-menus__section" name="np-menu-add" open="@(!creating && _model.AddPanel == "url")">
+        <summary class="pg-menus__section-title">自定义链接</summary>
+        @if (!creating)
+        {
+          <div class="pg-menus__section-body">
+            <p class="pg-menus__inline">
+              <label for="np-menu-url">URL</label>
+              <input class="np-input np-mono" id="np-menu-url" name="url" placeholder="https://" form="np-menu-add-url" />
+            </p>
+            <p class="pg-menus__inline">
+              <label for="np-menu-label">链接文字</label>
+              <input class="np-input" id="np-menu-label" name="label" required maxlength="200" form="np-menu-add-url" />
+            </p>
+            <p class="pg-menus__controls-row">
+              <button type="submit" class="np-btn" form="np-menu-add-url">添加至菜单</button>
+            </p>
+          </div>
+        }
+      </details>
     </div>
+  </div>
 
-    <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath">
-      <AntiforgeryToken />
-      <input type="hidden" name="action" value="save" />
-      <input type="hidden" name="menu" value="@Str(menu.Id)" />
-      <input type="hidden" name="version" value="@version" />
-      <input type="hidden" name="returnUrl" value="@selfUrl" />
-      <NpCard Title="菜单结构">
-        <Header>
-          <span class="np-spacer"></span>
-          <NpButton Type="submit" Variant="NpVariant.DangerQuiet" Size="NpSize.Sm" form="np-menu-actions" name="action" value="delete"
-                    data-np-confirm="菜单项一起删除，不可恢复。">删除菜单</NpButton>
-        </Header>
-        <ChildContent>
-          <div class="pg-menus__meta">
-            <NpInput Id="np-menu-name" Name="name" Label="菜单名称" Value="@menu.Name" Required MaxLength="200" />
-            <NpInput Id="np-menu-slug" Name="slug" Label="别名" Value="@menu.Slug" Mono MaxLength="200" Help="留空按名称生成。" />
-          </div>
-
+  @* 右栏：菜单结构（.menu-edit） *@
+  <div class="pg-menus__main">
+    <h2 class="pg-menus__h2">菜单结构</h2>
+    @if (creating)
+    {
+      <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" class="pg-menus__edit">
+        <AntiforgeryToken />
+        <input type="hidden" name="action" value="create" />
+        <input type="hidden" name="returnUrl" value="@_model.CloseUrl" />
+        <div class="pg-menus__head">
+          <label for="np-menu-new-name">菜单名称</label>
+          <input class="np-input" id="np-menu-new-name" name="name" required maxlength="200" autofocus />
+        </div>
+        <div class="pg-menus__body">
+          <p class="pg-menus__hint">给菜单命名，然后点击「创建菜单」。</p>
+        </div>
+        <div class="pg-menus__foot">
+          <button type="submit" class="np-btn np-btn--primary">创建菜单</button>
+          @if (menu is not null)
+          {
+            <a class="pg-menus__link" href="@_model.CloseUrl">取消</a>
+          }
+        </div>
+      </form>
+    }
+    else
+    {
+      <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" class="pg-menus__edit">
+        <AntiforgeryToken />
+        <input type="hidden" name="action" value="save" />
+        <input type="hidden" name="menu" value="@Str(menu!.Id)" />
+        <input type="hidden" name="version" value="@version" />
+        <input type="hidden" name="returnUrl" value="@selfUrl" />
+        <div class="pg-menus__head">
+          <label for="np-menu-name">菜单名称</label>
+          <input class="np-input" id="np-menu-name" name="name" value="@menu.Name" required maxlength="200" />
+        </div>
+        <div class="pg-menus__body">
           @if (_model.Items.Count == 0)
           {
-            <NpEmpty Title="还没有菜单项" Icon="list" />
+            <p class="pg-menus__hint">从左边栏中添加菜单项目。</p>
           }
           else
           {
-            <div class="np-tree pg-menus__tree" role="group" aria-label="菜单项">
+            <p class="pg-menus__hint">点击项目右边的箭头可显示其他配置选项。</p>
+            <div class="pg-menus__tree" role="group" aria-label="菜单项">
               @(rows!(_model.Items))
             </div>
           }
 
-          <hr class="np-divider" />
-
-          <fieldset class="np-fieldset">
-            <legend>显示位置</legend>
-            @if (_model.Locations.Count == 0)
-            {
-              <span class="np-help">当前主题没有声明菜单位置。</span>
-            }
-            <div class="np-choice-list">
-              @foreach (var location in _model.Locations)
-              {
-                <NpCheckbox Id="@("np-menu-loc-" + location.Key)" Name="location" SubmitValue="@location.Key" Value="@location.Checked" Text="@LocationText(location)" />
-                @if (location.TakenBy is { } owner)
-                {
-                  <NpAlert Tone="NpTone.Warning" class="pg-menus__replace">现在挂着「@owner」，保存后替换。</NpAlert>
-                }
-              }
+          <div class="pg-menus__menu-settings">
+            <h3 class="pg-menus__h3">菜单设置</h3>
+            <div class="pg-menus__dl">
+              <label class="pg-menus__dt" for="np-menu-slug">别名</label>
+              <div class="pg-menus__dd">
+                <input class="np-input np-mono" id="np-menu-slug" name="slug" value="@menu.Slug" maxlength="200" />
+              </div>
             </div>
-          </fieldset>
-        </ChildContent>
-      </NpCard>
-      <NpSaveBar SaveLabel="保存菜单" CancelHref="@_model.CloseUrl" />
-    </form>
+            <div class="pg-menus__dl" role="group" aria-labelledby="np-menu-loc-label">
+              <span class="pg-menus__dt" id="np-menu-loc-label">菜单位置</span>
+              <div class="pg-menus__dd">
+                @if (_model.Locations.Count == 0)
+                {
+                  <span>当前主题没有声明菜单位置。</span>
+                }
+                @foreach (var location in _model.Locations)
+                {
+                  <label class="np-check">
+                    <input type="checkbox" name="location" value="@location.Key" id="@("np-menu-loc-" + location.Key)" checked="@location.Checked" />
+                    <span>
+                      @location.Label
+                      @if (location.TakenBy is { } owner)
+                      {
+                        <span class="pg-menus__taken">（现在挂着「@owner」，保存后替换。）</span>
+                      }
+                    </span>
+                  </label>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pg-menus__foot">
+          <button type="submit" class="np-btn np-btn--primary">保存菜单</button>
+          <button type="submit" class="pg-menus__link pg-menus__delete" form="np-menu-actions" name="action" value="delete" data-np-confirm="菜单项一起删除，不可恢复。">删除菜单</button>
+        </div>
+      </form>
+    }
   </div>
-}
-
-@if (_model.Creating)
-{
-  <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath">
-    <AntiforgeryToken />
-    <input type="hidden" name="action" value="create" />
-    <input type="hidden" name="returnUrl" value="@_model.CloseUrl" />
-    <div class="pg-scrim">
-      <NpDialog Id="np-menu-new" Open Icon="plus" Title="新建菜单">
-        <ChildContent>
-          <NpInput Id="np-menu-new-name" Name="name" Label="菜单名称" Required MaxLength="200" AutoFocus />
-        </ChildContent>
-        <Footer>
-          <NpButton Href="@_model.CloseUrl">取消</NpButton>
-          <NpButton Type="submit" Variant="NpVariant.Primary">新建</NpButton>
-        </Footer>
-      </NpDialog>
-    </div>
-  </form>
-}
+</div>
 
 @code {
     private static readonly string[] _panels = ["content", "term", "url"];
@@ -320,10 +377,7 @@ else
 
     private static string Caption(MenuCandidate candidate) => candidate.Note is { } note ? candidate.Label + "（" + note + "）" : candidate.Label;
 
-    private static string LocationText(MenuLocationRow location) =>
-        location.Label == location.Key ? location.Key : location.Label + " · " + location.Key;
-
-    /// <summary>GET 表单要原样带上的其它查询串参数（去掉这个表单自己管的，以及对话框与上次的错误）。</summary>
+    /// <summary>GET 表单要原样带上的其它查询串参数（去掉这个表单自己管的，以及新建与上次的错误）。</summary>
     private IEnumerable<KeyValuePair<string, string>> Keep(params string[] owned) =>
         _model!.Query.Hidden().Where(h => h.Key is not ("add" or "new" or "error") && !owned.Contains(h.Key, StringComparer.Ordinal));
 }

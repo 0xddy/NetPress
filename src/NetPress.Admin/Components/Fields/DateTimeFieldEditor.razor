@@ -2,7 +2,9 @@
 @using System.Globalization
 @using NetPress.Contents.Fields
 @inject AdminClock Clock
-<NpInput Name="@Field.Name" Id="@Field.Id" Label="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Type="@(IsDate ? "date" : "datetime-local")" />
+<FieldRow For="@Field.Id" Label="@Field.Field.Label" Required="@Field.Field.Required" Context="stacked">
+  <NpInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Field.Field.Label : null)" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Type="@(IsDate ? "date" : "datetime-local")" />
+</FieldRow>
 
 @code {
     /// <summary>字段上下文。</summary>

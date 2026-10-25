@@ -1,0 +1,36 @@
+@* 字段编辑器的外框：设置页（照 WordPress options-*.php 的 .form-table）用 CascadingValue「NpFieldTable」包住字段面板时，
+   每个字段画成左标签的一行（NpSettingsRow：标签 200 宽、14 粗体，右边控件 + 说明 / 错误），编辑器自己不再带标签；
+   别处（内容编辑页、术语页）原样输出编辑器（上标签）。ChildContent 的参数是「编辑器要不要自己画标签」。 *@
+@if (Table)
+{
+  <NpSettingsRow For="@For" Label="@Label" Required="@Required">@ChildContent(false)</NpSettingsRow>
+}
+else
+{
+  @ChildContent(true)
+}
+
+@code {
+    /// <summary>级联值的名字：设置页给 <see langword="true"/> 就按 form-table 画。</summary>
+    public const string CascadeName = "NpFieldTable";
+
+    /// <summary>是否画成 form-table 的一行。</summary>
+    [CascadingParameter(Name = CascadeName)]
+    public bool Table { get; set; }
+
+    /// <summary>控件 id（标签的 <c>for</c>）；控件是一组（复选框组、媒体）时不给，标签输出成 span。</summary>
+    [Parameter]
+    public string? For { get; set; }
+
+    /// <summary>标签。</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>必填（标签后加星号）。</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    /// <summary>编辑器；参数为 <see langword="true"/> 时编辑器自己画标签（上标签版式）。</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<bool> ChildContent { get; set; } = null!;
+}

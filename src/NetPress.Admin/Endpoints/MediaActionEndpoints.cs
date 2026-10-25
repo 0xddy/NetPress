@@ -12,7 +12,8 @@ namespace NetPress.Admin.Endpoints;
 
 /// <summary>
 /// 媒体库页（35 P10）的表单动作：<c>POST /admin/_actions/media</c>，做完写闪存 cookie、302 回 <c>returnUrl</c>。
-/// 字段：<c>action</c>（<c>upload</c> / <c>update</c> / <c>delete:{id}</c>）、<c>returnUrl</c>、防伪令牌；
+/// 字段：<c>action</c>（<c>upload</c> / <c>update</c> / <c>delete:{id}</c> / <c>delete</c>）、<c>returnUrl</c>、防伪令牌；
+/// <c>delete</c> 是批量永久删除（网格的「批量选择」与列表的批量操作），带若干 <c>ids</c>；
 /// <c>upload</c> 是 <c>multipart/form-data</c>（<c>file</c> 可多选，逐个处理，另带 <c>title</c> / <c>alt</c> / <c>caption</c>），
 /// <c>update</c> 带 <c>id</c> 与 <c>title</c> / <c>alt</c> / <c>caption</c>。
 /// 上传要 <c>media:upload</c>；改与删按这一条媒体的资源授权（作者只能管自己上传的）。
@@ -67,7 +68,8 @@ public static class MediaActionEndpoints
             return;
         }
 
-        var action = form["action"].ToString();
+        // 列表页上批量下拉与行内按钮同名（都挂在一张表单上）：取最后一个非空的——行内按钮排在批量下拉之后
+        var action = form["action"].LastOrDefault(static value => !string.IsNullOrEmpty(value)) ?? "";
         if (action == "upload")
         {
             await UploadAsync(http, form, media, checker, cancellationToken);
@@ -79,6 +81,13 @@ public static class MediaActionEndpoints
         {
             await UpdateAsync(http, form, media, contents, authorizer, cancellationToken);
             http.Response.Redirect(returnUrl);
+            return;
+        }
+
+        if (action == "delete")
+        {
+            await DeleteManyAsync(http, form["ids"], media, contents, authorizer, cancellationToken);
+            http.Response.Redirect(Closed(returnUrl));
             return;
         }
 
@@ -239,6 +248,59 @@ public static class MediaActionEndpoints
         {
             AdminFlash.Error(http.Response, exception.Message);
         }
+    }
+
+    private static async Task DeleteManyAsync(
+        HttpContext http,
+        IEnumerable<string?> raw,
+        IMediaLibrary media,
+        IContentStore contents,
+        IContentAuthorizer authorizer,
+        CancellationToken cancellationToken)
+    {
+        var ids = raw.Select(static value => TryId(value, out var id) ? id : 0).Where(static id => id > 0).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            AdminFlash.Error(http.Response, "没有选中任何项。");
+            return;
+        }
+
+        var deleted = 0;
+        var skipped = 0;
+        foreach (var id in ids)
+        {
+            // 逐条按资源授权（作者只能删自己上传的）；不存在或没权限的跳过，最后一起报
+            var content = await contents.GetAsync(id, cancellationToken);
+            if (content is null || content.Type != MediaContentType.Name || !await authorizer.CanAsync(http.User, ContentOperation.Delete, content, cancellationToken))
+            {
+                skipped++;
+                continue;
+            }
+
+            try
+            {
+                if (await media.DeleteAsync(id, cancellationToken))
+                {
+                    deleted++;
+                }
+                else
+                {
+                    skipped++;
+                }
+            }
+            catch (ContentException)
+            {
+                skipped++;
+            }
+        }
+
+        if (skipped == 0)
+        {
+            AdminFlash.Success(http.Response, $"已永久删除 {Count(deleted)} 个媒体文件。");
+            return;
+        }
+
+        AdminFlash.Error(http.Response, deleted == 0 ? "选中的文件都没能删除。" : $"已永久删除 {Count(deleted)} 个媒体文件，{Count(skipped)} 个没能删除。");
     }
 
     private static async Task<bool> AllowedAsync(

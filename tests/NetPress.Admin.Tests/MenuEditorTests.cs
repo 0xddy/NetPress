@@ -18,23 +18,21 @@ public sealed partial class MenuEditorTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 一个菜单都没有时直接给新建对话框()
+    public async Task 一个菜单都没有时直接给新建表单()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var response = await site.GetAsync(AdminPaths.Menus, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
         Assert.Contains("<h1 class=\"np-h1\">菜单</h1>", html, StringComparison.Ordinal);
-        Assert.Contains("还没有菜单", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"np-menu-new\"", html, StringComparison.Ordinal);
+        // 照 WordPress：右栏直接是「菜单名称 + 创建菜单」，左栏「添加菜单项」变灰（inert）
+        Assert.Contains("在此创建您的第一个菜单。", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-menu-new-name\"", html, StringComparison.Ordinal);
         Assert.Contains("value=\"create\"", html, StringComparison.Ordinal);
-
-        // 「取消」带 new=0：回来只剩空态，对话框不再自己弹出来
-        Assert.Contains("href=\"/admin/menus?new=0\"", html, StringComparison.Ordinal);
-        var dismissed = await site.GetAsync(AdminPaths.Menus + "?new=0", site.Admin, Ct);
-        Assert.Contains("还没有菜单", dismissed.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("id=\"np-menu-new\"", dismissed.Body, StringComparison.Ordinal);
+        Assert.Contains(">创建菜单</button>", html, StringComparison.Ordinal);
+        Assert.Contains("pg-menus__side is-disabled", html, StringComparison.Ordinal);
+        // 没有菜单可回，所以没有「取消」
+        Assert.DoesNotContain(">取消</a>", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -73,7 +71,8 @@ public sealed partial class MenuEditorTests
         Assert.Contains("value=\"add-term\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"add-url\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("武功山露营", page.Body, StringComparison.Ordinal);
-        Assert.Contains("还没有菜单项", page.Body, StringComparison.Ordinal);
+        Assert.Contains("从左边栏中添加菜单项目。", page.Body, StringComparison.Ordinal);
+        Assert.Contains("在下面编辑您的菜单，或<a href=\"/admin/menus?menu=" + Str(menuId) + "&amp;new=1\">创建一个新菜单</a>。", page.Body, StringComparison.Ordinal);
 
         // 内容项（没有标签，显示时用标题）
         await AddAsync(site, token, cookie, menuId, 1, ("action", "add-content"), ("target", Str(post)));
@@ -94,7 +93,12 @@ public sealed partial class MenuEditorTests
         Assert.Contains("<span class=\"pg-menus__label\">武功山露营</span>", tree.Body, StringComparison.Ordinal);
         Assert.Contains("<span class=\"pg-menus__label\">装备</span>", tree.Body, StringComparison.Ordinal);
         Assert.Contains("分组标题", tree.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"move-down:", tree.Body, StringComparison.Ordinal);
+        // 「移动至」在展开的那一项里
+        Assert.DoesNotContain("value=\"move-down:", tree.Body, StringComparison.Ordinal);
+        var first = menu.Items.OrderBy(static i => i.SortOrder).First().Id;
+        var open = await site.GetAsync(AdminPaths.Menus + "?menu=" + Str(menuId) + "&item=" + Str(first), site.Admin, Ct);
+        Assert.Contains("value=\"move-down:" + Str(first) + "\"", open.Body, StringComparison.Ordinal);
+        Assert.Contains(">移动至</legend>", open.Body, StringComparison.Ordinal);
 
         // 一个都没勾：不改菜单，给一句原因
         var nothing = await site.FormAsync(
@@ -151,7 +155,7 @@ public sealed partial class MenuEditorTests
         }
 
         Assert.Equal("装备 / -首页 / 路线", Outline(await ReadAsync(site, menuId)));
-        var page = await site.GetAsync(AdminPaths.Menus + "?menu=" + Str(menuId), site.Admin, Ct);
+        var page = await site.GetAsync(AdminPaths.Menus + "?menu=" + Str(menuId) + "&item=" + Str(gear), site.Admin, Ct);
         // 第一项不能上移、不能升级
         var moveUp = Regex.Match(page.Body, "<button[^>]*value=\"move-up:" + Str(gear) + "\"[^>]*>").Value;
         Assert.Matches(@"\sdisabled(?:[\s=>])", moveUp);
@@ -295,7 +299,7 @@ public sealed partial class MenuEditorTests
 
         var page = await site.GetAsync(AdminPaths.Menus, site.Admin, Ct);
         Assert.DoesNotContain("旧版顶部菜单", page.Body, StringComparison.Ordinal);
-        Assert.Contains("还没有菜单", page.Body, StringComparison.Ordinal);
+        Assert.Contains("在此创建您的第一个菜单。", page.Body, StringComparison.Ordinal);
     }
 
     [Fact]
