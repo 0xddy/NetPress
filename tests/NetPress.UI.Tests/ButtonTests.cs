@@ -69,4 +69,16 @@ public sealed class ButtonTests : ComponentTest
         Assert.Contains("dashboard", NpIcons.Names);
         Assert.True(NpIcons.Contains("missing"));
     }
+
+    [Fact]
+    public void 实心与Dashicon的名字表按字母序且都查得到()
+    {
+        Assert.NotEmpty(NpIcons.FilledNames);
+        Assert.NotEmpty(NpIcons.DashiconNames);
+        Assert.Equal(NpIcons.FilledNames.Order(StringComparer.Ordinal), NpIcons.FilledNames);
+        Assert.Equal(NpIcons.DashiconNames.Order(StringComparer.Ordinal), NpIcons.DashiconNames);
+        Assert.All(NpIcons.FilledNames, static name => Assert.NotNull(NpIcons.FindFilled(name)));
+        Assert.All(NpIcons.DashiconNames, static name => Assert.NotNull(NpIcons.FindDashicon(name)));
+        Assert.Contains("dashboard", NpIcons.DashiconNames);
+    }
 }

@@ -1,0 +1,249 @@
+@* 规范页 · 页面范式：列表页（edit.php）、经典编辑页的「发布」框（post.php 的 #submitdiv）、设置页（options-general.php）。
+   用真组件按页面的写法拼出来；「发布」框沿用编辑页的 pg-publish / pg-misc 标记，npui.js（classic.ts）照常接管「编辑」的确定与取消。
+   示例里的按钮都是 type="button"，不会提交。 *@
+@using System.Globalization
+@inject AdminClock Clock
+
+<UiSection Anchor="ui-p-list" Lead="页头 + 视图链接与搜索框 + 上下两条工具条 + 斑马纹表格（底部重复表头）+ 显示选项（外壳插槽）。">
+  <UiDemo Plain Class="pg-ui__pattern">
+    <NpPageHeader Title="文章">
+      <Actions><NpButton Href="/admin/ui#ui-p-list" Size="NpSize.Sm">写文章</NpButton></Actions>
+    </NpPageHeader>
+    <section class="np-dataview" aria-label="文章列表（示例）">
+      <div class="np-list-head">
+        <NpViews Label="按状态筛选" Items="Views" />
+        <NpSearchBox Id="pg-ui-list-q" Button="搜索文章" />
+      </div>
+      <NpToolbar>
+        <Bulk>
+          <label class="np-sr" for="pg-ui-list-bulk">选择批量操作</label>
+          <select class="np-select" id="pg-ui-list-bulk"><option>批量操作</option><option>编辑</option><option>移至回收站</option></select>
+          <button type="button" class="np-btn">应用</button>
+        </Bulk>
+        <ChildContent>
+          <label class="np-sr" for="pg-ui-list-cat">按分类筛选</label>
+          <select class="np-select" id="pg-ui-list-cat"><option>所有分类</option><option>装备</option><option>路线</option></select>
+          <button type="button" class="np-btn">筛选</button>
+        </ChildContent>
+        <End><NpPagination Id="pg-ui-list-pager-top" Page="1" PageCount="1" Total="3" /></End>
+      </NpToolbar>
+      <NpTable Caption="文章列表（示例）" class="np-table--fixed">
+        <Header>@ListHead("pg-ui-list-all-top")</Header>
+        <ChildContent>
+          @for (var i = 0; i < Posts.Length; i++)
+          {
+            var post = Posts[i];
+            <tr class="@(i == 0 ? "is-hover" : null)">
+              <th scope="row" class="np-col-check"><input type="checkbox" aria-label="@("选择" + post.Title)" /></th>
+              <td class="pg-ui__col-title">
+                <strong><a class="np-cell-title" href="/admin/ui#ui-p-list">@post.Title</a>@if (post.State is not null)
+                  {
+                    <span class="np-cell-state"> — @post.State</span>
+                  }</strong>
+                <div class="np-row-actions">
+                  <span><a href="/admin/ui#ui-p-list">编辑</a></span>
+                  <span><button type="button" class="is-danger">移至回收站</button></span>
+                  <span><a href="/admin/ui#ui-p-list">@(post.State is null ? "查看" : "预览")</a></span>
+                </div>
+              </td>
+              <td class="pg-ui__col-author"><a href="/admin/ui#ui-p-list">@post.Author</a></td>
+              <td class="pg-ui__col-tax"><a href="/admin/ui#ui-p-list">@post.Category</a></td>
+              <td class="pg-ui__col-date">@post.DateLabel<br /><time>@post.Date</time></td>
+            </tr>
+          }
+        </ChildContent>
+        <Footer>@ListHead("pg-ui-list-all-bottom")</Footer>
+      </NpTable>
+      <NpToolbar>
+        <Bulk>
+          <label class="np-sr" for="pg-ui-list-bulk-bottom">选择批量操作</label>
+          <select class="np-select" id="pg-ui-list-bulk-bottom"><option>批量操作</option><option>编辑</option><option>移至回收站</option></select>
+          <button type="button" class="np-btn">应用</button>
+        </Bulk>
+        <End><NpPagination Id="pg-ui-list-pager-bottom" Page="1" PageCount="1" Total="3" /></End>
+      </NpToolbar>
+    </section>
+  </UiDemo>
+</UiSection>
+
+<UiSection Anchor="ui-p-publish" Lead="编辑页右栏第一个编辑框（Flush）：状态、可见性、发布时间各带「编辑」，确定后主按钮跟着变（发布 / 定时发布 / 更新）。">
+  <div class="pg-ui__publishes">
+    <UiDemo Title="草稿" Plain>
+      <form class="pg-ui__side-col" action="/admin/ui" method="get" data-np-postboxes="ui-spec-publish-draft">
+        @PublishBox(Draft)
+      </form>
+    </UiDemo>
+    <UiDemo Title="已发布" Plain>
+      <form class="pg-ui__side-col" action="/admin/ui" method="get" data-np-postboxes="ui-spec-publish-live">
+        @PublishBox(Live)
+      </form>
+    </UiDemo>
+  </div>
+</UiSection>
+
+<UiSection Anchor="ui-p-settings" Lead="标题下直接是设置表（没有卡片），最后「保存更改」。">
+  <UiDemo Plain Class="pg-ui__pattern">
+    <NpPageHeader Title="常规选项" />
+    <NpSettings>
+      <NpSettingsRow For="pg-ui-ps-name" Label="站点标题">
+        <NpInput Id="pg-ui-ps-name" Value="山海" />
+      </NpSettingsRow>
+      <NpSettingsRow For="pg-ui-ps-desc" Label="副标题">
+        <NpInput Id="pg-ui-ps-desc" Value="一个关于山和海的记录" Help="用几句话解释一下这个站点的内容。" />
+      </NpSettingsRow>
+      <NpSettingsRow For="pg-ui-ps-url" Label="站点地址（URL）">
+        <NpInput Id="pg-ui-ps-url" Type="url" Value="https://shanhai.example.com" Mono />
+      </NpSettingsRow>
+      <NpSettingsRow For="pg-ui-ps-zone" Label="时区">
+        <NpSelect Id="pg-ui-ps-zone" Value="shanghai" Options="Zones" Help="选择与您在同一时区的城市或一个 UTC（协调世界时）时区偏移。" />
+      </NpSettingsRow>
+    </NpSettings>
+    <NpSaveBar SaveLabel="保存更改" />
+  </UiDemo>
+</UiSection>
+
+@code {
+    private static readonly NpViewLink[] Views =
+    [
+        new("全部", "/admin/ui#ui-p-list", 3, true),
+        new("我的", "/admin/ui#ui-p-list", 2, false),
+        new("已发布", "/admin/ui#ui-p-list", 1, false),
+        new("草稿", "/admin/ui#ui-p-list", 1, false),
+    ];
+
+    private static readonly Post[] Posts =
+    [
+        new("秋日登山装备清单", null, "周以宁", "装备", "已发布", "2026-10-23 17:02"),
+        new("武功山两天一夜露营攻略", "等待复审", "陈晓", "路线", "最后修改", "2026-10-22 09:40"),
+        new("川西环线路书", "草稿", "周以宁", "路线", "最后修改", "2026-10-21 21:15"),
+    ];
+
+    private static readonly NpOption[] Zones = [new("utc", "UTC+0"), new("shanghai", "上海")];
+
+    private Box Draft => new("draft", "draft", "草稿", "保存草稿", "预览", "发布", "<b>立即</b>发布", null, Clock.Local(Clock.Now).DateTime);
+
+    private static Box Live => new("live", "published", "已发布", null, "查看", "更新", "发布于：<b>2026 年 10 月 23 日 17:02</b>", 3, new DateTime(2026, 10, 23, 17, 2, 0, DateTimeKind.Unspecified));
+
+    private string NowLocal => Clock.Local(Clock.Now).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>列表的表头一行（thead 与 tfoot 各一份）。</summary>
+    private RenderFragment ListHead(string checkId) => __builder =>
+    {
+        <tr>
+          <td class="np-col-check"><label class="np-sr" for="@checkId">全选</label><input type="checkbox" id="@checkId" /></td>
+          <NpSortHeader Label="标题" Url="/admin/ui?orderby=title#ui-p-list" class="pg-ui__col-title" />
+          <th scope="col" class="pg-ui__col-author">作者</th>
+          <th scope="col" class="pg-ui__col-tax">分类</th>
+          <NpSortHeader Label="日期" Url="/admin/ui?order=asc#ui-p-list" Sorted="desc" class="pg-ui__col-date" />
+        </tr>
+    };
+
+    /// <summary>一个「发布」框（照 ContentEdit 的 ClassicScreen）。</summary>
+    private RenderFragment PublishBox(Box box) => __builder =>
+    {
+        var i = CultureInfo.InvariantCulture;
+        var at = box.At;
+        var id = "pg-ui-pub-" + box.Key;
+        <NpPostbox Id="@(id + "-box")" Title="发布" Flush>
+          <div class="pg-publish" data-np-publish data-np-publish-original="@box.Original" data-np-publish-now="@NowLocal">
+            <div class="pg-publish__minor">
+              @if (box.Save is not null)
+              {
+                <button type="button" class="np-btn" data-np-publish-save>@box.Save</button>
+              }
+              else
+              {
+                <span></span>
+              }
+              <a class="np-btn" href="/admin/ui#ui-p-publish">@box.View</a>
+            </div>
+            <div class="pg-publish__misc">
+              <div class="pg-misc">
+                <NpIcon Name="post-status" Size="20" Filled class="pg-misc__icon" />
+                <span>状态：<strong data-np-misc-label>@box.StatusLabel</strong>@(" ")</span>
+                <details class="pg-misc__edit" data-np-misc data-np-misc-status>
+                  <summary>编辑<span class="np-sr">状态</span></summary>
+                  <div class="pg-misc__panel">
+                    <label class="np-sr" for="@(id + "-status")">设置状态</label>
+                    <select class="np-select" id="@(id + "-status")" name="status" data-np-original="@box.Original">
+                      @if (box.Original == "published")
+                      {
+                        <option value="published" selected>已发布</option>
+                      }
+                      <option value="pending">等待复审</option>
+                      <option value="draft" selected="@(box.Original == "draft")">草稿</option>
+                    </select>
+                    <p class="pg-misc__buttons np-hide-if-no-js">
+                      <button type="button" class="np-btn" data-np-misc-ok>确定</button>
+                      <button type="button" class="np-btn np-btn--link" data-np-misc-cancel>取消</button>
+                    </p>
+                  </div>
+                </details>
+              </div>
+              <div class="pg-misc">
+                <NpIcon Name="visibility" Size="20" Filled class="pg-misc__icon" />
+                <span>可见性：<strong data-np-misc-label>公开</strong>@(" ")</span>
+                <details class="pg-misc__edit" data-np-misc data-np-misc-visibility>
+                  <summary>编辑<span class="np-sr">可见性</span></summary>
+                  <div class="pg-misc__panel">
+                    <fieldset class="np-fieldset pg-misc__visibility">
+                      <legend class="np-sr">可见性</legend>
+                      <label class="np-check"><input type="radio" name="visibility" value="public" checked />公开</label>
+                      <label class="np-check"><input type="radio" name="visibility" value="private" />私密</label>
+                    </fieldset>
+                    <p class="pg-misc__buttons np-hide-if-no-js">
+                      <button type="button" class="np-btn" data-np-misc-ok>确定</button>
+                      <button type="button" class="np-btn np-btn--link" data-np-misc-cancel>取消</button>
+                    </p>
+                  </div>
+                </details>
+              </div>
+              <div class="pg-misc">
+                <NpIcon Name="calendar" Size="20" Filled class="pg-misc__icon" />
+                <span><span data-np-misc-label>@((MarkupString)box.DateLabel)</span>@(" ")</span>
+                <details class="pg-misc__edit" data-np-misc data-np-misc-date="@at.ToString("yyyy-MM-dd'T'HH:mm", i)">
+                  <summary>编辑<span class="np-sr">日期和时间</span></summary>
+                  <div class="pg-misc__panel">
+                    <input type="hidden" name="when" value="now" data-np-when />
+                    <fieldset class="np-fieldset pg-misc__date">
+                      <legend class="np-sr">日期和时间</legend>
+                      <label class="np-sr" for="@(id + "-aa")">年</label><input class="np-input pg-misc__aa" id="@(id + "-aa")" name="aa" value="@at.ToString("yyyy", i)" size="4" maxlength="4" inputmode="numeric" autocomplete="off" /> 年
+                      <label class="np-sr" for="@(id + "-mm")">月</label>
+                      <select class="np-select pg-misc__mm" id="@(id + "-mm")" name="mm">
+                        @for (var month = 1; month <= 12; month++)
+                        {
+                          <option value="@month.ToString("00", i)" selected="@(month == at.Month)">@(month + " 月")</option>
+                        }
+                      </select>
+                      <label class="np-sr" for="@(id + "-jj")">日</label><input class="np-input pg-misc__jj" id="@(id + "-jj")" name="jj" value="@at.ToString("dd", i)" size="2" maxlength="2" inputmode="numeric" autocomplete="off" /> 日
+                      <label class="np-sr" for="@(id + "-hh")">时</label><input class="np-input pg-misc__hh" id="@(id + "-hh")" name="hh" value="@at.ToString("HH", i)" size="2" maxlength="2" inputmode="numeric" autocomplete="off" />:<label class="np-sr" for="@(id + "-mn")">分</label><input class="np-input pg-misc__mn" id="@(id + "-mn")" name="mn" value="@at.ToString("mm", i)" size="2" maxlength="2" inputmode="numeric" autocomplete="off" />
+                    </fieldset>
+                    <p class="pg-misc__buttons np-hide-if-no-js">
+                      <button type="button" class="np-btn" data-np-misc-ok>确定</button>
+                      <button type="button" class="np-btn np-btn--link" data-np-misc-cancel>取消</button>
+                    </p>
+                  </div>
+                </details>
+              </div>
+              @if (box.Revisions is { } revisions)
+              {
+                <div class="pg-misc">
+                  <NpIcon Name="backup" Size="20" Filled class="pg-misc__icon" />
+                  <span>修订版本：<strong>@revisions</strong></span>
+                  <a href="/admin/ui#ui-p-publish">浏览</a>
+                </div>
+              }
+            </div>
+            <div class="pg-publish__major">
+              <div class="pg-publish__delete"><button type="button" class="pg-publish__trash">移至回收站</button></div>
+              <div class="pg-publish__action"><button type="button" class="np-btn np-btn--primary" data-np-publish-primary>@box.Primary</button></div>
+            </div>
+          </div>
+        </NpPostbox>
+    };
+
+    private sealed record Post(string Title, string? State, string Author, string Category, string DateLabel, string Date);
+
+    /// <summary>「发布」框的一种状态。</summary>
+    private sealed record Box(string Key, string Original, string StatusLabel, string? Save, string View, string Primary, string DateLabel, int? Revisions, DateTime At);
+}

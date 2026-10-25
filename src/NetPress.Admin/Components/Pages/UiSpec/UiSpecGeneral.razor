@@ -1,0 +1,185 @@
+@* 规范页 · 组件 · 通用：按钮（ui-c1）、标签徽标与容器（ui-c4）、编辑框（ui-postbox）。示例数据都是写死的。 *@
+
+<UiSection Anchor="ui-c1" Lead="WordPress 的 .button：默认 40 高、紧凑 32、加大 48。">
+  <UiDemo Title="变体" Class="np-row">
+    <NpButton>保存草稿</NpButton>
+    <NpButton Variant="NpVariant.Primary">发布</NpButton>
+    <NpButton Variant="NpVariant.Ghost">预览</NpButton>
+    <NpButton Variant="NpVariant.Danger">删除</NpButton>
+    <NpButton Variant="NpVariant.DangerQuiet">移至回收站</NpButton>
+    <NpButton Variant="NpVariant.Text">查看全部修订</NpButton>
+  </UiDemo>
+
+  <UiDemo Title="尺寸" Class="np-row">
+    <NpButton Size="NpSize.Sm">紧凑</NpButton>
+    <NpButton>默认</NpButton>
+    <NpButton Size="NpSize.Lg">加大</NpButton>
+    <NpButton Size="NpSize.Sm" Variant="NpVariant.Primary">紧凑</NpButton>
+    <NpButton Variant="NpVariant.Primary">默认</NpButton>
+    <NpButton Size="NpSize.Lg" Variant="NpVariant.Primary">加大</NpButton>
+  </UiDemo>
+
+  <UiDemo Title="带图标、整宽">
+    <div class="np-row">
+      <NpButton Icon="plus" Variant="NpVariant.Primary">新建</NpButton>
+      <NpButton Icon="upload">上传</NpButton>
+      <NpButton Icon="refresh">检查更新</NpButton>
+      <NpButton Icon="trash" Variant="NpVariant.DangerQuiet">移至回收站</NpButton>
+    </div>
+    <div class="pg-ui__block"><NpButton Variant="NpVariant.Primary" Block>登录</NpButton></div>
+  </UiDemo>
+
+  <UiDemo Title="禁用与加载中" Class="np-row">
+    <NpButton Disabled>保存草稿</NpButton>
+    <NpButton Variant="NpVariant.Primary" Disabled>发布</NpButton>
+    <NpButton Href="/admin/ui" Disabled>链接按钮</NpButton>
+    <NpButton Loading>正在保存…</NpButton>
+    <NpButton Variant="NpVariant.Primary" Loading>正在发布…</NpButton>
+  </UiDemo>
+
+  <UiDemo Title="图标按钮" Class="np-row">
+    <NpIconButton Icon="edit" Label="编辑" Size="NpSize.Xs" />
+    <NpIconButton Icon="edit" Label="编辑" Size="NpSize.Sm" />
+    <NpIconButton Icon="edit" Label="编辑" />
+    <NpIconButton Icon="edit" Label="编辑" Size="NpSize.Lg" />
+    <NpIconButton Icon="bold" Label="加粗" Pressed="true" />
+    <NpIconButton Icon="italic" Label="斜体" Pressed="false" />
+    <NpIconButton Icon="chevron-left" Label="上一页" Outline Size="NpSize.Sm" />
+    <NpIconButton Icon="chevron-right" Label="下一页" Outline Size="NpSize.Sm" Disabled />
+  </UiDemo>
+
+  <UiParams Component="typeof(NpButton)" />
+  <UiParams Component="typeof(NpIconButton)" />
+</UiSection>
+
+<UiSection Anchor="ui-c4">
+  <UiDemo Title="徽标" Class="np-row">
+    <NpBadge>草稿</NpBadge>
+    <NpBadge Tone="NpTone.Success">已发布</NpBadge>
+    <NpBadge Tone="NpTone.Warning">待审</NpBadge>
+    <NpBadge Tone="NpTone.Danger">已熔断</NpBadge>
+    <NpBadge Tone="NpTone.Info" Icon="clock">定时</NpBadge>
+    <NpBadge Icon="lock">私密</NpBadge>
+    <NpBadge Outline>1.2.0</NpBadge>
+  </UiDemo>
+
+  <UiDemo Title="状态点" Class="np-row">
+    <NpTag>未启用</NpTag>
+    <NpTag Tone="NpTone.Success">正常</NpTag>
+    <NpTag Tone="NpTone.Warning">观察期</NpTag>
+    <NpTag Tone="NpTone.Danger">失败</NpTag>
+    <NpTag Tone="NpTone.Info">可更新</NpTag>
+  </UiDemo>
+
+  <UiDemo Title="芯片" Class="np-row">
+    <NpChip Key="作者：" RemoveHref="/admin/ui#ui-c4">周以宁</NpChip>
+    <NpChip Key="分类：" RemoveHref="/admin/ui#ui-c4">装备</NpChip>
+    <NpChip Static>徒步</NpChip>
+    <NpChip Add>添加筛选</NpChip>
+  </UiDemo>
+
+  <UiDemo Title="头像" Class="np-row">
+    <NpAvatar Name="周以宁" Size="NpSize.Xs" />
+    <NpAvatar Name="周以宁" Size="NpSize.Sm" />
+    <NpAvatar Name="周以宁" />
+    <NpAvatar Name="周以宁" Size="NpSize.Lg" />
+    <NpAvatar Name="周以宁" Xl />
+  </UiDemo>
+
+  <UiDemo Title="键值">
+    <div class="np-grid pg-ui__cols">
+      <NpDescriptions>
+        <NpDescription Term="运行时">正常 · 描述版本 7</NpDescription>
+        <NpDescription Term="数据库">PostgreSQL 16.4</NpDescription>
+        <NpDescription Term="主题">Aurora 1.2.0</NpDescription>
+      </NpDescriptions>
+      <NpDescriptions Wide>
+        <NpDescription Term="插件 ID"><NpCode Inline>netpress.forms</NpCode></NpDescription>
+        <NpDescription Term="版本">1.3.2</NpDescription>
+        <NpDescription Term="状态"><NpTag Tone="NpTone.Success">已启用</NpTag></NpDescription>
+      </NpDescriptions>
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="统计">
+    <div class="np-grid pg-ui__stats">
+      <NpStat Card Icon="posts" Label="文章" Value="128" Meta="本月新增 12 篇" />
+      <NpStat Card Icon="pending" Label="待审内容" Value="3" Tone="NpTone.Warning" Href="/admin/ui#ui-c4" />
+      <NpStat Card Icon="jobs" Label="失败任务" Value="1" Tone="NpTone.Danger" Href="/admin/ui#ui-c4" />
+      <NpStat Icon="comments" Label="待审评论" Value="7" />
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="代码">
+    <p>行内：<NpCode Inline>site.url</NpCode></p>
+    <NpCode Text="@SampleJson" />
+  </UiDemo>
+
+  <UiDemo Title="卡片与折叠面板" Plain>
+    <div class="np-grid pg-ui__cols">
+      <NpCard Title="站点信息">
+        <Header><NpButton Size="NpSize.Sm">复制</NpButton></Header>
+        <ChildContent>
+          <NpDescriptions>
+            <NpDescription Term="版本">1.0.0</NpDescription>
+            <NpDescription Term="时区">Asia/Shanghai</NpDescription>
+          </NpDescriptions>
+        </ChildContent>
+      </NpCard>
+      <div class="np-stack np-stack--sm">
+        <NpCollapse Title="分类" Id="pg-ui-box-term" Open>
+          <div class="np-stack np-stack--sm">
+            <NpCheckbox Id="pg-ui-box-gear" Text="装备" Value="true" />
+            <NpCheckbox Id="pg-ui-box-route" Text="路线" />
+          </div>
+        </NpCollapse>
+        <NpCollapse Title="标签" Id="pg-ui-box-tag">
+          <p class="np-help">多个标签请用英文逗号（,）分开</p>
+        </NpCollapse>
+      </div>
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpBadge)" />
+  <UiParams Component="typeof(NpTag)" />
+  <UiParams Component="typeof(NpChip)" />
+  <UiParams Component="typeof(NpAvatar)" />
+  <UiParams Component="typeof(NpDescriptions)" />
+  <UiParams Component="typeof(NpDescription)" />
+  <UiParams Component="typeof(NpStat)" />
+  <UiParams Component="typeof(NpCode)" />
+  <UiParams Component="typeof(NpCard)" />
+  <UiParams Component="typeof(NpCollapse)" />
+</UiSection>
+
+<UiSection Anchor="ui-postbox" Lead="WordPress 的 .postbox：标题栏右边上移、下移、收起；同一列放进 data-np-postboxes 容器，顺序与收起状态记在浏览器里。">
+  <UiDemo Title="编辑页的元框（可上下挪、可收起）" Plain>
+    <div class="pg-ui__postboxes" data-np-postboxes="ui-spec">
+      <NpPostbox Id="pg-ui-pb-excerpt" Title="摘要">
+        <label class="np-sr" for="pg-ui-pb-excerpt-text">摘要</label>
+        <textarea class="np-textarea" id="pg-ui-pb-excerpt-text" rows="2">一份按季节整理的登山装备清单。</textarea>
+      </NpPostbox>
+      <NpPostbox Id="pg-ui-pb-author" Title="作者">
+        <label class="np-sr" for="pg-ui-pb-author-select">作者</label>
+        <select class="np-select" id="pg-ui-pb-author-select"><option>周以宁</option><option>陈晓</option></select>
+      </NpPostbox>
+      <NpPostbox Id="pg-ui-pb-revisions" Title="修订版本">
+        <p>周以宁，2026 年 10 月 23 日 17:02</p>
+      </NpPostbox>
+    </div>
+  </UiDemo>
+
+  <UiDemo Title="仪表盘小工具（Rounded）" Plain>
+    <div class="pg-ui__postbox-one">
+      <NpPostbox Id="pg-ui-pb-glance" Title="概览" Rounded Movable="false">
+        <p>128 篇文章 · 12 个页面 · 7 条评论</p>
+      </NpPostbox>
+    </div>
+  </UiDemo>
+
+  <UiParams Component="typeof(NpPostbox)" />
+</UiSection>
+
+@code {
+    private const string SampleJson = "{\n  \"site\": { \"url\": \"https://shanhai.example.com\" },\n  \"theme\": \"aurora\"\n}";
+}
