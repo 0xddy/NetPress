@@ -124,4 +124,176 @@ public sealed class SettingsApiTests
         // 一处不对就全都不保存
         Assert.Equal("yyyy-MM-dd", ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct)).GetProperty("dateFormat").GetString());
     }
+
+    [Fact]
+    public async Task 阅读设置的读写与校验()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        const string Path = "/api/v1/settings/reading";
+        var home = await PageAsync(site, "首页", ContentStatus.Published);
+        var blog = await PageAsync(site, "博客", ContentStatus.Published);
+        var draft = await PageAsync(site, "草稿页", ContentStatus.Draft);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, Path, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, Path, users.Editor, cancellationToken: Ct)).StatusCode);
+
+        var defaults = ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct));
+        Assert.Equal("posts", defaults.GetProperty("frontPage").GetString());
+        Assert.Equal(JsonValueKind.Null, defaults.GetProperty("frontPageId").ValueKind);
+        Assert.Equal(10, defaults.GetProperty("postsPerPage").GetInt32());
+        Assert.True(defaults.GetProperty("searchEngineVisible").GetBoolean());
+
+        var saved = ApiClient.Json(await ApiClient.SendAsync(
+            site,
+            "PUT",
+            Path,
+            new { frontPage = "page", frontPageId = home, postsPageId = blog, postsPerPage = 5, searchEngineVisible = false },
+            users.Admin,
+            cancellationToken: Ct));
+        Assert.Equal("page", saved.GetProperty("frontPage").GetString());
+        Assert.Equal(home, saved.GetProperty("frontPageId").GetInt64());
+        Assert.Equal(blog, saved.GetProperty("postsPageId").GetInt64());
+        Assert.Equal(5, saved.GetProperty("postsPerPage").GetInt32());
+        Assert.False(saved.GetProperty("searchEngineVisible").GetBoolean());
+
+        // 只改给了的字段
+        Assert.Equal(5, ApiClient.Json(await ApiClient.SendAsync(site, "PUT", Path, new { searchEngineVisible = true }, users.Admin, cancellationToken: Ct)).GetProperty("postsPerPage").GetInt32());
+
+        // 校验：frontPage 只能是两种、静态主页要给页面、页面要已发布、两个下拉不能同一个、篇数 1–200
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { frontPage = "nope" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { frontPageId = draft }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { postsPageId = home }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { postsPerPage = 0 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { frontPage = "page", frontPageId = 0 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(5, ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct)).GetProperty("postsPerPage").GetInt32());
+    }
+
+    [Fact]
+    public async Task 讨论设置的读写与校验()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        const string Path = "/api/v1/settings/discussion";
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, Path, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", Path, new { paginate = true }, users.Editor, cancellationToken: Ct)).StatusCode);
+
+        var defaults = ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct));
+        Assert.True(defaults.GetProperty("allowComments").GetBoolean());
+        Assert.True(defaults.GetProperty("requireNameEmail").GetBoolean());
+        Assert.Equal(5, defaults.GetProperty("threadDepth").GetInt32());
+        Assert.Equal(2, defaults.GetProperty("maxLinks").GetInt32());
+        Assert.Empty(defaults.GetProperty("moderationKeys").EnumerateArray());
+
+        var saved = ApiClient.Json(await ApiClient.SendAsync(
+            site,
+            "PUT",
+            Path,
+            new
+            {
+                allowComments = false,
+                requireLogin = true,
+                autoCloseDays = 30,
+                threadDepth = 3,
+                paginate = true,
+                commentsPerPage = 20,
+                newestFirst = true,
+                moderateAll = true,
+                maxLinks = 0,
+                moderationKeys = new[] { "赌场", " 贷款 ", "", "赌场" },
+                blocklist = new[] { "辣鸡" },
+                showAvatars = false,
+                notifyModeration = false,
+            },
+            users.Admin,
+            cancellationToken: Ct));
+        Assert.False(saved.GetProperty("allowComments").GetBoolean());
+        Assert.True(saved.GetProperty("requireLogin").GetBoolean());
+        Assert.Equal(30, saved.GetProperty("autoCloseDays").GetInt32());
+        Assert.Equal(3, saved.GetProperty("threadDepth").GetInt32());
+        Assert.Equal(20, saved.GetProperty("commentsPerPage").GetInt32());
+        Assert.Equal(0, saved.GetProperty("maxLinks").GetInt32());
+        // 关键词去空白、去空、去重
+        Assert.Equal(["赌场", "贷款"], saved.GetProperty("moderationKeys").EnumerateArray().Select(static k => k.GetString()));
+        Assert.Equal(["辣鸡"], saved.GetProperty("blocklist").EnumerateArray().Select(static k => k.GetString()));
+        // 没给的字段不动
+        Assert.True(ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct)).GetProperty("approveKnown").GetBoolean());
+
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { threadDepth = 0 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { threadDepth = 11 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { commentsPerPage = 0 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { autoCloseDays = -1 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { maxLinks = -1 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(3, ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct)).GetProperty("threadDepth").GetInt32());
+    }
+
+    [Fact]
+    public async Task 媒体设置的读写与校验()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        const string Path = "/api/v1/settings/media";
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, Path, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, Path, users.Author, cancellationToken: Ct)).StatusCode);
+
+        var defaults = ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct));
+        Assert.Equal(150, defaults.GetProperty("thumbnailWidth").GetInt32());
+        Assert.True(defaults.GetProperty("thumbnailCrop").GetBoolean());
+        Assert.Equal(1024, defaults.GetProperty("largeWidth").GetInt32());
+        Assert.True(defaults.GetProperty("organizeByDate").GetBoolean());
+
+        var saved = ApiClient.Json(await ApiClient.SendAsync(
+            site,
+            "PUT",
+            Path,
+            new { thumbnailWidth = 160, thumbnailHeight = 160, thumbnailCrop = false, mediumWidth = 640, largeWidth = 1600, organizeByDate = false },
+            users.Admin,
+            cancellationToken: Ct));
+        Assert.Equal(160, saved.GetProperty("thumbnailWidth").GetInt32());
+        Assert.False(saved.GetProperty("thumbnailCrop").GetBoolean());
+        Assert.Equal(640, saved.GetProperty("mediumWidth").GetInt32());
+        // 没给的不动
+        Assert.Equal(300, saved.GetProperty("mediumHeight").GetInt32());
+        Assert.False(saved.GetProperty("organizeByDate").GetBoolean());
+
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { thumbnailWidth = 20000 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { largeHeight = -1 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(160, ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct)).GetProperty("thumbnailWidth").GetInt32());
+    }
+
+    [Fact]
+    public async Task 隐私设置的读写与校验()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        const string Path = "/api/v1/settings/privacy";
+        var policy = await PageAsync(site, "隐私政策", ContentStatus.Draft);
+        var post = (await site.Content.SaveAsync(new ContentDraft("post") { Title = "不是页面", Status = ContentStatus.Published }, Ct)).Content!.Id;
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, Path, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, Path, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(JsonValueKind.Null, ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct)).GetProperty("policyPageId").ValueKind);
+
+        // 草稿页也能选（同 WordPress）
+        Assert.Equal(policy, ApiClient.Json(await ApiClient.SendAsync(site, "PUT", Path, new { policyPageId = policy }, users.Admin, cancellationToken: Ct)).GetProperty("policyPageId").GetInt64());
+        Assert.Equal(policy, ApiClient.Json(await ApiClient.GetAsync(site, Path, users.Admin, cancellationToken: Ct)).GetProperty("policyPageId").GetInt64());
+
+        // 不是页面、不存在都 400；0 表示不设
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { policyPageId = post }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Path, new { policyPageId = 987654 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(JsonValueKind.Null, ApiClient.Json(await ApiClient.SendAsync(site, "PUT", Path, new { policyPageId = 0 }, users.Admin, cancellationToken: Ct)).GetProperty("policyPageId").ValueKind);
+    }
+
+    private static async Task<long> PageAsync(Testing.TestSite site, string title, string status)
+    {
+        var result = await site.Content.SaveAsync(new ContentDraft("page") { Title = title, Status = status }, Ct);
+        Assert.False(result.Vetoed, string.Join("；", result.Messages));
+        return result.Content!.Id;
+    }
 }

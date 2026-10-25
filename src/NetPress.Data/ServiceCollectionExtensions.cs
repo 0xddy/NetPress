@@ -57,6 +57,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<Sites.ISiteInfo, SiteInfoAdapter>();
             shell.AddScoped<Settings.ISettingStore, SettingStore>();
             shell.AddScoped<Settings.IGeneralSettings, GeneralSettingsStore>();
+            shell.AddScoped<Settings.ISiteOptions, SiteOptionsStore>();
             shell.AddSingleton<Audit.IAuditLog, AuditLog>();
             shell.AddSingleton<IPluginDatabase>(new PluginDatabase(provider, connectionString));
             shell.AddScoped<NetPress.Documents.IDocumentStoreFactory, DocumentStoreFactory>();

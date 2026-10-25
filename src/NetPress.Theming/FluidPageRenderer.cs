@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NetPress.Assets;
-using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
@@ -17,6 +16,7 @@ using NetPress.Kernel.Shells;
 using NetPress.Menus;
 using NetPress.Rendering;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Theming.Assets;
 using NetPress.Theming.Liquid;
 using NetPress.Theming.Views;
@@ -37,7 +37,6 @@ public sealed class FluidPageRenderer : IPageRenderer
     private readonly ICurrentUser _currentUser;
     private readonly IContentAuthorizer _authorizer;
     private readonly IMenuStore _menus;
-    private readonly ICommentStore _comments;
     private readonly ContentViewFactory _views;
     private readonly SiteSnapshotProvider _site;
     private readonly IOptions<SiteOptions> _siteOptions;
@@ -55,7 +54,6 @@ public sealed class FluidPageRenderer : IPageRenderer
     /// <param name="currentUser">当前用户。</param>
     /// <param name="authorizer">内容授权。</param>
     /// <param name="menus">菜单存储。</param>
-    /// <param name="comments">评论存储。</param>
     /// <param name="views">内容视图工厂。</param>
     /// <param name="site">站点快照。</param>
     /// <param name="siteOptions">站点选项。</param>
@@ -72,7 +70,6 @@ public sealed class FluidPageRenderer : IPageRenderer
         ICurrentUser currentUser,
         IContentAuthorizer authorizer,
         IMenuStore menus,
-        ICommentStore comments,
         ContentViewFactory views,
         SiteSnapshotProvider site,
         IOptions<SiteOptions> siteOptions,
@@ -89,7 +86,6 @@ public sealed class FluidPageRenderer : IPageRenderer
         ArgumentNullException.ThrowIfNull(currentUser);
         ArgumentNullException.ThrowIfNull(authorizer);
         ArgumentNullException.ThrowIfNull(menus);
-        ArgumentNullException.ThrowIfNull(comments);
         ArgumentNullException.ThrowIfNull(views);
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(siteOptions);
@@ -104,7 +100,6 @@ public sealed class FluidPageRenderer : IPageRenderer
         _currentUser = currentUser;
         _authorizer = authorizer;
         _menus = menus;
-        _comments = comments;
         _views = views;
         _site = site;
         _siteOptions = siteOptions;
@@ -187,6 +182,8 @@ public sealed class FluidPageRenderer : IPageRenderer
 
         public bool IsFrontPage => false;
 
+        public bool IsPostsPage => false;
+
         public bool IsSearch => false;
 
         public bool Is404 => false;
@@ -202,6 +199,23 @@ public sealed class FluidPageRenderer : IPageRenderer
         public bool IsTermArchiveOf(string taxonomy) => false;
     }
 
+    /// <summary>「隐私」设置里选的页面已发布才给地址（页脚的「隐私政策」链接）。</summary>
+    private static async Task<string?> PrivacyPolicyUrlAsync(HttpContext http, CancellationToken cancellationToken)
+    {
+        if (http.RequestServices.GetService<ISiteOptions>() is not { } options || http.RequestServices.GetService<IContentStore>() is not { } contents || http.RequestServices.GetService<IPermalinkRouter>() is not { } router)
+        {
+            return null;
+        }
+
+        var privacy = await options.PrivacyAsync(cancellationToken);
+        if (privacy.PolicyPageId is not { } id || await contents.GetAsync(id, cancellationToken) is not { } page || !page.IsPublished)
+        {
+            return null;
+        }
+
+        return router.PermalinkFor(page);
+    }
+
     private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken)
     {
         var site = _site.Current;
@@ -209,7 +223,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             ? $"{http.Request.Scheme}://{http.Request.Host.Value}"
             : site.PrimaryUrl;
 
-        var siteView = new SiteView { Name = site.Name, Description = site.Description, Url = baseUrl, Locale = site.Locale, TimeZone = site.TimeZone };
+        var siteView = new SiteView { Name = site.Name, Description = site.Description, Url = baseUrl, Locale = site.Locale, TimeZone = site.TimeZone, PrivacyPolicyUrl = await PrivacyPolicyUrlAsync(http, cancellationToken) };
         var route = request.Route;
         var bodyClass = _hooks.Apply(RenderHooks.BodyClass, BodyClass(request), request);
         var requestView = new RequestView
@@ -222,6 +236,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             IsTermArchive = request.IsTermArchive,
             IsAuthorArchive = request.IsAuthorArchive,
             IsFrontPage = request.IsFrontPage,
+            IsPostsPage = request.IsPostsPage,
             IsSearch = request.IsSearch,
             Is404 = request.Is404,
             ContentType = request.Content?.Type ?? route.Type,
@@ -241,7 +256,10 @@ public sealed class FluidPageRenderer : IPageRenderer
         }
 
         var menus = await ResolveMenusAsync(route, cancellationToken);
-        var comments = content is not null && content.CommentsOpen ? await CommentViewsAsync(request.Content!.Id, cancellationToken) : [];
+        // 评论：关了评论也照样显示已有的评论（同 WordPress），只是不出表单
+        var comments = content is not null
+            ? await _views.CommentsAsync(request.Content!.Id, route.Path, QueryInt(http, "cpage"), QueryLong(http, "replytocom"), cancellationToken)
+            : CommentsView.Empty;
         var pagination = request.IsSingular || request.Is404 ? null : new PaginationView
         {
             Page = request.Contents.Page,
@@ -296,7 +314,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         context.SetValue("user", await UserViewAsync(cancellationToken));
         context.SetValue("menus", menus.ToDictionary(static m => m.Key, static m => (object?)m.Value.ToList(), StringComparer.Ordinal));
         context.SetValue("contents", contents);
-        context.SetValue("comments", comments);
+        context.SetValue("comments", comments.Items);
+        context.SetValue("comment_pagination", comments.Pagination);
+        context.SetValue("show_avatars", comments.ShowAvatars);
         context.SetValue("pagination", pagination);
         context.SetValue("page", request.Data.ToDictionary(static kv => kv.Key, static kv => kv.Value, StringComparer.Ordinal));
 
@@ -307,9 +327,21 @@ public sealed class FluidPageRenderer : IPageRenderer
             context.SetValue("csrf_field", csrfField);
         }
 
-        // 评论表单：评论模块启用时才有地址
+        // 评论表单：评论模块启用时才有地址；「讨论」设置决定要不要登录、名字邮箱是否必填、回复的是哪条
         var commentsEnabled = http.RequestServices.GetService<ShellBuildContext>()?.Descriptor.Plugins.Any(static p => p.Id == "netpress.comments") == true;
-        context.SetValue("comment_form", new Dictionary<string, object?>(StringComparer.Ordinal) { ["enabled"] = commentsEnabled, ["action"] = "/api/v1/comments/form" });
+        context.SetValue("comment_form", new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["enabled"] = commentsEnabled,
+            ["action"] = "/api/v1/comments/form",
+            ["open"] = content?.CommentsOpen == true,
+            ["require_login"] = comments.RequireLogin,
+            ["require_name_email"] = comments.RequireNameEmail,
+            ["login_url"] = "/account/login?returnUrl=" + Uri.EscapeDataString(route.Path),
+            ["moderation"] = http.Request.Query.ContainsKey("unapproved"),
+            ["parent_id"] = comments.ReplyTo?.Id,
+            ["reply_to"] = comments.ReplyTo?.AuthorName,
+            ["cancel_url"] = comments.CancelReplyUrl,
+        });
         if (content is not null)
         {
             context.SetValue("content", content);
@@ -319,23 +351,13 @@ public sealed class FluidPageRenderer : IPageRenderer
         return context;
     }
 
-    /// <summary>列表里的内容与当前内容的术语一次取完，填进视图。</summary>
-    private async Task<List<CommentView>> CommentViewsAsync(long contentId, CancellationToken cancellationToken)
-    {
-        var tree = await _comments.TreeAsync(contentId, cancellationToken);
-        return [.. tree.Select(Convert)];
+    /// <summary>查询串里的页码之类的正整数；没给或不合法为 1。</summary>
+    private static int QueryInt(HttpContext http, string key) =>
+        int.TryParse(http.Request.Query[key].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : 1;
 
-        static CommentView Convert(CommentNode node) => new()
-        {
-            Id = node.Comment.Id,
-            ParentId = node.Comment.ParentId,
-            AuthorName = node.Comment.AuthorName,
-            IsByUser = node.Comment.UserId is not null,
-            Body = new Html(node.Comment.Body),
-            CreatedAt = node.Comment.CreatedAt,
-            Replies = [.. node.Replies.Select(Convert)],
-        };
-    }
+    /// <summary>查询串里的 ID；没给或不合法为 <see langword="null"/>。</summary>
+    private static long? QueryLong(HttpContext http, string key) =>
+        long.TryParse(http.Request.Query[key].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : null;
 
     /// <summary>主题声明的每个位置都解析一遍；当前页的项标 <c>is_current</c>。</summary>
     private async Task<Dictionary<string, IReadOnlyList<MenuItemView>>> ResolveMenusAsync(RouteValues route, CancellationToken cancellationToken)
@@ -451,6 +473,7 @@ public sealed class FluidPageRenderer : IPageRenderer
 
     private string PageUrl(RouteValues route, int page) => route.Kind switch
     {
+        RouteKind.Archive when route.PostsPage && route.Slug is { } postsSlug => page <= 1 ? "/" + postsSlug : string.Create(CultureInfo.InvariantCulture, $"/{postsSlug}/page/{page}"),   // 「阅读」设置的文章页
         RouteKind.Archive when route.Type is { } type => _router.ArchiveFor(type, page) ?? "/",
         RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => _router.TermArchiveFor(taxonomy, term, page) ?? "/",
         RouteKind.AuthorArchive when route.Author is { } author => _router.AuthorArchiveFor(author, page),

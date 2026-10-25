@@ -9,6 +9,7 @@ using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Settings;
 
 namespace NetPress.Media;
 
@@ -26,6 +27,9 @@ public sealed class MediaLibrary : IMediaLibrary
     private readonly IHooks _hooks;
     private readonly TimeProvider _time;
     private readonly MediaOptions _options;
+    private readonly ISiteOptions? _siteOptions;
+    private readonly IImageResizer? _resizer;
+    private readonly IImageSizeRegistry? _sizes;
     private readonly ILogger<MediaLibrary> _logger;
 
     /// <summary>创建媒体库。</summary>
@@ -36,7 +40,20 @@ public sealed class MediaLibrary : IMediaLibrary
     /// <param name="timeProvider">时钟。</param>
     /// <param name="options">选项。</param>
     /// <param name="logger">日志。</param>
-    public MediaLibrary(NetPressDbContext db, IFileStore store, IContentStore contents, IHooks hooks, TimeProvider timeProvider, MediaOptions options, ILogger<MediaLibrary> logger)
+    /// <param name="siteOptions">站点选项（「媒体」设置：三档尺寸、上传按年月放目录）；没有就用缺省。</param>
+    /// <param name="resizer">图像缩放；没有就不生成派生尺寸。</param>
+    /// <param name="sizes">图片尺寸注册表；没有就不生成派生尺寸。</param>
+    public MediaLibrary(
+        NetPressDbContext db,
+        IFileStore store,
+        IContentStore contents,
+        IHooks hooks,
+        TimeProvider timeProvider,
+        MediaOptions options,
+        ILogger<MediaLibrary> logger,
+        ISiteOptions? siteOptions = null,
+        IImageResizer? resizer = null,
+        IImageSizeRegistry? sizes = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(store);
@@ -51,6 +68,9 @@ public sealed class MediaLibrary : IMediaLibrary
         _hooks = hooks;
         _time = timeProvider;
         _options = options;
+        _siteOptions = siteOptions;
+        _resizer = resizer;
+        _sizes = sizes;
         _logger = logger;
     }
 
@@ -125,6 +145,8 @@ public sealed class MediaLibrary : IMediaLibrary
             return MediaSaveResult.Rejected(saved.Messages);
         }
 
+        // 派生尺寸：上传完成就同步生成（最多三档加插件登记的），失败只记日志、不影响上传
+        var derived = await DeriveAsync(buffer.GetBuffer().AsMemory(0, (int)buffer.Length), type.Mime, path, cancellationToken);
         var row = new MediaFileRecord
         {
             ContentId = saved.Content!.Id,
@@ -133,12 +155,12 @@ public sealed class MediaLibrary : IMediaLibrary
             Path = path,
             MimeType = type.Mime,
             Size = buffer.Length,
-            Width = dimensions?.Width,
-            Height = dimensions?.Height,
+            Width = derived.SourceWidth > 0 ? derived.SourceWidth : dimensions?.Width,
+            Height = derived.SourceHeight > 0 ? derived.SourceHeight : dimensions?.Height,
             Sha256 = sha256,
             Alt = upload.Alt?.Trim() ?? "",
             Caption = string.IsNullOrWhiteSpace(upload.Caption) ? null : upload.Caption.Trim(),
-            Variants = "{}",
+            Variants = SerializeVariants(derived.Variants),
         };
         _db.MediaFiles.Add(row);
         await _db.SaveChangesAsync(cancellationToken);
@@ -288,6 +310,63 @@ public sealed class MediaLibrary : IMediaLibrary
         return size is not null && item.Variants.TryGetValue(size, out var variant) ? _store.PublicUrl(variant.Path) : item.Url;
     }
 
+    /// <inheritdoc />
+    public async Task<MediaItem?> RegenerateAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var item = await GetAsync(id, cancellationToken);
+        if (item is null)
+        {
+            return null;
+        }
+
+        if (_resizer is null || !_resizer.Supports(item.MimeType))
+        {
+            return item;
+        }
+
+        var source = await _store.OpenReadAsync(item.Path, cancellationToken);
+        if (source is null)
+        {
+            MediaLog.OriginalMissing(_logger, id, item.Path);
+            return item;
+        }
+
+        using var buffer = new MemoryStream();
+        await using (source)
+        {
+            await source.CopyToAsync(buffer, cancellationToken);
+        }
+
+        var derived = await DeriveAsync(buffer.GetBuffer().AsMemory(0, (int)buffer.Length), item.MimeType, item.Path, cancellationToken);
+        var kept = derived.Variants.Values.Select(static v => v.Path).ToHashSet(StringComparer.Ordinal);
+        foreach (var stale in item.Variants.Values.Select(static v => v.Path).Distinct(StringComparer.Ordinal).Where(p => !kept.Contains(p)))
+        {
+            try
+            {
+                await _store.DeleteAsync(stale, cancellationToken);
+            }
+            catch (IOException ex)
+            {
+                MediaLog.DeleteFileFailed(_logger, ex, stale);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                MediaLog.DeleteFileFailed(_logger, ex, stale);
+            }
+        }
+
+        var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
+        row.Variants = SerializeVariants(derived.Variants);
+        if (derived.SourceWidth > 0 && derived.SourceHeight > 0)
+        {
+            (row.Width, row.Height) = (derived.SourceWidth, derived.SourceHeight);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        _db.Entry(row).State = EntityState.Detached;
+        return await GetAsync(id, cancellationToken);
+    }
+
     private MediaItem Map(Content content, MediaFileRecord file) => new()
     {
         Id = content.Id,
@@ -320,7 +399,9 @@ public sealed class MediaLibrary : IMediaLibrary
     private async Task<string> UniquePathAsync(string stem, string extension, CancellationToken cancellationToken)
     {
         var now = _time.GetUtcNow();
-        var folder = string.Create(CultureInfo.InvariantCulture, $"{now:yyyy}/{now:MM}/");
+        // 「媒体」设置：按年月放进目录（WordPress 的 uploads_use_yearmonth_folders），关了就平放
+        var byDate = _siteOptions is null || (await _siteOptions.MediaAsync(cancellationToken)).OrganizeByDate;
+        var folder = byDate ? string.Create(CultureInfo.InvariantCulture, $"{now:yyyy}/{now:MM}/") : "";
         var candidate = folder + stem + "." + extension;
         for (var i = 2; await _db.MediaFiles.AsNoTracking().AnyAsync(f => f.Path == candidate, cancellationToken) || await _store.ExistsAsync(candidate, cancellationToken); i++)
         {
@@ -358,6 +439,95 @@ public sealed class MediaLibrary : IMediaLibrary
         return stem.Length == 0 ? "file" : stem;
     }
 
+    /// <summary>
+    /// 生成派生文件：按当前「媒体」设置与尺寸注册表缩，写进原图同一目录，名字是 <c>{主干}-{宽}x{高}.{扩展名}</c>（同 WordPress）。
+    /// 解不开、缩不出、写不进都只记日志——上传与重做都照常完成，只是少几档。
+    /// </summary>
+    private async Task<DerivedFiles> DeriveAsync(ReadOnlyMemory<byte> content, string mimeType, string path, CancellationToken cancellationToken)
+    {
+        var variants = new Dictionary<string, MediaVariant>(StringComparer.Ordinal);
+        if (_resizer is null || _sizes is null || !_resizer.Supports(mimeType))
+        {
+            return new DerivedFiles(0, 0, variants);
+        }
+
+        try
+        {
+            var sizes = await EffectiveSizesAsync(cancellationToken);
+            if (sizes.Count == 0)
+            {
+                return new DerivedFiles(0, 0, variants);
+            }
+
+            var set = await _resizer.ResizeAsync(content, mimeType, sizes, cancellationToken);
+            foreach (var (name, image) in set.Sizes)
+            {
+                var variantPath = VariantPath(path, image.Width, image.Height, image.MimeType);
+                using var stream = new MemoryStream(image.Content.ToArray(), writable: false);
+                await _store.SaveAsync(variantPath, stream, cancellationToken);
+                variants[name] = new MediaVariant(variantPath, image.Width, image.Height, image.MimeType);
+            }
+
+            if (variants.Count > 0)
+            {
+                MediaLog.Derived(_logger, path, variants.Count);
+            }
+
+            return new DerivedFiles(set.SourceWidth, set.SourceHeight, variants);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            MediaLog.DeriveFailed(_logger, ex, path);
+            return new DerivedFiles(0, 0, variants);
+        }
+    }
+
+    /// <summary>
+    /// 要生成的档：核心三档的宽高与裁剪以「媒体」设置为准（两边都是 0 就不生成这一档），插件登记的档用登记时的宽高。
+    /// </summary>
+    private async Task<List<ImageSize>> EffectiveSizesAsync(CancellationToken cancellationToken)
+    {
+        var settings = _siteOptions is null ? new MediaSettings() : await _siteOptions.MediaAsync(cancellationToken);
+        var sizes = new List<ImageSize>();
+        foreach (var size in _sizes!.All)
+        {
+            var effective = size.Name switch
+            {
+                ImageSizes.Thumbnail => size with { Width = settings.ThumbnailWidth, Height = settings.ThumbnailHeight, Crop = settings.ThumbnailCrop },
+                ImageSizes.Medium => size with { Width = settings.MediumWidth, Height = settings.MediumHeight, Crop = false },
+                ImageSizes.Large => size with { Width = settings.LargeWidth, Height = settings.LargeHeight, Crop = false },
+                _ => size,
+            };
+            if (effective.Width <= 0 && effective.Height <= 0)
+            {
+                continue;
+            }
+
+            sizes.Add(effective.Crop && (effective.Width <= 0 || effective.Height <= 0) ? effective with { Crop = false } : effective);
+        }
+
+        return sizes;
+    }
+
+    /// <summary>派生文件的路径：原图同目录，<c>{主干}-{宽}x{高}.{扩展名}</c>（扩展名按输出类型，gif 的派生文件是 png）。</summary>
+    private static string VariantPath(string path, int width, int height, string mimeType)
+    {
+        var slash = path.LastIndexOf('/');
+        var folder = slash < 0 ? "" : path[..(slash + 1)];
+        var stem = Path.GetFileNameWithoutExtension(path.AsSpan(folder.Length)).ToString();
+        var extension = mimeType switch
+        {
+            "image/jpeg" => "jpg",
+            "image/png" => "png",
+            "image/webp" => "webp",
+            _ => Path.GetExtension(path).TrimStart('.'),
+        };
+        return string.Create(CultureInfo.InvariantCulture, $"{folder}{stem}-{width}x{height}.{extension}");
+    }
+
+    private static string SerializeVariants(Dictionary<string, MediaVariant> variants) =>
+        variants.Count == 0 ? "{}" : JsonSerializer.Serialize(variants, MediaJsonContext.Default.DictionaryStringMediaVariant);
+
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
@@ -366,6 +536,12 @@ public sealed class MediaLibrary : IMediaLibrary
             ? new Dictionary<string, MediaVariant>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, MediaJsonContext.Default.DictionaryStringMediaVariant) ?? new Dictionary<string, MediaVariant>(StringComparer.Ordinal);
 }
+
+/// <summary>一次派生的产物：方向转正后的原图宽高（0 表示没解开）与各档文件。</summary>
+/// <param name="SourceWidth">原图宽。</param>
+/// <param name="SourceHeight">原图高。</param>
+/// <param name="Variants">尺寸名 → 派生文件。</param>
+internal sealed record DerivedFiles(int SourceWidth, int SourceHeight, Dictionary<string, MediaVariant> Variants);
 
 /// <summary>媒体文件 JSON 列的源生成上下文。</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

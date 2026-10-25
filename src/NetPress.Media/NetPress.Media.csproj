@@ -7,6 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 派生尺寸的图像库：SkiaSharp（MIT）。Linux 要带上不依赖系统字体库的原生包。 -->
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />

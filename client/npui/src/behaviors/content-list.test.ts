@@ -34,6 +34,7 @@ const PAGE = `
   <input name="aa" data-np-inline-field="aa" form="np-inline-form"><select name="mm" data-np-inline-field="mm" form="np-inline-form"><option value="09">9</option><option value="10">10</option></select>
   <input name="jj" data-np-inline-field="jj" form="np-inline-form"><input name="hh" data-np-inline-field="hh" form="np-inline-form"><input name="mn" data-np-inline-field="mn" form="np-inline-form">
   <input type="hidden" name="origDate" form="np-inline-form" data-np-inline-orig-date>
+  <input type="hidden" name="commentsPresent" value="1" form="np-inline-form"><input type="checkbox" name="commentsOpen" value="open" form="np-inline-form" data-np-inline-comments>
   <input type="text" name="password" form="np-inline-form" data-np-inline-field="password">
   <input type="checkbox" name="keepPrivate" value="private" form="np-inline-form" data-np-inline-private>
   <input type="hidden" name="stickyPresent" value="1" form="np-inline-form"><input type="checkbox" name="sticky" value="sticky" form="np-inline-form" data-np-inline-sticky>
@@ -51,9 +52,9 @@ const PAGE = `
 <table data-np-list-table>
   <thead><tr><td><input type="checkbox" id="all-top" data-np-check-all="np-actions"></td><th>标题</th><th data-np-col="author">作者</th></tr></thead>
   <tbody>
-    ${ROW(1, "苹果", { title: "苹果", slug: "apple", status: "published", aa: "2026", mm: "10", jj: "01", hh: "09", mn: "30", password: "秋天", sticky: true, version: 3, terms: { category: ["5"], tag: "红色、甜" } })}
+    ${ROW(1, "苹果", { title: "苹果", slug: "apple", status: "published", aa: "2026", mm: "10", jj: "01", hh: "09", mn: "30", password: "秋天", sticky: true, commentsOpen: true, version: 3, terms: { category: ["5"], tag: "红色、甜" } })}
     ${ROW(2, "香蕉", { title: "香蕉", slug: "banana", status: "draft", aa: "2026", mm: "09", jj: "02", hh: "08", mn: "00", version: 1, terms: { category: ["5", "6"] } })}
-    ${ROW(3, "橙子", { title: "橙子", slug: "orange", status: "private", aa: "2026", mm: "09", jj: "03", hh: "08", mn: "00", password: "", sticky: false, version: 1, terms: {} })}
+    ${ROW(3, "橙子", { title: "橙子", slug: "orange", status: "private", aa: "2026", mm: "09", jj: "03", hh: "08", mn: "00", password: "", sticky: false, commentsOpen: false, version: 1, terms: {} })}
     ${ROW(4, "葡萄", { title: "葡萄", slug: "grape", status: "pending", aa: "2026", mm: "09", jj: "04", hh: "08", mn: "00", version: 1, terms: {} })}
   </tbody>
   <tfoot><tr><td><input type="checkbox" id="all-bottom" data-np-check-all="np-actions"></td><th>标题</th><th data-np-col="author">作者</th></tr></tfoot>
@@ -136,7 +137,7 @@ describe("快速编辑（inline-edit-post.js）", () => {
     expect(document.activeElement).toBe(edit.querySelector("[data-np-inline-field=title]"));
   });
 
-  it("密码与置顶：按这一行的值填好；勾「私密」就清空并禁用密码框", () => {
+  it("密码、置顶与允许评论：按这一行的值填好；勾「私密」就清空并禁用密码框", () => {
     mount();
     click(document.querySelector("tr[data-np-row='1'] [data-np-quick-edit]")!);
     const password = document.querySelector<HTMLInputElement>("[data-np-inline-field=password]")!;
@@ -144,6 +145,7 @@ describe("快速编辑（inline-edit-post.js）", () => {
     expect(password.value).toBe("秋天");
     expect(password.disabled).toBe(false);
     expect(document.querySelector<HTMLInputElement>("[data-np-inline-sticky]")!.checked).toBe(true);
+    expect(document.querySelector<HTMLInputElement>("[data-np-inline-comments]")!.checked).toBe(true);
 
     privateBox.checked = true;
     privateBox.dispatchEvent(new Event("change", { bubbles: true }));
@@ -159,6 +161,7 @@ describe("快速编辑（inline-edit-post.js）", () => {
     click(document.querySelector("tr[data-np-row='3'] [data-np-quick-edit]")!);
     expect(document.querySelector<HTMLInputElement>("[data-np-inline-private]")!.checked).toBe(true);
     expect(document.querySelector<HTMLInputElement>("[data-np-inline-field=password]")!.disabled).toBe(true);
+    expect(document.querySelector<HTMLInputElement>("[data-np-inline-comments]")!.checked).toBe(false);
     const title = document.querySelector<HTMLInputElement>("[data-np-inline-field=title]")!;
     title.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true }));
     expect(document.querySelector("tr[data-np-inline-row]")).toBeNull();

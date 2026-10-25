@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Http;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Rendering;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Routing;
@@ -21,6 +23,7 @@ public sealed class FrontController
     private readonly IPageRenderer _renderer;
     private readonly IHooks _hooks;
     private readonly IContentTypeRegistry _types;
+    private readonly ISiteOptions? _siteOptions;
 
     /// <summary>创建前端控制器。</summary>
     /// <param name="router">固定链接路由器。</param>
@@ -31,10 +34,12 @@ public sealed class FrontController
     /// <param name="renderer">页面渲染器。</param>
     /// <param name="hooks">钩子。</param>
     /// <param name="types">内容类型（猜旧链接时找公开的类型）。</param>
-    public FrontController(IPermalinkRouter router, IContentStore contents, ITermStore terms, IUserDirectory users, RequestContext request, IPageRenderer renderer, IHooks hooks, IContentTypeRegistry types)
+    /// <param name="siteOptions">站点选项（「阅读」设置：静态首页、文章页、每页篇数）；没有就按缺省。</param>
+    public FrontController(IPermalinkRouter router, IContentStore contents, ITermStore terms, IUserDirectory users, RequestContext request, IPageRenderer renderer, IHooks hooks, IContentTypeRegistry types, ISiteOptions? siteOptions = null)
     {
         ArgumentNullException.ThrowIfNull(types);
         _types = types;
+        _siteOptions = siteOptions;
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(terms);
@@ -71,6 +76,36 @@ public sealed class FrontController
         return string.Equals(permalink.TrimEnd('/'), requested, StringComparison.Ordinal) ? null : permalink + http.Request.QueryString.Value;
     }
 
+    /// <summary>
+    /// 「阅读」设置改写路由（同 WordPress 的 show_on_front / page_on_front / page_for_posts）：首页选了静态页面就把 <c>/</c> 变成那一页（仍算首页，模板先找 front-page）；
+    /// 选了文章页的那一页变成文章归档（模板先找 home），分页 <c>/{slug}/page/2</c> 照常。
+    /// </summary>
+    private async Task<RouteValues> ApplyReadingAsync(RouteValues route, ReadingSettings reading, CancellationToken cancellationToken)
+    {
+        if (reading.FrontPage != FrontPageMode.Page)
+        {
+            return route;
+        }
+
+        if (route.Kind == RouteKind.FrontPage && reading.FrontPageId is { } frontId)
+        {
+            var types = _types.All.Where(static t => t.IsPublic).Select(static t => t.Name).ToList();
+            return route with { Kind = RouteKind.Singular, ContentId = frontId, Slug = null, Types = types, StaticFrontPage = true };
+        }
+
+        if (route.Kind == RouteKind.Singular && reading.PostsPageId is { } postsId && await _contents.GetAsync(postsId, cancellationToken) is { } postsPage && postsPage.IsPublished)
+        {
+            var matches = route.ContentId == postsId || (route.ContentId is null && route.Slug is { } slug && string.Equals(slug, postsPage.Slug, StringComparison.Ordinal));
+            if (matches)
+            {
+                // 留着文章页的 slug：分页地址（/{slug}/page/2）按它拼
+                return route with { Kind = RouteKind.Archive, Types = [PermalinkSettings.PostType], Slug = postsPage.Slug, ContentId = null, PostsPage = true };
+            }
+        }
+
+        return route;
+    }
+
     /// <summary>处理一个前台请求。</summary>
     /// <param name="http">请求。</param>
     /// <returns>完成任务。</returns>
@@ -81,6 +116,8 @@ public sealed class FrontController
 
         // 1. 解析
         var route = _hooks.Apply(RequestHooks.Routing, _router.Match(http.Request.Path, http.Request.Query), http);
+        var reading = _siteOptions is null ? new ReadingSettings() : await _siteOptions.ReadingAsync(cancellationToken);
+        route = await ApplyReadingAsync(route, reading, cancellationToken);
 
         // 2. 主查询（术语归档先找术语、作者归档先找作者，找不到就是 404，不查内容）
         var contents = ContentPage.Empty;
@@ -108,6 +145,12 @@ public sealed class FrontController
             if (author is not null)
             {
                 query = query with { AuthorId = author.Id };
+            }
+
+            // 「阅读」设置的每页篇数：列表类路由都用它（单页的 PageSize 是 1）
+            if (route.Kind is not RouteKind.Singular && query.PageSize == ContentQuery.DefaultPageSize)
+            {
+                query = query with { PageSize = reading.PostsPerPage };
             }
 
             query = _hooks.Apply(QueryHooks.Building, query, new QueryBuildArgs(route, IsMain: true));

@@ -268,6 +268,8 @@ public sealed class CoreBlockRendererHtmlTests
 
         public Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+        public Task<MediaItem?> RegenerateAsync(long id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         private static MediaItem Item(long id, string name, string alt, int? width, int? height) => new()
         {
             Id = id,

@@ -46,17 +46,26 @@
   <p class="no-comments">还没有评论。</p>
   
   
-  <form method="post" action="/api/v1/comments/form" class="np-form np-form-comment" data-form="comment"><input type="hidden" name="__RequestVerificationToken" value="{csrf}">
-    <input type="hidden" name="contentId" value="1">
-    <input type="hidden" name="returnUrl" value="/hello-world">
     
-    <p><label>名字<br><input name="authorName" required maxlength="100"></label></p>
-    <p><label>邮箱<br><input name="authorEmail" type="email" required></label></p>
-    <p><label>站点<br><input name="authorUrl" type="url" maxlength="200" autocomplete="url"></label></p>
+      
+      <div id="respond" class="comment-respond">
+        
+        
+        <form method="post" action="/api/v1/comments/form" class="np-form np-form-comment" data-form="comment"><input type="hidden" name="__RequestVerificationToken" value="{csrf}">
+          <input type="hidden" name="contentId" value="1">
+          <input type="hidden" name="returnUrl" value="/hello-world">
+          
+          
+          <p><label>名字<br><input name="authorName" maxlength="100" required></label></p>
+          <p><label>邮箱<br><input name="authorEmail" type="email" required></label></p>
+          <p><label>站点<br><input name="authorUrl" type="url" maxlength="200" autocomplete="url"></label></p>
+          
+          <p><label>评论<br><textarea name="body" required rows="4"></textarea></label></p>
+          <p><button type="submit">发表评论</button></p>
+        </form>
+      </div>
+      
     
-    <p><label>评论<br><textarea name="body" required rows="4"></textarea></label></p>
-    <p><button type="submit">发表评论</button></p>
-  </form>
   
 </section>
 

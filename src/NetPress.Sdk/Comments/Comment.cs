@@ -194,6 +194,12 @@ public sealed record CommentQuery
     /// <summary>作者名、邮箱、网址、IP 或正文包含（同 WordPress 的评论搜索）。</summary>
     public string? Search { get; init; }
 
+    /// <summary>作者邮箱精确匹配（不分大小写）；<see langword="null"/> 不限。</summary>
+    public string? AuthorEmail { get; init; }
+
+    /// <summary>发表评论的用户；<see langword="null"/> 不限。</summary>
+    public long? UserId { get; init; }
+
     /// <summary>页码，从 1 起。</summary>
     public int Page { get; init; } = 1;
 
@@ -286,6 +292,11 @@ public sealed record CommentSaveResult
 /// <param name="Content">所属内容。</param>
 public sealed record CommentSaving(CommentDraft Draft, Comment? Before, Content Content) : VetoableArgs;
 
+/// <summary><c>Comment.Normalize</c> 的上下文。</summary>
+/// <param name="Before">修改前的评论；新建为 <see langword="null"/>。</param>
+/// <param name="Content">所属内容。</param>
+public sealed record CommentNormalizing(Comment? Before, Content Content);
+
 /// <summary>评论保存后。</summary>
 /// <param name="Comment">保存后的评论。</param>
 /// <param name="Before">修改前的评论；新建为 <see langword="null"/>。</param>
@@ -301,7 +312,14 @@ public sealed record CommentStatusChanged(Comment Comment, string? From, string 
 /// <summary>评论钩子。带键的钩子以所属内容的类型为键：<c>CommentHooks.Saved.For("post")</c>。</summary>
 public static class CommentHooks
 {
-    /// <summary>新评论的初始状态：缺省是「能审核评论的人直接通过，其他人待审核」；反垃圾插件可改成 spam。</summary>
+    /// <summary>
+    /// 校验通过之后、定状态之前：可改写草稿（名字、邮箱、网址、正文已规范化，正文尚未清洗）。新评论的 <c>Status</c> 为
+    /// <see langword="null"/> 表示调用方没指定、要由规则决定——「讨论」设置的分类规则（评论模块）就在这里把它填上；
+    /// 反垃圾插件要取服务、做 I/O 也挂这里。
+    /// </summary>
+    public static readonly KeyedAsyncFilterHook<CommentDraft, CommentNormalizing> Normalize = new("comment.normalize");
+
+    /// <summary>新评论的初始状态（同步、不取服务）：调用方没指定状态时，以 <c>Normalize</c> 给的状态（没给则「能审核评论的人直接通过，其他人待审核」）为输入，可改成 spam。</summary>
     public static readonly KeyedFilterHook<string, CommentDraft> InitialStatus = new("comment.initial-status");
 
     /// <summary>保存前，可否决。</summary>
@@ -320,7 +338,7 @@ public static class CommentHooks
 /// <summary>评论的读写入口。请求作用域服务。</summary>
 public interface ICommentStore
 {
-    /// <summary>保存（新建或修改）：内容要存在、已发布且开了评论；访客要有名字和邮箱；正文非空并按行内白名单清洗；<c>Comment.Saving</c> 可否决。</summary>
+    /// <summary>保存（新建或修改）：内容要存在、已发布且开了评论（含「讨论」设置的规则）；访客要有名字和邮箱（除非设置不要求）；正文非空并按行内白名单清洗；<c>Comment.Normalize</c> 可改写草稿，<c>Comment.Saving</c> 可否决。</summary>
     /// <param name="draft">草稿。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>

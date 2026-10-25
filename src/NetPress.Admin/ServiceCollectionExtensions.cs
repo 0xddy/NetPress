@@ -92,6 +92,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AccountService>();
             shell.TryAddSingleton<SiteStore>();
             shell.AddScoped<SiteSettingsService>();
+            shell.AddScoped<SiteOptionsService>();
             shell.AddScoped<PermalinkSettingsService>();
             shell.AddScoped<SetupService>();
             shell.AddScoped<PluginDetailService>();
@@ -165,7 +166,12 @@ public static class ServiceCollectionExtensions
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Settings, Label = "设置", Icon = "settings", Group = AdminMenuGroups.Manage, Order = 30, Capabilities = [Capabilities.SiteSettings] });
             menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:site", Label = "常规", Url = "/admin/settings", Order = 10 });
+            // 设置下的顺序照 WordPress：常规 10、撰写 20（AdminMenuService 按分类法有没有默认术语决定出不出）、阅读 30、讨论 40、媒体 50、固定链接 60、隐私 70；声明式设置页 100 起
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:reading", Label = "阅读", Url = AdminPaths.ReadingSettings, Order = 30 });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:discussion", Label = "讨论", Url = AdminPaths.DiscussionSettings, Order = 40 });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:media", Label = "媒体", Url = AdminPaths.MediaSettings, Order = 50 });
             menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:permalinks", Label = "固定链接", Url = AdminPaths.PermalinkSettings, Order = 60 });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:privacy", Label = "隐私", Url = AdminPaths.PrivacySettings, Order = 70 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = "工具", Icon = "tools", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteDiagnostics] });
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "jobs", Label = "任务队列", Url = "/admin/jobs", Order = 10 });

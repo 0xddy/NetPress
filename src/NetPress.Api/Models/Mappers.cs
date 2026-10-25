@@ -255,6 +255,7 @@ public sealed class ContentJson
                 ["body"] = JsonSerializer.SerializeToNode(unlocked ? content.Body : BlockTree.Empty, BlockTreeJsonContext.Default.BlockTree),
                 ["protected"] = content.IsProtected,
                 ["sticky"] = content.Sticky,
+                ["commentsOpen"] = content.CommentsOpen,
                 ["fields"] = JsonFields.ToNode(content.Fields),
                 ["terms"] = JsonFields.TermsToNode(content.Terms),
                 ["featuredMediaId"] = content.FeaturedMediaId,

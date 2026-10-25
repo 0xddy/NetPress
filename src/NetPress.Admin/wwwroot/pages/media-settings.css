@@ -248,6 +248,15 @@ html.np-modal-open { overflow: hidden; }
 .pg-site__format { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
 .pg-site__format .np-input { width: 15em; }
 .pg-site__preview { color: var(--npa-text-body); font-size: var(--npa-fs-md); }
+/* ── 阅读 / 讨论 / 媒体 / 隐私（options-reading / discussion / media / privacy.php）：句子里嵌着小数字框与下拉的那些行 ── */
+.pg-options__note { margin: 1em 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
+.pg-options__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.pg-options__num { width: 5.5em; }
+/* 「一个静态页面」下面缩进的两个下拉（同 WordPress 的 #front-static-pages ul） */
+.pg-options__sub { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0 24px; }
+.pg-options__links { display: flex; gap: 12px; margin: 4px 0 0; font-size: var(--npa-fs-md); }
+.np-check__text .pg-options__num { margin: 0 4px; }
+
 .pg-settings__table { gap: 0; }
 .pg-settings__none { margin: 1em 0; }
 .pg-settings__desc { margin: 1em 0 0; font-size: var(--npa-fs-md); line-height: 1.5; }

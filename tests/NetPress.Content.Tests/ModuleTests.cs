@@ -78,6 +78,39 @@ public sealed class ModuleTests
     }
 
     [Fact]
+    public async Task 关掉搜索引擎可见性后整站noindex()
+    {
+        // 「阅读」设置关掉可见性：每个前台页面都出 noindex,nofollow，盖掉按页面类型的 noindex,follow；分享卡片照旧，打开又回到原来的规则
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin)], cancellationToken: Ct);
+        await SeedAsync(site);
+        Assert.DoesNotContain("name=\"robots\"", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        await SaveVisibilityAsync(site, false);
+
+        const string NoIndex = "<meta name=\"robots\" content=\"noindex,nofollow\">";
+        Assert.Contains(NoIndex, (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains(NoIndex, (await site.SendAsync("/category/tech", Ct)).Body, StringComparison.Ordinal);
+        var post = (await site.SendAsync("/hello-world", Ct)).Body;
+        Assert.Contains(NoIndex, post, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"og:type\" content=\"article\">", post, StringComparison.Ordinal);
+
+        var missing = await site.SendAsync("/nope", Ct);
+        Assert.Equal(404, missing.StatusCode);
+        Assert.Contains(NoIndex, missing.Body, StringComparison.Ordinal);
+
+        // 搜索页本来就 noindex,follow：换成 noindex,nofollow，只出一条
+        var search = (await site.SendAsync("/search?q=x", Ct)).Body;
+        Assert.Contains(NoIndex, search, StringComparison.Ordinal);
+        Assert.DoesNotContain("content=\"noindex,follow\"", search, StringComparison.Ordinal);
+        Assert.Equal(1, Count(search, "name=\"robots\""));
+
+        await SaveVisibilityAsync(site, true);
+        Assert.DoesNotContain("name=\"robots\"", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains("<meta name=\"robots\" content=\"noindex,follow\">", (await site.SendAsync("/search?q=x", Ct)).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task RSS与Atom列出最新发布内容()
     {
         // /feed 出 RSS 2.0、/feed/atom 出 Atom 1.0，只含已发布内容；术语归档加 /feed 出该列表的 feed；设置能改条数与全文
@@ -227,6 +260,30 @@ public sealed class ModuleTests
     }
 
     [Fact]
+    public async Task 关掉搜索引擎可见性后robots只出Disallow且没有站点地图()
+    {
+        // 照 WordPress：blog_public = 0 时 robots.txt 只有 User-agent 与 Disallow: /（不带 Sitemap 行），整套站点地图不生成（404）
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SitemapsPlugin)], cancellationToken: Ct);
+        await SeedAsync(site);
+        await SaveVisibilityAsync(site, false);
+
+        var robots = await site.SendAsync("/robots.txt", Ct);
+        Assert.Equal(200, robots.StatusCode);
+        Assert.StartsWith("text/plain", robots.Headers.ContentType.ToString(), StringComparison.Ordinal);
+        Assert.Equal("User-agent: *\nDisallow: /\n", robots.Body);
+
+        Assert.Equal(404, (await site.SendAsync("/sitemap.xml", Ct)).StatusCode);
+        Assert.Equal(404, (await site.SendAsync("/sitemap-post.xml", Ct)).StatusCode);
+        Assert.Equal(404, (await site.SendAsync("/sitemap-tax-category.xml", Ct)).StatusCode);
+
+        // 打开又回来
+        await SaveVisibilityAsync(site, true);
+        Assert.Contains($"Sitemap: {BaseUrl}/sitemap.xml", (await site.SendAsync("/robots.txt", Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(200, (await site.SendAsync("/sitemap.xml", Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task 拦截不影响普通页面()
     {
         // 三个模块一起启用时，普通页面照常由主题渲染，不存在的路径照常 404
@@ -289,6 +346,14 @@ public sealed class ModuleTests
             PublishedAt = new DateTimeOffset(2025, 12, 29, 0, 0, 0, TimeSpan.Zero),
         }, Ct);
         _ = await contents.SaveAsync(new ContentDraft(PostsPlugin.PostType) { Title = "Draft Post", Slug = "draft-post", Status = ContentStatus.Draft }, Ct);
+    }
+
+    /// <summary>改「阅读」设置里的「对搜索引擎的可见性」。</summary>
+    private static async Task SaveVisibilityAsync(TestSite site, bool visible)
+    {
+        await using var scope = site.CreateScope();
+        var options = scope.ServiceProvider.GetRequiredService<ISiteOptions>();
+        await options.SaveReadingAsync(await options.ReadingAsync(Ct) with { SearchEngineVisible = visible }, Ct);
     }
 
     private static JsonElement Element(string json)

@@ -16,4 +16,19 @@ internal static partial class MediaLog
 
     [LoggerMessage(EventId = 503, Level = LogLevel.Warning, Message = "删除媒体文件 {Path} 失败，已跳过")]
     public static partial void DeleteFileFailed(ILogger logger, Exception exception, string path);
+
+    [LoggerMessage(EventId = 504, Level = LogLevel.Debug, Message = "媒体 {Path} 生成了 {Count} 档派生尺寸")]
+    public static partial void Derived(ILogger logger, string path, int count);
+
+    [LoggerMessage(EventId = 505, Level = LogLevel.Warning, Message = "生成 {Path} 的派生尺寸失败，只留原图")]
+    public static partial void DeriveFailed(ILogger logger, Exception exception, string path);
+
+    [LoggerMessage(EventId = 506, Level = LogLevel.Warning, Message = "重做派生尺寸：媒体 {Id} 的原件 {Path} 不在存储里")]
+    public static partial void OriginalMissing(ILogger logger, long id, string path);
+
+    [LoggerMessage(EventId = 507, Level = LogLevel.Warning, Message = "解码 {MimeType} 失败，不生成派生尺寸")]
+    public static partial void DecodeFailed(ILogger logger, string mimeType);
+
+    [LoggerMessage(EventId = 508, Level = LogLevel.Warning, Message = "编码 {Size} 档（{MimeType}）失败，跳过这一档")]
+    public static partial void EncodeFailed(ILogger logger, string size, string mimeType);
 }

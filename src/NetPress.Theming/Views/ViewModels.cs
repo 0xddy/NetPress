@@ -29,6 +29,9 @@ public sealed class SiteView
 
     /// <summary>Logo（媒体随阶段 3 加入）。</summary>
     public ImageView? Logo { get; init; }
+
+    /// <summary>隐私政策页的地址（「隐私」设置里选了并已发布才有）。</summary>
+    public string? PrivacyPolicyUrl { get; init; }
 }
 
 /// <summary><c>request</c>：当前 URL、页码、条件标志、body_class。</summary>
@@ -57,6 +60,9 @@ public sealed class RequestView
 
     /// <summary>是否首页。</summary>
     public bool IsFrontPage { get; init; }
+
+    /// <summary>是不是「阅读」设置里选的文章页（文章列表）。</summary>
+    public bool IsPostsPage { get; init; }
 
     /// <summary>是否搜索。</summary>
     public bool IsSearch { get; init; }
@@ -407,14 +413,60 @@ public sealed class CommentView
     /// <summary>是否登录用户发的。</summary>
     public bool IsByUser { get; init; }
 
+    /// <summary>作者填的网址（登录用户取账户的「站点」）；没有为 <see langword="null"/>。</summary>
+    public string? AuthorUrl { get; init; }
+
+    /// <summary>作者头像的地址；关了头像、或者是访客（头像由主题给默认图）时为 <see langword="null"/>。</summary>
+    public string? AvatarUrl { get; init; }
+
     /// <summary>正文（受限 HTML，已清洗）。</summary>
     public required Html Body { get; init; }
 
     /// <summary>发表时间。</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
+    /// <summary>层数，顶层为 1。</summary>
+    public int Depth { get; init; } = 1;
+
+    /// <summary>还能回复这条（层数没到「讨论」设置的嵌套上限）。</summary>
+    public bool CanReply { get; init; }
+
+    /// <summary>回复这条的地址（<c>?replytocom=</c>，同 WordPress）；<see cref="CanReply"/> 为假时是 <see langword="null"/>。</summary>
+    public string? ReplyUrl { get; init; }
+
     /// <summary>回复。</summary>
     public List<CommentView> Replies { get; init; } = [];
+}
+
+/// <summary>某条内容的评论区：本页的顶级评论（含回复）、分页、头像开关与「正在回复」。</summary>
+public sealed class CommentsView
+{
+    /// <summary>空评论区。</summary>
+    public static CommentsView Empty { get; } = new();
+
+    /// <summary>本页的顶级评论（模板里的 <c>comments</c>）。</summary>
+    public List<CommentView> Items { get; init; } = [];
+
+    /// <summary>分页（模板里的 <c>comment_pagination</c>）；没开分页为 <see langword="null"/>。</summary>
+    public PaginationView? Pagination { get; init; }
+
+    /// <summary>显示头像（模板里的 <c>show_avatars</c>）。</summary>
+    public bool ShowAvatars { get; init; }
+
+    /// <summary>必须登录才能评论。</summary>
+    public bool RequireLogin { get; init; }
+
+    /// <summary>评论者必须填名字和邮箱。</summary>
+    public bool RequireNameEmail { get; init; }
+
+    /// <summary>嵌套上限，1 为不嵌套。</summary>
+    public int ThreadDepth { get; init; } = 1;
+
+    /// <summary>「取消回复」回到的地址（当前内容的当前评论页）。</summary>
+    public string CancelReplyUrl { get; init; } = "";
+
+    /// <summary>正在回复的评论（<c>?replytocom=</c> 指到的那条，必须是本页的、层数还够）；不是回复为 <see langword="null"/>。</summary>
+    public CommentView? ReplyTo { get; init; }
 }
 
 /// <summary>JSON 值到模板可见对象的转换：字符串、数字、布尔、空、列表、字典。</summary>

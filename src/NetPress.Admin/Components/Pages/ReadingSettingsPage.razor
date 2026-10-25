@@ -1,0 +1,164 @@
+@* 阅读设置（照 WordPress options-reading.php 的行序）：您的主页显示（最新文章 / 静态页面 + 主页与文章页两个下拉）、
+   博客页面至多显示 N 篇文章、Feed 中显示最近 N 项、Feed 中的每篇文章包含（全文 / 摘要）、对搜索引擎的可见性。
+   Feed 那两行按 WordPress 放在这一页，但存的是 Feeds 模块自己的设置键（合并着写，不碰模块放进去的别的属性）。
+   整页一张静态表单，Blazor 的表单处理接 POST；校验没过就用用户填的值回到页面，错误进汇总与控件下方；
+   成功照 WordPress 回 ?settings-updated=true，标题下出可关闭的「设置已保存。」，地址栏随即去掉这个参数。
+   校验与 PUT /api/v1/settings/reading 一致。WordPress 的「对所有人公开 / 仅我自己」（blog_public 的第三档）NetPress 没有，不画。 *@
+@page "/admin/settings/reading"
+@inherits AdminPage
+@using NetPress.Settings
+@inject SiteOptionsService Options
+@inject NavigationManager Navigation
+<PageTitle>阅读设置 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="阅读设置" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_input is null)
+{
+  return;
+}
+@{
+  var input = _input;
+  var isPage = input.FrontPage == FrontPageMode.Page;
+}
+<NpPageHeader Title="阅读设置" />
+@if (Updated && _errors.Count == 0)
+{
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="设置已保存。" data-np-canonical="@AdminPaths.ReadingSettings" />
+}
+
+<form method="post" @formname="reading" @onsubmit="SubmitAsync" class="pg-options">
+  <AntiforgeryToken />
+  @if (_errors.Count > 0)
+  {
+    <NpErrorSummary Errors="@([.. _errors.Values])" Anchors="@([.. _errors.Keys.Select(FieldId)])" />
+  }
+
+  <NpSettings>
+    <NpSettingsRow Label="您的主页显示">
+      <fieldset class="np-fieldset">
+        <legend class="np-sr">您的主页显示</legend>
+        <div class="np-choice-list">
+          <label class="np-check">
+            <input type="radio" name="frontPage" value="posts" checked="@(!isPage)" />
+            <span class="np-check__text">您的最新文章</span>
+          </label>
+          <label class="np-check">
+            <input type="radio" name="frontPage" value="page" checked="@isPage" />
+            <span class="np-check__text">一个静态页面（选择如下）</span>
+          </label>
+        </div>
+        <div class="pg-options__sub">
+          <p class="pg-options__line">
+            <label for="np-front-page">主页：</label>
+            <NpSelect Id="np-front-page" Name="frontPageId" Value="@SiteOptionsService.Selected(input.FrontPageId)" Options="_pages" Error="@Error("frontPageId")" />
+          </p>
+          <p class="pg-options__line">
+            <label for="np-posts-page">文章页：</label>
+            <NpSelect Id="np-posts-page" Name="postsPageId" Value="@SiteOptionsService.Selected(input.PostsPageId)" Options="_pages" Error="@Error("postsPageId")" />
+          </p>
+        </div>
+      </fieldset>
+    </NpSettingsRow>
+    <NpSettingsRow For="np-posts-per-page" Label="博客页面至多显示">
+      <p class="pg-options__line">
+        <input class="np-input np-input--sm pg-options__num" type="number" id="np-posts-per-page" name="postsPerPage" value="@SiteOptionsService.Str(input.PostsPerPage)" min="1" max="200" step="1" />
+        <span>篇文章</span>
+      </p>
+      @Issue("postsPerPage")
+    </NpSettingsRow>
+    <NpSettingsRow For="np-feed-items" Label="Feed 中显示最近">
+      <p class="pg-options__line">
+        <input class="np-input np-input--sm pg-options__num" type="number" id="np-feed-items" name="feedItems" value="@SiteOptionsService.Str(input.FeedItems)" min="1" max="100" step="1" />
+        <span>项</span>
+      </p>
+      @Issue("feedItems")
+    </NpSettingsRow>
+    <NpSettingsRow Label="Feed 中的每篇文章包含">
+      <fieldset class="np-fieldset">
+        <legend class="np-sr">Feed 中的每篇文章包含</legend>
+        <div class="np-choice-list">
+          <label class="np-check">
+            <input type="radio" name="feedContent" value="full" checked="@input.FeedFullText" />
+            <span class="np-check__text">全文</span>
+          </label>
+          <label class="np-check">
+            <input type="radio" name="feedContent" value="excerpt" checked="@(!input.FeedFullText)" />
+            <span class="np-check__text">摘要</span>
+          </label>
+        </div>
+      </fieldset>
+    </NpSettingsRow>
+    <NpSettingsRow Label="对搜索引擎的可见性">
+      <NpCheckbox Name="discourageSearch" Value="@(!input.SearchEngineVisible)" Text="建议搜索引擎不索引本站点" Help="由搜索引擎自行决定是否遵守这个请求。" />
+    </NpSettingsRow>
+  </NpSettings>
+
+  <NpSaveBar Static SaveLabel="保存更改" />
+</form>
+
+@code {
+    private static readonly IReadOnlyDictionary<string, string> NoErrors = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    private ReadingInput? _input;
+    private IReadOnlyList<NpOption> _pages = [];
+    private IReadOnlyDictionary<string, string> _errors = NoErrors;
+
+    /// <summary>刚保存完（WordPress 的 settings-updated=true）。</summary>
+    [SupplyParameterFromQuery(Name = "settings-updated")]
+    public string? SettingsUpdated { get; set; }
+
+    private bool Updated => SettingsUpdated == "true" && HttpContext is { } http && !HttpMethods.IsPost(http.Request.Method);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(Capabilities.SiteSettings))
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交）
+        _input = await Options.ReadingAsync(cancellationToken);
+        _pages = await Options.PagesAsync(draftsToo: false, cancellationToken);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (HttpContext is null || _input is null)
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext.RequestAborted;
+        var input = SiteOptionsService.ReadReading(HttpContext.Request.Form, _input);
+        _input = input;
+        var outcome = await Options.SaveReadingAsync(input, cancellationToken);
+        if (outcome.Saved)
+        {
+            Navigation.NavigateTo(AdminPaths.ReadingSettings + "?settings-updated=true");
+            return;
+        }
+
+        _errors = outcome.FieldErrors;
+    }
+
+    private string? Error(string field) => _errors.TryGetValue(field, out var message) ? message : null;
+
+    /// <summary>行内控件（数字 + 单位）下面的错误：NpSettingsRow 的 Error 只接一个控件，这里自己写一条。</summary>
+    private RenderFragment? Issue(string field) => Error(field) is not { } message ? null : __builder =>
+    {
+        <span class="np-field-error" id="@(FieldId(field) + "-error")"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@message</span>
+    };
+
+    private static string FieldId(string field) => field switch
+    {
+        "frontPageId" => "np-front-page",
+        "postsPageId" => "np-posts-page",
+        "feedItems" => "np-feed-items",
+        _ => "np-posts-per-page",
+    };
+}

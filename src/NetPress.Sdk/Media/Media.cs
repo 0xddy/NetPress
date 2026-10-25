@@ -268,6 +268,15 @@ public interface IMediaLibrary
     /// <param name="size">尺寸名；<see langword="null"/> 为原件。</param>
     /// <returns>地址。</returns>
     string UrlFor(MediaItem item, string? size = null);
+
+    /// <summary>
+    /// 按当前的「媒体」设置重做派生尺寸：原件还在就重新缩，不再需要的旧派生文件删掉，<c>Variants</c> 整列重写。
+    /// 「媒体」设置改了之后由任务 <c>media.regenerate</c> 调用。
+    /// </summary>
+    /// <param name="id">媒体 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>重做后的媒体；不存在为 <see langword="null"/>（不是图片、原件丢了时原样返回）。</returns>
+    Task<MediaItem?> RegenerateAsync(long id, CancellationToken cancellationToken = default);
 }
 
 /// <summary>文件存储（20「媒体」）：本地磁盘，或 S3 兼容存储。每个 Shell 一份。</summary>
@@ -335,6 +344,42 @@ public interface IImageSizeRegistry : IRegistry
     /// <param name="name">尺寸名。</param>
     /// <returns>尺寸；没有为 <see langword="null"/>。</returns>
     ImageSize? Find(string name);
+}
+
+/// <summary>一个派生尺寸缩好的图片。</summary>
+/// <param name="Content">编码后的文件内容。</param>
+/// <param name="Width">实际宽。</param>
+/// <param name="Height">实际高。</param>
+/// <param name="MimeType">输出类型（jpeg / png / webp 按原格式；gif 取第一帧出 png）。</param>
+public sealed record ImageResizeResult(ReadOnlyMemory<byte> Content, int Width, int Height, string MimeType);
+
+/// <summary>一次派生的结果：方向转正后的原图宽高，加缩好的各档。</summary>
+/// <param name="SourceWidth">原图宽（EXIF 方向转正后；0 表示没解开）。</param>
+/// <param name="SourceHeight">原图高（EXIF 方向转正后）。</param>
+/// <param name="Sizes">尺寸名 → 缩好的图片；跳过的档（会放大、解不开）不在里面。</param>
+public sealed record ImageResizeSet(int SourceWidth, int SourceHeight, IReadOnlyDictionary<string, ImageResizeResult> Sizes)
+{
+    /// <summary>什么都没缩。</summary>
+    public static ImageResizeSet Empty { get; } = new(0, 0, new Dictionary<string, ImageResizeResult>(StringComparer.Ordinal));
+}
+
+/// <summary>
+/// 图像缩放（20「媒体」）：把原图按注册的尺寸缩成派生文件。每个 Shell 一份，插件可以注册自己的实现换掉核心的 SkiaSharp 版。
+/// </summary>
+public interface IImageResizer
+{
+    /// <summary>这个类型能不能缩（SVG、AVIF/HEIC、音视频不行）。</summary>
+    /// <param name="mimeType">按魔数识别出来的类型。</param>
+    /// <returns>能缩为 <see langword="true"/>。</returns>
+    bool Supports(string mimeType);
+
+    /// <summary>解码一次、EXIF 方向转正，再按每一档缩放。不放大：原图比目标小的那一档不出文件（同 WordPress）。</summary>
+    /// <param name="source">原图内容。</param>
+    /// <param name="mimeType">按魔数识别出来的类型。</param>
+    /// <param name="sizes">要缩的档（宽或高为 0 表示那一边不限）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果；类型不支持或解不开时为 <see cref="ImageResizeSet.Empty"/>。</returns>
+    Task<ImageResizeSet> ResizeAsync(ReadOnlyMemory<byte> source, string mimeType, IReadOnlyList<ImageSize> sizes, CancellationToken cancellationToken = default);
 }
 
 /// <summary>核心预置的尺寸名。</summary>

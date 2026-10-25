@@ -115,8 +115,13 @@ public static class CommentEndpoints
             returnUrl = "/";
         }
 
-        // 内容别名可能带中文：Location 头只能是 ASCII
-        return Results.Redirect(LocalUrls.EncodeNonAscii(returnUrl) + "#comment-" + result.Comment!.Id.ToString(CultureInfo.InvariantCulture));
+        // 内容别名可能带中文：Location 头只能是 ASCII。待审的评论前台看不见，所以回到评论区并带上 unapproved（同 WordPress），由模板提示「正在等待审核」
+        var comment = result.Comment!;
+        var id = comment.Id.ToString(CultureInfo.InvariantCulture);
+        var target = LocalUrls.EncodeNonAscii(returnUrl);
+        return Results.Redirect(comment.IsApproved
+            ? target + "#comment-" + id
+            : target + (target.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "unapproved=" + id + "#comments");
     }
 
     private static async Task<IResult> SetStatusAsync(long id, CommentStatusRequest body, ICommentStore comments, CancellationToken cancellationToken)

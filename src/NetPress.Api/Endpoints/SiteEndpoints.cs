@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Mail;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
@@ -34,6 +35,30 @@ public static class SiteEndpoints
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapPut("/general", UpdateGeneralAsync).WithName("UpdateGeneralSettings")
             .WithSummary("改常规设置：只改给了的字段；角色要存在，日期 / 时间格式要能用，weekStart 是 0–6（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
+        settings.MapGet("/reading", GetReadingAsync).WithName("GetReadingSettings")
+            .WithSummary("阅读设置：主页显示什么、文章页、每页篇数、对搜索引擎的可见性（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
+        settings.MapPut("/reading", UpdateReadingAsync).WithName("UpdateReadingSettings")
+            .WithSummary("改阅读设置：只改给了的字段；静态主页要选一个已发布页面，主页与文章页不能同一个（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
+        settings.MapGet("/discussion", GetDiscussionAsync).WithName("GetDiscussionSettings")
+            .WithSummary("讨论设置：评论的开关、嵌套与分页、审核与禁用关键词、通知、头像（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
+        settings.MapPut("/discussion", UpdateDiscussionAsync).WithName("UpdateDiscussionSettings")
+            .WithSummary("改讨论设置：只改给了的字段；嵌套 1–10 层、每页 1–500 条、天数与链接数不能是负的（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
+        settings.MapGet("/media", GetMediaAsync).WithName("GetMediaSettings")
+            .WithSummary("媒体设置：三档派生尺寸与上传目录的组织方式（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
+        settings.MapPut("/media", UpdateMediaAsync).WithName("UpdateMediaSettings")
+            .WithSummary("改媒体设置：只改给了的字段；尺寸是 0–10000（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
+        settings.MapGet("/privacy", GetPrivacyAsync).WithName("GetPrivacySettings")
+            .WithSummary("隐私设置：隐私政策页面（要 settings:site）")
+            .RequireCapability(Capabilities.SiteSettings);
+        settings.MapPut("/privacy", UpdatePrivacyAsync).WithName("UpdatePrivacySettings")
+            .WithSummary("改隐私设置：policyPageId 要是一个存在的页面，0 表示不设（要 settings:site）")
             .RequireCapability(Capabilities.SiteSettings);
         SettingsPageEndpoints.Map(settings);
 
@@ -128,6 +153,222 @@ public static class SiteEndpoints
         await general.SaveAsync(saved, cancellationToken);
         return Results.Ok(Mapped(saved));
     }
+
+    private static async Task<IResult> GetReadingAsync(ISiteOptions options, CancellationToken cancellationToken) =>
+        Results.Ok(Mapped(await options.ReadingAsync(cancellationToken)));
+
+    /// <summary>改「阅读」：静态主页要选一个已发布页面，文章页也要是已发布页面且不能和主页同一个，每页篇数 1–200。</summary>
+    private static async Task<IResult> UpdateReadingAsync(ReadingSettingsRequest body, ISiteOptions options, IContentStore contents, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var current = await options.ReadingAsync(cancellationToken);
+        var mode = current.FrontPage;
+        if (body.FrontPage is { Length: > 0 } given)
+        {
+            if (string.Equals(given, "page", StringComparison.OrdinalIgnoreCase))
+            {
+                mode = FrontPageMode.Page;
+            }
+            else if (string.Equals(given, "posts", StringComparison.OrdinalIgnoreCase))
+            {
+                mode = FrontPageMode.Posts;
+            }
+            else
+            {
+                return Problems.BadRequest("frontPage 只能是 posts 或 page", ["frontPage"]);
+            }
+        }
+
+        var frontPageId = body.FrontPageId is { } front ? (front > 0 ? front : null) : current.FrontPageId;
+        var postsPageId = body.PostsPageId is { } posts ? (posts > 0 ? posts : null) : current.PostsPageId;
+        var postsPerPage = body.PostsPerPage ?? current.PostsPerPage;
+        if (mode == FrontPageMode.Page && frontPageId is null)
+        {
+            return Problems.BadRequest("要给 frontPageId", ["frontPageId"]);
+        }
+
+        if (mode == FrontPageMode.Page && !await IsPublishedPageAsync(contents, frontPageId!.Value, cancellationToken))
+        {
+            return Problems.BadRequest("frontPageId 不是一个已发布的页面", ["frontPageId"]);
+        }
+
+        if (postsPageId is { } postsPage)
+        {
+            if (!await IsPublishedPageAsync(contents, postsPage, cancellationToken))
+            {
+                return Problems.BadRequest("postsPageId 不是一个已发布的页面", ["postsPageId"]);
+            }
+
+            if (postsPage == frontPageId)
+            {
+                return Problems.BadRequest("主页和文章页不能是同一个页面", ["postsPageId"]);
+            }
+        }
+
+        if (postsPerPage is < 1 or > 200)
+        {
+            return Problems.BadRequest("postsPerPage 要在 1 到 200 之间", ["postsPerPage"]);
+        }
+
+        var saved = current with
+        {
+            FrontPage = mode,
+            FrontPageId = frontPageId,
+            PostsPageId = postsPageId,
+            PostsPerPage = postsPerPage,
+            SearchEngineVisible = body.SearchEngineVisible ?? current.SearchEngineVisible,
+        };
+        await options.SaveReadingAsync(saved, cancellationToken);
+        return Results.Ok(Mapped(saved));
+    }
+
+    private static async Task<IResult> GetDiscussionAsync(ISiteOptions options, CancellationToken cancellationToken) =>
+        Results.Ok(Mapped(await options.DiscussionAsync(cancellationToken)));
+
+    /// <summary>改「讨论」：嵌套 1–10 层、每页 1–500 条、天数与链接数不能是负的；两个关键词列表整列替换（按行去空白、去空、去重）。</summary>
+    private static async Task<IResult> UpdateDiscussionAsync(DiscussionSettingsRequest body, ISiteOptions options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var current = await options.DiscussionAsync(cancellationToken);
+        var saved = current with
+        {
+            AllowComments = body.AllowComments ?? current.AllowComments,
+            RequireNameEmail = body.RequireNameEmail ?? current.RequireNameEmail,
+            RequireLogin = body.RequireLogin ?? current.RequireLogin,
+            AutoCloseDays = body.AutoCloseDays ?? current.AutoCloseDays,
+            ThreadDepth = body.ThreadDepth ?? current.ThreadDepth,
+            Paginate = body.Paginate ?? current.Paginate,
+            CommentsPerPage = body.CommentsPerPage ?? current.CommentsPerPage,
+            NewestFirst = body.NewestFirst ?? current.NewestFirst,
+            ModerateAll = body.ModerateAll ?? current.ModerateAll,
+            ApproveKnown = body.ApproveKnown ?? current.ApproveKnown,
+            MaxLinks = body.MaxLinks ?? current.MaxLinks,
+            ModerationKeys = body.ModerationKeys is null ? current.ModerationKeys : Keys(body.ModerationKeys),
+            Blocklist = body.Blocklist is null ? current.Blocklist : Keys(body.Blocklist),
+            ShowAvatars = body.ShowAvatars ?? current.ShowAvatars,
+            NotifyAuthor = body.NotifyAuthor ?? current.NotifyAuthor,
+            NotifyModeration = body.NotifyModeration ?? current.NotifyModeration,
+        };
+        if (saved.AutoCloseDays < 0)
+        {
+            return Problems.BadRequest("autoCloseDays 不能是负数", ["autoCloseDays"]);
+        }
+
+        if (saved.ThreadDepth is < 1 or > 10)
+        {
+            return Problems.BadRequest("threadDepth 要在 1 到 10 之间", ["threadDepth"]);
+        }
+
+        if (saved.CommentsPerPage is < 1 or > 500)
+        {
+            return Problems.BadRequest("commentsPerPage 要在 1 到 500 之间", ["commentsPerPage"]);
+        }
+
+        if (saved.MaxLinks < 0)
+        {
+            return Problems.BadRequest("maxLinks 不能是负数", ["maxLinks"]);
+        }
+
+        await options.SaveDiscussionAsync(saved, cancellationToken);
+        return Results.Ok(Mapped(saved));
+    }
+
+    private static async Task<IResult> GetMediaAsync(ISiteOptions options, CancellationToken cancellationToken) =>
+        Results.Ok(Mapped(await options.MediaAsync(cancellationToken)));
+
+    /// <summary>改「媒体」：六个尺寸都要在 0 到 10000 之间。</summary>
+    private static async Task<IResult> UpdateMediaAsync(MediaSettingsRequest body, ISiteOptions options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var current = await options.MediaAsync(cancellationToken);
+        var saved = current with
+        {
+            ThumbnailWidth = body.ThumbnailWidth ?? current.ThumbnailWidth,
+            ThumbnailHeight = body.ThumbnailHeight ?? current.ThumbnailHeight,
+            ThumbnailCrop = body.ThumbnailCrop ?? current.ThumbnailCrop,
+            MediumWidth = body.MediumWidth ?? current.MediumWidth,
+            MediumHeight = body.MediumHeight ?? current.MediumHeight,
+            LargeWidth = body.LargeWidth ?? current.LargeWidth,
+            LargeHeight = body.LargeHeight ?? current.LargeHeight,
+            OrganizeByDate = body.OrganizeByDate ?? current.OrganizeByDate,
+        };
+        foreach (var (field, value) in new[]
+        {
+            ("thumbnailWidth", saved.ThumbnailWidth),
+            ("thumbnailHeight", saved.ThumbnailHeight),
+            ("mediumWidth", saved.MediumWidth),
+            ("mediumHeight", saved.MediumHeight),
+            ("largeWidth", saved.LargeWidth),
+            ("largeHeight", saved.LargeHeight),
+        })
+        {
+            if (value is < 0 or > MaxImageSize)
+            {
+                return Problems.BadRequest($"{field} 要在 0 到 {MaxImageSize.ToString(CultureInfo.InvariantCulture)} 之间", [field]);
+            }
+        }
+
+        await options.SaveMediaAsync(saved, cancellationToken);
+        return Results.Ok(Mapped(saved));
+    }
+
+    private static async Task<IResult> GetPrivacyAsync(ISiteOptions options, CancellationToken cancellationToken) =>
+        Results.Ok(new PrivacySettingsResponse((await options.PrivacyAsync(cancellationToken)).PolicyPageId));
+
+    /// <summary>改「隐私」：<c>policyPageId</c> 要是一个存在的页面（草稿也行，同 WordPress），0 表示不设。</summary>
+    private static async Task<IResult> UpdatePrivacyAsync(PrivacySettingsRequest body, ISiteOptions options, IContentStore contents, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var current = await options.PrivacyAsync(cancellationToken);
+        var pageId = body.PolicyPageId is { } given ? (given > 0 ? given : null) : current.PolicyPageId;
+        if (pageId is { } id && await contents.GetAsync(id, cancellationToken) is not { Type: PageType })
+        {
+            return Problems.BadRequest("policyPageId 不是一个页面", ["policyPageId"]);
+        }
+
+        var saved = current with { PolicyPageId = pageId };
+        await options.SavePrivacyAsync(saved, cancellationToken);
+        return Results.Ok(new PrivacySettingsResponse(saved.PolicyPageId));
+    }
+
+    /// <summary>页面的内容类型名。</summary>
+    private const string PageType = "page";
+
+    /// <summary>派生尺寸的上限（同后台媒体设置页）。</summary>
+    private const int MaxImageSize = 10000;
+
+    private static async Task<bool> IsPublishedPageAsync(IContentStore contents, long id, CancellationToken cancellationToken) =>
+        await contents.GetAsync(id, cancellationToken) is { Type: PageType, Status: ContentStatus.Published };
+
+    /// <summary>关键词整列替换时的清洗（同后台页：去空白、去空行、去重）。</summary>
+    private static IReadOnlyList<string> Keys(IEnumerable<string> values) =>
+        [.. values.Select(static value => value?.Trim() ?? "").Where(static value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    private static ReadingSettingsResponse Mapped(ReadingSettings settings) =>
+        new(settings.FrontPage == FrontPageMode.Page ? "page" : "posts", settings.FrontPageId, settings.PostsPageId, settings.PostsPerPage, settings.SearchEngineVisible);
+
+    private static DiscussionSettingsResponse Mapped(DiscussionSettings settings) => new()
+    {
+        AllowComments = settings.AllowComments,
+        RequireNameEmail = settings.RequireNameEmail,
+        RequireLogin = settings.RequireLogin,
+        AutoCloseDays = settings.AutoCloseDays,
+        ThreadDepth = settings.ThreadDepth,
+        Paginate = settings.Paginate,
+        CommentsPerPage = settings.CommentsPerPage,
+        NewestFirst = settings.NewestFirst,
+        ModerateAll = settings.ModerateAll,
+        ApproveKnown = settings.ApproveKnown,
+        MaxLinks = settings.MaxLinks,
+        ModerationKeys = settings.ModerationKeys,
+        Blocklist = settings.Blocklist,
+        ShowAvatars = settings.ShowAvatars,
+        NotifyAuthor = settings.NotifyAuthor,
+        NotifyModeration = settings.NotifyModeration,
+    };
+
+    private static MediaSettingsResponse Mapped(MediaSettings settings) =>
+        new(settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop, settings.MediumWidth, settings.MediumHeight, settings.LargeWidth, settings.LargeHeight, settings.OrganizeByDate);
 
     private static GeneralSettingsResponse Mapped(GeneralSettings settings) =>
         new(settings.AdminEmail, settings.Membership, settings.DefaultRole, settings.DateFormat, settings.TimeFormat, (int)settings.WeekStart);

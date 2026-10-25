@@ -72,6 +72,9 @@ public sealed record Content
     /// <summary>是不是密码保护的。</summary>
     public bool IsProtected => Password is not null;
 
+    /// <summary>允许评论（WordPress 的 <c>comment_status</c>）：类型支持评论时才有意义；新内容按「讨论」设置的缺省。</summary>
+    public bool CommentsOpen { get; init; } = true;
+
     /// <summary>创建时间。</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
@@ -123,6 +126,7 @@ public sealed record Content
         PublishedAt = PublishedAt,
         Password = Password,
         Sticky = Sticky,
+        CommentsOpen = CommentsOpen,
     };
 }
 
@@ -189,6 +193,9 @@ public sealed record ContentDraft(string Type)
 
     /// <summary>置顶；类型没声明 <see cref="ContentFeature.Sticky"/> 时忽略。</summary>
     public bool Sticky { get; init; }
+
+    /// <summary>允许评论；<see langword="null"/> 表示新内容按「讨论」设置的缺省、已有内容不改。</summary>
+    public bool? CommentsOpen { get; init; }
 
     /// <summary>是否新内容。</summary>
     public bool IsNew => Id is null;

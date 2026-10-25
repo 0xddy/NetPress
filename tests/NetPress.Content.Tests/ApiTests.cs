@@ -517,8 +517,10 @@ public sealed class ResourceApiTests
         fields["__RequestVerificationToken"] = token;
         var submitted = await ApiClient.FormAsync(site, "/api/v1/comments/form", fields, ApiClient.Headers(("Cookie", csrfCookie)), Ct);
         Assert.Equal(StatusCodes.Status302Found, submitted.StatusCode);
-        // Location 头只能是 ASCII：中文别名要百分号编码（Kestrel 会拒绝带中文的头，内存管线不检查）
-        Assert.StartsWith("/%E8%AF%84%E8%AE%BA%E6%96%87#comment-", submitted.Headers.Location.ToString(), StringComparison.Ordinal);
+        // Location 头只能是 ASCII：中文别名要百分号编码（Kestrel 会拒绝带中文的头，内存管线不检查）。
+        // 访客的评论待审，前台看不见，所以回到评论区并带上 unapproved（同 WordPress），由模板提示「正在等待审核」
+        Assert.StartsWith("/%E8%AF%84%E8%AE%BA%E6%96%87?unapproved=", submitted.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.EndsWith("#comments", submitted.Headers.Location.ToString(), StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/comments/{guestId}", null, users.Editor, cancellationToken: Ct)).StatusCode);
 
         // 没启用评论模块：端点 404，页面没有表单

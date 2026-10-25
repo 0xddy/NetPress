@@ -27,7 +27,12 @@ public sealed class TemplateResolver(IFileProvider files)
 
         if (request.Content is { } content)
         {
-            var candidates = new List<string>(5);
+            var candidates = new List<string>(6);
+            if (request.Route.StaticFrontPage)
+            {
+                candidates.Add("front-page");   // 「阅读」设置选的静态首页：同 WordPress 先找 front-page
+            }
+
             if (!string.IsNullOrEmpty(content.Template))
             {
                 candidates.Add(content.Template);
@@ -43,6 +48,7 @@ public sealed class TemplateResolver(IFileProvider files)
         return request.Route.Kind switch
         {
             RouteKind.FrontPage => ["front-page", "home", "index"],
+            RouteKind.Archive when request.Route.PostsPage => ["home", "archive-post", "archive", "index"],   // 「阅读」设置选的文章页
             RouteKind.Archive when request.Route.Type is { } type => [$"archive-{type}", "archive", "index"],
             RouteKind.Archive => ["archive", "index"],
             RouteKind.TermArchive when request.Term is { } term => [$"taxonomy-{term.Taxonomy}-{term.Slug}", $"taxonomy-{term.Taxonomy}", "taxonomy", "archive", "index"],

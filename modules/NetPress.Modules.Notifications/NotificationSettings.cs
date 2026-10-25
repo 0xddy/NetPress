@@ -1,4 +1,3 @@
-using System.Text.Json;
 using NetPress.Settings;
 using NetPress.Users;
 
@@ -7,34 +6,21 @@ namespace NetPress.Modules.Notifications;
 /// <summary>
 /// 通知用到的设置。讨论设置是个普通 JSON 对象，缺键、读不懂都按缺省值走，所以装上模块不用先存设置；
 /// 管理员邮箱在常规设置里（<see cref="GeneralSettings"/>，常规选项页编辑）。
-/// 「讨论」设置页（41 第 3 周）编辑 <see cref="DiscussionKey"/>。
+/// 两个通知开关在「讨论」设置里（<c>netpress.discussion</c>）。
 /// </summary>
 public static class NotificationSettings
 {
-    /// <summary>讨论设置：<c>{ "notifyAuthor": true, "notifyModeration": true }</c>（同 WordPress 的 comments_notify / moderation_notify）。</summary>
-    public const string DiscussionKey = "netpress.discussion";
 
-    /// <summary>读讨论设置里的两个开关；没存过两个都开。</summary>
-    /// <param name="settings">设置存储。</param>
+    /// <summary>读「讨论」设置里的两个通知开关（<see cref="DiscussionSettings.NotifyAuthor"/> / <see cref="DiscussionSettings.NotifyModeration"/>；第 3 周起走 <see cref="ISiteOptions"/>）。</summary>
+    /// <param name="options">站点选项。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>开关。</returns>
-    public static async Task<DiscussionNotifications> DiscussionAsync(ISettingStore settings, CancellationToken cancellationToken = default)
+    public static async Task<DiscussionNotifications> DiscussionAsync(ISiteOptions options, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(settings);
-        var value = await settings.GetAsync(DiscussionKey, cancellationToken);
-        return new DiscussionNotifications(Flag(value, "notifyAuthor"), Flag(value, "notifyModeration"));
+        ArgumentNullException.ThrowIfNull(options);
+        var discussion = await options.DiscussionAsync(cancellationToken);
+        return new DiscussionNotifications(discussion.NotifyAuthor, discussion.NotifyModeration);
     }
-
-    /// <summary>读某个布尔属性；没有或读不懂算开。</summary>
-    private static bool Flag(JsonElement? value, string property) =>
-        value is not { ValueKind: JsonValueKind.Object } element
-        || !element.TryGetProperty(property, out var found)
-        || found.ValueKind switch
-        {
-            JsonValueKind.False => false,
-            JsonValueKind.True => true,
-            _ => true,
-        };
 }
 
 /// <summary>评论通知的两个开关。</summary>

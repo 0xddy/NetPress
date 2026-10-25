@@ -2,11 +2,13 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Media;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.UI;
 using NetPress.Users;
@@ -51,6 +53,12 @@ public sealed record ContentEditInput
 
     /// <summary>置顶（只有声明了 <see cref="ContentFeature.Sticky"/> 的类型有）。</summary>
     public bool Sticky { get; init; }
+
+    /// <summary>
+    /// 允许评论（表单字段 <c>commentsOpen=open</c>，同 WordPress「讨论」框的 <c>comment_status</c>）；
+    /// <see langword="null"/> 表示这张表单没有这个控件（<c>commentsPresent</c> 不在）——新内容按「讨论」设置的缺省、已有内容不动。
+    /// </summary>
+    public bool? CommentsOpen { get; init; }
 
     /// <summary>发布时间：定时（<see langword="true"/>）还是立即。</summary>
     public bool Later { get; init; }
@@ -324,7 +332,9 @@ public sealed class ContentEditService(
         }
 
         var denied = await DeniedAsync(type, existing, ContentOperation.Edit, user, cancellationToken);
-        var input = existing is null ? NewInput(user) : await FromContentAsync(existing, cancellationToken);
+        var input = existing is null
+            ? NewInput(user) with { CommentsOpen = type.Has(ContentFeature.Comments) ? await DefaultCommentsOpenAsync(cancellationToken) : null }
+            : await FromContentAsync(existing, cancellationToken);
         input = await ChooseEditorAsync(input, existing, editor, cancellationToken);
         return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions);
     }
@@ -397,6 +407,7 @@ public sealed class ContentEditService(
             Visibility = visibility,
             Password = visibility == "password" ? Text(form, "password") : null,
             Sticky = visibility == "public" && Text(form, "sticky") is not null,
+            CommentsOpen = form.ContainsKey("commentsPresent") ? Text(form, "commentsOpen") is not null : null,
             Later = Text(form, "when") == "later" || DateEdited(form),
             PublishBox = Text(form, "origDate") is not null,
             PublishedAtLocal = DateParts(form) ?? Text(form, "publishedAt"),
@@ -506,6 +517,8 @@ public sealed class ContentEditService(
             // 可见性：表单没有这组控件（自动保存、没有发布能力）就保留现在的密码与置顶
             Password = input.Visibility is not null && type.IsPublic ? input.Password : existing?.Password,
             Sticky = input.Visibility is not null && type.Has(ContentFeature.Sticky) ? input.Sticky : existing?.Sticky ?? false,
+            // 允许评论：类型支持且表单里有这个控件才写，否则交给内容库（新内容按「讨论」设置的缺省、已有内容不动）
+            CommentsOpen = type.Has(ContentFeature.Comments) ? input.CommentsOpen : null,
             Excerpt = input.Excerpt,
             Body = body,
             Fields = input.Fields,
@@ -609,7 +622,7 @@ public sealed class ContentEditService(
 
     /// <summary>
     /// 列表页的快速编辑（WordPress inline-save）：以这条内容现在的值为底，换上表单里的标题、别名、日期（年月日时分与打开时不同才算改了）、
-    /// 作者、密码 / 私密 / 置顶 / 状态（publish / future / pending / draft）、父级、排序、模板与术语；正文不动。
+    /// 作者、密码 / 私密 / 置顶 / 允许评论 / 状态（publish / future / pending / draft）、父级、排序、模板与术语；正文不动。
     /// 版本号用打开列表时那一行的，被别人改过就是冲突。
     /// </summary>
     /// <param name="type">内容类型。</param>
@@ -670,6 +683,12 @@ public sealed class ContentEditService(
             input = input with { Visibility = input.Password is not null ? "password" : "public" };
         }
 
+        // 允许评论：和置顶一样，复选框没勾时不提交，表单里另带 commentsPresent
+        if (form.ContainsKey("commentsPresent"))
+        {
+            input = input with { CommentsOpen = Text(form, "commentsOpen") is not null };
+        }
+
         if (form.ContainsKey("authorId"))
         {
             input = input with { AuthorId = Long(form, "authorId") ?? input.AuthorId };
@@ -715,7 +734,8 @@ public sealed class ContentEditService(
 
     /// <summary>
     /// 列表页的批量编辑（WordPress bulk_edit_posts）：每条以自己现在的值为底，只改表单里选了的——作者、父级（<c>-1</c> 无更改、<c>0</c> 无父级）、
-    /// 模板（留空无更改）、状态（留空无更改）、置顶（<c>sticky</c> / <c>unsticky</c>，留空无更改）；
+    /// 模板（留空无更改）、状态（留空无更改）、置顶（<c>sticky</c> / <c>unsticky</c>，留空无更改）、
+    /// 允许评论（<c>open</c> / <c>closed</c>，留空无更改）；
     /// 分层分类法：勾上的都挂上、仍是半选的（<c>terms.{分类法}.indeterminate</c>）各自保留、其余去掉；
     /// 不分层的把填的名字追加上去。逐条做对象级授权，没权限或失败的算失败、不中断。
     /// </summary>
@@ -748,6 +768,13 @@ public sealed class ContentEditService(
         {
             "sticky" => true,
             "unsticky" => false,
+            _ => (bool?)null,
+        };
+        // 允许评论（同 WordPress 批量编辑的 comment_status：open / closed，「— 无更改 —」是空值）
+        var commentsOpen = Text(form, "commentsOpen") switch
+        {
+            "open" => true,
+            "closed" => false,
             _ => (bool?)null,
         };
         foreach (var id in ids.Distinct())
@@ -783,6 +810,11 @@ public sealed class ContentEditService(
             if (sticky is { } stick)
             {
                 input = input with { Sticky = stick };
+            }
+
+            if (commentsOpen is { } comments)
+            {
+                input = input with { CommentsOpen = comments };
             }
 
             var termIds = new Dictionary<string, IReadOnlyList<long>>(input.TermIds, StringComparer.Ordinal);
@@ -996,6 +1028,10 @@ public sealed class ContentEditService(
 
     private static ContentEditInput NewInput(ClaimsPrincipal user) => new() { AuthorId = user.GetUserId(), Status = ContentStatus.Draft };
 
+    /// <summary>新内容「允许评论」的缺省：「讨论」设置里的那一项（同 WordPress 的 <c>default_comment_status</c>）。</summary>
+    private async Task<bool> DefaultCommentsOpenAsync(CancellationToken cancellationToken) =>
+        services.GetService<ISiteOptions>() is not { } options || (await options.DiscussionAsync(cancellationToken)).AllowComments;
+
     private async Task<ContentEditInput> FromContentAsync(Content content, CancellationToken cancellationToken)
     {
         var current = await terms.ForContentAsync(content.Id, cancellationToken);
@@ -1026,6 +1062,7 @@ public sealed class ContentEditService(
             Visibility = content.Status == ContentStatus.Private ? "private" : content.Password is not null ? "password" : "public",
             Password = content.Password,
             Sticky = content.Sticky,
+            CommentsOpen = content.CommentsOpen,
             Later = content.Status == ContentStatus.Scheduled,
             PublishedAtLocal = content.PublishedAt is { } at ? clock.Local(at).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture) : null,
             AuthorId = content.AuthorId,

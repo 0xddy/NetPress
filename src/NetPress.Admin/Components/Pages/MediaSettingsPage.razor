@@ -1,0 +1,122 @@
+@* 媒体设置（照 WordPress options-media.php）：图片尺寸三组（缩略图大小 + 裁剪、中等大小、大尺寸），再一组「上传文件」。
+   每组一行，宽 / 高两个小数字框并排（同 WordPress 的 small-text）。整页一张静态表单，Blazor 的表单处理接 POST；
+   校验没过回到页面带错误；成功回 ?settings-updated=true。校验与 PUT /api/v1/settings/media 一致。
+   改了尺寸只影响以后上传的图片（同 WordPress，不重新生成已有的）——这句写在页面上。 *@
+@page "/admin/settings/media"
+@inherits AdminPage
+@using NetPress.Settings
+@inject SiteOptionsService Options
+@inject NavigationManager Navigation
+<PageTitle>媒体设置 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="媒体设置" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_input is null)
+{
+  return;
+}
+@{
+  var m = _input;
+}
+<NpPageHeader Title="媒体设置" />
+@if (Updated && _errors.Count == 0)
+{
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="设置已保存。" data-np-canonical="@AdminPaths.MediaSettings" />
+}
+
+<form method="post" @formname="media" @onsubmit="SubmitAsync" class="pg-options">
+  <AntiforgeryToken />
+  @if (_errors.Count > 0)
+  {
+    <NpErrorSummary Errors="@([.. _errors.Values])" />
+  }
+
+  <h2 class="np-settings__title">图片尺寸</h2>
+  <p class="pg-options__note">改了只影响以后上传的图片。</p>
+  <NpSettings>
+    <NpSettingsRow Label="缩略图大小">
+      @Size("thumbnailWidth", "宽度", m.ThumbnailWidth)
+      @Size("thumbnailHeight", "高度", m.ThumbnailHeight)
+      <NpCheckbox Name="thumbnailCrop" Value="@m.ThumbnailCrop" Text="裁剪缩略图到精确尺寸（默认按比例缩放）" />
+    </NpSettingsRow>
+    <NpSettingsRow Label="中等大小">
+      @Size("mediumWidth", "最大宽度", m.MediumWidth)
+      @Size("mediumHeight", "最大高度", m.MediumHeight)
+    </NpSettingsRow>
+    <NpSettingsRow Label="大尺寸">
+      @Size("largeWidth", "最大宽度", m.LargeWidth)
+      @Size("largeHeight", "最大高度", m.LargeHeight)
+    </NpSettingsRow>
+  </NpSettings>
+
+  <h2 class="np-settings__title">上传文件</h2>
+  <NpSettings>
+    <NpSettingsRow Label="组织方式">
+      <NpCheckbox Name="organizeByDate" Value="@m.OrganizeByDate" Text="以年月为基础组织上传的文件" />
+    </NpSettingsRow>
+  </NpSettings>
+
+  <NpSaveBar Static SaveLabel="保存更改" />
+</form>
+
+@code {
+    private static readonly IReadOnlyDictionary<string, string> NoErrors = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    private MediaSettings? _input;
+    private IReadOnlyDictionary<string, string> _errors = NoErrors;
+
+    /// <summary>刚保存完。</summary>
+    [SupplyParameterFromQuery(Name = "settings-updated")]
+    public string? SettingsUpdated { get; set; }
+
+    private bool Updated => SettingsUpdated == "true" && HttpContext is { } http && !HttpMethods.IsPost(http.Request.Method);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(Capabilities.SiteSettings))
+        {
+            return;
+        }
+
+        _input = await Options.MediaAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (HttpContext is null || _input is null)
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext.RequestAborted;
+        var input = SiteOptionsService.ReadMedia(HttpContext.Request.Form, _input);
+        _input = input;
+        var outcome = await Options.SaveMediaAsync(input, cancellationToken);
+        if (outcome.Saved)
+        {
+            Navigation.NavigateTo(AdminPaths.MediaSettings + "?settings-updated=true");
+            return;
+        }
+
+        _errors = outcome.FieldErrors;
+    }
+
+    /// <summary>一个尺寸：标签 + 小数字框（同 WordPress 的 label + small-text）。</summary>
+    private RenderFragment Size(string name, string label, int value) => __builder =>
+    {
+        <p class="pg-options__line">
+          <label for="@("np-" + name)">@label</label>
+          <input class="np-input np-input--sm pg-options__num" type="number" id="@("np-" + name)" name="@name" value="@SiteOptionsService.Str(value)"
+                 min="0" max="@SiteOptionsService.MaxSize" step="1" aria-invalid="@(Error(name) is not null ? "true" : null)" />
+        </p>
+        @if (Error(name) is { } message)
+        {
+          <span class="np-field-error"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@message</span>
+        }
+    };
+
+    private string? Error(string field) => _errors.TryGetValue(field, out var message) ? message : null;
+}

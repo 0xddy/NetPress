@@ -122,7 +122,7 @@ public sealed class NotificationsTests
         var author = await UserAsync(site, "off-author", "off-author@example.com", CoreRoles.Author);
         var post = await PostAsync(site, "关掉通知", author.Id);
         await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"off-boss@example.com"}""");
-        await SaveSettingAsync(site, NotificationSettings.DiscussionKey, """{"notifyAuthor":false,"notifyModeration":false}""");
+        await SaveSettingAsync(site, DiscussionSettings.Key, """{"notifyAuthor":false,"notifyModeration":false}""");
 
         var before = Files(site);
         var pending = await GuestCommentAsync(site, post.Id, "丙", "bing@example.com", null, "不要通知我。");

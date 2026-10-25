@@ -429,6 +429,7 @@ public static class ContentEndpoints
         PublishedAt = body.PublishedAt ?? draft.PublishedAt,
         Password = body.Password is null ? draft.Password : (body.Password.Length == 0 ? null : body.Password),
         Sticky = body.Sticky ?? draft.Sticky,
+        CommentsOpen = body.CommentsOpen ?? draft.CommentsOpen,
         Version = body.Version ?? draft.Version,
     };
 

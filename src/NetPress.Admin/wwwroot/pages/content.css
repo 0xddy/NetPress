@@ -48,6 +48,7 @@
 .pg-inline__password .np-input { width: 8em; }
 .pg-inline__or { float: left; margin: 0.2em 6px 0.2em 0; line-height: 2.5; }
 .pg-inline__private { float: left; line-height: 2.5; }
+.pg-inline__comments { line-height: 2.5; }
 /* 状态 + 置顶也是一行（WordPress 的 label.alignleft） */
 .pg-inline__group:has(> .pg-inline__sticky) > .pg-inline__status { float: left; margin-right: 1em; }
 .pg-inline__sticky { float: left; line-height: 2.5; }

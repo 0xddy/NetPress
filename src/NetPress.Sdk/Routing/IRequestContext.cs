@@ -40,6 +40,9 @@ public interface IRequestContext
     /// <summary>是否首页。</summary>
     bool IsFrontPage { get; }
 
+    /// <summary>是不是「阅读」设置里选的文章页（文章列表页；首页显示最新文章时这里为假，用 <see cref="IsFrontPage"/>）。</summary>
+    bool IsPostsPage { get; }
+
     /// <summary>是否搜索结果。</summary>
     bool IsSearch { get; }
 

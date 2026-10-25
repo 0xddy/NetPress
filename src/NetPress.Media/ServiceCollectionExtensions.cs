@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using NetPress.Contents;
+using NetPress.Jobs;
 using NetPress.Kernel.Shells;
 using NetPress.Users;
 
@@ -13,8 +14,9 @@ namespace NetPress.Media;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// 注册 <c>media</c> 内容类型与图片尺寸注册表（每个 Shell 一份）、本地文件存储与媒体库（请求作用域），并把上传目录挂到 <see cref="MediaOptions.PublicPath"/> 下。
-    /// S3 兼容存储、派生尺寸任务、SVG 清洗随后加入。
+    /// 注册 <c>media</c> 内容类型与图片尺寸注册表（每个 Shell 一份）、本地文件存储、SkiaSharp 图像缩放与媒体库（请求作用域），
+    /// 任务 <c>media.regenerate</c> 登记进任务注册表，并把上传目录挂到 <see cref="MediaOptions.PublicPath"/> 下。
+    /// 要在 <c>AddNetPressJobs</c> 之后调用。S3 兼容存储与 SVG 清洗随后加入。
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <param name="configure">选项：上传目录、公开路径、大小与类型限制。</param>
@@ -32,17 +34,25 @@ public static class ServiceCollectionExtensions
             var settings = host.GetRequiredService<MediaOptions>();
             shell.AddSingleton(settings);
             shell.AddSingleton<IFileStore>(new LocalFileStore(settings.UploadsDirectory!, settings.PublicPath));
+            // 插件要换图像库，就在自己的 Configure 里再注册一个 IImageResizer（后注册的赢）
+            shell.AddSingleton<IImageResizer, SkiaImageResizer>();
             shell.AddScoped<IMediaLibrary, MediaLibrary>();
         }));
         services.AddSingleton<IShellPipelineContributor, UploadsPipeline>();
         return services;
     }
 
-    /// <summary><c>media</c> 内容类型（不公开、有标题与作者；作者能上传自己的，编辑与管理员管全部）与图片尺寸注册表。</summary>
+    /// <summary><c>media</c> 内容类型（不公开、有标题与作者；作者能上传自己的，编辑与管理员管全部）、图片尺寸注册表与重做派生尺寸的任务。</summary>
     private sealed class MediaRegistryContributor : IShellRegistryContributor
     {
         public void AddRegistries(RegistrySet registries, ShellBuildContext context)
         {
+            // 任务队列是可选依赖：没装（或 AddNetPressJobs 排在 AddNetPressMedia 之后）就没有「重做派生尺寸」任务，上传时的同步生成不受影响
+            if (registries.TryGet<IJobRegistry>(out var jobs))
+            {
+                jobs.Add<RegenerateImagesHandler, RegenerateImages>(MediaJobs.Regenerate, maxAttempts: MediaJobs.MaxAttempts);
+            }
+
             registries.Get<IContentTypeRegistry>().Add(MediaContentType.Name, static t => t
                 .Label("媒体")
                 .Supports(ContentFeature.Title | ContentFeature.Author)

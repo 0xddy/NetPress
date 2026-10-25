@@ -71,7 +71,7 @@ internal static class DatabaseAssertions
         await using var fixture = new ShellFixture();
         await using var site = await fixture.CreateSiteAsync(
             plugins: [typeof(EventsPlugin)],
-            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia().AddNetPressJobs().AddNetPressApi(),
+            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressJobs().AddNetPressMedia().AddNetPressApi(),
             cancellationToken: cancellationToken);
 
         await using var scope = site.CreateScope();

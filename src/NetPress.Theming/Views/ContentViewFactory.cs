@@ -1,3 +1,4 @@
+using System.Globalization;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents;
@@ -5,6 +6,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 using NetPress.Media;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Theming.Views;
@@ -21,6 +23,8 @@ public sealed class ContentViewFactory
     private readonly IMediaLibrary _media;
     private readonly ICommentStore _comments;
     private readonly IContentPasswordGate? _passwordGate;
+    private readonly ISiteOptions? _siteOptions;
+    private readonly TimeProvider _time;
 
     /// <summary>创建工厂。</summary>
     /// <param name="hooks">钩子。</param>
@@ -32,7 +36,9 @@ public sealed class ContentViewFactory
     /// <param name="media">媒体库。</param>
     /// <param name="comments">评论存储。</param>
     /// <param name="passwordGate">密码保护的门；没有（命令行、任务）时密码保护的内容一律当锁着。</param>
-    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null)
+    /// <param name="siteOptions">站点选项（「讨论」设置的自动关闭天数）；没有就不自动关闭。</param>
+    /// <param name="time">时钟（算自动关闭）。</param>
+    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -51,6 +57,8 @@ public sealed class ContentViewFactory
         _media = media;
         _comments = comments;
         _passwordGate = passwordGate;
+        _siteOptions = siteOptions;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <summary>一批内容的视图（顺序不变），关联已填好。</summary>
@@ -59,6 +67,8 @@ public sealed class ContentViewFactory
     /// <returns>视图。</returns>
     public async Task<List<ContentView>> CreateAsync(IReadOnlyList<Content> items, CancellationToken cancellationToken = default)
     {
+        var autoCloseDays = _siteOptions is null ? 0 : (await _siteOptions.DiscussionAsync(cancellationToken)).AutoCloseDays;
+
         ArgumentNullException.ThrowIfNull(items);
         var views = items.Select(c => new ContentView(c, _hooks, _blocks, _router.PermalinkFor(c))).ToList();
         // 密码保护：锁着的那几条正文换成密码表单、摘要换成提示；没有请求（命令行、任务）时一律算锁着
@@ -106,10 +116,126 @@ public sealed class ContentViewFactory
             }
 
             view.CommentCount = counts.GetValueOrDefault(content.Id);
-            view.CommentsOpen = _types.Find(content.Type)?.Supports.HasFlag(ContentFeature.Comments) == true;
+            view.CommentsOpen = content.CommentsOpen && _types.Find(content.Type)?.Supports.HasFlag(ContentFeature.Comments) == true && !AutoClosed(content, autoCloseDays);
         }
 
         return views;
+    }
+
+    /// <summary>
+    /// 某条内容的评论区：已通过的评论树按「讨论」设置排序（<c>NewestFirst</c> 只换顶级评论的顺序，回复照时间）、
+    /// 按 <c>CommentsPerPage</c> 分页（地址里的 <c>?cpage=</c>，同 WordPress）、填头像，并解析 <c>?replytocom=</c>。
+    /// </summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <param name="path">内容的路径（分页链接与「取消回复」用）。</param>
+    /// <param name="page">第几页评论（<c>cpage</c>）；越界就夹到最后一页。</param>
+    /// <param name="replyTo">正在回复哪条（<c>replytocom</c>）；不在本页或层数不够就当没有。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>评论区视图。</returns>
+    public async Task<CommentsView> CommentsAsync(long contentId, string path, int page = 1, long? replyTo = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var discussion = _siteOptions is null ? new DiscussionSettings() : await _siteOptions.DiscussionAsync(cancellationToken);
+        var threadDepth = Math.Max(discussion.ThreadDepth, 1);
+        var tree = await _comments.TreeAsync(contentId, cancellationToken);
+        List<CommentNode> top = discussion.NewestFirst ? [.. tree.Reverse()] : [.. tree];
+
+        PaginationView? pagination = null;
+        if (discussion.Paginate && discussion.CommentsPerPage > 0)
+        {
+            var size = discussion.CommentsPerPage;
+            var totalPages = Math.Max((int)Math.Ceiling(top.Count / (double)size), 1);
+            var current = Math.Clamp(page, 1, totalPages);
+            pagination = new PaginationView
+            {
+                Page = current,
+                TotalPages = totalPages,
+                Total = top.Count,
+                PageSize = size,
+                PrevUrl = current > 1 ? CommentPageUrl(path, current - 1) : null,
+                NextUrl = current < totalPages ? CommentPageUrl(path, current + 1) : null,
+            };
+            top = [.. top.Skip((current - 1) * size).Take(size)];
+        }
+
+        // 头像：本页评论里的登录用户与他们的头像各一次批量查询；访客的头像由主题给默认图
+        var avatars = new Dictionary<long, string>();
+        if (discussion.ShowAvatars)
+        {
+            var userIds = new List<long>();
+            Collect(top, userIds);
+            if (userIds.Count > 0)
+            {
+                var users = await _users.ForIdsAsync([.. userIds.Distinct()], cancellationToken);
+                var avatarIds = users.Values.Where(static u => u.AvatarMediaId is not null).Select(static u => u.AvatarMediaId!.Value).Distinct().ToList();
+                var items = avatarIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(avatarIds, cancellationToken);
+                foreach (var (id, user) in users)
+                {
+                    if (user.AvatarMediaId is { } avatarId && items.TryGetValue(avatarId, out var item))
+                    {
+                        avatars[id] = item.Variants.ContainsKey(ImageSizes.Thumbnail) ? _media.UrlFor(item, ImageSizes.Thumbnail) : _media.UrlFor(item);
+                    }
+                }
+            }
+        }
+
+        var views = top.Select(node => Convert(node, 1)).ToList();
+        return new CommentsView
+        {
+            Items = views,
+            Pagination = pagination,
+            ShowAvatars = discussion.ShowAvatars,
+            RequireLogin = discussion.RequireLogin,
+            RequireNameEmail = discussion.RequireNameEmail,
+            ThreadDepth = threadDepth,
+            CancelReplyUrl = CommentPageUrl(path, pagination?.Page ?? 1),
+            ReplyTo = replyTo is { } replyId ? Flatten(views).FirstOrDefault(c => c.Id == replyId && c.CanReply) : null,
+        };
+
+        static void Collect(IReadOnlyList<CommentNode> nodes, List<long> ids)
+        {
+            foreach (var node in nodes)
+            {
+                if (node.Comment.UserId is { } userId)
+                {
+                    ids.Add(userId);
+                }
+
+                Collect(node.Replies, ids);
+            }
+        }
+
+        static IEnumerable<CommentView> Flatten(IReadOnlyList<CommentView> views)
+        {
+            foreach (var view in views)
+            {
+                yield return view;
+                foreach (var reply in Flatten(view.Replies))
+                {
+                    yield return reply;
+                }
+            }
+        }
+
+        CommentView Convert(CommentNode node, int depth)
+        {
+            var canReply = depth < threadDepth;
+            return new CommentView
+            {
+                Id = node.Comment.Id,
+                ParentId = node.Comment.ParentId,
+                AuthorName = node.Comment.AuthorName,
+                AuthorUrl = node.Comment.AuthorUrl,
+                AvatarUrl = node.Comment.UserId is { } userId ? avatars.GetValueOrDefault(userId) : null,
+                IsByUser = node.Comment.UserId is not null,
+                Body = new Html(node.Comment.Body),
+                CreatedAt = node.Comment.CreatedAt,
+                Depth = depth,
+                CanReply = canReply,
+                ReplyUrl = canReply ? ReplyUrlFor(path, pagination?.Page ?? 1, node.Comment.Id) : null,
+                Replies = [.. node.Replies.Select(reply => Convert(reply, depth + 1))],
+            };
+        }
     }
 
     /// <summary>术语视图。</summary>
@@ -166,4 +292,24 @@ public sealed class ContentViewFactory
             Sizes = item.Variants.Keys.ToDictionary(static k => k, k => _media.UrlFor(item, k), StringComparer.Ordinal),
         };
     }
+
+    /// <summary>第 N 页评论的地址（同 WordPress 的 <c>cpage</c>）：第一页不带参数。</summary>
+    private static string CommentPageUrl(string path, int page)
+    {
+        var basePath = path.Length == 0 ? "/" : path;
+        return page <= 1 ? basePath + "#comments" : string.Create(CultureInfo.InvariantCulture, $"{basePath}?cpage={page}#comments");
+    }
+
+    /// <summary>回复某条评论的地址（同 WordPress 的 <c>replytocom</c>）：带上当前评论页。</summary>
+    private static string ReplyUrlFor(string path, int page, long commentId)
+    {
+        var basePath = path.Length == 0 ? "/" : path;
+        return page <= 1
+            ? string.Create(CultureInfo.InvariantCulture, $"{basePath}?replytocom={commentId}#respond")
+            : string.Create(CultureInfo.InvariantCulture, $"{basePath}?cpage={page}&replytocom={commentId}#respond");
+    }
+
+    /// <summary>「讨论」设置的「自动关闭发布 N 天后的评论」：发布时间加 N 天已过就当关了（同 WordPress 的 close_comments_days_old）。</summary>
+    private bool AutoClosed(Content content, int autoCloseDays) =>
+        autoCloseDays > 0 && content.PublishedAt is { } published && published.AddDays(autoCloseDays) < _time.GetUtcNow();
 }

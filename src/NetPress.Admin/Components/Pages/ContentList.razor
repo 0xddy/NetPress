@@ -327,7 +327,7 @@
     private static string TaxonomyLabel(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : taxonomy.Label;
 
     /// <summary>
-    /// 快速编辑的一行（照 WordPress inline_edit() 的 #inline-edit）：左栏标题 / 别名 / 日期 / 作者 / 密码 —或— 私密，中栏分层分类法的复选框，
+    /// 快速编辑的一行（照 WordPress inline_edit() 的 #inline-edit）：左栏标题 / 别名 / 日期 / 作者 / 允许评论 / 密码 –或– 私密，中栏分层分类法的复选框，
     /// 右栏父级 / 排序 / 模板 / 标签 / 状态 + 置顶，底下「更新」「取消」、转圈与出错提示。控件挂在 np-inline-form 上。
     /// </summary>
     private RenderFragment QuickEditTemplate(ContentQuickEditOptions quick) => __builder =>
@@ -375,6 +375,14 @@
                           }
                         </select>
                       </label>
+                    }
+                    @if (quick.HasComments)
+                    {
+                      @* 照 WordPress 的「允许评论」（comment_status）；没勾时浏览器不提交，另带 commentsPresent *@
+                      <div class="pg-inline__group">
+                        <input type="hidden" name="commentsPresent" value="1" form="np-inline-form" />
+                        <label class="np-check pg-inline__comments"><input type="checkbox" name="commentsOpen" value="open" form="np-inline-form" data-np-inline-comments /><span class="pg-inline__check-title">允许评论</span></label>
+                      </div>
                     }
                     @if (quick.HasPassword || quick.CanPublish)
                     {
@@ -482,7 +490,7 @@
 
     /// <summary>
     /// 批量编辑的一行（WordPress 的 #bulk-edit）：左栏是选中的标题（逐个可移除），中栏分层分类法（全部有的勾上、部分有的半选），
-    /// 右栏标签（追加）、作者、父级、模板、状态、置顶，缺省都是「— 无更改 —」。控件挂在 np-actions 上，「更新」照常整页提交（动作 = 编辑）。
+    /// 右栏标签（追加）、作者、父级、模板、评论、状态、置顶，缺省都是「— 无更改 —」。控件挂在 np-actions 上，「更新」照常整页提交（动作 = 编辑）。
     /// 没有密码 / 私密（同 WordPress：批量编辑里只有状态下拉的「私密」）。
     /// </summary>
     private RenderFragment BulkEditTemplate(ContentQuickEditOptions quick) => __builder =>
@@ -558,6 +566,19 @@
                     @if (quick.HasTemplate)
                     {
                       <label class="pg-inline__field"><span class="pg-inline__title">模板</span><span class="pg-inline__input"><input type="text" class="np-input" name="template" form="np-actions" placeholder="— 无更改 —" /></span></label>
+                    }
+                    @if (quick.HasComments)
+                    {
+                      @* 照 WordPress 批量编辑：评论是个下拉（允许 / 不允许），在状态那一组之前 *@
+                      <div class="pg-inline__group">
+                        <label class="pg-inline__field"><span class="pg-inline__title">评论</span>
+                          <select class="np-select" name="commentsOpen" form="np-actions">
+                            <option value="">— 无更改 —</option>
+                            <option value="open">允许</option>
+                            <option value="closed">不允许</option>
+                          </select>
+                        </label>
+                      </div>
                     }
                     <div class="pg-inline__group">
                       <label class="pg-inline__field pg-inline__status"><span class="pg-inline__title">状态</span>

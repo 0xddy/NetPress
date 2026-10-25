@@ -35,7 +35,10 @@ public sealed class RequestContext : IRequestContext
     public bool IsAuthorArchive => !Is404 && Route.Kind == RouteKind.AuthorArchive;
 
     /// <inheritdoc />
-    public bool IsFrontPage => !Is404 && Route.Kind == RouteKind.FrontPage;
+    public bool IsFrontPage => !Is404 && (Route.Kind == RouteKind.FrontPage || Route.StaticFrontPage);
+
+    /// <inheritdoc />
+    public bool IsPostsPage => !Is404 && Route.PostsPage;
 
     /// <inheritdoc />
     public bool IsSearch => !Is404 && Route.Kind == RouteKind.Search;

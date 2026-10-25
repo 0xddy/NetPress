@@ -9,4 +9,4 @@
   {{ content.body }}
   {% if theme.options.showAuthorBox %}{% render 'parts/author-box', author: content.author %}{% endif %}
 </article>
-{% if content.comments_open and content.protected == false %}{% render 'parts/comments', comments: comments, count: content.comment_count %}{% endif %}
+{% if content.protected == false %}{% if content.comments_open %}{% render 'parts/comments', comments: comments, count: content.comment_count %}{% elsif comments.size > 0 %}{% render 'parts/comments', comments: comments, count: content.comment_count %}{% endif %}{% endif %}

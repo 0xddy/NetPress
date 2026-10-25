@@ -55,3 +55,24 @@ main:focus-visible {
 .sticky-label { display: inline-block; padding: 0 .4em; border-radius: .2em; background: var(--np-color-accent, #1d4ed8); color: #fff; font-size: .75em; vertical-align: middle; }
 .post-password-form { margin: 1.5rem 0; padding: 1rem 1.25rem; border: 1px solid var(--np-color-border, #ddd); border-radius: .5rem; }
 .post-password-form label { margin-right: .5rem; }
+
+/* 评论（核心功能补齐第 3 周）：头像、嵌套、分页、提示 */
+.comments { margin: 2.5rem 0; }
+.comment-list,
+.comment-list .children { list-style: none; margin: 0; padding: 0; }
+.comment-list .children { margin-left: 2.5rem; }
+.comment { position: relative; padding: 1rem 0 0 0; border-top: 1px solid var(--np-color-border, #ddd); }
+.comment-avatar { float: left; margin-right: .75rem; border-radius: 50%; background: var(--np-color-border, #ddd); }
+.comment-meta { margin: 0 0 .25rem; font-size: .9em; color: var(--np-color-muted, #656d76); }
+.comment-meta strong { color: var(--np-color-text, #1f2328); }
+.comment-meta time { margin-left: .5rem; }
+.comment-body { overflow: hidden; }
+.comment-body > :first-child { margin-top: 0; }
+.comment-reply { margin: .25rem 0 .5rem; font-size: .9em; clear: both; }
+.comment-pagination { display: flex; gap: 1rem; align-items: baseline; margin: 1rem 0; font-size: .9em; }
+.comment-pagination .pages { color: var(--np-color-muted, #656d76); }
+.comment-pagination .next { margin-left: auto; }
+.no-comments,
+.must-log-in { color: var(--np-color-muted, #656d76); }
+.comment-respond { margin-top: 1.5rem; }
+.comment-reply-title { margin: 0 0 .5rem; font-size: .9em; }

@@ -56,7 +56,7 @@ public sealed partial class ContentListTests
     }
 
     [Fact]
-    public async Task 标题后面的标注照WordPress的顺序()
+    public async Task 标题后面的标注与不支持的类型不出控件()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var admin = site.Admin.GetUserId()!.Value;
@@ -67,7 +67,13 @@ public sealed partial class ContentListTests
             await Save(contents, new ContentDraft("post") { Title = "带密码的稿", Status = ContentStatus.Published, AuthorId = admin, Password = "秋天" });
             await Save(contents, new ContentDraft("post") { Title = "密码又置顶的草稿", Status = ContentStatus.Draft, AuthorId = admin, Password = "秋天", Sticky = true });
             await Save(contents, new ContentDraft("post") { Title = "只给自己看", Status = ContentStatus.Private, AuthorId = admin });
+            await Save(contents, new ContentDraft("page") { Title = "关于", Status = ContentStatus.Published, AuthorId = admin });
         }
+
+        // 页面不支持评论与置顶：快速 / 批量编辑里不出这些控件
+        var pages = (await site.GetAsync("/admin/content/page", site.Admin, Ct)).Body;
+        Assert.DoesNotContain("允许评论", pages, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-inline-sticky", pages, StringComparison.Ordinal);
 
         var html = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;
         // 照 WordPress _post_states()：密码保护 → 状态 → 置顶，逗号分隔；已发布的不标

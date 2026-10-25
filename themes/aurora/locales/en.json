@@ -13,5 +13,14 @@
   "密码": "Password",
   "记住我": "Remember me",
   "没有权限": "Access denied",
-  "返回": "Back"
+  "返回": "Back",
+  "回复": "Reply",
+  "上一页": "Previous",
+  "下一页": "Next",
+  "评论分页": "Comment pages",
+  "评论已关闭。": "Comments are closed.",
+  "必须登录才能发表评论。": "You must be logged in to post a comment.",
+  "回复给": "Reply to",
+  "取消回复": "Cancel reply",
+  "你的评论正在等待审核。": "Your comment is awaiting moderation."
 }

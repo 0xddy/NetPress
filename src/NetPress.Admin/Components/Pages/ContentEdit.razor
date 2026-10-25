@@ -364,6 +364,15 @@
               <FieldPanel Fields="_definition.Fields" Values="input.Fields" Errors="m.FieldErrors" Disabled="@locked" />
             </NpPostbox>
           }
+          @if (_definition.Supports.HasFlag(ContentFeature.Comments))
+          {
+            @* 照 WordPress 的 #commentstatusdiv（post_comment_status_meta_box）：一个「允许评论」复选框；
+               没有「允许来自外部站点的链接通知」（NetPress 没有 pingback / trackback）。缺省藏起来（同 WordPress），仍随表单提交。 *@
+            <NpPostbox Id="commentstatusdiv" hidden="@IsHidden("commentstatusdiv")" Title="讨论">
+              <input type="hidden" name="commentsPresent" value="1" />
+              <label class="np-check"><input type="checkbox" name="commentsOpen" value="open" checked="@(input.CommentsOpen == true)" />允许评论</label>
+            </NpPostbox>
+          }
           @if (m.CanChangeAuthor)
           {
             <NpPostbox Id="authordiv" hidden="@IsHidden("authordiv")" Title="作者">
@@ -797,6 +806,14 @@
                   }
                 </div>
               }
+              @if (_definition.Supports.HasFlag(ContentFeature.Comments))
+              {
+                @* 同经典版式的「讨论」框 *@
+                <div class="np-field">
+                  <input type="hidden" name="commentsPresent" value="1" />
+                  <label class="np-check"><input type="checkbox" name="commentsOpen" value="open" checked="@(input.CommentsOpen == true)" /><span class="np-check__text">允许评论</span></label>
+                </div>
+              }
               <div class="np-field pg-edit__when">
                 <span class="np-label" id="np-edit-when">发布时间</span>
                 <div class="np-choice-list" role="radiogroup" aria-labelledby="np-edit-when">
@@ -929,8 +946,8 @@
 
     private AdminScreenPreferences _screen = AdminScreenPreferences.None;
 
-    /// <summary>WordPress 缺省藏起来的编辑框（摘要、作者）；修订版本缺省显示；字段是内容类型自己声明的，缺省显示。</summary>
-    private static readonly string[] HiddenByDefault = ["postexcerpt", "authordiv"];
+    /// <summary>WordPress 缺省藏起来的编辑框（摘要、讨论、作者）；修订版本缺省显示；字段是内容类型自己声明的，缺省显示。</summary>
+    private static readonly string[] HiddenByDefault = ["postexcerpt", "commentstatusdiv", "authordiv"];
 
     private string ScreenKey => "edit." + Type;
 
@@ -952,6 +969,11 @@
         if (_definition.Fields.Count > 0)
         {
             yield return ("postcustom", "字段");
+        }
+
+        if (_definition.Supports.HasFlag(ContentFeature.Comments))
+        {
+            yield return ("commentstatusdiv", "讨论");
         }
 
         if (m.CanChangeAuthor)

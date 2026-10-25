@@ -112,8 +112,9 @@ public sealed partial class ShellFixture
                     .AddNetPressTheming()
                     .AddNetPressBlocks()
                     .AddNetPressIdentity()
-                    .AddNetPressMedia(media => media.UploadsDirectory = uploads)
                     .AddNetPressJobs(jobs => jobs.Worker = options.RunJobsWorker)
+                    // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
+                    .AddNetPressMedia(media => media.UploadsDirectory = uploads)
                     .AddNetPressMail(m => m.PickupDirectory = mail)
                     .AddNetPressApi()
                     .AddNetPressAdmin();

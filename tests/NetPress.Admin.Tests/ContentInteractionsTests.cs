@@ -175,6 +175,57 @@ public sealed partial class ContentInteractionsTests
     }
 
     [Fact]
+    public async Task 快速编辑与批量编辑开关评论()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var seeded = await SeedAsync(site);
+        var (token, cookie) = await CsrfAsync(site, site.Admin, "/admin/content/post");
+        var headers = Cookie(cookie);
+
+        // 快速编辑有「允许评论」复选（照 WordPress 的 comment_status），批量编辑有「评论」下拉；每行的值带 commentsOpen
+        var html = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;
+        Assert.Contains("data-np-inline-comments", html, StringComparison.Ordinal);
+        Assert.Contains("允许评论", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"commentsPresent\" value=\"1\"", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"open\">允许</option>", html, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"closed\">不允许</option>", html, StringComparison.Ordinal);
+        var inline = Regex.Match(html, $"<tr id=\"post-{seeded.Apple}\"[\\s\\S]*?data-np-inline=\"([^\"]+)\"").Groups[1].Value;
+        using (var json = JsonDocument.Parse(System.Net.WebUtility.HtmlDecode(inline)))
+        {
+            Assert.True(json.RootElement.GetProperty("commentsOpen").GetBoolean());
+        }
+
+        // 快速编辑不勾 = 关掉；页面类型没有这个控件（不带 commentsPresent）就不动
+        await site.FormAsync(Endpoints.ContentEditEndpoints.InlinePath, Fields(
+            ("__RequestVerificationToken", token), ("type", "post"), ("id", Id(seeded.Apple)), ("version", Id((await GetAsync(site, seeded.Apple)).Version)), ("returnUrl", "/admin/content/post"),
+            ("title", "苹果之歌"), ("status", "publish"), ("commentsPresent", "1")), site.Admin, headers, Ct);
+        Assert.False((await GetAsync(site, seeded.Apple)).CommentsOpen);
+
+        await site.FormAsync(Endpoints.ContentEditEndpoints.InlinePath, Fields(
+            ("__RequestVerificationToken", token), ("type", "post"), ("id", Id(seeded.Apple)), ("version", Id((await GetAsync(site, seeded.Apple)).Version)), ("returnUrl", "/admin/content/post"),
+            ("title", "苹果之歌"), ("status", "publish"), ("commentsPresent", "1"), ("commentsOpen", "open")), site.Admin, headers, Ct);
+        Assert.True((await GetAsync(site, seeded.Apple)).CommentsOpen);
+
+        // 批量：不允许 → 两条都关；「— 无更改 —」不动；允许 → 都开
+        async Task BulkAsync(string comments)
+        {
+            var response = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(
+                ("__RequestVerificationToken", token), ("type", "post"), ("action", "edit"), ("returnUrl", "/admin/content/post"),
+                ("ids", Id(seeded.Apple)), ("ids", Id(seeded.Draft)), ("status", ""), ("authorId", ""), ("template", ""), ("commentsOpen", comments)), site.Admin, headers, Ct);
+            Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        }
+
+        await BulkAsync("closed");
+        Assert.False((await GetAsync(site, seeded.Apple)).CommentsOpen);
+        Assert.False((await GetAsync(site, seeded.Draft)).CommentsOpen);
+        await BulkAsync("");
+        Assert.False((await GetAsync(site, seeded.Apple)).CommentsOpen);
+        await BulkAsync("open");
+        Assert.True((await GetAsync(site, seeded.Apple)).CommentsOpen);
+        Assert.True((await GetAsync(site, seeded.Draft)).CommentsOpen);
+    }
+
+    [Fact]
     public async Task 批量编辑的置顶下拉()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);

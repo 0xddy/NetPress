@@ -38,7 +38,7 @@ internal static class Notifier
 
             var services = context.Services;
             var cancellationToken = context.CancellationToken;
-            var switches = await NotificationSettings.DiscussionAsync(services.GetRequiredService<ISettingStore>(), cancellationToken);
+            var switches = await NotificationSettings.DiscussionAsync(services.GetRequiredService<ISiteOptions>(), cancellationToken);
             if (moderation ? !switches.NotifyModeration : !switches.NotifyAuthor)
             {
                 return;

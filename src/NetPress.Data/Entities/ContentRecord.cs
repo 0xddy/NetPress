@@ -53,6 +53,9 @@ public sealed class ContentRecord : ITimestamped, IVersioned, IContentRow
     /// <summary>置顶。</summary>
     public bool Sticky { get; set; }
 
+    /// <summary>允许评论。</summary>
+    public bool CommentsOpen { get; set; } = true;
+
     /// <summary>用户指定的模板名。</summary>
     public string? Template { get; set; }
 

@@ -107,6 +107,18 @@ public static class AdminPaths
     /// <summary>撰写设置（默认文章分类）。</summary>
     public const string WritingSettings = "/admin/settings/writing";
 
+    /// <summary>设置 → 阅读。</summary>
+    public const string ReadingSettings = "/admin/settings/reading";
+
+    /// <summary>设置 → 讨论。</summary>
+    public const string DiscussionSettings = "/admin/settings/discussion";
+
+    /// <summary>设置 → 媒体。</summary>
+    public const string MediaSettings = "/admin/settings/media";
+
+    /// <summary>设置 → 隐私。</summary>
+    public const string PrivacySettings = "/admin/settings/privacy";
+
     /// <summary>某个声明式设置页。</summary>
     /// <param name="key">设置键。</param>
     /// <returns>地址。</returns>

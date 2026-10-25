@@ -1,0 +1,343 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Modules.Posts;
+using NetPress.Settings;
+
+namespace NetPress.Admin.Tests;
+
+/// <summary>
+/// 阅读 / 讨论 / 媒体 / 隐私四张设置页（41 第 3 周，照 WordPress options-reading / discussion / media / privacy.php）：
+/// 渲染当前值、保存、校验，以及隐私页的「使用此页面」与「创建新的隐私政策页面」。
+/// </summary>
+public sealed partial class SiteOptionsTests
+{
+    private const string Reading = "/admin/settings/reading";
+    private const string Discussion = "/admin/settings/discussion";
+    private const string Media = "/admin/settings/media";
+    private const string Privacy = "/admin/settings/privacy";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 设置菜单的顺序照WordPress()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var html = (await site.GetAsync(Reading, site.Admin, Ct)).Body;
+        int At(string path) => html.IndexOf("href=\"" + path + "\"", StringComparison.Ordinal);
+        Assert.True(At("/admin/settings") >= 0);
+        // 常规 → 撰写 → 阅读 → 讨论 → 媒体 → 固定链接 → 隐私
+        Assert.True(At("/admin/settings") < At("/admin/settings/writing"));
+        Assert.True(At("/admin/settings/writing") < At(Reading));
+        Assert.True(At(Reading) < At(Discussion));
+        Assert.True(At(Discussion) < At(Media));
+        Assert.True(At(Media) < At("/admin/settings/permalinks"));
+        Assert.True(At("/admin/settings/permalinks") < At(Privacy));
+    }
+
+    [Fact]
+    public async Task 阅读页的当前值保存与校验()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var (home, blog) = await PagesAsync(site);
+
+        var page = await site.GetAsync(Reading, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("<h1 class=\"np-h1\">阅读设置</h1>", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"frontPage\" value=\"posts\" checked", page.Body, StringComparison.Ordinal);
+        Assert.Contains("您的最新文章", page.Body, StringComparison.Ordinal);
+        Assert.Contains("一个静态页面（选择如下）", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"frontPageId\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"postsPageId\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"postsPerPage\" value=\"10\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"feedItems\" value=\"20\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"feedContent\" value=\"excerpt\" checked", page.Body, StringComparison.Ordinal);
+        Assert.Contains("建议搜索引擎不索引本站点", page.Body, StringComparison.Ordinal);
+        Assert.Contains("由搜索引擎自行决定是否遵守这个请求。", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"discourageSearch\" checked", page.Body, StringComparison.Ordinal);
+        // 下拉里是已发布的页面
+        Assert.Contains($"<option value=\"{home}\">首页</option>", page.Body, StringComparison.Ordinal);
+        Assert.Contains("— 选择 —", page.Body, StringComparison.Ordinal);
+
+        var saved = await PostAsync(site, Reading, "reading",
+            ("frontPage", "page"), ("frontPageId", home.ToString(Culture)), ("postsPageId", blog.ToString(Culture)),
+            ("postsPerPage", "5"), ("feedItems", "30"), ("feedContent", "full"), ("discourageSearch", "on"));
+        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
+        Assert.EndsWith(Reading + "?settings-updated=true", saved.Headers.Location.ToString(), StringComparison.Ordinal);
+
+        var reading = await ReadingAsync(site);
+        Assert.Equal(FrontPageMode.Page, reading.FrontPage);
+        Assert.Equal(home, reading.FrontPageId);
+        Assert.Equal(blog, reading.PostsPageId);
+        Assert.Equal(5, reading.PostsPerPage);
+        Assert.False(reading.SearchEngineVisible);
+        // Feed 那两行存进 Feeds 模块自己的键
+        var feeds = await SettingAsync(site, "netpress.feeds");
+        Assert.Equal(30, feeds!.Value.GetProperty("itemCount").GetInt32());
+        Assert.True(feeds.Value.GetProperty("fullText").GetBoolean());
+
+        var again = await site.GetAsync(Reading, site.Admin, Ct);
+        Assert.Contains("name=\"frontPage\" value=\"page\" checked", again.Body, StringComparison.Ordinal);
+        Assert.Contains($"<option value=\"{home}\" selected>首页</option>", again.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"feedContent\" value=\"full\" checked", again.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"discourageSearch\" checked", again.Body, StringComparison.Ordinal);
+        Assert.Contains("设置已保存。", (await site.GetAsync(Reading + "?settings-updated=true", site.Admin, Ct)).Body, StringComparison.Ordinal);
+
+        // 静态主页没选页面、两个下拉选了同一页、篇数越界：都回到页面，什么都不保存
+        var missing = await PostAsync(site, Reading, "reading", ("frontPage", "page"), ("postsPerPage", "5"), ("feedItems", "30"));
+        Assert.Equal(StatusCodes.Status200OK, missing.StatusCode);
+        Assert.Contains("要选一个页面做主页。", missing.Body, StringComparison.Ordinal);
+
+        var same = await PostAsync(site, Reading, "reading",
+            ("frontPage", "page"), ("frontPageId", home.ToString(Culture)), ("postsPageId", home.ToString(Culture)), ("postsPerPage", "5"), ("feedItems", "30"));
+        Assert.Contains("主页和文章页不能是同一个页面。", same.Body, StringComparison.Ordinal);
+
+        var tooMany = await PostAsync(site, Reading, "reading",
+            ("frontPage", "posts"), ("postsPerPage", "0"), ("feedItems", "999"));
+        Assert.Contains("每页篇数要在 1 到 200 之间。", tooMany.Body, StringComparison.Ordinal);
+        Assert.Contains("Feed 条数要在 1 到 100 之间。", tooMany.Body, StringComparison.Ordinal);
+        Assert.Equal(5, (await ReadingAsync(site)).PostsPerPage);
+    }
+
+    [Fact]
+    public async Task 讨论页的当前值保存与校验()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var page = await site.GetAsync(Discussion, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        foreach (var label in new[] { "默认文章设置", "其他评论设置", "发送电子邮件通知我", "在评论显示之前", "评论审核", "禁用关键词", "头像" })
+        {
+            Assert.Contains(label, page.Body, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("name=\"allowComments\" checked", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"requireNameEmail\" checked", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"requireLogin\" checked", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"threaded\" checked", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"threadDepth\" value=\"5\"", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"autoClose\" checked", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"maxLinks\" value=\"2\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"moderationKeys\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"blocklist\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("在每个页面顶部显示", page.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"oldest\"[^>]*selected[^>]*>较旧</option>", page.Body);
+
+        var saved = await PostAsync(site, Discussion, "discussion",
+            ("requireLogin", "on"), ("autoClose", "on"), ("autoCloseDays", "30"),
+            ("paginate", "on"), ("commentsPerPage", "20"), ("order", "newest"),
+            ("moderateAll", "on"), ("maxLinks", "5"),
+            ("moderationKeys", "赌场\n  \n贷款  \n赌场"), ("blocklist", "辣鸡"),
+            ("notifyModeration", "on"), ("showAvatars", "on"));
+        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
+
+        var discussion = await DiscussionAsync(site);
+        // 没勾的复选框就是关（allowComments / requireNameEmail / approveKnown / notifyAuthor）
+        Assert.False(discussion.AllowComments);
+        Assert.False(discussion.RequireNameEmail);
+        Assert.False(discussion.ApproveKnown);
+        Assert.False(discussion.NotifyAuthor);
+        Assert.True(discussion.RequireLogin);
+        Assert.True(discussion.NotifyModeration);
+        Assert.Equal(30, discussion.AutoCloseDays);
+        // 没勾「启用嵌套」就是 1 层
+        Assert.Equal(1, discussion.ThreadDepth);
+        Assert.True(discussion.Paginate);
+        Assert.Equal(20, discussion.CommentsPerPage);
+        Assert.True(discussion.NewestFirst);
+        Assert.True(discussion.ModerateAll);
+        Assert.Equal(5, discussion.MaxLinks);
+        // 关键词按行拆、去空白、去空行、去重
+        Assert.Equal(["赌场", "贷款"], discussion.ModerationKeys);
+        Assert.Equal(["辣鸡"], discussion.Blocklist);
+
+        var again = await site.GetAsync(Discussion, site.Admin, Ct);
+        Assert.DoesNotContain("name=\"allowComments\" checked", again.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"autoClose\" checked", again.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"autoCloseDays\" value=\"30\"", again.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"threaded\" checked", again.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"newest\"[^>]*selected[^>]*>较新</option>", again.Body);
+        Assert.Contains("赌场\n贷款", System.Net.WebUtility.HtmlDecode(again.Body), StringComparison.Ordinal);
+
+        // 校验：嵌套层数越界，什么都不保存
+        var bad = await PostAsync(site, Discussion, "discussion", ("threaded", "on"), ("threadDepth", "99"), ("commentsPerPage", "20"), ("maxLinks", "5"), ("order", "newest"));
+        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
+        Assert.Contains("嵌套层数要在 1 到 10 之间。", bad.Body, StringComparison.Ordinal);
+        Assert.Equal(1, (await DiscussionAsync(site)).ThreadDepth);
+    }
+
+    [Fact]
+    public async Task 媒体页的当前值保存与校验()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var page = await site.GetAsync(Media, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("图片尺寸", page.Body, StringComparison.Ordinal);
+        Assert.Contains("缩略图大小", page.Body, StringComparison.Ordinal);
+        Assert.Contains("中等大小", page.Body, StringComparison.Ordinal);
+        Assert.Contains("大尺寸", page.Body, StringComparison.Ordinal);
+        Assert.Contains("上传文件", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"thumbnailWidth\" value=\"150\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"mediumWidth\" value=\"300\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"largeWidth\" value=\"1024\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"thumbnailCrop\" checked", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"organizeByDate\" checked", page.Body, StringComparison.Ordinal);
+        Assert.Contains("以年月为基础组织上传的文件", page.Body, StringComparison.Ordinal);
+
+        var saved = await PostAsync(site, Media, "media",
+            ("thumbnailWidth", "160"), ("thumbnailHeight", "160"),
+            ("mediumWidth", "640"), ("mediumHeight", "640"),
+            ("largeWidth", "1600"), ("largeHeight", "1600"));
+        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
+
+        var media = await MediaAsync(site);
+        Assert.Equal((160, 160, 640, 640, 1600, 1600), (media.ThumbnailWidth, media.ThumbnailHeight, media.MediumWidth, media.MediumHeight, media.LargeWidth, media.LargeHeight));
+        // 两个复选框没勾就是关
+        Assert.False(media.ThumbnailCrop);
+        Assert.False(media.OrganizeByDate);
+
+        var again = await site.GetAsync(Media, site.Admin, Ct);
+        Assert.Contains("name=\"thumbnailWidth\" value=\"160\"", again.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"organizeByDate\" checked", again.Body, StringComparison.Ordinal);
+
+        var bad = await PostAsync(site, Media, "media", ("thumbnailWidth", "20000"), ("largeHeight", "-1"));
+        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
+        Assert.Contains("尺寸要在 0 到 10000 之间。", bad.Body, StringComparison.Ordinal);
+        Assert.Equal(160, (await MediaAsync(site)).ThumbnailWidth);
+    }
+
+    [Fact]
+    public async Task 隐私页选页面与新建隐私政策页()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var (home, _) = await PagesAsync(site);
+
+        var page = await site.GetAsync(Privacy, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("<h1 class=\"np-h1\">隐私设置</h1>", page.Body, StringComparison.Ordinal);
+        Assert.Contains("选择隐私政策页面", page.Body, StringComparison.Ordinal);
+        Assert.Contains("创建新的隐私政策页面", page.Body, StringComparison.Ordinal);
+        Assert.Contains(">使用此页面<", page.Body, StringComparison.Ordinal);
+        Assert.Contains(">创建<", page.Body, StringComparison.Ordinal);
+        Assert.Contains($"<option value=\"{home}\">首页</option>", page.Body, StringComparison.Ordinal);
+
+        // 使用已有页面
+        var used = await PostAsync(site, Privacy, "privacy", ("action", "use"), ("policyPageId", home.ToString(Culture)));
+        Assert.Equal(StatusCodes.Status302Found, used.StatusCode);
+        Assert.Equal(home, (await PrivacyAsync(site)).PolicyPageId);
+        var chosen = await site.GetAsync(Privacy, site.Admin, Ct);
+        Assert.Contains($"<option value=\"{home}\" selected>首页</option>", chosen.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/content/page/{home}\">编辑</a>", chosen.Body, StringComparison.Ordinal);
+
+        // 新建：建一个草稿页，选中它，跳到它的编辑页（同 WordPress）
+        var created = await PostAsync(site, Privacy, "privacy", ("action", "create"));
+        Assert.Equal(StatusCodes.Status302Found, created.StatusCode);
+        var policyId = (await PrivacyAsync(site)).PolicyPageId;
+        Assert.NotNull(policyId);
+        Assert.NotEqual(home, policyId);
+        Assert.EndsWith($"/admin/content/page/{policyId}", created.Headers.Location.ToString(), StringComparison.Ordinal);
+
+        await using (var scope = site.Site.CreateScope())
+        {
+            var policy = await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(policyId.Value, Ct);
+            Assert.NotNull(policy);
+            Assert.Equal("隐私政策", policy.Title);
+            Assert.Equal(ContentStatus.Draft, policy.Status);
+            Assert.NotEmpty(policy.Body.Blocks);
+        }
+
+        // 草稿也列在下拉里（同 WordPress），并标出来
+        Assert.Contains("隐私政策（草稿）", (await site.GetAsync(Privacy, site.Admin, Ct)).Body, StringComparison.Ordinal);
+
+        // 选一个不存在的页面：回到页面报错
+        var missing = await PostAsync(site, Privacy, "privacy", ("action", "use"), ("policyPageId", "987654"));
+        Assert.Equal(StatusCodes.Status200OK, missing.StatusCode);
+        Assert.Contains("选的页面不在了。", missing.Body, StringComparison.Ordinal);
+        Assert.Equal(policyId, (await PrivacyAsync(site)).PolicyPageId);
+    }
+
+    [Fact]
+    public async Task 没有站点设置能力的人看不到这四页()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        foreach (var path in new[] { Reading, Discussion, Media, Privacy })
+        {
+            var denied = await site.GetAsync(path, site.Editor, Ct);
+            Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+            Assert.Contains("没有权限打开这一页", denied.Body, StringComparison.Ordinal);
+        }
+    }
+
+    private static System.Globalization.CultureInfo Culture => System.Globalization.CultureInfo.InvariantCulture;
+
+    /// <summary>两个已发布页面：首页与博客。</summary>
+    private static async Task<(long Home, long Blog)> PagesAsync(AdminSite site)
+    {
+        await using var scope = site.Site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        return (await SaveAsync(contents, "首页"), await SaveAsync(contents, "博客"));
+
+        static async Task<long> SaveAsync(IContentStore contents, string title)
+        {
+            var result = await contents.SaveAsync(new ContentDraft("page") { Title = title, Status = ContentStatus.Published }, Ct);
+            Assert.False(result.Vetoed, string.Join("；", result.Messages));
+            return result.Content!.Id;
+        }
+    }
+
+    private static async Task<ReadingSettings> ReadingAsync(AdminSite site)
+    {
+        await using var scope = site.Site.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ISiteOptions>().ReadingAsync(Ct);
+    }
+
+    private static async Task<DiscussionSettings> DiscussionAsync(AdminSite site)
+    {
+        await using var scope = site.Site.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ISiteOptions>().DiscussionAsync(Ct);
+    }
+
+    private static async Task<MediaSettings> MediaAsync(AdminSite site)
+    {
+        await using var scope = site.Site.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ISiteOptions>().MediaAsync(Ct);
+    }
+
+    private static async Task<PrivacySettings> PrivacyAsync(AdminSite site)
+    {
+        await using var scope = site.Site.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ISiteOptions>().PrivacyAsync(Ct);
+    }
+
+    private static async Task<JsonElement?> SettingAsync(AdminSite site, string key)
+    {
+        await using var scope = site.Site.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ISettingStore>().GetAsync(key, Ct);
+    }
+
+    /// <summary>先 GET 取防伪令牌与表单处理器名，再把字段 POST 回同一个地址。</summary>
+    private static async Task<Testing.TestResponse> PostAsync(AdminSite site, string path, string handler, params (string Name, string Value)[] fields)
+    {
+        var page = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        Assert.Equal(handler, HandlerPattern().Match(page.Body).Groups[1].Value);
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var form = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", token),
+            new("_handler", handler),
+        };
+        form.AddRange(fields.Select(static f => new KeyValuePair<string, string>(f.Name, f.Value)));
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+        return await site.FormAsync(path, form, site.Admin, headers, Ct);
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
+
+    [GeneratedRegex("name=\"_handler\" value=\"([^\"]+)\"")]
+    private static partial Regex HandlerPattern();
+}

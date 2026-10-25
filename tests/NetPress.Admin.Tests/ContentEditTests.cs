@@ -201,6 +201,59 @@ public sealed partial class ContentEditTests
     }
 
     [Fact]
+    public async Task 讨论框开关评论()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var id = await SeedPostAsync(site, "可以评论的稿", ContentStatus.Published, site.Admin);
+        var path = $"/admin/content/post/{id}";
+
+        // 「讨论」框（照 WordPress #commentstatusdiv）：一个「允许评论」复选框，缺省勾上（站点「讨论」设置允许）；缺省藏起来，「显示选项」里能打开
+        var page = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains("id=\"commentstatusdiv\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains(">讨论<", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"commentsPresent\" value=\"1\"", page.Body, StringComparison.Ordinal);
+        Assert.Matches("name=\"commentsOpen\" value=\"open\"[^>]*checked", page.Body);
+        Assert.DoesNotContain("pingback", page.Body, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("data-np-screen-box=\"commentstatusdiv\"", page.Body, StringComparison.Ordinal);
+
+        // 不勾 = 关掉评论
+        var (closed, h1) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("commentsPresent", "1"));
+        Redirected(await site.FormAsync(path, closed, site.Admin, h1, Ct));
+        Assert.False((await GetAsync(site, id)).CommentsOpen);
+        var reopened = await site.GetAsync(path, site.Admin, Ct);
+        Assert.DoesNotMatch("name=\"commentsOpen\" value=\"open\"[^>]*checked", reopened.Body);
+
+        // 勾上 = 开回来；区块版式侧栏同一个复选框
+        var (open, h2) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("commentsPresent", "1"), ("commentsOpen", "open"));
+        Redirected(await site.FormAsync(path, open, site.Admin, h2, Ct));
+        Assert.True((await GetAsync(site, id)).CommentsOpen);
+        var blocks = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
+        Assert.Matches("name=\"commentsOpen\" value=\"open\"[^>]*checked", blocks.Body);
+
+        // 表单里没有这一组（比如自动保存）：不动它
+        var (silent, h3) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"));
+        Redirected(await site.FormAsync(path, silent, site.Admin, h3, Ct));
+        Assert.True((await GetAsync(site, id)).CommentsOpen);
+    }
+
+    [Fact]
+    public async Task 不支持评论的类型没有讨论框()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var page = await site.GetAsync("/admin/content/page/new", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.DoesNotContain("commentstatusdiv", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("允许评论", page.Body, StringComparison.Ordinal);
+
+        // 硬塞 commentsOpen 也不写（类型没声明 ContentFeature.Comments）
+        var (fields, headers) = await FormAsync(site, "/admin/content/page/new", site.Admin, ("action", "publish"), ("title", "联系我们"), ("mode", "text"), ("text", "正文"), ("commentsPresent", "1"));
+        var created = await site.FormAsync("/admin/content/page/new", fields, site.Admin, headers, Ct);
+        Redirected(created);
+        var saved = await GetAsync(site, long.Parse(PathOf(created.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
+        Assert.True(saved.CommentsOpen);
+    }
+
+    [Fact]
     public async Task 置顶只对声明了置顶的类型生效()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);

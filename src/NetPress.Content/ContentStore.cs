@@ -15,6 +15,7 @@ using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
 using NetPress.Media;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Contents;
@@ -45,6 +46,7 @@ public sealed class ContentStore : IContentStore
     private readonly ISlugGenerator _slugs;
     private readonly IHooks _hooks;
     private readonly TimeProvider _time;
+    private readonly ISiteOptions? _siteOptions;
     private readonly IObjectCache _cache;
     private readonly ICurrentUser? _currentUser;
     private readonly ITermStore? _terms;
@@ -65,6 +67,7 @@ public sealed class ContentStore : IContentStore
     /// <param name="logger">日志。</param>
     /// <param name="currentUser">当前用户（表达式钩子的参数与缓存键）；没有身份子系统时按系统身份。</param>
     /// <param name="terms">术语存储（保存时一个术语都没选的分类法挂上它的默认术语）；没有时不补。</param>
+    /// <param name="siteOptions">站点选项（新内容「允许评论」的缺省来自「讨论」设置）；没有就当允许。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -78,7 +81,8 @@ public sealed class ContentStore : IContentStore
         IObjectCache cache,
         ILogger<ContentStore> logger,
         ICurrentUser? currentUser = null,
-        ITermStore? terms = null)
+        ITermStore? terms = null,
+        ISiteOptions? siteOptions = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -100,6 +104,7 @@ public sealed class ContentStore : IContentStore
         _slugs = slugs;
         _hooks = hooks;
         _time = timeProvider;
+        _siteOptions = siteOptions;
         _cache = cache;
         _currentUser = currentUser;
         _terms = terms;
@@ -235,6 +240,8 @@ public sealed class ContentStore : IContentStore
         row.PublishedAt = publishedAt?.UtcDateTime;
         row.Password = string.IsNullOrWhiteSpace(draft.Password) ? null : draft.Password.Trim();
         row.Sticky = draft.Sticky && type.Has(ContentFeature.Sticky);
+        // 允许评论：新内容按「讨论」设置的缺省，已有内容没给就不动（同 WordPress 的 default_comment_status）
+        row.CommentsOpen = draft.CommentsOpen ?? (before is null ? (_siteOptions is null || (await _siteOptions.DiscussionAsync(cancellationToken)).AllowComments) : row.CommentsOpen);
 
         var indexRows = _fields.IndexValues(type, draft.Fields).ToList();
         var affectedTerms = new HashSet<long>(draft.Terms.Values.SelectMany(static ids => ids));
@@ -769,6 +776,7 @@ public sealed class ContentStore : IContentStore
             Locale = row.Locale,
             Password = row.Password,
             Sticky = row.Sticky,
+            CommentsOpen = row.CommentsOpen,
             PublishedAt = row.PublishedAt is { } published ? new DateTimeOffset(DateTime.SpecifyKind(published, DateTimeKind.Utc)) : null,
             CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)),
             UpdatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.UpdatedAt, DateTimeKind.Utc)),

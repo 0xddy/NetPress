@@ -1453,3 +1453,186 @@ static readonly NetPress.Settings.GeneralSettings.DateFormats -> System.Collecti
 static readonly NetPress.Settings.GeneralSettings.TimeFormats -> System.Collections.Generic.IReadOnlyList<string!>!
 
 static NetPress.Settings.GeneralSettings.IsValidFormat(string? format) -> bool
+
+NetPress.Contents.Content.CommentsOpen.get -> bool
+NetPress.Contents.Content.CommentsOpen.init -> void
+NetPress.Contents.ContentDraft.CommentsOpen.get -> bool?
+NetPress.Contents.ContentDraft.CommentsOpen.init -> void
+NetPress.Routing.IRequestContext.IsPostsPage.get -> bool
+NetPress.Routing.RouteValues.PostsPage.get -> bool
+NetPress.Routing.RouteValues.PostsPage.init -> void
+NetPress.Routing.RouteValues.StaticFrontPage.get -> bool
+NetPress.Routing.RouteValues.StaticFrontPage.init -> void
+NetPress.Settings.DiscussionSettings
+NetPress.Settings.DiscussionSettings.<Clone>$() -> NetPress.Settings.DiscussionSettings!
+NetPress.Settings.DiscussionSettings.AllowComments.get -> bool
+NetPress.Settings.DiscussionSettings.AllowComments.init -> void
+NetPress.Settings.DiscussionSettings.ApproveKnown.get -> bool
+NetPress.Settings.DiscussionSettings.ApproveKnown.init -> void
+NetPress.Settings.DiscussionSettings.AutoCloseDays.get -> int
+NetPress.Settings.DiscussionSettings.AutoCloseDays.init -> void
+NetPress.Settings.DiscussionSettings.Blocklist.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Settings.DiscussionSettings.Blocklist.init -> void
+NetPress.Settings.DiscussionSettings.CommentsPerPage.get -> int
+NetPress.Settings.DiscussionSettings.CommentsPerPage.init -> void
+NetPress.Settings.DiscussionSettings.DiscussionSettings() -> void
+NetPress.Settings.DiscussionSettings.Equals(NetPress.Settings.DiscussionSettings? other) -> bool
+NetPress.Settings.DiscussionSettings.MaxLinks.get -> int
+NetPress.Settings.DiscussionSettings.MaxLinks.init -> void
+NetPress.Settings.DiscussionSettings.ModerateAll.get -> bool
+NetPress.Settings.DiscussionSettings.ModerateAll.init -> void
+NetPress.Settings.DiscussionSettings.ModerationKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Settings.DiscussionSettings.ModerationKeys.init -> void
+NetPress.Settings.DiscussionSettings.NewestFirst.get -> bool
+NetPress.Settings.DiscussionSettings.NewestFirst.init -> void
+NetPress.Settings.DiscussionSettings.NotifyAuthor.get -> bool
+NetPress.Settings.DiscussionSettings.NotifyAuthor.init -> void
+NetPress.Settings.DiscussionSettings.NotifyModeration.get -> bool
+NetPress.Settings.DiscussionSettings.NotifyModeration.init -> void
+NetPress.Settings.DiscussionSettings.Paginate.get -> bool
+NetPress.Settings.DiscussionSettings.Paginate.init -> void
+NetPress.Settings.DiscussionSettings.RequireLogin.get -> bool
+NetPress.Settings.DiscussionSettings.RequireLogin.init -> void
+NetPress.Settings.DiscussionSettings.RequireNameEmail.get -> bool
+NetPress.Settings.DiscussionSettings.RequireNameEmail.init -> void
+NetPress.Settings.DiscussionSettings.ShowAvatars.get -> bool
+NetPress.Settings.DiscussionSettings.ShowAvatars.init -> void
+NetPress.Settings.DiscussionSettings.ThreadDepth.get -> int
+NetPress.Settings.DiscussionSettings.ThreadDepth.init -> void
+NetPress.Settings.FrontPageMode
+NetPress.Settings.FrontPageMode.Page = 1 -> NetPress.Settings.FrontPageMode
+NetPress.Settings.FrontPageMode.Posts = 0 -> NetPress.Settings.FrontPageMode
+NetPress.Settings.ISiteOptions
+NetPress.Settings.ISiteOptions.DiscussionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Settings.DiscussionSettings!>!
+NetPress.Settings.ISiteOptions.MediaAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Settings.MediaSettings!>!
+NetPress.Settings.ISiteOptions.PrivacyAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Settings.PrivacySettings!>!
+NetPress.Settings.ISiteOptions.ReadingAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Settings.ReadingSettings!>!
+NetPress.Settings.MediaSettings
+NetPress.Settings.MediaSettings.<Clone>$() -> NetPress.Settings.MediaSettings!
+NetPress.Settings.MediaSettings.Equals(NetPress.Settings.MediaSettings? other) -> bool
+NetPress.Settings.MediaSettings.LargeHeight.get -> int
+NetPress.Settings.MediaSettings.LargeHeight.init -> void
+NetPress.Settings.MediaSettings.LargeWidth.get -> int
+NetPress.Settings.MediaSettings.LargeWidth.init -> void
+NetPress.Settings.MediaSettings.MediaSettings() -> void
+NetPress.Settings.MediaSettings.MediumHeight.get -> int
+NetPress.Settings.MediaSettings.MediumHeight.init -> void
+NetPress.Settings.MediaSettings.MediumWidth.get -> int
+NetPress.Settings.MediaSettings.MediumWidth.init -> void
+NetPress.Settings.MediaSettings.OrganizeByDate.get -> bool
+NetPress.Settings.MediaSettings.OrganizeByDate.init -> void
+NetPress.Settings.MediaSettings.ThumbnailCrop.get -> bool
+NetPress.Settings.MediaSettings.ThumbnailCrop.init -> void
+NetPress.Settings.MediaSettings.ThumbnailHeight.get -> int
+NetPress.Settings.MediaSettings.ThumbnailHeight.init -> void
+NetPress.Settings.MediaSettings.ThumbnailWidth.get -> int
+NetPress.Settings.MediaSettings.ThumbnailWidth.init -> void
+NetPress.Settings.PrivacySettings
+NetPress.Settings.PrivacySettings.<Clone>$() -> NetPress.Settings.PrivacySettings!
+NetPress.Settings.PrivacySettings.Equals(NetPress.Settings.PrivacySettings? other) -> bool
+NetPress.Settings.PrivacySettings.PolicyPageId.get -> long?
+NetPress.Settings.PrivacySettings.PolicyPageId.init -> void
+NetPress.Settings.PrivacySettings.PrivacySettings() -> void
+NetPress.Settings.ReadingSettings
+NetPress.Settings.ReadingSettings.<Clone>$() -> NetPress.Settings.ReadingSettings!
+NetPress.Settings.ReadingSettings.Equals(NetPress.Settings.ReadingSettings? other) -> bool
+NetPress.Settings.ReadingSettings.FrontPage.get -> NetPress.Settings.FrontPageMode
+NetPress.Settings.ReadingSettings.FrontPage.init -> void
+NetPress.Settings.ReadingSettings.FrontPageId.get -> long?
+NetPress.Settings.ReadingSettings.FrontPageId.init -> void
+NetPress.Settings.ReadingSettings.PostsPageId.get -> long?
+NetPress.Settings.ReadingSettings.PostsPageId.init -> void
+NetPress.Settings.ReadingSettings.PostsPerPage.get -> int
+NetPress.Settings.ReadingSettings.PostsPerPage.init -> void
+NetPress.Settings.ReadingSettings.ReadingSettings() -> void
+NetPress.Settings.ReadingSettings.SearchEngineVisible.get -> bool
+NetPress.Settings.ReadingSettings.SearchEngineVisible.init -> void
+const NetPress.Settings.DiscussionSettings.Key = "netpress.discussion" -> string!
+const NetPress.Settings.MediaSettings.Key = "netpress.media" -> string!
+const NetPress.Settings.PrivacySettings.Key = "netpress.privacy" -> string!
+const NetPress.Settings.ReadingSettings.Key = "netpress.reading" -> string!
+override NetPress.Settings.DiscussionSettings.Equals(object? obj) -> bool
+override NetPress.Settings.DiscussionSettings.GetHashCode() -> int
+override NetPress.Settings.DiscussionSettings.ToString() -> string!
+override NetPress.Settings.MediaSettings.Equals(object? obj) -> bool
+override NetPress.Settings.MediaSettings.GetHashCode() -> int
+override NetPress.Settings.MediaSettings.ToString() -> string!
+override NetPress.Settings.PrivacySettings.Equals(object? obj) -> bool
+override NetPress.Settings.PrivacySettings.GetHashCode() -> int
+override NetPress.Settings.PrivacySettings.ToString() -> string!
+override NetPress.Settings.ReadingSettings.Equals(object? obj) -> bool
+override NetPress.Settings.ReadingSettings.GetHashCode() -> int
+override NetPress.Settings.ReadingSettings.ToString() -> string!
+static NetPress.Settings.DiscussionSettings.operator !=(NetPress.Settings.DiscussionSettings? left, NetPress.Settings.DiscussionSettings? right) -> bool
+static NetPress.Settings.DiscussionSettings.operator ==(NetPress.Settings.DiscussionSettings? left, NetPress.Settings.DiscussionSettings? right) -> bool
+static NetPress.Settings.MediaSettings.operator !=(NetPress.Settings.MediaSettings? left, NetPress.Settings.MediaSettings? right) -> bool
+static NetPress.Settings.MediaSettings.operator ==(NetPress.Settings.MediaSettings? left, NetPress.Settings.MediaSettings? right) -> bool
+static NetPress.Settings.PrivacySettings.operator !=(NetPress.Settings.PrivacySettings? left, NetPress.Settings.PrivacySettings? right) -> bool
+static NetPress.Settings.PrivacySettings.operator ==(NetPress.Settings.PrivacySettings? left, NetPress.Settings.PrivacySettings? right) -> bool
+static NetPress.Settings.ReadingSettings.operator !=(NetPress.Settings.ReadingSettings? left, NetPress.Settings.ReadingSettings? right) -> bool
+static NetPress.Settings.ReadingSettings.operator ==(NetPress.Settings.ReadingSettings? left, NetPress.Settings.ReadingSettings? right) -> bool
+
+NetPress.Settings.ISiteOptions.SaveDiscussionAsync(NetPress.Settings.DiscussionSettings! settings, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Settings.ISiteOptions.SaveMediaAsync(NetPress.Settings.MediaSettings! settings, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Settings.ISiteOptions.SavePrivacyAsync(NetPress.Settings.PrivacySettings! settings, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Settings.ISiteOptions.SaveReadingAsync(NetPress.Settings.ReadingSettings! settings, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+
+NetPress.Media.IImageResizer
+NetPress.Media.IImageResizer.ResizeAsync(System.ReadOnlyMemory<byte> source, string! mimeType, System.Collections.Generic.IReadOnlyList<NetPress.Media.ImageSize!>! sizes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.ImageResizeSet!>!
+NetPress.Media.IImageResizer.Supports(string! mimeType) -> bool
+NetPress.Media.IMediaLibrary.RegenerateAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaItem?>!
+NetPress.Media.ImageResizeResult
+NetPress.Media.ImageResizeResult.<Clone>$() -> NetPress.Media.ImageResizeResult!
+NetPress.Media.ImageResizeResult.Content.get -> System.ReadOnlyMemory<byte>
+NetPress.Media.ImageResizeResult.Content.init -> void
+NetPress.Media.ImageResizeResult.Deconstruct(out System.ReadOnlyMemory<byte> Content, out int Width, out int Height, out string! MimeType) -> void
+NetPress.Media.ImageResizeResult.Equals(NetPress.Media.ImageResizeResult? other) -> bool
+NetPress.Media.ImageResizeResult.Height.get -> int
+NetPress.Media.ImageResizeResult.Height.init -> void
+NetPress.Media.ImageResizeResult.ImageResizeResult(System.ReadOnlyMemory<byte> Content, int Width, int Height, string! MimeType) -> void
+NetPress.Media.ImageResizeResult.MimeType.get -> string!
+NetPress.Media.ImageResizeResult.MimeType.init -> void
+NetPress.Media.ImageResizeResult.Width.get -> int
+NetPress.Media.ImageResizeResult.Width.init -> void
+NetPress.Media.ImageResizeSet
+NetPress.Media.ImageResizeSet.<Clone>$() -> NetPress.Media.ImageResizeSet!
+NetPress.Media.ImageResizeSet.Deconstruct(out int SourceWidth, out int SourceHeight, out System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Media.ImageResizeResult!>! Sizes) -> void
+NetPress.Media.ImageResizeSet.Equals(NetPress.Media.ImageResizeSet? other) -> bool
+NetPress.Media.ImageResizeSet.ImageResizeSet(int SourceWidth, int SourceHeight, System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Media.ImageResizeResult!>! Sizes) -> void
+NetPress.Media.ImageResizeSet.Sizes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Media.ImageResizeResult!>!
+NetPress.Media.ImageResizeSet.Sizes.init -> void
+NetPress.Media.ImageResizeSet.SourceHeight.get -> int
+NetPress.Media.ImageResizeSet.SourceHeight.init -> void
+NetPress.Media.ImageResizeSet.SourceWidth.get -> int
+NetPress.Media.ImageResizeSet.SourceWidth.init -> void
+override NetPress.Media.ImageResizeResult.Equals(object? obj) -> bool
+override NetPress.Media.ImageResizeResult.GetHashCode() -> int
+override NetPress.Media.ImageResizeResult.ToString() -> string!
+override NetPress.Media.ImageResizeSet.Equals(object? obj) -> bool
+override NetPress.Media.ImageResizeSet.GetHashCode() -> int
+override NetPress.Media.ImageResizeSet.ToString() -> string!
+static NetPress.Media.ImageResizeResult.operator !=(NetPress.Media.ImageResizeResult? left, NetPress.Media.ImageResizeResult? right) -> bool
+static NetPress.Media.ImageResizeResult.operator ==(NetPress.Media.ImageResizeResult? left, NetPress.Media.ImageResizeResult? right) -> bool
+static NetPress.Media.ImageResizeSet.Empty.get -> NetPress.Media.ImageResizeSet!
+static NetPress.Media.ImageResizeSet.operator !=(NetPress.Media.ImageResizeSet? left, NetPress.Media.ImageResizeSet? right) -> bool
+static NetPress.Media.ImageResizeSet.operator ==(NetPress.Media.ImageResizeSet? left, NetPress.Media.ImageResizeSet? right) -> bool
+
+NetPress.Comments.CommentNormalizing
+NetPress.Comments.CommentNormalizing.<Clone>$() -> NetPress.Comments.CommentNormalizing!
+NetPress.Comments.CommentNormalizing.Before.get -> NetPress.Comments.Comment?
+NetPress.Comments.CommentNormalizing.Before.init -> void
+NetPress.Comments.CommentNormalizing.CommentNormalizing(NetPress.Comments.Comment? Before, NetPress.Contents.Content! Content) -> void
+NetPress.Comments.CommentNormalizing.Content.get -> NetPress.Contents.Content!
+NetPress.Comments.CommentNormalizing.Content.init -> void
+NetPress.Comments.CommentNormalizing.Deconstruct(out NetPress.Comments.Comment? Before, out NetPress.Contents.Content! Content) -> void
+NetPress.Comments.CommentNormalizing.Equals(NetPress.Comments.CommentNormalizing? other) -> bool
+NetPress.Comments.CommentQuery.AuthorEmail.get -> string?
+NetPress.Comments.CommentQuery.AuthorEmail.init -> void
+NetPress.Comments.CommentQuery.UserId.get -> long?
+NetPress.Comments.CommentQuery.UserId.init -> void
+override NetPress.Comments.CommentNormalizing.Equals(object? obj) -> bool
+override NetPress.Comments.CommentNormalizing.GetHashCode() -> int
+override NetPress.Comments.CommentNormalizing.ToString() -> string!
+static NetPress.Comments.CommentNormalizing.operator !=(NetPress.Comments.CommentNormalizing? left, NetPress.Comments.CommentNormalizing? right) -> bool
+static NetPress.Comments.CommentNormalizing.operator ==(NetPress.Comments.CommentNormalizing? left, NetPress.Comments.CommentNormalizing? right) -> bool
+static readonly NetPress.Comments.CommentHooks.Normalize -> NetPress.Hooks.KeyedAsyncFilterHook<NetPress.Comments.CommentDraft!, NetPress.Comments.CommentNormalizing!>!

@@ -7,6 +7,7 @@ using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Sites;
 
 namespace NetPress.Modules.Sitemaps;
@@ -14,6 +15,7 @@ namespace NetPress.Modules.Sitemaps;
 /// <summary>
 /// 站点地图与 robots.txt：<c>/sitemap.xml</c> 是索引，列出每种公开内容类型的 <c>/sitemap-{type}.xml</c>（每页 200 条，第 2 页起 <c>/sitemap-{type}-{n}.xml</c>）
 /// 与每个公开分类法的 <c>/sitemap-tax-{taxonomy}.xml</c>；<c>/robots.txt</c> 指向索引。在 <c>Request.Intercept</c> 里接管。
+/// 「阅读」设置关掉对搜索引擎的可见性时，robots.txt 只出 <c>Disallow: /</c>，站点地图不再生成（WordPress 的 <c>wp_sitemaps_enabled</c> 跟着 <c>blog_public</c>）。
 /// </summary>
 public sealed class SitemapsPlugin : Plugin
 {
@@ -46,9 +48,24 @@ internal static partial class SitemapHandler
         var cancellationToken = context.CancellationToken;
         if (path == "/robots.txt")
         {
-            var site = services.GetRequiredService<ISiteInfo>().Current;
-            var robots = $"User-agent: *\nDisallow: /api/\nDisallow: /account/\n\nSitemap: {site.Url}/sitemap.xml\n";
+            string robots;
+            if (await VisibleAsync(services, cancellationToken))
+            {
+                var site = services.GetRequiredService<ISiteInfo>().Current;
+                robots = $"User-agent: *\nDisallow: /api/\nDisallow: /account/\n\nSitemap: {site.Url}/sitemap.xml\n";
+            }
+            else
+            {
+                robots = "User-agent: *\nDisallow: /\n";
+            }
+
             return Takeover.Handled<IResult>(new StaticResult(robots, "text/plain; charset=utf-8", MaxAge));
+        }
+
+        // 站点不对搜索引擎可见：站点地图整套不生成，路径照常走到 404
+        if (path.StartsWith("/sitemap", StringComparison.Ordinal) && !await VisibleAsync(services, cancellationToken))
+        {
+            return Takeover.Unhandled<IResult>();
         }
 
         if (path == "/sitemap.xml")
@@ -71,6 +88,10 @@ internal static partial class SitemapHandler
 
         return Takeover.Unhandled<IResult>();
     }
+
+    /// <summary>「阅读」设置里「对搜索引擎的可见性」；没有设置存储（裸壳）时按可见算。</summary>
+    private static async ValueTask<bool> VisibleAsync(IServiceProvider services, CancellationToken cancellationToken)
+        => services.GetService<ISiteOptions>() is not { } options || (await options.ReadingAsync(cancellationToken)).SearchEngineVisible;
 
     private static IEnumerable<ContentTypeDefinition> PublicTypes(IServiceProvider services)
         => services.GetRequiredService<IContentTypeRegistry>().All.Where(static t => t.IsPublic && t.Permalink is not null);

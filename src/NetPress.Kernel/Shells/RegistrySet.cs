@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace NetPress.Kernel.Shells;
 
 /// <summary>核心注册表按插件给出的视图：条目记到该插件名下。核心注册表实现它，<see cref="IShellBuilder"/> 取注册表时自动换成视图。</summary>
@@ -81,6 +83,18 @@ public sealed class RegistrySet
     /// <exception cref="KeyNotFoundException">没有这个注册表。</exception>
     /// <exception cref="InvalidOperationException">多个注册表都实现了该接口。</exception>
     public TRegistry Get<TRegistry>(PluginContext? plugin = null)
+        where TRegistry : class, IRegistry =>
+        TryGet<TRegistry>(out var registry, plugin)
+            ? registry
+            : throw new KeyNotFoundException($"没有任何已启用插件开放注册表 {typeof(TRegistry).Name}；请检查清单里的 dependencies 是否声明了提供它的插件");
+
+    /// <summary>试着取得某类注册表；没有就返回 <see langword="false"/>（可选依赖用，例如媒体子系统在有任务队列时才登记任务）。</summary>
+    /// <typeparam name="TRegistry">注册表接口。</typeparam>
+    /// <param name="registry">实例或视图；没有为 <see langword="null"/>。</param>
+    /// <param name="plugin">取用的插件；运行期读取可不给。</param>
+    /// <returns>有没有。</returns>
+    /// <exception cref="InvalidOperationException">多个注册表都实现了该接口。</exception>
+    public bool TryGet<TRegistry>([NotNullWhen(true)] out TRegistry? registry, PluginContext? plugin = null)
         where TRegistry : class, IRegistry
     {
         IRegistry? found = null;
@@ -99,16 +113,19 @@ public sealed class RegistrySet
 
         if (found is null)
         {
-            throw new KeyNotFoundException($"没有任何已启用插件开放注册表 {typeof(TRegistry).Name}；请检查清单里的 dependencies 是否声明了提供它的插件");
+            registry = null;
+            return false;
         }
 
         if (plugin is not null && found is IPluginScopedRegistry scoped)
         {
-            return scoped.ForPlugin(plugin) as TRegistry
+            registry = scoped.ForPlugin(plugin) as TRegistry
                 ?? throw new InvalidOperationException($"注册表 {found.Name} 的插件视图没有实现 {typeof(TRegistry).Name}");
+            return true;
         }
 
-        return (TRegistry)found;
+        registry = (TRegistry)found;
+        return true;
     }
 
     /// <summary>冻结：每个 <see cref="IFreezableRegistry"/> 冻结，此后不能再加入。</summary>

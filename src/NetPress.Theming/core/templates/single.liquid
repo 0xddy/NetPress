@@ -4,3 +4,4 @@
   {% if content.published_at %}<p class="meta"><time datetime="{{ content.published_at | date: '%Y-%m-%dT%H:%M:%S%z' }}">{{ content.published_at | date: '%Y-%m-%d' }}</time></p>{% endif %}
   {{ content.body }}
 </article>
+{% if content.protected == false %}{% if content.comments_open %}{% render 'parts/comments' %}{% elsif comments.size > 0 %}{% render 'parts/comments' %}{% endif %}{% endif %}

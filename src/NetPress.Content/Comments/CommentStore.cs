@@ -9,13 +9,15 @@ using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Comments;
 
 /// <summary>
-/// <see cref="ICommentStore"/> 的 EF 实现，请求作用域。写入路径：内容要存在、已发布且开了评论 → 作者（登录用户或访客）→ 正文清洗 →
-/// 初始状态（<c>Comment.InitialStatus</c>）→ <c>Comment.Saving</c>（可否决）→ 并发检查并写库 → <c>Comment.Saved</c> / <c>StatusChanged</c>。
+/// <see cref="ICommentStore"/> 的 EF 实现，请求作用域。写入路径：内容要存在、已发布且开了评论（含「讨论」设置的规则）→ 作者（登录用户或访客）→
+/// <c>Comment.Normalize</c>（可改写草稿）→ 状态（调用方给的，否则 <c>Comment.InitialStatus</c>）→ 正文清洗 → <c>Comment.Saving</c>（可否决）→
+/// 并发检查并写库 → <c>Comment.Saved</c> / <c>StatusChanged</c>。
 /// </summary>
 public sealed class CommentStore : ICommentStore
 {
@@ -30,6 +32,8 @@ public sealed class CommentStore : ICommentStore
     private readonly IRichTextSanitizer _sanitizer;
     private readonly IHooks _hooks;
     private readonly ILogger<CommentStore> _logger;
+    private readonly ISiteOptions? _siteOptions;
+    private readonly TimeProvider _time;
     private string? _salt;
 
     /// <summary>创建存储。</summary>
@@ -42,6 +46,8 @@ public sealed class CommentStore : ICommentStore
     /// <param name="sanitizer">富文本清洗。</param>
     /// <param name="hooks">钩子。</param>
     /// <param name="logger">日志。</param>
+    /// <param name="siteOptions">站点选项（「讨论」设置：必须登录、名字邮箱、自动关闭）；没有就按缺省。</param>
+    /// <param name="time">时钟（算自动关闭）。</param>
     public CommentStore(
         NetPressDbContext db,
         IContentStore contents,
@@ -51,7 +57,9 @@ public sealed class CommentStore : ICommentStore
         ICapabilityChecker capabilities,
         IRichTextSanitizer sanitizer,
         IHooks hooks,
-        ILogger<CommentStore> logger)
+        ILogger<CommentStore> logger,
+        ISiteOptions? siteOptions = null,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(contents);
@@ -71,6 +79,8 @@ public sealed class CommentStore : ICommentStore
         _sanitizer = sanitizer;
         _hooks = hooks;
         _logger = logger;
+        _siteOptions = siteOptions;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -99,6 +109,7 @@ public sealed class CommentStore : ICommentStore
         }
 
         var errors = new List<string>();
+        var discussion = _siteOptions is null ? new DiscussionSettings() : await _siteOptions.DiscussionAsync(cancellationToken);
         if (!type.Supports.HasFlag(ContentFeature.Comments))
         {
             errors.Add($"内容类型 {type.Name} 不开放评论");
@@ -106,6 +117,19 @@ public sealed class CommentStore : ICommentStore
         else if (before is null && !content.IsPublished)
         {
             errors.Add("内容未发布，不能评论");
+        }
+        else if (before is null && !content.CommentsOpen)
+        {
+            errors.Add("这条内容已关闭评论");
+        }
+        else if (before is null && discussion.AutoCloseDays > 0 && content.PublishedAt is { } published && published.AddDays(discussion.AutoCloseDays) < _time.GetUtcNow())
+        {
+            errors.Add("这条内容已关闭评论");   // 「讨论」设置：自动关闭发布 N 天后的评论
+        }
+
+        if (before is null && draft.UserId is null && discussion.RequireLogin)
+        {
+            errors.Add("必须登录才能发表评论");
         }
 
         var authorName = draft.AuthorName.Trim();
@@ -133,7 +157,11 @@ public sealed class CommentStore : ICommentStore
                 errors.Add(urlError!);
             }
 
-            if (authorName.Length == 0)
+            if (authorName.Length == 0 && !discussion.RequireNameEmail)
+            {
+                authorName = "匿名";   // 「讨论」设置不要求名字和邮箱时同 WordPress 的 Anonymous
+            }
+            else if (authorName.Length == 0)
             {
                 errors.Add("访客评论必须填名字");
             }
@@ -144,7 +172,10 @@ public sealed class CommentStore : ICommentStore
 
             if (string.IsNullOrEmpty(authorEmail))
             {
-                errors.Add("访客评论必须填邮箱");
+                if (discussion.RequireNameEmail)
+                {
+                    errors.Add("访客评论必须填邮箱");
+                }
             }
             else if (!MailAddress.TryCreate(authorEmail, out var address) || address.Address != authorEmail)
             {
@@ -175,20 +206,9 @@ public sealed class CommentStore : ICommentStore
             }
         }
 
-        string status;
-        if (before is null)
+        if (draft.Status is { } givenStatus && !CommentStatus.IsKnown(givenStatus))
         {
-            var canModerate = await _capabilities.HasAsync(_currentUser.Principal, Users.Capabilities.CommentsModerate, cancellationToken);
-            status = draft.Status ?? _hooks.Apply(CommentHooks.InitialStatus.For(type.Name), canModerate ? CommentStatus.Approved : CommentStatus.Pending, draft);
-        }
-        else
-        {
-            status = draft.Status ?? before.Status;
-        }
-
-        if (!CommentStatus.IsKnown(status))
-        {
-            errors.Add($"评论状态「{status}」未知");
+            errors.Add($"评论状态「{givenStatus}」未知");
         }
 
         if (errors.Count > 0)
@@ -196,14 +216,35 @@ public sealed class CommentStore : ICommentStore
             return CommentSaveResult.Rejected(errors);
         }
 
-        draft = draft with
+        // Comment.Normalize：插件可改写草稿；新评论的 Status 还是调用方给的（null = 由规则定），「讨论」设置的分类规则在这里填上
+        var explicitStatus = draft.Status;
+        draft = await _hooks.ApplyAsync(
+            CommentHooks.Normalize.For(type.Name),
+            draft with { AuthorName = authorName, AuthorEmail = authorEmail, AuthorUrl = authorUrl, Body = body },
+            new CommentNormalizing(before, content),
+            cancellationToken);
+
+        string status;
+        if (before is not null)
         {
-            AuthorName = authorName,
-            AuthorEmail = authorEmail,
-            AuthorUrl = authorUrl,
-            Body = _sanitizer.SanitizeInline(body),
-            Status = status,
-        };
+            status = draft.Status ?? before.Status;
+        }
+        else if (explicitStatus is not null)
+        {
+            status = draft.Status ?? explicitStatus;
+        }
+        else
+        {
+            var canModerate = await _capabilities.HasAsync(_currentUser.Principal, Users.Capabilities.CommentsModerate, cancellationToken);
+            status = _hooks.Apply(CommentHooks.InitialStatus.For(type.Name), draft.Status ?? (canModerate ? CommentStatus.Approved : CommentStatus.Pending), draft);
+        }
+
+        if (!CommentStatus.IsKnown(status))
+        {
+            return CommentSaveResult.Rejected([$"评论状态「{status}」未知"]);
+        }
+
+        draft = draft with { Body = _sanitizer.SanitizeInline(draft.Body), Status = status };
 
         var saving = new CommentSaving(draft, before, content);
         await _hooks.DoAsync(CommentHooks.Saving.For(type.Name), saving, cancellationToken);
@@ -299,6 +340,19 @@ public sealed class CommentStore : ICommentStore
         else if (query.ParentId is { } parentId)
         {
             source = source.Where(c => c.ParentId == parentId);
+        }
+
+        if (query.UserId is { } userId)
+        {
+            source = source.Where(c => c.UserId == userId);
+        }
+
+        if (query.AuthorEmail is { } authorEmail && authorEmail.Trim() is { Length: > 0 } email)
+        {
+            var lowered = email.ToLowerInvariant();
+#pragma warning disable CA1304, CA1311, CA1862 // EF 把 ToLower() 翻成 SQL 的 LOWER()，与区域性无关
+            source = source.Where(c => c.AuthorEmail != null && c.AuthorEmail.ToLower() == lowered);
+#pragma warning restore CA1304, CA1311, CA1862
         }
 
         if (!string.IsNullOrWhiteSpace(query.Search))

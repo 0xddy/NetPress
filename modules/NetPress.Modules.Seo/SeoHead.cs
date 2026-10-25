@@ -32,7 +32,12 @@ internal static partial class SeoHead
         var router = services.GetRequiredService<IPermalinkRouter>();
         var html = new StringBuilder();
 
-        if (request.Is404 || (request.IsSearch && settings.NoIndexSearch) || (request.Page > 1 && settings.NoIndexPaged))
+        // 「阅读」设置关掉对搜索引擎的可见性：每页都 noindex,nofollow，盖掉下面按页面类型的规则（WordPress 的 blog_public = 0）
+        if (!await VisibleAsync(services, cancellationToken))
+        {
+            Meta(html, "name", "robots", "noindex,nofollow");
+        }
+        else if (request.Is404 || (request.IsSearch && settings.NoIndexSearch) || (request.Page > 1 && settings.NoIndexPaged))
         {
             Meta(html, "name", "robots", "noindex,follow");
         }
@@ -101,6 +106,10 @@ internal static partial class SeoHead
 
         return plain.Length <= DescriptionLength ? plain : plain[..DescriptionLength].TrimEnd() + "…";
     }
+
+    /// <summary>「阅读」设置里「对搜索引擎的可见性」；没有设置存储（裸壳）时按可见算。</summary>
+    private static async ValueTask<bool> VisibleAsync(IServiceProvider services, CancellationToken cancellationToken)
+        => services.GetService<ISiteOptions>() is not { } options || (await options.ReadingAsync(cancellationToken)).SearchEngineVisible;
 
     private static async Task<PageFacts> DescribeAsync(IRequestContext request, SiteInfo site, SeoSettings settings, IPermalinkRouter router, IServiceProvider services, CancellationToken cancellationToken)
     {

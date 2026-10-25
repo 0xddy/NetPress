@@ -59,6 +59,9 @@ public sealed class ContentWriteRequest
     /// <summary>置顶；<see langword="null"/> 不改。</summary>
     public bool? Sticky { get; set; }
 
+    /// <summary>允许评论；<see langword="null"/> 不改（新内容按「讨论」设置的缺省）。</summary>
+    public bool? CommentsOpen { get; set; }
+
     /// <summary>并发版本；也可以用 <c>If-Match</c> 头。</summary>
     public int? Version { get; set; }
 }
@@ -357,6 +360,195 @@ public sealed class GeneralSettingsRequest
 
     /// <summary>一周开始于（0–6）。</summary>
     public int? WeekStart { get; set; }
+}
+
+/// <summary>「阅读」设置。</summary>
+/// <param name="FrontPage">主页显示：<c>posts</c> 或 <c>page</c>。</param>
+/// <param name="FrontPageId">做主页的页面。</param>
+/// <param name="PostsPageId">做文章页的页面。</param>
+/// <param name="PostsPerPage">博客页面至多显示几篇。</param>
+/// <param name="SearchEngineVisible">对搜索引擎可见。</param>
+public sealed record ReadingSettingsResponse(string FrontPage, long? FrontPageId, long? PostsPageId, int PostsPerPage, bool SearchEngineVisible);
+
+/// <summary>改「阅读」设置；只改给了的字段。</summary>
+public sealed class ReadingSettingsRequest
+{
+    /// <summary>主页显示：<c>posts</c> 或 <c>page</c>。</summary>
+    public string? FrontPage { get; set; }
+
+    /// <summary>做主页的页面；0 表示不设。</summary>
+    public long? FrontPageId { get; set; }
+
+    /// <summary>做文章页的页面；0 表示不设。</summary>
+    public long? PostsPageId { get; set; }
+
+    /// <summary>博客页面至多显示几篇（1–200）。</summary>
+    public int? PostsPerPage { get; set; }
+
+    /// <summary>对搜索引擎可见。</summary>
+    public bool? SearchEngineVisible { get; set; }
+}
+
+/// <summary>「讨论」设置。</summary>
+public sealed record DiscussionSettingsResponse
+{
+    /// <summary>默认允许评论。</summary>
+    public required bool AllowComments { get; init; }
+
+    /// <summary>评论者必须填姓名与邮箱。</summary>
+    public required bool RequireNameEmail { get; init; }
+
+    /// <summary>必须注册并登录。</summary>
+    public required bool RequireLogin { get; init; }
+
+    /// <summary>发布 N 天后自动关闭评论；0 为不关。</summary>
+    public required int AutoCloseDays { get; init; }
+
+    /// <summary>嵌套层数（1–10）。</summary>
+    public required int ThreadDepth { get; init; }
+
+    /// <summary>分页显示评论。</summary>
+    public required bool Paginate { get; init; }
+
+    /// <summary>每页条数。</summary>
+    public required int CommentsPerPage { get; init; }
+
+    /// <summary>新的在前。</summary>
+    public required bool NewestFirst { get; init; }
+
+    /// <summary>所有评论都要人工批准。</summary>
+    public required bool ModerateAll { get; init; }
+
+    /// <summary>先前有评论通过的自动通过。</summary>
+    public required bool ApproveKnown { get; init; }
+
+    /// <summary>含这么多个以上链接进审核。</summary>
+    public required int MaxLinks { get; init; }
+
+    /// <summary>审核关键词。</summary>
+    public required IReadOnlyList<string> ModerationKeys { get; init; }
+
+    /// <summary>禁用关键词。</summary>
+    public required IReadOnlyList<string> Blocklist { get; init; }
+
+    /// <summary>显示头像。</summary>
+    public required bool ShowAvatars { get; init; }
+
+    /// <summary>有人评论时通知作者。</summary>
+    public required bool NotifyAuthor { get; init; }
+
+    /// <summary>有评论待审时通知管理员。</summary>
+    public required bool NotifyModeration { get; init; }
+}
+
+/// <summary>改「讨论」设置；只改给了的字段。</summary>
+public sealed class DiscussionSettingsRequest
+{
+    /// <summary>默认允许评论。</summary>
+    public bool? AllowComments { get; set; }
+
+    /// <summary>评论者必须填姓名与邮箱。</summary>
+    public bool? RequireNameEmail { get; set; }
+
+    /// <summary>必须注册并登录。</summary>
+    public bool? RequireLogin { get; set; }
+
+    /// <summary>发布 N 天后自动关闭评论（≥ 0）。</summary>
+    public int? AutoCloseDays { get; set; }
+
+    /// <summary>嵌套层数（1–10）。</summary>
+    public int? ThreadDepth { get; set; }
+
+    /// <summary>分页显示评论。</summary>
+    public bool? Paginate { get; set; }
+
+    /// <summary>每页条数（1–500）。</summary>
+    public int? CommentsPerPage { get; set; }
+
+    /// <summary>新的在前。</summary>
+    public bool? NewestFirst { get; set; }
+
+    /// <summary>所有评论都要人工批准。</summary>
+    public bool? ModerateAll { get; set; }
+
+    /// <summary>先前有评论通过的自动通过。</summary>
+    public bool? ApproveKnown { get; set; }
+
+    /// <summary>含这么多个以上链接进审核（≥ 0）。</summary>
+    public int? MaxLinks { get; set; }
+
+    /// <summary>审核关键词（整列替换）。</summary>
+    public string[]? ModerationKeys { get; set; }
+
+    /// <summary>禁用关键词（整列替换）。</summary>
+    public string[]? Blocklist { get; set; }
+
+    /// <summary>显示头像。</summary>
+    public bool? ShowAvatars { get; set; }
+
+    /// <summary>有人评论时通知作者。</summary>
+    public bool? NotifyAuthor { get; set; }
+
+    /// <summary>有评论待审时通知管理员。</summary>
+    public bool? NotifyModeration { get; set; }
+}
+
+/// <summary>「媒体」设置。</summary>
+/// <param name="ThumbnailWidth">缩略图宽。</param>
+/// <param name="ThumbnailHeight">缩略图高。</param>
+/// <param name="ThumbnailCrop">裁剪到精确尺寸。</param>
+/// <param name="MediumWidth">中等最大宽。</param>
+/// <param name="MediumHeight">中等最大高。</param>
+/// <param name="LargeWidth">大图最大宽。</param>
+/// <param name="LargeHeight">大图最大高。</param>
+/// <param name="OrganizeByDate">按年月组织上传目录。</param>
+public sealed record MediaSettingsResponse(
+    int ThumbnailWidth,
+    int ThumbnailHeight,
+    bool ThumbnailCrop,
+    int MediumWidth,
+    int MediumHeight,
+    int LargeWidth,
+    int LargeHeight,
+    bool OrganizeByDate);
+
+/// <summary>改「媒体」设置；只改给了的字段。</summary>
+public sealed class MediaSettingsRequest
+{
+    /// <summary>缩略图宽（0–10000）。</summary>
+    public int? ThumbnailWidth { get; set; }
+
+    /// <summary>缩略图高（0–10000）。</summary>
+    public int? ThumbnailHeight { get; set; }
+
+    /// <summary>裁剪到精确尺寸。</summary>
+    public bool? ThumbnailCrop { get; set; }
+
+    /// <summary>中等最大宽。</summary>
+    public int? MediumWidth { get; set; }
+
+    /// <summary>中等最大高。</summary>
+    public int? MediumHeight { get; set; }
+
+    /// <summary>大图最大宽。</summary>
+    public int? LargeWidth { get; set; }
+
+    /// <summary>大图最大高。</summary>
+    public int? LargeHeight { get; set; }
+
+    /// <summary>按年月组织上传目录。</summary>
+    public bool? OrganizeByDate { get; set; }
+}
+
+/// <summary>「隐私」设置。</summary>
+/// <param name="PolicyPageId">隐私政策页面；没设为 <see langword="null"/>。</param>
+public sealed record PrivacySettingsResponse(long? PolicyPageId);
+
+/// <summary>改「隐私」设置。</summary>
+public sealed class PrivacySettingsRequest
+{
+    /// <summary>隐私政策页面；0 表示不设。</summary>
+    public long? PolicyPageId { get; set; }
 }
 
 /// <summary>安装前的检查（<c>GET /api/v1/setup</c>）。</summary>
@@ -1451,6 +1643,14 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(SiteSettingsRequest))]
 [JsonSerializable(typeof(GeneralSettingsResponse))]
 [JsonSerializable(typeof(GeneralSettingsRequest))]
+[JsonSerializable(typeof(ReadingSettingsResponse))]
+[JsonSerializable(typeof(ReadingSettingsRequest))]
+[JsonSerializable(typeof(DiscussionSettingsResponse))]
+[JsonSerializable(typeof(DiscussionSettingsRequest))]
+[JsonSerializable(typeof(MediaSettingsResponse))]
+[JsonSerializable(typeof(MediaSettingsRequest))]
+[JsonSerializable(typeof(PrivacySettingsResponse))]
+[JsonSerializable(typeof(PrivacySettingsRequest))]
 [JsonSerializable(typeof(SetupCheckResponse))]
 [JsonSerializable(typeof(SetupRequest))]
 [JsonSerializable(typeof(SetupResultResponse))]

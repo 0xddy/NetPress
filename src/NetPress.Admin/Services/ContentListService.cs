@@ -135,6 +135,9 @@ public sealed record ContentQuickEditOptions
 
     /// <summary>有置顶（类型声明了 <see cref="ContentFeature.Sticky"/>，且能发布）。</summary>
     public bool HasSticky { get; init; }
+
+    /// <summary>有「允许评论」（类型声明了 <see cref="ContentFeature.Comments"/>）。</summary>
+    public bool HasComments { get; init; }
 }
 
 /// <summary>快速编辑里的一个分类法。</summary>
@@ -485,7 +488,7 @@ public sealed class ContentListService(
         return rows;
     }
 
-    /// <summary>一行的快速编辑值（同 WordPress get_inline_data()）：标题、别名、状态、日期的年月日时分、作者、密码、置顶、父级、排序、模板、术语、版本号。</summary>
+    /// <summary>一行的快速编辑值（同 WordPress get_inline_data()）：标题、别名、状态、日期的年月日时分、作者、密码、置顶、允许评论、父级、排序、模板、术语、版本号。</summary>
     private string InlineData(Content content, IReadOnlyDictionary<string, IReadOnlyList<Term>> rowTerms)
     {
         var local = clock.Local(content.PublishedAt ?? content.UpdatedAt);
@@ -505,6 +508,7 @@ public sealed class ContentListService(
             json.WriteString("author", content.AuthorId?.ToString(i) ?? "");
             json.WriteString("password", content.Password ?? "");
             json.WriteBoolean("sticky", content.Sticky);
+            json.WriteBoolean("commentsOpen", content.CommentsOpen);
             json.WriteString("parent", content.ParentId?.ToString(i) ?? "");
             json.WriteString("order", content.SortOrder.ToString(i));
             json.WriteString("template", content.Template ?? "");
@@ -598,6 +602,7 @@ public sealed class ContentListService(
             HasTemplate = type.IsPublic,
             HasPassword = type.IsPublic,
             HasSticky = type.Supports.HasFlag(ContentFeature.Sticky) && canPublish,
+            HasComments = type.Supports.HasFlag(ContentFeature.Comments),
         };
     }
 

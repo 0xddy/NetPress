@@ -31,7 +31,8 @@ public sealed partial class PeopleFlowTests(HostFixture host) : E2EFlow(host)
         {
             await guest.Page.GotoAsync(permalink);
             await guest.Page.FillAsync("#comments input[name=authorName]", "E2E 访客");
-            await guest.Page.FillAsync("#comments input[name=authorEmail]", "guest@example.com");
+            // 「讨论」设置缺省开着「先前须有评论通过」：同一邮箱第二次就直接通过，所以每次用新邮箱
+            await guest.Page.FillAsync("#comments input[name=authorEmail]", "guest-" + Guid.NewGuid().ToString("N")[..6] + "@example.com");
             await guest.Page.FillAsync("#comments textarea[name=body]", comment);
             await guest.Page.ClickAsync("#comments button[type=submit]");
             await Assertions.Expect(guest.Page.Locator("#comments")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });

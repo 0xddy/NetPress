@@ -77,8 +77,9 @@ builder.Services
     .AddNetPressTheming(builder.Configuration)
     .AddNetPressBlocks()
     .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
-    .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
     .AddNetPressJobs(jobs => builder.Configuration.GetSection(JobsOptions.SectionName).Bind(jobs))
+    // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
+    .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
     .AddNetPressMail(mail =>
     {
         builder.Configuration.GetSection(MailOptions.SectionName).Bind(mail);

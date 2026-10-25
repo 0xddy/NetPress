@@ -1,6 +1,6 @@
 // 内容列表的快速编辑与批量编辑（WordPress inline-edit-post.js），以及动作结果提示后的地址清理。
 // 快速编辑：行操作 [data-np-quick-edit] 把这一行藏起来，后面插一行空的（保住斑马纹）和 template[data-np-inline-template] 克隆出的编辑行，
-//   用这一行的 [data-np-inline]（JSON）填好标题、别名、年月日时分、作者、密码、私密、置顶、状态、父级（去掉自己和子孙）、排序、模板、术语，
+//   用这一行的 [data-np-inline]（JSON）填好标题、别名、年月日时分、作者、密码、私密、置顶、允许评论、状态、父级（去掉自己和子孙）、排序、模板、术语，
 //   焦点给标题；私密的（以及勾上「私密」时）密码框清空并禁用（两者互斥，同 WordPress）。
 //   「更新」或在格子里回车：把 #np-inline-form 的控件 POST 到它的 action（转圈）；回来 { row } 就用新的一行换掉，新行从透明淡入（400ms），
 //   淡入完焦点回到它的「快速编辑」并播报「更改已保存。」；回来 { error } 在编辑行里出一条错误提示并播报。「取消」或 Esc：收起，焦点回「快速编辑」。
@@ -30,6 +30,7 @@ interface InlineData {
   author?: string;
   password?: string;
   sticky?: boolean;
+  commentsOpen?: boolean;
   parent?: string;
   order?: string;
   template?: string;
@@ -265,6 +266,11 @@ function edit(button: Element): void {
   const sticky = editRow.querySelector<HTMLInputElement>("[data-np-inline-sticky]");
   if (sticky !== null) {
     sticky.checked = data.sticky === true;
+  }
+
+  const comments = editRow.querySelector<HTMLInputElement>("[data-np-inline-comments]");
+  if (comments !== null) {
+    comments.checked = data.commentsOpen === true;
   }
 
   const status = editRow.querySelector<HTMLSelectElement>("[data-np-inline-status]");
