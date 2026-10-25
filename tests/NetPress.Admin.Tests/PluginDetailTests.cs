@@ -32,6 +32,11 @@ public sealed class PluginDetailTests
         Assert.Contains("没有声明权限。", (await site.GetAsync("/admin/plugins/netpress.posts?section=permissions", site.Admin, Ct)).Body, StringComparison.Ordinal);
         Assert.Contains("内置模块，没有独立的安装包。", (await site.GetAsync("/admin/plugins/netpress.posts?section=versions", site.Admin, Ct)).Body, StringComparison.Ordinal);
         Assert.Contains("内置模块不会被熔断。", (await site.GetAsync("/admin/plugins/netpress.posts?section=health", site.Admin, Ct)).Body, StringComparison.Ordinal);
+        // 五块内容都渲染出来（脚本就地切标签、详情窗也取这一页）：当前的显示，其余 hidden；整块包在 data-np-modal-content 里
+        Assert.Contains("data-np-section=\"description\">", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-section=\"deps\" hidden>", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-tab=\"permissions\"", postsHtml, StringComparison.Ordinal);
+        Assert.Contains("<div data-np-modal-content>", postsHtml, StringComparison.Ordinal);
         // 停用按钮存在（已启用），没有「启用」按钮
         Assert.Contains("value=\"disable:netpress.posts\"", postsHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("value=\"enable:netpress.posts\"", postsHtml, StringComparison.Ordinal);

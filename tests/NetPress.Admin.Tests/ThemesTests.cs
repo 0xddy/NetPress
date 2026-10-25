@@ -68,6 +68,17 @@ public sealed partial class ThemesTests
             Assert.Contains("href=\"/admin/themes/paper/settings\"", overlay, StringComparison.Ordinal);
             Assert.Contains("href=\"/admin/themes/paper/templates\"", overlay, StringComparison.Ordinal);
             Assert.Contains("value=\"activate:paper\"", overlay, StringComparison.Ordinal);
+
+            // 每个主题的浮层都渲染出来（脚本就地切换）：?theme= 指定的显示，其余 hidden；列表页上全部 hidden
+            Assert.Contains("data-np-theme-overlay=\"paper\">", overlay, StringComparison.Ordinal);
+            Assert.Contains("data-np-theme-overlay=\"ink\" hidden>", overlay, StringComparison.Ordinal);
+            Assert.Contains("data-np-theme-overlay=\"paper\" hidden>", html, StringComparison.Ordinal);
+            Assert.Contains("data-np-theme-nav=\"next\"", overlay, StringComparison.Ordinal);
+
+            // 没有脚本时的搜索：服务端照样筛（不匹配的卡片 hidden，计数跟着变）
+            var searched = (await site.GetAsync("/admin/themes?q=paper", site.Admin, Ct)).Body;
+            Assert.Contains("data-np-theme-count>1</span>", searched, StringComparison.Ordinal);
+            Assert.Contains("hidden data-np-theme=\"ink\"", searched, StringComparison.Ordinal);
         }
         finally
         {

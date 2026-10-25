@@ -2,7 +2,10 @@
    浏览：一句说明 + 白色筛选条（左边插件源当作 filter-links，右边「搜索插件」）+ 两列插件卡片（图标、名称、立即安装 / 更多详情、说明、作者；
    底部灰条写版本、插件源与是否已装）。每张卡的「立即安装」是 ?install={id}，服务端把安装选项对话框直接渲染出来（静态命名表单 source）。
    上传：居中的「如果您有 .nupkg 格式的插件包…」+ 灰底框（选文件 + 立即安装），下面一行安装选项（multipart 命名表单 upload）。
-   两种装法的结果都在同一响应里渲染成对话框：成功列包的身份与签名，失败列审计发现并给「勾选强制后重试」。不可变部署模式只出提示，提交一律 403。 *@
+   两种装法的结果都在同一响应里渲染成对话框：成功列包的身份与签名，失败列审计发现并给「勾选强制后重试」。不可变部署模式只出提示，提交一律 403。
+   有脚本时（npui plugin-install.ts、live-search.ts、plugin-modal.ts，照 WordPress plugin-install.js / updates.js）：「上传插件」就地开合上传区；
+   没选文件时「立即安装」灰掉；搜索框边输入边搜（1 秒防抖，搜索中藏起结果、露出转圈）；卡片上的「立即安装」Ajax 安装
+   （正在安装… → 已安装！→ 启用），「更多详情」开详情窗。没有脚本时 ?tab=、?install= 的链接与对话框照常。 *@
 @page "/admin/plugins/add"
 @inherits AdminPage
 @using NetPress.Kernel.Plugins
@@ -18,7 +21,15 @@
   <Actions>
     @if (!_immutable)
     {
-      <NpButton Href="@(_tab == "upload" ? TabUrl("source") : TabUrl("upload"))" Size="NpSize.Sm">@(_tab == "upload" ? "浏览插件" : "上传插件")</NpButton>
+      @* 照 WordPress .upload-view-toggle：在「浏览」时它是开关按钮（就地显示上传区），在 ?tab=upload 页上就是去「浏览插件」的链接 *@
+      @if (_tab == "upload")
+      {
+        <NpButton Href="@TabUrl("source")" Size="NpSize.Sm">浏览插件</NpButton>
+      }
+      else
+      {
+        <NpButton Href="@TabUrl("upload")" Size="NpSize.Sm" data-np-upload-toggle="np-upload">上传插件</NpButton>
+      }
     }
   </Actions>
 </NpPageHeader>
@@ -32,9 +43,9 @@
 }
 
 @* 上传区总要渲染出来（POST 时 Blazor 按 @formname 找表单派发）；不在「上传」时藏起来，同 WordPress 的 .upload-plugin-wrap *@
-<div class="pg-upload" hidden="@(_tab != "upload")">
+<div class="pg-upload" id="np-upload" hidden="@(_tab != "upload")">
   <p class="pg-upload__help">如果您有 .nupkg 格式的插件包，可以在这里通过上传安装它。</p>
-  <form method="post" @formname="upload" @onsubmit="UploadAsync" id="np-install-upload" enctype="multipart/form-data" class="pg-upload__form">
+  <form method="post" @formname="upload" @onsubmit="UploadAsync" id="np-install-upload" enctype="multipart/form-data" class="pg-upload__form" data-np-upload-form>
     <AntiforgeryToken />
     <div class="pg-upload__row">
       <label class="np-sr" for="np-install-file">插件包文件</label>
@@ -54,7 +65,15 @@
 </div>
 @if (_tab != "upload")
 {
-  <p class="pg-install__intro">插件可以扩展 NetPress 的功能。可以在这里从插件源安装插件，或者点顶部的按钮上传 .nupkg 格式的插件包。</p>
+  @* 卡片上的 Ajax 动作（安装、启用）借这张隐藏表单的防伪令牌；启用后回到插件列表（WordPress 启用后去 plugins.php） *@
+  <form method="post" action="@Endpoints.PluginActionEndpoints.PluginsPath" id="np-plugin-actions" class="np-sr">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@AdminPaths.Plugins" />
+  </form>
+  @if (!_searched)
+  {
+    <p class="pg-install__intro">插件可以扩展 NetPress 的功能。可以在这里从插件源安装插件，或者点顶部的按钮上传 .nupkg 格式的插件包。</p>
+  }
   <div class="pg-filter">
     <ul class="pg-filter__links" aria-label="插件源">
       @foreach (var option in Install.Sources())
@@ -70,11 +89,17 @@
         <input type="hidden" name="source" value="@_source" />
       }
       <label for="np-install-q">搜索插件</label>
-      <input class="np-input" id="np-install-q" type="search" name="q" value="@_query" />
+      <input class="np-input" id="np-install-q" type="search" name="q" value="@_query"
+             data-np-live-search data-np-live-delay="1000" data-np-live-min="2"
+             data-np-live-target=".pg-install__intro|.pg-filter__links|.pg-install__results" data-np-live-loading=".pg-install__results"
+             data-np-live-found="找到的插件数：%d" data-np-live-none="您现在还没有任何插件。" />
       <button type="submit" class="np-btn np-btn--sm">搜索插件</button>
     </form>
   </div>
 
+  @* 结果区：即时搜索整块换掉它；搜索中（is-loading）藏起卡片、露出转圈（WordPress 的 .loading-content） *@
+  <div class="pg-install__results" data-np-live-count="@_results.Count">
+  <span class="np-spinner np-spinner--lg pg-install__spinner" aria-hidden="true"></span>
   @if (!Install.HasSources)
   {
     <p class="pg-install__none">没有配置插件源。也可以<a href="@TabUrl("upload")">上传 .nupkg 插件包</a>安装。</p>
@@ -90,20 +115,39 @@
       @foreach (var package in _results)
       {
         var installed = Install.InstalledVersion(package.Id);
+        var enabled = installed is not null && Install.IsEnabled(package.Id);
         var title = package.Title is { Length: > 0 } t ? t : package.Id;
-        <div class="pg-card">
+        var nameVersion = title + " " + package.Version;
+        <div class="pg-card" data-np-card>
           <div class="pg-card__top">
             <span class="pg-card__icon" aria-hidden="true"><NpIcon Name="plugins" Filled Size="60" /></span>
-            <h3 class="pg-card__name">@title</h3>
-            <ul class="pg-card__actions">
-              @if (installed is null)
+            <h3 class="pg-card__name">
+              @if (installed is not null)
               {
-                <li><NpButton Href="@InstallUrl(package.Id)" Size="NpSize.Sm" aria-label="@("立即安装「" + title + " " + package.Version + "」")">立即安装</NpButton></li>
+                <a href="@AdminPaths.PluginDetail(package.Id)" data-np-plugin-modal data-title="@title">@title</a>
               }
               else
               {
-                <li><span class="np-btn np-btn--sm pg-card__installed" aria-disabled="true">已安装</span></li>
-                <li><a href="@AdminPaths.PluginDetail(package.Id)" aria-label="@("关于 " + title + " 的更多信息")">更多详情</a></li>
+                @title
+              }
+            </h3>
+            <ul class="pg-card__actions">
+              @if (installed is null)
+              {
+                @* 照 WordPress .install-now：有脚本时 Ajax 装（缺省选项），装完换成下面藏着的「启用」；没有脚本时去带选项的安装对话框 *@
+                <li><a class="np-btn np-btn--sm pg-card__btn" href="@InstallUrl(package.Id)" role="button" aria-label="@("立即安装「" + nameVersion + "」")"
+                       data-np-plugin-install="@package.Id" data-name="@nameVersion" data-np-source="@package.Source"><span class="pg-card__btn-icon" aria-hidden="true"><NpIcon Name="refresh" Size="16" Filled class="pg-card__icon-update" /><NpIcon Name="check" Size="16" class="pg-card__icon-done" /></span><span data-np-button-text>立即安装</span></a></li>
+                <li hidden="@true" data-np-plugin-activate-item><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + package.Id)" class="np-btn np-btn--sm np-btn--primary" aria-label="@("启用 " + title)" data-np-long="正在重建站点运行时…" data-np-plugin-activate>启用</button></li>
+              }
+              else if (enabled)
+              {
+                <li><span class="np-btn np-btn--sm pg-card__installed" aria-disabled="true">已启用</span></li>
+                <li><a href="@AdminPaths.PluginDetail(package.Id)" aria-label="@("关于 " + nameVersion + " 的更多信息")" data-np-plugin-modal data-title="@title">更多详情</a></li>
+              }
+              else
+              {
+                <li><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + package.Id)" class="np-btn np-btn--sm np-btn--primary" aria-label="@("启用 " + title)" data-np-long="正在重建站点运行时…">启用</button></li>
+                <li><a href="@AdminPaths.PluginDetail(package.Id)" aria-label="@("关于 " + nameVersion + " 的更多信息")" data-np-plugin-modal data-title="@title">更多详情</a></li>
               }
             </ul>
             <div class="pg-card__desc">
@@ -132,6 +176,7 @@
       }
     </div>
   }
+  </div>
 }
 
 <form method="post" @formname="source" @onsubmit="SourceAsync" id="np-install-source">

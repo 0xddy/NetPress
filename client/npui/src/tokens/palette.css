@@ -42,6 +42,7 @@
   --npa-green-600: #00A32A;
   --npa-green-700: #007017;
   --npa-green-50: #EFF9F1;
+  --npa-green-400: #68DE7C;   /* WordPress 的「已更新」对勾 */
   --npa-yellow-500: #F0B849;
   --npa-yellow-600: #DBA617;
   --npa-yellow-800: #8A5A00;
@@ -51,6 +52,7 @@
   --npa-red-600: #B32D2E;
   --npa-red-700: #9E1313;
   --npa-red-50: #FCF0F0;
+  --npa-red-200: #FAAFAA;     /* WordPress 删除行的红底（wp-lists / updates.js） */
 
   --npa-black-a04: rgba(0, 0, 0, 0.04);
   --npa-black-a05: rgba(0, 0, 0, 0.05);
