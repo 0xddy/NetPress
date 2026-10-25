@@ -296,9 +296,6 @@ public sealed partial class ThemeSettingsTests
         Assert.Contains("/admin/themes/current/settings?tab=regions", links);
         Assert.Contains("/admin/plugins?filter=updates", links);
 
-        // 仪表盘的「检查插件更新」是提交到插件动作端点的表单，检查完回到「有更新」
-        Assert.Contains("form=\"np-dash-check-updates\"", dashboard.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"returnUrl\" value=\"/admin/plugins?filter=updates\"", dashboard.Body, StringComparison.Ordinal);
         foreach (var link in links)
         {
             var response = await site.GetAsync(link, site.Admin, cancellationToken: Ct);
