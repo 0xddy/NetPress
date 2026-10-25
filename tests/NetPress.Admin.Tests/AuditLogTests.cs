@@ -29,6 +29,12 @@ public sealed class AuditLogTests
         Assert.Contains("class=\"np-table__group\"", html, StringComparison.Ordinal);
         Assert.Contains("今天 · ", html, StringComparison.Ordinal);
 
+        // 列表范式：搜索框、上下两条分页、表头在 tfoot 重复、「显示选项」
+        Assert.Contains("搜索记录", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-pager-bottom-current\"", html, StringComparison.Ordinal);
+        Assert.Contains("<tfoot>", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"list\" value=\"audit\"", html, StringComparison.Ordinal);
+
         // 工具条：时间范围 + 三个下拉
         Assert.Contains("id=\"np-audit-from\"", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-audit-to\"", html, StringComparison.Ordinal);
@@ -57,7 +63,6 @@ public sealed class AuditLogTests
 
         var filtered = await site.GetAsync("/admin/audit?objectType=content:post&action=update", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, filtered.StatusCode);
-        Assert.Contains("清除全部", filtered.Body, StringComparison.Ordinal);
         Assert.Contains("对象", filtered.Body, StringComparison.Ordinal);
         Assert.Contains("更新", filtered.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("<option value=\"create\" selected", filtered.Body, StringComparison.Ordinal);
@@ -72,8 +77,7 @@ public sealed class AuditLogTests
 
         // 筛空：空态 + 清除筛选
         var empty = await site.GetAsync("/admin/audit?from=2000-01-01&to=2000-01-02", site.Admin, Ct);
-        Assert.Contains("没有匹配的记录", empty.Body, StringComparison.Ordinal);
-        Assert.Contains("清除筛选", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("没有找到匹配的记录。", empty.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("审计样稿", empty.Body, StringComparison.Ordinal);
     }
 

@@ -1,6 +1,8 @@
-@* 任务队列（35 P24）：顶部「手动跑一轮」与「入队」（?enqueue=1 对话框）；状态标签页（带计数，「失败」并计死信）、按类型筛选（GET 表单）；
+@* 任务队列（NetPress 自己的页面，按 WordPress edit.php 的列表范式画）：标题后紧跟「入队」「手动跑一轮」紧凑按钮；
+   视图链接按状态（「失败」并计死信）、上下两条 tablenav（按类型筛选 + 分页）、表头在 tfoot 重复、「显示选项」（列与每页条数）。
    行内详情（?job={id} 抽屉：负载 JSON、完整错误）、重试（失败 / 死信）、删除。写操作都提交到 /admin/_actions/jobs（隐藏 POST 表单 + 动作端点），
-   做完写闪存 cookie、302 回来。任务类型没有列出接口，这里直接读 IJobRegistry（后台是 Blazor，不受 REST 限制）。 *@
+   做完写闪存 cookie、302 回来。任务类型没有列出接口，这里直接读 IJobRegistry（后台是 Blazor，不受 REST 限制）。
+   任务存储不支持搜索与排序（IJobQueue 只按状态 / 类型筛选），所以没有搜索框、表头不可排序。 *@
 @page "/admin/jobs"
 @inherits AdminPage
 @inject JobListService Lists
@@ -24,17 +26,12 @@
       <input type="hidden" name="action" value="run" />
       <input type="hidden" name="returnUrl" value="@_model.Query.ToString()" />
     </form>
-    <NpButton Type="submit" form="np-jobs-run" Icon="refresh">手动跑一轮</NpButton>
-    <NpButton Href="@_model.Query.With("enqueue", "1", resetPage: false)" Variant="NpVariant.Primary" Icon="plus">入队…</NpButton>
+    <NpButton Href="@_model.Query.With("enqueue", "1", resetPage: false)" Size="NpSize.Sm">入队</NpButton>
+    <NpButton Type="submit" form="np-jobs-run" Size="NpSize.Sm">手动跑一轮</NpButton>
   </Actions>
 </NpPageHeader>
 
-<nav class="np-tabs" aria-label="按状态筛选">
-  @foreach (var tab in _model.Tabs)
-  {
-    <a class="np-tabs__item" href="@tab.Url" aria-current="@(tab.IsCurrent ? "page" : null)">@tab.Label <span class="np-tabs__count">@tab.Count</span></a>
-  }
-</nav>
+<ListScreenOptions List="@ScreenKey" Columns="@ToggleColumns" Hidden="@_screen.Hidden" PerPage="@_model.Page.PageSize" ReturnUrl="@_model.Query.ToString()" />
 
 @* 行操作共用的 POST 表单：按钮用 form="np-jobs-actions" 挂上来 *@
 <form method="post" action="@Endpoints.JobActionEndpoints.JobsPath" id="np-jobs-actions" class="np-sr">
@@ -51,134 +48,113 @@
         <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
       }
     }
+    <div class="np-list-head">
+      <NpViews Label="按状态筛选" Items="@Views" />
+    </div>
+
     <NpToolbar>
       <ChildContent>
-        <label class="np-sr" for="np-filter-type">类型</label>
-        <select class="np-select np-select--auto" id="np-filter-type" name="type" data-np-autosubmit>
+        <label class="np-sr" for="np-filter-type">按类型筛选</label>
+        <select class="np-select" id="np-filter-type" name="type">
           @foreach (var option in _model.TypeFilterOptions)
           {
             <option value="@option.Value" selected="@(option.Value == (_model.SelectedType ?? ""))">@option.Label</option>
           }
         </select>
+        <button type="submit" class="np-btn">筛选</button>
       </ChildContent>
+      <End>
+        <NpPagination Id="np-pager-top" Page="@_model.Page.Page" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
+      </End>
     </NpToolbar>
 
-    @if (_model.IsFiltered)
-    {
-      <div class="np-filterbar">
-        <span class="np-muted">筛选：</span>
-        <NpChip Key="类型" RemoveHref="@_model.Query.With("type", null)">@_model.SelectedType</NpChip>
-        <a class="np-btn np-btn--link np-btn--sm" href="@_model.Query.Without(["type"])">清除全部</a>
-        <span class="np-spacer"></span>
-        <span class="np-muted">@_model.Page.Total 项</span>
-      </div>
-    }
-
-    <NpTable Caption="任务列表" Compact class="pg-jobs__table">
-      <Header>
-        <tr>
-          <th class="np-col-num pg-jobs__col-id">ID</th>
-          <th>类型</th>
-          <th class="pg-jobs__col-plugin">插件</th>
-          <th class="pg-jobs__col-status">状态</th>
-          <th class="pg-jobs__col-time">计划时间</th>
-          <th class="np-col-num pg-jobs__col-attempts">尝试</th>
-          <th class="pg-jobs__col-time">租约到期</th>
-          <th>最后错误</th>
-          <th class="pg-jobs__col-time">完成时间</th>
-        </tr>
-      </Header>
+    <NpTable Caption="任务列表" class="np-table--fixed pg-jobs__table">
+      <Header>@HeaderRow</Header>
       <ChildContent>
         @if (_model.Rows.Count == 0)
         {
-          <NpTableEmpty Columns="9" Title="@(_model.IsFiltered ? "没有匹配的任务" : "还没有任务")" Icon="@(_model.IsFiltered ? "search" : "jobs")">
-            <Actions>
-              @if (_model.IsFiltered)
-              {
-                <NpButton Href="@_model.Query.Without(["type"])">清除筛选</NpButton>
-              }
-            </Actions>
-          </NpTableEmpty>
+          <NpTableEmpty Columns="@(1 + _visible.Count)" Title="@(_model.IsFiltered ? "没有找到匹配的任务。" : "还没有任务。")" />
         }
         @foreach (var row in _model.Rows)
         {
           var job = row.Job;
           var idText = Str(job.Id);
           <tr>
-            <td class="np-num np-soft">@idText</td>
-            <td>
-              <span class="np-mono">@job.Type</span>
+            @if (Shows("id"))
+            {
+              <td class="np-num np-soft">@idText</td>
+            }
+            <td class="pg-jobs__col-type">
+              <strong><a class="np-cell-title pg-jobs__type" href="@row.DetailUrl">@job.Type</a></strong>
               <div class="np-row-actions">
-                <a href="@row.DetailUrl">详情</a>
+                <span><a href="@row.DetailUrl">详情</a></span>
                 @if (row.CanRetry)
                 {
-                  <button type="submit" form="np-jobs-actions" name="action" value="@("retry:" + idText)">重试</button>
+                  <span><button type="submit" form="np-jobs-actions" name="action" value="@("retry:" + idText)">重试</button></span>
                 }
                 @if (row.CanDelete)
                 {
-                  <button type="submit" form="np-jobs-actions" name="action" value="@("delete:" + idText)" class="is-danger" data-np-confirm="删除后不可恢复。">删除</button>
+                  <span><button type="submit" form="np-jobs-actions" name="action" value="@("delete:" + idText)" class="is-danger" data-np-confirm="删除后不可恢复。">删除</button></span>
                 }
               </div>
             </td>
-            <td class="@(row.PluginUrl is null ? "np-soft" : null)">
-              @if (row.PluginUrl is not null)
-              {
-                <a href="@row.PluginUrl">@row.PluginLabel</a>
-              }
-              else
-              {
-                @row.PluginLabel
-              }
-            </td>
-            <td>
-              <NpBadge Tone="@row.StatusTone">
-                @if (row.Running)
+            @if (Shows("plugin"))
+            {
+              <td>
+                @if (row.PluginUrl is not null)
                 {
-                  <NpSpinner Size="NpSize.Sm" Decorative />
+                  <a href="@row.PluginUrl">@row.PluginLabel</a>
                 }
-                @row.StatusLabel
-              </NpBadge>
-            </td>
-            <td class="np-num np-soft"><time datetime="@job.RunAt.ToString("O")" title="@Clock.Full(job.RunAt)">@Clock.Brief(job.RunAt)</time></td>
-            <td class="@("np-num " + (job.Status == global::NetPress.Jobs.JobStatus.Dead ? "np-danger-text" : "np-soft"))">@job.Attempts / @job.MaxAttempts</td>
-            <td class="np-num np-soft">
-              @if (job.LeaseUntil is { } lease)
-              {
-                <time datetime="@lease.ToString("O")" title="@Clock.Full(lease)">@Clock.Brief(lease)</time>
-              }
-              else
-              {
-                <span class="np-cell-empty">—</span>
-              }
-            </td>
-            <td>
-              @if (string.IsNullOrEmpty(job.LastError))
-              {
-                <span class="np-cell-empty">—</span>
-              }
-              else
-              {
-                <span class="@("np-truncate np-mono pg-jobs__err" + (job.Status == global::NetPress.Jobs.JobStatus.Succeeded ? " pg-jobs__err--past" : ""))" title="@job.LastError">@job.LastError</span>
-              }
-            </td>
-            <td class="np-num np-soft">
-              @if (job.CompletedAt is { } completed)
-              {
-                <time datetime="@completed.ToString("O")" title="@Clock.Full(completed)">@Clock.Brief(completed)</time>
-              }
-              else
-              {
-                <span class="np-cell-empty">—</span>
-              }
-            </td>
+                else
+                {
+                  @row.PluginLabel
+                }
+              </td>
+            }
+            @if (Shows("status"))
+            {
+              <td class="@("pg-jobs__status pg-jobs__status--" + job.Status)">@row.StatusLabel</td>
+            }
+            @if (Shows("runAt"))
+            {
+              <td>@Time(job.RunAt)</td>
+            }
+            @if (Shows("attempts"))
+            {
+              <td class="@(job.Status == global::NetPress.Jobs.JobStatus.Dead ? "np-num np-danger-text" : "np-num")">@job.Attempts / @job.MaxAttempts</td>
+            }
+            @if (Shows("lease"))
+            {
+              <td>@Optional(job.LeaseUntil)</td>
+            }
+            @if (Shows("error"))
+            {
+              <td>
+                @if (string.IsNullOrEmpty(job.LastError))
+                {
+                  <span aria-hidden="true">—</span>
+                }
+                else
+                {
+                  <span class="@("np-truncate pg-jobs__err" + (job.Status == global::NetPress.Jobs.JobStatus.Succeeded ? " pg-jobs__err--past" : ""))" title="@job.LastError">@job.LastError</span>
+                }
+              </td>
+            }
+            @if (Shows("completed"))
+            {
+              <td>@Optional(job.CompletedAt)</td>
+            }
           </tr>
         }
       </ChildContent>
+      <Footer>@HeaderRow</Footer>
     </NpTable>
-    @if (_model.Page.Total > 0)
-    {
-      <NpPagination Page="@_model.Page.Page" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@(p => _model.Query.With("page", Str(p), resetPage: false))" />
-    }
+
+    <NpToolbar>
+      <End>
+        <NpPagination Id="np-pager-bottom" Page="@_model.Page.Page" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
+      </End>
+    </NpToolbar>
   </section>
 </form>
 
@@ -314,7 +290,17 @@
 }
 
 @code {
+    /// <summary>可开关的列（「类型」是主列，总是显示）。</summary>
+    private static readonly (string Id, string Label)[] Columns =
+    [
+        ("id", "ID"), ("plugin", "插件"), ("status", "状态"), ("runAt", "计划时间"), ("attempts", "尝试"), ("lease", "租约到期"), ("error", "最后错误"), ("completed", "完成时间"),
+    ];
+
+    private const string ScreenKey = "jobs";
+
     private JobListModel? _model;
+    private AdminScreenPreferences _screen = AdminScreenPreferences.None;
+    private List<string> _visible = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -323,9 +309,58 @@
             return;
         }
 
-        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+        _screen = AdminScreenOptions.Read(HttpContext, ScreenKey);
+        _visible = [.. Columns.Select(static c => c.Id).Where(id => !_screen.Hidden.Contains(id))];
+        var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri)).WithDefaultPageSize(_screen.PerPage);
         _model = await Lists.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
     }
+
+    private static IReadOnlyList<(string Id, string Label)> ToggleColumns => Columns;
+
+    private bool Shows(string column) => _visible.Contains(column);
+
+    /// <summary>视图链接：「全部」总是在；其余状态没有任务就不列（同 WordPress）。</summary>
+    private IReadOnlyList<NpViewLink> Views => _model is null ? [] : [.. _model.Tabs.Where(static (t, i) => i == 0 || t.Count > 0 || t.IsCurrent).Select(static t => new NpViewLink(t.Label, t.Url, t.Count, t.IsCurrent))];
+
+    private string PageUrl(int page) => _model!.Query.With("page", Str(page), resetPage: false);
+
+    /// <summary>表头一行（thead 与 tfoot 各一份）。</summary>
+    private RenderFragment HeaderRow => __builder =>
+    {
+        <tr>
+          @if (Shows("id"))
+          {
+            <th scope="col" class="np-col-num pg-jobs__col-id">ID</th>
+          }
+          <th scope="col" class="pg-jobs__col-type">类型</th>
+          @foreach (var (id, label) in Columns.Skip(1))
+          {
+            if (Shows(id))
+            {
+              <th scope="col" class="@ColumnClass(id)">@label</th>
+            }
+          }
+        </tr>
+    };
+
+    private static string? ColumnClass(string id) => id switch
+    {
+        "plugin" => "pg-jobs__col-plugin",
+        "status" => "pg-jobs__col-status",
+        "attempts" => "np-col-num pg-jobs__col-attempts",
+        "error" => null,
+        _ => "pg-jobs__col-time",
+    };
+
+    private RenderFragment Time(DateTimeOffset value) => __builder =>
+    {
+        <time datetime="@value.ToString("O")" title="@Clock.Full(value)">@Clock.Listed(value)</time>
+    };
+
+    private RenderFragment Optional(DateTimeOffset? value) => value is { } at ? Time(at) : __builder =>
+    {
+        <span aria-hidden="true">—</span>
+    };
 
     private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

@@ -1,533 +1,164 @@
-@* 诊断（35 P25）：Shell 构建、钩子表、注册表、加载器、插件健康、运行选项，六个分组用左栏切换（np-vtabs，无 JS 时是普通链接），地址 ?tab=。
-   钩子分组另有筛选（按钩子 / 插件、只看出错）与排序，都走 GET 查询串，走同一个地址重新渲染。
-   被熔断插件的「恢复」提交到插件列表已有的动作端点（35 P19，POST /admin/_actions/plugins，action=resume:{id}），长操作弹「正在重建站点运行时…」。 *@
+@* 站点健康（照 WordPress site-health.php）：白色页头（居中标题、进度圆环与总评、「状态 / 信息」标签），下面 800 宽的正文。
+   「状态」：站点健康检查（SiteHealthService，与仪表盘小工具同一套）按「关键问题 / 推荐的改进」分组的折叠列表，带「性能」「安全」徽标，
+   「通过测试」展开没有问题的项目；被熔断暂停的插件在对应问题里直接「恢复」（POST /admin/_actions/plugins，action=resume:{id}，长操作）。
+   「信息」（?tab=debug）：运行时、钩子、注册表、区块、加载器、插件、运行选项分节折叠的两列表格，「将站点信息复制到剪贴板」。
+   折叠用原生 <details>，没有 JS 也能开合；钩子表的筛选与排序走 GET 查询串，带着筛选时那一节默认展开。 *@
 @page "/admin/diagnostics"
 @inherits AdminPage
 @inject DiagnosticsService Data
+@inject SiteHealthService Health
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>诊断 · @Admin.Site.Name</PageTitle>
+<PageTitle>站点健康 · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="诊断" />
+  <NpPageHeader Title="站点健康" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
-@if (_model is null)
+@if (_model is null || _health is null)
 {
   return;
 }
 @{
   var m = _model;
+  var health = _health;
+  var isDebug = m.Tab == DiagnosticsModel.DebugTab;
 }
 <form method="post" action="@Endpoints.PluginActionEndpoints.PluginsPath" id="np-diag-plugin-actions" class="np-sr">
   <AntiforgeryToken />
-  <input type="hidden" name="returnUrl" value="@PluginsReturnUrl" />
+  <input type="hidden" name="returnUrl" value="@AdminPaths.Diagnostics" />
 </form>
 
-<NpPageHeader Title="诊断" />
-
-<div class="np-md pg-diag__layout">
-  <nav class="np-vtabs" aria-label="诊断分组">
-    <a class="np-vtabs__item" href="@TabUrl("shell")" aria-current="@(m.Tab == "shell" ? "page" : null)"><NpIcon Name="server" Size="16" />运行时</a>
-    <a class="np-vtabs__item" href="@TabUrl("hooks")" aria-current="@(m.Tab == "hooks" ? "page" : null)">
-      <NpIcon Name="code" Size="16" />钩子
-      @if (m.Hooks.ErrorCount > 0)
-      {
-        <span class="np-spacer"></span><span class="np-count np-count--soft-alert">@m.Hooks.ErrorCount</span>
-      }
-    </a>
-    <a class="np-vtabs__item" href="@TabUrl("registries")" aria-current="@(m.Tab == "registries" ? "page" : null)"><NpIcon Name="database" Size="16" />注册表</a>
-    <a class="np-vtabs__item" href="@TabUrl("loader")" aria-current="@(m.Tab == "loader" ? "page" : null)">
-      <NpIcon Name="package" Size="16" />加载器
-      @if (m.Loader.Leaked > 0)
-      {
-        <span class="np-spacer"></span><span class="np-count np-count--soft-alert">@m.Loader.Leaked</span>
-      }
-    </a>
-    <a class="np-vtabs__item" href="@TabUrl("plugins")" aria-current="@(m.Tab == "plugins" ? "page" : null)">
-      <NpIcon Name="plugins" Size="16" />插件
-      @if (m.Plugins.Suspended.Count + m.Plugins.Faulted.Count > 0)
-      {
-        <span class="np-spacer"></span><span class="np-count np-count--soft-alert">@(m.Plugins.Suspended.Count + m.Plugins.Faulted.Count)</span>
-      }
-    </a>
-    <a class="np-vtabs__item" href="@TabUrl("options")" aria-current="@(m.Tab == "options" ? "page" : null)"><NpIcon Name="settings" Size="16" />选项</a>
-  </nav>
-
-  <div class="np-stack">
-    @if (m.Tab == "hooks")
-    {
-      var h = m.Hooks;
-      @if (!h.CollectsStatistics)
-      {
-        <NpAlert Tone="NpTone.Info" Icon="info">统计已关闭（<code class="np-code-inline">Shell:Hooks:CollectStatistics</code>），调用次数与耗时都是零。</NpAlert>
-      }
-      else
-      {
-        <NpAlert Tone="NpTone.Info" Icon="chart">统计从运行时重建那一刻起累计，重建后清零。</NpAlert>
-      }
-
-      @if (h.Warnings.Count > 0)
-      {
-        <NpBanner Tone="NpTone.Warning" Title="@("钩子表的告警 " + h.Warnings.Count)">@string.Join("；", h.Warnings)</NpBanner>
-      }
-
-      <section class="np-dataview" aria-label="钩子处理器">
-        <form method="get" action="@AdminPaths.Diagnostics" id="np-diag-hooks-filters">
-          <input type="hidden" name="tab" value="hooks" />
-          <div class="np-toolbar">
-            <label class="np-sr" for="np-diag-hook">按钩子筛选</label>
-            <select class="np-select np-select--auto" id="np-diag-hook" name="hook" data-np-autosubmit form="np-diag-hooks-filters">
-              <option value="">全部钩子</option>
-              @foreach (var name in h.HookNames)
-              {
-                <option value="@name" selected="@(name == h.SelectedHook)">@name</option>
-              }
-            </select>
-            <label class="np-sr" for="np-diag-plugin">按插件筛选</label>
-            <select class="np-select np-select--auto" id="np-diag-plugin" name="plugin" data-np-autosubmit form="np-diag-hooks-filters">
-              <option value="">全部插件</option>
-              @foreach (var id in h.PluginIds)
-              {
-                <option value="@id" selected="@(id == h.SelectedPlugin)">@id</option>
-              }
-            </select>
-            <label class="np-check">
-              <input type="checkbox" name="onlyErrors" value="1" checked="@h.OnlyErrors" data-np-autosubmit form="np-diag-hooks-filters" />
-              <span class="np-check__text">只看出错</span>
-            </label>
-            <div class="np-toolbar__end">
-              <label class="np-sr" for="np-diag-sort">排序</label>
-              <select class="np-select np-select--auto" id="np-diag-sort" name="sort" data-np-autosubmit form="np-diag-hooks-filters">
-                <option value="duration" selected="@(h.Sort == "duration")">按总耗时（多→少）</option>
-                <option value="errors" selected="@(h.Sort == "errors")">按错误数（多→少）</option>
-                <option value="calls" selected="@(h.Sort == "calls")">按调用次数</option>
-                <option value="name" selected="@(h.Sort == "name")">按钩子名称</option>
-              </select>
-            </div>
-          </div>
-        </form>
-
-        <NpTable Caption="钩子处理器" Compact Middle class="pg-diag__hooks">
-          <Header>
-            <tr>
-              <th>钩子</th>
-              <th>插件</th>
-              <th>处理器 ID</th>
-              <th>种类</th>
-              <th class="np-col-num">优先级</th>
-              <th>前后约束</th>
-              <th>被谁移除</th>
-              <th class="np-col-num">调用</th>
-              <th class="np-col-num">错误</th>
-              <th class="np-col-num">总耗时 / 平均</th>
-            </tr>
-          </Header>
-          <ChildContent>
-            @if (h.Handlers.Count == 0)
-            {
-              <NpTableEmpty Columns="10" Title="没有匹配的处理器" Icon="search" />
-            }
-            @foreach (var row in h.Handlers)
-            {
-              var (kindLabel, outline) = KindBadge(row.Kind);
-              <tr class="@(row.Errors > 0 ? "is-danger" : row.RemovedBy is not null ? "is-dim" : null)">
-                <td class="np-mono">@row.Hook</td>
-                <td class="np-mono">@row.PluginId</td>
-                <td class="np-mono np-soft">@row.Id</td>
-                <td><NpBadge Outline="@outline">@kindLabel</NpBadge></td>
-                <td class="np-num">@row.Priority</td>
-                <td>@Constraints(row)</td>
-                <td>
-                  @if (row.RemovedBy is { } removedBy)
-                  {
-                    <span class="np-mono">@removedBy</span>
-                  }
-                  else
-                  {
-                    <span class="np-cell-empty">—</span>
-                  }
-                </td>
-                <td class="np-num">@row.Calls.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</td>
-                <td class="np-num">
-                  @if (row.Errors > 0)
-                  {
-                    <strong class="np-danger-text">@row.Errors</strong>
-                  }
-                  else
-                  {
-                    <span class="np-cell-empty">0</span>
-                  }
-                </td>
-                <td class="np-num">@FormatDuration(row.TotalMs) / @FormatDuration(row.AverageMs)</td>
-              </tr>
-            }
-          </ChildContent>
-        </NpTable>
-        <div class="np-pager"><span>共 @h.TotalCount 个处理器@(h.ErrorCount > 0 ? " · 出错 " + h.ErrorCount + " 个" : "")</span></div>
-      </section>
-    }
-    else if (m.Tab == "registries")
-    {
-      @if (m.Registries.Count == 0)
-      {
-        <NpEmpty Title="没有注册表" Icon="database" />
-      }
-      @foreach (var group in m.Registries)
-      {
-        <NpCard Title="@group.PluginId" Count="group.Entries.Count" Flush>
-          <NpTable Caption="@(group.PluginId + " 的注册表")" Compact>
-            <Header><tr><th>注册表类型</th><th>实现类型</th></tr></Header>
-            <ChildContent>
-              @foreach (var entry in group.Entries)
-              {
-                <tr><td class="np-mono">@entry.Type</td><td class="np-mono np-soft">@entry.Implementation</td></tr>
-              }
-            </ChildContent>
-          </NpTable>
-        </NpCard>
-      }
-      <NpCard Title="区块" Count="m.Blocks.Count" Flush>
-        @if (m.Blocks.Count == 0)
-        {
-          <div class="np-card__body"><span class="np-cell-empty">没有登记的区块</span></div>
-        }
-        else
-        {
-          <NpTable Caption="已登记的区块" Compact>
-            <Header><tr><th>区块</th><th>名字</th><th>插件</th></tr></Header>
-            <ChildContent>
-              @foreach (var block in m.Blocks)
-              {
-                <tr><td>@block.Title</td><td class="np-mono np-soft">@block.Name</td><td class="np-mono np-soft">@block.PluginId</td></tr>
-              }
-            </ChildContent>
-          </NpTable>
-        }
-      </NpCard>
-    }
-    else if (m.Tab == "loader")
-    {
-      var l = m.Loader;
-      @if (l.Leaked > 0)
-      {
-        <NpBanner Tone="NpTone.Warning" Icon="warning" Title="建议重启应用">有 @l.Leaked 个已卸载的插件上下文超过宽限期仍未被回收，内存没有释放。</NpBanner>
-      }
-
-      <NpCard Title="已加载的动态插件" Count="l.Loaded.Count">
-        @if (l.Loaded.Count == 0)
-        {
-          <span class="np-cell-empty">没有从开发目录动态加载的插件</span>
-        }
-        else
-        {
-          <div class="pg-diag__chain">
-            @foreach (var name in l.Loaded)
-            {
-              <code class="np-code-inline">@name</code>
-            }
-          </div>
-        }
-      </NpCard>
-
-      <NpCard Title="已卸载的上下文" Count="l.Unloaded.Count" Flush>
-        @if (l.Unloaded.Count == 0)
-        {
-          <div class="np-card__body"><span class="np-cell-empty">还没有卸载过</span></div>
-        }
-        else
-        {
-          <NpTable Caption="已卸载的上下文" Compact>
-            <Header><tr><th>名称</th><th>卸载时间</th><th>是否存活</th></tr></Header>
-            <ChildContent>
-              @foreach (var u in l.Unloaded)
-              {
-                <tr class="@(u.IsAlive ? "is-danger" : null)">
-                  <td class="np-mono">@u.Name</td>
-                  <td class="np-soft"><time datetime="@u.UnloadedAt.ToString("O")" title="@Clock.Full(u.UnloadedAt)">@Clock.Brief(u.UnloadedAt)</time></td>
-                  <td>
-                    @if (u.IsAlive)
-                    {
-                      <NpBadge Tone="NpTone.Warning">仍存活</NpBadge>
-                    }
-                    else
-                    {
-                      <NpBadge Tone="NpTone.Success">已回收</NpBadge>
-                    }
-                  </td>
-                </tr>
-              }
-            </ChildContent>
-          </NpTable>
-        }
-      </NpCard>
-    }
-    else if (m.Tab == "plugins")
-    {
-      var p = m.Plugins;
-      @if (p.Faulted.Count > 0)
-      {
-        <NpBanner Tone="NpTone.Danger" Icon="warning" Title="故障中的插件">@string.Join("、", p.Faulted)：最近出错次数已经跨过阈值，接近被自动暂停。</NpBanner>
-      }
-
-      <NpCard Title="@("被熔断暂停的插件 · 共熔断 " + p.Trips + " 次")" Flush>
-        @if (p.Suspended.Count == 0)
-        {
-          <div class="np-card__body"><span class="np-cell-empty">没有被暂停的插件</span></div>
-        }
-        else
-        {
-          <NpTable Caption="被熔断暂停的插件" Compact Middle>
-            <Header><tr><th>插件</th><th>版本</th><th>原因</th><th>暂停时间</th><th></th></tr></Header>
-            <ChildContent>
-              @foreach (var row in p.Suspended)
-              {
-                <tr>
-                  <td><span class="np-cell-title">@row.Name</span> <span class="np-mono np-muted">@row.Id</span></td>
-                  <td class="np-num">@row.Version</td>
-                  <td>@(row.Reason is { Length: > 0 } ? row.Reason : "—")</td>
-                  <td class="np-soft">@(row.SuspendedAt is { } at ? Clock.Brief(at) : "—")</td>
-                  <td class="np-col-num"><button type="submit" form="np-diag-plugin-actions" name="action" value="@("resume:" + row.Id)" class="np-btn np-btn--sm is-success" data-np-long="正在重建站点运行时…">恢复</button></td>
-                </tr>
-              }
-            </ChildContent>
-          </NpTable>
-        }
-      </NpCard>
-
-      <NpCard Title="可用更新" Count="p.Updates.Count" Flush>
-        @if (p.Updates.Count == 0)
-        {
-          <div class="np-card__body"><span class="np-cell-empty">都是最新的</span></div>
-        }
-        else
-        {
-          <NpTable Caption="可用更新" Compact>
-            <Header><tr><th>插件</th><th>当前</th><th>最新</th><th>来源</th><th>检查时间</th></tr></Header>
-            <ChildContent>
-              @foreach (var u in p.Updates)
-              {
-                <tr>
-                  <td class="np-mono">@u.Id</td>
-                  <td class="np-num">@u.Current.ToNormalizedString()</td>
-                  <td class="np-num">@u.Latest.ToNormalizedString()</td>
-                  <td class="np-src">@u.Source</td>
-                  <td class="np-soft">@Clock.Brief(u.CheckedAt)</td>
-                </tr>
-              }
-            </ChildContent>
-          </NpTable>
-        }
-      </NpCard>
-
-      @if (p.Observations.Count > 0)
-      {
-        <NpCard Title="观察期中" Count="p.Observations.Count" Flush>
-          <NpTable Caption="观察期中的插件" Compact>
-            <Header><tr><th>插件</th><th>从</th><th>到</th><th>至</th></tr></Header>
-            <ChildContent>
-              @foreach (var o in p.Observations)
-              {
-                <tr>
-                  <td class="np-mono">@o.Id</td>
-                  <td class="np-num">@o.From.ToNormalizedString()</td>
-                  <td class="np-num">@o.To.ToNormalizedString()</td>
-                  <td class="np-soft">@Clock.Brief(o.Until)</td>
-                </tr>
-              }
-            </ChildContent>
-          </NpTable>
-        </NpCard>
-      }
-
-      <NpCard Title="已安装的包" Count="p.Installed.Count" Flush>
-        @if (p.Installed.Count == 0)
-        {
-          <div class="np-card__body"><span class="np-cell-empty">还没有安装过插件包</span></div>
-        }
-        else
-        {
-          <NpTable Caption="已安装的包" Compact>
-            <Header><tr><th>插件</th><th>版本</th><th>来源</th><th>安装时间</th><th>签名者</th><th>SHA-256</th></tr></Header>
-            <ChildContent>
-              @foreach (var pkg in p.Installed)
-              {
-                <tr>
-                  <td class="np-mono">@pkg.Id</td>
-                  <td class="np-num">@pkg.Version</td>
-                  <td class="np-src">@pkg.Source</td>
-                  <td class="np-soft">@Clock.Brief(pkg.InstalledAt)</td>
-                  <td>@(pkg.Signer ?? "未签名")</td>
-                  <td class="np-mono np-soft" title="@pkg.Sha256">@Truncate(pkg.Sha256)</td>
-                </tr>
-              }
-            </ChildContent>
-          </NpTable>
-        }
-      </NpCard>
-
-      @if (p.Problems.Count > 0)
-      {
-        <NpCard Title="@("插件目录的问题 " + p.Problems.Count)" Flush>
-          <NpTable Caption="插件目录的问题" Compact>
-            <Header><tr><th>路径</th><th>原因</th></tr></Header>
-            <ChildContent>
-              @foreach (var problem in p.Problems)
-              {
-                <tr><td class="np-mono">@problem.Path</td><td>@problem.Message</td></tr>
-              }
-            </ChildContent>
-          </NpTable>
-        </NpCard>
-      }
-    }
-    else if (m.Tab == "options")
-    {
-      var o = m.Options;
-      <NpCard Title="运行选项">
-        <NpDescriptions Wide>
-          <NpDescription Term="部署模式">
-            @if (o.AllowRuntimeInstall)
-            {
-              <span>可运行期装卸</span>
-            }
-            else
-            {
-              <NpBadge Tone="NpTone.Warning" Icon="lock">不可变部署</NpBadge>
-            }
-          </NpDescription>
-          <NpDescription Term="自动暂停">@(o.AutoSuspend ? "开启" : "关闭")</NpDescription>
-          <NpDescription Term="更新检查间隔">@FormatInterval(o.UpdateCheckIntervalSeconds)</NpDescription>
-          <NpDescription Term="更新观察期">@FormatInterval(o.UpdateObservationPeriodSeconds)</NpDescription>
-          <NpDescription Term="包同步">@(o.SyncPackages ? "开启" : "关闭")</NpDescription>
-        </NpDescriptions>
-        <span class="np-help">这些选项在配置节 <code class="np-code-inline">Plugins</code> 里设，这里只读。</span>
-      </NpCard>
-    }
-    else
-    {
-      var s = m.Shell;
-      @if (s.SafeMode)
-      {
-        <NpBanner Tone="NpTone.Danger" Icon="warning" Title="安全模式中">
-          @(s.SafeModeStep is { } step ? "构建到「" + step + "」这一步失败" : "构建失败")@(s.SafeModePlugin is { } plugin ? "（插件 " + plugin + "）" : "")：@s.SafeModeMessage。现在只跑内置模块与默认主题。
-        </NpBanner>
-      }
-      <NpCard Title="当前运行时">
-        <div class="np-grid pg-diag__summary">
-          <NpStat Label="描述版本" Value="@s.Version.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
-          <NpStat Label="构建时间" Value="@Clock.Brief(s.BuiltAt)" Meta="@Clock.Full(s.BuiltAt)" />
-          <NpStat Label="总耗时" Value="@(Math.Round(s.TotalMs).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms")" Meta="@(s.Steps.Count + " 个步骤")" />
-          <NpStat Label="插件" Value="@s.PluginOrder.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Meta="@(s.SkippedSuspended.Count > 0 ? "跳过 " + s.SkippedSuspended.Count + " 个（已自动暂停）" : null)" Tone="@(s.SkippedSuspended.Count > 0 ? NpTone.Warning : NpTone.Neutral)" />
-        </div>
-      </NpCard>
-
-      <NpCard Title="各步耗时">
-        <div class="np-meter pg-diag__meter">
-          @foreach (var step in s.Steps)
-          {
-            <span class="np-meter__label">@step.Step</span>
-            <NpProgress Value="@step.Percent" Tone="@(step.Slowest ? NpTone.Warning : NpTone.Neutral)" Label="@(step.Step + " 耗时")" />
-            <span class="@(step.Slowest ? "np-meter__val pg-diag__meter-val--warn" : "np-meter__val")">@Math.Round(step.ElapsedMs) ms</span>
-          }
-        </div>
-      </NpCard>
-
-      <NpCard Title="插件加载顺序">
-        <div class="pg-diag__chain">
-          @foreach (var (entry, isLast) in WithLast(s.PluginOrder))
-          {
-            <code class="np-code-inline">@entry</code>
-            @if (!isLast)
-            {
-              <NpIcon Name="arrow-right" Size="14" />
-            }
-          }
-          @if (s.PluginOrder.Count == 0)
-          {
-            <span class="np-cell-empty">没有插件</span>
-          }
-        </div>
-        @foreach (var skipped in s.SkippedSuspended)
-        {
-          <NpAlert Tone="NpTone.Warning">
-            跳过 <code class="np-code-inline">@skipped.Id</code>：@(skipped.SuspendedAt is { } at ? Clock.Brief(at) + " " : "")自动暂停@(skipped.Reason is { Length: > 0 } ? "（" + skipped.Reason + "）" : "")。<a href="@AdminPaths.Plugins">去恢复</a>
-          </NpAlert>
-        }
-      </NpCard>
-
-      @if (s.ReplacedServices.Count > 0)
-      {
-        <NpCard Title="服务替换" Flush>
-          <NpTable Caption="服务替换" Compact>
-            <Header><tr><th>服务类型</th><th>替换者</th><th class="np-col-num">声明</th></tr></Header>
-            <ChildContent>
-              @foreach (var r in s.ReplacedServices)
-              {
-                <tr>
-                  <td class="np-mono">@r.ServiceType</td>
-                  <td class="np-mono">@r.PluginId</td>
-                  <td class="np-col-num">
-                    @if (r.Declared)
-                    {
-                      <NpBadge Tone="NpTone.Success">已声明</NpBadge>
-                    }
-                    else
-                    {
-                      <NpBadge Tone="NpTone.Warning">未声明</NpBadge>
-                    }
-                  </td>
-                </tr>
-              }
-            </ChildContent>
-          </NpTable>
-        </NpCard>
-      }
-
-      @if (s.Warnings.Count > 0)
-      {
-        <NpCard Title="@("告警 " + s.Warnings.Count)">
-          <ul class="np-list">
-            @foreach (var warning in s.Warnings)
-            {
-              <li class="np-list__item"><span class="np-ico"><NpIcon Name="warning" Size="16" /></span><span>@warning</span></li>
-            }
-          </ul>
-        </NpCard>
-      }
-
-      @if (s.Migrations.Count > 0)
-      {
-        <NpCard Title="这次执行的迁移" Flush>
-          <NpTable Caption="这次执行的迁移" Compact>
-            <Header><tr><th>插件</th><th class="np-col-num">耗时</th></tr></Header>
-            <ChildContent>
-              @foreach (var migration in s.Migrations)
-              {
-                <tr><td class="np-mono">@migration.PluginId</td><td class="np-col-num np-num">@Math.Round(migration.Elapsed.TotalMilliseconds) ms</td></tr>
-              }
-            </ChildContent>
-          </NpTable>
-        </NpCard>
-      }
-
-      @if (s.RetiredAlive > 0)
-      {
-        <NpBanner Tone="NpTone.Warning" Icon="warning" Title="建议重启应用">
-          <ChildContent>@s.RetiredAlive 个旧运行时仍被引用，内存没有释放；详情看「加载器」分组。</ChildContent>
-          <Actions><NpButton Size="NpSize.Sm" Href="@TabUrl("loader")">看加载器</NpButton></Actions>
-        </NpBanner>
-      }
-    }
+<div class="pg-health-head">
+  <div class="pg-health-head__title">
+    <h1 class="np-h1">站点健康</h1>
   </div>
+  <div class="@("pg-health-head__progress " + Dashboard.RingTone(health))">
+    @Dashboard.Ring(health)
+    <div class="pg-health-label">@health.Label</div>
+  </div>
+  <nav class="pg-health-tabs" aria-label="站点健康">
+    <a class="@NpClasses.Join("pg-health-tab", isDebug ? null : "is-active")" href="@AdminPaths.Diagnostics" aria-current="@(isDebug ? null : "page")">状态</a>
+    <a class="@NpClasses.Join("pg-health-tab", isDebug ? "is-active" : null)" href="@(AdminPaths.Diagnostics + "?tab=" + DiagnosticsModel.DebugTab)" aria-current="@(isDebug ? "page" : null)">信息</a>
+  </nav>
+</div>
+
+<div class="pg-health-body">
+  @if (!isDebug)
+  {
+    <h2>站点健康状态</h2>
+    <p>站点健康检查向您显示有关您的 NetPress 配置以及可能需要您注意的项目的信息。</p>
+
+    @if (health.IssueCount == 0)
+    {
+      <div class="pg-health-clear">
+        <p class="pg-health-clear__icon" aria-hidden="true"><NpIcon Name="success" Size="96" /></p>
+        <p class="pg-health-clear__title">好样的！</p>
+        <p>一切都在平缓运行。</p>
+      </div>
+    }
+
+    @if (health.Critical.Count > 0)
+    {
+      <div class="pg-health-issues" id="np-health-critical">
+        <h3><span>@health.Critical.Count</span> 个关键问题</h3>
+        <p>关键问题是指可能对站点性能或安全性产生重大影响的问题。应优先解决这些问题。</p>
+        @Checks(health.Critical)
+      </div>
+    }
+
+    @if (health.Recommended.Count > 0)
+    {
+      <div class="pg-health-issues" id="np-health-recommended">
+        <h3><span>@health.Recommended.Count</span> 个推荐的改进</h3>
+        <p>推荐项目对您的站点有益，但其优先级不如关键问题高。这些项目可能包括安全性、性能和用户体验等方面的改进。</p>
+        @Checks(health.Recommended)
+      </div>
+    }
+
+    <details class="pg-health-passed">
+      <summary class="np-btn pg-health-passed__toggle">通过测试<span class="pg-health-acc__icon" aria-hidden="true"></span></summary>
+      <div class="pg-health-issues" id="np-health-good">
+        <h3><span>@health.Passed.Count</span> 个没有问题的项目</h3>
+        @Checks(health.Passed)
+      </div>
+    </details>
+  }
+  else
+  {
+    var sections = InfoSections(m);
+    <h2>站点健康信息</h2>
+    <p>此页面能向您显示您的 NetPress 站点的每一个配置详情。想知道可被改善之处，请查阅<a href="@AdminPaths.Diagnostics">站点健康状态</a>页面。</p>
+    <p>如果您希望导出此页所有信息的列表，您可以使用下方的按钮将其复制到剪贴板。这样您就可以将其粘贴到文本文件并保存到本地，或粘贴到邮件正文并发送给您的支持工程师或是插件 / 主题开发者。</p>
+    <div class="pg-health-copy">
+      <button type="button" class="np-btn" data-np-copy="@CopyText(sections, m)">将站点信息复制到剪贴板</button>
+    </div>
+
+    <div class="pg-health-acc" id="np-health-debug">
+      @foreach (var section in sections)
+      {
+        <details class="pg-health-acc__item" id="@("np-info-" + section.Key)" open="@section.Open">
+          <summary class="pg-health-acc__trigger">
+            <span class="pg-health-acc__title">@section.Title@if (section.Count is { } count)
+              {
+                <span class="pg-health-acc__count"> (@count)</span>
+              }</span>
+            <span class="pg-health-acc__icon" aria-hidden="true"></span>
+          </summary>
+          <div class="pg-health-acc__panel">
+            @if (section.Before is not null)
+            {
+              @section.Before
+            }
+            @if (section.Rows.Count > 0)
+            {
+              <NpTable Caption="@section.Title" class="pg-health-table">
+                <ChildContent>
+                  @foreach (var (label, value) in section.Rows)
+                  {
+                    <tr><td>@label</td><td>@value</td></tr>
+                  }
+                </ChildContent>
+              </NpTable>
+            }
+            else if (section.Body is null && section.Empty is not null)
+            {
+              <p class="pg-health-empty">@section.Empty</p>
+            }
+            @if (section.Body is not null)
+            {
+              @section.Body
+            }
+          </div>
+        </details>
+      }
+    </div>
+  }
 </div>
 
 @code {
     private DiagnosticsModel? _model;
+    private SiteHealthReport? _health;
 
-    /// <summary>恢复 / 熔断动作做完回到的地址：固定回插件分组，不带钩子筛选那些无关参数。</summary>
-    private static string PluginsReturnUrl => AdminPaths.Diagnostics + "?tab=plugins";
+    /// <summary>「信息」标签里的一节：标题、计数、两列键值行；复杂的节另给正文片段。</summary>
+    private sealed record InfoSection(string Key, string Title, int? Count, IReadOnlyList<(string Label, string Value)> Rows)
+    {
+        /// <summary>键值表前面的内容（筛选、提示）。</summary>
+        public RenderFragment? Before { get; init; }
+
+        /// <summary>键值表后面（或代替键值表）的内容。</summary>
+        public RenderFragment? Body { get; init; }
+
+        /// <summary>没有行时的一句话。</summary>
+        public string? Empty { get; init; }
+
+        /// <summary>默认展开。</summary>
+        public bool Open { get; init; }
+
+        /// <summary>复制到剪贴板时额外的行（Body 里的表格）。</summary>
+        public IReadOnlyList<string> CopyLines { get; init; } = [];
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -537,50 +168,306 @@
         }
 
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
-        _model = await Data.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
+        var token = HttpContext?.RequestAborted ?? CancellationToken.None;
+        _model = await Data.LoadAsync(query, token);
+        _health = await Health.EvaluateAsync(token);
     }
 
-    private static string TabUrl(string tab) => AdminPaths.Diagnostics + "?tab=" + tab;
+    private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private static (string Label, bool Outline) KindBadge(NetPress.Kernel.Hooks.HookKind kind) => kind switch
+    /// <summary>一组检查项的折叠列表（WordPress .health-check-accordion）。</summary>
+    private RenderFragment Checks(IReadOnlyList<SiteHealthCheck> checks) => __builder =>
     {
-        NetPress.Kernel.Hooks.HookKind.Action => ("动作", true),
-        NetPress.Kernel.Hooks.HookKind.Takeover => ("接管", false),
-        _ => ("过滤器", false),
+        <div class="pg-health-acc">
+          @foreach (var check in checks)
+          {
+            <details class="pg-health-acc__item" id="@("np-health-" + check.Id)">
+              <summary class="pg-health-acc__trigger">
+                <span class="pg-health-acc__title">@check.Title</span>
+                <span class="pg-health-badge">@check.Badge</span>
+                <span class="pg-health-acc__icon" aria-hidden="true"></span>
+              </summary>
+              <div class="pg-health-acc__panel">
+                @foreach (var paragraph in check.Description)
+                {
+                  <p>@paragraph</p>
+                }
+                @CheckDetails(check)
+              </div>
+            </details>
+          }
+        </div>
     };
 
-    private static RenderFragment Constraints(DiagnosticsHookRow row) => builder =>
+    /// <summary>有问题的检查项展开后的补充：表格、恢复按钮、去处理的链接。</summary>
+    private RenderFragment CheckDetails(SiteHealthCheck check) => __builder =>
     {
-        if (row.Before.Count == 0 && row.After.Count == 0)
+        if (check.Severity == SiteHealthSeverity.Good || _model is not { } m)
         {
-            builder.OpenElement(0, "span");
-            builder.AddAttribute(1, "class", "np-cell-empty");
-            builder.AddContent(2, "—");
-            builder.CloseElement();
             return;
         }
 
-        var seq = 0;
-        if (row.Before.Count > 0)
+        switch (check.Id)
         {
-            builder.OpenElement(seq++, "code");
-            builder.AddAttribute(seq++, "class", "np-code-inline");
-            builder.AddContent(seq++, "before " + string.Join(", ", row.Before));
-            builder.CloseElement();
-        }
-
-        if (row.After.Count > 0)
-        {
-            builder.OpenElement(seq++, "code");
-            builder.AddAttribute(seq++, "class", "np-code-inline");
-            builder.AddContent(seq++, "after " + string.Join(", ", row.After));
-            builder.CloseElement();
+            case SiteHealthService.Keys.Runtime:
+              <div class="pg-health-actions"><p><a href="@AdminPaths.Plugins">管理您的插件</a></p></div>
+              break;
+            case SiteHealthService.Keys.Suspended:
+              <NpTable Caption="被熔断暂停的插件" Middle class="pg-health-table">
+                <Header><tr><th>插件</th><th>原因</th><th>暂停时间</th><th><span class="np-sr">操作</span></th></tr></Header>
+                <ChildContent>
+                  @foreach (var row in m.Plugins.Suspended)
+                  {
+                    <tr>
+                      <td><strong>@row.Name</strong> <span class="np-mono np-muted">@row.Id@("@")@row.Version</span></td>
+                      <td>@(row.Reason is { Length: > 0 } ? row.Reason : "—")</td>
+                      <td>@(row.SuspendedAt is { } at ? Clock.Listed(at) : "—")</td>
+                      <td class="np-col-num"><button type="submit" form="np-diag-plugin-actions" name="action" value="@("resume:" + row.Id)" class="np-btn np-btn--sm" data-np-long="正在重建站点运行时…">恢复</button></td>
+                    </tr>
+                  }
+                </ChildContent>
+              </NpTable>
+              break;
+            case SiteHealthService.Keys.Jobs:
+              <div class="pg-health-actions"><p><a href="@(AdminPaths.Jobs + "?status=failed")">查看失败的任务</a></p></div>
+              break;
+            case SiteHealthService.Keys.Memory:
+              <div class="pg-health-actions"><p><a href="@(AdminPaths.Diagnostics + "?tab=debug#np-info-loader")">查看加载器信息</a></p></div>
+              break;
+            case SiteHealthService.Keys.Updates:
+              <NpTable Caption="可用更新" class="pg-health-table">
+                <Header><tr><th>插件</th><th>当前</th><th>最新</th></tr></Header>
+                <ChildContent>
+                  @foreach (var u in m.Plugins.Updates)
+                  {
+                    <tr><td class="np-mono">@u.Id</td><td>@u.Current.ToNormalizedString()</td><td>@u.Latest.ToNormalizedString()</td></tr>
+                  }
+                </ChildContent>
+              </NpTable>
+              <div class="pg-health-actions"><p><a href="@AdminPaths.PluginUpdates">管理插件更新</a></p></div>
+              break;
+            case SiteHealthService.Keys.Hooks:
+              <div class="pg-health-actions"><p><a href="@(AdminPaths.Diagnostics + "?tab=debug&onlyErrors=1#np-info-hooks")">查看出错的钩子处理器</a></p></div>
+              break;
+            case SiteHealthService.Keys.Faulted:
+              <div class="pg-health-actions"><p><a href="@AdminPaths.Plugins">管理您的插件</a></p></div>
+              break;
         }
     };
 
-    private static string FormatDuration(double milliseconds) => milliseconds.ToString(milliseconds < 10 ? "0.00" : "N0", System.Globalization.CultureInfo.InvariantCulture) + " ms";
+    /// <summary>「信息」标签的各节。</summary>
+    private List<InfoSection> InfoSections(DiagnosticsModel m)
+    {
+        var s = m.Shell;
+        var p = m.Plugins;
+        var o = m.Options;
+        var h = m.Hooks;
+        var hooksFiltered = h.SelectedHook is not null || h.SelectedPlugin is not null || h.OnlyErrors || h.Sort != DiagnosticsService.HookSort.Duration;
+        var sections = new List<InfoSection>
+        {
+            new("runtime", "运行时", null,
+            [
+                ("NetPress 版本", NetPress.Kernel.NetPressVersion.Current.ToNormalizedString()),
+                ("描述版本", Str(s.Version)),
+                ("构建时间", Clock.Full(s.BuiltAt)),
+                ("构建总耗时", Math.Round(s.TotalMs).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms"),
+                ("安全模式", s.SafeMode ? "是：" + (s.SafeModeStep is { } step ? "构建到「" + step + "」这一步失败" : "构建失败") + (s.SafeModePlugin is { } plugin ? "（插件 " + plugin + "）" : "") + "：" + s.SafeModeMessage : "否"),
+                ("插件数", Str(s.PluginOrder.Count)),
+                ("未回收的旧运行时", Str(s.RetiredAlive)),
+            ]),
+            new("steps", "各步耗时", s.Steps.Count, [.. s.Steps.Select(static step => (step.Step, Math.Round(step.ElapsedMs).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms" + (step.Slowest ? "（最慢）" : "")))]),
+            new("plugins", "插件加载顺序", s.PluginOrder.Count, [.. s.PluginOrder.Select(static (entry, i) => ((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), entry))])
+            {
+                Empty = "没有插件",
+                Body = s.SkippedSuspended.Count == 0 ? null : __builder =>
+                {
+                    @foreach (var skipped in s.SkippedSuspended)
+                    {
+                      <p class="pg-health-note">跳过 <code class="np-code-inline">@skipped.Id</code>：@(skipped.SuspendedAt is { } at ? Clock.Listed(at) + " " : "")自动暂停@(skipped.Reason is { Length: > 0 } ? "（" + skipped.Reason + "）" : "")。</p>
+                    }
+                },
+            },
+        };
 
-    private static string Truncate(string value) => value.Length <= 12 ? value : value[..12] + "…";
+        if (s.ReplacedServices.Count > 0)
+        {
+            sections.Add(new("services", "服务替换", s.ReplacedServices.Count, [.. s.ReplacedServices.Select(static r => (r.ServiceType, r.PluginId + (r.Declared ? "（已声明）" : "（未声明）")))]));
+        }
+
+        if (s.Migrations.Count > 0)
+        {
+            sections.Add(new("migrations", "这次执行的迁移", s.Migrations.Count, [.. s.Migrations.Select(static mg => (mg.PluginId, Math.Round(mg.Elapsed.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms"))]));
+        }
+
+        var warnings = s.Warnings.Concat(h.Warnings).ToList();
+        if (warnings.Count > 0)
+        {
+            sections.Add(new("warnings", "构建告警", warnings.Count, [.. warnings.Select(static (w, i) => ((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), w))]));
+        }
+
+        sections.Add(new("hooks", "钩子处理器", h.TotalCount, [])
+        {
+            Open = hooksFiltered,
+            Before = HooksFilters(h),
+            Body = HooksTable(h),
+            CopyLines = [.. h.Handlers.Select(static r => $"{r.Hook}: {r.Id}（{r.PluginId}）优先级 {r.Priority}，调用 {r.Calls}，错误 {r.Errors}")],
+        });
+
+        sections.Add(new("registries", "注册表", m.Registries.Sum(static g => g.Entries.Count), [.. m.Registries.SelectMany(static g => g.Entries.Select(e => (e.Type, e.Implementation + "（" + g.PluginId + "）")))]) { Empty = "没有注册表" });
+        sections.Add(new("blocks", "区块", m.Blocks.Count, [.. m.Blocks.Select(static b => (b.Title, b.Name + "（" + b.PluginId + "）"))]) { Empty = "没有登记的区块" });
+
+        var l = m.Loader;
+        sections.Add(new("loader", "加载器", null,
+        [
+            ("已加载的动态插件", l.Loaded.Count == 0 ? "没有从开发目录动态加载的插件" : string.Join(", ", l.Loaded)),
+            .. l.Unloaded.Select(u => ("已卸载：" + u.Name, Clock.Listed(u.UnloadedAt) + (u.IsAlive ? "，仍存活" : "，已回收"))),
+            ("已卸载的上下文", l.Unloaded.Count == 0 ? "还没有卸载过" : Str(l.Unloaded.Count) + " 个，" + Str(l.Leaked) + " 个超过宽限期未回收"),
+        ]));
+
+        sections.Add(new("suspended", "被暂停的插件", p.Suspended.Count, [.. p.Suspended.Select(r => (r.Name + "（" + r.Id + "@" + r.Version + "）", (r.Reason is { Length: > 0 } ? r.Reason : "—") + (r.SuspendedAt is { } at ? "，" + Clock.Listed(at) : "")))])
+        {
+            Empty = "没有被暂停的插件。本进程共熔断 " + Str(p.Trips) + " 次。",
+        });
+        if (p.Faulted.Count > 0)
+        {
+            sections.Add(new("faulted", "故障中的插件", p.Faulted.Count, [.. p.Faulted.Select(static (id, i) => ((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), id))]));
+        }
+
+        sections.Add(new("updates", "可用更新", p.Updates.Count, [.. p.Updates.Select(u => (u.Id, u.Current.ToNormalizedString() + " → " + u.Latest.ToNormalizedString() + "（" + u.Source + "，" + Clock.Listed(u.CheckedAt) + " 检查）"))]) { Empty = "都是最新的" });
+        if (p.Observations.Count > 0)
+        {
+            sections.Add(new("observations", "观察期中", p.Observations.Count, [.. p.Observations.Select(o => (o.Id, o.From.ToNormalizedString() + " → " + o.To.ToNormalizedString() + "，至 " + Clock.Listed(o.Until)))]));
+        }
+
+        sections.Add(new("packages", "已安装的包", p.Installed.Count, [.. p.Installed.Select(pkg => (pkg.Id + "@" + pkg.Version, pkg.Source + "，" + Clock.Listed(pkg.InstalledAt) + "，" + (pkg.Signer ?? "未签名") + "，SHA-256 " + pkg.Sha256))]) { Empty = "还没有安装过插件包" });
+        if (p.Problems.Count > 0)
+        {
+            sections.Add(new("problems", "插件目录的问题", p.Problems.Count, [.. p.Problems.Select(static pr => (pr.Path, pr.Message))]));
+        }
+
+        sections.Add(new("options", "运行选项", null,
+        [
+            ("部署模式", o.AllowRuntimeInstall ? "可运行期装卸" : "不可变部署"),
+            ("自动暂停", o.AutoSuspend ? "开启" : "关闭"),
+            ("更新检查间隔", FormatInterval(o.UpdateCheckIntervalSeconds)),
+            ("更新观察期", FormatInterval(o.UpdateObservationPeriodSeconds)),
+            ("包同步", o.SyncPackages ? "开启" : "关闭"),
+        ]));
+        return sections;
+    }
+
+    /// <summary>钩子表的筛选（GET，回到「信息」标签的钩子这一节）。</summary>
+    private static RenderFragment HooksFilters(DiagnosticsHooksModel h) => __builder =>
+    {
+        <p class="pg-health-note">@(h.CollectsStatistics ? "统计从运行时重建那一刻起累计，重建后清零。" : "统计已关闭（Shell:Hooks:CollectStatistics），调用次数与耗时都是零。")</p>
+        <form method="get" action="@(AdminPaths.Diagnostics + "#np-info-hooks")" class="pg-health-filters">
+          <input type="hidden" name="tab" value="@DiagnosticsModel.DebugTab" />
+          <label class="np-sr" for="np-diag-hook">按钩子筛选</label>
+          <select class="np-select np-select--auto" id="np-diag-hook" name="hook">
+            <option value="">全部钩子</option>
+            @foreach (var name in h.HookNames)
+            {
+              <option value="@name" selected="@(name == h.SelectedHook)">@name</option>
+            }
+          </select>
+          <label class="np-sr" for="np-diag-plugin">按插件筛选</label>
+          <select class="np-select np-select--auto" id="np-diag-plugin" name="plugin">
+            <option value="">全部插件</option>
+            @foreach (var id in h.PluginIds)
+            {
+              <option value="@id" selected="@(id == h.SelectedPlugin)">@id</option>
+            }
+          </select>
+          <label class="np-sr" for="np-diag-sort">排序</label>
+          <select class="np-select np-select--auto" id="np-diag-sort" name="sort">
+            <option value="duration" selected="@(h.Sort == "duration")">按总耗时</option>
+            <option value="errors" selected="@(h.Sort == "errors")">按错误数</option>
+            <option value="calls" selected="@(h.Sort == "calls")">按调用次数</option>
+            <option value="name" selected="@(h.Sort == "name")">按钩子名称</option>
+          </select>
+          <label class="np-check"><input type="checkbox" name="onlyErrors" value="1" checked="@h.OnlyErrors" /><span class="np-check__text">只看出错</span></label>
+          <button type="submit" class="np-btn np-btn--sm">筛选</button>
+        </form>
+    };
+
+    private static RenderFragment HooksTable(DiagnosticsHooksModel h) => __builder =>
+    {
+        <NpTable Caption="钩子处理器" Middle class="pg-health-table pg-health-hooks">
+          <Header>
+            <tr><th>钩子</th><th>处理器</th><th>种类</th><th class="np-col-num">优先级</th><th class="np-col-num">调用</th><th class="np-col-num">错误</th><th class="np-col-num">总耗时 / 平均</th></tr>
+          </Header>
+          <ChildContent>
+            @if (h.Handlers.Count == 0)
+            {
+              <NpTableEmpty Columns="7" Title="没有匹配的处理器" />
+            }
+            @foreach (var row in h.Handlers)
+            {
+              <tr class="@(row.Errors > 0 ? "is-danger" : row.RemovedBy is not null ? "is-dim" : null)">
+                <td class="np-mono">@row.Hook</td>
+                <td>
+                  <span class="np-mono">@row.Id</span>
+                  @if (row.Before.Count > 0 || row.After.Count > 0 || row.RemovedBy is not null)
+                  {
+                    <div class="pg-health-sub">
+                      @if (row.Before.Count > 0)
+                      {
+                        <span>before @string.Join(", ", row.Before)</span>
+                      }
+                      @if (row.After.Count > 0)
+                      {
+                        <span>after @string.Join(", ", row.After)</span>
+                      }
+                      @if (row.RemovedBy is { } removedBy)
+                      {
+                        <span>被 @removedBy 移除</span>
+                      }
+                    </div>
+                  }
+                </td>
+                <td>@KindLabel(row.Kind)</td>
+                <td class="np-num">@row.Priority</td>
+                <td class="np-num">@row.Calls.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</td>
+                <td class="@(row.Errors > 0 ? "np-num np-danger-text" : "np-num")">@row.Errors</td>
+                <td class="np-num">@FormatDuration(row.TotalMs) / @FormatDuration(row.AverageMs)</td>
+              </tr>
+            }
+          </ChildContent>
+        </NpTable>
+        <p class="pg-health-note">共 @h.TotalCount 个处理器@(h.ErrorCount > 0 ? "，出错 " + h.ErrorCount + " 个" : "")。</p>
+    };
+
+    /// <summary>复制到剪贴板的纯文本（照 WordPress：每节一个 <c>### 标题 ###</c>，下面 <c>键: 值</c>）。</summary>
+    private static string CopyText(IReadOnlyList<InfoSection> sections, DiagnosticsModel m)
+    {
+        var text = new System.Text.StringBuilder("`\n");
+        foreach (var section in sections)
+        {
+            text.Append("### ").Append(section.Title).Append(section.Count is { } count ? " (" + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")" : "").Append(" ###\n\n");
+            foreach (var (label, value) in section.Rows)
+            {
+                text.Append(label).Append(": ").Append(value).Append('\n');
+            }
+
+            foreach (var line in section.CopyLines)
+            {
+                text.Append(line).Append('\n');
+            }
+
+            text.Append('\n');
+        }
+
+        return text.Append('`').ToString();
+    }
+
+    private static string KindLabel(NetPress.Kernel.Hooks.HookKind kind) => kind switch
+    {
+        NetPress.Kernel.Hooks.HookKind.Action => "动作",
+        NetPress.Kernel.Hooks.HookKind.Takeover => "接管",
+        _ => "过滤器",
+    };
+
+    private static string FormatDuration(double milliseconds) => milliseconds.ToString(milliseconds < 10 ? "0.00" : "N0", System.Globalization.CultureInfo.InvariantCulture) + " ms";
 
     private static string FormatInterval(double seconds)
     {
@@ -601,13 +488,5 @@
         }
 
         return seconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " 秒";
-    }
-
-    private static IEnumerable<(string Value, bool IsLast)> WithLast(IReadOnlyList<string> values)
-    {
-        for (var i = 0; i < values.Count; i++)
-        {
-            yield return (values[i], i == values.Count - 1);
-        }
     }
 }

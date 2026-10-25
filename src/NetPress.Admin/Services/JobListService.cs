@@ -168,7 +168,7 @@ public sealed class JobListService(IJobQueue queue, IJobRegistry registry, IPlug
     public async Task<JobListModel> LoadAsync(ListQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var listQuery = ListQuery.Parse(query.Without(PanelKeys));
+        var listQuery = ListQuery.Parse(query.Without(PanelKeys)).WithDefaultPageSize(query.DefaultPageSize);
 
         var counts = await queue.CountsAsync(cancellationToken);
         var pendingCount = counts.GetValueOrDefault(JobStatus.Pending);

@@ -110,8 +110,14 @@ public sealed partial class AdminShellTests
         Assert.Contains("action=\"/account/logout\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"returnUrl\" value=\"/admin/login\"", html, StringComparison.Ordinal);
 
-        // 站点状态卡（site:diagnostics）与命令面板数据
-        Assert.Contains("站点状态", html, StringComparison.Ordinal);
+        // 仪表盘小工具（照 index.php）：站点健康状态（site:diagnostics）、概览、动态、快速草稿；命令面板数据
+        Assert.Contains("站点健康状态", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/diagnostics\">站点健康界面</a>", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-dash-glance-title\">概览</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-dash-activity-title\">动态</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-dash-quick-draft-title\">快速草稿</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-toggle=\"np-dash-glance-inside\"", html, StringComparison.Ordinal);
+        Assert.Contains("action=\"/admin/_actions/quick-draft\"", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-cmdk-data\"", html, StringComparison.Ordinal);
         Assert.Contains("\"id\":\"new:post\"", html, StringComparison.Ordinal);
         Assert.Contains("\"id\":\"open:diagnostics\"", html, StringComparison.Ordinal);
@@ -137,8 +143,8 @@ public sealed partial class AdminShellTests
         Assert.Contains("data-np-nav=\"account\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-nav=\"users\"", html, StringComparison.Ordinal);
         Assert.Contains("data-icon=\"account\"", html, StringComparison.Ordinal);
-        // 没有站点状态卡；新建菜单只有文章
-        Assert.DoesNotContain("站点状态", html, StringComparison.Ordinal);
+        // 没有站点健康状态小工具；新建菜单只有文章
+        Assert.DoesNotContain("站点健康状态", html, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"/admin/content/page/new\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("\"id\":\"plugins:check-updates\"", html, StringComparison.Ordinal);
 
@@ -150,14 +156,16 @@ public sealed partial class AdminShellTests
     }
 
     [Fact]
-    public async Task 编辑看到评论与待审计数卡()
+    public async Task 编辑看到概览里的文章与评论数()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
         var response = await site.GetAsync("/admin", site.Editor, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         Assert.Contains("data-np-nav=\"comments\"", response.Body, StringComparison.Ordinal);
-        Assert.Contains("待审评论", response.Body, StringComparison.Ordinal);
-        Assert.Contains("待审内容", response.Body, StringComparison.Ordinal);
+        Assert.Contains("篇已发布的文章", response.Body, StringComparison.Ordinal);
+        Assert.Contains("0 条评论", response.Body, StringComparison.Ordinal);
+        Assert.Contains("还没有任何动态！", response.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("站点健康状态", response.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-nav=\"plugins\"", response.Body, StringComparison.Ordinal);
     }
 

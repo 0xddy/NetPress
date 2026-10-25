@@ -1,13 +1,8 @@
-@* 整页状态「找不到」（35 P28b）：路由器在 NavigationManager.NotFound() 时渲染它（NotFoundPage 必须带路由，所以也能直接打开），响应码 404。 *@
+@* 找不到（照 WordPress wp_die 的样子：页面标题 + 白框里一段说明）：路由器在 NavigationManager.NotFound() 时渲染它（NotFoundPage 必须带路由，所以也能直接打开），响应码 404。 *@
 @page "/admin/not-found"
 @inherits AdminPage
 <PageTitle>找不到这一页 · @Admin.Site.Name</PageTitle>
 <NpPageHeader Title="找不到这一页" />
-<div class="np-card">
-  <NpEmpty Large Icon="search" Title="找不到这一页">
-    <ChildContent>可能已被删除，或链接写错了。</ChildContent>
-    <Actions>
-      <NpButton Href="@AdminPaths.Root" Variant="NpVariant.Primary">回到仪表盘</NpButton>
-    </Actions>
-  </NpEmpty>
+<div class="pg-die">
+  <p>抱歉，找不到这一页。它可能已被删除，或者链接写错了。</p>
 </div>

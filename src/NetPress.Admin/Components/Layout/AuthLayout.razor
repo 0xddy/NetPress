@@ -1,7 +1,7 @@
-@* 登录、安装向导这类没有外壳的页：居中一栏。 *@
+@* 没有外壳的页（登录照 wp-login.php、安装向导照 wp-admin/install.php）：浅灰底上居中一栏，宽度由页面自己定。 *@
 @inherits LayoutComponentBase
-<div class="np-app">
-  <main class="np-main pg-auth" id="np-main">
+<div class="np-scope pg-auth">
+  <main class="pg-auth__main" id="np-main">
     @Body
   </main>
 </div>
