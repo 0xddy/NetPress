@@ -3,11 +3,11 @@
 <div @attributes="AdditionalAttributes" class="@NpClasses.Join("np-settings__row", NpClasses.Extra(AdditionalAttributes))">
   @if (For is not null)
   {
-    <label class="np-settings__label" for="@For">@Label@Req</label>
+    <label class="np-settings__label" for="@For">@Label@LabelIcon@Req</label>
   }
   else
   {
-    <span class="np-settings__label">@Label@Req</span>
+    <span class="np-settings__label">@Label@LabelIcon@Req</span>
   }
   <div class="np-settings__control">
     @ChildContent
@@ -30,6 +30,10 @@
     /// <summary>标签。</summary>
     [Parameter]
     public string? Label { get; set; }
+
+    /// <summary>标签文字后面的图标名（Dashicons 那一套，20 网格；如「站点语言」的 <c>translation</c>）。</summary>
+    [Parameter]
+    public string? Icon { get; set; }
 
     /// <summary>说明。</summary>
     [Parameter]
@@ -58,6 +62,11 @@
     public string? ErrorId => For is null ? null : For + "-error";
 
     private RenderFragment? Req => Required ? ReqMark : null;
+
+    private RenderFragment? LabelIcon => Icon is null ? null : __builder =>
+    {
+        <NpIcon Name="@Icon" Filled Size="20" class="np-settings__label-icon" />
+    };
 
     private static RenderFragment ReqMark => static builder =>
     {

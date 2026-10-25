@@ -12,4 +12,7 @@ public sealed record NpOption(string Value, string Label, bool Disabled = false,
 {
     /// <summary>一句说明，讲选了会怎样；只有卡片式单选显示（<c>np-choice-card__desc</c>），原生下拉忽略。</summary>
     public string? Description { get; init; }
+
+    /// <summary>文字的语言（原生 <c>lang</c>），如语言下拉里每项用自己的本地名时；<see langword="null"/> 跟随页面。</summary>
+    public string? Lang { get; init; }
 }

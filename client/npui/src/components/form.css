@@ -163,6 +163,8 @@
 .np-settings { display: flex; flex-direction: column; margin-top: 0.5em; font-size: var(--npa-fs-lg); }
 .np-settings__row { display: grid; grid-template-columns: calc(var(--npa-th-w) + 10px) minmax(0, 1fr); align-items: start; }
 .np-settings__label { padding: 20px 10px 20px 0; color: var(--npa-text-heading); font-size: var(--npa-fs-lg); line-height: 1.3; font-weight: var(--npa-fw-semibold); }
+/* 标签后面的图标（如「站点语言」后的 translation，同 WordPress 的 label[for="WPLANG"] .dashicons） */
+.np-settings__label-icon { display: inline-block; margin-left: 5px; vertical-align: top; }
 .np-settings__control { padding: 15px 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; line-height: 1.3; }
 .np-settings__control > :is(.np-input, .np-input-wrap, .np-input-group), .np-settings__control > .np-field > :is(.np-input, .np-input-wrap, .np-input-group) { width: 25em; max-width: 100%; }
 .np-settings__control > .np-textarea, .np-settings__control > .np-field > .np-textarea { width: 500px; max-width: 100%; }

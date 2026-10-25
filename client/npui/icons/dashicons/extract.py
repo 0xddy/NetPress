@@ -48,6 +48,8 @@ MAP = {
     "post-status": "post-status",
     "visibility": "visibility",
     "backup": "backup",
+    # 设置 → 常规「站点语言」标签后面
+    "translation": "translation",
     # 经典编辑器工具条（TinyMCE 在 WordPress 里用的那些）
     "editor-bold": "editor-bold",
     "editor-italic": "editor-italic",

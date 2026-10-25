@@ -30,11 +30,13 @@ public sealed partial class SiteSettingsTests
         Assert.Contains("name=\"description\"", html, StringComparison.Ordinal);
         Assert.Contains("随请求域名的开关在部署配置里", html, StringComparison.Ordinal);
 
-        // 语言：常用的在前（optgroup 分组），当前值选中
-        Assert.Contains("<optgroup label=\"常用\">", html, StringComparison.Ordinal);
-        Assert.Contains("<optgroup label=\"全部\">", html, StringComparison.Ordinal);
-        Assert.Matches("<option value=\"zh-CN\"[^>]*selected", html);
-        Assert.Contains("zh-TW", html, StringComparison.Ordinal);
+        // 语言（照 WordPress 的 WPLANG）：「已安装」「可用」两组，文字是本地名、不带代码，当前值选中；标签后面有 translation 图标
+        Assert.Contains("<optgroup label=\"已安装\">", html, StringComparison.Ordinal);
+        Assert.Contains("<optgroup label=\"可用\">", html, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"zh-CN\" lang=\"zh-CN\"[^>]*selected[^>]*>简体中文</option>", html);
+        Assert.Contains("<option value=\"zh-TW\" lang=\"zh-TW\">繁體中文</option>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("· zh-CN", html, StringComparison.Ordinal);
+        Assert.Contains("data-icon-fill=\"translation\"", html, StringComparison.Ordinal);
 
         // 时区：IANA id + 当前偏移 + 此刻时间
         Assert.Matches("<option value=\"Asia/Shanghai\"[^>]*selected", html);

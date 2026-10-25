@@ -83,6 +83,7 @@
   <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 原来</th><th>处理</th></tr>
   <tr><td>改站点标题时管理栏站点名当场跟着变：去首尾空白，超过 40 字截断加「…」，空了显示站点地址（去掉协议与 www.）</td><td>wp-admin/includes/options.php options_general_add_js</td><td>没有</td><td>已做</td></tr>
   <tr><td>日期 / 时间格式：单选 + 「自定义」框，点单选把格式抄进框、改框自动选「自定义」，500ms 防抖后 Ajax 出「预览：」（转圈）</td><td>options.php options_general_add_js</td><td>NetPress 的站点设置没有日期 / 时间格式</td><td>不做（要先有站点级日期格式设置并让主题读它，是功能不是交互；报主管定）</td></tr>
+  <tr><td>站点语言下拉：「已安装」「可用」两组，每项是自己的本地名（「简体中文」「Deutsch」），不带代码；标签后面 Dashicons translation</td><td>options-general.php、wp_dropdown_languages；common.css:683–688</td><td>600 多个 .NET 区域性，「常用」「全部」两组，文字「中文（中国） · zh-CN」</td><td>已做：照 WordPress 的语言表取 .NET 认识的 122 种（<code>SiteLanguages</code>）；「已安装」是简体中文与 English (United States)（核心文字与自带主题的译文）；正式 / 非正式变体不列</td></tr>
   <tr><td>站点语言：选了没装的语言，提交时按钮旁转圈（去下载）</td><td>options.php options_general_add_js</td><td>语言是 .NET 区域性，不下载</td><td>不做</td></tr>
   <tr><td>时区下面的协调世界时 / 当地时间（静态，改时区不即时变）</td><td>options-general.php:400–440</td><td>只有当地时间</td><td>已有</td></tr>
   <tr><td>阅读：「您的主页显示」决定两个页面下拉可不可用；讨论：头像开关显隐子项</td><td>options.php options_reading_add_js、options_discussion_add_js</td><td>首页在主题选项（不在本组）；声明式设置页的字段没有依赖关系</td><td>不做（SDK 1.0 的字段声明没有「依赖」，加要改 SDK）</td></tr>

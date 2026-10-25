@@ -145,7 +145,7 @@ public sealed class SetupService(SiteInstaller installer, SiteSettingsService se
     /// <summary>语言下拉的选项。</summary>
     /// <param name="current">当前值。</param>
     /// <returns>选项。</returns>
-    public IReadOnlyList<NpOption> Locales(string current) => settings.Locales(current);
+    public static IReadOnlyList<NpOption> Locales(string current) => SiteSettingsService.Locales(current);
 
     /// <summary>时区下拉的选项。</summary>
     /// <param name="current">当前值。</param>

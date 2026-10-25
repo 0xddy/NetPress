@@ -118,9 +118,9 @@
           </NpSettingsRow>
           <NpSettingsRow For="np-setup-locale" Label="语言" Error="@Error("locale")">
             <select class="np-select" id="np-setup-locale" name="locale">
-              @foreach (var option in Setup.Locales(input.Locale))
+              @foreach (var option in SetupService.Locales(input.Locale))
               {
-                <option value="@option.Value" selected="@(option.Value == input.Locale)">@option.Label</option>
+                <option value="@option.Value" lang="@option.Lang" selected="@(option.Value == input.Locale)">@option.Label</option>
               }
             </select>
           </NpSettingsRow>

@@ -15,7 +15,7 @@
       {
         @foreach (var option in group.Options)
         {
-          <option value="@option.Value" disabled="@option.Disabled" selected="@(option.Value == Value)">@option.Label</option>
+          <option value="@option.Value" lang="@option.Lang" disabled="@option.Disabled" selected="@(option.Value == Value)">@option.Label</option>
         }
       }
       else
@@ -23,7 +23,7 @@
         <optgroup label="@group.Name">
           @foreach (var option in group.Options)
           {
-            <option value="@option.Value" disabled="@option.Disabled" selected="@(option.Value == Value)">@option.Label</option>
+            <option value="@option.Value" lang="@option.Lang" disabled="@option.Disabled" selected="@(option.Value == Value)">@option.Label</option>
           }
         </optgroup>
       }

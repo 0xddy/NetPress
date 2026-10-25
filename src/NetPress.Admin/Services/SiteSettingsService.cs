@@ -34,9 +34,6 @@ public sealed record SiteSettingsOutcome(IReadOnlyDictionary<string, string> Fie
 /// <param name="time">时间源（时区预览）。</param>
 public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider snapshots, ISiteInfo site, NetPressDbContext db, TimeProvider time)
 {
-    /// <summary>语言下拉里排在前面的常用区域性（规范没有给列表，按中文站点常见的几种排）。</summary>
-    private static readonly string[] CommonLocales = ["zh-CN", "zh-TW", "en-US", "en-GB", "ja-JP", "ko-KR", "de-DE", "fr-FR", "es-ES"];
-
     /// <summary>当前已保存的值。</summary>
     public SiteSettingsInput Current()
     {
@@ -106,38 +103,23 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
         return row is null || row.Version == 0 ? null : new DateTimeOffset(DateTime.SpecifyKind(row.UpdatedAt, DateTimeKind.Utc));
     }
 
-    /// <summary>语言下拉的选项：常用区域性在前，其余按本地名排序；<paramref name="current"/> 不在列表里也排在最前面。</summary>
+    /// <summary>
+    /// 语言下拉的选项（照 WordPress 的 <c>WPLANG</c>）：「已安装」「可用」两组，文字是各自的本地名（<see cref="SiteLanguages"/>）；
+    /// <paramref name="current"/> 不在列表里（从 REST 存进来的其他区域性）时排在最前面。
+    /// </summary>
     /// <param name="current">当前值。</param>
     /// <returns>选项。</returns>
-    public IReadOnlyList<NpOption> Locales(string current)
+    public static IReadOnlyList<NpOption> Locales(string current)
     {
-        var sort = StringComparer.Create(Culture(site.Current.Locale) ?? CultureInfo.InvariantCulture, ignoreCase: true);
         var options = new List<NpOption>();
-        var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in CommonLocales)
+        if (!string.IsNullOrEmpty(current)
+            && !SiteLanguages.Installed.Concat(SiteLanguages.Available).Any(language => string.Equals(language.Code, current, StringComparison.OrdinalIgnoreCase)))
         {
-            if (Culture(name) is { } common && listed.Add(common.Name))
-            {
-                options.Add(new NpOption(common.Name, LocaleLabel(common), Group: "常用"));
-            }
+            options.Add(new NpOption(current, Culture(current)?.NativeName ?? current) { Lang = current });
         }
 
-        var rest = new List<NpOption>();
-        foreach (var culture in CultureInfo.GetCultures(CultureTypes.SpecificCultures))
-        {
-            if (culture.Name.Length > 0 && !listed.Contains(culture.Name))
-            {
-                rest.Add(new NpOption(culture.Name, LocaleLabel(culture), Group: "全部"));
-            }
-        }
-
-        rest.Sort((left, right) => sort.Compare(left.Label, right.Label));
-        options.AddRange(rest);
-        if (!string.IsNullOrEmpty(current) && !options.Exists(option => string.Equals(option.Value, current, StringComparison.OrdinalIgnoreCase)))
-        {
-            options.Insert(0, new NpOption(current, Culture(current) is { } known ? LocaleLabel(known) : current));
-        }
-
+        options.AddRange(SiteLanguages.Installed.Select(static language => new NpOption(language.Code, language.Name, Group: "已安装") { Lang = language.Code }));
+        options.AddRange(SiteLanguages.Available.Select(static language => new NpOption(language.Code, language.Name, Group: "可用") { Lang = language.Code }));
         return options;
     }
 
@@ -185,8 +167,6 @@ public sealed class SiteSettingsService(SiteStore store, SiteSnapshotProvider sn
     }
 
     private static string Field(IFormCollection form, string name) => form[name].ToString().Trim();
-
-    private static string LocaleLabel(CultureInfo culture) => culture.NativeName + " · " + culture.Name;
 
     private static string Offset(TimeSpan offset) => (offset < TimeSpan.Zero ? "-" : "+") + offset.ToString("hh\\:mm", CultureInfo.InvariantCulture);
 
