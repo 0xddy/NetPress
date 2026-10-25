@@ -5,17 +5,19 @@
 .np-list-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 16px; }
 .np-list-head > .np-views { margin-top: 8px; }
 .np-search-box { display: flex; align-items: center; gap: 8px; margin: 11px 0; margin-left: auto; }
-.np-search-box > .np-input { width: 177px; height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 8px; }
+.np-search-box > .np-input { width: 177px; height: var(--npa-h-sm); min-height: var(--npa-h-sm); margin: 0 1px; padding: 0 8px; }
 .np-search-box > .np-btn { height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 12px; }
 .np-search-box--filter > .np-input { width: 280px; max-width: 100%; }
 
 /* tablenav：一行 32 高，控件都是紧凑尺寸 */
 .np-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; min-height: var(--npa-h-sm); margin: 6px 0 4px; }
 .np-toolbar .np-select, .np-toolbar .np-input { height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding-left: 8px; font-size: var(--npa-fs-lg); }
-.np-toolbar .np-select { width: auto; flex: none; margin-right: 6px; }
+.np-toolbar .np-select { width: auto; flex: none; margin: 0 6px 0 1px; }
 .np-toolbar .np-btn { height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 12px; }
 .np-toolbar > .np-btn, .np-toolbar > .np-input, .np-toolbar > .np-input-wrap, .np-toolbar > .np-range { margin-right: 6px; }
 .np-toolbar__end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* 只有一页时只剩「N 项」：WordPress 的 .one-page .displaying-num 上下 5、贴着 tablenav 顶，不是竖直居中 */
+.np-toolbar__end:has(> .np-pager--one:only-child) { align-self: flex-start; }
 .np-toolbar__sep { width: 0; align-self: stretch; margin: 0 2px; }
 .np-toolbar__search { flex: 0 1 240px; min-width: 160px; }
 .np-bulk { display: flex; align-items: center; padding: 0 8px 0 0; }
@@ -39,7 +41,7 @@
 }
 .np-table--fixed { table-layout: fixed; }
 .np-table th, .np-table td { padding: 8px 10px; text-align: left; vertical-align: top; overflow-wrap: break-word; }
-.np-table thead th, .np-table thead td, .np-table tfoot th, .np-table tfoot td { color: var(--npa-text-th); font-size: var(--npa-fs-lg); line-height: 1.3; font-weight: var(--npa-fw-regular); white-space: nowrap; }
+.np-table thead th, .np-table thead td, .np-table tfoot th, .np-table tfoot td { color: var(--npa-text-th); font-size: var(--npa-fs-lg); line-height: 1.4; font-weight: var(--npa-fw-regular); white-space: nowrap; }
 .np-table thead th, .np-table thead td { border-bottom: 1px solid var(--npa-border); }
 .np-table tfoot th, .np-table tfoot td { border-top: 1px solid var(--npa-border); }
 .np-table tbody th { color: var(--npa-text-2); font-weight: var(--npa-fw-regular); }
@@ -63,9 +65,11 @@
 .np-table__empty-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
 .np-table--compact td { padding-top: 5px; padding-bottom: 5px; }
 .np-table--middle td { vertical-align: middle; }
-.np-table .np-col-check { width: 2.2em; padding: 11px 0 0 3px; }
+/* .widefat .check-column：2.2em 宽是内容宽（WordPress 不是 border-box），左边 3 的内边距另算 */
+.np-table .np-col-check { box-sizing: content-box; width: 2.2em; padding: 11px 0 0 3px; }
+.np-table tbody .np-col-check { line-height: 1.4; }
 .np-table thead .np-col-check, .np-table tfoot .np-col-check { padding-top: 4px; vertical-align: middle; }
-.np-table .np-col-check > input, .np-table .np-col-check > .np-check > input { margin: 0 0 0 8px; }
+.np-table .np-col-check > input, .np-table .np-col-check > .np-check > input { margin: 0 0 0 8px; vertical-align: text-top; }
 .np-table .np-col-num, .np-table .np-num { text-align: right; font-variant-numeric: tabular-nums; }
 .np-table .np-col-center { text-align: center; }
 .np-table .np-col-actions { width: 1%; white-space: nowrap; text-align: right; }

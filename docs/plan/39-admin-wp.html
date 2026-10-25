@@ -63,7 +63,8 @@
   <tr><td>内容列表 <code>ContentList</code></td><td>edit.php、edit.php?post_type=page</td></tr>
   <tr><td>内容编辑 <code>ContentEdit</code></td><td>post.php / post-new.php（经典编辑器插件：标题 + 固定链接、可视化 / 代码、「发布」、分类、标签、特色图片、文章属性；区块编辑器用 <code>?editor=block</code>）</td></tr>
   <tr><td>修订 <code>ContentRevisions</code></td><td>revision.php</td></tr>
-  <tr><td>分类目录 / 标签 <code>Terms</code></td><td>edit-tags.php</td></tr>
+  <tr><td>分类目录 / 标签 <code>Terms</code>；编辑页「分类目录」框</td><td>edit-tags.php / term.php；post.php 的 #categorydiv（所有分类 / 最多使用、勾选的排最上面、「+ 添加分类」就地快速添加）</td></tr>
+  <tr><td>撰写设置 <code>WritingSettingsPage</code></td><td>options-writing.php（只有「默认文章分类」一行）</td></tr>
   <tr><td>评论 <code>CommentList</code></td><td>edit-comments.php</td></tr>
   <tr><td>媒体库 <code>MediaLibrary</code>、媒体选择器</td><td>upload.php（网格 / 列表）、media-new.php、媒体窗口</td></tr>
   <tr><td>用户 <code>UserList</code> / <code>UserEdit</code> / 个人资料 <code>AccountPage</code> / 角色 <code>RolesPage</code></td><td>users.php / user-new.php、user-edit.php / profile.php（角色没有对应物，用列表 + form-table）</td></tr>
@@ -92,6 +93,7 @@
   <li>菜单项与页面是 NetPress 自己的功能（任务队列、诊断、审计日志、角色、模板），没有 WordPress 对应页面的，按同类 WordPress 页面的范式画。</li>
   <li>NetPress 没有的功能不画空控件：可见性里没有「密码保护」「置顶」；没有「安装主题」；登录页没有「忘记密码？」与语言切换；媒体没有「全部日期」与「上传至」；菜单页没有「管理位置」标签。</li>
   <li>WordPress 用 Ajax 做的行内动效（评论通过 / 垃圾的底色闪烁、删除行的红底淡出、快速编辑、仪表盘快速草稿滑入）：NetPress 这些操作是表单提交后整页回来，没有对应的动画。</li>
+  <li>分类：分类目录页「添加分类」与删除是整页提交（WordPress 是 Ajax，新行插到表格最上面、删的行红底淡出）；编辑页的快速添加照 WordPress 是 Ajax。WordPress 7.1 快速添加子分类时父分类会多出一份（li 的 id 改成了 <code>wp_unique_prefixed_id</code>，wp-lists 删不掉旧的那份），NetPress 不照抄；同一父级下同名时 WordPress 什么也不说，NetPress 在按钮下写「父项目中已存在同名项目。」。默认分类的名字按站点语言（中文站点「未分类」，参考站是英文安装所以是 Uncategorized）。</li>
   <li>交互上的简化：插件 / 主题搜索回车提交而不是即时搜索；仪表盘小工具只能开合、不能拖动或上下移；菜单项用「上一位 / 下一位 / 升一级 / 降一级」代替拖动；任务队列与审计日志的列不能排序；新建还没保存的文章没有「预览」（WordPress 进新建页就建了自动草稿，NetPress 没有）。</li>
 </ul>
 
@@ -101,6 +103,7 @@
   <li>经典编辑器缺省、Dashicons、编辑框、「发布」框：<code>76115bd</code>。</li>
   <li>四组页面（分类 / 评论 / 用户 / 角色；媒体 / 菜单 / 设置；插件 / 主题；仪表盘 / 站点健康 / 任务 / 审计 / 登录 / 安装 / wp_die）各自对照 WordPress 截图重做后合并；共享组件按各组反馈补齐：<code>ce95254</code>。</li>
   <li>活的规范 <code>/admin/ui</code> 改成两栏（基础、组件、页面范式）。</li>
+  <li>分类目录：分类法声明默认术语（SDK <code>TaxonomyBuilder.DefaultTerm</code>，文章模块的「未分类」，新老站点启动时都补上、保存时补、不能删、删别的时改挂）；设置 → 撰写「默认文章分类」；分类目录 / 标签页逐项量过对齐 WordPress（四列可排序、默认分类没有勾选框与删除、表格下的说明）；编辑页「分类目录」框的快速添加与「最多使用」。</li>
 </ul>
 
 </article></main>

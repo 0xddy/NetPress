@@ -475,33 +475,53 @@
         @foreach (var panel in m.Taxonomies)
         {
           var taxLabel = TermListService.Label(panel.Taxonomy);
+          var taxItem = TermListService.Item(panel.Taxonomy);
           var key = panel.Taxonomy.Name;
           if (panel.Taxonomy.Hierarchical)
           {
+            @* 分类目录框（照 WordPress post_categories_meta_box）：「所有分类 / 最多使用」两个标签页，勾选列表（勾选的在最上面，子分类嵌在父分类下），
+               「+ 添加分类」就地展开快速添加（名称、「— 父级分类 —」、「添加分类」，经 /admin/_actions/terms/quick-add 建好后勾上插进列表）。
+               没有脚本时「最多使用」与快速添加都不出，「+ 添加分类」是去分类目录页的链接。 *@
             <NpPostbox Id="@(key + "div")" Title="@taxLabel">
               <input type="hidden" name="@("terms." + key + ".present")" value="1" />
-              <div class="pg-tax">
-                <ul class="pg-tax__tabs"><li class="is-current">@("所有" + taxLabel)</li></ul>
-                <div class="pg-tax__panel">
-                  @if (panel.Tree.Count == 0)
-                  {
-                    <p class="pg-tax__none">@("还没有" + taxLabel + "。")</p>
-                  }
-                  else
-                  {
-                    <ul class="pg-tax__checklist" aria-label="@taxLabel">
-                      @foreach (var (term, depth) in panel.Tree)
-                      {
-                        <li class="@("pg-tax__depth-" + Math.Min(depth, 4).ToString(CultureInfo.InvariantCulture))">
-                          <label class="np-check"><input type="checkbox" name="@("terms." + key)" value="@term.Id" checked="@panel.Selected.Contains(term.Id)" disabled="@(!panel.CanAssign)" />@term.Name</label>
-                        </li>
-                      }
-                    </ul>
-                  }
+              <div class="pg-tax" id="@("taxonomy-" + key)" data-np-tax="@key" data-np-tax-assign="@(panel.CanAssign ? null : "false")">
+                <ul class="pg-tax__tabs" role="tablist">
+                  <li class="is-current" role="presentation"><a href="@("#" + key + "-all")" role="tab" aria-selected="true" aria-controls="@(key + "-all")" data-np-tax-tab>@("所有" + taxItem)</a></li>
+                  <li class="np-hide-if-no-js" role="presentation"><a href="@("#" + key + "-pop")" role="tab" aria-controls="@(key + "-pop")" tabindex="-1" data-np-tax-tab>最多使用</a></li>
+                </ul>
+                <div id="@(key + "-pop")" class="pg-tax__panel" role="tabpanel" hidden>
+                  <ul class="pg-tax__checklist" data-np-tax-popular>
+                    @foreach (var term in panel.Popular)
+                    {
+                      <li class="is-popular"><label class="np-check"><input type="checkbox" value="@term.Id" checked="@panel.Selected.Contains(term.Id)" disabled="@(!panel.CanAssign)" /> @term.Name</label></li>
+                    }
+                  </ul>
+                </div>
+                <div id="@(key + "-all")" class="pg-tax__panel" role="tabpanel">
+                  <ul class="pg-tax__checklist" data-np-tax-list>
+                    @TermNodes(panel, panel.Checklist, key)
+                  </ul>
                 </div>
                 @if (panel.CanManage)
                 {
-                  <a class="pg-tax__add" href="@(AdminPaths.Terms(key) + "?type=" + _definition.Name)" target="_blank" rel="noopener" data-enhance-nav="false">@("+ 添加" + taxLabel)</a>
+                  <div class="pg-tax__adder">
+                    <a class="pg-tax__add np-hide-if-js" href="@(AdminPaths.Terms(key) + "?type=" + _definition.Name)" target="_blank" rel="noopener" data-enhance-nav="false">@("+ 添加" + taxItem)</a>
+                    <a class="pg-tax__add np-hide-if-no-js" href="@("#" + key + "-add")" role="button" aria-expanded="false" aria-controls="@(key + "-add")" data-np-tax-toggle>@("+ 添加" + taxItem)</a>
+                    <p id="@(key + "-add")" class="pg-tax__new" hidden>
+                      <label class="np-sr" for="@("new" + key)">@("添加" + taxItem)</label>
+                      <input type="text" class="np-input" id="@("new" + key)" aria-required="true" autocomplete="off" data-np-tax-name />
+                      <label class="np-sr" for="@("new" + key + "-parent")">@("父级" + taxItem + "：")</label>
+                      <select class="np-select" id="@("new" + key + "-parent")" data-np-tax-parent>
+                        <option value="">@("— 父级" + taxItem + " —")</option>
+                        @foreach (var (value, optionLabel, depth) in panel.ParentOptions)
+                        {
+                          <option class="@("level-" + depth.ToString(CultureInfo.InvariantCulture))" value="@value">@optionLabel</option>
+                        }
+                      </select>
+                      <button type="button" class="np-btn" data-np-tax-add>@("添加" + taxItem)</button>
+                      <span class="pg-tax__response" role="status" data-np-tax-response></span>
+                    </p>
+                  </div>
                 }
               </div>
             </NpPostbox>
@@ -741,13 +761,14 @@
           @foreach (var panel in m.Taxonomies)
           {
             var label = TermListService.Label(panel.Taxonomy);
+            var item = TermListService.Item(panel.Taxonomy);
             <NpCollapse Id="@("np-edit-tax-" + panel.Taxonomy.Name)" Title="@label" Open>
               @if (panel.Taxonomy.Hierarchical)
               {
                 <input type="hidden" name="@("terms." + panel.Taxonomy.Name + ".present")" value="1" />
                 @if (panel.Tree.Count == 0)
                 {
-                  <span class="np-text-sm np-muted">@("还没有" + label + "。")</span>
+                  <span class="np-text-sm np-muted">@("还没有" + item + "。")</span>
                 }
                 else
                 {
@@ -763,7 +784,7 @@
                 }
                 @if (panel.CanManage)
                 {
-                  <a class="np-btn np-btn--link np-btn--sm" href="@(AdminPaths.Terms(panel.Taxonomy.Name) + "?type=" + _definition.Name)">@("+ 新建" + label)</a>
+                  <a class="np-btn np-btn--link np-btn--sm" href="@(AdminPaths.Terms(panel.Taxonomy.Name) + "?type=" + _definition.Name)">@("+ 添加" + item)</a>
                 }
               }
               else
@@ -922,6 +943,16 @@
 
     /// <summary>WordPress 简体中文「发布」框的日期写法（Y 年 n 月 j 日 H:i）。</summary>
     private static string StampDate(DateTime local) => local.ToString("yyyy 年 M 月 d 日 HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>分类目录框的勾选列表（照 WordPress Walker_Category_Checklist：li > label.selectit > 复选框 + 空格 + 名称，子项在 ul.children 里）。</summary>
+    private static RenderFragment TermNodes(ContentEditTaxonomy panel, IReadOnlyList<ContentEditTermNode> nodes, string key) => __builder =>
+    {
+        foreach (var node in nodes)
+        {
+            <li data-np-term="@node.Term.Id"><label class="np-check"><input type="checkbox" name="@("terms." + key)" value="@node.Term.Id" checked="@panel.Selected.Contains(node.Term.Id)" disabled="@(!panel.CanAssign)" /> @node.Term.Name</label>@if (node.Children.Count > 0)
+              {<ul class="pg-tax__children">@TermNodes(panel, node.Children, key)</ul>}</li>
+        }
+    };
 
     private static DateTime? ScheduledFor(ContentEditInput input) =>
         DateTime.TryParseExact(input.PublishedAtLocal, AdminClock.LocalFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : null;

@@ -64,7 +64,8 @@ public sealed class AuditTests
 
         // 改设置：记键与改了哪些属性，带前后值
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/netpress.seo", new { twitterSite = "@netpress", openGraph = false }, users.Admin, cancellationToken: Ct)).StatusCode);
-        var settings = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Settings })).Items);
+        // （另一行是站点启动时系统记下的默认分类 netpress.default-terms）
+        var settings = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Settings })).Items, static e => !e.IsSystem);
         Assert.Equal("netpress.seo", settings.ObjectId);
         Assert.Contains("twitterSite", settings.Summary, StringComparison.Ordinal);
         Assert.Equal("\"@netpress\"", settings.Details!.Value.GetProperty("twitterSite").GetProperty("after").GetString());
@@ -114,7 +115,10 @@ public sealed class AuditTests
 
         var term = await ApiClient.SendAsync(site, "POST", "/api/v1/terms/category", new { name = "装备" }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, term.StatusCode);
-        var entry = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = "term" })).Items);
+        // 站点启动时系统建的默认分类「未分类」也有一行（动作人是系统）
+        var terms = (await QueryAsync(site, new AuditQuery { ObjectType = "term" })).Items;
+        Assert.Contains(terms, static e => e.IsSystem && e.ObjectTitle == "未分类");
+        var entry = Assert.Single(terms, static e => !e.IsSystem);
         Assert.Equal(AuditObjectTypes.Term("category"), entry.ObjectType);
         Assert.Equal("装备", entry.ObjectTitle);
     }
@@ -134,9 +138,10 @@ public sealed class AuditTests
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/audit", users.Subscriber, cancellationToken: Ct)).StatusCode);
         var all = await ApiClient.GetAsync(site, "/api/v1/admin/audit", users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, all.StatusCode);
-        Assert.Equal("6", all.Headers["X-Total-Count"].ToString());
+        // 5 个用户 + 站点启动时建默认分类（术语一行、记默认分类的设置一行）+ 新建内容
+        Assert.Equal("8", all.Headers["X-Total-Count"].ToString());
         var items = ApiClient.Json(all).GetProperty("items");
-        Assert.Equal(6, items.GetArrayLength());
+        Assert.Equal(8, items.GetArrayLength());
         // 最新的在最前
         Assert.Equal(AuditObjectTypes.Content("post"), items[0].GetProperty("objectType").GetString());
 
@@ -144,13 +149,13 @@ public sealed class AuditTests
         Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?objectType=content", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
         Assert.Equal(5, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?objectType=user", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
         Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/audit?user={adminId.ToString(CultureInfo.InvariantCulture)}", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
-        Assert.Equal(5, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?user=0", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
+        Assert.Equal(7, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?user=0", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
         Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?q=导出用稿", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
         Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?action=login", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
 
         // 时间范围：只写日期时按 UTC 当天算
         var today = factory.Fixture.Clock.GetUtcNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        Assert.Equal(6, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/audit?from={today}&to={today}", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
+        Assert.Equal(8, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/audit?from={today}&to={today}", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
         Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?from=2000-01-01&to=2000-01-01", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
 
         // CSV：UTF-8 带 BOM、中文表头、同样的筛选

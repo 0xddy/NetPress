@@ -26,6 +26,12 @@ internal static partial class ContentLog
     [LoggerMessage(EventId = 321, Level = LogLevel.Debug, Message = "{Taxonomy} 的术语校验不通过（{Count} 个问题），保存被拒绝")]
     public static partial void TermRejected(ILogger logger, string taxonomy, int count);
 
+    [LoggerMessage(EventId = 322, Level = LogLevel.Information, Message = "分类法 {Taxonomy} 没有默认术语，已建 {Id}（{Slug}）")]
+    public static partial void DefaultTermCreated(ILogger logger, long id, string taxonomy, string slug);
+
+    [LoggerMessage(EventId = 323, Level = LogLevel.Debug, Message = "启动时没能确认分类法 {Taxonomy} 的默认术语（站点可能还没安装）")]
+    public static partial void DefaultTermUnavailable(ILogger logger, string taxonomy, Exception exception);
+
     [LoggerMessage(EventId = 330, Level = LogLevel.Debug, Message = "内容 {Id} 的 slug 由 {OldSlug} 改为 {NewSlug}，旧地址将跳转")]
     public static partial void SlugChanged(ILogger logger, long id, string oldSlug, string newSlug);
 

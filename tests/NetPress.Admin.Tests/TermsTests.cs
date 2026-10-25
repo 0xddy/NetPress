@@ -13,39 +13,56 @@ public sealed partial class TermsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 管理员打开分类页看到表单与空态()
+    public async Task 管理员打开分类页看到表单与默认分类()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var response = await site.GetAsync("/admin/terms/category?type=post", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
 
-        // 页头就是分类法名（同 WordPress「分类目录」）
-        Assert.Contains("<h1 class=\"np-h1\">分类</h1>", html, StringComparison.Ordinal);
-        Assert.Contains("href=\"/admin/content/post\"", html, StringComparison.Ordinal);
+        // 页头与菜单同 WordPress 中文版叫「分类目录」，短语里说「分类」
+        Assert.Contains("<h1 class=\"np-h1\">分类目录</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>分类目录 · ", html, StringComparison.Ordinal);
+        Assert.Contains(">搜索分类</button>", html, StringComparison.Ordinal);
 
-        // 左栏表单：提交到动作端点、带防伪、名称必填、别名有归档前缀、父分类下拉、描述
+        // 左栏表单：提交到动作端点、带防伪、名称必填并取得焦点、别名与父级分类的说明照 WordPress、描述
         Assert.Contains("action=\"/admin/_actions/terms\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"__RequestVerificationToken\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"taxonomy\" value=\"category\"", html, StringComparison.Ordinal);
-        Assert.Contains("添加分类", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"np-term-name\"", html, StringComparison.Ordinal);
-        Assert.Contains("/category/", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"np-term-parent\"", html, StringComparison.Ordinal);
+        Assert.Contains("<h2 class=\"pg-terms__title\">添加分类</h2>", html, StringComparison.Ordinal);
+        Assert.Matches("<input[^>]*id=\"np-term-name\"[^>]*autofocus", html);
+        Assert.Contains("「别名」是名称的 URL 友好版本。它通常都是小写的，并且只包含字母、数字和连字符。</span>", html, StringComparison.Ordinal);
+        Assert.Contains(">父级分类</label>", html, StringComparison.Ordinal);
+        Assert.Contains("分类和标签不同，它可以有层级关系。", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-term-description\"", html, StringComparison.Ordinal);
         Assert.Contains("value=\"save\"", html, StringComparison.Ordinal);
 
-        // 一条都没有：同 WordPress 只有表头与「未找到分类。」，不出搜索框与 tablenav
-        Assert.Contains("未找到分类。", html, StringComparison.Ordinal);
+        // 站点装好就有默认分类「未分类」：没有勾选框、没有「删除」，表格下面一句说明（同 WordPress）
+        Assert.DoesNotContain("未找到分类。", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-term-q\"", html, StringComparison.Ordinal);
+        Assert.Contains("<td class=\"pg-terms__col-slug\">uncategorized</td>", html, StringComparison.Ordinal);
+        Assert.Contains("<tr><td class=\"np-col-check\"></td>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"delete:", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"查看「未分类」归档\"", html, StringComparison.Ordinal);
+        Assert.Contains("删除分类不会删除分类中的文章。然而，仅隶属于已删除分类的文章将会分入默认分类 <strong>未分类</strong> 中。默认分类不能被删除。", html, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"np-pager__total\">1 项</span>", html, StringComparison.Ordinal);
+        // 父级下拉照 wp_dropdown_categories：「无」+ 各分类
+        Assert.Contains("<option value=\"\">无</option>", html, StringComparison.Ordinal);
+        // NetPress 原来的两个筛选（只看顶层、隐藏空分类）WordPress 没有，去掉了
         Assert.DoesNotContain("name=\"topLevel\"", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("id=\"np-term-q\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"hideEmpty\"", html, StringComparison.Ordinal);
+        // 「显示选项」：描述 / 别名 / 总数三列与每页条数
+        Assert.Contains("name=\"list\" value=\"terms.category\"", html, StringComparison.Ordinal);
 
-        // 扁平分类法没有「父标签」与「只看顶层」
+        // 扁平分类法没有「父级」也没有默认术语；一条都没有：同 WordPress 只有表头与「未找到标签。」，不出搜索框与 tablenav
         var tags = await site.GetAsync("/admin/terms/tag", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, tags.StatusCode);
         Assert.Contains("<h1 class=\"np-h1\">标签</h1>", tags.Body, StringComparison.Ordinal);
+        Assert.Contains("添加标签", tags.Body, StringComparison.Ordinal);
+        Assert.Contains("未找到标签。", tags.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-term-q\"", tags.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"np-term-parent\"", tags.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("name=\"topLevel\"", tags.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("pg-terms__notes", tags.Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -82,30 +99,35 @@ public sealed partial class TermsTests
         Assert.Contains("pg-terms__indent", html, StringComparison.Ordinal);
         Assert.Contains("<td class=\"pg-terms__col-slug\">gear</td>", html, StringComparison.Ordinal);
 
-        // 有术语时：搜索框、两个筛选、按总数排序的表头、批量删除
+        // 有术语时：搜索框、四列都能排序（缺省按名称正序，点名称变倒序，其余从正序开始）、批量删除
         Assert.Contains("id=\"np-term-q\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"topLevel\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"hideEmpty\"", html, StringComparison.Ordinal);
-        Assert.Contains("order=count", html, StringComparison.Ordinal);
+        Assert.Contains("aria-sort=\"ascending\"><a class=\"np-th-sort is-asc\" href=\"/admin/terms/category?order=-name&amp;type=post\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/terms/category?order=description&amp;type=post\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/terms/category?order=slug&amp;type=post\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/terms/category?order=count&amp;type=post\"", html, StringComparison.Ordinal);
         Assert.Contains("<option value=\"delete\"", html, StringComparison.Ordinal);
 
-        // 数量列链到内容列表并按这个术语筛选；0 条不给链接
+        // 数量列链到内容列表并按这个术语筛选（0 条也是链接，同 WordPress）
         Assert.Contains("href=\"/admin/content/post?term.category=gear\"", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("href=\"/admin/content/post?term.category=notes\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/content/post?term.category=notes\"", html, StringComparison.Ordinal);
 
-        // 行操作：编辑切到左栏、删除提交到隐藏表单
+        // 行操作：编辑、删除（提交到隐藏表单，删除前照 WordPress 确认）
         Assert.Contains($"?edit={gear}", html, StringComparison.Ordinal);
         Assert.Contains($"value=\"delete:{gear}\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-np-confirm=\"挂着的内容不会被删，只是不再带这个术语。\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-confirm=\"您即将从您的站点永久删除这些项目。", html, StringComparison.Ordinal);
 
-        // 「只看顶层」只留父术语
-        var topLevel = await site.GetAsync("/admin/terms/category?topLevel=1", site.Admin, Ct);
-        Assert.DoesNotContain(">帐篷</a>", topLevel.Body, StringComparison.Ordinal);
+        // 点了表头：平铺、不再缩进；按别名倒序 tent → notes → gear → uncategorized 之外的顺序由别名决定
+        var bySlug = await site.GetAsync("/admin/terms/category?order=-slug", site.Admin, Ct);
+        Assert.DoesNotContain("pg-terms__indent", bySlug.Body, StringComparison.Ordinal);
+        var slugs = Regex.Matches(bySlug.Body, "<td class=\"pg-terms__col-slug\">([^<]+)</td>").Select(static m => m.Groups[1].Value).ToList();
+        Assert.Equal(["uncategorized", "tent", "notes", "gear"], slugs);
+        Assert.Contains("aria-sort=\"descending\"", bySlug.Body, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/terms/category?order=slug\"", bySlug.Body, StringComparison.Ordinal);
 
-        // 「隐藏空分类」只留挂着内容的
-        var hideEmpty = await site.GetAsync("/admin/terms/category?hideEmpty=1", site.Admin, Ct);
-        Assert.DoesNotContain(">随笔</a>", hideEmpty.Body, StringComparison.Ordinal);
-        Assert.Contains(">装备</a>", hideEmpty.Body, StringComparison.Ordinal);
+        // 搜索
+        var search = await site.GetAsync("/admin/terms/category?q=" + Uri.EscapeDataString("帐"), site.Admin, Ct);
+        Assert.Contains(">帐篷</a>", search.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(">随笔</a>", search.Body, StringComparison.Ordinal);
 
         // 编辑态（照 term.php）：整页表单回填并带版本号，「更新」与删除
         var editing = await site.GetAsync($"/admin/terms/category?edit={gear}", site.Admin, Ct);
@@ -216,9 +238,203 @@ public sealed partial class TermsTests
         // 回列表时退出编辑态
         Assert.Equal("/admin/terms/category", deleted.Headers.Location.ToString());
 
+        Assert.Contains(deleted.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal) && c.Contains("success", StringComparison.Ordinal));
+
         var list = await site.GetAsync("/admin/terms/category", site.Admin, Ct);
         Assert.DoesNotContain(">photo</td>", list.Body, StringComparison.Ordinal);
-        Assert.Contains("未找到分类。", list.Body, StringComparison.Ordinal);
+        Assert.Contains(">uncategorized</td>", list.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 默认分类删不掉批量删除里跳过它()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        long fallback, photo;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            fallback = (await terms.DefaultAsync("category", Ct))!.Id;
+            photo = (await terms.SaveAsync(new TermDraft("category") { Name = "摄影", Slug = "photo" }, Ct)).Term!.Id;
+        }
+
+        var (token, cookie) = await TokenAsync(site, "/admin/terms/category");
+        var single = await site.FormAsync(
+            "/admin/_actions/terms",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["taxonomy"] = "category",
+                ["action"] = "delete:" + fallback.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["returnUrl"] = "/admin/terms/category",
+                ["__RequestVerificationToken"] = token,
+            },
+            site.Admin,
+            Headers(cookie),
+            Ct);
+        Assert.Equal(StatusCodes.Status302Found, single.StatusCode);
+        Assert.Contains(single.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal) && c.Contains("error", StringComparison.Ordinal));
+
+        var body = string.Join('&', new[]
+        {
+            "taxonomy=category",
+            "action=delete",
+            "ids=" + fallback.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "ids=" + photo.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "returnUrl=" + Uri.EscapeDataString("/admin/terms/category"),
+            "__RequestVerificationToken=" + Uri.EscapeDataString(token),
+        });
+        var bulk = await site.Site.SendAsync(new NetPress.Testing.TestRequest("/admin/_actions/terms") { Method = "POST", User = site.Admin, Body = body, ContentType = "application/x-www-form-urlencoded", Headers = Headers(cookie) }, Ct);
+        Assert.Equal(StatusCodes.Status302Found, bulk.StatusCode);
+        Assert.Contains(bulk.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal) && c.Contains("success", StringComparison.Ordinal));
+
+        var list = await site.GetAsync("/admin/terms/category", site.Admin, Ct);
+        Assert.Contains(">uncategorized</td>", list.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(">photo</td>", list.Body, StringComparison.Ordinal);
+
+        // 编辑态（term.php）：默认分类没有「删除」
+        var editing = await site.GetAsync($"/admin/terms/category?edit={fallback}", site.Admin, Ct);
+        Assert.Contains("<h1 class=\"np-h1\">编辑分类</h1>", editing.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"delete:", editing.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 编辑页快速添加分类()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var (token, cookie) = await TokenAsync(site, "/admin/content/post/new");
+
+        // 顶层：建好返回只有它自己的一棵子树，新建的勾上；父级下拉刷新（每深一层三个不换行空格）
+        var top = await QuickAddAsync(site, site.Admin, token, cookie, "category", "装备", null);
+        Assert.Equal(StatusCodes.Status200OK, top.StatusCode);
+        using var topJson = System.Text.Json.JsonDocument.Parse(top.Body);
+        var gear = topJson.RootElement.GetProperty("added")[0].GetInt64();
+        var tree = Assert.Single(topJson.RootElement.GetProperty("trees").EnumerateArray());
+        Assert.Equal(gear, tree.GetProperty("rootId").GetInt64());
+        Assert.Equal("装备", tree.GetProperty("terms")[0].GetProperty("name").GetString());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, tree.GetProperty("terms")[0].GetProperty("parentId").ValueKind);
+        Assert.Equal(["未分类", "装备"], topJson.RootElement.GetProperty("parents").EnumerateArray().Select(static p => p.GetProperty("label").GetString()).Order(StringComparer.Ordinal));
+        Assert.False(topJson.RootElement.TryGetProperty("error", out var noError) && noError.ValueKind == System.Text.Json.JsonValueKind.String);
+
+        // 有父级：返回最上层祖先的整棵子树（WordPress 把它换掉并放到最上面）
+        var child = await QuickAddAsync(site, site.Admin, token, cookie, "category", "帐篷", gear);
+        using var childJson = System.Text.Json.JsonDocument.Parse(child.Body);
+        var tent = childJson.RootElement.GetProperty("added")[0].GetInt64();
+        var subtree = Assert.Single(childJson.RootElement.GetProperty("trees").EnumerateArray());
+        Assert.Equal(gear, subtree.GetProperty("rootId").GetInt64());
+        Assert.Equal([gear, tent], subtree.GetProperty("terms").EnumerateArray().Select(static t => t.GetProperty("id").GetInt64()));
+        Assert.Equal(gear, subtree.GetProperty("terms")[1].GetProperty("parentId").GetInt64());
+        Assert.Contains(childJson.RootElement.GetProperty("parents").EnumerateArray(), static p => p.GetProperty("label").GetString() == "   帐篷" && p.GetProperty("depth").GetInt32() == 1);
+
+        // 同一父级下同名：不建，给原因（WordPress「父项目中已存在同名项目。」）
+        var duplicate = await QuickAddAsync(site, site.Admin, token, cookie, "category", "装备", null);
+        using var duplicateJson = System.Text.Json.JsonDocument.Parse(duplicate.Body);
+        Assert.Equal(0, duplicateJson.RootElement.GetProperty("added").GetArrayLength());
+        Assert.Equal("父项目中已存在同名项目。", duplicateJson.RootElement.GetProperty("error").GetString());
+
+        // 逗号分隔一次加几个
+        var many = await QuickAddAsync(site, site.Admin, token, cookie, "category", "炉具, 睡袋", null);
+        using var manyJson = System.Text.Json.JsonDocument.Parse(many.Body);
+        Assert.Equal(2, manyJson.RootElement.GetProperty("added").GetArrayLength());
+
+        // 作者没有管理分类的能力（WordPress 的 edit_terms）：403；令牌不对：400；扁平分类法：404
+        var (authorToken, authorCookie) = await TokenAsync(site, "/admin/content/post/new", site.Author);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await QuickAddAsync(site, site.Author, authorToken, authorCookie, "category", "偷加的", null)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await QuickAddAsync(site, site.Admin, "bad-token", cookie, "category", "坏令牌", null)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await QuickAddAsync(site, site.Admin, token, cookie, "tag", "标签", null)).StatusCode);
+
+        await using var scope = site.Site.CreateScope();
+        var all = await scope.ServiceProvider.GetRequiredService<ITermStore>().QueryAsync(TermQuery.For("category"), Ct);
+        Assert.Equal(new[] { "炉具", "睡袋", "装备", "帐篷", "未分类" }.Order(StringComparer.Ordinal), all.Items.Select(static t => t.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task 编辑页分类目录框照WordPress()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        long gear;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            gear = (await terms.SaveAsync(new TermDraft("category") { Name = "装备", Slug = "gear" }, Ct)).Term!.Id;
+            await terms.SaveAsync(new TermDraft("category") { Name = "帐篷", Slug = "tent", ParentId = gear }, Ct);
+            await terms.SaveAsync(new TermDraft("category") { Name = "随笔", Slug = "notes" }, Ct);
+        }
+
+        var fresh = await site.GetAsync("/admin/content/post/new", site.Admin, Ct);
+        var html = fresh.Body;
+        Assert.Contains("<h2 class=\"np-postbox__title\">分类目录</h2>", html, StringComparison.Ordinal);
+        // 两个标签页，「最多使用」没脚本不出
+        Assert.Contains("data-np-tax-tab>所有分类</a>", html, StringComparison.Ordinal);
+        Assert.Contains("<li class=\"np-hide-if-no-js\" role=\"presentation\"><a href=\"#category-pop\"", html, StringComparison.Ordinal);
+        // 子分类嵌在父分类下（ul.children）
+        Assert.Matches("(?s)<li data-np-term=\"" + gear + "\"><label class=\"np-check\"><input type=\"checkbox\" name=\"terms.category\" value=\"" + gear + "\"[^>]*> 装备</label><ul class=\"pg-tax__children\"><li data-np-term=\"[0-9]+\"><label class=\"np-check\"><input[^>]*> 帐篷</label></li></ul></li>", html);
+        // 「+ 添加分类」：有脚本就地展开（名称框、「— 父级分类 —」、「添加分类」），没脚本是去分类目录页的链接
+        Assert.Contains("class=\"pg-tax__add np-hide-if-js\" href=\"/admin/terms/category?type=post\"", html, StringComparison.Ordinal);
+        Assert.Matches(@"data-np-tax-toggle>(\+|&#x2B;) 添加分类</a>", html);
+        Assert.Matches("<option value(=\"\")?>— 父级分类 —</option>", html);
+        Assert.Contains("<option class=\"level-1\" value=\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-tax-add>添加分类</button>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"newcategory\"", html, StringComparison.Ordinal);
+
+        // 存一篇只勾了「随笔」的：再打开时勾选的排最上面（wp_terms_checklist 的 checked_ontop）
+        long id;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            var notes = (await terms.FindAsync("category", "notes", Ct))!;
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            id = (await contents.SaveAsync(new ContentDraft("post") { Title = "随手记", Status = ContentStatus.Published, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [notes.Id] } }, Ct)).Content!.Id;
+        }
+
+        var edit = await site.GetAsync($"/admin/content/post/{id}", site.Admin, Ct);
+        var list = Regex.Match(edit.Body, "(?s)<ul class=\"pg-tax__checklist\" data-np-tax-list>(.*?)</ul>\\s*</div>").Groups[1].Value;
+        var names = Regex.Matches(list, "> ([^<]+)</label>").Select(static m => m.Groups[1].Value).ToList();
+        Assert.Equal(["随笔", "未分类", "装备", "帐篷"], names);
+        // 「最多使用」：挂着已发布内容的
+        Assert.Matches("(?s)data-np-tax-popular>\\s*<li class=\"is-popular\"><label class=\"np-check\"><input type=\"checkbox\" value=\"[0-9]+\" checked", edit.Body);
+    }
+
+    [Fact]
+    public async Task 撰写设置里换默认文章分类()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        long news;
+        await using (var scope = site.Site.CreateScope())
+        {
+            news = (await scope.ServiceProvider.GetRequiredService<ITermStore>().SaveAsync(new TermDraft("category") { Name = "新闻", Slug = "news" }, Ct)).Term!.Id;
+        }
+
+        var page = await site.GetAsync("/admin/settings/writing", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Contains("<h1 class=\"np-h1\">撰写设置</h1>", page.Body, StringComparison.Ordinal);
+        Assert.Contains(">默认文章分类</label>", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"default.category\"", page.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"[0-9]+\" selected[^>]*>未分类</option>", page.Body);
+        Assert.Contains(">保存更改<", page.Body, StringComparison.Ordinal);
+
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        var handler = Regex.Match(page.Body, "name=\"_handler\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        Assert.Equal("writing", handler);
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var saved = await site.FormAsync(
+            "/admin/settings/writing",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["_handler"] = handler,
+                ["default.category"] = news.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["__RequestVerificationToken"] = token,
+            },
+            site.Admin,
+            Headers(cookie),
+            Ct);
+        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
+
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.Equal(news, (await scope.ServiceProvider.GetRequiredService<ITermStore>().DefaultAsync("category", Ct))!.Id);
+        }
+
+        // 只有能改站点设置的人能进
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync("/admin/settings/writing", site.Editor, Ct)).StatusCode);
     }
 
     [Fact]
@@ -296,6 +512,21 @@ public sealed partial class TermsTests
         var response = await site.GetAsync("/admin/terms/nope", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status404NotFound, response.StatusCode);
     }
+
+    /// <summary>编辑页「分类目录」框的快速添加：同脚本一样带上页面的防伪令牌 POST，返回 JSON。</summary>
+    private static Task<NetPress.Testing.TestResponse> QuickAddAsync(AdminSite site, System.Security.Claims.ClaimsPrincipal user, string token, string cookie, string taxonomy, string name, long? parentId) =>
+        site.FormAsync(
+            "/admin/_actions/terms/quick-add",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["taxonomy"] = taxonomy,
+                ["name"] = name,
+                ["parentId"] = parentId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                ["__RequestVerificationToken"] = token,
+            },
+            user,
+            Headers(cookie),
+            Ct);
 
     private static Dictionary<string, string> Headers(string cookie) =>
         new(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };

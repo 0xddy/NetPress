@@ -82,10 +82,11 @@ public sealed class CliTests : IDisposable
 
         var term = await RunAsync("term", "create", "--taxonomy", "category", "--name", "技术", "--slug", "tech", "--description", "技术文章");
         Assert.Equal(0, term.ExitCode);
-        Assert.Contains("已创建 category 术语 #1「技术」，slug tech，地址 /category/tech", term.Output, StringComparison.Ordinal);
+        // #1 是默认分类「未分类」（站点装好就有，上面那篇没选分类的文章就在里面）
+        Assert.Contains("已创建 category 术语 #2「技术」，slug tech，地址 /category/tech", term.Output, StringComparison.Ordinal);
         var child = await RunAsync("term", "create", "--taxonomy", "category", "--name", "dotnet", "--parent", "tech");
         Assert.Equal(0, child.ExitCode);
-        Assert.Contains("术语 #2「dotnet」", child.Output, StringComparison.Ordinal);
+        Assert.Contains("术语 #3「dotnet」", child.Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("term", "create", "--taxonomy", "tag", "--name", "x", "--parent", "tech")).ExitCode);
         Assert.Equal(1, (await RunAsync("term", "create", "--taxonomy", "nope", "--name", "x")).ExitCode);
 
@@ -120,7 +121,7 @@ public sealed class CliTests : IDisposable
         var menuList = await RunAsync("menu", "list");
         Assert.Contains("  #1 主导航 (主导航) 位置 primary，3 项", menuList.Output, StringComparison.Ordinal);
         Assert.Contains("    #1 （取目标标题） → content #2", menuList.Output, StringComparison.Ordinal);
-        Assert.Contains("      #3 技术 → term #1", menuList.Output, StringComparison.Ordinal);
+        Assert.Contains("      #3 技术 → term #2", menuList.Output, StringComparison.Ordinal);
 
         var comment = await RunAsync("comment", "create", "--content", "post:hello-world", "--name", "访客", "--email", "guest@cli.test", "--body", "你好");
         Assert.Equal(0, comment.ExitCode);
@@ -163,9 +164,10 @@ public sealed class CliTests : IDisposable
 
         var terms = await RunAsync("term", "list", "--taxonomy", "category");
         Assert.Equal(0, terms.ExitCode);
-        Assert.Contains("category（分类，分层，2 个）", terms.Output, StringComparison.Ordinal);
-        Assert.Contains("  #2 dotnet (dotnet) 内容 1，父 #1", terms.Output, StringComparison.Ordinal);
-        Assert.Contains("  #1 技术 (tech) 内容 0", terms.Output, StringComparison.Ordinal);
+        Assert.Contains("category（分类目录，分层，3 个）", terms.Output, StringComparison.Ordinal);
+        Assert.Contains("  #3 dotnet (dotnet) 内容 1，父 #2", terms.Output, StringComparison.Ordinal);
+        Assert.Contains("  #2 技术 (tech) 内容 0", terms.Output, StringComparison.Ordinal);
+        Assert.Contains("  #1 未分类 (uncategorized) 内容 ", terms.Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("term", "list", "--taxonomy", "nope")).ExitCode);
 
         var list = await RunAsync("plugin", "list");
@@ -268,7 +270,7 @@ public sealed class CliTests : IDisposable
         Assert.Equal(1, await db.MediaFiles.CountAsync(Ct));
         Assert.Equal(2, await db.Comments.CountAsync(Ct));
         Assert.Equal(3, await db.MenuItems.CountAsync(Ct));
-        Assert.Equal(2, await db.Terms.CountAsync(Ct));
+        Assert.Equal(3, await db.Terms.CountAsync(Ct));
         Assert.Equal(2, await db.Users.CountAsync(Ct));
         Assert.Equal(5, await db.Roles.CountAsync(Ct));
         Assert.Equal("命令行站", (await db.Sites.SingleAsync(Ct)).Name);

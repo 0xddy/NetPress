@@ -46,6 +46,7 @@
   --npa-yellow-600: #DBA617;
   --npa-yellow-800: #8A5A00;
   --npa-yellow-50: #FEF8EE;
+  --npa-yellow-300: #FFFF33;   /* wp-lists.js 新加项的高亮（addColor） */
   --npa-red-500: #CC1818;
   --npa-red-450: #D63638;
   --npa-red-600: #B32D2E;

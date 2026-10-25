@@ -6,6 +6,7 @@ import "./index.css";
 // 对外只暴露 window.npui = { toast, pickMedia }。
 
 import * as anchor from "./behaviors/anchor";
+import * as categories from "./behaviors/categories";
 import * as classic from "./behaviors/classic";
 import * as cmdk from "./behaviors/cmdk";
 import * as connection from "./behaviors/connection";
@@ -73,6 +74,7 @@ function init(): void {
   postbox.init();
   permalinks.init();
   classic.init();
+  categories.init();
   datepicker.init();
   connection.start();
 }

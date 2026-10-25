@@ -329,7 +329,7 @@
         </tr>
     };
 
-    private static string TaxonomyLabel(ContentTaxonomyFilter filter) => string.IsNullOrEmpty(filter.Taxonomy.Label) ? filter.Taxonomy.Name : filter.Taxonomy.Label;
+    private static string TaxonomyLabel(ContentTaxonomyFilter filter) => TermListService.Item(filter.Taxonomy);
 
     private static string? ColumnClass(ContentListColumn column) => NpClasses.Join(
         column.Align == AdminAlign.End ? "np-col-num" : null,

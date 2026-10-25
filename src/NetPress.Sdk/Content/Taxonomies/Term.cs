@@ -124,6 +124,24 @@ public enum TermOrder
 
     /// <summary>内容数倒序，再按名称。</summary>
     CountDescending,
+
+    /// <summary>名称倒序。</summary>
+    NameDescending,
+
+    /// <summary>内容数正序，再按名称。</summary>
+    Count,
+
+    /// <summary>slug 正序。</summary>
+    Slug,
+
+    /// <summary>slug 倒序。</summary>
+    SlugDescending,
+
+    /// <summary>描述正序（没有描述的在前），再按名称。</summary>
+    Description,
+
+    /// <summary>描述倒序，再按名称。</summary>
+    DescriptionDescending,
 }
 
 /// <summary>术语查询。不可变。</summary>
@@ -295,11 +313,32 @@ public interface ITermStore
     /// <returns>后代；不存在或没有后代为空。</returns>
     Task<IReadOnlyList<Term>> DescendantsAsync(long id, CancellationToken cancellationToken = default);
 
-    /// <summary>删除：子术语挂到它的父术语下，内容关联解除，计数重算，触发 <c>Term.Deleted</c>。</summary>
+    /// <summary>
+    /// 删除：子术语挂到它的父术语下，内容关联解除，触发 <c>Term.Deleted</c>。分类法有默认术语时，只挂着这一条的内容改挂默认术语（同 WordPress <c>wp_delete_term</c>），
+    /// 默认术语自己不能删。
+    /// </summary>
     /// <param name="id">术语 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否存在并已删除。</returns>
+    /// <exception cref="ContentException">要删的是分类法的默认术语。</exception>
     Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 分类法的默认术语（<see cref="TaxonomyDefinition.DefaultTerm"/>）：站点设置里选的那一条；没选过或那一条已经不在时按声明的 slug 找，
+    /// 还找不到就按站点语言的名称建一条，并记进设置。幂等。
+    /// </summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>默认术语；分类法没声明默认术语或没有注册为 <see langword="null"/>。</returns>
+    Task<Term?> DefaultAsync(string taxonomy, CancellationToken cancellationToken = default);
+
+    /// <summary>换默认术语（设置 → 撰写的「默认文章分类」）。</summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="termId">新的默认术语。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>完成。</returns>
+    /// <exception cref="ContentException">分类法没有默认术语，或术语不存在、不属于这个分类法。</exception>
+    Task SetDefaultAsync(string taxonomy, long termId, CancellationToken cancellationToken = default);
 
     /// <summary>某条内容挂着的术语，按分类法分组、按关联顺序。</summary>
     /// <param name="contentId">内容 ID。</param>

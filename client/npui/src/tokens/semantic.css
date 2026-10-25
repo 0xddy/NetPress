@@ -106,6 +106,7 @@
   --npa-danger-text: var(--npa-gray-900);
   --npa-info-text: var(--npa-gray-900);
   --npa-warning-line-strong: var(--npa-yellow-500);
+  --npa-added-highlight: var(--npa-yellow-300);   /* 快速添加的新项闪一下（WordPress wp-lists 的 addColor，400ms） */
   --npa-danger-line-strong: var(--npa-red-500);
   --npa-danger-link: var(--npa-red-600);        /* 列表行内「移至回收站」 */
   --npa-danger-solid-hover: var(--npa-red-700);

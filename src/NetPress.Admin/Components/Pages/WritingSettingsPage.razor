@@ -1,0 +1,118 @@
+@* 撰写设置（照 WordPress options-writing.php）：标题下直接是 .form-table，每个有默认术语的分类法一行「默认文章分类」（按层级缩进的下拉），最后「保存更改」。
+   WordPress 这一页的其余几行（默认文章格式、通过电子邮件发布、更新服务）NetPress 没有对应功能，不画。
+   Blazor 命名表单接 POST：成功写闪存并回到本页；选的术语不在了（刚被删）就留在页面上报错。 *@
+@page "/admin/settings/writing"
+@inherits AdminPage
+@using NetPress.Contents.Taxonomies
+@inject ITaxonomyRegistry Taxonomies
+@inject IContentTypeRegistry Types
+@inject ITermStore Terms
+@inject NavigationManager Navigation
+<PageTitle>撰写设置 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="撰写设置" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+<NpPageHeader Title="撰写设置" />
+
+<form method="post" @formname="writing" @onsubmit="SubmitAsync" class="pg-writing" data-np-confirm-leave>
+  <AntiforgeryToken />
+  @if (_errors.Count > 0)
+  {
+    <NpErrorSummary Errors="_errors" />
+  }
+  @if (_rows.Count == 0)
+  {
+    <p class="pg-settings__none">这一页还没有可以改的项。</p>
+  }
+  else
+  {
+    <NpSettings>
+      @foreach (var row in _rows)
+      {
+        <NpSettingsRow For="@("np-default-" + row.Taxonomy.Name)" Label="@row.Label">
+          <NpSelect Id="@("np-default-" + row.Taxonomy.Name)" Name="@("default." + row.Taxonomy.Name)" Value="@row.Selected" Options="@row.Options" />
+        </NpSettingsRow>
+      }
+    </NpSettings>
+    <NpSaveBar Static SaveLabel="保存更改" />
+  }
+</form>
+
+@code {
+    private IReadOnlyList<WritingRow> _rows = [];
+    private IReadOnlyList<string> _errors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(Capabilities.SiteSettings))
+        {
+            return;
+        }
+
+        _rows = await LoadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (HttpContext is null || Forbidden)
+        {
+            return;
+        }
+
+        var cancellationToken = HttpContext.RequestAborted;
+        var errors = new List<string>();
+        foreach (var row in _rows)
+        {
+            var raw = HttpContext.Request.Form["default." + row.Taxonomy.Name].ToString();
+            if (!long.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id))
+            {
+                continue;
+            }
+
+            try
+            {
+                await Terms.SetDefaultAsync(row.Taxonomy.Name, id, cancellationToken);
+            }
+            catch (global::NetPress.Contents.ContentException)
+            {
+                errors.Add("选的" + TermListService.Item(row.Taxonomy) + "已经不在了，请重新选。");
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            _errors = errors;
+            _rows = await LoadAsync(cancellationToken);
+            return;
+        }
+
+        AdminFlash.Success(HttpContext.Response, "设置已保存。");
+        Navigation.NavigateTo(AdminPaths.WritingSettings);
+    }
+
+    /// <summary>每个声明了默认术语、挂在后台可见的内容类型上的分类法一行：「默认」+ 内容类型 + 名词（默认文章分类）。</summary>
+    private async Task<IReadOnlyList<WritingRow>> LoadAsync(CancellationToken cancellationToken)
+    {
+        var rows = new List<WritingRow>();
+        foreach (var taxonomy in Taxonomies.All)
+        {
+            var type = Types.All.FirstOrDefault(t => t.ShowInAdmin && taxonomy.AppliesTo(t));
+            if (taxonomy.DefaultTerm is null || type is null)
+            {
+                continue;
+            }
+
+            var current = await Terms.DefaultAsync(taxonomy.Name, cancellationToken);
+            var all = await Terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
+            var options = TermListService.DropdownOptions(all.Items).Select(static o => new NpOption(o.Value, o.Label)).ToList();
+            rows.Add(new WritingRow(taxonomy, "默认" + type.Label + TermListService.Item(taxonomy), current?.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), options));
+        }
+
+        return rows;
+    }
+
+    private sealed record WritingRow(TaxonomyDefinition Taxonomy, string Label, string? Selected, IReadOnlyList<NpOption> Options);
+}

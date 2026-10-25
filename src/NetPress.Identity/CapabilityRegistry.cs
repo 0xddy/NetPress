@@ -122,7 +122,7 @@ public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry
 
         foreach (var taxonomy in _taxonomies.All)
         {
-            var label = taxonomy.Label.Length > 0 ? taxonomy.Label : taxonomy.Name;
+            var label = taxonomy.ItemLabel.Length > 0 ? taxonomy.ItemLabel : taxonomy.Label.Length > 0 ? taxonomy.Label : taxonomy.Name;
             var pluginId = taxonomy.PluginId.Length > 0 ? taxonomy.PluginId : RegistrySet.CorePluginId;
             var manage = Users.Capabilities.Terms(taxonomy.Name, Users.Capabilities.Manage);
             if (Find(manage) is null)
