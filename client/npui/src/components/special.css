@@ -1,39 +1,49 @@
 /* ───────────────────────── 13. 专用部件：媒体网格、上传区、代码、差异、树、拖拽 ───────────────────────── */
-/* 媒体网格（WordPress 媒体库的 .attachments）：方形缩略图、内阴影；选中是白框 + 主题色粗框，右上角主题色勾 */
-.np-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
-.np-media-tile { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--npa-text-body); text-align: left; text-decoration: none; cursor: pointer; }
+/* 媒体网格（WordPress 7 的 .attachments / .attachment）：列宽约 150 自适应；每格 8 内边距，方形预览（浅灰底 + 内阴影，图片居中裁切），
+   底部一条半透明白底的名字条；焦点是 1.5 主题色内框；选中（批量选择 / 多选）是白框 + 灰框，右上角 24 的主题色勾；
+   选择器里当前那一项（aria-current）是白框 + 主题色粗框。网格、列表、选择器共用，tile 可以是 a / button / label。 */
+.np-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin: 0; padding: 2px; list-style: none; }
+.np-media-grid > li { display: contents; }
+.np-media-tile { position: relative; display: block; min-width: 0; padding: 8px; border: 0; background: none; color: var(--npa-text-body); font: inherit; text-align: start; text-decoration: none; cursor: pointer; user-select: none; }
 :where(.np-app, .np-scope) a.np-media-tile { color: var(--npa-text-body); text-decoration: none; }
-.np-media-tile__thumb { position: relative; aspect-ratio: 1 / 1; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--npa-surface-muted); box-shadow: var(--npa-thumb-shadow); color: var(--npa-text-3); }
-.np-media-tile:focus-visible { box-shadow: none; }
-.np-media-tile:focus-visible .np-media-tile__thumb { box-shadow: var(--npa-ring-selected); }
-.np-media-tile__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.np-media-tile__meta { color: var(--npa-text-3); margin-top: -4px; }
-.np-media-tile.is-selected .np-media-tile__thumb, .np-media-tile[aria-pressed="true"] .np-media-tile__thumb, .np-media-tile[aria-checked="true"] .np-media-tile__thumb { box-shadow: var(--npa-ring-selected); }
-.np-media-tile__check { position: absolute; top: 0; right: 0; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; background: var(--npa-accent); color: var(--npa-on-accent); box-shadow: var(--npa-ring-check); }
-.np-media-tile__type { position: absolute; left: 8px; bottom: 8px; }
+.np-media-tile__thumb { position: relative; display: block; aspect-ratio: 1 / 1; overflow: hidden; background: var(--npa-surface-muted); box-shadow: var(--npa-thumb-shadow); color: var(--npa-text-3); }
+.np-media-tile__thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.np-media-tile__icon { position: absolute; inset: 0 0 24px; display: flex; align-items: center; justify-content: center; }
+.np-media-tile__name { position: absolute; inset: auto 0 0; max-height: 3rem; overflow: hidden; padding: 5px 10px; background: color-mix(in srgb, var(--npa-surface) 80%, transparent); outline: 1px solid color-mix(in srgb, var(--npa-text) 15%, transparent); outline-offset: -1px; color: var(--npa-text-heading); font-size: var(--npa-fs-sm); line-height: var(--npa-lh-sm); font-weight: var(--npa-fw-semibold); overflow-wrap: anywhere; }
+.np-media-tile:focus-visible, .np-media-tile:has(> input:focus-visible) { outline: 2px solid transparent; box-shadow: var(--npa-focus-shadow-inset); }
+.np-media-tile__check { position: absolute; top: 0; right: 0; z-index: var(--npa-z-raise); display: none; width: 24px; height: 24px; align-items: center; justify-content: center; background: var(--npa-accent); color: var(--npa-on-accent); box-shadow: var(--npa-ring-check); }
+.np-media-tile[aria-checked="true"], .np-media-tile:has(> input:checked) { outline: 2px solid var(--npa-border); outline-offset: -7px; }
+.np-media-tile[aria-checked="true"] .np-media-tile__check, .np-media-tile:has(> input:checked) .np-media-tile__check { display: flex; }
+.np-media-tile[aria-current="true"] { outline: 0; box-shadow: var(--npa-ring-selected); }
+.np-media-tile__progress { position: absolute; top: 50%; left: 15%; width: 70%; margin-top: -5px; }
+.np-media-tile.is-uploading { cursor: default; }
 
-/* 上传区（WordPress .drag-drop-area）：4 粗虚线框，居中大字 + 「或」+ 选择文件 */
-.np-dropzone { border: 4px dashed var(--npa-border); padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: var(--npa-text-2); background: transparent; }
-.np-dropzone__title { color: var(--npa-text-heading); font-size: var(--npa-fs-2xl); line-height: var(--npa-lh-2xl); }
-.np-dropzone__hint { color: var(--npa-text-3); }
-.np-dropzone__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.np-dropzone__icon { display: none; }
-.np-dropzone--compact { flex-direction: row; align-items: center; text-align: left; gap: 12px; padding: 16px; border-width: 2px; }
-.np-dropzone--compact .np-dropzone__title { font-size: var(--npa-fs-lg); line-height: var(--npa-lh-lg); }
-.np-dropzone.is-over { border-color: var(--npa-accent); background: var(--npa-accent-soft); }
+/* 上传区（WordPress media-new.php 的 #drag-drop-area 与媒体窗口里的 .uploader-inline）：4 粗虚线框（--plain 不带框），
+   居中「拖文件至此可上传」20 号字 +「或」+「选择文件」；文件框本身视觉隐藏，焦点落在它上面时给后面的按钮画焦点环。 */
+.np-dropzone { display: flex; flex-direction: column; align-items: center; padding: 60px 24px 38px; border: 4px dashed var(--npa-border); background: transparent; color: var(--npa-text-body); text-align: center; }
+.np-dropzone--plain { border: 0; padding: 24px; }
+.np-dropzone__title { margin: 0; color: var(--npa-text-heading); font-size: var(--npa-fs-2xl); line-height: var(--npa-lh-2xl); font-weight: var(--npa-fw-regular); }
+.np-dropzone__or { margin: 6px 0 8px; font-size: var(--npa-fs-md); line-height: var(--npa-lh-md); }
+.np-dropzone__hint { margin: 16px 0 0; font-size: var(--npa-fs-md); line-height: var(--npa-lh-md); }
+.np-dropzone__input:focus-visible + .np-btn { box-shadow: var(--npa-focus-shadow); }
+.np-dropzone__submit { margin-top: 12px; }
+.np-dropzone.is-over { border-color: var(--npa-accent); }
 
-.np-upload-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; background: var(--npa-surface); border: 1px solid var(--npa-border); }
-.np-upload-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-top: 1px solid var(--npa-border-subtle); }
-.np-upload-item:first-child { border-top: 0; }
-.np-upload-item__icon { flex: none; width: 40px; height: 40px; background: var(--npa-surface-muted); color: var(--npa-text-3); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* 上传结果（WordPress #media-items .media-item）：白底、下边一条细线；左边 70 的缩略图，右边标题、文件名、
+   「编辑」与「复制网址至剪贴板」；上传中是一根进度条和百分比，失败是红字原因。 */
+.np-upload-list { display: flex; flex-direction: column; gap: 1px; margin: 16px 0 0; padding: 0; list-style: none; }
+.np-upload-list[hidden] { display: none; }
+.np-upload-item { display: flex; align-items: flex-start; gap: 0; min-height: 98px; background: var(--npa-surface); border-bottom: 1px solid var(--npa-tab-bg); }
+.np-upload-item__icon { flex: none; width: 70px; height: 70px; margin: 14px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--npa-surface-muted); color: var(--npa-text-3); }
 .np-upload-item__icon > img { width: 100%; height: 100%; object-fit: cover; }
-.np-upload-item__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.np-upload-item__name { color: var(--npa-text-heading); font-weight: var(--npa-fw-semibold); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.np-upload-item__meta { display: flex; align-items: center; gap: 10px; color: var(--npa-text-3); }
-.np-upload-item__meta .np-progress { flex: 1 1 auto; }
-.np-upload-item__actions { flex: none; display: flex; align-items: center; gap: 8px; }
+.np-upload-item__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: 14px 14px 14px 2px; line-height: var(--npa-lh-md); }
+.np-upload-item__name { color: var(--npa-text-heading); font-weight: var(--npa-fw-semibold); overflow-wrap: anywhere; }
+.np-upload-item__file { overflow-wrap: anywhere; }
+.np-upload-item__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; color: var(--npa-text-3); }
+.np-upload-item__meta .np-progress { flex: 0 1 200px; height: 8px; }
+.np-upload-item__actions { flex: none; display: flex; align-items: center; gap: 8px; padding: 14px; }
 .np-upload-item[data-state="failed"] .np-upload-item__meta { color: var(--npa-danger-fg); }
-.np-upload-item[data-state="done"] .np-upload-item__meta { color: var(--npa-success-fg); }
+.np-upload-item[data-state="done"] .np-upload-item__meta { color: var(--npa-text-body); }
 .np-upload-item[data-state="canceled"] .np-upload-item__name { color: var(--npa-text-3); text-decoration: line-through; }
 
 .np-code { margin: 0; padding: 10px 12px; border: 1px solid var(--npa-tab-bg); background: var(--npa-surface-subtle); font-family: var(--npa-font-mono); font-size: var(--npa-fs-md); line-height: 1.5; color: var(--npa-text); white-space: pre; overflow: auto; tab-size: 2; }

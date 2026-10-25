@@ -85,8 +85,11 @@ public sealed record MediaListModel
     /// <summary>当前类型筛选的键；「全部」为空串。</summary>
     public required string Type { get; init; }
 
-    /// <summary>视图：<c>grid</c>（缺省）或 <c>list</c>。</summary>
+    /// <summary>视图：<c>grid</c>（缺省）或 <c>list</c>（查询串 <c>mode</c>，同 WordPress 的 <c>upload.php?mode=list</c>；旧的 <c>view</c> 也认）。</summary>
     public required string View { get; init; }
+
+    /// <summary>网格的「批量选择」模式（查询串 <c>select=1</c>）：缩略图变成复选框，工具条换成「永久删除 / 取消」。</summary>
+    public bool Selecting { get; init; }
 
     /// <summary>上传者下拉的候选（只有能管别人的媒体时才给）。</summary>
     public IReadOnlyList<User> Authors { get; init; } = [];
@@ -121,20 +124,25 @@ public sealed class MediaListService(
     IContentAuthorizer authorizer,
     IUserDirectory users)
 {
-    /// <summary>抽屉与上传对话框的开关：只在地址里，不跟着筛选、翻页与回跳走。</summary>
-    public static readonly string[] PanelKeys = ["media", "upload"];
+    /// <summary>附件详情、上传页与批量选择的开关：只在地址里，不跟着筛选、翻页与回跳走。</summary>
+    public static readonly string[] PanelKeys = ["media", "upload", "select"];
 
     /// <summary>筛选参数（「清除全部」要去掉的）。</summary>
     private static readonly string[] FilterKeys = ["q", "mime", "author"];
 
-    /// <summary>类型筛选：<c>MediaQuery</c> 只认一个 MIME 前缀，所以「文档」映射成 <c>application/</c>（核心允许的非图片 / 视频 / 音频类型都在这个前缀下）。</summary>
+    /// <summary>「我的」：只看自己上传的（WordPress 类型下拉里的同名项），不是 MIME 前缀。</summary>
+    public const string MineKey = "mine";
+
+    /// <summary>类型筛选（顺序与说法照 WordPress 的「所有多媒体项目」下拉）：<c>MediaQuery</c> 只认一个 MIME 前缀，
+    /// 所以「文档」映射成 <c>application/</c>（核心允许的非图片 / 视频 / 音频类型都在这个前缀下）。</summary>
     private static readonly MediaTypeFilter[] TypeFilters =
     [
-        new("", "全部", null),
+        new("", "所有多媒体项目", null),
         new("image", "图片", "image/"),
-        new("video", "视频", "video/"),
         new("audio", "音频", "audio/"),
+        new("video", "视频", "video/"),
         new("doc", "文档", "application/"),
+        new(MineKey, "我的", null),
     ];
 
     /// <summary>组装。</summary>
@@ -154,7 +162,7 @@ public sealed class MediaListService(
         var listQuery = ListQuery.Parse(query.Without(PanelKeys));
         var type = listQuery.Text("mime") is { } raw && TypeFilters.Any(t => t.Key.Length > 0 && t.Key == raw) ? raw : "";
         var selected = TypeFilters.First(t => t.Key == type);
-        var author = editOthers ? listQuery.Author : admin.UserId ?? -1;
+        var author = editOthers ? (type == MineKey ? admin.UserId ?? -1 : listQuery.Author) : admin.UserId ?? -1;
         var page = await media.QueryAsync(
             new MediaQuery { Search = listQuery.Search, MimePrefix = selected.Prefix, AuthorId = author }.Paged(listQuery.Page, listQuery.PageSize),
             cancellationToken);
@@ -203,7 +211,8 @@ public sealed class MediaListService(
             Rows = rows,
             Types = TypeFilters,
             Type = type,
-            View = listQuery.Text("view") == "list" ? "list" : "grid",
+            View = (listQuery.Text("mode") ?? listQuery.Text("view")) == "list" ? "list" : "grid",
+            Selecting = query.Text("select") is not null,
             Authors = authorOptions,
             Chips = chips,
             ClearUrl = listQuery.Without(FilterKeys),

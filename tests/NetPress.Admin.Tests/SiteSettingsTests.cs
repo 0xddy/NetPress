@@ -21,7 +21,7 @@ public sealed partial class SiteSettingsTests
         var response = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
-        Assert.Contains("<h1 class=\"np-h1\">常规设置</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"np-h1\">常规选项</h1>", html, StringComparison.Ordinal);
 
         // 当前值（还没有站点行时是快照的默认值）
         var current = site.Site.Services.GetRequiredService<ISiteInfo>().Current;
@@ -40,10 +40,10 @@ public sealed partial class SiteSettingsTests
         // 时区：IANA id + 当前偏移 + 此刻时间
         Assert.Matches("<option value=\"Asia/Shanghai\"[^>]*selected", html);
         Assert.Matches(@">Asia/Shanghai（UTC\+08:00，现在 [0-9]{2}:[0-9]{2}）<", System.Net.WebUtility.HtmlDecode(html));
-        Assert.Contains("现在是 <strong class=\"np-num pg-site__now\">", html, StringComparison.Ordinal);
+        Assert.Contains("当地时间为 <code class=\"pg-site__now\">", html, StringComparison.Ordinal);
 
-        // 保存条：还没保存过，不显示「上次保存」
-        Assert.Contains(">保存设置<", html, StringComparison.Ordinal);
+        // 「保存更改」：还没保存过，不显示「上次保存」
+        Assert.Contains(">保存更改<", html, StringComparison.Ordinal);
         Assert.DoesNotContain("上次保存", html, StringComparison.Ordinal);
     }
 

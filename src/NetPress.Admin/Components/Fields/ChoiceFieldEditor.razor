@@ -1,8 +1,9 @@
 @* 选项字段的编辑器：单选是下拉（不必填时多一项「无」），多选是一组同名复选框。 *@
 @using NetPress.Contents.Fields
+<FieldRow For="@(_settings?.Multiple == true ? null : Field.Id)" Label="@Field.Field.Label" Required="@Field.Field.Required" Context="stacked">
 @if (_settings?.Multiple == true)
 {
-  <NpField Label="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required">
+  <NpField Label="@(stacked ? Field.Field.Label : null)" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required">
     <div class="np-choice-list" role="group" aria-label="@Field.Field.Label">
       @foreach (var option in _settings.Options)
       {
@@ -13,8 +14,9 @@
 }
 else
 {
-  <NpSelect Name="@Field.Name" Id="@Field.Id" Label="@Field.Field.Label" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Options="_options" />
+  <NpSelect Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Field.Field.Label : null)" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Options="_options" />
 }
+</FieldRow>
 
 @code {
     private SelectSettings? _settings;
