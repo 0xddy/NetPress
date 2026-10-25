@@ -1233,3 +1233,5 @@ NetPress.Blocks.IBlockTemplateRenderer.HasThemeTemplate(string! blockName) -> bo
 
 NetPress.Blocks.BlockRenderOptions.Page.get -> object?
 NetPress.Blocks.BlockRenderOptions.Page.init -> void
+NetPress.Routing.RouteValues.ContentId.get -> long?
+NetPress.Routing.RouteValues.ContentId.init -> void

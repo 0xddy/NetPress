@@ -1,52 +1,69 @@
 using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
+using NetPress.Sites;
 
 namespace NetPress.Routing;
 
 /// <summary>
 /// 由内容类型与分类法注册表生成路由表的固定链接路由器，每个 Shell 一份。规则：<c>/</c> 首页；<c>/search?q=</c> 搜索；
-/// <c>/{归档段}</c> 类型归档；<c>/{分类法归档段}/{术语 slug}</c> 术语归档；<c>/author/{slug}</c> 作者归档；按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；
+/// <c>/{归档段}</c> 类型归档；<c>/{分类法归档前缀}/{术语 slug}</c> 术语归档；<c>/author/{slug}</c> 作者归档；按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；
 /// 任何列表都接受 <c>/page/{n}</c> 后缀。
+/// 固定链接设置（<see cref="PermalinkSettings"/>，同 WordPress「设置 → 固定链接」）改写两处：文章（<c>post</c>）的链接结构——WordPress 的结构标签，
+/// 空串是「朴素」<c>/?p=123</c>——与分类目录 / 标签归档的前缀。设置每次从 <see cref="PermalinkSettingsProvider"/> 取，改了不用重建 Shell。
 /// </summary>
-public sealed class PermalinkRouter : IPermalinkRouter
+public sealed partial class PermalinkRouter : IPermalinkRouter
 {
     private const string SearchSegment = "search";
     private const string PageSegment = "page";
     private const string AuthorSegment = "author";
+    private const string SlugToken = "{slug}";
 
-    private readonly IReadOnlyList<Pattern> _patterns;
+    private readonly List<ContentTypeDefinition> _publicTypes;
     private readonly Dictionary<string, string> _archives;
-    private readonly Dictionary<string, TermArchive> _termArchives;
+    private readonly List<TaxonomyDefinition> _publicTaxonomies;
     private readonly Dictionary<string, TaxonomyDefinition> _taxonomies;
     private readonly Dictionary<string, ContentTypeDefinition> _types;
     private readonly IReadOnlyList<string> _frontTypes;
+    private readonly PermalinkSettingsProvider? _settings;
+    private readonly ISiteInfo? _site;
+    private readonly IServiceScopeFactory? _scopes;
+    private readonly TimeProvider _time;
+    private Tables? _tables;
 
-    /// <summary>由注册表构建。</summary>
+    /// <summary>由注册表构建（不读固定链接设置：各类型用自己声明的固定链接）。</summary>
     /// <param name="types">冻结后的内容类型注册表。</param>
     /// <param name="taxonomies">冻结后的分类法注册表。</param>
     public PermalinkRouter(IContentTypeRegistry types, ITaxonomyRegistry taxonomies)
+        : this(types, taxonomies, null, null, null, null)
+    {
+    }
+
+    /// <summary>由注册表与固定链接设置构建。</summary>
+    /// <param name="types">冻结后的内容类型注册表。</param>
+    /// <param name="taxonomies">冻结后的分类法注册表。</param>
+    /// <param name="settings">固定链接设置；<see langword="null"/> 为不读。</param>
+    /// <param name="site">站点信息（日期标签按站点时区）；<see langword="null"/> 按 UTC。</param>
+    /// <param name="scopes">作用域工厂（<c>%category%</c> / <c>%author%</c> 要查术语与作者的 slug）；<see langword="null"/> 时这两个标签用占位。</param>
+    /// <param name="time">时间源（新建内容的链接样例用「现在」）；<see langword="null"/> 为系统时间。</param>
+    public PermalinkRouter(IContentTypeRegistry types, ITaxonomyRegistry taxonomies, PermalinkSettingsProvider? settings, ISiteInfo? site, IServiceScopeFactory? scopes, TimeProvider? time)
     {
         ArgumentNullException.ThrowIfNull(types);
         ArgumentNullException.ThrowIfNull(taxonomies);
-        var patterns = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var archives = new Dictionary<string, string>(StringComparer.Ordinal);
+        _publicTypes = [.. types.All.Where(static t => t.IsPublic && t.Permalink is not null)];
+        _archives = new Dictionary<string, string>(StringComparer.Ordinal);
         var front = new List<string>();
-        var publicTypes = types.All.Where(static t => t.IsPublic && t.Permalink is not null).ToList();
-        foreach (var type in publicTypes)
+        foreach (var type in _publicTypes)
         {
-            var permalink = type.Permalink!;
-            if (!patterns.TryGetValue(permalink, out var list))
-            {
-                list = [];
-                patterns[permalink] = list;
-            }
-
-            list.Add(type.Name);
             if (type.Archive is { } archive)
             {
-                archives[archive] = type.Name;
+                _archives[archive] = type.Name;
             }
 
             if (type.ShowOnFrontPage)
@@ -55,23 +72,20 @@ public sealed class PermalinkRouter : IPermalinkRouter
             }
         }
 
-        var termArchives = new Dictionary<string, TermArchive>(StringComparer.Ordinal);
-        foreach (var taxonomy in taxonomies.All.Where(static t => t.IsPublic && t.Archive is not null))
-        {
-            termArchives[taxonomy.Archive!] = new TermArchive(taxonomy.Name, [.. publicTypes.Where(taxonomy.AppliesTo).Select(static t => t.Name)]);
-        }
-
-        _patterns = [.. patterns.Select(static p => new Pattern(p.Key, Split(p.Key), p.Value)).OrderByDescending(static p => p.Segments.Count(static s => s != "{slug}")).ThenBy(static p => p.Template, StringComparer.Ordinal)];
-        _archives = archives;
-        _termArchives = termArchives;
+        _publicTaxonomies = [.. taxonomies.All.Where(static t => t.IsPublic && t.Archive is not null)];
         _taxonomies = taxonomies.All.ToDictionary(static t => t.Name, StringComparer.Ordinal);
         _types = types.All.ToDictionary(static t => t.Name, StringComparer.Ordinal);
         _frontTypes = front;
+        _settings = settings;
+        _site = site;
+        _scopes = scopes;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
     public RouteValues Match(PathString path, IQueryCollection? query = null)
     {
+        var tables = Current();
         var raw = path.Value ?? "/";
         var segments = Split(raw);
         var page = 1;
@@ -83,6 +97,12 @@ public sealed class PermalinkRouter : IPermalinkRouter
 
         if (segments.Length == 0)
         {
+            // 「朴素」结构：/?p=123
+            if (tables.Plain && long.TryParse(query?["p"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0)
+            {
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [PermalinkSettings.PostType], ContentId = id, Page = page };
+            }
+
             return new RouteValues { Kind = RouteKind.FrontPage, Path = raw, Types = _frontTypes, Page = page };
         }
 
@@ -97,9 +117,12 @@ public sealed class PermalinkRouter : IPermalinkRouter
             return new RouteValues { Kind = RouteKind.Archive, Path = raw, Types = [archiveType], Page = page };
         }
 
-        if (segments.Length == 2 && segments[1].Length > 0 && _termArchives.TryGetValue(segments[0], out var termArchive))
+        foreach (var archive in tables.TermArchives)
         {
-            return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = termArchive.Types, Taxonomy = termArchive.Taxonomy, Term = segments[1], Page = page };
+            if (segments.Length == archive.Base.Length + 1 && segments[^1].Length > 0 && archive.Base.AsSpan().SequenceEqual(segments.AsSpan(0, archive.Base.Length)))
+            {
+                return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = archive.Types, Taxonomy = archive.Taxonomy, Term = segments[^1], Page = page };
+            }
         }
 
         if (segments.Length == 2 && segments[0] == AuthorSegment && segments[1].Length > 0)
@@ -107,11 +130,11 @@ public sealed class PermalinkRouter : IPermalinkRouter
             return new RouteValues { Kind = RouteKind.AuthorArchive, Path = raw, Types = _frontTypes, Author = segments[1], Page = page };
         }
 
-        foreach (var pattern in _patterns)
+        foreach (var pattern in tables.Patterns)
         {
-            if (pattern.TryMatch(segments, out var slug))
+            if (pattern.TryMatch(segments, out var slug, out var contentId))
             {
-                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = pattern.Types, Slug = slug, Page = page };
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = pattern.Types, Slug = slug, ContentId = contentId, Page = page };
             }
         }
 
@@ -123,16 +146,27 @@ public sealed class PermalinkRouter : IPermalinkRouter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(type);
         ArgumentException.ThrowIfNullOrWhiteSpace(slug);
-        return _types.TryGetValue(type, out var definition) && definition.IsPublic && definition.Permalink is { } permalink
-            ? permalink.Replace("{slug}", Uri.EscapeDataString(slug), StringComparison.Ordinal)
-            : null;
+        if (!_types.TryGetValue(type, out var definition) || !definition.IsPublic || definition.Permalink is not { } permalink)
+        {
+            return null;
+        }
+
+        // 还没有内容（新建页的固定链接样例）：日期用现在，ID 用 0，分类 / 作者用占位
+        return Current().Structures.TryGetValue(type, out var structure)
+            ? Expand(structure, slug, 0, _time.GetUtcNow(), null, null)
+            : permalink.Replace(SlugToken, Uri.EscapeDataString(slug), StringComparison.Ordinal);
     }
 
     /// <inheritdoc />
     public string? PermalinkFor(Content content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return PermalinkFor(content.Type, content.Slug);
+        if (!Current().Structures.TryGetValue(content.Type, out var structure) || !_types.TryGetValue(content.Type, out var definition) || !definition.IsPublic)
+        {
+            return PermalinkFor(content.Type, content.Slug);
+        }
+
+        return Expand(structure, content.Slug, content.Id, content.PublishedAt ?? content.CreatedAt, content, content.AuthorId);
     }
 
     /// <inheritdoc />
@@ -147,9 +181,23 @@ public sealed class PermalinkRouter : IPermalinkRouter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
         ArgumentException.ThrowIfNullOrWhiteSpace(slug);
-        return _taxonomies.TryGetValue(taxonomy, out var definition) && definition.IsPublic && definition.Archive is { } archive
-            ? WithPage("/" + archive + "/" + Uri.EscapeDataString(slug), page)
-            : null;
+        if (!_taxonomies.TryGetValue(taxonomy, out var definition) || !definition.IsPublic || definition.Archive is null)
+        {
+            return null;
+        }
+
+        var archive = Current().TermArchives.FirstOrDefault(a => a.Taxonomy == taxonomy);
+        var prefix = archive is null ? "/" + definition.Archive : "/" + string.Join('/', archive.Base);
+        return WithPage(prefix + "/" + Uri.EscapeDataString(slug), page);
+    }
+
+    /// <summary>某个分类法归档的前缀（站内路径，<c>/</c> 开头，不带结尾斜杠），如 <c>/category</c>；不公开为 <see langword="null"/>。</summary>
+    /// <param name="taxonomy">分类法名。</param>
+    /// <returns>前缀。</returns>
+    public string? TermArchiveBase(string taxonomy)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        return Current().TermArchives.FirstOrDefault(a => a.Taxonomy == taxonomy) is { } archive ? "/" + string.Join('/', archive.Base) : null;
     }
 
     /// <inheritdoc />
@@ -167,42 +215,305 @@ public sealed class PermalinkRouter : IPermalinkRouter
 
     private static string[] Split(string path) => path.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private sealed record TermArchive(string Taxonomy, IReadOnlyList<string> Types);
-
-    private sealed class Pattern(string template, string[] segments, IReadOnlyList<string> types)
+    /// <summary>当前设置下的路由表（设置换了就重建一份；构建是确定的，并发时多建一次也无妨）。</summary>
+    private Tables Current()
     {
-        public string Template { get; } = template;
-
-        public string[] Segments { get; } = segments;
-
-        public IReadOnlyList<string> Types { get; } = types;
-
-        public bool TryMatch(string[] input, out string slug)
+        var settings = _settings?.Current ?? PermalinkSettings.Default;
+        var tables = Volatile.Read(ref _tables);
+        if (tables is null || !ReferenceEquals(tables.Settings, settings))
         {
-            slug = "";
-            if (input.Length != Segments.Length)
+            tables = Build(settings);
+            Volatile.Write(ref _tables, tables);
+        }
+
+        return tables;
+    }
+
+    private Tables Build(PermalinkSettings settings)
+    {
+        // 单页模式：文章的结构由设置改写（「朴素」时没有模式，走 /?p=），其余类型用自己声明的；同一形状的模式合在一起作为候选
+        var structures = new Dictionary<string, string>(StringComparer.Ordinal);
+        var plain = false;
+        if (settings.Structure is { } structure && _types.TryGetValue(PermalinkSettings.PostType, out var post) && post.IsPublic && post.Permalink is not null)
+        {
+            if (structure.Length == 0)
+            {
+                plain = true;
+            }
+
+            structures[PermalinkSettings.PostType] = structure;
+        }
+
+        var grouped = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var templates = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var type in _publicTypes)
+        {
+            string template;
+            if (structures.TryGetValue(type.Name, out var custom))
+            {
+                if (custom.Length == 0)
+                {
+                    continue;
+                }
+
+                template = custom;
+            }
+            else
+            {
+                template = type.Permalink!;
+            }
+
+            var key = Shape(template);
+            if (!grouped.TryGetValue(key, out var list))
+            {
+                list = [];
+                grouped[key] = list;
+                templates[key] = template;
+            }
+
+            list.Add(type.Name);
+        }
+
+        var patterns = grouped
+            .Select(g => new Pattern(templates[g.Key], g.Value))
+            .OrderByDescending(static p => p.Literals)
+            .ThenByDescending(static p => p.Constrained)
+            .ThenBy(static p => p.Template, StringComparer.Ordinal)
+            .ToList();
+
+        // 术语归档前缀：分类目录 / 标签用设置里的（空为缺省），其余用分类法自己声明的；长的前缀先匹配
+        var publicTypes = _publicTypes;
+        var termArchives = _publicTaxonomies
+            .Select(t => new TermArchive(t.Name, Split(BaseFor(t, settings)), [.. publicTypes.Where(t.AppliesTo).Select(static c => c.Name)]))
+            .Where(static a => a.Base.Length > 0)
+            .OrderByDescending(static a => a.Base.Length)
+            .ToList();
+        return new Tables(settings, patterns, termArchives, structures, plain);
+    }
+
+    private static string BaseFor(TaxonomyDefinition taxonomy, PermalinkSettings settings)
+    {
+        var custom = taxonomy.Name switch
+        {
+            PermalinkSettings.CategoryTaxonomy => settings.CategoryBase,
+            PermalinkSettings.TagTaxonomy => settings.TagBase,
+            _ => null,
+        };
+        return string.IsNullOrEmpty(custom) ? taxonomy.Archive! : custom;
+    }
+
+    /// <summary>模式的「形状」：<c>%postname%</c> 与 <c>{slug}</c> 一样，结尾斜杠不算——形状相同的类型共用一个模式。</summary>
+    private static string Shape(string template) =>
+        "/" + string.Join('/', Split(template.Replace("%postname%", SlugToken, StringComparison.Ordinal)));
+
+    /// <summary>按结构标签展开一条文章的链接。</summary>
+    private string Expand(string structure, string slug, long id, DateTimeOffset at, Content? content, long? authorId)
+    {
+        if (structure.Length == 0)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"/?p={id}");
+        }
+
+        var local = Local(at);
+        var builder = new StringBuilder(structure.Length + slug.Length + 16);
+        var position = 0;
+        foreach (Match token in TokenPattern().Matches(structure))
+        {
+            builder.Append(structure, position, token.Index - position);
+            builder.Append(token.Value switch
+            {
+                "%year%" => local.ToString("yyyy", CultureInfo.InvariantCulture),
+                "%monthnum%" => local.ToString("MM", CultureInfo.InvariantCulture),
+                "%day%" => local.ToString("dd", CultureInfo.InvariantCulture),
+                "%hour%" => local.ToString("HH", CultureInfo.InvariantCulture),
+                "%minute%" => local.ToString("mm", CultureInfo.InvariantCulture),
+                "%second%" => local.ToString("ss", CultureInfo.InvariantCulture),
+                "%post_id%" => id.ToString(CultureInfo.InvariantCulture),
+                "%postname%" or SlugToken => Uri.EscapeDataString(slug),
+                "%category%" => Uri.EscapeDataString(CategorySlug(content) ?? "uncategorized"),
+                "%author%" => Uri.EscapeDataString(AuthorSlug(authorId) ?? "author"),
+                _ => token.Value,
+            });
+            position = token.Index + token.Length;
+        }
+
+        builder.Append(structure, position, structure.Length - position);
+        return builder.ToString();
+    }
+
+    private DateTimeOffset Local(DateTimeOffset at)
+    {
+        if (_site?.Current.TimeZone is { Length: > 0 } zone)
+        {
+            try
+            {
+                return TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById(zone));
+            }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                // 认不出的时区按 UTC
+            }
+        }
+
+        return at.ToUniversalTime();
+    }
+
+    /// <summary><c>%category%</c>：文章的分类目录里 ID 最小的那个的 slug（同 WordPress）；没有分类时给缺省分类（ID 最小的分类目录）。</summary>
+    private string? CategorySlug(Content? content)
+    {
+        if (_scopes is null)
+        {
+            return null;
+        }
+
+        using var scope = _scopes.CreateScope();
+        var db = scope.ServiceProvider.GetService<NetPressDbContext>();
+        if (db is null)
+        {
+            return null;
+        }
+
+        var terms = db.Terms.AsNoTracking().Where(static t => t.Taxonomy == PermalinkSettings.CategoryTaxonomy);
+        if (content is not null && content.Terms.TryGetValue(PermalinkSettings.CategoryTaxonomy, out var ids) && ids.Count > 0)
+        {
+            var assigned = terms.Where(t => ids.Contains(t.Id)).OrderBy(static t => t.Id).Select(static t => t.Slug).FirstOrDefault();
+            if (assigned is not null)
+            {
+                return assigned;
+            }
+        }
+
+        return terms.OrderBy(static t => t.Id).Select(static t => t.Slug).FirstOrDefault();
+    }
+
+    /// <summary><c>%author%</c>：作者的 slug。</summary>
+    private string? AuthorSlug(long? authorId)
+    {
+        if (_scopes is null || authorId is not { } id)
+        {
+            return null;
+        }
+
+        using var scope = _scopes.CreateScope();
+        var db = scope.ServiceProvider.GetService<NetPressDbContext>();
+        return db?.UserProfiles.AsNoTracking().Where(u => u.UserId == id).Select(static u => u.Slug).FirstOrDefault();
+    }
+
+    [GeneratedRegex(@"%(?:year|monthnum|day|hour|minute|second|post_id|postname|category|author)%|\{slug\}", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenPattern();
+
+    private sealed record TermArchive(string Taxonomy, string[] Base, IReadOnlyList<string> Types);
+
+    private sealed record Tables(PermalinkSettings Settings, IReadOnlyList<Pattern> Patterns, IReadOnlyList<TermArchive> TermArchives, IReadOnlyDictionary<string, string> Structures, bool Plain);
+
+    /// <summary>一个单页模式：每段要么是字面，要么是含结构标签的正则；能取出 slug（<c>%postname%</c> / <c>{slug}</c>）或 ID（<c>%post_id%</c>）。</summary>
+    private sealed class Pattern
+    {
+        private readonly Segment[] _segments;
+
+        public Pattern(string template, IReadOnlyList<string> types)
+        {
+            Template = template;
+            Types = types;
+            _segments = [.. Split(template).Select(static s => new Segment(s))];
+            Literals = _segments.Count(static s => s.Regex is null);
+            Constrained = _segments.Count(static s => s.Constrained);
+        }
+
+        public string Template { get; }
+
+        public IReadOnlyList<string> Types { get; }
+
+        /// <summary>字面段数（多的先匹配）。</summary>
+        public int Literals { get; }
+
+        /// <summary>带数字标签（年月日、ID）的段数（同样字面段数时先匹配）。</summary>
+        public int Constrained { get; }
+
+        public bool TryMatch(string[] input, out string? slug, out long? contentId)
+        {
+            slug = null;
+            contentId = null;
+            if (input.Length != _segments.Length)
             {
                 return false;
             }
 
-            for (var i = 0; i < Segments.Length; i++)
+            for (var i = 0; i < _segments.Length; i++)
             {
-                if (Segments[i] == "{slug}")
+                var segment = _segments[i];
+                if (segment.Regex is null)
                 {
-                    if (input[i].Length == 0 || input[i] == SearchSegment)
+                    if (!string.Equals(segment.Text, input[i], StringComparison.Ordinal))
                     {
                         return false;
                     }
 
-                    slug = input[i];
+                    continue;
                 }
-                else if (!string.Equals(Segments[i], input[i], StringComparison.Ordinal))
+
+                var match = segment.Regex.Match(input[i]);
+                if (!match.Success)
                 {
                     return false;
                 }
+
+                if (match.Groups["slug"] is { Success: true } s)
+                {
+                    if (s.Value.Length == 0 || s.Value == SearchSegment)
+                    {
+                        return false;
+                    }
+
+                    slug = s.Value;
+                }
+
+                if (match.Groups["id"] is { Success: true } idGroup && long.TryParse(idGroup.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+                {
+                    contentId = id;
+                }
             }
 
-            return slug.Length > 0;
+            return slug is not null || contentId is not null;
         }
+    }
+
+    /// <summary>模式里的一段。</summary>
+    private sealed class Segment
+    {
+        public Segment(string text)
+        {
+            Text = text;
+            if (!TokenPattern().IsMatch(text))
+            {
+                return;
+            }
+
+            var regex = new StringBuilder("^");
+            var position = 0;
+            foreach (Match token in TokenPattern().Matches(text))
+            {
+                regex.Append(System.Text.RegularExpressions.Regex.Escape(text[position..token.Index]));
+                regex.Append(token.Value switch
+                {
+                    "%year%" => @"\d{4}",
+                    "%monthnum%" or "%day%" or "%hour%" or "%minute%" or "%second%" => @"\d{1,2}",
+                    "%post_id%" => @"(?<id>\d+)",
+                    "%postname%" or SlugToken => "(?<slug>.+?)",
+                    _ => "[^/]+?",
+                });
+                Constrained |= token.Value is not ("%postname%" or SlugToken or "%category%" or "%author%");
+                position = token.Index + token.Length;
+            }
+
+            regex.Append(System.Text.RegularExpressions.Regex.Escape(text[position..])).Append('$');
+            Regex = new Regex(regex.ToString(), RegexOptions.CultureInvariant);
+        }
+
+        public string Text { get; }
+
+        public Regex? Regex { get; }
+
+        public bool Constrained { get; }
     }
 }

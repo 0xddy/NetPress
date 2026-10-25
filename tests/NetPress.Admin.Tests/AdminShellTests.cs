@@ -94,9 +94,10 @@ public sealed partial class AdminShellTests
             Assert.Contains($"data-np-nav=\"{id}\"", html, StringComparison.Ordinal);
         }
 
-        // 「设置」这周只有「常规」一个子项：折成一项但保留父级的名字（子项没有自己的图标）
-        Assert.DoesNotContain("data-np-nav=\"settings\"", html, StringComparison.Ordinal);
-        Assert.Matches("(?s)<li class=\"np-menu__top\" data-np-nav=\"settings:site\">\\s*<a class=\"np-menu__link\" href=\"/admin/settings\"[^>]*>\\s*<span class=\"np-menu__icon\"><svg[^>]*data-icon-fill=\"settings\"[^>]*>.*?<span class=\"np-menu__name\">设置</span>", html);
+        // 「设置」下有「常规」与「固定链接」（同 WordPress 的 options-general.php / options-permalink.php）：父级带子菜单，点父级进第一个子页
+        Assert.Matches("(?s)<li class=\"np-menu__top has-sub\" data-np-nav=\"settings\">\\s*<a class=\"np-menu__link\" href=\"/admin/settings\"", html);
+        Assert.Contains("data-np-nav=\"settings:permalinks\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/settings/permalinks\"", html, StringComparison.Ordinal);
         // 仪表盘是当前项；文章这一组不是当前项（子菜单悬停弹出）；段与段之间是分隔线，没有分组标题（同 WordPress）
         Assert.Contains("data-np-nav=\"dashboard\"", html, StringComparison.Ordinal);
         Assert.Matches("<li class=\"np-menu__top is-current\" data-np-nav=\"dashboard\">\\s*<a class=\"np-menu__link\" href=\"/admin\" aria-current=\"page\"", html);

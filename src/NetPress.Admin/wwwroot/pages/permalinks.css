@@ -1,0 +1,34 @@
+/* 设置 → 固定链接（照 WordPress options-permalink.php 与 forms.css 的 .form-table.permalink-structure） */
+/* 表单紧贴页头（WordPress 的 .wrap > form 没有上边距；外壳主区的 8px 间距这里抵掉） */
+.pg-permalinks { margin-top: -8px; }
+.pg-permalinks__intro { margin: 13px 0; }
+.pg-permalinks .np-settings__title { margin: 16.9px 0; line-height: 18.2px; }
+.pg-permalinks input[type="text"] { margin: 0 1px; }
+
+/* 常用设置：每种结构一行——单选 + 名称（粗体）与样例地址；行距 16 */
+.pg-permalinks__selection { margin: 0; padding: 0; border: 0; }
+.pg-permalinks .pg-permalinks__row { display: flex; align-items: flex-start; gap: 0; margin: 0 0 16px; cursor: default; }
+.pg-permalinks__row > input[type="radio"] { margin: 6px 8px 0 0; }
+.pg-permalinks__row > div { display: inline-flex; flex-direction: column; max-width: calc(100% - 24px); }
+.pg-permalinks__row label { margin: 4.9px 0 7px; font-weight: var(--npa-fw-semibold); cursor: pointer; }
+.pg-permalinks__row p { margin: 0; }
+.pg-permalinks__code { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0; }
+.pg-permalinks .pg-permalinks__code > .pg-permalinks__input { margin-left: 9px; }
+.pg-permalinks__input { width: 25em; max-width: 100%; }
+
+/* 可用标签：一排次按钮，已用的按下去 */
+.pg-permalinks__tags { margin-top: 8px; }
+.pg-permalinks__tags fieldset { margin: 0; padding: 0; border: 0; }
+.pg-permalinks__tags legend { padding: 0 2px; line-height: 18.2px; }
+.pg-permalinks__tags ul { display: flex; flex-wrap: wrap; margin: 8px 0 0; padding: 0; list-style: none; }
+.pg-permalinks__tags li { margin: 6px 5px 0 0; }
+.pg-permalinks__tags li:last-child { margin-right: 0; }
+
+.pg-permalinks__intro code { display: inline-block; }
+.pg-permalinks__submit { margin-top: 20px; padding-top: 0; }
+
+@media screen and (max-width: 782px) {
+  .pg-permalinks__row > div { width: 100%; max-width: calc(100% - 36px); }
+  .pg-permalinks__code code { display: inline-block; }
+  .pg-permalinks__input { margin-top: 4px; width: 100%; }
+}

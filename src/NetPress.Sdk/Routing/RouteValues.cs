@@ -63,6 +63,9 @@ public sealed record RouteValues
     /// <summary>作者 slug（作者归档）。</summary>
     public string? Author { get; init; }
 
+    /// <summary>内容 ID（单页按 ID 找：固定链接结构里有 <c>%post_id%</c> 而没有 <c>%postname%</c>，或「朴素」的 <c>/?p=123</c>）。</summary>
+    public long? ContentId { get; init; }
+
     /// <summary>只有一个候选类型时的类型名。</summary>
     public string? Type => Types.Count == 1 ? Types[0] : null;
 

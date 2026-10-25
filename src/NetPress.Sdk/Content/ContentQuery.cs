@@ -169,7 +169,7 @@ public sealed record ContentQuery
         var query = new ContentQuery { Types = route.Types, Statuses = [ContentStatus.Published], Page = route.Page };
         return route.Kind switch
         {
-            RouteKind.Singular => query with { Slug = route.Slug, PageSize = 1 },
+            RouteKind.Singular => query with { Slug = route.Slug, Ids = route.ContentId is { } id ? [id] : [], PageSize = 1 },
             RouteKind.FrontPage or RouteKind.Archive => query,
             RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => query with { TermFilters = [new TermFilter(taxonomy, [term], [])] },
             RouteKind.AuthorArchive => query,   // 作者 ID 由前端控制器按 slug 查到后填入

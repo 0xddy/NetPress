@@ -20,6 +20,7 @@ public sealed class FrontController
     private readonly RequestContext _request;
     private readonly IPageRenderer _renderer;
     private readonly IHooks _hooks;
+    private readonly IContentTypeRegistry _types;
 
     /// <summary>创建前端控制器。</summary>
     /// <param name="router">固定链接路由器。</param>
@@ -29,8 +30,11 @@ public sealed class FrontController
     /// <param name="request">请求上下文。</param>
     /// <param name="renderer">页面渲染器。</param>
     /// <param name="hooks">钩子。</param>
-    public FrontController(IPermalinkRouter router, IContentStore contents, ITermStore terms, IUserDirectory users, RequestContext request, IPageRenderer renderer, IHooks hooks)
+    /// <param name="types">内容类型（猜旧链接时找公开的类型）。</param>
+    public FrontController(IPermalinkRouter router, IContentStore contents, ITermStore terms, IUserDirectory users, RequestContext request, IPageRenderer renderer, IHooks hooks, IContentTypeRegistry types)
     {
+        ArgumentNullException.ThrowIfNull(types);
+        _types = types;
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(terms);
@@ -45,6 +49,26 @@ public sealed class FrontController
         _request = request;
         _renderer = renderer;
         _hooks = hooks;
+    }
+
+    /// <summary>按路径最后一段找唯一一篇已发布的、别名正好相同的公开内容；它的固定链接和请求的不一样就跳过去。</summary>
+    private async Task<string?> GuessAsync(RouteValues route, HttpContext http, CancellationToken cancellationToken)
+    {
+        var slug = route.Slug ?? http.Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+        var types = _types.All.Where(static t => t.IsPublic && t.Permalink is not null).Select(static t => t.Name).ToList();
+        if (string.IsNullOrEmpty(slug) || types.Count == 0)
+        {
+            return null;
+        }
+
+        var found = await _contents.QueryAsync(new ContentQuery { Types = types, Statuses = [ContentStatus.Published], Slug = slug, PageSize = 2 }, cancellationToken);
+        if (found.Items.Count != 1 || _router.PermalinkFor(found.Items[0]) is not { } permalink)
+        {
+            return null;
+        }
+
+        var requested = (http.Request.Path.Value ?? "/").TrimEnd('/');
+        return string.Equals(permalink.TrimEnd('/'), requested, StringComparison.Ordinal) ? null : permalink + http.Request.QueryString.Value;
     }
 
     /// <summary>处理一个前台请求。</summary>
@@ -99,6 +123,12 @@ public sealed class FrontController
             {
                 redirect = permalink + http.Request.QueryString.Value;
             }
+        }
+
+        // 2c. 还是没有：按最后一段当别名猜（WordPress 的 redirect_guess_404_permalink）——改了固定链接结构后旧链接 301 到新地址
+        if (redirect is null && contents.Items.Count == 0 && route.Kind is RouteKind.Singular or RouteKind.NotFound)
+        {
+            redirect = await GuessAsync(route, http, cancellationToken);
         }
 
         // 3. 请求上下文就绪

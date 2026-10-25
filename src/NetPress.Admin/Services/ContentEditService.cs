@@ -892,11 +892,12 @@ public sealed class ContentEditService(
 
         string? permalinkPrefix = null;
         var permalinkSuffix = "";
-        if (type.IsPublic && permalinks.PermalinkFor(type.Name, "__slug__") is { } sample)
+        // 固定链接样例：已存在的按它自己的日期 / ID 展开（结构里可能有 %year% 等）；结构里没有别名（「朴素」、只有 %post_id%）就不出别名编辑
+        var sample = type.IsPublic ? (existing is null ? permalinks.PermalinkFor(type.Name, "__slug__") : permalinks.PermalinkFor(existing with { Slug = "__slug__" })) : null;
+        if (sample?.IndexOf("__slug__", StringComparison.Ordinal) is { } cut and >= 0)
         {
-            var cut = sample.IndexOf("__slug__", StringComparison.Ordinal);
-            permalinkPrefix = site.Current.Url.TrimEnd('/') + (cut >= 0 ? sample[..cut] : sample);
-            permalinkSuffix = cut >= 0 ? sample[(cut + "__slug__".Length)..] : "";
+            permalinkPrefix = site.Current.Url.TrimEnd('/') + sample![..cut];
+            permalinkSuffix = sample[(cut + "__slug__".Length)..];
         }
 
         var authorName = (input.AuthorId ?? existing?.AuthorId) is { } author ? (await users.GetAsync(author, cancellationToken))?.DisplayName : null;

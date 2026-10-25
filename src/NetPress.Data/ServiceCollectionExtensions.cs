@@ -51,6 +51,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(provider.Features);
             shell.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
             shell.AddSingleton<SiteSnapshotProvider>();
+            shell.AddSingleton<PermalinkSettingsProvider>();
             shell.AddSingleton(new DatabaseTarget(provider.Name, connectionString));
             shell.AddScoped<SiteInstaller>();
             shell.AddSingleton<Sites.ISiteInfo, SiteInfoAdapter>();

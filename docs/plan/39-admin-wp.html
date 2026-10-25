@@ -71,6 +71,7 @@
   <tr><td>主题 <code>ThemesPage</code> / <code>ThemeSettingsPage</code> / <code>TemplateEditorPage</code></td><td>themes.php / options 页 / theme-editor.php</td></tr>
   <tr><td>菜单 <code>MenuEditor</code></td><td>nav-menus.php</td></tr>
   <tr><td>站点设置 <code>SiteSettingsPage</code>、声明式设置 <code>SettingsPage</code></td><td>options-general.php 等 options-*.php</td></tr>
+  <tr><td>固定链接 <code>PermalinkSettingsPage</code></td><td>options-permalink.php：常用结构（朴素 / 日期和名称型 / 月份和名称型 / 数字型 / 文章名）+ 自定义结构与「可用标签」按钮（照 common.js 插入 / 移出、按下态、播报）、分类前缀 / 标签前缀。设置存在设置表 <code>netpress.permalinks</code>，路由器每次从 <code>PermalinkSettingsProvider</code> 取，改了不重建 Shell；结构只管文章（同 WordPress），支持全部十个结构标签与「朴素」<code>/?p=</code>；改结构后旧链接按别名猜 301（同 redirect_guess_404_permalink）</td></tr>
   <tr><td>任务队列 <code>JobQueuePage</code>、审计日志 <code>AuditLogPage</code></td><td>列表表格（edit.php 的范式）</td></tr>
   <tr><td>诊断 <code>DiagnosticsPage</code></td><td>site-health.php（状态 / 信息）</td></tr>
   <tr><td>登录 <code>Login</code>、安装向导 <code>SetupPage</code>、403 / 404</td><td>wp-login.php、wp-admin/install.php、wp_die</td></tr>

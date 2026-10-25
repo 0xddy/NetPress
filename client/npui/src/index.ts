@@ -19,6 +19,7 @@ import * as longOps from "./behaviors/long";
 import * as mediaField from "./behaviors/media-field";
 import * as mediaPicker from "./behaviors/media-picker";
 import * as modulePage from "./behaviors/module";
+import * as permalinks from "./behaviors/permalinks";
 import * as postbox from "./behaviors/postbox";
 import * as progress from "./behaviors/progress";
 import * as reveal from "./behaviors/reveal";
@@ -70,6 +71,7 @@ function init(): void {
   modulePage.init();
   progress.init();
   postbox.init();
+  permalinks.init();
   classic.init();
   datepicker.init();
   connection.start();

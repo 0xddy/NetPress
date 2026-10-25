@@ -15,7 +15,8 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, _) =>
         {
-            shell.AddSingleton<IPermalinkRouter, PermalinkRouter>();
+            shell.AddSingleton<PermalinkRouter>();
+            shell.AddSingleton<IPermalinkRouter>(static sp => sp.GetRequiredService<PermalinkRouter>());
             shell.AddScoped<RequestContext>();
             shell.AddScoped<IRequestContext>(static sp => sp.GetRequiredService<RequestContext>());
             shell.AddScoped<FrontController>();

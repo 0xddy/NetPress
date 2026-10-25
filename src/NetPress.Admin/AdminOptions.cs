@@ -96,6 +96,9 @@ public static class AdminPaths
     /// <summary>站点设置（常规）。</summary>
     public const string Settings = "/admin/settings";
 
+    /// <summary>设置 → 固定链接。</summary>
+    public const string PermalinkSettings = "/admin/settings/permalinks";
+
     /// <summary>某个声明式设置页。</summary>
     /// <param name="key">设置键。</param>
     /// <returns>地址。</returns>

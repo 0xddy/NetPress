@@ -90,6 +90,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AccountService>();
             shell.TryAddSingleton<SiteStore>();
             shell.AddScoped<SiteSettingsService>();
+            shell.AddScoped<PermalinkSettingsService>();
             shell.AddScoped<SetupService>();
             shell.AddScoped<PluginDetailService>();
             shell.AddScoped<JobListService>();
@@ -162,6 +163,7 @@ public static class ServiceCollectionExtensions
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Settings, Label = "设置", Icon = "settings", Group = AdminMenuGroups.Manage, Order = 30, Capabilities = [Capabilities.SiteSettings] });
             menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:site", Label = "常规", Url = "/admin/settings", Order = 10 });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:permalinks", Label = "固定链接", Url = AdminPaths.PermalinkSettings, Order = 60 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = "工具", Icon = "tools", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteDiagnostics] });
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "jobs", Label = "任务队列", Url = "/admin/jobs", Order = 10 });
