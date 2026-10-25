@@ -1,0 +1,91 @@
+@* 菜单结构里的菜单项（照 WordPress Walker_Nav_Menu_Edit）：扁平的一串 <li>，深度用类名缩进 30 一层，子项紧跟在父项后面。
+   菜单页与「添加至菜单」的脚本请求（MenuActionEndpoints.ItemsPath）都用它画，所以新加的项和原有的长得一样。
+   每项的键、深度、标签、地址都是「保存菜单」那张表单的字段（order / depth.{键} / label.{键} / url.{键}；刚加的另带 kind / target），
+   脚本挪动、拖拽、移除只改 DOM，保存菜单时一起提交。没有脚本时「移动至」与「移除」直接提交这张表单（name=move / remove）。 *@
+@using NetPress.Admin.Services
+@using NetPress.Menus
+@foreach (var row in Rows)
+{
+  var key = row.Key;
+  var settingsId = "np-menu-settings-" + key;
+  <li class="@NpClasses.Join("pg-menus__item", "pg-menus__item--d" + Str(row.Depth), row.Open ? "is-open" : null, row.Pending ? "is-pending" : null)" id="@("np-menu-item-" + key)" data-np-menu-item="@key" data-np-slide-owner>
+    <input type="hidden" name="order" value="@key" />
+    <input type="hidden" name="@("depth." + key)" value="@Str(row.Depth)" data-np-menu-depth />
+    @if (row.Pending)
+    {
+      <input type="hidden" name="@("kind." + key)" value="@row.Kind" />
+      @if (row.TargetId is { } target)
+      {
+        <input type="hidden" name="@("target." + key)" value="@Str(target)" />
+      }
+    }
+    <div class="pg-menus__bar" data-np-menu-handle>
+      <label class="pg-menus__title" for="@("np-menu-check-" + key)">
+        <input class="pg-menus__check" type="checkbox" id="@("np-menu-check-" + key)" disabled data-np-menu-check />
+        <span class="pg-menus__label" data-np-menu-title>@row.Label</span>
+        <span class="pg-menus__sub" hidden="@(row.Depth == 0)">子项目</span>
+        @if (row.Missing)
+        {
+          <span class="pg-menus__missing">（目标不在了）</span>
+        }
+      </label>
+      <span class="pg-menus__controls">
+        <span class="pg-menus__type" data-np-menu-type>@row.KindLabel</span>
+        <a class="pg-menus__toggle" href="@row.ToggleUrl" aria-label="编辑菜单项" aria-expanded="@(row.Open ? "true" : "false")" aria-controls="@settingsId" data-np-slide-toggle="@settingsId" data-np-menu-edit>
+          <span class="np-sr">编辑</span>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 8l5 5 5-5z"></path></svg>
+        </a>
+      </span>
+    </div>
+    @* 照 WordPress nav-menu.js：展开 slideDown('fast')、再点 slideUp('fast')；「取消」把值还原后直接藏起来 *@
+    <div class="pg-menus__settings" id="@settingsId" hidden="@(!row.Open)">
+      @if (row.Kind == MenuItemKinds.Url)
+      {
+        <p class="pg-menus__field">
+          <label for="@("np-menu-item-url-" + key)">网址</label>
+          <input class="np-input np-mono" id="@("np-menu-item-url-" + key)" name="@("url." + key)" value="@row.Url" />
+        </p>
+      }
+      <p class="pg-menus__field">
+        <label for="@("np-menu-item-label-" + key)">导航标签</label>
+        <input class="np-input" id="@("np-menu-item-label-" + key)" name="@("label." + key)" value="@row.Value" maxlength="200" placeholder="@row.Placeholder" data-np-menu-label />
+      </p>
+      @* WordPress 6.7 的「菜单父级 / 菜单排序」：脚本填选项、改了就地挪；没有脚本时不显示 *@
+      <div class="pg-menus__combo" hidden data-np-menu-combo>
+        <p class="pg-menus__field">
+          <label for="@("np-menu-parent-" + key)">菜单父级</label>
+          <select class="np-select" id="@("np-menu-parent-" + key)" data-np-menu-parent></select>
+        </p>
+        <p class="pg-menus__field">
+          <label for="@("np-menu-order-" + key)">菜单排序</label>
+          <select class="np-select" id="@("np-menu-order-" + key)" data-np-menu-order></select>
+        </p>
+      </div>
+      <fieldset class="pg-menus__move" hidden="@(!row.Moves.Shown)" data-np-menu-moves>
+        <span class="pg-menus__move-label" aria-hidden="true">移动至</span>
+        <button type="submit" class="pg-menus__link" name="move" value="@("up:" + key)" formnovalidate aria-label="上移一项" hidden="@(!row.Moves.Up)" data-np-menu-move="up">上一位</button>
+        <button type="submit" class="pg-menus__link" name="move" value="@("down:" + key)" formnovalidate aria-label="下移一项" hidden="@(!row.Moves.Down)" data-np-menu-move="down">下一位</button>
+        <button type="submit" class="pg-menus__link" name="move" value="@("left:" + key)" formnovalidate aria-label="@(row.Moves.OutFrom is { } outFrom ? "从 " + outFrom + " 移出" : null)" hidden="@(row.Moves.OutFrom is null)" data-np-menu-move="left">@(row.Moves.OutFrom is { } parent ? parent + " 之外" : "")</button>
+        <button type="submit" class="pg-menus__link" name="move" value="@("right:" + key)" formnovalidate aria-label="@(row.Moves.Under is { } under ? "移至 " + under + " 下" : null)" hidden="@(row.Moves.Under is null)" data-np-menu-move="right">@(row.Moves.Under is { } sibling ? sibling + " 下" : "")</button>
+        <button type="submit" class="pg-menus__link" name="move" value="@("top:" + key)" formnovalidate aria-label="移动至顶端" hidden="@(!row.Moves.Top)" data-np-menu-move="top">最顶</button>
+      </fieldset>
+      <div class="pg-menus__item-actions">
+        @if (row.Kind != MenuItemKinds.Url && !string.IsNullOrEmpty(row.Target))
+        {
+          <p class="pg-menus__original">原始：<span class="@(row.Mono ? "np-mono" : null)">@row.Target</span></p>
+        }
+        <button type="submit" class="pg-menus__link pg-menus__delete" name="remove" value="@key" formnovalidate data-np-menu-remove>移除</button>
+        <span class="pg-menus__sep" aria-hidden="true">|</span>
+        <a class="pg-menus__link" href="@row.ToggleUrl" data-np-slide-cancel="@settingsId">取消</a>
+      </div>
+    </div>
+  </li>
+}
+
+@code {
+    /// <summary>要画的菜单项（扁平、按先序）。</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MenuItemRow> Rows { get; set; } = [];
+
+    private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}

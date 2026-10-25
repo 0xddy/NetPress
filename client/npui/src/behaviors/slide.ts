@@ -5,8 +5,8 @@
 //   同名（name）的互斥组里打开一个时，其余的同时收起（WordPress accordion.js：兄弟 slideUp、自己 slideToggle）。
 //   内容是 summary 后面的第一个元素。别的脚本要收起时用 closeDetails()：收起过程中 details 带 is-closing（「编辑」链接照 WordPress 立刻露出来）。
 // - [data-np-slide-toggle="<目标 id>"]（链接，没有脚本时照常导航）：就地 slideDown / slideUp('fast') 目标，切自己的 aria-expanded 与
-//   最近的 [data-np-slide-owner] 的 is-open；[data-np-slide-cancel="<目标 id>"]：把目标里的控件还原成页面加载时的值，直接藏起来
-//   （WordPress nav-menu.js 的菜单项「编辑」与「取消」）。
+//   最近的 [data-np-slide-owner] 的 is-open；[data-np-slide-cancel="<目标 id>"]：把目标里的控件还原成页面加载时的值，直接藏起来，
+//   并在目标上派发冒泡的 np-slide-cancel 事件（WordPress nav-menu.js 的菜单项「编辑」与「取消」）。
 // - a[data-np-fade-leave="选择器"][data-np-fade-ms]：点了先把目标淡出（缺省 200ms），再照常跟链接走（WordPress 关主题详情 fadeOut(130)、
 //   取消回复 fadeOut('fast')；NetPress 这些是服务端渲染的，所以淡出完再导航）。a[data-np-esc]：按 Esc 等于点它（主题详情的关闭）。
 
@@ -319,6 +319,8 @@ function onLink(event: MouseEvent): void {
     resetControls(cancelTarget);
     stop(cancelTarget, SLIDE);
     cancelTarget.hidden = true;
+    // 还原控件不发 input / change：让页面行为（如菜单条上的标题）自己跟着还原
+    cancelTarget.dispatchEvent(new CustomEvent("np-slide-cancel", { bubbles: true }));
     const owner = document.querySelector<HTMLElement>(`[data-np-slide-toggle="${CSS.escape(id)}"]`);
     if (owner !== null) {
       setExpanded(owner, false);

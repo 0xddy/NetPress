@@ -63,6 +63,19 @@ public sealed partial class MediaLibraryTests
         Assert.Contains("href=\"/admin/media?upload=1\"", html, StringComparison.Ordinal);
         Assert.Contains(">添加媒体文件</a>", html, StringComparison.Ordinal);
 
+        // 有脚本时的网格（WordPress 7.1 的媒体网格）：「添加媒体文件」在网格上方开合上传区，拖文件进窗口时的蒙层，
+        // 网格记着页码供往下滚动取下一页（一页 80 项，同 WordPress）；「批量选择」旁边藏着就地切换用的「永久删除」
+        Assert.Contains("data-np-media-add=\"np-media-uploader\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-media-uploader\" hidden data-np-media-uploader", html, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"np-sr\">关闭上传器</span>", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"np-drop-overlay\" hidden aria-hidden=\"true\" data-np-media-drop", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-media-grid=\"\" data-np-media-page=\"1\" data-np-media-pages=\"1\" data-np-media-total=\"4\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-media-delete-selected>永久删除</button>", html, StringComparison.Ordinal);
+
+        // 翻页：页码要留着（以前 Without 把它去掉了，第二页还是第一页）
+        var second = await site.GetAsync("/admin/media?pageSize=1&page=2", site.Admin, Ct);
+        Assert.Contains("data-np-media-page=\"2\" data-np-media-pages=\"4\"", second.Body, StringComparison.Ordinal);
+
         // 上传媒体（media-new.php）：multipart 表单 + 拖放区
         var upload = await site.GetAsync("/admin/media?upload=1", site.Admin, Ct);
         Assert.Contains("<title>上传媒体 · ", upload.Body, StringComparison.Ordinal);
@@ -183,7 +196,11 @@ public sealed partial class MediaLibraryTests
 
         // 删除：另一张表单 + 危险确认
         Assert.Contains($"name=\"action\" value=\"delete:{seeded.Image}\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-np-confirm=\"永久删除后不能恢复。\">永久删除</button>", html, StringComparison.Ordinal);
+        // 删除前的确认照 WordPress 媒体窗口的原话；有脚本时就地 DELETE（data-np-media-delete）
+        Assert.Contains("data-np-confirm=\"您即将从您的站点永久删除这个项目。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。\" data-np-media-delete>永久删除</button>", html, StringComparison.Ordinal);
+        // 字段改了就存时的状态：转圈与「已保存。」；复制后就地「已复制！」
+        Assert.Contains("<span class=\"pg-media__saved\" hidden>已保存。</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"np-copy__success\" hidden aria-hidden=\"true\">已复制！</span>", html, StringComparison.Ordinal);
         // 关掉窗口是回到去掉 media 的地址；本页有相邻项时有「上一个 / 下一个」
         Assert.Contains("href=\"/admin/media\" data-np-media-close", html, StringComparison.Ordinal);
         Assert.Contains("data-np-media-nav=", html, StringComparison.Ordinal);

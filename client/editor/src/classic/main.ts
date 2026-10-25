@@ -551,7 +551,7 @@ class ClassicEditor {
       return;
     }
 
-    const chosen = await pick({ multiple: true });
+    const chosen = await pick({ multiple: true, title: "添加媒体", button: "插入至文章" });
     if (chosen === null || chosen.length === 0) {
       return;
     }

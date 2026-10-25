@@ -2,7 +2,10 @@ using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
 
-/// <summary>流程 ④：「上传媒体」页（media-new.php）选一张测试 PNG → 下面出现结果行 → 点「编辑」打开附件详情窗口，分辨率是上传时的宽高。</summary>
+/// <summary>
+/// 流程 ④：「上传媒体」页（media-new.php）选一张测试 PNG → 下面出现结果行 → 网格里点它就地打开附件详情窗口，分辨率是上传时的宽高；
+/// 改标题就地保存（「已保存。」）、网格里那一格跟着变，Esc 关掉窗口、焦点回到那一格。
+/// </summary>
 /// <param name="host">夹具。</param>
 public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
 {
@@ -48,5 +51,20 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
         var response = await page.Context.APIRequest.GetAsync(url);
         Assert.Equal(200, response.Status);
         Assert.Contains("image/png", response.Headers.TryGetValue("content-type", out var mime) ? mime : "", StringComparison.Ordinal);
+
+        // 就地打开（WordPress 媒体网格：地址跟着变成 ?media=），字段改了就存：转圈后「已保存。」
+        Assert.Contains("media=", page.Url, StringComparison.Ordinal);
+        var title = drawer.Locator("#np-media-title");
+        await title.FillAsync(name + " 改");
+        await title.PressAsync("Tab");
+        await Assertions.Expect(drawer.Locator(".pg-media__saved")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        // 网格里那一格的名字跟着变
+        await Assertions.Expect(page.Locator("a.np-media-tile[aria-label='" + name + " 改']")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+
+        // Esc 关掉窗口：地址回到网格，焦点回到那一格
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(drawer).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        Assert.DoesNotContain("media=", page.Url, StringComparison.Ordinal);
+        Assert.Equal(name + " 改", await page.EvaluateAsync<string>("() => document.activeElement.getAttribute('aria-label')"));
     }
 }

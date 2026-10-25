@@ -21,6 +21,10 @@ export interface PickOptions {
   /** MIME 前缀（`image/`、`video/`）。 */
   readonly mime?: string | undefined;
   readonly multiple?: boolean | undefined;
+  /** 窗口标题（缺省「选择或上传媒体」，WordPress 的「添加媒体」「特色图片」由调用方给）。 */
+  readonly title?: string | undefined;
+  /** 主按钮文字（缺省「选择」，如「插入至文章」）。 */
+  readonly button?: string | undefined;
 }
 
 /** 媒体选择器：取消或 Esc 给 null。 */

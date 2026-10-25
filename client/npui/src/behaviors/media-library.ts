@@ -1,0 +1,1137 @@
+// 媒体库页的增强（照 WordPress upload.php 网格模式的 media-grid.js / media-views.js，与 media-new.php 的 plupload handlers.js）。
+// 服务端渲染的页面没有脚本也能用（状态都在查询串里）；有脚本时：
+// - 网格 [data-np-media-grid]：类型下拉改了、搜索框停 500ms（2 个字起）就地换结果，地址跟着改（replaceState）；往下滚动离底不到 2 屏时
+//   取下一页接在后面（7.1 缺省的无限滚动，离底不到 1/3 屏时工具条上转圈）；方向键在格子间移焦点；搜索结果念给读屏。
+// - 点缩略图就地开「附件详情」：从 ?media={id} 那一页取回 [data-np-media-detail] 换上，地址 pushState；上一个 / 下一个按网格里的顺序
+//   （到头就灰掉），Alt + ← / → 也行（7.1：要按 Alt，免得和读屏冲突），切换后念「正在查看媒体项目：…」；Esc、关闭、点遮罩关掉，
+//   地址 replaceState 回去，焦点回到那一格；Tab 关在窗口里。字段改了就 PATCH（转圈，「已保存。」2 秒）；标题改了网格里那一格跟着变；
+//   「永久删除」确认后 DELETE，窗口关掉、格子去掉、焦点到前一格（没有就后一格）。
+// - 「批量选择」就地切换：别的筛选藏起来，出现「永久删除」（选了才可点），按钮字变「取消」，点格子是选中 / 取消，Esc 退出；
+//   删除确认后逐个 DELETE、格子去掉、退出批量选择；滚过筛选条时它吸顶。
+// - 「添加媒体文件」在网格上方开合上传区（aria-expanded，关闭后焦点回到按钮）；文件拖进窗口整屏淡入「拖文件至此可上传」（250ms）；
+//   传的时候网格最前面是带进度条的占位格，传完换成真的一格；失败的列在网格上方，「忽略错误」清掉。
+// - 「上传媒体」页 form[data-np-media-upload]：选了或拖进文件就逐个上传，下面每个文件一行：文件名 + 进度条（百分比），传完显示「处理中…」，
+//   再换成缩略图、标题、文件名、「编辑」「复制网址至剪贴板」（旁边「已复制！」3 秒）；失败的一行「不再显示」可关（淡出 200ms）。
+
+import { ApiError, apiFetch, apiJson, problemText } from "../api";
+import {
+  SAVED_MS,
+  displayName,
+  hasFiles,
+  hideDrop,
+  icon,
+  isImage,
+  message,
+  neighbor,
+  placeholder,
+  saveState,
+  setProgress,
+  showDrop,
+  upload,
+  type Item,
+} from "./media-picker";
+import { fadeOut } from "./slide";
+import { speak } from "./speak";
+import { toast } from "./toast";
+import { closestFrom, make } from "./util";
+
+/** 搜索的停顿（media-views.js Search 的 _.debounce(…, 500)）。 */
+const SEARCH_DELAY = 500;
+
+/** 滚动检查的节流（Attachments 的 refreshSensitivity）。 */
+const SCROLL_THROTTLE = 200;
+
+/** 切换上一个 / 下一个后念标题的停顿（announceMediaItemDebounced）。 */
+const ANNOUNCE_DELAY = 500;
+
+/** 失败行「不再显示」的淡出（handlers.js 的 fadeOut(200)）。 */
+const DISMISS_MS = 200;
+
+/** 网格的翻页状态。 */
+interface GridState {
+  page: number;
+  pages: number;
+  total: number;
+  loading: boolean;
+}
+
+let installed = false;
+const grid: GridState = { page: 1, pages: 1, total: 0, loading: false };
+let selecting = false;
+let searchTimer = 0;
+let scrollTimer = 0;
+let announceTimer = 0;
+let savedTimer = 0;
+let lastSearch = "";
+let leaveTimer = 0;
+let opener: string | null = null;
+
+/** 装上（幂等；事件全部委托到 document / window）。 */
+export function init(): void {
+  if (!installed) {
+    installed = true;
+    document.addEventListener("click", onClick);
+    document.addEventListener("change", onChange);
+    document.addEventListener("input", onInput);
+    document.addEventListener("submit", onSubmit);
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("dragover", onDragOver);
+    document.addEventListener("dragleave", onDragLeave);
+    document.addEventListener("drop", onDrop);
+    window.addEventListener("scroll", onScroll, { passive: true });
+  }
+
+  selecting = false;
+  const browser = browserOf();
+  if (browser !== null) {
+    grid.page = number(browser.dataset["npMediaPage"], 1);
+    grid.pages = number(browser.dataset["npMediaPages"], 1);
+    grid.total = number(browser.dataset["npMediaTotal"], 0);
+    grid.loading = false;
+    for (const pager of document.querySelectorAll<HTMLElement>("[data-np-media-pager]")) {
+      pager.hidden = true;
+    }
+
+    // 类型下拉改了不再整页提交，就地换
+    document.getElementById("np-filter-mime")?.removeAttribute("data-np-autosubmit");
+    lastSearch = searchTerm();
+    checkScroll();
+  }
+
+  const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
+  if (modal !== null) {
+    enhanceModal(modal, false);
+  }
+}
+
+// ───────── 网格：筛选、搜索、往下滚动接下一页 ─────────
+
+function browserOf(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-np-media-grid]");
+}
+
+function tilesOf(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-np-media-grid] [data-np-media-tiles]");
+}
+
+function number(raw: string | undefined, fallback: number): number {
+  const value = Number.parseInt(raw ?? "", 10);
+  return Number.isNaN(value) ? fallback : value;
+}
+
+/** 搜索词：2 个字起才算（Search 视图：searchTerm.length > 1）。 */
+function searchTerm(): string {
+  const input = document.getElementById("np-filter-q");
+  const value = input instanceof HTMLInputElement ? input.value.trim() : "";
+  return value.length > 1 ? value : "";
+}
+
+/** 当前筛选的地址（去掉附件详情、上传、批量选择与页码）。 */
+function filterUrl(): URL {
+  const url = new URL(location.href);
+  for (const key of ["media", "upload", "select", "page", "error"]) {
+    url.searchParams.delete(key);
+  }
+
+  const mime = document.getElementById("np-filter-mime");
+  if (mime instanceof HTMLSelectElement) {
+    if (mime.value.length > 0) {
+      url.searchParams.set("mime", mime.value);
+    } else {
+      url.searchParams.delete("mime");
+    }
+  }
+
+  const search = searchTerm();
+  if (search.length > 0) {
+    url.searchParams.set("q", search);
+  } else {
+    url.searchParams.delete("q");
+  }
+
+  return url;
+}
+
+interface Fetched {
+  doc: Document;
+  tiles: HTMLLIElement[];
+  page: number;
+  pages: number;
+  total: number;
+}
+
+async function fetchPage(url: URL): Promise<Fetched | null> {
+  const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
+  if (!response.ok) {
+    throw new ApiError(response.status, problemText(null, response.status));
+  }
+
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+  const browser = doc.querySelector<HTMLElement>("[data-np-media-grid]");
+  if (browser === null) {
+    return null;
+  }
+
+  const tiles = [...browser.querySelectorAll<HTMLLIElement>("[data-np-media-tiles] > li")].map((li) => document.importNode(li, true));
+  return {
+    doc,
+    tiles,
+    page: number(browser.dataset["npMediaPage"], 1),
+    pages: number(browser.dataset["npMediaPages"], 1),
+    total: number(browser.dataset["npMediaTotal"], 0),
+  };
+}
+
+function spinner(on: boolean): void {
+  const element = document.querySelector<HTMLElement>("[data-np-media-spinner]");
+  if (element !== null) {
+    element.hidden = !on;
+  }
+}
+
+/** 筛选或搜索变了：从第一页重取（不整页刷新）。 */
+async function requery(): Promise<void> {
+  const tiles = tilesOf();
+  const none = document.querySelector<HTMLElement>("[data-np-media-none]");
+  if (tiles === null) {
+    return;
+  }
+
+  const url = filterUrl();
+  history.replaceState(history.state, "", url);
+  grid.loading = true;
+  spinner(true);
+  try {
+    const result = await fetchPage(url);
+    if (result === null) {
+      return;
+    }
+
+    tiles.replaceChildren(...result.tiles);
+    grid.page = result.page;
+    grid.pages = result.pages;
+    grid.total = result.total;
+    tiles.hidden = result.tiles.length === 0;
+    if (none !== null) {
+      none.hidden = result.tiles.length > 0;
+    }
+
+    if (selecting) {
+      markSelectable();
+    }
+
+    announce();
+  } catch (error) {
+    toast({ tone: "error", text: message(error) });
+  } finally {
+    grid.loading = false;
+    spinner(false);
+    checkScroll();
+  }
+}
+
+/** 搜索结果念给读屏（announceSearchResults，只在有搜索词时念）。 */
+function announce(): void {
+  if (searchTerm().length === 0) {
+    return;
+  }
+
+  const count = tilesOf()?.querySelectorAll("li").length ?? 0;
+  if (count === 0) {
+    speak("未找到媒体项目，请重新搜索。");
+  } else if (grid.page < grid.pages) {
+    speak(`显示的媒体数量：${String(count)}。向下滚动页面来获取更多结果。`);
+  } else {
+    speak(`找到的媒体项目数量：${String(count)}`);
+  }
+}
+
+/** Attachments.scroll：离底不到 1/3 屏时转圈，剩不到 2 屏（scrollHeight < 已滚 + 3 屏）时取下一页。 */
+function checkScroll(): void {
+  if (browserOf() === null || grid.loading || grid.page >= grid.pages) {
+    return;
+  }
+
+  const root = document.documentElement;
+  const top = window.scrollY;
+  const height = window.innerHeight;
+  if (root.scrollHeight - (top + height) < height / 3) {
+    spinner(true);
+  }
+
+  if (root.scrollHeight < top + height * 3) {
+    void loadMore();
+  }
+}
+
+async function loadMore(): Promise<void> {
+  const tiles = tilesOf();
+  if (tiles === null || grid.loading || grid.page >= grid.pages) {
+    return;
+  }
+
+  grid.loading = true;
+  spinner(true);
+  const url = filterUrl();
+  url.searchParams.set("page", String(grid.page + 1));
+  try {
+    const result = await fetchPage(url);
+    if (result === null) {
+      return;
+    }
+
+    for (const li of result.tiles) {
+      const id = li.querySelector<HTMLElement>("[data-np-media-id]")?.dataset["npMediaId"];
+      if (id === undefined || tiles.querySelector(`[data-np-media-id="${CSS.escape(id)}"]`) === null) {
+        tiles.append(li);
+      }
+    }
+
+    // 服务端没翻到下一页（比如这期间删了东西）：别再取了，免得一直重复请求
+    grid.pages = result.page > grid.page ? result.pages : grid.page;
+    grid.page = Math.max(grid.page, result.page);
+    grid.total = result.total;
+    if (selecting) {
+      markSelectable();
+    }
+  } catch {
+    // 网络不通：下次滚动再试
+  } finally {
+    grid.loading = false;
+    spinner(false);
+    window.setTimeout(checkScroll, 0);
+  }
+}
+
+function onScroll(): void {
+  if (scrollTimer !== 0) {
+    return;
+  }
+
+  scrollTimer = window.setTimeout(() => {
+    scrollTimer = 0;
+    checkScroll();
+    fixToolbar();
+  }, SCROLL_THROTTLE);
+}
+
+// ───────── 批量选择 ─────────
+
+function setSelecting(on: boolean): void {
+  const browser = browserOf();
+  const toolbar = document.querySelector<HTMLElement>(".pg-media__toolbar");
+  const bulk = document.querySelector<HTMLElement>("[data-np-media-bulk]");
+  const remove = document.querySelector<HTMLButtonElement>("[data-np-media-delete-selected]");
+  if (browser === null || toolbar === null || bulk === null || remove === null) {
+    return;
+  }
+
+  selecting = on;
+  toolbar.classList.toggle("is-selecting", on);
+  browser.classList.toggle("is-selecting", on);
+  remove.hidden = !on;
+  remove.disabled = true;
+  bulk.textContent = on ? "取消" : "批量选择";
+  bulk.setAttribute("aria-pressed", on ? "true" : "false");
+  if (on) {
+    markSelectable();
+  } else {
+    for (const tile of browser.querySelectorAll<HTMLElement>("[data-np-media-id]")) {
+      tile.removeAttribute("role");
+      tile.removeAttribute("aria-checked");
+      tile.removeAttribute("aria-current");
+    }
+
+    fixToolbar();
+  }
+}
+
+function markSelectable(): void {
+  for (const tile of browserOf()?.querySelectorAll<HTMLElement>("[data-np-media-id]") ?? []) {
+    tile.setAttribute("role", "checkbox");
+    if (!tile.hasAttribute("aria-checked")) {
+      tile.setAttribute("aria-checked", "false");
+    }
+  }
+}
+
+function selectedTiles(): HTMLElement[] {
+  return [...(browserOf()?.querySelectorAll<HTMLElement>("[data-np-media-id][aria-checked='true']") ?? [])];
+}
+
+function toggleTile(tile: HTMLElement): void {
+  const on = tile.getAttribute("aria-checked") !== "true";
+  tile.setAttribute("aria-checked", on ? "true" : "false");
+  // 最后选中的那一格是「当前项」（.attachment.details：白框 + 主题色粗框）
+  for (const other of browserOf()?.querySelectorAll<HTMLElement>("[data-np-media-id][aria-current]") ?? []) {
+    other.removeAttribute("aria-current");
+  }
+
+  if (on) {
+    tile.setAttribute("aria-current", "true");
+  }
+
+  const remove = document.querySelector<HTMLButtonElement>("[data-np-media-delete-selected]");
+  if (remove !== null) {
+    remove.disabled = selectedTiles().length === 0;
+  }
+}
+
+async function deleteSelected(): Promise<void> {
+  const tiles = selectedTiles();
+  if (tiles.length === 0) {
+    return;
+  }
+
+  spinner(true);
+  const results = await Promise.all(tiles.map(async (tile) => ({ tile, ok: await destroy(tile.dataset["npMediaId"] ?? "") })));
+  spinner(false);
+  for (const { tile, ok } of results) {
+    if (ok) {
+      removeTile(tile);
+    }
+  }
+
+  if (results.some((result) => !result.ok)) {
+    window.alert("删除附件时发生错误。");
+  }
+
+  setSelecting(false);
+}
+
+/** 批量选择时筛选条滚过管理栏就吸顶（Manage.fixPosition）。 */
+function fixToolbar(): void {
+  const toolbar = document.querySelector<HTMLElement>(".pg-media__toolbar");
+  const browser = browserOf();
+  if (toolbar === null || browser === null) {
+    return;
+  }
+
+  const bar = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--npa-adminbar-h")) || 32;
+  const fixed = selecting && browser.getBoundingClientRect().top < bar + 16 + toolbar.offsetHeight;
+  if (fixed && !toolbar.classList.contains("is-fixed")) {
+    toolbar.style.setProperty("width", `${String(toolbar.getBoundingClientRect().width)}px`);
+  }
+
+  toolbar.classList.toggle("is-fixed", fixed);
+  if (!fixed) {
+    toolbar.style.removeProperty("width");
+  }
+}
+
+// ───────── 附件详情窗口 ─────────
+
+/** 就地开一项：取回那一页的 [data-np-media-detail] 换上。 */
+async function openDetail(id: string, push: boolean): Promise<void> {
+  const url = filterUrl();
+  url.searchParams.set("media", id);
+  let fresh: HTMLElement | null = null;
+  try {
+    const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
+    const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+    fresh = doc.querySelector<HTMLElement>("[data-np-media-detail]");
+  } catch {
+    fresh = null;
+  }
+
+  if (fresh === null) {
+    location.assign(url);
+    return;
+  }
+
+  const node = document.importNode(fresh, true);
+  const existing = document.querySelector<HTMLElement>("[data-np-media-detail]");
+  if (existing !== null) {
+    existing.replaceWith(node);
+  } else {
+    (document.getElementById("np-filters") ?? document.body).after(node);
+  }
+
+  if (push) {
+    history.pushState(history.state, "", url);
+  }
+
+  const modal = node.querySelector<HTMLElement>("[data-np-media-modal]");
+  if (modal !== null) {
+    enhanceModal(modal, true);
+  }
+}
+
+function enhanceModal(modal: HTMLElement, focus: boolean): void {
+  document.documentElement.classList.add("np-modal-open");
+  // 有脚本时字段改了就存，「保存更改」按钮用不着
+  for (const button of modal.querySelectorAll<HTMLElement>("[data-np-media-save]")) {
+    button.hidden = true;
+  }
+
+  syncNav(modal);
+  const frame = modal.querySelector<HTMLElement>(".pg-media__frame");
+  frame?.setAttribute("tabindex", "-1");
+  if (focus || document.activeElement === document.body || document.activeElement === null) {
+    frame?.focus();
+  }
+}
+
+function currentId(): string | null {
+  return document.querySelector<HTMLElement>("[data-np-media-modal]")?.dataset["npMediaId"] ?? null;
+}
+
+function tileFor(id: string): HTMLElement | null {
+  return browserOf()?.querySelector<HTMLElement>(`[data-np-media-id="${CSS.escape(id)}"]`) ?? null;
+}
+
+/** 网格里的前一格 / 后一格。 */
+function neighborOf(id: string, direction: "prev" | "next"): HTMLElement | null {
+  const li = tileFor(id)?.closest("li");
+  const other = direction === "prev" ? li?.previousElementSibling : li?.nextElementSibling;
+  return other?.querySelector<HTMLElement>("[data-np-media-id]") ?? null;
+}
+
+/** 上一个 / 下一个按网格里的顺序重画（toggleNav）：没有就灰掉。网格里找不到这一项时保留服务端给的。 */
+function syncNav(modal: HTMLElement): void {
+  const id = modal.dataset["npMediaId"];
+  if (id === undefined || tileFor(id) === null) {
+    return;
+  }
+
+  for (const direction of ["prev", "next"] as const) {
+    const current = modal.querySelector<HTMLElement>(`[data-np-media-nav="${direction}"]`);
+    if (current === null) {
+      continue;
+    }
+
+    const target = neighborOf(id, direction);
+    const label = direction === "prev" ? "编辑上一媒体项目" : "编辑下一媒体项目";
+    const svg = current.querySelector("svg")?.cloneNode(true) ?? icon("close", 24);
+    let replacement: HTMLElement;
+    if (target === null) {
+      replacement = make("span", "pg-media__navbtn is-disabled");
+      replacement.setAttribute("aria-hidden", "true");
+    } else {
+      const link = make("a", "pg-media__navbtn");
+      link.href = target.getAttribute("href") ?? "#";
+      replacement = link;
+    }
+
+    replacement.dataset["npMediaNav"] = direction;
+    replacement.append(make("span", "np-sr", label), svg);
+    current.replaceWith(replacement);
+  }
+}
+
+async function step(direction: "prev" | "next"): Promise<void> {
+  const id = currentId();
+  const target = id === null ? null : neighborOf(id, direction);
+  const nextId = target?.dataset["npMediaId"];
+  if (nextId === undefined) {
+    return;
+  }
+
+  await openDetail(nextId, true);
+  // 焦点留在同一个方向的按钮上；那边到头了就换到另一个（focusNavButton）
+  const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
+  const same = modal?.querySelector<HTMLElement>(`a[data-np-media-nav="${direction}"]`);
+  const other = modal?.querySelector<HTMLElement>(`a[data-np-media-nav="${direction === "prev" ? "next" : "prev"}"]`);
+  (same ?? other ?? modal?.querySelector<HTMLElement>(".pg-media__frame"))?.focus();
+  window.clearTimeout(announceTimer);
+  const title = target?.getAttribute("aria-label") ?? nextId;
+  announceTimer = window.setTimeout(() => speak(`正在查看媒体项目：${title}`), ANNOUNCE_DELAY);
+}
+
+function closeDetail(): void {
+  const detail = document.querySelector<HTMLElement>("[data-np-media-detail]");
+  const id = currentId();
+  window.clearTimeout(announceTimer);
+  detail?.remove();
+  document.documentElement.classList.remove("np-modal-open");
+  const url = new URL(location.href);
+  url.searchParams.delete("media");
+  history.replaceState(history.state, "", url);
+  const back = (id === null ? null : tileFor(id)) ?? (opener === null ? null : tileFor(opener));
+  opener = null;
+  back?.focus();
+}
+
+/** 字段改了就存（Attachment.updateSetting / save）。 */
+async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<void> {
+  const modal = field.closest<HTMLElement>("[data-np-media-modal]");
+  const id = modal?.dataset["npMediaId"];
+  const name = field.dataset["npMediaField"];
+  // 值没变不存（Attachment.updateSetting：model.get(setting) !== value 才 save）；回车与失焦的 change 也不会存两次
+  const value = field.value;
+  if (modal === null || id === undefined || name === undefined || (field.dataset["npSaved"] ?? field.defaultValue) === value) {
+    return;
+  }
+
+  const before = field.dataset["npSaved"] ?? field.defaultValue;
+  field.dataset["npSaved"] = value;
+  const status = modal.querySelector<HTMLElement>("[data-np-media-status]");
+  const saving = status?.querySelector<HTMLElement>(".np-spinner") ?? null;
+  const saved = status?.querySelector<HTMLElement>(".pg-media__saved") ?? null;
+  window.clearTimeout(savedTimer);
+  if (saving !== null && saved !== null) {
+    saveState(saving, saved, "waiting");
+  }
+
+  try {
+    await apiJson<unknown>(`/api/v1/media/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [name]: value }),
+    });
+  } catch (error) {
+    // 没存上：下次改了照样存
+    field.dataset["npSaved"] = before;
+    if (saving !== null && saved !== null) {
+      saveState(saving, saved, "error");
+    }
+
+    toast({ tone: "error", text: message(error) });
+    return;
+  }
+
+  if (saving !== null && saved !== null) {
+    saveState(saving, saved, "complete");
+    savedTimer = window.setTimeout(() => saveState(saving, saved, "ready"), SAVED_MS);
+  }
+
+  // 标题改了，网格里那一格的名字条与读屏名跟着变（_syncTitle）
+  if (name === "title") {
+    const tile = tileFor(id);
+    const label = field.value.trim();
+    if (tile !== null && label.length > 0) {
+      tile.setAttribute("aria-label", label);
+      const strip = tile.querySelector(".np-media-tile__name");
+      if (strip !== null && tile.querySelector("img") !== null) {
+        strip.textContent = label;
+      }
+    }
+  }
+}
+
+/** DELETE 一项；成功给 true。 */
+async function destroy(id: string): Promise<boolean> {
+  try {
+    const response = await apiFetch(`/api/v1/media/${id}`, { method: "DELETE" });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+function removeTile(tile: HTMLElement): void {
+  tile.closest("li")?.remove();
+  grid.total = Math.max(0, grid.total - 1);
+  const tiles = tilesOf();
+  const none = document.querySelector<HTMLElement>("[data-np-media-none]");
+  if (tiles !== null && tiles.children.length === 0) {
+    tiles.hidden = true;
+    if (none !== null) {
+      none.hidden = false;
+    }
+  }
+}
+
+/** 窗口里的「永久删除」（Details.deleteAttachment）：已在捕获阶段确认过（lists.ts 的 data-np-confirm）。 */
+async function deleteCurrent(): Promise<void> {
+  const id = currentId();
+  if (id === null) {
+    return;
+  }
+
+  if (!(await destroy(id))) {
+    window.alert("删除附件时发生错误。");
+    return;
+  }
+
+  const tile = tileFor(id);
+  const focusTarget = neighborOf(id, "prev") ?? neighborOf(id, "next");
+  if (tile !== null) {
+    removeTile(tile);
+  }
+
+  opener = null;
+  closeDetail();
+  focusTarget?.focus();
+}
+
+/** Tab 关在窗口里（FocusManager.constrainTabbing）。 */
+function trapTab(event: KeyboardEvent, modal: HTMLElement): void {
+  const focusable = [...modal.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled])")].filter(
+    (element) => !element.hidden && element.offsetParent !== null,
+  );
+  const first = focusable[0];
+  const last = focusable.at(-1);
+  if (first === undefined || last === undefined) {
+    return;
+  }
+
+  if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+// ───────── 上传：网格上方的上传区、整屏蒙层、上传媒体页 ─────────
+
+function toggleUploader(open?: boolean): void {
+  const uploader = document.querySelector<HTMLElement>("[data-np-media-uploader]");
+  const button = document.querySelector<HTMLElement>("[data-np-media-add]");
+  if (uploader === null) {
+    return;
+  }
+
+  const show = open ?? uploader.hidden;
+  uploader.hidden = !show;
+  button?.setAttribute("aria-expanded", show ? "true" : "false");
+  if (!show) {
+    button?.focus();
+  }
+}
+
+/** 网格页：逐个上传，网格最前面是占位格（进度条），传完换成真的一格。 */
+async function uploadToGrid(files: readonly File[]): Promise<void> {
+  const tiles = tilesOf();
+  if (tiles === null || files.length === 0) {
+    return;
+  }
+
+  tiles.hidden = false;
+  const none = document.querySelector<HTMLElement>("[data-np-media-none]");
+  if (none !== null) {
+    none.hidden = true;
+  }
+
+  const slots = files.map(() => {
+    const slot = placeholder();
+    const li = make("li");
+    li.append(slot.tile);
+    tiles.prepend(li);
+    return { ...slot, li };
+  });
+  for (const [index, file] of files.entries()) {
+    const slot = slots[index];
+    if (slot === undefined) {
+      continue;
+    }
+
+    try {
+      const item = await upload(file, (ratio) => setProgress(slot.bar, slot.fill, null, ratio));
+      slot.tile.replaceWith(gridTile(item));
+      grid.total += 1;
+    } catch (error) {
+      slot.li.remove();
+      uploadError(file.name, message(error));
+    }
+  }
+
+  if (tiles.children.length === 0) {
+    tiles.hidden = true;
+    if (none !== null) {
+      none.hidden = false;
+    }
+  }
+}
+
+/** 传完的一格（和服务端画的一样：链到 ?media={id}）。 */
+function gridTile(item: Item): HTMLElement {
+  const url = filterUrl();
+  url.searchParams.set("media", String(item.id));
+  const link = make("a", "np-media-tile");
+  link.href = url.pathname + url.search;
+  link.setAttribute("aria-label", displayName(item));
+  link.dataset["npMediaId"] = String(item.id);
+  const thumb = make("span", "np-media-tile__thumb");
+  if (isImage(item.mimeType)) {
+    const img = document.createElement("img");
+    img.src = item.url;
+    img.alt = "";
+    img.loading = "lazy";
+    img.draggable = false;
+    thumb.append(img);
+  } else {
+    const box = make("span", "np-media-tile__icon");
+    box.append(icon("media", 48));
+    thumb.append(box);
+  }
+
+  const strip = make("span", "np-media-tile__name", isImage(item.mimeType) ? displayName(item) : item.fileName);
+  strip.setAttribute("aria-hidden", "true");
+  thumb.append(strip);
+  const check = make("span", "np-media-tile__check");
+  check.setAttribute("aria-hidden", "true");
+  check.append(icon("check", 16));
+  link.append(thumb, check);
+  if (selecting) {
+    link.setAttribute("role", "checkbox");
+    link.setAttribute("aria-checked", "false");
+  }
+
+  return link;
+}
+
+/** 失败的上传列在网格上方（媒体网格的错误侧栏 .upload-errors），「忽略错误」一起清掉。 */
+function uploadError(name: string, text: string): void {
+  let box = document.querySelector<HTMLElement>("[data-np-media-errors]");
+  if (box === null) {
+    box = make("div", "np-banner np-banner--danger pg-media__errors");
+    box.dataset["npMediaErrors"] = "";
+    const list = make("ul", "pg-media__error-list");
+    const dismiss = make("button", "np-btn np-btn--sm", "忽略错误");
+    dismiss.setAttribute("type", "button");
+    dismiss.addEventListener("click", () => {
+      box?.remove();
+      speak("错误驳回。");
+    });
+    box.append(list, dismiss);
+    browserOf()?.before(box);
+  }
+
+  const item = make("li");
+  item.append(make("strong", undefined, name), ` ${text}`);
+  box.querySelector("ul")?.append(item);
+  window.setTimeout(() => speak(text), 1500);
+}
+
+function uploadFormOf(target: EventTarget | null): HTMLFormElement | null {
+  return closestFrom<HTMLFormElement>(target, "form[data-np-media-upload]");
+}
+
+/** 上传媒体页：每个文件一行（fileQueued → uploadProgress → uploadSuccess / wpFileError）。 */
+async function uploadToPage(form: HTMLFormElement, files: readonly File[]): Promise<void> {
+  const list = form.querySelector<HTMLElement>("[data-np-upload-list]");
+  if (list === null || files.length === 0) {
+    return;
+  }
+
+  list.hidden = false;
+  const rows = files.map((file) => pageRow(list, file));
+  for (const [index, file] of files.entries()) {
+    const row = rows[index];
+    if (row === undefined) {
+      continue;
+    }
+
+    try {
+      const item = await upload(
+        file,
+        (ratio) => setProgress(row.bar, row.fill, row.percent, ratio),
+        () => {
+          row.percent.textContent = "处理中…";
+        },
+      );
+      pageDone(row.element, item);
+    } catch (error) {
+      pageFailed(row.element, file.name, message(error));
+    }
+  }
+}
+
+function pageRow(list: HTMLElement, file: File): { element: HTMLElement; bar: HTMLElement; fill: HTMLElement; percent: HTMLElement } {
+  const row = make("li", "np-upload-item");
+  row.dataset["state"] = "uploading";
+  const name = make("span", "np-upload-item__filename", file.name);
+  const bar = make("div", "np-upload-item__progress");
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", "100");
+  bar.setAttribute("aria-valuenow", "0");
+  bar.setAttribute("aria-label", `${file.name} 的上传进度`);
+  const percent = make("span", "np-upload-item__percent", "0%");
+  const fill = make("span", "np-upload-item__bar");
+  fill.style.setProperty("width", "0%");
+  bar.append(percent, fill);
+  row.append(name, bar);
+  list.append(row);
+  return { element: row, bar, fill, percent };
+}
+
+function pageDone(row: HTMLElement, item: Item): void {
+  row.dataset["state"] = "done";
+  const thumb = make("span", "np-upload-item__icon");
+  if (isImage(item.mimeType)) {
+    const img = document.createElement("img");
+    img.src = item.url;
+    img.alt = "";
+    thumb.append(img);
+  } else {
+    thumb.append(icon("media", 24));
+  }
+
+  const main = make("span", "np-upload-item__main");
+  const edit = make("a", "np-upload-item__edit", "编辑");
+  edit.href = `/admin/media?media=${String(item.id)}`;
+  const copy = make("span", "np-copy np-upload-item__copy");
+  const button = make("button", "np-btn np-btn--xs", "复制网址至剪贴板");
+  button.setAttribute("type", "button");
+  button.dataset["npCopy"] = item.url;
+  button.dataset["npCopySpeak"] = "文件 URL 已复制至剪贴板";
+  const success = make("span", "np-copy__success", "已复制！");
+  success.hidden = true;
+  success.setAttribute("aria-hidden", "true");
+  copy.append(button, success);
+  const tools = make("span", "np-upload-item__meta");
+  tools.append(edit, copy);
+  main.append(make("strong", "np-upload-item__name", displayName(item)), make("span", "np-upload-item__file", item.fileName), tools);
+  row.replaceChildren(thumb, main);
+}
+
+function pageFailed(row: HTMLElement, name: string, text: string): void {
+  row.dataset["state"] = "failed";
+  const dismiss = make("button", "np-upload-item__dismiss", "不再显示");
+  dismiss.setAttribute("type", "button");
+  dismiss.dataset["npUploadDismiss"] = "";
+  const box = make("div", "np-upload-item__error");
+  box.append(dismiss, make("strong", undefined, `“${name}”上传失败。`), make("br"), text);
+  row.replaceChildren(box);
+}
+
+// ───────── 事件 ─────────
+
+function onClick(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button !== 0) {
+    return;
+  }
+
+  const plain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+  const target = event.target;
+
+  const dismiss = closestFrom(target, "[data-np-upload-dismiss]");
+  const row = dismiss?.closest<HTMLElement>(".np-upload-item");
+  if (row !== null && row !== undefined) {
+    void fadeOut(row, DISMISS_MS).then(() => row.remove());
+    return;
+  }
+
+  const add = closestFrom(target, "[data-np-media-add]");
+  if (add !== null && plain && document.querySelector("[data-np-media-uploader]") !== null) {
+    event.preventDefault();
+    toggleUploader();
+    return;
+  }
+
+  if (closestFrom(target, "[data-np-media-uploader-close]") !== null) {
+    event.preventDefault();
+    toggleUploader(false);
+    return;
+  }
+
+  const modal = closestFrom(target, "[data-np-media-modal]");
+  if (modal !== null) {
+    const nav = closestFrom<HTMLElement>(target, "a[data-np-media-nav]");
+    if (nav !== null && plain && tileFor(modal.dataset["npMediaId"] ?? "") !== null) {
+      event.preventDefault();
+      void step(nav.dataset["npMediaNav"] === "prev" ? "prev" : "next");
+      return;
+    }
+
+    if (closestFrom(target, "[data-np-media-close], .pg-media__backdrop") !== null && plain) {
+      event.preventDefault();
+      closeDetail();
+      return;
+    }
+
+    if (closestFrom(target, "[data-np-media-delete]") !== null) {
+      event.preventDefault();
+      void deleteCurrent();
+    }
+
+    return;
+  }
+
+  if (browserOf() === null) {
+    return;
+  }
+
+  const bulk = closestFrom(target, "[data-np-media-bulk]");
+  if (bulk !== null && plain) {
+    event.preventDefault();
+    setSelecting(!selecting);
+    return;
+  }
+
+  if (closestFrom(target, "[data-np-media-delete-selected]") !== null) {
+    event.preventDefault();
+    void deleteSelected();
+    return;
+  }
+
+  const tile = closestFrom<HTMLElement>(target, "[data-np-media-grid] [data-np-media-id]");
+  if (tile !== null && plain) {
+    event.preventDefault();
+    if (selecting) {
+      toggleTile(tile);
+    } else {
+      opener = tile.dataset["npMediaId"] ?? null;
+      void openDetail(tile.dataset["npMediaId"] ?? "", true);
+    }
+  }
+}
+
+function onChange(event: Event): void {
+  const target = event.target;
+  if (target instanceof HTMLInputElement && target.type === "file") {
+    const files = [...(target.files ?? [])];
+    const form = uploadFormOf(target);
+    if (form !== null) {
+      target.value = "";
+      void uploadToPage(form, files);
+    } else if (target.matches("[data-np-media-files]")) {
+      target.value = "";
+      void uploadToGrid(files);
+    }
+
+    return;
+  }
+
+  const field = closestFrom<HTMLInputElement | HTMLTextAreaElement>(target, "[data-np-media-modal] [data-np-media-field]");
+  if (field !== null) {
+    void autosave(field);
+    return;
+  }
+
+  if (target instanceof HTMLSelectElement && target.id === "np-filter-mime" && browserOf() !== null) {
+    void requery();
+  }
+}
+
+function onInput(event: Event): void {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement) || target.id !== "np-filter-q" || browserOf() === null) {
+    return;
+  }
+
+  window.clearTimeout(searchTimer);
+  searchTimer = window.setTimeout(() => {
+    const term = searchTerm();
+    if (term !== lastSearch) {
+      lastSearch = term;
+      void requery();
+    }
+  }, SEARCH_DELAY);
+}
+
+function onSubmit(event: SubmitEvent): void {
+  // 表单的 id 用 getAttribute 读：表单里有 name="id" 的控件时 form.id 拿到的是那个控件
+  // 附件详情里的输入框回车：就地存这一项（WordPress 的字段不在表单里，回车不提交），不整页提交
+  if (event.target instanceof HTMLFormElement && event.target.getAttribute("id") === "np-media-update" && document.querySelector("[data-np-media-modal]") !== null) {
+    event.preventDefault();
+    const field = closestFrom<HTMLInputElement | HTMLTextAreaElement>(document.activeElement, "[data-np-media-modal] [data-np-media-field]");
+    if (field !== null) {
+      void autosave(field);
+    }
+
+    return;
+  }
+
+  // 网格的筛选表单（回车）：就地搜，不整页提交
+  if (event.target instanceof HTMLFormElement && event.target.getAttribute("id") === "np-filters" && browserOf() !== null) {
+    event.preventDefault();
+    window.clearTimeout(searchTimer);
+    lastSearch = searchTerm();
+    void requery();
+  }
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
+  if (modal !== null && !event.defaultPrevented && document.querySelector("dialog[open]") === null) {
+    const typing = closestFrom(event.target, "input, textarea, select, [contenteditable]") !== null;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeDetail();
+    } else if (event.key === "Tab") {
+      trapTab(event, modal);
+    } else if (!typing && event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      // 7.1：Alt + 方向键才切换（EditAttachments.keyEvent），免得和读屏的方向键冲突
+      event.preventDefault();
+      void step(event.key === "ArrowLeft" ? "prev" : "next");
+    }
+
+    return;
+  }
+
+  if (selecting && event.key === "Escape") {
+    event.preventDefault();
+    setSelecting(false);
+    return;
+  }
+
+  const tile = closestFrom<HTMLElement>(event.target, "[data-np-media-grid] [data-np-media-id]");
+  if (tile === null) {
+    return;
+  }
+
+  if (event.key === " ") {
+    // 空格同点击（Attachment.toggleSelectionHandler 认回车和空格）
+    event.preventDefault();
+    tile.click();
+    return;
+  }
+
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key) && !event.altKey) {
+    const tiles = [...(browserOf()?.querySelectorAll<HTMLElement>("[data-np-media-id]") ?? [])];
+    event.preventDefault();
+    tiles[neighbor(tiles, tiles.indexOf(tile), event.key)]?.focus();
+  }
+}
+
+/** 文件拖进窗口：整屏蒙层淡入（网格页），或上传区描边变色（上传媒体页）。 */
+function onDragOver(event: DragEvent): void {
+  if (!hasFiles(event)) {
+    return;
+  }
+
+  const form = uploadFormOf(event.target);
+  if (form !== null) {
+    event.preventDefault();
+    form.querySelector("[data-np-dropzone]")?.classList.add("is-over");
+    return;
+  }
+
+  const drop = document.querySelector<HTMLElement>("[data-np-media-drop]");
+  if (drop !== null && document.querySelector("dialog[open]") === null) {
+    event.preventDefault();
+    window.clearTimeout(leaveTimer);
+    showDrop(drop);
+  }
+}
+
+function onDragLeave(event: DragEvent): void {
+  const zone = closestFrom(event.target, "form[data-np-media-upload] [data-np-dropzone]");
+  if (zone !== null && (event.relatedTarget === null || !zone.contains(event.relatedTarget as Node))) {
+    zone.classList.remove("is-over");
+  }
+
+  const drop = document.querySelector<HTMLElement>("[data-np-media-drop]");
+  if (drop !== null) {
+    // 立即定时：拖过蒙层里的元素时不闪（wp-plupload.js 的 instant timer）
+    window.clearTimeout(leaveTimer);
+    leaveTimer = window.setTimeout(() => hideDrop(drop), 0);
+  }
+}
+
+function onDrop(event: DragEvent): void {
+  if (!hasFiles(event)) {
+    return;
+  }
+
+  const files = [...(event.dataTransfer?.files ?? [])];
+  const form = uploadFormOf(event.target);
+  if (form !== null) {
+    event.preventDefault();
+    form.querySelector("[data-np-dropzone]")?.classList.remove("is-over");
+    void uploadToPage(form, files);
+    return;
+  }
+
+  const drop = document.querySelector<HTMLElement>("[data-np-media-drop]");
+  if (drop !== null && document.querySelector("dialog[open]") === null) {
+    event.preventDefault();
+    hideDrop(drop);
+    void uploadToGrid(files);
+  }
+}

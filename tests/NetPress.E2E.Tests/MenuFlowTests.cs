@@ -1,0 +1,91 @@
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+
+namespace NetPress.E2E.Tests;
+
+/// <summary>
+/// 菜单页（照 WordPress nav-menus.php / nav-menu.js）：新建菜单 → 自定义链接「添加至菜单」脚本请求后淡入追加三项 →
+/// 编辑箭头上按 → 降一级、拖动把一项往右拖成子项 → 「移除」一项（收起动画）→ 页面标脏 → 「保存菜单」→ 刷新后结构还在。
+/// </summary>
+/// <param name="host">夹具。</param>
+public sealed partial class MenuFlowTests(HostFixture host) : E2EFlow(host)
+{
+    [Fact]
+    public async Task 添加拖动键盘移除后保存菜单()
+    {
+        Ready();
+        var name = "E2E 菜单 " + Guid.NewGuid().ToString("N")[..6];
+        await using var session = await SignInAsync();
+        var page = session.Page;
+
+        // 新建（一个菜单都没有时直接是新建；有的话走「创建一个新菜单」）
+        await page.GotoAsync("/admin/menus?new=1");
+        await page.FillAsync("#np-menu-new-name", name);
+        await page.ClickAsync("button:has-text('创建菜单')");
+        await Assertions.Expect(page.Locator("#np-menu-name")).ToHaveValueAsync(name, new LocatorAssertionsToHaveValueOptions { Timeout = Timeout });
+
+        // 自定义链接：网址不对时就地提示，不发请求
+        await page.ClickAsync("summary:has-text('自定义链接')");
+        await page.FillAsync("#np-menu-url", "abc");
+        await page.FillAsync("#np-menu-label", "坏链接");
+        await page.ClickAsync("button[form=np-menu-add-url]");
+        await Assertions.Expect(page.Locator("#np-menu-url-error")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+
+        // 三项：脚本请求后追加在末尾（保存前不入库）
+        foreach (var label in new[] { "甲", "乙", "丙" })
+        {
+            await page.FillAsync("#np-menu-url", "/" + label);
+            await page.FillAsync("#np-menu-label", label);
+            await page.ClickAsync("button[form=np-menu-add-url]");
+            await Assertions.Expect(Item(page, label)).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        }
+
+        await Assertions.Expect(page.Locator("#np-menu-url-error")).ToBeHiddenAsync();
+        Assert.Equal("甲 / 乙 / 丙", await OutlineAsync(page));
+
+        // 编辑箭头上按 →：乙成为甲的子项
+        await Item(page, "乙").Locator("[data-np-menu-edit]").FocusAsync();
+        await page.Keyboard.PressAsync("ArrowRight");
+        Assert.Equal("甲 / -乙 / 丙", await OutlineAsync(page));
+
+        // 拖动：把丙的条往右拖 40，成为子项（深度夹在 [后一项, 前一项 + 1] 之间）
+        var handle = Item(page, "丙").Locator("[data-np-menu-handle]");
+        var box = await handle.BoundingBoxAsync();
+        Assert.NotNull(box);
+        await page.Mouse.MoveAsync(box.X + 60, box.Y + (box.Height / 2));
+        await page.Mouse.DownAsync();
+        for (var i = 1; i <= 10; i++)
+        {
+            await page.Mouse.MoveAsync(box.X + 60 + (i * 4), box.Y + (box.Height / 2));
+        }
+
+        await Assertions.Expect(page.Locator(".pg-menus__placeholder")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await page.Mouse.UpAsync();
+        Assert.Equal("甲 / -乙 / -丙", await OutlineAsync(page));
+
+        // 移除乙：收起动画后没了；表单标脏（离开会提醒）
+        await Item(page, "乙").Locator("[data-np-menu-edit]").ClickAsync();
+        await Item(page, "乙").Locator("[data-np-menu-remove]").ClickAsync();
+        await Assertions.Expect(Item(page, "乙")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        Assert.Equal("甲 / -丙", await OutlineAsync(page));
+        Assert.True(await page.EvaluateAsync<bool>("() => document.querySelector('[data-np-menu-editor]').hasAttribute('data-np-dirty')"));
+
+        // 保存菜单：刷新后结构还在
+        await page.ClickAsync(".pg-menus__foot button.np-btn--primary");
+        await Assertions.Expect(page.Locator(".np-banner, .np-toast").First).ToContainTextAsync(name + " 已更新。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await page.ReloadAsync();
+        Assert.Equal("甲 / -丙", await OutlineAsync(page));
+        await Assertions.Expect(Item(page, "丙")).ToHaveClassAsync(DepthOne(), new LocatorAssertionsToHaveClassOptions { Timeout = Timeout });
+    }
+
+    private static ILocator Item(IPage page, string label) =>
+        page.Locator("[data-np-menu-list] > li[data-np-menu-item]", new PageLocatorOptions { Has = page.Locator("[data-np-menu-title]", new PageLocatorOptions { HasTextString = label }) });
+
+    /// <summary>菜单结构拍成一行（深一层一个 -）。</summary>
+    private static Task<string> OutlineAsync(IPage page) =>
+        page.EvaluateAsync<string>(
+            "() => [...document.querySelectorAll('[data-np-menu-list] > li[data-np-menu-item]')].map(li => '-'.repeat(Number(li.querySelector('[data-np-menu-depth]').value)) + li.querySelector('[data-np-menu-title]').textContent).join(' / ')");
+
+    [GeneratedRegex("pg-menus__item--d1")]
+    private static partial Regex DepthOne();
+}
