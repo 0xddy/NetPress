@@ -3,7 +3,10 @@
    底下可以填路径新建覆盖）；左侧「选择的文件内容：」代码框（行号列 + 文本域），下面「更新文件」。
    选哪个模板在地址里（?path=），换主题是 ?theme={id}（跳到那个主题的这一页），所以都是链接与 GET 表单，刷新、收藏、后退都对。
    保存与「还原到主题文件」是两张 Blazor 命名表单（template / restore）：POST 那次也要把表单渲染出来，
-   被校验拒绝时用用户填的内容重组页面并列出错误（带行号）。行号列是只读的 <pre>，文本域按内容行数给 rows，载入时与内容对齐；没有 JS 也照常可改可存。 *@
+   被校验拒绝时用用户填的内容重组页面并列出错误（带行号）。行号列是只读的 <pre>，文本域按内容行数给 rows，载入时与内容对齐；没有 JS 也照常可改可存。
+   有脚本时（npui file-editor.ts、tree.ts，照 theme-plugin-editor.js）：第一次来先弹「小心！」；「更新文件」与 Ctrl+S 走 Ajax
+   （/admin/_actions/template-save），结果在代码框下面滑出提示，改动后「文件修改成功。」收起；改了没存离开要确认；
+   文件树是 ARIA 树（方向键、Home / End、首字母），目录先全收起、只展开当前文件所在的；行号跟着内容与滚动走。 *@
 @page "/admin/themes/{Id}/templates"
 @inherits AdminPage
 @using NetPress.Themes
@@ -31,6 +34,24 @@
 
 <NpBanner Tone="NpTone.Info" Title="您知道吗？">模板用 Liquid 写，Liquid 是沙箱化的，这里写不了程序代码。保存后立即用在前台。</NpBanner>
 
+@* 第一次来时的警告（WordPress #file-editor-warning，.hide-if-no-js）：脚本把它挪到页面最上层显示，点「我明白」后这台浏览器不再弹 *@
+<div class="pg-fe-warning" data-np-file-warning="template-editor-warning" hidden>
+  <div class="pg-fe-warning__backdrop"></div>
+  <div class="pg-fe-warning__dialog" role="dialog" aria-modal="true" aria-labelledby="pg-fe-warning-title">
+    <div class="pg-fe-warning__content">
+      <div data-np-file-warning-message>
+        <h1 id="pg-fe-warning-title">小心！</h1>
+        <p>此操作可在仪表盘中直接编辑您的主题模板。不推荐！直接编辑模板可能会破坏您的站点。</p>
+        <p>如果您仍要直接进行修改：保存的是一份覆盖，主题自带的文件不动，出了问题可以还原到主题自带的版本。</p>
+      </div>
+      <p class="pg-fe-warning__actions">
+        <a class="np-btn" href="@AdminPaths.Themes" data-np-file-warning-back>返回</a>
+        <button type="button" class="np-btn np-btn--primary" data-np-file-warning-dismiss>我明白</button>
+      </p>
+    </div>
+  </div>
+</div>
+
 <div class="pg-templates__sub">
   <div class="pg-templates__sub-start">
     <h2>正在编辑 <strong>@m.ThemeName</strong>@(_themeId == Admin.Descriptor.Theme ? "（已启用）" : "（未启用）")</h2>
@@ -54,14 +75,18 @@
 <div class="pg-templates">
   <div class="pg-templates__side">
     <h2 id="pg-templates-files">主题文件</h2>
-    <div class="pg-templates__tree">
-      @foreach (var layer in _tree)
+    <div class="pg-templates__tree" data-np-tree-scroll>
+      @for (var i = 0; i < _tree.Count; i++)
       {
+        var layer = _tree[i];
+        var labelId = _tree.Count > 1 ? "pg-templates-layer-" + i : "pg-templates-files";
         if (_tree.Count > 1)
         {
-          <h3 class="pg-templates__layer">@layer.Label</h3>
+          <h3 class="pg-templates__layer" id="@labelId">@layer.Label</h3>
         }
-        @Tree(layer.Root, selected)
+        <ul role="tree" aria-labelledby="@labelId" data-np-tree>
+          @Tree(layer.Root, selected)
+        </ul>
       }
     </div>
     <p class="pg-templates__count">@(m.Overrides.Count == 0 ? "还没有覆盖。" : $"已覆盖 {m.Overrides.Count} 个模板。")</p>
@@ -83,16 +108,18 @@
   <div class="pg-templates__main">
     @if (editing)
     {
-      <form method="post" @formname="template" @onsubmit="SaveAsync" data-np-confirm-leave>
+      <form method="post" @formname="template" @onsubmit="SaveAsync" data-np-confirm-leave data-np-leave-message="离开这个页面，您所做的更改将丢失。"
+            data-np-file-editor data-np-save-url="@Endpoints.TemplateActionEndpoints.SavePath" data-np-refresh=".pg-templates__sub-start|.pg-templates__tree|.pg-templates__count|.pg-templates__meta">
         <AntiforgeryToken />
         <input type="hidden" name="path" value="@selected" />
+        <input type="hidden" name="theme" value="@_themeId" />
         @if (m.Saved)
         {
           <NpBanner Tone="NpTone.Success" Alert>已保存。</NpBanner>
         }
         <label for="np-tpl-content" class="pg-templates__label">选择的文件内容：</label>
         <div class="pg-templates__code" role="group" aria-label="@("模板内容 " + selected)">
-          <div class="pg-templates__gutter" aria-hidden="true"><pre>@Gutter(m.LineCount)</pre></div>
+          <div class="pg-templates__gutter" aria-hidden="true"><pre data-np-gutter>@Gutter(m.LineCount)</pre></div>
           <textarea class="pg-templates__area" id="np-tpl-content" name="content" rows="@Rows(m.LineCount)" spellcheck="false">@m.Content</textarea>
         </div>
         @if (m.Errors.Count > 0 || m.Warnings.Count > 0)
@@ -120,13 +147,18 @@
             }
           </ul>
         }
+        @* 脚本保存的结果出在这里（WordPress .editor-notices：代码框与「更新文件」之间） *@
+        <div class="pg-templates__notices" data-np-file-notices></div>
         <p class="pg-templates__submit">
           <NpButton Type="submit" Variant="NpVariant.Primary">更新文件</NpButton>
-          @if (m.Current is { } saved)
-          {
-            <a class="pg-templates__restore" href="@(PathUrl(selected!) + "&restore=1")">还原到主题文件</a>
-            <span class="pg-templates__saved">上次保存 @Clock.Brief(saved.UpdatedAt) · 第 @saved.Version 版</span>
-          }
+          <span class="np-spinner pg-templates__spinner" data-np-file-spinner aria-hidden="true"></span>
+          <span class="pg-templates__meta">
+            @if (m.Current is { } saved)
+            {
+              <a class="pg-templates__restore" href="@(PathUrl(selected!) + "&restore=1")">还原到主题文件</a>
+              <span class="pg-templates__saved">上次保存 @Clock.Brief(saved.UpdatedAt) · 第 @saved.Version 版</span>
+            }
+          </span>
         </p>
       </form>
     }
@@ -281,8 +313,6 @@
 
         public List<(string Name, string Path, bool Overridden)> Files { get; } = [];
 
-        public bool Contains(string? path) => path is not null && (Files.Exists(f => f.Path == path) || Folders.Values.Any(f => f.Contains(path)));
-
         public static Folder Build(IEnumerable<(string Path, bool Overridden)> files)
         {
             var root = new Folder();
@@ -308,27 +338,28 @@
         }
     }
 
-    /// <summary>画一层：目录用 details（含当前文件的展开），文件是链接。</summary>
+    /// <summary>
+    /// 画一层（WordPress wp_print_theme_file_tree 的 ARIA 树）：目录是 li[role=treeitem][aria-expanded]（标签 + ul[role=group]），文件是 a[role=treeitem]。
+    /// 目录一律渲染成展开（没有脚本时都看得见），脚本初始化时收起、只展开当前文件的上级。
+    /// </summary>
     private RenderFragment Tree(Folder folder, string? selected) => __builder =>
     {
-        <ul>
-          @foreach (var (name, child) in folder.Folders)
-          {
-            <li>
-              <details class="pg-templates__folder" open="@child.Contains(selected)">
-                <summary>@name</summary>
-                @Tree(child, selected)
-              </details>
-            </li>
-          }
-          @foreach (var file in folder.Files)
-          {
-            var current = string.Equals(file.Path, selected, StringComparison.Ordinal);
-            <li class="@(current ? "is-current" : null)">
-              <a href="@PathUrl(file.Path)" aria-current="@(current ? "true" : null)">@file.Name@if (file.Overridden)
-                {<span class="pg-templates__mark">（已覆盖）</span>}</a>
-            </li>
-          }
-        </ul>
+        @foreach (var (name, child) in folder.Folders)
+        {
+          <li role="treeitem" aria-expanded="true" tabindex="-1">
+            <span class="pg-tree__label">@name<span class="np-sr">文件夹</span><span class="pg-tree__icon" aria-hidden="true"></span></span>
+            <ul role="group" class="pg-tree__group">
+              @Tree(child, selected)
+            </ul>
+          </li>
+        }
+        @foreach (var file in folder.Files)
+        {
+          var current = string.Equals(file.Path, selected, StringComparison.Ordinal);
+          <li role="none" class="@(current ? "is-current" : null)">
+            <a role="treeitem" tabindex="@(current ? "0" : "-1")" href="@PathUrl(file.Path)" aria-current="@(current ? "true" : null)">@file.Name@if (file.Overridden)
+              {<span class="pg-templates__mark">（已覆盖）</span>}</a>
+          </li>
+        }
     };
 }

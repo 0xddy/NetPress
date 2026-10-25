@@ -1,6 +1,7 @@
 // 离开确认。挂载：form[data-np-confirm-leave]（编辑页、设置页）。
 // 表单里任一控件有 input 事件就把表单标脏（data-np-dirty，样式可以认它显示「有未保存的改动」）；提交时清掉。
 // 脏的时候：关标签 / 刷新由 beforeunload 拦（浏览器自带文案）；点站内链接（增强导航不触发 beforeunload）由 confirm 拦。
+// confirm 的话缺省是 MESSAGE；表单上给了 data-np-leave-message 就用它（模板编辑器、主题设置用 WordPress 的原话）。
 
 import { closestFrom } from "./util";
 
@@ -24,7 +25,11 @@ export function init(): void {
 }
 
 function isDirty(): boolean {
-  return document.querySelector(`${FORM}[${DIRTY}]`) !== null;
+  return dirtyForm() !== null;
+}
+
+function dirtyForm(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`${FORM}[${DIRTY}]`);
 }
 
 function onInput(event: Event): void {
@@ -79,7 +84,7 @@ function onClick(event: MouseEvent): void {
     return;
   }
 
-  if (!confirm(MESSAGE)) {
+  if (!confirm(dirtyForm()?.dataset["npLeaveMessage"] ?? MESSAGE)) {
     event.preventDefault();
   }
 }

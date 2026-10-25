@@ -3,7 +3,9 @@
    版本、状态、来源、作者、需要的 NetPress 版本、许可证…、自动更新、依赖它的插件）+ 底部灰条（左边「删除」，右边主操作）。
    写操作全部提交到 POST /admin/_actions/plugins：按钮挂 form="np-plugin-actions"（action 由按钮的 name / value 给），
    自动更新自己的小隐藏表单（固定 action），删除（卸载）走独立的确认表单（?uninstall=1）。
-   /admin/plugins/add 是另一个页面：这里按插件 ID 查不到就 404，天然不会把 add 当插件 ID。 *@
+   /admin/plugins/add 是另一个页面：这里按插件 ID 查不到就 404，天然不会把 add 当插件 ID。
+   五个标签的内容都渲染出来（非当前的 hidden）：有脚本时点标签就地切换（plugin-install.js），没有脚本时 ?section= 链接照常。
+   插件列表与安装页上的「查看详情」「更多详情」用 npui 的 plugin-modal.ts 把 [data-np-modal-content] 这一块搬进 772 宽的详情窗（WordPress 的 thickbox）。 *@
 @page "/admin/plugins/{Id}"
 @inherits AdminPage
 @inject PluginDetailService Detail
@@ -24,10 +26,11 @@
   var m = _model;
 }
 
+<div data-np-modal-content>
 @* 行上的按钮共用这张表单：action 由按钮的 name / value 给 *@
 <form method="post" action="@ActionsPath" id="np-plugin-actions" class="np-sr">
   <AntiforgeryToken />
-  <input type="hidden" name="returnUrl" value="@SectionUrl(_section)" />
+  <input type="hidden" name="returnUrl" value="@SectionUrl(_section)" data-np-tab-return />
 </form>
 @if (!m.IsBuiltIn)
 {
@@ -35,7 +38,7 @@
     <AntiforgeryToken />
     <input type="hidden" name="action" value="@("auto-update:" + Id)" />
     <input type="hidden" name="enabled" value="@(m.AutoUpdate ? "0" : "1")" />
-    <input type="hidden" name="returnUrl" value="@SectionUrl(_section)" />
+    <input type="hidden" name="returnUrl" value="@SectionUrl(_section)" data-np-tab-return />
   </form>
 }
 
@@ -56,14 +59,14 @@
   <div class="pg-pinfo__title">
     <h1 class="np-h1">@m.Name</h1>
   </div>
-  <nav class="pg-pinfo__tabs" aria-label="插件信息">
+  <nav class="pg-pinfo__tabs" aria-label="插件信息" data-np-tabs="@DefaultSection">
     @foreach (var (key, label) in Sections)
     {
-      <a href="@SectionUrl(key)" class="@(key == _section ? "is-current" : null)" aria-current="@(key == _section ? "page" : null)">@label</a>
+      <a href="@SectionUrl(key)" class="@(key == _section ? "is-current" : null)" aria-current="@(key == _section ? "page" : null)" data-np-tab="@key">@label</a>
     }
   </nav>
   <div class="pg-pinfo__content">
-    <div class="pg-pinfo__fyi">
+    <div class="@NpClasses.Join("pg-pinfo__fyi", _section != DefaultSection ? "is-narrow-hidden" : null)" data-np-fyi>
       <ul>
         <li>
           <strong>版本：</strong>
@@ -148,46 +151,49 @@
       }
     </div>
 
-    <div class="pg-pinfo__section" id="@("section-" + _section)">
-      @switch (_section)
-      {
-        case "deps":
-          @Dependencies(m)
-          break;
-        case "permissions":
-          @if (m.Permissions.Count == 0)
-          {
-            <p>没有声明权限。</p>
-          }
-          else
-          {
-            <p>它在清单里声明了这些权限：</p>
-            <ul>
-              @foreach (var permission in m.Permissions)
-              {
-                <li><code>@permission</code>：@PermissionText(permission)</li>
-              }
-            </ul>
-          }
-          break;
-        case "versions":
-          @Versions(m)
-          break;
-        case "health":
-          @Health(m)
-          break;
-        default:
-          @if (m.Description is { } description)
-          {
-            <p>@description</p>
-          }
-          else
-          {
-            <p>没有说明。</p>
-          }
-          break;
-      }
-    </div>
+    @foreach (var (key, _) in Sections)
+    {
+      <div class="pg-pinfo__section" id="@("section-" + key)" data-np-section="@key" hidden="@(key != _section)">
+        @switch (key)
+        {
+          case "deps":
+            @Dependencies(m)
+            break;
+          case "permissions":
+            @if (m.Permissions.Count == 0)
+            {
+              <p>没有声明权限。</p>
+            }
+            else
+            {
+              <p>它在清单里声明了这些权限：</p>
+              <ul>
+                @foreach (var permission in m.Permissions)
+                {
+                  <li><code>@permission</code>：@PermissionText(permission)</li>
+                }
+              </ul>
+            }
+            break;
+          case "versions":
+            @Versions(m)
+            break;
+          case "health":
+            @Health(m)
+            break;
+          default:
+            @if (m.Description is { } description)
+            {
+              <p>@description</p>
+            }
+            else
+            {
+              <p>没有说明。</p>
+            }
+            break;
+        }
+      </div>
+    }
   </div>
   <div class="pg-pinfo__footer">
     <div class="pg-pinfo__footer-start">
@@ -217,10 +223,11 @@
       <button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + Id)" class="np-btn" data-np-long="正在重建站点运行时…">停用</button>
       @if (m.UpdateAvailable is { } headUpdate)
       {
-        <button type="submit" form="np-plugin-actions" name="action" value="@("update:" + Id)" class="np-btn np-btn--primary" data-np-long="正在重建站点运行时…">更新到 @headUpdate</button>
+        <button type="submit" form="np-plugin-actions" name="action" value="@("update:" + Id)" class="np-btn np-btn--primary" data-np-long="正在重建站点运行时…" data-np-plugin-update="@Id">更新到 @headUpdate</button>
       }
     }
   </div>
+</div>
 </div>
 
 @if (_uninstalling)
@@ -465,7 +472,7 @@
             @if (model.Enabled)
             {
               <input type="hidden" name="version" value="@update" form="np-plugin-actions" />
-              <button type="submit" form="np-plugin-actions" name="action" value="@("update:" + Id)" class="np-btn np-btn--sm" data-np-long="正在重建站点运行时…">现在更新</button>
+              <button type="submit" form="np-plugin-actions" name="action" value="@("update:" + Id)" class="np-btn np-btn--sm" data-np-long="正在重建站点运行时…" data-np-plugin-update="@Id">立即更新</button>
             }
           </p>
         }

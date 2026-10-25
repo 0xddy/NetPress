@@ -3,7 +3,9 @@
    已启用的行左边主题色线 + 浅底（tr.active），被熔断暂停的行左边红线 + 灰底、名称变红（tr.paused）；
    有更新、观察期、暂停原因这些 NetPress 特有的状态照 WordPress 的 .plugin-update-tr：行下面跟一行 notice inline。
    所有写操作提交到 /admin/_actions/plugins（隐藏 POST 表单，控件用 form 属性挂上去）；启停 / 更新 / 回滚 / 恢复是长操作（data-np-long）。
-   停用被依赖挡住时回到本页带 ?disable={id} 弹确认；删除（卸载）走 ?uninstall={id} 的危险对话框。 *@
+   停用被依赖挡住时回到本页带 ?disable={id} 弹确认；删除（卸载）走 ?uninstall={id} 的危险对话框。
+   有脚本时（npui behaviors/plugins.ts、live-search.ts，照 WordPress updates.js）：「立即更新」「删除」「自动更新」与批量更新 / 删除就地 Ajax 完成，
+   搜索框边输入边搜（500ms 防抖，换掉下面标了 data-np-live-* 的几块）；启用 / 停用照 WordPress 仍是整页提交（重建站点运行时的长操作对话框）。 *@
 @page "/admin/plugins"
 @inherits AdminPage
 @using System.Globalization
@@ -25,7 +27,8 @@
   var m = _model;
   var returnUrl = m.Query.Without(["disable", "uninstall"]);
 }
-@* 行操作与批量操作共用的 POST 表单：按钮与复选框用 form="np-plugin-actions" 挂上来 *@
+@* 行操作与批量操作共用的 POST 表单：按钮与复选框用 form="np-plugin-actions" 挂上来；即时搜索时整块换掉（returnUrl 与每行的自动更新表单跟着变） *@
+<div class="pg-plugins__forms">
 <form method="post" action="@Endpoints.PluginActionEndpoints.PluginsPath" id="np-plugin-actions" class="np-sr">
   <AntiforgeryToken />
   <input type="hidden" name="returnUrl" value="@returnUrl" />
@@ -40,6 +43,7 @@
     <input type="hidden" name="returnUrl" value="@returnUrl" />
   </form>
 }
+</div>
 
 <NpPageHeader Title="插件">
   <Actions>
@@ -48,6 +52,11 @@
       <NpButton Href="@AdminPaths.PluginsAdd" Size="NpSize.Sm">安装插件</NpButton>
     }
     <NpButton Type="submit" Size="NpSize.Sm" form="np-plugin-actions" name="action" value="check-updates" title="@(m.CheckedAt is { } checkedAt ? "上次检查 " + Clock.Brief(checkedAt) : "还没检查过更新")">检查更新</NpButton>
+    @* 照 WordPress 的 .subtitle：搜索时标题后面写「搜索结果：词」（即时搜索换掉它） *@
+    <span class="pg-plugins__subtitle">@if (m.Query.Search is { } searched)
+      {
+        <text>搜索结果：</text><strong>@searched</strong>
+      }</span>
   </Actions>
 </NpPageHeader>
 
@@ -79,9 +88,13 @@
     }
     <NpViews Label="按状态筛选" Items="@Views" />
     @* 照 WordPress：标签常显、280 宽、没有可见按钮（WordPress 是即时搜索；这里回车提交，按钮只给读屏） *@
-    <NpSearchBox Id="np-plugin-search" Value="@m.Query.Search" Button="搜索已安装插件" Filter />
+    <NpSearchBox Id="np-plugin-search" Value="@m.Query.Search" Button="搜索已安装插件" Filter
+                 data-np-live-search data-np-live-delay="500" data-np-live-min="2"
+                 data-np-live-target=".pg-plugins__forms|.pg-plugins__subtitle|.pg-plugins .np-views|.pg-plugins__list"
+                 data-np-live-found="找到的插件数：%d" data-np-live-none="未找到插件。试试其他搜索条件。" />
   </form>
 
+  <div class="pg-plugins__list" data-np-live-count="@m.Rows.Count">
   @BulkBar("np-bulk-action", mirror: false)
 
   <NpTable Caption="插件列表" class="pg-plugins__table">
@@ -96,7 +109,7 @@
         var id = row.Plugin.Id;
         var name = row.Plugin.Manifest.Name;
         var notices = Notices(row);
-        <tr class="@RowClass(row, notices.Count > 0)" data-plugin="@id">
+        <tr class="@RowClass(row, notices.Count > 0)" data-plugin="@id" data-name="@name" data-views="@ViewKeys(row)" data-plugin-other="@(row.OtherVersion ? "" : null)">
           <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@id" form="np-plugin-actions" aria-label="@("选择" + name)" disabled="@row.OtherVersion" /></th>
           <td class="pg-plugins__title">
             <strong>@name</strong>
@@ -113,15 +126,18 @@
             @if (CanAutoUpdate(row))
             {
               var on = row.State?.AutoUpdate == true;
-              <button type="submit" class="np-btn np-btn--link pg-plugins__auto" form="@AutoFormId(row)" aria-label="@((on ? "禁用" : "启用") + "「" + name + "」的自动更新")">@(on ? "禁用自动更新" : "启用自动更新")</button>
+              @* 照 WordPress .toggle-auto-update：有脚本时 Ajax 翻转，过程中露出转圈图标、标签写「正在启用… / 正在禁用…」，失败在格子里出错误提示 *@
+              <button type="submit" class="np-btn np-btn--link pg-plugins__auto" form="@AutoFormId(row)" aria-label="@((on ? "禁用" : "启用") + "「" + name + "」的自动更新")"
+                      data-np-auto-update="@id" data-np-auto-enabled="@(on ? "1" : "0")" data-name="@name"><span class="pg-plugins__spin" data-np-auto-spin hidden><NpIcon Name="refresh" Size="20" Filled /></span><span data-np-auto-label>@(on ? "禁用自动更新" : "启用自动更新")</span></button>
+              <div class="pg-plugins__notice pg-plugins__notice--error is-inline" data-np-auto-error hidden><p></p></div>
             }
           </td>
         </tr>
         @foreach (var notice in notices)
         {
-          <tr class="@NpClasses.Join("pg-plugins__update", row.Enabled ? "is-active" : null, row.Suspended ? "is-paused" : null)">
+          <tr class="@NpClasses.Join("pg-plugins__update", row.Enabled ? "is-active" : null, row.Suspended ? "is-paused" : null)" data-plugin="@id" data-plugin-notice="@notice">
             <td colspan="4">
-              <div class="@("pg-plugins__notice pg-plugins__notice--" + NoticeTone(notice))">@NoticeBody(row, notice)</div>
+              <div class="@NpClasses.Join("pg-plugins__notice pg-plugins__notice--" + NoticeTone(notice), notice == "update" ? "is-update" : null)" data-np-update-message="@(notice == "update" ? "" : null)">@NoticeBody(row, notice)</div>
             </td>
           </tr>
         }
@@ -131,6 +147,7 @@
   </NpTable>
 
   @BulkBar("np-bulk-action-bottom", mirror: true)
+  </div>
 </section>
 
 @if (m.DisableBlocked is { } blocked)
@@ -206,12 +223,36 @@
         _model = await Lists.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
     }
 
-    /// <summary>视图链接：「全部」总是在；其余没有插件就不列（同 WordPress）。</summary>
-    private IReadOnlyList<NpViewLink> Views => _model is null ? [] : [.. _model.Tabs.Where(static (t, i) => i == 0 || t.Count > 0 || t.IsCurrent).Select(static t => new NpViewLink(t.Label, t.Url, t.Count, t.IsCurrent))];
+    /// <summary>视图链接：「全部」总是在；其余没有插件就不列（同 WordPress）。搜索时没有当前项（WordPress 的 plugin_status=search）。</summary>
+    private IReadOnlyList<NpViewLink> Views => _model is null ? [] : [.. _model.Tabs.Where(static (t, i) => i == 0 || t.Count > 0 || t.IsCurrent).Select(t => new NpViewLink(t.Label, t.Url, t.Count, t.IsCurrent && _model.Query.Search is null))];
 
     private static bool CanAutoUpdate(PluginListRow row) => row.Enabled && !row.IsDevelopment && !row.IsBuiltIn;
 
     private static string AutoFormId(PluginListRow row) => "np-auto-" + row.Plugin.Id.Replace('.', '-');
+
+    /// <summary>这一行算进了哪些视图（脚本删掉这一行后把它们的计数各减一；「全部」另算）。</summary>
+    private static string ViewKeys(PluginListRow row) => string.Join(' ', new[]
+    {
+        row.Enabled ? PluginListService.Filters.Enabled : null,
+        !row.Enabled && !row.OtherVersion ? PluginListService.Filters.Disabled : null,
+        row.IsBuiltIn ? PluginListService.Filters.BuiltIn : null,
+        row.IsInstalled ? PluginListService.Filters.Installed : null,
+        row.IsDevelopment ? PluginListService.Filters.Development : null,
+        row.UpdateAvailable is not null ? PluginListService.Filters.Updates : null,
+        row.Suspended ? PluginListService.Filters.Suspended : null,
+    }.Where(static k => k is not null));
+
+    /// <summary>
+    /// 「删除」：没有脚本时去 ?uninstall={id} 的确认对话框；有脚本时照 WordPress 先 confirm 再 Ajax 删。
+    /// 只装了这一个版本时连数据一起删（「您确定要删除 X 及其数据吗？」）；同一个插件还有别的版本行时只删这一行的版本、不动数据。
+    /// </summary>
+    private RenderFragment DeleteLink(PluginListRow row, string uninstallUrl) => __builder =>
+    {
+        var id = row.Plugin.Id;
+        var name = row.Plugin.Manifest.Name;
+        var single = _model!.Rows.Count(r => r.Plugin.Id == id) <= 1;
+        <span><a class="is-danger" href="@uninstallUrl" aria-label="@("删除" + name)" data-np-plugin-delete="@id" data-name="@(single ? name : name + " " + row.Version)" data-np-delete-data="@(single ? "1" : "0")" data-np-version="@(single ? null : row.Version)">删除</a></span>
+    };
 
     private static string? RowClass(PluginListRow row, bool hasNotice) => NpClasses.Join(
         row.Suspended ? "is-paused" : row.Enabled ? "is-active" : "is-inactive",
@@ -255,11 +296,16 @@
         </NpToolbar>
     };
 
-    private static readonly RenderFragment BulkOptions = __builder =>
+    private RenderFragment BulkOptions => __builder =>
     {
         <option value="">批量操作</option>
         <option value="bulk-enable">启用</option>
         <option value="bulk-disable">停用</option>
+        @if (!_model!.Immutable)
+        {
+          <option value="bulk-update">更新</option>
+          <option value="bulk-delete">删除</option>
+        }
         <option value="bulk-auto-update-on">启用自动更新</option>
         <option value="bulk-auto-update-off">禁用自动更新</option>
     };
@@ -275,7 +321,7 @@
         {
             if (!m.Immutable)
             {
-                <span><a class="is-danger" href="@uninstallUrl" aria-label="@("删除" + name + " " + row.Version)">删除</a></span>
+                <span><a class="is-danger" href="@uninstallUrl" aria-label="@("删除" + name + " " + row.Version)" data-np-plugin-delete="@id" data-name="@(name + " " + row.Version)" data-np-version="@row.Version" data-np-delete-data="0">删除</a></span>
             }
         }
         else if (row.Suspended)
@@ -283,7 +329,7 @@
             <span><button type="submit" form="np-plugin-actions" name="action" value="@("resume:" + id)" class="is-danger" aria-label="@("恢复" + name)" data-np-long="正在重建站点运行时…">恢复</button></span>
             @if (row.IsInstalled && !m.Immutable)
             {
-                <span><a class="is-danger" href="@uninstallUrl" aria-label="@("删除" + name)">删除</a></span>
+                @DeleteLink(row, uninstallUrl)
             }
         }
         else if (row.Enabled)
@@ -303,7 +349,7 @@
             <span><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + id)" aria-label="@("启用" + name)" data-np-long="正在重建站点运行时…">启用</button></span>
             @if (row.IsInstalled && !m.Immutable)
             {
-                <span><a class="is-danger" href="@uninstallUrl" aria-label="@("删除" + name)">删除</a></span>
+                @DeleteLink(row, uninstallUrl)
             }
         }
     };
@@ -312,7 +358,7 @@
     private RenderFragment Meta(PluginListRow row) => __builder =>
     {
         var manifest = row.Plugin.Manifest;
-        <span>@row.Version 版本</span>
+        <span><span data-np-plugin-version>@row.Version</span> 版本</span>
         @if (!row.IsInstalled)
         {
             <span>@row.OriginLabel</span>
@@ -334,7 +380,7 @@
         }
         @if (!row.OtherVersion)
         {
-            <span><a href="@AdminPaths.PluginDetail(row.Plugin.Id)" aria-label="@("关于 " + manifest.Name + " 的更多信息")">查看详情</a></span>
+            <span><a href="@AdminPaths.PluginDetail(row.Plugin.Id)" aria-label="@("关于 " + manifest.Name + " 的更多信息")" data-np-plugin-modal data-title="@manifest.Name">查看详情</a></span>
         }
     };
 
@@ -377,12 +423,11 @@
                 <p>@name 出错太多，已自动暂停@(reason is { Length: > 0 } ? "：" + reason : "")@(row.State?.SuspendedAt is { } at ? "（" + Clock.Brief(at) + "）" : "")。修好后点「恢复」。</p>
                 break;
             case "update":
-                <p>
-                  有新版本的 @name 可用。<a href="@AdminPaths.PluginDetail(row.Plugin.Id)">查看 @row.UpdateAvailable 版本详情</a>@if (!_model!.Immutable)
+                @* 照 WordPress .update-message：前面一个更新图标（更新中转圈、更新完是对勾、失败是错误）；脚本只换后面那段文字 *@
+                <p><span class="pg-plugins__icon" aria-hidden="true"><NpIcon Name="refresh" Size="20" Filled class="pg-plugins__icon-update" /><NpIcon Name="check" Size="20" class="pg-plugins__icon-done" /><NpIcon Name="error" Size="20" class="pg-plugins__icon-error" /></span><span data-np-notice-text>@name 有新版本可用。<a href="@AdminPaths.PluginDetail(row.Plugin.Id)" data-np-plugin-modal data-title="@name" aria-label="@("查看 " + name + " " + row.UpdateAvailable + " 版本的详情")">查看版本 @row.UpdateAvailable 详情</a>@if (!_model!.Immutable)
                   {
-                    <text>或</text><button type="submit" class="pg-plugins__inline-btn" form="np-plugin-actions" name="action" value="@("update:" + row.Plugin.Id)" aria-label="@("更新 " + name + " 到 " + row.UpdateAvailable)" data-np-long="正在更新并重建站点运行时…">现在更新</button>
-                  }。
-                </p>
+                    <text>或</text><button type="submit" class="pg-plugins__inline-btn" form="np-plugin-actions" name="action" value="@("update:" + row.Plugin.Id)" aria-label="@("立即更新「" + name + "」")" data-np-long="正在更新并重建站点运行时…" data-np-plugin-update="@row.Plugin.Id">立即更新</button>
+                  }。</span></p>
                 break;
             default:
                 <p>刚更新，观察到 @Clock.Local(row.Observation!.Until).ToString("HH:mm", CultureInfo.InvariantCulture)；期间出错会自动回滚到上一版本。</p>

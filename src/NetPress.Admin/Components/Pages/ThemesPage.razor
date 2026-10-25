@@ -1,7 +1,9 @@
 @* 主题（照 WordPress themes.php）：标题旁灰底计数；右边「搜索已安装主题」；三列主题卡片（截图 3:2、底部主题名条）。
-   当前主题排第一，底部是主题色条「已启用：名称」+「自定义」（去主题设置）；其余卡片悬停时截图上浮出「主题详情」、底部右侧出「启用」「实时预览」。
-   点卡片打开主题详情浮层（?theme={id}，服务端渲染：左截图、右名称版本说明，上方左右切换与关闭，底部操作条），关闭就是回到列表。
-   NetPress 不能从后台装主题（主题放进 themes/ 目录），所以没有 WordPress 的「安装主题」按钮与虚线卡。
+   当前主题排第一，底部是主题色条「已启用：名称」+「自定义」（去主题设置）；其余卡片悬停时截图变淡、上浮「主题详情」、底部右侧出「启用」「实时预览」。
+   每个主题的详情浮层（左截图、右名称版本说明，上方左右切换与关闭，底部操作条）都渲染出来，?theme={id} 指定的那个显示、其余 hidden。
+   有脚本时（npui behaviors/themes.ts，照 theme.js）：搜索边输入边筛（500ms）；点卡片就地打开浮层（pushState ?theme=），‹ › 与 Alt+← / → 换主题，
+   Esc / 关闭 130ms 淡出后回到列表、焦点回到卡片，Tab 在浮层里循环。没有脚本时卡片、箭头、关闭都是链接，搜索是 GET 表单，服务端照样渲染。
+   NetPress 不能从后台装或删主题（主题放进 themes/ 目录），所以没有 WordPress 的「安装主题」按钮、虚线卡与「删除」。
    预览浮条见 Components/Shell/ThemePreviewBar.razor（挂在 AdminLayout 里，不在这页单独画）。 *@
 @page "/admin/themes"
 @inherits AdminPage
@@ -19,23 +21,25 @@
 }
 <NpPageHeader Title="主题">
   <Actions>
-    <span class="pg-themes__count" aria-label="@($"共 {_model.Themes.Count} 个主题")">@_model.Themes.Count</span>
+    <span class="pg-themes__count" aria-label="@($"共 {_shown.Count} 个主题")" data-np-theme-count>@_shown.Count</span>
   </Actions>
 </NpPageHeader>
 
-<form method="get" action="@ListPath" class="pg-themes__search" role="search">
-  <NpSearchBox Id="np-theme-search" Value="@Query" Button="搜索已安装主题" Filter />
-</form>
-
-@if (_shown.Count == 0)
+@if (_model.Themes.Count > 1)
 {
-  <p class="pg-themes__none">未找到主题。请重新搜索。</p>
+  @* 只有一个主题时不出搜索框（同 WordPress） *@
+  <form method="get" action="@ListPath" class="pg-themes__search" role="search">
+    <NpSearchBox Id="np-theme-search" Value="@Query" Button="搜索已安装主题" Filter data-np-theme-search />
+  </form>
 }
-<div class="pg-themes">
-  @foreach (var theme in _shown)
+
+<p class="pg-themes__none" data-np-theme-none hidden="@(_shown.Count > 0)">未找到主题，请重新搜索。</p>
+<div class="pg-themes" data-np-themes>
+  @foreach (var theme in _model.Themes)
   {
-    <div class="@NpClasses.Join("pg-theme", theme.IsActive ? "is-active" : null)" aria-labelledby="@TitleId(theme.Id)">
-      <a class="pg-theme__shot" href="@DetailUrl(theme.Id)" aria-label="@("主题详情：" + theme.Name)">
+    <div class="@NpClasses.Join("pg-theme", theme.IsActive ? "is-active" : null)" aria-labelledby="@TitleId(theme.Id)" hidden="@(!_shown.Contains(theme))"
+         data-np-theme="@theme.Id" data-name="@theme.Name" data-search="@SearchText(theme)">
+      <a class="pg-theme__shot" href="@DetailUrl(theme.Id)" aria-label="@("主题详情：" + theme.Name)" data-np-theme-more>
         @if (theme.Screenshot is { } shot)
         {
           <img src="@shot" alt="" loading="lazy" />
@@ -66,7 +70,7 @@
           else
           {
             @Activate(theme, primary: false)
-            @Preview(theme, primary: true)
+            @Preview(theme, primary: true, returnUrl: ListUrl)
           }
         </div>
       </div>
@@ -74,26 +78,27 @@
   }
 </div>
 
-@if (_detail is { } detail)
+@foreach (var detail in _model.Themes)
 {
   var index = _shown.IndexOf(detail);
   var previous = index > 0 ? _shown[index - 1] : null;
   var next = index >= 0 && index < _shown.Count - 1 ? _shown[index + 1] : null;
-  <div class="@NpClasses.Join("pg-overlay", detail.IsActive ? "is-active" : null)">
-    @* 关闭照 WordPress theme.js：fadeOut(130) 再回到列表；Esc 也能关 *@
-    <a class="pg-overlay__backdrop" href="@ListUrl" tabindex="-1" aria-hidden="true" data-np-fade-leave=".pg-overlay" data-np-fade-ms="130"></a>
-    <div class="pg-overlay__wrap" role="dialog" aria-modal="true" aria-labelledby="pg-overlay-name">
+  var nameId = "pg-overlay-name-" + detail.Id;
+  <div class="@NpClasses.Join("pg-overlay", detail.IsActive ? "is-active" : null)" data-np-theme-overlay="@detail.Id" hidden="@(_detail != detail)">
+    @* 点背景、点关闭或按 Esc：照 WordPress theme.js 淡出 130ms 再回到列表（没有脚本时就是链接） *@
+    <a class="pg-overlay__backdrop" href="@ListUrl" tabindex="-1" aria-hidden="true" data-np-theme-close></a>
+    <div class="pg-overlay__wrap" role="dialog" aria-modal="true" aria-labelledby="@nameId" tabindex="0">
       <div class="pg-overlay__header">
-        @Nav(previous, "chevron-left", "显示上一个主题")
-        @Nav(next, "chevron-right", "显示下一个主题")
-        <a class="pg-overlay__close" href="@ListUrl" data-np-fade-leave=".pg-overlay" data-np-fade-ms="130" data-np-esc><NpIcon Name="close" Size="22" /><span class="np-sr">关闭详情对话框</span></a>
+        @Nav(detail, previous, "prev", "chevron-left", "显示上一个主题")
+        @Nav(detail, next, "next", "chevron-right", "显示下一个主题")
+        <a class="pg-overlay__close" href="@ListUrl" data-np-theme-close><NpIcon Name="close" Size="22" /><span class="np-sr">关闭详情对话框</span></a>
       </div>
       <div class="pg-overlay__about">
         <div class="pg-overlay__shots">
           <div class="pg-overlay__shot">
             @if (detail.Screenshot is { } shot)
             {
-              <img src="@shot" alt="@(detail.Name + " 截图")" />
+              <img src="@shot" alt="@(detail.Name + " 截图")" loading="lazy" />
             }
             else
             {
@@ -110,7 +115,7 @@
           {
             <span class="pg-overlay__current">正在预览</span>
           }
-          <h2 class="pg-overlay__name" id="pg-overlay-name">@detail.Name<span class="pg-overlay__version">版本：@detail.Version</span></h2>
+          <h2 class="pg-overlay__name" id="@nameId">@detail.Name<span class="pg-overlay__version">版本：@detail.Version</span></h2>
           <p class="pg-overlay__author">主题 ID：<code>@detail.Id</code></p>
           @if (detail.Description is { Length: > 0 } description)
           {
@@ -145,7 +150,7 @@
         {
           @if (!detail.ParentMissing)
           {
-            @Preview(detail, primary: true, large: true)
+            @Preview(detail, primary: true, returnUrl: DetailUrl(detail.Id), large: true)
             @Activate(detail, primary: false, large: true)
           }
           <a class="np-btn" href="@AdminPaths.ThemeSettings(detail.Id)">设置</a>
@@ -183,9 +188,7 @@
         var q = Query?.Trim();
         _shown = string.IsNullOrEmpty(q)
             ? [.. _model.Themes]
-            : [.. _model.Themes.Where(t => t.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || t.Id.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || (t.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))];
+            : [.. _model.Themes.Where(t => Matches(SearchText(t), q))];
         _detail = Theme is { Length: > 0 } id ? _model.Themes.FirstOrDefault(t => t.Id == id) : null;
     }
 
@@ -195,19 +198,18 @@
 
     private static string TitleId(string themeId) => "pg-theme-" + themeId;
 
-    /// <summary>做完回到哪里：在详情浮层里就回到浮层。</summary>
-    private string ReturnUrl => _detail is { } detail ? DetailUrl(detail.Id) : ListUrl;
+    /// <summary>搜索比对的文字：名称、ID、说明、父主题（脚本与服务端用同一份）。</summary>
+    private static string SearchText(ThemeRow theme) => string.Join(' ', new[] { theme.Name, theme.Id, theme.Description, theme.Parent }.Where(static s => !string.IsNullOrEmpty(s)));
 
-    private RenderFragment Nav(ThemeRow? target, string icon, string label) => __builder =>
+    /// <summary>空格分开的每个词都要出现（WordPress 的搜索把空格当成「并且」）。</summary>
+    private static bool Matches(string haystack, string term) =>
+        term.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).All(word => haystack.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>浮层头部的上一个 / 下一个：没有脚本时是链接；到头的灰掉（aria-disabled、不进 Tab 顺序），脚本按当前可见的卡片重算。</summary>
+    private RenderFragment Nav(ThemeRow current, ThemeRow? target, string direction, string icon, string label) => __builder =>
     {
-        if (target is null)
-        {
-            <span class="pg-overlay__nav is-disabled" aria-hidden="true"><NpIcon Name="@icon" Size="20" /></span>
-        }
-        else
-        {
-            <a class="pg-overlay__nav" href="@DetailUrl(target.Id)"><NpIcon Name="@icon" Size="20" /><span class="np-sr">@label</span></a>
-        }
+        <a class="@NpClasses.Join("pg-overlay__nav", target is null ? "is-disabled" : null)" href="@(target is null ? DetailUrl(current.Id) : DetailUrl(target.Id))"
+           aria-disabled="@(target is null ? "true" : "false")" tabindex="@(target is null ? "-1" : null)" data-np-theme-nav="@direction"><NpIcon Name="@icon" Size="20" /><span class="np-sr">@label</span></a>
     };
 
     /// <summary>「启用」：带程序集的主题先确认（会重建站点运行时）。</summary>
@@ -225,12 +227,12 @@
         </form>
     };
 
-    /// <summary>「实时预览」（只对自己生效的预览 cookie）；正在预览的换成「结束预览」。</summary>
-    private RenderFragment Preview(ThemeRow theme, bool primary, bool large = false) => __builder =>
+    /// <summary>「实时预览」（只对自己生效的预览 cookie）；正在预览的换成「结束预览」。做完回到 returnUrl（卡片上回列表，浮层里回这个浮层）。</summary>
+    private RenderFragment Preview(ThemeRow theme, bool primary, string returnUrl, bool large = false) => __builder =>
     {
         <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath">
           <AntiforgeryToken />
-          <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+          <input type="hidden" name="returnUrl" value="@returnUrl" />
           @if (theme.IsPreviewing)
           {
             <button type="submit" name="action" value="stop-preview" class="@NpClasses.Join("np-btn", large ? null : "np-btn--sm")">结束预览</button>

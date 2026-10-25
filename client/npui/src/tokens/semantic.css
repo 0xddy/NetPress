@@ -112,6 +112,9 @@
   --npa-danger-solid-hover: var(--npa-red-700);
   --npa-danger-solid-active: var(--npa-red-700);
   --npa-success-on-dark: var(--npa-green-500);
+  --npa-row-deleted: var(--npa-red-200);        /* Ajax 删掉的行先变这个底色再淡出 */
+  --npa-update-icon: var(--npa-red-450);        /* 「有新版本」「正在更新」的更新图标 */
+  --npa-updated-icon: var(--npa-green-400);     /* 「已更新！」「已安装！」的对勾 */
   --npa-danger-on-dark: var(--npa-red-450);
   --npa-warning-on-dark: var(--npa-yellow-500);
   --npa-info-on-dark: var(--npa-blue-300);

@@ -17,8 +17,10 @@ import * as dismiss from "./behaviors/dismiss";
 import * as editor from "./behaviors/editor";
 import * as health from "./behaviors/health";
 import * as hint from "./behaviors/hint";
+import * as fileEditor from "./behaviors/file-editor";
 import * as leave from "./behaviors/leave";
 import * as lists from "./behaviors/lists";
+import * as liveSearch from "./behaviors/live-search";
 import * as longOps from "./behaviors/long";
 import * as mediaField from "./behaviors/media-field";
 import * as mediaPicker from "./behaviors/media-picker";
@@ -26,13 +28,19 @@ import * as modulePage from "./behaviors/module";
 import * as permalinks from "./behaviors/permalinks";
 import * as options from "./behaviors/options";
 import * as password from "./behaviors/password";
+import * as pluginInstall from "./behaviors/plugin-install";
+import * as pluginModal from "./behaviors/plugin-modal";
+import * as plugins from "./behaviors/plugins";
 import * as postbox from "./behaviors/postbox";
 import * as progress from "./behaviors/progress";
 import * as reveal from "./behaviors/reveal";
+import * as saveState from "./behaviors/save-state";
 import * as sidebar from "./behaviors/sidebar";
 import * as slide from "./behaviors/slide";
+import * as themes from "./behaviors/themes";
 import * as toast from "./behaviors/toast";
 import * as toggle from "./behaviors/toggle";
+import * as tree from "./behaviors/tree";
 
 import type { MediaChoice, PickOptions } from "./behaviors/media-picker";
 import type { ToastOptions } from "./behaviors/toast";
@@ -70,6 +78,14 @@ function init(): void {
   toast.init();
   leave.init();
   lists.init();
+  liveSearch.init();
+  plugins.init();
+  pluginInstall.init();
+  pluginModal.init();
+  themes.init();
+  tree.init();
+  fileEditor.init();
+  saveState.init();
   longOps.init();
   editor.init();
   copy.init();
@@ -114,4 +130,6 @@ if (document.readyState === "loading") {
 
 // 增强导航换掉 DOM 之后重新对齐（blazor.web.js 既派发 DOM 事件，也有自己的 addEventListener）
 document.addEventListener("blazor:enhancedload", schedule);
+// 行为层自己换了一块服务端渲染的内容（即时搜索、弹窗载入）之后也对齐一次
+document.addEventListener("np:content-replaced", schedule);
 window.Blazor?.addEventListener?.("enhancedload", schedule);

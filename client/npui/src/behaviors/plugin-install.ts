@@ -1,0 +1,159 @@
+// 安装插件页（照 WordPress plugin-install.php：plugin-install.js + updates.js + common.js）。
+// - [data-np-upload-toggle="<上传区 id>"]（标题旁「上传插件」）：有脚本时是开关按钮（role=button、aria-expanded），就地显示 / 藏起上传区，不跳页、没有动画。
+// - form[data-np-upload-form]：没选文件时「立即安装」灰掉（common.js 的 wp-upload-form）。
+// - [data-np-plugin-install="id"]（卡片上的「立即安装」）：Ajax 装（缺省选项：最新稳定版、查漏洞库、不启用），按钮依次是
+//   「正在安装…」（转圈）→「已安装！」（对勾，灰掉）→ 1 秒后换成主按钮「启用」（卡片里预先放好的 [data-np-plugin-activate] 提交按钮，长操作）；
+//   失败时按钮写「安装失败」并灰掉，卡片底部出一条可关闭的错误提示（审计能强制越过的，提示里给「安装选项」链接去带选项的对话框）。读屏逐步播报。
+
+import { enqueue, post, REQUEST_FAILED } from "./plugins";
+import { speak } from "./speak";
+import { closestFrom, make } from "./util";
+
+let installed = false;
+
+/** 装上（幂等）。 */
+export function init(): void {
+  if (!installed) {
+    installed = true;
+    document.addEventListener("click", onClick);
+    document.addEventListener("change", onChange);
+  }
+
+  for (const toggle of document.querySelectorAll<HTMLElement>("[data-np-upload-toggle]")) {
+    const target = document.getElementById(toggle.dataset["npUploadToggle"] ?? "");
+    if (target !== null) {
+      toggle.setAttribute("role", "button");
+      toggle.setAttribute("aria-expanded", target.hidden ? "false" : "true");
+      toggle.setAttribute("aria-controls", target.id);
+    }
+  }
+
+  for (const form of document.querySelectorAll<HTMLFormElement>("form[data-np-upload-form]")) {
+    syncUpload(form);
+  }
+}
+
+/** 没选文件就灰掉提交按钮。 */
+function syncUpload(form: HTMLFormElement): void {
+  const empty = [...form.querySelectorAll<HTMLInputElement>("input[type='file']")].every((input) => input.value.length === 0);
+  for (const button of form.querySelectorAll<HTMLButtonElement>("button[type='submit'], input[type='submit']")) {
+    button.disabled = empty;
+  }
+}
+
+function onChange(event: Event): void {
+  const form = closestFrom<HTMLFormElement>(event.target, "form[data-np-upload-form]");
+  if (form !== null && event.target instanceof HTMLInputElement && event.target.type === "file") {
+    syncUpload(form);
+  }
+}
+
+function onClick(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+    return;
+  }
+
+  const toggle = closestFrom(event.target, "[data-np-upload-toggle]");
+  if (toggle !== null) {
+    const target = document.getElementById(toggle.dataset["npUploadToggle"] ?? "");
+    if (target !== null) {
+      event.preventDefault();
+      target.hidden = !target.hidden;
+      toggle.setAttribute("aria-expanded", target.hidden ? "false" : "true");
+    }
+
+    return;
+  }
+
+  const button = closestFrom(event.target, "[data-np-plugin-install]");
+  if (button !== null) {
+    event.preventDefault();
+    if (button.getAttribute("aria-disabled") !== "true") {
+      void install(button);
+    }
+  }
+}
+
+function setButton(button: HTMLElement, state: "installing" | "installed" | "failed", text: string, label: string): void {
+  button.classList.remove("is-updating", "is-installed", "is-failed");
+  button.classList.add(state === "installing" ? "is-updating" : state === "installed" ? "is-installed" : "is-failed");
+  const slot = button.querySelector<HTMLElement>("[data-np-button-text]") ?? button;
+  slot.textContent = text;
+  button.setAttribute("aria-label", label);
+  if (state !== "installing") {
+    button.setAttribute("aria-disabled", "true");
+  }
+}
+
+async function install(button: HTMLElement): Promise<void> {
+  if (button.classList.contains("is-updating")) {
+    return;
+  }
+
+  const id = button.dataset["npPluginInstall"] ?? "";
+  const name = button.dataset["name"] ?? id;
+  const card = button.closest<HTMLElement>("[data-np-card]");
+  card?.querySelector("[data-np-card-error]")?.remove();
+  card?.classList.remove("is-failed");
+  setButton(button, "installing", "正在安装…", `正在安装「${name}」…`);
+  speak("正在安装…请稍等。");
+  const body = await enqueue(() => post({
+    action: `install:${id}`,
+    source: button.dataset["npSource"] ?? "",
+    version: "",
+    audit: "1",
+  }, button.dataset["npForm"] ?? "np-plugin-actions"));
+  if (!body.success) {
+    const message = `安装失败：${body.error ?? REQUEST_FAILED}`;
+    setButton(button, "failed", "安装失败", `「${name}」安装失败`);
+    card?.classList.add("is-failed");
+    card?.append(errorNotice(message, body.canForce === true ? button.getAttribute("href") : null));
+    speak(message, "assertive");
+    return;
+  }
+
+  setButton(button, "installed", "已安装！", `「${body.pluginName ?? name}」安装完成！`);
+  speak("安装成功完成。");
+  // WordPress 装完 1 秒后查依赖、把按钮换成「启用」；NetPress 启用时自己检查依赖，这里直接换
+  window.setTimeout(() => {
+    const activate = card?.querySelector<HTMLElement>("[data-np-plugin-activate]");
+    if (activate === null || activate === undefined) {
+      return;
+    }
+
+    const item = activate.closest<HTMLElement>("[data-np-plugin-activate-item]") ?? activate;
+    item.hidden = false;
+    const own = button.closest<HTMLElement>("li");
+    if (own !== null) {
+      own.hidden = true;
+    }
+
+    if (document.activeElement === button) {
+      activate.focus();
+    }
+  }, 1000);
+}
+
+/** 卡片底部的错误提示（.notice.notice-error.notice-alt.is-dismissible），关闭照 common.js 先淡出再收起。 */
+function errorNotice(message: string, optionsUrl: string | null): HTMLElement {
+  const notice = make("div", "np-banner np-banner--danger pg-card__notice");
+  notice.setAttribute("role", "alert");
+  notice.setAttribute("data-np-dismiss", "");
+  notice.setAttribute("data-np-card-error", "");
+  const body = make("div", "np-banner__body");
+  const text = make("p", "np-banner__text", message);
+  if (optionsUrl !== null) {
+    const link = make("a", undefined, "安装选项");
+    link.href = optionsUrl;
+    text.append(" ", link);
+  }
+
+  body.append(text);
+  const close = make("button", "np-icon-btn np-icon-btn--sm np-banner__close");
+  close.type = "button";
+  close.setAttribute("data-np-dismiss-button", "");
+  close.setAttribute("aria-label", "忽略此通知。");
+  close.innerHTML = '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
+  notice.append(body, close);
+  return notice;
+}

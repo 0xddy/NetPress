@@ -42,6 +42,7 @@
   --npa-green-600: #00A32A;
   --npa-green-700: #007017;
   --npa-green-50: #EFF9F1;
+  --npa-green-400: #68DE7C;   /* WordPress 的「已更新」对勾 */
   --npa-yellow-500: #F0B849;
   --npa-yellow-600: #DBA617;
   --npa-yellow-800: #8A5A00;
@@ -52,6 +53,7 @@
   --npa-red-600: #B32D2E;
   --npa-red-700: #9E1313;
   --npa-red-50: #FCF0F0;
+  --npa-red-200: #FAAFAA;     /* WordPress 删除行的红底（wp-lists / updates.js） */
 
   /* 交互里才出现的颜色（WordPress 的 jQuery 底色闪烁、forms.css 的密码强度与大写锁定、wp-tooltip.css） */
   --npa-yellow-25: #FFFBE5;  /* 快速草稿新建的那条（dashboard.js highlightLatestPost） */

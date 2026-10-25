@@ -2,7 +2,9 @@
    选项（清单 options 声明，按 group 分节，节标题 h2 + 左标签表，走内容字段的同一套编辑器）、风格变体、全局样式（设计令牌 + 自定义 CSS）、
    区域（阶段 6 只做纯文本填入与清空）。四组各一张 Blazor 命名表单，POST 那次也先渲染出全部表单（非当前的标签面板 hidden）；
    没通过时用户填的值与逐字段错误留在页面，成功就写闪存 cookie 并回到本页。底部「保存更改」照 WordPress 的 p.submit。
-   「重置为默认」是 ?reset=1 的危险确认，清空这个主题存的设置（区域内容不动）。 *@
+   「重置为默认」是 ?reset=1 的危险确认，清空这个主题存的设置（区域内容不动）。
+   有脚本时（npui save-state.ts、leave.ts，照定制器的「发布 / 已发布」）：没改动时「保存更改」写「已保存」并灰掉，一改就可点；
+   改了没存就切标签、点别处或关页面，先问「离开这个页面，您所做的更改将丢失。」。 *@
 @page "/admin/themes/{Id}/settings"
 @inherits AdminPage
 @using NetPress.Contents.Fields
@@ -48,7 +50,7 @@
 
 <NpTabs Id="np-theme-tabs" Label="设置分组" Value="@m.Tab" class="pg-ts__tabs">
   <NpTab Value="@ThemeSettingsTabs.Options" Label="选项" Href="@Url(ThemeSettingsTabs.Options)">
-    <form method="post" @formname="options" @onsubmit="SaveOptionsAsync" data-np-confirm-leave class="pg-ts">
+    <form method="post" @formname="options" @onsubmit="SaveOptionsAsync" data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-ts">
       <AntiforgeryToken />
       @if (m.Groups.Count == 0)
       {
@@ -86,13 +88,13 @@
             }
           </div>
         }
-        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary">保存更改</NpButton></p>
+        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">保存更改</NpButton></p>
       }
     </form>
   </NpTab>
 
   <NpTab Value="@ThemeSettingsTabs.Variation" Label="风格变体" Href="@Url(ThemeSettingsTabs.Variation)">
-    <form method="post" @formname="variation" @onsubmit="SaveVariationAsync" class="pg-ts">
+    <form method="post" @formname="variation" @onsubmit="SaveVariationAsync" data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-ts">
       <AntiforgeryToken />
       @if (m.Variations.Count <= 1)
       {
@@ -105,13 +107,13 @@
             <NpRadioGroup Name="@ThemeSettingsService.VariationField" Options="VariationOptions(m)" Value="@(m.Stored.Variation ?? "")" aria-label="风格变体" />
           </NpSettingsRow>
         </NpSettings>
-        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary">保存更改</NpButton></p>
+        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">保存更改</NpButton></p>
       }
     </form>
   </NpTab>
 
   <NpTab Value="@ThemeSettingsTabs.Styles" Label="全局样式" Href="@Url(ThemeSettingsTabs.Styles)">
-    <form method="post" @formname="styles" @onsubmit="SaveStylesAsync" data-np-confirm-leave class="pg-ts">
+    <form method="post" @formname="styles" @onsubmit="SaveStylesAsync" data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-ts">
       <AntiforgeryToken />
       @foreach (var group in m.Tokens)
       {
@@ -132,7 +134,7 @@
           <textarea class="np-textarea np-mono" id="np-theme-css" name="@ThemeSettingsService.CssField" rows="8" aria-describedby="np-theme-css-help">@m.Css</textarea>
         </NpSettingsRow>
       </NpSettings>
-      <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary">保存更改</NpButton></p>
+      <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">保存更改</NpButton></p>
     </form>
   </NpTab>
 
@@ -362,6 +364,12 @@
         AdminPaths.ThemeSettings(Id) + "?tab=" + tab + (reset ? "&reset=1" : "");
 
     private static IReadOnlyList<FieldDefinition> One(FieldDefinition field) => [field];
+
+    /// <summary>改了没存就离开时的问话（WordPress 定制器与文件编辑器的原话）。</summary>
+    private const string LeaveMessage = "离开这个页面，您所做的更改将丢失。";
+
+    /// <summary>保存按钮一开始的状态：带着没存上的值回来时就是「有改动」。</summary>
+    private string SaveState => _model is { Errors.Count: > 0 } ? "dirty" : "clean";
 
     private static string TokenId(ThemeTokenInput token) =>
         "np-theme-" + token.Name.Replace('.', '-');

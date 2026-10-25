@@ -1,39 +1,46 @@
-// 给读屏播报一句话（WordPress 的 wp.a11y.speak）：页面上放两个视觉隐藏的实时区域（polite / assertive），
-// 播报前先把两个都清空；和上一句一字不差时末尾补一个不换行空格，读屏才会再读一遍（同 wp-a11y 的 filterMessage）。
-// 没有要挂的属性；别的行为 import { speak } 来用。
+// 读屏播报（照 WordPress 的 wp.a11y.speak）：body 末尾两个只给读屏的实时区域（polite / assertive），
+// 每次先清空再写，同一句话连说两遍也会读；文字去掉 HTML 标签与多余空白。行为层里 Ajax 动作的结果都从这里播报。
 
 import { make } from "./util";
 
 const IDS = { polite: "np-a11y-speak-polite", assertive: "np-a11y-speak-assertive" } as const;
 
+/** 读屏的礼貌程度。 */
+export type Politeness = keyof typeof IDS;
+
 let previous = "";
 
-function region(live: "polite" | "assertive"): HTMLElement {
-  const existing = document.getElementById(IDS[live]);
+function region(politeness: Politeness): HTMLElement {
+  const existing = document.getElementById(IDS[politeness]);
   if (existing !== null) {
     return existing;
   }
 
   const element = make("div", "np-sr");
-  element.id = IDS[live];
-  element.setAttribute("aria-live", live);
+  element.id = IDS[politeness];
+  element.setAttribute("aria-live", politeness);
   element.setAttribute("aria-relevant", "additions text");
   element.setAttribute("aria-atomic", "true");
   document.body.append(element);
   return element;
 }
 
-/** 播报一句话；assertive 用于出错与需要立刻知道的事。 */
-export function speak(message: string, live: "polite" | "assertive" = "polite"): void {
-  const polite = region("polite");
-  const assertive = region("assertive");
-  polite.textContent = "";
-  assertive.textContent = "";
+/** 让读屏读一句话（缺省 polite；出错用 assertive）。 */
+export function speak(message: string, politeness: Politeness = "polite"): void {
   let text = message.replace(/<[^<>]+>/g, " ").replace(/\s+/g, " ").trim();
+  if (text.length === 0) {
+    return;
+  }
+
+  // 同一句话连着说：补一个不换行空格，读屏才当成新内容
   if (text === previous) {
     text += " ";
   }
 
   previous = text;
-  (live === "assertive" ? assertive : polite).textContent = text;
+  for (const key of Object.keys(IDS) as Politeness[]) {
+    region(key).textContent = "";
+  }
+
+  region(politeness).textContent = text;
 }

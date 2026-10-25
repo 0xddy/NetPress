@@ -33,7 +33,13 @@ public sealed partial class TemplateEditorTests
         Assert.Contains("?path=parts%2Fheader.liquid\"", empty.Body, StringComparison.Ordinal);
         Assert.Contains("?path=layouts%2Fbase.liquid\"", empty.Body, StringComparison.Ordinal);
         Assert.Contains("?path=templates%2Fsearch.liquid\"", empty.Body, StringComparison.Ordinal);
-        Assert.Contains("<h3 class=\"pg-templates__layer\">核心</h3>", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("<h3 class=\"pg-templates__layer\" id=\"pg-templates-layer-1\">核心</h3>", empty.Body, StringComparison.Ordinal);
+        // 树是 ARIA 树（脚本做键盘导航）：每层一棵 ul[role=tree]，目录是展开的 treeitem，文件是 a[role=treeitem]
+        Assert.Contains("<ul role=\"tree\" aria-labelledby=\"pg-templates-layer-1\" data-np-tree>", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("<li role=\"treeitem\" aria-expanded=\"true\" tabindex=\"-1\">", empty.Body, StringComparison.Ordinal);
+        Assert.Contains("role=\"treeitem\" tabindex=\"-1\" href=", empty.Body, StringComparison.Ordinal);
+        // 第一次来时的警告（脚本决定显不显示）：服务端渲染成 hidden
+        Assert.Contains("data-np-file-warning=\"template-editor-warning\" hidden", empty.Body, StringComparison.Ordinal);
 
         await using (var scope = site.Site.CreateScope())
         {
@@ -53,6 +59,10 @@ public sealed partial class TemplateEditorTests
         Assert.Contains("site-header", opened.Body, StringComparison.Ordinal);
         Assert.Contains("主题文件", opened.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("还原到主题文件", opened.Body, StringComparison.Ordinal);
+        // 有脚本时「更新文件」走 Ajax：表单上带保存地址与主题 ID，代码框下面有放提示的容器
+        Assert.Contains("data-np-save-url=\"/admin/_actions/template-save\"", opened.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"theme\" value=\"aurora\"", opened.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-file-notices", opened.Body, StringComparison.Ordinal);
 
         // 路径不在允许的范围里：只报错，不去读文件
         var bad = await site.GetAsync(Path + "?path=../secrets.txt", site.Admin, Ct);
@@ -108,6 +118,53 @@ public sealed partial class TemplateEditorTests
 
         await using var scope = site.Site.CreateScope();
         Assert.Null(await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().GetAsync("aurora", path, Ct));
+    }
+
+    [Fact]
+    public async Task 脚本保存回JSON并带行号()
+    {
+        await using var site = await CreateAsync();
+        const string path = "templates/index.liquid";
+        var page = await site.GetAsync(Path + "?path=" + path, site.Admin, Ct);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+        List<KeyValuePair<string, string>> Fields(string content) =>
+        [
+            new("__RequestVerificationToken", token),
+            new("theme", "aurora"),
+            new("path", path),
+            new("content", content),
+        ];
+
+        // 存上：回「文件修改成功。」与版本，前台立即用它
+        var saved = await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, Fields("{% layout 'base' %}<p>Ajax 覆盖</p>"), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, saved.StatusCode);
+        using (var json = JsonDocument.Parse(saved.Body))
+        {
+            Assert.True(json.RootElement.GetProperty("success").GetBoolean());
+            Assert.Equal("文件修改成功。", json.RootElement.GetProperty("message").GetString());
+            Assert.True(json.RootElement.TryGetProperty("version", out _));
+        }
+
+        Assert.Contains("Ajax 覆盖", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        // 语法错误：没存，错误带行号
+        var rejected = await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, Fields("{% layout 'base' %}\n<p>x</p>\n{% if %}\n"), site.Admin, headers, Ct);
+        using (var json = JsonDocument.Parse(rejected.Body))
+        {
+            Assert.False(json.RootElement.GetProperty("success").GetBoolean());
+            var error = json.RootElement.GetProperty("errors")[0];
+            Assert.Equal(3, error.GetProperty("line").GetInt32());
+            Assert.Contains("模板无法解析", error.GetProperty("message").GetString(), StringComparison.Ordinal);
+        }
+
+        Assert.Contains("Ajax 覆盖", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        // 令牌不对、没有能力：不存
+        var expired = await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, [new("__RequestVerificationToken", "bad"), new("theme", "aurora"), new("path", path), new("content", "x")], site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status400BadRequest, expired.StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, Fields("x"), null, null, Ct)).StatusCode);
     }
 
     [Fact]

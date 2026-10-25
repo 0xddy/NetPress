@@ -42,6 +42,37 @@
 .pg-plugins__inline-btn { padding: 0; border: 0; background: none; color: var(--npa-link); font: inherit; cursor: pointer; }
 .pg-plugins__inline-btn:hover { color: var(--npa-link-hover); }
 .pg-plugins__dependents { margin: 0; padding: 0 0 0 18px; }
+/* 交互（updates.js）：搜索时标题后的「搜索结果：词」；更新提示前的图标（.update-message p:before：有更新红色、更新中 2s 一圈、更新完绿色对勾、失败错误图标）；
+   自动更新的转圈图标与格子里的错误提示；删掉后那一行「X 被成功删除。」；管理栏更新图标在更新时也转 */
+.pg-plugins__subtitle { padding-left: 25px; color: var(--npa-text-2); font-size: var(--npa-fs-lg); font-weight: var(--npa-fw-regular); line-height: 1; }
+.pg-plugins__subtitle:empty { display: none; }
+.pg-plugins__subtitle strong { word-break: break-all; }
+.pg-plugins__notice--success { border-left-color: var(--npa-success-line); background: var(--npa-success-bg); }
+.pg-plugins__icon { display: inline-block; width: 20px; height: 20px; margin-right: 6px; vertical-align: top; color: var(--npa-update-icon); }
+.pg-plugins__icon > svg { display: none; }
+.pg-plugins__notice .pg-plugins__icon > .pg-plugins__icon-update { display: block; }
+.pg-plugins__notice.is-updating .pg-plugins__icon-update, .pg-plugins__spin > svg { animation: pg-rotation 2s infinite linear; }
+.pg-plugins__notice.is-updated .pg-plugins__icon { color: var(--npa-updated-icon); }
+.pg-plugins__notice.is-updated .pg-plugins__icon > .pg-plugins__icon-update, .pg-plugins__notice--error .pg-plugins__icon > .pg-plugins__icon-update { display: none; }
+.pg-plugins__notice.is-updated .pg-plugins__icon > .pg-plugins__icon-done, .pg-plugins__notice--error .pg-plugins__icon > .pg-plugins__icon-error { display: block; }
+.pg-plugins__spin { display: inline-block; width: 20px; height: 20px; margin-right: 3px; vertical-align: top; }
+.pg-plugins__spin[hidden] { display: none; }
+.pg-plugins__spin > svg { display: block; }
+.pg-plugins__auto { display: inline-flex; align-items: flex-start; }
+.pg-plugins__notice.is-inline { margin: 5px 0 0; }
+.pg-plugins__notice.is-inline[hidden] { display: none; }
+.pg-plugins__table tbody > tr.pg-plugins__deleted > td { padding: 10px 9px; background: var(--npa-surface); box-shadow: inset 0 -1px 0 var(--npa-black-a10); }
+.np-ab__item--updates.is-spinning .np-ab__icon > svg { animation: pg-rotation 2s infinite linear; }
+.pg-plugins__bulk-notice .np-banner__text { margin: 0; }
+.pg-plugins__errors-toggle { display: inline-flex; align-items: center; gap: 2px; }
+.pg-plugins__toggle-indicator::before { content: ""; display: inline-block; margin-left: 4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; vertical-align: 2px; }
+.pg-plugins__errors-toggle[aria-expanded="true"] .pg-plugins__toggle-indicator::before { border-top: 0; border-bottom: 5px solid currentColor; }
+.pg-plugins__bulk-errors { margin: 4px 0 0; padding: 0 0 0 18px; }
+.pg-plugins__bulk-errors[hidden] { display: none; }
+@keyframes pg-rotation { from { transform: rotate(0deg); } to { transform: rotate(359deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .pg-plugins__notice.is-updating .pg-plugins__icon-update, .pg-plugins__spin > svg, .np-ab__item--updates.is-spinning .np-ab__icon > svg { animation: none; }
+}
 
 /* ── 安装插件（plugin-install.php）：白色筛选条（.wp-filter）+ 两列插件卡片（.plugin-card）；上传区（.upload-plugin） ── */
 .pg-install__intro { margin: -3px 0 0; line-height: 1.5; }
@@ -80,6 +111,55 @@
 .pg-upload__opts .np-check { margin: 0; }
 .pg-upload__sha { display: inline-flex; align-items: center; gap: 6px; }
 .pg-upload__sha > .np-input { width: 16em; height: var(--npa-h-sm); min-height: var(--npa-h-sm); font-size: var(--npa-fs-sm); }
+/* 交互（plugin-install.js / updates.js）：搜索中藏起结果、居中转圈（.loading-content .spinner：上 40）；卡片按钮的状态图标
+   （正在安装：红色更新图标 2s 一圈；已安装：绿色对勾，按钮灰掉 .button-disabled）；安装失败时卡片底灰条让位给错误提示 */
+.np-js .pg-filter__search > .np-btn { display: none; }
+.pg-install__results { position: relative; }
+.pg-install__spinner { display: none; }
+.pg-install__results.is-loading > :not(.pg-install__spinner) { display: none; }
+.pg-install__results.is-loading > .pg-install__spinner { display: block; margin: 40px auto 0; }
+.pg-card__name > a { color: inherit; text-decoration: none; }
+:where(.np-app) .pg-card__name > a { color: inherit; text-decoration: none; }
+.pg-card__btn { display: inline-flex; align-items: center; }
+.pg-card__btn-icon { display: none; width: 16px; height: 16px; margin: 0 5px 0 -2px; color: var(--npa-update-icon); }
+.pg-card__btn-icon > svg { display: none; }
+.pg-card__btn.is-updating .pg-card__btn-icon, .pg-card__btn.is-installed .pg-card__btn-icon { display: inline-block; }
+.pg-card__btn.is-updating .pg-card__icon-update { display: block; animation: pg-rotation 2s infinite linear; }
+.pg-card__btn.is-installed .pg-card__btn-icon { color: var(--npa-updated-icon); }
+.pg-card__btn.is-installed .pg-card__icon-done { display: block; }
+:where(.np-app) .pg-card__btn[aria-disabled="true"], :where(.np-app) .pg-card__btn[aria-disabled="true"]:hover { border-color: var(--npa-border-disabled); background: transparent; color: var(--npa-text-disabled); box-shadow: none; cursor: default; }
+.pg-card.is-failed .pg-card__btn { font-weight: var(--npa-fw-semibold); }
+.pg-card.is-failed .pg-card__bottom { display: none; }
+.pg-card__notice { margin: 0; padding-left: 16px; box-shadow: 0 -1px 0 var(--npa-border-light); }
+@media (prefers-reduced-motion: reduce) {
+  .pg-card__btn.is-updating .pg-card__icon-update { animation: none; }
+}
+/* 插件详情窗（thickbox 的 .plugin-details-modal）：70% 黑遮罩；白窗 772 宽、离顶 30、阴影 0 3 6；关闭按钮在窗外右上（窄于 830 时挪到窗上方），32 号 ×；
+   窗里是详情页那一块：标题、标签不动，中间内容滚动，底栏贴底。载入中窗中间一个转圈。 */
+.np-modal-open { overflow: hidden; }
+.pg-tb-overlay { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim-media); }
+.pg-tb { position: fixed; top: 30px; left: 50%; z-index: var(--npa-z-dialog); box-sizing: border-box; background: var(--npa-surface); box-shadow: 0 3px 6px var(--npa-black-a35); text-align: left; }
+.pg-tb__close { position: absolute; top: 0; right: -30px; width: 29px; height: 29px; padding: 0; border: 0; background: none; color: var(--npa-gray-50); cursor: pointer; }
+.pg-tb__close > svg { display: block; margin: -2px 0 0 -2px; }
+.pg-tb__close:hover, .pg-tb__close:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; border-radius: var(--npa-r-md); box-shadow: none; }
+.pg-tb__spinner { display: none; }
+.pg-tb.is-loading > .pg-tb__spinner { display: block; position: absolute; top: 50%; left: 50%; margin: -12px 0 0 -12px; }
+.pg-tb.is-loading > .pg-tb__content { visibility: hidden; }
+.pg-tb__content { height: 100%; overflow: hidden; }
+.pg-tb__error { margin: 0; padding: 20px; }
+[data-np-modal-content] { display: contents; }
+.pg-tb [data-np-modal-content] { display: block; height: 100%; }
+.pg-tb .pg-pinfo__back { display: none; }
+.pg-tb .pg-pinfo { display: flex; flex-direction: column; height: 100%; margin: 0; border: 0; box-shadow: none; }
+.pg-tb .pg-pinfo__title, .pg-tb .pg-pinfo__tabs, .pg-tb .pg-pinfo__footer { flex: 0 0 auto; }
+.pg-tb .pg-pinfo__content { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.pg-pinfo__footer > .np-btn.is-updated { border-color: var(--npa-border-disabled); background: transparent; color: var(--npa-text-disabled); }
+@media (max-width: 830px) {
+  .pg-tb__close { right: 0; top: -30px; }
+}
+@media (max-width: 771px) {
+  .pg-pinfo__fyi.is-narrow-hidden { display: none; }
+}
 
 /* ── 插件详情（插件信息窗口 #plugin-information 铺成一页）：灰标题栏、灰标签条、正文 + 右侧 217 宽信息栏、底部灰条 ── */
 .pg-pinfo__back { margin: 9px 0 10px; }
@@ -135,9 +215,16 @@
 .pg-themes__search { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; min-height: 54px; margin-top: -8px; }
 .pg-themes__search > .np-search-box { margin: 0; }
 .pg-themes__none { margin: 0; padding: 50px 0; color: var(--npa-text-3); font-size: 18px; text-align: center; }
-.pg-themes { display: flex; flex-wrap: wrap; align-items: flex-start; }
-.pg-theme { position: relative; box-sizing: border-box; width: 30.6%; margin: 0 4% 4% 0; overflow: hidden; border: 1px solid var(--npa-black-a10); border-radius: var(--npa-r-lg); background: var(--npa-surface); }
-.pg-theme:nth-child(3n) { margin-right: 0; }
+/* 列间距用 gap（WordPress 是 nth-child 的右外边距）：即时搜索藏起的卡片不能打乱三列 */
+.pg-themes { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 4%; }
+.pg-theme { position: relative; box-sizing: border-box; width: 30.6%; margin: 0 0 4%; overflow: hidden; border: 1px solid var(--npa-black-a10); border-radius: var(--npa-r-lg); background: var(--npa-surface); }
+.pg-theme[hidden] { display: none; }
+/* 悬停 / 聚焦：截图淡到 0.4（0.2s，theme.js 渲染后才有，.theme-browser.rendered），背后白底 */
+.pg-theme__shot > img { transition: opacity 0.2s ease-in-out; }
+.is-rendered .pg-theme:hover .pg-theme__shot, .is-rendered .pg-theme:focus-within .pg-theme__shot { background: var(--npa-surface); }
+.is-rendered .pg-theme:hover .pg-theme__shot > img, .is-rendered .pg-theme:focus-within .pg-theme__shot > img { opacity: 0.4; }
+.pg-overlay[hidden] { display: none; }
+.pg-overlay__wrap:focus { outline: none; }
 .pg-theme__shot { position: relative; display: block; overflow: hidden; color: inherit; text-decoration: none; }
 .pg-theme__shot::after { content: ""; display: block; padding-top: 66.66666%; }
 .pg-theme__shot > img { position: absolute; top: 0; left: 0; width: 100%; height: auto; }
@@ -185,15 +272,13 @@
 .pg-overlay__actions > form { display: contents; }
 .pg-overlay__actions .np-btn { height: var(--npa-h-sm); min-height: var(--npa-h-sm); margin-bottom: 5px; padding: 0 12px; }
 @media (max-width: 960px) {
-  .pg-theme { width: 47.5%; margin-right: 5%; }
-  .pg-theme:nth-child(3n) { margin-right: 5%; }
-  .pg-theme:nth-child(2n) { margin-right: 0; }
+  .pg-themes { column-gap: 5%; }
+  .pg-theme { width: 47.5%; }
   .pg-overlay__wrap { left: calc(var(--npa-menu-folded-w) + 30px); }
   .pg-overlay__backdrop { left: var(--npa-menu-folded-w); }
 }
 @media (max-width: 782px) {
-  .pg-theme { width: 100%; margin-right: 0; }
-  .pg-theme:nth-child(3n) { margin-right: 0; }
+  .pg-theme { width: 100%; }
   .pg-theme__actions { opacity: 1; }
   .pg-overlay__wrap { top: calc(var(--npa-adminbar-h) + 10px); left: 10px; right: 10px; bottom: 10px; }
   .pg-overlay__backdrop { left: 0; }
@@ -252,11 +337,24 @@
 :where(.np-app) .pg-templates__tree a { text-decoration: none; }
 .pg-templates__tree li.is-current > a { margin: 0; padding: 5px 8px; border-left: 4px solid var(--npa-info-line); background: var(--npa-surface); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-shadow-1); }
 .pg-templates__mark { padding-left: 4px; color: var(--npa-text-3); font-size: var(--npa-fs-xs); font-style: italic; font-weight: var(--npa-fw-regular); }
-.pg-templates__folder > summary { display: block; padding: 3px 3px 3px 12px; color: var(--npa-text-body); cursor: pointer; list-style: none; }
-.pg-templates__folder > summary::-webkit-details-marker { display: none; }
-.pg-templates__folder > summary::after { content: ""; display: inline-block; margin-left: 6px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid currentColor; vertical-align: 0; }
-.pg-templates__folder[open] > summary::after { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; vertical-align: 2px; }
-.pg-templates__folder > summary:hover { background: var(--npa-gray-75); }
+/* ARIA 文件树（common.css 的 [role="treeitem"] / .tree-folder）：收起的目录藏子项；目录标签后面一个箭头（收起 ▸、展开 ▾）；
+   悬停浅灰底；聚焦是 2px 主题色内描边（盖在当前文件上也看得见）；子项左侧一道 #c3c4c7 的树枝线，最后一项不往下延 */
+.pg-templates__tree [role="treeitem"] { outline: 0; }
+.pg-templates__tree [role="treeitem"][aria-expanded="false"] > ul { display: none; }
+.pg-tree__label { position: relative; display: block; padding: 3px 3px 3px 12px; color: var(--npa-text-body); cursor: pointer; }
+.pg-tree__icon::after { content: ""; display: inline-block; margin-left: 6px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid currentColor; vertical-align: 0; }
+.pg-templates__tree [aria-expanded="true"] > .pg-tree__label .pg-tree__icon::after { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; vertical-align: 2px; }
+.pg-tree__label:hover, .pg-templates__tree a[role="treeitem"]:hover { background: var(--npa-gray-50); }
+.pg-templates__tree a[role="treeitem"]:focus, .pg-templates__tree [role="treeitem"]:focus > .pg-tree__label, .pg-tree__label.is-focus { box-shadow: none; outline: 2px solid var(--npa-accent); outline-offset: -2px; }
+.pg-templates__tree ul.pg-tree__group { position: relative; margin: 0; }
+.pg-templates__tree [role="tree"] > li > ul.pg-tree__group { padding-left: 12px; }
+.pg-templates__tree [role="treeitem"] li { position: relative; }
+.pg-tree__group .pg-tree__group::after { content: ""; position: absolute; top: -13px; bottom: 10px; left: 2px; display: block; border-left: 1px solid var(--npa-border); }
+.pg-tree__group > li::before { content: ""; position: absolute; top: -5px; left: 2px; display: block; width: 7px; height: 18px; border-left: 1px solid var(--npa-border); border-bottom: 1px solid var(--npa-border); }
+.pg-tree__group > li::after { content: ""; position: absolute; top: 0; bottom: -7px; left: 2px; display: block; border-left: 1px solid var(--npa-border); }
+.pg-tree__group > li.is-current::before { top: 3px; left: 4px; width: 0; height: 15px; border-left: 0; }
+.pg-tree__group > li.is-current::after { top: auto; bottom: -4px; left: 2px; height: 7px; }
+.pg-tree__group > li:last-child::after, .pg-tree__group li:last-child > .pg-tree__group::after { display: none; }
 .pg-templates__count { margin: 8px 0 0; color: var(--npa-text-3); }
 .pg-templates__new { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 12px; }
 .pg-templates__new > label { flex-basis: 100%; font-weight: var(--npa-fw-semibold); }
@@ -283,6 +381,24 @@
 :where(.np-app) .pg-templates__restore { color: var(--npa-danger-link); }
 .pg-templates__saved { color: var(--npa-text-3); }
 .pg-templates main .np-banner, .pg-templates__main > form > .np-banner { margin: 0 0 1em; }
+/* 脚本保存的提示（.editor-notices 里的 .notice.inline）、「更新文件」旁的转圈（.spinner.is-active） */
+.pg-templates__notices > .np-banner { margin: 1em 3% 0 0; }
+.pg-templates__issues--inline { margin: 6px 0 0; border: 0; background: transparent; }
+.pg-templates__issues--inline > .pg-templates__issue { padding: 4px 0; border-top: 0; }
+.pg-templates__spinner { visibility: hidden; }
+.pg-templates__spinner.is-active { visibility: visible; }
+.pg-templates__meta { display: contents; }
+.pg-templates__meta:empty { display: none; }
+/* 第一次来时的警告（edit.css 的 .notification-dialog：450 宽、离顶 30%、70% 黑遮罩，内容外边距 25） */
+.pg-fe-warning[hidden] { display: none; }
+.pg-fe-warning__backdrop { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim-media); }
+.pg-fe-warning__dialog { position: fixed; top: 30%; left: 50%; z-index: var(--npa-z-dialog); width: 450px; max-width: calc(100vw - 20px); max-height: 70%; margin-left: -225px; overflow-y: auto; background: var(--npa-surface); box-shadow: 0 3px 6px var(--npa-black-a35); line-height: 1.5; }
+.pg-fe-warning__content { margin: 25px; }
+.pg-fe-warning__content h1 { margin: 0.67em 0; color: var(--npa-text-heading); font-size: var(--npa-fs-2xl); font-weight: var(--npa-fw-semibold); }
+.pg-fe-warning__actions { display: flex; gap: 10px; margin: 1em 0 0; }
+@media (max-width: 480px) {
+  .pg-fe-warning__dialog { left: 10px; margin-left: 0; }
+}
 @media (max-width: 782px) {
   .pg-templates { grid-template-columns: minmax(0, 1fr); }
   .pg-templates__side { grid-column: 1; grid-row: 2; margin-top: 20px; }

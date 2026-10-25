@@ -110,6 +110,64 @@ public sealed partial class PluginsTests
     }
 
     [Fact]
+    public async Task 脚本动作回JSON不写闪存()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+
+        // 页面上挂好脚本要的东西：即时搜索、批量更新 / 删除、详情窗
+        var page = await site.GetAsync(Path, site.Admin, Ct);
+        Assert.Contains("data-np-live-search", page.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"bulk-update\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"bulk-delete\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-plugin-modal", page.Body, StringComparison.Ordinal);
+        Assert.Contains($"data-plugin=\"{AcmeId}\" data-name=", page.Body, StringComparison.Ordinal);
+
+        // 自动更新：回 success 与现在的开关、读屏要播报的话，不写闪存
+        var auto = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"auto-update:{AcmeId}"), ("enabled", "1"), ("ajax", "1"), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, auto.StatusCode);
+        Assert.DoesNotContain(auto.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal));
+        using (var json = System.Text.Json.JsonDocument.Parse(auto.Body))
+        {
+            Assert.True(json.RootElement.GetProperty("success").GetBoolean());
+            Assert.True(json.RootElement.GetProperty("autoUpdate").GetBoolean());
+            Assert.Equal("自动更新已启用", json.RootElement.GetProperty("message").GetString());
+            Assert.Equal(AcmeId, json.RootElement.GetProperty("plugin").GetString());
+        }
+
+        // 删除内置模块：没删成，回原因
+        var uninstall = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "uninstall:netpress.posts"), ("confirm", "1"), ("deleteData", "1"), ("ajax", "1"), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        using (var json = System.Text.Json.JsonDocument.Parse(uninstall.Body))
+        {
+            Assert.False(json.RootElement.GetProperty("success").GetBoolean());
+            Assert.False(string.IsNullOrEmpty(json.RootElement.GetProperty("error").GetString()));
+        }
+
+        // 版本号写错的更新
+        var update = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"update:{AcmeId}"), ("version", "x.y"), ("ajax", "1"), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        using (var json = System.Text.Json.JsonDocument.Parse(update.Body))
+        {
+            Assert.Equal("版本号不对：x.y。", json.RootElement.GetProperty("error").GetString());
+        }
+
+        // 令牌过期：400 + JSON
+        var expired = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"auto-update:{AcmeId}"), ("ajax", "1"), ("__RequestVerificationToken", "bad")), site.Admin, null, Ct);
+        Assert.Equal(StatusCodes.Status400BadRequest, expired.StatusCode);
+        using (var json = System.Text.Json.JsonDocument.Parse(expired.Body))
+        {
+            Assert.Equal("表单已过期，请重试。", json.RootElement.GetProperty("error").GetString());
+        }
+
+        // 批量更新与删除（没有脚本时的退路）：一项都没勾就不动
+        var none = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-update"), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        Assert.Equal("error", Flash(none).Tone);
+        var builtInDelete = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-delete"), ("ids", "netpress.posts"), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        Assert.Equal("error", Flash(builtInDelete).Tone);
+        Assert.Contains("没有删除", Flash(builtInDelete).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 没有能力的人打不开也动不了()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);

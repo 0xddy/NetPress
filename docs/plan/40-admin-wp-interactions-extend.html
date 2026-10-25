@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>插件与主题几页的交互对照（WordPress 7.1）· NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/40-admin-wp-interactions-extend.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 40（extend 组）</p>
+<h1>插件与主题几页的交互对照（WordPress 7.1）</h1>
+<p class="lead">接 <a href="39-admin-wp.html">39</a>：样子对齐之后，逐页把 WordPress 的交互搬过来。本组的页面是插件列表、安装插件、插件详情窗、主题、主题设置（含预览浮条）、编辑模板。
+每一项先读 WordPress 的源码（参考站容器里的 <code>wp-admin/js/updates.js</code>、<code>plugin-install.js</code>、<code>theme.js</code>、<code>theme-plugin-editor.js</code>、<code>customize-controls.js</code>、
+<code>wp-includes/js/thickbox/thickbox.js</code> 与对应的 CSS），再在参考站上用 Playwright 量（能不改参考站数据的，直接调 <code>wp.updates.*Success</code> 这些界面回调喂假响应），最后在 NetPress 里实现并逐帧对照。
+「来源」一列的行号对 WordPress 7.1.3。处理：<span class="tag keep">已做</span> 本次实现；<span class="tag keep">已有</span> 之前就对；<span class="tag drop">不做</span> 后面写原因。</p>
+
+<h2>一、共用的做法</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>做法</th></tr>
+  <tr><td>Ajax 动作</td><td>WordPress 用 <code>admin-ajax.php</code> 的地方，NetPress 用同一张动作表单的防伪令牌 POST 到原来的动作端点并加 <code>ajax=1</code>，端点回 JSON（<code>PluginActionResponse</code>：success / message / error / pluginName / oldVersion / newVersion / observationUntil / autoUpdate / canForce），不写闪存、不跳转；没有脚本时同一个按钮照常整页提交（闪存 + 302）。模板保存另有 <code>POST /admin/_actions/template-save</code>（<code>TemplateSaveResponse</code>，错误带行号）。</td></tr>
+  <tr><td>队列</td><td>同 <code>wp.updates.ajaxLocked</code> + <code>queue</code>：插件的 Ajax 动作一次只跑一个（<code>behaviors/plugins.ts</code> 的 <code>enqueue</code>），队列里有活时离开页面浏览器先问（beforeunload）。</td></tr>
+  <tr><td>读屏播报</td><td>新增 <code>behaviors/speak.ts</code>，照 <code>wp.a11y.speak</code>：body 末尾 polite / assertive 两个实时区域，先清空再写，同一句连说补一个不换行空格。</td></tr>
+  <tr><td>即时搜索</td><td>新增 <code>behaviors/live-search.ts</code>（<code>[data-np-live-search]</code>）：防抖、最少 2 个字（删到少于 2 个字时还会再搜一次）、Esc 清空、回车不整页提交、<code>history.replaceState</code> 改地址、取回同一页的 HTML 换掉标了的几块（服务端渲染一处说了算）、读屏播报结果数；只给读屏的「搜索结果会随着您的输入而不断更新。」。主题页是全部卡片都在页面上，照 theme.js 在前端筛（<code>behaviors/themes.ts</code>）。</td></tr>
+  <tr><td>弹窗换内容</td><td>行为层换进一块服务端渲染的内容后派发 <code>np:content-replaced</code>，<code>index.ts</code> 收到就把各行为再对齐一次（全选框状态、文件树等）。</td></tr>
+  <tr><td>动效</td><td>全部复用 <code>behaviors/slide.ts</code>（swing、<code>fadeOut</code>、<code>slideDown / slideUp</code>）；新的 2s 一圈的更新图标旋转在页面 CSS 里（<code>@keyframes pg-rotation</code>，0 → 359°，linear），系统开了「减少动态效果」时一律不转、不淡。</td></tr>
+</table></div>
+
+<h2>二、插件（plugins.php ← <code>PluginsPage.razor</code>）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源（文件:行）</th><th>NetPress 现状</th><th>处理</th></tr>
+  <tr><td>行下「X 有新版本可用。查看版本 n 详情或立即更新。」，前面红色更新图标（Dashicons update）</td><td>update.php wp_plugin_update_row；common.css 1633–1724</td><td>文案是「有新版本的 X 可用 … 现在更新」，没有图标</td><td><span class="tag keep">已做</span> 文案换成语言包原话（「立即更新」）；图标用 Dashicons update（<code>NpIcon refresh Filled</code>），颜色令牌 <code>--npa-update-icon</code></td></tr>
+  <tr><td>点「立即更新」：不跳页，提示整段变「正在更新…」，段首图标 2s 一圈地转，p 的 aria-label「正在更新「X」…」，管理栏的更新图标也转</td><td>updates.js 487–544、2571–2589；common.css 1687–1707；#wp-admin-bar-updates.spin</td><td>整页提交 + 「正在重建站点运行时」阻塞对话框</td><td><span class="tag keep">已做</span> <code>[data-np-plugin-update]</code> Ajax；没有脚本时仍是长操作提交</td></tr>
+  <tr><td>更新成功：提示变绿「已更新！」、图标换成对勾（#68de7c）、aria-label「「X」更新完成！」、行里版本号换成新的、播报「更新成功完成。」、管理栏 / 菜单 / 视图「有更新」计数减一（到 0 去掉）</td><td>updates.js 560–614、359–471</td><td>无</td><td><span class="tag keep">已做</span> 计数改管理栏与视图（菜单里没有插件更新数，见第八节）；NetPress 特有的观察期在提示下面补一行「刚更新，观察到 HH:mm …」</td></tr>
+  <tr><td>更新失败：提示变红「更新失败：原因」、错误图标、assertive 播报</td><td>updates.js 629–732</td><td>闪存</td><td><span class="tag keep">已做</span></td></tr>
+  <tr><td>点「删除」：confirm「您确定要删除 X 及其数据吗？」（无卸载数据时「您确定要删除 X 吗？」）→ 链接变「删除中…」→ 成功后行底 #faafaa、fadeOut(350) 后换成一行「<b>X</b> 被成功删除。」；视图计数减一（到 0 的视图去掉）、「n 项」减一；播报「已删除！」</td><td>updates.js 2714–2745、1332–1476</td><td>去 ?uninstall= 的确认对话框（版本、是否删数据、确认勾选）</td><td><span class="tag keep">已做</span> 只装了一个版本时连数据删（同 WordPress 的 uninstall.php）；同一插件还有别的版本行时只删这一行的版本、不删数据，confirm 写「您确定要删除 X 1.2.0 吗？」。没有脚本时原对话框保留（能选版本、能留数据）。底色令牌 <code>--npa-row-deleted</code>；逐帧见第九节</td></tr>
+  <tr><td>删除失败：在行下加一行错误提示（已有提示行就接在里面）</td><td>updates.js 1490–1533</td><td>闪存</td><td><span class="tag keep">已做</span> 另外把「删除中…」还原成「删除」（WordPress 不还原，留着像卡住）</td></tr>
+  <tr><td>搜索框（标签常显、280 宽、按钮 .hide-if-js）边输入边搜：500ms 防抖、≥ 2 字、Esc 清空、replaceState <code>?s=&amp;plugin_status=</code>、清空列表等结果、视图去掉当前项、标题后出「搜索结果：<b>词</b>」、播报「找到的插件数：n」/「未找到插件。试试其他搜索条件。」</td><td>updates.js 2984–2989、3086–3169、3176–3180；common.css 629–640</td><td>回车提交（按钮只给读屏）</td><td><span class="tag keep">已做</span> <code>?q=</code>；搜索时服务端也不标当前视图（WordPress 的 plugin_status=search）；搜索中旧表格不清空（WordPress 清空后表格位置空着 0.x 秒，NetPress 留着旧结果直到新结果到）</td></tr>
+  <tr><td>批量操作：启用 / 禁用 / 更新 / 删除 / 启用自动更新 / 禁用自动更新；没选动作、没勾项目时标题下出错误提示并滚回顶部</td><td>class-wp-plugins-list-table.php get_bulk_actions；common.js</td><td>启用 / 停用 / 自动更新两项；校验已有（lists.ts）</td><td><span class="tag keep">已做</span> 加「更新」「删除」；校验 <span class="tag keep">已有</span></td></tr>
+  <tr><td>批量更新：只把有更新、没出错、没排队的行排进队列（其余取消勾选），轮到哪一行哪一行才变「正在更新…」；每做完一个更新标题下的汇总提示「n 个插件成功更新。」/「n 个更新失败。」（按钮展开失败详情）；全部做完有失败就滚回顶部；取消表头全选</td><td>updates.js 2810–2976；update.php tmpl-wp-bulk-updates-admin-notice</td><td>无</td><td><span class="tag keep">已做</span>「%s update failed.」语言包译作「「%s」更新失败。」，用在个数上读不通，写成「n 个更新失败。」</td></tr>
+  <tr><td>批量删除：confirm「您确定要删除选中的插件及其数据吗？」后逐个排队删，每行同单个删除的动效</td><td>updates.js 2844–2853</td><td>无</td><td><span class="tag keep">已做</span> 没有脚本时端点的 <code>bulk-update</code> / <code>bulk-delete</code> 逐个做完写一条闪存</td></tr>
+  <tr><td>「启用 / 禁用自动更新」：链接当按钮（role=button，空格不滚页）；点了标签变「正在启用… / 正在禁用…」、露出转圈的更新图标、防连点；成功后翻过来、播报「自动更新已启用 / 已禁用」、视图计数调整；失败在格子里出红色提示「该请求无法完成。」</td><td>updates.js 3334–3493；common.css 1692、1709</td><td>整页提交</td><td><span class="tag keep">已做</span> 没有脚本时那张小表单的 enabled 也跟着翻；NetPress 没有「自动更新已启用 / 已禁用」两个视图，不改计数</td></tr>
+  <tr><td>启用 / 禁用：链接整页跳转，回来顶部「插件已启用。」「插件已禁用。」可关闭提示</td><td>plugins.php</td><td>整页提交 + 长操作对话框，结果是 snackbar「已生效，描述版本 n。」</td><td><span class="tag keep">已有</span>（长操作对话框是 NetPress 特有的，保留）；提示形式与文案是外壳的闪存，见第八节</td></tr>
+  <tr><td>「查看详情」开插件详情窗（见第四节）</td><td>plugin-install.js 157–185</td><td>跳去详情页</td><td><span class="tag keep">已做</span></td></tr>
+</table></div>
+
+<h2>三、安装插件（plugin-install.php ← <code>PluginInstallPage.razor</code>）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 现状</th><th>处理</th></tr>
+  <tr><td>标题旁「上传插件」：在浏览页上是开关按钮（role=button、aria-expanded），点了就地显示上传区（body.show-upload-view，没有动画），再点藏起；在 ?tab=upload 页上它是去「浏览插件」的链接</td><td>plugin-install.js 217–228；themes.css 1104–1131</td><td>链接，换页</td><td><span class="tag keep">已做</span> <code>[data-np-upload-toggle]</code></td></tr>
+  <tr><td>上传表单没选文件时「立即安装」灰掉</td><td>common.js 1500–1528</td><td>可点（required 拦）</td><td><span class="tag keep">已做</span> <code>form[data-np-upload-form]</code></td></tr>
+  <tr><td>筛选条的标签（特色 / 热门 / 推荐 / 收藏）是链接</td><td>plugin-install.php</td><td>插件源链接</td><td><span class="tag keep">已有</span></td></tr>
+  <tr><td>搜索边输入边搜：1000ms 防抖、≥ 2 字、Esc 清空、replaceState、去掉说明段与热门标签、加「搜索结果」标签为当前、body.loading-content（藏起结果、居中转圈，上 40）、播报「找到的插件数：n」/「您现在还没有任何插件。」；搜索按钮 .hide-if-js；关键字 / 作者 / 标签下拉改了重搜</td><td>updates.js 2997–3073、3187–3203；common.css 1376–1390</td><td>回车提交，按钮可见</td><td><span class="tag keep">已做</span> 1000ms、转圈、去说明段、播报、有脚本时藏起按钮。<span class="tag drop">不做</span>「搜索结果」标签与类型下拉：NetPress 的筛选链接是插件源本身，搜索就在当前源里，没有独立的结果标签与关键字 / 作者 / 标签之分</td></tr>
+  <tr><td>卡片「立即安装」：Ajax，按钮依次「正在安装…」（红色更新图标 2s 转）→「已安装！」（绿对勾、灰掉）→ 1 秒后查依赖 → 变主按钮「启用」；播报「正在安装…请稍等。」「安装成功完成。」</td><td>updates.js 746–847、955–1010、2621–2646；list-tables.css 1458–1490；common.css 1801–1847</td><td>去 ?install= 的选项对话框（版本、SHA-256、启用、查漏洞库、强制）</td><td><span class="tag keep">已做</span> 缺省选项装（最新稳定版、查漏洞库、不启用）；1 秒后直接换「启用」（NetPress 启用时自己查依赖）；「启用」是长操作提交，回插件列表。没有脚本时选项对话框保留</td></tr>
+  <tr><td>安装失败：按钮「安装失败」灰掉，卡片底部灰条让位给可关闭的红色提示「安装失败：原因」，assertive 播报</td><td>updates.js 860–918；list-tables.css 1678–1690</td><td>结果对话框</td><td><span class="tag keep">已做</span> 审计能强制越过时提示里多一个「安装选项」链接（去带「强制安装」的对话框，NetPress 特有）</td></tr>
+  <tr><td>已装未启用的卡片是主按钮「启用」，已启用的是灰掉的「已启用」，有更新的是「立即更新」</td><td>class-wp-plugin-install-list-table.php</td><td>一律「已安装」</td><td><span class="tag keep">已做</span>「启用」「已启用」。<span class="tag drop">不做</span> 卡片上的「立即更新」：插件源的结果里没有「本地这一版能更新到哪」的信息，更新在插件列表与详情窗里做</td></tr>
+  <tr><td>名称与「更多详情」开插件详情窗</td><td>plugin-install.js 157–185</td><td>跳去详情页（只有装了的插件有）</td><td><span class="tag keep">已做</span> 装了的插件；没装的没有详情页（NetPress 的详情来自本地清单），不画链接</td></tr>
+</table></div>
+
+<h2>四、插件详情窗（thickbox + plugin-information ← <code>PluginDetailPage.razor</code>）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 现状</th><th>处理</th></tr>
+  <tr><td>不跳页，开 772 宽（窄屏视口 − 20）、高 = 视口 − 60（窄屏 − 40）、离顶 30 的白窗，背后 70% 黑遮罩，body.modal-open 不滚；role=dialog、aria-label「插件详情」；载入时窗中间转圈</td><td>plugin-install.js 21–51、157–185；thickbox.js 51–70；thickbox.css；common.css 3231–3305</td><td>独立的详情页</td><td><span class="tag keep">已做</span> <code>behaviors/plugin-modal.ts</code>（<code>a[data-np-plugin-modal]</code>），取详情页的 <code>[data-np-modal-content]</code> 进窗；量出来与 WordPress 同位同尺寸（334, 30, 772 × 840 @1440×900）</td></tr>
+  <tr><td>关闭按钮在窗外右上（right −30，窄于 830 时挪到窗上方），32 号 ×，浅色；悬停 / 聚焦 2px 圆角描边</td><td>common.css 3260–3305</td><td>—</td><td><span class="tag keep">已做</span> 图标是线性的 close（WordPress 是 Dashicons no-alt 字形）</td></tr>
+  <tr><td>打开后焦点在关闭按钮；Tab 只在窗里转（关闭 ↔ 最后一个能聚焦的）；Esc 关；点遮罩关</td><td>plugin-install.js 81–149；thickbox.js 52、263–266</td><td>—</td><td><span class="tag keep">已做</span></td></tr>
+  <tr><td>关闭：窗口 fadeOut('fast') 200ms（swing），遮罩一直在，做完一起拿掉；焦点回到打开它的链接</td><td>thickbox.js 292–300；plugin-install.js 75–79</td><td>—</td><td><span class="tag keep">已做</span> 逐帧见第九节</td></tr>
+  <tr><td>标签（描述 / 安装 / 修订历史 / 评价）就地切换；窄于 772 时非「描述」藏起右侧信息栏</td><td>plugin-install.js 188–207</td><td>每个标签一次整页（?section=）</td><td><span class="tag keep">已做</span> 五块都渲染（非当前的 hidden），窗里与独立页都就地切；独立页上 replaceState 与 returnUrl 跟着改。没有脚本时 ?section= 链接照常</td></tr>
+  <tr><td>底栏「立即更新」：通知列表那一行去排队更新，按钮跟着「正在更新…」「已更新！」；「启用」：整个页面跳去启用</td><td>updates.js 3212–3320、2656–2659</td><td>长操作提交</td><td><span class="tag keep">已做</span> 列表上开的窗里「更新到 x」直接驱动那一行的就地更新，按钮跟着变；启用 / 停用 / 恢复仍是整页长操作，做完回到开窗的那一页（returnUrl 改成本页）</td></tr>
+  <tr><td>窗里换版本、点依赖它的插件</td><td>—（WordPress 窗里是 iframe）</td><td>—</td><td><span class="tag keep">已做</span> 窗里的 GET 表单与别的插件详情链接在窗里重新载入；表单 id 加 <code>-modal</code> 后缀免得和本页撞</td></tr>
+</table></div>
+
+<h2>五、主题（themes.php ← <code>ThemesPage.razor</code>）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 现状</th><th>处理</th></tr>
+  <tr><td>搜索边输入边筛（前端）：500ms 防抖，名称 / ID / 说明 / 作者 / 标签里含空格分开的每个词才留下；标题旁计数跟着变；没结果「未找到主题，请重新搜索。」；播报「找到的主题数：n」；Esc 清空；回车不提交；地址 ?search=；只有一个主题时没有搜索框</td><td>theme.js 186–252、1401–1481、1545；themes.php 238–241</td><td>回车提交，服务端筛</td><td><span class="tag keep">已做</span> <code>?q=</code>；全部卡片都渲染、不匹配的 hidden（没有脚本时服务端照样筛）；三列间距改成 gap，藏起卡片不乱列。地址只 replaceState（WordPress 第一次输入与失焦时各 push 一条历史）</td></tr>
+  <tr><td>悬停 / 聚焦卡片：截图淡到 0.4（0.2s），右下按钮与「主题详情」浮出（0.1s）</td><td>themes.css 97–103、147–181、227–228</td><td>按钮与「主题详情」有，截图不淡</td><td><span class="tag keep">已做</span> 截图淡出只在脚本就绪后（.theme-browser.rendered）</td></tr>
+  <tr><td>点卡片（按钮除外）或在「主题详情」上按回车 / 空格：就地打开详情浮层，pushState ?theme=，body.modal-open；100ms 后焦点到浮层；Tab 在浮层里循环</td><td>theme.js 461–491、731–754、1287–1335</td><td>?theme= 整页（增强导航）</td><td><span class="tag keep">已做</span> 全部主题的浮层都渲染（hidden），脚本只切显示</td></tr>
+  <tr><td>‹ ›（与 Alt + ← / →）换上一个 / 下一个：立即重画（没有动画），到头的灰掉（disabled），焦点留在按下的箭头，500ms 防抖播报「主题详情：X」，每次 push 一条历史</td><td>theme.js 27–41、804–817、1148–1179、1343–1398</td><td>链接整页</td><td><span class="tag keep">已做</span> 按当前看得见的卡片顺序（搜索后只在结果里换）；方向键要按住 Alt（WordPress 7.1 这样做，免得和读屏冲突，不是任务里写的单按方向键）；后退 / 前进同步浮层</td></tr>
+  <tr><td>Esc / 关闭 / 点背景：fadeOut(130) 后关，地址回列表，焦点回到最初点开的那张卡片的「主题详情」</td><td>theme.js 758–801</td><td>527dc6e 已做淡出 130 再导航</td><td><span class="tag keep">已做</span> 改成就地关（不再导航），时长曲线不变；只有一个主题时不让关（同 WordPress）</td></tr>
+  <tr><td>启用：链接整页，回来「新主题已启用。」；实时预览</td><td>themes.php</td><td>表单提交，带程序集的先 confirm、长操作对话框</td><td><span class="tag keep">已有</span></td></tr>
+  <tr><td>删除：浮层右下「删除」，confirm 后 Ajax 删，卡片红底 fadeOut(350)</td><td>theme.js 869–898</td><td>—</td><td><span class="tag drop">不做</span> NetPress 不能从后台装或删主题（主题随 themes/ 目录部署）</td></tr>
+  <tr><td>自动更新开关、主题更新</td><td>theme.js 828–867；updates.js 1547–1717</td><td>—</td><td><span class="tag drop">不做</span> 主题没有包管理与更新</td></tr>
+</table></div>
+
+<h2>六、主题设置与预览浮条（<code>ThemeSettingsPage.razor</code>、<code>ThemePreviewBar.razor</code> ← 定制器）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 现状</th><th>处理</th></tr>
+  <tr><td>保存按钮的状态：没改动时「已发布 / 已保存」并灰掉，一改动变「发布」可点，保存中灰掉</td><td>customize-controls.js 7990–8053</td><td>一直是「保存更改」</td><td><span class="tag keep">已做</span> 新增 <code>behaviors/save-state.ts</code>（<code>[data-np-save-state]</code>）：选项、风格变体、全局样式三张表单；带着没存上的值回来时一开始就可点；提交后灰掉防连点。区域的「填入 / 清空」是逐行动作，不套</td></tr>
+  <tr><td>改了没存就离开：「离开这个页面，您所做的更改将丢失。」</td><td>customize-controls.js 8933</td><td>选项、全局样式有（leave.ts 的「有未保存的改动，确定离开？」）</td><td><span class="tag keep">已做</span> 风格变体也挂上；三张表单用 WordPress 原话（leave.ts 新增 <code>data-np-leave-message</code>）；切标签（链接）也会问</td></tr>
+  <tr><td>颜色选择器（Iris）</td><td>color-picker.js</td><td>原生 type=color</td><td><span class="tag drop">不做</span> 原生控件够用，不引第三方取色器</td></tr>
+  <tr><td>预览：定制器里改了即时看（postMessage）</td><td>customize-preview.js</td><td>预览是只对自己生效的 cookie，前台在新标签看；浮条「启用 / 结束预览」</td><td><span class="tag keep">已有</span> 结构不同（NetPress 没有定制器），不做即时预览</td></tr>
+</table></div>
+
+<h2>七、编辑模板（theme-editor.php ← <code>TemplateEditorPage.razor</code>）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>WordPress 的交互</th><th>来源</th><th>NetPress 现状</th><th>处理</th></tr>
+  <tr><td>第一次来弹「小心！」：挪到 body 末尾、背后 #wpwrap aria-hidden、焦点在「返回」、Tab 在两个按钮间循环、1 秒后 assertive 播报全文；「我明白」记下（dismissed_wp_pointers）、以后不再弹；450 宽、离顶 30%、70% 黑遮罩；没有脚本时不出（.hide-if-no-js）</td><td>theme-plugin-editor.js 106–172；theme-editor.php 439–470；edit.css 575–610</td><td>无</td><td><span class="tag keep">已做</span> <code>[data-np-file-warning]</code>；文案按 NetPress 改（保存的是覆盖、可还原）；记在这台浏览器的 localStorage（不是用户资料，换浏览器会再弹一次）</td></tr>
+  <tr><td>文件树：role=tree / treeitem / group，目录先全收起、只展开当前文件的上级，当前文件滚进可视区；漫游 tabindex；↑ ↓ → ← Home End、回车 / 空格开合、* 展开同级、首字母跳转；点目录标签开合；悬停浅灰、聚焦 2px 内描边；左侧树枝线</td><td>theme-plugin-editor.js 453–477、492–1023；common.css 3415–3565</td><td>details 折叠（含当前文件的展开），没有键盘导航</td><td><span class="tag keep">已做</span> 新增 <code>behaviors/tree.ts</code>（<code>[role=tree][data-np-tree]</code>）；服务端把目录都渲染成展开（没有脚本时全看得见，同 WordPress）；只滚树自己的框，不动整页</td></tr>
+  <tr><td>「更新文件」与 Ctrl / ⌘ + S：Ajax 保存，按钮旁转圈、代码框只读；先收起上一次的提示；成功在代码框下面 slideDown('fast') 一条可关闭的「文件修改成功。」；失败出错误提示；再改动时「文件修改成功。」slideUp('fast') 收起</td><td>theme-plugin-editor.js 88–97、180–328；theme-editor.php 377–398</td><td>Blazor 表单整页提交，成功闪存跳回，校验错误回页面列出</td><td><span class="tag keep">已做</span> 新增 <code>behaviors/file-editor.ts</code> 与端点；校验错误照 WordPress 的 lint 提示写「在您更新此文件前必须修正 n 个错误。」并列出行号、光标挪到第一处；警告单出一条；成功后取回本页换掉标题行、文件树、「还原到主题文件 / 上次保存」。没有脚本时原表单照常</td></tr>
+  <tr><td>改了没存离开：「离开这个页面，您所做的更改将丢失。」</td><td>theme-plugin-editor.js 71–76</td><td>leave.ts 的通用话</td><td><span class="tag keep">已做</span> 用原话；Ajax 没存上时仍算有改动</td></tr>
+  <tr><td>行号</td><td>CodeMirror（code-editor.js）</td><td>服务端按内容画行号，打字不跟</td><td><span class="tag keep">已做</span> 行号跟着行数重画、跟着滚动；文本域随内容长高到 60 行</td></tr>
+  <tr><td>CodeMirror：语法高亮、lint、Tab 输入制表符（Esc 再 Tab 离开）与键盘陷阱说明</td><td>theme-plugin-editor.js 336–445；theme-editor.php 33–37</td><td>纯文本域</td><td><span class="tag drop">不做</span> 不引代码编辑器；Liquid 的校验在服务端保存时做（带行号回来）；Tab 照常移焦点，所以也不需要键盘陷阱说明</td></tr>
+  <tr><td>「文档」下拉 + 查阅</td><td>theme-editor.php</td><td>—</td><td><span class="tag drop">不做</span> Liquid 没有 WordPress 那种函数文档索引</td></tr>
+</table></div>
+
+<h2>八、需要主管看的共享部分</h2>
+<ul>
+  <li><b>令牌（加了）</b>：<code>palette.css</code> 加 <code>--npa-green-400 #68DE7C</code>、<code>--npa-red-200 #FAAFAA</code>；<code>semantic.css</code> 加 <code>--npa-row-deleted</code>、<code>--npa-update-icon</code>、<code>--npa-updated-icon</code>。评论组的「删除行红底淡出」可以直接用 <code>--npa-row-deleted</code>。</li>
+  <li><b>行为（加了）</b>：<code>speak.ts</code>（wp.a11y.speak）、<code>live-search.ts</code>（通用即时搜索，别的列表页也能挂）、<code>tree.ts</code>、<code>save-state.ts</code> 是通用的；<code>plugins.ts</code>、<code>plugin-install.ts</code>、<code>plugin-modal.ts</code>、<code>themes.ts</code>、<code>file-editor.ts</code> 是本组页面专用。<code>index.ts</code> 多 init 这几个并监听 <code>np:content-replaced</code>。</li>
+  <li><b>leave.ts（改了一行）</b>：表单上给 <code>data-np-leave-message</code> 时 confirm 用它；缺省文案没动。WordPress 的原话是「离开这个页面，您所做的更改将丢失。」，要不要换成缺省由主管定。</li>
+  <li><b>闪存还是 snackbar</b>：WordPress 启用 / 禁用插件、启用主题后是标题下的可关闭提示（「插件已启用。」「新主题已启用。」），NetPress 是右下角 snackbar「已生效，描述版本 n。」。这是外壳的 AdminFlash / toast.ts，E2E 也断言了「已生效」，本组没动。</li>
+  <li><b>菜单计数</b>：WordPress 左侧「插件」后面有红色更新数，就地更新后跟着减；NetPress 菜单没有这个数（只有管理栏有），本组只改管理栏与视图。</li>
+  <li><b>Dashicons</b>：「已更新！」的对勾和失败的错误图标用的是线性图标 check / error，WordPress 是 Dashicons yes / warning；给 <code>dashicons.json</code> 补这两个要重新生成两张表，留给主管一起做。</li>
+  <li><b>文档导航</b>：<code>docs/assets/site.js</code> 的目录没有登记 39 与 40 系列，合并时一起加。</li>
+  <li><b>E2E 现状</b>：全量跑下来只有 <code>AccessibilityTests.关键页面没有严重的无障碍问题</code> 在仪表盘「动态」小工具的链接上报 link-in-text-block（不是本组页面）。</li>
+</ul>
+
+<h2>九、逐帧与对照（1440 × 900，Playwright，requestAnimationFrame）</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>动效</th><th>WordPress</th><th>NetPress</th></tr>
+  <tr><td>删除行：底色 + 淡出（jQuery fadeOut(350)，swing）</td><td>直接调 <code>wp.updates.deletePluginSuccess</code>：rgb(250,175,170)；19ms 0.992、52ms 0.944、102ms 0.801、152ms 0.602、202ms 0.371、252ms 0.181、302ms 0.046、352ms 拿掉</td><td>rgb(250,175,170)；17ms 0.994、50ms 0.950、100ms 0.811、150ms 0.611、200ms 0.389、250ms 0.189、300ms 0.050、350ms 拿掉</td></tr>
+  <tr><td>插件详情窗关闭（thickbox fadeOut('fast')）</td><td>25ms 0.997、59ms 0.909、109ms 0.570、159ms 0.194、209ms 0.005、225ms 窗与遮罩一起拿掉</td><td>29ms 0.982、63ms 0.854、113ms 0.500、163ms 0.147、213ms 0.000、229ms 一起拿掉</td></tr>
+  <tr><td>编辑器提示滑入（slideDown('fast')）</td><td>调 <code>wp.themePluginEditor.addNotice</code>：高 0 → 49px，约 198ms 到顶</td><td>0 → 49px，约 200ms 到顶</td></tr>
+  <tr><td>主题浮层关闭（fadeOut(130)）</td><td>（527dc6e 已对过）</td><td>14ms 1.000、47ms 0.846、80ms 0.480、114ms 0.126、147ms 藏起</td></tr>
+  <tr><td>即时搜索的防抖</td><td>插件列表 3 个字后 773ms 改地址（500ms）；安装插件 3 个字后 1212ms 进入加载（1000ms）</td><td>插件列表 714ms；安装插件 1477ms（8 个字，打字 480ms + 1000ms）</td></tr>
+  <tr><td>更新 / 安装图标旋转</td><td>rotation 2s infinite linear</td><td>pg-rotation 2s infinite linear；减少动态效果时不转</td></tr>
+</table></div>
+<p>对照图与逐帧记录在本次会话的 scratchpad <code>ix-extend\</code>（cmp-install-states.png、wp-* / np-* 各状态截图、host 日志）；脚本在 <code>ix-extend-tools\</code>（run.cjs 登录两边执行一段脚本，wp-frames.cjs 调 WordPress 的界面回调量帧）。</p>
+
+</article></main>
+</body>
+</html>
