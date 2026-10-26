@@ -15,7 +15,9 @@ using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
 using NetPress.Media;
+using NetPress.Routing;
 using NetPress.Settings;
+using NetPress.Sites;
 using NetPress.Users;
 
 namespace NetPress.Contents;
@@ -47,6 +49,7 @@ public sealed class ContentStore : IContentStore
     private readonly IHooks _hooks;
     private readonly TimeProvider _time;
     private readonly ISiteOptions? _siteOptions;
+    private readonly ISiteInfo? _site;
     private readonly IObjectCache _cache;
     private readonly ICurrentUser? _currentUser;
     private readonly ITermStore? _terms;
@@ -68,6 +71,7 @@ public sealed class ContentStore : IContentStore
     /// <param name="currentUser">当前用户（表达式钩子的参数与缓存键）；没有身份子系统时按系统身份。</param>
     /// <param name="terms">术语存储（保存时一个术语都没选的分类法挂上它的默认术语）；没有时不补。</param>
     /// <param name="siteOptions">站点选项（新内容「允许评论」的缺省来自「讨论」设置）；没有就当允许。</param>
+    /// <param name="site">站点信息（按年月日查询时把站点时区的日子换成 UTC 区间）；没有按 UTC。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -82,7 +86,8 @@ public sealed class ContentStore : IContentStore
         ILogger<ContentStore> logger,
         ICurrentUser? currentUser = null,
         ITermStore? terms = null,
-        ISiteOptions? siteOptions = null)
+        ISiteOptions? siteOptions = null,
+        ISiteInfo? site = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -105,6 +110,7 @@ public sealed class ContentStore : IContentStore
         _hooks = hooks;
         _time = timeProvider;
         _siteOptions = siteOptions;
+        _site = site;
         _cache = cache;
         _currentUser = currentUser;
         _terms = terms;
@@ -498,6 +504,23 @@ public sealed class ContentStore : IContentStore
             rows = rows.Where(c => c.UpdatedAt < cutoff);
         }
 
+        if (query.Year is { } year)
+        {
+            // 日期归档：站点时区里的那一年 / 月 / 日换成 UTC 的半开区间（SQLite 的 EF 不能比 DateTimeOffset，列存的是 UTC DateTime）
+            if (!DateArchive.IsValid(year, query.Month, query.Day))
+            {
+                rows = rows.Where(static c => false);
+            }
+            else
+            {
+                var range = new DateArchive(year, query.Month, query.Day);
+                var zone = SiteTimeZone();
+                var from = ToUtc(range.Start, zone);
+                var until = ToUtc(range.End, zone);
+                rows = rows.Where(c => c.PublishedAt != null && c.PublishedAt >= from && c.PublishedAt < until);
+            }
+        }
+
         foreach (var filter in query.FieldFilters)
         {
             rows = rows.Where(FieldPredicate(query.Types, filter));
@@ -621,7 +644,33 @@ public sealed class ContentStore : IContentStore
 
         text.Append('|').Append(query.PublishedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.UpdatedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.Year?.ToString(CultureInfo.InvariantCulture)).Append('-').Append(query.Month?.ToString(CultureInfo.InvariantCulture)).Append('-').Append(query.Day?.ToString(CultureInfo.InvariantCulture));
         return "contents:query:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+    }
+
+    /// <summary>站点时区；没有站点信息或认不出的时区按 UTC。</summary>
+    private TimeZoneInfo SiteTimeZone()
+    {
+        if (_site?.Current.TimeZone is { Length: > 0 } zone)
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(zone);
+            }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                // 认不出的时区按 UTC
+            }
+        }
+
+        return TimeZoneInfo.Utc;
+    }
+
+    /// <summary>站点时区里某天零点对应的 UTC 时刻。</summary>
+    private static DateTime ToUtc(DateOnly day, TimeZoneInfo zone)
+    {
+        var local = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(local) ? local.AddHours(1) : local, zone);
     }
 
     /// <summary>保存 / 删除某类型的内容后：该类型的查询、不限类型的查询全部失效。</summary>

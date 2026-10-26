@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>NetPress.Transfer</RootNamespace>
+    <Description>NetPress 导入导出子系统：WordPress eXtended RSS（WXR）的导出与导入、经典 HTML 与 Gutenberg 注释块到区块树的转换。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <!-- 解析经典 HTML 正文（MIT；区块子系统的 HtmlSanitizer 底下也是它） -->
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetPress.Content.Tests" />
+  </ItemGroup>
+
+</Project>

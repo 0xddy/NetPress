@@ -3,6 +3,7 @@ using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
+using NetPress.Media;
 using NetPress.Rendering;
 using NetPress.Settings;
 using NetPress.Users;
@@ -24,6 +25,7 @@ public sealed class FrontController
     private readonly IHooks _hooks;
     private readonly IContentTypeRegistry _types;
     private readonly ISiteOptions? _siteOptions;
+    private readonly IMediaLibrary? _media;
 
     /// <summary>创建前端控制器。</summary>
     /// <param name="router">固定链接路由器。</param>
@@ -35,11 +37,13 @@ public sealed class FrontController
     /// <param name="hooks">钩子。</param>
     /// <param name="types">内容类型（猜旧链接时找公开的类型）。</param>
     /// <param name="siteOptions">站点选项（「阅读」设置：静态首页、文章页、每页篇数）；没有就按缺省。</param>
-    public FrontController(IPermalinkRouter router, IContentStore contents, ITermStore terms, IUserDirectory users, RequestContext request, IPageRenderer renderer, IHooks hooks, IContentTypeRegistry types, ISiteOptions? siteOptions = null)
+    /// <param name="media">媒体库（附件页要媒体的文件信息）；没有媒体子系统时附件页只有内容行。</param>
+    public FrontController(IPermalinkRouter router, IContentStore contents, ITermStore terms, IUserDirectory users, RequestContext request, IPageRenderer renderer, IHooks hooks, IContentTypeRegistry types, ISiteOptions? siteOptions = null, IMediaLibrary? media = null)
     {
         ArgumentNullException.ThrowIfNull(types);
         _types = types;
         _siteOptions = siteOptions;
+        _media = media;
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(terms);
@@ -174,8 +178,15 @@ public sealed class FrontController
             redirect = await GuessAsync(route, http, cancellationToken);
         }
 
+        // 2d. 附件页：媒体的文件信息（地址、类型、尺寸、说明）随请求上下文给模板
+        MediaItem? attachment = null;
+        if (_media is not null && route.Kind == RouteKind.Singular && contents.Items.Count > 0 && contents.Items[0].Type == MediaContentType.Name)
+        {
+            attachment = await _media.GetAsync(contents.Items[0].Id, cancellationToken);
+        }
+
         // 3. 请求上下文就绪
-        _request.SetMain(route, contents, term, author);
+        _request.SetMain(route, contents, term, author, attachment);
         var resolved = new RequestResolved(_request);
         await _hooks.DoAsync(RequestHooks.Resolved, resolved, cancellationToken);
 

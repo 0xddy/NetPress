@@ -14,6 +14,42 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-26 · 核心功能补齐 第 6 周：WXR 导入导出、日期归档、附件页与收尾；测试精简</h2>
+<p>按 <a href="41-core-gaps.html">41</a> §三第 6 周（用户：「优化一下测试示例，太多了，然后照 41 的顺序继续做第 6 周：WXR 导入导出、日期归档、附件页与收尾。」）。两件事并行：测试精简交给四位执行者各在一个工作树里做（Content.Tests 前后两半、Admin + UI、Kernel + CLI + 集成 + E2E；中途 Fable 额度用完，换 Opus 在原工作树上接着做完），主管在主目录做第 6 周：SDK 契约（<code>NetPress.Transfer</code> 命名空间、<code>RouteKind.DateArchive</code> 与 <code>DateArchive</code>、<code>IRequestContext.IsDateArchive / Date / IsAttachment / Attachment</code>、<code>IPermalinkRouter.DateArchiveFor</code>、<code>ContentQuery.Year / Month / Day</code>、<code>MediaItem.Slug</code>、<code>CommentDraft.Imported</code>、能力 <code>site:import / site:export</code>），新子系统 <code>src/NetPress.Transfer</code>，路由 / 前端控制器 / 模板层级，后台两页、REST、命令行与测试。没有迁移。</p>
+
+<h3>验收对照（41 §三 第 6 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>导入一个 WordPress 导出文件后文章、分类、评论、图片都在</td><td>通过</td><td>E2E <code>ImportFlowTests</code>：真宿主里「工具 → 导入 → WordPress」上传 WXR、分配作者、勾「下载并导入文件附件」，访客看到正文、换了地址的图、评论、分类归档；<code>TransferTests</code>：NetPress 导出 → 另一站点导入一字不差（区块树、术语层级、特色图、「上传至」、置顶、密码、评论状态 / 层级 / 提交时间），再导一次全部跳过，WordPress 样例（Gutenberg 注释块 + 经典 HTML + 菜单项）按作者分配导入</td></tr>
+  <tr><td>前台 <code>/2026/10/</code></td><td>通过</td><td><code>DateArchiveAttachmentTests</code>：<code>/年</code>、<code>/年/月</code>、<code>/年/月/日</code> 按站点时区切（UTC 10 月 31 日 17 点算 11 月），标题「2025年10月」、body class <code>date month</code>、分页、空归档 404；E2E 打开 <code>/2024/01</code></td></tr>
+  <tr><td>附件页</td><td>通过</td><td>同上：<code>/attachment/{slug}</code> 走 <code>attachment</code> 模板，文件信息与「返回：父内容」；REST 媒体响应的 <code>link</code>；媒体窗口「链接到」的「附件页面」（npui / 编辑器 vitest）</td></tr>
+  <tr><td>32 验收对照、18 / 19 / 39 实现状态</td><td>已写</td><td>41 新增「三之二 · 验收对照与实现状态」</td></tr>
+</table></div>
+
+<h3>这周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>导出</td><td><code>WxrExporter</code>：照 export.php 写 WXR 1.2（<code>XmlWriter</code> 流式，CDATA 里的 <code>]]&gt;</code> 拆开）；站点、作者、分类目录 / 标签 / 其他分类法（父在前）；每条内容一个 item，正文按区块渲染成 HTML，有 WordPress 对应物的叶子区块包 <code>&lt;!-- wp:xxx --&gt;</code>，区块树原样进 <code>_netpress_blocks</code>，字段 / 模板 / 特色图进 postmeta；附件给 <code>attachment_url</code>、<code>_wp_attached_file</code>、替代文本；评论连 IP 与状态。范围照 export.php：所有内容，或某一类型加作者 / 月份范围 / 状态 / 分类目录。</td></tr>
+  <tr><td>导入</td><td><code>WxrDocument</code>（禁 DTD，认 WXR 1.0–1.2，没有 <code>_gmt</code> 的日期按站点时区）；<code>WxrImporter</code>：作者按分配归到已有用户或随机密码新建（默认角色取「常规」设置），术语按 slug 对上或新建，附件按 <code>attachment_url</code> 下载（<code>HttpAttachmentFetcher</code>：只认 http(s)、缺省拒绝本机 / 内网、64 MB 上限），正文里的旧地址连 <code>-WxH</code> 尺寸变体换成本站的；有 <code>_netpress_blocks</code> 就原样恢复并换媒体 ID，否则 <code>HtmlBlockConverter</code>（AngleSharp）把 Gutenberg 注释块与经典 HTML 转成区块树；父子 / 特色图 / 「上传至」回填；评论走 <code>CommentDraft.Imported</code>（不套提交规则、保留提交时间）；同类型同 slug 同标题跳过；内部类型、本站没有的类型、pingback 列成问题。</td></tr>
+  <tr><td>日期归档与附件页</td><td>路由器在类型归档之前认日期段（<code>DateArchive.IsValid</code> 挡掉 2 月 30 日）；<code>ContentStore</code> 把站点时区的日子换成 UTC 半开区间（查询缓存键跟着加三个属性）；<code>RequestContext</code> 空日期归档 404；模板候选 <code>date</code> 与 WordPress 的 <code>attachment-{type}-{subtype}</code> 链；<code>request.date</code>、<code>content.attachment</code>（<code>DateArchiveView</code> / <code>AttachmentView</code> 进视图类型白名单）；核心兜底与 Aurora 的 <code>attachment.liquid</code>；媒体设置的「链接到」多了 <code>post</code>。</td></tr>
+  <tr><td>后台、REST、命令行</td><td>「工具」下加「导入」「导出」（照 WordPress 排在最前）；<code>/admin/import</code> 导入器列表、<code>/admin/import/wordpress</code> 三步（暂存两小时）、<code>/admin/export</code>（筛选组用 <code>:has()</code> 显隐，表单直接 GET 到 REST 下载）；REST <code>GET /admin/export</code>、<code>POST /admin/import/wxr/inspect</code>、<code>POST /admin/import/wxr</code>（写审计）；内容列表的 <code>year / month / day</code>；CLI <code>export</code>、<code>import wxr</code>。</td></tr>
+  <tr><td>测试精简</td><td>同一文件里起同一种站点的小用例合成场景用例（站点只起一次、按步骤走），断言不删；Theory 保留。数字见下面「测试」行。</td></tr>
+</table></div>
+
+<h3>这周定下的决定与发现</h3>
+<ul>
+  <li>NetPress 的导出也用 WXR，不另造格式：WordPress 能直接导入，NetPress 之间靠 <code>_netpress_blocks</code> 往返无损；「NetPress 导出包（内容 + 媒体 + 设置）」改为 WXR + 附件地址，设置不随导出走（WordPress 也不导设置）。</li>
+  <li>附件页挂在 <code>/attachment/{slug}</code>，不跟 WordPress 那样挂在父文章下面——媒体类型不公开、没有自己的固定链接模式，固定一条最简单，换父内容也不变地址。</li>
+  <li>导入的评论要绕开「讨论」设置的提交规则（文章关了评论、自动关闭、要登录、必须填名字和邮箱——WordPress 导入器也是直接写库），于是加了 <code>CommentDraft.Imported</code>；<code>NetPressDbContext</code> 盖时间戳时见到已填的 <code>CreatedAt</code> 就不动。</li>
+  <li>坑：bash 里 heredoc 跑带中文和引号的 Python 会报 EOF——改成先写脚本文件再跑（第 5 周记过，这周又撞一次）；<code>Directory.Packages.props</code> 钉了 AngleSharp 1.7.2（与 HtmlSanitizer 传递引用的同版）。</li>
+</ul>
+
+<h3>测试</h3>
+<p>门禁：Release 构建 0 警告 0 错误；Debug 与 Release 各 644 个用例（含 Theory 每行）全过，跳过 3 个（基准）——Architecture 51、Kernel 141、Content 257、Admin 89、UI 85、CLI 11、集成 10（PostgreSQL 与 SQLite 都跑）；<code>dotnet format</code> 干净；E2E 30/30；前端 typecheck / eslint / stylelint 通过，媒体窗口与经典插入的 vitest 各加一条。<strong>测试精简</strong>：测试方法（Fact + Theory）1049 → 417（Admin 278 → 86、Content 339 → 149、Kernel 171 → 73、UI 161 → 50、E2E 61 → 30、CLI 12 → 10、集成 12 → 4、Architecture 15 不动），跑起来的用例 1249 → 644、E2E 62 → 30；断言只删完全重复的，UI 的 183 张 Verify 快照只改名、内容逐字节一致。新增：Content <code>TransferTests</code>（往返 + WordPress 样例 + 转换器 Theory 11 行）、<code>DateArchiveAttachmentTests</code>，Admin <code>TransferPagesTests</code>，CLI <code>TransferCliTests</code>，E2E <code>ImportFlowTests</code>。合并时碰到的：<code>RoleApiTests</code> 的站点能力从 4 个变 6 个、<code>MediaApiTests</code> 的「链接到」认 <code>post</code> 了，跟着改；E2E <code>PublishFlowTests</code> 菜单换页后的 <code>WaitForURLAsync</code> 在主目录稳定超时——增强导航是同一文档里换地址，地址几毫秒就变了，但 WaitForURL 在地址已匹配时还要等一次 load，换成轮询地址的 <code>ToHaveURLAsync</code>；分配作者那张命名表单一开始只在第 1 步渲染，提交回来 Blazor 找不到它回 400，改成一直渲染、按步骤藏起来；集成测试的站点没接导入导出子系统，端点参数被推断成请求体，导入器 / 导出器都改成可选服务（没有就 404）。</p>
+
+<h3>下一步</h3>
+<p>41 的六周到此做完。留着没做的见 41 §四；第 5 周记下的几项（随部署主题 theme.json 坏了检测不到、动作端点 <code>delete</code> 仍硬删等）还在。</p>
+
 <h2>2026-10-26 · 核心功能补齐 第 5 周：主题安装 / 更新 / 删除、评论审核补齐、菜单项高级属性与「管理位置」</h2>
 <p>按 <a href="41-core-gaps.html">41</a> §三第 5 周（用户：「照 41 的顺序继续做第 5 周：主题安装 / 更新 / 删除（复用插件包那套）、评论 IP 搜索与黑名单生效、菜单项高级属性与位置管理页签。」）。先派检索代理摸现状并到参考站容器里读 WordPress 7.1 的 theme-install.php / update.php / themes.php / theme.js / updates.js、comment.php / wp_allow_comment / wp_check_comment_disallowed_list、nav-menus.php / Walker_Nav_Menu；主管定契约（SDK：评论的 UA 与原状态、菜单项五个属性与解析后的 <code>ObjectName</code>、<code>IMenuStore.AssignLocationsAsync</code>、<code>ThemeManifest.Author / AuthorUri</code>；内核：<code>IThemeInstaller</code> 与结果类型；一次迁移），然后两批执行者并行：A 批——包管线抽到内核 + 主题启用核对 requires、评论审核补齐、菜单进阶；B 批——主题安装器（Theming）、REST 与命令行、后台「添加主题」与主题页。B 批做完后按维度审查（包 3 高 6 中、评论 2 中、菜单 1 中），全部修掉并补测试。</p>
 

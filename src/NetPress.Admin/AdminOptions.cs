@@ -52,6 +52,15 @@ public static class AdminPaths
     /// <summary>审计日志。</summary>
     public const string Audit = "/admin/audit";
 
+    /// <summary>工具 → 导入（导入器列表）。</summary>
+    public const string Import = "/admin/import";
+
+    /// <summary>WordPress 导入器（WXR）。</summary>
+    public const string ImportWordPress = "/admin/import/wordpress";
+
+    /// <summary>工具 → 导出。</summary>
+    public const string Export = "/admin/export";
+
     /// <summary>某内容类型的列表。</summary>
     /// <param name="type">类型名。</param>
     /// <returns>路径。</returns>

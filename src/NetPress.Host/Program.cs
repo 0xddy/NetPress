@@ -25,6 +25,7 @@ using NetPress.Modules.Sitemaps;
 using NetPress.Modules.Webhooks;
 using NetPress.Routing;
 using NetPress.Theming;
+using NetPress.Transfer;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -89,6 +90,7 @@ builder.Services
             mail.PickupDirectory = Path.Combine(dataDirectory, "mail");
         }
     })
+    .AddNetPressTransfer(transfer => builder.Configuration.GetSection(TransferOptions.SectionName).Bind(transfer))
     .AddNetPressApi()
     .AddNetPressAdmin();
 

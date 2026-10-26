@@ -28,6 +28,9 @@ public sealed record MediaItem
     /// <summary>标题。</summary>
     public required string Title { get; init; }
 
+    /// <summary>内容行的 slug：附件页 <c>/attachment/{slug}</c> 按它路由。</summary>
+    public string Slug { get; init; } = "";
+
     /// <summary>替代文本。</summary>
     public string Alt { get; init; } = "";
 
@@ -90,7 +93,7 @@ public sealed record MediaItem
     /// <returns>相等时为 <see langword="true"/>。</returns>
     public bool Equals(MediaItem? other) =>
         other is not null
-        && Id == other.Id && Uid == other.Uid && Title == other.Title && Alt == other.Alt && Caption == other.Caption && FileName == other.FileName
+        && Id == other.Id && Uid == other.Uid && Title == other.Title && Slug == other.Slug && Alt == other.Alt && Caption == other.Caption && FileName == other.FileName
         && Storage == other.Storage && Path == other.Path && MimeType == other.MimeType && Size == other.Size && Width == other.Width && Height == other.Height
         && Sha256 == other.Sha256 && FocalPoint == other.FocalPoint && AuthorId == other.AuthorId && AttachedTo == other.AttachedTo && OriginalPath == other.OriginalPath
         && Url == other.Url && CreatedAt == other.CreatedAt

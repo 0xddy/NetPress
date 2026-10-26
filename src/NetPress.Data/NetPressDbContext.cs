@@ -471,8 +471,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
             if (entry.Entity is ITimestamped timestamped)
             {
-                if (entry.State == EntityState.Added)
+                if (entry.State == EntityState.Added && timestamped.CreatedAt == default)
                 {
+                    // 调用方预先填了创建时间（导入的评论要保留原来的提交时间）就不盖
                     timestamped.CreatedAt = now;
                 }
 

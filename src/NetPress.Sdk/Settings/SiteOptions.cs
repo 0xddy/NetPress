@@ -120,7 +120,7 @@ public sealed record MediaSettings
     /// <summary>插图的缺省对齐（WordPress 的 <c>image_default_align</c>）：<c>none</c> / <c>left</c> / <c>center</c> / <c>right</c>。媒体窗口没记过用户的选择时用它。</summary>
     public string ImageDefaultAlign { get; init; } = "none";
 
-    /// <summary>插图的缺省链接（WordPress 的 <c>image_default_link_type</c>）：<c>none</c> / <c>file</c> / <c>custom</c>（没有附件页，所以没有 <c>post</c>）。</summary>
+    /// <summary>插图的缺省链接（WordPress 的 <c>image_default_link_type</c>）：<c>none</c> / <c>file</c> / <c>post</c>（附件页）/ <c>custom</c>。</summary>
     public string ImageDefaultLink { get; init; } = "none";
 
     /// <summary>插图的缺省尺寸（WordPress 的 <c>image_default_size</c>）：尺寸名或 <c>full</c>。</summary>
@@ -130,7 +130,7 @@ public sealed record MediaSettings
     public static IReadOnlyList<string> ImageAligns { get; } = ["none", "left", "center", "right"];
 
     /// <summary>链接到的合法值。</summary>
-    public static IReadOnlyList<string> ImageLinks { get; } = ["none", "file", "custom"];
+    public static IReadOnlyList<string> ImageLinks { get; } = ["none", "file", "post", "custom"];
 }
 
 /// <summary>「隐私」设置（WordPress options-privacy.php），设置键 <see cref="Key"/>。</summary>

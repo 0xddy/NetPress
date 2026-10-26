@@ -24,6 +24,7 @@
     <ProjectReference Include="../../src/NetPress.Media/NetPress.Media.csproj" />
     <ProjectReference Include="../../src/NetPress.Jobs/NetPress.Jobs.csproj" />
     <ProjectReference Include="../../src/NetPress.Mail/NetPress.Mail.csproj" />
+    <ProjectReference Include="../../src/NetPress.Transfer/NetPress.Transfer.csproj" />
     <ProjectReference Include="../../src/NetPress.Api/NetPress.Api.csproj" />
     <ProjectReference Include="../../src/NetPress.Admin/NetPress.Admin.csproj" />
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />

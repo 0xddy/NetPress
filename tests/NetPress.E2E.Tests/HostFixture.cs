@@ -183,6 +183,8 @@ public sealed class HostFixture : IAsyncLifetime
         start.Environment["DataDirectory"] = _dataDirectory!;
         // 静态资源（NP/UI 的 npui.css / npui.js）走静态 Web 资源清单，只在开发环境装上
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+        // WXR 导入下载附件缺省拒绝本机地址（防 SSRF）；E2E 里附件就在这个宿主上
+        start.Environment["Transfer__AllowPrivateAddresses"] = "true";
         start.Environment["Logging__LogLevel__Default"] = "Warning";
         start.Environment["Logging__LogLevel__Microsoft.AspNetCore"] = "Warning";
         start.Environment["Logging__LogLevel__Microsoft.EntityFrameworkCore"] = "Warning";

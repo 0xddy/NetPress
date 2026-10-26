@@ -27,6 +27,7 @@ const IMAGE = {
   width: 1600,
   height: 900,
   createdAt: "2026-10-26T08:00:00+08:00",
+  link: "/attachment/cover",
   variants: {
     thumbnail: { url: "/media/2026/10/cover-150x150.webp", width: 150, height: 150 },
     medium: { url: "/media/2026/10/cover-300x169.webp", width: 300, height: 169 },
@@ -200,6 +201,18 @@ describe("附件显示设置", () => {
       size: "medium",
     });
     expect(chosen?.[0]?.variants["thumbnail"]?.url).toBe("/media/2026/10/cover-150x150.webp");
+  });
+
+  it("附件页面：只读显示附件页地址，交回去的 linkUrl 就是它", async () => {
+    const { pending } = await open();
+    change(select("np-picker-link"), "post");
+    expect(urlRow().hidden).toBe(false);
+    expect(linkUrl().readOnly).toBe(true);
+    expect(linkUrl().value).toBe("/attachment/cover");
+
+    dialog().querySelector<HTMLButtonElement>(".np-picker__confirm, .np-btn--primary")!.click();
+    const chosen = await pending;
+    expect(chosen?.[0]).toMatchObject({ link: "post", linkUrl: "/attachment/cover" });
   });
 
   it("记住的那一档这张图没有时退回全尺寸", async () => {

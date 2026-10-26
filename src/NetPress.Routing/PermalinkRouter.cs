@@ -7,14 +7,16 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
+using NetPress.Media;
 using NetPress.Sites;
 
 namespace NetPress.Routing;
 
 /// <summary>
 /// 由内容类型与分类法注册表生成路由表的固定链接路由器，每个 Shell 一份。规则：<c>/</c> 首页；<c>/search?q=</c> 搜索；
-/// <c>/{归档段}</c> 类型归档；<c>/{分类法归档前缀}/{术语 slug}</c> 术语归档；<c>/author/{slug}</c> 作者归档；按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；
-/// 任何列表都接受 <c>/page/{n}</c> 后缀。
+/// <c>/{年}</c> / <c>/{年}/{月}</c> / <c>/{年}/{月}/{日}</c> 日期归档（全是数字、年四位，排在类型归档之前——同 WordPress 的重写规则顺序）；
+/// <c>/{归档段}</c> 类型归档；<c>/{分类法归档前缀}/{术语 slug}</c> 术语归档；<c>/author/{slug}</c> 作者归档；<c>/attachment/{slug}</c> 附件页（媒体类型登记了才有）；
+/// 按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；任何列表都接受 <c>/page/{n}</c> 后缀。
 /// 固定链接设置（<see cref="PermalinkSettings"/>，同 WordPress「设置 → 固定链接」）改写两处：文章（<c>post</c>）的链接结构——WordPress 的结构标签，
 /// 空串是「朴素」<c>/?p=123</c>——与分类目录 / 标签归档的前缀。设置每次从 <see cref="PermalinkSettingsProvider"/> 取，改了不用重建 Shell。
 /// </summary>
@@ -23,6 +25,7 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
     private const string SearchSegment = "search";
     private const string PageSegment = "page";
     private const string AuthorSegment = "author";
+    private const string AttachmentSegment = "attachment";
     private const string SlugToken = "{slug}";
 
     private readonly List<ContentTypeDefinition> _publicTypes;
@@ -112,6 +115,11 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
             return new RouteValues { Kind = RouteKind.Search, Path = raw, Types = _frontTypes, Page = page, Search = string.IsNullOrWhiteSpace(term) ? null : term.Trim() };
         }
 
+        if (TryMatchDate(segments, out var date))
+        {
+            return new RouteValues { Kind = RouteKind.DateArchive, Path = raw, Types = _frontTypes, Page = page, Year = date.Year, Month = date.Month, Day = date.Day };
+        }
+
         if (segments.Length == 1 && _archives.TryGetValue(segments[0], out var archiveType))
         {
             return new RouteValues { Kind = RouteKind.Archive, Path = raw, Types = [archiveType], Page = page };
@@ -130,6 +138,12 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
             return new RouteValues { Kind = RouteKind.AuthorArchive, Path = raw, Types = _frontTypes, Author = segments[1], Page = page };
         }
 
+        // 附件页（WordPress 的 is_attachment）：媒体不是公开类型，没有自己的固定链接模式，这里给它一条固定的
+        if (segments.Length == 2 && segments[0] == AttachmentSegment && segments[1].Length > 0 && _types.ContainsKey(MediaContentType.Name))
+        {
+            return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [MediaContentType.Name], Slug = segments[1], Page = page };
+        }
+
         foreach (var pattern in tables.Patterns)
         {
             if (pattern.TryMatch(segments, out var slug, out var contentId))
@@ -146,6 +160,11 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(type);
         ArgumentException.ThrowIfNullOrWhiteSpace(slug);
+        if (type == MediaContentType.Name)
+        {
+            return _types.ContainsKey(type) ? "/" + AttachmentSegment + "/" + Uri.EscapeDataString(slug) : null;
+        }
+
         if (!_types.TryGetValue(type, out var definition) || !definition.IsPublic || definition.Permalink is not { } permalink)
         {
             return null;
@@ -161,7 +180,7 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
     public string? PermalinkFor(Content content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        if (!Current().Structures.TryGetValue(content.Type, out var structure) || !_types.TryGetValue(content.Type, out var definition) || !definition.IsPublic)
+        if (content.Type == MediaContentType.Name || !Current().Structures.TryGetValue(content.Type, out var structure) || !_types.TryGetValue(content.Type, out var definition) || !definition.IsPublic)
         {
             return PermalinkFor(content.Type, content.Slug);
         }
@@ -208,7 +227,54 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
     }
 
     /// <inheritdoc />
+    public string DateArchiveFor(DateArchive date, int page = 1)
+    {
+        var path = string.Create(CultureInfo.InvariantCulture, $"/{date.Year:D4}");
+        if (date.Month is { } month)
+        {
+            path = string.Create(CultureInfo.InvariantCulture, $"{path}/{month:D2}");
+        }
+
+        if (date.Day is { } day)
+        {
+            path = string.Create(CultureInfo.InvariantCulture, $"{path}/{day:D2}");
+        }
+
+        return WithPage(path, page);
+    }
+
+    /// <inheritdoc />
     public string FrontPage(int page = 1) => page <= 1 ? "/" : WithPage("", page);
+
+    /// <summary>一到三段全是数字、第一段四位的路径是日期归档：<c>/2026</c>、<c>/2026/10</c>、<c>/2026/10/26</c>（月日一到两位；2 月 30 日之类不算）。</summary>
+    private static bool TryMatchDate(string[] segments, out DateArchive date)
+    {
+        date = default;
+        if (segments.Length is < 1 or > 3 || segments[0].Length != 4)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var segment = segments[i];
+            if (segment.Length == 0 || (i > 0 && segment.Length > 2) || !segment.All(char.IsAsciiDigit))
+            {
+                return false;
+            }
+        }
+
+        var year = int.Parse(segments[0], NumberStyles.None, CultureInfo.InvariantCulture);
+        int? month = segments.Length > 1 ? int.Parse(segments[1], NumberStyles.None, CultureInfo.InvariantCulture) : null;
+        int? day = segments.Length > 2 ? int.Parse(segments[2], NumberStyles.None, CultureInfo.InvariantCulture) : null;
+        if (!DateArchive.IsValid(year, month, day))
+        {
+            return false;
+        }
+
+        date = new DateArchive(year, month, day);
+        return true;
+    }
 
     private static string WithPage(string basePath, int page) =>
         page <= 1 ? (basePath.Length == 0 ? "/" : basePath) : string.Create(CultureInfo.InvariantCulture, $"{basePath}/{PageSegment}/{page}");

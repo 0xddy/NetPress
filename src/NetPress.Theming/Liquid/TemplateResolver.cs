@@ -27,7 +27,7 @@ public sealed class TemplateResolver(IFileProvider files)
 
         if (request.Content is { } content)
         {
-            var candidates = new List<string>(6);
+            var candidates = new List<string>(9);
             if (request.Route.StaticFrontPage)
             {
                 candidates.Add("front-page");   // 「阅读」设置选的静态首页：同 WordPress 先找 front-page
@@ -36,6 +36,20 @@ public sealed class TemplateResolver(IFileProvider files)
             if (!string.IsNullOrEmpty(content.Template))
             {
                 candidates.Add(content.Template);
+            }
+
+            if (request.IsAttachment && request.Attachment is { } attachment)
+            {
+                // 附件页照 WordPress：{类型}-{子类型} → {类型} → attachment，再落到媒体类型的单页模板
+                var slash = attachment.MimeType.IndexOf('/', StringComparison.Ordinal);
+                var mimeType = slash > 0 ? attachment.MimeType[..slash] : attachment.MimeType;
+                if (slash > 0 && slash < attachment.MimeType.Length - 1)
+                {
+                    candidates.Add($"attachment-{mimeType}-{attachment.MimeType[(slash + 1)..]}");
+                }
+
+                candidates.Add($"attachment-{mimeType}");
+                candidates.Add("attachment");
             }
 
             candidates.Add($"single-{content.Type}-{content.Slug}");
@@ -53,6 +67,7 @@ public sealed class TemplateResolver(IFileProvider files)
             RouteKind.Archive => ["archive", "index"],
             RouteKind.TermArchive when request.Term is { } term => [$"taxonomy-{term.Taxonomy}-{term.Slug}", $"taxonomy-{term.Taxonomy}", "taxonomy", "archive", "index"],
             RouteKind.AuthorArchive when request.Author is { } author => [$"author-{author.Slug}", "author", "archive", "index"],
+            RouteKind.DateArchive => ["date", "archive", "index"],
             RouteKind.Search => ["search", "index"],
             RouteKind.Custom when request.Route.Template is { } template => [template, "page", "index"],
             _ => ["index"],

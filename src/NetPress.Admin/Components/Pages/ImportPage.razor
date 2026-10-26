@@ -1,0 +1,37 @@
+@* 工具 → 导入（照 WordPress import.php）：标题「导入」、一句引导，然后一张导入器表（widefat importers striped）：每行左边是系统名与「运行导入器」，右边是说明。
+   WordPress 这一页还列着 Blogger / LiveJournal / Movable Type / RSS / Tumblr 等要「立即安装」的导入器插件，NetPress 没有插件源里的导入器，只列 WordPress 一行；
+   别的系统先导成 WXR 再来。 *@
+@page "/admin/import"
+@inherits AdminPage
+<PageTitle>导入 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="导入" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+<NpPageHeader Title="导入" />
+<div class="pg-import">
+  <p>如果您有其他系统的文章或评论，NetPress 可以把它们导入到本站。首先，请选择一个系统以导入其内容：</p>
+  <NpTable Caption="可用的导入器" class="pg-import__importers" Striped>
+    <ChildContent>
+      <tbody>
+        <tr class="pg-import__row">
+          <td class="pg-import__system">
+            <span class="pg-import__title">WordPress</span>
+            <span class="pg-import__action"><a href="@AdminPaths.ImportWordPress" aria-label="运行 WordPress 导入器">运行导入器</a></span>
+          </td>
+          <td class="pg-import__desc">从 WordPress 导出文件（WXR）中导入文章、页面、评论、自定义字段、分类目录和标签；另一个 NetPress 站点导出的文件同样适用。</td>
+        </tr>
+      </tbody>
+    </ChildContent>
+  </NpTable>
+  <p class="np-help">其他系统（Blogger、Tumblr、RSS 等）请先在那边导出成 WordPress 格式（WXR），再用 WordPress 导入器导入。</p>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        _ = await RequireAsync(Capabilities.SiteImport);
+    }
+}

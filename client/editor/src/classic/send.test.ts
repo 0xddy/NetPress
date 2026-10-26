@@ -51,6 +51,10 @@ describe("sendToEditor", () => {
     expect(sendToEditor({ ...IMAGE, link: "custom", linkUrl: "https://example.com/a?b=1&c=2" })).toContain(
       '<a href="https://example.com/a?b=1&amp;c=2">',
     );
+    // 附件页面（post）：地址在 linkUrl 里
+    expect(sendToEditor({ ...IMAGE, link: "post", linkUrl: "/attachment/cover" })).toContain(
+      '<a href="/attachment/cover"><img ',
+    );
   });
 
   it("有说明：figure 上带 wp-caption 与对齐，img 的 class 里没有对齐", () => {

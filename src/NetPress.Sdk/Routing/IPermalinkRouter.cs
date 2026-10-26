@@ -45,6 +45,12 @@ public interface IPermalinkRouter
     /// <returns>路径。</returns>
     string AuthorArchiveFor(string slug, int page = 1);
 
+    /// <summary>某个日期归档页的路径：<c>/2026</c>、<c>/2026/10</c>、<c>/2026/10/26</c>。</summary>
+    /// <param name="date">年 / 月 / 日。</param>
+    /// <param name="page">页码。</param>
+    /// <returns>路径。</returns>
+    string DateArchiveFor(DateArchive date, int page = 1);
+
     /// <summary>首页第 <paramref name="page"/> 页的路径。</summary>
     /// <param name="page">页码。</param>
     /// <returns>路径。</returns>

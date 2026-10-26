@@ -117,24 +117,26 @@ public sealed class CommentStore : ICommentStore
 
         var errors = new List<string>();
         var discussion = _siteOptions is null ? new DiscussionSettings() : await _siteOptions.DiscussionAsync(cancellationToken);
+        // 导入来的评论（WXR）不套对新评论的提交规则：原站当时能发，这里就照收
+        var submitting = before is null && !draft.Imported;
         if (!type.Supports.HasFlag(ContentFeature.Comments))
         {
             errors.Add($"内容类型 {type.Name} 不开放评论");
         }
-        else if (before is null && !content.IsPublished)
+        else if (submitting && !content.IsPublished)
         {
             errors.Add("内容未发布，不能评论");
         }
-        else if (before is null && !content.CommentsOpen)
+        else if (submitting && !content.CommentsOpen)
         {
             errors.Add("这条内容已关闭评论");
         }
-        else if (before is null && discussion.AutoCloseDays > 0 && content.PublishedAt is { } published && published.AddDays(discussion.AutoCloseDays) < _time.GetUtcNow())
+        else if (submitting && discussion.AutoCloseDays > 0 && content.PublishedAt is { } published && published.AddDays(discussion.AutoCloseDays) < _time.GetUtcNow())
         {
             errors.Add("这条内容已关闭评论");   // 「讨论」设置：自动关闭发布 N 天后的评论
         }
 
-        if (before is null && draft.UserId is null && discussion.RequireLogin)
+        if (submitting && draft.UserId is null && discussion.RequireLogin)
         {
             errors.Add("必须登录才能发表评论");
         }
@@ -164,7 +166,9 @@ public sealed class CommentStore : ICommentStore
                 errors.Add(urlError!);
             }
 
-            if (authorName.Length == 0 && !discussion.RequireNameEmail)
+            // 导入的评论同 WordPress 导入器：不套「必须填名字和邮箱」，没名字的记成匿名
+            var requireNameEmail = discussion.RequireNameEmail && !draft.Imported;
+            if (authorName.Length == 0 && !requireNameEmail)
             {
                 authorName = "匿名";   // 「讨论」设置不要求名字和邮箱时同 WordPress 的 Anonymous
             }
@@ -179,7 +183,7 @@ public sealed class CommentStore : ICommentStore
 
             if (string.IsNullOrEmpty(authorEmail))
             {
-                if (discussion.RequireNameEmail)
+                if (requireNameEmail)
                 {
                     errors.Add("访客评论必须填邮箱");
                 }
@@ -287,6 +291,12 @@ public sealed class CommentStore : ICommentStore
                 AuthorUserAgent = Clip(draft.UserAgent?.Trim(), MaxUserAgentLength),
                 Fields = SerializeFields(draft.Fields),
             };
+            if (draft.Imported && draft.CreatedAt is { } importedAt)
+            {
+                // 保留原站的提交时间；DbContext 盖时间戳时见到已填的 CreatedAt 就不动
+                row.CreatedAt = importedAt.UtcDateTime;
+            }
+
             _db.Comments.Add(row);
         }
         else

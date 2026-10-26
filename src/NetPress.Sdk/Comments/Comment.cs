@@ -148,8 +148,14 @@ public sealed record CommentDraft(long ContentId)
     /// <summary>作者网址（访客评论选填；登录用户的评论取账户的「站点」）。没写协议的补 <c>http://</c>，只认 http(s)。</summary>
     public string? AuthorUrl { get; init; }
 
-    /// <summary>改已有评论的提交时间（WordPress 编辑评论页的「提交于」）；<see langword="null"/> 不改。新评论忽略，一律取此刻。</summary>
+    /// <summary>改已有评论的提交时间（WordPress 编辑评论页的「提交于」）；<see langword="null"/> 不改。新评论忽略，一律取此刻——除了 <see cref="Imported"/> 的。</summary>
     public DateTimeOffset? CreatedAt { get; init; }
+
+    /// <summary>
+    /// 导入来的评论（WXR 导入用）：不套「讨论」设置里对新评论的提交规则（内容关了评论、自动关闭、必须登录、必须填名字和邮箱），
+    /// 状态按给的来，<see cref="CreatedAt"/> 也按给的来（没给才取此刻）。修改已有评论时忽略。
+    /// </summary>
+    public bool Imported { get; init; }
 
     /// <summary>正文。</summary>
     public string Body { get; init; } = "";

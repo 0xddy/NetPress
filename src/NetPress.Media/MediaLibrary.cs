@@ -402,6 +402,7 @@ public sealed class MediaLibrary : IMediaLibrary
         Id = content.Id,
         Uid = content.Uid,
         Title = content.Title,
+        Slug = content.Slug,
         Alt = file.Alt,
         Caption = file.Caption,
         FileName = file.FileName,

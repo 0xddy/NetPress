@@ -1,0 +1,371 @@
+using System.Text;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
+using NetPress.Comments;
+using NetPress.Contents.Taxonomies;
+using NetPress.Kernel.Shells;
+using NetPress.Media;
+using NetPress.Modules.Comments;
+using NetPress.Modules.Posts;
+using NetPress.Sites;
+using NetPress.Transfer;
+using NetPress.Transfer.Html;
+using NetPress.Users;
+
+namespace NetPress.Contents.Tests;
+
+/// <summary>
+/// 核心功能补齐第 6 周：WXR 导出与导入。一条场景走完整条链——站点 A 建好作者 / 分类 / 标签 / 媒体 / 文章（区块正文、特色图、置顶、密码）/ 子页面 / 三条评论，
+/// 导成 WXR（REST 下载也走一遍，权限 403）；站点 B 导入（附件由假下载器给），每一样都在且一字不差；再导一次全部跳过；
+/// 最后导一份手写的 WordPress 文件：Gutenberg 注释块与经典 HTML 都转成区块、作者按分配归到已有用户、菜单项之类跳过并列出。
+/// </summary>
+public sealed class TransferTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 导出的WXR导回来一字不差再导一份WordPress文件也能转()
+    {
+        // —— 步骤：站点 A 准备内容 ——
+        await using var sourceFactory = new SiteFactory();
+        await using var source = await sourceFactory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
+        var sourceUsers = await TestUsers.CreateAsync(source, Ct);
+        var authorId = sourceUsers.Author.GetUserId()!.Value;
+        string body;
+        string mediaUrl;
+        long sourceCoverId;
+        DateTimeOffset replyAt;
+        await using (var scope = source.CreateScope())
+        {
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            var tech = (await terms.SaveAsync(new TermDraft("category") { Name = "技术", Slug = "tech", Description = "技术文章" }, Ct)).Term!;
+            var dotnet = (await terms.SaveAsync(new TermDraft("category") { Name = "dotnet", Slug = "dotnet", ParentId = tech.Id }, Ct)).Term!;
+            var news = (await terms.SaveAsync(new TermDraft("tag") { Name = "新闻", Slug = "news" }, Ct)).Term!;
+
+            var media = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+            var cover = (await media.UploadAsync(new MediaUpload { FileName = "cover.png", Content = new MemoryStream(ApiClient.Pixel), Title = "封面", Alt = "封面图", Caption = "一张封面", AuthorId = authorId }, Ct)).Item!;
+            mediaUrl = source.Shell.Services.GetRequiredService<ISiteInfo>().Current.Absolute(cover.Url);
+            sourceCoverId = cover.Id;
+
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var tree = BlockTree.Parse($$"""
+                { "v": 1, "blocks": [
+                  { "id": "p1", "type": "core/paragraph", "attrs": { "text": "第一段 <strong>加粗</strong>" } },
+                  { "id": "h1", "type": "core/heading", "attrs": { "text": "二级标题", "level": 2 } },
+                  { "id": "i1", "type": "core/image", "attrs": { "media": {{cover.Id}}, "src": "{{mediaUrl}}", "alt": "封面图" } },
+                  { "id": "l1", "type": "core/list", "attrs": { "ordered": true }, "children": [ { "type": "core/list-item", "attrs": { "text": "甲" } }, { "type": "core/list-item", "attrs": { "text": "乙" } } ] }
+                ] }
+                """);
+            var post = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "Hello World",
+                Slug = "hello-world",
+                Status = ContentStatus.Published,
+                Excerpt = "摘要",
+                Body = tree,
+                Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [dotnet.Id], ["tag"] = [news.Id] },
+                FeaturedMediaId = cover.Id,
+                AuthorId = authorId,
+                Sticky = true,
+                Password = "open-sesame",
+                PublishedAt = new DateTimeOffset(2025, 10, 26, 2, 0, 0, TimeSpan.Zero),
+            }, Ct)).Content!;
+            body = post.Body.ToJson();
+            _ = await media.AttachAsync(cover.Id, post.Id, Ct);
+
+            var parent = (await contents.SaveAsync(new ContentDraft("page") { Title = "关于", Slug = "about", Status = ContentStatus.Published, Body = BlockTree.FromText("关于我们"), AuthorId = authorId }, Ct)).Content!;
+            Assert.False((await contents.SaveAsync(new ContentDraft("page") { Title = "团队", Slug = "team", Status = ContentStatus.Draft, ParentId = parent.Id, AuthorId = authorId }, Ct)).Vetoed);
+
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+            var first = (await comments.SaveAsync(new CommentDraft(post.Id) { AuthorName = "访客甲", AuthorEmail = "a@example.com", AuthorUrl = "https://a.example.com", Body = "沙发", Status = CommentStatus.Approved, IpAddress = "203.0.113.9" }, Ct)).Comment!;
+            var reply = (await comments.SaveAsync(new CommentDraft(post.Id) { UserId = authorId, Body = "谢谢", Status = CommentStatus.Approved, ParentId = first.Id }, Ct)).Comment!;
+            replyAt = new DateTimeOffset(2025, 10, 27, 8, 30, 0, TimeSpan.Zero);
+            Assert.False((await comments.SaveAsync(reply.ToDraft() with { CreatedAt = replyAt }, Ct)).Vetoed);
+            Assert.False((await comments.SaveAsync(new CommentDraft(post.Id) { AuthorName = "访客乙", AuthorEmail = "b@example.com", Body = "待审", Status = CommentStatus.Pending }, Ct)).Vetoed);
+        }
+
+        // —— 步骤：导出（服务与 REST） ——
+        string wxr;
+        await using (var scope = source.CreateScope())
+        {
+            using var buffer = new MemoryStream();
+            var count = await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+            Assert.Equal(4, count);   // 文章、两个页面、一个附件
+            wxr = Encoding.UTF8.GetString(buffer.ToArray());
+        }
+
+        Assert.Contains("<wp:wxr_version>1.2</wp:wxr_version>", wxr, StringComparison.Ordinal);
+        Assert.Contains("<wp:post_type><![CDATA[attachment]]></wp:post_type>", wxr, StringComparison.Ordinal);
+        Assert.Contains($"<wp:attachment_url><![CDATA[{mediaUrl}]]></wp:attachment_url>", wxr, StringComparison.Ordinal);
+        Assert.Contains("<!-- wp:heading {\"level\":2} -->", wxr, StringComparison.Ordinal);
+        Assert.Contains("<wp:meta_key><![CDATA[_netpress_blocks]]></wp:meta_key>", wxr, StringComparison.Ordinal);
+        Assert.Contains("<category domain=\"category\" nicename=\"dotnet\"><![CDATA[dotnet]]></category>", wxr, StringComparison.Ordinal);
+        Assert.Contains("<category domain=\"post_tag\" nicename=\"news\"><![CDATA[新闻]]></category>", wxr, StringComparison.Ordinal);
+        Assert.Contains("<wp:category_parent><![CDATA[tech]]></wp:category_parent>", wxr, StringComparison.Ordinal);
+        Assert.Contains("<wp:post_password><![CDATA[open-sesame]]></wp:post_password>", wxr, StringComparison.Ordinal);
+        Assert.Contains("<wp:is_sticky>1</wp:is_sticky>", wxr, StringComparison.Ordinal);
+        Assert.Contains("<wp:comment_author_IP><![CDATA[203.0.113.9]]></wp:comment_author_IP>", wxr, StringComparison.Ordinal);
+        Assert.Equal(3, CountOf(wxr, "<wp:comment>"));
+
+        var download = await ApiClient.GetAsync(source, "/api/v1/admin/export?content=post&post_status=published&cat=dotnet", sourceUsers.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, download.StatusCode);
+        Assert.StartsWith("application/xml", download.Headers.ContentType.ToString(), StringComparison.Ordinal);
+        Assert.Contains(".WordPress.", download.Headers.ContentDisposition.ToString(), StringComparison.Ordinal);
+        Assert.Equal(1, CountOf(download.Body, "<item>"));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(source, "/api/v1/admin/export", sourceUsers.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.GetAsync(source, "/api/v1/admin/export?content=nope", sourceUsers.Admin, cancellationToken: Ct)).StatusCode);
+
+        // —— 步骤：站点 B 导入（附件由假下载器给） ——
+        await using var targetFactory = new SiteFactory();
+        var fetcher = new FakeFetcher(ApiClient.Pixel);
+        await using var target = await targetFactory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], configure: null, theme: null, themesPath: null, install: true, Ct,
+            hostServices: services => services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) => shell.AddSingleton<IAttachmentFetcher>(fetcher))));
+        var targetUsers = await TestUsers.CreateAsync(target, Ct);
+
+        WxrImportReport report;
+        await using (var scope = target.CreateScope())
+        {
+            var importer = scope.ServiceProvider.GetRequiredService<IWxrImporter>();
+            var inspection = await importer.InspectAsync(new MemoryStream(Encoding.UTF8.GetBytes(wxr)), Ct);
+            Assert.Equal(["author"], inspection.Authors.Select(static a => a.Login));
+            Assert.Equal((1, 2, 1, 3, 4), (inspection.Posts, inspection.Pages, inspection.Attachments, inspection.Comments, inspection.Terms));   // 术语含站点自带的「未分类」
+
+            report = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(wxr)), new WxrImportOptions { FetchAttachments = true, FallbackAuthorId = targetUsers.Admin.GetUserId() }, Ct);
+        }
+
+        Assert.Empty(report.Problems);
+        Assert.Equal((3, 1, 3, 3, 0, 0), (report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped));   // author 在站点 B 已有同名用户，不另建
+        Assert.Equal([mediaUrl], fetcher.Requested);
+
+        await using (var scope = target.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var post = await contents.FindAsync("post", "hello-world", Ct);
+            Assert.NotNull(post);
+            Assert.Equal(("Hello World", "摘要", ContentStatus.Published, true, "open-sesame", new DateTimeOffset(2025, 10, 26, 2, 0, 0, TimeSpan.Zero)), (post.Title, post.Excerpt, post.Status, post.Sticky, post.Password, post.PublishedAt));
+            Assert.Equal(targetUsers.Author.GetUserId(), post.AuthorId);
+
+            var media = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+            var cover = await media.GetAsync(post.FeaturedMediaId!.Value, Ct);
+            Assert.NotNull(cover);
+            Assert.Equal(("封面", "封面图", "一张封面", post.Id), (cover.Title, cover.Alt, cover.Caption, cover.AttachedTo));
+            var newUrl = target.Shell.Services.GetRequiredService<ISiteInfo>().Current.Absolute(cover.Url);
+            // 区块树一字不差，只有图片地址与媒体 ID 换成了本站的
+            Assert.Equal(body.Replace(mediaUrl, newUrl, StringComparison.Ordinal).Replace($"\"media\":{sourceCoverId}", $"\"media\":{cover.Id}", StringComparison.Ordinal), post.Body.ToJson());
+
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            var attached = await terms.ForContentAsync(post.Id, Ct);
+            Assert.Equal(["dotnet"], attached["category"].Select(static t => t.Slug));
+            Assert.Equal(["news"], attached["tag"].Select(static t => t.Slug));
+            var dotnet = await terms.FindAsync("category", "dotnet", Ct);
+            Assert.Equal("tech", (await terms.GetAsync(dotnet!.ParentId!.Value, Ct))!.Slug);
+
+            var team = await contents.FindAsync("page", "team", Ct);
+            Assert.Equal((await contents.FindAsync("page", "about", Ct))!.Id, team!.ParentId);
+            Assert.Equal(ContentStatus.Draft, team.Status);
+
+            var comments = await scope.ServiceProvider.GetRequiredService<ICommentStore>().QueryAsync(new CommentQuery { ContentId = post.Id, PageSize = 10 }, Ct);
+            Assert.Equal(3, comments.Total);
+            var first = comments.Items.Single(static c => c.AuthorName == "访客甲");
+            var reply = comments.Items.Single(static c => c.ParentId is not null);
+            Assert.Equal((CommentStatus.Approved, "https://a.example.com", "203.0.113.9", first.Id), (first.Status, first.AuthorUrl, first.AuthorIp, reply.ParentId));
+            Assert.Equal(replyAt, reply.CreatedAt);
+            Assert.Equal(targetUsers.Author.GetUserId(), reply.UserId);
+            Assert.Equal(CommentStatus.Pending, comments.Items.Single(static c => c.AuthorName == "访客乙").Status);
+        }
+
+        var rendered = await target.SendAsync("/hello-world", Ct);
+        Assert.Equal(StatusCodes.Status200OK, rendered.StatusCode);
+        Assert.Contains("post-password-form", rendered.Body, StringComparison.Ordinal);   // 密码保护也一起过来了
+
+        // —— 步骤：再导一次全部跳过 ——
+        await using (var scope = target.CreateScope())
+        {
+            var again = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(wxr)), new WxrImportOptions { FetchAttachments = true }, Ct);
+            Assert.Equal((0, 0, 4), (again.Contents, again.Media, again.Skipped));
+            Assert.Equal([mediaUrl], fetcher.Requested);   // 没再下载
+        }
+
+        // —— 步骤：导一份 WordPress 导出的文件（Gutenberg 注释块 + 经典 HTML + 菜单项） ——
+        await using (var scope = target.CreateScope())
+        {
+            var importer = scope.ServiceProvider.GetRequiredService<IWxrImporter>();
+            Assert.Equal("文件不是 WordPress 导出文件（WXR）：没有 rss/channel。", (await Assert.ThrowsAsync<WxrFormatException>(() => importer.InspectAsync(new MemoryStream("<html/>"u8.ToArray()), Ct))).Message);
+
+            var editorId = targetUsers.Editor.GetUserId()!.Value;
+            var result = await importer.ImportAsync(
+                new MemoryStream(Encoding.UTF8.GetBytes(WordPressSample)),
+                new WxrImportOptions { Authors = new Dictionary<string, WxrAuthorAssignment> { ["wpadmin"] = new() { ExistingUserId = editorId }, ["guest"] = new() { CreateUserName = "guest-writer" } }, FallbackAuthorId = targetUsers.Admin.GetUserId() },
+                Ct);
+            Assert.Equal((2, 1, 1), (result.Contents, result.Comments, result.Users));
+            Assert.Contains("跳过 1 个导航菜单项（菜单不随 WXR 导入，请在「外观 → 菜单」里重建）。", result.Problems);
+            Assert.Contains("没有勾选「下载并导入文件附件」，跳过 1 个附件；正文里的图片仍指向原站。", result.Problems);
+
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var blocks = await contents.FindAsync("post", "block-post", Ct);
+            Assert.NotNull(blocks);
+            Assert.Equal(editorId, blocks.AuthorId);
+            Assert.Equal(["core/heading", "core/paragraph", "core/list", "core/list-item", "core/list-item", "core/image", "core/html"], blocks.Body.Flatten().Select(static b => b.Type));
+            Assert.Equal(3, blocks.Body.Blocks[0].GetInt32("level"));
+            Assert.Equal("https://old.example.com/wp-content/uploads/2024/01/photo.jpg", blocks.Body.Blocks[3].GetString("src"));
+            Assert.Equal("配图", blocks.Body.Blocks[3].GetString("caption"));
+            Assert.Equal(new DateTimeOffset(2024, 1, 15, 2, 30, 0, TimeSpan.Zero), blocks.PublishedAt);
+            Assert.Equal(["wordpress"], (await scope.ServiceProvider.GetRequiredService<ITermStore>().ForContentAsync(blocks.Id, Ct))["category"].Select(static t => t.Slug));
+
+            var classic = await contents.FindAsync("post", "classic-post", Ct);
+            Assert.NotNull(classic);
+            Assert.Equal((await scope.ServiceProvider.GetRequiredService<IUserDirectory>().FindByNameAsync("guest-writer", Ct))!.Id, classic.AuthorId);
+            Assert.Equal(["core/paragraph", "core/paragraph", "core/embed", "core/quote"], classic.Body.Blocks.Select(static b => b.Type));
+            Assert.Equal("第二段<br>换行", classic.Body.Blocks[1].GetString("text"));
+            Assert.Equal("youtube", classic.Body.Blocks[2].GetString("provider"));
+            Assert.Equal("引文", classic.Body.Blocks[3].GetString("text"));
+
+            var comment = Assert.Single((await scope.ServiceProvider.GetRequiredService<ICommentStore>().QueryAsync(new CommentQuery { ContentId = classic.Id }, Ct)).Items);
+            Assert.Equal(("老读者", CommentStatus.Approved, new DateTimeOffset(2024, 1, 16, 1, 0, 0, TimeSpan.Zero)), (comment.AuthorName, comment.Status, comment.CreatedAt));
+        }
+    }
+
+    [Theory]
+    [InlineData("<p>甲</p>\n<h2 class=\"has-text-align-center\">乙</h2>\n<hr>", "core/paragraph,core/heading,core/separator")]
+    [InlineData("第一段\n\n第二段\n续行", "core/paragraph,core/paragraph")]
+    [InlineData("<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>", "core/list,core/list-item,core/list,core/list-item,core/list-item")]
+    [InlineData("<figure class=\"wp-block-table\"><table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table></figure>", "core/table")]
+    [InlineData("[caption id=\"attachment_7\" align=\"alignleft\" width=\"300\"]<img class=\"wp-image-7\" src=\"http://a/x.jpg\" alt=\"x\" /> 说明文字[/caption]", "core/image")]
+    [InlineData("https://www.youtube.com/watch?v=abc", "core/embed")]
+    [InlineData("<pre><code class=\"language-csharp\">var x = 1;</code></pre><blockquote><p>话</p><cite>人</cite></blockquote>", "core/code,core/quote")]
+    [InlineData("<!-- wp:acme/thing {\"a\":1} --><div>x</div><!-- /wp:acme/thing --><!-- wp:separator /-->", "core/html,core/separator")]
+    [InlineData("<!-- wp:quote --><blockquote class=\"wp-block-quote\"><!-- wp:paragraph --><p>甲</p><!-- /wp:paragraph --><!-- wp:paragraph --><p>乙</p><!-- /wp:paragraph --><cite>人</cite></blockquote><!-- /wp:quote -->", "core/quote,core/paragraph")]
+    [InlineData("<!-- wp:columns --><div class=\"wp-block-columns\"><!-- wp:column --><div class=\"wp-block-column\"><!-- wp:paragraph --><p>栏</p><!-- /wp:paragraph --></div><!-- /wp:column --></div><!-- /wp:columns -->", "core/columns,core/column,core/paragraph")]
+    public void 经典HTML与注释块转成区块树(string html, string expected)
+    {
+        var tree = new HtmlBlockConverter().Convert(html);
+        Assert.Equal(expected, string.Join(',', tree.Flatten().Select(static b => b.Type)));
+    }
+
+    private static int CountOf(string text, string needle)
+    {
+        var count = 0;
+        for (var index = text.IndexOf(needle, StringComparison.Ordinal); index >= 0; index = text.IndexOf(needle, index + needle.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>一份 WordPress 6.x 导出的样子（删到最小）：两位作者、一个分类、一篇注释块文章、一篇经典文章带评论、一个附件、一个菜单项。</summary>
+    private const string WordPressSample = """
+        <?xml version="1.0" encoding="UTF-8" ?>
+        <rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wfw="http://wellformedweb.org/CommentAPI/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">
+        <channel>
+          <title>旧站</title>
+          <link>https://old.example.com</link>
+          <wp:wxr_version>1.2</wp:wxr_version>
+          <wp:base_site_url>https://old.example.com</wp:base_site_url>
+          <wp:author><wp:author_id>1</wp:author_id><wp:author_login><![CDATA[wpadmin]]></wp:author_login><wp:author_email><![CDATA[wp@example.com]]></wp:author_email><wp:author_display_name><![CDATA[站长]]></wp:author_display_name></wp:author>
+          <wp:author><wp:author_id>2</wp:author_id><wp:author_login><![CDATA[guest]]></wp:author_login><wp:author_email><![CDATA[guest@example.com]]></wp:author_email><wp:author_display_name><![CDATA[客座]]></wp:author_display_name></wp:author>
+          <wp:category><wp:term_id>3</wp:term_id><wp:category_nicename><![CDATA[wordpress]]></wp:category_nicename><wp:category_parent><![CDATA[]]></wp:category_parent><wp:cat_name><![CDATA[WordPress]]></wp:cat_name></wp:category>
+          <item>
+            <title>区块文章</title>
+            <dc:creator><![CDATA[wpadmin]]></dc:creator>
+            <content:encoded><![CDATA[<!-- wp:heading {"level":3} -->
+        <h3 class="wp-block-heading">标题三</h3>
+        <!-- /wp:heading -->
+
+        <!-- wp:paragraph -->
+        <p>正文<em>强调</em>。</p>
+        <!-- /wp:paragraph -->
+
+        <!-- wp:list -->
+        <ul><!-- wp:list-item -->
+        <li>甲</li>
+        <!-- /wp:list-item -->
+
+        <!-- wp:list-item -->
+        <li>乙</li>
+        <!-- /wp:list-item --></ul>
+        <!-- /wp:list -->
+
+        <!-- wp:image {"id":9,"sizeSlug":"large"} -->
+        <figure class="wp-block-image size-large"><img src="https://old.example.com/wp-content/uploads/2024/01/photo.jpg" alt="照片" class="wp-image-9"/><figcaption class="wp-element-caption">配图</figcaption></figure>
+        <!-- /wp:image -->
+
+        <!-- wp:acme/callout {"tone":"warning"} -->
+        <div class="acme-callout">小心</div>
+        <!-- /wp:acme/callout -->]]></content:encoded>
+            <excerpt:encoded><![CDATA[]]></excerpt:encoded>
+            <wp:post_id>10</wp:post_id>
+            <wp:post_date><![CDATA[2024-01-15 10:30:00]]></wp:post_date>
+            <wp:post_date_gmt><![CDATA[2024-01-15 02:30:00]]></wp:post_date_gmt>
+            <wp:comment_status><![CDATA[open]]></wp:comment_status>
+            <wp:post_name><![CDATA[block-post]]></wp:post_name>
+            <wp:status><![CDATA[publish]]></wp:status>
+            <wp:post_parent>0</wp:post_parent>
+            <wp:menu_order>0</wp:menu_order>
+            <wp:post_type><![CDATA[post]]></wp:post_type>
+            <wp:is_sticky>0</wp:is_sticky>
+            <category domain="category" nicename="wordpress"><![CDATA[WordPress]]></category>
+          </item>
+          <item>
+            <title>经典文章</title>
+            <dc:creator><![CDATA[guest]]></dc:creator>
+            <content:encoded><![CDATA[第一段
+
+        第二段
+        换行
+
+        https://www.youtube.com/watch?v=abc
+
+        <blockquote>引文</blockquote>]]></content:encoded>
+            <wp:post_id>11</wp:post_id>
+            <wp:post_date_gmt><![CDATA[2024-01-16 00:00:00]]></wp:post_date_gmt>
+            <wp:comment_status><![CDATA[closed]]></wp:comment_status>
+            <wp:post_name><![CDATA[classic-post]]></wp:post_name>
+            <wp:status><![CDATA[publish]]></wp:status>
+            <wp:post_type><![CDATA[post]]></wp:post_type>
+            <wp:comment>
+              <wp:comment_id>5</wp:comment_id>
+              <wp:comment_author><![CDATA[老读者]]></wp:comment_author>
+              <wp:comment_author_email><![CDATA[reader@example.com]]></wp:comment_author_email>
+              <wp:comment_date><![CDATA[2024-01-16 09:00:00]]></wp:comment_date>
+              <wp:comment_date_gmt><![CDATA[2024-01-16 01:00:00]]></wp:comment_date_gmt>
+              <wp:comment_content><![CDATA[写得好]]></wp:comment_content>
+              <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+              <wp:comment_type><![CDATA[comment]]></wp:comment_type>
+              <wp:comment_parent>0</wp:comment_parent>
+              <wp:comment_user_id>0</wp:comment_user_id>
+            </wp:comment>
+          </item>
+          <item>
+            <title>photo</title>
+            <dc:creator><![CDATA[wpadmin]]></dc:creator>
+            <wp:post_id>9</wp:post_id>
+            <wp:post_name><![CDATA[photo]]></wp:post_name>
+            <wp:status><![CDATA[inherit]]></wp:status>
+            <wp:post_parent>10</wp:post_parent>
+            <wp:post_type><![CDATA[attachment]]></wp:post_type>
+            <wp:attachment_url><![CDATA[https://old.example.com/wp-content/uploads/2024/01/photo.jpg]]></wp:attachment_url>
+          </item>
+          <item>
+            <title>首页</title>
+            <wp:post_id>20</wp:post_id>
+            <wp:status><![CDATA[publish]]></wp:status>
+            <wp:post_type><![CDATA[nav_menu_item]]></wp:post_type>
+          </item>
+        </channel>
+        </rss>
+        """;
+
+    /// <summary>假下载器：不管什么地址都给同一张图，记下要过哪些地址。</summary>
+    private sealed class FakeFetcher(byte[] bytes) : IAttachmentFetcher
+    {
+        public List<string> Requested { get; } = [];
+
+        public Task<FetchedAttachment?> FetchAsync(Uri url, CancellationToken cancellationToken = default)
+        {
+            Requested.Add(url.ToString());
+            return Task.FromResult<FetchedAttachment?>(new FetchedAttachment(new MemoryStream(bytes), url.Segments[^1], "image/png"));
+        }
+    }
+}

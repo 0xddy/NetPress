@@ -20,6 +20,7 @@ using NetPress.Menus;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Theming;
+using NetPress.Transfer;
 using NetPress.Users;
 
 namespace NetPress.Testing;
@@ -118,6 +119,8 @@ public sealed partial class ShellFixture
                     // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
                     .AddNetPressMedia(media => media.UploadsDirectory = uploads)
                     .AddNetPressMail(m => m.PickupDirectory = mail)
+                    // 测试里的附件下载允许指向本机（E2E 的宿主就在 127.0.0.1）
+                    .AddNetPressTransfer(t => t.AllowPrivateAddresses = true)
                     .AddNetPressApi()
                     .AddNetPressAdmin();
                 if (options.ThemesPath is { } themes)

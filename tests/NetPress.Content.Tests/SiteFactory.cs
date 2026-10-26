@@ -36,8 +36,8 @@ internal sealed class SiteFactory : IAsyncDisposable
     public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, CancellationToken cancellationToken) =>
         await CreateAsync(plugins, configure, theme, themesPath, install: true, cancellationToken);
 
-    /// <summary>起站点；<paramref name="install"/> 为假时不写站点行（装之前的样子，安装接口测试用）。</summary>
-    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, bool install, CancellationToken cancellationToken)
+    /// <summary>起站点；<paramref name="install"/> 为假时不写站点行（装之前的样子，安装接口测试用）；<paramref name="hostServices"/> 往宿主容器再加服务（换 Shell 里的实现用）。</summary>
+    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, bool install, CancellationToken cancellationToken, Action<IServiceCollection>? hostServices = null)
     {
         // 完整站点由 NetPress.Testing 组合（插件作者用的就是这一行），这里只加记录器、日志收集与仓库里的主题目录
         var recorder = Recorder;
@@ -50,7 +50,11 @@ internal sealed class SiteFactory : IAsyncDisposable
                 kernel.ConfigureShell(o => o.ForwardedServices.Add(typeof(Recorder)));
                 configure?.Invoke(kernel);
             },
-            hostServices: services => services.AddSingleton(recorder).AddLogSink(logs),
+            hostServices: services =>
+            {
+                services.AddSingleton(recorder).AddLogSink(logs);
+                hostServices?.Invoke(services);
+            },
             cancellationToken: cancellationToken);
     }
 

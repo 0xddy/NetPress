@@ -27,6 +27,7 @@ using NetPress.Modules.Webhooks;
 using NetPress.Routing;
 using NetPress.Shells;
 using NetPress.Theming;
+using NetPress.Transfer;
 
 namespace NetPress.Cli;
 
@@ -145,6 +146,7 @@ internal sealed class CliRuntime : IAsyncDisposable
             .AddNetPressJobs(jobs => jobs.Worker = false)
             // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
             .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
+            .AddNetPressTransfer(transfer => configuration.GetSection(TransferOptions.SectionName).Bind(transfer))
             // 端点不会被请求到，但注册表与 Shell 管线要和宿主一致（插件的 shell.Api 才能用）
             .AddNetPressApi(api => api.Docs = false);
         services.Configure<ThemingOptions>(options =>

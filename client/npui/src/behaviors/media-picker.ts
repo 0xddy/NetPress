@@ -108,10 +108,10 @@ export interface MediaChoice {
   /** 「附件显示设置」选的对齐（`left` / `center` / `right` / `none`）。 */
   align: string;
 
-  /** 「附件显示设置」选的链接到（`none` / `file` / `custom`）。 */
+  /** 「附件显示设置」选的链接到（`none` / `file` / `post` / `custom`）。 */
   link: string;
 
-  /** 链接到 `custom` 时用户填的地址；其他时候空。 */
+  /** 链接到 `custom` 时用户填的地址，`post` 时是附件页的地址；其他时候空。 */
   linkUrl: string;
 
   /** 「附件显示设置」选的尺寸档名（`thumbnail` / `medium` / `large` / `full`）。 */
@@ -149,6 +149,8 @@ export interface Item {
   width: number | null;
   height: number | null;
   createdAt: string;
+  /** 附件页的地址（`/attachment/{slug}`）；旧服务端没有这一项时为空。 */
+  link: string;
   /** 真生成了的派生档（列表项与 `GET /media/{id}` 都带）。 */
   variants: Record<string, MediaVariant>;
 }
@@ -206,10 +208,11 @@ const ALIGNS: readonly { readonly value: string; readonly label: string }[] = [
   { value: "none", label: "无" },
 ];
 
-/** 「链接到」的选项；WordPress 还有「附件页面」（post），NetPress 没有附件页，不出。 */
+/** 「链接到」的选项（顺序照 media-template.php：无、媒体文件、附件页面、自定义 URL）。 */
 const LINKS: readonly { readonly value: string; readonly label: string }[] = [
   { value: "none", label: "无" },
   { value: "file", label: "媒体文件" },
+  { value: "post", label: "附件页面" },
   { value: "custom", label: "自定义 URL" },
 ];
 
@@ -1295,7 +1298,7 @@ function renderDisplay(ui: Parts): void {
   updateLinkTo(ui);
 }
 
-/** 链接到变了：none 藏起 URL 框，file 只读显示文件地址，custom 可填（AttachmentDisplay.updateLinkTo）。 */
+/** 链接到变了：none 藏起 URL 框，file / post 只读显示文件 / 附件页地址，custom 可填（AttachmentDisplay.updateLinkTo）。 */
 function updateLinkTo(ui: Parts): void {
   const item = active();
   if (display.link === "none") {
@@ -1304,8 +1307,8 @@ function updateLinkTo(ui: Parts): void {
   }
 
   ui.linkUrlRow.hidden = false;
-  if (display.link === "file") {
-    ui.linkUrl.value = item?.url ?? "";
+  if (display.link === "file" || display.link === "post") {
+    ui.linkUrl.value = (display.link === "file" ? item?.url : item?.link) ?? "";
     ui.linkUrl.readOnly = true;
     return;
   }
@@ -1583,7 +1586,7 @@ function toChoice(item: Item): MediaChoice {
     // 「附件显示设置」是整窗口一份，多选时每一项都按它插入（同 WordPress）
     align: display.align,
     link: display.link,
-    linkUrl: display.link === "custom" ? display.linkUrl : "",
+    linkUrl: display.link === "custom" ? display.linkUrl : display.link === "post" ? item.link : "",
     size: display.size,
   };
 }
@@ -1633,6 +1636,7 @@ export function toItem(entry: unknown): Item | null {
     width: typeof record["width"] === "number" ? record["width"] : null,
     height: typeof record["height"] === "number" ? record["height"] : null,
     createdAt: text(record["createdAt"]),
+    link: text(record["link"]),
     variants: toVariants(record["variants"]),
   };
 }

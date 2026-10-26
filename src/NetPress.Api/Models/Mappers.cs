@@ -52,8 +52,9 @@ public static class Mappers
     /// <summary>媒体。</summary>
     /// <param name="item">媒体。</param>
     /// <param name="media">媒体库（算派生尺寸的地址）。</param>
+    /// <param name="router">固定链接路由器（附件页地址 <c>link</c>）；没有就不给。</param>
     /// <returns>DTO。</returns>
-    public static MediaResponse ToResponse(MediaItem item, IMediaLibrary media)
+    public static MediaResponse ToResponse(MediaItem item, IMediaLibrary media, Routing.IPermalinkRouter? router = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(media);
@@ -63,7 +64,10 @@ public static class Mappers
             variants[name] = new MediaVariantResponse(media.UrlFor(item, name), variant.Width, variant.Height);
         }
 
-        return new MediaResponse(item.Id, item.Uid, item.Title, item.Alt, item.Caption, item.FileName, item.Path, item.MimeType, item.Size, item.Width, item.Height, item.Url, item.AuthorId, item.CreatedAt, item.AttachedTo, item.CanRestore, variants);
+        return new MediaResponse(item.Id, item.Uid, item.Title, item.Alt, item.Caption, item.FileName, item.Path, item.MimeType, item.Size, item.Width, item.Height, item.Url, item.AuthorId, item.CreatedAt, item.AttachedTo, item.CanRestore, variants)
+        {
+            Link = router is not null && item.Slug.Length > 0 ? router.PermalinkFor(MediaContentType.Name, item.Slug) : null,
+        };
     }
 
     /// <summary>评论。</summary>

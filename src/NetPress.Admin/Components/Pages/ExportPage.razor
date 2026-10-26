@@ -1,0 +1,118 @@
+@* 工具 → 导出（照 WordPress export.php）：三段说明，再一张 GET 表单「选择要导出的内容」：所有内容 / 文章（分类目录、作者、日期范围、状态）/ 页面（作者、日期范围、状态）/
+   媒体（日期范围）/ 各个自定义类型；按钮「下载导出的文件」。表单直接提交到 REST 的导出端点（cookie 登录可用），浏览器收到的是 .xml 附件。
+   WordPress 用 export.js 按选中的单选框显示对应的筛选组，这里用 CSS 的 :has() 做同样的事，没有脚本也成立；
+   日期范围 WordPress 是两个按已有文章列出月份的下拉，这里用两个月份输入框。 *@
+@page "/admin/export"
+@inherits AdminPage
+@inject TransferService Transfer
+<PageTitle>导出 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="导出" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_view is null)
+{
+  return;
+}
+<NpPageHeader Title="导出" />
+<div class="pg-export">
+  <p>当您点击下方的按钮时，NetPress 会生成一个 XML 文件供您保存到您的电脑。</p>
+  <p>这个格式称作 WordPress eXtended RSS（WXR），包含您的文章、页面、评论、自定义字段、分类目录和标签。</p>
+  <p>导出文件保存后，您可以在另一个 NetPress 或 WordPress 站点用「导入」功能导入本站的内容。</p>
+  <h2>选择要导出的内容</h2>
+  <form method="get" action="@Endpoints.TransferPaths.Export" class="pg-export__form" id="np-export-filters" data-enhance="false">
+    <fieldset class="np-fieldset pg-export__choices">
+      <legend class="np-sr">要导出的内容</legend>
+      <label class="np-check"><input type="radio" name="content" value="all" checked /> <span class="np-check__text">所有内容</span></label>
+      <p class="np-help pg-export__indent">这将包含您全部的内容类型、媒体、评论、自定义字段与术语（导航菜单不随 WXR 导出）。</p>
+
+      @if (_view.HasPosts)
+      {
+        <label class="np-check"><input type="radio" name="content" value="post" /> <span class="np-check__text">文章</span></label>
+        <ul class="pg-export__filters" data-for="post">
+          <li><label><span class="pg-export__label">分类目录：</span><NpSelect Name="cat" Options="_view.Categories" Value="" /></label></li>
+          <li><label><span class="pg-export__label">作者：</span><NpSelect Name="post_author" Options="_view.Authors" Value="" /></label></li>
+          <li>
+            <fieldset class="pg-export__range">
+              <legend class="pg-export__label">日期范围：</legend>
+              <label class="np-sr" for="np-export-post-start">开始月份</label>
+              <input class="np-input" id="np-export-post-start" type="month" name="post_start_date" />
+              <span aria-hidden="true">—</span>
+              <label class="np-sr" for="np-export-post-end">结束月份</label>
+              <input class="np-input" id="np-export-post-end" type="month" name="post_end_date" />
+            </fieldset>
+          </li>
+          <li><label><span class="pg-export__label">状态：</span><NpSelect Name="post_status" Options="Statuses" Value="" /></label></li>
+        </ul>
+      }
+
+      @if (_view.HasPages)
+      {
+        <label class="np-check"><input type="radio" name="content" value="page" /> <span class="np-check__text">页面</span></label>
+        <ul class="pg-export__filters" data-for="page">
+          <li><label><span class="pg-export__label">作者：</span><NpSelect Name="page_author" Options="_view.Authors" Value="" /></label></li>
+          <li>
+            <fieldset class="pg-export__range">
+              <legend class="pg-export__label">日期范围：</legend>
+              <label class="np-sr" for="np-export-page-start">开始月份</label>
+              <input class="np-input" id="np-export-page-start" type="month" name="page_start_date" />
+              <span aria-hidden="true">—</span>
+              <label class="np-sr" for="np-export-page-end">结束月份</label>
+              <input class="np-input" id="np-export-page-end" type="month" name="page_end_date" />
+            </fieldset>
+          </li>
+          <li><label><span class="pg-export__label">状态：</span><NpSelect Name="page_status" Options="Statuses" Value="" /></label></li>
+        </ul>
+      }
+
+      @if (_view.HasMedia)
+      {
+        <label class="np-check"><input type="radio" name="content" value="media" /> <span class="np-check__text">媒体</span></label>
+        <ul class="pg-export__filters" data-for="media">
+          <li>
+            <fieldset class="pg-export__range">
+              <legend class="pg-export__label">日期范围：</legend>
+              <label class="np-sr" for="np-export-media-start">开始月份</label>
+              <input class="np-input" id="np-export-media-start" type="month" name="attachment_start_date" />
+              <span aria-hidden="true">—</span>
+              <label class="np-sr" for="np-export-media-end">结束月份</label>
+              <input class="np-input" id="np-export-media-end" type="month" name="attachment_end_date" />
+            </fieldset>
+          </li>
+        </ul>
+      }
+
+      @foreach (var type in _view.CustomTypes)
+      {
+        <label class="np-check"><input type="radio" name="content" value="@type.Name" /> <span class="np-check__text">@type.Label</span></label>
+      }
+    </fieldset>
+    <p class="pg-export__submit"><NpButton Type="submit" Variant="NpVariant.Primary" name="download" value="true">下载导出的文件</NpButton></p>
+  </form>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<NpOption> Statuses =
+    [
+        new("", "全部"),
+        new(ContentStatus.Published, "已发布"),
+        new(ContentStatus.Scheduled, "定时"),
+        new(ContentStatus.Draft, "草稿"),
+        new(ContentStatus.Pending, "等待复审"),
+        new(ContentStatus.Private, "私密"),
+    ];
+
+    private ExportPageView? _view;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(Capabilities.SiteExport))
+        {
+            return;
+        }
+
+        _view = await Transfer.ExportViewAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+}

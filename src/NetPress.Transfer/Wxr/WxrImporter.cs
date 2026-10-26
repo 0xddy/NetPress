@@ -1,0 +1,908 @@
+using System.Globalization;
+using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+using NetPress.Blocks;
+using NetPress.Comments;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Media;
+using NetPress.Settings;
+using NetPress.Sites;
+using NetPress.Transfer.Html;
+using NetPress.Users;
+
+namespace NetPress.Transfer.Wxr;
+
+/// <summary><see cref="IWxrImporter"/> 的实现（照 WordPress 导入器 class-wp-import.php 的顺序：作者 → 术语 → 附件 → 内容 → 回填父子与特色图 → 评论）。</summary>
+public sealed partial class WxrImporter : IWxrImporter
+{
+    private readonly IContentStore _contents;
+    private readonly ITermStore _terms;
+    private readonly IUserDirectory _users;
+    private readonly IContentTypeRegistry _types;
+    private readonly ITaxonomyRegistry _taxonomies;
+    private readonly ISiteInfo _site;
+    private readonly HtmlBlockConverter _converter;
+    private readonly IAttachmentFetcher _fetcher;
+    private readonly ILogger<WxrImporter> _logger;
+    private readonly ICommentStore? _comments;
+    private readonly IMediaLibrary? _media;
+    private readonly IGeneralSettings? _general;
+
+    /// <summary>创建导入器。</summary>
+    /// <param name="contents">内容存储。</param>
+    /// <param name="terms">术语存储。</param>
+    /// <param name="users">用户目录。</param>
+    /// <param name="types">内容类型注册表。</param>
+    /// <param name="taxonomies">分类法注册表。</param>
+    /// <param name="site">站点信息（时区）。</param>
+    /// <param name="converter">HTML → 区块树。</param>
+    /// <param name="fetcher">附件下载。</param>
+    /// <param name="logger">日志。</param>
+    /// <param name="comments">评论存储；评论模块没启用时没有，评论跳过。</param>
+    /// <param name="media">媒体库；没有时附件跳过。</param>
+    /// <param name="general">「常规」设置（新建用户的默认角色）。</param>
+    public WxrImporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null)
+    {
+        ArgumentNullException.ThrowIfNull(contents);
+        ArgumentNullException.ThrowIfNull(terms);
+        ArgumentNullException.ThrowIfNull(users);
+        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(taxonomies);
+        ArgumentNullException.ThrowIfNull(site);
+        ArgumentNullException.ThrowIfNull(converter);
+        ArgumentNullException.ThrowIfNull(fetcher);
+        ArgumentNullException.ThrowIfNull(logger);
+        _contents = contents;
+        _terms = terms;
+        _users = users;
+        _types = types;
+        _taxonomies = taxonomies;
+        _site = site;
+        _converter = converter;
+        _fetcher = fetcher;
+        _logger = logger;
+        _comments = comments;
+        _media = media;
+        _general = general;
+    }
+
+    /// <summary>WordPress 自己的内部类型：不是内容，跳过不报。</summary>
+    private static readonly HashSet<string> InternalTypes = new(StringComparer.Ordinal)
+    {
+        "revision", "nav_menu_item", "wp_block", "wp_navigation", "wp_template", "wp_template_part", "wp_global_styles", "wp_font_family", "wp_font_face", "customize_changeset", "custom_css", "oembed_cache", "user_request", "wp_pattern",
+    };
+
+    /// <inheritdoc />
+    public async Task<WxrInspection> InspectAsync(Stream wxr, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(wxr);
+        var document = await WxrDocument.LoadAsync(wxr, TimeZones.Resolve(_site.Current.TimeZone), cancellationToken);
+        var authors = document.Authors.Select(static a => new WxrAuthor(a.Login, a.Email, a.DisplayName)).ToList();
+        foreach (var creator in document.Items.Select(static i => i.Creator).Where(static c => !string.IsNullOrEmpty(c)).Distinct(StringComparer.Ordinal))
+        {
+            if (!authors.Any(a => string.Equals(a.Login, creator, StringComparison.Ordinal)))
+            {
+                authors.Add(new WxrAuthor(creator!, null, creator!));
+            }
+        }
+
+        return new WxrInspection
+        {
+            SiteTitle = document.Title,
+            SiteUrl = document.BaseSiteUrl,
+            Version = document.Version,
+            Authors = authors,
+            Posts = document.Items.Count(static i => i.Type == "post"),
+            Pages = document.Items.Count(static i => i.Type == "page"),
+            Attachments = document.Items.Count(static i => i.Type == "attachment"),
+            Others = document.Items.Count(static i => i.Type is not ("post" or "page" or "attachment")),
+            Comments = document.Items.Sum(static i => i.Comments.Count),
+            Terms = document.Terms.Count,
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<WxrImportReport> ImportAsync(Stream wxr, WxrImportOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(wxr);
+        ArgumentNullException.ThrowIfNull(options);
+        var document = await WxrDocument.LoadAsync(wxr, TimeZones.Resolve(_site.Current.TimeZone), cancellationToken);
+        var state = new ImportState(options);
+
+        await MapUsersAsync(document, state, cancellationToken);
+        await ImportTermsAsync(document, state, cancellationToken);
+        await ImportAttachmentsAsync(document, state, cancellationToken);
+        await ImportContentsAsync(document, state, cancellationToken);
+        await BackfillAsync(document, state, cancellationToken);
+        await ImportCommentsAsync(document, state, cancellationToken);
+
+        var report = new WxrImportReport
+        {
+            Contents = state.Contents,
+            Media = state.Media,
+            Comments = state.Comments,
+            Terms = state.Terms,
+            Users = state.Users,
+            Skipped = state.Skipped,
+            Problems = state.Problems,
+        };
+        TransferLog.Imported(_logger, report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped, report.Problems.Count);
+        return report;
+    }
+
+    // ---------- 作者 ----------
+
+    private async Task MapUsersAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
+    {
+        var defaultRole = _general is null ? CoreRoles.Subscriber : (await _general.GetAsync(cancellationToken)).DefaultRole;
+        var logins = document.Authors.Select(static a => a.Login)
+            .Concat(document.Items.Select(static i => i.Creator).Where(static c => !string.IsNullOrEmpty(c))!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        foreach (var login in logins)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var record = document.Authors.FirstOrDefault(a => string.Equals(a.Login, login, StringComparison.Ordinal));
+            long? userId = null;
+            if (state.Options.Authors.TryGetValue(login!, out var assignment))
+            {
+                if (assignment.ExistingUserId is { } existingId && await _users.GetAsync(existingId, cancellationToken) is not null)
+                {
+                    userId = existingId;
+                }
+                else
+                {
+                    userId = await CreateUserAsync(assignment.CreateUserName is { Length: > 0 } wanted ? wanted : login!, record, defaultRole, state, cancellationToken);
+                }
+            }
+            else
+            {
+                userId = (await _users.FindByNameAsync(login!, cancellationToken))?.Id ?? await CreateUserAsync(login!, record, defaultRole, state, cancellationToken);
+            }
+
+            if (userId is { } id)
+            {
+                state.UsersByLogin[login!] = id;
+                if (record is { Id: > 0 })
+                {
+                    state.UsersByWordPressId[record.Id] = id;
+                }
+            }
+        }
+    }
+
+    /// <summary>照 WordPress 导入器建用户：随机密码、「常规」设置的默认角色；同名已有就直接用。</summary>
+    private async Task<long?> CreateUserAsync(string login, WxrAuthorRecord? record, string defaultRole, ImportState state, CancellationToken cancellationToken)
+    {
+        var userName = string.Concat(login.Where(static c => !char.IsWhiteSpace(c)));
+        if (userName.Length == 0)
+        {
+            userName = "imported";
+        }
+
+        if (userName.Length > 100)
+        {
+            userName = userName[..100];
+        }
+
+        if (await _users.FindByNameAsync(userName, cancellationToken) is { } existing)
+        {
+            return existing.Id;
+        }
+
+        var email = record?.Email is { Length: > 0 } given && MailAddress.TryCreate(given, out _) ? given : $"{userName}@imported.invalid";
+        var password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)) + "Aa1!";
+        try
+        {
+            var result = await _users.SaveAsync(new UserDraft { UserName = userName, Email = email, DisplayName = record?.DisplayName ?? login, Roles = [defaultRole] }, password, cancellationToken);
+            if (result.Vetoed)
+            {
+                state.Problem($"没能创建用户「{login}」：{string.Join("；", result.Messages)}。该作者的内容归给了当前用户。");
+                return state.Options.FallbackAuthorId;
+            }
+
+            state.Users++;
+            return result.User!.Id;
+        }
+        catch (UserException ex)
+        {
+            state.Problem($"没能创建用户「{login}」：{ex.Message}。该作者的内容归给了当前用户。");
+            return state.Options.FallbackAuthorId;
+        }
+    }
+
+    // ---------- 术语 ----------
+
+    private async Task ImportTermsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
+    {
+        // 父术语可能排在子术语后面：多跑几轮，直到一轮里没有新建成的
+        var pending = document.Terms.Where(static t => t.Slug.Length > 0 || t.Name.Length > 0).ToList();
+        for (var round = 0; pending.Count > 0 && round < 8; round++)
+        {
+            var next = new List<WxrTermRecord>();
+            foreach (var term in pending)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var taxonomy = TaxonomyFor(term.Taxonomy);
+                if (_taxonomies.Find(taxonomy) is not { } definition)
+                {
+                    state.SkipTaxonomy(term.Taxonomy);
+                    continue;
+                }
+
+                long? parentId = null;
+                if (definition.Hierarchical && term.ParentSlug is { Length: > 0 } parentSlug)
+                {
+                    if (!state.TermIds.TryGetValue((taxonomy, parentSlug), out var parent))
+                    {
+                        if (round < 7 && pending.Any(p => p.Slug == parentSlug && TaxonomyFor(p.Taxonomy) == taxonomy))
+                        {
+                            next.Add(term);
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        parentId = parent;
+                    }
+                }
+
+                await EnsureTermAsync(taxonomy, term.Slug, term.Name, parentId, term.Description, state, cancellationToken);
+            }
+
+            pending = next;
+        }
+
+        // item 上挂着、频道里没列的术语（WordPress 导入器同样现场补建）
+        foreach (var item in document.Items)
+        {
+            foreach (var term in item.Terms)
+            {
+                var taxonomy = TaxonomyFor(term.Domain);
+                if (_taxonomies.Find(taxonomy) is null)
+                {
+                    state.SkipTaxonomy(term.Domain);
+                    continue;
+                }
+
+                await EnsureTermAsync(taxonomy, term.Slug, term.Name, null, null, state, cancellationToken);
+            }
+        }
+    }
+
+    private async Task<long?> EnsureTermAsync(string taxonomy, string slug, string name, long? parentId, string? description, ImportState state, CancellationToken cancellationToken)
+    {
+        var decoded = Uri.UnescapeDataString(slug).Trim();
+        var key = (taxonomy, decoded.Length > 0 ? decoded : name);
+        if (state.TermIds.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
+        if (decoded.Length > 0 && await _terms.FindAsync(taxonomy, decoded, cancellationToken) is { } existing)
+        {
+            state.TermIds[key] = existing.Id;
+            return existing.Id;
+        }
+
+        var draft = new TermDraft(taxonomy) { Name = name.Length > 0 ? name : decoded, Slug = decoded.Length > 0 ? decoded : null, ParentId = parentId, Description = description };
+        try
+        {
+            var result = await _terms.SaveAsync(draft, cancellationToken);
+            if (result.Vetoed && draft.Slug is not null)
+            {
+                result = await _terms.SaveAsync(draft with { Slug = null }, cancellationToken);
+            }
+
+            if (result.Vetoed)
+            {
+                state.Problem($"没能创建{taxonomy}术语「{name}」：{string.Join("；", result.Messages)}");
+                return null;
+            }
+
+            state.Terms++;
+            state.TermIds[key] = result.Term!.Id;
+            return result.Term.Id;
+        }
+        catch (ContentException ex)
+        {
+            if (draft.Slug is not null)
+            {
+                try
+                {
+                    var retried = await _terms.SaveAsync(draft with { Slug = null }, cancellationToken);
+                    if (!retried.Vetoed)
+                    {
+                        state.Terms++;
+                        state.TermIds[key] = retried.Term!.Id;
+                        return retried.Term.Id;
+                    }
+                }
+                catch (ContentException)
+                {
+                    // 下面统一报
+                }
+            }
+
+            state.Problem($"没能创建{taxonomy}术语「{name}」：{ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>WordPress 的分类法名 → NetPress 的：<c>post_tag</c> 是 <c>tag</c>，其余同名。</summary>
+    private static string TaxonomyFor(string domain) => domain == "post_tag" ? TaxonomyNames.Tag : domain;
+
+    // ---------- 附件 ----------
+
+    private async Task ImportAttachmentsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
+    {
+        var attachments = document.Items.Where(static i => i.Type == "attachment").ToList();
+        if (attachments.Count == 0)
+        {
+            return;
+        }
+
+        if (!state.Options.FetchAttachments)
+        {
+            state.Problem($"没有勾选「下载并导入文件附件」，跳过 {attachments.Count} 个附件；正文里的图片仍指向原站。");
+            return;
+        }
+
+        if (_media is null)
+        {
+            state.Problem($"站点没有媒体子系统，跳过 {attachments.Count} 个附件。");
+            return;
+        }
+
+        foreach (var item in attachments)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var source = item.AttachmentUrl ?? item.Guid;
+            if (!Uri.TryCreate(source, UriKind.Absolute, out var url))
+            {
+                state.Problem($"附件「{item.Title}」没有可用的地址，跳过。");
+                continue;
+            }
+
+            // 同一份文件导两次：同 slug、同标题的媒体已经在了就直接对上，不再下载
+            if (SlugOf(item) is { } slug && await _contents.FindAsync(MediaContentType.Name, slug, cancellationToken) is { } existing && string.Equals(existing.Title, item.Title, StringComparison.Ordinal) && await _media.GetAsync(existing.Id, cancellationToken) is { } known)
+            {
+                state.Skipped++;
+                state.ContentIds[item.Id] = known.Id;
+                state.MediaIds[item.Id] = known.Id;
+                state.MapUrl(url.ToString(), _site.Current.Absolute(known.Url));
+                continue;
+            }
+
+            using var fetched = await _fetcher.FetchAsync(url, cancellationToken);
+            if (fetched is null)
+            {
+                state.Problem($"附件「{item.Title}」下载失败：{url}");
+                continue;
+            }
+
+            var upload = new MediaUpload
+            {
+                FileName = fetched.FileName,
+                Content = fetched.Content,
+                ContentType = fetched.ContentType,
+                Title = item.Title,
+                Alt = item.MetaValue(WxrNamespaces.AltMeta),
+                Caption = item.Excerpt,
+                AuthorId = state.AuthorOf(item.Creator),
+            };
+            var result = await _media.UploadAsync(upload, cancellationToken);
+            if (result.Vetoed)
+            {
+                state.Problem($"附件「{item.Title}」没能存进媒体库：{string.Join("；", result.Messages)}");
+                continue;
+            }
+
+            var media = result.Item!;
+            state.Media++;
+            state.ContentIds[item.Id] = media.Id;
+            state.MediaIds[item.Id] = media.Id;
+            state.MapUrl(url.ToString(), _site.Current.Absolute(media.Url));
+            if (item.Parent > 0)
+            {
+                state.PendingAttachments.Add((media.Id, item.Parent));
+            }
+
+            TransferLog.Fetched(_logger, url, media.Id);
+        }
+    }
+
+    // ---------- 内容 ----------
+
+    private async Task ImportContentsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
+    {
+        var convertOptions = new HtmlConvertOptions
+        {
+            RewriteUrl = state.RewriteUrl,
+            MapMediaId = id => state.MediaIds.TryGetValue(id, out var mapped) ? mapped : null,
+        };
+
+        foreach (var item in document.Items.Where(static i => i.Type != "attachment"))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (InternalTypes.Contains(item.Type) || item.Status == "auto-draft")
+            {
+                state.SkipType(item.Type, internalType: true);
+                continue;
+            }
+
+            if (_types.Find(item.Type) is not { } type)
+            {
+                state.SkipType(item.Type, internalType: false);
+                continue;
+            }
+
+            var slug = SlugOf(item);
+            if (slug is not null && await _contents.FindAsync(type.Name, slug, cancellationToken) is { } existing && string.Equals(existing.Title, item.Title, StringComparison.Ordinal))
+            {
+                state.Skipped++;
+                state.ContentIds[item.Id] = existing.Id;
+                continue;
+            }
+
+            var status = StatusOf(item.Status);
+            var draft = new ContentDraft(type.Name)
+            {
+                Title = item.Title.Length > 0 ? item.Title : "（无标题）",
+                Slug = slug,
+                Status = status,
+                Excerpt = item.Excerpt,
+                Body = BodyOf(item, convertOptions, state),
+                Terms = TermsOf(item, type, state),
+                FeaturedMediaId = long.TryParse(item.MetaValue(WxrNamespaces.ThumbnailMeta), NumberStyles.None, CultureInfo.InvariantCulture, out var thumbnail) && state.MediaIds.TryGetValue(thumbnail, out var featured) ? featured : null,
+                AuthorId = state.AuthorOf(item.Creator),
+                SortOrder = item.MenuOrder,
+                Template = item.MetaValue(WxrNamespaces.TemplateMeta),
+                PublishedAt = status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private or ContentStatus.Trashed ? item.Date : null,
+                Password = item.Password,
+                Sticky = item.Sticky,
+                CommentsOpen = item.CommentsOpen,
+                Fields = FieldsOf(item, type),
+            };
+
+            try
+            {
+                var result = await _contents.SaveAsync(draft, cancellationToken);
+                if (result.Vetoed)
+                {
+                    state.Problem($"「{item.Title}」没能保存：{string.Join("；", result.Messages)}");
+                    continue;
+                }
+
+                state.Contents++;
+                state.ContentIds[item.Id] = result.Content!.Id;
+                if (item.Parent > 0)
+                {
+                    state.PendingParents.Add((result.Content.Id, item.Parent));
+                }
+            }
+            catch (ContentException ex)
+            {
+                state.Problem($"「{item.Title}」没能保存：{ex.Message}");
+            }
+        }
+
+        state.FlushSkippedTypes();
+    }
+
+    private BlockTree BodyOf(WxrItem item, HtmlConvertOptions convertOptions, ImportState state)
+    {
+        if (item.MetaValue(WxrNamespaces.BlocksMeta) is { Length: > 0 } json)
+        {
+            try
+            {
+                var tree = BlockTree.Parse(state.RewriteUrlsIn(json));
+                RemapMediaIds(tree, state);
+                return tree;
+            }
+            catch (JsonException)
+            {
+                // 不是区块树就按正文 HTML 转
+            }
+        }
+
+        try
+        {
+            return _converter.Convert(item.Content, convertOptions);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            TransferLog.ConvertFailed(_logger, ex, item.Title);
+            return string.IsNullOrWhiteSpace(item.Content) ? BlockTree.Empty : new BlockTree { Blocks = [HtmlBlockConverter.Make("core/freeform", HtmlBlockConverter.Attrs(("html", item.Content)))] };
+        }
+    }
+
+    /// <summary>NetPress 之间往返的区块树：图片 / 视频的 <c>media</c> 与图集的 <c>items</c> 里是原站的媒体 ID，换成本站的（换不出来的留着——附件没下载时就是原值）。</summary>
+    private static void RemapMediaIds(BlockTree tree, ImportState state)
+    {
+        if (state.MediaIds.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var block in tree.Flatten())
+        {
+            if (block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
+            {
+                continue;
+            }
+
+            if (JsonNode.Parse(attrs.GetRawText()) is not JsonObject node)
+            {
+                continue;
+            }
+
+            var changed = false;
+
+            if (node["media"] is JsonValue media && media.TryGetValue<long>(out var mediaId) && state.MediaIds.TryGetValue(mediaId, out var mappedMedia))
+            {
+                node["media"] = mappedMedia;
+                changed = true;
+            }
+
+            if (node["items"] is JsonArray items)
+            {
+                var mapped = new JsonArray();
+                foreach (var entry in items)
+                {
+                    mapped.Add(entry is JsonValue value && value.TryGetValue<long>(out var id) && state.MediaIds.TryGetValue(id, out var target) ? (JsonNode)target : entry?.DeepClone());
+                    changed |= entry is JsonValue v2 && v2.TryGetValue<long>(out var id2) && state.MediaIds.ContainsKey(id2);
+                }
+
+                if (changed)
+                {
+                    node["items"] = mapped;
+                }
+            }
+
+            if (changed)
+            {
+                using var document = JsonDocument.Parse(node.ToJsonString());
+                block.Attrs = document.RootElement.Clone();
+            }
+        }
+    }
+
+    private Dictionary<string, IReadOnlyList<long>> TermsOf(WxrItem item, ContentTypeDefinition type, ImportState state)
+    {
+        var terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        foreach (var group in item.Terms.GroupBy(static t => TaxonomyFor(t.Domain), StringComparer.Ordinal))
+        {
+            if (_taxonomies.Find(group.Key) is not { } taxonomy || !taxonomy.ContentTypes.Contains(type.Name, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            var ids = new List<long>();
+            foreach (var term in group)
+            {
+                var decoded = Uri.UnescapeDataString(term.Slug).Trim();
+                if (state.TermIds.TryGetValue((group.Key, decoded.Length > 0 ? decoded : term.Name), out var id) && !ids.Contains(id))
+                {
+                    ids.Add(id);
+                }
+            }
+
+            if (ids.Count > 0)
+            {
+                terms[group.Key] = ids;
+            }
+        }
+
+        return terms;
+    }
+
+    private static Dictionary<string, JsonElement> FieldsOf(WxrItem item, ContentTypeDefinition type)
+    {
+        var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (type.Fields.Count == 0 || item.MetaValue(WxrNamespaces.FieldsMeta) is not { Length: > 0 } json)
+        {
+            return fields;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return fields;
+            }
+
+            var declared = type.Fields.Select(static f => f.Name).ToHashSet(StringComparer.Ordinal);
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (declared.Contains(property.Name))
+                {
+                    fields[property.Name] = property.Value.Clone();
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // 字段 JSON 坏了就不带字段
+        }
+
+        return fields;
+    }
+
+    private static string? SlugOf(WxrItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Slug))
+        {
+            return null;
+        }
+
+        var slug = Uri.UnescapeDataString(item.Slug).Trim();
+        return slug.Length == 0 || slug.Any(static c => char.IsWhiteSpace(c) || c is '/' or '?' or '#') ? null : slug;
+    }
+
+    private static string StatusOf(string status) => status switch
+    {
+        "publish" or "inherit" => ContentStatus.Published,
+        "future" => ContentStatus.Scheduled,
+        "trash" => ContentStatus.Trashed,
+        "private" => ContentStatus.Private,
+        "pending" => ContentStatus.Pending,
+        _ => ContentStatus.Draft,
+    };
+
+    // ---------- 回填 ----------
+
+    private async Task BackfillAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
+    {
+        _ = document;
+        foreach (var (contentId, oldParent) in state.PendingParents)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!state.ContentIds.TryGetValue(oldParent, out var parentId) || parentId == contentId || await _contents.GetAsync(contentId, cancellationToken) is not { } content)
+            {
+                continue;
+            }
+
+            try
+            {
+                var result = await _contents.SaveAsync(content.ToDraft() with { ParentId = parentId }, cancellationToken);
+                if (result.Vetoed)
+                {
+                    state.Problem($"「{content.Title}」的父内容没能设置：{string.Join("；", result.Messages)}");
+                }
+            }
+            catch (ContentException ex)
+            {
+                state.Problem($"「{content.Title}」的父内容没能设置：{ex.Message}");
+            }
+        }
+
+        if (_media is null)
+        {
+            return;
+        }
+
+        foreach (var (mediaId, oldParent) in state.PendingAttachments)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!state.ContentIds.TryGetValue(oldParent, out var parentId) || state.MediaIds.ContainsValue(parentId) && !state.ContentIds.Values.Except(state.MediaIds.Values).Contains(parentId))
+            {
+                continue;
+            }
+
+            try
+            {
+                _ = await _media.AttachAsync(mediaId, parentId, cancellationToken);
+            }
+            catch (ContentException)
+            {
+                // 父内容不是能挂附件的（比如也是媒体）：不挂就是了
+            }
+        }
+    }
+
+    // ---------- 评论 ----------
+
+    private async Task ImportCommentsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
+    {
+        var total = document.Items.Where(static i => i.Type != "attachment").Sum(static i => i.Comments.Count);
+        if (total == 0)
+        {
+            return;
+        }
+
+        if (_comments is null)
+        {
+            state.Problem($"评论模块没有启用，跳过 {total} 条评论。");
+            return;
+        }
+
+        var pingbacks = 0;
+        foreach (var item in document.Items.Where(static i => i.Comments.Count > 0 && i.Type != "attachment"))
+        {
+            if (!state.ContentIds.TryGetValue(item.Id, out var contentId) || state.MediaIds.ContainsKey(item.Id))
+            {
+                continue;
+            }
+
+            var ids = new Dictionary<long, long>();
+            foreach (var comment in item.Comments.OrderBy(static c => c.Id))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (comment.Type is "pingback" or "trackback")
+                {
+                    pingbacks++;
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(comment.Content))
+                {
+                    continue;
+                }
+
+                var draft = new CommentDraft(contentId)
+                {
+                    Imported = true,
+                    Status = comment.Approved switch { "1" => CommentStatus.Approved, "spam" => CommentStatus.Spam, "trash" => CommentStatus.Trashed, _ => CommentStatus.Pending },
+                    CreatedAt = comment.Date,
+                    AuthorName = comment.Author.Length > 0 ? comment.Author : "匿名",
+                    AuthorEmail = comment.Email is { Length: > 0 } email && MailAddress.TryCreate(email, out _) ? email : null,
+                    AuthorUrl = comment.Url is { Length: > 0 } url && Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) ? url : null,
+                    Body = comment.Content,
+                    UserId = comment.UserId > 0 && state.UsersByWordPressId.TryGetValue(comment.UserId, out var userId) ? userId : null,
+                    ParentId = comment.Parent > 0 && ids.TryGetValue(comment.Parent, out var parent) ? parent : null,
+                    IpAddress = comment.Ip,
+                };
+
+                try
+                {
+                    var result = await _comments.SaveAsync(draft, cancellationToken);
+                    if (result.Vetoed)
+                    {
+                        state.Problem($"「{item.Title}」下 {comment.Author} 的评论没能保存：{string.Join("；", result.Messages)}");
+                        continue;
+                    }
+
+                    ids[comment.Id] = result.Comment!.Id;
+                    state.Comments++;
+                }
+                catch (ContentException ex)
+                {
+                    state.Problem($"「{item.Title}」下 {comment.Author} 的评论没能保存：{ex.Message}");
+                }
+            }
+        }
+
+        if (pingbacks > 0)
+        {
+            state.Problem($"跳过 {pingbacks} 条 pingback / trackback（NetPress 没有这两种）。");
+        }
+    }
+
+    /// <summary>一次导入过程中的映射与计数。</summary>
+    private sealed class ImportState(WxrImportOptions options)
+    {
+        private readonly Dictionary<string, int> _skippedInternal = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _skippedUnknown = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _skippedTaxonomies = new(StringComparer.Ordinal);
+        private readonly List<string> _problems = [];
+        private readonly Dictionary<string, string> _urls = new(StringComparer.Ordinal);
+
+        public WxrImportOptions Options { get; } = options;
+
+        public Dictionary<string, long> UsersByLogin { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<long, long> UsersByWordPressId { get; } = [];
+
+        public Dictionary<(string Taxonomy, string Slug), long> TermIds { get; } = [];
+
+        public Dictionary<long, long> ContentIds { get; } = [];
+
+        public Dictionary<long, long> MediaIds { get; } = [];
+
+        public List<(long ContentId, long OldParent)> PendingParents { get; } = [];
+
+        public List<(long MediaId, long OldParent)> PendingAttachments { get; } = [];
+
+        public int Contents { get; set; }
+
+        public int Media { get; set; }
+
+        public int Comments { get; set; }
+
+        public int Terms { get; set; }
+
+        public int Users { get; set; }
+
+        public int Skipped { get; set; }
+
+        public IReadOnlyList<string> Problems => _problems;
+
+        public long? AuthorOf(string? login) => login is { Length: > 0 } && UsersByLogin.TryGetValue(login, out var id) ? id : Options.FallbackAuthorId;
+
+        public void Problem(string message) => _problems.Add(message);
+
+        public void SkipTaxonomy(string taxonomy)
+        {
+            if (_skippedTaxonomies.Add(taxonomy))
+            {
+                _problems.Add($"本站没有分类法「{taxonomy}」，它的术语没有导入。");
+            }
+        }
+
+        public void SkipType(string type, bool internalType)
+        {
+            var counts = internalType ? _skippedInternal : _skippedUnknown;
+            counts[type] = counts.GetValueOrDefault(type) + 1;
+        }
+
+        public void FlushSkippedTypes()
+        {
+            foreach (var (type, count) in _skippedUnknown)
+            {
+                _problems.Add($"跳过 {count} 条「{type}」类型的内容：本站没有登记这个内容类型。");
+            }
+
+            if (_skippedInternal.TryGetValue("nav_menu_item", out var menuItems))
+            {
+                _problems.Add($"跳过 {menuItems} 个导航菜单项（菜单不随 WXR 导入，请在「外观 → 菜单」里重建）。");
+            }
+        }
+
+        /// <summary>记一条附件地址的对应；带尺寸后缀（<c>-300x200</c>）的变体在改写时按主干对上。</summary>
+        public void MapUrl(string oldUrl, string newUrl)
+        {
+            _urls[oldUrl] = newUrl;
+            if (oldUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                _urls["http://" + oldUrl["https://".Length..]] = newUrl;
+            }
+            else if (oldUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                _urls["https://" + oldUrl["http://".Length..]] = newUrl;
+            }
+        }
+
+        /// <summary>一个地址：原样对得上就换；是某个附件的尺寸变体（<c>name-300x200.jpg</c>）就换成原件；对不上原样返回。</summary>
+        public string RewriteUrl(string url)
+        {
+            if (_urls.Count == 0)
+            {
+                return url;
+            }
+
+            if (_urls.TryGetValue(url, out var mapped))
+            {
+                return mapped;
+            }
+
+            var variant = SizedVariantPattern().Match(url);
+            return variant.Success && _urls.TryGetValue(variant.Groups["stem"].Value + variant.Groups["ext"].Value, out var original) ? original : url;
+        }
+
+        /// <summary>整段文本（区块树 JSON）里的旧地址一并换掉。</summary>
+        public string RewriteUrlsIn(string text)
+        {
+            if (_urls.Count == 0)
+            {
+                return text;
+            }
+
+            foreach (var (oldUrl, newUrl) in _urls.OrderByDescending(static u => u.Key.Length))
+            {
+                text = text.Replace(oldUrl, newUrl, StringComparison.Ordinal);
+            }
+
+            return text;
+        }
+    }
+
+    [GeneratedRegex(@"^(?<stem>.+?)-\d{1,5}x\d{1,5}(?<ext>\.[A-Za-z0-9]{2,5})$", RegexOptions.CultureInvariant)]
+    private static partial Regex SizedVariantPattern();
+}

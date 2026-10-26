@@ -60,7 +60,9 @@ public sealed class MediaApiTests
         Assert.Equal((150, 150, true), (defaults.GetProperty("sizes")[0].GetProperty("width").GetInt32(), defaults.GetProperty("sizes")[0].GetProperty("height").GetInt32(), defaults.GetProperty("sizes")[0].GetProperty("crop").GetBoolean()));
         var saved = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/media", new { imageDefaultAlign = "left", imageDefaultSize = "medium" }, users.Admin, cancellationToken: Ct));
         Assert.Equal(("left", "medium"), (saved.GetProperty("imageDefaultAlign").GetString(), saved.GetProperty("imageDefaultSize").GetString()));
-        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/media", new { imageDefaultLink = "post" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        // 「链接到」认 none / file / post（附件页）/ custom，别的 400
+        Assert.Equal("post", ApiClient.Json(await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/media", new { imageDefaultLink = "post" }, users.Admin, cancellationToken: Ct)).GetProperty("imageDefaultLink").GetString());
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/media", new { imageDefaultLink = "attachment" }, users.Admin, cancellationToken: Ct)).StatusCode);
 
         // —— 步骤：编辑图片与还原走资源授权 ——
         var (photoBody, photoType) = ApiClient.Multipart("file", "photo.png", Png(400, 200), "image/png");

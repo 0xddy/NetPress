@@ -74,7 +74,7 @@ public sealed class RoleApiTests
         Assert.Equal(["media:upload", "comments:moderate", "html:unfiltered"], safety);
         Assert.Equal(5, Group(groups, "users").GetProperty("capabilities").GetArrayLength());
         Assert.Equal("site:*", Group(groups, "site").GetProperty("prefix").GetString());
-        Assert.Equal(4, Group(groups, "site").GetProperty("capabilities").GetArrayLength());
+        Assert.Equal(["site:settings", "site:themes", "site:plugins", "site:diagnostics", "site:import", "site:export"], Strings(Group(groups, "site").GetProperty("capabilities"), "name"));
 
         // 插件登记的能力按插件分组并标来源
         var plugin = groups.EnumerateArray().Single(static g => Strings(g.GetProperty("capabilities"), "name").Contains(EventsCapabilityPlugin.ExportCapability, StringComparer.Ordinal));

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -98,8 +99,9 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
 
         // —— 步骤：站内点「写文章」进经典编辑器：样式表还在、工具条挂上 ——
         await page.GotoAsync("/admin/content/post");
+        // 菜单换页走 Blazor 增强导航（同一文档里换地址，没有新的 load）：轮询地址，不用 WaitForURL 等 load
         await page.EvalOnSelectorAsync("#np-menu a[href='/admin/content/post/new']", "a => a.click()");
-        await page.WaitForURLAsync("**/admin/content/post/new");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/admin/content/post/new$"));
         await Assertions.Expect(page.Locator(".npc-format")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("link[href*='classic.css']")).ToHaveCountAsync(1);
 
@@ -107,7 +109,7 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         await page.ClickAsync(".ProseMirror");
         await page.Keyboard.TypeAsync("这段字不该跑到新页面里");
         await page.EvalOnSelectorAsync("#np-menu a[href='/admin/content/page/new']", "a => a.click()");
-        await page.WaitForURLAsync("**/admin/content/page/new");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/admin/content/page/new$"));
         await Assertions.Expect(page.Locator(".npc-format")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("link[href*='classic.css']")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator("#np-edit-content")).ToHaveValueAsync("");

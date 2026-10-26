@@ -24,6 +24,7 @@ public sealed class ContentViewFactory
     private readonly ICommentStore _comments;
     private readonly IContentPasswordGate? _passwordGate;
     private readonly ISiteOptions? _siteOptions;
+    private readonly IContentStore? _contents;
     private readonly TimeProvider _time;
 
     /// <summary>创建工厂。</summary>
@@ -38,7 +39,8 @@ public sealed class ContentViewFactory
     /// <param name="passwordGate">密码保护的门；没有（命令行、任务）时密码保护的内容一律当锁着。</param>
     /// <param name="siteOptions">站点选项（「讨论」设置的自动关闭天数）；没有就不自动关闭。</param>
     /// <param name="time">时钟（算自动关闭）。</param>
-    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null)
+    /// <param name="contents">内容存储（附件页取「上传至」的那条内容）；没有就不给父内容。</param>
+    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null, IContentStore? contents = null)
     {
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -58,6 +60,7 @@ public sealed class ContentViewFactory
         _comments = comments;
         _passwordGate = passwordGate;
         _siteOptions = siteOptions;
+        _contents = contents;
         _time = time ?? TimeProvider.System;
     }
 
@@ -92,6 +95,9 @@ public sealed class ContentViewFactory
         var mediaIds = items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).Distinct().ToList();
         var media = mediaIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(mediaIds, cancellationToken);
         var counts = await _comments.CountsAsync(ids, cancellationToken);
+        // 附件页：媒体类型的内容带上文件信息（列表里一般没有媒体，这一步通常是空的）
+        var attachmentIds = items.Where(static c => c.Type == MediaContentType.Name).Select(static c => c.Id).Distinct().ToList();
+        var attachments = attachmentIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(attachmentIds, cancellationToken);
 
         for (var i = 0; i < views.Count; i++)
         {
@@ -113,6 +119,11 @@ public sealed class ContentViewFactory
             if (content.FeaturedMediaId is { } mediaId && media.TryGetValue(mediaId, out var item))
             {
                 view.FeaturedImage = ImageViewOf(item);
+            }
+
+            if (attachments.TryGetValue(content.Id, out var file))
+            {
+                view.Attachment = await AttachmentViewOfAsync(file, cancellationToken);
             }
 
             view.CommentCount = counts.GetValueOrDefault(content.Id);
@@ -271,6 +282,33 @@ public sealed class ContentViewFactory
             Slug = user.Slug,
             Url = _router.AuthorArchiveFor(user.Slug),
             Bio = user.Bio,
+        };
+    }
+
+    /// <summary>附件视图：文件信息加「上传至」的父内容（已发布的才给地址）。</summary>
+    /// <param name="item">媒体。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>视图。</returns>
+    public async Task<AttachmentView> AttachmentViewOfAsync(MediaItem item, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        Content? parent = item.AttachedTo is { } parentId && _contents is not null ? await _contents.GetAsync(parentId, cancellationToken) : null;
+        return new AttachmentView
+        {
+            Id = item.Id,
+            Url = item.Url,
+            FileName = item.FileName,
+            MimeType = item.MimeType,
+            Size = item.Size,
+            IsImage = item.IsImage,
+            Alt = item.Alt,
+            Caption = item.Caption,
+            Width = item.Width ?? 0,
+            Height = item.Height ?? 0,
+            Sizes = item.Variants.Keys.ToDictionary(static k => k, k => _media.UrlFor(item, k), StringComparer.Ordinal),
+            ParentId = item.AttachedTo,
+            ParentUrl = parent is { IsPublished: true } ? _router.PermalinkFor(parent) : null,
+            ParentTitle = parent?.Title,
         };
     }
 

@@ -26,10 +26,13 @@ public enum RouteKind
 
     /// <summary>端点自己渲染的页面（账户页等）：模板名在 <see cref="RouteValues.Template"/>。</summary>
     Custom,
+
+    /// <summary>日期归档：某年 / 某月 / 某日发布的内容列表（<c>/2026</c>、<c>/2026/10</c>、<c>/2026/10/26</c>，按站点时区）。</summary>
+    DateArchive,
 }
 
 /// <summary>
-/// 固定链接路由器把路径匹配成的路由值（相当于 WordPress 的查询变量）。日期归档随后加入。
+/// 固定链接路由器把路径匹配成的路由值（相当于 WordPress 的查询变量）。
 /// </summary>
 public sealed record RouteValues
 {
@@ -62,6 +65,15 @@ public sealed record RouteValues
 
     /// <summary>作者 slug（作者归档）。</summary>
     public string? Author { get; init; }
+
+    /// <summary>年（日期归档）。</summary>
+    public int? Year { get; init; }
+
+    /// <summary>月，1–12（日期归档；只按年时为 <see langword="null"/>）。</summary>
+    public int? Month { get; init; }
+
+    /// <summary>日，1–31（日期归档；只按年或月时为 <see langword="null"/>）。</summary>
+    public int? Day { get; init; }
 
     /// <summary>内容 ID（单页按 ID 找：固定链接结构里有 <c>%post_id%</c> 而没有 <c>%postname%</c>，或「朴素」的 <c>/?p=123</c>）。</summary>
     public long? ContentId { get; init; }

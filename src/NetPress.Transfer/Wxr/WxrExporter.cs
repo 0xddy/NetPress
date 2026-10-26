@@ -1,0 +1,594 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Xml;
+using Microsoft.Extensions.Logging;
+using NetPress.Blocks;
+using NetPress.Comments;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Media;
+using NetPress.Routing;
+using NetPress.Sites;
+using NetPress.Users;
+
+namespace NetPress.Transfer.Wxr;
+
+/// <summary><see cref="IWxrExporter"/> 的实现：照 WordPress export.php 的输出一项项写（<c>XmlWriter</c> 流式，CDATA 里的 <c>]]&gt;</c> 拆开）。</summary>
+public sealed class WxrExporter : IWxrExporter
+{
+    private const int PageSize = ContentQuery.MaxPageSize;
+
+    private readonly IContentStore _contents;
+    private readonly ITermStore _terms;
+    private readonly IUserDirectory _users;
+    private readonly ICommentStore? _comments;
+    private readonly IMediaLibrary? _media;
+    private readonly IContentTypeRegistry _types;
+    private readonly ITaxonomyRegistry _taxonomies;
+    private readonly IBlockRenderer _blocks;
+    private readonly IPermalinkRouter _router;
+    private readonly ISiteInfo _site;
+    private readonly TimeProvider _time;
+    private readonly ILogger<WxrExporter> _logger;
+
+    /// <summary>创建导出器。</summary>
+    /// <param name="contents">内容存储。</param>
+    /// <param name="terms">术语存储。</param>
+    /// <param name="users">用户目录。</param>
+    /// <param name="types">内容类型注册表。</param>
+    /// <param name="taxonomies">分类法注册表。</param>
+    /// <param name="blocks">区块渲染（正文输出成 HTML）。</param>
+    /// <param name="router">固定链接（<c>link</c>）。</param>
+    /// <param name="site">站点信息（名称、地址、时区）。</param>
+    /// <param name="time">时钟（<c>pubDate</c>）。</param>
+    /// <param name="logger">日志。</param>
+    /// <param name="comments">评论存储；评论模块没启用时没有。</param>
+    /// <param name="media">媒体库；没有媒体子系统时附件只有内容行。</param>
+    public WxrExporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IBlockRenderer blocks, IPermalinkRouter router, ISiteInfo site, TimeProvider time, ILogger<WxrExporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null)
+    {
+        ArgumentNullException.ThrowIfNull(contents);
+        ArgumentNullException.ThrowIfNull(terms);
+        ArgumentNullException.ThrowIfNull(users);
+        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(taxonomies);
+        ArgumentNullException.ThrowIfNull(blocks);
+        ArgumentNullException.ThrowIfNull(router);
+        ArgumentNullException.ThrowIfNull(site);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        _contents = contents;
+        _terms = terms;
+        _users = users;
+        _types = types;
+        _taxonomies = taxonomies;
+        _blocks = blocks;
+        _router = router;
+        _site = site;
+        _time = time;
+        _logger = logger;
+        _comments = comments;
+        _media = media;
+    }
+
+    /// <inheritdoc />
+    public async Task<int> ExportAsync(Stream output, WxrExportOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(options);
+        var site = _site.Current;
+        var zone = TimeZones.Resolve(site.TimeZone);
+        var items = await LoadAsync(options, zone, cancellationToken);
+        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList();
+        var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await _users.ForIdsAsync(authorIds, cancellationToken);
+        var termsByContent = items.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await _terms.ForContentsAsync([.. items.Select(static c => c.Id)], cancellationToken);
+        var terms = await TermsToExportAsync(options, termsByContent, cancellationToken);
+        var mediaIds = items.Where(static c => c.Type == MediaContentType.Name).Select(static c => c.Id).ToList();
+        var media = _media is null || mediaIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(mediaIds, cancellationToken);
+
+        var settings = new XmlWriterSettings { Async = true, Indent = true, Encoding = new UTF8Encoding(false), CloseOutput = false };
+        var writer = XmlWriter.Create(output, settings);
+        await using (writer.ConfigureAwait(false))
+        {
+            await writer.WriteStartDocumentAsync();
+            await writer.WriteCommentAsync(" 这是 NetPress 生成的 WordPress eXtended RSS（WXR）文件，是站点的一份导出。可以用 WordPress 或 NetPress 的「工具 → 导入」导入。 ");
+            await writer.WriteStartElementAsync(null, "rss", null);
+            await writer.WriteAttributeStringAsync(null, "version", null, "2.0");
+            await writer.WriteAttributeStringAsync("xmlns", "excerpt", null, WxrNamespaces.Excerpt.NamespaceName);
+            await writer.WriteAttributeStringAsync("xmlns", "content", null, WxrNamespaces.Content.NamespaceName);
+            await writer.WriteAttributeStringAsync("xmlns", "wfw", null, WxrNamespaces.Wfw.NamespaceName);
+            await writer.WriteAttributeStringAsync("xmlns", "dc", null, WxrNamespaces.Dc.NamespaceName);
+            await writer.WriteAttributeStringAsync("xmlns", "wp", null, WxrNamespaces.Wp.NamespaceName);
+            await writer.WriteStartElementAsync(null, "channel", null);
+
+            await writer.WriteElementStringAsync(null, "title", null, site.Name);
+            await writer.WriteElementStringAsync(null, "link", null, site.Url);
+            await writer.WriteElementStringAsync(null, "description", null, site.Description ?? "");
+            await writer.WriteElementStringAsync(null, "pubDate", null, _time.GetUtcNow().ToString("r", CultureInfo.InvariantCulture));
+            await writer.WriteElementStringAsync(null, "language", null, site.Locale);
+            await Wp(writer, "wxr_version", WxrNamespaces.Version);
+            await Wp(writer, "base_site_url", site.Url);
+            await Wp(writer, "base_blog_url", site.Url);
+
+            foreach (var author in authors.Values.OrderBy(static u => u.Id))
+            {
+                await writer.WriteStartElementAsync("wp", "author", null);
+                await Wp(writer, "author_id", author.Id.ToString(CultureInfo.InvariantCulture));
+                await WpCData(writer, "author_login", author.UserName);
+                await WpCData(writer, "author_email", author.Email);
+                await WpCData(writer, "author_display_name", author.DisplayName);
+                await WpCData(writer, "author_first_name", "");
+                await WpCData(writer, "author_last_name", "");
+                await writer.WriteEndElementAsync();
+            }
+
+            var termSlugs = terms.ToDictionary(static t => t.Id, static t => t.Slug);
+            foreach (var term in terms)
+            {
+                var parent = term.ParentId is { } parentId && termSlugs.TryGetValue(parentId, out var parentSlug) ? parentSlug : "";
+                if (term.Taxonomy == TaxonomyNames.Category)
+                {
+                    await writer.WriteStartElementAsync("wp", "category", null);
+                    await Wp(writer, "term_id", term.Id.ToString(CultureInfo.InvariantCulture));
+                    await WpCData(writer, "category_nicename", term.Slug);
+                    await WpCData(writer, "category_parent", parent);
+                    await WpCData(writer, "cat_name", term.Name);
+                    await WpCData(writer, "category_description", term.Description ?? "");
+                }
+                else if (term.Taxonomy == TaxonomyNames.Tag)
+                {
+                    await writer.WriteStartElementAsync("wp", "tag", null);
+                    await Wp(writer, "term_id", term.Id.ToString(CultureInfo.InvariantCulture));
+                    await WpCData(writer, "tag_slug", term.Slug);
+                    await WpCData(writer, "tag_name", term.Name);
+                    await WpCData(writer, "tag_description", term.Description ?? "");
+                }
+                else
+                {
+                    await writer.WriteStartElementAsync("wp", "term", null);
+                    await Wp(writer, "term_id", term.Id.ToString(CultureInfo.InvariantCulture));
+                    await WpCData(writer, "term_taxonomy", term.Taxonomy);
+                    await WpCData(writer, "term_slug", term.Slug);
+                    await WpCData(writer, "term_parent", parent);
+                    await WpCData(writer, "term_name", term.Name);
+                    await WpCData(writer, "term_description", term.Description ?? "");
+                }
+
+                await writer.WriteEndElementAsync();
+            }
+
+            await writer.WriteElementStringAsync(null, "generator", null, "https://github.com/netpress NetPress");
+
+            foreach (var content in items)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await WriteItemAsync(writer, content, authors, termsByContent.GetValueOrDefault(content.Id), media.GetValueOrDefault(content.Id), site, zone, cancellationToken);
+            }
+
+            await writer.WriteEndElementAsync();   // channel
+            await writer.WriteEndElementAsync();   // rss
+            await writer.WriteEndDocumentAsync();
+            await writer.FlushAsync();
+        }
+
+        TransferLog.Exported(_logger, items.Count, options.Content);
+        return items.Count;
+    }
+
+    /// <summary>要导的内容：「所有内容」是每个非内部类型加媒体；按类型导时再按作者 / 日期 / 状态 / 分类过滤。都不走查询缓存，按发布时间正序。</summary>
+    private async Task<List<Content>> LoadAsync(WxrExportOptions options, TimeZoneInfo zone, CancellationToken cancellationToken)
+    {
+        List<string> types;
+        if (options.IsAll)
+        {
+            types = [.. _types.All.Where(static t => t.IsPublic || t.ShowInAdmin || t.Name == MediaContentType.Name).Select(static t => t.Name)];
+            if (_types.Find(MediaContentType.Name) is not null && !types.Contains(MediaContentType.Name, StringComparer.Ordinal))
+            {
+                types.Add(MediaContentType.Name);
+            }
+        }
+        else
+        {
+            if (_types.Find(options.Content) is null)
+            {
+                throw new ContentException($"内容类型 {options.Content} 未注册");
+            }
+
+            types = [options.Content];
+        }
+
+        var result = new List<Content>();
+        foreach (var type in types)
+        {
+            var query = new ContentQuery { Types = [type], NoCache = true, PageSize = PageSize, Order = ContentOrder.PublishedAscending };
+            if (!options.IsAll)
+            {
+                if (options.AuthorId is { } author)
+                {
+                    query = query with { AuthorId = author };
+                }
+
+                if (options.Status is { Length: > 0 } status)
+                {
+                    query = query with { Statuses = [status] };
+                }
+
+                if (options.Category is { Length: > 0 } category && type == PostTypeName)
+                {
+                    query = query.InTerm(TaxonomyNames.Category, category);
+                }
+            }
+
+            for (var page = 1; ; page++)
+            {
+                var result0 = await _contents.QueryAsync(query with { Page = page }, cancellationToken);
+                result.AddRange(result0.Items);
+                if (!result0.HasNext)
+                {
+                    break;
+                }
+            }
+        }
+
+        if (!options.IsAll && (options.From is not null || options.To is not null))
+        {
+            // 日期范围按站点时区的年月：From 是那个月第一天起，To 是那个月最后一天止（WordPress 同）
+            result.RemoveAll(c =>
+            {
+                var local = TimeZoneInfo.ConvertTime(c.PublishedAt ?? c.CreatedAt, zone);
+                var day = DateOnly.FromDateTime(local.DateTime);
+                return (options.From is { } from && day < new DateOnly(from.Year, from.Month, 1))
+                    || (options.To is { } to && day >= new DateOnly(to.Year, to.Month, 1).AddMonths(1));
+            });
+        }
+
+        return result;
+    }
+
+    /// <summary>「所有内容」导全部分类法的全部术语；按类型导只导挂在导出内容上的。</summary>
+    private async Task<List<Term>> TermsToExportAsync(WxrExportOptions options, IReadOnlyDictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>> termsByContent, CancellationToken cancellationToken)
+    {
+        var terms = new Dictionary<long, Term>();
+        if (options.IsAll)
+        {
+            foreach (var taxonomy in _taxonomies.All)
+            {
+                for (var page = 1; ; page++)
+                {
+                    var result = await _terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, Page = page, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Slug }, cancellationToken);
+                    foreach (var term in result.Items)
+                    {
+                        terms[term.Id] = term;
+                    }
+
+                    if (result.Items.Count < TermQuery.MaxPageSize)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        else
+        {
+            foreach (var term in termsByContent.Values.SelectMany(static t => t.Values).SelectMany(static t => t))
+            {
+                terms[term.Id] = term;
+            }
+        }
+
+        // 父术语排在子术语前面（WordPress 导入器按出现顺序建，父不在就先留空再补）
+        return [.. terms.Values.OrderBy(static t => t.ParentId is null ? 0 : 1).ThenBy(static t => t.Taxonomy, StringComparer.Ordinal).ThenBy(static t => t.Id)];
+    }
+
+    private async Task WriteItemAsync(XmlWriter writer, Content content, IReadOnlyDictionary<long, User> authors, IReadOnlyDictionary<string, IReadOnlyList<Term>>? terms, MediaItem? media, SiteInfo site, TimeZoneInfo zone, CancellationToken cancellationToken)
+    {
+        var isMedia = content.Type == MediaContentType.Name;
+        var published = content.PublishedAt ?? content.CreatedAt;
+        var link = _router.PermalinkFor(content) is { } permalink ? site.Absolute(permalink) : site.Absolute(string.Create(CultureInfo.InvariantCulture, $"/?p={content.Id}"));
+
+        await writer.WriteStartElementAsync(null, "item", null);
+        await writer.WriteElementStringAsync(null, "title", null, content.Title);
+        await writer.WriteElementStringAsync(null, "link", null, link);
+        await writer.WriteElementStringAsync(null, "pubDate", null, published.ToUniversalTime().ToString("r", CultureInfo.InvariantCulture));
+        await CData(writer, "dc", "creator", content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var author) ? author.UserName : "");
+        await writer.WriteStartElementAsync(null, "guid", null);
+        await writer.WriteAttributeStringAsync(null, "isPermaLink", null, "false");
+        await writer.WriteStringAsync(site.Absolute(string.Create(CultureInfo.InvariantCulture, $"/?p={content.Id}")));
+        await writer.WriteEndElementAsync();
+        await writer.WriteElementStringAsync(null, "description", null, "");
+        await CData(writer, "content", "encoded", isMedia ? "" : await RenderAsync(content.Body, cancellationToken));
+        await CData(writer, "excerpt", "encoded", isMedia ? media?.Caption ?? "" : content.Excerpt ?? "");
+        await Wp(writer, "post_id", content.Id.ToString(CultureInfo.InvariantCulture));
+        await WpCData(writer, "post_date", Local(published, zone));
+        await WpCData(writer, "post_date_gmt", Utc(published));
+        await WpCData(writer, "post_modified", Local(content.UpdatedAt, zone));
+        await WpCData(writer, "post_modified_gmt", Utc(content.UpdatedAt));
+        await WpCData(writer, "comment_status", content.CommentsOpen && !isMedia ? "open" : "closed");
+        await WpCData(writer, "ping_status", "closed");
+        await WpCData(writer, "post_name", content.Slug);
+        await WpCData(writer, "status", isMedia ? "inherit" : StatusToWordPress(content.Status));
+        await Wp(writer, "post_parent", (isMedia ? media?.AttachedTo : content.ParentId)?.ToString(CultureInfo.InvariantCulture) ?? "0");
+        await Wp(writer, "menu_order", content.SortOrder.ToString(CultureInfo.InvariantCulture));
+        await WpCData(writer, "post_type", TypeToWordPress(content.Type));
+        await WpCData(writer, "post_password", content.Password ?? "");
+        await Wp(writer, "is_sticky", content.Sticky ? "1" : "0");
+        if (isMedia && media is not null)
+        {
+            await WpCData(writer, "attachment_url", site.Absolute(media.Url));
+        }
+
+        if (terms is not null)
+        {
+            foreach (var (taxonomy, list) in terms)
+            {
+                foreach (var term in list)
+                {
+                    await writer.WriteStartElementAsync(null, "category", null);
+                    await writer.WriteAttributeStringAsync(null, "domain", null, DomainFor(taxonomy));
+                    await writer.WriteAttributeStringAsync(null, "nicename", null, term.Slug);
+                    await WriteCDataAsync(writer, term.Name);
+                    await writer.WriteEndElementAsync();
+                }
+            }
+        }
+
+        if (isMedia && media is not null)
+        {
+            await MetaAsync(writer, WxrNamespaces.AttachedFileMeta, media.Path);
+            if (media.Alt.Length > 0)
+            {
+                await MetaAsync(writer, WxrNamespaces.AltMeta, media.Alt);
+            }
+        }
+        else
+        {
+            if (!content.Body.IsEmpty)
+            {
+                await MetaAsync(writer, WxrNamespaces.BlocksMeta, content.Body.ToJson());
+            }
+
+            if (content.Fields.Count > 0)
+            {
+                await MetaAsync(writer, WxrNamespaces.FieldsMeta, JsonSerializer.Serialize(new Dictionary<string, JsonElement>(content.Fields), BlockTreeJsonContext.Default.DictionaryStringJsonElement));
+            }
+
+            if (content.Template is { Length: > 0 } template)
+            {
+                await MetaAsync(writer, WxrNamespaces.TemplateMeta, template);
+            }
+
+            if (content.FeaturedMediaId is { } featured)
+            {
+                await MetaAsync(writer, WxrNamespaces.ThumbnailMeta, featured.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        if (_comments is not null && !isMedia)
+        {
+            for (var page = 1; ; page++)
+            {
+                var comments = await _comments.QueryAsync(new CommentQuery { ContentId = content.Id, Page = page, PageSize = CommentQuery.MaxPageSize, Order = CommentOrder.OldestFirst }, cancellationToken);
+                foreach (var comment in comments.Items)
+                {
+                    await writer.WriteStartElementAsync("wp", "comment", null);
+                    await Wp(writer, "comment_id", comment.Id.ToString(CultureInfo.InvariantCulture));
+                    await WpCData(writer, "comment_author", comment.AuthorName);
+                    await WpCData(writer, "comment_author_email", comment.AuthorEmail ?? "");
+                    await WpCData(writer, "comment_author_url", comment.AuthorUrl ?? "");
+                    await WpCData(writer, "comment_author_IP", comment.AuthorIp ?? "");
+                    await WpCData(writer, "comment_date", Local(comment.CreatedAt, zone));
+                    await WpCData(writer, "comment_date_gmt", Utc(comment.CreatedAt));
+                    await WpCData(writer, "comment_content", comment.Body);
+                    await WpCData(writer, "comment_approved", comment.Status switch { CommentStatus.Approved => "1", CommentStatus.Spam => "spam", CommentStatus.Trashed => "trash", _ => "0" });
+                    await WpCData(writer, "comment_type", "comment");
+                    await Wp(writer, "comment_parent", (comment.ParentId ?? 0).ToString(CultureInfo.InvariantCulture));
+                    await Wp(writer, "comment_user_id", (comment.UserId ?? 0).ToString(CultureInfo.InvariantCulture));
+                    await writer.WriteEndElementAsync();
+                }
+
+                if (comments.Items.Count < CommentQuery.MaxPageSize)
+                {
+                    break;
+                }
+            }
+        }
+
+        await writer.WriteEndElementAsync();
+    }
+
+    /// <summary>
+    /// 正文 HTML：每个顶层区块渲染出来，有 WordPress 对应物的叶子区块包上 <c>&lt;!-- wp:xxx --&gt;</c> 注释（WordPress 导入后就是区块，不是一整块经典内容）；
+    /// 容器（多列、分组、按钮组）与经典块只输出 HTML。
+    /// </summary>
+    private async Task<string> RenderAsync(BlockTree body, CancellationToken cancellationToken)
+    {
+        if (body.IsEmpty)
+        {
+            return "";
+        }
+
+        var html = new StringBuilder();
+        foreach (var block in body.Blocks)
+        {
+            var rendered = (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
+            if (rendered.Length == 0)
+            {
+                continue;
+            }
+
+            var delimiter = BlockDelimiters.For(block);
+            if (delimiter is null)
+            {
+                html.Append(rendered).Append("\n\n");
+                continue;
+            }
+
+            html.Append("<!-- wp:").Append(delimiter.Value.Name);
+            if (delimiter.Value.Attributes is { Length: > 0 } attributes)
+            {
+                html.Append(' ').Append(attributes);
+            }
+
+            html.Append(" -->\n").Append(rendered).Append("\n<!-- /wp:").Append(delimiter.Value.Name).Append(" -->\n\n");
+        }
+
+        return html.ToString().TrimEnd();
+    }
+
+    /// <summary>NetPress 的文章类型名。</summary>
+    private const string PostTypeName = "post";
+
+    private static string StatusToWordPress(string status) => status switch
+    {
+        ContentStatus.Published => "publish",
+        ContentStatus.Scheduled => "future",
+        ContentStatus.Trashed => "trash",
+        _ => status,
+    };
+
+    private static string TypeToWordPress(string type) => type == MediaContentType.Name ? "attachment" : type;
+
+    private static string DomainFor(string taxonomy) => taxonomy == TaxonomyNames.Tag ? "post_tag" : taxonomy;
+
+    private static string Local(DateTimeOffset at, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(at, zone).ToString(WxrNamespaces.DateFormat, CultureInfo.InvariantCulture);
+
+    private static string Utc(DateTimeOffset at) => at.ToUniversalTime().ToString(WxrNamespaces.DateFormat, CultureInfo.InvariantCulture);
+
+    private static Task Wp(XmlWriter writer, string name, string value) => writer.WriteElementStringAsync("wp", name, null, value);
+
+    private static async Task WpCData(XmlWriter writer, string name, string value)
+    {
+        await writer.WriteStartElementAsync("wp", name, null);
+        await WriteCDataAsync(writer, value);
+        await writer.WriteEndElementAsync();
+    }
+
+    private static async Task CData(XmlWriter writer, string prefix, string name, string value)
+    {
+        await writer.WriteStartElementAsync(prefix, name, null);
+        await WriteCDataAsync(writer, value);
+        await writer.WriteEndElementAsync();
+    }
+
+    private static async Task MetaAsync(XmlWriter writer, string key, string value)
+    {
+        await writer.WriteStartElementAsync("wp", "postmeta", null);
+        await WpCData(writer, "meta_key", key);
+        await WpCData(writer, "meta_value", value);
+        await writer.WriteEndElementAsync();
+    }
+
+    /// <summary>CDATA 段里不能出现 <c>]]&gt;</c>：拆成两段（WordPress 的 wxr_cdata 同）；空串写空元素。</summary>
+    private static async Task WriteCDataAsync(XmlWriter writer, string value)
+    {
+        if (value.Length == 0)
+        {
+            return;
+        }
+
+        var position = 0;
+        while (true)
+        {
+            var index = value.IndexOf("]]>", position, StringComparison.Ordinal);
+            if (index < 0)
+            {
+                await writer.WriteCDataAsync(value[position..]);
+                return;
+            }
+
+            await writer.WriteCDataAsync(value[position..(index + 2)]);
+            position = index + 2;
+        }
+    }
+}
+
+/// <summary>NetPress 核心分类法名（文章模块登记的）。</summary>
+internal static class TaxonomyNames
+{
+    public const string Category = "category";
+
+    public const string Tag = "tag";
+}
+
+/// <summary>站点时区。</summary>
+internal static class TimeZones
+{
+    /// <summary>按 IANA 名找时区；认不出按 UTC。</summary>
+    public static TimeZoneInfo Resolve(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return TimeZoneInfo.Utc;
+        }
+
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(id);
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return TimeZoneInfo.Utc;
+        }
+    }
+}
+
+/// <summary>导出时给叶子区块加的 Gutenberg 注释：区块名与 JSON 属性（只写 WordPress 认识的几项）。</summary>
+internal static class BlockDelimiters
+{
+    /// <summary>某个区块的注释名与属性；没有 WordPress 对应物（容器、经典、插件区块）为 <see langword="null"/>。</summary>
+    public static (string Name, string? Attributes)? For(Block block)
+    {
+        switch (block.Type)
+        {
+            case "core/paragraph":
+                return ("paragraph", Attrs(("align", AlignOf(block))));
+            case "core/heading":
+                return ("heading", Attrs(("level", block.GetInt32("level", 2)), ("textAlign", AlignOf(block))));
+            case "core/list":
+                return ("list", Attrs(("ordered", block.GetBoolean("ordered") ? true : null), ("start", block.GetInt32("start", 1) is var start && start != 1 ? start : null)));
+            case "core/quote":
+                return ("quote", null);
+            case "core/code":
+                return ("code", null);
+            case "core/image":
+                return ("image", Attrs(("id", block.GetInt32("media") is var id && id > 0 ? id : null), ("sizeSlug", block.GetString("size")), ("align", block.GetString("align") is { } align && align != "none" ? align : null)));
+            case "core/video":
+                return ("video", null);
+            case "core/embed":
+                return ("embed", Attrs(("url", block.GetString("url")), ("providerNameSlug", block.GetString("provider"))));
+            case "core/separator":
+                return ("separator", null);
+            case "core/table":
+                return ("table", null);
+            case "core/html":
+                return ("html", null);
+            default:
+                return null;
+        }
+    }
+
+    private static string? AlignOf(Block block) => block.GetString("align") is { } align && align is not ("left" or "none") ? align : null;
+
+    private static string? Attrs(params (string Key, object? Value)[] pairs)
+    {
+        var present = pairs.Where(static p => p.Value is not null).ToList();
+        if (present.Count == 0)
+        {
+            return null;
+        }
+
+        var map = new System.Text.Json.Nodes.JsonObject();
+        foreach (var (key, value) in present)
+        {
+            map[key] = value switch
+            {
+                string text => text,
+                bool flag => flag,
+                int number => number,
+                _ => value!.ToString(),
+            };
+        }
+
+        return map.ToJsonString();
+    }
+}

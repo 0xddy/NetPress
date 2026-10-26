@@ -18,7 +18,7 @@ internal static class Catalog
         "NetPress.Blocks",
         "NetPress.Identity",
         "NetPress.Media",
-        "NetPress.Jobs", "NetPress.Mail",
+        "NetPress.Jobs", "NetPress.Mail", "NetPress.Transfer",
         "NetPress.Api",
         "NetPress.Admin",
     ];
@@ -57,6 +57,7 @@ internal static class Catalog
         ["NetPress.Media"] = typeof(Media.ServiceCollectionExtensions).Assembly,
         ["NetPress.Jobs"] = typeof(Jobs.ServiceCollectionExtensions).Assembly,
         ["NetPress.Mail"] = typeof(Mail.ServiceCollectionExtensions).Assembly,
+        ["NetPress.Transfer"] = typeof(Transfer.ServiceCollectionExtensions).Assembly,
         ["NetPress.Api"] = typeof(Api.ServiceCollectionExtensions).Assembly,
         ["NetPress.UI"] = typeof(UI.NpIcons).Assembly,
         ["NetPress.Admin"] = typeof(Admin.ServiceCollectionExtensions).Assembly,

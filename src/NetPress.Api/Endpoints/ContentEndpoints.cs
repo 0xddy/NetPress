@@ -115,6 +115,10 @@ public static class ContentEndpoints
             ParentId = Long(q["parent"]),
             AuthorId = Long(q["author"]),
             Sticky = Value(q["sticky"]) is { } sticky && bool.TryParse(sticky, out var stickyValue) ? stickyValue : null,
+            // 日期归档（按站点时区）：year 单给是一年，配 month / day 是一月 / 一天
+            Year = Long(q["year"]) is { } year ? (int)year : null,
+            Month = Long(q["month"]) is { } month ? (int)month : null,
+            Day = Long(q["day"]) is { } day ? (int)day : null,
         };
 
         // 非公开状态（状态不限时也算）：要能编辑；只能编辑自己的就只看自己的

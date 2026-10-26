@@ -58,6 +58,12 @@ public sealed class RequestView
     /// <summary>是否作者归档。</summary>
     public bool IsAuthorArchive { get; init; }
 
+    /// <summary>是否日期归档（<c>is_date()</c>）。</summary>
+    public bool IsDateArchive { get; init; }
+
+    /// <summary>是否附件页（媒体的单页，<c>is_attachment()</c>）。</summary>
+    public bool IsAttachment { get; init; }
+
     /// <summary>是否首页。</summary>
     public bool IsFrontPage { get; init; }
 
@@ -87,6 +93,9 @@ public sealed class RequestView
 
     /// <summary>当前作者（作者归档）。</summary>
     public AuthorView? Author { get; init; }
+
+    /// <summary>当前的年 / 月 / 日（日期归档）。</summary>
+    public DateArchiveView? Date { get; init; }
 
     /// <summary><c>&lt;body&gt;</c> 的 class。</summary>
     public required string BodyClass { get; init; }
@@ -170,6 +179,9 @@ public sealed class ContentView
 
     /// <summary>特色图；没有为 <see langword="null"/>。</summary>
     public ImageView? FeaturedImage { get; internal set; }
+
+    /// <summary>附件页上这条媒体的文件（<c>content.attachment</c>）；不是媒体为 <see langword="null"/>。</summary>
+    public AttachmentView? Attachment { get; internal set; }
 
     /// <summary>已通过的评论数。</summary>
     public int CommentCount { get; internal set; }
@@ -371,6 +383,77 @@ public sealed class ImageView
 
     /// <summary>各尺寸的 URL（只有已生成的派生文件）；<c>image_url: 'card'</c> 没有对应尺寸时回退到原图。</summary>
     public Dictionary<string, string> Sizes { get; init; } = new(StringComparer.Ordinal);
+}
+
+/// <summary><c>request.date</c>：日期归档的范围。</summary>
+public sealed class DateArchiveView
+{
+    /// <summary>年。</summary>
+    public required int Year { get; init; }
+
+    /// <summary>月（1–12）；只按年时为 <see langword="null"/>。</summary>
+    public int? Month { get; init; }
+
+    /// <summary>日；只按年或月时为 <see langword="null"/>。</summary>
+    public int? Day { get; init; }
+
+    /// <summary>按站点区域性写出来的标题，如「2026年10月」。</summary>
+    public required string Label { get; init; }
+
+    /// <summary>这个归档的地址（第一页）。</summary>
+    public required string Url { get; init; }
+
+    /// <summary>所在年份归档的地址（月 / 日归档的面包屑用）。</summary>
+    public required string YearUrl { get; init; }
+
+    /// <summary>所在月份归档的地址；只按年时为 <see langword="null"/>。</summary>
+    public string? MonthUrl { get; init; }
+}
+
+/// <summary><c>content.attachment</c>：附件页上媒体的文件信息（WordPress 的 <c>wp_get_attachment_*</c>）。</summary>
+public sealed class AttachmentView
+{
+    /// <summary>媒体 ID。</summary>
+    public required long Id { get; init; }
+
+    /// <summary>文件地址（原件）。</summary>
+    public required string Url { get; init; }
+
+    /// <summary>上传时的文件名。</summary>
+    public required string FileName { get; init; }
+
+    /// <summary>MIME 类型。</summary>
+    public required string MimeType { get; init; }
+
+    /// <summary>字节数。</summary>
+    public long Size { get; init; }
+
+    /// <summary>是否图片。</summary>
+    public bool IsImage { get; init; }
+
+    /// <summary>替代文本。</summary>
+    public string Alt { get; init; } = "";
+
+    /// <summary>说明。</summary>
+    public string? Caption { get; init; }
+
+    /// <summary>宽（图片）。</summary>
+    public int Width { get; init; }
+
+    /// <summary>高（图片）。</summary>
+    public int Height { get; init; }
+
+    /// <summary>各尺寸的地址（只有已生成的派生文件）。</summary>
+    public Dictionary<string, string> Sizes { get; init; } = new(StringComparer.Ordinal);
+
+    /// <summary>「上传至」的那条内容的 ID（WordPress 附件的 <c>post_parent</c>）；没挂为 <see langword="null"/>。</summary>
+    public long? ParentId { get; init; }
+
+    /// <summary>父内容的地址（已发布且公开才有）。</summary>
+    public string? ParentUrl { get; init; }
+
+    /// <summary>父内容的标题。</summary>
+    public string? ParentTitle { get; init; }
 }
 
 /// <summary><c>menus.{位置}[]</c>：一个菜单项，地址已解析，子项成树。</summary>

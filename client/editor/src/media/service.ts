@@ -138,7 +138,7 @@ export function variantOf(
 
 /**
  * 从媒体窗口选完图要写进 core/image 的属性：
- * src / width / height 取「尺寸」那一档，align 是「对齐方式」，link 按「链接到」（file 是原件地址，custom 是填的那个）。
+ * src / width / height 取「尺寸」那一档，align 是「对齐方式」，link 按「链接到」（file 是原件地址，post 是附件页，custom 是填的那个）。
  * 没有「附件显示设置」（非图片、旧宿主）就只有地址与宽高。节点视图与检查器共用。
  */
 export function imageAttrsFrom(media: PickedMedia): Record<string, unknown> {
@@ -154,7 +154,11 @@ export function imageAttrsFrom(media: PickedMedia): Record<string, unknown> {
   patch.size = display.size;
   patch.align = display.align;
   patch.link =
-    display.link === "file" ? (media.url ?? "") : display.link === "custom" ? display.linkUrl : "";
+    display.link === "file"
+      ? (media.url ?? "")
+      : display.link === "custom" || display.link === "post"
+        ? display.linkUrl
+        : "";
   return patch;
 }
 

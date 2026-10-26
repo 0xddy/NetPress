@@ -29,6 +29,7 @@ public sealed partial class ThemeRuntime : IDisposable
     private static readonly HashSet<Type> ViewTypes =
     [
         typeof(SiteView), typeof(RequestView), typeof(ContentView), typeof(PaginationView), typeof(ThemeView), typeof(AuthorView), typeof(TermView), typeof(ImageView), typeof(UserView), typeof(MenuItemView), typeof(CommentView),
+        typeof(DateArchiveView), typeof(AttachmentView),
     ];
 
     private readonly ILogger _logger;

@@ -1,0 +1,14 @@
+{% layout 'base' %}
+{% assign can_edit = user | can: 'edit', content %}
+<article class="entry entry-attachment">
+  <h1>{{ content.title }}</h1>
+  <p class="meta">{{ content.published_at | date: '%Y年%-m月%-d日' }}{% if content.author %} · <a class="author-link" href="{{ content.author.url }}">{{ content.author.display_name }}</a>{% endif %}{% if can_edit %} · <a class="edit-link" href="/admin/media?item={{ content.id }}">{{ '编辑' | t }}</a>{% endif %}</p>
+  {% if content.attachment %}{% assign file = content.attachment %}
+  <figure class="attachment">
+    {% if file.is_image %}<a href="{{ file.url }}"><img src="{{ file.url }}" alt="{{ file.alt }}"{% if file.width > 0 %} width="{{ file.width }}" height="{{ file.height }}"{% endif %}></a>{% else %}<a href="{{ file.url }}">{{ file.file_name }}</a>{% endif %}
+    {% if file.caption %}<figcaption>{{ file.caption }}</figcaption>{% endif %}
+  </figure>
+  <p class="attachment-meta">{{ file.file_name }} · {{ file.mime_type }}{% if file.is_image %} · {{ file.width }} × {{ file.height }}{% endif %}</p>
+  {% if file.parent_url %}<p class="attachment-parent"><a href="{{ file.parent_url }}">{{ '返回' | t }}：{{ file.parent_title }}</a></p>{% endif %}
+  {% endif %}
+</article>

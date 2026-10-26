@@ -13,6 +13,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Kernel.Shells;
+using NetPress.Media;
 using NetPress.Menus;
 using NetPress.Rendering;
 using NetPress.Routing;
@@ -172,6 +173,10 @@ public sealed class FluidPageRenderer : IPageRenderer
 
         public User? Author => null;
 
+        public DateArchive? Date => null;
+
+        public MediaItem? Attachment => null;
+
         public bool IsSingular => false;
 
         public bool IsArchive => false;
@@ -179,6 +184,10 @@ public sealed class FluidPageRenderer : IPageRenderer
         public bool IsTermArchive => false;
 
         public bool IsAuthorArchive => false;
+
+        public bool IsDateArchive => false;
+
+        public bool IsAttachment => false;
 
         public bool IsFrontPage => false;
 
@@ -235,6 +244,8 @@ public sealed class FluidPageRenderer : IPageRenderer
             IsArchive = request.IsArchive,
             IsTermArchive = request.IsTermArchive,
             IsAuthorArchive = request.IsAuthorArchive,
+            IsDateArchive = request.IsDateArchive,
+            IsAttachment = request.IsAttachment,
             IsFrontPage = request.IsFrontPage,
             IsPostsPage = request.IsPostsPage,
             IsSearch = request.IsSearch,
@@ -245,6 +256,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             Taxonomy = request.Term?.Taxonomy ?? route.Taxonomy,
             Term = request.Term is { } currentTerm ? _views.TermViewOf(currentTerm) : null,
             Author = request.Author is { } currentAuthor ? _views.AuthorViewOf(currentAuthor) : null,
+            Date = request.Date is { } currentDate ? DateViewOf(currentDate, site.Locale) : null,
             BodyClass = bodyClass,
         };
 
@@ -549,8 +561,53 @@ public sealed class FluidPageRenderer : IPageRenderer
             RouteKind.Archive when request.Route.Type is { } type => $"{_types.Find(type)?.Label ?? type} · {siteName}",
             RouteKind.TermArchive when request.Term is { } term => $"{term.Name} · {siteName}",
             RouteKind.AuthorArchive when request.Author is { } author => $"{author.DisplayName} · {siteName}",
+            RouteKind.DateArchive when request.Date is { } date => $"{DateLabel(date, Culture(_site.Current.Locale))} · {siteName}",
             _ => siteName,
         };
+    }
+
+    /// <summary>日期归档的视图：标题按站点区域性（中文「2026年10月」，英文「October 2026」），地址由路由器拼。</summary>
+    private DateArchiveView DateViewOf(DateArchive date, string locale)
+    {
+        var culture = Culture(locale);
+        return new DateArchiveView
+        {
+            Year = date.Year,
+            Month = date.Month,
+            Day = date.Day,
+            Label = DateLabel(date, culture),
+            Url = _router.DateArchiveFor(date),
+            YearUrl = _router.DateArchiveFor(new DateArchive(date.Year)),
+            MonthUrl = date.Month is { } month ? _router.DateArchiveFor(new DateArchive(date.Year, month)) : null,
+        };
+    }
+
+    /// <summary>日期归档的标题：日用长日期格式、月用年月格式、年只写年（中文加「年」）。</summary>
+    private static string DateLabel(DateArchive date, CultureInfo culture)
+    {
+        if (date.IsDay)
+        {
+            return date.Start.ToString(culture.DateTimeFormat.LongDatePattern, culture);
+        }
+
+        if (date.IsMonth)
+        {
+            return date.Start.ToString(culture.DateTimeFormat.YearMonthPattern, culture);
+        }
+
+        return culture.TwoLetterISOLanguageName == "zh" ? string.Create(culture, $"{date.Year}年") : date.Year.ToString(culture);
+    }
+
+    private static CultureInfo Culture(string locale)
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo(locale);
+        }
+        catch (CultureNotFoundException)
+        {
+            return CultureInfo.GetCultureInfo("zh-CN");
+        }
     }
 
     private static string BodyClass(IRequestContext request)
@@ -564,6 +621,10 @@ public sealed class FluidPageRenderer : IPageRenderer
         {
             classes.Add("singular");
             classes.Add("singular-" + content.Type);
+            if (request.IsAttachment)
+            {
+                classes.Add("attachment");
+            }
         }
         else
         {
@@ -589,6 +650,12 @@ public sealed class FluidPageRenderer : IPageRenderer
                 classes.Add("author");
                 classes.Add("author-" + author.Slug);
             }
+
+            if (request.Date is { } date)
+            {
+                classes.Add("date");
+                classes.Add(date.IsDay ? "day" : date.IsMonth ? "month" : "year");
+            }
         }
 
         if (request.Page > 1)
@@ -605,6 +672,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         RouteKind.Archive when route.Type is { } type => _router.ArchiveFor(type, page) ?? "/",
         RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => _router.TermArchiveFor(taxonomy, term, page) ?? "/",
         RouteKind.AuthorArchive when route.Author is { } author => _router.AuthorArchiveFor(author, page),
+        RouteKind.DateArchive when route.Year is { } year => _router.DateArchiveFor(new DateArchive(year, route.Month, route.Day), page),
         RouteKind.Search => string.Create(CultureInfo.InvariantCulture, $"/search{(page > 1 ? $"/page/{page}" : "")}?q={Uri.EscapeDataString(route.Search ?? "")}"),
         _ => _router.FrontPage(page),
     };

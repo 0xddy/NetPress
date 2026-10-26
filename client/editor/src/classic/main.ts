@@ -661,7 +661,13 @@ export function sendToEditor(media: MediaChoice): string {
     (width ? ` width="${String(width)}"` : "") +
     (height ? ` height="${String(height)}"` : "") +
     ` class="${attr(classes.join(" "))}" />`;
-  const href = media.link === "file" ? url : media.link === "custom" ? (media.linkUrl ?? "") : "";
+  // 附件页（post）与自定义（custom）的地址都由媒体窗口放在 linkUrl 里
+  const href =
+    media.link === "file"
+      ? url
+      : media.link === "custom" || media.link === "post"
+        ? (media.linkUrl ?? "")
+        : "";
   if (href) {
     html = `<a href="${attr(href)}">${html}</a>`;
   }

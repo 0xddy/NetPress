@@ -200,8 +200,31 @@ public sealed record TokenCreatedResponse(TokenResponse Token, string Secret);
 /// <summary>防伪令牌：cookie 登录的写请求把它放到响应里说的头。</summary>
 public sealed record CsrfResponse(string Token, string HeaderName);
 
-/// <summary>媒体。<c>attachedTo</c> 是「上传至」的内容；<c>canRestore</c> 表示编辑过图片、原件还在；<c>variants</c> 是已生成的派生尺寸（尺寸名 → 地址与宽高）。</summary>
-public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, string? Caption, string FileName, string Path, string MimeType, long Size, int? Width, int? Height, string Url, long? AuthorId, DateTimeOffset CreatedAt, long? AttachedTo, bool CanRestore, IReadOnlyDictionary<string, MediaVariantResponse> Variants);
+/// <summary>媒体。<c>attachedTo</c> 是「上传至」的内容；<c>canRestore</c> 表示编辑过图片、原件还在；<c>variants</c> 是已生成的派生尺寸（尺寸名 → 地址与宽高）；<c>link</c> 是附件页（WordPress 的 <c>attachment_link</c>）。</summary>
+public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, string? Caption, string FileName, string Path, string MimeType, long Size, int? Width, int? Height, string Url, long? AuthorId, DateTimeOffset CreatedAt, long? AttachedTo, bool CanRestore, IReadOnlyDictionary<string, MediaVariantResponse> Variants)
+{
+    /// <summary>附件页的站内地址（<c>/attachment/{slug}</c>）；没有路由器时为 <see langword="null"/>。</summary>
+    public string? Link { get; init; }
+}
+
+/// <summary>WXR 文件里的一位作者。</summary>
+public sealed record WxrAuthorResponse(string Login, string? Email, string DisplayName);
+
+/// <summary>看一眼 WXR 文件的结果（导入前）。</summary>
+public sealed record WxrInspectionResponse(string? SiteTitle, string? SiteUrl, string? Version, IReadOnlyList<WxrAuthorResponse> Authors, int Posts, int Pages, int Attachments, int Others, int Comments, int Terms);
+
+/// <summary>WXR 导入的结果。</summary>
+public sealed record WxrImportResponse(int Contents, int Media, int Comments, int Terms, int Users, int Skipped, IReadOnlyList<string> Problems);
+
+/// <summary>导入时某位作者的去向：<c>existingUserId</c> 归到已有用户，否则 <c>createUserName</c> 建新用户；都没给按文件里的登录名找同名用户或创建。</summary>
+public sealed class WxrAuthorAssignmentRequest
+{
+    /// <summary>已有用户 ID。</summary>
+    public long? ExistingUserId { get; set; }
+
+    /// <summary>新用户的登录名。</summary>
+    public string? CreateUserName { get; set; }
+}
 
 /// <summary>一档派生尺寸。</summary>
 public sealed record MediaVariantResponse(string Url, int Width, int Height);
@@ -626,7 +649,7 @@ public sealed class DiscussionSettingsRequest
 /// <param name="LargeHeight">大图最大高。</param>
 /// <param name="OrganizeByDate">按年月组织上传目录。</param>
 /// <param name="ImageDefaultAlign">插图缺省对齐：none / left / center / right。</param>
-/// <param name="ImageDefaultLink">插图缺省链接：none / file / custom。</param>
+/// <param name="ImageDefaultLink">插图缺省链接：none / file / post（附件页）/ custom。</param>
 /// <param name="ImageDefaultSize">插图缺省尺寸：尺寸名或 full。</param>
 public sealed record MediaSettingsResponse(
     int ThumbnailWidth,
@@ -1779,6 +1802,9 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(TokenCreatedResponse))]
 [JsonSerializable(typeof(CsrfResponse))]
 [JsonSerializable(typeof(MediaResponse))]
+[JsonSerializable(typeof(WxrInspectionResponse))]
+[JsonSerializable(typeof(WxrImportResponse))]
+[JsonSerializable(typeof(Dictionary<string, WxrAuthorAssignmentRequest>))]
 [JsonSerializable(typeof(PageResponse<MediaResponse>))]
 [JsonSerializable(typeof(MediaUpdateRequest))]
 [JsonSerializable(typeof(MediaMonthResponse[]))]

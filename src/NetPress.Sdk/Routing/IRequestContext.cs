@@ -1,5 +1,6 @@
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Media;
 using NetPress.Users;
 
 namespace NetPress.Routing;
@@ -25,10 +26,16 @@ public interface IRequestContext
     /// <summary>作者归档时的作者。</summary>
     User? Author { get; }
 
+    /// <summary>日期归档时的年 / 月 / 日；不是日期归档为 <see langword="null"/>。</summary>
+    DateArchive? Date { get; }
+
+    /// <summary>附件页（媒体的单页）时的媒体；不是附件页为 <see langword="null"/>。</summary>
+    MediaItem? Attachment { get; }
+
     /// <summary>是否单个内容页。</summary>
     bool IsSingular { get; }
 
-    /// <summary>是否归档（类型归档或术语归档）。</summary>
+    /// <summary>是否归档（类型归档、术语归档、作者归档或日期归档）。</summary>
     bool IsArchive { get; }
 
     /// <summary>是否术语归档。</summary>
@@ -36,6 +43,12 @@ public interface IRequestContext
 
     /// <summary>是否作者归档。</summary>
     bool IsAuthorArchive { get; }
+
+    /// <summary>是否日期归档（相当于 <c>is_date()</c>；按年 / 月 / 日看 <see cref="Date"/>）。</summary>
+    bool IsDateArchive { get; }
+
+    /// <summary>是否附件页（媒体的单页，相当于 <c>is_attachment()</c>）。</summary>
+    bool IsAttachment { get; }
 
     /// <summary>是否首页。</summary>
     bool IsFrontPage { get; }

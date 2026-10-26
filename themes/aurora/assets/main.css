@@ -89,3 +89,10 @@ img.alignnone { height: auto; max-width: 100%; }
 .wp-caption { max-width: 100%; margin-bottom: 1.5em; }
 .wp-caption img { display: block; height: auto; max-width: 100%; margin: 0; }
 .wp-caption-text { margin: .5em 0 0; color: var(--np-color-muted, #656d76); font-size: .9em; text-align: center; }
+
+/* 附件页（核心功能补齐第 6 周）：图片铺满内容宽、文件信息一行小字 */
+.entry-attachment .attachment { margin: 1.5rem 0; }
+.entry-attachment .attachment img { display: block; height: auto; max-width: 100%; }
+.entry-attachment .attachment figcaption { margin-top: .5em; color: var(--np-color-muted, #656d76); font-size: .9em; }
+.attachment-meta,
+.attachment-parent { color: var(--np-color-muted, #656d76); font-size: .9em; }

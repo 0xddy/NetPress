@@ -89,6 +89,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<ThemeSettingsService>();
             shell.AddScoped<ThemeListService>();
             shell.AddScoped<ThemeInstallService>();
+            shell.AddScoped<TransferService>();
             shell.AddScoped<AdminAuditTrail>();
             shell.AddScoped<RoleListService>();
             shell.AddScoped<UserEditService>();
@@ -176,10 +177,13 @@ public static class ServiceCollectionExtensions
             menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:permalinks", Label = "固定链接", Url = AdminPaths.PermalinkSettings, Order = 60 });
             menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:privacy", Label = "隐私", Url = AdminPaths.PrivacySettings, Order = 70 });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = "工具", Icon = "tools", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteDiagnostics] });
-            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "jobs", Label = "任务队列", Url = "/admin/jobs", Order = 10 });
-            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "diagnostics", Label = "诊断", Url = "/admin/diagnostics", Order = 20 });
-            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "audit", Label = "审计日志", Url = "/admin/audit", Order = 30 });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = "工具", Icon = "tools", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteDiagnostics, Capabilities.SiteImport, Capabilities.SiteExport] });
+            // 工具下的顺序照 WordPress：导入、导出在前（可用工具 NetPress 没有），再是 NetPress 自己的任务队列、诊断、审计日志
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "import", Label = "导入", Url = AdminPaths.Import, Order = 2, Capabilities = [Capabilities.SiteImport] });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "export", Label = "导出", Url = AdminPaths.Export, Order = 4, Capabilities = [Capabilities.SiteExport] });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "jobs", Label = "任务队列", Url = "/admin/jobs", Order = 10, Capabilities = [Capabilities.SiteDiagnostics] });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "diagnostics", Label = "诊断", Url = "/admin/diagnostics", Order = 20, Capabilities = [Capabilities.SiteDiagnostics] });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "audit", Label = "审计日志", Url = "/admin/audit", Order = 30, Capabilities = [Capabilities.SiteDiagnostics] });
 
             var commands = registries.Get<IAdminCommandRegistry>();
             commands.Add(new AdminCommand { Id = "plugins:check-updates", Label = "检查插件更新", Url = AdminPaths.PluginUpdates, Icon = "refresh", Group = "命令", Capabilities = [Capabilities.SitePlugins] });
@@ -343,6 +347,9 @@ internal static partial class AdminLog
 {
     [LoggerMessage(EventId = 601, Level = LogLevel.Warning, Message = "插件页面 {Component} 的路由「{Route}」不在 /admin/ 下，不予映射")]
     public static partial void PluginPageRejected(ILogger logger, string component, string route);
+
+    [LoggerMessage(EventId = 603, Level = LogLevel.Warning, Message = "删除暂存的导入文件 {Path} 失败，留给系统临时目录清理")]
+    public static partial void ImportCleanupFailed(ILogger logger, Exception exception, string path);
 
     [LoggerMessage(EventId = 602, Level = LogLevel.Warning, Message = "JS 应用页「{Url}」的模块地址「{Module}」解析不出来：插件 {PluginId} 不在当前站点运行时里")]
     public static partial void ModuleUnresolved(ILogger logger, string url, string pluginId, string module);

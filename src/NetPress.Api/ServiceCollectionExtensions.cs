@@ -110,6 +110,7 @@ public static class ServiceCollectionExtensions
                 SiteEndpoints.Map(api);
                 SetupEndpoints.Map(api);
                 AdminEndpoints.Map(api);
+                TransferEndpoints.Map(api);
                 AuditEndpoints.Map(api);
                 DiagnosticsEndpoints.Map(api);
                 if (commentsEnabled)

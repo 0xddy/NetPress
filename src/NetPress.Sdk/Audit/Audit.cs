@@ -47,6 +47,12 @@ public static class AuditActions
     /// <summary>登录。</summary>
     public const string Login = "login";
 
+    /// <summary>导入（WXR）。</summary>
+    public const string Import = "import";
+
+    /// <summary>导出（WXR）。</summary>
+    public const string Export = "export";
+
     /// <summary>核心用到的全部动作名，按界面上的排列顺序。</summary>
     public static IReadOnlyList<string> All { get; } =
         [Create, Update, Delete, Status, Publish, Restore, Enable, Disable, Install, Uninstall, Theme, Settings, Roles, Login];
@@ -75,6 +81,9 @@ public static class AuditObjectTypes
 
     /// <summary>角色。</summary>
     public const string Role = "role";
+
+    /// <summary>整个站点（导入 / 导出这类不针对某一条对象的操作）。</summary>
+    public const string Site = "site";
 
     /// <summary>某个内容类型：<c>content:{类型}</c>。</summary>
     /// <param name="type">内容类型名。</param>

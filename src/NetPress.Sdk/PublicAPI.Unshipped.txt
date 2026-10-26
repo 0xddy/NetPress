@@ -1837,3 +1837,183 @@ NetPress.Themes.ThemeManifest.Author.get -> string?
 NetPress.Themes.ThemeManifest.Author.set -> void
 NetPress.Themes.ThemeManifest.AuthorUri.get -> string?
 NetPress.Themes.ThemeManifest.AuthorUri.set -> void
+
+NetPress.Comments.CommentDraft.Imported.get -> bool
+NetPress.Comments.CommentDraft.Imported.init -> void
+NetPress.Contents.ContentQuery.Day.get -> int?
+NetPress.Contents.ContentQuery.Day.init -> void
+NetPress.Contents.ContentQuery.Month.get -> int?
+NetPress.Contents.ContentQuery.Month.init -> void
+NetPress.Contents.ContentQuery.Year.get -> int?
+NetPress.Contents.ContentQuery.Year.init -> void
+NetPress.Routing.DateArchive
+NetPress.Routing.DateArchive.DateArchive() -> void
+NetPress.Routing.DateArchive.DateArchive(int Year, int? Month = null, int? Day = null) -> void
+NetPress.Routing.DateArchive.Day.get -> int?
+NetPress.Routing.DateArchive.Day.init -> void
+NetPress.Routing.DateArchive.Deconstruct(out int Year, out int? Month, out int? Day) -> void
+NetPress.Routing.DateArchive.End.get -> System.DateOnly
+NetPress.Routing.DateArchive.Equals(NetPress.Routing.DateArchive other) -> bool
+NetPress.Routing.DateArchive.IsDay.get -> bool
+NetPress.Routing.DateArchive.IsMonth.get -> bool
+NetPress.Routing.DateArchive.IsYear.get -> bool
+NetPress.Routing.DateArchive.Month.get -> int?
+NetPress.Routing.DateArchive.Month.init -> void
+NetPress.Routing.DateArchive.Start.get -> System.DateOnly
+NetPress.Routing.DateArchive.Year.get -> int
+NetPress.Routing.DateArchive.Year.init -> void
+NetPress.Routing.IPermalinkRouter.DateArchiveFor(NetPress.Routing.DateArchive date, int page = 1) -> string!
+NetPress.Routing.IRequestContext.Attachment.get -> NetPress.Media.MediaItem?
+NetPress.Routing.IRequestContext.Date.get -> NetPress.Routing.DateArchive?
+NetPress.Routing.IRequestContext.IsAttachment.get -> bool
+NetPress.Routing.IRequestContext.IsDateArchive.get -> bool
+NetPress.Routing.RouteKind.DateArchive = 8 -> NetPress.Routing.RouteKind
+NetPress.Routing.RouteValues.Day.get -> int?
+NetPress.Routing.RouteValues.Day.init -> void
+NetPress.Routing.RouteValues.Month.get -> int?
+NetPress.Routing.RouteValues.Month.init -> void
+NetPress.Routing.RouteValues.Year.get -> int?
+NetPress.Routing.RouteValues.Year.init -> void
+NetPress.Transfer.IWxrExporter
+NetPress.Transfer.IWxrExporter.ExportAsync(System.IO.Stream! output, NetPress.Transfer.WxrExportOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+NetPress.Transfer.IWxrImporter
+NetPress.Transfer.IWxrImporter.ImportAsync(System.IO.Stream! wxr, NetPress.Transfer.WxrImportOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Transfer.WxrImportReport!>!
+NetPress.Transfer.IWxrImporter.InspectAsync(System.IO.Stream! wxr, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Transfer.WxrInspection!>!
+NetPress.Transfer.WxrAuthor
+NetPress.Transfer.WxrAuthor.<Clone>$() -> NetPress.Transfer.WxrAuthor!
+NetPress.Transfer.WxrAuthor.Deconstruct(out string! Login, out string? Email, out string! DisplayName) -> void
+NetPress.Transfer.WxrAuthor.DisplayName.get -> string!
+NetPress.Transfer.WxrAuthor.DisplayName.init -> void
+NetPress.Transfer.WxrAuthor.Email.get -> string?
+NetPress.Transfer.WxrAuthor.Email.init -> void
+NetPress.Transfer.WxrAuthor.Equals(NetPress.Transfer.WxrAuthor? other) -> bool
+NetPress.Transfer.WxrAuthor.Login.get -> string!
+NetPress.Transfer.WxrAuthor.Login.init -> void
+NetPress.Transfer.WxrAuthor.WxrAuthor(string! Login, string? Email, string! DisplayName) -> void
+NetPress.Transfer.WxrAuthorAssignment
+NetPress.Transfer.WxrAuthorAssignment.<Clone>$() -> NetPress.Transfer.WxrAuthorAssignment!
+NetPress.Transfer.WxrAuthorAssignment.CreateUserName.get -> string?
+NetPress.Transfer.WxrAuthorAssignment.CreateUserName.init -> void
+NetPress.Transfer.WxrAuthorAssignment.Equals(NetPress.Transfer.WxrAuthorAssignment? other) -> bool
+NetPress.Transfer.WxrAuthorAssignment.ExistingUserId.get -> long?
+NetPress.Transfer.WxrAuthorAssignment.ExistingUserId.init -> void
+NetPress.Transfer.WxrAuthorAssignment.WxrAuthorAssignment() -> void
+NetPress.Transfer.WxrExportOptions
+NetPress.Transfer.WxrExportOptions.<Clone>$() -> NetPress.Transfer.WxrExportOptions!
+NetPress.Transfer.WxrExportOptions.AuthorId.get -> long?
+NetPress.Transfer.WxrExportOptions.AuthorId.init -> void
+NetPress.Transfer.WxrExportOptions.Category.get -> string?
+NetPress.Transfer.WxrExportOptions.Category.init -> void
+NetPress.Transfer.WxrExportOptions.Content.get -> string!
+NetPress.Transfer.WxrExportOptions.Content.init -> void
+NetPress.Transfer.WxrExportOptions.Equals(NetPress.Transfer.WxrExportOptions? other) -> bool
+NetPress.Transfer.WxrExportOptions.From.get -> System.DateOnly?
+NetPress.Transfer.WxrExportOptions.From.init -> void
+NetPress.Transfer.WxrExportOptions.IsAll.get -> bool
+NetPress.Transfer.WxrExportOptions.Status.get -> string?
+NetPress.Transfer.WxrExportOptions.Status.init -> void
+NetPress.Transfer.WxrExportOptions.To.get -> System.DateOnly?
+NetPress.Transfer.WxrExportOptions.To.init -> void
+NetPress.Transfer.WxrExportOptions.WxrExportOptions() -> void
+NetPress.Transfer.WxrFormatException
+NetPress.Transfer.WxrFormatException.WxrFormatException() -> void
+NetPress.Transfer.WxrFormatException.WxrFormatException(string! message) -> void
+NetPress.Transfer.WxrFormatException.WxrFormatException(string! message, System.Exception! innerException) -> void
+NetPress.Transfer.WxrImportOptions
+NetPress.Transfer.WxrImportOptions.<Clone>$() -> NetPress.Transfer.WxrImportOptions!
+NetPress.Transfer.WxrImportOptions.Authors.get -> System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Transfer.WxrAuthorAssignment!>!
+NetPress.Transfer.WxrImportOptions.Authors.init -> void
+NetPress.Transfer.WxrImportOptions.Equals(NetPress.Transfer.WxrImportOptions? other) -> bool
+NetPress.Transfer.WxrImportOptions.FallbackAuthorId.get -> long?
+NetPress.Transfer.WxrImportOptions.FallbackAuthorId.init -> void
+NetPress.Transfer.WxrImportOptions.FetchAttachments.get -> bool
+NetPress.Transfer.WxrImportOptions.FetchAttachments.init -> void
+NetPress.Transfer.WxrImportOptions.WxrImportOptions() -> void
+NetPress.Transfer.WxrImportReport
+NetPress.Transfer.WxrImportReport.<Clone>$() -> NetPress.Transfer.WxrImportReport!
+NetPress.Transfer.WxrImportReport.Comments.get -> int
+NetPress.Transfer.WxrImportReport.Comments.init -> void
+NetPress.Transfer.WxrImportReport.Contents.get -> int
+NetPress.Transfer.WxrImportReport.Contents.init -> void
+NetPress.Transfer.WxrImportReport.Equals(NetPress.Transfer.WxrImportReport? other) -> bool
+NetPress.Transfer.WxrImportReport.Media.get -> int
+NetPress.Transfer.WxrImportReport.Media.init -> void
+NetPress.Transfer.WxrImportReport.Problems.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Transfer.WxrImportReport.Problems.init -> void
+NetPress.Transfer.WxrImportReport.Skipped.get -> int
+NetPress.Transfer.WxrImportReport.Skipped.init -> void
+NetPress.Transfer.WxrImportReport.Terms.get -> int
+NetPress.Transfer.WxrImportReport.Terms.init -> void
+NetPress.Transfer.WxrImportReport.Total.get -> int
+NetPress.Transfer.WxrImportReport.Users.get -> int
+NetPress.Transfer.WxrImportReport.Users.init -> void
+NetPress.Transfer.WxrImportReport.WxrImportReport() -> void
+NetPress.Transfer.WxrInspection
+NetPress.Transfer.WxrInspection.<Clone>$() -> NetPress.Transfer.WxrInspection!
+NetPress.Transfer.WxrInspection.Attachments.get -> int
+NetPress.Transfer.WxrInspection.Attachments.init -> void
+NetPress.Transfer.WxrInspection.Authors.get -> System.Collections.Generic.IReadOnlyList<NetPress.Transfer.WxrAuthor!>!
+NetPress.Transfer.WxrInspection.Authors.init -> void
+NetPress.Transfer.WxrInspection.Comments.get -> int
+NetPress.Transfer.WxrInspection.Comments.init -> void
+NetPress.Transfer.WxrInspection.Equals(NetPress.Transfer.WxrInspection? other) -> bool
+NetPress.Transfer.WxrInspection.Others.get -> int
+NetPress.Transfer.WxrInspection.Others.init -> void
+NetPress.Transfer.WxrInspection.Pages.get -> int
+NetPress.Transfer.WxrInspection.Pages.init -> void
+NetPress.Transfer.WxrInspection.Posts.get -> int
+NetPress.Transfer.WxrInspection.Posts.init -> void
+NetPress.Transfer.WxrInspection.SiteTitle.get -> string?
+NetPress.Transfer.WxrInspection.SiteTitle.init -> void
+NetPress.Transfer.WxrInspection.SiteUrl.get -> string?
+NetPress.Transfer.WxrInspection.SiteUrl.init -> void
+NetPress.Transfer.WxrInspection.Terms.get -> int
+NetPress.Transfer.WxrInspection.Terms.init -> void
+NetPress.Transfer.WxrInspection.Version.get -> string?
+NetPress.Transfer.WxrInspection.Version.init -> void
+NetPress.Transfer.WxrInspection.WxrInspection() -> void
+const NetPress.Transfer.WxrExportOptions.All = "all" -> string!
+const NetPress.Users.Capabilities.SiteExport = "site:export" -> string!
+const NetPress.Users.Capabilities.SiteImport = "site:import" -> string!
+override NetPress.Routing.DateArchive.GetHashCode() -> int
+override NetPress.Transfer.WxrAuthor.Equals(object? obj) -> bool
+override NetPress.Transfer.WxrAuthor.GetHashCode() -> int
+override NetPress.Transfer.WxrAuthor.ToString() -> string!
+override NetPress.Transfer.WxrAuthorAssignment.Equals(object? obj) -> bool
+override NetPress.Transfer.WxrAuthorAssignment.GetHashCode() -> int
+override NetPress.Transfer.WxrAuthorAssignment.ToString() -> string!
+override NetPress.Transfer.WxrExportOptions.Equals(object? obj) -> bool
+override NetPress.Transfer.WxrExportOptions.GetHashCode() -> int
+override NetPress.Transfer.WxrExportOptions.ToString() -> string!
+override NetPress.Transfer.WxrImportOptions.Equals(object? obj) -> bool
+override NetPress.Transfer.WxrImportOptions.GetHashCode() -> int
+override NetPress.Transfer.WxrImportOptions.ToString() -> string!
+override NetPress.Transfer.WxrImportReport.Equals(object? obj) -> bool
+override NetPress.Transfer.WxrImportReport.GetHashCode() -> int
+override NetPress.Transfer.WxrImportReport.ToString() -> string!
+override NetPress.Transfer.WxrInspection.Equals(object? obj) -> bool
+override NetPress.Transfer.WxrInspection.GetHashCode() -> int
+override NetPress.Transfer.WxrInspection.ToString() -> string!
+static NetPress.Routing.DateArchive.IsValid(int year, int? month, int? day) -> bool
+static NetPress.Routing.DateArchive.operator !=(NetPress.Routing.DateArchive left, NetPress.Routing.DateArchive right) -> bool
+static NetPress.Routing.DateArchive.operator ==(NetPress.Routing.DateArchive left, NetPress.Routing.DateArchive right) -> bool
+static NetPress.Transfer.WxrAuthor.operator !=(NetPress.Transfer.WxrAuthor? left, NetPress.Transfer.WxrAuthor? right) -> bool
+static NetPress.Transfer.WxrAuthor.operator ==(NetPress.Transfer.WxrAuthor? left, NetPress.Transfer.WxrAuthor? right) -> bool
+static NetPress.Transfer.WxrAuthorAssignment.operator !=(NetPress.Transfer.WxrAuthorAssignment? left, NetPress.Transfer.WxrAuthorAssignment? right) -> bool
+static NetPress.Transfer.WxrAuthorAssignment.operator ==(NetPress.Transfer.WxrAuthorAssignment? left, NetPress.Transfer.WxrAuthorAssignment? right) -> bool
+static NetPress.Transfer.WxrExportOptions.operator !=(NetPress.Transfer.WxrExportOptions? left, NetPress.Transfer.WxrExportOptions? right) -> bool
+static NetPress.Transfer.WxrExportOptions.operator ==(NetPress.Transfer.WxrExportOptions? left, NetPress.Transfer.WxrExportOptions? right) -> bool
+static NetPress.Transfer.WxrImportOptions.operator !=(NetPress.Transfer.WxrImportOptions? left, NetPress.Transfer.WxrImportOptions? right) -> bool
+static NetPress.Transfer.WxrImportOptions.operator ==(NetPress.Transfer.WxrImportOptions? left, NetPress.Transfer.WxrImportOptions? right) -> bool
+static NetPress.Transfer.WxrImportReport.operator !=(NetPress.Transfer.WxrImportReport? left, NetPress.Transfer.WxrImportReport? right) -> bool
+static NetPress.Transfer.WxrImportReport.operator ==(NetPress.Transfer.WxrImportReport? left, NetPress.Transfer.WxrImportReport? right) -> bool
+static NetPress.Transfer.WxrInspection.operator !=(NetPress.Transfer.WxrInspection? left, NetPress.Transfer.WxrInspection? right) -> bool
+static NetPress.Transfer.WxrInspection.operator ==(NetPress.Transfer.WxrInspection? left, NetPress.Transfer.WxrInspection? right) -> bool
+~override NetPress.Routing.DateArchive.Equals(object obj) -> bool
+~override NetPress.Routing.DateArchive.ToString() -> string
+
+NetPress.Media.MediaItem.Slug.get -> string!
+NetPress.Media.MediaItem.Slug.init -> void
+const NetPress.Audit.AuditActions.Export = "export" -> string!
+const NetPress.Audit.AuditActions.Import = "import" -> string!
+const NetPress.Audit.AuditObjectTypes.Site = "site" -> string!

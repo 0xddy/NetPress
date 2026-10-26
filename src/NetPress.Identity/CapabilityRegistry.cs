@@ -41,6 +41,8 @@ public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry
         Add(Users.Capabilities.SiteThemes, "主题管理", AdminOnly, RegistrySet.CorePluginId);
         Add(Users.Capabilities.SitePlugins, "插件管理", AdminOnly, RegistrySet.CorePluginId);
         Add(Users.Capabilities.SiteDiagnostics, "诊断页", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteImport, "导入", AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteExport, "导出", AdminOnly, RegistrySet.CorePluginId);
         Add(Users.Capabilities.HtmlUnfiltered, "提交不经清洗的 HTML", AdminOnly, RegistrySet.CorePluginId);
     }
 

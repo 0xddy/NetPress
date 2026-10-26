@@ -79,6 +79,12 @@ public static partial class Capabilities
     /// <summary>诊断页。</summary>
     public const string SiteDiagnostics = "site:diagnostics";
 
+    /// <summary>导入（WordPress 的 <c>import</c>：工具 → 导入）。</summary>
+    public const string SiteImport = "site:import";
+
+    /// <summary>导出（WordPress 的 <c>export</c>：工具 → 导出）。</summary>
+    public const string SiteExport = "site:export";
+
     /// <summary>可提交不经清洗的 HTML。</summary>
     public const string HtmlUnfiltered = "html:unfiltered";
 

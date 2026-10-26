@@ -14,9 +14,9 @@ export interface MediaVariant {
 export interface MediaDisplay {
   /** 对齐：`left` / `center` / `right` / `none`。 */
   readonly align: string;
-  /** 链接到：`none` / `file` / `custom`。 */
+  /** 链接到：`none` / `file` / `post`（附件页）/ `custom`。 */
   readonly link: string;
-  /** 链接到 `custom` 时用户填的地址。 */
+  /** 链接到 `custom` 时是填的地址，`post` 时是附件页的地址。 */
   readonly linkUrl: string;
   /** 尺寸档名：`thumbnail` / `medium` / `large` / `full`。 */
   readonly size: string;

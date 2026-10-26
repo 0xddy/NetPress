@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using NetPress.Api.Models;
 using NetPress.Contents;
 using NetPress.Media;
+using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Users;
 
@@ -31,7 +32,7 @@ public static class MediaEndpoints
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteMedia");
     }
 
-    private static async Task<IResult> ListAsync(HttpContext http, IMediaLibrary media, ApiOptions options, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(HttpContext http, IMediaLibrary media, ApiOptions options, IPermalinkRouter router, CancellationToken cancellationToken)
     {
         var q = http.Request.Query;
         var (page, size) = Paging.Read(http, MediaQuery.DefaultPageSize, options.MaxPageSize);
@@ -53,13 +54,13 @@ public static class MediaEndpoints
             PageSize = size,
         }, cancellationToken);
         Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
-        return Results.Ok(new PageResponse<MediaResponse>([.. result.Items.Select(i => Mappers.ToResponse(i, media))], result.Page, result.PageSize, result.Total));
+        return Results.Ok(new PageResponse<MediaResponse>([.. result.Items.Select(i => Mappers.ToResponse(i, media, router))], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> GetAsync(long id, IMediaLibrary media, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(long id, IMediaLibrary media, IPermalinkRouter router, CancellationToken cancellationToken)
     {
         var item = await media.GetAsync(id, cancellationToken);
-        return item is null ? Problems.NotFound($"媒体 {id} 不存在") : Results.Ok(Mappers.ToResponse(item, media));
+        return item is null ? Problems.NotFound($"媒体 {id} 不存在") : Results.Ok(Mappers.ToResponse(item, media, router));
     }
 
     private static async Task<IResult> DefaultsAsync(HttpContext http, ISiteOptions options, CancellationToken cancellationToken)
@@ -86,7 +87,7 @@ public static class MediaEndpoints
         return Results.Ok(months.Select(static m => new MediaMonthResponse(m.Year, m.Month, m.Count)).ToArray());
     }
 
-    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] long? attachedTo, IMediaLibrary media, CancellationToken cancellationToken)
+    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] long? attachedTo, IMediaLibrary media, IPermalinkRouter router, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         await using var stream = file.OpenReadStream();
@@ -106,10 +107,10 @@ public static class MediaEndpoints
             return Problems.Rejected(result.Messages);
         }
 
-        return Results.Created($"/api/v1/media/{result.Item!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Item, media));
+        return Results.Created($"/api/v1/media/{result.Item!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Item, media, router));
     }
 
-    private static async Task<IResult> UpdateAsync(HttpContext http, long id, MediaUpdateRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(HttpContext http, long id, MediaUpdateRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, CancellationToken cancellationToken)
     {
         if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, cancellationToken) is { } denied)
         {
@@ -133,10 +134,10 @@ public static class MediaEndpoints
             }
         }
 
-        return Results.Ok(Mappers.ToResponse(item, media));
+        return Results.Ok(Mappers.ToResponse(item, media, router));
     }
 
-    private static async Task<IResult> EditAsync(HttpContext http, long id, MediaEditRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    private static async Task<IResult> EditAsync(HttpContext http, long id, MediaEditRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, cancellationToken) is { } denied)
@@ -182,7 +183,7 @@ public static class MediaEndpoints
 
         try
         {
-            return Results.Ok(Mappers.ToResponse(await media.EditImageAsync(id, new ImageEdit(operations, target.Value), cancellationToken), media));
+            return Results.Ok(Mappers.ToResponse(await media.EditImageAsync(id, new ImageEdit(operations, target.Value), cancellationToken), media, router));
         }
         catch (ContentException ex)
         {
@@ -190,7 +191,7 @@ public static class MediaEndpoints
         }
     }
 
-    private static async Task<IResult> RestoreAsync(HttpContext http, long id, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    private static async Task<IResult> RestoreAsync(HttpContext http, long id, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, CancellationToken cancellationToken)
     {
         if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, cancellationToken) is { } denied)
         {
@@ -199,7 +200,7 @@ public static class MediaEndpoints
 
         try
         {
-            return Results.Ok(Mappers.ToResponse(await media.RestoreOriginalAsync(id, cancellationToken), media));
+            return Results.Ok(Mappers.ToResponse(await media.RestoreOriginalAsync(id, cancellationToken), media, router));
         }
         catch (ContentException ex)
         {
