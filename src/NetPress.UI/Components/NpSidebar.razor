@@ -1,6 +1,7 @@
 @* 左侧菜单：WordPress 后台的 #adminmenu。段与段之间一条分隔；当前项主题色底 + 指向主区的小三角，它的子菜单竖向展开；
    其余有子项的一级项悬停 / 聚焦时在右侧弹出子菜单（纯 CSS，npui.js 只补键盘与「收起菜单」）。
-   收起后只剩 36 宽的图标栏，子菜单都改成弹出，弹出面板顶上一行是父级名字。< 960 自动收起、< 782 由管理栏的菜单按钮打开。渲染方式：增强。 *@
+   收起后只剩 36 宽的图标栏，子菜单都改成弹出，弹出面板顶上一行是父级名字。< 960 自动收起、< 782 由管理栏的菜单按钮打开。
+   每个一级项带一个过渡名（--np-vt），换页时 npui.js 用视图过渡让新旧两页的同一项变形过去（子菜单展开 / 合上）。渲染方式：增强。 *@
 <nav class="np-menu" id="np-menu" aria-label="@Label" data-np-sidebar>
   <ul class="np-menu__list">
     @for (var s = 0; s < Sections.Count; s++)
@@ -14,7 +15,7 @@
       {
         var kids = item.Children ?? [];
         var leaf = kids.Count == 0;
-        <li class="@NpClasses.Join("np-menu__top", leaf ? null : "has-sub", item.IsCurrent ? "is-current" : null)" data-np-nav="@item.Id">
+        <li class="@NpClasses.Join("np-menu__top", leaf ? null : "has-sub", item.IsCurrent ? "is-current" : null)" data-np-nav="@item.Id" style="--np-vt: @TransitionName(item.Id)">
           <a class="np-menu__link" href="@item.Url" aria-current="@(item.IsCurrent && leaf ? "page" : null)" aria-haspopup="@(leaf || item.IsCurrent ? null : "true")">
             <span class="np-menu__icon"><NpIcon Name="@(item.Icon ?? "missing")" Size="20" Filled /></span>
             <span class="np-menu__name">@item.Label@Extras(item)</span>
@@ -54,6 +55,25 @@
 
     [Inject]
     private NpText Text { get; set; } = NpText.Default;
+
+    /// <summary>一级项的视图过渡名：菜单项 id 里 CSS 标识符不认的字符换成 <c>_十六进制_</c>（不同 id 不会撞成同一个名字）。</summary>
+    private static string TransitionName(string id)
+    {
+        var name = new System.Text.StringBuilder("np-menu-", id.Length + 8);
+        foreach (var c in id)
+        {
+            if (char.IsAsciiLetterOrDigit(c) || c is '-')
+            {
+                name.Append(c);
+            }
+            else
+            {
+                name.Append('_').Append(((int)c).ToString("x", System.Globalization.CultureInfo.InvariantCulture)).Append('_');
+            }
+        }
+
+        return name.ToString();
+    }
 
     /// <summary>名字后面的来源标记与待办数气泡。</summary>
     private static RenderFragment Extras(NpMenuItem item) => builder =>

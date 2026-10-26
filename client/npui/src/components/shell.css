@@ -139,6 +139,12 @@
   pointer-events: none;
 }
 .np-menu__sep { height: 5px; margin: 0 0 6px; }
+/* 换页的视图过渡（WordPress 7 wp-admin/css/view-transitions.css）：一级项各有自己的名字，
+   新旧两页的同一项变形过去——点「页面」时它的子菜单从合着长到展开、下面的项跟着往下滑，原来展开的那项同时合上。
+   只给真正的左侧菜单（规范页里的示例菜单 id 会重名）；过渡由 npui.js 在点菜单链接时发起。 */
+@media (prefers-reduced-motion: no-preference) {
+  .np-body > .np-menu .np-menu__top { view-transition-name: var(--np-vt, none); }
+}
 
 /* 子菜单：当前项的竖向展开（流内），其余项的悬浮弹出（绝对定位在右侧） */
 .np-menu__sub { list-style: none; margin: 0; padding: 6px 0; background: var(--npa-chrome-bg-2); }

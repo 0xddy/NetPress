@@ -95,17 +95,18 @@ public sealed partial class AdminShellTests
         }
 
         // 「设置」下有「常规」「撰写」「固定链接」（同 WordPress 的 options-general / options-writing / options-permalink）：父级带子菜单，点父级进第一个子页
-        Assert.Matches("(?s)<li class=\"np-menu__top has-sub\" data-np-nav=\"settings\">\\s*<a class=\"np-menu__link\" href=\"/admin/settings\"", html);
+        Assert.Matches("(?s)<li class=\"np-menu__top has-sub\" data-np-nav=\"settings\" style=\"--np-vt: np-menu-settings\">\\s*<a class=\"np-menu__link\" href=\"/admin/settings\"", html);
         Assert.Contains("data-np-nav=\"settings:writing\"", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/settings/writing\"", html, StringComparison.Ordinal);
         Assert.Contains("data-np-nav=\"settings:permalinks\"", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/settings/permalinks\"", html, StringComparison.Ordinal);
         // 仪表盘是当前项；文章这一组不是当前项（子菜单悬停弹出）；段与段之间是分隔线，没有分组标题（同 WordPress）
         Assert.Contains("data-np-nav=\"dashboard\"", html, StringComparison.Ordinal);
-        Assert.Matches("<li class=\"np-menu__top is-current\" data-np-nav=\"dashboard\">\\s*<a class=\"np-menu__link\" href=\"/admin\" aria-current=\"page\"", html);
+        Assert.Matches("<li class=\"np-menu__top is-current\" data-np-nav=\"dashboard\" style=\"--np-vt: np-menu-dashboard\">\\s*<a class=\"np-menu__link\" href=\"/admin\" aria-current=\"page\"", html);
         Assert.Contains("<li class=\"np-menu__sep\" aria-hidden=\"true\"></li>", html, StringComparison.Ordinal);
         Assert.DoesNotContain(">内容</div>", html, StringComparison.Ordinal);
-        Assert.Contains("<li class=\"np-menu__top has-sub\" data-np-nav=\"content:post\">", html, StringComparison.Ordinal);
+        // 一级项的视图过渡名：id 里的冒号转成 _3a_
+        Assert.Contains("<li class=\"np-menu__top has-sub\" data-np-nav=\"content:post\" style=\"--np-vt: np-menu-content_3a_post\">", html, StringComparison.Ordinal);
 
         // 管理栏：站点名、「新建」下拉里有文章与页面、「您好，显示名」、注销表单带回跳
         Assert.Contains("<span class=\"np-ab__label\">新建</span>", html, StringComparison.Ordinal);
@@ -183,7 +184,7 @@ public sealed partial class AdminShellTests
         Assert.Contains("Acme 日历页", response.Body, StringComparison.Ordinal);
         Assert.Contains("data-acme-user=\"", response.Body, StringComparison.Ordinal);
         // 父级 acme 点亮（子菜单在流里竖着展开），子项「日历」是当前页
-        Assert.Matches("<li class=\"np-menu__top has-sub is-current\" data-np-nav=\"acme\">\\s*<a class=\"np-menu__link\" href=\"/admin/acme/calendar\"", response.Body);
+        Assert.Matches("<li class=\"np-menu__top has-sub is-current\" data-np-nav=\"acme\" style=\"--np-vt: np-menu-acme\">\\s*<a class=\"np-menu__link\" href=\"/admin/acme/calendar\"", response.Body);
         Assert.Matches("<li class=\"is-current\" data-np-nav=\"acme:calendar\">\\s*<a href=\"/admin/acme/calendar\" aria-current=\"page\"", response.Body);
     }
 

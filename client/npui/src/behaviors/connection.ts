@@ -23,6 +23,9 @@ interface ReconnectionHandler {
 interface BlazorApi {
   start?: (options?: unknown) => Promise<void>;
   addEventListener?: (type: string, handler: () => void) => void;
+  removeEventListener?: (type: string, handler: () => void) => void;
+  /** 静态服务端渲染的页面上走增强导航。 */
+  navigateTo?: (url: string) => void;
 }
 
 declare global {

@@ -1,4 +1,4 @@
-// 左侧菜单（WordPress #adminmenu）的五件事。
+// 左侧菜单（WordPress #adminmenu）的六件事。
 // 1) 收起菜单：[data-np-sidebar-toggle] 点击切 .np-app 上的 is-folded，记 localStorage np.sidebar（"folded" | "full"），
 //    初始化时恢复；按钮的 aria-expanded 跟着变。
 // 2) 手机版：[data-np-sidebar-open]（管理栏最左边的菜单按钮）切 .np-app 上的 is-menu-open；点菜单外面或 Esc 收起。
@@ -7,6 +7,10 @@
 //    离开 200ms 后才收起；弹出新的一项时立刻收起别的。所以从一项划到下一项时，上一项会多亮一会儿（WordPress 那种「粘」的感觉）。
 //    触屏没有悬停：第一次点有子菜单的项只弹出、不跳转。
 // 5) 弹出的子菜单会超出视口底部时往上挪。
+// 6) 点菜单里的链接换页时走视图过渡（WordPress 7 的 @view-transition { navigation: auto }）：增强导航不是跨文档导航，
+//    所以在捕获阶段接过点击，document.startViewTransition 里调 Blazor.navigateTo，等新页面的 DOM 换上（enhancedload）再放行；
+//    一级项的过渡名在 NpSidebar 上（shell.css），子菜单的展开 / 合上就是两页同一项之间的变形。
+//    不支持视图过渡、减少动态效果、有未保存改动（让 leave.ts 去问）、带修饰键、新窗口、下载、data-enhance-nav="false" 时都照常导航。
 
 import { closestFrom } from "./util";
 
@@ -31,6 +35,9 @@ interface Intent {
 
 const intents = new WeakMap<HTMLElement, Intent>();
 
+/** 视图过渡等新页面最多多久（毫秒）；到了就放行，新页面晚到时直接换上（浏览器自己 4 秒后也会放弃过渡）。 */
+const TRANSITION_WAIT = 3000;
+
 /** 最近一次按下的指针类型：触屏的第一次点击只弹出。 */
 let lastPointer = "mouse";
 
@@ -41,6 +48,7 @@ export function init(): void {
   if (!installed) {
     installed = true;
     document.addEventListener("click", onClick);
+    document.addEventListener("click", onClickCapture, true);
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerover", onPointerOver);
     document.addEventListener("pointerout", onPointerOut);
@@ -277,20 +285,85 @@ function onFocusOut(event: FocusEvent): void {
   }
 }
 
+// ───────── 换页过渡 ─────────
+
+/** 这次点击能不能接过来走视图过渡；能就返回要去的地址。 */
+function transitionTarget(event: MouseEvent): string | null {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+    return null;
+  }
+
+  const link = closestFrom<HTMLAnchorElement>(event.target, ".np-body > .np-menu a[href]");
+  if (link === null || typeof document.startViewTransition !== "function" || typeof window.Blazor?.navigateTo !== "function") {
+    return null;
+  }
+
+  if ((link.target.length > 0 && link.target !== "_self") || link.hasAttribute("download")) {
+    return null;
+  }
+
+  if (link.closest("[data-enhance-nav]")?.getAttribute("data-enhance-nav")?.toLowerCase() === "false") {
+    return null;
+  }
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return null;
+  }
+
+  // 有未保存的改动：交给 leave.ts 问
+  if (document.querySelector("form[data-np-confirm-leave][data-np-dirty]") !== null) {
+    return null;
+  }
+
+  // 触屏第一次点有子菜单的项只弹出（onClick 处理）
+  if (lastPointer === "touch" && touchOpens(link)) {
+    return null;
+  }
+
+  const url = new URL(link.href, location.href);
+  if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search && url.hash.length > 0)) {
+    return null;
+  }
+
+  return url.href;
+}
+
+function onClickCapture(event: MouseEvent): void {
+  const href = transitionTarget(event);
+  if (href === null) {
+    return;
+  }
+
+  // Blazor 自己的点击处理看到 defaultPrevented 就不管了
+  event.preventDefault();
+  const blazor = window.Blazor;
+  const transition = document.startViewTransition(() => new Promise<void>((resolve) => {
+    let timer = 0;
+    const done = (): void => {
+      window.clearTimeout(timer);
+      blazor?.removeEventListener?.("enhancedload", done);
+      resolve();
+    };
+
+    timer = window.setTimeout(done, TRANSITION_WAIT);
+    blazor?.addEventListener?.("enhancedload", done);
+    blazor?.navigateTo?.(href);
+  }));
+  // 被跳过（重名、超时、又点了别的）不算错
+  transition.ready.catch(() => undefined);
+  transition.finished.catch(() => undefined);
+}
+
 // ───────── 事件 ─────────
 
 function onClick(event: MouseEvent): void {
   // 触屏：第一次点有子菜单的项只弹出，第二次才跳转（WordPress wp-mobile-hover）
   if (lastPointer === "touch") {
-    const link = closestFrom(event.target, ".np-menu__top.has-sub > .np-menu__link");
-    const top = link?.parentElement ?? null;
-    if (top !== null && !isResponsive(top) && !top.classList.contains("is-open")) {
-      const sub = top.querySelector<HTMLElement>(":scope > .np-menu__sub");
-      if (sub !== null && (getComputedStyle(sub).position === "absolute" || !top.classList.contains("is-current"))) {
-        event.preventDefault();
-        openSub(top);
-        return;
-      }
+    const top = closestFrom(event.target, ".np-menu__top.has-sub > .np-menu__link")?.parentElement ?? null;
+    if (top !== null && touchOpens(top.firstElementChild)) {
+      event.preventDefault();
+      openSub(top);
+      return;
     }
   }
 
@@ -317,6 +390,17 @@ function onClick(event: MouseEvent): void {
   if (open !== null && closestFrom(event.target, ".np-menu") === null) {
     setMenuOpen(open, false);
   }
+}
+
+/** 触屏点这个链接是不是只弹出它的子菜单（有子菜单的一级项、还没弹出、子菜单不在流里）。 */
+function touchOpens(link: Element | null): boolean {
+  const top = link?.parentElement ?? null;
+  if (link === null || top === null || !link.matches(".np-menu__top.has-sub > .np-menu__link") || isResponsive(top) || top.classList.contains("is-open")) {
+    return false;
+  }
+
+  const sub = top.querySelector<HTMLElement>(":scope > .np-menu__sub");
+  return sub !== null && (getComputedStyle(sub).position === "absolute" || !top.classList.contains("is-current"));
 }
 
 function onKeyDown(event: KeyboardEvent): void {
