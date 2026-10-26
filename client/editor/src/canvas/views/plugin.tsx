@@ -12,7 +12,7 @@ import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { isPluginBlock } from "../../inserter/catalog";
 import { blockEditProps } from "../../plugins/props";
-import type { BlockDefinition } from "../../schema/definitions";
+import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
 import type { Codec } from "../../serialize/json";
 import { el, inChrome } from "./chrome";
 import type { ViewContext } from "./types";
@@ -204,8 +204,12 @@ function ModuleEdit(props: {
 /** 要不要用插件视图：插件的原子区块，或任何带编辑模块的原子区块。 */
 export function usesPluginView(definition: BlockDefinition): boolean {
   if (definition.content.kind !== "none") return false;
-  return isPluginBlock(definition) || Boolean(definition.editor);
+  // 本地镜像之外的核心原子区块（文章标题、日期这类按上下文出数据的）也用服务端预览
+  return isPluginBlock(definition) || Boolean(definition.editor) || !MIRRORED.has(definition.name);
 }
+
+/** 本地镜像里的核心区块（有自己的画布形状）。 */
+const MIRRORED: ReadonlySet<string> = new Set(CORE_BLOCKS.map((definition) => definition.name));
 
 /** 工厂（给 nodeViews 表）。 */
 export function pluginView(

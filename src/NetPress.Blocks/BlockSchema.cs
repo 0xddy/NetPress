@@ -127,6 +127,7 @@ public static partial class BlockSchema
             Attrs = attrs,
             Version = definition.Version,
             Children = block.Children,
+            Bindings = block.Bindings,
         };
     }
 

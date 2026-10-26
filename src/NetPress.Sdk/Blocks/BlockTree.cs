@@ -25,6 +25,10 @@ public sealed class Block
     /// <summary>子区块。</summary>
     public IReadOnlyList<Block> Children { get; set; } = [];
 
+    /// <summary>属性绑定：属性名 → 数据源（见 <see cref="BlockBinding"/>）；渲染时按数据源的值替换属性。没有为 <see langword="null"/>。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, BlockBinding>? Bindings { get; set; }
+
     /// <summary>读一个字符串属性。</summary>
     /// <param name="name">属性名。</param>
     /// <returns>值；没有或不是字符串时为 <see langword="null"/>。</returns>

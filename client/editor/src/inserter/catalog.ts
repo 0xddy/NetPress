@@ -62,10 +62,11 @@ export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   media: "媒体",
   design: "设计",
   embed: "嵌入",
+  theme: "主题",
   widgets: "小部件",
 };
 
-const CATEGORY_ORDER = ["text", "media", "design", "embed", "widgets"];
+const CATEGORY_ORDER = ["text", "media", "design", "theme", "embed", "widgets"];
 
 /** 分类显示名。 */
 export function categoryLabel(category: string): string {

@@ -159,6 +159,48 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
         new("footer", "页脚"),
         new("about", "关于"),
         new("contact", "联系"),
+        new("posts", "文章"),
+    ];
+
+    /// <summary>
+    /// 核心样板：查询循环要先有文章模板、模板里再放文章区块才看得见东西，编辑器（以后照 WordPress 重做之前）没有专门的「选一种版式」界面，
+    /// 所以给几个排好的查询循环，从插入器的「样板」页签插。
+    /// </summary>
+    internal static IReadOnlyList<BlockPattern> CorePatterns { get; } =
+    [
+        new()
+        {
+            Name = "core/query-posts",
+            Title = "文章列表：标题、日期与摘要",
+            Description = "最新的几篇文章，每篇一个链到正文的标题、发布日期与摘要。",
+            Categories = ["posts"],
+            Keywords = ["查询循环", "最新文章", "query"],
+            Content = BlockTree.Parse("""
+                { "v": 1, "blocks": [ { "type": "core/query", "attrs": { "perPage": 5 }, "children": [
+                  { "type": "core/post-template", "children": [
+                    { "type": "core/post-title", "attrs": { "level": 3, "isLink": true } },
+                    { "type": "core/post-date" },
+                    { "type": "core/post-excerpt" }
+                  ] }
+                ] } ] }
+                """),
+        },
+        new()
+        {
+            Name = "core/query-grid",
+            Title = "文章列表：特色图与标题",
+            Description = "最新的几篇文章，每篇一张特色图加标题。",
+            Categories = ["posts"],
+            Keywords = ["查询循环", "图文", "query"],
+            Content = BlockTree.Parse("""
+                { "v": 1, "blocks": [ { "type": "core/query", "attrs": { "perPage": 6 }, "children": [
+                  { "type": "core/post-template", "attrs": { "className": "is-grid" }, "children": [
+                    { "type": "core/post-featured-image", "attrs": { "size": "medium", "isLink": true } },
+                    { "type": "core/post-title", "attrs": { "level": 3, "isLink": true } }
+                  ] }
+                ] } ] }
+                """),
+        },
     ];
 
     public void AddRegistries(RegistrySet registries, ShellBuildContext context)
@@ -170,6 +212,11 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
         foreach (var category in CoreCategories)
         {
             registry.AddCategory(category);
+        }
+
+        foreach (var pattern in CorePatterns)
+        {
+            registry.Add(pattern);
         }
 
         var log = context.HostServices.GetService<ILoggerFactory>()?.CreateLogger<BlockPatternRegistry>();

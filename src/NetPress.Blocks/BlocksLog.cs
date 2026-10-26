@@ -90,6 +90,23 @@ internal static partial class BlocksLog
         }
     }
 
+    /// <summary>绑定的数据源取值出错，属性保留原值。</summary>
+    /// <param name="logger">日志器；为 <see langword="null"/> 时什么都不记。</param>
+    /// <param name="type">区块类型。</param>
+    /// <param name="attribute">属性。</param>
+    /// <param name="source">数据源。</param>
+    /// <param name="reason">原因。</param>
+    internal static void BindingFailed(ILogger? logger, string type, string attribute, string source, string reason)
+    {
+        if (logger is not null)
+        {
+            BindingFailedCore(logger, type, attribute, source, reason);
+        }
+    }
+
+    [LoggerMessage(EventId = 707, Level = LogLevel.Warning, Message = "区块 {Type} 的属性 {Attribute} 绑定的数据源 {Source} 取值出错，保留原值：{Reason}")]
+    private static partial void BindingFailedCore(ILogger logger, string type, string attribute, string source, string reason);
+
     [LoggerMessage(EventId = 705, Level = LogLevel.Warning, Message = "样板文件 {Path} 读不进来，已跳过：{Reason}")]
     private static partial void PatternSkippedCore(ILogger logger, string path, string reason);
 

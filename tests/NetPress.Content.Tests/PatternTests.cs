@@ -24,7 +24,8 @@ public sealed class PatternTests
 
         // —— 步骤：注册表 ——
         var registry = site.Shell.Services.GetRequiredService<IBlockPatternRegistry>();
-        var pricing = Assert.Single(registry.All);
+        Assert.Equal(["core/query-posts", "core/query-grid", "samples/pricing"], registry.All.Select(static p => p.Name));   // 核心的两个查询循环样板在前
+        var pricing = registry.Find("samples/pricing")!;
         Assert.Equal(("samples/pricing", "netpress.tests.pattern-sample-plugin", BlockPatternSource.Plugin), (pricing.Name, pricing.Owner, pricing.Source));
         Assert.Equal(["重复", "冒充"], PatternSamplePlugin.Refused);
         Assert.Contains(registry.Categories, static c => c.Name == "featured" && c.Label == "精选");
@@ -54,7 +55,7 @@ public sealed class PatternTests
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/patterns", cancellationToken: Ct)).StatusCode);
         var listed = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/patterns?type=post", users.Author, cancellationToken: Ct));
         var items = listed.GetProperty("items").EnumerateArray().ToDictionary(static i => i.GetProperty("name").GetString()!);
-        Assert.Equal(["samples/pricing", "aurora/hero", $"user/{tip}", $"user/{footer}"], items.Keys);   // 插件 → 主题 → 用户（按标题）
+        Assert.Equal(["core/query-posts", "core/query-grid", "samples/pricing", "aurora/hero", $"user/{tip}", $"user/{footer}"], items.Keys);   // 核心与插件 → 主题 → 用户（按标题）
         Assert.Equal(("theme", "欢迎横幅", "banner,featured"), (items["aurora/hero"].GetProperty("source").GetString(), items["aurora/hero"].GetProperty("title").GetString(), string.Join(',', items["aurora/hero"].GetProperty("categories").EnumerateArray().Select(static c => c.GetString()))));
         Assert.Equal(("user", true, footer, "contact"), (items[$"user/{footer}"].GetProperty("source").GetString(), items[$"user/{footer}"].GetProperty("synced").GetBoolean(), items[$"user/{footer}"].GetProperty("id").GetInt64(), items[$"user/{footer}"].GetProperty("categories")[0].GetString()));
         Assert.False(items[$"user/{tip}"].GetProperty("synced").GetBoolean());

@@ -186,6 +186,21 @@ describe("区块树 ↔ 文档", () => {
     expect(JSON.stringify(back)).toBe(JSON.stringify(tree));
   });
 
+  it("属性绑定原样带着走（编辑器不改它）", () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        {
+          id: "p",
+          type: "core/paragraph",
+          attrs: { text: "地点待定" },
+          bindings: { text: { source: "core/field", args: { key: "venue" } } },
+        },
+      ],
+    };
+    expect(JSON.stringify(docToTree(codec, treeToDoc(codec, tree)))).toBe(JSON.stringify(tree));
+  });
+
   it("文本里的尖括号与和号按实体输出", () => {
     const tree: BlockTree = {
       v: 1,

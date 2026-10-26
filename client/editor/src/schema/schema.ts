@@ -18,6 +18,9 @@ import { supportAttributes, wrapperAttrs } from "./supports";
 /** 未知区块的节点名。 */
 export const UNKNOWN = "np_unknown";
 
+/** 节点上放区块属性绑定（区块树的 `bindings`）的属性名；不和区块属性重名。 */
+export const BINDINGS_ATTR = "npBindings";
+
 /**
  * 区块类型 → 节点名（内容表达式里只能用字母数字下划线）：`core/list-item` → `core_list_item`，
  * 命名空间里的点（插件 ID）→ 双下划线：`netpress.samples.events/event-card` → `netpress__samples__events_event_card`。
@@ -282,6 +285,8 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
   const attrs: Record<string, { default: unknown }> = {
     id: { default: null },
     v: { default: null },
+    // 属性绑定（服务端渲染时按数据源换值）：编辑器不改它，只原样带着走
+    [BINDINGS_ATTR]: { default: null },
   };
   const content = contentAttribute(definition.content);
   const consumed = consumedAttribute(definition);

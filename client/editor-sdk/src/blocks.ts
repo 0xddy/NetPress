@@ -5,7 +5,13 @@
 /** 区块属性：按区块的 schema 校验，服务端为准。 */
 export type BlockAttributes = Record<string, unknown>;
 
-/** 一个区块：稳定 id、类型、属性、可选子区块。 */
+/** 属性绑定：属性的值由数据源在渲染时给（`{ source: "core/field", args: { key: "venue" } }`）。 */
+export interface BlockBinding {
+  readonly source: string;
+  readonly args?: Readonly<Record<string, unknown>>;
+}
+
+/** 一个区块：稳定 id、类型、属性、可选子区块、可选属性绑定。 */
 export interface Block<TAttrs extends BlockAttributes = BlockAttributes> {
   readonly id: string;
   readonly type: string;
@@ -13,6 +19,8 @@ export interface Block<TAttrs extends BlockAttributes = BlockAttributes> {
   readonly v?: number;
   readonly attrs?: TAttrs;
   readonly children?: readonly Block[];
+  /** 属性名 → 数据源；编辑器原样带着走（选数据源的界面以后照 WordPress 做）。 */
+  readonly bindings?: Readonly<Record<string, BlockBinding>>;
 }
 
 /** 区块树根：版本号 + 顶层区块。 */

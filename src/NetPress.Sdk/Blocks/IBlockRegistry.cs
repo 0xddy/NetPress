@@ -165,6 +165,15 @@ public sealed class BlockDefinitionBuilder
         return this;
     }
 
+    /// <summary>渲染器自己渲染子区块（见 <see cref="BlockDefinition.RendersChildren"/>）。</summary>
+    /// <param name="renders">是否。</param>
+    /// <returns>构建器。</returns>
+    public BlockDefinitionBuilder RendersChildren(bool renders = true)
+    {
+        _definition = _definition with { RendersChildren = renders };
+        return this;
+    }
+
     /// <summary>缓存声明。</summary>
     /// <param name="cache">声明。</param>
     /// <returns>构建器。</returns>

@@ -13,7 +13,7 @@ using NetPress.Users;
 namespace NetPress.Blocks;
 
 /// <summary>
-/// 区块渲染管线（18「渲染管线」的七步）：解析 → 属性（缺省值、版本迁移、<see cref="BlockHooks.Attributes"/>）→ 上下文（父区块按
+/// 区块渲染管线（18「渲染管线」的七步）：解析 → 属性（缺省值、版本迁移、绑定（<see cref="Block.Bindings"/>，42 第 3 周）、<see cref="BlockHooks.Attributes"/>）→ 上下文（父区块按
 /// <see cref="BlockDefinition.ProvidesContext"/> 下传）→ 缓存 / <see cref="BlockHooks.Takeover"/> → 渲染（C# 渲染器或 Liquid 模板）→
 /// supports 包装（<see cref="BlockWrapper"/>，由渲染器放到根元素上）+ <see cref="BlockHooks.Rendered"/> →
 /// 资源（定义里的 <see cref="BlockDefinition.Style"/> / <see cref="BlockDefinition.ViewModule"/> 进本次请求的
@@ -106,6 +106,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         private readonly IObjectCache? _cache;
         private readonly IBlockStyleRegistry? _styles;
         private readonly IBlockTemplateRenderer? _templates;
+        private readonly IBlockBindingRegistry? _bindings;
+        private readonly IRichTextSanitizer? _richText;
         private readonly IAssetQueue? _queue;
         private readonly BlockRegistry? _assets;
         private readonly CancellationToken _cancellationToken;
@@ -135,6 +137,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             _cache = _services.GetService<IObjectCache>();
             _styles = _services.GetService<IBlockStyleRegistry>();
             _templates = _services.GetService<IBlockTemplateRenderer>();
+            _bindings = _services.GetService<IBlockBindingRegistry>();
+            _richText = _services.GetService<IRichTextSanitizer>();
 
             // 第七步「资源」：只有前台页面请求排队——预览不排（编辑器里是另一套资源），没有请求时（命令行、后台任务）
             // 根本没有页面可输出，也不去 new 一个没人读的队列。句柄表挂在核心的区块注册表上
@@ -163,6 +167,11 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             // 2. 属性：迁移、缺省值、Blocks.Attributes
             var migrated = BlockSchema.Migrate(definition, block);
             var attrs = BlockSchema.ApplyDefaults(definition, migrated.Attrs);
+            if (migrated.Bindings is { Count: > 0 } && _bindings is not null)
+            {
+                attrs = await BindAsync(definition, migrated, attrs, context).ConfigureAwait(false);
+            }
+
             var args = new BlockHookArgs(migrated, definition, context, Options);
             if (_hooks is not null)
             {
@@ -171,7 +180,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 attrs = JsonSerializer.SerializeToElement(filtered, BlockRenderer.JsonOptions);
             }
 
-            var ready = new Block { Id = migrated.Id, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children };
+            var ready = new Block { Id = migrated.Id, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings };
             args = new BlockHookArgs(ready, definition, context, Options);
 
             // 3. 上下文：按 providesContext 把属性下传给子区块
@@ -236,14 +245,18 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         /// <summary>5. 渲染：先子后父，渲染器或模板，带上 supports 包装；返回 HTML 与这块的缓存标签。</summary>
         private async ValueTask<CachedBlock> RenderCoreAsync(BlockDefinition definition, Block ready, IReadOnlyDictionary<string, object?> childContext)
         {
-            var children = new Html[ready.Children.Count];
+            // 自己渲染子区块的（查询循环）：先不渲染，给渲染器一个可以换上下文、渲染多次的入口
+            var children = definition.RendersChildren ? [] : new Html[ready.Children.Count];
             for (var i = 0; i < children.Length; i++)
             {
                 children[i] = await RenderAsync(ready.Children[i], childContext).ConfigureAwait(false);
             }
 
             var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles);
-            var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options);
+            var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options)
+            {
+                ChildRenderer = definition.RendersChildren ? extra => RenderChildrenAsync(ready.Children, childContext, extra) : null,
+            };
             var html = Html.Empty;
             // 主题的 blocks/{命名空间}/{名字}.liquid 覆盖优先于定义里的渲染方式（C# 渲染器也让位）
             var overridden = _templates is not null && _templates.HasThemeTemplate(definition.Name);
@@ -278,6 +291,123 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             }
 
             return new CachedBlock(html, [.. tags]);
+        }
+
+        /// <summary>按需渲染子区块（<see cref="BlockDefinition.RendersChildren"/>）：在上下文之上另加 <paramref name="extra"/>。</summary>
+        private async ValueTask<Html> RenderChildrenAsync(IReadOnlyList<Block> children, IReadOnlyDictionary<string, object?> context, IReadOnlyDictionary<string, object?>? extra)
+        {
+            if (children.Count == 0)
+            {
+                return Html.Empty;
+            }
+
+            if (extra is { Count: > 0 })
+            {
+                var merged = new Dictionary<string, object?>(context, StringComparer.Ordinal);
+                foreach (var (key, value) in extra)
+                {
+                    merged[key] = value;
+                }
+
+                context = merged;
+            }
+
+            var builder = new StringBuilder(256);
+            foreach (var child in children)
+            {
+                builder.Append((await RenderAsync(child, context).ConfigureAwait(false)).Value);
+            }
+
+            return new Html(builder.ToString());
+        }
+
+        /// <summary>
+        /// 绑定：按 <see cref="Block.Bindings"/> 问数据源，把值换进属性。只换定义里有的属性、登记过的数据源；数据源给 <see langword="null"/>、
+        /// 类型对不上或者出错就保留原值（出错记日志）。字符串绑到富文本：数据源说是 HTML 的按行内白名单清洗，不是的先编码。
+        /// </summary>
+        private async ValueTask<JsonElement> BindAsync(BlockDefinition definition, Block block, JsonElement attrs, IReadOnlyDictionary<string, object?> context)
+        {
+            JsonObject? node = null;
+            foreach (var (name, binding) in block.Bindings!)
+            {
+                if (definition.Attributes.FirstOrDefault(a => a.Name == name) is not { } attribute || _bindings!.Find(binding.Source) is not { } source)
+                {
+                    continue;
+                }
+
+                BlockBindingValue? value;
+                try
+                {
+                    value = await source.GetValue(new BlockBindingContext(block, name, binding, context, _services, _cancellationToken)).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    BlocksLog.BindingFailed(_owner._log, block.Type, name, binding.Source, ex.Message);
+                    continue;
+                }
+
+                if (value is not null && Coerce(attribute, value) is { } coerced)
+                {
+                    node ??= JsonNode.Parse(attrs.ValueKind == JsonValueKind.Object ? attrs.GetRawText() : "{}") as JsonObject ?? [];
+                    node[name] = coerced;
+                }
+            }
+
+            return node is null ? attrs : JsonSerializer.SerializeToElement(node, BlockRenderer.JsonOptions);
+        }
+
+        /// <summary>数据源的值 → 属性值：文字类要字符串（数字也行，转成文字），整数、布尔、媒体照类型；地址只认 http / https、站内路径、mailto、tel。</summary>
+        private JsonNode? Coerce(BlockAttributeDefinition attribute, BlockBindingValue value)
+        {
+            var raw = value.Value;
+            string? text = raw.ValueKind switch
+            {
+                JsonValueKind.String => raw.GetString(),
+                JsonValueKind.Number => raw.GetRawText(),
+                _ => null,
+            };
+            switch (attribute.Type)
+            {
+                case BlockAttributeType.RichText when text is not null:
+                    if (attribute.Plain)
+                    {
+                        return JsonValue.Create(text);
+                    }
+
+                    return JsonValue.Create(value.IsHtml ? _richText?.SanitizeInline(text) ?? Html.Escape(text) : Html.Escape(text));
+                case BlockAttributeType.Text or BlockAttributeType.Enum or BlockAttributeType.Color when text is not null:
+                    return JsonValue.Create(text);
+                case BlockAttributeType.Url when text is not null:
+                    return SafeUrl(text) ? JsonValue.Create(text.Trim()) : null;
+                case BlockAttributeType.Number:
+                    return raw.ValueKind == JsonValueKind.Number ? JsonValue.Create(raw.GetDouble())
+                        : text is not null && double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var real) ? JsonValue.Create(real)
+                        : null;
+                case BlockAttributeType.WholeNumber or BlockAttributeType.Media or BlockAttributeType.Ref:
+                    return raw.ValueKind == JsonValueKind.Number && raw.TryGetInt64(out var number) ? JsonValue.Create(number)
+                        : text is not null && long.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? JsonValue.Create(parsed)
+                        : null;
+                case BlockAttributeType.Boolean:
+                    return raw.ValueKind is JsonValueKind.True or JsonValueKind.False ? JsonValue.Create(raw.GetBoolean()) : null;
+                default:
+                    return raw.ValueKind is JsonValueKind.Undefined ? null : JsonNode.Parse(raw.GetRawText());
+            }
+        }
+
+        private static bool SafeUrl(string url)
+        {
+            var trimmed = url.Trim();
+            if (trimmed.Length == 0)
+            {
+                return false;
+            }
+
+            if (trimmed.StartsWith('/') || trimmed.StartsWith('#') || trimmed.StartsWith('?'))
+            {
+                return !trimmed.StartsWith("//", StringComparison.Ordinal) || Uri.TryCreate("https:" + trimmed, UriKind.Absolute, out _);
+            }
+
+            return Uri.TryCreate(trimmed, UriKind.Absolute, out var absolute) && absolute.Scheme is "http" or "https" or "mailto" or "tel";
         }
 
         private BlockRenderer Renderer(Type type)

@@ -82,6 +82,18 @@ public class BlockRenderContext
     /// <summary>子区块拼起来的 HTML。</summary>
     public Html ChildrenHtml => Children.Count == 0 ? Html.Empty : new Html(string.Concat(Children.Select(static child => child.Value)));
 
+    /// <summary>管线给的「渲染子区块」：<see cref="BlockDefinition.RendersChildren"/> 的区块才有；参数是在当前上下文之上另加的键。</summary>
+    public Func<IReadOnlyDictionary<string, object?>?, ValueTask<Html>>? ChildRenderer { get; init; }
+
+    /// <summary>
+    /// 渲染子区块：<see cref="BlockDefinition.RendersChildren"/> 的区块每调一次渲染一遍（可以另给上下文，如查询循环给每篇文章的
+    /// <see cref="BlockContextKeys.ContentId"/>）；别的区块给已渲染好的 <see cref="ChildrenHtml"/>。
+    /// </summary>
+    /// <param name="context">在当前上下文之上另加的键；空为不加。</param>
+    /// <returns>子区块的 HTML。</returns>
+    public ValueTask<Html> RenderChildrenAsync(IReadOnlyDictionary<string, object?>? context = null)
+        => ChildRenderer is { } render ? render(context) : new(ChildrenHtml);
+
     /// <summary>父区块下传的上下文（<c>contentId</c>、<c>contentType</c> 等）。</summary>
     public IReadOnlyDictionary<string, object?> Context { get; }
 
@@ -130,6 +142,7 @@ public sealed class BlockRenderContext<TAttrs> : BlockRenderContext
     {
         TypedAttrs = attrs;
         Inner = inner;
+        ChildRenderer = inner.ChildRenderer;
     }
 
     /// <summary>属性。</summary>

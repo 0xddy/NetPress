@@ -1,7 +1,7 @@
 namespace NetPress.Blocks;
 
 /// <summary>
-/// 核心区块的定义（第一期 18 个，见 38 的决定 6；42 第 2 周加了同步样板的引用 <c>core/pattern-ref</c>）：名字、标题、分类、图标、属性 schema、内容模型、supports、渲染器。
+/// 核心区块的定义（第一期 18 个，见 38 的决定 6；42 第 2 周加了同步样板的引用 <c>core/pattern-ref</c>，第 3 周加了查询循环与五个文章区块）：名字、标题、分类、图标、属性 schema、内容模型、supports、渲染器。
 /// 18 个全部有 C# 渲染器（<see cref="BlockRenderer{TAttrs}"/> 的子类），由渲染管线按定义分发。
 /// 与编辑器侧的镜像 <c>client/editor/src/schema/definitions.ts</c> 形状一致：属性名、缺省值、内容模型、parent 都按它。
 /// 由 <see cref="BlockRegistryContributor"/> 在建 Shell 时登记；插件与主题可以在 <c>Plugin.Configure</c> 里 <c>shell.Blocks.Remove</c> 掉不想要的。
@@ -30,7 +30,14 @@ internal static class CoreBlocks
         "core/image", "core/gallery", "core/video", "core/embed",
         "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
+        "core/query", "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
     ];
+
+    /// <summary>查询循环里可选的排序。</summary>
+    private static readonly string[] QueryOrderBy = ["date", "title", "modified", "menu_order"];
+
+    /// <summary>文章类区块要的上下文。</summary>
+    private static readonly string[] PostContext = [BlockContextKeys.ContentId, BlockContextKeys.ContentType];
 
     /// <summary>一份只含核心区块的、已冻结的注册表：给没有 Shell 容器的场合（单元测试、<c>new CoreBlockRenderer()</c>）兜底。</summary>
     internal static BlockRegistry Default { get; } = CreateDefault();
@@ -217,6 +224,83 @@ internal static class CoreBlocks
             .Content(BlockContent.None)
             .Supports(new BlockSupports { ClassName = false, Inserter = false })
             .RenderWith<PatternRefBlock>());
+
+        // 查询循环（WordPress 的 core/query）：查询条件摊平成属性；自己渲染子区块，把组好的查询作为上下文 query 交下去
+        registry.Add("core/query", b => b
+            .Title("查询循环").Category(BlockCategories.Theme).Icon("list")
+            .Description("按条件列出一组内容：里面放文章模板，模板里放标题、日期、摘要这些区块。")
+            .Keywords("查询", "循环", "文章列表", "query")
+            .Attribute(BlockAttributeDefinition.Text("postType", "内容类型", "post"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("perPage", "每页几篇", 10, 1, 100))
+            .Attribute(BlockAttributeDefinition.WholeNumber("offset", "跳过几篇", 0, 0, 100))
+            .Attribute(BlockAttributeDefinition.Text("taxonomy", "按分类法筛"))
+            .Attribute(BlockAttributeDefinition.Text("terms", "术语（slug，逗号分隔）"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("author", "作者 ID", min: 1))
+            .Attribute(BlockAttributeDefinition.Text("search", "搜索词"))
+            .Attribute(BlockAttributeDefinition.Enum("orderBy", QueryOrderBy, "排序", "date"))
+            .Attribute(BlockAttributeDefinition.Enum("order", ["desc", "asc"], "方向", "desc"))
+            .Attribute(BlockAttributeDefinition.Enum("sticky", ["", "exclude", "only"], "置顶", ""))
+            .Attribute(BlockAttributeDefinition.Boolean("inherit", "沿用页面的主查询"))
+            .Attribute(BlockAttributeDefinition.Boolean("excludeCurrent", "不列当前内容"))
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "main", "aside"], "标签", "div"))
+            .Content(BlockContent.Blocks())
+            .ProvidesContext(BlockContextKeys.Query)
+            .Supports(new BlockSupports { Align = WideAligns, Anchor = true })
+            .RendersChildren()
+            .RenderWith<QueryBlock>());
+
+        registry.Add("core/post-template", b => b
+            .Title("文章模板").Category(BlockCategories.Theme).Icon("posts")
+            .Description("查询出来的每一篇按这里的区块排一遍。")
+            .Content(BlockContent.Blocks())
+            .Parent("core/query")
+            .UsesContext(BlockContextKeys.Query)
+            .ProvidesContext(PostContext)
+            .RendersChildren()
+            .RenderWith<PostTemplateBlock>());
+
+        registry.Add("core/post-title", b => b
+            .Title("文章标题").Category(BlockCategories.Theme).Icon("heading")
+            .Attribute(BlockAttributeDefinition.WholeNumber("level", "级别", 2, 0, 6))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到这篇"))
+            .Content(BlockContent.None)
+            .UsesContext(PostContext)
+            .Supports(new BlockSupports { TextColor = true, Anchor = true })
+            .RenderWith<PostTitleBlock>());
+
+        registry.Add("core/post-date", b => b
+            .Title("文章日期").Category(BlockCategories.Theme).Icon("calendar")
+            .Attribute(BlockAttributeDefinition.Text("format", "日期格式（空为站点设置）"))
+            .Attribute(BlockAttributeDefinition.Enum("displayType", ["date", "modified"], "显示", "date"))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到这篇"))
+            .Content(BlockContent.None)
+            .UsesContext(PostContext)
+            .RenderWith<PostDateBlock>());
+
+        registry.Add("core/post-excerpt", b => b
+            .Title("文章摘要").Category(BlockCategories.Theme).Icon("paragraph")
+            .Attribute(BlockAttributeDefinition.WholeNumber("length", "截取字数", 120, 1, 1000))
+            .Attribute(BlockAttributeDefinition.Text("moreText", "「阅读更多」文字"))
+            .Content(BlockContent.None)
+            .UsesContext(PostContext)
+            .RenderWith<PostExcerptBlock>());
+
+        registry.Add("core/post-featured-image", b => b
+            .Title("特色图").Category(BlockCategories.Theme).Icon("media")
+            .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, "尺寸", "large"))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到这篇"))
+            .Content(BlockContent.None)
+            .UsesContext(PostContext)
+            .Supports(new BlockSupports { Align = WideAligns })
+            .RenderWith<PostFeaturedImageBlock>());
+
+        registry.Add("core/post-author", b => b
+            .Title("作者").Category(BlockCategories.Theme).Icon("user")
+            .Attribute(BlockAttributeDefinition.Text("prefix", "前缀"))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到作者归档"))
+            .Content(BlockContent.None)
+            .UsesContext(PostContext)
+            .RenderWith<PostAuthorBlock>());
     }
 
     private static BlockRegistry CreateDefault()

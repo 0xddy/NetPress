@@ -43,11 +43,17 @@ public sealed record BlockDefinition
     /// <summary>只能出现在这些父区块里（空表示任意位置）。</summary>
     public IReadOnlyList<string> Parent { get; init; } = [];
 
-    /// <summary>向子区块提供的上下文键。</summary>
+    /// <summary>向子区块提供的上下文键：同名属性的值往下传（相当于 WordPress block.json 的 <c>providesContext</c>）。渲染器自己渲染子区块时还能另给（见 <see cref="RendersChildren"/>）。</summary>
     public IReadOnlyList<string> ProvidesContext { get; init; } = [];
 
-    /// <summary>从父区块取的上下文键。</summary>
+    /// <summary>从父区块取的上下文键（相当于 <c>usesContext</c>）：声明用——编辑器预览与文档按它说明区块要什么；渲染时上下文整份下传，常用键见 <see cref="BlockContextKeys"/>。</summary>
     public IReadOnlyList<string> UsesContext { get; init; } = [];
+
+    /// <summary>
+    /// 渲染器自己渲染子区块：管线不先渲染子区块（<see cref="BlockRenderContext.Children"/> 为空），渲染器调
+    /// <see cref="BlockRenderContext.RenderChildrenAsync"/>，可以换上下文渲染多次——查询循环的文章模板就是每篇文章渲染一遍。
+    /// </summary>
+    public bool RendersChildren { get; init; }
 
     /// <summary>区块级缓存声明；<see langword="null"/> 表示不缓存。</summary>
     public BlockCache? Cache { get; init; }
@@ -110,6 +116,25 @@ public static class BlockCategories
 
     /// <summary>嵌入。</summary>
     public const string Embed = "embed";
+
+    /// <summary>主题（文章标题、日期、查询循环这类按当前内容或查询出数据的区块；同 WordPress 的 <c>theme</c> 分类）。</summary>
+    public const string Theme = "theme";
+}
+
+/// <summary>核心约定的区块上下文键。顶层上下文由渲染方给（主题渲染正文时是当前内容），查询循环给每篇文章换一份。</summary>
+public static class BlockContextKeys
+{
+    /// <summary>当前内容的 ID（<see langword="long"/>；WordPress 的 <c>postId</c>）。</summary>
+    public const string ContentId = "contentId";
+
+    /// <summary>当前内容的类型名（<see langword="string"/>；WordPress 的 <c>postType</c>）。</summary>
+    public const string ContentType = "contentType";
+
+    /// <summary>当前内容的引用（<see cref="Contents.ContentRef"/>）。</summary>
+    public const string ContentRef = "contentRef";
+
+    /// <summary>查询循环的查询（<see cref="Contents.ContentQuery"/>，<c>core/query</c> 给它的子区块；WordPress 的 <c>query</c>）。</summary>
+    public const string Query = "query";
 }
 
 /// <summary>属性类型：JSON Schema 子集 + CMS 专用类型。</summary>

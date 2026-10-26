@@ -15,8 +15,8 @@
 <h1>注册表参考</h1>
 <p class="lead">插件 <code>Configure</code> 里能用的全部核心注册表：每个注册表的成员与说明（来自 XML 注释）。由 <code>netpress docs reference</code> 从 SDK 生成。</p>
 
-<p>插件在 <code>Configure(IShellBuilder shell)</code> 里经这些注册表登记扩展；Shell 冻结之后注册表只读，运行期在 Shell 容器里注入同一个接口就能查。共 20 个。插件自己开放的注册表用 <code>shell.AddRegistry</code> / <code>shell.Registry&lt;T&gt;()</code>，不在这里。</p>
-<p><a href="#shell.Hooks">shell.Hooks</a> · <a href="#shell.ContentTypes">shell.ContentTypes</a> · <a href="#shell.FieldTypes">shell.FieldTypes</a> · <a href="#shell.ContentStatuses">shell.ContentStatuses</a> · <a href="#shell.Taxonomies">shell.Taxonomies</a> · <a href="#shell.Capabilities">shell.Capabilities</a> · <a href="#shell.ImageSizes">shell.ImageSizes</a> · <a href="#shell.Jobs">shell.Jobs</a> · <a href="#shell.Api">shell.Api</a> · <a href="#shell.Forms">shell.Forms</a> · <a href="#shell.Assets">shell.Assets</a> · <a href="#shell.Liquid">shell.Liquid</a> · <a href="#shell.Blocks">shell.Blocks</a> · <a href="#shell.Patterns">shell.Patterns</a> · <a href="#shell.Admin.Menu">shell.Admin.Menu</a> · <a href="#shell.Admin.Commands">shell.Admin.Commands</a> · <a href="#shell.Admin.Lists">shell.Admin.Lists</a> · <a href="#shell.Admin.FieldEditors">shell.Admin.FieldEditors</a> · <a href="#shell.Admin.Settings">shell.Admin.Settings</a> · <a href="#shell.Admin.Pages">shell.Admin.Pages</a></p>
+<p>插件在 <code>Configure(IShellBuilder shell)</code> 里经这些注册表登记扩展；Shell 冻结之后注册表只读，运行期在 Shell 容器里注入同一个接口就能查。共 21 个。插件自己开放的注册表用 <code>shell.AddRegistry</code> / <code>shell.Registry&lt;T&gt;()</code>，不在这里。</p>
+<p><a href="#shell.Hooks">shell.Hooks</a> · <a href="#shell.ContentTypes">shell.ContentTypes</a> · <a href="#shell.FieldTypes">shell.FieldTypes</a> · <a href="#shell.ContentStatuses">shell.ContentStatuses</a> · <a href="#shell.Taxonomies">shell.Taxonomies</a> · <a href="#shell.Capabilities">shell.Capabilities</a> · <a href="#shell.ImageSizes">shell.ImageSizes</a> · <a href="#shell.Jobs">shell.Jobs</a> · <a href="#shell.Api">shell.Api</a> · <a href="#shell.Forms">shell.Forms</a> · <a href="#shell.Assets">shell.Assets</a> · <a href="#shell.Liquid">shell.Liquid</a> · <a href="#shell.Blocks">shell.Blocks</a> · <a href="#shell.Patterns">shell.Patterns</a> · <a href="#shell.Bindings">shell.Bindings</a> · <a href="#shell.Admin.Menu">shell.Admin.Menu</a> · <a href="#shell.Admin.Commands">shell.Admin.Commands</a> · <a href="#shell.Admin.Lists">shell.Admin.Lists</a> · <a href="#shell.Admin.FieldEditors">shell.Admin.FieldEditors</a> · <a href="#shell.Admin.Settings">shell.Admin.Settings</a> · <a href="#shell.Admin.Pages">shell.Admin.Pages</a></p>
 
 <h2 id="shell.Hooks"><code>shell.Hooks</code> · <code>IHookRegistrar</code></h2>
 <p>钩子注册器。</p>
@@ -163,6 +163,16 @@
   <tr><td><code>bool RemoveCategory(string name)</code></td><td>移除一个分类（用到它的样板不动，只是插入器里不再按它分组）。</td></tr>
   <tr><td><code>IReadOnlyList&lt;BlockPattern&gt; All { get; }</code></td><td>全部样板，按登记顺序。</td></tr>
   <tr><td><code>IReadOnlyList&lt;BlockPatternCategory&gt; Categories { get; }</code></td><td>全部分类，按登记顺序。</td></tr>
+</table></div>
+
+<h2 id="shell.Bindings"><code>shell.Bindings</code> · <code>IBlockBindingRegistry</code></h2>
+<p>绑定数据源注册表：<code>shell.Bindings.Add(…)</code> 登记区块属性可以绑的数据源（<code>BlockBindingSource</code>）。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>成员</th><th>说明</th></tr>
+  <tr><td><code>BlockBindingSource? Find(string name)</code></td><td>按名字找。</td></tr>
+  <tr><td><code>void Add(BlockBindingSource source)</code></td><td>登记一个数据源。相当于 WordPress 的 <code>register_block_bindings_source</code>。</td></tr>
+  <tr><td><code>bool Remove(string name)</code></td><td>移除一个数据源。相当于 WordPress 的 <code>unregister_block_bindings_source</code>。</td></tr>
+  <tr><td><code>IReadOnlyList&lt;BlockBindingSource&gt; All { get; }</code></td><td>全部数据源，按登记顺序。</td></tr>
 </table></div>
 
 <h2 id="shell.Admin.Menu"><code>shell.Admin.Menu</code> · <code>IAdminMenuRegistry</code></h2>

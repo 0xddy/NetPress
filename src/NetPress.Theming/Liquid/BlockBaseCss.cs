@@ -59,6 +59,12 @@ public static class BlockBaseCss
         .np-image.aligncenter img{margin-left:auto;margin-right:auto}
         .np-image.alignleft,.np-image.alignright{max-width:50%}
         .np-image figcaption,.np-gallery figcaption{margin-top:.5em;font-size:.875em;opacity:.8;text-align:center}
+        .np-post-template{list-style:none;margin:0;padding:0;display:grid;gap:1.5rem}
+        .np-post-template.is-grid{grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))}
+        .np-post-template__item{margin:0}
+        .np-post-featured-image{margin:0 0 .75em}
+        .np-post-featured-image img{display:block;max-width:100%;height:auto}
+        .np-post-date,.np-post-author{font-size:.875em;opacity:.8}
 
         """;
 }

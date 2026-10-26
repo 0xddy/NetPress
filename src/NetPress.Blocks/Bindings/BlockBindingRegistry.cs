@@ -1,0 +1,173 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Contents.Fields;
+using NetPress.Kernel.Shells;
+using NetPress.Sites;
+
+namespace NetPress.Blocks.Bindings;
+
+/// <summary>核心的绑定数据源注册表，每个 Shell 一份；冻结后只读。</summary>
+public sealed partial class BlockBindingRegistry : IBlockBindingRegistry, IFreezableRegistry, IPluginScopedRegistry
+{
+    private readonly List<BlockBindingSource> _sources = [];
+
+    /// <inheritdoc />
+    public string Name => "block-bindings";
+
+    /// <inheritdoc />
+    public bool IsFrozen { get; private set; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<BlockBindingSource> All => _sources;
+
+    /// <inheritdoc />
+    public BlockBindingSource? Find(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return _sources.Find(s => s.Name == name);
+    }
+
+    /// <inheritdoc />
+    public void Add(BlockBindingSource source) => Add(RegistrySet.CorePluginId, source);
+
+    /// <inheritdoc />
+    public bool Remove(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        EnsureWritable();
+        return _sources.RemoveAll(s => s.Name == name) > 0;
+    }
+
+    /// <inheritdoc />
+    public void Freeze() => IsFrozen = true;
+
+    /// <inheritdoc />
+    public IRegistry ForPlugin(PluginContext plugin)
+    {
+        ArgumentNullException.ThrowIfNull(plugin);
+        return new PluginView(this, plugin.Id);
+    }
+
+    private void Add(string pluginId, BlockBindingSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        EnsureWritable();
+        if (!SourceName().IsMatch(source.Name ?? ""))
+        {
+            throw new ArgumentException($"数据源名「{source.Name}」不合法：命名空间/名字，小写字母开头，只能含小写字母、数字、连字符", nameof(source));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(source.Label);
+        ArgumentNullException.ThrowIfNull(source.GetValue);
+        if (_sources.Find(s => s.Name == source.Name) is { } existing)
+        {
+            throw new InvalidOperationException($"数据源 {source.Name} 已由 {existing.PluginId} 登记");
+        }
+
+        _sources.Add(source with { PluginId = pluginId });
+    }
+
+    private void EnsureWritable()
+    {
+        if (IsFrozen)
+        {
+            throw new InvalidOperationException("绑定数据源注册表已冻结，只能在 Shell 构建期（Plugin.Configure）登记或移除");
+        }
+    }
+
+    [GeneratedRegex("^[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*$")]
+    private static partial Regex SourceName();
+
+    private sealed class PluginView(BlockBindingRegistry core, string pluginId) : IBlockBindingRegistry
+    {
+        public string Name => core.Name;
+
+        public IReadOnlyList<BlockBindingSource> All => core.All;
+
+        public BlockBindingSource? Find(string name) => core.Find(name);
+
+        public void Add(BlockBindingSource source) => core.Add(pluginId, source);
+
+        public bool Remove(string name) => core.Remove(name);
+    }
+}
+
+/// <summary>
+/// 把绑定数据源注册表交给每个 Shell，先登记三个核心数据源：<see cref="BlockBindingSources.Field"/>（当前内容的字段）、
+/// <see cref="BlockBindingSources.Content"/>（当前内容的标题、摘要、地址、日期）、<see cref="BlockBindingSources.Site"/>（站点名、副标题、地址）。
+/// 只读当前内容（上下文里的那篇），不能经参数去读别的内容——绑定不能拿来绕过可见性。
+/// </summary>
+internal sealed class BlockBindingRegistryContributor : IShellRegistryContributor
+{
+    private static readonly string[] ContentContext = [BlockContextKeys.ContentId, BlockContextKeys.ContentType];
+
+    public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+    {
+        ArgumentNullException.ThrowIfNull(registries);
+        var registry = new BlockBindingRegistry();
+        registries.Add(typeof(IBlockBindingRegistry), registry, RegistrySet.CorePluginId);
+        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Field, Label = "字段", UsesContext = ContentContext, GetValue = FieldAsync });
+        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Content, Label = "内容", UsesContext = ContentContext, GetValue = ContentAsync });
+        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Site, Label = "站点", GetValue = static binding => ValueTask.FromResult(Site(binding)) });
+    }
+
+    /// <summary>当前内容的字段（<c>args.key</c>）：字符串照原样（富文本字段算 HTML），数字、布尔原值，多选用顿号连起来。</summary>
+    private static async ValueTask<BlockBindingValue?> FieldAsync(BlockBindingContext binding)
+    {
+        if (binding.Arg("key") is not { Length: > 0 } key
+            || await PostData.CurrentAsync(binding.Context, binding.Services, binding.CancellationToken).ConfigureAwait(false) is not { } content
+            || !content.Fields.TryGetValue(key, out var value))
+        {
+            return null;
+        }
+
+        var field = binding.Services.GetService<IContentTypeRegistry>()?.Find(content.Type)?.Field(key);
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => field?.Type == FieldTypes.RichText ? BlockBindingValue.Markup(value.GetString()!) : BlockBindingValue.Text(value.GetString()!),
+            JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => new BlockBindingValue(value),
+            JsonValueKind.Array => BlockBindingValue.Text(string.Join("、", value.EnumerateArray().Where(static v => v.ValueKind is JsonValueKind.String or JsonValueKind.Number).Select(static v => v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText()))),
+            _ => null,
+        };
+    }
+
+    /// <summary>当前内容本身（<c>args.key</c>：<c>title</c>、<c>excerpt</c>、<c>url</c>、<c>date</c>、<c>modified</c>）。</summary>
+    private static async ValueTask<BlockBindingValue?> ContentAsync(BlockBindingContext binding)
+    {
+        if (await PostData.CurrentAsync(binding.Context, binding.Services, binding.CancellationToken).ConfigureAwait(false) is not { } content)
+        {
+            return null;
+        }
+
+        return binding.Arg("key") switch
+        {
+            "title" => BlockBindingValue.Text(content.Title),
+            "excerpt" => BlockBindingValue.Text(PostData.Excerpt(content, PostData.DefaultExcerptLength)),
+            "url" => PostData.Permalink(binding.Services, content) is { } url ? BlockBindingValue.Text(url) : null,
+            "date" => BlockBindingValue.Text(await PostData.FormatDateAsync(binding.Services, content.PublishedAt ?? content.CreatedAt, binding.Arg("format"), binding.CancellationToken).ConfigureAwait(false)),
+            "modified" => BlockBindingValue.Text(await PostData.FormatDateAsync(binding.Services, content.UpdatedAt, binding.Arg("format"), binding.CancellationToken).ConfigureAwait(false)),
+            "id" => new BlockBindingValue(JsonSerializer.SerializeToElement(content.Id.ToString(CultureInfo.InvariantCulture), BlockTreeJsonContext.Default.String)),
+            _ => null,
+        };
+    }
+
+    /// <summary>站点信息（<c>args.key</c>：<c>title</c>、<c>tagline</c>、<c>url</c>）。</summary>
+    private static BlockBindingValue? Site(BlockBindingContext binding)
+    {
+        if (binding.Services.GetService<ISiteInfo>()?.Current is not { } site)
+        {
+            return null;
+        }
+
+        return binding.Arg("key") switch
+        {
+            "title" => BlockBindingValue.Text(site.Name),
+            "tagline" => BlockBindingValue.Text(site.Description ?? ""),
+            "url" => BlockBindingValue.Text(site.Url),
+            _ => null,
+        };
+    }
+}

@@ -2107,3 +2107,96 @@ static NetPress.Blocks.BlockPatternCategory.operator ==(NetPress.Blocks.BlockPat
 static NetPress.Blocks.BlockPatternFiles.Read(string! json, string! name, NetPress.Blocks.BlockPatternSource source, string! owner) -> NetPress.Blocks.BlockPattern?
 static NetPress.Blocks.PatternContent.IsSynced(NetPress.Contents.Content! content) -> bool
 ~NetPress.Contents.Fields.FieldJsonContext.IDictionaryStringString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IDictionary<string, string>>
+
+NetPress.Blocks.Block.Bindings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Blocks.BlockBinding!>?
+NetPress.Blocks.Block.Bindings.set -> void
+NetPress.Blocks.BlockBinding
+NetPress.Blocks.BlockBinding.Arg(string! name) -> string?
+NetPress.Blocks.BlockBinding.Args.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockBinding.Args.set -> void
+NetPress.Blocks.BlockBinding.BlockBinding() -> void
+NetPress.Blocks.BlockBinding.Source.get -> string!
+NetPress.Blocks.BlockBinding.Source.set -> void
+NetPress.Blocks.BlockBindingContext
+NetPress.Blocks.BlockBindingContext.<Clone>$() -> NetPress.Blocks.BlockBindingContext!
+NetPress.Blocks.BlockBindingContext.Arg(string! name) -> string?
+NetPress.Blocks.BlockBindingContext.Attribute.get -> string!
+NetPress.Blocks.BlockBindingContext.Attribute.init -> void
+NetPress.Blocks.BlockBindingContext.Binding.get -> NetPress.Blocks.BlockBinding!
+NetPress.Blocks.BlockBindingContext.Binding.init -> void
+NetPress.Blocks.BlockBindingContext.Block.get -> NetPress.Blocks.Block!
+NetPress.Blocks.BlockBindingContext.Block.init -> void
+NetPress.Blocks.BlockBindingContext.BlockBindingContext(NetPress.Blocks.Block! Block, string! Attribute, NetPress.Blocks.BlockBinding! Binding, System.Collections.Generic.IReadOnlyDictionary<string!, object?>! Context, System.IServiceProvider! Services, System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Blocks.BlockBindingContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Blocks.BlockBindingContext.CancellationToken.init -> void
+NetPress.Blocks.BlockBindingContext.ContentId.get -> long?
+NetPress.Blocks.BlockBindingContext.Context.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+NetPress.Blocks.BlockBindingContext.Context.init -> void
+NetPress.Blocks.BlockBindingContext.Deconstruct(out NetPress.Blocks.Block! Block, out string! Attribute, out NetPress.Blocks.BlockBinding! Binding, out System.Collections.Generic.IReadOnlyDictionary<string!, object?>! Context, out System.IServiceProvider! Services, out System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Blocks.BlockBindingContext.Equals(NetPress.Blocks.BlockBindingContext? other) -> bool
+NetPress.Blocks.BlockBindingContext.Services.get -> System.IServiceProvider!
+NetPress.Blocks.BlockBindingContext.Services.init -> void
+NetPress.Blocks.BlockBindingSource
+NetPress.Blocks.BlockBindingSource.<Clone>$() -> NetPress.Blocks.BlockBindingSource!
+NetPress.Blocks.BlockBindingSource.BlockBindingSource() -> void
+NetPress.Blocks.BlockBindingSource.Equals(NetPress.Blocks.BlockBindingSource? other) -> bool
+NetPress.Blocks.BlockBindingSource.GetValue.get -> System.Func<NetPress.Blocks.BlockBindingContext!, System.Threading.Tasks.ValueTask<NetPress.Blocks.BlockBindingValue?>>!
+NetPress.Blocks.BlockBindingSource.GetValue.init -> void
+NetPress.Blocks.BlockBindingSource.Label.get -> string!
+NetPress.Blocks.BlockBindingSource.Label.init -> void
+NetPress.Blocks.BlockBindingSource.Name.get -> string!
+NetPress.Blocks.BlockBindingSource.Name.init -> void
+NetPress.Blocks.BlockBindingSource.PluginId.get -> string!
+NetPress.Blocks.BlockBindingSource.PluginId.init -> void
+NetPress.Blocks.BlockBindingSource.UsesContext.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockBindingSource.UsesContext.init -> void
+NetPress.Blocks.BlockBindingSources
+NetPress.Blocks.BlockBindingValue
+NetPress.Blocks.BlockBindingValue.<Clone>$() -> NetPress.Blocks.BlockBindingValue!
+NetPress.Blocks.BlockBindingValue.BlockBindingValue(System.Text.Json.JsonElement Value, bool IsHtml = false) -> void
+NetPress.Blocks.BlockBindingValue.Deconstruct(out System.Text.Json.JsonElement Value, out bool IsHtml) -> void
+NetPress.Blocks.BlockBindingValue.Equals(NetPress.Blocks.BlockBindingValue? other) -> bool
+NetPress.Blocks.BlockBindingValue.IsHtml.get -> bool
+NetPress.Blocks.BlockBindingValue.IsHtml.init -> void
+NetPress.Blocks.BlockBindingValue.Value.get -> System.Text.Json.JsonElement
+NetPress.Blocks.BlockBindingValue.Value.init -> void
+NetPress.Blocks.BlockContextKeys
+NetPress.Blocks.BlockDefinition.RendersChildren.get -> bool
+NetPress.Blocks.BlockDefinition.RendersChildren.init -> void
+NetPress.Blocks.BlockDefinitionBuilder.RendersChildren(bool renders = true) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockRenderContext.ChildRenderer.get -> System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, object?>?, System.Threading.Tasks.ValueTask<NetPress.Html>>?
+NetPress.Blocks.BlockRenderContext.ChildRenderer.init -> void
+NetPress.Blocks.BlockRenderContext.RenderChildrenAsync(System.Collections.Generic.IReadOnlyDictionary<string!, object?>? context = null) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+NetPress.Blocks.IBlockBindingRegistry
+NetPress.Blocks.IBlockBindingRegistry.Add(NetPress.Blocks.BlockBindingSource! source) -> void
+NetPress.Blocks.IBlockBindingRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockBindingSource!>!
+NetPress.Blocks.IBlockBindingRegistry.Find(string! name) -> NetPress.Blocks.BlockBindingSource?
+NetPress.Blocks.IBlockBindingRegistry.Remove(string! name) -> bool
+NetPress.IShellBuilder.Bindings.get -> NetPress.Blocks.IBlockBindingRegistry!
+const NetPress.Blocks.BlockBindingSources.Content = "core/content" -> string!
+const NetPress.Blocks.BlockBindingSources.Field = "core/field" -> string!
+const NetPress.Blocks.BlockBindingSources.Site = "core/site" -> string!
+const NetPress.Blocks.BlockCategories.Theme = "theme" -> string!
+const NetPress.Blocks.BlockContextKeys.ContentId = "contentId" -> string!
+const NetPress.Blocks.BlockContextKeys.ContentRef = "contentRef" -> string!
+const NetPress.Blocks.BlockContextKeys.ContentType = "contentType" -> string!
+const NetPress.Blocks.BlockContextKeys.Query = "query" -> string!
+override NetPress.Blocks.BlockBindingContext.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockBindingContext.GetHashCode() -> int
+override NetPress.Blocks.BlockBindingContext.ToString() -> string!
+override NetPress.Blocks.BlockBindingSource.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockBindingSource.GetHashCode() -> int
+override NetPress.Blocks.BlockBindingSource.ToString() -> string!
+override NetPress.Blocks.BlockBindingValue.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockBindingValue.GetHashCode() -> int
+override NetPress.Blocks.BlockBindingValue.ToString() -> string!
+static NetPress.Blocks.BlockBindingContext.operator !=(NetPress.Blocks.BlockBindingContext? left, NetPress.Blocks.BlockBindingContext? right) -> bool
+static NetPress.Blocks.BlockBindingContext.operator ==(NetPress.Blocks.BlockBindingContext? left, NetPress.Blocks.BlockBindingContext? right) -> bool
+static NetPress.Blocks.BlockBindingSource.operator !=(NetPress.Blocks.BlockBindingSource? left, NetPress.Blocks.BlockBindingSource? right) -> bool
+static NetPress.Blocks.BlockBindingSource.operator ==(NetPress.Blocks.BlockBindingSource? left, NetPress.Blocks.BlockBindingSource? right) -> bool
+static NetPress.Blocks.BlockBindingValue.Markup(string! html) -> NetPress.Blocks.BlockBindingValue!
+static NetPress.Blocks.BlockBindingValue.Text(string! text) -> NetPress.Blocks.BlockBindingValue!
+static NetPress.Blocks.BlockBindingValue.operator !=(NetPress.Blocks.BlockBindingValue? left, NetPress.Blocks.BlockBindingValue? right) -> bool
+static NetPress.Blocks.BlockBindingValue.operator ==(NetPress.Blocks.BlockBindingValue? left, NetPress.Blocks.BlockBindingValue? right) -> bool
+~NetPress.Blocks.BlockTreeJsonContext.BlockBinding.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<NetPress.Blocks.BlockBinding>
+~NetPress.Blocks.BlockTreeJsonContext.IReadOnlyDictionaryStringBlockBinding.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyDictionary<string, NetPress.Blocks.BlockBinding>>

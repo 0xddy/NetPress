@@ -14,6 +14,33 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-26 · 阶段 8 第 3 周：区块上下文、查询循环与绑定</h2>
+<p>用户：「你说的区块上下文这些是区块编辑器吗？如果不是就继续做，因为区块编辑器后面需要按照 WordPress 的样子重新改（架构上可能没问题，只是后台样式交互需要改）。」答：大头不在编辑器里——上下文怎么往下传、查询循环怎么在前台渲染、绑定的数据源注册表都是服务端的事；编辑器侧只要能插、能配属性，现成的「属性 schema 自动出控件」加服务端预览就够。于是这一周服务端做全，编辑器只做最小改动，把「编辑器以后照 WordPress 重做、这几周不打磨编辑器界面」记进 <a href="42-ecosystem-phase8.html">42</a> §二。</p>
+
+<h3>验收对照（42 §三 第 3 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>结果</th></tr>
+  <tr><td>首页模板用查询循环列出某分类最新三篇</td><td>通过：Content <code>QueryLoopBindingTests</code> 把 Aurora 的首页模板换成 <code>{% blocks %}</code> 里的一个查询循环（「新闻」分类、每页 3 篇），首页按发布时间倒序出新闻四 / 三 / 二，不出更早的一篇与别的分类；标题链到固定链接、日期按站点时区与日期格式、没写摘要的从正文截、受密码保护的不给摘要、特色图、作者都对；分类模板「沿用主查询」列出该分类的全部四篇。</td></tr>
+  <tr><td>段落绑到活动的「地点」字段，改字段前台跟着变</td><td>通过：同一场景经 REST 存一篇活动（Events 示例插件），正文段落绑到 <code>core/field</code> 的 <code>venue</code>，前台出「上海图书馆」；改字段为 <code>&lt;b&gt;北京&lt;/b&gt;</code> 后前台跟着变且按文字编码。标题绑到 <code>core/content</code> 的标题、段落绑到 <code>core/site</code> 的站点名、插件登记的数据源都生效；没登记的数据源与没有的字段保留原值；REST 存取时 <code>bindings</code> 原样往返。</td></tr>
+  <tr><td>检查器里选数据源</td><td>没做（用户定编辑器以后照 WordPress 重做）。现在绑定经 REST、导入、模板与样板写进区块树，编辑器原样保留</td></tr>
+  <tr><td>文章区块「编辑器里预览」</td><td>做了一半：本地镜像之外的核心原子区块走服务端预览，单块预览带上下文就是那一篇；查询循环里每一篇的预览没做（编辑器重做时做）</td></tr>
+</table></div>
+
+<h3>做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>块</th><th>内容</th></tr>
+  <tr><td>SDK</td><td><code>BlockContextKeys</code>；<code>BlockDefinition.RendersChildren</code> 与构建器方法；<code>BlockRenderContext.ChildRenderer</code> / <code>RenderChildrenAsync</code>；<code>BlockCategories.Theme</code>；<code>Block.Bindings</code> 与 <code>BlockBinding</code>；<code>BlockBindingSource</code> / <code>BlockBindingContext</code> / <code>BlockBindingValue</code> / <code>IBlockBindingRegistry</code>（<code>IShellBuilder.Bindings</code>）/ <code>BlockBindingSources</code>。参考重新生成：注册表 21 个、核心区块 27 个</td></tr>
+  <tr><td>区块子系统</td><td>管线：绑定（缺省值之后、属性钩子之前）、<code>RendersChildren</code> 的按需渲染；<code>QueryBlocks.cs</code>（查询循环、文章模板、五个文章区块与共用的取数）；绑定注册表与三个核心数据源；两个核心样板与「文章」分类；克隆区块的几处带上 <code>bindings</code></td></tr>
+  <tr><td>主题子系统</td><td>前台基础样式补 <code>np-post-template</code>（含 <code>is-grid</code>）、特色图、日期与作者</td></tr>
+  <tr><td>编辑器</td><td>节点上隐藏属性 <code>npBindings</code>，编解码原样往返；镜像之外的核心原子区块用服务端预览；「主题」分类；editor-sdk 的 <code>Block</code> 类型多 <code>bindings</code></td></tr>
+  <tr><td>坑</td><td>主题的分类归档模板叫 <code>taxonomy-category</code> 而不是 WordPress 的 <code>category</code>；改了前台基础样式，全局样式表的哈希变了，主题页面快照跟着更新（只差样式表地址）</td></tr>
+</table></div>
+
+<p>门禁：Release 构建 0 警告 0 错误；Debug 与 Release 各 681 个用例全过（647 过、34 个门控跳过：E2E 31、基准 3）；<code>dotnet format</code> 干净；E2E（<code>NETPRESS_E2E=1</code>）31/31。客户端：editor vitest 463（+1：绑定往返）、npui 230，eslint / stylelint / <code>tsc</code> 通过，改动的文件 Prettier 干净。新增服务端测试一条场景：Content <code>QueryLoopBindingTests</code>；<code>PatternTests</code> 跟着两个核心样板改了期望，核心区块数 20 → 27 的几处计数与分类跟着改，7 个主题页面快照只差样式表地址。</p>
+
+<h3>下一步</h3>
+<p>42 第 4 周：区块钩子与区域编辑。区域的「在后台用区块编辑器改」是编辑器界面，按 §二 的决定只做能用的最小版本，样式交互等编辑器重做。§四剩 i18n 源语言一个问题，第 6 周之前要定。</p>
+
 <h2>2026-10-26 · 阶段 8 第 2 周：从地址安装、样板与同步样板</h2>
 <p>用户：「现在还不做 wp 那样的插件市场 保留，现在是上传插件、给插件的静态文件 url 安装即可。然后继续做 42 的第 2 周：样板与同步样板。」先改 <a href="42-ecosystem-phase8.html">42</a>：插件市场（官方源、浏览页）不做、保留；第 7 周只剩示例插件与示例子主题；§四第二个问题作废。然后做了从地址安装与第 2 周。两件分给两个执行者在各自的 worktree 里做（编辑器一件、从地址安装一件），服务端的样板主线自己做，最后合回主线。</p>
 

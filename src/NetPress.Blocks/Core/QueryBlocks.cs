@@ -1,0 +1,478 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Media;
+using NetPress.Routing;
+using NetPress.Settings;
+using NetPress.Sites;
+using NetPress.Users;
+
+namespace NetPress.Blocks;
+
+/// <summary>查询循环的属性（WordPress <c>core/query</c> 的 <c>query</c> 对象摊平成一个个属性，检查器能按 schema 直接出控件）。</summary>
+/// <param name="PostType">内容类型（缺省 <c>post</c>）。</param>
+/// <param name="PerPage">每页几篇（1–100，缺省 10）。</param>
+/// <param name="Offset">跳过前几篇。</param>
+/// <param name="Taxonomy">按哪个分类法筛（如 <c>category</c>）。</param>
+/// <param name="Terms">术语 slug，逗号分隔。</param>
+/// <param name="Author">作者用户 ID。</param>
+/// <param name="Search">搜索词。</param>
+/// <param name="OrderBy">排序：<c>date</c>、<c>title</c>、<c>modified</c>、<c>menu_order</c>。</param>
+/// <param name="Order">方向：<c>desc</c>、<c>asc</c>（只对发布时间有效）。</param>
+/// <param name="Sticky">置顶：空（照常）、<c>exclude</c>（不要置顶）、<c>only</c>（只要置顶）。</param>
+/// <param name="Inherit">沿用当前页面的主查询（归档、搜索模板里用）。</param>
+/// <param name="ExcludeCurrent">不列当前内容。</param>
+/// <param name="TagName">外层标签：<c>div</c>、<c>section</c>、<c>main</c>、<c>aside</c>。</param>
+public sealed record QueryAttrs(string? PostType, int? PerPage, int? Offset, string? Taxonomy, string? Terms, long? Author, string? Search, string? OrderBy, string? Order, string? Sticky, bool? Inherit, bool? ExcludeCurrent, string? TagName);
+
+/// <summary>
+/// 查询循环（<c>core/query</c>）：按属性组好 <see cref="ContentQuery"/>（只取已发布的），作为上下文 <see cref="BlockContextKeys.Query"/> 交给子区块
+/// （通常是 <c>core/post-template</c>）；勾了「沿用主查询」时交出当前页面已经查好的结果。外面包一层 <c>np-query</c>。
+/// </summary>
+public sealed class QueryBlock : BlockRenderer<QueryAttrs>
+{
+    /// <summary>上下文里放「沿用主查询」结果的键（<see cref="ContentPage"/>）。</summary>
+    internal const string InheritedKey = "netpress.queryResult";
+
+    private static readonly string[] Tags = ["div", "section", "main", "aside"];
+
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext<QueryAttrs> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var attrs = context.TypedAttrs ?? new QueryAttrs(null, null, null, null, null, null, null, null, null, null, null, null, null);
+        var extra = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (attrs.Inherit == true && context.Services.GetService<IRequestContext>() is { } request && request.Route.Kind != RouteKind.NotFound && !request.IsSingular)
+        {
+            extra[InheritedKey] = request.Contents;
+            extra[BlockContextKeys.Query] = ContentQuery.FromRoute(request.Route);
+        }
+        else
+        {
+            extra[BlockContextKeys.Query] = Build(attrs);
+            if (attrs.ExcludeCurrent == true && PostData.ContentId(context.Context) is { } current)
+            {
+                extra[PostTemplateBlock.ExcludeKey] = current;
+            }
+
+            extra[PostTemplateBlock.OffsetKey] = Math.Clamp(attrs.Offset ?? 0, 0, 100);
+        }
+
+        var tag = attrs.TagName is { } name && Tags.Contains(name, StringComparer.Ordinal) ? name : "div";
+        var inner = await context.RenderChildrenAsync(extra).ConfigureAwait(false);
+        return new Html($"<{tag}{context.Wrapper("np-query")}>\n{inner.Value}</{tag}>\n");
+    }
+
+    /// <summary>属性 → 查询。</summary>
+    internal static ContentQuery Build(QueryAttrs attrs)
+    {
+        var type = string.IsNullOrWhiteSpace(attrs.PostType) ? "post" : attrs.PostType.Trim();
+        var query = ContentQuery.For(type).WithStatus(ContentStatus.Published).Paged(1, Math.Clamp(attrs.PerPage ?? 10, 1, 100)).OrderBy(attrs.OrderBy switch
+        {
+            "title" => ContentOrder.TitleAscending,
+            "modified" => ContentOrder.UpdatedDescending,
+            "menu_order" => ContentOrder.SortOrder,
+            _ => attrs.Order == "asc" ? ContentOrder.PublishedAscending : ContentOrder.PublishedDescending,
+        });
+        if (attrs.Taxonomy is { Length: > 0 } taxonomy && attrs.Terms is { Length: > 0 } terms)
+        {
+            var slugs = terms.Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (slugs.Length > 0)
+            {
+                query = query.InTerms(taxonomy.Trim(), slugs);
+            }
+        }
+
+        if (attrs.Author is { } author && author > 0)
+        {
+            query = query with { AuthorId = author };
+        }
+
+        if (attrs.Search is { Length: > 0 } search)
+        {
+            query = query with { Search = search.Trim() };
+        }
+
+        return attrs.Sticky switch
+        {
+            "exclude" => query with { Sticky = false },
+            "only" => query with { Sticky = true },
+            _ => query,
+        };
+    }
+}
+
+/// <summary>
+/// 文章模板（<c>core/post-template</c>）：取上下文里的查询（<see cref="BlockContextKeys.Query"/>），每篇文章把子区块渲染一遍，
+/// 上下文换成那一篇（<see cref="BlockContextKeys.ContentId"/> / <see cref="BlockContextKeys.ContentType"/> / <see cref="BlockContextKeys.ContentRef"/>）；
+/// 输出 <c>&lt;ul class="np-post-template"&gt;</c>，每篇一个 <c>li</c>。没有结果什么都不输出。
+/// </summary>
+public sealed class PostTemplateBlock : BlockRenderer
+{
+    /// <summary>上下文里「不列这篇」的键。</summary>
+    internal const string ExcludeKey = "netpress.queryExclude";
+
+    /// <summary>上下文里「跳过前几篇」的键。</summary>
+    internal const string OffsetKey = "netpress.queryOffset";
+
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        IReadOnlyList<Content> items;
+        if (context.Context.TryGetValue(QueryBlock.InheritedKey, out var inherited) && inherited is ContentPage page)
+        {
+            items = page.Items;
+        }
+        else if (context.Context.TryGetValue(BlockContextKeys.Query, out var value) && value is ContentQuery query && context.Services.GetService<IContentStore>() is { } store)
+        {
+            var offset = context.Context.TryGetValue(OffsetKey, out var raw) && raw is int skip ? skip : 0;
+            var exclude = context.Context.TryGetValue(ExcludeKey, out var current) && current is long id ? id : (long?)null;
+            var take = query.PageSize;
+            var result = await store.QueryAsync(query with { Page = 1, PageSize = Math.Min(take + offset + (exclude is null ? 0 : 1), ContentQuery.MaxPageSize) }, context.CancellationToken).ConfigureAwait(false);
+            items = [.. result.Items.Where(c => c.Id != exclude).Skip(offset).Take(take)];
+        }
+        else
+        {
+            return Html.Empty;
+        }
+
+        if (items.Count == 0)
+        {
+            return Html.Empty;
+        }
+
+        var html = new StringBuilder(512);
+        html.Append("<ul").Append(context.Wrapper("np-post-template")).Append(">\n");
+        foreach (var item in items)
+        {
+            context.AddCacheTag("content:" + item.Id.ToString(CultureInfo.InvariantCulture));
+            var inner = await context.RenderChildrenAsync(PostData.ContextFor(item)).ConfigureAwait(false);
+            html.Append("<li class=\"np-post-template__item post-").Append(item.Id.ToString(CultureInfo.InvariantCulture)).Append(" type-").Append(Html.Escape(item.Type)).Append("\">")
+                .Append(inner.Value).Append("</li>\n");
+        }
+
+        return new Html(html.Append("</ul>\n").ToString());
+    }
+}
+
+/// <summary>文章标题的属性。</summary>
+/// <param name="Level">标题级别（0 为段落，1–6，缺省 2）。</param>
+/// <param name="IsLink">链到这篇。</param>
+public sealed record PostTitleAttrs(int? Level, bool? IsLink);
+
+/// <summary>文章标题（<c>core/post-title</c>）：当前内容的标题。</summary>
+public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
+{
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostTitleAttrs> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content || string.IsNullOrWhiteSpace(content.Title))
+        {
+            return Html.Empty;
+        }
+
+        var level = Math.Clamp(context.TypedAttrs?.Level ?? 2, 0, 6);
+        var tag = level == 0 ? "p" : "h" + level.ToString(CultureInfo.InvariantCulture);
+        var title = Html.Escape(content.Title);
+        if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
+        {
+            title = $"<a href=\"{Html.Escape(url)}\">{title}</a>";
+        }
+
+        return new Html($"<{tag}{context.Wrapper("np-post-title")}>{title}</{tag}>\n");
+    }
+}
+
+/// <summary>文章日期的属性。</summary>
+/// <param name="Format">.NET 日期格式；空用「常规」设置里的日期格式。</param>
+/// <param name="DisplayType">显示哪个时间：<c>date</c>（发布）、<c>modified</c>（修改）。</param>
+/// <param name="IsLink">链到这篇。</param>
+public sealed record PostDateAttrs(string? Format, string? DisplayType, bool? IsLink);
+
+/// <summary>文章日期（<c>core/post-date</c>）：发布或修改时间，按站点时区与日期格式。</summary>
+public sealed class PostDateBlock : BlockRenderer<PostDateAttrs>
+{
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostDateAttrs> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
+        {
+            return Html.Empty;
+        }
+
+        var at = context.TypedAttrs?.DisplayType == "modified" ? content.UpdatedAt : content.PublishedAt ?? content.CreatedAt;
+        var text = Html.Escape(await PostData.FormatDateAsync(context, at, context.TypedAttrs?.Format).ConfigureAwait(false));
+        if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
+        {
+            text = $"<a href=\"{Html.Escape(url)}\">{text}</a>";
+        }
+
+        return new Html($"<div{context.Wrapper("np-post-date")}><time datetime=\"{at.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)}\">{text}</time></div>\n");
+    }
+}
+
+/// <summary>文章摘要的属性。</summary>
+/// <param name="Length">没写摘要时从正文截多少字（缺省 120）。</param>
+/// <param name="MoreText">「阅读更多」链接的文字；空为不出。</param>
+public sealed record PostExcerptAttrs(int? Length, string? MoreText);
+
+/// <summary>文章摘要（<c>core/post-excerpt</c>）：写了摘要用摘要，没写从正文截；受密码保护的不给。</summary>
+public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
+{
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostExcerptAttrs> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
+        {
+            return Html.Empty;
+        }
+
+        var text = PostData.Excerpt(content, Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000));
+        if (text.Length == 0)
+        {
+            return Html.Empty;
+        }
+
+        var html = new StringBuilder(256);
+        html.Append("<div").Append(context.Wrapper("np-post-excerpt")).Append("><p class=\"np-post-excerpt__excerpt\">").Append(Html.Escape(text)).Append("</p>");
+        if (context.TypedAttrs?.MoreText is { Length: > 0 } more && PostData.Permalink(context, content) is { } url)
+        {
+            html.Append("<p class=\"np-post-excerpt__more\"><a href=\"").Append(Html.Escape(url)).Append("\">").Append(Html.Escape(more)).Append("</a></p>");
+        }
+
+        return new Html(html.Append("</div>\n").ToString());
+    }
+}
+
+/// <summary>特色图的属性。</summary>
+/// <param name="Size">尺寸：<c>thumbnail</c>、<c>medium</c>、<c>large</c>、<c>full</c>（缺省 <c>large</c>）。</param>
+/// <param name="IsLink">链到这篇。</param>
+public sealed record PostFeaturedImageAttrs(string? Size, bool? IsLink);
+
+/// <summary>特色图（<c>core/post-featured-image</c>）：当前内容的特色图；没有就不输出。</summary>
+public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttrs>
+{
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostFeaturedImageAttrs> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { FeaturedMediaId: { } mediaId } content
+            || context.Services.GetService<IMediaLibrary>() is not { } library
+            || await library.GetAsync(mediaId, context.CancellationToken).ConfigureAwait(false) is not { } item)
+        {
+            return Html.Empty;
+        }
+
+        context.Inner.AddCacheTag("media:" + mediaId.ToString(CultureInfo.InvariantCulture));
+        var size = context.TypedAttrs?.Size is { Length: > 0 } wanted ? wanted : "large";
+        var variant = size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
+        var source = variant is null ? item.Url : library.UrlFor(item, size);
+        var image = new StringBuilder(160);
+        image.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(Html.Escape(item.Alt)).Append('"');
+        if ((variant?.Width ?? item.Width) is { } width && width > 0)
+        {
+            image.Append(" width=\"").Append(width.ToString(CultureInfo.InvariantCulture)).Append('"');
+        }
+
+        if ((variant?.Height ?? item.Height) is { } height && height > 0)
+        {
+            image.Append(" height=\"").Append(height.ToString(CultureInfo.InvariantCulture)).Append('"');
+        }
+
+        image.Append(" loading=\"lazy\" decoding=\"async\">");
+        var inner = context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url
+            ? $"<a href=\"{Html.Escape(url)}\">{image}</a>"
+            : image.ToString();
+        return new Html($"<figure{context.Wrapper("np-post-featured-image")}>{inner}</figure>\n");
+    }
+}
+
+/// <summary>作者的属性。</summary>
+/// <param name="IsLink">链到作者归档。</param>
+/// <param name="Prefix">名字前的文字（如「作者：」）。</param>
+public sealed record PostAuthorAttrs(bool? IsLink, string? Prefix);
+
+/// <summary>作者（<c>core/post-author</c>）：当前内容作者的显示名。</summary>
+public sealed class PostAuthorBlock : BlockRenderer<PostAuthorAttrs>
+{
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostAuthorAttrs> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { AuthorId: { } authorId }
+            || context.Services.GetService<IUserDirectory>() is not { } users
+            || await users.GetAsync(authorId, context.CancellationToken).ConfigureAwait(false) is not { } author)
+        {
+            return Html.Empty;
+        }
+
+        context.Inner.AddCacheTag("user:" + authorId.ToString(CultureInfo.InvariantCulture));
+        var name = Html.Escape(author.DisplayName);
+        if (context.TypedAttrs?.IsLink == true && context.Services.GetService<IPermalinkRouter>() is { } router)
+        {
+            name = $"<a href=\"{Html.Escape(router.AuthorArchiveFor(author.Slug))}\">{name}</a>";
+        }
+
+        var prefix = context.TypedAttrs?.Prefix is { Length: > 0 } text ? $"<span class=\"np-post-author__prefix\">{Html.Escape(text)}</span>" : "";
+        return new Html($"<div{context.Wrapper("np-post-author")}>{prefix}<span class=\"np-post-author__name\">{name}</span></div>\n");
+    }
+}
+
+/// <summary>文章类区块与绑定数据源共用的取数：当前内容（上下文里的那篇）、固定链接、按站点格式的日期、摘要。</summary>
+internal static partial class PostData
+{
+    /// <summary>没写摘要时从正文截的字数（同 Liquid 的 <c>excerpt</c>）。</summary>
+    internal const int DefaultExcerptLength = 120;
+
+    /// <summary>上下文里放查询循环当前那篇（<see cref="Content"/>）的键，免得每个区块再查一次。</summary>
+    internal const string ContentKey = "netpress.content";
+
+    /// <summary>受密码保护的内容不给摘要（照 WordPress 中文版的说法）。</summary>
+    internal const string ProtectedExcerpt = "无法提供摘要。这是一篇受保护的文章。";
+
+    /// <summary>查询循环里每一篇的上下文。</summary>
+    internal static Dictionary<string, object?> ContextFor(Content content) => new(StringComparer.Ordinal)
+    {
+        [BlockContextKeys.ContentId] = content.Id,
+        [BlockContextKeys.ContentType] = content.Type,
+        [BlockContextKeys.ContentRef] = new ContentRef(content.Id, content.Type),
+        [ContentKey] = content,
+    };
+
+    /// <summary>上下文里的内容 ID。</summary>
+    internal static long? ContentId(IReadOnlyDictionary<string, object?> context) =>
+        context.TryGetValue(BlockContextKeys.ContentId, out var value) ? value switch
+        {
+            long id => id,
+            int id => id,
+            _ => null,
+        }
+        : null;
+
+    /// <summary>上下文里的那篇内容：查询循环给的直接用，否则按 ID 读；给 <paramref name="context"/> 加缓存标签 <c>content:{id}</c>（传无类型的上下文，管线才收得到）。</summary>
+    internal static Task<Content?> CurrentAsync(BlockRenderContext context)
+    {
+        if (ContentId(context.Context) is { } id)
+        {
+            context.AddCacheTag("content:" + id.ToString(CultureInfo.InvariantCulture));
+        }
+
+        return CurrentAsync(context.Context, context.Services, context.CancellationToken);
+    }
+
+    /// <summary>上下文里的那篇内容。</summary>
+    internal static async Task<Content?> CurrentAsync(IReadOnlyDictionary<string, object?> context, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        if (ContentId(context) is not { } id)
+        {
+            return null;
+        }
+
+        if (context.TryGetValue(ContentKey, out var value) && value is Content known && known.Id == id)
+        {
+            return known;
+        }
+
+        return services.GetService<IContentStore>() is { } store ? await store.GetAsync(id, cancellationToken).ConfigureAwait(false) : null;
+    }
+
+    /// <summary>固定链接（没有前台页面的类型为 <see langword="null"/>）。</summary>
+    internal static string? Permalink(BlockRenderContext context, Content content) => Permalink(context.Services, content);
+
+    /// <summary>固定链接。</summary>
+    internal static string? Permalink(IServiceProvider services, Content content) => services.GetService<IPermalinkRouter>()?.PermalinkFor(content);
+
+    /// <summary>按站点时区、区域性与日期格式（区块给的优先，没给用「常规」设置的）格式化。</summary>
+    internal static Task<string> FormatDateAsync(BlockRenderContext context, DateTimeOffset at, string? format) => FormatDateAsync(context.Services, at, format, context.CancellationToken);
+
+    /// <summary>按站点时区、区域性与日期格式格式化。</summary>
+    internal static async Task<string> FormatDateAsync(IServiceProvider services, DateTimeOffset at, string? format, CancellationToken cancellationToken)
+    {
+        var site = services.GetService<ISiteInfo>()?.Current;
+        var zone = TimeZoneInfo.Utc;
+        if (site?.TimeZone is { Length: > 0 } id)
+        {
+            try
+            {
+                zone = TimeZoneInfo.FindSystemTimeZoneById(id);
+            }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                // 认不出的时区按 UTC
+            }
+        }
+
+        var culture = CultureInfo.InvariantCulture;
+        if (site?.Locale is { Length: > 0 } locale)
+        {
+            try
+            {
+                culture = CultureInfo.GetCultureInfo(locale);
+            }
+            catch (CultureNotFoundException)
+            {
+                // 认不出的区域性按固定区域性
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(format))
+        {
+            format = services.GetService<IGeneralSettings>() is { } general ? (await general.GetAsync(cancellationToken).ConfigureAwait(false)).DateFormat : "yyyy-MM-dd";
+        }
+
+        try
+        {
+            return TimeZoneInfo.ConvertTime(at, zone).ToString(format, culture);
+        }
+        catch (FormatException)
+        {
+            return TimeZoneInfo.ConvertTime(at, zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>摘要：写了用写的；没写从正文的文字截 <paramref name="length"/> 个字；受密码保护的给一句说明。</summary>
+    internal static string Excerpt(Content content, int length)
+    {
+        if (!string.IsNullOrEmpty(content.Password))
+        {
+            return ProtectedExcerpt;
+        }
+
+        if (!string.IsNullOrWhiteSpace(content.Excerpt))
+        {
+            return content.Excerpt.Trim();
+        }
+
+        var text = new StringBuilder();
+        foreach (var block in content.Body.Flatten())
+        {
+            foreach (var name in (string[])["text", "html", "caption", "citation"])
+            {
+                if (block.GetString(name) is { Length: > 0 } value)
+                {
+                    text.Append(' ').Append(System.Net.WebUtility.HtmlDecode(Tags().Replace(value, " ")));
+                }
+            }
+
+            if (text.Length > length * 4)
+            {
+                break;
+            }
+        }
+
+        var plain = Spaces().Replace(text.ToString(), " ").Trim();
+        return plain.Length <= length ? plain : plain[..length].TrimEnd() + "…";
+    }
+
+    [GeneratedRegex("<[^>]*>", RegexOptions.CultureInvariant)]
+    private static partial Regex Tags();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex Spaces();
+}

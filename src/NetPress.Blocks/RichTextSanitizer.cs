@@ -184,6 +184,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
             Attrs = attrsChanged ? ToElement(attrs!) : block.Attrs,
             Version = block.Version,
             Children = children ?? block.Children,
+            Bindings = block.Bindings,
         };
     }
 

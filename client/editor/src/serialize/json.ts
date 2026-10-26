@@ -15,7 +15,7 @@ import {
   type TableRowData,
 } from "../schema/canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "../schema/definitions";
-import { UNKNOWN, nodeName } from "../schema/schema";
+import { BINDINGS_ATTR, UNKNOWN, nodeName } from "../schema/schema";
 import { supportAttributes } from "../schema/supports";
 import { isId, newId } from "./ids";
 import { parseInline, serializeInline } from "./inline";
@@ -69,6 +69,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   const attrs: Record<string, unknown> = {
     id: isId(block.id) ? block.id : null,
     v: typeof block.v === "number" ? block.v : null,
+    [BINDINGS_ATTR]: block.bindings && typeof block.bindings === "object" ? block.bindings : null,
   };
   const content = definition.content;
   const textAttribute = contentAttribute(content);
@@ -202,6 +203,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     v?: number;
     attrs?: Record<string, unknown>;
     children?: Block[];
+    bindings?: NonNullable<Block["bindings"]>;
   } = {
     id: isId(node.attrs.id) ? node.attrs.id : newId(),
     type: definition.name,
@@ -216,6 +218,10 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     });
     if (children.length > 0) block.children = children;
   }
+  // 属性绑定原样带回去（服务端 Block 的 bindings 也在最后）
+  const bindings: unknown = node.attrs[BINDINGS_ATTR];
+  if (bindings && typeof bindings === "object")
+    block.bindings = bindings as NonNullable<Block["bindings"]>;
   return block;
 }
 

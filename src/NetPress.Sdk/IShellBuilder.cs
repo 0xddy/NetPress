@@ -69,6 +69,9 @@ public interface IShellBuilder
     /// <summary>样板注册表：<c>shell.Patterns.Add(…)</c> 登记插入器「样板」页签里的样板与分类（<see cref="Blocks.BlockPattern"/>）。</summary>
     Blocks.IBlockPatternRegistry Patterns { get; }
 
+    /// <summary>绑定数据源注册表：<c>shell.Bindings.Add(…)</c> 登记区块属性可以绑的数据源（<see cref="Blocks.BlockBindingSource"/>）。</summary>
+    Blocks.IBlockBindingRegistry Bindings { get; }
+
     /// <summary>后台注册表：<c>shell.Admin.Menu.Add(…)</c> 加菜单项、<c>shell.Admin.Commands.Add(…)</c> 加命令面板命令。</summary>
     IAdminBuilder Admin { get; }
 

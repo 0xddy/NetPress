@@ -22,12 +22,12 @@
   <tr><td>区块定义</td><td>已做</td><td><code>shell.Blocks</code> / <code>BlockDefinition</code>（属性类型与 schema、内容模型、supports、缓存、变体、editor / editorStyle / style / viewModule）、block.json 读取与扫描、核心 18 个区块、<code>GET /api/v1/blocks</code> 全量定义。出入：block.json 路线不支持 C# 渲染器与 Migrate</td></tr>
   <tr><td>服务端渲染</td><td>已做</td><td>每块一个渲染器：C#（<code>ValueTask&lt;Html&gt; RenderAsync(BlockRenderContext&lt;TAttrs&gt;)</code>）或 Liquid（<code>blocks/{命名空间}/{名字}.liquid</code>，主题可覆盖且优先于 C#）。出入：Liquid 方式属性被转义、没有 raw 过滤器，富文本属性要用 C# 渲染器</td></tr>
   <tr><td>渲染管线</td><td>已做</td><td>七步（属性 → 接管 → 渲染 → supports 包装 → 渲染后 → 未知 → 资源）与 <code>Blocks.Attributes / Takeover / Rendered / Unknown</code> 钩子、区块级缓存与标签、<code>BlockAssetContributor</code> 的资源句柄随区块出现进队列</td></tr>
-  <tr><td>区块体系的其他部件</td><td>部分</td><td>单块预览 <code>POST /blocks/render</code>、调色板 <code>GET /blocks/palette</code>、嵌入 <code>POST /embeds</code>（oEmbed）做了；样板与同步样板 42 第 2 周做了（见下节「实现状态」）；区块钩子、绑定、查询循环在 42 后面几周</td></tr>
+  <tr><td>区块体系的其他部件</td><td>部分</td><td>单块预览 <code>POST /blocks/render</code>、调色板 <code>GET /blocks/palette</code>、嵌入 <code>POST /embeds</code>（oEmbed）做了；样板与同步样板 42 第 2 周、上下文 / 查询循环 / 绑定第 3 周做了（见下节「实现状态」）；区块钩子在 42 第 4 周</td></tr>
   <tr><td>编辑器架构</td><td>已做</td><td>自研外壳（Preact 11）+ ProseMirror 直用，一棵 ProseMirror 文档就是一棵区块树；JS 应用页挂载、import map 与 CSP 随机数；画布套当前主题样式（<code>/_np/editor/styles.css</code>）；插入器 / 斜杠菜单、区块工具栏、行内格式、列表视图、检查器（区块 / 文档）、多选、粘贴转换（HTML 清理、Markdown）、媒体上传；自动保存由编辑器发、修订对比在前端算、预览先存后看</td></tr>
   <tr><td>自动生成的区块编辑界面</td><td>已做</td><td>属性 schema → 控件（文字 / 多行 / 数字 / 开关 / 选择 / 调色板颜色 / 媒体 / 内容引用 / JSON），supports 的隐含属性各成一组；没有编辑模块的原子区块在画布里是服务端预览。出入：<code>autoInspector</code> 只能整组开关</td></tr>
   <tr><td>JS 编辑模块</td><td>已做</td><td><code>@netpress/editor-sdk</code> 运行时（<code>defineBlockEditor</code> 的 edit / inspector / toolbar 三插槽、预览客户端与 hook、面板、控件库、图标、<code>apiFetch</code> / <code>pluginApi</code> / <code>controlId</code>、vite 外部清单）；按需动态 import，失败退回预览；模板 editor 工程与指南。出入：只对原子区块生效；SDK 未发布、dist 不进仓库；插件能依赖的 CSS 类没有契约</td></tr>
   <tr><td>编辑内核选型</td><td>已做</td><td>第 1 周验证页 200 块输入延迟 p95 14.8 ms（go）；第 10 周真编辑页 200 区块 p95 ≈ 15 ms（p50 5 ms，样本 111）、1000 区块 p95 ≈ 21 ms（E2E <code>EditorBenchmarkTests</code>，2026-10-25）</td></tr>
-  <tr><td>分期</td><td>第二期进行中</td><td>第一期除 HTML / Markdown 区块（38 列在缓冲周）外都做了；第二期按 <a href="../plan/42-ecosystem-phase8.html">42</a> 做：样板与同步样板已做，区块钩子、绑定、查询循环、区域可视化编辑在后面几周</td></tr>
+  <tr><td>分期</td><td>第二期进行中</td><td>第一期除 HTML / Markdown 区块（38 列在缓冲周）外都做了；第二期按 <a href="../plan/42-ecosystem-phase8.html">42</a> 做：样板与同步样板、上下文 / 查询循环 / 绑定已做（服务端为主，编辑器侧只做最小改动——编辑器以后照 WordPress 重做），区块钩子、区域可视化编辑在后面几周</td></tr>
 </table></div>
 
 <h2>存储格式：JSON 区块树</h2>
@@ -141,10 +141,18 @@ public sealed class EventCardBlock(IContentStore contents) : BlockRenderer&lt;Ev
   <tr><td>样板</td><td>预制区块树（JSON），按分类出现在插入器里</td></tr>
   <tr><td>同步样板</td><td>一个 <code>core/pattern-ref</code> 区块引用一份共享区块树，改一处处处更新</td></tr>
   <tr><td>区块钩子</td><td>插件声明“在 <code>core/content-body</code> 之后自动插入 <code>acme/share</code>”，渲染时插入，编辑器里可见可移除</td></tr>
-  <tr><td>绑定</td><td>区块属性绑定到数据源：<code>"bindings": { "text": { "source": "field", "key": "venue" } }</code>；数据源也是注册表</td></tr>
+  <tr><td>绑定</td><td>区块属性绑定到数据源：<code>"bindings": { "text": { "source": "core/field", "args": { "key": "venue" } } }</code>（区块上的 <code>bindings</code>，不在 <code>attrs</code> 里）；数据源也是注册表（<code>shell.Bindings</code>）</td></tr>
   <tr><td>锁定与约束</td><td>模板锁定、允许的子区块、父级限制</td></tr>
   <tr><td>前台交互</td><td><code>viewModule</code>：区块在前台需要的 ES 模块，只在区块出现时加载</td></tr>
 </table></div>
+
+<p><strong>实现状态（42 第 3 周：上下文、查询循环与绑定）</strong>：用户 2026-10-26 定编辑器以后照 WordPress 重做，所以这一周服务端做全、编辑器只做最小改动。</p>
+<ul>
+  <li><strong>上下文</strong>：顶层上下文由渲染方给（主题渲染正文时是当前内容的 <code>contentId</code> / <code>contentType</code> / <code>contentRef</code>，键名在 SDK 的 <code>BlockContextKeys</code>）；<code>providesContext</code> 照旧把同名属性往下传。新声明 <code>RendersChildren</code>：管线不先渲染子区块，渲染器调 <code>RenderChildrenAsync(另加的上下文)</code>，可以换上下文渲染多次——查询循环就靠它给每篇文章换一份上下文（WordPress 的 <code>postId</code> / <code>postType</code> 在这里就是 <code>contentId</code> / <code>contentType</code>，单篇页面与循环里同一套键）。<code>usesContext</code> 只做声明，上下文整份下传。</li>
+  <li><strong>查询循环</strong>：<code>core/query</code>（查询条件摊平成属性：内容类型、每页几篇、跳过、分类法 + 术语 slug、作者、搜索、排序与方向、置顶、沿用主查询、不列当前、外层标签——自动检查器直接能配），组好 <code>ContentQuery</code>（只取已发布的）作为上下文 <code>query</code> 交下去；「沿用主查询」交出当前页面已经查好的结果（归档、搜索模板用）。<code>core/post-template</code> 每篇渲染一遍子区块，输出 <code>ul.np-post-template</code>。文章区块：<code>core/post-title</code>（级别、链接）、<code>core/post-date</code>（发布 / 修改，站点时区与「常规」里的日期格式，可另给格式）、<code>core/post-excerpt</code>（写了用写的，没写从正文截，受密码保护的给「无法提供摘要」）、<code>core/post-featured-image</code>（尺寸、链接）、<code>core/post-author</code>（前缀、链到作者归档）。新分类 <code>theme</code>（主题）。核心样板「文章列表：标题、日期与摘要」「文章列表：特色图与标题」，从插入器「样板」页签插。前台基础样式补了列表与网格。</li>
+  <li><strong>绑定</strong>：区块上的 <code>bindings</code>（属性名 → <code>{ source, args }</code>）；管线在缺省值之后、<code>Blocks.Attributes</code> 之前问数据源，把值换进属性——只换定义里有的属性、登记过的数据源，数据源给不出值或出错就保留原值；字符串绑到富文本时数据源说是 HTML 的按行内白名单清洗，不是的先编码；地址只认 http / https、站内路径、mailto、tel。数据源注册表 <code>shell.Bindings</code>（相当于 <code>register_block_bindings_source</code>），核心三个：<code>core/field</code>（当前内容的字段，相当于 <code>core/post-meta</code>）、<code>core/content</code>（标题、摘要、地址、日期）、<code>core/site</code>（站点名、副标题、地址）。只读当前内容，不能经参数读别的内容。</li>
+  <li><strong>编辑器（最小改动）</strong>：区块树的 <code>bindings</code> 原样带着走（节点上一个隐藏属性）；本地镜像之外的核心原子区块（文章标题这些）在画布里是服务端预览；插入器多「主题」分类。<strong>没做</strong>：检查器里选数据源、绑定了的属性在画布里怎么显示、查询循环里每篇的预览（现在文章区块在编辑器里预览的是正在编辑的这篇）、分页区块与「没有结果」区块——编辑器重做时照 WordPress 做。</li>
+</ul>
 
 <p><strong>实现状态（42 第 2 周：样板与同步样板）</strong>：</p>
 <ul>
