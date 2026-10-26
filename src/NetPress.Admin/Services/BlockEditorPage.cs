@@ -1,0 +1,175 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Settings;
+using NetPress.Sites;
+
+namespace NetPress.Admin.Services;
+
+/// <summary>
+/// 区块编辑页（照 WordPress 的块编辑器外壳，43 号计划）的页面数据：后台把 REST 拿不到或不该再取一次的东西一次写进
+/// <c>&lt;script type="application/json" id="np-editor-data"&gt;</c>——内容类型、能力、作者、模板、分类法、站点设置、几个地址、元框。
+/// 文章本身由前端走 REST 读写。形状与 <c>client/editor/src/app/data.ts</c> 的 <c>EditorPageData</c> 一致。
+/// </summary>
+public static class BlockEditorPage
+{
+    /// <summary>页面数据那个 script 的 id。</summary>
+    public const string DataId = "np-editor-data";
+
+    /// <summary>元框表单的 id。</summary>
+    public const string MetaBoxesId = "np-meta-boxes";
+
+    /// <summary>页面数据的输入。</summary>
+    /// <param name="Model">编辑页数据。</param>
+    /// <param name="Site">站点。</param>
+    /// <param name="Formats">常规设置里的日期 / 时间格式与一周起始。</param>
+    /// <param name="TimeZone">站点时区（IANA 或 Windows id）。</param>
+    /// <param name="CanUnfilteredHtml">能写不过滤的 HTML。</param>
+    /// <param name="NewerAutosave">比内容新的自动保存修订 ID；没有为 <see langword="null"/>。</param>
+    /// <param name="CanManagePatterns">能管理样板（右上角菜单「管理区块样板」）。</param>
+    public sealed record Input(
+        ContentEditModel Model,
+        SiteInfo Site,
+        GeneralSettings Formats,
+        string TimeZone,
+        bool CanUnfilteredHtml,
+        long? NewerAutosave,
+        bool CanManagePatterns);
+
+    /// <summary>内容类型支持的功能（前端用的名字）。</summary>
+    /// <param name="type">内容类型。</param>
+    /// <returns>如 <c>title</c>、<c>body</c>、<c>excerpt</c>。</returns>
+    public static IReadOnlyList<string> Supports(ContentTypeDefinition type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        var names = new List<string>();
+        foreach (var (feature, name) in Features)
+        {
+            if (type.Has(feature))
+            {
+                names.Add(name);
+            }
+        }
+
+        return names;
+    }
+
+    private static readonly (ContentFeature Feature, string Name)[] Features =
+    [
+        (ContentFeature.Title, "title"),
+        (ContentFeature.Body, "body"),
+        (ContentFeature.Excerpt, "excerpt"),
+        (ContentFeature.FeaturedImage, "featuredImage"),
+        (ContentFeature.Revisions, "revisions"),
+        (ContentFeature.Comments, "comments"),
+        (ContentFeature.Hierarchy, "hierarchy"),
+        (ContentFeature.Ordering, "ordering"),
+        (ContentFeature.Author, "author"),
+        (ContentFeature.Sticky, "sticky"),
+    ];
+
+    /// <summary>写页面数据（JSON，已按嵌进 script 的要求转义 &lt; &gt; &amp;）。</summary>
+    /// <param name="input">输入。</param>
+    /// <returns>JSON 文本。</returns>
+    public static string Write(Input input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var m = input.Model;
+        var type = m.Type;
+        var id = m.Existing?.Id;
+        var taxonomies = new JsonArray();
+        foreach (var panel in m.Taxonomies)
+        {
+            taxonomies.Add(new JsonObject
+            {
+                ["name"] = panel.Taxonomy.Name,
+                ["label"] = TermListService.Label(panel.Taxonomy),
+                ["itemLabel"] = TermListService.Item(panel.Taxonomy),
+                ["hierarchical"] = panel.Taxonomy.Hierarchical,
+                ["canCreate"] = panel.CanManage,
+            });
+        }
+
+        var templates = new JsonArray();
+        foreach (var option in m.TemplateOptions)
+        {
+            templates.Add(new JsonObject { ["value"] = option.Value, ["label"] = option.Label });
+        }
+
+        var authors = new JsonArray();
+        if (m.CanChangeAuthor)
+        {
+            foreach (var option in m.Authors)
+            {
+                if (long.TryParse(option.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var authorId))
+                {
+                    authors.Add(new JsonObject { ["id"] = authorId, ["name"] = option.Label });
+                }
+            }
+        }
+
+        var supports = new JsonArray();
+        foreach (var name in Supports(type))
+        {
+            supports.Add(name);
+        }
+
+        var basePath = id is { } existingId ? AdminPaths.ContentEdit(type.Name, existingId) : AdminPaths.ContentNew(type.Name);
+        var data = new JsonObject
+        {
+            ["type"] = new JsonObject
+            {
+                ["name"] = type.Name,
+                ["label"] = type.Label,
+                ["icon"] = type.Icon,
+                ["supports"] = supports,
+            },
+            ["contentId"] = id,
+            ["can"] = new JsonObject
+            {
+                ["publish"] = m.CanPublish,
+                ["delete"] = m.CanDelete,
+                ["editOthers"] = m.CanChangeAuthor,
+                ["unfilteredHtml"] = input.CanUnfilteredHtml,
+            },
+            ["taxonomies"] = taxonomies,
+            ["templates"] = templates,
+            ["authors"] = authors,
+            ["site"] = new JsonObject
+            {
+                ["name"] = input.Site.Name,
+                ["url"] = input.Site.Url,
+                ["dateFormat"] = input.Formats.DateFormat,
+                ["timeFormat"] = input.Formats.TimeFormat,
+                ["timeZone"] = input.TimeZone,
+                ["weekStart"] = (int)input.Formats.WeekStart,
+            },
+            ["urls"] = new JsonObject
+            {
+                ["list"] = AdminPaths.ContentList(type.Name),
+                ["new"] = AdminPaths.ContentNew(type.Name),
+                ["edit"] = AdminPaths.ContentEdit(type.Name, 0).Replace("/0", "/{id}", StringComparison.Ordinal),
+                ["classic"] = type.BlockEditorOnly ? null : basePath + "?editor=classic",
+                ["revisions"] = type.Has(ContentFeature.Revisions) ? AdminPaths.ContentRevisions(type.Name, 0).Replace("/0/", "/{id}/", StringComparison.Ordinal) : null,
+                ["patterns"] = input.CanManagePatterns ? AdminPaths.ContentList(PatternContent.Type) : null,
+            },
+            ["newerAutosave"] = id is { } autosaveOf && input.NewerAutosave is { } revisionId
+                ? new JsonObject
+                {
+                    ["revisionId"] = revisionId,
+                    ["url"] = AdminPaths.ContentRevisions(type.Name, autosaveOf) + "?revision=" + revisionId.ToString(CultureInfo.InvariantCulture),
+                }
+                : null,
+            ["metaBoxes"] = type.Fields.Count > 0
+                ? new JsonObject
+                {
+                    ["title"] = "字段",
+                    ["selector"] = "#" + MetaBoxesId,
+                    ["parseUrl"] = Endpoints.ContentEditEndpoints.FieldsPath,
+                }
+                : null,
+        };
+        return data.ToJsonString();
+    }
+}

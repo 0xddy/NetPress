@@ -1,0 +1,104 @@
+/**
+ * 区块编辑页的页面数据：后台（ContentEdit 的区块模式）把 REST 拿不到或不该再取一次的东西一次写进
+ * `<script type="application/json" id="np-editor-data">`——内容类型、能力、作者、模板、分类法、站点设置、几个地址。
+ * 文章本身照 WordPress 的做法走 REST 读写（app/post.ts）。
+ */
+
+/** 分类法（文章标签「分类目录」「标签」这类面板）。 */
+export interface TaxonomyInfo {
+  readonly name: string;
+  readonly label: string;
+  /** 单个术语的叫法（「分类」「标签」）。 */
+  readonly itemLabel: string;
+  readonly hierarchical: boolean;
+  /** 当前用户能不能在这里新建术语。 */
+  readonly canCreate: boolean;
+}
+
+/** 模板下拉的一项。 */
+export interface TemplateOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** 作者下拉的一项。 */
+export interface AuthorOption {
+  readonly id: number;
+  readonly name: string;
+}
+
+/** 页面数据。 */
+export interface EditorPageData {
+  /** 内容类型名与显示名（文档栏「标题 · 文章」）。 */
+  readonly type: {
+    readonly name: string;
+    readonly label: string;
+    readonly icon: string;
+    readonly supports: readonly string[];
+  };
+  /** 正在编辑的内容；新建时为 null（第一次保存时创建）。 */
+  readonly contentId: number | null;
+  /** 能力。 */
+  readonly can: {
+    readonly publish: boolean;
+    readonly delete: boolean;
+    readonly editOthers: boolean;
+    readonly unfilteredHtml: boolean;
+  };
+  readonly taxonomies: readonly TaxonomyInfo[];
+  readonly templates: readonly TemplateOption[];
+  /** 能改作者时给候选；不能改时空。 */
+  readonly authors: readonly AuthorOption[];
+  readonly site: {
+    readonly name: string;
+    readonly url: string;
+    /** .NET 日期格式（「常规」设置）。 */
+    readonly dateFormat: string;
+    readonly timeFormat: string;
+    /** IANA 时区。 */
+    readonly timeZone: string;
+    /** 一周从周几开始（0 = 周日）。 */
+    readonly weekStart: number;
+  };
+  readonly urls: {
+    /** 返回按钮：该类型的列表。 */
+    readonly list: string;
+    /** 新建同类内容。 */
+    readonly new: string;
+    /** 编辑地址模板，`{id}` 换成内容 ID（新建保存后改地址栏用）。 */
+    readonly edit: string;
+    /** 切换到经典编辑器（当前地址加 ?editor=classic）；只用区块编辑器的类型为 null。 */
+    readonly classic: string | null;
+    /** 修订页地址模板，`{id}` 换成内容 ID；类型不支持修订时为 null。 */
+    readonly revisions: string | null;
+    /** 样板管理（右上角菜单「管理区块样板」）。 */
+    readonly patterns: string | null;
+  };
+  /** 比最后保存更新的自动保存（打开时提示「存在比此版本更新的自动保存」）。 */
+  readonly newerAutosave: { readonly revisionId: number; readonly url: string } | null;
+  /**
+   * 元框：内容类型声明的字段（Blazor 渲染的表单，页面上 selector 指着它）；保存时 POST 给 parseUrl 解析成字段 JSON。
+   * 类型没有字段时为 null。
+   */
+  readonly metaBoxes: {
+    readonly title: string;
+    readonly selector: string;
+    readonly parseUrl: string;
+  } | null;
+}
+
+/** 读页面数据；没有（测试、验证页）给 null。 */
+export function readPageData(root: ParentNode = document): EditorPageData | null {
+  const script = root.querySelector<HTMLScriptElement>("script#np-editor-data");
+  if (!script?.textContent) return null;
+  try {
+    return JSON.parse(script.textContent) as EditorPageData;
+  } catch {
+    return null;
+  }
+}
+
+/** 编辑地址（`{id}` 换掉）。 */
+export function editUrl(data: EditorPageData, id: number): string {
+  return data.urls.edit.replace("{id}", String(id));
+}

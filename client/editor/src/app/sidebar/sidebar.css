@@ -1,0 +1,111 @@
+/* 设置栏的面板（照 WordPress 的 editor-post-card-panel / editor-post-panel__row / editor-post-publish-panel） */
+.npe-post-tab {
+  padding: 16px;
+}
+
+.npe-post-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.npe-post-card__icon {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.npe-post-card__title {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-post-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.npe-post-row {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.npe-post-row__label {
+  flex-shrink: 0;
+  width: 38%;
+  padding-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-post-row__value {
+  flex-grow: 1;
+  padding: 0 8px;
+}
+
+/* 发布面板 */
+.npe-publish-panel {
+  height: 100%;
+  overflow: auto;
+  background: var(--npa-wp-surface);
+  animation: npe-publish-slide 0.1s ease-out;
+}
+
+@keyframes npe-publish-slide {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+.npe-publish-panel__header {
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--npa-wp-separator);
+  gap: 8px;
+}
+
+.npe-publish-panel__header-publish {
+  flex-grow: 1;
+}
+
+.npe-publish-panel__header-title {
+  flex-grow: 1;
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}
+
+.npe-publish-panel__header .npe-c-button {
+  justify-content: center;
+}
+
+.npe-publish-panel__header-publish .npe-c-button,
+.npe-publish-panel__header-cancel .npe-c-button {
+  width: 100%;
+}
+
+.npe-publish-panel__content {
+  padding: 16px;
+}
+
+.npe-publish-panel__lead {
+  margin: 0 0 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npe-publish-panel {
+    animation: none;
+  }
+}

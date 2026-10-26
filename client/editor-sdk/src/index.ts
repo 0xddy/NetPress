@@ -39,4 +39,4 @@ export { InspectorPanel } from "./panel";
 export type { MediaChoice, MediaDisplay, MediaPicker, MediaVariant, PickOptions } from "./host";
 export { mediaPicker } from "./host";
 export * from "./controls";
-export { Icon, iconPath, iconSvg } from "./ui/icon";
+export { Icon, WpIcon, hasWpIcon, iconPath, iconSvg } from "./ui/icon";

@@ -1,0 +1,94 @@
+/*
+ * 区块编辑器外壳的令牌：取 WordPress 7.1 区块编辑器的数值（components / editor / interface 样式表与实测的计算样式，
+ * 见 docs/plan/43-block-editor-wp.html）。外壳与部件的样式表只用这些变量，原始值只在这里出现。
+ */
+:root {
+  /* 颜色 */
+  --npa-wp-accent: #3858e9;
+  --npa-wp-accent-hover: #2145e6;
+  --npa-wp-accent-active: #183ad6;
+  --npa-wp-accent-tint: color-mix(in srgb, #3858e9 4%, transparent);
+  --npa-wp-accent-tint-strong: color-mix(in srgb, #3858e9 8%, transparent);
+  --npa-wp-text: #1e1e1e;
+  --npa-wp-text-soft: #2f2f2f;
+  --npa-wp-text-muted: #757575;
+  --npa-wp-text-disabled: #949494;
+  --npa-wp-on-dark: #fff;
+  --npa-wp-on-dark-muted: #ccc;
+  --npa-wp-on-accent-disabled: rgb(255 255 255 / 40%);
+  --npa-wp-pressed-bg: #1e1e1e;
+  --npa-wp-pressed-text: #fcfcfc;
+  --npa-wp-surface: #fff;
+  --npa-wp-surface-subtle: #f0f0f0;
+  --npa-wp-surface-hover: #e0e0e0;
+  --npa-wp-surface-translucent: hsl(0deg 0% 100% / 80%);
+  --npa-wp-canvas-backdrop: #ddd;
+  --npa-wp-border: #e0e0e0;
+  --npa-wp-border-strong: #ccc;
+  --npa-wp-border-input: #949494;
+  --npa-wp-border-disabled: #dbdbdb;
+  --npa-wp-separator: #ddd;
+  --npa-wp-danger: #cc1818;
+  --npa-wp-danger-strong: #710d0d;
+  --npa-wp-danger-tint: rgb(204 24 24 / 4%);
+  --npa-wp-scrim: rgb(0 0 0 / 35%);
+  --npa-wp-snackbar-bg: rgb(0 0 0 / 85%);
+  --npa-wp-busy-light: #fafafa;
+  --npa-wp-busy-dark: #e0e0e0;
+  --npa-wp-tooltip-bg: #1e1e1e;
+
+  /* 字号 */
+  --npa-wp-fs-xs: 11px;
+  --npa-wp-fs-sm: 12px;
+  --npa-wp-fs-md: 13px;
+  --npa-wp-fs-lg: 20px;
+  --npa-wp-fs-code: 15px;
+  --npa-wp-fs-code-title: 2.5em;
+
+  /* 圆角 */
+  --npa-wp-r-xs: 2px;
+  --npa-wp-r-sm: 4px;
+  --npa-wp-r-md: 8px;
+
+  /* 焦点与描边 */
+  --npa-wp-focus-width: 1.5px;
+  --npa-wp-ring-focus: 0 0 0 1.5px #3858e9;
+  --npa-wp-ring-accent: inset 0 0 0 1px #3858e9;
+  --npa-wp-ring-accent-active: inset 0 0 0 1px #183ad6;
+  --npa-wp-ring-disabled: inset 0 0 0 1px #dbdbdb;
+  --npa-wp-ring-danger: inset 0 0 0 1px #cc1818;
+  --npa-wp-ring-danger-strong: inset 0 0 0 1px #710d0d;
+
+  /* 阴影 */
+  --npa-wp-shadow-popover:
+    0 0 0 1px #ccc, 0 2px 3px rgb(0 0 0 / 5%), 0 4px 5px rgb(0 0 0 / 4%),
+    0 12px 12px rgb(0 0 0 / 3%), 0 16px 16px rgb(0 0 0 / 2%);
+  --npa-wp-shadow-modal:
+    0 5px 15px rgb(0 0 0 / 8%), 0 15px 27px rgb(0 0 0 / 7%), 0 30px 36px rgb(0 0 0 / 4%),
+    0 50px 43px rgb(0 0 0 / 2%);
+  --npa-wp-shadow-snackbar:
+    0 1px 2px rgb(0 0 0 / 5%), 0 2px 3px rgb(0 0 0 / 4%), 0 6px 6px rgb(0 0 0 / 3%),
+    0 8px 8px rgb(0 0 0 / 2%);
+  --npa-wp-shadow-header: 0 1px 0 0 rgb(0 0 0 / 13.3%);
+  --npa-wp-shadow-left-edge: 1px 0 0 0 rgb(0 0 0 / 13.3%);
+  --npa-wp-shadow-right-edge: -1px 0 0 0 rgb(0 0 0 / 13.3%);
+  --npa-wp-shadow-frame: 0 0 0 1px rgb(0 0 0 / 10%);
+  --npa-wp-shadow-divider: 0 1px #ddd;
+  --npa-wp-drop-shadow-top: drop-shadow(0 -1px rgb(0 0 0 / 13.3%));
+
+  /* 层级 */
+  --npa-wp-z-raised: 1;
+  --npa-wp-z-sidebar: 20;
+  --npa-wp-z-header: 30;
+  --npa-wp-z-footer: 90;
+  --npa-wp-z-modal: 100000;
+  --npa-wp-z-snackbar: 100000;
+  --npa-wp-z-popover: 1000000;
+  --npa-wp-z-tooltip: 1000002;
+
+  /* 动画 */
+  --npa-wp-ease-panel: cubic-bezier(0.6, 0, 0.4, 1);
+  --npa-wp-ease-slide: cubic-bezier(0.25, 0, 0, 1);
+  --npa-wp-ease-rotate: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --npa-wp-ease-snackbar: cubic-bezier(0, 0, 0.2, 1);
+}

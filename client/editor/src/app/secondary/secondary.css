@@ -1,0 +1,18 @@
+/* 次栏里的面板（外壳阶段：把原来浮动的插入器 / 列表视图摆平放进来） */
+.npe-secondary__title {
+  flex: 1;
+  padding: 0 16px;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 400;
+}
+
+.npe-secondary__body > .npe-ins,
+.npe-secondary__body > .npe-lv,
+.npe-secondary__body > * > .npe-lv {
+  position: static;
+  width: 100%;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}

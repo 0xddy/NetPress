@@ -1,0 +1,131 @@
+/**
+ * 区块编辑器外壳（照 WordPress 的 EditorInterface / InterfaceSkeleton）：
+ * 顶栏 | 左侧次栏（插入器 / 文档概览）+ 内容（画布 + 元框 + 提示条）+ 右侧设置栏 | 贴底面包屑；
+ * 弹出层落在最外层的 .npe-app__popovers。外壳级的快捷键、离开页面前的提醒、冲突时先自动保存也在这里。
+ */
+import { useEffect } from "preact/hooks";
+import { isPublished, saveDraft, update } from "./actions";
+import { Canvas } from "./canvas/Canvas";
+import { ConflictDialog } from "./canvas/ConflictDialog";
+import { MetaBoxes } from "./canvas/MetaBoxes";
+import { Snackbars } from "./components/Snackbars";
+import { Breadcrumb } from "./footer/Breadcrumb";
+import { Header } from "./header/Header";
+import { KeyboardShortcuts } from "./header/KeyboardShortcuts";
+import { SecondarySidebar } from "./secondary/SecondarySidebar";
+import { AppContext, usePost, type AppServices } from "./services";
+import { Sidebar } from "./sidebar/Sidebar";
+import { useUi } from "./ui";
+import "../tokens/wp.css";
+import "./components/components.css";
+import "./app.css";
+
+export interface AppProps {
+  readonly services: AppServices;
+  /** createCanvas 起好视图的元素。 */
+  readonly canvasHost: HTMLElement;
+}
+
+/** 外壳级快捷键（同 WP 的 core/editor、core/edit-post 注册的那些）。 */
+function useShortcuts(app: AppServices) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const mod = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      const ui = app.ui.get();
+      if (mod && !event.shiftKey && !event.altKey && key === "s") {
+        event.preventDefault();
+        if (app.post.get().saving) return;
+        if (isPublished(app.post.get().record.status)) {
+          if (app.post.isDirty()) void update(app);
+        } else void saveDraft(app);
+        return;
+      }
+      if (mod && event.shiftKey && !event.altKey && (event.code === "Comma" || key === ",")) {
+        event.preventDefault();
+        app.ui.set({ sidebarOpen: !ui.sidebarOpen });
+        return;
+      }
+      if (mod && event.shiftKey && event.altKey && event.code === "KeyM") {
+        event.preventDefault();
+        app.ui.set({ mode: ui.mode === "visual" ? "code" : "visual", secondary: null });
+        return;
+      }
+      if (mod && event.shiftKey && event.altKey && event.code === "KeyF") {
+        event.preventDefault();
+        app.ui.set({ fullscreen: !ui.fullscreen });
+        return;
+      }
+      if (!mod && event.shiftKey && event.altKey && event.code === "KeyO") {
+        event.preventDefault();
+        app.ui.toggleSecondary("listView");
+        return;
+      }
+      if (!mod && event.shiftKey && event.altKey && event.code === "KeyH") {
+        event.preventDefault();
+        app.ui.set({ modal: "keyboard-shortcuts" });
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [app]);
+}
+
+/** 外壳。 */
+export function App({ services, canvasHost }: AppProps) {
+  const ui = useUi(services.ui);
+  const post = usePost(services.post);
+  useShortcuts(services);
+
+  // 有没存的改动时离开页面先问（同 WP 的 UnsavedChangesWarning）
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!services.post.isDirty() || services.post.get().saving) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [services]);
+
+  // 冲突时先把这版自动保存一份（对话框里「对比两个版本」要用）
+  useEffect(() => {
+    if (!post.conflict) return;
+    services.autosave.current?.markChanged();
+    void services.autosave.current?.flush();
+  }, [post.conflict, services]);
+
+  const classes = [
+    "npe-app",
+    ui.fullscreen ? "is-fullscreen" : "",
+    `is-mode-${ui.mode}`,
+    ui.sidebarOpen ? "is-sidebar-opened" : "",
+    services.data.metaBoxes ? "has-metaboxes" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <AppContext.Provider value={services}>
+      <div class={classes}>
+        <Header />
+        <div class="npe-app__body">
+          <SecondarySidebar />
+          <div class="npe-app__content" role="region" aria-label="编辑器内容" tabIndex={-1}>
+            <Canvas canvasHost={canvasHost} />
+            <MetaBoxes />
+            <Snackbars notices={services.notices} />
+          </div>
+          <Sidebar />
+        </div>
+        <div class="npe-app__footer" role="region" aria-label="编辑器页脚" tabIndex={-1}>
+          <Breadcrumb />
+        </div>
+        <div class="npe-app__popovers" />
+        {ui.modal === "keyboard-shortcuts" && (
+          <KeyboardShortcuts onClose={() => services.ui.set({ modal: null })} />
+        )}
+        <ConflictDialog />
+      </div>
+    </AppContext.Provider>
+  );
+}

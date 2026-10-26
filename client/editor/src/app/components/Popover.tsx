@@ -1,0 +1,207 @@
+/**
+ * 弹出层（照 WordPress 的 Popover）：贴着锚点放（bottom / top / left / right 加 -start / -end），放不下就翻到对面、再挤回视口；
+ * 白底、圆角 4、1px #ccc 描边阴影。出现：透明度 0→1 100ms linear，同时朝打开方向滑 4px，200ms cubic-bezier(.25,0,0,1)
+ * （WP 的 DROPDOWN_MOTION）。点外面、按 Esc 关，焦点回锚点。可带标题行（标题 + ×，侧栏「状态」「发布」那种）。
+ * 渲染到外壳的 .npe-app__popovers（没有就 body），position: fixed。
+ */
+import type { ComponentChildren } from "preact";
+import { createPortal } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Button } from "./Button";
+
+export type Placement =
+  | "bottom"
+  | "bottom-start"
+  | "bottom-end"
+  | "top"
+  | "top-start"
+  | "top-end"
+  | "left-start"
+  | "left"
+  | "right-start"
+  | "right";
+
+export interface PopoverProps {
+  /** 锚点（按钮、行）。 */
+  readonly anchor: HTMLElement | null;
+  readonly placement?: Placement | undefined;
+  /** 与锚点的距离。 */
+  readonly offset?: number | undefined;
+  readonly onClose: () => void;
+  /** 标题行（有就画标题 + 关闭按钮）。 */
+  readonly title?: string | undefined;
+  /** 打开时把焦点放进第一个可聚焦元素。 */
+  readonly focusOnMount?: boolean | undefined;
+  readonly class?: string | undefined;
+  /** 内容区宽度（WP 侧栏弹出层是 248 + padding）。 */
+  readonly width?: number | undefined;
+  readonly role?: "dialog" | "menu" | "listbox" | "tooltip" | undefined;
+  readonly label?: string | undefined;
+  readonly children?: ComponentChildren;
+}
+
+interface Position {
+  readonly top: number;
+  readonly left: number;
+  readonly side: "top" | "bottom" | "left" | "right";
+}
+
+const MARGIN = 8;
+
+function opposite(side: Position["side"]): Position["side"] {
+  return side === "top" ? "bottom" : side === "bottom" ? "top" : side === "left" ? "right" : "left";
+}
+
+/** 算位置：先按要的那边放，放不下翻到对面，最后挤回视口。 */
+export function place(
+  anchor: DOMRect,
+  size: { width: number; height: number },
+  placement: Placement,
+  offset: number,
+  viewport = { width: window.innerWidth, height: window.innerHeight },
+): Position {
+  const [rawSide, align] = placement.split("-") as [Position["side"], "start" | "end" | undefined];
+  const at = (side: Position["side"]): Position => {
+    let top = 0;
+    let left = 0;
+    if (side === "bottom" || side === "top") {
+      top = side === "bottom" ? anchor.bottom + offset : anchor.top - offset - size.height;
+      left =
+        align === "start"
+          ? anchor.left
+          : align === "end"
+            ? anchor.right - size.width
+            : anchor.left + anchor.width / 2 - size.width / 2;
+    } else {
+      left = side === "right" ? anchor.right + offset : anchor.left - offset - size.width;
+      top =
+        align === "start"
+          ? anchor.top
+          : align === "end"
+            ? anchor.bottom - size.height
+            : anchor.top + anchor.height / 2 - size.height / 2;
+    }
+    return { top, left, side };
+  };
+  const fits = (p: Position) =>
+    p.top >= MARGIN &&
+    p.left >= MARGIN &&
+    p.top + size.height <= viewport.height - MARGIN &&
+    p.left + size.width <= viewport.width - MARGIN;
+  let position = at(rawSide);
+  if (!fits(position)) {
+    const flipped = at(opposite(rawSide));
+    if (fits(flipped)) position = flipped;
+  }
+  return {
+    side: position.side,
+    top: Math.max(MARGIN, Math.min(position.top, viewport.height - size.height - MARGIN)),
+    left: Math.max(MARGIN, Math.min(position.left, viewport.width - size.width - MARGIN)),
+  };
+}
+
+function slot(): HTMLElement {
+  return document.querySelector<HTMLElement>(".npe-app__popovers") ?? document.body;
+}
+
+/** 弹出层。 */
+export function Popover(props: PopoverProps) {
+  const {
+    anchor,
+    placement = "bottom-start",
+    offset = 8,
+    onClose,
+    title,
+    focusOnMount = true,
+    children,
+  } = props;
+  const box = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<Position | null>(null);
+
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!anchor || !element) return;
+    const update = () => {
+      const rect = element.getBoundingClientRect();
+      setPosition(
+        place(
+          anchor.getBoundingClientRect(),
+          { width: rect.width, height: rect.height },
+          placement,
+          offset,
+        ),
+      );
+    };
+    update();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    observer?.observe(element);
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [anchor, placement, offset]);
+
+  useLayoutEffect(() => {
+    if (!focusOnMount) return;
+    const first = box.current?.querySelector<HTMLElement>(
+      'input:not([type=hidden]), textarea, select, [role="menuitem"], [role="menuitemradio"], [role="option"], button:not(.npe-c-popover__close), [tabindex="0"]',
+    );
+    (first ?? box.current)?.focus();
+  }, [focusOnMount]);
+
+  useEffect(() => {
+    const down = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target || box.current?.contains(target) || anchor?.contains(target)) return;
+      onClose();
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onClose();
+      anchor?.focus();
+    };
+    document.addEventListener("mousedown", down, true);
+    box.current?.addEventListener("keydown", key);
+    const current = box.current;
+    return () => {
+      document.removeEventListener("mousedown", down, true);
+      current?.removeEventListener("keydown", key);
+    };
+  }, [anchor, onClose]);
+
+  const side = position?.side ?? (placement.split("-")[0] as Position["side"]);
+  return createPortal(
+    <div
+      ref={box}
+      class={`npe-c-popover is-from-${side} ${position ? "is-positioned" : ""} ${props.class ?? ""}`}
+      style={{ top: `${position?.top ?? -9999}px`, left: `${position?.left ?? -9999}px` }}
+      role={props.role ?? (title ? "dialog" : undefined)}
+      aria-label={props.label ?? title}
+      tabIndex={-1}
+    >
+      <div
+        class="npe-c-popover__content"
+        style={props.width ? { width: `${props.width}px` } : undefined}
+      >
+        {title && (
+          <div class="npe-c-popover__header">
+            <h2 class="npe-c-popover__title">{title}</h2>
+            <Button
+              class="npe-c-popover__close"
+              icon="close-small"
+              size="small"
+              label="关闭"
+              onClick={onClose}
+            />
+          </div>
+        )}
+        {children}
+      </div>
+    </div>,
+    slot(),
+  );
+}

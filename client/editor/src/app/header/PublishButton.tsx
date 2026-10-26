@@ -1,0 +1,63 @@
+/**
+ * 主按钮（照 WordPress 的 PostPublishButtonOrToggle）：
+ * - 已发布 / 计划 / 私密：「保存」，没改动时看得见不能点；点了直接保存。
+ * - 未发布、能发布：「发布」（发布时间在将来叫「计划…」），点了打开右侧的「发布前检查」面板，面板里再点一次才发；
+ * - 不能发布：「提交审核」，同样先开面板。
+ * 正在发 / 存的时候按钮带条纹（is-busy）、文字换成「正在发布…」「正在保存…」。
+ */
+import { isFuture, isPublished, update } from "../actions";
+import { Button } from "../components/Button";
+import { useApp, usePost } from "../services";
+import { useUi } from "../ui";
+
+/** 主按钮。 */
+export function PublishButton() {
+  const app = useApp();
+  const post = usePost(app.post);
+  const ui = useUi(app.ui);
+  const current = app.post.current();
+  const status = post.record.status;
+  if (status === "trashed") return null;
+  if (isPublished(status)) {
+    const busy = post.saving === "save";
+    return (
+      <Button
+        class="npe-header__publish"
+        variant="primary"
+        size="compact"
+        busy={busy}
+        disabled={busy || !app.post.isDirty()}
+        accessibleWhenDisabled
+        shortcut="Ctrl+S"
+        onClick={() => void update(app)}
+      >
+        {busy ? "正在保存…" : "保存"}
+      </Button>
+    );
+  }
+  const busy = post.saving === "publish";
+  const label = busy
+    ? app.data.can.publish
+      ? "正在发布…"
+      : "正在提交…"
+    : !app.data.can.publish
+      ? "提交审核"
+      : isFuture(current.publishedAt)
+        ? "计划…"
+        : "发布";
+  return (
+    <Button
+      class="npe-header__publish"
+      variant="primary"
+      size="compact"
+      busy={busy}
+      disabled={post.saving !== null}
+      accessibleWhenDisabled
+      aria-expanded={ui.publishPanel === "pre"}
+      aria-haspopup="true"
+      onClick={() => app.ui.set({ publishPanel: ui.publishPanel === "pre" ? null : "pre" })}
+    >
+      {label}
+    </Button>
+  );
+}

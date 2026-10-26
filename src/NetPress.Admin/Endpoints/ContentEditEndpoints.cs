@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Admin.Services;
 using NetPress.Contents;
+using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
 
@@ -25,6 +27,12 @@ public static class ContentEditEndpoints
     /// <summary>固定链接的样子（WordPress 的 sample-permalink）：字段 <c>type</c>、<c>id</c>、<c>slug</c>、<c>title</c>，回 JSON <c>{ slug }</c>。</summary>
     public const string SamplePermalinkPath = "/admin/_actions/content-sample-permalink";
 
+    /// <summary>
+    /// 区块编辑页的元框解析：表单（防伪令牌、<c>type</c>、<c>id</c>、<c>field.*</c>）按字段定义读成字段 JSON，
+    /// 回 <c>{ fields, errors }</c>；前端再随 REST 保存一起发。与经典编辑页同一套字段编辑器与校验。
+    /// </summary>
+    public const string FieldsPath = "/admin/_actions/content-fields";
+
     /// <summary>标签联想（WordPress 的 ajax-tag-search）：<c>GET ?taxonomy=&amp;q=</c>，回名字数组（最多 20 个）。</summary>
     public const string TagSearchPath = "/admin/_actions/tag-search";
 
@@ -37,6 +45,7 @@ public static class ContentEditEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapPost(AutosavePath, AutosaveAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapPost(FieldsPath, FieldsAsync).DisableAntiforgery().ExcludeFromDescription();
         endpoints.MapPost(InlinePath, ContentInlineEndpoints.InlineSaveAsync).DisableAntiforgery().ExcludeFromDescription();
         endpoints.MapPost(SamplePermalinkPath, ContentInlineEndpoints.SamplePermalinkAsync).DisableAntiforgery().ExcludeFromDescription();
         endpoints.MapGet(TagSearchPath, ContentInlineEndpoints.TagSearchAsync).ExcludeFromDescription();
@@ -88,6 +97,76 @@ public static class ContentEditEndpoints
 
         var local = clock.Local(revision.CreatedAt);
         await WriteAsync(http, StatusCodes.Status200OK, new AutosaveResponse(local.ToString("HH:mm", CultureInfo.InvariantCulture), revision.Id, null, "草稿保存于 " + DraftSavedTime(local) + "。"), cancellationToken);
+    }
+
+    private static async Task FieldsAsync(
+        HttpContext http,
+        IAntiforgery antiforgery,
+        IContentTypeRegistry types,
+        IContentStore contents,
+        IContentAuthorizer authorizer,
+        IAdminFieldEditorRegistry editors,
+        CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var form = await http.Request.ReadFormAsync(cancellationToken);
+        try
+        {
+            await antiforgery.ValidateRequestAsync(http);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        if (types.Find(form["type"].ToString()) is not { } type)
+        {
+            http.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        Content? existing = null;
+        if (long.TryParse(form["id"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+        {
+            existing = await contents.GetAsync(id, cancellationToken);
+            if (existing is null || existing.Type != type.Name)
+            {
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+        }
+
+        var allowed = existing is null
+            ? await authorizer.CanCreateAsync(http.User, type.Name, cancellationToken)
+            : await authorizer.CanAsync(http.User, ContentOperation.Edit, existing, cancellationToken);
+        if (!allowed)
+        {
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        var result = AdminFieldForm.Read(type.Fields, form, http.RequestServices, editors, existing?.Fields);
+        var fields = new JsonObject();
+        foreach (var (name, value) in result.Values)
+        {
+            fields[name] = JsonNode.Parse(value.GetRawText());
+        }
+
+        var errors = new JsonObject();
+        foreach (var (name, message) in result.Errors)
+        {
+            errors[name] = message;
+        }
+
+        http.Response.ContentType = "application/json; charset=utf-8";
+        await http.Response.WriteAsync(new JsonObject { ["fields"] = fields, ["errors"] = errors }.ToJsonString(), cancellationToken);
     }
 
     /// <summary>WordPress 简体中文的「ag:i:s」：上午 / 下午 + 12 小时制的时（不补零）:分:秒。</summary>
