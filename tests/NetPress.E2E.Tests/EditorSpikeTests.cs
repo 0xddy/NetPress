@@ -6,7 +6,7 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 阶段 7 第 1 周的编辑器内核验证（38 决定 1：ProseMirror 直用）：在 200 个区块的长文上量按键到下一帧的延迟，
-/// 并验证中文输入法、输入规则与嵌套列表、撤销重做、行内格式快捷键、拖把手移动区块、复制粘贴后 id 不重复。
+/// 再在一条用例里连着验证中文输入法合成、输入规则建列表与 Tab 嵌套、撤销重做、行内格式快捷键、拖把手移动区块、插进来的同 id 副本拿到新 id。
 /// 验证页由 <c>client/editor</c> 的 <c>pnpm run build:spike</c> 产出到 <c>artifacts/editor-spike</c>，用 Playwright 的路由直接从磁盘喂给浏览器；
 /// 没设 <c>NETPRESS_E2E=1</c> 或没构建就跳过。数据记在 32。
 /// </summary>
@@ -58,8 +58,9 @@ public sealed class EditorSpikeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task 中文输入法合成期间不改文档合成结束落在文档里()
+    public async Task 输入法合成_输入规则建列表撤销重做_快捷键加粗_拖把手移动_副本拿到新id()
     {
+        // —— 步骤：中文输入法合成期间不改文档，合成结束落在文档里 ——
         var page = await OpenAsync(20);
         var before = await page.EvaluateAsync<int>("() => window.spike.blockCount()");
         var cdp = await page.Context.NewCDPSessionAsync(page);
@@ -78,12 +79,9 @@ public sealed class EditorSpikeTests : IAsyncLifetime
         Assert.DoesNotContain("nihao", after, StringComparison.Ordinal);
         Assert.DoesNotContain("ni你好", after, StringComparison.Ordinal);
         Assert.Equal(before, await page.EvaluateAsync<int>("() => window.spike.blockCount()"));
-    }
 
-    [Fact]
-    public async Task 输入规则建列表Tab嵌套撤销重做()
-    {
-        var page = await OpenAsync(5);
+        // —— 步骤：输入规则建列表、Tab 嵌套、撤销重做 ——
+        page = await OpenAsync(5);
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("- 一");
         await page.Keyboard.PressAsync("Enter");
@@ -108,40 +106,29 @@ public sealed class EditorSpikeTests : IAsyncLifetime
         Assert.Equal(5, await page.EvaluateAsync<int>("() => window.spike.blockCount()"));
         await page.Keyboard.PressAsync("Control+y");
         Assert.Equal(6, await page.EvaluateAsync<int>("() => window.spike.blockCount()"));
-    }
 
-    [Fact]
-    public async Task 快捷键加粗落到行内标记()
-    {
-        var page = await OpenAsync(3);
+        // —— 步骤：快捷键加粗落到行内标记 ——
+        page = await OpenAsync(3);
         await page.EvaluateAsync("() => window.spike.selectLast()");
         await page.Keyboard.PressAsync("Control+b");
         Console.WriteLine($"[spike] bold key: {await page.EvaluateAsync<JsonElement>("() => window.lastKey")}");
-        var tree = await TreeAsync(page);
-        var last = tree.GetProperty("blocks")[2];
-        var text = last.GetProperty("attrs").GetProperty("text").GetString()!;
+        var bold = (await TreeAsync(page)).GetProperty("blocks")[2];
+        var text = bold.GetProperty("attrs").GetProperty("text").GetString()!;
         Assert.StartsWith("<strong>", text, StringComparison.Ordinal);
         Assert.Contains("<em>含行内格式</em>", text, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 拖把手把区块移到后面()
-    {
-        var page = await OpenAsync(6);
+        // —— 步骤：拖把手把区块移到后面 ——
+        page = await OpenAsync(6);
         var first = (await TreeAsync(page)).GetProperty("blocks")[0].GetProperty("id").GetString();
         await page.HoverAsync(".npe-doc > :nth-child(1)");
         await page.DragAndDropAsync(".npe-doc > :nth-child(1) > .npe-handle", ".npe-doc > :nth-child(4)", new PageDragAndDropOptions { TargetPosition = new TargetPosition { X = 40, Y = 4 } });
-        var blocks = (await TreeAsync(page)).GetProperty("blocks");
-        Assert.Equal(6, blocks.GetArrayLength());
-        Assert.NotEqual(first, blocks[0].GetProperty("id").GetString());
-        Assert.Contains(blocks.EnumerateArray(), block => block.GetProperty("id").GetString() == first);
-    }
+        var moved = (await TreeAsync(page)).GetProperty("blocks");
+        Assert.Equal(6, moved.GetArrayLength());
+        Assert.NotEqual(first, moved[0].GetProperty("id").GetString());
+        Assert.Contains(moved.EnumerateArray(), block => block.GetProperty("id").GetString() == first);
 
-    [Fact]
-    public async Task 插进来的同id副本拿到新id()
-    {
-        // 粘贴走的就是 replaceSelectionWith / insert：无头浏览器没有剪贴板，直接插一份第一个区块的副本（id 相同）
-        var page = await OpenAsync(3);
+        // —— 步骤：粘贴走的就是 replaceSelectionWith / insert：无头浏览器没有剪贴板，直接插一份第一个区块的副本（id 相同），副本拿到新 id ——
+        page = await OpenAsync(3);
         await page.EvaluateAsync("() => window.spike.insertCopyOfFirst()");
         var blocks = (await TreeAsync(page)).GetProperty("blocks");
         var ids = blocks.EnumerateArray().Select(static block => block.GetProperty("id").GetString()!).ToList();

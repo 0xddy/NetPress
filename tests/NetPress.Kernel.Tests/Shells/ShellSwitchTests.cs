@@ -21,12 +21,13 @@ public sealed class ShellSwitchTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 生效并保存构建失败时描述不动()
+    public async Task 生效并保存_构建失败不动_保存冲突换回别人存的_存储落后不换回()
     {
         await using var fixture = new ShellFixture();
         await using var site = await SiteAsync(fixture);
         var start = site.Shell.Descriptor;
 
+        // —— 步骤：生效并保存 ——
         var applied = await ShellSwitch.ApplyAsync(site.ShellHost, site.Store, start with { Version = start.Version + 1, Theme = "next" }, Ct);
 
         Assert.Equal(ShellChangeKind.Applied, applied.Kind);
@@ -34,6 +35,7 @@ public sealed class ShellSwitchTests
         Assert.Equal("next", site.Store.Current!.Theme);
         Assert.Equal("next", site.Shell.Descriptor.Theme);
 
+        // —— 步骤：构建失败时描述不动 ——
         var broken = site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1, Plugins = [.. site.Shell.Descriptor.Plugins, new PluginRef("acme.nope", SemanticVersion.Parse("1.0.0"))] };
         var failed = await ShellSwitch.ApplyAsync(site.ShellHost, site.Store, broken, Ct);
 
@@ -42,45 +44,33 @@ public sealed class ShellSwitchTests
         Assert.NotNull(failed.Step);
         Assert.Equal(start.Version + 1, site.Store.Current!.Version);
         Assert.Equal(start.Version + 1, site.Shell.Descriptor.Version);
-    }
 
-    [Fact]
-    public async Task 保存冲突时换回存储里别的节点存的描述()
-    {
-        await using var fixture = new ShellFixture();
-        await using var site = await SiteAsync(fixture);
-        var start = site.Shell.Descriptor;
-
-        // 别的节点先存了下一个版本（启用了 Beta）；本节点还没轮询到，又基于旧版本改了主题
-        var theirs = site.DescriptorFor([typeof(AlphaPlugin), typeof(BetaPlugin)], version: start.Version + 1) with { Theme = "theirs" };
+        // —— 步骤：别的节点先存了下一个版本（启用了 Beta）；本节点还没轮询到，又基于旧版本改了主题：换回别人存的 ——
+        var current = site.Shell.Descriptor;
+        var theirs = site.DescriptorFor([typeof(AlphaPlugin), typeof(BetaPlugin)], version: current.Version + 1) with { Theme = "theirs" };
         await site.Store.SaveAsync(theirs, Ct);
 
-        var result = await ShellSwitch.ApplyAsync(site.ShellHost, site.Store, start with { Version = start.Version + 1, Theme = "mine" }, Ct);
+        var conflict = await ShellSwitch.ApplyAsync(site.ShellHost, site.Store, current with { Version = current.Version + 1, Theme = "mine" }, Ct);
 
-        Assert.Equal(ShellChangeKind.Conflict, result.Kind);
-        Assert.False(result.Succeeded);
-        Assert.Equal(theirs.Version, result.Version);
-        Assert.Equal("theirs", result.Descriptor!.Theme);
+        Assert.Equal(ShellChangeKind.Conflict, conflict.Kind);
+        Assert.False(conflict.Succeeded);
+        Assert.Equal(theirs.Version, conflict.Version);
+        Assert.Equal("theirs", conflict.Descriptor!.Theme);
         Assert.Equal("theirs", site.Shell.Descriptor.Theme);
         Assert.Contains(site.Shell.Plugins, static p => p.Context.Id == Beta);
         Assert.Equal("theirs", site.Store.Current!.Theme);
-    }
 
-    [Fact]
-    public async Task 存储落后时冲突不换回()
-    {
-        // 存储里什么都没有（期望版本 1），本节点要存 2：是存储落后，不是别人改过——新 Shell 留着，报冲突
-        await using var fixture = new ShellFixture();
-        await using var site = await fixture.CreateSiteAsync([typeof(AlphaPlugin)], cancellationToken: Ct);
-        var next = site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1, Theme = "mine" };
+        // —— 步骤：存储里什么都没有（期望版本 1），本节点要存 2：是存储落后，不是别人改过——新 Shell 留着，报冲突 ——
+        await using var behind = await fixture.CreateSiteAsync([typeof(AlphaPlugin)], cancellationToken: Ct);
+        var next = behind.Shell.Descriptor with { Version = behind.Shell.Descriptor.Version + 1, Theme = "mine" };
 
-        var result = await ShellSwitch.ApplyAsync(site.ShellHost, site.Store, next, Ct);
+        var stale = await ShellSwitch.ApplyAsync(behind.ShellHost, behind.Store, next, Ct);
 
-        Assert.Equal(ShellChangeKind.Conflict, result.Kind);
-        Assert.Equal(next.Version, result.Version);
-        Assert.Same(next, result.Descriptor);
-        Assert.Equal("mine", site.Shell.Descriptor.Theme);
-        Assert.Null(site.Store.Current);
+        Assert.Equal(ShellChangeKind.Conflict, stale.Kind);
+        Assert.Equal(next.Version, stale.Version);
+        Assert.Same(next, stale.Descriptor);
+        Assert.Equal("mine", behind.Shell.Descriptor.Theme);
+        Assert.Null(behind.Store.Current);
     }
 
     [Fact]
@@ -115,14 +105,16 @@ public sealed class ShellSwitchTests
     }
 
     [Fact]
-    public async Task 按主题丢预览且附加插件进缓存键()
+    public async Task 按主题丢预览附加插件进缓存键_引导与轮询依次跑包同步器插件在前只跑一次()
     {
         await using var fixture = new ShellFixture();
-        await using var site = await fixture.CreateSiteAsync(
+
+        // —— 步骤：按主题丢预览，附加插件进缓存键 ——
+        await using var previewing = await fixture.CreateSiteAsync(
             [typeof(AlphaPlugin)],
             configure: kernel => kernel.AddPluginSource(new TypePluginSource([TestPlugin.Of<BetaPlugin>()])),
             cancellationToken: Ct);
-        var host = site.ShellHost;
+        var host = previewing.ShellHost;
         var beta = new PluginRef(Beta, SemanticVersion.Parse("1.0.0"));
 
         var a = await host.GetPreviewAsync("theme-a", Ct);
@@ -143,18 +135,13 @@ public sealed class ShellSwitchTests
         Assert.Same(b, await host.GetPreviewAsync("theme-b", Ct));
         Assert.NotSame(a, await host.GetPreviewAsync("theme-a", Ct));
         Assert.Equal(0, host.DropPreviews("theme-c"));
-    }
 
-    [Fact]
-    public async Task 引导与轮询依次跑包同步器插件在前同一实例只跑一次()
-    {
-        await using var fixture = new ShellFixture();
+        // —— 步骤：同步器列表里插件安装器排在后面、而且和旧参数位是同一个实例：仍然插件在前、只跑一次 ——
         await using var site = await SiteAsync(fixture);
         var calls = new List<string>();
         var installer = new RecordingInstaller(calls);
         var themes = new RecordingSynchronizer("themes", calls);
 
-        // 同步器列表里插件安装器排在后面、而且和旧参数位是同一个实例：仍然插件在前、只跑一次
         using var watcher = new ShellDescriptorWatcher(site.ShellHost, Options.Create(new ShellOptions()), NullLogger<ShellDescriptorWatcher>.Instance, fixture.Clock, site.Store, installer, [themes, installer]);
         await site.Store.SaveAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1 }, Ct);
 
@@ -166,7 +153,7 @@ public sealed class ShellSwitchTests
         await bootstrapper.StartAsync(Ct);
         Assert.Equal(["plugins", "themes"], calls);
 
-        // 宿主容器里插件安装器本身就登记成了同步器
+        // —— 步骤：宿主容器里插件安装器本身就登记成了同步器 ——
         Assert.Contains(site.HostServices.GetServices<NetPress.Kernel.Packages.IPackageSynchronizer>(), s => ReferenceEquals(s, site.HostServices.GetRequiredService<IPluginInstaller>()));
     }
 

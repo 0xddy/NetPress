@@ -11,6 +11,11 @@ using NetPress.Data.Sqlite;
 
 namespace NetPress.Cli.Tests;
 
+/// <summary>
+/// 命令行：装站后建内容 / 术语 / 媒体 / 菜单 / 评论 / 任务 / 令牌 / 用户、启停内置模块、主题的模板 / 区域 / 选项 / 变体 / 样式与切换；未安装时也能列插件与主题；
+/// 插件包的校验失败、安装 / 启用 / 停用 / 卸载（指定版本、带与不带 <c>--delete-data</c>）；停用被依赖的插件要带 <c>--with-dependents</c>；
+/// 本地插件源的搜索与安装、更新 / 回滚 / 自动更新 / 熔断 / 恢复与诊断。每条用例一个临时数据目录。
+/// </summary>
 public sealed class CliTests : IDisposable
 {
     /// <summary>示例插件 HelloHooks 的插件 ID（清单里的 id）。</summary>
@@ -315,11 +320,33 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
-    public async Task 安装启用停用卸载插件包()
+    public async Task 插件包校验失败_安装启用停用卸载_卸载时删除数据()
     {
         Assert.Equal(0, (await RunAsync("install", "--name", "插件包站")).ExitCode);
-        var (nupkg, version) = await PackSampleAsync(Path.Combine(_dataDirectory, "packages"));
+        var packages = Path.Combine(_dataDirectory, "packages");
+        var (nupkg, version) = await PackSampleAsync(packages);
 
+        // —— 步骤：校验失败——哈希不符不落盘、不是插件包的 zip、文件不存在 ——
+        var hash = await RunAsync("plugin", "install", nupkg, "--sha256", "deadbeef");
+        Assert.Equal(1, hash.ExitCode);
+        Assert.Contains("[错误] hash", hash.Error, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "校验失败却落盘了");
+
+        var bare = Path.Combine(packages, "bare.nupkg");
+        using (var zip = ZipFile.Open(bare, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("readme.txt");
+        }
+
+        var layout = await RunAsync("plugin", "install", bare);
+        Assert.Equal(1, layout.ExitCode);
+        Assert.Contains("[错误] layout", layout.Error, StringComparison.Ordinal);
+
+        var missing = await RunAsync("plugin", "install", Path.Combine(packages, "nope.nupkg"));
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("不存在", missing.Error, StringComparison.Ordinal);
+
+        // —— 步骤：安装——解包、留元数据、installed 列出来 ——
         var install = await RunAsync("plugin", "install", nupkg);
         Assert.Equal(0, install.ExitCode);
         Assert.Contains($"已安装 {SampleId}", install.Output, StringComparison.Ordinal);
@@ -335,6 +362,7 @@ public sealed class CliTests : IDisposable
         Assert.Contains($"  {SampleId} {version}  安装于 ", installed.Output, StringComparison.Ordinal);
         Assert.Contains("来源 upload  签名 无", installed.Output, StringComparison.Ordinal);
 
+        // —— 步骤：启用；启用着的不能卸载；停用后按版本卸载 ——
         var enable = await RunAsync("plugin", "enable", SampleId);
         Assert.Equal(0, enable.ExitCode);
         Assert.Contains($"已启用 {SampleId}", enable.Output, StringComparison.Ordinal);
@@ -348,23 +376,15 @@ public sealed class CliTests : IDisposable
         Assert.Contains($"已停用 {SampleId}", (await RunAsync("plugin", "disable", SampleId)).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("plugin", "uninstall", SampleId, "--version", "坏版本")).ExitCode);
 
-        // 删指定版本（不带 --version 删全部版本的路径在「卸载插件包时删除数据」里）
         var uninstall = await RunAsync("plugin", "uninstall", SampleId, "--version", version);
         Assert.Equal(0, uninstall.ExitCode);
         Assert.Contains($"已删除插件包 {SampleId} {version}", uninstall.Output, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "卸载后目录仍在");
         Assert.Contains("已安装的插件包 0 个", (await RunAsync("plugin", "installed")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("plugin", "uninstall", SampleId, "--version", version)).ExitCode);
-    }
 
-    [Fact]
-    public async Task 卸载插件包时删除数据()
-    {
-        Assert.Equal(0, (await RunAsync("install", "--name", "删数据站")).ExitCode);
-        var (nupkg, version) = await PackSampleAsync(Path.Combine(_dataDirectory, "packages"));
+        // —— 步骤：插件名下的一份文档（卸载回调删插件自己的表，文档存储、设置与激活状态由核心删） ——
         Assert.Equal(0, (await RunAsync("plugin", "install", nupkg)).ExitCode);
-
-        // 插件名下的一份文档（卸载回调删插件自己的表，文档存储、设置与激活状态由核心删）
         await using (var services = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), ConnectionString).BuildServiceProvider())
         {
             await using var scope = services.CreateAsyncScope();
@@ -373,14 +393,14 @@ public sealed class CliTests : IDisposable
             _ = await db.SaveChangesAsync(Ct);
         }
 
-        // 不带 --delete-data：包删了，数据留着
+        // —— 步骤：不带 --delete-data：包删了，数据留着 ——
         Assert.Equal(0, (await RunAsync("plugin", "install", nupkg)).ExitCode);
         var kept = await RunAsync("plugin", "uninstall", SampleId, "--version", version);
         Assert.Equal(0, kept.ExitCode);
         Assert.DoesNotContain("数据已删除", kept.Output, StringComparison.Ordinal);
         Assert.Equal(1, await CountDocumentsAsync());
 
-        // 带 --delete-data：输出里说明数据已删除，文档也真的没了
+        // —— 步骤：带 --delete-data：输出里说明数据已删除，文档也真的没了 ——
         Assert.Equal(0, (await RunAsync("plugin", "install", nupkg)).ExitCode);
         var erased = await RunAsync("plugin", "uninstall", SampleId, "--version", version, "--delete-data");
         Assert.Equal(0, erased.ExitCode);
@@ -425,44 +445,24 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
-    public async Task 安装包校验失败()
+    public async Task 从本地插件源安装_更新回滚自动更新熔断与诊断()
     {
-        var packages = Path.Combine(_dataDirectory, "packages");
-        var (nupkg, _) = await PackSampleAsync(packages);
-
-        var hash = await RunAsync("plugin", "install", nupkg, "--sha256", "deadbeef");
-        Assert.Equal(1, hash.ExitCode);
-        Assert.Contains("[错误] hash", hash.Error, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "校验失败却落盘了");
-
-        var bare = Path.Combine(packages, "bare.nupkg");
-        using (var zip = ZipFile.Open(bare, ZipArchiveMode.Create))
-        {
-            zip.CreateEntry("readme.txt");
-        }
-
-        var layout = await RunAsync("plugin", "install", bare);
-        Assert.Equal(1, layout.ExitCode);
-        Assert.Contains("[错误] layout", layout.Error, StringComparison.Ordinal);
-
-        var missing = await RunAsync("plugin", "install", Path.Combine(packages, "nope.nupkg"));
-        Assert.Equal(1, missing.ExitCode);
-        Assert.Contains("不存在", missing.Error, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 从本地插件源安装()
-    {
+        const string UpdatableId = "netpress.tests.cli-updatable";
+        const string Older = "1.0.0";
+        const string Newer = "1.1.0";
         Assert.Contains("没有配置插件源（Plugins:Sources）", (await RunAsync("plugin", "sources")).Output, StringComparison.Ordinal);
         Assert.Equal(0, (await RunAsync("install", "--name", "插件源站")).ExitCode);
         var feed = Path.Combine(_dataDirectory, "feed");
         var (_, version) = await PackSampleAsync(feed);
+        await PackUpdatableAsync(feed, UpdatableId, Older);
+        await PackUpdatableAsync(feed, UpdatableId, Newer);
 
         // CliRuntime.Create 的配置里有环境变量，Plugins 节就是从那里绑定的
         Environment.SetEnvironmentVariable("Plugins__Sources__0__Name", "local");
         Environment.SetEnvironmentVariable("Plugins__Sources__0__Url", feed);
         try
         {
+            // —— 步骤：一个目录就是一个插件源：列源、搜索、按包 ID 安装并启用、重装覆盖、不存在的包 ——
             Assert.Contains($"  local  {feed}", (await RunAsync("plugin", "sources")).Output, StringComparison.Ordinal);
 
             var search = await RunAsync("plugin", "search", "hello");
@@ -484,44 +484,24 @@ public sealed class CliTests : IDisposable
             var unknown = await RunAsync("plugin", "install", "Acme.Missing");
             Assert.Equal(1, unknown.ExitCode);
             Assert.Contains("[错误] not-found", unknown.Error, StringComparison.Ordinal);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("Plugins__Sources__0__Name", null);
-            Environment.SetEnvironmentVariable("Plugins__Sources__0__Url", null);
-        }
-    }
 
-    [Fact]
-    public async Task 插件更新回滚熔断与诊断()
-    {
-        const string UpdatableId = "netpress.tests.cli-updatable";
-        const string Older = "1.0.0";
-        const string Newer = "1.1.0";
-        Assert.Equal(0, (await RunAsync("install", "--name", "更新站")).ExitCode);
-        var feed = Path.Combine(_dataDirectory, "feed");
-        await PackUpdatableAsync(feed, UpdatableId, Older);
-        await PackUpdatableAsync(feed, UpdatableId, Newer);
+            // —— 步骤：停用示例插件：可更新的测试插件借的是同一个程序集（同一个 JS 应用页地址 /admin/hello），两个不能同时启用 ——
+            Assert.Contains($"已停用 {SampleId}", (await RunAsync("plugin", "disable", SampleId)).Output, StringComparison.Ordinal);
 
-        Environment.SetEnvironmentVariable("Plugins__Sources__0__Name", "local");
-        Environment.SetEnvironmentVariable("Plugins__Sources__0__Url", feed);
-        try
-        {
-            // 装旧版本并启用（--version 指定，否则取最新稳定版）
+            // —— 步骤：装旧版本并启用（--version 指定，否则取最新稳定版）；没查过源时没有更新 ——
             var installed = await RunAsync("plugin", "install", UpdatableId, "--version", Older, "--enable");
             Assert.Equal(0, installed.ExitCode);
             Assert.Contains($"已启用 {UpdatableId}", installed.Output, StringComparison.Ordinal);
 
-            // 没查过源：什么都没有
             Assert.Contains("没有记录到可用的更新", (await RunAsync("plugin", "updates")).Output, StringComparison.Ordinal);
 
-            // --check 查一遍源：列出 1.0.0 → 1.1.0
+            // —— 步骤：--check 查一遍源：列出 1.0.0 → 1.1.0 ——
             var checkedUpdates = await RunAsync("plugin", "updates", "--check");
             Assert.Equal(0, checkedUpdates.ExitCode);
             Assert.Contains("可用更新 1 个：", checkedUpdates.Output, StringComparison.Ordinal);
             Assert.Contains($"  {UpdatableId} {Older} → {Newer}  （local）", checkedUpdates.Output, StringComparison.Ordinal);
 
-            // 更新（不给 --version 取源上最新），再回滚
+            // —— 步骤：更新（不给 --version 取源上最新），再回滚 ——
             var updated = await RunAsync("plugin", "update", UpdatableId);
             Assert.Equal(0, updated.ExitCode);
             Assert.Contains($"已更新 {UpdatableId}：{Older} → {Newer}", updated.Output, StringComparison.Ordinal);
@@ -532,12 +512,12 @@ public sealed class CliTests : IDisposable
             Assert.Contains($"已回滚 {UpdatableId}：{Newer} → {Older}", rolled.Output, StringComparison.Ordinal);
             Assert.Contains($"[启用] {UpdatableId} {Older}", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
 
-            // 版本不合法先挡下来
+            // —— 步骤：版本不合法先挡下来 ——
             var badVersion = await RunAsync("plugin", "update", UpdatableId, "--version", "一点零");
             Assert.Equal(1, badVersion.ExitCode);
             Assert.Contains("不是合法的语义化版本", badVersion.Error, StringComparison.Ordinal);
 
-            // 自动更新：要给 --on 或 --off
+            // —— 步骤：自动更新：要给 --on 或 --off ——
             var neither = await RunAsync("plugin", "auto-update", UpdatableId);
             Assert.Equal(1, neither.ExitCode);
             Assert.Contains("要给 --on 或 --off 之一", neither.Error, StringComparison.Ordinal);
@@ -545,7 +525,7 @@ public sealed class CliTests : IDisposable
             Assert.Contains($"插件 {UpdatableId} 的自动更新已关闭", (await RunAsync("plugin", "auto-update", UpdatableId, "--off")).Output, StringComparison.Ordinal);
             Assert.Equal(1, (await RunAsync("plugin", "auto-update", "netpress.tests.nope", "--on")).ExitCode);
 
-            // 手动熔断：从描述里拿掉；diagnostics 里看得到暂停记录
+            // —— 步骤：手动熔断：从描述里拿掉；diagnostics 里看得到暂停记录 ——
             var suspended = await RunAsync("plugin", "suspend", UpdatableId, "--reason", "冒烟时出错");
             Assert.Equal(0, suspended.ExitCode);
             Assert.Contains($"已熔断 {UpdatableId}：冒烟时出错", suspended.Output, StringComparison.Ordinal);
@@ -561,14 +541,14 @@ public sealed class CliTests : IDisposable
             Assert.Contains("加载器：已加载 ", diagnostics.Output, StringComparison.Ordinal);
             Assert.Contains("可用更新 ", diagnostics.Output, StringComparison.Ordinal);
 
-            // 恢复：加回描述；再恢复一次就没有暂停记录了
+            // —— 步骤：恢复：加回描述；再恢复一次就没有暂停记录了 ——
             var resumed = await RunAsync("plugin", "resume", UpdatableId);
             Assert.Equal(0, resumed.ExitCode);
             Assert.Contains($"已恢复 {UpdatableId}", resumed.Output, StringComparison.Ordinal);
             Assert.Contains($"[启用] {UpdatableId} {Older}", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
-            var again = await RunAsync("plugin", "resume", UpdatableId);
-            Assert.Equal(1, again.ExitCode);
-            Assert.Contains("没有被熔断", again.Error, StringComparison.Ordinal);
+            var notSuspended = await RunAsync("plugin", "resume", UpdatableId);
+            Assert.Equal(1, notSuspended.ExitCode);
+            Assert.Contains("没有被熔断", notSuspended.Error, StringComparison.Ordinal);
         }
         finally
         {

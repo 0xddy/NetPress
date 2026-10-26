@@ -10,7 +10,7 @@ namespace NetPress.Kernel.Tests.Plugins;
 
 /// <summary>
 /// 跨插件的契约程序集（清单 <c>exports</c>）：Events 示例导出 <c>NetPress.Samples.Events.Contracts</c>，
-/// EventReminders 示例依赖它。两个插件各自私有加载，契约却只有一份——在导出者的上下文里。
+/// EventReminders 示例依赖它。依赖装着但没启用时依赖方不能启用（解析阶段拦住）；两个插件各自私有加载，契约却只有一份——在导出者的上下文里。
 /// 清单层面对 <c>exports</c> 的校验在 <see cref="PluginManifestTests"/> 里。
 /// </summary>
 public sealed class PluginExportsTests
@@ -30,7 +30,7 @@ public sealed class PluginExportsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 导出的契约由依赖方从导出者的上下文解析()
+    public async Task 没有启用依赖时依赖方不能启用_导出的契约由依赖方从导出者的上下文解析()
     {
         var root = NewRoot();
         try
@@ -40,67 +40,47 @@ public sealed class PluginExportsTests
             await using var site = await CreateSiteAsync(fixture, root, sink);
             var installer = site.HostServices.GetRequiredService<IPluginInstaller>();
 
-            // 1. 导出者先装：契约程序集随它一起进版本目录（清单 exports 里的名字必须在包里，否则 exports-missing）
+            // —— 步骤：导出者先装：契约程序集随它一起进版本目录（清单 exports 里的名字必须在包里，否则 exports-missing） ——
             var events = await InstallAsync(installer, EventsPackage());
             Assert.True(events.Succeeded, Why(events));
             Assert.True(File.Exists(Path.Combine(events.Directory!, Contracts + ".dll")), "导出的契约程序集应当随导出者一起安装");
 
-            // 2. 依赖方：编译期引用契约（Private=false），自己的输出与包里都没有它的副本
+            // —— 步骤：依赖方：编译期引用契约（Private=false），自己的输出与包里都没有它的副本 ——
             var reminders = await InstallAsync(installer, RemindersPackage());
             Assert.True(reminders.Succeeded, Why(reminders));
             Assert.False(File.Exists(Path.Combine(reminders.Directory!, Contracts + ".dll")), "依赖方不该带契约程序集的私有副本：项目引用要写 Private=\"false\"");
 
+            // —— 步骤：依赖装着但没启用：解析阶段就拦住，旧 Shell 继续服务 ——
+            var alone = await site.ShellHost.ReloadAsync(DescriptorWith(site, RemindersId), Ct);
+
+            Assert.False(alone.Succeeded, "依赖没启用时不该构建成功");
+            Assert.Equal(ShellBuildStep.Resolve, alone.Error!.Step);
+            Assert.Equal(RemindersId, alone.Error.PluginId);
+            Assert.Contains(EventsId, alone.Error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(site.Shell.Plugins, static p => p.Context.Id == RemindersId);
+
+            // —— 步骤：两个一起启用：各自私有加载，契约只在导出者的上下文里加载了一份，依赖方看到的就是那一份 ——
             await EnableAsync(site, EventsId, RemindersId);
 
             var eventsPlugin = site.Shell.Plugins.Single(static p => p.Context.Id == EventsId);
             var remindersPlugin = site.Shell.Plugins.Single(static p => p.Context.Id == RemindersId);
             Assert.NotSame(eventsPlugin.Loaded.Context, remindersPlugin.Loaded.Context);
 
-            // 3. 契约只在导出者的上下文里加载了一份；依赖方看到的就是那一份
             var contractsInEvents = eventsPlugin.Loaded.Context!.Assemblies.Single(static a => a.GetName().Name == Contracts);
             var seenByReminders = (Type)remindersPlugin.Loaded.EntryType.GetProperty("ContractType")!.GetValue(null)!;
 
             Assert.Same(contractsInEvents, seenByReminders.Assembly);
             Assert.DoesNotContain(remindersPlugin.Loaded.Context!.Assemblies, static a => a.GetName().Name == Contracts);
 
-            // 4. 类型一致的后果：拿依赖方看到的那个接口类型去同一个容器里解析，取回的是导出者注册的实现
+            // —— 步骤：类型一致的后果：拿依赖方看到的那个接口类型去同一个容器里解析，取回的是导出者注册的实现 ——
             await using (var scope = site.Shell.CreateScope())
             {
                 var calendar = scope.ServiceProvider.GetRequiredService(seenByReminders);
                 Assert.Same(eventsPlugin.Loaded.Assembly, calendar.GetType().Assembly);
             }
 
-            // 5. 依赖方的就绪钩子已经用它查过一次，并把契约程序集的全名记进了日志
+            // —— 步骤：依赖方的就绪钩子已经用它查过一次，并把契约程序集的全名记进了日志 ——
             Assert.Contains(sink.Entries, e => e.Message.StartsWith("事件提醒：", StringComparison.Ordinal) && e.Message.Contains(Contracts, StringComparison.Ordinal));
-        }
-        finally
-        {
-            Cleanup(root);
-        }
-    }
-
-    [Fact]
-    public async Task 没有启用依赖时依赖方不能启用()
-    {
-        // 依赖装着但没启用：解析阶段就拦住，旧 Shell 继续服务
-        var root = NewRoot();
-        try
-        {
-            await using var fixture = new ShellFixture();
-            await using var site = await CreateSiteAsync(fixture, root, new LogSink());
-            var installer = site.HostServices.GetRequiredService<IPluginInstaller>();
-            var events = await InstallAsync(installer, EventsPackage());
-            Assert.True(events.Succeeded, Why(events));
-            var reminders = await InstallAsync(installer, RemindersPackage());
-            Assert.True(reminders.Succeeded, Why(reminders));
-
-            var result = await site.ShellHost.ReloadAsync(DescriptorWith(site, RemindersId), Ct);
-
-            Assert.False(result.Succeeded, "依赖没启用时不该构建成功");
-            Assert.Equal(ShellBuildStep.Resolve, result.Error!.Step);
-            Assert.Equal(RemindersId, result.Error.PluginId);
-            Assert.Contains(EventsId, result.Error.Message, StringComparison.Ordinal);
-            Assert.DoesNotContain(site.Shell.Plugins, static p => p.Context.Id == RemindersId);
         }
         finally
         {

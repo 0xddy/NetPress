@@ -5,13 +5,13 @@ using NuGet.Versioning;
 
 namespace NetPress.Kernel.Tests.Shells;
 
-/// <summary>停用前的依赖提示：谁（间接地）必需依赖着某个插件；可选依赖与没启用的依赖者都不算。</summary>
+/// <summary>停用前的依赖提示：谁（间接地）必需依赖着某个插件，直接依赖者在前；可选依赖与没启用的依赖者都不算。</summary>
 public sealed class PluginDependentsTests
 {
     [Fact]
-    public void 间接依赖者也算直接依赖者在前()
+    public void 间接依赖者也算直接依赖者在前_可选依赖与没启用的依赖者不算()
     {
-        // A ← B ← C：停用 A 会连带 B 与 C
+        // —— 步骤：A ← B ← C：停用 A 会连带 B 与 C ——
         var catalog = new FakeCatalog(
             Plugin("acme.a"),
             Plugin("acme.b", dependencies: new() { ["acme.a"] = "^1.0.0" }),
@@ -22,29 +22,21 @@ public sealed class PluginDependentsTests
         Assert.Equal(["acme.b", "acme.c"], dependents);
         Assert.Equal(["acme.c"], PluginDependents.Of(catalog, Descriptor("acme.a", "acme.b", "acme.c"), "acme.b"));
         Assert.Empty(PluginDependents.Of(catalog, Descriptor("acme.a", "acme.b", "acme.c"), "acme.c"));
-    }
 
-    [Fact]
-    public void 可选依赖不算依赖者()
-    {
-        var catalog = new FakeCatalog(
+        // —— 步骤：可选依赖不算依赖者 ——
+        var optional = new FakeCatalog(
             Plugin("acme.a"),
             Plugin("acme.optional", optional: new() { ["acme.a"] = "^1.0.0" }));
 
-        Assert.Empty(PluginDependents.Of(catalog, Descriptor("acme.a", "acme.optional"), "acme.a"));
-    }
+        Assert.Empty(PluginDependents.Of(optional, Descriptor("acme.a", "acme.optional"), "acme.a"));
 
-    [Fact]
-    public void 没启用的依赖者不算()
-    {
-        var catalog = new FakeCatalog(
+        // —— 步骤：没启用的依赖者不算 ——
+        var partial = new FakeCatalog(
             Plugin("acme.a"),
             Plugin("acme.enabled", dependencies: new() { ["acme.a"] = "^1.0.0" }),
             Plugin("acme.disabled", dependencies: new() { ["acme.a"] = "^1.0.0" }));
 
-        var dependents = PluginDependents.Of(catalog, Descriptor("acme.a", "acme.enabled"), "acme.a");
-
-        Assert.Equal(["acme.enabled"], dependents);
+        Assert.Equal(["acme.enabled"], PluginDependents.Of(partial, Descriptor("acme.a", "acme.enabled"), "acme.a"));
     }
 
     private static ShellDescriptor Descriptor(params string[] ids) => new()

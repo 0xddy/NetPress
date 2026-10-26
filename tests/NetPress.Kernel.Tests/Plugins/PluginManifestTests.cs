@@ -2,6 +2,10 @@ using NetPress.Plugins;
 
 namespace NetPress.Kernel.Tests.Plugins;
 
+/// <summary>
+/// 插件清单：方案文档里的示例清单按快照解析；合法清单允许注释与尾随逗号、导出与替换声明通过、可从流读取；
+/// 不合法的 ID 被拒绝；清单错误一次全部报出（自依赖、缺必填、exports 必须是程序集简单名且不能导出主程序集与宿主共享程序集、replaces 必须是类型全名）。
+/// </summary>
 public sealed class PluginManifestTests
 {
     private const string Example = """
@@ -36,8 +40,9 @@ public sealed class PluginManifestTests
     }
 
     [Fact]
-    public void 允许注释与尾随逗号()
+    public async Task 合法清单允许注释尾随逗号导出与替换并可从流读取()
     {
+        // —— 步骤：允许注释与尾随逗号 ——
         var manifest = PluginManifest.Parse("""
             {
               // 注释
@@ -51,6 +56,29 @@ public sealed class PluginManifestTests
         Assert.Equal("acme.sample", manifest.Id);
         Assert.Empty(manifest.Dependencies);
         Assert.Empty(manifest.Permissions);
+
+        // —— 步骤：合法的导出与替换通过 ——
+        var exporting = PluginManifest.Parse("""
+            {
+              "id": "acme.events",
+              "name": "x",
+              "version": "1.0.0",
+              "assembly": "Acme.Events.dll",
+              "exports": [ "Acme.Events.Contracts" ],
+              "replaces": [ "NetPress.Contents.IContentStore" ]
+            }
+            """);
+
+        Assert.Equal(["Acme.Events.Contracts"], exporting.Exports);
+        Assert.Equal(["NetPress.Contents.IContentStore"], exporting.Replaces);
+
+        // —— 步骤：从流读取 ——
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Example));
+
+        var loaded = await PluginManifest.LoadAsync(stream, TestContext.Current.CancellationToken);
+
+        Assert.Equal("acme.events", loaded.Id);
+        Assert.Equal(["sdk:http.outbound", "sdk:db.schema", "sdk:jobs", "sdk:files.write"], loaded.Permissions);
     }
 
     [Theory]
@@ -69,101 +97,53 @@ public sealed class PluginManifestTests
     }
 
     [Fact]
-    public void 全部问题一次报出()
+    public void 清单错误一次报出并各有说法()
     {
-        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+        // —— 步骤：全部问题一次报出 ——
+        var all = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
             { "id": "bad", "name": " ", "version": "not-a-version", "assembly": "x.exe", "dependencies": { "also-bad": "*" } }
             """));
 
-        Assert.Equal(5, ex.Errors.Count);
-    }
+        Assert.Equal(5, all.Errors.Count);
 
-    [Fact]
-    public void 不能依赖自己()
-    {
-        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+        // —— 步骤：不能依赖（冲突）自己 ——
+        var self = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
             { "id": "acme.sample", "name": "x", "version": "1.0.0", "assembly": "x.dll", "conflicts": { "acme.sample": "*" } }
             """));
 
-        Assert.Single(ex.Errors);
-    }
+        Assert.Single(self.Errors);
 
-    [Fact]
-    public void 缺少必填字段是清单错误()
-    {
-        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""{ "id": "acme.sample" }"""));
+        // —— 步骤：缺少必填字段是清单错误 ——
+        var incomplete = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""{ "id": "acme.sample" }"""));
 
-        Assert.Contains("JSON", ex.Message, StringComparison.Ordinal);
-    }
+        Assert.Contains("JSON", incomplete.Message, StringComparison.Ordinal);
 
-    [Fact]
-    public void 导出的必须是程序集简单名()
-    {
-        // exports 写的是程序集名，不是文件名：带 .dll 就说明把包里的条目名抄过来了
-        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+        // —— 步骤：exports 写的是程序集名，不是文件名：带 .dll 就说明把包里的条目名抄过来了 ——
+        var fileName = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
             { "id": "acme.events", "name": "x", "version": "1.0.0", "assembly": "Acme.Events.dll", "exports": [ "Acme.Events.Contracts.dll" ] }
             """));
 
-        Assert.Contains(ex.Errors, static e => e.Contains("exports", StringComparison.Ordinal));
-    }
+        Assert.Contains(fileName.Errors, static e => e.Contains("exports", StringComparison.Ordinal));
 
-    [Fact]
-    public void 主程序集不能导出()
-    {
-        // 导出主程序集等于把整个插件暴露给依赖方，契约要放到单独的程序集里
-        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+        // —— 步骤：导出主程序集等于把整个插件暴露给依赖方，契约要放到单独的程序集里 ——
+        var main = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
             { "id": "acme.events", "name": "x", "version": "1.0.0", "assembly": "Acme.Events.dll", "exports": [ "Acme.Events" ] }
             """));
 
-        Assert.Contains("主程序集", Assert.Single(ex.Errors), StringComparison.Ordinal);
-    }
+        Assert.Contains("主程序集", Assert.Single(main.Errors), StringComparison.Ordinal);
 
-    [Fact]
-    public void 宿主的共享程序集不能导出()
-    {
-        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+        // —— 步骤：宿主的共享程序集不能导出 ——
+        var shared = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
             { "id": "acme.events", "name": "x", "version": "1.0.0", "assembly": "Acme.Events.dll", "exports": [ "NetPress.Sdk" ] }
             """));
 
-        Assert.Contains("共享程序集", Assert.Single(ex.Errors), StringComparison.Ordinal);
-    }
+        Assert.Contains("共享程序集", Assert.Single(shared.Errors), StringComparison.Ordinal);
 
-    [Fact]
-    public void 替换声明必须是类型全名()
-    {
-        var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
+        // —— 步骤：替换声明必须是类型全名 ——
+        var replaces = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
             { "id": "acme.events", "name": "x", "version": "1.0.0", "assembly": "Acme.Events.dll", "replaces": [ "Foo" ] }
             """));
 
-        Assert.Contains("replaces", Assert.Single(ex.Errors), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void 合法的导出与替换通过()
-    {
-        var manifest = PluginManifest.Parse("""
-            {
-              "id": "acme.events",
-              "name": "x",
-              "version": "1.0.0",
-              "assembly": "Acme.Events.dll",
-              "exports": [ "Acme.Events.Contracts" ],
-              "replaces": [ "NetPress.Contents.IContentStore" ]
-            }
-            """);
-
-        Assert.Equal(["Acme.Events.Contracts"], manifest.Exports);
-        Assert.Equal(["NetPress.Contents.IContentStore"], manifest.Replaces);
-    }
-
-    [Fact]
-    public async Task 从流读取()
-    {
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Example));
-
-        var manifest = await PluginManifest.LoadAsync(stream, TestContext.Current.CancellationToken);
-
-        Assert.Equal("acme.events", manifest.Id);
-        Assert.Equal(["sdk:http.outbound", "sdk:db.schema", "sdk:jobs", "sdk:files.write"], manifest.Permissions);
+        Assert.Contains("replaces", Assert.Single(replaces.Errors), StringComparison.Ordinal);
     }
 }

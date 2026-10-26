@@ -57,18 +57,22 @@ public sealed class FailingMigrationPlugin : Plugin
     }
 }
 
-/// <summary>Shell 构建的迁移步（冻结之后、就绪之前）：按顺序各开一个作用域执行、失败带着插件 ID 让构建失败、在分布式锁里串行。</summary>
+/// <summary>
+/// Shell 构建的迁移步（冻结之后、就绪之前）：按顺序各开一个作用域执行、失败带着插件 ID 让构建失败而旧 Shell 继续服务；
+/// 启动时迁移失败退回安全模式；在分布式锁里串行，锁被占着时等到放锁。
+/// </summary>
 public sealed class PluginMigrationStepTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 登记的迁移在就绪之前依次执行()
+    public async Task 登记的迁移在就绪之前依次执行_迁移失败时构建失败并指出插件()
     {
         var recorder = new Recorder();
         await using var fixture = new ShellFixture();
         await using var site = await CreateAsync(fixture, recorder, [typeof(MigratingPlugin)]);
 
+        // —— 步骤：登记的迁移在冻结之后、就绪之前依次执行，报告里记下耗时 ——
         Assert.Equal(["migrate:first:True", "migrate:second:True", "ready:1"], recorder.Events);
 
         var migrations = site.Shell.Report.Migrations;
@@ -80,17 +84,11 @@ public sealed class PluginMigrationStepTests
         Assert.Contains(ShellBuildStep.Migrate, steps);
         Assert.True(steps.IndexOf(ShellBuildStep.Freeze) < steps.IndexOf(ShellBuildStep.Migrate), "迁移应当在冻结之后");
         Assert.True(steps.IndexOf(ShellBuildStep.Migrate) < steps.IndexOf(ShellBuildStep.Ready), "迁移应当在就绪之前");
-    }
 
-    [Fact]
-    public async Task 迁移失败时构建失败并指出插件()
-    {
-        var recorder = new Recorder();
-        await using var fixture = new ShellFixture();
-        await using var site = await CreateAsync(fixture, recorder, [typeof(AlphaPlugin)]);
+        // —— 步骤：迁移失败时构建失败并指出插件，旧 Shell 继续服务 ——
         var before = site.Shell;
 
-        var result = await site.ReloadAsync([typeof(AlphaPlugin), TestPlugin.Of<FailingMigrationPlugin>(origin: PluginOrigin.Development)], Ct);
+        var result = await site.ReloadAsync([typeof(MigratingPlugin), TestPlugin.Of<FailingMigrationPlugin>(origin: PluginOrigin.Development)], Ct);
 
         Assert.False(result.Succeeded);
         Assert.Equal(ShellBuildStep.Migrate, result.Error!.Step);
@@ -101,24 +99,21 @@ public sealed class PluginMigrationStepTests
     }
 
     [Fact]
-    public async Task 启动时迁移失败退回安全模式()
+    public async Task 启动时迁移失败退回安全模式_分布式锁被占着时构建等到放锁()
     {
-        var recorder = new Recorder();
         await using var fixture = new ShellFixture();
-        await using var site = await CreateAsync(fixture, recorder, [typeof(AlphaPlugin), TestPlugin.Of<FailingMigrationPlugin>(origin: PluginOrigin.Development)]);
 
-        Assert.True(site.Shell.IsSafeMode);
-        Assert.Equal(ShellBuildStep.Migrate, site.ShellHost.SafeMode!.Error.Step);
-        Assert.Equal(TestPlugin.IdOf<FailingMigrationPlugin>(), site.ShellHost.SafeMode.Error.PluginId);
-        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
-    }
+        // —— 步骤：启动时迁移失败退回安全模式 ——
+        await using var safe = await CreateAsync(fixture, new Recorder(), [typeof(AlphaPlugin), TestPlugin.Of<FailingMigrationPlugin>(origin: PluginOrigin.Development)]);
 
-    [Fact]
-    public async Task 分布式锁被占着时构建等到放锁()
-    {
+        Assert.True(safe.Shell.IsSafeMode);
+        Assert.Equal(ShellBuildStep.Migrate, safe.ShellHost.SafeMode!.Error.Step);
+        Assert.Equal(TestPlugin.IdOf<FailingMigrationPlugin>(), safe.ShellHost.SafeMode.Error.PluginId);
+        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>()], safe.Shell.Plugins.Select(static p => p.Context.Id));
+
+        // —— 步骤：分布式锁被占着时迁移步不往下走，放锁后构建完成 ——
         var recorder = new Recorder();
         var migrationLock = new InProcessLock();
-        await using var fixture = new ShellFixture();
         await using var site = await CreateAsync(fixture, recorder, [typeof(AlphaPlugin)], migrationLock);
 
         var handle = await migrationLock.AcquireAsync("netpress:migrations", Ct);

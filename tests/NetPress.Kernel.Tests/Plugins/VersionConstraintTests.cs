@@ -3,6 +3,7 @@ using NuGet.Versioning;
 
 namespace NetPress.Kernel.Tests.Plugins;
 
+/// <summary>版本约束：常见写法翻译成 NuGet 区间后按预期匹配、不支持的写法被拒绝、翻译结果就是 NuGet 区间、清单校验约束写法。</summary>
 public sealed class VersionConstraintTests
 {
     [Theory]
@@ -69,19 +70,17 @@ public sealed class VersionConstraintTests
     }
 
     [Fact]
-    public void 翻译结果是NuGet区间()
+    public void 翻译结果是NuGet区间且清单校验约束写法()
     {
+        // —— 步骤：翻译结果是 NuGet 区间 ——
         var range = VersionConstraint.Parse("^1.2.3");
 
         Assert.Equal("[1.2.3, 2.0.0)", range.ToString());
         Assert.Equal("[1.2.3, 1.3.0)", VersionConstraint.Parse("~1.2.3").ToString());
         Assert.Equal("[1.0.0, 2.0.0)", VersionConstraint.Parse(">=1.0.0 <2.0.0").ToString());
         Assert.Equal("[1.2.0, 1.2.0]", VersionConstraint.Parse("1.2.0").ToString());
-    }
 
-    [Fact]
-    public void 清单校验约束写法()
-    {
+        // —— 步骤：清单校验约束写法 ——
         var ex = Assert.Throws<PluginManifestException>(() => PluginManifest.Parse("""
             { "id": "acme.sample", "name": "x", "version": "1.0.0", "assembly": "x.dll", "requires": { "netpress": "latest" }, "dependencies": { "acme.other": "^^1" } }
             """));

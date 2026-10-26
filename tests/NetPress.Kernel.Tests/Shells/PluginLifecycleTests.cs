@@ -45,144 +45,123 @@ public sealed class ThrowingLifecyclePlugin : Plugin
 }
 
 /// <summary>
-/// 生命周期回调以持久化的激活状态为准（<see cref="IPluginStateStore"/>）：首次启用、重启不回调、停用与再启用、
-/// 版本变化走升级、回调抛异常只记日志、状态存储读不出来时整个跳过。
+/// 生命周期回调以持久化的激活状态为准（<see cref="IPluginStateStore"/>）：首次启用带首次标记并写下状态、停用回调在旧 Shell 里、再启用不算首次、
+/// 带着状态重启不回调；状态里的版本更旧走升级回调、更新时只改记录并清掉「上一版本」、宿主没在跑时被拿掉的插件只改记录；
+/// 回调抛异常只记日志不影响切换、状态存储读不出来时整个跳过并告警。
 /// </summary>
 public sealed class PluginLifecycleTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 首次启用回调带首次标记并写下状态()
+    public async Task 首次启用带首次标记_停用再启用不算首次_带着状态重启不再回调()
     {
         var states = new MemoryPluginStateStore();
-        var recorder = new Recorder();
-        await using var fixture = new ShellFixture();
-        await using var site = await CreateAsync(fixture, states, recorder, [typeof(LifecycleRecorderPlugin)]);
+        var id = TestPlugin.IdOf<LifecycleRecorderPlugin>();
 
-        Assert.Equal(["activated:1.0.0:first"], recorder.Events);
-
-        var state = (await states.LoadAsync(Ct))[TestPlugin.IdOf<LifecycleRecorderPlugin>()];
-        Assert.Equal(SemanticVersion.Parse("1.0.0"), state.Version);
-        Assert.True(state.IsActive);
-        Assert.Equal(fixture.Clock.GetUtcNow(), state.FirstActivatedAt);
-        Assert.Equal(state.FirstActivatedAt, state.ActivatedAt);
-    }
-
-    [Fact]
-    public async Task 带着状态重启时不再回调()
-    {
-        // 同一个状态存储换一个宿主：相当于进程重启，已启用且版本相同的插件不该再收到启用回调
-        var states = new MemoryPluginStateStore();
         await using (var first = new ShellFixture())
         {
-            await using var booted = await CreateAsync(first, states, new Recorder(), [typeof(LifecycleRecorderPlugin)]);
-            Assert.True(booted.ShellHost.IsReady);
+            var recorder = new Recorder();
+            await using var site = await CreateAsync(first, states, recorder, [typeof(AlphaPlugin), typeof(LifecycleRecorderPlugin)]);
+
+            // —— 步骤：首次启用回调带首次标记并写下状态 ——
+            Assert.Equal(["activated:1.0.0:first"], recorder.Events);
+
+            var state = (await states.LoadAsync(Ct))[id];
+            Assert.Equal(SemanticVersion.Parse("1.0.0"), state.Version);
+            Assert.True(state.IsActive);
+            Assert.Equal(first.Clock.GetUtcNow(), state.FirstActivatedAt);
+            Assert.Equal(state.FirstActivatedAt, state.ActivatedAt);
+
+            // —— 步骤：停用回调在旧 Shell 里，状态改成停用 ——
+            var disabled = await site.ReloadAsync([typeof(AlphaPlugin)], Ct);
+            Assert.True(disabled.Succeeded, disabled.Error?.Message);
+            await disabled.Retirement!.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+            Assert.Equal(["activated:1.0.0:first", "deactivating:1.0.0"], recorder.Events);
+            Assert.False((await states.LoadAsync(Ct))[id].IsActive);
+
+            // —— 步骤：再启用不算首次 ——
+            var again = await site.ReloadAsync([typeof(AlphaPlugin), typeof(LifecycleRecorderPlugin)], Ct);
+            Assert.True(again.Succeeded, again.Error?.Message);
+
+            Assert.Equal("activated:1.0.0:again", recorder.Events[^1]);
+            Assert.True((await states.LoadAsync(Ct))[id].IsActive);
         }
 
-        var recorder = new Recorder();
+        // —— 步骤：同一个状态存储换一个宿主：相当于进程重启，已启用且版本相同的插件不该再收到启用回调 ——
+        var restarted = new Recorder();
         await using var fixture = new ShellFixture();
-        await using var site = await CreateAsync(fixture, states, recorder, [typeof(LifecycleRecorderPlugin)]);
+        await using var rebooted = await CreateAsync(fixture, states, restarted, [typeof(LifecycleRecorderPlugin)]);
 
-        Assert.Empty(recorder.Events);
-        Assert.True((await states.LoadAsync(Ct))[TestPlugin.IdOf<LifecycleRecorderPlugin>()].IsActive);
-    }
-
-    [Fact]
-    public async Task 停用回调在旧Shell里再启用不算首次()
-    {
-        var states = new MemoryPluginStateStore();
-        var recorder = new Recorder();
-        var id = TestPlugin.IdOf<LifecycleRecorderPlugin>();
-        await using var fixture = new ShellFixture();
-        await using var site = await CreateAsync(fixture, states, recorder, [typeof(AlphaPlugin), typeof(LifecycleRecorderPlugin)]);
-
-        Assert.Equal(["activated:1.0.0:first"], recorder.Events);
-
-        var disabled = await site.ReloadAsync([typeof(AlphaPlugin)], Ct);
-        Assert.True(disabled.Succeeded, disabled.Error?.Message);
-        await disabled.Retirement!.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-
-        Assert.Equal(["activated:1.0.0:first", "deactivating:1.0.0"], recorder.Events);
-        Assert.False((await states.LoadAsync(Ct))[id].IsActive);
-
-        var again = await site.ReloadAsync([typeof(AlphaPlugin), typeof(LifecycleRecorderPlugin)], Ct);
-        Assert.True(again.Succeeded, again.Error?.Message);
-
-        Assert.Equal("activated:1.0.0:again", recorder.Events[^1]);
+        Assert.True(rebooted.ShellHost.IsReady);
+        Assert.Empty(restarted.Events);
         Assert.True((await states.LoadAsync(Ct))[id].IsActive);
     }
 
     [Fact]
-    public async Task 状态里的版本更旧时走升级回调()
+    public async Task 状态里的版本更旧走升级_更新时只改记录_拿掉的插件只改记录()
     {
-        var states = new MemoryPluginStateStore();
-        var recorder = new Recorder();
         var id = TestPlugin.IdOf<LifecycleRecorderPlugin>();
         await using var fixture = new ShellFixture();
+
+        // —— 步骤：状态里的版本更旧时走升级回调 ——
+        var upgrading = new MemoryPluginStateStore();
+        var upgraded = new Recorder();
         var installed = fixture.Clock.GetUtcNow() - TimeSpan.FromDays(7);
-        await states.SaveAsync(new PluginState(id, SemanticVersion.Parse("1.0.0"), installed, installed, true), Ct);
+        await upgrading.SaveAsync(new PluginState(id, SemanticVersion.Parse("1.0.0"), installed, installed, true), Ct);
 
-        await using var site = await CreateAsync(fixture, states, recorder, [TestPlugin.Of<LifecycleRecorderPlugin>(static m => m.Version = "2.0.0")]);
+        await using (var site = await CreateAsync(fixture, upgrading, upgraded, [TestPlugin.Of<LifecycleRecorderPlugin>(static m => m.Version = "2.0.0")]))
+        {
+            Assert.Equal(["upgraded:1.0.0>2.0.0:previous=1.0.0"], upgraded.Events);
 
-        Assert.Equal(["upgraded:1.0.0>2.0.0:previous=1.0.0"], recorder.Events);
+            var state = (await upgrading.LoadAsync(Ct))[id];
+            Assert.Equal(SemanticVersion.Parse("2.0.0"), state.Version);
+            Assert.True(state.IsActive);
+            Assert.Equal(installed, state.FirstActivatedAt);
+            Assert.Equal(fixture.Clock.GetUtcNow(), state.ActivatedAt);
+        }
 
-        var state = (await states.LoadAsync(Ct))[id];
-        Assert.Equal(SemanticVersion.Parse("2.0.0"), state.Version);
-        Assert.True(state.IsActive);
-        Assert.Equal(installed, state.FirstActivatedAt);
-        Assert.Equal(fixture.Clock.GetUtcNow(), state.ActivatedAt);
-    }
-
-    [Fact]
-    public async Task 状态里的版本更新时只改记录不回调()
-    {
-        // 回滚：装回旧版本（状态里记的版本更新），按设计不回调，只把记录改成现在这个版本，并清掉「上一版本」（再回滚是空操作，不来回翻）
-        var states = new MemoryPluginStateStore();
-        var recorder = new Recorder();
-        var id = TestPlugin.IdOf<LifecycleRecorderPlugin>();
-        await using var fixture = new ShellFixture();
-        var upgraded = fixture.Clock.GetUtcNow() - TimeSpan.FromDays(1);
-        await states.SaveAsync(
-            new PluginState(id, SemanticVersion.Parse("2.0.0"), upgraded, upgraded, true) { PreviousVersion = SemanticVersion.Parse("1.0.0") },
+        // —— 步骤：回滚：装回旧版本（状态里记的版本更新），按设计不回调，只把记录改成现在这个版本，并清掉「上一版本」（再回滚是空操作，不来回翻） ——
+        var rolling = new MemoryPluginStateStore();
+        var rolled = new Recorder();
+        var before = fixture.Clock.GetUtcNow() - TimeSpan.FromDays(1);
+        await rolling.SaveAsync(
+            new PluginState(id, SemanticVersion.Parse("2.0.0"), before, before, true) { PreviousVersion = SemanticVersion.Parse("1.0.0") },
             Ct);
 
-        await using var site = await CreateAsync(fixture, states, recorder, [typeof(LifecycleRecorderPlugin)]);
+        await using (var site = await CreateAsync(fixture, rolling, rolled, [typeof(LifecycleRecorderPlugin)]))
+        {
+            Assert.Empty(rolled.Events);
 
-        Assert.Empty(recorder.Events);
+            var state = (await rolling.LoadAsync(Ct))[id];
+            Assert.Equal(SemanticVersion.Parse("1.0.0"), state.Version);
+            Assert.Null(state.PreviousVersion);
+            Assert.True(state.IsActive);
+            Assert.Equal(before, state.FirstActivatedAt);
+            Assert.Equal(fixture.Clock.GetUtcNow(), state.ActivatedAt);
+        }
 
-        var state = (await states.LoadAsync(Ct))[id];
-        Assert.Equal(SemanticVersion.Parse("1.0.0"), state.Version);
-        Assert.Null(state.PreviousVersion);
-        Assert.True(state.IsActive);
-        Assert.Equal(upgraded, state.FirstActivatedAt);
-        Assert.Equal(fixture.Clock.GetUtcNow(), state.ActivatedAt);
+        // —— 步骤：记录为启用，但新 Shell 里没有：没有实例可回调，只把记录改成停用 ——
+        var removing = new MemoryPluginStateStore();
+        var removed = new Recorder();
+        var now = fixture.Clock.GetUtcNow();
+        await removing.SaveAsync(new PluginState(id, SemanticVersion.Parse("1.0.0"), now, now, true), Ct);
+
+        await using var without = await CreateAsync(fixture, removing, removed, [typeof(AlphaPlugin)]);
+
+        Assert.Empty(removed.Events);
+        Assert.False((await removing.LoadAsync(Ct))[id].IsActive);
     }
 
     [Fact]
-    public async Task 宿主没在跑的时候被拿掉的插件只改记录()
+    public async Task 回调抛异常不影响切换只记日志_状态存储读不出来时整个跳过并告警()
     {
-        // 记录为启用，但新 Shell 里没有：没有实例可回调，只把记录改成停用
-        var states = new MemoryPluginStateStore();
-        var recorder = new Recorder();
-        var id = TestPlugin.IdOf<LifecycleRecorderPlugin>();
         await using var fixture = new ShellFixture();
-        var before = fixture.Clock.GetUtcNow();
-        await states.SaveAsync(new PluginState(id, SemanticVersion.Parse("1.0.0"), before, before, true), Ct);
 
-        await using var site = await CreateAsync(fixture, states, recorder, [typeof(AlphaPlugin)]);
-
-        Assert.Empty(recorder.Events);
-        Assert.False((await states.LoadAsync(Ct))[id].IsActive);
-    }
-
-    [Fact]
-    public async Task 回调抛异常不影响切换只记日志()
-    {
+        // —— 步骤：回调抛异常不影响切换，只记一条错误日志 ——
         var sink = new LogSink();
-        var recorder = new Recorder();
-        await using var fixture = new ShellFixture();
-        await using var site = await CreateAsync(fixture, new MemoryPluginStateStore(), recorder, [typeof(AlphaPlugin)], sink);
+        await using var site = await CreateAsync(fixture, new MemoryPluginStateStore(), new Recorder(), [typeof(AlphaPlugin)], sink);
 
         var result = await site.ReloadAsync([typeof(AlphaPlugin), typeof(ThrowingLifecyclePlugin)], Ct);
 
@@ -191,21 +170,16 @@ public sealed class PluginLifecycleTests
         var failure = Assert.Single(sink.Entries, static e => e.Level == LogLevel.Error && e.Message.Contains("OnActivatedAsync", StringComparison.Ordinal));
         Assert.Contains(TestPlugin.IdOf<ThrowingLifecyclePlugin>(), failure.Message, StringComparison.Ordinal);
         Assert.IsType<InvalidOperationException>(failure.Exception);
-    }
 
-    [Fact]
-    public async Task 状态存储读不出来时整个跳过并告警()
-    {
-        var sink = new LogSink();
+        // —— 步骤：状态存储读不出来时整个跳过并告警，站点照常就绪 ——
+        var unavailable = new LogSink();
         var recorder = new Recorder();
-        await using var fixture = new ShellFixture();
+        await using var skipped = await CreateAsync(fixture, new UnavailableStateStore(), recorder, [typeof(LifecycleRecorderPlugin)], unavailable);
 
-        await using var site = await CreateAsync(fixture, new UnavailableStateStore(), recorder, [typeof(LifecycleRecorderPlugin)], sink);
-
-        Assert.True(site.ShellHost.IsReady);
-        Assert.False(site.Shell.IsSafeMode);
+        Assert.True(skipped.ShellHost.IsReady);
+        Assert.False(skipped.Shell.IsSafeMode);
         Assert.Empty(recorder.Events);
-        Assert.Single(sink.Entries, static e => e.Level == LogLevel.Warning && e.Message.Contains("插件激活状态", StringComparison.Ordinal));
+        Assert.Single(unavailable.Entries, static e => e.Level == LogLevel.Warning && e.Message.Contains("插件激活状态", StringComparison.Ordinal));
     }
 
     private static Task<TestSite> CreateAsync(

@@ -2,22 +2,23 @@ using NetPress.Hooks;
 
 namespace NetPress.Kernel.Tests.Hooks;
 
+/// <summary>
+/// 钩子的值类型：带键钩子按键取槽位（同键同槽位、槽位记父钩子与键、四种带键钩子都能取、空名字与空键被拒绝）；
+/// 接管结果的已处理 / 未处理；可否决参数记录全部理由、空理由被拒绝。
+/// </summary>
 public sealed class HookKeyTests
 {
     [Fact]
-    public void 带键钩子的同一个键返回同一个槽位()
+    public void 带键钩子按键取槽位并记录父钩子与键()
     {
-        var hook = new KeyedActionHook<string>("test.saved");
+        // —— 步骤：同一个键返回同一个槽位 ——
+        var action = new KeyedActionHook<string>("test.saved");
 
-        Assert.Same(hook.For("post"), hook.For("post"));
-        Assert.NotSame(hook.For("post"), hook.For("page"));
-    }
+        Assert.Same(action.For("post"), action.For("post"));
+        Assert.NotSame(action.For("post"), action.For("page"));
 
-    [Fact]
-    public void 槽位记录父钩子与键()
-    {
+        // —— 步骤：槽位记录父钩子与键 ——
         var hook = new KeyedFilterHook<string, int>("test.title");
-
         var slot = hook.For("event");
 
         Assert.False(hook.IsKeyed);
@@ -27,27 +28,22 @@ public sealed class HookKeyTests
         Assert.Equal("event", slot.Key);
         Assert.Equal("test.title", slot.Name);
         Assert.Equal("test.title[event]", slot.ToString());
-    }
 
-    [Fact]
-    public void 四种带键钩子都能按键取槽位()
-    {
+        // —— 步骤：四种带键钩子都能按键取槽位 ——
         Assert.Equal("a[k]", new KeyedActionHook<int>("a").For("k").ToString());
         Assert.Equal("f[k]", new KeyedFilterHook<int, int>("f").For("k").ToString());
         Assert.Equal("af[k]", new KeyedAsyncFilterHook<int, int>("af").For("k").ToString());
         Assert.Equal("t[k]", new KeyedTakeoverHook<int, int>("t").For("k").ToString());
-    }
 
-    [Fact]
-    public void 空名字与空键被拒绝()
-    {
+        // —— 步骤：空名字与空键被拒绝 ——
         Assert.Throws<ArgumentException>(() => new ActionHook<int>(" "));
         Assert.Throws<ArgumentException>(() => new KeyedActionHook<int>("x").For(""));
     }
 
     [Fact]
-    public void 接管结果()
+    public void 接管结果与可否决参数()
     {
+        // —— 步骤：接管结果 ——
         var handled = Takeover.Handled(42);
         var unhandled = Takeover.Unhandled<int>();
 
@@ -55,11 +51,8 @@ public sealed class HookKeyTests
         Assert.Equal(42, handled.Value);
         Assert.False(unhandled.Handled);
         Assert.Equal(default, unhandled.Value);
-    }
 
-    [Fact]
-    public void 可否决参数记录全部理由()
-    {
+        // —— 步骤：可否决参数记录全部理由 ——
         var args = new SavingArgs("草稿");
 
         Assert.False(args.IsVetoed);
