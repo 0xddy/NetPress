@@ -8,9 +8,10 @@ using NetPress.Kernel.Tests.Plugins;
 namespace NetPress.Kernel.Tests.Packages;
 
 /// <summary>
-/// 插件包与主题包共用的包管线：落盘（大小上限、期望哈希）、从本地源取包（最新稳定版、指定版本、没有、没有源）、
-/// 没有 nuspec 的普通 zip（签名按没签名处理、读不出 nuspec）、nuspec 的 packageTypes 与标签、按 packageType / 标签搜、
-/// 安全解包（越界、非法路径、剥顶级目录、lib 平铺、跳过的条目、保留文件名、文件数与大小上限、整体替换、目录被占用时不动）、程序集审计、读已安装元数据跳过暂存目录。
+/// 插件包与主题包共用的包管线：落盘（大小上限、期望哈希）与从本地源取包（最新稳定版、指定版本、没有、没有源、哈希不符）、按 packageType / 标签搜；
+/// nuspec 的 packageTypes 与标签、没有 nuspec 的普通 zip（签名按没签名处理、读不出 nuspec、不是 zip 的签名错误）；
+/// 安全解包（越界、非法路径、剥顶级目录、lib 平铺、跳过的条目、保留文件名、文件数与大小上限）；整体替换、目录被占用时不动；
+/// 程序集审计、读已安装元数据跳过暂存目录。
 /// </summary>
 public sealed class PackagePipelineTests : IDisposable
 {
@@ -22,8 +23,9 @@ public sealed class PackagePipelineTests : IDisposable
     public void Dispose() => TestFeed.Cleanup(_root);
 
     [Fact]
-    public async Task 落盘时限大小并比对期望哈希()
+    public async Task 落盘限大小比哈希_本地源取包与按类型标签搜()
     {
+        // —— 步骤：落盘时限大小并比对期望哈希 ——
         var package = Zip(("theme.json", "{}"), ("assets/main.css", new string('x', 4096)));
         var pipeline = Pipeline();
 
@@ -39,59 +41,18 @@ public sealed class PackagePipelineTests : IDisposable
             Assert.False(File.Exists(path), "释放后应删掉临时文件");
         }
 
-        using var hash = await pipeline.SpoolAsync(new MemoryStream(package), "deadbeef", cancellationToken: Ct);
-        Assert.Equal("hash", hash.Error!.Code);
-        Assert.Equal(TestPackages.Sha256(package), hash.Sha256);
+        using var badHash = await pipeline.SpoolAsync(new MemoryStream(package), "deadbeef", cancellationToken: Ct);
+        Assert.Equal("hash", badHash.Error!.Code);
+        Assert.Equal(TestPackages.Sha256(package), badHash.Sha256);
 
         using var tooLarge = await Pipeline(static o => o.MaxPackageSize = 1024).SpoolAsync(new MemoryStream(package), cancellationToken: Ct);
         Assert.Equal("too-large", tooLarge.Error!.Code);
         Assert.Null(tooLarge.Sha256);
-    }
 
-    [Fact]
-    public async Task 没有nuspec的普通zip按没签名处理()
-    {
-        var path = Write("plain.zip", Zip(("theme.json", "{}"), ("templates/index.liquid", "hi")));
-
-        var findings = new List<PluginAuditFinding>();
-        Assert.Null(await Pipeline().VerifySignatureAsync(path, findings, Ct));
-        Assert.Empty(findings);
-
-        var required = new List<PluginAuditFinding>();
-        Assert.Null(await Pipeline(static o => o.RequireSignedPackages = true).VerifySignatureAsync(path, required, Ct));
-        var error = Assert.Single(required);
-        Assert.Equal(PluginAuditSeverity.Error, error.Severity);
-        Assert.Equal("signature", error.Code);
-
-        Assert.Null(await PackagePipeline.ReadNuspecAsync(path, Ct));
-
-        // 根本不是 zip：签名读不出来是错误
-        var garbage = Write("garbage.nupkg", Encoding.UTF8.GetBytes("not a zip"));
-        var broken = new List<PluginAuditFinding>();
-        await Pipeline().VerifySignatureAsync(garbage, broken, Ct);
-        Assert.Equal("signature", Assert.Single(broken).Code);
-    }
-
-    [Fact]
-    public async Task nuspec读出包类型与标签()
-    {
-        var theme = Write("theme.nupkg", ThemePackage("1.2.0"));
-
-        var nuspec = await PackagePipeline.ReadNuspecAsync(theme, Ct);
-
-        Assert.NotNull(nuspec);
-        Assert.Equal(ThemeId, nuspec.Id);
-        Assert.Equal("1.2.0", nuspec.Version);
-        Assert.Equal([PackagePipeline.ThemePackageType], nuspec.PackageTypes);
-        Assert.Contains(PackagePipeline.ThemeTag, nuspec.Tags);
-    }
-
-    [Fact]
-    public async Task 本地源取包与按类型或标签搜()
-    {
+        // —— 步骤：本地源取包：最新稳定版、指定版本、没有、没有源、哈希不符 ——
         var feed = TestFeed.WriteFeed(_root, "1.0.0", "1.1.0", "2.0.0-preview.1");
         File.WriteAllBytes(Path.Combine(feed, $"{ThemeId}.1.0.0.nupkg"), ThemePackage("1.0.0"));
-        var pipeline = Pipeline(o => o.Sources.Add(new PluginSourceOptions { Name = "local", Url = feed }));
+        pipeline = Pipeline(o => o.Sources.Add(new PluginSourceOptions { Name = "local", Url = feed }));
 
         using (var latest = await pipeline.FetchAsync(TestFeed.PluginId, cancellationToken: Ct))
         {
@@ -116,6 +77,7 @@ public sealed class PackagePipelineTests : IDisposable
         Assert.Equal("hash", hash.Error!.Code);
         Assert.NotNull(hash.Sha256);
 
+        // —— 步骤：按 packageType / 标签搜，列版本 ——
         var themes = await pipeline.SearchAsync("acme", packageType: PackagePipeline.ThemePackageType, tag: PackagePipeline.ThemeTag, cancellationToken: Ct);
         Assert.Equal([ThemeId], themes.Select(static p => p.Id));
 
@@ -131,11 +93,48 @@ public sealed class PackagePipelineTests : IDisposable
     }
 
     [Fact]
-    public async Task 越界与非法路径整个作废()
+    public async Task nuspec读出包类型与标签_没有nuspec的普通zip按没签名处理()
+    {
+        // —— 步骤：nuspec 读出包类型与标签 ——
+        var theme = Write("theme.nupkg", ThemePackage("1.2.0"));
+
+        var nuspec = await PackagePipeline.ReadNuspecAsync(theme, Ct);
+
+        Assert.NotNull(nuspec);
+        Assert.Equal(ThemeId, nuspec.Id);
+        Assert.Equal("1.2.0", nuspec.Version);
+        Assert.Equal([PackagePipeline.ThemePackageType], nuspec.PackageTypes);
+        Assert.Contains(PackagePipeline.ThemeTag, nuspec.Tags);
+
+        // —— 步骤：没有 nuspec 的普通 zip 按没签名处理，要求签名时是错误，读不出 nuspec ——
+        var path = Write("plain.zip", Zip(("theme.json", "{}"), ("templates/index.liquid", "hi")));
+
+        var findings = new List<PluginAuditFinding>();
+        Assert.Null(await Pipeline().VerifySignatureAsync(path, findings, Ct));
+        Assert.Empty(findings);
+
+        var required = new List<PluginAuditFinding>();
+        Assert.Null(await Pipeline(static o => o.RequireSignedPackages = true).VerifySignatureAsync(path, required, Ct));
+        var error = Assert.Single(required);
+        Assert.Equal(PluginAuditSeverity.Error, error.Severity);
+        Assert.Equal("signature", error.Code);
+
+        Assert.Null(await PackagePipeline.ReadNuspecAsync(path, Ct));
+
+        // —— 步骤：根本不是 zip：签名读不出来是错误 ——
+        var garbage = Write("garbage.nupkg", Encoding.UTF8.GetBytes("not a zip"));
+        var broken = new List<PluginAuditFinding>();
+        await Pipeline().VerifySignatureAsync(garbage, broken, Ct);
+        Assert.Equal("signature", Assert.Single(broken).Code);
+    }
+
+    [Fact]
+    public async Task 安全解包_越界作废_剥顶级目录_lib平铺_文件数与大小超限()
     {
         var pipeline = Pipeline();
         var target = Path.Combine(_root, "themes", ThemeId, "1.0.0");
 
+        // —— 步骤：越界与非法路径整个作废，暂存目录也清掉 ——
         var slip = await pipeline.ExtractAsync(Write("slip.zip", Zip(("theme.json", "{}"), ("../../evil.txt", "boom"))), target, cancellationToken: Ct);
         Assert.False(slip.Succeeded);
         Assert.Equal("layout", slip.Error!.Code);
@@ -148,12 +147,9 @@ public sealed class PackagePipelineTests : IDisposable
         Assert.Equal("layout", garbage.Error!.Code);
 
         Assert.False(Directory.Exists(target));
-        Assert.Empty(Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(target)!));   // 暂存目录也清掉了
-    }
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(target)!));
 
-    [Fact]
-    public async Task 剥掉唯一顶级目录并跳过元数据条目()
-    {
+        // —— 步骤：剥掉唯一顶级目录并跳过元数据条目 ——
         var package = Write("wp-style.zip", Zip(
             ($"{ThemeId}/theme.json", "{}"),
             ($"{ThemeId}/assets/main.css", "body{}"),
@@ -167,70 +163,64 @@ public sealed class PackagePipelineTests : IDisposable
         Assert.Null(PackagePipeline.FindTopFolder(["theme.json", "assets/main.css"]));
         Assert.Null(PackagePipeline.FindTopFolder(["a/theme.json", "b/main.css"]));
 
-        var target = Path.Combine(_root, "themes", ThemeId, "1.0.0");
-        var result = await Pipeline().ExtractAsync(package, target, new PackageExtractOptions { StripPrefix = top }, Ct);
+        var stripped = await pipeline.ExtractAsync(package, target, new PackageExtractOptions { StripPrefix = top }, Ct);
 
-        Assert.True(result.Succeeded, result.Error?.Message);
-        Assert.Equal(2, result.Files);
+        Assert.True(stripped.Succeeded, stripped.Error?.Message);
+        Assert.Equal(2, stripped.Files);
         Assert.True(File.Exists(Path.Combine(target, "theme.json")));
         Assert.True(File.Exists(Path.Combine(target, "assets", "main.css")));
         Assert.False(Directory.Exists(Path.Combine(target, "__MACOSX")));
         Assert.False(File.Exists(Path.Combine(target, "install.json")), "包里带的 install.json 不能冒充安装元数据");
         Assert.False(File.Exists(Path.Combine(target, "[Content_Types].xml")));
-    }
 
-    [Fact]
-    public async Task lib按目标框架平铺并排除指定条目还写元数据()
-    {
-        var package = Write("lib.nupkg", Zip(
+        // —— 步骤：lib 按目标框架平铺、排除指定条目、写元数据 ——
+        var lib = Write("lib.nupkg", Zip(
             ("theme.json", "{}"),
             ("lib/net10.0/Acme.Theme.dll", "main"),
             ("lib/net10.0/NetPress.Sdk.dll", "shared"),
             ("lib/net9.0/Acme.Theme.dll", "old"),
             ("acme-theme.nuspec", "<package/>")));
-        var prefix = PackagePipeline.FindLibPrefix(PackagePipeline.ListEntries(package), "Acme.Theme.dll");
+        var prefix = PackagePipeline.FindLibPrefix(PackagePipeline.ListEntries(lib), "Acme.Theme.dll");
         Assert.Equal("lib/net10.0/", prefix);
 
-        var target = Path.Combine(_root, "themes", ThemeId, "1.0.0");
-        var metadata = new InstalledPackageInfo { Id = ThemeId, Version = "1.0.0", Sha256 = "abc", Source = "upload" };
-        var result = await Pipeline().ExtractAsync(package, target, new PackageExtractOptions { LibPrefix = prefix, Excluded = new HashSet<string>(StringComparer.Ordinal) { "lib/net10.0/NetPress.Sdk.dll" }, Metadata = metadata }, Ct);
+        var flattened = Path.Combine(_root, "themes", ThemeId, "1.1.0");
+        var metadata = new InstalledPackageInfo { Id = ThemeId, Version = "1.1.0", Sha256 = "abc", Source = "upload" };
+        var result = await pipeline.ExtractAsync(lib, flattened, new PackageExtractOptions { LibPrefix = prefix, Excluded = new HashSet<string>(StringComparer.Ordinal) { "lib/net10.0/NetPress.Sdk.dll" }, Metadata = metadata }, Ct);
 
         Assert.True(result.Succeeded, result.Error?.Message);
-        Assert.Equal("main", await File.ReadAllTextAsync(Path.Combine(target, "Acme.Theme.dll"), Ct));
-        Assert.False(File.Exists(Path.Combine(target, "NetPress.Sdk.dll")));
-        Assert.False(Directory.Exists(Path.Combine(target, "lib")));
-        Assert.False(File.Exists(Path.Combine(target, "acme-theme.nuspec")));
-        Assert.True(File.Exists(Path.Combine(target, PackagePipeline.PackageCopyFileName)));
-        var read = Pipeline().ReadMetadata(target);
+        Assert.Equal("main", await File.ReadAllTextAsync(Path.Combine(flattened, "Acme.Theme.dll"), Ct));
+        Assert.False(File.Exists(Path.Combine(flattened, "NetPress.Sdk.dll")));
+        Assert.False(Directory.Exists(Path.Combine(flattened, "lib")));
+        Assert.False(File.Exists(Path.Combine(flattened, "acme-theme.nuspec")));
+        Assert.True(File.Exists(Path.Combine(flattened, PackagePipeline.PackageCopyFileName)));
+        var read = pipeline.ReadMetadata(flattened);
         Assert.NotNull(read);
         Assert.Equal(ThemeId, read.Id);
-        Assert.Equal(target, read.Directory);
-    }
+        Assert.Equal(flattened, read.Directory);
 
-    [Fact]
-    public async Task 文件数与解开大小超限都拒绝()
-    {
-        var package = Write("many.zip", Zip(("theme.json", "{}"), ("a.txt", "a"), ("b.txt", new string('b', 2048))));
-        var target = Path.Combine(_root, "themes", ThemeId, "1.0.0");
+        // —— 步骤：文件数与解开大小超限都拒绝 ——
+        var many = Write("many.zip", Zip(("theme.json", "{}"), ("a.txt", "a"), ("b.txt", new string('b', 2048))));
+        var limited = Path.Combine(_root, "themes", ThemeId, "2.0.0");
 
-        var many = await Pipeline(static o => o.MaxPackageEntries = 2).ExtractAsync(package, target, cancellationToken: Ct);
-        Assert.Equal("too-large", many.Error!.Code);
+        var tooMany = await Pipeline(static o => o.MaxPackageEntries = 2).ExtractAsync(many, limited, cancellationToken: Ct);
+        Assert.Equal("too-large", tooMany.Error!.Code);
 
-        var big = await Pipeline(static o => o.MaxExtractedSize = 1024).ExtractAsync(package, target, cancellationToken: Ct);
-        Assert.Equal("too-large", big.Error!.Code);
+        var tooBig = await Pipeline(static o => o.MaxExtractedSize = 1024).ExtractAsync(many, limited, cancellationToken: Ct);
+        Assert.Equal("too-large", tooBig.Error!.Code);
 
-        Assert.False(Directory.Exists(target));
+        Assert.False(Directory.Exists(limited));
         Assert.Equal(20_000, Pipeline().MaxEntries);
         Assert.Equal(Pipeline().MaxPackageSize * 10, Pipeline().MaxExtractedSize);
     }
 
     [Fact]
-    public async Task 已有目录整体替换不留暂存与旧目录()
+    public async Task 已有目录整体替换不留暂存与旧目录_旧目录被占用时不动它()
     {
         var target = Path.Combine(_root, "themes", ThemeId, "1.0.0");
         var pipeline = Pipeline();
         Assert.True((await pipeline.ExtractAsync(Write("v1.zip", Zip(("theme.json", "{}"), ("old.css", "old"))), target, cancellationToken: Ct)).Succeeded);
 
+        // —— 步骤：已有目录整体替换，不留暂存与旧目录 ——
         var second = await pipeline.ExtractAsync(Write("v2.zip", Zip(("theme.json", "{}"), ("new.css", "new"))), target, cancellationToken: Ct);
 
         Assert.True(second.Succeeded, second.Error?.Message);
@@ -238,36 +228,30 @@ public sealed class PackagePipelineTests : IDisposable
         Assert.True(File.Exists(Path.Combine(target, "new.css")));
         Assert.False(File.Exists(Path.Combine(target, "old.css")), "替换是整个目录换掉，不是覆盖合并");
         Assert.Equal([target], Directory.EnumerateDirectories(Path.GetDirectoryName(target)!));
-    }
 
-    [Fact]
-    public async Task 旧目录被占用时不动它()
-    {
+        // —— 步骤：旧目录被占用时不动它（只有 Windows 上打开的文件会挡住挪目录） ——
         if (!OperatingSystem.IsWindows())
         {
-            return;   // 只有 Windows 上打开的文件会挡住挪目录
+            return;
         }
 
-        var target = Path.Combine(_root, "themes", ThemeId, "1.0.0");
-        var pipeline = Pipeline();
-        Assert.True((await pipeline.ExtractAsync(Write("v1.zip", Zip(("theme.json", "{}"), ("old.css", "old"))), target, cancellationToken: Ct)).Succeeded);
-
         PackageExtractResult locked;
-        await using (new FileStream(Path.Combine(target, "old.css"), FileMode.Open, FileAccess.Read, FileShare.None))
+        await using (new FileStream(Path.Combine(target, "new.css"), FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            locked = await pipeline.ExtractAsync(Write("v2.zip", Zip(("theme.json", "{}"), ("new.css", "new"))), target, cancellationToken: Ct);
+            locked = await pipeline.ExtractAsync(Write("v3.zip", Zip(("theme.json", "{}"), ("newer.css", "newer"))), target, cancellationToken: Ct);
         }
 
         Assert.False(locked.Succeeded);
         Assert.Equal("locked", locked.Error!.Code);
-        Assert.True(File.Exists(Path.Combine(target, "old.css")));
-        Assert.False(File.Exists(Path.Combine(target, "new.css")));
+        Assert.True(File.Exists(Path.Combine(target, "new.css")));
+        Assert.False(File.Exists(Path.Combine(target, "newer.css")));
         Assert.Equal([target], Directory.EnumerateDirectories(Path.GetDirectoryName(target)!));
     }
 
     [Fact]
-    public async Task 程序集审计找出共享副本且同版本SDK不报错()
+    public async Task 程序集审计找出共享副本_读已安装元数据跳过点开头的暂存与旧目录()
     {
+        // —— 步骤：程序集审计找出共享副本且同版本 SDK 不报错 ——
         var sample = File.ReadAllBytes(Path.Combine(TestPackages.SampleDirectory, TestPackages.AssemblyFile));
         var sdk = File.ReadAllBytes(typeof(Plugin).Assembly.Location);
         var package = Write("assemblies.nupkg", TestPackages.BuildRaw(
@@ -284,11 +268,8 @@ public sealed class PackagePipelineTests : IDisposable
         Assert.Equal([TestPackages.LibPrefix + "NetPress.Sdk.dll"], shared);
         Assert.Contains(findings, static f => f.Code == "shared-copy" && f.Severity == PluginAuditSeverity.Warning);
         Assert.DoesNotContain(findings, static f => f.Code == "sdk-version");
-    }
 
-    [Fact]
-    public void 读已安装元数据跳过点开头的暂存与旧目录()
-    {
+        // —— 步骤：读已安装元数据跳过点开头的暂存与旧目录 ——
         var root = Path.Combine(_root, "installed");
         WriteMetadata(Path.Combine(root, ThemeId, "1.0.0"), "1.0.0");
         WriteMetadata(Path.Combine(root, ThemeId, ".1.1.0.staging-abc"), "1.1.0");

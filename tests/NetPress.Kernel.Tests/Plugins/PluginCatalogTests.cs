@@ -5,6 +5,10 @@ using NetPress.Kernel.Tests.Shells;
 
 namespace NetPress.Kernel.Tests.Plugins;
 
+/// <summary>
+/// 插件目录：类型插件的合成清单、没有嵌入清单的程序集不是内置模块；开发目录可以是插件目录也可以是父目录、问题不阻止其他插件、
+/// 开发副本优先于内置模块；共享程序集白名单。
+/// </summary>
 public sealed class PluginCatalogTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "netpress-tests", Guid.NewGuid().ToString("N"));
@@ -12,8 +16,9 @@ public sealed class PluginCatalogTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void 类型插件的合成清单()
+    public void 类型插件的合成清单_没有嵌入清单的程序集不是内置模块()
     {
+        // —— 步骤：类型插件的合成清单 ——
         var descriptor = TypePluginSource.Describe(typeof(AlphaPlugin));
 
         Assert.Equal("netpress.tests.alpha-plugin", descriptor.Id);
@@ -21,19 +26,17 @@ public sealed class PluginCatalogTests : IDisposable
         Assert.Same(typeof(AlphaPlugin), descriptor.EntryType);
         Assert.Same(typeof(AlphaPlugin).Assembly, descriptor.Assembly);
         Assert.Equal("NetPress.Kernel.Tests.dll", descriptor.Manifest.Assembly);
-    }
 
-    [Fact]
-    public void 没有嵌入清单的程序集不是内置模块()
-    {
+        // —— 步骤：没有嵌入清单的程序集不是内置模块 ——
         var ex = Assert.Throws<PluginLoadException>(() => AssemblyPluginSource.Describe(typeof(PluginCatalogTests).Assembly));
 
         Assert.Contains("没有嵌入 plugin.json", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task 开发目录可以是插件目录也可以是父目录问题不阻止其他插件()
+    public async Task 开发目录的问题不阻止其他插件_开发副本优先于内置模块()
     {
+        // —— 步骤：开发目录可以是插件目录也可以是父目录，问题不阻止其他插件 ——
         var parent = Path.Combine(_root, "plugins");
         var good = Path.Combine(parent, "acme.good");
         var unbuilt = Path.Combine(parent, "acme.unbuilt");
@@ -62,24 +65,21 @@ public sealed class PluginCatalogTests : IDisposable
         var found = Assert.Single(catalog.Find("acme.good").DistinctBy(static p => p.Directory));
         Assert.Equal(PluginOrigin.Development, found.Origin);
         Assert.Empty(catalog.Find("acme.unbuilt"));
-    }
 
-    [Fact]
-    public async Task 开发副本优先于内置模块()
-    {
+        // —— 步骤：开发副本优先于内置模块 ——
         var dev = Path.Combine(_root, "dev");
         Directory.CreateDirectory(dev);
         await File.WriteAllTextAsync(Path.Combine(dev, "plugin.json"), """{ "id": "netpress.tests.alpha-plugin", "name": "开发副本", "version": "1.0.0", "assembly": "Alpha.dll" }""", Ct);
         await File.WriteAllBytesAsync(Path.Combine(dev, "Alpha.dll"), [0], Ct);
-        var options = Options.Create(new PluginOptions());
-        options.Value.DevPaths.Add(dev);
-        using var catalog = new PluginCatalog(
-            [new TypePluginSource([typeof(AlphaPlugin)]), new DirectoryPluginSource(options, NullLogger<DirectoryPluginSource>.Instance)],
+        var shadowing = Options.Create(new PluginOptions());
+        shadowing.Value.DevPaths.Add(dev);
+        using var mixed = new PluginCatalog(
+            [new TypePluginSource([typeof(AlphaPlugin)]), new DirectoryPluginSource(shadowing, NullLogger<DirectoryPluginSource>.Instance)],
             NullLogger<PluginCatalog>.Instance);
 
-        await catalog.RefreshAsync(Ct);
+        await mixed.RefreshAsync(Ct);
 
-        var candidates = catalog.Find("netpress.tests.alpha-plugin");
+        var candidates = mixed.Find("netpress.tests.alpha-plugin");
         Assert.Equal([PluginOrigin.Development, PluginOrigin.BuiltIn], candidates.Select(static c => c.Origin));
     }
 

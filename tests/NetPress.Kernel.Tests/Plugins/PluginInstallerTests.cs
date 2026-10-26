@@ -7,8 +7,9 @@ using NetPress.Testing;
 namespace NetPress.Kernel.Tests.Plugins;
 
 /// <summary>
-/// 插件包安装器：上传安装并启用、哈希与布局与清单的校验、审计（宿主版本、依赖、冲突、共享程序集副本）与强制安装、
-/// 要求签名与不可变部署、本地插件源的搜索与安装、卸载与已安装目录的问题。
+/// 插件包安装器：上传安装并启用（同一版本重复安装覆盖）；安装校验——哈希、布局、清单、大小上限不落盘，审计（宿主版本、依赖、冲突）阻止而 Force 越过、
+/// 共享程序集的私有副本只警告且不解包，要求签名与不可变部署拒绝；本地插件源的搜索与安装、卸载（启用着的先停用、卸载后目录与目录项消失）与已安装目录的问题；
+/// 卸载时调用入口类的卸载回调（删数据与不删数据、回调抛异常照样删包只记日志）。
 /// </summary>
 public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin>
 {
@@ -75,9 +76,8 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
     }
 
     [Fact]
-    public async Task 哈希与布局与清单的错误()
+    public async Task 安装校验_哈希布局清单_审计阻止与强制_要求签名与不可变部署()
     {
-        // 哈希不符、根目录没有 plugin.json、清单不是合法 JSON、没有主程序集、超过大小上限：都不落盘
         var root = NewRoot();
         try
         {
@@ -86,6 +86,7 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             await using var site = await CreateSiteAsync(fixture, root);
             var installer = Installer(site);
 
+            // —— 步骤：哈希不符、根目录没有 plugin.json、清单不是合法 JSON、没有主程序集、超过大小上限：都不落盘 ——
             var hash = await InstallAsync(installer, package, new PluginInstallOptions { ExpectedSha256 = "deadbeef" });
             Assert.False(hash.Succeeded);
             Assert.Equal("hash", Assert.Single(hash.Errors).Code);
@@ -106,24 +107,8 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             await using var limited = await CreateSiteAsync(fixture, Path.Combine(root, "limited"), static options => options.MaxPackageSize = 1024);
             var tooLarge = await InstallAsync(Installer(limited), package);
             Assert.Equal("too-large", Assert.Single(tooLarge.Errors).Code);
-        }
-        finally
-        {
-            Cleanup(root);
-        }
-    }
 
-    [Fact]
-    public async Task 审计阻止与强制安装()
-    {
-        // 宿主版本不满足、依赖没装、与已启用的插件冲突都是错误级（Force 可越过）；带共享程序集的私有副本只是警告，且不解包
-        var root = NewRoot();
-        try
-        {
-            await using var fixture = new ShellFixture();
-            await using var site = await CreateSiteAsync(fixture, root);
-            var installer = Installer(site);
-
+            // —— 步骤：宿主版本不满足、依赖没装、与已启用的插件冲突都是错误级（Force 可越过） ——
             var future = TestPackages.Build(Manifest("""
                 "requires": { "netpress": ">=99.0.0" }
                 """));
@@ -150,28 +135,14 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             Assert.False(conflicting.Succeeded);
             Assert.Contains(conflicting.Errors, static f => f.Code == "conflict");
 
+            // —— 步骤：带共享程序集的私有副本只是警告，且不解包 ——
             var shared = await InstallAsync(installer, TestPackages.Build(extra: [(TestPackages.LibPrefix + "NetPress.Sdk.dll", File.ReadAllBytes(typeof(Plugin).Assembly.Location))]));
             Assert.True(shared.Succeeded, Why(shared));
             Assert.Contains(shared.Findings, static f => f.Code == "shared-copy" && f.Severity == PluginAuditSeverity.Warning);
             Assert.True(File.Exists(Path.Combine(shared.Directory!, TestPackages.AssemblyFile)));
             Assert.False(File.Exists(Path.Combine(shared.Directory!, "NetPress.Sdk.dll")), "共享程序集的私有副本不应解包");
-        }
-        finally
-        {
-            Cleanup(root);
-        }
-    }
 
-    [Fact]
-    public async Task 要求签名与不可变部署()
-    {
-        // RequireSignedPackages：未签名的包不能装；AllowRuntimeInstall=false：谁也不能装
-        var root = NewRoot();
-        try
-        {
-            var package = TestPackages.Build();
-            await using var fixture = new ShellFixture();
-
+            // —— 步骤：RequireSignedPackages：未签名的包不能装；AllowRuntimeInstall=false：谁也不能装 ——
             await using var signed = await CreateSiteAsync(fixture, Path.Combine(root, "signed"), static options => options.RequireSignedPackages = true);
             var unsigned = await InstallAsync(Installer(signed), package);
             Assert.False(unsigned.Succeeded);
@@ -191,9 +162,8 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
     }
 
     [Fact]
-    public async Task 本地插件源的搜索与安装()
+    public async Task 本地插件源的搜索与安装_卸载与已安装目录的问题()
     {
-        // 一个目录就是一个插件源：搜得到、按 ID 装得上（来源记成源名）；ID 或版本不在源里是 not-found；没有配源是 source
         var root = NewRoot();
         try
         {
@@ -206,6 +176,7 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             await using var site = await CreateSiteAsync(fixture, root, options => options.Sources.Add(new PluginSourceOptions { Name = "local", Url = feed }));
             var installer = Installer(site);
 
+            // —— 步骤：一个目录就是一个插件源：搜得到、按 ID 装得上（来源记成源名） ——
             var found = await installer.SearchAsync("hello", cancellationToken: Ct);
             var listed = Assert.Single(found);
             Assert.Equal(TestPackages.PackageId, listed.Id);
@@ -218,6 +189,7 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             Assert.Equal("local", installed.Source);
             Assert.Equal(TestPackages.Sha256(package), installed.Sha256);
 
+            // —— 步骤：ID 或版本不在源里是 not-found；没有配源是 source ——
             var unknown = await installer.InstallAsync("acme.nope", cancellationToken: Ct);
             Assert.Equal("not-found", Assert.Single(unknown.Errors).Code);
 
@@ -227,27 +199,8 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             await using var sourceless = await CreateSiteAsync(fixture, Path.Combine(root, "sourceless"));
             var noSource = await Installer(sourceless).InstallAsync(TestPackages.PackageId, cancellationToken: Ct);
             Assert.Equal("source", Assert.Single(noSource.Errors).Code);
-        }
-        finally
-        {
-            Cleanup(root);
-        }
-    }
 
-    [Fact]
-    public async Task 卸载与已安装目录的问题()
-    {
-        // 启用着的不能卸载（先停用）；停用后卸载删目录、元数据与目录项一起消失；目录名与清单 id 不一致算目录问题
-        var root = NewRoot();
-        try
-        {
-            var package = TestPackages.Build();
-            await using var fixture = new ShellFixture();
-            await using var site = await CreateSiteAsync(fixture, root);
-            var installer = Installer(site);
-
-            var result = await InstallAsync(installer, package);
-            Assert.True(result.Succeeded, Why(result));
+            // —— 步骤：启用着的不能卸载（先停用）；停用后卸载删目录、元数据与目录项一起消失 ——
             await EnableAsync(site, Assert.Single(site.Catalog.Find(SampleId)));
 
             var busy = await installer.UninstallAsync(SampleId, cancellationToken: Ct);
@@ -268,6 +221,7 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             Assert.Empty(installer.Installed());
             Assert.Empty(site.Catalog.Find(SampleId));
 
+            // —— 步骤：目录名与清单 id 不一致算目录问题 ——
             var wrong = Path.Combine(InstallRoot(root), "wrong-name", "1.0.0");
             Directory.CreateDirectory(wrong);
             await File.WriteAllTextAsync(Path.Combine(wrong, "plugin.json"), TestPackages.ReadSampleManifest(), Ct);
@@ -285,7 +239,7 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
     }
 
     [Fact]
-    public async Task 卸载时调用入口类的卸载回调并删数据()
+    public async Task 卸载回调_删数据_不删数据_回调抛异常照样删包只记日志()
     {
         // 删包之前先临时加载入口类，在当前 Shell 的作用域里调 OnUninstallingAsync；deleteData 一路传到上下文，再逐个调 IPluginDataEraser
         var root = NewRoot();
@@ -293,68 +247,43 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
         try
         {
             var eraser = new RecordingEraser();
+            var sink = new LogSink();
             await using var fixture = new ShellFixture();
-            await using var site = await CreateSiteAsync(fixture, root, hostServices: services => services.AddSingleton<IPluginDataEraser>(eraser));
+            await using var site = await CreateSiteAsync(fixture, root, hostServices: services => services.AddSingleton<IPluginDataEraser>(eraser).AddLogSink(sink));
+
+            // —— 步骤：删数据：回调收到 deleteData，核心再调数据擦除器 ——
             var directory = _uninstallable.InstallInto(InstallRoot(root));
             await site.Catalog.RefreshAsync(Ct);
             Assert.Single(site.Catalog.Find(UninstallCallbackPlugin.Id));
 
-            var result = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: true, Ct);
+            var erased = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: true, Ct);
 
-            Assert.True(result.Succeeded, result.Message);
+            Assert.True(erased.Succeeded, erased.Message);
             Assert.Equal($"deleteData=True;context=True;plugin={UninstallCallbackPlugin.Id}", UninstallCallbackPlugin.Marker);
             Assert.Equal([UninstallCallbackPlugin.Id], eraser.Erased);
             Assert.False(Directory.Exists(directory), "卸载后版本目录应当删掉");
             Assert.Empty(site.Catalog.Find(UninstallCallbackPlugin.Id));
-        }
-        finally
-        {
-            Cleanup(root);
-        }
-    }
 
-    [Fact]
-    public async Task 不删数据时回调照调但不清数据()
-    {
-        var root = NewRoot();
-        UninstallCallbackPlugin.ClearMarkers();
-        try
-        {
-            var eraser = new RecordingEraser();
-            await using var fixture = new ShellFixture();
-            await using var site = await CreateSiteAsync(fixture, root, hostServices: services => services.AddSingleton<IPluginDataEraser>(eraser));
+            // —— 步骤：不删数据时回调照调但不清数据 ——
+            UninstallCallbackPlugin.ClearMarkers();
             _uninstallable.InstallInto(InstallRoot(root));
             await site.Catalog.RefreshAsync(Ct);
 
-            var result = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
+            var kept = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
 
-            Assert.True(result.Succeeded, result.Message);
+            Assert.True(kept.Succeeded, kept.Message);
             Assert.Equal($"deleteData=False;context=False;plugin={UninstallCallbackPlugin.Id}", UninstallCallbackPlugin.Marker);
-            Assert.Empty(eraser.Erased);
-        }
-        finally
-        {
-            Cleanup(root);
-        }
-    }
+            Assert.Equal([UninstallCallbackPlugin.Id], eraser.Erased);
 
-    [Fact]
-    public async Task 卸载回调抛异常时照样删包只记日志()
-    {
-        var root = NewRoot();
-        UninstallCallbackPlugin.ClearMarkers();
-        UninstallCallbackPlugin.MakeCallbackThrow();
-        try
-        {
-            var sink = new LogSink();
-            await using var fixture = new ShellFixture();
-            await using var site = await CreateSiteAsync(fixture, root, hostServices: services => services.AddLogSink(sink));
-            var directory = _uninstallable.InstallInto(InstallRoot(root));
+            // —— 步骤：卸载回调抛异常时照样删包，只记一条告警 ——
+            UninstallCallbackPlugin.ClearMarkers();
+            UninstallCallbackPlugin.MakeCallbackThrow();
+            directory = _uninstallable.InstallInto(InstallRoot(root));
             await site.Catalog.RefreshAsync(Ct);
 
-            var result = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
+            var survived = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
 
-            Assert.True(result.Succeeded, result.Message);
+            Assert.True(survived.Succeeded, survived.Message);
             Assert.NotNull(UninstallCallbackPlugin.Marker);
             Assert.False(Directory.Exists(directory), "回调失败也要照常删包");
             var failure = Assert.Single(sink.Entries, static e => e.Message.Contains("卸载回调失败", StringComparison.Ordinal));

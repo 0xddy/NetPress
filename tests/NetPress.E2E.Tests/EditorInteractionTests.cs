@@ -3,8 +3,8 @@ using Microsoft.Playwright;
 namespace NetPress.E2E.Tests;
 
 /// <summary>
-/// 画布交互（38 第 5 周，按 E1–E4）：斜杠菜单、区块工具栏（变换 / 移动）、插入器、列表视图、
-/// 行内格式与链接、多选——键盘全流程。
+/// 画布交互（38 第 5 周，按 E1–E4）：登录一次，连着走斜杠菜单、区块工具栏（变换 / 移动）、插入器；再一条走列表视图、
+/// 行内格式与链接、多选——键盘全流程。每一段都新开一篇文章，换页时上一段没保存的字由离开确认放行。
 /// </summary>
 public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 {
@@ -20,11 +20,17 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         return page;
     }
 
+    /// <summary>换页时放行离开确认（上一篇还有没保存的字）。</summary>
+    private static void AcceptDialogs(IPage page) => page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
+
     [Fact]
-    public async Task 斜杠菜单筛选回车插入区块()
+    public async Task 斜杠菜单筛选回车插入_区块工具栏变换与移动_插入器搜索并插入()
     {
         Ready();
         await using var session = await SignInAsync();
+        AcceptDialogs(session.Page);
+
+        // —— 步骤：斜杠菜单筛选、回车插入区块 ——
         var page = await OpenEditorAsync(session);
 
         await page.Keyboard.TypeAsync("/");
@@ -46,14 +52,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(menu).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".npe-doc > p").Last).ToHaveTextAsync("/x");
-    }
 
-    [Fact]
-    public async Task 区块工具栏变换与移动()
-    {
-        Ready();
-        await using var session = await SignInAsync();
-        var page = await OpenEditorAsync(session);
+        // —— 步骤：区块工具栏变换与移动 ——
+        page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("第一段");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("第二段");
@@ -78,14 +79,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc > *").First).ToHaveTextAsync("第一段");
         await page.Keyboard.PressAsync("Control+Shift+d");
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveCountAsync(2);
-    }
 
-    [Fact]
-    public async Task 插入器搜索并插入()
-    {
-        Ready();
-        await using var session = await SignInAsync();
-        var page = await OpenEditorAsync(session);
+        // —— 步骤：插入器搜索并插入 ——
+        page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("一段");
 
         await page.ClickAsync(".npe-bar button:has-text('插入')");
@@ -111,10 +107,13 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
     }
 
     [Fact]
-    public async Task 列表视图点行选中键盘走()
+    public async Task 列表视图点行选中键盘走_行内格式与链接_多选包进分组()
     {
         Ready();
         await using var session = await SignInAsync();
+        AcceptDialogs(session.Page);
+
+        // —— 步骤：列表视图点行选中、键盘走 ——
         var page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("## 标题一");
         await page.Keyboard.PressAsync("Enter");
@@ -137,14 +136,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await list.Locator("[aria-label=关闭]").ClickAsync();
         await Assertions.Expect(list).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".npe-doc")).ToBeFocusedAsync();
-    }
 
-    [Fact]
-    public async Task 行内格式与链接()
-    {
-        Ready();
-        await using var session = await SignInAsync();
-        var page = await OpenEditorAsync(session);
+        // —— 步骤：行内格式与链接 ——
+        page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("加粗这段");
         await page.Keyboard.PressAsync("Shift+Home");
 
@@ -168,21 +162,15 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         var body = await page.Locator("#np-edit-body").InputValueAsync();
         Assert.Contains("https://example.com/a", body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 多选()
-    {
-        Ready();
-        await using var session = await SignInAsync();
-        var page = await OpenEditorAsync(session);
+        // —— 步骤：多选：Esc 选中整块，Shift ↑ 向上多选，包进分组 ——
+        page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("一");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("二");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("三");
 
-        // Esc 选中整块，Shift ↑ 向上多选
         await page.Keyboard.PressAsync("Escape");
         await page.Keyboard.PressAsync("Shift+ArrowUp");
         await Assertions.Expect(page.Locator(".npe-doc > .npe-multi")).ToHaveCountAsync(2);

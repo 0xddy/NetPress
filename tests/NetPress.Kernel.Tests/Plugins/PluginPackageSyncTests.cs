@@ -10,15 +10,15 @@ using NuGet.Versioning;
 namespace NetPress.Kernel.Tests.Plugins;
 
 /// <summary>
-/// 多实例的插件包同步：装包时存一份进共享存储、别的节点把缺的包解到自己的安装目录（校验哈希）、
-/// 卸载时从存储里删掉、关掉同步或不可变部署时不同步、站点描述版本变大时同步先于重建。
+/// 多实例的插件包同步：装包时存一份进共享存储、别的节点把缺的包解到自己的安装目录（校验哈希）、本地已有的不再解、
+/// 卸载时从存储里删掉、关掉同步或不可变部署或没有共享存储时不同步、共享存储里的主题包行插件同步跳过；站点描述版本变大时同步先于重建。
 /// </summary>
 public sealed class PluginPackageSyncTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 装的包存进共享存储另一个节点同步下来()
+    public async Task 装的包存进共享存储另一节点同步下来_关掉同步不可变无存储时不同步_主题包行跳过()
     {
         var root = TestFeed.NewRoot();
         try
@@ -29,6 +29,7 @@ public sealed class PluginPackageSyncTests
             await using var one = await SiteAsync(fixture, Path.Combine(root, "one"), store);
             await using var two = await SiteAsync(fixture, Path.Combine(root, "two"), store);
 
+            // —— 步骤：装包时存一份进共享存储 ——
             var install = await InstallAsync(one, package);
             Assert.True(install.Succeeded, Why(install));
 
@@ -41,6 +42,7 @@ public sealed class PluginPackageSyncTests
             Assert.Equal(fixture.Clock.GetUtcNow(), stored.InstalledAt);
             Assert.Null(stored.Signer);
 
+            // —— 步骤：另一个节点把缺的包解到自己的安装目录，本地已有的不再解 ——
             Assert.Empty(Installer(two).Installed());
 
             var synced = await Installer(two).SyncAsync(Ct);
@@ -57,30 +59,9 @@ public sealed class PluginPackageSyncTests
             Assert.True(File.Exists(Path.Combine(directory, TestPackages.AssemblyFile)), "主程序集没有平铺到版本目录的根");
             Assert.Single(two.Catalog.Find(TestFeed.PluginId));
 
-            Assert.Empty(await Installer(two).SyncAsync(Ct));   // 本地已经有了，不再解一遍
+            Assert.Empty(await Installer(two).SyncAsync(Ct));
 
-            Assert.True((await Installer(one).UninstallAsync(TestFeed.PluginId, cancellationToken: Ct)).Succeeded);
-
-            Assert.Empty(await store.ListAsync(Ct));
-        }
-        finally
-        {
-            TestFeed.Cleanup(root);
-        }
-    }
-
-    [Fact]
-    public async Task 关掉同步或不可变部署或没有共享存储时不同步()
-    {
-        var root = TestFeed.NewRoot();
-        try
-        {
-            var store = new MemoryPackageStore();
-            await using var fixture = new ShellFixture();
-            await using var one = await SiteAsync(fixture, Path.Combine(root, "one"), store);
-            Assert.True((await InstallAsync(one, TestFeed.Package("1.0.0"))).Succeeded);
-            Assert.Single(await store.ListAsync(Ct));
-
+            // —— 步骤：关掉同步、不可变部署、没有共享存储的节点都不同步 ——
             await using var off = await SiteAsync(fixture, Path.Combine(root, "off"), store, static options => options.SyncPackages = false);
             Assert.Empty(await Installer(off).SyncAsync(Ct));
             Assert.Empty(Installer(off).Installed());
@@ -92,38 +73,28 @@ public sealed class PluginPackageSyncTests
             await using var alone = await TestFeed.CreateSiteAsync(fixture, Path.Combine(root, "alone"));
             Assert.Empty(await Installer(alone).SyncAsync(Ct));
             Assert.Empty(Installer(alone).Installed());
-        }
-        finally
-        {
-            TestFeed.Cleanup(root);
-        }
-    }
 
-    [Fact]
-    public async Task 共享存储里的主题包行插件同步跳过()
-    {
-        // 主题包与插件包共用 plugin_packages：主题 ID 不带点，不是合法插件 ID，插件同步既不装它也不报失败
-        var root = TestFeed.NewRoot();
-        try
-        {
-            var store = new MemoryPackageStore();
+            // —— 步骤：卸载时从存储里删掉 ——
+            Assert.True((await Installer(one).UninstallAsync(TestFeed.PluginId, cancellationToken: Ct)).Succeeded);
+
+            Assert.Empty(await store.ListAsync(Ct));
+
+            // —— 步骤：主题包与插件包共用 plugin_packages：主题 ID 不带点，不是合法插件 ID，插件同步既不装它也不报失败 ——
+            Assert.True((await InstallAsync(one, package)).Succeeded);
             var sink = new LogSink();
-            await using var fixture = new ShellFixture();
-            await using var one = await SiteAsync(fixture, Path.Combine(root, "one"), store);
-            Assert.True((await InstallAsync(one, TestFeed.Package("1.0.0"))).Succeeded);
             var theme = TestPackages.BuildRaw([("theme.json", System.Text.Encoding.UTF8.GetBytes("""{ "id": "aurora", "name": "Aurora", "version": "2.0.0" }"""))]);
             using (var content = new MemoryStream(theme))
             {
                 await store.SaveAsync(new StoredPackageInfo("aurora", "2.0.0", TestPackages.Sha256(theme), "upload", null, null, fixture.Clock.GetUtcNow(), theme.Length), content, Ct);
             }
 
-            await using var two = await TestFeed.CreateSiteAsync(fixture, Path.Combine(root, "two"), hostServices: services => services.AddSingleton<IPluginPackageStore>(store).AddLogSink(sink));
+            await using var three = await TestFeed.CreateSiteAsync(fixture, Path.Combine(root, "three"), hostServices: services => services.AddSingleton<IPluginPackageStore>(store).AddLogSink(sink));
 
-            var synced = await Installer(two).SyncAsync(Ct);
+            var skipped = await Installer(three).SyncAsync(Ct);
 
-            Assert.Equal([$"{TestFeed.PluginId}@1.0.0"], synced);
-            Assert.Equal([TestFeed.PluginId], Installer(two).Installed().Select(static p => p.Id));
-            Assert.False(Directory.Exists(Path.Combine(TestFeed.InstallRoot(Path.Combine(root, "two")), "aurora")));
+            Assert.Equal([$"{TestFeed.PluginId}@1.0.0"], skipped);
+            Assert.Equal([TestFeed.PluginId], Installer(three).Installed().Select(static p => p.Id));
+            Assert.False(Directory.Exists(Path.Combine(TestFeed.InstallRoot(Path.Combine(root, "three")), "aurora")));
             Assert.DoesNotContain(sink.Entries, static e => e.Message.Contains("aurora", StringComparison.Ordinal));
         }
         finally

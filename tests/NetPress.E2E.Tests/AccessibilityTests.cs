@@ -7,7 +7,7 @@ using Microsoft.Playwright;
 namespace NetPress.E2E.Tests;
 
 /// <summary>
-/// 无障碍：后台关键页面（仪表盘、内容列表、编辑页、媒体库、站点设置、主题设置）各跑一次 axe；
+/// 无障碍，登录一次连着扫：后台关键页面（仪表盘、内容列表、编辑页、媒体库、菜单、站点设置、主题设置、经典编辑页「发布」框展开）各跑一次 axe；
 /// 区块编辑器的几个状态（内容丰富的文章、检查器「区块」、列表视图、插入器）与修订对比页也各跑一次。
 /// 判定线是 critical / serious 为 0；moderate / minor 只列进测试输出，不算失败。
 /// </summary>
@@ -30,13 +30,13 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
     private readonly List<string> _failures = [];
 
     [Fact]
-    public async Task 关键页面没有严重的无障碍问题()
+    public async Task 关键页面与编辑器各状态及对比页没有严重的无障碍问题()
     {
         Ready();
         await using var session = await SignInAsync();
         var page = session.Page;
 
-        // 编辑页要一条真内容：顺手发一篇
+        // —— 步骤：编辑页要一条真内容：顺手发一篇；逐页扫 ——
         var title = "E2E 无障碍 " + Guid.NewGuid().ToString("N")[..6];
         await PublishPostAsync(page, title, "这篇文章用来扫编辑页。");
         var editPath = new Uri(page.Url).PathAndQuery;
@@ -62,7 +62,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
             await ScanAsync(page, $"{name}（{path}）");
         }
 
-        // 经典编辑页「发布」框三个编辑面板都展开（下拉、单选、年月日时分）
+        // —— 步骤：经典编辑页「发布」框三个编辑面板都展开（下拉、单选、年月日时分） ——
         await page.GotoAsync("/admin/content/post/new");
         foreach (var summary in await page.Locator("details[data-np-misc] > summary").AllAsync())
         {
@@ -73,25 +73,13 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await page.WaitForTimeoutAsync(300);
         await ScanAsync(page, "经典编辑页（发布框展开）");
 
-        Report();
-    }
-
-    /// <summary>
-    /// 区块编辑器的各个状态 + 修订对比页。内容丰富的那篇是粘一段 Markdown（标题、两段、列表、引用、分隔线）
-    /// 再从插入器插表格、图片的空态、多列排出来的；对比页要先存两稿，右栏的正文是异步取的，等第一行出来再扫。
-    /// </summary>
-    [Fact]
-    public async Task 编辑器与对比页的各状态没有严重的无障碍问题()
-    {
-        Ready();
-        await using var session = await SignInAsync();
-        var page = session.Page;
+        // —— 步骤：内容丰富的文章：粘一段 Markdown（标题、两段、列表、引用、分隔线），再从插入器插表格、图片的空态、多列 ——
         page.SetDefaultTimeout(Timeout);
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
-        var title = "E2E 无障碍富内容 " + Guid.NewGuid().ToString("N")[..6];
+        var rich = "E2E 无障碍富内容 " + Guid.NewGuid().ToString("N")[..6];
 
         await page.GotoAsync("/admin/content/post/new?editor=block");
-        await page.FillAsync("#np-edit-title", title);
+        await page.FillAsync("#np-edit-title", rich);
         await ExpectVisibleAsync(canvas);
         await canvas.ClickAsync();
 
@@ -124,14 +112,14 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await page.Keyboard.PressAsync("Escape");
         await ScanAsync(page, "编辑页（内容丰富的文章）");
 
-        // 检查器「区块」：点一下段落就选中，右栏显示它的设置
+        // —— 步骤：检查器「区块」：点一下段落就选中，右栏显示它的设置 ——
         var inspector = page.Locator(".npe-insp");
         await page.Locator(".npe-doc > p").First.ClickAsync();
         await ExpectVisibleAsync(inspector);
         await ExpectTextAsync(inspector, "段落");
         await ScanAsync(page, "编辑页（检查器「区块」）");
 
-        // 列表视图
+        // —— 步骤：列表视图 ——
         var listViewButton = page.Locator(".npe-bar button[aria-label=列表视图]");
         await listViewButton.ClickAsync();
         var listView = page.Locator(".npe-lv[role=dialog]");
@@ -140,7 +128,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await listViewButton.ClickAsync();
         await ExpectCountAsync(listView, 0);
 
-        // 插入器面板
+        // —— 步骤：插入器面板 ——
         await page.ClickAsync(".npe-bar button:has-text('插入')");
         var panel = page.Locator(".npe-ins[role=dialog]");
         await ExpectVisibleAsync(panel);
@@ -148,12 +136,12 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await page.Keyboard.PressAsync("Escape");
         await ExpectCountAsync(panel, 0);
 
-        // 修订对比页：存两稿，列表才有东西比
+        // —— 步骤：修订对比页：存两稿，列表才有东西比；右栏的正文是异步取的，等第一行出来再扫 ——
         await SaveAsync(page);
         var id = IdFrom(page.Url).ToString(CultureInfo.InvariantCulture);
         await page.ReloadAsync();
         await ExpectVisibleAsync(canvas);
-        await page.FillAsync("#np-edit-title", title + "（改）");
+        await page.FillAsync("#np-edit-title", rich + "（改）");
         await page.Locator(".npe-doc > p").First.ClickAsync();
         await page.Keyboard.PressAsync("End");
         await page.Keyboard.TypeAsync("追加的几个字");

@@ -4,7 +4,7 @@ using Microsoft.Playwright;
 namespace NetPress.E2E.Tests;
 
 /// <summary>
-/// 插件区块可插入、可配置、可预览（38 验收二）：装上 Events 示例插件后，编辑器里能插它的两个区块——
+/// 插件区块可插入、可配置、可预览（38 验收二）：Events 包里带着编辑模块与契约程序集；装上 Events 示例插件后，编辑器里能插它的两个区块——
 /// 零 JS 的「活动卡片」（属性 schema 自动生成检查器 + 服务端预览）与带 JS 编辑模块的「近期活动」
 /// （动态 import 后 edit / inspector / toolbar 三个插槽都由插件自己画）——改属性画布与正文 JSON 跟着变，
 /// 发布后前台由插件的 C# 渲染器输出。
@@ -20,23 +20,21 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
     private const string EditorModuleGlob = "**/admin/upcoming-block.js";
 
     [Fact]
-    public void Events包里带着编辑模块与契约程序集()
+    public async Task Events包里带着编辑模块与契约程序集_插件区块可插入可配置可预览并在前台渲染()
     {
         Ready();
+
+        // —— 步骤：Events 包里带着编辑模块与契约程序集 ——
         var entries = EventsPluginPackage.Entries();
         Assert.Contains(EventsPluginPackage.EditorModuleEntry, entries, StringComparer.Ordinal);
         Assert.Contains("lib/net10.0/NetPress.Samples.Events.dll", entries, StringComparer.Ordinal);
         Assert.Contains("lib/net10.0/NetPress.Samples.Events.Contracts.dll", entries, StringComparer.Ordinal);
-    }
 
-    [Fact]
-    public async Task 插件区块可插入可配置可预览并在前台渲染()
-    {
-        Ready();
         await using var session = await SignInAsync();
         var page = session.Page;
         page.SetDefaultTimeout(Timeout);
 
+        // —— 步骤：装上 Events 后，编辑器里插两个插件区块、改属性、发布到前台 ——
         await InstallEventsAsync(page);
         try
         {

@@ -6,15 +6,15 @@ using NuGet.Versioning;
 namespace NetPress.Kernel.Tests.Plugins;
 
 /// <summary>
-/// 插件更新与回滚：检查插件源上的新版本（当前是正式版就不看预发布）、更新切换站点描述并记下观察期、
-/// 回滚回上一版本（旧包留着）、不可变部署与没启用时拒绝、更新后 Shell 构建失败则描述不动、自动更新。
+/// 插件更新与回滚：检查插件源上的新版本（当前是正式版就不看预发布）、更新切换站点描述并记下观察期、回滚回上一版本（旧包留着）后不再来回翻；
+/// 没启用时拒绝、开了自动更新的插件检查时自己更新、上一版本没了与同一版本再更新失败、不可变部署拒绝；更新后 Shell 构建失败则描述不动。
 /// </summary>
 public sealed class PluginUpdaterTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 检查更新只给稳定版当前是预发布时才给预览()
+    public async Task 检查更新只给稳定版_更新记下观察期_回滚后不再来回翻_当前是预发布时才给预览()
     {
         var root = TestFeed.NewRoot();
         try
@@ -24,8 +24,10 @@ public sealed class PluginUpdaterTests
             await using var site = await CreateAsync(fixture, root, feed);
             await InstallAsync(site, "1.0.0");
             await TestFeed.EnableAsync(site, TestFeed.PluginId, "1.0.0");
+            var updater = Updater(site);
 
-            var available = await Updater(site).CheckAsync(Ct);
+            // —— 步骤：检查更新只给稳定版 ——
+            var available = await updater.CheckAsync(Ct);
 
             var update = Assert.Single(available);
             Assert.Equal(TestFeed.PluginId, update.Id);
@@ -33,38 +35,9 @@ public sealed class PluginUpdaterTests
             Assert.Equal(SemanticVersion.Parse("1.1.0"), update.Latest);
             Assert.Equal("local", update.Source);
             Assert.Equal(fixture.Clock.GetUtcNow(), update.CheckedAt);
-            Assert.Equal(update, Assert.Single(Updater(site).Available));
+            Assert.Equal(update, Assert.Single(updater.Available));
 
-            // 当前是预发布版：预览版也算新版本
-            TestFeed.Publish(feed, TestFeed.Package("1.0.0-beta.1"), "1.0.0-beta.1");
-            await using var prerelease = await CreateAsync(fixture, Path.Combine(root, "pre"), feed);
-            await InstallAsync(prerelease, "1.0.0-beta.1");
-            await TestFeed.EnableAsync(prerelease, TestFeed.PluginId, "1.0.0-beta.1");
-
-            var fromPrerelease = Assert.Single(await Updater(prerelease).CheckAsync(Ct));
-
-            Assert.Equal(SemanticVersion.Parse("2.0.0-preview.1"), fromPrerelease.Latest);
-        }
-        finally
-        {
-            TestFeed.Cleanup(root);
-        }
-    }
-
-    [Fact]
-    public async Task 更新切到新版本并记下观察期()
-    {
-        var root = TestFeed.NewRoot();
-        try
-        {
-            var feed = TestFeed.WriteFeed(root, "1.0.0", "1.1.0");
-            await using var fixture = new ShellFixture();
-            await using var site = await CreateAsync(fixture, root, feed);
-            await InstallAsync(site, "1.0.0");
-            await TestFeed.EnableAsync(site, TestFeed.PluginId, "1.0.0");
-            var updater = Updater(site);
-            await updater.CheckAsync(Ct);
-
+            // —— 步骤：更新切到新版本并记下观察期 ——
             var result = await updater.UpdateAsync(TestFeed.PluginId, cancellationToken: Ct);
 
             Assert.True(result.Succeeded, result.Message);
@@ -86,31 +59,12 @@ public sealed class PluginUpdaterTests
             Assert.Equal("1.1.0", observation.To.ToNormalizedString());
             Assert.NotNull(updater.FindObservation(TestFeed.PluginId));
 
-            // 观察期（默认 10 分钟）过了就不再观察
+            // —— 步骤：观察期（默认 10 分钟）过了就不再观察 ——
             fixture.Clock.Advance(TimeSpan.FromMinutes(11));
             Assert.Empty(updater.Observations);
             Assert.Null(updater.FindObservation(TestFeed.PluginId));
-        }
-        finally
-        {
-            TestFeed.Cleanup(root);
-        }
-    }
 
-    [Fact]
-    public async Task 回滚换回上一版本之后不再来回翻()
-    {
-        var root = TestFeed.NewRoot();
-        try
-        {
-            var feed = TestFeed.WriteFeed(root, "1.0.0", "1.1.0");
-            await using var fixture = new ShellFixture();
-            await using var site = await CreateAsync(fixture, root, feed);
-            await InstallAsync(site, "1.0.0");
-            await TestFeed.EnableAsync(site, TestFeed.PluginId, "1.0.0");
-            var updater = Updater(site);
-            Assert.True((await updater.UpdateAsync(TestFeed.PluginId, "1.1.0", Ct)).Succeeded);
-
+            // —— 步骤：回滚换回上一版本，旧包与新包都留着 ——
             var rolled = await updater.RollbackAsync(TestFeed.PluginId, Ct);
 
             Assert.True(rolled.Succeeded, rolled.Message);
@@ -118,19 +72,29 @@ public sealed class PluginUpdaterTests
             Assert.Equal("1.0.0", rolled.To!.ToNormalizedString());
             Assert.Equal("1.0.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
             Assert.Empty(updater.Observations);
-            Assert.Equal(["1.0.0", "1.1.0"], Versions(site));   // 旧包与新包都留着
+            Assert.Equal(["1.0.0", "1.1.0"], Versions(site));
 
-            var state = await StateAsync(site);
+            state = await StateAsync(site);
             Assert.Equal("1.0.0", state.Version.ToNormalizedString());
             Assert.Null(state.PreviousVersion);   // 回滚之后没有「上一版本」了
 
-            // 再回滚一次：观察记录与上一版本都没了，不来回翻
+            // —— 步骤：再回滚一次：观察记录与上一版本都没了，不来回翻 ——
             var forward = await updater.RollbackAsync(TestFeed.PluginId, Ct);
 
             Assert.False(forward.Succeeded);
             Assert.Equal("no-previous", forward.Code);
             Assert.Equal("1.0.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
             Assert.Equal(4, site.Store.Current!.Version);
+
+            // —— 步骤：当前是预发布版：预览版也算新版本 ——
+            TestFeed.Publish(feed, TestFeed.Package("1.0.0-beta.1"), "1.0.0-beta.1");
+            await using var prerelease = await CreateAsync(fixture, Path.Combine(root, "pre"), feed);
+            await InstallAsync(prerelease, "1.0.0-beta.1");
+            await TestFeed.EnableAsync(prerelease, TestFeed.PluginId, "1.0.0-beta.1");
+
+            var fromPrerelease = Assert.Single(await Updater(prerelease).CheckAsync(Ct));
+
+            Assert.Equal(SemanticVersion.Parse("2.0.0-preview.1"), fromPrerelease.Latest);
         }
         finally
         {
@@ -139,7 +103,7 @@ public sealed class PluginUpdaterTests
     }
 
     [Fact]
-    public async Task 没启用与不可变部署与上一版本没了时失败()
+    public async Task 没启用时拒绝_开了自动更新自己更新_上一版本没了同版本与不可变部署都失败()
     {
         var root = TestFeed.NewRoot();
         try
@@ -149,14 +113,37 @@ public sealed class PluginUpdaterTests
             await using var site = await CreateAsync(fixture, root, feed);
             await InstallAsync(site, "1.0.0");
 
+            // —— 步骤：没启用的插件不能更新 ——
             var disabled = await Updater(site).UpdateAsync(TestFeed.PluginId, cancellationToken: Ct);
             Assert.False(disabled.Succeeded);
             Assert.Equal("not-enabled", disabled.Code);
             Assert.Contains("没有启用", disabled.Message!, StringComparison.Ordinal);
             Assert.Single(Versions(site));
 
+            // —— 步骤：没开自动更新：检查只是查出有新版本 ——
             await TestFeed.EnableAsync(site, TestFeed.PluginId, "1.0.0");
-            Assert.True((await Updater(site).UpdateAsync(TestFeed.PluginId, "1.1.0", Ct)).Succeeded);
+            var checker = site.HostServices.GetRequiredService<PluginUpdateChecker>();
+
+            Assert.Equal(0, await checker.RunOnceAsync(Ct));
+            Assert.Single(Updater(site).Available);
+            Assert.Equal("1.0.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
+
+            // —— 步骤：开了自动更新的插件检查时自己更新 ——
+            Assert.False(await Updater(site).SetAutoUpdateAsync("acme.nope", true, Ct));
+            Assert.True(await Updater(site).SetAutoUpdateAsync(TestFeed.PluginId, true, Ct));
+
+            Assert.Equal(1, await checker.RunOnceAsync(Ct));
+
+            Assert.Equal("1.1.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
+            var state = await StateAsync(site);
+            Assert.True(state.AutoUpdate);
+            Assert.Equal("1.0.0", state.PreviousVersion!.ToNormalizedString());
+
+            // —— 步骤：已经是最新：没有可用更新，什么也不做 ——
+            Assert.Equal(0, await checker.RunOnceAsync(Ct));
+            Assert.Empty(Updater(site).Available);
+
+            // —— 步骤：上一版本卸掉了就回滚不了 ——
             Assert.True((await Installer(site).UninstallAsync(TestFeed.PluginId, SemanticVersion.Parse("1.0.0"), Ct)).Succeeded);
 
             var gone = await Updater(site).RollbackAsync(TestFeed.PluginId, Ct);
@@ -165,12 +152,13 @@ public sealed class PluginUpdaterTests
             Assert.Contains("已经不在了", gone.Message!, StringComparison.Ordinal);
             Assert.Equal("1.1.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
 
-            // 同一个版本再更新一次：不算更新
+            // —— 步骤：同一个版本再更新一次：不算更新 ——
             var same = await Updater(site).UpdateAsync(TestFeed.PluginId, "1.1.0", Ct);
             Assert.False(same.Succeeded);
             Assert.Equal("same-version", same.Code);
             Assert.Contains("已经是 1.1.0", same.Message!, StringComparison.Ordinal);
 
+            // —— 步骤：不可变部署拒绝更新 ——
             await using var frozen = await CreateAsync(fixture, Path.Combine(root, "frozen"), feed, static options => options.AllowRuntimeInstall = false);
             var refused = await Updater(frozen).UpdateAsync(TestFeed.PluginId, cancellationToken: Ct);
             Assert.False(refused.Succeeded);
@@ -214,44 +202,6 @@ public sealed class PluginUpdaterTests
             Assert.Equal(["1.0.0", "1.1.0"], Versions(site));   // 新包留在本地，修好依赖再启用
             Assert.Empty(Updater(site).Observations);
             Assert.Equal("1.0.0", (await StateAsync(site)).Version.ToNormalizedString());
-        }
-        finally
-        {
-            TestFeed.Cleanup(root);
-        }
-    }
-
-    [Fact]
-    public async Task 开了自动更新的插件检查时自己更新()
-    {
-        var root = TestFeed.NewRoot();
-        try
-        {
-            var feed = TestFeed.WriteFeed(root, "1.0.0", "1.1.0");
-            await using var fixture = new ShellFixture();
-            await using var site = await CreateAsync(fixture, root, feed);
-            await InstallAsync(site, "1.0.0");
-            await TestFeed.EnableAsync(site, TestFeed.PluginId, "1.0.0");
-            var checker = site.HostServices.GetRequiredService<PluginUpdateChecker>();
-
-            // 没开自动更新：只是查出有新版本
-            Assert.Equal(0, await checker.RunOnceAsync(Ct));
-            Assert.Single(Updater(site).Available);
-            Assert.Equal("1.0.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
-
-            Assert.False(await Updater(site).SetAutoUpdateAsync("acme.nope", true, Ct));
-            Assert.True(await Updater(site).SetAutoUpdateAsync(TestFeed.PluginId, true, Ct));
-
-            Assert.Equal(1, await checker.RunOnceAsync(Ct));
-
-            Assert.Equal("1.1.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
-            var state = await StateAsync(site);
-            Assert.True(state.AutoUpdate);
-            Assert.Equal("1.0.0", state.PreviousVersion!.ToNormalizedString());
-
-            // 已经是最新：没有可用更新，什么也不做
-            Assert.Equal(0, await checker.RunOnceAsync(Ct));
-            Assert.Empty(Updater(site).Available);
         }
         finally
         {

@@ -187,7 +187,7 @@ public sealed class PrivateDependencyPlugins : IDisposable
 }
 
 /// <summary>
-/// 依赖冲突共存：两个插件各带一份同名私有依赖的不同版本，同时加载、各看自己那一份；停用后两个上下文都卸载。
+/// 依赖冲突共存：两个插件各带一份同名私有依赖的不同版本，同时加载、各看自己那一份；停用后两个上下文都卸载并被回收。
 /// 路线图阶段 5 第 3 周的验收用例。
 /// </summary>
 public sealed class PrivateDependencyTests : IClassFixture<PrivateDependencyPlugins>, IDisposable
@@ -207,47 +207,15 @@ public sealed class PrivateDependencyTests : IClassFixture<PrivateDependencyPlug
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 两个插件各带不同版本的同名私有依赖可以共存()
+    public async Task 两个插件各带不同版本的同名私有依赖共存_停用后两个上下文都卸载()
     {
         await using var fixture = new ShellFixture();
         await using var site = await CreateSiteAsync(fixture);
 
-        await site.Catalog.RefreshAsync(Ct);
-        Assert.Equal("1.0.0", Assert.Single(site.Catalog.Find(IdA)).Version.ToString());
-        Assert.Equal("1.0.0", Assert.Single(site.Catalog.Find(IdB)).Version.ToString());
+        // —— 步骤：同时加载、各看自己那一份私有依赖 ——
+        await EnableAndAssertAsync(site);
 
-        var result = await site.ShellHost.ReloadAsync(EnabledDescriptor(site), Ct);
-        Assert.True(result.Succeeded, result.Error?.Message);
-
-        // 实测顺序：同优先级按插件 ID，acme.plugin-a 在 acme.plugin-b 之前；两个标记来自各自那份私有依赖
-        await using (var scope = site.CreateScope())
-        {
-            var hooks = scope.ServiceProvider.GetRequiredService<IHooks>();
-            Assert.Equal("t[A1][B2]", hooks.Apply(ContentHooks.Title, "t", new ContentRef(1, "post")));
-        }
-
-        // 钩子跑过之后私有依赖才真正被加载，这时再看两个上下文里各有哪一份 Acme.Shared
-        var dynamicPlugins = site.Shell.Plugins.Where(static p => !p.Context.IsBuiltIn).ToArray();
-        Assert.Equal([IdA, IdB], dynamicPlugins.Select(static p => p.Context.Id));
-        Assert.All(dynamicPlugins, static p => Assert.True(p.Loaded.IsCollectible));
-
-        var contextA = dynamicPlugins[0].Loaded.Context!;
-        var contextB = dynamicPlugins[1].Loaded.Context!;
-        Assert.NotSame(contextA, contextB);
-        Assert.Equal(new Version(1, 0, 0, 0), SharedVersionIn(contextA));
-        Assert.Equal(new Version(2, 0, 0, 0), SharedVersionIn(contextB));
-
-        var loader = site.HostServices.GetRequiredService<PluginLoader>();
-        Assert.Equal([$"{IdA}@1.0.0", $"{IdB}@1.0.0"], loader.Diagnostics().Loaded.Order(StringComparer.Ordinal));
-    }
-
-    [Fact]
-    public async Task 停用后两个上下文都卸载()
-    {
-        await using var fixture = new ShellFixture();
-        await using var site = await CreateSiteAsync(fixture);
-
-        await EnableAsync(site);
+        // —— 步骤：停用后两个上下文都卸载并被回收 ——
         await DisableAsync(site);
 
         // 换到干净的栈上再判断：await 的续体在完成方的状态机帧里同步执行，那一帧还引用着旧 Shell
@@ -288,15 +256,37 @@ public sealed class PrivateDependencyTests : IClassFixture<PrivateDependencyPlug
             ],
         };
 
+    /// <summary>启用两个插件并断言共存：放在不内联的方法里，引用上下文的局部变量随这一帧消失，后面才回收得掉。</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task EnableAsync(TestSite site)
+    private static async Task EnableAndAssertAsync(TestSite site)
     {
+        await site.Catalog.RefreshAsync(Ct);
+        Assert.Equal("1.0.0", Assert.Single(site.Catalog.Find(IdA)).Version.ToString());
+        Assert.Equal("1.0.0", Assert.Single(site.Catalog.Find(IdB)).Version.ToString());
+
         var result = await site.ShellHost.ReloadAsync(EnabledDescriptor(site), Ct);
         Assert.True(result.Succeeded, result.Error?.Message);
 
-        // 先跑一次钩子，把两份私有依赖都真正加载进各自的上下文，再测卸载
-        await using var scope = site.CreateScope();
-        Assert.Equal("t[A1][B2]", scope.ServiceProvider.GetRequiredService<IHooks>().Apply(ContentHooks.Title, "t", new ContentRef(1, "post")));
+        // 实测顺序：同优先级按插件 ID，acme.plugin-a 在 acme.plugin-b 之前；两个标记来自各自那份私有依赖
+        await using (var scope = site.CreateScope())
+        {
+            var hooks = scope.ServiceProvider.GetRequiredService<IHooks>();
+            Assert.Equal("t[A1][B2]", hooks.Apply(ContentHooks.Title, "t", new ContentRef(1, "post")));
+        }
+
+        // 钩子跑过之后私有依赖才真正被加载，这时再看两个上下文里各有哪一份 Acme.Shared
+        var dynamicPlugins = site.Shell.Plugins.Where(static p => !p.Context.IsBuiltIn).ToArray();
+        Assert.Equal([IdA, IdB], dynamicPlugins.Select(static p => p.Context.Id));
+        Assert.All(dynamicPlugins, static p => Assert.True(p.Loaded.IsCollectible));
+
+        var contextA = dynamicPlugins[0].Loaded.Context!;
+        var contextB = dynamicPlugins[1].Loaded.Context!;
+        Assert.NotSame(contextA, contextB);
+        Assert.Equal(new Version(1, 0, 0, 0), SharedVersionIn(contextA));
+        Assert.Equal(new Version(2, 0, 0, 0), SharedVersionIn(contextB));
+
+        var loader = site.HostServices.GetRequiredService<PluginLoader>();
+        Assert.Equal([$"{IdA}@1.0.0", $"{IdB}@1.0.0"], loader.Diagnostics().Loaded.Order(StringComparer.Ordinal));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

@@ -3,34 +3,37 @@ using NetPress.Data.Sqlite;
 
 namespace NetPress.Integration.Tests;
 
+/// <summary>SQLite：能力描述；同一个库上依次跑迁移与设置 / 站点描述读写、站点描述存储往返、内容保存查询与前台请求、插件自建表；任务租约。</summary>
 public sealed class SqliteTests : IAsyncDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"netpress-test-{Guid.NewGuid():N}.db");
 
-    [Fact]
-    public Task 迁移后能读写设置与站点描述() =>
-        DatabaseAssertions.迁移后能读写设置与站点描述(new SqliteDatabaseProvider(), $"Data Source={_path}", TestContext.Current.CancellationToken);
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private string ConnectionString => $"Data Source={_path}";
 
     [Fact]
-    public Task 内容保存查询与前台请求() =>
-        DatabaseAssertions.内容保存查询与前台请求(new SqliteDatabaseProvider(), $"Data Source={_path}", TestContext.Current.CancellationToken);
-
-    [Fact]
-    public Task 插件自建表的迁移与读写() =>
-        DatabaseAssertions.插件自建表的迁移与读写(new SqliteDatabaseProvider(), $"Data Source={_path}", TestContext.Current.CancellationToken);
-
-    [Fact]
-    public Task 站点描述存储往返() =>
-        DatabaseAssertions.站点描述存储往返(new SqliteDatabaseProvider(), $"Data Source={_path}", TestContext.Current.CancellationToken);
-
-    [Fact]
-    public void 能力描述()
+    public async Task 能力描述_迁移与设置站点描述_存储往返_内容与前台_插件自建表()
     {
-        var features = new SqliteDatabaseProvider().Features;
+        // —— 步骤：能力描述 ——
+        var provider = new SqliteDatabaseProvider();
+        var features = provider.Features;
 
         Assert.False(features.SupportsJsonContainment);
         Assert.False(features.SupportsSkipLocked);
         Assert.False(features.SupportsConcurrentWriters);
+
+        // —— 步骤：迁移后能读写设置与站点描述（要一个空库） ——
+        await DatabaseAssertions.迁移后能读写设置与站点描述(provider, ConnectionString, Ct);
+
+        // —— 步骤：站点描述存储往返 ——
+        await DatabaseAssertions.站点描述存储往返(provider, ConnectionString, Ct);
+
+        // —— 步骤：内容保存查询与前台请求 ——
+        await DatabaseAssertions.内容保存查询与前台请求(provider, ConnectionString, Ct);
+
+        // —— 步骤：插件自建表的迁移与读写 ——
+        await DatabaseAssertions.插件自建表的迁移与读写(provider, ConnectionString, Ct);
     }
 
     [Theory]
@@ -39,7 +42,7 @@ public sealed class SqliteTests : IAsyncDisposable
     [InlineData("failure", 1)]
     [InlineData("cancel", 3)]
     public Task 旧租约结束不能覆盖已被其他执行者领取的任务(string outcome, int maxAttempts) =>
-        JobLeaseAssertions.旧租约结束不能覆盖已被其他执行者领取的任务(new SqliteDatabaseProvider(), $"Data Source={_path}", outcome, maxAttempts);
+        JobLeaseAssertions.旧租约结束不能覆盖已被其他执行者领取的任务(new SqliteDatabaseProvider(), ConnectionString, outcome, maxAttempts);
 
     public ValueTask DisposeAsync()
     {

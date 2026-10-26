@@ -30,43 +30,14 @@ public sealed class DependentPlugin : Plugin
 
 /// <summary>
 /// 熔断与自动暂停：钩子里连续出错达到阈值就把插件（连同依赖它的插件）从站点描述里拿掉并重建 Shell、
-/// 内置模块只记严重日志、关掉自动暂停只告警、钩子之外上报的错误一样算、恢复加回描述、更新后的观察期内改为回滚。
+/// 内置模块只记严重日志、关掉自动暂停只告警；钩子之外上报的错误一样算，恢复加回描述并清掉标记，手动熔断再恢复；更新后的观察期内改为回滚。
 /// </summary>
 public sealed class PluginCircuitBreakerTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 连续出错达到阈值时停用插件并改站点描述()
-    {
-        var id = TestPlugin.IdOf<FaultyFilterPlugin>();
-        var sink = new LogSink();
-        await using var fixture = new ShellFixture();
-        await using var site = await CreateAsync(fixture, [typeof(AlphaPlugin), Installed<FaultyFilterPlugin>()], sink);
-        var breaker = await BreakerAsync(site);
-
-        Fault(site, 3);
-
-        await WaitForLogAsync(sink, "已被熔断停用");
-        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>()], site.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
-        Assert.Equal(2, site.ShellHost.Current.Descriptor.Version);
-        Assert.Equal(2, site.Store.Current!.Version);
-        Assert.DoesNotContain(site.Store.Current.Plugins, p => p.Id == id);
-        Assert.Equal(1, breaker.Trips);
-
-        var state = (await StatesAsync(site))[id];
-        Assert.True(state.IsSuspended);
-        Assert.Equal(fixture.Clock.GetUtcNow(), state.SuspendedAt);
-        Assert.Contains("达到阈值", state.SuspendedReason!, StringComparison.Ordinal);
-        Assert.False(state.IsActive);
-
-        var suspended = Assert.Single(sink.Entries, static e => e.Message.Contains("已被熔断停用", StringComparison.Ordinal));
-        Assert.Equal(LogLevel.Warning, suspended.Level);
-        Assert.Contains(id, suspended.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 熔断时连带停用依赖它的插件()
+    public async Task 连续出错达到阈值时停用插件连带依赖者并改站点描述()
     {
         var faulty = TestPlugin.IdOf<FaultyFilterPlugin>();
         var dependent = TestPlugin.IdOf<DependentPlugin>();
@@ -76,28 +47,44 @@ public sealed class PluginCircuitBreakerTests
             fixture,
             [typeof(AlphaPlugin), Installed<FaultyFilterPlugin>(), DependsOnFaulty()],
             sink);
-        await BreakerAsync(site);
+        var breaker = await BreakerAsync(site);
         Assert.Contains(site.Shell.Plugins, p => p.Context.Id == dependent);
 
         Fault(site, 3);
 
+        // —— 步骤：出错的插件与依赖它的插件都从描述里拿掉，Shell 重建 ——
         await WaitForLogAsync(sink, "已被熔断停用");
         Assert.Equal([TestPlugin.IdOf<AlphaPlugin>()], site.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
+        Assert.Equal(2, site.ShellHost.Current.Descriptor.Version);
         Assert.Equal(2, site.Store.Current!.Version);
+        Assert.DoesNotContain(site.Store.Current.Plugins, p => p.Id == faulty);
+        Assert.Equal(1, breaker.Trips);
 
+        // —— 步骤：两个插件的状态都记成暂停，依赖者的原因点出被依赖者 ——
         var states = await StatesAsync(site);
-        Assert.Contains("达到阈值", states[faulty].SuspendedReason!, StringComparison.Ordinal);
+        var state = states[faulty];
+        Assert.True(state.IsSuspended);
+        Assert.Equal(fixture.Clock.GetUtcNow(), state.SuspendedAt);
+        Assert.Contains("达到阈值", state.SuspendedReason!, StringComparison.Ordinal);
+        Assert.False(state.IsActive);
         Assert.True(states[dependent].IsSuspended);
         Assert.Contains(faulty, states[dependent].SuspendedReason!, StringComparison.Ordinal);
-        Assert.Contains("连带停用 1 个", Assert.Single(sink.Entries, static e => e.Message.Contains("已被熔断停用", StringComparison.Ordinal)).Message, StringComparison.Ordinal);
+
+        // —— 步骤：一条告警日志，点出插件与连带停用的个数 ——
+        var suspended = Assert.Single(sink.Entries, static e => e.Message.Contains("已被熔断停用", StringComparison.Ordinal));
+        Assert.Equal(LogLevel.Warning, suspended.Level);
+        Assert.Contains(faulty, suspended.Message, StringComparison.Ordinal);
+        Assert.Contains("连带停用 1 个", suspended.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task 内置模块达到阈值不停用只记严重日志()
+    public async Task 内置模块达到阈值只记严重日志_关掉自动暂停时只告警()
     {
         var id = TestPlugin.IdOf<FaultyFilterPlugin>();
-        var sink = new LogSink();
         await using var fixture = new ShellFixture();
+
+        // —— 步骤：内置模块不自动停用，只记严重日志 ——
+        var sink = new LogSink();
         await using var site = await CreateAsync(fixture, [typeof(AlphaPlugin), typeof(FaultyFilterPlugin)], sink);
         var breaker = await BreakerAsync(site);
 
@@ -111,37 +98,40 @@ public sealed class PluginCircuitBreakerTests
         Assert.Equal(1, site.Store.Current!.Version);
         Assert.Equal(0, breaker.Trips);
         Assert.False((await StatesAsync(site))[id].IsSuspended);
-    }
 
-    [Fact]
-    public async Task 关掉自动暂停时只告警()
-    {
-        var id = TestPlugin.IdOf<FaultyFilterPlugin>();
-        var sink = new LogSink();
-        await using var fixture = new ShellFixture();
-        await using var site = await CreateAsync(fixture, [typeof(AlphaPlugin), Installed<FaultyFilterPlugin>()], sink, static options => options.AutoSuspend = false);
-        var breaker = await BreakerAsync(site);
+        // —— 步骤：关掉自动暂停时只告警 ——
+        var quiet = new LogSink();
+        await using var manual = await CreateAsync(fixture, [typeof(AlphaPlugin), Installed<FaultyFilterPlugin>()], quiet, static options => options.AutoSuspend = false);
+        var untripped = await BreakerAsync(manual);
 
-        Fault(site, 3);
+        Fault(manual, 3);
 
-        await WaitForLogAsync(sink, "自动暂停已关闭");
-        var warning = Assert.Single(sink.Entries, static e => e.Message.Contains("自动暂停已关闭", StringComparison.Ordinal));
+        await WaitForLogAsync(quiet, "自动暂停已关闭");
+        var warning = Assert.Single(quiet.Entries, static e => e.Message.Contains("自动暂停已关闭", StringComparison.Ordinal));
         Assert.Equal(LogLevel.Warning, warning.Level);
-        Assert.Contains(id, site.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
-        Assert.Equal(1, site.Store.Current!.Version);
-        Assert.Equal(0, breaker.Trips);
-        Assert.False((await StatesAsync(site))[id].IsSuspended);
+        Assert.Contains(id, manual.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
+        Assert.Equal(1, manual.Store.Current!.Version);
+        Assert.Equal(0, untripped.Trips);
+        Assert.False((await StatesAsync(manual))[id].IsSuspended);
     }
 
     [Fact]
-    public async Task 钩子之外上报的错误达到阈值一样熔断()
+    public async Task 上报错误达到阈值一样熔断_恢复加回描述_手动熔断再恢复并清掉标记()
     {
         var id = TestPlugin.IdOf<FaultyFilterPlugin>();
         var sink = new LogSink();
         await using var fixture = new ShellFixture();
         await using var site = await CreateAsync(fixture, [typeof(AlphaPlugin), Installed<FaultyFilterPlugin>()], sink);
         var breaker = await BreakerAsync(site);
+        var states = site.HostServices.GetRequiredService<IPluginStateStore>();
 
+        // —— 步骤：没熔断过的插件恢复不了 ——
+        var never = await breaker.ResumeAsync(id, Ct);
+        Assert.False(never.Succeeded);
+        Assert.Equal("not-suspended", never.Code);
+        Assert.Contains("没有被熔断", never.Message!, StringComparison.Ordinal);
+
+        // —— 步骤：钩子之外上报的错误达到阈值一样熔断 ——
         for (var i = 0; i < 3; i++)
         {
             breaker.Report(id, new InvalidOperationException("任务里炸了"));
@@ -151,34 +141,13 @@ public sealed class PluginCircuitBreakerTests
         Assert.DoesNotContain(id, site.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
         Assert.Equal(2, site.Store.Current!.Version);
         Assert.Equal(3, sink.Entries.Count(static e => e.Message.Contains("上报错误", StringComparison.Ordinal)));
+        Assert.Equal(1, breaker.Trips);
 
         // 上报的错误也记进当前 Shell 的故障窗口，所以原因仍是「故障窗口内出错 N 次」
         // （熔断器已经挂在故障追踪器上，先收到它的事件；Report 里再调一次 OnFaulted 会被 _inFlight 挡住）
         Assert.Contains("达到阈值", (await StatesAsync(site))[id].SuspendedReason!, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 手动熔断再恢复加回描述并清掉标记()
-    {
-        var id = TestPlugin.IdOf<FaultyFilterPlugin>();
-        await using var fixture = new ShellFixture();
-        await using var site = await CreateAsync(fixture, [typeof(AlphaPlugin), Installed<FaultyFilterPlugin>()]);
-        var breaker = await BreakerAsync(site);
-        var states = site.HostServices.GetRequiredService<IPluginStateStore>();
-
-        var never = await breaker.ResumeAsync(id, Ct);
-        Assert.False(never.Succeeded);
-        Assert.Equal("not-suspended", never.Code);
-        Assert.Contains("没有被熔断", never.Message!, StringComparison.Ordinal);
-
-        var suspended = await breaker.SuspendAsync(id, "诊断页手动停用", Ct);
-
-        Assert.True(suspended.Succeeded, suspended.Message);
-        Assert.Equal("suspended", suspended.Code);
-        Assert.DoesNotContain(id, site.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
-        Assert.Equal("诊断页手动停用", (await StatesAsync(site))[id].SuspendedReason);
-        Assert.Equal(1, breaker.Trips);
-
+        // —— 步骤：恢复加回描述并清掉标记 ——
         var resumed = await breaker.ResumeAsync(id, Ct);
 
         Assert.True(resumed.Succeeded, resumed.Message);
@@ -192,14 +161,30 @@ public sealed class PluginCircuitBreakerTests
         Assert.Null(state.SuspendedReason);
         Assert.False(site.ShellHost.Current.Hooks.Faults.IsFaulted(id));
 
-        // 还在描述里却带着暂停标记（手动改过描述）：只清标记，不动描述
-        await states.SaveAsync(state with { SuspendedAt = fixture.Clock.GetUtcNow(), SuspendedReason = "手改的" }, Ct);
+        // —— 步骤：手动熔断（诊断页）再恢复 ——
+        var suspended = await breaker.SuspendAsync(id, "诊断页手动停用", Ct);
+
+        Assert.True(suspended.Succeeded, suspended.Message);
+        Assert.Equal("suspended", suspended.Code);
+        Assert.DoesNotContain(id, site.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
+        Assert.Equal("诊断页手动停用", (await StatesAsync(site))[id].SuspendedReason);
+        Assert.Equal(2, breaker.Trips);
+
+        var again = await breaker.ResumeAsync(id, Ct);
+
+        Assert.True(again.Succeeded, again.Message);
+        Assert.Equal("resumed", again.Code);
+        Assert.Contains(id, site.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
+        Assert.Equal(5, site.Store.Current!.Version);
+
+        // —— 步骤：还在描述里却带着暂停标记（手动改过描述）：只清标记，不动描述 ——
+        await states.SaveAsync((await StatesAsync(site))[id] with { SuspendedAt = fixture.Clock.GetUtcNow(), SuspendedReason = "手改的" }, Ct);
 
         var cleared = await breaker.ResumeAsync(id, Ct);
 
         Assert.True(cleared.Succeeded, cleared.Message);
         Assert.Contains("已经在站点描述里", cleared.Message!, StringComparison.Ordinal);
-        Assert.Equal(3, site.Store.Current.Version);
+        Assert.Equal(5, site.Store.Current.Version);
         Assert.False((await StatesAsync(site))[id].IsSuspended);
     }
 

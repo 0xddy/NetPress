@@ -9,14 +9,21 @@ using NetPress.Testing;
 
 namespace NetPress.Kernel.Tests.Shells;
 
+/// <summary>
+/// Shell 宿主：切换后旧 Shell 等在途请求归零才释放、排空超时则强制释放并记下在途数；持续请求下反复切换零失败；
+/// 启动时构建失败退回安全模式（默认描述是全部内置模块加默认主题）、安全模式也失败时启动抛出；
+/// 描述版本号变大时轮询器重建 Shell、停机后当前 Shell 释放且不可再进入；中间件把未匹配宿主端点的请求交给当前 Shell、未就绪时返回 503。
+/// </summary>
 public sealed class ShellHostTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 切换后旧Shell等在途请求归零才释放()
+    public async Task 切换后旧Shell等在途请求归零才释放_排空超时则强制释放()
     {
         await using var fixture = new ShellFixture();
+
+        // —— 步骤：旧 Shell 等在途请求归零才释放 ——
         await using var site = await fixture.CreateSiteAsync(plugins: [typeof(AlphaPlugin)], cancellationToken: Ct);
 
         var old = site.ShellHost.Enter();
@@ -36,32 +43,27 @@ public sealed class ShellHostTests
         Assert.Equal(2, site.Shell.Descriptor.Version);
         Assert.Same(site.Shell, site.ShellHost.Enter());
         site.Shell.Exit();
-    }
 
-    [Fact]
-    public async Task 排空超时后强制释放并记下在途数()
-    {
-        await using var fixture = new ShellFixture();
-        await using var site = await fixture.CreateSiteAsync(
+        // —— 步骤：排空超时后强制释放并记下在途数（超时走可控时钟） ——
+        await using var impatient = await fixture.CreateSiteAsync(
             plugins: [typeof(AlphaPlugin)],
             configure: static k => k.ConfigureShell(static o => o.DrainTimeout = TimeSpan.FromMilliseconds(50)),
             cancellationToken: Ct);
 
-        var old = site.ShellHost.Enter();
-        var result = await site.ReloadAsync([typeof(BetaPlugin)], Ct);
+        var stuck = impatient.ShellHost.Enter();
+        var timedOut = await impatient.ReloadAsync([typeof(BetaPlugin)], Ct);
 
-        // 超时走可控时钟：推进时钟直到下线流程放弃等待
-        for (var i = 0; i < 500 && !result.Retirement!.IsCompleted; i++)
+        for (var i = 0; i < 500 && !timedOut.Retirement!.IsCompleted; i++)
         {
             fixture.Clock.Advance(TimeSpan.FromMilliseconds(100));
             await Task.Delay(10, Ct);
         }
 
-        var retirement = await result.Retirement!.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        var forced = await timedOut.Retirement!.WaitAsync(TimeSpan.FromSeconds(10), Ct);
 
-        Assert.True(retirement.DrainTimedOut);
-        Assert.Equal(1, retirement.ActiveAtRetire);
-        old.Exit();
+        Assert.True(forced.DrainTimedOut);
+        Assert.Equal(1, forced.ActiveAtRetire);
+        stuck.Exit();
     }
 
     [Fact]
@@ -112,43 +114,61 @@ public sealed class ShellHostTests
     }
 
     [Fact]
-    public async Task 启动时构建失败退回安全模式()
+    public async Task 启动时构建失败退回安全模式_默认描述是全部内置模块_安全模式也失败则抛出()
     {
         await using var fixture = new ShellFixture();
+
+        // —— 步骤：启动时构建失败退回安全模式（只剩内置模块） ——
         await using var site = await fixture.CreateSiteAsync(
-            plugins: [typeof(AlphaPlugin), TestPlugin.Of<ThrowingConfigurePlugin>(origin: PluginOrigin.Development)],
+            plugins: [typeof(BetaPlugin), typeof(AlphaPlugin), TestPlugin.Of<ThrowingConfigurePlugin>(origin: PluginOrigin.Development)],
             cancellationToken: Ct);
 
         Assert.True(site.Shell.IsSafeMode);
         Assert.NotNull(site.ShellHost.SafeMode);
         Assert.Equal(ShellBuildStep.Configure, site.ShellHost.SafeMode.Error.Step);
         Assert.Equal(TestPlugin.IdOf<ThrowingConfigurePlugin>(), site.ShellHost.SafeMode.Error.PluginId);
-        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
+        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>(), TestPlugin.IdOf<BetaPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
         Assert.Equal(1, site.Shell.Descriptor.Version);
         Assert.True(site.ShellHost.Diagnostics().IsSafeMode);
 
-        // 管理员停用问题插件后恢复正常
-        var fixedUp = await site.ReloadAsync([typeof(AlphaPlugin)], Ct);
+        // —— 步骤：默认描述是全部内置模块（按 ID 排序）加默认主题，不含开发目录里的插件 ——
+        var descriptor = await site.ShellHost.CreateDefaultDescriptorAsync(7, Ct);
+
+        Assert.Equal(7, descriptor.Version);
+        Assert.Equal("aurora", descriptor.Theme);
+        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>(), TestPlugin.IdOf<BetaPlugin>()], descriptor.Plugins.Select(static p => p.Id));
+
+        // —— 步骤：管理员停用问题插件后恢复正常 ——
+        var fixedUp = await site.ReloadAsync([typeof(AlphaPlugin), typeof(BetaPlugin)], Ct);
         Assert.True(fixedUp.Succeeded);
         Assert.False(site.Shell.IsSafeMode);
         Assert.Null(site.ShellHost.SafeMode);
-    }
 
-    [Fact]
-    public async Task 安全模式也失败时启动抛出()
-    {
-        await using var fixture = new ShellFixture();
-
+        // —— 步骤：安全模式也失败时启动抛出 ——
         var ex = await Assert.ThrowsAsync<ShellNotReadyException>(() => fixture.CreateSiteAsync(plugins: [typeof(ThrowingConfigurePlugin)], cancellationToken: Ct));
 
         Assert.IsType<ShellBuildException>(ex.InnerException);
     }
 
     [Fact]
-    public async Task 停机后当前Shell释放且不可再进入()
+    public async Task 描述版本号变大时轮询器重建Shell_停机后当前Shell释放且不可再进入()
     {
         await using var fixture = new ShellFixture();
         await using var site = await fixture.CreateSiteAsync(plugins: [typeof(AlphaPlugin)], cancellationToken: Ct);
+        using var watcher = new ShellDescriptorWatcher(site.ShellHost, Options.Create(new ShellOptions()), NullLogger<ShellDescriptorWatcher>.Instance, fixture.Clock, site.Store);
+
+        // —— 步骤：描述版本号变大时轮询器重建 Shell ——
+        await site.Store.SaveAsync(site.DescriptorFor([typeof(AlphaPlugin)], version: 1), Ct);
+        Assert.False(await watcher.CheckAsync(Ct));
+
+        await site.Store.SaveAsync(site.DescriptorFor([typeof(BetaPlugin)], version: 2), Ct);
+        Assert.True(await watcher.CheckAsync(Ct));
+
+        Assert.Equal(2, site.Shell.Descriptor.Version);
+        Assert.Equal([TestPlugin.IdOf<BetaPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
+        await Assert.ThrowsAsync<ShellDescriptorConflictException>(() => site.Store.SaveAsync(site.DescriptorFor([typeof(BetaPlugin)], version: 2), Ct));
+
+        // —— 步骤：停机后当前 Shell 释放且不可再进入 ——
         var shell = site.Shell;
 
         await site.ShellHost.ShutdownAsync(Ct);
@@ -159,41 +179,9 @@ public sealed class ShellHostTests
     }
 
     [Fact]
-    public async Task 描述版本号变大时轮询器重建Shell()
+    public async Task 中间件把未匹配宿主端点的请求交给当前Shell_未就绪时返回503()
     {
-        await using var fixture = new ShellFixture();
-        await using var site = await fixture.CreateSiteAsync(plugins: [typeof(AlphaPlugin)], cancellationToken: Ct);
-        using var watcher = new ShellDescriptorWatcher(site.ShellHost, Options.Create(new ShellOptions()), NullLogger<ShellDescriptorWatcher>.Instance, fixture.Clock, site.Store);
-
-        await site.Store.SaveAsync(site.DescriptorFor([typeof(AlphaPlugin)], version: 1), Ct);
-        Assert.False(await watcher.CheckAsync(Ct));
-
-        await site.Store.SaveAsync(site.DescriptorFor([typeof(BetaPlugin)], version: 2), Ct);
-        Assert.True(await watcher.CheckAsync(Ct));
-
-        Assert.Equal(2, site.Shell.Descriptor.Version);
-        Assert.Equal([TestPlugin.IdOf<BetaPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
-        await Assert.ThrowsAsync<ShellDescriptorConflictException>(() => site.Store.SaveAsync(site.DescriptorFor([typeof(BetaPlugin)], version: 2), Ct));
-    }
-
-    [Fact]
-    public async Task 默认描述是全部内置模块加默认主题()
-    {
-        await using var fixture = new ShellFixture();
-        await using var site = await fixture.CreateSiteAsync(
-            plugins: [typeof(BetaPlugin), typeof(AlphaPlugin), TestPlugin.Of<ThrowingConfigurePlugin>(origin: PluginOrigin.Development)],
-            cancellationToken: Ct);
-
-        var descriptor = await site.ShellHost.CreateDefaultDescriptorAsync(7, Ct);
-
-        Assert.Equal(7, descriptor.Version);
-        Assert.Equal("aurora", descriptor.Theme);
-        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>(), TestPlugin.IdOf<BetaPlugin>()], descriptor.Plugins.Select(static p => p.Id));
-    }
-
-    [Fact]
-    public async Task 中间件把未匹配宿主端点的请求交给当前Shell()
-    {
+        // —— 步骤：未匹配宿主端点的请求交给当前 Shell，匹配了的放行 ——
         await using var fixture = new ShellFixture();
         await using var site = await fixture.CreateSiteAsync(plugins: [typeof(AlphaPlugin)], cancellationToken: Ct);
 
@@ -212,19 +200,16 @@ public sealed class ShellHostTests
         await middleware.InvokeAsync(context);
         Assert.True(nextCalled);
         Assert.Equal(0, site.Shell.ActiveRequests);
-    }
 
-    [Fact]
-    public async Task Shell未就绪时中间件返回503()
-    {
+        // —— 步骤：Shell 未就绪时返回 503 并带 Retry-After ——
         await using var host = new ServiceCollection().AddLogging().AddNetPressKernel().BuildServiceProvider();
-        var middleware = new ShellMiddleware(static _ => Task.CompletedTask, host.GetRequiredService<ShellHost>());
-        var context = new DefaultHttpContext();
-        context.Response.Body = new MemoryStream();
+        var notReady = new ShellMiddleware(static _ => Task.CompletedTask, host.GetRequiredService<ShellHost>());
+        var pending = new DefaultHttpContext();
+        pending.Response.Body = new MemoryStream();
 
-        await middleware.InvokeAsync(context);
+        await notReady.InvokeAsync(pending);
 
-        Assert.Equal(503, context.Response.StatusCode);
-        Assert.Equal("2", context.Response.Headers.RetryAfter);
+        Assert.Equal(503, pending.Response.StatusCode);
+        Assert.Equal("2", pending.Response.Headers.RetryAfter);
     }
 }

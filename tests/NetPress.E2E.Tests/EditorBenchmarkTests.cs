@@ -7,7 +7,7 @@ using Microsoft.Playwright;
 namespace NetPress.E2E.Tests;
 
 /// <summary>
-/// 阶段 7 第 10 周的两条验收（38 §七）。
+/// 阶段 7 第 10 周的两条验收（38 §七），登录一次连着走。
 /// 验收三：「200 个区块的长文输入延迟 p95 &lt; 50 ms」——第 1 周在验证页上量过（<see cref="EditorSpikeTests"/>），
 /// 这里在真正的内容编辑页（<c>/admin/content/post/{id}</c>，编辑器由 npui 以 JS 应用页模块挂上）再量一遍：
 /// 真编辑器页没有验证页的 <c>window.spike</c>，量法自己注入——起点取画布上的 <c>beforeinput</c>（捕获阶段，
@@ -95,12 +95,16 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
         """;
 
     [Fact]
-    public async Task 真编辑器二百个区块的输入延迟p95低于50毫秒()
+    public async Task 真编辑器二百个区块的输入延迟p95低于50毫秒_旧内容打开保存后前台不变()
     {
         Ready();
         await using var session = await SignInAsync();
         var page = session.Page;
         page.SetDefaultTimeout(Timeout);
+        // 量完延迟后画布上还有没保存的字：换页时放行离开确认
+        page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
+
+        // —— 步骤：真编辑器 200 个区块的输入延迟 p95 < 50 ms ——
         var text = Typed + Typed + Typed;
 
         var stats = await MeasureAsync(page, 200, text);
@@ -108,7 +112,7 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
         Assert.True(stats.Count >= 60, $"样本太少：只有 {stats.Count.ToString(CultureInfo.InvariantCulture)} 个。");
         Assert.True(stats.P95 < 50, $"p95 = {stats.P95.ToString("F1", CultureInfo.InvariantCulture)} ms，验收三要求低于 50 ms。");
 
-        // 参照：1000 个区块只记录不断言
+        // —— 步骤：参照：1000 个区块只记录不断言；两组数字写到 latency.json ——
         var huge = await MeasureAsync(page, 1000, text);
         Console.WriteLine($"[bench] 真编辑器 1000 个区块：{huge}");
 
@@ -117,30 +121,21 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
         var json = $"{{\"blocks200\":{stats.ToJson()},\"blocks1000\":{huge.ToJson()}}}";
         await File.WriteAllTextAsync(file, json, TestContext.Current.CancellationToken);
         Console.WriteLine($"[bench] 写到 {file}：{json}");
-    }
 
-    [Fact]
-    public async Task 旧内容打开保存后前台不变()
-    {
-        Ready();
-        await using var session = await SignInAsync();
-        var page = session.Page;
-        page.SetDefaultTimeout(Timeout);
+        // —— 步骤：建一篇已发布的「旧内容」：只给 text，服务端走 BlockTree.FromText（命令行建的也是这一条路） ——
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
         var paragraphs = page.Locator(".npe-doc > p");
-
-        // 1. 建一篇已发布的「旧内容」：只给 text，服务端走 BlockTree.FromText（命令行建的也是这一条路）
         var created = await CreateAsync(page, Request($"旧内容往返 {Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)[..6]}", "published", LegacyText));
         var id = created.GetProperty("id").GetInt64();
         var url = created.GetProperty("url").GetString();
         Assert.False(string.IsNullOrEmpty(url), "新建的内容没有固定链接。");
 
-        // 2. 访客取一次前台正文
+        // —— 步骤：访客取一次前台正文 ——
         await using var guest = await VisitAsync();
         var before = await FrontHtmlAsync(guest.Page, url!);
         Console.WriteLine($"[bench] 前台正文（保存前，{before.Length.ToString(CultureInfo.InvariantCulture)} 字符）：{Collapse(before)}");
 
-        // 3. 管理员打开编辑页，什么都不改，点「保存」
+        // —— 步骤：管理员打开编辑页，什么都不改，点「保存」；前台再取一次：一字不差 ——
         await page.GotoAsync($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}");
         await ExpectVisibleAsync(canvas);
         await ExpectCountAsync(paragraphs, 3);
@@ -148,12 +143,11 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
         AssertThreeParagraphs(served, "服务端写进隐藏字段的树");
         await SaveAsync(page);
 
-        // 4. 前台再取一次：一字不差
         var after = await FrontHtmlAsync(guest.Page, url!);
         AssertSameHtml(before, after, "原样保存");
 
-        // 5. 再来一遍，这次让编辑器真往返：打一个空格再退掉——文档回到原样，
-        //    但 onChange 已经把编辑器自己序列化的区块树写进隐藏字段，这一次保存存的是「编辑器出来的那棵树」
+        // —— 步骤：再来一遍，这次让编辑器真往返：打一个空格再退掉——文档回到原样，
+        //    但 onChange 已经把编辑器自己序列化的区块树写进隐藏字段，这一次保存存的是「编辑器出来的那棵树」 ——
         await ExpectVisibleAsync(canvas);
         await ExpectCountAsync(paragraphs, 3);
         await paragraphs.Last.ClickAsync();

@@ -7,11 +7,10 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 流程 ⑫：「阅读」设置整条链路。后台「阅读」设置页设静态首页、文章页与每页篇数 →
-/// 前台 <c>/</c> 出那一页的正文、文章页的地址出文章列表并按每页篇数分页；
-/// 关掉「对搜索引擎的可见性」→ 前台每页 <c>noindex,nofollow</c>、<c>/robots.txt</c> 只剩 <c>Disallow: /</c>、站点地图 404；
-/// 「隐私」设置选一个已发布页面 → 页脚出「隐私政策」链接。
+/// 前台 <c>/</c> 出那一页的正文、文章页的地址出文章列表并按每页篇数分页；再关掉「对搜索引擎的可见性」→ 前台每页 <c>noindex,nofollow</c>、
+/// <c>/robots.txt</c> 只剩 <c>Disallow: /</c>、站点地图 404；另一条：「隐私」设置选一个已发布页面 → 页脚出「隐私政策」链接。
 /// 页面与文章走 <c>POST /api/v1/content/{type}</c> 建（cookie 登录 + 防伪头），编辑器不是这条用例要看的东西。
-/// 集合里别的用例共用这个站点，所以每条用例都在 <c>finally</c> 里把设置改回缺省。
+/// 集合里别的用例共用这个站点，所以每一段都在 <c>finally</c> 里把设置改回缺省。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
@@ -53,7 +52,7 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
         """;
 
     [Fact]
-    public async Task 设了静态首页与文章页后前台按设置走()
+    public async Task 设了静态首页与文章页后前台按设置走_关掉搜索引擎可见性后noindex且robots禁止抓取()
     {
         Ready();
         var tag = Guid.NewGuid().ToString("N")[..6];
@@ -76,6 +75,7 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
             titles.Add(title);
         }
 
+        // —— 步骤：设静态首页、文章页与每页篇数，前台按设置走 ——
         try
         {
             await SaveReadingAsync(page, $"首页 {tag}", $"博客 {tag}", 2, searchEngineVisible: true);
@@ -115,20 +115,14 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
             await SaveReadingAsync(page, null, null, 10, searchEngineVisible: true);
         }
 
-        // 改回「您的最新文章」：/ 又是文章列表
-        await using var after = await VisitAsync();
-        await after.Page.GotoAsync("/");
-        await Assertions.Expect(after.Page.Locator("article.card").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-    }
+        // —— 步骤：改回「您的最新文章」：/ 又是文章列表 ——
+        await using (var after = await VisitAsync())
+        {
+            await after.Page.GotoAsync("/");
+            await Assertions.Expect(after.Page.Locator("article.card").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        }
 
-    [Fact]
-    public async Task 关掉搜索引擎可见性后前台noindex且robots禁止抓取()
-    {
-        Ready();
-        await using var session = await SignInAsync();
-        var page = session.Page;
-        page.SetDefaultTimeout(Timeout);
-
+        // —— 步骤：关掉「对搜索引擎的可见性」：前台每页 noindex,nofollow，robots.txt 只剩 Disallow: /，站点地图整套不生成 ——
         try
         {
             await SetVisibilityAsync(page, visible: false);
@@ -142,7 +136,6 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
             await visitor.GotoAsync("/search?q=netpress");
             await Assertions.Expect(visitor.Locator("meta[name=robots]")).ToHaveAttributeAsync("content", "noindex,nofollow");
 
-            // robots.txt 只剩 Disallow: /，不再指向站点地图；站点地图整套不生成
             var robots = await TextAsync(visitor, "/robots.txt");
             Assert.Equal("User-agent: *\nDisallow: /\n", robots);
             Assert.Equal(404, (await visitor.GotoAsync("/sitemap.xml"))!.Status);
@@ -153,11 +146,11 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
             await SetVisibilityAsync(page, visible: true);
         }
 
-        // 打开又回来：robots.txt 指向站点地图，首页不再出 robots 这一行
+        // —— 步骤：打开又回来：robots.txt 指向站点地图，首页不再出 robots 这一行 ——
         Assert.Contains("Sitemap: ", await TextAsync(page, "/robots.txt"), StringComparison.Ordinal);
-        await using var after = await VisitAsync();
-        await after.Page.GotoAsync("/");
-        await Assertions.Expect(after.Page.Locator("meta[name=robots]")).ToHaveCountAsync(0);
+        await using var visible = await VisitAsync();
+        await visible.Page.GotoAsync("/");
+        await Assertions.Expect(visible.Page.Locator("meta[name=robots]")).ToHaveCountAsync(0);
     }
 
     [Fact]
