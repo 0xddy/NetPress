@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Shells;
 using NuGet.Versioning;
 
@@ -21,7 +22,7 @@ public sealed record PluginUpdateInfo(string Id, SemanticVersion Current, Semant
 /// <param name="Message">失败原因或说明。</param>
 /// <param name="From">切换前的版本。</param>
 /// <param name="To">切换后的版本。</param>
-/// <param name="Code">机器可读的结果码：<c>immutable</c>（不可变部署）、<c>not-ready</c>、<c>not-enabled</c>、<c>not-installed</c>、<c>install-failed</c>、<c>same-version</c>、<c>build-failed</c>、<c>no-previous</c>、<c>not-suspended</c>、<c>built-in</c>、<c>auto-suspend-disabled</c>；成功为 <c>updated</c> / <c>rolled-back</c> / <c>resumed</c> / <c>suspended</c> / <c>unchanged</c>。</param>
+/// <param name="Code">机器可读的结果码：<c>immutable</c>（不可变部署）、<c>not-ready</c>、<c>not-enabled</c>、<c>not-installed</c>、<c>install-failed</c>、<c>same-version</c>、<c>build-failed</c>、<c>conflict</c>（保存描述时别的节点刚改过，这次切换不算数）、<c>no-previous</c>、<c>not-suspended</c>、<c>built-in</c>、<c>auto-suspend-disabled</c>；成功为 <c>updated</c> / <c>rolled-back</c> / <c>resumed</c> / <c>suspended</c> / <c>unchanged</c>。</param>
 public sealed record PluginUpdateResult(bool Succeeded, string? Message, SemanticVersion? From = null, SemanticVersion? To = null, string? Code = null);
 
 /// <summary>更新后正在观察的插件：观察期内熔断就回滚。</summary>
@@ -253,7 +254,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
         return record?.PackageId is { Length: > 0 } packageId ? packageId : pluginId;
     }
 
-    /// <summary>把站点描述里的版本换掉并重建 Shell；构建失败则描述不动（旧 Shell 照常服务）。</summary>
+    /// <summary>把站点描述里的版本换掉并重建 Shell（<see cref="ShellSwitch"/>）；构建失败则描述不动（旧 Shell 照常服务），保存冲突则这次切换不算数（码 <c>conflict</c>）。</summary>
     private async Task<PluginUpdateResult> SwitchAsync(string pluginId, SemanticVersion from, SemanticVersion to, CancellationToken cancellationToken)
     {
         await _switching.WaitAsync(cancellationToken);
@@ -262,19 +263,13 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             var descriptor = shells.Current.Descriptor;
             var plugins = descriptor.Plugins.Select(p => p.Id == pluginId ? new PluginRef(p.Id, to) : p).ToList();
             var next = descriptor with { Version = descriptor.Version + 1, Plugins = plugins };
-            var result = await shells.ReloadAsync(next, cancellationToken);
-            if (!result.Succeeded)
+            var result = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
+            return result.Kind switch
             {
-                var error = result.Error!;
-                return new PluginUpdateResult(false, $"切到 {to.ToNormalizedString()} 时 Shell 构建失败（步骤 {error.Step}，插件 {error.PluginId ?? "-"}）：{error.Message}；站点仍在 {from.ToNormalizedString()}", from, to, "build-failed");
-            }
-
-            if (descriptors is not null)
-            {
-                await descriptors.SaveAsync(next, CancellationToken.None);
-            }
-
-            return new PluginUpdateResult(true, null, from, to);
+                ShellChangeKind.Applied => new PluginUpdateResult(true, null, from, to),
+                ShellChangeKind.BuildFailed => new PluginUpdateResult(false, $"切到 {to.ToNormalizedString()} 时 Shell 构建失败（步骤 {result.Step}，插件 {result.PluginId ?? "-"}）：{result.Message}；站点仍在 {from.ToNormalizedString()}", from, to, "build-failed"),
+                _ => new PluginUpdateResult(false, $"切到 {to.ToNormalizedString()} 时站点描述被别的节点改过：{result.Message}；这次切换没有保存", from, to, "conflict"),
+            };
         }
         finally
         {
@@ -295,8 +290,12 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     }
 }
 
-/// <summary>定时检查更新（<c>Plugins:UpdateCheckInterval</c>，≤0 关闭），开了自动更新的插件检查到新版本就更新。</summary>
-public sealed class PluginUpdateChecker(IPluginUpdater updater, IPluginStateStore states, IOptions<PluginOptions> options, TimeProvider time, ILogger<PluginUpdateChecker> logger) : BackgroundService
+/// <summary>
+/// 定时检查更新（<c>Plugins:UpdateCheckInterval</c>，≤0 关闭），开了自动更新的插件检查到新版本就更新；
+/// 有主题安装器时顺带查一遍有来源记录的已安装主题（照 WordPress 的 <c>wp_update_plugins</c> 与 <c>wp_update_themes</c> 同一个计划任务），
+/// 结果进 <see cref="IThemeInstaller.Available"/>，主题页的「有新版本可用」与菜单角标读它。主题没有自动更新。
+/// </summary>
+public sealed class PluginUpdateChecker(IPluginUpdater updater, IPluginStateStore states, IOptions<PluginOptions> options, TimeProvider time, ILogger<PluginUpdateChecker> logger, IThemeInstaller? themes = null) : BackgroundService
 {
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -324,6 +323,31 @@ public sealed class PluginUpdateChecker(IPluginUpdater updater, IPluginStateStor
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>自动更新了的插件数。</returns>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
+    {
+        var updated = await PluginsAsync(cancellationToken);
+        await ThemesAsync(cancellationToken);
+        return updated;
+    }
+
+    /// <summary>主题那一半：只刷新可用更新；查不了（源连不上等）记一条警告，不影响插件那一半。</summary>
+    private async Task ThemesAsync(CancellationToken cancellationToken)
+    {
+        if (themes is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = await themes.CheckAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            PluginLog.ThemeUpdateCheckFailed(logger, ex);
+        }
+    }
+
+    private async Task<int> PluginsAsync(CancellationToken cancellationToken)
     {
         try
         {

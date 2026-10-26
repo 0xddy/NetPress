@@ -241,7 +241,8 @@
 <h2>分发与更新</h2>
 <ul>
   <li><strong>插件源</strong>就是 NuGet v3 源。官方源之外，可以添加私有源（公司内部插件）。后台的“添加插件”页面搜索已配置的所有源。</li>
-  <li><strong>更新检查</strong>是一个定时任务：比较已安装版本与源上最新的兼容版本（满足宿主版本约束）。</li>
+  <li><strong>更新检查</strong>是一个定时任务：比较已安装版本与源上最新的兼容版本（满足宿主版本约束）。同一个任务顺带查从源装的主题（41 第 5 周）。</li>
+  <li><strong>与主题共用的包管线</strong>（41 第 5 周）：取包、大小上限、期望哈希、签名、nuspec、程序集审计、安全解压与 <code>install.json</code> 抽成内核的 <code>PackagePipeline</code>，插件安装器与主题安装器都用它；共享存储同步抽成 <code>IPackageSynchronizer</code>（插件同步跳过主题包的行）。上传端点的请求体上限按 <code>Plugins:MaxPackageSize</code> + 1 MiB 单独放宽（其它端点仍是 Kestrel 缺省）；装、删、更新插件与主题都写审计日志（用户与 IP），审计模块停用时不写。</li>
   <li><strong>自动更新</strong>按插件开启；更新后若熔断器在观察期内触发，自动回滚到上一版本。</li>
   <li><strong>套件</strong>：若干插件 + 一个主题打成一个包（<code>bundle.json</code> 列出成员与版本），后台一次安装、一起更新；主题的 <code>theme.json</code> 用 <code>requires.plugins</code> 声明依赖，启用主题时自动启用这些插件。这是 WordPress 里“大主题”在 NetPress 的分发形态，见 <a href="16-themes.html">16</a>。</li>
 </ul>

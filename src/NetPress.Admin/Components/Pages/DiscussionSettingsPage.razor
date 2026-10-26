@@ -1,5 +1,5 @@
 @* 讨论设置（照 WordPress options-discussion.php 的分组与行序）：默认文章设置、其他评论设置、发送电子邮件通知我、
-   在评论显示之前、评论审核、禁用关键词、头像。每组是左标签一行，一行里竖排若干复选框；数字与下拉按 WordPress 嵌在句子里。
+   在评论显示之前、评论审核、禁止使用的评论关键字、头像。每组是左标签一行，一行里竖排若干复选框；数字与下拉按 WordPress 嵌在句子里。
    整页一张静态表单，Blazor 的表单处理接 POST；校验没过就用用户填的值回到页面；成功回 ?settings-updated=true。
    校验与 PUT /api/v1/settings/discussion 一致。
    WordPress 的 pingback / trackback 两行（尝试通知被链接的博客、允许链接通知）NetPress 没有这个功能，不画；
@@ -93,12 +93,13 @@
         <span>个或更多链接时，它将被放入审核队列。</span>
       </p>
       @Issue("maxLinks")
+      @* 两段说明是 WordPress 简体中文的原话（「待审」在 WordPress 里链到待审列表；原译文把产品名错拼成 WordPrss，这里写成 NetPress） *@
       <NpTextarea Id="np-moderation-keys" Name="moderationKeys" Value="@SiteOptionsService.Text(d.ModerationKeys)" Rows="6" Mono
-                  Help="一行一个词：评论的内容、姓名、网址、电子邮件或 IP 里出现它就进审核队列。" aria-label="审核关键词" />
+                  Help="当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。" aria-label="审核关键词" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-blocklist" Label="禁用关键词">
+    <NpSettingsRow For="np-blocklist" Label="禁止使用的评论关键字">
       <NpTextarea Id="np-blocklist" Name="blocklist" Value="@SiteOptionsService.Text(d.Blocklist)" Rows="6" Mono
-                  Help="一行一个词：命中的评论直接进回收站。" />
+                  Help="当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。" />
     </NpSettingsRow>
     <NpSettingsRow Label="头像">
       <NpCheckbox Name="showAvatars" Value="@d.ShowAvatars" Text="显示头像" />

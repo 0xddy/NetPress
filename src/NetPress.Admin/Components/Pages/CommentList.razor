@@ -20,7 +20,20 @@
 {
   return;
 }
-<NpPageHeader Title="评论" />
+<NpPageHeader Title="评论">
+  <Actions>
+    @if (_model.Query.Search is { } search)
+    {
+      @* 照 WordPress edit-comments.php 的 .subtitle：搜索时标题后面写「搜索结果：词」 *@
+      <span class="pg-comments__subtitle">搜索结果：<strong>@search</strong></span>
+    }
+  </Actions>
+</NpPageHeader>
+@if (_model.Same is { } same)
+{
+  @* 审核确认页上点的动作和评论眼下的状态一样（WordPress 的 ?same=ID）：一句话 + 去处 *@
+  <NpBanner Tone="NpTone.Success" class="pg-comments__notice">@same.Text <a href="@same.LinkUrl">@same.LinkLabel</a></NpBanner>
+}
 @if (_model.Notice is { } notice)
 {
   @* 批量操作做完（照 WordPress 的 #moderated）：几句话各占一行，移到回收站 / 标为垃圾的后面跟「撤销」 *@

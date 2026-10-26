@@ -3,18 +3,22 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Assets;
 using NetPress.Data;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Liquid;
 using NetPress.Rendering;
 using NetPress.Themes;
 using NetPress.Theming.Assemblies;
 using NetPress.Theming.Assets;
 using NetPress.Theming.Liquid;
+using NetPress.Theming.Packages;
 using NetPress.Theming.Preview;
 using NetPress.Theming.Views;
 
@@ -46,6 +50,9 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddScoped<IThemePreview, ThemePreviewService>();
             shell.AddSingleton<IThemeCatalog>(host.GetRequiredService<ThemeDirectory>());
+            // 主题安装器是宿主单例，以实例转进 Shell（同 Api 转 IPluginInstaller）；租约随 Shell 容器释放，安装器靠它知道旧 Shell 何时不再读旧版本目录
+            shell.AddSingleton(host.GetRequiredService<IThemeInstaller>());
+            shell.AddSingleton<ThemeShellLease>();
             shell.AddSingleton<IThemeScreenshots, ThemeScreenshots>();
             shell.AddSingleton(host.GetRequiredService<IOptions<ThemingOptions>>());
             shell.AddSingleton(host.GetRequiredService<IOptions<SiteOptions>>());
@@ -68,10 +75,16 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellRegistryContributor, AssetRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, LiquidRegistryContributor>();
         services.AddSingleton<ThemeAssemblyLoader>();
+        // 主题包：安装器（宿主单例，也是一种包同步器：启动与描述轮询时排在插件之后同步）与删数据
+        services.TryAddSingleton<ThemeInstaller>();
+        services.TryAddSingleton<IThemeInstaller>(static sp => sp.GetRequiredService<ThemeInstaller>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IPackageSynchronizer, IThemeInstaller>(static sp => sp.GetRequiredService<IThemeInstaller>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IThemeDataEraser, ThemeDataEraser>());
         services.AddSingleton<IShellThemeContributor, ThemeConfigurator>();
         services.AddSingleton<IShellPipelineContributor, ThemePreviewPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeStylesPipeline>();
         services.AddSingleton<IShellPipelineContributor, EditorStylesPipeline>();
+        services.AddSingleton<IShellPipelineContributor, ThemeScreenshotsPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeAssetsPipeline>();
         services.AddSingleton<IShellPipelineContributor, PluginAssetsPipeline>();
         return services;
@@ -106,7 +119,7 @@ public static class ServiceCollectionExtensions
         var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger, shell.GetService<ILiquidRegistry>(), shell.GetService<IThemeExtensions>()?.PatternDirectories);
         TemplateOverrideStore.LoadIntoRuntime(shell, runtime);
         ThemeSettingsStore.LoadIntoRuntime(shell, runtime);
-        ThemingLog.ThemeLoaded(logger, chain.Count == 0 ? "（无主题）" : string.Join(" → ", chain.Select(static t => $"{t.Id}@{t.Manifest.Version}")), runtime.Files.LayerCount);
+        ThemingLog.ThemeLoaded(logger, chain.Count == 0 ? "（无主题）" : string.Join(" → ", chain.Select(static t => $"{t.Id}@{t.AssetVersion}")), runtime.Files.LayerCount);
         return runtime;
     }
 
@@ -248,7 +261,7 @@ public static class ServiceCollectionExtensions
         }
     }
 
-    /// <summary>主题资源：<c>/_themes/{id}/{version}/…</c> → <c>themes/{id}/assets/…</c>，主题链里每个主题一份，长期缓存。</summary>
+    /// <summary>主题资源：<c>/_themes/{id}/{assetVersion}/…</c> → 主题目录的 <c>assets/…</c>，主题链里每个主题一份，长期缓存（版本段见 <see cref="ThemeInfo.AssetVersion"/>）。</summary>
     private sealed class ThemeAssetsPipeline(ThemeDirectory directory) : IShellPipelineContributor
     {
         public int Order => 100;
@@ -281,7 +294,7 @@ public static class ServiceCollectionExtensions
 
                 app.UseStaticFiles(new StaticFileOptions
                 {
-                    RequestPath = $"/_themes/{theme.Id}/{theme.Manifest.Version}",
+                    RequestPath = $"/_themes/{theme.Id}/{theme.AssetVersion}",
                     FileProvider = new PhysicalFileProvider(assets),
                     OnPrepareResponse = static ctx => ctx.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable",
                 });

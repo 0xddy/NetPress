@@ -8,7 +8,8 @@
 //    - remove（其余，wpList.ajaxDel）：格子先上底色（--npa-flash-delete / dim / restore，待审行被黄格子盖住），整行 350ms 淡出；
 //      移到回收站 / 标为垃圾的在原处插一行「某某 的评论已移动至回收站。撤销」，行淡出完后它 300ms 淡入（wpListDelEnd）。
 //      没做成：行停下、回来，格子标 --npa-flash-failed。
-//    - 「撤销」：撤销行底色 --npa-flash-success，350ms 淡出后拿掉，原来那行去掉底色 300ms 淡入；请求把原状态带回去（from.{id}）。
+//    - 「撤销」：撤销行底色 --npa-flash-success，350ms 淡出后拿掉，原来那行去掉底色 300ms 淡入；请求把原状态带回去（from.{id}），
+//      响应回来按服务端给的状态换行的待审底色（服务端没认 from 时回到评论记着的原状态或待审）。
 //    动画一点击就开始（不等响应），响应回来再更新计数：视图链接（全部 / 待审 / 已批准 / 垃圾 / 回收站）、左侧菜单「评论」的气泡、
 //    管理栏的待审数、这篇内容的评论数气泡、tablenav 的「N 项」；整页都没行了补一行「无评论。」。
 // 2) 回复 / 快速编辑 [data-np-comment-inline="replyto|edit"]（commentReply）：从 #np-replyrow-template 克隆一行插在这行下面，
@@ -488,6 +489,12 @@ async function undoRemove(root: HTMLElement, button: HTMLButtonElement): Promise
     toast({ tone: "error", text: result.error ?? "没有撤销成。" });
   } else {
     applyCounts(root, result);
+    // 回到哪个状态以服务端为准（from.{id} → 评论记着的原状态 → 待审）：行的待审底色跟着它
+    if (result.status === "pending" || result.status === "approved") {
+      setPending(row, result.status === "pending");
+    } else if (result.status !== undefined) {
+      row.dataset["npStatus"] = result.status;
+    }
   }
 
   await showing;

@@ -12,6 +12,7 @@ using NetPress.Admin.Components.Shared;
 using NetPress.Admin.Services;
 using NetPress.Comments;
 using NetPress.Contents;
+using NetPress.Kernel.Http;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -209,7 +210,7 @@ public static class CommentActionEndpoints
                     continue;
                 }
 
-                await comments.SetStatusAsync(id, Restore(action, id, form) ?? target, cancellationToken);
+                await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken);
                 done.Add((id, before.Status));
             }
             catch (ContentException)
@@ -255,17 +256,9 @@ public static class CommentActionEndpoints
         return url;
     }
 
-    /// <summary>撤销移到回收站 / 标为垃圾时恢复到的状态：表单里 <c>from.{id}</c> 给了原状态就回到它，否则（WordPress 记着原状态，NetPress 不记）回到已批准。</summary>
-    private static string? Restore(string action, long id, IFormCollection form)
-    {
-        if (action is not CommentListService.Actions.Untrash and not CommentListService.Actions.Unspam)
-        {
-            return null;
-        }
-
-        var from = form["from." + id.ToString(CultureInfo.InvariantCulture)].ToString();
-        return CommentStatus.IsKnown(from) && from != CommentStatus.Trashed && from != CommentStatus.Spam ? from : null;
-    }
+    /// <summary>「恢复」「不是垃圾评论」回到的状态（两条路径共用 <see cref="CommentListService.RestoreStatus"/>）：撤销带来的 <c>from.{id}</c> → 评论记着的原状态 → 待审；别的动作为 <see langword="null"/>。</summary>
+    private static string? Restore(string action, Comment comment, IFormCollection form) =>
+        CommentListService.RestoreStatus(action, comment, form["from." + comment.Id.ToString(CultureInfo.InvariantCulture)].ToString());
 
     /// <summary>就地改状态（行操作与撤销）。</summary>
     private static async Task<CommentActionResponse> StatusAsync(ICommentStore comments, CommentListService lists, ListQuery query, string action, long id, IFormCollection form, CancellationToken cancellationToken)
@@ -296,9 +289,8 @@ public static class CommentActionEndpoints
             }
             else
             {
-                // 撤销：回到原来的状态（脚本把原状态放在 from.{id} 里）
-                var restored = form["from." + id.ToString(CultureInfo.InvariantCulture)].ToString();
-                status = (await comments.SetStatusAsync(id, CommentStatus.IsKnown(restored) ? restored : target, cancellationToken)).Status;
+                // 「恢复」「不是垃圾评论」与撤销：回到原来的状态（撤销时脚本把原状态放在 from.{id} 里，否则用评论记着的）；别的动作不看 from
+                status = (await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken)).Status;
             }
         }
         catch (ContentException)
@@ -338,8 +330,16 @@ public static class CommentActionEndpoints
                 approvedParent = parent.Id;
             }
 
+            // 同 WordPress 后台回复：也记 REMOTE_ADDR 与浏览器用户代理（存储截到 254）
             var result = await comments.SaveAsync(
-                new CommentDraft(parent.ContentId) { ParentId = parent.Id, UserId = http.User.GetUserId(), Body = body },
+                new CommentDraft(parent.ContentId)
+                {
+                    ParentId = parent.Id,
+                    UserId = http.User.GetUserId(),
+                    Body = body,
+                    IpAddress = ClientAddresses.Normalize(http.Connection.RemoteIpAddress),
+                    UserAgent = http.Request.Headers.UserAgent.ToString(),
+                },
                 cancellationToken);
             if (result.Vetoed || result.Comment is null)
             {

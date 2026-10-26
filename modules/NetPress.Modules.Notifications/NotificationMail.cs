@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using NetPress.Comments;
 using NetPress.Contents;
@@ -9,7 +10,7 @@ namespace NetPress.Modules.Notifications;
 
 /// <summary>
 /// 评论通知邮件的正文（纯文本，照 WordPress 的 <c>wp_notify_moderator</c> / <c>wp_notify_postauthor</c>）：
-/// 作者、邮箱、网址、评论正文，最后一行是去处理的链接。账户类的几封在 <see cref="AccountMail"/>。
+/// 作者、邮箱、网址、评论正文，最后是去处理的链接（审核通知另有作者 IP 与「批准：」「移至回收站：」「标记为垃圾评论：」三条）。账户类的几封在 <see cref="AccountMail"/>。
 /// </summary>
 internal static class NotificationMail
 {
@@ -24,8 +25,14 @@ internal static class NotificationMail
         var body = new StringBuilder();
         body.Append("一条新评论正在等待审核。\n\n");
         body.Append("文章：《").Append(content.Title).Append("》\n");
-        Who(body, comment);
-        body.Append('\n').Append("审核请到：").Append(site.Absolute("/admin/comments?status=pending")).Append('\n');
+        Who(body, comment, withIp: true);
+        // 同 wp_notify_moderator 的「批准：」「移至回收站：」「标记为垃圾评论：」：都指向后台的审核确认页（comment.php?action=…&c=ID），点开先确认再做
+        var id = comment.Id.ToString(CultureInfo.InvariantCulture);
+        body.Append('\n');
+        body.Append("批准：").Append(site.Absolute(ModeratePath(id, "approve"))).Append('\n');
+        body.Append("移至回收站：").Append(site.Absolute(ModeratePath(id, "trash"))).Append('\n');
+        body.Append("标记为垃圾评论：").Append(site.Absolute(ModeratePath(id, "spam"))).Append('\n');
+        body.Append("审核请到：").Append(site.Absolute("/admin/comments?status=pending")).Append('\n');
         return new MailMessage
         {
             To = [new MailAddress(to)],
@@ -63,10 +70,22 @@ internal static class NotificationMail
         };
     }
 
-    /// <summary>评论的作者、邮箱、网址与正文（没填的行不出现）。</summary>
-    private static void Who(StringBuilder body, Comment comment)
+    /// <summary>后台审核确认页的地址（Admin 的 <c>AdminPaths.CommentModerate</c>；模块只引用 SDK，这里照写一份）。</summary>
+    private static string ModeratePath(string id, string action) => "/admin/comments/" + id + "/moderate?action=" + action;
+
+    /// <summary>
+    /// 评论的作者、邮箱、网址与正文（没填的行不出现）。审核通知的作者行带 IP（WordPress 的「作者：%1$s（IP 地址：%2$s，%3$s）」；
+    /// 不做反查主机名——发信时同步查 DNS 会卡住，所以第三项不写）。
+    /// </summary>
+    private static void Who(StringBuilder body, Comment comment, bool withIp = false)
     {
-        body.Append("作者：").Append(comment.AuthorName).Append('\n');
+        body.Append("作者：").Append(comment.AuthorName);
+        if (withIp && comment.AuthorIp is { Length: > 0 } ip)
+        {
+            body.Append("（IP 地址：").Append(ip).Append('）');
+        }
+
+        body.Append('\n');
         if (comment.AuthorEmail is { Length: > 0 } email)
         {
             body.Append("邮箱：").Append(email).Append('\n');

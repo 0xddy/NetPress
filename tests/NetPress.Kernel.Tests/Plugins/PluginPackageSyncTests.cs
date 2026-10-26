@@ -100,6 +100,39 @@ public sealed class PluginPackageSyncTests
     }
 
     [Fact]
+    public async Task 共享存储里的主题包行插件同步跳过()
+    {
+        // 主题包与插件包共用 plugin_packages：主题 ID 不带点，不是合法插件 ID，插件同步既不装它也不报失败
+        var root = TestFeed.NewRoot();
+        try
+        {
+            var store = new MemoryPackageStore();
+            var sink = new LogSink();
+            await using var fixture = new ShellFixture();
+            await using var one = await SiteAsync(fixture, Path.Combine(root, "one"), store);
+            Assert.True((await InstallAsync(one, TestFeed.Package("1.0.0"))).Succeeded);
+            var theme = TestPackages.BuildRaw([("theme.json", System.Text.Encoding.UTF8.GetBytes("""{ "id": "aurora", "name": "Aurora", "version": "2.0.0" }"""))]);
+            using (var content = new MemoryStream(theme))
+            {
+                await store.SaveAsync(new StoredPackageInfo("aurora", "2.0.0", TestPackages.Sha256(theme), "upload", null, null, fixture.Clock.GetUtcNow(), theme.Length), content, Ct);
+            }
+
+            await using var two = await TestFeed.CreateSiteAsync(fixture, Path.Combine(root, "two"), hostServices: services => services.AddSingleton<IPluginPackageStore>(store).AddLogSink(sink));
+
+            var synced = await Installer(two).SyncAsync(Ct);
+
+            Assert.Equal([$"{TestFeed.PluginId}@1.0.0"], synced);
+            Assert.Equal([TestFeed.PluginId], Installer(two).Installed().Select(static p => p.Id));
+            Assert.False(Directory.Exists(Path.Combine(TestFeed.InstallRoot(Path.Combine(root, "two")), "aurora")));
+            Assert.DoesNotContain(sink.Entries, static e => e.Message.Contains("aurora", StringComparison.Ordinal));
+        }
+        finally
+        {
+            TestFeed.Cleanup(root);
+        }
+    }
+
+    [Fact]
     public async Task 描述版本变大时先同步包再重建()
     {
         var root = TestFeed.NewRoot();

@@ -27,9 +27,9 @@
   <tr><td>用户注册（前台）</td><td>没有</td><td><code>wp-login.php?action=register</code></td><td>第 2 周（随成员资格开关）</td></tr>
   <tr><td>阅读 / 讨论 / 媒体 / 隐私设置</td><td>没有这四页；首页只能是最新文章、每页 10 条写死、评论规则（嵌套 / 分页 / 审核 / 黑名单 / 关闭）没有、媒体尺寸写死、没有隐私政策页</td><td>options-reading / discussion / media / privacy</td><td>第 3 周（含声明式设置页的字段依赖）</td></tr>
   <tr><td>编辑图片、「上传至」、按月筛选、附件显示设置</td><td>媒体只有上传 / 替换 / 元数据；派生尺寸固定三档</td><td>image-edit.php、<code>post_parent</code>、<code>wp_get_attachment_link</code></td><td>第 4 周</td></tr>
-  <tr><td>主题安装 / 更新 / 删除</td><td>只能读本地目录；插件有包安装、签名、更新</td><td>theme-install.php、themes.php</td><td>第 5 周（复用插件包那套）</td></tr>
-  <tr><td>评论 IP 搜索、评论黑名单生效</td><td>单条评论编辑页用户已照 comment.php 做了（b5c42ae，2026-10-25）；IP 搜索与黑名单没有</td><td>comment.php、讨论设置的黑名单</td><td>第 5 周</td></tr>
-  <tr><td>菜单项高级属性、位置管理页签</td><td>菜单项只有种类 / 目标 / 地址 / 标签</td><td>nav-menus.php 的「显示选项」与「管理位置」</td><td>第 5 周</td></tr>
+  <tr><td>主题安装 / 更新 / 删除</td><td>只能读本地目录；插件有包安装、签名、更新</td><td>theme-install.php、themes.php</td><td>第 5 周（复用插件包那套）：已做</td></tr>
+  <tr><td>评论 IP 搜索、评论黑名单生效</td><td>单条评论编辑页用户已照 comment.php 做了（b5c42ae，2026-10-25）；IP 搜索与黑名单没有</td><td>comment.php、讨论设置的黑名单</td><td>第 5 周：已做（IP 搜索 2026-10-25 已有，这周补黑名单 / 审核规则的漏洞、原状态、确认页）</td></tr>
+  <tr><td>菜单项高级属性、位置管理页签</td><td>菜单项只有种类 / 目标 / 地址 / 标签</td><td>nav-menus.php 的「显示选项」与「管理位置」</td><td>第 5 周：已做</td></tr>
   <tr><td>WordPress 导入（WXR）、站点导出</td><td>没有</td><td>import.php、export.php</td><td>第 6 周</td></tr>
   <tr><td>日期归档、附件页</td><td>路由有首页 / 单页 / 类型归档 / 术语归档 / 作者归档 / 搜索；没有按年月的归档与附件页</td><td><code>is_date()</code>、<code>is_attachment()</code></td><td>第 6 周</td></tr>
   <tr><td>编辑锁与心跳</td><td>版本冲突对话框代替（39 的决定）</td><td>heartbeat、post lock</td><td>不做</td></tr>
@@ -60,7 +60,8 @@
   <li>第 1 周（f52f3af）：邮件子系统、找回密码、新用户 / 改密 / 评论通知、管理员邮箱、站点健康邮件检查。</li>
   <li>第 2 周（d15f1d8）：密码保护与置顶（模型、查询、REST、前台密码门、后台可见性与快速 / 批量编辑）、前台注册、常规设置补齐与 <code>settings/general</code>。</li>
   <li>第 3 周（7af3884）：阅读 / 讨论 / 媒体 / 隐私四页与 REST，静态首页 / 文章页 / 每页篇数生效，评论规则与「允许评论」，派生尺寸（SkiaSharp，41 以为已有、其实这周才有）与上传目录，隐私政策页与页脚链接，搜索引擎可见性。</li>
-  <li>第 4 周（本条提交）：媒体进阶——编辑图片（裁剪 / 旋转 / 翻转 / 缩放，另存 -e 文件、派生重做、可还原）、「上传至」（attached_to、附加 / 分离、孤立筛选、查找浮层、内容删了自动解开）、按月筛选（站点时区）、附件显示设置（对齐 / 链接到 / 尺寸：媒体窗口面板 + 经典编辑器插入 + 图片区块 size 共用一份，缺省进「媒体」设置与 <code>GET /media/defaults</code>）。</li>
+  <li>第 4 周（230e3ca）：媒体进阶——编辑图片（裁剪 / 旋转 / 翻转 / 缩放，另存 -e 文件、派生重做、可还原）、「上传至」（attached_to、附加 / 分离、孤立筛选、查找浮层、内容删了自动解开）、按月筛选（站点时区）、附件显示设置（对齐 / 链接到 / 尺寸：媒体窗口面板 + 经典编辑器插入 + 图片区块 size 共用一份，缺省进「媒体」设置与 <code>GET /media/defaults</code>）。</li>
+  <li>第 5 周（本条提交）：<strong>主题包</strong>——插件包那套（取包 / 哈希 / 签名 / nuspec / 程序集审计 / 安全解压 / 元数据 / 搜索）抽成内核的 <code>PackagePipeline</code>，插件与主题共用；主题装到数据目录 <code>themes/</code>（<code>{id}/current</code> 指针指向 <code>{版本}_{sha8}/</code>，换版本时原子切换、失败回滚）；后台「添加主题」页（上传 / 主题源搜索，已存在时列出对比再「替换」）、主题页的删除 / 更新 / 损坏 / 不兼容提示与菜单角标；REST <code>/admin/themes/*</code>、CLI <code>theme install / delete / installed / search / updates / update / pack</code>；启用时核对 <code>requires</code>（缺插件拒绝，装着没启用的随之启用，这一步要 <code>site:plugins</code>）；多节点经共享包存储同步（<code>.stored</code> 记号，只删进过存储的）；定时检查更新顺带查主题。<strong>评论</strong>——审核关键词 / 黑名单也匹配去掉标签的正文与 UA，作者在自己的内容下评论不受规则；进垃圾 / 回收站记原状态（<code>Comment.StatusBefore</code>），恢复回原状态；IP 归一（IPv4 映射地址转回 IPv4）；comment.php 的嵌套层级规则；审核邮件带 IP 与「批准 / 移至回收站 / 标记为垃圾」链接，落到确认页 <code>/admin/comments/{id}/moderate</code>；REST 对审核者给邮箱 / IP / UA。<strong>菜单</strong>——菜单项五个高级属性（title 属性、新标签页打开、CSS 类、XFN、描述，「显示选项」里开关）、「管理位置」页签与 <code>PUT /menus/locations</code>、<code>{% menu %}</code> 输出 WordPress 的类名与属性、CLI <code>menu location</code>。</li>
 </ul>
 
 <h2>四、不做 / 延后</h2>

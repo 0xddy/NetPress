@@ -6,13 +6,17 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Themes;
 using NetPress.Users;
 
 namespace NetPress.Theming.Preview;
 
-/// <summary>主题预览（请求作用域）：签名 cookie 绑定主题、用户与过期时间；预览请求由当前 Shell 认证、鉴权后交给预览 Shell 的管线。</summary>
+/// <summary>
+/// 主题预览（请求作用域）：签名 cookie 绑定主题、用户与过期时间；预览请求由当前 Shell 认证、鉴权后交给预览 Shell 的管线。
+/// 预览前核对主题的 <c>requires.*</c>（<see cref="ThemeRequirementResolver"/>）：没满足就不预览；要的插件装着而没启用的，预览 Shell 里一并启用（同启用主题）。
+/// </summary>
 public sealed class ThemePreviewService(
     IDataProtectionProvider dataProtection,
     ICurrentUser currentUser,
@@ -21,7 +25,8 @@ public sealed class ThemePreviewService(
     ShellHost shells,
     IOptions<ThemingOptions> options,
     TimeProvider time,
-    ILogger<ThemePreviewService> logger) : IThemePreview
+    ILogger<ThemePreviewService> logger,
+    ShellBuildContext context) : IThemePreview
 {
     /// <summary>cookie 名。</summary>
     public const string CookieName = "np_theme_preview";
@@ -39,14 +44,26 @@ public sealed class ThemePreviewService(
             throw new InvalidOperationException("预览需要登录用户");
         }
 
-        if (directory.Find(themeId) is null)
+        if (directory.Find(themeId) is not { } theme)
         {
             throw new KeyNotFoundException($"主题 {themeId} 不存在");
         }
 
+        var catalog = context.HostServices.GetRequiredService<IPluginCatalog>();
+        await catalog.RefreshAsync(cancellationToken);
+
+        // 预览 Shell 里一并启用的插件也会执行代码（启动、端点、钩子）：没有管理插件的权限就不替他启用，算没满足
+        var enablePlugins = await capabilities.HasAllAsync(currentUser.Principal, [Capabilities.SitePlugins], cancellationToken);
+        var resolution = ThemeRequirementResolver.Resolve(shells.Current.Descriptor, themeId, directory, catalog, enablePlugins);
+        if (!resolution.Satisfied)
+        {
+            var name = string.IsNullOrWhiteSpace(theme.Manifest.Name) ? themeId : theme.Manifest.Name;
+            throw new InvalidOperationException($"无法预览主题「{name}」：{string.Concat(resolution.Missing.Select(static m => m.Message))}");
+        }
+
         try
         {
-            await shells.GetPreviewAsync(themeId, cancellationToken);   // 立刻构建：有问题现在就报
+            await shells.GetPreviewAsync(themeId, resolution.AutoEnabled, cancellationToken);   // 立刻构建：有问题现在就报
         }
         catch (ShellBuildException ex)
         {
@@ -152,6 +169,8 @@ public sealed class ThemePreviewPipeline : IShellPipelineContributor
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(context);
         var shells = context.HostServices.GetRequiredService<ShellHost>();
+        var directory = context.HostServices.GetRequiredService<ThemeDirectory>();
+        var catalog = context.HostServices.GetRequiredService<IPluginCatalog>();
         var logger = context.HostServices.GetRequiredService<ILoggerFactory>().CreateLogger("NetPress.Theming");
         app.Use(async (http, next) =>
         {
@@ -168,10 +187,19 @@ public sealed class ThemePreviewPipeline : IShellPipelineContributor
                 return;
             }
 
+            // 与开始预览时同样核对要求（插件目录用开始时刷新过的快照）：一并启用的插件相同，命中同一个预览 Shell；现在不满足了就不预览。
+            // 要一并启用插件时还得有 site:plugins（同开始预览；权限可能在这之后被收回）
+            var resolution = ThemeRequirementResolver.Resolve(shells.Current.Descriptor, themeId, directory, catalog);
+            if (!resolution.Satisfied || (resolution.AutoEnabled.Count > 0 && !await http.RequestServices.GetRequiredService<ICapabilityChecker>().HasAsync(http.User, Capabilities.SitePlugins, http.RequestAborted)))
+            {
+                await next(http);
+                return;
+            }
+
             ShellContext preview;
             try
             {
-                preview = await shells.GetPreviewAsync(themeId, http.RequestAborted);
+                preview = await shells.GetPreviewAsync(themeId, resolution.AutoEnabled, http.RequestAborted);
             }
             catch (ShellBuildException ex)
             {

@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 
@@ -93,7 +94,10 @@ public static class ServiceCollectionExtensions
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPluginSource, DirectoryPluginSource>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPluginSource, InstalledPluginSource>());
+        services.TryAddSingleton<PackagePipeline>();
         services.TryAddSingleton<IPluginInstaller, PluginInstaller>();
+        // 插件安装器也是一种包同步器；主题安装器照此登记（ServiceDescriptor.Singleton<IPackageSynchronizer, IThemeInstaller>），启动与描述轮询时依次同步
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IPackageSynchronizer, IPluginInstaller>(static sp => sp.GetRequiredService<IPluginInstaller>()));
         services.TryAddSingleton<IPluginStateStore, MemoryPluginStateStore>();
         services.TryAddSingleton<NetPress.Plugins.IDistributedLock, InProcessLock>();
         services.TryAddSingleton<IPluginCatalog, PluginCatalog>();

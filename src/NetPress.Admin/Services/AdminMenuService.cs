@@ -14,8 +14,9 @@ public sealed record AdminMenuSection(AdminMenuGroup? Group, IReadOnlyList<Admin
 /// 把注册表里的声明组装成当前用户看到的侧栏菜单（19「后台外壳」、35 G1）：
 /// 登记项 + 按内容类型生成的项（全部 / 新建 / 挂接分类法的术语页）→ <c>Admin.Menu</c> 钩子（插件增删改、加角标）→ 按能力过滤
 /// → 空分组隐藏、只剩一个子项的父级折成那一项 → 分组内按顺序排。请求作用域。
+/// 「外观 → 主题」带主题更新计数（<paramref name="themeInstaller"/>，没有主题子系统时为 <see langword="null"/>）。
 /// </summary>
-public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IHooks hooks, AdminContext admin)
+public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IHooks hooks, AdminContext admin, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
 {
     private IReadOnlyList<AdminMenuSection>? _sections;
 
@@ -31,6 +32,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
 
         var owned = await admin.GetCapabilitiesAsync(cancellationToken);
         var entries = Compose();
+        ThemeUpdates(entries);
         IList<AdminMenuEntry> tree = entries;
         if (hooks.HasHandlers(AdminHooks.Menu))
         {
@@ -171,6 +173,21 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
         }
 
         return entries;
+    }
+
+    /// <summary>
+    /// 「主题」后面的更新计数（WordPress 的「主题 %s」带 <c>span.update-plugins</c>）：上次检查到的可用主题更新数；
+    /// 不能在运行时更新（不可变部署、没有安装根）时不出，同 WordPress 没有 <c>update_themes</c> 能力时不出。
+    /// </summary>
+    private void ThemeUpdates(List<AdminMenuEntry> entries)
+    {
+        if (themeInstaller is not { CanInstall: true } installer || installer.Available.Count == 0)
+        {
+            return;
+        }
+
+        var themes = entries.FirstOrDefault(static e => e.Id == AdminMenuIds.Appearance)?.Children.FirstOrDefault(static c => c.Id == "themes");
+        themes?.Badge = installer.Available.Count;
     }
 
     private static AdminMenuEntry ToEntry(AdminMenuItem item) => new()

@@ -97,6 +97,12 @@ public static class AdminPaths
     /// <returns>路径。</returns>
     public static string CommentEdit(long id) => $"/admin/comments/{id}";
 
+    /// <summary>单条评论的审核确认页（WordPress 的 <c>comment.php?action=approve|trash|spam|delete&amp;c=ID</c>，审核通知邮件里的链接）。</summary>
+    /// <param name="id">评论 ID。</param>
+    /// <param name="action"><c>approve</c> / <c>trash</c> / <c>spam</c> / <c>delete</c>。</param>
+    /// <returns>路径。</returns>
+    public static string CommentModerate(long id, string action) => $"/admin/comments/{id}/moderate?action={Uri.EscapeDataString(action)}";
+
     /// <summary>角色与能力。</summary>
     public const string Roles = "/admin/roles";
 

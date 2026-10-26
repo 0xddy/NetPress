@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Services;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Shells;
 using NetPress.Users;
 using NuGet.Versioning;
@@ -103,12 +105,13 @@ public static class PluginActionEndpoints
             case "disable":
             {
                 var result = await changes.DisablePluginAsync(id, Checked(form["withDependents"]), CancellationToken.None);
-                if (result.Kind == ShellChangeKind.Blocked)
+                if (result.Kind == ShellChangeKind.Blocked && result.RequiredByTheme is null)
                 {
                     http.Response.Redirect(ListQuery.Parse(returnUrl).With("disable", id, resetPage: false));
                     return;
                 }
 
+                // 当前主题链要它（RequiredByTheme）时没有「一并停用依赖者」可选：闪存直接说原因（先换主题再停用）
                 Flash(http, result);
                 break;
             }
@@ -227,6 +230,10 @@ public static class PluginActionEndpoints
                 {
                     var result = await installer.UninstallAsync(id, version, Checked(form["deleteData"]), CancellationToken.None);
                     failure = result.Succeeded ? null : result.Code == "enabled" ? "先停用再卸载。" : result.Message ?? "没有做成。";
+                    if (result.Succeeded)
+                    {
+                        await http.RequestServices.GetRequiredService<AdminAuditTrail>().WriteAsync(PluginAudit.Uninstalled(id, name, version?.ToNormalizedString(), Checked(form["deleteData"])), CancellationToken.None);
+                    }
                 }
 
                 if (ajax)
@@ -267,8 +274,14 @@ public static class PluginActionEndpoints
 
             case "check-updates":
             {
-                var found = await updater.CheckAsync(cancellationToken);
-                AdminFlash.Success(http.Response, found.Count > 0 ? $"检查到 {found.Count} 个可用更新。" : "都是最新的。");
+                // 同 WordPress update-core.php 的「再次检查」：插件与主题一起查
+                var found = (await updater.CheckAsync(cancellationToken)).Count;
+                if (http.RequestServices.GetService<IThemeInstaller>() is { } themes)
+                {
+                    found += (await themes.CheckAsync(cancellationToken)).Count;
+                }
+
+                AdminFlash.Success(http.Response, found > 0 ? $"检查到 {found} 个可用更新。" : "都是最新的。");
                 break;
             }
 
@@ -360,6 +373,13 @@ public static class PluginActionEndpoints
                 }
                 else
                 {
+                    // 当前主题链要的插件不能停用（同单个停用的 ShellChanges.DisablePluginAsync）：先换主题
+                    if (changes.BlockedByTheme(ids) is { } required)
+                    {
+                        AdminFlash.Error(http.Response, $"没有停用：{required.Message}。");
+                        return;
+                    }
+
                     var blocked = ids.SelectMany(changes.DependentsOf).Where(d => !ids.Contains(d, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
                     if (blocked.Count > 0)
                     {
@@ -411,6 +431,7 @@ public static class PluginActionEndpoints
                     if (result.Succeeded)
                     {
                         done++;
+                        await http.RequestServices.GetRequiredService<AdminAuditTrail>().WriteAsync(PluginAudit.Uninstalled(pluginId, NameOf(catalog, pluginId), null, deleteData: true), CancellationToken.None);
                     }
                     else
                     {

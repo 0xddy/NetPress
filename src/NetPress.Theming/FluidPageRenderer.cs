@@ -255,7 +255,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             content = contents.Find(v => v.Id == current.Id) ?? (await _views.CreateAsync([current], cancellationToken))[0];
         }
 
-        var menus = await ResolveMenusAsync(route, cancellationToken);
+        var menus = await ResolveMenusAsync(request, siteView.PrivacyPolicyUrl, cancellationToken);
         // 评论：关了评论也照样显示已有的评论（同 WordPress），只是不出表单
         var comments = content is not null
             ? await _views.CommentsAsync(request.Content!.Id, route.Path, QueryInt(http, "cpage"), QueryLong(http, "replytocom"), cancellationToken)
@@ -359,29 +359,157 @@ public sealed class FluidPageRenderer : IPageRenderer
     private static long? QueryLong(HttpContext http, string key) =>
         long.TryParse(http.Request.Query[key].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : null;
 
-    /// <summary>主题声明的每个位置都解析一遍；当前页的项标 <c>is_current</c>。</summary>
-    private async Task<Dictionary<string, IReadOnlyList<MenuItemView>>> ResolveMenusAsync(RouteValues route, CancellationToken cancellationToken)
+    /// <summary>
+    /// 主题声明的每个位置都解析一遍（照 WordPress <c>_wp_menu_item_classes_by_context</c>）：当前页的项标 <c>is_current</c>，
+    /// 自下而上算出 <c>is_current_parent</c>（直接子项是当前页）与 <c>is_current_ancestor</c>（子孙里有当前页）；
+    /// 指向静态首页或站点首页的标 <c>is_home</c>，指向隐私政策页的标 <c>is_privacy_policy</c>；
+    /// 术语项再按 <see cref="MenuTermContextAsync"/> 标 <c>is_current_parent</c>、<c>current_object_parent</c>、<c>current_object_ancestor</c>。
+    /// </summary>
+    private async Task<Dictionary<string, IReadOnlyList<MenuItemView>>> ResolveMenusAsync(IRequestContext request, string? privacyPolicyUrl, CancellationToken cancellationToken)
     {
-        var result = new Dictionary<string, IReadOnlyList<MenuItemView>>(StringComparer.Ordinal);
+        var route = request.Route;
+        var resolved = new Dictionary<string, IReadOnlyList<ResolvedMenuItem>>(StringComparer.Ordinal);
         foreach (var location in _theme.CreateThemeView().Menus.Keys)
         {
-            var items = await _menus.ResolveAsync(location, cancellationToken);
+            resolved[location] = await _menus.ResolveAsync(location, cancellationToken);
+        }
+
+        // 静态首页（「阅读」设置）只在有菜单项时才读
+        long? frontPageId = null;
+        if (resolved.Values.Any(static items => items.Count > 0) && _services.GetService<ISiteOptions>() is { } options)
+        {
+            var reading = await options.ReadingAsync(cancellationToken);
+            frontPageId = reading.FrontPage == FrontPageMode.Page ? reading.FrontPageId : null;
+        }
+
+        // 术语语境只在菜单里有术语项时才算
+        var terms = resolved.Values.Any(static items => HasTermItem(items)) ? await MenuTermContextAsync(request, cancellationToken) : null;
+        var home = _site.Current.PrimaryUrl.TrimEnd('/');
+        var result = new Dictionary<string, IReadOnlyList<MenuItemView>>(StringComparer.Ordinal);
+        foreach (var (location, items) in resolved)
+        {
             result[location] = [.. items.Select(Convert)];
         }
 
         return result;
 
-        MenuItemView Convert(ResolvedMenuItem item) => new()
+        MenuItemView Convert(ResolvedMenuItem item)
         {
-            Id = item.Item.Id,
-            Label = item.Label,
-            Url = item.Url,
-            Kind = item.Item.Kind,
-            IsCurrent = item.Url is { } url && string.Equals(url, route.Path, StringComparison.Ordinal),
-            Children = [.. item.Children.Select(Convert)],
-            Fields = item.Item.Fields.ToDictionary(static f => f.Key, static f => JsonValues.ToObject(f.Value), StringComparer.Ordinal),
-        };
+            var children = item.Children.Select(Convert).ToList();
+            var kind = item.Item.Kind;
+            var isHome = kind switch
+            {
+                MenuItemKinds.Content => frontPageId is { } front && item.Item.TargetId == front,
+                MenuItemKinds.Url => item.Url is { } link && (link.TrimEnd('/').Length == 0 || (home.Length > 0 && string.Equals(link.TrimEnd('/'), home, StringComparison.OrdinalIgnoreCase))),
+                _ => false,
+            };
+
+            // 术语项：所属分类法下是单篇挂着的术语 → 父项；是这些术语（或当前归档术语）的祖先 → 祖先（当前归档术语自己除外）
+            var termParent = false;
+            var termAncestor = false;
+            if (terms is not null && kind == MenuItemKinds.Term && item.Item.TargetId is { } termId && item.ObjectName is { } taxonomy)
+            {
+                termParent = terms.Parents.TryGetValue(taxonomy, out var parents) && parents.Contains(termId);
+                termAncestor = terms.Ancestors.TryGetValue(taxonomy, out var ancestors) && ancestors.Contains(termId) && termId != terms.Self;
+            }
+
+            return new MenuItemView
+            {
+                Id = item.Item.Id,
+                Label = item.Label,
+                Url = item.Url,
+                Kind = kind,
+                Object = item.ObjectName ?? "custom",
+                TitleAttribute = item.Item.TitleAttribute,
+                OpenInNewTab = item.Item.OpenInNewTab,
+                CssClasses = item.Item.CssClasses,
+                Rel = item.Item.Rel,
+                Description = item.Item.Description,
+                IsCurrent = item.Url is { } url && string.Equals(url, route.Path, StringComparison.Ordinal),
+                IsCurrentParent = termParent || children.Any(static c => c.IsCurrent),
+                IsCurrentAncestor = children.Any(static c => c.IsCurrent || c.IsCurrentAncestor),
+                CurrentObjectAncestor = termAncestor ? terms!.ObjectName : null,
+                CurrentObjectParent = termParent ? terms!.ObjectName : null,
+                IsHome = isHome,
+                IsPrivacyPolicy = privacyPolicyUrl is not null && string.Equals(item.Url, privacyPolicyUrl, StringComparison.Ordinal),
+                Children = children,
+                Fields = item.Item.Fields.ToDictionary(static f => f.Key, static f => JsonValues.ToObject(f.Value), StringComparer.Ordinal),
+            };
+        }
     }
+
+    private static bool HasTermItem(IEnumerable<ResolvedMenuItem> items) =>
+        items.Any(static i => i.Item.Kind == MenuItemKinds.Term || HasTermItem(i.Children));
+
+    /// <summary>
+    /// 菜单术语项的语境（照 <c>_wp_menu_item_classes_by_context</c> 的 <c>$possible_object_parents</c> 与 <c>$possible_taxonomy_ancestors</c>）：
+    /// 单篇不分层的内容（如文章）时，它在各分层分类法里挂着的术语是「父项」（<c>current-menu-parent</c> 与 <c>current-{类型}-parent</c>），
+    /// 这些术语连同祖先术语是「祖先」（<c>current-{类型}-ancestor</c>）；分层分类法的术语归档时，当前术语的祖先术语是「祖先」
+    /// （<c>current-{分类法}-ancestor</c>）。别的页面为 <see langword="null"/>。
+    /// </summary>
+    private async Task<MenuTermContext?> MenuTermContextAsync(IRequestContext request, CancellationToken cancellationToken)
+    {
+        if (_services.GetService<ITaxonomyRegistry>() is not { } taxonomies || _services.GetService<ITermStore>() is not { } store)
+        {
+            return null;
+        }
+
+        var parents = new Dictionary<string, HashSet<long>>(StringComparer.Ordinal);
+        var ancestors = new Dictionary<string, HashSet<long>>(StringComparer.Ordinal);
+        string objectName;
+        long? self = null;
+        if (request.IsSingular && request.Content is { } content && _types.Find(content.Type) is { } type && !type.Supports.HasFlag(ContentFeature.Hierarchy))
+        {
+            foreach (var (taxonomy, ids) in content.Terms)
+            {
+                if (ids.Count > 0 && taxonomies.Find(taxonomy) is { Hierarchical: true })
+                {
+                    parents[taxonomy] = [.. ids];
+                    ancestors[taxonomy] = [.. ids];
+                }
+            }
+
+            objectName = content.Type;
+        }
+        else if (request.IsTermArchive && request.Term is { } term && taxonomies.Find(term.Taxonomy) is { Hierarchical: true })
+        {
+            ancestors[term.Taxonomy] = [term.Id];
+            self = term.Id;
+            objectName = term.Taxonomy;
+        }
+        else
+        {
+            return null;
+        }
+
+        // 沿父术语一层层往上找（父术语与子术语同一分类法）；集合去重，成环也会停
+        var frontier = ancestors.Values.SelectMany(static ids => ids).Distinct().ToList();
+        while (frontier.Count > 0)
+        {
+            var next = new List<long>();
+            foreach (var chunk in frontier.Chunk(TermQuery.MaxPageSize))
+            {
+                foreach (var found in (await store.QueryAsync(new TermQuery { Ids = chunk, PageSize = chunk.Length }, cancellationToken)).Items)
+                {
+                    if (found.ParentId is { } parentId && ancestors.TryGetValue(found.Taxonomy, out var set) && set.Add(parentId))
+                    {
+                        next.Add(parentId);
+                    }
+                }
+            }
+
+            frontier = next;
+        }
+
+        return new MenuTermContext(objectName, parents, ancestors, self);
+    }
+
+    /// <summary>菜单术语项的语境，见 <see cref="MenuTermContextAsync"/>。</summary>
+    /// <param name="ObjectName">类名 <c>current-{x}-parent</c> / <c>current-{x}-ancestor</c> 里的 x：单篇时是内容类型名，术语归档时是分类法名。</param>
+    /// <param name="Parents">分类法 → 「父项」术语 ID。</param>
+    /// <param name="Ancestors">分类法 → 「祖先」术语 ID（含起点术语）。</param>
+    /// <param name="Self">术语归档的当前术语（不算它自己的祖先）。</param>
+    private sealed record MenuTermContext(string ObjectName, Dictionary<string, HashSet<long>> Parents, Dictionary<string, HashSet<long>> Ancestors, long? Self);
 
     private async Task<UserView> UserViewAsync(CancellationToken cancellationToken)
     {

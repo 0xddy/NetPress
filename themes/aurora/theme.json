@@ -3,6 +3,7 @@
   "id": "aurora",
   "name": "Aurora",
   "version": "0.1.0",
+  "author": "NetPress",
   "description": "NetPress 默认主题。",
   "parent": null,
   "requires": { "netpress": ">=0.1.0" },

@@ -1,6 +1,7 @@
 @* 菜单结构里的菜单项（照 WordPress Walker_Nav_Menu_Edit）：扁平的一串 <li>，深度用类名缩进 30 一层，子项紧跟在父项后面。
    菜单页与「添加至菜单」的脚本请求（MenuActionEndpoints.ItemsPath）都用它画，所以新加的项和原有的长得一样。
    每项的键、深度、标签、地址都是「保存菜单」那张表单的字段（order / depth.{键} / label.{键} / url.{键}；刚加的另带 kind / target），
+   高级属性是 attr.{键}（title 属性）/ blank.{键}（新标签页打开）/ classes.{键} / xfn.{键} / desc.{键}，外加标记 adv.{键}=1；
    脚本挪动、拖拽、移除只改 DOM，保存菜单时一起提交。没有脚本时「移动至」与「移除」直接提交这张表单（name=move / remove）。 *@
 @using NetPress.Admin.Services
 @using NetPress.Menus
@@ -49,6 +50,34 @@
       <p class="pg-menus__field">
         <label for="@("np-menu-item-label-" + key)">导航标签</label>
         <input class="np-input" id="@("np-menu-item-label-" + key)" name="@("label." + key)" value="@row.Value" maxlength="200" placeholder="@row.Placeholder" data-np-menu-label />
+      </p>
+      @* 高级菜单属性（Walker_Nav_Menu_Edit 的 field-title-attribute / field-link-target / field-css-classes + field-xfn / field-description，顺序同 WordPress）。
+         显隐跟「显示选项」走：表单上的 data-np-menu-hidden 列出藏起来的，只在有脚本时藏（同 WordPress 靠 nav-menu.js 加 hidden-field）；
+         adv.{键} 说明这一行的高级属性在表单里，没勾的「在新标签页中打开链接」才算关掉 *@
+      <input type="hidden" name="@("adv." + key)" value="1" />
+      <p class="pg-menus__field pg-menus__field--title-attribute">
+        <label for="@("np-menu-item-attr-title-" + key)">title 属性</label>
+        <input class="np-input" id="@("np-menu-item-attr-title-" + key)" name="@("attr." + key)" value="@row.TitleAttribute" maxlength="200" />
+      </p>
+      <p class="pg-menus__field pg-menus__field--link-target">
+        <label class="np-check" for="@("np-menu-item-target-" + key)">
+          <input type="checkbox" id="@("np-menu-item-target-" + key)" name="@("blank." + key)" value="1" checked="@row.OpenInNewTab" /><span>在新标签页中打开链接</span>
+        </label>
+      </p>
+      <div class="pg-menus__combo pg-menus__combo--advanced">
+        <p class="pg-menus__field pg-menus__field--css-classes">
+          <label for="@("np-menu-item-classes-" + key)">CSS 类（可选）</label>
+          <input class="np-input np-mono" id="@("np-menu-item-classes-" + key)" name="@("classes." + key)" value="@row.CssClasses" maxlength="500" />
+        </p>
+        <p class="pg-menus__field pg-menus__field--xfn">
+          <label for="@("np-menu-item-xfn-" + key)">链接关系（XFN）</label>
+          <input class="np-input np-mono" id="@("np-menu-item-xfn-" + key)" name="@("xfn." + key)" value="@row.Rel" maxlength="200" />
+        </p>
+      </div>
+      <p class="pg-menus__field pg-menus__field--description">
+        <label for="@("np-menu-item-description-" + key)">描述</label>
+        <textarea class="np-textarea" id="@("np-menu-item-description-" + key)" name="@("desc." + key)" rows="3" cols="20" maxlength="1000" aria-describedby="@("np-menu-item-description-hint-" + key)">@row.Description</textarea>
+        <span class="np-help" id="@("np-menu-item-description-hint-" + key)">如果使用中的主题支持，此描述将在菜单中显示。</span>
       </p>
       @* WordPress 6.7 的「菜单父级 / 菜单排序」：脚本填选项、改了就地挪；没有脚本时不显示 *@
       <div class="pg-menus__combo" hidden data-np-menu-combo>

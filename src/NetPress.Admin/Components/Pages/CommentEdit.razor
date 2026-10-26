@@ -1,6 +1,6 @@
 @* 编辑评论（照 WordPress comment.php?action=editcomment 与 edit-form-comment.php）：标题「编辑评论」；左栏「固定链接：」（已批准时）、「作者」框
    （显示名称 / 邮箱 / 网址，登录用户的评论跟着账户走、只读）、带快捷标签的正文框；右栏「保存」框：状态（已批准 / 待审 / 垃圾单选）、提交于（「编辑」滑出年月日时分）、
-   回应给（所属内容，能编辑时链到编辑页）、回复给（「编辑」滑出上级评论下拉），底部「移动至回收站」+「更新」。
+   回应给（所属内容，能编辑时链到编辑页）、回复给（「编辑」滑出上级评论下拉；「讨论」设置关了嵌套时没有「编辑」），底部「移动至回收站」+「更新」。
    整页一张静态表单，由 Blazor 的表单处理（@formname）接 POST：没通过时填的值原样回到页面；存好了照 WordPress 跳回点进来的那一页（没有就是这篇内容的评论列表）
    并带 #comment-{id}，不出提示。「移动至回收站」提交到评论动作端点（另一张表单），做完回到同一页并出 WordPress 的「撤销」提示。
    有脚本时（npui.js behaviors/comment-edit.ts，照 comment.js）：「编辑」slideDown('fast') 后聚焦第一个控件；「确定」核对日期（不合法标红、不收起）并改写
@@ -160,24 +160,28 @@
               {<a href="@parentUrl" data-enhance-nav="false">@m.ParentName</a>}
               else
               {@m.ParentName}</b></span>
-            <details class="pg-misc__edit pg-cedit__edit" data-np-slide data-np-cedit-parent open="@parentEdited">
-              <summary>编辑<span class="np-sr">上级评论</span></summary>
-              <fieldset class="np-fieldset pg-misc__panel pg-cedit__panel pg-cedit__parent">
-                <legend class="np-sr">上级评论</legend>
-                <label for="np-comment-parent">上级评论</label>
-                <select class="np-select" id="np-comment-parent" name="parent">
-                  <option value="0" selected="@(input.ParentId == 0)">无（顶级评论）</option>
-                  @foreach (var option in m.Parents)
-                  {
-                    <option value="@option.Id.ToString(CultureInfo.InvariantCulture)" data-author="@option.Author" selected="@(input.ParentId == option.Id)">@option.Label</option>
-                  }
-                </select>
-                <p class="pg-misc__buttons pg-cedit__buttons np-hide-if-no-js">
-                  <button type="button" class="np-btn" data-np-cedit-ok>确定</button>
-                  <button type="button" class="np-btn np-btn--link" data-np-cedit-cancel>取消</button>
-                </p>
-              </fieldset>
-            </details>
+            @* 嵌套关着（「讨论」设置）：同 WordPress 不画「编辑」与下拉，表单里也就没有 parent，保存时不改上级 *@
+            @if (m.CanChangeParent)
+            {
+              <details class="pg-misc__edit pg-cedit__edit" data-np-slide data-np-cedit-parent open="@parentEdited">
+                <summary>编辑<span class="np-sr">上级评论</span></summary>
+                <fieldset class="np-fieldset pg-misc__panel pg-cedit__panel pg-cedit__parent">
+                  <legend class="np-sr">上级评论</legend>
+                  <label for="np-comment-parent">上级评论</label>
+                  <select class="np-select" id="np-comment-parent" name="parent">
+                    <option value="0" selected="@(input.ParentId == 0)">无（顶级评论）</option>
+                    @foreach (var option in m.Parents)
+                    {
+                      <option value="@option.Id.ToString(CultureInfo.InvariantCulture)" data-author="@option.Author" selected="@(input.ParentId == option.Id)">@option.Label</option>
+                    }
+                  </select>
+                  <p class="pg-misc__buttons pg-cedit__buttons np-hide-if-no-js">
+                    <button type="button" class="np-btn" data-np-cedit-ok>确定</button>
+                    <button type="button" class="np-btn np-btn--link" data-np-cedit-cancel>取消</button>
+                  </p>
+                </fieldset>
+              </details>
+            }
           </div>
         </div>
 

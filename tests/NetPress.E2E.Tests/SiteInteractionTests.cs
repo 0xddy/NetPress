@@ -114,10 +114,12 @@ public sealed class SiteInteractionTests(HostFixture host) : E2EFlow(host)
         // 原样存回去：不改站点状态，只看保存后的提示与地址
         await page.FillAsync("#np-site-name", name);
         await page.ClickAsync(".np-savebar button[type=submit]");
-        await Assertions.Expect(page.Locator(".np-banner")).ToContainTextAsync("设置已保存。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        // 别的流程切过主题时标题下还会有「旧的站点运行时还没回收」那条 info 横幅，这里只认保存成功的那条
+        var saved = page.Locator(".np-banner--success");
+        await Assertions.Expect(saved).ToContainTextAsync("设置已保存。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await page.WaitForFunctionAsync("() => !location.search.includes('settings-updated')");
-        await page.ClickAsync(".np-banner [data-np-dismiss-button]");
-        await Assertions.Expect(page.Locator(".np-banner")).ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = Timeout });
+        await saved.Locator("[data-np-dismiss-button]").ClickAsync();
+        await Assertions.Expect(saved).ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = Timeout });
     }
 
     [Fact]

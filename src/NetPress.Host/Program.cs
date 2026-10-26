@@ -93,6 +93,16 @@ builder.Services
     .AddNetPressAdmin();
 
 builder.Services.AddHealthChecks();
+
+// 上传或从源装的主题解到数据目录下的 themes/（随部署的 themes/ 在容器里只读、不持久）；配置里没写或写了空串都取默认位置（配置绑定先于这里跑）
+builder.Services.Configure<ThemingOptions>(themes =>
+{
+    if (string.IsNullOrWhiteSpace(themes.InstallDirectory))
+    {
+        themes.InstallDirectory = Path.Combine(dataDirectory, "themes");
+    }
+});
+
 if (builder.Environment.IsDevelopment())
 {
     // 开发时改模板立即生效

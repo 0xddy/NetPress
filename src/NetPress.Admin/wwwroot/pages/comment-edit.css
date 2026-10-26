@@ -91,3 +91,10 @@
   .pg-cedit__date .np-select { display: block; width: 100%; max-width: none; margin-bottom: 10px; }
   .pg-cedit__date .np-input { width: auto; margin-bottom: 5px; padding: 12px 3px; font-size: var(--npa-fs-lg); }
 }
+
+/* 审核评论（comment.php?action=approve|trash|spam|delete）：两条提示、左标签表（form-table comment-ays）、主按钮 +「取消」。
+   表沿用 np-settings（控件格是竖排的 flex，一行里的文字与链接包在一个 span 里）；正文段落下 1em（comment_text 的 p），「编辑」在正文下面；按钮一行上下 1em（p.submit） */
+.pg-cmod { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pg-cmod__content .pg-cmod__text p { margin: 0 0 1em; }
+.pg-cmod__edit { margin: 0; }
+.pg-cmod__submit p { display: flex; align-items: center; gap: 6px; margin: 1em 0; }

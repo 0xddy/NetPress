@@ -388,8 +388,48 @@ public sealed class MenuItemView
     /// <summary>种类：content / term / url / custom。</summary>
     public required string Kind { get; init; }
 
+    /// <summary>指向的对象（WordPress 的 <c>menu-item-object-*</c>）：内容项是内容类型名、术语项是分类法名、其余是 <c>custom</c>。</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720:标识符包含类型名称", Justification = "模板里叫 item.object，同 WordPress 菜单项的 object")]
+    public string Object { get; init; } = "custom";
+
+    /// <summary>title 属性（原样；<c>{% menu %}</c> 只在它和标签不同时输出）。</summary>
+    public string TitleAttribute { get; init; } = "";
+
+    /// <summary>在新标签页中打开链接。</summary>
+    public bool OpenInNewTab { get; init; }
+
+    /// <summary>CSS 类（空格分隔、已清洗）。</summary>
+    public string CssClasses { get; init; } = "";
+
+    /// <summary>链接关系（XFN，空格分隔、已清洗；不含自动加的 <c>privacy-policy</c>）。</summary>
+    public string Rel { get; init; } = "";
+
+    /// <summary>描述（纯文本；<c>{% menu %}</c> 不输出，同 WordPress 的经典菜单）。</summary>
+    public string Description { get; init; } = "";
+
     /// <summary>是否当前页。</summary>
     public bool IsCurrent { get; init; }
+
+    /// <summary>直接子项里有当前页，或单篇（不分层的内容类型，如文章）时指向它所属的分层术语（如分类）的项（WordPress 的 <c>current-menu-parent</c>）。</summary>
+    public bool IsCurrentParent { get; init; }
+
+    /// <summary>子孙里有当前页（WordPress 的 <c>current-menu-ancestor</c>）。</summary>
+    public bool IsCurrentAncestor { get; init; }
+
+    /// <summary>
+    /// WordPress 的 <c>current-{x}-ancestor</c> 里的 x：单篇（不分层的内容类型）时，指向它所属的分层术语或这些术语的祖先术语的项为内容类型名（如 <c>post</c>）；
+    /// 分层分类法的术语归档时，指向当前术语的祖先术语的项为分类法名（如 <c>category</c>）。其余为 <see langword="null"/>。
+    /// </summary>
+    public string? CurrentObjectAncestor { get; init; }
+
+    /// <summary>WordPress 的 <c>current-{x}-parent</c> 里的 x：单篇（不分层的内容类型）时，指向它所属的分层术语的项为内容类型名，其余为 <see langword="null"/>。</summary>
+    public string? CurrentObjectParent { get; init; }
+
+    /// <summary>指向首页：「阅读」里选的静态首页，或地址就是站点首页（WordPress 的 <c>menu-item-home</c>）。</summary>
+    public bool IsHome { get; init; }
+
+    /// <summary>指向「隐私」设置里选的隐私政策页（WordPress 的 <c>menu-item-privacy-policy</c> 与 <c>rel="privacy-policy"</c>）。</summary>
+    public bool IsPrivacyPolicy { get; init; }
 
     /// <summary>子项。</summary>
     public List<MenuItemView> Children { get; init; } = [];

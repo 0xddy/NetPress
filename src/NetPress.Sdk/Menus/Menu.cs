@@ -49,7 +49,22 @@ public sealed record MenuItem
     /// <summary>标签；指向内容或术语时为空则用它们的标题。</summary>
     public string Label { get; init; } = "";
 
-    /// <summary>插件挂的字段（图标、打开方式……）。</summary>
+    /// <summary>title 属性（WordPress 菜单项的 <c>attr_title</c>）：和标签不同时前台输出到 <c>&lt;a title&gt;</c>。纯文本，最长 200。</summary>
+    public string TitleAttribute { get; init; } = "";
+
+    /// <summary>在新标签页中打开链接（WordPress 的 <c>target="_blank"</c>）。</summary>
+    public bool OpenInNewTab { get; init; }
+
+    /// <summary>CSS 类（可选），空格分隔、已清洗（只留 A–Z a–z 0–9 _ -，同 <c>sanitize_html_class</c>），前台加在 <c>&lt;li&gt;</c> 上。</summary>
+    public string CssClasses { get; init; } = "";
+
+    /// <summary>链接关系（XFN），空格分隔、已清洗，前台输出到 <c>&lt;a rel&gt;</c>。</summary>
+    public string Rel { get; init; } = "";
+
+    /// <summary>描述（纯文本）：经典主题不输出，主题要用就从模板里读。</summary>
+    public string Description { get; init; } = "";
+
+    /// <summary>插件挂的字段（图标……）。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
     /// <summary>按值比较。</summary>
@@ -58,7 +73,9 @@ public sealed record MenuItem
     public bool Equals(MenuItem? other) =>
         other is not null
         && Id == other.Id && MenuId == other.MenuId && ParentId == other.ParentId && SortOrder == other.SortOrder && Kind == other.Kind
-        && TargetId == other.TargetId && Url == other.Url && Label == other.Label && ContentFields.Equal(Fields, other.Fields);
+        && TargetId == other.TargetId && Url == other.Url && Label == other.Label
+        && TitleAttribute == other.TitleAttribute && OpenInNewTab == other.OpenInNewTab && CssClasses == other.CssClasses && Rel == other.Rel && Description == other.Description
+        && ContentFields.Equal(Fields, other.Fields);
 
     /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(Id, MenuId, ParentId, SortOrder, Kind, TargetId, Url, Label);
@@ -121,6 +138,11 @@ public sealed record Menu
             Label = i.Label,
             TargetId = i.TargetId,
             Url = i.Url,
+            TitleAttribute = i.TitleAttribute,
+            OpenInNewTab = i.OpenInNewTab,
+            CssClasses = i.CssClasses,
+            Rel = i.Rel,
+            Description = i.Description,
             Fields = i.Fields,
             Children = BuildTree(i.Id),
         })];
@@ -167,6 +189,21 @@ public sealed record MenuItemDraft(string Kind)
     /// <summary>地址。</summary>
     public string? Url { get; init; }
 
+    /// <summary>title 属性；<see langword="null"/> 存空。</summary>
+    public string? TitleAttribute { get; init; }
+
+    /// <summary>在新标签页中打开链接。</summary>
+    public bool OpenInNewTab { get; init; }
+
+    /// <summary>CSS 类，空格分隔；保存时清洗。</summary>
+    public string? CssClasses { get; init; }
+
+    /// <summary>链接关系（XFN），空格分隔；保存时清洗。</summary>
+    public string? Rel { get; init; }
+
+    /// <summary>描述。</summary>
+    public string? Description { get; init; }
+
     /// <summary>字段值。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
@@ -179,7 +216,11 @@ public sealed record MenuItemDraft(string Kind)
 /// <param name="Label">显示标签。</param>
 /// <param name="Url">地址；自定义项没有。</param>
 /// <param name="Children">子项。</param>
-public sealed record ResolvedMenuItem(MenuItem Item, string Label, string? Url, IReadOnlyList<ResolvedMenuItem> Children);
+public sealed record ResolvedMenuItem(MenuItem Item, string Label, string? Url, IReadOnlyList<ResolvedMenuItem> Children)
+{
+    /// <summary>指向的对象：内容项是内容类型名、术语项是分类法名、其余为 <see langword="null"/>（WordPress 的 <c>menu-item-object-*</c>）。</summary>
+    public string? ObjectName { get; init; }
+}
 
 /// <summary>保存菜单的结果。</summary>
 public sealed record MenuSaveResult
@@ -261,4 +302,16 @@ public interface IMenuStore
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否存在并已删除。</returns>
     Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 「管理位置」（WordPress nav-menus.php?action=locations）：按位置改挂菜单。只改给了的位置（合并语义），值为 <see langword="null"/> 表示摘下；
+    /// 一个位置只挂一个菜单，原来挂着的菜单从它那里摘掉。被改到的菜单版本号加一。
+    /// </summary>
+    /// <param name="assignments">位置名 → 菜单 ID（<see langword="null"/> 摘下）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>改完后全部「位置 → 菜单 ID」。</returns>
+    /// <exception cref="ContentNotFoundException">给的菜单不存在。</exception>
+    /// <exception cref="ContentConflictException">读出到保存之间别人改了其中要动的菜单。</exception>
+    /// <exception cref="ArgumentException">位置名不合法。</exception>
+    Task<IReadOnlyDictionary<string, long>> AssignLocationsAsync(IReadOnlyDictionary<string, long?> assignments, CancellationToken cancellationToken = default);
 }

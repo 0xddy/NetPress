@@ -1,6 +1,7 @@
 using System.Globalization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Kernel.Themes;
 using NetPress.Menus;
 using NetPress.Themes;
 using NetPress.UI;
@@ -41,6 +42,12 @@ public sealed record MenuTreeEdit(IReadOnlyList<MenuItemDraft>? Items, string? E
 /// <param name="TakenBy">被别的菜单占着时它的名字；没被占为 <see langword="null"/>。</param>
 public sealed record MenuLocationRow(string Key, string Label, bool Declared, bool Checked, string? TakenBy);
 
+/// <summary>「管理位置」表格里的一行（WordPress nav-menus.php?action=locations 的 <c>tr.menu-locations-row</c>）。</summary>
+/// <param name="Key">位置名。</param>
+/// <param name="Label">显示名（主题链合并后的；没写显示名时就是位置名）。</param>
+/// <param name="MenuId">现在挂着的菜单；没挂为 <see langword="null"/>。</param>
+public sealed record MenuAssignmentRow(string Key, string Label, long? MenuId);
+
 /// <summary>「移动至」里这一项能用的挪法（照 WordPress 的 <c>refreshAdvancedAccessibilityOfItem</c>）。</summary>
 /// <param name="Shown">整组是否显示（菜单里不止一项）。</param>
 /// <param name="Up">「上一位」。</param>
@@ -76,6 +83,21 @@ public sealed record MenuItemRow
 
     /// <summary>「导航标签」留空时的占位（目标标题）；自定义链接没有。</summary>
     public string? Placeholder { get; init; }
+
+    /// <summary>「title 属性」框里的值。</summary>
+    public string TitleAttribute { get; init; } = "";
+
+    /// <summary>「在新标签页中打开链接」是否勾上。</summary>
+    public bool OpenInNewTab { get; init; }
+
+    /// <summary>「CSS 类（可选）」框里的值。</summary>
+    public string CssClasses { get; init; } = "";
+
+    /// <summary>「链接关系（XFN）」框里的值。</summary>
+    public string Rel { get; init; } = "";
+
+    /// <summary>「描述」框里的值。</summary>
+    public string Description { get; init; } = "";
 
     /// <summary>目标或地址的说明（「原始：」后面那段）。</summary>
     public required string Target { get; init; }
@@ -166,6 +188,21 @@ public sealed record MenuEditorModel
 
     /// <summary>关掉新建的地址。</summary>
     public required string CloseUrl { get; init; }
+
+    /// <summary>是否在「管理位置」页签（<c>?action=locations</c>）。</summary>
+    public bool LocationsTab { get; init; }
+
+    /// <summary>是否显示「管理位置」页签：主题链声明了位置且至少有一个菜单（同 WordPress）。</summary>
+    public bool ShowLocationsTab { get; init; }
+
+    /// <summary>「管理位置」的表格：主题链声明的位置（顺序同前台），各自挂着的菜单。没有声明的位置为空。</summary>
+    public IReadOnlyList<MenuAssignmentRow> Assignments { get; init; } = [];
+
+    /// <summary>「管理位置」下拉里的菜单（按名字；名字超过 40 个字截断加「…」，同 <c>wp_html_excerpt</c>）。</summary>
+    public IReadOnlyList<NpOption> MenuOptions { get; init; } = [];
+
+    /// <summary>「使用新菜单」带来的位置（<c>use-location</c>，只认主题链声明过的）：新建表单带上它，建好就挂上。</summary>
+    public string? UseLocation { get; init; }
 }
 
 /// <summary>
@@ -205,26 +242,71 @@ public sealed class MenuEditorService(
             ? taxonomyName
             : allTaxonomies.Count > 0 ? allTaxonomies[0].Name : null;
 
+        // 「管理位置」页签：只列主题链声明的位置；编辑页签那一大堆（菜单项、候选）就不用查了
+        var locationsTab = query.Text("action") == "locations";
+        var declared = DeclaredLocations();
+        // 一个菜单都没有时直接给新建；「取消」带 new=0 回来，免得关了又自己弹出来
+        var creating = query.Text("new") == "1" || (all.Count == 0 && query.Text("new") != "0");
+        if (query.Text("use-location") is { } use && (!creating || !declared.ContainsKey(use)))
+        {
+            // 「使用新菜单」的位置只给新建表单用：别的情况（或不认识的位置）从地址里拿掉，免得被链接、GET 表单、returnUrl 带走
+            query = ListQuery.Parse(query.Without(["use-location"]));
+        }
+
+        var assigned = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var menu in all)
+        {
+            foreach (var location in menu.Locations)
+            {
+                assigned.TryAdd(location, menu.Id);
+            }
+        }
+
         return new MenuEditorModel
         {
             Query = query,
             Choices = [.. all.Select(m => new NpOption(Str(m.Id), Describe(m)))],
             Menu = current,
-            Items = current is null ? [] : await RowsAsync(current, query, cancellationToken),
+            Items = current is null || locationsTab ? [] : await RowsAsync(current, query, cancellationToken),
             Locations = current is null ? [] : Locations(all, current),
+            LocationsTab = locationsTab,
+            ShowLocationsTab = declared.Count > 0 && all.Count > 0,
+            Assignments = [.. declared.Select(d => new MenuAssignmentRow(d.Key, string.IsNullOrWhiteSpace(d.Value) ? d.Key : d.Value, assigned.TryGetValue(d.Key, out var owner) ? owner : null))],
+            MenuOptions = [.. all.Select(static m => new NpOption(Str(m.Id), Excerpt(m.Name, 40)))],
+            UseLocation = query.Text("use-location"),
             Errors = query.Text("error") is { } packed ? [.. packed.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] : [],
-            // 一个菜单都没有时直接给新建；「取消」带 new=0 回来，免得关了又自己弹出来
-            Creating = query.Text("new") == "1" || (all.Count == 0 && query.Text("new") != "0"),
+            Creating = creating,
             AddPanel = query.Text("add"),
             Types = [.. adminTypes.Select(static t => new NpOption(t.Name, t.Label))],
             Type = type,
-            Contents = type is null ? [] : await ContentsAsync(type, query.Text("qc"), cancellationToken),
+            Contents = type is null || locationsTab ? [] : await ContentsAsync(type, query.Text("qc"), cancellationToken),
             Taxonomies = [.. taxonomies.All.Select(static t => new NpOption(t.Name, string.IsNullOrEmpty(t.Label) ? t.Name : t.Label))],
             Taxonomy = taxonomy,
-            Terms = taxonomy is null ? [] : await TermsAsync(taxonomy, query.Text("qt"), cancellationToken),
+            Terms = taxonomy is null || locationsTab ? [] : await TermsAsync(taxonomy, query.Text("qt"), cancellationToken),
             SelfUrl = query.ToString(),
-            CloseUrl = all.Count == 0 ? CloseWithoutMenus(query.Without(["new", "error"])) : query.Without(["new", "error"]),
+            CloseUrl = all.Count == 0 ? CloseWithoutMenus(query.Without(["new", "error", "use-location"])) : query.Without(["new", "error", "use-location"]),
         };
+    }
+
+    /// <summary>当前主题连同父主题链声明的菜单位置（位置名 → 显示名，顺序与前台 <c>{% menu %}</c> 一致）。</summary>
+    /// <returns>位置；没有主题为空。</returns>
+    public IReadOnlyDictionary<string, string> DeclaredLocations() => ThemeChains.MenuLocations(themes, admin.Descriptor.Theme);
+
+    /// <summary>名字截到 <paramref name="length"/> 个字，截了就加「…」（WordPress 的 <c>wp_html_excerpt(…, 40, '&amp;hellip;')</c>）。</summary>
+    /// <param name="text">名字。</param>
+    /// <param name="length">最多几个字。</param>
+    /// <returns>截好的。</returns>
+    public static string Excerpt(string text, int length)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (text.Length <= length)
+        {
+            return text;
+        }
+
+        // 不把代理对切成两半
+        var cut = char.IsHighSurrogate(text[length - 1]) ? length - 1 : length;
+        return text[..cut] + "…";
     }
 
     /// <summary>
@@ -544,12 +626,6 @@ public sealed class MenuEditorService(
         flat.InsertRange(Math.Clamp(target, 0, flat.Count), block);
     }
 
-    /// <summary>当前主题声明的菜单位置（位置名 → 显示名）。</summary>
-    private IReadOnlyDictionary<string, string> Declared() =>
-        admin.Descriptor.Theme is { } theme && themes.Find(theme) is { } manifest
-            ? manifest.Menus
-            : new Dictionary<string, string>(StringComparer.Ordinal);
-
     /// <summary>菜单下拉里的一项（WordPress：名字，挂在位置上的后面跟「（当前设置为：位置）」）。</summary>
     private string Describe(Menu menu)
     {
@@ -558,14 +634,14 @@ public sealed class MenuEditorService(
             return menu.Name;
         }
 
-        var declared = Declared();
+        var declared = DeclaredLocations();
         var names = menu.Locations.Select(l => declared.TryGetValue(l, out var label) && !string.IsNullOrWhiteSpace(label) ? label : l);
         return menu.Name + "（当前设置为：" + string.Join("、", names) + "）";
     }
 
     private List<MenuLocationRow> Locations(IReadOnlyList<Menu> all, Menu current)
     {
-        var declared = Declared();
+        var declared = DeclaredLocations();
         var taken = new Dictionary<string, Menu>(StringComparer.Ordinal);
         foreach (var menu in all)
         {
@@ -682,6 +758,11 @@ public sealed class MenuEditorService(
             Value = item.Label,
             Url = item.Kind == MenuItemKinds.Url ? item.Url ?? "" : null,
             Placeholder = item.Kind is MenuItemKinds.Content or MenuItemKinds.Term ? Original(item) : null,
+            TitleAttribute = item.TitleAttribute,
+            OpenInNewTab = item.OpenInNewTab,
+            CssClasses = item.CssClasses,
+            Rel = item.Rel,
+            Description = item.Description,
             Target = Target(item),
             Mono = item.Kind == MenuItemKinds.Url,
             KindLabel = Kind(item),

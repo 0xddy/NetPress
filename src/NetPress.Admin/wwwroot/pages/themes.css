@@ -1,0 +1,74 @@
+/* 主题包（第 5 周）：themes.php 的「安装主题」虚线卡、卡片与浮层的更新提示、浮层的「删除」、「损坏的主题」表；
+   theme-install.php 的浏览卡片与 update.php 的升级器输出（窄版 .wrap、比较表）。数值照 WordPress 7.1 的 wp-admin/css/themes.css。
+   主题卡片、浮层、上传区、筛选条的基础版式在 extend.css（.pg-theme / .pg-overlay / .pg-upload / .pg-filter），这里只补这几样。 */
+
+/* ── 网格末尾的「安装主题」（.theme.add-new-theme）：透明底、5px 虚线框、中间 100px 的灰圆加号；悬停 / 聚焦整块变主题色，加号圈变白 ── */
+.pg-theme--add { border: 0; background: transparent; overflow: visible; }
+.pg-theme--add:focus-within { box-shadow: none; }
+.pg-theme__add { position: relative; z-index: 1; display: block; color: inherit; text-decoration: none; }
+:where(.np-app) .pg-theme__add { color: var(--npa-text-heading); text-decoration: none; }
+.pg-theme__add::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 5px dashed var(--npa-black-a10); background: transparent; }
+.pg-theme__add > .pg-theme__shot { background: none; }
+.is-rendered .pg-theme--add:hover .pg-theme__shot, .is-rendered .pg-theme--add:focus-within .pg-theme__shot { background: none; }
+.pg-theme__plus { position: absolute; top: 30%; left: 50%; z-index: 4; display: flex; align-items: center; justify-content: center; width: 100px; height: 100px; margin-left: -50px; border-radius: 50%; background: rgba(140, 143, 148, 0.1); color: var(--npa-gray-450); }
+/* 加号用 Dashicon 的 20 网格路径画成 74px（WordPress 是 74px/115px 的字形 + text-indent -4px），路径本身偏上偏右，挪一点对齐字形的位置 */
+.pg-theme__plus > svg { flex: none; margin: 15px 8px 0 0; }
+.pg-theme--add .pg-theme__name { position: relative; top: 0; margin-top: -18px; padding-top: 0; padding-bottom: 48px; border: 0; background: none; text-align: center; font-weight: var(--npa-fw-regular); }
+.pg-theme__add:hover::after, .pg-theme__add:focus-visible::after { border-color: transparent; background: var(--npa-accent); }
+.pg-theme__add:hover .pg-theme__plus, .pg-theme__add:focus-visible .pg-theme__plus { background: var(--npa-surface); color: var(--npa-accent); }
+.pg-theme__add:hover .pg-theme__name, .pg-theme__add:focus-visible .pg-theme__name { z-index: 2; color: var(--npa-on-accent); }
+.pg-theme__add:focus-visible { outline: none; }
+
+/* ── 卡片上的更新提示（.theme .notice.update-message）：贴在截图顶上，整条可点；浮层里的「更新可用」框（.notice-large + h3.notice-title） ── */
+.pg-plugins__notice.pg-theme__notice { position: absolute; top: 0; left: 0; right: 0; z-index: 1; margin: 0; }
+.pg-theme__notice[data-np-theme-update-message] { cursor: pointer; }
+.pg-plugins__notice.pg-overlay__update { margin: 0 0 25px; padding: 10px 20px; }
+.pg-overlay__update-title { display: inline-block; margin: 0.5em 0; color: var(--npa-text-heading); font-size: 18px; line-height: 1.54; font-weight: var(--npa-fw-semibold); }
+.pg-overlay__update.is-compact .pg-overlay__update-title { display: none; }
+/* 浮层的大提示本来没有图标（不是 .update-message）；更新中、更新完、失败时才有（.updating-message / .updated-message / .notice-error 的 p:before） */
+.pg-overlay__update:not(.is-updating):not(.is-updated):not(.pg-plugins__notice--error) .pg-plugins__icon { display: none; }
+.pg-overlay__update.is-compact { padding: 1px 12px; }
+/* 不兼容的主题（要求没满足）：卡片上的红色提示同更新提示贴在截图顶上（.theme .notice）；浮层里是 .notice-large */
+.pg-plugins__notice.pg-overlay__incompatible { margin: 0 0 25px; padding: 10px 20px; }
+
+/* ── 浮层操作条里的「删除」与「损坏的主题」表里的删除（.delete-theme）：红字透明底，悬停红底白字 ── */
+.np-btn.pg-overlay__delete, .np-btn.pg-themes__delete { border-color: transparent; background: transparent; box-shadow: none; color: var(--npa-danger-link); }
+.np-btn.pg-overlay__delete:hover, .np-btn.pg-overlay__delete:focus-visible, .np-btn.pg-themes__delete:hover, .np-btn.pg-themes__delete:focus-visible { border-color: var(--npa-danger-link); background: var(--npa-danger-link); box-shadow: 0 0 0 1px var(--npa-danger-link); color: var(--npa-on-accent); }
+.pg-overlay__notice { margin: 0 0 20px; }
+
+/* ── 「损坏的主题」（.broken-themes）：半宽的表，3px 间距 ── */
+.pg-themes__broken { clear: both; }
+.pg-themes__broken > h3 { margin: 1em 0; color: var(--npa-text-heading); font-size: 1.3em; font-weight: var(--npa-fw-semibold); }
+.pg-themes__broken > table { width: 50%; padding: 3px; border-spacing: 3px; text-align: left; }
+.pg-themes__problem { display: block; }
+
+/* ── 安装主题页的浏览卡片（theme-install.php）：作者条常显（.display-author），已安装的绿条贴顶 ── */
+.pg-filter.pg-theme-install__filter { margin: 12px 0 25px; padding-left: 20px; }
+.pg-theme-install__browse { margin-top: 0; }
+.pg-theme.is-browse { cursor: default; }
+.pg-theme__author { position: absolute; bottom: 56px; margin: 0 10px; padding: 5px 10px; background: var(--npa-gray-850); color: var(--npa-gray-75); font-size: 14px; }
+
+/* ── 升级器输出（update.php：.update-php .wrap 最宽 40rem）与覆盖页的比较表（.update-from-upload-comparison） ── */
+.pg-theme-install--result { max-width: 40rem; }
+.pg-theme-install__steps > p { margin: 1em 0; }
+.pg-theme-install__heading { margin: 1em 0; color: var(--npa-text-heading); font-size: 1.3em; font-weight: var(--npa-fw-semibold); }
+.pg-theme-install__compare { width: 100%; margin: 1rem 0 1.4rem; border-collapse: collapse; border-top: 1px solid var(--npa-gray-150); border-bottom: 1px solid var(--npa-gray-150); text-align: left; }
+.pg-theme-install__compare th, .pg-theme-install__compare td { padding: 0.4rem 1.4rem; }
+.pg-theme-install__compare tr:first-child th { height: 1.4rem; vertical-align: bottom; font-weight: 700; }
+.pg-theme-install__compare tr:last-child td { height: 1.4rem; vertical-align: top; }
+.pg-theme-install__compare td.pg-theme-install__label { text-align: right; }
+.pg-theme-install__compare td.is-warning { color: var(--npa-red-450); }
+.pg-theme-install__blocked { margin: 0 0 1em 1.8em; padding: 0; list-style: disc; }
+.pg-theme-install__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 1.4rem; }
+.pg-theme-install__expired[hidden] { display: none; }
+.pg-theme-install__link { padding: 0; border: 0; background: none; color: var(--npa-link); font: inherit; text-decoration: underline; cursor: pointer; }
+.pg-theme-install__link:hover { color: var(--npa-link-hover); }
+
+@media (max-width: 782px) {
+  .pg-themes__broken > table { width: 100%; }
+}
+
+@media (max-width: 650px) {
+  .pg-theme__plus { width: 80px; height: 80px; margin-left: -40px; }
+  .pg-theme__plus > svg { width: 60px; height: 60px; margin: 12px 0 0; }
+}

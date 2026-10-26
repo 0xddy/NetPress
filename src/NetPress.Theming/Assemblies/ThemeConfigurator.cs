@@ -47,7 +47,7 @@ public sealed class ThemeConfigurator(ThemeDirectory directory, ThemeAssemblyLoa
             }
 
             var plugin = new PluginContext(theme.Id, theme.Version, theme.Directory, IsBuiltIn: false);
-            var builder = new ThemeBuilder(new ThemeContext(theme.Id, theme.Version, theme.Directory, theme.Manifest.Parent), plugin, hooks.ForPlugin(plugin), registries);
+            var builder = new ThemeBuilder(new ThemeContext(theme.Id, theme.Version, theme.Directory, theme.Manifest.Parent), plugin, hooks.ForPlugin(plugin), registries, theme.AssetVersion);
             try
             {
                 var instance = (Theme)(Activator.CreateInstance(entryType) ?? throw new InvalidOperationException($"无法创建 {entryType.FullName}"));

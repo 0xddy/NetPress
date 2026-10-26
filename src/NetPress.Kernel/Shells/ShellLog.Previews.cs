@@ -21,8 +21,14 @@ internal static partial class ShellLog
     [LoggerMessage(EventId = 245, Level = LogLevel.Warning, Message = "插件 {Plugin} 从 {From} 回滚到 {To}（不回调）")]
     public static partial void PluginRolledBack(ILogger logger, string plugin, SemanticVersion from, SemanticVersion to);
 
-    [LoggerMessage(EventId = 246, Level = LogLevel.Warning, Message = "同步插件包失败：{Message}")]
-    public static partial void PackageSyncFailed(ILogger logger, string message);
+    [LoggerMessage(EventId = 246, Level = LogLevel.Warning, Message = "同步包失败（{Synchronizer}）：{Message}")]
+    public static partial void PackageSyncFailed(ILogger logger, string synchronizer, string message);
+
+    [LoggerMessage(EventId = 232, Level = LogLevel.Information, Message = "丢弃主题 {Theme} 的 {Count} 个预览 Shell")]
+    public static partial void ThemePreviewsDropped(ILogger logger, string theme, int count);
+
+    [LoggerMessage(EventId = 233, Level = LogLevel.Warning, Message = "保存站点描述 {Version} 时版本冲突，本节点换回存储里的描述 {Stored}：{Message}")]
+    public static partial void DescriptorConflict(ILogger logger, long version, long stored, string message);
 
     [LoggerMessage(EventId = 242, Level = LogLevel.Information, Message = "插件 {Plugin} 已停用")]
     public static partial void PluginDeactivated(ILogger logger, string plugin);

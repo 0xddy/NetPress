@@ -6,9 +6,9 @@ namespace NetPress.Kernel.Shells;
 
 /// <summary>
 /// 轮询站点描述的版本号：命令行（<c>netpress plugin enable</c>）或其他实例改了描述后，本进程发现版本号变大就重建 Shell。
-/// 多实例部署的最小同步手段；Redis 发布订阅等推送方式以后补充。
+/// 多实例部署的最小同步手段；Redis 发布订阅等推送方式以后补充。重建之前先跑一遍包同步器（插件在前、主题在后）。
 /// </summary>
-public sealed class ShellDescriptorWatcher(ShellHost shellHost, IOptions<ShellOptions> options, ILogger<ShellDescriptorWatcher> logger, TimeProvider timeProvider, IShellDescriptorStore? store = null, Plugins.IPluginInstaller? installer = null) : BackgroundService
+public sealed class ShellDescriptorWatcher(ShellHost shellHost, IOptions<ShellOptions> options, ILogger<ShellDescriptorWatcher> logger, TimeProvider timeProvider, IShellDescriptorStore? store = null, Plugins.IPluginInstaller? installer = null, IEnumerable<Packages.IPackageSynchronizer>? synchronizers = null) : BackgroundService
 {
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -57,18 +57,8 @@ public sealed class ShellDescriptorWatcher(ShellHost shellHost, IOptions<ShellOp
             }
 
             ShellLog.DescriptorChanged(logger, shellHost.Current.Descriptor.Version, descriptor.Version);
-            if (installer is not null)
-            {
-                // 多实例：别的节点可能装了新包，先把缺的同步下来再重建
-                try
-                {
-                    await installer.SyncAsync(cancellationToken);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    ShellLog.PackageSyncFailed(logger, ex.Message);
-                }
-            }
+            // 多实例：别的节点可能装了新包，先把缺的同步下来再重建
+            await PackageSync.RunAsync(installer, synchronizers, logger, cancellationToken);
 
             await shellHost.ReloadAsync(descriptor, cancellationToken);
             return true;

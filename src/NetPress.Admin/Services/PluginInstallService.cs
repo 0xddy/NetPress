@@ -74,9 +74,9 @@ public sealed class PluginInstallOutcome
 /// <summary>
 /// 「添加插件」页（35 P20）的后台逻辑：在插件源里搜包、上传或按 ID 安装、把 <see cref="PluginInstallResult"/>
 /// 整理成页面要展示的东西；勾了「装完启用」就接着调 <see cref="ShellChanges.EnablePluginAsync"/> 重建站点运行时。
-/// 判定与 <c>POST /admin/plugins/install</c>、<c>install-from-source</c> 一致。
+/// 判定与 <c>POST /admin/plugins/install</c>、<c>install-from-source</c> 一致。装上了写一条审计（<see cref="AdminAuditTrail"/>，审计模块没启用就跳过）。
 /// </summary>
-public sealed class PluginInstallService(IPluginInstaller installer, IOptions<PluginOptions> options, ShellChanges changes, AdminContext admin)
+public sealed class PluginInstallService(IPluginInstaller installer, IOptions<PluginOptions> options, ShellChanges changes, AdminContext admin, AdminAuditTrail audit)
 {
     /// <summary>审计里能被「强制」越过的发现代码；签名、哈希与包结构类不在其中。</summary>
     private static readonly HashSet<string> Forceable = new(StringComparer.Ordinal)
@@ -261,6 +261,12 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
                 Error = plain?.Message is { } message ? message + "。" : null,
                 CanForce = !input.Force && errors.Count > 0 && errors.TrueForAll(static f => Forceable.Contains(f.Code)),
             };
+        }
+
+        if (result.Id is { Length: > 0 } installedId)
+        {
+            // 操作已经做完：记录不跟着请求取消
+            await audit.WriteAsync(PluginAudit.Installed(installedId, result.Version?.ToNormalizedString(), input.Id.Length == 0 ? "upload" : Trimmed(input.Source), result.Sha256), CancellationToken.None);
         }
 
         var enabled = input.Enable && result.Id is { Length: > 0 } id ? await changes.EnablePluginAsync(id, cancellationToken) : null;

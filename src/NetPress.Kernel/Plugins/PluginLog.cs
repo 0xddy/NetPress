@@ -66,6 +66,9 @@ internal static partial class PluginLog
     [LoggerMessage(EventId = 139, Level = LogLevel.Warning, Message = "检查插件更新失败")]
     public static partial void UpdateCheckFailed(ILogger logger, Exception exception);
 
+    [LoggerMessage(EventId = 152, Level = LogLevel.Warning, Message = "检查主题更新失败")]
+    public static partial void ThemeUpdateCheckFailed(ILogger logger, Exception exception);
+
     [LoggerMessage(EventId = 140, Level = LogLevel.Warning, Message = "插件 {Plugin} 上报错误")]
     public static partial void PluginFaultReported(ILogger logger, string plugin, Exception exception);
 

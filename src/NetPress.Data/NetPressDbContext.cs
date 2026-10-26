@@ -357,6 +357,8 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             comment.Property(static c => c.Status).HasMaxLength(20).IsRequired();
             comment.Property(static c => c.AuthorIp).HasMaxLength(100);
             comment.Property(static c => c.IpHash).HasMaxLength(64);
+            comment.Property(static c => c.AuthorUserAgent).HasMaxLength(254);
+            comment.Property(static c => c.StatusBefore).HasMaxLength(20);
             comment.Property(static c => c.Fields).HasColumnType(json).IsRequired();
             comment.Property(static c => c.Version).IsConcurrencyToken();
             comment.HasOne<ContentRecord>().WithMany().HasForeignKey(static c => c.ContentId).OnDelete(DeleteBehavior.Cascade);
@@ -386,6 +388,11 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             item.Property(static i => i.Kind).HasMaxLength(20).IsRequired();
             item.Property(static i => i.Url).HasMaxLength(2000);
             item.Property(static i => i.Label).HasMaxLength(200).IsRequired();
+            item.Property(static i => i.AttrTitle).HasMaxLength(200).IsRequired().HasDefaultValue("");
+            item.Property(static i => i.OpenInNewTab).HasDefaultValue(false);
+            item.Property(static i => i.CssClasses).HasMaxLength(500).IsRequired().HasDefaultValue("");
+            item.Property(static i => i.Xfn).HasMaxLength(200).IsRequired().HasDefaultValue("");
+            item.Property(static i => i.Description).HasMaxLength(1000).IsRequired().HasDefaultValue("");
             item.Property(static i => i.Fields).HasColumnType(json).IsRequired();
             item.HasOne<MenuRecord>().WithMany().HasForeignKey(static i => i.MenuId).OnDelete(DeleteBehavior.Cascade);
             item.HasOne<MenuItemRecord>().WithMany().HasForeignKey(static i => i.ParentId).OnDelete(DeleteBehavior.Cascade);

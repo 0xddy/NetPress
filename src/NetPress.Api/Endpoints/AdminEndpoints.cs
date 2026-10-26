@@ -6,9 +6,11 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Api.Models;
+using NetPress.Audit;
 using NetPress.Jobs;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Shells;
 using NetPress.Themes;
 using NetPress.Users;
@@ -32,7 +34,7 @@ public static class AdminEndpoints
         PluginDetailEndpoints.Map(plugins);
         plugins.MapGet("/installed", ListInstalledPackages).WithName("ListInstalledPluginPackages").WithSummary("已安装的插件包：来源、哈希、签名者（装了不等于启用）");
         plugins.MapGet("/search", SearchPackagesAsync).WithName("SearchPluginPackages").WithSummary("在配置的插件源里搜索包：q、take");
-        plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery();
+        plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery().WithPackageUploadLimit();
         plugins.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallPluginPackageFromSource").WithSummary("从插件源安装（id、version、source、sha256、force、enable、audit）");
         plugins.MapDelete("/{id}/package", UninstallPackageAsync).WithName("UninstallPluginPackage").WithSummary("删除已安装的包（version 指定版本，省略为全部版本）；已启用的先停用。deleteData=true 时先让插件自己收拾（卸载回调删自己的表），再删它的文档存储、设置与激活状态");
         plugins.MapGet("/updates", ListUpdates).WithName("ListPluginUpdates").WithSummary("上次检查到的可用更新与更新后的观察期（不查源）");
@@ -48,8 +50,11 @@ public static class AdminEndpoints
             .WithSummary("停用插件（重建 Shell，不重启进程）：还有已启用的插件必需地依赖它时 409，detail 里列出它们、extensions.dependents 是 ID 数组；withDependents=true 则把它们一并停用");
 
         var themes = api.MapGroup("/admin/themes").WithTags("管理 · 主题").RequireCapability(Capabilities.SiteThemes);
-        themes.MapGet("/", ListThemes).WithName("ListThemes");
-        themes.MapPost("/{id}/activate", ActivateThemeAsync).WithName("ActivateTheme");
+        themes.MapGet("/", ListThemes).WithName("ListThemes").WithSummary("主题列表：origin（bundled 随部署 / installed 装进安装根）、author、deletable、update（上次检查到的新版本）");
+        themes.MapPost("/{id}/activate", ActivateThemeAsync)
+            .WithName("ActivateTheme")
+            .WithSummary("启用主题（重建 Shell）：核对 requires.*，父主题缺失、NetPress 版本不够、必需插件没装或版本不符时 409（extensions.missing），站点描述不动；必需插件装着而没启用的一并启用（autoEnabled；要 site:plugins，没有时 409、码 plugin-inactive）");
+        ThemePackageEndpoints.Map(themes);
         themes.MapDelete("/preview", StopPreview).WithName("StopThemePreview").WithSummary("结束预览：删 cookie，前台回到当前主题");
         themes.MapPost("/{id}/preview", StartPreviewAsync).WithName("StartThemePreview").WithSummary("开始预览：主题能构建就签发 cookie，此后只有自己的前台请求用候选主题渲染；站点不变");
         themes.MapGet("/{id}/files", ListThemeFilesAsync).WithName("ListThemeFiles").WithSummary("某个主题及其父主题、核心兜底里可覆盖的模板文件清单：每项标出所在层与是否已被覆盖");
@@ -190,11 +195,25 @@ public static class AdminEndpoints
     private static async Task<IResult> TogglePluginAsync(string id, bool enable, ShellChanges changes, bool withDependents, CancellationToken cancellationToken) =>
         ToResult(enable ? await changes.EnablePluginAsync(id, cancellationToken) : await changes.DisablePluginAsync(id, withDependents, cancellationToken));
 
-    /// <summary>Shell 变更的结果 → HTTP：生效 200（描述），没安装 404，依赖挡住 409（extensions.dependents），构建失败 422（step / pluginId），保存冲突 409。</summary>
+    /// <summary>
+    /// Shell 变更的结果 → HTTP：生效 200（描述；切主题时一并启用的插件在 autoEnabled），没安装 404，依赖挡住 409（extensions.dependents），
+    /// 当前主题链要这个插件 409（extensions.requiredByTheme，要先换主题，withDependents 也没用），主题要求没满足 409（extensions.missing），
+    /// 构建失败 422（step / pluginId），保存冲突 409。
+    /// </summary>
     private static IResult ToResult(ShellChangeResult result) => result.Kind switch
     {
-        ShellChangeKind.Applied or ShellChangeKind.Unchanged => Results.Ok(Describe(result.Descriptor!)),
+        ShellChangeKind.Applied or ShellChangeKind.Unchanged => Results.Ok(Describe(result)),
         ShellChangeKind.NotFound => Problems.NotFound(result.Message ?? "不存在"),
+        ShellChangeKind.Blocked when result.RequiredByTheme is { } theme => Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "冲突",
+            detail: result.Message,
+            extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [], ["requiredByTheme"] = theme }),
+        ShellChangeKind.Unmet => Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "主题的要求没有满足，站点描述未改动",
+            detail: result.Message,
+            extensions: new Dictionary<string, object?> { ["missing"] = result.Missing.Select(ThemePackageEndpoints.DescribeRequirement).ToArray() }),
         ShellChangeKind.Blocked => Results.Problem(
             statusCode: StatusCodes.Status409Conflict,
             title: "冲突",
@@ -220,6 +239,7 @@ public static class AdminEndpoints
     }
 
     /// <summary>上传一个 nupkg 安装：审计不过 422（体里带发现），不可变部署模式 403。<paramref name="enable"/> 为真时顺带写进站点描述并重建 Shell。</summary>
+    /// <param name="http">当前请求（审计日志的动作人）。</param>
     /// <param name="file">nupkg。</param>
     /// <param name="sha256">期望的包哈希。</param>
     /// <param name="force">越过审计里的错误。</param>
@@ -230,6 +250,7 @@ public static class AdminEndpoints
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>安装结果。</returns>
     private static async Task<IResult> InstallUploadAsync(
+        HttpContext http,
         IFormFile file,
         [FromForm] string? sha256,
         [FromForm] bool? force,
@@ -241,18 +262,24 @@ public static class AdminEndpoints
     {
         ArgumentNullException.ThrowIfNull(file);
         var options = new PluginInstallOptions { ExpectedSha256 = sha256, Force = force ?? false, Audit = audit ?? true };
-        await using var stream = file.OpenReadStream();
-        var result = await installer.InstallAsync(stream, options, cancellationToken);
-        return await CompleteInstallAsync(result, enable ?? false, changes, cancellationToken);
+        PluginInstallResult result;
+        await using (var stream = file.OpenReadStream())
+        {
+            result = await installer.InstallAsync(stream, options, cancellationToken);
+        }
+
+        return await CompleteInstallAsync(http, result, enable ?? false, changes, cancellationToken);
     }
 
     /// <summary>从配置的插件源按 ID 安装；源里没有这个包 404。</summary>
+    /// <param name="http">当前请求（审计日志的动作人）。</param>
     /// <param name="body">包 ID 与选项。</param>
     /// <param name="installer">安装器。</param>
     /// <param name="changes">Shell 变更（装完启用时重建）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>安装结果。</returns>
     private static async Task<IResult> InstallFromSourceAsync(
+        HttpContext http,
         PluginSourceInstallRequest body,
         IPluginInstaller installer,
         ShellChanges changes,
@@ -266,7 +293,7 @@ public static class AdminEndpoints
 
         var options = new PluginInstallOptions { ExpectedSha256 = body.Sha256, Force = body.Force, Audit = body.Audit, Source = body.Source };
         var result = await installer.InstallAsync(body.Id, body.Version, options, cancellationToken);
-        return await CompleteInstallAsync(result, body.Enable, changes, cancellationToken);
+        return await CompleteInstallAsync(http, result, body.Enable, changes, cancellationToken);
     }
 
     private static async Task<IResult> UninstallPackageAsync(HttpContext http, string id, IPluginInstaller installer, CancellationToken cancellationToken)
@@ -277,9 +304,20 @@ public static class AdminEndpoints
             return Problems.BadRequest($"version 不是合法的语义版本：{raw}");
         }
 
-        var result = await installer.UninstallAsync(id, version, Flag(http, "deleteData"), cancellationToken);
+        var deleteData = Flag(http, "deleteData");
+        var result = await installer.UninstallAsync(id, version, deleteData, cancellationToken);
         if (result.Succeeded)
         {
+            var which = version?.ToNormalizedString();
+            await PackageAudit.WriteAsync(http, new AuditEntryDraft
+            {
+                Action = AuditActions.Uninstall,
+                ObjectType = AuditObjectTypes.Plugin,
+                ObjectId = id,
+                ObjectTitle = id,
+                Summary = $"删除插件包 {id} {which ?? "的全部版本"}{(deleteData ? "，数据已删除" : "")}",
+                Details = PackageAudit.Details(("version", which), ("deleteData", deleteData ? "true" : null)),
+            });
             return Results.NoContent();
         }
 
@@ -293,10 +331,24 @@ public static class AdminEndpoints
         };
     }
 
-    /// <summary>安装结果 → HTTP：不可变部署模式 403、源里没有 404、其余失败 422（体里带发现），成功 200（可顺带启用）。</summary>
-    private static async Task<IResult> CompleteInstallAsync(PluginInstallResult result, bool enable, ShellChanges changes, CancellationToken cancellationToken)
+    /// <summary>安装结果 → HTTP：不可变部署模式 403、源里没有 404、其余失败 422（体里带发现），成功 200（可顺带启用；装上了就记审计日志）。</summary>
+    private static async Task<IResult> CompleteInstallAsync(HttpContext http, PluginInstallResult result, bool enable, ShellChanges changes, CancellationToken cancellationToken)
     {
         var response = DescribeInstall(result);
+        if (result.Succeeded && result.Id is { } installedId)
+        {
+            var version = result.Version?.ToNormalizedString();
+            await PackageAudit.WriteAsync(http, new AuditEntryDraft
+            {
+                Action = AuditActions.Install,
+                ObjectType = AuditObjectTypes.Plugin,
+                ObjectId = installedId,
+                ObjectTitle = installedId,
+                Summary = $"安装插件包 {installedId} {version}{(result.Replaced ? "（覆盖了同版本）" : "")}",
+                Details = PackageAudit.Details(("version", version), ("sha256", result.Sha256), ("replaced", result.Replaced ? "true" : null)),
+            });
+        }
+
         if (!result.Succeeded)
         {
             if (result.Findings.FirstOrDefault(static f => string.Equals(f.Code, "runtime-install-disabled", StringComparison.Ordinal)) is { } disabled)
@@ -342,8 +394,29 @@ public static class AdminEndpoints
         result.Replaced,
         null);
 
-    private static IResult ListThemes(IThemeCatalog themes, IThemeScreenshots screenshots, ShellBuildContext context) =>
-        Results.Ok(themes.List().Select(t => new ThemeResponse(t.Id, t.Name, t.Version, t.Description, t.Parent, t.Id == context.Descriptor.Theme, t.Assembly, screenshots.Url(t.Id))).ToArray());
+    /// <summary>
+    /// 主题列表。来源看安装器：在 <see cref="IThemeInstaller.Installed"/> 里的是装进安装根的，其余随部署（Api 引用不到主题子系统的目录）；
+    /// 能删 = 装进安装根、能在运行时装删、不是当前主题也不是它的父主题（同 WordPress 不给当前主题和父主题删除链接）。
+    /// </summary>
+    private static IResult ListThemes(IThemeCatalog themes, IThemeScreenshots screenshots, IThemeInstaller installer, ShellBuildContext context)
+    {
+        var installed = installer.Installed().Select(static i => i.Id).ToHashSet(StringComparer.Ordinal);
+        var chain = ThemeChains.Resolve(themes, context.Descriptor.Theme).Select(static t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var updates = installer.Available.ToDictionary(static u => u.Id, static u => u.Latest.ToNormalizedString(), StringComparer.Ordinal);
+        return Results.Ok(themes.List().Select(t => new ThemeResponse(
+            t.Id,
+            t.Name,
+            t.Version,
+            t.Description,
+            t.Parent,
+            t.Id == context.Descriptor.Theme,
+            t.Assembly,
+            screenshots.Url(t.Id),
+            installed.Contains(t.Id) ? "installed" : "bundled",
+            t.Author,
+            installer.CanInstall && installed.Contains(t.Id) && !chain.Contains(t.Id),
+            updates.GetValueOrDefault(t.Id))).ToArray());
+    }
 
     /// <summary>开始预览：主题不存在 404，构建失败（或不是登录用户）422。预览当前主题也允许，只是看不出区别。</summary>
     /// <param name="http">当前请求（cookie 写在它的响应上）。</param>
@@ -378,8 +451,9 @@ public static class AdminEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> ActivateThemeAsync(string id, ShellChanges changes, CancellationToken cancellationToken) =>
-        ToResult(await changes.ActivateThemeAsync(id, cancellationToken));
+    /// <summary>启用主题；随主题一并启用插件要 <c>site:plugins</c>（没有时装着没启用的必需插件也算没满足，409 的 <c>missing</c> 里码是 <c>plugin-inactive</c>）。</summary>
+    private static async Task<IResult> ActivateThemeAsync(HttpContext http, string id, ShellChanges changes, ICapabilityChecker checker, CancellationToken cancellationToken) =>
+        ToResult(await changes.ActivateThemeAsync(id, await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken), cancellationToken));
 
     private static async Task<IResult> ListThemeFilesAsync(string id, IThemeCatalog themes, IThemeFileCatalog files, CancellationToken cancellationToken)
     {
@@ -569,6 +643,13 @@ public static class AdminEndpoints
     };
 
     private static DescriptorResponse Describe(ShellDescriptor descriptor) => new(descriptor.Version, descriptor.Theme, [.. descriptor.Plugins.Select(static p => p.Id)]);
+
+    /// <summary>生效的变更 → 描述；切主题时一并启用了插件的，带上它们与说明。</summary>
+    private static DescriptorResponse Describe(ShellChangeResult result) => Describe(result.Descriptor!) with
+    {
+        AutoEnabled = result.AutoEnabled.Count > 0 ? [.. result.AutoEnabled.Select(static p => p.Id)] : null,
+        Message = result.Message,
+    };
 
     private static async Task<IResult> ListJobsAsync(HttpContext http, IJobQueue queue, ApiOptions options, CancellationToken cancellationToken)
     {

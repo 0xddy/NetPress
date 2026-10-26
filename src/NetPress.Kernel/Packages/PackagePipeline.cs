@@ -1,0 +1,1161 @@
+using System.IO.Compression;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NetPress.Kernel.Plugins;
+using NuGet.Common;
+using NuGet.Packaging;
+using NuGet.Packaging.Core;
+using NuGet.Packaging.Signing;
+using NuGet.Protocol;
+using NuGet.Protocol.Core.Types;
+using NuGet.Versioning;
+
+namespace NetPress.Kernel.Packages;
+
+/// <summary>nupkg 里 nuspec 的几项；没有 nuspec 的 zip 读不出来。</summary>
+/// <param name="Id">包 ID。</param>
+/// <param name="Version">版本（规范化字符串）。</param>
+/// <param name="PackageTypes">声明的 NuGet packageType 名（主题包为 <see cref="PackagePipeline.ThemePackageType"/>）；没声明为空。</param>
+/// <param name="Tags">标签（空格或逗号分隔拆开）。</param>
+public sealed record PackageNuspec(string Id, string Version, IReadOnlyList<string> PackageTypes, IReadOnlyList<string> Tags);
+
+/// <summary>
+/// 落到本地临时文件的包（上传的，或从源下载的）：带 SHA-256 与大小，释放时删掉临时文件。
+/// 拿不到或校验不过时 <see cref="Error"/> 不为空，临时文件已经删了，不要再读。
+/// </summary>
+public sealed class SpooledPackage : IDisposable
+{
+    internal SpooledPackage(string filePath, string? sha256, long length, string source, string? version, PluginAuditFinding? error)
+    {
+        FilePath = filePath;
+        Sha256 = sha256;
+        Length = length;
+        Source = source;
+        Version = version;
+        Error = error;
+    }
+
+    /// <summary>临时文件路径；失败时为空串。</summary>
+    public string FilePath { get; }
+
+    /// <summary>包文件的 SHA-256（小写十六进制）；超过大小上限、没取到时为 <see langword="null"/>。</summary>
+    public string? Sha256 { get; }
+
+    /// <summary>包大小（字节）。</summary>
+    public long Length { get; }
+
+    /// <summary>来源：上传为 <c>upload</c>，否则源的名字（<c>Plugins:Sources</c>）。</summary>
+    public string Source { get; }
+
+    /// <summary>从源取时选中的版本（规范化）；上传为 <see langword="null"/>。</summary>
+    public string? Version { get; }
+
+    /// <summary>失败原因（码 <c>too-large</c>、<c>hash</c>、<c>source</c>、<c>not-found</c>）；成功为 <see langword="null"/>。</summary>
+    public PluginAuditFinding? Error { get; }
+
+    /// <summary>是否拿到了、并通过了大小与哈希校验。</summary>
+    public bool Succeeded => Error is null;
+
+    /// <summary>打开临时文件读。</summary>
+    /// <returns>只读流。</returns>
+    public FileStream OpenRead() => new(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (FilePath.Length > 0)
+        {
+            PackagePipeline.TryDeleteFile(FilePath);
+        }
+    }
+
+    internal static SpooledPackage Failed(string code, string message, string source, string? sha256 = null) =>
+        new("", sha256, 0, source, null, new PluginAuditFinding(PluginAuditSeverity.Error, code, message));
+}
+
+/// <summary>解包选项。</summary>
+public sealed class PackageExtractOptions
+{
+    /// <summary>
+    /// 要平铺到根的 <c>lib/{tfm}/</c> 前缀（如 <c>lib/net10.0/</c>）：其下条目去掉前缀解到根，别的 <c>lib/</c> 条目不解；
+    /// <see langword="null"/> 时 <c>lib/</c> 原样解。按剥掉 <see cref="StripPrefix"/> 之后的条目名比较。
+    /// </summary>
+    public string? LibPrefix { get; init; }
+
+    /// <summary>要剥掉的唯一顶级目录（如 <c>my-theme/</c>，见 <see cref="PackagePipeline.FindTopFolder"/>）：只解这个目录下的条目并去掉前缀；<see langword="null"/> 不剥。</summary>
+    public string? StripPrefix { get; init; }
+
+    /// <summary>不解的条目（完整条目名，<c>/</c> 分隔，如审计找出的共享程序集副本）。</summary>
+    public IReadOnlySet<string>? Excluded { get; init; }
+
+    /// <summary>给了就在换上之前往暂存目录里写包副本（<c>package.nupkg</c>）与 <c>install.json</c>，换上的目录一出现就是完整的。</summary>
+    public InstalledPackageInfo? Metadata { get; init; }
+}
+
+/// <summary>解包结果。</summary>
+/// <param name="Succeeded">是否已换上。</param>
+/// <param name="Directory">目标目录。</param>
+/// <param name="Replaced">目标目录原来就有（同版本重装），已整个换掉。</param>
+/// <param name="Files">解出的文件数。</param>
+/// <param name="Error">失败原因（码 <c>layout</c>：路径越界或不是合法的 zip；<c>too-large</c>：文件数或解开后的大小超限；<c>locked</c>：旧目录被占用换不掉）。</param>
+public sealed record PackageExtractResult(bool Succeeded, string Directory, bool Replaced, int Files, PluginAuditFinding? Error);
+
+/// <summary>
+/// 插件包与主题包共用的包管线（宿主单例，配置读 <c>Plugins:*</c>）：落盘（SHA-256、大小上限、期望哈希）→ 从源取包（最新稳定版，
+/// 没有就最新预发布版，或指定版本）→ 签名（<c>RequireSignedPackages</c>、<c>TrustedSigners</c>、证书链）→ nuspec（id、version、packageTypes）→
+/// 程序集审计（共享程序集的私有副本、主程序集引用的 SDK 主版本、私有依赖查漏洞库）→ 安全解包（越界保护、跳过 NuGet 的元数据条目、
+/// 可选 <c>lib/{tfm}/</c> 平铺与剥掉唯一顶级目录、文件数与解开大小上限；先解到同级的暂存目录再整体换上）→ 包副本与 <c>install.json</c>。
+/// 清单、布局与种类专有的审计（插件的依赖与冲突、主题的父主题）由调用方做。
+/// </summary>
+/// <param name="options">插件选项（信任、源、大小、同步共用）。</param>
+/// <param name="logger">日志。</param>
+public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<PackagePipeline> logger)
+{
+    /// <summary>安装元数据的文件名。</summary>
+    public const string MetadataFileName = "install.json";
+
+    /// <summary>解包目录里留的包副本的文件名。</summary>
+    public const string PackageCopyFileName = "package.nupkg";
+
+    /// <summary>主题包在 nuspec 里声明的 NuGet packageType。</summary>
+    public const string ThemePackageType = "NetPressTheme";
+
+    /// <summary>主题包的标签（不支持按 packageType 搜索的源靠它后过滤）。</summary>
+    public const string ThemeTag = "netpress-theme";
+
+    /// <summary>上传的包的来源名。</summary>
+    public const string UploadSource = "upload";
+
+    /// <summary>缺省的文件数上限。</summary>
+    public const int DefaultMaxEntries = 20_000;
+
+    private const string SignatureEntry = ".signature.p7s";
+    private const int TextEntryLimit = 1024 * 1024;
+    private static readonly string HostSdkName = typeof(Plugin).Assembly.GetName().Name!;
+    private static readonly Version HostSdkVersion = typeof(Plugin).Assembly.GetName().Version!;
+    private static readonly HashSet<string> SkippedRootSegments = new(StringComparer.OrdinalIgnoreCase) { "_rels", "package", "__MACOSX" };
+    private static readonly HashSet<string> SkippedRootFiles = new(StringComparer.OrdinalIgnoreCase) { "[Content_Types].xml", SignatureEntry };
+
+    // 解包目录根上由管线自己写的文件：包里带的同名条目不解，免得冒充安装元数据
+    private static readonly HashSet<string> ReservedRootFiles = new(StringComparer.OrdinalIgnoreCase) { MetadataFileName, PackageCopyFileName };
+
+    /// <summary>包文件大小上限（<c>Plugins:MaxPackageSize</c>）。</summary>
+    public long MaxPackageSize => options.Value.MaxPackageSize;
+
+    /// <summary>解包时的文件数上限（<c>Plugins:MaxPackageEntries</c>，缺省 20000）。</summary>
+    public int MaxEntries => options.Value.MaxPackageEntries > 0 ? options.Value.MaxPackageEntries : DefaultMaxEntries;
+
+    /// <summary>解开后的总大小上限（<c>Plugins:MaxExtractedSize</c>，缺省为包大小上限的 10 倍）。</summary>
+    public long MaxExtractedSize => options.Value.MaxExtractedSize > 0 ? options.Value.MaxExtractedSize : options.Value.MaxPackageSize * 10;
+
+    /// <summary>配置的源（<c>Plugins:Sources</c>，地址为空的不算）。</summary>
+    /// <param name="name">只要这个名字的（大小写不限）；<see langword="null"/> 为全部。</param>
+    /// <returns>源。</returns>
+    public IReadOnlyList<PluginSourceOptions> Sources(string? name = null)
+    {
+        var all = options.Value.Sources.Where(static s => !string.IsNullOrWhiteSpace(s.Url)).ToList();
+        return name is null ? all : all.Where(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    /// <summary>把包内容落到临时文件：边写边算 SHA-256、限大小；给了期望哈希就比对。</summary>
+    /// <param name="content">包内容。</param>
+    /// <param name="expectedSha256">期望的 SHA-256（十六进制，大小写不限）；空不比对。</param>
+    /// <param name="source">来源名，记进结果。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>落盘的包；超限（<c>too-large</c>）或哈希不符（<c>hash</c>，带实际哈希）时 <see cref="SpooledPackage.Error"/> 不为空。调用方负责释放。</returns>
+    public async Task<SpooledPackage> SpoolAsync(Stream content, string? expectedSha256 = null, string source = UploadSource, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(source);
+        var limit = MaxPackageSize;
+        var temp = NewTempFile("upload");
+        try
+        {
+            string? sha256 = null;
+            long total = 0;
+            await using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            using (var hash = IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
+            {
+                var buffer = new byte[81920];
+                int read;
+                while ((read = await content.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    total += read;
+                    if (total > limit)
+                    {
+                        break;
+                    }
+
+                    hash.AppendData(buffer, 0, read);
+                    await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                }
+
+                if (total <= limit)
+                {
+                    sha256 = Convert.ToHexStringLower(hash.GetHashAndReset());
+                }
+            }
+
+            if (sha256 is null)
+            {
+                TryDeleteFile(temp);
+                return SpooledPackage.Failed("too-large", $"包超过 {limit / 1024 / 1024} MB", source);
+            }
+
+            if (expectedSha256 is { Length: > 0 } expected && !string.Equals(expected.Trim(), sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                TryDeleteFile(temp);
+                return SpooledPackage.Failed("hash", $"包的 SHA-256 是 {sha256}，与期望的 {expected} 不一致", source, sha256);
+            }
+
+            return new SpooledPackage(temp, sha256, total, source, null, null);
+        }
+        catch
+        {
+            TryDeleteFile(temp);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// 从源取包：依次问配置的源（或只问 <paramref name="sourceName"/>），第一个有这个包（及版本）的源下载到临时文件，再校验大小与期望哈希。
+    /// 没给版本取最新稳定版，没有稳定版取最新预发布版。源不可用只记日志、试下一个。
+    /// </summary>
+    /// <param name="packageId">NuGet 包 ID。</param>
+    /// <param name="version">版本；空为最新。</param>
+    /// <param name="sourceName">只用这个源；空为全部。</param>
+    /// <param name="expectedSha256">期望的 SHA-256。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>落盘的包（<see cref="SpooledPackage.Source"/> 为源名、<see cref="SpooledPackage.Version"/> 为选中的版本）；没配源为 <c>source</c>，哪个源都没有为 <c>not-found</c>。</returns>
+    public async Task<SpooledPackage> FetchAsync(string packageId, string? version = null, string? sourceName = null, string? expectedSha256 = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
+        var sources = Sources(sourceName);
+        if (sources.Count == 0)
+        {
+            return SpooledPackage.Failed("source", sourceName is null ? "没有配置插件源（Plugins:Sources）" : $"没有名为 {sourceName} 的插件源", sourceName ?? "");
+        }
+
+        using var cache = new SourceCacheContext();
+        foreach (var source in sources)
+        {
+            string? temp = null;
+            try
+            {
+                var repository = Repository.Factory.GetCoreV3(source.Url);
+                var finder = await repository.GetResourceAsync<FindPackageByIdResource>(cancellationToken);
+                if (finder is null)
+                {
+                    continue;
+                }
+
+                var versions = (await finder.GetAllVersionsAsync(packageId, cache, NullLogger.Instance, cancellationToken)).ToList();
+                if (versions.Count == 0)
+                {
+                    continue;
+                }
+
+                NuGetVersion chosen;
+                if (version is { Length: > 0 })
+                {
+                    if (!NuGetVersion.TryParse(version, out var wanted) || !versions.Contains(wanted))
+                    {
+                        continue;
+                    }
+
+                    chosen = wanted;
+                }
+                else
+                {
+                    chosen = versions.Where(static v => !v.IsPrerelease).DefaultIfEmpty().Max() ?? versions.Max()!;
+                }
+
+                temp = NewTempFile($"{packageId}.{chosen.ToNormalizedString()}");
+                bool copied;
+                await using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+                {
+                    copied = await finder.CopyNupkgToStreamAsync(packageId, chosen, file, cache, NullLogger.Instance, cancellationToken);
+                }
+
+                if (!copied)
+                {
+                    continue;   // 临时文件由 finally 删
+                }
+
+                var length = new FileInfo(temp).Length;
+                if (length > MaxPackageSize)
+                {
+                    return SpooledPackage.Failed("too-large", $"包超过 {MaxPackageSize / 1024 / 1024} MB", source.Name);
+                }
+
+                string sha256;
+                await using (var read = new FileStream(temp, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous))
+                {
+                    sha256 = Convert.ToHexStringLower(await SHA256.HashDataAsync(read, cancellationToken));
+                }
+
+                if (expectedSha256 is { Length: > 0 } expected && !string.Equals(expected.Trim(), sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    return SpooledPackage.Failed("hash", $"包的 SHA-256 是 {sha256}，与期望的 {expected} 不一致", source.Name, sha256);
+                }
+
+                var spooled = new SpooledPackage(temp, sha256, length, source.Name, chosen.ToNormalizedString(), null);
+                temp = null;
+                return spooled;
+            }
+            catch (Exception ex) when (ex is NuGetProtocolException or HttpRequestException or IOException or InvalidOperationException)
+            {
+                PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+            }
+            finally
+            {
+                if (temp is not null)
+                {
+                    TryDeleteFile(temp);
+                }
+            }
+        }
+
+        return SpooledPackage.Failed("not-found", version is null ? $"插件源里没有 {packageId}" : $"插件源里没有 {packageId} {version}", sourceName ?? "");
+    }
+
+    /// <summary>
+    /// 校验签名：没签名时只有 <c>RequireSignedPackages</c> 才报错（没有 nuspec 的普通 zip 也按没签名处理）；签了名就取主签名证书的指纹，
+    /// 不在 <c>TrustedSigners</c>（非空时）里报错；证书链校验不过，要求签名时报错、否则警告。错误码一律 <c>signature</c>。
+    /// </summary>
+    /// <param name="packagePath">包文件。</param>
+    /// <param name="findings">往这里加发现。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>签名信息；没签名或读不出为 <see langword="null"/>。</returns>
+    public async Task<PluginSignatureInfo?> VerifySignatureAsync(string packagePath, ICollection<PluginAuditFinding> findings, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        ArgumentNullException.ThrowIfNull(findings);
+        var settings = options.Value;
+        try
+        {
+            // 先看有没有 NuGet 的签名条目：普通 zip（没有 nuspec）不进 NuGet 的读取器
+            bool hasSignature;
+            using (var zip = ZipFile.OpenRead(packagePath))
+            {
+                hasSignature = zip.GetEntry(SignatureEntry) is not null;
+            }
+
+            if (!hasSignature)
+            {
+                return Unsigned();
+            }
+
+            using var reader = new PackageArchiveReader(packagePath);
+            if (!await reader.IsSignedAsync(cancellationToken))
+            {
+                return Unsigned();
+            }
+
+            var primary = await reader.GetPrimarySignatureAsync(cancellationToken);
+            if (primary?.SignerInfo.Certificate is not { } certificate)
+            {
+                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "signature", "包声明有签名，但读不到签名证书"));
+                return null;
+            }
+
+            var fingerprint = Convert.ToHexStringLower(certificate.GetCertHash(System.Security.Cryptography.HashAlgorithmName.SHA256));
+            var trusted = settings.TrustedSigners.Any(s => string.Equals(s.Replace(":", "", StringComparison.Ordinal), fingerprint, StringComparison.OrdinalIgnoreCase));
+            var chainValid = false;
+            try
+            {
+                var verifier = new PackageSignatureVerifier([new IntegrityVerificationProvider(), new SignatureTrustAndValidityVerificationProvider()]);
+                var result = await verifier.VerifySignaturesAsync(reader, SignedPackageVerifierSettings.GetVerifyCommandDefaultPolicy(), cancellationToken);
+                chainValid = result.IsValid;
+                if (!chainValid)
+                {
+                    var reasons = string.Join("；", result.Results.SelectMany(static r => r.Issues).Where(static i => i.Level == NuGet.Common.LogLevel.Error).Select(static i => i.Message));
+                    findings.Add(new PluginAuditFinding(settings.RequireSignedPackages ? PluginAuditSeverity.Error : PluginAuditSeverity.Warning, "signature", "签名证书链校验未通过：" + reasons));
+                }
+            }
+            catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException or SignatureException)
+            {
+                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Warning, "signature", "无法校验证书链：" + ex.Message));
+            }
+
+            if (settings.TrustedSigners.Count > 0 && !trusted)
+            {
+                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "signature", $"签名者 {certificate.Subject}（{fingerprint}）不在受信任发布者列表里"));
+            }
+
+            return new PluginSignatureInfo(certificate.Subject, fingerprint, primary.Timestamps.Count > 0 ? primary.Timestamps[0].GeneralizedTime : null, trusted, chainValid);
+        }
+        catch (Exception ex) when (ex is SignatureException or InvalidDataException or IOException or PackagingException)
+        {
+            findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "signature", "读取签名失败：" + ex.Message));
+            return null;
+        }
+
+        PluginSignatureInfo? Unsigned()
+        {
+            if (settings.RequireSignedPackages)
+            {
+                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "signature", "包没有签名，而 Plugins:RequireSignedPackages 要求签名"));
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>读 nuspec 的 id、version、packageTypes 与标签；没有 nuspec（手工拼的 zip）或读不出返回 <see langword="null"/>。</summary>
+    /// <param name="packagePath">包文件。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>nuspec 摘要。</returns>
+    public static async Task<PackageNuspec?> ReadNuspecAsync(string packagePath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        try
+        {
+            using var reader = new PackageArchiveReader(packagePath);
+            var nuspec = await reader.GetNuspecReaderAsync(cancellationToken);
+            var identity = nuspec.GetIdentity();
+            var tags = (nuspec.GetTags() ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return new PackageNuspec(identity.Id, identity.Version.ToNormalizedString(), [.. nuspec.GetPackageTypes().Select(static t => t.Name)], tags);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>包里的文件条目名（<c>/</c> 分隔，不含目录条目；含会被跳过的 NuGet 元数据条目，见 <see cref="IsSkipped"/>）。</summary>
+    /// <param name="packagePath">包文件。</param>
+    /// <returns>条目名。</returns>
+    /// <exception cref="InvalidDataException">不是合法的 zip。</exception>
+    public static IReadOnlyList<string> ListEntries(string packagePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        using var zip = ZipFile.OpenRead(packagePath);
+        return [.. zip.Entries.Where(static e => e.Name.Length > 0).Select(static e => NormalizeEntry(e.FullName))];
+    }
+
+    /// <summary>解包时会跳过的条目：NuGet 的元数据（<c>_rels/</c>、<c>package/</c>、<c>[Content_Types].xml</c>、<c>.signature.p7s</c>、<c>*.nuspec</c>）与 macOS 压缩工具的 <c>__MACOSX/</c>。</summary>
+    /// <param name="entryName">条目名。</param>
+    /// <returns>跳过时为 <see langword="true"/>。</returns>
+    public static bool IsSkipped(string entryName)
+    {
+        ArgumentNullException.ThrowIfNull(entryName);
+        var name = NormalizeEntry(entryName);
+        var slash = name.IndexOf('/', StringComparison.Ordinal);
+        if (slash > 0 && SkippedRootSegments.Contains(name[..slash]))
+        {
+            return true;
+        }
+
+        return SkippedRootFiles.Contains(name) || name.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>全部（不跳过的）文件都在同一个顶级目录下时返回它（如 <c>my-theme/</c>，WordPress 式的主题 zip）；否则 <see langword="null"/>。</summary>
+    /// <param name="entryNames">条目名（<see cref="ListEntries"/>）。</param>
+    /// <returns>顶级目录前缀（带结尾的 <c>/</c>）。</returns>
+    public static string? FindTopFolder(IEnumerable<string> entryNames)
+    {
+        ArgumentNullException.ThrowIfNull(entryNames);
+        string? top = null;
+        foreach (var raw in entryNames)
+        {
+            var name = NormalizeEntry(raw);
+            if (name.EndsWith('/') || IsSkipped(name))
+            {
+                continue;
+            }
+
+            var slash = name.IndexOf('/', StringComparison.Ordinal);
+            if (slash <= 0)
+            {
+                return null;   // 根上有文件
+            }
+
+            var segment = name[..(slash + 1)];
+            if (top is null)
+            {
+                top = segment;
+            }
+            else if (!string.Equals(top, segment, StringComparison.Ordinal))
+            {
+                return null;
+            }
+        }
+
+        return top;
+    }
+
+    /// <summary>找放着 <paramref name="assemblyFileName"/> 的 <c>lib/{tfm}/</c> 前缀（第一个匹配的）。</summary>
+    /// <param name="entryNames">条目名（剥掉顶级目录之后的）。</param>
+    /// <param name="assemblyFileName">程序集文件名（如 <c>Acme.Events.dll</c>）。</param>
+    /// <returns>前缀（如 <c>lib/net10.0/</c>）；没有为 <see langword="null"/>。</returns>
+    public static string? FindLibPrefix(IEnumerable<string> entryNames, string assemblyFileName)
+    {
+        ArgumentNullException.ThrowIfNull(entryNames);
+        ArgumentException.ThrowIfNullOrWhiteSpace(assemblyFileName);
+        foreach (var raw in entryNames)
+        {
+            var name = NormalizeEntry(raw);
+            if (!name.StartsWith("lib/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var tfmEnd = name.IndexOf('/', 4);
+            if (tfmEnd > 4 && tfmEnd == name.LastIndexOf('/') && string.Equals(name[(tfmEnd + 1)..], assemblyFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return name[..(tfmEnd + 1)];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>读包里一个文本条目（清单 <c>plugin.json</c> / <c>theme.json</c>）；条目名大小写不限，上限 1 MB。</summary>
+    /// <param name="packagePath">包文件。</param>
+    /// <param name="entryName">条目名（<c>/</c> 分隔）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>内容；没有这个条目为 <see langword="null"/>。</returns>
+    /// <exception cref="InvalidDataException">不是合法的 zip，或条目超过 1 MB。</exception>
+    public static async Task<string?> ReadEntryTextAsync(string packagePath, string entryName, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(entryName);
+        var wanted = NormalizeEntry(entryName);
+        using var zip = ZipFile.OpenRead(packagePath);
+        var entry = zip.Entries.FirstOrDefault(e => string.Equals(NormalizeEntry(e.FullName), wanted, StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+        {
+            return null;
+        }
+
+        if (entry.Length > TextEntryLimit)
+        {
+            throw new InvalidDataException($"{entry.FullName} 超过 {TextEntryLimit / 1024 / 1024} MB");
+        }
+
+        await using var stream = await entry.OpenAsync(cancellationToken);
+        using var buffer = new MemoryStream();
+        await CopyLimitedAsync(stream, buffer, TextEntryLimit, cancellationToken);
+        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('﻿');
+    }
+
+    /// <summary>
+    /// 通用的程序集审计：共享程序集（<see cref="SharedAssemblies"/>）的私有副本记警告并放进 <paramref name="sharedCopies"/>（解包时传给
+    /// <see cref="PackageExtractOptions.Excluded"/>）；主程序集引用的 NetPress.Sdk 主版本必须与宿主相同且不高于宿主（错误 <c>sdk-version</c>）；
+    /// 其余私有依赖按程序集名当包名查源的漏洞库（<paramref name="auditVulnerabilities"/> 且 <c>Plugins:AuditVulnerabilities</c>）。
+    /// </summary>
+    /// <param name="packagePath">包文件。</param>
+    /// <param name="assemblyEntries">要审计的条目（通常是 <c>lib/{tfm}/</c> 下的全部文件；不是 .dll 的忽略）。</param>
+    /// <param name="mainAssembly">主程序集文件名；<see langword="null"/> 不查 SDK 版本。</param>
+    /// <param name="auditVulnerabilities">是否查漏洞库。</param>
+    /// <param name="findings">往这里加发现。</param>
+    /// <param name="sharedCopies">往这里加共享程序集副本的条目名。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>完成。</returns>
+    public async Task AuditAssembliesAsync(string packagePath, IReadOnlyCollection<string> assemblyEntries, string? mainAssembly, bool auditVulnerabilities, ICollection<PluginAuditFinding> findings, ISet<string> sharedCopies, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        ArgumentNullException.ThrowIfNull(assemblyEntries);
+        ArgumentNullException.ThrowIfNull(findings);
+        ArgumentNullException.ThrowIfNull(sharedCopies);
+        var wanted = new HashSet<string>(assemblyEntries.Select(NormalizeEntry), StringComparer.Ordinal);
+
+        // 共享程序集的私有副本：不解包，记警告（加载器也会忽略）
+        foreach (var entry in wanted)
+        {
+            var name = Path.GetFileNameWithoutExtension(entry);
+            if (entry.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && SharedAssemblies.IsShared(name))
+            {
+                sharedCopies.Add(entry);
+                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Warning, "shared-copy", $"包里带了共享程序集 {name} 的私有副本，已忽略（由宿主提供；用 NetPress.Plugin.Sdk 打包不会出现）"));
+            }
+        }
+
+        // 主程序集引用的 SDK 版本，以及私有依赖的身份（给漏洞库查）
+        var privateAssemblies = new List<(string Name, Version Version)>();
+        using (var zip = ZipFile.OpenRead(packagePath))
+        {
+            foreach (var entry in zip.Entries)
+            {
+                var fullName = NormalizeEntry(entry.FullName);
+                if (!wanted.Contains(fullName) || !fullName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || sharedCopies.Contains(fullName))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    using var stream = new MemoryStream();
+                    await using (var source = await entry.OpenAsync(cancellationToken))
+                    {
+                        await CopyLimitedAsync(source, stream, MaxPackageSize, cancellationToken);
+                    }
+
+                    stream.Position = 0;
+                    using var pe = new PEReader(stream);
+                    var metadata = pe.GetMetadataReader();
+                    var definition = metadata.GetAssemblyDefinition();
+                    var assemblyName = metadata.GetString(definition.Name);
+                    if (mainAssembly is not null && string.Equals(entry.Name, mainAssembly, StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (var handle in metadata.AssemblyReferences)
+                        {
+                            var reference = metadata.GetAssemblyReference(handle);
+                            if (string.Equals(metadata.GetString(reference.Name), HostSdkName, StringComparison.Ordinal) && (reference.Version.Major != HostSdkVersion.Major || reference.Version > HostSdkVersion))
+                            {
+                                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "sdk-version", $"{mainAssembly} 编译时引用的 NetPress.Sdk {reference.Version} 与宿主的 {HostSdkVersion} 不兼容（主版本必须相同且不高于宿主）"));
+                            }
+                        }
+                    }
+                    else
+                    {
+                        privateAssemblies.Add((assemblyName, definition.Version));
+                    }
+                }
+                catch (Exception ex) when (ex is BadImageFormatException or InvalidOperationException or InvalidDataException)
+                {
+                    findings.Add(new PluginAuditFinding(PluginAuditSeverity.Warning, "layout", $"{fullName} 不是合法的 .NET 程序集：{ex.Message}"));
+                }
+            }
+        }
+
+        // 漏洞库（NuGet 源的 VulnerabilityInfo）：私有依赖按程序集名当包名查
+        if (auditVulnerabilities && options.Value.AuditVulnerabilities && privateAssemblies.Count > 0)
+        {
+            await AuditVulnerabilitiesAsync(privateAssemblies, findings, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// 安全解包到 <paramref name="target"/>：先解到同级的暂存目录（<c>.{目录名}.staging-{guid}</c>，点开头，目录扫描都跳过它），
+    /// 写完（含 <see cref="PackageExtractOptions.Metadata"/>）再整体换上；目标已存在时先把旧目录挪开（<c>.{目录名}.old-{guid}</c>）再换、换完删旧的
+    /// （删不掉的留着，下次解包同一父目录时再清）。条目路径越界（zip slip）、含 <c>:</c>、文件数或解开大小超限都整个作废，目标目录不动。
+    /// </summary>
+    /// <param name="packagePath">包文件。</param>
+    /// <param name="target">目标目录（如 <c>{root}/{id}/{version}</c>）。</param>
+    /// <param name="extract">选项。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    public async Task<PackageExtractResult> ExtractAsync(string packagePath, string target, PackageExtractOptions? extract = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(target);
+        extract ??= new PackageExtractOptions();
+        target = Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var parent = Path.GetDirectoryName(target) ?? throw new ArgumentException("目标目录不能是根目录", nameof(target));
+        var name = Path.GetFileName(target);
+        Directory.CreateDirectory(parent);
+        CleanupStale(parent, name);
+
+        string? staging = Path.Combine(parent, $".{name}.staging-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(staging);
+        var stagingRoot = staging + Path.DirectorySeparatorChar;
+        var files = 0;
+        try
+        {
+            var maxEntries = MaxEntries;
+            var maxSize = MaxExtractedSize;
+            try
+            {
+                using var zip = ZipFile.OpenRead(packagePath);
+                var entries = new List<(ZipArchiveEntry Entry, string Relative)>();
+                long declared = 0;
+                foreach (var entry in zip.Entries)
+                {
+                    if (entry.Name.Length == 0 || MapEntry(entry.FullName, extract) is not { } relative)
+                    {
+                        continue;
+                    }
+
+                    entries.Add((entry, relative));
+                    declared += Math.Max(entry.Length, 0);
+                    if (entries.Count > maxEntries)
+                    {
+                        return Failed(target, "too-large", $"包里的文件超过 {maxEntries} 个");
+                    }
+                }
+
+                if (declared > maxSize)
+                {
+                    return Failed(target, "too-large", $"包解开后超过 {maxSize / 1024 / 1024} MB");
+                }
+
+                long written = 0;
+                foreach (var (entry, relative) in entries)
+                {
+                    if (relative.Contains(':', StringComparison.Ordinal))
+                    {
+                        return Failed(target, "layout", $"包里的路径 {entry.FullName} 不合法");
+                    }
+
+                    var destination = Path.GetFullPath(Path.Combine(staging, relative.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!destination.StartsWith(stagingRoot, StringComparison.Ordinal))
+                    {
+                        return Failed(target, "layout", $"包里的路径 {entry.FullName} 跳出了目录");
+                    }
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    await using (var source = await entry.OpenAsync(cancellationToken))
+                    await using (var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+                    {
+                        // 条目头里的大小可能是假的：按实际写出的字节数算总量
+                        var copied = await CopyLimitedAsync(source, output, maxSize - written, cancellationToken);
+                        if (copied < 0)
+                        {
+                            return Failed(target, "too-large", $"包解开后超过 {maxSize / 1024 / 1024} MB");
+                        }
+
+                        written += copied;
+                    }
+
+                    TrySetLastWriteTime(destination, entry.LastWriteTime);
+                    files++;
+                }
+            }
+            catch (InvalidDataException ex)
+            {
+                return Failed(target, "layout", "不是合法的 zip / nupkg 包：" + ex.Message);
+            }
+
+            if (extract.Metadata is { } metadata)
+            {
+                await WriteMetadataAsync(staging, packagePath, metadata, cancellationToken);
+            }
+
+            // 换上：旧目录先挪开（Windows 上被占用的目录挪不动，这时什么都不改），再把暂存目录挪成目标
+            var replaced = Directory.Exists(target);
+            string? old = null;
+            if (replaced)
+            {
+                old = Path.Combine(parent, $".{name}.old-{Guid.NewGuid():N}");
+                try
+                {
+                    Directory.Move(target, old);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return Failed(target, "locked", $"{target} 正被占用，换不掉：{ex.Message}");
+                }
+            }
+
+            try
+            {
+                Directory.Move(staging, target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (old is not null)
+                {
+                    try
+                    {
+                        Directory.Move(old, target);
+                    }
+                    catch (Exception restore) when (restore is IOException or UnauthorizedAccessException)
+                    {
+                        PackageLog.CleanupFailed(logger, old, restore.Message);
+                    }
+                }
+
+                return Failed(target, "locked", $"没法把解好的包换到 {target}：{ex.Message}");
+            }
+
+            staging = null;
+            if (old is not null)
+            {
+                TryDeleteDirectory(old);
+            }
+
+            PackageLog.Extracted(logger, target, files, replaced);
+            return new PackageExtractResult(true, target, replaced, files, null);
+        }
+        finally
+        {
+            if (staging is not null)
+            {
+                TryDeleteDirectory(staging);
+            }
+        }
+    }
+
+    /// <summary>往解包目录里写包副本（<c>package.nupkg</c>）与安装元数据（<c>install.json</c>）。</summary>
+    /// <param name="directory">解包目录。</param>
+    /// <param name="packagePath">包文件。</param>
+    /// <param name="info">元数据（<see cref="InstalledPackageInfo.Directory"/> 不写进文件）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>完成。</returns>
+    public static async Task WriteMetadataAsync(string directory, string packagePath, InstalledPackageInfo info, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        ArgumentNullException.ThrowIfNull(info);
+        Directory.CreateDirectory(directory);
+        File.Copy(packagePath, Path.Combine(directory, PackageCopyFileName), overwrite: true);
+        await using var stream = new FileStream(Path.Combine(directory, MetadataFileName), FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
+        await JsonSerializer.SerializeAsync(stream, info, InstalledPackageJsonContext.Default.InstalledPackageInfo, cancellationToken);
+    }
+
+    /// <summary>读一个解包目录的 <c>install.json</c>。</summary>
+    /// <param name="directory">解包目录。</param>
+    /// <returns>元数据（<see cref="InstalledPackageInfo.Directory"/> 已填）；没有或坏了为 <see langword="null"/>（坏了记日志）。</returns>
+    public InstalledPackageInfo? ReadMetadata(string directory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        var path = Path.Combine(directory, MetadataFileName);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var stream = File.OpenRead(path);
+            if (JsonSerializer.Deserialize(stream, InstalledPackageJsonContext.Default.InstalledPackageInfo) is { } info)
+            {
+                info.Directory = Path.GetDirectoryName(path)!;
+                return info;
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            PluginLog.InstalledPluginInvalid(logger, path, ex.Message);
+        }
+
+        return null;
+    }
+
+    /// <summary>某个根下全部解包目录的安装元数据（递归找 <c>install.json</c>，跳过点开头的暂存与旧目录），按路径排序。</summary>
+    /// <param name="root">根目录；空或不存在返回空。</param>
+    /// <returns>元数据。</returns>
+    public IReadOnlyList<InstalledPackageInfo> ReadInstalled(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+        {
+            return [];
+        }
+
+        var full = Path.GetFullPath(root);
+        var list = new List<InstalledPackageInfo>();
+        foreach (var metadata in Directory.EnumerateFiles(full, MetadataFileName, SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        {
+            var directory = Path.GetDirectoryName(metadata)!;
+            if (IsHiddenBelow(full, directory))
+            {
+                continue;
+            }
+
+            if (ReadMetadata(directory) is { } info)
+            {
+                list.Add(info);
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// 在源里搜包。给了 <paramref name="packageType"/> 时：支持按 packageType 过滤的源（NuGet v3 搜索服务、本地目录）在源端过滤；
+    /// 不支持的源搜完再按 <paramref name="tag"/> 后过滤（没给标签就不过滤）。只给 <paramref name="tag"/> 时一律按标签后过滤。
+    /// </summary>
+    /// <param name="query">关键词。</param>
+    /// <param name="take">每个源最多几条（1–100）。</param>
+    /// <param name="packageType">NuGet packageType（如 <see cref="ThemePackageType"/>）。</param>
+    /// <param name="tag">标签（如 <see cref="ThemeTag"/>）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>包；源不可用的跳过（记日志）。</returns>
+    public async Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, int take = 20, string? packageType = null, string? tag = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var results = new List<PluginPackageInfo>();
+        foreach (var source in Sources())
+        {
+            try
+            {
+                var repository = Repository.Factory.GetCoreV3(source.Url);
+                var search = await repository.GetResourceAsync<PackageSearchResource>(cancellationToken);
+                if (search is null)
+                {
+                    continue;
+                }
+
+                var filter = new SearchFilter(includePrerelease: true);
+                var filteredAtSource = false;
+                if (packageType is { Length: > 0 } && search.SupportsPackageTypeFiltering)
+                {
+                    filter.PackageType = packageType;
+                    filteredAtSource = true;
+                }
+
+                foreach (var package in await search.SearchAsync(query, filter, 0, Math.Clamp(take, 1, 100), NullLogger.Instance, cancellationToken))
+                {
+                    if (!filteredAtSource && tag is { Length: > 0 } && !HasTag(package.Tags, tag))
+                    {
+                        continue;
+                    }
+
+                    results.Add(new PluginPackageInfo(package.Identity.Id, package.Identity.Version.ToNormalizedString(), package.Title, package.Description, package.Authors, source.Name));
+                }
+            }
+            catch (Exception ex) when (ex is NuGetProtocolException or HttpRequestException or IOException or InvalidOperationException)
+            {
+                PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+            }
+        }
+
+        return results;
+    }
+
+    /// <summary>列出源上某个包的全部版本（每个源每个版本一条，带源名）。</summary>
+    /// <param name="packageId">包 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>版本列表；源不可用的跳过。</returns>
+    public async Task<IReadOnlyList<PluginPackageInfo>> VersionsAsync(string packageId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
+        var results = new List<PluginPackageInfo>();
+        using var cache = new SourceCacheContext();
+        foreach (var source in Sources())
+        {
+            try
+            {
+                var repository = Repository.Factory.GetCoreV3(source.Url);
+                var finder = await repository.GetResourceAsync<FindPackageByIdResource>(cancellationToken);
+                if (finder is null)
+                {
+                    continue;
+                }
+
+                foreach (var found in await finder.GetAllVersionsAsync(packageId, cache, NullLogger.Instance, cancellationToken))
+                {
+                    results.Add(new PluginPackageInfo(packageId, found.ToNormalizedString(), null, null, null, source.Name));
+                }
+            }
+            catch (Exception ex) when (ex is NuGetProtocolException or HttpRequestException or IOException or InvalidOperationException)
+            {
+                PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+            }
+        }
+
+        return results;
+    }
+
+    /// <summary>尽力删一个目录（被占用就留着并记日志）。</summary>
+    /// <param name="directory">目录。</param>
+    /// <returns>删掉了（或本来就没有）为 <see langword="true"/>。</returns>
+    public bool TryDeleteDirectory(string directory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            PackageLog.CleanupFailed(logger, directory, ex.Message);
+            return false;
+        }
+    }
+
+    internal static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // 留给临时目录清理
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // 同上
+        }
+    }
+
+    /// <summary>条目名统一成 <c>/</c> 分隔（有的 Windows 压缩工具写反斜杠）。</summary>
+    private static string NormalizeEntry(string fullName) => fullName.Replace('\\', '/');
+
+    /// <summary>条目在解包目录里的相对路径；不解为 <see langword="null"/>。</summary>
+    private static string? MapEntry(string fullName, PackageExtractOptions extract)
+    {
+        var original = NormalizeEntry(fullName);
+        if (IsSkipped(original))
+        {
+            return null;
+        }
+
+        var name = original;
+        if (extract.StripPrefix is { Length: > 0 } strip)
+        {
+            if (!name.StartsWith(strip, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            name = name[strip.Length..];
+            if (name.Length == 0 || IsSkipped(name))
+            {
+                return null;
+            }
+        }
+
+        if (extract.Excluded?.Contains(original) == true)
+        {
+            return null;
+        }
+
+        if (name.StartsWith("lib/", StringComparison.OrdinalIgnoreCase) && extract.LibPrefix is { Length: > 0 } lib)
+        {
+            if (!name.StartsWith(lib, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;   // 别的目标框架
+            }
+
+            name = name[lib.Length..];
+        }
+
+        if (name.Length == 0 || name.EndsWith('/') || ReservedRootFiles.Contains(name))
+        {
+            return null;
+        }
+
+        return name;
+    }
+
+    /// <summary>按实际字节数限量复制；超过 <paramref name="limit"/> 返回 -1。</summary>
+    private static async Task<long> CopyLimitedAsync(Stream source, Stream destination, long limit, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            total += read;
+            if (total > limit)
+            {
+                return -1;
+            }
+
+            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+        }
+
+        return total;
+    }
+
+    private static void TrySetLastWriteTime(string path, DateTimeOffset time)
+    {
+        try
+        {
+            File.SetLastWriteTime(path, time.DateTime);
+        }
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IOException or UnauthorizedAccessException)
+        {
+            // zip 里的时间可能不合法；不影响内容
+        }
+    }
+
+    private static bool HasTag(string? tags, string tag) =>
+        tags is not null && tags.Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(tag, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary><paramref name="directory"/> 相对 <paramref name="root"/> 的某一段以点开头（暂存目录、旧目录）。</summary>
+    private static bool IsHiddenBelow(string root, string directory)
+    {
+        var relative = Path.GetRelativePath(root, directory);
+        return relative != "." && relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(static s => s.StartsWith('.') && s != "." && s != "..");
+    }
+
+    private static string NewTempFile(string prefix)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "netpress", "packages");
+        Directory.CreateDirectory(directory);
+        return Path.Combine(directory, $"{prefix}.{Guid.NewGuid():N}.nupkg");
+    }
+
+    private static PackageExtractResult Failed(string target, string code, string message) =>
+        new(false, target, false, 0, new PluginAuditFinding(PluginAuditSeverity.Error, code, message));
+
+    /// <summary>清掉上次没删成的旧目录（<c>.{name}.old-*</c>）；暂存目录可能正被并发的解包用着，不动。</summary>
+    private void CleanupStale(string parent, string name)
+    {
+        try
+        {
+            foreach (var stale in Directory.EnumerateDirectories(parent, $".{name}.old-*"))
+            {
+                TryDeleteDirectory(stale);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            PackageLog.CleanupFailed(logger, parent, ex.Message);
+        }
+    }
+
+    private async Task AuditVulnerabilitiesAsync(List<(string Name, Version Version)> assemblies, ICollection<PluginAuditFinding> findings, CancellationToken cancellationToken)
+    {
+        var sources = Sources();
+        if (sources.Count == 0)
+        {
+            findings.Add(new PluginAuditFinding(PluginAuditSeverity.Info, "audit-unavailable", "没有配置插件源，跳过漏洞库检查"));
+            return;
+        }
+
+        var checkedAny = false;
+        using var cache = new SourceCacheContext();
+        foreach (var source in sources)
+        {
+            try
+            {
+                var repository = Repository.Factory.GetCoreV3(source.Url);
+                var resource = await repository.GetResourceAsync<IVulnerabilityInfoResource>(cancellationToken);
+                if (resource is null)
+                {
+                    continue;
+                }
+
+                var info = await resource.GetVulnerabilityInfoAsync(cache, NullLogger.Instance, cancellationToken);
+                if (info?.KnownVulnerabilities is not { } known)
+                {
+                    continue;
+                }
+
+                checkedAny = true;
+                foreach (var (name, version) in assemblies)
+                {
+                    var nugetVersion = new NuGetVersion(version.Major, version.Minor, version.Build < 0 ? 0 : version.Build);
+                    foreach (var page in known)
+                    {
+                        if (!page.TryGetValue(name, out var vulnerabilities))
+                        {
+                            continue;
+                        }
+
+                        foreach (var vulnerability in vulnerabilities.Where(v => v.Versions.Satisfies(nugetVersion)))
+                        {
+                            var severity = vulnerability.Severity is PackageVulnerabilitySeverity.High or PackageVulnerabilitySeverity.Critical ? PluginAuditSeverity.Error : PluginAuditSeverity.Warning;
+                            findings.Add(new PluginAuditFinding(severity, "vulnerability", $"私有依赖 {name} {nugetVersion} 有已知漏洞（{vulnerability.Severity}）：{vulnerability.Url}"));
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is NuGetProtocolException or HttpRequestException or IOException or InvalidOperationException)
+            {
+                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Warning, "audit-unavailable", $"插件源 {source.Name} 的漏洞库不可用：{ex.Message}"));
+            }
+        }
+
+        if (!checkedAny)
+        {
+            findings.Add(new PluginAuditFinding(PluginAuditSeverity.Info, "audit-unavailable", "配置的插件源都不提供漏洞库，跳过漏洞检查"));
+        }
+    }
+}

@@ -147,7 +147,19 @@ internal sealed class CliRuntime : IAsyncDisposable
             .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
             // 端点不会被请求到，但注册表与 Shell 管线要和宿主一致（插件的 shell.Api 才能用）
             .AddNetPressApi(api => api.Docs = false);
-        services.Configure<ThemingOptions>(options => options.Path ??= FindThemes(contentRoot));
+        services.Configure<ThemingOptions>(options =>
+        {
+            // 同宿主：主题包装到数据目录下的 themes/；配置里没写或写了空串都取默认位置（配置绑定先于这里跑）
+            if (string.IsNullOrWhiteSpace(options.InstallDirectory))
+            {
+                options.InstallDirectory = Path.Combine(dataDirectory, "themes");
+            }
+
+            if (string.IsNullOrWhiteSpace(options.Path))
+            {
+                options.Path = FindThemes(contentRoot, options.InstallDirectory);
+            }
+        });
 
         return new CliRuntime(services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }), dataDirectory, provider.Name, output, error);
     }
@@ -220,13 +232,20 @@ internal sealed class CliRuntime : IAsyncDisposable
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _services.DisposeAsync();
 
-    private static string? FindThemes(string contentRoot)
+    /// <summary>随部署的主题根：内容根往上找几级的 <c>themes/</c>，里面要有 <c>theme.json</c>；主题安装根不算（在数据目录里运行时它也叫 themes）。</summary>
+    private static string? FindThemes(string contentRoot, string? installDirectory)
     {
+        var install = string.IsNullOrWhiteSpace(installDirectory) ? null : Path.GetFullPath(installDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var directory = new DirectoryInfo(contentRoot);
         for (var i = 0; i < 4 && directory is not null; i++, directory = directory.Parent)
         {
             var candidate = Path.Combine(directory.FullName, "themes");
-            if (Directory.Exists(candidate))
+            if (install is not null && string.Equals(Path.GetFullPath(candidate), install, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (Directory.Exists(candidate) && Directory.EnumerateFiles(candidate, "theme.json", SearchOption.AllDirectories).Any())
             {
                 return candidate;
             }

@@ -76,6 +76,8 @@ public sealed partial class ShellFixture
         var uploads = options.UploadsDirectory ?? Path.Combine(temporary!, "uploads");
         // 投递目录每个站点一个（共用数据库目录的站点之间也不串），用完删掉
         var mail = Path.Combine(temporary ?? Path.Combine(Path.GetTempPath(), "netpress-tests"), "mail-" + Guid.NewGuid().ToString("N"));
+        // 主题包的安装根同样每个站点一个临时目录（装主题不会写进仓库的 themes/），用完删掉
+        var themeInstalls = Path.Combine(temporary ?? Path.Combine(Path.GetTempPath(), "netpress-tests"), "themes-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
         var connectionString = $"Data Source={databasePath}";
 
@@ -123,10 +125,19 @@ public sealed partial class ShellFixture
                     services.Configure<ThemingOptions>(o => o.Path = themes);
                 }
 
+                // 在 hostServices 之前登记：调用方还能换成自己的安装根
+                services.Configure<ThemingOptions>(o =>
+                {
+                    if (string.IsNullOrWhiteSpace(o.InstallDirectory))
+                    {
+                        o.InstallDirectory = themeInstalls;
+                    }
+                });
                 hostServices?.Invoke(services);
             },
             cancellationToken);
         site.TemporaryDirectory = temporary;
+        site.ThemeInstallDirectory = themeInstalls;
         site.MailDirectory = mail;
         site.DatabasePath = databasePath;
         return site;
@@ -182,6 +193,9 @@ public sealed partial class TestSite
 
     internal string? TemporaryDirectory { get; set; }
 
+    /// <summary>缺省的主题安装根（每个站点一个临时目录）；调用方换了安装根时不删它。</summary>
+    internal string? ThemeInstallDirectory { get; set; }
+
     /// <summary>邮件投递目录：站点里发的每封邮件都写成这里的一个 .eml 文件（测试据此断言收到了什么）。</summary>
     public string? MailDirectory { get; internal set; }
 
@@ -203,6 +217,22 @@ public sealed partial class TestSite
             catch (IOException)
             {
                 // 留着也无妨
+            }
+        }
+
+        if (ThemeInstallDirectory is { } themeInstalls && Directory.Exists(themeInstalls))
+        {
+            try
+            {
+                Directory.Delete(themeInstalls, recursive: true);
+            }
+            catch (IOException)
+            {
+                // 留给系统临时目录清理
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // 同上
             }
         }
 

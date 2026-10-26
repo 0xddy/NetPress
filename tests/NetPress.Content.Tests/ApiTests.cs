@@ -407,7 +407,18 @@ public sealed class ResourceApiTests
             items = new object[]
             {
                 new { kind = "content", targetId = post.GetProperty("id").GetInt64() },
-                new { kind = "url", label = "外链", url = "https://example.com/", children = new object[] { new { kind = "term", targetId = termId } } },
+                new
+                {
+                    kind = "url",
+                    label = "外链",
+                    url = "https://example.com/",
+                    titleAttribute = "去看看",
+                    openInNewTab = true,
+                    cssClasses = "ext bad!",
+                    rel = "nofollow",
+                    description = "外部站点",
+                    children = new object[] { new { kind = "term", targetId = termId } },
+                },
             },
         }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, menu.StatusCode);
@@ -428,6 +439,33 @@ public sealed class ResourceApiTests
         Assert.Equal("顶部导航", locations[0].GetProperty("menuName").GetString());
         Assert.Equal("页脚链接", locations[1].GetProperty("label").GetString());
         Assert.Equal(JsonValueKind.Null, locations[1].GetProperty("menuId").ValueKind);
+
+        // 高级属性：写进去（清洗过）、读回来；解析出来的项另带 objectName
+        var external = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/menus/{menuId}", cancellationToken: Ct)).GetProperty("items").EnumerateArray().Single(static i => i.GetProperty("kind").GetString() == "url");
+        Assert.Equal("去看看", external.GetProperty("titleAttribute").GetString());
+        Assert.True(external.GetProperty("openInNewTab").GetBoolean());
+        Assert.Equal("ext bad", external.GetProperty("cssClasses").GetString());
+        Assert.Equal("nofollow", external.GetProperty("rel").GetString());
+        Assert.Equal("外部站点", external.GetProperty("description").GetString());
+        Assert.Equal("", ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/menus/{menuId}", cancellationToken: Ct)).GetProperty("items")[0].GetProperty("titleAttribute").GetString());
+        var resolvedAgain = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/menus/location/primary", cancellationToken: Ct));
+        Assert.Equal("post", resolvedAgain[0].GetProperty("objectName").GetString());
+        Assert.Equal(JsonValueKind.Null, resolvedAgain[1].GetProperty("objectName").ValueKind);
+        Assert.Equal("category", resolvedAgain[1].GetProperty("children")[0].GetProperty("objectName").GetString());
+        Assert.True(resolvedAgain[1].GetProperty("openInNewTab").GetBoolean());
+        Assert.Equal("nofollow", resolvedAgain[1].GetProperty("rel").GetString());
+
+        // 按位置改挂（「管理位置」）：合并语义，null / 0 摘下；菜单不存在 422；要 site:settings
+        var footerMenu = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/menus", new { name = "页脚" }, users.Admin, cancellationToken: Ct)).GetProperty("id").GetInt64();
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", "/api/v1/menus/locations", new Dictionary<string, long?> { ["footer"] = footerMenu }, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PUT", "/api/v1/menus/locations", new Dictionary<string, long?> { ["footer"] = 999_999 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var assigned = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", "/api/v1/menus/locations", new Dictionary<string, long?> { ["footer"] = footerMenu }, users.Admin, cancellationToken: Ct));
+        Assert.Equal(["primary", "footer"], assigned.EnumerateArray().Select(static l => l.GetProperty("key").GetString()));
+        Assert.Equal(menuId, assigned[0].GetProperty("menuId").GetInt64());   // 没给的位置不动
+        Assert.Equal(footerMenu, assigned[1].GetProperty("menuId").GetInt64());
+        var detached = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", "/api/v1/menus/locations", new Dictionary<string, long?> { ["primary"] = null, ["footer"] = 0 }, users.Admin, cancellationToken: Ct));
+        Assert.All(detached.EnumerateArray(), static l => Assert.Equal(JsonValueKind.Null, l.GetProperty("menuId").ValueKind));
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/menus/locations", new Dictionary<string, long?> { ["primary"] = menuId }, users.Admin, cancellationToken: Ct)).StatusCode);
 
         // 设置：读公开；改要 site:settings；改完立即可读
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/site", new { name = "新名字" }, users.Editor, cancellationToken: Ct)).StatusCode);

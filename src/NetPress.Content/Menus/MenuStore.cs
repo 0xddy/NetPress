@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Blocks;
@@ -15,6 +16,18 @@ namespace NetPress.Menus;
 public sealed class MenuStore : IMenuStore
 {
     private const string FallbackSlug = "menu";
+
+    /// <summary>title 属性最长（清洗后）。</summary>
+    private const int MaxTitleAttribute = 200;
+
+    /// <summary>CSS 类最长（清洗后）。</summary>
+    private const int MaxCssClasses = 500;
+
+    /// <summary>链接关系（XFN）最长（清洗后）。</summary>
+    private const int MaxRel = 200;
+
+    /// <summary>描述最长（清洗后）。</summary>
+    private const int MaxDescription = 1000;
 
     private readonly NetPressDbContext _db;
     private readonly ISlugGenerator _slugs;
@@ -191,6 +204,76 @@ public sealed class MenuStore : IMenuStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, long>> AssignLocationsAsync(IReadOnlyDictionary<string, long?> assignments, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(assignments);
+        foreach (var location in assignments.Keys)
+        {
+            if (!ContentTypeNames.IsValidSegment(location))
+            {
+                throw new ArgumentException($"位置名「{location}」不合法：小写字母开头，只能含小写字母、数字、连字符", nameof(assignments));
+            }
+        }
+
+        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        var rows = await _db.Menus.OrderBy(static m => m.Id).ToListAsync(cancellationToken);
+        foreach (var menuId in assignments.Values.OfType<long>().Distinct())
+        {
+            if (rows.All(m => m.Id != menuId))
+            {
+                throw new ContentNotFoundException(menuId);
+            }
+        }
+
+        // 合并语义（同 WordPress 把提交的位置 array_merge 进 nav_menu_locations）：只动给了的位置；一个位置只挂一个菜单
+        foreach (var row in rows)
+        {
+            var current = DeserializeLocations(row.Locations);
+            var next = current.Where(l => !assignments.ContainsKey(l)).ToList();
+            next.AddRange(assignments.Where(a => a.Value == row.Id).Select(static a => a.Key));
+            if (!next.Order(StringComparer.Ordinal).SequenceEqual(current.Order(StringComparer.Ordinal), StringComparer.Ordinal))
+            {
+                row.Locations = SerializeLocations(next.Distinct(StringComparer.Ordinal).ToList());
+            }
+        }
+
+        // 读出菜单到保存之间别人存了其中一个菜单（版本号是并发令牌）：同 SaveAsync，翻成冲突，别漏成 500
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            foreach (var row in rows)
+            {
+                _db.Entry(row).State = EntityState.Detached;
+            }
+
+            throw new ContentConflictException("菜单位置刚被别人改过，请重新读取后再改", ex);
+        }
+
+        var result = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var row in rows)
+        {
+            foreach (var location in DeserializeLocations(row.Locations))
+            {
+                result.TryAdd(location, row.Id);
+            }
+        }
+
+        foreach (var row in rows)
+        {
+            _db.Entry(row).State = EntityState.Detached;
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc />
     public async Task<Menu?> ForLocationAsync(string location, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(location);
@@ -226,6 +309,7 @@ public sealed class MenuStore : IMenuStore
             {
                 string label;
                 string? url;
+                string? objectName = null;
                 switch (item.Kind)
                 {
                     case MenuItemKinds.Content:
@@ -236,6 +320,7 @@ public sealed class MenuStore : IMenuStore
 
                         label = item.Label.Length > 0 ? item.Label : content.Title;
                         url = permalink;
+                        objectName = content.Type;
                         break;
                     case MenuItemKinds.Term:
                         if (item.TargetId is not { } termId || !terms.TryGetValue(termId, out var term) || _router.TermArchiveFor(term.Taxonomy, term.Slug) is not { } archive)
@@ -245,6 +330,7 @@ public sealed class MenuStore : IMenuStore
 
                         label = item.Label.Length > 0 ? item.Label : term.Name;
                         url = archive;
+                        objectName = term.Taxonomy;
                         break;
                     case MenuItemKinds.Url:
                         label = item.Label;
@@ -256,7 +342,7 @@ public sealed class MenuStore : IMenuStore
                         break;
                 }
 
-                result.Add(new ResolvedMenuItem(item, label, url, Build(item.Id)));
+                result.Add(new ResolvedMenuItem(item, label, url, Build(item.Id)) { ObjectName = objectName });
             }
 
             return result;
@@ -297,6 +383,33 @@ public sealed class MenuStore : IMenuStore
             if (label.Length > 200)
             {
                 errors.Add($"菜单项标签「{label[..20]}…」最长 200 个字符");
+            }
+
+            // 高级属性按清洗后的长度算（清洗与写入用同一套，见 UpsertItemsAsync）；内容项、术语项通常不填标签（取目标的标题），报错时用目标 ID 指明是哪一项
+            var name = label.Length > 20 ? label[..20] + "…" : label.Length > 0 ? label : item.Kind switch
+            {
+                MenuItemKinds.Content => $"内容 #{item.TargetId}",
+                MenuItemKinds.Term => $"术语 #{item.TargetId}",
+                _ => "（未命名）",
+            };
+            if (CleanTitle(item.TitleAttribute).Length > MaxTitleAttribute)
+            {
+                errors.Add($"菜单项「{name}」的 title 属性最长 {MaxTitleAttribute} 个字符");
+            }
+
+            if (CleanTokens(item.CssClasses).Length > MaxCssClasses)
+            {
+                errors.Add($"菜单项「{name}」的 CSS 类最长 {MaxCssClasses} 个字符");
+            }
+
+            if (CleanTokens(item.Rel).Length > MaxRel)
+            {
+                errors.Add($"菜单项「{name}」的链接关系（XFN）最长 {MaxRel} 个字符");
+            }
+
+            if (CleanDescription(item.Description).Length > MaxDescription)
+            {
+                errors.Add($"菜单项「{name}」的描述最长 {MaxDescription} 个字符");
             }
 
             switch (item.Kind)
@@ -361,6 +474,11 @@ public sealed class MenuStore : IMenuStore
             row.TargetId = item.Kind is MenuItemKinds.Content or MenuItemKinds.Term ? item.TargetId : null;
             row.Url = item.Kind == MenuItemKinds.Url ? item.Url!.Trim() : null;
             row.Label = item.Label?.Trim() ?? "";
+            row.AttrTitle = CleanTitle(item.TitleAttribute);
+            row.OpenInNewTab = item.OpenInNewTab;
+            row.CssClasses = CleanTokens(item.CssClasses);
+            row.Xfn = CleanTokens(item.Rel);
+            row.Description = CleanDescription(item.Description);
             row.Fields = SerializeFields(item.Fields);
             await _db.SaveChangesAsync(cancellationToken);
             if (item.Children.Count > 0)
@@ -390,12 +508,105 @@ public sealed class MenuStore : IMenuStore
                 TargetId = i.TargetId,
                 Url = i.Url,
                 Label = i.Label,
+                TitleAttribute = i.AttrTitle,
+                OpenInNewTab = i.OpenInNewTab,
+                CssClasses = i.CssClasses,
+                Rel = i.Xfn,
+                Description = i.Description,
                 Fields = DeserializeFields(i.Fields),
             })],
             CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)),
             UpdatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.UpdatedAt, DateTimeKind.Utc)),
             Version = row.Version,
         };
+    }
+
+    /// <summary>
+    /// CSS 类与链接关系（XFN）：按空白拆开，每个 token 照 WordPress 的 <c>sanitize_html_class</c> 静默清洗（先去掉 <c>%xx</c> 编码，
+    /// 再只留 A–Z a–z 0–9 _ -），丢掉空的、去重，用一个空格拼回。
+    /// </summary>
+    private static string CleanTokens(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "";
+        }
+
+        var tokens = new List<string>();
+        var builder = new StringBuilder();
+        foreach (var raw in value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            builder.Clear();
+            for (var i = 0; i < raw.Length; i++)
+            {
+                if (raw[i] == '%' && i + 2 < raw.Length && char.IsAsciiHexDigit(raw[i + 1]) && char.IsAsciiHexDigit(raw[i + 2]))
+                {
+                    i += 2;
+                    continue;
+                }
+
+                if (char.IsAsciiLetterOrDigit(raw[i]) || raw[i] is '_' or '-')
+                {
+                    builder.Append(raw[i]);
+                }
+            }
+
+            var token = builder.ToString();
+            if (token.Length > 0 && !tokens.Contains(token, StringComparer.Ordinal))
+            {
+                tokens.Add(token);
+            }
+        }
+
+        return string.Join(' ', tokens);
+    }
+
+    /// <summary>title 属性：纯文本一行（换行、制表等空白控制字符变成空格，其余控制字符去掉，连续空白并成一个，两端去空白；同 <c>sanitize_text_field</c> 的空白处理）。</summary>
+    private static string CleanTitle(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return "";
+        }
+
+        var builder = new StringBuilder(value.Length);
+        foreach (var c in value)
+        {
+            if (char.IsWhiteSpace(c))
+            {
+                if (builder.Length > 0 && builder[^1] != ' ')
+                {
+                    builder.Append(' ');
+                }
+            }
+            else if (!char.IsControl(c))
+            {
+                builder.Append(c);
+            }
+        }
+
+        return builder.ToString().Trim();
+    }
+
+    /// <summary>描述：纯文本，保留换行（统一成 <c>\n</c>）与制表，其余控制字符去掉，两端去空白。</summary>
+    private static string CleanDescription(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return "";
+        }
+
+        var builder = new StringBuilder(value.Length);
+        var text = value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        foreach (var c in text)
+        {
+            if (c is '\n' or '\t' || !char.IsControl(c))
+            {
+                builder.Append(c);
+            }
+        }
+
+        return builder.ToString().Trim();
     }
 
     private static string SerializeLocations(IReadOnlyList<string> locations) => JsonSerializer.Serialize(locations.ToArray(), FieldJsonContext.Default.StringArray);

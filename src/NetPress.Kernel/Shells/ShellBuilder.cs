@@ -162,13 +162,15 @@ public sealed class ShellBuilder : IShellContextBuilder
             services.AddSingleton(final);
             services.AddSingleton(hookOptions);
             services.AddSingleton(context);
-            // 用工厂注册：内核自己的测试会在没有 ShellHost / 主题目录的容器里构建 Shell，构造函数注入会在容器校验时失败
+            // 用工厂注册：内核自己的测试会在没有 ShellHost / 主题目录的容器里构建 Shell，构造函数注入会在容器校验时失败。
+            // 主题包同步器直接问宿主容器要（主题安装器是宿主单例，不必转进 Shell）
             services.AddScoped(static sp => new ShellChanges(
                 sp.GetRequiredService<ShellHost>(),
                 sp.GetRequiredService<IShellDescriptorStore>(),
                 sp.GetRequiredService<ShellBuildContext>(),
                 sp.GetRequiredService<NetPress.Kernel.Plugins.IPluginCatalog>(),
-                sp.GetRequiredService<NetPress.Themes.IThemeCatalog>()));
+                sp.GetRequiredService<NetPress.Themes.IThemeCatalog>(),
+                sp.GetRequiredService<ShellBuildContext>().HostServices.GetService<NetPress.Kernel.Themes.IThemeInstaller>()));
             services.AddSingleton<IReadOnlyList<PluginContext>>(context.Plugins);
             services.AddScoped<IHooks>(static sp => new HookDispatcher(sp.GetRequiredService<HookTable>(), sp, sp.GetRequiredService<ShellDescriptor>()));
             foreach (var contributor in _contributors)

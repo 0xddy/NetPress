@@ -118,7 +118,7 @@
   <tr><td>提示语：「将各个项目拖到您喜欢的顺序。点击项目右边的箭头可显示其他配置选项。」、「…不要忘记保存您的更改！」、位置被占时「（当前设置为：X）」</td><td><code>nav-menus.php:1123</code>、<code>960</code>、<code>1214</code></td><td>自拟的说法</td><td>已做（原话）</td></tr>
   <tr><td>「添加菜单项」折叠面板（互斥、展开 150）</td><td><code>accordion.js</code></td><td>已有（527dc6e）</td><td>已有</td></tr>
   <tr><td>每种内容的「最近 / 查看所有 / 搜索」三个标签与「查看所有」的翻页（menu-get-metabox）</td><td><code>nav-menu.js:1587</code>、<code>1656</code></td><td>类型下拉 + 搜索，列 20 项</td><td>不做：NetPress 用一个类型下拉代替逐类型的面板，搜索代替标签；类型下拉改了就地换列表</td></tr>
-  <tr><td>「显示选项」里的高级属性（title 属性、新标签页打开、CSS 类、XFN、描述）、「自动添加页面」、「管理位置」标签、「使用实时预览管理」</td><td><code>nav-menu.js:846</code>、<code>1064</code></td><td>无</td><td>不做：NetPress 的菜单项没有这些字段，没有自动添加与定制器；39 已定不画「管理位置」</td></tr>
+  <tr><td>「显示选项」里的高级属性（title 属性、新标签页打开、CSS 类、XFN、描述）、「自动添加页面」、「管理位置」标签、「使用实时预览管理」</td><td><code>nav-menu.js:846</code>、<code>1064</code></td><td>无</td><td>41 第 5 周已做：五个高级属性（存进菜单项，缺省隐藏，「显示选项」勾上才显示，按用户记在 cookie 里）；「管理位置」页签（主题声明的位置各一个下拉、「编辑」/「使用新菜单」链接，保存时只改提交了的位置）。「自动添加页面」「使用实时预览管理」不做：没有自动添加与定制器</td></tr>
 </table></div>
 
 <h2>八、逐帧对照（requestAnimationFrame 记录，WordPress → NetPress）</h2>

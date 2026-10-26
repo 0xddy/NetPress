@@ -49,6 +49,8 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
             ("经典编辑页（新建）", "/admin/content/post/new"),
             ("媒体库", "/admin/media"),
             ("菜单", "/admin/menus"),
+            // 主题（aurora）声明了位置：管理位置页签；还没有菜单时同 WordPress 照样能打开
+            ("菜单 · 管理位置", "/admin/menus?action=locations"),
             ("站点设置", "/admin/settings"),
             ("主题设置", "/admin/themes/aurora/settings"),
         ];

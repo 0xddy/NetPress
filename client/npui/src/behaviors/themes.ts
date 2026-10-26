@@ -5,11 +5,30 @@
 //   100ms 后焦点到浮层；Tab 在浮层里循环；Esc 或「关闭」：浮层 130ms 淡出后藏起，地址回到列表，焦点回到那张卡片。
 // - 浮层里的 ‹ ›（或 Alt + ← / →，WordPress 7.1 要按住 Alt，免得和读屏的方向键冲突）：在当前看得见的卡片里换上一个 / 下一个，
 //   立即重画（没有动画），焦点留在按下的箭头上，500ms 防抖播报「主题详情：名称」；到头的箭头灰掉。浏览器后退 / 前进同步浮层。
-// 没有脚本时卡片与箭头是 ?theme= 的链接、搜索是 GET 表单，服务端渲染同样的浮层。
+// - 浮层的「删除」[data-np-theme-delete]（照 theme.js deleteTheme + updates.js）：window.confirm 确认语 → 按钮「删除中…」→ Ajax（#np-theme-actions 的令牌，ajax=1）
+//   → 成功：浮层关上，卡片红底 350ms 淡出后移除，清空搜索、计数重算，菜单「主题」的更新计数（有更新的主题）减一，标题下「主题已删除。」，读屏「已删除！」；
+//   失败：说明前插「删除失败：原因」，按钮文字还原。
+// - 卡片与浮层上的更新提示 [data-np-theme-update-message]（有包时整条可点，同 'click .update-message'）：两处提示一起变「正在更新…」（浮层的去掉标题）
+//   → 成功「已更新！」（浮层的版本号换成新的，计数减一）/ 失败「更新失败：原因」；请求与插件页共用一条队列（一次只跑一个）。
+// - 安装页覆盖确认的 [data-np-upload-expires="毫秒"]：到时藏起「使用上传的版本替换已安装版本」，亮出「原上传文件已过期。请返回并重新上传该文件。」并播报（common.js）。
+// 没有脚本时卡片与箭头是 ?theme= 的链接、搜索是 GET 表单，删除与更新是普通表单提交，服务端渲染同样的浮层。
 
+import { addNotice } from "./notice";
+import { enqueue, post, REQUEST_FAILED, type PluginResponse } from "./plugins";
 import { fadeOut } from "./slide";
 import { speak } from "./speak";
-import { closestFrom } from "./util";
+import { closestFrom, make } from "./util";
+
+/** 主题动作端点回的 JSON（ThemeActionResponse）。 */
+export interface ThemeResponse extends PluginResponse {
+  theme?: string;
+  themeName?: string;
+  code?: string;
+}
+
+const ACTIONS_FORM = "np-theme-actions";
+const CONFIRM_DELETE = "您确认删除此主题吗？\n\n点击「取消」放弃，点击「确定」删除。";
+const DELETED_COLOR = "--npa-row-deleted";
 
 let installed = false;
 let searchTimer = 0;
@@ -28,6 +47,7 @@ export function init(): void {
     window.addEventListener("popstate", sync);
   }
 
+  armExpiry();
   if (document.querySelector("[data-np-themes]") !== null) {
     document.querySelector("[data-np-themes]")?.classList.add("is-rendered");
     lastTerm = document.querySelector<HTMLInputElement>("[data-np-theme-search] input")?.value ?? "";
@@ -186,6 +206,25 @@ function sync(): void {
 
 function onClick(event: MouseEvent): void {
   if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+    return;
+  }
+
+  const remove = closestFrom(event.target, "[data-np-theme-delete]");
+  if (remove !== null) {
+    event.preventDefault();
+    deleteTheme(remove);
+    return;
+  }
+
+  // 卡片上有包（提示里有「立即更新」）时整条提示都是更新的按钮（theme.js 的 'click .update-message'）；没有包时照常（打开浮层）。
+  // 浮层的「更新可用」框只认「立即更新」本身（'click #update-theme'）：点标题或那句话不更新
+  const cardNotice = closestFrom(event.target, "[data-np-themes] [data-np-theme] [data-np-theme-update-message]");
+  const update = cardNotice !== null
+    ? cardNotice.querySelector<HTMLElement>("[data-np-theme-update]")
+    : closestFrom(event.target, "[data-np-theme-overlay] [data-np-theme-update]");
+  if (update !== null) {
+    event.preventDefault();
+    void updateTheme(update.dataset["npThemeUpdate"] ?? "");
     return;
   }
 
@@ -350,4 +389,219 @@ export function search(value: string): void {
   }
 
   history.replaceState(history.state, "", url.pathname + url.search);
+}
+
+/** 卡片（主题页网格里的那张）。 */
+function cardOf(id: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-np-themes] [data-np-theme="${CSS.escape(id)}"]`);
+}
+
+/** 计数与「未找到主题」按现在看得见的卡片重算（不播报）。 */
+function recount(): void {
+  const count = visibleCards().length;
+  const counter = document.querySelector("[data-np-theme-count]");
+  if (counter !== null) {
+    counter.textContent = String(count);
+    counter.setAttribute("aria-label", `共 ${count} 个主题`);
+  }
+
+  const none = document.querySelector<HTMLElement>("[data-np-theme-none]");
+  if (none !== null) {
+    none.hidden = count > 0;
+  }
+}
+
+/** 清空搜索（删除后 WordPress 的 $( '.wp-filter-search' ).val( '' ) + doSearch( '' )）：全部卡片回来、地址去掉 ?q=。 */
+function clearSearch(): void {
+  const input = document.querySelector<HTMLInputElement>("[data-np-theme-search] input");
+  if (input !== null) {
+    input.value = "";
+  }
+
+  lastTerm = "";
+  for (const card of cards()) {
+    card.hidden = false;
+  }
+
+  recount();
+  const url = new URL(location.href);
+  url.searchParams.delete("q");
+  history.replaceState(history.state, "", url.pathname + url.search);
+}
+
+/** 菜单「外观 → 主题」后面的更新计数减一（updates.js decrementCount( 'theme' )），减到 0 去掉。 */
+function decrementThemeUpdates(): void {
+  const bubble = document.querySelector<HTMLElement>("[data-np-nav='themes'] .np-bubble");
+  if (bubble === null) {
+    return;
+  }
+
+  const next = Math.max(0, (Number(bubble.textContent?.trim()) || 0) - 1);
+  if (next > 0) {
+    bubble.textContent = String(next);
+    return;
+  }
+
+  // 连同名字后面那个空格一起去掉（侧栏渲染成「主题 <span class="np-bubble">」）
+  const previous = bubble.previousSibling;
+  if (previous !== null && previous.nodeType === Node.TEXT_NODE) {
+    previous.textContent = (previous.textContent ?? "").replace(/\s+$/u, "");
+  }
+
+  bubble.remove();
+}
+
+function deleteTheme(button: HTMLElement): void {
+  const id = button.dataset["npThemeDelete"] ?? "";
+  if (id.length === 0 || button.dataset["npDeleting"] === "1") {
+    return;
+  }
+
+  if (!window.confirm(button.dataset["npThemeConfirm"] ?? CONFIRM_DELETE)) {
+    return;
+  }
+
+  void runDelete(button, id);
+}
+
+async function runDelete(button: HTMLElement, id: string): Promise<void> {
+  const original = button.textContent ?? "删除";
+  button.dataset["npDeleting"] = "1";
+  button.textContent = "删除中…";
+  speak("删除中…");
+  const overlay = button.closest<HTMLElement>("[data-np-theme-overlay]");
+  // 先清掉上一次的错误提示（updates.js 的 $( '.theme-info .update-message' ).remove()）
+  for (const old of overlay?.querySelectorAll("[data-np-theme-error]") ?? []) {
+    old.remove();
+  }
+
+  const body = (await enqueue(() => post({ action: `delete:${id}` }, ACTIONS_FORM))) as ThemeResponse;
+  delete button.dataset["npDeleting"];
+  if (!body.success) {
+    button.textContent = original;
+    const message = `删除失败：${body.error ?? REQUEST_FAILED}`;
+    errorNotice(overlay, message);
+    speak(message, "assertive");
+    return;
+  }
+
+  const card = cardOf(id);
+  const hadUpdate = card?.dataset["npThemeHasUpdate"] === "1";
+  // 浮层关上（同 _this.$el.find( '.close' ).trigger( 'click' )），再把卡片红底淡出、拿掉
+  await close(true);
+  overlay?.remove();
+  if (card !== null) {
+    card.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue(DELETED_COLOR).trim();
+    await fadeOut(card, 350, (element) => element.remove());
+  }
+
+  clearSearch();
+  if (hadUpdate) {
+    decrementThemeUpdates();
+  }
+
+  addNotice({ id: "np-flash", tone: "success", text: body.message ?? "主题已删除。" });
+  speak("已删除！");
+  document.dispatchEvent(new CustomEvent("np:theme-delete", { detail: { ...body, theme: id } }));
+}
+
+/** 删除失败的提示：插在浮层说明前面（$( '.theme-info .theme-description' ).before( $message )），没有说明就接在信息栏末尾。 */
+function errorNotice(overlay: HTMLElement | null, message: string): void {
+  const info = overlay?.querySelector<HTMLElement>(".pg-overlay__info");
+  if (info === null || info === undefined) {
+    return;
+  }
+
+  const notice = make("div", "pg-plugins__notice pg-plugins__notice--error pg-overlay__notice");
+  notice.setAttribute("role", "alert");
+  notice.setAttribute("data-np-theme-error", "");
+  notice.append(make("p", undefined, message));
+  const description = info.querySelector(".pg-overlay__desc");
+  if (description !== null) {
+    description.before(notice);
+  } else {
+    info.append(notice);
+  }
+}
+
+function setNotice(notice: HTMLElement, tone: "warning" | "success" | "error", state: string | null, text: string): void {
+  notice.classList.remove("pg-plugins__notice--warning", "pg-plugins__notice--success", "pg-plugins__notice--error", "is-updating", "is-updated");
+  notice.classList.add(`pg-plugins__notice--${tone}`);
+  if (state !== null) {
+    notice.classList.add(state);
+  }
+
+  const slot = notice.querySelector<HTMLElement>("[data-np-notice-text]") ?? notice.querySelector("p");
+  if (slot !== null) {
+    slot.textContent = text;
+  }
+}
+
+/** 从源更新一个主题：卡片上与浮层里的提示一起变（wp.updates.updateTheme 的 $notice 是两处的并集）。 */
+async function updateTheme(id: string): Promise<void> {
+  const notices = [...document.querySelectorAll<HTMLElement>(`[data-np-theme-update-message="${CSS.escape(id)}"]`)];
+  if (id.length === 0 || notices.length === 0 || notices.some((n) => n.classList.contains("is-updating") || n.classList.contains("is-updated"))) {
+    return;
+  }
+
+  for (const notice of notices) {
+    // 浮层里的大提示去掉标题、变成普通提示（removeClass( 'notice-large' ) + find( 'h3' ).remove()）
+    notice.classList.add("is-compact");
+    setNotice(notice, "warning", "is-updating", "正在更新…");
+  }
+
+  speak("更新中…请稍等。");
+  const body = (await enqueue(() => post({ action: `update:${id}` }, ACTIONS_FORM))) as ThemeResponse;
+  if (body.success) {
+    for (const notice of notices) {
+      setNotice(notice, "success", "is-updated", "已更新！");
+    }
+
+    const version = document.querySelector(`[data-np-theme-overlay="${CSS.escape(id)}"] [data-np-theme-version]`);
+    if (version !== null && body.newVersion !== undefined) {
+      version.textContent = `版本：${body.newVersion}`;
+    }
+
+    const card = cardOf(id);
+    if (card !== null) {
+      delete card.dataset["npThemeHasUpdate"];
+    }
+
+    speak("更新成功完成。");
+    decrementThemeUpdates();
+  } else {
+    const message = `更新失败：${body.error ?? REQUEST_FAILED}`;
+    for (const notice of notices) {
+      setNotice(notice, "error", null, message);
+    }
+
+    speak(message, "assertive");
+  }
+
+  document.dispatchEvent(new CustomEvent("np:theme-update", { detail: { ...body, theme: id } }));
+}
+
+/** 覆盖确认页：暂存的包过期前藏起替换按钮、亮出过期提示（common.js 119 分钟的定时器）。 */
+function armExpiry(): void {
+  for (const holder of document.querySelectorAll<HTMLElement>("[data-np-upload-expires]")) {
+    if (holder.dataset["npExpiryArmed"] === "1") {
+      continue;
+    }
+
+    const delay = Number(holder.dataset["npUploadExpires"]);
+    const warning = document.querySelector<HTMLElement>("[data-np-upload-expired]");
+    if (!Number.isFinite(delay) || warning === null || holder.querySelector("[data-np-upload-overwrite]") === null) {
+      continue;
+    }
+
+    holder.dataset["npExpiryArmed"] = "1";
+    window.setTimeout(() => {
+      for (const button of holder.querySelectorAll<HTMLElement>("[data-np-upload-overwrite]")) {
+        button.hidden = true;
+      }
+
+      warning.hidden = false;
+      speak(warning.textContent ?? "");
+    }, Math.max(0, delay));
+  }
 }

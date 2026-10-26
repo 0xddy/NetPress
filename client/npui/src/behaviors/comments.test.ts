@@ -116,6 +116,23 @@ describe("行操作", () => {
     expect(row.hidden).toBe(false);
   });
 
+  it("撤销后按服务端给的状态换行的待审底色", async () => {
+    respond({ ok: true, status: "trashed", counts, post: { id: 3, approved: 1, pending: 1 } });
+    click(document.querySelector("[data-np-undo='trash']")!);
+    await flush();
+    await flush();
+
+    // 服务端回到的是已批准（比如评论记着的原状态），不是撤销行里记的 pending：行去掉待审底色
+    respond({ ok: true, status: "approved", counts, post: { id: 3, approved: 2, pending: 1 } });
+    click(document.getElementById("undo-7")!.querySelector("[data-np-comment-undo]")!);
+    await flush();
+    await flush();
+    const row = document.getElementById("comment-7")!;
+    expect(row.hidden).toBe(false);
+    expect(row.classList.contains("is-unapproved")).toBe(false);
+    expect(row.dataset["npStatus"]).toBe("approved");
+  });
+
   it("没做成：行回来、出错误提示", async () => {
     respond({ ok: false, error: "这条评论已不存在。" });
     click(document.querySelector("[data-np-undo='trash']")!);

@@ -48,6 +48,34 @@ public sealed class NotificationsTests
     }
 
     [Fact]
+    public async Task 审核通知带作者IP与三条审核链接()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
+        var author = await UserAsync(site, "ip-author", "ip-author@example.com", CoreRoles.Author);
+        var post = await PostAsync(site, "带上 IP", author.Id);
+        await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"ip-boss@example.com"}""");
+
+        var before = Files(site);
+        Comment comment;
+        await using (var scope = site.CreateScope())
+        {
+            var saved = await scope.ServiceProvider.GetRequiredService<ICommentStore>()
+                .SaveAsync(new CommentDraft(post.Id) { AuthorName = "己", AuthorEmail = "ji@example.com", Body = "从双栈来的。", IpAddress = "::ffff:203.0.113.20", Status = CommentStatus.Pending }, Ct);
+            comment = saved.Comment!;
+        }
+
+        var mail = Assert.Single(await DeliveredAsync(site, before), m => m.To.Contains("ip-boss@example.com", StringComparer.OrdinalIgnoreCase));
+        var url = site.Services.GetRequiredService<Sites.ISiteInfo>().Current.Url;
+        var id = comment.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        // 照 wp_notify_moderator：作者行带 IP（不反查主机名），批准 / 移至回收站 / 标记为垃圾评论各一条，都指向后台的审核确认页
+        Assert.Contains("作者：己（IP 地址：203.0.113.20）\n", mail.Body.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains($"批准：{url}/admin/comments/{id}/moderate?action=approve", mail.Body, StringComparison.Ordinal);
+        Assert.Contains($"移至回收站：{url}/admin/comments/{id}/moderate?action=trash", mail.Body, StringComparison.Ordinal);
+        Assert.Contains($"标记为垃圾评论：{url}/admin/comments/{id}/moderate?action=spam", mail.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 评论通过发给文章作者带前台链接()
     {
         await using var factory = new SiteFactory();

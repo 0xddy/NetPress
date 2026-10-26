@@ -1,0 +1,474 @@
+@* 安装主题（照 WordPress theme-install.php + update.php?action=upload-theme / install-theme）：不是菜单项，侧栏仍点亮「外观 → 主题」。
+   标题「安装主题」旁是「上传主题」开关（有脚本时就地开合上传区并切换 aria-expanded，同 plugin-install.ts；没有脚本时是 ?upload=1 的链接）；
+   上传区（.upload-theme）：一句说明 + 灰底框（读屏标签「主题压缩文件」、.zip / .nupkg 文件框、「立即安装」），下面一行同插件页的「强制安装」与期望哈希。
+   配了主题源时下面是浏览：白色筛选条（左边各个源、右边「搜索主题」）+ 主题卡片（占位截图、作者、「安装」）；没配源时上传区直接展开。
+   提交后同一页渲染升级器那样的结果（update.php 的 .wrap 窄版）：标题「正在安装您上传的主题：文件名」，一行一步（正在解压缩安装包… 正在安装主题…），
+   结论「主题安装成功。」/「主题安装失败。」（失败列审计发现），成功后「实时预览 | 启用 | 转到「主题」页面」。同 ID 已装时出「该主题已安装。」与比较表
+   （已安装 / 主题已上传），能替换时「使用上传的版本替换已安装版本」与「取消并返回」（都是 POST，WordPress 是带随机数的 GET），不能时列「主题无法更新，原因如下：」；
+   119 分钟后脚本藏起替换按钮、亮出「原上传文件已过期。请返回并重新上传该文件。」。不可变部署或没有安装根时只出提示，提交一律 403。
+   WordPress zh_CN 里主题上传的「Install Now」译成了繁体的「立即安裝」，这里用简体「立即安装」（与插件页一致）。 *@
+@page "/admin/themes/add"
+@inherits AdminPage
+@using NetPress.Kernel.Plugins
+@using NetPress.Kernel.Themes
+@using NetPress.Themes
+@inject ThemeInstallService Install
+@inject IThemeCatalog Themes
+@inject NavigationManager Navigation
+<PageTitle>@(_view is null || _view.Source == ThemeInstallSource.Source ? "安装主题" : "上传主题") · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="安装主题" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_blocked)
+{
+  <NpPageHeader Title="安装主题" />
+  @if (Install.Immutable)
+  {
+    <NpBanner Tone="NpTone.Warning" Title="不可变部署模式。">这里不能安装主题，改动随部署一起发布。</NpBanner>
+  }
+  else
+  {
+    <NpBanner Tone="NpTone.Warning" Title="没有配置主题安装目录。">设置 Themes:InstallDirectory 之后才能在这里上传或安装主题。</NpBanner>
+  }
+  @* 空表单：POST 也要有处理器可派发，判定仍是 403 *@
+  <form method="post" @formname="upload" @onsubmit="UploadAsync" class="np-sr"><AntiforgeryToken /></form>
+}
+else
+{
+  @if (_view is { } view)
+  {
+    <div class="pg-theme-install pg-theme-install--result">
+      <NpPageHeader Title="@view.Heading" />
+      @Steps(view)
+      @if (view.Exists && view.Result is { } existing)
+      {
+        <h2 class="pg-theme-install__heading">该主题已安装。</h2>
+        <table class="pg-theme-install__compare">
+          <tbody>
+            <tr><th></th><th>已安装</th><th>主题已上传</th></tr>
+            @foreach (var row in view.Comparison)
+            {
+              <tr>
+                <td class="pg-theme-install__label">@row.Label</td>
+                <td>@row.Installed</td>
+                <td class="@(row.Warning ? "is-warning" : null)">@row.Uploaded</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (existing.CanReplace)
+        {
+          <p class="pg-theme-install__notice">@(view.Downgrade ? "您正在上传已安装主题的旧版本。您可以继续安装旧版本，但请务必先备份您的数据库和文件。" : "您正在升级一款主题。请确保事先备份您的数据库和文件。")</p>
+        }
+        else
+        {
+          <p>主题无法更新，原因如下：</p>
+          <ul class="pg-theme-install__blocked">
+            @foreach (var reason in view.BlockedReasons)
+            {
+              <li>@reason</li>
+            }
+          </ul>
+        }
+        <p class="pg-theme-install__expired" hidden data-np-upload-expired>原上传文件已过期。请返回并重新上传该文件。</p>
+        <p class="pg-theme-install__actions" data-np-upload-expires="@((long)ThemeInstallService.PendingShownFor.TotalMilliseconds)">
+          @if (existing.CanReplace && existing.PendingId is not null)
+          {
+            <button type="submit" form="np-theme-replace" class="np-btn np-btn--primary" data-np-upload-overwrite data-np-long="@(view.Downgrade ? "正在降级主题…" : "正在升级主题…")">使用上传的版本替换已安装版本</button>
+          }
+          @if (existing.PendingId is not null)
+          {
+            <button type="submit" form="np-theme-discard" class="np-btn">取消并返回</button>
+          }
+          else
+          {
+            <a class="np-btn" href="@AddPath">取消并返回</a>
+          }
+        </p>
+      }
+      else if (view.Succeeded && view.ThemeId is { } installedId && view.Result is { } done)
+      {
+        @if (done.Findings.Count > 0)
+        {
+          @FindingsTable(done.Findings)
+        }
+        @* 升级器皮肤 after()：「实时预览 | 启用 | 转到「主题」页面」（装的就是当前主题时没有「启用」）；
+           从主题源装的（'web' === $this->type）最后一项是「转到「主题安装器」页面」，回安装页 *@
+        <p class="pg-theme-install__links">
+          <button type="submit" form="np-theme-result-preview" name="action" value="@("preview:" + installedId)" class="pg-theme-install__link" aria-label="@("实时预览「" + view.ThemeName + "」")">实时预览</button>
+          <span aria-hidden="true"> | </span>
+          @if (installedId != Install.ActiveTheme)
+          {
+            <button type="submit" form="np-theme-result-activate" name="action" value="@("activate:" + installedId)" class="pg-theme-install__link" aria-label="@("启用「" + view.ThemeName + "」")"
+                    data-np-long="正在重建站点运行时…" data-np-confirm="@(done.Uploaded?.HasAssembly == true ? "这个主题带程序集，启用会重建站点运行时。" : null)">启用</button>
+            <span aria-hidden="true"> | </span>
+          }
+          @if (view.Source == ThemeInstallSource.Source)
+          {
+            <a href="@AddPath">转到「主题安装器」页面</a>
+          }
+          else
+          {
+            <a href="@AdminPaths.Themes">转到「主题」页面</a>
+          }
+        </p>
+        <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath" id="np-theme-result-preview" class="np-sr">
+          <AntiforgeryToken />
+          <input type="hidden" name="returnUrl" value="@(AdminPaths.Themes + "?theme=" + Uri.EscapeDataString(installedId))" />
+        </form>
+        <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath" id="np-theme-result-activate" class="np-sr">
+          <AntiforgeryToken />
+          <input type="hidden" name="returnUrl" value="@AdminPaths.Themes" />
+        </form>
+      }
+      else
+      {
+        @if (view.Result is { Findings.Count: > 0 } failed && !view.Expired)
+        {
+          @FindingsTable(failed.Findings)
+        }
+        @if (CanForce(view))
+        {
+          <p>勾选「强制安装」后重新选文件再装。</p>
+        }
+        <p class="pg-theme-install__links">
+          @if (CanForce(view))
+          {
+            <a href="@(AddPath + "?upload=1&force=1")">返回「主题安装器」页面</a>
+          }
+          else
+          {
+            <a href="@AddPath">返回「主题安装器」页面</a>
+          }
+        </p>
+      }
+    </div>
+  }
+  else
+  {
+    <NpPageHeader Title="安装主题">
+      <Actions>
+        @* 照 WordPress .upload-view-toggle：有脚本时是开关按钮（就地显示上传区），没有脚本时是 ?upload=1 的链接 *@
+        <NpButton Href="@(AddPath + "?upload=1")" Size="NpSize.Sm" data-np-upload-toggle="np-theme-upload">上传主题</NpButton>
+      </Actions>
+    </NpPageHeader>
+  }
+
+  @* 上传区总要渲染出来（POST 时 Blazor 按 @formname 找表单派发）；结果页与没展开时藏起来，同 WordPress 的 .upload-theme *@
+  <div class="pg-upload pg-theme-upload" id="np-theme-upload" hidden="@(_view is not null || !_showUpload)">
+    <p class="pg-upload__help">如果您有 .zip 格式的主题，可以在这里通过上传的方式安装。</p>
+    <form method="post" @formname="upload" @onsubmit="UploadAsync" id="np-theme-upload-form" enctype="multipart/form-data" class="pg-upload__form" data-np-upload-form>
+      <AntiforgeryToken />
+      <div class="pg-upload__row">
+        <label class="np-sr" for="themezip">主题压缩文件</label>
+        <input id="themezip" type="file" name="themezip" accept=".zip,.nupkg" />
+        @* WordPress 这里是常规尺寸的 .button（40 高），不是标题旁那种紧凑按钮 *@
+        <NpButton Type="submit" id="install-theme-submit" data-np-long="正在安装主题…">立即安装</NpButton>
+      </div>
+      <div class="pg-upload__opts">
+        <NpCheckbox Name="force" SubmitValue="1" Value="@_forced" Text="强制安装" title="越过审计里能越过的错误；签名、哈希、带程序集但没有插件权限不能越过。" />
+        <span class="pg-upload__sha">
+          <label for="np-theme-upload-sha">期望 SHA-256</label>
+          <input class="np-input np-mono" id="np-theme-upload-sha" type="text" name="sha256" placeholder="可留空" />
+        </span>
+      </div>
+    </form>
+  </div>
+
+  @if (_view is null && Install.HasSources)
+  {
+    <h2 class="np-sr">筛选主题列表</h2>
+    <div class="pg-filter pg-theme-install__filter">
+      <ul class="pg-filter__links" aria-label="主题源">
+        @foreach (var option in Install.Sources())
+        {
+          var current = option.Value == _source;
+          <li><a href="@SourceUrl(option.Value)" class="@(current ? "is-current" : null)" aria-current="@(current ? "page" : null)">@option.Label</a></li>
+        }
+      </ul>
+      <form method="get" action="@AddPath" class="pg-filter__search" role="search">
+        @if (_source.Length > 0)
+        {
+          <input type="hidden" name="source" value="@_source" />
+        }
+        <label for="np-theme-install-q">搜索主题</label>
+        <input class="np-input" id="np-theme-install-q" type="search" name="q" value="@_query" />
+        <button type="submit" class="np-btn np-btn--sm">搜索主题</button>
+      </form>
+    </div>
+    <h2 class="np-sr">主题列表</h2>
+    @if (_results.Count == 0)
+    {
+      <p class="pg-themes__none">未找到主题，请重新搜索。</p>
+    }
+    else
+    {
+      <div class="pg-themes pg-theme-install__browse" data-np-theme-browser>
+        @foreach (var package in _results)
+        {
+          var title = package.Title is { Length: > 0 } t ? t : package.Id;
+          var installed = Install.InstalledVersion(package.Id);
+          <div class="pg-theme is-browse" data-np-theme-package="@package.Id">
+            <span class="pg-theme__shot"><span class="pg-theme__blank" aria-hidden="true"></span></span>
+            @if (package.Authors is { Length: > 0 } authors)
+            {
+              <div class="pg-theme__author">作者：@authors</div>
+            }
+            @if (installed is not null)
+            {
+              <div class="pg-plugins__notice pg-plugins__notice--success pg-theme__notice"><p>已安装</p></div>
+            }
+            <div class="pg-theme__bar">
+              <h3 class="pg-theme__name">@title</h3>
+              <div class="pg-theme__actions">
+                @if (installed is null)
+                {
+                  <button type="submit" form="np-theme-source" name="id" value="@package.Id" class="np-btn np-btn--sm np-btn--primary" aria-label="@("安装 " + title)" data-np-long="正在安装主题…">安装</button>
+                }
+                else
+                {
+                  <a class="np-btn np-btn--sm" href="@(AdminPaths.Themes + "?theme=" + Uri.EscapeDataString(package.Id))" aria-label="@("查看 " + title + " 的主题详情")">主题详情</a>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  }
+}
+
+@* 从源装、替换、取消：静态命名表单，结果页与浏览区的按钮用 form= 指过来 *@
+<form method="post" @formname="source" @onsubmit="SourceAsync" id="np-theme-source" class="np-sr">
+  <AntiforgeryToken />
+  <input type="hidden" name="source" value="@_source" />
+</form>
+<form method="post" @formname="replace" @onsubmit="ReplaceAsync" id="np-theme-replace" class="np-sr">
+  <AntiforgeryToken />
+  @if (_view?.Result?.PendingId is { } replacing)
+  {
+    <input type="hidden" name="pending" value="@replacing" />
+    <input type="hidden" name="file" value="@_view.FileName" />
+  }
+</form>
+<form method="post" @formname="discard" @onsubmit="DiscardAsync" id="np-theme-discard" class="np-sr">
+  <AntiforgeryToken />
+  @if (_view?.Result?.PendingId is { } discarding)
+  {
+    <input type="hidden" name="pending" value="@discarding" />
+  }
+</form>
+
+@code {
+    private const string AddPath = Endpoints.ThemeActionEndpoints.AddPath;
+
+    private readonly List<PluginPackageInfo> _results = [];
+
+    private bool _blocked;
+    private bool _showUpload;
+    private bool _forced;
+    private string _query = "";
+    private string _source = "";
+    private ThemeInstallView? _view;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(Capabilities.SiteThemes))
+        {
+            return;
+        }
+
+        _blocked = !Install.CanInstall;
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var query = HttpContext?.Request.Query;
+        _query = query?["q"].ToString().Trim() ?? "";
+        _source = HttpContext is { Request: { Method: "POST", HasFormContentType: true } request }
+            ? (await request.ReadFormAsync(cancellationToken))["source"].ToString().Trim()
+            : query?["source"].ToString().Trim() ?? "";
+        _forced = query?["force"].ToString() == "1";
+        // 没配主题源时上传区直接展开（下面没有别的东西可看）
+        _showUpload = query?["upload"].ToString() == "1" || _forced || !Install.HasSources;
+        if (_blocked || HttpContext?.Request.Method != HttpMethods.Get || !Install.HasSources)
+        {
+            return;
+        }
+
+        // 同 WordPress 的主题安装页：不搜也列出主题源里的主题
+        _results.AddRange(await Install.SearchAsync(_query, _source, cancellationToken));
+    }
+
+    private async Task UploadAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var form = HttpContext.Request.Form;
+        Apply(await Install.UploadAsync(form.Files["themezip"], ThemeInstallInput.Read(form), HttpContext.RequestAborted));
+    }
+
+    private async Task SourceAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        Apply(await Install.InstallFromSourceAsync(ThemeInstallInput.Read(HttpContext.Request.Form), HttpContext.RequestAborted));
+    }
+
+    private async Task ReplaceAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var form = HttpContext.Request.Form;
+        Apply(await Install.ReplaceAsync(form["pending"].ToString(), form["file"].ToString()));
+    }
+
+    /// <summary>「取消并返回」：丢掉暂存的包，回到安装页（WordPress 删掉附件后 302 到 theme-install.php）。</summary>
+    private async Task DiscardAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        await Install.DiscardAsync(HttpContext.Request.Form["pending"].ToString());
+        Navigation.NavigateTo(AddPath);
+    }
+
+    /// <summary>结果进页面；不能在运行时装时不出结果，只留提示并给 403。</summary>
+    private void Apply(ThemeInstallView view)
+    {
+        if (view.Blocked)
+        {
+            _blocked = true;
+            SetStatus(StatusCodes.Status403Forbidden);
+            return;
+        }
+
+        _view = view;
+    }
+
+    /// <summary>失败的错误都能被「强制安装」越过（只对上传：从源装与替换没有这个选项）。</summary>
+    private static bool CanForce(ThemeInstallView view) =>
+        view.Source == ThemeInstallSource.Upload && !view.Input.Force && view.Errors.Count > 0 && view.Errors.All(static f => ThemeInstallService.IsForceable(f.Code));
+
+    private string SourceUrl(string source)
+    {
+        var parts = new List<string>();
+        if (_query.Length > 0)
+        {
+            parts.Add("q=" + Uri.EscapeDataString(_query));
+        }
+
+        if (source.Length > 0)
+        {
+            parts.Add("source=" + Uri.EscapeDataString(source));
+        }
+
+        return parts.Count == 0 ? AddPath : AddPath + "?" + string.Join('&', parts);
+    }
+
+    /// <summary>升级器的输出：一行一步（show_message），错误行标红，最后一行是结论。</summary>
+    private RenderFragment Steps(ThemeInstallView view) => __builder =>
+    {
+        <div class="pg-theme-install__steps">
+          @if (view.Error is { } error)
+          {
+            <p class="pg-theme-install__error">@error</p>
+          }
+          else if (view.Expired)
+          {
+            <p class="pg-theme-install__error">原上传文件已过期。请返回并重新上传该文件。</p>
+          }
+          else
+          {
+            var result = view.Result!;
+            var replacing = view.Source == ThemeInstallSource.Replace || result.Outcome is ThemeInstallOutcome.Updated or ThemeInstallOutcome.Downgraded;
+            var downgrading = result.Outcome == ThemeInstallOutcome.Downgraded || (view.Source == ThemeInstallSource.Replace && view.Downgrade);
+            @if (view.Source == ThemeInstallSource.Source)
+            {
+              <p>正在从 <span class="np-mono">@(view.Input.Source.Length > 0 ? view.Input.Source : "主题源")</span> 下载安装包…</p>
+            }
+            <p>正在解压缩安装包…</p>
+            <p>@(downgrading ? "正在降级主题…" : replacing ? "正在升级主题…" : "正在安装主题…")</p>
+            @if (view.Exists)
+            {
+              @* WordPress 先报「目标目录已存在。」，「主题安装失败。」被覆盖页藏掉（hide_process_failed） *@
+              <p class="pg-theme-install__error">目标目录已存在。</p>
+            }
+            else if (result.Succeeded)
+            {
+              @if (result.Uploaded?.Parent is { Length: > 0 } parentId)
+              {
+                <p>该主题需要父主题的支持。正在检查是否安装了正确的父主题…</p>
+                @if (Themes.Find(parentId) is { } parent)
+                {
+                  <p>其父主题（<strong>@(parent.Name) @(parent.Version)</strong>）当前已安装。</p>
+                }
+                else
+                {
+                  <p><strong>未能找到父主题。</strong>您需要安装父主题 @parentId 后才能使用这个子主题。</p>
+                }
+              }
+              @if (replacing)
+              {
+                <p>正在移除主题的旧版本…</p>
+              }
+              <p>@SuccessLine(result.Outcome)</p>
+            }
+            else
+            {
+              @foreach (var finding in view.Errors)
+              {
+                <p class="pg-theme-install__error">@ThemeInstallService.Sentence(finding.Message)</p>
+              }
+              <p>@(downgrading ? "主题降级失败。" : replacing ? "主题升级失败。" : "主题安装失败。")</p>
+            }
+          }
+        </div>
+    };
+
+    private static string SuccessLine(ThemeInstallOutcome outcome) => outcome switch
+    {
+        ThemeInstallOutcome.Updated => "主题升级成功。",
+        ThemeInstallOutcome.Downgraded => "主题降级成功。",
+        _ => "主题安装成功。",
+    };
+
+    /// <summary>审计发现表（同插件安装页）：级别、代码、消息、能否强制。</summary>
+    private static RenderFragment FindingsTable(IReadOnlyList<PluginAuditFinding> findings) => __builder =>
+    {
+        <div class="pg-install__findings">
+          <NpTable Caption="审计发现" Compact Middle>
+            <Header>
+              <tr>
+                <th class="pg-install__col-level">级别</th>
+                <th class="pg-install__col-code">代码</th>
+                <th>消息</th>
+                <th class="pg-install__col-force">能否强制</th>
+              </tr>
+            </Header>
+            <ChildContent>
+              @foreach (var finding in findings.Where(static f => f.Code != "exists"))
+              {
+                <tr>
+                  <td><NpBadge Tone="PluginInstallService.LevelTone(finding)">@PluginInstallService.LevelLabel(finding)</NpBadge></td>
+                  <td class="np-mono">@finding.Code</td>
+                  <td>@finding.Message</td>
+                  <td class="np-text-sm np-soft">@ThemeInstallService.ForceLabel(finding)</td>
+                </tr>
+              }
+            </ChildContent>
+          </NpTable>
+        </div>
+    };
+}

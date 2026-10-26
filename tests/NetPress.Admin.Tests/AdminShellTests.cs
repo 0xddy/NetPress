@@ -204,7 +204,7 @@ public sealed partial class AdminShellTests
         // 作者：Acme 只剩「日历」一项（报名要 site:settings），父级折成它；子项没有图标，所以名字与图标都沿用父级
         var author = await site.GetAsync("/admin", site.Author, Ct);
         Assert.Contains("data-np-nav=\"acme:calendar\"", author.Body, StringComparison.Ordinal);
-        Assert.Matches("(?s)data-np-nav=\"acme:calendar\">\\s*<a class=\"np-menu__link\"[^>]*>\\s*<span class=\"np-menu__icon\"><svg[^>]*data-icon-fill=\"calendar\"[^>]*>.*?<span class=\"np-menu__name\">Acme 日历</span>", author.Body);
+        Assert.Matches("(?s)data-np-nav=\"acme:calendar\"[^>]*>\\s*<a class=\"np-menu__link\"[^>]*>\\s*<span class=\"np-menu__icon\"><svg[^>]*data-icon-fill=\"calendar\"[^>]*>.*?<span class=\"np-menu__name\">Acme 日历</span>", author.Body);
         Assert.DoesNotContain("data-np-nav=\"acme:signups\"", author.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-nav=\"settings:acme\"", author.Body, StringComparison.Ordinal);
         Assert.Contains("\"id\":\"acme:export\"", author.Body, StringComparison.Ordinal);

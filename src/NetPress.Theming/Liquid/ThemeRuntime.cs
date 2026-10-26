@@ -333,14 +333,14 @@ public sealed partial class ThemeRuntime : IDisposable
     /// <summary>令牌 CSS。</summary>
     public string? TokensCss => Volatile.Read(ref _styles).TokensCss;
 
-    /// <summary>主题资源的 URL：<c>/_themes/{id}/{version}/{path}</c>。</summary>
+    /// <summary>主题资源的 URL：<c>/_themes/{id}/{assetVersion}/{path}</c>（版本段见 <see cref="ThemeInfo.AssetVersion"/>：装进安装根的带包哈希，同版本重装也换地址）。</summary>
     /// <param name="theme">主题。</param>
     /// <param name="relativePath">相对 <c>assets/</c> 的路径。</param>
     /// <returns>URL。</returns>
     public static string AssetUrl(ThemeInfo theme, string relativePath)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return AssetUrl(theme.Id, theme.Manifest.Version, relativePath);
+        return AssetUrl(theme.Id, theme.AssetVersion, relativePath);
     }
 
     /// <summary>主题资源的 URL：<c>/_themes/{id}/{version}/{path}</c>。</summary>
@@ -1282,7 +1282,10 @@ public sealed partial class ThemeRuntime : IDisposable
             return new ValueTask<Completion>(Completion.Normal);
         }
 
-        /// <summary><c>{% menu 'primary' %}</c>：<c>&lt;nav class="np-menu np-menu-primary"&gt;</c> 里嵌套的 <c>&lt;ul class="menu"&gt;</c>；位置上没挂菜单就是空容器。</summary>
+        /// <summary>
+        /// <c>{% menu 'primary' %}</c>：<c>&lt;nav class="np-menu np-menu-primary"&gt;</c> 里嵌套的 <c>&lt;ul class="menu"&gt;</c>（子菜单 <c>ul.sub-menu</c>）；
+        /// 位置上没挂菜单就是空容器。每项的 <c>&lt;li&gt;</c> 与 <c>&lt;a&gt;</c> 照 WordPress 的 Walker_Nav_Menu 输出，见 <see cref="WriteMenuItems"/>。
+        /// </summary>
         private static async ValueTask<Completion> Menu(ThemeRuntime runtime, Expression expression, TextWriter writer, TextEncoder encoder, TemplateContext context)
         {
             var name = (await expression.EvaluateAsync(context)).ToStringValue();
@@ -1299,6 +1302,14 @@ public sealed partial class ThemeRuntime : IDisposable
             return Completion.Normal;
         }
 
+        /// <summary>
+        /// 一层菜单项（照 WordPress Walker_Nav_Menu::start_el 与 _wp_menu_item_classes_by_context）：
+        /// <c>&lt;li id="menu-item-{ID}" class="{用户类} menu-item menu-item-type-{post_type|taxonomy|custom} menu-item-object-{类型|分类法|custom}
+        /// [menu-item-home（内容项）] [menu-item-privacy-policy] [current-menu-item] [menu-item-home（链接项）] [current-{类型|分类法}-ancestor] [current-menu-ancestor]
+        /// [current-menu-parent] [current-{类型}-parent] [menu-item-has-children] menu-item-{ID}"&gt;</c>，
+        /// 里面的 <c>&lt;a&gt;</c>：没有地址就不出 href（分组标题）；title 只在和标签不同（忽略大小写与两端空白）时出；
+        /// 在新标签页打开出 <c>target="_blank"</c>（同核心，不自动加 noopener）；rel 取 XFN，指向隐私政策页再加 <c>privacy-policy</c>；当前页 <c>aria-current="page"</c>。描述不输出。
+        /// </summary>
         private static void WriteMenuItems(TextWriter writer, TextEncoder encoder, IReadOnlyList<MenuItemView> items, string listClass)
         {
             writer.Write("<ul class=\"");
@@ -1306,38 +1317,48 @@ public sealed partial class ThemeRuntime : IDisposable
             writer.Write("\">");
             foreach (var item in items)
             {
-                writer.Write("<li class=\"menu-item");
-                if (item.IsCurrent)
+                var id = item.Id.ToString(CultureInfo.InvariantCulture);
+                writer.Write("<li id=\"menu-item-");
+                writer.Write(id);
+                writer.Write("\" class=\"");
+                writer.Write(encoder.Encode(string.Join(' ', MenuItemClasses(item, id))));
+                writer.Write("\"><a");
+                if (item.Url is { Length: > 0 } url)
                 {
-                    writer.Write(" current");
-                }
-
-                if (item.Children.Count > 0)
-                {
-                    writer.Write(" has-children");
-                }
-
-                writer.Write("\">");
-                if (item.Url is { } url)
-                {
-                    writer.Write("<a href=\"");
+                    writer.Write(" href=\"");
                     writer.Write(encoder.Encode(url));
                     writer.Write("\"");
-                    if (item.IsCurrent)
-                    {
-                        writer.Write(" aria-current=\"page\"");
-                    }
+                }
 
-                    writer.Write(">");
-                    writer.Write(encoder.Encode(item.Label));
-                    writer.Write("</a>");
-                }
-                else
+                var title = item.TitleAttribute.Trim();
+                if (title.Length > 0 && !string.Equals(title, item.Label.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
-                    writer.Write("<span>");
-                    writer.Write(encoder.Encode(item.Label));
-                    writer.Write("</span>");
+                    writer.Write(" title=\"");
+                    writer.Write(encoder.Encode(item.TitleAttribute));
+                    writer.Write("\"");
                 }
+
+                if (item.OpenInNewTab)
+                {
+                    writer.Write(" target=\"_blank\"");
+                }
+
+                var rel = item.IsPrivacyPolicy ? (item.Rel.Length > 0 ? item.Rel + " privacy-policy" : "privacy-policy") : item.Rel;
+                if (rel.Length > 0)
+                {
+                    writer.Write(" rel=\"");
+                    writer.Write(encoder.Encode(rel));
+                    writer.Write("\"");
+                }
+
+                if (item.IsCurrent)
+                {
+                    writer.Write(" aria-current=\"page\"");
+                }
+
+                writer.Write(">");
+                writer.Write(encoder.Encode(item.Label));
+                writer.Write("</a>");
 
                 if (item.Children.Count > 0)
                 {
@@ -1348,6 +1369,71 @@ public sealed partial class ThemeRuntime : IDisposable
             }
 
             writer.Write("</ul>");
+        }
+
+        /// <summary><c>&lt;li&gt;</c> 的类名，顺序同 WordPress（重复的只留第一个，同 <c>array_unique</c>）。</summary>
+        private static IEnumerable<string> MenuItemClasses(MenuItemView item, string id)
+        {
+            var classes = new List<string>(item.CssClasses.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                "menu-item",
+                "menu-item-type-" + item.Kind switch
+                {
+                    NetPress.Menus.MenuItemKinds.Content => "post_type",
+                    NetPress.Menus.MenuItemKinds.Term => "taxonomy",
+                    _ => "custom",
+                },
+                "menu-item-object-" + item.Object,
+            };
+            // 内容项的 menu-item-home 在前；链接项的在 current-menu-item 之后（WordPress 是在比对完当前地址后才加的）
+            var isContent = item.Kind == NetPress.Menus.MenuItemKinds.Content;
+            if (item.IsHome && isContent)
+            {
+                classes.Add("menu-item-home");
+            }
+
+            if (item.IsPrivacyPolicy && isContent)
+            {
+                classes.Add("menu-item-privacy-policy");
+            }
+
+            if (item.IsCurrent)
+            {
+                classes.Add("current-menu-item");
+            }
+
+            if (item.IsHome && !isContent)
+            {
+                classes.Add("menu-item-home");
+            }
+
+            if (item.CurrentObjectAncestor is { Length: > 0 } ancestorOf)
+            {
+                classes.Add("current-" + ancestorOf + "-ancestor");
+            }
+
+            if (item.IsCurrentAncestor)
+            {
+                classes.Add("current-menu-ancestor");
+            }
+
+            if (item.IsCurrentParent)
+            {
+                classes.Add("current-menu-parent");
+            }
+
+            if (item.CurrentObjectParent is { Length: > 0 } parentOf)
+            {
+                classes.Add("current-" + parentOf + "-parent");
+            }
+
+            if (item.Children.Count > 0)
+            {
+                classes.Add("menu-item-has-children");
+            }
+
+            classes.Add("menu-item-" + id);
+            return classes.Distinct(StringComparer.Ordinal);
         }
     }
 }

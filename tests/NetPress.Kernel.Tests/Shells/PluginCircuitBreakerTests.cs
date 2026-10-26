@@ -236,7 +236,9 @@ public sealed class PluginCircuitBreakerTests
                 site.ShellHost.Current.Hooks.Faults.Record(TestFeed.PluginId);
             }
 
+            // 「回滚到」那条日志在回滚开始前就写了：等回滚做完（RollbackAsync 成功返回后 Trips 才加一）再看结果
             await WaitForLogAsync(sink, "回滚到 1.0.0");
+            await TestFeed.WaitAsync(() => breaker.Trips == 1, () => $"熔断回滚做完；实际日志：{string.Join(" / ", sink.Entries.Select(static e => e.Message))}");
             Assert.Equal("1.0.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
             Assert.Contains(TestFeed.PluginId, site.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
             Assert.Null(updater.FindObservation(TestFeed.PluginId));

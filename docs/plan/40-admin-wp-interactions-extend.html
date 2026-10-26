@@ -80,8 +80,8 @@
   <tr><td>‹ ›（与 Alt + ← / →）换上一个 / 下一个：立即重画（没有动画），到头的灰掉（disabled），焦点留在按下的箭头，500ms 防抖播报「主题详情：X」，每次 push 一条历史</td><td>theme.js 27–41、804–817、1148–1179、1343–1398</td><td>链接整页</td><td><span class="tag keep">已做</span> 按当前看得见的卡片顺序（搜索后只在结果里换）；方向键要按住 Alt（WordPress 7.1 这样做，免得和读屏冲突，不是任务里写的单按方向键）；后退 / 前进同步浮层</td></tr>
   <tr><td>Esc / 关闭 / 点背景：fadeOut(130) 后关，地址回列表，焦点回到最初点开的那张卡片的「主题详情」</td><td>theme.js 758–801</td><td>527dc6e 已做淡出 130 再导航</td><td><span class="tag keep">已做</span> 改成就地关（不再导航），时长曲线不变；只有一个主题时不让关（同 WordPress）</td></tr>
   <tr><td>启用：链接整页，回来「新主题已启用。」；实时预览</td><td>themes.php</td><td>表单提交，带程序集的先 confirm、长操作对话框</td><td><span class="tag keep">已有</span></td></tr>
-  <tr><td>删除：浮层右下「删除」，confirm 后 Ajax 删，卡片红底 fadeOut(350)</td><td>theme.js 869–898</td><td>—</td><td><span class="tag drop">不做</span> NetPress 不能从后台装或删主题（主题随 themes/ 目录部署）</td></tr>
-  <tr><td>自动更新开关、主题更新</td><td>theme.js 828–867；updates.js 1547–1717</td><td>—</td><td><span class="tag drop">不做</span> 主题没有包管理与更新</td></tr>
+  <tr><td>删除：浮层右下「删除」，confirm 后 Ajax 删，卡片红底 fadeOut(350)</td><td>theme.js 869–898</td><td>—</td><td><span class="tag keep">已做</span> 41 第 5 周：只有装上的主题（不是随部署的、不是当前主题或它的父主题）有「删除」；confirm「您确认删除此主题吗？」后 Ajax 删，卡片淡出、标题下「主题已删除。」；没有脚本时同一张表单整页提交。随部署的主题有装上的副本时删的是副本，随部署的那份重新露出来</td></tr>
+  <tr><td>自动更新开关、主题更新</td><td>theme.js 828–867；updates.js 1547–1717</td><td>—</td><td><span class="tag keep">已做</span> 41 第 5 周：主题更新——从主题源装的（有来源记录）才查，「有新版本可用。立即更新」在卡片与浮层上，点了就地更新（长操作）；定时检查与插件同一个计划任务，插件页的「检查更新」也一起查。自动更新开关不做：主题没有自动更新</td></tr>
 </table></div>
 
 <h2>六、主题设置与预览浮条（<code>ThemeSettingsPage.razor</code>、<code>ThemePreviewBar.razor</code> ← 定制器）</h2>

@@ -32,6 +32,12 @@ public sealed record ThemeManifest
     /// <summary>一句话说明。</summary>
     public string? Description { get; set; }
 
+    /// <summary>作者（主题卡片与详情「作者：X」、安装覆盖页的比较表）。</summary>
+    public string? Author { get; set; }
+
+    /// <summary>作者主页；有就把作者名做成链接。</summary>
+    public string? AuthorUri { get; set; }
+
     /// <summary>父主题 ID；没有为 <see langword="null"/>。</summary>
     public string? Parent { get; set; }
 

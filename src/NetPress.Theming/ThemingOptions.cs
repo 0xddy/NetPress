@@ -6,8 +6,14 @@ public sealed class ThemingOptions
     /// <summary>配置节名。</summary>
     public const string SectionName = "Themes";
 
-    /// <summary>主题目录；缺省为内容根下的 <c>themes/</c>（找不到时向上找几级，再退到程序目录）。</summary>
+    /// <summary>随部署的主题目录（只读，不能删）；缺省为内容根下的 <c>themes/</c>（找不到时向上找几级，再退到程序目录）。</summary>
     public string? Path { get; set; }
+
+    /// <summary>
+    /// 主题包的安装根（<c>Themes:InstallDirectory</c>）：上传或从源装的主题解到 <c>{InstallDirectory}/{id}/{version}_{sha8}/</c>，
+    /// <c>{id}/current</c> 一行写着生效的那个目录名；同 ID 时遮住 <see cref="Path"/> 里随部署的。宿主与命令行缺省指到数据目录下的 <c>themes</c>；空则不能装主题。
+    /// </summary>
+    public string? InstallDirectory { get; set; }
 
     /// <summary>缓存模板查找与解析结果（生产默认开）；关掉后改模板文件立即生效，开发环境用。</summary>
     public bool CacheTemplates { get; set; } = true;

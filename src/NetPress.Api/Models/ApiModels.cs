@@ -287,8 +287,21 @@ public sealed class MediaScaleRequest
     public int Height { get; set; }
 }
 
-/// <summary>评论；树形读取时带回复。</summary>
-public sealed record CommentResponse(long Id, long ContentId, long? ParentId, long? UserId, string AuthorName, string? AuthorUrl, string Body, string Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CommentResponse>? Replies);
+/// <summary>评论；树形读取时带回复。作者邮箱、IP 与浏览器用户代理只给有 <c>comments:moderate</c> 的调用方（同 WordPress REST 的 context=edit），没有就不输出。</summary>
+public sealed record CommentResponse(long Id, long ContentId, long? ParentId, long? UserId, string AuthorName, string? AuthorUrl, string Body, string Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CommentResponse>? Replies)
+{
+    /// <summary>作者邮箱（WordPress 的 <c>author_email</c>）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AuthorEmail { get; init; }
+
+    /// <summary>作者 IP（<c>author_ip</c>）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AuthorIp { get; init; }
+
+    /// <summary>作者的浏览器用户代理（<c>author_user_agent</c>）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AuthorUserAgent { get; init; }
+}
 
 /// <summary>发评论。</summary>
 public sealed class CommentWriteRequest
@@ -320,13 +333,37 @@ public sealed class CommentStatusRequest
 }
 
 /// <summary>菜单项。</summary>
-public sealed record MenuItemResponse(long Id, long? ParentId, int SortOrder, string Kind, long? TargetId, string? Url, string Label, JsonObject Fields);
+/// <param name="Id">ID。</param>
+/// <param name="ParentId">父项。</param>
+/// <param name="SortOrder">同级顺序。</param>
+/// <param name="Kind">种类：content / term / url / custom。</param>
+/// <param name="TargetId">目标（内容或术语 ID）。</param>
+/// <param name="Url">地址（url 种类）。</param>
+/// <param name="Label">标签。</param>
+/// <param name="TitleAttribute">title 属性。</param>
+/// <param name="OpenInNewTab">在新标签页中打开链接。</param>
+/// <param name="CssClasses">CSS 类（空格分隔、已清洗）。</param>
+/// <param name="Rel">链接关系（XFN，空格分隔、已清洗）。</param>
+/// <param name="Description">描述。</param>
+/// <param name="Fields">插件字段。</param>
+public sealed record MenuItemResponse(long Id, long? ParentId, int SortOrder, string Kind, long? TargetId, string? Url, string Label, string TitleAttribute, bool OpenInNewTab, string CssClasses, string Rel, string Description, JsonObject Fields);
 
 /// <summary>菜单。</summary>
 public sealed record MenuResponse(long Id, string Name, string Slug, IReadOnlyList<string> Locations, IReadOnlyList<MenuItemResponse> Items, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version);
 
 /// <summary>解析后的菜单项（渲染用）。</summary>
-public sealed record ResolvedMenuItemResponse(long Id, string Label, string? Url, string Kind, IReadOnlyList<ResolvedMenuItemResponse> Children);
+/// <param name="Id">ID。</param>
+/// <param name="Label">显示标签（留空时取目标标题）。</param>
+/// <param name="Url">地址；分组标题没有。</param>
+/// <param name="Kind">种类。</param>
+/// <param name="ObjectName">指向的对象：内容项是内容类型名、术语项是分类法名、其余为 <see langword="null"/>。</param>
+/// <param name="TitleAttribute">title 属性。</param>
+/// <param name="OpenInNewTab">在新标签页中打开链接。</param>
+/// <param name="CssClasses">CSS 类。</param>
+/// <param name="Rel">链接关系（XFN）。</param>
+/// <param name="Description">描述。</param>
+/// <param name="Children">子项。</param>
+public sealed record ResolvedMenuItemResponse(long Id, string Label, string? Url, string Kind, string? ObjectName, string TitleAttribute, bool OpenInNewTab, string CssClasses, string Rel, string Description, IReadOnlyList<ResolvedMenuItemResponse> Children);
 
 /// <summary>一个菜单位置与挂在它上面的菜单（一个位置只挂一个菜单）。</summary>
 /// <param name="Key">位置名，当前主题 <c>theme.json</c> 的 <c>menus</c> 的键。</param>
@@ -372,6 +409,21 @@ public sealed class MenuItemWriteRequest
 
     /// <summary>地址。</summary>
     public string? Url { get; set; }
+
+    /// <summary>title 属性（纯文本一行，最长 200）。整树替换：不给就是空。</summary>
+    public string? TitleAttribute { get; set; }
+
+    /// <summary>在新标签页中打开链接。</summary>
+    public bool? OpenInNewTab { get; set; }
+
+    /// <summary>CSS 类，空格分隔；每个只留 A–Z a–z 0–9 _ -（静默清洗），最长 500。</summary>
+    public string? CssClasses { get; set; }
+
+    /// <summary>链接关系（XFN），空格分隔，清洗同 CSS 类，最长 200。</summary>
+    public string? Rel { get; set; }
+
+    /// <summary>描述（纯文本，最长 1000）。</summary>
+    public string? Description { get; set; }
 
     /// <summary>字段值。</summary>
     public JsonElement? Fields { get; set; }
@@ -1177,7 +1229,12 @@ public sealed record PluginDetailResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PluginObservationResponse? Observation,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviousVersion);
 
-/// <summary>主题。<c>Assembly</c> 为 <see langword="null"/> 的是纯文件主题（后台据此区分）。</summary>
+/// <summary>
+/// 主题。<c>Assembly</c> 为 <see langword="null"/> 的是纯文件主题（后台据此区分）。
+/// <c>Origin</c> 是 <c>bundled</c>（随部署，只读）或 <c>installed</c>（装进安装根，同 ID 时遮住随部署的）；
+/// <c>Deletable</c> 是装进安装根、不是当前主题也不在当前主题的父主题链上、且能在运行时装删（安装根有值、没开不可变部署）；
+/// <c>Update</c> 是上次检查到的主题源最新版本（没有新版本或没查过时省略）。
+/// </summary>
 public sealed record ThemeResponse(
     string Id,
     string Name,
@@ -1186,7 +1243,11 @@ public sealed record ThemeResponse(
     string? Parent,
     bool Active,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Assembly,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Screenshot = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Screenshot = null,
+    string Origin = "bundled",
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Author = null,
+    bool Deletable = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Update = null);
 
 /// <summary>预览已开始。</summary>
 /// <param name="Theme">正在预览的主题。</param>
@@ -1283,8 +1344,13 @@ public sealed class ThemeSettingsWriteRequest
     public JsonElement? Styles { get; set; }
 }
 
-/// <summary>站点描述（启停插件、切主题的结果）。</summary>
-public sealed record DescriptorResponse(long Version, string? Theme, IReadOnlyList<string> Plugins);
+/// <summary>站点描述（启停插件、切主题的结果）。切主题时一并启用了主题要的插件：<c>AutoEnabled</c> 列出它们，<c>Message</c> 说明；其余省略。</summary>
+public sealed record DescriptorResponse(
+    long Version,
+    string? Theme,
+    IReadOnlyList<string> Plugins,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? AutoEnabled = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null);
 
 /// <summary>任务。</summary>
 public sealed record JobResponse(long Id, string PluginId, string Type, JsonElement Payload, string? UniqueKey, DateTimeOffset RunAt, int Attempts, int MaxAttempts, string Status, DateTimeOffset? LeaseUntil, string? LastError, DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt);
@@ -1727,6 +1793,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(MenuResponse[]))]
 [JsonSerializable(typeof(ResolvedMenuItemResponse[]))]
 [JsonSerializable(typeof(MenuLocationResponse[]))]
+[JsonSerializable(typeof(Dictionary<string, long?>))]
 [JsonSerializable(typeof(MenuWriteRequest))]
 [JsonSerializable(typeof(SiteSettingsResponse))]
 [JsonSerializable(typeof(SiteSettingsRequest))]
@@ -1768,6 +1835,11 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(DiagnosticsLoaderResponse))]
 [JsonSerializable(typeof(DiagnosticsPluginsResponse))]
 [JsonSerializable(typeof(ThemeResponse[]))]
+[JsonSerializable(typeof(ThemeInstallResponse))]
+[JsonSerializable(typeof(ThemeSourceInstallRequest))]
+[JsonSerializable(typeof(InstalledThemeResponse[]))]
+[JsonSerializable(typeof(ThemeUpdatesResponse))]
+[JsonSerializable(typeof(ThemeRequirementResponse[]))]
 [JsonSerializable(typeof(ThemePreviewResponse))]
 [JsonSerializable(typeof(TemplateOverrideResponse))]
 [JsonSerializable(typeof(TemplateOverrideResponse[]))]

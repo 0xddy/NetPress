@@ -1,0 +1,118 @@
+@* 审核评论（照 WordPress comment.php?action=approve|trash|spam|delete&c=ID；审核通知邮件里的「批准：」「移至回收站：」「标记为垃圾评论：」点进来）：
+   标题「审核评论」；评论眼下不是待审时先一条信息提示（「此评论当前已获准。」之类），再一条警告「注意：您正在批准以下评论：」；
+   一张左标签表（WordPress 的 form-table comment-ays）：作者、邮箱（有才出）、网址（有才出）、回复至（所属内容，能编辑时链到编辑页；有上级时接「 | 回复给 某某。」）、
+   提交在（comment.php 的「Submitted on」不带上下文，不是列表表头的「提交于」；已批准时链到前台这一条）、评论（正文 + 「编辑」）；
+   底部主按钮（「批准评论」「移动至回收站」「标记为垃圾评论」「永久删除评论」）提交到评论动作端点（不在回收站、也不是垃圾的「永久删除」照 wp_delete_comment() 只移到回收站），
+   「取消」回到评论列表。做完照 WordPress 的 noredir 回到评论列表（批准的回到这篇内容的评论）并出那边的提示。
+   要做的和眼下的状态一样（再批准一次已批准的）同 WordPress 直接回到 /admin/comments?same=ID；所属内容在回收站里时整页只有一句话。 *@
+@page "/admin/comments/{Id:long}/moderate"
+@inherits AdminPage
+@using System.Globalization
+@inject CommentEditService Edit
+@inject NavigationManager Navigation
+<PageTitle>审核评论 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="审核评论" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_model is null)
+{
+  return;
+}
+@{
+  var m = _model;
+  var id = m.Comment.Id.ToString(CultureInfo.InvariantCulture);
+}
+@if (m.Blocked is { } blocked)
+{
+  <h1 class="np-sr">审核评论</h1>
+  <p class="pg-cedit__die">@blocked</p>
+  return;
+}
+<NpPageHeader Title="审核评论" />
+<div class="pg-cmod">
+  @if (m.Current is { } current)
+  {
+    <NpBanner Tone="NpTone.Info">@current</NpBanner>
+  }
+  <NpBanner Tone="NpTone.Warning"><strong>注意：</strong> @m.Caution</NpBanner>
+
+  <NpSettings class="pg-cmod__table">
+    <NpSettingsRow Label="作者"><span>@m.AuthorName</span></NpSettingsRow>
+    @if (m.AuthorEmail is { } email)
+    {
+      <NpSettingsRow Label="邮箱"><span>@email</span></NpSettingsRow>
+    }
+    @if (m.AuthorUrl is { } url)
+    {
+      <NpSettingsRow Label="网址"><span><a href="@url" rel="noopener noreferrer">@url</a></span></NpSettingsRow>
+    }
+    <NpSettingsRow Label="回复至">
+      <span>@if (m.ContentEditUrl is { } contentEdit)
+        {<a href="@contentEdit">@m.ContentTitle</a>}
+        else
+        {@m.ContentTitle}@if (m.ParentName is { } parentName)
+        {<text> | 回复给 </text>@if (m.ParentUrl is { } parentUrl)
+          {<a href="@parentUrl" data-enhance-nav="false">@parentName</a>}
+          else
+          {@parentName}<text>。</text>}</span>
+    </NpSettingsRow>
+    <NpSettingsRow Label="提交在">
+      <span>@if (m.Permalink is { } permalink)
+        {<a href="@permalink" data-enhance-nav="false">@m.Submitted</a>}
+        else
+        {@m.Submitted}</span>
+    </NpSettingsRow>
+    <NpSettingsRow Label="评论" class="pg-cmod__content">
+      <div class="pg-cmod__text">@((MarkupString)CommentRow.Paragraphs(m.Comment.Body))</div>
+      <p class="pg-cmod__edit"><a href="@AdminPaths.CommentEdit(m.Comment.Id)">编辑</a></p>
+    </NpSettingsRow>
+  </NpSettings>
+
+  <form method="post" action="@Endpoints.CommentActionEndpoints.Path" class="pg-cmod__submit">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@m.ReturnUrl" />
+    <p>
+      <button type="submit" class="np-btn np-btn--primary" name="action" value="@(m.Action + ":" + id)">@m.Button</button>
+      <a class="np-btn np-btn--link" href="/admin/comments">取消</a>
+    </p>
+  </form>
+</div>
+
+@code {
+    private CommentModerateModel? _model;
+
+    /// <summary>评论 ID（WordPress 的 <c>c</c>）。</summary>
+    [Parameter]
+    public long Id { get; set; }
+
+    /// <summary>要做的：approve / trash / spam / delete（WordPress 的 <c>action</c>）。</summary>
+    [SupplyParameterFromQuery(Name = "action")]
+    public string? Action { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(NetPress.Users.Capabilities.CommentsModerate))
+        {
+            return;
+        }
+
+        var model = await Edit.LoadModerateAsync(Id, Action, Admin.Principal, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (model is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        if (model.SameUrl is { } same && model.Blocked is null)
+        {
+            // 同 WordPress：不用再批准 / 移到回收站 / 标为垃圾一遍，回到列表说一句
+            Navigation.NavigateTo(same);
+            return;
+        }
+
+        _model = model;
+    }
+}

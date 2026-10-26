@@ -111,9 +111,9 @@
 
     /// <summary>
     /// 正文按 WordPress 的 comment_text（wpautop）分段：空行隔开的成 <c>p</c>，段内单个换行成 <c>br</c>。
-    /// 正文是按行内白名单清洗过的 HTML，只有行内标签，分段不会拆开标签。
+    /// 正文是按行内白名单清洗过的 HTML，只有行内标签，分段不会拆开标签。审核确认页的「评论」一行也用它。
     /// </summary>
-    private static string Paragraphs(string body)
+    internal static string Paragraphs(string body)
     {
         var text = body.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
         var parts = System.Text.RegularExpressions.Regex.Split(text, @"\n[ \t]*\n+")

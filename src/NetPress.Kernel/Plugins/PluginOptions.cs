@@ -45,6 +45,12 @@ public sealed class PluginOptions
     /// <summary>包文件大小上限，默认 50 MB。</summary>
     public long MaxPackageSize { get; set; } = 50 * 1024 * 1024;
 
+    /// <summary>解包时包里最多几个文件（防 zip 炸弹），默认 20000；≤0 用默认值。插件包与主题包共用。</summary>
+    public int MaxPackageEntries { get; set; } = 20_000;
+
+    /// <summary>解包后的总大小上限（防 zip 炸弹）；≤0 为 <see cref="MaxPackageSize"/> 的 10 倍。插件包与主题包共用。</summary>
+    public long MaxExtractedSize { get; set; }
+
     /// <summary>插件在故障窗口内出错达到阈值（<c>Shell:Hooks:FaultThreshold / FaultWindow</c>）时自动停用它并重建 Shell。关掉只告警。</summary>
     public bool AutoSuspend { get; set; } = true;
 

@@ -36,6 +36,12 @@ public sealed class CommentRecord : ITimestamped, IVersioned
     /// <summary>IP 哈希。</summary>
     public string? IpHash { get; set; }
 
+    /// <summary>浏览器用户代理（最长 254）。</summary>
+    public string? AuthorUserAgent { get; set; }
+
+    /// <summary>移进回收站或标为垃圾之前的状态。</summary>
+    public string? StatusBefore { get; set; }
+
     /// <summary>字段值 JSON 对象。</summary>
     public required string Fields { get; set; }
 
@@ -100,6 +106,21 @@ public sealed class MenuItemRecord
 
     /// <summary>标签。</summary>
     public required string Label { get; set; }
+
+    /// <summary>title 属性。</summary>
+    public string AttrTitle { get; set; } = "";
+
+    /// <summary>在新标签页中打开。</summary>
+    public bool OpenInNewTab { get; set; }
+
+    /// <summary>CSS 类，空格分隔。</summary>
+    public string CssClasses { get; set; } = "";
+
+    /// <summary>链接关系（XFN），空格分隔。</summary>
+    public string Xfn { get; set; } = "";
+
+    /// <summary>描述。</summary>
+    public string Description { get; set; } = "";
 
     /// <summary>字段值 JSON 对象。</summary>
     public required string Fields { get; set; }

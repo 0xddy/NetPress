@@ -74,6 +74,8 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         await updated.Locator("button[value^='trash:']").ClickAsync();
         var notice = page.Locator("[data-np-clean-url]");
         await Assertions.Expect(notice).ToContainTextAsync("已移动 1 篇文章到回收站。");
+        // 结果参数是脚本在提示出来之后用 replaceState 去掉的：等它去掉再看地址（带 trashed= 的地址也匹配 ?q=）
+        await page.WaitForFunctionAsync("() => !location.search.includes('trashed=')");
         await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/content/post\?q="));
         Assert.DoesNotContain("trashed=", page.Url, StringComparison.Ordinal);
         await notice.Locator("button[form=np-undo]").ClickAsync();

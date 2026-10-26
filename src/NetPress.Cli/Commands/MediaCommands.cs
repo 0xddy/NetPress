@@ -92,7 +92,7 @@ internal static class MediaCommands
     }
 }
 
-/// <summary><c>netpress menu create / add / list</c>。</summary>
+/// <summary><c>netpress menu create / add / list / location</c>。</summary>
 internal static class MenuCommands
 {
     public static Command Create(CommandContext context)
@@ -101,7 +101,63 @@ internal static class MenuCommands
         menu.Subcommands.Add(CreateMenu(context));
         menu.Subcommands.Add(AddItem(context));
         menu.Subcommands.Add(List(context));
+        menu.Subcommands.Add(Location(context));
         return menu;
+    }
+
+    /// <summary><c>menu location &lt;位置&gt; &lt;菜单 slug|ID|none&gt;</c>：「管理位置」的命令行版，只改这一个位置（原来挂着的菜单从它那里摘下）。</summary>
+    private static Command Location(CommandContext context)
+    {
+        var location = new Argument<string>("location") { Description = "主题位置，如 primary" };
+        var target = new Argument<string>("menu") { Description = "菜单 slug 或 ID；none 摘下" };
+        var command = new Command("location", "把菜单挂到主题位置（或摘下）");
+        command.Arguments.Add(location);
+        command.Arguments.Add(target);
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            await using var runtime = context.CreateRuntime(parse);
+            var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
+            if (!await runtime.ActivateAsync(descriptor, cancellationToken))
+            {
+                return CliApp.Failed;
+            }
+
+            await using var scope = runtime.ShellHost.Current.CreateScope();
+            var menus = scope.ServiceProvider.GetRequiredService<IMenuStore>();
+            var key = parse.GetValue(location)!.Trim();
+            var raw = parse.GetValue(target)!.Trim();
+            Menu? menu = null;
+            if (!string.Equals(raw, "none", StringComparison.OrdinalIgnoreCase))
+            {
+                menu = await menus.FindAsync(raw, cancellationToken)
+                    ?? (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? await menus.GetAsync(id, cancellationToken) : null);
+                if (menu is null)
+                {
+                    await runtime.Error.WriteLineAsync($"菜单 {raw} 不存在");
+                    return CliApp.Failed;
+                }
+            }
+
+            try
+            {
+                await menus.AssignLocationsAsync(new Dictionary<string, long?>(StringComparer.Ordinal) { [key] = menu?.Id }, cancellationToken);
+            }
+            catch (ArgumentException ex)
+            {
+                await runtime.Error.WriteLineAsync(ex.Message);
+                return CliApp.Failed;
+            }
+            catch (ContentException ex)
+            {
+                // 查到之后才被删掉的菜单，或同时有人改了要动的菜单
+                await runtime.Error.WriteLineAsync(ex.Message);
+                return CliApp.Failed;
+            }
+
+            await runtime.Output.WriteLineAsync(menu is null ? $"位置 {key} 已摘下菜单" : $"位置 {key} 现在挂着菜单 #{menu.Id}「{menu.Name}」");
+            return CliApp.Ok;
+        });
+        return command;
     }
 
     private static Command CreateMenu(CommandContext context)
@@ -146,6 +202,11 @@ internal static class MenuCommands
         var content = new Option<string?>("--content") { Description = "指向内容：type:slug，如 page:about" };
         var term = new Option<string?>("--term") { Description = "指向术语归档：taxonomy:slug，如 category:tech" };
         var parent = new Option<long?>("--parent") { Description = "父菜单项 ID" };
+        var titleAttr = new Option<string?>("--title-attr") { Description = "title 属性（和标签不同时前台输出到 <a title>）" };
+        var newTab = new Option<bool>("--new-tab") { Description = "在新标签页中打开链接" };
+        var classes = new Option<string?>("--classes") { Description = "CSS 类（可选），空格分隔" };
+        var rel = new Option<string?>("--rel") { Description = "链接关系（XFN），空格分隔，如 nofollow" };
+        var description = new Option<string?>("--description") { Description = "描述（主题支持时显示）" };
         var command = new Command("add", "往菜单末尾加一项");
         command.Arguments.Add(menuSlug);
         command.Options.Add(label);
@@ -153,6 +214,11 @@ internal static class MenuCommands
         command.Options.Add(content);
         command.Options.Add(term);
         command.Options.Add(parent);
+        command.Options.Add(titleAttr);
+        command.Options.Add(newTab);
+        command.Options.Add(classes);
+        command.Options.Add(rel);
+        command.Options.Add(description);
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
@@ -174,7 +240,14 @@ internal static class MenuCommands
             MenuItemDraft item;
             try
             {
-                item = await ResolveItemAsync(scope.ServiceProvider, parse.GetValue(label), parse.GetValue(url), parse.GetValue(content), parse.GetValue(term), cancellationToken);
+                item = await ResolveItemAsync(scope.ServiceProvider, parse.GetValue(label), parse.GetValue(url), parse.GetValue(content), parse.GetValue(term), cancellationToken) with
+                {
+                    TitleAttribute = parse.GetValue(titleAttr),
+                    OpenInNewTab = parse.GetValue(newTab),
+                    CssClasses = parse.GetValue(classes),
+                    Rel = parse.GetValue(rel),
+                    Description = parse.GetValue(description),
+                };
             }
             catch (ContentException ex)
             {
@@ -298,7 +371,35 @@ internal static class MenuCommands
                 MenuItemKinds.Custom => "（自定义）",
                 _ => $"{item.Kind} #{item.TargetId?.ToString(CultureInfo.InvariantCulture)}",
             };
-            await output.WriteLineAsync($"{new string(' ', indent * 2)}#{item.Id} {(item.Label.Length > 0 ? item.Label : "（取目标标题）")} → {target}");
+            // 高级属性有就附在后面：title 属性、新标签页、CSS 类、XFN、描述
+            var extras = new List<string>();
+            if (item.TitleAttribute.Length > 0)
+            {
+                extras.Add($"title「{item.TitleAttribute}」");
+            }
+
+            if (item.OpenInNewTab)
+            {
+                extras.Add("新标签页");
+            }
+
+            if (item.CssClasses.Length > 0)
+            {
+                extras.Add("类 " + item.CssClasses);
+            }
+
+            if (item.Rel.Length > 0)
+            {
+                extras.Add("rel " + item.Rel);
+            }
+
+            if (item.Description.Length > 0)
+            {
+                extras.Add($"描述「{item.Description.ReplaceLineEndings(" ")}」");
+            }
+
+            var suffix = extras.Count == 0 ? "" : "（" + string.Join("，", extras) + "）";
+            await output.WriteLineAsync($"{new string(' ', indent * 2)}#{item.Id} {(item.Label.Length > 0 ? item.Label : "（取目标标题）")} → {target}{suffix}");
             foreach (var child in menu.Items.Where(i => i.ParentId == item.Id))
             {
                 await WriteItemAsync(output, menu, child, indent + 1);
@@ -327,6 +428,9 @@ internal static class CommentCommands
         var user = new Option<string?>("--user") { Description = "以某个登录名的身份评论" };
         var body = new Option<string>("--body") { Description = "正文", Required = true };
         var parent = new Option<long?>("--parent") { Description = "回复哪条评论" };
+        // 命令行没有请求来源：要记作者 IP 与浏览器用户代理（导入旧评论时）就自己给，同 wp comment create 的 comment_author_IP / comment_agent
+        var ip = new Option<string?>("--ip") { Description = "作者 IP（导入时用；按评论的规则归一）" };
+        var agent = new Option<string?>("--user-agent") { Description = "作者的浏览器用户代理（超过 254 个字符截断）" };
         var command = new Command("create", "发表评论（命令行是系统身份，直接通过）");
         command.Options.Add(content);
         command.Options.Add(name);
@@ -334,6 +438,8 @@ internal static class CommentCommands
         command.Options.Add(user);
         command.Options.Add(body);
         command.Options.Add(parent);
+        command.Options.Add(ip);
+        command.Options.Add(agent);
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
@@ -372,6 +478,8 @@ internal static class CommentCommands
                 UserId = userId,
                 Body = parse.GetValue(body)!,
                 ParentId = parse.GetValue(parent),
+                IpAddress = parse.GetValue(ip),
+                UserAgent = parse.GetValue(agent),
             }, cancellationToken);
             if (result.Vetoed)
             {

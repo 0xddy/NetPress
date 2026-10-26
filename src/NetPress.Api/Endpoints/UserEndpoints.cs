@@ -300,7 +300,7 @@ public static class UserEndpoints
         var identity = new ClaimsIdentity([new Claim(NetPressClaims.UserId, user.Id.ToString(CultureInfo.InvariantCulture)), new Claim(NetPressClaims.UserName, user.UserName)], CookieAuthenticationDefaults.AuthenticationScheme);
         await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = persistent });
         var hooks = http.RequestServices.GetRequiredService<IHooks>();
-        await hooks.DoAsync(UserHooks.SignedIn, new UserSignedIn(user.Id, user.UserName, SignInMethods.Cookie, http.Connection.RemoteIpAddress?.ToString()), http.RequestAborted);
+        await hooks.DoAsync(UserHooks.SignedIn, new UserSignedIn(user.Id, user.UserName, SignInMethods.Cookie, Kernel.Http.ClientAddresses.Normalize(http.Connection.RemoteIpAddress)), http.RequestAborted);
     }
 
     private static UserDraft Apply(UserDraft draft, UserWriteRequest body) => draft with

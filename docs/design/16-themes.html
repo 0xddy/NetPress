@@ -31,11 +31,21 @@
 ├─ blocks/               覆盖区块的渲染模板：blocks/core/quote.liquid
 ├─ patterns/             预制区块组合（JSON）
 ├─ styles/               风格变体：dark.json、warm.json
-├─ assets/               css / js / fonts / images
+├─ assets/               css / js / fonts / images；screenshot.png（或 .jpg / .jpeg / .webp）是后台卡片的截图，只认这里
 ├─ locales/              翻译
-├─ screenshot.webp
 └─ Aurora.Theme.dll      可选：主题程序集</code></pre>
 <p>没有程序集的主题是纯文件，切换不需要重建 Shell；带程序集的主题和插件一样加载，切换需要重建 Shell。</p>
+<h3>安装、更新与删除（41 第 5 周）</h3>
+<ul>
+  <li><strong>两个根</strong>：随部署的 <code>Themes:Path</code>（只读，跟程序一起升级）与安装根 <code>Themes:InstallDirectory</code>（宿主与命令行缺省是数据目录下的 <code>themes/</code>；空则不能装）。同 ID 时安装根里的遮住随部署的（<code>ThemeInfo.ShadowsBundled</code>），删掉装上的副本后随部署的那份重新露出来。</li>
+  <li><strong>目录与原子切换</strong>：一个主题装成 <code>{安装根}/{id}/{版本}_{sha8}/</code>，<code>{id}/current</code> 一行写着生效的目录名；新版本先解压到暂存目录、校验、移到位，再换 <code>current</code>（Windows 上被读着时重试，换不上整次安装作废），重建 Shell 失败就把指针换回去。资源地址的版本段是 <code>ThemeInfo.AssetVersion</code>（装上的带包哈希，同版本重装也换地址，长期缓存不会拿到旧文件）。</li>
+  <li><strong>包</strong>：与插件共用内核的 <code>PackagePipeline</code>（取包、大小上限、期望哈希、签名、nuspec、程序集审计、安全解压、<code>install.json</code> 元数据）。上传的可以是 WordPress 式 zip（所有文件在唯一一层 <code>{id}/</code> 下）或 nupkg（根目录就是主题，nuspec id = 主题 ID、packageType <code>NetPressTheme</code>、标签 <code>netpress-theme</code>）；<code>theme pack</code> 两种都能打。带程序集的包要 <code>site:plugins</code>（等于在站点上执行代码）。主题源就是插件源（<code>Plugins:Sources</code>），按 packageType / 标签搜。</li>
+  <li><strong>已存在</strong>：上传同 ID 的包不直接覆盖，先暂存、列出「已安装 / 主题已上传」对比表，由用户点「使用上传的版本替换已安装版本」或「取消并返回」（照 WordPress 5.5 的 <code>overwrite=update-theme</code>）。</li>
+  <li><strong>更新</strong>：只查从源装的（<code>install.json</code> 里有包 ID 与来源）；检查与插件同一个定时任务（<code>Plugins:UpdateCheckInterval</code>），后台与 REST 也能手动查；没有自动更新。</li>
+  <li><strong>删除</strong>：只能删安装根里的；当前主题与它的父主题、随部署的不能删。可选连同它的设置、模板覆盖与区域一起删（<code>IThemeDataEraser</code>）。</li>
+  <li><strong>损坏的主题</strong>：<code>ThemeDirectory.Problems()</code> 列出读不出或不合法的 <code>theme.json</code>、ID 与目录不一致、指针指向的目录不在、父主题缺失或成环，后台照 WordPress 列在「损坏的主题」表里。</li>
+  <li><strong>多节点</strong>：包同时存进共享包存储；其他节点启动与描述轮询时同步（<code>IPackageSynchronizer</code>），只删本地那些带 <code>.stored</code> 记号（进过共享存储）却已不在存储里的主题，手放进安装根的不动。</li>
+</ul>
 
 <h2>theme.json</h2>
 <p>清单和设计令牌放在同一个文件里：</p>
@@ -199,7 +209,7 @@
   <tr><td><code>{% render 'parts/x', k: v %}</code></td><td>片段，同样走“子主题 → 父主题 → 插件 → 核心”查找。片段只看得到全局变量（site、request、content、contents、theme、menus、pagination）与显式参数，看不到调用方 <code>assign</code> 的局部变量，循环里也一样——要传就 <code>item: e</code> 显式传</td></tr>
   <tr><td><code>{% head %}</code> / <code>{% footer %}</code></td><td>输出资源队列与渲染钩子（相当于 <code>wp_head()</code> / <code>wp_footer()</code>，布局里必须有，模板校验会检查）</td></tr>
   <tr><td><code>{% query … as x %}</code></td><td>次级查询，参数与 <code>ContentQuery</code> 对应，结果带缓存标签</td></tr>
-  <tr><td><code>{% menu 'primary' %}</code> / <code>{% region 'sidebar' %}</code></td><td>输出菜单 / 渲染一个区域里用户放置的区块</td></tr>
+  <tr><td><code>{% menu 'primary' %}</code> / <code>{% region 'sidebar' %}</code></td><td>输出菜单 / 渲染一个区域里用户放置的区块。菜单的 HTML 照 WordPress 的 <code>wp_nav_menu</code>：<code>&lt;li id="menu-item-N"&gt;</code> 带 <code>menu-item menu-item-type-post_type|taxonomy|custom menu-item-object-{类型}</code>、<code>current-menu-item / current-menu-parent / current-menu-ancestor</code>、<code>menu-item-has-children</code>、<code>menu-item-home</code>、<code>menu-item-privacy-policy</code> 与用户填的 CSS 类；<code>&lt;a&gt;</code> 带 title 属性（与标签不同时）、<code>target="_blank"</code>、<code>rel</code>（XFN）与 <code>aria-current="page"</code></td></tr>
   <tr><td><code>{% blocks x %}</code></td><td>渲染任意区块树（样板、区域）</td></tr>
   <tr><td><code>{% paginate %}</code> / <code>{% comments %}</code></td><td>分页、评论（由评论模块提供）</td></tr>
   <tr><td><code>{% form 'comment' %} … {% endform %}</code> / <code>{% csrf %}</code></td><td>前台表单：输出带防伪令牌的 <code>&lt;form&gt;</code>，action 指向声明该表单的插件端点；<code>{% csrf %}</code> 只输出隐藏的令牌字段，给自写的表单或 JS 提交用。评论、登录、注册、前端投稿都走这里，CSRF 由核心统一处理</td></tr>
@@ -264,7 +274,7 @@ shell.Hooks.On(AssetHooks.Enqueue, static (e, _) =&gt;
 <h2>预览与切换</h2>
 <ul>
   <li><strong>预览</strong>：管理员 <code>POST /api/v1/admin/themes/{id}/preview</code>（能力 <code>site:themes</code>）得到一个签名 cookie（<code>np_theme_preview</code>，绑定主题、用户与过期时间，默认 1 小时），该管理员的前台请求由一个只服务预览的临时 Shell 渲染：当前 Shell 认证、鉴权后把请求交给预览 Shell 的管线（<code>/api</code> 不分发，管理接口始终看真实站点）。不分纯模板与带程序集——都走临时 Shell：一个机制，首次预览多花构建一次的时间，按「站点描述版本 + 主题」缓存，当前 Shell 重建时一并丢弃。cookie 是别人的、过期、用户已没有能力、主题已不存在都不生效（并删 cookie）。<code>DELETE /api/v1/admin/themes/preview</code> 结束。</li>
-  <li><strong>切换</strong>：<code>POST /api/v1/admin/themes/{id}/activate</code> 或 <code>theme use</code>：先用新描述构建 Shell，成功才写站点描述（纯文件与带程序集的主题都重建，构建失败站点不变）。菜单的位置挂载是全局的（<code>Menu.Locations</code>），两个主题都有 <code>primary</code> 就自动沿用，新主题没有的位置名留在菜单上不碍事。</li>
+  <li><strong>切换</strong>：<code>POST /api/v1/admin/themes/{id}/activate</code> 或 <code>theme use</code>：先用新描述构建 Shell，成功才写站点描述（纯文件与带程序集的主题都重建，构建失败站点不变）。菜单的位置挂载是全局的（<code>Menu.Locations</code>），两个主题都有 <code>primary</code> 就自动沿用，新主题没有的位置名留在菜单上不碍事。41 第 5 周起切换前先核对 <code>requires</code>（<code>ThemeRequirementResolver</code>，沿父主题链合并）：NetPress 版本不合拒绝；要的插件没装拒绝（409，列出缺的）；装着没启用的随这次切换一起启用——这一步要调用者有 <code>site:plugins</code>，没有就拒绝；当前主题链要的插件不能停用。</li>
 </ul>
 
 <h2>区块模板（后期）</h2>

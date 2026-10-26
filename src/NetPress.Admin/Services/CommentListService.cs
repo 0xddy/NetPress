@@ -134,6 +134,12 @@ public sealed record CommentListRow
 /// <param name="Ids">撤销要带的评论 ID（逗号分隔）。</param>
 public sealed record CommentNotice(IReadOnlyList<(string Text, string? Undo)> Lines, string? Ids);
 
+/// <summary>审核确认页上要做的和评论眼下的状态一样时（WordPress 的 <c>edit-comments.php?same=ID</c>）列表页的一句话与去处。</summary>
+/// <param name="Text">一句话（「此条评论已获准过了。」）。</param>
+/// <param name="LinkLabel">去处的文字（「编辑评论」「查看回收站」）。</param>
+/// <param name="LinkUrl">去处。</param>
+public sealed record CommentSameNotice(string Text, string LinkLabel, string LinkUrl);
+
 /// <summary>某一刻的各种计数：标签页（受内容与搜索筛选影响）、全站待审（菜单气泡与管理栏）、当前视图条数。</summary>
 /// <param name="All">「全部」= 待审 + 已批准。</param>
 /// <param name="Pending">待审。</param>
@@ -189,6 +195,9 @@ public sealed record CommentListModel
     /// <summary>批量操作做完的提示；没有为 <see langword="null"/>。</summary>
     public CommentNotice? Notice { get; init; }
 
+    /// <summary>审核确认页「不用再做一遍」的提示（<c>?same=ID</c>）；没有为 <see langword="null"/>。</summary>
+    public CommentSameNotice? Same { get; init; }
+
     /// <summary>是否有筛选在生效。</summary>
     public bool IsFiltered => ContentFilterLabel is not null || Query.Search is not null;
 }
@@ -205,8 +214,8 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
     /// <summary>查询串里「按提交时间正序」的值。</summary>
     public const string DateOrder = "date";
 
-    /// <summary>批量操作做完后地址里带的提示参数（照 WordPress：approved=2、trashed=1&amp;ids=…）。</summary>
-    public static readonly IReadOnlyList<string> NoticeKeys = ["approved", "unapproved", "spammed", "unspammed", "trashed", "untrashed", "deleted", "ids"];
+    /// <summary>批量操作做完后地址里带的提示参数（照 WordPress：approved=2、trashed=1&amp;ids=…；审核确认页不用再做一遍时的 same=ID）。</summary>
+    public static readonly IReadOnlyList<string> NoticeKeys = ["approved", "unapproved", "spammed", "unspammed", "trashed", "untrashed", "deleted", "ids", "same"];
 
     /// <summary>动作端点认的动作 ID。</summary>
     public static class Actions
@@ -220,13 +229,13 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
         /// <summary>标记为垃圾。</summary>
         public const string Spam = "spam";
 
-        /// <summary>不是垃圾评论（恢复为已批准）。</summary>
+        /// <summary>不是垃圾评论（回到标为垃圾之前的状态，见 <see cref="RestoreStatus"/>）。</summary>
         public const string Unspam = "unspam";
 
         /// <summary>移至回收站。</summary>
         public const string Trash = "trash";
 
-        /// <summary>从回收站恢复（恢复为已批准）。</summary>
+        /// <summary>从回收站恢复（回到移进回收站之前的状态，见 <see cref="RestoreStatus"/>）。</summary>
         public const string Untrash = "untrash";
 
         /// <summary>永久删除。</summary>
@@ -254,18 +263,58 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
         _ => (status, NpTone.Neutral, null),
     };
 
-    /// <summary>动作做完后评论变成的状态；永久删除为 <see langword="null"/>，不认识的动作抛异常。</summary>
+    /// <summary>
+    /// 动作做完后评论变成的状态；永久删除为 <see langword="null"/>，不认识的动作抛异常。「恢复」「不是垃圾评论」实际回到哪里由 <see cref="RestoreStatus"/> 定，
+    /// 这里给的待审核只是不知道评论时的缺省（同 WordPress 没有 <c>_wp_trash_meta_status</c> 时回到 '0'）。
+    /// </summary>
     /// <param name="action">动作。</param>
     /// <returns>新状态。</returns>
     public static string? TargetStatus(string action) => action switch
     {
-        Actions.Approve or Actions.Unspam or Actions.Untrash => CommentStatus.Approved,
+        Actions.Approve => CommentStatus.Approved,
+        Actions.Unspam or Actions.Untrash => CommentStatus.Pending,
         Actions.Pending => CommentStatus.Pending,
         Actions.Spam => CommentStatus.Spam,
         Actions.Trash => CommentStatus.Trashed,
         Actions.Delete => null,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "不认识的评论动作"),
     };
+
+    /// <summary>
+    /// 「恢复」「不是垃圾评论」回到哪个状态（没有脚本的表单提交与脚本就地完成共用这一条，照 wp_untrash_comment / wp_unspam_comment）：
+    /// 「撤销」带来的 <c>from.{id}</c> → 评论记着的 <see cref="Comment.StatusBefore"/> → 待审核。回到的不能是正要离开的那个状态；
+    /// 评论眼下不在回收站（垃圾）里就原地不动。别的动作返回 <see langword="null"/>，照 <see cref="TargetStatus"/>。
+    /// </summary>
+    /// <param name="action">动作。</param>
+    /// <param name="comment">评论（动作之前读到的）。</param>
+    /// <param name="from">表单里的 <c>from.{id}</c>；没有为 <see langword="null"/> 或空串。</param>
+    /// <returns>要设成的状态；不是这两个动作为 <see langword="null"/>。</returns>
+    public static string? RestoreStatus(string action, Comment comment, string? from)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        var leaving = action switch
+        {
+            Actions.Untrash => CommentStatus.Trashed,
+            Actions.Unspam => CommentStatus.Spam,
+            _ => null,
+        };
+        if (leaving is null)
+        {
+            return null;
+        }
+
+        if (comment.Status != leaving)
+        {
+            return comment.Status;
+        }
+
+        if (CommentStatus.IsKnown(from) && from != leaving)
+        {
+            return from;
+        }
+
+        return CommentStatus.IsKnown(comment.StatusBefore) && comment.StatusBefore != leaving ? comment.StatusBefore! : CommentStatus.Pending;
+    }
 
     /// <summary>组装。</summary>
     /// <param name="query">地址状态。</param>
@@ -275,6 +324,9 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
     {
         ArgumentNullException.ThrowIfNull(query);
         var notice = Notice(query);
+        var same = query.Number("same") is { } sameId && sameId > 0 && await comments.GetAsync(sameId, cancellationToken) is { } sameComment
+            ? Same(sameComment, query.Path)
+            : null;
         foreach (var key in NoticeKeys)
         {
             if (query.Text(key) is not null)
@@ -336,6 +388,7 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
                 _ => "无评论。",
             },
             Notice = notice,
+            Same = same,
         };
     }
 
@@ -491,6 +544,15 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
         Add("deleted", "已永久删除 {0} 条评论。");
         return lines.Count == 0 ? null : new CommentNotice(lines, query.Text("ids"));
     }
+
+    /// <summary>?same=ID 的那一句（照 edit-comments.php）：已批准 / 垃圾的给「编辑评论」，回收站里的给「查看回收站」；待审的不会来这里。</summary>
+    private static CommentSameNotice? Same(Comment comment, string path) => comment.Status switch
+    {
+        CommentStatus.Approved => new CommentSameNotice("此条评论已获准过了。", "编辑评论", AdminPaths.CommentEdit(comment.Id)),
+        CommentStatus.Trashed => new CommentSameNotice("此条评论已在回收站中。", "查看回收站", path + "?status=" + CommentStatus.Trashed),
+        CommentStatus.Spam => new CommentSameNotice("此条评论已被标记为垃圾评论。", "编辑评论", AdminPaths.CommentEdit(comment.Id)),
+        _ => null,
+    };
 
     /// <summary>行要的旁路数据（登录用户、被回复的那条、所属内容与它的评论数）一次取齐，再逐条组装。</summary>
     private async Task<List<CommentListRow>> RowsAsync(IReadOnlyList<Comment> items, ListQuery query, string? view, CancellationToken cancellationToken)

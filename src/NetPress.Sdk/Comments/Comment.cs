@@ -69,6 +69,12 @@ public sealed record Comment
     /// <summary>作者 IP 加站点盐的哈希（不暴露原文时比对同一来源用）。</summary>
     public string? IpHash { get; init; }
 
+    /// <summary>作者的浏览器用户代理（同 WordPress 的 <c>comment_agent</c>，最长 254 个字符；「讨论」设置的两份关键词也匹配它）；取不到为 <see langword="null"/>。</summary>
+    public string? AuthorUserAgent { get; init; }
+
+    /// <summary>移进回收站或标为垃圾之前的状态（同 WordPress 的 <c>_wp_trash_meta_status</c>）：「恢复」「不是垃圾评论」回到它，没有就回到待审核；不在回收站或垃圾里为 <see langword="null"/>。</summary>
+    public string? StatusBefore { get; init; }
+
     /// <summary>插件挂的字段。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
@@ -93,7 +99,8 @@ public sealed record Comment
     public bool Equals(Comment? other) =>
         other is not null
         && Id == other.Id && ContentId == other.ContentId && ParentId == other.ParentId && UserId == other.UserId && AuthorName == other.AuthorName
-        && AuthorEmail == other.AuthorEmail && AuthorUrl == other.AuthorUrl && Body == other.Body && Status == other.Status && AuthorIp == other.AuthorIp && IpHash == other.IpHash && ContentFields.Equal(Fields, other.Fields)
+        && AuthorEmail == other.AuthorEmail && AuthorUrl == other.AuthorUrl && Body == other.Body && Status == other.Status && AuthorIp == other.AuthorIp && IpHash == other.IpHash
+        && AuthorUserAgent == other.AuthorUserAgent && StatusBefore == other.StatusBefore && ContentFields.Equal(Fields, other.Fields)
         && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
 
     /// <inheritdoc />
@@ -152,6 +159,9 @@ public sealed record CommentDraft(long ContentId)
 
     /// <summary>作者 IP（存原文与加盐哈希）；修改时忽略。</summary>
     public string? IpAddress { get; init; }
+
+    /// <summary>作者的浏览器用户代理（超过 254 个字符截断）；修改时忽略。</summary>
+    public string? UserAgent { get; init; }
 
     /// <summary>字段值。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);

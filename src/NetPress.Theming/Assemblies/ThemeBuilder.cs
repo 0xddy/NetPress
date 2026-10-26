@@ -50,8 +50,8 @@ public sealed class ThemeExtensionRegistry : IThemeExtensions, IFreezableRegistr
     public void Freeze() => IsFrozen = true;
 }
 
-/// <summary>某个主题视角的 <see cref="IThemeBuilder"/>：登记都记在主题 ID 名下。</summary>
-internal sealed class ThemeBuilder(ThemeContext theme, PluginContext plugin, IHookRegistrar hooks, RegistrySet registries) : IThemeBuilder
+/// <summary>某个主题视角的 <see cref="IThemeBuilder"/>：登记都记在主题 ID 名下；<paramref name="assetVersion"/> 是资源地址的版本段（缺省为主题版本）。</summary>
+internal sealed class ThemeBuilder(ThemeContext theme, PluginContext plugin, IHookRegistrar hooks, RegistrySet registries, string? assetVersion = null) : IThemeBuilder
 {
     public ThemeContext Theme => theme;
 
@@ -74,7 +74,7 @@ internal sealed class ThemeBuilder(ThemeContext theme, PluginContext plugin, IHo
 
     public IPatternRegistry Patterns => new PatternView(registries.Get<ThemeExtensionRegistry>(), theme.Directory);
 
-    public IAssetRegistry Assets => new ThemeAssetView((AssetRegistry)registries.Get<IAssetRegistry>(), theme);
+    public IAssetRegistry Assets => new ThemeAssetView((AssetRegistry)registries.Get<IAssetRegistry>(), theme, assetVersion);
 
     public IHookRegistrar Hooks => new ThemeHookRegistrar(hooks, theme.Id);
 
@@ -99,8 +99,8 @@ internal sealed class ThemeBuilder(ThemeContext theme, PluginContext plugin, IHo
     }
 }
 
-/// <summary>主题视角的资源注册表：来源 <c>assets/x</c> 换成带主题版本段的地址；主题可以重新登记自动登记的 <c>{id}</c> / <c>{id}-script</c>。</summary>
-internal sealed class ThemeAssetView(AssetRegistry core, ThemeContext theme) : IAssetRegistry
+/// <summary>主题视角的资源注册表：来源 <c>assets/x</c> 换成带资源版本段（<paramref name="assetVersion"/>，缺省为主题版本）的地址；主题可以重新登记自动登记的 <c>{id}</c> / <c>{id}-script</c>。</summary>
+internal sealed class ThemeAssetView(AssetRegistry core, ThemeContext theme, string? assetVersion = null) : IAssetRegistry
 {
     public string Name => core.Name;
 
@@ -126,7 +126,7 @@ internal sealed class ThemeAssetView(AssetRegistry core, ThemeContext theme) : I
         var normalized = source.Replace('\\', '/');
         if (normalized.StartsWith("assets/", StringComparison.Ordinal) && normalized.Length > "assets/".Length && !normalized.Split('/').Any(static s => s is ".." or "" or "."))
         {
-            url = ThemeRuntime.AssetUrl(theme.Id, theme.Version.ToNormalizedString(), normalized["assets/".Length..]);
+            url = ThemeRuntime.AssetUrl(theme.Id, assetVersion ?? theme.Version.ToNormalizedString(), normalized["assets/".Length..]);
         }
         else if (normalized.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || normalized.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || normalized.StartsWith("//", StringComparison.Ordinal))
         {

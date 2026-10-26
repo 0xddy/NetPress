@@ -20,7 +20,9 @@ namespace NetPress.Admin.Endpoints;
 /// <c>add-content</c> / <c>add-term</c>（<c>target</c> 可多个）、<c>add-url</c>（<c>label</c>、<c>url</c>）——这三个是没有脚本时直接存的——
 /// 以及 <c>save</c>（「保存菜单」：<c>name</c>、<c>slug</c>、<c>location</c> 可多个；带 <c>structure=1</c> 时整棵菜单项也在表单里：
 /// <c>order</c> 按先序重复给每项的键，<c>depth.{键}</c>、<c>label.{键}</c>、<c>url.{键}</c>；刚加进来还没存的键是 <c>n1</c>、<c>n2</c>……，
-/// 另带 <c>kind.{键}</c>、<c>target.{键}</c>）。没有脚本时「移动至」与「移除」也是提交这张表单：<c>move=up|down|top|left|right:{键}</c>、
+/// 另带 <c>kind.{键}</c>、<c>target.{键}</c>；高级属性 <c>attr.{键}</c>、<c>blank.{键}</c>、<c>classes.{键}</c>、<c>xfn.{键}</c>、<c>desc.{键}</c> 与标记 <c>adv.{键}=1</c>）。
+/// <c>locations</c>（「管理位置」：<c>assign.{位置}</c>=菜单 ID，0 摘下，只认主题链声明的位置）；<c>create</c> 另读 <c>use-location</c>。
+/// 没有脚本时「移动至」与「移除」也是提交这张表单：<c>move=up|down|top|left|right:{键}</c>、
 /// <c>remove={键}</c>，先按表单里的结构与标签重建，再照 WordPress nav-menu.js 的规则挪 / 删，一起存。版本号过时（别人刚改过）时闪存一句让用户重新打开。
 /// </para>
 /// <para>
@@ -53,6 +55,7 @@ public static class MenuActionEndpoints
         IAntiforgery antiforgery,
         IMenuStore menus,
         ICapabilityChecker checker,
+        MenuEditorService editor,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -84,7 +87,14 @@ public static class MenuActionEndpoints
         var action = form["action"].ToString();
         if (action == "create")
         {
-            http.Response.Redirect(await CreateAsync(http, menus, form, returnUrl, cancellationToken));
+            http.Response.Redirect(await CreateAsync(http, menus, editor, form, returnUrl, cancellationToken));
+            return;
+        }
+
+        // 「管理位置」不针对哪个菜单，在查菜单之前处理
+        if (action == "locations")
+        {
+            http.Response.Redirect(await LocationsAsync(http, menus, editor, form, cancellationToken));
             return;
         }
 
@@ -154,8 +164,8 @@ public static class MenuActionEndpoints
         return new RazorComponentResult<MenuItemRows>(new Dictionary<string, object?> { [nameof(MenuItemRows.Rows)] = rows });
     }
 
-    /// <summary>新建一个空菜单，建完切到它。</summary>
-    private static async Task<string> CreateAsync(HttpContext http, IMenuStore menus, IFormCollection form, string returnUrl, CancellationToken cancellationToken)
+    /// <summary>新建一个空菜单，建完切到它；带着「使用新菜单」的 <c>use-location</c> 且主题链声明了这个位置时，顺手挂上（同 WordPress）。</summary>
+    private static async Task<string> CreateAsync(HttpContext http, IMenuStore menus, MenuEditorService editor, IFormCollection form, string returnUrl, CancellationToken cancellationToken)
     {
         var name = form["name"].ToString().Trim();
         if (name.Length == 0)
@@ -163,9 +173,11 @@ public static class MenuActionEndpoints
             return Failed(returnUrl, ["菜单名称不能为空。"]);
         }
 
+        var useLocation = form["use-location"].ToString().Trim();
+        IReadOnlyList<string> locations = useLocation.Length > 0 && editor.DeclaredLocations().ContainsKey(useLocation) ? [useLocation] : [];
         try
         {
-            var result = await menus.SaveAsync(new MenuDraft { Name = name }, cancellationToken);
+            var result = await menus.SaveAsync(new MenuDraft { Name = name, Locations = locations }, cancellationToken);
             if (result.Vetoed)
             {
                 return Failed(returnUrl, result.Messages);
@@ -178,6 +190,49 @@ public static class MenuActionEndpoints
         {
             return Failed(returnUrl, [exception.Message]);
         }
+    }
+
+    /// <summary>
+    /// 「管理位置」的「保存更改」（WordPress nav-menus.php?action=locations）：只读主题链声明的位置的 <c>assign.{位置}</c>，
+    /// 合并进已有的指派（没提交的位置不动，0 摘下），闪存「菜单位置已更新。」回到位置页签。
+    /// </summary>
+    private static async Task<string> LocationsAsync(HttpContext http, IMenuStore menus, MenuEditorService editor, IFormCollection form, CancellationToken cancellationToken)
+    {
+        var declared = editor.DeclaredLocations();
+        if (declared.Count == 0)
+        {
+            return AdminPaths.Menus;
+        }
+
+        var back = AdminPaths.Menus + "?action=locations";
+        var assignments = new Dictionary<string, long?>(StringComparer.Ordinal);
+        foreach (var location in declared.Keys)
+        {
+            if (form.TryGetValue("assign." + location, out var raw))
+            {
+                assignments[location] = Number(raw.ToString());
+            }
+        }
+
+        try
+        {
+            await menus.AssignLocationsAsync(assignments, cancellationToken);
+        }
+        catch (ContentNotFoundException)
+        {
+            return Failed(back, ["选中的菜单已经不在了。"]);
+        }
+        catch (ContentConflictException)
+        {
+            return Failed(back, [Conflict]);
+        }
+        catch (ArgumentException exception)
+        {
+            return Failed(back, [exception.Message]);
+        }
+
+        AdminFlash.Success(http.Response, "菜单位置已更新。");
+        return back;
     }
 
     /// <summary>其余动作：都是改一遍草稿再整体保存。</summary>
@@ -308,11 +363,19 @@ public static class MenuActionEndpoints
         return (items, null, open);
     }
 
-    /// <summary>一项的草稿（不带子项）。</summary>
+    /// <summary>
+    /// 一项的草稿（不带子项）。文本字段表单里有就用、没有就沿用旧值；「在新标签页中打开链接」是复选框，
+    /// 这一行带着标记 <c>adv.{键}</c> 时没勾就是关掉，没带标记（旧页面、别的客户端）就沿用旧值。
+    /// </summary>
     private static MenuItemDraft? Draft(string key, Dictionary<string, MenuItem> existing, IFormCollection form)
     {
         var label = form.TryGetValue("label." + key, out var labelValue) ? labelValue.ToString().Trim() : null;
         var url = form.TryGetValue("url." + key, out var urlValue) ? urlValue.ToString().Trim() : null;
+        var attr = form.TryGetValue("attr." + key, out var attrValue) ? attrValue.ToString() : null;
+        var classes = form.TryGetValue("classes." + key, out var classesValue) ? classesValue.ToString() : null;
+        var xfn = form.TryGetValue("xfn." + key, out var xfnValue) ? xfnValue.ToString() : null;
+        var description = form.TryGetValue("desc." + key, out var descriptionValue) ? descriptionValue.ToString() : null;
+        bool? blank = form.ContainsKey("adv." + key) ? form["blank." + key].ToString() is { Length: > 0 } flag && flag != "0" : null;
         if (existing.TryGetValue(key, out var item))
         {
             return new MenuItemDraft(item.Kind)
@@ -321,12 +384,17 @@ public static class MenuActionEndpoints
                 Label = label ?? item.Label,
                 TargetId = item.TargetId,
                 Url = item.Kind == MenuItemKinds.Url ? url ?? item.Url : item.Url,
+                TitleAttribute = attr ?? item.TitleAttribute,
+                OpenInNewTab = blank ?? item.OpenInNewTab,
+                CssClasses = classes ?? item.CssClasses,
+                Rel = xfn ?? item.Rel,
+                Description = description ?? item.Description,
                 Fields = item.Fields,
             };
         }
 
         var kind = form["kind." + key].ToString();
-        return kind switch
+        MenuItemDraft? added = kind switch
         {
             MenuItemKinds.Content or MenuItemKinds.Term when Number(form["target." + key].ToString()) is { } target =>
                 new MenuItemDraft(kind) { TargetId = target, Label = label ?? "" },
@@ -334,6 +402,14 @@ public static class MenuActionEndpoints
                 ? new MenuItemDraft(MenuItemKinds.Custom) { Label = label ?? "" }
                 : new MenuItemDraft(MenuItemKinds.Url) { Label = label ?? "", Url = url },
             _ => null,
+        };
+        return added is null ? null : added with
+        {
+            TitleAttribute = attr,
+            OpenInNewTab = blank ?? false,
+            CssClasses = classes,
+            Rel = xfn,
+            Description = description,
         };
     }
 

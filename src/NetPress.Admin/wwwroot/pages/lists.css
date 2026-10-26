@@ -25,6 +25,9 @@
 
 /* ── 评论（edit-comments.php：作者 20%、回复至 15%、提交于 14%，其余给评论） ── */
 .pg-comments__table { min-width: 760px; }
+/* 搜索时标题后面的「搜索结果：词」（edit-comments.php 的 .subtitle，同用户页） */
+.pg-comments__subtitle { padding-left: 25px; color: var(--npa-text-2); font-size: var(--npa-fs-lg); line-height: 1; }
+.pg-comments__subtitle strong { word-break: break-all; }
 .pg-comments__col-author { width: 20%; }
 .pg-comments__col-response { width: 15%; }
 .pg-comments__col-date { width: 14%; }

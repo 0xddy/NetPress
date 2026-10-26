@@ -47,7 +47,7 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题", "--admin-user", "admin", "--admin-email", "admin@cli.test", "--admin-password", "admin-pass-1");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 17 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Contains("已执行 18 个迁移", install.Output, StringComparison.Ordinal);
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
@@ -122,6 +122,24 @@ public sealed class CliTests : IDisposable
         Assert.Contains("  #1 主导航 (主导航) 位置 primary，3 项", menuList.Output, StringComparison.Ordinal);
         Assert.Contains("    #1 （取目标标题） → content #2", menuList.Output, StringComparison.Ordinal);
         Assert.Contains("      #3 技术 → term #2", menuList.Output, StringComparison.Ordinal);
+
+        // 高级属性：加项时给，list 附在后面（CSS 类与 XFN 已清洗）
+        Assert.Contains(
+            "现有 4 项",
+            (await RunAsync("menu", "add", "主导航", "--label", "投稿", "--url", "https://forms.example.com/", "--title-attr", "去投稿", "--new-tab", "--classes", "cta bad!", "--rel", "nofollow", "--description", "填表")).Output,
+            StringComparison.Ordinal);
+        Assert.Contains("    #4 投稿 → https://forms.example.com/（title「去投稿」，新标签页，类 cta bad，rel nofollow，描述「填表」）", (await RunAsync("menu", "list")).Output, StringComparison.Ordinal);
+
+        // 位置：挂、摘；菜单不存在报错
+        var footer = await RunAsync("menu", "location", "footer", "主导航");
+        Assert.Equal(0, footer.ExitCode);
+        Assert.Contains("位置 footer 现在挂着菜单 #1「主导航」", footer.Output, StringComparison.Ordinal);
+        Assert.Contains("位置 primary, footer", (await RunAsync("menu", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains("位置 primary 已摘下菜单", (await RunAsync("menu", "location", "primary", "none")).Output, StringComparison.Ordinal);
+        Assert.Contains("  #1 主导航 (主导航) 位置 footer，4 项", (await RunAsync("menu", "list")).Output, StringComparison.Ordinal);
+        Assert.Equal(0, (await RunAsync("menu", "location", "primary", "1")).ExitCode);
+        Assert.Equal(1, (await RunAsync("menu", "location", "primary", "nope")).ExitCode);
+        Assert.Equal(1, (await RunAsync("menu", "location", "Bad Loc", "主导航")).ExitCode);
 
         var comment = await RunAsync("comment", "create", "--content", "post:hello-world", "--name", "访客", "--email", "guest@cli.test", "--body", "你好");
         Assert.Equal(0, comment.ExitCode);
@@ -269,7 +287,7 @@ public sealed class CliTests : IDisposable
         Assert.Equal(5, await db.Contents.CountAsync(Ct));
         Assert.Equal(1, await db.MediaFiles.CountAsync(Ct));
         Assert.Equal(2, await db.Comments.CountAsync(Ct));
-        Assert.Equal(3, await db.MenuItems.CountAsync(Ct));
+        Assert.Equal(4, await db.MenuItems.CountAsync(Ct));
         Assert.Equal(3, await db.Terms.CountAsync(Ct));
         Assert.Equal(2, await db.Users.CountAsync(Ct));
         Assert.Equal(5, await db.Roles.CountAsync(Ct));

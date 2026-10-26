@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Api.Models;
+using NetPress.Contents;
 using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Menus;
 using NetPress.Themes;
 using NetPress.Users;
@@ -12,7 +14,7 @@ namespace NetPress.Api.Endpoints;
 
 /// <summary>
 /// <c>/api/v1/menus</c>：菜单的读与写（写要 <c>site:settings</c>）；<c>/location/{位置}</c> 给解析好的菜单项，
-/// <c>/locations</c> 给当前主题声明的位置与各自挂着的菜单（后台菜单页的「显示位置」用它）。
+/// <c>/locations</c> 给当前主题（连同父主题链，同前台）声明的位置与各自挂着的菜单，<c>PUT /locations</c> 按位置改挂（「管理位置」）。
 /// </summary>
 public static class MenuEndpoints
 {
@@ -25,7 +27,8 @@ public static class MenuEndpoints
         group.MapGet("/", ListAsync).WithName("ListMenus");
         group.MapGet("/{id:long}", GetAsync).WithName("GetMenu");
         group.MapGet("/location/{location}", LocationAsync).WithName("MenuAtLocation").WithSummary("某个位置解析好的菜单项（未发布内容的项不出现）");
-        group.MapGet("/locations", ListLocationsAsync).WithName("ListMenuLocations").WithSummary("当前主题声明的菜单位置与各自挂着的菜单；换主题后仍被占用的旧位置也列出（declared=false）").RequireCapability(Capabilities.SiteSettings);
+        group.MapGet("/locations", ListLocationsAsync).WithName("ListMenuLocations").WithSummary("当前主题（连同父主题链）声明的菜单位置与各自挂着的菜单；换主题后仍被占用的旧位置也列出（declared=false）").RequireCapability(Capabilities.SiteSettings);
+        group.MapPut("/locations", AssignLocationsAsync).WithName("AssignMenuLocations").WithSummary("按位置改挂菜单（「管理位置」）：请求体 {\"primary\": 3, \"footer\": null}，只改给了的位置，null 或 0 摘下；返回与 GET 同形").RequireCapability(Capabilities.SiteSettings);
         group.MapPost("/", CreateAsync).WithName("CreateMenu").RequireCapability(Capabilities.SiteSettings);
         group.MapPut("/{id:long}", UpdateAsync).WithName("UpdateMenu").RequireCapability(Capabilities.SiteSettings);
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteMenu").RequireCapability(Capabilities.SiteSettings);
@@ -49,12 +52,54 @@ public static class MenuEndpoints
     private static async Task<IResult> LocationAsync(string location, IMenuStore menus, CancellationToken cancellationToken) =>
         Results.Ok((await menus.ResolveAsync(location, cancellationToken)).Select(Mappers.ToResponse).ToArray());
 
-    /// <summary>位置清单：先按主题清单的顺序给声明过的，再给没声明但还被占着的（按位置名排）。</summary>
-    private static async Task<IResult> ListLocationsAsync(IMenuStore menus, IThemeCatalog themes, ShellBuildContext context, CancellationToken cancellationToken)
+    private static async Task<IResult> ListLocationsAsync(IMenuStore menus, IThemeCatalog themes, ShellBuildContext context, CancellationToken cancellationToken) =>
+        Results.Ok(await DescribeLocationsAsync(menus, themes, context, cancellationToken));
+
+    /// <summary>「管理位置」：合并语义改挂菜单（WordPress 把提交的 <c>menu-locations</c> array_merge 进已有的指派）。</summary>
+    private static async Task<IResult> AssignLocationsAsync(Dictionary<string, long?> body, IMenuStore menus, IThemeCatalog themes, ShellBuildContext context, CancellationToken cancellationToken)
     {
-        var declared = context.Descriptor.Theme is { } theme && themes.Find(theme) is { } manifest
-            ? manifest.Menus
-            : new Dictionary<string, string>(StringComparer.Ordinal);
+        var errors = new List<string>();
+        var assignments = new Dictionary<string, long?>(StringComparer.Ordinal);
+        foreach (var (location, menuId) in body ?? [])
+        {
+            if (!ContentTypeNames.IsValidSegment(location))
+            {
+                errors.Add($"位置名「{location}」不合法：小写字母开头，只能含小写字母、数字、连字符");
+                continue;
+            }
+
+            // 0 与 null 都是摘下（同 WordPress 的「— 选择菜单 —」value=0）
+            assignments[location] = menuId is > 0 ? menuId : null;
+        }
+
+        var existing = (await menus.AllAsync(cancellationToken)).Select(static m => m.Id).ToHashSet();
+        foreach (var missing in assignments.Values.OfType<long>().Distinct().Where(id => !existing.Contains(id)))
+        {
+            errors.Add($"菜单 {missing.ToString(CultureInfo.InvariantCulture)} 不存在");
+        }
+
+        if (errors.Count > 0)
+        {
+            return Problems.Rejected(errors);
+        }
+
+        try
+        {
+            await menus.AssignLocationsAsync(assignments, cancellationToken);
+        }
+        catch (ContentNotFoundException exception)
+        {
+            // 校验之后才被删掉的菜单
+            return Problems.Rejected([exception.Message]);
+        }
+
+        return Results.Ok(await DescribeLocationsAsync(menus, themes, context, cancellationToken));
+    }
+
+    /// <summary>位置清单：先按主题链合并后的顺序给声明过的（父主题的在前，同前台），再给没声明但还被占着的（按位置名排）。</summary>
+    private static async Task<MenuLocationResponse[]> DescribeLocationsAsync(IMenuStore menus, IThemeCatalog themes, ShellBuildContext context, CancellationToken cancellationToken)
+    {
+        var declared = ThemeChains.MenuLocations(themes, context.Descriptor.Theme);
         var taken = new Dictionary<string, Menu>(StringComparer.Ordinal);
         foreach (var menu in await menus.AllAsync(cancellationToken))
         {
@@ -75,7 +120,7 @@ public static class MenuEndpoints
             result.Add(Describe(key, key, declared: false));
         }
 
-        return Results.Ok(result.ToArray());
+        return [.. result];
 
         MenuLocationResponse Describe(string key, string label, bool declared) =>
             taken.TryGetValue(key, out var menu)

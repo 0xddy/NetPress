@@ -44,7 +44,8 @@ internal sealed class AccountThrottle
     public bool TryAddress(IPAddress? address, string scope)
     {
         ArgumentException.ThrowIfNullOrEmpty(scope);
-        var key = scope + "|" + (address?.ToString() ?? "-");
+        // 双栈监听时同一来源会是 ::ffff:a.b.c.d：归一后再分桶（反向代理后面由宿主的转发头中间件先换成真实来源）
+        var key = scope + "|" + (Kernel.Http.ClientAddresses.Normalize(address) ?? "-");
         var now = _time.GetUtcNow();
         lock (_gate)
         {

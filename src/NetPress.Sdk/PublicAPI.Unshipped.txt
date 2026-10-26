@@ -1802,3 +1802,38 @@ static NetPress.Media.MediaMonth.operator ==(NetPress.Media.MediaMonth? left, Ne
 static NetPress.Settings.MediaSettings.ImageAligns.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static NetPress.Settings.MediaSettings.ImageLinks.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly NetPress.Media.MediaHooks.Edited -> NetPress.Hooks.ActionHook<NetPress.Media.MediaItem!>!
+
+NetPress.Comments.Comment.AuthorUserAgent.get -> string?
+NetPress.Comments.Comment.AuthorUserAgent.init -> void
+NetPress.Comments.Comment.StatusBefore.get -> string?
+NetPress.Comments.Comment.StatusBefore.init -> void
+NetPress.Comments.CommentDraft.UserAgent.get -> string?
+NetPress.Comments.CommentDraft.UserAgent.init -> void
+NetPress.Menus.IMenuStore.AssignLocationsAsync(System.Collections.Generic.IReadOnlyDictionary<string!, long?>! assignments, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, long>!>!
+NetPress.Menus.MenuItem.CssClasses.get -> string!
+NetPress.Menus.MenuItem.CssClasses.init -> void
+NetPress.Menus.MenuItem.Description.get -> string!
+NetPress.Menus.MenuItem.Description.init -> void
+NetPress.Menus.MenuItem.OpenInNewTab.get -> bool
+NetPress.Menus.MenuItem.OpenInNewTab.init -> void
+NetPress.Menus.MenuItem.Rel.get -> string!
+NetPress.Menus.MenuItem.Rel.init -> void
+NetPress.Menus.MenuItem.TitleAttribute.get -> string!
+NetPress.Menus.MenuItem.TitleAttribute.init -> void
+NetPress.Menus.MenuItemDraft.CssClasses.get -> string?
+NetPress.Menus.MenuItemDraft.CssClasses.init -> void
+NetPress.Menus.MenuItemDraft.Description.get -> string?
+NetPress.Menus.MenuItemDraft.Description.init -> void
+NetPress.Menus.MenuItemDraft.OpenInNewTab.get -> bool
+NetPress.Menus.MenuItemDraft.OpenInNewTab.init -> void
+NetPress.Menus.MenuItemDraft.Rel.get -> string?
+NetPress.Menus.MenuItemDraft.Rel.init -> void
+NetPress.Menus.MenuItemDraft.TitleAttribute.get -> string?
+NetPress.Menus.MenuItemDraft.TitleAttribute.init -> void
+NetPress.Menus.ResolvedMenuItem.ObjectName.get -> string?
+NetPress.Menus.ResolvedMenuItem.ObjectName.init -> void
+
+NetPress.Themes.ThemeManifest.Author.get -> string?
+NetPress.Themes.ThemeManifest.Author.set -> void
+NetPress.Themes.ThemeManifest.AuthorUri.get -> string?
+NetPress.Themes.ThemeManifest.AuthorUri.set -> void

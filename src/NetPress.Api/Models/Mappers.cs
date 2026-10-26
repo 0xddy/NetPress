@@ -76,6 +76,20 @@ public static class Mappers
         return new CommentResponse(comment.Id, comment.ContentId, comment.ParentId, comment.UserId, comment.AuthorName, comment.AuthorUrl, comment.Body, comment.Status, comment.CreatedAt, comment.UpdatedAt, comment.Version, replies);
     }
 
+    /// <summary>评论（平铺）；给能审核的人时另带作者邮箱、IP 与浏览器用户代理。</summary>
+    /// <param name="comment">评论。</param>
+    /// <param name="includePrivate">调用方有 <c>comments:moderate</c>。</param>
+    /// <returns>DTO。</returns>
+    public static CommentResponse ToResponse(Comment comment, bool includePrivate)
+    {
+        var response = ToResponse(comment);
+        return includePrivate
+            ? response with { AuthorEmail = Blank(comment.AuthorEmail), AuthorIp = Blank(comment.AuthorIp), AuthorUserAgent = Blank(comment.AuthorUserAgent) }
+            : response;
+
+        static string? Blank(string? value) => string.IsNullOrEmpty(value) ? null : value;
+    }
+
     /// <summary>评论树。</summary>
     /// <param name="node">节点。</param>
     /// <returns>DTO。</returns>
@@ -91,7 +105,15 @@ public static class Mappers
     public static MenuResponse ToResponse(Menu menu)
     {
         ArgumentNullException.ThrowIfNull(menu);
-        return new MenuResponse(menu.Id, menu.Name, menu.Slug, menu.Locations, [.. menu.Items.Select(static i => new MenuItemResponse(i.Id, i.ParentId, i.SortOrder, i.Kind, i.TargetId, i.Url, i.Label, JsonFields.ToNode(i.Fields)))], menu.CreatedAt, menu.UpdatedAt, menu.Version);
+        return new MenuResponse(
+            menu.Id,
+            menu.Name,
+            menu.Slug,
+            menu.Locations,
+            [.. menu.Items.Select(static i => new MenuItemResponse(i.Id, i.ParentId, i.SortOrder, i.Kind, i.TargetId, i.Url, i.Label, i.TitleAttribute, i.OpenInNewTab, i.CssClasses, i.Rel, i.Description, JsonFields.ToNode(i.Fields)))],
+            menu.CreatedAt,
+            menu.UpdatedAt,
+            menu.Version);
     }
 
     /// <summary>解析后的菜单项。</summary>
@@ -100,7 +122,18 @@ public static class Mappers
     public static ResolvedMenuItemResponse ToResponse(ResolvedMenuItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return new ResolvedMenuItemResponse(item.Item.Id, item.Label, item.Url, item.Item.Kind, [.. item.Children.Select(ToResponse)]);
+        return new ResolvedMenuItemResponse(
+            item.Item.Id,
+            item.Label,
+            item.Url,
+            item.Item.Kind,
+            item.ObjectName,
+            item.Item.TitleAttribute,
+            item.Item.OpenInNewTab,
+            item.Item.CssClasses,
+            item.Item.Rel,
+            item.Item.Description,
+            [.. item.Children.Select(ToResponse)]);
     }
 
     /// <summary>修订。</summary>
@@ -156,6 +189,11 @@ public static class Mappers
         Label = item.Label,
         TargetId = item.TargetId,
         Url = item.Url,
+        TitleAttribute = item.TitleAttribute,
+        OpenInNewTab = item.OpenInNewTab ?? false,
+        CssClasses = item.CssClasses,
+        Rel = item.Rel,
+        Description = item.Description,
         Fields = JsonFields.ToDictionary(item.Fields),
         Children = item.Children is { } children ? [.. children.Select(ToDraft)] : [],
     };

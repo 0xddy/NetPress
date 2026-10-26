@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // jsdom 没有 Element.animate：移除直接到终态。这里测的是 nav-menu.js 的挪动规则、刷新出来的「移动至」与说明、标题跟着改、批量选择。
 const menus = await import("./menus");
@@ -207,5 +207,77 @@ describe("标题、移除、批量选择", () => {
     click(document.querySelector("[data-np-menu-bulk-remove]")!);
     expect(document.getElementById("np-a11y-speak-polite")?.textContent).toBe("已删除菜单项：项目 首页。");
     expect(toggle.checked).toBe(false);
+  });
+});
+
+describe("显示选项：显示高级菜单属性（columns.checked / unchecked）", () => {
+  it("勾选改表单上的 data-np-menu-hidden，存到显示选项端点并播报", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const columns = ["link-target", "title-attribute", "css-classes", "xfn", "description"];
+      document.body.innerHTML = `
+        <fieldset data-np-menu-screen="menus" data-np-screen-save="/admin/_actions/screen-options">
+          ${columns.map((c) => `<input type="checkbox" value="${c}" data-np-menu-column${c === "title-attribute" ? " checked" : ""}>`).join("")}
+        </fieldset>
+        <form data-np-menu-editor data-np-menu-hidden="link-target css-classes xfn description">
+          <input type="hidden" name="__RequestVerificationToken" value="tok">
+          <ul data-np-menu-list></ul>
+        </form>`;
+      menus.init();
+      const xfn = document.querySelector<HTMLInputElement>("[data-np-menu-column][value=xfn]")!;
+      xfn.checked = true;
+      xfn.dispatchEvent(new Event("change", { bubbles: true }));
+      const form = document.querySelector<HTMLFormElement>("[data-np-menu-editor]")!;
+      expect(form.dataset["npMenuHidden"]).toBe("link-target css-classes description");
+
+      const title = document.querySelector<HTMLInputElement>("[data-np-menu-column][value=title-attribute]")!;
+      title.checked = false;
+      title.dispatchEvent(new Event("change", { bubbles: true }));
+      expect(form.dataset["npMenuHidden"]!.split(" ").sort()).toEqual(["css-classes", "description", "link-target", "title-attribute"]);
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+      expect(url).toBe("/admin/_actions/screen-options");
+      const body = init.body as FormData;
+      expect(body.get("list")).toBe("menus");
+      expect(body.get("ajax")).toBe("1");
+      expect(body.getAll("columns")).toEqual(columns);
+      expect(body.getAll("show")).toEqual(["xfn"]);
+      expect(body.get("__RequestVerificationToken")).toBe("tok");
+      await Promise.resolve();
+      await Promise.resolve();
+      // 同一句连说两次时 speak 会补一个不换行空格（让读屏再念一遍）
+      expect(document.getElementById("np-a11y-speak-polite")?.textContent?.trim()).toBe("屏幕选项已更新。");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("管理位置（initManageLocations）", () => {
+  it("下拉选回原来挂着的菜单才显示「编辑」链接", () => {
+    document.body.innerHTML = `
+      <form data-np-menu-locations>
+        <select id="locations-primary" name="assign.primary" data-np-menu-assign>
+          <option value="0">— 选择菜单 —</option>
+          <option value="1" selected data-np-orig="true">主导航</option>
+          <option value="2">页脚</option>
+        </select>
+        <span data-np-menu-assign-edit="locations-primary"><a href="/admin/menus?menu=1">编辑</a></span>
+      </form>`;
+    menus.init();
+    const select = document.querySelector<HTMLSelectElement>("#locations-primary")!;
+    const edit = document.querySelector<HTMLElement>("[data-np-menu-assign-edit]")!;
+    expect(edit.hidden).toBe(false);
+    select.value = "2";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(edit.hidden).toBe(true);
+    select.value = "0";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(edit.hidden).toBe(true);
+    select.value = "1";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(edit.hidden).toBe(false);
   });
 });

@@ -107,10 +107,14 @@ public sealed partial class SiteOptionsTests
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var page = await site.GetAsync(Discussion, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        foreach (var label in new[] { "默认文章设置", "其他评论设置", "发送电子邮件通知我", "在评论显示之前", "评论审核", "禁用关键词", "头像" })
+        foreach (var label in new[] { "默认文章设置", "其他评论设置", "发送电子邮件通知我", "在评论显示之前", "评论审核", "禁止使用的评论关键字", "头像" })
         {
             Assert.Contains(label, page.Body, StringComparison.Ordinal);
         }
+
+        // 两份关键词的说明照 WordPress 简体中文：匹配的字段里有浏览器用户代理
+        Assert.Contains("这则评论将被设为待审。每行输入一个词或 IP 地址。", page.Body, StringComparison.Ordinal);
+        Assert.Contains("当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。", page.Body, StringComparison.Ordinal);
 
         Assert.Contains("name=\"allowComments\" checked", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"requireNameEmail\" checked", page.Body, StringComparison.Ordinal);

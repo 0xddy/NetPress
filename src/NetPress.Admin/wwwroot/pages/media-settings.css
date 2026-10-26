@@ -265,9 +265,40 @@ html.np-modal-open { overflow: hidden; }
 .pg-menus__dd .np-input { width: 270px; max-width: 100%; }
 .pg-menus__taken { color: var(--npa-text-3); }
 
+/* 高级菜单属性（title 属性 / 新标签页打开 / CSS 类 + XFN / 描述）：「显示选项」里没勾的，有脚本时藏起来
+   （同 WordPress nav-menu.js 加的 .hidden-field；服务端不藏，没有脚本时都显示） */
+:root.np-js [data-np-menu-hidden~="link-target"] .pg-menus__field--link-target,
+:root.np-js [data-np-menu-hidden~="title-attribute"] .pg-menus__field--title-attribute,
+:root.np-js [data-np-menu-hidden~="css-classes"] .pg-menus__field--css-classes,
+:root.np-js [data-np-menu-hidden~="xfn"] .pg-menus__field--xfn,
+:root.np-js [data-np-menu-hidden~="description"] .pg-menus__field--description { display: none; }
+.pg-menus__field--link-target { flex-direction: row; color: var(--npa-text-body); }
+.pg-menus__field .np-textarea { width: 100%; }
+
+/* 页签（nav-tab-wrapper）与「管理位置」（#menu-locations-wrap）：表格宽 60%，≤768 时占满；位置名 600 粗；下拉左浮，右边「编辑 | 使用新菜单」 */
+.pg-menus__tabs { margin-bottom: 0; }
+.pg-menus__locations-intro { margin: 1em 0; }
+.pg-menus__locations-table { width: 60%; }
+.pg-menus__locations-col { width: 35%; }
+.pg-menus__location-title { padding: 13px 10px 0; vertical-align: top; }
+.pg-menus__location-title label { font-weight: var(--npa-fw-semibold); }
+.pg-menus__location-menus { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.pg-menus__location-menus .np-select { width: auto; max-width: 100%; }
+.pg-menus__location-links { margin: 6px 0 0 6px; }
+.pg-menus__location-edit, .pg-menus__location-add { margin: 0 3px; }
+.pg-menus__location-edit { padding-right: 3px; border-right: 1px solid var(--npa-border); }
+.pg-menus__location-edit[hidden] { display: none; }
+.pg-menus__locations-controls { margin: 10px 0 0; }
+
 @media (max-width: 782px) {
   .pg-menus { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .pg-menus__dl { grid-template-columns: minmax(0, 1fr); }
+  .pg-menus__combo--advanced { display: block; }
+  .pg-menus__location-title { padding-top: 16px; }
+}
+
+@media (max-width: 768px) {
+  .pg-menus__locations-table { width: 100%; }
 }
 
 /* ── 常规选项（options-general.php）与声明式设置页（options-*.php）：标题下直接是 .form-table，没有卡片 ── */

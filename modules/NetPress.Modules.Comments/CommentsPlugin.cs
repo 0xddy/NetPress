@@ -11,7 +11,7 @@ namespace NetPress.Modules.Comments;
 /// 「讨论」设置里的分类与嵌套规则（<see cref="CommentModeration"/>）也在这里挂上。
 /// </summary>
 /// <remarks>
-/// 嵌套层数由 <c>Comment.Saving</c> 否决太深的回复；初始状态（禁用关键词 → 回收站、必须人工批准 / 审核关键词 / 链接数 → 待审、
+/// 嵌套层数由 <c>Comment.Saving</c> 否决太深的回复；初始状态（能审核的人与内容作者本人直接通过、禁止使用的评论关键字 → 回收站、必须人工批准 / 审核关键词 / 链接数 → 待审、
 /// 先前须有评论通过 → 通过或待审）由 <c>Comment.Normalize</c> 里的 <see cref="CommentModeration.StatusForAsync"/> 填进草稿——
 /// 只管新评论，且调用方（后台回复、REST 指定了状态的）没给状态时；之后核心照旧过 <c>Comment.InitialStatus</c>，反垃圾插件仍可改成 spam。
 /// </remarks>
@@ -42,7 +42,7 @@ public sealed class CommentsPlugin : Plugin
             }
 
             var moderation = context.Services.GetRequiredService<CommentModeration>();
-            return draft with { Status = await moderation.StatusForAsync(draft, context.CancellationToken) };
+            return draft with { Status = await moderation.StatusForAsync(draft, args.Content, context.CancellationToken) };
         }, id: "moderation");
 
         // 嵌套层数（「讨论」设置的 ThreadDepth）：超了就不收。只管新评论——设置改小之后后台还能编辑旧的深回复

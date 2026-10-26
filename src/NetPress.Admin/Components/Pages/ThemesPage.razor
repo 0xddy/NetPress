@@ -1,9 +1,13 @@
-@* 主题（照 WordPress themes.php）：标题旁灰底计数；右边「搜索已安装主题」；三列主题卡片（截图 3:2、底部主题名条）。
+@* 主题（照 WordPress themes.php）：标题旁灰底计数与「安装主题」；右边「搜索已安装主题」；三列主题卡片（截图 3:2、底部主题名条），网格末尾虚线的「安装主题」卡。
    当前主题排第一，底部是主题色条「已启用：名称」+「自定义」（去主题设置）；其余卡片悬停时截图变淡、上浮「主题详情」、底部右侧出「启用」「实时预览」。
-   每个主题的详情浮层（左截图、右名称版本说明，上方左右切换与关闭，底部操作条）都渲染出来，?theme={id} 指定的那个显示、其余 hidden。
-   有脚本时（npui behaviors/themes.ts，照 theme.js）：搜索边输入边筛（500ms）；点卡片就地打开浮层（pushState ?theme=），‹ › 与 Alt+← / → 换主题，
-   Esc / 关闭 130ms 淡出后回到列表、焦点回到卡片，Tab 在浮层里循环。没有脚本时卡片、箭头、关闭都是链接，搜索是 GET 表单，服务端照样渲染。
-   NetPress 不能从后台装或删主题（主题放进 themes/ 目录），所以没有 WordPress 的「安装主题」按钮、虚线卡与「删除」。
+   每个主题的详情浮层（左截图、右名称版本作者说明，上方左右切换与关闭，底部操作条）都渲染出来，?theme={id} 指定的那个显示、其余 hidden。
+   有脚本时（npui behaviors/themes.ts，照 theme.js + updates.js）：搜索边输入边筛（500ms）；点卡片就地打开浮层（pushState ?theme=），‹ › 与 Alt+← / → 换主题，
+   Esc / 关闭 130ms 淡出后回到列表、焦点回到卡片，Tab 在浮层里循环；浮层的「删除」先 confirm 再 Ajax 删（删除中… → 关浮层、卡片红底淡出、「主题已删除。」），
+   卡片与浮层上的「立即更新」Ajax 更新（正在更新… → 已更新！/ 更新失败：%s），菜单「主题」的更新计数跟着减。没有脚本时卡片、箭头、关闭都是链接，
+   搜索是 GET 表单，删除与更新是普通表单提交（闪存提示），服务端照样渲染。
+   第 5 周的主题包：「安装主题」按钮与虚线卡只在能运行时安装时出（安装根有值、没开不可变部署）；「删除」只给装进安装根、不在当前主题链上的主题；
+   父主题缺失或成环的主题不进网格，列在「损坏的主题」表里（同 WordPress）；启用被主题要求挡住时（?unmet={id}）顶上列出缺的父主题、NetPress 版本与必需插件；
+   要求没满足的主题（NetPress 版本不够、必需插件缺失或没启用）同 WordPress 不兼容的主题：卡片与浮层出红色提示，「启用」换成灰掉的「无法启用」，「实时预览」灰掉。
    预览浮条见 Components/Shell/ThemePreviewBar.razor（挂在 AdminLayout 里，不在这页单独画）。 *@
 @page "/admin/themes"
 @inherits AdminPage
@@ -22,8 +26,29 @@
 <NpPageHeader Title="主题">
   <Actions>
     <span class="pg-themes__count" aria-label="@($"共 {_shown.Count} 个主题")" data-np-theme-count>@_shown.Count</span>
+    @if (_model.CanInstall)
+    {
+      <NpButton Href="@Endpoints.ThemeActionEndpoints.AddPath" Size="NpSize.Sm">安装主题</NpButton>
+    }
   </Actions>
 </NpPageHeader>
+
+@if (_model.Unmet is { } unmet)
+{
+  @* 启用被主题的 requires.* 挡住（ShellChangeKind.Unmet）：缺什么逐条列出来 *@
+  <NpBanner Tone="NpTone.Danger" Alert Title="@($"无法启用主题「{unmet.Name}」：")" class="pg-themes__unmet">
+    @foreach (var problem in unmet.Problems)
+    {
+      <span class="pg-themes__problem">@problem</span>
+    }
+  </NpBanner>
+}
+
+@* 「删除」「立即更新」「安装父主题」借这张隐藏表单的防伪令牌与地址（按钮用 form= 指过来；脚本加 ajax=1 就地完成） *@
+<form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath" id="np-theme-actions" class="np-sr">
+  <AntiforgeryToken />
+  <input type="hidden" name="returnUrl" value="@ListUrl" />
+</form>
 
 @if (_model.Themes.Count > 1)
 {
@@ -38,7 +63,7 @@
   @foreach (var theme in _model.Themes)
   {
     <div class="@NpClasses.Join("pg-theme", theme.IsActive ? "is-active" : null)" aria-labelledby="@TitleId(theme.Id)" hidden="@(!_shown.Contains(theme))"
-         data-np-theme="@theme.Id" data-name="@theme.Name" data-search="@SearchText(theme)">
+         data-np-theme="@theme.Id" data-name="@theme.Name" data-search="@SearchText(theme)" data-np-theme-has-update="@(theme.LatestVersion is null ? null : "1")">
       <a class="pg-theme__shot" href="@DetailUrl(theme.Id)" aria-label="@("主题详情：" + theme.Name)" data-np-theme-more>
         @if (theme.Screenshot is { } shot)
         {
@@ -50,6 +75,25 @@
         }
         <span class="pg-theme__more" aria-hidden="true">主题详情</span>
       </a>
+      @if (theme.LatestVersion is not null)
+      {
+        @* 照 WordPress .theme .notice.update-message：贴在截图顶上；有包时整条可点（theme.js 的 'click .update-message'） *@
+        <div class="pg-plugins__notice pg-plugins__notice--warning pg-theme__notice" data-np-theme-update-message="@theme.Id">
+          <p>@UpdateIcons<span data-np-notice-text>@if (theme.CanUpdate)
+            {
+              <text>有新版本可用。</text><button type="submit" form="np-theme-actions" name="action" value="@("update:" + theme.Id)" class="pg-plugins__inline-btn" aria-label="@("立即更新「" + theme.Name + "」")" data-np-theme-update="@theme.Id">立即更新</button>
+            }
+            else
+            {
+              <text>新版本现在可用。</text>
+            }</span></p>
+        </div>
+      }
+      @if (theme.Incompatible is { } incompatible)
+      {
+        @* 照 WordPress 不兼容的主题（! compatibleWP）：截图顶上的 .notice.inline.notice-error.notice-alt *@
+        <div class="pg-plugins__notice pg-plugins__notice--error pg-theme__notice" data-np-theme-incompatible="@theme.Id"><p>@incompatible</p></div>
+      }
       <div class="pg-theme__bar">
         <h2 class="pg-theme__name" id="@TitleId(theme.Id)">
           @if (theme.IsActive)
@@ -67,6 +111,10 @@
           {
             <span class="pg-theme__broken">缺少父主题 @theme.Parent</span>
           }
+          else if (theme.Incompatible is not null)
+          {
+            @Unavailable(theme)
+          }
           else
           {
             @Activate(theme, primary: false)
@@ -76,7 +124,65 @@
       </div>
     </div>
   }
+  @if (_model.CanInstall)
+  {
+    @* 网格末尾的「安装主题」卡（theme.js 在 canInstall 时追加的 .theme.add-new-theme）：不算主题，不参与搜索与计数 *@
+    <div class="pg-theme pg-theme--add">
+      <a class="pg-theme__add" href="@Endpoints.ThemeActionEndpoints.AddPath">
+        <span class="pg-theme__shot"><span class="pg-theme__plus" aria-hidden="true"><NpIcon Name="plus" Filled Size="74" /></span></span>
+        <h2 class="pg-theme__name">安装主题</h2>
+      </a>
+    </div>
+  }
 </div>
+
+@if (_model.Broken.Count > 0)
+{
+  @* 同 WordPress .broken-themes：名称、问题；装进安装根的给「删除」（先 confirm），缺父主题且配了主题源的给「安装父主题」 *@
+  <div class="pg-themes__broken">
+    <h3>损坏的主题</h3>
+    <p>下列主题已安装但不完整。</p>
+    <table>
+      <tr>
+        <th>名称</th>
+        <th>描述</th>
+        @if (_model.CanInstall)
+        {
+          <td></td>
+          @if (_model.HasSources)
+          {
+            <td></td>
+          }
+        }
+      </tr>
+      @foreach (var broken in _model.Broken)
+      {
+        <tr data-np-broken-theme="@broken.Id">
+          <td>@broken.Name</td>
+          <td>@broken.Description</td>
+          @if (_model.CanInstall)
+          {
+            <td>
+              @if (broken.Deletable)
+              {
+                <button type="submit" form="np-theme-actions" name="action" value="@("delete:" + broken.Id)" class="np-btn np-btn--sm pg-themes__delete" aria-label="@("删除 " + broken.Name)" data-np-confirm="@ConfirmDelete">删除</button>
+              }
+            </td>
+            @if (_model.HasSources)
+            {
+              <td>
+                @if (broken.MissingParent is { } parent)
+                {
+                  <button type="submit" form="np-theme-actions" name="action" value="@("install:" + parent)" class="np-btn np-btn--sm" data-np-long="正在安装父主题…">安装父主题</button>
+                }
+              </td>
+            }
+          }
+        </tr>
+      }
+    </table>
+  </div>
+}
 
 @foreach (var detail in _model.Themes)
 {
@@ -115,8 +221,43 @@
           {
             <span class="pg-overlay__current">正在预览</span>
           }
-          <h2 class="pg-overlay__name" id="@nameId">@detail.Name<span class="pg-overlay__version">版本：@detail.Version</span></h2>
-          <p class="pg-overlay__author">主题 ID：<code>@detail.Id</code></p>
+          <h2 class="pg-overlay__name" id="@nameId">@detail.Name<span class="pg-overlay__version" data-np-theme-version>版本：@detail.Version</span></h2>
+          @if (detail.Author is { } author)
+          {
+            <p class="pg-overlay__author">作者：@if (detail.AuthorUri is { } authorUri)
+              {
+                <a href="@authorUri" rel="noopener noreferrer">@author</a>
+              }
+              else
+              {
+                @author
+              }</p>
+          }
+          else
+          {
+            <p class="pg-overlay__author">主题 ID：<code>@detail.Id</code></p>
+          }
+          @if (detail.Incompatible is { } incompatibleDetail)
+          {
+            @* WordPress 浮层的 .notice.notice-error.notice-alt.notice-large：作者行之后、「更新可用」之前 *@
+            <div class="pg-plugins__notice pg-plugins__notice--error pg-overlay__incompatible"><p>@incompatibleDetail</p></div>
+          }
+          @if (detail.LatestVersion is not null)
+          {
+            @* WordPress 的「更新可用」框（get_theme_update_available）：原文是「X 有新版本可用。查看版本 v 详情或立即更新。」；
+               NetPress 没有主题详情页（主题源里只有包的元数据），所以没有「查看版本详情」链接，只剩「立即更新」 *@
+            <div class="pg-plugins__notice pg-plugins__notice--warning pg-overlay__update" data-np-theme-update-message="@detail.Id">
+              <h3 class="pg-overlay__update-title">更新可用</h3>
+              <p>@UpdateIcons<strong data-np-notice-text>@if (detail.CanUpdate)
+                {
+                  @(detail.Name)<text> 有新版本可用。</text><button type="submit" form="np-theme-actions" name="action" value="@("update:" + detail.Id)" class="pg-plugins__inline-btn" aria-label="@("立即更新「" + detail.Name + "」")" data-np-theme-update="@detail.Id">立即更新</button><text>。</text>
+                }
+                else
+                {
+                  @(detail.Name)<text> 有新版本可用。</text>
+                }</strong></p>
+            </div>
+          }
           @if (detail.Description is { Length: > 0 } description)
           {
             <p class="pg-overlay__desc">@description</p>
@@ -148,13 +289,23 @@
         }
         else
         {
-          @if (!detail.ParentMissing)
+          @if (detail.Incompatible is not null && !detail.ParentMissing)
+          {
+            @Unavailable(detail, large: true)
+          }
+          else if (!detail.ParentMissing)
           {
             @Preview(detail, primary: true, returnUrl: DetailUrl(detail.Id), large: true)
             @Activate(detail, primary: false, large: true)
           }
           <a class="np-btn" href="@AdminPaths.ThemeSettings(detail.Id)">设置</a>
           <a class="np-btn" href="@AdminPaths.ThemeTemplates(detail.Id)">模板</a>
+        }
+        @if (detail.Deletable)
+        {
+          @* WordPress：! data.active && data.actions.delete；有脚本时 confirm 后 Ajax 删，没有脚本时是普通提交 *@
+          <button type="submit" form="np-theme-actions" name="action" value="@("delete:" + detail.Id)" class="np-btn pg-overlay__delete" aria-label="@("删除 " + detail.Name)"
+                  data-np-theme-delete="@detail.Id" data-name="@detail.Name" data-np-theme-confirm="@ConfirmDelete">删除</button>
         }
       </div>
     </div>
@@ -163,6 +314,9 @@
 
 @code {
     private const string ListPath = "/admin/themes";
+
+    /// <summary>删除前的确认（WordPress themes.php 的 settings.confirmDelete）。</summary>
+    private const string ConfirmDelete = "您确认删除此主题吗？\n\n点击「取消」放弃，点击「确定」删除。";
 
     private ThemesPageModel? _model;
     private List<ThemeRow> _shown = [];
@@ -176,6 +330,10 @@
     [SupplyParameterFromQuery(Name = "q")]
     public string? Query { get; set; }
 
+    /// <summary>刚才启用没成的主题（主题要求没满足）。</summary>
+    [SupplyParameterFromQuery(Name = "unmet")]
+    public string? Unmet { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         if (!await RequireAsync(Capabilities.SiteThemes))
@@ -184,7 +342,7 @@
         }
 
         var http = HttpContext!;
-        _model = await ThemeList.GetAsync(http, http.RequestAborted);
+        _model = await ThemeList.GetAsync(http, Unmet, http.RequestAborted);
         var q = Query?.Trim();
         _shown = string.IsNullOrEmpty(q)
             ? [.. _model.Themes]
@@ -198,12 +356,18 @@
 
     private static string TitleId(string themeId) => "pg-theme-" + themeId;
 
-    /// <summary>搜索比对的文字：名称、ID、说明、父主题（脚本与服务端用同一份）。</summary>
-    private static string SearchText(ThemeRow theme) => string.Join(' ', new[] { theme.Name, theme.Id, theme.Description, theme.Parent }.Where(static s => !string.IsNullOrEmpty(s)));
+    /// <summary>搜索比对的文字：名称、ID、说明、父主题、作者（脚本与服务端用同一份）。</summary>
+    private static string SearchText(ThemeRow theme) => string.Join(' ', new[] { theme.Name, theme.Id, theme.Description, theme.Parent, theme.Author }.Where(static s => !string.IsNullOrEmpty(s)));
 
     /// <summary>空格分开的每个词都要出现（WordPress 的搜索把空格当成「并且」）。</summary>
     private static bool Matches(string haystack, string term) =>
         term.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).All(word => haystack.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>更新提示前的图标（.update-message p:before）：有更新、更新中转圈、更新完对勾、失败错误，同插件列表。</summary>
+    private static RenderFragment UpdateIcons => __builder =>
+    {
+        <span class="pg-plugins__icon" aria-hidden="true"><NpIcon Name="refresh" Size="20" Filled class="pg-plugins__icon-update" /><NpIcon Name="check" Size="20" class="pg-plugins__icon-done" /><NpIcon Name="error" Size="20" class="pg-plugins__icon-error" /></span>
+    };
 
     /// <summary>浮层头部的上一个 / 下一个：没有脚本时是链接；到头的灰掉（aria-disabled、不进 Tab 顺序），脚本按当前可见的卡片重算。</summary>
     private RenderFragment Nav(ThemeRow current, ThemeRow? target, string direction, string icon, string label) => __builder =>
@@ -225,6 +389,24 @@
             data-np-long="正在重建站点运行时…"
             data-np-confirm="@(theme.HasAssembly ? "这个主题带程序集，启用会重建站点运行时。" : null)">启用</button>
         </form>
+    };
+
+    /// <summary>
+    /// 要求没满足的主题（<see cref="ThemeRow.Incompatible"/>）：照 WordPress 换成灰掉的「无法启用」（aria-label「无法启用「%s」」）与灰掉的「实时预览」，不提交。
+    /// 卡片上「无法启用」在前（同「启用」「实时预览」的顺序），浮层里「实时预览」在前。
+    /// </summary>
+    private RenderFragment Unavailable(ThemeRow theme, bool large = false) => __builder =>
+    {
+      if (large)
+      {
+        <button type="button" class="np-btn np-btn--primary" disabled aria-label="@("实时预览" + theme.Name)">实时预览</button>
+        <button type="button" class="np-btn" disabled aria-label="@("无法启用「" + theme.Name + "」")">无法启用</button>
+      }
+      else
+      {
+        <button type="button" class="np-btn np-btn--sm" disabled aria-label="@("无法启用「" + theme.Name + "」")">无法启用</button>
+        <button type="button" class="np-btn np-btn--sm np-btn--primary" disabled aria-label="@("实时预览" + theme.Name)">实时预览</button>
+      }
     };
 
     /// <summary>「实时预览」（只对自己生效的预览 cookie）；正在预览的换成「结束预览」。做完回到 returnUrl（卡片上回列表，浮层里回这个浮层）。</summary>

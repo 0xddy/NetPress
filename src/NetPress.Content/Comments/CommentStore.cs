@@ -9,6 +9,7 @@ using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Kernel.Http;
 using NetPress.Settings;
 using NetPress.Users;
 
@@ -22,6 +23,12 @@ namespace NetPress.Comments;
 public sealed class CommentStore : ICommentStore
 {
     private const int MaxBodyLength = 20000;
+
+    /// <summary>作者 IP 最长多少个字符（列宽，同 WordPress 的 <c>comment_author_IP</c>）。</summary>
+    private const int MaxIpLength = 100;
+
+    /// <summary>浏览器用户代理最长多少个字符（同 WordPress 的 <c>comment_agent</c>，wp_new_comment 截到 254）。</summary>
+    private const int MaxUserAgentLength = 254;
 
     private readonly NetPressDbContext _db;
     private readonly IContentStore _contents;
@@ -216,11 +223,20 @@ public sealed class CommentStore : ICommentStore
             return CommentSaveResult.Rejected(errors);
         }
 
-        // Comment.Normalize：插件可改写草稿；新评论的 Status 还是调用方给的（null = 由规则定），「讨论」设置的分类规则在这里填上
+        // Comment.Normalize：插件可改写草稿；新评论的 Status 还是调用方给的（null = 由规则定），「讨论」设置的分类规则在这里填上。
+        // IP 与浏览器用户代理只在新建时记，先照 WordPress wp_new_comment 归一（IP 滤字符、UA 截到 254），关键词也按归一后的匹配
         var explicitStatus = draft.Status;
         draft = await _hooks.ApplyAsync(
             CommentHooks.Normalize.For(type.Name),
-            draft with { AuthorName = authorName, AuthorEmail = authorEmail, AuthorUrl = authorUrl, Body = body },
+            draft with
+            {
+                AuthorName = authorName,
+                AuthorEmail = authorEmail,
+                AuthorUrl = authorUrl,
+                Body = body,
+                IpAddress = before is null ? Clip(ClientAddresses.Normalize(draft.IpAddress), MaxIpLength) : null,
+                UserAgent = before is null ? Clip(draft.UserAgent?.Trim(), MaxUserAgentLength) : null,
+            },
             new CommentNormalizing(before, content),
             cancellationToken);
 
@@ -268,6 +284,7 @@ public sealed class CommentStore : ICommentStore
                 Status = draft.Status!,
                 AuthorIp = draft.IpAddress is { Length: > 0 } address ? address.Trim() : null,
                 IpHash = draft.IpAddress is { Length: > 0 } ip ? await HashIpAsync(ip, cancellationToken) : null,
+                AuthorUserAgent = Clip(draft.UserAgent?.Trim(), MaxUserAgentLength),
                 Fields = SerializeFields(draft.Fields),
             };
             _db.Comments.Add(row);
@@ -280,6 +297,12 @@ public sealed class CommentStore : ICommentStore
             row.AuthorEmail = draft.AuthorEmail;
             row.AuthorUrl = draft.AuthorUrl;
             row.Body = draft.Body;
+            if (row.Status != draft.Status)
+            {
+                // 编辑页把状态改成垃圾（或改出垃圾）也照「移进来记原状态、移出去清掉」，「不是垃圾评论」才回得去
+                row.StatusBefore = StatusBeforeFor(before!, draft.Status!);
+            }
+
             row.Status = draft.Status!;
             row.Fields = SerializeFields(draft.Fields);
             if (draft.CreatedAt is { } createdAt)
@@ -418,6 +441,7 @@ public sealed class CommentStore : ICommentStore
             return before;
         }
 
+        row.StatusBefore = StatusBeforeFor(before, status);
         row.Status = status;
         await _db.SaveChangesAsync(cancellationToken);
         var comment = Map(row);
@@ -455,6 +479,8 @@ public sealed class CommentStore : ICommentStore
         Status = row.Status,
         AuthorIp = row.AuthorIp,
         IpHash = row.IpHash,
+        AuthorUserAgent = row.AuthorUserAgent,
+        StatusBefore = row.StatusBefore,
         Fields = DeserializeFields(row.Fields),
         CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)),
         UpdatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.UpdatedAt, DateTimeKind.Utc)),
@@ -468,6 +494,30 @@ public sealed class CommentStore : ICommentStore
         string.IsNullOrWhiteSpace(json) || json == "{}"
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 改状态后要记下的「之前的状态」（同 WordPress 的 <c>_wp_trash_meta_status</c>）：移进垃圾或回收站记下原状态（在回收站里标垃圾记下的是 trashed）；
+    /// 移出去清掉；回到记着的那个状态（垃圾 ↔ 回收站之间的「恢复」）也清掉——wp_untrash_comment / wp_unspam_comment 设完状态就删这条记录。
+    /// </summary>
+    private static string? StatusBeforeFor(Comment before, string status) =>
+        (status is CommentStatus.Spam or CommentStatus.Trashed) && status != before.StatusBefore ? before.Status : null;
+
+    /// <summary>截到最长这么多个字符（不劈开代理对）；空白为 <see langword="null"/>。</summary>
+    private static string? Clip(string? value, int max)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return null;
+        }
+
+        if (value.Length <= max)
+        {
+            return value;
+        }
+
+        var length = char.IsHighSurrogate(value[max - 1]) ? max - 1 : max;
+        return value[..length];
+    }
 
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);

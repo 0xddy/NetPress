@@ -75,6 +75,12 @@ public static class AdminScreenOptions
             parts.Add("cols=" + columns.ToString(CultureInfo.InvariantCulture));
         }
 
+        if (parts.Count == 0)
+        {
+            // 什么都不藏也要写个值：空 cookie 读回来是「没存过」，页面会退回自己的缺省隐藏项（菜单页的高级属性缺省全藏）
+            parts.Add("hide=");
+        }
+
         response.Cookies.Append(CookieName(list), string.Join('&', parts), new CookieOptions
         {
             Path = "/admin",

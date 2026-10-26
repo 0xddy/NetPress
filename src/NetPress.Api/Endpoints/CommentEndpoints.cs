@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using NetPress.Api.Models;
 using NetPress.Comments;
 using NetPress.Contents;
+using NetPress.Kernel.Http;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -25,7 +26,9 @@ public static class CommentEndpoints
     {
         ArgumentNullException.ThrowIfNull(api);
         var group = api.MapGroup("/comments").WithTags("评论");
-        group.MapGet("/", ListAsync).WithName("ListComments").WithSummary("列出评论：contentId、status（非 approved 要 comments:moderate）、parent、page、pageSize");
+        group.MapGet("/", ListAsync).WithName("ListComments").WithSummary(
+            "列出评论：contentId、status（逗号分隔，缺省 approved；非 approved 要 comments:moderate）、parent、search（作者名、邮箱、网址、IP、正文包含）、"
+            + "order（newest 为最新的在前，缺省最早的在前）、page、pageSize；有 comments:moderate 的调用方另得 authorEmail / authorIp / authorUserAgent");
         group.MapGet("/{id:long}", GetAsync).WithName("GetComment");
         group.MapPost("/", CreateAsync).WithName("CreateComment").WithSummary("发评论（JSON）");
         group.MapPost("/form", CreateFromFormAsync).WithName("CreateCommentForm").WithSummary("发评论（浏览器表单，带防伪字段，成功后跳回内容页）").DisableAntiforgery();
@@ -44,7 +47,8 @@ public static class CommentEndpoints
             statuses = [CommentStatus.Approved];
         }
 
-        if (statuses.Any(static s => s != CommentStatus.Approved) && !await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken))
+        var moderator = await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken);
+        if (statuses.Any(static s => s != CommentStatus.Approved) && !moderator)
         {
             return RequestIdentity.IsAuthenticated(http.User) ? CapabilityEndpointExtensions.Forbidden([Capabilities.CommentsModerate]) : CapabilityEndpointExtensions.Unauthenticated();
         }
@@ -60,21 +64,22 @@ public static class CommentEndpoints
             Order = string.Equals(ContentEndpoints.Value(q["order"]), "newest", StringComparison.OrdinalIgnoreCase) ? CommentOrder.NewestFirst : CommentOrder.OldestFirst,
         }, cancellationToken);
         Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
-        return Results.Ok(new PageResponse<CommentResponse>([.. result.Items.Select(c => Mappers.ToResponse(c))], result.Page, result.PageSize, result.Total));
+        return Results.Ok(new PageResponse<CommentResponse>([.. result.Items.Select(c => Mappers.ToResponse(c, moderator))], result.Page, result.PageSize, result.Total));
     }
 
     private static async Task<IResult> GetAsync(HttpContext http, long id, ICommentStore comments, ICapabilityChecker checker, CancellationToken cancellationToken)
     {
         var comment = await comments.GetAsync(id, cancellationToken);
-        if (comment is null || (comment.Status != CommentStatus.Approved && !await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken)))
+        var moderator = comment is not null && await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken);
+        if (comment is null || (comment.Status != CommentStatus.Approved && !moderator))
         {
             return Problems.NotFound($"评论 {id} 不存在");
         }
 
-        return Results.Ok(Mappers.ToResponse(comment));
+        return Results.Ok(Mappers.ToResponse(comment, moderator));
     }
 
-    private static async Task<IResult> CreateAsync(HttpContext http, CommentWriteRequest body, ICommentStore comments, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateAsync(HttpContext http, CommentWriteRequest body, ICommentStore comments, ICapabilityChecker checker, CancellationToken cancellationToken)
     {
         var result = await comments.SaveAsync(Draft(http, body.ContentId, body.ParentId, body.AuthorName, body.AuthorEmail, body.AuthorUrl, body.Body), cancellationToken);
         if (result.Vetoed)
@@ -82,7 +87,8 @@ public static class CommentEndpoints
             return Problems.Rejected(result.Messages);
         }
 
-        return Results.Created($"/api/v1/comments/{result.Comment!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Comment));
+        var moderator = await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken);
+        return Results.Created($"/api/v1/comments/{result.Comment!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Comment, moderator));
     }
 
     private static async Task<IResult> CreateFromFormAsync(HttpContext http, IAntiforgery antiforgery, ICommentStore comments, CancellationToken cancellationToken)
@@ -115,13 +121,17 @@ public static class CommentEndpoints
             returnUrl = "/";
         }
 
-        // 内容别名可能带中文：Location 头只能是 ASCII。待审的评论前台看不见，所以回到评论区并带上 unapproved（同 WordPress），由模板提示「正在等待审核」
+        // 内容别名可能带中文：Location 头只能是 ASCII。待审的评论前台看不见，所以回到评论区并带上 unapproved（同 WordPress wp-comments-post.php：
+        // 只有待审的带），由模板提示「正在等待审核」；进了回收站或垃圾的（禁止使用的评论关键字、反垃圾插件）只回到评论区，不说它在等审核
         var comment = result.Comment!;
         var id = comment.Id.ToString(CultureInfo.InvariantCulture);
         var target = LocalUrls.EncodeNonAscii(returnUrl);
-        return Results.Redirect(comment.IsApproved
-            ? target + "#comment-" + id
-            : target + (target.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "unapproved=" + id + "#comments");
+        return Results.Redirect(comment.Status switch
+        {
+            CommentStatus.Approved => target + "#comment-" + id,
+            CommentStatus.Pending => target + (target.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "unapproved=" + id + "#comments",
+            _ => target + "#comments",
+        });
     }
 
     private static async Task<IResult> SetStatusAsync(long id, CommentStatusRequest body, ICommentStore comments, CancellationToken cancellationToken)
@@ -131,7 +141,8 @@ public static class CommentEndpoints
             return Problems.BadRequest($"状态 {body.Status} 不存在，可选：{string.Join(" / ", CommentStatus.All)}");
         }
 
-        return Results.Ok(Mappers.ToResponse(await comments.SetStatusAsync(id, body.Status, cancellationToken)));
+        // 走存储的 SetStatusAsync：移进垃圾 / 回收站同样记下原状态，后台的「恢复」「不是垃圾评论」回得去
+        return Results.Ok(Mappers.ToResponse(await comments.SetStatusAsync(id, body.Status, cancellationToken), includePrivate: true));
     }
 
     private static async Task<IResult> DeleteAsync(long id, ICommentStore comments, CancellationToken cancellationToken) =>
@@ -160,7 +171,9 @@ public static class CommentEndpoints
             AuthorEmail = userId is null ? authorEmail?.Trim() : null,
             AuthorUrl = userId is null ? authorUrl : null,
             Body = body,
-            IpAddress = http.Connection.RemoteIpAddress?.ToString(),
+            // 同 WordPress wp_new_comment：REMOTE_ADDR（反向代理后面由宿主的转发头中间件换成真实来源）与 HTTP_USER_AGENT（存储截到 254）
+            IpAddress = ClientAddresses.Normalize(http.Connection.RemoteIpAddress),
+            UserAgent = http.Request.Headers.UserAgent.ToString(),
         };
     }
 }

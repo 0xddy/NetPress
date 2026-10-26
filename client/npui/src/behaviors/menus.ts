@@ -10,7 +10,10 @@
 // - 「批量选择」：条上出现复选框，下面列出待删项，「移除所选项目」逐个移除；
 // - 「添加至菜单」：脚本请求 MenuActionEndpoints.ItemsPath 拿到新项的 HTML，追加到末尾后淡入（'slow' 600ms），转圈、播报；
 //   面板里的搜索输入停 500ms 即时换结果（1 个字以下还原），类型下拉改了就换；「全选」；自定义链接网址先按 WordPress 的正则校验；
-// - 菜单名称为空时标红；「删除菜单」确认后不再提醒未保存；底部操作条吸底时，聚焦到被它挡住的控件会把页面往上滚。
+// - 菜单名称为空时标红；「删除菜单」确认后不再提醒未保存；底部操作条吸底时，聚焦到被它挡住的控件会把页面往上滚；
+// - 「显示选项」里「显示高级菜单属性」的五个开关（[data-np-menu-column]）：改表单上的 data-np-menu-hidden（CSS 按它藏字段，
+//   新加的项自动跟着），存到 ScreenOptionsEndpoints（list=menus、ajax=1），播报「屏幕选项已更新。」（common.js 的 columns）；
+// - 「管理位置」页签（form[data-np-menu-locations]）：下拉选回原来的菜单（option[data-np-orig]）时才显示「编辑」链接（initManageLocations）。
 // 没有脚本时这些控件照常提交表单（服务端按同样的规则做），见 MenuEditor.razor。
 
 import { apiFetch } from "../api";
@@ -75,6 +78,11 @@ export function init(): void {
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("np-slide-cancel", onCancel);
+  }
+
+  // 「管理位置」：浏览器回退时可能留着改过的选择，按现值对一遍「编辑」链接
+  for (const select of document.querySelectorAll<HTMLSelectElement>("select[data-np-menu-assign]")) {
+    syncAssign(select);
   }
 
   const form = editorForm();
@@ -806,6 +814,70 @@ function queueSearch(input: HTMLInputElement): void {
   }, SEARCH_DELAY);
 }
 
+// ───────── 显示选项：显示高级菜单属性（columns.checked / unchecked） ─────────
+
+/** 开关一项高级属性：改「保存菜单」表单上的 data-np-menu-hidden（CSS 按它藏 .pg-menus__field--{列}），再存下来。 */
+export function toggleColumn(input: HTMLInputElement): void {
+  const form = editorForm();
+  if (form !== null) {
+    const hidden = new Set((form.dataset["npMenuHidden"] ?? "").split(" ").filter((name) => name.length > 0));
+    if (input.checked) {
+      hidden.delete(input.value);
+    } else {
+      hidden.add(input.value);
+    }
+
+    form.dataset["npMenuHidden"] = [...hidden].join(" ");
+  }
+
+  saveColumns(input.closest<HTMLElement>("[data-np-menu-screen]"));
+}
+
+/** 存显示选项（ScreenOptionsEndpoints，ajax=1 回 204）；存上了播报一句，存不上只影响下次打开，不打扰。 */
+function saveColumns(group: HTMLElement | null): void {
+  const url = group?.dataset["npScreenSave"];
+  if (group === null || url === undefined) {
+    return;
+  }
+
+  const data = new FormData();
+  data.append("list", group.dataset["npMenuScreen"] ?? "menus");
+  data.append("ajax", "1");
+  for (const each of group.querySelectorAll<HTMLInputElement>("[data-np-menu-column]")) {
+    data.append("columns", each.value);
+    if (each.checked) {
+      data.append("show", each.value);
+    }
+  }
+
+  const token = document.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value;
+  if (token !== undefined) {
+    data.append("__RequestVerificationToken", token);
+  }
+
+  void fetch(url, { method: "POST", body: data, credentials: "same-origin", keepalive: true })
+    .then((response) => {
+      if (response.ok) {
+        speak("屏幕选项已更新。");
+      }
+    })
+    .catch(() => {
+      // 存不上只影响下次打开
+    });
+}
+
+// ───────── 管理位置（initManageLocations） ─────────
+
+/** 位置下拉：选的是原来挂着的菜单（option[data-np-orig]）才显示「编辑」链接，否则藏起来。 */
+export function syncAssign(select: HTMLSelectElement): void {
+  const edit = document.querySelector<HTMLElement>(`[data-np-menu-assign-edit="${CSS.escape(select.id)}"]`);
+  if (edit === null) {
+    return;
+  }
+
+  edit.hidden = select.selectedOptions[0]?.hasAttribute("data-np-orig") !== true;
+}
+
 // ───────── 事件 ─────────
 
 function onClickCapture(event: MouseEvent): void {
@@ -888,6 +960,16 @@ function onInput(event: Event): void {
 
 function onChange(event: Event): void {
   const target = event.target;
+  if (target instanceof HTMLSelectElement && target.matches("[data-np-menu-assign]")) {
+    syncAssign(target);
+    return;
+  }
+
+  if (target instanceof HTMLInputElement && target.matches("[data-np-menu-column]")) {
+    toggleColumn(target);
+    return;
+  }
+
   if (target instanceof HTMLSelectElement) {
     if (target.matches("[data-np-menu-parent]")) {
       changeParent(target);

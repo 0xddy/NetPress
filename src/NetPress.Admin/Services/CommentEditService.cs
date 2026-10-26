@@ -9,6 +9,7 @@ using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Users;
 
@@ -99,6 +100,9 @@ public sealed record CommentEditModel
     /// <summary>「上级评论」下拉的候选（不含「无（顶级评论）」）。</summary>
     public IReadOnlyList<CommentEditParent> Parents { get; init; } = [];
 
+    /// <summary>能换上级评论（「讨论」设置开着嵌套，<c>ThreadDepth</c> &gt; 1）：关着时同 WordPress 不画「编辑」和下拉，「回复给：」那一行照旧。</summary>
+    public bool CanChangeParent { get; init; } = true;
+
     /// <summary>「移动至回收站」做完回到的地址。</summary>
     public string ReturnUrl { get; init; } = "/admin/comments";
 
@@ -107,6 +111,64 @@ public sealed record CommentEditModel
 
     /// <summary>逐字段错误（表单字段名 → 一句话）。</summary>
     public IReadOnlyDictionary<string, string> FieldErrors { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+}
+
+/// <summary>审核确认页（WordPress comment.php?action=approve|trash|spam|delete&amp;c=ID，审核通知邮件里的「批准：」「移至回收站：」「标记为垃圾评论：」）的数据。</summary>
+public sealed record CommentModerateModel
+{
+    /// <summary>评论。</summary>
+    public required Comment Comment { get; init; }
+
+    /// <summary>
+    /// 主按钮提交的动作：<c>approve</c> / <c>trash</c> / <c>spam</c> / <c>delete</c>（也是动作端点认的动作名）。
+    /// 同 wp_delete_comment()：不在回收站、也不是垃圾的评论要 <c>delete</c> 时这里是 <c>trash</c>（只移到回收站）。
+    /// </summary>
+    public required string Action { get; init; }
+
+    /// <summary>「注意：」后面那句（「您正在批准以下评论：」）。</summary>
+    public required string Caution { get; init; }
+
+    /// <summary>主按钮（「批准评论」）。</summary>
+    public required string Button { get; init; }
+
+    /// <summary>评论眼下不是待审时的那句（「此评论当前已获准。」）；待审为 <see langword="null"/>。</summary>
+    public string? Current { get; init; }
+
+    /// <summary>不能审核时整页只显示的一句话（所属内容在回收站里）；能审核为 <see langword="null"/>。</summary>
+    public string? Blocked { get; init; }
+
+    /// <summary>作者（访客没填名字是「匿名」）。</summary>
+    public string AuthorName { get; init; } = "";
+
+    /// <summary>作者邮箱；没有为 <see langword="null"/>（这一行不出）。</summary>
+    public string? AuthorEmail { get; init; }
+
+    /// <summary>作者网址；没有为 <see langword="null"/>（这一行不出）。</summary>
+    public string? AuthorUrl { get; init; }
+
+    /// <summary>所属内容的标题（「回复至」）。</summary>
+    public string ContentTitle { get; init; } = "";
+
+    /// <summary>所属内容的编辑页（能编辑那条内容时才有）。</summary>
+    public string? ContentEditUrl { get; init; }
+
+    /// <summary>上级评论的作者名（「回复给 某某。」）；顶级评论为 <see langword="null"/>。</summary>
+    public string? ParentName { get; init; }
+
+    /// <summary>上级评论在前台的地址（内容已发布时才有）。</summary>
+    public string? ParentUrl { get; init; }
+
+    /// <summary>「提交在」（WordPress 简体中文的 Y-m-d ag:i）。</summary>
+    public string Submitted { get; init; } = "";
+
+    /// <summary>前台这条评论的完整网址（已批准且内容已发布时，「提交在」链到它）。</summary>
+    public string? Permalink { get; init; }
+
+    /// <summary>做完回到的地址（照 WordPress 的 noredir：批准回到这篇内容的评论列表，其余回到评论列表）。</summary>
+    public string ReturnUrl { get; init; } = "/admin/comments";
+
+    /// <summary>要做的和眼下的状态一样（再批准一次已批准的）：同 WordPress 直接回到 <c>edit-comments.php?same=ID</c>；否则为 <see langword="null"/>。</summary>
+    public string? SameUrl { get; init; }
 }
 
 /// <summary>保存的结果。</summary>
@@ -125,9 +187,10 @@ public abstract record CommentEditOutcome
 
 /// <summary>
 /// 组装编辑评论页（照 WordPress comment.php?action=editcomment 与 edit-form-comment.php）：作者三项、正文、状态、提交于、回应给、回复给（上级评论的候选照
-/// WordPress：同一篇内容下最近 100 条，已批准的评论只能挂在已批准的下面，不含自己和自己的回复），以及「移动至回收站」回到哪里。
-/// 保存照 edit_comment()：年月日时分和打开时不一样才改提交时间（秒取原来的），上级评论变了才按 WordPress 的规则核对；
-/// 访客评论的名字 / 邮箱 / 网址先在这里逐项核对，其余交给 <see cref="ICommentStore.SaveAsync"/>。请求作用域。
+/// WordPress：同一篇内容下最近 100 条，已批准的评论只能挂在已批准的下面，不含自己和自己的回复，连同回复超过「讨论」设置嵌套层数的不列），以及「移动至回收站」回到哪里。
+/// 保存照 edit_comment()：年月日时分和打开时不一样才改提交时间（秒取原来的），上级评论变了才按 WordPress 的规则核对（含嵌套关着不能换、换过去会超过层数）；
+/// 访客评论的名字 / 邮箱 / 网址先在这里逐项核对，其余交给 <see cref="ICommentStore.SaveAsync"/>。comment.php 的另一种页面——审核确认页
+/// （approve / trash / spam / delete）——见 <see cref="LoadModerateAsync"/>。请求作用域。
 /// </summary>
 /// <param name="comments">评论存储。</param>
 /// <param name="contents">内容存储。</param>
@@ -136,6 +199,7 @@ public abstract record CommentEditOutcome
 /// <param name="authorizer">内容授权（「回应给」能不能链到编辑页）。</param>
 /// <param name="clock">站点时区。</param>
 /// <param name="site">站点信息（前台地址写成完整网址）。</param>
+/// <param name="options">站点选项（「讨论」设置的嵌套层数）。</param>
 public sealed partial class CommentEditService(
     ICommentStore comments,
     IContentStore contents,
@@ -143,8 +207,15 @@ public sealed partial class CommentEditService(
     IPermalinkRouter permalinks,
     IContentAuthorizer authorizer,
     AdminClock clock,
-    ISiteInfo site)
+    ISiteInfo site,
+    ISiteOptions options)
 {
+    /// <summary>无法换上级：嵌套关着（WordPress 原话）。</summary>
+    public const string ThreadingDisabledMessage = "由于嵌套评论已禁用，因此无法更改评论的上级。";
+
+    /// <summary>无法换上级：连同回复会超过嵌套层数（WordPress 原话）。</summary>
+    public const string TooDeepMessage = "无法将评论移至此处，因为该评论或其回复会超过最大嵌套层级。";
+
     /// <summary>「上级评论」最多列多少条（WordPress 同样只取最近 100 条）。</summary>
     public const int ParentLimit = 100;
 
@@ -183,6 +254,73 @@ public sealed partial class CommentEditService(
         return await BuildAsync(comment, FromComment(comment) with { ReferredBy = referredBy }, principal, [], Empty, cancellationToken);
     }
 
+    /// <summary>
+    /// 审核确认页（comment.php 的 approve / trash / spam / delete）：「注意：」一句、评论眼下不是待审时「此评论当前……」一句、
+    /// 作者 / 邮箱 / 网址 / 回复至 / 提交在 / 评论一张表，主按钮提交到评论动作端点（不在回收站、也不是垃圾的评论「删除」照 wp_delete_comment() 只移到回收站）。
+    /// 要做的和眼下的状态一样时给 <see cref="CommentModerateModel.SameUrl"/>。
+    /// </summary>
+    /// <param name="id">评论 ID。</param>
+    /// <param name="action">要做的。</param>
+    /// <param name="principal">当前用户。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>页面数据；评论不存在或动作不认识为 <see langword="null"/>。</returns>
+    public async Task<CommentModerateModel?> LoadModerateAsync(long id, string? action, ClaimsPrincipal principal, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(principal);
+        (string Caution, string Button, string? Target)? texts = action switch
+        {
+            CommentListService.Actions.Approve => ("您正在批准以下评论：", "批准评论", CommentStatus.Approved),
+            CommentListService.Actions.Trash => ("您将移动以下评论到回收站：", "移动至回收站", CommentStatus.Trashed),
+            CommentListService.Actions.Spam => ("您将标记以下评论为垃圾评论：", "标记为垃圾评论", CommentStatus.Spam),
+            CommentListService.Actions.Delete => ("您将删除以下评论：", "永久删除评论", null),
+            _ => null,
+        };
+        if (texts is not { } chosen || await comments.GetAsync(id, cancellationToken) is not { } comment)
+        {
+            return null;
+        }
+
+        var content = await contents.GetAsync(comment.ContentId, cancellationToken);
+        var type = content is null ? null : types.Find(content.Type);
+        var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true || permalinks.PermalinkFor(content) is not { } path ? null : site.Current.Url.TrimEnd('/') + path;
+        var parent = comment.ParentId is { } parentId ? await comments.GetAsync(parentId, cancellationToken) : null;
+        var canEdit = content is not null && type is { ShowInAdmin: true } && await authorizer.CanAsync(principal, ContentOperation.Edit, content, cancellationToken);
+        var key = comment.Id.ToString(CultureInfo.InvariantCulture);
+        // 同 deletecomment 调的 wp_delete_comment()（不带 $force_delete）：不在回收站、也不是垃圾的评论只移到回收站，
+        // 页面照旧是「您将删除以下评论：」与「永久删除评论」，主按钮提交的是 trash
+        var submit = action == CommentListService.Actions.Delete && comment.Status is not (CommentStatus.Trashed or CommentStatus.Spam)
+            ? CommentListService.Actions.Trash
+            : action!;
+        return new CommentModerateModel
+        {
+            Comment = comment,
+            Action = submit,
+            Caution = chosen.Caution,
+            Button = chosen.Button,
+            Current = comment.Status switch
+            {
+                CommentStatus.Approved => "此评论当前已获准。",
+                CommentStatus.Spam => "此评论当前已被标记为垃圾评论。",
+                CommentStatus.Trashed => "此评论当前在回收站中。",
+                _ => null,
+            },
+            // 同 comment.php 开头：内容在回收站里的评论不能动
+            Blocked = content?.Status == ContentStatus.Trashed ? ContentTrashedMessage : null,
+            AuthorName = AuthorOf(comment),
+            AuthorEmail = comment.AuthorEmail is { Length: > 0 } email ? email : null,
+            AuthorUrl = comment.AuthorUrl is { Length: > 0 } url ? url : null,
+            ContentTitle = content is null ? "" : string.IsNullOrEmpty(content.Title) ? "(无标题)" : content.Title,
+            ContentEditUrl = canEdit ? AdminPaths.ContentEdit(content!.Type, content.Id) : null,
+            ParentName = parent is null ? null : AuthorOf(parent),
+            ParentUrl = parent is null ? null : Link(contentUrl, parent),
+            // WordPress 简体中文：%1$s %2$s，日期 Y-m-d、时间 ag:i（「2026-10-26 上午9:05」）
+            Submitted = clock.Write(comment.CreatedAt, "yyyy-MM-dd") + " " + clock.Write(comment.CreatedAt, "tth:mm"),
+            Permalink = comment.Status == CommentStatus.Approved ? Link(contentUrl, comment) : null,
+            ReturnUrl = action == CommentListService.Actions.Approve ? ListPath + "?content=" + comment.ContentId.ToString(CultureInfo.InvariantCulture) : ListPath,
+            SameUrl = chosen.Target == comment.Status ? ListPath + "?same=" + key : null,
+        };
+    }
+
     /// <summary>保存没通过：用用户填的值重新组装页面。</summary>
     /// <param name="comment">正在编辑的评论。</param>
     /// <param name="input">表单值。</param>
@@ -218,7 +356,10 @@ public sealed partial class CommentEditService(
             Day = Raw(form, "jj").Trim(),
             Hour = Raw(form, "hh").Trim(),
             Minute = Raw(form, "mn").Trim(),
-            ParentId = long.TryParse(Raw(form, "parent"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parent) && parent > 0 ? parent : 0,
+            // 嵌套关着时页面不画上级下拉（同 WordPress 不提交 comment_parent）：没有这一项就是不改
+            ParentId = !form.ContainsKey("parent")
+                ? comment.ParentId ?? 0
+                : long.TryParse(Raw(form, "parent"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parent) && parent > 0 ? parent : 0,
             Version = int.TryParse(Raw(form, "version"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var version) ? version : comment.Version,
             ReferredBy = AdminPaths.Local(Raw(form, "referredby")),
         };
@@ -376,6 +517,7 @@ public sealed partial class CommentEditService(
         var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true || permalinks.PermalinkFor(content) is not { } path ? null : site.Current.Url.TrimEnd('/') + path;
         var parent = comment.ParentId is { } parentId ? await comments.GetAsync(parentId, cancellationToken) : null;
         var canEdit = content is not null && type is { ShowInAdmin: true } && await authorizer.CanAsync(principal, ContentOperation.Edit, content, cancellationToken);
+        var depth = await ThreadDepthAsync(cancellationToken);
         return new CommentEditModel
         {
             Comment = comment,
@@ -387,7 +529,8 @@ public sealed partial class CommentEditService(
             Submitted = clock.Local(comment.CreatedAt).DateTime,
             ParentName = parent is null ? null : AuthorOf(parent),
             ParentUrl = parent is { Status: CommentStatus.Approved } ? Link(contentUrl, parent) : null,
-            Parents = await ParentsAsync(comment, parent, cancellationToken),
+            Parents = depth > 1 ? await ParentsAsync(comment, parent, depth, cancellationToken) : [],
+            CanChangeParent = depth > 1,
             ReturnUrl = ReturnUrl(comment, input.ReferredBy),
             Errors = errors,
             FieldErrors = fieldErrors,
@@ -396,22 +539,45 @@ public sealed partial class CommentEditService(
 
     /// <summary>
     /// 「上级评论」的候选（照 edit-form-comment.php）：同一篇内容下按时间取最近 100 条再按先后排，已批准的评论只列已批准的，待审 / 垃圾的另列待审的；
-    /// 去掉自己和自己的回复（回复跟着它一起挪）；现在的上级不在里面（比如已被标为垃圾）时补在最后。NetPress 没有「嵌套层级」设置，不按层级筛。
+    /// 去掉自己和自己的回复（回复跟着它一起挪）；候选的层数加上这条评论连同回复的高度超过「讨论」设置的嵌套层数的不列（层数与高度都只在这 100 条里数，同 WordPress）；
+    /// 现在的上级不在里面（比如已被标为垃圾）时补在最后。
     /// </summary>
-    private async Task<IReadOnlyList<CommentEditParent>> ParentsAsync(Comment comment, Comment? parent, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<CommentEditParent>> ParentsAsync(Comment comment, Comment? parent, int maxDepth, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> statuses = comment.Status == CommentStatus.Approved ? [CommentStatus.Approved] : [CommentStatus.Approved, CommentStatus.Pending];
         var page = await comments.QueryAsync(new CommentQuery { ContentId = comment.ContentId, Statuses = statuses, Order = CommentOrder.NewestFirst, PageSize = ParentLimit }, cancellationToken);
         var items = page.Items.Reverse().ToList();
+        var byId = items.ToDictionary(static c => c.Id);
         var children = items.Where(static c => c.ParentId is not null).ToLookup(static c => c.ParentId!.Value);
+        // 一层一层往下走：走到的都是自己的回复，走了几层就是这棵子树的高度
         var excluded = new HashSet<long> { comment.Id };
+        var height = 1;
         var level = new List<long> { comment.Id };
-        while (level.Count > 0)
+        while (true)
         {
             level = [.. level.SelectMany(id => children[id]).Select(static c => c.Id).Where(excluded.Add)];
+            if (level.Count == 0)
+            {
+                break;
+            }
+
+            height++;
         }
 
-        var options = items.Where(c => !excluded.Contains(c.Id)).Select(Option).ToList();
+        // 候选自己的层数：顺着上级往上数（只数这 100 条里的；防成环）
+        int DepthOf(Comment candidate)
+        {
+            var depth = 1;
+            var seen = new HashSet<long> { candidate.Id };
+            for (var up = candidate.ParentId; up is { } id && byId.TryGetValue(id, out var ancestor) && seen.Add(id); up = ancestor.ParentId)
+            {
+                depth++;
+            }
+
+            return depth;
+        }
+
+        var options = items.Where(c => !excluded.Contains(c.Id) && DepthOf(c) + height <= maxDepth).Select(Option).ToList();
         if (parent is not null && options.All(o => o.Id != parent.Id))
         {
             options.Add(Option(parent));
@@ -420,9 +586,19 @@ public sealed partial class CommentEditService(
         return options;
     }
 
+    /// <summary>「讨论」设置的嵌套层数（1 为不嵌套）。</summary>
+    private async Task<int> ThreadDepthAsync(CancellationToken cancellationToken) =>
+        Math.Max((await options.DiscussionAsync(cancellationToken)).ThreadDepth, 1);
+
     /// <summary>新的上级评论不行的原因（WordPress edit_comment() 的几句话）；可以为 <see langword="null"/>。</summary>
     private async Task<string?> ParentErrorAsync(Comment comment, long parentId, string status, CancellationToken cancellationToken)
     {
+        var maxDepth = await ThreadDepthAsync(cancellationToken);
+        if (maxDepth <= 1)
+        {
+            return ThreadingDisabledMessage;
+        }
+
         if (parentId == comment.Id)
         {
             return "评论不能是对其本身的回复。";
@@ -435,9 +611,10 @@ public sealed partial class CommentEditService(
             return "无效上级评论。";
         }
 
-        // 顺着新上级往上走，碰到自己就是挂到了自己的回复下面（会成环）
+        // 顺着新上级往上走，碰到自己就是挂到了自己的回复下面（会成环）；走了几层就是新上级的层数
         var seen = new HashSet<long> { parent.Id };
         var ancestor = parent;
+        var parentDepth = 1;
         while (ancestor.ParentId is { } up)
         {
             if (up == comment.Id)
@@ -450,10 +627,44 @@ public sealed partial class CommentEditService(
                 break;
             }
 
+            parentDepth++;
             ancestor = next;
         }
 
-        return null;
+        // 回复跟着它一起挪，整棵子树都要在层数以内：一层一层量子树的高度（各种状态的回复都算，同 WordPress 的 status=any），放不下就停
+        return parentDepth + await SubtreeHeightAsync(comment, maxDepth - parentDepth, cancellationToken) > maxDepth ? TooDeepMessage : null;
+    }
+
+    /// <summary>
+    /// 这条评论连同回复的高度（只有自己为 1），量到超过 <paramref name="limit"/> 就停（数据里有环也停得下来）。
+    /// 评论查询一次只能按一个上级筛，所以把这篇内容下的评论按页读出来，在内存里一层一层往下走。
+    /// </summary>
+    private async Task<int> SubtreeHeightAsync(Comment comment, int limit, CancellationToken cancellationToken)
+    {
+        var all = new List<Comment>();
+        for (var page = 1; ; page++)
+        {
+            var batch = await comments.QueryAsync(new CommentQuery { ContentId = comment.ContentId, Page = page, PageSize = CommentQuery.MaxPageSize }, cancellationToken);
+            all.AddRange(batch.Items);
+            if (batch.Items.Count == 0 || page >= batch.TotalPages)
+            {
+                break;
+            }
+        }
+
+        var children = all.Where(static c => c.ParentId is not null).ToLookup(static c => c.ParentId!.Value);
+        var height = 1;
+        var level = new List<long> { comment.Id };
+        while (level.Count > 0 && height <= limit)
+        {
+            level = [.. level.SelectMany(id => children[id]).Select(static c => c.Id)];
+            if (level.Count > 0)
+            {
+                height++;
+            }
+        }
+
+        return height;
     }
 
     private static CommentEditParent Option(Comment comment)

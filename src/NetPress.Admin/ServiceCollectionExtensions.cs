@@ -88,6 +88,8 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<TemplateEditorService>();
             shell.AddScoped<ThemeSettingsService>();
             shell.AddScoped<ThemeListService>();
+            shell.AddScoped<ThemeInstallService>();
+            shell.AddScoped<AdminAuditTrail>();
             shell.AddScoped<RoleListService>();
             shell.AddScoped<UserEditService>();
             shell.AddScoped<AccountService>();
@@ -221,6 +223,8 @@ public static class ServiceCollectionExtensions
                 components.AddAdditionalAssemblies([.. catalog.Assemblies]);
             }
 
+            // 收包的两张上传表单（安装插件、安装主题页）：请求体上限按包大小上限放开（Kestrel 缺省 30,000,000 字节，比包上限小）
+            var uploadLimit = Endpoints.PackageUploadLimit.For(endpoints.ServiceProvider.GetService<IOptions<PluginOptions>>()?.Value);
             components.Add(builder =>
             {
                 var component = builder.Metadata.OfType<ComponentTypeMetadata>().FirstOrDefault()?.Type;
@@ -232,6 +236,11 @@ public static class ServiceCollectionExtensions
                         http.Response.StatusCode = StatusCodes.Status404NotFound;
                         return Task.CompletedTask;
                     };
+                }
+
+                if (component == typeof(Components.Pages.PluginInstallPage) || component == typeof(Components.Pages.ThemeInstallPage))
+                {
+                    builder.Metadata.Add(uploadLimit);
                 }
             });
         }

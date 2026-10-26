@@ -75,7 +75,7 @@ public sealed class ShellHost : IAsyncDisposable
     private readonly SemaphoreSlim _reload = new(1, 1);
     private readonly List<WeakReference> _retired = [];
     private readonly IPluginStateStore _states;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<ShellContext>>> _previews = new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<PreviewKey, Lazy<Task<ShellContext>>> _previews = new();
     private ShellContext? _current;
     private int _disposed;
 
@@ -116,6 +116,9 @@ public sealed class ShellHost : IAsyncDisposable
 
     /// <summary>安全模式的情况；正常时为 <see langword="null"/>。</summary>
     public SafeModeInfo? SafeMode { get; private set; }
+
+    /// <summary>给 <see cref="ShellSwitch"/> 记日志用。</summary>
+    internal ILogger Logger => _logger;
 
     /// <summary>取当前 Shell 并进入（请求计数 +1）；撞上正在下线的 Shell 就重取。调用方用完必须 <see cref="ShellContext.Exit"/>。</summary>
     /// <returns>已进入的 Shell。</returns>
@@ -207,25 +210,74 @@ public sealed class ShellHost : IAsyncDisposable
     /// <param name="themeId">候选主题。</param>
     /// <param name="cancellationToken">取消令牌（只取消等待，不取消构建）。</param>
     /// <returns>预览 Shell。</returns>
-    public async Task<ShellContext> GetPreviewAsync(string themeId, CancellationToken cancellationToken = default)
+    public Task<ShellContext> GetPreviewAsync(string themeId, CancellationToken cancellationToken = default) =>
+        GetPreviewAsync(themeId, [], cancellationToken);
+
+    /// <summary>
+    /// 同 <see cref="GetPreviewAsync(string, CancellationToken)"/>，但预览描述里再加上几个插件（主题要求而当前没启用的，见 <see cref="ThemeRequirementResolver"/>）：
+    /// 同 ID 已在描述里的换成给的版本。缓存键带上这些插件，加不加、加哪些各是一个预览 Shell。
+    /// </summary>
+    /// <param name="themeId">候选主题。</param>
+    /// <param name="extraPlugins">预览时一并启用的插件。</param>
+    /// <param name="cancellationToken">取消令牌（只取消等待，不取消构建）。</param>
+    /// <returns>预览 Shell。</returns>
+    public async Task<ShellContext> GetPreviewAsync(string themeId, IReadOnlyList<PluginRef> extraPlugins, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
+        ArgumentNullException.ThrowIfNull(extraPlugins);
         var current = Current;
-        var key = $"{current.Descriptor.Version}:{themeId}";
-        var lazy = _previews.GetOrAdd(key, _ => new Lazy<Task<ShellContext>>(() => BuildPreviewAsync(current.Descriptor with { Theme = themeId }, themeId)));
+        var extras = extraPlugins.GroupBy(static p => p.Id, StringComparer.Ordinal).Select(static g => g.Last()).OrderBy(static p => p.Id, StringComparer.Ordinal).ToList();
+        var key = new PreviewKey(current.Descriptor.Version, themeId, string.Join(",", extras.Select(static p => $"{p.Id}@{p.Version.ToNormalizedString()}")));
+        var lazy = _previews.GetOrAdd(key, _ =>
+        {
+            var plugins = current.Descriptor.Plugins.Where(p => !extras.Any(e => e.Id == p.Id)).Concat(extras).ToList();
+            return new Lazy<Task<ShellContext>>(() => BuildPreviewAsync(current.Descriptor with { Theme = themeId, Plugins = plugins }, themeId));
+        });
         try
         {
             return await lazy.Value.WaitAsync(cancellationToken);
         }
         catch (ShellBuildException)
         {
-            _previews.TryRemove(new KeyValuePair<string, Lazy<Task<ShellContext>>>(key, lazy));
+            _previews.TryRemove(new KeyValuePair<PreviewKey, Lazy<Task<ShellContext>>>(key, lazy));
             throw;
         }
     }
 
     /// <summary>当前有几个预览 Shell（含正在构建的）。</summary>
     public int PreviewCount => _previews.Count;
+
+    /// <summary>
+    /// 下线某个主题的全部预览 Shell（不同描述版本、不同附加插件的都算）：未启用的主题被更新、替换或删除后调用，下次预览按新文件重建。
+    /// 只按预览描述里的主题 ID 匹配；以它为父主题的子主题的预览要调用方逐个丢。当前 Shell 重建时全部预览本来就会下线。
+    /// </summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <returns>丢掉了几个。</returns>
+    public int DropPreviews(string themeId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
+        var dropped = 0;
+        foreach (var entry in _previews.ToArray())
+        {
+            if (!string.Equals(entry.Key.ThemeId, themeId, StringComparison.Ordinal) || !_previews.TryRemove(entry))
+            {
+                continue;
+            }
+
+            dropped++;
+            if (entry.Value.IsValueCreated)
+            {
+                _ = RetirePreviewAsync(entry.Value.Value);
+            }
+        }
+
+        if (dropped > 0)
+        {
+            ShellLog.ThemePreviewsDropped(_logger, themeId, dropped);
+        }
+
+        return dropped;
+    }
 
     private async Task<ShellContext> BuildPreviewAsync(ShellDescriptor descriptor, string themeId)
     {
@@ -490,4 +542,7 @@ public sealed class ShellHost : IAsyncDisposable
             TaskScheduler.Default);
         return detached.Task;
     }
+
+    /// <summary>预览缓存键：描述版本、主题、附加插件（<c>id@version</c> 排序后逗号连接）。</summary>
+    private readonly record struct PreviewKey(long Version, string ThemeId, string Extras);
 }

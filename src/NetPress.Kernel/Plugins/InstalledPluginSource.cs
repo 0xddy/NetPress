@@ -23,8 +23,19 @@ public sealed class InstalledPluginSource(IOptions<PluginOptions> options, ILogg
         var descriptors = new List<PluginDescriptor>();
         foreach (var pluginDirectory in Directory.EnumerateDirectories(root).Order(StringComparer.Ordinal))
         {
+            if (Path.GetFileName(pluginDirectory).StartsWith('.'))
+            {
+                continue;
+            }
+
             foreach (var versionDirectory in Directory.EnumerateDirectories(pluginDirectory).Order(StringComparer.Ordinal))
             {
+                // 点开头的是包管线的暂存目录与待删的旧目录（.{版本}.staging-* / .{版本}.old-*）
+                if (Path.GetFileName(versionDirectory).StartsWith('.'))
+                {
+                    continue;
+                }
+
                 var manifest = Path.Combine(versionDirectory, "plugin.json");
                 if (!File.Exists(manifest))
                 {

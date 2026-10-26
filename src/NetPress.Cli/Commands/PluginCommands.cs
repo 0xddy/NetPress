@@ -1,5 +1,7 @@
 using System.CommandLine;
 using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Shells;
 using NuGet.Versioning;
 
@@ -121,7 +123,10 @@ internal static class PluginCommands
         return command;
     }
 
-    /// <summary>停用插件：依赖它的已启用插件要么一并停用，要么拒绝（否则下次构建会在 Resolve 步失败）。</summary>
+    /// <summary>
+    /// 停用插件：依赖它的已启用插件要么一并停用，要么拒绝（否则下次构建会在 Resolve 步失败）；
+    /// 当前主题链（<c>requires.plugins</c>）要的插件不能停用（一并停用的依赖者也算），同后台与 REST。
+    /// </summary>
     private static async Task<int> DisableAsync(CliRuntime runtime, string pluginId, bool withDependents, CancellationToken cancellationToken)
     {
         await runtime.Catalog.RefreshAsync(cancellationToken);
@@ -134,6 +139,21 @@ internal static class PluginCommands
         }
 
         var dependents = PluginDependents.Of(runtime.Catalog, descriptor, pluginId);
+        if (descriptor.Theme is { Length: > 0 } activeTheme)
+        {
+            var required = ThemeRequirementResolver.RequiredPluginsOf(activeTheme, runtime.Themes);
+            foreach (var removing in withDependents ? [pluginId, .. dependents] : new List<string> { pluginId })
+            {
+                if (required.TryGetValue(removing, out var declaredBy))
+                {
+                    var declaring = string.IsNullOrWhiteSpace(declaredBy.Name) ? declaredBy.Id : declaredBy.Name;
+                    var by = declaredBy.Id == activeTheme ? $"当前主题「{declaring}」" : $"当前主题 {activeTheme} 的父主题「{declaring}」";
+                    await runtime.Error.WriteLineAsync($"{by}需要插件 {removing}，切换到别的主题（theme use）之前不能停用它");
+                    return CliApp.Failed;
+                }
+            }
+        }
+
         if (dependents.Count > 0 && !withDependents)
         {
             await runtime.Error.WriteLineAsync($"停用 {pluginId} 会让依赖它的插件启动失败：{string.Join("、", dependents)}；加 --with-dependents 一并停用");
@@ -167,8 +187,9 @@ internal static class PluginCommands
     }
 }
 
-/// <summary><c>netpress theme list / use</c>：纯文件主题切换只改站点描述（宿主重建 Shell 时换模板）；
-/// 加上 <c>theme template / region</c>（用户覆盖层、区域内容）与 <c>theme option / variation / styles</c>（选项值、风格变体、用户全局样式）。</summary>
+/// <summary><c>netpress theme list / use</c>：纯文件主题切换只改站点描述（宿主重建 Shell 时换模板），切换前核对主题的 <c>requires.*</c>；
+/// 加上 <c>theme template / region</c>（用户覆盖层、区域内容）、<c>theme option / variation / styles</c>（选项值、风格变体、用户全局样式）
+/// 与主题包的 <c>install / delete / installed / search / updates / update / pack</c>（见 <see cref="ThemePackageCommands"/>）。</summary>
 internal static class ThemeCommands
 {
     public static Command Create(CommandContext context)
@@ -176,6 +197,13 @@ internal static class ThemeCommands
         var theme = new Command("theme", "主题管理");
         theme.Subcommands.Add(List(context));
         theme.Subcommands.Add(Use(context));
+        theme.Subcommands.Add(ThemePackageCommands.Install(context));
+        theme.Subcommands.Add(ThemePackageCommands.Delete(context));
+        theme.Subcommands.Add(ThemePackageCommands.Installed(context));
+        theme.Subcommands.Add(ThemePackageCommands.Search(context));
+        theme.Subcommands.Add(ThemePackageCommands.Updates(context));
+        theme.Subcommands.Add(ThemePackageCommands.Update(context));
+        theme.Subcommands.Add(ThemePackageCommands.Pack(context));
         theme.Subcommands.Add(ThemeContentCommands.Templates(context));
         theme.Subcommands.Add(ThemeContentCommands.Regions(context));
         theme.Subcommands.Add(ThemeSettingsCommands.Options(context));
@@ -184,19 +212,84 @@ internal static class ThemeCommands
         return theme;
     }
 
+    /// <summary>
+    /// 切换主题：核对主题链的要求（<see cref="ThemeRequirementResolver"/>，与后台、REST 的启用同一套）——父主题缺失、NetPress 版本不够、
+    /// 必需插件没装或版本不符时列出原因并拒绝；必需插件装着而没启用的随主题一并启用。构建候选 Shell 校验后写库。<c>theme use</c> 与 <c>theme install --activate</c> 共用。
+    /// </summary>
+    /// <param name="runtime">运行时。</param>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>退出码。</returns>
+    public static async Task<int> UseAsync(CliRuntime runtime, string themeId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        if (runtime.Themes.Find(themeId) is not { } theme)
+        {
+            var install = runtime.Themes.InstallRoot is { } installRoot ? $"，安装目录 {installRoot}" : "";
+            await runtime.Error.WriteLineAsync($"主题 {themeId} 不存在（主题目录 {runtime.Themes.Root}{install}）。");
+            return CliApp.Failed;
+        }
+
+        await runtime.Catalog.RefreshAsync(cancellationToken);
+        var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
+        var resolution = ThemeRequirementResolver.Resolve(descriptor, themeId, runtime.Themes, runtime.Catalog);
+        if (descriptor.Theme == themeId && (!resolution.Satisfied || resolution.AutoEnabled.Count == 0))
+        {
+            await runtime.Output.WriteLineAsync($"当前主题已经是 {themeId}。");
+            return CliApp.Ok;
+        }
+
+        var name = string.IsNullOrWhiteSpace(theme.Manifest.Name) ? themeId : theme.Manifest.Name;
+        if (!resolution.Satisfied)
+        {
+            await runtime.Error.WriteLineAsync($"无法启用主题「{name}」：");
+            foreach (var missing in resolution.Missing)
+            {
+                await runtime.Error.WriteLineAsync($"  [{missing.Code}] {missing.Message}");
+            }
+
+            await runtime.Error.WriteLineAsync("站点描述未改动。");
+            return CliApp.Failed;
+        }
+
+        var next = resolution.Next;
+        if (!await runtime.ActivateAsync(next, cancellationToken))
+        {
+            await runtime.Error.WriteLineAsync("站点描述未改动。");
+            return CliApp.Failed;
+        }
+
+        await runtime.Descriptors.SaveAsync(next, CancellationToken.None);
+        await runtime.Output.WriteLineAsync($"已切换到主题 {themeId}；{DescriptorTools.Summarize(next)}。");
+        if (resolution.AutoEnabled.Count > 0)
+        {
+            await runtime.Output.WriteLineAsync($"已一并启用主题「{name}」所需的插件：{string.Join("、", resolution.AutoEnabled.Select(static p => p.Id))}。");
+        }
+
+        return CliApp.Ok;
+    }
+
     private static Command List(CommandContext context)
     {
-        var command = new Command("list", "列出主题目录里的主题");
+        var command = new Command("list", "列出主题（随部署的与装进安装根的）");
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
             var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
             await runtime.Output.WriteLineAsync($"主题目录：{runtime.Themes.Root}");
+            await runtime.Output.WriteLineAsync($"主题安装目录：{runtime.Themes.InstallRoot ?? "（未配置 Themes:InstallDirectory）"}");
             foreach (var info in runtime.Themes.List())
             {
                 var mark = info.Id == descriptor.Theme ? "当前" : "    ";
+                var origin = info.Origin == ThemeOrigin.Installed ? "已安装" : "随部署";
                 var parent = info.Manifest.Parent is { } p ? $"，父主题 {p}" : "";
-                await runtime.Output.WriteLineAsync($"  [{mark}] {info.Id} {info.Manifest.Version} {info.Manifest.Name}{parent}");
+                var shadows = info.ShadowsBundled ? "，遮住了随部署的同名主题" : "";
+                await runtime.Output.WriteLineAsync($"  [{mark}] {info.Id} {info.Manifest.Version} {info.Manifest.Name}  {origin}{parent}{shadows}");
+            }
+
+            foreach (var problem in runtime.Themes.Problems())
+            {
+                await runtime.Output.WriteLineAsync($"  [损坏] {problem.Id}（{problem.Directory}）：{problem.Message}");
             }
 
             return CliApp.Ok;
@@ -207,34 +300,12 @@ internal static class ThemeCommands
     private static Command Use(CommandContext context)
     {
         var id = new Argument<string>("id") { Description = "主题 ID" };
-        var command = new Command("use", "切换主题");
+        var command = new Command("use", "切换主题（核对主题的要求，要的插件已装就一并启用）");
         command.Arguments.Add(id);
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
-            var themeId = parse.GetValue(id)!;
-            if (runtime.Themes.Find(themeId) is null)
-            {
-                await runtime.Error.WriteLineAsync($"主题 {themeId} 不存在（主题目录 {runtime.Themes.Root}）。");
-                return CliApp.Failed;
-            }
-
-            var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
-            if (descriptor.Theme == themeId)
-            {
-                await runtime.Output.WriteLineAsync($"当前主题已经是 {themeId}。");
-                return CliApp.Ok;
-            }
-
-            var next = descriptor with { Version = descriptor.Version + 1, Theme = themeId };
-            if (!await runtime.ActivateAsync(next, cancellationToken))
-            {
-                return CliApp.Failed;
-            }
-
-            await runtime.Descriptors.SaveAsync(next, CancellationToken.None);
-            await runtime.Output.WriteLineAsync($"已切换到主题 {themeId}；{DescriptorTools.Summarize(next)}。");
-            return CliApp.Ok;
+            return await UseAsync(runtime, parse.GetValue(id)!, cancellationToken);
         });
         return command;
     }

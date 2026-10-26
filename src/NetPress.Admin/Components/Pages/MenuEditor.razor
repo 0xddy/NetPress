@@ -5,7 +5,9 @@
    有脚本时（npui 的 menus 行为，挂在 [data-np-menu-editor]）：拖动排序与缩进、「移动至」与方向键就地挪、改标签时条上的标题跟着变、移除的红底收起动画、
    「添加至菜单」脚本请求后淡入追加、面板里即时搜索与「全选」、批量选择后移除、未保存离开提醒——这些都只改页面，「保存菜单」才提交。
    没有脚本时：「移动至」与「移除」提交这张表单（服务端按同样的规则挪好再存），「添加至菜单」各自提交（直接存），面板搜索回车提交。
-   新建（?new=1，或一个菜单都没有时）照 WordPress：右栏换成只有「菜单名称」和「创建菜单」的编辑区，左栏变灰。 *@
+   新建（?new=1，或一个菜单都没有时）照 WordPress：右栏换成只有「菜单名称」和「创建菜单」的编辑区，左栏变灰。
+   页头下是「编辑菜单 / 管理位置」两个页签；?action=locations 是「管理位置」（每个位置一个下拉，合并语义保存），主题链没声明位置时跳回。
+   编辑页签的「显示选项」是「显示高级菜单属性」（链接目标 / title 属性 / CSS 类 / 链接关系（XFN）/ 描述），缺省全藏、只在有脚本时藏。 *@
 @page "/admin/menus"
 @inherits AdminPage
 @using NetPress.Menus
@@ -33,10 +35,91 @@
 }
 <NpPageHeader Title="菜单" />
 
+@* 页签（nav-tab-wrapper）：「管理位置」只在主题链声明了位置且至少有一个菜单时出现（同 WordPress） *@
+<nav class="np-navtabs pg-menus__tabs" aria-label="次要菜单">
+  <a class="np-navtabs__item" href="@AdminPaths.Menus" aria-current="@(_model.LocationsTab ? null : "page")">编辑菜单</a>
+  @if (_model.ShowLocationsTab)
+  {
+    <a class="np-navtabs__item" href="@LocationsUrl" aria-current="@(_model.LocationsTab ? "page" : null)">管理位置</a>
+  }
+</nav>
+
 @if (_model.Errors.Count > 0)
 {
   <NpErrorSummary Errors="_model.Errors" />
 }
+
+@if (_model.LocationsTab)
+{
+  @* 「管理位置」（nav-menus.php?action=locations）：每个位置一个下拉，「保存更改」合并进已有的指派（没出现的位置不动，「— 选择菜单 —」摘下）。
+     这一页没有「显示选项」。有脚本时下拉改了，「编辑」链接只在选回原来的菜单时显示（nav-menu.js） *@
+  <p class="pg-menus__locations-intro">@(_model.Assignments.Count == 1 ? "您的主题支持一个菜单，请选择您希望使用的菜单。" : "您的主题支持 " + Str(_model.Assignments.Count) + " 个菜单，请分别选择您希望在每一处出现的菜单。")</p>
+  <div class="pg-menus__locations" id="np-menu-locations-wrap">
+    <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" data-np-menu-locations>
+      <AntiforgeryToken />
+      <input type="hidden" name="action" value="locations" />
+      @* 防伪令牌过期、没有能力时也回到这个页签 *@
+      <input type="hidden" name="returnUrl" value="@LocationsUrl" />
+      <table class="np-table np-table--fixed pg-menus__locations-table" id="np-menu-locations-table">
+        <thead>
+          <tr>
+            <th scope="col" class="pg-menus__locations-col">菜单位置</th>
+            <th scope="col">已指派的菜单</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var row in _model.Assignments)
+          {
+            var selectId = "locations-" + row.Key;
+            <tr>
+              <td class="pg-menus__location-title"><label for="@selectId">@row.Label</label></td>
+              <td class="pg-menus__location-menus">
+                <select class="np-select" name="@("assign." + row.Key)" id="@selectId" data-np-menu-assign>
+                  <option value="0">— 选择菜单 —</option>
+                  @foreach (var option in _model.MenuOptions)
+                  {
+                    var current = row.MenuId is { } assigned && option.Value == Str(assigned);
+                    <option value="@option.Value" selected="@current" data-np-orig="@(current ? "true" : null)">@option.Label</option>
+                  }
+                </select>
+                <div class="pg-menus__location-links">
+                  @if (row.MenuId is { } menuId)
+                  {
+                    <span class="pg-menus__location-edit" data-np-menu-assign-edit="@selectId">
+                      <a href="@(AdminPaths.Menus + "?menu=" + Str(menuId))"><span aria-hidden="true">编辑</span><span class="np-sr">编辑选中的菜单</span></a>
+                    </span>
+                  }
+                  <span class="pg-menus__location-add">
+                    <a href="@(AdminPaths.Menus + "?new=1&use-location=" + Uri.EscapeDataString(row.Key))">使用新菜单</a>
+                  </span>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="pg-menus__locations-controls">
+        <button type="submit" class="np-btn np-btn--primary">保存更改</button>
+      </p>
+    </form>
+  </div>
+  return;
+}
+
+@* 显示选项（WordPress 的 wp_nav_menu_manage_columns）：「显示高级菜单属性」五个开关，缺省全藏；存在 np_screen_menus 里，脚本当场显隐 *@
+<SectionContent SectionName="@AdminSections.ScreenMeta">
+  <NpScreenMeta>
+    <fieldset class="np-fieldset" data-np-menu-screen="@ScreenKey" data-np-screen-save="@Endpoints.ScreenOptionsEndpoints.Path">
+      <legend class="np-screen-meta__legend">显示高级菜单属性</legend>
+      <div class="np-screen-meta__row">
+        @foreach (var (column, columnLabel) in AdvancedColumns)
+        {
+          <label class="np-check" for="@(column + "-hide")"><input type="checkbox" id="@(column + "-hide")" name="@(column + "-hide")" value="@column" checked="@(!_hidden.Contains(column))" data-np-menu-column />@columnLabel</label>
+        }
+      </div>
+    </fieldset>
+  </NpScreenMeta>
+</SectionContent>
 
 @* 选菜单（.manage-menus）：只有一个菜单时是一句话 + 「创建一个新菜单」链接 *@
 <div class="pg-menus__manage">
@@ -202,6 +285,11 @@
         <AntiforgeryToken />
         <input type="hidden" name="action" value="create" />
         <input type="hidden" name="returnUrl" value="@_model.CloseUrl" />
+        @if (_model.UseLocation is { } useLocation)
+        {
+          @* 「管理位置」里点的「使用新菜单」：建好就挂到这个位置 *@
+          <input type="hidden" name="use-location" value="@useLocation" />
+        }
         <div class="pg-menus__head">
           <label for="np-menu-new-name">菜单名称</label>
           <input class="np-input" id="np-menu-new-name" name="name" required maxlength="200" autofocus aria-describedby="np-menu-name-desc" />
@@ -220,7 +308,8 @@
     }
     else
     {
-      <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="np-menu-save" class="pg-menus__edit" data-np-menu-editor data-np-confirm-leave="离开这个页面，您所做的更改将丢失。">
+      @* data-np-menu-hidden：「显示选项」里没勾的高级属性，只在有脚本时藏（:root.np-js，见 media-settings.css），没有脚本时全都显示（同 WordPress） *@
+      <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="np-menu-save" class="pg-menus__edit" data-np-menu-editor data-np-menu-hidden="@string.Join(' ', AdvancedColumns.Select(static c => c.Id).Where(_hidden.Contains))" data-np-confirm-leave="离开这个页面，您所做的更改将丢失。">
         <AntiforgeryToken />
         <input type="hidden" name="action" value="save" />
         <input type="hidden" name="menu" value="@Str(menu!.Id)" />
@@ -287,7 +376,26 @@
     /// <summary>WordPress 删除菜单前的确认（nav-menu.js）。</summary>
     private const string DeleteWarning = "您将永久删除这一菜单。\n点击「取消」停止，点击「确定」删除。";
 
+    /// <summary>显示选项存在哪个 cookie 键下（<c>np_screen_menus</c>）。</summary>
+    private const string ScreenKey = "menus";
+
+    /// <summary>「管理位置」页签的地址。</summary>
+    private static readonly string LocationsUrl = AdminPaths.Menus + "?action=locations";
+
+    /// <summary>「显示高级菜单属性」的五个开关（WordPress 的列 ID 与 zh_CN 名字，顺序同 wp_nav_menu_manage_columns）。</summary>
+    private static readonly (string Id, string Label)[] AdvancedColumns =
+    [
+        ("link-target", "链接目标"),
+        ("title-attribute", "title 属性"),
+        ("css-classes", "CSS 类"),
+        ("xfn", "链接关系（XFN）"),
+        ("description", "描述"),
+    ];
+
     private MenuEditorModel? _model;
+
+    /// <summary>藏起来的高级属性（没存过显示选项时五个全藏，同 WordPress 第一次进菜单页）。</summary>
+    private IReadOnlySet<string> _hidden = new HashSet<string>(StringComparer.Ordinal);
 
     protected override async Task OnInitializedAsync()
     {
@@ -297,7 +405,17 @@
         }
 
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
-        _model = await Editor.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
+        var model = await Editor.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (model.LocationsTab && model.Assignments.Count == 0)
+        {
+            // 主题没有声明菜单位置：没有「管理位置」可管，回到编辑页签（同 WordPress）
+            Navigation.NavigateTo(AdminPaths.Menus);
+            return;
+        }
+
+        var screen = AdminScreenOptions.Read(HttpContext, ScreenKey);
+        _hidden = screen.IsSaved ? screen.Hidden : AdvancedColumns.Select(static c => c.Id).ToHashSet(StringComparer.Ordinal);
+        _model = model;
     }
 
     private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -311,9 +429,9 @@
 
     private static string Caption(MenuCandidate candidate) => candidate.Note is { } note ? candidate.Label + "（" + note + "）" : candidate.Label;
 
-    /// <summary>GET 表单要原样带上的其它查询串参数（去掉这个表单自己管的，以及新建与上次的错误）。</summary>
+    /// <summary>GET 表单要原样带上的其它查询串参数（去掉这个表单自己管的，以及新建、上次的错误、「使用新菜单」的位置与页签）。</summary>
     private IEnumerable<KeyValuePair<string, string>> Keep(params string[] owned) =>
-        _model!.Query.Hidden().Where(h => h.Key is not ("add" or "new" or "error" or "item") && !owned.Contains(h.Key, StringComparer.Ordinal));
+        _model!.Query.Hidden().Where(h => h.Key is not ("add" or "new" or "error" or "item" or "use-location" or "action") && !owned.Contains(h.Key, StringComparer.Ordinal));
 
     /// <summary>面板底部：「全选」（有脚本才显示，同 WordPress 的 hide-if-no-js）+ 转圈 +「添加至菜单」。</summary>
     private static RenderFragment Controls(string panel, string list) => __builder =>
