@@ -26,7 +26,8 @@ public sealed partial class ThemeRuntime : IDisposable
     /// <summary>Fluid 默认的 <see cref="HtmlEncoder.Default"/> 会把所有非 ASCII 字符（含中文）编成 <c>&amp;#x…;</c> 实体，必须放行全部区域。</summary>
     public static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
 
-    private static readonly HashSet<Type> ViewTypes =
+    /// <summary>模板能看到的视图类型（Fluid 按 snake_case 暴露它们的成员；未放行的引用类型一律 nil）。</summary>
+    internal static readonly HashSet<Type> ViewTypes =
     [
         typeof(SiteView), typeof(RequestView), typeof(ContentView), typeof(PaginationView), typeof(ThemeView), typeof(AuthorView), typeof(TermView), typeof(ImageView), typeof(UserView), typeof(MenuItemView), typeof(CommentView),
         typeof(DateArchiveView), typeof(AttachmentView),
@@ -668,7 +669,7 @@ public sealed partial class ThemeRuntime : IDisposable
             return operation == ContentOperation.Create && await authorizer.CanCreateAsync(page.Principal, arguments.At(1).ToStringValue()) ? BooleanValue.True : BooleanValue.False;
         }
 
-        /// <summary><c>{{ text | excerpt: 120 }}</c>：去掉标签后按字符截断，超出加省略号。</summary>
+        /// <summary><c>{{ title | slugify }}</c>：按站点的 slug 生成器转成 slug；没有生成器（命令行、测试）时小写、非字母数字换成连字符。</summary>
         private static ValueTask<FluidValue> Slugify(FluidValue input, FilterArguments arguments, TemplateContext context)
         {
             var text = input.ToStringValue();

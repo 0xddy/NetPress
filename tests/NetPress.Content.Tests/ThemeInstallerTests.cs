@@ -51,7 +51,8 @@ public sealed class ThemeInstallerTests
 
         // 带程序集而调用方无权（没有 site:plugins）：强制也不行
         var withAssembly = Theme("coded", manifestExtra: """, "assembly": "Coded.dll" """, extra: [("Coded.dll", [0x4d, 0x5a])]);
-        var noAssembly = await installer.InstallAsync(new MemoryStream(withAssembly), new ThemeInstallOptions { AllowAssembly = false, Force = true }, Ct);
+        // 缺省就不许带程序集（带程序集等于执行代码，调用方按 site:plugins 显式打开）
+        var noAssembly = await installer.InstallAsync(new MemoryStream(withAssembly), new ThemeInstallOptions { Force = true }, Ct);
         Assert.False(noAssembly.Succeeded);
         Assert.Contains(noAssembly.Errors, static f => f.Code == "assembly-not-allowed");
         Assert.True(noAssembly.Uploaded!.HasAssembly);
@@ -261,7 +262,7 @@ public sealed class ThemeInstallerTests
 
         // 新版本让 Shell 构建失败（程序集是坏的）：指针换回去，新目录删掉，描述不动，共享存储也是原来那份
         var broken = Theme("live", "1.2.0", manifestExtra: """, "assembly": "Broken.dll" """, extra: [("Broken.dll", Encoding.UTF8.GetBytes("not an assembly"))]);
-        var failed = await installer.InstallAsync(new MemoryStream(broken), new ThemeInstallOptions { Replace = true }, Ct);
+        var failed = await installer.InstallAsync(new MemoryStream(broken), new ThemeInstallOptions { Replace = true, AllowAssembly = true }, Ct);
         Assert.False(failed.Succeeded);
         Assert.Equal(ThemeInstallOutcome.Failed, failed.Outcome);
         Assert.Equal(ShellChangeKind.BuildFailed, failed.Shell!.Kind);

@@ -291,9 +291,9 @@ public sealed record AdminNotice(string Id, AdminNoticeTone Tone, string Title, 
 /// <summary>后台钩子。</summary>
 public static class AdminHooks
 {
-    /// <summary>侧栏菜单组装之后、按能力过滤之前：增删改节点、加角标（评论模块用它挂待审数）。处理器拿到的是可改的树。</summary>
+    /// <summary>侧栏菜单组装之后、按能力过滤之前：增删改节点、加角标（评论模块用它挂待审数）。处理器拿到的是可改的树。相当于 WordPress 的 <c>admin_menu</c>。</summary>
     public static readonly AsyncFilterHook<IList<AdminMenuEntry>, AdminMenuArgs> Menu = new("admin.menu");
 
-    /// <summary>站点级通知：核心先放入安全模式、熔断、可用更新等，插件追加自己的（如「需要配置 API 密钥」）。</summary>
+    /// <summary>站点级通知：核心先放入安全模式、熔断、可用更新等，插件追加自己的（如「需要配置 API 密钥」）。相当于 WordPress 的 <c>admin_notices</c>。</summary>
     public static readonly AsyncFilterHook<IList<AdminNotice>, AdminMenuArgs> Notices = new("admin.notices");
 }

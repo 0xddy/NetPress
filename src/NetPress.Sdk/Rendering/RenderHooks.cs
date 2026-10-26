@@ -11,29 +11,29 @@ public sealed record TemplateSelectedArgs(IRequestContext Request, IReadOnlyList
 /// <summary>模板解析钩子（16「模板层级」）。</summary>
 public static class TemplateHooks
 {
-    /// <summary>候选模板名列表，按优先顺序，不含 <c>templates/</c> 前缀与 <c>.liquid</c> 后缀。插件可增删，比如给自定义路由加 <c>shop-cart</c>。</summary>
+    /// <summary>候选模板名列表，按优先顺序，不含 <c>templates/</c> 前缀与 <c>.liquid</c> 后缀。插件可增删，比如给自定义路由加 <c>shop-cart</c>。相当于 WordPress 的 <c>{type}_template_hierarchy</c>。</summary>
     public static readonly FilterHook<IReadOnlyList<string>, IRequestContext> Candidates = new("template.candidates");
 
-    /// <summary>最终选中的模板路径（如 <c>templates/single-post.liquid</c>），可改。</summary>
+    /// <summary>最终选中的模板路径（如 <c>templates/single-post.liquid</c>），可改。相当于 WordPress 的 <c>template_include</c>。</summary>
     public static readonly FilterHook<string, TemplateSelectedArgs> Selected = new("template.selected");
 }
 
 /// <summary>渲染钩子。<c>{% head %}</c> 与 <c>{% footer %}</c> 输出这两个过滤器累积的 HTML（相当于 <c>wp_head</c> / <c>wp_footer</c>）。</summary>
 public static class RenderHooks
 {
-    /// <summary>追加到 <c>&lt;head&gt;</c> 末尾的 HTML：meta、结构化数据、feed 链接。处理器把自己的片段接在传入值后面；异步、带 <c>HookContext</c>（能查媒体、作者、设置）。</summary>
+    /// <summary>追加到 <c>&lt;head&gt;</c> 末尾的 HTML：meta、结构化数据、feed 链接。处理器把自己的片段接在传入值后面；异步、带 <c>HookContext</c>（能查媒体、作者、设置）。相当于 WordPress 的 <c>wp_head</c>。</summary>
     public static readonly AsyncFilterHook<Html, IRequestContext> Head = new("render.head");
 
-    /// <summary>追加到 <c>&lt;/body&gt;</c> 前的 HTML：脚本、统计代码。异步、带 <c>HookContext</c>。</summary>
+    /// <summary>追加到 <c>&lt;/body&gt;</c> 前的 HTML：脚本、统计代码。异步、带 <c>HookContext</c>。相当于 WordPress 的 <c>wp_footer</c>。</summary>
     public static readonly AsyncFilterHook<Html, IRequestContext> Footer = new("render.footer");
 
-    /// <summary>文档标题（<c>&lt;title&gt;</c>）。</summary>
+    /// <summary>文档标题（<c>&lt;title&gt;</c>）。相当于 WordPress 的 <c>pre_get_document_title</c>。</summary>
     public static readonly FilterHook<string, IRequestContext> Title = new("render.title");
 
-    /// <summary><c>&lt;body&gt;</c> 的 class 列表（空格分隔）。</summary>
+    /// <summary><c>&lt;body&gt;</c> 的 class 列表（空格分隔）。相当于 WordPress 的 <c>body_class</c>。</summary>
     public static readonly FilterHook<string, IRequestContext> BodyClass = new("render.body-class");
 
-    /// <summary>区域的输出（以区域名为键）：值是用户放置的区块渲染结果，插件可往区域里加东西（相当于小工具）。</summary>
+    /// <summary>区域的输出（以区域名为键）：值是用户放置的区块渲染结果，插件可往区域里加东西（相当于 WordPress 的小工具与 <c>dynamic_sidebar</c>）。</summary>
     public static readonly KeyedFilterHook<Html, RegionArgs> Region = new("render.region");
 }
 

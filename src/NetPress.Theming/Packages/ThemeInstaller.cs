@@ -368,7 +368,8 @@ public sealed class ThemeInstaller(
                     }
 
                     using var spooled = await pipeline.SpoolAsync(content, row.Sha256, row.Source, cancellationToken);
-                    var install = new ThemeInstallOptions { Replace = true, Audit = false, Force = true, ExpectedSha256 = row.Sha256 };
+                    // 别的节点已经装过、审过的包：照原样落到本机，带不带程序集当时已经核过
+                    var install = new ThemeInstallOptions { Replace = true, Audit = false, Force = true, ExpectedSha256 = row.Sha256, AllowAssembly = true };
                     var result = await InstallSpooledAsync(spooled, install, new InstallRequest(FromStore: true, InstalledAt: row.InstalledAt), cancellationToken);
                     if (result.Succeeded)
                     {
@@ -1392,7 +1393,7 @@ internal sealed class PendingPackageInfo
     public bool Audit { get; set; } = true;
 
     /// <summary>当时是否允许带程序集。</summary>
-    public bool AllowAssembly { get; set; } = true;
+    public bool AllowAssembly { get; set; }
 
     /// <summary>从源装时要求的主题 ID。</summary>
     public string? RequiredId { get; set; }

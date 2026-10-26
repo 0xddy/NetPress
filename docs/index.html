@@ -100,10 +100,20 @@
   <a class="card" href="plan/39-admin-wp.html"><div class="k">39</div><div class="h">后台照 WordPress 7.1 复刻</div><p>推翻石墨方案：令牌取自 WordPress，外壳、组件、页面逐一对照参考站；缺省经典编辑器；图标用 Dashicons（GPL，隔离存放）。</p></a>
   <a class="card" href="plan/40-admin-wp-interactions.html"><div class="k">40</div><div class="h">后台交互照 WordPress 逐页复刻</div><p>每页先从 WordPress 那一页的脚本把交互列成清单，再实现并逐帧对照：Ajax 就地操作、行内编辑、拖放、即时搜索、提示与动效。</p></a>
   <a class="card" href="plan/41-core-gaps.html"><div class="k">41</div><div class="h">核心功能补齐：盘点、排序与六周划分</div><p>对照 WordPress 核心盘出站点上线前还缺的：邮件与找回密码、可见性与置顶、阅读 / 讨论 / 媒体 / 隐私设置、媒体进阶、主题包、导入导出；按依赖排成六周。</p></a>
+  <a class="card" href="plan/42-ecosystem-phase8.html"><div class="k">42</div><div class="h">阶段 8 生态与开放：盘点、排序与八周划分</div><p>钩子目录与开发者参考先行，编辑器第二期（样板、查询循环、绑定、区块钩子、区域编辑），OAuth 与能力描述 + MCP，i18n，官方插件源与示例；八周。</p></a>
 </div>
 <h3>四、指南</h3>
 <div class="cards">
   <a class="card" href="guide/writing-a-block.html"><div class="k">指南</div><div class="h">怎么写一个区块</div><p>给插件作者：登记定义、C# 渲染器与 Liquid 模板、零 JS 的自动编辑界面、JS 编辑模块、测试与常见问题。</p></a>
+</div>
+
+<h3>五、参考</h3>
+<p>下面四页由 <code>netpress docs reference</code> 从代码生成（XML 注释、注册表、主题与区块子系统的参考表），代码改了没重新生成时测试会挂。</p>
+<div class="cards">
+  <a class="card" href="reference/hooks.html"><div class="k">参考</div><div class="h">钩子参考</div><p>SDK 与内置模块声明的全部钩子：种类、类型、说明与 WordPress 对应；机器可读的 hooks.json。</p></a>
+  <a class="card" href="reference/registries.html"><div class="k">参考</div><div class="h">注册表参考</div><p>插件 Configure 里能用的核心注册表与它们的成员。</p></a>
+  <a class="card" href="reference/liquid.html"><div class="k">参考</div><div class="h">Liquid 参考</div><p>模板的顶层变量、核心过滤器与标签、视图类型的成员。</p></a>
+  <a class="card" href="reference/blocks.html"><div class="k">参考</div><div class="h">区块参考</div><p>核心区块的属性 schema、内容模型与 supports。</p></a>
 </div>
 
 <p class="foot">版本说明：文中 WordPress 的行为以 7.0（2026-05 发布）为准；.NET 以 10（LTS）为准。</p>

@@ -267,13 +267,13 @@ public sealed record TermSaved(Term Term, Term? Before, bool IsNew);
 /// <summary>术语钩子。带键的钩子以分类法为键：<c>TermHooks.Saved.For("category")</c>。</summary>
 public static class TermHooks
 {
-    /// <summary>保存前，可否决。</summary>
+    /// <summary>保存前，可否决。相当于 WordPress 的 <c>pre_insert_term</c>。</summary>
     public static readonly KeyedActionHook<TermSaving> Saving = new("term.saving");
 
-    /// <summary>保存后。</summary>
+    /// <summary>保存后。相当于 WordPress 的 <c>saved_term</c>。</summary>
     public static readonly KeyedActionHook<TermSaved> Saved = new("term.saved");
 
-    /// <summary>删除后（子术语已挂到它的父术语下，内容关联已解除）。</summary>
+    /// <summary>删除后（子术语已挂到它的父术语下，内容关联已解除）。相当于 WordPress 的 <c>delete_term</c>。</summary>
     public static readonly KeyedActionHook<TermRef> Deleted = new("term.deleted");
 }
 

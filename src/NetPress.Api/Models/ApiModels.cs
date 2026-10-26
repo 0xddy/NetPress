@@ -1485,6 +1485,20 @@ public sealed record DiagnosticsHookResponse(
     double TotalMs,
     double AverageMs);
 
+/// <summary>钩子目录里的一条。</summary>
+/// <param name="Name">字符串名。</param>
+/// <param name="Kind">种类：Action / Filter / AsyncFilter / Takeover。</param>
+/// <param name="Keyed">是否带键（<c>.For(key)</c>）。</param>
+/// <param name="Value">过滤的值类型。</param>
+/// <param name="Args">参数类型。</param>
+/// <param name="Result">接管的结果类型。</param>
+/// <param name="Field">代码里的写法，如 <c>ContentHooks.Saved</c>。</param>
+/// <param name="Assembly">声明它的程序集。</param>
+/// <param name="Summary">说明（代码用反引号）。</param>
+/// <param name="WordPress">对应的 WordPress 钩子。</param>
+/// <param name="Handlers">当前 Shell 里订阅它的处理器数（带键的连各槽位）。</param>
+public sealed record HookCatalogEntryResponse(string Name, string Kind, bool Keyed, string? Value, string Args, string? Result, string Field, string Assembly, string Summary, IReadOnlyList<string> WordPress, int Handlers);
+
 /// <summary>钩子表。</summary>
 /// <param name="CollectsStatistics">是否在统计调用次数与耗时（<c>Shell:Hooks:CollectStatistics</c>）。</param>
 /// <param name="Handlers">全部处理器（含被移除的），按钩子与优先级排。</param>
@@ -1802,6 +1816,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(TokenCreatedResponse))]
 [JsonSerializable(typeof(CsrfResponse))]
 [JsonSerializable(typeof(MediaResponse))]
+[JsonSerializable(typeof(HookCatalogEntryResponse[]))]
 [JsonSerializable(typeof(WxrInspectionResponse))]
 [JsonSerializable(typeof(WxrImportResponse))]
 [JsonSerializable(typeof(Dictionary<string, WxrAuthorAssignmentRequest>))]

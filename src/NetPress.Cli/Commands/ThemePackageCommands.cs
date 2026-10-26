@@ -76,6 +76,8 @@ internal static class ThemePackageCommands
                 Replace = parse.GetValue(replace),
                 Audit = !parse.GetValue(noAudit),
                 Source = parse.GetValue(source),
+                // 命令行是服务器上的运维，同 WP-CLI：带程序集的主题照装
+                AllowAssembly = true,
             };
 
             ThemeInstallResult result;

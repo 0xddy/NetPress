@@ -86,6 +86,12 @@ public sealed partial class DiagnosticsTests
         Assert.Contains(">content.saved<", info, StringComparison.Ordinal);
         Assert.Matches("<details class=\"pg-health-acc__item\" id=\"np-info-hooks\" data-np-hash", info);
 
+        // 钩子目录：全部声明出来的钩子，没人订阅的也在，带说明与 WordPress 对应
+        Assert.Matches("<details class=\"pg-health-acc__item\" id=\"np-info-hook-catalog\" data-np-hash", info);
+        Assert.Contains("事件（带键），订阅 ", info, StringComparison.Ordinal);
+        Assert.Contains("WordPress：save_post", info, StringComparison.Ordinal);
+        Assert.Contains("没有订阅", info, StringComparison.Ordinal);
+
         // 按钩子筛选：只剩 content.saved 那一行，这一节默认展开
         var byHook = await site.GetAsync(Debug + "&hook=content.saved", site.Admin, Ct);
         Assert.Contains("<td class=\"np-mono\">content.saved</td>", byHook.Body, StringComparison.Ordinal);

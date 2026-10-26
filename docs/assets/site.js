@@ -43,9 +43,16 @@
       { href: "plan/39-admin-wp.html", num: "39", title: "后台照 WordPress 7.1 复刻" },
       { href: "plan/40-admin-wp-interactions.html", num: "40", title: "后台交互照 WordPress 逐页复刻" },
       { href: "plan/41-core-gaps.html", num: "41", title: "核心功能补齐：盘点、排序与六周划分" },
+      { href: "plan/42-ecosystem-phase8.html", num: "42", title: "阶段 8 生态与开放：盘点、排序与八周划分" },
     ]},
     { group: "四、指南", items: [
       { href: "guide/writing-a-block.html", num: "", title: "怎么写一个区块" },
+    ]},
+    { group: "五、参考", items: [
+      { href: "reference/hooks.html", num: "", title: "钩子参考" },
+      { href: "reference/registries.html", num: "", title: "注册表参考" },
+      { href: "reference/liquid.html", num: "", title: "Liquid 参考" },
+      { href: "reference/blocks.html", num: "", title: "区块参考" },
     ]},
   ];
 

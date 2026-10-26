@@ -48,6 +48,6 @@ public sealed record SettingChanged(string Key, JsonElement? Before, JsonElement
 /// <summary>设置钩子。</summary>
 public static class SettingsHooks
 {
-    /// <summary>某组设置保存或删除之后，以设置键为键。</summary>
+    /// <summary>某组设置保存或删除之后，以设置键为键。相当于 WordPress 的 <c>update_option_{option}</c>。</summary>
     public static readonly KeyedActionHook<SettingChanged> Changed = new("settings.changed");
 }

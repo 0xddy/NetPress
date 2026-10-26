@@ -177,7 +177,19 @@ public sealed record DiagnosticsModel(
 
     /// <summary>标签键，按呈现顺序（也是 <c>?tab=</c> 认得的值）。</summary>
     public static readonly IReadOnlyList<string> Tabs = [StatusTab, DebugTab];
+
+    /// <summary>钩子目录：SDK 与已启用插件声明的全部钩子（不管有没有人订阅），按名字排。</summary>
+    public IReadOnlyList<DiagnosticsCatalogRow> HookCatalog { get; init; } = [];
 }
+
+/// <summary>钩子目录的一行。</summary>
+/// <param name="Name">字符串名。</param>
+/// <param name="Kind">种类。</param>
+/// <param name="Keyed">是否带键。</param>
+/// <param name="Handlers">订阅数（带键的连各槽位）。</param>
+/// <param name="Summary">说明（代码用反引号）。</param>
+/// <param name="WordPress">对应的 WordPress 钩子。</param>
+public sealed record DiagnosticsCatalogRow(string Name, HookKind Kind, bool Keyed, int Handlers, string Summary, IReadOnlyList<string> WordPress);
 
 /// <summary>
 /// 组装诊断页（35 P25）的数据：直接读 <see cref="ShellHost"/> 与插件子系统的快照，不经 REST（后台在同一进程里，没必要再绕一次 HTTP）。
@@ -232,7 +244,10 @@ public sealed class DiagnosticsService(
             settings.UpdateCheckInterval.TotalSeconds,
             settings.UpdateObservationPeriod.TotalSeconds,
             settings.SyncPackages);
-        return new DiagnosticsModel(shell, hooks, registries, DescribeBlocks(), loader, plugins, optionsModel, tab);
+        return new DiagnosticsModel(shell, hooks, registries, DescribeBlocks(), loader, plugins, optionsModel, tab)
+        {
+            HookCatalog = [.. HookCatalog.ForShell(shells.Current).Select(static e => new DiagnosticsCatalogRow(e.Hook.Name, e.Hook.Kind, e.Hook.Keyed, e.Handlers, e.Hook.Summary, e.Hook.WordPress))],
+        };
     }
 
     private DiagnosticsShellModel DescribeShell(IReadOnlyList<DiagnosticsSuspendedRow> suspended)

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Audit;
 using NetPress.Data.Entities;
+using NetPress.Kernel.Http;
 
 namespace NetPress.Data;
 
@@ -32,7 +33,8 @@ public sealed class AuditLog(IServiceScopeFactory scopes, TimeProvider time) : I
             ObjectTitle = Trim(draft.ObjectTitle, 500),
             Summary = Trim(draft.Summary, 1000) ?? "",
             Details = draft.Details is { } details and not { ValueKind: JsonValueKind.Undefined } ? details.GetRawText() : null,
-            Ip = Trim(draft.Ip, 64),
+            // 写入方各取各的（审计模块只能引 SDK，拿到的是原样的 RemoteIpAddress）：落库前统一归一，IPv4 映射地址写回 IPv4
+            Ip = Trim(ClientAddresses.Normalize(draft.Ip), 64),
         });
         await db.SaveChangesAsync(cancellationToken);
     }

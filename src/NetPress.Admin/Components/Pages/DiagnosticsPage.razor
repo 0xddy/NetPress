@@ -311,6 +311,9 @@
             CopyLines = [.. h.Handlers.Select(static r => $"{r.Hook}: {r.Id}（{r.PluginId}）优先级 {r.Priority}，调用 {r.Calls}，错误 {r.Errors}")],
         });
 
+        // 钩子目录（14）：全部声明出来的钩子，不只是有人订阅的；同一份目录生成 docs/reference 的钩子参考
+        sections.Add(new("hook-catalog", "钩子目录", m.HookCatalog.Count, [.. m.HookCatalog.Select(static c => (c.Name, CatalogLine(c)))]) { Empty = "没有声明的钩子" });
+
         sections.Add(new("registries", "注册表", m.Registries.Sum(static g => g.Entries.Count), [.. m.Registries.SelectMany(static g => g.Entries.Select(e => (e.Type, e.Implementation + "（" + g.PluginId + "）")))]) { Empty = "没有注册表" });
         sections.Add(new("blocks", "区块", m.Blocks.Count, [.. m.Blocks.Select(static b => (b.Title, b.Name + "（" + b.PluginId + "）"))]) { Empty = "没有登记的区块" });
 
@@ -352,6 +355,20 @@
             ("包同步", o.SyncPackages ? "开启" : "关闭"),
         ]));
         return sections;
+    }
+
+    /// <summary>钩子目录的一行：种类、带键、订阅数、说明（去掉反引号）、WordPress 对应。</summary>
+    private static string CatalogLine(DiagnosticsCatalogRow row)
+    {
+        var kind = row.Kind switch
+        {
+            NetPress.Kernel.Hooks.HookKind.Action => "事件",
+            NetPress.Kernel.Hooks.HookKind.Filter => "过滤",
+            NetPress.Kernel.Hooks.HookKind.AsyncFilter => "异步过滤",
+            _ => "接管",
+        };
+        var line = kind + (row.Keyed ? "（带键）" : "") + "，" + (row.Handlers == 0 ? "没有订阅" : "订阅 " + Str(row.Handlers)) + "。" + row.Summary.Replace("`", "", StringComparison.Ordinal);
+        return row.WordPress.Count == 0 ? line : line + " WordPress：" + string.Join(" / ", row.WordPress);
     }
 
     /// <summary>钩子表的筛选（GET，回到「信息」标签的钩子这一节）。</summary>

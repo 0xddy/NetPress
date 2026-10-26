@@ -93,12 +93,12 @@ public sealed record MailFailed(MailMessage Message, string Error, int Attempt, 
 /// <summary>邮件钩子。</summary>
 public static class MailHooks
 {
-    /// <summary>排队前：可改主题、正文、收件人，返回 <see langword="null"/> 就不发（例如换成第三方发信服务的插件）。参数是原邮件。</summary>
+    /// <summary>排队前：可改主题、正文、收件人，返回 <see langword="null"/> 就不发（例如换成第三方发信服务的插件）。参数是原邮件。相当于 WordPress 的 <c>wp_mail</c> / <c>pre_wp_mail</c>。</summary>
     public static readonly FilterHook<MailMessage?, MailMessage> Sending = new("mail.sending");
 
-    /// <summary>投递成功后。</summary>
+    /// <summary>投递成功后。相当于 WordPress 的 <c>wp_mail_succeeded</c>。</summary>
     public static readonly ActionHook<MailSent> Sent = new("mail.sent");
 
-    /// <summary>投递失败后。</summary>
+    /// <summary>投递失败后。相当于 WordPress 的 <c>wp_mail_failed</c>。</summary>
     public static readonly ActionHook<MailFailed> Failed = new("mail.failed");
 }

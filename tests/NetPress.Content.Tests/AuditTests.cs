@@ -44,6 +44,14 @@ public sealed class AuditTests
         Assert.Equal(AuditObjectTypes.User, loginEntry.ObjectType);
         Assert.Equal("cookie", loginEntry.Details!.Value.GetProperty("method").GetString());
 
+        // 写入方给的 IP 落库前统一归一：IPv4 映射的 IPv6 地址写回 IPv4（审计模块拿到的是原样的 RemoteIpAddress）
+        await using (var scope = site.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IAuditLog>().AppendAsync(new AuditEntryDraft { Action = "probe", ObjectType = "probe", Ip = "::ffff:10.1.2.3" }, Ct);
+        }
+
+        Assert.Equal("10.1.2.3", Assert.Single((await QueryAsync(site, new AuditQuery { Action = "probe" })).Items).Ip);
+
         // 新建内容：一行 create，动作人是请求里的用户，详情带标题
         var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "审计测试稿", text = "第一段" }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);

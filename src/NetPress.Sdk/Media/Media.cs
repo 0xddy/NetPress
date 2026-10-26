@@ -239,16 +239,16 @@ public sealed record MediaUploaded(MediaItem Item);
 /// <summary>媒体钩子。</summary>
 public static class MediaHooks
 {
-    /// <summary>接收上传前，可否决。</summary>
+    /// <summary>接收上传前，可否决。相当于 WordPress 的 <c>wp_handle_upload_prefilter</c>。</summary>
     public static readonly ActionHook<MediaUploading> Uploading = new("media.uploading");
 
-    /// <summary>上传完成、已入库。</summary>
+    /// <summary>上传完成、已入库。相当于 WordPress 的 <c>add_attachment</c>。</summary>
     public static readonly ActionHook<MediaUploaded> Uploaded = new("media.uploaded");
 
     /// <summary>编辑图片或还原原图之后：原件已换、派生尺寸已重做（缓存与 CDN 该失效了）。</summary>
     public static readonly ActionHook<MediaItem> Edited = new("media.edited");
 
-    /// <summary>删除后（文件已删）。</summary>
+    /// <summary>删除后（文件已删）。相当于 WordPress 的 <c>delete_attachment</c>。</summary>
     public static readonly ActionHook<MediaItem> Deleted = new("media.deleted");
 }
 

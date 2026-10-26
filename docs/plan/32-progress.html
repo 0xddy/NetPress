@@ -14,6 +14,39 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-26 · 阶段 8 第 1 周：钩子目录与开发者参考</h2>
+<p>用户：「继续推进」。41 的六周做完，按 <a href="30-roadmap.html">30</a> 进阶段 8「生态与开放」：先盘点、排成八周写进 <a href="42-ecosystem-phase8.html">42</a>（钩子目录与开发者参考 → 样板与同步样板 → 上下文 / 查询循环 / 绑定 → 区块钩子与区域编辑 → OAuth、能力描述与 MCP → i18n → 插件源与示例 → 缓冲收尾），再做第 1 周。目录放第一周，因为后面每周都在加扩展点，30 要求「每个注册表、每个钩子都要有测试和文档，进入钩子目录」。没有迁移，没有 SDK 接口变化（只改了钩子的 XML 注释）。</p>
+
+<h3>验收对照（42 §三 第 1 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>要求</th><th>结果</th><th>怎么验证的</th></tr>
+  <tr><td>每个钩子都有说明</td><td>通过</td><td><code>HookCatalogTests</code>：SDK 62 个钩子全部有 summary、名字不重复、种类与类型对、带键钩子一条；命令行输出「0 个没有说明」</td></tr>
+  <tr><td>参考与代码一致</td><td>通过</td><td><code>DocsReferenceTests</code>：<code>docs reference</code> 重新生成到临时目录，与仓库的 <code>docs/reference/</code> 五个文件逐字比对，不一致就挂并提示重新生成</td></tr>
+  <tr><td>核心过滤器 / 标签与参考表一一对应</td><td>通过</td><td><code>DeveloperReferenceTests</code>：参考表里的每个过滤器在 <code>TemplateOptions.Filters</code> 里、每个标签在 <code>FluidParser.RegisteredTags</code> 里，顶层变量的视图类型都在放行名单里</td></tr>
+</table></div>
+
+<h3>这周做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>部分</th><th>内容</th></tr>
+  <tr><td>内核</td><td><code>Hooks/HookCatalog</code>：扫描公开的钩子静态字段（沿基类链认出四种钩子与带键变体），读 XML 注释，「相当于 / 近似」后面反引号包着的名字作 WordPress 对应；<code>ForShell</code> 加上已启用插件的程序集并按槽位合计订阅数。<code>Reflection/XmlDocs</code>（成员 ID 照编译器的写法：嵌套类、泛型定义、方法泛型参数 <code>``0</code>、引用 <code>@</code>；<code>&lt;c&gt;</code> / <code>&lt;see&gt;</code> / <code>&lt;paramref&gt;</code> 整理成反引号）与 <code>TypeNames</code>（C# 写法，按可空注解加 <code>?</code>）。</td></tr>
+  <tr><td>参考生成</td><td>命令行 <code>docs reference</code>（不需要装好的站点）：<code>hooks.json</code>（确定的 JSON，不带版本与时间）、钩子参考（按领域分组）、注册表参考（<code>IShellBuilder</code> 与 <code>shell.Admin</code> 下 19 个注册表的成员与扩展方法）、Liquid 参考（主题子系统新增 <code>LiquidReference</code>：顶层变量、核心过滤器、标签、<code>content.body</code> 这类另行登记的成员；视图类型成员按 snake_case 反射）、区块参考（区块子系统新增 <code>CoreBlockCatalog</code>）。文档站加「五、参考」与首页卡片。</td></tr>
+  <tr><td>诊断与 REST</td><td>诊断页「信息」多一节「钩子目录」（种类、带键、订阅数、说明、WordPress 对应）；<code>GET /api/v1/admin/diagnostics/hook-catalog</code>。</td></tr>
+  <tr><td>注释</td><td>给 42 个钩子的 summary 补上「相当于 WordPress 的 …」（<code>save_post</code>、<code>the_content</code>、<code>wp_head</code>、<code>template_include</code>……），现在 62 个里 54 个有对应；修了 <code>slugify</code> 过滤器写错的注释。</td></tr>
+  <tr><td>尾巴</td><td>审计 IP 在 <code>AuditLog</code> 落库时统一 <code>ClientAddresses.Normalize</code>（审计模块只能引 SDK，记的是原样的 <code>RemoteIpAddress</code>，IPv4 映射地址会写成 <code>::ffff:…</code>）；主题包 <code>ThemeInstallOptions.AllowAssembly</code> 缺省改为不允许（带程序集等于执行代码），后台与 REST 本来就按 <code>site:plugins</code> 显式给，命令行与多节点同步改为显式打开，定时更新沿用原来的「没给选项就允许」。</td></tr>
+</table></div>
+
+<h3>这周定下的决定与发现</h3>
+<ul>
+  <li>钩子目录不走源生成器（14 原来写的）：源生成器只能加源码、写不了 <code>hooks.json</code>，而参考要的 XML 注释在构建完才有；运行时反射加「生成结果提交进仓库 + 测试逐字比对」同样保证不过期，还顺带覆盖了插件程序集。</li>
+  <li>Liquid 的过滤器与标签没有元数据，参考表手写在主题子系统里，测试单向核对「表里的都登记了」（Fluid 的过滤器集合列不出名字，反向核对做不到）；加核心过滤器时漏写参考表，生成的参考里就看不到它——这一点靠评审。</li>
+</ul>
+
+<h3>测试</h3>
+<p>门禁：Release 构建 0 警告 0 错误；Debug 与 Release 各 647 个用例全过，跳过 3 个（基准）——Architecture 51、Kernel 142、Content 258、Admin 89、UI 85、CLI 12、集成 10；<code>dotnet format</code> 干净；E2E 30/30。新增：Kernel <code>HookCatalogTests</code>、CLI <code>DocsReferenceTests</code>、Content <code>DeveloperReferenceTests</code>（各一条场景）；在已有的审计与诊断页场景里补了 IP 归一与「钩子目录」的断言；<code>ThemeInstallerTests</code> 里「Shell 构建失败就回滚」那步显式允许程序集，「不许带程序集」那步改用缺省值。</p>
+
+<h3>下一步</h3>
+<p>42 第 2 周：样板与同步样板（插入器「样板」页签、<code>core/pattern-ref</code> 与后台「样板」管理页、区块工具栏「创建样板 / 脱离同步」、REST）。§四的两个问题（i18n 源语言、官方插件源放哪）在第 6 / 7 周之前要定。</p>
+
 <h2>2026-10-26 · 核心功能补齐 第 6 周：WXR 导入导出、日期归档、附件页与收尾；测试精简</h2>
 <p>按 <a href="41-core-gaps.html">41</a> §三第 6 周（用户：「优化一下测试示例，太多了，然后照 41 的顺序继续做第 6 周：WXR 导入导出、日期归档、附件页与收尾。」）。两件事并行：测试精简交给四位执行者各在一个工作树里做（Content.Tests 前后两半、Admin + UI、Kernel + CLI + 集成 + E2E；中途 Fable 额度用完，换 Opus 在原工作树上接着做完），主管在主目录做第 6 周：SDK 契约（<code>NetPress.Transfer</code> 命名空间、<code>RouteKind.DateArchive</code> 与 <code>DateArchive</code>、<code>IRequestContext.IsDateArchive / Date / IsAttachment / Attachment</code>、<code>IPermalinkRouter.DateArchiveFor</code>、<code>ContentQuery.Year / Month / Day</code>、<code>MediaItem.Slug</code>、<code>CommentDraft.Imported</code>、能力 <code>site:import / site:export</code>），新子系统 <code>src/NetPress.Transfer</code>，路由 / 前端控制器 / 模板层级，后台两页、REST、命令行与测试。没有迁移。</p>
 

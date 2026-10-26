@@ -278,19 +278,19 @@ public static class UserHooks
     /// <summary>保存前，可否决。</summary>
     public static readonly ActionHook<UserSaving> Saving = new("user.saving");
 
-    /// <summary>保存后。</summary>
+    /// <summary>保存后。相当于 WordPress 的 <c>user_register</c> / <c>profile_update</c>。</summary>
     public static readonly ActionHook<UserSaved> Saved = new("user.saved");
 
-    /// <summary>角色变更后。</summary>
+    /// <summary>角色变更后。相当于 WordPress 的 <c>set_user_role</c>。</summary>
     public static readonly ActionHook<UserRolesChanged> RolesChanged = new("user.roles-changed");
 
-    /// <summary>删除后。</summary>
+    /// <summary>删除后。相当于 WordPress 的 <c>deleted_user</c>。</summary>
     public static readonly ActionHook<UserDeleted> Deleted = new("user.deleted");
 
-    /// <summary>登录成功后（cookie 登录在签票据处触发）。</summary>
+    /// <summary>登录成功后（cookie 登录在签票据处触发）。相当于 WordPress 的 <c>wp_login</c>。</summary>
     public static readonly ActionHook<UserSignedIn> SignedIn = new("user.signed-in");
 
-    /// <summary>密码改过之后。</summary>
+    /// <summary>密码改过之后。相当于 WordPress 的 <c>after_password_reset</c>。</summary>
     public static readonly ActionHook<UserPasswordChanged> PasswordChanged = new("user.password-changed");
 }
 

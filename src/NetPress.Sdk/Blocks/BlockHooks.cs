@@ -23,16 +23,18 @@ public static class BlockHooks
     /// <summary>
     /// 属性（按区块类型分键）：缺省值已补、版本已迁移之后、渲染之前，插件可改属性（如给图片补尺寸、按站点设置改默认对齐）。
     /// 值是可写的 JSON 对象；返回同一个对象或新对象都行。
+    /// 相当于 WordPress 的 <c>render_block_data</c>。
     /// </summary>
     public static readonly KeyedAsyncFilterHook<JsonObject, BlockHookArgs> Attributes = new("blocks.attributes");
 
     /// <summary>
     /// 接管（按区块类型分键）：第一个声明「我处理了」的处理器给出整块 HTML，渲染器、supports 包装与缓存都跳过；<see cref="Rendered"/> 仍会过。
     /// 用于插件替换某个核心区块的输出、或把外部服务的结果直接放进来。
+    /// 相当于 WordPress 的 <c>pre_render_block</c>。
     /// </summary>
     public static readonly KeyedTakeoverHook<BlockHookArgs, Html> Takeover = new("blocks.takeover");
 
-    /// <summary>渲染后（按区块类型分键）：改这一块的 HTML（加包装、加追踪属性）。同步、热路径，别在这里做 I/O。</summary>
+    /// <summary>渲染后（按区块类型分键）：改这一块的 HTML（加包装、加追踪属性）。同步、热路径，别在这里做 I/O。相当于 WordPress 的 <c>render_block</c>。</summary>
     public static readonly KeyedFilterHook<Html, BlockHookArgs> Rendered = new("blocks.rendered");
 
     /// <summary>没有定义的区块类型：缺省前台什么都不输出；插件可以给占位或按旧格式渲染。</summary>

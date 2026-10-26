@@ -332,22 +332,23 @@ public static class CommentHooks
     /// 校验通过之后、定状态之前：可改写草稿（名字、邮箱、网址、正文已规范化，正文尚未清洗）。新评论的 <c>Status</c> 为
     /// <see langword="null"/> 表示调用方没指定、要由规则决定——「讨论」设置的分类规则（评论模块）就在这里把它填上；
     /// 反垃圾插件要取服务、做 I/O 也挂这里。
+    /// 相当于 WordPress 的 <c>preprocess_comment</c>。
     /// </summary>
     public static readonly KeyedAsyncFilterHook<CommentDraft, CommentNormalizing> Normalize = new("comment.normalize");
 
-    /// <summary>新评论的初始状态（同步、不取服务）：调用方没指定状态时，以 <c>Normalize</c> 给的状态（没给则「能审核评论的人直接通过，其他人待审核」）为输入，可改成 spam。</summary>
+    /// <summary>新评论的初始状态（同步、不取服务）：调用方没指定状态时，以 <c>Normalize</c> 给的状态（没给则「能审核评论的人直接通过，其他人待审核」）为输入，可改成 spam。相当于 WordPress 的 <c>pre_comment_approved</c>。</summary>
     public static readonly KeyedFilterHook<string, CommentDraft> InitialStatus = new("comment.initial-status");
 
     /// <summary>保存前，可否决。</summary>
     public static readonly KeyedActionHook<CommentSaving> Saving = new("comment.saving");
 
-    /// <summary>保存后。</summary>
+    /// <summary>保存后。相当于 WordPress 的 <c>comment_post</c> / <c>edit_comment</c>。</summary>
     public static readonly KeyedActionHook<CommentSaved> Saved = new("comment.saved");
 
-    /// <summary>状态迁移（含新建）。</summary>
+    /// <summary>状态迁移（含新建）。相当于 WordPress 的 <c>transition_comment_status</c>。</summary>
     public static readonly KeyedActionHook<CommentStatusChanged> StatusChanged = new("comment.status-changed");
 
-    /// <summary>彻底删除后。</summary>
+    /// <summary>彻底删除后。相当于 WordPress 的 <c>deleted_comment</c>。</summary>
     public static readonly KeyedActionHook<CommentRef> Deleted = new("comment.deleted");
 }
 

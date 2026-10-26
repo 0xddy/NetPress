@@ -33,8 +33,11 @@ public sealed class ThemeInstallOptions
     /// <summary>同 ID 已装（或随部署）时直接替换（升级或降级）；为 <see langword="false"/> 时结果是 <see cref="ThemeInstallOutcome.Exists"/>，上传的包暂存待确认。</summary>
     public bool Replace { get; set; }
 
-    /// <summary>包里带程序集时是否允许（带程序集等于执行代码：调用方在用户没有 <c>site:plugins</c> 时传 <see langword="false"/>）。</summary>
-    public bool AllowAssembly { get; set; } = true;
+    /// <summary>
+    /// 包里带程序集时是否允许。带程序集等于在站点上执行代码，所以缺省不允许：后台与 REST 按用户有没有 <c>site:plugins</c> 打开，
+    /// 命令行（服务器上的运维）与已装主题的同步、更新这类内部路径显式打开。
+    /// </summary>
+    public bool AllowAssembly { get; set; }
 }
 
 /// <summary>一次安装的结果种类（对应 WordPress 升级器的几种结局）。</summary>
