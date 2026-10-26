@@ -11,7 +11,8 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>内容编辑页（35 P05 / P06 / P06b）：静态表单由 Blazor 表单处理接 POST；保存 / 发布 / 定时 / 提交审核、字段与分类法、冲突与覆盖、自动保存与恢复修订、能力。</summary>
+/// <summary>内容编辑页（35 P05 / P06 / P06b），静态表单由 Blazor 表单处理接 POST。五条场景：新建页 / 编辑页 → 投稿者只能提交审核 → 保存草稿 / 发布 / 定时 → 能力 → 回收站；
+/// 可见性（置顶 / 密码 / 私密）→ 讨论框 → 不支持评论与置顶的类型；版本冲突 → 自动保存与恢复修订；插件声明的字段；主题声明的模板下拉。</summary>
 public sealed partial class ContentEditTests
 {
     private const string NewPath = "/admin/content/post/new";
@@ -19,10 +20,12 @@ public sealed partial class ContentEditTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 管理员打开新建页与编辑页()
+    public async Task 新建编辑保存发布定时与回收站()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await SeedPostAsync(site, "秋日登山装备清单", ContentStatus.Published, site.Author);
+
+        // —— 步骤：管理员打开新建页与编辑页 ——
+        var seeded = await SeedPostAsync(site, "秋日登山装备清单", ContentStatus.Published, site.Author);
 
         var fresh = await site.GetAsync(NewPath, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, fresh.StatusCode);
@@ -52,10 +55,10 @@ public sealed partial class ContentEditTests
         Assert.DoesNotContain("name=\"id\"", fresh.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-autosave=", fresh.Body, StringComparison.Ordinal);
 
-        var edit = await site.GetAsync($"/admin/content/post/{id}", site.Admin, Ct);
+        var edit = await site.GetAsync($"/admin/content/post/{seeded}", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, edit.StatusCode);
         Assert.Contains("value=\"秋日登山装备清单\"", edit.Body, StringComparison.Ordinal);
-        Assert.Contains($"name=\"id\" value=\"{id}\"", edit.Body, StringComparison.Ordinal);
+        Assert.Contains($"name=\"id\" value=\"{seeded}\"", edit.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"version\"", edit.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-autosave=\"/admin/_actions/content-autosave\"", edit.Body, StringComparison.Ordinal);
         Assert.Contains(">更新<", edit.Body, StringComparison.Ordinal);
@@ -64,32 +67,24 @@ public sealed partial class ContentEditTests
 
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/post/987654", site.Admin, Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/nope/new", site.Admin, Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 投稿者新建只能提交审核()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var page = await site.GetAsync(NewPath, site.Contributor, Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.DoesNotContain("<option value=\"published\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains(">提交审核<", page.Body, StringComparison.Ordinal);
+        // —— 步骤：投稿者新建只能提交审核 ——
+        var contributorPage = await site.GetAsync(NewPath, site.Contributor, Ct);
+        Assert.Equal(StatusCodes.Status200OK, contributorPage.StatusCode);
+        Assert.DoesNotContain("<option value=\"published\"", contributorPage.Body, StringComparison.Ordinal);
+        Assert.Contains(">提交审核<", contributorPage.Body, StringComparison.Ordinal);
 
-        var (fields, headers) = await FormAsync(site, NewPath, site.Contributor, ("action", "publish"), ("title", "投稿者的新稿"), ("mode", "text"), ("text", "第一段"));
-        var posted = await site.FormAsync(NewPath, fields, site.Contributor, headers, Ct);
-        Redirected(posted);
-        var location = PathOf(posted.Headers.Location);
+        var (submit, submitHeaders) = await FormAsync(site, NewPath, site.Contributor, ("action", "publish"), ("title", "投稿者的新稿"), ("mode", "text"), ("text", "第一段"));
+        var submitted = await site.FormAsync(NewPath, submit, site.Contributor, submitHeaders, Ct);
+        Redirected(submitted);
+        var location = PathOf(submitted.Headers.Location);
         Assert.StartsWith("/admin/content/post/", location, StringComparison.Ordinal);
-        var saved = await GetAsync(site, long.Parse(location[(location.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture));
-        Assert.Equal(ContentStatus.Pending, saved.Status);
-        Assert.Equal(site.Contributor.GetUserId(), saved.AuthorId);
-        Assert.Equal("已提交审核。", Flash(posted).Text);
-    }
+        var pending = await GetAsync(site, long.Parse(location[(location.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture));
+        Assert.Equal(ContentStatus.Pending, pending.Status);
+        Assert.Equal(site.Contributor.GetUserId(), pending.AuthorId);
+        Assert.Equal("已提交审核。", Flash(submitted).Text);
 
-    [Fact]
-    public async Task 保存草稿发布与定时()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：保存草稿、发布与定时 ——
         var (create, headers) = await FormAsync(site, NewPath, site.Admin, ("action", "save"), ("title", "川西小环线"), ("mode", "text"), ("text", "第一段\n第二段"), ("excerpt", "摘要"), ("terms.tag.names", "摄影，秦岭"));
         var created = await site.FormAsync(NewPath, create, site.Admin, headers, Ct);
         Redirected(created);
@@ -132,12 +127,36 @@ public sealed partial class ContentEditTests
         Redirected(await site.FormAsync(path, picked, site.Admin, headers4, Ct));
         var moved = await GetAsync(site, id);
         Assert.Equal(new DateTime(2031, 2, 3, 9, 15, 0), moved.PublishedAt!.Value.ToOffset(TimeSpan.FromHours(8)).DateTime);
+
+        // —— 步骤：没有能力的人打不开也改不了 ——
+        var editorsDraft = await SeedPostAsync(site, "编辑的稿", ContentStatus.Draft, site.Editor);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(NewPath, site.Subscriber, Ct)).StatusCode);
+        var others = await site.GetAsync($"/admin/content/post/{editorsDraft}", site.Author, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, others.StatusCode);
+        Assert.Contains("没有权限", others.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(NewPath, null, Ct)).StatusCode);
+
+        // —— 步骤：移到回收站后回列表，再打开是只读 ——
+        var doomed = await SeedPostAsync(site, "要删的", ContentStatus.Draft, site.Admin);
+        var doomedPath = $"/admin/content/post/{doomed}";
+        var (trash, trashHeaders) = await FormAsync(site, doomedPath, site.Admin, ("action", "trash"), ("title", "要删的"));
+        var trashed = await site.FormAsync(doomedPath, trash, site.Admin, trashHeaders, Ct);
+        Redirected(trashed);
+        Assert.Equal("/admin/content/post", PathOf(trashed.Headers.Location));
+        Assert.Equal("已移到回收站。", Flash(trashed).Text);
+        Assert.Equal(ContentStatus.Trashed, (await GetAsync(site, doomed)).Status);
+
+        var readOnly = await site.GetAsync(doomedPath, site.Admin, Ct);
+        Assert.Contains("在回收站中", readOnly.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"trash\"", readOnly.Body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task 可见性公开置顶密码保护与私密()
+    public async Task 可见性讨论框与类型声明的特性()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：可见性公开、置顶、密码保护与私密 ——
         var id = await SeedPostAsync(site, "可见性试稿", ContentStatus.Published, site.Admin);
         var path = $"/admin/content/post/{id}";
 
@@ -198,77 +217,139 @@ public sealed partial class ContentEditTests
         Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
         Assert.Contains($"密码最多 {ContentPassword.MaxLength} 个字符。", rejected.Body, StringComparison.Ordinal);
         Assert.Equal(ContentStatus.Private, (await GetAsync(site, id)).Status);
-    }
 
-    [Fact]
-    public async Task 讨论框开关评论()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await SeedPostAsync(site, "可以评论的稿", ContentStatus.Published, site.Admin);
-        var path = $"/admin/content/post/{id}";
+        // —— 步骤：讨论框开关评论 ——
+        var commentable = await SeedPostAsync(site, "可以评论的稿", ContentStatus.Published, site.Admin);
+        var commentablePath = $"/admin/content/post/{commentable}";
 
         // 「讨论」框（照 WordPress #commentstatusdiv）：一个「允许评论」复选框，缺省勾上（站点「讨论」设置允许）；缺省藏起来，「显示选项」里能打开
-        var page = await site.GetAsync(path, site.Admin, Ct);
-        Assert.Contains("id=\"commentstatusdiv\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains(">讨论<", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"commentsPresent\" value=\"1\"", page.Body, StringComparison.Ordinal);
-        Assert.Matches("name=\"commentsOpen\" value=\"open\"[^>]*checked", page.Body);
-        Assert.DoesNotContain("pingback", page.Body, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("data-np-screen-box=\"commentstatusdiv\"", page.Body, StringComparison.Ordinal);
+        var discussion = await site.GetAsync(commentablePath, site.Admin, Ct);
+        Assert.Contains("id=\"commentstatusdiv\"", discussion.Body, StringComparison.Ordinal);
+        Assert.Contains(">讨论<", discussion.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"commentsPresent\" value=\"1\"", discussion.Body, StringComparison.Ordinal);
+        Assert.Matches("name=\"commentsOpen\" value=\"open\"[^>]*checked", discussion.Body);
+        Assert.DoesNotContain("pingback", discussion.Body, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("data-np-screen-box=\"commentstatusdiv\"", discussion.Body, StringComparison.Ordinal);
 
         // 不勾 = 关掉评论
-        var (closed, h1) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("commentsPresent", "1"));
-        Redirected(await site.FormAsync(path, closed, site.Admin, h1, Ct));
-        Assert.False((await GetAsync(site, id)).CommentsOpen);
-        var reopened = await site.GetAsync(path, site.Admin, Ct);
-        Assert.DoesNotMatch("name=\"commentsOpen\" value=\"open\"[^>]*checked", reopened.Body);
+        var (closed, c1) = await FormAsync(site, commentablePath, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("commentsPresent", "1"));
+        Redirected(await site.FormAsync(commentablePath, closed, site.Admin, c1, Ct));
+        Assert.False((await GetAsync(site, commentable)).CommentsOpen);
+        var closedPage = await site.GetAsync(commentablePath, site.Admin, Ct);
+        Assert.DoesNotMatch("name=\"commentsOpen\" value=\"open\"[^>]*checked", closedPage.Body);
 
         // 勾上 = 开回来；区块版式侧栏同一个复选框
-        var (open, h2) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("commentsPresent", "1"), ("commentsOpen", "open"));
-        Redirected(await site.FormAsync(path, open, site.Admin, h2, Ct));
-        Assert.True((await GetAsync(site, id)).CommentsOpen);
-        var blocks = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
-        Assert.Matches("name=\"commentsOpen\" value=\"open\"[^>]*checked", blocks.Body);
+        var (open, c2) = await FormAsync(site, commentablePath, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("commentsPresent", "1"), ("commentsOpen", "open"));
+        Redirected(await site.FormAsync(commentablePath, open, site.Admin, c2, Ct));
+        Assert.True((await GetAsync(site, commentable)).CommentsOpen);
+        var blockDiscussion = await site.GetAsync(commentablePath + "?editor=block", site.Admin, Ct);
+        Assert.Matches("name=\"commentsOpen\" value=\"open\"[^>]*checked", blockDiscussion.Body);
 
         // 表单里没有这一组（比如自动保存）：不动它
-        var (silent, h3) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"));
-        Redirected(await site.FormAsync(path, silent, site.Admin, h3, Ct));
-        Assert.True((await GetAsync(site, id)).CommentsOpen);
-    }
+        var (silent, c3) = await FormAsync(site, commentablePath, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"));
+        Redirected(await site.FormAsync(commentablePath, silent, site.Admin, c3, Ct));
+        Assert.True((await GetAsync(site, commentable)).CommentsOpen);
 
-    [Fact]
-    public async Task 不支持评论的类型没有讨论框()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var page = await site.GetAsync("/admin/content/page/new", site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.DoesNotContain("commentstatusdiv", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("允许评论", page.Body, StringComparison.Ordinal);
+        // —— 步骤：不支持评论的类型没有讨论框 ——
+        const string pagePath = "/admin/content/page/new";
+        var pageNew = await site.GetAsync(pagePath, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, pageNew.StatusCode);
+        Assert.DoesNotContain("commentstatusdiv", pageNew.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("允许评论", pageNew.Body, StringComparison.Ordinal);
 
         // 硬塞 commentsOpen 也不写（类型没声明 ContentFeature.Comments）
-        var (fields, headers) = await FormAsync(site, "/admin/content/page/new", site.Admin, ("action", "publish"), ("title", "联系我们"), ("mode", "text"), ("text", "正文"), ("commentsPresent", "1"));
-        var created = await site.FormAsync("/admin/content/page/new", fields, site.Admin, headers, Ct);
-        Redirected(created);
-        var saved = await GetAsync(site, long.Parse(PathOf(created.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
-        Assert.True(saved.CommentsOpen);
+        var (contact, contactHeaders) = await FormAsync(site, pagePath, site.Admin, ("action", "publish"), ("title", "联系我们"), ("mode", "text"), ("text", "正文"), ("commentsPresent", "1"));
+        var contactCreated = await site.FormAsync(pagePath, contact, site.Admin, contactHeaders, Ct);
+        Redirected(contactCreated);
+        var contactPage = await GetAsync(site, long.Parse(PathOf(contactCreated.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
+        Assert.True(contactPage.CommentsOpen);
+
+        // —— 步骤：置顶只对声明了置顶的类型生效 ——
+        // 页面没有置顶（类型没声明 ContentFeature.Sticky），但有密码保护
+        Assert.DoesNotContain("置于首页顶端", pageNew.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"visibility\" value=\"password\"", pageNew.Body, StringComparison.Ordinal);
+
+        var (about, aboutHeaders) = await FormAsync(site, pagePath, site.Admin, ("action", "publish"), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("visibility", "public"), ("sticky", "sticky"));
+        var aboutCreated = await site.FormAsync(pagePath, about, site.Admin, aboutHeaders, Ct);
+        Redirected(aboutCreated);
+        var aboutPage = await GetAsync(site, long.Parse(PathOf(aboutCreated.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
+        Assert.False(aboutPage.Sticky);
     }
 
     [Fact]
-    public async Task 置顶只对声明了置顶的类型生效()
+    public async Task 版本冲突自动保存与恢复修订()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        const string path = "/admin/content/page/new";
-        var page = await site.GetAsync(path, site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        // 页面没有置顶（类型没声明 ContentFeature.Sticky），但有密码保护
-        Assert.DoesNotContain("置于首页顶端", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"visibility\" value=\"password\"", page.Body, StringComparison.Ordinal);
 
-        var (fields, headers) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("visibility", "public"), ("sticky", "sticky"));
-        var created = await site.FormAsync(path, fields, site.Admin, headers, Ct);
-        Redirected(created);
-        var saved = await GetAsync(site, long.Parse(PathOf(created.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
-        Assert.False(saved.Sticky);
+        // —— 步骤：版本冲突弹对话框，覆盖后保存 ——
+        var id = await SeedPostAsync(site, "原标题", ContentStatus.Draft, site.Admin);
+        var path = $"/admin/content/post/{id}";
+        var (mine, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
+
+        // 别人先改了一版
+        await using (var scope = site.Site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var current = (await contents.GetAsync(id, Ct))!;
+            var result = await contents.SaveAsync(current.ToDraft() with { Title = "别人的标题", Version = current.Version }, Ct);
+            Assert.False(result.Vetoed, string.Join("；", result.Messages));
+        }
+
+        var conflicted = await site.FormAsync(path, mine, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, conflicted.StatusCode);
+        Assert.Contains("被改过", conflicted.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"force\" value=\"1\"", conflicted.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"我的标题\"", conflicted.Body, StringComparison.Ordinal);
+        Assert.Equal("别人的标题", (await GetAsync(site, id)).Title);
+
+        var (force, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("force", "1"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
+        var overwritten = await site.FormAsync(path, force, site.Admin, headers2, Ct);
+        Redirected(overwritten);
+        Assert.Equal("我的标题", (await GetAsync(site, id)).Title);
+
+        // —— 步骤：自动保存与恢复修订 ——
+        var revised = await SeedPostAsync(site, "第一版", ContentStatus.Draft, site.Admin);
+        var revisedPath = $"/admin/content/post/{revised}";
+
+        var (autosave, autosaveHeaders) = await FormAsync(site, revisedPath, site.Admin, ("type", "post"), ("id", revised.ToString(CultureInfo.InvariantCulture)), ("title", "自动保存的标题"), ("mode", "text"), ("text", "自动保存的正文"));
+        var response = await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, autosave, site.Admin, autosaveHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        using (var json = JsonDocument.Parse(response.Body))
+        {
+            Assert.Matches("^[0-9]{2}:[0-9]{2}$", json.RootElement.GetProperty("savedAt").GetString());
+            Assert.True(json.RootElement.GetProperty("revisionId").GetInt64() > 0);
+            // 状态栏那句照 WordPress：「草稿保存于 下午5:30:12。」
+            Assert.Matches("^草稿保存于 (上午|下午)[0-9]{1,2}:[0-9]{2}:[0-9]{2}。$", json.RootElement.GetProperty("message").GetString());
+        }
+
+        Assert.Equal("第一版", (await GetAsync(site, revised)).Title);
+        var page = await site.GetAsync(revisedPath, site.Admin, Ct);
+        // 「修订版本」框（wp_list_post_revisions）：自动保存带「[自动保存]」，日期链到修订对比页；标题下提示有更新的自动保存
+        Assert.Contains(" [自动保存]", page.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/content/post/{revised}/revisions?revision=", page.Body, StringComparison.Ordinal);
+        Assert.Contains("此文章存在比以下修订版本更新的自动保存。", page.Body, StringComparison.Ordinal);
+
+        // 正式保存第二版，第一版成为修订；恢复回第一版
+        var (second, secondHeaders) = await FormAsync(site, revisedPath, site.Admin, ("action", "save"), ("title", "第二版"), ("mode", "text"), ("text", "第二版正文"));
+        Redirected(await site.FormAsync(revisedPath, second, site.Admin, secondHeaders, Ct));
+        Assert.Equal("第二版", (await GetAsync(site, revised)).Title);
+
+        long revisionId;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var revisions = await scope.ServiceProvider.GetRequiredService<IContentStore>().RevisionsAsync(revised, includeAutosaves: false, Ct);
+            revisionId = revisions.First(r => r.Title == "第一版").Id;
+        }
+
+        var (restore, restoreHeaders) = await FormAsync(site, revisedPath, site.Admin, ("action", $"restore:{revisionId}"));
+        var restored = await site.FormAsync(revisedPath, restore, site.Admin, restoreHeaders, Ct);
+        Redirected(restored);
+        Assert.Equal("已恢复到那个版本。", Flash(restored).Text);
+        Assert.Equal("第一版", (await GetAsync(site, revised)).Title);
+
+        // 作者不能自动保存别人的内容
+        var (forbidden, forbiddenHeaders) = await FormAsync(site, NewPath, site.Author, ("type", "post"), ("id", revised.ToString(CultureInfo.InvariantCulture)), ("title", "偷改"));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, forbidden, site.Author, forbiddenHeaders, Ct)).StatusCode);
     }
 
     [Fact]
@@ -302,120 +383,13 @@ public sealed partial class ContentEditTests
     }
 
     [Fact]
-    public async Task 版本冲突弹对话框覆盖后保存()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await SeedPostAsync(site, "原标题", ContentStatus.Draft, site.Admin);
-        var path = $"/admin/content/post/{id}";
-        var (mine, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
-
-        // 别人先改了一版
-        await using (var scope = site.Site.CreateScope())
-        {
-            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            var current = (await contents.GetAsync(id, Ct))!;
-            var result = await contents.SaveAsync(current.ToDraft() with { Title = "别人的标题", Version = current.Version }, Ct);
-            Assert.False(result.Vetoed, string.Join("；", result.Messages));
-        }
-
-        var conflicted = await site.FormAsync(path, mine, site.Admin, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, conflicted.StatusCode);
-        Assert.Contains("被改过", conflicted.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"force\" value=\"1\"", conflicted.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"我的标题\"", conflicted.Body, StringComparison.Ordinal);
-        Assert.Equal("别人的标题", (await GetAsync(site, id)).Title);
-
-        var (force, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("force", "1"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
-        var overwritten = await site.FormAsync(path, force, site.Admin, headers2, Ct);
-        Redirected(overwritten);
-        Assert.Equal("我的标题", (await GetAsync(site, id)).Title);
-    }
-
-    [Fact]
-    public async Task 自动保存与恢复修订()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await SeedPostAsync(site, "第一版", ContentStatus.Draft, site.Admin);
-        var path = $"/admin/content/post/{id}";
-
-        var (autosave, headers) = await FormAsync(site, path, site.Admin, ("type", "post"), ("id", id.ToString(CultureInfo.InvariantCulture)), ("title", "自动保存的标题"), ("mode", "text"), ("text", "自动保存的正文"));
-        var response = await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, autosave, site.Admin, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        using (var json = JsonDocument.Parse(response.Body))
-        {
-            Assert.Matches("^[0-9]{2}:[0-9]{2}$", json.RootElement.GetProperty("savedAt").GetString());
-            Assert.True(json.RootElement.GetProperty("revisionId").GetInt64() > 0);
-            // 状态栏那句照 WordPress：「草稿保存于 下午5:30:12。」
-            Assert.Matches("^草稿保存于 (上午|下午)[0-9]{1,2}:[0-9]{2}:[0-9]{2}。$", json.RootElement.GetProperty("message").GetString());
-        }
-
-        Assert.Equal("第一版", (await GetAsync(site, id)).Title);
-        var page = await site.GetAsync(path, site.Admin, Ct);
-        // 「修订版本」框（wp_list_post_revisions）：自动保存带「[自动保存]」，日期链到修订对比页；标题下提示有更新的自动保存
-        Assert.Contains(" [自动保存]", page.Body, StringComparison.Ordinal);
-        Assert.Contains($"href=\"/admin/content/post/{id}/revisions?revision=", page.Body, StringComparison.Ordinal);
-        Assert.Contains("此文章存在比以下修订版本更新的自动保存。", page.Body, StringComparison.Ordinal);
-
-        // 正式保存第二版，第一版成为修订；恢复回第一版
-        var (second, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "第二版"), ("mode", "text"), ("text", "第二版正文"));
-        Redirected(await site.FormAsync(path, second, site.Admin, headers2, Ct));
-        Assert.Equal("第二版", (await GetAsync(site, id)).Title);
-
-        long revisionId;
-        await using (var scope = site.Site.CreateScope())
-        {
-            var revisions = await scope.ServiceProvider.GetRequiredService<IContentStore>().RevisionsAsync(id, includeAutosaves: false, Ct);
-            revisionId = revisions.First(r => r.Title == "第一版").Id;
-        }
-
-        var (restore, headers3) = await FormAsync(site, path, site.Admin, ("action", $"restore:{revisionId}"));
-        var restored = await site.FormAsync(path, restore, site.Admin, headers3, Ct);
-        Redirected(restored);
-        Assert.Equal("已恢复到那个版本。", Flash(restored).Text);
-        Assert.Equal("第一版", (await GetAsync(site, id)).Title);
-
-        // 作者不能自动保存别人的内容
-        var (forbidden, headers4) = await FormAsync(site, NewPath, site.Author, ("type", "post"), ("id", id.ToString(CultureInfo.InvariantCulture)), ("title", "偷改"));
-        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, forbidden, site.Author, headers4, Ct)).StatusCode);
-    }
-
-    [Fact]
-    public async Task 没有能力的人打不开也改不了()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await SeedPostAsync(site, "编辑的稿", ContentStatus.Draft, site.Editor);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(NewPath, site.Subscriber, Ct)).StatusCode);
-        var others = await site.GetAsync($"/admin/content/post/{id}", site.Author, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, others.StatusCode);
-        Assert.Contains("没有权限", others.Body, StringComparison.Ordinal);
-        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(NewPath, null, Ct)).StatusCode);
-    }
-
-    [Fact]
-    public async Task 移到回收站后回列表再打开是只读()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await SeedPostAsync(site, "要删的", ContentStatus.Draft, site.Admin);
-        var path = $"/admin/content/post/{id}";
-        var (trash, headers) = await FormAsync(site, path, site.Admin, ("action", "trash"), ("title", "要删的"));
-        var trashed = await site.FormAsync(path, trash, site.Admin, headers, Ct);
-        Redirected(trashed);
-        Assert.Equal("/admin/content/post", PathOf(trashed.Headers.Location));
-        Assert.Equal("已移到回收站。", Flash(trashed).Text);
-        Assert.Equal(ContentStatus.Trashed, (await GetAsync(site, id)).Status);
-
-        var page = await site.GetAsync(path, site.Admin, Ct);
-        Assert.Contains("在回收站中", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("value=\"trash\"", page.Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task 模板是主题声明的那几项的下拉()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", Ct);
         const string path = "/admin/content/page/new";
 
-        // 页面：aurora 的 theme.json 给 page 声明了 page-no-title，「页面属性」框里出下拉（默认模板 + 无标题页面），不再是文本框
+        // —— 步骤：页面的「页面属性」框是下拉，文章没有这一项 ——
+        // aurora 的 theme.json 给 page 声明了 page-no-title，下拉是默认模板 + 无标题页面，不再是文本框
         var page = await site.GetAsync(path, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         Assert.Contains("<select class=\"np-select\" id=\"np-edit-template\" name=\"template\">", page.Body, StringComparison.Ordinal);
@@ -435,13 +409,12 @@ public sealed partial class ContentEditTests
         Assert.DoesNotContain("name=\"template\"", post.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("np-edit-template", post.Body, StringComparison.Ordinal);
 
-        // 不在清单里的名字：报 WordPress 的原话
+        // —— 步骤：不在清单里的名字报 WordPress 的原话，清单里的存下来并选中，「默认模板」= 清空 ——
         var (bad, h1) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("template", "no-such-template"));
         var rejected = await site.FormAsync(path, bad, site.Admin, h1, Ct);
         Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
         Assert.Contains("无效的页面模板。", rejected.Body, StringComparison.Ordinal);
 
-        // 清单里的名字：存下来，重新打开时选中
         var (good, h2) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("template", "page-no-title"));
         var created = await site.FormAsync(path, good, site.Admin, h2, Ct);
         Redirected(created);
@@ -450,34 +423,29 @@ public sealed partial class ContentEditTests
         var reopened = await site.GetAsync($"/admin/content/page/{id}", site.Admin, Ct);
         Assert.Contains("<option value=\"page-no-title\" selected>无标题页面</option>", reopened.Body, StringComparison.Ordinal);
 
-        // 「默认模板」（值 default）= 清空
         var (cleared, h3) = await FormAsync(site, $"/admin/content/page/{id}", site.Admin, ("action", "publish"), ("id", Id(id)), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("template", Services.ContentEditService.DefaultTemplate));
         Redirected(await site.FormAsync($"/admin/content/page/{id}", cleared, site.Admin, h3, Ct));
         Assert.Null((await GetAsync(site, id)).Template);
-    }
 
-    [Fact]
-    public async Task 原来的模板不在清单里也能原样保存()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", Ct);
-        long id;
+        // —— 步骤：原来的模板不在清单里也能原样保存 ——
+        long legacy;
         await using (var scope = site.Site.CreateScope())
         {
             // 换过主题留下来的模板名（aurora 没有声明它）
             var result = await scope.ServiceProvider.GetRequiredService<IContentStore>()
                 .SaveAsync(new ContentDraft("page") { Title = "老页面", Status = ContentStatus.Published, Template = "legacy-page", AuthorId = site.Admin.GetUserId() }, Ct);
             Assert.False(result.Vetoed, string.Join("；", result.Messages));
-            id = result.Content!.Id;
+            legacy = result.Content!.Id;
         }
 
         // 下拉里仍列出它（文字就用那个值）并选中
-        var path = $"/admin/content/page/{id}";
-        var opened = await site.GetAsync(path, site.Admin, Ct);
+        var legacyPath = $"/admin/content/page/{legacy}";
+        var opened = await site.GetAsync(legacyPath, site.Admin, Ct);
         Assert.Contains("<option value=\"legacy-page\" selected>legacy-page</option>", opened.Body, StringComparison.Ordinal);
 
-        var (fields, headers) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("id", Id(id)), ("title", "老页面"), ("mode", "text"), ("text", "正文"), ("template", "legacy-page"));
-        Redirected(await site.FormAsync(path, fields, site.Admin, headers, Ct));
-        Assert.Equal("legacy-page", (await GetAsync(site, id)).Template);
+        var (keep, h4) = await FormAsync(site, legacyPath, site.Admin, ("action", "publish"), ("id", Id(legacy)), ("title", "老页面"), ("mode", "text"), ("text", "正文"), ("template", "legacy-page"));
+        Redirected(await site.FormAsync(legacyPath, keep, site.Admin, h4, Ct));
+        Assert.Equal("legacy-page", (await GetAsync(site, legacy)).Template);
     }
 
     private static string Id(long id) => id.ToString(CultureInfo.InvariantCulture);

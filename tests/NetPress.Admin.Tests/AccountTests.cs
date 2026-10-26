@@ -10,7 +10,8 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>我的账户页（35 P15，照 profile.php）：两个命名表单（资料连同改密码 / 新建令牌）、令牌明文只出现一次、吊销与会话动作端点（表单与脚本就地两种）、匿名跳登录。</summary>
+/// <summary>我的账户页（35 P15，照 profile.php），两条场景：资料表单（看到本人资料 → 校验失败 → 改密码的三种结果 → 改显示名与简介 → 匿名跳登录）；
+/// 令牌（校验 → 令牌登录的会话不能建 → 新建后明文只出现一次并吊销 → 别人的令牌与防伪 → 脚本就地新建 / 吊销 / 注销会话）。</summary>
 public sealed partial class AccountTests
 {
     private const string Path = "/admin/account";
@@ -18,9 +19,11 @@ public sealed partial class AccountTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 登录用户看到自己的资料与只读的登录名和角色()
+    public async Task 资料页改资料与改密码()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：登录用户看到自己的资料与只读的登录名和角色 ——
         var response = await site.GetAsync(Path, site.Author, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -72,16 +75,72 @@ public sealed partial class AccountTests
         Assert.Contains("还没有令牌", html, StringComparison.Ordinal);
         Assert.Contains("令牌只在创建时显示一次。", html, StringComparison.Ordinal);
         Assert.Contains($"action=\"{AccountActionEndpoints.Path}\"", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 改显示名与简介生效()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：资料没填邮箱时回到页面带错误 ——
+        var (noEmail, noEmailHeaders) = await FormAsync(site, site.Author, "profile", ("displayName", "author显示名"), ("email", ""), ("bio", "改了一半"));
+        var rejected = await site.FormAsync(Path, noEmail, site.Author, noEmailHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
+        Assert.Contains("np-errsum", rejected.Body, StringComparison.Ordinal);
+        // 用户填的值留在页面上
+        Assert.Contains("改了一半", rejected.Body, StringComparison.Ordinal);
+        var unchanged = await site.Site.Users.FindByNameAsync("author", Ct);
+        Assert.NotNull(unchanged);
+        Assert.Equal("author显示名", unchanged.DisplayName);
+
+        // —— 步骤：当前密码不对时回到页面带错误 ——
+        var (wrongCurrent, wrongCurrentHeaders) = await FormAsync(
+            site,
+            site.Author,
+            "profile",
+            ("displayName", "author显示名"),
+            ("email", "author@example.com"),
+            ("currentPassword", "不是我的密码"),
+            ("newPassword", "another-pass-2"),
+            ("confirmPassword", "another-pass-2"));
+        var wrong = await site.FormAsync(Path, wrongCurrent, site.Author, wrongCurrentHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, wrong.StatusCode);
+        Assert.Contains("当前密码不对。", wrong.Body, StringComparison.Ordinal);
+        // 密码不回显；密码区一回来就是打开的
+        Assert.DoesNotContain("another-pass-2", wrong.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-open", wrong.Body, StringComparison.Ordinal);
+        Assert.NotNull(await CheckAuthorPasswordAsync(site, AdminSite.Password));
+
+        // —— 步骤：两次新密码不一致时回到页面带错误 ——
+        var (mismatch, mismatchHeaders) = await FormAsync(
+            site,
+            site.Author,
+            "profile",
+            ("displayName", "author显示名"),
+            ("email", "author@example.com"),
+            ("currentPassword", AdminSite.Password),
+            ("newPassword", "another-pass-2"),
+            ("confirmPassword", "another-pass-3"));
+        var mismatched = await site.FormAsync(Path, mismatch, site.Author, mismatchHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, mismatched.StatusCode);
+        Assert.Contains("两次密码不一致。", mismatched.Body, StringComparison.Ordinal);
+        Assert.NotNull(await CheckAuthorPasswordAsync(site, AdminSite.Password));
+
+        // —— 步骤：改密码成功后新密码可用 ——
+        const string fresh = "another-pass-2";
+        var (change, changeHeaders) = await FormAsync(
+            site,
+            site.Author,
+            "profile",
+            ("displayName", "author显示名"),
+            ("email", "author@example.com"),
+            ("currentPassword", AdminSite.Password),
+            ("newPassword", fresh),
+            ("confirmPassword", fresh));
+        var changed = await site.FormAsync(Path, change, site.Author, changeHeaders, Ct);
+        Assert.Equal(StatusCodes.Status302Found, changed.StatusCode);
+        Assert.Equal(("success", "已改密码。"), Flash(changed));
+        Assert.NotNull(await CheckAuthorPasswordAsync(site, fresh));
+        Assert.Null(await CheckAuthorPasswordAsync(site, AdminSite.Password));
+
+        // —— 步骤：改显示名与简介生效 ——
         var before = await site.Site.Users.FindByNameAsync("author", Ct);
         Assert.NotNull(before);
-
-        var (fields, headers) = await FormAsync(
+        var (profile, profileHeaders) = await FormAsync(
             site,
             site.Author,
             "profile",
@@ -89,7 +148,7 @@ public sealed partial class AccountTests
             ("email", before.Email),
             ("slug", before.Slug),
             ("bio", "山海笔记的主编。"));
-        var posted = await site.FormAsync(Path, fields, site.Author, headers, Ct);
+        var posted = await site.FormAsync(Path, profile, site.Author, profileHeaders, Ct);
         Assert.Equal(StatusCodes.Status302Found, posted.StatusCode);
         Assert.Equal(Path, PathOf(posted.Headers.Location));
         Assert.Equal(("success", "已保存。"), Flash(posted));
@@ -101,90 +160,59 @@ public sealed partial class AccountTests
         Assert.Equal("author", Assert.Single(after.Roles));
         Assert.Equal("author", after.UserName);
         Assert.Contains("value=\"周以宁\"", (await site.GetAsync(Path, site.Author, Ct)).Body, StringComparison.Ordinal);
+
+        // —— 步骤：匿名跳登录 ——
+        var anonymous = await site.GetAsync(Path, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, anonymous.StatusCode);
+        Assert.Equal("/admin/login?returnUrl=" + Uri.EscapeDataString(Path), anonymous.Headers.Location.ToString());
     }
 
     [Fact]
-    public async Task 资料没填邮箱时回到页面带错误()
+    public async Task 令牌的新建吊销与限制()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var (fields, headers) = await FormAsync(site, site.Author, "profile", ("displayName", "author显示名"), ("email", ""), ("bio", "改了一半"));
-        var posted = await site.FormAsync(Path, fields, site.Author, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
-        Assert.Contains("np-errsum", posted.Body, StringComparison.Ordinal);
-        // 用户填的值留在页面上
-        Assert.Contains("改了一半", posted.Body, StringComparison.Ordinal);
-        var unchanged = await site.Site.Users.FindByNameAsync("author", Ct);
-        Assert.NotNull(unchanged);
-        Assert.Equal("author显示名", unchanged.DisplayName);
-    }
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
+        Assert.NotNull(author);
+        Assert.NotNull(editor);
 
-    [Fact]
-    public async Task 当前密码不对时回到页面带错误()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var (fields, headers) = await FormAsync(
-            site,
-            site.Author,
-            "profile",
-            ("displayName", "author显示名"),
-            ("email", "author@example.com"),
-            ("currentPassword", "不是我的密码"),
-            ("newPassword", "another-pass-2"),
-            ("confirmPassword", "another-pass-2"));
-        var posted = await site.FormAsync(Path, fields, site.Author, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
-        Assert.Contains("当前密码不对。", posted.Body, StringComparison.Ordinal);
-        // 密码不回显；密码区一回来就是打开的
-        Assert.DoesNotContain("another-pass-2", posted.Body, StringComparison.Ordinal);
-        Assert.Contains("data-np-pw-open", posted.Body, StringComparison.Ordinal);
-        Assert.NotNull(await site.Site.Users.CheckPasswordAsync("author", AdminSite.Password, Ct));
-    }
+        // —— 步骤：令牌没名字或没选能力时回到页面带错误 ——
+        var (noName, noNameHeaders) = await FormAsync(site, site.Author, "token", ("tokenName", "  "), ("expires", "never"));
+        var nameless = await site.FormAsync(Path, noName, site.Author, noNameHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, nameless.StatusCode);
+        Assert.Contains("令牌要有名字。", nameless.Body, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 两次新密码不一致时回到页面带错误()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var (fields, headers) = await FormAsync(
-            site,
-            site.Author,
-            "profile",
-            ("displayName", "author显示名"),
-            ("email", "author@example.com"),
-            ("currentPassword", AdminSite.Password),
-            ("newPassword", "another-pass-2"),
-            ("confirmPassword", "another-pass-3"));
-        var posted = await site.FormAsync(Path, fields, site.Author, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
-        Assert.Contains("两次密码不一致。", posted.Body, StringComparison.Ordinal);
-        Assert.NotNull(await site.Site.Users.CheckPasswordAsync("author", AdminSite.Password, Ct));
-    }
+        var (noCaps, noCapsHeaders) = await FormAsync(site, site.Author, "token", ("tokenName", "照片同步"), ("scope", "pick"), ("expires", "never"));
+        var empty = await site.FormAsync(Path, noCaps, site.Author, noCapsHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, empty.StatusCode);
+        Assert.Contains("选至少一个能力。", empty.Body, StringComparison.Ordinal);
+        // 填过的名字留在页面上
+        Assert.Contains("value=\"照片同步\"", empty.Body, StringComparison.Ordinal);
+        Assert.Empty(await TokensAsync(site, author.Id));
 
-    [Fact]
-    public async Task 改密码成功后新密码可用()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        const string fresh = "another-pass-2";
-        var (fields, headers) = await FormAsync(
-            site,
-            site.Author,
-            "profile",
-            ("displayName", "author显示名"),
-            ("email", "author@example.com"),
-            ("currentPassword", AdminSite.Password),
-            ("newPassword", fresh),
-            ("confirmPassword", fresh));
-        var posted = await site.FormAsync(Path, fields, site.Author, headers, Ct);
-        Assert.Equal(StatusCodes.Status302Found, posted.StatusCode);
-        Assert.Equal(("success", "已改密码。"), Flash(posted));
-        Assert.NotNull(await site.Site.Users.CheckPasswordAsync("author", fresh, Ct));
-        Assert.Null(await site.Site.Users.CheckPasswordAsync("author", AdminSite.Password, Ct));
-    }
+        // —— 步骤：令牌登录的会话不能建令牌 ——
+        var identity = new ClaimsIdentity(
+            [
+                new Claim(NetPressClaims.UserId, author.Id.ToString(CultureInfo.InvariantCulture)),
+                new Claim(NetPressClaims.UserName, author.UserName),
+                new Claim(NetPressClaims.TokenId, "1"),
+            ],
+            NetPressClaims.AuthenticationType);
+        var byToken = new ClaimsPrincipal(identity);
 
-    [Fact]
-    public async Task 新建令牌后明文只出现这一次吊销后从列表消失()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var (fields, headers) = await FormAsync(
+        var tokenPage = await site.GetAsync(Path, byToken, Ct);
+        Assert.Equal(StatusCodes.Status200OK, tokenPage.StatusCode);
+        Assert.Contains("用令牌登录时不能建令牌。", tokenPage.Body, StringComparison.Ordinal);
+        Assert.Matches("name=\"tokenName\"[^>]*disabled", tokenPage.Body);
+
+        var (bypass, bypassHeaders) = await FormAsync(site, byToken, "token", ("tokenName", "绕过去"), ("expires", "never"));
+        var bypassed = await site.FormAsync(Path, bypass, byToken, bypassHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, bypassed.StatusCode);
+        Assert.Contains("用令牌登录时不能建令牌。", bypassed.Body, StringComparison.Ordinal);
+        Assert.Empty(await TokensAsync(site, author.Id));
+
+        // —— 步骤：新建令牌后明文只出现这一次，吊销后从列表消失 ——
+        var (create, createHeaders) = await FormAsync(
             site,
             site.Author,
             "token",
@@ -192,7 +220,7 @@ public sealed partial class AccountTests
             ("scope", "pick"),
             ("caps", "content:post:edit"),
             ("expires", "30"));
-        var created = await site.FormAsync(Path, fields, site.Author, headers, Ct);
+        var created = await site.FormAsync(Path, create, site.Author, createHeaders, Ct);
 
         // 不跳转：明文就在这一次的响应里，并且既不进闪存 cookie 也不进地址
         Assert.Equal(StatusCodes.Status200OK, created.StatusCode);
@@ -201,9 +229,7 @@ public sealed partial class AccountTests
         Assert.Contains("我已保存", created.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(created.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal));
 
-        var user = await site.Site.Users.FindByNameAsync("author", Ct);
-        Assert.NotNull(user);
-        var token = Assert.Single(await TokensAsync(site, user.Id));
+        var token = Assert.Single(await TokensAsync(site, author.Id));
         Assert.Equal("发布脚本", token.Name);
         Assert.NotNull(token.Scopes);
         Assert.Equal("content:post:edit", Assert.Single(token.Scopes));
@@ -227,62 +253,8 @@ public sealed partial class AccountTests
         var gone = await site.GetAsync(Path, site.Author, Ct);
         Assert.DoesNotContain("发布脚本", gone.Body, StringComparison.Ordinal);
         Assert.Contains("还没有令牌", gone.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 令牌没名字或没选能力时回到页面带错误()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var (noName, headers) = await FormAsync(site, site.Author, "token", ("tokenName", "  "), ("expires", "never"));
-        var nameless = await site.FormAsync(Path, noName, site.Author, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, nameless.StatusCode);
-        Assert.Contains("令牌要有名字。", nameless.Body, StringComparison.Ordinal);
-
-        var (noCaps, headers2) = await FormAsync(site, site.Author, "token", ("tokenName", "照片同步"), ("scope", "pick"), ("expires", "never"));
-        var empty = await site.FormAsync(Path, noCaps, site.Author, headers2, Ct);
-        Assert.Equal(StatusCodes.Status200OK, empty.StatusCode);
-        Assert.Contains("选至少一个能力。", empty.Body, StringComparison.Ordinal);
-        // 填过的名字留在页面上
-        Assert.Contains("value=\"照片同步\"", empty.Body, StringComparison.Ordinal);
-
-        var user = await site.Site.Users.FindByNameAsync("author", Ct);
-        Assert.NotNull(user);
-        Assert.Empty(await TokensAsync(site, user.Id));
-    }
-
-    [Fact]
-    public async Task 令牌登录的会话不能建令牌()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var user = await site.Site.Users.FindByNameAsync("author", Ct);
-        Assert.NotNull(user);
-        var identity = new ClaimsIdentity(
-            [
-                new Claim(NetPressClaims.UserId, user.Id.ToString(CultureInfo.InvariantCulture)),
-                new Claim(NetPressClaims.UserName, user.UserName),
-                new Claim(NetPressClaims.TokenId, "1"),
-            ],
-            NetPressClaims.AuthenticationType);
-        var byToken = new ClaimsPrincipal(identity);
-
-        var page = await site.GetAsync(Path, byToken, Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Contains("用令牌登录时不能建令牌。", page.Body, StringComparison.Ordinal);
-        Assert.Matches("name=\"tokenName\"[^>]*disabled", page.Body);
-
-        var (fields, headers) = await FormAsync(site, byToken, "token", ("tokenName", "绕过去"), ("expires", "never"));
-        var posted = await site.FormAsync(Path, fields, byToken, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
-        Assert.Contains("用令牌登录时不能建令牌。", posted.Body, StringComparison.Ordinal);
-        Assert.Empty(await TokensAsync(site, user.Id));
-    }
-
-    [Fact]
-    public async Task 吊销别人的令牌与防伪令牌不对时都不吊销()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
-        Assert.NotNull(editor);
+        // —— 步骤：吊销别人的令牌与防伪令牌不对时都不吊销 ——
         await using (var scope = site.Site.CreateScope())
         {
             var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
@@ -313,22 +285,13 @@ public sealed partial class AccountTests
             new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = "revoke:1" },
             cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
-    }
 
-    [Fact]
-    public async Task 脚本就地新建与吊销令牌并注销其他会话()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var author = await site.Site.Users.FindByNameAsync("author", Ct);
-        var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
-        Assert.NotNull(author);
-        Assert.NotNull(editor);
-
+        // —— 步骤：脚本就地新建与吊销令牌并注销其他会话 ——
         // 新建（照 application-passwords.js）：回明文与画好的那一行，不写闪存、不跳转
-        var created = await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.CreateToken), ("tokenName", "同步脚本"), ("scope", "same"), ("expires", "never"));
-        Assert.Equal(StatusCodes.Status200OK, created.StatusCode);
-        Assert.DoesNotContain(created.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal));
-        using (var json = System.Text.Json.JsonDocument.Parse(created.Body))
+        var ajaxCreated = await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.CreateToken), ("tokenName", "同步脚本"), ("scope", "same"), ("expires", "never"));
+        Assert.Equal(StatusCodes.Status200OK, ajaxCreated.StatusCode);
+        Assert.DoesNotContain(ajaxCreated.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal));
+        using (var json = System.Text.Json.JsonDocument.Parse(ajaxCreated.Body))
         {
             var root = json.RootElement;
             Assert.True(root.GetProperty("ok").GetBoolean());
@@ -340,9 +303,9 @@ public sealed partial class AccountTests
             Assert.Contains("data-np-token-revoke", row, StringComparison.Ordinal);
         }
 
-        var token = Assert.Single(await TokensAsync(site, author.Id));
-        var revoked = await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.Revoke + token.Id.ToString(CultureInfo.InvariantCulture)));
-        Assert.Equal(("True", "已吊销令牌。"), Json(revoked, "message"));
+        var ajaxToken = Assert.Single(await TokensAsync(site, author.Id));
+        var ajaxRevoked = await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.Revoke + ajaxToken.Id.ToString(CultureInfo.InvariantCulture)));
+        Assert.Equal(("True", "已吊销令牌。"), Json(ajaxRevoked, "message"));
         Assert.Empty(await TokensAsync(site, author.Id));
         Assert.Equal(("False", "没有可吊销的令牌。"), Json(await AjaxAsync(site, site.Author, ("action", AccountActionEndpoints.RevokeAll)), "error"));
 
@@ -355,13 +318,11 @@ public sealed partial class AccountTests
         Assert.Equal(("True", "已成功注销 editor显示名 的会话。"), Json(await AjaxAsync(site, site.Admin, ("action", AccountActionEndpoints.DestroySessions), ("userId", editor.Id.ToString(CultureInfo.InvariantCulture))), "message"));
     }
 
-    [Fact]
-    public async Task 匿名跳登录()
+    /// <summary>用作者的密码登录一次：每次登录是独立请求，不能沿用测试夹具长期作用域里跟踪的旧账户（同一场景里先查过密码再改密码，旧账户会过时）。</summary>
+    private static async Task<User?> CheckAuthorPasswordAsync(AdminSite site, string password)
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var response = await site.GetAsync(Path, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal("/admin/login?returnUrl=" + Uri.EscapeDataString(Path), response.Headers.Location.ToString());
+        await using var scope = site.Site.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IUserDirectory>().CheckPasswordAsync("author", password, Ct);
     }
 
     private static async Task<IReadOnlyList<AccessToken>> TokensAsync(AdminSite site, long userId)

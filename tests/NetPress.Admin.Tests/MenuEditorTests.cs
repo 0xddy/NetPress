@@ -13,16 +13,18 @@ using NetPress.Testing;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>菜单页（35 P09，照 WordPress nav-menus.php）：菜单的新建 / 改名 / 删除、三种添加项、「保存菜单」带上整棵结构、
-/// 照 nav-menu.js 的五种挪动与移除、「添加至菜单」的脚本请求、位置分配、能力与防伪。</summary>
+/// <summary>菜单页（35 P09，照 WordPress nav-menus.php），四条场景：一个菜单都没有时的新建表单 → 新建后加三种项 → 版本过时 → 防伪 → 能力 → 删除菜单；
+/// 照 nav-menu.js 的五种挪动 → 「保存菜单」带上整棵结构、标签与新加的项 → 「添加至菜单」的脚本请求；位置分配替换原来挂着的 → 菜单项高级属性；「管理位置」页签。</summary>
 public sealed partial class MenuEditorTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 一个菜单都没有时直接给新建表单()
+    public async Task 新建菜单加项版本防伪能力与删除()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：一个菜单都没有时直接给新建表单 ——
         var response = await site.GetAsync(AdminPaths.Menus, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -35,12 +37,8 @@ public sealed partial class MenuEditorTests
         Assert.Contains("pg-menus__side is-disabled", html, StringComparison.Ordinal);
         // 没有菜单可回，所以没有「取消」
         Assert.DoesNotContain(">取消</a>", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 新建菜单后加内容项术语项与自定义链接()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：新建菜单后加内容项、术语项与自定义链接 ——
         long post;
         long category;
         await using (var scope = site.Site.CreateScope())
@@ -117,12 +115,86 @@ public sealed partial class MenuEditorTests
             Ct);
         Assert.Contains("error=", nothing.Headers.Location.ToString(), StringComparison.Ordinal);
         Assert.Equal(4, (await ReadAsync(site, menuId)).Items.Count);
+
+        // —— 步骤：版本号过时时让用户重新打开 ——
+        var stale = await site.FormAsync(
+            MenuActionEndpoints.MenuPath,
+            Fields(
+                ("action", "save"),
+                ("menu", Str(menuId)),
+                ("version", "1"),
+                ("name", "改名"),
+                ("returnUrl", AdminPaths.Menus + "?menu=" + Str(menuId)),
+                ("__RequestVerificationToken", token)),
+            site.Admin,
+            Cookie(cookie),
+            Ct);
+        Assert.Equal(StatusCodes.Status302Found, stale.StatusCode);
+        var stalePage = await site.GetAsync(stale.Headers.Location.ToString(), site.Admin, Ct);
+        Assert.Contains("菜单刚被人改过，重新打开再试。", stalePage.Body, StringComparison.Ordinal);
+        Assert.Equal("主导航", (await ReadAsync(site, menuId)).Name);
+
+        // —— 步骤：防伪令牌不对时不改并提示重试 ——
+        var forged = await site.FormAsync(
+            MenuActionEndpoints.MenuPath,
+            Fields(("action", "save"), ("menu", Str(menuId)), ("name", "改掉了"), ("returnUrl", AdminPaths.Menus + "?menu=" + Str(menuId))),
+            site.Admin,
+            cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, forged.StatusCode);
+        Assert.Equal(("error", "表单已过期，请重试。"), Flash(forged));
+        Assert.Equal("主导航", (await ReadAsync(site, menuId)).Name);
+
+        // —— 步骤：没有能力的人打不开也改不动 ——
+        // 编辑没有 site:settings：整页 403，看不到菜单项
+        var editorPage = await site.GetAsync(AdminPaths.Menus, site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, editorPage.StatusCode);
+        Assert.Contains("没有权限打开这一页", editorPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("pg-menus__tree", editorPage.Body, StringComparison.Ordinal);
+
+        // 动作端点自己判能力
+        var (editorToken, editorCookie) = await CsrfAsync(site, site.Editor, "/admin");
+        var denied = await site.FormAsync(
+            MenuActionEndpoints.MenuPath,
+            Fields(("action", "delete"), ("menu", Str(menuId)), ("returnUrl", AdminPaths.Menus), ("__RequestVerificationToken", editorToken)),
+            site.Editor,
+            Cookie(editorCookie),
+            Ct);
+        Assert.Equal(StatusCodes.Status302Found, denied.StatusCode);
+        Assert.Equal(("error", "没有权限管理菜单。"), Flash(denied));
+        Assert.NotNull(await ReadAsync(site, menuId));
+
+        // 匿名：401
+        var anonymous = await site.FormAsync(MenuActionEndpoints.MenuPath, Fields(("action", "delete")), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
+
+        // —— 步骤：删除菜单后回到菜单页 ——
+        var deleted = await site.FormAsync(
+            MenuActionEndpoints.MenuPath,
+            Fields(("action", "delete"), ("menu", Str(menuId)), ("returnUrl", AdminPaths.Menus + "?menu=" + Str(menuId)), ("__RequestVerificationToken", token)),
+            site.Admin,
+            Cookie(cookie),
+            Ct);
+        Assert.Equal(StatusCodes.Status302Found, deleted.StatusCode);
+        Assert.Equal(AdminPaths.Menus, deleted.Headers.Location.ToString());
+        Assert.Equal(("success", "已删除。"), Flash(deleted));
+
+        var afterDelete = await site.GetAsync(AdminPaths.Menus, site.Admin, Ct);
+        Assert.DoesNotContain("主导航", afterDelete.Body, StringComparison.Ordinal);
+        Assert.Contains("在此创建您的第一个菜单。", afterDelete.Body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task 没有脚本时移动至照WordPress的规则挪()
+    public async Task 移动至保存结构与添加至菜单的脚本请求()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        long post;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            post = (await contents.SaveAsync(new ContentDraft("post") { Title = "武功山露营", Status = ContentStatus.Published }, Ct)).Content!.Id;
+        }
+
+        // —— 步骤：没有脚本时「移动至」照 WordPress 的规则挪 ——
         var menuId = await SeedAsync(site, "主导航", "首页", "装备", "路线");
         var (token, cookie) = await CsrfAsync(site, site.Admin);
         var items = (await ReadAsync(site, menuId)).Items.OrderBy(static i => i.SortOrder).ToList();
@@ -168,26 +240,8 @@ public sealed partial class MenuEditorTests
         Assert.Matches("<button[^>]*value=\"up:" + route + "\"[^>]*hidden", page.Body);
         Assert.DoesNotMatch("<button[^>]*value=\"down:" + route + "\"[^>]*hidden", page.Body);
         Assert.Contains(">路线 之外</button>", page.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 保存菜单带上整棵结构标签与新加的项()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        long post;
-        await using (var scope = site.Site.CreateScope())
-        {
-            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            post = (await contents.SaveAsync(new ContentDraft("post") { Title = "武功山露营", Status = ContentStatus.Published }, Ct)).Content!.Id;
-        }
-
-        var menuId = await SeedAsync(site, "主导航", "首页", "装备", "路线");
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var items = (await ReadAsync(site, menuId)).Items.OrderBy(static i => i.SortOrder).ToList();
-        var home = Str(items[0].Id);
-        var gear = Str(items[1].Id);
-        var route = Str(items[2].Id);
-
+        // —— 步骤：保存菜单带上整棵结构、标签与新加的项 ——
         // 拖动、挪动、改名、移除、添加之后的样子：路线到最前，首页改名改地址并成为路线的子项，装备删掉，末尾加一个内容项与一个分组标题
         var response = await SaveStructureAsync(
             site,
@@ -208,36 +262,24 @@ public sealed partial class MenuEditorTests
         var removed = await SaveStructureAsync(site, token, cookie, menuId, remove: route);
         Assert.Equal(StatusCodes.Status302Found, removed.StatusCode);
         Assert.Equal($"回首页 / content#{post} / -更多", Outline(await ReadAsync(site, menuId)));
-    }
 
-    [Fact]
-    public async Task 添加至菜单的脚本请求返回新行的HTML()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        long post;
-        await using (var scope = site.Site.CreateScope())
-        {
-            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            post = (await contents.SaveAsync(new ContentDraft("post") { Title = "武功山露营", Status = ContentStatus.Published }, Ct)).Content!.Id;
-        }
-
-        var menuId = await SeedAsync(site, "主导航", "首页");
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var response = await site.FormAsync(
+        // —— 步骤：「添加至菜单」的脚本请求返回新行的 HTML ——
+        var scripted = await SeedAsync(site, "脚本菜单", "首页");
+        var row = await site.FormAsync(
             MenuActionEndpoints.ItemsPath,
-            Fields(("kind", "content"), ("target", Str(post)), ("start", "3"), ("menu", Str(menuId)), ("__RequestVerificationToken", token)),
+            Fields(("kind", "content"), ("target", Str(post)), ("start", "3"), ("menu", Str(scripted)), ("__RequestVerificationToken", token)),
             site.Admin,
             Cookie(cookie),
             Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        Assert.Contains("data-np-menu-item=\"n3\"", response.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"kind.n3\" value=\"content\"", response.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"target.n3\" value=\"" + Str(post) + "\"", response.Body, StringComparison.Ordinal);
-        Assert.Contains("data-np-menu-title>武功山露营</span>", response.Body, StringComparison.Ordinal);
-        Assert.Contains("is-pending", response.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status200OK, row.StatusCode);
+        Assert.Contains("data-np-menu-item=\"n3\"", row.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"kind.n3\" value=\"content\"", row.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"target.n3\" value=\"" + Str(post) + "\"", row.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-menu-title>武功山露营</span>", row.Body, StringComparison.Ordinal);
+        Assert.Contains("is-pending", row.Body, StringComparison.Ordinal);
 
         // 菜单还没变：保存菜单时才存（同 WordPress 的草稿项）
-        Assert.Single((await ReadAsync(site, menuId)).Items);
+        Assert.Single((await ReadAsync(site, scripted)).Items);
 
         // 自定义链接：标签必填
         var bad = await site.FormAsync(MenuActionEndpoints.ItemsPath, Fields(("kind", "url"), ("url", "https://x.example/"), ("__RequestVerificationToken", token)), site.Admin, Cookie(cookie), Ct);
@@ -254,16 +296,18 @@ public sealed partial class MenuEditorTests
     }
 
     [Fact]
-    public async Task 挂到位置会替换原来挂着的菜单()
+    public async Task 位置分配与菜单项高级属性()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：挂到位置会替换原来挂着的菜单 ——
         var footer = await SeedAsync(site, "页脚菜单", "关于");
         var primary = await SeedAsync(site, "主导航", "首页");
         await using (var scope = site.Site.CreateScope())
         {
             var menus = scope.ServiceProvider.GetRequiredService<IMenuStore>();
-            var menu = (await menus.GetAsync(footer, Ct))!;
-            var saved = await menus.SaveAsync(menu.ToDraft() with { Locations = ["primary"] }, Ct);
+            var footerMenu = (await menus.GetAsync(footer, Ct))!;
+            var saved = await menus.SaveAsync(footerMenu.ToDraft() with { Locations = ["primary"] }, Ct);
             Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
         }
 
@@ -303,108 +347,15 @@ public sealed partial class MenuEditorTests
         var emptyPage = await site.GetAsync(empty.Headers.Location.ToString(), site.Admin, Ct);
         Assert.Contains("np-errsum", emptyPage.Body, StringComparison.Ordinal);
         Assert.Contains("菜单名称不能为空。", emptyPage.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 版本号过时时让用户重新打开()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var menuId = await SeedAsync(site, "主导航", "首页");
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var stale = await site.FormAsync(
-            MenuActionEndpoints.MenuPath,
-            Fields(
-                ("action", "save"),
-                ("menu", Str(menuId)),
-                ("version", "1"),
-                ("name", "改名"),
-                ("returnUrl", AdminPaths.Menus + "?menu=" + Str(menuId)),
-                ("__RequestVerificationToken", token)),
-            site.Admin,
-            Cookie(cookie),
-            Ct);
-        Assert.Equal(StatusCodes.Status302Found, stale.StatusCode);
-        var page = await site.GetAsync(stale.Headers.Location.ToString(), site.Admin, Ct);
-        Assert.Contains("菜单刚被人改过，重新打开再试。", page.Body, StringComparison.Ordinal);
-        Assert.Equal("主导航", (await ReadAsync(site, menuId)).Name);
-    }
-
-    [Fact]
-    public async Task 删除菜单后回到菜单页()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var menuId = await SeedAsync(site, "旧版顶部菜单", "首页");
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var response = await site.FormAsync(
-            MenuActionEndpoints.MenuPath,
-            Fields(("action", "delete"), ("menu", Str(menuId)), ("returnUrl", AdminPaths.Menus + "?menu=" + Str(menuId)), ("__RequestVerificationToken", token)),
-            site.Admin,
-            Cookie(cookie),
-            Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal(AdminPaths.Menus, response.Headers.Location.ToString());
-        Assert.Equal(("success", "已删除。"), Flash(response));
-
-        var page = await site.GetAsync(AdminPaths.Menus, site.Admin, Ct);
-        Assert.DoesNotContain("旧版顶部菜单", page.Body, StringComparison.Ordinal);
-        Assert.Contains("在此创建您的第一个菜单。", page.Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 没有能力的人打不开也改不动()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var menuId = await SeedAsync(site, "主导航", "首页");
-
-        // 编辑没有 site:settings：整页 403，看不到菜单项
-        var page = await site.GetAsync(AdminPaths.Menus, site.Editor, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
-        Assert.Contains("没有权限打开这一页", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("pg-menus__tree", page.Body, StringComparison.Ordinal);
-
-        // 动作端点自己判能力
-        var (token, cookie) = await CsrfAsync(site, site.Editor, "/admin");
-        var posted = await site.FormAsync(
-            MenuActionEndpoints.MenuPath,
-            Fields(("action", "delete"), ("menu", Str(menuId)), ("returnUrl", AdminPaths.Menus), ("__RequestVerificationToken", token)),
-            site.Editor,
-            Cookie(cookie),
-            Ct);
-        Assert.Equal(StatusCodes.Status302Found, posted.StatusCode);
-        Assert.Equal(("error", "没有权限管理菜单。"), Flash(posted));
-        Assert.NotNull(await ReadAsync(site, menuId));
-
-        // 匿名：401
-        var anonymous = await site.FormAsync(MenuActionEndpoints.MenuPath, Fields(("action", "delete")), cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
-    }
-
-    [Fact]
-    public async Task 防伪令牌不对时不改并提示重试()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var menuId = await SeedAsync(site, "主导航", "首页");
-        var response = await site.FormAsync(
-            MenuActionEndpoints.MenuPath,
-            Fields(("action", "save"), ("menu", Str(menuId)), ("name", "改掉了"), ("returnUrl", AdminPaths.Menus + "?menu=" + Str(menuId))),
-            site.Admin,
-            cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal(("error", "表单已过期，请重试。"), Flash(response));
-        Assert.Equal("主导航", (await ReadAsync(site, menuId)).Name);
-    }
-
-    [Fact]
-    public async Task 菜单项高级属性照WordPress的顺序画出来并随保存菜单往返()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：菜单项高级属性照 WordPress 的顺序画出来并随保存菜单往返 ——
         long menuId;
         await using (var scope = site.Site.CreateScope())
         {
             var saved = await scope.ServiceProvider.GetRequiredService<IMenuStore>().SaveAsync(
                 new MenuDraft
                 {
-                    Name = "主导航",
+                    Name = "带属性的菜单",
                     Items =
                     [
                         new MenuItemDraft(MenuItemKinds.Url) { Label = "首页", Url = "/", TitleAttribute = "回首页", OpenInNewTab = true, CssClasses = "home-link", Rel = "me", Description = "从这里开始" },
@@ -418,7 +369,7 @@ public sealed partial class MenuEditorTests
         var items = (await ReadAsync(site, menuId)).Items.OrderBy(static i => i.SortOrder).ToList();
         var home = Str(items[0].Id);
         var about = Str(items[1].Id);
-        var page = (await site.GetAsync(AdminPaths.Menus + "?menu=" + Str(menuId), site.Admin, Ct)).Body;
+        var html = (await site.GetAsync(AdminPaths.Menus + "?menu=" + Str(menuId), site.Admin, Ct)).Body;
 
         // 设置区：导航标签 → title 属性 → 新标签页 → CSS 类 + XFN（并排）→ 描述 → 菜单父级 / 菜单排序（Walker_Nav_Menu_Edit 的顺序）
         var order = new[]
@@ -432,36 +383,35 @@ public sealed partial class MenuEditorTests
             "<label for=\"np-menu-item-description-" + home + "\">描述</label>",
             "如果使用中的主题支持，此描述将在菜单中显示。",
             "id=\"np-menu-parent-" + home + "\"",
-        }.Select(marker => page.IndexOf(marker, StringComparison.Ordinal)).ToList();
+        }.Select(marker => html.IndexOf(marker, StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, order);
         Assert.Equal(order.Order(), order);
-        Assert.Contains("name=\"attr." + home + "\" value=\"回首页\"", page, StringComparison.Ordinal);
-        Assert.Contains("name=\"classes." + home + "\" value=\"home-link\"", page, StringComparison.Ordinal);
-        Assert.Contains("name=\"xfn." + home + "\" value=\"me\"", page, StringComparison.Ordinal);
+        Assert.Contains("name=\"attr." + home + "\" value=\"回首页\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"classes." + home + "\" value=\"home-link\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"xfn." + home + "\" value=\"me\"", html, StringComparison.Ordinal);
         // CSS 类与 XFN 都是等宽（WordPress 两个都是 widefat code）
-        Assert.Contains("<input class=\"np-input np-mono\" id=\"np-menu-item-classes-" + home + "\"", page, StringComparison.Ordinal);
-        Assert.Contains("<input class=\"np-input np-mono\" id=\"np-menu-item-xfn-" + home + "\"", page, StringComparison.Ordinal);
-        Assert.Matches("name=\"desc\\." + home + "\" rows=\"3\"[^>]*>从这里开始</textarea>", page);
-        Assert.Contains("<input type=\"hidden\" name=\"adv." + home + "\" value=\"1\" />", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("name=\"blank." + about + "\" value=\"1\" checked", page, StringComparison.Ordinal);
+        Assert.Contains("<input class=\"np-input np-mono\" id=\"np-menu-item-classes-" + home + "\"", html, StringComparison.Ordinal);
+        Assert.Contains("<input class=\"np-input np-mono\" id=\"np-menu-item-xfn-" + home + "\"", html, StringComparison.Ordinal);
+        Assert.Matches("name=\"desc\\." + home + "\" rows=\"3\"[^>]*>从这里开始</textarea>", html);
+        Assert.Contains("<input type=\"hidden\" name=\"adv." + home + "\" value=\"1\" />", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"blank." + about + "\" value=\"1\" checked", html, StringComparison.Ordinal);
 
         // 显示选项：「显示高级菜单属性」五个开关，第一次进来全藏（只在有脚本时藏，表单上列出来）
-        Assert.Contains("<legend class=\"np-screen-meta__legend\">显示高级菜单属性</legend>", page, StringComparison.Ordinal);
-        Assert.Contains("data-np-menu-screen=\"menus\"", page, StringComparison.Ordinal);
+        Assert.Contains("<legend class=\"np-screen-meta__legend\">显示高级菜单属性</legend>", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-menu-screen=\"menus\"", html, StringComparison.Ordinal);
         foreach (var column in new[] { "link-target", "title-attribute", "css-classes", "xfn", "description" })
         {
-            Assert.Matches("<input type=\"checkbox\" id=\"" + column + "-hide\" name=\"" + column + "-hide\" value=\"" + column + "\" data-np-menu-column", page);
+            Assert.Matches("<input type=\"checkbox\" id=\"" + column + "-hide\" name=\"" + column + "-hide\" value=\"" + column + "\" data-np-menu-column", html);
         }
 
-        Assert.Contains("data-np-menu-hidden=\"link-target title-attribute css-classes xfn description\"", page, StringComparison.Ordinal);
+        Assert.Contains("data-np-menu-hidden=\"link-target title-attribute css-classes xfn description\"", html, StringComparison.Ordinal);
         foreach (var label in new[] { ">链接目标</label>", ">title 属性</label>", ">CSS 类</label>", ">链接关系（XFN）</label>", ">描述</label>" })
         {
-            Assert.Contains(label, page, StringComparison.Ordinal);
+            Assert.Contains(label, html, StringComparison.Ordinal);
         }
 
         // 保存菜单：带着 adv 标记、没勾「新标签页」就是关掉；文本照表单（清洗在存储里）；刚加的项也带高级属性
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var response = await SaveStructureAsync(
+        var structured = await SaveStructureAsync(
             site,
             token,
             cookie,
@@ -480,8 +430,8 @@ public sealed partial class MenuEditorTests
                 ("blank.n1", "1"),
                 ("classes.n1", "cta"),
             ]);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.DoesNotContain("error=", response.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status302Found, structured.StatusCode);
+        Assert.DoesNotContain("error=", structured.Headers.Location.ToString(), StringComparison.Ordinal);
         var menu = await ReadAsync(site, menuId);
         var first = menu.Items.Single(i => Str(i.Id) == home);
         Assert.Equal(("首页 链接", false, "home-link extra", "me friend", "改过的描述"), (first.TitleAttribute, first.OpenInNewTab, first.CssClasses, first.Rel, first.Description));

@@ -8,15 +8,17 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>修订对比页（35 P06 / E8，38 第 9 周）：外壳 + 修订列表 JSON + JS 应用页挂载点；编辑页与冲突对话框链过来；能力与 404。</summary>
+/// <summary>修订对比页（35 P06 / E8，38 第 9 周）一条场景：外壳 + 修订列表 JSON + JS 应用页挂载点与兜底列表 → 编辑页与冲突对话框链过来 → 能力与 404。</summary>
 public sealed partial class ContentRevisionsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 修订页给脚本修订列表与挂载点并留兜底列表()
+    public async Task 修订页编辑页入口与能力()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：修订页给脚本修订列表与挂载点并留兜底列表 ——
         var id = await SeedPostAsync(site, "第一版", site.Admin);
         await SaveAgainAsync(site, id, "第二版");
         await SaveAgainAsync(site, id, "第三版");
@@ -70,52 +72,44 @@ public sealed partial class ContentRevisionsTests
         Assert.Contains("pg-revisions__nojs", page.Body, StringComparison.Ordinal);
         Assert.Contains("修订 · ", page.Body, StringComparison.Ordinal);
         Assert.Contains("第一版", page.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 编辑页与冲突对话框链到对比页()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await SeedPostAsync(site, "原标题", site.Admin);
-        var path = $"/admin/content/post/{id}";
-        await SaveAgainAsync(site, id, "改过一次");
+        // —— 步骤：编辑页与冲突对话框链到对比页 ——
+        var linked = await SeedPostAsync(site, "原标题", site.Admin);
+        var path = $"/admin/content/post/{linked}";
+        await SaveAgainAsync(site, linked, "改过一次");
 
         // 区块编辑器的版式：侧栏「修订」里的「对比与恢复」；经典编辑器：「发布」框里「修订版本：N 浏览」
         var edit = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, edit.StatusCode);
-        Assert.Contains($"href=\"/admin/content/post/{id}/revisions\"", edit.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/content/post/{linked}/revisions\"", edit.Body, StringComparison.Ordinal);
         Assert.Contains("对比与恢复", edit.Body, StringComparison.Ordinal);
         var classic = await site.GetAsync(path + "?editor=classic", site.Admin, Ct);
-        Assert.Matches($"修订版本：<strong>[0-9]+</strong></span>\\s*<a href=\"/admin/content/post/{id}/revisions\">浏览</a>", classic.Body);
+        Assert.Matches($"修订版本：<strong>[0-9]+</strong></span>\\s*<a href=\"/admin/content/post/{linked}/revisions\">浏览</a>", classic.Body);
         // 编辑器拿到内容类型与 ID（自动保存与服务端预览的上下文）
-        Assert.Contains($"data-np-content-type=\"post\" data-np-content-id=\"{id}\"", edit.Body, StringComparison.Ordinal);
+        Assert.Contains($"data-np-content-type=\"post\" data-np-content-id=\"{linked}\"", edit.Body, StringComparison.Ordinal);
 
         // 冲突：我拿着旧版本号保存，别人先改了 → 对话框里有「对比两个版本」，指向 ?compare=mine
         var (mine, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
-        await SaveAgainAsync(site, id, "别人的标题");
+        await SaveAgainAsync(site, linked, "别人的标题");
         var conflicted = await site.FormAsync(path, mine, site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status200OK, conflicted.StatusCode);
         Assert.Contains("被改过", conflicted.Body, StringComparison.Ordinal);
-        Assert.Contains($"href=\"/admin/content/post/{id}/revisions?compare=mine\"", conflicted.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/content/post/{linked}/revisions?compare=mine\"", conflicted.Body, StringComparison.Ordinal);
         Assert.Contains("对比两个版本", conflicted.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 没有权限的人看不了不存在的是404()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await SeedPostAsync(site, "编辑的稿", site.Editor);
-        var path = $"/admin/content/post/{id}/revisions";
+        // —— 步骤：没有权限的人看不了，不存在的是 404 ——
+        var editors = await SeedPostAsync(site, "编辑的稿", site.Editor);
+        var editorsPath = $"/admin/content/post/{editors}/revisions";
 
-        var others = await site.GetAsync(path, site.Author, Ct);
+        var others = await site.GetAsync(editorsPath, site.Author, Ct);
         Assert.Equal(StatusCodes.Status403Forbidden, others.StatusCode);
         Assert.Contains("没有权限", others.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-revisions", others.Body, StringComparison.Ordinal);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(path, site.Subscriber, Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(path, null, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(editorsPath, site.Subscriber, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(editorsPath, null, Ct)).StatusCode);
 
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/post/987654/revisions", site.Admin, Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync($"/admin/content/nope/{id}/revisions", site.Admin, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync($"/admin/content/nope/{editors}/revisions", site.Admin, Ct)).StatusCode);
     }
 
     private static async Task<long> SeedPostAsync(AdminSite site, string title, System.Security.Claims.ClaimsPrincipal author)

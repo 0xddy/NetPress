@@ -7,8 +7,8 @@ using NetPress.Testing;
 namespace NetPress.Admin.Tests;
 
 /// <summary>
-/// 主题页（35 P16）：卡片网格（当前主题高亮、截图或占位、父子与程序集标签）、预览与启用动作（经 ShellChanges 的长操作）、
-/// 预览浮条（挂在 AdminLayout 里）、没有 <c>site:themes</c> 能力时 403、主题不存在时的提示。
+/// 主题页（35 P16），一条场景：卡片网格（当前主题高亮、截图或占位、程序集标签、详情浮层、没有脚本时的搜索）→ 没有 <c>site:themes</c> 能力时 403
+/// → 开始预览后浮条（挂在 AdminLayout 里）出现、结束预览清掉 cookie → 主题不存在时提示不动站点 → 启用另一个主题（经 ShellChanges 的长操作）后站点描述改变。
 /// </summary>
 public sealed partial class ThemesTests
 {
@@ -29,12 +29,14 @@ public sealed partial class ThemesTests
     }
 
     [Fact]
-    public async Task 管理员看到主题卡片_当前主题高亮_截图或占位()
+    public async Task 卡片网格能力预览与启用()
     {
         var dir = SetUpThemes();
         try
         {
             await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], dir, "ink", Ct);
+
+            // —— 步骤：管理员看到主题卡片，当前主题高亮，截图或占位 ——
             var response = await site.GetAsync("/admin/themes", site.Admin, Ct);
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             var html = response.Body;
@@ -79,38 +81,13 @@ public sealed partial class ThemesTests
             var searched = (await site.GetAsync("/admin/themes?q=paper", site.Admin, Ct)).Body;
             Assert.Contains("data-np-theme-count>1</span>", searched, StringComparison.Ordinal);
             Assert.Contains("hidden data-np-theme=\"ink\"", searched, StringComparison.Ordinal);
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
 
-    [Fact]
-    public async Task 没有site_themes能力时403()
-    {
-        var dir = SetUpThemes();
-        try
-        {
-            await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], dir, "ink", Ct);
-            var response = await site.GetAsync("/admin/themes", site.Editor, Ct);
-            Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
-            Assert.Contains("没有权限打开这一页", response.Body, StringComparison.Ordinal);
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
+            // —— 步骤：没有 site:themes 能力时 403 ——
+            var denied = await site.GetAsync("/admin/themes", site.Editor, Ct);
+            Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+            Assert.Contains("没有权限打开这一页", denied.Body, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 开始预览后浮条出现_结束预览清掉提示cookie()
-    {
-        var dir = SetUpThemes();
-        try
-        {
-            await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], dir, "ink", Ct);
-
+            // —— 步骤：开始预览后浮条出现，结束预览清掉提示 cookie ——
             var start = await PostAsync(site, new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = "preview:paper" });
             Assert.Equal(StatusCodes.Status302Found, start.StatusCode);
             var previewCookie = CookiePair(start, "np_theme_preview");
@@ -136,26 +113,23 @@ public sealed partial class ThemesTests
             Assert.Equal(StatusCodes.Status302Found, stop.StatusCode);
             Assert.True(IsExpired(SetCookieLine(stop, "np_theme_preview")));
             Assert.True(IsExpired(SetCookieLine(stop, "np_theme_preview_hint")));
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
 
-    [Fact]
-    public async Task 启用另一个主题后站点描述改变并闪存已生效()
-    {
-        var dir = SetUpThemes();
-        try
-        {
-            await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], dir, "ink", Ct);
-            var response = await PostAsync(site, new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = "activate:paper" });
-            Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+            // —— 步骤：主题不存在时提示，不动站点 ——
+            var missing = await PostAsync(site, new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = "activate:nope" });
+            Assert.Equal(StatusCodes.Status302Found, missing.StatusCode);
+            Assert.Contains(missing.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal) && c.Contains("error", StringComparison.Ordinal));
+            Assert.Equal("ink", site.Site.Shell.Descriptor.Theme);
+
+            var previewNope = await PostAsync(site, new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = "preview:nope" });
+            Assert.Contains(previewNope.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal) && c.Contains("error", StringComparison.Ordinal));
+
+            // —— 步骤：启用另一个主题后站点描述改变并闪存已生效 ——
+            var activated = await PostAsync(site, new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = "activate:paper" });
+            Assert.Equal(StatusCodes.Status302Found, activated.StatusCode);
             Assert.Equal("paper", site.Site.Shell.Descriptor.Theme);
 
             // 闪存是 cookie，交给前端 JS 弹 toast，不会出现在服务端渲染的 HTML 里，所以这里直接看 cookie 内容（JSON，中文按 \uXXXX 转义）
-            var flashJson = System.Net.WebUtility.UrlDecode(SetCookieLine(response, "np_flash").Split('=', 2)[1].Split(';')[0]);
+            var flashJson = System.Net.WebUtility.UrlDecode(SetCookieLine(activated, "np_flash").Split('=', 2)[1].Split(';')[0]);
             using var flash = System.Text.Json.JsonDocument.Parse(flashJson);
             Assert.Equal("success", flash.RootElement.GetProperty("tone").GetString());
             var flashText = flash.RootElement.GetProperty("text").GetString();
@@ -166,27 +140,6 @@ public sealed partial class ThemesTests
             var after = await site.GetAsync("/admin/themes", site.Admin, Ct);
             Assert.Contains("aria-label=\"自定义Paper\"", after.Body, StringComparison.Ordinal);
             Assert.DoesNotContain("aria-label=\"自定义Ink\"", after.Body, StringComparison.Ordinal);
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task 主题不存在时提示不动站点()
-    {
-        var dir = SetUpThemes();
-        try
-        {
-            await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], dir, "ink", Ct);
-            var response = await PostAsync(site, new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = "activate:nope" });
-            Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-            Assert.Contains(response.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal) && c.Contains("error", StringComparison.Ordinal));
-            Assert.Equal("ink", site.Site.Shell.Descriptor.Theme);
-
-            var previewNope = await PostAsync(site, new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = "preview:nope" });
-            Assert.Contains(previewNope.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal) && c.Contains("error", StringComparison.Ordinal));
         }
         finally
         {

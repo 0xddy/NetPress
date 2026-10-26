@@ -15,17 +15,20 @@ using NetPress.Users;
 namespace NetPress.Admin.Tests;
 
 /// <summary>
-/// 评论审核补齐（41 第 5 周）：「恢复」「不是垃圾评论」回到原状态（表单与脚本两条路径）、搜索结果副标题、后台回复记 UA、
-/// 编辑评论页的上级评论照嵌套层数筛与核对、审核确认页（comment.php?action=approve|trash|spam|delete）与 ?same=。
+/// 评论审核补齐（41 第 5 周），三条场景：「恢复」「不是垃圾评论」回到原状态（表单与脚本两条路径）→ 搜索结果副标题 → 后台回复记 UA；
+/// 编辑评论页的上级评论照嵌套层数筛与核对 → 嵌套关着时不画编辑也不能换上级；
+/// 审核确认页（comment.php?action=approve|trash|spam|delete）→ 提交与 ?same= → 删除不在回收站的只移到回收站。
 /// </summary>
 public sealed partial class CommentModerateTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 恢复与不是垃圾评论回到原状态()
+    public async Task 恢复与不是垃圾评论回到原状态搜索副标题与回复记UA()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+
+        // —— 步骤：恢复与不是垃圾评论回到原状态 ——
         var post = await PostAsync(site, "恢复去哪");
         var approved = await CommentAsync(site, post, "王磊", "通过过的。", CommentStatus.Approved);
         var pending = await CommentAsync(site, post, "张先生", "待审的。", CommentStatus.Pending);
@@ -65,27 +68,18 @@ public sealed partial class CommentModerateTests
         Assert.Contains("\"status\":\"approved\"", (await Ajax(("action", $"approve:{pending}"), ($"from.{pending}", "spam"))).Body, StringComparison.Ordinal);
         // 不在回收站里的评论点「恢复」：原地不动
         Assert.Contains("\"status\":\"pending\"", (await Ajax(("action", $"untrash:{other}"))).Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 搜索时标题后面写搜索结果()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var post = await PostAsync(site, "搜一搜");
-        await CommentAsync(site, post, "王磊", "从这个 IP 来的。", CommentStatus.Approved, ip: "203.0.113.7");
+        // —— 步骤：搜索时标题后面写搜索结果 ——
+        var searchPost = await PostAsync(site, "搜一搜");
+        await CommentAsync(site, searchPost, "王磊", "从这个 IP 来的。", CommentStatus.Approved, ip: "203.0.113.7");
         var searched = await site.GetAsync("/admin/comments?q=203.0.113.7", site.Editor, Ct);
         Assert.Contains("<span class=\"pg-comments__subtitle\">搜索结果：<strong>203.0.113.7</strong></span>", searched.Body, StringComparison.Ordinal);
         Assert.Contains("从这个 IP 来的。", searched.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("pg-comments__subtitle", (await site.GetAsync("/admin/comments", site.Editor, Ct)).Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 后台回复记下浏览器用户代理()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var post = await PostAsync(site, "回复一下");
-        var parent = await CommentAsync(site, post, "王磊", "问一句。", CommentStatus.Approved);
-        var (token, cookie) = await CsrfAsync(site);
+        // —— 步骤：后台回复记下浏览器用户代理 ——
+        var replyPost = await PostAsync(site, "回复一下");
+        var parent = await CommentAsync(site, replyPost, "王磊", "问一句。", CommentStatus.Approved);
         var reply = await ActionAsync(site, cookie, [("action", $"reply:{parent}"), ("body", "答一句。"), ("ajax", "1"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)], ("User-Agent", "AdminBrowser/7.1"));
         using var json = JsonDocument.Parse(reply.Body);
         Assert.True(json.RootElement.GetProperty("ok").GetBoolean());
@@ -95,9 +89,11 @@ public sealed partial class CommentModerateTests
     }
 
     [Fact]
-    public async Task 上级评论的候选与保存照嵌套层数()
+    public async Task 上级评论照嵌套层数筛与核对()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+
+        // —— 步骤：上级评论的候选与保存照嵌套层数 ——
         await SaveDiscussionAsync(site, new DiscussionSettings { ThreadDepth = 3 });
         var post = await PostAsync(site, "三层");
         var top = await CommentAsync(site, post, "王磊", "第一层。", CommentStatus.Approved);
@@ -125,39 +121,37 @@ public sealed partial class CommentModerateTests
         // 挪到另一条第一层下面：放得下
         Assert.Equal(StatusCodes.Status302Found, (await SaveEditAsync(site, target, ("parent", other.ToString(CultureInfo.InvariantCulture)))).StatusCode);
         Assert.Equal(other, (await GetAsync(site, target)).ParentId);
-    }
 
-    [Fact]
-    public async Task 嵌套关着时不画编辑也不能换上级()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var post = await PostAsync(site, "不嵌套");
-        var top = await CommentAsync(site, post, "王磊", "顶层。", CommentStatus.Approved);
-        var target = await CommentAsync(site, post, "张先生", "以前嵌套时回的。", CommentStatus.Approved, parent: top);
-        var other = await CommentAsync(site, post, "林间小鹿", "另一条顶层。", CommentStatus.Approved);
+        // —— 步骤：嵌套关着时不画编辑也不能换上级 ——
+        var flatPost = await PostAsync(site, "不嵌套");
+        var flatTop = await CommentAsync(site, flatPost, "王磊", "顶层。", CommentStatus.Approved);
+        var flatTarget = await CommentAsync(site, flatPost, "张先生", "以前嵌套时回的。", CommentStatus.Approved, parent: flatTop);
+        var flatOther = await CommentAsync(site, flatPost, "林间小鹿", "另一条顶层。", CommentStatus.Approved);
         await SaveDiscussionAsync(site, new DiscussionSettings { ThreadDepth = 1 });
 
         // 「回复给：」照旧，没有「编辑」与下拉
-        var page = (await site.GetAsync(AdminPaths.CommentEdit(target), site.Editor, Ct)).Body;
-        Assert.Matches("回复给：<b><a [^>]*>王磊</a></b>", page);
-        Assert.DoesNotContain("data-np-cedit-parent", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("name=\"parent\"", page, StringComparison.Ordinal);
+        var flat = (await site.GetAsync(AdminPaths.CommentEdit(flatTarget), site.Editor, Ct)).Body;
+        Assert.Matches("回复给：<b><a [^>]*>王磊</a></b>", flat);
+        Assert.DoesNotContain("data-np-cedit-parent", flat, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"parent\"", flat, StringComparison.Ordinal);
 
         // 表单里没有 parent：保存不动上级
-        Assert.Equal(StatusCodes.Status302Found, (await SaveEditAsync(site, target)).StatusCode);
-        Assert.Equal(top, (await GetAsync(site, target)).ParentId);
+        Assert.Equal(StatusCodes.Status302Found, (await SaveEditAsync(site, flatTarget)).StatusCode);
+        Assert.Equal(flatTop, (await GetAsync(site, flatTarget)).ParentId);
 
         // 伪造的 parent：WordPress 的原话
-        var forged = await SaveEditAsync(site, target, ("parent", other.ToString(CultureInfo.InvariantCulture)));
+        var forged = await SaveEditAsync(site, flatTarget, ("parent", flatOther.ToString(CultureInfo.InvariantCulture)));
         Assert.Contains(CommentEditService.ThreadingDisabledMessage, forged.Body, StringComparison.Ordinal);
         Assert.Equal("由于嵌套评论已禁用，因此无法更改评论的上级。", CommentEditService.ThreadingDisabledMessage);
-        Assert.Equal(top, (await GetAsync(site, target)).ParentId);
+        Assert.Equal(flatTop, (await GetAsync(site, flatTarget)).ParentId);
     }
 
     [Fact]
-    public async Task 审核确认页照WordPress()
+    public async Task 审核确认页照WordPress并提交()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+
+        // —— 步骤：审核确认页照 WordPress ——
         var post = await PostAsync(site, "秋日登山装备清单");
         var parent = await CommentAsync(site, post, "王磊", "登山杖选哪种？", CommentStatus.Approved);
         var pending = await CommentAsync(site, post, "张先生", "十一月上山还能露营吗？", CommentStatus.Pending, url: "zhang.example.net", parent: parent);
@@ -205,35 +199,31 @@ public sealed partial class CommentModerateTests
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(AdminPaths.CommentModerate(pending, "bogus"), site.Editor, Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(AdminPaths.CommentModerate(987654, "approve"), site.Editor, Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(AdminPaths.CommentModerate(pending, "approve"), site.Author, Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 审核确认页提交与已是那个状态()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var post = await PostAsync(site, "确认一下");
-        var pending = await CommentAsync(site, post, "张先生", "批准我。", CommentStatus.Pending);
-        var trashed = await CommentAsync(site, post, "旧访客", "已经在回收站里。", CommentStatus.Trashed);
+        // —— 步骤：审核确认页提交与已是那个状态 ——
+        var confirmPost = await PostAsync(site, "确认一下");
+        var toApprove = await CommentAsync(site, confirmPost, "张先生", "批准我。", CommentStatus.Pending);
+        var inTrash = await CommentAsync(site, confirmPost, "旧访客", "已经在回收站里。", CommentStatus.Trashed);
 
         // 主按钮提交到评论动作端点：批准后回到这篇内容的评论列表，带 approved=1
-        var page = await site.GetAsync(AdminPaths.CommentModerate(pending, "approve"), site.Editor, Ct);
+        var page = await site.GetAsync(AdminPaths.CommentModerate(toApprove, "approve"), site.Editor, Ct);
         var token = TokenPattern().Match(page.Body).Groups[1].Value;
         var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
-        var done = await ActionAsync(site, cookie, [("action", $"approve:{pending}"), ("returnUrl", $"/admin/comments?content={post}"), ("__RequestVerificationToken", token)]);
+        var done = await ActionAsync(site, cookie, [("action", $"approve:{toApprove}"), ("returnUrl", $"/admin/comments?content={confirmPost}"), ("__RequestVerificationToken", token)]);
         Assert.Equal(StatusCodes.Status302Found, done.StatusCode);
         Assert.Contains("approved=1", done.Headers.Location.ToString(), StringComparison.Ordinal);
-        Assert.Contains($"content={post}", done.Headers.Location.ToString(), StringComparison.Ordinal);
-        Assert.Equal(CommentStatus.Approved, (await GetAsync(site, pending)).Status);
+        Assert.Contains($"content={confirmPost}", done.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.Equal(CommentStatus.Approved, (await GetAsync(site, toApprove)).Status);
 
         // 再批准一次：直接回到列表 ?same=ID，那边说一句并给「编辑评论」
-        var same = await site.GetAsync(AdminPaths.CommentModerate(pending, "approve"), site.Editor, Ct);
+        var same = await site.GetAsync(AdminPaths.CommentModerate(toApprove, "approve"), site.Editor, Ct);
         Assert.Equal(StatusCodes.Status302Found, same.StatusCode);
-        Assert.Equal($"/admin/comments?same={pending}", LocationOf(same));
+        Assert.Equal($"/admin/comments?same={toApprove}", LocationOf(same));
         var list = (await site.GetAsync(LocationOf(same), site.Editor, Ct)).Body;
-        Assert.Contains($"此条评论已获准过了。 <a href=\"/admin/comments/{pending}\">编辑评论</a>", list, StringComparison.Ordinal);
+        Assert.Contains($"此条评论已获准过了。 <a href=\"/admin/comments/{toApprove}\">编辑评论</a>", list, StringComparison.Ordinal);
 
         // 回收站里的再移到回收站：「查看回收站」
-        var again = await site.GetAsync(AdminPaths.CommentModerate(trashed, "trash"), site.Editor, Ct);
+        var again = await site.GetAsync(AdminPaths.CommentModerate(inTrash, "trash"), site.Editor, Ct);
         var trashList = (await site.GetAsync(LocationOf(again), site.Editor, Ct)).Body;
         Assert.Contains("此条评论已在回收站中。 <a href=\"/admin/comments?status=trashed\">查看回收站</a>", trashList, StringComparison.Ordinal);
 
@@ -241,45 +231,41 @@ public sealed partial class CommentModerateTests
         await using (var scope = site.Site.CreateScope())
         {
             var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            var content = (await contents.GetAsync(post, Ct))!;
+            var content = (await contents.GetAsync(confirmPost, Ct))!;
             Assert.False((await contents.SaveAsync(content.ToDraft() with { Status = ContentStatus.Trashed }, Ct)).Vetoed);
         }
 
-        var blocked = (await site.GetAsync(AdminPaths.CommentModerate(pending, "trash"), site.Editor, Ct)).Body;
+        var blocked = (await site.GetAsync(AdminPaths.CommentModerate(toApprove, "trash"), site.Editor, Ct)).Body;
         Assert.Contains(CommentEditService.ContentTrashedMessage, blocked, StringComparison.Ordinal);
         Assert.DoesNotContain("移动至回收站</button>", blocked, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 审核确认页删除不在回收站的只移到回收站()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var post = await PostAsync(site, "删不掉");
-        var pending = await CommentAsync(site, post, "张先生", "待审的，点了永久删除。", CommentStatus.Pending);
-        var approved = await CommentAsync(site, post, "王磊", "已批准的，点了永久删除。", CommentStatus.Approved);
-        var spam = await CommentAsync(site, post, "推广", "垃圾的，真删。", CommentStatus.Spam);
+        // —— 步骤：审核确认页删除不在回收站的只移到回收站 ——
+        var deletePost = await PostAsync(site, "删不掉");
+        var pendingToDelete = await CommentAsync(site, deletePost, "张先生", "待审的，点了永久删除。", CommentStatus.Pending);
+        var approvedToDelete = await CommentAsync(site, deletePost, "王磊", "已批准的，点了永久删除。", CommentStatus.Approved);
+        var spamToDelete = await CommentAsync(site, deletePost, "推广", "垃圾的，真删。", CommentStatus.Spam);
 
         // 同 wp_delete_comment()（不带 $force_delete）：页面照旧是删除的那句与按钮，提交上去只移到回收站，「恢复」回得去
-        foreach (var (id, before) in new[] { (pending, CommentStatus.Pending), (approved, CommentStatus.Approved) })
+        foreach (var (id, before) in new[] { (pendingToDelete, CommentStatus.Pending), (approvedToDelete, CommentStatus.Approved) })
         {
-            var page = await site.GetAsync(AdminPaths.CommentModerate(id, "delete"), site.Editor, Ct);
-            Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-            Assert.Contains("<strong>注意：</strong> 您将删除以下评论：", page.Body, StringComparison.Ordinal);
-            Assert.Contains($"value=\"trash:{id}\">永久删除评论</button>", page.Body, StringComparison.Ordinal);
-            var done = await SubmitModerateAsync(site, page);
-            Assert.Equal(StatusCodes.Status302Found, done.StatusCode);
-            Assert.Contains("trashed=1", done.Headers.Location.ToString(), StringComparison.Ordinal);
-            var trashed = await GetAsync(site, id);
-            Assert.Equal(CommentStatus.Trashed, trashed.Status);
-            Assert.Equal(before, trashed.StatusBefore);
+            var confirm = await site.GetAsync(AdminPaths.CommentModerate(id, "delete"), site.Editor, Ct);
+            Assert.Equal(StatusCodes.Status200OK, confirm.StatusCode);
+            Assert.Contains("<strong>注意：</strong> 您将删除以下评论：", confirm.Body, StringComparison.Ordinal);
+            Assert.Contains($"value=\"trash:{id}\">永久删除评论</button>", confirm.Body, StringComparison.Ordinal);
+            var submitted = await SubmitModerateAsync(site, confirm);
+            Assert.Equal(StatusCodes.Status302Found, submitted.StatusCode);
+            Assert.Contains("trashed=1", submitted.Headers.Location.ToString(), StringComparison.Ordinal);
+            var moved = await GetAsync(site, id);
+            Assert.Equal(CommentStatus.Trashed, moved.Status);
+            Assert.Equal(before, moved.StatusBefore);
         }
 
         // 垃圾的（回收站里的同样）才真删
-        var spamPage = await site.GetAsync(AdminPaths.CommentModerate(spam, "delete"), site.Editor, Ct);
-        Assert.Contains($"value=\"delete:{spam}\">永久删除评论</button>", spamPage.Body, StringComparison.Ordinal);
+        var spamPage = await site.GetAsync(AdminPaths.CommentModerate(spamToDelete, "delete"), site.Editor, Ct);
+        Assert.Contains($"value=\"delete:{spamToDelete}\">永久删除评论</button>", spamPage.Body, StringComparison.Ordinal);
         Assert.Contains("deleted=1", (await SubmitModerateAsync(site, spamPage)).Headers.Location.ToString(), StringComparison.Ordinal);
-        await using var scope = site.Site.CreateScope();
-        Assert.Null(await scope.ServiceProvider.GetRequiredService<ICommentStore>().GetAsync(spam, Ct));
+        await using var check = site.Site.CreateScope();
+        Assert.Null(await check.ServiceProvider.GetRequiredService<ICommentStore>().GetAsync(spamToDelete, Ct));
     }
 
     /// <summary>照审核确认页上的表单原样提交（主按钮的动作、returnUrl、防伪令牌都取页面上的）。</summary>

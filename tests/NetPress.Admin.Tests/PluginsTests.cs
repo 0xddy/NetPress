@@ -6,7 +6,8 @@ using NetPress.Modules.Posts;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>插件列表页（35 P19）：标签页与计数、搜索、启停经动作端点重建站点运行时（长操作）、检查更新、自动更新、卸载的门槛与能力。</summary>
+/// <summary>插件列表页（35 P19），两条场景：标签页与计数、搜索 → 没有能力的人打不开也动不了 → 检查更新 / 自动更新 / 卸载的门槛 → 脚本动作回 JSON 不写闪存；
+/// 停用再启用插件重建站点运行时（长操作）→ 批量停用与启用合成一次重建。</summary>
 public sealed partial class PluginsTests
 {
     private const string Path = "/admin/plugins";
@@ -15,9 +16,11 @@ public sealed partial class PluginsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 管理员看到插件列表标签页与搜索()
+    public async Task 列表能力门槛与脚本动作()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+
+        // —— 步骤：管理员看到插件列表、标签页与搜索 ——
         var page = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var html = page.Body;
@@ -46,47 +49,32 @@ public sealed partial class PluginsTests
 
         var disabledOnly = await site.GetAsync(Path + "?filter=disabled", site.Admin, Ct);
         Assert.Contains("没有匹配的插件", disabledOnly.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 停用再启用插件会重建站点运行时()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+        // 页面上挂好脚本要的东西：即时搜索、批量更新 / 删除、详情窗
+        Assert.Contains("data-np-live-search", html, StringComparison.Ordinal);
+        Assert.Contains("value=\"bulk-update\"", html, StringComparison.Ordinal);
+        Assert.Contains("value=\"bulk-delete\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-plugin-modal", html, StringComparison.Ordinal);
+        Assert.Contains($"data-plugin=\"{AcmeId}\" data-name=", html, StringComparison.Ordinal);
 
-        var disabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
-        Assert.Equal(StatusCodes.Status302Found, disabled.StatusCode);
-        var flash = Flash(disabled);
-        Assert.Equal("success", flash.Tone);
-        Assert.StartsWith("已生效，描述版本 ", flash.Text, StringComparison.Ordinal);
-        await using (var scope = site.Site.CreateScope())
-        {
-            Assert.DoesNotContain(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);
-        }
+        // —— 步骤：没有能力的人打不开也动不了 ——
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(Path, site.Editor, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(Path, null, Ct)).StatusCode);
 
-        var list = await site.GetAsync(Path, site.Admin, Ct);
-        Assert.Contains($"value=\"enable:{AcmeId}\"", list.Body, StringComparison.Ordinal);
-        // 新 Shell 换了防伪密钥？没有——数据保护是宿主级的，旧令牌继续可用
-        var (token2, cookie2) = await CsrfAsync(site, site.Admin);
-        var enabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"enable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", token2)), site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie2 }, Ct);
-        Assert.Equal(StatusCodes.Status302Found, enabled.StatusCode);
-        Assert.Equal("success", Flash(enabled).Tone);
+        var (editorToken, editorCookie) = await CsrfAsync(site, site.Editor, "/admin");
+        var denied = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", editorToken)), site.Editor, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = editorCookie }, Ct);
+        Assert.Equal(StatusCodes.Status302Found, denied.StatusCode);
+        Assert.Equal("error", Flash(denied).Tone);
         await using (var scope = site.Site.CreateScope())
         {
             Assert.Contains(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);
         }
 
-        // 再启用一次：没有变化
-        var (token3, cookie3) = await CsrfAsync(site, site.Admin);
-        var again = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"enable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", token3)), site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie3 }, Ct);
-        Assert.Equal("没有变化。", Flash(again).Text);
-    }
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}")), null, null, Ct)).StatusCode);
+        var expiredForm = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", "bad")), site.Admin, null, Ct);
+        Assert.Equal("表单已过期，请重试。", Flash(expiredForm).Text);
 
-    [Fact]
-    public async Task 检查更新自动更新与卸载的门槛()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        // —— 步骤：检查更新、自动更新与卸载的门槛 ——
         var (token, cookie) = await CsrfAsync(site, site.Admin);
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
 
@@ -107,28 +95,13 @@ public sealed partial class PluginsTests
         // 不认识的操作
         var unknown = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"explode:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
         Assert.Equal("不认识的操作。", Flash(unknown).Text);
-    }
 
-    [Fact]
-    public async Task 脚本动作回JSON不写闪存()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
-
-        // 页面上挂好脚本要的东西：即时搜索、批量更新 / 删除、详情窗
-        var page = await site.GetAsync(Path, site.Admin, Ct);
-        Assert.Contains("data-np-live-search", page.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"bulk-update\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"bulk-delete\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("data-np-plugin-modal", page.Body, StringComparison.Ordinal);
-        Assert.Contains($"data-plugin=\"{AcmeId}\" data-name=", page.Body, StringComparison.Ordinal);
-
+        // —— 步骤：脚本动作回 JSON，不写闪存 ——
         // 自动更新：回 success 与现在的开关、读屏要播报的话，不写闪存
-        var auto = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"auto-update:{AcmeId}"), ("enabled", "1"), ("ajax", "1"), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, auto.StatusCode);
-        Assert.DoesNotContain(auto.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal));
-        using (var json = System.Text.Json.JsonDocument.Parse(auto.Body))
+        var autoAjax = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"auto-update:{AcmeId}"), ("enabled", "1"), ("ajax", "1"), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, autoAjax.StatusCode);
+        Assert.DoesNotContain(autoAjax.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal));
+        using (var json = System.Text.Json.JsonDocument.Parse(autoAjax.Body))
         {
             Assert.True(json.RootElement.GetProperty("success").GetBoolean());
             Assert.True(json.RootElement.GetProperty("autoUpdate").GetBoolean());
@@ -168,46 +141,59 @@ public sealed partial class PluginsTests
     }
 
     [Fact]
-    public async Task 没有能力的人打不开也动不了()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(Path, site.Editor, Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(Path, null, Ct)).StatusCode);
-
-        var (token, cookie) = await CsrfAsync(site, site.Editor, "/admin");
-        var denied = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Editor, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie }, Ct);
-        Assert.Equal(StatusCodes.Status302Found, denied.StatusCode);
-        Assert.Equal("error", Flash(denied).Tone);
-        await using var scope = site.Site.CreateScope();
-        Assert.Contains(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);
-
-        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}")), null, null, Ct)).StatusCode);
-        var expired = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", "bad")), site.Admin, null, Ct);
-        Assert.Equal("表单已过期，请重试。", Flash(expired).Text);
-    }
-
-    [Fact]
-    public async Task 批量停用与启用合成一次重建()
+    public async Task 停用启用与批量操作重建站点运行时()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
         var (token, cookie) = await CsrfAsync(site, site.Admin);
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
 
-        // 一项都没勾：不动
-        var none = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-disable"), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
-        Assert.Equal("error", Flash(none).Tone);
-
-        var disabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-disable"), ("ids", AcmeId), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        // —— 步骤：停用再启用插件会重建站点运行时 ——
+        var disabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"disable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status302Found, disabled.StatusCode);
-        Assert.Equal("success", Flash(disabled).Tone);
+        var flash = Flash(disabled);
+        Assert.Equal("success", flash.Tone);
+        Assert.StartsWith("已生效，描述版本 ", flash.Text, StringComparison.Ordinal);
         await using (var scope = site.Site.CreateScope())
         {
             Assert.DoesNotContain(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);
         }
 
+        var list = await site.GetAsync(Path, site.Admin, Ct);
+        Assert.Contains($"value=\"enable:{AcmeId}\"", list.Body, StringComparison.Ordinal);
+        // 新 Shell 换了防伪密钥？没有——数据保护是宿主级的，旧令牌继续可用
         var (token2, cookie2) = await CsrfAsync(site, site.Admin);
-        var enabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-enable"), ("ids", AcmeId), ("ids", "netpress.posts"), ("returnUrl", Path), ("__RequestVerificationToken", token2)), site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie2 }, Ct);
+        var enabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"enable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", token2)), site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie2 }, Ct);
+        Assert.Equal(StatusCodes.Status302Found, enabled.StatusCode);
         Assert.Equal("success", Flash(enabled).Tone);
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.Contains(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);
+        }
+
+        // 再启用一次：没有变化
+        var (token3, cookie3) = await CsrfAsync(site, site.Admin);
+        var again = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"enable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", token3)), site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie3 }, Ct);
+        Assert.Equal("没有变化。", Flash(again).Text);
+
+        // —— 步骤：批量停用与启用合成一次重建 ——
+        var (bulkToken, bulkCookie) = await CsrfAsync(site, site.Admin);
+        var bulkHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = bulkCookie };
+
+        // 一项都没勾：不动
+        var none = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-disable"), ("returnUrl", Path), ("__RequestVerificationToken", bulkToken)), site.Admin, bulkHeaders, Ct);
+        Assert.Equal("error", Flash(none).Tone);
+
+        var bulkDisabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-disable"), ("ids", AcmeId), ("returnUrl", Path), ("__RequestVerificationToken", bulkToken)), site.Admin, bulkHeaders, Ct);
+        Assert.Equal(StatusCodes.Status302Found, bulkDisabled.StatusCode);
+        Assert.Equal("success", Flash(bulkDisabled).Tone);
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.DoesNotContain(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);
+        }
+
+        var (token4, cookie4) = await CsrfAsync(site, site.Admin);
+        var bulkEnabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", "bulk-enable"), ("ids", AcmeId), ("ids", "netpress.posts"), ("returnUrl", Path), ("__RequestVerificationToken", token4)), site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie4 }, Ct);
+        Assert.Equal("success", Flash(bulkEnabled).Tone);
         await using (var scope = site.Site.CreateScope())
         {
             Assert.Contains(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);

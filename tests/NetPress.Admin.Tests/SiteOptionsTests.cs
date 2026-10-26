@@ -9,8 +9,9 @@ using NetPress.Settings;
 namespace NetPress.Admin.Tests;
 
 /// <summary>
-/// 阅读 / 讨论 / 媒体 / 隐私四张设置页（41 第 3 周，照 WordPress options-reading / discussion / media / privacy.php）：
-/// 渲染当前值、保存、校验，以及隐私页的「使用此页面」与「创建新的隐私政策页面」。
+/// 阅读 / 讨论 / 媒体 / 隐私四张设置页（41 第 3 周，照 WordPress options-reading / discussion / media / privacy.php），两条场景：
+/// 设置菜单的顺序 → 没有站点设置能力的人看不到这四页 → 阅读页的当前值、保存与校验 → 讨论页的当前值、保存与校验；
+/// 媒体页的当前值、保存与校验 → 隐私页的「使用此页面」与「创建新的隐私政策页面」。
 /// </summary>
 public sealed partial class SiteOptionsTests
 {
@@ -22,11 +23,13 @@ public sealed partial class SiteOptionsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 设置菜单的顺序照WordPress()
+    public async Task 菜单顺序能力阅读页与讨论页()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var html = (await site.GetAsync(Reading, site.Admin, Ct)).Body;
-        int At(string path) => html.IndexOf("href=\"" + path + "\"", StringComparison.Ordinal);
+
+        // —— 步骤：设置菜单的顺序照 WordPress ——
+        var menu = (await site.GetAsync(Reading, site.Admin, Ct)).Body;
+        int At(string path) => menu.IndexOf("href=\"" + path + "\"", StringComparison.Ordinal);
         Assert.True(At("/admin/settings") >= 0);
         // 常规 → 撰写 → 阅读 → 讨论 → 媒体 → 固定链接 → 隐私
         Assert.True(At("/admin/settings") < At("/admin/settings/writing"));
@@ -35,12 +38,16 @@ public sealed partial class SiteOptionsTests
         Assert.True(At(Discussion) < At(Media));
         Assert.True(At(Media) < At("/admin/settings/permalinks"));
         Assert.True(At("/admin/settings/permalinks") < At(Privacy));
-    }
 
-    [Fact]
-    public async Task 阅读页的当前值保存与校验()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：没有站点设置能力的人看不到这四页 ——
+        foreach (var path in new[] { Reading, Discussion, Media, Privacy })
+        {
+            var denied = await site.GetAsync(path, site.Editor, Ct);
+            Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+            Assert.Contains("没有权限打开这一页", denied.Body, StringComparison.Ordinal);
+        }
+
+        // —— 步骤：阅读页的当前值、保存与校验 ——
         var (home, blog) = await PagesAsync(site);
 
         var page = await site.GetAsync(Reading, site.Admin, Ct);
@@ -99,42 +106,38 @@ public sealed partial class SiteOptionsTests
         Assert.Contains("每页篇数要在 1 到 200 之间。", tooMany.Body, StringComparison.Ordinal);
         Assert.Contains("Feed 条数要在 1 到 100 之间。", tooMany.Body, StringComparison.Ordinal);
         Assert.Equal(5, (await ReadingAsync(site)).PostsPerPage);
-    }
 
-    [Fact]
-    public async Task 讨论页的当前值保存与校验()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var page = await site.GetAsync(Discussion, site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        // —— 步骤：讨论页的当前值、保存与校验 ——
+        var discussionPage = await site.GetAsync(Discussion, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, discussionPage.StatusCode);
         foreach (var label in new[] { "默认文章设置", "其他评论设置", "发送电子邮件通知我", "在评论显示之前", "评论审核", "禁止使用的评论关键字", "头像" })
         {
-            Assert.Contains(label, page.Body, StringComparison.Ordinal);
+            Assert.Contains(label, discussionPage.Body, StringComparison.Ordinal);
         }
 
         // 两份关键词的说明照 WordPress 简体中文：匹配的字段里有浏览器用户代理
-        Assert.Contains("这则评论将被设为待审。每行输入一个词或 IP 地址。", page.Body, StringComparison.Ordinal);
-        Assert.Contains("当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。", page.Body, StringComparison.Ordinal);
+        Assert.Contains("这则评论将被设为待审。每行输入一个词或 IP 地址。", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。", discussionPage.Body, StringComparison.Ordinal);
 
-        Assert.Contains("name=\"allowComments\" checked", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"requireNameEmail\" checked", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("name=\"requireLogin\" checked", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"threaded\" checked", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"threadDepth\" value=\"5\"", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("name=\"autoClose\" checked", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"maxLinks\" value=\"2\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"moderationKeys\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"blocklist\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("在每个页面顶部显示", page.Body, StringComparison.Ordinal);
-        Assert.Matches("<option value=\"oldest\"[^>]*selected[^>]*>较旧</option>", page.Body);
+        Assert.Contains("name=\"allowComments\" checked", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"requireNameEmail\" checked", discussionPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"requireLogin\" checked", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"threaded\" checked", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"threadDepth\" value=\"5\"", discussionPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"autoClose\" checked", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"maxLinks\" value=\"2\"", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"moderationKeys\"", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"blocklist\"", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("在每个页面顶部显示", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"oldest\"[^>]*selected[^>]*>较旧</option>", discussionPage.Body);
 
-        var saved = await PostAsync(site, Discussion, "discussion",
+        var discussionSaved = await PostAsync(site, Discussion, "discussion",
             ("requireLogin", "on"), ("autoClose", "on"), ("autoCloseDays", "30"),
             ("paginate", "on"), ("commentsPerPage", "20"), ("order", "newest"),
             ("moderateAll", "on"), ("maxLinks", "5"),
             ("moderationKeys", "赌场\n  \n贷款  \n赌场"), ("blocklist", "辣鸡"),
             ("notifyModeration", "on"), ("showAvatars", "on"));
-        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
+        Assert.Equal(StatusCodes.Status302Found, discussionSaved.StatusCode);
 
         var discussion = await DiscussionAsync(site);
         // 没勾的复选框就是关（allowComments / requireNameEmail / approveKnown / notifyAuthor）
@@ -156,13 +159,13 @@ public sealed partial class SiteOptionsTests
         Assert.Equal(["赌场", "贷款"], discussion.ModerationKeys);
         Assert.Equal(["辣鸡"], discussion.Blocklist);
 
-        var again = await site.GetAsync(Discussion, site.Admin, Ct);
-        Assert.DoesNotContain("name=\"allowComments\" checked", again.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"autoClose\" checked", again.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"autoCloseDays\" value=\"30\"", again.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("name=\"threaded\" checked", again.Body, StringComparison.Ordinal);
-        Assert.Matches("<option value=\"newest\"[^>]*selected[^>]*>较新</option>", again.Body);
-        Assert.Contains("赌场\n贷款", System.Net.WebUtility.HtmlDecode(again.Body), StringComparison.Ordinal);
+        var discussionAgain = await site.GetAsync(Discussion, site.Admin, Ct);
+        Assert.DoesNotContain("name=\"allowComments\" checked", discussionAgain.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"autoClose\" checked", discussionAgain.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"autoCloseDays\" value=\"30\"", discussionAgain.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"threaded\" checked", discussionAgain.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"newest\"[^>]*selected[^>]*>较新</option>", discussionAgain.Body);
+        Assert.Contains("赌场\n贷款", System.Net.WebUtility.HtmlDecode(discussionAgain.Body), StringComparison.Ordinal);
 
         // 校验：嵌套层数越界，什么都不保存
         var bad = await PostAsync(site, Discussion, "discussion", ("threaded", "on"), ("threadDepth", "99"), ("commentsPerPage", "20"), ("maxLinks", "5"), ("order", "newest"));
@@ -172,9 +175,11 @@ public sealed partial class SiteOptionsTests
     }
 
     [Fact]
-    public async Task 媒体页的当前值保存与校验()
+    public async Task 媒体页与隐私页()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：媒体页的当前值、保存与校验 ——
         var page = await site.GetAsync(Media, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         Assert.Contains("图片尺寸", page.Body, StringComparison.Ordinal);
@@ -209,22 +214,18 @@ public sealed partial class SiteOptionsTests
         Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
         Assert.Contains("尺寸要在 0 到 10000 之间。", bad.Body, StringComparison.Ordinal);
         Assert.Equal(160, (await MediaAsync(site)).ThumbnailWidth);
-    }
 
-    [Fact]
-    public async Task 隐私页选页面与新建隐私政策页()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：隐私页选页面与新建隐私政策页 ——
         var (home, _) = await PagesAsync(site);
 
-        var page = await site.GetAsync(Privacy, site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Contains("<h1 class=\"np-h1\">隐私设置</h1>", page.Body, StringComparison.Ordinal);
-        Assert.Contains("选择隐私政策页面", page.Body, StringComparison.Ordinal);
-        Assert.Contains("创建新的隐私政策页面", page.Body, StringComparison.Ordinal);
-        Assert.Contains(">使用此页面<", page.Body, StringComparison.Ordinal);
-        Assert.Contains(">创建<", page.Body, StringComparison.Ordinal);
-        Assert.Contains($"<option value=\"{home}\">首页</option>", page.Body, StringComparison.Ordinal);
+        var privacy = await site.GetAsync(Privacy, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, privacy.StatusCode);
+        Assert.Contains("<h1 class=\"np-h1\">隐私设置</h1>", privacy.Body, StringComparison.Ordinal);
+        Assert.Contains("选择隐私政策页面", privacy.Body, StringComparison.Ordinal);
+        Assert.Contains("创建新的隐私政策页面", privacy.Body, StringComparison.Ordinal);
+        Assert.Contains(">使用此页面<", privacy.Body, StringComparison.Ordinal);
+        Assert.Contains(">创建<", privacy.Body, StringComparison.Ordinal);
+        Assert.Contains($"<option value=\"{home}\">首页</option>", privacy.Body, StringComparison.Ordinal);
 
         // 使用已有页面
         var used = await PostAsync(site, Privacy, "privacy", ("action", "use"), ("policyPageId", home.ToString(Culture)));
@@ -259,18 +260,6 @@ public sealed partial class SiteOptionsTests
         Assert.Equal(StatusCodes.Status200OK, missing.StatusCode);
         Assert.Contains("选的页面不在了。", missing.Body, StringComparison.Ordinal);
         Assert.Equal(policyId, (await PrivacyAsync(site)).PolicyPageId);
-    }
-
-    [Fact]
-    public async Task 没有站点设置能力的人看不到这四页()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        foreach (var path in new[] { Reading, Discussion, Media, Privacy })
-        {
-            var denied = await site.GetAsync(path, site.Editor, Ct);
-            Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
-            Assert.Contains("没有权限打开这一页", denied.Body, StringComparison.Ordinal);
-        }
     }
 
     private static System.Globalization.CultureInfo Culture => System.Globalization.CultureInfo.InvariantCulture;

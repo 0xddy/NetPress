@@ -8,15 +8,18 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>角色页（照 WordPress edit-tags.php / term.php 的范式）：角色列表与「添加角色」、编辑态的能力 form-table 与勾选状态、保存、新建 / 复制 / 删除（含转移用户）、管理员锁死保护、按能力的 403。</summary>
+/// <summary>角色页（照 WordPress edit-tags.php / term.php 的范式），两条场景：角色列表与编辑态的能力 form-table → 选中的角色决定勾选状态 → 没有改角色能力的人打不开也改不了 → 管理员锁死保护 → 保存按勾选改能力；
+/// 新建 / 复制角色 → 删除角色时把用户转到别的角色 → 列表里没有用户的角色就地删除。</summary>
 public sealed partial class RolesTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 管理员看到角色列表与能力矩阵()
+    public async Task 列表矩阵勾选能力锁死与保存()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：管理员看到角色列表与能力矩阵 ——
         var response = await site.GetAsync("/admin/roles", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -57,12 +60,8 @@ public sealed partial class RolesTests
         Assert.Contains("name=\"role\" value=\"administrator\"", html, StringComparison.Ordinal);
         Assert.Contains(">更新角色<", html, StringComparison.Ordinal);
         Assert.DoesNotContain("?delete=administrator", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 选中的角色决定矩阵的勾选状态()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：选中的角色决定矩阵的勾选状态 ——
         var author = Boxes((await site.GetAsync("/admin/roles?role=author", site.Admin, Ct)).Body);
         Assert.True(Checked(author, "content:post:create"));
         Assert.True(Checked(author, "content:post:publish"));
@@ -85,18 +84,53 @@ public sealed partial class RolesTests
         Assert.Contains("pg-roles__group--off", stale, StringComparison.Ordinal);
         Assert.Contains("来源已停用", stale, StringComparison.Ordinal);
         Assert.Contains("acme:ghost", stale, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 保存按勾选改能力且不动没注册的能力()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        await using (var scope = site.Site.CreateScope())
+        // —— 步骤：没有改角色能力的人打不开也改不了 ——
+        var editorPage = await site.GetAsync("/admin/roles", site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, editorPage.StatusCode);
+        Assert.Contains("没有权限打开这一页", editorPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("pg-roles__group", editorPage.Body, StringComparison.Ordinal);
+
+        var denied = await Post(site, [new("action", "save"), new("role", CoreRoles.Author), new("returnUrl", "/admin/roles")], asEditor: true);
+        Assert.Equal(StatusCodes.Status302Found, denied.StatusCode);
+        AssertFlash(denied, "error");
+        Assert.Contains("content:post:publish", (await RoleAsync(site, CoreRoles.Author)).Capabilities);
+
+        // 匿名 401；防伪令牌不对时不改
+        var anonymous = await site.FormAsync(RoleActionEndpoints.RolesPath, [new("action", "save")], cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
+        var forged = await site.FormAsync(
+            RoleActionEndpoints.RolesPath,
+            [new KeyValuePair<string, string>("action", "save"), new("role", CoreRoles.Author), new("returnUrl", "/admin/roles")],
+            site.Admin,
+            cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, forged.StatusCode);
+        AssertFlash(forged, "error");
+        Assert.Contains("content:post:publish", (await RoleAsync(site, CoreRoles.Author)).Capabilities);
+
+        // —— 步骤：管理员的站点与改角色能力不能去掉 ——
+        var adminHtml = (await site.GetAsync("/admin/roles?role=administrator", site.Admin, Ct)).Body;
+        var adminBoxes = Boxes(adminHtml);
+        foreach (var locked in new[] { "site:settings", "site:themes", "site:plugins", "site:diagnostics", "users:promote" })
         {
-            await scope.ServiceProvider.GetRequiredService<IRoleDirectory>().GrantAsync(CoreRoles.Author, ["acme:ghost"], Ct);
+            Assert.True(Checked(adminBoxes, locked));
+            Assert.True(Disabled(adminBoxes, locked));
+            // 禁用的复选框不提交，所以带一个隐藏值
+            Assert.Contains($"<input type=\"hidden\" name=\"capabilities\" value=\"{locked}\"", adminHtml, StringComparison.Ordinal);
         }
 
-        var response = await Post(site,
+        Assert.False(Disabled(adminBoxes, "content:post:create"));
+
+        // 绕过页面直接提交也去不掉
+        var stripped = await Post(site, [new("action", "save"), new("role", CoreRoles.Administrator), new("capabilities", "content:post:create"), new("returnUrl", "/admin/roles")]);
+        Assert.Equal(StatusCodes.Status302Found, stripped.StatusCode);
+        AssertFlash(stripped, "error");
+        var administrator = await RoleAsync(site, CoreRoles.Administrator);
+        Assert.Contains("site:settings", administrator.Capabilities);
+        Assert.Contains("users:promote", administrator.Capabilities);
+
+        // —— 步骤：保存按勾选改能力且不动没注册的能力 ——
+        var saved = await Post(site,
         [
             new("action", "save"),
             new("role", CoreRoles.Author),
@@ -105,9 +139,9 @@ public sealed partial class RolesTests
             new("capabilities", "terms:category:assign"),
             new("returnUrl", "/admin/roles?role=author"),
         ]);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal("/admin/roles?role=author", response.Headers.Location.ToString());
-        AssertFlash(response, "success");
+        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
+        Assert.Equal("/admin/roles?role=author", saved.Headers.Location.ToString());
+        AssertFlash(saved, "success");
 
         var role = await RoleAsync(site, CoreRoles.Author);
         Assert.Equal(["acme:ghost", "content:post:create", "content:post:edit", "terms:category:assign"], role.Capabilities.Order(StringComparer.Ordinal));
@@ -119,10 +153,11 @@ public sealed partial class RolesTests
     }
 
     [Fact]
-    public async Task 新建与复制角色()
+    public async Task 新建复制删除与就地删除()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
 
+        // —— 步骤：新建与复制角色 ——
         // 左栏的「添加角色」表单；?copy= 时换成「复制角色」
         var dialog = (await site.GetAsync("/admin/roles?new=1", site.Admin, Ct)).Body;
         Assert.Contains("添加角色", dialog, StringComparison.Ordinal);
@@ -153,13 +188,8 @@ public sealed partial class RolesTests
         var noLabel = await Post(site, [new("action", "create"), new("name", "lead3"), new("label", " "), new("returnUrl", "/admin/roles")]);
         AssertFlash(noLabel, "error");
         Assert.Null(await RoleAsync(site, "lead3", required: false));
-    }
 
-    [Fact]
-    public async Task 删除角色时把用户转到别的角色()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        Assert.Equal(StatusCodes.Status302Found, (await Post(site, [new("action", "create"), new("name", "lead"), new("label", "主编"), new("returnUrl", "/admin/roles")])).StatusCode);
+        // —— 步骤：删除角色时把用户转到别的角色 ——
         var author = await site.Site.Users.FindByNameAsync("author", Ct);
         Assert.NotNull(author);
         await using (var scope = site.Site.CreateScope())
@@ -168,12 +198,12 @@ public sealed partial class RolesTests
         }
 
         // 有用户的角色：删除确认页要求选转到哪个角色
-        var dialog = (await site.GetAsync("/admin/roles?delete=lead", site.Admin, Ct)).Body;
-        Assert.Contains("<h1 class=\"np-h1\">删除角色</h1>", dialog, StringComparison.Ordinal);
-        Assert.Contains("<strong>主编</strong>", dialog, StringComparison.Ordinal);
-        Assert.Contains("name=\"reassignTo\"", dialog, StringComparison.Ordinal);
-        Assert.Contains("name=\"confirm\" value=\"1\"", dialog, StringComparison.Ordinal);
-        Assert.Contains("1 位用户在这个角色里", dialog, StringComparison.Ordinal);
+        var confirm = (await site.GetAsync("/admin/roles?delete=lead", site.Admin, Ct)).Body;
+        Assert.Contains("<h1 class=\"np-h1\">删除角色</h1>", confirm, StringComparison.Ordinal);
+        Assert.Contains("<strong>主编</strong>", confirm, StringComparison.Ordinal);
+        Assert.Contains("name=\"reassignTo\"", confirm, StringComparison.Ordinal);
+        Assert.Contains("name=\"confirm\" value=\"1\"", confirm, StringComparison.Ordinal);
+        Assert.Contains("1 位用户在这个角色里", confirm, StringComparison.Ordinal);
         // 预置角色没有删除确认页
         Assert.DoesNotContain("删除角色</h1>", (await site.GetAsync("/admin/roles?delete=editor", site.Admin, Ct)).Body, StringComparison.Ordinal);
 
@@ -193,16 +223,10 @@ public sealed partial class RolesTests
         // 预置角色删不掉
         AssertFlash(await Post(site, [new("action", "delete"), new("role", CoreRoles.Editor), new("confirm", "1"), new("returnUrl", "/admin/roles")]), "error");
         Assert.NotNull(await RoleAsync(site, CoreRoles.Editor, required: false));
-    }
 
-    [Fact]
-    public async Task 列表里没有用户的角色就地删除()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：列表里没有用户的角色就地删除 ——
         Assert.Equal(StatusCodes.Status302Found, (await Post(site, [new("action", "create"), new("name", "temp"), new("label", "临时"), new("returnUrl", "/admin/roles")])).StatusCode);
         Assert.Equal(StatusCodes.Status302Found, (await Post(site, [new("action", "create"), new("name", "busy"), new("label", "忙碌"), new("returnUrl", "/admin/roles")])).StatusCode);
-        var author = await site.Site.Users.FindByNameAsync("author", Ct);
-        Assert.NotNull(author);
         await using (var scope = site.Site.CreateScope())
         {
             Assert.False((await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SetRolesAsync(author.Id, ["busy"], Ct)).Vetoed);
@@ -215,10 +239,10 @@ public sealed partial class RolesTests
         Assert.DoesNotContain("data-np-role-delete=\"busy\"", list, StringComparison.Ordinal);
 
         // ajax=1：回 JSON，不写闪存
-        var deleted = await Post(site, [new("action", "delete"), new("role", "temp"), new("ajax", "1")]);
-        Assert.Equal(StatusCodes.Status200OK, deleted.StatusCode);
-        Assert.Contains("\"ok\":true", deleted.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain(deleted.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal));
+        var inline = await Post(site, [new("action", "delete"), new("role", "temp"), new("ajax", "1")]);
+        Assert.Equal(StatusCodes.Status200OK, inline.StatusCode);
+        Assert.Contains("\"ok\":true", inline.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(inline.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal));
         Assert.Null(await RoleAsync(site, "temp", required: false));
 
         // 有用户的、预置的：不删，回原因
@@ -230,58 +254,6 @@ public sealed partial class RolesTests
 
         // 编辑态改了没保存离开时提醒
         Assert.Contains("class=\"pg-roles-edit\" data-np-confirm-leave", (await site.GetAsync("/admin/roles?role=busy", site.Admin, Ct)).Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 管理员的站点与改角色能力不能去掉()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var html = (await site.GetAsync("/admin/roles?role=administrator", site.Admin, Ct)).Body;
-        var boxes = Boxes(html);
-        foreach (var locked in new[] { "site:settings", "site:themes", "site:plugins", "site:diagnostics", "users:promote" })
-        {
-            Assert.True(Checked(boxes, locked));
-            Assert.True(Disabled(boxes, locked));
-            // 禁用的复选框不提交，所以带一个隐藏值
-            Assert.Contains($"<input type=\"hidden\" name=\"capabilities\" value=\"{locked}\"", html, StringComparison.Ordinal);
-        }
-
-        Assert.False(Disabled(boxes, "content:post:create"));
-
-        // 绕过页面直接提交也去不掉
-        var response = await Post(site, [new("action", "save"), new("role", CoreRoles.Administrator), new("capabilities", "content:post:create"), new("returnUrl", "/admin/roles")]);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        AssertFlash(response, "error");
-        var administrator = await RoleAsync(site, CoreRoles.Administrator);
-        Assert.Contains("site:settings", administrator.Capabilities);
-        Assert.Contains("users:promote", administrator.Capabilities);
-    }
-
-    [Fact]
-    public async Task 没有改角色能力的人打不开也改不了()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var page = await site.GetAsync("/admin/roles", site.Editor, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
-        Assert.Contains("没有权限打开这一页", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("pg-roles__group", page.Body, StringComparison.Ordinal);
-
-        var response = await Post(site, [new("action", "save"), new("role", CoreRoles.Author), new("returnUrl", "/admin/roles")], asEditor: true);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        AssertFlash(response, "error");
-        Assert.Contains("content:post:publish", (await RoleAsync(site, CoreRoles.Author)).Capabilities);
-
-        // 匿名 401；防伪令牌不对时不改
-        var anonymous = await site.FormAsync(RoleActionEndpoints.RolesPath, [new("action", "save")], cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
-        var forged = await site.FormAsync(
-            RoleActionEndpoints.RolesPath,
-            [new KeyValuePair<string, string>("action", "save"), new("role", CoreRoles.Author), new("returnUrl", "/admin/roles")],
-            site.Admin,
-            cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status302Found, forged.StatusCode);
-        AssertFlash(forged, "error");
-        Assert.Contains("content:post:publish", (await RoleAsync(site, CoreRoles.Author)).Capabilities);
     }
 
     private static async Task<Role> RoleAsync(AdminSite site, string name, bool required = true)

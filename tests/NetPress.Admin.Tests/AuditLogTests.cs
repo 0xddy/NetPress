@@ -9,17 +9,18 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>审计日志页（35 P26）：按天分组的表格、时间 / 用户 / 对象类型 / 动作筛选、详情展开、导出链接、能力。</summary>
+/// <summary>审计日志页（35 P26）一条场景：按天分组的表格与导出链接 → 时间 / 对象类型 / 动作筛选与详情展开 → 筛空 → 没有诊断能力的人打不开。</summary>
 public sealed class AuditLogTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 列表按天分组_对象可点_导出带筛选()
+    public async Task 列表筛选详情与能力()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AuditPlugin)], Ct);
         var postId = await SeedAsync(site);
 
+        // —— 步骤：列表按天分组、对象可点、导出带筛选 ——
         var response = await site.GetAsync("/admin/audit", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -53,14 +54,8 @@ public sealed class AuditLogTests
         // 建用户那几行是系统发起的
         Assert.Contains("<span class=\"np-who__name np-soft\">系统</span>", html, StringComparison.Ordinal);
         Assert.Contains("（admin）", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 筛选出芯片_详情可展开()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AuditPlugin)], Ct);
-        await SeedAsync(site);
-
+        // —— 步骤：筛选出芯片、详情可展开 ——
         var filtered = await site.GetAsync("/admin/audit?objectType=content:post&action=update", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, filtered.StatusCode);
         Assert.Contains("对象", filtered.Body, StringComparison.Ordinal);
@@ -79,17 +74,13 @@ public sealed class AuditLogTests
         var empty = await site.GetAsync("/admin/audit?from=2000-01-01&to=2000-01-02", site.Admin, Ct);
         Assert.Contains("没有找到匹配的记录。", empty.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("审计样稿", empty.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 没有诊断能力的人打不开()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AuditPlugin)], Ct);
+        // —— 步骤：没有诊断能力的人打不开 ——
         foreach (var user in new[] { site.Author, site.Subscriber, site.Editor })
         {
-            var response = await site.GetAsync("/admin/audit", user, Ct);
-            Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
-            Assert.Contains("没有权限打开这一页", response.Body, StringComparison.Ordinal);
+            var denied = await site.GetAsync("/admin/audit", user, Ct);
+            Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+            Assert.Contains("没有权限打开这一页", denied.Body, StringComparison.Ordinal);
         }
 
         Assert.Equal(StatusCodes.Status200OK, (await site.GetAsync("/admin/audit", site.Admin, Ct)).StatusCode);

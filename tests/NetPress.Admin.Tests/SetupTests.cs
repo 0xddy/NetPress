@@ -8,7 +8,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>安装向导（照 WordPress wp-admin/install.php）：未安装时后台与前台都跳 <c>/setup</c>、四步的渲染与校验、装完之后向导关门。</summary>
+/// <summary>安装向导（照 WordPress wp-admin/install.php）一条场景：未安装时后台与前台都跳 <c>/setup</c> → 第一步的检查项 → 「上一步」→ 站点信息与管理员的校验 → 四步一路填下去装好站点，装完之后向导关门。</summary>
 public sealed partial class SetupTests
 {
     private const string Path = "/setup";
@@ -16,9 +16,11 @@ public sealed partial class SetupTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 没装过时后台与前台都跳安装向导()
+    public async Task 跳转检查校验与四步装好()
     {
         await using var site = await AdminSite.CreateUninstalledAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：没装过时后台与前台都跳安装向导 ——
         foreach (var path in new[] { AdminPaths.Root, AdminPaths.Login, "/", "/admin/settings" })
         {
             var response = await site.GetAsync(path, cancellationToken: Ct);
@@ -29,12 +31,8 @@ public sealed partial class SetupTests
         // 向导本身与 REST 的安装端点照常
         Assert.Equal(StatusCodes.Status200OK, (await site.GetAsync(Path, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status200OK, (await site.GetAsync("/api/v1/setup", cancellationToken: Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 第一步列出检查项()
-    {
-        await using var site = await AdminSite.CreateUninstalledAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：第一步列出检查项 ——
         var page = await site.GetAsync(Path, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var html = page.Body;
@@ -51,13 +49,80 @@ public sealed partial class SetupTests
         Assert.DoesNotContain("is-failed", html, StringComparison.Ordinal);
         Assert.Contains("class=\"np-settings__row is-done\"", html, StringComparison.Ordinal);
         Assert.Contains(">下一步<", Compact(html), StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 四步一路填下去装好站点()
-    {
-        await using var site = await AdminSite.CreateUninstalledAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：上一步回到站点信息 ——
+        var back = await PostAsync(
+            site,
+            ("step", "3"),
+            ("go", "back"),
+            ("name", "山海笔记"),
+            ("url", "https://shanhai.example.com"),
+            ("locale", "zh-CN"),
+            ("timeZone", "Asia/Shanghai"),
+            ("userName", "zhou"),
+            ("email", "zhou@shanhai.example.com"));
+        Assert.Equal(StatusCodes.Status200OK, back.StatusCode);
+        Assert.Contains("name=\"name\" value=\"山海笔记\"", back.Body, StringComparison.Ordinal);
+        Assert.Contains("type=\"hidden\" name=\"userName\" value=\"zhou\"", back.Body, StringComparison.Ordinal);
 
+        // —— 步骤：站点信息校验没过回到这一步并带着填过的值 ——
+        var badSite = await PostAsync(
+            site,
+            ("step", "2"),
+            ("go", "next"),
+            ("name", "  "),
+            ("description", "走过的山"),
+            ("url", "shanhai.example.com"),
+            ("locale", "zh-CN"),
+            ("timeZone", "Mars/Olympus"));
+        Assert.Equal(StatusCodes.Status200OK, badSite.StatusCode);
+        Assert.Contains("要填站点名。", badSite.Body, StringComparison.Ordinal);
+        Assert.Contains("站点地址必须是 http(s) 绝对地址。", badSite.Body, StringComparison.Ordinal);
+        Assert.Contains("时区 Mars/Olympus 不存在。", badSite.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"url\" value=\"shanhai.example.com\"", badSite.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"走过的山\"", badSite.Body, StringComparison.Ordinal);
+
+        // 什么也没装
+        Assert.False(await site.Site.Services.GetRequiredService<SiteInstaller>().IsInstalledAsync(Ct));
+
+        // —— 步骤：管理员校验没过回到这一步并给出密码强度 ——
+        var badAdmin = await PostAsync(
+            site,
+            ("step", "3"),
+            ("go", "next"),
+            ("name", "山海笔记"),
+            ("url", "https://shanhai.example.com"),
+            ("locale", "zh-CN"),
+            ("timeZone", "Asia/Shanghai"),
+            ("userName", "zhou"),
+            ("email", "不是邮箱"),
+            ("password", "短"),
+            ("passwordConfirm", "短短"));
+        Assert.Equal(StatusCodes.Status200OK, badAdmin.StatusCode);
+        Assert.Contains("邮箱不合法。", badAdmin.Body, StringComparison.Ordinal);
+        Assert.Contains("密码至少 8 位。", badAdmin.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"userName\" value=\"zhou\"", badAdmin.Body, StringComparison.Ordinal);
+        // 强度由脚本实时算（install.php 的 #pass-strength-result）；填过密码再回来时不再生成新密码
+        Assert.Contains("data-np-pw-strength=\"np-setup-pass-strength\"", badAdmin.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-pw-generate", badAdmin.Body, StringComparison.Ordinal);
+        Assert.False(await site.Site.Services.GetRequiredService<SiteInstaller>().IsInstalledAsync(Ct));
+
+        // 两次不一致单独报
+        var mismatch = await PostAsync(
+            site,
+            ("step", "3"),
+            ("go", "next"),
+            ("name", "山海笔记"),
+            ("url", "https://shanhai.example.com"),
+            ("locale", "zh-CN"),
+            ("timeZone", "Asia/Shanghai"),
+            ("userName", "zhou"),
+            ("email", "zhou@shanhai.example.com"),
+            ("password", "shanhai-pass-1"),
+            ("passwordConfirm", "shanhai-pass-2"));
+        Assert.Contains("两次输入不一致。", mismatch.Body, StringComparison.Ordinal);
+
+        // —— 步骤：四步一路填下去装好站点 ——
         // 第一步 → 第二步：站点信息，地址预填当前请求的域名
         var second = await PostAsync(site, ("step", "1"), ("go", "next"));
         Assert.Equal(StatusCodes.Status200OK, second.StatusCode);
@@ -129,90 +194,6 @@ public sealed partial class SetupTests
         Assert.EndsWith(AdminPaths.Login, again.Headers.Location.ToString(), StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(AdminPaths.Root, cancellationToken: Ct)).StatusCode);
         Assert.Contains(AdminPaths.Login, (await site.GetAsync(AdminPaths.Root, cancellationToken: Ct)).Headers.Location.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 站点信息校验没过回到这一步并带着填过的值()
-    {
-        await using var site = await AdminSite.CreateUninstalledAsync([typeof(PostsPlugin)], Ct);
-        var bad = await PostAsync(
-            site,
-            ("step", "2"),
-            ("go", "next"),
-            ("name", "  "),
-            ("description", "走过的山"),
-            ("url", "shanhai.example.com"),
-            ("locale", "zh-CN"),
-            ("timeZone", "Mars/Olympus"));
-        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
-        Assert.Contains("要填站点名。", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("站点地址必须是 http(s) 绝对地址。", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("时区 Mars/Olympus 不存在。", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"url\" value=\"shanhai.example.com\"", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"走过的山\"", bad.Body, StringComparison.Ordinal);
-
-        // 什么也没装
-        Assert.False(await site.Site.Services.GetRequiredService<SiteInstaller>().IsInstalledAsync(Ct));
-    }
-
-    [Fact]
-    public async Task 管理员校验没过回到这一步并给出密码强度()
-    {
-        await using var site = await AdminSite.CreateUninstalledAsync([typeof(PostsPlugin)], Ct);
-        var bad = await PostAsync(
-            site,
-            ("step", "3"),
-            ("go", "next"),
-            ("name", "山海笔记"),
-            ("url", "https://shanhai.example.com"),
-            ("locale", "zh-CN"),
-            ("timeZone", "Asia/Shanghai"),
-            ("userName", "zhou"),
-            ("email", "不是邮箱"),
-            ("password", "短"),
-            ("passwordConfirm", "短短"));
-        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
-        Assert.Contains("邮箱不合法。", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("密码至少 8 位。", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"userName\" value=\"zhou\"", bad.Body, StringComparison.Ordinal);
-        // 强度由脚本实时算（install.php 的 #pass-strength-result）；填过密码再回来时不再生成新密码
-        Assert.Contains("data-np-pw-strength=\"np-setup-pass-strength\"", bad.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-np-pw-generate", bad.Body, StringComparison.Ordinal);
-        Assert.False(await site.Site.Services.GetRequiredService<SiteInstaller>().IsInstalledAsync(Ct));
-
-        // 两次不一致单独报
-        var mismatch = await PostAsync(
-            site,
-            ("step", "3"),
-            ("go", "next"),
-            ("name", "山海笔记"),
-            ("url", "https://shanhai.example.com"),
-            ("locale", "zh-CN"),
-            ("timeZone", "Asia/Shanghai"),
-            ("userName", "zhou"),
-            ("email", "zhou@shanhai.example.com"),
-            ("password", "shanhai-pass-1"),
-            ("passwordConfirm", "shanhai-pass-2"));
-        Assert.Contains("两次输入不一致。", mismatch.Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 上一步回到站点信息()
-    {
-        await using var site = await AdminSite.CreateUninstalledAsync([typeof(PostsPlugin)], Ct);
-        var back = await PostAsync(
-            site,
-            ("step", "3"),
-            ("go", "back"),
-            ("name", "山海笔记"),
-            ("url", "https://shanhai.example.com"),
-            ("locale", "zh-CN"),
-            ("timeZone", "Asia/Shanghai"),
-            ("userName", "zhou"),
-            ("email", "zhou@shanhai.example.com"));
-        Assert.Equal(StatusCodes.Status200OK, back.StatusCode);
-        Assert.Contains("name=\"name\" value=\"山海笔记\"", back.Body, StringComparison.Ordinal);
-        Assert.Contains("type=\"hidden\" name=\"userName\" value=\"zhou\"", back.Body, StringComparison.Ordinal);
     }
 
     /// <summary>先 GET 取防伪令牌与表单处理器名，再把字段 POST 回 <c>/setup</c>。</summary>
