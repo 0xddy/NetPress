@@ -12,21 +12,35 @@ using NetPress.Users;
 namespace NetPress.Contents.Tests;
 
 /// <summary>
-/// 评论审核管线补齐（41 第 5 周）：移进垃圾 / 回收站记下原状态、内容作者本人不受「讨论」规则拦、关键词去掉 HTML 再比一次、
-/// 浏览器用户代理（存、截断、两份关键词都比）、IP 归一、REST 给能审核的人多带邮箱 / IP / UA、前台表单只有待审才带 unapproved。
+/// 评论审核管线补齐（41 第 5 周），按站点分三个用例：裸站点上看移进垃圾 / 回收站记下原状态与 IP 归一；
+/// 带评论模块的站点上看内容作者本人不受「讨论」规则拦、关键词去掉 HTML 再比一次、浏览器用户代理（存、截断、两份关键词都比）；
+/// 带 REST 的站点上看能审核的人多带邮箱 / IP / UA、前台表单只有待审才带 unapproved。
 /// </summary>
 public sealed class CommentModerationGapsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 移进垃圾或回收站记下原状态移出时清掉()
+    public async Task 移进垃圾或回收站记下原状态与IP归一()
     {
+        // —— 步骤：IP 照 WordPress 归一 ——
+        Assert.Equal("203.0.113.9", ClientAddresses.Normalize(IPAddress.Parse("::ffff:203.0.113.9")));
+        Assert.Equal("fe80::1", ClientAddresses.Normalize(IPAddress.Parse("fe80::1%12")));
+        Assert.Equal("2001:db8::7", ClientAddresses.Normalize(IPAddress.Parse("2001:db8::7")));
+        Assert.Null(ClientAddresses.Normalize((IPAddress?)null));
+        Assert.Equal("198.51.100.7", ClientAddresses.Normalize("::ffff:198.51.100.7"));
+        // 只留十六进制数字、冒号、点、逗号与空格（同 wp_new_comment 的 preg_replace）
+        Assert.Equal("198.51.100.7, 10.0.0.1", ClientAddresses.Normalize(" 198.51.100.7, 10.0.0.1 (proxy)\n"));
+        Assert.Null(ClientAddresses.Normalize("   "));
+        Assert.Null(ClientAddresses.Normalize("unknown"));
+
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         var post = await SeedPostAsync(site, "status-before");
         await using var scope = site.CreateScope();
         var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+
+        // —— 步骤：移进垃圾或回收站记下原状态，移出时清掉 ——
         var id = (await comments.SaveAsync(Guest(post, "甲", "通过的") with { Status = CommentStatus.Approved }, Ct)).Comment!.Id;
 
         // 已批准 → 回收站：记下 approved；在回收站里标垃圾：记下的是 trashed（同 WordPress）
@@ -53,82 +67,63 @@ public sealed class CommentModerationGapsTests
         // 建的时候就在回收站 / 垃圾里的没有「之前的状态」
         Assert.Null((await comments.SaveAsync(Guest(post, "乙", "直接进回收站") with { Status = CommentStatus.Trashed }, Ct)).Comment!.StatusBefore);
         Assert.Null((await comments.SaveAsync(Guest(post, "丙", "直接是垃圾") with { Status = CommentStatus.Spam }, Ct)).Comment!.StatusBefore);
-    }
 
-    [Fact]
-    public async Task 内容作者在自己的内容下评论不受规则拦()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
-        var author = await UserAsync(site, "gap-author", CoreRoles.Author);
-        var other = await UserAsync(site, "gap-other", CoreRoles.Author);
-        long post;
-        await using (var scope = site.CreateScope())
-        {
-            var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>()
-                .SaveAsync(new ContentDraft("post") { Title = "作者的文章", Slug = "own-post", Status = ContentStatus.Published, AuthorId = author.Id }, Ct);
-            post = saved.Content!.Id;
-        }
-
-        var settings = new DiscussionSettings { Blocklist = ["广告"], ModerateAll = true, ApproveKnown = false };
-
-        // 作者角色没有 comments:moderate：在自己的文章下照样直接通过（WordPress user_id === post_author），在别人的就按规则
-        Assert.Equal(CommentStatus.Approved, await StatusAsUserAsync(site, author, settings, new CommentDraft(post) { UserId = author.Id, Body = "补一句广告" }));
-        Assert.Equal(CommentStatus.Trashed, await StatusAsUserAsync(site, other, settings, new CommentDraft(post) { UserId = other.Id, Body = "补一句广告" }));
-        Assert.Equal(CommentStatus.Pending, await StatusAsUserAsync(site, other, settings, new CommentDraft(post) { UserId = other.Id, Body = "补一句" }));
-    }
-
-    [Fact]
-    public async Task 关键词也比去掉标签的正文与浏览器用户代理()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
-        var post = await SeedPostAsync(site, "agent");
-        var settings = new DiscussionSettings { Blocklist = ["广告", "EvilCrawler"], ModerationKeys = ["badbot"], ApproveKnown = false };
-
-        // 广<b></b>告：前台显示出来就是「广告」
-        Assert.Equal(CommentStatus.Trashed, await StatusAsGuestAsync(site, settings, Guest(post, "乙", "广<b></b>告")));
-        Assert.Equal(CommentStatus.Trashed, await StatusAsGuestAsync(site, settings, Guest(post, "乙", "<em>广</em>告位招租")));
-        // 两份关键词都比 UA（不分大小写）
-        Assert.Equal(CommentStatus.Trashed, await StatusAsGuestAsync(site, settings, Guest(post, "乙", "你好") with { UserAgent = "Mozilla/5.0 (compatible; EvilCrawler/2.1)" }));
-        Assert.Equal(CommentStatus.Pending, await StatusAsGuestAsync(site, settings, Guest(post, "乙", "你好") with { UserAgent = "BadBot/1.0" }));
-        Assert.Equal(CommentStatus.Approved, await StatusAsGuestAsync(site, settings, Guest(post, "乙", "你好") with { UserAgent = "Mozilla/5.0" }));
-
-        // 只有新评论记 UA，超过 254 个字符截断；修改时草稿里的 UA 不管用
-        await using var scope = site.CreateScope();
-        var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
-        var saved = (await comments.SaveAsync(Guest(post, "丁", "长 UA") with { Status = CommentStatus.Approved, UserAgent = "  " + new string('a', 300) + "  " }, Ct)).Comment!;
-        Assert.Equal(new string('a', 254), saved.AuthorUserAgent);
-        var edited = (await comments.SaveAsync(saved.ToDraft() with { Body = "改了", UserAgent = "Other/1.0" }, Ct)).Comment!;
-        Assert.Equal(new string('a', 254), edited.AuthorUserAgent);
-        Assert.Null((await comments.SaveAsync(Guest(post, "戊", "没有 UA") with { Status = CommentStatus.Approved, UserAgent = " " }, Ct)).Comment!.AuthorUserAgent);
-    }
-
-    [Fact]
-    public async Task IP照WordPress归一()
-    {
-        Assert.Equal("203.0.113.9", ClientAddresses.Normalize(IPAddress.Parse("::ffff:203.0.113.9")));
-        Assert.Equal("fe80::1", ClientAddresses.Normalize(IPAddress.Parse("fe80::1%12")));
-        Assert.Equal("2001:db8::7", ClientAddresses.Normalize(IPAddress.Parse("2001:db8::7")));
-        Assert.Null(ClientAddresses.Normalize((IPAddress?)null));
-        Assert.Equal("198.51.100.7", ClientAddresses.Normalize("::ffff:198.51.100.7"));
-        // 只留十六进制数字、冒号、点、逗号与空格（同 wp_new_comment 的 preg_replace）
-        Assert.Equal("198.51.100.7, 10.0.0.1", ClientAddresses.Normalize(" 198.51.100.7, 10.0.0.1 (proxy)\n"));
-        Assert.Null(ClientAddresses.Normalize("   "));
-        Assert.Null(ClientAddresses.Normalize("unknown"));
-
-        // 存储按归一后的存，按 IP 的关键词也按它比
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        var post = await SeedPostAsync(site, "ip");
-        await using var scope = site.CreateScope();
-        var saved = await scope.ServiceProvider.GetRequiredService<ICommentStore>()
-            .SaveAsync(Guest(post, "甲", "双栈") with { IpAddress = "::ffff:198.51.100.7", Status = CommentStatus.Approved }, Ct);
+        // —— 步骤：存储按归一后的 IP 存，按 IP 的关键词也按它比 ——
+        var ipPost = await SeedPostAsync(site, "ip");
+        var saved = await comments.SaveAsync(Guest(ipPost, "甲", "双栈") with { IpAddress = "::ffff:198.51.100.7", Status = CommentStatus.Approved }, Ct);
         Assert.Equal("198.51.100.7", saved.Comment!.AuthorIp);
     }
 
     [Fact]
-    public async Task REST给能审核的人多带邮箱IP与UA并记下UA()
+    public async Task 内容作者不受规则拦关键词也比去标签的正文与浏览器用户代理()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
+
+        // —— 步骤：内容作者在自己的内容下评论不受规则拦 ——
+        var author = await UserAsync(site, "gap-author", CoreRoles.Author);
+        var other = await UserAsync(site, "gap-other", CoreRoles.Author);
+        long own;
+        await using (var scope = site.CreateScope())
+        {
+            var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>()
+                .SaveAsync(new ContentDraft("post") { Title = "作者的文章", Slug = "own-post", Status = ContentStatus.Published, AuthorId = author.Id }, Ct);
+            own = saved.Content!.Id;
+        }
+
+        var ownRules = new DiscussionSettings { Blocklist = ["广告"], ModerateAll = true, ApproveKnown = false };
+
+        // 作者角色没有 comments:moderate：在自己的文章下照样直接通过（WordPress user_id === post_author），在别人的就按规则
+        Assert.Equal(CommentStatus.Approved, await StatusAsUserAsync(site, author, ownRules, new CommentDraft(own) { UserId = author.Id, Body = "补一句广告" }));
+        Assert.Equal(CommentStatus.Trashed, await StatusAsUserAsync(site, other, ownRules, new CommentDraft(own) { UserId = other.Id, Body = "补一句广告" }));
+        Assert.Equal(CommentStatus.Pending, await StatusAsUserAsync(site, other, ownRules, new CommentDraft(own) { UserId = other.Id, Body = "补一句" }));
+
+        // —— 步骤：关键词也比去掉标签的正文与浏览器用户代理 ——
+        var post = await SeedPostAsync(site, "agent");
+        var keywords = new DiscussionSettings { Blocklist = ["广告", "EvilCrawler"], ModerationKeys = ["badbot"], ApproveKnown = false };
+
+        // 广<b></b>告：前台显示出来就是「广告」
+        Assert.Equal(CommentStatus.Trashed, await StatusAsGuestAsync(site, keywords, Guest(post, "乙", "广<b></b>告")));
+        Assert.Equal(CommentStatus.Trashed, await StatusAsGuestAsync(site, keywords, Guest(post, "乙", "<em>广</em>告位招租")));
+        // 两份关键词都比 UA（不分大小写）
+        Assert.Equal(CommentStatus.Trashed, await StatusAsGuestAsync(site, keywords, Guest(post, "乙", "你好") with { UserAgent = "Mozilla/5.0 (compatible; EvilCrawler/2.1)" }));
+        Assert.Equal(CommentStatus.Pending, await StatusAsGuestAsync(site, keywords, Guest(post, "乙", "你好") with { UserAgent = "BadBot/1.0" }));
+        Assert.Equal(CommentStatus.Approved, await StatusAsGuestAsync(site, keywords, Guest(post, "乙", "你好") with { UserAgent = "Mozilla/5.0" }));
+
+        // 只有新评论记 UA，超过 254 个字符截断；修改时草稿里的 UA 不管用
+        await using (var scope = site.CreateScope())
+        {
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+            var saved = (await comments.SaveAsync(Guest(post, "丁", "长 UA") with { Status = CommentStatus.Approved, UserAgent = "  " + new string('a', 300) + "  " }, Ct)).Comment!;
+            Assert.Equal(new string('a', 254), saved.AuthorUserAgent);
+            var edited = (await comments.SaveAsync(saved.ToDraft() with { Body = "改了", UserAgent = "Other/1.0" }, Ct)).Comment!;
+            Assert.Equal(new string('a', 254), edited.AuthorUserAgent);
+            Assert.Null((await comments.SaveAsync(Guest(post, "戊", "没有 UA") with { Status = CommentStatus.Approved, UserAgent = " " }, Ct)).Comment!.AuthorUserAgent);
+        }
+    }
+
+    [Fact]
+    public async Task REST给能审核的人多带邮箱IP与UA前台表单只有待审的才带unapproved()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
@@ -136,14 +131,14 @@ public sealed class CommentModerationGapsTests
         var post = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "接口评论", status = "published" }, users.Editor, cancellationToken: Ct));
         var postId = post.GetProperty("id").GetInt64();
 
-        // 访客发评论：UA 从请求头来；匿名的响应里没有这三项
+        // —— 步骤：访客发评论，UA 从请求头来；匿名的响应里没有邮箱 / IP / UA ——
         var created = await ApiClient.SendAsync(site, "POST", "/api/v1/comments", new { contentId = postId, authorName = "访客", authorEmail = "guest@example.com", body = "你好" }, headers: ApiClient.Headers(("User-Agent", "GapTest/1.0")), cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
         var id = ApiClient.Json(created).GetProperty("id").GetInt64();
         Assert.False(ApiClient.Json(created).TryGetProperty("authorEmail", out _));
         Assert.False(ApiClient.Json(created).TryGetProperty("authorUserAgent", out _));
 
-        // 能审核的人：读得到邮箱与 UA；IP 取不到（内存请求）就不输出
+        // —— 步骤：能审核的人读得到邮箱与 UA；IP 取不到（内存请求）就不输出 ——
         var read = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/comments/{id}", users.Editor, cancellationToken: Ct));
         Assert.Equal("guest@example.com", read.GetProperty("authorEmail").GetString());
         Assert.Equal("GapTest/1.0", read.GetProperty("authorUserAgent").GetString());
@@ -164,13 +159,8 @@ public sealed class CommentModerationGapsTests
         var anonymous = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/comments/{id}", cancellationToken: Ct));
         Assert.False(anonymous.TryGetProperty("authorEmail", out _));
         Assert.False(anonymous.TryGetProperty("authorUserAgent", out _));
-    }
 
-    [Fact]
-    public async Task 前台表单只有待审的才带unapproved()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        // —— 步骤：前台表单只有待审的才带 unapproved ——
         await SeedPostAsync(site, "form-post");
         await using (var scope = site.CreateScope())
         {

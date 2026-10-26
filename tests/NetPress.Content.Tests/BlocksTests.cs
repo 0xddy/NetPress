@@ -6,13 +6,15 @@ using NuGet.Versioning;
 
 namespace NetPress.Contents.Tests;
 
+/// <summary>区块注册表：登记规则（名字、标题、版本、属性与内容模型）、重复登记、移除、插件归属与冻结。</summary>
 public sealed class BlockRegistryTests
 {
     private static readonly PluginContext Acme = new("acme.cards", SemanticVersion.Parse("1.0.0"), "", false);
 
     [Fact]
-    public void 登记规则名字标题版本属性与内容模型()
+    public void 登记规则重复登记移除插件归属与冻结()
     {
+        // —— 步骤：登记规则：名字、标题、版本、属性与内容模型 ——
         var registry = new BlockRegistry();
 
         // 名字要写成「命名空间/名字」
@@ -48,36 +50,34 @@ public sealed class BlockRegistryTests
         registry.Add("netpress.samples.events/event-card", b => b.Title("活动卡片"));
         Assert.NotNull(registry.Find("netpress.samples.events/event-card"));
         Assert.Contains("不合法", Assert.Throws<ArgumentException>(() => registry.Add(new BlockDefinition { Name = "acme/event.card", Title = "坏" })).Message, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public void 重复登记失败移除有效条目记到插件名下冻结后只读()
-    {
-        var registry = new BlockRegistry();
-        CoreBlocks.Register(registry);
-        var core = registry.All.Count;
+        // —— 步骤：重复登记失败，移除有效，条目记到插件名下，冻结后只读 ——
+        var core = new BlockRegistry();
+        CoreBlocks.Register(core);
+        var count = core.All.Count;
 
         // 同名登记两次
-        Assert.Contains("已由 netpress 登记", Assert.Throws<InvalidOperationException>(() => registry.Add("core/paragraph", b => b.Title("段落"))).Message, StringComparison.Ordinal);
+        Assert.Contains("已由 netpress 登记", Assert.Throws<InvalidOperationException>(() => core.Add("core/paragraph", b => b.Title("段落"))).Message, StringComparison.Ordinal);
 
         // 核心区块也能移除
-        Assert.True(registry.Remove("core/table"));
-        Assert.False(registry.Remove("core/table"));
-        Assert.Null(registry.Find("core/table"));
-        Assert.Equal(core - 1, registry.All.Count);
+        Assert.True(core.Remove("core/table"));
+        Assert.False(core.Remove("core/table"));
+        Assert.Null(core.Find("core/table"));
+        Assert.Equal(count - 1, core.All.Count);
 
         // 插件视图把条目记到插件名下
-        var plugin = (IBlockRegistry)registry.ForPlugin(Acme);
+        var plugin = (IBlockRegistry)core.ForPlugin(Acme);
         plugin.Add("acme/card", b => b.Title("卡片"));
-        Assert.Equal("acme.cards", registry.Find("acme/card")!.PluginId);
-        Assert.Equal("netpress", registry.Find("core/paragraph")!.PluginId);
+        Assert.Equal("acme.cards", core.Find("acme/card")!.PluginId);
+        Assert.Equal("netpress", core.Find("core/paragraph")!.PluginId);
 
-        registry.Freeze();
-        Assert.Contains("已冻结", Assert.Throws<InvalidOperationException>(() => registry.Add("acme/other", b => b.Title("别的"))).Message, StringComparison.Ordinal);
-        Assert.Contains("已冻结", Assert.Throws<InvalidOperationException>(() => registry.Remove("core/paragraph")).Message, StringComparison.Ordinal);
+        core.Freeze();
+        Assert.Contains("已冻结", Assert.Throws<InvalidOperationException>(() => core.Add("acme/other", b => b.Title("别的"))).Message, StringComparison.Ordinal);
+        Assert.Contains("已冻结", Assert.Throws<InvalidOperationException>(() => core.Remove("core/paragraph")).Message, StringComparison.Ordinal);
     }
 }
 
+/// <summary>核心区块的定义：名字、标题、分类与渲染方式，属性、内容模型与父区块都要和编辑器侧的镜像一致。</summary>
 public sealed class CoreBlockDefinitionTests
 {
     /// <summary>
@@ -130,11 +130,12 @@ public sealed class CoreBlockDefinitionTests
     };
 
     [Fact]
-    public void 十九个核心区块的名字标题分类与渲染方式()
+    public void 十九个核心区块的定义与编辑器镜像一致()
     {
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
 
+        // —— 步骤：名字、标题、分类与渲染方式 ——
         Assert.Equal(19, registry.All.Count);
         Assert.Equal(CoreBlocks.Names, registry.All.Select(static d => d.Name).ToList());
         Assert.All(registry.All, static d => Assert.False(string.IsNullOrWhiteSpace(d.Title)));
@@ -146,14 +147,8 @@ public sealed class CoreBlockDefinitionTests
             CoreBlocks.Names.Order(StringComparer.Ordinal),
             registry.All.Where(static d => d.Render.Kind == BlockRenderKind.Renderer).Select(static d => d.Name).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(registry.All, static d => d.Render.Kind != BlockRenderKind.Renderer);
-    }
 
-    [Fact]
-    public void 属性与编辑器镜像一致()
-    {
-        var registry = new BlockRegistry();
-        CoreBlocks.Register(registry);
-
+        // —— 步骤：属性与编辑器镜像一致 ——
         foreach (var (block, name, type, json) in Mirror)
         {
             var definition = registry.Find(block);
@@ -177,14 +172,8 @@ public sealed class CoreBlockDefinitionTests
         Assert.Equal((1, 8), (columns.Min, columns.Max));
         Assert.Equal(BlockAttributeType.Media, registry.Find("core/gallery")!.Attribute("items")!.Items);
         Assert.Equal(BlockAttributeType.Record, registry.Find("core/table")!.Attribute("rows")!.Items);
-    }
 
-    [Fact]
-    public void 内容模型与父区块与编辑器镜像一致()
-    {
-        var registry = new BlockRegistry();
-        CoreBlocks.Register(registry);
-
+        // —— 步骤：内容模型与父区块与编辑器镜像一致 ——
         Assert.Equal(BlockContentKind.Inline, registry.Find("core/paragraph")!.Content.Kind);
         Assert.Equal("text", registry.Find("core/paragraph")!.Content.Attribute);
         Assert.Equal(["core/list-item"], registry.Find("core/list")!.Content.Allowed);
@@ -208,6 +197,7 @@ public sealed class CoreBlockDefinitionTests
     }
 }
 
+/// <summary>区块 schema：补缺省值与按版本迁移；校验通过的不报错，每条规则各有一个反例。</summary>
 public sealed class BlockSchemaTests
 {
     private static readonly BlockDefinition Everything = new()
@@ -234,8 +224,9 @@ public sealed class BlockSchemaTests
     };
 
     [Fact]
-    public void 补缺省值只补缺的不动已有的也不动没声明的()
+    public void 补缺省值只补缺的并按版本迁移()
     {
+        // —— 步骤：补缺省值只补缺的，不动已有的也不动没声明的 ——
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
         var paragraph = registry.Find("core/paragraph")!;
@@ -259,74 +250,8 @@ public sealed class BlockSchemaTests
         var complete = BlockSchema.ApplyDefaults(paragraph, Parse("""{ "text": "甲", "align": "center", "dropCap": true }"""));
         Assert.True(complete.GetProperty("dropCap").GetBoolean());
         Assert.Empty(BlockSchema.ApplyDefaults(registry.Find("core/separator")!, null).EnumerateObject());
-    }
 
-    [Fact]
-    public void 校验通过的属性不报错()
-    {
-        var attrs = Parse("""
-            {
-              "plain": "甲乙丙", "slug": "abc", "level": 3, "ratio": 0.25, "flag": true, "align": "right",
-              "ids": [1, 2], "meta": { "a": 1 }, "text": "<b>甲</b>", "poster": 42, "event": 7,
-              "bg": "accent-1", "link": "/a/b", "must": "有"
-            }
-            """);
-
-        Assert.Empty(BlockSchema.Validate(Everything, attrs));
-
-        // 地址：绝对 http(s) 也行；没给的非必填属性不报错
-        Assert.Empty(BlockSchema.Validate(Everything, Parse("""{ "link": "https://a.b/c", "must": "有" }""")));
-        Assert.Empty(BlockSchema.Validate(Everything, Parse("""{ "link": "", "must": "有" }""")));
-        Assert.Empty(BlockSchema.Validate(Everything, Parse("""{ "ids": [], "must": "有", "bogus": "没声明的键不管" }""")));
-    }
-
-    [Fact]
-    public void 校验每条规则各有一个反例()
-    {
-        var attrs = Parse("""
-            {
-              "plain": "甲乙丙丁", "slug": "ABC", "level": 9, "ratio": 2, "flag": "是", "align": "middle",
-              "ids": [1, "x"], "meta": [1], "text": 5, "poster": 0, "event": -1,
-              "bg": "Accent 1", "link": "javascript:alert(1)"
-            }
-            """);
-
-        var errors = BlockSchema.Validate(Everything, attrs).ToDictionary(static e => e.Attribute, static e => e.Message, StringComparer.Ordinal);
-
-        Assert.Equal("文字最多 3 个字", errors["plain"]);
-        Assert.Equal("标识的格式不对", errors["slug"]);
-        Assert.Equal("级别要在 1 到 6 之间", errors["level"]);
-        Assert.Equal("比例要在 0 到 1 之间", errors["ratio"]);
-        Assert.Equal("开关要是「是」或「否」", errors["flag"]);
-        Assert.Equal("对齐只能是 left / right", errors["align"]);
-        Assert.Equal("媒体要是媒体 ID", errors["ids[1]"]);
-        Assert.Equal("元数据要是一个对象", errors["meta"]);
-        Assert.Equal("正文要是文字", errors["text"]);
-        Assert.Equal("封面要是媒体 ID", errors["poster"]);
-        Assert.Equal("活动要是内容 ID", errors["event"]);
-        Assert.Equal("背景要是调色板里的颜色名", errors["bg"]);
-        Assert.Equal("链接要是 http(s) 地址，或以 / 开头的站内地址", errors["link"]);
-        Assert.Equal("必填项不能为空", errors["must"]);
-        Assert.Equal(14, errors.Count);
-
-        // 数组本身不是数组、单边上下限、协议相对地址
-        Assert.Equal("媒体要是一组值", Assert.Single(BlockSchema.Validate(Everything, Parse("""{ "ids": 1, "must": "有" }"""))).Message);
-        Assert.Equal("链接要是 http(s) 地址，或以 / 开头的站内地址", Assert.Single(BlockSchema.Validate(Everything, Parse("""{ "link": "//evil.example", "must": "有" }"""))).Message);
-        var oneSided = new BlockDefinition
-        {
-            Name = "acme/one",
-            Title = "单边",
-            Attributes = [BlockAttributeDefinition.WholeNumber("start", "起始", 1, 0), BlockAttributeDefinition.WholeNumber("cap", "上限", max: 8)],
-        };
-        Assert.Equal(
-            ["起始不能小于 0", "上限不能大于 8"],
-            BlockSchema.Validate(oneSided, Parse("""{ "start": -1, "cap": 9 }""")).Select(static e => e.Message));
-        Assert.Equal("起始要是整数", Assert.Single(BlockSchema.Validate(oneSided, Parse("""{ "start": 1.5 }"""))).Message);
-    }
-
-    [Fact]
-    public void 迁移按版本调用迁移函数没有函数就只盖版本号()
-    {
+        // —— 步骤：迁移按版本调用迁移函数，没有函数就只盖版本号 ——
         var withMigrate = new BlockDefinition
         {
             Name = "acme/x",
@@ -360,6 +285,67 @@ public sealed class BlockSchemaTests
         Assert.Equal(7, stamped.Attrs!.Value.GetProperty("old").GetInt32());
     }
 
+    [Fact]
+    public void 校验通过的不报错每条规则各有一个反例()
+    {
+        // —— 步骤：校验通过的属性不报错 ——
+        var attrs = Parse("""
+            {
+              "plain": "甲乙丙", "slug": "abc", "level": 3, "ratio": 0.25, "flag": true, "align": "right",
+              "ids": [1, 2], "meta": { "a": 1 }, "text": "<b>甲</b>", "poster": 42, "event": 7,
+              "bg": "accent-1", "link": "/a/b", "must": "有"
+            }
+            """);
+
+        Assert.Empty(BlockSchema.Validate(Everything, attrs));
+
+        // 地址：绝对 http(s) 也行；没给的非必填属性不报错
+        Assert.Empty(BlockSchema.Validate(Everything, Parse("""{ "link": "https://a.b/c", "must": "有" }""")));
+        Assert.Empty(BlockSchema.Validate(Everything, Parse("""{ "link": "", "must": "有" }""")));
+        Assert.Empty(BlockSchema.Validate(Everything, Parse("""{ "ids": [], "must": "有", "bogus": "没声明的键不管" }""")));
+
+        // —— 步骤：每条规则各有一个反例 ——
+        var bad = Parse("""
+            {
+              "plain": "甲乙丙丁", "slug": "ABC", "level": 9, "ratio": 2, "flag": "是", "align": "middle",
+              "ids": [1, "x"], "meta": [1], "text": 5, "poster": 0, "event": -1,
+              "bg": "Accent 1", "link": "javascript:alert(1)"
+            }
+            """);
+
+        var errors = BlockSchema.Validate(Everything, bad).ToDictionary(static e => e.Attribute, static e => e.Message, StringComparer.Ordinal);
+
+        Assert.Equal("文字最多 3 个字", errors["plain"]);
+        Assert.Equal("标识的格式不对", errors["slug"]);
+        Assert.Equal("级别要在 1 到 6 之间", errors["level"]);
+        Assert.Equal("比例要在 0 到 1 之间", errors["ratio"]);
+        Assert.Equal("开关要是「是」或「否」", errors["flag"]);
+        Assert.Equal("对齐只能是 left / right", errors["align"]);
+        Assert.Equal("媒体要是媒体 ID", errors["ids[1]"]);
+        Assert.Equal("元数据要是一个对象", errors["meta"]);
+        Assert.Equal("正文要是文字", errors["text"]);
+        Assert.Equal("封面要是媒体 ID", errors["poster"]);
+        Assert.Equal("活动要是内容 ID", errors["event"]);
+        Assert.Equal("背景要是调色板里的颜色名", errors["bg"]);
+        Assert.Equal("链接要是 http(s) 地址，或以 / 开头的站内地址", errors["link"]);
+        Assert.Equal("必填项不能为空", errors["must"]);
+        Assert.Equal(14, errors.Count);
+
+        // 数组本身不是数组、单边上下限、协议相对地址
+        Assert.Equal("媒体要是一组值", Assert.Single(BlockSchema.Validate(Everything, Parse("""{ "ids": 1, "must": "有" }"""))).Message);
+        Assert.Equal("链接要是 http(s) 地址，或以 / 开头的站内地址", Assert.Single(BlockSchema.Validate(Everything, Parse("""{ "link": "//evil.example", "must": "有" }"""))).Message);
+        var oneSided = new BlockDefinition
+        {
+            Name = "acme/one",
+            Title = "单边",
+            Attributes = [BlockAttributeDefinition.WholeNumber("start", "起始", 1, 0), BlockAttributeDefinition.WholeNumber("cap", "上限", max: 8)],
+        };
+        Assert.Equal(
+            ["起始不能小于 0", "上限不能大于 8"],
+            BlockSchema.Validate(oneSided, Parse("""{ "start": -1, "cap": 9 }""")).Select(static e => e.Message));
+        Assert.Equal("起始要是整数", Assert.Single(BlockSchema.Validate(oneSided, Parse("""{ "start": 1.5 }"""))).Message);
+    }
+
     internal static JsonElement Parse(string json)
     {
         using var document = JsonDocument.Parse(json);
@@ -367,6 +353,7 @@ public sealed class BlockSchemaTests
     }
 }
 
+/// <summary><c>block.json</c> 清单：示例清单读成定义、内容模型与变体、坏清单报错带路径、扫插件目录登记（坏的跳过不影响建站）。</summary>
 public sealed class BlockManifestTests
 {
     /// <summary>18 里的 block.json 示例（命名空间用不带点的 acme：注册表的区块名规则不收点号）。</summary>
@@ -399,8 +386,9 @@ public sealed class BlockManifestTests
         """;
 
     [Fact]
-    public void 读示例清单成区块定义()
+    public void 读示例清单内容模型变体与扫插件目录()
     {
+        // —— 步骤：读示例清单成区块定义 ——
         var definition = BlockManifestReader.Read(EventCard, Path.Combine("plugins", "acme", "blocks", "event-card"));
 
         Assert.Equal("acme/event-card", definition.Name);
@@ -434,12 +422,9 @@ public sealed class BlockManifestTests
         Assert.Null(definition.Editor);
         Assert.Null(definition.ViewModule);
         Assert.Empty(definition.Variations);
-    }
 
-    [Fact]
-    public void 内容模型与变体()
-    {
-        var definition = BlockManifestReader.Read("""
+        // —— 步骤：内容模型与变体 ——
+        var note = BlockManifestReader.Read("""
             {
               "name": "acme/note",
               "title": "便签",
@@ -451,20 +436,55 @@ public sealed class BlockManifestTests
             }
             """, null);
 
-        Assert.Equal(BlockContentKind.TextBlocks, definition.Content.Kind);
-        Assert.Equal("text", definition.Content.Attribute);
-        Assert.Equal(["core/paragraph"], definition.Content.Allowed);
-        Assert.Equal(["core/group"], definition.Parent);
-        Assert.Equal(["noteId"], definition.ProvidesContext);
-        var variation = Assert.Single(definition.Variations);
+        Assert.Equal(BlockContentKind.TextBlocks, note.Content.Kind);
+        Assert.Equal("text", note.Content.Attribute);
+        Assert.Equal(["core/paragraph"], note.Content.Allowed);
+        Assert.Equal(["core/group"], note.Parent);
+        Assert.Equal(["noteId"], note.ProvidesContext);
+        var variation = Assert.Single(note.Variations);
         Assert.Equal(("warn", "警示", "alert"), (variation.Name, variation.Title, variation.Icon));
         Assert.Equal("注意", variation.Attributes.GetProperty("text").GetString());
-        Assert.Equal(BlockRenderKind.None, definition.Render.Kind);
+        Assert.Equal(BlockRenderKind.None, note.Render.Kind);
 
         // 没有 render 的清单进注册表也不报错
         var registry = new BlockRegistry();
-        registry.Add(definition);
+        registry.Add(note);
         Assert.NotNull(registry.Find("acme/note"));
+
+        // —— 步骤：扫插件目录登记清单，坏的跳过不影响建站 ——
+        var root = Path.Combine(Path.GetTempPath(), "netpress-tests", $"blocks-{Guid.NewGuid():N}");
+        try
+        {
+            Write(root, "card", """
+                {
+                  "name": "acme/card",
+                  "title": "卡片",
+                  "attributes": { "title": { "type": "string", "default": "" } },
+                  "render": "render.liquid"
+                }
+                """);
+            Write(root, "broken", """{ "name": "NOPE", "title": "坏的" }""");
+            Write(root, "clash", """{ "name": "core/paragraph", "title": "抢名字" }""");
+
+            var registries = new RegistrySet();
+            var plugin = new PluginContext("acme.cards", SemanticVersion.Parse("1.2.3"), root, false);
+            using var host = new ServiceCollection().BuildServiceProvider();
+            new BlockRegistryContributor().AddRegistries(registries, new ShellBuildContext(null!, [plugin], host));
+
+            var scanned = registries.Get<IBlockRegistry>();
+            var card = scanned.Find("acme/card");
+            Assert.NotNull(card);
+            Assert.Equal("acme.cards", card.PluginId);
+            Assert.Equal(Path.Combine(root, "blocks", "card", "render.liquid"), card.Render.Template);
+
+            // 核心区块照样在，抢名字的与名字不合法的都被跳过
+            Assert.Equal(20, scanned.All.Count);
+            Assert.Equal("netpress", scanned.Find("core/paragraph")!.PluginId);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Theory]
@@ -488,44 +508,6 @@ public sealed class BlockManifestTests
         Assert.StartsWith(error.Path, error.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void 扫插件目录登记清单坏的跳过不影响建站()
-    {
-        var root = Path.Combine(Path.GetTempPath(), "netpress-tests", $"blocks-{Guid.NewGuid():N}");
-        try
-        {
-            Write(root, "card", """
-                {
-                  "name": "acme/card",
-                  "title": "卡片",
-                  "attributes": { "title": { "type": "string", "default": "" } },
-                  "render": "render.liquid"
-                }
-                """);
-            Write(root, "broken", """{ "name": "NOPE", "title": "坏的" }""");
-            Write(root, "clash", """{ "name": "core/paragraph", "title": "抢名字" }""");
-
-            var registries = new RegistrySet();
-            var plugin = new PluginContext("acme.cards", SemanticVersion.Parse("1.2.3"), root, false);
-            using var host = new ServiceCollection().BuildServiceProvider();
-            new BlockRegistryContributor().AddRegistries(registries, new ShellBuildContext(null!, [plugin], host));
-
-            var registry = registries.Get<IBlockRegistry>();
-            var card = registry.Find("acme/card");
-            Assert.NotNull(card);
-            Assert.Equal("acme.cards", card.PluginId);
-            Assert.Equal(Path.Combine(root, "blocks", "card", "render.liquid"), card.Render.Template);
-
-            // 核心区块照样在，抢名字的与名字不合法的都被跳过
-            Assert.Equal(20, registry.All.Count);
-            Assert.Equal("netpress", registry.Find("core/paragraph")!.PluginId);
-        }
-        finally
-        {
-            Directory.Delete(root, recursive: true);
-        }
-    }
-
     private static void Write(string root, string name, string json)
     {
         var directory = Path.Combine(root, "blocks", name);
@@ -534,11 +516,13 @@ public sealed class BlockManifestTests
     }
 }
 
+/// <summary>核心渲染器的分发：按定义分发、渲染前补缺省值与迁移、经典区块的自动分段、异步入口与同步入口一致。</summary>
 public sealed class BlockDispatcherTests
 {
     [Fact]
-    public void 按定义分发没有定义与不渲染的区块都不输出()
+    public async Task 按定义分发补缺省值迁移经典区块自动分段与异步入口()
     {
+        // —— 步骤：按定义分发，没有定义与不渲染的区块都不输出 ——
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
         registry.Remove("core/separator");
@@ -564,24 +548,12 @@ public sealed class BlockDispatcherTests
         Assert.Contains("core/paragraph", renderer.SupportedTypes);
         Assert.Equal(18, renderer.SupportedTypes.Count);
         Assert.Equal(19, new CoreBlockRenderer().SupportedTypes.Count);
-    }
 
-    [Fact]
-    public void 经典区块按WordPress的自动分段输出()
-    {
-        // 空行隔开的文字成段、段内换行成 <br>；块级元素与注释原样；可视化视图产出的 <p> 不再套一层
-        Assert.Equal("<p>第一段<br>\n还是第一段</p>\n<p>第二段</p>\n", FreeformBlock.Autop("第一段\n还是第一段\n\n第二段"));
-        Assert.Equal("<p>甲</p>\n<ul><li>一</li></ul>\n<p>乙</p>\n", FreeformBlock.Autop("<p>甲</p><ul><li>一</li></ul>乙"));
-        Assert.Equal("", FreeformBlock.Autop("  \n "));
-    }
-
-    [Fact]
-    public void 渲染前补缺省值与迁移属性读不出来的区块不输出()
-    {
-        var registry = new BlockRegistry();
-        CoreBlocks.Register(registry);
-        registry.Remove("core/heading");
-        registry.Add("core/heading", b => b
+        // —— 步骤：渲染前补缺省值与迁移，属性读不出来的区块不输出 ——
+        var versioned = new BlockRegistry();
+        CoreBlocks.Register(versioned);
+        versioned.Remove("core/heading");
+        versioned.Add("core/heading", b => b
             .Title("标题")
             .Version(2)
             .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
@@ -593,42 +565,47 @@ public sealed class BlockDispatcherTests
                 return attrs;
             })
             .RenderWith<HeadingBlock>());
-        registry.Freeze();
-        var renderer = new CoreBlockRenderer(registry);
+        versioned.Freeze();
+        var migrating = new CoreBlockRenderer(versioned);
 
         // 当前版本、没有 level：补定义里的缺省值 2
-        Assert.Equal("<h2>甲</h2>\n", renderer.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "v": 2, "attrs": { "text": "甲" } } ] }""")).Value);
-        Assert.Equal("<h5>甲</h5>\n", renderer.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "v": 2, "attrs": { "text": "甲", "level": 5 } } ] }""")).Value);
+        Assert.Equal("<h2>甲</h2>\n", migrating.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "v": 2, "attrs": { "text": "甲" } } ] }""")).Value);
+        Assert.Equal("<h5>甲</h5>\n", migrating.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "v": 2, "attrs": { "text": "甲", "level": 5 } } ] }""")).Value);
 
         // 没有 v 等于 v = 1，低于定义的 2：迁移函数把 level 改成 3
-        Assert.Equal("<h3>甲</h3>\n", renderer.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "attrs": { "text": "甲", "level": 5 } } ] }""")).Value);
-        Assert.Equal("<h3>甲</h3>\n", renderer.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "v": 1, "attrs": { "text": "甲", "level": 5 } } ] }""")).Value);
+        Assert.Equal("<h3>甲</h3>\n", migrating.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "attrs": { "text": "甲", "level": 5 } } ] }""")).Value);
+        Assert.Equal("<h3>甲</h3>\n", migrating.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "v": 1, "attrs": { "text": "甲", "level": 5 } } ] }""")).Value);
 
         // 属性类型对不上：这一块不输出，别的照样渲染
         Assert.Equal(
             "<p>乙</p>\n",
-            renderer.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "attrs": { "text": [1] } }, { "type": "core/paragraph", "attrs": { "text": "乙" } } ] }""")).Value);
-    }
+            migrating.Render(BlockTree.Parse("""{ "blocks": [ { "type": "core/heading", "attrs": { "text": [1] } }, { "type": "core/paragraph", "attrs": { "text": "乙" } } ] }""")).Value);
 
-    [Fact]
-    public async Task 异步入口与同步入口一致()
-    {
-        var tree = BlockTree.Parse("""{ "blocks": [ { "type": "core/group", "children": [ { "type": "core/paragraph", "attrs": { "text": "甲" } } ] } ] }""");
-        var renderer = new CoreBlockRenderer();
+        // —— 步骤：经典区块按 WordPress 的自动分段输出 ——
+        // 空行隔开的文字成段、段内换行成 <br>；块级元素与注释原样；可视化视图产出的 <p> 不再套一层
+        Assert.Equal("<p>第一段<br>\n还是第一段</p>\n<p>第二段</p>\n", FreeformBlock.Autop("第一段\n还是第一段\n\n第二段"));
+        Assert.Equal("<p>甲</p>\n<ul><li>一</li></ul>\n<p>乙</p>\n", FreeformBlock.Autop("<p>甲</p><ul><li>一</li></ul>乙"));
+        Assert.Equal("", FreeformBlock.Autop("  \n "));
+
+        // —— 步骤：异步入口与同步入口一致 ——
+        var grouped = BlockTree.Parse("""{ "blocks": [ { "type": "core/group", "children": [ { "type": "core/paragraph", "attrs": { "text": "甲" } } ] } ] }""");
+        var plain = new CoreBlockRenderer();
 
         Assert.Equal(
-            renderer.Render(tree).Value,
-            (await renderer.RenderAsync(tree, cancellationToken: TestContext.Current.CancellationToken)).Value);
-        Assert.Equal("<div class=\"np-group\">\n<p>甲</p>\n</div>\n", renderer.Render(tree).Value);
-        Assert.True(renderer.Render(BlockTree.Empty).IsEmpty);
+            plain.Render(grouped).Value,
+            (await plain.RenderAsync(grouped, cancellationToken: TestContext.Current.CancellationToken)).Value);
+        Assert.Equal("<div class=\"np-group\">\n<p>甲</p>\n</div>\n", plain.Render(grouped).Value);
+        Assert.True(plain.Render(BlockTree.Empty).IsEmpty);
     }
 }
 
+/// <summary>按定义清洗：富文本属性清洗、没有定义的区块不动、列表的旧 <c>items</c> 升级成子区块、代码源码不清洗、原始 HTML 按能力。</summary>
 public sealed class BlockSanitizerDefinitionTests
 {
     [Fact]
-    public void 按定义清洗富文本属性没有定义的区块不动()
+    public void 按定义清洗旧items升级代码源码不清洗原始HTML按能力()
     {
+        // —— 步骤：按定义清洗富文本属性，没有定义的区块不动 ——
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
         registry.Add("acme/card", b => b
@@ -660,13 +637,10 @@ public sealed class BlockSanitizerDefinitionTests
 
         // 幂等：干净的树原样返回同一个实例
         Assert.Same(clean, sanitizer.Sanitize(clean, new SanitizeContext(AllowUnfilteredHtml: false)));
-    }
 
-    [Fact]
-    public void 列表的旧items升级成子区块渲染器仍认items()
-    {
-        var sanitizer = new BlockSanitizer(new RichTextSanitizer());
-        var tree = BlockTree.Parse("""
+        // —— 步骤：列表的旧 items 升级成子区块，渲染器仍认 items ——
+        var plain = new BlockSanitizer(new RichTextSanitizer());
+        var listTree = BlockTree.Parse("""
             {
               "v": 1,
               "blocks": [
@@ -683,10 +657,10 @@ public sealed class BlockSanitizerDefinitionTests
         // 渲染器照旧认 items（老内容在升级前就能正常显示）
         Assert.Equal(
             "<ol>\n<li>甲<b onclick=\"x()\">乙</b></li>\n<li>丙</li>\n<li></li>\n<li>丁</li>\n</ol>\n",
-            new CoreBlockRenderer().Render(tree).Value);
+            new CoreBlockRenderer().Render(listTree).Value);
 
-        var clean = sanitizer.Sanitize(tree, new SanitizeContext(AllowUnfilteredHtml: false));
-        var list = clean.Blocks[0];
+        var cleanList = plain.Sanitize(listTree, new SanitizeContext(AllowUnfilteredHtml: false));
+        var list = cleanList.Blocks[0];
 
         Assert.Equal("l", list.Id);
         Assert.False(list.Attrs!.Value.TryGetProperty("items", out _));
@@ -695,15 +669,11 @@ public sealed class BlockSanitizerDefinitionTests
         Assert.All(list.Children, static c => Assert.Equal("core/list-item", c.Type));
 
         // 升级之后渲染结果一样（少了 onclick），再清洗一次不再变化
-        Assert.Equal("<ol>\n<li>甲<b>乙</b></li>\n<li>丙</li>\n<li></li>\n<li>丁</li>\n</ol>\n", new CoreBlockRenderer().Render(clean).Value);
-        Assert.Same(clean, sanitizer.Sanitize(clean, new SanitizeContext(AllowUnfilteredHtml: false)));
-    }
+        Assert.Equal("<ol>\n<li>甲<b>乙</b></li>\n<li>丙</li>\n<li></li>\n<li>丁</li>\n</ol>\n", new CoreBlockRenderer().Render(cleanList).Value);
+        Assert.Same(cleanList, plain.Sanitize(cleanList, new SanitizeContext(AllowUnfilteredHtml: false)));
 
-    [Fact]
-    public void 代码区块的源码不清洗原始HTML按能力()
-    {
-        var sanitizer = new BlockSanitizer(new RichTextSanitizer());
-        var tree = BlockTree.Parse("""
+        // —— 步骤：代码区块的源码不清洗，原始 HTML 按能力 ——
+        var codeTree = BlockTree.Parse("""
             {
               "v": 1,
               "blocks": [
@@ -713,11 +683,11 @@ public sealed class BlockSanitizerDefinitionTests
             }
             """);
 
-        var filtered = sanitizer.Sanitize(tree, new SanitizeContext(AllowUnfilteredHtml: false));
+        var filtered = plain.Sanitize(codeTree, new SanitizeContext(AllowUnfilteredHtml: false));
         Assert.Equal("<script>alert(1)</script>", filtered.Blocks[0].GetString("text"));
         Assert.Equal("<div>x</div>", filtered.Blocks[1].GetString("html"));
 
-        var trusted = sanitizer.Sanitize(tree, new SanitizeContext(AllowUnfilteredHtml: true));
+        var trusted = plain.Sanitize(codeTree, new SanitizeContext(AllowUnfilteredHtml: true));
         Assert.Equal("<div>x</div><script>z()</script>", trusted.Blocks[1].GetString("html"));
     }
 }

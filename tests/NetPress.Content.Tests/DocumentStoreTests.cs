@@ -28,8 +28,8 @@ public sealed class Signup
 internal sealed partial class DocumentJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// 插件文档存储（<c>plugin_documents</c> 表）：往返与覆盖、三个索引列的过滤、分页与排序、按插件隔离与长度上限；
-/// 连同插件状态存储与删数据的 EF 实现、插件自建表的表名前缀与中立列类型。
+/// 插件文档存储（<c>plugin_documents</c> 表），一个站点走完：按插件隔离与长度上限、往返与覆盖、三个索引列的过滤、分页与排序，
+/// 连同插件状态存储与删数据的 EF 实现；插件自建表的表名前缀、迁移历史表名与中立列类型是纯单元。
 /// </summary>
 public sealed class DocumentStoreTests
 {
@@ -39,13 +39,30 @@ public sealed class DocumentStoreTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 往返与覆盖与删除与计数()
+    public async Task 文档存储隔离往返索引分页与插件状态存储()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var store = Store(scope, PluginA);
+        var other = Store(scope, PluginB);
 
+        // —— 步骤：两个插件各自隔离，且键与集合有长度上限 ——
+        await store.SaveAsync("signups", "u1", new Signup { Email = "a@example.com" }, Ct);
+        await other.SaveAsync("signups", "u1", new Signup { Email = "b@example.com" }, Ct);
+
+        Assert.Equal("a@example.com", (await store.GetAsync("signups", "u1", Ct))!.Email);
+        Assert.Equal("b@example.com", (await other.GetAsync("signups", "u1", Ct))!.Email);
+        Assert.Equal(1, await store.CountAsync("signups", cancellationToken: Ct));
+
+        Assert.True(await other.DeleteAsync("signups", "u1", Ct));
+        Assert.Equal(1, await store.CountAsync("signups", cancellationToken: Ct));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => store.GetAsync(new string('c', 101), "u1", Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => store.SaveAsync("signups", new string('k', 201), new Signup(), Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => store.CountAsync("", cancellationToken: Ct));
+
+        // —— 步骤：往返与覆盖与删除与计数 ——
         await store.SaveAsync("signups", "u1", new Signup { Email = "a@example.com", City = "北京", Seats = 2 }, Ct);
 
         var loaded = await store.GetAsync("signups", "u1", Ct);
@@ -70,16 +87,8 @@ public sealed class DocumentStoreTests
         await store.SaveAsync("signups", "u1", new Signup { Email = "again@example.com", City = "广州" }, Ct);
         Assert.Equal("again@example.com", (await store.GetAsync("signups", "u1", Ct))!.Email);
         Assert.Equal(1, await store.CountAsync("signups", cancellationToken: Ct));
-    }
 
-    [Fact]
-    public async Task 按声明的索引字段过滤未声明的字段报错()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var store = Store(scope, PluginA);
-
+        // —— 步骤：按声明的索引字段过滤，未声明的字段报错 ——
         await store.SaveAsync("signups", "u1", new Signup { Email = "ann@example.com", City = "北京" }, Ct);
         await store.SaveAsync("signups", "u2", new Signup { Email = "amy@example.com", City = "北京" }, Ct);
         await store.SaveAsync("signups", "u3", new Signup { Email = "bob@example.com", City = "上海" }, Ct);
@@ -103,16 +112,8 @@ public sealed class DocumentStoreTests
             .Add("three", static s => s.Seats.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Throws<InvalidOperationException>(() => indexes.Add("four", static s => s.Email));
         Assert.Throws<InvalidOperationException>(() => new DocumentIndexes<Signup>().Add("one", static s => s.Email).Add("ONE", static s => s.City));
-    }
 
-    [Fact]
-    public async Task 分页与排序以及每页上限()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var store = Store(scope, PluginA);
-
+        // —— 步骤：分页与排序以及每页上限 ——
         // 默认按最近写入时间倒序：推进时钟，后写的在前
         foreach (var key in new[] { "u1", "u2", "u3" })
         {
@@ -133,48 +134,19 @@ public sealed class DocumentStoreTests
         Assert.Equal(["u3"], page2.Select(static e => e.Key));
 
         // 每页条数夹在 1–200：批量灌 201 条，要 500 条也只给 200 条
-        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var bulk = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         for (var i = 0; i < 201; i++)
         {
-            db.Documents.Add(new DocumentRecord { PluginId = PluginA, Collection = "bulk", Key = $"k{i:D3}", Json = """{"email":"e@example.com","city":"北京","seats":1}""" });
+            bulk.Documents.Add(new DocumentRecord { PluginId = PluginA, Collection = "bulk", Key = $"k{i:D3}", Json = """{"email":"e@example.com","city":"北京","seats":1}""" });
         }
 
-        await db.SaveChangesAsync(Ct);
+        await bulk.SaveChangesAsync(Ct);
 
         Assert.Equal(201, await store.CountAsync("bulk", cancellationToken: Ct));
         Assert.Equal(200, (await store.QueryAsync("bulk", new DocumentQuery { OrderByKey = true, PageSize = 500 }, Ct)).Count);
         Assert.Single(await store.QueryAsync("bulk", new DocumentQuery { OrderByKey = true, Page = 0, PageSize = 0 }, Ct));
-    }
 
-    [Fact]
-    public async Task 两个插件各自隔离且键与集合有长度上限()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var a = Store(scope, PluginA);
-        var b = Store(scope, PluginB);
-
-        await a.SaveAsync("signups", "u1", new Signup { Email = "a@example.com" }, Ct);
-        await b.SaveAsync("signups", "u1", new Signup { Email = "b@example.com" }, Ct);
-
-        Assert.Equal("a@example.com", (await a.GetAsync("signups", "u1", Ct))!.Email);
-        Assert.Equal("b@example.com", (await b.GetAsync("signups", "u1", Ct))!.Email);
-        Assert.Equal(1, await a.CountAsync("signups", cancellationToken: Ct));
-
-        Assert.True(await b.DeleteAsync("signups", "u1", Ct));
-        Assert.Equal(1, await a.CountAsync("signups", cancellationToken: Ct));
-
-        await Assert.ThrowsAsync<ArgumentException>(() => a.GetAsync(new string('c', 101), "u1", Ct));
-        await Assert.ThrowsAsync<ArgumentException>(() => a.SaveAsync("signups", new string('k', 201), new Signup(), Ct));
-        await Assert.ThrowsAsync<ArgumentException>(() => a.CountAsync("", cancellationToken: Ct));
-    }
-
-    [Fact]
-    public async Task 插件状态存储往返与卸载删数据()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        // —— 步骤：插件状态存储往返与卸载删数据 ——
         var states = site.HostServices.GetRequiredService<IPluginStateStore>();
         var eraser = site.HostServices.GetRequiredService<IPluginDataEraser>();
         Assert.IsType<PluginStateStore>(states);
@@ -197,11 +169,11 @@ public sealed class DocumentStoreTests
 
         // 删数据：文档、名下的设置、激活状态都没了，别的插件与核心设置还在
         await states.SaveAsync(new PluginState(PluginA, SemanticVersion.Parse("1.2.3"), now, now, true), Ct);
-        await using (var scope = site.CreateScope())
+        await using (var seed = site.CreateScope())
         {
-            await Store(scope, PluginA).SaveAsync("signups", "u1", new Signup { Email = "a@example.com" }, Ct);
-            await Store(scope, PluginB).SaveAsync("signups", "u1", new Signup { Email = "b@example.com" }, Ct);
-            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            await Store(seed, PluginA).SaveAsync("signups", "u1", new Signup { Email = "a@example.com" }, Ct);
+            await Store(seed, PluginB).SaveAsync("signups", "u1", new Signup { Email = "b@example.com" }, Ct);
+            var db = seed.ServiceProvider.GetRequiredService<NetPressDbContext>();
             db.Settings.Add(new SettingRecord { Key = "acme.signups:form", Value = "\"a\"", Owner = PluginA });
             db.Settings.Add(new SettingRecord { Key = "acme.other:form", Value = "\"b\"", Owner = PluginB });
             db.Settings.Add(new SettingRecord { Key = "site.title", Value = "\"核心\"" });
@@ -210,9 +182,9 @@ public sealed class DocumentStoreTests
 
         await eraser.EraseAsync(PluginA, Ct);
 
-        await using (var scope = site.CreateScope())
+        await using (var check = site.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var db = check.ServiceProvider.GetRequiredService<NetPressDbContext>();
             Assert.Empty(await db.Documents.Where(d => d.PluginId == PluginA).ToListAsync(Ct));
             Assert.Single(await db.Documents.Where(d => d.PluginId == PluginB).ToListAsync(Ct));
             Assert.Empty(await db.Settings.Where(s => s.Owner == PluginA).ToListAsync(Ct));
@@ -226,8 +198,9 @@ public sealed class DocumentStoreTests
     }
 
     [Fact]
-    public void 插件自建表的前缀与迁移历史表名()
+    public void 插件自建表的前缀迁移历史表名与中立列类型()
     {
+        // —— 步骤：表名前缀与迁移历史表名 ——
         Assert.Equal("acme_events_", PluginDbContext.TablePrefixOf("acme.events"));
         Assert.Equal("acme_events_", PluginDbContext.TablePrefixOf("acme-events"));
         Assert.Equal("__efmigrations_acme_events", PluginDbContext.MigrationsHistoryTableOf("acme.events"));
@@ -244,11 +217,8 @@ public sealed class DocumentStoreTests
         using var plain = new EventsTestDbContext(new DbContextOptionsBuilder<EventsTestDbContext>().UseSqlite("Data Source=:memory:").Options);
         Assert.Equal("", plain.PluginId);
         Assert.Equal("sessions", plain.Model.FindEntityType(typeof(TestSession))!.GetTableName());
-    }
 
-    [Fact]
-    public void 中立列类型按提供者选()
-    {
+        // —— 步骤：中立列类型按提供者选 ——
         const string sqlite = "Microsoft.EntityFrameworkCore.Sqlite";
 
         Assert.Equal("jsonb", PluginColumnTypes.JsonFor(PluginColumnTypes.PostgreSqlProvider));
@@ -259,8 +229,6 @@ public sealed class DocumentStoreTests
         Assert.Equal("TEXT", PluginColumnTypes.TextFor(sqlite));
         Assert.Equal("TEXT", PluginColumnTypes.TimestampFor(sqlite));
         Assert.Equal("TEXT", PluginColumnTypes.JsonFor(null));
-
-        using var db = new EventsTestDbContext(Options("acme.events"));
         Assert.Equal("TEXT", PluginColumnTypes.JsonColumnType(db));
     }
 

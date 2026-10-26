@@ -109,18 +109,29 @@ public sealed class PipelinePlugin : Plugin
     }
 }
 
-/// <summary>渲染管线（38 第 3 周）：钩子、supports 包装、区块级缓存与标签、上下文下传、单块渲染。</summary>
+/// <summary>
+/// 渲染管线（38 第 3 周），一个带 <see cref="PipelinePlugin"/> 的站点走完：四个钩子、supports 包装、上下文下传、区块级缓存与标签、单块渲染、
+/// 区块资源在区块出现时才排队；另起一个 Events 示例站点看区块资源与插件自己登记的同一个文件复用一个句柄、预览不排队。
+/// </summary>
 public sealed class BlockPipelineTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 四个钩子各在自己的那一步起作用()
+    public async Task 钩子包装上下文缓存与区块资源排队()
     {
+        // —— 步骤：属性钩子收到的是可写的 JSON 对象 ——
+        var node = JsonNode.Parse("""{ "text": "a" }""") as JsonObject;
+        Assert.NotNull(node);
+        node["text"] = "b";
+        Assert.Equal("b", JsonSerializer.SerializeToElement(node).GetProperty("text").GetString());
+
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(PipelinePlugin)], cancellationToken: Ct);
         var renderer = site.Services.GetRequiredService<IBlockRenderer>();
-        var tree = BlockTree.Parse("""
+
+        // —— 步骤：四个钩子各在自己的那一步起作用 ——
+        var hooked = BlockTree.Parse("""
             { "v": 1, "blocks": [
               { "id": "p1", "type": "core/paragraph", "attrs": { "text": "你好" } },
               { "id": "s1", "type": "core/separator" },
@@ -129,21 +140,15 @@ public sealed class BlockPipelineTests
             ] }
             """);
 
-        var html = (await renderer.RenderAsync(tree, cancellationToken: Ct)).Value;
+        var html = (await renderer.RenderAsync(hooked, cancellationToken: Ct)).Value;
         Assert.Contains("<p>你好（经属性钩子）</p>", html, StringComparison.Ordinal);
         Assert.Contains("<hr class=\"taken\">", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<hr>", html, StringComparison.Ordinal);
         Assert.Contains("<h2>题</h2><!-- h1 -->", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"unknown\">acme/nope</div>", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task supports包装按声明与属性算出class与id()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(PipelinePlugin)], cancellationToken: Ct);
-        var renderer = site.Services.GetRequiredService<IBlockRenderer>();
-        var tree = BlockTree.Parse("""
+        // —— 步骤：supports 包装按声明与属性算出 class 与 id ——
+        var boxed = BlockTree.Parse("""
             { "v": 1, "blocks": [
               { "id": "b1", "type": "acme/boxed", "attrs": { "align": "wide", "backgroundColor": "primary", "textColor": "base", "padding": "40", "marginTop": "20", "marginBottom": "20", "anchor": "top", "className": "x  y", "style": "rounded" } },
               { "id": "b2", "type": "acme/boxed", "attrs": { "align": "left", "backgroundColor": "bad value", "anchor": "1no", "style": "unregistered" } },
@@ -151,28 +156,37 @@ public sealed class BlockPipelineTests
             ] }
             """);
 
-        var html = (await renderer.RenderAsync(tree, cancellationToken: Ct)).Value;
+        var lines = (await renderer.RenderAsync(boxed, cancellationToken: Ct)).Value.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         // 全部合法：顺序固定，marginBottom 没声明支持就不出
-        var lines = html.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal("<div class=\"acme-box alignwide has-background has-primary-background-color has-text-color has-base-color has-padding-40 has-margin-top-20 is-style-rounded x y\" id=\"top\">框</div>", lines[0]);
         // 不在声明里的对齐、带空格的槽名、数字开头的锚点、没登记的样式都被丢掉
         Assert.Equal("<div class=\"acme-box\">框</div>", lines[1]);
         Assert.Equal("<div class=\"acme-box\">框</div>", lines[2]);
-    }
 
-    [Fact]
-    public async Task 声明了缓存的区块第二次不再渲染标签能让它失效预览不走缓存()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(PipelinePlugin)], cancellationToken: Ct);
-        var renderer = site.Services.GetRequiredService<IBlockRenderer>();
+        // —— 步骤：父区块按 providesContext 把属性下传给子区块，顶层上下文也下传 ——
+        var nested = BlockTree.Parse("""
+            { "v": 1, "blocks": [
+              { "id": "t0", "type": "acme/title" },
+              { "id": "l1", "type": "acme/loop", "attrs": { "contentId": 42 }, "children": [ { "id": "t1", "type": "acme/title" } ] }
+            ] }
+            """);
+
+        var plain = (await renderer.RenderAsync(nested, cancellationToken: Ct)).Value;
+        Assert.StartsWith("<h3>无</h3>", plain, StringComparison.Ordinal);
+        Assert.Contains("<section><h3>42</h3></section>", plain, StringComparison.Ordinal);
+
+        var withTop = (await renderer.RenderAsync(nested, new BlockRenderOptions { Context = new Dictionary<string, object?> { ["contentId"] = 9L } }, Ct)).Value;
+        Assert.StartsWith("<h3>9</h3>", withTop, StringComparison.Ordinal);
+        Assert.Contains("<section><h3>42</h3></section>", withTop, StringComparison.Ordinal);
+
+        // —— 步骤：声明了缓存的区块第二次不再渲染，标签能让它失效，预览不走缓存 ——
         var cache = site.Services.GetRequiredService<IObjectCache>();
         PipelinePlugin.CachedRenders = 0;
         var block = new Block { Id = "c1", Type = "acme/cached", Attrs = JsonSerializer.SerializeToElement(new { target = 7 }) };
-        var tree = new BlockTree { Blocks = [block] };
+        var cached = new BlockTree { Blocks = [block] };
 
-        Assert.Equal("<p class=\"cached\">7</p>\n", (await renderer.RenderAsync(tree, cancellationToken: Ct)).Value);
-        Assert.Equal("<p class=\"cached\">7</p>\n", (await renderer.RenderAsync(tree, cancellationToken: Ct)).Value);
+        Assert.Equal("<p class=\"cached\">7</p>\n", (await renderer.RenderAsync(cached, cancellationToken: Ct)).Value);
+        Assert.Equal("<p class=\"cached\">7</p>\n", (await renderer.RenderAsync(cached, cancellationToken: Ct)).Value);
         Assert.Equal(1, PipelinePlugin.CachedRenders);
 
         // 属性变了是另一个键
@@ -187,44 +201,17 @@ public sealed class BlockPipelineTests
 
         // 按标签失效后重新渲染
         cache.RemoveByTag("content:7");
-        await renderer.RenderAsync(tree, cancellationToken: Ct);
+        await renderer.RenderAsync(cached, cancellationToken: Ct);
         Assert.Equal(3, PipelinePlugin.CachedRenders);
 
         // 预览不走缓存
-        await renderer.RenderAsync(tree, new BlockRenderOptions { Preview = true }, Ct);
-        await renderer.RenderAsync(tree, new BlockRenderOptions { Preview = true }, Ct);
+        await renderer.RenderAsync(cached, new BlockRenderOptions { Preview = true }, Ct);
+        await renderer.RenderAsync(cached, new BlockRenderOptions { Preview = true }, Ct);
         Assert.Equal(5, PipelinePlugin.CachedRenders);
-    }
 
-    [Fact]
-    public async Task 父区块按providesContext把属性下传给子区块顶层上下文也下传()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(PipelinePlugin)], cancellationToken: Ct);
-        var renderer = site.Services.GetRequiredService<IBlockRenderer>();
-        var tree = BlockTree.Parse("""
-            { "v": 1, "blocks": [
-              { "id": "t0", "type": "acme/title" },
-              { "id": "l1", "type": "acme/loop", "attrs": { "contentId": 42 }, "children": [ { "id": "t1", "type": "acme/title" } ] }
-            ] }
-            """);
-
-        var plain = (await renderer.RenderAsync(tree, cancellationToken: Ct)).Value;
-        Assert.StartsWith("<h3>无</h3>", plain, StringComparison.Ordinal);
-        Assert.Contains("<section><h3>42</h3></section>", plain, StringComparison.Ordinal);
-
-        var withTop = (await renderer.RenderAsync(tree, new BlockRenderOptions { Context = new Dictionary<string, object?> { ["contentId"] = 9L } }, Ct)).Value;
-        Assert.StartsWith("<h3>9</h3>", withTop, StringComparison.Ordinal);
-        Assert.Contains("<section><h3>42</h3></section>", withTop, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 区块的样式表与交互模块在区块出现时才排队同一页只排一次()
-    {
+        // —— 步骤：区块的样式表与交互模块在区块出现时才排队，同一页只排一次 ——
         // 管线第七步：定义里写的是相对插件 wwwroot 的路径，Shell 构建期登记成 block.{区块名}.style / .view 两个句柄，
         // 渲染到这个区块时排进本次请求的队列；队列按句柄去重，所以一页上出现两次也只输出一条
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(PipelinePlugin)], cancellationToken: Ct);
         var version = TypePluginSource.Describe(typeof(PipelinePlugin)).Version.ToNormalizedString();
         await SeedAsync(site, "两个框", "boxes", """
             { "v": 1, "blocks": [ { "id": "b1", "type": "acme/boxed" }, { "id": "b2", "type": "acme/boxed" } ] }
@@ -293,15 +280,6 @@ public sealed class BlockPipelineTests
         var html = preview.GetProperty("html").GetString()!;
         Assert.DoesNotContain("<link", html, StringComparison.Ordinal);
         Assert.DoesNotContain("events.css", html, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void 属性钩子收到的是可写的JSON对象()
-    {
-        var node = JsonNode.Parse("""{ "text": "a" }""") as JsonObject;
-        Assert.NotNull(node);
-        node["text"] = "b";
-        Assert.Equal("b", JsonSerializer.SerializeToElement(node).GetProperty("text").GetString());
     }
 
     /// <summary><paramref name="value"/> 在 <paramref name="text"/> 里出现几次。</summary>
