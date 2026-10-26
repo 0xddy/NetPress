@@ -45,6 +45,7 @@ internal static class BlockMappers
                 Margin = definition.Supports.Margin,
                 Anchor = definition.Supports.Anchor,
                 ClassName = definition.Supports.ClassName,
+                Inserter = definition.Supports.Inserter,
             },
             Parent = definition.Parent,
             ProvidesContext = definition.ProvidesContext,

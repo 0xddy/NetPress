@@ -2017,3 +2017,93 @@ NetPress.Media.MediaItem.Slug.init -> void
 const NetPress.Audit.AuditActions.Export = "export" -> string!
 const NetPress.Audit.AuditActions.Import = "import" -> string!
 const NetPress.Audit.AuditObjectTypes.Site = "site" -> string!
+
+NetPress.Blocks.BlockPattern
+NetPress.Blocks.BlockPattern.<Clone>$() -> NetPress.Blocks.BlockPattern!
+NetPress.Blocks.BlockPattern.BlockPattern() -> void
+NetPress.Blocks.BlockPattern.Categories.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockPattern.Categories.init -> void
+NetPress.Blocks.BlockPattern.Content.get -> NetPress.Blocks.BlockTree!
+NetPress.Blocks.BlockPattern.Content.init -> void
+NetPress.Blocks.BlockPattern.ContentId.get -> long?
+NetPress.Blocks.BlockPattern.ContentId.init -> void
+NetPress.Blocks.BlockPattern.ContentTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockPattern.ContentTypes.init -> void
+NetPress.Blocks.BlockPattern.Description.get -> string?
+NetPress.Blocks.BlockPattern.Description.init -> void
+NetPress.Blocks.BlockPattern.Equals(NetPress.Blocks.BlockPattern? other) -> bool
+NetPress.Blocks.BlockPattern.Inserter.get -> bool
+NetPress.Blocks.BlockPattern.Inserter.init -> void
+NetPress.Blocks.BlockPattern.Keywords.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockPattern.Keywords.init -> void
+NetPress.Blocks.BlockPattern.Name.get -> string!
+NetPress.Blocks.BlockPattern.Name.init -> void
+NetPress.Blocks.BlockPattern.Owner.get -> string!
+NetPress.Blocks.BlockPattern.Owner.init -> void
+NetPress.Blocks.BlockPattern.Source.get -> NetPress.Blocks.BlockPatternSource
+NetPress.Blocks.BlockPattern.Source.init -> void
+NetPress.Blocks.BlockPattern.Synced.get -> bool
+NetPress.Blocks.BlockPattern.Synced.init -> void
+NetPress.Blocks.BlockPattern.Title.get -> string!
+NetPress.Blocks.BlockPattern.Title.init -> void
+NetPress.Blocks.BlockPatternCategory
+NetPress.Blocks.BlockPatternCategory.<Clone>$() -> NetPress.Blocks.BlockPatternCategory!
+NetPress.Blocks.BlockPatternCategory.BlockPatternCategory(string! Name, string! Label, string? Description = null) -> void
+NetPress.Blocks.BlockPatternCategory.Deconstruct(out string! Name, out string! Label, out string? Description) -> void
+NetPress.Blocks.BlockPatternCategory.Description.get -> string?
+NetPress.Blocks.BlockPatternCategory.Description.init -> void
+NetPress.Blocks.BlockPatternCategory.Equals(NetPress.Blocks.BlockPatternCategory? other) -> bool
+NetPress.Blocks.BlockPatternCategory.Label.get -> string!
+NetPress.Blocks.BlockPatternCategory.Label.init -> void
+NetPress.Blocks.BlockPatternCategory.Name.get -> string!
+NetPress.Blocks.BlockPatternCategory.Name.init -> void
+NetPress.Blocks.BlockPatternFiles
+NetPress.Blocks.BlockPatternSource
+NetPress.Blocks.BlockPatternSource.Plugin = 0 -> NetPress.Blocks.BlockPatternSource
+NetPress.Blocks.BlockPatternSource.Theme = 1 -> NetPress.Blocks.BlockPatternSource
+NetPress.Blocks.BlockPatternSource.User = 2 -> NetPress.Blocks.BlockPatternSource
+NetPress.Blocks.BlockSupports.Inserter.get -> bool
+NetPress.Blocks.BlockSupports.Inserter.init -> void
+NetPress.Blocks.IBlockPatternRegistry
+NetPress.Blocks.IBlockPatternRegistry.Add(NetPress.Blocks.BlockPattern! pattern) -> void
+NetPress.Blocks.IBlockPatternRegistry.AddCategory(NetPress.Blocks.BlockPatternCategory! category) -> void
+NetPress.Blocks.IBlockPatternRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPattern!>!
+NetPress.Blocks.IBlockPatternRegistry.Categories.get -> System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPatternCategory!>!
+NetPress.Blocks.IBlockPatternRegistry.Find(string! name) -> NetPress.Blocks.BlockPattern?
+NetPress.Blocks.IBlockPatternRegistry.Remove(string! name) -> bool
+NetPress.Blocks.IBlockPatternRegistry.RemoveCategory(string! name) -> bool
+NetPress.Blocks.IBlockPatternSource
+NetPress.Blocks.IBlockPatternSource.GetPatternsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPattern!>!>
+NetPress.Blocks.IBlockPatterns
+NetPress.Blocks.IBlockPatterns.CategoriesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPatternCategory!>!>
+NetPress.Blocks.IBlockPatterns.ListAsync(string? contentType = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPattern!>!>
+NetPress.Blocks.PatternContent
+NetPress.Contents.ContentTypeBuilder.AdminParent(string? menuId) -> NetPress.Contents.ContentTypeBuilder!
+NetPress.Contents.ContentTypeBuilder.BlockEditorOnly(bool only = true) -> NetPress.Contents.ContentTypeBuilder!
+NetPress.Contents.ContentTypeDefinition.AdminParent.get -> string?
+NetPress.Contents.ContentTypeDefinition.AdminParent.init -> void
+NetPress.Contents.ContentTypeDefinition.BlockEditorOnly.get -> bool
+NetPress.Contents.ContentTypeDefinition.BlockEditorOnly.init -> void
+NetPress.Contents.Fields.SelectSettings.Labels.get -> System.Collections.Generic.IDictionary<string!, string!>?
+NetPress.Contents.Fields.SelectSettings.Labels.set -> void
+NetPress.IShellBuilder.Patterns.get -> NetPress.Blocks.IBlockPatternRegistry!
+const NetPress.Blocks.PatternContent.CategoryTaxonomy = "pattern-category" -> string!
+const NetPress.Blocks.PatternContent.RefBlock = "core/pattern-ref" -> string!
+const NetPress.Blocks.PatternContent.SyncStatusField = "sync_status" -> string!
+const NetPress.Blocks.PatternContent.Synced = "synced" -> string!
+const NetPress.Blocks.PatternContent.Type = "pattern" -> string!
+const NetPress.Blocks.PatternContent.Unsynced = "unsynced" -> string!
+const NetPress.Blocks.PatternContent.UserNamespace = "user" -> string!
+override NetPress.Blocks.BlockPattern.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockPattern.GetHashCode() -> int
+override NetPress.Blocks.BlockPattern.ToString() -> string!
+override NetPress.Blocks.BlockPatternCategory.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockPatternCategory.GetHashCode() -> int
+override NetPress.Blocks.BlockPatternCategory.ToString() -> string!
+static NetPress.Blocks.BlockPattern.operator !=(NetPress.Blocks.BlockPattern? left, NetPress.Blocks.BlockPattern? right) -> bool
+static NetPress.Blocks.BlockPattern.operator ==(NetPress.Blocks.BlockPattern? left, NetPress.Blocks.BlockPattern? right) -> bool
+static NetPress.Blocks.BlockPatternCategory.operator !=(NetPress.Blocks.BlockPatternCategory? left, NetPress.Blocks.BlockPatternCategory? right) -> bool
+static NetPress.Blocks.BlockPatternCategory.operator ==(NetPress.Blocks.BlockPatternCategory? left, NetPress.Blocks.BlockPatternCategory? right) -> bool
+static NetPress.Blocks.BlockPatternFiles.Read(string! json, string! name, NetPress.Blocks.BlockPatternSource source, string! owner) -> NetPress.Blocks.BlockPattern?
+static NetPress.Blocks.PatternContent.IsSynced(NetPress.Contents.Content! content) -> bool
+~NetPress.Contents.Fields.FieldJsonContext.IDictionaryStringString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IDictionary<string, string>>

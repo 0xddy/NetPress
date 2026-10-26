@@ -15,7 +15,7 @@
 <p class="lead">插件要像 WordPress 一样：后台一键安装、启用即生效、能力和核心一样大。同时补上 WordPress 缺的：清单有 schema、依赖有版本、私有依赖互不冲突、数据迁移内建、停用干净、出错不连累全站。</p>
 
 <h2>插件包</h2>
-<p>插件以 nupkg 分发（本质是 zip），可以从后台上传、从插件源安装，也可以在部署时预置。</p>
+<p>插件以 nupkg 分发（本质是 zip），可以从后台上传、从插件源安装、给一个静态文件地址从地址安装，也可以在部署时预置。</p>
 <pre class="tree" data-title="acme.events.1.2.0.nupkg"><code>├─ plugin.json                  清单（必需）
 ├─ lib/net10.0/
 │  ├─ Acme.Events.dll            插件主程序集
@@ -242,9 +242,19 @@
 <ul>
   <li><strong>插件源</strong>就是 NuGet v3 源。官方源之外，可以添加私有源（公司内部插件）。后台的“添加插件”页面搜索已配置的所有源。</li>
   <li><strong>更新检查</strong>是一个定时任务：比较已安装版本与源上最新的兼容版本（满足宿主版本约束）。同一个任务顺带查从源装的主题（41 第 5 周）。</li>
-  <li><strong>与主题共用的包管线</strong>（41 第 5 周）：取包、大小上限、期望哈希、签名、nuspec、程序集审计、安全解压与 <code>install.json</code> 抽成内核的 <code>PackagePipeline</code>，插件安装器与主题安装器都用它；共享存储同步抽成 <code>IPackageSynchronizer</code>（插件同步跳过主题包的行）。上传端点的请求体上限按 <code>Plugins:MaxPackageSize</code> + 1 MiB 单独放宽（其它端点仍是 Kestrel 缺省）；装、删、更新插件与主题都写审计日志（用户与 IP），审计模块停用时不写。</li>
+  <li><strong>与主题共用的包管线</strong>（41 第 5 周）：取包、大小上限、期望哈希、签名、nuspec、程序集审计、安全解压与 <code>install.json</code> 抽成内核的 <code>PackagePipeline</code>，插件安装器与主题安装器都用它；共享存储同步抽成 <code>IPackageSynchronizer</code>（插件同步跳过主题包的行）。上传端点的请求体上限按 <code>Plugins:MaxPackageSize</code> + 1 MiB 单独放宽（其它端点仍是 Kestrel 缺省）；从地址安装另有 <code>Plugins:AllowPrivatePackageUrls</code> 与 <code>Plugins:PackageDownloadTimeout</code>（见下面「从地址安装」）；装、删、更新插件与主题都写审计日志（用户与 IP），审计模块停用时不写。</li>
   <li><strong>自动更新</strong>按插件开启；更新后若熔断器在观察期内触发，自动回滚到上一版本。</li>
   <li><strong>套件</strong>：若干插件 + 一个主题打成一个包（<code>bundle.json</code> 列出成员与版本），后台一次安装、一起更新；主题的 <code>theme.json</code> 用 <code>requires.plugins</code> 声明依赖，启用主题时自动启用这些插件。这是 WordPress 里“大主题”在 NetPress 的分发形态，见 <a href="16-themes.html">16</a>。</li>
+</ul>
+
+<h3>从地址安装</h3>
+<p>NetPress 暂不做 WordPress 那样的插件市场，分发就是三条路：上传 .nupkg、从配置的插件源（NuGet v3 源或本地目录）按包 ID 装、给一个 .nupkg 静态文件的地址让服务器去下载。最后这条就是「从地址安装」：包放在 GitHub Releases、对象存储或任何静态文件服务器上都能装，不用搭 NuGet 源。</p>
+<ul>
+  <li><strong>入口</strong>：后台「插件 → 安装插件」上传区里的第二个灰底框（地址，加上同上传的「装完启用 / 查漏洞库 / 强制安装 / 期望 SHA-256」）；REST <code>POST /api/v1/admin/plugins/install-from-url</code>，体 <code>{ "url": "https://example.com/packages/Acme.Events.1.2.0.nupkg", "sha256": "…", "enable": true }</code>（还可给 <code>force</code>、<code>audit</code>）；命令行 <code>netpress plugin install https://example.com/packages/Acme.Events.1.2.0.nupkg [--sha256 …] [--enable]</code>——参数以 <code>http://</code> 或 <code>https://</code> 开头就从地址安装。主题同样有这三个入口（见 <a href="16-themes.html">16</a>）。</li>
+  <li><strong>和上传一样审</strong>：<code>PackagePipeline.DownloadAsync</code> 把包下载落盘，之后与上传的包走同一条路（大小上限、SHA-256 与期望哈希、签名、清单、审计、解包）。先做前置检查：不可变部署或没有安装目录时不下载。<code>install.json</code> 的来源记成地址，只留协议、主机与路径（用户信息与查询串不记——预签名下载地址的令牌在查询串里，不能进安装记录与审计日志；请求本身照带查询串）；共享存储的来源列放不下时截短。从地址装的包没有源可查更新：插件的更新检查照旧按包 ID 问配置的源（没配就什么都不查），主题直接跳过、更新时报 <code>no-source</code>；要升级就用新版本的地址再装一次。</li>
+  <li><strong>防 SSRF</strong>：地址是后台填进来的，不可信。只认绝对的 http / https 地址（否则码 <code>url</code>）；缺省不连本机与内网地址——回环、0/8、10/8、172.16/12、192.168/16、100.64/10（运营商级 NAT）、链路本地、IPv6 唯一本地（fc00::/7）、多播、未指定地址及它们的 IPv4 映射形式，以及 <code>localhost</code> 与 <code>*.localhost</code>（码 <code>private-address</code>）。判断放在建连接的时候（<code>SocketsHttpHandler.ConnectCallback</code>），按实际解析出的地址做，每一跳都一样，所以跳转到内网与 DNS 重绑定都绕不过去；也因此下载不走系统代理（走代理就核不了真正连的地址）。包确实放在内网时打开 <code>Plugins:AllowPrivatePackageUrls</code>。</li>
+  <li><strong>下载</strong>：自己跟跳转，最多 5 次，不许从 https 跳到 http；服务器声明的 Content-Length 超过 <code>Plugins:MaxPackageSize</code> 就不下（<code>too-large</code>），没声明的边下边数；状态码不成功（消息里带状态码）、网络错误与超时都是 <code>download</code>，记警告日志。整次下载（含跳转与包体）限时 <code>Plugins:PackageDownloadTimeout</code>。请求的 User-Agent 是 <code>NetPress/{版本}</code>。</li>
+  <li><strong>配置</strong>：<code>Plugins:AllowPrivatePackageUrls</code>（缺省 <code>false</code>）、<code>Plugins:PackageDownloadTimeout</code>（缺省 <code>00:02:00</code>，≤0 用缺省值）；同 <code>Plugins:MaxPackageSize</code>，插件包与主题包共用。</li>
 </ul>
 
 <h2>开发体验</h2>

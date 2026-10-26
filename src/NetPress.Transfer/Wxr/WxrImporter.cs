@@ -74,7 +74,7 @@ public sealed partial class WxrImporter : IWxrImporter
     /// <summary>WordPress 自己的内部类型：不是内容，跳过不报。</summary>
     private static readonly HashSet<string> InternalTypes = new(StringComparer.Ordinal)
     {
-        "revision", "nav_menu_item", "wp_block", "wp_navigation", "wp_template", "wp_template_part", "wp_global_styles", "wp_font_family", "wp_font_face", "customize_changeset", "custom_css", "oembed_cache", "user_request", "wp_pattern",
+        "revision", "nav_menu_item", "wp_navigation", "wp_template", "wp_template_part", "wp_global_styles", "wp_font_family", "wp_font_face", "customize_changeset", "custom_css", "oembed_cache", "user_request", "wp_pattern",
     };
 
     /// <inheritdoc />
@@ -334,8 +334,16 @@ public sealed partial class WxrImporter : IWxrImporter
         }
     }
 
-    /// <summary>WordPress 的分类法名 → NetPress 的：<c>post_tag</c> 是 <c>tag</c>，其余同名。</summary>
-    private static string TaxonomyFor(string domain) => domain == "post_tag" ? TaxonomyNames.Tag : domain;
+    /// <summary>WordPress 的分类法名 → NetPress 的：<c>post_tag</c> 是 <c>tag</c>，<c>wp_pattern_category</c> 是样板分类，其余同名。</summary>
+    private static string TaxonomyFor(string domain) => domain switch
+    {
+        "post_tag" => TaxonomyNames.Tag,
+        TaxonomyNames.WordPressPatternCategory => PatternContent.CategoryTaxonomy,
+        _ => domain,
+    };
+
+    /// <summary>WordPress 的内容类型名 → NetPress 的：<c>wp_block</c>（样板）是 <see cref="PatternContent.Type"/>，其余同名。</summary>
+    private static string TypeFor(string type) => type == TaxonomyNames.WordPressPattern ? PatternContent.Type : type;
 
     // ---------- 附件 ----------
 
@@ -425,9 +433,11 @@ public sealed partial class WxrImporter : IWxrImporter
         {
             RewriteUrl = state.RewriteUrl,
             MapMediaId = id => state.MediaIds.TryGetValue(id, out var mapped) ? mapped : null,
+            MapContentId = id => state.ContentIds.TryGetValue(id, out var mapped) ? mapped : null,
         };
 
-        foreach (var item in document.Items.Where(static i => i.Type != "attachment"))
+        // 样板先导：别的内容里的同步样板引用（wp:block 的 ref）要换成本站样板的 ID
+        foreach (var item in document.Items.Where(static i => i.Type != "attachment").OrderBy(static i => i.Type == TaxonomyNames.WordPressPattern ? 0 : 1))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (InternalTypes.Contains(item.Type) || item.Status == "auto-draft")
@@ -436,9 +446,9 @@ public sealed partial class WxrImporter : IWxrImporter
                 continue;
             }
 
-            if (_types.Find(item.Type) is not { } type)
+            if (_types.Find(TypeFor(item.Type)) is not { } type)
             {
-                state.SkipType(item.Type, internalType: false);
+                state.SkipType(item.Type, internalType: item.Type == TaxonomyNames.WordPressPattern);   // 没启用样板类型时 wp_block 当内部类型跳过
                 continue;
             }
 
@@ -503,6 +513,7 @@ public sealed partial class WxrImporter : IWxrImporter
             {
                 var tree = BlockTree.Parse(state.RewriteUrlsIn(json));
                 RemapMediaIds(tree, state);
+                RemapPatternRefs(tree, state);
                 return tree;
             }
             catch (JsonException)
@@ -519,6 +530,19 @@ public sealed partial class WxrImporter : IWxrImporter
         {
             TransferLog.ConvertFailed(_logger, ex, item.Title);
             return string.IsNullOrWhiteSpace(item.Content) ? BlockTree.Empty : new BlockTree { Blocks = [HtmlBlockConverter.Make("core/freeform", HtmlBlockConverter.Attrs(("html", item.Content)))] };
+        }
+    }
+
+    /// <summary>NetPress 之间往返的区块树：同步样板引用的 <c>ref</c> 是原站的内容 ID，换成本站的；换不出来（样板没导进来）的成 0（前台不输出）。</summary>
+    private static void RemapPatternRefs(BlockTree tree, ImportState state)
+    {
+        foreach (var block in tree.Flatten())
+        {
+            if (block.Type == PatternContent.RefBlock && block.Attrs is { ValueKind: JsonValueKind.Object } attrs && attrs.TryGetProperty("ref", out var reference) && reference.TryGetInt64(out var id))
+            {
+                using var document = JsonDocument.Parse(new JsonObject { ["ref"] = state.ContentIds.TryGetValue(id, out var mapped) ? mapped : 0 }.ToJsonString());
+                block.Attrs = document.RootElement.Clone();
+            }
         }
     }
 
@@ -603,6 +627,20 @@ public sealed partial class WxrImporter : IWxrImporter
     }
 
     private static Dictionary<string, JsonElement> FieldsOf(WxrItem item, ContentTypeDefinition type)
+    {
+        var fields = NetPressFieldsOf(item, type);
+
+        // WordPress 的样板：同步状态在 wp_pattern_sync_status（只有不同步的写 unsynced）
+        if (type.Name == PatternContent.Type && type.Field(PatternContent.SyncStatusField) is not null && !fields.ContainsKey(PatternContent.SyncStatusField))
+        {
+            var unsynced = item.MetaValue(WxrNamespaces.PatternSyncMeta) == PatternContent.Unsynced;
+            fields[PatternContent.SyncStatusField] = JsonSerializer.SerializeToElement(unsynced ? PatternContent.Unsynced : PatternContent.Synced, BlockTreeJsonContext.Default.String);
+        }
+
+        return fields;
+    }
+
+    private static Dictionary<string, JsonElement> NetPressFieldsOf(WxrItem item, ContentTypeDefinition type)
     {
         var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         if (type.Fields.Count == 0 || item.MetaValue(WxrNamespaces.FieldsMeta) is not { Length: > 0 } json)

@@ -10,4 +10,13 @@ internal static partial class PackageLog
 
     [LoggerMessage(EventId = 161, Level = LogLevel.Debug, Message = "已解包到 {Directory}（{Files} 个文件，替换旧目录：{Replaced}）")]
     public static partial void Extracted(ILogger logger, string directory, int files, bool replaced);
+
+    [LoggerMessage(EventId = 162, Level = LogLevel.Warning, Message = "从 {Url} 下载包失败：{Message}")]
+    public static partial void DownloadFailed(ILogger logger, string url, string message);
+
+    [LoggerMessage(EventId = 163, Level = LogLevel.Warning, Message = "拒绝从 {Url} 下载包：{Host} 是本机或内网地址（Plugins:AllowPrivatePackageUrls 没有打开）")]
+    public static partial void DownloadRefused(ILogger logger, string url, string host);
+
+    [LoggerMessage(EventId = 164, Level = LogLevel.Debug, Message = "已从 {Url} 下载包（{Length} 字节，跳转 {Redirects} 次）")]
+    public static partial void Downloaded(ILogger logger, string url, long length, int redirects);
 }

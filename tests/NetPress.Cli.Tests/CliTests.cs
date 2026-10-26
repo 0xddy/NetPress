@@ -326,7 +326,7 @@ public sealed class CliTests : IDisposable
         var packages = Path.Combine(_dataDirectory, "packages");
         var (nupkg, version) = await PackSampleAsync(packages);
 
-        // —— 步骤：校验失败——哈希不符不落盘、不是插件包的 zip、文件不存在 ——
+        // —— 步骤：校验失败——哈希不符不落盘、不是插件包的 zip、文件不存在、地址是本机 ——
         var hash = await RunAsync("plugin", "install", nupkg, "--sha256", "deadbeef");
         Assert.Equal(1, hash.ExitCode);
         Assert.Contains("[错误] hash", hash.Error, StringComparison.Ordinal);
@@ -345,6 +345,11 @@ public sealed class CliTests : IDisposable
         var missing = await RunAsync("plugin", "install", Path.Combine(packages, "nope.nupkg"));
         Assert.Equal(1, missing.ExitCode);
         Assert.Contains("不存在", missing.Error, StringComparison.Ordinal);
+
+        // http(s) 开头的参数是地址：从地址安装（本机地址缺省不下载）
+        var fromUrl = await RunAsync("plugin", "install", "http://127.0.0.1:9/hello-hooks.nupkg");
+        Assert.Equal(1, fromUrl.ExitCode);
+        Assert.Contains("[错误] private-address", fromUrl.Error, StringComparison.Ordinal);
 
         // —— 步骤：安装——解包、留元数据、installed 列出来 ——
         var install = await RunAsync("plugin", "install", nupkg);

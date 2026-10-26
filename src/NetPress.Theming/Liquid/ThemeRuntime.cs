@@ -39,6 +39,7 @@ public sealed partial class ThemeRuntime : IDisposable
     private ThemeStyleSet _styles;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
     private readonly IReadOnlyList<string> _patternDirectories;
+    private IReadOnlyList<Blocks.BlockPattern>? _inserterPatterns;
 
     internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger, NetPress.Liquid.ILiquidRegistry? liquid = null, IReadOnlyList<string>? patternDirectories = null)
     {
@@ -379,6 +380,7 @@ public sealed partial class ThemeRuntime : IDisposable
         Files.Invalidate();
         Resolver.Invalidate();
         _patterns.Clear();
+        _inserterPatterns = null;
         Options.TemplateOptions.TemplateCache = new ThemeTemplateCache();   // 片段缓存整体换掉（见 ThemeTemplateCache）
         Renderer = new FluidViewRenderer(Options);
     }
@@ -387,6 +389,75 @@ public sealed partial class ThemeRuntime : IDisposable
     /// <param name="key">原文。</param>
     /// <returns>译文或原文。</returns>
     public string Translate(string key) => Translations.TryGetValue(key, out var translated) ? translated : key;
+
+    /// <summary>
+    /// 插入器「样板」页签里的主题样板：主题程序集登记的样板目录、子主题、父主题的 <c>patterns/**/*.json</c>（同一相对路径先找到的算），
+    /// 带 <c>title</c> 的才算（见 <see cref="Blocks.BlockPatternFiles"/>），名字 <c>{主题 ID}/{相对路径}</c>；内容按层叠文件读（后台改过的模板优先）。
+    /// 缓存到 <see cref="Invalidate"/>。
+    /// </summary>
+    /// <returns>样板。</returns>
+    public IReadOnlyList<Blocks.BlockPattern> InserterPatterns()
+    {
+        if (_inserterPatterns is { } cached)
+        {
+            return cached;
+        }
+
+        var result = new List<Blocks.BlockPattern>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var folders = new List<(string Folder, string Owner, bool Layered)>();
+        if (Theme is { } active)
+        {
+            folders.AddRange(_patternDirectories.Select(d => (d, active.Id, false)));
+        }
+
+        folders.AddRange(Chain.Select(static t => (Path.Combine(t.Directory, "patterns"), t.Id, true)));
+        foreach (var (folder, owner, layered) in folders)
+        {
+            if (!Directory.Exists(folder))
+            {
+                continue;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(folder, "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+            {
+                var relative = Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/')[..^".json".Length];
+                if (!seen.Add(relative))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var json = layered ? ReadLayered($"patterns/{relative}.json") ?? File.ReadAllText(file) : File.ReadAllText(file);
+                    if (Blocks.BlockPatternFiles.Read(json, $"{owner}/{relative}", Blocks.BlockPatternSource.Theme, owner) is { } pattern)
+                    {
+                        result.Add(pattern);
+                    }
+                }
+                catch (Exception ex) when (ex is JsonException or IOException or ArgumentException)
+                {
+                    ThemingLog.TagFailed(_logger, "patterns", $"样板 {relative} 读不进来：{ex.Message}");
+                }
+            }
+        }
+
+        _inserterPatterns = result;
+        return result;
+    }
+
+    private string? ReadLayered(string path)
+    {
+        var file = Files.GetFileInfo(path);
+        if (!file.Exists)
+        {
+            return null;
+        }
+
+        using var stream = file.CreateReadStream();
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
 
     /// <summary>读样板（<c>patterns/{name}.json</c>），按名字缓存，<see cref="Invalidate"/> 时清。</summary>
     /// <param name="name">样板名（可带 <c>patterns/</c> 前缀与 <c>.json</c> 后缀）。</param>

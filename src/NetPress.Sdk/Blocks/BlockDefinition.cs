@@ -321,6 +321,9 @@ public sealed record BlockSupports
     /// <summary>自定义 class。</summary>
     public bool ClassName { get; init; } = true;
 
+    /// <summary>是否出现在插入器与斜杠菜单里（相当于 WordPress supports 的 <c>inserter</c>）；<see langword="false"/> 的只能由别的入口插入（同步样板的引用区块）。</summary>
+    public bool Inserter { get; init; } = true;
+
     /// <summary>什么都不支持（自定义 class 仍可用）。</summary>
     public static BlockSupports None { get; } = new();
 }

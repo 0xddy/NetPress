@@ -958,6 +958,13 @@ public sealed class PluginInstallApiTests
             var missing = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/plugins/install-from-source", new { id = "Acme.Nope" }, users.Admin, cancellationToken: Ct);
             Assert.Equal(StatusCodes.Status404NotFound, missing.StatusCode);
             Assert.Contains("Acme.Nope", ApiClient.Json(missing).GetProperty("detail").GetString(), StringComparison.Ordinal);
+
+            // 从地址安装：本机地址缺省不下载（422，发现 private-address）；地址不合法 400（code url）
+            var fromUrl = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/plugins/install-from-url", new { url = "http://127.0.0.1:9/hello-hooks.nupkg" }, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status422UnprocessableEntity, fromUrl.StatusCode);
+            Assert.Contains(ApiClient.Json(fromUrl).GetProperty("findings").EnumerateArray(), static f => f.GetProperty("code").GetString() == "private-address");
+            var badUrl = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/plugins/install-from-url", new { url = "ftp://example.com/hello-hooks.nupkg" }, users.Admin, cancellationToken: Ct);
+            Assert.Equal((StatusCodes.Status400BadRequest, "url"), (badUrl.StatusCode, ApiClient.Json(badUrl).GetProperty("code").GetString()));
         }
         finally
         {

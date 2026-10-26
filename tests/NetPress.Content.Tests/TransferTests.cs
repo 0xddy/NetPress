@@ -187,7 +187,7 @@ public sealed class TransferTests
             Assert.Equal([mediaUrl], fetcher.Requested);   // 没再下载
         }
 
-        // —— 步骤：导一份 WordPress 导出的文件（Gutenberg 注释块 + 经典 HTML + 菜单项） ——
+        // —— 步骤：导一份 WordPress 导出的文件（Gutenberg 注释块 + 经典 HTML + 菜单项 + 同步 / 不同步样板） ——
         await using (var scope = target.CreateScope())
         {
             var importer = scope.ServiceProvider.GetRequiredService<IWxrImporter>();
@@ -198,7 +198,7 @@ public sealed class TransferTests
                 new MemoryStream(Encoding.UTF8.GetBytes(WordPressSample)),
                 new WxrImportOptions { Authors = new Dictionary<string, WxrAuthorAssignment> { ["wpadmin"] = new() { ExistingUserId = editorId }, ["guest"] = new() { CreateUserName = "guest-writer" } }, FallbackAuthorId = targetUsers.Admin.GetUserId() },
                 Ct);
-            Assert.Equal((2, 1, 1), (result.Contents, result.Comments, result.Users));
+            Assert.Equal((4, 1, 1), (result.Contents, result.Comments, result.Users));
             Assert.Contains("跳过 1 个导航菜单项（菜单不随 WXR 导入，请在「外观 → 菜单」里重建）。", result.Problems);
             Assert.Contains("没有勾选「下载并导入文件附件」，跳过 1 个附件；正文里的图片仍指向原站。", result.Problems);
 
@@ -206,7 +206,15 @@ public sealed class TransferTests
             var blocks = await contents.FindAsync("post", "block-post", Ct);
             Assert.NotNull(blocks);
             Assert.Equal(editorId, blocks.AuthorId);
-            Assert.Equal(["core/heading", "core/paragraph", "core/list", "core/list-item", "core/list-item", "core/image", "core/html"], blocks.Body.Flatten().Select(static b => b.Type));
+            Assert.Equal(["core/heading", "core/paragraph", "core/list", "core/list-item", "core/list-item", "core/image", "core/html", PatternContent.RefBlock], blocks.Body.Flatten().Select(static b => b.Type));
+
+            // wp_block → 样板（文件里排在文章后面，也先导进来）：wp:block 的 ref 换成本站样板的 ID，wp_pattern_sync_status 与样板分类跟着走
+            var card = await contents.FindAsync(PatternContent.Type, "contact-card", Ct);
+            Assert.NotNull(card);
+            Assert.Equal(card.Id, blocks.Body.Blocks[^1].GetInt32("ref"));
+            Assert.True(PatternContent.IsSynced(card));
+            Assert.Equal(["contact"], (await scope.ServiceProvider.GetRequiredService<ITermStore>().ForContentAsync(card.Id, Ct))[PatternContent.CategoryTaxonomy].Select(static t => t.Slug));
+            Assert.False(PatternContent.IsSynced((await contents.FindAsync(PatternContent.Type, "notice", Ct))!));
             Assert.Equal(3, blocks.Body.Blocks[0].GetInt32("level"));
             Assert.Equal("https://old.example.com/wp-content/uploads/2024/01/photo.jpg", blocks.Body.Blocks[3].GetString("src"));
             Assert.Equal("配图", blocks.Body.Blocks[3].GetString("caption"));
@@ -254,7 +262,7 @@ public sealed class TransferTests
         return count;
     }
 
-    /// <summary>一份 WordPress 6.x 导出的样子（删到最小）：两位作者、一个分类、一篇注释块文章、一篇经典文章带评论、一个附件、一个菜单项。</summary>
+    /// <summary>一份 WordPress 6.x 导出的样子（删到最小）：两位作者、一个分类、一篇注释块文章（引用一个同步样板）、一篇经典文章带评论、一个附件、两个样板、一个菜单项。</summary>
     private const string WordPressSample = """
         <?xml version="1.0" encoding="UTF-8" ?>
         <rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wfw="http://wellformedweb.org/CommentAPI/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">
@@ -293,7 +301,9 @@ public sealed class TransferTests
 
         <!-- wp:acme/callout {"tone":"warning"} -->
         <div class="acme-callout">小心</div>
-        <!-- /wp:acme/callout -->]]></content:encoded>
+        <!-- /wp:acme/callout -->
+
+        <!-- wp:block {"ref":30} /-->]]></content:encoded>
             <excerpt:encoded><![CDATA[]]></excerpt:encoded>
             <wp:post_id>10</wp:post_id>
             <wp:post_date><![CDATA[2024-01-15 10:30:00]]></wp:post_date>
@@ -346,6 +356,30 @@ public sealed class TransferTests
             <wp:post_parent>10</wp:post_parent>
             <wp:post_type><![CDATA[attachment]]></wp:post_type>
             <wp:attachment_url><![CDATA[https://old.example.com/wp-content/uploads/2024/01/photo.jpg]]></wp:attachment_url>
+          </item>
+          <item>
+            <title>联系卡片</title>
+            <dc:creator><![CDATA[wpadmin]]></dc:creator>
+            <content:encoded><![CDATA[<!-- wp:paragraph -->
+        <p>电话 123</p>
+        <!-- /wp:paragraph -->]]></content:encoded>
+            <wp:post_id>30</wp:post_id>
+            <wp:post_name><![CDATA[contact-card]]></wp:post_name>
+            <wp:status><![CDATA[publish]]></wp:status>
+            <wp:post_type><![CDATA[wp_block]]></wp:post_type>
+            <category domain="wp_pattern_category" nicename="contact"><![CDATA[联系]]></category>
+          </item>
+          <item>
+            <title>提示</title>
+            <dc:creator><![CDATA[wpadmin]]></dc:creator>
+            <content:encoded><![CDATA[<!-- wp:paragraph -->
+        <p>小提示</p>
+        <!-- /wp:paragraph -->]]></content:encoded>
+            <wp:post_id>31</wp:post_id>
+            <wp:post_name><![CDATA[notice]]></wp:post_name>
+            <wp:status><![CDATA[publish]]></wp:status>
+            <wp:post_type><![CDATA[wp_block]]></wp:post_type>
+            <wp:postmeta><wp:meta_key><![CDATA[wp_pattern_sync_status]]></wp:meta_key><wp:meta_value><![CDATA[unsynced]]></wp:meta_value></wp:postmeta>
           </item>
           <item>
             <title>首页</title>

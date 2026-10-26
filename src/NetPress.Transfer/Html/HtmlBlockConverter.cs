@@ -20,6 +20,9 @@ public sealed record HtmlConvertOptions
 
     /// <summary>把原站的附件 ID（<c>wp-image-123</c>、注释块里的 <c>id</c>）换成本站媒体 ID；换不出来给 <see langword="null"/>。</summary>
     public Func<long, long?>? MapMediaId { get; init; }
+
+    /// <summary>把原站的内容 ID（同步样板 <c>wp:block</c> 的 <c>ref</c>）换成本站的；换不出来给 <see langword="null"/>（引用丢掉）。<see langword="null"/> 不换。</summary>
+    public Func<long, long?>? MapContentId { get; init; }
 }
 
 /// <summary>
@@ -334,6 +337,13 @@ public sealed partial class HtmlBlockConverter
 
             case "core/html":
                 return string.IsNullOrWhiteSpace(inner) ? [] : [Make("core/html", Attrs(("html", inner.Trim())))];
+
+            case "core/block":
+            {
+                // 同步样板的引用（wp_block）：ref 换成本站样板的 ID；换不出来（样板没导进来）就丢掉这个引用
+                long? reference = Int(attrs, "ref") is { } id and > 0 ? options.MapContentId is { } map ? map(id) : id : null;
+                return reference is > 0 ? [Make(PatternContent.RefBlock, Attrs(("ref", reference.Value)))] : [];
+            }
 
             case "core/freeform":
                 return string.IsNullOrWhiteSpace(inner) ? [] : [Make("core/freeform", Attrs(("html", inner.Trim())))];

@@ -64,6 +64,8 @@ internal sealed class RecordingInstaller(List<string> calls) : IPluginInstaller
 
     public Task<PluginInstallResult> InstallAsync(string packageId, string? version = null, PluginInstallOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+    public Task<PluginInstallResult> InstallFromUrlAsync(Uri url, PluginInstallOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     public Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, int take = 20, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();

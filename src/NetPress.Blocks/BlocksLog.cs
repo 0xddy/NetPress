@@ -67,6 +67,35 @@ internal static partial class BlocksLog
         }
     }
 
+    /// <summary>插件里的样板文件读不进来。</summary>
+    /// <param name="logger">日志器；为 <see langword="null"/> 时什么都不记。</param>
+    /// <param name="path">文件路径。</param>
+    /// <param name="reason">原因。</param>
+    internal static void PatternSkipped(ILogger? logger, string path, string reason)
+    {
+        if (logger is not null)
+        {
+            PatternSkippedCore(logger, path, reason);
+        }
+    }
+
+    /// <summary>同步样板引用了自己（直接或间接），这一层不再展开。</summary>
+    /// <param name="logger">日志器；为 <see langword="null"/> 时什么都不记。</param>
+    /// <param name="id">样板内容 ID。</param>
+    internal static void PatternRecursion(ILogger? logger, long id)
+    {
+        if (logger is not null)
+        {
+            PatternRecursionCore(logger, id);
+        }
+    }
+
+    [LoggerMessage(EventId = 705, Level = LogLevel.Warning, Message = "样板文件 {Path} 读不进来，已跳过：{Reason}")]
+    private static partial void PatternSkippedCore(ILogger logger, string path, string reason);
+
+    [LoggerMessage(EventId = 706, Level = LogLevel.Warning, Message = "同步样板 {Id} 引用了自己，这一层不再展开")]
+    private static partial void PatternRecursionCore(ILogger logger, long id);
+
     [LoggerMessage(EventId = 700, Level = LogLevel.Debug, Message = "区块 {Type} 的属性读不出来，前台不输出：{Reason}")]
     private static partial void AttributesUnreadableCore(ILogger logger, string type, string reason);
 

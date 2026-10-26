@@ -2,16 +2,20 @@
  * 区块工具栏「按区块换的那一段」（E3「媒体区块的工具栏」推广到所有核心区块，第 7 周补的设计）：
  * - 图片：更换、链接；图集：添加、列数；视频：更换、封面；嵌入：更换地址；
  * - 表格：「表格」菜单（表头、加删行列）；多列：「布局」预设；列表：有序 / 无序、缩进；
- * - 按钮：链接、加按钮；按钮组：加按钮；代码：语言。
+ * - 按钮：链接、加按钮；按钮组：加按钮；代码：语言；
+ * - 同步样板（core/pattern-ref）：编辑原样板（新标签页开后台的编辑页）、脱离同步（换成原样板区块的副本）。
  * 对齐 / 宽度与「更多」在 BlockToolbar 里，这里只放中间那一段。
  */
 import type { Command } from "prosemirror-state";
+import { useState } from "preact/hooks";
 import { setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { addButton } from "../canvas/buttons";
 import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset } from "../canvas/columns";
 import { indentListItem, outdentListItem, setListOrdered } from "../canvas/lists";
 import { addColumn, addRow, removeColumn, removeRow, tableAt, toggleHeader } from "../canvas/table";
 import { EMBED_EDIT_EVENT } from "../canvas/views";
+import { detachPatternRef, findPatternRef } from "../patterns/commands";
+import { PATTERN_REF, patternEditUrl } from "../patterns/service";
 import { blockEditProps } from "../plugins/props";
 import { useModule } from "../plugins/useModule";
 import type { BlockDefinition } from "../schema/definitions";
@@ -78,6 +82,8 @@ export function BlockSegment(props: SegmentProps) {
       return <ButtonsSegment {...props} />;
     case "core/code":
       return <CodeSegment {...props} />;
+    case PATTERN_REF:
+      return <PatternRefSegment {...props} />;
     default:
       return <ModuleSegment {...props} />;
   }
@@ -398,6 +404,56 @@ function ButtonsSegment(props: SegmentProps) {
     <>
       <Sep />
       <TextButton label="加一个按钮" onClick={() => props.run(addButton(codec), "已加按钮")} />
+    </>
+  );
+}
+
+/** 同步样板：编辑原样板、脱离同步。 */
+function PatternRefSegment(props: SegmentProps) {
+  const { store, target, announce } = props;
+  const [busy, setBusy] = useState(false);
+  const ref = target.node.attrs.ref;
+  if (typeof ref !== "number" || !Number.isInteger(ref) || ref <= 0) return null;
+  const { patterns } = store.canvas;
+  const detach = async () => {
+    const { view, codec } = store.canvas;
+    const id: unknown = target.node.attrs.id;
+    const hint = target.pos;
+    setBusy(true);
+    try {
+      const tree = await patterns.read(ref);
+      // 读回来时文档可能变了：按原位置或区块 id 再找一次
+      const pos = findPatternRef(view.state.doc, id, ref, hint);
+      if (pos === null || !detachPatternRef(codec, pos, tree)(view.state, view.dispatch)) {
+        announce("没能脱离同步");
+        return;
+      }
+      view.focus();
+      const count = Math.max(1, tree.blocks.length);
+      announce(`已脱离同步，换成了 ${count} 个区块`);
+    } catch (error) {
+      announce(`没能脱离同步：${error instanceof Error ? error.message : "取不到原样板"}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Sep />
+      <a
+        class="np-btn np-btn--ghost np-btn--sm"
+        href={patternEditUrl(ref)}
+        target="_blank"
+        rel="noopener noreferrer"
+        onMouseDown={(event) => event.preventDefault()}
+      >
+        编辑原样板
+      </a>
+      <TextButton
+        label="脱离同步"
+        disabled={busy || !patterns.available}
+        onClick={() => void detach()}
+      />
     </>
   );
 }

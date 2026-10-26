@@ -1,8 +1,9 @@
 @* 安装插件（照 WordPress plugin-install.php）：标题旁「上传插件 / 浏览插件」切换两种装法（?tab=upload）。
    浏览：一句说明 + 白色筛选条（左边插件源当作 filter-links，右边「搜索插件」）+ 两列插件卡片（图标、名称、立即安装 / 更多详情、说明、作者；
    底部灰条写版本、插件源与是否已装）。每张卡的「立即安装」是 ?install={id}，服务端把安装选项对话框直接渲染出来（静态命名表单 source）。
-   上传：居中的「如果您有 .nupkg 格式的插件包…」+ 灰底框（选文件 + 立即安装），下面一行安装选项（multipart 命名表单 upload）。
-   两种装法的结果都在同一响应里渲染成对话框：成功列包的身份与签名，失败列审计发现并给「勾选强制后重试」。不可变部署模式只出提示，提交一律 403。
+   上传：居中的「如果您有 .nupkg 格式的插件包…」+ 灰底框（选文件 + 立即安装），下面一行安装选项（multipart 命名表单 upload）；
+   同一区域里再一个灰底框是「从地址安装」（WordPress 没有：NetPress 不做插件市场，包放在哪个静态文件地址上都能装）：地址 + 立即安装，下面同一行安装选项（命名表单 url）。
+   三种装法的结果都在同一响应里渲染成对话框：成功列包的身份与签名，失败列审计发现并给「勾选强制后重试」。不可变部署模式只出提示，提交一律 403。
    有脚本时（npui plugin-install.ts、live-search.ts、plugin-modal.ts，照 WordPress plugin-install.js / updates.js）：「上传插件」就地开合上传区；
    没选文件时「立即安装」灰掉；搜索框边输入边搜（1 秒防抖，搜索中藏起结果、露出转圈）；卡片上的「立即安装」Ajax 安装
    （正在安装… → 已安装！→ 启用），「更多详情」开详情窗。没有脚本时 ?tab=、?install= 的链接与对话框照常。 *@
@@ -36,9 +37,10 @@
 @if (_immutable)
 {
   <NpBanner Tone="NpTone.Warning" Title="不可变部署模式。">这里不能安装插件，改动随部署一起发布。</NpBanner>
-  @* 两张空表单：POST 也要有处理器可派发，判定仍是 403 *@
+  @* 三张空表单：POST 也要有处理器可派发，判定仍是 403 *@
   <form method="post" @formname="source" @onsubmit="SourceAsync" class="np-sr"><AntiforgeryToken /></form>
   <form method="post" @formname="upload" @onsubmit="UploadAsync" class="np-sr"><AntiforgeryToken /></form>
+  <form method="post" @formname="url" @onsubmit="UrlAsync" class="np-sr"><AntiforgeryToken /></form>
   return;
 }
 
@@ -62,6 +64,24 @@
       </span>
     </div>
   </form>
+  <p class="pg-upload__help">也可以填 .nupkg 插件包的地址，从地址安装（由服务器下载）。</p>
+  <form method="post" @formname="url" @onsubmit="UrlAsync" id="np-install-url" class="pg-upload__form">
+    <AntiforgeryToken />
+    <div class="pg-upload__row">
+      <label class="np-sr" for="np-install-url-input">插件包地址</label>
+      <input class="np-input np-mono pg-upload__url" id="np-install-url-input" type="url" name="url" placeholder="https://example.com/packages/MyPlugin.1.0.0.nupkg" />
+      <NpButton Type="submit" Size="NpSize.Sm" data-np-long="正在下载、安装并重建站点运行时…">立即安装</NpButton>
+    </div>
+    <div class="pg-upload__opts">
+      <NpCheckbox Id="np-install-url-enable" Name="enable" SubmitValue="1" Value="true" Text="装完启用" />
+      <NpCheckbox Id="np-install-url-audit" Name="audit" SubmitValue="1" Value="true" Text="查漏洞库" />
+      <NpCheckbox Id="np-install-url-force" Name="force" SubmitValue="1" Value="@_forced" Text="强制安装" title="越过审计里的错误；签名与哈希不能越过。" />
+      <span class="pg-upload__sha">
+        <label for="np-install-url-sha">期望 SHA-256</label>
+        <input class="np-input np-mono" id="np-install-url-sha" type="text" name="sha256" placeholder="可留空" />
+      </span>
+    </div>
+  </form>
 </div>
 @if (_tab != "upload")
 {
@@ -72,7 +92,7 @@
   </form>
   @if (!_searched)
   {
-    <p class="pg-install__intro">插件可以扩展 NetPress 的功能。可以在这里从插件源安装插件，或者点顶部的按钮上传 .nupkg 格式的插件包。</p>
+    <p class="pg-install__intro">插件可以扩展 NetPress 的功能。可以在这里从插件源安装插件，或者点顶部的按钮上传 .nupkg 格式的插件包、从地址安装。</p>
   }
   <div class="pg-filter">
     <ul class="pg-filter__links" aria-label="插件源">
@@ -102,7 +122,7 @@
   <span class="np-spinner np-spinner--lg pg-install__spinner" aria-hidden="true"></span>
   @if (!Install.HasSources)
   {
-    <p class="pg-install__none">没有配置插件源。也可以<a href="@TabUrl("upload")">上传 .nupkg 插件包</a>安装。</p>
+    <p class="pg-install__none">没有配置插件源。也可以<a href="@TabUrl("upload")">上传 .nupkg 插件包或从地址安装</a>。</p>
   }
   else if (_searched && _results.Count == 0)
   {
@@ -208,7 +228,7 @@
 
 @if (_outcome is { } outcome)
 {
-  var packageId = outcome.Id ?? outcome.Input.Id;
+  var packageId = outcome.Id ?? (outcome.Input.Id.Length == 0 && _posted == "url" ? UrlName(outcome.Input.Url) : outcome.Input.Id);
   <div class="pg-scrim">
     @if (outcome.Succeeded)
     {
@@ -306,7 +326,7 @@
             }
             else
             {
-              <p>勾选「强制安装」后重新选文件再装。</p>
+              <p>@(_posted == "url" ? "勾选「强制安装」后重新填地址再装。" : "勾选「强制安装」后重新选文件再装。")</p>
             }
           }
         </ChildContent>
@@ -401,6 +421,29 @@
         _tab = "upload";
         var form = HttpContext.Request.Form;
         Apply(await Install.InstallUploadAsync(form.Files["file"], PluginInstallService.Read(form), HttpContext.RequestAborted));
+    }
+
+    private async Task UrlAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        _posted = "url";
+        _tab = "upload";
+        Apply(await Install.InstallFromUrlAsync(PluginInstallService.Read(HttpContext.Request.Form), HttpContext.RequestAborted));
+    }
+
+    /// <summary>地址的最后一段（对话框标题里用）；没有就用去掉用户信息的整个地址。</summary>
+    private static string UrlName(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed))
+        {
+            return url;
+        }
+
+        return Path.GetFileName(parsed.AbsolutePath) is { Length: > 0 } name ? Uri.UnescapeDataString(name) : NetPress.Kernel.Packages.PackagePipeline.UrlSource(parsed);
     }
 
     /// <summary>结果进页面；不可变部署模式不出结果，只留横幅并给 403。</summary>

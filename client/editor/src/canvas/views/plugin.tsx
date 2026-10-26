@@ -4,6 +4,7 @@
  * - 没有模块：POST /blocks/render 的单块预览（防抖、缓存、可取消），点一下选中整块；
  * - 没有宿主（验证页、测试）：静态占位（区块名）。
  * 外层 `.npe-plugin[data-block][data-state]`，左上角一个「名字 · 插件」的小标（核心区块没有）。
+ * 同步样板的引用块（core/pattern-ref）也用这个视图：小标换成「同步样板 · 名字」（见 pattern.ts）。
  */
 import type { BlockEditorDefinition } from "@netpress/editor-sdk";
 import { h, render } from "preact";
@@ -19,14 +20,26 @@ import { NodeSelection } from "prosemirror-state";
 
 type PluginState = "module" | "loading" | "preview" | "static";
 
+/** 视图的可选项（同步样板的引用块用）。 */
+export interface PluginViewOptions {
+  /** 左上角小标的文字；不给就按插件区块的「名字 · 插件」（核心区块不画）。 */
+  readonly tag?: ((node: Node) => string) | undefined;
+  /** 小标的文字会变（样板列表取回来了）：订阅，变了重画；返回退订函数。 */
+  readonly subscribe?: ((listener: () => void) => () => void) | undefined;
+  /** 预览是空的时候的提示。 */
+  readonly emptyText?: string | undefined;
+}
+
 /** 插件区块视图。 */
 export class PluginBlockView implements NodeView {
   readonly dom: HTMLElement;
   private readonly body: HTMLElement;
+  private readonly tag: HTMLElement | null = null;
   private node: Node;
   private selected = false;
   private module: BlockEditorDefinition | null | undefined;
   private readonly unsubscribe: () => void;
+  private readonly unsubscribeTag: () => void;
   private destroyed = false;
 
   constructor(
@@ -36,15 +49,17 @@ export class PluginBlockView implements NodeView {
     private readonly context: ViewContext,
     private readonly codec: Codec,
     private readonly definition: BlockDefinition,
+    private readonly options: PluginViewOptions = {},
   ) {
     this.node = node;
     this.dom = el("div", "npe-plugin");
     this.dom.dataset.block = definition.name;
-    if (isPluginBlock(definition)) {
-      const tag = el("span", "npe-plugin__tag", `${definition.title} · 插件`);
-      tag.setAttribute("contenteditable", "false");
-      this.dom.appendChild(tag);
+    if (options.tag || isPluginBlock(definition)) {
+      this.tag = el("span", "npe-plugin__tag", this.tagText());
+      this.tag.setAttribute("contenteditable", "false");
+      this.dom.appendChild(this.tag);
     }
+    this.unsubscribeTag = options.subscribe?.(() => this.renderTag()) ?? (() => {});
     this.body = el("div", "npe-plugin__body");
     this.body.setAttribute("contenteditable", "false");
     this.dom.appendChild(this.body);
@@ -78,6 +93,7 @@ export class PluginBlockView implements NodeView {
   update(node: Node): boolean {
     if (node.type !== this.node.type) return false;
     this.node = node;
+    this.renderTag();
     this.render();
     return true;
   }
@@ -110,7 +126,18 @@ export class PluginBlockView implements NodeView {
   destroy(): void {
     this.destroyed = true;
     this.unsubscribe();
+    this.unsubscribeTag();
     render(null, this.body);
+  }
+
+  private tagText(): string {
+    return this.options.tag ? this.options.tag(this.node) : `${this.definition.title} · 插件`;
+  }
+
+  private renderTag(): void {
+    if (this.destroyed || !this.tag) return;
+    const text = this.tagText();
+    if (this.tag.textContent !== text) this.tag.textContent = text;
   }
 
   private refresh(): void {
@@ -159,6 +186,7 @@ export class PluginBlockView implements NodeView {
       node: this.node,
       pos: this.getPos,
       selected: this.selected,
+      emptyText: this.options.emptyText,
     });
     const module = this.module;
     render(module ? h(ModuleEdit, { module, props }) : props.preview(), this.body);
@@ -180,7 +208,12 @@ export function usesPluginView(definition: BlockDefinition): boolean {
 }
 
 /** 工厂（给 nodeViews 表）。 */
-export function pluginView(context: ViewContext, codec: Codec, definition: BlockDefinition) {
+export function pluginView(
+  context: ViewContext,
+  codec: Codec,
+  definition: BlockDefinition,
+  options?: PluginViewOptions,
+) {
   return (node: Node, view: EditorView, getPos: () => number | undefined) =>
-    new PluginBlockView(node, view, getPos, context, codec, definition);
+    new PluginBlockView(node, view, getPos, context, codec, definition, options);
 }

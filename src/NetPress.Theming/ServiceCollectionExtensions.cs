@@ -63,6 +63,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<ITemplateOverrideStore, TemplateOverrideStore>();
             shell.AddScoped<IThemeFileCatalog, ThemeFileCatalog>();
             shell.AddSingleton<IContentTemplates>(static shellServices => new ContentTemplates(shellServices.GetRequiredService<ThemeRuntime>()));
+            shell.AddSingleton<Blocks.IBlockPatternSource>(static shellServices => new ThemePatternSource(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddScoped<IThemeSettingsStore, ThemeSettingsStore>();
             shell.AddScoped<RegionStore>();
             shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());

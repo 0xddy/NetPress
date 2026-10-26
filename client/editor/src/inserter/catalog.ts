@@ -72,10 +72,18 @@ export function categoryLabel(category: string): string {
   return CATEGORY_LABELS[category] ?? category;
 }
 
-/** 能从插入器里直接插的区块：只能出现在特定父级里的（栏、列表项）不列，它们由所在容器的限定给出。 */
+/** 定义声明了 `supports.inserter: false` 的（同步样板的引用块，由「样板」页签插）不进插入器与斜杠菜单；没声明算进。 */
+export function inInserter(definition: Pick<BlockDefinition, "supports">): boolean {
+  return definition.supports?.inserter !== false;
+}
+
+/**
+ * 能从插入器里直接插的区块：只能出现在特定父级里的（栏、列表项）不列，它们由所在容器的限定给出；
+ * 声明了不进插入器的也不列。斜杠菜单用的是同一份目录。
+ */
 export function buildCatalog(definitions: readonly BlockDefinition[]): CatalogItem[] {
   return definitions
-    .filter((d) => !d.parent || d.parent.length === 0)
+    .filter((d) => (!d.parent || d.parent.length === 0) && inInserter(d))
     .flatMap((definition) => catalogItems(definition));
 }
 

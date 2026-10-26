@@ -967,6 +967,9 @@ public sealed class BlockSupportsResponse
 
     /// <summary>自定义 class。</summary>
     public bool ClassName { get; set; }
+
+    /// <summary>是否出现在插入器与斜杠菜单里。</summary>
+    public bool Inserter { get; set; } = true;
 }
 
 /// <summary>一个可选的区块样式。</summary>
@@ -1048,6 +1051,63 @@ public sealed class BlockPaletteResponse
 
     /// <summary>间距。</summary>
     public IReadOnlyList<ThemePresetResponse> Spacing { get; set; } = [];
+}
+
+/// <summary>插入器里的一个样板。</summary>
+public sealed class PatternResponse
+{
+    /// <summary>名字：<c>命名空间/名字</c>；用户样板是 <c>user/{id}</c>。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    public string Title { get; set; } = "";
+
+    /// <summary>说明。</summary>
+    public string? Description { get; set; }
+
+    /// <summary>分类名。</summary>
+    public IReadOnlyList<string> Categories { get; set; } = [];
+
+    /// <summary>搜索关键词。</summary>
+    public IReadOnlyList<string> Keywords { get; set; } = [];
+
+    /// <summary>来源：<c>theme</c>、<c>plugin</c>、<c>user</c>。</summary>
+    public string Source { get; set; } = "plugin";
+
+    /// <summary>是否同步样板（插进去是 <c>core/pattern-ref</c> 引用）。</summary>
+    public bool Synced { get; set; }
+
+    /// <summary>用户样板的内容 ID；别的来源为 <see langword="null"/>。</summary>
+    public long? Id { get; set; }
+
+    /// <summary>区块树。</summary>
+    public BlockTree Content { get; set; } = BlockTree.Empty;
+}
+
+/// <summary>样板分类。</summary>
+public sealed class PatternCategoryResponse
+{
+    /// <summary>分类名。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>说明。</summary>
+    public string? Description { get; set; }
+
+    /// <summary>用户样板分类法里同名术语的 ID；没有为 <see langword="null"/>。</summary>
+    public long? TermId { get; set; }
+}
+
+/// <summary><c>GET /patterns</c> 的结果。</summary>
+public sealed class PatternsResponse
+{
+    /// <summary>样板。</summary>
+    public IReadOnlyList<PatternResponse> Items { get; set; } = [];
+
+    /// <summary>分类。</summary>
+    public IReadOnlyList<PatternCategoryResponse> Categories { get; set; } = [];
 }
 
 /// <summary>要解析的嵌入地址。</summary>
@@ -1171,6 +1231,25 @@ public sealed class PluginSourceInstallRequest
 
     /// <summary>只用这个源（名字）；空为全部源。</summary>
     public string? Source { get; set; }
+
+    /// <summary>期望的包文件 SHA-256；给了就比对。</summary>
+    public string? Sha256 { get; set; }
+
+    /// <summary>越过审计里的错误继续安装（签名与哈希的错误不能越过）。</summary>
+    public bool Force { get; set; }
+
+    /// <summary>装完顺带启用。</summary>
+    public bool Enable { get; set; }
+
+    /// <summary>查插件源的漏洞库。</summary>
+    public bool Audit { get; set; } = true;
+}
+
+/// <summary>从地址安装：地址指向一个 .nupkg 静态文件，由服务器下载。</summary>
+public sealed class PluginUrlInstallRequest
+{
+    /// <summary>包文件的地址（http / https 的完整地址）。</summary>
+    public string Url { get; set; } = "";
 
     /// <summary>期望的包文件 SHA-256；给了就比对。</summary>
     public string? Sha256 { get; set; }
@@ -1855,12 +1934,14 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(BlockRenderRequest))]
 [JsonSerializable(typeof(BlockRenderResponse))]
 [JsonSerializable(typeof(BlockPaletteResponse))]
+[JsonSerializable(typeof(PatternsResponse))]
 [JsonSerializable(typeof(EmbedRequest))]
 [JsonSerializable(typeof(EmbedResponse))]
 [JsonSerializable(typeof(PageResponse<SearchHit>))]
 [JsonSerializable(typeof(PluginsResponse))]
 [JsonSerializable(typeof(PluginInstallResponse))]
 [JsonSerializable(typeof(PluginSourceInstallRequest))]
+[JsonSerializable(typeof(PluginUrlInstallRequest))]
 [JsonSerializable(typeof(PluginPackageResponse[]))]
 [JsonSerializable(typeof(InstalledPluginResponse[]))]
 [JsonSerializable(typeof(PluginUpdatesResponse))]
@@ -1878,6 +1959,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(ThemeResponse[]))]
 [JsonSerializable(typeof(ThemeInstallResponse))]
 [JsonSerializable(typeof(ThemeSourceInstallRequest))]
+[JsonSerializable(typeof(ThemeUrlInstallRequest))]
 [JsonSerializable(typeof(InstalledThemeResponse[]))]
 [JsonSerializable(typeof(ThemeUpdatesResponse))]
 [JsonSerializable(typeof(ThemeRequirementResponse[]))]

@@ -1,0 +1,126 @@
+/**
+ * 样板的文档操作（纯 ProseMirror 命令）：插样板、把选中的区块换成同步样板、脱离同步。
+ * 都是一个事务（撤销一步回去）；界面在 inserter/ 与 toolbar/ 里。
+ */
+import type { Block, BlockTree } from "@netpress/editor-sdk";
+import { Fragment, type Node } from "prosemirror-model";
+import { Selection, type Command, type Transaction } from "prosemirror-state";
+import { insertionPoint } from "../canvas/blocks";
+import { nodeName } from "../schema/schema";
+import { blockOf, blocksToNodes, type Codec } from "../serialize/json";
+import { PATTERN_REF, type PatternInfo } from "./service";
+
+/** 区块的深拷贝，去掉 id（补 id 插件重发；同一个样板插两次也不撞）。 */
+export function copyBlocks(blocks: readonly Block[]): Block[] {
+  const strip = (block: Block): Block => {
+    const { children, ...rest } = block;
+    return children ? { ...rest, id: "", children: children.map(strip) } : { ...rest, id: "" };
+  };
+  return (JSON.parse(JSON.stringify(blocks)) as Block[]).map(strip);
+}
+
+/** 指向样板的引用块；schema 里没有这种节点（离线用的本地镜像）给 null。 */
+export function patternRefNode(codec: Codec, ref: number): Node | null {
+  const type = codec.schema.nodes[nodeName(PATTERN_REF)];
+  return type ? type.create({ ref }) : null;
+}
+
+/** 是不是同步样板的引用块。 */
+export function isPatternRef(node: Node): boolean {
+  return node.type.name === nodeName(PATTERN_REF);
+}
+
+/** 样板插进来是哪些节点：同步样板是一个引用块，别的是内容的副本（不认识的类型照树里的规矩进未知节点）。 */
+export function patternNodes(codec: Codec, pattern: PatternInfo): Node[] {
+  if (pattern.synced && pattern.id !== null) {
+    const ref = patternRefNode(codec, pattern.id);
+    if (ref) return [ref];
+  }
+  return blocksToNodes(codec, copyBlocks(pattern.content.blocks));
+}
+
+/** 选区里的区块（创建样板时发给服务端）：[from, to) 是同一个父节点里的几个完整区块。 */
+export function spanBlocks(codec: Codec, doc: Node, from: number, to: number): Block[] {
+  const blocks: Block[] = [];
+  doc.slice(from, to).content.forEach((node) => blocks.push(blockOf(codec, node)));
+  return blocks;
+}
+
+/** 把 [from, to)（同一父节点里的完整区块，或一个位置）换成这些节点，选中换进来的第一块。放不下给 false。 */
+function replaceRange(tr: Transaction, from: number, to: number, nodes: readonly Node[]): boolean {
+  if (nodes.length === 0) return false;
+  const $from = tr.doc.resolve(from);
+  const $to = tr.doc.resolve(to);
+  if ($from.parent !== $to.parent) return false;
+  const fragment = Fragment.from(nodes);
+  if (!$from.parent.canReplace($from.index(), $to.index(), fragment)) return false;
+  tr.replaceWith(from, to, fragment);
+  const $start = tr.doc.resolve(from);
+  tr.setSelection(Selection.findFrom($start, 1) ?? Selection.near($start));
+  tr.scrollIntoView();
+  return true;
+}
+
+/** 在插入点插样板（插入器的「样板」页签）：位置规则与插区块相同（见 insertionPoint）。 */
+export function insertPattern(codec: Codec, pattern: PatternInfo, at?: number): Command {
+  return (state, dispatch) => {
+    const point = insertionPoint(state, at);
+    const tr = state.tr;
+    if (!replaceRange(tr, point.from, point.to, patternNodes(codec, pattern))) return false;
+    dispatch?.(tr);
+    return true;
+  };
+}
+
+/** 把 [from, to) 换成指向样板的引用块（创建同步样板之后）。 */
+export function replaceWithPatternRef(
+  codec: Codec,
+  from: number,
+  to: number,
+  ref: number,
+): Command {
+  return (state, dispatch) => {
+    const node = patternRefNode(codec, ref);
+    const tr = state.tr;
+    if (!node || !replaceRange(tr, from, to, [node])) return false;
+    dispatch?.(tr);
+    return true;
+  };
+}
+
+/** 脱离同步：把 pos 上的引用块换成原样板区块的副本；原样板是空的就换成一个空段落。 */
+export function detachPatternRef(codec: Codec, pos: number, tree: BlockTree): Command {
+  return (state, dispatch) => {
+    const node = state.doc.nodeAt(pos);
+    if (!node || !isPatternRef(node)) return false;
+    let nodes = blocksToNodes(codec, copyBlocks(tree.blocks));
+    const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
+    if (nodes.length === 0 && paragraph) nodes = [paragraph.create()];
+    const tr = state.tr;
+    if (!replaceRange(tr, pos, pos + node.nodeSize, nodes)) return false;
+    dispatch?.(tr);
+    return true;
+  };
+}
+
+/**
+ * 找引用块现在的位置（读原样板是异步的，回来时文档可能变了）：先看原来的位置，不对就按区块 id 找。
+ * 找不到给 null。
+ */
+export function findPatternRef(doc: Node, id: unknown, ref: unknown, hint: number): number | null {
+  const same = (node: Node | null | undefined) =>
+    node !== null &&
+    node !== undefined &&
+    isPatternRef(node) &&
+    node.attrs.ref === ref &&
+    (id === null || id === undefined || node.attrs.id === id);
+  if (hint >= 0 && hint < doc.content.size && same(doc.nodeAt(hint))) return hint;
+  if (id === null || id === undefined) return null;
+  let found: number | null = null;
+  doc.descendants((node, pos) => {
+    if (found !== null) return false;
+    if (same(node)) found = pos;
+    return found === null;
+  });
+  return found;
+}

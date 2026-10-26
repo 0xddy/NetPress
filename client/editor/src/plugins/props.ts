@@ -26,6 +26,8 @@ export interface EditPropsOptions {
   /** 节点现在的位置（节点视图给 getPos，检查器给当前区块的 pos）。 */
   readonly pos: () => number | undefined;
   readonly selected: boolean;
+  /** 预览是空的时候的提示；不给用预览框的缺省说法。 */
+  readonly emptyText?: string | undefined;
 }
 
 /** 绑定了当前属性的预览元素。 */
@@ -33,9 +35,10 @@ function PreviewOf(props: {
   readonly client: PreviewClient;
   readonly block: Block;
   readonly title: string;
+  readonly emptyText?: string | undefined;
 }) {
   const state = useServerPreview(props.client, props.block);
-  return h(ServerPreview, { state, title: props.title });
+  return h(ServerPreview, { state, title: props.title, emptyText: props.emptyText });
 }
 
 /** 节点的属性（按定义顺序，缺的用缺省；内容属性也带上）。 */
@@ -87,7 +90,13 @@ export function blockEditProps(options: EditPropsOptions): BlockEditProps {
     },
     selected: options.selected,
     preview: () =>
-      h(PreviewOf, { client: plugins.preview, block, title: definition.title, key: block.id }),
+      h(PreviewOf, {
+        client: plugins.preview,
+        block,
+        title: definition.title,
+        emptyText: options.emptyText,
+        key: block.id,
+      }),
     context: plugins.host,
     definition: {
       name: definition.name,

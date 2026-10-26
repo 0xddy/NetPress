@@ -56,6 +56,28 @@ public static class Problems
     public static IResult BadRequest(string detail, IReadOnlyList<string>? errors = null) =>
         Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "请求不合法", detail: detail, extensions: errors is { Count: > 0 } ? new Dictionary<string, object?> { ["errors"] = errors } : null);
 
+    /// <summary>400：从地址安装时包的地址不合法（<c>code</c> 为 <c>url</c>，同安装器的发现代码）。</summary>
+    /// <param name="detail">说明。</param>
+    /// <returns>结果。</returns>
+    public static IResult InvalidPackageUrl(string detail) =>
+        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "请求不合法", detail: detail, extensions: new Dictionary<string, object?> { ["code"] = "url" });
+
+    /// <summary>从地址安装的请求体里的地址：http / https 的完整地址才算数。</summary>
+    /// <param name="text">地址。</param>
+    /// <param name="url">解析出的地址。</param>
+    /// <returns>合法为 <see langword="true"/>。</returns>
+    public static bool TryPackageUrl(string? text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Uri? url)
+    {
+        url = null;
+        if (string.IsNullOrWhiteSpace(text) || !Uri.TryCreate(text.Trim(), UriKind.Absolute, out var parsed) || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
+        {
+            return false;
+        }
+
+        url = parsed;
+        return true;
+    }
+
     /// <summary>422：校验没通过或被钩子否决。</summary>
     /// <param name="messages">原因。</param>
     /// <returns>结果。</returns>

@@ -24,7 +24,7 @@ public enum PluginAuditSeverity
 
 /// <summary>一条审计发现。</summary>
 /// <param name="Severity">严重程度。</param>
-/// <param name="Code">代码：<c>host-version</c>、<c>dependency-missing</c>、<c>dependency-version</c>、<c>conflict</c>、<c>sdk-version</c>、<c>shared-copy</c>、<c>vulnerability</c>、<c>signature</c>、<c>hash</c>、<c>manifest</c>、<c>layout</c>、<c>too-large</c>、<c>runtime-install-disabled</c>、<c>audit-unavailable</c>。</param>
+/// <param name="Code">代码：<c>host-version</c>、<c>dependency-missing</c>、<c>dependency-version</c>、<c>conflict</c>、<c>sdk-version</c>、<c>shared-copy</c>、<c>vulnerability</c>、<c>signature</c>、<c>hash</c>、<c>manifest</c>、<c>layout</c>、<c>too-large</c>、<c>runtime-install-disabled</c>、<c>audit-unavailable</c>；从地址安装还有 <c>url</c>、<c>private-address</c>、<c>download</c>。</param>
 /// <param name="Message">说明。</param>
 public sealed record PluginAuditFinding(PluginAuditSeverity Severity, string Code, string Message);
 
@@ -97,7 +97,7 @@ public sealed class InstalledPackageInfo
     /// <summary>安装时间。</summary>
     public DateTimeOffset InstalledAt { get; set; }
 
-    /// <summary>来源：上传为 <c>upload</c>，否则插件源的名字。</summary>
+    /// <summary>来源：上传为 <c>upload</c>，从地址安装为（去掉用户信息的）地址，否则插件源的名字。</summary>
     public string Source { get; set; } = "upload";
 
     /// <summary>签名证书主题；未签名为 <see langword="null"/>。</summary>
@@ -120,7 +120,7 @@ public sealed class InstalledPackageInfo
 internal sealed partial class InstalledPackageJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// 插件包安装器：上传或从插件源取 nupkg → 哈希与签名 → 清单 → 审计（宿主版本、依赖、冲突、SDK 版本、共享程序集副本、漏洞库）→
+/// 插件包安装器：上传、从插件源或从地址取 nupkg → 哈希与签名 → 清单 → 审计（宿主版本、依赖、冲突、SDK 版本、共享程序集副本、漏洞库）→
 /// 解包到 <c>{Plugins:InstallDirectory}/{id}/{version}/</c>（主程序集与私有依赖平铺在根，<c>wwwroot</c> 等原样）→ 刷新插件目录。
 /// 安装不等于启用：启用走站点描述（<c>plugin enable</c> / 管理 API）。
 /// 落盘、取包、签名、程序集审计与解包走共用的 <see cref="PackagePipeline"/>；多实例同步（<see cref="IPackageSynchronizer.SyncAsync"/>）只认合法插件 ID 的行（主题包共用 <c>plugin_packages</c>）。
@@ -141,6 +141,17 @@ public interface IPluginInstaller : IPackageSynchronizer
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>
     Task<PluginInstallResult> InstallAsync(string packageId, string? version = null, PluginInstallOptions? options = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 从地址安装：下载地址指向的 .nupkg 静态文件（<see cref="PackagePipeline.DownloadAsync"/>：只认 http / https，缺省不连本机与内网地址，
+    /// 期望哈希取 <see cref="PluginInstallOptions.ExpectedSha256"/>），再同上传的包一样审计、解包。来源记成地址（没有源可以查更新）。
+    /// 先做前置检查：不可变部署或没有安装目录时不下载。
+    /// </summary>
+    /// <param name="url">包文件的地址。</param>
+    /// <param name="options">选项（<see cref="PluginInstallOptions.Source"/> 不用）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果；下载失败的码见 <see cref="PackagePipeline.DownloadAsync"/>。</returns>
+    Task<PluginInstallResult> InstallFromUrlAsync(Uri url, PluginInstallOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>在配置的插件源里搜索。</summary>
     /// <param name="query">关键词。</param>
@@ -199,6 +210,20 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
         }
 
         using var spooled = await pipeline.FetchAsync(packageId, version, options.Source, options.ExpectedSha256, cancellationToken);
+        return await InstallSpooledAsync(spooled, options, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<PluginInstallResult> InstallFromUrlAsync(Uri url, PluginInstallOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        options ??= new PluginInstallOptions();
+        if (Precheck(fromStore: false) is { } refused)
+        {
+            return refused;
+        }
+
+        using var spooled = await pipeline.DownloadAsync(url, options.ExpectedSha256, cancellationToken);
         return await InstallSpooledAsync(spooled, options, cancellationToken);
     }
 

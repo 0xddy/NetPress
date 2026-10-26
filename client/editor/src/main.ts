@@ -14,6 +14,7 @@ import { createPreviewClient } from "@netpress/editor-sdk";
 import { createAutosave, interceptPreview, type Autosave } from "./autosave/autosave";
 import type { PluginSupport } from "./canvas/views";
 import { createMediaService, nullMediaService, type MediaService } from "./media/service";
+import { createPatternService, nullPatternService, type PatternService } from "./patterns/service";
 import { createModuleRegistry } from "./plugins/modules";
 import { createAnnouncer } from "./ui/announce";
 import { EditorShell } from "./ui/EditorShell";
@@ -41,6 +42,8 @@ export interface EditorOptions {
   readonly content?: { readonly id: number | null; readonly type: string | null } | undefined;
   /** 插件区块的依赖；不给就按上下文建（没有上下文就没有，插件区块画成静态占位）。测试里换成假的。 */
   readonly plugins?: PluginSupport | undefined;
+  /** 样板服务；不给就按上下文建（没有上下文用空服务）。测试里换成假的。 */
+  readonly patterns?: PatternService | undefined;
 }
 
 /** 按宿主上下文建插件区块的依赖。 */
@@ -92,11 +95,20 @@ export function createEditor(
       : nullMediaService);
   const plugins =
     options.plugins ?? (context ? createPluginSupport(context, options.content) : undefined);
+  const patterns =
+    options.patterns ??
+    (context
+      ? createPatternService(context, {
+          contentId: options.content?.id ?? null,
+          contentType: options.content?.type ?? null,
+        })
+      : nullPatternService);
   const canvas = createCanvas(canvasHost, {
     definitions,
     tree: readTree(textarea),
     media,
     plugins,
+    patterns,
     announce: announcer.announce,
     onChange(tree) {
       if (!textarea) return;

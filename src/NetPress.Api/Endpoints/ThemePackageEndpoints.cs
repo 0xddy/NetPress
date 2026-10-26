@@ -14,7 +14,7 @@ using NuGet.Versioning;
 namespace NetPress.Api.Endpoints;
 
 /// <summary>
-/// <c>/api/v1/admin/themes</c> 下的主题包（<c>site:themes</c>）：上传安装、从主题源安装、同 ID 已装时用暂存的包替换或丢弃、
+/// <c>/api/v1/admin/themes</c> 下的主题包（<c>site:themes</c>）：上传安装、从主题源安装、从地址安装、同 ID 已装时用暂存的包替换或丢弃、
 /// 删除装进安装根的主题、搜索主题源、已安装列表、检查与执行更新。都走宿主的 <see cref="IThemeInstaller"/>（签名、哈希、大小上限、不可变部署、源都读 <c>Plugins:*</c>）。
 /// 包里带程序集等于在站点上执行代码，所以上传者还要有 <c>site:plugins</c>（<see cref="ThemeInstallOptions.AllowAssembly"/>）。
 /// 装了不等于启用；更新的是当前主题链上的主题时安装器重建 Shell（结果的 <c>shell</c>）。成功的安装、替换、更新与删除写审计日志。
@@ -43,6 +43,9 @@ internal static class ThemePackageEndpoints
             .DisableAntiforgery()
             .WithPackageUploadLimit();
         themes.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallThemePackageFromSource").WithSummary("从主题源安装（id 即主题 ID，version、source、sha256、force、replace、audit）；源里没有 404");
+        themes.MapPost("/install-from-url", InstallFromUrlAsync)
+            .WithName("InstallThemePackageFromUrl")
+            .WithSummary("从地址安装（url 为 zip 或 nupkg 静态文件的 http / https 地址，sha256、force、replace、audit）：结果同上传安装；地址不合法 400（code url），缺省不从本机与内网地址下载（Plugins:AllowPrivatePackageUrls），被拒（private-address）与下载失败（download）422");
         themes.MapPost("/install/{pending}/replace", ReplaceAsync).WithName("ReplaceInstalledTheme").WithSummary("使用上传的版本替换已安装版本（409 给的 pendingId）；暂存已过期 404");
         themes.MapDelete("/install/{pending}", DiscardAsync).WithName("DiscardPendingTheme").WithSummary("取消并返回：丢掉暂存的包；不存在 404");
         themes.MapDelete("/{id}/package", DeleteAsync).WithName("DeleteThemePackage").WithSummary("删除装进安装根的主题（只删文件；deleteData=true 连它的设置、模板覆盖与区域一起删）：随部署的、当前主题、当前主题的父主题、文件被占用 409，没装 404，不可变部署 403");
@@ -159,6 +162,38 @@ internal static class ThemePackageEndpoints
             AllowAssembly = await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken),
         };
         var result = await installer.InstallAsync(body.Id.Trim(), string.IsNullOrWhiteSpace(body.Version) ? null : body.Version, options, cancellationToken);
+        return await CompleteAsync(http, installer, result, InstallFailedMessage);
+    }
+
+    /// <summary>从地址安装（地址指向一个 zip 或 nupkg 静态文件）；地址不合法 400（<c>code</c> 为 <c>url</c>），其余同上传安装。</summary>
+    /// <param name="http">当前请求。</param>
+    /// <param name="body">地址与选项。</param>
+    /// <param name="installer">安装器。</param>
+    /// <param name="checker">能力判定（带程序集要 <c>site:plugins</c>）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>安装结果。</returns>
+    private static async Task<IResult> InstallFromUrlAsync(HttpContext http, ThemeUrlInstallRequest body, IThemeInstaller installer, ICapabilityChecker checker, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (!Problems.TryPackageUrl(body.Url, out var url))
+        {
+            return Problems.InvalidPackageUrl("url 要是 http:// 或 https:// 开头的完整地址");
+        }
+
+        var options = new ThemeInstallOptions
+        {
+            ExpectedSha256 = body.Sha256,
+            Force = body.Force,
+            Replace = body.Replace,
+            Audit = body.Audit,
+            AllowAssembly = await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken),
+        };
+        var result = await installer.InstallFromUrlAsync(url, options, cancellationToken);
+        if (result.Errors.FirstOrDefault(static f => f.Code == "url") is { } invalid)
+        {
+            return Problems.InvalidPackageUrl(invalid.Message);
+        }
+
         return await CompleteAsync(http, installer, result, InstallFailedMessage);
     }
 

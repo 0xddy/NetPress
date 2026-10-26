@@ -116,7 +116,8 @@ public sealed class BlocksApiTests
                 "padding": false,
                 "margin": [],
                 "anchor": true,
-                "className": true
+                "className": true,
+                "inserter": true
               },
               "parent": [],
               "providesContext": [],

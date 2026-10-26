@@ -130,19 +130,19 @@ public sealed class CoreBlockDefinitionTests
     };
 
     [Fact]
-    public void 十九个核心区块的定义与编辑器镜像一致()
+    public void 二十个核心区块的定义与编辑器镜像一致()
     {
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
 
         // —— 步骤：名字、标题、分类与渲染方式 ——
-        Assert.Equal(19, registry.All.Count);
+        Assert.Equal(20, registry.All.Count);
         Assert.Equal(CoreBlocks.Names, registry.All.Select(static d => d.Name).ToList());
         Assert.All(registry.All, static d => Assert.False(string.IsNullOrWhiteSpace(d.Title)));
         Assert.All(registry.All, static d => Assert.Contains(d.Category, new[] { "text", "media", "design", "embed" }, StringComparer.Ordinal));
         Assert.All(registry.All, static d => Assert.Equal("netpress", d.PluginId));
 
-        // 19 个全部有 C# 渲染器（第 3 周把图集、视频、嵌入、表格、按钮组、按钮也补齐了；经典编辑器的 core/freeform 后加），没有一个是「不渲染」
+        // 20 个全部有 C# 渲染器（第 3 周把图集、视频、嵌入、表格、按钮组、按钮也补齐了；经典编辑器的 core/freeform、同步样板的 core/pattern-ref 后加），没有一个是「不渲染」
         Assert.Equal(
             CoreBlocks.Names.Order(StringComparer.Ordinal),
             registry.All.Where(static d => d.Render.Kind == BlockRenderKind.Renderer).Select(static d => d.Name).Order(StringComparer.Ordinal));
@@ -193,7 +193,9 @@ public sealed class CoreBlockDefinitionTests
         Assert.Equal(["wide", "full"], registry.Find("core/columns")!.Supports.Align);
         var group = registry.Find("core/group")!.Supports;
         Assert.Equal((true, true, true, true), (group.BackgroundColor, group.TextColor, group.Padding, group.Anchor));
-        Assert.All(registry.All, static d => Assert.True(d.Supports.ClassName));
+        // 同步样板的引用不包元素，没有自定义 class，也不进插入器；别的都有自定义 class、都进插入器
+        Assert.All(registry.All.Where(static d => d.Name != PatternContent.RefBlock), static d => Assert.True(d.Supports.ClassName && d.Supports.Inserter));
+        Assert.Equal((false, false), (registry.Find(PatternContent.RefBlock)!.Supports.ClassName, registry.Find(PatternContent.RefBlock)!.Supports.Inserter));
     }
 }
 
@@ -478,7 +480,7 @@ public sealed class BlockManifestTests
             Assert.Equal(Path.Combine(root, "blocks", "card", "render.liquid"), card.Render.Template);
 
             // 核心区块照样在，抢名字的与名字不合法的都被跳过
-            Assert.Equal(20, scanned.All.Count);
+            Assert.Equal(21, scanned.All.Count);
             Assert.Equal("netpress", scanned.Find("core/paragraph")!.PluginId);
         }
         finally
@@ -546,8 +548,8 @@ public sealed class BlockDispatcherTests
         // SupportedTypes 跟着注册表走
         Assert.DoesNotContain("core/separator", renderer.SupportedTypes);
         Assert.Contains("core/paragraph", renderer.SupportedTypes);
-        Assert.Equal(18, renderer.SupportedTypes.Count);
-        Assert.Equal(19, new CoreBlockRenderer().SupportedTypes.Count);
+        Assert.Equal(19, renderer.SupportedTypes.Count);
+        Assert.Equal(20, new CoreBlockRenderer().SupportedTypes.Count);
 
         // —— 步骤：渲染前补缺省值与迁移，属性读不出来的区块不输出 ——
         var versioned = new BlockRegistry();

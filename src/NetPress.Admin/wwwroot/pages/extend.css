@@ -106,6 +106,8 @@
 .pg-upload__form { display: inline-flex; flex-direction: column; margin: 30px; border: 1px solid var(--npa-border); background: var(--npa-surface-subtle); text-align: left; }
 .pg-upload__row { display: flex; align-items: center; justify-content: space-between; gap: 30px; }
 .pg-upload__row > input[type="file"] { margin: 0; padding: 30px 0 30px 30px; background: transparent; }
+/* 「从地址安装」的灰底框：地址框占文件框的位置（上下同样留 30），窄屏跟着缩 */
+.pg-upload__row > .pg-upload__url { width: min(30em, 60vw); min-width: 0; margin: 30px 0 30px 30px; }
 .pg-upload__row > .np-btn { margin-right: 30px; }
 .pg-upload__opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 12px 30px; border-top: 1px solid var(--npa-border); }
 .pg-upload__opts .np-check { margin: 0; }

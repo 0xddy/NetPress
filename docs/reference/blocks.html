@@ -15,7 +15,7 @@
 <h1>区块参考</h1>
 <p class="lead">核心区块的名字、属性 schema（类型与缺省值）、内容模型与 supports。由 <code>netpress docs reference</code> 从区块子系统的核心定义生成。</p>
 
-<p>核心区块 19 个（18「核心区块」），全部服务端渲染。存储格式见 18「区块树」；插件区块用 <code>shell.Blocks.Add</code> 登记，写法见<a href="../guide/writing-a-block.html">怎么写一个区块</a>。编辑器在运行时从 <code>GET /api/v1/blocks</code> 取同一份定义（含插件的）。</p>
+<p>核心区块 20 个（18「核心区块」），全部服务端渲染。存储格式见 18「区块树」；插件区块用 <code>shell.Blocks.Add</code> 登记，写法见<a href="../guide/writing-a-block.html">怎么写一个区块</a>。编辑器在运行时从 <code>GET /api/v1/blocks</code> 取同一份定义（含插件的）。</p>
 <div class="tbl-wrap"><table>
   <tr><th>区块</th><th>属性</th><th>内容</th><th>supports</th></tr>
   <tr id="core/paragraph"><td><code>core/paragraph</code><br>段落（text）</td><td><code>text</code> richtext = <code>&quot;&quot;</code>（文字）<br><code>align</code> enum [left | center | right] = <code>&quot;left&quot;</code>（对齐）<br><code>dropCap</code> boolean = <code>false</code>（首字下沉）</td><td>inline（text）</td><td>—</td></tr>
@@ -37,6 +37,7 @@
   <tr id="core/table"><td><code>core/table</code><br>表格（text）</td><td><code>rows</code> list&lt;record&gt; = <code>[]</code>（行）<br><code>hasHeader</code> boolean = <code>false</code>（有表头）<br><code>caption</code> richtext = <code>&quot;&quot;</code>（说明）</td><td>无</td><td>—</td></tr>
   <tr id="core/html"><td><code>core/html</code><br>HTML（text）</td><td><code>html</code> text = <code>&quot;&quot;</code>（HTML）</td><td>无</td><td>—</td></tr>
   <tr id="core/freeform"><td><code>core/freeform</code><br>经典（text）</td><td><code>html</code> text = <code>&quot;&quot;</code>（HTML）</td><td>无</td><td>—</td></tr>
+  <tr id="core/pattern-ref"><td><code>core/pattern-ref</code><br>同步样板（design）</td><td><code>ref</code> wholenumber 1–（样板）</td><td>无</td><td>不许自定义类</td></tr>
 </table></div>
 
 </article></main>

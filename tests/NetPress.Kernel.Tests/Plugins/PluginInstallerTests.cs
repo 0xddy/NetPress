@@ -1,4 +1,10 @@
+using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Tests.Shells;
 using NetPress.Shells;
@@ -9,7 +15,8 @@ namespace NetPress.Kernel.Tests.Plugins;
 /// <summary>
 /// 插件包安装器：上传安装并启用（同一版本重复安装覆盖）；安装校验——哈希、布局、清单、大小上限不落盘，审计（宿主版本、依赖、冲突）阻止而 Force 越过、
 /// 共享程序集的私有副本只警告且不解包，要求签名与不可变部署拒绝；本地插件源的搜索与安装、卸载（启用着的先停用、卸载后目录与目录项消失）与已安装目录的问题；
-/// 卸载时调用入口类的卸载回调（删数据与不删数据、回调抛异常照样删包只记日志）。
+/// 卸载时调用入口类的卸载回调（删数据与不删数据、回调抛异常照样删包只记日志）；从地址安装（本机起静态文件服务器：内网地址缺省拒绝、跳转到内网也拒绝、
+/// 放开后跟着跳转装上、404、声明超限、哈希不符）。
 /// </summary>
 public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin>
 {
@@ -239,6 +246,64 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
     }
 
     [Fact]
+    public async Task 从地址安装_内网地址缺省拒绝含跳转_放开后装上_下载失败超限与哈希不符()
+    {
+        // 本机起一个静态文件服务器（127.0.0.1，随机端口）：包、跳到包的地址、跳到另一个内网地址的地址、声明 10 GB 的包；没映射的路径 404
+        var root = NewRoot();
+        try
+        {
+            var package = TestPackages.Build();
+            await using var server = await StartPackageServerAsync(package);
+            var port = new Uri(server.Urls.First()).Port;
+            var url = (string path) => new Uri($"http://127.0.0.1:{port}/{path}");
+
+            await using var fixture = new ShellFixture();
+            await using var site = await CreateSiteAsync(fixture, root);
+            await using var open = await CreateSiteAsync(fixture, Path.Combine(root, "open"), static options => options.AllowPrivatePackageUrls = true);
+            var installer = Installer(site);
+
+            // —— 步骤：缺省不连本机与内网地址：连接时挡下（private-address），不落盘 ——
+            var refused = await installer.InstallFromUrlAsync(url("acme.nupkg"), cancellationToken: Ct);
+            Assert.False(refused.Succeeded);
+            Assert.Equal("private-address", Assert.Single(refused.Errors).Code);
+
+            // —— 步骤：入口地址当作公网时，跳转到另一个内网地址照样被挡（每一跳都在连接时核对）；不是 http / https 的地址是 url ——
+            site.HostServices.GetRequiredService<PackagePipeline>().TreatAsPublic = endpoint => endpoint.Port == port && endpoint.Address.Equals(IPAddress.Loopback);
+            var hop = await installer.InstallFromUrlAsync(url("hop.nupkg"), cancellationToken: Ct);
+            Assert.Equal("private-address", Assert.Single(hop.Errors).Code);
+            Assert.Contains("127.0.0.2", hop.Errors.Single().Message, StringComparison.Ordinal);
+            Assert.Equal("url", Assert.Single((await installer.InstallFromUrlAsync(new Uri("ftp://127.0.0.1/acme.nupkg"), cancellationToken: Ct)).Errors).Code);
+            Assert.Empty(installer.Installed());
+
+            // —— 步骤：打开 AllowPrivatePackageUrls 后装上：跟了跳转，来源记成给的地址（去掉用户信息） ——
+            var openInstaller = Installer(open);
+            var installed = await openInstaller.InstallFromUrlAsync(new Uri($"http://user:secret@127.0.0.1:{port}/latest.nupkg"), cancellationToken: Ct);
+            Assert.True(installed.Succeeded, Why(installed));
+            Assert.Equal(SampleId, installed.Id);
+            Assert.Equal(TestPackages.Sha256(package), installed.Sha256);
+            var record = Assert.Single(openInstaller.Installed());
+            Assert.Equal(url("latest.nupkg").ToString(), record.Source);
+
+            // —— 步骤：404 是 download（带状态码）；声明的 Content-Length 超过上限不下（too-large）；期望哈希不符是 hash ——
+            var missing = await openInstaller.InstallFromUrlAsync(url("missing.nupkg"), cancellationToken: Ct);
+            var notFound = Assert.Single(missing.Errors);
+            Assert.Equal("download", notFound.Code);
+            Assert.Contains("404", notFound.Message, StringComparison.Ordinal);
+
+            var huge = await openInstaller.InstallFromUrlAsync(url("huge.nupkg"), cancellationToken: Ct);
+            Assert.Equal("too-large", Assert.Single(huge.Errors).Code);
+
+            var mismatch = await openInstaller.InstallFromUrlAsync(url("acme.nupkg"), new PluginInstallOptions { ExpectedSha256 = new string('0', 64) }, Ct);
+            Assert.Equal("hash", Assert.Single(mismatch.Errors).Code);
+            Assert.Equal(TestPackages.Sha256(package), mismatch.Sha256);
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
     public async Task 卸载回调_删数据_不删数据_回调抛异常照样删包只记日志()
     {
         // 删包之前先临时加载入口类，在当前 Shell 的作用域里调 OnUninstallingAsync；deleteData 一路传到上下文，再逐个调 IPluginDataEraser
@@ -351,6 +416,34 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
     }
 
     private static IPluginInstaller Installer(TestSite site) => site.HostServices.GetRequiredService<IPluginInstaller>();
+
+    /// <summary>本机的小静态文件服务器（只听 127.0.0.1，随机端口）：<c>acme.nupkg</c> 是包，<c>latest.nupkg</c> 跳到它，<c>hop.nupkg</c> 跳到 127.0.0.2，<c>huge.nupkg</c> 声明 10 GB 后不发包体。</summary>
+    private static async Task<WebApplication> StartPackageServerAsync(byte[] package)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        var app = builder.Build();
+        app.MapGet("/acme.nupkg", () => Results.Bytes(package, "application/octet-stream"));
+        app.MapGet("/latest.nupkg", static () => Results.Redirect("/acme.nupkg"));
+        app.MapGet("/hop.nupkg", static (HttpContext http) => Results.Redirect($"http://127.0.0.2:{http.Connection.LocalPort}/acme.nupkg"));
+        app.MapGet("/huge.nupkg", static async (HttpContext http) =>
+        {
+            http.Response.ContentLength = 10L * 1024 * 1024 * 1024;
+            await http.Response.StartAsync(http.RequestAborted);
+            await http.Response.Body.FlushAsync(http.RequestAborted);   // 把响应头真正发出去
+            try
+            {
+                await Task.Delay(Timeout.Infinite, http.RequestAborted);   // 客户端看了响应头就断开
+            }
+            catch (OperationCanceledException)
+            {
+                // 连接断了
+            }
+        });
+        await app.StartAsync(Ct);
+        return app;
+    }
 
     private static async Task<PluginInstallResult> InstallAsync(IPluginInstaller installer, byte[] package, PluginInstallOptions? options = null)
     {

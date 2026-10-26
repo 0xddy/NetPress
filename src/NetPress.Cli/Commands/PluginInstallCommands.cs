@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NuGet.Versioning;
 
@@ -10,13 +11,20 @@ namespace NetPress.Cli.Commands;
 /// <summary>
 /// <c>netpress plugin install / uninstall / search / installed / sources</c>：插件包管理，走内核的 <see cref="IPluginInstaller"/>
 /// （哈希与签名、清单与布局、审计，再解包到 <c>{Plugins:InstallDirectory}/{id}/{version}/</c>）。
+/// <c>install</c> 的参数可以是本地 nupkg、<c>http://</c> / <c>https://</c> 开头的包地址（从地址安装，见 <see cref="IsUrlTarget"/>），或插件源里的包 ID。
 /// 安装不等于启用：装完要 <c>plugin enable</c>（或 <c>install --enable</c>）才会写进站点描述。
 /// </summary>
 internal static class PluginInstallCommands
 {
+    /// <summary>包参数是不是地址（<c>http://</c> 或 <c>https://</c> 开头，大小写不限）：是就从地址安装（<c>theme install</c> 也用）。</summary>
+    /// <param name="target">命令行上的包参数。</param>
+    /// <returns>是地址为 <see langword="true"/>。</returns>
+    public static bool IsUrlTarget(string target) =>
+        target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || target.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
     public static Command Install(CommandContext context)
     {
-        var package = new Argument<string>("package") { Description = "包文件路径（.nupkg）或插件源里的包 ID" };
+        var package = new Argument<string>("package") { Description = "包文件路径（.nupkg）、包文件的地址（http:// 或 https:// 开头，从地址安装），或插件源里的包 ID" };
         var version = new Option<string?>("--version") { Description = "版本（按包 ID 从插件源安装时用）；缺省为最新稳定版" };
         var source = new Option<string?>("--source") { Description = "只用这个插件源（Plugins:Sources 里的名字）" };
         var sha256 = new Option<string?>("--sha256") { Description = "期望的包文件 SHA-256（十六进制）；给了就比对，不一致不装" };
@@ -24,7 +32,7 @@ internal static class PluginInstallCommands
         var enable = new Option<bool>("--enable") { Description = "安装后立即启用刚装的这个版本" };
         var noAudit = new Option<bool>("--no-audit") { Description = "跳过插件源的漏洞库检查" };
 
-        var command = new Command("install", "安装插件包（本地 nupkg 或插件源里的包 ID）");
+        var command = new Command("install", "安装插件包（本地 nupkg、nupkg 的地址或插件源里的包 ID）");
         command.Arguments.Add(package);
         command.Options.Add(version);
         command.Options.Add(source);
@@ -35,8 +43,15 @@ internal static class PluginInstallCommands
         command.SetAction(async (parse, cancellationToken) =>
         {
             var target = parse.GetValue(package)!;
-            var file = File.Exists(target);
-            if (!file && target.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
+            Uri? url = null;
+            if (IsUrlTarget(target) && !Uri.TryCreate(target, UriKind.Absolute, out url))
+            {
+                await context.Error.WriteLineAsync($"地址 {target} 不合法：要是 http:// 或 https:// 开头的完整地址");
+                return CliApp.Failed;
+            }
+
+            var file = url is null && File.Exists(target);
+            if (url is null && !file && target.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
             {
                 await context.Error.WriteLineAsync($"包文件 {target} 不存在");
                 return CliApp.Failed;
@@ -53,7 +68,11 @@ internal static class PluginInstallCommands
             };
 
             PluginInstallResult result;
-            if (file)
+            if (url is not null)
+            {
+                result = await installer.InstallFromUrlAsync(url, options, cancellationToken);
+            }
+            else if (file)
             {
                 await using var stream = File.OpenRead(target);
                 result = await installer.InstallAsync(stream, options, cancellationToken);
@@ -65,7 +84,8 @@ internal static class PluginInstallCommands
 
             if (!result.Succeeded)
             {
-                await runtime.Error.WriteLineAsync(result.Id is { } failedId ? $"安装 {failedId} 失败：" : $"安装 {target} 失败：");
+                var what = url is not null ? PackagePipeline.UrlSource(url) : target;
+                await runtime.Error.WriteLineAsync(result.Id is { } failedId ? $"安装 {failedId} 失败：" : $"安装 {what} 失败：");
                 await WriteFindingsAsync(runtime.Error, result.Findings);
                 return CliApp.Failed;
             }

@@ -212,6 +212,13 @@ public sealed class ThemePackageApiTests
         Assert.Equal(KestrelDefaultLimit, unchanged);
         Assert.NotEqual(StatusCodes.Status200OK, rejected);
         Assert.NotEqual(StatusCodes.Status201Created, rejected);
+
+        // —— 步骤：从地址安装：本机地址缺省不下载（422，发现 private-address）；地址不合法 400（code url） ——
+        var fromUrl = await ApiClient.SendAsync(site, "POST", $"{Themes}/install-from-url", new { url = "http://127.0.0.1:9/lumen.zip" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, fromUrl.StatusCode);
+        Assert.Contains("private-address", Codes(ApiClient.Json(fromUrl)));
+        var badUrl = await ApiClient.SendAsync(site, "POST", $"{Themes}/install-from-url", new { url = "lumen.zip" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal((StatusCodes.Status400BadRequest, "url"), (badUrl.StatusCode, ApiClient.Json(badUrl).GetProperty("code").GetString()));
     }
 
     [Fact]

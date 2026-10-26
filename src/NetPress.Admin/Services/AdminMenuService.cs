@@ -66,10 +66,17 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             byId[entry.Id] = entry;
         }
 
+        var nested = new List<ContentTypeDefinition>();
         foreach (var type in contentTypes.All)
         {
             if (!type.ShowInAdmin)
             {
+                continue;
+            }
+
+            if (type.AdminParent is not null)
+            {
+                nested.Add(type);   // 挂到别的菜单项下（「外观 → 样板」）：等登记项都进来了再挂
                 continue;
             }
 
@@ -126,6 +133,33 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
 
             entries.Add(entry);
             byId[id] = entry;
+        }
+
+        // 挂在别的菜单项下的类型只出一个子项（列表页）；父项不在就照常自成一项
+        foreach (var type in nested)
+        {
+            var capabilities = (IReadOnlyList<string>)[Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Edit), Capabilities.Content(type.EffectiveCapabilityType, Capabilities.EditOthers)];
+            var child = new AdminMenuEntry
+            {
+                Id = AdminMenuIds.ContentType(type.Name),
+                Label = type.Label,
+                Url = AdminPaths.ContentList(type.Name),
+                Order = type.MenuOrder,
+                Capabilities = capabilities,
+                PluginId = type.PluginId,
+            };
+            if (byId.TryGetValue(type.AdminParent!, out var parent))
+            {
+                parent.Children.Add(child);
+            }
+            else
+            {
+                child.Icon = type.Icon;
+                child.Group = AdminMenuGroups.Content;
+                entries.Add(child);
+            }
+
+            byId[child.Id] = child;
         }
 
         // 声明式设置页（shell.Admin.Settings）：挂在「设置」下，一页一个子项

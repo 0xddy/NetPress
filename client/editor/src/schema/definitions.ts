@@ -77,6 +77,8 @@ export interface BlockSupportsModel {
   readonly margin?: readonly string[];
   readonly anchor?: boolean;
   readonly className?: boolean;
+  /** false：不进插入器与斜杠菜单（同步样板的 core/pattern-ref 由「样板」页签插）；没有表示 true。 */
+  readonly inserter?: boolean;
 }
 
 /** 区块样式（主题 / 插件登记的 is-style-*）。 */

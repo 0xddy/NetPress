@@ -782,9 +782,12 @@
 
         <div class="np-stack">
           <div id="np-edit-inspector" class="pg-edit__inspector"></div>
-          <NpCollapse Id="np-edit-editor" Title="编辑器" Open>
-            <a href="@EditorSwitchUrl("classic")" data-enhance-nav="false">切换到经典编辑器</a>
-          </NpCollapse>
+          @if (!_definition.BlockEditorOnly)
+          {
+            <NpCollapse Id="np-edit-editor" Title="编辑器" Open>
+              <a href="@EditorSwitchUrl("classic")" data-enhance-nav="false">切换到经典编辑器</a>
+            </NpCollapse>
+          }
           <NpCollapse Id="np-edit-publish" Title="发布" Open>
             <ChildContent>
               @* 状态与可见性分两件事（同经典版式与 WordPress）：私密不在状态下拉里，由「可见性」定 *@

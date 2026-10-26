@@ -49,6 +49,9 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
     public NetPress.Blocks.IBlockRegistry Blocks => registries.Get<NetPress.Blocks.IBlockRegistry>(plugin);
 
     /// <inheritdoc />
+    public NetPress.Blocks.IBlockPatternRegistry Patterns => registries.Get<NetPress.Blocks.IBlockPatternRegistry>(plugin);
+
+    /// <inheritdoc />
     public IAdminBuilder Admin => new AdminBuilder(registries, plugin);
 
     public void AddRegistry<TRegistry>(TRegistry registry)

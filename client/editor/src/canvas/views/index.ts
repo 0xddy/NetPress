@@ -1,20 +1,22 @@
 /**
  * 节点视图表：节点名 → 构造器。图片在 image.ts；图集 / 视频 / 嵌入各一个文件，结构照 image.ts；
- * 插件区块（以及任何带编辑模块的原子区块）走 plugin.tsx。
+ * 插件区块（以及任何带编辑模块的原子区块）走 plugin.tsx；同步样板的引用块走 pattern.ts（也是 plugin.tsx 那一套）。
  */
+import { PATTERN_REF } from "../../patterns/service";
 import type { BlockDefinition } from "../../schema/definitions";
 import { nodeName } from "../../schema/schema";
 import type { Codec } from "../../serialize/json";
 import { embedView } from "./embed";
 import { galleryView } from "./gallery";
 import { imageView } from "./image";
+import { patternRefView } from "./pattern";
 import { pluginView, usesPluginView } from "./plugin";
 import type { NodeViewMap, ViewContext } from "./types";
 import { videoView } from "./video";
 
 export { EMBED_EDIT_EVENT, type NodeViewMap, type PluginSupport, type ViewContext } from "./types";
 
-/** 建节点视图表；给了 codec 与定义才登记插件区块的视图。 */
+/** 建节点视图表；给了 codec 与定义才登记插件区块与同步样板的视图。 */
 export function createNodeViews(
   context: ViewContext,
   codec?: Codec,
@@ -29,8 +31,9 @@ export function createNodeViews(
   if (!codec) return views;
   for (const definition of definitions) {
     const name = nodeName(definition.name);
-    if (!(name in views) && usesPluginView(definition))
-      views[name] = pluginView(context, codec, definition);
+    if (name in views) continue;
+    if (definition.name === PATTERN_REF) views[name] = patternRefView(context, codec, definition);
+    else if (usesPluginView(definition)) views[name] = pluginView(context, codec, definition);
   }
   return views;
 }

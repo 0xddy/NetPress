@@ -45,6 +45,15 @@ public sealed class PluginOptions
     /// <summary>包文件大小上限，默认 50 MB。</summary>
     public long MaxPackageSize { get; set; } = 50 * 1024 * 1024;
 
+    /// <summary>
+    /// 从地址安装（插件包与主题包共用）时允许下载本机与内网地址（回环、10/8、172.16/12、192.168/16、100.64/10、链路本地、IPv6 ULA、<c>localhost</c> 等）。
+    /// 缺省不允许（防 SSRF：后台填进来的地址不可信）；包放在内网文件服务器上时打开。
+    /// </summary>
+    public bool AllowPrivatePackageUrls { get; set; }
+
+    /// <summary>从地址安装时整次下载（含跳转与包体）的超时，默认 2 分钟；≤0 用默认值。</summary>
+    public TimeSpan PackageDownloadTimeout { get; set; } = TimeSpan.FromMinutes(2);
+
     /// <summary>解包时包里最多几个文件（防 zip 炸弹），默认 20000；≤0 用默认值。插件包与主题包共用。</summary>
     public int MaxPackageEntries { get; set; } = 20_000;
 

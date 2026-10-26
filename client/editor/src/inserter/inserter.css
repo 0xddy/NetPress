@@ -158,3 +158,102 @@
   color: var(--npa-text-3);
   font-size: var(--npa-fs-xs);
 }
+
+/* 页签：「区块」「样板」（np-tabs），贴着搜索框下面 */
+.npe-ins__tabs {
+  padding: 0 var(--npa-sp-3);
+}
+
+/* 「样板」页签：分类筛选 + 一列样板，每项是缩略预览 + 名称 */
+.npe-pats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-3);
+}
+
+.npe-pats__cat {
+  align-self: flex-start;
+}
+
+.npe-pats__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-3);
+}
+
+.npe-pattern {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--npa-r-md);
+  background: transparent;
+  color: var(--npa-text);
+  font: inherit;
+  font-size: var(--npa-fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-pattern:hover {
+  border-color: var(--npa-border);
+  background: var(--npa-surface-subtle);
+}
+
+.npe-pattern:focus-visible {
+  outline: none;
+  border-color: var(--npa-focus);
+  box-shadow: var(--npa-focus-shadow);
+}
+
+/* 缩略预览：服务端渲染的 HTML 按三倍宽排版再缩到三分之一，只看不点 */
+.npe-pattern__preview {
+  position: relative;
+  display: block;
+  height: 120px;
+  overflow: hidden;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface);
+  pointer-events: none;
+}
+
+.npe-pattern__frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 300%;
+  padding: var(--npa-sp-4);
+  transform: scale(0.3333);
+  transform-origin: 0 0;
+  white-space: normal;
+}
+
+.npe-pattern__outline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: var(--npa-sp-2) var(--npa-sp-3);
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-xs);
+  text-align: center;
+}
+
+.npe-pattern__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--npa-sp-2);
+}
+
+.npe-pattern__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.npe-pattern .np-badge {
+  font-size: var(--npa-fs-xs);
+}

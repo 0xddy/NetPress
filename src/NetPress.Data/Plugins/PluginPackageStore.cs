@@ -8,6 +8,9 @@ namespace NetPress.Data.Plugins;
 /// <summary><see cref="IPluginPackageStore"/> 的 EF 实现：包内容存 <c>plugin_packages</c> 表（多实例共享一份）。宿主级，自己开作用域。</summary>
 public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPackageStore
 {
+    /// <summary><c>plugin_packages.source</c> 的长度上限（同 <see cref="NetPressDbContext"/> 里的配置）。</summary>
+    private const int SourceMaxLength = 100;
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<StoredPackageInfo>> ListAsync(CancellationToken cancellationToken = default)
     {
@@ -48,12 +51,12 @@ public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPac
         var row = await db.PluginPackages.FirstOrDefaultAsync(p => p.PluginId == info.Id && p.Version == info.Version, cancellationToken);
         if (row is null)
         {
-            row = new PluginPackageRecord { PluginId = info.Id, Version = info.Version, Sha256 = info.Sha256, Source = info.Source, Content = bytes };
+            row = new PluginPackageRecord { PluginId = info.Id, Version = info.Version, Sha256 = info.Sha256, Source = Fit(info.Source), Content = bytes };
             db.PluginPackages.Add(row);
         }
 
         row.Sha256 = info.Sha256;
-        row.Source = info.Source;
+        row.Source = Fit(info.Source);
         row.Signer = info.Signer;
         row.Fingerprint = info.Fingerprint;
         row.InstalledAt = info.InstalledAt.UtcDateTime;
@@ -76,4 +79,7 @@ public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPac
 
         return await rows.ExecuteDeleteAsync(cancellationToken) > 0;
     }
+
+    /// <summary>来源列放不下的截短：从地址装的包来源是整个地址，只作记录（同步按 ID 与版本取包，不看来源）。</summary>
+    private static string Fit(string source) => source.Length <= SourceMaxLength ? source : string.Concat(source.AsSpan(0, SourceMaxLength - 1), "…");
 }

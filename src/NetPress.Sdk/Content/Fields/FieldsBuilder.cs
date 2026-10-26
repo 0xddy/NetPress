@@ -231,6 +231,9 @@ public sealed class SelectSettings
 
     /// <summary>是否多选。</summary>
     public bool Multiple { get; set; }
+
+    /// <summary>可选值的显示名（值 → 显示名）；没列的按值显示。</summary>
+    public IDictionary<string, string>? Labels { get; set; }
 }
 
 /// <summary>关联字段的设置。</summary>

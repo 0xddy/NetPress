@@ -357,6 +357,11 @@ public sealed class WxrExporter : IWxrExporter
                 await MetaAsync(writer, WxrNamespaces.TemplateMeta, template);
             }
 
+            if (content.Type == PatternContent.Type && !PatternContent.IsSynced(content))
+            {
+                await MetaAsync(writer, WxrNamespaces.PatternSyncMeta, PatternContent.Unsynced);   // WordPress 只给不同步的样板写这一项
+            }
+
             if (content.FeaturedMediaId is { } featured)
             {
                 await MetaAsync(writer, WxrNamespaces.ThumbnailMeta, featured.ToString(CultureInfo.InvariantCulture));
@@ -410,6 +415,17 @@ public sealed class WxrExporter : IWxrExporter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            // 同步样板的引用：照 WordPress 写成自闭合的 wp:block 注释，不展开样板内容
+            if (block.Type == PatternContent.RefBlock)
+            {
+                if (block.GetInt32("ref") is var reference and > 0)
+                {
+                    html.Append("<!-- wp:block {\"ref\":").Append(reference.ToString(CultureInfo.InvariantCulture)).Append("} /-->\n\n");
+                }
+
+                continue;
+            }
+
             var rendered = (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
             if (rendered.Length == 0)
             {
@@ -446,9 +462,19 @@ public sealed class WxrExporter : IWxrExporter
         _ => status,
     };
 
-    private static string TypeToWordPress(string type) => type == MediaContentType.Name ? "attachment" : type;
+    private static string TypeToWordPress(string type) => type switch
+    {
+        MediaContentType.Name => "attachment",
+        PatternContent.Type => TaxonomyNames.WordPressPattern,
+        _ => type,
+    };
 
-    private static string DomainFor(string taxonomy) => taxonomy == TaxonomyNames.Tag ? "post_tag" : taxonomy;
+    private static string DomainFor(string taxonomy) => taxonomy switch
+    {
+        TaxonomyNames.Tag => "post_tag",
+        PatternContent.CategoryTaxonomy => TaxonomyNames.WordPressPatternCategory,
+        _ => taxonomy,
+    };
 
     private static string Local(DateTimeOffset at, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(at, zone).ToString(WxrNamespaces.DateFormat, CultureInfo.InvariantCulture);
 
@@ -508,6 +534,12 @@ internal static class TaxonomyNames
     public const string Category = "category";
 
     public const string Tag = "tag";
+
+    /// <summary>WordPress 的样板内容类型（同步与不同步的用户样板）。</summary>
+    public const string WordPressPattern = "wp_block";
+
+    /// <summary>WordPress 的样板分类法。</summary>
+    public const string WordPressPatternCategory = "wp_pattern_category";
 }
 
 /// <summary>站点时区。</summary>

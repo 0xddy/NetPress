@@ -91,12 +91,31 @@ public sealed class ThemeSourceInstallRequest
     public bool Audit { get; set; } = true;
 }
 
+/// <summary>从地址安装主题：地址指向一个 zip 或 nupkg 静态文件，由服务器下载。</summary>
+public sealed class ThemeUrlInstallRequest
+{
+    /// <summary>包文件的地址（http / https 的完整地址）。</summary>
+    public string Url { get; set; } = "";
+
+    /// <summary>期望的包文件 SHA-256；给了就比对。</summary>
+    public string? Sha256 { get; set; }
+
+    /// <summary>越过审计里的错误继续安装（签名、哈希、保留 ID、已存在、带程序集但无权这几项不能越过）。</summary>
+    public bool Force { get; set; }
+
+    /// <summary>同 ID 已装时直接替换（升级或降级）；为假时 409，包暂存待确认。</summary>
+    public bool Replace { get; set; }
+
+    /// <summary>审计（宿主版本、程序集、漏洞库）。</summary>
+    public bool Audit { get; set; } = true;
+}
+
 /// <summary>装进安装根的主题包（每个主题一条：<c>current</c> 指着的那个版本）。</summary>
 /// <param name="Id">主题 ID。</param>
 /// <param name="Version">版本。</param>
 /// <param name="Sha256">包的 SHA-256。</param>
 /// <param name="InstalledAt">安装时间。</param>
-/// <param name="Source">来源：<c>upload</c> 或主题源名。</param>
+/// <param name="Source">来源：<c>upload</c>、主题源名，或从地址安装时的地址。</param>
 /// <param name="Signer">签名者（已签名的 nupkg）。</param>
 /// <param name="Fingerprint">签名证书指纹。</param>
 /// <param name="PackageId">NuGet 包 ID（nupkg 或从源装的；zip 上传为 <see langword="null"/>）。</param>

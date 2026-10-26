@@ -29,7 +29,7 @@
 ├─ layouts/base.liquid   布局（模板用 {% layout %} 套用）
 ├─ parts/                片段：header、footer、card、comments、pagination
 ├─ blocks/               覆盖区块的渲染模板：blocks/core/quote.liquid
-├─ patterns/             预制区块组合（JSON）
+├─ patterns/             预制区块组合（JSON；带 title 的进编辑器插入器的「样板」页签）
 ├─ styles/               风格变体：dark.json、warm.json
 ├─ assets/               css / js / fonts / images；screenshot.png（或 .jpg / .jpeg / .webp）是后台卡片的截图，只认这里
 ├─ locales/              翻译
@@ -40,8 +40,9 @@
   <li><strong>两个根</strong>：随部署的 <code>Themes:Path</code>（只读，跟程序一起升级）与安装根 <code>Themes:InstallDirectory</code>（宿主与命令行缺省是数据目录下的 <code>themes/</code>；空则不能装）。同 ID 时安装根里的遮住随部署的（<code>ThemeInfo.ShadowsBundled</code>），删掉装上的副本后随部署的那份重新露出来。</li>
   <li><strong>目录与原子切换</strong>：一个主题装成 <code>{安装根}/{id}/{版本}_{sha8}/</code>，<code>{id}/current</code> 一行写着生效的目录名；新版本先解压到暂存目录、校验、移到位，再换 <code>current</code>（Windows 上被读着时重试，换不上整次安装作废），重建 Shell 失败就把指针换回去。资源地址的版本段是 <code>ThemeInfo.AssetVersion</code>（装上的带包哈希，同版本重装也换地址，长期缓存不会拿到旧文件）。</li>
   <li><strong>包</strong>：与插件共用内核的 <code>PackagePipeline</code>（取包、大小上限、期望哈希、签名、nuspec、程序集审计、安全解压、<code>install.json</code> 元数据）。上传的可以是 WordPress 式 zip（所有文件在唯一一层 <code>{id}/</code> 下）或 nupkg（根目录就是主题，nuspec id = 主题 ID、packageType <code>NetPressTheme</code>、标签 <code>netpress-theme</code>）；<code>theme pack</code> 两种都能打。带程序集的包要 <code>site:plugins</code>（等于在站点上执行代码）。主题源就是插件源（<code>Plugins:Sources</code>），按 packageType / 标签搜。</li>
+  <li><strong>从地址安装</strong>：没有主题市场，除了上传与从主题源装，还可以给一个 zip / nupkg 静态文件的地址让服务器去下载——后台「安装主题」上传区里的第二个灰底框（地址、强制安装、期望 SHA-256；结果页同从源装，多一行「正在从…下载安装包…」）、REST <code>POST /api/v1/admin/themes/install-from-url</code>（体 <code>url</code>、<code>sha256</code>、<code>force</code>、<code>replace</code>、<code>audit</code>；地址不合法 400、<code>code</code> 为 <code>url</code>）、命令行 <code>netpress theme install https://…/my-theme.1.0.0.zip</code>（参数以 <code>http://</code> 或 <code>https://</code> 开头）。下载与插件包同一套（<code>PackagePipeline.DownloadAsync</code>：缺省不连本机与内网地址，<code>Plugins:AllowPrivatePackageUrls</code> 放开；最多 5 次跳转、不许 https 跳 http；<code>Plugins:PackageDownloadTimeout</code> 限时），下载后同上传的包（已存在时照样暂存、出对比表）。来源记成地址，同上传的一样不查更新，见 <a href="15-plugins.html">15</a>「从地址安装」。</li>
   <li><strong>已存在</strong>：上传同 ID 的包不直接覆盖，先暂存、列出「已安装 / 主题已上传」对比表，由用户点「使用上传的版本替换已安装版本」或「取消并返回」（照 WordPress 5.5 的 <code>overwrite=update-theme</code>）。</li>
-  <li><strong>更新</strong>：只查从源装的（<code>install.json</code> 里有包 ID 与来源）；检查与插件同一个定时任务（<code>Plugins:UpdateCheckInterval</code>），后台与 REST 也能手动查；没有自动更新。</li>
+  <li><strong>更新</strong>：只查从源装的（<code>install.json</code> 里有包 ID 与来源；上传的与从地址装的没有源，更新时报 <code>no-source</code>）；检查与插件同一个定时任务（<code>Plugins:UpdateCheckInterval</code>），后台与 REST 也能手动查；没有自动更新。</li>
   <li><strong>删除</strong>：只能删安装根里的；当前主题与它的父主题、随部署的不能删。可选连同它的设置、模板覆盖与区域一起删（<code>IThemeDataEraser</code>）。</li>
   <li><strong>损坏的主题</strong>：<code>ThemeDirectory.Problems()</code> 列出读不出或不合法的 <code>theme.json</code>、ID 与目录不一致、指针指向的目录不在、父主题缺失或成环，后台照 WordPress 列在「损坏的主题」表里。</li>
   <li><strong>多节点</strong>：包同时存进共享包存储；其他节点启动与描述轮询时同步（<code>IPackageSynchronizer</code>），只删本地那些带 <code>.stored</code> 记号（进过共享存储）却已不在存储里的主题，手放进安装根的不动。</li>

@@ -66,6 +66,9 @@ public interface IShellBuilder
     /// <summary>区块注册表：登记区块定义（<see cref="Blocks.BlockDefinition"/>），编辑器与渲染管线都按它工作。</summary>
     Blocks.IBlockRegistry Blocks { get; }
 
+    /// <summary>样板注册表：<c>shell.Patterns.Add(…)</c> 登记插入器「样板」页签里的样板与分类（<see cref="Blocks.BlockPattern"/>）。</summary>
+    Blocks.IBlockPatternRegistry Patterns { get; }
+
     /// <summary>后台注册表：<c>shell.Admin.Menu.Add(…)</c> 加菜单项、<c>shell.Admin.Commands.Add(…)</c> 加命令面板命令。</summary>
     IAdminBuilder Admin { get; }
 

@@ -2,6 +2,8 @@ import type { BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { afterEach, describe, expect, it } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
+import type { PatternService } from "../patterns/service";
+import { PATTERN_REF_DEFINITION, fakePatternService, patternInfo } from "../patterns/testing";
 import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
@@ -19,19 +21,20 @@ const group: BlockDefinition = {
     },
   ],
 };
-const DEFINITIONS: readonly BlockDefinition[] = CORE_BLOCKS.map((d) =>
-  d.name === "core/group" ? group : d,
-);
+const DEFINITIONS: readonly BlockDefinition[] = [
+  ...CORE_BLOCKS.map((d) => (d.name === "core/group" ? group : d)),
+  PATTERN_REF_DEFINITION,
+];
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
 
-function setup(tree: BlockTree = { v: 1, blocks: [] }, at?: number) {
+function setup(tree: BlockTree = { v: 1, blocks: [] }, at?: number, patterns?: PatternService) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
-  const canvas: Canvas = createCanvas(host, { definitions: DEFINITIONS, tree });
+  const canvas: Canvas = createCanvas(host, { definitions: DEFINITIONS, tree, patterns });
   const store = createStore(canvas, null);
   let closed = 0;
   const said: string[] = [];
@@ -135,6 +138,117 @@ describe("插入器", () => {
     expect(all[0]!.disabled).toBe(false);
     expect(all.slice(1).every((t) => t.disabled)).toBe(true);
     expect(ui.textContent).toContain("多列里只能放栏。");
+  });
+
+  it("样板页签：分类筛选与搜索；不同步的插区块副本，同步的插引用块", async () => {
+    const patterns = fakePatternService({
+      items: [
+        patternInfo({
+          name: "aurora/hero",
+          title: "首屏",
+          categories: ["featured"],
+          keywords: ["hero"],
+          content: {
+            v: 1,
+            blocks: [
+              {
+                id: "g",
+                type: "core/group",
+                children: [{ id: "h", type: "core/heading", attrs: { text: "欢迎" } }],
+              },
+              { id: "x", type: "acme/slider", attrs: { speed: 3 } },
+            ],
+          },
+        }),
+        patternInfo({
+          name: "aurora/contact",
+          title: "联系方式",
+          categories: ["contact"],
+          description: "电话与地址",
+          content: { v: 1, blocks: [{ id: "p", type: "core/paragraph", attrs: { text: "电话" } }] },
+        }),
+        patternInfo({ name: "user/12", title: "页脚", source: "user", synced: true, id: 12 }),
+      ],
+      categories: [
+        { name: "featured", label: "精选", termId: null },
+        { name: "contact", label: "联系", termId: 5 },
+        { name: "unused", label: "没用上的", termId: null },
+      ],
+    });
+    const { ui, canvas, said, closed } = setup(undefined, undefined, patterns);
+    // ARIA 页签：→ 换到「样板」，第一次打开才取列表
+    const tabs = [...ui.querySelectorAll<HTMLElement>('[role="tab"]')];
+    expect(tabs.map((t) => t.textContent)).toEqual(["区块", "样板"]);
+    tabs[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await flush();
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tabs[1]);
+    expect(patterns.calls).toEqual(["list"]);
+
+    const titles = () => [...ui.querySelectorAll(".npe-pattern__title")].map((t) => t.textContent);
+    const select = ui.querySelector<HTMLSelectElement>('[aria-label="样板分类"]')!;
+    expect([...select.options].map((o) => o.textContent)).toEqual(["全部", "精选", "联系"]);
+    expect(titles()).toEqual(["首屏", "联系方式", "页脚"]);
+    const items = [...ui.querySelectorAll<HTMLButtonElement>(".npe-pattern")];
+    expect(items[2]!.textContent).toContain("我的样板");
+    expect(items[2]!.textContent).toContain("同步");
+    expect(items[0]!.textContent).not.toContain("我的样板");
+    // jsdom 没有 IntersectionObserver：不发预览，列顶层区块名
+    expect(items[0]!.querySelector(".npe-pattern__outline")!.textContent).toBe(
+      "分组 · acme/slider",
+    );
+
+    select.value = "contact";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(titles()).toEqual(["联系方式"]);
+    select.value = "";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    const search = ui.querySelector<HTMLInputElement>('[aria-label="搜索样板"]')!;
+    for (const [q, expected] of [
+      ["hero", ["首屏"]],
+      ["地址", ["联系方式"]],
+      ["轮播", []],
+    ] as const) {
+      search.value = q;
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+      expect(titles()).toEqual(expected);
+    }
+    expect(ui.textContent).toContain("没有叫「轮播」的样板");
+
+    // 不同步的：插内容的副本（id 重发，不认识的类型照样保留）
+    search.value = "";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    ui.querySelector<HTMLButtonElement>(".npe-pattern")!.click();
+    await flush();
+    const blocks = docToTree(canvas.codec, canvas.view.state.doc).blocks;
+    expect(blocks.map((b) => b.type)).toEqual(["core/group", "acme/slider"]);
+    expect(blocks[0]!.id).not.toBe("g");
+    expect(blocks[0]!.children![0]!.attrs).toEqual({ text: "欢迎" });
+    expect(blocks[1]!.attrs).toEqual({ speed: 3 });
+    expect(said).toEqual(["已插入样板「首屏」"]);
+    expect(closed()).toBe(1);
+
+    // 同步的：一个引用块；列表已经取过，不再取
+    const again = setup(undefined, undefined, patterns);
+    again.ui.querySelectorAll<HTMLElement>('[role="tab"]')[1]!.click();
+    await flush();
+    const synced = [...again.ui.querySelectorAll<HTMLButtonElement>(".npe-pattern")].find((b) =>
+      b.textContent?.includes("页脚"),
+    )!;
+    synced.click();
+    await flush();
+    expect(docToTree(again.canvas.codec, again.canvas.view.state.doc).blocks).toMatchObject([
+      { type: "core/pattern-ref", attrs: { ref: 12 } },
+    ]);
+    expect(again.said).toEqual(["已插入同步样板「页脚」"]);
+    expect(patterns.calls).toEqual(["list"]);
+    // 画布里整块是一个区块，小标带样板名
+    expect(again.canvas.view.dom.querySelector(".npe-plugin__tag")!.textContent).toBe(
+      "同步样板 · 页脚",
+    );
   });
 
   it("Esc 关掉；↓ 从搜索框进第一块", () => {

@@ -36,6 +36,9 @@ public static class AdminEndpoints
         plugins.MapGet("/search", SearchPackagesAsync).WithName("SearchPluginPackages").WithSummary("在配置的插件源里搜索包：q、take");
         plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery().WithPackageUploadLimit();
         plugins.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallPluginPackageFromSource").WithSummary("从插件源安装（id、version、source、sha256、force、enable、audit）");
+        plugins.MapPost("/install-from-url", InstallFromUrlAsync)
+            .WithName("InstallPluginPackageFromUrl")
+            .WithSummary("从地址安装（url 为 .nupkg 静态文件的 http / https 地址，sha256、force、enable、audit）：地址不合法 400（code url）；缺省不从本机与内网地址下载（Plugins:AllowPrivatePackageUrls），被拒（private-address）、下载失败（download）、超限、哈希不符与审计不过都是 422，体里带发现");
         plugins.MapDelete("/{id}/package", UninstallPackageAsync).WithName("UninstallPluginPackage").WithSummary("删除已安装的包（version 指定版本，省略为全部版本）；已启用的先停用。deleteData=true 时先让插件自己收拾（卸载回调删自己的表），再删它的文档存储、设置与激活状态");
         plugins.MapGet("/updates", ListUpdates).WithName("ListPluginUpdates").WithSummary("上次检查到的可用更新与更新后的观察期（不查源）");
         plugins.MapPost("/updates/check", CheckUpdatesAsync).WithName("CheckPluginUpdates").WithSummary("对已启用的已安装插件查一遍插件源，返回可用更新");
@@ -293,6 +296,36 @@ public static class AdminEndpoints
 
         var options = new PluginInstallOptions { ExpectedSha256 = body.Sha256, Force = body.Force, Audit = body.Audit, Source = body.Source };
         var result = await installer.InstallAsync(body.Id, body.Version, options, cancellationToken);
+        return await CompleteInstallAsync(http, result, body.Enable, changes, cancellationToken);
+    }
+
+    /// <summary>从地址安装（地址指向一个 .nupkg 静态文件）；地址不合法 400（<c>code</c> 为 <c>url</c>），其余同按 ID 安装。</summary>
+    /// <param name="http">当前请求（审计日志的动作人）。</param>
+    /// <param name="body">地址与选项。</param>
+    /// <param name="installer">安装器。</param>
+    /// <param name="changes">Shell 变更（装完启用时重建）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>安装结果。</returns>
+    private static async Task<IResult> InstallFromUrlAsync(
+        HttpContext http,
+        PluginUrlInstallRequest body,
+        IPluginInstaller installer,
+        ShellChanges changes,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (!Problems.TryPackageUrl(body.Url, out var url))
+        {
+            return Problems.InvalidPackageUrl("url 要是 http:// 或 https:// 开头的完整地址");
+        }
+
+        var options = new PluginInstallOptions { ExpectedSha256 = body.Sha256, Force = body.Force, Audit = body.Audit };
+        var result = await installer.InstallFromUrlAsync(url, options, cancellationToken);
+        if (result.Findings.FirstOrDefault(static f => f.Code == "url") is { } invalid)
+        {
+            return Problems.InvalidPackageUrl(invalid.Message);
+        }
+
         return await CompleteInstallAsync(http, result, body.Enable, changes, cancellationToken);
     }
 

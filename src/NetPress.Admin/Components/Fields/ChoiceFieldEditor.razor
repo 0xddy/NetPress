@@ -1,4 +1,4 @@
-@* 选项字段的编辑器：单选是下拉（不必填时多一项「无」），多选是一组同名复选框。 *@
+@* 选项字段的编辑器：单选是下拉（不必填时多一项「无」），多选是一组同名复选框；设置里有 labels 的按显示名出。 *@
 @using NetPress.Contents.Fields
 <FieldRow For="@(_settings?.Multiple == true ? null : Field.Id)" Label="@Field.Field.Label" Required="@Field.Field.Required" Context="stacked">
 @if (_settings?.Multiple == true)
@@ -7,7 +7,7 @@
     <div class="np-choice-list" role="group" aria-label="@Field.Field.Label">
       @foreach (var option in _settings.Options)
       {
-        <NpCheckbox Name="@Field.Name" Text="@option" SubmitValue="@option" Value="@Field.Texts.Contains(option, StringComparer.Ordinal)" Disabled="@Field.Disabled" />
+        <NpCheckbox Name="@Field.Name" Text="@Label(option)" SubmitValue="@option" Value="@Field.Texts.Contains(option, StringComparer.Ordinal)" Disabled="@Field.Disabled" />
       }
     </div>
   </NpField>
@@ -37,9 +37,12 @@ else
 
         foreach (var option in _settings?.Options ?? [])
         {
-            options.Add(new NpOption(option, option));
+            options.Add(new NpOption(option, Label(option)));
         }
 
         _options = options;
     }
+
+    /// <summary>可选值的显示名：设置里给了就用，没给按值显示。</summary>
+    private string Label(string option) => _settings?.Labels is { } labels && labels.TryGetValue(option, out var label) ? label : option;
 }

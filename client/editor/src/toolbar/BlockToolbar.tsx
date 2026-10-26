@@ -1,6 +1,7 @@
 /**
  * 区块工具栏（E3）：浮在当前区块左上方——类型（点开变换 / 包进）、上移下移、对齐 / 宽度、更多。
- * 多选时换成多选条（E1）：数量、上移下移、包进分组、删除。
+ * 多选时换成多选条（E1）：数量、上移下移、包进分组、创建样板、删除。
+ * 「更多」与多选条里的「创建样板」打开 CreatePatternDialog（有宿主才有）。
  */
 import type { Command } from "prosemirror-state";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
@@ -17,6 +18,7 @@ import {
   wrapBlocks,
   type BlockTarget,
 } from "../canvas/blocks";
+import { CreatePatternDialog } from "../patterns/CreatePatternDialog";
 import type { AttributeSchema } from "../schema/definitions";
 import { Icon } from "../ui/icon";
 import { DropMenu, SEPARATOR, valueLabel, type MenuItem } from "../ui/menu";
@@ -47,6 +49,12 @@ export interface BlockToolbarProps {
   /** 定位用的容器（position: relative）。 */
   readonly container: HTMLElement | null;
   readonly announce: (text: string) => void;
+  /**
+   * 打开「创建样板」：外壳给了就交给外壳画对话框（工具栏会随焦点进出卸掉，对话框不能挂在它里面）；
+   * 不给就在工具栏自己里面画（单测）。
+   */
+  readonly onCreatePattern?:
+    ((span: { readonly from: number; readonly to: number }) => void) | undefined;
 }
 
 interface Placement {
@@ -56,13 +64,15 @@ interface Placement {
 }
 
 /** 区块工具栏。 */
-export function BlockToolbar({ store, container, announce }: BlockToolbarProps) {
+export function BlockToolbar({ store, container, announce, onCreatePattern }: BlockToolbarProps) {
   const state = useEditorState(store);
   const { view, codec } = store.canvas;
   const range = blockRange(state);
   const target = range ? null : blockTarget(state);
   const anchorPos = range ? range.from : target?.pos;
   const [placement, setPlacement] = useState<Placement | null>(null);
+  // 「创建样板」对话框：打开时的范围（多选或当前区块）
+  const [creating, setCreating] = useState<{ from: number; to: number } | null>(null);
 
   useLayoutEffect(() => {
     if (anchorPos === undefined || !container) {
@@ -103,6 +113,22 @@ export function BlockToolbar({ store, container, announce }: BlockToolbarProps) 
 
   if (!placement) return null;
 
+  const openCreate = store.canvas.patterns.available
+    ? () => {
+        const span = blockSpan(view.state);
+        if (span) (onCreatePattern ?? setCreating)({ from: span.from, to: span.to });
+      }
+    : undefined;
+  const dialog = creating && (
+    <CreatePatternDialog
+      store={store}
+      from={creating.from}
+      to={creating.to}
+      onClose={() => setCreating(null)}
+      announce={announce}
+    />
+  );
+
   const run = (command: Command, said?: string) => {
     if (!command(view.state, view.dispatch)) return;
     view.focus();
@@ -125,52 +151,62 @@ export function BlockToolbar({ store, container, announce }: BlockToolbarProps) 
   if (range) {
     const label = `已选 ${range.count} 个区块`;
     return (
-      <div
-        class="npe-bt npe-bt--multi"
-        role="toolbar"
-        aria-label={label}
-        style={{ top: px(placement.top), right: px(placement.right) }}
-      >
-        <span class="npe-bt__count">{range.count} 个区块</span>
-        <Sep />
-        <IconButton
-          label="上移"
-          icon="chevron-up"
-          disabled={!can(moveBlocks(-1))}
-          onClick={() => run(moveBlocks(-1), "已上移")}
-        />
-        <IconButton
-          label="下移"
-          icon="chevron-down"
-          disabled={!can(moveBlocks(1))}
-          onClick={() => run(moveBlocks(1), "已下移")}
-        />
-        <IconButton
-          label="包进分组"
-          icon="package"
-          disabled={!can(wrapBlocks(codec, "core/group"))}
-          onClick={() => run(wrapBlocks(codec, "core/group"), "已包进分组")}
-        />
-        <IconButton
-          label="删除"
-          icon="trash"
-          onClick={() => run(removeBlocks, `已删除 ${range.count} 个区块`)}
-        />
-      </div>
+      <>
+        <div
+          class="npe-bt npe-bt--multi"
+          role="toolbar"
+          aria-label={label}
+          style={{ top: px(placement.top), right: px(placement.right) }}
+        >
+          <span class="npe-bt__count">{range.count} 个区块</span>
+          <Sep />
+          <IconButton
+            label="上移"
+            icon="chevron-up"
+            disabled={!can(moveBlocks(-1))}
+            onClick={() => run(moveBlocks(-1), "已上移")}
+          />
+          <IconButton
+            label="下移"
+            icon="chevron-down"
+            disabled={!can(moveBlocks(1))}
+            onClick={() => run(moveBlocks(1), "已下移")}
+          />
+          <IconButton
+            label="包进分组"
+            icon="package"
+            disabled={!can(wrapBlocks(codec, "core/group"))}
+            onClick={() => run(wrapBlocks(codec, "core/group"), "已包进分组")}
+          />
+          {openCreate && (
+            <IconButton label="创建样板" icon="layout" haspopup="dialog" onClick={openCreate} />
+          )}
+          <IconButton
+            label="删除"
+            icon="trash"
+            onClick={() => run(removeBlocks, `已删除 ${range.count} 个区块`)}
+          />
+        </div>
+        {dialog}
+      </>
     );
   }
   if (!target) return null;
   return (
-    <SingleToolbar
-      store={store}
-      target={target}
-      placement={placement}
-      run={run}
-      can={can}
-      copy={copy}
-      copyHtml={copyHtml}
-      announce={announce}
-    />
+    <>
+      <SingleToolbar
+        store={store}
+        target={target}
+        placement={placement}
+        run={run}
+        can={can}
+        copy={copy}
+        copyHtml={copyHtml}
+        createPattern={openCreate}
+        announce={announce}
+      />
+      {dialog}
+    </>
   );
 }
 
@@ -182,6 +218,8 @@ interface SingleProps {
   readonly can: (command: Command) => boolean;
   readonly copy: () => void;
   readonly copyHtml: () => void;
+  /** 打开「创建样板」；没有宿主时不给（「更多」里不列）。 */
+  readonly createPattern?: (() => void) | undefined;
   readonly announce: (text: string) => void;
 }
 
@@ -193,6 +231,7 @@ function SingleToolbar({
   can,
   copy,
   copyHtml,
+  createPattern,
   announce,
 }: SingleProps) {
   const { view, codec } = store.canvas;
@@ -263,6 +302,13 @@ function SingleToolbar({
   ];
   if (store.context)
     moreItems.push({ id: "html", label: "复制 HTML", icon: "code", onSelect: copyHtml });
+  if (createPattern)
+    moreItems.push(SEPARATOR, {
+      id: "pattern",
+      label: "创建样板",
+      icon: "layout",
+      onSelect: createPattern,
+    });
   moreItems.push(SEPARATOR, {
     id: "remove",
     label: "删除",

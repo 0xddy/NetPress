@@ -1,6 +1,7 @@
 @* 安装主题（照 WordPress theme-install.php + update.php?action=upload-theme / install-theme）：不是菜单项，侧栏仍点亮「外观 → 主题」。
    标题「安装主题」旁是「上传主题」开关（有脚本时就地开合上传区并切换 aria-expanded，同 plugin-install.ts；没有脚本时是 ?upload=1 的链接）；
-   上传区（.upload-theme）：一句说明 + 灰底框（读屏标签「主题压缩文件」、.zip / .nupkg 文件框、「立即安装」），下面一行同插件页的「强制安装」与期望哈希。
+   上传区（.upload-theme）：一句说明 + 灰底框（读屏标签「主题压缩文件」、.zip / .nupkg 文件框、「立即安装」），下面一行同插件页的「强制安装」与期望哈希；
+   同一区域里再一个灰底框是「从地址安装」（WordPress 没有：NetPress 不做主题市场，包放在哪个静态文件地址上都能装），结果页同从源装（「正在从…下载安装包…」）。
    配了主题源时下面是浏览：白色筛选条（左边各个源、右边「搜索主题」）+ 主题卡片（占位截图、作者、「安装」）；没配源时上传区直接展开。
    提交后同一页渲染升级器那样的结果（update.php 的 .wrap 窄版）：标题「正在安装您上传的主题：文件名」，一行一步（正在解压缩安装包… 正在安装主题…），
    结论「主题安装成功。」/「主题安装失败。」（失败列审计发现），成功后「实时预览 | 启用 | 转到「主题」页面」。同 ID 已装时出「该主题已安装。」与比较表
@@ -15,7 +16,7 @@
 @inject ThemeInstallService Install
 @inject IThemeCatalog Themes
 @inject NavigationManager Navigation
-<PageTitle>@(_view is null || _view.Source == ThemeInstallSource.Source ? "安装主题" : "上传主题") · @Admin.Site.Name</PageTitle>
+<PageTitle>@(_view is null || _view.Source is ThemeInstallSource.Source or ThemeInstallSource.Url ? "安装主题" : "上传主题") · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
   <NpPageHeader Title="安装主题" />
@@ -35,6 +36,7 @@
   }
   @* 空表单：POST 也要有处理器可派发，判定仍是 403 *@
   <form method="post" @formname="upload" @onsubmit="UploadAsync" class="np-sr"><AntiforgeryToken /></form>
+  <form method="post" @formname="url" @onsubmit="UrlAsync" class="np-sr"><AntiforgeryToken /></form>
 }
 else
 {
@@ -132,7 +134,7 @@ else
         }
         @if (CanForce(view))
         {
-          <p>勾选「强制安装」后重新选文件再装。</p>
+          <p>@(view.Source == ThemeInstallSource.Url ? "勾选「强制安装」后重新填地址再装。" : "勾选「强制安装」后重新选文件再装。")</p>
         }
         <p class="pg-theme-install__links">
           @if (CanForce(view))
@@ -173,6 +175,22 @@ else
         <span class="pg-upload__sha">
           <label for="np-theme-upload-sha">期望 SHA-256</label>
           <input class="np-input np-mono" id="np-theme-upload-sha" type="text" name="sha256" placeholder="可留空" />
+        </span>
+      </div>
+    </form>
+    <p class="pg-upload__help">也可以填主题包（.zip 或 .nupkg）的地址，从地址安装（由服务器下载）。</p>
+    <form method="post" @formname="url" @onsubmit="UrlAsync" id="np-theme-url-form" class="pg-upload__form">
+      <AntiforgeryToken />
+      <div class="pg-upload__row">
+        <label class="np-sr" for="np-theme-url">主题包地址</label>
+        <input class="np-input np-mono pg-upload__url" id="np-theme-url" type="url" name="url" placeholder="https://example.com/packages/my-theme.1.0.0.zip" />
+        <NpButton Type="submit" data-np-long="正在下载并安装主题…">立即安装</NpButton>
+      </div>
+      <div class="pg-upload__opts">
+        <NpCheckbox Id="np-theme-url-force" Name="force" SubmitValue="1" Value="@_forced" Text="强制安装" title="越过审计里能越过的错误；签名、哈希、带程序集但没有插件权限不能越过。" />
+        <span class="pg-upload__sha">
+          <label for="np-theme-url-sha">期望 SHA-256</label>
+          <input class="np-input np-mono" id="np-theme-url-sha" type="text" name="sha256" placeholder="可留空" />
         </span>
       </div>
     </form>
@@ -321,6 +339,16 @@ else
         Apply(await Install.InstallFromSourceAsync(ThemeInstallInput.Read(HttpContext.Request.Form), HttpContext.RequestAborted));
     }
 
+    private async Task UrlAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        Apply(await Install.InstallFromUrlAsync(ThemeInstallInput.Read(HttpContext.Request.Form), HttpContext.RequestAborted));
+    }
+
     private async Task ReplaceAsync()
     {
         if (HttpContext is null)
@@ -357,9 +385,9 @@ else
         _view = view;
     }
 
-    /// <summary>失败的错误都能被「强制安装」越过（只对上传：从源装与替换没有这个选项）。</summary>
+    /// <summary>失败的错误都能被「强制安装」越过（只对上传与从地址安装：从源装与替换没有这个选项）。</summary>
     private static bool CanForce(ThemeInstallView view) =>
-        view.Source == ThemeInstallSource.Upload && !view.Input.Force && view.Errors.Count > 0 && view.Errors.All(static f => ThemeInstallService.IsForceable(f.Code));
+        view.Source is ThemeInstallSource.Upload or ThemeInstallSource.Url && !view.Input.Force && view.Errors.Count > 0 && view.Errors.All(static f => ThemeInstallService.IsForceable(f.Code));
 
     private string SourceUrl(string source)
     {
@@ -397,6 +425,10 @@ else
             @if (view.Source == ThemeInstallSource.Source)
             {
               <p>正在从 <span class="np-mono">@(view.Input.Source.Length > 0 ? view.Input.Source : "主题源")</span> 下载安装包…</p>
+            }
+            else if (view.Source == ThemeInstallSource.Url)
+            {
+              <p>正在从 <span class="np-mono">@view.Input.Url</span> 下载安装包…</p>
             }
             <p>正在解压缩安装包…</p>
             <p>@(downgrading ? "正在降级主题…" : replacing ? "正在升级主题…" : "正在安装主题…")</p>

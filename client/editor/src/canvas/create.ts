@@ -34,6 +34,7 @@ import {
 } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { nullMediaService, type MediaService } from "../media/service";
+import { nullPatternService, type PatternService } from "../patterns/service";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema, canvasKind, nodeName } from "../schema/schema";
 import { newId } from "../serialize/ids";
@@ -72,6 +73,8 @@ export interface CanvasOptions {
   readonly announce?: ((text: string) => void) | undefined;
   /** 插件区块的依赖（服务端预览、编辑模块、宿主信息）；没有宿主时不给。 */
   readonly plugins?: PluginSupport | undefined;
+  /** 样板服务（插入器的「样板」页签、同步样板、创建样板）；没有就是空服务。 */
+  readonly patterns?: PatternService | undefined;
 }
 
 /** 画布句柄。 */
@@ -87,6 +90,8 @@ export interface Canvas {
   readonly events: EventTarget;
   /** 插件区块的依赖；没有宿主时 null。 */
   readonly plugins: PluginSupport | null;
+  /** 样板服务；没有宿主时是空服务。 */
+  readonly patterns: PatternService;
   /** 当前文档的区块树。 */
   getTree(): BlockTree;
   /** 换一棵树（撤销历史清空）。 */
@@ -299,6 +304,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     onInsert: (key) => void pushRecent(key),
   };
   const media = options.media ?? nullMediaService;
+  const patterns = options.patterns ?? nullPatternService;
   const announce = options.announce ?? (() => {});
   const events = new EventTarget();
   const plugins = () => [
@@ -325,7 +331,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const view = new EditorView(element, {
     state,
     nodeViews: createNodeViews(
-      { media, announce, events, plugins: options.plugins },
+      { media, announce, events, plugins: options.plugins, patterns },
       codec,
       options.definitions,
     ),
@@ -364,6 +370,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     media,
     events,
     plugins: options.plugins ?? null,
+    patterns,
     getTree: () => docToTree(codec, view.state.doc),
     setTree(tree) {
       view.updateState(EditorState.create({ doc: treeToDoc(codec, tree), plugins: plugins() }));

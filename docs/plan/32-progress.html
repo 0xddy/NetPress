@@ -14,6 +14,41 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-26 · 阶段 8 第 2 周：从地址安装、样板与同步样板</h2>
+<p>用户：「现在还不做 wp 那样的插件市场 保留，现在是上传插件、给插件的静态文件 url 安装即可。然后继续做 42 的第 2 周：样板与同步样板。」先改 <a href="42-ecosystem-phase8.html">42</a>：插件市场（官方源、浏览页）不做、保留；第 7 周只剩示例插件与示例子主题；§四第二个问题作废。然后做了从地址安装与第 2 周。两件分给两个执行者在各自的 worktree 里做（编辑器一件、从地址安装一件），服务端的样板主线自己做，最后合回主线。</p>
+
+<h3>验收对照（42 §三 第 2 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>结果</th></tr>
+  <tr><td>插入一个同步样板，改一处，两篇文章的前台都变</td><td>通过：Content <code>PatternTests</code> 里两篇文章引用同一个同步样板，改样板正文后两篇的前台都换成新内容；样板转草稿后两篇都不再输出它。E2E <code>EditorPatternsTests</code> 在真编辑器里插主题样板、选中一段「创建样板」存成同步样板（那一段换成引用块），发布后前台两样都在。</td></tr>
+  <tr><td>插入器「样板」页签（分类、预览、搜索）</td><td>做了：第一次打开取 <code>GET /api/v1/patterns?type=…</code>，分类筛选、按名称 / 关键词 / 说明搜索、滚到才发的整树预览缩略图；同步样板插引用块，别的插副本</td></tr>
+  <tr><td>主题 / 插件样板</td><td>做了：主题 <code>patterns/**/*.json</code> 带 <code>title</code> 的进插入器（Aurora 的 <code>hero.json</code> 补了元数据）；插件 <code>shell.Patterns</code> 或插件目录的 <code>patterns/*.json</code>；核心十个分类</td></tr>
+  <tr><td>同步样板：<code>core/pattern-ref</code> + 内部内容类型</td><td>做了：<code>pattern</code> 类型（文章模块）、<code>sync_status</code>、<code>pattern-category</code>；引用块现读、只认已发布无密码、自引用守卫、预览占位、缓存标签</td></tr>
+  <tr><td>后台「样板」管理页</td><td>做了：「外观 → 样板」，列表「同步状态」列与「同步 / 不同步」筛选，只用区块编辑器。出入：「外观」整组要 <code>site:themes</code>，编辑看不到这一项（编辑器里照样能用、能存）</td></tr>
+  <tr><td>区块工具栏「创建样板」「脱离同步」</td><td>做了：「更多」与多选条里的「创建样板」（名称、同步开关、分类，没有术语的先建）；引用块的「编辑原样板」「脱离同步」</td></tr>
+  <tr><td>REST</td><td><code>GET /api/v1/patterns</code>；用户样板的增删改走 <code>/api/v1/content/pattern</code>；区块定义的 <code>supports</code> 多了 <code>inserter</code></td></tr>
+  <tr><td>从地址安装（用户加的）</td><td>做了：插件与主题的安装页、REST、命令行；Kernel 一条场景起本地 Kestrel，走过缺省拒绝内网、跳转到别的内网地址也拒、ftp 地址、放开后跟跳转装上、404、超大、哈希不符</td></tr>
+</table></div>
+
+<h3>做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>块</th><th>内容</th></tr>
+  <tr><td>SDK</td><td><code>BlockPattern</code>、<code>BlockPatternCategory</code>、<code>BlockPatternSource</code>、<code>IBlockPatternRegistry</code>（<code>IShellBuilder.Patterns</code>）、<code>IBlockPatternSource</code>、<code>IBlockPatterns</code>、<code>PatternContent</code>、<code>BlockPatternFiles</code>；<code>BlockSupports.Inserter</code>；<code>ContentTypeDefinition.AdminParent</code> / <code>BlockEditorOnly</code> 与构建器方法；<code>SelectSettings.Labels</code>。参考（<code>docs/reference</code>）重新生成：注册表 20 个、核心区块 20 个</td></tr>
+  <tr><td>内核</td><td><code>PackagePipeline.DownloadAsync</code>（变成 <code>IDisposable</code>）、<code>IPluginInstaller</code> / <code>IThemeInstaller</code> 的 <code>InstallFromUrlAsync</code>、两个新选项；主题从地址装的不查更新</td></tr>
+  <tr><td>区块子系统</td><td>样板注册表与贡献者（核心分类、插件 <code>patterns/</code>）、<code>BlockPatternCatalog</code>、<code>PatternRefBlock</code></td></tr>
+  <tr><td>主题子系统</td><td><code>ThemeRuntime.InserterPatterns</code>（层叠读、随 <code>Invalidate</code> 失效）与 <code>ThemePatternSource</code></td></tr>
+  <tr><td>文章模块</td><td><code>pattern</code> 类型、<code>pattern-category</code> 分类法、列表声明</td></tr>
+  <tr><td>后台 / API / 命令行</td><td>「外观 → 样板」、只用区块编辑器、选项显示名、两个安装页的「从地址安装」；<code>PatternEndpoints</code>、两个 <code>install-from-url</code>；<code>plugin install</code> / <code>theme install</code> 认地址</td></tr>
+  <tr><td>导入导出</td><td>样板先导、<code>wp:block</code> 的 <code>ref</code> 换成本站 ID（NetPress 区块树里的也换），同步状态与分类跟着走；导出写回 WordPress 的样子</td></tr>
+  <tr><td>编辑器</td><td><code>patterns/</code>（服务、命令、创建对话框）、<code>PatternsPanel</code>、引用块视图（复用插件区块的服务端预览）、工具栏动作、目录与斜杠菜单按 <code>supports.inserter</code> 过滤</td></tr>
+  <tr><td>坑</td><td>分类法名不能带下划线（<code>pattern_category</code> 建 Shell 直接失败，改成 <code>pattern-category</code>，WXR 里再映射）；区块工具栏随焦点进出会卸掉——点对话框按钮那一下焦点短暂离开编辑器，挂在工具栏里的「创建样板」对话框跟着没了，jsdom 单测测不出来、E2E 才看出来，对话框改挂在外壳上；从地址安装的来源原本带查询串，预签名地址的令牌会进 <code>install.json</code> 与审计日志，改成只记协议、主机与路径</td></tr>
+</table></div>
+
+<p>门禁：Release 构建 0 警告 0 错误；Debug 与 Release 各 680 个用例全过（646 过、34 个门控跳过：E2E 31、基准 3）；<code>dotnet format</code> 干净；E2E（<code>NETPRESS_E2E=1</code>）31/31（新增 <code>EditorPatternsTests</code>）。客户端：editor vitest 462、npui 230，eslint / stylelint / <code>tsc</code> 通过，改动的文件 Prettier 干净。新增服务端测试照「一个站点一条场景」：Content <code>PatternTests</code>、Kernel 从地址安装一条；其余在已有场景里补断言——WXR 导入的 WordPress 样例多了同步 / 不同步两个 <code>wp_block</code> 与一个 <code>wp:block</code> 引用，后台菜单与编辑页、两个安装页、REST、命令行各补几行；核心区块数 19 → 20 的几处计数跟着改。</p>
+
+<h3>下一步</h3>
+<p>42 第 3 周：区块上下文、查询循环与绑定。§四剩一个问题（i18n 源语言）在第 6 周之前要定。</p>
+
 <h2>2026-10-26 · 阶段 8 第 1 周：钩子目录与开发者参考</h2>
 <p>用户：「继续推进」。41 的六周做完，按 <a href="30-roadmap.html">30</a> 进阶段 8「生态与开放」：先盘点、排成八周写进 <a href="42-ecosystem-phase8.html">42</a>（钩子目录与开发者参考 → 样板与同步样板 → 上下文 / 查询循环 / 绑定 → 区块钩子与区域编辑 → OAuth、能力描述与 MCP → i18n → 插件源与示例 → 缓冲收尾），再做第 1 周。目录放第一周，因为后面每周都在加扩展点，30 要求「每个注册表、每个钩子都要有测试和文档，进入钩子目录」。没有迁移，没有 SDK 接口变化（只改了钩子的 XML 注释）。</p>
 
@@ -45,7 +80,7 @@
 <p>门禁：Release 构建 0 警告 0 错误；Debug 与 Release 各 647 个用例全过，跳过 3 个（基准）——Architecture 51、Kernel 142、Content 258、Admin 89、UI 85、CLI 12、集成 10；<code>dotnet format</code> 干净；E2E 30/30。新增：Kernel <code>HookCatalogTests</code>、CLI <code>DocsReferenceTests</code>、Content <code>DeveloperReferenceTests</code>（各一条场景）；在已有的审计与诊断页场景里补了 IP 归一与「钩子目录」的断言；<code>ThemeInstallerTests</code> 里「Shell 构建失败就回滚」那步显式允许程序集，「不许带程序集」那步改用缺省值。</p>
 
 <h3>下一步</h3>
-<p>42 第 2 周：样板与同步样板（插入器「样板」页签、<code>core/pattern-ref</code> 与后台「样板」管理页、区块工具栏「创建样板 / 脱离同步」、REST）。§四的两个问题（i18n 源语言、官方插件源放哪）在第 6 / 7 周之前要定。</p>
+<p>42 第 2 周：样板与同步样板（插入器「样板」页签、<code>core/pattern-ref</code> 与后台「样板」管理页、区块工具栏「创建样板 / 脱离同步」、REST）。§四的两个问题（i18n 源语言、官方插件源放哪）在第 6 / 7 周之前要定。（第二个后来作废：插件市场不做。）</p>
 
 <h2>2026-10-26 · 核心功能补齐 第 6 周：WXR 导入导出、日期归档、附件页与收尾；测试精简</h2>
 <p>按 <a href="41-core-gaps.html">41</a> §三第 6 周（用户：「优化一下测试示例，太多了，然后照 41 的顺序继续做第 6 周：WXR 导入导出、日期归档、附件页与收尾。」）。两件事并行：测试精简交给四位执行者各在一个工作树里做（Content.Tests 前后两半、Admin + UI、Kernel + CLI + 集成 + E2E；中途 Fable 额度用完，换 Opus 在原工作树上接着做完），主管在主目录做第 6 周：SDK 契约（<code>NetPress.Transfer</code> 命名空间、<code>RouteKind.DateArchive</code> 与 <code>DateArchive</code>、<code>IRequestContext.IsDateArchive / Date / IsAttachment / Attachment</code>、<code>IPermalinkRouter.DateArchiveFor</code>、<code>ContentQuery.Year / Month / Day</code>、<code>MediaItem.Slug</code>、<code>CommentDraft.Imported</code>、能力 <code>site:import / site:export</code>），新子系统 <code>src/NetPress.Transfer</code>，路由 / 前端控制器 / 模板层级，后台两页、REST、命令行与测试。没有迁移。</p>

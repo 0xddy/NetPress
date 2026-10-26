@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using NetPress.Audit;
 using NetPress.Kernel;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Themes;
 using NetPress.Plugins;
@@ -26,13 +27,19 @@ public enum ThemeInstallSource
 
     /// <summary>「使用上传的版本替换已安装版本」（同上传，带 overwrite）。</summary>
     Replace,
+
+    /// <summary>从地址安装（地址指向一个 zip / nupkg 静态文件；同上传，只是包由服务器去下载）。</summary>
+    Url,
 }
 
-/// <summary>安装主题页两种装法共用的选项（WordPress 的上传表单只有一个文件框；NetPress 同插件页多给「强制安装」与期望哈希）。</summary>
+/// <summary>安装主题页几种装法共用的选项（WordPress 的上传表单只有一个文件框；NetPress 同插件页多给「强制安装」与期望哈希）。</summary>
 public sealed class ThemeInstallInput
 {
-    /// <summary>包 ID（= 主题 ID）；上传时为空。</summary>
+    /// <summary>包 ID（= 主题 ID）；上传与从地址安装时为空。</summary>
     public string Id { get; set; } = "";
+
+    /// <summary>从地址安装时包文件的地址；别的装法为空。</summary>
+    public string Url { get; set; } = "";
 
     /// <summary>版本；空为最新稳定版。</summary>
     public string Version { get; set; } = "";
@@ -55,6 +62,7 @@ public sealed class ThemeInstallInput
         return new ThemeInstallInput
         {
             Id = form["id"].ToString().Trim(),
+            Url = form["url"].ToString().Trim(),
             Version = form["version"].ToString().Trim(),
             Source = form["source"].ToString().Trim(),
             Sha256 = form["sha256"].ToString().Trim(),
@@ -76,7 +84,7 @@ public sealed class ThemeInstallView
     /// <summary>从哪来。</summary>
     public ThemeInstallSource Source { get; init; }
 
-    /// <summary>上传的文件名（标题里用）。</summary>
+    /// <summary>上传的文件名（标题里用）；从地址安装时是地址的最后一段。</summary>
     public string? FileName { get; init; }
 
     /// <summary>从源装时的包 ID 与源名。</summary>
@@ -111,10 +119,13 @@ public sealed class ThemeInstallView
     /// <summary>主题名称。</summary>
     public string ThemeName => Result?.Uploaded?.Name ?? ThemeId ?? "";
 
-    /// <summary>结果页的标题（WordPress 升级器皮肤的 h1）。</summary>
-    public string Heading => Source == ThemeInstallSource.Source
-        ? "正在安装主题：" + string.Join(' ', new[] { Result?.Uploaded?.Name ?? Input.Id, Result?.Uploaded?.Version ?? Input.Version }.Where(static s => !string.IsNullOrEmpty(s)))
-        : "正在安装您上传的主题：" + FileName;
+    /// <summary>结果页的标题（WordPress 升级器皮肤的 h1）；从地址安装同从源装（「正在安装主题：」），读不出清单时用地址的最后一段。</summary>
+    public string Heading => Source switch
+    {
+        ThemeInstallSource.Source => "正在安装主题：" + Join(Result?.Uploaded?.Name ?? Input.Id, Result?.Uploaded?.Version ?? Input.Version),
+        ThemeInstallSource.Url => "正在安装主题：" + Join(Result?.Uploaded?.Name ?? FileName, Result?.Uploaded?.Version),
+        _ => "正在安装您上传的主题：" + FileName,
+    };
 
     /// <summary>错误级的发现（「已存在」那条不算：它由比较表表达）。</summary>
     public IReadOnlyList<PluginAuditFinding> Errors => Result is null ? [] : [.. Result.Errors.Where(static f => f.Code != "exists")];
@@ -186,12 +197,14 @@ public sealed class ThemeInstallView
 
     private static string Dash(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
 
+    private static string Join(string? name, string? version) => string.Join(' ', new[] { name, version }.Where(static s => !string.IsNullOrEmpty(s)));
+
     private static string? Plugins(IReadOnlyDictionary<string, string> plugins) =>
         plugins.Count == 0 ? null : string.Join("、", plugins.OrderBy(static p => p.Key, StringComparer.Ordinal).Select(static p => p.Value is { Length: > 0 } and not "*" ? $"{p.Key}（{p.Value}）" : p.Key));
 }
 
 /// <summary>
-/// 安装主题页（theme-install.php / update.php）与主题动作端点共用的后台逻辑：在主题源里搜包、上传或按 ID 安装、替换或丢掉暂存的包、
+/// 安装主题页（theme-install.php / update.php）与主题动作端点共用的后台逻辑：在主题源里搜包、上传、按 ID 或从地址安装、替换或丢掉暂存的包、
 /// 删除、从源更新，把 <see cref="IThemeInstaller"/> 的结果整理成页面要的东西，做完写审计日志（安装 / 升级 / 降级 / 删除）。
 /// 带程序集的包等于在站点上执行代码，所以另外要 <c>site:plugins</c>（<see cref="ThemeInstallOptions.AllowAssembly"/>）。请求作用域。
 /// </summary>
@@ -303,6 +316,37 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
         return Complete(new ThemeInstallView { Source = ThemeInstallSource.Source, Input = input, Result = result });
     }
 
+    /// <summary>从地址安装（地址指向一个 zip / nupkg 静态文件，由服务器下载；缺省不从本机与内网地址下载）。</summary>
+    /// <param name="input">选项（<see cref="ThemeInstallInput.Url"/> 必填）。</param>
+    /// <param name="cancellationToken">取消令牌（不传给安装器：开始换上就得做完）。</param>
+    /// <returns>结果页。</returns>
+    public async Task<ThemeInstallView> InstallFromUrlAsync(ThemeInstallInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (!installer.CanInstall)
+        {
+            return new ThemeInstallView { Source = ThemeInstallSource.Url, Input = input, Blocked = true };
+        }
+
+        if (input.Url.Length == 0)
+        {
+            return new ThemeInstallView { Source = ThemeInstallSource.Url, Input = input, Error = "请填写主题包的地址。" };
+        }
+
+        if (!Uri.TryCreate(input.Url, UriKind.Absolute, out var url))
+        {
+            return new ThemeInstallView { Source = ThemeInstallSource.Url, Input = input, Error = "地址不合法：只支持 http:// 或 https:// 开头的完整地址。" };
+        }
+
+        // 页面与审计里只出去掉用户信息的地址
+        input.Url = PackagePipeline.UrlSource(url);
+        var fileName = Path.GetFileName(url.AbsolutePath) is { Length: > 0 } last ? Uri.UnescapeDataString(last) : input.Url;
+        var install = await OptionsAsync(input, cancellationToken);
+        var result = await installer.InstallFromUrlAsync(url, install, CancellationToken.None);
+        await AuditAsync(result, "地址 " + input.Url);
+        return Complete(new ThemeInstallView { Source = ThemeInstallSource.Url, FileName = fileName, Input = input, Result = result });
+    }
+
     /// <summary>用暂存的包替换已装的同 ID 主题（「使用上传的版本替换已安装版本」）。</summary>
     /// <param name="pendingId">暂存 ID。</param>
     /// <param name="fileName">当初上传的文件名（标题里用）。</param>
@@ -397,11 +441,12 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
         return result.Errors.LastOrDefault() is { } error ? Sentence(error.Message) : "主题升级失败。";
     }
 
-    /// <summary>「强制安装」越不过的错误：签名、哈希、保留 ID、已存在、带程序集但没有插件权限（安装器的 NotForceable），以及包结构、取包、换上这些根本没走到审计的。</summary>
+    /// <summary>「强制安装」越不过的错误：签名、哈希、保留 ID、已存在、带程序集但没有插件权限（安装器的 NotForceable），以及包结构、取包（含从地址下载）、换上这些根本没走到审计的。</summary>
     private static readonly HashSet<string> NotForceable = new(StringComparer.Ordinal)
     {
         "signature", "hash", "reserved-id", "exists", "assembly-not-allowed", "layout", "manifest", "too-large", "locked", "source", "not-found",
         "pending-expired", "unmet", "build-failed", "runtime-install-disabled", "install-directory", "no-source", "not-installed",
+        "url", "private-address", "download",
     };
 
     /// <summary>这条错误能不能被「强制安装」越过（宿主版本、包与清单不一致、程序集的 SDK 版本、漏洞库这类审计结论）。</summary>
@@ -487,20 +532,27 @@ internal static class PluginAudit
     /// <summary>装上一个插件包。</summary>
     /// <param name="id">插件 ID。</param>
     /// <param name="version">版本。</param>
-    /// <param name="source">来源：<c>upload</c> 为上传，源名，或 <see langword="null"/>（依次试全部源）。</param>
+    /// <param name="source">来源：<c>upload</c> 为上传，源名，地址（从地址安装），或 <see langword="null"/>（依次试全部源）。</param>
     /// <param name="sha256">包哈希。</param>
     /// <returns>记录。</returns>
     public static AuditEntryDraft Installed(string id, string? version, string? source, string? sha256)
     {
         var details = new JsonObject { ["version"] = version, ["source"] = source, ["sha256"] = sha256 };
         using var document = JsonDocument.Parse(details.ToJsonString());
+        var origin = source switch
+        {
+            PackagePipeline.UploadSource => "上传",
+            null => "插件源",
+            _ when PackagePipeline.IsUrlSource(source) => "地址 " + source,
+            _ => "插件源 " + source,
+        };
         return new AuditEntryDraft
         {
             Action = AuditActions.Install,
             ObjectType = AuditObjectTypes.Plugin,
             ObjectId = id,
             ObjectTitle = id,
-            Summary = string.Create(CultureInfo.InvariantCulture, $"安装 {version}（{(source == "upload" ? "上传" : source is null ? "插件源" : "插件源 " + source)}）"),
+            Summary = string.Create(CultureInfo.InvariantCulture, $"安装 {version}（{origin}）"),
             Details = document.RootElement.Clone(),
         };
     }

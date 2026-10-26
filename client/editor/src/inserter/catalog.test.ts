@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createCanvas } from "../canvas/create";
+import { PATTERN_REF_DEFINITION } from "../patterns/testing";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import {
   buildCatalog,
@@ -65,6 +67,19 @@ describe("目录", () => {
     expect(names).toContain("core/paragraph");
     expect(items.find((i) => i.definition.name === card.name)!.plugin).toBe(true);
     expect(items.find((i) => i.definition.name === "core/paragraph")!.plugin).toBe(false);
+  });
+
+  it("supports.inserter: false 的（同步样板的引用块）不进插入器目录，斜杠菜单也搜不到", () => {
+    const definitions = [...CORE_BLOCKS, PATTERN_REF_DEFINITION];
+    expect(buildCatalog(definitions).map((i) => i.definition.name)).not.toContain(
+      "core/pattern-ref",
+    );
+    const canvas = createCanvas(document.createElement("div"), { definitions });
+    expect(canvas.slash.search("同步样板")).toEqual([]);
+    expect(canvas.slash.search("pattern")).toEqual([]);
+    // 节点类型还在：样板页签与「创建样板」插得进去
+    expect(canvas.schema.nodes.core_pattern_ref).toBeDefined();
+    canvas.destroy();
   });
 
   it("按标题、关键词、名字搜", () => {

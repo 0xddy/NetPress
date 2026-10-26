@@ -133,6 +133,29 @@ public sealed class ThemeInstaller(
     }
 
     /// <inheritdoc />
+    public async Task<ThemeInstallResult> InstallFromUrlAsync(Uri url, ThemeInstallOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        var install = options ?? new ThemeInstallOptions();
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (Precheck() is { } refused)
+            {
+                return refused;
+            }
+
+            PurgePending();
+            using var spooled = await pipeline.DownloadAsync(url, install.ExpectedSha256, cancellationToken);
+            return await InstallSpooledAsync(spooled, install, new InstallRequest(), cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<ThemeInstallResult> ReplaceAsync(string pendingId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pendingId);
@@ -244,7 +267,7 @@ public sealed class ThemeInstaller(
         var found = new HashSet<string>(StringComparer.Ordinal);
         foreach (var info in Installed())
         {
-            if (info.PackageId is not { Length: > 0 } packageId || IsUpload(info) || !SemanticVersion.TryParse(info.Version, out var current))
+            if (info.PackageId is not { Length: > 0 } packageId || HasNoSource(info) || !SemanticVersion.TryParse(info.Version, out var current))
             {
                 continue;
             }
@@ -297,7 +320,12 @@ public sealed class ThemeInstaller(
                     : Failed("not-installed", $"没有安装主题 {themeId}", themeId);
             }
 
-            if (info.PackageId is not { Length: > 0 } packageId || IsUpload(info))
+            if (PackagePipeline.IsUrlSource(info.Source))
+            {
+                return Failed("no-source", $"主题 {themeId} 是从地址安装的，没有可以更新的来源：从新版本包的地址再装一次替换它", themeId);
+            }
+
+            if (info.PackageId is not { Length: > 0 } packageId || HasNoSource(info))
             {
                 return Failed("no-source", $"主题 {themeId} 是上传安装的，没有可以更新的来源：上传新版本的包替换它", themeId);
             }
@@ -441,7 +469,9 @@ public sealed class ThemeInstaller(
         return $"{version.ToNormalizedString()}_{sha256[..Math.Min(8, sha256.Length)].ToLowerInvariant()}";
     }
 
-    private static bool IsUpload(InstalledPackageInfo info) => string.Equals(info.Source, PackagePipeline.UploadSource, StringComparison.OrdinalIgnoreCase);
+    /// <summary>上传的与从地址装的：没有源可以查更新。</summary>
+    private static bool HasNoSource(InstalledPackageInfo info) =>
+        string.Equals(info.Source, PackagePipeline.UploadSource, StringComparison.OrdinalIgnoreCase) || PackagePipeline.IsUrlSource(info.Source);
 
     private static ThemePackageHeader Header(ThemeManifest manifest) =>
         new(manifest.Id, string.IsNullOrWhiteSpace(manifest.Name) ? manifest.Id : manifest.Name, manifest.Version, manifest.Author, manifest.Parent, manifest.Requires.NetPress, manifest.Requires.Plugins, manifest.Assembly is not null);

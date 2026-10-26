@@ -134,6 +134,12 @@ public sealed record ContentTypeDefinition
     /// <summary>后台「新建」项与按钮的文字（如「写文章」）；<see langword="null"/> 为「新建{显示名}」。</summary>
     public string? NewLabel { get; init; }
 
+    /// <summary>挂在哪个后台菜单项下（如 <c>AdminMenuIds.Appearance</c>，相当于 WordPress 的 <c>show_in_menu</c> 给父菜单）：只出一个子项「{显示名}」；<see langword="null"/> 为「内容」组里自成一项（带全部 / 新建 / 分类法子项）。</summary>
+    public string? AdminParent { get; init; }
+
+    /// <summary>只用区块编辑器：后台不给经典编辑器与纯文本的切换（样板这类正文就是区块树的类型）。</summary>
+    public bool BlockEditorOnly { get; init; }
+
     /// <summary>某个特性是否启用。</summary>
     /// <param name="feature">特性。</param>
     /// <returns>启用时为 <see langword="true"/>。</returns>
@@ -298,6 +304,24 @@ public sealed class ContentTypeBuilder
             NewLabel = newLabel ?? _definition.NewLabel,
             ShowInAdmin = show,
         };
+        return this;
+    }
+
+    /// <summary>挂到某个后台菜单项下，而不是在「内容」组里自成一项。</summary>
+    /// <param name="menuId">父菜单项 ID（如 <c>appearance</c>）；<see langword="null"/> 恢复自成一项。</param>
+    /// <returns>构建器。</returns>
+    public ContentTypeBuilder AdminParent(string? menuId)
+    {
+        _definition = _definition with { AdminParent = string.IsNullOrWhiteSpace(menuId) ? null : menuId };
+        return this;
+    }
+
+    /// <summary>只用区块编辑器。</summary>
+    /// <param name="only">是否只用区块编辑器。</param>
+    /// <returns>构建器。</returns>
+    public ContentTypeBuilder BlockEditorOnly(bool only = true)
+    {
+        _definition = _definition with { BlockEditorOnly = only };
         return this;
     }
 

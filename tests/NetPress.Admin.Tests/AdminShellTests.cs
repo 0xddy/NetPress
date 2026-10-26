@@ -100,10 +100,14 @@ public sealed partial class AdminShellTests
         var html = response.Body;
         Assert.Contains("<h1 class=\"np-h1\">仪表盘</h1>", html, StringComparison.Ordinal);
         Assert.Contains("<title>仪表盘 · ", html, StringComparison.Ordinal);
-        foreach (var id in new[] { "dashboard", "content:post", "content:post:all", "content:post:new", "terms:category:post", "terms:tag:post", "content:page", "media", "appearance", "plugins", "users", "users:all", "roles", "settings:site", "tools", "diagnostics" })
+        foreach (var id in new[] { "dashboard", "content:post", "content:post:all", "content:post:new", "terms:category:post", "terms:tag:post", "content:page", "media", "appearance", "content:pattern", "plugins", "users", "users:all", "roles", "settings:site", "tools", "diagnostics" })
         {
             Assert.Contains($"data-np-nav=\"{id}\"", html, StringComparison.Ordinal);
         }
+
+        // 样板挂在「外观」下（同 WordPress 的外观 → 样板），只有一项，没有自己的全部 / 新建子项
+        Assert.Matches("(?s)data-np-nav=\"appearance\".*data-np-nav=\"content:pattern\".*data-np-nav=\"plugins\"", html);
+        Assert.DoesNotContain("data-np-nav=\"content:pattern:new\"", html, StringComparison.Ordinal);
 
         // 「设置」下有「常规」「撰写」「固定链接」（同 WordPress 的 options-general / options-writing / options-permalink）：父级带子菜单，点父级进第一个子页
         Assert.Matches("(?s)<li class=\"np-menu__top has-sub\" data-np-nav=\"settings\" style=\"--np-vt: np-menu-settings\">\\s*<a class=\"np-menu__link\" href=\"/admin/settings\"", html);

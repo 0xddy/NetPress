@@ -1,0 +1,300 @@
+/**
+ * 样板服务（WordPress 的区块样板与同步样板 wp_block）：插入器的「样板」页签、同步样板的节点视图与工具栏对服务端的依赖都在这里。
+ * - `GET {apiBase}/patterns`：主题 / 插件登记的样板、用户样板（同步与否）与分类；一次编辑会话只取一次（第一次打开页签时）；
+ * - `POST {apiBase}/blocks/render` 带 `tree`：整棵树的服务端预览（插入器里样板的缩略图），同样的树只渲染一次；
+ * - `GET {apiBase}/content/pattern/{id}`：读原样板（「脱离同步」）；
+ * - `POST {apiBase}/content/pattern`：创建样板（「创建样板」）；勾的分类还没有术语就先 `POST {apiBase}/terms/pattern-category` 建一个，建不了（没权限）就跳过那个分类。
+ * 没有宿主（验证页、vitest）时用 nullPatternService：列表是空的，预览、读、建都失败，界面据此退化。测试里换成 testing.ts 的假服务。
+ */
+import { ApiError, apiFetch, type Block, type BlockTree } from "@netpress/editor-sdk";
+import type { MountContext } from "../context";
+
+/** 样板从哪来。 */
+export type PatternSource = "theme" | "plugin" | "user";
+
+/** 列表里的一个样板（`GET /patterns` 的 items）。 */
+export interface PatternInfo {
+  /** 唯一名：`主题/名字`、`user/{id}`。 */
+  readonly name: string;
+  readonly title: string;
+  readonly description: string | null;
+  /** 分类名（slug）。 */
+  readonly categories: readonly string[];
+  readonly keywords: readonly string[];
+  readonly source: PatternSource;
+  /** 同步样板（只有用户样板可能是）：插进来的是一个 core/pattern-ref，不是区块副本。 */
+  readonly synced: boolean;
+  /** 用户样板的内容 ID；主题 / 插件的没有。 */
+  readonly id: number | null;
+  readonly content: BlockTree;
+}
+
+/** 样板分类。 */
+export interface PatternCategory {
+  readonly name: string;
+  readonly label: string;
+  /** pattern-category 分类法里同 slug 的术语；还没有为 null（创建样板时先建）。 */
+  readonly termId: number | null;
+}
+
+/** `GET /patterns` 的回应。 */
+export interface PatternList {
+  readonly items: readonly PatternInfo[];
+  readonly categories: readonly PatternCategory[];
+}
+
+/** 要创建的样板。 */
+export interface NewPattern {
+  readonly title: string;
+  readonly synced: boolean;
+  readonly blocks: readonly Block[];
+  /** 勾选的分类名。 */
+  readonly categories: readonly string[];
+}
+
+/** 样板服务。 */
+export interface PatternService {
+  /** 有没有宿主（能取列表、能创建）。 */
+  readonly available: boolean;
+  /** 取列表：第一次真发请求，之后给同一份；失败不缓存，下次再试。 */
+  list(): Promise<PatternList>;
+  /** 已经取回来的列表；还没取过（或正在取）给 null。 */
+  loaded(): PatternList | null;
+  /** 列表变了（取回来了、新建了一个）；返回退订函数。 */
+  subscribe(listener: () => void): () => void;
+  /** 整棵树的服务端预览 HTML；同样的树只渲染一次。 */
+  preview(tree: BlockTree): Promise<string>;
+  /** 读原样板的区块树。 */
+  read(id: number): Promise<BlockTree>;
+  /** 创建样板，新的一项进内存里的列表；失败抛 Error，message 能给用户看。 */
+  create(pattern: NewPattern): Promise<PatternInfo>;
+}
+
+/** 同步样板引用块的类型名（服务端的核心区块，本地镜像里没有）。 */
+export const PATTERN_REF = "core/pattern-ref";
+
+/** 用户样板分类的分类法。 */
+export const PATTERN_TAXONOMY = "pattern-category";
+
+/** 样板在后台的编辑页（「编辑原样板」）。 */
+export function patternEditUrl(id: number): string {
+  return `/admin/content/pattern/${id}`;
+}
+
+/** 列表里按内容 ID 找用户样板。 */
+export function findPattern(list: PatternList | null, id: number): PatternInfo | undefined {
+  return list?.items.find((item) => item.id === id);
+}
+
+const EMPTY_TREE: BlockTree = { v: 1, blocks: [] };
+const EMPTY_LIST: PatternList = { items: [], categories: [] };
+
+/** 没有宿主时的空服务。 */
+export const nullPatternService: PatternService = {
+  available: false,
+  list: () => Promise.resolve(EMPTY_LIST),
+  loaded: () => null,
+  subscribe: () => () => {},
+  preview: () => Promise.reject(new Error("这里没有预览")),
+  read: () => Promise.reject(new Error("这里读不了样板")),
+  create: () => Promise.reject(new Error("这里不能创建样板")),
+};
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** 回应里的区块树；不像树的给空树。 */
+export function readTree(value: unknown): BlockTree {
+  const blocks = (value as { blocks?: unknown } | null | undefined)?.blocks;
+  return Array.isArray(blocks) ? { v: 1, blocks: blocks as Block[] } : EMPTY_TREE;
+}
+
+function readSource(value: unknown): PatternSource {
+  return value === "user" || value === "plugin" ? value : "theme";
+}
+
+/** `GET /patterns` 的回应 → 列表（缺的字段补上；同步只认有 ID 的用户样板）。 */
+export function readList(body: unknown): PatternList {
+  const raw = (body ?? {}) as { items?: unknown; categories?: unknown };
+  const items: PatternInfo[] = [];
+  for (const entry of Array.isArray(raw.items) ? raw.items : []) {
+    const item = entry as Record<string, unknown>;
+    if (typeof item.name !== "string") continue;
+    const source = readSource(item.source);
+    const id = typeof item.id === "number" ? item.id : null;
+    items.push({
+      name: item.name,
+      title: typeof item.title === "string" && item.title !== "" ? item.title : item.name,
+      description: typeof item.description === "string" ? item.description : null,
+      categories: strings(item.categories),
+      keywords: strings(item.keywords),
+      source,
+      synced: item.synced === true && source === "user" && id !== null,
+      id,
+      content: readTree(item.content),
+    });
+  }
+  const categories: PatternCategory[] = [];
+  for (const entry of Array.isArray(raw.categories) ? raw.categories : []) {
+    const category = entry as Record<string, unknown>;
+    if (typeof category.name !== "string") continue;
+    categories.push({
+      name: category.name,
+      label: typeof category.label === "string" ? category.label : category.name,
+      termId: typeof category.termId === "number" ? category.termId : null,
+    });
+  }
+  return { items, categories };
+}
+
+export interface PatternServiceOptions {
+  /** 正在编辑的内容（整树预览的上下文）。 */
+  readonly contentId?: number | null | undefined;
+  readonly contentType?: string | null | undefined;
+  /** 测试里换掉。 */
+  readonly fetcher?: typeof fetch | undefined;
+}
+
+/** 建宿主上的样板服务。 */
+export function createPatternService(
+  context: MountContext,
+  options: PatternServiceOptions = {},
+): PatternService {
+  const listeners = new Set<() => void>();
+  const previews = new Map<string, Promise<string>>();
+  let current: PatternList | null = null;
+  let pending: Promise<PatternList> | null = null;
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
+  // 带 cookie 与防伪头；网络不通（不是服务端回的错）换成一句能给用户看的话
+  const request = async <T>(path: string, init: { method?: string; body?: unknown } = {}) => {
+    try {
+      return await apiFetch<T>(context, `${context.apiBase}${path}`, {
+        ...init,
+        fetcher: options.fetcher,
+      });
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new Error("网络不通，稍后再试");
+    }
+  };
+
+  return {
+    available: true,
+    list() {
+      if (current) return Promise.resolve(current);
+      // 带上正在编辑的类型：服务端去掉只给别的类型用的样板（WordPress 的 postTypes）
+      const query = options.contentType ? `?type=${encodeURIComponent(options.contentType)}` : "";
+      pending ??= request<unknown>(`/patterns${query}`).then(
+        (body) => {
+          current = readList(body);
+          pending = null;
+          notify();
+          return current;
+        },
+        (error: unknown) => {
+          pending = null;
+          throw error;
+        },
+      );
+      return pending;
+    },
+    loaded: () => current,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    preview(tree) {
+      const key = JSON.stringify(tree);
+      let found = previews.get(key);
+      if (!found) {
+        const rendering = request<{ html?: string }>("/blocks/render", {
+          method: "POST",
+          body: {
+            tree,
+            context: {
+              contentId: options.contentId ?? null,
+              contentType: options.contentType ?? null,
+            },
+          },
+        }).then((body) => body.html ?? "");
+        // 失败不留在缓存里，下次再发
+        rendering.catch(() => {
+          if (previews.get(key) === rendering) previews.delete(key);
+        });
+        previews.set(key, rendering);
+        found = rendering;
+      }
+      return found;
+    },
+    async read(id) {
+      const body = await request<{ body?: unknown }>(`/content/pattern/${id}`);
+      return readTree(body.body);
+    },
+    async create(pattern) {
+      const termIds: number[] = [];
+      const kept: string[] = [];
+      for (const name of pattern.categories) {
+        const category = current?.categories.find((c) => c.name === name);
+        if (!category) continue;
+        let termId = category.termId;
+        if (termId === null) {
+          try {
+            const term = await request<{ id?: unknown }>(`/terms/${PATTERN_TAXONOMY}`, {
+              method: "POST",
+              body: { name: category.label, slug: category.name },
+            });
+            termId = typeof term.id === "number" ? term.id : null;
+          } catch {
+            // 建不了术语（多半是没有管理分类的权限）：这个分类跳过，样板照样建
+            termId = null;
+          }
+          if (termId !== null && current) {
+            const id = termId;
+            current = {
+              ...current,
+              categories: current.categories.map((c) =>
+                c.name === name ? { ...c, termId: id } : c,
+              ),
+            };
+          }
+        }
+        if (termId === null) continue;
+        termIds.push(termId);
+        kept.push(name);
+      }
+      const created = await request<{ id?: unknown; title?: unknown; body?: unknown }>(
+        "/content/pattern",
+        {
+          method: "POST",
+          body: {
+            title: pattern.title,
+            status: "published",
+            body: { v: 1, blocks: pattern.blocks },
+            fields: { sync_status: pattern.synced ? "synced" : "unsynced" },
+            ...(termIds.length > 0 ? { terms: { [PATTERN_TAXONOMY]: termIds } } : {}),
+          },
+        },
+      );
+      if (typeof created.id !== "number") throw new Error("创建样板失败：服务端没有给 ID");
+      const tree = readTree(created.body);
+      const info: PatternInfo = {
+        name: `user/${created.id}`,
+        title:
+          typeof created.title === "string" && created.title !== "" ? created.title : pattern.title,
+        description: null,
+        categories: kept,
+        keywords: [],
+        source: "user",
+        synced: pattern.synced,
+        id: created.id,
+        content: tree.blocks.length > 0 ? tree : { v: 1, blocks: pattern.blocks },
+      };
+      if (current) current = { ...current, items: [...current.items, info] };
+      notify();
+      return info;
+    },
+  };
+}

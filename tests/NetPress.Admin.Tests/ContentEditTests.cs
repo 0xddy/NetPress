@@ -274,6 +274,16 @@ public sealed partial class ContentEditTests
         Redirected(aboutCreated);
         var aboutPage = await GetAsync(site, long.Parse(PathOf(aboutCreated.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
         Assert.False(aboutPage.Sticky);
+
+        // —— 步骤：只用区块编辑器的类型（样板）：?editor=classic 也是区块编辑器、没有切换；选项字段按显示名出；列表多一列同步状态 ——
+        var patternNew = await site.GetAsync("/admin/content/pattern/new?editor=classic", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, patternNew.StatusCode);
+        Assert.Contains("data-np-module=\"@netpress/editor\"", patternNew.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("切换到经典编辑器", patternNew.Body, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"unsynced\">不同步</option>", patternNew.Body, StringComparison.Ordinal);
+        var patterns = await site.GetAsync("/admin/content/pattern", site.Admin, Ct);
+        Assert.Contains("同步状态", patterns.Body, StringComparison.Ordinal);
+        Assert.Contains("新建样板", patterns.Body, StringComparison.Ordinal);
     }
 
     [Fact]

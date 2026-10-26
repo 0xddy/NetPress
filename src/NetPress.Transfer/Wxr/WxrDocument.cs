@@ -31,6 +31,9 @@ internal static class WxrNamespaces
     /// <summary>WordPress 的特色图 ID。</summary>
     public const string ThumbnailMeta = "_thumbnail_id";
 
+    /// <summary>WordPress 样板的同步状态（不同步的是 <c>unsynced</c>，同步的没有这一项）。</summary>
+    public const string PatternSyncMeta = "wp_pattern_sync_status";
+
     /// <summary>WordPress 附件的相对路径。</summary>
     public const string AttachedFileMeta = "_wp_attached_file";
 

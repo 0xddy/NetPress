@@ -1,7 +1,7 @@
 namespace NetPress.Blocks;
 
 /// <summary>
-/// 核心区块的定义（第一期 18 个，见 38 的决定 6）：名字、标题、分类、图标、属性 schema、内容模型、supports、渲染器。
+/// 核心区块的定义（第一期 18 个，见 38 的决定 6；42 第 2 周加了同步样板的引用 <c>core/pattern-ref</c>）：名字、标题、分类、图标、属性 schema、内容模型、supports、渲染器。
 /// 18 个全部有 C# 渲染器（<see cref="BlockRenderer{TAttrs}"/> 的子类），由渲染管线按定义分发。
 /// 与编辑器侧的镜像 <c>client/editor/src/schema/definitions.ts</c> 形状一致：属性名、缺省值、内容模型、parent 都按它。
 /// 由 <see cref="BlockRegistryContributor"/> 在建 Shell 时登记；插件与主题可以在 <c>Plugin.Configure</c> 里 <c>shell.Blocks.Remove</c> 掉不想要的。
@@ -29,7 +29,7 @@ internal static class CoreBlocks
         "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code",
         "core/image", "core/gallery", "core/video", "core/embed",
         "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
-        "core/table", "core/html", "core/freeform",
+        "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
     ];
 
     /// <summary>一份只含核心区块的、已冻结的注册表：给没有 Shell 容器的场合（单元测试、<c>new CoreBlockRenderer()</c>）兜底。</summary>
@@ -206,6 +206,17 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("html", "HTML"))
             .Content(BlockContent.None)
             .RenderWith<FreeformBlock>());
+
+        // 同步样板的引用（WordPress 的 core/block）：只由插入器的「样板」页签与「创建样板」插入，所以不进区块列表；
+        // 属性只有样板的内容 ID，渲染时现读样板，改一处处处变
+        registry.Add(PatternContent.RefBlock, b => b
+            .Title("同步样板").Category(BlockCategories.Design).Icon("layout")
+            .Description("引用一个同步样板：样板改了，用到它的地方一起变。")
+            .Keywords("样板", "同步", "pattern")
+            .Attribute(BlockAttributeDefinition.WholeNumber("ref", "样板", min: 1))
+            .Content(BlockContent.None)
+            .Supports(new BlockSupports { ClassName = false, Inserter = false })
+            .RenderWith<PatternRefBlock>());
     }
 
     private static BlockRegistry CreateDefault()

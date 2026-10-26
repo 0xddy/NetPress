@@ -1,0 +1,6 @@
+/* 「创建样板」对话框（np-dialog 之外只补分类勾选的排法） */
+.npe-pdlg__cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-sp-2) var(--npa-sp-4);
+}

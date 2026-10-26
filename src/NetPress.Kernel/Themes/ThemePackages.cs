@@ -136,6 +136,17 @@ public interface IThemeInstaller : IPackageSynchronizer
     /// <returns>结果。</returns>
     Task<ThemeInstallResult> InstallAsync(string packageId, string? version = null, ThemeInstallOptions? options = null, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// 从地址安装：下载地址指向的主题包静态文件（zip 或 nupkg，<see cref="PackagePipeline.DownloadAsync"/>：只认 http / https，缺省不连本机与内网地址，
+    /// 期望哈希取 <see cref="ThemeInstallOptions.ExpectedSha256"/>），再同上传的包一样审计、暂存或换上。来源记成地址：同上传的一样没有源可以查更新。
+    /// 先做前置检查：不能在运行时装时不下载。
+    /// </summary>
+    /// <param name="url">包文件的地址。</param>
+    /// <param name="options">选项（<see cref="ThemeInstallOptions.Source"/> 不用）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果；下载失败的码见 <see cref="PackagePipeline.DownloadAsync"/>。</returns>
+    Task<ThemeInstallResult> InstallFromUrlAsync(Uri url, ThemeInstallOptions? options = null, CancellationToken cancellationToken = default);
+
     /// <summary>用暂存的包替换已装的同 ID 主题（WordPress「使用上传的版本替换已安装版本」）。</summary>
     /// <param name="pendingId">暂存 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -170,7 +181,7 @@ public interface IThemeInstaller : IPackageSynchronizer
     /// <returns>结果。</returns>
     Task<PluginUninstallResult> DeleteAsync(string themeId, bool deleteData = false, CancellationToken cancellationToken = default);
 
-    /// <summary>上次检查到的可用更新（只查有来源记录的已安装主题，不查随部署的）。</summary>
+    /// <summary>上次检查到的可用更新（只查从源装的已安装主题，上传的、从地址装的与随部署的不查）。</summary>
     IReadOnlyList<PluginUpdateInfo> Available { get; }
 
     /// <summary>查一遍更新。</summary>

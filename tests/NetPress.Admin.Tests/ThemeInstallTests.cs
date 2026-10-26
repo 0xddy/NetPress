@@ -75,6 +75,9 @@ public sealed partial class ThemeInstallTests
         Assert.Contains("accept=\".zip,.nupkg\"", add, StringComparison.Ordinal);
         Assert.Contains("立即安装", add, StringComparison.Ordinal);
         Assert.Contains("name=\"_handler\" value=\"upload\"", add, StringComparison.Ordinal);
+        // 同一区域里的「从地址安装」
+        Assert.Contains("name=\"_handler\" value=\"url\"", add, StringComparison.Ordinal);
+        Assert.Contains("<label class=\"np-sr\" for=\"np-theme-url\">主题包地址</label>", add, StringComparison.Ordinal);
         // 没配主题源：上传区直接展开（下面没有浏览）
         Assert.Contains("id=\"np-theme-upload\">", add, StringComparison.Ordinal);
         Assert.DoesNotContain("搜索主题", add, StringComparison.Ordinal);
@@ -108,6 +111,16 @@ public sealed partial class ThemeInstallTests
         var wrong = await site.MultipartAsync(AddPath, [("themezip", "lumen.tar", ThemeSite.Theme("lumen"), "application/x-tar")], again, site.Admin, againHeaders, Ct);
         Assert.Contains("只能上传 .zip 或 .nupkg 压缩文件。", wrong.Body, StringComparison.Ordinal);
         Assert.Contains("返回「主题安装器」页面", wrong.Body, StringComparison.Ordinal);
+        Assert.Null(site.Find("lumen"));
+
+        // 从地址安装：结果页同从源装（下载那一行），本机地址缺省不下载
+        var (fromUrl, fromUrlHeaders) = await FormAsync(site, "url", ("url", "http://127.0.0.1:9/lumen.zip"));
+        var refused = await site.FormAsync(AddPath, fromUrl, site.Admin, fromUrlHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, refused.StatusCode);
+        Assert.Contains("正在安装主题：lumen.zip", refused.Body, StringComparison.Ordinal);
+        Assert.Contains("正在从 <span class=\"np-mono\">http://127.0.0.1:9/lumen.zip</span> 下载安装包…", refused.Body, StringComparison.Ordinal);
+        Assert.Contains("private-address", refused.Body, StringComparison.Ordinal);
+        Assert.Contains("<p>主题安装失败。</p>", refused.Body, StringComparison.Ordinal);
         Assert.Null(site.Find("lumen"));
 
         // —— 步骤：启用缺必需插件的主题，回列表列出缺的 ——
@@ -362,6 +375,9 @@ public sealed partial class ThemeInstallTests
         var posted = await site.MultipartAsync(AddPath, [("themezip", "lumen.zip", ThemeSite.Theme("lumen"), "application/zip")], fields, site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status403Forbidden, posted.StatusCode);
         Assert.Null(site.Find("lumen"));
+
+        var (fromUrl, fromUrlHeaders) = await FormAsync(site, "url", ("url", "https://example.com/lumen.zip"));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(AddPath, fromUrl, site.Admin, fromUrlHeaders, Ct)).StatusCode);
     }
 
     /// <summary>闪存 cookie 里的那句话（URL 编码的 JSON，中文按 \uXXXX 转义）。</summary>

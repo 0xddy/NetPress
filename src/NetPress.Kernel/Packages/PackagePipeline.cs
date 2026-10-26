@@ -1,4 +1,7 @@
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
@@ -49,13 +52,13 @@ public sealed class SpooledPackage : IDisposable
     /// <summary>包大小（字节）。</summary>
     public long Length { get; }
 
-    /// <summary>来源：上传为 <c>upload</c>，否则源的名字（<c>Plugins:Sources</c>）。</summary>
+    /// <summary>来源：上传为 <c>upload</c>，从地址下载为去掉用户信息的地址（<see cref="PackagePipeline.UrlSource"/>），否则源的名字（<c>Plugins:Sources</c>）。</summary>
     public string Source { get; }
 
-    /// <summary>从源取时选中的版本（规范化）；上传为 <see langword="null"/>。</summary>
+    /// <summary>从源取时选中的版本（规范化）；上传与从地址下载为 <see langword="null"/>。</summary>
     public string? Version { get; }
 
-    /// <summary>失败原因（码 <c>too-large</c>、<c>hash</c>、<c>source</c>、<c>not-found</c>）；成功为 <see langword="null"/>。</summary>
+    /// <summary>失败原因（码 <c>too-large</c>、<c>hash</c>、<c>source</c>、<c>not-found</c>；从地址下载还有 <c>url</c>、<c>private-address</c>、<c>download</c>）；成功为 <see langword="null"/>。</summary>
     public PluginAuditFinding? Error { get; }
 
     /// <summary>是否拿到了、并通过了大小与哈希校验。</summary>
@@ -107,14 +110,14 @@ public sealed record PackageExtractResult(bool Succeeded, string Directory, bool
 
 /// <summary>
 /// 插件包与主题包共用的包管线（宿主单例，配置读 <c>Plugins:*</c>）：落盘（SHA-256、大小上限、期望哈希）→ 从源取包（最新稳定版，
-/// 没有就最新预发布版，或指定版本）→ 签名（<c>RequireSignedPackages</c>、<c>TrustedSigners</c>、证书链）→ nuspec（id、version、packageTypes）→
+/// 没有就最新预发布版，或指定版本），或从地址下载（<see cref="DownloadAsync"/>）→ 签名（<c>RequireSignedPackages</c>、<c>TrustedSigners</c>、证书链）→ nuspec（id、version、packageTypes）→
 /// 程序集审计（共享程序集的私有副本、主程序集引用的 SDK 主版本、私有依赖查漏洞库）→ 安全解包（越界保护、跳过 NuGet 的元数据条目、
 /// 可选 <c>lib/{tfm}/</c> 平铺与剥掉唯一顶级目录、文件数与解开大小上限；先解到同级的暂存目录再整体换上）→ 包副本与 <c>install.json</c>。
-/// 清单、布局与种类专有的审计（插件的依赖与冲突、主题的父主题）由调用方做。
+/// 清单、布局与种类专有的审计（插件的依赖与冲突、主题的父主题）由调用方做。从地址下载用的 HTTP 客户端第一次用到时才建，随管线释放。
 /// </summary>
 /// <param name="options">插件选项（信任、源、大小、同步共用）。</param>
 /// <param name="logger">日志。</param>
-public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<PackagePipeline> logger)
+public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<PackagePipeline> logger) : IDisposable
 {
     /// <summary>安装元数据的文件名。</summary>
     public const string MetadataFileName = "install.json";
@@ -134,8 +137,17 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     /// <summary>缺省的文件数上限。</summary>
     public const int DefaultMaxEntries = 20_000;
 
+    /// <summary>从地址下载时最多跟几次跳转。</summary>
+    public const int MaxRedirects = 5;
+
+    /// <summary>从地址下载的缺省超时（<c>Plugins:PackageDownloadTimeout</c> ≤0 时用它）。</summary>
+    public static readonly TimeSpan DefaultDownloadTimeout = TimeSpan.FromMinutes(2);
+
     private const string SignatureEntry = ".signature.p7s";
     private const int TextEntryLimit = 1024 * 1024;
+
+    // 超时配得再长也按一天算（CancelAfter 收不了太大的值）
+    private static readonly TimeSpan MaxDownloadTimeout = TimeSpan.FromDays(1);
     private static readonly string HostSdkName = typeof(Plugin).Assembly.GetName().Name!;
     private static readonly Version HostSdkVersion = typeof(Plugin).Assembly.GetName().Version!;
     private static readonly HashSet<string> SkippedRootSegments = new(StringComparer.OrdinalIgnoreCase) { "_rels", "package", "__MACOSX" };
@@ -143,6 +155,14 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
 
     // 解包目录根上由管线自己写的文件：包里带的同名条目不解，免得冒充安装元数据
     private static readonly HashSet<string> ReservedRootFiles = new(StringComparer.OrdinalIgnoreCase) { MetadataFileName, PackageCopyFileName };
+
+    // 从地址下载的 HTTP 客户端：第一次用到时建，管线释放时一起释放
+    private readonly Lock _httpGate = new();
+    private HttpClient? _http;
+    private bool _disposed;
+
+    /// <summary>测试用：返回 <see langword="true"/> 的端点当作公网地址（本机起的测试服务器冒充外网，好测跳转到内网被拒）。</summary>
+    internal Func<IPEndPoint, bool>? TreatAsPublic { get; set; }
 
     /// <summary>包文件大小上限（<c>Plugins:MaxPackageSize</c>）。</summary>
     public long MaxPackageSize => options.Value.MaxPackageSize;
@@ -322,6 +342,212 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
         }
 
         return SpooledPackage.Failed("not-found", version is null ? $"插件源里没有 {packageId}" : $"插件源里没有 {packageId} {version}", sourceName ?? "");
+    }
+
+    /// <summary>
+    /// 从地址下载包（「从地址安装」，地址指向一个 .nupkg / .zip 静态文件）：只认绝对的 http / https 地址，去掉其中的用户信息，来源记成去掉用户信息的地址；
+    /// 自己跟跳转（最多 <see cref="MaxRedirects"/> 次，不许从 https 跳到 http）。缺省不连本机与内网地址（<c>Plugins:AllowPrivatePackageUrls</c>）：
+    /// 本机名（<c>localhost</c>、<c>*.localhost</c>）发请求前就挡掉，其余在建连接时按实际解析出的地址判断，每一跳都一样，跳转与 DNS 重绑定都挡得住；
+    /// 也因此不走系统代理（走代理就核不了真正连的地址）。
+    /// 整次下载限时 <c>Plugins:PackageDownloadTimeout</c>；声明的 Content-Length 超过大小上限就不下，包体经 <see cref="SpoolAsync"/> 落盘（大小上限、SHA-256、期望哈希）。
+    /// </summary>
+    /// <param name="url">包文件的地址。</param>
+    /// <param name="expectedSha256">期望的 SHA-256（十六进制，大小写不限）；空不比对。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>
+    /// 落盘的包（<see cref="SpooledPackage.Source"/> 为去掉用户信息的地址）；失败码 <c>url</c>（不是 http / https 的完整地址）、<c>private-address</c>（本机或内网地址）、
+    /// <c>download</c>（状态码不成功、跳转太多或降级、网络错误、超时）、<c>too-large</c>、<c>hash</c>。调用方负责释放。
+    /// </returns>
+    public async Task<SpooledPackage> DownloadAsync(Uri url, string? expectedSha256 = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        if (!IsHttpUrl(url))
+        {
+            return SpooledPackage.Failed("url", $"地址 {url.OriginalString} 不合法：只支持 http:// 或 https:// 开头的完整地址", url.OriginalString);
+        }
+
+        var source = UrlSource(url);
+        var configured = options.Value.PackageDownloadTimeout;
+        var timeout = configured <= TimeSpan.Zero ? DefaultDownloadTimeout : configured > MaxDownloadTimeout ? MaxDownloadTimeout : configured;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(timeout);
+        try
+        {
+            var current = new Uri(RequestUrl(url));
+            var redirects = 0;
+            HttpResponseMessage? response = null;
+            try
+            {
+                while (true)
+                {
+                    // 本机名先挡掉；IP 字面量与域名在连接时按（解析出的）地址判断（ConnectAsync）
+                    if (!options.Value.AllowPrivatePackageUrls && IsLocalName(current.IdnHost))
+                    {
+                        return Refused(source, current.IdnHost);
+                    }
+
+                    using (var request = new HttpRequestMessage(HttpMethod.Get, current))
+                    {
+                        response = await Http().SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+                    }
+
+                    if (!IsRedirect(response.StatusCode))
+                    {
+                        break;
+                    }
+
+                    // 跳转：每一跳都重新核对协议与地址（连接时还会按解析出的地址再核一遍）
+                    var status = (int)response.StatusCode;
+                    var location = response.Headers.Location;
+                    response.Dispose();
+                    response = null;
+                    if (location is null)
+                    {
+                        return DownloadFailed(source, $"{UrlSource(current)} 返回了跳转（{status}），但没有给出 Location");
+                    }
+
+                    if (++redirects > MaxRedirects)
+                    {
+                        return DownloadFailed(source, $"跳转超过 {MaxRedirects} 次");
+                    }
+
+                    var next = location.IsAbsoluteUri ? location : new Uri(current, location);
+                    if (!IsHttpUrl(next))
+                    {
+                        return DownloadFailed(source, $"跳转到了不支持的地址：{next.OriginalString}");
+                    }
+
+                    if (current.Scheme == Uri.UriSchemeHttps && next.Scheme == Uri.UriSchemeHttp)
+                    {
+                        return DownloadFailed(source, $"不允许从 https 跳转到 http（{UrlSource(next)}）");
+                    }
+
+                    current = new Uri(RequestUrl(next));
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return DownloadFailed(source, $"服务器返回 {(int)response.StatusCode} {response.ReasonPhrase}".TrimEnd());
+                }
+
+                if (response.Content.Headers.ContentLength is { } declared && declared > MaxPackageSize)
+                {
+                    return SpooledPackage.Failed("too-large", $"包超过 {MaxPackageSize / 1024 / 1024} MB（服务器声明 {declared} 字节）", source);
+                }
+
+                SpooledPackage spooled;
+                await using (var body = await response.Content.ReadAsStreamAsync(limit.Token))
+                {
+                    spooled = await SpoolAsync(body, expectedSha256, source, limit.Token);
+                }
+
+                if (spooled.Succeeded)
+                {
+                    PackageLog.Downloaded(logger, source, spooled.Length, redirects);
+                }
+
+                return spooled;
+            }
+            finally
+            {
+                response?.Dispose();
+            }
+        }
+        catch (AddressRefusedException ex)
+        {
+            return Refused(source, ex.Host);
+        }
+        catch (HttpRequestException ex) when (FindRefused(ex) is { } refused)
+        {
+            return Refused(source, refused.Host);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            return DownloadFailed(source, ex.Message);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return DownloadFailed(source, $"下载超时（超过 {timeout.TotalSeconds:0} 秒，Plugins:PackageDownloadTimeout）");
+        }
+    }
+
+    /// <summary>
+    /// 从地址安装时记的来源（进 <c>install.json</c>、审计日志与日志）：只留协议、主机、端口与路径——
+    /// 用户信息、查询串（预签名下载地址的令牌在这里）与片段都不记。
+    /// </summary>
+    /// <param name="url">绝对地址。</param>
+    /// <returns>地址。</returns>
+    public static string UrlSource(Uri url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        return url.IsAbsoluteUri ? url.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped) : url.OriginalString;
+    }
+
+    /// <summary>真正去请求的地址：去掉用户信息与片段，查询串留着（预签名地址要它）。</summary>
+    private static string RequestUrl(Uri url) => url.GetComponents(UriComponents.HttpRequestUrl, UriFormat.UriEscaped);
+
+    /// <summary>来源（<see cref="InstalledPackageInfo.Source"/>）是不是一个地址，即从地址安装的包：没有源可以查更新。</summary>
+    /// <param name="source">来源。</param>
+    /// <returns>是地址为 <see langword="true"/>。</returns>
+    public static bool IsUrlSource(string? source) =>
+        source is not null && (source.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || source.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// 本机或内网地址（从地址下载时缺省不连）：回环、0/8、10/8、100.64/10（运营商级 NAT）、169.254/16（链路本地）、172.16/12、192.168/16、多播与保留段（224/3 往上），
+    /// IPv6 的未指定、回环、链路本地、站点本地、唯一本地（fc00::/7）、多播；IPv4 映射、IPv4 兼容与 NAT64（64:ff9b::/96）地址按里面的 IPv4 判断。
+    /// </summary>
+    /// <param name="address">地址。</param>
+    /// <returns>是本机或内网地址为 <see langword="true"/>。</returns>
+    public static bool IsPrivateAddress(IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.IPv6Any) || address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6UniqueLocal || address.IsIPv6Multicast)
+            {
+                return true;
+            }
+
+            Span<byte> bytes = stackalloc byte[16];
+            _ = address.TryWriteBytes(bytes, out _);
+            var compatible = bytes[..12].IndexOfAnyExcept((byte)0) < 0;
+            var nat64 = bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xff && bytes[3] == 0x9b && bytes[4..12].IndexOfAnyExcept((byte)0) < 0;
+            return (compatible || nat64) && IsPrivateAddress(new IPAddress(bytes[12..]));
+        }
+
+        if (address.AddressFamily != AddressFamily.InterNetwork)
+        {
+            return true;   // 别的地址族一律不连
+        }
+
+        Span<byte> v4 = stackalloc byte[4];
+        _ = address.TryWriteBytes(v4, out _);
+        return v4[0] is 0 or 10 or 127 or >= 224
+            || (v4[0] == 100 && v4[1] is >= 64 and <= 127)
+            || (v4[0] == 169 && v4[1] == 254)
+            || (v4[0] == 172 && v4[1] is >= 16 and <= 31)
+            || (v4[0] == 192 && v4[1] == 168);
+    }
+
+    /// <summary>释放从地址下载用的 HTTP 客户端。宿主容器释放单例时调用，可重入。</summary>
+    public void Dispose()
+    {
+        lock (_httpGate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _http?.Dispose();
+            _http = null;
+        }
     }
 
     /// <summary>
@@ -1084,6 +1310,104 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     private static PackageExtractResult Failed(string target, string code, string message) =>
         new(false, target, false, 0, new PluginAuditFinding(PluginAuditSeverity.Error, code, message));
 
+    private static bool IsHttpUrl(Uri url) =>
+        url.IsAbsoluteUri && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps) && url.IdnHost.Length > 0;
+
+    private static bool IsRedirect(HttpStatusCode status) =>
+        status is HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect;
+
+    /// <summary><c>localhost</c> 与 <c>*.localhost</c>（RFC 6761：一律指本机）。</summary>
+    private static bool IsLocalName(string host)
+    {
+        var name = host.TrimEnd('.');
+        return name.Length == 0 || name.Equals("localhost", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>连接时挡下的本机或内网地址：异常一路包在 <see cref="HttpRequestException"/> 里出来，<see cref="FindRefused"/> 认它。</summary>
+    private static AddressRefusedException? FindRefused(Exception exception)
+    {
+        for (var current = exception.InnerException; current is not null; current = current.InnerException)
+        {
+            if (current is AddressRefusedException refused)
+            {
+                return refused;
+            }
+        }
+
+        return null;
+    }
+
+    private bool IsAllowed(IPEndPoint endpoint) => TreatAsPublic?.Invoke(endpoint) == true || !IsPrivateAddress(endpoint.Address);
+
+    private SpooledPackage Refused(string source, string host)
+    {
+        PackageLog.DownloadRefused(logger, source, host);
+        return SpooledPackage.Failed("private-address", $"{host} 是本机或内网地址（或解析到这样的地址），为防 SSRF 不从这里下载包；包确实放在内网时打开 Plugins:AllowPrivatePackageUrls", source);
+    }
+
+    private SpooledPackage DownloadFailed(string source, string message)
+    {
+        PackageLog.DownloadFailed(logger, source, message);
+        return SpooledPackage.Failed("download", $"从 {source} 下载包失败：{message}", source);
+    }
+
+    /// <summary>从地址下载用的 HTTP 客户端（第一次用到时建）。</summary>
+    private HttpClient Http()
+    {
+        lock (_httpGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_http is null)
+            {
+                // 自己跟跳转（每一跳都核对）；不走代理、不带 cookie；连接时核对实际解析出的地址
+                var handler = new SocketsHttpHandler
+                {
+                    AllowAutoRedirect = false,
+                    UseProxy = false,
+                    UseCookies = false,
+                    ConnectCallback = ConnectAsync,
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+                };
+                var http = new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+                http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("NetPress", NetPressVersion.Current.ToNormalizedString()));
+                _http = http;
+            }
+
+            return _http;
+        }
+    }
+
+    /// <summary>建连接：自己解析主机名，只连允许的地址（没打开 <c>AllowPrivatePackageUrls</c> 时剔掉本机与内网地址，一个不剩就拒绝）。</summary>
+    private async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
+    {
+        var host = context.DnsEndPoint.Host.Trim('[', ']');
+        var port = context.DnsEndPoint.Port;
+        var allowPrivate = options.Value.AllowPrivatePackageUrls;
+        if (!allowPrivate && IsLocalName(host))
+        {
+            throw new AddressRefusedException(host);
+        }
+
+        var addresses = IPAddress.TryParse(host, out var literal) ? [literal] : await Dns.GetHostAddressesAsync(host, cancellationToken);
+        var allowed = allowPrivate ? addresses : [.. addresses.Where(a => IsAllowed(new IPEndPoint(a, port)))];
+        if (allowed.Length == 0)
+        {
+            throw addresses.Length == 0 ? new IOException($"解析不出 {host} 的地址") : new AddressRefusedException(host);
+        }
+
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(allowed, port, cancellationToken);
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>清掉上次没删成的旧目录（<c>.{name}.old-*</c>）；暂存目录可能正被并发的解包用着，不动。</summary>
     private void CleanupStale(string parent, string name)
     {
@@ -1157,5 +1481,12 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
         {
             findings.Add(new PluginAuditFinding(PluginAuditSeverity.Info, "audit-unavailable", "配置的插件源都不提供漏洞库，跳过漏洞检查"));
         }
+    }
+
+    /// <summary>连接时挡下了本机或内网地址。</summary>
+    /// <param name="host">主机。</param>
+    private sealed class AddressRefusedException(string host) : IOException($"{host} 是本机或内网地址")
+    {
+        public string Host { get; } = host;
     }
 }

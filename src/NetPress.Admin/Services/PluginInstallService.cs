@@ -1,16 +1,20 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.UI;
 
 namespace NetPress.Admin.Services;
 
-/// <summary>「添加插件」页（35 P20）两种装法共用的一套选项：版本、装完启用、查漏洞库、强制、期望哈希。</summary>
+/// <summary>「添加插件」页（35 P20）三种装法（从插件源、上传、从地址）共用的一套选项：版本、装完启用、查漏洞库、强制、期望哈希。</summary>
 public sealed class PluginInstallInput
 {
-    /// <summary>包 ID（= 插件 ID）；上传时为空。</summary>
+    /// <summary>包 ID（= 插件 ID）；上传与从地址安装时为空。</summary>
     public string Id { get; set; } = "";
+
+    /// <summary>从地址安装时包文件的地址；别的装法为空。</summary>
+    public string Url { get; set; } = "";
 
     /// <summary>版本；空为最新稳定版。</summary>
     public string Version { get; set; } = "";
@@ -72,9 +76,9 @@ public sealed class PluginInstallOutcome
 }
 
 /// <summary>
-/// 「添加插件」页（35 P20）的后台逻辑：在插件源里搜包、上传或按 ID 安装、把 <see cref="PluginInstallResult"/>
+/// 「添加插件」页（35 P20）的后台逻辑：在插件源里搜包、上传、按 ID 或从地址安装、把 <see cref="PluginInstallResult"/>
 /// 整理成页面要展示的东西；勾了「装完启用」就接着调 <see cref="ShellChanges.EnablePluginAsync"/> 重建站点运行时。
-/// 判定与 <c>POST /admin/plugins/install</c>、<c>install-from-source</c> 一致。装上了写一条审计（<see cref="AdminAuditTrail"/>，审计模块没启用就跳过）。
+/// 判定与 <c>POST /admin/plugins/install</c>、<c>install-from-source</c>、<c>install-from-url</c> 一致。装上了写一条审计（<see cref="AdminAuditTrail"/>，审计模块没启用就跳过）。
 /// </summary>
 public sealed class PluginInstallService(IPluginInstaller installer, IOptions<PluginOptions> options, ShellChanges changes, AdminContext admin, AdminAuditTrail audit)
 {
@@ -84,8 +88,8 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
         "host-version", "dependency-missing", "dependency-version", "conflict", "sdk-version", "vulnerability",
     };
 
-    /// <summary>源里没这个包、没配源这类「不是审计发现」的代码。</summary>
-    private static readonly HashSet<string> Plain = new(StringComparer.Ordinal) { "not-found", "source", "install-directory" };
+    /// <summary>源里没这个包、没配源、地址不合法、内网地址被拒、下载失败这类「不是审计发现」的代码。</summary>
+    private static readonly HashSet<string> Plain = new(StringComparer.Ordinal) { "not-found", "source", "install-directory", "url", "private-address", "download" };
 
     /// <summary>不可变部署模式：不能在运行期安装插件。</summary>
     public bool Immutable => !options.Value.AllowRuntimeInstall;
@@ -136,6 +140,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
         return new PluginInstallInput
         {
             Id = Value(form, "id"),
+            Url = Value(form, "url").Trim(),
             Version = Value(form, "version"),
             Source = Value(form, "source"),
             Sha256 = Value(form, "sha256"),
@@ -163,7 +168,33 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
         }
 
         var result = await installer.InstallAsync(input.Id, Trimmed(input.Version), Options(input), cancellationToken);
-        return await CompleteAsync(result, input, cancellationToken);
+        return await CompleteAsync(result, input, Trimmed(input.Source), cancellationToken);
+    }
+
+    /// <summary>从地址安装（地址指向一个 .nupkg 静态文件）。</summary>
+    /// <param name="input">选项（<see cref="PluginInstallInput.Url"/> 必填）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    public async Task<PluginInstallOutcome> InstallFromUrlAsync(PluginInstallInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (Immutable)
+        {
+            return Blocked(input);
+        }
+
+        if (input.Url.Length == 0)
+        {
+            return new PluginInstallOutcome { Input = input, Error = "要填 .nupkg 插件包的地址。" };
+        }
+
+        if (!Uri.TryCreate(input.Url, UriKind.Absolute, out var url))
+        {
+            return new PluginInstallOutcome { Input = input, Error = "地址不合法：只支持 http:// 或 https:// 开头的完整地址。" };
+        }
+
+        var result = await installer.InstallFromUrlAsync(url, Options(input), cancellationToken);
+        return await CompleteAsync(result, input, PackagePipeline.UrlSource(url), cancellationToken);
     }
 
     /// <summary>安装一个上传的包。</summary>
@@ -186,7 +217,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
 
         await using var stream = package.OpenReadStream();
         var result = await installer.InstallAsync(stream, Options(input), cancellationToken);
-        return await CompleteAsync(result, input, cancellationToken);
+        return await CompleteAsync(result, input, PackagePipeline.UploadSource, cancellationToken);
     }
 
     /// <summary>发现的级别文字。</summary>
@@ -239,7 +270,8 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
         Source = Trimmed(input.Source),
     };
 
-    private async Task<PluginInstallOutcome> CompleteAsync(PluginInstallResult result, PluginInstallInput input, CancellationToken cancellationToken)
+    /// <summary>结果整理成页面要的东西；<paramref name="source"/> 记进审计（<c>upload</c>、源名或地址；依次试全部源为 <see langword="null"/>）。</summary>
+    private async Task<PluginInstallOutcome> CompleteAsync(PluginInstallResult result, PluginInstallInput input, string? source, CancellationToken cancellationToken)
     {
         if (!result.Succeeded)
         {
@@ -266,7 +298,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
         if (result.Id is { Length: > 0 } installedId)
         {
             // 操作已经做完：记录不跟着请求取消
-            await audit.WriteAsync(PluginAudit.Installed(installedId, result.Version?.ToNormalizedString(), input.Id.Length == 0 ? "upload" : Trimmed(input.Source), result.Sha256), CancellationToken.None);
+            await audit.WriteAsync(PluginAudit.Installed(installedId, result.Version?.ToNormalizedString(), source, result.Sha256), CancellationToken.None);
         }
 
         var enabled = input.Enable && result.Id is { Length: > 0 } id ? await changes.EnablePluginAsync(id, cancellationToken) : null;

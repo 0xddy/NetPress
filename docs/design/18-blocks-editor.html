@@ -22,12 +22,12 @@
   <tr><td>区块定义</td><td>已做</td><td><code>shell.Blocks</code> / <code>BlockDefinition</code>（属性类型与 schema、内容模型、supports、缓存、变体、editor / editorStyle / style / viewModule）、block.json 读取与扫描、核心 18 个区块、<code>GET /api/v1/blocks</code> 全量定义。出入：block.json 路线不支持 C# 渲染器与 Migrate</td></tr>
   <tr><td>服务端渲染</td><td>已做</td><td>每块一个渲染器：C#（<code>ValueTask&lt;Html&gt; RenderAsync(BlockRenderContext&lt;TAttrs&gt;)</code>）或 Liquid（<code>blocks/{命名空间}/{名字}.liquid</code>，主题可覆盖且优先于 C#）。出入：Liquid 方式属性被转义、没有 raw 过滤器，富文本属性要用 C# 渲染器</td></tr>
   <tr><td>渲染管线</td><td>已做</td><td>七步（属性 → 接管 → 渲染 → supports 包装 → 渲染后 → 未知 → 资源）与 <code>Blocks.Attributes / Takeover / Rendered / Unknown</code> 钩子、区块级缓存与标签、<code>BlockAssetContributor</code> 的资源句柄随区块出现进队列</td></tr>
-  <tr><td>区块体系的其他部件</td><td>部分</td><td>单块预览 <code>POST /blocks/render</code>、调色板 <code>GET /blocks/palette</code>、嵌入 <code>POST /embeds</code>（oEmbed）做了；样板、区块钩子、绑定、查询循环属于第二期，没动</td></tr>
+  <tr><td>区块体系的其他部件</td><td>部分</td><td>单块预览 <code>POST /blocks/render</code>、调色板 <code>GET /blocks/palette</code>、嵌入 <code>POST /embeds</code>（oEmbed）做了；样板与同步样板 42 第 2 周做了（见下节「实现状态」）；区块钩子、绑定、查询循环在 42 后面几周</td></tr>
   <tr><td>编辑器架构</td><td>已做</td><td>自研外壳（Preact 11）+ ProseMirror 直用，一棵 ProseMirror 文档就是一棵区块树；JS 应用页挂载、import map 与 CSP 随机数；画布套当前主题样式（<code>/_np/editor/styles.css</code>）；插入器 / 斜杠菜单、区块工具栏、行内格式、列表视图、检查器（区块 / 文档）、多选、粘贴转换（HTML 清理、Markdown）、媒体上传；自动保存由编辑器发、修订对比在前端算、预览先存后看</td></tr>
   <tr><td>自动生成的区块编辑界面</td><td>已做</td><td>属性 schema → 控件（文字 / 多行 / 数字 / 开关 / 选择 / 调色板颜色 / 媒体 / 内容引用 / JSON），supports 的隐含属性各成一组；没有编辑模块的原子区块在画布里是服务端预览。出入：<code>autoInspector</code> 只能整组开关</td></tr>
   <tr><td>JS 编辑模块</td><td>已做</td><td><code>@netpress/editor-sdk</code> 运行时（<code>defineBlockEditor</code> 的 edit / inspector / toolbar 三插槽、预览客户端与 hook、面板、控件库、图标、<code>apiFetch</code> / <code>pluginApi</code> / <code>controlId</code>、vite 外部清单）；按需动态 import，失败退回预览；模板 editor 工程与指南。出入：只对原子区块生效；SDK 未发布、dist 不进仓库；插件能依赖的 CSS 类没有契约</td></tr>
   <tr><td>编辑内核选型</td><td>已做</td><td>第 1 周验证页 200 块输入延迟 p95 14.8 ms（go）；第 10 周真编辑页 200 区块 p95 ≈ 15 ms（p50 5 ms，样本 111）、1000 区块 p95 ≈ 21 ms（E2E <code>EditorBenchmarkTests</code>，2026-10-25）</td></tr>
-  <tr><td>分期</td><td>第一期完成</td><td>第一期除 HTML / Markdown 区块（38 列在缓冲周）外都做了；第二期（样板、区块钩子、绑定、查询循环、区域可视化编辑）起未动</td></tr>
+  <tr><td>分期</td><td>第二期进行中</td><td>第一期除 HTML / Markdown 区块（38 列在缓冲周）外都做了；第二期按 <a href="../plan/42-ecosystem-phase8.html">42</a> 做：样板与同步样板已做，区块钩子、绑定、查询循环、区域可视化编辑在后面几周</td></tr>
 </table></div>
 
 <h2>存储格式：JSON 区块树</h2>
@@ -145,6 +145,23 @@ public sealed class EventCardBlock(IContentStore contents) : BlockRenderer&lt;Ev
   <tr><td>锁定与约束</td><td>模板锁定、允许的子区块、父级限制</td></tr>
   <tr><td>前台交互</td><td><code>viewModule</code>：区块在前台需要的 ES 模块，只在区块出现时加载</td></tr>
 </table></div>
+
+<p><strong>实现状态（42 第 2 周：样板与同步样板）</strong>：</p>
+<ul>
+  <li><strong>三种来源</strong>，运行期由请求作用域的 <code>IBlockPatterns</code> 汇总（插件 → 主题 → 用户，插入器与 <code>GET /api/v1/patterns</code> 都读它）：
+    <ul>
+      <li>插件：<code>shell.Patterns</code>（<code>IBlockPatternRegistry</code>，相当于 <code>register_block_pattern</code> / <code>register_block_pattern_category</code> / <code>unregister_block_pattern</code>），或插件目录下的 <code>patterns/**/*.json</code>（名字 <code>{插件 ID}/{相对路径}</code>）。重名报错，<code>user/</code> 留给用户样板。</li>
+      <li>主题：<code>patterns/**/*.json</code> 里带 <code>title</code> 的（子主题先于父主题，主题程序集登记的目录最先，后台改过的模板文件优先），名字 <code>{主题 ID}/{相对路径}</code>；不带 <code>title</code> 的只给 <code>{% blocks 'pattern:名字' %}</code> 用。</li>
+      <li>用户：内容类型 <code>pattern</code>（文章模块登记，相当于 <code>wp_block</code>），字段 <code>sync_status</code>（<code>synced</code> 缺省 / <code>unsynced</code>），分类法 <code>pattern-category</code>。只列已发布、没有密码的，名字 <code>user/{id}</code>。</li>
+    </ul>
+  </li>
+  <li><strong>样板文件</strong>：区块树 JSON（<code>v</code>、<code>blocks</code>）加可选的 <code>title</code>、<code>description</code>、<code>categories</code>、<code>keywords</code>、<code>contentTypes</code>（WordPress 的 <code>postTypes</code>）、<code>inserter</code>，读法在 SDK 的 <code>BlockPatternFiles</code>。核心分类十个（精选、文本、横幅、行动号召、分栏、图库、页眉、页脚、关于、联系），样板里写了没登记的分类按名字显示。</li>
+  <li><strong>同步样板</strong>：<code>core/pattern-ref</code>（相当于 <code>core/block</code>），属性 <code>ref</code> 是样板的内容 ID，<code>supports.inserter = false</code>（新 supports 项，不进区块列表与斜杠菜单）。渲染时现读样板，外面不包元素；样板不是已发布、有密码或删了，前台不输出、预览里给占位；引用回自己的那一层不展开（上下文里记已展开的链）；带缓存标签 <code>content:{id}</code>。</li>
+  <li><strong>编辑器</strong>：插入器多一个「样板」页签（分类、搜索、懒加载的整树预览缩略图，按正在编辑的类型筛）；插同步样板是一个引用，别的插副本。引用在画布里是服务端预览，标「同步样板 · 标题」；工具栏「编辑原样板」（新标签页开 <code>/admin/content/pattern/{id}</code>）与「脱离同步」（换成样板区块的副本）。任意选中的区块可「创建样板」：名字、同步开关、分类（没有术语的先建）。</li>
+  <li><strong>后台</strong>：「外观 → 样板」（内容类型的新声明 <code>AdminParent</code>，只出一个子项）；列表多一列「同步状态」、两个筛选；样板只用区块编辑器（新声明 <code>BlockEditorOnly</code>，没有经典 / 区块切换）；选项字段的设置可以带显示名（<code>SelectSettings.Labels</code>）。</li>
+  <li><strong>导入导出</strong>：WXR 里样板是 <code>wp_block</code>，不同步的写 <code>wp_pattern_sync_status = unsynced</code>，分类是 <code>wp_pattern_category</code>；引用写成自闭合的 <code>&lt;!-- wp:block {"ref":N} /--&gt;</code>。导入时样板先导，正文里的 <code>wp:block</code> 与 NetPress 区块树里的 <code>ref</code> 都换成本站样板的 ID。</li>
+  <li>出入：WordPress 的样板可以限制在某些区块类型（<code>blockTypes</code>）与模板类型里出现，NetPress 只有按内容类型；「外观」整个菜单要 <code>site:themes</code>，没有它的编辑看不到「外观 → 样板」，但在编辑器里照样能用、能存样板。</li>
+</ul>
 
 <h2>编辑器架构</h2>
 <div class="layers">

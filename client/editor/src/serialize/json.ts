@@ -228,6 +228,13 @@ export function blockOf(codec: Codec, node: Node): Block {
   return nodeToBlock(codec, node);
 }
 
+/** 一串区块 → 节点（插样板、脱离同步样板用）；不认识的类型与树里一样进未知节点。 */
+export function blocksToNodes(codec: Codec, blocks: readonly Block[]): Node[] {
+  return blocks
+    .map((block) => blockToNode(codec, block))
+    .filter((node): node is Node => node !== null);
+}
+
 /** 表格数据 → 行 / 格节点（至少一行一格，readTableRows 已补齐）。 */
 export function tableRows(codec: Codec, rows: readonly (readonly string[])[]): Node[] {
   const row = codec.schema.nodes[TABLE_ROW]!;

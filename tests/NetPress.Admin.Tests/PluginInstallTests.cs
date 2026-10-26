@@ -12,7 +12,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>添加插件页（35 P20），三条场景：搜索插件源 → 没有插件能力的用户看不到 → 哈希不对不装也不能强制 → 审计有错误时列出发现、强制后装上 → 从源安装并启用；上传安装不启用；不可变部署模式。</summary>
+/// <summary>添加插件页（35 P20），三条场景：搜索插件源 → 没有插件能力的用户看不到 → 哈希不对不装也不能强制 → 从地址安装时本机地址被拒 → 审计有错误时列出发现、强制后装上 → 从源安装并启用；上传安装不启用；不可变部署模式。</summary>
 public sealed partial class PluginInstallTests
 {
     private const string Path20 = "/admin/plugins/add";
@@ -32,6 +32,8 @@ public sealed partial class PluginInstallTests
         Assert.Contains("name=\"q\"", blank.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"_handler\" value=\"source\"", blank.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"_handler\" value=\"upload\"", blank.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"_handler\" value=\"url\"", blank.Body, StringComparison.Ordinal);   // 上传区里的「从地址安装」
+        Assert.Contains("placeholder=\"https://example.com/packages/MyPlugin.1.0.0.nupkg\"", blank.Body, StringComparison.Ordinal);
         Assert.Contains("source=local\"", blank.Body, StringComparison.Ordinal);   // 插件源是筛选条左边的链接
 
         var found = await site.GetAsync(Path20 + "?q=acme", site.Admin, Ct);
@@ -62,6 +64,15 @@ public sealed partial class PluginInstallTests
         Assert.Contains("hash", mismatch.Body, StringComparison.Ordinal);
         Assert.Contains("不能越过", mismatch.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(">重试<", mismatch.Body, StringComparison.Ordinal);
+        Assert.Null(site.Installed(PluginId));
+
+        // —— 步骤：从地址安装：本机地址缺省不下载，同上传的失败一样出对话框，一句话说清 ——
+        var (fromUrl, fromUrlHeaders) = await FormAsync(site, "url", ("url", "http://127.0.0.1:9/acme.install.1.0.0.nupkg"), ("audit", "1"));
+        var refused = await site.FormAsync(Path20, fromUrl, site.Admin, fromUrlHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, refused.StatusCode);
+        Assert.Contains("没有安装「acme.install.1.0.0.nupkg」", refused.Body, StringComparison.Ordinal);
+        Assert.Contains("Plugins:AllowPrivatePackageUrls", refused.Body, StringComparison.Ordinal);
+        Assert.Contains("返回上传", refused.Body, StringComparison.Ordinal);
         Assert.Null(site.Installed(PluginId));
 
         // —— 步骤：审计有错误时列出发现，强制后装上 ——
@@ -123,6 +134,9 @@ public sealed partial class PluginInstallTests
         var posted = await site.FormAsync(Path20, fields, site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status403Forbidden, posted.StatusCode);
         Assert.Null(site.Installed(PluginId));
+
+        var (fromUrl, fromUrlHeaders) = await FormAsync(site, "url", ("url", "https://example.com/acme.install.1.0.0.nupkg"));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(Path20, fromUrl, site.Admin, fromUrlHeaders, Ct)).StatusCode);
     }
 
     /// <summary>取防伪令牌与 cookie，拼一张表单；<paramref name="handler"/> 是 <c>@formname</c>（source / upload）。</summary>

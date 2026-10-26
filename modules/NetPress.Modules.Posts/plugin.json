@@ -3,7 +3,7 @@
   "id": "netpress.posts",
   "name": "文章与页面",
   "version": "0.0.0",
-  "description": "post 与 page 两种内容类型、默认的正文处理与归档路由。",
+  "description": "post 与 page 两种内容类型、用户样板（pattern）、默认的正文处理与归档路由。",
   "authors": [ "NetPress" ],
   "license": "Apache-2.0",
   "requires": { "netpress": ">=0.1.0" },

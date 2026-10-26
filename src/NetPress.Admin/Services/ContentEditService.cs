@@ -345,7 +345,8 @@ public sealed class ContentEditService(
         var input = existing is null
             ? NewInput(user) with { CommentsOpen = type.Has(ContentFeature.Comments) ? await DefaultCommentsOpenAsync(cancellationToken) : null }
             : await FromContentAsync(existing, cancellationToken);
-        input = await ChooseEditorAsync(input, existing, editor, cancellationToken);
+        // 只用区块编辑器的类型（样板）：不管地址参数，总是区块编辑器
+        input = await ChooseEditorAsync(input, existing, type.BlockEditorOnly ? "block" : editor, cancellationToken);
         return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions);
     }
 
@@ -403,7 +404,7 @@ public sealed class ContentEditService(
         {
             Title = Text(form, "title") ?? "",
             Slug = Text(form, "slug"),
-            Mode = Text(form, "mode") switch { Modes.Text => Modes.Text, Modes.Blocks => Modes.Blocks, _ => Modes.Classic },
+            Mode = type.BlockEditorOnly ? Modes.Blocks : Text(form, "mode") switch { Modes.Text => Modes.Text, Modes.Blocks => Modes.Blocks, _ => Modes.Classic },
             Content = form["content"].ToString(),
             BodyJson = form["body"].ToString(),
             Text = form["text"].ToString(),

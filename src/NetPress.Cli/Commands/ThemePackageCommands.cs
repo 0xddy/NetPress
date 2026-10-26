@@ -20,7 +20,7 @@ namespace NetPress.Cli.Commands;
 /// <c>netpress theme install / delete / installed / search / updates / update / pack</c>：主题包管理，走主题子系统的 <see cref="IThemeInstaller"/>
 /// （与后台、REST 同一套：哈希与签名、清单与布局、审计，解到 <c>{Themes:InstallDirectory}/{id}/{version}_{sha8}/</c> 再换 <c>current</c> 指针）。
 /// 命令行没有宿主：装、更新之前先按库里的描述建好 Shell，安装器才知道当前主题链——更新的是当前主题链上的主题时，它重建本进程的 Shell 并把描述版本 + 1，
-/// 运行中的宿主按版本号轮询跟着重建。<c>pack</c> 把主题目录打成 zip（同 WordPress 主题包）或 nupkg（主题源用）。
+/// 运行中的宿主按版本号轮询跟着重建。<c>install</c> 的参数是 <c>http://</c> / <c>https://</c> 开头的地址时从地址安装。<c>pack</c> 把主题目录打成 zip（同 WordPress 主题包）或 nupkg（主题源用）。
 /// </summary>
 internal static class ThemePackageCommands
 {
@@ -29,7 +29,7 @@ internal static class ThemePackageCommands
 
     public static Command Install(CommandContext context)
     {
-        var package = new Argument<string>("package") { Description = "包文件路径（.zip 或 .nupkg），或主题源里的包 ID（即主题 ID）" };
+        var package = new Argument<string>("package") { Description = "包文件路径（.zip 或 .nupkg）、包文件的地址（http:// 或 https:// 开头，从地址安装），或主题源里的包 ID（即主题 ID）" };
         var version = new Option<string?>("--version") { Description = "版本（按包 ID 从主题源安装时用）；缺省为最新稳定版" };
         var source = new Option<string?>("--source") { Description = "只用这个源（Plugins:Sources 里的名字）" };
         var sha256 = new Option<string?>("--sha256") { Description = "期望的包文件 SHA-256（十六进制）；给了就比对，不一致不装" };
@@ -38,7 +38,7 @@ internal static class ThemePackageCommands
         var noAudit = new Option<bool>("--no-audit") { Description = "跳过审计（宿主版本、程序集、漏洞库）" };
         var activate = new Option<bool>("--activate") { Description = "装好后启用这个主题（核对它的要求，要的插件已装就一并启用）" };
 
-        var command = new Command("install", "安装主题包（本地 zip / nupkg，或主题源里的包 ID）");
+        var command = new Command("install", "安装主题包（本地 zip / nupkg、包的地址，或主题源里的包 ID）");
         command.Arguments.Add(package);
         command.Options.Add(version);
         command.Options.Add(source);
@@ -50,8 +50,15 @@ internal static class ThemePackageCommands
         command.SetAction(async (parse, cancellationToken) =>
         {
             var target = parse.GetValue(package)!;
-            var file = File.Exists(target);
-            if (!file && (target.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || target.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase)))
+            Uri? url = null;
+            if (PluginInstallCommands.IsUrlTarget(target) && !Uri.TryCreate(target, UriKind.Absolute, out url))
+            {
+                await context.Error.WriteLineAsync($"地址 {target} 不合法：要是 http:// 或 https:// 开头的完整地址");
+                return CliApp.Failed;
+            }
+
+            var file = url is null && File.Exists(target);
+            if (url is null && !file && (target.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || target.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase)))
             {
                 await context.Error.WriteLineAsync($"包文件 {target} 不存在");
                 return CliApp.Failed;
@@ -81,7 +88,11 @@ internal static class ThemePackageCommands
             };
 
             ThemeInstallResult result;
-            if (file)
+            if (url is not null)
+            {
+                result = await installer.InstallFromUrlAsync(url, options, cancellationToken);
+            }
+            else if (file)
             {
                 await using var stream = File.OpenRead(target);
                 result = await installer.InstallAsync(stream, options, cancellationToken);

@@ -1,5 +1,9 @@
 {
   "v": 1,
+  "title": "欢迎横幅",
+  "description": "一个标题加一句介绍的首屏横幅。",
+  "categories": ["banner", "featured"],
+  "keywords": ["首屏", "hero"],
   "blocks": [
     { "type": "core/group", "attrs": { "className": "hero" }, "children": [
       { "type": "core/heading", "attrs": { "level": 2, "text": "欢迎来到 NetPress" } },

@@ -108,6 +108,7 @@ public static class ServiceCollectionExtensions
                 TypeEndpoints.Map(api);
                 MenuEndpoints.Map(api);
                 SiteEndpoints.Map(api);
+                PatternEndpoints.Map(api);
                 SetupEndpoints.Map(api);
                 AdminEndpoints.Map(api);
                 TransferEndpoints.Map(api);

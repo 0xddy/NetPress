@@ -1,8 +1,16 @@
+using System.Text.Json;
+using NetPress.Admin;
+using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 
 namespace NetPress.Modules.Posts;
 
-/// <summary>文章与页面：两种核心内容类型；分类与标签：两个核心分类法。正文过滤器（智能引号、嵌入展开）随后续阶段加入。</summary>
+/// <summary>
+/// 文章与页面：两种核心内容类型；分类与标签：两个核心分类法。正文过滤器（智能引号、嵌入展开）随后续阶段加入。
+/// 用户样板（42 第 2 周）：内容类型 <see cref="PatternContent.Type"/> 与分类法 <see cref="PatternContent.CategoryTaxonomy"/>，
+/// 相当于 WordPress 核心的 <c>wp_block</c> 与 <c>wp_pattern_category</c>，后台在「外观 → 样板」。
+/// </summary>
 public sealed class PostsPlugin : Plugin
 {
     /// <summary>文章类型名。</summary>
@@ -65,5 +73,40 @@ public sealed class PostsPlugin : Plugin
             .For(PostType)
             .DefaultTerm(UncategorizedSlug, "未分类", UncategorizedNames));
         shell.Taxonomies.Add(TagTaxonomy, t => t.Label("标签").Public("tag").For(PostType));
+
+        // 样板：正文就是区块树，只用区块编辑器；不上前台。同步状态照 WordPress 的 wp_pattern_sync_status，缺省同步；
+        // 投稿者不能建（同步样板一改处处变），作者能建自己的
+        shell.ContentTypes.Add(PatternContent.Type, t => t
+            .Label("样板")
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions | ContentFeature.Author)
+            .Internal()
+            .Fields(f => f.Add(new FieldDefinition
+            {
+                Name = PatternContent.SyncStatusField,
+                Label = "同步",
+                Type = FieldTypes.Select,
+                Required = true,
+                Indexed = true,
+                Description = "同步样板改一处，所有用到它的地方一起变；不同步的样板插进去是一份副本。",
+                Settings = JsonSerializer.SerializeToElement(
+                    new SelectSettings
+                    {
+                        Options = [PatternContent.Synced, PatternContent.Unsynced],
+                        Labels = new Dictionary<string, string>(StringComparer.Ordinal) { [PatternContent.Synced] = "同步", [PatternContent.Unsynced] = "不同步" },
+                    },
+                    FieldJsonContext.Default.SelectSettings),
+                Default = JsonSerializer.SerializeToElement(PatternContent.Synced, FieldJsonContext.Default.String),
+            }))
+            .Capabilities(contributors: [])
+            .Admin(icon: "layout", order: 30, newLabel: "新建样板")
+            .AdminParent(AdminMenuIds.Appearance)
+            .BlockEditorOnly());
+        shell.Taxonomies.Add(PatternContent.CategoryTaxonomy, t => t.Label("样板分类").ItemLabel("分类").Internal().For(PatternContent.Type));
+
+        // 列表照 WordPress 的样板页：多一列同步状态，可按同步 / 不同步筛
+        shell.Admin.Lists.For(PatternContent.Type, list => list
+            .Computed(PatternContent.SyncStatusField, "同步状态", static cell => ValueTask.FromResult<string?>(PatternContent.IsSynced(cell.Content) ? "同步" : "不同步"), order: 10)
+            .Filter(PatternContent.Synced, "同步", static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Synced))
+            .Filter(PatternContent.Unsynced, "不同步", static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Unsynced)));
     }
 }
