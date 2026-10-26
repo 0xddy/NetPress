@@ -8,15 +8,17 @@ using NetPress.Settings;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>声明式设置页（35 P23）：模块 / 插件用 <c>shell.Admin.Settings.Add</c> 声明，后台按字段编辑器注册表渲染 <c>/admin/settings/{key}</c>，值存通用设置存储；菜单「设置」下自动多出子项。</summary>
+/// <summary>声明式设置页（35 P23），两条场景：模块声明的设置页按字段渲染、出现在菜单里、404 / 403 → 保存后模块读到新值且没声明的属性保留；插件声明的页必填没填与整数填错时逐字段报错并保留已填的值。</summary>
 public sealed partial class SettingsPageTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 模块声明的设置页按字段渲染并出现在菜单里()
+    public async Task 模块声明的设置页渲染菜单与保存()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin)], Ct);
+
+        // —— 步骤：模块声明的设置页按字段渲染并出现在菜单里 ——
         var page = await site.GetAsync("/admin/settings/netpress.seo", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         Assert.Contains("搜索引擎", page.Body, StringComparison.Ordinal);
@@ -33,12 +35,8 @@ public sealed partial class SettingsPageTests
 
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/settings/nope", site.Admin, Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync("/admin/settings/netpress.seo", site.Author, Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 保存后模块读到新值且没声明的属性保留()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin)], Ct);
+        // —— 步骤：保存后模块读到新值且没声明的属性保留 ——
         await using (var scope = site.Site.CreateScope())
         {
             // 模块自己存过一行，带一个页面没声明的属性

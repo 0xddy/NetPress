@@ -7,8 +7,8 @@ using NetPress.Modules.Posts;
 namespace NetPress.Admin.Tests;
 
 /// <summary>
-/// JS 应用页（19「JS 应用页」）：插件 <c>shell.Admin.Pages.Module</c> 登记地址、标题与模块，后台在那个地址渲染外壳、标题与一个挂载点，
-/// 模块地址映射到 <c>/_plugins/{id}/{version}/…</c>；每个页面都带后台的 import map 与本次请求的脚本随机数，配了策略还发 CSP 头。
+/// JS 应用页（19「JS 应用页」），两条场景：插件 <c>shell.Admin.Pages.Module</c> 登记的地址渲染出外壳、标题与挂载点（模块地址映射到 <c>/_plugins/{id}/{version}/…</c>）
+/// → 没有登记的能力时整页 403 → 每个后台页面都带 import map → 没配策略时不发 CSP 头；配了策略时发 CSP 头且每个脚本都带同一个随机数。
 /// </summary>
 public sealed partial class ModulePageTests
 {
@@ -18,9 +18,11 @@ public sealed partial class ModulePageTests
     private static string AcmeVersion => TypePluginSource.Describe(typeof(AcmePlugin)).Version.ToNormalizedString();
 
     [Fact]
-    public async Task 插件登记的地址渲染出挂载点与ctx()
+    public async Task 挂载点能力import_map与缺省不发CSP()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+
+        // —— 步骤：插件登记的地址渲染出挂载点与 ctx ——
         var page = await site.GetAsync("/admin/acme/board", site.Admin, Ct);
 
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
@@ -48,24 +50,14 @@ public sealed partial class ModulePageTests
         // 末尾斜杠也认得；没登记过的地址照旧 404
         Assert.Equal(StatusCodes.Status200OK, (await site.GetAsync("/admin/acme/board/", site.Admin, Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/acme/nothing", site.Admin, Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 没有登记的能力时整页403()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
-        var page = await site.GetAsync("/admin/acme/board", site.Author, Ct);
+        // —— 步骤：没有登记的能力时整页 403 ——
+        var denied = await site.GetAsync("/admin/acme/board", site.Author, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+        Assert.DoesNotContain("data-np-mount=\"module\"", denied.Body, StringComparison.Ordinal);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
-        Assert.DoesNotContain("data-np-mount=\"module\"", page.Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 每个后台页面都带import_map()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：每个后台页面都带 import map ——
         var dashboard = await site.GetAsync("/admin", site.Admin, Ct);
-
         Assert.Equal(StatusCodes.Status200OK, dashboard.StatusCode);
         Assert.Contains("<script type=\"importmap\" nonce=\"", dashboard.Body, StringComparison.Ordinal);
         Assert.Contains("\"react\":\"/_content/NetPress.Admin/editor/vendor/react.js?v=", dashboard.Body, StringComparison.Ordinal);
@@ -75,6 +67,10 @@ public sealed partial class ModulePageTests
         var map = dashboard.Body.IndexOf("type=\"importmap\"", StringComparison.Ordinal);
         var blazor = dashboard.Body.IndexOf("blazor.web.js", StringComparison.Ordinal);
         Assert.True(map >= 0 && blazor > map, "import map 没排在 blazor.web.js 前面");
+
+        // —— 步骤：没配策略时不发头 ——
+        // 只剩交互式 Blazor 自己那条防嵌套
+        Assert.Equal("frame-ancestors 'self'", dashboard.Headers.ContentSecurityPolicy.ToString());
     }
 
     [Fact]
@@ -103,16 +99,6 @@ public sealed partial class ModulePageTests
                 Assert.Contains($"nonce=\"{nonce}\"", script.Value, StringComparison.Ordinal);
             }
         }
-    }
-
-    [Fact]
-    public async Task 没配策略时不发头()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var dashboard = await site.GetAsync("/admin", site.Admin, Ct);
-
-        // 只剩交互式 Blazor 自己那条防嵌套
-        Assert.Equal("frame-ancestors 'self'", dashboard.Headers.ContentSecurityPolicy.ToString());
     }
 
     [GeneratedRegex("<script type=\"application/json\" data-np-ctx[^>]*>(?<json>.*?)</script>", RegexOptions.Singleline)]

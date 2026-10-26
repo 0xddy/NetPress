@@ -13,8 +13,8 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>媒体库页（照 WordPress upload.php / media-new.php）：网格与列表两种视图、搜索与类型筛选（含「孤立」与按月）、批量选择、附件详情、
-/// 列表的「上传至」列与查找浮层、改元数据 / 删除 / 批量删除 / 上传 / 附加 / 分离的动作端点、按能力的 403。</summary>
+/// <summary>媒体库页（照 WordPress upload.php / media-new.php），三条场景：网格与列表两种视图 → 搜索与类型筛选 → 附件详情 → 防伪 → 按能力的 403 → 改元数据 → 删除 → 批量删除；
+/// 上传多个文件进库并报结果；列表的「上传至」列与查找浮层 → 「孤立」与按月筛选 → 查找端点 → 附加 / 分离的动作端点。</summary>
 public sealed partial class MediaLibraryTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -29,10 +29,12 @@ public sealed partial class MediaLibraryTests
     private static byte[] Mp4 { get; } = [0, 0, 0, 24, .. Encoding.ASCII.GetBytes("ftypisom"), .. new byte[48]];
 
     [Fact]
-    public async Task 管理员看到网格与筛选()
+    public async Task 网格列表筛选详情能力与删改()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        await SeedAsync(site);
+        var seeded = await SeedAsync(site);
+
+        // —— 步骤：管理员看到网格与筛选 ——
         var response = await site.GetAsync("/admin/media", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -97,47 +99,36 @@ public sealed partial class MediaLibraryTests
         Assert.Contains("name=\"action\" value=\"delete\"", select.Body, StringComparison.Ordinal);
         Assert.Contains(">取消</a>", select.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(">批量选择</a>", select.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 列表视图是表格()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        await SeedAsync(site);
-        var response = await site.GetAsync("/admin/media?mode=list", site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        var html = response.Body;
-        Assert.Contains("pg-media__table", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("np-media-grid", html, StringComparison.Ordinal);
-        Assert.Contains("yunhai.png", html, StringComparison.Ordinal);
-        Assert.Contains("luoshu.pdf", html, StringComparison.Ordinal);
-        Assert.Contains("author显示名", html, StringComparison.Ordinal);
+        // —— 步骤：列表视图是表格 ——
+        var list = await site.GetAsync("/admin/media?mode=list", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, list.StatusCode);
+        var table = list.Body;
+        Assert.Contains("pg-media__table", table, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-media-grid", table, StringComparison.Ordinal);
+        Assert.Contains("yunhai.png", table, StringComparison.Ordinal);
+        Assert.Contains("luoshu.pdf", table, StringComparison.Ordinal);
+        Assert.Contains("author显示名", table, StringComparison.Ordinal);
         foreach (var column in new[] { "文件", "作者", "日期" })
         {
-            Assert.Contains($">{column}</th>", html, StringComparison.Ordinal);
+            Assert.Contains($">{column}</th>", table, StringComparison.Ordinal);
         }
 
         // 行内操作与批量操作（都挂在批量表单上）、上下两条分页
-        Assert.Contains(">编辑</a>", html, StringComparison.Ordinal);
-        Assert.Contains("value=\"delete:", html, StringComparison.Ordinal);
-        Assert.Contains(">复制 URL</button>", html, StringComparison.Ordinal);
-        Assert.Contains(">下载文件</a>", html, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"delete\" data-np-danger=", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"np-pager-top-current\"", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"np-pager-bottom-current\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"mode\" value=\"list\"", html, StringComparison.Ordinal);
+        Assert.Contains(">编辑</a>", table, StringComparison.Ordinal);
+        Assert.Contains("value=\"delete:", table, StringComparison.Ordinal);
+        Assert.Contains(">复制 URL</button>", table, StringComparison.Ordinal);
+        Assert.Contains(">下载文件</a>", table, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"delete\" data-np-danger=", table, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-pager-top-current\"", table, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-pager-bottom-current\"", table, StringComparison.Ordinal);
+        Assert.Contains("name=\"mode\" value=\"list\"", table, StringComparison.Ordinal);
 
         // 旧地址 ?view=list 也认
         var legacy = await site.GetAsync("/admin/media?view=list", site.Admin, Ct);
         Assert.Contains("pg-media__table", legacy.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 搜索与类型筛选各自只留下匹配的文件()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        await SeedAsync(site);
-
+        // —— 步骤：搜索与类型筛选各自只留下匹配的文件 ——
         var search = await site.GetAsync("/admin/media?q=云海", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, search.StatusCode);
         Assert.Contains("云海", search.Body, StringComparison.Ordinal);
@@ -164,64 +155,106 @@ public sealed partial class MediaLibraryTests
         var mine = await site.GetAsync("/admin/media?mime=mine", site.Admin, Ct);
         Assert.Contains("路书", mine.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("云海", mine.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 详情抽屉显示字段与地址()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var seeded = await SeedAsync(site);
-        var response = await site.GetAsync($"/admin/media?media={seeded.Image}", site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        var html = response.Body;
-        Assert.Contains("data-np-media-modal", html, StringComparison.Ordinal);
-        Assert.Contains(">附件详情</h1>", html, StringComparison.Ordinal);
+        // —— 步骤：详情抽屉显示字段与地址 ——
+        var detail = await site.GetAsync($"/admin/media?media={seeded.Image}", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, detail.StatusCode);
+        var modal = detail.Body;
+        Assert.Contains("data-np-media-modal", modal, StringComparison.Ordinal);
+        Assert.Contains(">附件详情</h1>", modal, StringComparison.Ordinal);
 
         // 可编辑的三个字段挂在隐藏的更新表单上
-        Assert.Contains("id=\"np-media-update\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"action\" value=\"update\"", html, StringComparison.Ordinal);
-        Assert.Contains($"name=\"id\" value=\"{seeded.Image}\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"title\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"alt\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"caption\"", html, StringComparison.Ordinal);
-        Assert.Contains("雨后的黄山", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-media-update\"", modal, StringComparison.Ordinal);
+        Assert.Contains("name=\"action\" value=\"update\"", modal, StringComparison.Ordinal);
+        Assert.Contains($"name=\"id\" value=\"{seeded.Image}\"", modal, StringComparison.Ordinal);
+        Assert.Contains("name=\"title\"", modal, StringComparison.Ordinal);
+        Assert.Contains("name=\"alt\"", modal, StringComparison.Ordinal);
+        Assert.Contains("name=\"caption\"", modal, StringComparison.Ordinal);
+        Assert.Contains("雨后的黄山", modal, StringComparison.Ordinal);
 
         // 只读信息与文件地址（带复制）
-        Assert.Contains("yunhai.png", html, StringComparison.Ordinal);
-        Assert.Contains("image/png", html, StringComparison.Ordinal);
-        Assert.Contains("<strong>分辨率：</strong>1×1 像素", html, StringComparison.Ordinal);
-        Assert.Contains("<strong>上传者：</strong>", html, StringComparison.Ordinal);
-        Assert.Contains("<strong>上传于：</strong>", html, StringComparison.Ordinal);
-        Assert.Contains(">图片说明</label>", html, StringComparison.Ordinal);
-        Assert.Contains(">复制网址至剪贴板</button>", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"np-media-url\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-np-copy=\"/media/", html, StringComparison.Ordinal);
+        Assert.Contains("yunhai.png", modal, StringComparison.Ordinal);
+        Assert.Contains("image/png", modal, StringComparison.Ordinal);
+        Assert.Contains("<strong>分辨率：</strong>1×1 像素", modal, StringComparison.Ordinal);
+        Assert.Contains("<strong>上传者：</strong>", modal, StringComparison.Ordinal);
+        Assert.Contains("<strong>上传于：</strong>", modal, StringComparison.Ordinal);
+        Assert.Contains(">图片说明</label>", modal, StringComparison.Ordinal);
+        Assert.Contains(">复制网址至剪贴板</button>", modal, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-media-url\"", modal, StringComparison.Ordinal);
+        Assert.Contains("data-np-copy=\"/media/", modal, StringComparison.Ordinal);
 
         // 删除：另一张表单 + 危险确认
-        Assert.Contains($"name=\"action\" value=\"delete:{seeded.Image}\"", html, StringComparison.Ordinal);
+        Assert.Contains($"name=\"action\" value=\"delete:{seeded.Image}\"", modal, StringComparison.Ordinal);
         // 删除前的确认照 WordPress 媒体窗口的原话；有脚本时就地 DELETE（data-np-media-delete）
-        Assert.Contains("data-np-confirm=\"您即将从您的站点永久删除这个项目。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。\" data-np-media-delete>永久删除</button>", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-confirm=\"您即将从您的站点永久删除这个项目。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。\" data-np-media-delete>永久删除</button>", modal, StringComparison.Ordinal);
         // 字段改了就存时的状态：转圈与「已保存。」；复制后就地「已复制！」
-        Assert.Contains("<span class=\"pg-media__saved\" hidden>已保存。</span>", html, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"np-copy__success\" hidden aria-hidden=\"true\">已复制！</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"pg-media__saved\" hidden>已保存。</span>", modal, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"np-copy__success\" hidden aria-hidden=\"true\">已复制！</span>", modal, StringComparison.Ordinal);
         // 关掉窗口是回到去掉 media 的地址；本页有相邻项时有「上一个 / 下一个」
-        Assert.Contains("href=\"/admin/media\" data-np-media-close", html, StringComparison.Ordinal);
-        Assert.Contains("data-np-media-nav=", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/media\" data-np-media-close", modal, StringComparison.Ordinal);
+        Assert.Contains("data-np-media-nav=", modal, StringComparison.Ordinal);
 
         // 不存在的 id 不开抽屉
         var missing = await site.GetAsync("/admin/media?media=99999", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, missing.StatusCode);
         Assert.DoesNotContain("data-np-media-modal", missing.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 改标题与替代文本经动作端点生效()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var seeded = await SeedAsync(site);
+        // —— 步骤：防伪令牌不对时不改并提示重试 ——
+        var forged = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", "update"), ("id", Str(seeded.Image)), ("title", "改掉了"), ("returnUrl", "/admin/media?media=" + Str(seeded.Image))),
+            site.Admin,
+            cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, forged.StatusCode);
+        Assert.Equal(("error", "表单已过期，请重试。"), Flash(forged));
+        Assert.Equal("云海", (await GetMediaAsync(site, seeded.Image))!.Title);
+
+        // —— 步骤：没有能力的人进不来，上传也被拦住 ——
+        // 订阅者：整页 403，看不到文件名
+        var denied = await site.GetAsync("/admin/media", site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+        Assert.Contains("没有权限打开这一页", denied.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("yunhai.png", denied.Body, StringComparison.Ordinal);
+
+        // 订阅者上传：动作端点自己判能力
+        var (subscriberToken, subscriberCookie) = await CsrfAsync(site, site.Subscriber, "/admin");
+        var subscriberUpload = await site.MultipartAsync(
+            MediaActionEndpoints.MediaPath,
+            [("file", "cover.png", Png, "image/png")],
+            Fields(("action", "upload"), ("returnUrl", "/admin/media"), ("__RequestVerificationToken", subscriberToken)),
+            site.Subscriber,
+            Cookie(subscriberCookie),
+            Ct);
+        Assert.Equal(StatusCodes.Status302Found, subscriberUpload.StatusCode);
+        Assert.Equal(("error", "没有权限上传文件。"), Flash(subscriberUpload));
+        Assert.Equal(4, (await QueryAsync(site, new MediaQuery())).Total);
+
+        // 匿名：401
+        var anonymous = await site.FormAsync(MediaActionEndpoints.MediaPath, Fields(("action", "upload")), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
+
+        // 作者没有 edit_others：只看得到自己上传的，也没有上传者下拉
+        var authorList = await site.GetAsync("/admin/media", site.Author, Ct);
+        Assert.Equal(StatusCodes.Status200OK, authorList.StatusCode);
+        Assert.Contains("云海", authorList.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("路书", authorList.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-filter-author\"", authorList.Body, StringComparison.Ordinal);
+
+        // 作者删别人的：闪存出错，文件还在
+        var (authorToken, authorCookie) = await CsrfAsync(site, site.Author);
+        var authorDelete = await site.FormAsync(
+            MediaActionEndpoints.MediaPath,
+            Fields(("action", "delete:" + Str(seeded.Doc)), ("returnUrl", "/admin/media"), ("__RequestVerificationToken", authorToken)),
+            site.Author,
+            Cookie(authorCookie),
+            Ct);
+        Assert.Equal(("error", "没有权限删除这个文件。"), Flash(authorDelete));
+        Assert.NotNull(await GetMediaAsync(site, seeded.Doc));
+
+        // —— 步骤：改标题与替代文本经动作端点生效 ——
         var (token, cookie) = await CsrfAsync(site, site.Admin);
         var returnUrl = "/admin/media?media=" + Str(seeded.Image);
-        var response = await site.FormAsync(
+        var updated = await site.FormAsync(
             MediaActionEndpoints.MediaPath,
             Fields(
                 ("action", "update"),
@@ -234,9 +267,9 @@ public sealed partial class MediaLibraryTests
             site.Admin,
             Cookie(cookie),
             Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal(returnUrl, response.Headers.Location.ToString());
-        Assert.Equal(("success", "已保存。"), Flash(response));
+        Assert.Equal(StatusCodes.Status302Found, updated.StatusCode);
+        Assert.Equal(returnUrl, updated.Headers.Location.ToString());
+        Assert.Equal(("success", "已保存。"), Flash(updated));
 
         var item = await GetMediaAsync(site, seeded.Image);
         Assert.NotNull(item);
@@ -253,47 +286,35 @@ public sealed partial class MediaLibraryTests
             Ct);
         Assert.Equal(("error", "标题不能为空。"), Flash(empty));
         Assert.Equal("黄山雨后云海 01", (await GetMediaAsync(site, seeded.Image))!.Title);
-    }
 
-    [Fact]
-    public async Task 删除经动作端点生效()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var seeded = await SeedAsync(site);
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var response = await site.FormAsync(
+        // —— 步骤：删除经动作端点生效 ——
+        var deleted = await site.FormAsync(
             MediaActionEndpoints.MediaPath,
             Fields(("action", "delete:" + Str(seeded.Doc)), ("returnUrl", "/admin/media?media=" + Str(seeded.Doc)), ("__RequestVerificationToken", token)),
             site.Admin,
             Cookie(cookie),
             Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        Assert.Equal(StatusCodes.Status302Found, deleted.StatusCode);
         // 做完关掉抽屉
-        Assert.Equal("/admin/media", response.Headers.Location.ToString());
-        Assert.Equal(("success", "已删除。"), Flash(response));
+        Assert.Equal("/admin/media", deleted.Headers.Location.ToString());
+        Assert.Equal(("success", "已删除。"), Flash(deleted));
         Assert.Null(await GetMediaAsync(site, seeded.Doc));
         Assert.DoesNotContain("路书", (await site.GetAsync("/admin/media", site.Admin, Ct)).Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 批量永久删除经动作端点生效()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var seeded = await SeedAsync(site);
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        // —— 步骤：批量永久删除经动作端点生效 ——
         // 列表页上批量下拉（空）与行内按钮同名：取最后一个非空的
-        var response = await site.FormAsync(
+        var bulk = await site.FormAsync(
             MediaActionEndpoints.MediaPath,
-            Fields(("action", ""), ("action", "delete"), ("ids", Str(seeded.Doc)), ("ids", Str(seeded.Audio)), ("returnUrl", "/admin/media?select=1"), ("__RequestVerificationToken", token)),
+            Fields(("action", ""), ("action", "delete"), ("ids", Str(seeded.Audio)), ("ids", Str(seeded.Video)), ("returnUrl", "/admin/media?select=1"), ("__RequestVerificationToken", token)),
             site.Admin,
             Cookie(cookie),
             Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        Assert.Equal(StatusCodes.Status302Found, bulk.StatusCode);
         // 做完退出批量选择
-        Assert.Equal("/admin/media", response.Headers.Location.ToString());
-        Assert.Equal(("success", "已永久删除 2 个媒体文件。"), Flash(response));
-        Assert.Null(await GetMediaAsync(site, seeded.Doc));
+        Assert.Equal("/admin/media", bulk.Headers.Location.ToString());
+        Assert.Equal(("success", "已永久删除 2 个媒体文件。"), Flash(bulk));
         Assert.Null(await GetMediaAsync(site, seeded.Audio));
+        Assert.Null(await GetMediaAsync(site, seeded.Video));
         Assert.NotNull(await GetMediaAsync(site, seeded.Image));
 
         var nothing = await site.FormAsync(
@@ -355,76 +376,14 @@ public sealed partial class MediaLibraryTests
     }
 
     [Fact]
-    public async Task 没有能力的人进不来上传也被拦住()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var seeded = await SeedAsync(site);
-
-        // 订阅者：整页 403，看不到文件名
-        var page = await site.GetAsync("/admin/media", site.Subscriber, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
-        Assert.Contains("没有权限打开这一页", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("yunhai.png", page.Body, StringComparison.Ordinal);
-
-        // 订阅者上传：动作端点自己判能力
-        var (token, cookie) = await CsrfAsync(site, site.Subscriber, "/admin");
-        var upload = await site.MultipartAsync(
-            MediaActionEndpoints.MediaPath,
-            [("file", "cover.png", Png, "image/png")],
-            Fields(("action", "upload"), ("returnUrl", "/admin/media"), ("__RequestVerificationToken", token)),
-            site.Subscriber,
-            Cookie(cookie),
-            Ct);
-        Assert.Equal(StatusCodes.Status302Found, upload.StatusCode);
-        Assert.Equal(("error", "没有权限上传文件。"), Flash(upload));
-        Assert.Equal(4, (await QueryAsync(site, new MediaQuery())).Total);
-
-        // 匿名：401
-        var anonymous = await site.FormAsync(MediaActionEndpoints.MediaPath, Fields(("action", "upload")), cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
-
-        // 作者没有 edit_others：只看得到自己上传的，也没有上传者下拉
-        var mine = await site.GetAsync("/admin/media", site.Author, Ct);
-        Assert.Equal(StatusCodes.Status200OK, mine.StatusCode);
-        Assert.Contains("云海", mine.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("路书", mine.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("id=\"np-filter-author\"", mine.Body, StringComparison.Ordinal);
-
-        // 作者删别人的：闪存出错，文件还在
-        var (authorToken, authorCookie) = await CsrfAsync(site, site.Author);
-        var forbidden = await site.FormAsync(
-            MediaActionEndpoints.MediaPath,
-            Fields(("action", "delete:" + Str(seeded.Doc)), ("returnUrl", "/admin/media"), ("__RequestVerificationToken", authorToken)),
-            site.Author,
-            Cookie(authorCookie),
-            Ct);
-        Assert.Equal(("error", "没有权限删除这个文件。"), Flash(forbidden));
-        Assert.NotNull(await GetMediaAsync(site, seeded.Doc));
-    }
-
-    [Fact]
-    public async Task 防伪令牌不对时不改并提示重试()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var seeded = await SeedAsync(site);
-        var response = await site.FormAsync(
-            MediaActionEndpoints.MediaPath,
-            Fields(("action", "update"), ("id", Str(seeded.Image)), ("title", "改掉了"), ("returnUrl", "/admin/media?media=" + Str(seeded.Image))),
-            site.Admin,
-            cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal(("error", "表单已过期，请重试。"), Flash(response));
-        Assert.Equal("云海", (await GetMediaAsync(site, seeded.Image))!.Title);
-    }
-
-    [Fact]
-    public async Task 列表的上传至列有挂着不能编辑与尚未附加三种样子()
+    public async Task 上传至孤立按月与附加分离()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var seeded = await SeedAsync(site);
         var post = await SeedPostAsync(site, "秋日登山装备清单");
         await AttachAsync(site, seeded.Image, post);
 
+        // —— 步骤：列表的「上传至」列有挂着、不能编辑与尚未附加三种样子 ——
         var response = await site.GetAsync("/admin/media?mode=list", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -454,16 +413,8 @@ public sealed partial class MediaLibraryTests
         var unattached = await site.GetAsync($"/admin/media?media={Str(seeded.Doc)}", site.Admin, Ct);
         Assert.DoesNotContain("上传至：", unattached.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-media-attach", unattached.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 孤立与按月筛选()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var seeded = await SeedAsync(site);
-        var post = await SeedPostAsync(site, "秋日登山装备清单");
-        await AttachAsync(site, seeded.Image, post);
-
+        // —— 步骤：孤立与按月筛选 ——
         // 「孤立」（WordPress 的 Unattached）：排在「我的」前面，只剩没挂在任何内容下的
         var grid = await site.GetAsync("/admin/media", site.Admin, Ct);
         Assert.Contains(">孤立</option>", grid.Body, StringComparison.Ordinal);
@@ -493,14 +444,27 @@ public sealed partial class MediaLibraryTests
         // 不合法的值当「全部日期」
         var bogus = await site.GetAsync("/admin/media?m=0", site.Admin, Ct);
         Assert.Contains("云海", bogus.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 附加与分离经动作端点生效()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var seeded = await SeedAsync(site);
-        var post = await SeedPostAsync(site, "秋日登山装备清单");
+        // —— 步骤：查找端点只回公开类型，不含媒体 ——
+        var draft = await SeedPostAsync(site, "川西小环线", ContentStatus.Draft);
+        var find = await site.GetAsync(MediaActionEndpoints.FindPostsPath, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, find.StatusCode);
+        // 任何状态都列（WordPress 的 post_status=any），类型与状态写显示名；媒体不在候选里（媒体类型不是公开类型）
+        var found = Found(find);
+        Assert.Equal(2, found.Count);
+        Assert.Contains(found, row => row.Id == post && row.Title == "秋日登山装备清单" && row.TypeLabel == "文章" && row.Status == "已发布");
+        Assert.Contains(found, row => row.Id == draft && row.Status == "草稿");
+        Assert.DoesNotContain(found, static row => row.Title is "云海" or "路书");
+
+        // 带关键词就按标题搜
+        var searched = Found(await site.GetAsync(MediaActionEndpoints.FindPostsPath + "?ps=川西", site.Admin, Ct));
+        Assert.Equal("川西小环线", Assert.Single(searched).Title);
+
+        // 管不了媒体的人要不到
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(MediaActionEndpoints.FindPostsPath, site.Subscriber, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.GetAsync(MediaActionEndpoints.FindPostsPath, cancellationToken: Ct)).StatusCode);
+
+        // —— 步骤：附加与分离经动作端点生效 ——
         var (token, cookie) = await CsrfAsync(site, site.Admin);
         var returnUrl = "/admin/media?mode=list";
 
@@ -547,23 +511,23 @@ public sealed partial class MediaLibraryTests
         Assert.Equal(post, (await GetMediaAsync(site, seeded.Video))!.AttachedTo);
 
         // 行内「分离」
-        var detached = await site.FormAsync(
+        var detachOne = await site.FormAsync(
             MediaActionEndpoints.MediaPath,
             Fields(("action", ""), ("action", "detach:" + Str(seeded.Doc)), ("returnUrl", returnUrl), ("__RequestVerificationToken", token)),
             site.Admin,
             Cookie(cookie),
             Ct);
-        Assert.Equal(("success", "已分离媒体文件。"), Flash(detached));
+        Assert.Equal(("success", "已分离媒体文件。"), Flash(detachOne));
         Assert.Null((await GetMediaAsync(site, seeded.Doc))!.AttachedTo);
 
         // 批量分离
-        var detachedMany = await site.FormAsync(
+        var detachMany = await site.FormAsync(
             MediaActionEndpoints.MediaPath,
             Fields(("action", "detach"), ("ids", Str(seeded.Audio)), ("ids", Str(seeded.Video)), ("returnUrl", returnUrl), ("__RequestVerificationToken", token)),
             site.Admin,
             Cookie(cookie),
             Ct);
-        Assert.Equal(("success", "已分离 2 个媒体文件。"), Flash(detachedMany));
+        Assert.Equal(("success", "已分离 2 个媒体文件。"), Flash(detachMany));
         Assert.Null((await GetMediaAsync(site, seeded.Video))!.AttachedTo);
 
         // 一项都没选
@@ -595,32 +559,6 @@ public sealed partial class MediaLibraryTests
             Ct);
         Assert.Equal(("error", "没有权限附加这些文件。"), Flash(forbidden));
         Assert.Null((await GetMediaAsync(site, seeded.Doc))!.AttachedTo);
-    }
-
-    [Fact]
-    public async Task 查找端点只回公开类型不含媒体()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        await SeedAsync(site);
-        var post = await SeedPostAsync(site, "秋日登山装备清单");
-        var draft = await SeedPostAsync(site, "川西小环线", ContentStatus.Draft);
-
-        var response = await site.GetAsync(MediaActionEndpoints.FindPostsPath, site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        // 任何状态都列（WordPress 的 post_status=any），类型与状态写显示名；媒体不在候选里（媒体类型不是公开类型）
-        var found = Found(response);
-        Assert.Equal(2, found.Count);
-        Assert.Contains(found, row => row.Id == post && row.Title == "秋日登山装备清单" && row.TypeLabel == "文章" && row.Status == "已发布");
-        Assert.Contains(found, row => row.Id == draft && row.Status == "草稿");
-        Assert.DoesNotContain(found, static row => row.Title is "云海" or "路书");
-
-        // 带关键词就按标题搜
-        var searched = Found(await site.GetAsync(MediaActionEndpoints.FindPostsPath + "?ps=川西", site.Admin, Ct));
-        Assert.Equal("川西小环线", Assert.Single(searched).Title);
-
-        // 管不了媒体的人要不到
-        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(MediaActionEndpoints.FindPostsPath, site.Subscriber, Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.GetAsync(MediaActionEndpoints.FindPostsPath, cancellationToken: Ct)).StatusCode);
     }
 
     private sealed record Seeded(long Image, long Doc, long Audio, long Video);

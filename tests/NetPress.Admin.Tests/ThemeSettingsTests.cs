@@ -8,8 +8,9 @@ using NetPress.Themes;
 namespace NetPress.Admin.Tests;
 
 /// <summary>
-/// 主题设置页（35 P17、P17b）：清单声明的选项按 group 折叠、走内容字段同一套编辑器；风格变体（含父主题的）、
-/// 全局样式（设计令牌 + 自定义 CSS）、区域（纯文本填入 / 清空）与「重置为默认」各走一张命名表单。
+/// 主题设置页（35 P17、P17b），一条场景：清单声明的选项按 group 折叠、走内容字段同一套编辑器并显示缺省值 → 选项填错逐字段报错 → 保存选项标出已自定义
+/// → 全局样式（设计令牌 + 自定义 CSS）→ 风格变体（含父主题的）→ 区域（纯文本填入 / 清空）→「重置为默认」清掉前面存的 → 侧栏链接都打得开 → 404 / 403；
+/// 每块各走一张命名表单。
 /// </summary>
 public sealed partial class ThemeSettingsTests
 {
@@ -18,10 +19,12 @@ public sealed partial class ThemeSettingsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 选项按分组渲染并显示清单里的缺省值()
+    public async Task 选项样式变体区域重置与侧栏链接()
     {
         using var themes = new DemoThemes();
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct, themesPath: themes.Directory, theme: DemoThemes.Child);
+
+        // —— 步骤：选项按分组渲染并显示清单里的缺省值 ——
         var page = await site.GetAsync(Path + "?tab=options", site.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         Assert.Contains("演示 设置", page.Body, StringComparison.Ordinal);
@@ -60,15 +63,26 @@ public sealed partial class ThemeSettingsTests
         Assert.Equal(StatusCodes.Status200OK, current.StatusCode);
         Assert.Contains("演示 设置", current.Body, StringComparison.Ordinal);
 
-        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/themes/nope/settings", site.Admin, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(Path, site.Author, cancellationToken: Ct)).StatusCode);
-    }
+        // —— 步骤：选项填错时回到页面并逐字段报错 ——
+        var rejected = await PostAsync(
+            site,
+            Path + "?tab=options",
+            "options",
+            ("field.heroText", "留着的标语"),
+            ("field.postCount", "abc"),
+            ("field.adSlots", "不是 JSON"));
+        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
+        Assert.Contains("「首页文章数」要填数字。", rejected.Body, StringComparison.Ordinal);
+        Assert.Contains("「广告位」不是合法的 JSON", rejected.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"留着的标语\"", rejected.Body, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 保存选项后存进主题设置并标出已自定义()
-    {
-        using var themes = new DemoThemes();
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct, themesPath: themes.Directory, theme: DemoThemes.Child);
+        await using (var scope = site.Site.CreateScope())
+        {
+            var stored = await scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().GetAsync(DemoThemes.Child, Ct);
+            Assert.True(stored.Options is null || stored.Options.Value.ValueKind != JsonValueKind.Object || !stored.Options.Value.TryGetProperty("heroText", out _));
+        }
+
+        // —— 步骤：保存选项后存进主题设置并标出已自定义 ——
         var saved = await PostAsync(
             site,
             Path + "?tab=options",
@@ -103,74 +117,18 @@ public sealed partial class ThemeSettingsTests
         Assert.Contains("已自定义", again.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"把走过的山写下来\"", again.Body, StringComparison.Ordinal);
         Assert.Contains("默认 欢迎", again.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 选项填错时回到页面并逐字段报错()
-    {
-        using var themes = new DemoThemes();
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct, themesPath: themes.Directory, theme: DemoThemes.Child);
-        var rejected = await PostAsync(
-            site,
-            Path + "?tab=options",
-            "options",
-            ("field.heroText", "留着的标语"),
-            ("field.postCount", "abc"),
-            ("field.adSlots", "不是 JSON"));
-        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
-        Assert.Contains("「首页文章数」要填数字。", rejected.Body, StringComparison.Ordinal);
-        Assert.Contains("「广告位」不是合法的 JSON", rejected.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"留着的标语\"", rejected.Body, StringComparison.Ordinal);
+        // —— 步骤：全局样式保存设计令牌与自定义 CSS ——
+        var stylesPage = await site.GetAsync(Path + "?tab=styles", site.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, stylesPage.StatusCode);
+        Assert.Contains("name=\"token.color.primary\"", stylesPage.Body, StringComparison.Ordinal);   // 父主题声明的
+        Assert.Contains("name=\"token.color.accent\"", stylesPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"token.fontFamily.body\"", stylesPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"token.fontSize.md\"", stylesPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"token.layout.contentSize\"", stylesPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"css\"", stylesPage.Body, StringComparison.Ordinal);
 
-        await using var scope = site.Site.CreateScope();
-        var stored = await scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().GetAsync(DemoThemes.Child, Ct);
-        Assert.True(stored.Options is null || stored.Options.Value.ValueKind != JsonValueKind.Object || !stored.Options.Value.TryGetProperty("heroText", out _));
-    }
-
-    [Fact]
-    public async Task 风格变体含父主题的且能选中()
-    {
-        using var themes = new DemoThemes();
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct, themesPath: themes.Directory, theme: DemoThemes.Child);
-        var page = await site.GetAsync(Path + "?tab=variation", site.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Contains("不用变体", page.Body, StringComparison.Ordinal);
-        Assert.Contains("暖纸", page.Body, StringComparison.Ordinal);   // 父主题的变体
-        Assert.Contains("夜读", page.Body, StringComparison.Ordinal);
-
-        var saved = await PostAsync(site, Path + "?tab=variation", "variation", ("variation", "night"));
-        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
-        Assert.Equal("风格变体已保存。", Flash(saved).Text);
-
-        await using (var scope = site.Site.CreateScope())
-        {
-            Assert.Equal("night", (await scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().GetAsync(DemoThemes.Child, Ct)).Variation);
-        }
-
-        var again = await site.GetAsync(Path + "?tab=variation", site.Admin, cancellationToken: Ct);
-        Assert.Matches("value=\"night\"[^>]*checked", again.Body);
-
-        // 不存在的变体：存储拒绝，页面带错
-        var bad = await PostAsync(site, Path + "?tab=variation", "variation", ("variation", "nope"));
-        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
-        Assert.Contains("风格变体 nope 不存在", bad.Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 全局样式保存设计令牌与自定义CSS()
-    {
-        using var themes = new DemoThemes();
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct, themesPath: themes.Directory, theme: DemoThemes.Child);
-        var page = await site.GetAsync(Path + "?tab=styles", site.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Contains("name=\"token.color.primary\"", page.Body, StringComparison.Ordinal);   // 父主题声明的
-        Assert.Contains("name=\"token.color.accent\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"token.fontFamily.body\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"token.fontSize.md\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"token.layout.contentSize\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"css\"", page.Body, StringComparison.Ordinal);
-
-        var saved = await PostAsync(
+        var stylesSaved = await PostAsync(
             site,
             Path + "?tab=styles",
             "styles",
@@ -178,8 +136,8 @@ public sealed partial class ThemeSettingsTests
             ("token.color.accent", "#ff0000"),
             ("token.layout.contentSize", "800px"),
             ("css", ".site-header { border-bottom: 1px solid red } <script>"));
-        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
-        Assert.Equal("全局样式已保存。", Flash(saved).Text);
+        Assert.Equal(StatusCodes.Status302Found, stylesSaved.StatusCode);
+        Assert.Equal("全局样式已保存。", Flash(stylesSaved).Text);
 
         await using (var scope = site.Site.CreateScope())
         {
@@ -195,51 +153,64 @@ public sealed partial class ThemeSettingsTests
             Assert.DoesNotContain("<", css, StringComparison.Ordinal);
         }
 
-        var again = await site.GetAsync(Path + "?tab=styles", site.Admin, cancellationToken: Ct);
-        Assert.Contains("value=\"800px\"", again.Body, StringComparison.Ordinal);
-    }
+        var stylesAgain = await site.GetAsync(Path + "?tab=styles", site.Admin, cancellationToken: Ct);
+        Assert.Contains("value=\"800px\"", stylesAgain.Body, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 区域能纯文本填入也能清空()
-    {
-        using var themes = new DemoThemes();
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct, themesPath: themes.Directory, theme: DemoThemes.Child);
-        var page = await site.GetAsync(Path + "?tab=regions", site.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Contains("侧栏", page.Body, StringComparison.Ordinal);
-        Assert.Contains("页脚区块", page.Body, StringComparison.Ordinal);   // 父主题声明的
-        Assert.Contains("没有内容", page.Body, StringComparison.Ordinal);
+        // —— 步骤：风格变体含父主题的且能选中 ——
+        var variationPage = await site.GetAsync(Path + "?tab=variation", site.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, variationPage.StatusCode);
+        Assert.Contains("不用变体", variationPage.Body, StringComparison.Ordinal);
+        Assert.Contains("暖纸", variationPage.Body, StringComparison.Ordinal);   // 父主题的变体
+        Assert.Contains("夜读", variationPage.Body, StringComparison.Ordinal);
+
+        var variationSaved = await PostAsync(site, Path + "?tab=variation", "variation", ("variation", "night"));
+        Assert.Equal(StatusCodes.Status302Found, variationSaved.StatusCode);
+        Assert.Equal("风格变体已保存。", Flash(variationSaved).Text);
+
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.Equal("night", (await scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().GetAsync(DemoThemes.Child, Ct)).Variation);
+        }
+
+        var variationAgain = await site.GetAsync(Path + "?tab=variation", site.Admin, cancellationToken: Ct);
+        Assert.Matches("value=\"night\"[^>]*checked", variationAgain.Body);
+
+        // 不存在的变体：存储拒绝，页面带错
+        var badVariation = await PostAsync(site, Path + "?tab=variation", "variation", ("variation", "nope"));
+        Assert.Equal(StatusCodes.Status200OK, badVariation.StatusCode);
+        Assert.Contains("风格变体 nope 不存在", badVariation.Body, StringComparison.Ordinal);
+
+        // —— 步骤：区域能纯文本填入也能清空 ——
+        var regionsPage = await site.GetAsync(Path + "?tab=regions", site.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, regionsPage.StatusCode);
+        Assert.Contains("侧栏", regionsPage.Body, StringComparison.Ordinal);
+        Assert.Contains("页脚区块", regionsPage.Body, StringComparison.Ordinal);   // 父主题声明的
+        Assert.Contains("没有内容", regionsPage.Body, StringComparison.Ordinal);
 
         var filled = await PostAsync(site, Path + "?tab=regions", "region", ("op", "save:sidebar"), ("text.sidebar", "关于我\n山海笔记记录我们走过的山。"));
         Assert.Equal(StatusCodes.Status302Found, filled.StatusCode);
         Assert.Equal("已填入区域。", Flash(filled).Text);
 
-        var after = await site.GetAsync(Path + "?tab=regions", site.Admin, cancellationToken: Ct);
-        Assert.Contains("2 个区块", after.Body, StringComparison.Ordinal);
-        Assert.Contains("段落 × 2", after.Body, StringComparison.Ordinal);
-        Assert.Contains("关于我", after.Body, StringComparison.Ordinal);
+        var regionsAfter = await site.GetAsync(Path + "?tab=regions", site.Admin, cancellationToken: Ct);
+        Assert.Contains("2 个区块", regionsAfter.Body, StringComparison.Ordinal);
+        Assert.Contains("段落 × 2", regionsAfter.Body, StringComparison.Ordinal);
+        Assert.Contains("关于我", regionsAfter.Body, StringComparison.Ordinal);
 
         var cleared = await PostAsync(site, Path + "?tab=regions", "region", ("op", "clear:sidebar"));
         Assert.Equal(StatusCodes.Status302Found, cleared.StatusCode);
         Assert.Equal("区域已清空。", Flash(cleared).Text);
 
-        await using var scope = site.Site.CreateScope();
-        Assert.Null(await scope.ServiceProvider.GetRequiredService<IRegionStore>().GetAsync(DemoThemes.Child, "sidebar", Ct));
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.Null(await scope.ServiceProvider.GetRequiredService<IRegionStore>().GetAsync(DemoThemes.Child, "sidebar", Ct));
+        }
 
         // 没声明的区域不收
-        var bad = await PostAsync(site, Path + "?tab=regions", "region", ("op", "save:nope"), ("text.nope", "x"));
-        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
-        Assert.Contains("主题没有声明区域 nope。", bad.Body, StringComparison.Ordinal);
-    }
+        var badRegion = await PostAsync(site, Path + "?tab=regions", "region", ("op", "save:nope"), ("text.nope", "x"));
+        Assert.Equal(StatusCodes.Status200OK, badRegion.StatusCode);
+        Assert.Contains("主题没有声明区域 nope。", badRegion.Body, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 重置清空这个主题存的设置()
-    {
-        using var themes = new DemoThemes();
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct, themesPath: themes.Directory, theme: DemoThemes.Child);
-        Assert.Equal(StatusCodes.Status302Found, (await PostAsync(site, Path + "?tab=options", "options", ("field.heroText", "先存一个"))).StatusCode);
-        Assert.Equal(StatusCodes.Status302Found, (await PostAsync(site, Path + "?tab=variation", "variation", ("variation", "night"))).StatusCode);
-
+        // —— 步骤：重置清空这个主题存的设置（前面几步存下的选项、样式与变体） ——
         // ?reset=1 弹危险确认；没勾「我知道这不可恢复」不动手
         var dialog = await site.GetAsync(Path + "?tab=options&reset=1", site.Admin, cancellationToken: Ct);
         Assert.Contains("我知道这不可恢复", dialog.Body, StringComparison.Ordinal);
@@ -259,9 +230,30 @@ public sealed partial class ThemeSettingsTests
             Assert.False(stored.Options is { ValueKind: JsonValueKind.Object } options && options.TryGetProperty("heroText", out _));
         }
 
-        var again = await site.GetAsync(Path + "?tab=options", site.Admin, cancellationToken: Ct);
-        Assert.DoesNotContain("已自定义", again.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"欢迎\"", again.Body, StringComparison.Ordinal);
+        var afterReset = await site.GetAsync(Path + "?tab=options", site.Admin, cancellationToken: Ct);
+        Assert.DoesNotContain("已自定义", afterReset.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"欢迎\"", afterReset.Body, StringComparison.Ordinal);
+
+        // —— 步骤：侧栏里的每个链接都打得开 ——
+        // 「外观」下的主题设置 / 模板 / 区域都指向 current，要有启用的主题才打得开，所以放在这里测
+        var dashboard = await site.GetAsync("/admin", site.Admin, cancellationToken: Ct);
+        var links = NavLinkPattern().Matches(dashboard.Body).Select(static m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value)).Distinct().ToList();
+        Assert.Contains("/admin/themes/current/settings?tab=regions", links);
+        Assert.Contains("/admin/plugins?filter=updates", links);
+
+        foreach (var link in links)
+        {
+            var response = await site.GetAsync(link, site.Admin, cancellationToken: Ct);
+            Assert.True(response.StatusCode == StatusCodes.Status200OK, $"{link} → {response.StatusCode}");
+        }
+
+        // 主题设置页的标签页沿用地址里的 current：切标签页后侧栏还停在「主题设置」
+        var settings = await site.GetAsync("/admin/themes/current/settings", site.Admin, cancellationToken: Ct);
+        Assert.Contains("href=\"/admin/themes/current/settings?tab=styles\"", settings.Body, StringComparison.Ordinal);
+
+        // —— 步骤：主题不存在 404，没有能力 403 ——
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/themes/nope/settings", site.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(Path, site.Author, cancellationToken: Ct)).StatusCode);
     }
 
     private static async Task<Testing.TestResponse> PostAsync(AdminSite site, string path, string handler, params (string Name, string Value)[] fields)
@@ -283,28 +275,6 @@ public sealed partial class ThemeSettingsTests
         var json = Uri.UnescapeDataString(cookie.Split(';')[0]["np_flash=".Length..]);
         using var document = JsonDocument.Parse(json);
         return (document.RootElement.GetProperty("tone").GetString()!, document.RootElement.GetProperty("text").GetString()!);
-    }
-
-    [Fact]
-    public async Task 侧栏里的每个链接都打得开()
-    {
-        // 「外观」下的主题设置 / 模板 / 区域都指向 current，要有启用的主题才打得开，所以放在这里测
-        using var themes = new DemoThemes();
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct, themesPath: themes.Directory, theme: DemoThemes.Child);
-        var dashboard = await site.GetAsync("/admin", site.Admin, cancellationToken: Ct);
-        var links = NavLinkPattern().Matches(dashboard.Body).Select(static m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value)).Distinct().ToList();
-        Assert.Contains("/admin/themes/current/settings?tab=regions", links);
-        Assert.Contains("/admin/plugins?filter=updates", links);
-
-        foreach (var link in links)
-        {
-            var response = await site.GetAsync(link, site.Admin, cancellationToken: Ct);
-            Assert.True(response.StatusCode == StatusCodes.Status200OK, $"{link} → {response.StatusCode}");
-        }
-
-        // 主题设置页的标签页沿用地址里的 current：切标签页后侧栏还停在「主题设置」
-        var settings = await site.GetAsync("/admin/themes/current/settings", site.Admin, cancellationToken: Ct);
-        Assert.Contains("href=\"/admin/themes/current/settings?tab=styles\"", settings.Body, StringComparison.Ordinal);
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]

@@ -12,16 +12,19 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>评论页（照 WordPress edit-comments.php）：状态标签页与计数、各行的作者 / 正文 / 所属内容、按状态筛选、行操作与批量操作的动作端点（表单与脚本就地两种）、行内回复与快速编辑、彻底删除、能力。</summary>
+/// <summary>评论页（照 WordPress edit-comments.php），三条场景：状态标签页与计数、各行的作者 / 正文 / 所属内容 → 按状态与内容筛选、搜索 → 没有审核能力的人进不来 → 行内回复框；
+/// 行操作与批量操作经动作端点改状态（表单）；脚本就地改状态、回复与快速编辑回 JSON。</summary>
 public sealed partial class CommentsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 编辑看到全部评论与状态计数()
+    public async Task 列表筛选能力与行内回复()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
         var ids = await SeedAsync(site);
+
+        // —— 步骤：编辑看到全部评论与状态计数 ——
         var response = await site.GetAsync("/admin/comments", site.Editor, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -80,13 +83,8 @@ public sealed partial class CommentsTests
         Assert.Contains("data-np-comments=\"/admin/comments\"", html, StringComparison.Ordinal);
         // 「全部」里没有垃圾评论（同 WordPress）
         Assert.DoesNotContain("户外装备批发", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 按状态与内容筛选并能搜索()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
+        // —— 步骤：按状态与内容筛选并能搜索 ——
         var pending = await site.GetAsync("/admin/comments?status=pending", site.Editor, Ct);
         Assert.Equal(StatusCodes.Status200OK, pending.StatusCode);
         Assert.Contains("登山杖选碳纤维还是铝合金？", pending.Body, StringComparison.Ordinal);
@@ -124,64 +122,24 @@ public sealed partial class CommentsTests
 
         var empty = await site.GetAsync("/admin/comments?q=" + Uri.EscapeDataString("没有这种评论"), site.Editor, Ct);
         Assert.Contains("无评论。", empty.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 行操作与批量操作经动作端点改状态()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
-        var (token, cookie) = await CsrfAsync(site, site.Editor);
+        // —— 步骤：没有审核能力的人进不来 ——
+        var author = await site.GetAsync("/admin/comments", site.Author, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, author.StatusCode);
+        Assert.Contains("没有权限打开这一页", author.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("登山杖选碳纤维还是铝合金？", author.Body, StringComparison.Ordinal);
 
-        // 行操作（没有脚本）：通过一条待审 → 302 回列表，地址带 approved=1（照 WordPress，页面据此出提示）、状态变了
-        var approve = await PostAsync(site, site.Editor, cookie, [("action", $"approve:{ids.Pending}"), ("returnUrl", "/admin/comments?status=pending"), ("__RequestVerificationToken", token)]);
-        Assert.Equal(StatusCodes.Status302Found, approve.StatusCode);
-        Assert.Equal("/admin/comments?approved=1&status=pending", approve.Headers.Location.ToString());
-        Assert.Equal("", Flash(approve));
-        Assert.Equal(CommentStatus.Approved, (await GetAsync(site, ids.Pending)).Status);
-        Assert.Contains("已批准 1 条评论。", (await site.GetAsync(approve.Headers.Location.ToString(), site.Editor, Ct)).Body, StringComparison.Ordinal);
+        // 动作端点也要能力：作者拿到的是 403，评论不变（防伪令牌取自他自己能打开的页面）
+        var authorPage = await site.GetAsync("/admin", site.Author, Ct);
+        var authorToken = TokenPattern().Match(authorPage.Body).Groups[1].Value;
+        var authorCookie = authorPage.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var forbidden = await PostAsync(site, site.Author, authorCookie, [("action", $"approve:{ids.Pending}"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", authorToken)]);
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+        Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Pending)).Status);
 
-        // 批量：两条一起标垃圾 → spammed=2&ids=id:原状态；提示带「撤销」，撤销回到各自原来的状态
-        var spam = await PostAsync(site, site.Editor, cookie, [("action", "spam"), ("ids", ids.Pending.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
-        Assert.Equal(StatusCodes.Status302Found, spam.StatusCode);
-        var spammed = spam.Headers.Location.ToString();
-        Assert.Contains("spammed=2", spammed, StringComparison.Ordinal);
-        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Pending)).Status);
-        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Approved)).Status);
-        var notice = (await site.GetAsync(spammed, site.Editor, Ct)).Body;
-        Assert.Contains("已标记 2 条评论为垃圾评论。", notice, StringComparison.Ordinal);
-        Assert.Contains("value=\"unspam\" class=\"pg-comments__undo\">撤销</button>", notice, StringComparison.Ordinal);
-        Assert.Contains($"name=\"from.{ids.Approved}\" value=\"approved\"", notice, StringComparison.Ordinal);
-        var undo = await PostAsync(site, site.Editor, cookie, [("action", "unspam"), ("ids", ids.Pending.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ($"from.{ids.Approved}", "approved"), ($"from.{ids.Pending}", "approved"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
-        Assert.Contains("unspammed=2", undo.Headers.Location.ToString(), StringComparison.Ordinal);
-        Assert.Equal(CommentStatus.Approved, (await GetAsync(site, ids.Approved)).Status);
-        await PostAsync(site, site.Editor, cookie, [("action", "spam"), ("ids", ids.Pending.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync("/admin/comments", cancellationToken: Ct)).StatusCode);
 
-        // 打回待审
-        var pending = await PostAsync(site, site.Editor, cookie, [("action", $"pending:{ids.Approved}"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
-        Assert.Equal(StatusCodes.Status302Found, pending.StatusCode);
-        Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Approved)).Status);
-
-        // 回收站页彻底删除 → 没了
-        var delete = await PostAsync(site, site.Editor, cookie, [("action", $"delete:{ids.Trashed}"), ("returnUrl", "/admin/comments?status=trashed"), ("__RequestVerificationToken", token)]);
-        Assert.Equal(StatusCodes.Status302Found, delete.StatusCode);
-        Assert.Contains("deleted=1", delete.Headers.Location.ToString(), StringComparison.Ordinal);
-        Assert.Null(await FindAsync(site, ids.Trashed));
-        Assert.DoesNotContain("这条已经删掉了", (await site.GetAsync("/admin/comments?status=trashed", site.Editor, Ct)).Body, StringComparison.Ordinal);
-
-        // 没有防伪令牌：回列表带错误；匿名 401
-        var expired = await PostAsync(site, site.Editor, null, [("action", $"trash:{ids.Spam}"), ("returnUrl", "/admin/comments")]);
-        Assert.Equal(StatusCodes.Status302Found, expired.StatusCode);
-        Assert.Contains("error", Flash(expired), StringComparison.Ordinal);
-        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Spam)).Status);
-        Assert.Equal(StatusCodes.Status401Unauthorized, (await PostAsync(site, null, null, [("action", "trash:1")])).StatusCode);
-    }
-
-    [Fact]
-    public async Task 行内回复框提交后新评论挂在被回复的那条下面()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
+        // —— 步骤：行内回复框提交后新评论挂在被回复的那条下面 ——
         var expanded = await site.GetAsync($"/admin/comments?reply={ids.Pending.ToString(CultureInfo.InvariantCulture)}", site.Editor, Ct);
         Assert.Equal(StatusCodes.Status200OK, expanded.StatusCode);
         Assert.Contains("pg-comments__reply-row", expanded.Body, StringComparison.Ordinal);
@@ -214,6 +172,59 @@ public sealed partial class CommentsTests
     }
 
     [Fact]
+    public async Task 行操作与批量操作经动作端点改状态()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+        var ids = await SeedAsync(site);
+        var (token, cookie) = await CsrfAsync(site, site.Editor);
+
+        // —— 步骤：行操作（没有脚本）通过一条待审 ——
+        // 302 回列表，地址带 approved=1（照 WordPress，页面据此出提示）、状态变了
+        var approve = await PostAsync(site, site.Editor, cookie, [("action", $"approve:{ids.Pending}"), ("returnUrl", "/admin/comments?status=pending"), ("__RequestVerificationToken", token)]);
+        Assert.Equal(StatusCodes.Status302Found, approve.StatusCode);
+        Assert.Equal("/admin/comments?approved=1&status=pending", approve.Headers.Location.ToString());
+        Assert.Equal("", Flash(approve));
+        Assert.Equal(CommentStatus.Approved, (await GetAsync(site, ids.Pending)).Status);
+        Assert.Contains("已批准 1 条评论。", (await site.GetAsync(approve.Headers.Location.ToString(), site.Editor, Ct)).Body, StringComparison.Ordinal);
+
+        // —— 步骤：批量标垃圾与撤销 ——
+        // 两条一起标垃圾 → spammed=2&ids=id:原状态；提示带「撤销」，撤销回到各自原来的状态
+        var spam = await PostAsync(site, site.Editor, cookie, [("action", "spam"), ("ids", ids.Pending.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+        Assert.Equal(StatusCodes.Status302Found, spam.StatusCode);
+        var spammed = spam.Headers.Location.ToString();
+        Assert.Contains("spammed=2", spammed, StringComparison.Ordinal);
+        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Pending)).Status);
+        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Approved)).Status);
+        var notice = (await site.GetAsync(spammed, site.Editor, Ct)).Body;
+        Assert.Contains("已标记 2 条评论为垃圾评论。", notice, StringComparison.Ordinal);
+        Assert.Contains("value=\"unspam\" class=\"pg-comments__undo\">撤销</button>", notice, StringComparison.Ordinal);
+        Assert.Contains($"name=\"from.{ids.Approved}\" value=\"approved\"", notice, StringComparison.Ordinal);
+        var undo = await PostAsync(site, site.Editor, cookie, [("action", "unspam"), ("ids", ids.Pending.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ($"from.{ids.Approved}", "approved"), ($"from.{ids.Pending}", "approved"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+        Assert.Contains("unspammed=2", undo.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.Equal(CommentStatus.Approved, (await GetAsync(site, ids.Approved)).Status);
+        await PostAsync(site, site.Editor, cookie, [("action", "spam"), ("ids", ids.Pending.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+
+        // —— 步骤：打回待审 ——
+        var pending = await PostAsync(site, site.Editor, cookie, [("action", $"pending:{ids.Approved}"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+        Assert.Equal(StatusCodes.Status302Found, pending.StatusCode);
+        Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Approved)).Status);
+
+        // —— 步骤：回收站页彻底删除 ——
+        var delete = await PostAsync(site, site.Editor, cookie, [("action", $"delete:{ids.Trashed}"), ("returnUrl", "/admin/comments?status=trashed"), ("__RequestVerificationToken", token)]);
+        Assert.Equal(StatusCodes.Status302Found, delete.StatusCode);
+        Assert.Contains("deleted=1", delete.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.Null(await FindAsync(site, ids.Trashed));
+        Assert.DoesNotContain("这条已经删掉了", (await site.GetAsync("/admin/comments?status=trashed", site.Editor, Ct)).Body, StringComparison.Ordinal);
+
+        // —— 步骤：没有防伪令牌回列表带错误，匿名 401 ——
+        var expired = await PostAsync(site, site.Editor, null, [("action", $"trash:{ids.Spam}"), ("returnUrl", "/admin/comments")]);
+        Assert.Equal(StatusCodes.Status302Found, expired.StatusCode);
+        Assert.Contains("error", Flash(expired), StringComparison.Ordinal);
+        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Spam)).Status);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await PostAsync(site, null, null, [("action", "trash:1")])).StatusCode);
+    }
+
+    [Fact]
     public async Task 脚本就地改状态回复与快速编辑回JSON()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
@@ -222,7 +233,8 @@ public sealed partial class CommentsTests
         Task<TestResponse> Ajax(params (string Name, string Value)[] fields) =>
             PostAsync(site, site.Editor, cookie, [.. fields, ("ajax", "1"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
 
-        // 批准（「全部」视图里的 dim）：新状态、标签页计数、全站待审、这篇的气泡，不写闪存、不跳转
+        // —— 步骤：批准（「全部」视图里的 dim） ——
+        // 新状态、标签页计数、全站待审、这篇的气泡，不写闪存、不跳转
         var approved = await Ajax(("action", $"approve:{ids.Pending}"));
         Assert.Equal(StatusCodes.Status200OK, approved.StatusCode);
         Assert.Equal("", Flash(approved));
@@ -241,14 +253,14 @@ public sealed partial class CommentsTests
             Assert.Equal(2, root.GetProperty("post").GetProperty("approved").GetInt32());
         }
 
-        // 移到回收站，再撤销：回到原来的状态（from.{id}）
+        // —— 步骤：移到回收站，再撤销回到原来的状态（from.{id}） ——
         Assert.Contains("\"status\":\"trashed\"", (await Ajax(("action", $"trash:{ids.Pending2}"))).Body, StringComparison.Ordinal);
         Assert.Equal(CommentStatus.Trashed, (await GetAsync(site, ids.Pending2)).Status);
         var restored = await Ajax(("action", $"untrash:{ids.Pending2}"), ($"from.{ids.Pending2}", "pending"));
         Assert.Contains("\"status\":\"pending\"", restored.Body, StringComparison.Ordinal);
         Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Pending2)).Status);
 
-        // 回复待审的那条：顺带批准它（parentApproved），回画好的新行
+        // —— 步骤：回复待审的那条，顺带批准它（parentApproved），回画好的新行 ——
         var reply = await Ajax(("action", $"reply:{ids.Pending2}"), ("body", "十一月可以，带好防寒睡袋。"));
         using (var json = System.Text.Json.JsonDocument.Parse(reply.Body))
         {
@@ -270,7 +282,7 @@ public sealed partial class CommentsTests
         Assert.Contains("\"ok\":false", blank.Body, StringComparison.Ordinal);
         Assert.Contains("请输入您的评论文字。", System.Text.RegularExpressions.Regex.Unescape(blank.Body), StringComparison.Ordinal);
 
-        // 快速编辑访客评论：正文与名字、网址一起改（网址没写协议的补 http://）
+        // —— 步骤：快速编辑访客评论，正文与名字、网址一起改（网址没写协议的补 http://） ——
         var edited = await Ajax(("action", $"edit:{ids.Pending}"), ("body", "登山杖到底选哪种？"), ("authorName", "王磊磊"), ("authorEmail", "wanglei@example.com"), ("authorUrl", "wanglei.example"));
         Assert.Contains("\"ok\":true", edited.Body, StringComparison.Ordinal);
         var after = await GetAsync(site, ids.Pending);
@@ -278,30 +290,9 @@ public sealed partial class CommentsTests
         Assert.Equal("王磊磊", after.AuthorName);
         Assert.Equal("http://wanglei.example", after.AuthorUrl);
 
-        // 永久删除
+        // —— 步骤：永久删除 ——
         Assert.Contains("\"ok\":true", (await Ajax(("action", $"delete:{ids.Trashed}"))).Body, StringComparison.Ordinal);
         Assert.Null(await FindAsync(site, ids.Trashed));
-    }
-
-    [Fact]
-    public async Task 没有审核能力的人进不来()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
-        var author = await site.GetAsync("/admin/comments", site.Author, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, author.StatusCode);
-        Assert.Contains("没有权限打开这一页", author.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("登山杖选碳纤维还是铝合金？", author.Body, StringComparison.Ordinal);
-
-        // 动作端点也要能力：作者拿到的是 403，评论不变（防伪令牌取自他自己能打开的页面）
-        var page = await site.GetAsync("/admin", site.Author, Ct);
-        var token = TokenPattern().Match(page.Body).Groups[1].Value;
-        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
-        var response = await PostAsync(site, site.Author, cookie, [("action", $"approve:{ids.Pending}"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
-        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
-        Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Pending)).Status);
-
-        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync("/admin/comments", cancellationToken: Ct)).StatusCode);
     }
 
     private sealed record Seeded(long Post, long Other, long Pending, long Pending2, long Approved, long Spam, long Trashed);

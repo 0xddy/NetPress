@@ -7,7 +7,8 @@ using NetPress.Themes;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>模板覆盖编辑器（35 P18）：左栏的覆盖列表与主题文件清单、新建覆盖并保存后前台立即用它、校验错误带行号回页面、还原、主题不存在与能力。</summary>
+/// <summary>模板覆盖编辑器（35 P18），两条场景：左栏的覆盖列表与主题文件清单 → 主题不存在 404 / 没有能力 403 → 语法错误带行号回页面；
+/// 新建覆盖保存后前台立即用它 → 脚本保存回 JSON 并带行号 → 还原到主题文件后覆盖消失。</summary>
 public sealed partial class TemplateEditorTests
 {
     private const string Path = "/admin/themes/aurora/templates";
@@ -19,9 +20,11 @@ public sealed partial class TemplateEditorTests
         System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(TemplateEditorTests).Assembly.Location)!, "..", "..", "..", "..", "themes"));
 
     [Fact]
-    public async Task 左栏列出已有覆盖与主题文件清单()
+    public async Task 左栏清单能力与语法错误()
     {
         await using var site = await CreateAsync();
+
+        // —— 步骤：左栏列出已有覆盖与主题文件清单 ——
         var empty = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, empty.StatusCode);
         Assert.Contains("还没有覆盖。", empty.Body, StringComparison.Ordinal);
@@ -68,15 +71,38 @@ public sealed partial class TemplateEditorTests
         var bad = await site.GetAsync(Path + "?path=../secrets.txt", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
         Assert.Contains("路径只能是", bad.Body, StringComparison.Ordinal);
+
+        // —— 步骤：主题不存在时 404，没有能力时 403 ——
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/themes/nope/templates", site.Admin, Ct)).StatusCode);
+
+        var forbidden = await site.GetAsync(Path, site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+        Assert.Contains("没有权限", forbidden.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(Path, null, Ct)).StatusCode);
+
+        // —— 步骤：语法错误回页面带行号且内容还在 ——
+        const string path = "templates/single.liquid";
+        const string content = "{% layout 'base' %}\n<p>第二行</p>\n{% if %}\n";
+        var rejected = await PostAsync(site, Path + "?path=" + path, "template", ("path", path), ("content", content));
+        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
+        Assert.Contains("处错误，没有保存。", rejected.Body, StringComparison.Ordinal);
+        Assert.Contains("模板无法解析", rejected.Body, StringComparison.Ordinal);
+        Assert.Contains("第 3 行", rejected.Body, StringComparison.Ordinal);
+        Assert.Contains("第二行", rejected.Body, StringComparison.Ordinal);
+
+        await using var check = site.Site.CreateScope();
+        Assert.Null(await check.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().GetAsync("aurora", path, Ct));
     }
 
     [Fact]
-    public async Task 新建覆盖保存后前台立即用它()
+    public async Task 新建覆盖脚本保存与还原()
     {
         await using var site = await CreateAsync();
+        const string path = "templates/index.liquid";
+
+        // —— 步骤：新建覆盖保存后前台立即用它 ——
         Assert.DoesNotContain("首页覆盖", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
 
-        const string path = "templates/index.liquid";
         const string content = "{% layout 'base' %}<p class=\"home-override\">首页覆盖</p>";
         var saved = await PostAsync(site, Path + "?path=" + path, "template", ("path", path), ("content", content));
         Redirected(saved);
@@ -101,46 +127,23 @@ public sealed partial class TemplateEditorTests
         Assert.Contains("home-override", page.Body, StringComparison.Ordinal);
         Assert.Contains("还原到主题文件", page.Body, StringComparison.Ordinal);
         Assert.Contains("（已覆盖）", page.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 语法错误回页面带行号且内容还在()
-    {
-        await using var site = await CreateAsync();
-        const string path = "templates/single.liquid";
-        const string content = "{% layout 'base' %}\n<p>第二行</p>\n{% if %}\n";
-        var rejected = await PostAsync(site, Path + "?path=" + path, "template", ("path", path), ("content", content));
-        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
-        Assert.Contains("处错误，没有保存。", rejected.Body, StringComparison.Ordinal);
-        Assert.Contains("模板无法解析", rejected.Body, StringComparison.Ordinal);
-        Assert.Contains("第 3 行", rejected.Body, StringComparison.Ordinal);
-        Assert.Contains("第二行", rejected.Body, StringComparison.Ordinal);
-
-        await using var scope = site.Site.CreateScope();
-        Assert.Null(await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().GetAsync("aurora", path, Ct));
-    }
-
-    [Fact]
-    public async Task 脚本保存回JSON并带行号()
-    {
-        await using var site = await CreateAsync();
-        const string path = "templates/index.liquid";
-        var page = await site.GetAsync(Path + "?path=" + path, site.Admin, Ct);
+        // —— 步骤：脚本保存回 JSON 并带行号 ——
         var token = TokenPattern().Match(page.Body).Groups[1].Value;
         var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
-        List<KeyValuePair<string, string>> Fields(string content) =>
+        List<KeyValuePair<string, string>> Fields(string body) =>
         [
             new("__RequestVerificationToken", token),
             new("theme", "aurora"),
             new("path", path),
-            new("content", content),
+            new("content", body),
         ];
 
         // 存上：回「文件修改成功。」与版本，前台立即用它
-        var saved = await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, Fields("{% layout 'base' %}<p>Ajax 覆盖</p>"), site.Admin, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, saved.StatusCode);
-        using (var json = JsonDocument.Parse(saved.Body))
+        var ajax = await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, Fields("{% layout 'base' %}<p>Ajax 覆盖</p>"), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, ajax.StatusCode);
+        using (var json = JsonDocument.Parse(ajax.Body))
         {
             Assert.True(json.RootElement.GetProperty("success").GetBoolean());
             Assert.Equal("文件修改成功。", json.RootElement.GetProperty("message").GetString());
@@ -165,20 +168,8 @@ public sealed partial class TemplateEditorTests
         var expired = await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, [new("__RequestVerificationToken", "bad"), new("theme", "aurora"), new("path", path), new("content", "x")], site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status400BadRequest, expired.StatusCode);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, Fields("x"), null, null, Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 还原到主题文件后覆盖消失()
-    {
-        await using var site = await CreateAsync();
-        const string path = "templates/index.liquid";
-        await using (var scope = site.Site.CreateScope())
-        {
-            var result = await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>()
-                .SaveAsync("aurora", path, "{% layout 'base' %}<p>首页覆盖</p>", Ct);
-            Assert.False(result.Vetoed, string.Join("；", result.Messages));
-        }
-
+        // —— 步骤：还原到主题文件后覆盖消失 ——
         var confirm = await site.GetAsync(Path + "?path=" + path + "&restore=1", site.Admin, Ct);
         Assert.Contains("还原到主题文件？", confirm.Body, StringComparison.Ordinal);
 
@@ -191,19 +182,7 @@ public sealed partial class TemplateEditorTests
             Assert.Null(await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().GetAsync("aurora", path, Ct));
         }
 
-        Assert.DoesNotContain("首页覆盖", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 主题不存在时404没有能力时403()
-    {
-        await using var site = await CreateAsync();
-        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/themes/nope/templates", site.Admin, Ct)).StatusCode);
-
-        var forbidden = await site.GetAsync(Path, site.Subscriber, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
-        Assert.Contains("没有权限", forbidden.Body, StringComparison.Ordinal);
-        Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(Path, null, Ct)).StatusCode);
+        Assert.DoesNotContain("Ajax 覆盖", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
     }
 
     private static Task<AdminSite> CreateAsync() =>

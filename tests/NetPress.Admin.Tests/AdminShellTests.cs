@@ -8,15 +8,18 @@ using NetPress.UI;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>后台外壳（35 G1 / P01 / P02 / P28）：登录跳转、仪表盘、按能力过滤的菜单、插件页面与菜单项、404。</summary>
+/// <summary>后台外壳（35 G1 / P01 / P02 / P28）：登录 / 登出 / 找不到页一条场景；管理员 / 作者 / 订阅者 / 编辑按能力看到的菜单与仪表盘一条；
+/// 插件登记的菜单项、命令与页面（含当前地址点亮）一条；样板页按能力开放。</summary>
 public sealed partial class AdminShellTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 匿名访问后台跳到后台登录页并带回跳地址()
+    public async Task 登录登出与找不到页()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：匿名访问后台跳到后台登录页并带回跳地址 ——
         var response = await site.GetAsync("/admin", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
         Assert.Equal("/admin/login?returnUrl=%2Fadmin", response.Headers.Location.ToString());
@@ -24,12 +27,8 @@ public sealed partial class AdminShellTests
         var deep = await site.GetAsync("/admin/content/post?status=pending", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status302Found, deep.StatusCode);
         Assert.Equal("/admin/login?returnUrl=" + Uri.EscapeDataString("/admin/content/post?status=pending"), deep.Headers.Location.ToString());
-    }
 
-    [Fact]
-    public async Task 登录页是静态表单提交到账户端点并能回显错误()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：登录页是静态表单提交到账户端点并能回显错误 ——
         var page = await site.GetAsync("/admin/login?returnUrl=%2Fadmin%2Fcontent%2Fpost", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         Assert.Contains("action=\"/account/login\"", page.Body, StringComparison.Ordinal);
@@ -51,39 +50,51 @@ public sealed partial class AdminShellTests
         var signedIn = await site.GetAsync("/admin/login?returnUrl=%2Fadmin", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status302Found, signedIn.StatusCode);
         Assert.EndsWith("/admin", signedIn.Headers.Location.ToString(), StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 密码错误从账户端点回到后台登录页()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var page = await site.GetAsync("/admin/login", cancellationToken: Ct);
-        var token = TokenPattern().Match(page.Body).Groups[1].Value;
-        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        // —— 步骤：密码错误从账户端点回到后台登录页，密码对了签 cookie ——
+        var login = await site.GetAsync("/admin/login", cancellationToken: Ct);
+        var loginToken = TokenPattern().Match(login.Body).Groups[1].Value;
+        var loginCookie = login.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
         var fields = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["userName"] = "admin",
             ["password"] = "wrong",
             ["returnUrl"] = "/admin",
             ["failureUrl"] = "/admin/login",
-            ["__RequestVerificationToken"] = token,
+            ["__RequestVerificationToken"] = loginToken,
         };
-        var response = await site.FormAsync("/account/login", fields, headers: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie }, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal("/admin/login?error=1&userName=admin&returnUrl=%2Fadmin", response.Headers.Location.ToString());
+        var wrong = await site.FormAsync("/account/login", fields, headers: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = loginCookie }, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, wrong.StatusCode);
+        Assert.Equal("/admin/login?error=1&userName=admin&returnUrl=%2Fadmin", wrong.Headers.Location.ToString());
 
         // 密码对了：签 cookie 并回到 returnUrl
         fields["password"] = AdminSite.Password;
-        var ok = await site.FormAsync("/account/login", fields, headers: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie }, cancellationToken: Ct);
+        var ok = await site.FormAsync("/account/login", fields, headers: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = loginCookie }, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status302Found, ok.StatusCode);
         Assert.Equal("/admin", ok.Headers.Location.ToString());
         Assert.Contains(ok.Headers.SetCookie, static c => c!.StartsWith("np_auth=", StringComparison.Ordinal));
+
+        // —— 步骤：退出后回到后台登录页 ——
+        var dashboard = await site.GetAsync("/admin", site.Admin, Ct);
+        var token = TokenPattern().Match(dashboard.Body).Groups[1].Value;
+        var cookie = dashboard.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var logout = await site.FormAsync("/account/logout", new Dictionary<string, string>(StringComparer.Ordinal) { ["returnUrl"] = "/admin/login", ["__RequestVerificationToken"] = token }, site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie }, Ct);
+        Assert.Equal(StatusCodes.Status302Found, logout.StatusCode);
+        Assert.Equal("/admin/login", logout.Headers.Location.ToString());
+
+        // —— 步骤：后台下没有的地址返回后台的找不到页 ——
+        var missing = await site.GetAsync("/admin/no/such/page", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, missing.StatusCode);
+        Assert.Contains("找不到这一页", missing.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-nav=\"dashboard\"", missing.Body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task 管理员看到仪表盘与完整菜单()
+    public async Task 各角色看到的菜单与仪表盘()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+
+        // —— 步骤：管理员看到仪表盘与完整菜单 ——
         var response = await site.GetAsync("/admin", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -128,70 +139,51 @@ public sealed partial class AdminShellTests
         Assert.Contains("\"id\":\"new:post\"", html, StringComparison.Ordinal);
         Assert.Contains("\"id\":\"open:diagnostics\"", html, StringComparison.Ordinal);
         Assert.Contains("\"id\":\"plugins:check-updates\"", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 作者只看到自己能用的菜单与操作()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var response = await site.GetAsync("/admin", site.Author, Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        var html = response.Body;
-        Assert.Contains("data-np-nav=\"content:post\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-np-nav=\"content:post:new\"", html, StringComparison.Ordinal);
+        // —— 步骤：作者只看到自己能用的菜单与操作 ——
+        var author = await site.GetAsync("/admin", site.Author, Ct);
+        Assert.Equal(StatusCodes.Status200OK, author.StatusCode);
+        var authorHtml = author.Body;
+        Assert.Contains("data-np-nav=\"content:post\"", authorHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-nav=\"content:post:new\"", authorHtml, StringComparison.Ordinal);
         // 作者没有页面的能力、不能管理术语、看不到插件 / 设置 / 工具；评论只给能审核的人
         foreach (var id in new[] { "content:page", "terms:category:post", "appearance", "plugins", "settings", "tools", "roles", "users:all", "comments" })
         {
-            Assert.DoesNotContain($"data-np-nav=\"{id}\"", html, StringComparison.Ordinal);
+            Assert.DoesNotContain($"data-np-nav=\"{id}\"", authorHtml, StringComparison.Ordinal);
         }
 
         // 「用户」只剩「我的账户」一项：父级折成那一项，用它的图标
-        Assert.Contains("data-np-nav=\"account\"", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-np-nav=\"users\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-icon-fill=\"account\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-np-nav=\"account\"", authorHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-nav=\"users\"", authorHtml, StringComparison.Ordinal);
+        Assert.Contains("data-icon-fill=\"account\"", authorHtml, StringComparison.Ordinal);
         // 没有站点健康状态小工具；新建菜单只有文章
-        Assert.DoesNotContain("站点健康状态", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("href=\"/admin/content/page/new\"", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"id\":\"plugins:check-updates\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("站点健康状态", authorHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/admin/content/page/new\"", authorHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"id\":\"plugins:check-updates\"", authorHtml, StringComparison.Ordinal);
 
         // 订阅者：只有仪表盘与我的账户
         var subscriber = await site.GetAsync("/admin", site.Subscriber, Ct);
         Assert.Equal(StatusCodes.Status200OK, subscriber.StatusCode);
         Assert.DoesNotContain("data-np-nav=\"content:post\"", subscriber.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-nav=\"account\"", subscriber.Body, StringComparison.Ordinal);
+
+        // —— 步骤：编辑看到概览里的文章与评论数 ——
+        var editor = await site.GetAsync("/admin", site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status200OK, editor.StatusCode);
+        Assert.Contains("data-np-nav=\"comments\"", editor.Body, StringComparison.Ordinal);
+        Assert.Contains("篇已发布的文章", editor.Body, StringComparison.Ordinal);
+        Assert.Contains("0 条评论", editor.Body, StringComparison.Ordinal);
+        Assert.Contains("还没有任何动态！", editor.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("站点健康状态", editor.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-nav=\"plugins\"", editor.Body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task 编辑看到概览里的文章与评论数()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var response = await site.GetAsync("/admin", site.Editor, Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        Assert.Contains("data-np-nav=\"comments\"", response.Body, StringComparison.Ordinal);
-        Assert.Contains("篇已发布的文章", response.Body, StringComparison.Ordinal);
-        Assert.Contains("0 条评论", response.Body, StringComparison.Ordinal);
-        Assert.Contains("还没有任何动态！", response.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("站点健康状态", response.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-np-nav=\"plugins\"", response.Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 当前地址点亮对应的菜单项并展开子菜单()
+    public async Task 插件登记的菜单命令与页面()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
-        var response = await site.GetAsync("/admin/acme/calendar", site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        Assert.Contains("Acme 日历页", response.Body, StringComparison.Ordinal);
-        Assert.Contains("data-acme-user=\"", response.Body, StringComparison.Ordinal);
-        // 父级 acme 点亮（子菜单在流里竖着展开），子项「日历」是当前页
-        Assert.Matches("<li class=\"np-menu__top has-sub is-current\" data-np-nav=\"acme\" style=\"--np-vt: np-menu-acme\">\\s*<a class=\"np-menu__link\" href=\"/admin/acme/calendar\"", response.Body);
-        Assert.Matches("<li class=\"is-current\" data-np-nav=\"acme:calendar\">\\s*<a href=\"/admin/acme/calendar\" aria-current=\"page\"", response.Body);
-    }
 
-    [Fact]
-    public async Task 插件登记的菜单项命令与页面出现在外壳里()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        // —— 步骤：插件登记的菜单项、命令与页面出现在外壳里 ——
         var admin = await site.GetAsync("/admin", site.Admin, Ct);
         var html = admin.Body;
         Assert.Contains("data-np-nav=\"acme\"", html, StringComparison.Ordinal);
@@ -217,28 +209,15 @@ public sealed partial class AdminShellTests
         var catalog = site.Site.Shell.Services.GetRequiredService<AdminPageCatalog>();
         Assert.Contains(catalog.Rejected, static p => p.Route == "/acme/outside");
         Assert.Contains(catalog.Pages, static p => p.Route == "/admin/acme/calendar");
-    }
 
-    [Fact]
-    public async Task 后台下没有的地址返回后台的找不到页()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var response = await site.GetAsync("/admin/no/such/page", site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status404NotFound, response.StatusCode);
-        Assert.Contains("找不到这一页", response.Body, StringComparison.Ordinal);
-        Assert.Contains("data-np-nav=\"dashboard\"", response.Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 退出后回到后台登录页()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var page = await site.GetAsync("/admin", site.Admin, Ct);
-        var token = TokenPattern().Match(page.Body).Groups[1].Value;
-        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
-        var response = await site.FormAsync("/account/logout", new Dictionary<string, string>(StringComparer.Ordinal) { ["returnUrl"] = "/admin/login", ["__RequestVerificationToken"] = token }, site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie }, Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal("/admin/login", response.Headers.Location.ToString());
+        // —— 步骤：当前地址点亮对应的菜单项并展开子菜单 ——
+        var calendar = await site.GetAsync("/admin/acme/calendar", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, calendar.StatusCode);
+        Assert.Contains("Acme 日历页", calendar.Body, StringComparison.Ordinal);
+        Assert.Contains("data-acme-user=\"", calendar.Body, StringComparison.Ordinal);
+        // 父级 acme 点亮（子菜单在流里竖着展开），子项「日历」是当前页
+        Assert.Matches("<li class=\"np-menu__top has-sub is-current\" data-np-nav=\"acme\" style=\"--np-vt: np-menu-acme\">\\s*<a class=\"np-menu__link\" href=\"/admin/acme/calendar\"", calendar.Body);
+        Assert.Matches("<li class=\"is-current\" data-np-nav=\"acme:calendar\">\\s*<a href=\"/admin/acme/calendar\" aria-current=\"page\"", calendar.Body);
     }
 
     [Fact]

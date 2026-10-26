@@ -8,7 +8,7 @@ using NetPress.Routing;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>设置 → 固定链接（照 WordPress options-permalink.php）：常用结构与样例、可用标签、保存后路由器立刻用新结构与新前缀、自定义结构的校验、按能力的 403。</summary>
+/// <summary>设置 → 固定链接（照 WordPress options-permalink.php）一条场景：常用结构与样例、可用标签、可选前缀 → 作者打不开 → 保存后路由器立刻用新结构与新前缀 → 选回常用结构；自定义结构的校验。</summary>
 public sealed partial class PermalinkSettingsTests
 {
     private const string Path = "/admin/settings/permalinks";
@@ -16,9 +16,11 @@ public sealed partial class PermalinkSettingsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 管理员看到常用结构可用标签与可选前缀()
+    public async Task 常用结构能力与保存生效()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：管理员看到常用结构、可用标签与可选前缀 ——
         var response = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -37,12 +39,11 @@ public sealed partial class PermalinkSettingsTests
         Assert.Contains("name=\"tag_base\"", html, StringComparison.Ordinal);
         // 菜单「设置」下有「固定链接」
         Assert.Contains($"href=\"{Path}\"", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 保存后文章链接与分类前缀立刻生效()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：作者打不开 ——
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(Path, site.Author, Ct)).StatusCode);
+
+        // —— 步骤：保存后文章链接与分类前缀立刻生效 ——
         var posted = await PostAsync(site, ("selection", "custom"), ("permalink_structure", "archives/%post_id%"), ("category_base", "topics"), ("tag_base", ""));
         Assert.Equal(StatusCodes.Status302Found, posted.StatusCode);
         Assert.Equal(("success", "固定链接结构已更新。"), Flash(posted));
@@ -82,14 +83,6 @@ public sealed partial class PermalinkSettingsTests
         Assert.Contains(message, posted.Body, StringComparison.Ordinal);
         Assert.Matches("id=\"custom_selection\"[^>]*checked", posted.Body);
         Assert.Null(site.Site.Services.GetRequiredService<PermalinkSettingsProvider>().Current.Structure);
-    }
-
-    [Fact]
-    public async Task 作者打不开()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var response = await site.GetAsync(Path, site.Author, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
     }
 
     private static async Task<Testing.TestResponse> PostAsync(AdminSite site, params (string Name, string Value)[] fields)

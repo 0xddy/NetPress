@@ -2,91 +2,90 @@ using Microsoft.AspNetCore.Components;
 
 namespace NetPress.UI.Tests;
 
-/// <summary>导航类组件（规范 C5）：标签页、分页、分段按钮。</summary>
+/// <summary>导航类组件（规范 C5）：标签页的三种样子、分页的六种位置与形态、分段按钮的四种样子各合成一个场景。</summary>
 public sealed class NavigationTests : ComponentTest
 {
     [Fact]
-    public Task 标签页的当前项是aria_selected() =>
-        Snapshot<NpTabs>(p => p
+    public async Task 标签页()
+    {
+        // —— 步骤：当前项是 aria-selected ——
+        await Snapshot<NpTabs>(p => p
             .Add(t => t.Id, "status")
             .Add(t => t.Label, "按状态筛选")
             .Add(t => t.Value, "draft")
-            .Add(t => t.ChildContent, Tabs));
+            .Add(t => t.ChildContent, Tabs), "当前项");
 
-    [Fact]
-    public Task 标签页的链接退化() =>
-        Snapshot<NpTabs>(p => p
+        // —— 步骤：链接退化 ——
+        await Snapshot<NpTabs>(p => p
             .Add(t => t.Id, "status")
             .Add(t => t.Label, "按状态筛选")
             .Add(t => t.Value, "all")
-            .Add(t => t.ChildContent, LinkTabs));
+            .Add(t => t.ChildContent, LinkTabs), "链接退化");
 
-    [Fact]
-    public Task 卡片里的标签页() =>
-        Snapshot<NpTabs>(p => p
+        // —— 步骤：卡片里的标签页 ——
+        await Snapshot<NpTabs>(p => p
             .Add(t => t.Id, "theme")
             .Add(t => t.Label, "主题设置")
             .Add(t => t.Card, true)
             .Add(t => t.Value, "options")
-            .Add(t => t.ChildContent, Tabs));
+            .Add(t => t.ChildContent, Tabs), "卡片里");
+    }
 
     [Fact]
-    public Task 分页的首页() =>
-        Snapshot<NpPagination>(p => p.Add(x => x.Page, 1).Add(x => x.Total, 128).Add(x => x.PageSize, 20).Add(x => x.UrlFor, Url));
+    public async Task 分页()
+    {
+        // —— 步骤：首页 ——
+        await Snapshot<NpPagination>(p => p.Add(x => x.Page, 1).Add(x => x.Total, 128).Add(x => x.PageSize, 20).Add(x => x.UrlFor, Url), "首页");
+
+        // —— 步骤：中间页 ——
+        await Snapshot<NpPagination>(p => p.Add(x => x.Page, 4).Add(x => x.Total, 128).Add(x => x.PageSize, 20).Add(x => x.UrlFor, Url), "中间页");
+
+        // —— 步骤：末页 ——
+        await Snapshot<NpPagination>(p => p.Add(x => x.Page, 7).Add(x => x.Total, 128).Add(x => x.PageSize, 20).Add(x => x.UrlFor, Url), "末页");
+
+        // —— 步骤：总数为零 ——
+        await Snapshot<NpPagination>(p => p.Add(x => x.Page, 1).Add(x => x.Total, 0).Add(x => x.PageSize, 20).Add(x => x.UrlFor, Url), "总数为零");
+
+        // —— 步骤：改每页条数 ——
+        await Snapshot<NpPagination>(p => p.Add(x => x.Page, 2).Add(x => x.Total, 486).Add(x => x.PageSize, 50).Add(x => x.UrlFor, Url), "改每页条数");
+
+        // —— 步骤：没有地址时是按钮 ——
+        await Snapshot<NpPagination>(p => p.Add(x => x.Page, 2).Add(x => x.PageCount, 7).Add(x => x.Total, 128).Add(x => x.PageSizes, Array.Empty<int>()), "没有地址时是按钮");
+    }
 
     [Fact]
-    public Task 分页的中间页() =>
-        Snapshot<NpPagination>(p => p.Add(x => x.Page, 4).Add(x => x.Total, 128).Add(x => x.PageSize, 20).Add(x => x.UrlFor, Url));
-
-    [Fact]
-    public Task 分页的末页() =>
-        Snapshot<NpPagination>(p => p.Add(x => x.Page, 7).Add(x => x.Total, 128).Add(x => x.PageSize, 20).Add(x => x.UrlFor, Url));
-
-    [Fact]
-    public Task 分页的总数为零() =>
-        Snapshot<NpPagination>(p => p.Add(x => x.Page, 1).Add(x => x.Total, 0).Add(x => x.PageSize, 20).Add(x => x.UrlFor, Url));
-
-    [Fact]
-    public Task 分页改每页条数() =>
-        Snapshot<NpPagination>(p => p.Add(x => x.Page, 2).Add(x => x.Total, 486).Add(x => x.PageSize, 50).Add(x => x.UrlFor, Url));
-
-    [Fact]
-    public Task 分页没有地址时是按钮() =>
-        Snapshot<NpPagination>(p => p.Add(x => x.Page, 2).Add(x => x.PageCount, 7).Add(x => x.Total, 128).Add(x => x.PageSizes, Array.Empty<int>()));
-
-    [Fact]
-    public Task 分段按钮是单选框组() =>
-        Snapshot<NpSegmented>(p => p
+    public async Task 分段按钮()
+    {
+        // —— 步骤：单选框组 ——
+        await Snapshot<NpSegmented>(p => p
             .Add(s => s.Label, "媒体类型")
             .Add(s => s.Name, "type")
             .Add(s => s.Value, "image")
-            .Add(s => s.Options, Types));
+            .Add(s => s.Options, Types), "单选框组");
 
-    [Fact]
-    public Task 分段按钮只有图标() =>
-        Snapshot<NpSegmented>(p => p
+        // —— 步骤：只有图标 ——
+        await Snapshot<NpSegmented>(p => p
             .Add(s => s.Label, "视图")
             .Add(s => s.Name, "view")
             .Add(s => s.Value, "table")
             .Add(s => s.IconOnly, true)
-            .Add(s => s.Options, Views));
+            .Add(s => s.Options, Views), "只有图标");
 
-    [Fact]
-    public Task 分段按钮的链接形态() =>
-        Snapshot<NpSegmented>(p => p
+        // —— 步骤：链接形态 ——
+        await Snapshot<NpSegmented>(p => p
             .Add(s => s.Label, "视图")
             .Add(s => s.Value, "grid")
             .Add(s => s.UrlFor, static value => "/admin/media?view=" + value)
-            .Add(s => s.Options, Views));
+            .Add(s => s.Options, Views), "链接形态");
 
-    [Fact]
-    public Task 分段按钮整组禁用() =>
-        Snapshot<NpSegmented>(p => p
+        // —— 步骤：整组禁用 ——
+        await Snapshot<NpSegmented>(p => p
             .Add(s => s.Label, "视图")
             .Add(s => s.Name, "view")
             .Add(s => s.Value, "table")
             .Add(s => s.Disabled, true)
-            .Add(s => s.Options, Views));
+            .Add(s => s.Options, Views), "整组禁用");
+    }
 
     private static Func<int, string> Url => static page => "/admin/content/post?page=" + page.ToString(System.Globalization.CultureInfo.InvariantCulture);
 

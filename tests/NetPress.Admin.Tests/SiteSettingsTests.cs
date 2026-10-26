@@ -8,7 +8,8 @@ using NetPress.Sites;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>站点设置（常规）页（35 P22）：当前值、语言与时区下拉、管理员邮箱、成员资格与默认角色、日期 / 时间格式与一周开始于、保存与校验、按能力的 403。</summary>
+/// <summary>站点设置（常规）页（35 P22），两条场景：当前值、语言与时区下拉 → 没有能力的人看不到 → 地址不合法与时区不存在的校验 → 保存站点名与副标题；
+/// 管理员邮箱存进设置并校验格式 → 成员资格、默认角色与日期 / 时间格式的保存、校验与预览。</summary>
 public sealed partial class SiteSettingsTests
 {
     private const string Path = "/admin/settings";
@@ -16,9 +17,11 @@ public sealed partial class SiteSettingsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 管理员看到当前值与两个下拉()
+    public async Task 当前值能力校验与保存站点名()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：管理员看到当前值与两个下拉 ——
         var response = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -84,12 +87,37 @@ public sealed partial class SiteSettingsTests
         // 「保存更改」：还没保存过，不显示「上次保存」
         Assert.Contains(">保存更改<", html, StringComparison.Ordinal);
         Assert.DoesNotContain("上次保存", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 保存站点名与副标题()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：没有站点设置能力的人看不到这一页 ——
+        var denied = await site.GetAsync(Path, site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+        Assert.Contains("没有权限打开这一页", denied.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"timeZone\"", denied.Body, StringComparison.Ordinal);
+
+        // —— 步骤：地址不合法与时区不存在都回到页面带错误 ——
+        var bad = await PostAsync(site, ("name", "山海笔记"), ("description", "走过的山"), ("url", "shanhai.example.com"), ("locale", "zh-CN"), ("timeZone", "Mars/Olympus"));
+        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
+        Assert.Contains("站点地址必须是 http(s) 绝对地址。", bad.Body, StringComparison.Ordinal);
+        Assert.Contains("时区 Mars/Olympus 不存在。", bad.Body, StringComparison.Ordinal);
+
+        // 已填的值还在（时区不在列表里也列出来并选中）
+        Assert.Contains("name=\"name\" value=\"山海笔记\"", bad.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"url\" value=\"shanhai.example.com\"", bad.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"走过的山\"", bad.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"Mars/Olympus\"[^>]*selected", bad.Body);
+
+        // 什么都没写进库
+        var untouched = site.Site.Services.GetRequiredService<ISiteInfo>().Current;
+        Assert.Equal("NetPress", untouched.Name);
+        Assert.Equal("Asia/Shanghai", untouched.TimeZone);
+
+        // 站点名必填
+        var empty = await PostAsync(site, ("name", "  "), ("description", ""), ("url", "https://shanhai.example.com"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
+        Assert.Equal(StatusCodes.Status200OK, empty.StatusCode);
+        Assert.Contains("要填站点名。", empty.Body, StringComparison.Ordinal);
+        Assert.Equal("NetPress", site.Site.Services.GetRequiredService<ISiteInfo>().Current.Name);
+
+        // —— 步骤：保存站点名与副标题 ——
         var posted = await PostAsync(site, ("name", "山海笔记"), ("description", "走过的山，记下的路"), ("url", "https://shanhai.example.com/"), ("locale", "zh-TW"), ("timeZone", "Asia/Tokyo"));
         Assert.Equal(StatusCodes.Status302Found, posted.StatusCode);
         // 照 WordPress：回到 ?settings-updated=true，标题下出可关闭的「设置已保存。」，地址栏随后去掉参数
@@ -100,12 +128,12 @@ public sealed partial class SiteSettingsTests
         Assert.Matches(@"data-np-site-title=""https://shanhai\.example\.com/?""", notice.Body);
         Assert.DoesNotContain("设置已保存。", (await site.GetAsync("/admin/settings", site.Admin, Ct)).Body, StringComparison.Ordinal);
 
-        var current = site.Site.Services.GetRequiredService<ISiteInfo>().Current;
-        Assert.Equal("山海笔记", current.Name);
-        Assert.Equal("走过的山，记下的路", current.Description);
-        Assert.Equal("https://shanhai.example.com", current.Url);
-        Assert.Equal("zh-TW", current.Locale);
-        Assert.Equal("Asia/Tokyo", current.TimeZone);
+        var saved = site.Site.Services.GetRequiredService<ISiteInfo>().Current;
+        Assert.Equal("山海笔记", saved.Name);
+        Assert.Equal("走过的山，记下的路", saved.Description);
+        Assert.Equal("https://shanhai.example.com", saved.Url);
+        Assert.Equal("zh-TW", saved.Locale);
+        Assert.Equal("Asia/Tokyo", saved.TimeZone);
 
         // 回到页面：新值在；同 WordPress 的 p.submit，只有「保存更改」，没有「上次保存」
         var again = await site.GetAsync(Path, site.Admin, Ct);
@@ -121,46 +149,21 @@ public sealed partial class SiteSettingsTests
     }
 
     [Fact]
-    public async Task 地址不合法与时区不存在都回到页面带错误()
+    public async Task 管理员邮箱成员资格与日期时间格式()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var bad = await PostAsync(site, ("name", "山海笔记"), ("description", "走过的山"), ("url", "shanhai.example.com"), ("locale", "zh-CN"), ("timeZone", "Mars/Olympus"));
-        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
-        Assert.Contains("站点地址必须是 http(s) 绝对地址。", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("时区 Mars/Olympus 不存在。", bad.Body, StringComparison.Ordinal);
 
-        // 已填的值还在（时区不在列表里也列出来并选中）
-        Assert.Contains("name=\"name\" value=\"山海笔记\"", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"url\" value=\"shanhai.example.com\"", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"走过的山\"", bad.Body, StringComparison.Ordinal);
-        Assert.Matches("<option value=\"Mars/Olympus\"[^>]*selected", bad.Body);
-
-        // 什么都没写进库
-        var current = site.Site.Services.GetRequiredService<ISiteInfo>().Current;
-        Assert.Equal("NetPress", current.Name);
-        Assert.Equal("Asia/Shanghai", current.TimeZone);
-
-        // 站点名必填
-        var empty = await PostAsync(site, ("name", "  "), ("description", ""), ("url", "https://shanhai.example.com"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
-        Assert.Equal(StatusCodes.Status200OK, empty.StatusCode);
-        Assert.Contains("要填站点名。", empty.Body, StringComparison.Ordinal);
-        Assert.Equal("NetPress", site.Site.Services.GetRequiredService<ISiteInfo>().Current.Name);
-    }
-
-    [Fact]
-    public async Task 管理员邮箱存进设置并校验格式()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：管理员邮箱存进设置并校验格式 ——
         var saved = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss@shanhai.example.com"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
         Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
         Assert.Equal("boss@shanhai.example.com", await AdminEmailAsync(site));
         Assert.Contains("name=\"adminEmail\" value=\"boss@shanhai.example.com\"", (await site.GetAsync(Path, site.Admin, Ct)).Body, StringComparison.Ordinal);
 
         // 格式不对：回到页面带错误，设置不动
-        var bad = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss(at)example.com"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
-        Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
-        Assert.Contains("邮箱不合法。", bad.Body, StringComparison.Ordinal);
-        Assert.Contains("value=\"boss(at)example.com\"", bad.Body, StringComparison.Ordinal);
+        var badEmail = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss(at)example.com"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
+        Assert.Equal(StatusCodes.Status200OK, badEmail.StatusCode);
+        Assert.Contains("邮箱不合法。", badEmail.Body, StringComparison.Ordinal);
+        Assert.Contains("value=\"boss(at)example.com\"", badEmail.Body, StringComparison.Ordinal);
         Assert.Equal("boss@shanhai.example.com", await AdminEmailAsync(site));
 
         // 留空就是不单独指定：设置里去掉这个属性，页面回到第一个管理员的邮箱
@@ -168,12 +171,8 @@ public sealed partial class SiteSettingsTests
         Assert.Equal(StatusCodes.Status302Found, cleared.StatusCode);
         Assert.Null(await AdminEmailAsync(site));
         Assert.Contains("name=\"adminEmail\" value=\"admin@example.com\"", (await site.GetAsync(Path, site.Admin, Ct)).Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 成员资格默认角色与日期时间格式的保存校验与预览()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：成员资格、默认角色与日期 / 时间格式的保存、校验与预览 ——
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Shanghai");
         // 夹具的时钟是固定的（2026-01-01 UTC）：预览与页面上的时间都按它算
         var today = TimeZoneInfo.ConvertTime(site.Site.HostServices.GetRequiredService<TimeProvider>().GetUtcNow(), zone);
@@ -183,14 +182,14 @@ public sealed partial class SiteSettingsTests
         var before = await site.GetAsync("/admin/diagnostics?tab=debug", site.Admin, Ct);
         Assert.Contains(today.ToString("yyyy年M月d日", culture), before.Body, StringComparison.Ordinal);
 
-        var saved = await PostAsync(
+        var formats = await PostAsync(
             site,
             ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss@shanhai.example.com"),
             ("membership", "on"), ("defaultRole", "author"),
             ("dateFormat", "yyyy-MM-dd"), ("dateFormatCustom", "yyyy年M月d日"),
             ("timeFormat", SiteSettingsService.Custom), ("timeFormatCustom", "HH时mm分"),
             ("weekStart", "0"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
-        Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
+        Assert.Equal(StatusCodes.Status302Found, formats.StatusCode);
 
         var general = await GeneralAsync(site);
         Assert.True(general.Membership);
@@ -241,16 +240,6 @@ public sealed partial class SiteSettingsTests
         Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
         Assert.Contains("预览：" + today.ToString("yyyy/MM/dd", culture), preview.Body, StringComparison.Ordinal);
         Assert.Equal("yyyy-MM-dd", (await GeneralAsync(site)).DateFormat);
-    }
-
-    [Fact]
-    public async Task 没有站点设置能力的人看不到这一页()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var page = await site.GetAsync(Path, site.Editor, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
-        Assert.Contains("没有权限打开这一页", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("name=\"timeZone\"", page.Body, StringComparison.Ordinal);
     }
 
     /// <summary>设置表 netpress.general 里存着的常规设置（通知模块、后台时钟读的就是它）。</summary>

@@ -4,16 +4,17 @@ using NetPress.Modules.Posts;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>插件详情页（35 P21）：内置模块的清单、依赖关系、权限声明、已安装版本表；不存在 404；没有能力 403；<c>add</c> 不被当成插件 ID。</summary>
+/// <summary>插件详情页（35 P21）一条场景：内置模块的清单、依赖关系、权限声明、已安装版本表 → 不存在 404 且 <c>add</c> 不被当成插件 ID → 没有能力 403。</summary>
 public sealed class PluginDetailTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 管理员看到内置插件的详情()
+    public async Task 内置插件的详情404与能力()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
 
+        // —— 步骤：管理员看到内置插件的详情 ——
         // 文章：没有依赖；评论依赖它，所以「依赖它的插件」里有评论；内置模块没有独立的安装包
         var posts = await site.GetAsync("/admin/plugins/netpress.posts", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, posts.StatusCode);
@@ -48,13 +49,8 @@ public sealed class PluginDetailTests
         Assert.Contains("<h1 class=\"np-h1\">评论</h1>", commentsHtml, StringComparison.Ordinal);
         Assert.Contains("<span class=\"pg-pinfo__ok\">满足</span>", commentsHtml, StringComparison.Ordinal);
         Assert.Contains("已启用", commentsHtml, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 不存在的插件404且add不是插件ID()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-
+        // —— 步骤：不存在的插件 404，且 add 不是插件 ID ——
         var missing = await site.GetAsync("/admin/plugins/netpress.nope", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status404NotFound, missing.StatusCode);
 
@@ -62,13 +58,8 @@ public sealed class PluginDetailTests
         var add = await site.GetAsync("/admin/plugins/add", site.Admin, Ct);
         Assert.DoesNotContain("<h1 class=\"np-h1\">add</h1>", add.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("pg-pinfo__fyi", add.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 没有site_plugins能力403()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var response = await site.GetAsync("/admin/plugins/netpress.posts", site.Subscriber, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
+        // —— 步骤：没有 site:plugins 能力 403 ——
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync("/admin/plugins/netpress.posts", site.Subscriber, Ct)).StatusCode);
     }
 }

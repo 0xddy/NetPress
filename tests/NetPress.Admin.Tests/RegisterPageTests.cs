@@ -5,7 +5,7 @@ using NetPress.Settings;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>后台的注册页（41 第 2 周，照 wp-login.php?action=register）：匿名可访问的静态表单，提交到前台账户端点；关着成员资格时 404，开着时登录页与找回密码页多一个「注册」。</summary>
+/// <summary>后台的注册页（41 第 2 周，照 wp-login.php?action=register）一条场景：关着成员资格时注册页「未开放」且别的页不链过来 → 开放后是静态表单提交到前台账户端点，成功 / 失败回到这页的提示 → 登录页与找回密码页多一个「注册」。</summary>
 public sealed class RegisterPageTests
 {
     private const string Path = "/admin/register";
@@ -13,27 +13,30 @@ public sealed class RegisterPageTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 关着成员资格时注册页404且别的页不链过来()
+    public async Task 关着与开着成员资格时的注册页()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：关着成员资格时注册页 404 且别的页不链过来 ——
         // 页面本身：只有「未开放」那一句，没有表单。响应码 404 由真服务器上的 E2E 盯着
         // （这一页要等渲染完才改响应码——改早了 Blazor 会当成「这一页不存在」丢掉内容；
         //   而内存里的 DefaultHttpContext 不跑 OnStarting 回调，所以这里看到的还是 200）
-        var page = await site.GetAsync(Path, cancellationToken: Ct);
-        Assert.Contains("用户注册当前未开放。", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("action=\"/account/register\"", page.Body, StringComparison.Ordinal);
+        var closed = await site.GetAsync(Path, cancellationToken: Ct);
+        Assert.Contains("用户注册当前未开放。", closed.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("action=\"/account/register\"", closed.Body, StringComparison.Ordinal);
 
         foreach (var path in new[] { "/admin/login", "/admin/lost-password" })
         {
             Assert.DoesNotContain("href=\"/admin/register\"", (await site.GetAsync(path, cancellationToken: Ct)).Body, StringComparison.Ordinal);
         }
-    }
 
-    [Fact]
-    public async Task 注册页是静态表单提交到账户端点()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        await OpenAsync(site);
+        // —— 步骤：开放后注册页是静态表单提交到账户端点 ——
+        await using (var scope = site.Site.CreateScope())
+        {
+            var settings = scope.ServiceProvider.GetRequiredService<IGeneralSettings>();
+            await settings.SaveAsync((await settings.GetAsync(Ct)) with { Membership = true }, Ct);
+        }
+
         var page = await site.GetAsync(Path, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var html = page.Body;
@@ -62,26 +65,13 @@ public sealed class RegisterPageTests
         Assert.Contains("该用户名已被注册。", failed.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"lin\"", failed.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"lin@example.com\"", failed.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 开着成员资格时登录页与找回密码页多一个注册()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        await OpenAsync(site);
+        // —— 步骤：开着成员资格时登录页与找回密码页多一个「注册」 ——
         foreach (var path in new[] { "/admin/login", "/admin/lost-password" })
         {
-            var html = (await site.GetAsync(path, cancellationToken: Ct)).Body;
-            Assert.Contains("href=\"/admin/register\">注册</a>", html, StringComparison.Ordinal);
-            Assert.Contains("pg-auth__nav-sep", html, StringComparison.Ordinal);
+            var linked = (await site.GetAsync(path, cancellationToken: Ct)).Body;
+            Assert.Contains("href=\"/admin/register\">注册</a>", linked, StringComparison.Ordinal);
+            Assert.Contains("pg-auth__nav-sep", linked, StringComparison.Ordinal);
         }
-    }
-
-    /// <summary>开放注册。</summary>
-    private static async Task OpenAsync(AdminSite site)
-    {
-        await using var scope = site.Site.CreateScope();
-        var settings = scope.ServiceProvider.GetRequiredService<IGeneralSettings>();
-        await settings.SaveAsync((await settings.GetAsync(Ct)) with { Membership = true }, Ct);
     }
 }

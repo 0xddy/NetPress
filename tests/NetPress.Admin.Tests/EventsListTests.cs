@@ -7,15 +7,17 @@ using NetPress.Samples.Events;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>示例插件只在 <c>Configure</c> 里登记列表声明（不写 Razor），内容列表页就多出字段列、「更多筛选」里的开关与按字段排序。</summary>
+/// <summary>示例插件只在 <c>Configure</c> 里登记列表声明与设置页（不写 Razor）一条场景：内容列表页多出字段列、「更多筛选」里的开关与按字段排序；设置页出现在菜单里并能保存，REST 同样认得。</summary>
 public sealed class EventsListTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 插件登记的列与筛选出现在内容列表页()
+    public async Task 插件登记的列筛选与设置页()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct);
+
+        // —— 步骤：插件登记的列与筛选出现在内容列表页 ——
         await using (var scope = site.Site.CreateScope())
         {
             var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
@@ -61,17 +63,13 @@ public sealed class EventsListTests
         var sorted = await site.GetAsync("/admin/content/event?order=field:starts_at", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, sorted.StatusCode);
         Assert.Contains("将来的活动", sorted.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 插件声明的设置页出现在菜单里并能保存()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct);
-        var page = await site.GetAsync("/admin/settings/" + EventsPlugin.SettingsKey, site.Admin, Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Contains("新建活动时的默认值。", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"field.defaultCapacity\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"field.organizer\"", page.Body, StringComparison.Ordinal);
+        // —— 步骤：插件声明的设置页出现在菜单里并能保存 ——
+        var settings = await site.GetAsync("/admin/settings/" + EventsPlugin.SettingsKey, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, settings.StatusCode);
+        Assert.Contains("新建活动时的默认值。", settings.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"field.defaultCapacity\"", settings.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"field.organizer\"", settings.Body, StringComparison.Ordinal);
 
         var dashboard = await site.GetAsync("/admin", site.Admin, Ct);
         Assert.Contains("href=\"/admin/settings/" + EventsPlugin.SettingsKey + "\"", dashboard.Body, StringComparison.Ordinal);

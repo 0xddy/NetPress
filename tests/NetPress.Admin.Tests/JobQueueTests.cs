@@ -21,16 +21,19 @@ public sealed class PingHandler : IJobHandler<Ping>
     public Task HandleAsync(Ping payload, JobContext context) => Task.CompletedTask;
 }
 
-/// <summary>任务队列页（edit.php 的列表范式）：状态标签页（「失败」并计死信）、类型筛选、详情抽屉、入队（含 JSON 不合法）、手动跑一轮、重试、删除、按能力的 401 / 403 与防伪。</summary>
+/// <summary>任务队列页（edit.php 的列表范式），三条场景：状态标签页（「失败」并计死信）与类型筛选 → 详情抽屉 → 重试 → 删除 → 按能力的 401 / 403 与防伪；
+/// 入队（含 JSON 不合法、类型没登记）；手动跑一轮报告入队与执行的数量。</summary>
 public sealed partial class JobQueueTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 列表按状态标签页计数失败并计死信按类型筛选()
+    public async Task 列表详情重试删除与能力()
     {
         await using var site = await AdminSite.CreateAsync([typeof(JobsTestPlugin)], Ct);
         var pluginId = PingPluginId(site);
+
+        // —— 步骤：列表按状态标签页计数，失败并计死信，按类型筛选 ——
         long pendingId;
         await using (var scope = site.Site.CreateScope())
         {
@@ -38,10 +41,10 @@ public sealed partial class JobQueueTests
             pendingId = (await queue.EnqueueAsync("acme.ping", new Ping("你好"), cancellationToken: Ct)).Id;
         }
 
-        var runningId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Running, leaseUntil: DateTime.UtcNow.AddMinutes(5));
-        var succeededId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Succeeded, completedAt: DateTime.UtcNow);
+        var runningId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Running, leaseUntil: TimeProvider.System.GetUtcNow().UtcDateTime.AddMinutes(5));
+        var succeededId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Succeeded, completedAt: TimeProvider.System.GetUtcNow().UtcDateTime);
         var failedId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Failed, lastError: "故意失败", completedAt: null);
-        var deadId = await SeedRowAsync(site, "netpress", "content.publish-scheduled", JobStatus.Dead, lastError: "彻底失败", completedAt: DateTime.UtcNow);
+        var deadId = await SeedRowAsync(site, "netpress", "content.publish-scheduled", JobStatus.Dead, lastError: "彻底失败", completedAt: TimeProvider.System.GetUtcNow().UtcDateTime);
 
         var all = await site.GetAsync("/admin/jobs", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, all.StatusCode);
@@ -87,24 +90,18 @@ public sealed partial class JobQueueTests
         Assert.Contains(RowMarker(deadId), byPublishType.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(RowMarker(pendingId), byPublishType.Body, StringComparison.Ordinal);
         Assert.Contains("<option value=\"content.publish-scheduled\" selected", byPublishType.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 详情抽屉展示负载与完整错误行内按钮按状态给出()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(JobsTestPlugin)], Ct);
-        var pluginId = PingPluginId(site);
-        var failedId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Failed, payload: """{"message":"坏"}""", lastError: "System.InvalidOperationException: 故意失败\n   at Foo.Bar()");
-        var runningId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Running, leaseUntil: DateTime.UtcNow.AddMinutes(5));
+        // —— 步骤：详情抽屉展示负载与完整错误，行内按钮按状态给出 ——
+        var detailFailedId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Failed, payload: """{"message":"坏"}""", lastError: "System.InvalidOperationException: 故意失败\n   at Foo.Bar()");
 
-        var failedDetail = await site.GetAsync($"/admin/jobs?job={failedId}", site.Admin, Ct);
+        var failedDetail = await site.GetAsync($"/admin/jobs?job={detailFailedId}", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, failedDetail.StatusCode);
-        Assert.Contains($"任务 {failedId}", failedDetail.Body, StringComparison.Ordinal);
+        Assert.Contains($"任务 {detailFailedId}", failedDetail.Body, StringComparison.Ordinal);
         Assert.Contains("message", failedDetail.Body, StringComparison.Ordinal);
         Assert.Contains("坏", failedDetail.Body, StringComparison.Ordinal);
         Assert.Contains("故意失败", failedDetail.Body, StringComparison.Ordinal);
-        Assert.Contains($"value=\"retry:{failedId}\"", failedDetail.Body, StringComparison.Ordinal);
-        Assert.Contains($"value=\"delete:{failedId}\"", failedDetail.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"retry:{detailFailedId}\"", failedDetail.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"delete:{detailFailedId}\"", failedDetail.Body, StringComparison.Ordinal);
 
         var runningDetail = await site.GetAsync($"/admin/jobs?job={runningId}", site.Admin, Ct);
         Assert.Contains($"任务 {runningId}", runningDetail.Body, StringComparison.Ordinal);
@@ -112,8 +109,67 @@ public sealed partial class JobQueueTests
         Assert.DoesNotContain($"value=\"delete:{runningId}\"", runningDetail.Body, StringComparison.Ordinal);
 
         // 不存在的任务：抽屉不出现（role="dialog" 还会出现在页面自带的通知弹层上，查更精确的标记）
-        var missing = await site.GetAsync("/admin/jobs?job=999999", site.Admin, Ct);
-        Assert.DoesNotContain("np-job-detail-title", missing.Body, StringComparison.Ordinal);
+        var missingDetail = await site.GetAsync("/admin/jobs?job=999999", site.Admin, Ct);
+        Assert.DoesNotContain("np-job-detail-title", missingDetail.Body, StringComparison.Ordinal);
+
+        // —— 步骤：失败任务能重试，重试后变回待执行，不存在的任务报错 ——
+        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+        var retry = await Post(site, headers, token, ("action", $"retry:{failedId}"), ("returnUrl", "/admin/jobs"));
+        Assert.Equal(StatusCodes.Status302Found, retry.StatusCode);
+        Assert.Equal(("success", $"已重新排队：#{failedId}。"), Flash(retry));
+
+        await using (var scope = site.Site.CreateScope())
+        {
+            var job = await scope.ServiceProvider.GetRequiredService<IJobQueue>().GetAsync(failedId, Ct);
+            Assert.NotNull(job);
+            Assert.Equal(JobStatus.Pending, job.Status);
+            Assert.Equal(0, job.Attempts);
+        }
+
+        var missing = await Post(site, headers, token, ("action", "retry:999999"), ("returnUrl", "/admin/jobs"));
+        Assert.Equal(("error", "这个任务已不存在。"), Flash(missing));
+
+        // —— 步骤：删除成功的任务，执行中的任务删不掉 ——
+        var deleted = await Post(site, headers, token, ("action", $"delete:{succeededId}"), ("returnUrl", "/admin/jobs"));
+        Assert.Equal(("success", $"已删除：#{succeededId}。"), Flash(deleted));
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.Null(await scope.ServiceProvider.GetRequiredService<IJobQueue>().GetAsync(succeededId, Ct));
+        }
+
+        var cannotDelete = await Post(site, headers, token, ("action", $"delete:{runningId}"), ("returnUrl", "/admin/jobs"));
+        Assert.Equal(("error", "这个任务不存在，或正在执行不能删。"), Flash(cannotDelete));
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.NotNull(await scope.ServiceProvider.GetRequiredService<IJobQueue>().GetAsync(runningId, Ct));
+        }
+
+        // —— 步骤：没有诊断能力的人打不开也操作不了，匿名 401，防伪过期 ——
+        var page = await site.GetAsync("/admin/jobs", site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
+        Assert.Contains("没有权限打开这一页", page.Body, StringComparison.Ordinal);
+
+        // 编辑打不开 /admin/jobs（403），令牌要从他能打开的仪表盘取，身份才对得上
+        var editorPage = await site.GetAsync("/admin", site.Editor, Ct);
+        var editorToken = TokenPattern().Match(editorPage.Body).Groups[1].Value;
+        Assert.NotEmpty(editorToken);
+        var editorCookie = editorPage.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var forbidden = await site.FormAsync(
+            Endpoints.JobActionEndpoints.JobsPath,
+            Fields(("action", "run"), ("returnUrl", "/admin/jobs"), ("__RequestVerificationToken", editorToken)),
+            site.Editor,
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = editorCookie },
+            Ct);
+        Assert.Equal(StatusCodes.Status302Found, forbidden.StatusCode);
+        Assert.Equal("error", Flash(forbidden).Tone);
+
+        var anonymous = await site.FormAsync(Endpoints.JobActionEndpoints.JobsPath, Fields(("action", "run")), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
+
+        var expired = await site.FormAsync(Endpoints.JobActionEndpoints.JobsPath, Fields(("action", "run"), ("returnUrl", "/admin/jobs")), site.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, expired.StatusCode);
+        Assert.Equal(("error", "表单已过期，请重试。"), Flash(expired));
     }
 
     [Fact]
@@ -186,87 +242,6 @@ public sealed partial class JobQueueTests
         Assert.Equal(0, counts.GetValueOrDefault(JobStatus.Pending));
     }
 
-    [Fact]
-    public async Task 失败任务能重试重试后变回待执行不存在的任务报错()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(JobsTestPlugin)], Ct);
-        var pluginId = PingPluginId(site);
-        var failedId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Failed, lastError: "坏了");
-
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
-        var retry = await Post(site, headers, token, ("action", $"retry:{failedId}"), ("returnUrl", "/admin/jobs"));
-        Assert.Equal(StatusCodes.Status302Found, retry.StatusCode);
-        Assert.Equal(("success", $"已重新排队：#{failedId}。"), Flash(retry));
-
-        await using (var scope = site.Site.CreateScope())
-        {
-            var job = await scope.ServiceProvider.GetRequiredService<IJobQueue>().GetAsync(failedId, Ct);
-            Assert.NotNull(job);
-            Assert.Equal(JobStatus.Pending, job.Status);
-            Assert.Equal(0, job.Attempts);
-        }
-
-        var missing = await Post(site, headers, token, ("action", "retry:999999"), ("returnUrl", "/admin/jobs"));
-        Assert.Equal(("error", "这个任务已不存在。"), Flash(missing));
-    }
-
-    [Fact]
-    public async Task 删除成功的任务执行中的任务删不掉()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(JobsTestPlugin)], Ct);
-        var pluginId = PingPluginId(site);
-        var succeededId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Succeeded, completedAt: DateTime.UtcNow);
-        var runningId = await SeedRowAsync(site, pluginId, "acme.ping", JobStatus.Running, leaseUntil: DateTime.UtcNow.AddMinutes(5));
-
-        var (token, cookie) = await CsrfAsync(site, site.Admin);
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
-
-        var deleted = await Post(site, headers, token, ("action", $"delete:{succeededId}"), ("returnUrl", "/admin/jobs"));
-        Assert.Equal(("success", $"已删除：#{succeededId}。"), Flash(deleted));
-        await using (var scope = site.Site.CreateScope())
-        {
-            Assert.Null(await scope.ServiceProvider.GetRequiredService<IJobQueue>().GetAsync(succeededId, Ct));
-        }
-
-        var cannotDelete = await Post(site, headers, token, ("action", $"delete:{runningId}"), ("returnUrl", "/admin/jobs"));
-        Assert.Equal(("error", "这个任务不存在，或正在执行不能删。"), Flash(cannotDelete));
-        await using (var scope = site.Site.CreateScope())
-        {
-            Assert.NotNull(await scope.ServiceProvider.GetRequiredService<IJobQueue>().GetAsync(runningId, Ct));
-        }
-    }
-
-    [Fact]
-    public async Task 没有诊断能力的人打不开也操作不了匿名401防伪过期()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(JobsTestPlugin)], Ct);
-        var page = await site.GetAsync("/admin/jobs", site.Editor, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
-        Assert.Contains("没有权限打开这一页", page.Body, StringComparison.Ordinal);
-
-        // 编辑打不开 /admin/jobs（403），令牌要从他能打开的仪表盘取，身份才对得上
-        var editorPage = await site.GetAsync("/admin", site.Editor, Ct);
-        var editorToken = TokenPattern().Match(editorPage.Body).Groups[1].Value;
-        Assert.NotEmpty(editorToken);
-        var editorCookie = editorPage.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
-        var forbidden = await site.FormAsync(
-            Endpoints.JobActionEndpoints.JobsPath,
-            Fields(("action", "run"), ("returnUrl", "/admin/jobs"), ("__RequestVerificationToken", editorToken)),
-            site.Editor,
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = editorCookie },
-            Ct);
-        Assert.Equal(StatusCodes.Status302Found, forbidden.StatusCode);
-        Assert.Equal("error", Flash(forbidden).Tone);
-
-        var anonymous = await site.FormAsync(Endpoints.JobActionEndpoints.JobsPath, Fields(("action", "run")), cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status401Unauthorized, anonymous.StatusCode);
-
-        var expired = await site.FormAsync(Endpoints.JobActionEndpoints.JobsPath, Fields(("action", "run"), ("returnUrl", "/admin/jobs")), site.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status302Found, expired.StatusCode);
-        Assert.Equal(("error", "表单已过期，请重试。"), Flash(expired));
-    }
-
     /// <summary>登记 <c>acme.ping</c> 的插件 ID（测试用的 <see cref="JobsTestPlugin"/>）。</summary>
     private static string PingPluginId(AdminSite site) => site.Site.Shell.Registries.Get<IJobRegistry>().Find("acme.ping")!.PluginId;
 
@@ -286,7 +261,7 @@ public sealed partial class JobQueueTests
     {
         await using var scope = site.Site.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
-        var now = DateTime.UtcNow;
+        var now = TimeProvider.System.GetUtcNow().UtcDateTime;
         var row = new JobRecord
         {
             PluginId = pluginId,

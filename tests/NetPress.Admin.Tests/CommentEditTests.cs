@@ -12,16 +12,19 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>编辑评论页（照 WordPress comment.php?action=editcomment）：作者 / 正文 / 「保存」框的渲染、上级评论的候选、保存（正文、状态、提交时间、上级、访客作者）、更新后跳回哪里、登录用户的作者只读、校验、并发冲突、回收站、能力。</summary>
+/// <summary>编辑评论页（照 WordPress comment.php?action=editcomment），两条场景：渲染（作者 / 正文 / 「保存」框 / 上级候选）→ 能力与 404 → 登录用户的作者只读；
+/// 保存（校验失败 → 上级评论核对 → 改正文 / 状态 / 时间 / 上级 / 作者 → 没有来源时的跳转 → 并发冲突 → 移动至回收站 → 回收站里只显示一句话）；选项摘要的取字。</summary>
 public sealed partial class CommentEditTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 打开编辑页看到作者正文与保存框()
+    public async Task 编辑页的渲染候选与能力()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
         var ids = await SeedAsync(site);
+
+        // —— 步骤：打开编辑页看到作者、正文与保存框 ——
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Referer"] = "http://localhost/admin/comments?status=approved&approved=1" };
         var response = await site.GetAsync(Path(ids.Target), site.Editor, headers, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
@@ -76,100 +79,28 @@ public sealed partial class CommentEditTests
         Assert.Contains("回复给：<b>无</b>", pending.Body, StringComparison.Ordinal);
         Assert.Contains($"<option value=\"{ids.Target}\"", pending.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"returnUrl\" value=\"/admin/comments?content=" + ids.Post.ToString(CultureInfo.InvariantCulture) + "\"", pending.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 保存访客评论的正文状态时间上级与作者()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
-        var before = await GetAsync(site, ids.Target);
-        var (fields, headers) = await FormAsync(
-            site,
-            ids.Target,
-            ("authorName", "张磊"),
-            ("authorEmail", "zhanglei@example.com"),
-            ("authorUrl", "trail.example.org"),
-            ("content", "<strong>碎石坡</strong>多的话铝合金更放心。"),
-            ("status", CommentStatus.Pending),
-            ("aa", "2025"),
-            ("mm", "03"),
-            ("jj", "5"),
-            ("hh", "7"),
-            ("mn", "03"),
-            ("parent", ids.Member.ToString(CultureInfo.InvariantCulture)),
-            ("referredby", "/admin/comments?status=approved&approved=1&ids=9"));
-        var saved = await site.FormAsync(Path(ids.Target), fields, site.Editor, headers, Ct);
-        Redirected(saved);
-        // 同 WordPress：回到点进来的那一页的这一条，不出提示
-        Assert.Equal($"/admin/comments?status=approved#comment-{ids.Target}", LocationOf(saved));
-        Assert.DoesNotContain(saved.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal));
+        // —— 步骤：没有审核能力打不开，不存在的是 404 ——
+        var forbidden = await site.GetAsync(Path(ids.Target), site.Author, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+        Assert.Contains("没有权限打开这一页", forbidden.Body, StringComparison.Ordinal);
+        Assert.Contains("编辑评论", forbidden.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("碎石坡多的话铝合金更放心。", forbidden.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(Path(ids.Target), site.Subscriber, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(Path(987654), site.Editor, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await site.GetAsync(Path(ids.Target), site.Admin, Ct)).StatusCode);
 
-        var after = await GetAsync(site, ids.Target);
-        Assert.Equal("张磊", after.AuthorName);
-        Assert.Equal("zhanglei@example.com", after.AuthorEmail);
-        Assert.Equal("http://trail.example.org", after.AuthorUrl);
-        Assert.Equal("<strong>碎石坡</strong>多的话铝合金更放心。", after.Body);
-        Assert.Equal(CommentStatus.Pending, after.Status);
-        Assert.Equal(ids.Member, after.ParentId);
-        // 提交时间按站点时区改成 2025-03-05 07:03，秒取原来的
-        var (local, original) = await LocalAsync(site, after.CreatedAt, before.CreatedAt);
-        Assert.Equal("2025-03-05 07:03", local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
-        Assert.Equal(original.Second, local.Second);
-    }
-
-    [Fact]
-    public async Task 没有来源时回到这篇内容的评论列表且没改的时间不动()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
-        var before = await GetAsync(site, ids.Target);
-        var page = await site.GetAsync(Path(ids.Target), site.Editor, Ct);
-        Assert.DoesNotContain("name=\"referredby\"", page.Body, StringComparison.Ordinal);
-        var date = DateFields().Match(page.Body);
-        Assert.True(date.Success);
-
-        // 时分写成不补零的「7」与打开时的「07」算一样（同 WordPress 按值比）；上级改成顶级评论
-        var (fields, headers) = await FormAsync(
-            site,
-            ids.Target,
-            ("authorName", "张先生"),
-            ("authorEmail", "zhang@example.net"),
-            ("authorUrl", ""),
-            ("content", "碎石坡多的话铝合金更放心。"),
-            ("status", CommentStatus.Approved),
-            ("aa", date.Groups["aa"].Value),
-            ("mm", date.Groups["mm"].Value),
-            ("jj", date.Groups["jj"].Value),
-            ("hh", int.Parse(date.Groups["hh"].Value, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)),
-            ("mn", date.Groups["mn"].Value),
-            ("parent", "0"));
-        var saved = await site.FormAsync(Path(ids.Target), fields, site.Editor, headers, Ct);
-        Redirected(saved);
-        Assert.Equal($"/admin/comments?content={ids.Post}#comment-{ids.Target}", LocationOf(saved));
-
-        var after = await GetAsync(site, ids.Target);
-        Assert.Equal(before.CreatedAt, after.CreatedAt);
-        Assert.Null(after.ParentId);
-        Assert.Null(after.AuthorUrl);
-        Assert.Equal(before.Version + 1, after.Version);
-    }
-
-    [Fact]
-    public async Task 登录用户的评论作者只读并跟着账户走()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
-        var page = await site.GetAsync(Path(ids.Member), site.Editor, Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Matches("id=\"np-comment-name\" value=\"author显示名\"[^>]*readonly", page.Body);
-        Assert.Matches("id=\"np-comment-email\" value=\"author@example.com\"[^>]*readonly", page.Body);
-        Assert.DoesNotContain("name=\"authorName\"", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("name=\"authorEmail\"", page.Body, StringComparison.Ordinal);
+        // —— 步骤：登录用户的评论作者只读并跟着账户走 ——
+        var member = await site.GetAsync(Path(ids.Member), site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status200OK, member.StatusCode);
+        Assert.Matches("id=\"np-comment-name\" value=\"author显示名\"[^>]*readonly", member.Body);
+        Assert.Matches("id=\"np-comment-email\" value=\"author@example.com\"[^>]*readonly", member.Body);
+        Assert.DoesNotContain("name=\"authorName\"", member.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"authorEmail\"", member.Body, StringComparison.Ordinal);
 
         // 伪造的作者字段不起作用；正文照改
-        var (fields, headers) = await FormAsync(site, ids.Member, ("authorName", "冒名"), ("authorEmail", "fake@example.com"), ("content", "碳纤维轻，但侧向受力容易断，选铝合金。"), ("status", CommentStatus.Approved));
-        var saved = await site.FormAsync(Path(ids.Member), fields, site.Editor, headers, Ct);
+        var (fields, formHeaders) = await FormAsync(site, ids.Member, ("authorName", "冒名"), ("authorEmail", "fake@example.com"), ("content", "碳纤维轻，但侧向受力容易断，选铝合金。"), ("status", CommentStatus.Approved));
+        var saved = await site.FormAsync(Path(ids.Member), fields, site.Editor, formHeaders, Ct);
         Redirected(saved);
         var after = await GetAsync(site, ids.Member);
         Assert.Equal("author显示名", after.AuthorName);
@@ -178,12 +109,14 @@ public sealed partial class CommentEditTests
     }
 
     [Fact]
-    public async Task 不合法的字段与时间回到页面并留住填过的值()
+    public async Task 保存校验上级冲突与回收站()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
         var ids = await SeedAsync(site);
-        var before = await GetAsync(site, ids.Target);
-        var (fields, headers) = await FormAsync(
+
+        // —— 步骤：不合法的字段与时间回到页面并留住填过的值 ——
+        var original = await GetAsync(site, ids.Target);
+        var (bad, badHeaders) = await FormAsync(
             site,
             ids.Target,
             ("authorName", " "),
@@ -196,7 +129,7 @@ public sealed partial class CommentEditTests
             ("jj", "30"),
             ("hh", "10"),
             ("mn", "00"));
-        var rejected = await site.FormAsync(Path(ids.Target), fields, site.Editor, headers, Ct);
+        var rejected = await site.FormAsync(Path(ids.Target), bad, site.Editor, badHeaders, Ct);
         Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
         var html = rejected.Body;
         Assert.Contains("np-errsum", html, StringComparison.Ordinal);
@@ -212,14 +145,9 @@ public sealed partial class CommentEditTests
         Assert.Contains("pg-cedit__date is-invalid", html, StringComparison.Ordinal);
         Assert.Matches("data-np-cedit-date open", html);
         Assert.Contains("name=\"jj\" value=\"30\"", html, StringComparison.Ordinal);
-        Assert.Equal(before, await GetAsync(site, ids.Target));
-    }
+        Assert.Equal(original, await GetAsync(site, ids.Target));
 
-    [Fact]
-    public async Task 上级评论照WordPress核对()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
+        // —— 步骤：上级评论照 WordPress 核对 ——
         async Task<string> TryParent(long parent, string status = CommentStatus.Approved)
         {
             var (fields, headers) = await FormAsync(site, ids.Target, ("authorName", "张先生"), ("authorEmail", "zhang@example.net"), ("content", "碎石坡多的话铝合金更放心。"), ("status", status), ("parent", parent.ToString(CultureInfo.InvariantCulture)));
@@ -238,19 +166,81 @@ public sealed partial class CommentEditTests
         Assert.Contains("无效上级评论。", await TryParent(ids.Pending), StringComparison.Ordinal);
         Assert.Equal(ids.Parent, (await GetAsync(site, ids.Target)).ParentId);
 
-        var (fields, headers) = await FormAsync(site, ids.Target, ("authorName", "张先生"), ("authorEmail", "zhang@example.net"), ("content", "碎石坡多的话铝合金更放心。"), ("status", CommentStatus.Pending), ("parent", ids.Pending.ToString(CultureInfo.InvariantCulture)));
-        Redirected(await site.FormAsync(Path(ids.Target), fields, site.Editor, headers, Ct));
+        var (toPending, toPendingHeaders) = await FormAsync(site, ids.Target, ("authorName", "张先生"), ("authorEmail", "zhang@example.net"), ("content", "碎石坡多的话铝合金更放心。"), ("status", CommentStatus.Pending), ("parent", ids.Pending.ToString(CultureInfo.InvariantCulture)));
+        Redirected(await site.FormAsync(Path(ids.Target), toPending, site.Editor, toPendingHeaders, Ct));
         var moved = await GetAsync(site, ids.Target);
         Assert.Equal(ids.Pending, moved.ParentId);
         Assert.Equal(CommentStatus.Pending, moved.Status);
-    }
 
-    [Fact]
-    public async Task 打开后被人改过就不覆盖()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
-        var (fields, headers) = await FormAsync(site, ids.Target, ("authorName", "张先生"), ("authorEmail", "zhang@example.net"), ("content", "我这版。"), ("status", CommentStatus.Approved));
+        // —— 步骤：保存访客评论的正文、状态、时间、上级与作者 ——
+        var before = await GetAsync(site, ids.Target);
+        var (edit, editHeaders) = await FormAsync(
+            site,
+            ids.Target,
+            ("authorName", "张磊"),
+            ("authorEmail", "zhanglei@example.com"),
+            ("authorUrl", "trail.example.org"),
+            ("content", "<strong>碎石坡</strong>多的话铝合金更放心。"),
+            ("status", CommentStatus.Pending),
+            ("aa", "2025"),
+            ("mm", "03"),
+            ("jj", "5"),
+            ("hh", "7"),
+            ("mn", "03"),
+            ("parent", ids.Member.ToString(CultureInfo.InvariantCulture)),
+            ("referredby", "/admin/comments?status=approved&approved=1&ids=9"));
+        var saved = await site.FormAsync(Path(ids.Target), edit, site.Editor, editHeaders, Ct);
+        Redirected(saved);
+        // 同 WordPress：回到点进来的那一页的这一条，不出提示
+        Assert.Equal($"/admin/comments?status=approved#comment-{ids.Target}", LocationOf(saved));
+        Assert.DoesNotContain(saved.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal));
+
+        var after = await GetAsync(site, ids.Target);
+        Assert.Equal("张磊", after.AuthorName);
+        Assert.Equal("zhanglei@example.com", after.AuthorEmail);
+        Assert.Equal("http://trail.example.org", after.AuthorUrl);
+        Assert.Equal("<strong>碎石坡</strong>多的话铝合金更放心。", after.Body);
+        Assert.Equal(CommentStatus.Pending, after.Status);
+        Assert.Equal(ids.Member, after.ParentId);
+        // 提交时间按站点时区改成 2025-03-05 07:03，秒取原来的
+        var (local, originalTime) = await LocalAsync(site, after.CreatedAt, before.CreatedAt);
+        Assert.Equal("2025-03-05 07:03", local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+        Assert.Equal(originalTime.Second, local.Second);
+
+        // —— 步骤：没有来源时回到这篇内容的评论列表，且没改的时间不动 ——
+        var untouched = await GetAsync(site, ids.Target);
+        var page = await site.GetAsync(Path(ids.Target), site.Editor, Ct);
+        Assert.DoesNotContain("name=\"referredby\"", page.Body, StringComparison.Ordinal);
+        var date = DateFields().Match(page.Body);
+        Assert.True(date.Success);
+
+        // 时分写成不补零的「7」与打开时的「07」算一样（同 WordPress 按值比）；上级改成顶级评论
+        var (keep, keepHeaders) = await FormAsync(
+            site,
+            ids.Target,
+            ("authorName", "张先生"),
+            ("authorEmail", "zhang@example.net"),
+            ("authorUrl", ""),
+            ("content", "碎石坡多的话铝合金更放心。"),
+            ("status", CommentStatus.Approved),
+            ("aa", date.Groups["aa"].Value),
+            ("mm", date.Groups["mm"].Value),
+            ("jj", date.Groups["jj"].Value),
+            ("hh", int.Parse(date.Groups["hh"].Value, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)),
+            ("mn", date.Groups["mn"].Value),
+            ("parent", "0"));
+        var kept = await site.FormAsync(Path(ids.Target), keep, site.Editor, keepHeaders, Ct);
+        Redirected(kept);
+        Assert.Equal($"/admin/comments?content={ids.Post}#comment-{ids.Target}", LocationOf(kept));
+
+        var top = await GetAsync(site, ids.Target);
+        Assert.Equal(untouched.CreatedAt, top.CreatedAt);
+        Assert.Null(top.ParentId);
+        Assert.Null(top.AuthorUrl);
+        Assert.Equal(untouched.Version + 1, top.Version);
+
+        // —— 步骤：打开后被人改过就不覆盖 ——
+        var (mine, mineHeaders) = await FormAsync(site, ids.Target, ("authorName", "张先生"), ("authorEmail", "zhang@example.net"), ("content", "我这版。"), ("status", CommentStatus.Approved));
         await using (var scope = site.Site.CreateScope())
         {
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
@@ -258,21 +248,16 @@ public sealed partial class CommentEditTests
             Assert.False((await comments.SaveAsync(current.ToDraft() with { Body = "别人那版。" }, Ct)).Vetoed);
         }
 
-        var rejected = await site.FormAsync(Path(ids.Target), fields, site.Editor, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
-        Assert.Contains("这条评论刚被人改过，重新打开再试。", rejected.Body, StringComparison.Ordinal);
+        var conflicted = await site.FormAsync(Path(ids.Target), mine, site.Editor, mineHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, conflicted.StatusCode);
+        Assert.Contains("这条评论刚被人改过，重新打开再试。", conflicted.Body, StringComparison.Ordinal);
         Assert.Equal("别人那版。", (await GetAsync(site, ids.Target)).Body);
-    }
 
-    [Fact]
-    public async Task 移动至回收站回到来的那一页并能撤销()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Referer"] = "http://localhost/admin/comments?status=approved" };
-        var page = await site.GetAsync(Path(ids.Target), site.Editor, headers, Ct);
-        var token = TokenPattern().Match(page.Body).Groups[1].Value;
-        var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        // —— 步骤：移动至回收站回到来的那一页 ——
+        var referer = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Referer"] = "http://localhost/admin/comments?status=approved" };
+        var opened = await site.GetAsync(Path(ids.Target), site.Editor, referer, Ct);
+        var token = TokenPattern().Match(opened.Body).Groups[1].Value;
+        var cookie = opened.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
         var trashed = await site.Site.SendAsync(new TestRequest(Endpoints.CommentActionEndpoints.Path)
         {
             Method = "POST",
@@ -286,17 +271,12 @@ public sealed partial class CommentEditTests
         Assert.Contains("trashed=1", trashed.Headers.Location.ToString(), StringComparison.Ordinal);
         Assert.Contains("status=approved", trashed.Headers.Location.ToString(), StringComparison.Ordinal);
         Assert.Equal(CommentStatus.Trashed, (await GetAsync(site, ids.Target)).Status);
-    }
 
-    [Fact]
-    public async Task 评论或内容在回收站里只显示一句话()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
-        var trashed = await site.GetAsync(Path(ids.Trashed), site.Editor, Ct);
-        Assert.Equal(StatusCodes.Status200OK, trashed.StatusCode);
-        Assert.Contains(CommentEditService.TrashedMessage, trashed.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("id=\"np-comment\"", trashed.Body, StringComparison.Ordinal);
+        // —— 步骤：评论或内容在回收站里只显示一句话 ——
+        var inTrash = await site.GetAsync(Path(ids.Trashed), site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status200OK, inTrash.StatusCode);
+        Assert.Contains(CommentEditService.TrashedMessage, inTrash.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-comment\"", inTrash.Body, StringComparison.Ordinal);
 
         await using (var scope = site.Site.CreateScope())
         {
@@ -305,24 +285,10 @@ public sealed partial class CommentEditTests
             Assert.False((await contents.SaveAsync(post.ToDraft() with { Status = ContentStatus.Trashed }, Ct)).Vetoed);
         }
 
-        var inTrash = await site.GetAsync(Path(ids.Target), site.Editor, Ct);
-        Assert.Contains(CommentEditService.ContentTrashedMessage, inTrash.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("id=\"np-comment\"", inTrash.Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 没有审核能力打不开且不存在的是404()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
-        var ids = await SeedAsync(site);
-        var forbidden = await site.GetAsync(Path(ids.Target), site.Author, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
-        Assert.Contains("没有权限打开这一页", forbidden.Body, StringComparison.Ordinal);
-        Assert.Contains("编辑评论", forbidden.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("碎石坡多的话铝合金更放心。", forbidden.Body, StringComparison.Ordinal);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(Path(ids.Target), site.Subscriber, Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(Path(987654), site.Editor, Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status200OK, (await site.GetAsync(Path(ids.Target), site.Admin, Ct)).StatusCode);
+        // 所属内容在回收站里：没进回收站的评论也只剩一句话
+        var contentTrashed = await site.GetAsync(Path(ids.Parent), site.Editor, Ct);
+        Assert.Contains(CommentEditService.ContentTrashedMessage, contentTrashed.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-comment\"", contentTrashed.Body, StringComparison.Ordinal);
     }
 
     [Theory]

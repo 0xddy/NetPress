@@ -10,8 +10,8 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>编辑图片页（照 WordPress image-edit.php 的 wp_image_editor()）：工具条、缩放 / 裁剪面板、
-/// 「恢复原始图片」按 canRestore 显隐、没有脚本时的「还原图片」表单，以及不是图片 / 不存在 / 没权限的情况。</summary>
+/// <summary>编辑图片页（照 WordPress image-edit.php 的 wp_image_editor()）一条场景：工具条与两个面板 → 没编辑过时还原什么都不做 → 编辑过才出「恢复原始图片」→ 没有脚本时的「还原图片」表单 →
+/// 不是图片 / 不存在 404 → 管不了这一条的人 403，自己上传的图片作者能编辑。</summary>
 public sealed partial class MediaImageEditTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -23,10 +23,12 @@ public sealed partial class MediaImageEditTests
     private static byte[] Pdf { get; } = Encoding.ASCII.GetBytes("%PDF-1.7\n% 一页路书\ntrailer<<>>\n%%EOF\n");
 
     [Fact]
-    public async Task 工具条与两个面板照WordPress画出来()
+    public async Task 工具条还原与能力()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var id = await UploadAsync(site, "yunhai.png", Png, "image/png", "云海");
+
+        // —— 步骤：工具条与两个面板照 WordPress 画出来 ——
         var response = await site.GetAsync(Path(id), site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -80,74 +82,46 @@ public sealed partial class MediaImageEditTests
 
         // WordPress 7.1 缺省不显示「将更改应用于」那组单选（image_edit_thumbnails_separately 缺省 false）
         Assert.DoesNotContain("将更改应用于", html, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 编辑过才出恢复原始图片()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await UploadAsync(site, "yunhai.png", Png, "image/png", "云海");
+        // —— 步骤：没编辑过时还原什么都不做 ——
+        var (untouched, untouchedHeaders) = await FormAsync(site, id);
+        var noop = await site.FormAsync(Path(id), untouched, site.Admin, untouchedHeaders, Ct);
+        Assert.Equal(StatusCodes.Status302Found, noop.StatusCode);
+        Assert.Equal(Path(id), LocationOf(noop));
+        // 没有可还原的原件：不动存储、也不出提示（按钮本来就藏着）
+        Assert.DoesNotContain(noop.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal));
+        Assert.Null((await GetMediaAsync(site, id))!.OriginalPath);
+
+        // —— 步骤：编辑过才出恢复原始图片 ——
         await EditAsync(site, id);
-
-        var html = (await site.GetAsync(Path(id), site.Admin, Ct)).Body;
-        Assert.Contains("<div class=\"pg-imgedit__group\" data-np-imgedit-restore-group>", html, StringComparison.Ordinal);
-        Assert.Contains(">恢复原始图片</summary>", html, StringComparison.Ordinal);
-        Assert.Contains("放弃所有变更，并恢复到原始图片。 先前编辑过的图片副本不会被删除。", html, StringComparison.Ordinal);
-        Assert.Contains(">还原图片</button>", html, StringComparison.Ordinal);
+        var edited = (await site.GetAsync(Path(id), site.Admin, Ct)).Body;
+        Assert.Contains("<div class=\"pg-imgedit__group\" data-np-imgedit-restore-group>", edited, StringComparison.Ordinal);
+        Assert.Contains(">恢复原始图片</summary>", edited, StringComparison.Ordinal);
+        Assert.Contains("放弃所有变更，并恢复到原始图片。 先前编辑过的图片副本不会被删除。", edited, StringComparison.Ordinal);
+        Assert.Contains(">还原图片</button>", edited, StringComparison.Ordinal);
         // 编辑过之后原始尺寸跟着当前的图（旋转 180° 不换宽高）
-        Assert.Contains(">40 × 30</span>", html, StringComparison.Ordinal);
-    }
+        Assert.Contains(">40 × 30</span>", edited, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 没有脚本时还原图片表单直接提交到本页()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await UploadAsync(site, "yunhai.png", Png, "image/png", "云海");
-        await EditAsync(site, id);
+        // —— 步骤：没有脚本时还原图片表单直接提交到本页 ——
         Assert.True((await GetMediaAsync(site, id))!.CanRestore);
-
         var (fields, headers) = await FormAsync(site, id);
-        var response = await site.FormAsync(Path(id), fields, site.Admin, headers, Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal(Path(id), LocationOf(response));
-        Assert.Equal(("success", "图片还原成功。"), Flash(response));
+        var restored = await site.FormAsync(Path(id), fields, site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status302Found, restored.StatusCode);
+        Assert.Equal(Path(id), LocationOf(restored));
+        Assert.Equal(("success", "图片还原成功。"), Flash(restored));
 
-        var restored = (await GetMediaAsync(site, id))!;
-        Assert.False(restored.CanRestore);
-        Assert.Null(restored.OriginalPath);
+        var original = (await GetMediaAsync(site, id))!;
+        Assert.False(original.CanRestore);
+        Assert.Null(original.OriginalPath);
         // 还原完「恢复原始图片」又藏起来
         Assert.Contains("hidden data-np-imgedit-restore-group>", (await site.GetAsync(Path(id), site.Admin, Ct)).Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 没编辑过时还原什么都不做()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await UploadAsync(site, "yunhai.png", Png, "image/png", "云海");
-        var (fields, headers) = await FormAsync(site, id);
-        var response = await site.FormAsync(Path(id), fields, site.Admin, headers, Ct);
-        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
-        Assert.Equal(Path(id), LocationOf(response));
-        // 没有可还原的原件：不动存储、也不出提示（按钮本来就藏着）
-        Assert.DoesNotContain(response.Headers.SetCookie, static c => c!.StartsWith("np_flash=", StringComparison.Ordinal));
-        Assert.Null((await GetMediaAsync(site, id))!.OriginalPath);
-    }
-
-    [Fact]
-    public async Task 不是图片或不存在都给404()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        // —— 步骤：不是图片或不存在都给 404 ——
         var pdf = await UploadAsync(site, "luoshu.pdf", Pdf, "application/pdf", "路书");
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(Path(pdf), site.Admin, Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(Path(987654), site.Admin, Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 管不了这一条的人看到403()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await UploadAsync(site, "yunhai.png", Png, "image/png", "云海");
-
+        // —— 步骤：管不了这一条的人看到 403，自己上传的图片作者能编辑 ——
         // 图片是管理员上传的：作者只能管自己上传的，订阅者连编辑都没有
         foreach (var user in new[] { site.Author, site.Subscriber })
         {
@@ -158,16 +132,11 @@ public sealed partial class MediaImageEditTests
 
         // 编辑能管别人的媒体
         Assert.Equal(StatusCodes.Status200OK, (await site.GetAsync(Path(id), site.Editor, Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 自己上传的图片作者能编辑()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var id = await UploadAsync(site, "mine.png", Png, "image/png", "我的图", author: true);
-        var response = await site.GetAsync(Path(id), site.Author, Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        Assert.Contains("data-np-image-edit", response.Body, StringComparison.Ordinal);
+        var mine = await UploadAsync(site, "mine.png", Png, "image/png", "我的图", author: true);
+        var own = await site.GetAsync(Path(mine), site.Author, Ct);
+        Assert.Equal(StatusCodes.Status200OK, own.StatusCode);
+        Assert.Contains("data-np-image-edit", own.Body, StringComparison.Ordinal);
     }
 
     private static string Path(long id) => AdminPaths.MediaEditImage(id);

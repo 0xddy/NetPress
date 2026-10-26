@@ -3,15 +3,17 @@ using NetPress.Modules.Posts;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>找回密码的两页（41 第 1 周，照 wp-login.php 的 lostpassword / rp）：匿名可访问的静态表单，提交到前台账户端点；登录页的入口与重置后的提示。</summary>
+/// <summary>找回密码的两页（41 第 1 周，照 wp-login.php 的 lostpassword / rp）一条场景：找回密码页的静态表单与发完的提示 → 设置新密码页带着链接参数提交 → 链接缺参数或带错误时的提示 → 登录页的入口与重置后的提示。</summary>
 public sealed class LostPasswordPagesTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 找回密码页是静态表单提交到账户端点()
+    public async Task 找回密码与设置新密码的两页()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+
+        // —— 步骤：找回密码页是静态表单提交到账户端点 ——
         var page = await site.GetAsync("/admin/lost-password", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var html = page.Body;
@@ -33,38 +35,29 @@ public sealed class LostPasswordPagesTests
         var sent = await site.GetAsync("/admin/lost-password?sent=1", cancellationToken: Ct);
         Assert.Contains("np-banner--success", sent.Body, StringComparison.Ordinal);
         Assert.Contains("如果这个账号存在，重置链接已发到它的邮箱。", sent.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 设置新密码页带着链接参数提交()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var page = await site.GetAsync("/admin/reset-password?uid=7&token=abc", cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        var html = page.Body;
-        Assert.Contains("<title>设置新密码 · ", html, StringComparison.Ordinal);
-        Assert.Contains("action=\"/account/reset-password\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"uid\" value=\"7\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"token\" value=\"abc\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"doneUrl\" value=\"/admin/login?reset=1\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"failureUrl\" value=\"/admin/reset-password?uid=7&amp;token=abc\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"password\"", html, StringComparison.Ordinal);
-        Assert.Contains("name=\"password2\"", html, StringComparison.Ordinal);
-        Assert.Contains(">新密码</label>", html, StringComparison.Ordinal);
-        Assert.Contains(">确认新密码</label>", html, StringComparison.Ordinal);
-        Assert.Contains(">保存密码</button>", html, StringComparison.Ordinal);
+        // —— 步骤：设置新密码页带着链接参数提交 ——
+        var reset = await site.GetAsync("/admin/reset-password?uid=7&token=abc", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, reset.StatusCode);
+        var resetHtml = reset.Body;
+        Assert.Contains("<title>设置新密码 · ", resetHtml, StringComparison.Ordinal);
+        Assert.Contains("action=\"/account/reset-password\"", resetHtml, StringComparison.Ordinal);
+        Assert.Contains("name=\"uid\" value=\"7\"", resetHtml, StringComparison.Ordinal);
+        Assert.Contains("name=\"token\" value=\"abc\"", resetHtml, StringComparison.Ordinal);
+        Assert.Contains("name=\"doneUrl\" value=\"/admin/login?reset=1\"", resetHtml, StringComparison.Ordinal);
+        Assert.Contains("name=\"failureUrl\" value=\"/admin/reset-password?uid=7&amp;token=abc\"", resetHtml, StringComparison.Ordinal);
+        Assert.Contains("name=\"password\"", resetHtml, StringComparison.Ordinal);
+        Assert.Contains("name=\"password2\"", resetHtml, StringComparison.Ordinal);
+        Assert.Contains(">新密码</label>", resetHtml, StringComparison.Ordinal);
+        Assert.Contains(">确认新密码</label>", resetHtml, StringComparison.Ordinal);
+        Assert.Contains(">保存密码</button>", resetHtml, StringComparison.Ordinal);
         // 显示密码与实时强度（npui 的密码行为）
-        Assert.Contains("data-np-reveal=\"np-rp-pass\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-np-pw-strength=\"np-rp-strength\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-np-pw-confirm=\"np-rp-pass2\"", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("np-banner--danger", html, StringComparison.Ordinal);
-    }
+        Assert.Contains("data-np-reveal=\"np-rp-pass\"", resetHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-strength=\"np-rp-strength\"", resetHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-pw-confirm=\"np-rp-pass2\"", resetHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-banner--danger", resetHtml, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 链接缺参数或带错误时出提示()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-
+        // —— 步骤：链接缺参数或带错误时出提示 ——
         // 没有 uid / token：不画表单，只说失效并给「重新申请」
         var bare = await site.GetAsync("/admin/reset-password", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, bare.StatusCode);
@@ -78,23 +71,19 @@ public sealed class LostPasswordPagesTests
         Assert.Contains("np-banner--danger", failed.Body, StringComparison.Ordinal);
         Assert.Contains("两次输入的密码不一样。", failed.Body, StringComparison.Ordinal);
         Assert.Contains("action=\"/account/reset-password\"", failed.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 登录页有忘记密码入口与重置后的提示()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var page = await site.GetAsync("/admin/login", cancellationToken: Ct);
-        Assert.Contains("href=\"/admin/lost-password\">忘记密码？</a>", page.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("np-banner--success", page.Body, StringComparison.Ordinal);
+        // —— 步骤：登录页有忘记密码入口与重置后的提示 ——
+        var login = await site.GetAsync("/admin/login", cancellationToken: Ct);
+        Assert.Contains("href=\"/admin/lost-password\">忘记密码？</a>", login.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-banner--success", login.Body, StringComparison.Ordinal);
 
-        var reset = await site.GetAsync("/admin/login?reset=1", cancellationToken: Ct);
-        Assert.Contains("np-banner--success", reset.Body, StringComparison.Ordinal);
-        Assert.Contains("密码已重置，请登录。", reset.Body, StringComparison.Ordinal);
+        var afterReset = await site.GetAsync("/admin/login?reset=1", cancellationToken: Ct);
+        Assert.Contains("np-banner--success", afterReset.Body, StringComparison.Ordinal);
+        Assert.Contains("密码已重置，请登录。", afterReset.Body, StringComparison.Ordinal);
 
         // 登录失败的红横幅优先于重置提示
-        var failed = await site.GetAsync("/admin/login?reset=1&error=1", cancellationToken: Ct);
-        Assert.Contains("np-banner--danger", failed.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("np-banner--success", failed.Body, StringComparison.Ordinal);
+        var loginFailed = await site.GetAsync("/admin/login?reset=1&error=1", cancellationToken: Ct);
+        Assert.Contains("np-banner--danger", loginFailed.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-banner--success", loginFailed.Body, StringComparison.Ordinal);
     }
 }

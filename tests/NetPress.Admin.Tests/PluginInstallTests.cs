@@ -12,7 +12,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>添加插件页（35 P20）：搜索插件源、从源安装（含装完启用）、上传安装、哈希与审计失败的结果页、强制后重试、不可变部署模式与能力。</summary>
+/// <summary>添加插件页（35 P20），三条场景：搜索插件源 → 没有插件能力的用户看不到 → 哈希不对不装也不能强制 → 审计有错误时列出发现、强制后装上 → 从源安装并启用；上传安装不启用；不可变部署模式。</summary>
 public sealed partial class PluginInstallTests
 {
     private const string Path20 = "/admin/plugins/add";
@@ -22,10 +22,11 @@ public sealed partial class PluginInstallTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 搜索插件源列出包()
+    public async Task 搜索源能力哈希审计与安装启用()
     {
         await using var site = await InstallSite.CreateAsync(Ct);
 
+        // —— 步骤：搜索插件源列出包 ——
         var blank = await site.GetAsync(Path20, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, blank.StatusCode);
         Assert.Contains("name=\"q\"", blank.Body, StringComparison.Ordinal);
@@ -47,14 +48,40 @@ public sealed partial class PluginInstallTests
 
         var empty = await site.GetAsync(Path20 + "?q=没有这个包", site.Admin, Ct);
         Assert.Contains("没有匹配的插件", empty.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 从插件源安装并启用()
-    {
-        await using var site = await InstallSite.CreateAsync(Ct);
+        // —— 步骤：没有插件能力的用户看不到这一页 ——
+        var denied = await site.GetAsync(Path20, site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+        Assert.Contains("没有权限", denied.Body, StringComparison.Ordinal);
+
+        // —— 步骤：哈希不对不装也不能强制 ——
+        var (badHash, badHashHeaders) = await FormAsync(site, "source", ("id", PluginId), ("sha256", new string('0', 64)));
+        var mismatch = await site.FormAsync(Path20, badHash, site.Admin, badHashHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, mismatch.StatusCode);
+        Assert.Contains("没有安装", mismatch.Body, StringComparison.Ordinal);
+        Assert.Contains("hash", mismatch.Body, StringComparison.Ordinal);
+        Assert.Contains("不能越过", mismatch.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(">重试<", mismatch.Body, StringComparison.Ordinal);
+        Assert.Null(site.Installed(PluginId));
+
+        // —— 步骤：审计有错误时列出发现，强制后装上 ——
+        var (audit, auditHeaders) = await FormAsync(site, "source", ("id", NeedsId), ("audit", "1"));
+        var blocked = await site.FormAsync(Path20, audit, site.Admin, auditHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, blocked.StatusCode);
+        Assert.Contains("审计发现", blocked.Body, StringComparison.Ordinal);
+        Assert.Contains("dependency-missing", blocked.Body, StringComparison.Ordinal);
+        Assert.Contains("可强制", blocked.Body, StringComparison.Ordinal);
+        Assert.Contains(">重试<", blocked.Body, StringComparison.Ordinal);
+        Assert.Null(site.Installed(NeedsId));
+
+        var (retry, retryHeaders) = await FormAsync(site, "source", ("id", NeedsId), ("audit", "1"), ("force", "1"));
+        var forced = await site.FormAsync(Path20, retry, site.Admin, retryHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, forced.StatusCode);
+        Assert.Contains("已安装", forced.Body, StringComparison.Ordinal);
+        Assert.Equal("1.0.0", site.Installed(NeedsId));
+
+        // —— 步骤：从插件源安装并启用 ——
         var (fields, headers) = await FormAsync(site, "source", ("id", PluginId), ("version", "1.0.0"), ("enable", "1"), ("audit", "1"));
-
         var posted = await site.FormAsync(Path20, fields, site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
         Assert.Contains("已安装", posted.Body, StringComparison.Ordinal);
@@ -82,42 +109,6 @@ public sealed partial class PluginInstallTests
     }
 
     [Fact]
-    public async Task 哈希不对不装也不能强制()
-    {
-        await using var site = await InstallSite.CreateAsync(Ct);
-        var (fields, headers) = await FormAsync(site, "source", ("id", PluginId), ("sha256", new string('0', 64)));
-
-        var posted = await site.FormAsync(Path20, fields, site.Admin, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, posted.StatusCode);
-        Assert.Contains("没有安装", posted.Body, StringComparison.Ordinal);
-        Assert.Contains("hash", posted.Body, StringComparison.Ordinal);
-        Assert.Contains("不能越过", posted.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain(">重试<", posted.Body, StringComparison.Ordinal);
-        Assert.Null(site.Installed(PluginId));
-    }
-
-    [Fact]
-    public async Task 审计有错误时列出发现强制后装上()
-    {
-        await using var site = await InstallSite.CreateAsync(Ct);
-        var (fields, headers) = await FormAsync(site, "source", ("id", NeedsId), ("audit", "1"));
-
-        var blocked = await site.FormAsync(Path20, fields, site.Admin, headers, Ct);
-        Assert.Equal(StatusCodes.Status200OK, blocked.StatusCode);
-        Assert.Contains("审计发现", blocked.Body, StringComparison.Ordinal);
-        Assert.Contains("dependency-missing", blocked.Body, StringComparison.Ordinal);
-        Assert.Contains("可强制", blocked.Body, StringComparison.Ordinal);
-        Assert.Contains(">重试<", blocked.Body, StringComparison.Ordinal);
-        Assert.Null(site.Installed(NeedsId));
-
-        var (retry, retryHeaders) = await FormAsync(site, "source", ("id", NeedsId), ("audit", "1"), ("force", "1"));
-        var forced = await site.FormAsync(Path20, retry, site.Admin, retryHeaders, Ct);
-        Assert.Equal(StatusCodes.Status200OK, forced.StatusCode);
-        Assert.Contains("已安装", forced.Body, StringComparison.Ordinal);
-        Assert.Equal("1.0.0", site.Installed(NeedsId));
-    }
-
-    [Fact]
     public async Task 不可变部署模式只出横幅提交是403()
     {
         await using var site = await InstallSite.CreateAsync(Ct, runtimeInstall: false);
@@ -132,15 +123,6 @@ public sealed partial class PluginInstallTests
         var posted = await site.FormAsync(Path20, fields, site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status403Forbidden, posted.StatusCode);
         Assert.Null(site.Installed(PluginId));
-    }
-
-    [Fact]
-    public async Task 没有插件能力的用户看不到这一页()
-    {
-        await using var site = await InstallSite.CreateAsync(Ct);
-        var page = await site.GetAsync(Path20, site.Subscriber, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, page.StatusCode);
-        Assert.Contains("没有权限", page.Body, StringComparison.Ordinal);
     }
 
     /// <summary>取防伪令牌与 cookie，拼一张表单；<paramref name="handler"/> 是 <c>@formname</c>（source / upload）。</summary>

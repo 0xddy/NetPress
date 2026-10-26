@@ -8,16 +8,19 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>内容列表页（35 P04 / G2）：状态标签页与计数、按能力限定范围、筛选与排序、插件登记的列 / 筛选 / 批量操作、行操作与批量操作的动作端点。</summary>
+/// <summary>内容列表页（35 P04 / G2），两条场景：管理员看到全部内容、状态计数与插件列 → 搜索 / 术语筛选 / 插件筛选 / 排序 → 作者只看到自己的 → 行操作与批量操作经动作端点改状态并按对象授权；
+/// 标题后面的标注（密码保护 / 状态 / 置顶）与不支持的类型不出控件。</summary>
 public sealed partial class ContentListTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 管理员看到全部内容与状态计数和插件列()
+    public async Task 列表筛选范围与动作端点()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
         var ids = await SeedAsync(site);
+
+        // —— 步骤：管理员看到全部内容与状态计数和插件列 ——
         var response = await site.GetAsync("/admin/content/post", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var html = response.Body;
@@ -53,63 +56,8 @@ public sealed partial class ContentListTests
         Assert.Contains($"value=\"delete:{ids.Trashed}\"", trash.Body, StringComparison.Ordinal);
         Assert.Contains("<option value=\"delete\" data-np-danger=\"不能恢复。\">永久删除</option>", trash.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("秋日登山装备清单", trash.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 标题后面的标注与不支持的类型不出控件()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        var admin = site.Admin.GetUserId()!.Value;
-        await using (var scope = site.Site.CreateScope())
-        {
-            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            await Save(contents, new ContentDraft("post") { Title = "置顶的公告", Status = ContentStatus.Published, AuthorId = admin, Sticky = true });
-            await Save(contents, new ContentDraft("post") { Title = "带密码的稿", Status = ContentStatus.Published, AuthorId = admin, Password = "秋天" });
-            await Save(contents, new ContentDraft("post") { Title = "密码又置顶的草稿", Status = ContentStatus.Draft, AuthorId = admin, Password = "秋天", Sticky = true });
-            await Save(contents, new ContentDraft("post") { Title = "只给自己看", Status = ContentStatus.Private, AuthorId = admin });
-            await Save(contents, new ContentDraft("page") { Title = "关于", Status = ContentStatus.Published, AuthorId = admin });
-        }
-
-        // 页面不支持评论与置顶：快速 / 批量编辑里不出这些控件
-        var pages = (await site.GetAsync("/admin/content/page", site.Admin, Ct)).Body;
-        Assert.DoesNotContain("允许评论", pages, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-np-inline-sticky", pages, StringComparison.Ordinal);
-
-        var html = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;
-        // 照 WordPress _post_states()：密码保护 → 状态 → 置顶，逗号分隔；已发布的不标
-        Assert.Contains("置顶的公告</a><span class=\"np-cell-state\"> — 置顶</span>", html, StringComparison.Ordinal);
-        Assert.Contains("带密码的稿</a><span class=\"np-cell-state\"> — 密码保护</span>", html, StringComparison.Ordinal);
-        Assert.Contains("密码又置顶的草稿</a><span class=\"np-cell-state\"> — 密码保护, 草稿, 置顶</span>", html, StringComparison.Ordinal);
-        Assert.Contains("只给自己看</a><span class=\"np-cell-state\"> — 私密</span>", html, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 作者只看到自己的内容没有作者筛选()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
-        await SeedAsync(site);
-        var response = await site.GetAsync("/admin/content/post", site.Author, Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        Assert.Contains("秋日登山装备清单", response.Body, StringComparison.Ordinal);
-        Assert.Contains("冬季装备保养", response.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("徒步鞋的选择与保养", response.Body, StringComparison.Ordinal);
-        Assert.Contains("全部<span class=\"np-views__count\">（3）</span>", response.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("id=\"np-filter-author\"", response.Body, StringComparison.Ordinal);
-        // 作者有发布能力，批量里有「发布」
-        Assert.Contains("<option value=\"publish\">发布</option>", response.Body, StringComparison.Ordinal);
-
-        var subscriber = await site.GetAsync("/admin/content/post", site.Subscriber, Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, subscriber.StatusCode);
-        Assert.Contains("没有权限打开这一页", subscriber.Body, StringComparison.Ordinal);
-
-        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/nope", site.Admin, Ct)).StatusCode);
-    }
-
-    [Fact]
-    public async Task 搜索术语筛选插件筛选与排序()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
-        var ids = await SeedAsync(site);
+        // —— 步骤：搜索、术语筛选、插件筛选与排序 ——
         var search = await site.GetAsync("/admin/content/post?q=%E5%B7%9D%E8%A5%BF", site.Admin, Ct);
         Assert.Contains("川西小环线", search.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("秋日登山装备清单", search.Body, StringComparison.Ordinal);
@@ -132,21 +80,32 @@ public sealed partial class ContentListTests
         Assert.Equal(StatusCodes.Status200OK, byTitle.StatusCode);
         Assert.Matches("aria-sort=\"ascending\"[^>]*>\\s*<a[^>]*href=\"/admin/content/post\\?order=-title\"", byTitle.Body);
         Assert.True(byTitle.Body.IndexOf("冬季装备保养", StringComparison.Ordinal) < byTitle.Body.IndexOf("秋日登山装备清单", StringComparison.Ordinal));
-        Assert.Equal(ids.Published, ids.Published);
-    }
 
-    [Fact]
-    public async Task 行操作与批量操作经动作端点改状态并按对象授权()
-    {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
-        var ids = await SeedAsync(site);
+        // —— 步骤：作者只看到自己的内容，没有作者筛选 ——
+        var author = await site.GetAsync("/admin/content/post", site.Author, Ct);
+        Assert.Equal(StatusCodes.Status200OK, author.StatusCode);
+        Assert.Contains("秋日登山装备清单", author.Body, StringComparison.Ordinal);
+        Assert.Contains("冬季装备保养", author.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("徒步鞋的选择与保养", author.Body, StringComparison.Ordinal);
+        Assert.Contains("全部<span class=\"np-views__count\">（3）</span>", author.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-filter-author\"", author.Body, StringComparison.Ordinal);
+        // 作者有发布能力，批量里有「发布」
+        Assert.Contains("<option value=\"publish\">发布</option>", author.Body, StringComparison.Ordinal);
+
+        var subscriber = await site.GetAsync("/admin/content/post", site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, subscriber.StatusCode);
+        Assert.Contains("没有权限打开这一页", subscriber.Body, StringComparison.Ordinal);
+
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/nope", site.Admin, Ct)).StatusCode);
+
+        // —— 步骤：行操作与批量操作经动作端点改状态并按对象授权 ——
         var (token, cookie) = await CsrfAsync(site, site.Editor);
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
 
         // 行操作：编辑把作者的草稿移到回收站 → 302 回列表、地址带结果（同 WordPress 的 trashed=1&ids=…，标题下出提示与「撤销」）、状态变了
-        var trash = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", $"trash:{ids.Draft}"), ("returnUrl", "/admin/content/post?status=draft"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
-        Assert.Equal(StatusCodes.Status302Found, trash.StatusCode);
-        Assert.Equal($"/admin/content/post?status=draft&trashed=1&ids={ids.Draft}", trash.Headers.Location.ToString());
+        var trashed = await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", $"trash:{ids.Draft}"), ("returnUrl", "/admin/content/post?status=draft"), ("__RequestVerificationToken", token)), site.Editor, headers, Ct);
+        Assert.Equal(StatusCodes.Status302Found, trashed.StatusCode);
+        Assert.Equal($"/admin/content/post?status=draft&trashed=1&ids={ids.Draft}", trashed.Headers.Location.ToString());
         Assert.Equal(ContentStatus.Trashed, (await GetAsync(site, ids.Draft)).Status);
 
         // 行操作按钮与顶上的批量下拉同名：两个都提交时行操作优先（批量下拉没选是空值）
@@ -190,6 +149,34 @@ public sealed partial class ContentListTests
         Assert.Equal(StatusCodes.Status302Found, expired.StatusCode);
         Assert.Equal(("error", "表单已过期，请重试。"), Flash(expired));
         Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(Endpoints.AdminActionEndpoints.ContentPath, Fields(("type", "post"), ("action", "trash:1")), cancellationToken: Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task 标题后面的标注与不支持的类型不出控件()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        var admin = site.Admin.GetUserId()!.Value;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            await Save(contents, new ContentDraft("post") { Title = "置顶的公告", Status = ContentStatus.Published, AuthorId = admin, Sticky = true });
+            await Save(contents, new ContentDraft("post") { Title = "带密码的稿", Status = ContentStatus.Published, AuthorId = admin, Password = "秋天" });
+            await Save(contents, new ContentDraft("post") { Title = "密码又置顶的草稿", Status = ContentStatus.Draft, AuthorId = admin, Password = "秋天", Sticky = true });
+            await Save(contents, new ContentDraft("post") { Title = "只给自己看", Status = ContentStatus.Private, AuthorId = admin });
+            await Save(contents, new ContentDraft("page") { Title = "关于", Status = ContentStatus.Published, AuthorId = admin });
+        }
+
+        // 页面不支持评论与置顶：快速 / 批量编辑里不出这些控件
+        var pages = (await site.GetAsync("/admin/content/page", site.Admin, Ct)).Body;
+        Assert.DoesNotContain("允许评论", pages, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-inline-sticky", pages, StringComparison.Ordinal);
+
+        var html = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;
+        // 照 WordPress _post_states()：密码保护 → 状态 → 置顶，逗号分隔；已发布的不标
+        Assert.Contains("置顶的公告</a><span class=\"np-cell-state\"> — 置顶</span>", html, StringComparison.Ordinal);
+        Assert.Contains("带密码的稿</a><span class=\"np-cell-state\"> — 密码保护</span>", html, StringComparison.Ordinal);
+        Assert.Contains("密码又置顶的草稿</a><span class=\"np-cell-state\"> — 密码保护, 草稿, 置顶</span>", html, StringComparison.Ordinal);
+        Assert.Contains("只给自己看</a><span class=\"np-cell-state\"> — 私密</span>", html, StringComparison.Ordinal);
     }
 
     private sealed record Seeded(long Published, long Scheduled, long Draft, long Pending, long Trashed);
