@@ -57,18 +57,21 @@ public sealed class TaxonomyRegistryTests
     }
 }
 
-public sealed class TermStoreTests
+/// <summary>术语与修订：术语保存生成 slug、同分类法内唯一、分层与父术语校验、字段、查询与删除；内容挂术语的校验、关联与计数；按术语查询含后代、多条过滤取交集；保存生成修订、发布记为 publish、没变化不记、自动保存每人一条、可恢复、删内容连带删；不支持修订的类型不记，按类型保留条数。</summary>
+public sealed class TermStoreAndRevisionTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 术语保存生成slug同分类法内唯一分层与父术语校验()
+    public async Task 术语校验挂术语计数按术语查询与修订自动保存恢复()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(TaxonomyPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<ITermStore>();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
 
+        // —— 步骤：术语保存生成 slug，同分类法内唯一，分层与父术语校验 ——
         // 站点启动时建默认分类「未分类」也会触发保存钩子，这里只看之后的
         Assert.Equal(["term-saved:category/uncategorized:new"], factory.Recorder.Events);
         factory.Recorder.Clear();
@@ -139,25 +142,16 @@ public sealed class TermStoreTests
         Assert.False(await store.DeleteAsync(dotnet.Id, Ct));
         Assert.Equal(tech.Id, (await store.GetAsync(efcore.Id, Ct))!.ParentId);
         Assert.Equal([$"term-deleted:category/{dotnet.Id}"], factory.Recorder.Events);
-    }
 
-    [Fact]
-    public async Task 内容挂术语校验关联并维护计数()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(TaxonomyPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
-        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        var tech = (await terms.SaveAsync(new TermDraft("category") { Name = "技术" }, Ct)).Term!;
-        var a = (await terms.SaveAsync(new TermDraft("tag") { Name = "a" }, Ct)).Term!;
-        var b = (await terms.SaveAsync(new TermDraft("tag") { Name = "b" }, Ct)).Term!;
-        var red = (await terms.SaveAsync(new TermDraft("topic") { Name = "红" }, Ct)).Term!;
+        // —— 步骤：内容挂术语校验关联并维护计数 ——
+        var science = (await store.SaveAsync(new TermDraft("category") { Name = "科学" }, Ct)).Term!;
+        var a = (await store.SaveAsync(new TermDraft("tag") { Name = "a" }, Ct)).Term!;
+        var b = (await store.SaveAsync(new TermDraft("tag") { Name = "b" }, Ct)).Term!;
 
         var rejected = await contents.SaveAsync(new ContentDraft("page")
         {
             Title = "页",
-            Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [tech.Id], ["nope"] = [1] },
+            Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [science.Id], ["nope"] = [1] },
         }, Ct);
         Assert.Equal(["分类法 category 没有挂在内容类型 page 上", "分类法 nope 没有注册"], rejected.Messages);
         var wrongTaxonomy = await contents.SaveAsync(new ContentDraft("post") { Title = "x", Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [a.Id], ["tag"] = [9999] } }, Ct);
@@ -167,57 +161,49 @@ public sealed class TermStoreTests
         {
             Title = "文",
             Status = ContentStatus.Published,
-            Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [tech.Id], ["tag"] = [b.Id, a.Id, b.Id], ["topic"] = [] },
+            Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [science.Id], ["tag"] = [b.Id, a.Id, b.Id], ["topic"] = [] },
         }, Ct)).Content!;
         Assert.Equal(["category", "tag"], post.Terms.Keys.Order(StringComparer.Ordinal));
         Assert.Equal([b.Id, a.Id], post.Terms["tag"]);
         Assert.Equal(post, await contents.GetAsync(post.Id, Ct));
         Assert.Equal(post, await contents.FindAsync("post", post.Slug, Ct));
         Assert.Equal(post, (await contents.QueryAsync(new ContentQuery { Types = ["post"] }, Ct)).Items.Single());
-        var attached = await terms.ForContentAsync(post.Id, Ct);
+        var attached = await store.ForContentAsync(post.Id, Ct);
         Assert.Equal(["b", "a"], attached["tag"].Select(static t => t.Slug));
-        Assert.Equal("技术", attached["category"].Single().Name);
-        Assert.Equal(1, (await terms.GetAsync(tech.Id, Ct))!.Count);
-        Assert.Equal(1, (await terms.GetAsync(a.Id, Ct))!.Count);
-        Assert.Equal(0, (await terms.GetAsync(red.Id, Ct))!.Count);
+        Assert.Equal("科学", attached["category"].Single().Name);
+        Assert.Equal(1, (await store.GetAsync(science.Id, Ct))!.Count);
+        Assert.Equal(1, (await store.GetAsync(a.Id, Ct))!.Count);
+        Assert.Equal(0, (await store.GetAsync(red.Id, Ct))!.Count);
 
         // 便签挂主题（通过内容类型声明的 Taxonomies）
         var note = (await contents.SaveAsync(new ContentDraft("note") { Title = "便签", Status = ContentStatus.Published, Terms = new Dictionary<string, IReadOnlyList<long>> { ["topic"] = [red.Id] } }, Ct)).Content!;
         Assert.Equal([red.Id], note.Terms["topic"]);
-        Assert.Equal(1, (await terms.GetAsync(red.Id, Ct))!.Count);
+        Assert.Equal(1, (await store.GetAsync(red.Id, Ct))!.Count);
 
         // 退回草稿：计数减；换术语：整体替换
         var draft = (await contents.SaveAsync(post.ToDraft() with { Status = ContentStatus.Draft }, Ct)).Content!;
-        Assert.Equal(0, (await terms.GetAsync(tech.Id, Ct))!.Count);
-        Assert.Equal(0, (await terms.GetAsync(a.Id, Ct))!.Count);
+        Assert.Equal(0, (await store.GetAsync(science.Id, Ct))!.Count);
+        Assert.Equal(0, (await store.GetAsync(a.Id, Ct))!.Count);
         var swapped = (await contents.SaveAsync(draft.ToDraft() with { Status = ContentStatus.Published, Terms = new Dictionary<string, IReadOnlyList<long>> { ["tag"] = [a.Id] } }, Ct)).Content!;
         Assert.Equal([a.Id], swapped.Terms["tag"]);
         // 分类一个都没选：进默认分类「未分类」（同 WordPress）
-        Assert.Equal([(await terms.DefaultAsync("category", Ct))!.Id], swapped.Terms["category"]);
-        Assert.Equal(1, (await terms.GetAsync(a.Id, Ct))!.Count);
-        Assert.Equal(0, (await terms.GetAsync(b.Id, Ct))!.Count);
-        Assert.Equal(0, (await terms.GetAsync(tech.Id, Ct))!.Count);
-        Assert.Empty(await terms.ForContentAsync(9999, Ct));
+        Assert.Equal([(await store.DefaultAsync("category", Ct))!.Id], swapped.Terms["category"]);
+        Assert.Equal(1, (await store.GetAsync(a.Id, Ct))!.Count);
+        Assert.Equal(0, (await store.GetAsync(b.Id, Ct))!.Count);
+        Assert.Equal(0, (await store.GetAsync(science.Id, Ct))!.Count);
+        Assert.Empty(await store.ForContentAsync(9999, Ct));
 
         // 删除内容：计数归零；删除术语：内容的关联解除
         Assert.True(await contents.DeleteAsync(swapped.Id, Ct));
-        Assert.Equal(0, (await terms.GetAsync(a.Id, Ct))!.Count);
-        Assert.True(await terms.DeleteAsync(red.Id, Ct));
+        Assert.Equal(0, (await store.GetAsync(a.Id, Ct))!.Count);
+        Assert.True(await store.DeleteAsync(red.Id, Ct));
         Assert.Empty((await contents.GetAsync(note.Id, Ct))!.Terms);
-    }
 
-    [Fact]
-    public async Task 按术语查询含后代多条过滤取交集()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(TaxonomyPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
-        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        var tech = (await terms.SaveAsync(new TermDraft("category") { Name = "技术", Slug = "tech" }, Ct)).Term!;
-        var dotnet = (await terms.SaveAsync(new TermDraft("category") { Name = ".NET", Slug = "dotnet", ParentId = tech.Id }, Ct)).Term!;
-        var life = (await terms.SaveAsync(new TermDraft("category") { Name = "生活", Slug = "life" }, Ct)).Term!;
-        var x = (await terms.SaveAsync(new TermDraft("tag") { Name = "x" }, Ct)).Term!;
+        // —— 步骤：按术语查询含后代，多条过滤取交集 ——
+        var root = (await store.SaveAsync(new TermDraft("category") { Name = "技术", Slug = "tech" }, Ct)).Term!;
+        var child = (await store.SaveAsync(new TermDraft("category") { Name = ".NET", Slug = "dotnet", ParentId = root.Id }, Ct)).Term!;
+        var life = (await store.SaveAsync(new TermDraft("category") { Name = "生活", Slug = "life" }, Ct)).Term!;
+        var x = (await store.SaveAsync(new TermDraft("tag") { Name = "x" }, Ct)).Term!;
 
         async Task<long> Create(string title, long? category, long? tag)
         {
@@ -237,8 +223,8 @@ public sealed class TermStoreTests
             return result.Content!.Id;
         }
 
-        var p1 = await Create("p1", tech.Id, null);
-        var p2 = await Create("p2", dotnet.Id, x.Id);
+        var p1 = await Create("p1", root.Id, null);
+        var p2 = await Create("p2", child.Id, x.Id);
         var p3 = await Create("p3", life.Id, null);
         var p4 = await Create("p4", null, x.Id);
         var query = new ContentQuery { Types = ["post"], Order = ContentOrder.TitleAscending };
@@ -259,90 +245,70 @@ public sealed class TermStoreTests
         // 由路由构造的主查询
         var route = new RouteValues { Kind = RouteKind.TermArchive, Path = "/category/tech", Types = ["post"], Taxonomy = "category", Term = "tech", Page = 1 };
         Assert.Equal([p1, p2], await Ids(ContentQuery.FromRoute(route) with { Order = ContentOrder.TitleAscending }));
-    }
-}
 
-public sealed class RevisionTests
-{
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task 保存生成修订发布记为publish没变化不记自动保存每人一条可恢复()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(TaxonomyPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
-
-        var v0 = (await store.SaveAsync(new ContentDraft("post") { Title = "初稿", Body = BlockTree.FromText("一"), AuthorId = 7 }, Ct)).Content!;
-        var v1 = (await store.SaveAsync(v0.ToDraft() with { Title = "二稿", Body = BlockTree.FromText("二") }, Ct)).Content!;
-        var v2 = (await store.SaveAsync(v1.ToDraft() with { Status = ContentStatus.Published }, Ct)).Content!;
-        var v3 = (await store.SaveAsync(v2.ToDraft() with { SortOrder = 5 }, Ct)).Content!;
+        // —— 步骤：保存生成修订，发布记为 publish，没变化不记 ——
+        factory.Recorder.Clear();
+        var v0 = (await contents.SaveAsync(new ContentDraft("post") { Title = "初稿", Body = BlockTree.FromText("一"), AuthorId = 7 }, Ct)).Content!;
+        var v1 = (await contents.SaveAsync(v0.ToDraft() with { Title = "二稿", Body = BlockTree.FromText("二") }, Ct)).Content!;
+        var v2 = (await contents.SaveAsync(v1.ToDraft() with { Status = ContentStatus.Published }, Ct)).Content!;
+        var v3 = (await contents.SaveAsync(v2.ToDraft() with { SortOrder = 5 }, Ct)).Content!;
         Assert.Equal(["revision:Manual:初稿", "revision:Manual:二稿", "revision:Publish:二稿"], factory.Recorder.Events.Where(static e => e.StartsWith("revision:", StringComparison.Ordinal)));
 
-        var revisions = await store.RevisionsAsync(v3.Id, cancellationToken: Ct);
+        var revisions = await contents.RevisionsAsync(v3.Id, cancellationToken: Ct);
         Assert.Equal([RevisionKind.Publish, RevisionKind.Manual, RevisionKind.Manual], revisions.Select(static r => r.Kind));
         Assert.Equal(["二稿", "二稿", "初稿"], revisions.Select(static r => r.Title));
         Assert.All(revisions, static r => Assert.Equal(7, r.AuthorId));
         Assert.Equal("一", revisions[2].Body.Blocks[0].GetString("text"));
-        Assert.Equal(revisions[2], await store.GetRevisionAsync(revisions[2].Id, Ct));
-        Assert.Null(await store.GetRevisionAsync(9999, Ct));
+        Assert.Equal(revisions[2], await contents.GetRevisionAsync(revisions[2].Id, Ct));
+        Assert.Null(await contents.GetRevisionAsync(9999, Ct));
 
-        // 自动保存：同一作者只有一条；不进正式修订列表；正式保存后作废
-        var auto1 = await store.AutosaveAsync(v3.ToDraft() with { Title = "自动一", AuthorId = 7 }, Ct);
-        var auto2 = await store.AutosaveAsync(v3.ToDraft() with { Title = "自动二", AuthorId = 7 }, Ct);
-        var autoOther = await store.AutosaveAsync(v3.ToDraft() with { Title = "别人", AuthorId = 8 }, Ct);
+        // —— 步骤：自动保存同一作者只有一条，不进正式修订列表，正式保存后作废 ——
+        var auto1 = await contents.AutosaveAsync(v3.ToDraft() with { Title = "自动一", AuthorId = 7 }, Ct);
+        var auto2 = await contents.AutosaveAsync(v3.ToDraft() with { Title = "自动二", AuthorId = 7 }, Ct);
+        var autoOther = await contents.AutosaveAsync(v3.ToDraft() with { Title = "别人", AuthorId = 8 }, Ct);
         Assert.Equal(auto1.Id, auto2.Id);
         Assert.NotEqual(auto1.Id, autoOther.Id);
         Assert.Equal(RevisionKind.Autosave, auto2.Kind);
-        Assert.Equal(3, (await store.RevisionsAsync(v3.Id, cancellationToken: Ct)).Count);
-        var withAutosaves = await store.RevisionsAsync(v3.Id, includeAutosaves: true, cancellationToken: Ct);
+        Assert.Equal(3, (await contents.RevisionsAsync(v3.Id, cancellationToken: Ct)).Count);
+        var withAutosaves = await contents.RevisionsAsync(v3.Id, includeAutosaves: true, cancellationToken: Ct);
         Assert.Equal(5, withAutosaves.Count);
         Assert.Equal(["别人", "自动二"], withAutosaves.Where(static r => r.Kind == RevisionKind.Autosave).Select(static r => r.Title).Order(StringComparer.Ordinal));
-        Assert.Equal("二稿", (await store.GetAsync(v3.Id, Ct))!.Title);
-        var v4 = (await store.SaveAsync(v3.ToDraft() with { Title = "三稿", AuthorId = 7 }, Ct)).Content!;
-        Assert.Equal(["别人"], (await store.RevisionsAsync(v4.Id, includeAutosaves: true, cancellationToken: Ct)).Where(static r => r.Kind == RevisionKind.Autosave).Select(static r => r.Title));
-        await Assert.ThrowsAsync<ContentException>(() => store.AutosaveAsync(new ContentDraft("post") { Title = "没 ID" }, Ct));
-        await Assert.ThrowsAsync<ContentNotFoundException>(() => store.AutosaveAsync(new ContentDraft("post") { Id = 9999, Title = "没有" }, Ct));
+        Assert.Equal("二稿", (await contents.GetAsync(v3.Id, Ct))!.Title);
+        var v4 = (await contents.SaveAsync(v3.ToDraft() with { Title = "三稿", AuthorId = 7 }, Ct)).Content!;
+        Assert.Equal(["别人"], (await contents.RevisionsAsync(v4.Id, includeAutosaves: true, cancellationToken: Ct)).Where(static r => r.Kind == RevisionKind.Autosave).Select(static r => r.Title));
+        await Assert.ThrowsAsync<ContentException>(() => contents.AutosaveAsync(new ContentDraft("post") { Title = "没 ID" }, Ct));
+        await Assert.ThrowsAsync<ContentNotFoundException>(() => contents.AutosaveAsync(new ContentDraft("post") { Id = 9999, Title = "没有" }, Ct));
 
-        // 恢复到初稿：走完整保存路径，记一条新修订，触发 Restored
+        // —— 步骤：恢复到初稿走完整保存路径，记一条新修订，触发 Restored ——
         factory.Recorder.Clear();
         var first = revisions[2];
-        var restored = (await store.RestoreAsync(v4.Id, first.Id, v4.Version, Ct)).Content!;
+        var restored = (await contents.RestoreAsync(v4.Id, first.Id, v4.Version, Ct)).Content!;
         Assert.Equal("初稿", restored.Title);
         Assert.Equal("一", restored.Body.Blocks[0].GetString("text"));
         Assert.Equal(ContentStatus.Published, restored.Status);
         Assert.Equal(5, restored.SortOrder);
         Assert.Equal(["revision:Manual:初稿", $"restored:{first.Id}:初稿"], factory.Recorder.Events);
-        await Assert.ThrowsAsync<ContentConflictException>(() => store.RestoreAsync(restored.Id, first.Id, v4.Version, Ct));
-        await Assert.ThrowsAsync<ContentNotFoundException>(() => store.RestoreAsync(restored.Id, 9999, restored.Version, Ct));
-        await Assert.ThrowsAsync<ContentNotFoundException>(() => store.RestoreAsync(9999, first.Id, 0, Ct));
+        await Assert.ThrowsAsync<ContentConflictException>(() => contents.RestoreAsync(restored.Id, first.Id, v4.Version, Ct));
+        await Assert.ThrowsAsync<ContentNotFoundException>(() => contents.RestoreAsync(restored.Id, 9999, restored.Version, Ct));
+        await Assert.ThrowsAsync<ContentNotFoundException>(() => contents.RestoreAsync(9999, first.Id, 0, Ct));
 
         // 删内容：修订随之删除
-        Assert.True(await store.DeleteAsync(restored.Id, Ct));
-        Assert.Empty(await store.RevisionsAsync(restored.Id, includeAutosaves: true, cancellationToken: Ct));
-    }
+        Assert.True(await contents.DeleteAsync(restored.Id, Ct));
+        Assert.Empty(await contents.RevisionsAsync(restored.Id, includeAutosaves: true, cancellationToken: Ct));
 
-    [Fact]
-    public async Task 不支持修订的类型不记按类型保留条数()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(TaxonomyPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
-
-        var note = (await store.SaveAsync(new ContentDraft("note") { Title = "便签" }, Ct)).Content!;
-        Assert.Empty(await store.RevisionsAsync(note.Id, cancellationToken: Ct));
-        var ex = await Assert.ThrowsAsync<ContentException>(() => store.AutosaveAsync(note.ToDraft() with { Title = "x" }, Ct));
+        // —— 步骤：不支持修订的类型不记，按类型保留条数 ——
+        var unrevised = (await contents.SaveAsync(new ContentDraft("note") { Title = "便签" }, Ct)).Content!;
+        Assert.Empty(await contents.RevisionsAsync(unrevised.Id, cancellationToken: Ct));
+        var ex = await Assert.ThrowsAsync<ContentException>(() => contents.AutosaveAsync(unrevised.ToDraft() with { Title = "x" }, Ct));
         Assert.Contains("不支持修订", ex.Message, StringComparison.Ordinal);
 
-        var memo = (await store.SaveAsync(new ContentDraft("memo") { Title = "m1" }, Ct)).Content!;
+        var memo = (await contents.SaveAsync(new ContentDraft("memo") { Title = "m1" }, Ct)).Content!;
         for (var i = 2; i <= 5; i++)
         {
-            memo = (await store.SaveAsync(memo.ToDraft() with { Title = $"m{i}" }, Ct)).Content!;
+            memo = (await contents.SaveAsync(memo.ToDraft() with { Title = $"m{i}" }, Ct)).Content!;
         }
 
-        Assert.Equal(["m5", "m4"], (await store.RevisionsAsync(memo.Id, cancellationToken: Ct)).Select(static r => r.Title));
+        Assert.Equal(["m5", "m4"], (await contents.RevisionsAsync(memo.Id, cancellationToken: Ct)).Select(static r => r.Title));
     }
 }
 

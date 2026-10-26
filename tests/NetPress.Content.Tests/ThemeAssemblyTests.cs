@@ -98,7 +98,10 @@ public sealed class CoreNamePlugin : Plugin
     }
 }
 
-/// <summary>主题程序集（父子 <c>Configure</c> 顺序、只放行呈现钩子、程序集加载的错误）、插件登记的 Liquid 扩展、主题预览与切换主题。</summary>
+/// <summary>
+/// 主题程序集（父子 <c>Configure</c> 顺序；只放行呈现钩子与程序集加载的错误都在主题这一步失败）；
+/// 仓库里的主题上：插件登记的 Liquid 扩展、主题预览 cookie、切换主题保留菜单、核心过滤器名不能占用。
+/// </summary>
 public sealed class ThemeAssemblyTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -190,14 +193,18 @@ public sealed class ThemeAssemblyTests
     }
 
     [Fact]
-    public async Task 主题只能挂呈现类钩子()
+    public async Task 主题只能挂呈现类钩子且程序集加载的错误在主题这一步失败()
     {
-        // 主题程序集挂 request.* 钩子：Shell 构建在主题这一步失败，错误带着主题 ID
+        // theme.json 里的 assembly：目录外的路径清单就不合法（主题整个不可见），文件缺失与没有入口类在主题这一步失败
         var themes = await CreateThemesAsync(
             ("good", """{ "id": "good", "name": "Good", "version": "1.0.0" }"""),
-            ("spy", """{ "id": "spy", "name": "Spy", "version": "1.0.0" }"""));
+            ("spy", """{ "id": "spy", "name": "Spy", "version": "1.0.0" }"""),
+            ("bad-path", """{ "id": "bad-path", "name": "Bad path", "version": "1.0.0", "assembly": "../x.dll" }"""),
+            ("bad-missing", """{ "id": "bad-missing", "name": "Bad missing", "version": "1.0.0", "assembly": "missing.dll" }"""),
+            ("bad-sdk", """{ "id": "bad-sdk", "name": "Bad sdk", "version": "1.0.0", "assembly": "Sdk.dll" }"""));
         try
         {
+            File.Copy(typeof(Theme).Assembly.Location, Path.Combine(themes, "bad-sdk", "Sdk.dll"));
             await using var factory = new SiteFactory();
             await using var site = await factory.CreateAsync(
                 [typeof(PostsPlugin)],
@@ -206,63 +213,18 @@ public sealed class ThemeAssemblyTests
                 themes,
                 Ct);
 
-            var result = await site.ShellHost.ReloadAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1, Theme = "spy" }, Ct);
-            Assert.False(result.Succeeded);
-            Assert.Equal(ShellBuildStep.Theme, result.Error!.Step);
-            Assert.Equal("spy", result.Error.PluginId);
-            Assert.Contains("render.*", result.Error.Message, StringComparison.Ordinal);
-            Assert.Contains("request.resolved", result.Error.Message, StringComparison.Ordinal);
+            // —— 步骤：主题程序集挂 request.* 钩子，Shell 构建在主题这一步失败，错误带着主题 ID ——
+            var spy = await Reload(site, "spy");
+            Assert.False(spy.Succeeded);
+            Assert.Equal(ShellBuildStep.Theme, spy.Error!.Step);
+            Assert.Equal("spy", spy.Error.PluginId);
+            Assert.Contains("render.*", spy.Error.Message, StringComparison.Ordinal);
+            Assert.Contains("request.resolved", spy.Error.Message, StringComparison.Ordinal);
 
             // 旧 Shell 继续服务
             Assert.Equal("good", site.Shell.Descriptor.Theme);
-        }
-        finally
-        {
-            TryDelete(themes);
-        }
-    }
 
-    [Fact]
-    public async Task 插件登记Liquid过滤器与标签且核心名不能占用()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(LiquidPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
-
-        await using (var scope = site.CreateScope())
-        {
-            var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
-            var saved = await store.SaveAsync("aurora", "templates/index.liquid", "{% layout 'base' %}<p>{{ 'ab' | double }}</p>{% badge 'new' %}", Ct);
-            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
-        }
-
-        var html = (await site.SendAsync("/", Ct)).Body;
-        Assert.Contains("<p>abab</p>", html, StringComparison.Ordinal);
-        Assert.Contains("<em class=\"badge\">new</em>", html, StringComparison.Ordinal);
-
-        // 核心过滤器名不能占用：插件 Configure 抛异常 → Shell 构建在 Configure 这一步失败
-        var result = await site.ReloadAsync([typeof(PostsPlugin), typeof(LiquidPlugin), typeof(CoreNamePlugin)], Ct);
-        Assert.False(result.Succeeded);
-        Assert.Equal(ShellBuildStep.Configure, result.Error!.Step);
-        Assert.Contains("是核心的，不能占用", result.Error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 主题程序集文件加载的错误()
-    {
-        // theme.json 里的 assembly：目录外的路径清单就不合法（主题整个不可见），文件缺失与没有入口类在主题这一步失败
-        var themes = await CreateThemesAsync(
-            ("good", """{ "id": "good", "name": "Good", "version": "1.0.0" }"""),
-            ("bad-path", """{ "id": "bad-path", "name": "Bad path", "version": "1.0.0", "assembly": "../x.dll" }"""),
-            ("bad-missing", """{ "id": "bad-missing", "name": "Bad missing", "version": "1.0.0", "assembly": "missing.dll" }"""),
-            ("bad-sdk", """{ "id": "bad-sdk", "name": "Bad sdk", "version": "1.0.0", "assembly": "Sdk.dll" }"""));
-        try
-        {
-            File.Copy(typeof(Theme).Assembly.Location, Path.Combine(themes, "bad-sdk", "Sdk.dll"));
-            await using var factory = new SiteFactory();
-            await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, "good", themes, Ct);
-
-            // ../x.dll：清单校验（assembly 不能含 ..）就把主题挡掉了，主题目录里找不到它 → Shell 照常构建，由运行时报告缺主题
+            // —— 步骤：../x.dll 清单校验就把主题挡掉了，主题目录里找不到它，Shell 照常构建，由运行时报告缺主题 ——
             var directory = new ThemeDirectory(Options.Create(new ThemingOptions { Path = themes }));
             Assert.Null(directory.Find("bad-path"));
             Assert.True((await Reload(site, "bad-path")).Succeeded);
@@ -272,6 +234,7 @@ public sealed class ThemeAssemblyTests
             var outside = new ThemeInfo(new ThemeManifest { Id = "bad-path", Name = "Bad path", Version = "1.0.0", Assembly = "../x.dll" }, Path.Combine(themes, "bad-path"));
             Assert.Contains("必须在主题目录里", Assert.Throws<InvalidOperationException>(() => loader.FindEntryType(outside)).Message, StringComparison.Ordinal);
 
+            // —— 步骤：文件缺失与没有入口类 ——
             var missing = await Reload(site, "bad-missing");
             Assert.False(missing.Succeeded);
             Assert.Equal(ShellBuildStep.Theme, missing.Error!.Step);
@@ -291,12 +254,26 @@ public sealed class ThemeAssemblyTests
     }
 
     [Fact]
-    public async Task 预览cookie只对签发用户有效且随Shell重建丢弃()
+    public async Task 插件Liquid扩展预览cookie切换主题保留菜单且核心名不能占用()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(LiquidPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         await SeedAsync(site);
+
+        // —— 步骤：插件登记的 Liquid 过滤器与标签在模板里可用 ——
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+            var saved = await store.SaveAsync("aurora", "templates/index.liquid", "{% layout 'base' %}<p>{{ 'ab' | double }}</p>{% badge 'new' %}", Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        }
+
+        var html = (await site.SendAsync("/", Ct)).Body;
+        Assert.Contains("<p>abab</p>", html, StringComparison.Ordinal);
+        Assert.Contains("<em class=\"badge\">new</em>", html, StringComparison.Ordinal);
+
+        // —— 步骤：预览 cookie 只对签发用户有效，且随 Shell 重建丢弃 ——
         var now = factory.Fixture.Clock.GetUtcNow();
         var adminId = users.Admin.GetUserId()!.Value;
 
@@ -332,16 +309,8 @@ public sealed class ThemeAssemblyTests
         // 当前 Shell 重建：预览 Shell 一并丢弃
         Assert.True((await site.ShellHost.ReloadAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1 }, Ct)).Succeeded);
         Assert.Equal(0, site.ShellHost.PreviewCount);
-    }
 
-    [Fact]
-    public async Task 切换主题保留按位置挂的菜单()
-    {
-        // 菜单按位置存在库里，不随主题走：换主题、换回来都还在
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
-
+        // —— 步骤：菜单按位置存在库里，不随主题走：换主题、换回来都还在 ——
         await using (var scope = site.CreateScope())
         {
             var menus = scope.ServiceProvider.GetRequiredService<IMenuStore>();
@@ -363,6 +332,12 @@ public sealed class ThemeAssemblyTests
 
         Assert.True((await Reload(site, "aurora")).Succeeded);
         await AssertMenuAsync(site);
+
+        // —— 步骤：核心过滤器名不能占用，插件 Configure 抛异常，Shell 构建在 Configure 这一步失败 ——
+        var result = await site.ReloadAsync([typeof(PostsPlugin), typeof(LiquidPlugin), typeof(CoreNamePlugin)], Ct);
+        Assert.False(result.Succeeded);
+        Assert.Equal(ShellBuildStep.Configure, result.Error!.Step);
+        Assert.Contains("是核心的，不能占用", result.Error.Message, StringComparison.Ordinal);
     }
 
     private static async Task AssertMenuAsync(TestSite site)

@@ -9,18 +9,19 @@ using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>邮件子系统（41 第 1 周）：排队与钩子、任务投递、投递目录传输、配置解析、账户邮件模板、找回密码令牌。</summary>
+/// <summary>邮件子系统（41 第 1 周）：排队经任务投到投递目录、发信钩子能改能取消、找回密码令牌；纯单元的配置解析、账户邮件模板与投递失败上报。</summary>
 public sealed class MailTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 发信排进任务队列由工作者写到投递目录()
+    public async Task 发信排队投递钩子改取消与找回密码令牌()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(MailHookPlugin)], cancellationToken: Ct);
         Assert.Contains(MailJobs.Send, site.Shell.Registries.Get<IJobRegistry>().All.Select(static d => d.Type));
 
+        // —— 步骤：发信排进任务队列，由工作者写到投递目录 ——
         MailSendResult result;
         await using (var scope = site.CreateScope())
         {
@@ -51,82 +52,26 @@ public sealed class MailTests
         // 缺省发件人：noreply@站点域名、显示名是站点名
         Assert.Contains("noreply@", eml, StringComparison.Ordinal);
         Assert.Contains("From: ", eml, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 钩子能改能取消没有收件人不发()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(MailHookPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var mailer = scope.ServiceProvider.GetRequiredService<IMailer>();
+        // —— 步骤：钩子能改能取消，没有收件人不发 ——
+        await using var hooked = site.CreateScope();
+        var hookedMailer = hooked.ServiceProvider.GetRequiredService<IMailer>();
 
-        var changed = await mailer.SendAsync(new MailMessage { To = [new MailAddress("a@example.com")], Subject = "原主题", TextBody = "x" }, Ct);
+        var changed = await hookedMailer.SendAsync(new MailMessage { To = [new MailAddress("a@example.com")], Subject = "原主题", TextBody = "x" }, Ct);
         Assert.True(changed.Queued);
-        var job = (await scope.ServiceProvider.GetRequiredService<IJobQueue>().GetAsync(changed.JobId!.Value, Ct))!;
-        Assert.Equal("[改过] 原主题", job.Payload.GetProperty("subject").GetString());
+        var changedJob = (await hooked.ServiceProvider.GetRequiredService<IJobQueue>().GetAsync(changed.JobId!.Value, Ct))!;
+        Assert.Equal("[改过] 原主题", changedJob.Payload.GetProperty("subject").GetString());
 
-        var cancelled = await mailer.SendAsync(new MailMessage { To = [new MailAddress("a@example.com")], Subject = "别发", TextBody = "x" }, Ct);
+        var cancelled = await hookedMailer.SendAsync(new MailMessage { To = [new MailAddress("a@example.com")], Subject = "别发", TextBody = "x" }, Ct);
         Assert.False(cancelled.Queued);
         Assert.Equal("被钩子取消", cancelled.Reason);
 
-        var nobody = await mailer.SendAsync(new MailMessage { To = [new MailAddress(" ")], Subject = "没人", TextBody = "x" }, Ct);
+        var nobody = await hookedMailer.SendAsync(new MailMessage { To = [new MailAddress(" ")], Subject = "没人", TextBody = "x" }, Ct);
         Assert.False(nobody.Queued);
         Assert.Equal("没有收件人", nobody.Reason);
-    }
 
-    [Fact]
-    public async Task 投递失败报钩子并抛出让队列重试()
-    {
-        var hooks = new RecordingHooks();
-        var transport = new FailingTransport();
-        var handler = new SendMailHandler(transport, hooks, NullLogger<SendMailHandler>.Instance);
-        var message = new MailMessage { To = [new MailAddress("a@example.com")], Subject = "s", TextBody = "b", Kind = "k" };
-        await Assert.ThrowsAsync<IOException>(() => handler.HandleAsync(message, new JobContext { Job = null!, Services = null!, Attempt = MailJobs.MaxAttempts, CancellationToken = Ct }));
-        var failed = Assert.IsType<MailFailed>(Assert.Single(hooks.Events));
-        Assert.Equal(MailJobs.MaxAttempts, failed.Attempt);
-        Assert.True(failed.Final);
-        Assert.Equal("连不上", failed.Error);
-    }
-
-    [Fact]
-    public void 配置解析主机端口与传输名()
-    {
-        Assert.Equal("none", new MailOptions().TransportName);
-        Assert.Equal("pickup", new MailOptions { PickupDirectory = "x", Host = "smtp.example.com" }.TransportName);
-        var aspire = new MailOptions { Host = "tcp://localhost:54321" };
-        Assert.Equal(("localhost", 54321, "smtp"), (aspire.ResolvedHost, aspire.ResolvedPort, aspire.TransportName));
-        var pair = new MailOptions { Host = "mail.example.com:2525" };
-        Assert.Equal(("mail.example.com", 2525), (pair.ResolvedHost, pair.ResolvedPort));
-        var plain = new MailOptions { Host = "mail.example.com", Port = 465 };
-        Assert.Equal(("mail.example.com", 465), (plain.ResolvedHost, plain.ResolvedPort));
-        var ipv6 = new MailOptions { Host = "[::1]" };
-        Assert.Equal(("[::1]", 587), (ipv6.ResolvedHost, ipv6.ResolvedPort));
-    }
-
-    [Fact]
-    public void 账户邮件模板带站点名用户名与链接()
-    {
-        var site = new SiteInfo("我的站", null, "https://example.com", "zh-CN", "Asia/Shanghai");
-        var user = new User { Id = 7, UserName = "zhou", DisplayName = "周以宁", Email = "zhou@example.com", Slug = "zhou", CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch, Version = 1 };
-        var reset = AccountMail.PasswordReset(site, user, "https://example.com/account/reset-password?uid=7&token=t");
-        Assert.Equal("[我的站] 密码重置", reset.Subject);
-        Assert.Equal("password-reset", reset.Kind);
-        Assert.Equal("zhou@example.com", Assert.Single(reset.To).Address);
-        Assert.Contains("用户名：zhou", reset.TextBody, StringComparison.Ordinal);
-        Assert.Contains("token=t", reset.TextBody, StringComparison.Ordinal);
-        Assert.Equal("new-user", AccountMail.NewUser(site, user, "https://example.com/x").Kind);
-        Assert.Contains("https://example.com/admin/login", AccountMail.NewUser(site, user, "https://example.com/x").TextBody, StringComparison.Ordinal);
-        Assert.Equal("password-changed", AccountMail.PasswordChanged(site, user).Kind);
-    }
-
-    [Fact]
-    public async Task 找回密码的令牌一次有效改完密码报钩子且旧会话失效()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(MailHookPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+        // —— 步骤：找回密码的令牌一次有效，改完密码报钩子且旧会话失效 ——
+        var users = hooked.ServiceProvider.GetRequiredService<IUserDirectory>();
         var created = await users.SaveAsync(new UserDraft { UserName = "lin", Email = "lin@example.com", DisplayName = "林舟", Roles = ["author"] }, "Old-Pass-2026", Ct);
         Assert.False(created.Vetoed, string.Join("；", created.Messages));
         var id = created.User!.Id;
@@ -147,8 +92,48 @@ public sealed class MailTests
         Assert.Null(await users.CheckPasswordAsync("lin", "Old-Pass-2026", Ct));
         // 令牌只能用一次
         Assert.True((await users.ResetPasswordAsync(id, token, "Third-Pass-2026", Ct)).Vetoed);
-        var changed = Assert.Single(factory.Recorder.Events, static e => e.StartsWith("password-changed:", StringComparison.Ordinal));
-        Assert.Equal("password-changed:lin:reset", changed);
+        var passwordChanged = Assert.Single(factory.Recorder.Events, static e => e.StartsWith("password-changed:", StringComparison.Ordinal));
+        Assert.Equal("password-changed:lin:reset", passwordChanged);
+    }
+
+    [Fact]
+    public async Task 配置解析账户邮件模板与投递失败上报()
+    {
+        // —— 步骤：配置解析主机、端口与传输名 ——
+        Assert.Equal("none", new MailOptions().TransportName);
+        Assert.Equal("pickup", new MailOptions { PickupDirectory = "x", Host = "smtp.example.com" }.TransportName);
+        var aspire = new MailOptions { Host = "tcp://localhost:54321" };
+        Assert.Equal(("localhost", 54321, "smtp"), (aspire.ResolvedHost, aspire.ResolvedPort, aspire.TransportName));
+        var pair = new MailOptions { Host = "mail.example.com:2525" };
+        Assert.Equal(("mail.example.com", 2525), (pair.ResolvedHost, pair.ResolvedPort));
+        var plain = new MailOptions { Host = "mail.example.com", Port = 465 };
+        Assert.Equal(("mail.example.com", 465), (plain.ResolvedHost, plain.ResolvedPort));
+        var ipv6 = new MailOptions { Host = "[::1]" };
+        Assert.Equal(("[::1]", 587), (ipv6.ResolvedHost, ipv6.ResolvedPort));
+
+        // —— 步骤：账户邮件模板带站点名、用户名与链接 ——
+        var site = new SiteInfo("我的站", null, "https://example.com", "zh-CN", "Asia/Shanghai");
+        var user = new User { Id = 7, UserName = "zhou", DisplayName = "周以宁", Email = "zhou@example.com", Slug = "zhou", CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch, Version = 1 };
+        var reset = AccountMail.PasswordReset(site, user, "https://example.com/account/reset-password?uid=7&token=t");
+        Assert.Equal("[我的站] 密码重置", reset.Subject);
+        Assert.Equal("password-reset", reset.Kind);
+        Assert.Equal("zhou@example.com", Assert.Single(reset.To).Address);
+        Assert.Contains("用户名：zhou", reset.TextBody, StringComparison.Ordinal);
+        Assert.Contains("token=t", reset.TextBody, StringComparison.Ordinal);
+        Assert.Equal("new-user", AccountMail.NewUser(site, user, "https://example.com/x").Kind);
+        Assert.Contains("https://example.com/admin/login", AccountMail.NewUser(site, user, "https://example.com/x").TextBody, StringComparison.Ordinal);
+        Assert.Equal("password-changed", AccountMail.PasswordChanged(site, user).Kind);
+
+        // —— 步骤：投递失败报钩子并抛出让队列重试 ——
+        var hooks = new RecordingHooks();
+        var transport = new FailingTransport();
+        var handler = new SendMailHandler(transport, hooks, NullLogger<SendMailHandler>.Instance);
+        var message = new MailMessage { To = [new MailAddress("a@example.com")], Subject = "s", TextBody = "b", Kind = "k" };
+        await Assert.ThrowsAsync<IOException>(() => handler.HandleAsync(message, new JobContext { Job = null!, Services = null!, Attempt = MailJobs.MaxAttempts, CancellationToken = Ct }));
+        var failed = Assert.IsType<MailFailed>(Assert.Single(hooks.Events));
+        Assert.Equal(MailJobs.MaxAttempts, failed.Attempt);
+        Assert.True(failed.Final);
+        Assert.Equal("连不上", failed.Error);
     }
 
     private sealed class FailingTransport : IMailTransport

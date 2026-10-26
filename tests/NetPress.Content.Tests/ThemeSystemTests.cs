@@ -22,18 +22,43 @@ public sealed class RegionWidgetPlugin : Plugin
     }
 }
 
+/// <summary>主题系统：主题模板文件清单、用户覆盖层优先并立即生效（经存储与 API）、区域内容与区域钩子、次级查询 / 样板 / 表单 / 过滤器；子主题覆盖父主题；翻译表按站点区域性合并。</summary>
 public sealed class ThemeSystemTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 用户覆盖层优先并立即生效()
+    public async Task 模板清单用户覆盖层区域与次级查询样板表单过滤器()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin), typeof(RegionWidgetPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         await SeedAsync(site);
 
+        // —— 步骤：主题模板文件清单 ——
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+            Assert.False((await store.SaveAsync("aurora", "templates/single.liquid", "{% layout 'base' %}<p>覆盖</p>", Ct)).Vetoed);
+        }
+
+        var files = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/files", users.Admin, cancellationToken: Ct))
+            .EnumerateArray()
+            .ToDictionary(static e => e.GetProperty("path").GetString()!, static e => (e.GetProperty("layer").GetString(), e.GetProperty("overridden").GetBoolean()), StringComparer.Ordinal);
+        Assert.Equal(("theme", true), files["templates/single.liquid"]);      // 主题自己的，已被覆盖
+        Assert.Equal(("theme", false), files["layouts/base.liquid"]);
+        Assert.Equal(("theme", false), files["parts/header.liquid"]);
+        Assert.Equal(("core", false), files["templates/search.liquid"]);      // aurora 没有，来自核心兜底
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/nope/files", users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/files", users.Subscriber, cancellationToken: Ct)).StatusCode);
+
+        // 删掉这条覆盖，下面从主题自己的模板开始
+        await using (var scope = site.CreateScope())
+        {
+            Assert.True(await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().DeleteAsync("aurora", "templates/single.liquid", Ct));
+        }
+
+        // —— 步骤：用户覆盖层优先并立即生效 ——
         Assert.Contains("<article", (await site.SendAsync("/hello-world", Ct)).Body, StringComparison.Ordinal);
 
         // 校验：解析错误、不允许的路径、布局缺 head 都拒绝；raw 只是提示
@@ -42,7 +67,6 @@ public sealed class ThemeSystemTests
             var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
             Assert.Contains("模板无法解析", (await store.SaveAsync("aurora", "templates/single.liquid", "{% if %}", Ct)).Messages[0], StringComparison.Ordinal);
             Assert.Contains("路径只能是", (await store.SaveAsync("aurora", "../x.liquid", "x", Ct)).Messages[0], StringComparison.Ordinal);
-            Assert.Contains("assets/x.liquid", "assets/x.liquid", StringComparison.Ordinal);
             Assert.True((await store.SaveAsync("aurora", "assets/x.liquid", "x", Ct)).Vetoed);
             var layout = await store.SaveAsync("aurora", "layouts/base.liquid", "<html>{% renderbody %}</html>", Ct);
             Assert.Equal(["布局必须有 {% head %}", "布局必须有 {% footer %}"], layout.Messages);
@@ -86,79 +110,8 @@ public sealed class ThemeSystemTests
         Assert.True((await site.ReloadAsync([typeof(PostsPlugin), typeof(ApiPlugin), typeof(RegionWidgetPlugin)], Ct)).Succeeded);
         Assert.Contains("首页覆盖", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
         Assert.Equal(2, site.Shell.Services.GetRequiredService<ThemeRuntime>().Overrides.Count);
-    }
 
-    [Fact]
-    public async Task 主题模板文件清单()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        await using (var scope = site.CreateScope())
-        {
-            var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
-            Assert.False((await store.SaveAsync("aurora", "templates/single.liquid", "{% layout 'base' %}<p>覆盖</p>", Ct)).Vetoed);
-        }
-
-        var files = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/files", users.Admin, cancellationToken: Ct))
-            .EnumerateArray()
-            .ToDictionary(static e => e.GetProperty("path").GetString()!, static e => (e.GetProperty("layer").GetString(), e.GetProperty("overridden").GetBoolean()), StringComparer.Ordinal);
-        Assert.Equal(("theme", true), files["templates/single.liquid"]);      // 主题自己的，已被覆盖
-        Assert.Equal(("theme", false), files["layouts/base.liquid"]);
-        Assert.Equal(("theme", false), files["parts/header.liquid"]);
-        Assert.Equal(("core", false), files["templates/search.liquid"]);      // aurora 没有，来自核心兜底
-        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/nope/files", users.Admin, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/files", users.Subscriber, cancellationToken: Ct)).StatusCode);
-    }
-
-    [Fact]
-    public async Task 子主题覆盖父主题的模板与片段()
-    {
-        var themes = Path.Combine(Path.GetTempPath(), "netpress-tests", $"themes-{Guid.NewGuid():N}");
-        CopyDirectory(Path.Combine(SiteFactory.ThemesPath, "aurora"), Path.Combine(themes, "aurora"));
-        Directory.CreateDirectory(Path.Combine(themes, "child", "templates"));
-        Directory.CreateDirectory(Path.Combine(themes, "child", "parts"));
-        await File.WriteAllTextAsync(Path.Combine(themes, "child", "theme.json"), """{ "id": "child", "name": "Child", "version": "0.1.0", "parent": "aurora", "regions": { "hero": "首屏" } }""", Ct);
-        await File.WriteAllTextAsync(Path.Combine(themes, "child", "templates", "single.liquid"), "{% layout 'base' %}<p class=\"child\">CHILD {{ content.title }}</p>{% region 'hero' %}", Ct);
-        await File.WriteAllTextAsync(Path.Combine(themes, "child", "parts", "footer.liquid"), "<footer class=\"child-footer\">子主题页脚 {% region 'footer-widgets' %}</footer>", Ct);
-        try
-        {
-            await using var factory = new SiteFactory();
-            await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, "child", themes, Ct);
-            await SeedAsync(site);
-            var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
-            Assert.Equal(["child", "aurora"], runtime.Chain.Select(static t => t.Id));
-            Assert.Equal(["footer-widgets", "hero", "sidebar"], runtime.CreateThemeView().Regions.Keys.Order(StringComparer.Ordinal));
-
-            var single = await site.SendAsync("/hello-world", Ct);
-            Assert.Contains("CHILD Hello World", single.Body, StringComparison.Ordinal);
-            Assert.Contains("site-header", single.Body, StringComparison.Ordinal);        // 父主题的页眉
-            Assert.Contains("child-footer", single.Body, StringComparison.Ordinal);       // 子主题的页脚
-            Assert.Contains("np-region-hero", single.Body, StringComparison.Ordinal);     // 子主题声明的区域
-            Assert.Contains("<article", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);   // 首页仍是父主题的
-
-            // 子主题的覆盖层按主题 ID 存：给父主题的覆盖对子主题也生效（子主题没覆盖那个文件时）
-            await using var scope = site.CreateScope();
-            var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
-            Assert.False((await store.SaveAsync("aurora", "templates/index.liquid", "{% layout 'base' %}<p>父主题覆盖的首页</p>", Ct)).Vetoed);
-            Assert.Contains("父主题覆盖的首页", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-            Assert.False((await store.SaveAsync("child", "templates/index.liquid", "{% layout 'base' %}<p>子主题覆盖的首页</p>", Ct)).Vetoed);
-            Assert.Contains("子主题覆盖的首页", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-        }
-        finally
-        {
-            Directory.Delete(themes, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task 区域内容与区域钩子()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin), typeof(RegionWidgetPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        await SeedAsync(site);
-
+        // —— 步骤：区域内容与区域钩子 ——
         // 空区域：容器在，插件钩子的小工具在
         var empty = (await site.SendAsync("/", Ct)).Body;
         Assert.Contains("<div class=\"np-region np-region-footer-widgets\" data-region=\"footer-widgets\"><span class=\"widget\">插件小工具</span></div>", empty, StringComparison.Ordinal);
@@ -178,20 +131,14 @@ public sealed class ThemeSystemTests
 
         // 经 API：没声明的区域 400；保存后立即生效；删除
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/regions/nope", new { text = "x" }, users.Admin, cancellationToken: Ct)).StatusCode);
-        var put = await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/regions/footer-widgets", new { text = "API 小工具" }, users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, put.StatusCode);
+        var region = await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/regions/footer-widgets", new { text = "API 小工具" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, region.StatusCode);
         Assert.Contains("<p>API 小工具</p>", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
         Assert.Equal("footer-widgets", ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/regions/footer-widgets", users.Admin, cancellationToken: Ct)).GetProperty("region").GetString());
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", "/api/v1/admin/themes/aurora/regions/footer-widgets", null, users.Admin, cancellationToken: Ct)).StatusCode);
         Assert.DoesNotContain("API 小工具", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 次级查询样板表单与过滤器()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin), typeof(RegionWidgetPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
+        // —— 步骤：次级查询、样板、表单与过滤器 ——
         long firstId;
         await using (var scope = site.CreateScope())
         {
@@ -237,6 +184,46 @@ public sealed class ThemeSystemTests
         Assert.Contains("<!-- np-form: missing 未登记 -->", body, StringComparison.Ordinal);
         Assert.Contains("[<input type=\"hidden\" name=\"__RequestVerificationToken\"", body, StringComparison.Ordinal);
         Assert.Contains("hello-world|6|1|&quot;主题站&quot;|2", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 子主题覆盖父主题的模板与片段()
+    {
+        var themes = Path.Combine(Path.GetTempPath(), "netpress-tests", $"themes-{Guid.NewGuid():N}");
+        CopyDirectory(Path.Combine(SiteFactory.ThemesPath, "aurora"), Path.Combine(themes, "aurora"));
+        Directory.CreateDirectory(Path.Combine(themes, "child", "templates"));
+        Directory.CreateDirectory(Path.Combine(themes, "child", "parts"));
+        await File.WriteAllTextAsync(Path.Combine(themes, "child", "theme.json"), """{ "id": "child", "name": "Child", "version": "0.1.0", "parent": "aurora", "regions": { "hero": "首屏" } }""", Ct);
+        await File.WriteAllTextAsync(Path.Combine(themes, "child", "templates", "single.liquid"), "{% layout 'base' %}<p class=\"child\">CHILD {{ content.title }}</p>{% region 'hero' %}", Ct);
+        await File.WriteAllTextAsync(Path.Combine(themes, "child", "parts", "footer.liquid"), "<footer class=\"child-footer\">子主题页脚 {% region 'footer-widgets' %}</footer>", Ct);
+        try
+        {
+            await using var factory = new SiteFactory();
+            await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, "child", themes, Ct);
+            await SeedAsync(site);
+            var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+            Assert.Equal(["child", "aurora"], runtime.Chain.Select(static t => t.Id));
+            Assert.Equal(["footer-widgets", "hero", "sidebar"], runtime.CreateThemeView().Regions.Keys.Order(StringComparer.Ordinal));
+
+            var single = await site.SendAsync("/hello-world", Ct);
+            Assert.Contains("CHILD Hello World", single.Body, StringComparison.Ordinal);
+            Assert.Contains("site-header", single.Body, StringComparison.Ordinal);        // 父主题的页眉
+            Assert.Contains("child-footer", single.Body, StringComparison.Ordinal);       // 子主题的页脚
+            Assert.Contains("np-region-hero", single.Body, StringComparison.Ordinal);     // 子主题声明的区域
+            Assert.Contains("<article", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);   // 首页仍是父主题的
+
+            // 子主题的覆盖层按主题 ID 存：给父主题的覆盖对子主题也生效（子主题没覆盖那个文件时）
+            await using var scope = site.CreateScope();
+            var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+            Assert.False((await store.SaveAsync("aurora", "templates/index.liquid", "{% layout 'base' %}<p>父主题覆盖的首页</p>", Ct)).Vetoed);
+            Assert.Contains("父主题覆盖的首页", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+            Assert.False((await store.SaveAsync("child", "templates/index.liquid", "{% layout 'base' %}<p>子主题覆盖的首页</p>", Ct)).Vetoed);
+            Assert.Contains("子主题覆盖的首页", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(themes, recursive: true);
+        }
     }
 
     [Fact]

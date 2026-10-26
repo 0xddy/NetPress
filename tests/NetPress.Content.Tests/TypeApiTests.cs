@@ -4,18 +4,19 @@ using NetPress.Modules.Posts;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary><c>/api/v1/types</c>、<c>/api/v1/taxonomies</c> 与 <c>/api/v1/me</c> 的能力列表：后台靠它们生成侧栏、表单与按钮。</summary>
+/// <summary><c>/api/v1/types</c>、<c>/api/v1/taxonomies</c>、<c>/api/v1/me</c> 与按状态计数端点：后台靠它们生成侧栏、表单与按钮。</summary>
 public sealed class TypeApiTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 类型注册表端点给出类型字段分类法状态与字段类型()
+    public async Task 类型分类法当前用户与按状态计数端点()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
 
+        // —— 步骤：类型注册表端点给出类型、字段、分类法、状态与字段类型 ——
         // 匿名 401；任何登录用户（订阅者）都能读
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/types", cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/types/post", cancellationToken: Ct)).StatusCode);
@@ -92,15 +93,8 @@ public sealed class TypeApiTests
         Assert.True(openApi.TryGetProperty("/api/v1/types", out _));
         Assert.True(openApi.TryGetProperty("/api/v1/types/{type}", out _));
         Assert.True(openApi.TryGetProperty("/api/v1/taxonomies", out _));
-    }
 
-    [Fact]
-    public async Task 当前用户响应带能力列表()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
+        // —— 步骤：当前用户响应带能力列表 ——
         var admin = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/me", users.Admin, cancellationToken: Ct));
         Assert.Equal("admin", admin.GetProperty("userName").GetString());
         var adminCapabilities = Strings(admin.GetProperty("capabilities"));
@@ -112,15 +106,8 @@ public sealed class TypeApiTests
         Assert.DoesNotContain("content:post:edit_others", author);
 
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", cancellationToken: Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 按状态计数端点含非公开状态并按能力限定范围()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
+        // —— 步骤：按状态计数端点含非公开状态，并按能力限定范围 ——
         // 作者两篇（一篇已发布、一篇草稿），编辑一篇待审
         foreach (var (title, status, user) in new[] { ("作者的已发布", "published", users.Author), ("作者的草稿", "draft", users.Author), ("编辑的待审", "pending", users.Editor) })
         {

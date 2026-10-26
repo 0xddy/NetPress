@@ -27,13 +27,15 @@ public sealed class SettingHookPlugin : Plugin
     private static string Raw(JsonElement? value) => value?.GetRawText() ?? "-";
 }
 
+/// <summary>主题样式：纯单元的分层合并、令牌编译与全局样式表三级规则；站点上的主题选项 / 变体管理端点与设置存储变更钩子；运行时变体、样式表端点与主题设置的校验 / 归一化 / 持久化。</summary>
 public sealed class ThemeStyleTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void 分层合并对象深度合并数组按slug合并()
+    public void 分层合并令牌编译与全局样式表三级规则()
     {
+        // —— 步骤：分层合并，对象深度合并、数组按 slug 合并 ——
         var a = Element("""
             { "color": { "palette": [ { "slug": "primary", "value": "#111" }, { "slug": "text", "value": "#222" } ], "custom": true },
               "layout": { "contentSize": "720px" }, "spacing": { "scale": [ "4px", "8px" ] }, "scalar": "a" }
@@ -59,11 +61,8 @@ public sealed class ThemeStyleTests
         Assert.Equal(Slugs(StyleMerge.Merge([a, b]), "color.palette"), Slugs(StyleMerge.Merge([a, null, b]), "color.palette"));
         Assert.Null(StyleMerge.Merge([null, null]));
         Assert.Null(StyleMerge.Merge([Element("[1,2]"), null]));
-    }
 
-    [Fact]
-    public void 令牌编译与清洗()
-    {
+        // —— 步骤：令牌编译与清洗 ——
         var css = TokenCss.Compile(Element("""
             { "color": { "palette": [ { "slug": "primary", "value": "#2f5fd0" }, { "slug": "Bad", "value": "#fff" } ] },
               "typography": { "fontFamilies": [ { "slug": "body", "value": "serif" } ], "fontSizes": [ { "slug": "md", "value": "1rem" } ] },
@@ -92,11 +91,8 @@ public sealed class ThemeStyleTests
         Assert.False(TokenCss.IsSlug("Primary"));
         Assert.False(TokenCss.IsSlug("a_b"));
         Assert.False(TokenCss.IsSlug(""));
-    }
 
-    [Fact]
-    public void 全局样式表编译三级规则()
-    {
+        // —— 步骤：全局样式表编译三级规则 ——
         var settings = Element("""
             { "color": { "palette": [ { "slug": "primary", "value": "#2f5fd0" }, { "slug": "surface", "value": "#ffffff" }, { "slug": "text", "value": "#1f2328" } ] },
               "typography": { "fontSizes": [ { "slug": "md", "value": "1rem" }, { "slug": "xl", "value": "1.75rem" } ] } }
@@ -108,7 +104,7 @@ public sealed class ThemeStyleTests
               "blocks": { "core/quote": { "borderLeft": "4px solid primary", "shadowy": "x" }, "acme/card": { "padding": "1rem;}</style>" } } }
             """);
 
-        var css = StyleCss.Compile(styles, settings)!;
+        var stylesCss = StyleCss.Compile(styles, settings)!;
 
         Assert.Equal(
             "body{background-color:var(--np-color-surface);color:var(--np-color-text);font-size:var(--np-font-size-md)}\n"
@@ -116,12 +112,12 @@ public sealed class ThemeStyleTests
             + "h1{font-size:var(--np-font-size-xl)}\n"
             + "blockquote{border-left:4px solid var(--np-color-primary)}\n"
             + ".np-block-acme-card{padding:1rem/style}\n",
-            css);
+            stylesCss);
 
-        var hash = StyleCss.Hash(css);
+        var hash = StyleCss.Hash(stylesCss);
         Assert.Equal(16, hash.Length);
-        Assert.True(hash.All(static c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f'));
-        Assert.NotEqual(hash, StyleCss.Hash(css + "p{margin:0}"));
+        Assert.True(hash.All(static ch => char.IsAsciiDigit(ch) || ch is >= 'a' and <= 'f'));
+        Assert.NotEqual(hash, StyleCss.Hash(stylesCss + "p{margin:0}"));
 
         Assert.Null(StyleCss.Compile(null, settings));
         Assert.Null(StyleCss.Compile(Element("{}"), settings));
@@ -132,12 +128,78 @@ public sealed class ThemeStyleTests
     }
 
     [Fact]
-    public async Task 运行时的变体与用户全局样式()
+    public async Task 主题选项变体管理端点与设置存储变更钩子()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SettingHookPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        await SeedAsync(site);
+
+        // —— 步骤：主题选项与变体的管理端点 ——
+        var options = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/options", users.Admin, cancellationToken: Ct));
+        Assert.Equal(7, options.GetProperty("declarations").GetArrayLength());
+        Assert.True(options.GetProperty("effective").GetProperty("showAuthorBox").GetBoolean());
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/options", users.Subscriber, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/nope/options", users.Admin, cancellationToken: Ct)).StatusCode);
+
+        var put = await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/options", new { values = new { showAuthorBox = false, listStyle = "list" } }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, put.StatusCode);
+        var effective = ApiClient.Json(put).GetProperty("effective");
+        Assert.Equal("list", effective.GetProperty("listStyle").GetString());
+        Assert.False(effective.GetProperty("showAuthorBox").GetBoolean());
+
+        var rejected = await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/options", new { values = new { listStyle = "grid" } }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejected.StatusCode);
+        Assert.NotEqual(0, ApiClient.Json(rejected).GetProperty("errors").GetArrayLength());
+
+        var variations = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/variations", users.Admin, cancellationToken: Ct));
+        Assert.Equal(1, variations.GetArrayLength());
+        Assert.Equal("dark", variations[0].GetProperty("id").GetString());
+        Assert.False(variations[0].GetProperty("active").GetBoolean());
+
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/settings", new { variation = "dark" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var after = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/variations", users.Admin, cancellationToken: Ct));
+        Assert.True(after[0].GetProperty("active").GetBoolean());
+        Assert.Contains("--np-color-primary:#8ab4f8", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", "/api/v1/admin/themes/aurora/settings", null, users.Admin, cancellationToken: Ct)).StatusCode);
+        var cleared = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/settings", users.Admin, cancellationToken: Ct));
+        Assert.False(cleared.TryGetProperty("variation", out var variation) && variation.ValueKind is not JsonValueKind.Null);
+
+        // —— 步骤：设置存储的读写与变更钩子 ——
+        await using var scope = site.CreateScope();
+        var settings = scope.ServiceProvider.GetRequiredService<ISettingStore>();
+
+        await settings.SaveAsync("acme.test", Element("""{"a":1}"""), cancellationToken: Ct);
+        Assert.Equal(1, (await settings.GetAsync("acme.test", Ct))!.Value.GetProperty("a").GetInt32());
+        Assert.Equal(["changed:acme.test:->{\"a\":1}"], factory.Recorder.Events);
+
+        await settings.SaveAsync("acme.test", Element("""{"a":2}"""), cancellationToken: Ct);
+        Assert.Equal("changed:acme.test:{\"a\":1}>{\"a\":2}", factory.Recorder.Events[1]);
+
+        Assert.True(await settings.DeleteAsync("acme.test", Ct));
+        Assert.Equal("changed:acme.test:{\"a\":2}>-", factory.Recorder.Events[2]);
+        Assert.Null(await settings.GetAsync("acme.test", Ct));
+        Assert.False(await settings.DeleteAsync("acme.test", Ct));
+
+        _ = await Assert.ThrowsAsync<ArgumentException>(() => settings.SaveAsync("Bad Key", Element("""{"a":1}"""), cancellationToken: Ct));
+
+        // 类型化读取：主题设置就存在同一张表里
+        var themes = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+        Assert.False((await themes.SaveAsync("aurora", new ThemeSettings { Variation = "dark" }, Ct)).Vetoed);
+        var stored = await settings.GetAsync("netpress.theme.aurora", ThemeSettingsJsonContext.Default.ThemeSettings, Ct);
+        Assert.Equal("dark", stored!.Variation);
+    }
+
+    [Fact]
+    public async Task 运行时变体用户全局样式样式表端点与主题设置校验持久化()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await SeedAsync(site);
         var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
 
+        // —— 步骤：运行时的变体与用户全局样式 ——
         var dark = Assert.Single(runtime.Variations);
         Assert.Equal("dark", dark.Id);
         Assert.Equal("深色", dark.Title);
@@ -167,15 +229,9 @@ public sealed class ThemeStyleTests
         });
         Assert.Contains("--np-color-primary:#ff0000", runtime.TokensCss!, StringComparison.Ordinal);
         Assert.Contains("--np-color-surface:#0d1117", runtime.TokensCss!, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 样式表端点按哈希长期缓存()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
-        var hash = site.Shell.Services.GetRequiredService<ThemeRuntime>().StylesHash!;
+        // —— 步骤：样式表端点按哈希长期缓存 ——
+        var hash = runtime.StylesHash!;
 
         Assert.Contains($"<link rel=\"stylesheet\" id=\"np-styles\" href=\"/_themes/_styles/{hash}.css\">", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
 
@@ -186,15 +242,8 @@ public sealed class ThemeStyleTests
         Assert.Contains("body{", css.Body, StringComparison.Ordinal);
 
         Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync("/_themes/_styles/0000000000000000.css", Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 主题设置的校验归一化与持久化()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
-
+        // —— 步骤：主题设置的校验、归一化与持久化 ——
         await using (var scope = site.CreateScope())
         {
             var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
@@ -270,9 +319,9 @@ public sealed class ThemeStyleTests
             Assert.False((await templates.SaveAsync("aurora", "templates/index.liquid", "{% layout 'base' %}[{{ theme.options.showAuthorBox }}|{{ theme.options.heroText }}|{{ theme.variation }}]", Ct)).Vetoed);
         }
 
-        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
-        Assert.False(Assert.IsType<bool>(runtime.OptionValues["showAuthorBox"]));
-        Assert.Equal("dark", runtime.ActiveVariation);
+        var current = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+        Assert.False(Assert.IsType<bool>(current.OptionValues["showAuthorBox"]));
+        Assert.Equal("dark", current.ActiveVariation);
         Assert.Contains("[false|首页标语|dark]", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
 
         // Shell 重建后设置仍在（从库里装回新运行时）
@@ -281,75 +330,6 @@ public sealed class ThemeStyleTests
         Assert.Equal("dark", rebuilt.ActiveVariation);
         Assert.False(Assert.IsType<bool>(rebuilt.OptionValues["showAuthorBox"]));
         Assert.Contains("[false|首页标语|dark]", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 设置存储的读写与变更钩子()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SettingHookPlugin)], cancellationToken: Ct);
-
-        await using var scope = site.CreateScope();
-        var settings = scope.ServiceProvider.GetRequiredService<ISettingStore>();
-
-        await settings.SaveAsync("acme.test", Element("""{"a":1}"""), cancellationToken: Ct);
-        Assert.Equal(1, (await settings.GetAsync("acme.test", Ct))!.Value.GetProperty("a").GetInt32());
-        Assert.Equal(["changed:acme.test:->{\"a\":1}"], factory.Recorder.Events);
-
-        await settings.SaveAsync("acme.test", Element("""{"a":2}"""), cancellationToken: Ct);
-        Assert.Equal("changed:acme.test:{\"a\":1}>{\"a\":2}", factory.Recorder.Events[1]);
-
-        Assert.True(await settings.DeleteAsync("acme.test", Ct));
-        Assert.Equal("changed:acme.test:{\"a\":2}>-", factory.Recorder.Events[2]);
-        Assert.Null(await settings.GetAsync("acme.test", Ct));
-        Assert.False(await settings.DeleteAsync("acme.test", Ct));
-
-        _ = await Assert.ThrowsAsync<ArgumentException>(() => settings.SaveAsync("Bad Key", Element("""{"a":1}"""), cancellationToken: Ct));
-
-        // 类型化读取：主题设置就存在同一张表里
-        var themes = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
-        Assert.False((await themes.SaveAsync("aurora", new ThemeSettings { Variation = "dark" }, Ct)).Vetoed);
-        var stored = await settings.GetAsync("netpress.theme.aurora", ThemeSettingsJsonContext.Default.ThemeSettings, Ct);
-        Assert.Equal("dark", stored!.Variation);
-    }
-
-    [Fact]
-    public async Task 主题选项与变体的管理端点()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        await SeedAsync(site);
-
-        var options = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/options", users.Admin, cancellationToken: Ct));
-        Assert.Equal(7, options.GetProperty("declarations").GetArrayLength());
-        Assert.True(options.GetProperty("effective").GetProperty("showAuthorBox").GetBoolean());
-        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/options", users.Subscriber, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/nope/options", users.Admin, cancellationToken: Ct)).StatusCode);
-
-        var put = await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/options", new { values = new { showAuthorBox = false, listStyle = "list" } }, users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, put.StatusCode);
-        var effective = ApiClient.Json(put).GetProperty("effective");
-        Assert.Equal("list", effective.GetProperty("listStyle").GetString());
-        Assert.False(effective.GetProperty("showAuthorBox").GetBoolean());
-
-        var rejected = await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/options", new { values = new { listStyle = "grid" } }, users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejected.StatusCode);
-        Assert.NotEqual(0, ApiClient.Json(rejected).GetProperty("errors").GetArrayLength());
-
-        var variations = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/variations", users.Admin, cancellationToken: Ct));
-        Assert.Equal(1, variations.GetArrayLength());
-        Assert.Equal("dark", variations[0].GetProperty("id").GetString());
-        Assert.False(variations[0].GetProperty("active").GetBoolean());
-
-        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/settings", new { variation = "dark" }, users.Admin, cancellationToken: Ct)).StatusCode);
-        var after = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/variations", users.Admin, cancellationToken: Ct));
-        Assert.True(after[0].GetProperty("active").GetBoolean());
-        Assert.Contains("--np-color-primary:#8ab4f8", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-
-        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", "/api/v1/admin/themes/aurora/settings", null, users.Admin, cancellationToken: Ct)).StatusCode);
-        var cleared = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/settings", users.Admin, cancellationToken: Ct));
-        Assert.False(cleared.TryGetProperty("variation", out var variation) && variation.ValueKind is not JsonValueKind.Null);
     }
 
     private static JsonElement Element(string json)

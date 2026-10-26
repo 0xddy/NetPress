@@ -42,17 +42,20 @@ public sealed class EventsCapabilityPlugin : Plugin
     }
 }
 
-public sealed class CapabilityRegistryTests
+/// <summary>身份与授权：能力注册表按类型声明生成内容与分类法能力并默认授予，角色目录里核心角色照注册表授予、插件启用时授予自己的能力、自定义角色可建可授可收可删；用户目录建号校验、密码、改资料与角色、查询与删除；能力判定与内容资源授权矩阵。</summary>
+public sealed class IdentityTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 注册表生成内容与分类法能力按类型声明默认授予()
+    public async Task 能力注册表角色目录用户目录与授权矩阵()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsCapabilityPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
         var registry = site.Shell.Services.GetRequiredService<ICapabilityRegistry>();
 
+        // —— 步骤：注册表生成内容与分类法能力，按类型声明默认授予 ——
         Assert.Equal(
             ["content:post:create", "content:post:edit", "content:post:publish", "content:post:delete", "content:post:edit_others", "content:post:delete_others", "content:post:edit_published", "content:post:read_private"],
             registry.ForContentType("post"));
@@ -77,20 +80,8 @@ public sealed class CapabilityRegistryTests
         Assert.NotEqual("netpress", export.PluginId);
         Assert.False(registry.Contains("nope:x"));
         Assert.Throws<InvalidOperationException>(() => registry.Add("late:cap", "晚了"));
-    }
-}
 
-public sealed class RoleDirectoryTests
-{
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task 核心角色按注册表默认授予插件启用时授予自己的能力()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsCapabilityPlugin)], cancellationToken: Ct);
-        var registry = site.Shell.Services.GetRequiredService<ICapabilityRegistry>();
-        await using var scope = site.CreateScope();
+        // —— 步骤：核心角色按注册表默认授予，插件启用时授予自己的能力 ——
         var roles = scope.ServiceProvider.GetRequiredService<IRoleDirectory>();
 
         var all = await roles.AllAsync(Ct);
@@ -99,26 +90,26 @@ public sealed class RoleDirectoryTests
         Assert.Equal("管理员", all[0].Label);
         Assert.Equal(registry.All.Select(static c => c.Name).Order(StringComparer.Ordinal), all[0].Capabilities);
 
-        var editor = all[1];
-        Assert.Contains("content:post:edit_others", editor.Capabilities);
-        Assert.Contains("content:page:create", editor.Capabilities);
-        Assert.Contains(EventsCapabilityPlugin.ExportCapability, editor.Capabilities);
-        Assert.DoesNotContain("html:unfiltered", editor.Capabilities);
-        Assert.DoesNotContain("users:create", editor.Capabilities);
+        var editorRole = all[1];
+        Assert.Contains("content:post:edit_others", editorRole.Capabilities);
+        Assert.Contains("content:page:create", editorRole.Capabilities);
+        Assert.Contains(EventsCapabilityPlugin.ExportCapability, editorRole.Capabilities);
+        Assert.DoesNotContain("html:unfiltered", editorRole.Capabilities);
+        Assert.DoesNotContain("users:create", editorRole.Capabilities);
 
-        var author = all[2];
-        Assert.Contains("content:post:publish", author.Capabilities);
-        Assert.Contains("media:upload", author.Capabilities);
-        Assert.DoesNotContain("content:page:create", author.Capabilities);
-        Assert.DoesNotContain("content:post:edit_others", author.Capabilities);
+        var authorRole = all[2];
+        Assert.Contains("content:post:publish", authorRole.Capabilities);
+        Assert.Contains("media:upload", authorRole.Capabilities);
+        Assert.DoesNotContain("content:page:create", authorRole.Capabilities);
+        Assert.DoesNotContain("content:post:edit_others", authorRole.Capabilities);
 
-        var contributor = all[3];
-        Assert.Contains("content:post:create", contributor.Capabilities);
-        Assert.DoesNotContain("content:post:publish", contributor.Capabilities);
-        Assert.Contains("content:event:publish", contributor.Capabilities);
+        var contributorRole = all[3];
+        Assert.Contains("content:post:create", contributorRole.Capabilities);
+        Assert.DoesNotContain("content:post:publish", contributorRole.Capabilities);
+        Assert.Contains("content:event:publish", contributorRole.Capabilities);
         Assert.Empty(all[4].Capabilities);
 
-        // 自定义角色：建、授予、收回、删
+        // —— 步骤：自定义角色建、授予、收回、删 ——
         var reviewer = await roles.CreateAsync("reviewer", "审稿人", ["content:post:edit_others"], Ct);
         Assert.Equal(["content:post:edit_others"], reviewer.Capabilities);
         reviewer = await roles.GrantAsync("reviewer", ["content:post:publish", "content:post:edit_others", "not:registered"], Ct);
@@ -134,21 +125,10 @@ public sealed class RoleDirectoryTests
         Assert.True(await roles.DeleteAsync("reviewer", Ct));
         Assert.False(await roles.DeleteAsync("reviewer", Ct));
         Assert.Null(await roles.FindAsync("reviewer", Ct));
-    }
-}
 
-public sealed class UserDirectoryTests
-{
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task 创建用户校验登录名邮箱密码slug唯一角色缺省订阅者()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsCapabilityPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
+        // —— 步骤：创建用户校验登录名、邮箱、密码，slug 唯一，角色缺省订阅者 ——
         var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
-
+        factory.Recorder.Clear();
         var alice = (await users.SaveAsync(new UserDraft { UserName = " Alice ", Email = "alice@example.com", DisplayName = "爱丽丝", Bio = " 写代码 " }, "secret-pass-1", Ct)).User!;
         Assert.True(alice.Id > 0);
         Assert.Equal("Alice", alice.UserName);
@@ -231,21 +211,8 @@ public sealed class UserDirectoryTests
         Assert.Null(await users.GetAsync(alice2.Id, Ct));
         Assert.Equal(alice.Id, (await contents.GetAsync(post.Id, Ct))!.AuthorId);
         Assert.Equal([$"user-deleted:alice-two:{alice.Id}"], factory.Recorder.Events);
-    }
-}
 
-public sealed class AuthorizationTests
-{
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task 能力判定与内容资源授权矩阵()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsCapabilityPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
-        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        // —— 步骤：能力判定与内容资源授权矩阵 ——
         var checker = scope.ServiceProvider.GetRequiredService<ICapabilityChecker>();
         var auth = scope.ServiceProvider.GetRequiredService<IContentAuthorizer>();
 

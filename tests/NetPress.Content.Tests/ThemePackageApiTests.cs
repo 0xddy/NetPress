@@ -19,8 +19,8 @@ namespace NetPress.Contents.Tests;
 
 /// <summary>
 /// 主题包的管理 API（<c>/api/v1/admin/themes</c>）：上传安装、同 ID 已装时 409 → 替换或丢弃暂存、降级、列表的来源 / 作者 / 能删、删除的各种拒绝码、
-/// 带程序集要 <c>site:plugins</c>、启用主题时要求没满足 409 与一并启用要的插件、上传端点放开 Kestrel 的请求体上限、装包与卸包写审计日志。
-/// 包在内存里现拼（<see cref="ThemeInstallTestPackages"/>），安装根是每个站点的临时目录。
+/// 带程序集要 <c>site:plugins</c>、上传端点放开 Kestrel 的请求体上限；启用主题时要求没满足 409 与一并启用要的插件、只有管理主题权限时不能借主题启用插件也不能更新到带程序集的版本；
+/// 装包与卸包写审计日志。包在内存里现拼（<see cref="ThemeInstallTestPackages"/>），安装根是每个站点的临时目录。
 /// </summary>
 public sealed class ThemePackageApiTests
 {
@@ -32,12 +32,13 @@ public sealed class ThemePackageApiTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 上传安装已存在时替换或丢弃且降级()
+    public async Task 上传安装替换丢弃降级删除规则程序集权限与请求体上限()
     {
         await using var factory = new SiteFactory();
         await using var site = await CreateSiteAsync(factory);
         var users = await TestUsers.CreateAsync(site, Ct);
 
+        // —— 步骤：上传安装，已存在时替换或丢弃，且降级 ——
         // 装包要 site:themes：编辑 403
         Assert.Equal(StatusCodes.Status403Forbidden, (await UploadAsync(site, Theme("acme"), users.Editor)).StatusCode);
 
@@ -124,15 +125,8 @@ public sealed class ThemePackageApiTests
         Assert.All(audit, e => Assert.Equal(adminId, e.UserId));
         Assert.Contains(audit, static e => e.Summary.StartsWith("升级主题 Theme acme：1.0.0 → 1.1.0", StringComparison.Ordinal));
         Assert.Contains(audit, static e => e.Summary.StartsWith("降级主题 Theme acme：1.1.0 → 0.9.0", StringComparison.Ordinal));
-    }
 
-    [Fact]
-    public async Task 删除的拒绝码与删除后随部署的回来()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await CreateSiteAsync(factory);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        Assert.Equal(StatusCodes.Status201Created, (await UploadAsync(site, Theme("acme"), users.Admin)).StatusCode);
+        // —— 步骤：删除的拒绝码，与删除后随部署的回来 ——
         Assert.Equal(StatusCodes.Status201Created, (await UploadAsync(site, Theme("kid", manifestExtra: """, "parent": "acme" """), users.Admin)).StatusCode);
 
         // 随部署的 409，没装的 404「请求的主题不存在。」
@@ -143,9 +137,9 @@ public sealed class ThemePackageApiTests
 
         // 启用子主题：它与它的父主题都不能删（列表里 deletable 为假），父主题 409「您不能删除有已启用子主题的主题。」
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", $"{Themes}/kid/activate", null, users.Admin, cancellationToken: Ct)).StatusCode);
-        var themes = ApiClient.Json(await ApiClient.GetAsync(site, Themes, users.Admin, cancellationToken: Ct));
-        Assert.False(Item(themes, "kid").GetProperty("deletable").GetBoolean());
-        Assert.False(Item(themes, "acme").GetProperty("deletable").GetBoolean());
+        var listed = ApiClient.Json(await ApiClient.GetAsync(site, Themes, users.Admin, cancellationToken: Ct));
+        Assert.False(Item(listed, "kid").GetProperty("deletable").GetBoolean());
+        Assert.False(Item(listed, "acme").GetProperty("deletable").GetBoolean());
         Assert.Equal(StatusCodes.Status409Conflict, (await DeleteAsync(site, "kid", users.Admin)).StatusCode);
         var parent = await DeleteAsync(site, "acme", users.Admin);
         Assert.Equal(StatusCodes.Status409Conflict, parent.StatusCode);
@@ -177,14 +171,8 @@ public sealed class ThemePackageApiTests
         var deletes = (await AuditAsync(site, AuditObjectTypes.Theme)).Where(static e => e.Action == AuditActions.Delete).ToList();
         Assert.Equal(3, deletes.Count);
         Assert.Contains(deletes, static e => e.ObjectId == "acme" && e.Summary.Contains("连同它的设置", StringComparison.Ordinal));
-    }
 
-    [Fact]
-    public async Task 带程序集的主题包要管理插件的权限()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await CreateSiteAsync(factory);
-        var users = await TestUsers.CreateAsync(site, Ct);
+        // —— 步骤：带程序集的主题包要管理插件的权限 ——
         Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/roles", new { name = "designer", label = "设计", capabilities = new[] { Capabilities.SiteThemes } }, users.Admin, cancellationToken: Ct)).StatusCode);
         var designer = await CreateUserAsync(site, "designer1", "designer");
         var coded = Theme("coded", manifestExtra: """, "assembly": "Coded.dll" """, extra: [("Coded.dll", [0x4d, 0x5a])]);
@@ -201,10 +189,33 @@ public sealed class ThemePackageApiTests
         var admin = await UploadAsync(site, coded, users.Admin, ("audit", "false"));
         Assert.DoesNotContain("assembly-not-allowed", Codes(ApiClient.Json(admin)));
         Assert.Equal(StatusCodes.Status201Created, admin.StatusCode);
+
+        // —— 步骤：上传端点放开 Kestrel 的请求体上限 ——
+        var maxPackage = site.HostServices.GetRequiredService<IOptions<PluginOptions>>().Value.MaxPackageSize;
+        Assert.True(maxPackage > KestrelDefaultLimit, "包上限缺省就比 Kestrel 的请求体上限大，这个用例才有意义");
+
+        // 超过 30 MB 的主题包（不压缩的随机内容）：两个上传端点把这次请求的上限放到包上限 + 余量，装得上
+        var big = new byte[31 * 1024 * 1024];
+        Random.Shared.NextBytes(big);
+        var (bigBody, contentType) = ApiClient.Multipart("file", "big.zip", Theme("big", extra: [("assets/big.bin", big)]), "application/zip");
+        Assert.True(bigBody.Length > KestrelDefaultLimit);
+        var (status, limit) = await SendWithKestrelLimitAsync(site, "POST", $"{Themes}/install", bigBody, contentType, users.Admin);
+        Assert.Equal(StatusCodes.Status201Created, status);
+        Assert.Equal(maxPackage + 1024 * 1024, limit);
+        Assert.Contains(ApiClient.Json(await ApiClient.GetAsync(site, $"{Themes}/installed", users.Admin, cancellationToken: Ct)).EnumerateArray(), static t => t.GetProperty("id").GetString() == "big");
+
+        var (_, pluginLimit) = await SendWithKestrelLimitAsync(site, "POST", "/api/v1/admin/plugins/install", bigBody, contentType, users.Admin);
+        Assert.Equal(maxPackage + 1024 * 1024, pluginLimit);
+
+        // 别的端点不动 Kestrel 的上限：同样大的请求体 413
+        var (rejected, unchanged) = await SendWithKestrelLimitAsync(site, "POST", $"{Themes}/install-from-source", bigBody, "application/json", users.Admin);
+        Assert.Equal(KestrelDefaultLimit, unchanged);
+        Assert.NotEqual(StatusCodes.Status200OK, rejected);
+        Assert.NotEqual(StatusCodes.Status201Created, rejected);
     }
 
     [Fact]
-    public async Task 只有管理主题权限时不能借主题启用插件也不能更新到带程序集的版本()
+    public async Task 启用主题时插件要求的409与一并启用及只有管理主题权限时的限制()
     {
         var feed = Path.Combine(Path.GetTempPath(), "netpress-tests", $"theme-api-feed-{Guid.NewGuid():N}");
         Directory.CreateDirectory(feed);
@@ -218,15 +229,48 @@ public sealed class ThemePackageApiTests
             Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/roles", new { name = "designer", label = "设计", capabilities = new[] { Capabilities.SiteThemes } }, users.Admin, cancellationToken: Ct)).StatusCode);
             var designer = await CreateUserAsync(site, "designer1", "designer");
             Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{seo}/disable", null, users.Admin, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status201Created, (await UploadAsync(site, Theme("lonely", manifestExtra: """, "requires": { "plugins": { "acme.missing": ">=1.0.0" } } """), users.Admin)).StatusCode);
             Assert.Equal(StatusCodes.Status201Created, (await UploadAsync(site, Theme("needy", manifestExtra: $$""", "requires": { "plugins": { "{{seo}}": "*" } } """), designer)).StatusCode);
 
-            // 启用：要的插件装着而没启用，没有 site:plugins 不替他启用（409，码 plugin-inactive），站点不动
+            // —— 步骤：缺插件：409，extensions.missing 列出缺的；站点描述不动 ——
             var version = site.Shell.Descriptor.Version;
+            var unmet = await ApiClient.SendAsync(site, "POST", $"{Themes}/lonely/activate", null, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status409Conflict, unmet.StatusCode);
+            var problem = ApiClient.Json(unmet);
+            var missing = Assert.Single(problem.GetProperty("missing").EnumerateArray());
+            Assert.Equal(("plugin-missing", "acme.missing", "lonely", ">=1.0.0"), (missing.GetProperty("code").GetString(), missing.GetProperty("subject").GetString(), missing.GetProperty("themeId").GetString(), missing.GetProperty("constraint").GetString()));
+            Assert.Contains("acme.missing", problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
+            Assert.Equal(version, site.Shell.Descriptor.Version);
+            Assert.Equal("aurora", site.Shell.Descriptor.Theme);
+
+            // —— 步骤：要的插件装着而没启用：管理员启用时一并启用，响应里 autoEnabled 与说明 ——
+            var activated = await ApiClient.SendAsync(site, "POST", $"{Themes}/needy/activate", null, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, activated.StatusCode);
+            var descriptor = ApiClient.Json(activated);
+            Assert.Equal("needy", descriptor.GetProperty("theme").GetString());
+            Assert.Equal([seo], descriptor.GetProperty("autoEnabled").EnumerateArray().Select(static p => p.GetString()));
+            Assert.Contains(seo, descriptor.GetProperty("plugins").EnumerateArray().Select(static p => p.GetString()));
+            Assert.Contains("所需的插件", descriptor.GetProperty("message").GetString(), StringComparison.Ordinal);
+
+            // 当前主题要的插件不能停用：409 带 requiredByTheme，不再提示 withDependents
+            var blocked = await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{seo}/disable?withDependents=true", null, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status409Conflict, blocked.StatusCode);
+            var block = ApiClient.Json(blocked);
+            Assert.Equal("needy", block.GetProperty("requiredByTheme").GetString());
+            Assert.DoesNotContain("withDependents", block.GetProperty("detail").GetString(), StringComparison.Ordinal);
+
+            // 普通的启用没有 autoEnabled
+            var plain = ApiClient.Json(await ApiClient.SendAsync(site, "POST", $"{Themes}/aurora/activate", null, users.Admin, cancellationToken: Ct));
+            Assert.False(plain.TryGetProperty("autoEnabled", out _));
+
+            // —— 步骤：只有 site:themes 的人：要的插件装着而没启用，不替他启用（409，码 plugin-inactive），站点不动；预览也不行 ——
+            Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{seo}/disable", null, users.Admin, cancellationToken: Ct)).StatusCode);
+            var serving = site.Shell.Descriptor.Version;
             var refused = await ApiClient.SendAsync(site, "POST", $"{Themes}/needy/activate", null, designer, cancellationToken: Ct);
             Assert.Equal(StatusCodes.Status409Conflict, refused.StatusCode);
-            var missing = Assert.Single(ApiClient.Json(refused).GetProperty("missing").EnumerateArray());
-            Assert.Equal(("plugin-inactive", seo), (missing.GetProperty("code").GetString(), missing.GetProperty("subject").GetString()));
-            Assert.Equal(version, site.Shell.Descriptor.Version);
+            var inactive = Assert.Single(ApiClient.Json(refused).GetProperty("missing").EnumerateArray());
+            Assert.Equal(("plugin-inactive", seo), (inactive.GetProperty("code").GetString(), inactive.GetProperty("subject").GetString()));
+            Assert.Equal(serving, site.Shell.Descriptor.Version);
             Assert.DoesNotContain(site.Shell.Descriptor.Plugins, p => p.Id == seo);
 
             // 预览也不行：预览 Shell 里一并启用的插件同样执行代码
@@ -235,7 +279,7 @@ public sealed class ThemePackageApiTests
             Assert.Contains("site:plugins", preview.Body, StringComparison.Ordinal);
             Assert.Equal(0, site.ShellHost.PreviewCount);
 
-            // 从源装纯文件的版本可以；源上的新版本带程序集：更新同安装，要 site:plugins（422 assembly-not-allowed），已装的版本不动
+            // —— 步骤：从源装纯文件的版本可以；源上的新版本带程序集：更新同安装，要 site:plugins（422 assembly-not-allowed），已装的版本不动 ——
             Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", $"{Themes}/install-from-source", new { id = "srcthm" }, designer, cancellationToken: Ct)).StatusCode);
             await File.WriteAllBytesAsync(Path.Combine(feed, "srcthm.1.1.0.nupkg"), Theme("srcthm", "1.1.0", nuspecId: "srcthm", manifestExtra: """, "assembly": "Coded.dll" """, extra: [("Coded.dll", [0x4d, 0x5a])]), Ct);
             var update = await ApiClient.SendAsync(site, "POST", $"{Themes}/srcthm/update", null, designer, cancellationToken: Ct);
@@ -245,9 +289,9 @@ public sealed class ThemePackageApiTests
 
             // 管理员（有 site:plugins）：更新过了这一关，启用时一并启用要的插件
             Assert.DoesNotContain("assembly-not-allowed", Codes(ApiClient.Json(await ApiClient.SendAsync(site, "POST", $"{Themes}/srcthm/update", null, users.Admin, cancellationToken: Ct))));
-            var activated = await ApiClient.SendAsync(site, "POST", $"{Themes}/needy/activate", null, users.Admin, cancellationToken: Ct);
-            Assert.Equal(StatusCodes.Status200OK, activated.StatusCode);
-            Assert.Equal([seo], ApiClient.Json(activated).GetProperty("autoEnabled").EnumerateArray().Select(static p => p.GetString()));
+            var reactivated = await ApiClient.SendAsync(site, "POST", $"{Themes}/needy/activate", null, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, reactivated.StatusCode);
+            Assert.Equal([seo], ApiClient.Json(reactivated).GetProperty("autoEnabled").EnumerateArray().Select(static p => p.GetString()));
         }
         finally
         {
@@ -260,78 +304,6 @@ public sealed class ThemePackageApiTests
                 // 留给系统临时目录清理
             }
         }
-    }
-
-    [Fact]
-    public async Task 启用主题时要求没满足409且一并启用要的插件()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await CreateSiteAsync(factory, typeof(SeoPlugin));
-        var users = await TestUsers.CreateAsync(site, Ct);
-        var seo = TypePluginSource.Describe(typeof(SeoPlugin)).Id;
-        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{seo}/disable", null, users.Admin, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status201Created, (await UploadAsync(site, Theme("lonely", manifestExtra: """, "requires": { "plugins": { "acme.missing": ">=1.0.0" } } """), users.Admin)).StatusCode);
-        Assert.Equal(StatusCodes.Status201Created, (await UploadAsync(site, Theme("needy", manifestExtra: $$""", "requires": { "plugins": { "{{seo}}": "*" } } """), users.Admin)).StatusCode);
-
-        // 缺插件：409，extensions.missing 列出缺的；站点描述不动
-        var version = site.Shell.Descriptor.Version;
-        var unmet = await ApiClient.SendAsync(site, "POST", $"{Themes}/lonely/activate", null, users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status409Conflict, unmet.StatusCode);
-        var problem = ApiClient.Json(unmet);
-        var missing = Assert.Single(problem.GetProperty("missing").EnumerateArray());
-        Assert.Equal(("plugin-missing", "acme.missing", "lonely", ">=1.0.0"), (missing.GetProperty("code").GetString(), missing.GetProperty("subject").GetString(), missing.GetProperty("themeId").GetString(), missing.GetProperty("constraint").GetString()));
-        Assert.Contains("acme.missing", problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
-        Assert.Equal(version, site.Shell.Descriptor.Version);
-        Assert.Equal("aurora", site.Shell.Descriptor.Theme);
-
-        // 要的插件装着而没启用：一并启用，响应里 autoEnabled 与说明
-        var activated = await ApiClient.SendAsync(site, "POST", $"{Themes}/needy/activate", null, users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, activated.StatusCode);
-        var descriptor = ApiClient.Json(activated);
-        Assert.Equal("needy", descriptor.GetProperty("theme").GetString());
-        Assert.Equal([seo], descriptor.GetProperty("autoEnabled").EnumerateArray().Select(static p => p.GetString()));
-        Assert.Contains(seo, descriptor.GetProperty("plugins").EnumerateArray().Select(static p => p.GetString()));
-        Assert.Contains("所需的插件", descriptor.GetProperty("message").GetString(), StringComparison.Ordinal);
-
-        // 当前主题要的插件不能停用：409 带 requiredByTheme，不再提示 withDependents
-        var blocked = await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{seo}/disable?withDependents=true", null, users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status409Conflict, blocked.StatusCode);
-        var block = ApiClient.Json(blocked);
-        Assert.Equal("needy", block.GetProperty("requiredByTheme").GetString());
-        Assert.DoesNotContain("withDependents", block.GetProperty("detail").GetString(), StringComparison.Ordinal);
-
-        // 普通的启用没有 autoEnabled
-        var plain = ApiClient.Json(await ApiClient.SendAsync(site, "POST", $"{Themes}/aurora/activate", null, users.Admin, cancellationToken: Ct));
-        Assert.False(plain.TryGetProperty("autoEnabled", out _));
-    }
-
-    [Fact]
-    public async Task 上传端点放开Kestrel的请求体上限()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await CreateSiteAsync(factory);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        var maxPackage = site.HostServices.GetRequiredService<IOptions<PluginOptions>>().Value.MaxPackageSize;
-        Assert.True(maxPackage > KestrelDefaultLimit, "包上限缺省就比 Kestrel 的请求体上限大，这个用例才有意义");
-
-        // 超过 30 MB 的主题包（不压缩的随机内容）：两个上传端点把这次请求的上限放到包上限 + 余量，装得上
-        var big = new byte[31 * 1024 * 1024];
-        Random.Shared.NextBytes(big);
-        var (body, contentType) = ApiClient.Multipart("file", "big.zip", Theme("big", extra: [("assets/big.bin", big)]), "application/zip");
-        Assert.True(body.Length > KestrelDefaultLimit);
-        var (status, limit) = await SendWithKestrelLimitAsync(site, "POST", $"{Themes}/install", body, contentType, users.Admin);
-        Assert.Equal(StatusCodes.Status201Created, status);
-        Assert.Equal(maxPackage + 1024 * 1024, limit);
-        Assert.Contains(ApiClient.Json(await ApiClient.GetAsync(site, $"{Themes}/installed", users.Admin, cancellationToken: Ct)).EnumerateArray(), static t => t.GetProperty("id").GetString() == "big");
-
-        var (_, pluginLimit) = await SendWithKestrelLimitAsync(site, "POST", "/api/v1/admin/plugins/install", body, contentType, users.Admin);
-        Assert.Equal(maxPackage + 1024 * 1024, pluginLimit);
-
-        // 别的端点不动 Kestrel 的上限：同样大的请求体 413
-        var (rejected, unchanged) = await SendWithKestrelLimitAsync(site, "POST", $"{Themes}/install-from-source", body, "application/json", users.Admin);
-        Assert.Equal(KestrelDefaultLimit, unchanged);
-        Assert.NotEqual(StatusCodes.Status200OK, rejected);
-        Assert.NotEqual(StatusCodes.Status201Created, rejected);
     }
 
     [Fact]

@@ -6,18 +6,19 @@ using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary><c>/api/v1/roles</c> 与 <c>/api/v1/capabilities</c>（35 P14）：列表与用户数、能力分组、新建 / 复制 / 改 / 删、管理员锁死保护、按能力的 403。</summary>
+/// <summary><c>/api/v1/roles</c> 与 <c>/api/v1/capabilities</c>（35 P14）：列表与用户数、能力分组、新建 / 复制 / 改 / 删、管理员锁死保护、按能力的 403，在一个站点上按顺序走完。</summary>
 public sealed class RoleApiTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 角色列表给出能力与用户数()
+    public async Task 角色与能力端点的列表分组增改删与权限()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsCapabilityPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
 
+        // —— 步骤：角色列表给出能力与用户数 ——
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/roles", cancellationToken: Ct)).StatusCode);
         var response = await ApiClient.GetAsync(site, "/api/v1/roles", users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
@@ -47,18 +48,11 @@ public sealed class RoleApiTests
         Assert.True(paths.TryGetProperty("/api/v1/roles", out _));
         Assert.True(paths.TryGetProperty("/api/v1/roles/{name}", out _));
         Assert.True(paths.TryGetProperty("/api/v1/capabilities", out _));
-    }
 
-    [Fact]
-    public async Task 能力端点按内容类型分类法与插件分组()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsCapabilityPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
-        var response = await ApiClient.GetAsync(site, "/api/v1/capabilities", users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        var groups = ApiClient.Json(response);
+        // —— 步骤：能力端点按内容类型、分类法与插件分组 ——
+        var capabilitiesResponse = await ApiClient.GetAsync(site, "/api/v1/capabilities", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, capabilitiesResponse.StatusCode);
+        var groups = ApiClient.Json(capabilitiesResponse);
 
         // 内容类型一组一节，节名取类型的显示名、前缀取能力组；共用文章能力组的「产品」不另出一节
         var post = Group(groups, "content:post");
@@ -91,15 +85,8 @@ public sealed class RoleApiTests
         // 每个能力只出现一次
         var names = groups.EnumerateArray().SelectMany(static g => Strings(g.GetProperty("capabilities"), "name")).ToList();
         Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
-    }
 
-    [Fact]
-    public async Task 新建角色可以复制别的角色的能力()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsCapabilityPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
+        // —— 步骤：新建角色可以复制别的角色的能力 ——
         var created = await ApiClient.SendAsync(site, "POST", "/api/v1/roles", new { name = "lead", label = "主编", copyFrom = CoreRoles.Editor }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
         Assert.Equal("/api/v1/roles/lead", created.Headers.Location.ToString());
@@ -118,15 +105,8 @@ public sealed class RoleApiTests
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "POST", "/api/v1/roles", new { name = "lead", label = "另一个主编" }, users.Admin, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "POST", "/api/v1/roles", new { name = "nolabel", label = " " }, users.Admin, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "POST", "/api/v1/roles", new { name = "copycat", label = "抄", copyFrom = "nope" }, users.Admin, cancellationToken: Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 改能力按差集授予收回且不动没注册的能力()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsCapabilityPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
+        // —— 步骤：改能力按差集授予收回，且不动没注册的能力 ——
         // 停用插件留下的能力：直接写进角色，注册表里没有
         await using (var scope = site.CreateScope())
         {
@@ -149,40 +129,25 @@ public sealed class RoleApiTests
         Assert.Equal(1, ApiClient.Json(updated).GetProperty("userCount").GetInt32());
 
         // 作者现在不能发布了（能力判定立刻生效）
-        var post = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "试发布", status = "published" }, users.Author, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status403Forbidden, post.StatusCode);
+        var publish = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "试发布", status = "published" }, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, publish.StatusCode);
 
         // 不存在的角色 404
         Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.SendAsync(site, "PUT", "/api/v1/roles/nope", new { capabilities = Array.Empty<string>() }, users.Admin, cancellationToken: Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 管理员的站点与改角色能力去不掉()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
-        var response = await ApiClient.SendAsync(site, "PUT", $"/api/v1/roles/{CoreRoles.Administrator}", new { capabilities = new[] { "content:post:create" } }, users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status422UnprocessableEntity, response.StatusCode);
-        Assert.Contains("site:settings", ApiClient.Json(response).GetProperty("detail").GetString(), StringComparison.Ordinal);
+        // —— 步骤：管理员的站点与改角色能力去不掉 ——
+        var locked = await ApiClient.SendAsync(site, "PUT", $"/api/v1/roles/{CoreRoles.Administrator}", new { capabilities = new[] { "content:post:create" } }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, locked.StatusCode);
+        Assert.Contains("site:settings", ApiClient.Json(locked).GetProperty("detail").GetString(), StringComparison.Ordinal);
 
         // 一项没少就能保存
         var all = Strings(Role(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/roles", users.Admin, cancellationToken: Ct)), CoreRoles.Administrator).GetProperty("capabilities"));
         var kept = await ApiClient.SendAsync(site, "PUT", $"/api/v1/roles/{CoreRoles.Administrator}", new { capabilities = all }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, kept.StatusCode);
         Assert.Contains("users:promote", Strings(ApiClient.Json(kept).GetProperty("capabilities")));
-    }
 
-    [Fact]
-    public async Task 删除角色时必须把里面的用户转到别的角色()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
+        // —— 步骤：删除角色时必须把里面的用户转到别的角色 ——
         var authorId = users.Author.GetUserId()!.Value;
-
-        Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/roles", new { name = "lead", label = "主编", copyFrom = CoreRoles.Editor }, users.Admin, cancellationToken: Ct)).StatusCode);
         await using (var scope = site.CreateScope())
         {
             var directory = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
@@ -206,22 +171,15 @@ public sealed class RoleApiTests
             Assert.Equal([CoreRoles.Subscriber], user.Roles);
         }
 
-        var roles = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/roles", users.Admin, cancellationToken: Ct));
-        Assert.DoesNotContain("lead", roles.EnumerateArray().Select(static r => r.GetProperty("name").GetString()!));
-    }
+        var remaining = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/roles", users.Admin, cancellationToken: Ct));
+        Assert.DoesNotContain("lead", remaining.EnumerateArray().Select(static r => r.GetProperty("name").GetString()!));
 
-    [Fact]
-    public async Task 没有改角色能力的人读不到也改不了()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
+        // —— 步骤：没有改角色能力的人读不到也改不了 ——
         foreach (var path in new[] { "/api/v1/roles", "/api/v1/capabilities" })
         {
-            var response = await ApiClient.GetAsync(site, path, users.Editor, cancellationToken: Ct);
-            Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
-            Assert.Contains("users:promote", ApiClient.Json(response).GetProperty("detail").GetString(), StringComparison.Ordinal);
+            var forbidden = await ApiClient.GetAsync(site, path, users.Editor, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+            Assert.Contains("users:promote", ApiClient.Json(forbidden).GetProperty("detail").GetString(), StringComparison.Ordinal);
         }
 
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/roles", new { name = "lead", label = "主编" }, users.Editor, cancellationToken: Ct)).StatusCode);
