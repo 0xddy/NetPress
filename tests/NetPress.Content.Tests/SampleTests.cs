@@ -18,20 +18,52 @@ using EventsSample = NetPress.Samples.Events.EventsPlugin;
 namespace NetPress.Contents.Tests;
 
 /// <summary>
-/// 示例插件的验收（15「只依赖 SDK 完成」）：Events 的自定义类型、字段、否决、端点、标签与按页排队的样式，
-/// ReadingTime 的过滤器、头部 meta 与接口字段。两个插件都只引用 NetPress.Sdk（由架构测试把关）。
+/// 示例插件的验收（15「只依赖 SDK 完成」）：Events 的即将开始接口与标签、自定义类型、字段、否决、按页排队的样式、自建表报名与生命周期回调；
+/// ReadingTime 的过滤器、头部 meta 与接口字段；HelloHooks 用文档存储记问候。三个插件都只引用 NetPress.Sdk（由架构测试把关）。
 /// </summary>
 public sealed class SampleTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 活动插件的类型字段与否决()
+    public async Task 活动插件的接口标签类型字段否决样式与自建表()
     {
+        // 夹具的时钟停在 2026-01-01：两场在未来，一场在过去
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsSample)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+
+        // —— 步骤：即将开始的活动接口与标签 ——
+        foreach (var (title, slug, startsAt) in new[] { ("远的活动", "far", "2026-03-01T10:00:00Z"), ("过去的活动", "past", "2025-12-01T10:00:00Z"), ("近的活动", "near", "2026-02-01T10:00:00Z") })
+        {
+            var result = await store.SaveAsync(
+                new ContentDraft(EventsSample.EventType) { Title = title, Slug = slug, Status = ContentStatus.Published, Fields = FieldTypeTests.Fields(("starts_at", $"\"{startsAt}\"")) },
+                Ct);
+            Assert.False(result.Vetoed, string.Join("；", result.Messages));
+        }
+
+        // 插件端点挂在 /api/{插件ID}/v1 下：只出未来的，按开始时间正序
+        var response = await ApiClient.GetAsync(site, "/api/netpress.samples.events/v1/upcoming", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var upcoming = ApiClient.Json(response);
+        Assert.Equal(2, upcoming.GetArrayLength());
+        Assert.Equal(["近的活动", "远的活动"], upcoming.EnumerateArray().Select(static e => e.GetProperty("title").GetString()));
+        Assert.Equal("/events/near", upcoming[0].GetProperty("url").GetString());
+        Assert.Equal(new DateTimeOffset(2026, 2, 1, 10, 0, 0, TimeSpan.Zero), upcoming[0].GetProperty("startsAt").GetDateTimeOffset());
+        Assert.True(upcoming[0].GetProperty("id").GetInt64() > 0);
+
+        // limit 由查询串与标签参数各自控制
+        Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, "/api/netpress.samples.events/v1/upcoming?limit=1", cancellationToken: Ct)).GetArrayLength());
+        var templates = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+        Assert.False((await templates.SaveAsync("aurora", "templates/index.liquid", "{% layout 'base' %}{% upcoming_events limit: 1 %}", Ct)).Vetoed);
+
+        var home = await site.SendAsync("/", Ct);
+        Assert.Equal(StatusCodes.Status200OK, home.StatusCode);
+        Assert.Contains("<ul class=\"upcoming-events\"><li><a href=\"/events/near\">近的活动</a></li></ul>", home.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("远的活动", home.Body, StringComparison.Ordinal);
+
+        // —— 步骤：活动插件的类型、字段与否决 ——
         _ = await store.SaveAsync(new ContentDraft("post") { Title = "Hello World", Status = ContentStatus.Published, Body = BlockTree.FromText("你好，世界") }, Ct);
 
         // 结束时间早于开始时间：被 Content.Saving 否决，消息原样回到调用方
@@ -81,48 +113,45 @@ public sealed class SampleTests
         var post = await site.SendAsync("/hello-world", Ct);
         Assert.Equal(StatusCodes.Status200OK, post.StatusCode);
         Assert.DoesNotContain("events-css", post.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 即将开始的活动接口与标签()
-    {
-        // 夹具的时钟停在 2026-01-01：两场在未来，一场在过去
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsSample)], cancellationToken: Ct);
-        await using (var scope = site.CreateScope())
+        // —— 步骤：活动插件的自建表、报名与生命周期回调 ——
+        // 1. 插件自己的表与自己的迁移历史表都建好了（Shell 构建的迁移步在 Freeze 之后、分布式锁里跑）
+        var tables = await TablesAsync(site.DatabasePath!);
+        Assert.Contains("netpress_samples_events_registrations", tables);
+        Assert.Contains("__efmigrations_netpress_samples_events", tables);
+
+        // 2. 首次启用的生命周期回调真的被调到了
+        Assert.Contains(factory.Logs.Entries, static e => e.Message.Contains("首次启用", StringComparison.Ordinal));
+
+        // 3. 报名端点：同一活动同一邮箱报两次（大小写不同），报名数还是 1，姓名被更新
+        const string Register = "/api/netpress.samples.events/v1/events/annual-meetup/register";
+        var first = await ApiClient.FormAsync(site, Register, Fields(("name", "张三"), ("email", "A@example.com")), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, first.StatusCode);
+        Assert.Equal("annual-meetup", ApiClient.Json(first).GetProperty("event").GetString());
+        Assert.Equal(1, ApiClient.Json(first).GetProperty("registrations").GetInt32());
+
+        var again = await ApiClient.FormAsync(site, Register, Fields(("name", "张三（改）"), ("email", "a@example.com")), cancellationToken: Ct);
+        Assert.Equal(1, ApiClient.Json(again).GetProperty("registrations").GetInt32());
+
+        // 缺字段：400，不写表
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.FormAsync(site, Register, Fields(("name", "李四")), cancellationToken: Ct)).StatusCode);
+
+        // 4. 导出的契约上也有报名：换个邮箱 → 2；另一个活动各算各的
+        var calendar = scope.ServiceProvider.GetRequiredService<IEventCalendar>();
+        Assert.Equal(2, await calendar.RegisterAsync("annual-meetup", "李四", "b@example.com", Ct));
+        Assert.Equal(1, await calendar.RegisterAsync("other-party", "王五", "b@example.com", Ct));
+
+        // 5. 行确实落在插件自己的表里，表名带插件前缀
+        await using (var fresh = site.CreateScope())
         {
-            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            foreach (var (title, slug, startsAt) in new[] { ("远的活动", "far", "2026-03-01T10:00:00Z"), ("过去的活动", "past", "2025-12-01T10:00:00Z"), ("近的活动", "near", "2026-02-01T10:00:00Z") })
-            {
-                var result = await store.SaveAsync(
-                    new ContentDraft(EventsSample.EventType) { Title = title, Slug = slug, Status = ContentStatus.Published, Fields = FieldTypeTests.Fields(("starts_at", $"\"{startsAt}\"")) },
-                    Ct);
-                Assert.False(result.Vetoed, string.Join("；", result.Messages));
-            }
+            var db = fresh.ServiceProvider.GetRequiredService<EventsDbContext>();
+            Assert.Equal("netpress_samples_events_", db.TablePrefix);
+            var rows = await db.Registrations.OrderBy(static r => r.Id).ToListAsync(Ct);
+            Assert.Equal(["a@example.com", "b@example.com", "b@example.com"], rows.Select(static r => r.Email));
+            Assert.Equal(["annual-meetup", "annual-meetup", "other-party"], rows.Select(static r => r.EventSlug));
+            Assert.Equal("张三（改）", rows[0].Name);
+            Assert.All(rows, static r => Assert.Null(r.Extra));
         }
-
-        // 插件端点挂在 /api/{插件ID}/v1 下：只出未来的，按开始时间正序
-        var response = await ApiClient.GetAsync(site, "/api/netpress.samples.events/v1/upcoming", cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        var upcoming = ApiClient.Json(response);
-        Assert.Equal(2, upcoming.GetArrayLength());
-        Assert.Equal(["近的活动", "远的活动"], upcoming.EnumerateArray().Select(static e => e.GetProperty("title").GetString()));
-        Assert.Equal("/events/near", upcoming[0].GetProperty("url").GetString());
-        Assert.Equal(new DateTimeOffset(2026, 2, 1, 10, 0, 0, TimeSpan.Zero), upcoming[0].GetProperty("startsAt").GetDateTimeOffset());
-        Assert.True(upcoming[0].GetProperty("id").GetInt64() > 0);
-
-        // limit 由查询串与标签参数各自控制
-        Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, "/api/netpress.samples.events/v1/upcoming?limit=1", cancellationToken: Ct)).GetArrayLength());
-        await using (var scope = site.CreateScope())
-        {
-            var templates = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
-            Assert.False((await templates.SaveAsync("aurora", "templates/index.liquid", "{% layout 'base' %}{% upcoming_events limit: 1 %}", Ct)).Vetoed);
-        }
-
-        var home = await site.SendAsync("/", Ct);
-        Assert.Equal(StatusCodes.Status200OK, home.StatusCode);
-        Assert.Contains("<ul class=\"upcoming-events\"><li><a href=\"/events/near\">近的活动</a></li></ul>", home.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("远的活动", home.Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -159,54 +188,6 @@ public sealed class SampleTests
 
         // 首页不是单页：没有 meta
         Assert.DoesNotContain(ReadingTimePlugin.MetaName, (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 活动插件的自建表报名与生命周期回调()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsSample)], cancellationToken: Ct);
-
-        // 1. 插件自己的表与自己的迁移历史表都建好了（Shell 构建的迁移步在 Freeze 之后、分布式锁里跑）
-        var tables = await TablesAsync(site.DatabasePath!);
-        Assert.Contains("netpress_samples_events_registrations", tables);
-        Assert.Contains("__efmigrations_netpress_samples_events", tables);
-
-        // 2. 首次启用的生命周期回调真的被调到了
-        Assert.Contains(factory.Logs.Entries, static e => e.Message.Contains("首次启用", StringComparison.Ordinal));
-
-        // 3. 报名端点：同一活动同一邮箱报两次（大小写不同），报名数还是 1，姓名被更新
-        const string Register = "/api/netpress.samples.events/v1/events/annual-meetup/register";
-        var first = await ApiClient.FormAsync(site, Register, Fields(("name", "张三"), ("email", "A@example.com")), cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, first.StatusCode);
-        Assert.Equal("annual-meetup", ApiClient.Json(first).GetProperty("event").GetString());
-        Assert.Equal(1, ApiClient.Json(first).GetProperty("registrations").GetInt32());
-
-        var again = await ApiClient.FormAsync(site, Register, Fields(("name", "张三（改）"), ("email", "a@example.com")), cancellationToken: Ct);
-        Assert.Equal(1, ApiClient.Json(again).GetProperty("registrations").GetInt32());
-
-        // 缺字段：400，不写表
-        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.FormAsync(site, Register, Fields(("name", "李四")), cancellationToken: Ct)).StatusCode);
-
-        // 4. 导出的契约上也有报名：换个邮箱 → 2；另一个活动各算各的
-        await using (var scope = site.CreateScope())
-        {
-            var calendar = scope.ServiceProvider.GetRequiredService<IEventCalendar>();
-            Assert.Equal(2, await calendar.RegisterAsync("annual-meetup", "李四", "b@example.com", Ct));
-            Assert.Equal(1, await calendar.RegisterAsync("other-party", "王五", "b@example.com", Ct));
-        }
-
-        // 5. 行确实落在插件自己的表里，表名带插件前缀
-        await using (var scope = site.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
-            Assert.Equal("netpress_samples_events_", db.TablePrefix);
-            var rows = await db.Registrations.OrderBy(static r => r.Id).ToListAsync(Ct);
-            Assert.Equal(["a@example.com", "b@example.com", "b@example.com"], rows.Select(static r => r.Email));
-            Assert.Equal(["annual-meetup", "annual-meetup", "other-party"], rows.Select(static r => r.EventSlug));
-            Assert.Equal("张三（改）", rows[0].Name);
-            Assert.All(rows, static r => Assert.Null(r.Extra));
-        }
     }
 
     [Fact]

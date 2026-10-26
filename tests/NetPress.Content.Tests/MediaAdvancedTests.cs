@@ -6,21 +6,24 @@ using SkiaSharp;
 namespace NetPress.Contents.Tests;
 
 /// <summary>
-/// 媒体进阶（41 §三 第 4 周）：「上传至」（挂内容、解开、筛选、内容删了自动解开）、按月（清单与筛选按站点时区）、
-/// 编辑图片（裁剪 / 旋转 / 翻转 / 缩放，另存 -e 文件、派生重做、只换缩略图）与还原原始图片。
+/// 媒体进阶（41 §三 第 4 周）：「上传至」（挂内容、解开、筛选、内容删了自动解开）、编辑图片（裁剪 / 旋转 / 翻转 / 缩放，另存 -e 文件、派生重做、
+/// 只换缩略图）与还原原始图片；按月（清单与筛选按站点时区）。
 /// </summary>
 public sealed class MediaAdvancedTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 上传至能挂能解开能筛选内容删了自动解开()
+    public async Task 上传至附加分离与编辑图片另存还原只换缩略图()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
         var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+        var store = scope.ServiceProvider.GetRequiredService<IFileStore>();
+
+        // —— 步骤：上传至能挂能解开能筛选，内容删了自动解开 ——
         var post = (await contents.SaveAsync(new ContentDraft("post") { Title = "游记", Slug = "trip", Status = ContentStatus.Published }, Ct)).Content!;
 
         // 从编辑器里上传：记下那篇；挂到不存在的或挂到媒体上都拒
@@ -46,36 +49,8 @@ public sealed class MediaAdvancedTests
         var orphan = await library.GetAsync(attached.Id, Ct);
         Assert.NotNull(orphan);
         Assert.Null(orphan.AttachedTo);
-    }
 
-    [Fact]
-    public async Task 月份清单与按月筛选按站点时区()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
-
-        // 时钟在 2026-01-01 00:00 UTC；站点时区 Asia/Shanghai 下这是 1 月 8 点
-        var january = (await library.UploadAsync(new MediaUpload { FileName = "jan.png", Content = new MemoryStream(Png(40, 30)) }, Ct)).Item!;
-        factory.Fixture.Clock.Advance(TimeSpan.FromDays(40));
-        var february = (await library.UploadAsync(new MediaUpload { FileName = "feb-1.png", Content = new MemoryStream(Png(40, 30)) }, Ct)).Item!;
-        var februaryToo = (await library.UploadAsync(new MediaUpload { FileName = "feb-2.png", Content = new MemoryStream(Png(40, 30)) }, Ct)).Item!;
-
-        Assert.Equal([new MediaMonth(2026, 2, 2), new MediaMonth(2026, 1, 1)], await library.MonthsAsync(Ct));
-        Assert.Equal([februaryToo.Id, february.Id], (await library.QueryAsync(new MediaQuery { Year = 2026, Month = 2 }, Ct)).Items.Select(static m => m.Id));
-        Assert.Equal([january.Id], (await library.QueryAsync(new MediaQuery { Year = 2026, Month = 1 }, Ct)).Items.Select(static m => m.Id));
-        Assert.Empty((await library.QueryAsync(new MediaQuery { Year = 2025, Month = 12 }, Ct)).Items);
-    }
-
-    [Fact]
-    public async Task 编辑图片另存派生重做并可还原()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
-        var store = scope.ServiceProvider.GetRequiredService<IFileStore>();
+        // —— 步骤：编辑图片另存、派生重做并可还原 ——
         var item = (await library.UploadAsync(new MediaUpload { FileName = "photo.png", Content = new MemoryStream(Png(400, 200)) }, Ct)).Item!;
         Assert.False(item.CanRestore);
         Assert.Equal("2026/01/photo.png", item.Path);
@@ -116,29 +91,42 @@ public sealed class MediaAdvancedTests
         Assert.All(restored.Variants.Values, static v => Assert.DoesNotContain("-e", v.Path, StringComparison.Ordinal));
         Assert.True(await store.ExistsAsync(cropped.Path, Ct));
         Assert.Equal(restored.Path, (await library.RestoreOriginalAsync(item.Id, Ct)).Path);   // 没编辑过：原样返回
+
+        // —— 步骤：只换缩略图时原件不动 ——
+        var banner = (await library.UploadAsync(new MediaUpload { FileName = "banner.png", Content = new MemoryStream(Png(600, 300)) }, Ct)).Item!;
+
+        var edited = await library.EditImageAsync(banner.Id, new ImageEdit([new ImageOperation { Crop = new ImageCrop(300, 0, 300, 300) }], ImageEditTarget.Thumbnail), Ct);
+        Assert.Equal(banner.Path, edited.Path);
+        Assert.False(edited.CanRestore);
+        Assert.Equal(banner.Variants["medium"], edited.Variants["medium"]);
+        Assert.Matches(@"^2026/01/banner-e\d{13}-150x150\.png$", edited.Variants["thumbnail"].Path);
+        Assert.Equal((150, 150), (edited.Variants["thumbnail"].Width, edited.Variants["thumbnail"].Height));
+
+        // 除缩略图外全部：原件换、派生重做，缩略图留着刚才那张
+        var others = await library.EditImageAsync(banner.Id, new ImageEdit([new ImageOperation { Flip = ImageFlip.Vertical }], ImageEditTarget.AllButThumbnail), Ct);
+        Assert.NotEqual(banner.Path, others.Path);
+        Assert.Equal(edited.Variants["thumbnail"], others.Variants["thumbnail"]);
+        Assert.NotEqual(banner.Variants["medium"], others.Variants["medium"]);
     }
 
     [Fact]
-    public async Task 只换缩略图时原件不动()
+    public async Task 月份清单与按月筛选按站点时区()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
-        var item = (await library.UploadAsync(new MediaUpload { FileName = "photo.png", Content = new MemoryStream(Png(600, 300)) }, Ct)).Item!;
 
-        var edited = await library.EditImageAsync(item.Id, new ImageEdit([new ImageOperation { Crop = new ImageCrop(300, 0, 300, 300) }], ImageEditTarget.Thumbnail), Ct);
-        Assert.Equal(item.Path, edited.Path);
-        Assert.False(edited.CanRestore);
-        Assert.Equal(item.Variants["medium"], edited.Variants["medium"]);
-        Assert.Matches(@"^2026/01/photo-e\d{13}-150x150\.png$", edited.Variants["thumbnail"].Path);
-        Assert.Equal((150, 150), (edited.Variants["thumbnail"].Width, edited.Variants["thumbnail"].Height));
+        // 时钟在 2026-01-01 00:00 UTC；站点时区 Asia/Shanghai 下这是 1 月 8 点
+        var january = (await library.UploadAsync(new MediaUpload { FileName = "jan.png", Content = new MemoryStream(Png(40, 30)) }, Ct)).Item!;
+        factory.Fixture.Clock.Advance(TimeSpan.FromDays(40));
+        var february = (await library.UploadAsync(new MediaUpload { FileName = "feb-1.png", Content = new MemoryStream(Png(40, 30)) }, Ct)).Item!;
+        var februaryToo = (await library.UploadAsync(new MediaUpload { FileName = "feb-2.png", Content = new MemoryStream(Png(40, 30)) }, Ct)).Item!;
 
-        // 除缩略图外全部：原件换、派生重做，缩略图留着刚才那张
-        var others = await library.EditImageAsync(item.Id, new ImageEdit([new ImageOperation { Flip = ImageFlip.Vertical }], ImageEditTarget.AllButThumbnail), Ct);
-        Assert.NotEqual(item.Path, others.Path);
-        Assert.Equal(edited.Variants["thumbnail"], others.Variants["thumbnail"]);
-        Assert.NotEqual(item.Variants["medium"], others.Variants["medium"]);
+        Assert.Equal([new MediaMonth(2026, 2, 2), new MediaMonth(2026, 1, 1)], await library.MonthsAsync(Ct));
+        Assert.Equal([februaryToo.Id, february.Id], (await library.QueryAsync(new MediaQuery { Year = 2026, Month = 2 }, Ct)).Items.Select(static m => m.Id));
+        Assert.Equal([january.Id], (await library.QueryAsync(new MediaQuery { Year = 2026, Month = 1 }, Ct)).Items.Select(static m => m.Id));
+        Assert.Empty((await library.QueryAsync(new MediaQuery { Year = 2025, Month = 12 }, Ct)).Items);
     }
 
     /// <summary>左半红、右半白的 PNG。</summary>

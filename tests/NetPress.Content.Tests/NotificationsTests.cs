@@ -13,82 +13,85 @@ using NetPress.Users;
 namespace NetPress.Contents.Tests;
 
 /// <summary>
-/// 通知模块（41 第 1 周）：评论等待审核发给管理员邮箱、评论通过发给文章作者、作者自己评论不发、两个开关、
-/// 没设管理员邮箱时用第一个管理员的、密码已更改。邮件由任务队列投到站点的投递目录，断言读 .eml。
+/// 通知模块（41 第 1 周）：没设管理员邮箱时用第一个管理员的、评论等待审核发给管理员邮箱（带作者 IP 与三条审核链接）、评论通过发给文章作者、
+/// 作者自己评论不发、密码已更改、两个开关关了都不发。邮件由任务队列投到站点的投递目录，断言读 .eml。
 /// </summary>
 public sealed class NotificationsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 评论等待审核发给管理员邮箱()
+    public async Task 评论与密码通知的收件人内容与开关()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
-        var author = await UserAsync(site, "mod-author", "mod-author@example.com", CoreRoles.Author);
-        var post = await PostAsync(site, "黄山三日", author.Id);
+        var url = site.Services.GetRequiredService<Sites.ISiteInfo>().Current.Url;
+
+        // —— 步骤：没设管理员邮箱就用第一个管理员的 ——
+        var fallbackAuthor = await UserAsync(site, "fb-author", "fb-author@example.com", CoreRoles.Author);
+        await UserAsync(site, "fb-root", "fb-root@example.com", CoreRoles.Administrator);
+        var fallbackPost = await PostAsync(site, "兜底收件人", fallbackAuthor.Id);
+        Assert.Null(await site.Settings.GetAsync(GeneralSettings.Key, Ct));
+
+        var before = Files(site);
+        await GuestCommentAsync(site, fallbackPost.Id, "丁", "ding@example.com", null, "谁来审这条？");
+        var fallback = Assert.Single(await DeliveredAsync(site, before), m => m.To.Contains("fb-root@example.com", StringComparer.OrdinalIgnoreCase));
+        Assert.Equal("comment-moderation", fallback.Kind);
+
+        // —— 步骤：评论等待审核发给管理员邮箱 ——
+        var modAuthor = await UserAsync(site, "mod-author", "mod-author@example.com", CoreRoles.Author);
+        var modPost = await PostAsync(site, "黄山三日", modAuthor.Id);
         await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"mod-boss@example.com"}""");
 
-        var before = Files(site);
-        var comment = await GuestCommentAsync(site, post.Id, "甲", "jia@example.com", "https://jia.example.com", "好文，路线很清楚。");
+        before = Files(site);
+        var comment = await GuestCommentAsync(site, modPost.Id, "甲", "jia@example.com", "https://jia.example.com", "好文，路线很清楚。");
         Assert.Equal(CommentStatus.Pending, comment.Status);
 
-        var mail = Assert.Single(await DeliveredAsync(site, before), m => m.To.Contains("mod-boss@example.com", StringComparer.OrdinalIgnoreCase));
-        Assert.Equal("comment-moderation", mail.Kind);
-        Assert.Equal("[NetPress] 请审核：「黄山三日」上的新评论", mail.Subject);
-        Assert.Contains("文章：《黄山三日》", mail.Body, StringComparison.Ordinal);
-        Assert.Contains("作者：甲", mail.Body, StringComparison.Ordinal);
-        Assert.Contains("邮箱：jia@example.com", mail.Body, StringComparison.Ordinal);
-        Assert.Contains("网址：https://jia.example.com", mail.Body, StringComparison.Ordinal);
-        Assert.Contains("好文，路线很清楚。", mail.Body, StringComparison.Ordinal);
-        Assert.Contains("审核请到：" + site.Services.GetRequiredService<Sites.ISiteInfo>().Current.Url + "/admin/comments?status=pending", mail.Body, StringComparison.Ordinal);
+        var moderation = Assert.Single(await DeliveredAsync(site, before), m => m.To.Contains("mod-boss@example.com", StringComparer.OrdinalIgnoreCase));
+        Assert.Equal("comment-moderation", moderation.Kind);
+        Assert.Equal("[NetPress] 请审核：「黄山三日」上的新评论", moderation.Subject);
+        Assert.Contains("文章：《黄山三日》", moderation.Body, StringComparison.Ordinal);
+        Assert.Contains("作者：甲", moderation.Body, StringComparison.Ordinal);
+        Assert.Contains("邮箱：jia@example.com", moderation.Body, StringComparison.Ordinal);
+        Assert.Contains("网址：https://jia.example.com", moderation.Body, StringComparison.Ordinal);
+        Assert.Contains("好文，路线很清楚。", moderation.Body, StringComparison.Ordinal);
+        Assert.Contains("审核请到：" + url + "/admin/comments?status=pending", moderation.Body, StringComparison.Ordinal);
 
         // 待审时不给作者发
-        Assert.DoesNotContain("mod-author@example.com", mail.To);
-    }
+        Assert.DoesNotContain("mod-author@example.com", moderation.To);
 
-    [Fact]
-    public async Task 审核通知带作者IP与三条审核链接()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
-        var author = await UserAsync(site, "ip-author", "ip-author@example.com", CoreRoles.Author);
-        var post = await PostAsync(site, "带上 IP", author.Id);
+        // —— 步骤：审核通知带作者 IP 与三条审核链接 ——
+        var ipAuthor = await UserAsync(site, "ip-author", "ip-author@example.com", CoreRoles.Author);
+        var ipPost = await PostAsync(site, "带上 IP", ipAuthor.Id);
         await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"ip-boss@example.com"}""");
 
-        var before = Files(site);
-        Comment comment;
+        before = Files(site);
+        Comment withIp;
         await using (var scope = site.CreateScope())
         {
             var saved = await scope.ServiceProvider.GetRequiredService<ICommentStore>()
-                .SaveAsync(new CommentDraft(post.Id) { AuthorName = "己", AuthorEmail = "ji@example.com", Body = "从双栈来的。", IpAddress = "::ffff:203.0.113.20", Status = CommentStatus.Pending }, Ct);
-            comment = saved.Comment!;
+                .SaveAsync(new CommentDraft(ipPost.Id) { AuthorName = "己", AuthorEmail = "ji@example.com", Body = "从双栈来的。", IpAddress = "::ffff:203.0.113.20", Status = CommentStatus.Pending }, Ct);
+            withIp = saved.Comment!;
         }
 
-        var mail = Assert.Single(await DeliveredAsync(site, before), m => m.To.Contains("ip-boss@example.com", StringComparer.OrdinalIgnoreCase));
-        var url = site.Services.GetRequiredService<Sites.ISiteInfo>().Current.Url;
-        var id = comment.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var ipMail = Assert.Single(await DeliveredAsync(site, before), m => m.To.Contains("ip-boss@example.com", StringComparer.OrdinalIgnoreCase));
+        var id = withIp.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         // 照 wp_notify_moderator：作者行带 IP（不反查主机名），批准 / 移至回收站 / 标记为垃圾评论各一条，都指向后台的审核确认页
-        Assert.Contains("作者：己（IP 地址：203.0.113.20）\n", mail.Body.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
-        Assert.Contains($"批准：{url}/admin/comments/{id}/moderate?action=approve", mail.Body, StringComparison.Ordinal);
-        Assert.Contains($"移至回收站：{url}/admin/comments/{id}/moderate?action=trash", mail.Body, StringComparison.Ordinal);
-        Assert.Contains($"标记为垃圾评论：{url}/admin/comments/{id}/moderate?action=spam", mail.Body, StringComparison.Ordinal);
-    }
+        Assert.Contains("作者：己（IP 地址：203.0.113.20）\n", ipMail.Body.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains($"批准：{url}/admin/comments/{id}/moderate?action=approve", ipMail.Body, StringComparison.Ordinal);
+        Assert.Contains($"移至回收站：{url}/admin/comments/{id}/moderate?action=trash", ipMail.Body, StringComparison.Ordinal);
+        Assert.Contains($"标记为垃圾评论：{url}/admin/comments/{id}/moderate?action=spam", ipMail.Body, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 评论通过发给文章作者带前台链接()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
-        var author = await UserAsync(site, "ok-author", "ok-author@example.com", CoreRoles.Author);
-        var post = await PostAsync(site, "雨中登山", author.Id);
+        // —— 步骤：评论通过发给文章作者，带前台链接 ——
+        var okAuthor = await UserAsync(site, "ok-author", "ok-author@example.com", CoreRoles.Author);
+        var okPost = await PostAsync(site, "雨中登山", okAuthor.Id);
         await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"ok-boss@example.com"}""");
 
-        var pending = await GuestCommentAsync(site, post.Id, "乙", "yi@example.com", null, "跟着走了一遍。");
+        var pending = await GuestCommentAsync(site, okPost.Id, "乙", "yi@example.com", null, "跟着走了一遍。");
         await DeliveredAsync(site, Files(site));
 
         // 待审 → 通过：审核人（系统身份）改状态
-        var before = Files(site);
+        before = Files(site);
         await using (var scope = site.CreateScope())
         {
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
@@ -97,34 +100,29 @@ public sealed class NotificationsTests
         }
 
         var delivered = await DeliveredAsync(site, before);
-        var mail = Assert.Single(delivered, m => m.To.Contains("ok-author@example.com", StringComparer.OrdinalIgnoreCase));
-        Assert.Equal("comment-author", mail.Kind);
-        Assert.Equal("[NetPress] 「雨中登山」上有新评论", mail.Subject);
-        Assert.Contains("《雨中登山》有了新评论。", mail.Body, StringComparison.Ordinal);
-        Assert.Contains("作者：乙", mail.Body, StringComparison.Ordinal);
-        Assert.Contains("邮箱：yi@example.com", mail.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("网址：", mail.Body, StringComparison.Ordinal);
-        Assert.Contains("#comment-" + pending.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), mail.Body, StringComparison.Ordinal);
-        Assert.Contains("所有评论：" + site.Services.GetRequiredService<Sites.ISiteInfo>().Current.Url + "/admin/comments", mail.Body, StringComparison.Ordinal);
+        var approved = Assert.Single(delivered, m => m.To.Contains("ok-author@example.com", StringComparer.OrdinalIgnoreCase));
+        Assert.Equal("comment-author", approved.Kind);
+        Assert.Equal("[NetPress] 「雨中登山」上有新评论", approved.Subject);
+        Assert.Contains("《雨中登山》有了新评论。", approved.Body, StringComparison.Ordinal);
+        Assert.Contains("作者：乙", approved.Body, StringComparison.Ordinal);
+        Assert.Contains("邮箱：yi@example.com", approved.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("网址：", approved.Body, StringComparison.Ordinal);
+        Assert.Contains("#comment-" + pending.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), approved.Body, StringComparison.Ordinal);
+        Assert.Contains("所有评论：" + url + "/admin/comments", approved.Body, StringComparison.Ordinal);
 
         // 批准这一次只发作者那一封，不再发审核通知
         Assert.DoesNotContain(delivered, m => m.To.Contains("ok-boss@example.com", StringComparer.OrdinalIgnoreCase));
-    }
 
-    [Fact]
-    public async Task 作者自己评论不发通知()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
-        var author = await UserAsync(site, "self-author", "self-author@example.com", CoreRoles.Author);
-        var post = await PostAsync(site, "自言自语", author.Id);
+        // —— 步骤：作者自己评论不发通知 ——
+        var selfAuthor = await UserAsync(site, "self-author", "self-author@example.com", CoreRoles.Author);
+        var selfPost = await PostAsync(site, "自言自语", selfAuthor.Id);
 
         // 登录身份就是作者：新建即通过（系统身份能审核），不该有作者通知
-        var before = Files(site);
+        before = Files(site);
         await using (var scope = site.CreateScope())
         {
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
-            var mine = await comments.SaveAsync(new CommentDraft(post.Id) { UserId = author.Id, Body = "补一句。" }, Ct);
+            var mine = await comments.SaveAsync(new CommentDraft(selfPost.Id) { UserId = selfAuthor.Id, Body = "补一句。" }, Ct);
             Assert.Equal(CommentStatus.Approved, mine.Comment!.Status);
         }
 
@@ -132,7 +130,7 @@ public sealed class NotificationsTests
 
         // 访客用的是作者的邮箱（没登录）：按邮箱认出来，也不发
         var guestBefore = Files(site);
-        var guest = await GuestCommentAsync(site, post.Id, "作者本人", "self-author@example.com", null, "访客身份补一句。");
+        var guest = await GuestCommentAsync(site, selfPost.Id, "作者本人", "self-author@example.com", null, "访客身份补一句。");
         await using (var scope = site.CreateScope())
         {
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
@@ -140,65 +138,39 @@ public sealed class NotificationsTests
         }
 
         Assert.DoesNotContain(await DeliveredAsync(site, guestBefore), m => m.To.Contains("self-author@example.com", StringComparer.OrdinalIgnoreCase));
-    }
 
-    [Fact]
-    public async Task 开关关了两封都不发()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
-        var author = await UserAsync(site, "off-author", "off-author@example.com", CoreRoles.Author);
-        var post = await PostAsync(site, "关掉通知", author.Id);
-        await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"off-boss@example.com"}""");
-        await SaveSettingAsync(site, DiscussionSettings.Key, """{"notifyAuthor":false,"notifyModeration":false}""");
+        // —— 步骤：改密码后收到「密码已更改」 ——
+        var lin = await UserAsync(site, "pw-lin", "pw-lin@example.com", CoreRoles.Author);
 
-        var before = Files(site);
-        var pending = await GuestCommentAsync(site, post.Id, "丙", "bing@example.com", null, "不要通知我。");
+        before = Files(site);
         await using (var scope = site.CreateScope())
         {
-            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
-            await comments.SaveAsync(pending.ToDraft() with { Status = CommentStatus.Approved }, Ct);
-        }
-
-        var delivered = await DeliveredAsync(site, before);
-        Assert.DoesNotContain(delivered, m => m.To.Contains("off-boss@example.com", StringComparer.OrdinalIgnoreCase));
-        Assert.DoesNotContain(delivered, m => m.To.Contains("off-author@example.com", StringComparer.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public async Task 没设管理员邮箱就用第一个管理员的()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
-        var author = await UserAsync(site, "fb-author", "fb-author@example.com", CoreRoles.Author);
-        await UserAsync(site, "fb-root", "fb-root@example.com", CoreRoles.Administrator);
-        var post = await PostAsync(site, "兜底收件人", author.Id);
-        Assert.Null(await site.Settings.GetAsync(GeneralSettings.Key, Ct));
-
-        var before = Files(site);
-        await GuestCommentAsync(site, post.Id, "丁", "ding@example.com", null, "谁来审这条？");
-        var mail = Assert.Single(await DeliveredAsync(site, before), m => m.To.Contains("fb-root@example.com", StringComparer.OrdinalIgnoreCase));
-        Assert.Equal("comment-moderation", mail.Kind);
-    }
-
-    [Fact]
-    public async Task 改密码后收到密码已更改()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NotificationsPlugin)], cancellationToken: Ct);
-        var user = await UserAsync(site, "pw-lin", "pw-lin@example.com", CoreRoles.Author);
-
-        var before = Files(site);
-        await using (var scope = site.CreateScope())
-        {
-            var result = await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SetPasswordAsync(user.Id, "New-Pass-2026", Ct);
+            var result = await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SetPasswordAsync(lin.Id, "New-Pass-2026", Ct);
             Assert.False(result.Vetoed, string.Join("；", result.Messages));
         }
 
-        var mail = Assert.Single(await DeliveredAsync(site, before), m => m.To.Contains("pw-lin@example.com", StringComparer.OrdinalIgnoreCase));
-        Assert.Equal("password-changed", mail.Kind);
-        Assert.Equal("[NetPress] 密码已更改", mail.Subject);
-        Assert.Contains("账户「pw-lin」的密码刚刚被更改。", mail.Body, StringComparison.Ordinal);
+        var passwordChanged = Assert.Single(await DeliveredAsync(site, before), m => m.To.Contains("pw-lin@example.com", StringComparer.OrdinalIgnoreCase));
+        Assert.Equal("password-changed", passwordChanged.Kind);
+        Assert.Equal("[NetPress] 密码已更改", passwordChanged.Subject);
+        Assert.Contains("账户「pw-lin」的密码刚刚被更改。", passwordChanged.Body, StringComparison.Ordinal);
+
+        // —— 步骤：开关关了两封都不发 ——
+        var offAuthor = await UserAsync(site, "off-author", "off-author@example.com", CoreRoles.Author);
+        var offPost = await PostAsync(site, "关掉通知", offAuthor.Id);
+        await SaveSettingAsync(site, GeneralSettings.Key, """{"adminEmail":"off-boss@example.com"}""");
+        await SaveSettingAsync(site, DiscussionSettings.Key, """{"notifyAuthor":false,"notifyModeration":false}""");
+
+        before = Files(site);
+        var muted = await GuestCommentAsync(site, offPost.Id, "丙", "bing@example.com", null, "不要通知我。");
+        await using (var scope = site.CreateScope())
+        {
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+            await comments.SaveAsync(muted.ToDraft() with { Status = CommentStatus.Approved }, Ct);
+        }
+
+        var silent = await DeliveredAsync(site, before);
+        Assert.DoesNotContain(silent, m => m.To.Contains("off-boss@example.com", StringComparer.OrdinalIgnoreCase));
+        Assert.DoesNotContain(silent, m => m.To.Contains("off-author@example.com", StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>投递目录里现有的 .eml（投递目录按程序集共用，所以只看这次新出现的文件）。</summary>

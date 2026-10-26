@@ -6,6 +6,7 @@ using NetPress.Routing;
 
 namespace NetPress.Contents.Tests;
 
+/// <summary>固定链接路由器：缺省结构的路径匹配、链接生成、术语 / 作者归档与搜索词；带固定链接设置时的日期 / 数字 / 文章名结构与分类 / 标签前缀。</summary>
 public sealed class PermalinkRouterTests
 {
     private static PermalinkRouter CreateRouter() => CreateRouter(null);
@@ -56,27 +57,25 @@ public sealed class PermalinkRouterTests
     };
 
     [Fact]
-    public void 日期和名称型结构按站点时区展开并能匹配回来()
+    public void 固定链接设置的日期数字文章名结构与分类标签前缀()
     {
-        var router = CreateRouter(new PermalinkSettings("/%year%/%monthnum%/%day%/%postname%/", null, null));
+        // —— 步骤：日期和名称型结构按站点时区展开并能匹配回来 ——
+        var dated = CreateRouter(new PermalinkSettings("/%year%/%monthnum%/%day%/%postname%/", null, null));
         // UTC 10-24 20:30 = 上海 10-25 04:30
         var post = Post(42, "hello", new DateTimeOffset(2026, 10, 24, 20, 30, 0, TimeSpan.Zero));
 
-        Assert.Equal("/2026/10/25/hello/", router.PermalinkFor(post));
-        var route = router.Match("/2026/10/25/hello/");
+        Assert.Equal("/2026/10/25/hello/", dated.PermalinkFor(post));
+        var route = dated.Match("/2026/10/25/hello/");
         Assert.Equal(RouteKind.Singular, route.Kind);
         Assert.Equal("hello", route.Slug);
         Assert.Equal(["post"], route.Types);
         // 页面不受结构影响，仍是 /{slug}
-        Assert.Equal("/about", router.PermalinkFor("page", "about"));
-        Assert.Equal(["page"], router.Match("/about").Types);
+        Assert.Equal("/about", dated.PermalinkFor("page", "about"));
+        Assert.Equal(["page"], dated.Match("/about").Types);
         // 年份不是四位数字就不是这个模式
-        Assert.Equal(RouteKind.NotFound, router.Match("/26/10/25/hello").Kind);
-    }
+        Assert.Equal(RouteKind.NotFound, dated.Match("/26/10/25/hello").Kind);
 
-    [Fact]
-    public void 数字型按ID找朴素用问号p()
-    {
+        // —— 步骤：数字型按 ID 找，朴素用问号 p ——
         var numeric = CreateRouter(new PermalinkSettings("/archives/%post_id%", null, null));
         Assert.Equal("/archives/42", numeric.PermalinkFor(Post(42, "hello", DateTimeOffset.UnixEpoch)));
         var byId = numeric.Match("/archives/42");
@@ -88,38 +87,32 @@ public sealed class PermalinkRouterTests
         var plain = CreateRouter(new PermalinkSettings("", null, null));
         Assert.Equal("/?p=42", plain.PermalinkFor(Post(42, "hello", DateTimeOffset.UnixEpoch)));
         var query = new QueryCollection(new Dictionary<string, StringValues> { ["p"] = "42" });
-        var route = plain.Match("/", query);
-        Assert.Equal(RouteKind.Singular, route.Kind);
-        Assert.Equal(42, route.ContentId);
+        var plainRoute = plain.Match("/", query);
+        Assert.Equal(RouteKind.Singular, plainRoute.Kind);
+        Assert.Equal(42, plainRoute.ContentId);
         Assert.Equal(RouteKind.FrontPage, plain.Match("/").Kind);
-    }
 
-    [Fact]
-    public void 文章名结构与页面共用一个模式()
-    {
-        var router = CreateRouter(new PermalinkSettings("/%postname%/", null, null));
-        Assert.Equal("/hello/", router.PermalinkFor(Post(1, "hello", DateTimeOffset.UnixEpoch)));
-        Assert.Equal(["post", "page"], router.Match("/hello").Types);
-        Assert.Equal(["post", "page"], router.Match("/hello/").Types);
-    }
+        // —— 步骤：文章名结构与页面共用一个模式 ——
+        var named = CreateRouter(new PermalinkSettings("/%postname%/", null, null));
+        Assert.Equal("/hello/", named.PermalinkFor(Post(1, "hello", DateTimeOffset.UnixEpoch)));
+        Assert.Equal(["post", "page"], named.Match("/hello").Types);
+        Assert.Equal(["post", "page"], named.Match("/hello/").Types);
 
-    [Fact]
-    public void 分类与标签前缀可以改()
-    {
-        var router = CreateRouter(new PermalinkSettings(null, "/topics", "/blog/keywords"));
-        Assert.Equal("/topics/tech", router.TermArchiveFor("category", "tech"));
-        Assert.Equal("/blog/keywords/dotnet/page/2", router.TermArchiveFor("tag", "dotnet", 2));
-        var category = router.Match("/topics/tech");
+        // —— 步骤：分类与标签前缀可以改 ——
+        var prefixed = CreateRouter(new PermalinkSettings(null, "/topics", "/blog/keywords"));
+        Assert.Equal("/topics/tech", prefixed.TermArchiveFor("category", "tech"));
+        Assert.Equal("/blog/keywords/dotnet/page/2", prefixed.TermArchiveFor("tag", "dotnet", 2));
+        var category = prefixed.Match("/topics/tech");
         Assert.Equal(RouteKind.TermArchive, category.Kind);
         Assert.Equal("category", category.Taxonomy);
-        var tag = router.Match("/blog/keywords/dotnet/page/2");
+        var tag = prefixed.Match("/blog/keywords/dotnet/page/2");
         Assert.Equal(RouteKind.TermArchive, tag.Kind);
         Assert.Equal("tag", tag.Taxonomy);
         Assert.Equal(2, tag.Page);
         // 原来的前缀不再是术语归档
-        Assert.NotEqual(RouteKind.TermArchive, router.Match("/category/tech").Kind);
+        Assert.NotEqual(RouteKind.TermArchive, prefixed.Match("/category/tech").Kind);
         // 其它分类法不受影响
-        Assert.Equal("/event-category/meetup", router.TermArchiveFor("event-category", "meetup"));
+        Assert.Equal("/event-category/meetup", prefixed.TermArchiveFor("event-category", "meetup"));
         // 前缀留空 = 缺省
         Assert.Equal("/category/tech", CreateRouter(new PermalinkSettings(null, "", "")).TermArchiveFor("category", "tech"));
     }
@@ -170,22 +163,18 @@ public sealed class PermalinkRouterTests
     }
 
     [Fact]
-    public void 搜索词来自查询串()
-    {
-        var query = new QueryCollection(new Dictionary<string, StringValues> { ["q"] = " 钩子 " });
-
-        var route = CreateRouter().Match("/search", query);
-
-        Assert.Equal(RouteKind.Search, route.Kind);
-        Assert.Equal("钩子", route.Search);
-        Assert.Null(CreateRouter().Match("/search").Search);
-    }
-
-    [Fact]
-    public void 生成固定链接与归档链接()
+    public void 缺省路由的搜索词链接生成术语作者归档与共用模式候选()
     {
         var router = CreateRouter();
 
+        // —— 步骤：搜索词来自查询串 ——
+        var query = new QueryCollection(new Dictionary<string, StringValues> { ["q"] = " 钩子 " });
+        var search = router.Match("/search", query);
+        Assert.Equal(RouteKind.Search, search.Kind);
+        Assert.Equal("钩子", search.Search);
+        Assert.Null(router.Match("/search").Search);
+
+        // —— 步骤：生成固定链接与归档链接 ——
         Assert.Equal("/hello-world", router.PermalinkFor("post", "hello-world"));
         Assert.Equal("/events/%E4%B8%AD%E6%96%87", router.PermalinkFor("event", "中文"));
         Assert.Null(router.PermalinkFor("note", "x"));
@@ -195,13 +184,8 @@ public sealed class PermalinkRouterTests
         Assert.Null(router.ArchiveFor("post"));
         Assert.Equal("/", router.FrontPage());
         Assert.Equal("/page/4", router.FrontPage(4));
-    }
 
-    [Fact]
-    public void 术语归档路由与链接()
-    {
-        var router = CreateRouter();
-
+        // —— 步骤：术语归档路由与链接 ——
         var route = router.Match("/category/%E6%8A%80%E6%9C%AF/page/3");
         Assert.Equal(RouteKind.TermArchive, route.Kind);
         Assert.Equal("category", route.Taxonomy);
@@ -221,14 +205,10 @@ public sealed class PermalinkRouterTests
         Assert.Equal(["post"], author.Types);
         Assert.Equal("/author/zhang", router.AuthorArchiveFor("zhang"));
         Assert.Equal("/author/%E5%BC%A0%E4%B8%89/page/2", router.AuthorArchiveFor("张三", 2));
-    }
 
-    [Fact]
-    public void 单页类型共用一个模式时都是候选()
-    {
-        var route = CreateRouter().Match("/about");
-
-        Assert.Null(route.Type);
-        Assert.Equal(["post", "page"], route.Types);
+        // —— 步骤：单页类型共用一个模式时都是候选 ——
+        var about = router.Match("/about");
+        Assert.Null(about.Type);
+        Assert.Equal(["post", "page"], about.Types);
     }
 }

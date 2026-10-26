@@ -15,13 +15,15 @@ using NetPress.Theming.Liquid;
 
 namespace NetPress.Contents.Tests;
 
+/// <summary>主题渲染：主题目录、层叠文件提供者、模板候选与令牌编译（纯单元）；默认主题的单页渲染；首页 / 搜索 / 404 / 分页、沙箱与核心兜底；渲染钩子与模板候选钩子。</summary>
 public sealed class ThemingTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void 主题目录解析主题链()
+    public void 主题目录层叠文件提供者模板候选与令牌编译()
     {
+        // —— 步骤：主题目录解析主题链 ——
         var directory = new ThemeDirectory(Options.Create(new ThemingOptions { Path = SiteFactory.ThemesPath }));
 
         var aurora = directory.Find("aurora");
@@ -33,16 +35,12 @@ public sealed class ThemingTests
         Assert.Equal(["aurora", "starter"], directory.List().Select(static t => t.Id));
         Assert.Equal(["aurora"], directory.ResolveChain("aurora").Select(static t => t.Id));
         Assert.Empty(directory.ResolveChain("missing"));
-    }
 
-    [Fact]
-    public void 层叠文件提供者按层命中并缓存快照()
-    {
-        var directory = new ThemeDirectory(Options.Create(new ThemingOptions { Path = SiteFactory.ThemesPath }));
+        // —— 步骤：层叠文件提供者按层命中并缓存快照 ——
         var starter = new PhysicalFileProvider(directory.Find("starter")!.Directory);
-        var aurora = new PhysicalFileProvider(directory.Find("aurora")!.Directory);
+        var auroraFiles = new PhysicalFileProvider(aurora.Directory);
         var core = new EmbeddedTemplateProvider();
-        var files = new LayeredFileProvider(cacheLookups: true, [starter, aurora, core]);
+        var files = new LayeredFileProvider(cacheLookups: true, [starter, auroraFiles, core]);
 
         Assert.Equal(0, files.LayerOf("templates/index.liquid"));
         Assert.Equal(1, files.LayerOf("templates/single.liquid"));
@@ -51,11 +49,8 @@ public sealed class ThemingTests
         Assert.True(files.GetFileInfo("layouts\\base.liquid").Exists);
         Assert.Contains("templates/404.liquid", core.Paths);
         Assert.False(files.GetFileInfo("templates/nope.liquid").Exists);
-    }
 
-    [Fact]
-    public void 模板候选按请求上下文生成()
-    {
+        // —— 步骤：模板候选按请求上下文生成 ——
         var context = new RequestContext();
         context.SetMain(new RouteValues { Kind = RouteKind.FrontPage, Path = "/", Types = ["post"] }, ContentPage.Empty);
         Assert.Equal(["front-page", "home", "index"], TemplateResolver.Candidates(context));
@@ -72,11 +67,8 @@ public sealed class ThemingTests
         var content = new Content { Id = 1, Uid = Guid.Empty, Type = "post", Status = ContentStatus.Published, Slug = "hello", Title = "Hello", Locale = "zh-CN", CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch, Version = 0, Template = "full-width" };
         context.SetMain(new RouteValues { Kind = RouteKind.Singular, Path = "/hello", Types = ["post"], Slug = "hello" }, new ContentPage([content], 1, 1, 1));
         Assert.Equal(["full-width", "single-post-hello", "single-post", "single", "index"], TemplateResolver.Candidates(context));
-    }
 
-    [Fact]
-    public void 令牌编译成CSS自定义属性子主题覆盖父主题()
-    {
+        // —— 步骤：令牌编译成 CSS 自定义属性，子主题覆盖父主题 ——
         using var parent = JsonDocument.Parse("""{ "color": { "palette": [ { "slug": "primary", "value": "#111" }, { "slug": "text", "value": "#222" } ] }, "layout": { "contentSize": "720px" }, "spacing": { "scale": [ "4px", "8px" ] } }""");
         using var child = JsonDocument.Parse("""{ "color": { "palette": [ { "slug": "primary", "value": "#f00;}</style><script>" } ] }, "typography": { "fontSizes": [ { "slug": "xl", "value": "2rem" } ] } }""");
 
@@ -117,7 +109,7 @@ public sealed class ThemingTests
     }
 
     [Fact]
-    public async Task 首页搜索404与分页用对应模板()
+    public async Task 首页搜索404分页沙箱与核心兜底()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
@@ -131,6 +123,7 @@ public sealed class ThemingTests
             }
         }
 
+        // —— 步骤：首页、搜索、404 与分页用对应模板 ——
         var front = await site.SendAsync("/", Ct);
         Assert.Equal(200, front.StatusCode);
         Assert.Contains("<body class=\"home\">", front.Body, StringComparison.Ordinal);
@@ -151,14 +144,25 @@ public sealed class ThemingTests
         Assert.Equal(404, missing.StatusCode);
         Assert.Contains("<section class=\"not-found\">", missing.Body, StringComparison.Ordinal);
         Assert.Contains("<body class=\"error404\">", missing.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 主题缺的模板由核心兜底没有主题时全用核心()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], theme: "starter", cancellationToken: Ct);
-        await SeedAsync(site, "测试站");
+        // —— 步骤：沙箱只放行视图模型与基元 ——
+        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+
+        Assert.Equal("[][][]", runtime.RenderString("[{{ leak }}][{{ leak.connection_string }}][{{ leak.ConnectionString }}]", c => c.SetValue("leak", new Leaky())));
+        Assert.Equal("&lt;b&gt;|<b>", runtime.RenderString("{{ s }}|{{ h }}", c =>
+        {
+            c.SetValue("s", "<b>");
+            c.SetValue("h", new Html("<b>"));
+        }));
+        Assert.Equal("中文", runtime.RenderString("{{ s }}", c => c.SetValue("s", "中文")));
+        Assert.Equal("2026年1月5日 08:03", runtime.RenderString("{{ d | date: '%Y年%-m月%-d日 %H:%M' }}", c => c.SetValue("d", new DateTimeOffset(2026, 1, 5, 0, 3, 0, TimeSpan.Zero))));
+        Assert.Equal("第一段 第二…", runtime.RenderString("{{ h | excerpt: 6 }}", c => c.SetValue("h", new Html("<p>第一段</p> <p>第二段</p>"))));
+        Assert.Equal("/_themes/aurora/0.1.0/main.css|", runtime.RenderString("{{ 'main.css' | asset_url }}|{{ 'nope.css' | asset_url }}"));
+        Assert.Throws<InvalidOperationException>(() => runtime.RenderString("{% for i in (1..100000) %}{% for j in (1..100000) %}x{% endfor %}{% endfor %}"));
+
+        // —— 步骤：换到 starter，主题缺的模板由核心兜底；没有主题时全用核心；未知主题照常构建 ——
+        var toStarter = await site.ShellHost.ReloadAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1, Theme = "starter" }, Ct);
+        Assert.True(toStarter.Succeeded, toStarter.Error?.Message);
 
         var single = await site.SendAsync("/hello-world", Ct);
         Assert.Equal(200, single.StatusCode);
@@ -167,8 +171,8 @@ public sealed class ThemingTests
         Assert.Contains(":root{--np-color-primary:#2f5fd0;", single.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("/_themes/starter/", single.Body, StringComparison.Ordinal);
 
-        var front = await site.SendAsync("/", Ct);
-        Assert.Contains("<header><a href=\"/\">测试站</a>", front.Body, StringComparison.Ordinal);
+        var starterFront = await site.SendAsync("/", Ct);
+        Assert.Contains("<header><a href=\"/\">测试站</a>", starterFront.Body, StringComparison.Ordinal);
 
         var headless = await site.ShellHost.ReloadAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1, Theme = null }, Ct);
         Assert.True(headless.Succeeded, headless.Error?.Message);
@@ -195,26 +199,6 @@ public sealed class ThemingTests
         Assert.Contains("<title>Hello World | 测试站</title>", html, StringComparison.Ordinal);
         Assert.Contains("<body class=\"singular singular-post season-autumn\">", html, StringComparison.Ordinal);
         Assert.Contains("<section class=\"not-found\">", (await site.SendAsync("/hello-world?as=404", Ct)).Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task 沙箱只放行视图模型与基元()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
-
-        Assert.Equal("[][][]", runtime.RenderString("[{{ leak }}][{{ leak.connection_string }}][{{ leak.ConnectionString }}]", c => c.SetValue("leak", new Leaky())));
-        Assert.Equal("&lt;b&gt;|<b>", runtime.RenderString("{{ s }}|{{ h }}", c =>
-        {
-            c.SetValue("s", "<b>");
-            c.SetValue("h", new Html("<b>"));
-        }));
-        Assert.Equal("中文", runtime.RenderString("{{ s }}", c => c.SetValue("s", "中文")));
-        Assert.Equal("2026年1月5日 08:03", runtime.RenderString("{{ d | date: '%Y年%-m月%-d日 %H:%M' }}", c => c.SetValue("d", new DateTimeOffset(2026, 1, 5, 0, 3, 0, TimeSpan.Zero))));
-        Assert.Equal("第一段 第二…", runtime.RenderString("{{ h | excerpt: 6 }}", c => c.SetValue("h", new Html("<p>第一段</p> <p>第二段</p>"))));
-        Assert.Equal("/_themes/aurora/0.1.0/main.css|", runtime.RenderString("{{ 'main.css' | asset_url }}|{{ 'nope.css' | asset_url }}"));
-        Assert.Throws<InvalidOperationException>(() => runtime.RenderString("{% for i in (1..100000) %}{% for j in (1..100000) %}x{% endfor %}{% endfor %}"));
     }
 
     private static async Task SeedAsync(TestSite site, string siteName)

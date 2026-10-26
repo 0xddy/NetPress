@@ -65,110 +65,21 @@ public sealed class TickJob(Recorder recorder) : IJob
     }
 }
 
+/// <summary>任务队列：周期任务按 Cron 调度、核心任务（定时发布 / 回收站清理 / 索引回填）、登记入队执行重试与死信；租约回收与插件任务失败的熔断。</summary>
 public sealed class JobQueueTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 任务登记入队执行重试与死信()
+    public async Task 周期调度核心任务与登记入队重试死信()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(JobsPlugin)], cancellationToken: Ct);
-        var clock = factory.Fixture.Clock;
-        var start = clock.GetUtcNow();
-
-        var registry = site.Shell.Registries.Get<IJobRegistry>();
-        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.ReindexFields, Media.MediaJobs.Regenerate, MailJobs.Send, "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
-        Assert.Equal(RegistrySet.CorePluginId, registry.Find(CoreJobs.PublishScheduled)!.PluginId);
-        Assert.NotEqual(RegistrySet.CorePluginId, registry.Find("acme.ping")!.PluginId);
-        Assert.True(registry.Find("acme.tick")!.IsRecurring);
-        Assert.Throws<InvalidOperationException>(() => registry.AddRecurring<TickJob>("acme.late", "* * * * *"));
-        Assert.False(JobRegistry.IsValidType("Bad Name"));
-        var loose = new JobRegistry();
-        Assert.Throws<ArgumentException>(() => loose.AddRecurring<TickJob>("acme.bad-cron", "every minute"));
-        loose.AddRecurring<TickJob>("acme.once", "0 0 * * *");
-        Assert.Throws<InvalidOperationException>(() => loose.AddRecurring<TickJob>("acme.once", "0 0 * * *"));
-
-        var runner = site.Shell.Services.GetRequiredService<IJobRunner>();
-        Job ok;
-        Job bad;
-        Job later;
-        await using (var scope = site.CreateScope())
-        {
-            var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();
-            ok = await queue.EnqueueAsync("acme.ping", new Ping("你好"), cancellationToken: Ct);
-            bad = await queue.EnqueueAsync("acme.ping", new Ping("坏", Fail: true), new JobEnqueueOptions { UniqueKey = "bad" }, Ct);
-            var duplicate = await queue.EnqueueAsync("acme.ping", new Ping("坏 2", Fail: true), new JobEnqueueOptions { UniqueKey = "bad" }, Ct);
-            later = await queue.EnqueueAsync("acme.ping", new Ping("晚"), new JobEnqueueOptions { RunAt = start.AddHours(1) }, Ct);
-            Assert.Equal(bad.Id, duplicate.Id);
-            Assert.Equal(JobStatus.Pending, ok.Status);
-            Assert.Equal(2, ok.MaxAttempts);
-            Assert.Equal(start, ok.RunAt);
-            Assert.Equal("你好", ok.Payload.GetProperty("message").GetString());
-            await Assert.ThrowsAsync<ArgumentException>(() => queue.EnqueueAsync("acme.nope", new Ping("x"), cancellationToken: Ct));
-            await Assert.ThrowsAsync<ArgumentException>(() => queue.EnqueueAsync("acme.ping", "不是 Ping", cancellationToken: Ct));
-            await Assert.ThrowsAsync<ArgumentException>(() => queue.EnqueueAsync("acme.ping", cancellationToken: Ct));
-            await Assert.ThrowsAsync<ArgumentException>(() => queue.EnqueueAsync("acme.tick", new Ping("x"), cancellationToken: Ct));
-            Assert.Equal(3, (await queue.CountsAsync(Ct))[JobStatus.Pending]);
-        }
-
-        // 到点的两个执行：一个成功，一个失败后按退避（30 秒）排下次
-        Assert.Equal(2, await runner.RunPendingAsync(cancellationToken: Ct));
-        Assert.Equal(["ping:你好:1", "ping:坏:1"], factory.Recorder.Events);
-        await using (var scope = site.CreateScope())
-        {
-            var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();
-            var done = (await queue.GetAsync(ok.Id, Ct))!;
-            Assert.Equal(JobStatus.Succeeded, done.Status);
-            Assert.Equal(1, done.Attempts);
-            Assert.Equal(start, done.CompletedAt);
-            Assert.Null(done.LeaseUntil);
-            var failed = (await queue.GetAsync(bad.Id, Ct))!;
-            Assert.Equal(JobStatus.Failed, failed.Status);
-            Assert.Equal(1, failed.Attempts);
-            Assert.Contains("故意失败", failed.LastError, StringComparison.Ordinal);
-            Assert.Equal(start.AddSeconds(30), failed.RunAt);
-        }
-
-        Assert.Equal(0, await runner.RunPendingAsync(cancellationToken: Ct));
-        clock.Advance(TimeSpan.FromSeconds(30));
-        Assert.Equal(1, await runner.RunPendingAsync(cancellationToken: Ct));
-        Assert.Equal("ping:坏:2", factory.Recorder.Events[^1]);
-        await using (var scope = site.CreateScope())
-        {
-            var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();
-            var dead = (await queue.GetAsync(bad.Id, Ct))!;
-            Assert.Equal(JobStatus.Dead, dead.Status);
-            Assert.Equal(2, dead.Attempts);
-            Assert.Equal(clock.GetUtcNow(), dead.CompletedAt);
-
-            // 重放：回到待执行、尝试次数清零；删除成功的；按状态查询
-            var retried = (await queue.RetryAsync(bad.Id, Ct))!;
-            Assert.Equal(JobStatus.Pending, retried.Status);
-            Assert.Equal(0, retried.Attempts);
-            Assert.True(await queue.DeleteAsync(ok.Id, Ct));
-            Assert.False(await queue.DeleteAsync(ok.Id, Ct));
-            Assert.Null(await queue.GetAsync(ok.Id, Ct));
-            Assert.Null(await queue.RetryAsync(ok.Id, Ct));
-            var pending = await queue.QueryAsync(new JobQuery { Statuses = [JobStatus.Pending] }, Ct);
-            Assert.Equal([later.Id, bad.Id], pending.Items.Select(static j => j.Id));
-            Assert.Single((await queue.QueryAsync(new JobQuery { Type = "acme.ping", PluginId = registry.Find("acme.ping")!.PluginId, PageSize = 1 }, Ct)).Items);
-        }
-
-        // 一小时后：延后的那个到点，重放的那个又失败一次
-        clock.Advance(TimeSpan.FromHours(1));
-        Assert.Equal(2, await runner.RunPendingAsync(cancellationToken: Ct));
-        Assert.Equal(["ping:坏:1", "ping:晚:1"], factory.Recorder.Events.TakeLast(2));
-    }
-
-    [Fact]
-    public async Task 周期任务按Cron调度同一时点只入一次工作者跑一轮()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(JobsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(JobsPlugin), typeof(RecorderPlugin)], cancellationToken: Ct);
         var clock = factory.Fixture.Clock;   // 2026-01-01T00:00:00Z
         var runner = site.Shell.Services.GetRequiredService<IJobRunner>();
+        var registry = site.Shell.Registries.Get<IJobRegistry>();
 
+        // —— 步骤：周期任务按 Cron 调度，同一时点只入一次，工作者跑一轮 ——
         // 00:00：每分钟的定时发布、每 5 分钟的 tick 到点；凌晨 3 点的回收站清理不到点
         Assert.Equal(2, await runner.ScheduleDueAsync(Ct));
         Assert.Equal(0, await runner.ScheduleDueAsync(Ct));
@@ -196,44 +107,8 @@ public sealed class JobQueueTests
         clock.Advance(TimeSpan.FromMinutes(5));
         Assert.Equal(2, await worker.TickAsync(Ct));
         Assert.Equal("tick:recurring:acme.tick:202601010035", factory.Recorder.Events[^1]);
-    }
 
-    [Fact]
-    public async Task 租约到期的任务被回收重跑()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(JobsPlugin)], cancellationToken: Ct);
-        var clock = factory.Fixture.Clock;
-        var now = clock.GetUtcNow().UtcDateTime;
-        var pluginId = site.Shell.Registries.Get<IJobRegistry>().Find("acme.ping")!.PluginId;
-        await using (var scope = site.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
-            db.Jobs.Add(new JobRecord { PluginId = pluginId, Type = "acme.ping", Payload = """{"message":"回收"}""", RunAt = now.AddMinutes(-10), Attempts = 1, MaxAttempts = 3, Status = JobStatus.Running, LeaseUntil = now.AddMinutes(-1), CreatedAt = now.AddMinutes(-10) });
-            db.Jobs.Add(new JobRecord { PluginId = pluginId, Type = "acme.ping", Payload = """{"message":"在跑"}""", RunAt = now.AddMinutes(-10), Attempts = 1, MaxAttempts = 3, Status = JobStatus.Running, LeaseUntil = now.AddMinutes(4), CreatedAt = now.AddMinutes(-10) });
-            db.Jobs.Add(new JobRecord { PluginId = "acme.gone", Type = "acme.unknown", Payload = "{}", RunAt = now.AddMinutes(-10), MaxAttempts = 3, Status = JobStatus.Pending, CreatedAt = now.AddMinutes(-10) });
-            await db.SaveChangesAsync(Ct);
-        }
-
-        var runner = site.Shell.Services.GetRequiredService<IJobRunner>();
-        Assert.Equal(1, await runner.RunPendingAsync(cancellationToken: Ct));
-        Assert.Equal(["ping:回收:2"], factory.Recorder.Events);
-        await using (var check = site.CreateScope())
-        {
-            var counts = await check.ServiceProvider.GetRequiredService<IJobQueue>().CountsAsync(Ct);
-            Assert.Equal(1, counts[JobStatus.Succeeded]);
-            Assert.Equal(1, counts[JobStatus.Running]);
-            Assert.Equal(1, counts[JobStatus.Pending]);   // 没登记的类型（插件停用）留在队列里
-        }
-    }
-
-    [Fact]
-    public async Task 定时发布回收站清理与字段索引回填()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(JobsPlugin), typeof(RecorderPlugin)], cancellationToken: Ct);
-        var clock = factory.Fixture.Clock;
-        var runner = site.Shell.Services.GetRequiredService<IJobRunner>();
+        // —— 步骤：定时发布、回收站清理与字段索引回填 ——
         Content scheduled;
         Content trashed;
         Content eventItem;
@@ -307,10 +182,94 @@ public sealed class JobQueueTests
             Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<IContentIndexer>().ReindexAsync("event", Ct));
             await Assert.ThrowsAsync<ContentException>(() => scope.ServiceProvider.GetRequiredService<IContentIndexer>().ReindexAsync("nope", Ct));
         }
+
+        // —— 步骤：任务登记、入队、执行、重试与死信 ——
+        var start = clock.GetUtcNow();
+        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.ReindexFields, Media.MediaJobs.Regenerate, MailJobs.Send, "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
+        Assert.Equal(RegistrySet.CorePluginId, registry.Find(CoreJobs.PublishScheduled)!.PluginId);
+        Assert.NotEqual(RegistrySet.CorePluginId, registry.Find("acme.ping")!.PluginId);
+        Assert.True(registry.Find("acme.tick")!.IsRecurring);
+        Assert.Throws<InvalidOperationException>(() => registry.AddRecurring<TickJob>("acme.late", "* * * * *"));
+        Assert.False(JobRegistry.IsValidType("Bad Name"));
+        var loose = new JobRegistry();
+        Assert.Throws<ArgumentException>(() => loose.AddRecurring<TickJob>("acme.bad-cron", "every minute"));
+        loose.AddRecurring<TickJob>("acme.once", "0 0 * * *");
+        Assert.Throws<InvalidOperationException>(() => loose.AddRecurring<TickJob>("acme.once", "0 0 * * *"));
+
+        Job ok;
+        Job bad;
+        Job later;
+        await using (var scope = site.CreateScope())
+        {
+            var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();
+            ok = await queue.EnqueueAsync("acme.ping", new Ping("你好"), cancellationToken: Ct);
+            bad = await queue.EnqueueAsync("acme.ping", new Ping("坏", Fail: true), new JobEnqueueOptions { UniqueKey = "bad" }, Ct);
+            var duplicate = await queue.EnqueueAsync("acme.ping", new Ping("坏 2", Fail: true), new JobEnqueueOptions { UniqueKey = "bad" }, Ct);
+            later = await queue.EnqueueAsync("acme.ping", new Ping("晚"), new JobEnqueueOptions { RunAt = start.AddHours(1) }, Ct);
+            Assert.Equal(bad.Id, duplicate.Id);
+            Assert.Equal(JobStatus.Pending, ok.Status);
+            Assert.Equal(2, ok.MaxAttempts);
+            Assert.Equal(start, ok.RunAt);
+            Assert.Equal("你好", ok.Payload.GetProperty("message").GetString());
+            await Assert.ThrowsAsync<ArgumentException>(() => queue.EnqueueAsync("acme.nope", new Ping("x"), cancellationToken: Ct));
+            await Assert.ThrowsAsync<ArgumentException>(() => queue.EnqueueAsync("acme.ping", "不是 Ping", cancellationToken: Ct));
+            await Assert.ThrowsAsync<ArgumentException>(() => queue.EnqueueAsync("acme.ping", cancellationToken: Ct));
+            await Assert.ThrowsAsync<ArgumentException>(() => queue.EnqueueAsync("acme.tick", new Ping("x"), cancellationToken: Ct));
+            Assert.Equal(3, (await queue.CountsAsync(Ct))[JobStatus.Pending]);
+        }
+
+        // 到点的两个执行：一个成功，一个失败后按退避（30 秒）排下次
+        factory.Recorder.Clear();
+        Assert.Equal(2, await runner.RunPendingAsync(cancellationToken: Ct));
+        Assert.Equal(["ping:你好:1", "ping:坏:1"], factory.Recorder.Events);
+        await using (var scope = site.CreateScope())
+        {
+            var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();
+            var done = (await queue.GetAsync(ok.Id, Ct))!;
+            Assert.Equal(JobStatus.Succeeded, done.Status);
+            Assert.Equal(1, done.Attempts);
+            Assert.Equal(start, done.CompletedAt);
+            Assert.Null(done.LeaseUntil);
+            var failed = (await queue.GetAsync(bad.Id, Ct))!;
+            Assert.Equal(JobStatus.Failed, failed.Status);
+            Assert.Equal(1, failed.Attempts);
+            Assert.Contains("故意失败", failed.LastError, StringComparison.Ordinal);
+            Assert.Equal(start.AddSeconds(30), failed.RunAt);
+        }
+
+        Assert.Equal(0, await runner.RunPendingAsync(cancellationToken: Ct));
+        clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(1, await runner.RunPendingAsync(cancellationToken: Ct));
+        Assert.Equal("ping:坏:2", factory.Recorder.Events[^1]);
+        await using (var scope = site.CreateScope())
+        {
+            var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();
+            var dead = (await queue.GetAsync(bad.Id, Ct))!;
+            Assert.Equal(JobStatus.Dead, dead.Status);
+            Assert.Equal(2, dead.Attempts);
+            Assert.Equal(clock.GetUtcNow(), dead.CompletedAt);
+
+            // 重放：回到待执行、尝试次数清零；删除成功的；按状态查询
+            var retried = (await queue.RetryAsync(bad.Id, Ct))!;
+            Assert.Equal(JobStatus.Pending, retried.Status);
+            Assert.Equal(0, retried.Attempts);
+            Assert.True(await queue.DeleteAsync(ok.Id, Ct));
+            Assert.False(await queue.DeleteAsync(ok.Id, Ct));
+            Assert.Null(await queue.GetAsync(ok.Id, Ct));
+            Assert.Null(await queue.RetryAsync(ok.Id, Ct));
+            var pending = await queue.QueryAsync(new JobQuery { Statuses = [JobStatus.Pending] }, Ct);
+            Assert.Equal([later.Id, bad.Id], pending.Items.Select(static j => j.Id));
+            Assert.Single((await queue.QueryAsync(new JobQuery { Type = "acme.ping", PluginId = registry.Find("acme.ping")!.PluginId, PageSize = 1 }, Ct)).Items);
+        }
+
+        // 一小时后：延后的那个到点，重放的那个又失败一次
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(2, await runner.RunPendingAsync(cancellationToken: Ct));
+        Assert.Equal(["ping:坏:1", "ping:晚:1"], factory.Recorder.Events.TakeLast(2));
     }
 
     [Fact]
-    public async Task 插件任务失败计入熔断核心任务不计()
+    public async Task 租约到期的任务被回收重跑且插件任务失败计入熔断核心不计()
     {
         await using var factory = new SiteFactory();
 
@@ -321,12 +280,37 @@ public sealed class JobQueueTests
                 .ConfigureShell(static shell => shell.Hooks.FaultThreshold = 1)
                 .ConfigurePlugins(static plugins => plugins.AutoSuspend = false),
             cancellationToken: Ct);
+        var clock = factory.Fixture.Clock;
+        var now = clock.GetUtcNow().UtcDateTime;
         var faults = site.Shell.Hooks.Faults;
         var pluginId = site.Shell.Registries.Get<IJobRegistry>().Find("acme.ping")!.PluginId;
         Assert.NotEqual(RegistrySet.CorePluginId, pluginId);
         Assert.False(faults.IsFaulted(pluginId));
-
         var runner = site.Shell.Services.GetRequiredService<IJobRunner>();
+
+        // —— 步骤：租约到期的任务被回收重跑 ——
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            db.Jobs.Add(new JobRecord { PluginId = pluginId, Type = "acme.ping", Payload = """{"message":"回收"}""", RunAt = now.AddMinutes(-10), Attempts = 1, MaxAttempts = 3, Status = JobStatus.Running, LeaseUntil = now.AddMinutes(-1), CreatedAt = now.AddMinutes(-10) });
+            db.Jobs.Add(new JobRecord { PluginId = pluginId, Type = "acme.ping", Payload = """{"message":"在跑"}""", RunAt = now.AddMinutes(-10), Attempts = 1, MaxAttempts = 3, Status = JobStatus.Running, LeaseUntil = now.AddMinutes(4), CreatedAt = now.AddMinutes(-10) });
+            db.Jobs.Add(new JobRecord { PluginId = "acme.gone", Type = "acme.unknown", Payload = "{}", RunAt = now.AddMinutes(-10), MaxAttempts = 3, Status = JobStatus.Pending, CreatedAt = now.AddMinutes(-10) });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(1, await runner.RunPendingAsync(cancellationToken: Ct));
+        Assert.Equal(["ping:回收:2"], factory.Recorder.Events);
+        await using (var check = site.CreateScope())
+        {
+            var counts = await check.ServiceProvider.GetRequiredService<IJobQueue>().CountsAsync(Ct);
+            Assert.Equal(1, counts[JobStatus.Succeeded]);
+            Assert.Equal(1, counts[JobStatus.Running]);
+            Assert.Equal(1, counts[JobStatus.Pending]);   // 没登记的类型（插件停用）留在队列里
+        }
+
+        Assert.False(faults.IsFaulted(pluginId));
+
+        // —— 步骤：插件任务失败计入熔断，核心任务不计 ——
         await using (var scope = site.CreateScope())
         {
             var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();

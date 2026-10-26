@@ -9,18 +9,21 @@ using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>用户的两个管理端点（35 P13 里标「缺」的两处）：<c>POST /users/{id}/unlock</c> 解锁、<c>POST /users/{id}/password</c> 管理员重置别人的密码。</summary>
+/// <summary>用户的两个管理端点（35 P13 里标「缺」的两处）：<c>POST /users/{id}/unlock</c> 解锁、<c>POST /users/{id}/password</c> 管理员重置别人的密码，在一个站点上先后走完。</summary>
 public sealed class UserApiTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 解锁清掉锁定与失败计数()
+    public async Task 解锁清掉锁定与失败计数且管理员能重置别人的密码()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         var authorId = users.Author.GetUserId()!.Value;
+        var adminId = users.Admin.GetUserId()!.Value;
+
+        // —— 步骤：解锁清掉锁定与失败计数 ——
         await LockAsync(site, authorId);
         Assert.True((await site.Users.GetAsync(authorId, Ct))!.IsLockedOut);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = TestUsers.Password }, cancellationToken: Ct)).StatusCode);
@@ -43,16 +46,8 @@ public sealed class UserApiTests
         var paths = ApiClient.Json(await ApiClient.GetAsync(site, "/api/openapi/v1.json", cancellationToken: Ct)).GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/v1/users/{id}/unlock", out _));
         Assert.True(paths.TryGetProperty("/api/v1/users/{id}/password", out _));
-    }
 
-    [Fact]
-    public async Task 管理员重置别人的密码()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        var authorId = users.Author.GetUserId()!.Value;
-        var adminId = users.Admin.GetUserId()!.Value;
+        // —— 步骤：管理员重置别人的密码 ——
         const string fresh = "fresh-pass-9";
 
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", $"/api/v1/users/{authorId}/password", new { password = fresh }, users.Editor, cancellationToken: Ct)).StatusCode);

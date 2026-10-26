@@ -37,6 +37,7 @@ public sealed class EventsPlugin : Plugin
     }
 }
 
+/// <summary>核心字段类型：归一化与索引值、坏值的错误、按设置的范围 / 长度 / 选项 / 关联目标校验，以及校验器补默认值与必填。</summary>
 public sealed class FieldTypeTests
 {
     private static readonly FieldTypeRegistry Registry = CreateRegistry();
@@ -124,8 +125,9 @@ public sealed class FieldTypeTests
     }
 
     [Fact]
-    public void 范围长度选项与关联目标按设置校验()
+    public void 按设置校验范围长度选项关联并由校验器补默认值要求必填()
     {
+        // —— 步骤：范围、长度、选项与关联目标按设置校验 ——
         var context = new FieldContext(new FieldDefinition { Name = "n", Label = "数", Type = FieldTypes.Integer, Settings = Parse("""{ "min": 1, "max": 10 }""") }, "t");
         var errors = new List<string>();
         Registry.Find(FieldTypes.Integer)!.Normalize(Parse("11"), context, errors);
@@ -153,11 +155,8 @@ public sealed class FieldTypeTests
         Assert.Equal(["关（r）只能关联 post，不能关联 page", "关（r）的关联必须是 { \"type\": \"...\", \"id\": n }", "关（r）必须是一个关联对象"], errors);
         var reference = Assert.Single(Registry.Find(FieldTypes.Relation)!.IndexValues(Parse("""{ "type": "post", "id": 3 }"""), relation));
         Assert.Equal(3, reference.Reference);
-    }
 
-    [Fact]
-    public void 校验器拒绝未声明字段补默认值并要求必填()
-    {
+        // —— 步骤：校验器拒绝未声明字段、补默认值并要求必填 ——
         var type = new ContentTypeBuilder(new ContentTypeDefinition { Name = "event", Label = "活动" }).Fields(f => f
             .DateTime("starts_at", "开始时间", required: true)
             .Boolean("featured", "推荐", defaultValue: false)
@@ -191,37 +190,29 @@ public sealed class FieldTypeTests
         fields.ToDictionary(static f => f.Name, static f => Parse(f.Json), StringComparer.Ordinal);
 }
 
+/// <summary>富文本清洗：行内与块级白名单，以及区块树里富文本属性与原始 HTML 按能力决定。</summary>
 public sealed class SanitizerTests
 {
     private readonly RichTextSanitizer _sanitizer = new();
 
     [Fact]
-    public void 行内白名单去掉脚本事件与危险协议保留文本与安全链接()
+    public void 行内块级与区块树按白名单清洗()
     {
-        var html = "<b>粗</b><script>alert(1)</script><em onclick=\"x()\">强调</em><a href=\"javascript:alert(1)\">坏</a> "
+        // —— 步骤：行内白名单去掉脚本、事件与危险协议，保留文本与安全链接 ——
+        var inline = "<b>粗</b><script>alert(1)</script><em onclick=\"x()\">强调</em><a href=\"javascript:alert(1)\">坏</a> "
                  + "<a href=\"https://a.b/c?d=1&e=2\" target=\"_blank\">好</a><p>段</p><style>p{}</style><img src=\"/a.png\"> &amp; &lt;b&gt;";
 
-        var clean = _sanitizer.SanitizeInline(html);
-
-        Assert.Equal("<b>粗</b><em>强调</em><a>坏</a> <a href=\"https://a.b/c?d=1&amp;e=2\" target=\"_blank\" rel=\"noopener noreferrer\">好</a>段 &amp; &lt;b&gt;", clean);
+        Assert.Equal("<b>粗</b><em>强调</em><a>坏</a> <a href=\"https://a.b/c?d=1&amp;e=2\" target=\"_blank\" rel=\"noopener noreferrer\">好</a>段 &amp; &lt;b&gt;", _sanitizer.SanitizeInline(inline));
         Assert.Equal("", _sanitizer.SanitizeInline(""));
         Assert.Equal("纯文本", _sanitizer.SanitizeInline("纯文本"));
-    }
 
-    [Fact]
-    public void 块级白名单保留段落图片表格去掉框架表单()
-    {
-        var html = "<h2>标题</h2><p class=\"lead\">段</p><img src=\"/a.webp\" alt=\"图\" onerror=\"x()\"><iframe src=\"https://evil\"></iframe>"
+        // —— 步骤：块级白名单保留段落、图片、表格，去掉框架与表单 ——
+        var block = "<h2>标题</h2><p class=\"lead\">段</p><img src=\"/a.webp\" alt=\"图\" onerror=\"x()\"><iframe src=\"https://evil\"></iframe>"
                  + "<form action=\"/x\"><input name=\"q\"></form><table><tr><td colspan=\"2\">格</td></tr></table><div style=\"color:red\">块</div>";
 
-        var clean = _sanitizer.SanitizeBlock(html);
+        Assert.Equal("<h2>标题</h2><p class=\"lead\">段</p><img src=\"/a.webp\" alt=\"图\"><table><tbody><tr><td colspan=\"2\">格</td></tr></tbody></table><div>块</div>", _sanitizer.SanitizeBlock(block));
 
-        Assert.Equal("<h2>标题</h2><p class=\"lead\">段</p><img src=\"/a.webp\" alt=\"图\"><table><tbody><tr><td colspan=\"2\">格</td></tr></tbody></table><div>块</div>", clean);
-    }
-
-    [Fact]
-    public void 区块树清洗富文本属性原始HTML按能力决定()
-    {
+        // —— 步骤：区块树清洗富文本属性，原始 HTML 按能力决定 ——
         var tree = BlockTree.Parse("""
             {
               "v": 1,
@@ -258,19 +249,40 @@ public sealed class SanitizerTests
     }
 }
 
+/// <summary>带字段的活动类型落到存储：校验不通过按拒绝返回，通过的归一化并写索引行（修改替换、删除级联），按字段过滤与排序走索引表；插件注册的状态与正文清洗。</summary>
 public sealed class FieldStoreTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 保存活动校验归一化并写索引行修改时替换删除时级联()
+    public async Task 活动字段从校验拒绝到索引查询再到插件状态与正文清洗()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin), typeof(RecorderPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
 
+        // —— 步骤：字段校验不通过按拒绝返回，列出全部问题 ——
+        var rejected = await store.SaveAsync(new ContentDraft("event")
+        {
+            Title = "坏活动",
+            Fields = FieldTypeTests.Fields(("venue", "\"这个地点的名字实在是太长太长太长太长太长了\""), ("capacity", "-1"), ("kind", "\"party\""), ("extra", "1")),
+        }, Ct);
+
+        Assert.True(rejected.Vetoed);
+        Assert.Null(rejected.Content);
+        Assert.Equal(
+            ["内容类型 event 没有声明字段「extra」", "开始时间（starts_at）是必填的", "地点（venue）最多 20 个字符", "名额（capacity）不能小于 0", "形式（kind）的值「party」不在可选项里"],
+            rejected.Messages);
+        Assert.Empty(factory.Recorder.Events);
+        Assert.Equal(0, (await store.QueryAsync(new ContentQuery { Types = ["event"] }, Ct)).Total);
+
+        // 文章没有字段：给了就拒绝
+        var post = await store.SaveAsync(new ContentDraft("post") { Title = "x", Fields = FieldTypeTests.Fields(("nope", "1")) }, Ct);
+        Assert.Equal(["内容类型 post 没有声明字段「nope」"], post.Messages);
+
+        // —— 步骤：保存活动校验归一化并写索引行 ——
         var result = await store.SaveAsync(new ContentDraft("event")
         {
             Title = "发布会",
@@ -314,7 +326,7 @@ public sealed class FieldStoreTests
         Assert.Equal(5, rows[11].ValueRef);
         Assert.Equal("host@example.com", rows[12].ValueText);
 
-        // 修改：索引行整体替换
+        // —— 步骤：修改时索引行整体替换，删除时级联 ——
         var updated = (await store.SaveAsync(content.ToDraft() with
         {
             Fields = FieldTypeTests.Fields(("starts_at", "\"2026-12-01T10:00:00Z\""), ("tags", "[\"b\"]"), ("featured", "true")),
@@ -324,49 +336,13 @@ public sealed class FieldStoreTests
         Assert.Equal(1m, after[1].ValueNumber);
         Assert.Equal(["featured", "starts_at", "tags"], updated.Fields.Keys.Order(StringComparer.Ordinal));
 
-        // 删除：级联删掉索引行
         Assert.True(await store.DeleteAsync(updated.Id, Ct));
         Assert.Equal(0, await db.ContentFieldIndex.AsNoTracking().CountAsync(i => i.ContentId == updated.Id, Ct));
-    }
 
-    [Fact]
-    public async Task 字段校验不通过按拒绝返回列出全部问题()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin), typeof(RecorderPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
-
-        var result = await store.SaveAsync(new ContentDraft("event")
-        {
-            Title = "坏活动",
-            Fields = FieldTypeTests.Fields(("venue", "\"这个地点的名字实在是太长太长太长太长太长了\""), ("capacity", "-1"), ("kind", "\"party\""), ("extra", "1")),
-        }, Ct);
-
-        Assert.True(result.Vetoed);
-        Assert.Null(result.Content);
-        Assert.Equal(
-            ["内容类型 event 没有声明字段「extra」", "开始时间（starts_at）是必填的", "地点（venue）最多 20 个字符", "名额（capacity）不能小于 0", "形式（kind）的值「party」不在可选项里"],
-            result.Messages);
-        Assert.Empty(factory.Recorder.Events);
-        Assert.Equal(0, (await store.QueryAsync(new ContentQuery { Types = ["event"] }, Ct)).Total);
-
-        // 文章没有字段：给了就拒绝
-        var post = await store.SaveAsync(new ContentDraft("post") { Title = "x", Fields = FieldTypeTests.Fields(("nope", "1")) }, Ct);
-        Assert.Equal(["内容类型 post 没有声明字段「nope」"], post.Messages);
-    }
-
-    [Fact]
-    public async Task 按字段过滤与排序走索引表()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
-
+        // —— 步骤：按字段过滤与排序走索引表 ——
         async Task<long> Create(string title, string startsAt, string venue, int capacity, string price, string kind, string tags, bool featured, long speaker)
         {
-            var result = await store.SaveAsync(new ContentDraft("event")
+            var saved = await store.SaveAsync(new ContentDraft("event")
             {
                 Title = title,
                 Status = ContentStatus.Published,
@@ -374,8 +350,8 @@ public sealed class FieldStoreTests
                     ("starts_at", $"\"{startsAt}\""), ("venue", $"\"{venue}\""), ("capacity", $"{capacity}"), ("price", price), ("kind", $"\"{kind}\""),
                     ("tags", tags), ("featured", featured ? "true" : "false"), ("speakers", $"[{{ \"type\": \"post\", \"id\": {speaker} }}]")),
             }, Ct);
-            Assert.False(result.Vetoed, string.Join("；", result.Messages));
-            return result.Content!.Id;
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            return saved.Content!.Id;
         }
 
         var small = await Create("小", "2026-11-01T19:00:00+08:00", "一楼小会议室", 50, "0", "talk", "[\"a\"]", false, 1);
@@ -413,13 +389,8 @@ public sealed class FieldStoreTests
         Assert.Contains("不是数字", badValue.Message, StringComparison.Ordinal);
         await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(query.WhereField("speakers", FieldOp.Greater, 1), Ct));
         await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(query.OrderByFieldValue("color"), Ct));
-    }
 
-    [Fact]
-    public async Task 插件注册的状态可用未注册的拒绝()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin), typeof(RecorderPlugin)], cancellationToken: Ct);
+        // —— 步骤：插件注册的状态可用，未注册的拒绝 ——
         var statuses = site.Shell.Services.GetRequiredService<IContentStatusRegistry>();
         Assert.Equal(["published"], statuses.PublicStatuses);
         Assert.Equal("netpress", statuses.Find(ContentStatus.Draft)!.PluginId);
@@ -429,25 +400,17 @@ public sealed class FieldStoreTests
         Assert.NotEqual("netpress", review.PluginId);
         Assert.NotEqual("", review.PluginId);
 
-        await using var scope = site.CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        var saved = (await store.SaveAsync(new ContentDraft("post") { Title = "合同", Status = "legal-review" }, Ct)).Content!;
-        Assert.Equal("legal-review", saved.Status);
-        Assert.False(saved.IsPublished);
+        factory.Recorder.Clear();
+        var contract = (await store.SaveAsync(new ContentDraft("post") { Title = "合同", Status = "legal-review" }, Ct)).Content!;
+        Assert.Equal("legal-review", contract.Status);
+        Assert.False(contract.IsPublished);
         Assert.Equal(["saved:post/合同:new", "status:->legal-review"], factory.Recorder.Events);
-        Assert.Equal("/合同", scope.ServiceProvider.GetRequiredService<Routing.IPermalinkRouter>().PermalinkFor(saved) is { } link ? Uri.UnescapeDataString(link) : null);
+        Assert.Equal("/合同", scope.ServiceProvider.GetRequiredService<Routing.IPermalinkRouter>().PermalinkFor(contract) is { } link ? Uri.UnescapeDataString(link) : null);
 
         var unknown = await Assert.ThrowsAsync<ContentException>(() => store.SaveAsync(new ContentDraft("post") { Title = "x", Status = "bogus" }, Ct));
         Assert.Contains("没有注册", unknown.Message, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 正文保存时按白名单清洗原始HTML看能力()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        // —— 步骤：正文保存时按白名单清洗，原始 HTML 看能力 ——
         var body = BlockTree.Parse("""
             {
               "v": 1,

@@ -14,7 +14,10 @@ using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>三个内置模块的端到端测试：SEO（头部 meta 与 JSON-LD）、Feeds（RSS / Atom）、Sitemaps（robots.txt 与站点地图）。</summary>
+/// <summary>
+/// 三个内置模块的端到端测试：SEO（头部 meta 与 JSON-LD、搜索引擎可见性、设置）；Feeds（头部链接、RSS / Atom、术语归档的 feed、设置）与
+/// Sitemaps（robots.txt、索引与分页、可见性关掉后只出 Disallow）一起启用，普通页面照常。
+/// </summary>
 public sealed class ModuleTests
 {
     private const string SiteName = "模块站";
@@ -23,13 +26,13 @@ public sealed class ModuleTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task SEO在头部输出OpenGraph与结构化数据()
+    public async Task SEO头部分享卡片搜索引擎可见性与设置()
     {
-        // 首页出 WebSite 结构化数据、单页出 Article，搜索与 404 出 robots noindex，设置能改默认分享图与 Twitter 账号
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin)], cancellationToken: Ct);
         await SeedAsync(site);
 
+        // —— 步骤：首页出 WebSite 结构化数据、单页出 Article，搜索与 404 出 robots noindex ——
         var front = (await site.SendAsync("/", Ct)).Body;
         Assert.Contains($"<meta property=\"og:site_name\" content=\"{SiteName}\">", front, StringComparison.Ordinal);
         Assert.Contains("<meta property=\"og:type\" content=\"website\">", front, StringComparison.Ordinal);
@@ -39,6 +42,7 @@ public sealed class ModuleTests
         Assert.Contains("<script type=\"application/ld+json\">", front, StringComparison.Ordinal);
         Assert.Contains("\"@type\":\"WebSite\"", front, StringComparison.Ordinal);
         Assert.Contains("\"potentialAction\"", front, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"robots\"", front, StringComparison.Ordinal);
 
         // 核心先出 canonical，模块的片段接在 {% head %} 末尾
         var canonical = front.IndexOf("<link rel=\"canonical\"", StringComparison.Ordinal);
@@ -62,6 +66,31 @@ public sealed class ModuleTests
         Assert.Contains("<meta name=\"robots\" content=\"noindex,follow\">", missing.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("og:title", missing.Body, StringComparison.Ordinal);
 
+        // —— 步骤：「阅读」设置关掉可见性，整站 noindex,nofollow 盖掉按页面类型的 noindex,follow；分享卡片照旧；打开又回到原来的规则 ——
+        await SaveVisibilityAsync(site, false);
+
+        const string NoIndex = "<meta name=\"robots\" content=\"noindex,nofollow\">";
+        Assert.Contains(NoIndex, (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains(NoIndex, (await site.SendAsync("/category/tech", Ct)).Body, StringComparison.Ordinal);
+        var hidden = (await site.SendAsync("/hello-world", Ct)).Body;
+        Assert.Contains(NoIndex, hidden, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"og:type\" content=\"article\">", hidden, StringComparison.Ordinal);
+
+        var hiddenMissing = await site.SendAsync("/nope", Ct);
+        Assert.Equal(404, hiddenMissing.StatusCode);
+        Assert.Contains(NoIndex, hiddenMissing.Body, StringComparison.Ordinal);
+
+        // 搜索页本来就 noindex,follow：换成 noindex,nofollow，只出一条
+        var search = (await site.SendAsync("/search?q=x", Ct)).Body;
+        Assert.Contains(NoIndex, search, StringComparison.Ordinal);
+        Assert.DoesNotContain("content=\"noindex,follow\"", search, StringComparison.Ordinal);
+        Assert.Equal(1, Count(search, "name=\"robots\""));
+
+        await SaveVisibilityAsync(site, true);
+        Assert.DoesNotContain("name=\"robots\"", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains("<meta name=\"robots\" content=\"noindex,follow\">", (await site.SendAsync("/search?q=x", Ct)).Body, StringComparison.Ordinal);
+
+        // —— 步骤：设置能改默认分享图与 Twitter 账号，关掉搜索页的 noindex ——
         await using (var scope = site.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<ISettingStore>().SaveAsync(
@@ -78,46 +107,23 @@ public sealed class ModuleTests
     }
 
     [Fact]
-    public async Task 关掉搜索引擎可见性后整站noindex()
+    public async Task Feed站点地图robots与可见性且不影响普通页面()
     {
-        // 「阅读」设置关掉可见性：每个前台页面都出 noindex,nofollow，盖掉按页面类型的 noindex,follow；分享卡片照旧，打开又回到原来的规则
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
-        Assert.DoesNotContain("name=\"robots\"", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-
-        await SaveVisibilityAsync(site, false);
-
-        const string NoIndex = "<meta name=\"robots\" content=\"noindex,nofollow\">";
-        Assert.Contains(NoIndex, (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-        Assert.Contains(NoIndex, (await site.SendAsync("/category/tech", Ct)).Body, StringComparison.Ordinal);
-        var post = (await site.SendAsync("/hello-world", Ct)).Body;
-        Assert.Contains(NoIndex, post, StringComparison.Ordinal);
-        Assert.Contains("<meta property=\"og:type\" content=\"article\">", post, StringComparison.Ordinal);
-
-        var missing = await site.SendAsync("/nope", Ct);
-        Assert.Equal(404, missing.StatusCode);
-        Assert.Contains(NoIndex, missing.Body, StringComparison.Ordinal);
-
-        // 搜索页本来就 noindex,follow：换成 noindex,nofollow，只出一条
-        var search = (await site.SendAsync("/search?q=x", Ct)).Body;
-        Assert.Contains(NoIndex, search, StringComparison.Ordinal);
-        Assert.DoesNotContain("content=\"noindex,follow\"", search, StringComparison.Ordinal);
-        Assert.Equal(1, Count(search, "name=\"robots\""));
-
-        await SaveVisibilityAsync(site, true);
-        Assert.DoesNotContain("name=\"robots\"", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
-        Assert.Contains("<meta name=\"robots\" content=\"noindex,follow\">", (await site.SendAsync("/search?q=x", Ct)).Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task RSS与Atom列出最新发布内容()
-    {
-        // /feed 出 RSS 2.0、/feed/atom 出 Atom 1.0，只含已发布内容；术语归档加 /feed 出该列表的 feed；设置能改条数与全文
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(FeedsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(FeedsPlugin), typeof(SitemapsPlugin)], cancellationToken: Ct);
         await SeedAsync(site);
 
+        // —— 步骤：每页都有站点 feed 的 alternate 链接，术语归档再加一条本列表的 feed ——
+        var front = (await site.SendAsync("/", Ct)).Body;
+        Assert.Contains($"<link rel=\"alternate\" type=\"application/rss+xml\" title=\"{SiteName} &#187; Feed\" href=\"/feed\">", front, StringComparison.Ordinal);
+        Assert.Equal(1, Count(front, "type=\"application/rss+xml\""));
+
+        var archive = (await site.SendAsync("/category/tech", Ct)).Body;
+        Assert.Contains("href=\"/feed\">", archive, StringComparison.Ordinal);
+        Assert.Contains("href=\"/category/tech/feed\">", archive, StringComparison.Ordinal);
+        Assert.Equal(2, Count(archive, "type=\"application/rss+xml\""));
+
+        // —— 步骤：/feed 出 RSS 2.0、/feed/atom 出 Atom 1.0，只含已发布内容；术语归档加 /feed 出该列表的 feed；设置能改条数与全文 ——
         var rss = await site.SendAsync("/feed", Ct);
         Assert.Equal(200, rss.StatusCode);
         Assert.StartsWith("application/rss+xml", rss.Headers.ContentType.ToString(), StringComparison.Ordinal);
@@ -161,34 +167,8 @@ public sealed class ModuleTests
         Assert.Equal(2, Count(full.Body, "<item>"));
         Assert.Contains("<content:encoded>", full.Body, StringComparison.Ordinal);
         Assert.Contains("&lt;p&gt;你好，世界&lt;/p&gt;", full.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 页面头部有feed链接()
-    {
-        // 每页都有站点 feed 的 alternate 链接，术语归档再加一条本列表的 feed
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(FeedsPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
-
-        var front = (await site.SendAsync("/", Ct)).Body;
-        Assert.Contains($"<link rel=\"alternate\" type=\"application/rss+xml\" title=\"{SiteName} &#187; Feed\" href=\"/feed\">", front, StringComparison.Ordinal);
-        Assert.Equal(1, Count(front, "type=\"application/rss+xml\""));
-
-        var archive = (await site.SendAsync("/category/tech", Ct)).Body;
-        Assert.Contains("href=\"/feed\">", archive, StringComparison.Ordinal);
-        Assert.Contains("href=\"/category/tech/feed\">", archive, StringComparison.Ordinal);
-        Assert.Equal(2, Count(archive, "type=\"application/rss+xml\""));
-    }
-
-    [Fact]
-    public async Task 站点地图索引与分页()
-    {
-        // robots.txt 指向索引；索引列出每种公开类型与每个公开分类法；类型地图第 1 页带首页；未知类型与空页 404
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SitemapsPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
-
+        // —— 步骤：robots.txt 指向索引；索引列出每种公开类型与每个公开分类法；类型地图第 1 页带首页；未知类型与空页 404 ——
         var robots = await site.SendAsync("/robots.txt", Ct);
         Assert.Equal(200, robots.StatusCode);
         Assert.StartsWith("text/plain", robots.Headers.ContentType.ToString(), StringComparison.Ordinal);
@@ -257,40 +237,24 @@ public sealed class ModuleTests
         Assert.Contains($"<loc>{BaseUrl}/sitemap-post-2.xml</loc>", (await bulk.SendAsync("/sitemap.xml", Ct)).Body, StringComparison.Ordinal);
         Assert.Equal(200, Count((await bulk.SendAsync("/sitemap-post.xml", Ct)).Body, "<loc>") - 1);
         Assert.Equal(2, Count((await bulk.SendAsync("/sitemap-post-2.xml", Ct)).Body, "<loc>"));
-    }
 
-    [Fact]
-    public async Task 关掉搜索引擎可见性后robots只出Disallow且没有站点地图()
-    {
-        // 照 WordPress：blog_public = 0 时 robots.txt 只有 User-agent 与 Disallow: /（不带 Sitemap 行），整套站点地图不生成（404）
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SitemapsPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
+        // —— 步骤：照 WordPress，blog_public = 0 时 robots.txt 只有 User-agent 与 Disallow: /（不带 Sitemap 行），整套站点地图不生成（404）；打开又回来 ——
         await SaveVisibilityAsync(site, false);
 
-        var robots = await site.SendAsync("/robots.txt", Ct);
-        Assert.Equal(200, robots.StatusCode);
-        Assert.StartsWith("text/plain", robots.Headers.ContentType.ToString(), StringComparison.Ordinal);
-        Assert.Equal("User-agent: *\nDisallow: /\n", robots.Body);
+        var closed = await site.SendAsync("/robots.txt", Ct);
+        Assert.Equal(200, closed.StatusCode);
+        Assert.StartsWith("text/plain", closed.Headers.ContentType.ToString(), StringComparison.Ordinal);
+        Assert.Equal("User-agent: *\nDisallow: /\n", closed.Body);
 
         Assert.Equal(404, (await site.SendAsync("/sitemap.xml", Ct)).StatusCode);
         Assert.Equal(404, (await site.SendAsync("/sitemap-post.xml", Ct)).StatusCode);
         Assert.Equal(404, (await site.SendAsync("/sitemap-tax-category.xml", Ct)).StatusCode);
 
-        // 打开又回来
         await SaveVisibilityAsync(site, true);
         Assert.Contains($"Sitemap: {BaseUrl}/sitemap.xml", (await site.SendAsync("/robots.txt", Ct)).Body, StringComparison.Ordinal);
         Assert.Equal(200, (await site.SendAsync("/sitemap.xml", Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 拦截不影响普通页面()
-    {
-        // 三个模块一起启用时，普通页面照常由主题渲染，不存在的路径照常 404
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(FeedsPlugin), typeof(SitemapsPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
-
+        // —— 步骤：三个模块一起启用时，普通页面照常由主题渲染，不存在的路径照常 404 ——
         var post = await site.SendAsync("/hello-world", Ct);
         Assert.Equal(200, post.StatusCode);
         Assert.StartsWith("text/html", post.Headers.ContentType.ToString(), StringComparison.Ordinal);

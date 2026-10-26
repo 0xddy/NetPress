@@ -32,11 +32,13 @@ public sealed class DefaultSlugGeneratorTests
     }
 }
 
+/// <summary>核心区块渲染成 HTML（未知区块不输出）；纯文本正文每行一个段落并编码，往返与空树。</summary>
 public sealed class CoreBlockRendererTests
 {
     [Fact]
-    public void 核心区块渲染成HTML未知区块不输出()
+    public void 核心区块渲染成HTML与纯文本正文的段落编码()
     {
+        // —— 步骤：核心区块渲染成 HTML，未知区块不输出 ——
         var tree = BlockTree.Parse("""
             {
               "v": 1,
@@ -68,31 +70,30 @@ public sealed class CoreBlockRendererTests
         Assert.Contains("<div class=\"np-columns\">\n<div class=\"np-column\">\n<p>栏</p>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("不该出现", html, StringComparison.Ordinal);
         Assert.Equal(10, tree.Flatten().Count() - 2);
-    }
 
-    [Fact]
-    public void 纯文本正文每行一个段落并编码()
-    {
-        var tree = BlockTree.FromText("第一行 <b>\n\n第二行");
+        // —— 步骤：纯文本正文每行一个段落并编码 ——
+        var text = BlockTree.FromText("第一行 <b>\n\n第二行");
 
-        Assert.Equal(2, tree.Blocks.Count);
-        Assert.Equal("core/paragraph", tree.Blocks[0].Type);
-        Assert.Equal("第一行 &lt;b&gt;", tree.Blocks[0].GetString("text"));
-        var roundTrip = BlockTree.Parse(tree.ToJson());
+        Assert.Equal(2, text.Blocks.Count);
+        Assert.Equal("core/paragraph", text.Blocks[0].Type);
+        Assert.Equal("第一行 &lt;b&gt;", text.Blocks[0].GetString("text"));
+        var roundTrip = BlockTree.Parse(text.ToJson());
         Assert.Equal("第二行", roundTrip.Blocks[1].GetString("text"));
         Assert.True(BlockTree.Parse("").IsEmpty);
         Assert.Equal("""{"v":1,"blocks":[]}""", BlockTree.Empty.ToJson());
     }
 }
 
+/// <summary>内容类型注册表：条目记到插件名下、重复注册失败、覆盖与修改有记录、冻结后不能再加；特性开关。</summary>
 public sealed class ContentTypeRegistryTests
 {
     private static readonly PluginContext Acme = new("acme.a", SemanticVersion.Parse("1.0.0"), "", false);
     private static readonly PluginContext Other = new("acme.b", SemanticVersion.Parse("1.0.0"), "", false);
 
     [Fact]
-    public void 条目记到插件名下重复注册失败覆盖与修改有记录()
+    public void 条目记到插件名下重复注册失败覆盖修改有记录与特性开关()
     {
+        // —— 步骤：条目记到插件名下，重复注册失败，覆盖与修改有记录 ——
         var registry = new ContentTypeRegistry(NullLogger<ContentTypeRegistry>.Instance);
         var a = (IContentTypeRegistry)registry.ForPlugin(Acme);
         var b = (IContentTypeRegistry)registry.ForPlugin(Other);
@@ -113,33 +114,32 @@ public sealed class ContentTypeRegistryTests
         Assert.Throws<ArgumentException>(() => a.Add("Bad Name", static _ => { }));
         Assert.Throws<ArgumentException>(() => a.Add("ok", static t => t.Public("no-slug")));
 
+        // —— 步骤：特性开关 ——
+        registry.Add("doc", static t => t.Supports(ContentFeature.Title | ContentFeature.Body).Supports(ContentFeature.Comments, true).Supports(ContentFeature.Body, false));
+
+        var doc = registry.Get("doc");
+
+        Assert.True(doc.Has(ContentFeature.Title));
+        Assert.True(doc.Has(ContentFeature.Comments));
+        Assert.False(doc.Has(ContentFeature.Body));
+        Assert.Equal("netpress", doc.PluginId);
+
+        // —— 步骤：冻结后不能再加 ——
         registry.Freeze();
         Assert.True(registry.IsFrozen);
         Assert.Throws<InvalidOperationException>(() => a.Add("late", static _ => { }));
         Assert.Null(registry.Find("late"));
         Assert.Throws<KeyNotFoundException>(() => registry.Get("late"));
     }
-
-    [Fact]
-    public void 特性开关()
-    {
-        var registry = new ContentTypeRegistry(NullLogger<ContentTypeRegistry>.Instance);
-        registry.Add("doc", static t => t.Supports(ContentFeature.Title | ContentFeature.Body).Supports(ContentFeature.Comments, true).Supports(ContentFeature.Body, false));
-
-        var definition = registry.Get("doc");
-
-        Assert.True(definition.Has(ContentFeature.Title));
-        Assert.True(definition.Has(ContentFeature.Comments));
-        Assert.False(definition.Has(ContentFeature.Body));
-        Assert.Equal("netpress", definition.PluginId);
-    }
 }
 
+/// <summary>内容查询：由路由值构造主查询；查询对象不可变，分页与页数。</summary>
 public sealed class ContentQueryTests
 {
     [Fact]
-    public void 由路由值构造主查询()
+    public void 由路由值构造主查询且查询不可变()
     {
+        // —— 步骤：由路由值构造主查询 ——
         var singular = ContentQuery.FromRoute(new RouteValues { Kind = RouteKind.Singular, Path = "/x", Types = ["post", "page"], Slug = "x" });
         Assert.Equal(["post", "page"], singular.Types);
         Assert.Equal("x", singular.Slug);
@@ -155,11 +155,8 @@ public sealed class ContentQueryTests
 
         var notFound = ContentQuery.FromRoute(RouteValues.NotFound("/nope"));
         Assert.Equal([-1L], notFound.Ids);
-    }
 
-    [Fact]
-    public void 查询是不可变的()
-    {
+        // —— 步骤：查询是不可变的 ——
         var query = ContentQuery.For("post", "page").ExcludeTypes("page").Paged(2, 5).WithStatus(ContentStatus.Draft).OrderBy(ContentOrder.TitleAscending);
 
         Assert.Equal(["post"], query.Types);
