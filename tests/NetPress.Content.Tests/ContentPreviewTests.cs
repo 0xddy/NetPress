@@ -6,19 +6,23 @@ using NetPress.Testing;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>草稿预览 <c>/_np/preview/{id}</c>（35 P05「预览」）：能编辑这条的人按前台模板看任何状态的内容，匿名访问草稿的固定链接仍然 404。</summary>
+/// <summary>
+/// 草稿预览 <c>/_np/preview/{id}</c>（35 P05「预览」），一个站点走完：能编辑这条的人按前台模板看任何状态的内容，匿名访问草稿的固定链接仍然 404；
+/// <c>?autosave=1</c> 叠加自己的自动保存；要登录、要编辑能力，回收站里的与不存在的 404。
+/// </summary>
 public sealed class ContentPreviewTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 作者能按前台模板预览自己的草稿()
+    public async Task 预览按前台模板叠加自动保存并按能力放行()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         var postId = await CreateAsync(site, users.Author, "未发布的稿子", "草稿里的正文", "draft");
 
+        // —— 步骤：作者能按前台模板预览自己的草稿 ——
         var preview = await site.SendAsync(ContentPreview.Path(postId), users.Author, Ct);
         Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
         Assert.StartsWith("text/html", preview.Headers.ContentType.ToString(), StringComparison.Ordinal);
@@ -45,24 +49,18 @@ public sealed class ContentPreviewTests
         var published = await CreateAsync(site, users.Author, "Published Post", "正文", "published");
         Assert.Equal(StatusCodes.Status200OK, (await site.SendAsync("/published-post", Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status200OK, (await site.SendAsync(ContentPreview.Path(published), users.Author, Ct)).StatusCode);
-    }
 
-    [Fact]
-    public async Task 预览能叠加自己的自动保存()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        var postId = await CreateAsync(site, users.Author, "存着的标题", "存着的正文", "draft");
-        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", $"/api/v1/content/post/{postId}/autosave", new { title = "自动保存的标题", text = "自动保存的正文" }, users.Author, cancellationToken: Ct)).StatusCode);
+        // —— 步骤：预览能叠加自己的自动保存 ——
+        var autosavedId = await CreateAsync(site, users.Author, "存着的标题", "存着的正文", "draft");
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", $"/api/v1/content/post/{autosavedId}/autosave", new { title = "自动保存的标题", text = "自动保存的正文" }, users.Author, cancellationToken: Ct)).StatusCode);
 
         // 不带开关：看的是存着的那一版
-        var stored = await site.SendAsync(ContentPreview.Path(postId), users.Author, Ct);
+        var stored = await site.SendAsync(ContentPreview.Path(autosavedId), users.Author, Ct);
         Assert.Contains("<h1>存着的标题</h1>", stored.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("自动保存的标题", stored.Body, StringComparison.Ordinal);
 
         // ?autosave=1：标题与正文都换成自动保存里的
-        var autosaved = await site.SendAsync(ContentPreview.Path(postId, autosave: true), users.Author, Ct);
+        var autosaved = await site.SendAsync(ContentPreview.Path(autosavedId, autosave: true), users.Author, Ct);
         Assert.Equal(StatusCodes.Status200OK, autosaved.StatusCode);
         Assert.Contains("<h1>自动保存的标题</h1>", autosaved.Body, StringComparison.Ordinal);
         Assert.Contains("<p>自动保存的正文</p>", autosaved.Body, StringComparison.Ordinal);
@@ -72,19 +70,13 @@ public sealed class ContentPreviewTests
         var fallback = await site.SendAsync(ContentPreview.Path(other, autosave: true), users.Author, Ct);
         Assert.Equal(StatusCodes.Status200OK, fallback.StatusCode);
         Assert.Contains("<h1>没自动保存</h1>", fallback.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 预览要登录能编辑回收站里的看不到()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        var postId = await CreateAsync(site, users.Author, "草稿", "正文", "draft");
+        // —— 步骤：预览要登录、能编辑，回收站里的看不到 ——
+        var draftId = await CreateAsync(site, users.Author, "草稿", "正文", "draft");
 
         // 匿名要登录；订阅者没有编辑能力
-        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.SendAsync(ContentPreview.Path(postId), Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await site.SendAsync(ContentPreview.Path(postId), users.Subscriber, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.SendAsync(ContentPreview.Path(draftId), Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.SendAsync(ContentPreview.Path(draftId), users.Subscriber, Ct)).StatusCode);
 
         // 别人的草稿：作者只能编辑自己的
         var others = await CreateAsync(site, users.Editor, "编辑的草稿", "正文", "draft");
@@ -92,8 +84,8 @@ public sealed class ContentPreviewTests
 
         // 不存在的内容、回收站里的内容都是 404（按前台的 404 模板渲染）
         Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync(ContentPreview.Path(999999), users.Editor, Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { status = "trashed" }, users.Editor, cancellationToken: Ct)).StatusCode);
-        var trashed = await site.SendAsync(ContentPreview.Path(postId), users.Editor, Ct);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{draftId}", new { status = "trashed" }, users.Editor, cancellationToken: Ct)).StatusCode);
+        var trashed = await site.SendAsync(ContentPreview.Path(draftId), users.Editor, Ct);
         Assert.Equal(StatusCodes.Status404NotFound, trashed.StatusCode);
 
         // 不是预览地址的 /_np/… 照旧走前端控制器（404）

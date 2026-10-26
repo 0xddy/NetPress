@@ -93,7 +93,10 @@ public sealed class DiagnosticsApiTests
     }
 }
 
-/// <summary>插件更新、回滚、自动更新与熔断的管理 API。插件源是个本地目录，里头放同一个示例程序集打的两个版本。</summary>
+/// <summary>
+/// 插件更新、回滚、自动更新与熔断的管理 API。插件源是个本地目录，里头放同一个示例程序集打的两个版本：
+/// 一个站点上走完检查更新 → 更新 → 回滚 → 自动更新开关 → 手动熔断与恢复；不可变部署模式另起一个站点。
+/// </summary>
 public sealed class PluginUpdateApiTests
 {
     /// <summary>更新用例里的插件 ID（也是包 ID：内核按插件 ID 去插件源上找新版本）。</summary>
@@ -117,7 +120,7 @@ public sealed class PluginUpdateApiTests
     }
 
     [Fact]
-    public async Task 检查更新后更新回滚与开关自动更新()
+    public async Task 检查更新后更新回滚自动更新开关与手动熔断恢复()
     {
         var root = TempRoot();
         try
@@ -129,12 +132,13 @@ public sealed class PluginUpdateApiTests
             await using var site = await CreateSiteAsync(factory, root, o => o.Sources.Add(new PluginSourceOptions { Name = "local", Url = feed }));
             var users = await TestUsers.CreateAsync(site, Ct);
 
-            // 先装并启用旧版本
+            // —— 步骤：先装并启用旧版本 ——
             var installed = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/plugins/install-from-source", new { id = PluginId, version = Older, enable = true }, users.Admin, cancellationToken: Ct);
             Assert.Equal(StatusCodes.Status200OK, installed.StatusCode);
             Assert.Equal(Older, ApiClient.Json(installed).GetProperty("version").GetString());
             Assert.Contains($"{PluginId}@{Older}", await PluginOrderAsync(site, users.Admin));
 
+            // —— 步骤：检查更新 ——
             // 还没查过源：updates 为空
             Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins/updates", users.Admin, cancellationToken: Ct)).GetProperty("available").EnumerateArray());
 
@@ -148,6 +152,7 @@ public sealed class PluginUpdateApiTests
             Assert.Equal("local", update.GetProperty("source").GetString());
             Assert.Contains(await ListAsync(site, users.Admin), p => p.GetProperty("id").GetString() == PluginId && p.GetProperty("updateAvailable").GetString() == Newer);
 
+            // —— 步骤：更新与回滚 ——
             // 更新：体里给版本，200 带 from / to，站点描述切到新版本
             var updated = await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{PluginId}/update", new { version = Newer }, users.Admin, cancellationToken: Ct);
             Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
@@ -174,7 +179,8 @@ public sealed class PluginUpdateApiTests
             Assert.Equal(StatusCodes.Status422UnprocessableEntity, noPrevious.StatusCode);
             Assert.Contains("没有记录上一版本", ApiClient.Json(noPrevious).GetProperty("detail").GetString(), StringComparison.Ordinal);
 
-            // 自动更新：开了之后插件列表里看得到
+            // —— 步骤：自动更新开关 ——
+            // 开了之后插件列表里看得到
             Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/admin/plugins/{PluginId}/auto-update", new { enabled = true }, users.Admin, cancellationToken: Ct)).StatusCode);
             Assert.Contains(await ListAsync(site, users.Admin), p => p.GetProperty("id").GetString() == PluginId && p.GetProperty("autoUpdate").GetBoolean());
             Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/admin/plugins/{PluginId}/auto-update", new { enabled = false }, users.Admin, cancellationToken: Ct)).StatusCode);
@@ -186,35 +192,15 @@ public sealed class PluginUpdateApiTests
 
             // 要 site:plugins
             Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/plugins/updates/check", null, users.Editor, cancellationToken: Ct)).StatusCode);
-        }
-        finally
-        {
-            Cleanup(root);
-        }
-    }
 
-    [Fact]
-    public async Task 手动熔断与恢复插件()
-    {
-        var root = TempRoot();
-        try
-        {
-            var feed = Path.Combine(root, "feed");
-            Pack(feed, Older);
-            await using var factory = new SiteFactory();
-            await using var site = await CreateSiteAsync(factory, root, o => o.Sources.Add(new PluginSourceOptions { Name = "local", Url = feed }));
-            var users = await TestUsers.CreateAsync(site, Ct);
-            Assert.Equal(
-                StatusCodes.Status200OK,
-                (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/plugins/install-from-source", new { id = PluginId, version = Older, enable = true }, users.Admin, cancellationToken: Ct)).StatusCode);
-
+            // —— 步骤：手动熔断与恢复 ——
             // 没被熔断的插件不能恢复：404
             Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{PluginId}/resume", null, users.Admin, cancellationToken: Ct)).StatusCode);
 
-            // 手动熔断：从站点描述里拿掉，激活状态记下原因
+            // 手动熔断：从站点描述里拿掉，激活状态记下原因（回滚后新旧两个包都在列表里，看当前用着的旧版本那一条）
             var suspended = await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{PluginId}/suspend", new { reason = "压测时打满了线程池" }, users.Admin, cancellationToken: Ct);
             Assert.Equal(StatusCodes.Status200OK, suspended.StatusCode);
-            var entry = Assert.Single(await ListAsync(site, users.Admin), p => p.GetProperty("id").GetString() == PluginId);
+            var entry = Assert.Single(await ListAsync(site, users.Admin), p => p.GetProperty("id").GetString() == PluginId && p.GetProperty("version").GetString() == Older);
             Assert.True(entry.GetProperty("suspended").GetBoolean());
             Assert.False(entry.GetProperty("enabled").GetBoolean(), "被熔断的插件不在站点描述里");
             Assert.Equal("压测时打满了线程池", entry.GetProperty("suspendedReason").GetString());
@@ -233,7 +219,7 @@ public sealed class PluginUpdateApiTests
             // 恢复：加回站点描述，标记清掉
             var resumed = await ApiClient.SendAsync(site, "POST", $"/api/v1/admin/plugins/{PluginId}/resume", null, users.Admin, cancellationToken: Ct);
             Assert.Equal(StatusCodes.Status200OK, resumed.StatusCode);
-            var back = Assert.Single(await ListAsync(site, users.Admin), p => p.GetProperty("id").GetString() == PluginId);
+            var back = Assert.Single(await ListAsync(site, users.Admin), p => p.GetProperty("id").GetString() == PluginId && p.GetProperty("version").GetString() == Older);
             Assert.False(back.GetProperty("suspended").GetBoolean());
             Assert.True(back.GetProperty("enabled").GetBoolean());
             Assert.Contains($"{PluginId}@{Older}", await PluginOrderAsync(site, users.Admin));

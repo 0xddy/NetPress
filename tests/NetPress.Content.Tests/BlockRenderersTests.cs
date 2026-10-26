@@ -6,36 +6,31 @@ namespace NetPress.Contents.Tests;
 
 /// <summary>
 /// 38 第 3 周：核心 18 个区块的渲染器（本周补齐的图集、视频、嵌入、表格、按钮组、按钮，以及老渲染器接上的
-/// supports 包装与文本对齐）。HTML 逐字节核对——区块输出是主题样式的契约。
+/// supports 包装与文本对齐），分媒体类与结构 / 文本类两个用例逐字节核对 HTML——区块输出是主题样式的契约。
 /// </summary>
 public sealed class CoreBlockRendererHtmlTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 图集按媒体库出图查不到的跳过并带媒体缓存标签()
+    public async Task 媒体类区块图集视频嵌入与图片()
     {
-        var result = await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [1, 7, 2], "columns": 2, "caption": "图<em>集</em>" } }""");
+        // —— 步骤：图集按媒体库出图，查不到的跳过，并带媒体缓存标签 ——
+        var gallery = await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [1, 7, 2], "columns": 2, "caption": "图<em>集</em>" } }""");
 
         Assert.Equal(
             "<figure class=\"np-gallery\" data-columns=\"2\">"
             + "<figure class=\"np-gallery__item\"><img src=\"/media/a.webp\" alt=\"甲图\" loading=\"lazy\" decoding=\"async\"></figure>"
             + "<figure class=\"np-gallery__item\"><img src=\"/media/b.webp\" alt=\"\" loading=\"lazy\" decoding=\"async\"></figure>"
             + "<figcaption>图<em>集</em></figcaption></figure>\n",
-            result.Html.Value);
-        Assert.Equal(["media:1", "media:2", "media:7"], result.CacheTags);
-    }
+            gallery.Html.Value);
+        Assert.Equal(["media:1", "media:2", "media:7"], gallery.CacheTags);
 
-    [Fact]
-    public async Task 一张都没有的图集不输出()
-    {
+        // 一张都没有的图集不输出
         Assert.True((await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [], "columns": 3 } }""")).Html.IsEmpty);
         Assert.True((await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [7] } }""")).Html.IsEmpty);
-    }
 
-    [Fact]
-    public async Task 视频的布尔属性只在为真时出现媒体优先于地址()
-    {
+        // —— 步骤：视频的布尔属性只在为真时出现，媒体优先于地址 ——
         Assert.Equal(
             "<figure class=\"np-video\"><video src=\"/media/a.webp\" poster=\"/p.jpg\" autoplay muted playsinline></video></figure>\n",
             (await RenderAsync("""{ "type": "core/video", "attrs": { "media": 1, "src": "/x.mp4", "poster": "/p.jpg", "autoplay": true, "muted": true, "controls": false } }""")).Html.Value);
@@ -47,11 +42,8 @@ public sealed class CoreBlockRendererHtmlTests
 
         // 一个地址都没有：不输出
         Assert.True((await RenderAsync("""{ "type": "core/video", "attrs": { "media": 7 } }""")).Html.IsEmpty);
-    }
 
-    [Fact]
-    public async Task 嵌入按白名单重新生成不认识的地址渲染成链接()
-    {
+        // —— 步骤：嵌入按白名单重新生成，不认识的地址渲染成链接 ——
         Assert.Equal(
             "<figure class=\"np-embed np-embed--bilibili\"><iframe src=\"https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&amp;autoplay=0\""
             + " loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"哔哩哔哩视频\"></iframe></figure>\n",
@@ -63,11 +55,36 @@ public sealed class CoreBlockRendererHtmlTests
             (await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://example.com/x?a=1&b=2", "provider": "youtube" } }""")).Html.Value);
 
         Assert.True((await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "" } }""")).Html.IsEmpty);
+
+        // —— 步骤：图片按媒体补地址与尺寸，并可包链接 ——
+        var image = await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "link": "/go", "caption": "说明", "align": "wide", "anchor": "pic" } }""");
+
+        Assert.Equal(
+            "<figure class=\"np-image alignwide\" id=\"pic\"><a href=\"/go\">"
+            + "<img src=\"/media/a.webp\" alt=\"甲图\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\">"
+            + "</a><figcaption>说明</figcaption></figure>\n",
+            image.Html.Value);
+        Assert.Equal(["media:1"], image.CacheTags);
+
+        // img 标签本身和阶段 2 一样（UnitTests 里那条断言钉的就是它）；figure 的 np-image 是渲染器自己加的
+        //（基础样式认它），align* class 是管线的 supports 包装算的
+        Assert.Equal(
+            "<figure class=\"np-image\"><img src=\"/a.webp\" alt=\"图\" loading=\"lazy\" decoding=\"async\"></figure>\n",
+            (await RenderAsync("""{ "type": "core/image", "attrs": { "url": "/a.webp", "alt": "图" } }""")).Html.Value);
+
+        // 「附件显示设置」选的尺寸：有那一档就用它的地址与宽高；full 或没那一档就是原件
+        Assert.Equal(
+            "<figure class=\"np-image\"><img src=\"/media/a-150x150.webp\" alt=\"甲图\" width=\"150\" height=\"150\" loading=\"lazy\" decoding=\"async\"></figure>\n",
+            (await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "size": "thumbnail" } }""")).Html.Value);
+        Assert.Equal(
+            "<figure class=\"np-image\"><img src=\"/media/a.webp\" alt=\"甲图\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\"></figure>\n",
+            (await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "size": "full" } }""")).Html.Value);
     }
 
     [Fact]
-    public async Task 表格的表头说明与单元格()
+    public async Task 结构与文本类区块表格按钮分组对齐原始HTML栏宽与多列()
     {
+        // —— 步骤：表格的表头、说明与单元格 ——
         Assert.Equal(
             "<table class=\"np-table\"><caption>季度</caption>\n"
             + "<thead>\n<tr><th>甲</th><th>乙</th></tr>\n</thead>\n"
@@ -88,11 +105,8 @@ public sealed class CoreBlockRendererHtmlTests
             "<table class=\"np-table\">\n<tbody>\n<tr><td>甲</td></tr>\n</tbody>\n</table>\n",
             (await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [ { "cells": ["甲"] } ] } }""")).Html.Value);
         Assert.True((await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [] } }""")).Html.IsEmpty);
-    }
 
-    [Fact]
-    public async Task 按钮组与按钮()
-    {
+        // —— 步骤：按钮组与按钮 ——
         Assert.Equal(
             "<div class=\"np-buttons\">\n"
             + "<a class=\"np-button\" href=\"/go\" target=\"_blank\" rel=\"noopener noreferrer\">按<b>我</b></a>\n"
@@ -107,11 +121,8 @@ public sealed class CoreBlockRendererHtmlTests
                   ]
                 }
                 """)).Html.Value);
-    }
 
-    [Fact]
-    public async Task 段落与标题的文本对齐与首字下沉()
-    {
+        // —— 步骤：段落与标题的文本对齐与首字下沉 ——
         Assert.Equal("<p class=\"has-text-align-center has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "center", "dropCap": true } }""")).Html.Value);
         Assert.Equal("<p class=\"has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "dropCap": true } }""")).Html.Value);
 
@@ -121,11 +132,8 @@ public sealed class CoreBlockRendererHtmlTests
 
         // 自己的 class 与 supports 包装（标题支持锚点）合并
         Assert.Equal("<h2 class=\"has-text-align-center\" id=\"x\">甲</h2>\n", (await RenderAsync("""{ "type": "core/heading", "attrs": { "text": "甲", "align": "center", "anchor": "x" } }""")).Html.Value);
-    }
 
-    [Fact]
-    public async Task 老渲染器的根元素都带上supports包装()
-    {
+        // —— 步骤：老渲染器的根元素都带上 supports 包装 ——
         // 分组的 tagName 生效，宽屏对齐与背景色由管线算好
         Assert.Equal(
             "<section class=\"np-group alignwide has-background has-brand-background-color\">\n<p>甲</p>\n</section>\n",
@@ -155,45 +163,12 @@ public sealed class CoreBlockRendererHtmlTests
                   "children": [ { "type": "core/list", "children": [ { "type": "core/list-item", "attrs": { "text": "乙" } } ] } ]
                 }
                 """)).Html.Value);
-    }
 
-    [Fact]
-    public async Task 原始HTML只在确实有包装时才包一层div()
-    {
+        // —— 步骤：原始 HTML 只在确实有包装时才包一层 div ——
         Assert.Equal("<div class=\"raw\">x</div>\n", (await RenderAsync("""{ "type": "core/html", "attrs": { "html": "<div class=\"raw\">x</div>" } }""")).Html.Value);
         Assert.Equal("<div class=\"x\"><b>y</b></div>\n", (await RenderAsync("""{ "type": "core/html", "attrs": { "html": "<b>y</b>", "className": "x" } }""")).Html.Value);
-    }
 
-    [Fact]
-    public async Task 图片按媒体补地址与尺寸并可包链接()
-    {
-        var result = await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "link": "/go", "caption": "说明", "align": "wide", "anchor": "pic" } }""");
-
-        Assert.Equal(
-            "<figure class=\"np-image alignwide\" id=\"pic\"><a href=\"/go\">"
-            + "<img src=\"/media/a.webp\" alt=\"甲图\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\">"
-            + "</a><figcaption>说明</figcaption></figure>\n",
-            result.Html.Value);
-        Assert.Equal(["media:1"], result.CacheTags);
-
-        // img 标签本身和阶段 2 一样（UnitTests 里那条断言钉的就是它）；figure 的 np-image 是渲染器自己加的
-        //（基础样式认它），align* class 是管线的 supports 包装算的
-        Assert.Equal(
-            "<figure class=\"np-image\"><img src=\"/a.webp\" alt=\"图\" loading=\"lazy\" decoding=\"async\"></figure>\n",
-            (await RenderAsync("""{ "type": "core/image", "attrs": { "url": "/a.webp", "alt": "图" } }""")).Html.Value);
-
-        // 「附件显示设置」选的尺寸：有那一档就用它的地址与宽高；full 或没那一档就是原件
-        Assert.Equal(
-            "<figure class=\"np-image\"><img src=\"/media/a-150x150.webp\" alt=\"甲图\" width=\"150\" height=\"150\" loading=\"lazy\" decoding=\"async\"></figure>\n",
-            (await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "size": "thumbnail" } }""")).Html.Value);
-        Assert.Equal(
-            "<figure class=\"np-image\"><img src=\"/media/a.webp\" alt=\"甲图\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\"></figure>\n",
-            (await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "size": "full" } }""")).Html.Value);
-    }
-
-    [Fact]
-    public async Task 栏宽只在是安全值时输出flex_basis()
-    {
+        // —— 步骤：栏宽只在是安全值时输出 flex-basis ——
         // 百分比、px、rem、em：进 style
         Assert.Equal(
             "<div class=\"np-column\" style=\"flex-basis:33.3%\">\n</div>\n",
@@ -213,11 +188,8 @@ public sealed class CoreBlockRendererHtmlTests
                 "<div class=\"np-column\">\n</div>\n",
                 (await RenderAsync($$"""{ "type": "core/column", "attrs": { "width": {{json}} } }""")).Html.Value);
         }
-    }
 
-    [Fact]
-    public async Task 多列的垂直对齐出类名top不出()
-    {
+        // —— 步骤：多列的垂直对齐出类名，top 不出 ——
         Assert.Equal(
             "<div class=\"np-columns is-vertically-aligned-center\">\n</div>\n",
             (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "center" } }""")).Html.Value);
@@ -361,12 +333,13 @@ public sealed class EmbedResolverTests
     }
 }
 
-/// <summary>保存前的清洗：纯文本行内内容按定义的 <c>Plain</c> 跳过，表格的单元格按行内白名单清洗。</summary>
+/// <summary>保存前的清洗：纯文本行内内容按定义的 <c>Plain</c> 跳过，表格的单元格按行内白名单清洗，再清洗一次不再变化。</summary>
 public sealed class BlockSanitizerPlainTests
 {
     [Fact]
-    public void 纯文本属性不清洗富文本属性清洗()
+    public void 纯文本属性不清洗富文本属性与表格单元格按行内白名单清洗()
     {
+        // —— 步骤：纯文本属性不清洗，富文本属性清洗 ——
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
         registry.Add("acme/snippet", b => b
@@ -394,13 +367,10 @@ public sealed class BlockSanitizerPlainTests
         // core/code 的 text 走的也是 Plain，不再按区块名硬编码
         Assert.True(registry.Find("core/code")!.Attribute("text")!.Plain);
         Assert.Equal("<script>alert(1)</script>", clean.Blocks[1].GetString("text"));
-    }
 
-    [Fact]
-    public void 表格的单元格按行内白名单清洗()
-    {
-        var sanitizer = new BlockSanitizer(new RichTextSanitizer());
-        var tree = BlockTree.Parse("""
+        // —— 步骤：表格的单元格按行内白名单清洗 ——
+        var tableSanitizer = new BlockSanitizer(new RichTextSanitizer());
+        var table = BlockTree.Parse("""
             {
               "v": 1,
               "blocks": [
@@ -412,14 +382,14 @@ public sealed class BlockSanitizerPlainTests
             }
             """);
 
-        var clean = sanitizer.Sanitize(tree, new SanitizeContext(AllowUnfilteredHtml: false));
-        var rows = clean.Blocks[0].Attrs!.Value.GetProperty("rows");
+        var cleanTable = tableSanitizer.Sanitize(table, new SanitizeContext(AllowUnfilteredHtml: false));
+        var rows = cleanTable.Blocks[0].Attrs!.Value.GetProperty("rows");
 
         Assert.Equal(["<b>甲</b>", "乙"], rows[0].GetProperty("cells").EnumerateArray().Select(static c => c.GetString()));
         Assert.Empty(rows[1].GetProperty("cells").EnumerateArray());
-        Assert.Equal("表", clean.Blocks[0].GetString("caption"));
+        Assert.Equal("表", cleanTable.Blocks[0].GetString("caption"));
 
         // 再清洗一次不再变化
-        Assert.Same(clean, sanitizer.Sanitize(clean, new SanitizeContext(AllowUnfilteredHtml: false)));
+        Assert.Same(cleanTable, tableSanitizer.Sanitize(cleanTable, new SanitizeContext(AllowUnfilteredHtml: false)));
     }
 }

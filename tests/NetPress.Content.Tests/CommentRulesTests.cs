@@ -9,21 +9,21 @@ using NetPress.Testing;
 namespace NetPress.Contents.Tests;
 
 /// <summary>
-/// 「讨论」设置里的评论规则（41 §三 第 3 周）：分类（禁用关键词 / 必须人工批准 / 审核关键词 / 链接数 / 先前须有评论通过）、
-/// 嵌套层数，以及前台评论区的分页、顺序、回复链接、头像与提示。
+/// 「讨论」设置里的评论规则（41 §三 第 3 周）：分类（禁用关键词 / 必须人工批准 / 审核关键词 / 链接数 / 先前须有评论通过）与嵌套层数（一个站点）、
+/// 链接数的计法（纯函数）；前台评论区的分页、顺序、回复链接、头像、表单必填与登录、关了评论的提示（一个站点）；没有主题时核心兜底模板也有评论区。
 /// </summary>
 public sealed class CommentRulesTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 分类规则逐条生效()
+    public async Task 分类规则逐条生效与嵌套层数()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
         var post = await SeedPostAsync(site, "talk");
 
-        // 系统身份能审核评论：照旧直接通过，下面的规则一概不看
+        // —— 步骤：系统身份能审核评论，照旧直接通过，规则一概不看 ——
         await using (var scope = site.CreateScope())
         {
             await Save(scope, new DiscussionSettings { ModerateAll = true, Blocklist = ["广告"] });
@@ -35,6 +35,7 @@ public sealed class CommentRulesTests
             Assert.Equal(CommentStatus.Pending, (await comments.SaveAsync(Draft(post, "甲", "jia@example.com", "先压着") with { Status = CommentStatus.Pending }, Ct)).Comment!.Status);
         }
 
+        // —— 步骤：访客按规则逐条分类 ——
         var accessor = site.HostServices.GetRequiredService<IHttpContextAccessor>();
         accessor.HttpContext = new DefaultHttpContext();
         try
@@ -75,6 +76,27 @@ public sealed class CommentRulesTests
         {
             accessor.HttpContext = null;
         }
+
+        // —— 步骤：嵌套层数超了就拒 ——
+        var threaded = await SeedPostAsync(site, "depth");
+        long top;
+        long reply;
+        await using (var scope = site.CreateScope())
+        {
+            await Save(scope, new DiscussionSettings { ThreadDepth = 2 });
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+            top = (await comments.SaveAsync(Draft(threaded, "甲", "jia@example.com", "顶层"), Ct)).Comment!.Id;
+            reply = (await comments.SaveAsync(Draft(threaded, "乙", "yi@example.com", "第二层") with { ParentId = top }, Ct)).Comment!.Id;
+            Assert.Equal(["回复太深"], (await comments.SaveAsync(Draft(threaded, "丙", "bing@example.com", "第三层") with { ParentId = reply }, Ct)).Messages);
+        }
+
+        // 不嵌套（1 层）：连第二层都不收
+        await using (var scope = site.CreateScope())
+        {
+            await Save(scope, new DiscussionSettings { ThreadDepth = 1 });
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+            Assert.Equal(["回复太深"], (await comments.SaveAsync(Draft(threaded, "丁", "ding@example.com", "想回复") with { ParentId = top }, Ct)).Messages);
+        }
     }
 
     [Fact]
@@ -87,46 +109,21 @@ public sealed class CommentRulesTests
     }
 
     [Fact]
-    public async Task 嵌套层数超了就拒()
+    public async Task 前台评论区分页顺序回复链接头像表单与关闭评论()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
-        var post = await SeedPostAsync(site, "talk");
 
-        long top;
-        long reply;
-        await using (var scope = site.CreateScope())
-        {
-            await Save(scope, new DiscussionSettings { ThreadDepth = 2 });
-            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
-            top = (await comments.SaveAsync(Draft(post, "甲", "jia@example.com", "顶层"), Ct)).Comment!.Id;
-            reply = (await comments.SaveAsync(Draft(post, "乙", "yi@example.com", "第二层") with { ParentId = top }, Ct)).Comment!.Id;
-            Assert.Equal(["回复太深"], (await comments.SaveAsync(Draft(post, "丙", "bing@example.com", "第三层") with { ParentId = reply }, Ct)).Messages);
-        }
-
-        // 不嵌套（1 层）：连第二层都不收
-        await using (var scope = site.CreateScope())
-        {
-            await Save(scope, new DiscussionSettings { ThreadDepth = 1 });
-            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
-            Assert.Equal(["回复太深"], (await comments.SaveAsync(Draft(post, "丁", "ding@example.com", "想回复") with { ParentId = top }, Ct)).Messages);
-        }
-    }
-
-    [Fact]
-    public async Task 前台评论区分页与顺序()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
-        var post = await SeedPostAsync(site, "talk");
+        // —— 步骤：分页与顺序 ——
+        var talk = await SeedPostAsync(site, "talk");
         await using (var scope = site.CreateScope())
         {
             await Save(scope, new DiscussionSettings { ThreadDepth = 2, Paginate = true, CommentsPerPage = 2 });
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
-            var first = (await comments.SaveAsync(Draft(post, "甲", "jia@example.com", "第一条"), Ct)).Comment!;
-            await comments.SaveAsync(Draft(post, "乙", "yi@example.com", "第二条"), Ct);
-            await comments.SaveAsync(Draft(post, "丙", "bing@example.com", "第三条"), Ct);
-            await comments.SaveAsync(Draft(post, "丁", "ding@example.com", "回第一条") with { ParentId = first.Id }, Ct);
+            var first = (await comments.SaveAsync(Draft(talk, "甲", "jia@example.com", "第一条"), Ct)).Comment!;
+            await comments.SaveAsync(Draft(talk, "乙", "yi@example.com", "第二条"), Ct);
+            await comments.SaveAsync(Draft(talk, "丙", "bing@example.com", "第三条"), Ct);
+            await comments.SaveAsync(Draft(talk, "丁", "ding@example.com", "回第一条") with { ParentId = first.Id }, Ct);
         }
 
         // 每页两条顶级评论，回复跟着它的顶级评论走
@@ -168,31 +165,26 @@ public sealed class CommentRulesTests
         Assert.Contains("第一条", all.Body, StringComparison.Ordinal);
         Assert.Contains("第三条", all.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("comment-pagination", all.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 前台回复链接与头像跟着设置走()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
-        var post = await SeedPostAsync(site, "talk");
+        // —— 步骤：回复链接与头像跟着设置走 ——
+        var threaded = await SeedPostAsync(site, "reply");
         long top;
         await using (var scope = site.CreateScope())
         {
             await Save(scope, new DiscussionSettings { ThreadDepth = 2 });
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
-            top = (await comments.SaveAsync(Draft(post, "甲", "jia@example.com", "顶层"), Ct)).Comment!.Id;
-            await comments.SaveAsync(Draft(post, "乙", "yi@example.com", "第二层") with { ParentId = top }, Ct);
+            top = (await comments.SaveAsync(Draft(threaded, "甲", "jia@example.com", "顶层"), Ct)).Comment!.Id;
+            await comments.SaveAsync(Draft(threaded, "乙", "yi@example.com", "第二层") with { ParentId = top }, Ct);
         }
 
         // 两层：顶层能回复，第二层已经到底，所以只有一个回复链接
-        var two = await site.SendAsync("/talk", Ct);
+        var two = await site.SendAsync("/reply", Ct);
         Assert.Equal(1, Count(two.Body, "comment-reply-link"));
-        Assert.Contains($"href=\"/talk?replytocom={top}#respond\"", two.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/reply?replytocom={top}#respond\"", two.Body, StringComparison.Ordinal);
         Assert.Contains("avatar.svg", two.Body, StringComparison.Ordinal);
 
         // 点了「回复」：表单带上 parentId 与「取消回复」
-        var replying = await site.SendAsync($"/talk?replytocom={top}", Ct);
+        var replying = await site.SendAsync($"/reply?replytocom={top}", Ct);
         Assert.Contains($"name=\"parentId\" value=\"{top}\"", replying.Body, StringComparison.Ordinal);
         Assert.Contains("取消回复", replying.Body, StringComparison.Ordinal);
 
@@ -202,24 +194,16 @@ public sealed class CommentRulesTests
             await Save(scope, new DiscussionSettings { ThreadDepth = 1, ShowAvatars = false });
         }
 
-        var flat = await site.SendAsync("/talk", Ct);
+        var flat = await site.SendAsync("/reply", Ct);
         Assert.DoesNotContain("comment-reply-link", flat.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("avatar.svg", flat.Body, StringComparison.Ordinal);
         // 层数不够，?replytocom= 也不认
-        Assert.DoesNotContain("name=\"parentId\"", (await site.SendAsync($"/talk?replytocom={top}", Ct)).Body, StringComparison.Ordinal);
-    }
+        Assert.DoesNotContain("name=\"parentId\"", (await site.SendAsync($"/reply?replytocom={top}", Ct)).Body, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 前台表单按必须登录与名字邮箱必填()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
-        var post = await SeedPostAsync(site, "talk");
+        // —— 步骤：前台表单按必须登录与名字邮箱必填 ——
         await using (var scope = site.CreateScope())
         {
             await Save(scope, new DiscussionSettings());
-            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
-            await comments.SaveAsync(Draft(post, "甲", "jia@example.com", "顶层"), Ct);
         }
 
         // 缺省：访客能填名字 / 邮箱，两个都 required
@@ -247,26 +231,21 @@ public sealed class CommentRulesTests
         Assert.Contains("必须登录才能发表评论。", mustLogin.Body, StringComparison.Ordinal);
         Assert.Contains("/account/login?returnUrl=%2Ftalk", mustLogin.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"authorName\"", mustLogin.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 关了评论的内容照样显示旧评论并提示已关闭()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
-        var post = await SeedPostAsync(site, "talk");
+        // —— 步骤：关了评论的内容照样显示旧评论并提示已关闭 ——
+        var closedPost = await SeedPostAsync(site, "closed");
         await using (var scope = site.CreateScope())
         {
             await Save(scope, new DiscussionSettings());
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
-            await comments.SaveAsync(Draft(post, "甲", "jia@example.com", "老评论"), Ct);
+            await comments.SaveAsync(Draft(closedPost, "甲", "jia@example.com", "老评论"), Ct);
 
             var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            var content = (await contents.GetAsync(post, Ct))!;
+            var content = (await contents.GetAsync(closedPost, Ct))!;
             await contents.SaveAsync(content.ToDraft() with { CommentsOpen = false }, Ct);
         }
 
-        var closed = await site.SendAsync("/talk", Ct);
+        var closed = await site.SendAsync("/closed", Ct);
         Assert.Contains("老评论", closed.Body, StringComparison.Ordinal);
         Assert.Contains("评论已关闭。", closed.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"authorName\"", closed.Body, StringComparison.Ordinal);

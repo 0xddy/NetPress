@@ -6,8 +6,8 @@ using NetPress.Themes;
 namespace NetPress.Contents.Tests;
 
 /// <summary>
-/// 主题 <c>theme.json</c> 的 <c>templates.custom</c>（16「theme.json」）：清单按内容类型给、文件不在的不算、子主题遮父主题；
-/// 选了的模板在模板层级里排第一；清单里的名字要合法且不重复。
+/// 主题 <c>theme.json</c> 的 <c>templates.custom</c>（16「theme.json」）：清单按内容类型给、文件不在的不算、子主题遮父主题（临时主题目录）；
+/// 清单里的名字要合法且不重复，Aurora 给页面的「无标题页面」模板选了之后在模板层级里排第一（默认站点）。
 /// </summary>
 public sealed class ContentTemplatesTests
 {
@@ -49,8 +49,19 @@ public sealed class ContentTemplatesTests
     }
 
     [Fact]
-    public async Task Aurora给页面一个无标题页面模板并排在层级最前()
+    public async Task 清单里的模板名要合法且Aurora的无标题页面模板排在层级最前()
     {
+        // —— 步骤：清单里的模板名要合法且不重复 ——
+        var ex = Assert.Throws<PluginManifestException>(static () => ThemeManifest.Parse("""
+            { "id": "t", "name": "T", "version": "1.0.0",
+              "templates": { "custom": [ { "name": "Bad Name" }, { "name": "ok" }, { "name": "ok" } ] } }
+            """));
+        Assert.Contains("Bad Name", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("重复", ex.Message, StringComparison.Ordinal);
+        Assert.True(ThemeManifest.IsValidTemplateName("page-no_title2"));
+        Assert.False(ThemeManifest.IsValidTemplateName("templates/x"));
+
+        // —— 步骤：Aurora 给页面一个「无标题页面」模板，选了之后排在层级最前 ——
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using (var scope = site.CreateScope())
@@ -69,19 +80,6 @@ public sealed class ContentTemplatesTests
         Assert.Equal(200, page.StatusCode);
         Assert.Contains("entry--no-title", page.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("<h1>关于本站</h1>", page.Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void 清单里的模板名要合法且不重复()
-    {
-        var ex = Assert.Throws<PluginManifestException>(static () => ThemeManifest.Parse("""
-            { "id": "t", "name": "T", "version": "1.0.0",
-              "templates": { "custom": [ { "name": "Bad Name" }, { "name": "ok" }, { "name": "ok" } ] } }
-            """));
-        Assert.Contains("Bad Name", ex.Message, StringComparison.Ordinal);
-        Assert.Contains("重复", ex.Message, StringComparison.Ordinal);
-        Assert.True(ThemeManifest.IsValidTemplateName("page-no_title2"));
-        Assert.False(ThemeManifest.IsValidTemplateName("templates/x"));
     }
 
     private static void CopyDirectory(string source, string target)

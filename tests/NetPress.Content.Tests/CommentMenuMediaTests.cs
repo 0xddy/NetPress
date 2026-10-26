@@ -165,12 +165,16 @@ public sealed class CommentStoreTests
     }
 }
 
+/// <summary>
+/// 菜单存储，一个站点上走完：校验、保存与解析、位置独占、前台渲染，再把同一个主导航换成带高级属性的项看清洗、往返与前台输出；
+/// 接着换一个只放术语项的菜单占主导航位置，看单篇文章所属分类与术语归档的祖先分类在菜单里高亮，最后「管理位置」撞上别人刚存的菜单报冲突。
+/// </summary>
 public sealed class MenuStoreTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 菜单保存解析位置独占与渲染()
+    public async Task 菜单保存解析位置独占渲染高级属性祖先高亮与位置冲突()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
@@ -181,7 +185,9 @@ public sealed class MenuStoreTests
         var about = (await contents.SaveAsync(new ContentDraft("page") { Title = "关于", Slug = "about", Status = ContentStatus.Published }, Ct)).Content!;
         var hidden = (await contents.SaveAsync(new ContentDraft("page") { Title = "隐藏", Slug = "hidden" }, Ct)).Content!;
         var tech = (await terms.SaveAsync(new TermDraft("category") { Name = "技术", Slug = "tech" }, Ct)).Term!;
+        static string Id(Menu menu, Func<MenuItem, bool> match) => menu.Items.Single(match).Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+        // —— 步骤：校验 ——
         var invalid = await menus.SaveAsync(new MenuDraft
         {
             Name = " ",
@@ -198,6 +204,7 @@ public sealed class MenuStoreTests
             ["菜单名字不能为空", "位置名「Bad Loc」不合法：小写字母开头，只能含小写字母、数字、连字符", "菜单项种类「nope」未知", "链接菜单项要有标签", "链接菜单项「」的地址不合法：要是站内路径或 http(s) / mailto / tel 地址", "内容菜单项要给目标 ID", "自定义菜单项要有标签"],
             invalid.Messages);
 
+        // —— 步骤：保存、查找与解析 ——
         var saved = (await menus.SaveAsync(new MenuDraft
         {
             Name = "主导航",
@@ -233,7 +240,7 @@ public sealed class MenuStoreTests
         Assert.Equal(["/category/tech", "/search", "https://example.com/"], resolved[1].Children.Select(static i => i.Url));
         Assert.Empty(await menus.ResolveAsync("footer", Ct));
 
-        // 往返修改：整体替换；位置被另一个菜单抢走
+        // —— 步骤：往返修改整体替换，位置被另一个菜单抢走 ——
         var edited = (await menus.SaveAsync(saved.ToDraft() with { Items = [.. saved.ToDraft().Items.Take(1)] }, Ct)).Menu!;
         Assert.Single(edited.Items);
         Assert.Equal(1, edited.Version);
@@ -245,19 +252,19 @@ public sealed class MenuStoreTests
         Assert.True(await menus.DeleteAsync(footer.Id, Ct));
         Assert.Null(await menus.ForLocationAsync("primary", Ct));
 
-        // 渲染：挂回主导航（页脚菜单抢位置时它的行也改了，版本号已涨），首页与关于页
+        // —— 步骤：挂回主导航并渲染 ——
+        // 页脚菜单抢位置时它的行也改了，版本号已涨；首页与关于页
         var current = (await menus.GetAsync(saved.Id, Ct))!;
         Assert.Equal(2, current.Version);
         var restored = await menus.SaveAsync(saved.ToDraft() with { Version = current.Version, Locations = ["primary"] }, Ct);
         Assert.False(restored.Vetoed, string.Join("；", restored.Messages));
         Assert.Equal(6, restored.Menu!.Items.Count);
         // 前台照 WordPress Walker_Nav_Menu：li 带 id 与 type / object 类，分组标题是没有 href 的 <a>
-        string Id(Func<MenuItem, bool> match) => restored.Menu!.Items.Single(match).Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var a = Id(i => i.Kind == MenuItemKinds.Content && i.TargetId == about.Id);
-        var more = Id(static i => i.Label == "更多");
-        var t = Id(static i => i.Kind == MenuItemKinds.Term);
-        var s = Id(static i => i.Label == "搜索");
-        var o = Id(static i => i.Label == "官网");
+        var a = Id(restored.Menu, i => i.Kind == MenuItemKinds.Content && i.TargetId == about.Id);
+        var more = Id(restored.Menu, static i => i.Label == "更多");
+        var t = Id(restored.Menu, static i => i.Kind == MenuItemKinds.Term);
+        var s = Id(restored.Menu, static i => i.Label == "搜索");
+        var o = Id(restored.Menu, static i => i.Label == "官网");
         var home = await site.SendAsync("/", Ct);
         Assert.Contains(
             "<nav class=\"np-menu np-menu-primary\" aria-label=\"主导航\" data-menu=\"primary\"><ul class=\"menu\">"
@@ -272,23 +279,12 @@ public sealed class MenuStoreTests
         var aboutPage = await site.SendAsync("/about", Ct);
         Assert.Contains($"<li id=\"menu-item-{a}\" class=\"menu-item menu-item-type-post_type menu-item-object-page current-menu-item menu-item-{a}\"><a href=\"/about\" aria-current=\"page\">关于</a></li>", aboutPage.Body, StringComparison.Ordinal);
         Assert.Contains("<nav class=\"np-menu np-menu-footer\" aria-label=\"页脚链接\" data-menu=\"footer\"></nav>", home.Body + aboutPage.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 菜单项高级属性清洗往返与前台输出()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
-        var menus = scope.ServiceProvider.GetRequiredService<IMenuStore>();
-        var about = (await contents.SaveAsync(new ContentDraft("page") { Title = "关于", Slug = "about", Status = ContentStatus.Published }, Ct)).Content!;
+        // —— 步骤：高级属性超长按清洗后的长度算 ——
         var privacy = (await contents.SaveAsync(new ContentDraft("page") { Title = "隐私政策", Slug = "privacy", Status = ContentStatus.Published }, Ct)).Content!;
-        var tech = (await terms.SaveAsync(new TermDraft("category") { Name = "技术", Slug = "tech" }, Ct)).Term!;
         await scope.ServiceProvider.GetRequiredService<NetPress.Settings.ISiteOptions>().SavePrivacyAsync(new NetPress.Settings.PrivacySettings { PolicyPageId = privacy.Id }, Ct);
 
-        // 超长按清洗后的长度算，各给一句中文原因；不合法的字符剥掉后不超长就放行
+        // 各给一句中文原因；不合法的字符剥掉后不超长就放行
         var tooLong = await menus.SaveAsync(new MenuDraft
         {
             Name = "超长",
@@ -317,10 +313,9 @@ public sealed class MenuStoreTests
             tooLong.Messages);
         Assert.False((await menus.SaveAsync(new MenuDraft { Name = "剥掉", Items = [new MenuItemDraft(MenuItemKinds.Url) { Label = "x", Url = "/x", CssClasses = "a" + new string('!', 600) }] }, Ct)).Vetoed);
 
-        var saved = (await menus.SaveAsync(new MenuDraft
+        // —— 步骤：主导航换成带高级属性的项，清洗与往返 ——
+        var advanced = (await menus.SaveAsync(restored.Menu.ToDraft() with
         {
-            Name = "主导航",
-            Locations = ["primary"],
             Items =
             [
                 new MenuItemDraft(MenuItemKinds.Url) { Label = "首页", Url = "/" },
@@ -352,64 +347,55 @@ public sealed class MenuStoreTests
         }, Ct)).Menu!;
 
         // 清洗：类与 XFN 按空白拆、只留 [A-Za-z0-9_-]（%xx 先去掉）、去重；title 一行；描述保留换行、去控制字符
-        var search = saved.Items.Single(static i => i.Label == "搜索");
+        var search = advanced.Items.Single(static i => i.Label == "搜索");
         Assert.Equal("站内 搜索", search.TitleAttribute);
         Assert.True(search.OpenInNewTab);
         Assert.Equal("nav-a badclass ok", search.CssClasses);
         Assert.Equal("nofollow friend", search.Rel);
-        Assert.Equal("第一行\n第二行", saved.Items.Single(static i => i.Kind == MenuItemKinds.Term).Description);
-        Assert.Equal("关于", saved.Items.Single(i => i.Kind == MenuItemKinds.Content && i.TargetId == about.Id).TitleAttribute);
+        Assert.Equal("第一行\n第二行", advanced.Items.Single(static i => i.Kind == MenuItemKinds.Term).Description);
+        Assert.Equal("关于", advanced.Items.Single(i => i.Kind == MenuItemKinds.Content && i.TargetId == about.Id).TitleAttribute);
 
         // ToDraft 往返不丢（REST 改名、CLI 加项、后台「添加至菜单」都走它）
-        var again = (await menus.SaveAsync(saved.ToDraft(), Ct)).Menu!;
-        Assert.Equal(saved.Items, again.Items);
+        var again = (await menus.SaveAsync(advanced.ToDraft(), Ct)).Menu!;
+        Assert.Equal(advanced.Items, again.Items);
 
         // 解析：内容项给内容类型名、术语项给分类法名，其余没有
-        var resolved = await menus.ResolveAsync("primary", Ct);
-        Assert.Null(resolved[0].ObjectName);
-        Assert.Equal("page", resolved[1].Children[0].Children[0].ObjectName);
-        Assert.Equal("category", resolved[1].Children[1].ObjectName);
+        var resolvedAdvanced = await menus.ResolveAsync("primary", Ct);
+        Assert.Null(resolvedAdvanced[0].ObjectName);
+        Assert.Equal("page", resolvedAdvanced[1].Children[0].Children[0].ObjectName);
+        Assert.Equal("category", resolvedAdvanced[1].Children[1].ObjectName);
 
-        // 前台（关于页）：公司是直接父项（current-menu-ancestor + current-menu-parent），更多只是祖先；title 和标签相同不出；
+        // —— 步骤：前台输出高级属性 ——
+        // 关于页：公司是直接父项（current-menu-ancestor + current-menu-parent），更多只是祖先；title 和标签相同不出；
         // 新标签页只出 target（不自动加 noopener）；指向隐私政策页的加 menu-item-privacy-policy 与 rel privacy-policy；描述不输出
-        string Id(Func<MenuItem, bool> match) => again.Items.Single(match).Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var h = Id(static i => i.Label == "首页");
-        var m = Id(static i => i.Label == "更多");
-        var c = Id(static i => i.Label == "公司");
-        var a = Id(i => i.Kind == MenuItemKinds.Content && i.TargetId == about.Id);
-        var t = Id(static i => i.Kind == MenuItemKinds.Term);
-        var s = Id(static i => i.Label == "搜索");
-        var p = Id(i => i.Kind == MenuItemKinds.Content && i.TargetId == privacy.Id);
-        var page = (await site.SendAsync("/about", Ct)).Body;
+        var homeId = Id(again, static i => i.Label == "首页");
+        var moreId = Id(again, static i => i.Label == "更多");
+        var companyId = Id(again, static i => i.Label == "公司");
+        var aboutId = Id(again, i => i.Kind == MenuItemKinds.Content && i.TargetId == about.Id);
+        var techId = Id(again, static i => i.Kind == MenuItemKinds.Term);
+        var searchId = Id(again, static i => i.Label == "搜索");
+        var privacyId = Id(again, i => i.Kind == MenuItemKinds.Content && i.TargetId == privacy.Id);
+        var aboutHtml = (await site.SendAsync("/about", Ct)).Body;
         Assert.Contains(
             "<ul class=\"menu\">"
-            + $"<li id=\"menu-item-{h}\" class=\"menu-item menu-item-type-custom menu-item-object-custom menu-item-home menu-item-{h}\"><a href=\"/\">首页</a></li>"
-            + $"<li id=\"menu-item-{m}\" class=\"menu-item more menu-item-type-custom menu-item-object-custom current-menu-ancestor menu-item-has-children menu-item-{m}\"><a>更多</a><ul class=\"sub-menu\">"
-            + $"<li id=\"menu-item-{c}\" class=\"menu-item menu-item-type-custom menu-item-object-custom current-menu-ancestor current-menu-parent menu-item-has-children menu-item-{c}\"><a>公司</a><ul class=\"sub-menu\">"
-            + $"<li id=\"menu-item-{a}\" class=\"menu-item menu-item-type-post_type menu-item-object-page current-menu-item menu-item-{a}\"><a href=\"/about\" aria-current=\"page\">关于</a></li></ul></li>"
-            + $"<li id=\"menu-item-{t}\" class=\"menu-item menu-item-type-taxonomy menu-item-object-category menu-item-{t}\"><a href=\"/category/tech\">技术</a></li></ul></li>"
-            + $"<li id=\"menu-item-{s}\" class=\"nav-a badclass ok menu-item menu-item-type-custom menu-item-object-custom menu-item-{s}\"><a href=\"/search\" title=\"站内 搜索\" target=\"_blank\" rel=\"nofollow friend\">搜索</a></li>"
-            + $"<li id=\"menu-item-{p}\" class=\"menu-item menu-item-type-post_type menu-item-object-page menu-item-privacy-policy menu-item-{p}\"><a href=\"/privacy\" rel=\"me privacy-policy\">隐私政策</a></li>"
+            + $"<li id=\"menu-item-{homeId}\" class=\"menu-item menu-item-type-custom menu-item-object-custom menu-item-home menu-item-{homeId}\"><a href=\"/\">首页</a></li>"
+            + $"<li id=\"menu-item-{moreId}\" class=\"menu-item more menu-item-type-custom menu-item-object-custom current-menu-ancestor menu-item-has-children menu-item-{moreId}\"><a>更多</a><ul class=\"sub-menu\">"
+            + $"<li id=\"menu-item-{companyId}\" class=\"menu-item menu-item-type-custom menu-item-object-custom current-menu-ancestor current-menu-parent menu-item-has-children menu-item-{companyId}\"><a>公司</a><ul class=\"sub-menu\">"
+            + $"<li id=\"menu-item-{aboutId}\" class=\"menu-item menu-item-type-post_type menu-item-object-page current-menu-item menu-item-{aboutId}\"><a href=\"/about\" aria-current=\"page\">关于</a></li></ul></li>"
+            + $"<li id=\"menu-item-{techId}\" class=\"menu-item menu-item-type-taxonomy menu-item-object-category menu-item-{techId}\"><a href=\"/category/tech\">技术</a></li></ul></li>"
+            + $"<li id=\"menu-item-{searchId}\" class=\"nav-a badclass ok menu-item menu-item-type-custom menu-item-object-custom menu-item-{searchId}\"><a href=\"/search\" title=\"站内 搜索\" target=\"_blank\" rel=\"nofollow friend\">搜索</a></li>"
+            + $"<li id=\"menu-item-{privacyId}\" class=\"menu-item menu-item-type-post_type menu-item-object-page menu-item-privacy-policy menu-item-{privacyId}\"><a href=\"/privacy\" rel=\"me privacy-policy\">隐私政策</a></li>"
             + "</ul>",
-            page,
+            aboutHtml,
             StringComparison.Ordinal);
-        Assert.DoesNotContain("第二行", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("第二行", aboutHtml, StringComparison.Ordinal);
 
         // 首页：站点首页的链接既是 menu-item-home，又是当前页；链接项的 menu-item-home 排在 current-menu-item 之后（同 WordPress）
-        var home = (await site.SendAsync("/", Ct)).Body;
-        Assert.Contains($"<li id=\"menu-item-{h}\" class=\"menu-item menu-item-type-custom menu-item-object-custom current-menu-item menu-item-home menu-item-{h}\"><a href=\"/\" aria-current=\"page\">首页</a></li>", home, StringComparison.Ordinal);
-    }
+        var homeHtml = (await site.SendAsync("/", Ct)).Body;
+        Assert.Contains($"<li id=\"menu-item-{homeId}\" class=\"menu-item menu-item-type-custom menu-item-object-custom current-menu-item menu-item-home menu-item-{homeId}\"><a href=\"/\" aria-current=\"page\">首页</a></li>", homeHtml, StringComparison.Ordinal);
 
-    [Fact]
-    public async Task 单篇文章所属分类与术语归档的祖先分类在菜单里高亮()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        await using var scope = site.CreateScope();
-        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
-        var menus = scope.ServiceProvider.GetRequiredService<IMenuStore>();
-        var tech = (await terms.SaveAsync(new TermDraft("category") { Name = "技术", Slug = "tech" }, Ct)).Term!;
+        // —— 步骤：单篇文章所属分类与术语归档的祖先分类在菜单里高亮 ——
+        // 换一个只放术语项的菜单占主导航位置；技术分类与关于页沿用上面建的
         var backend = (await terms.SaveAsync(new TermDraft("category") { Name = "后端", Slug = "backend", ParentId = tech.Id }, Ct)).Term!;
         var life = (await terms.SaveAsync(new TermDraft("category") { Name = "生活", Slug = "life" }, Ct)).Term!;
         var dotnet = (await terms.SaveAsync(new TermDraft("tag") { Name = "dotnet", Slug = "dotnet" }, Ct)).Term!;
@@ -420,10 +406,9 @@ public sealed class MenuStoreTests
             Status = ContentStatus.Published,
             Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal) { ["category"] = [backend.Id], ["tag"] = [dotnet.Id] },
         }, Ct);
-        await contents.SaveAsync(new ContentDraft("page") { Title = "关于", Slug = "about", Status = ContentStatus.Published }, Ct);
-        var menu = (await menus.SaveAsync(new MenuDraft
+        var termMenu = (await menus.SaveAsync(new MenuDraft
         {
-            Name = "主导航",
+            Name = "分类导航",
             Locations = ["primary"],
             Items =
             [
@@ -432,8 +417,8 @@ public sealed class MenuStoreTests
                 new MenuItemDraft(MenuItemKinds.Term) { TargetId = dotnet.Id },
             ],
         }, Ct)).Menu!;
-        string Id(Term term) => menu.Items.Single(i => i.TargetId == term.Id).Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        string Li(Term term, string classes) => $"<li id=\"menu-item-{Id(term)}\" class=\"menu-item menu-item-type-taxonomy {classes} menu-item-{Id(term)}\">";
+        string TermItemId(Term term) => termMenu.Items.Single(i => i.TargetId == term.Id).Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string Li(Term term, string classes) => $"<li id=\"menu-item-{TermItemId(term)}\" class=\"menu-item menu-item-type-taxonomy {classes} menu-item-{TermItemId(term)}\">";
 
         // 单篇文章（文章不分层）：挂着的分类是 current-menu-parent + current-post-parent，它与它的祖先分类都是 current-post-ancestor；
         // 不相干的分类、不分层的标签都不标（照 _wp_menu_item_classes_by_context）
@@ -453,17 +438,12 @@ public sealed class MenuStoreTests
         var page = (await site.SendAsync("/about", Ct)).Body;
         Assert.Contains(Li(tech, "menu-item-object-category menu-item-has-children"), page, StringComparison.Ordinal);
         Assert.Contains(Li(backend, "menu-item-object-category"), page, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 管理位置撞上别人刚存的菜单报冲突()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        // —— 步骤：管理位置撞上别人刚存的菜单报冲突 ——
         long id;
         await using (var setup = site.CreateScope())
         {
-            id = (await setup.ServiceProvider.GetRequiredService<IMenuStore>().SaveAsync(new MenuDraft { Name = "主导航" }, Ct)).Menu!.Id;
+            id = (await setup.ServiceProvider.GetRequiredService<IMenuStore>().SaveAsync(new MenuDraft { Name = "备用" }, Ct)).Menu!.Id;
         }
 
         // 这个作用域先把菜单行读进上下文（之后的查询沿用已跟踪的实体，版本号停在读出时），别的请求再存一次这个菜单
@@ -476,16 +456,17 @@ public sealed class MenuStoreTests
         }
 
         // 版本号对不上：翻成冲突（REST 409、后台闪存「菜单刚被人改过」），而不是漏出 DbUpdateConcurrencyException
-        var menus = stale.ServiceProvider.GetRequiredService<IMenuStore>();
-        var conflict = await Assert.ThrowsAsync<ContentConflictException>(() => menus.AssignLocationsAsync(new Dictionary<string, long?>(StringComparer.Ordinal) { ["primary"] = id }, Ct));
+        var staleMenus = stale.ServiceProvider.GetRequiredService<IMenuStore>();
+        var conflict = await Assert.ThrowsAsync<ContentConflictException>(() => staleMenus.AssignLocationsAsync(new Dictionary<string, long?>(StringComparer.Ordinal) { ["primary"] = id }, Ct));
         Assert.Equal("菜单位置刚被别人改过，请重新读取后再改", conflict.Message);
 
         // 过时的行已放掉：同一作用域重试就成
-        Assert.Equal(id, (await menus.AssignLocationsAsync(new Dictionary<string, long?>(StringComparer.Ordinal) { ["primary"] = id }, Ct))["primary"]);
-        Assert.Equal(["primary"], (await menus.GetAsync(id, Ct))!.Locations);
+        Assert.Equal(id, (await staleMenus.AssignLocationsAsync(new Dictionary<string, long?>(StringComparer.Ordinal) { ["primary"] = id }, Ct))["primary"]);
+        Assert.Equal(["primary"], (await staleMenus.GetAsync(id, Ct))!.Locations);
     }
 }
 
+/// <summary>媒体嗅探：按魔数识别类型；认不出的文本、默认禁止的 SVG 与从图片头读宽高。</summary>
 public sealed class MediaSnifferTests
 {
     [Theory]
@@ -505,17 +486,15 @@ public sealed class MediaSnifferTests
     }
 
     [Fact]
-    public void 认不出的文本与默认禁止的SVG()
+    public void 认不出的文本默认禁止的SVG与从图片头读宽高()
     {
+        // —— 步骤：认不出的文本与默认禁止的 SVG ——
         Assert.Null(MediaSniffer.Detect(Encoding.UTF8.GetBytes("hello, world")));
         Assert.Null(MediaSniffer.Detect([]));
         Assert.Equal(("image/svg+xml", "svg"), MediaSniffer.Detect(Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>")));
         Assert.Equal(("image/svg+xml", "svg"), MediaSniffer.Detect(Encoding.UTF8.GetBytes("  <svg/>")));
-    }
 
-    [Fact]
-    public void 从图片头读宽高()
-    {
+        // —— 步骤：从图片头读宽高 ——
         Assert.Equal((1, 1), MediaSniffer.ReadDimensions(Convert.FromBase64String(OnePixelPng), "image/png"));
         Assert.Equal((1, 1), MediaSniffer.ReadDimensions(Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), "image/gif"));
         Assert.Equal((320, 240), MediaSniffer.ReadDimensions(Jpeg(320, 240), "image/jpeg"));

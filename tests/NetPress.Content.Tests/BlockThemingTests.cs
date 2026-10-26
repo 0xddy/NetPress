@@ -36,7 +36,10 @@ public sealed class ManifestBlockPlugin : Plugin
     }
 }
 
-/// <summary>区块渲染的主题侧：Liquid 区块模板、主题 <c>blocks/</c> 覆盖、调色板、预设样式类、<c>content.body</c> 的异步渲染。</summary>
+/// <summary>
+/// 区块渲染的主题侧：插件 <c>block.json</c> 的 Liquid 区块模板与坏模板 / 缺模板的兜底（一个带清单插件的站点）；
+/// 主题 <c>blocks/</c> 覆盖插件与核心的区块模板（临时主题目录）；<c>content.body</c> 的异步渲染、全局样式表的预设类与基础布局、调色板（一个裸站点）。
+/// </summary>
 public sealed class BlockThemingTests
 {
     private const string CardManifest = """
@@ -65,36 +68,48 @@ public sealed class BlockThemingTests
         + "<h3>{{ attrs.heading }}</h3>{{ children }}"
         + "<footer>{{ context.contentType }}#{{ context.contentId }}/{{ block.attrs.heading }}</footer></section>";
 
-    private const string CardTree = """
+    private const string CardBlock = """
         {
-          "blocks": [
-            {
-              "id": "card-block",
-              "type": "acme/card",
-              "attrs": { "heading": "卡片标题", "align": "wide", "backgroundColor": "primary", "textColor": "muted", "anchor": "card-1" },
-              "children": [ { "type": "core/paragraph", "attrs": { "text": "子段落" } } ]
-            }
-          ]
+          "id": "card-block",
+          "type": "acme/card",
+          "attrs": { "heading": "卡片标题", "align": "wide", "backgroundColor": "primary", "textColor": "muted", "anchor": "card-1" },
+          "children": [ { "type": "core/paragraph", "attrs": { "text": "子段落" } } ]
         }
         """;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 插件区块按blockjson的Liquid模板渲染()
+    public async Task 插件区块按blockjson的Liquid模板渲染坏模板与缺模板只记日志()
     {
         var root = TempPath("plugin");
         WriteBlock(root, "card", CardManifest, PluginTemplate);
+        WriteBlock(root, "broken", """{ "name": "acme/broken", "title": "坏模板", "render": "render.liquid" }""", "{% if %}");
+        var gone = Path.Combine(root, "blocks", "gone");
+        Directory.CreateDirectory(gone);
+        await File.WriteAllTextAsync(Path.Combine(gone, "block.json"), """{ "name": "acme/gone", "title": "没模板", "render": "render.liquid" }""", Ct);
         try
         {
             ManifestBlockPlugin.Root = root;
             await using var factory = new SiteFactory();
             await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ManifestBlockPlugin)], cancellationToken: Ct);
-            var id = await SeedAsync(site, CardTree);
+            var id = await SeedAsync(site, $$"""
+                {
+                  "blocks": [
+                    {{CardBlock}},
+                    { "type": "acme/broken" },
+                    { "type": "acme/gone" },
+                    { "type": "core/paragraph", "attrs": { "text": "照样输出" } }
+                  ]
+                }
+                """);
 
-            var html = (await site.SendAsync("/hello-world", Ct)).Body;
+            var response = await site.SendAsync("/hello-world", Ct);
+            Assert.Equal(200, response.StatusCode);
+            var html = response.Body;
 
-            // 模板来自插件包；attrs（含补上的缺省值）、children、context 与 supports 包装都到位
+            // —— 步骤：模板来自插件包 ——
+            // attrs（含补上的缺省值）、children、context 与 supports 包装都到位
             Assert.Contains("data-from=\"plugin\"", html, StringComparison.Ordinal);
             Assert.Contains("data-type=\"acme/card\"", html, StringComparison.Ordinal);
             Assert.Contains("data-tone=\"plain\"", html, StringComparison.Ordinal);
@@ -103,6 +118,9 @@ public sealed class BlockThemingTests
             Assert.Contains("class=\"alignwide has-background has-primary-background-color has-text-color has-muted-color\"", html, StringComparison.Ordinal);
             Assert.Contains("id=\"card-1\"", html, StringComparison.Ordinal);
             Assert.Contains($"<footer>post#{id}/卡片标题</footer>", html, StringComparison.Ordinal);
+
+            // —— 步骤：模板缺失或出错只记日志，不让整页失败 ——
+            Assert.Contains("<p>照样输出</p>", html, StringComparison.Ordinal);
         }
         finally
         {
@@ -133,7 +151,7 @@ public sealed class BlockThemingTests
             ManifestBlockPlugin.Root = root;
             await using var factory = new SiteFactory();
             await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ManifestBlockPlugin)], null, "aurora", themes, Ct);
-            _ = await SeedAsync(site, CardTree);
+            _ = await SeedAsync(site, $$"""{ "blocks": [ {{CardBlock}} ] }""");
 
             // 同名的主题模板赢过 block.json 里的 render.liquid
             var html = (await site.SendAsync("/hello-world", Ct)).Body;
@@ -169,53 +187,13 @@ public sealed class BlockThemingTests
     }
 
     [Fact]
-    public async Task 模板缺失或出错只记日志不让整页失败()
-    {
-        var root = TempPath("plugin");
-        var directory = Path.Combine(root, "blocks", "broken");
-        Directory.CreateDirectory(directory);
-        await File.WriteAllTextAsync(Path.Combine(directory, "block.json"), """
-            { "name": "acme/broken", "title": "坏模板", "render": "render.liquid" }
-            """, Ct);
-        await File.WriteAllTextAsync(Path.Combine(directory, "render.liquid"), "{% if %}", Ct);
-        var gone = Path.Combine(root, "blocks", "gone");
-        Directory.CreateDirectory(gone);
-        await File.WriteAllTextAsync(Path.Combine(gone, "block.json"), """
-            { "name": "acme/gone", "title": "没模板", "render": "render.liquid" }
-            """, Ct);
-        try
-        {
-            ManifestBlockPlugin.Root = root;
-            await using var factory = new SiteFactory();
-            await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ManifestBlockPlugin)], cancellationToken: Ct);
-            _ = await SeedAsync(site, """
-                {
-                  "blocks": [
-                    { "type": "acme/broken" },
-                    { "type": "acme/gone" },
-                    { "type": "core/paragraph", "attrs": { "text": "照样输出" } }
-                  ]
-                }
-                """);
-
-            var response = await site.SendAsync("/hello-world", Ct);
-            Assert.Equal(200, response.StatusCode);
-            Assert.Contains("<p>照样输出</p>", response.Body, StringComparison.Ordinal);
-        }
-        finally
-        {
-            ManifestBlockPlugin.Root = null;
-            Delete(root);
-        }
-    }
-
-    [Fact]
-    public async Task 正文异步渲染且仍然懒()
+    public async Task 正文异步渲染全局样式表与调色板()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         _ = await SeedAsync(site, """{ "blocks": [ { "type": "core/quote", "attrs": { "text": "异步渲染的正文", "citation": "出处" } } ] }""");
 
+        // —— 步骤：正文异步渲染且仍然懒 ——
         // 单页：content.body 经异步成员访问器渲染
         var single = (await site.SendAsync("/hello-world", Ct)).Body;
         Assert.Contains("<blockquote><p>异步渲染的正文</p><cite>出处</cite></blockquote>", single, StringComparison.Ordinal);
@@ -225,42 +203,15 @@ public sealed class BlockThemingTests
         Assert.DoesNotContain("异步渲染的正文", home, StringComparison.Ordinal);
 
         // 视图对象自己也能验证：没访问 body 之前 body_rendered 为假
-        await using var scope = site.CreateScope();
-        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        var views = scope.ServiceProvider.GetRequiredService<ContentViewFactory>();
-        var list = await views.CreateAsync((await contents.QueryAsync(new ContentQuery { Types = ["post"] }, Ct)).Items, Ct);
-        Assert.False(list[0].BodyRendered);
-    }
+        await using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var views = scope.ServiceProvider.GetRequiredService<ContentViewFactory>();
+            var list = await views.CreateAsync((await contents.QueryAsync(new ContentQuery { Types = ["post"] }, Ct)).Items, Ct);
+            Assert.False(list[0].BodyRendered);
+        }
 
-    [Fact]
-    public async Task 调色板读合并后的设置()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        var palette = site.Shell.Services.GetRequiredService<IThemePalette>();
-
-        // Aurora 的三个槽在前（同 slug 覆盖核心默认），核心默认补的 muted / border 在后
-        Assert.Equal(["primary", "surface", "text", "muted", "border"], palette.Colors.Select(static c => c.Slug));
-        Assert.Equal("#2f5fd0", palette.Colors[0].Value);
-        Assert.Equal("主色", palette.Colors[0].Name);
-        Assert.Equal(["sm", "md", "lg", "xl"], palette.FontSizes.Select(static f => f.Slug));
-        Assert.Equal("1.75rem", palette.FontSizes.Single(static f => f.Slug == "xl").Value);
-
-        // 间距刻度来自核心默认（Aurora 没声明 spacingSizes）
-        Assert.Equal(["10", "20", "30", "40", "50", "60"], palette.Spacing.Select(static s => s.Slug));
-        Assert.Equal("1rem", palette.Spacing.Single(static s => s.Slug == "30").Value);
-        Assert.Equal("最小", palette.Spacing[0].Name);
-
-        // 风格变体改了颜色，调色板跟着变
-        site.Shell.Services.GetRequiredService<ThemeRuntime>().ApplySettings(new ThemeSettings { Variation = "dark" });
-        Assert.Equal("#8ab4f8", palette.Colors[0].Value);
-    }
-
-    [Fact]
-    public async Task 全局样式表里有预设类与对齐类()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        // —— 步骤：全局样式表里有预设类与对齐类 ——
         var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
         var css = runtime.StylesCss!;
 
@@ -290,16 +241,8 @@ public sealed class BlockThemingTests
         // 真的出到样式表端点上
         var served = await site.SendAsync($"/_themes/_styles/{runtime.StylesHash}.css", Ct);
         Assert.Contains(".alignwide{", served.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 全局样式表最前面是核心区块的基础布局()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
-        var css = runtime.StylesCss!;
-
+        // —— 步骤：全局样式表最前面是核心区块的基础布局 ——
         // 七个区块各自的布局兜底（主题没写也排得像样）
         Assert.Contains(".np-columns{display:flex", css, StringComparison.Ordinal);
         Assert.Contains(".np-column{flex:1 1 0;", css, StringComparison.Ordinal);
@@ -331,6 +274,25 @@ public sealed class BlockThemingTests
         Assert.Contains(".npe-canvas .np-column[style*=\"flex-basis\"]{flex-grow:0}", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-gallery__item img{", canvas, StringComparison.Ordinal);
         Assert.Contains("@media (min-width:782px){\n.npe-canvas .np-columns{flex-wrap:nowrap}", canvas, StringComparison.Ordinal);
+
+        // —— 步骤：调色板读合并后的设置 ——
+        var palette = site.Shell.Services.GetRequiredService<IThemePalette>();
+
+        // Aurora 的三个槽在前（同 slug 覆盖核心默认），核心默认补的 muted / border 在后
+        Assert.Equal(["primary", "surface", "text", "muted", "border"], palette.Colors.Select(static c => c.Slug));
+        Assert.Equal("#2f5fd0", palette.Colors[0].Value);
+        Assert.Equal("主色", palette.Colors[0].Name);
+        Assert.Equal(["sm", "md", "lg", "xl"], palette.FontSizes.Select(static f => f.Slug));
+        Assert.Equal("1.75rem", palette.FontSizes.Single(static f => f.Slug == "xl").Value);
+
+        // 间距刻度来自核心默认（Aurora 没声明 spacingSizes）
+        Assert.Equal(["10", "20", "30", "40", "50", "60"], palette.Spacing.Select(static s => s.Slug));
+        Assert.Equal("1rem", palette.Spacing.Single(static s => s.Slug == "30").Value);
+        Assert.Equal("最小", palette.Spacing[0].Name);
+
+        // 风格变体改了颜色，调色板跟着变
+        runtime.ApplySettings(new ThemeSettings { Variation = "dark" });
+        Assert.Equal("#8ab4f8", palette.Colors[0].Value);
     }
 
     private static System.Text.Json.JsonElement Json(string json)

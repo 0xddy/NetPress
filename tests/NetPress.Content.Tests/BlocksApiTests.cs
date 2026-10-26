@@ -29,8 +29,9 @@ public sealed class AcmePlugin : Plugin
 }
 
 /// <summary>
-/// <c>GET /api/v1/blocks</c>（38 第 2 周）：全部区块定义，编辑器按它生成 schema 与控件。要登录；
-/// 响应带内容哈希的强 ETag，带 <c>If-None-Match</c> 回来是 304；区块样式并在定义的 <c>styles</c> 里。
+/// <c>GET /api/v1/blocks</c>（38 第 2 周），一个站点走完：全部区块定义，编辑器按它生成 schema 与控件。要登录；
+/// 字段一律出现、顺序固定，区块样式并在定义的 <c>styles</c> 里，纯文本属性带 <c>plain</c>；
+/// 响应带内容哈希的强 ETag，带 <c>If-None-Match</c> 回来是 304，换一个标签就重新给正文。
 /// </summary>
 public sealed class BlocksApiTests
 {
@@ -42,12 +43,13 @@ public sealed class BlocksApiTests
     private static JsonSerializerOptions Canonical { get; } = new(JsonSerializerOptions.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     [Fact]
-    public async Task 区块定义要登录才能读并按契约序列化()
+    public async Task 区块定义要登录按契约序列化并带强ETag()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
 
+        // —— 步骤：要登录才能读 ——
         // 匿名读不到
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/blocks", cancellationToken: Ct)).StatusCode);
 
@@ -56,6 +58,7 @@ public sealed class BlocksApiTests
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         Assert.Equal("private, no-cache", response.Headers.CacheControl.ToString());
 
+        // —— 步骤：按契约序列化 ——
         var items = ApiClient.Json(response).GetProperty("items");
         var card = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == AcmePlugin.EventCard);
 
@@ -138,18 +141,9 @@ public sealed class BlocksApiTests
         var paragraph = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == "core/paragraph").GetProperty("attributes").GetProperty("text");
         Assert.Equal("richtext", paragraph.GetProperty("type").GetString());
         Assert.False(paragraph.TryGetProperty("plain", out _));
-    }
 
-    [Fact]
-    public async Task 带IfNoneMatch回来是304()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
-        var first = await ApiClient.GetAsync(site, "/api/v1/blocks", users.Subscriber, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, first.StatusCode);
-        var etag = first.Headers.ETag.ToString();
+        // —— 步骤：带 If-None-Match 回来是 304 ——
+        var etag = response.Headers.ETag.ToString();
         Assert.StartsWith("\"", etag, StringComparison.Ordinal);
         Assert.EndsWith("\"", etag, StringComparison.Ordinal);
         Assert.DoesNotContain("W/", etag, StringComparison.Ordinal);
@@ -162,7 +156,7 @@ public sealed class BlocksApiTests
         // 换一个标签就重新给正文
         var stale = await ApiClient.GetAsync(site, "/api/v1/blocks", users.Subscriber, ApiClient.Headers(("If-None-Match", "\"nope\"")), Ct);
         Assert.Equal(StatusCodes.Status200OK, stale.StatusCode);
-        Assert.Equal(first.Body, stale.Body);
+        Assert.Equal(response.Body, stale.Body);
     }
 
     private static string Compact(JsonElement element) => JsonSerializer.Serialize(element, Canonical);

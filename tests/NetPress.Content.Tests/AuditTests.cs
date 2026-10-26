@@ -11,7 +11,10 @@ using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>审计日志（35 P26）：内置模块从 Action 钩子消费、REST 的查询与筛选、CSV 导出、能力。</summary>
+/// <summary>
+/// 审计日志（35 P26）：内置模块从 Action 钩子消费（用户、登录、内容、设置、插件各记什么）；
+/// REST 的查询与筛选、CSV 导出与能力，再在同一个站点上看媒体与术语各记一行、媒体不因内容钩子重复。
+/// </summary>
 public sealed class AuditTests
 {
     private const string SeoId = "netpress.seo";
@@ -99,12 +102,56 @@ public sealed class AuditTests
     }
 
     [Fact]
-    public async Task 媒体与术语各记一行_媒体不因内容钩子重复()
+    public async Task REST筛选与CSV导出要诊断能力_媒体与术语各记一行()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(AuditPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
+        var adminId = users.Admin.GetUserId()!.Value;
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "导出用稿" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
 
+        // —— 步骤：能力与分页头 ——
+        // 匿名 401，订阅者 403，管理员 200 并带分页头
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/admin/audit", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/audit", users.Subscriber, cancellationToken: Ct)).StatusCode);
+        var all = await ApiClient.GetAsync(site, "/api/v1/admin/audit", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, all.StatusCode);
+        // 5 个用户 + 站点启动时建默认分类（术语一行、记默认分类的设置一行）+ 新建内容
+        Assert.Equal("8", all.Headers["X-Total-Count"].ToString());
+        var items = ApiClient.Json(all).GetProperty("items");
+        Assert.Equal(8, items.GetArrayLength());
+        // 最新的在最前
+        Assert.Equal(AuditObjectTypes.Content("post"), items[0].GetProperty("objectType").GetString());
+
+        // —— 步骤：筛选 ——
+        // objectType 写前缀就包含子类型；user 筛动作人；action 筛动作
+        Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?objectType=content", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        Assert.Equal(5, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?objectType=user", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
+        Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/audit?user={adminId.ToString(CultureInfo.InvariantCulture)}", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        Assert.Equal(7, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?user=0", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
+        Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?q=导出用稿", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?action=login", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+
+        // 时间范围：只写日期时按 UTC 当天算
+        var today = factory.Fixture.Clock.GetUtcNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        Assert.Equal(8, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/audit?from={today}&to={today}", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
+        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?from=2000-01-01&to=2000-01-01", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+
+        // —— 步骤：CSV 导出 ——
+        // UTF-8 带 BOM、中文表头、同样的筛选
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/audit.csv", users.Subscriber, cancellationToken: Ct)).StatusCode);
+        var csv = await ApiClient.GetAsync(site, "/api/v1/admin/audit.csv?objectType=content", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, csv.StatusCode);
+        Assert.Contains("text/csv", csv.Headers.ContentType.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith(Encoding.UTF8.GetString(Encoding.UTF8.GetPreamble()), csv.Body, StringComparison.Ordinal);
+        Assert.Contains("时间,用户 ID,用户,动作,对象类型,对象 ID,对象标题,摘要,IP,详情", csv.Body, StringComparison.Ordinal);
+        Assert.Contains("\"导出用稿\"", csv.Body, StringComparison.Ordinal);
+        // 只导出筛选命中的那一行：建用户的记录（对象类型 user）不在里面
+        Assert.DoesNotContain(",\"user\",", csv.Body, StringComparison.Ordinal);
+        Assert.Equal(2, csv.Body.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+
+        // —— 步骤：媒体与术语各记一行，媒体不因内容钩子重复 ——
         var (body, contentType) = ApiClient.Multipart("file", "cover.png", ApiClient.Pixel, "image/png", ("title", "封面"));
         var uploaded = await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", User = users.Admin, RawBody = body, ContentType = contentType }, Ct);
         Assert.Equal(StatusCodes.Status201Created, uploaded.StatusCode);
@@ -121,54 +168,6 @@ public sealed class AuditTests
         var entry = Assert.Single(terms, static e => !e.IsSystem);
         Assert.Equal(AuditObjectTypes.Term("category"), entry.ObjectType);
         Assert.Equal("装备", entry.ObjectTitle);
-    }
-
-    [Fact]
-    public async Task REST筛选与CSV导出_要诊断能力()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(AuditPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        var adminId = users.Admin.GetUserId()!.Value;
-        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "导出用稿" }, users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
-
-        // 能力：匿名 401，订阅者 403，管理员 200 并带分页头
-        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/admin/audit", cancellationToken: Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/audit", users.Subscriber, cancellationToken: Ct)).StatusCode);
-        var all = await ApiClient.GetAsync(site, "/api/v1/admin/audit", users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, all.StatusCode);
-        // 5 个用户 + 站点启动时建默认分类（术语一行、记默认分类的设置一行）+ 新建内容
-        Assert.Equal("8", all.Headers["X-Total-Count"].ToString());
-        var items = ApiClient.Json(all).GetProperty("items");
-        Assert.Equal(8, items.GetArrayLength());
-        // 最新的在最前
-        Assert.Equal(AuditObjectTypes.Content("post"), items[0].GetProperty("objectType").GetString());
-
-        // objectType 写前缀就包含子类型；user 筛动作人；action 筛动作
-        Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?objectType=content", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
-        Assert.Equal(5, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?objectType=user", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
-        Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/audit?user={adminId.ToString(CultureInfo.InvariantCulture)}", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
-        Assert.Equal(7, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?user=0", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
-        Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?q=导出用稿", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
-        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?action=login", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
-
-        // 时间范围：只写日期时按 UTC 当天算
-        var today = factory.Fixture.Clock.GetUtcNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        Assert.Equal(8, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/audit?from={today}&to={today}", users.Admin, cancellationToken: Ct)).GetProperty("items").GetArrayLength());
-        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/audit?from=2000-01-01&to=2000-01-01", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
-
-        // CSV：UTF-8 带 BOM、中文表头、同样的筛选
-        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/audit.csv", users.Subscriber, cancellationToken: Ct)).StatusCode);
-        var csv = await ApiClient.GetAsync(site, "/api/v1/admin/audit.csv?objectType=content", users.Admin, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, csv.StatusCode);
-        Assert.Contains("text/csv", csv.Headers.ContentType.ToString(), StringComparison.Ordinal);
-        Assert.StartsWith(Encoding.UTF8.GetString(Encoding.UTF8.GetPreamble()), csv.Body, StringComparison.Ordinal);
-        Assert.Contains("时间,用户 ID,用户,动作,对象类型,对象 ID,对象标题,摘要,IP,详情", csv.Body, StringComparison.Ordinal);
-        Assert.Contains("\"导出用稿\"", csv.Body, StringComparison.Ordinal);
-        // 只导出筛选命中的那一行：建用户的记录（对象类型 user）不在里面
-        Assert.DoesNotContain(",\"user\",", csv.Body, StringComparison.Ordinal);
-        Assert.Equal(2, csv.Body.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
     }
 
     private static async Task<AuditPage> QueryAsync(TestSite site, AuditQuery query)

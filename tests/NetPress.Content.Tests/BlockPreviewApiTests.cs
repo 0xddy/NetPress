@@ -9,19 +9,87 @@ namespace NetPress.Contents.Tests;
 
 /// <summary>
 /// 38 第 3 周的三个接口：<c>POST /api/v1/blocks/render</c>（整棵树或单个区块）、<c>GET /api/v1/blocks/palette</c>
-/// （主题预设）、<c>POST /api/v1/embeds</c>（地址 → 嵌入）。顺带验收 Events 示例的两个区块：零 JS 的
-/// <c>event-card</c>（自动生成的检查器 + 服务端预览）与带 JS 编辑模块的 <c>upcoming</c>（38 决定 7 的第二个示例）。
+/// （主题预设）、<c>POST /api/v1/embeds</c>（地址 → 嵌入）。Events 示例站点上一气验收它的两个区块：带 JS 编辑模块的
+/// <c>upcoming</c>（定义、只出即将开始的、按条数截断、可关地点）与零 JS 的 <c>event-card</c>（自动生成的检查器 + 服务端预览）；
+/// 调色板与嵌入接口在一个裸站点上走完。
 /// </summary>
 public sealed class BlockPreviewApiTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 单块预览回HTML与缓存标签整棵树的老写法照旧()
+    public async Task Events示例的两个区块定义预览与渲染()
     {
+        // 夹具的时钟停在 2026-01-01
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsSample)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
+
+        // —— 步骤：近期活动区块的定义带编辑模块与样式表的站内地址 ——
+        var items = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/blocks", users.Subscriber, cancellationToken: Ct)).GetProperty("items");
+        var upcoming = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == EventsSample.Upcoming);
+
+        Assert.Equal("近期活动", upcoming.GetProperty("title").GetString());
+        Assert.Equal("widgets", upcoming.GetProperty("category").GetString());
+        Assert.Equal("calendar", upcoming.GetProperty("icon").GetString());
+        Assert.Equal("netpress.samples.events", upcoming.GetProperty("pluginId").GetString());
+        Assert.Equal("none", upcoming.GetProperty("content").GetProperty("kind").GetString());
+        Assert.Equal(["wide", "full"], upcoming.GetProperty("supports").GetProperty("align").EnumerateArray().Select(static a => a.GetString()));
+
+        // 三个属性按声明顺序，缺省值与上下限都在 schema 里（编辑模块按它画控件）
+        var attributes = upcoming.GetProperty("attributes");
+        Assert.Equal(["heading", "count", "showVenue"], attributes.EnumerateObject().Select(static p => p.Name));
+        Assert.Equal("近期活动", attributes.GetProperty("heading").GetProperty("default").GetString());
+        Assert.Equal(60, attributes.GetProperty("heading").GetProperty("maxLength").GetInt32());
+        Assert.Equal(3, attributes.GetProperty("count").GetProperty("default").GetInt32());
+        Assert.Equal(1d, attributes.GetProperty("count").GetProperty("min").GetDouble());
+        Assert.Equal(10d, attributes.GetProperty("count").GetProperty("max").GetDouble());
+        Assert.True(attributes.GetProperty("showVenue").GetProperty("default").GetBoolean());
+
+        // 定义里写的是相对插件 wwwroot 的路径，接口给的是站内地址 /_plugins/{插件ID}/{版本}/…
+        var version = TypePluginSource.Describe(typeof(EventsSample)).Version.ToNormalizedString();
+        Assert.Equal($"/_plugins/netpress.samples.events/{version}/admin/upcoming-block.js", upcoming.GetProperty("editor").GetString());
+        Assert.Equal($"/_plugins/netpress.samples.events/{version}/admin/upcoming-block.css", upcoming.GetProperty("editorStyle").GetString());
+
+        // 同一个插件里的活动卡片是零 JS 的那条路：没有编辑模块
+        var cardDefinition = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == EventsSample.EventCard);
+        Assert.Equal(JsonValueKind.Null, cardDefinition.GetProperty("editor").ValueKind);
+
+        // —— 步骤：近期活动区块只出即将开始的，按条数截断，可关地点 ——
+        // 一条活动都没有：空文案。缓存标签是区块名 + 活动类型（任何一条活动变了就失效）
+        var none = ApiClient.Json(await RenderUpcomingAsync(site, users.Admin, new { }));
+        Assert.Equal("<p class=\"ev-upcoming__empty\">近期没有活动。</p>\n", none.GetProperty("html").GetString());
+        Assert.Equal(["block:" + EventsSample.Upcoming, "type:" + EventsSample.EventType], none.GetProperty("cacheTags").EnumerateArray().Select(static t => t.GetString()));
+
+        await CreateEventsAsync(site);
+
+        // 缺省（heading 近期活动、count 3、showVenue 开）：过期的那条不出，按开始时间正序，没填地点的只出时间
+        var all = ApiClient.Json(await RenderUpcomingAsync(site, users.Admin, new { }));
+        Assert.Equal(
+            "<div class=\"ev-upcoming\"><h3>近期活动</h3><ul>"
+            + "<li><a href=\"/events/near\">近的活动</a><span>2月1日 10:00 · 北京</span></li>"
+            + "<li><a href=\"/events/mid\">中间的活动</a><span>2月15日 09:00</span></li>"
+            + "<li><a href=\"/events/far\">远的活动</a><span>3月1日 10:00 · 上海</span></li>"
+            + "</ul></div>\n",
+            all.GetProperty("html").GetString());
+        Assert.DoesNotContain("过去的活动", all.GetProperty("html").GetString()!, StringComparison.Ordinal);
+
+        // count 截断、自定义标题
+        var one = ApiClient.Json(await RenderUpcomingAsync(site, users.Admin, new { heading = "马上就来", count = 1 }));
+        Assert.Equal(
+            "<div class=\"ev-upcoming\"><h3>马上就来</h3><ul><li><a href=\"/events/near\">近的活动</a><span>2月1日 10:00 · 北京</span></li></ul></div>\n",
+            one.GetProperty("html").GetString());
+
+        // 关掉地点：只剩时间；标题留空就不出标题
+        var bare = ApiClient.Json(await RenderUpcomingAsync(site, users.Admin, new { heading = "", count = 2, showVenue = false }));
+        Assert.Equal(
+            "<div class=\"ev-upcoming\"><ul>"
+            + "<li><a href=\"/events/near\">近的活动</a><span>2月1日 10:00</span></li>"
+            + "<li><a href=\"/events/mid\">中间的活动</a><span>2月15日 09:00</span></li>"
+            + "</ul></div>\n",
+            bare.GetProperty("html").GetString());
+
+        // —— 步骤：单块预览回 HTML 与缓存标签，整棵树的老写法照旧 ——
         var eventId = await CreateEventAsync(site);
 
         // 单块：清洗后按预览渲染，回这块的缓存标签
@@ -60,22 +128,23 @@ public sealed class BlockPreviewApiTests
     }
 
     [Fact]
-    public async Task 调色板要登录带强ETag()
+    public async Task 调色板要登录带强ETag嵌入接口按白名单解析要media上传能力()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
 
+        // —— 步骤：调色板要登录，带强 ETag ——
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/blocks/palette", cancellationToken: Ct)).StatusCode);
 
         var response = await ApiClient.GetAsync(site, "/api/v1/blocks/palette", users.Subscriber, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         Assert.Equal("private, no-cache", response.Headers.CacheControl.ToString());
-        var json = ApiClient.Json(response);
+        var palette = ApiClient.Json(response);
         foreach (var name in new[] { "colors", "fontSizes", "spacing" })
         {
-            Assert.Equal(JsonValueKind.Array, json.GetProperty(name).ValueKind);
-            Assert.All(json.GetProperty(name).EnumerateArray(), static preset =>
+            Assert.Equal(JsonValueKind.Array, palette.GetProperty(name).ValueKind);
+            Assert.All(palette.GetProperty(name).EnumerateArray(), static preset =>
             {
                 Assert.False(string.IsNullOrEmpty(preset.GetProperty("slug").GetString()));
                 Assert.False(string.IsNullOrEmpty(preset.GetProperty("name").GetString()));
@@ -84,30 +153,24 @@ public sealed class BlockPreviewApiTests
         }
 
         // 原样透出主题合并后的预设（aurora 的槽名见 BlockThemingTests）；主题子系统没注册 IThemePalette 时是三个空数组
-        Assert.Contains("primary", json.GetProperty("colors").EnumerateArray().Select(static c => c.GetProperty("slug").GetString()), StringComparer.Ordinal);
-        Assert.NotEmpty(json.GetProperty("fontSizes").EnumerateArray());
-        Assert.NotEmpty(json.GetProperty("spacing").EnumerateArray());
+        Assert.Contains("primary", palette.GetProperty("colors").EnumerateArray().Select(static c => c.GetProperty("slug").GetString()), StringComparer.Ordinal);
+        Assert.NotEmpty(palette.GetProperty("fontSizes").EnumerateArray());
+        Assert.NotEmpty(palette.GetProperty("spacing").EnumerateArray());
 
         var etag = response.Headers.ETag.ToString();
         Assert.DoesNotContain("W/", etag, StringComparison.Ordinal);
         var again = await ApiClient.GetAsync(site, "/api/v1/blocks/palette", users.Subscriber, ApiClient.Headers(("If-None-Match", etag)), Ct);
         Assert.Equal(StatusCodes.Status304NotModified, again.StatusCode);
-    }
 
-    [Fact]
-    public async Task 嵌入接口按白名单解析要media上传能力()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
+        // —— 步骤：嵌入接口按白名单解析，要 media 上传能力 ——
         var youtube = new { url = "https://youtu.be/dQw4w9WgXcQ" };
 
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", youtube, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", youtube, users.Subscriber, cancellationToken: Ct)).StatusCode);
 
-        var response = await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", youtube, users.Author, cancellationToken: Ct);
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        var json = ApiClient.Json(response);
+        var embedded = await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", youtube, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, embedded.StatusCode);
+        var json = ApiClient.Json(embedded);
         Assert.Equal("youtube", json.GetProperty("provider").GetString());
         Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", json.GetProperty("url").GetString());
         Assert.Contains("youtube-nocookie.com/embed/dQw4w9WgXcQ", json.GetProperty("html").GetString()!, StringComparison.Ordinal);
@@ -118,85 +181,6 @@ public sealed class BlockPreviewApiTests
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejected.StatusCode);
         Assert.Contains("不支持这个地址", rejected.Body, StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = " " }, users.Author, cancellationToken: Ct)).StatusCode);
-    }
-
-    [Fact]
-    public async Task 近期活动区块的定义带编辑模块与样式表的站内地址()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsSample)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
-        var items = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/blocks", users.Subscriber, cancellationToken: Ct)).GetProperty("items");
-        var block = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == EventsSample.Upcoming);
-
-        Assert.Equal("近期活动", block.GetProperty("title").GetString());
-        Assert.Equal("widgets", block.GetProperty("category").GetString());
-        Assert.Equal("calendar", block.GetProperty("icon").GetString());
-        Assert.Equal("netpress.samples.events", block.GetProperty("pluginId").GetString());
-        Assert.Equal("none", block.GetProperty("content").GetProperty("kind").GetString());
-        Assert.Equal(["wide", "full"], block.GetProperty("supports").GetProperty("align").EnumerateArray().Select(static a => a.GetString()));
-
-        // 三个属性按声明顺序，缺省值与上下限都在 schema 里（编辑模块按它画控件）
-        var attributes = block.GetProperty("attributes");
-        Assert.Equal(["heading", "count", "showVenue"], attributes.EnumerateObject().Select(static p => p.Name));
-        Assert.Equal("近期活动", attributes.GetProperty("heading").GetProperty("default").GetString());
-        Assert.Equal(60, attributes.GetProperty("heading").GetProperty("maxLength").GetInt32());
-        Assert.Equal(3, attributes.GetProperty("count").GetProperty("default").GetInt32());
-        Assert.Equal(1d, attributes.GetProperty("count").GetProperty("min").GetDouble());
-        Assert.Equal(10d, attributes.GetProperty("count").GetProperty("max").GetDouble());
-        Assert.True(attributes.GetProperty("showVenue").GetProperty("default").GetBoolean());
-
-        // 定义里写的是相对插件 wwwroot 的路径，接口给的是站内地址 /_plugins/{插件ID}/{版本}/…
-        var version = TypePluginSource.Describe(typeof(EventsSample)).Version.ToNormalizedString();
-        Assert.Equal($"/_plugins/netpress.samples.events/{version}/admin/upcoming-block.js", block.GetProperty("editor").GetString());
-        Assert.Equal($"/_plugins/netpress.samples.events/{version}/admin/upcoming-block.css", block.GetProperty("editorStyle").GetString());
-
-        // 同一个插件里的活动卡片是零 JS 的那条路：没有编辑模块
-        var card = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == EventsSample.EventCard);
-        Assert.Equal(JsonValueKind.Null, card.GetProperty("editor").ValueKind);
-    }
-
-    [Fact]
-    public async Task 近期活动区块只出即将开始的按条数截断可关地点()
-    {
-        // 夹具的时钟停在 2026-01-01
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsSample)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-
-        // 一条活动都没有：空文案。缓存标签是区块名 + 活动类型（任何一条活动变了就失效）
-        var none = ApiClient.Json(await RenderUpcomingAsync(site, users.Admin, new { }));
-        Assert.Equal("<p class=\"ev-upcoming__empty\">近期没有活动。</p>\n", none.GetProperty("html").GetString());
-        Assert.Equal(["block:" + EventsSample.Upcoming, "type:" + EventsSample.EventType], none.GetProperty("cacheTags").EnumerateArray().Select(static t => t.GetString()));
-
-        await CreateEventsAsync(site);
-
-        // 缺省（heading 近期活动、count 3、showVenue 开）：过期的那条不出，按开始时间正序，没填地点的只出时间
-        var all = ApiClient.Json(await RenderUpcomingAsync(site, users.Admin, new { }));
-        Assert.Equal(
-            "<div class=\"ev-upcoming\"><h3>近期活动</h3><ul>"
-            + "<li><a href=\"/events/near\">近的活动</a><span>2月1日 10:00 · 北京</span></li>"
-            + "<li><a href=\"/events/mid\">中间的活动</a><span>2月15日 09:00</span></li>"
-            + "<li><a href=\"/events/far\">远的活动</a><span>3月1日 10:00 · 上海</span></li>"
-            + "</ul></div>\n",
-            all.GetProperty("html").GetString());
-        Assert.DoesNotContain("过去的活动", all.GetProperty("html").GetString()!, StringComparison.Ordinal);
-
-        // count 截断、自定义标题
-        var one = ApiClient.Json(await RenderUpcomingAsync(site, users.Admin, new { heading = "马上就来", count = 1 }));
-        Assert.Equal(
-            "<div class=\"ev-upcoming\"><h3>马上就来</h3><ul><li><a href=\"/events/near\">近的活动</a><span>2月1日 10:00 · 北京</span></li></ul></div>\n",
-            one.GetProperty("html").GetString());
-
-        // 关掉地点：只剩时间；标题留空就不出标题
-        var bare = ApiClient.Json(await RenderUpcomingAsync(site, users.Admin, new { heading = "", count = 2, showVenue = false }));
-        Assert.Equal(
-            "<div class=\"ev-upcoming\"><ul>"
-            + "<li><a href=\"/events/near\">近的活动</a><span>2月1日 10:00</span></li>"
-            + "<li><a href=\"/events/mid\">中间的活动</a><span>2月15日 09:00</span></li>"
-            + "</ul></div>\n",
-            bare.GetProperty("html").GetString());
     }
 
     /// <summary>单块预览：POST /blocks/render 渲染一个「近期活动」。</summary>

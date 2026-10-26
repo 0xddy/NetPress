@@ -39,14 +39,18 @@ public sealed class AssetPlugin : Plugin
     }
 }
 
-/// <summary>资源排队：注册表校验与地址解析、依赖顺序、头部与页脚标记、插件与模板排队、CSP 随机数、主题链。</summary>
+/// <summary>
+/// 资源排队：注册表校验与地址解析、依赖顺序、头部与页脚标记（纯单元，一个用例走完）；
+/// 插件按页面类型排队与模板里的 <c>{% asset %}</c>（同一个站点）；CSP 随机数；主题链。
+/// </summary>
 public sealed class AssetTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void 注册表校验句柄属性与来源并解析三种地址()
+    public void 注册表校验地址解析依赖顺序与头尾标记()
     {
+        // —— 步骤：注册表校验句柄属性与来源，解析三种地址 ——
         // 句柄、依赖、属性名的规则，重复登记报出先登记者，以及 wwwroot / 站内路径 / 外链三种来源的地址与默认版本
         var registry = new AssetRegistry();
         registry.Style("ok", "/ok.css");
@@ -80,76 +84,70 @@ public sealed class AssetTests
         registry.Freeze();
         Assert.True(registry.IsFrozen);
         Assert.Throws<InvalidOperationException>(() => registry.Style("late", "/late.css"));
-    }
 
-    [Fact]
-    public void 依赖按顺序展开缺失与成环的不输出()
-    {
+        // —— 步骤：依赖按顺序展开，缺失与成环的不输出 ——
         // Always 的排在显式排队之前、依赖先于依赖者；缺依赖与成环只记警告不输出，未登记的句柄排队被忽略
-        var registry = new AssetRegistry();
-        registry.Style("c", "/c.css");
-        registry.Style("b", "/b.css", dependsOn: ["c"]);
-        registry.Style("a", "/a.css", dependsOn: ["b"]);
-        registry.Style("broken", "/broken.css", dependsOn: ["nope"]);
-        registry.Style("one", "/one.css", dependsOn: ["two"]);
-        registry.Style("two", "/two.css", dependsOn: ["one"]);
-        registry.Style("always", "/always.css", always: true);
+        var dependencies = new AssetRegistry();
+        dependencies.Style("c", "/c.css");
+        dependencies.Style("b", "/b.css", dependsOn: ["c"]);
+        dependencies.Style("a", "/a.css", dependsOn: ["b"]);
+        dependencies.Style("broken", "/broken.css", dependsOn: ["nope"]);
+        dependencies.Style("one", "/one.css", dependsOn: ["two"]);
+        dependencies.Style("two", "/two.css", dependsOn: ["one"]);
+        dependencies.Style("always", "/always.css", always: true);
 
         var sink = new LogSink();
         using var loggers = LoggerFactory.Create(logging => logging.AddProvider(sink));
-        var queue = new AssetQueue(registry, loggers.CreateLogger<AssetQueue>());
-        queue.Enqueue("a");
-        queue.Enqueue("broken");
-        queue.Enqueue("one");
-        queue.Enqueue("missing-handle");
-        queue.Enqueue("a");
+        var dependencyQueue = new AssetQueue(dependencies, loggers.CreateLogger<AssetQueue>());
+        dependencyQueue.Enqueue("a");
+        dependencyQueue.Enqueue("broken");
+        dependencyQueue.Enqueue("one");
+        dependencyQueue.Enqueue("missing-handle");
+        dependencyQueue.Enqueue("a");
 
-        Assert.Equal(["a", "broken", "one"], queue.Handles);
-        Assert.True(queue.IsEnqueued("a"));
-        Assert.False(queue.IsEnqueued("c"));                // 只是依赖，自己没排队
-        Assert.True(queue.IsEnqueued("always"));            // Always 的算排队
-        Assert.False(queue.IsEnqueued("missing-handle"));
+        Assert.Equal(["a", "broken", "one"], dependencyQueue.Handles);
+        Assert.True(dependencyQueue.IsEnqueued("a"));
+        Assert.False(dependencyQueue.IsEnqueued("c"));                // 只是依赖，自己没排队
+        Assert.True(dependencyQueue.IsEnqueued("always"));            // Always 的算排队
+        Assert.False(dependencyQueue.IsEnqueued("missing-handle"));
 
-        var page = new PageAssets(registry, queue);
-        var (ordered, roots) = page.Resolve();
+        var dependencyPage = new PageAssets(dependencies, dependencyQueue);
+        var (ordered, roots) = dependencyPage.Resolve();
         Assert.Equal(["always", "c", "b", "a"], ordered.Select(static a => a.Handle));
         Assert.Equal(["a", "always", "broken", "one"], roots.Order(StringComparer.Ordinal));
 
-        queue.Dequeue("always");
-        Assert.False(queue.IsEnqueued("always"));
-        Assert.Equal(["c", "b", "a"], page.Resolve().Ordered.Select(static a => a.Handle));
+        dependencyQueue.Dequeue("always");
+        Assert.False(dependencyQueue.IsEnqueued("always"));
+        Assert.Equal(["c", "b", "a"], dependencyPage.Resolve().Ordered.Select(static a => a.Handle));
 
         Assert.Contains(sink.Entries, static e => e.Message == "资源 missing-handle 没有登记，排队被忽略");
         Assert.Contains(sink.Entries, static e => e.Message == "资源 broken 的依赖 nope 没有登记，broken 不输出");
         Assert.Contains(sink.Entries, static e => e.Message == "资源 one 的依赖成环（one → two → one），one 不输出");
-    }
 
-    [Fact]
-    public void 头部与页脚按约定的标记输出()
-    {
+        // —— 步骤：头部与页脚按约定的标记输出 ——
         // 样式的 media 与额外属性、内联样式、import map（只作依赖的模块预载）、头部与页脚脚本、</script 转义，内联标签共用一个随机数
-        var registry = new AssetRegistry();
-        registry.Style("s", "/s.css", media: "print", attributes: new Dictionary<string, string>(StringComparer.Ordinal) { ["crossorigin"] = "", ["integrity"] = "sha256-x" });
-        registry.Script("h", "/h.js", inHead: true);
-        registry.Script("f", "/f.js");
-        registry.Module("dep", "/dep.js");
-        registry.Module("main", "/main.js", dependsOn: ["dep"]);
+        var markup = new AssetRegistry();
+        markup.Style("s", "/s.css", media: "print", attributes: new Dictionary<string, string>(StringComparer.Ordinal) { ["crossorigin"] = "", ["integrity"] = "sha256-x" });
+        markup.Script("h", "/h.js", inHead: true);
+        markup.Script("f", "/f.js");
+        markup.Module("dep", "/dep.js");
+        markup.Module("main", "/main.js", dependsOn: ["dep"]);
 
-        var queue = new AssetQueue(registry, NullLogger<AssetQueue>.Instance);
-        queue.Enqueue("s");
-        queue.Enqueue("h");
-        queue.Enqueue("f");
-        queue.Enqueue("main");
-        queue.AddInlineStyle("body{color:red}");
-        queue.AddInlineScript("var h=1;", inHead: true);
-        queue.AddInlineScript("var f='</script>';");
+        var markupQueue = new AssetQueue(markup, NullLogger<AssetQueue>.Instance);
+        markupQueue.Enqueue("s");
+        markupQueue.Enqueue("h");
+        markupQueue.Enqueue("f");
+        markupQueue.Enqueue("main");
+        markupQueue.AddInlineStyle("body{color:red}");
+        markupQueue.AddInlineScript("var h=1;", inHead: true);
+        markupQueue.AddInlineScript("var f='</script>';");
 
-        var page = new PageAssets(registry, queue);
-        var nonce = page.Nonce;
+        var markupPage = new PageAssets(markup, markupQueue);
+        var nonce = markupPage.Nonce;
         using var head = new StringWriter(CultureInfo.InvariantCulture);
         using var footer = new StringWriter(CultureInfo.InvariantCulture);
-        page.WriteHead(head);
-        page.WriteFooter(footer);
+        markupPage.WriteHead(head);
+        markupPage.WriteFooter(footer);
 
         Assert.Equal(
             "<link rel=\"stylesheet\" id=\"s-css\" href=\"/s.css\" media=\"print\" crossorigin integrity=\"sha256-x\">\n"
@@ -166,18 +164,19 @@ public sealed class AssetTests
             footer.ToString());
 
         // 随机数在一个队列里稳定，换一个请求就换一个
-        Assert.Equal(nonce, queue.Nonce);
-        Assert.NotEqual(nonce, new AssetQueue(registry, NullLogger<AssetQueue>.Instance).Nonce);
+        Assert.Equal(nonce, markupQueue.Nonce);
+        Assert.NotEqual(nonce, new AssetQueue(markup, NullLogger<AssetQueue>.Instance).Nonce);
     }
 
     [Fact]
-    public async Task 插件按页面类型排队样式模块与内联脚本()
+    public async Task 插件按页面类型排队且模板asset标签与随机数同值()
     {
-        // 单页：主题样式在插件样式之前（依赖），import map 与模块脚本在头部，内联脚本在页脚；首页一个都不排
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(AssetPlugin)], cancellationToken: Ct);
         await SeedAsync(site);
 
+        // —— 步骤：单页由插件钩子排队 ——
+        // 主题样式在插件样式之前（依赖），import map 与模块脚本在头部，内联脚本在页脚
         var single = await site.SendAsync("/hello-world", Ct);
         Assert.Equal(200, single.StatusCode);
         var html = single.Body;
@@ -195,20 +194,12 @@ public sealed class AssetTests
         Assert.Contains(inline, html, StringComparison.Ordinal);
         Assert.True(html.IndexOf("<main id=\"main\"", StringComparison.Ordinal) is var mainAt && mainAt >= 0 && mainAt < html.IndexOf(inline, StringComparison.Ordinal), "内联脚本应在页脚");
 
+        // —— 步骤：首页不走插件的排队钩子，一个都不排 ——
         var home = await site.SendAsync("/", Ct);
         Assert.Contains(themeLink, home.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("acme", home.Body, StringComparison.Ordinal);
-    }
 
-    [Fact]
-    public async Task 模板里的asset标签排队并与随机数同一个值()
-    {
-        // 首页不走插件的排队钩子：资源只能由模板里的 {% asset %} 排进来，{{ csp_nonce }} 与内联标签上的随机数是同一个
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(AssetPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
-
-        Assert.DoesNotContain("acme-css", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        // —— 步骤：模板里的 {% asset %} 排队，{{ csp_nonce }} 与内联标签上的随机数是同一个 ——
         await using (var scope = site.CreateScope())
         {
             var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
@@ -216,9 +207,9 @@ public sealed class AssetTests
             Assert.False(saved.Vetoed);
         }
 
-        var home = (await site.SendAsync("/", Ct)).Body;
-        Assert.Contains("<link rel=\"stylesheet\" id=\"acme-css\" href=\"/acme.css?v=1.0.0\">", home, StringComparison.Ordinal);
-        Assert.Contains("<p data-nonce=\"" + NonceOf(home) + "\"></p>", home, StringComparison.Ordinal);
+        var overridden = (await site.SendAsync("/", Ct)).Body;
+        Assert.Contains(pluginLink, overridden, StringComparison.Ordinal);
+        Assert.Contains("<p data-nonce=\"" + NonceOf(overridden) + "\"></p>", overridden, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -7,13 +7,16 @@ using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>编辑页要的两个修订端点：<c>POST …/autosave</c> 自动保存、<c>GET …/revisions/{revisionId}</c> 读一条修订（35 P05 / P06）。</summary>
+/// <summary>
+/// 编辑页要的两个修订端点（35 P05 / P06），一个站点走完：<c>POST …/autosave</c> 自动保存——每人每篇一条、不改内容也不动版本号、
+/// 没给的属性沿用当前内容、能力与 404；<c>GET …/revisions/{revisionId}</c> 读一条修订——带正文与字段，归属不对或没有能力时 404 / 403 / 401。
+/// </summary>
 public sealed class AutosaveApiTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 自动保存每人每篇一条不改内容也不动版本号()
+    public async Task 自动保存与单条修订端点()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
@@ -21,7 +24,8 @@ public sealed class AutosaveApiTests
         var authorId = users.Author.GetUserId()!.Value;
         var postId = await CreateDraftAsync(site, users.Author, "原标题", "原正文");
 
-        // 作者给自己的草稿自动保存：返回一条 kind=autosave 的修订，带编辑器里的标题、摘要与正文
+        // —— 步骤：作者给自己的草稿自动保存 ——
+        // 返回一条 kind=autosave 的修订，带编辑器里的标题、摘要与正文
         var saved = await ApiClient.SendAsync(site, "POST", Autosave(postId), new { title = "改了标题", excerpt = "改了摘要", text = "改了正文" }, users.Author, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, saved.StatusCode);
         var revision = ApiClient.Json(saved);
@@ -46,7 +50,7 @@ public sealed class AutosaveApiTests
         Assert.Equal(0, content.GetProperty("version").GetInt32());
         Assert.Equal("draft", content.GetProperty("status").GetString());
 
-        // 再保存一次：还是同一条（每人每篇一条），内容版本号仍然不变
+        // —— 步骤：再保存一次还是同一条，内容版本号仍然不变 ——
         var again = await ApiClient.SendAsync(site, "POST", Autosave(postId), new { title = "又改了", text = "又改了正文" }, users.Author, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, again.StatusCode);
         Assert.Equal(revisionId, ApiClient.Json(again).GetProperty("id").GetInt64());
@@ -55,11 +59,13 @@ public sealed class AutosaveApiTests
         Assert.Equal(1, after.GetProperty("items").EnumerateArray().Count(static i => i.GetProperty("kind").GetString() == "autosave"));
         Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}", users.Author, cancellationToken: Ct)).GetProperty("version").GetInt32());
 
-        // 没给的属性沿用当前内容（不是上一次自动保存）：只提交标题时正文还是内容里的那一版
+        // —— 步骤：没给的属性沿用当前内容（不是上一次自动保存） ——
+        // 只提交标题时正文还是内容里的那一版
         var partial = ApiClient.Json(await ApiClient.SendAsync(site, "POST", Autosave(postId), new { title = "只改标题" }, users.Author, cancellationToken: Ct));
         Assert.Equal("只改标题", partial.GetProperty("title").GetString());
         Assert.Equal("原正文", Text(partial));
 
+        // —— 步骤：自动保存的能力与 404 ——
         // 匿名 401；订阅者 403（没有编辑能力）
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", Autosave(postId), new { title = "匿名" }, cancellationToken: Ct)).StatusCode);
         var forbidden = await ApiClient.SendAsync(site, "POST", Autosave(postId), new { title = "订阅者" }, users.Subscriber, cancellationToken: Ct);
@@ -79,37 +85,30 @@ public sealed class AutosaveApiTests
         // OpenAPI 文档里有这个端点
         var paths = ApiClient.Json(await ApiClient.GetAsync(site, "/api/openapi/v1.json", cancellationToken: Ct)).GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/v1/content/{type}/{id}/autosave", out _));
-    }
 
-    [Fact]
-    public async Task 单条修订端点给出正文与字段()
-    {
-        await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
-        var users = await TestUsers.CreateAsync(site, Ct);
-        var postId = await CreateDraftAsync(site, users.Author, "初稿", "第一版");
+        // —— 步骤：单条修订端点给出正文与字段 ——
+        var revisedId = await CreateDraftAsync(site, users.Author, "初稿", "第一版");
         var otherId = await CreateDraftAsync(site, users.Author, "另一篇", "另一版");
-
-        var revisions = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions", users.Author, cancellationToken: Ct));
-        var revisionId = revisions.GetProperty("items")[0].GetProperty("id").GetInt64();
+        var revisions = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{revisedId}/revisions", users.Author, cancellationToken: Ct));
+        var manualId = revisions.GetProperty("items")[0].GetProperty("id").GetInt64();
 
         // 正：带正文与字段，给对比视图用
-        var one = await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions/{revisionId}", users.Author, cancellationToken: Ct);
+        var one = await ApiClient.GetAsync(site, $"/api/v1/content/post/{revisedId}/revisions/{manualId}", users.Author, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, one.StatusCode);
-        var revision = ApiClient.Json(one);
-        Assert.Equal(revisionId, revision.GetProperty("id").GetInt64());
-        Assert.Equal(postId, revision.GetProperty("contentId").GetInt64());
-        Assert.Equal("manual", revision.GetProperty("kind").GetString());
-        Assert.Equal("初稿", revision.GetProperty("title").GetString());
-        Assert.Equal("第一版", Text(revision));
-        Assert.Equal(JsonValueKind.Object, revision.GetProperty("fields").ValueKind);
+        var manualRevision = ApiClient.Json(one);
+        Assert.Equal(manualId, manualRevision.GetProperty("id").GetInt64());
+        Assert.Equal(revisedId, manualRevision.GetProperty("contentId").GetInt64());
+        Assert.Equal("manual", manualRevision.GetProperty("kind").GetString());
+        Assert.Equal("初稿", manualRevision.GetProperty("title").GetString());
+        Assert.Equal("第一版", Text(manualRevision));
+        Assert.Equal(JsonValueKind.Object, manualRevision.GetProperty("fields").ValueKind);
 
         // 反：修订不属于这条内容 404；修订不存在 404；订阅者 403；匿名 401
         var otherRevision = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{otherId}/revisions", users.Author, cancellationToken: Ct)).GetProperty("items")[0].GetProperty("id").GetInt64();
-        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions/{otherRevision}", users.Author, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions/999999", users.Author, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions/{revisionId}", users.Subscriber, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions/{revisionId}", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{revisedId}/revisions/{otherRevision}", users.Author, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{revisedId}/revisions/999999", users.Author, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{revisedId}/revisions/{manualId}", users.Subscriber, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{revisedId}/revisions/{manualId}", cancellationToken: Ct)).StatusCode);
     }
 
     private static string Autosave(long id) => $"/api/v1/content/post/{id}/autosave";
