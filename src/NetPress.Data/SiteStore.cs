@@ -62,8 +62,15 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
     /// <summary>当前快照。</summary>
     public SiteSnapshot Current => _snapshot.Value;
 
+    /// <summary>快照失效后通知依赖站点地址的运行时配置。</summary>
+    public event Action? Refreshed;
+
     /// <summary>设置改过之后重新读。</summary>
-    public void Refresh() => _snapshot = new Lazy<SiteSnapshot>(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+    public void Refresh()
+    {
+        _snapshot = new Lazy<SiteSnapshot>(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+        Refreshed?.Invoke();
+    }
 
     private static SiteSnapshot Load(IServiceScopeFactory scopes)
     {

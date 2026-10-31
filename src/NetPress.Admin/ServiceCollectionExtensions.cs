@@ -93,6 +93,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<TransferService>();
             shell.AddScoped<AdminAuditTrail>();
             shell.AddScoped<RoleListService>();
+            shell.AddScoped<ApplicationAdminService>();
             shell.AddScoped<UserEditService>();
             shell.AddScoped<AccountService>();
             shell.TryAddSingleton<SiteStore>();
@@ -107,6 +108,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AuditListService>();
         }));
         services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();
+        services.AddSingleton<IShellEndpointContributor, ApplicationAdminEndpoints>();
         services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
         services.AddSingleton<IShellPipelineContributor, AdminSecurityHeaders>();
         services.AddSingleton<IShellPipelineContributor, SetupGate>();
@@ -168,6 +170,7 @@ public static class ServiceCollectionExtensions
             menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:new", Label = "添加用户", Url = "/admin/users/new", Order = 20, Capabilities = [Capabilities.UsersCreate] });
             menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "roles", Label = "角色", Url = "/admin/roles", Order = 30, Capabilities = [Capabilities.UsersPromote] });
             menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "account", Label = "个人资料", Icon = "account", Url = "/admin/account", Order = 40 });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:applications", Label = "应用", Url = "/admin/applications", Order = 50 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Settings, Label = "设置", Icon = "settings", Group = AdminMenuGroups.Manage, Order = 30, Capabilities = [Capabilities.SiteSettings] });
             menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:site", Label = "常规", Url = "/admin/settings", Order = 10 });

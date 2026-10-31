@@ -1,0 +1,157 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Routing;
+using NetPress.Data;
+using NetPress.Data.Entities;
+using NetPress.Kernel.Shells;
+using NetPress.Rendering;
+using NetPress.Sites;
+using NetPress.Users;
+using OpenIddict.Abstractions;
+using OpenIddict.Server.AspNetCore;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+
+namespace NetPress.Identity;
+
+/// <summary>OAuth 协议端点与用户同意页面。</summary>
+internal sealed class OAuthEndpoints : IShellEndpointContributor
+{
+    private const string ServerScheme = OpenIddictServerAspNetCoreDefaults.AuthenticationScheme;
+
+    public int Order => -100;
+
+    public void Map(IEndpointRouteBuilder endpoints, ShellBuildContext context)
+    {
+        endpoints.MapGet("/connect/authorize", AuthorizeAsync).ExcludeFromDescription();
+        endpoints.MapPost("/connect/authorize", AuthorizeAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapPost("/connect/token", ExchangeAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapGet("/.well-known/oauth-protected-resource", (ISiteInfo site, ICapabilityRegistry capabilities) =>
+            Results.Json(new ProtectedResourceMetadata(
+                OAuthServices.Resource(site), [OAuthServices.Resource(site)],
+                [.. capabilities.All.Select(static capability => capability.Name)], ["header"]),
+                OAuthJsonContext.Default.ProtectedResourceMetadata)).ExcludeFromDescription();
+    }
+
+    private static async Task<IResult> AuthorizeAsync(
+        HttpContext http,
+        IOpenIddictApplicationManager applications,
+        IOpenIddictAuthorizationManager authorizations,
+        UserManager<UserRecord> users,
+        ICapabilityChecker checker,
+        ICapabilityRegistry capabilities,
+        ISiteInfo site,
+        IPageRenderer renderer,
+        IAntiforgery antiforgery,
+        CancellationToken cancellationToken)
+    {
+        var request = http.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("缺少 OAuth 请求");
+        if (request.MaxAge is not null || request.GetPromptValues().Any(prompt => prompt is not (PromptValues.Consent or PromptValues.None)))
+        {
+            return Error(Errors.InvalidRequest, "此端点支持 consent 和 none 提示方式");
+        }
+
+        var login = await http.AuthenticateAsync(NetPressAuthentication.CookieScheme);
+        if (!login.Succeeded)
+        {
+            return request.HasPromptValue(PromptValues.None)
+                ? Error(Errors.LoginRequired, "请先登录")
+                : Results.Challenge(new AuthenticationProperties { RedirectUri = http.Request.PathBase + http.Request.Path + http.Request.QueryString },
+                    [NetPressAuthentication.CookieScheme]);
+        }
+
+        var scopes = request.GetScopes();
+        if (!await checker.HasAllAsync(login.Principal!, scopes, cancellationToken))
+        {
+            return Error(Errors.AccessDenied, "没有授予所请求能力的权限");
+        }
+
+        if (request.HasPromptValue(PromptValues.None))
+        {
+            return Error(Errors.ConsentRequired, "需要用户同意应用访问");
+        }
+
+        var application = await applications.FindByClientIdAsync(request.ClientId!, cancellationToken)
+            ?? throw new InvalidOperationException("已验证的 OAuth 应用不存在");
+        if (HttpMethods.IsGet(http.Request.Method))
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.Headers["Referrer-Policy"] = "no-referrer";
+            await renderer.RenderPageAsync(http, "account-authorize", new Dictionary<string, object?>
+            {
+                ["application_name"] = await applications.GetDisplayNameAsync(application, cancellationToken),
+                ["user_name"] = login.Principal!.Identity!.Name,
+                ["action"] = http.Request.PathBase + http.Request.Path + http.Request.QueryString,
+                ["parameters"] = request.GetParameters().Select(static parameter => new Dictionary<string, object?>
+                {
+                    ["name"] = parameter.Key,
+                    ["value"] = parameter.Value.ToString(),
+                }).ToArray(),
+                ["scopes"] = scopes.Select(scope => capabilities.Find(scope)?.Description ?? scope).ToArray(),
+            }, StatusCodes.Status200OK, cancellationToken);
+            return Results.Empty;
+        }
+
+        try
+        {
+            await antiforgery.ValidateRequestAsync(http);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return Results.BadRequest("表单已过期，请重试");
+        }
+
+        var form = await http.Request.ReadFormAsync(cancellationToken);
+        if (form["decision"] != "allow")
+        {
+            return Error(Errors.AccessDenied, "用户拒绝了授权");
+        }
+
+        var account = await users.GetUserAsync(login.Principal!) ?? throw new InvalidOperationException("登录账户不存在");
+        var subject = account.Id.ToString(CultureInfo.InvariantCulture);
+        var identity = new ClaimsIdentity("OAuth", NetPressClaims.UserName, ClaimTypes.Role);
+        identity.SetClaim(Claims.Subject, subject);
+        identity.SetClaim(NetPressClaims.UserId, subject);
+        identity.SetClaim(NetPressClaims.UserName, account.UserName);
+        identity.SetClaim(NetPressClaims.OAuthClientId, request.ClientId);
+        identity.SetClaim(OAuthIdentity.StampClaim, account.SecurityStamp);
+        identity.SetScopes(scopes);
+        identity.SetResources(OAuthServices.Resource(site));
+        var authorization = await authorizations.CreateAsync(identity,
+            subject, (await applications.GetIdAsync(application, cancellationToken))!,
+            AuthorizationTypes.Permanent, scopes, cancellationToken);
+        identity.SetAuthorizationId(await authorizations.GetIdAsync(authorization, cancellationToken));
+        identity.SetDestinations(static _ => [Destinations.AccessToken]);
+        return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: ServerScheme);
+    }
+
+    private static async Task<IResult> ExchangeAsync(HttpContext http, NetPressDbContext db, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var result = await http.AuthenticateAsync(ServerScheme);
+        if (result.Principal is null || await OAuthIdentity.LoadAsync(result.Principal, db, time, cancellationToken) is null)
+        {
+            return Error(Errors.InvalidGrant, "账户状态已变化，请重新授权");
+        }
+
+        return Results.SignIn(result.Principal, authenticationScheme: ServerScheme);
+    }
+
+    private static IResult Error(string error, string description) => Results.Forbid(
+        new AuthenticationProperties(new Dictionary<string, string?>
+        {
+            [OpenIddictServerAspNetCoreConstants.Properties.Error] = error,
+            [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = description,
+        }), [ServerScheme]);
+}
+
+internal sealed record ProtectedResourceMetadata(string Resource, string[] AuthorizationServers, string[] ScopesSupported, string[] BearerMethodsSupported);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+[JsonSerializable(typeof(ProtectedResourceMetadata))]
+internal sealed partial class OAuthJsonContext : JsonSerializerContext;

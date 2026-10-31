@@ -113,6 +113,7 @@ public static class ServiceCollectionExtensions
                 TermEndpoints.Map(api);
                 MediaEndpoints.Map(api);
                 UserEndpoints.Map(api);
+                OAuthApplicationEndpoints.Map(api);
                 RoleEndpoints.Map(api);
                 TypeEndpoints.Map(api);
                 AbilityEndpoints.Map(api);

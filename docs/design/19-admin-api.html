@@ -141,14 +141,30 @@ hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&
 <h3>MCP 适配</h3>
 <p>内置模块 <code>netpress.mcp</code> 启用后，客户端连接 <code>/api/netpress.mcp/v1/mcp</code>，使用 Streamable HTTP 和 Bearer 认证。当前可用个人访问令牌，权限范围仍与用户权限取交集。仅携带登录 Cookie 的请求返回 403，匿名请求返回 401。</p>
 <p>适配器使用官方 C# SDK，按请求建立无状态服务。<code>tools/list</code> 将当前可见操作按名称排序，沿用同一份输入输出 schema。<code>tools/call</code> 通过 <code>IAbilityService</code> 执行，成功同时返回结构化结果和 JSON 文本，业务失败返回 <code>isError</code>。每次请求都重新认证和检查权限，撤销令牌立即生效。令牌范围在用户能力钩子之后应用，插件动态授予的权限也受此约束。</p>
-<p>新站点随内置模块启用 MCP，已有站点可在插件页启用。模块随宿主和 CLI 分发，也遵守 SDK 依赖边界。OAuth 授权码、客户端登记与同意页属于第 5 周的后续部分。</p>
+<p>新站点随内置模块启用 MCP，已有站点可在插件页启用。模块随宿主和 CLI 分发，也遵守 SDK 依赖边界。MCP 接受个人访问令牌与 OAuth 访问令牌。</p>
+
+<h3>OAuth 应用授权</h3>
+<p>OpenIddict 7.7.2 提供授权码与 S256 PKCE。管理员在「用户 → 应用」登记公共客户端，指定完整回调地址和允许申请的能力。回调使用 HTTPS，环回地址可使用 HTTP。用户登录后在同意页确认应用名称与权限，普通用户也可在应用页撤销本人授权。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>端点</th><th>用途</th></tr>
+  <tr><td><code>/.well-known/oauth-authorization-server</code></td><td>授权服务器发现，列出授权、令牌、撤销端点与 S256 支持</td></tr>
+  <tr><td><code>/.well-known/oauth-protected-resource</code></td><td>资源发现，站点基址加末尾斜杠作为 <code>resource</code>，同一标识覆盖 REST 与 MCP</td></tr>
+  <tr><td><code>GET /connect/authorize</code></td><td>校验客户端、回调、资源、范围和 PKCE，显示用户同意页</td></tr>
+  <tr><td><code>POST /connect/authorize</code></td><td>使用登录 Cookie 与防伪令牌提交同意或取消</td></tr>
+  <tr><td><code>POST /connect/token</code></td><td>使用授权码、客户端 ID、回调和 <code>code_verifier</code> 换取访问令牌</td></tr>
+  <tr><td><code>POST /connect/revoke</code></td><td>标准令牌撤销</td></tr>
+  <tr><td><code>GET / POST /api/v1/oauth/applications</code><br><code>DELETE /api/v1/oauth/applications/{clientId}</code></td><td>管理应用，要求站点设置能力与直接登录身份</td></tr>
+  <tr><td><code>GET /api/v1/oauth/grants</code><br><code>DELETE /api/v1/oauth/grants/{id}</code></td><td>列出与撤销当前登录用户的授权</td></tr>
+</table></div>
+<p>授权码有效五分钟且只能兑换一次，访问令牌有效十五分钟。令牌使用站点的数据保护密钥环，每次访问同时校验令牌和授权记录、账户锁定与安全戳，再按用户当前能力和令牌范围取交集。用户改密、撤销授权或撤销令牌后，原访问凭据随即失效。委托身份的能力范围也约束插件动态授予的能力。应用管理与新建个人令牌要求直接登录身份。</p>
+<p>OAuth 默认要求 HTTPS。本地临时 HTTP 宿主可显式设置 <code>Identity:AllowInsecureOAuth=true</code>。部署沿用站点的 <code>keys</code> 目录，站点地址更新会刷新 OAuth 的发行者和资源配置。OIDC 身份令牌与刷新令牌列入后续协议扩展。实现采用 OpenIddict 的数据保护令牌集成。<a href="https://documentation.openiddict.com/integrations/aspnet-core-data-protection">OpenIddict 数据保护说明</a></p>
 
 <h2>认证</h2>
 <div class="tbl-wrap"><table>
   <tr><th>方式</th><th>场景</th></tr>
   <tr><td>Cookie + 防伪令牌</td><td>后台、编辑器、同源前端</td></tr>
   <tr><td>个人访问令牌</td><td>脚本、CI、第三方集成（相当于 WordPress 的应用密码）：前缀可识别、只存哈希、可设能力范围和过期时间、可单独吊销</td></tr>
-  <tr><td>OAuth 2 / OIDC（后期，OpenIddict）</td><td>第三方应用代表用户访问</td></tr>
+  <tr><td>OAuth 2（OpenIddict）</td><td>第三方公共客户端通过授权码与 S256 PKCE 代表用户访问，令牌范围限制其可用能力</td></tr>
   <tr><td>外部登录</td><td>OIDC、GitHub、企业 SSO；社区提供者（如微信）</td></tr>
   <tr><td>通行密钥、TOTP 两步验证</td><td>ASP.NET Core Identity 自带</td></tr>
 </table></div>

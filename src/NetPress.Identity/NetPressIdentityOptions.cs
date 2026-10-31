@@ -17,4 +17,7 @@ public sealed class NetPressIdentityOptions
 
     /// <summary>登录有效期。</summary>
     public TimeSpan SessionLength { get; set; } = TimeSpan.FromDays(14);
+
+    /// <summary>仅供本地开发允许 OAuth 使用 HTTP；部署时保持关闭并使用 HTTPS。</summary>
+    public bool AllowInsecureOAuth { get; set; }
 }

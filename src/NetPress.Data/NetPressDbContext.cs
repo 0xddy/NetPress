@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data.Entities;
+using OpenIddict.EntityFrameworkCore.Models;
 
 namespace NetPress.Data;
 
@@ -98,6 +99,11 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     {
         ArgumentNullException.ThrowIfNull(builder);
         base.OnModelCreating(builder);
+        builder.UseOpenIddict<long>();
+        builder.Entity<OpenIddictEntityFrameworkCoreApplication<long>>().ToTable("oauth_applications");
+        builder.Entity<OpenIddictEntityFrameworkCoreAuthorization<long>>().ToTable("oauth_authorizations");
+        builder.Entity<OpenIddictEntityFrameworkCoreScope<long>>().ToTable("oauth_scopes");
+        builder.Entity<OpenIddictEntityFrameworkCoreToken<long>>().ToTable("oauth_tokens");
         var json = ModelConventions.JsonColumnType(Database.ProviderName);
 
         builder.Entity<SiteRecord>(site =>

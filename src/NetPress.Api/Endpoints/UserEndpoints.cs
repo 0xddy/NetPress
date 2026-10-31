@@ -235,7 +235,7 @@ public static class UserEndpoints
             return CapabilityEndpointExtensions.Unauthenticated();
         }
 
-        if (http.User.HasClaim(static c => c.Type == NetPressClaims.TokenId))
+        if (http.User.HasClaim(static c => c.Type is NetPressClaims.TokenId or NetPressClaims.OAuthClientId))
         {
             return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "没有权限", detail: "用个人访问令牌登录的请求不能再创建令牌");
         }

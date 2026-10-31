@@ -5,12 +5,15 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Kernel.Shells;
 using NetPress.Users;
+using OpenIddict.Server;
+using OpenIddict.Validation;
 
 namespace NetPress.Identity;
 
@@ -50,6 +53,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<IDataProtectionProvider>());
             shell.AddSingleton(host.GetRequiredService<IHttpContextAccessor>());
             shell.AddSingleton(settings);
+            OAuthServices.Add(shell, settings);
 
             shell.AddIdentityCore<UserRecord>(identity =>
                 {
@@ -70,7 +74,11 @@ public static class ServiceCollectionExtensions
             // 默认方案按请求选：带 Bearer 令牌走令牌方案，否则 cookie；API 路径下未登录给 401 / 403 而不是跳登录页
             shell.AddAuthentication(NetPressAuthentication.DefaultScheme)
                 .AddPolicyScheme(NetPressAuthentication.DefaultScheme, "NetPress", static policy =>
-                    policy.ForwardDefaultSelector = static http => NetPressAuthentication.HasBearerToken(http.Request) ? NetPressAuthentication.TokenScheme : NetPressAuthentication.CookieScheme)
+                    policy.ForwardDefaultSelector = static http => !NetPressAuthentication.HasBearerToken(http.Request)
+                        ? NetPressAuthentication.CookieScheme
+                        : http.Request.Headers.Authorization.ToString()["Bearer ".Length..].TrimStart().StartsWith("np_", StringComparison.Ordinal)
+                            ? NetPressAuthentication.TokenScheme
+                            : NetPressAuthentication.OAuthScheme)
                 .AddCookie(cookie =>
                 {
                     cookie.Cookie.Name = settings.CookieName;
@@ -88,6 +96,7 @@ public static class ServiceCollectionExtensions
                         if (IsApi(context.Request))
                         {
                             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                            OAuthServices.ApplyChallenge(context.HttpContext);
                         }
                         else if (IsAdmin(context.Request))
                         {
@@ -129,6 +138,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<IRoleDirectory, RoleDirectory>();
         }));
         services.AddSingleton<IShellPipelineContributor, AuthenticationPipeline>();
+        services.AddSingleton<IShellEndpointContributor, OAuthEndpoints>();
         return services;
     }
 
@@ -148,6 +158,16 @@ public static class ServiceCollectionExtensions
     {
         public int Order => -1000;
 
-        public void Configure(IApplicationBuilder app, ShellBuildContext context) => app.UseAuthentication();
+        public void Configure(IApplicationBuilder app, ShellBuildContext context)
+        {
+            var server = app.ApplicationServices.GetRequiredService<IOptionsMonitorCache<OpenIddictServerOptions>>();
+            var validation = app.ApplicationServices.GetRequiredService<IOptionsMonitorCache<OpenIddictValidationOptions>>();
+            app.ApplicationServices.GetRequiredService<SiteSnapshotProvider>().Refreshed += () =>
+            {
+                server.Clear();
+                validation.Clear();
+            };
+            app.UseAuthentication();
+        }
     }
 }

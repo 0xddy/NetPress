@@ -44,6 +44,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <InternalsVisibleTo Include="NetPress.Cli.Tests" />
   </ItemGroup>
 

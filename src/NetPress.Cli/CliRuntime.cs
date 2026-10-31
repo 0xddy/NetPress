@@ -149,7 +149,11 @@ internal sealed class CliRuntime : IAsyncDisposable
             .AddNetPressRouting()
             .AddNetPressTheming(configuration)
             .AddNetPressBlocks()
-            .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
+            .AddNetPressIdentity(identity =>
+            {
+                identity.KeysDirectory = Path.Combine(dataDirectory, "keys");
+                identity.AllowInsecureOAuth = configuration.GetValue<bool>("Identity:AllowInsecureOAuth");
+            })
             // 命令行进程不跑工作者：job run 手动跑一轮
             .AddNetPressJobs(jobs => jobs.Worker = false)
             // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表

@@ -14,6 +14,7 @@ using NetPress.Contents.Fields;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Users;
+using OpenIddict.Validation.AspNetCore;
 
 namespace NetPress.Identity;
 
@@ -28,6 +29,9 @@ public static class NetPressAuthentication
 
     /// <summary>个人访问令牌方案（<c>Authorization: Bearer np_…</c>）。</summary>
     public const string TokenScheme = "NetPressToken";
+
+    /// <summary>OAuth 访问令牌的验证方案。</summary>
+    public const string OAuthScheme = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme;
 
     /// <summary>请求是否带着 Bearer 令牌。</summary>
     /// <param name="request">请求。</param>
@@ -239,7 +243,7 @@ public sealed class AccessTokenAuthenticationHandler : AuthenticationHandler<Aut
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = Microsoft.AspNetCore.Http.StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = "Bearer";
+        OAuthServices.ApplyChallenge(Context);
         return Task.CompletedTask;
     }
 }

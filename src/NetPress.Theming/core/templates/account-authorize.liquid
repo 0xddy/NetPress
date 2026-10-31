@@ -1,0 +1,20 @@
+{% layout 'base' %}
+<section class="account account-authorize">
+  <h1>{{ '授权应用' | t }}</h1>
+  <p><strong>{{ page.application_name }}</strong></p>
+  <p>{{ '当前用户' | t }} {{ page.user_name }}</p>
+  <form method="post" action="{{ page.action }}" class="account-form">
+    {{ csrf_field }}
+    {% for parameter in page.parameters %}
+    <input type="hidden" name="{{ parameter.name }}" value="{{ parameter.value }}">
+    {% endfor %}
+    {% if page.scopes.size > 0 %}
+    <p>{{ '请求的权限' | t }}</p>
+    <ul>{% for scope in page.scopes %}<li>{{ scope }}</li>{% endfor %}</ul>
+    {% endif %}
+    <p>
+      <button type="submit" name="decision" value="allow">{{ '允许' | t }}</button>
+      <button type="submit" name="decision" value="deny">{{ '取消' | t }}</button>
+    </p>
+  </form>
+</section>

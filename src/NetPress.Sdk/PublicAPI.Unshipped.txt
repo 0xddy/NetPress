@@ -2298,3 +2298,63 @@ static NetPress.Abilities.AbilityDefinition.operator !=(NetPress.Abilities.Abili
 static NetPress.Abilities.AbilityDefinition.operator ==(NetPress.Abilities.AbilityDefinition? left, NetPress.Abilities.AbilityDefinition? right) -> bool
 static NetPress.Abilities.AbilityExecutionContext.operator !=(NetPress.Abilities.AbilityExecutionContext? left, NetPress.Abilities.AbilityExecutionContext? right) -> bool
 static NetPress.Abilities.AbilityExecutionContext.operator ==(NetPress.Abilities.AbilityExecutionContext? left, NetPress.Abilities.AbilityExecutionContext? right) -> bool
+const NetPress.Users.NetPressClaims.OAuthClientId = "np:oauth-client-id" -> string!
+NetPress.Users.IOAuthApplicationService
+NetPress.Users.IOAuthApplicationService.CreateAsync(NetPress.Users.OAuthApplicationDraft! draft, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Users.OAuthApplication!>!
+NetPress.Users.IOAuthApplicationService.DeleteAsync(string! clientId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Users.IOAuthApplicationService.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Users.OAuthApplication!>!>!
+NetPress.Users.IOAuthApplicationService.ListGrantsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Users.OAuthGrant!>!>!
+NetPress.Users.IOAuthApplicationService.RevokeGrantAsync(string! id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Users.OAuthApplication
+NetPress.Users.OAuthApplication.<Clone>$() -> NetPress.Users.OAuthApplication!
+NetPress.Users.OAuthApplication.ClientId.get -> string!
+NetPress.Users.OAuthApplication.ClientId.init -> void
+NetPress.Users.OAuthApplication.Deconstruct(out string! ClientId, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! RedirectUris, out System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+NetPress.Users.OAuthApplication.Equals(NetPress.Users.OAuthApplication? other) -> bool
+NetPress.Users.OAuthApplication.Name.get -> string!
+NetPress.Users.OAuthApplication.Name.init -> void
+NetPress.Users.OAuthApplication.OAuthApplication(string! ClientId, string! Name, System.Collections.Generic.IReadOnlyList<string!>! RedirectUris, System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+NetPress.Users.OAuthApplication.RedirectUris.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthApplication.RedirectUris.init -> void
+NetPress.Users.OAuthApplication.Scopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthApplication.Scopes.init -> void
+NetPress.Users.OAuthApplicationDraft
+NetPress.Users.OAuthApplicationDraft.<Clone>$() -> NetPress.Users.OAuthApplicationDraft!
+NetPress.Users.OAuthApplicationDraft.Equals(NetPress.Users.OAuthApplicationDraft? other) -> bool
+NetPress.Users.OAuthApplicationDraft.Name.get -> string!
+NetPress.Users.OAuthApplicationDraft.Name.init -> void
+NetPress.Users.OAuthApplicationDraft.OAuthApplicationDraft() -> void
+NetPress.Users.OAuthApplicationDraft.RedirectUris.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthApplicationDraft.RedirectUris.init -> void
+NetPress.Users.OAuthApplicationDraft.Scopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthApplicationDraft.Scopes.init -> void
+NetPress.Users.OAuthGrant
+NetPress.Users.OAuthGrant.<Clone>$() -> NetPress.Users.OAuthGrant!
+NetPress.Users.OAuthGrant.ApplicationName.get -> string!
+NetPress.Users.OAuthGrant.ApplicationName.init -> void
+NetPress.Users.OAuthGrant.ClientId.get -> string!
+NetPress.Users.OAuthGrant.ClientId.init -> void
+NetPress.Users.OAuthGrant.CreatedAt.get -> System.DateTimeOffset?
+NetPress.Users.OAuthGrant.CreatedAt.init -> void
+NetPress.Users.OAuthGrant.Deconstruct(out string! Id, out string! ClientId, out string! ApplicationName, out System.DateTimeOffset? CreatedAt, out System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+NetPress.Users.OAuthGrant.Equals(NetPress.Users.OAuthGrant? other) -> bool
+NetPress.Users.OAuthGrant.Id.get -> string!
+NetPress.Users.OAuthGrant.Id.init -> void
+NetPress.Users.OAuthGrant.OAuthGrant(string! Id, string! ClientId, string! ApplicationName, System.DateTimeOffset? CreatedAt, System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+NetPress.Users.OAuthGrant.Scopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthGrant.Scopes.init -> void
+override NetPress.Users.OAuthApplication.Equals(object? obj) -> bool
+override NetPress.Users.OAuthApplication.GetHashCode() -> int
+override NetPress.Users.OAuthApplication.ToString() -> string!
+override NetPress.Users.OAuthApplicationDraft.Equals(object? obj) -> bool
+override NetPress.Users.OAuthApplicationDraft.GetHashCode() -> int
+override NetPress.Users.OAuthApplicationDraft.ToString() -> string!
+override NetPress.Users.OAuthGrant.Equals(object? obj) -> bool
+override NetPress.Users.OAuthGrant.GetHashCode() -> int
+override NetPress.Users.OAuthGrant.ToString() -> string!
+static NetPress.Users.OAuthApplication.operator !=(NetPress.Users.OAuthApplication? left, NetPress.Users.OAuthApplication? right) -> bool
+static NetPress.Users.OAuthApplication.operator ==(NetPress.Users.OAuthApplication? left, NetPress.Users.OAuthApplication? right) -> bool
+static NetPress.Users.OAuthApplicationDraft.operator !=(NetPress.Users.OAuthApplicationDraft? left, NetPress.Users.OAuthApplicationDraft? right) -> bool
+static NetPress.Users.OAuthApplicationDraft.operator ==(NetPress.Users.OAuthApplicationDraft? left, NetPress.Users.OAuthApplicationDraft? right) -> bool
+static NetPress.Users.OAuthGrant.operator !=(NetPress.Users.OAuthGrant? left, NetPress.Users.OAuthGrant? right) -> bool
+static NetPress.Users.OAuthGrant.operator ==(NetPress.Users.OAuthGrant? left, NetPress.Users.OAuthGrant? right) -> bool

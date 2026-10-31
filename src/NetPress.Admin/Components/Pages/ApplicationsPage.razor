@@ -1,0 +1,148 @@
+@page "/admin/applications"
+@inherits AdminPage
+@inject ApplicationAdminService Applications
+@inject AdminClock Clock
+
+<PageTitle>应用 · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="应用" />
+@if (_model is null)
+{
+  return;
+}
+
+<div class="@(_model.CanManageApplications ? "np-md pg-terms" : "np-md")">
+  @if (_model.CanManageApplications)
+  {
+    <div class="pg-terms__left">
+      <h2 class="pg-terms__title">添加应用</h2>
+      <form method="post" action="@ApplicationAdminService.ActionPath" class="pg-terms__form">
+        <AntiforgeryToken />
+        <input type="hidden" name="action" value="create" />
+        <NpInput Id="np-application-name" Name="name" Label="名称" Required MaxLength="200" />
+        <NpTextarea Id="np-application-redirects" Name="redirectUris" Label="回调地址" Rows="4" Required
+                    Help="每行一个地址。使用 HTTPS，环回地址可使用 HTTP。" />
+        <fieldset class="np-field pg-roles__caps">
+          <legend>允许能力</legend>
+          <div class="pg-menus__list">
+            @foreach (var capability in _model.Capabilities)
+            {
+              <NpCheckbox Id="@("np-application-scope-" + capability.Name)" Name="scopes" SubmitValue="@capability.Name"
+                          Text="@(string.IsNullOrEmpty(capability.Description) ? capability.Name : capability.Description)" Help="@capability.Name" />
+            }
+          </div>
+        </fieldset>
+        <p class="pg-terms__submit">
+          <NpButton Type="submit" Variant="NpVariant.Primary">添加应用</NpButton>
+        </p>
+      </form>
+    </div>
+  }
+  <div class="@(_model.CanManageApplications ? "pg-terms__right" : null)">
+    @if (_model.CanManageApplications)
+    {
+      <section class="np-dataview" aria-label="应用列表">
+        <NpTable Caption="应用列表" class="np-table--fixed">
+          <Header>@ApplicationHeader</Header>
+          <ChildContent>
+            @if (_model.Applications.Count == 0)
+            {
+              <tr><td colspan="4">尚无应用。</td></tr>
+            }
+            @foreach (var application in _model.Applications)
+            {
+              <tr>
+                <td>
+                  <strong>@application.Name</strong>
+                  <form method="post" action="@ApplicationAdminService.ActionPath" class="np-row-actions">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="action" value="delete" />
+                    <input type="hidden" name="clientId" value="@application.ClientId" />
+                    <NpButton Type="submit" Variant="NpVariant.Text" class="np-btn--link-danger">删除</NpButton>
+                  </form>
+                </td>
+                <td><code>@application.ClientId</code></td>
+                <td>
+                  @foreach (var uri in application.RedirectUris)
+                  {
+                    <div>@uri</div>
+                  }
+                </td>
+                <td>
+                  @foreach (var scope in application.Scopes)
+                  {
+                    <div><code>@scope</code></div>
+                  }
+                </td>
+              </tr>
+            }
+          </ChildContent>
+          <Footer>@ApplicationHeader</Footer>
+        </NpTable>
+      </section>
+    }
+    <h2 class="pg-terms__title">我的授权</h2>
+    <section class="np-dataview" aria-label="我的授权">
+      <NpTable Caption="我的授权" class="np-table--fixed">
+        <Header>@GrantHeader</Header>
+        <ChildContent>
+          @if (_model.Grants.Count == 0)
+          {
+            <tr><td colspan="4">尚无授权。</td></tr>
+          }
+          @foreach (var grant in _model.Grants)
+          {
+            <tr>
+              <td>
+                <strong>@grant.ApplicationName</strong>
+                <form method="post" action="@ApplicationAdminService.ActionPath" class="np-row-actions">
+                  <AntiforgeryToken />
+                  <input type="hidden" name="action" value="revoke" />
+                  <input type="hidden" name="grantId" value="@grant.Id" />
+                  <NpButton Type="submit" Variant="NpVariant.Text" class="np-btn--link-danger">撤销</NpButton>
+                </form>
+              </td>
+              <td><code>@grant.ClientId</code></td>
+              <td>
+                @foreach (var scope in grant.Scopes)
+                {
+                  <div><code>@scope</code></div>
+                }
+              </td>
+              <td>@(grant.CreatedAt is { } created ? Clock.Full(created) : "—")</td>
+            </tr>
+          }
+        </ChildContent>
+        <Footer>@GrantHeader</Footer>
+      </NpTable>
+    </section>
+  </div>
+</div>
+
+@code {
+    private ApplicationAdminModel? _model;
+
+    protected override async Task OnInitializedAsync() =>
+        _model = await Applications.LoadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+
+    /// <summary>应用列表的表头与表尾。</summary>
+    private static RenderFragment ApplicationHeader => __builder =>
+    {
+        <tr>
+          <th scope="col">名称</th>
+          <th scope="col">客户端 ID</th>
+          <th scope="col">回调地址</th>
+          <th scope="col">允许能力</th>
+        </tr>
+    };
+
+    /// <summary>当前用户授权列表的表头与表尾。</summary>
+    private static RenderFragment GrantHeader => __builder =>
+    {
+        <tr>
+          <th scope="col">名称</th>
+          <th scope="col">客户端 ID</th>
+          <th scope="col">已授权能力</th>
+          <th scope="col">授权时间</th>
+        </tr>
+    };
+}

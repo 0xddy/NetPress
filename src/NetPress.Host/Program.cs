@@ -79,7 +79,11 @@ builder.Services
     .AddNetPressRouting()
     .AddNetPressTheming(builder.Configuration)
     .AddNetPressBlocks()
-    .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
+    .AddNetPressIdentity(identity =>
+    {
+        identity.KeysDirectory = Path.Combine(dataDirectory, "keys");
+        identity.AllowInsecureOAuth = builder.Configuration.GetValue<bool>("Identity:AllowInsecureOAuth");
+    })
     .AddNetPressJobs(jobs => builder.Configuration.GetSection(JobsOptions.SectionName).Bind(jobs))
     // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
     .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))

@@ -39,7 +39,7 @@
 </ul>
 
 <h2>三、八周划分</h2>
-<p>2026-11-01，第 5 周已完成操作注册表、JSON Schema 校验、REST 发现与调用，以及使用官方 SDK 的 MCP 模块。四个核心操作可通过限定 PAT 执行，真实宿主和官方 MCP 客户端场景已通过。OAuth 授权码、应用登记与同意页继续推进，详见 <a href="32-progress.html">实施日志</a>。</p>
+<p>2026-11-01，第 5 周已完成操作注册表、JSON Schema 校验、REST 发现与调用，以及使用官方 SDK 的 MCP 模块。OAuth 授权码与 S256 PKCE、应用登记、同意页和撤销均已接入。官方 MCP 客户端通过真实宿主上的 OAuth 授权完成草稿持久化，限定权限的发现和即时撤销已验证，详见 <a href="32-progress.html">实施日志</a>。</p>
 <div class="tbl-wrap"><table>
   <tr><th>周</th><th>范围</th><th>验收</th></tr>
   <tr><td>1 钩子目录与开发者参考</td><td>内核 <code>HookCatalog</code>：扫描 SDK 与当前 Shell 里插件 / 主题程序集的钩子静态字段，读 XML 注释，给出名字、种类（事件 / 过滤 / 异步过滤 / 接管）、带键与否、值 / 参数 / 结果类型、声明位置、说明与 WordPress 对应；<code>GET /api/v1/admin/hooks</code>；诊断页「信息」里加「钩子目录」一节（全部钩子与订阅数）；命令行 <code>netpress docs reference</code> 生成 <code>docs/reference/</code>：<code>hooks.json</code>、钩子参考、注册表参考、Liquid 参考（模板变量 / 过滤器 / 标签）、区块参考；文档站加「五、参考」。顺手清两项尾巴：审计 IP 在落库时统一归一，主题包 <code>AllowAssembly</code> 缺省改为不允许</td><td>每个钩子都有说明；参考文件与代码一致（测试重新生成后逐字比对，不一致就挂并提示重新生成）；核心过滤器 / 标签与参考表一一对应</td></tr>

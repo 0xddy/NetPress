@@ -151,21 +151,21 @@ public sealed partial class AdminShellTests
         Assert.Contains("data-np-nav=\"content:post\"", authorHtml, StringComparison.Ordinal);
         Assert.Contains("data-np-nav=\"content:post:new\"", authorHtml, StringComparison.Ordinal);
         // 作者没有页面的能力、不能管理术语、看不到插件 / 设置 / 工具；评论只给能审核的人
-        foreach (var id in new[] { "content:page", "terms:category:post", "appearance", "plugins", "settings", "tools", "roles", "users:all", "comments" })
+        foreach (var id in new[] { "content:page", "terms:category:post", "appearance", "plugins", "settings", "tools", "roles", "users:all", "users:new", "comments" })
         {
             Assert.DoesNotContain($"data-np-nav=\"{id}\"", authorHtml, StringComparison.Ordinal);
         }
 
-        // 「用户」只剩「我的账户」一项：父级折成那一项，用它的图标
+        // 作者的「用户」保留父菜单，子项为「个人资料」和「应用」。
         Assert.Contains("data-np-nav=\"account\"", authorHtml, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-np-nav=\"users\"", authorHtml, StringComparison.Ordinal);
-        Assert.Contains("data-icon-fill=\"account\"", authorHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-nav=\"users\"", authorHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-nav=\"users:applications\"", authorHtml, StringComparison.Ordinal);
         // 没有站点健康状态小工具；新建菜单只有文章
         Assert.DoesNotContain("站点健康状态", authorHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"/admin/content/page/new\"", authorHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("\"id\":\"plugins:check-updates\"", authorHtml, StringComparison.Ordinal);
 
-        // 订阅者：只有仪表盘与我的账户
+        // 订阅者：仪表盘、个人资料与应用。
         var subscriber = await site.GetAsync("/admin", site.Subscriber, Ct);
         Assert.Equal(StatusCodes.Status200OK, subscriber.StatusCode);
         Assert.DoesNotContain("data-np-nav=\"content:post\"", subscriber.Body, StringComparison.Ordinal);
