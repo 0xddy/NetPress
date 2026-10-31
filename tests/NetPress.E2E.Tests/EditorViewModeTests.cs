@@ -17,11 +17,71 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         var targetTitle = "关联文章" + suffix;
         var linkUrl = await PublishPostAsync(page, targetTitle, "站内链接目标");
         await OpenBlockEditorAsync(page);
+        // 同一视口下核对参考站排版，短文档不产生滚动，标题聚焦不带后台输入框阴影。
+        await page.SetViewportSizeAsync(1777, 1028);
+        await page.EvaluateAsync("() => document.fonts.ready");
+        var title = page.Locator(".npe-post-title");
+        await title.FocusAsync();
+        await Assertions.Expect(title).ToBeFocusedAsync();
+        await Assertions.Expect(title).ToHaveCSSAsync("font-family", "Manrope, sans-serif");
+        await Assertions.Expect(title).ToHaveCSSAsync("font-size", "48px");
+        await Assertions.Expect(title).ToHaveCSSAsync("font-weight", "400");
+        await Assertions.Expect(title).ToHaveCSSAsync("line-height", "54px");
+        await Assertions.Expect(title).ToHaveCSSAsync("box-shadow", "none");
+        await Assertions.Expect(title).ToHaveCSSAsync("color", "rgb(17, 17, 17)");
+        var titleBox = (await title.BoundingBoxAsync())!;
+        Assert.InRange(titleBox.X, 425, 427);
+        Assert.InRange(titleBox.Y, 159, 161);
+        Assert.InRange(titleBox.Width, 644, 646);
+        var paragraph = page.Locator(".npe-doc > p");
+        await Assertions.Expect(paragraph).ToHaveCSSAsync("font-size", "22px");
+        await Assertions.Expect(paragraph).ToHaveCSSAsync("font-weight", "300");
+        var paragraphBox = (await paragraph.BoundingBoxAsync())!;
+        Assert.InRange(paragraphBox.Y, 246, 247);
+        var canvas = page.Locator(".npe-app__canvas");
+        Assert.True(await canvas.EvaluateAsync<bool>("el => el.scrollHeight === el.clientHeight && el.scrollWidth === el.clientWidth"));
+        await Assertions.Expect(page.Locator(".npe-appender__btn")).ToBeHiddenAsync();
         await FillTitleAsync(page, "界面对照" + suffix);
+        Assert.Equal(paragraphBox.Y, (await paragraph.BoundingBoxAsync())!.Y);
+        await page.SetViewportSizeAsync(1440, 900);
         await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(page.Locator(".npe-appender__btn")).ToBeVisibleAsync();
+        var appenderBox = (await page.Locator(".npe-appender__btn").BoundingBoxAsync())!;
+        paragraphBox = (await paragraph.BoundingBoxAsync())!;
+        Assert.InRange(appenderBox.Y - paragraphBox.Y, -1, 1);
         await page.Keyboard.TypeAsync("第一段文字");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("第二段文字");
+
+        await page.Keyboard.PressAsync("Shift+Alt+1");
+        await Assertions.Expect(page.Locator(".npe-doc > h1")).ToHaveTextAsync("第二段文字");
+        await page.Keyboard.PressAsync("Shift+Alt+0");
+        await Assertions.Expect(page.Locator(".npe-doc > p")).ToHaveCountAsync(2);
+        await page.Keyboard.PressAsync("Shift+Home");
+        await Assertions.Expect(page.Locator(".npe-wbt button[aria-label=粗体]")).ToBeEnabledAsync();
+        await page.Keyboard.PressAsync("Shift+Alt+d");
+        await Assertions.Expect(page.Locator(".npe-doc :is(s,del)")).ToHaveTextAsync("第二段文字");
+        await page.Keyboard.PressAsync("Shift+Alt+d");
+        await Assertions.Expect(page.Locator(".npe-doc :is(s,del)")).ToHaveCountAsync(0);
+        await page.Keyboard.PressAsync("Shift+Alt+x");
+        await Assertions.Expect(page.Locator(".npe-doc code")).ToHaveTextAsync("第二段文字");
+        await page.Keyboard.PressAsync("Shift+Alt+x");
+        await Assertions.Expect(page.Locator(".npe-doc code")).ToHaveCountAsync(0);
+        await page.Keyboard.PressAsync("ArrowRight");
+
+        await page.Keyboard.PressAsync("Shift+Alt+h");
+        var shortcuts = page.Locator(".npe-shortcuts[role=dialog]");
+        await Assertions.Expect(shortcuts).ToHaveCSSAsync("opacity", "1");
+        var shortcutsBox = (await shortcuts.BoundingBoxAsync())!;
+        Assert.InRange(shortcutsBox.Width, 499, 501);
+        Assert.InRange(shortcutsBox.Height, 629, 631);
+        await Assertions.Expect(shortcuts).ToContainTextAsync("导航至最近的工具栏。");
+        await Assertions.Expect(shortcuts).ToContainTextAsync("文字内容格式化");
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(shortcuts).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".npe-block-card__description")).ToHaveTextAsync("这是文字内容的基本要素，请以此为基础开始撰写。");
+        var documentBar = (await page.Locator(".npe-document-bar").BoundingBoxAsync())!;
+        Assert.InRange(documentBar.X, 478, 480);
 
         // 命令面板按参考站显示搜索框与结果，执行后回到编辑器。
         await page.Locator(".npe-document-bar__command").ClickAsync();
@@ -59,6 +119,7 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
 
         // 从插入器拖一个新区块，保留原选区的文字，落下只插一次。
         await page.ClickAsync(".npe-header__inserter-toggle");
+        await Assertions.Expect(page.Locator(".npe-header__inserter-toggle")).ToHaveCSSAsync("background-color", "rgb(30, 30, 30)");
         await Assertions.Expect(page.Locator(".npe-ins-search__input")).ToBeFocusedAsync();
         await Assertions.Expect(page.Locator(".npe-app__secondary")).ToHaveCSSAsync("width", "350px");
         await page.Locator(".npe-ins-search__input").FillAsync("分隔");
@@ -112,9 +173,9 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         await page.ClickAsync(".npe-header__overview-toggle");
         await page.Locator(".npe-lv__leaf").Last.HoverAsync();
         await page.Locator(".npe-lv__leaf").Last.Locator(".npe-lv__menu-cell button").ClickAsync();
-        await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "创建样板", Exact = true }).ClickAsync();
-        var dialog = page.Locator("dialog.npe-pdlg[open]");
-        await dialog.Locator("input[type=text]").FillAsync("列表样板" + suffix);
+        await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "创建新样板", Exact = true }).ClickAsync();
+        var dialog = page.Locator(".npe-pdlg[role=dialog]");
+        await dialog.GetByRole(AriaRole.Textbox, new LocatorGetByRoleOptions { Name = "显示名称", Exact = true }).FillAsync("列表样板" + suffix);
         await dialog.Locator("button[type=submit]").ClickAsync();
         await Assertions.Expect(dialog).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".npe-lv__leaf.is-synced")).ToHaveCountAsync(1);
@@ -123,6 +184,38 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         var body = await FetchBodyAsync(page, ContentIdOf(page.Url));
         Assert.Contains("第二段文字", body, StringComparison.Ordinal);
         Assert.Contains("core/separator", body, StringComparison.Ordinal);
+
+        // 发布前检查与文章侧栏共用标签，添加后保存并重开仍显示同一名称。
+        await page.Locator(".npe-header__publish").ClickAsync();
+        var recommendation = page.Locator(".npe-publish-panel .npe-c-panel__toggle", new PageLocatorOptions { HasText = "推荐：添加标签" });
+        await recommendation.ClickAsync();
+        var tagName = "参考标签" + suffix;
+        await page.Locator(".npe-publish-panel .npe-tokens__input").FillAsync(tagName);
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(recommendation).ToHaveCountAsync(0);
+        await page.Locator(".npe-publish-panel__header-cancel button").ClickAsync();
+        await page.GetByRole(AriaRole.Tab, new PageGetByRoleOptions { Name = "文章", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-tokens__token")).ToContainTextAsync(tagName);
+        await SaveDraftAsync(page);
+        await page.ReloadAsync();
+        await page.GetByRole(AriaRole.Tab, new PageGetByRoleOptions { Name = "文章", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-tokens__token")).ToContainTextAsync(tagName);
+
+        // 长文档仍可滚至末尾，页头和底部导航固定在视口内。
+        await OpenBlockEditorAsync(page);
+        await FillTitleAsync(page, "长文滚动" + suffix);
+        await page.Keyboard.PressAsync("Enter");
+        for (var i = 0; i < 45; i++)
+        {
+            await page.Keyboard.InsertTextAsync($"第 {i + 1} 段文字，用于核对长文档的滚动区域。");
+            if (i < 44)
+                await page.Keyboard.PressAsync("Enter");
+        }
+        await Assertions.Expect(page.Locator(".npe-doc > p")).ToHaveCountAsync(45);
+        Assert.True(await canvas.EvaluateAsync<bool>("el => el.scrollHeight > el.clientHeight && el.scrollWidth === el.clientWidth"));
+        await canvas.EvaluateAsync("el => el.scrollTop = el.scrollHeight");
+        await Assertions.Expect(page.Locator(".npe-doc > p").Last).ToBeInViewportAsync();
+        await Assertions.Expect(page.Locator(".npe-app__header")).ToBeInViewportAsync();
     }
 
     private static async Task ToggleViewAsync(IPage page, string label)

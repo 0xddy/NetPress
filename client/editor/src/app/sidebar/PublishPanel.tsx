@@ -22,8 +22,9 @@ import {
   zonedParts,
 } from "./post/format";
 import { VisibilityControl } from "./post/rows";
-import { HierarchicalTerms } from "./post/Taxonomies";
+import { FlatTerms } from "./post/Taxonomies";
 import { prePublishEnabled, setPrePublishEnabled } from "./publish";
+import "./publish.css";
 
 /** 完整的、能看懂的地址：相对路径补上站点地址，%xx 解回来；没有地址给 null。 */
 export function absoluteUrl(siteUrl: string, url: string | null): string | null {
@@ -140,12 +141,9 @@ function PrePublish() {
     : scheduling
       ? `您的${label}会在指定的日期与时间发布。`
       : "请在发布前再次检查您的设置。";
-  // 只有一个分类法、而且一个都没选时给「指派一个分类」的建议（同 WP 的 MaybeCategoryPanel）
+  // 尚未添加标签时，按参考站在发布前建议补充关键词。
   const suggestion = app.data.taxonomies.find(
-    (taxonomy) =>
-      taxonomy.hierarchical &&
-      (taxonomy.terms?.length ?? 0) > 0 &&
-      (record.terms[taxonomy.name]?.length ?? 0) === 0,
+    (taxonomy) => !taxonomy.hierarchical && (record.terms[taxonomy.name]?.length ?? 0) === 0,
   );
   return (
     <div class="npe-publish-panel is-pre">
@@ -153,6 +151,7 @@ function PrePublish() {
         <div class="npe-publish-panel__header-cancel">
           <Button
             variant="secondary"
+            size="compact"
             disabled={busy}
             accessibleWhenDisabled
             onClick={() => app.ui.set({ publishPanel: null })}
@@ -163,6 +162,7 @@ function PrePublish() {
         <div class="npe-publish-panel__header-publish">
           <Button
             variant="primary"
+            size="compact"
             busy={busy}
             disabled={busy}
             accessibleWhenDisabled
@@ -217,11 +217,12 @@ function PrePublish() {
           </>
         )}
         {suggestion && (
-          <PanelBody initialOpen={false} title={`建议：指派一个${suggestion.itemLabel}`}>
-            <p class="npe-sb-help">
-              {suggestion.label}把相关的内容归在一起，也让读者一眼看出这篇讲什么。
+          <PanelBody initialOpen={false} title={`推荐：添加${suggestion.label}`}>
+            <p class="npe-publish-panel__recommendation">
+              {suggestion.label}
+              可以帮助用户和搜索引擎导航您的站点并找到内容。请添加几个关键词来描述您的{label}。
             </p>
-            <HierarchicalTerms taxonomy={suggestion} />
+            <FlatTerms taxonomy={suggestion} />
           </PanelBody>
         )}
       </div>

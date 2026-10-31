@@ -318,11 +318,8 @@ export function InserterLibrary(props: InserterLibraryProps) {
           )}
           {tab === "blocks" &&
             (noBlocks ? (
-              <div class="npe-ins-empty">
-                <p class="npe-ins-empty__title">没有叫「{trimmed}」的区块</p>
-                <p>
-                  <a href="/admin/plugins/add">找插件</a>
-                </p>
+              <div class="npe-ins-empty is-search">
+                <p>未找到结果。</p>
               </div>
             ) : (
               groups.map((group) =>

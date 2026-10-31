@@ -1,0 +1,58 @@
+.npe-c-modal__frame.npe-shortcuts {
+  width: 500px;
+  max-height: 70vh;
+}
+
+.npe-shortcuts .npe-c-modal__content {
+  padding-top: 17px;
+}
+
+.npe-shortcuts__section {
+  margin-bottom: 32px;
+}
+
+.npe-shortcuts__title {
+  margin: 0 0 14.4px;
+  font-size: var(--npa-wp-shortcuts-title-size);
+  font-weight: 600;
+  line-height: 18.2px;
+}
+
+.npe-shortcuts__list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--npa-wp-border);
+  list-style: none;
+}
+
+.npe-shortcuts__item {
+  display: flex;
+  justify-content: space-between;
+  padding: 9.6px 0 10.6px;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+
+.npe-shortcuts__description {
+  flex: 1;
+}
+
+.npe-shortcuts__keys {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  margin-left: 8px;
+}
+
+.npe-shortcuts__combination {
+  white-space: nowrap;
+  font: 600 13px/1.4 monospace;
+}
+
+.npe-shortcuts__key {
+  margin: 0 3.2px;
+  padding: 4px 8px;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-key-background);
+  font: inherit;
+}

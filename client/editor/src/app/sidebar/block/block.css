@@ -3,9 +3,10 @@
  * 面板里的控件还是检查器那一套（np-* 类，插件的编辑模块也用），这里只在侧栏范围内把它们的样子改成 WP 的。
  */
 .npe-block-card {
-  display: flex;
+  display: grid;
+  grid-template-columns: 24px 1fr;
   align-items: flex-start;
-  gap: 8px;
+  gap: 8px 12px;
   padding: 16px;
   border-bottom: 1px solid var(--npa-wp-border);
 }
@@ -18,21 +19,23 @@
 }
 
 .npe-block-card__content {
-  min-width: 0;
+  display: contents;
 }
 
 .npe-block-card__title {
   margin: 0;
+  padding: 3px 0;
   font-size: var(--npa-wp-fs-md);
   font-weight: 600;
-  line-height: 20px;
+  line-height: 1.4;
 }
 
 .npe-block-card__description {
-  margin: 4px 0 0;
-  color: var(--npa-wp-text-muted);
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--npa-wp-text);
   font-size: var(--npa-wp-fs-md);
-  line-height: 1.4;
+  line-height: 20px;
 }
 
 .npe-block-empty {

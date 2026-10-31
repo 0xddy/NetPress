@@ -108,7 +108,7 @@ describe("图集节点视图", () => {
     expect(dom.dataset.state).toBe("empty");
     const box = dom.querySelector(".npe-ph");
     expect(box).not.toBeNull();
-    expect(box?.querySelector(".npe-ph__title")?.textContent).toBe("图集");
+    expect(box?.querySelector(".npe-ph__title")?.textContent).toBe("图库");
     expect([...dom.querySelectorAll(".npe-ph__actions button")].map((b) => b.textContent)).toEqual([
       "选择图片",
       "上传",

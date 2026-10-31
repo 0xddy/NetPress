@@ -11,10 +11,11 @@ const DEVICES: readonly {
   readonly id: DeviceType;
   readonly label: string;
   readonly icon: string;
+  readonly info: string;
 }[] = [
-  { id: "desktop", label: "桌面", icon: "desktop" },
-  { id: "tablet", label: "平板", icon: "tablet" },
-  { id: "mobile", label: "手机", icon: "mobile" },
+  { id: "desktop", label: "桌面端", icon: "desktop", info: "预览桌面设备视口。" },
+  { id: "tablet", label: "平板电脑", icon: "tablet", info: "预览平板电脑视口。" },
+  { id: "mobile", label: "移动端", icon: "mobile", info: "预览移动设备视口。" },
 ];
 
 /** 预览下拉。 */
@@ -26,13 +27,14 @@ export function PreviewDropdown() {
     <DropdownMenu
       class="npe-preview-dropdown"
       icon={current.icon}
-      label="视图"
+      label="查看"
       toggleProps={{ class: ui.device !== "desktop" ? "is-responsive-editing" : undefined }}
       groups={() => [
         {
           items: DEVICES.map((device) => ({
             id: device.id,
             label: device.label,
+            info: device.info,
             radio: true,
             checked: ui.device === device.id,
             onSelect: () => app.ui.set({ device: device.id }),

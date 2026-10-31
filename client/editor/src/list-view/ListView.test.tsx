@@ -127,7 +127,7 @@ function button(row: HTMLElement): HTMLElement {
 describe("列表视图", () => {
   it("一行一个区块，容器缺省收起，名字照 WordPress", () => {
     const h = mount();
-    expect(labels(h)).toEqual(["题目", "段落", "段落", "分组"]);
+    expect(labels(h)).toEqual(["题目", "段落", "段落", "组"]);
     const group = rows(h)[3]!;
     expect(group.getAttribute("aria-expanded")).toBe("false");
     expect(group.getAttribute("aria-level")).toBe("1");
@@ -166,11 +166,13 @@ describe("列表视图", () => {
 
     click(row.querySelector('[aria-haspopup="true"]')!);
     const create = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (item) => item.textContent === "创建样板",
+      (item) => item.textContent === "创建新样板",
     )!;
     click(create);
-    const dialog = h.panel.querySelector("dialog")!;
-    const name = dialog.querySelector("input")!;
+    const dialog = document.querySelector('.npe-pdlg[role="dialog"]')!;
+    const name = [...dialog.querySelectorAll<HTMLInputElement>("input")].find(
+      (input) => input.labels?.[0]?.textContent === "显示名称",
+    )!;
     name.value = "列表样板";
     name.dispatchEvent(new Event("input", { bubbles: true }));
     view.dispatch(view.state.tr.setSelection(TextSelection.atStart(view.state.doc)));
@@ -178,14 +180,14 @@ describe("列表视图", () => {
     row.dispatchEvent(new MouseEvent("mouseenter"));
     click(tabs.find((tab) => tab.textContent === "大纲")!);
     expect(blockMarksKey.getState(view.state)?.highlight).toBeNull();
-    expect(h.panel.querySelector("dialog")).toBe(dialog);
+    expect(document.querySelector('.npe-pdlg[role="dialog"]')).toBe(dialog);
     expect(name.value).toBe("列表样板");
     dialog
       .querySelector("form")!
       .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(patterns.created[0]?.blocks[0]?.attrs?.text).toBe("第一段");
-    expect(h.panel.querySelector("dialog")).toBeNull();
+    expect(document.querySelector('.npe-pdlg[role="dialog"]')).toBeNull();
     click(tabs.find((tab) => tab.textContent === "列表显示")!);
     expect(rows(h)[1]!.classList.contains("is-synced")).toBe(true);
 
@@ -214,7 +216,7 @@ describe("列表视图", () => {
     const h = mount();
     const expander = () => rows(h)[3]!.querySelector(".npe-lv__expander")!;
     click(expander());
-    expect(labels(h)).toEqual(["题目", "段落", "段落", "分组", "段落", "段落"]);
+    expect(labels(h)).toEqual(["题目", "段落", "段落", "组", "段落", "段落"]);
     expect(rows(h)[4]!.getAttribute("aria-level")).toBe("2");
     click(expander());
     expect(rows(h)).toHaveLength(4);
@@ -266,7 +268,13 @@ describe("列表视图", () => {
 
   it("行上的 ⋮ 菜单删掉那一块", () => {
     const h = mount();
-    click(rows(h)[1]!.querySelector('[aria-haspopup="true"]')!);
+    click(rows(h)[1]!.querySelector('[aria-label="选项"]')!);
+    const labels = [...document.querySelectorAll('[role="menuitem"]')].map(
+      (item) => item.textContent,
+    );
+    expect(labels).toContain("创建副本");
+    expect(labels).toContain("在之前添加");
+    expect(labels).toContain("在之后添加");
     const remove = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>
       item.textContent?.includes("删除"),
     )!;
@@ -312,6 +320,8 @@ describe("大纲", () => {
     );
     const stats = [...h.panel.querySelectorAll(".npe-lvo__stat")].map((row) => row.textContent);
     expect(stats[0]).toContain("字符数：");
+    expect(stats[1]).toContain("字数：");
+    expect(stats[2]).toContain("阅读时间：");
     expect(stats[2]).toContain("< 1 分钟");
     const items = [...h.panel.querySelectorAll<HTMLElement>(".npe-lvo__item")];
     expect(items.map((item) => item.dataset.level)).toEqual(["2", "4"]);

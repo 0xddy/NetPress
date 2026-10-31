@@ -1,14 +1,17 @@
 /**
- * 「创建样板」对话框（WordPress 区块工具栏「选项 → 创建样板」）：名称（必填）、「同步」开关（缺省开）、分类勾选。
- * 保存时 POST /content/pattern（见 service.ts）；同步样板建好后把选中的区块换成一个指向它的引用块（一个事务），
- * 不同步的样板只是存一份，选中的区块不动。失败时错误写在对话框里，不关。
- * NP/UI 的 np-dialog（原生 <dialog>，showModal 打开、焦点关在里面）；没有 showModal 的环境（jsdom）就地打开。
+ * 「添加样板」对话框：显示名称、分类标记与同步开关沿用 WordPress 的顺序和文案。
+ * 同步样板保存后仅在文档未变时替换所选区块，失败保留输入供重试。
  */
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Icon } from "../ui/icon";
+import { Button } from "../app/components/Button";
+import { Modal } from "../app/components/Modal";
+import { TextControl, ToggleControl } from "../app/sidebar/controls/controls";
 import type { EditorStore } from "../ui/store";
 import { replaceWithPatternRef, spanBlocks } from "./commands";
 import type { PatternCategory } from "./service";
+import "../tokens/wp.css";
+import "../tokens/wp-sidebar.css";
+import "../app/components/components.css";
 import "./patterns.css";
 
 export interface CreatePatternDialogProps {
@@ -24,7 +27,7 @@ function errorText(error: unknown): string {
   return error instanceof Error && error.message !== "" ? error.message : "创建失败，稍后再试";
 }
 
-/** 「创建样板」对话框。 */
+/** 「添加样板」对话框。 */
 export function CreatePatternDialog({
   store,
   from,
@@ -33,30 +36,28 @@ export function CreatePatternDialog({
   announce,
 }: CreatePatternDialogProps) {
   const { view, codec, patterns } = store.canvas;
-  const dialog = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  // 打开时的文档：存回来时文档没变才把选中的区块换成引用块
+  const form = useRef<HTMLFormElement>(null);
+  const categoryInput = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
+  // 打开时的文档：存回来时文档没变才把选中的区块换成引用块。
   const opened = useRef(view.state.doc);
   const [name, setName] = useState("");
   const [synced, setSynced] = useState(true);
-  const [checked, setChecked] = useState<readonly string[]>([]);
+  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(-1);
   const [categories, setCategories] = useState<readonly PatternCategory[]>(
     () => patterns.loaded()?.categories ?? [],
   );
-  const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = useId();
 
   useLayoutEffect(() => {
-    const element = dialog.current;
-    if (element) {
-      if (typeof element.showModal === "function") element.showModal();
-      else element.setAttribute("open", "");
-    }
-    input.current?.focus();
+    // 等 Modal 和父布局完成焦点初始化，避免名称框的焦点被抢走。
+    queueMicrotask(() => form.current?.querySelector<HTMLInputElement>("input")?.focus());
     let alive = true;
-    // 分类来自样板列表；还没取过就取一次（取不到就不给分类）
+    // 分类建议只来自样板列表；取不到时仍可输入新名称。
     if (!patterns.loaded())
       patterns.list().then(
         (list) => {
@@ -66,7 +67,6 @@ export function CreatePatternDialog({
       );
     return () => {
       alive = false;
-      if (element && typeof element.close === "function" && element.open) element.close();
     };
   }, [patterns]);
 
@@ -75,13 +75,48 @@ export function CreatePatternDialog({
     view.focus();
   };
 
+  const categoryValues = (value: string) =>
+    value
+      .split(/[,，]/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const found = categories.find(
+          (category) =>
+            category.name.toLowerCase() === part.toLowerCase() ||
+            category.label.toLowerCase() === part.toLowerCase(),
+        );
+        return found?.name ?? part;
+      });
+
+  const addCategories = (value: string) => {
+    setSelected((current) => [...new Set([...current, ...categoryValues(value)])]);
+    setQuery("");
+    setActive(-1);
+  };
+
+  const changeQuery = (value: string) => {
+    setActive(-1);
+    if (!composing.current && /[,，]/.test(value)) {
+      const parts = value.split(/[,，]/);
+      const pending = parts.pop()!;
+      addCategories(parts.join(","));
+      setQuery(pending);
+    } else setQuery(value);
+  };
+
+  const suggestions = query.trim()
+    ? categories.filter(
+        (category) =>
+          !selected.includes(category.name) &&
+          (category.label.toLowerCase().includes(query.trim().toLowerCase()) ||
+            category.name.toLowerCase().includes(query.trim().toLowerCase())),
+      )
+    : [];
+
   const save = async () => {
     const title = name.trim();
-    if (title === "") {
-      setMissing(true);
-      input.current?.focus();
-      return;
-    }
+    if (title === "" || saving || composing.current) return;
     setSaving(true);
     setError(null);
     try {
@@ -89,7 +124,7 @@ export function CreatePatternDialog({
         title,
         synced,
         blocks: spanBlocks(codec, opened.current, from, to),
-        categories: checked,
+        categories: [...new Set([...selected, ...categoryValues(query)])],
       });
       if (!synced || created.id === null) announce(`已创建样板「${title}」`);
       else if (
@@ -105,119 +140,142 @@ export function CreatePatternDialog({
     }
   };
 
-  const toggle = (category: string, on: boolean) =>
-    setChecked((current) =>
-      on
-        ? [...current.filter((c) => c !== category), category]
-        : current.filter((c) => c !== category),
-    );
-
   return (
-    <dialog
-      ref={dialog}
-      class="np-dialog np-dialog--sm npe-pdlg"
-      aria-labelledby={`${id}-title`}
-      onCancel={(event) => {
-        // Esc：自己关（Preact 的状态跟着走）
-        event.preventDefault();
-        close();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        close();
-      }}
-    >
+    <Modal title="添加样板" size="small" class="npe-pdlg" onClose={close}>
       <form
-        noValidate
+        ref={form}
+        class="npe-pdlg__form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!saving) void save();
+          void save();
         }}
       >
-        <div class="np-dialog__head">
-          <div class="np-dialog__titles">
-            <h2 class="np-dialog__title" id={`${id}-title`}>
-              创建样板
-            </h2>
-          </div>
-          <button type="button" class="np-icon-btn" aria-label="关闭" onClick={close}>
-            <Icon name="close" />
-          </button>
-        </div>
-        <div class="np-dialog__body">
-          <div class="np-field">
-            <label class="np-label" for={`${id}-name`}>
-              名称<span class="np-label__req">*</span>
-            </label>
+        <TextControl
+          label="显示名称"
+          placeholder="我的样板"
+          value={name}
+          onChange={setName}
+          readOnly={saving}
+        />
+        <div class="npe-pdlg__categories">
+          <label class="npe-sb-label" for={`${id}-category`}>
+            分类
+          </label>
+          <div class="npe-pdlg__tokens" onClick={() => categoryInput.current?.focus()}>
+            {selected.map((value) => {
+              const label = categories.find((category) => category.name === value)?.label ?? value;
+              return (
+                <span class="npe-pdlg__token" key={value}>
+                  <span>{label}</span>
+                  <Button
+                    class="npe-pdlg__remove"
+                    size="small"
+                    icon="close-small"
+                    iconSize={20}
+                    label={`移除 ${label}`}
+                    showTooltip={false}
+                    disabled={saving}
+                    onClick={() => setSelected(selected.filter((item) => item !== value))}
+                  />
+                </span>
+              );
+            })}
             <input
-              ref={input}
-              id={`${id}-name`}
-              class="np-input"
+              ref={categoryInput}
+              id={`${id}-category`}
+              class="npe-pdlg__input"
               type="text"
-              value={name}
-              aria-required="true"
-              aria-invalid={missing ? "true" : undefined}
-              aria-describedby={missing ? `${id}-name-error` : undefined}
-              onInput={(event) => {
-                setName(event.currentTarget.value);
-                setMissing(false);
+              role="combobox"
+              autoComplete="off"
+              aria-autocomplete="list"
+              aria-expanded={suggestions.length > 0}
+              aria-controls={suggestions.length > 0 ? `${id}-suggestions` : undefined}
+              aria-activedescendant={active >= 0 ? `${id}-option-${active}` : undefined}
+              aria-describedby={`${id}-category-help`}
+              value={query}
+              disabled={saving}
+              onInput={(event) => changeQuery(event.currentTarget.value)}
+              onCompositionStart={() => {
+                composing.current = true;
+              }}
+              onCompositionEnd={(event) => {
+                composing.current = false;
+                changeQuery(event.currentTarget.value);
+              }}
+              onKeyDown={(event) => {
+                if (composing.current || event.isComposing || event.keyCode === 229) return;
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setActive(
+                    event.key === "ArrowDown"
+                      ? Math.min(active + 1, suggestions.length - 1)
+                      : Math.max(active - 1, -1),
+                  );
+                } else if (event.key === "Enter" || event.key === "," || event.key === "，") {
+                  event.preventDefault();
+                  addCategories(suggestions[active]?.name ?? query);
+                } else if (event.key === "Backspace" && query === "") {
+                  setSelected(selected.slice(0, -1));
+                }
               }}
             />
-            {missing && (
-              <div class="np-field-error" id={`${id}-name-error`}>
-                请填写名称
-              </div>
-            )}
           </div>
-          <div class="np-field">
-            <label class="np-switch">
-              <input
-                type="checkbox"
-                checked={synced}
-                aria-describedby={`${id}-sync-help`}
-                onChange={(event) => setSynced(event.currentTarget.checked)}
-              />
-              <span class="np-switch__track"></span>
-              <span class="np-switch__text">同步</span>
-            </label>
-            <span class="np-help" id={`${id}-sync-help`}>
-              同步样板改一处、所有用到它的地方一起变。
-            </span>
-          </div>
-          {categories.length > 0 && (
-            <fieldset class="np-fieldset">
-              <legend>分类</legend>
-              <div class="npe-pdlg__cats">
-                {categories.map((category) => (
-                  <label class="np-check" key={category.name}>
-                    <input
-                      type="checkbox"
-                      checked={checked.includes(category.name)}
-                      onChange={(event) => toggle(category.name, event.currentTarget.checked)}
-                    />
+          {suggestions.length > 0 && (
+            <ul
+              class="npe-pdlg__suggestions"
+              id={`${id}-suggestions`}
+              role="listbox"
+              aria-label="分类"
+            >
+              {suggestions.map((category, index) => (
+                <li key={category.name} role="presentation">
+                  <Button
+                    id={`${id}-option-${index}`}
+                    class="npe-pdlg__suggestion"
+                    role="option"
+                    aria-selected={active === index}
+                    disabled={saving}
+                    onClick={() => {
+                      addCategories(category.name);
+                      categoryInput.current?.focus();
+                    }}
+                  >
                     {category.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+                  </Button>
+                </li>
+              ))}
+            </ul>
           )}
-          {error !== null && (
-            <div class="np-banner np-banner--danger np-banner--compact" role="alert">
-              <div class="np-banner__body">创建失败：{error}</div>
-            </div>
-          )}
+          <p class="npe-sb-help" id={`${id}-category-help`}>
+            用逗号或回车分隔。
+          </p>
         </div>
-        <div class="np-dialog__foot">
-          <button type="button" class="np-btn" onClick={close}>
+        <ToggleControl
+          label="已同步"
+          help="在多个位置同步此图案。"
+          checked={synced}
+          onChange={setSynced}
+          disabled={saving}
+        />
+        {error !== null && (
+          <p class="npe-pdlg__error" role="alert">
+            创建失败：{error}
+          </p>
+        )}
+        <div class="npe-pdlg__actions">
+          <Button variant="tertiary" onClick={close}>
             取消
-          </button>
-          <button type="submit" class="np-btn np-btn--primary" disabled={saving}>
-            {saving ? "正在创建…" : "创建"}
-          </button>
+          </Button>
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={saving || name.trim() === ""}
+            busy={saving}
+          >
+            添加
+          </Button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

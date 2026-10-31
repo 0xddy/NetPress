@@ -197,7 +197,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
         </div>
       )}
       {autoInspector && attributes.length > 0 && (
-        <Box title={definition.title}>
+        <Box title={sidebar && definition.name === "core/paragraph" ? "排版" : definition.title}>
           <AttributeControls
             definition={definition}
             node={node}
@@ -226,6 +226,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
         </div>
       )}
       <SupportsPanels
+        sidebar={sidebar}
         definition={definition}
         node={node}
         palette={store.palette}

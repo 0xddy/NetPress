@@ -183,8 +183,11 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
     "Mod-i": toggleMark(schema.marks.em!),
     "Mod-u": toggleMark(schema.marks.underline!),
     "Mod-e": toggleMark(schema.marks.code!),
+    "Shift-Alt-x": toggleMark(schema.marks.code!),
     "Mod-\\": clearFormats,
     "Shift-Mod-0": setBlockType(paragraph),
+    "Shift-Alt-0": setBlockType(paragraph),
+    "Shift-Alt-7": setBlockType(paragraph),
     Backspace: chainCommands(removeSelectedBlock, joinBackward, selectNodeBackward),
   };
   // Esc：进导航模式（整块选中）；再按一次回到编辑（同 WordPress）
@@ -212,7 +215,10 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
   bindings["Shift-ArrowUp"] = extendBlockSelection(-1);
   bindings["Shift-ArrowDown"] = extendBlockSelection(1);
   // 文字格式（同 WP）：删除线、去掉链接
-  if (schema.marks.strike) bindings["Shift-Mod-x"] = toggleMark(schema.marks.strike);
+  if (schema.marks.strike) {
+    bindings["Shift-Mod-x"] = toggleMark(schema.marks.strike);
+    bindings["Shift-Alt-d"] = toggleMark(schema.marks.strike);
+  }
   bindings["Shift-Mod-k"] = removeLink;
   if (listItem) {
     bindings.Enter = chainCommands(
@@ -225,8 +231,10 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
     bindings["Shift-Tab"] = liftListItem(listItem);
   }
   if (heading) {
-    for (let level = 1; level <= 6; level++)
+    for (let level = 1; level <= 6; level++) {
       bindings[`Shift-Mod-${level}`] = setBlockType(heading, { level });
+      bindings[`Shift-Alt-${level}`] = setBlockType(heading, { level });
+    }
   }
   const code = schema.nodes[nodeName("core/code")];
   if (code)

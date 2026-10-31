@@ -63,12 +63,17 @@ html:has(.npe-app) {
   z-index: var(--npa-wp-z-header);
   display: grid;
   flex-shrink: 0;
-  grid-template: auto / auto min-content 1fr min-content 64px;
+  grid-template: auto / auto minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 0.8fr) 64px;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
   height: 64px;
   background: var(--npa-wp-surface);
   box-shadow: var(--npa-wp-shadow-header);
+}
+
+.has-fixed-toolbar .npe-app__header {
+  grid-template-columns: auto min-content 1fr min-content 64px;
 }
 
 .npe-header__back {
@@ -87,7 +92,7 @@ html:has(.npe-app) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-inline: 16px 0;
+  margin-inline: 0;
 }
 
 .npe-header__tools > .npe-c-button.has-icon {
@@ -117,7 +122,7 @@ html:has(.npe-app) {
   grid-column: 3 / 4;
   align-items: center;
   min-width: 0;
-  margin-left: 16px;
+  margin-left: 0;
 }
 
 /* 焦点模式只淡化未选中的区块，容器内有选区时保留整个分支。 */
@@ -172,7 +177,11 @@ html:has(.npe-app) {
   align-items: center;
   justify-self: end;
   gap: 8px;
-  padding-right: 4px;
+  padding-right: 8px;
+}
+
+.npe-header__settings > .npe-c-button {
+  border: 1px solid transparent;
 }
 
 .npe-header__settings > .npe-c-button.has-icon:not(.has-text) {
@@ -395,6 +404,7 @@ html:has(.npe-app) {
 
 /* —— 画布 —— */
 .npe-app__canvas {
+  container-type: size;
   position: relative;
   display: flex;
   flex: 1 1 0%;
@@ -436,11 +446,18 @@ html:has(.npe-app) {
 }
 
 /* 画布根（.npe-canvas 是主题样式表的作用域，相当于 iframe 里的 body.editor-styles-wrapper） */
-:where(.npe-app) .npe-canvas {
+.npe-app .npe-canvas {
+  display: flow-root;
   min-height: 100%;
-  padding: 0 var(--npe-root-padding, 50px) 40vh;
+  padding: 0 var(--npe-root-padding, 50px) 40cqh;
   border: 0;
   border-radius: 0;
+  color: var(--npa-wp-canvas-text);
+  font-family: var(--npa-wp-canvas-font);
+  font-size: var(--npa-wp-canvas-font-size);
+  font-weight: var(--npa-wp-canvas-font-weight);
+  line-height: var(--npa-wp-canvas-line-height);
+  letter-spacing: var(--npa-wp-canvas-letter-spacing);
 }
 
 :where(.npe-app) .npe-canvas > .npe-doc {
@@ -448,19 +465,23 @@ html:has(.npe-app) {
   padding: 0;
 }
 
-/* 内容宽度（主题 layout.contentSize / wideSize → 画布样式表里的 --np-layout-content / --np-layout-wide，同 is-layout-constrained）。
+.npe-app .npe-doc > * + * {
+  margin-top: var(--npa-wp-canvas-block-gap);
+}
+
+/* 内容宽度取参考站的 is-layout-constrained。
    画布套着当前主题的样式表（运行时插进 head，比这里晚、也更具体），主题常给 p / h2 写死外边距，
    所以居中的 auto 外边距要像 WordPress 的 is-layout-constrained 一样加 !important。 */
 /* stylelint-disable declaration-no-important -- 要盖住运行时插进来的主题样式表 */
 :where(.npe-app) .npe-doc > :where(:not(.alignleft):not(.alignright):not(.alignfull)),
 .npe-post-title {
-  max-width: var(--np-layout-content, 645px);
+  max-width: var(--npa-wp-canvas-content-width);
   margin-right: auto !important;
   margin-left: auto !important;
 }
 
 :where(.npe-app) .npe-doc > :where(.alignwide) {
-  max-width: var(--np-layout-wide, 1340px);
+  max-width: var(--npa-wp-canvas-wide-width);
 }
 
 :where(.npe-app) .npe-doc > :where(.alignfull) {
@@ -470,17 +491,23 @@ html:has(.npe-app) {
 }
 /* stylelint-enable declaration-no-important */
 
-/* 标题（同 editor-visual-editor__post-title-wrapper：上 4rem，样式跟主题的 h1） */
+/* 标题（同参考站 editor-visual-editor__post-title-wrapper）。 */
 .npe-post-title-wrapper {
+  display: flow-root;
   margin-top: 4rem;
-  margin-bottom: var(--np--style--block-gap, 1.2rem);
+  margin-bottom: var(--npa-wp-canvas-title-gap);
 }
 
-.npe-post-title {
+.npe-app .npe-post-title {
   position: relative;
   margin-top: 0;
   margin-bottom: 0;
   outline: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: var(--npa-wp-canvas-title-size);
+  font-weight: 400;
+  line-height: var(--npa-wp-canvas-title-line-height);
   white-space: pre-wrap;
   word-break: break-word;
   cursor: text;

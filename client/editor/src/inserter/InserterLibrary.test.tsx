@@ -154,13 +154,13 @@ describe("区块库", () => {
 
     type(searchBox(ui), "分隔");
     await flush();
-    expect(items(ui).map((t) => t.textContent)).toEqual(["分隔线"]);
+    expect(items(ui).map((t) => t.textContent)).toEqual(["分隔符"]);
     items(ui)[0]!.click();
     await flush();
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks.map((b) => b.type)).toEqual([
       "core/separator",
     ]);
-    expect(said).toEqual(["已插入分隔线"]);
+    expect(said).toEqual(["已插入分隔符"]);
     // 同 WordPress：插完插入器还开着，可以接着插
     expect(closed()).toBe(0);
     expect(inserted()).toBe(1);
@@ -170,8 +170,8 @@ describe("区块库", () => {
     expect(titles(again.ui)[0]).toBe("最近使用");
     type(searchBox(again.ui), "轮播");
     await flush();
-    expect(again.ui.textContent).toContain("没有叫「轮播」的区块");
-    expect(again.ui.querySelector('a[href="/admin/plugins/add"]')!.textContent).toBe("找插件");
+    expect(again.ui.querySelector(".npe-ins-empty")!.textContent).toBe("未找到结果。");
+    expect(again.ui.querySelector('a[href="/admin/plugins/add"]')).toBeNull();
   });
 
   it("变体单独一格，插出来带变体属性；悬停出预览卡与画布里的插入线", async () => {
@@ -213,15 +213,15 @@ describe("区块库", () => {
       },
       at: 1,
     });
-    expect(titles(ui)).toEqual(["在多列里"]);
+    expect(titles(ui)).toEqual(["在栏目里"]);
     const all = items(ui);
-    expect(all[0]!.textContent).toBe("栏");
+    expect(all[0]!.textContent).toBe("栏目");
     expect(all[0]!.getAttribute("aria-disabled")).toBeNull();
     expect(all[0]!.draggable).toBe(true);
     expect(all.slice(1).every((t) => t.getAttribute("aria-disabled") === "true")).toBe(true);
     expect(all.slice(1).every((t) => !t.draggable)).toBe(true);
     const help = ui.querySelector(".npe-ins-hidden")!;
-    expect(help.textContent).toBe("多列里只能放栏。");
+    expect(help.textContent).toBe("栏目里只能放栏目。");
     expect(ui.querySelector('[role="tabpanel"]')!.getAttribute("aria-describedby")).toBe(help.id);
     expect(ui.querySelector(".npe-ins__help")).toBeNull();
   });
@@ -382,9 +382,7 @@ describe("区块库", () => {
     expect(panel.textContent).toContain("全部");
     expect(panel.textContent).toContain("2 项");
     // jsdom 没有 IntersectionObserver：不发预览，列顶层区块名
-    expect(panel.querySelector(".npe-ins-pattern__outline")!.textContent).toBe(
-      "分组 · acme/slider",
-    );
+    expect(panel.querySelector(".npe-ins-pattern__outline")!.textContent).toBe("组 · acme/slider");
 
     panel.querySelector<HTMLButtonElement>(".npe-ins-pattern")!.click();
     await flush();

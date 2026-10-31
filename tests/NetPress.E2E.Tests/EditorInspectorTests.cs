@@ -6,7 +6,7 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 检查器与画布套主题样式（38 第 6 周，按 E5），登录一次连着走：选中区块右栏显示它的设置、改 supports 属性画布立刻带上同样的类；
-/// 分组的颜色与间距取主题预设、画布样式表来自当前主题；统计与大纲、设置栏开关。每一段新开一篇文章。
+/// 组区块的颜色与间距取主题预设、画布样式表来自当前主题；统计与大纲、设置栏开关。每一段新开一篇文章。
 /// 43 起检查器搬进右侧设置栏的「区块」标签（<c>.npe-block-tab</c>），文档统计与大纲搬进左次栏「文档概览 → 大纲」。
 /// </summary>
 public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
@@ -30,7 +30,7 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
     }
 
     [Fact]
-    public async Task 检查器跟着选中的区块走并能改属性_分组取主题预设画布立刻变_大纲页签有统计与大纲()
+    public async Task 检查器跟着选中的区块走并能改属性_组取主题预设画布立刻变_大纲页签有统计与大纲()
     {
         Ready();
         await using var session = await SignInAsync();
@@ -48,7 +48,7 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         var paragraphPanel = block.Locator("details.npe-insp__box").First;
         var summary = paragraphPanel.Locator("summary");
         await Assertions.Expect(paragraphPanel).ToHaveAttributeAsync("open", "");
-        await Assertions.Expect(summary).ToHaveTextAsync("段落");
+        await Assertions.Expect(summary).ToHaveTextAsync("排版");
         await ExpectVisibleAsync(paragraphPanel.Locator(".np-box__body > .np-field").First);
         await Assertions.Expect(summary).ToHaveCSSAsync("border-bottom-width", "0px");
         await Assertions.Expect(summary).ToHaveCSSAsync("padding-bottom", "16px");
@@ -103,10 +103,10 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         await SaveDraftAsync(page);
         Assert.Contains("\"anchor\":\"intro\"", await FetchBodyAsync(page, ContentIdOf(page.Url)), StringComparison.Ordinal);
 
-        // —— 步骤：用斜杠菜单插一个分组，用文档概览的列表视图选中它 ——
+        // —— 步骤：用斜杠菜单插一个组区块，用文档概览的列表视图选中它 ——
         page = await OpenEditorAsync(session);
 
-        await page.Keyboard.TypeAsync("/分组");
+        await page.Keyboard.TypeAsync("/组");
         await page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveCountAsync(1);
         await page.Keyboard.PressAsync("Shift+Alt+o");
@@ -116,7 +116,7 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         await page.Locator(".npe-list-view-panel button[aria-label=关闭]").ClickAsync();
         await Assertions.Expect(list).ToHaveCountAsync(0);
         block = await OpenBlockTabAsync(page);
-        await Assertions.Expect(block.Locator(".npe-block-card__title")).ToHaveTextAsync("分组");
+        await Assertions.Expect(block.Locator(".npe-block-card__title")).ToHaveTextAsync("组");
 
         // —— 步骤：颜色一组：调色板来自主题；点第二个圆点（第一个是「无」） ——
         var swatches = block.Locator("[aria-label=背景] [role=radio]");

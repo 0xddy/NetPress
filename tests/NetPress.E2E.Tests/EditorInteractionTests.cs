@@ -103,17 +103,16 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(panel.Locator(".npe-ins-item")).ToHaveCountAsync(1);
         await panel.Locator(".npe-ins-item").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > hr")).ToHaveCountAsync(1);
-        await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已插入分隔线");
+        await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已插入分隔符");
 
         // 插完面板不关（同 WordPress，可以接着插）：清掉搜索词，最近使用排最前
         await panel.Locator("button[aria-label=重置搜索]").ClickAsync();
         await Assertions.Expect(panel.Locator(".npe-ins-search__input")).ToHaveValueAsync("");
         await Assertions.Expect(panel.Locator(".npe-ins__panel-title").First).ToHaveTextAsync("最近使用");
 
-        // 搜不到给「找插件」
+        // 搜索无匹配时显示 WordPress 的空态提示。
         await panel.Locator(".npe-ins-search__input").FillAsync("轮播");
-        await Assertions.Expect(panel.Locator(".npe-ins-empty__title")).ToHaveTextAsync("没有叫「轮播」的区块");
-        await Assertions.Expect(panel.Locator("a[href='/admin/plugins/add']")).ToHaveTextAsync("找插件");
+        await Assertions.Expect(panel.Locator(".npe-ins-empty.is-search")).ToHaveTextAsync("未找到结果。");
         await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
         await Assertions.Expect(panel).ToHaveCountAsync(0);
     }
@@ -158,9 +157,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         var formats = page.Locator(".npe-wbt__group--formats");
         await ExpectVisibleAsync(formats);
-        await formats.Locator("button[aria-label=加粗]").ClickAsync();
+        await formats.Locator("button[aria-label=粗体]").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc strong")).ToHaveTextAsync("加粗这段");
-        await Assertions.Expect(formats.Locator("button[aria-label=加粗]")).ToHaveAttributeAsync("aria-pressed", "true");
+        await Assertions.Expect(formats.Locator("button[aria-label=粗体]")).ToHaveAttributeAsync("aria-pressed", "true");
 
         await page.Keyboard.PressAsync("Control+k");
         var popover = page.Locator(".npe-wlink[role=dialog]");

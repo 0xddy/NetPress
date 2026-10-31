@@ -107,15 +107,17 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
         current.inline === next.inline &&
         current.top === next.top &&
         current.left === next.left &&
-        current.width === next.width
+        current.width === next.width &&
+        current.lineHeight === next.lineHeight
           ? current
           : next,
       );
     };
     measure();
-    // 画布刚挂上去、或者宽度变了（侧栏开合、设备预览）时量到的还是旧坐标：盯着容器再量一次
+    // 容器宽度或文档高度变化时重测；短页容器恒高，字体加载后的行高变化要看文档。
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     observer?.observe(container);
+    observer?.observe(view.dom);
     return () => observer?.disconnect();
   }, [state, container, view]);
 

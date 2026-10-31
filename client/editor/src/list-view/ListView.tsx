@@ -275,7 +275,7 @@ export function ListView(props: ListViewProps) {
         },
         {
           id: "duplicate",
-          label: "重复一份",
+          label: "创建副本",
           onSelect: () => act(row, duplicateBlocks, "已重复一份"),
         },
       ],
@@ -284,13 +284,13 @@ export function ListView(props: ListViewProps) {
       items: [
         {
           id: "before",
-          label: "在前面插入",
+          label: "在之前添加",
           disabled: !can(row, insertParagraph("before")),
           onSelect: () => act(row, insertParagraph("before"), "已插入段落", true),
         },
         {
           id: "after",
-          label: "在后面插入",
+          label: "在之后添加",
           disabled: !can(row, insertParagraph("after")),
           onSelect: () => act(row, insertParagraph("after"), "已插入段落", true),
         },
@@ -314,7 +314,7 @@ export function ListView(props: ListViewProps) {
             items: [
               {
                 id: "create-pattern",
-                label: "创建样板",
+                label: "创建新样板",
                 onSelect: () => {
                   run(selectBlockAt(row.pos));
                   const span = blockSpan(view.state);

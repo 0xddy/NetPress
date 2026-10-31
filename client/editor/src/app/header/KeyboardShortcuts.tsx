@@ -3,10 +3,12 @@
  */
 import { Fragment } from "preact";
 import { Modal } from "../components/Modal";
+import "./shortcuts.css";
 
 interface Shortcut {
   readonly description: string;
   readonly keys: readonly string[];
+  readonly alternative?: readonly string[];
 }
 
 interface Section {
@@ -16,48 +18,68 @@ interface Section {
 
 const SECTIONS: readonly Section[] = [
   {
+    title: "",
+    shortcuts: [{ description: "显示这些键盘快捷键。", keys: ["Shift", "Alt", "H"] }],
+  },
+  {
     title: "全局快捷键",
     shortcuts: [
-      { description: "导航到最近的工具栏。", keys: ["Alt", "F10"] },
+      { description: "打开命令面板", keys: ["Ctrl", "K"] },
+      { description: "导航至最近的工具栏。", keys: ["Alt", "F10"] },
+      { description: "启用或禁用全屏模式。", keys: ["Ctrl", "Shift", "Alt", "F"] },
+      { description: "在可视化编辑器和代码编辑器间切换。", keys: ["Ctrl", "Shift", "Alt", "M"] },
       { description: "保存您的更改。", keys: ["Ctrl", "S"] },
       { description: "撤销您的上一个更改。", keys: ["Ctrl", "Z"] },
-      { description: "重做您撤销的上一个操作。", keys: ["Ctrl", "Shift", "Z"] },
+      {
+        description: "重做您撤销的操作。",
+        keys: ["Ctrl", "Shift", "Z"],
+        alternative: ["Ctrl", "Y"],
+      },
+      { description: "显示或隐藏列表视图。", keys: ["Shift", "Alt", "O"] },
+      { description: "进入或退出专注模式", keys: ["Ctrl", "Shift", "\\"] },
       { description: "显示或隐藏设置面板。", keys: ["Ctrl", "Shift", ","] },
-      { description: "打开列表视图。", keys: ["Shift", "Alt", "O"] },
-      { description: "在可视化编辑器和代码编辑器之间切换。", keys: ["Ctrl", "Shift", "Alt", "M"] },
-      { description: "打开或关闭全屏模式。", keys: ["Ctrl", "Shift", "Alt", "F"] },
-      { description: "打开或关闭专注模式。", keys: ["Ctrl", "Shift", "\\"] },
-      { description: "显示这些键盘快捷键。", keys: ["Shift", "Alt", "H"] },
     ],
   },
   {
-    title: "选择快捷键",
+    title: "选定快捷键",
     shortcuts: [
-      { description: "选择所有文本，若再次按下则选择所有区块。", keys: ["Ctrl", "A"] },
-      { description: "清除所选内容。", keys: ["Esc"] },
+      { description: "在打字时全选文字，再按一次来选择所有的区块。", keys: ["Ctrl", "A"] },
+      { description: "清除选择。", keys: ["escape"] },
+      { description: "跨多个区块选择文本。", keys: ["Shift", "Arrow"] },
     ],
   },
   {
     title: "区块快捷键",
     shortcuts: [
-      { description: "复制所选区块。", keys: ["Ctrl", "Shift", "D"] },
-      { description: "删除所选区块。", keys: ["Shift", "Alt", "Z"] },
-      { description: "在所选区块之前插入新区块。", keys: ["Ctrl", "Alt", "T"] },
-      { description: "在所选区块之后插入新区块。", keys: ["Ctrl", "Alt", "Y"] },
-      { description: "将所选区块上移。", keys: ["Ctrl", "Shift", "Alt", "T"] },
-      { description: "将所选区块下移。", keys: ["Ctrl", "Shift", "Alt", "Y"] },
-      { description: "在新段落的开头输入 / 来选择区块类型。", keys: ["/"] },
+      { description: "复制选定的区块。", keys: ["Ctrl", "C"] },
+      { description: "剪切选定的区块。", keys: ["Ctrl", "X"] },
+      { description: "粘贴选定的区块。", keys: ["Ctrl", "V"] },
+      { description: "复制选中的区块。", keys: ["Ctrl", "Shift", "D"] },
+      { description: "移除选中的区块。", keys: ["Shift", "Alt", "Z"] },
+      { description: "在选中的区块前插入一个新区块。", keys: ["Ctrl", "Alt", "T"] },
+      { description: "在选中的区块后插入一个新区块。", keys: ["Ctrl", "Alt", "Y"] },
+      { description: "删除所选。", keys: ["del"], alternative: ["backspace"] },
+      { description: "向上移动所选区块。", keys: ["Ctrl", "Shift", "Alt", "T"] },
+      { description: "向下移动所选区块。", keys: ["Ctrl", "Shift", "Alt", "Y"] },
+      { description: "在新增段落后修改区块类型。", keys: ["/"] },
     ],
   },
   {
-    title: "文字格式",
+    title: "文字内容格式化",
     shortcuts: [
-      { description: "将所选文本加粗。", keys: ["Ctrl", "B"] },
-      { description: "将所选文本设为斜体。", keys: ["Ctrl", "I"] },
-      { description: "将所选文本转换为链接。", keys: ["Ctrl", "K"] },
+      { description: "将选中的文字加粗。", keys: ["Ctrl", "B"] },
+      { description: "将选中的文字设为斜体。", keys: ["Ctrl", "I"] },
+      { description: "将选中的文字转换为链接。", keys: ["Ctrl", "K"] },
       { description: "移除链接。", keys: ["Ctrl", "Shift", "K"] },
-      { description: "为所选文本添加删除线。", keys: ["Ctrl", "Shift", "X"] },
-      { description: "将所选文本设为行内代码。", keys: ["Ctrl", "E"] },
+      { description: "给选中的文字加下划线。", keys: ["Ctrl", "U"] },
+      { description: "为所选文本添加删除线。", keys: ["Shift", "Alt", "D"] },
+      { description: "将选定的文本设为内联代码。", keys: ["Shift", "Alt", "X"] },
+      {
+        description: "将当前标题转换为段落。",
+        keys: ["Shift", "Alt", "0"],
+        alternative: ["Shift", "Alt", "7"],
+      },
+      { description: "将当前段落或标题转换为 1 至 6 级标题。", keys: ["Shift", "Alt", "1-6"] },
     ],
   },
 ];
@@ -65,21 +87,27 @@ const SECTIONS: readonly Section[] = [
 /** 快捷键对话框。 */
 export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void }) {
   return (
-    <Modal title="键盘快捷键" onClose={onClose} class="npe-shortcuts" size="medium">
+    <Modal title="键盘快捷键" onClose={onClose} class="npe-shortcuts">
       {SECTIONS.map((section) => (
         <section class="npe-shortcuts__section" key={section.title}>
-          <h2 class="npe-shortcuts__title">{section.title}</h2>
+          {section.title && <h2 class="npe-shortcuts__title">{section.title}</h2>}
           <ul class="npe-shortcuts__list" role="list">
             {section.shortcuts.map((shortcut) => (
               <li class="npe-shortcuts__item" key={shortcut.description}>
                 <span class="npe-shortcuts__description">{shortcut.description}</span>
                 <span class="npe-shortcuts__keys">
-                  {shortcut.keys.map((key, index) => (
-                    <Fragment key={index}>
-                      {index > 0 && "+"}
-                      <kbd class="npe-shortcuts__key">{key}</kbd>
-                    </Fragment>
-                  ))}
+                  {[shortcut.keys, ...(shortcut.alternative ? [shortcut.alternative] : [])].map(
+                    (keys, group) => (
+                      <kbd class="npe-shortcuts__combination" key={group}>
+                        {keys.map((key, index) => (
+                          <Fragment key={index}>
+                            {index > 0 && "+"}
+                            <kbd class="npe-shortcuts__key">{key}</kbd>
+                          </Fragment>
+                        ))}
+                      </kbd>
+                    ),
+                  )}
                 </span>
               </li>
             ))}

@@ -31,6 +31,7 @@ import {
   statusLabel,
   zonedParts,
 } from "./format";
+import "./post.css";
 
 /** 弹出层离侧栏的距离（同 WP 的 offset 36）。 */
 const OFFSET = 36;
@@ -39,6 +40,8 @@ export interface PostRowProps {
   readonly label: string;
   /** 按钮上的文字。 */
   readonly value: string;
+  /** 值按钮的可访问名称，与 WordPress 参考中的操作名称一致。 */
+  readonly accessibleLabel?: string | undefined;
   /** 按钮文字前的小图标（状态那一行）。 */
   readonly icon?: string | undefined;
   /** 弹出层的标题。 */
@@ -53,6 +56,7 @@ export interface PostRowProps {
 export function PostRow({
   label,
   value,
+  accessibleLabel,
   icon,
   title,
   actions,
@@ -61,15 +65,20 @@ export function PostRow({
 }: PostRowProps) {
   const [open, setOpen] = useState(false);
   const host = useRef<HTMLDivElement>(null);
-  const close = () => setOpen(false);
+  const close = () => {
+    setOpen(false);
+    host.current?.querySelector("button")?.focus();
+  };
   return (
-    <div class="npe-post-row">
+    <div class="npe-post-row" ref={host}>
       <span class="npe-post-row__label">{label}</span>
-      <div class="npe-post-row__control" ref={host}>
+      <div class="npe-post-row__control">
         <Button
           variant="tertiary"
+          size="compact"
+          label={accessibleLabel}
           icon={icon}
-          iconSize={20}
+          iconSize={24}
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
@@ -77,7 +86,7 @@ export function PostRow({
         </Button>
         {open && (
           <Popover
-            anchor={host.current?.querySelector("button") ?? null}
+            anchor={host.current}
             placement="left-start"
             offset={OFFSET}
             onClose={close}
@@ -143,6 +152,7 @@ export function StatusRow() {
     <PostRow
       label="状态"
       value={statusLabel(post.status)}
+      accessibleLabel={`更改状态：${statusLabel(post.status)}`}
       icon={info?.icon ?? "drafts"}
       title="状态与可见性"
     >
@@ -210,6 +220,7 @@ export function ScheduleRow() {
     <PostRow
       label="发布"
       value={scheduleLabel(post.publishedAt, zone)}
+      accessibleLabel={`更改日期：${scheduleLabel(post.publishedAt, zone)}`}
       title="发布"
       actions={() => (
         <Button
@@ -242,7 +253,7 @@ export function SlugRow() {
   const slug = decodeSlug(post.slug) || cleanForSlug(post.title) || "";
   const link = permalinkPreview(app.data.permalink, slug);
   return (
-    <PostRow label="别名" value={`/${slug}`} title="别名">
+    <PostRow label="别名" value={slug} accessibleLabel={`更改链接：${slug}`} title="别名">
       {() => (
         <>
           <p class="npe-sb-help npe-post-slug__help">自定义固定链接的最后部分。</p>
@@ -276,7 +287,12 @@ export function AuthorRow() {
   const authors = app.data.authors;
   const current = authors.find((author) => author.id === post.authorId);
   return (
-    <PostRow label="作者" value={current?.name ?? "（未指定）"} title="作者">
+    <PostRow
+      label="作者"
+      value={current?.name ?? "（未指定）"}
+      accessibleLabel={`更改作者：${current?.name ?? "（未指定）"}`}
+      title="作者"
+    >
       {() => (
         <SelectControl
           label="作者"
@@ -299,7 +315,12 @@ export function TemplateRow() {
   const value = post.template ?? "default";
   const current = templates.find((template) => template.value === value);
   return (
-    <PostRow label="模板" value={current?.label ?? value} title="模板">
+    <PostRow
+      label="模板"
+      value={current?.label ?? value}
+      accessibleLabel={`模板选项：${current?.label ?? value}`}
+      title="模板"
+    >
       {() => (
         <SelectControl
           label="模板"
@@ -322,7 +343,12 @@ export function DiscussionRow() {
   usePost(app.post);
   const post = app.post.current();
   return (
-    <PostRow label="讨论" value={post.commentsOpen ? "开放" : "已关闭"} title="讨论">
+    <PostRow
+      label="讨论"
+      value={post.commentsOpen ? "开放" : "已关闭"}
+      accessibleLabel={`更改讨论选项：${post.commentsOpen ? "开放" : "已关闭"}`}
+      title="讨论"
+    >
       {() => (
         <ToggleGroupControl
           label="评论"

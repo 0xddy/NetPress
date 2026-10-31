@@ -76,7 +76,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await page.WaitForTimeoutAsync(300);
         await ScanAsync(page, "经典编辑页（发布框展开）");
 
-        // —— 步骤：内容丰富的文章：粘一段 Markdown（标题、两段、列表、引用、分隔线），再从插入器插表格、图片的空态、多列 ——
+        // —— 步骤：内容丰富的文章：粘一段 Markdown（标题、两段、列表、引用、分隔符），再从插入器插表格、图片的空态、栏目 ——
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
         var rich = "E2E 无障碍富内容 " + Guid.NewGuid().ToString("N")[..6];
 
@@ -84,7 +84,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await FillTitleAsync(page, rich);
         await canvas.ClickAsync();
 
-        // 往画布派一个带 text/plain 的粘贴事件（无头浏览器没有系统剪贴板）：一次出标题、两段、列表、引用、分隔线
+        // 往画布派一个带 text/plain 的粘贴事件（无头浏览器没有系统剪贴板）：一次出标题、两段、列表、引用、分隔符
         await page.EvaluateAsync("""
             () => {
               const target = document.querySelector('.npe-doc');
@@ -99,8 +99,8 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await ExpectCountAsync(page.Locator(".npe-doc > blockquote"), 1);
         await ExpectCountAsync(page.Locator(".npe-doc > hr"), 1);
 
-        // 再插三个：表格、图片（不选图，看空态）、多列。Esc 把选区提到整个区块，插在它后面
-        foreach (var block in new[] { "表格", "图片", "多列" })
+        // 再插三个：表格、图片（不选图，看空态）、栏目。Esc 把选区提到整个区块，插在它后面
+        foreach (var block in new[] { "表格", "图片", "栏目" })
         {
             await page.Keyboard.PressAsync("Escape");
             await page.Keyboard.PressAsync("Escape");

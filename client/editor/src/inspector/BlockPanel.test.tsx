@@ -97,7 +97,7 @@ describe("检查器 · 区块标签", () => {
     const { ui, canvas, said } = setup(THREE, (c) =>
       c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 6))),
     );
-    expect(ui.querySelector(".npe-insp__title strong")!.textContent).toBe("分组");
+    expect(ui.querySelector(".npe-insp__title strong")!.textContent).toBe("组");
     // 样式变体
     const boxed = ui.querySelector<HTMLInputElement>('.npe-style input[value="boxed"]')!;
     boxed.click();

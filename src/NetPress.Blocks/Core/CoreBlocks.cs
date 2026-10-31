@@ -52,6 +52,7 @@ internal static class CoreBlocks
         // 用法见设计板 E2 插入器。
         registry.Add("core/paragraph", b => b
             .Title("段落").Category(BlockCategories.Text).Icon("paragraph")
+            .Description("这是文字内容的基本要素，请以此为基础开始撰写。")
             .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, "对齐", "left"))
             .Attribute(BlockAttributeDefinition.Boolean("dropCap", "首字下沉"))
@@ -60,6 +61,7 @@ internal static class CoreBlocks
 
         registry.Add("core/heading", b => b
             .Title("标题").Category(BlockCategories.Text).Icon("heading")
+            .Description("介绍新章节并组织内容，以帮助访问者和搜索引擎了解您的内容结构。")
             .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
             .Attribute(BlockAttributeDefinition.WholeNumber("level", "级别", 2, 1, 6))
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, "对齐", "left"))
@@ -69,6 +71,7 @@ internal static class CoreBlocks
 
         registry.Add("core/list", b => b
             .Title("列表").Category(BlockCategories.Text).Icon("list")
+            .Description("以特定顺序显示的有组织项目集合。")
             .Attribute(BlockAttributeDefinition.Boolean("ordered", "有序"))
             .Attribute(BlockAttributeDefinition.WholeNumber("start", "起始", 1, 0))
             .Content(BlockContent.Blocks("core/list-item"))
@@ -76,6 +79,7 @@ internal static class CoreBlocks
 
         registry.Add("core/list-item", b => b
             .Title("列表项").Category(BlockCategories.Text).Icon("list")
+            .Description("列表中的单个项目。")
             .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
             .Content(BlockContent.TextBlocks("text", "core/list"))
             .Parent("core/list")
@@ -83,6 +87,7 @@ internal static class CoreBlocks
 
         registry.Add("core/quote", b => b
             .Title("引用").Category(BlockCategories.Text).Icon("quote")
+            .Description("给引文提供视觉强调。「在引用其他人时我们也加强了自己的论述。」——胡里奥·科塔萨尔")
             .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
             .Attribute(BlockAttributeDefinition.RichText("citation", "出处"))
             .Content(BlockContent.TextBlocks("text", "core/paragraph", "core/list"))
@@ -93,6 +98,7 @@ internal static class CoreBlocks
         // 但它既不清洗也不原样输出——用 PlainText 声明（Plain = true），保存时不按白名单清洗、渲染时整段 HTML 编码（见 CodeBlock）。
         registry.Add("core/code", b => b
             .Title("代码").Category(BlockCategories.Text).Icon("code")
+            .Description("显示符合间距和制表符的代码片段。")
             .Attribute(BlockAttributeDefinition.PlainText("text", "代码"))
             .Attribute(BlockAttributeDefinition.Text("language", "语言"))
             .Content(BlockContent.Inline("text"))
@@ -100,6 +106,7 @@ internal static class CoreBlocks
 
         registry.Add("core/image", b => b
             .Title("图片").Category(BlockCategories.Media).Icon("media")
+            .Description("插入图片用于视觉说明。")
             .Attribute(BlockAttributeDefinition.Media("media", "媒体"))
             .Attribute(BlockAttributeDefinition.Url("src", "地址"))
             .Attribute(BlockAttributeDefinition.Text("alt", "替代文本"))
@@ -114,7 +121,8 @@ internal static class CoreBlocks
             .RenderWith<ImageBlock>());
 
         registry.Add("core/gallery", b => b
-            .Title("图集").Category(BlockCategories.Media).Icon("gallery")
+            .Title("图库").Category(BlockCategories.Media).Icon("gallery")
+            .Description("在相册中展示多张图片。")
             .Attribute(BlockAttributeDefinition.List("items", BlockAttributeType.Media, "媒体"))
             .Attribute(BlockAttributeDefinition.WholeNumber("columns", "列数", 3, 1, 8))
             .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
@@ -123,6 +131,7 @@ internal static class CoreBlocks
 
         registry.Add("core/video", b => b
             .Title("视频").Category(BlockCategories.Media).Icon("video")
+            .Description("嵌入您媒体库中的视频或上传新的视频。")
             .Attribute(BlockAttributeDefinition.Media("media", "媒体"))
             .Attribute(BlockAttributeDefinition.Url("src", "地址"))
             .Attribute(BlockAttributeDefinition.Url("poster", "封面"))
@@ -137,23 +146,27 @@ internal static class CoreBlocks
         // 所以没有「嵌入代码」属性——存下来的 HTML 既不可信，也会随提供者改版过期
         registry.Add("core/embed", b => b
             .Title("嵌入").Category(BlockCategories.Embed).Icon("embed")
+            .Description("添加可显示 Twitter 、 YouTube 等站点嵌入内容的区块。")
             .Attribute(BlockAttributeDefinition.Url("url", "地址"))
             .Attribute(BlockAttributeDefinition.Text("provider", "来源"))
             .Content(BlockContent.None)
             .RenderWith<EmbedBlock>());
 
         registry.Add("core/separator", b => b
-            .Title("分隔线").Category(BlockCategories.Design).Icon("divider")
+            .Title("分隔符").Category(BlockCategories.Design).Icon("divider")
+            .Description("用水平分隔符在点子或章节之间创造分隔符。")
             .Content(BlockContent.None)
             .RenderWith<SeparatorBlock>());
 
         registry.Add("core/buttons", b => b
-            .Title("按钮组").Category(BlockCategories.Design).Icon("button")
+            .Title("多个按钮").Category(BlockCategories.Design).Icon("button")
+            .Description("使用一组按钮式的链接来提示访客进行操作。")
             .Content(BlockContent.Blocks("core/button"))
             .RenderWith<ButtonsBlock>());
 
         registry.Add("core/button", b => b
             .Title("按钮").Category(BlockCategories.Design).Icon("button")
+            .Description("通过按钮式的链接来提示访客进行操作。")
             .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
             .Attribute(BlockAttributeDefinition.Url("url", "地址"))
             .Attribute(BlockAttributeDefinition.Enum("target", ["_self", "_blank"], "打开方式", "_self"))
@@ -163,21 +176,24 @@ internal static class CoreBlocks
             .RenderWith<ButtonBlock>());
 
         registry.Add("core/columns", b => b
-            .Title("多列").Category(BlockCategories.Design).Icon("columns")
+            .Title("栏目").Category(BlockCategories.Design).Icon("columns")
+            .Description("在多列中显示内容，并在每列中添加区块。")
             .Attribute(BlockAttributeDefinition.Enum("verticalAlign", ["top", "center", "bottom"], "垂直对齐", "top"))
             .Content(BlockContent.Blocks("core/column"))
             .Supports(new BlockSupports { Align = WideAligns })
             .RenderWith<ColumnsBlock>());
 
         registry.Add("core/column", b => b
-            .Title("栏").Category(BlockCategories.Design).Icon("columns")
+            .Title("栏目").Category(BlockCategories.Design).Icon("columns")
+            .Description("多栏区块中的一栏。")
             .Attribute(BlockAttributeDefinition.Text("width", "宽度"))
             .Content(BlockContent.Blocks())
             .Parent("core/columns")
             .RenderWith<ColumnBlock>());
 
         registry.Add("core/group", b => b
-            .Title("分组").Category(BlockCategories.Design).Icon("package")
+            .Title("组").Category(BlockCategories.Design).Icon("package")
+            .Description("在布局容器里收集区块。")
             .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "aside", "header", "footer"], "标签", "div"))
             .Content(BlockContent.Blocks())
             .Supports(new BlockSupports
@@ -195,6 +211,7 @@ internal static class CoreBlocks
         // 清洗每格的行内富文本（见 TableBlock 的注释）
         registry.Add("core/table", b => b
             .Title("表格").Category(BlockCategories.Text).Icon("table")
+            .Description("在行和列中创建结构化内容以显示信息。")
             .Attribute(BlockAttributeDefinition.List("rows", BlockAttributeType.Record, "行"))
             .Attribute(BlockAttributeDefinition.Boolean("hasHeader", "有表头"))
             .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
@@ -202,7 +219,8 @@ internal static class CoreBlocks
             .RenderWith<TableBlock>());
 
         registry.Add("core/html", b => b
-            .Title("HTML").Category(BlockCategories.Text).Icon("code")
+            .Title("自定义 HTML").Category(BlockCategories.Text).Icon("code")
+            .Description("添加自定义 HTML 代码并在编辑时进行预览。")
             .Attribute(BlockAttributeDefinition.Text("html", "HTML"))
             .Content(BlockContent.None)
             .RenderWith<HtmlBlock>());
@@ -227,8 +245,8 @@ internal static class CoreBlocks
 
         // 查询循环（WordPress 的 core/query）：查询条件摊平成属性；自己渲染子区块，把组好的查询作为上下文 query 交下去
         registry.Add("core/query", b => b
-            .Title("查询循环").Category(BlockCategories.Theme).Icon("list")
-            .Description("按条件列出一组内容：里面放文章模板，模板里放标题、日期、摘要这些区块。")
+            .Title("循环查询").Category(BlockCategories.Theme).Icon("list")
+            .Description("一个可以根据不同的查询参数和视觉配置来显示文章类型的高级区块。")
             .Keywords("查询", "循环", "文章列表", "query")
             .Attribute(BlockAttributeDefinition.Text("postType", "内容类型", "post"))
             .Attribute(BlockAttributeDefinition.WholeNumber("perPage", "每页几篇", 10, 1, 100))
@@ -251,7 +269,7 @@ internal static class CoreBlocks
 
         registry.Add("core/post-template", b => b
             .Title("文章模板").Category(BlockCategories.Theme).Icon("posts")
-            .Description("查询出来的每一篇按这里的区块排一遍。")
+            .Description("包含用于呈现文章的区块元素，如标题、日期、特色图片、内容或摘要等。")
             .Content(BlockContent.Blocks())
             .Parent("core/query")
             .UsesContext(BlockContextKeys.Query)
@@ -260,7 +278,8 @@ internal static class CoreBlocks
             .RenderWith<PostTemplateBlock>());
 
         registry.Add("core/post-title", b => b
-            .Title("文章标题").Category(BlockCategories.Theme).Icon("heading")
+            .Title("标题").Category(BlockCategories.Theme).Icon("heading")
+            .Description("显示文章、页面或任何其他内容类型的标题。")
             .Attribute(BlockAttributeDefinition.WholeNumber("level", "级别", 2, 0, 6))
             .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到这篇"))
             .Content(BlockContent.None)
@@ -269,7 +288,8 @@ internal static class CoreBlocks
             .RenderWith<PostTitleBlock>());
 
         registry.Add("core/post-date", b => b
-            .Title("文章日期").Category(BlockCategories.Theme).Icon("calendar")
+            .Title("日期").Category(BlockCategories.Theme).Icon("calendar")
+            .Description("显示自定义日期。")
             .Attribute(BlockAttributeDefinition.Text("format", "日期格式（空为站点设置）"))
             .Attribute(BlockAttributeDefinition.Enum("displayType", ["date", "modified"], "显示", "date"))
             .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到这篇"))
@@ -278,7 +298,8 @@ internal static class CoreBlocks
             .RenderWith<PostDateBlock>());
 
         registry.Add("core/post-excerpt", b => b
-            .Title("文章摘要").Category(BlockCategories.Theme).Icon("paragraph")
+            .Title("摘要").Category(BlockCategories.Theme).Icon("paragraph")
+            .Description("显示文章的摘要。")
             .Attribute(BlockAttributeDefinition.WholeNumber("length", "截取字数", 120, 1, 1000))
             .Attribute(BlockAttributeDefinition.Text("moreText", "「阅读更多」文字"))
             .Content(BlockContent.None)
@@ -286,7 +307,8 @@ internal static class CoreBlocks
             .RenderWith<PostExcerptBlock>());
 
         registry.Add("core/post-featured-image", b => b
-            .Title("特色图").Category(BlockCategories.Theme).Icon("media")
+            .Title("文章特色图片").Category(BlockCategories.Theme).Icon("media")
+            .Description("显示文章的特色图片。")
             .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, "尺寸", "large"))
             .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到这篇"))
             .Content(BlockContent.None)

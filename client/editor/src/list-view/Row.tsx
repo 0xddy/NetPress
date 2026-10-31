@@ -137,7 +137,7 @@ export function Row({ row, index, flags, actions }: RowProps) {
       <td class="npe-lv__menu-cell" role="gridcell">
         <DropdownMenu
           icon="more-vertical"
-          label={`${row.title}的选项`}
+          label="选项"
           groups={() => actions.menu(row)}
           placement="bottom-end"
           toggleProps={{ size: "small", tabIndex: -1, onMouseDown: keepFocus }}

@@ -123,7 +123,7 @@ export function InlineToolbar(props: InlineToolbarProps) {
         aria-label="格式"
         style={{ top: `${top}px`, left: `${left}px` }}
       >
-        {button("strong", "加粗", <Icon name="bold" />)}
+        {button("strong", "粗体", <Icon name="bold" />)}
         {button("em", "斜体", <Icon name="italic" />)}
         {button("underline", "下划线", <span class="npe-it__glyph npe-it__glyph--u">U</span>)}
         {button("strike", "删除线", <span class="npe-it__glyph npe-it__glyph--s">S</span>)}

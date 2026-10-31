@@ -30,10 +30,10 @@ describe("检查器属性改动的播报", () => {
     expect(attributeSaid(image, PALETTE, "marginBottom", "sp-9")).toBe("下外边距：sp-9");
   });
 
-  it("样式变体用它的显示名，空是「默认」", () => {
+  it("样式变体用它的显示名，空是「缺省」", () => {
     const styled: BlockDefinition = { ...image, styles: [{ name: "frame", label: "描边" }] };
     expect(attributeSaid(styled, PALETTE, "style", "frame")).toBe("样式：描边");
-    expect(attributeSaid(styled, PALETTE, "style", null)).toBe("样式：默认");
+    expect(attributeSaid(styled, PALETTE, "style", null)).toBe("样式：缺省");
   });
 
   it("开关说开 / 关", () => {

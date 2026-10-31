@@ -111,7 +111,7 @@ export interface BlockDefinition {
   /** 登记的样式变体。 */
   readonly styles?: readonly BlockStyleModel[];
   readonly variations?: readonly BlockVariationModel[];
-  /** 下面这些来自 GET /blocks，本地镜像里没有。 */
+  /** 可选的显示说明与扩展元数据，宿主通过 GET /blocks 提供。 */
   readonly description?: string | null;
   readonly keywords?: readonly string[];
   readonly version?: number;
@@ -130,6 +130,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/paragraph",
     title: "段落",
+    description: "这是文字内容的基本要素，请以此为基础开始撰写。",
     category: "text",
     icon: "paragraph",
     attributes: {
@@ -141,6 +142,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/heading",
     title: "标题",
+    description: "介绍新章节并组织内容，以帮助访问者和搜索引擎了解您的内容结构。",
     category: "text",
     icon: "heading",
     attributes: {
@@ -154,6 +156,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/list",
     title: "列表",
+    description: "以特定顺序显示的有组织项目集合。",
     category: "text",
     icon: "list",
     attributes: {
@@ -165,6 +168,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/list-item",
     title: "列表项",
+    description: "列表中的单个项目。",
     category: "text",
     icon: "list",
     attributes: { text: richtext("文字") },
@@ -174,6 +178,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/quote",
     title: "引用",
+    description: "给引文提供视觉强调。「在引用其他人时我们也加强了自己的论述。」——胡里奥·科塔萨尔",
     category: "text",
     icon: "quote",
     attributes: {
@@ -186,6 +191,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/code",
     title: "代码",
+    description: "显示符合间距和制表符的代码片段。",
     category: "text",
     icon: "code",
     attributes: {
@@ -197,6 +203,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/image",
     title: "图片",
+    description: "插入图片用于视觉说明。",
     category: "media",
     icon: "media",
     attributes: {
@@ -226,7 +233,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/gallery",
-    title: "图集",
+    title: "图库",
+    description: "在相册中展示多张图片。",
     category: "media",
     icon: "gallery",
     attributes: {
@@ -239,6 +247,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/video",
     title: "视频",
+    description: "嵌入您媒体库中的视频或上传新的视频。",
     category: "media",
     icon: "video",
     attributes: {
@@ -255,6 +264,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/embed",
     title: "嵌入",
+    description: "添加可显示 Twitter 、 YouTube 等站点嵌入内容的区块。",
     category: "embed",
     icon: "embed",
     attributes: {
@@ -265,7 +275,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/separator",
-    title: "分隔线",
+    title: "分隔符",
+    description: "用水平分隔符在点子或章节之间创造分隔符。",
     category: "design",
     icon: "divider",
     attributes: {},
@@ -273,7 +284,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/html",
-    title: "HTML",
+    title: "自定义 HTML",
+    description: "添加自定义 HTML 代码并在编辑时进行预览。",
     category: "text",
     icon: "code",
     attributes: { html: { type: "string", title: "HTML", default: "" } },
@@ -281,7 +293,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/columns",
-    title: "多列",
+    title: "栏目",
+    description: "在多列中显示内容，并在每列中添加区块。",
     category: "design",
     icon: "columns",
     attributes: {
@@ -297,7 +310,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/column",
-    title: "栏",
+    title: "栏目",
+    description: "多栏区块中的一栏。",
     category: "design",
     icon: "columns",
     attributes: { width: { type: "string", title: "宽度", default: "" } },
@@ -306,7 +320,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/buttons",
-    title: "按钮组",
+    title: "多个按钮",
+    description: "使用一组按钮式的链接来提示访客进行操作。",
     category: "design",
     icon: "button",
     attributes: {},
@@ -315,6 +330,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/button",
     title: "按钮",
+    description: "通过按钮式的链接来提示访客进行操作。",
     category: "design",
     icon: "button",
     attributes: {
@@ -329,6 +345,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/table",
     title: "表格",
+    description: "在行和列中创建结构化内容以显示信息。",
     category: "text",
     icon: "table",
     attributes: {
@@ -340,7 +357,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/group",
-    title: "分组",
+    title: "组",
+    description: "在布局容器里收集区块。",
     category: "design",
     icon: "package",
     attributes: {

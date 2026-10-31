@@ -2,7 +2,30 @@
  * 区块编辑器外壳的令牌：取 WordPress 7.1 区块编辑器的数值（components / editor / interface 样式表与实测的计算样式，
  * 见 docs/plan/43-block-editor-wp.html）。外壳与部件的样式表只用这些变量，原始值只在这里出现。
  */
+@font-face {
+  font-family: Manrope;
+  src: url("../assets/fonts/manrope/Manrope-VariableFont_wght.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 :root {
+  /* 参考站 Twenty Twenty-Five 的画布排版，Manrope 授权见 fonts/manrope-OFL.txt。 */
+  --npa-wp-canvas-font: Manrope, sans-serif;
+  --npa-wp-canvas-text: #111;
+  --npa-wp-canvas-font-size: 22px;
+  --npa-wp-canvas-font-weight: 300;
+  --npa-wp-canvas-line-height: 1.4;
+  --npa-wp-canvas-letter-spacing: -0.1px;
+  --npa-wp-canvas-content-width: 645px;
+  --npa-wp-canvas-wide-width: 1340px;
+  --npa-wp-canvas-title-size: 48px;
+  --npa-wp-canvas-title-line-height: 1.125;
+  --npa-wp-canvas-title-gap: 32.16px;
+  --npa-wp-canvas-block-gap: 19.2px;
+  --npa-wp-shortcuts-title-size: 14.4px;
+  --npa-wp-key-background: #eee;
   /* 颜色 */
   --npa-wp-accent: #3858e9;
   --npa-wp-accent-hover: #2145e6;

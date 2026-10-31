@@ -41,7 +41,7 @@ export function attributeSaid(
   const title = SUPPORTS_TITLES[name] ?? schema?.title;
   if (title === undefined) return null;
   if (name === "style")
-    return `样式：${definition.styles?.find((style) => style.name === value)?.label ?? "默认"}`;
+    return `样式：${definition.styles?.find((style) => style.name === value)?.label ?? "缺省"}`;
   if (SPACING.includes(name))
     return `${title}：${value ? spacingLabel(palette, String(value)) : "无"}`;
   if (name === "align") return `对齐：${enumLabel("align", String(value ?? "none"))}`;

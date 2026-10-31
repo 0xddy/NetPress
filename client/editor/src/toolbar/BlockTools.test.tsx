@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { render } from "preact";
+import { act } from "preact/test-utils";
 import { TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
@@ -6,6 +8,7 @@ import { CORE_BLOCKS } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
 import { BlockTools } from "./BlockTools";
+import { DefaultAppender } from "./DefaultAppender";
 
 const THREE = {
   v: 1 as const,
@@ -65,6 +68,7 @@ afterEach(() => {
   mounts = [];
   document.body.querySelectorAll(".npe-c-popover").forEach((node) => node.remove());
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function button(root: ParentNode, label: string): HTMLButtonElement {
@@ -78,18 +82,93 @@ function click(root: ParentNode, label: string): void {
 }
 
 describe("区块工具栏（WordPress 式）", () => {
+  it("空段落聚焦才显示追加器，文档尺寸变化时更新位置与行高", async () => {
+    const { canvas, store, host, ui } = await setup(() => {});
+    render(null, ui);
+    canvas.setTree({
+      v: 1,
+      blocks: [{ id: "empty", type: "core/paragraph", attrs: { text: "" } }],
+    });
+    host.classList.add("npe-body");
+    host.append(ui);
+    const title = document.createElement("input");
+    host.prepend(title);
+    const style = document.createElement("style");
+    style.textContent = readFileSync("src/toolbar/wp-block-tools.css", "utf8");
+    document.head.append(style);
+    mounts.push(style);
+    const paragraph = canvas.view.dom.firstElementChild!;
+    let rect = new DOMRect(40, 120, 640, 32);
+    vi.spyOn(paragraph, "getBoundingClientRect").mockImplementation(() => rect);
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    let resize = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
+    act(() => {
+      render(
+        <DefaultAppender
+          store={store}
+          container={host}
+          onBrowseAll={() => {}}
+          announce={() => {}}
+        />,
+        ui,
+      );
+    });
+    const appender = ui.querySelector<HTMLElement>(".npe-appender")!;
+    expect(observe).toHaveBeenCalledWith(host);
+    expect(observe).toHaveBeenCalledWith(canvas.view.dom);
+    expect(appender.style.top).toBe("120px");
+    expect(appender.style.height).toBe("32px");
+    expect(getComputedStyle(appender).alignItems).toBe("flex-start");
+    title.focus();
+    expect(getComputedStyle(appender).visibility).toBe("hidden");
+    act(() => canvas.view.focus());
+    expect(getComputedStyle(appender).visibility).toBe("visible");
+    button(ui, "添加区块").focus();
+    expect(getComputedStyle(appender).visibility).toBe("visible");
+
+    // 短页容器保持原尺寸，只由文档的 ResizeObserver 通知重新测量。
+    rect = new DOMRect(40, 152, 640, 32);
+    act(() => resize());
+    expect(appender.style.top).toBe("152px");
+    rect = new DOMRect(40, 152, 640, 48);
+    act(() => resize());
+    expect(appender.style.height).toBe("48px");
+    title.focus();
+    expect(getComputedStyle(appender).visibility).toBe("hidden");
+    act(() => canvas.view.focus());
+    vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    act(() => click(ui, "添加区块"));
+    expect(button(ui, "添加区块").getAttribute("aria-expanded")).toBe("true");
+    expect(document.body.querySelector(".npe-quick")).not.toBeNull();
+    expect(getComputedStyle(appender).visibility).toBe("visible");
+    act(() => render(null, ui));
+    expect(disconnect).toHaveBeenCalled();
+    canvas.destroy();
+  });
+
   it("挂载后立即改变选区，格式按钮同步可用状态", async () => {
     const { canvas, ui } = await setup(
       (c) =>
         c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1))),
       true,
     );
-    expect(button(ui, "加粗").disabled).toBe(true);
+    expect(button(ui, "粗体").disabled).toBe(true);
     canvas.view.dispatch(
       canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, 1, 2)),
     );
     await flush();
-    expect(button(ui, "加粗").disabled).toBe(false);
+    expect(button(ui, "粗体").disabled).toBe(false);
   });
 
   it("重新挂载时仍响应 Ctrl K 请求，关闭后再次挂载不会重开", async () => {
@@ -188,7 +267,7 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(button(ui, "拖动").draggable).toBe(true);
     expect(ui.querySelectorAll(".npe-wbt__mover-btn")).toHaveLength(2);
     // 文字格式并进了工具栏，不再是单独浮着的一条
-    expect(ui.querySelector('[aria-label="加粗"]')).not.toBeNull();
+    expect(ui.querySelector('[aria-label="粗体"]')).not.toBeNull();
     expect(ui.querySelector('[aria-label="斜体"]')).not.toBeNull();
     expect(ui.querySelector('[aria-label="链接"]')).not.toBeNull();
     expect(ui.querySelector('[aria-label="选项"]')).not.toBeNull();
@@ -234,9 +313,9 @@ describe("区块工具栏（WordPress 式）", () => {
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, pos)));
     });
     expect(ui.querySelector(".npe-wbt__parent")).not.toBeNull();
-    click(ui, "选择分组");
+    click(ui, "选择组");
     await flush();
-    expect(said).toContain("已选中分组");
+    expect(said).toContain("已选中组");
     expect(canvas.view.state.selection.from).toBe(
       canvas.view.state.doc.content.size - canvas.view.state.doc.lastChild!.nodeSize,
     );
@@ -254,6 +333,6 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(toolbar.getAttribute("aria-label")).toBe("已选 2 个区块");
     expect(ui.querySelector(".npe-wbt__count")!.textContent).toBe("2 个区块");
     expect(ui.querySelector('[aria-label="组合"]')).not.toBeNull();
-    expect(ui.querySelector('[aria-label="加粗"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="粗体"]')).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import type { SelectOption, ThemePalette } from "./controls/types";
 import { enumOptions } from "./labels";
 
 export interface SupportsPanelsProps {
+  readonly sidebar?: boolean | undefined;
   readonly definition: BlockDefinition;
   readonly node: Node;
   readonly palette: ThemePalette;
@@ -69,7 +70,7 @@ export function StylePicker(props: {
 }) {
   const styles = props.definition.styles ?? [];
   if (styles.length === 0) return null;
-  const options = [{ name: "", label: "默认" }, ...styles];
+  const options = [{ name: "", label: "缺省" }, ...styles];
   const group = `${props.prefix}-style`;
   return (
     <div class="npe-styles" role="radiogroup" aria-label="样式">
@@ -100,9 +101,10 @@ export function SupportsPanels({
   palette,
   prefix,
   onChange,
+  sidebar = false,
 }: SupportsPanelsProps) {
   const supports = definition.supports;
-  const aligns = alignOptions(definition);
+  const aligns = sidebar ? null : alignOptions(definition);
   const hasStyles = (definition.styles?.length ?? 0) > 0;
   const hasColor = supports?.backgroundColor === true || supports?.textColor === true;
   const marginTop = supports?.margin?.includes("top") === true;
@@ -155,7 +157,6 @@ export function SupportsPanels({
               onChange={(value) => onChange("textColor", value)}
             />
           )}
-          {palette.colors.length > 0 && <span class="np-help">来自当前主题的调色板。</span>}
         </Box>
       )}
       {hasSpacing && (
@@ -190,7 +191,6 @@ export function SupportsPanels({
               onChange={(value) => onChange("marginBottom", value || null)}
             />
           )}
-          {palette.spacing.length === 0 && <span class="np-help">主题没有间距预设。</span>}
         </Box>
       )}
       {hasAdvanced && (
@@ -198,11 +198,10 @@ export function SupportsPanels({
           {supports?.anchor && (
             <TextControl
               id={`${prefix}-anchor`}
-              label="锚点"
+              label="HTML 锚点"
               value={text(node, "anchor")}
-              placeholder="例如 qinling"
               pattern="^[A-Za-z][A-Za-z0-9_-]*$"
-              help="页内链接用，只能是字母、数字、连字符。"
+              help="输入一两个词（无需空格）即可为此区块创建一个唯一网址，称为「锚点」。之后，您就可以直接链接至页面的此部分。"
               onChange={(value) =>
                 onChange("anchor", value === "" || isAnchor(value) ? value || null : null)
               }
@@ -211,7 +210,8 @@ export function SupportsPanels({
           {supportsClassName(definition) && (
             <TextControl
               id={`${prefix}-class`}
-              label="自定义类"
+              label="额外的 CSS 类"
+              help="多个类请用空格分开"
               value={text(node, "className")}
               onChange={(value) => onChange("className", value || null)}
             />

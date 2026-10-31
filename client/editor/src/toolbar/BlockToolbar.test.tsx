@@ -58,7 +58,7 @@ function click(root: ParentNode, label: string): void {
 }
 
 describe("区块工具栏", () => {
-  it("锚在当前块上：类型、上移下移、更多", async () => {
+  it("锚在当前块上：类型、上移下移、选项", async () => {
     const { ui, canvas, said } = await setup((c) =>
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4))),
     );
@@ -96,14 +96,14 @@ describe("区块工具栏", () => {
     expect(ui.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it("多选条：数量、包进分组、删除", async () => {
+  it("多选条：数量、组合、删除", async () => {
     const { ui, canvas } = await setup((c) =>
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1, 8))),
     );
     const toolbar = ui.querySelector('[role="toolbar"]')!;
     expect(toolbar.getAttribute("aria-label")).toBe("已选 3 个区块");
     expect(toolbar.textContent).toContain("3 个区块");
-    click(ui, "包进分组");
+    click(ui, "组合");
     await flush();
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks.map((b) => b.type)).toEqual([
       "core/group",
@@ -123,27 +123,38 @@ describe("区块工具栏", () => {
     );
     const types = () => docToTree(canvas.codec, canvas.view.state.doc).blocks.map((b) => b.type);
     expect(ui.querySelector('[role="toolbar"]')!.getAttribute("aria-label")).toBe("已选 2 个区块");
-    click(ui, "创建样板");
+    click(ui, "创建新样板");
     await flush();
-    const dialog = ui.querySelector("dialog")!;
-    expect(dialog.textContent).toContain("同步样板改一处、所有用到它的地方一起变。");
-    const sync = dialog.querySelector<HTMLInputElement>(".np-switch input")!;
+    const dialog = document.querySelector('.npe-pdlg[role="dialog"]')!;
+    expect(dialog.getAttribute("aria-label")).toBe("添加样板");
+    expect(dialog.textContent).toContain("在多个位置同步此图案。");
+    const sync = dialog.querySelector<HTMLInputElement>('input[role="switch"]')!;
     expect(sync.checked).toBe(true);
-    const submit = () => dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    expect(
+      [...dialog.querySelectorAll(".npe-pdlg__actions button")].map((b) => b.textContent),
+    ).toEqual(["取消", "添加"]);
+    const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     // 名称必填
-    submit();
+    submit.click();
     await flush();
-    expect(dialog.textContent).toContain("请填写名称");
+    expect(submit.disabled).toBe(true);
     expect(patterns.created).toEqual([]);
-    const name = dialog.querySelector<HTMLInputElement>(".np-input")!;
+    const name = [...dialog.querySelectorAll<HTMLInputElement>("input")].find(
+      (input) => input.labels?.[0]?.textContent === "显示名称",
+    )!;
     name.value = "页脚";
     name.dispatchEvent(new Event("input", { bubbles: true }));
-    const contact = [...dialog.querySelectorAll<HTMLLabelElement>(".np-check")].find(
-      (l) => l.textContent === "联系",
-    )!;
-    contact.querySelector("input")!.click();
+    const category = dialog.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    category.value = "联系";
+    category.dispatchEvent(new Event("input", { bubbles: true }));
     await flush();
-    submit();
+    const contact = [...dialog.querySelectorAll<HTMLButtonElement>('[role="option"]')].find(
+      (option) => option.textContent === "联系",
+    )!;
+    contact.click();
+    await flush();
+    expect(submit.disabled).toBe(false);
+    submit.click();
     await flush();
     expect(patterns.created).toMatchObject([
       { title: "页脚", synced: true, categories: ["contact"], blocks: [{ id: "a" }, { id: "b" }] },
@@ -151,7 +162,7 @@ describe("区块工具栏", () => {
     expect(types()).toEqual(["core/pattern-ref", "core/paragraph"]);
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[0]!.attrs).toEqual({ ref: 12 });
     expect(said).toContain("已创建同步样板「页脚」");
-    expect(ui.querySelector("dialog")).toBeNull();
+    expect(document.querySelector('.npe-pdlg[role="dialog"]')).toBeNull();
 
     // 选中的是引用块：编辑原样板（新标签页）、脱离同步
     expect(ui.querySelector('[role="toolbar"]')!.getAttribute("aria-label")).toBe("同步样板");
@@ -172,7 +183,7 @@ describe("区块工具栏", () => {
     expect(said).toContain("已脱离同步，换成了 2 个区块");
   });
 
-  it("原子只有静态类型标，没有变换菜单；更多里能删除", async () => {
+  it("原子只有静态类型标，没有变换菜单；选项里能删除", async () => {
     const { ui, canvas } = await setup((c) => {
       const separator = c.codec.definitions.get("core/separator")!;
       const node = c.schema.nodes.core_separator!.create();
@@ -180,11 +191,15 @@ describe("区块工具栏", () => {
       c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 3)));
       void separator;
     });
-    expect(ui.querySelector('[role="toolbar"]')!.getAttribute("aria-label")).toBe("分隔线");
-    expect(ui.querySelector('[aria-label="分隔线，变换为"]')).toBeNull();
-    expect(ui.querySelector('[aria-label="分隔线，包进"]')).not.toBeNull();
-    click(ui, "更多");
+    expect(ui.querySelector('[role="toolbar"]')!.getAttribute("aria-label")).toBe("分隔符");
+    expect(ui.querySelector('[aria-label="分隔符，变换为"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="分隔符，包进"]')).not.toBeNull();
+    click(ui, "选项");
     await flush();
+    const labels = [...ui.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
+    expect(labels.some((label) => label?.includes("创建副本"))).toBe(true);
+    expect(labels.some((label) => label?.includes("在之前添加"))).toBe(true);
+    expect(labels.some((label) => label?.includes("在之后添加"))).toBe(true);
     const remove = [...ui.querySelectorAll('[role="menuitem"]')].find((i) =>
       i.textContent?.includes("删除"),
     ) as HTMLElement;

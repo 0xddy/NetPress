@@ -87,7 +87,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
     };
   }, [body, store, view, titleHost]);
 
-  // 画布里的 Ctrl K 是链接（不让后台的命令面板也打开）；Esc 收起打字状态
+  // 画布里的 Ctrl K 是链接（不让后台的命令面板也打开）；导航键和 Esc 退出打字状态
   useEffect(() => {
     if (!body) return;
     const onKey = (event: KeyboardEvent) => {
@@ -104,7 +104,13 @@ export function Canvas({ canvasHost }: CanvasProps) {
         if (canFormat(view.state) || linkAt(view.state)) setLinkRequested(true);
         return;
       }
-      if (event.key === "Escape") setTyping(false);
+      // 导航可能没有独立的选区事务，在按键冒泡时直接退出打字状态。
+      if (
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(
+          event.key,
+        )
+      )
+        setTyping(false);
     };
     // 先让 ProseMirror 处理画布按键，再拦住后台的命令面板快捷键。
     body.addEventListener("keydown", onKey);

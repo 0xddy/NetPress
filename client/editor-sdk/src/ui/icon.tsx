@@ -71,7 +71,10 @@ export function WpIcon({ name, size = 24 }: { readonly name: string; readonly si
       aria-hidden="true"
       focusable="false"
     >
-      {icon.children.map((part, index) => h(part.tag, { key: index, ...part.attrs }))}
+      {icon.children.map((part, index) => {
+        const { fillRule, clipRule, ...attrs } = part.attrs;
+        return h(part.tag, { key: index, ...attrs, "fill-rule": fillRule, "clip-rule": clipRule });
+      })}
     </svg>
   );
 }

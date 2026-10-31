@@ -3,7 +3,7 @@
  * - `GET {apiBase}/patterns`：主题 / 插件登记的样板、用户样板（同步与否）与分类；一次编辑会话只取一次（第一次打开页签时）；
  * - `POST {apiBase}/blocks/render` 带 `tree`：整棵树的服务端预览（插入器里样板的缩略图），同样的树只渲染一次；
  * - `GET {apiBase}/content/pattern/{id}`：读原样板（「脱离同步」）；
- * - `POST {apiBase}/content/pattern`：创建样板（「创建样板」）；勾的分类还没有术语就先 `POST {apiBase}/terms/pattern-category` 建一个，建不了（没权限）就跳过那个分类。
+ * - `POST {apiBase}/content/pattern`：创建样板；分类通过既有术语接口创建或复用，失败时保留表单供重试。
  * 没有宿主（验证页、vitest）时用 nullPatternService：列表是空的，预览、读、建都失败，界面据此退化。测试里换成 testing.ts 的假服务。
  */
 import { ApiError, apiFetch, type Block, type BlockTree } from "@netpress/editor-sdk";
@@ -48,7 +48,7 @@ export interface NewPattern {
   readonly title: string;
   readonly synced: boolean;
   readonly blocks: readonly Block[];
-  /** 勾选的分类名。 */
+  /** 已有分类名（slug）或新输入的分类显示名称。 */
   readonly categories: readonly string[];
 }
 
@@ -181,26 +181,28 @@ export function createPatternService(
     }
   };
 
+  const list = () => {
+    if (current) return Promise.resolve(current);
+    // 带上正在编辑的类型：服务端去掉只给别的类型用的样板（WordPress 的 postTypes）
+    const query = options.contentType ? `?type=${encodeURIComponent(options.contentType)}` : "";
+    pending ??= request<unknown>(`/patterns${query}`).then(
+      (body) => {
+        current = readList(body);
+        pending = null;
+        notify();
+        return current;
+      },
+      (error: unknown) => {
+        pending = null;
+        throw error;
+      },
+    );
+    return pending;
+  };
+
   return {
     available: true,
-    list() {
-      if (current) return Promise.resolve(current);
-      // 带上正在编辑的类型：服务端去掉只给别的类型用的样板（WordPress 的 postTypes）
-      const query = options.contentType ? `?type=${encodeURIComponent(options.contentType)}` : "";
-      pending ??= request<unknown>(`/patterns${query}`).then(
-        (body) => {
-          current = readList(body);
-          pending = null;
-          notify();
-          return current;
-        },
-        (error: unknown) => {
-          pending = null;
-          throw error;
-        },
-      );
-      return pending;
-    },
+    list,
     loaded: () => current,
     subscribe(listener) {
       listeners.add(listener);
@@ -234,36 +236,35 @@ export function createPatternService(
       return readTree(body.body);
     },
     async create(pattern) {
+      await list();
       const termIds: number[] = [];
       const kept: string[] = [];
       for (const name of pattern.categories) {
-        const category = current?.categories.find((c) => c.name === name);
-        if (!category) continue;
-        let termId = category.termId;
-        if (termId === null) {
-          try {
-            const term = await request<{ id?: unknown }>(`/terms/${PATTERN_TAXONOMY}`, {
+        let category = current?.categories.find((c) => c.name === name || c.label === name);
+        if (!category || category.termId === null) {
+          const term = await request<{ id: number; slug: string; name: string }>(
+            `/terms/${PATTERN_TAXONOMY}`,
+            {
               method: "POST",
-              body: { name: category.label, slug: category.name },
-            });
-            termId = typeof term.id === "number" ? term.id : null;
-          } catch {
-            // 建不了术语（多半是没有管理分类的权限）：这个分类跳过，样板照样建
-            termId = null;
-          }
-          if (termId !== null && current) {
-            const id = termId;
+              body: { name: category?.label ?? name, ...(category ? { slug: category.name } : {}) },
+            },
+          );
+          const previous = category;
+          category = { name: term.slug, label: term.name, termId: term.id };
+          if (current) {
+            const saved = category;
             current = {
               ...current,
-              categories: current.categories.map((c) =>
-                c.name === name ? { ...c, termId: id } : c,
-              ),
+              categories: previous
+                ? current.categories.map((c) => (c === previous ? saved : c))
+                : [...current.categories, saved],
             };
           }
         }
-        if (termId === null) continue;
-        termIds.push(termId);
-        kept.push(name);
+        if (category.termId !== null && !termIds.includes(category.termId)) {
+          termIds.push(category.termId);
+          kept.push(category.name);
+        }
       }
       const created = await request<{ id?: unknown; title?: unknown; body?: unknown }>(
         "/content/pattern",

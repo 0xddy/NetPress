@@ -177,7 +177,7 @@ export function PatternListStatus({
     return (
       <div class="npe-ins-empty">
         <p class="npe-ins-empty__title">还没有样板</p>
-        <p>选中区块，在工具栏的「更多」里点「创建样板」。</p>
+        <p>选中区块，在工具栏的「选项」里点「创建新样板」。</p>
       </div>
     );
   return null;

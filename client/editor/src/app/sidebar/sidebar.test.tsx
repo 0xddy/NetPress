@@ -1,5 +1,5 @@
 import { render } from "preact";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas } from "../../canvas/create";
 import type { MountContext } from "../../context";
 import { CORE_BLOCKS } from "../../schema/definitions";
@@ -23,6 +23,7 @@ afterEach(() => {
   }
   mounts = [];
   window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 const context: MountContext = {
@@ -93,7 +94,7 @@ function Actions() {
   return ui.publishPanel !== null ? <PublishPanel /> : null;
 }
 
-async function setup(record: Partial<PostRecord> = {}) {
+async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData = data) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
@@ -105,7 +106,7 @@ async function setup(record: Partial<PostRecord> = {}) {
   const store = createStore(canvas, context);
   const post = createPostStore({
     context,
-    data,
+    data: pageData,
     initial: { ...emptyPost("posts"), id: 7, title: "研究用文章", ...record },
     getBody: () => ({ v: 1, blocks: [] }),
     replaceUrl: () => {},
@@ -114,7 +115,7 @@ async function setup(record: Partial<PostRecord> = {}) {
     store,
     ui: createUiStore({ sidebarOpen: true, sidebarTab: "post" }),
     post,
-    data,
+    data: pageData,
     context,
     notices: createNotices(),
     announce: () => {},
@@ -152,10 +153,22 @@ describe("设置栏的「文章」标签", () => {
     expect(texts(ui, ".npe-post-row__control .npe-c-button")).toEqual([
       "草稿",
       "立即",
-      "/研究用文章",
+      "研究用文章",
       "（未指定）",
       "默认模板",
       "开放",
+    ]);
+    expect(
+      [...ui.querySelectorAll(".npe-post-row__control .npe-c-button")].map((button) =>
+        button.getAttribute("aria-label"),
+      ),
+    ).toEqual([
+      "更改状态：草稿",
+      "更改日期：立即",
+      "更改链接：研究用文章",
+      "更改作者：（未指定）",
+      "模板选项：默认模板",
+      "更改讨论选项：开放",
     ]);
     // 分类目录面板：树形勾选 + 「添加分类」
     expect(texts(ui, ".npe-c-panel__toggle")).toContain("分类目录");
@@ -180,6 +193,7 @@ describe("设置栏的「文章」标签", () => {
     published.click();
     await flush();
     expect(app.post.current().status).toBe("published");
+    expect(status.getAttribute("aria-label")).toBe("更改状态：已发布");
 
     // 密码保护：勾上出密码框，选私密时清掉密码
     const guard = popover.querySelector<HTMLInputElement>(".npe-sb-checkbox__input")!;
@@ -194,10 +208,30 @@ describe("设置栏的「文章」标签", () => {
     await flush();
     expect(app.post.current().status).toBe("private");
     expect(app.post.current().password).toBeNull();
+    popover.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush();
+    expect(document.querySelector(".npe-c-popover")).toBeNull();
+    expect(document.activeElement).toBe(status);
   });
 
   it("勾上分类就记进 terms；「区块」标签是区块卡加属性面板", async () => {
-    const { app, ui } = await setup();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [] }))));
+    const { app, ui } = await setup(
+      {},
+      {
+        ...data,
+        taxonomies: [
+          ...data.taxonomies,
+          { name: "tag", label: "标签", itemLabel: "标签", hierarchical: false, canCreate: true },
+        ],
+      },
+    );
+    const tagLabel = ui.querySelector<HTMLLabelElement>(".npe-tokens > label")!;
+    const tagInput = ui.querySelector<HTMLInputElement>(".npe-tokens__input")!;
+    expect(tagLabel.textContent).toBe("添加标签");
+    expect(tagLabel.htmlFor).toBe(tagInput.id);
+    expect(tagInput.labels?.[0]).toBe(tagLabel);
+    expect(ui.querySelector(".npe-tokens .npe-sb-help")?.textContent).toBe("用逗号或回车分隔。");
     const box = ui.querySelectorAll<HTMLInputElement>(
       ".npe-terms__item .npe-sb-checkbox__input",
     )[1]!;
@@ -226,7 +260,31 @@ describe("设置栏的「文章」标签", () => {
   });
 
   it("「发布前检查」面板：取消在左、发布在右，底下是「总是显示发布前检查。」", async () => {
-    const { app, ui } = await setup();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockImplementation(
+          async (url, init) =>
+            new Response(
+              JSON.stringify(
+                init?.method === "POST" || String(url).endsWith("/3")
+                  ? { id: 3, name: "研究", parentId: null }
+                  : { items: [] },
+              ),
+            ),
+        ),
+    );
+    const { app, ui } = await setup(
+      {},
+      {
+        ...data,
+        taxonomies: [
+          ...data.taxonomies,
+          { name: "tag", label: "标签", itemLabel: "标签", hierarchical: false, canCreate: true },
+        ],
+      },
+    );
     app.ui.set({ publishPanel: "pre" });
     await flush();
     expect(ui.querySelector(".npe-publish-panel__header-cancel .npe-c-button")?.textContent).toBe(
@@ -242,11 +300,38 @@ describe("设置栏的「文章」标签", () => {
     expect(texts(ui, ".npe-publish-panel .npe-c-panel__toggle")).toEqual([
       "可见性：公开",
       "发布：立即",
-      "建议：指派一个分类",
+      "推荐：添加标签",
     ]);
     expect(
       ui.querySelector(".npe-publish-panel__footer .npe-sb-checkbox__label")?.textContent,
     ).toBe("总是显示发布前检查。");
+    expect(ui.querySelector(".npe-publish-panel__prepublish p")?.textContent).toBe(
+      "请在发布前再次检查您的设置。",
+    );
+    expect(ui.querySelectorAll(".npe-publish-panel__header .npe-c-button.is-compact")).toHaveLength(
+      2,
+    );
+    const recommendation = ui.querySelectorAll<HTMLButtonElement>(
+      ".npe-publish-panel .npe-c-panel__toggle",
+    )[2]!;
+    recommendation.click();
+    await flush();
+    expect(ui.querySelector(".npe-publish-panel__recommendation")?.textContent).toBe(
+      "标签可以帮助用户和搜索引擎导航您的站点并找到内容。请添加几个关键词来描述您的文章。",
+    );
+    const tag = ui.querySelector<HTMLInputElement>(".npe-publish-panel .npe-tokens__input")!;
+    tag.value = "研究";
+    tag.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    tag.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(() => expect(app.post.current().terms.tag).toEqual([3]));
+    await vi.waitFor(() =>
+      expect(ui.querySelector(".npe-tokens__token")?.textContent).toContain("研究"),
+    );
+    expect(texts(ui, ".npe-publish-panel .npe-c-panel__toggle")).toEqual([
+      "可见性：公开",
+      "发布：立即",
+    ]);
   });
 
   it("「发布之后」面板：标题是链接，给出地址、复制与「添加新文章」", async () => {

@@ -90,11 +90,11 @@ describe("行内格式工具栏", () => {
     draw(item, 0);
     const toolbar = find(item, "[role=toolbar]");
     expect(toolbar.getAttribute("aria-label")).toBe("格式");
-    const bold = find(item, '[aria-label="加粗"]');
+    const bold = find(item, '[aria-label="粗体"]');
     expect(bold.getAttribute("aria-pressed")).toBe("false");
     click(bold);
     expect(html(item)).toBe("<strong>一二</strong>三四");
-    expect(find(item, '[aria-label="加粗"]').getAttribute("aria-pressed")).toBe("true");
+    expect(find(item, '[aria-label="粗体"]').getAttribute("aria-pressed")).toBe("true");
   });
 
   it("Ctrl K（linkRequest 加一）开链接浮层，应用后加上链接", () => {

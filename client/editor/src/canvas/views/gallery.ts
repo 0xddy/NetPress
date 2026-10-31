@@ -122,7 +122,7 @@ export class GalleryView implements NodeView {
       actions.push({ label: "选择图片", primary: true, onClick: () => void this.pick() });
     if (media.canUpload) actions.push({ label: "上传", onClick: () => this.input.click() });
     const hint = actions.length === 0 ? "在右侧检查器里加图片。" : "也可以把几张图一起拖进来。";
-    return placeholderBox({ icon: "gallery", title: "图集", hint, actions });
+    return placeholderBox({ icon: "gallery", title: "图库", hint, actions });
   }
 
   /** 一个媒体的格子。 */

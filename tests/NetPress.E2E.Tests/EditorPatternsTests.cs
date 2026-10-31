@@ -47,14 +47,36 @@ public sealed class EditorPatternsTests(HostFixture host) : E2EFlow(host)
             "aria-label", "段落：更改区块类型或样式", new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
         await page.Locator(".npe-wbt button[aria-label=选项]").ClickAsync();
         await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "创建新样板" }).ClickAsync();
-        var dialog = page.Locator("dialog.npe-pdlg[open]");
+        var dialog = page.Locator(".npe-pdlg[role=dialog]");
         await ExpectVisibleAsync(dialog);
-        await dialog.Locator("input[type=text]").FillAsync("联系方式 " + title);
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Heading)).ToHaveTextAsync("添加样板");
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "添加", Exact = true })).ToBeDisabledAsync();
+        await dialog.GetByRole(AriaRole.Textbox, new LocatorGetByRoleOptions { Name = "显示名称", Exact = true }).FillAsync("联系方式 " + title);
+        var category = "参考分类" + title;
+        await dialog.GetByRole(AriaRole.Combobox).FillAsync(category);
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(dialog).ToContainTextAsync(category);
+        await Assertions.Expect(dialog).ToHaveCSSAsync("opacity", "1");
+        var box = (await dialog.BoundingBoxAsync())!;
+        Assert.InRange(box.Width, 399, 401);
         await dialog.Locator("button[type=submit]").ClickAsync();
         await Assertions.Expect(dialog).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
         var reference = page.Locator(".npe-plugin[data-block='core/pattern-ref']");
         await Assertions.Expect(reference).ToContainTextAsync(contact, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await Assertions.Expect(page.Locator(".npe-doc > p", new PageLocatorOptions { HasText = contact })).ToHaveCountAsync(0);
+        var categorySaved = await page.EvaluateAsync<bool>(
+            """
+            async ([title, category]) => {
+              const patterns = await (await fetch('/api/v1/patterns')).json();
+              const pattern = patterns.items.find(item => item.title === title);
+              const terms = await (await fetch('/api/v1/terms/pattern-category?search=' + encodeURIComponent(category))).json();
+              const term = terms.items.find(item => item.name === category);
+              const content = await (await fetch('/api/v1/content/pattern/' + pattern.id)).json();
+              return content.terms['pattern-category'].includes(term.id);
+            }
+            """,
+            new[] { "联系方式 " + title, category });
+        Assert.True(categorySaved, "输入的新分类应保存为术语并关联到样板。");
 
         // —— 步骤：发布，前台引用展开成样板内容，主题样板的副本也在 ——
         await PublishAsync(page);

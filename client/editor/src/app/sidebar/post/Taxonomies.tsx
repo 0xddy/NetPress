@@ -3,7 +3,7 @@
  * 分层的是一列勾选框加「添加分类」表单；平铺的是标记输入（打字出候选、逗号或回车成一个标记）加「最常用」。
  * 选中的术语记在 `post.terms[分类法]`，改了就 `app.post.edit({ terms })`。
  */
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import { PanelBody } from "../../components/PanelBody";
@@ -11,6 +11,7 @@ import { useApp, usePost } from "../../services";
 import type { TaxonomyInfo, TermOption } from "../../data";
 import { CheckboxControl, SelectControl, TextControl } from "../controls/controls";
 import { createTerm, mostUsedTerms, searchTerms, termsByIds, type Term } from "./terms";
+import "./post.css";
 
 /** 搜索的防抖（同 WP 的 250ms）。 */
 const DELAY = 250;
@@ -189,6 +190,7 @@ export function HierarchicalTerms({ taxonomy }: { readonly taxonomy: TaxonomyInf
 
 /** 平铺分类法：标记输入 + 最常用。 */
 export function FlatTerms({ taxonomy }: { readonly taxonomy: TaxonomyInfo }) {
+  const inputId = useId();
   const app = useApp();
   // 订阅：改了选中项要重画
   usePost(app.post);
@@ -199,21 +201,31 @@ export function FlatTerms({ taxonomy }: { readonly taxonomy: TaxonomyInfo }) {
   const input = useRef<HTMLInputElement>(null);
   const current = selectedOf(app.post.current().terms, taxonomy.name);
 
-  // 打开时把已选的 ID 变成名字，再取「最常用」
+  // 发布前检查和文章侧栏共用选中项，外部修改后也要解析新的名称。
   useEffect(() => {
     let alive = true;
     if (current.length > 0) {
       void termsByIds(app.context, taxonomy.name, current).then((found) => {
-        if (alive) setNames(new Map(found.map((term) => [term.id, term.name])));
+        if (alive)
+          setNames(
+            (previous) =>
+              new Map([...previous, ...found.map((term) => [term.id, term.name] as const)]),
+          );
       });
     }
+    return () => {
+      alive = false;
+    };
+  }, [app.context, taxonomy.name, current]);
+
+  useEffect(() => {
+    let alive = true;
     void mostUsedTerms(app.context, taxonomy.name).then((found) => {
       if (alive) setMostUsed(found);
     });
     return () => {
       alive = false;
     };
-    // 只在挂载时取一次（后面新加的标记名字自己记着）
   }, [app.context, taxonomy.name]);
 
   // 打字出候选
@@ -279,9 +291,12 @@ export function FlatTerms({ taxonomy }: { readonly taxonomy: TaxonomyInfo }) {
     }
   };
 
-  const listId = `npe-tokens-${taxonomy.name}`;
+  const listId = `${inputId}-suggestions`;
   return (
     <div class="npe-tokens">
+      <label class="npe-sb-label" for={inputId}>
+        添加{taxonomy.itemLabel}
+      </label>
       <div class="npe-tokens__box" onClick={() => input.current?.focus()}>
         {current.map((id) => (
           <span class="npe-tokens__token" key={id}>
@@ -297,13 +312,13 @@ export function FlatTerms({ taxonomy }: { readonly taxonomy: TaxonomyInfo }) {
           </span>
         ))}
         <input
+          id={inputId}
           ref={input}
           class="npe-tokens__input"
           type="text"
           role="combobox"
           aria-expanded={suggestions.length > 0}
           aria-controls={listId}
-          aria-label={`添加${taxonomy.itemLabel}`}
           value={query}
           onInput={(event) => setQuery(event.currentTarget.value)}
           onKeyDown={onKeyDown}

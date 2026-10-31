@@ -76,9 +76,12 @@ public sealed class ShellHostTests
             cancellationToken: Ct);
 
         var retirements = new List<Task<ShellRetireReport>>();
+        var requestsStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reloads = Task.Run(
             async () =>
             {
+                // 先启动请求，避免线程池在工作任务开始前就跑完全部切换。
+                await requestsStarted.Task.WaitAsync(Ct);
                 for (var i = 0; i < 20; i++)
                 {
                     var result = await site.ReloadAsync(i % 2 == 0 ? [typeof(BetaPlugin)] : [typeof(AlphaPlugin), typeof(BetaPlugin)], Ct);
@@ -94,6 +97,7 @@ public sealed class ShellHostTests
             {
                 while (!reloads.IsCompleted)
                 {
+                    requestsStarted.TrySetResult();
                     var response = await site.SendAsync("/anything", Ct);
                     Assert.Equal(200, response.StatusCode);
                     Assert.StartsWith("shell ", response.Body, StringComparison.Ordinal);

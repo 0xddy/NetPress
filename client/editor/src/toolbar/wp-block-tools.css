@@ -472,6 +472,18 @@
   pointer-events: none;
 }
 
+/* 空段落聚焦后才显示行内「+」，与段落顶边对齐；打开插入器或键盘移到按钮时继续显示。 */
+.npe-appender.is-inline {
+  align-items: flex-start;
+  visibility: hidden;
+}
+
+.npe-body:has(.npe-doc:focus > .npe-selected:last-child) .npe-appender.is-inline,
+.npe-appender.is-inline:focus-within,
+.npe-appender.is-inline:has(.npe-appender__btn.is-pressed) {
+  visibility: visible;
+}
+
 .npe-appender__line {
   flex: 1 1 auto;
   padding: 0;

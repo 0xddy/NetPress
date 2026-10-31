@@ -35,10 +35,10 @@ function DocumentTools() {
       >
         <Button
           class="npe-header__inserter-toggle"
-          variant="primary"
+          variant={ui.secondary === "inserter" ? undefined : "primary"}
           size="compact"
           icon="plus"
-          label={ui.secondary === "inserter" ? "关闭区块插入器" : "区块插入器"}
+          label="区块插入器"
           showTooltip
           pressed={ui.secondary === "inserter"}
           aria-expanded={ui.secondary === "inserter"}

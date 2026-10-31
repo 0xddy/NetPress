@@ -27,8 +27,8 @@ const MORE_FORMATS: readonly {
   readonly key?: string;
 }[] = [
   { mark: "underline", label: "下划线", key: "Ctrl+U" },
-  { mark: "code", label: "行内代码", key: "Ctrl+E" },
-  { mark: "strike", label: "删除线", key: "Ctrl+Shift+X" },
+  { mark: "code", label: "行内代码", key: "Shift+Alt+X" },
+  { mark: "strike", label: "删除线", key: "Shift+Alt+D" },
   { mark: "mark", label: "高亮" },
   { mark: "sup", label: "上标" },
   { mark: "sub", label: "下标" },
@@ -108,7 +108,7 @@ export function BlockFormats({
   return (
     <ToolbarGroup class="npe-wbt__group--formats">
       <ToolbarButton
-        label="加粗"
+        label="粗体"
         shortcut="Ctrl+B"
         icon="format-bold"
         pressed={active("strong")}

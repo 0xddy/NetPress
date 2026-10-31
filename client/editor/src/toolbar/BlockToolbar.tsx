@@ -1,7 +1,7 @@
 /**
- * 区块工具栏（E3）：浮在当前区块左上方——类型（点开变换 / 包进）、上移下移、对齐 / 宽度、更多。
- * 多选时换成多选条（E1）：数量、上移下移、包进分组、创建样板、删除。
- * 「更多」与多选条里的「创建样板」打开 CreatePatternDialog（有宿主才有）。
+ * 区块工具栏（E3）：浮在当前区块左上方——类型（点开变换 / 包进）、上移下移、对齐 / 宽度、选项。
+ * 多选时换成多选条（E1）：数量、上移下移、组合、创建新样板、删除。
+ * 「选项」与多选条里的「创建新样板」打开 CreatePatternDialog（有宿主才有）。
  */
 import type { Command } from "prosemirror-state";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
@@ -50,7 +50,7 @@ export interface BlockToolbarProps {
   readonly container: HTMLElement | null;
   readonly announce: (text: string) => void;
   /**
-   * 打开「创建样板」：外壳给了就交给外壳画对话框（工具栏会随焦点进出卸掉，对话框不能挂在它里面）；
+   * 打开「创建新样板」：外壳给了就交给外壳画对话框（工具栏会随焦点进出卸掉，对话框不能挂在它里面）；
    * 不给就在工具栏自己里面画（单测）。
    */
   readonly onCreatePattern?:
@@ -173,13 +173,13 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
             onClick={() => run(moveBlocks(1), "已下移")}
           />
           <IconButton
-            label="包进分组"
+            label="组合"
             icon="package"
             disabled={!can(wrapBlocks(codec, "core/group"))}
             onClick={() => run(wrapBlocks(codec, "core/group"), "已包进分组")}
           />
           {openCreate && (
-            <IconButton label="创建样板" icon="layout" haspopup="dialog" onClick={openCreate} />
+            <IconButton label="创建新样板" icon="layout" haspopup="dialog" onClick={openCreate} />
           )}
           <IconButton
             label="删除"
@@ -218,7 +218,7 @@ interface SingleProps {
   readonly can: (command: Command) => boolean;
   readonly copy: () => void;
   readonly copyHtml: () => void;
-  /** 打开「创建样板」；没有宿主时不给（「更多」里不列）。 */
+  /** 打开「创建新样板」；没有宿主时不给（「选项」里不列）。 */
   readonly createPattern?: (() => void) | undefined;
   readonly announce: (text: string) => void;
 }
@@ -276,7 +276,7 @@ function SingleToolbar({
   const moreItems: MenuItem[] = [
     {
       id: "before",
-      label: "在前面插入",
+      label: "在之前添加",
       icon: "chevron-up",
       kbd: "Ctrl Alt T",
       disabled: !can(insertParagraph("before")),
@@ -284,7 +284,7 @@ function SingleToolbar({
     },
     {
       id: "after",
-      label: "在后面插入",
+      label: "在之后添加",
       icon: "chevron-down",
       kbd: "Ctrl Alt Y",
       disabled: !can(insertParagraph("after")),
@@ -294,7 +294,7 @@ function SingleToolbar({
     { id: "copy", label: "复制", icon: "copy", kbd: "Ctrl C", onSelect: copy },
     {
       id: "duplicate",
-      label: "重复一份",
+      label: "创建副本",
       icon: "plus",
       kbd: "Ctrl Shift D",
       onSelect: () => run(duplicateBlocks, "已重复一份"),
@@ -305,7 +305,7 @@ function SingleToolbar({
   if (createPattern)
     moreItems.push(SEPARATOR, {
       id: "pattern",
-      label: "创建样板",
+      label: "创建新样板",
       icon: "layout",
       onSelect: createPattern,
     });
@@ -379,7 +379,7 @@ function SingleToolbar({
           openLink={setLinkEdit}
         />
       )}
-      <DropMenu label="更多" icon="more-v" items={moreItems} align="end" onClose={focus} />
+      <DropMenu label="选项" icon="more-v" items={moreItems} align="end" onClose={focus} />
       {linkEdit && (
         <LinkPopover
           store={store}

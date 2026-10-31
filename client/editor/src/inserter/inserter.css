@@ -92,7 +92,7 @@
   display: flex;
   align-items: center;
   height: var(--npa-wpi-search-height);
-  padding: 0 4px 0 8px;
+  padding: 0 8px;
   border-radius: var(--npa-wp-r-xs);
   box-shadow: var(--npa-wpi-ring-input);
   background: var(--npa-wp-surface);
@@ -267,6 +267,11 @@
 
 .npe-ins-empty p {
   margin: 0 0 8px;
+}
+
+.npe-ins-empty.is-search {
+  padding: 48px 32px;
+  color: var(--npa-wp-text);
 }
 
 .npe-ins-empty__title {
