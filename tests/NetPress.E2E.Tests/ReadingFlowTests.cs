@@ -193,13 +193,22 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(after.Page.Locator("footer .privacy-policy-link")).ToHaveCountAsync(0);
     }
 
-    /// <summary>在「阅读」设置页上设一组值并保存；页面用下拉里的标题挑，<see langword="null"/> 表示「— 选择 —」。</summary>
+    /// <summary>在「阅读」设置页上设一组值并保存；首页为空时使用最新文章，静态页面按下拉里的标题选择。</summary>
     private static async Task SaveReadingAsync(IPage page, string? frontPage, string? postsPage, int postsPerPage, bool searchEngineVisible)
     {
         await page.GotoAsync("/admin/settings/reading");
         await page.CheckAsync(frontPage is null ? "input[name=frontPage][value=posts]" : "input[name=frontPage][value=page]");
-        await page.SelectOptionAsync("#np-front-page", new SelectOptionValue { Label = frontPage ?? NoPage });
-        await page.SelectOptionAsync("#np-posts-page", new SelectOptionValue { Label = postsPage ?? NoPage });
+        if (frontPage is not null)
+        {
+            await page.SelectOptionAsync("#np-front-page", new SelectOptionValue { Label = frontPage });
+            await page.SelectOptionAsync("#np-posts-page", new SelectOptionValue { Label = postsPage ?? NoPage });
+        }
+        else
+        {
+            // 最新文章模式沿用 WP 行为，静态页面下拉禁用，保存时保留原选择。
+            await Assertions.Expect(page.Locator("#np-front-page")).ToBeDisabledAsync();
+            await Assertions.Expect(page.Locator("#np-posts-page")).ToBeDisabledAsync();
+        }
         await page.FillAsync("#np-posts-per-page", postsPerPage.ToString(CultureInfo.InvariantCulture));
         await page.SetCheckedAsync("input[name=discourageSearch]", !searchEngineVisible);
         await SubmitAsync(page);
