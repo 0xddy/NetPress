@@ -66,7 +66,7 @@ export interface EditorPageData {
   };
   readonly taxonomies: readonly TaxonomyInfo[];
   readonly templates: readonly TemplateOption[];
-  /** 能改作者时给候选；不能改时空。 */
+  /** 能改作者时给候选，否则只给当前署名。 */
   readonly authors: readonly AuthorOption[];
   /** 父级的候选（类型支持层级时；自己与自己的子孙不在里面）。 */
   readonly parents?: readonly ParentOption[] | undefined;
@@ -93,6 +93,8 @@ export interface EditorPageData {
     readonly new: string;
     /** 编辑地址模板，`{id}` 换成内容 ID（新建保存后改地址栏用）。 */
     readonly edit: string;
+    /** 按当前站点规则预览标题生成的可用别名。 */
+    readonly samplePermalink?: string;
     /** 切换到经典编辑器（当前地址加 ?editor=classic）；只用区块编辑器的类型为 null。 */
     readonly classic: string | null;
     /** 修订页地址模板，`{id}` 换成内容 ID；类型不支持修订时为 null。 */

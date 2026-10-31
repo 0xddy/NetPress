@@ -107,6 +107,8 @@ public static class BlockEditorPage
         }
 
         var authors = new JsonArray();
+        var selectedAuthor = m.Input.AuthorId ?? m.Existing?.AuthorId;
+        var includesAuthor = false;
         if (m.CanChangeAuthor)
         {
             foreach (var option in m.Authors)
@@ -114,8 +116,14 @@ public static class BlockEditorPage
                 if (long.TryParse(option.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var authorId))
                 {
                     authors.Add(new JsonObject { ["id"] = authorId, ["name"] = option.Label });
+                    includesAuthor |= authorId == selectedAuthor;
                 }
             }
+        }
+
+        if (!includesAuthor && selectedAuthor is { } selectedId)
+        {
+            authors.Add(new JsonObject { ["id"] = selectedId, ["name"] = m.AuthorName ?? $"#{selectedId.ToString(CultureInfo.InvariantCulture)}" });
         }
 
         var supports = new JsonArray();
@@ -164,6 +172,7 @@ public static class BlockEditorPage
                 ["new"] = AdminPaths.ContentNew(type.Name),
                 ["edit"] = AdminPaths.ContentEdit(type.Name, 0).Replace("/0", "/{id}", StringComparison.Ordinal),
                 ["classic"] = type.BlockEditorOnly ? null : basePath + "?editor=classic",
+                ["samplePermalink"] = Endpoints.ContentEditEndpoints.SamplePermalinkPath,
                 ["revisions"] = type.Has(ContentFeature.Revisions) ? AdminPaths.ContentRevisions(type.Name, 0).Replace("/0/", "/{id}/", StringComparison.Ordinal) : null,
                 ["patterns"] = input.CanManagePatterns ? AdminPaths.ContentList(PatternContent.Type) : null,
             },

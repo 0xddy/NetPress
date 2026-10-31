@@ -202,7 +202,10 @@ export function createPostStore(options: PostStoreOptions): PostStore {
   let fieldsProvider: (() => Promise<FieldsResult>) | null = null;
   let bodyGeneration = 0;
   let state: PostState = {
-    record: options.initial,
+    record:
+      options.initial.id === null && options.initial.authorId === null
+        ? { ...options.initial, authorId: context.user.id }
+        : options.initial,
     edits: {},
     bodyDirty: false,
     saving: null,

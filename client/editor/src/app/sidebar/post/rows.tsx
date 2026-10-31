@@ -4,7 +4,7 @@
  * 状态与可见性、发布时间、别名、作者、模板、讨论、父级、排序。改动都走 `app.post.edit(...)`，不立刻保存。
  */
 import type { ComponentChildren } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import { Popover } from "../../components/Popover";
@@ -245,25 +245,53 @@ export function ScheduleRow() {
   );
 }
 
+/** 与内容存储在标题无法生成别名时采用的缺省值一致。 */
+const UNTITLED_SLUG = "untitled";
+
 /** 别名（固定链接的最后一段）。 */
 export function SlugRow() {
   const app = useApp();
   usePost(app.post);
   const post = app.post.current();
-  const slug = decodeSlug(post.slug) || cleanForSlug(post.title) || "";
+  const [sample, setSample] = useState<{ title: string; slug: string } | null>(null);
+  const { title } = post;
+  const savedSlug = app.post.get().record.slug;
+  const explicitSlug = decodeSlug(post.slug || savedSlug);
+  const sampleUrl = app.data.urls.samplePermalink;
+  useEffect(() => {
+    if (explicitSlug || !sampleUrl) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const body = new URLSearchParams({ type: app.data.type.name, title });
+      if (!title.trim()) body.set("slug", UNTITLED_SLUG);
+      try {
+        const response = await fetch(sampleUrl, {
+          method: "POST",
+          body,
+          headers: { [app.context.csrf.header]: app.context.csrf.token },
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const result = (await response.json()) as { slug: string };
+        if (!controller.signal.aborted) setSample({ title, slug: result.slug || UNTITLED_SLUG });
+      } catch {
+        // 离线时仍显示标题预览，保存时由服务端生成最终别名。
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [app, explicitSlug, sampleUrl, title]);
+  const slug =
+    explicitSlug || (sample?.title === title && sample.slug) || cleanForSlug(title) || UNTITLED_SLUG;
   const link = permalinkPreview(app.data.permalink, slug);
   return (
     <PostRow label="别名" value={slug} accessibleLabel={`更改链接：${slug}`} title="别名">
       {() => (
         <>
           <p class="npe-sb-help npe-post-slug__help">自定义固定链接的最后部分。</p>
-          <TextControl
-            label="别名"
-            hideLabel
-            value={slug}
-            onChange={(value) => app.post.edit({ slug: value })}
-            onBlur={(value) => app.post.edit({ slug: cleanForSlug(value) })}
-          />
+          <SlugInput slug={slug} />
           {link && (
             <p class="npe-post-slug__link">
               固定链接：
@@ -279,6 +307,27 @@ export function SlugRow() {
   );
 }
 
+/** 打开输入框只展示建议值；实际输入后才写入自定义别名。 */
+function SlugInput({ slug }: { readonly slug: string }) {
+  const app = useApp();
+  const [input, setInput] = useState<string | null>(null);
+  return (
+    <TextControl
+      label="别名"
+      hideLabel
+      value={input ?? slug}
+      onChange={(value) => {
+        setInput(value);
+        app.post.edit({ slug: value });
+      }}
+      onBlur={(value) => {
+        if (input !== null) app.post.edit({ slug: cleanForSlug(value) });
+        setInput(null);
+      }}
+    />
+  );
+}
+
 /** 作者。 */
 export function AuthorRow() {
   const app = useApp();
@@ -286,11 +335,20 @@ export function AuthorRow() {
   const post = app.post.current();
   const authors = app.data.authors;
   const current = authors.find((author) => author.id === post.authorId);
+  const name = current?.name ?? "（未指定）";
+  if (!app.data.can.editOthers || authors.length === 0) {
+    return (
+      <div class="npe-post-row">
+        <span class="npe-post-row__label">作者</span>
+        <span class="npe-post-row__control">{name}</span>
+      </div>
+    );
+  }
   return (
     <PostRow
       label="作者"
-      value={current?.name ?? "（未指定）"}
-      accessibleLabel={`更改作者：${current?.name ?? "（未指定）"}`}
+      value={name}
+      accessibleLabel={`更改作者：${name}`}
       title="作者"
     >
       {() => (
@@ -423,9 +481,7 @@ export function PostRows({ app }: { readonly app: AppServices }) {
       <StatusRow />
       <ScheduleRow />
       {app.data.permalink && <SlugRow />}
-      {supports.includes("author") && app.data.can.editOthers && app.data.authors.length > 0 && (
-        <AuthorRow />
-      )}
+      {supports.includes("author") && <AuthorRow />}
       {app.data.templates.length > 0 && <TemplateRow />}
       {supports.includes("comments") && <DiscussionRow />}
       {supports.includes("hierarchy") && (app.data.parents?.length ?? 0) > 0 && <ParentRow />}

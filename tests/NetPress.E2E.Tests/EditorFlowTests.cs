@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -10,6 +11,54 @@ namespace NetPress.E2E.Tests;
 /// </summary>
 public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
 {
+    [Fact]
+    public async Task 新建文章默认当前作者_发布自动别名_保存手工别名()
+    {
+        Ready();
+        await using var session = await SignInAsync();
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+        var me = await page.EvaluateAsync<JsonElement>("async () => (await fetch('/api/v1/me')).json()");
+        var authorName = me.GetProperty("displayName").GetString();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var title = $"Editor Defaults {suffix}";
+        var slug = $"editor-defaults-{suffix}";
+
+        // 从文章列表点「写文章」，在默认的经典编辑器里切到区块编辑器。
+        await page.GotoAsync("/admin/content/post");
+        await page.Locator(".np-page-head__actions a[href='/admin/content/post/new']").ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "切换到区块编辑器" }).ClickAsync();
+        await ExpectVisibleAsync(page.GetByRole(AriaRole.Button, new() { Name = $"更改作者：{authorName}", Exact = true }));
+        var slugButton = page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^更改链接：") });
+        await Assertions.Expect(slugButton).ToHaveTextAsync("untitled");
+        await slugButton.ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "别名" });
+        var slugInput = dialog.GetByRole(AriaRole.Textbox, new() { Name = "别名" });
+        await Assertions.Expect(slugInput).ToHaveValueAsync("untitled");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "关闭" }).ClickAsync();
+        await FillTitleAsync(page, title);
+        await Assertions.Expect(slugButton).ToHaveTextAsync(slug);
+        await PublishAsync(page);
+        using var published = JsonDocument.Parse(await FetchContentAsync(page, ContentIdOf(page.Url)));
+        Assert.Equal("published", published.RootElement.GetProperty("status").GetString());
+        Assert.Equal(me.GetProperty("id").GetInt64(), published.RootElement.GetProperty("authorId").GetInt64());
+        Assert.Equal(slug, published.RootElement.GetProperty("slug").GetString());
+
+        // 同名新稿的建议要避开已发布文章。手工改过后，再改标题也应保留手工值。
+        await OpenBlockEditorAsync(page);
+        await FillTitleAsync(page, title);
+        await Assertions.Expect(slugButton).ToHaveTextAsync(slug + "-2");
+        await slugButton.ClickAsync();
+        var customSlug = $"manual-{suffix}";
+        await slugInput.FillAsync(customSlug);
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "关闭" }).ClickAsync();
+        await FillTitleAsync(page, title + " Revised");
+        await Assertions.Expect(slugButton).ToHaveTextAsync(customSlug);
+        await SaveDraftAsync(page);
+        using var draft = JsonDocument.Parse(await FetchContentAsync(page, ContentIdOf(page.Url)));
+        Assert.Equal(customSlug, draft.RootElement.GetProperty("slug").GetString());
+    }
+
     [Fact]
     public async Task 编辑器里打的字保存后重新打开还在_粘贴Markdown变成区块()
     {

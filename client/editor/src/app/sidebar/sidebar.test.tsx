@@ -137,6 +137,34 @@ const texts = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll(selector)].map((el) => el.textContent?.trim());
 
 describe("设置栏的「文章」标签", () => {
+  it("新文章默认署名登录用户，手动换作者后保存、重开仍保留署名", async () => {
+    const { app, ui } = await setup({ id: null }, { ...data, contentId: null });
+    const author = ui.querySelector<HTMLButtonElement>('[aria-label="更改作者：阿草"]')!;
+    expect(app.post.current().authorId).toBe(context.user.id);
+    expect(app.post.isDirty()).toBe(false);
+    const save = vi.fn(async (_url: string, init: RequestInit) => {
+      return Response.json({ ...JSON.parse(String(init.body)), id: 7, version: 1 });
+    });
+    vi.stubGlobal("fetch", save);
+    expect((await app.post.save("draft")).ok).toBe(true);
+    expect(JSON.parse(String(save.mock.calls[0]![1].body)).authorId).toBe(context.user.id);
+    author.click();
+    await flush();
+    const select = document.querySelector<HTMLSelectElement>(".npe-c-popover select")!;
+    expect(select.value).toBe(String(context.user.id));
+    select.value = "2";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect((await app.post.save("publish", "published")).ok).toBe(true);
+    expect(JSON.parse(String(save.mock.calls[1]![1].body)).authorId).toBe(2);
+
+    const reopened = await setup(app.post.current(), {
+      ...data,
+      can: { ...data.can, editOthers: false },
+    });
+    expect(texts(reopened.ui, ".npe-post-row__control")).toContain("小明");
+    expect(reopened.ui.querySelector('[aria-label^="更改作者"]')).toBeNull();
+  });
+
   it("卡片、特色图片、摘要与各行按类型支持的来，状态弹出层能改状态与密码", async () => {
     const { app, ui } = await setup();
     expect(ui.querySelector(".npe-post-card__title")?.textContent).toBe("研究用文章");

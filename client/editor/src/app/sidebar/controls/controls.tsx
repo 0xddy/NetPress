@@ -261,13 +261,9 @@ export function TextControl({
   };
   return (
     <div class={`npe-sb-field ${className ?? ""}`}>
-      {hideLabel ? (
-        <VisuallyHidden as="label">{label}</VisuallyHidden>
-      ) : (
-        <label class="npe-sb-label" for={id}>
-          {label}
-        </label>
-      )}
+      <label class={hideLabel ? "npe-sb-visually-hidden" : "npe-sb-label"} for={id}>
+        {label}
+      </label>
       {multiline ? (
         <textarea class="npe-sb-textarea" rows={rows} {...shared} />
       ) : type === "number" ? (
@@ -314,13 +310,9 @@ export function SelectControl({
   const id = useId();
   return (
     <div class={`npe-sb-field ${className ?? ""}`}>
-      {hideLabel ? (
-        <VisuallyHidden as="label">{label}</VisuallyHidden>
-      ) : (
-        <label class="npe-sb-label" for={id}>
-          {label}
-        </label>
-      )}
+      <label class={hideLabel ? "npe-sb-visually-hidden" : "npe-sb-label"} for={id}>
+        {label}
+      </label>
       <span class="npe-sb-select">
         <select
           id={id}
