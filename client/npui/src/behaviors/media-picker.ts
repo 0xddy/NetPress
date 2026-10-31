@@ -2,7 +2,7 @@
 //
 // 对外是 window.npui.pickMedia({ mime, multiple, title, button }) → Promise<MediaChoice[] | null>：取消、Esc、点遮罩给 null。
 // 弹窗 DOM 由脚本按需建一次（<dialog class="np-scope np-picker">，showModal 打开，焦点关在里面）：四边留 30 的白窗口，
-// 标题栏（缺省「选择或上传媒体」）+ 右上角关闭；「上传文件 / 媒体库」两个标签；媒体库是左边工具条（按类型筛选、搜索媒体：停 500ms、
+// 标题栏（缺省「选择或上传媒体」）+ 右上角关闭；「上传文件 / 媒体库」两个标签；媒体库是左边工具条（按类型、日期筛选，搜索媒体：停 500ms、
 // 2 个字起才搜）+ 方形缩略图网格（往下滚动自动接下一页，WordPress 7.1 缺省的无限滚动；转圈在工具条上）+ 右边「附件详情」
 // （缩略、文件信息、永久删除、替代文本 / 标题 / 说明，改了就存：转圈、「已保存。」2 秒；「复制网址至剪贴板」后旁边「已复制！」3 秒）；
 // 底部工具条左边「已选 N 个 / 清除」（多选时），右边主按钮（缺省「选择」）。
@@ -164,6 +164,7 @@ interface Parts {
   panelLibrary: HTMLElement;
   panelUpload: HTMLElement;
   kind: HTMLSelectElement;
+  month: HTMLSelectElement;
   search: HTMLInputElement;
   spinner: HTMLElement;
   grid: HTMLElement;
@@ -249,6 +250,7 @@ let scrollTimer = 0;
 let savedTimer = 0;
 let copiedTimer = 0;
 let loadSeq = 0;
+let monthsSeq = 0;
 let loading = false;
 let attachedTo: number | null = null;
 /** 站点缺省与可选档，取一次就留着（整页都没换过）。 */
@@ -282,6 +284,7 @@ export function pickMedia(options: PickOptions = {}): Promise<MediaChoice[] | nu
   ui.title.textContent = options.title ?? "选择或上传媒体";
   ui.confirm.textContent = options.button ?? "选择";
   ui.search.value = "";
+  ui.month.value = "";
   fillKinds(ui);
   showTab(true);
   resetDisplay();
@@ -289,6 +292,7 @@ export function pickMedia(options: PickOptions = {}): Promise<MediaChoice[] | nu
   renderFoot(ui);
   ui.dialog.showModal();
   void load(false);
+  void refreshMonths(ui);
   void loadDefaults().then(() => {
     if (parts !== null && parts.dialog.open) {
       resetDisplay();
@@ -343,6 +347,14 @@ function build(): Parts {
   kind.className = "np-select";
   kind.id = "np-picker-kind";
   kindField.append(kindLabel, kind);
+  const monthField = make("div", "np-picker__filter");
+  const monthLabel = make("label", undefined, "按日期筛选");
+  const month = document.createElement("select");
+  month.id = "np-mp-date";
+  monthLabel.htmlFor = month.id;
+  month.className = "np-select";
+  month.add(new Option("全部日期", ""));
+  monthField.append(monthLabel, month);
   const spinner = make("span", "np-spinner np-picker__spinner");
   spinner.hidden = true;
   const searchField = make("div", "np-picker__filter np-picker__search");
@@ -355,7 +367,7 @@ function build(): Parts {
   searchField.append(searchLabel, search);
   const toolbar = make("div", "np-picker__toolbar");
   const filters = make("div", "np-picker__filters");
-  filters.append(kindField, spinner);
+  filters.append(kindField, monthField, spinner);
   toolbar.append(filters, searchField);
 
   const grid = make("div", "np-picker__grid");
@@ -493,6 +505,7 @@ function build(): Parts {
     panelLibrary,
     panelUpload,
     kind,
+    month,
     search,
     spinner,
     grid,
@@ -599,6 +612,9 @@ function wire(ui: Parts, close: HTMLButtonElement): void {
   ui.tabUpload.addEventListener("click", () => showTab(false));
 
   ui.kind.addEventListener("change", () => {
+    void load(false);
+  });
+  ui.month.addEventListener("change", () => {
     void load(false);
   });
   ui.search.addEventListener("input", () => {
@@ -760,6 +776,30 @@ function searchTerm(): string {
   return value.length > 1 ? value : "";
 }
 
+/** 月份来自整库的站点时区统计，独立于当前筛选和网格已加载的页。 */
+async function refreshMonths(ui: Parts): Promise<void> {
+  const seq = ++monthsSeq;
+  try {
+    const months = await apiJson<{ year: number; month: number }[]>("/api/v1/media/months");
+    if (seq !== monthsSeq || !ui.dialog.open) {
+      return;
+    }
+
+    const current = ui.month.value;
+    fillOptions(ui.month, [
+      { value: "", label: "全部日期" },
+      ...months.map(({ year, month }) => ({ value: String(year * 100 + month), label: `${year} 年 ${month} 月` })),
+    ]);
+    ui.month.value = current;
+    if (ui.month.selectedIndex < 0) {
+      ui.month.value = "";
+      void load(false);
+    }
+  } catch {
+    // 月份暂不可用时保留现有选项，媒体列表仍可使用。
+  }
+}
+
 function query(): string {
   const params = new URLSearchParams();
   const search = searchTerm();
@@ -770,6 +810,10 @@ function query(): string {
   const mime = lockedMime ?? parts?.kind.value ?? "";
   if (mime.length > 0) {
     params.set("mime", mime);
+  }
+  const month = parts?.month.value;
+  if (month) {
+    params.set("month", month);
   }
 
   return params.toString();
@@ -1414,6 +1458,7 @@ async function removeActive(): Promise<void> {
   }
 
   (next ?? ui.grid).focus();
+  void refreshMonths(ui);
 }
 
 function confirmSelection(): void {
@@ -1443,6 +1488,7 @@ async function send(files: readonly File[]): Promise<void> {
     list.prepend(cell(slot.tile));
     return slot;
   });
+  let uploaded = false;
   for (const [index, file] of files.entries()) {
     const slot = slots[index];
     if (slot === undefined) {
@@ -1451,6 +1497,7 @@ async function send(files: readonly File[]): Promise<void> {
 
     try {
       const item = await upload(file, (ratio) => setProgress(slot.bar, slot.fill, null, ratio), undefined, attachedTo);
+      uploaded = true;
       if (!multiple) {
         selected.clear();
       }
@@ -1469,6 +1516,13 @@ async function send(files: readonly File[]): Promise<void> {
     syncTiles(parts);
     renderSide(parts);
     renderFoot(parts);
+    if (uploaded && ui.dialog.open) {
+      if (ui.month.value) {
+        ui.month.value = "";
+        void load(false);
+      }
+      void refreshMonths(ui);
+    }
   }
 }
 

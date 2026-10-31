@@ -48,15 +48,19 @@ function respond(body: unknown, headers: Record<string, string> = {}): Response 
 
 let listed: unknown[] = [IMAGE];
 
-function stubFetch(): void {
+function stubFetch(totalPages = 1): void {
   globalThis.fetch = vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith("/api/v1/media/defaults")) {
       return Promise.resolve(respond(DEFAULTS));
     }
 
-    if (url.startsWith("/api/v1/media")) {
-      return Promise.resolve(respond({ items: listed }, { "X-Total-Count": String(listed.length), "X-Total-Pages": "1" }));
+    if (url === "/api/v1/media/months") {
+      return Promise.resolve(respond([{ year: 2026, month: 10, count: 2 }, { year: 2026, month: 3, count: 1 }]));
+    }
+
+    if (url.startsWith("/api/v1/media?")) {
+      return Promise.resolve(respond({ items: listed }, { "X-Total-Count": String(listed.length), "X-Total-Pages": String(totalPages) }));
     }
 
     return Promise.resolve(respond(null));
@@ -122,6 +126,54 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("媒体库日期筛选", () => {
+  it("分页后选月份保留搜索和锁定类型，从第一页开始；重新打开回到全部日期", async () => {
+    vi.useFakeTimers();
+    stubFetch(2);
+    const urls = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    const queries = () => urls()
+      .filter((url) => url.startsWith("/api/v1/media?"))
+      .map((url) => Object.fromEntries(new URL(url, window.location.href).searchParams));
+    const first = pickMedia({ mime: "image/" });
+    await settle();
+    expect(urls()).toContain("/api/v1/media/months");
+    const month = select("np-mp-date");
+    expect([...month.options].map((option) => option.value)).toEqual(["", "202610", "202603"]);
+    expect(month.selectedOptions[0]?.textContent).toBe("全部日期");
+
+    const search = dialog().querySelector<HTMLInputElement>("#np-picker-q")!;
+    search.value = "云海";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.runAllTimersAsync();
+    const grid = dialog().querySelector<HTMLElement>(".np-picker__grid")!;
+    Object.defineProperty(grid, "clientHeight", { value: 500 });
+    Object.defineProperty(grid, "scrollHeight", { value: 2000 });
+    grid.scrollTop = 1500;
+    grid.dispatchEvent(new Event("scroll"));
+    await vi.runAllTimersAsync();
+    grid.scrollTop = 0;
+    change(month, "202603");
+    await settle();
+    const filters = { search: "云海", mime: "image/" };
+    expect(queries()).toEqual([
+      { mime: "image/", page: "1", pageSize: expect.any(String) },
+      { ...filters, page: "1", pageSize: expect.any(String) },
+      { ...filters, page: "2", pageSize: expect.any(String) },
+      { ...filters, month: "202603", page: "1", pageSize: expect.any(String) },
+    ]);
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await first;
+
+    const second = pickMedia({ mime: "image/" });
+    await settle();
+    expect(select("np-mp-date").value).toBe("");
+    expect(queries().at(-1)).toEqual(queries()[0]);
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await second;
+  });
 });
 
 describe("附件显示设置", () => {

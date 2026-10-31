@@ -1,8 +1,8 @@
 /* ───────────────────────── 17. 媒体选择器弹窗（WordPress 的媒体窗口 .media-modal）与媒体字段 ─────────────────────────
    窗口四边各留 30、黑 70% 遮罩；标题栏 50（22 号粗体）+ 右上角 50 的关闭；下面「上传文件 / 媒体库」两个标签（当前那个白底、细边、没有下边）；
-   媒体库：左边 72 高的工具条（上方小标签的「按类型筛选」、右边「搜索媒体」）+ 网格 + 分页，右边 300 宽的浅灰「附件详情」；
+   媒体库：左边工具条包含类型、日期筛选和搜索，下方网格 + 分页，右边 300 宽的浅灰「附件详情」；
    底部 60 高的工具条，左边已选数量，右边主按钮。上传：居中的「拖文件至此可上传 / 或 / 选择文件」。 */
-dialog.np-picker { position: fixed; inset: 30px; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--npa-surface); box-shadow: var(--npa-shadow-4); color: var(--npa-text-body); font-size: var(--npa-fs-sm); line-height: 1.4; }
+dialog.np-picker { position: fixed; inset: 30px; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: var(--npa-surface); box-shadow: var(--npa-shadow-4); color: var(--npa-text-body); font-size: var(--npa-fs-sm); line-height: 1.4; }
 dialog.np-picker[open] { display: flex; flex-direction: column; }
 /* 日期选择器（datetime.css）也叫 .np-picker，它的 display: inline-flex 会压过浏览器的 dialog:not([open]) { display: none }，关上后弹窗还留在页面上 */
 dialog.np-picker:not([open]) { display: none; }
@@ -12,10 +12,10 @@ dialog.np-picker::backdrop { background: var(--npa-scrim-media); }
 .np-picker__close { position: absolute; top: 0; right: 0; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; background: none; color: var(--npa-text-3); cursor: pointer; }
 .np-picker__close:hover { color: var(--npa-accent); }
 .np-picker__close:focus-visible { border-color: var(--npa-accent); color: var(--npa-accent); }
-.np-picker__router { flex: none; display: flex; height: 36px; padding: 0 6px; border-bottom: 1px solid var(--npa-tab-bg); }
-.np-picker__tab { position: relative; height: 36px; margin: 0; padding: 8px 10px 9px; border: 1px solid transparent; border-bottom: 0; background: transparent; color: var(--npa-text-heading); font-size: var(--npa-fs-lg); line-height: 18px; cursor: pointer; }
+.np-picker__router { flex: none; display: flex; height: 35px; padding: 0 6px; border-bottom: 1px solid var(--npa-tab-bg); }
+.np-picker__tab { position: relative; height: 35px; margin: 0; padding: 8px 10px 9px; border: 0; background: transparent; color: var(--npa-text-heading); font-size: var(--npa-fs-lg); line-height: 18px; cursor: pointer; }
 .np-picker__tab:hover { color: var(--npa-accent); }
-.np-picker__tab[aria-selected="true"] { margin: -1px -1px -1px 0; height: 38px; border-color: var(--npa-tab-bg); background: var(--npa-surface); color: var(--npa-text-heading); }
+.np-picker__tab[aria-selected="true"] { margin: -1px -1px 0; height: 36px; border: 1px solid var(--npa-tab-bg); border-bottom: 0; background: var(--npa-surface); color: var(--npa-text-heading); }
 .np-picker__content { flex: 1 1 auto; position: relative; min-height: 0; }
 .np-picker__panel { position: absolute; inset: 0; }
 .np-picker__panel[hidden] { display: none; }
@@ -23,13 +23,14 @@ dialog.np-picker::backdrop { background: var(--npa-scrim-media); }
 .np-picker__upload > .np-dropzone { position: absolute; top: 30%; left: 0; right: 0; }
 .np-picker__browser { display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
 .np-picker__main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.np-picker__toolbar { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; min-height: 72px; padding: 12px 16px; background: var(--npa-surface); }
-.np-picker__filters { display: flex; align-items: flex-end; gap: 10px; }
+.np-picker__toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; min-height: 72px; padding: 12px 16px; background: var(--npa-surface); }
+.np-picker__filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 15px; max-width: 100%; }
 .np-picker__spinner { margin-bottom: 8px; }
 .np-picker__spinner[hidden] { display: none; }
 .np-picker__filter { display: flex; flex-direction: column; min-width: 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); }
 .np-picker__filter .np-select, .np-picker__filter .np-input { height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding-left: 8px; font-size: var(--npa-fs-lg); }
-.np-picker__filter .np-select { width: auto; min-width: 129px; }
+.np-picker__filter .np-select { width: 129px; max-width: 100%; margin-left: 1px; padding-right: 24px; background-position: right 8px top 55%; }
+.np-picker__filter #np-mp-date { width: 132px; }
 .np-picker__search .np-input { width: 177px; padding-right: 8px; }
 .np-picker__grid { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 2px 8px 8px; outline: 0; }
 .np-picker__grid .np-media-grid { padding: 0; }
@@ -78,5 +79,4 @@ dialog.np-picker::backdrop { background: var(--npa-scrim-media); }
   .np-picker__main { flex: 1 1 auto; }
   .np-picker__side { flex: none; max-height: 40vh; border-left: 0; border-top: 1px solid var(--npa-tab-bg); }
   .np-picker__side.is-empty { display: none; }
-  .np-picker__toolbar { flex-wrap: wrap; align-items: stretch; }
 }
