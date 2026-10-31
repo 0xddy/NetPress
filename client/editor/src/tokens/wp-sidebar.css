@@ -38,7 +38,27 @@
     0 4px 4px rgb(0 0 0 / 1%);
   --npa-wp-sb-shadow-suggestions: inset 0 1px 0 0 #949494;
   --npa-wp-sb-checkerboard:
-    repeating-linear-gradient(45deg, #e0e0e0 25%, transparent 25%, transparent 75%, #e0e0e0 75%, #e0e0e0),
-    repeating-linear-gradient(45deg, #e0e0e0 25%, transparent 25%, transparent 75%, #e0e0e0 75%, #e0e0e0);
-  --npa-wp-sb-swatch-slash: linear-gradient(-45deg, transparent 48%, #ddd 48%, #ddd 52%, transparent 52%);
+    repeating-linear-gradient(
+      45deg,
+      #e0e0e0 25%,
+      transparent 25%,
+      transparent 75%,
+      #e0e0e0 75%,
+      #e0e0e0
+    ),
+    repeating-linear-gradient(
+      45deg,
+      #e0e0e0 25%,
+      transparent 25%,
+      transparent 75%,
+      #e0e0e0 75%,
+      #e0e0e0
+    );
+  --npa-wp-sb-swatch-slash: linear-gradient(
+    -45deg,
+    transparent 48%,
+    #ddd 48%,
+    #ddd 52%,
+    transparent 52%
+  );
 }

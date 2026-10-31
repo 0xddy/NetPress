@@ -103,11 +103,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const target = blockTarget(state);
   if (!target)
     return (
-      <Empty
-        title="没有选中的区块"
-        text="点画布里的区块，这里显示它的设置。"
-        variant={variant}
-      />
+      <Empty title="没有选中的区块" text="点画布里的区块，这里显示它的设置。" variant={variant} />
     );
 
   const node: Node = target.node;
@@ -181,22 +177,22 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
         />
       ) : (
         <div class="npe-insp__head">
-        <span class="npe-insp__icon">
-          <Icon name={definition.icon} size={18} />
-        </span>
-        <div class="npe-insp__title">
-          <strong>{definition.title}</strong>
-          <span>{describeTarget(store, target)}</span>
-        </div>
-        <span class="np-spacer" />
+          <span class="npe-insp__icon">
+            <Icon name={definition.icon} size={18} />
+          </span>
+          <div class="npe-insp__title">
+            <strong>{definition.title}</strong>
+            <span>{describeTarget(store, target)}</span>
+          </div>
+          <span class="np-spacer" />
           {menu.length > 0 && (
             <DropMenu
-            label={hasTransforms(codec, target) ? "变换" : "包进"}
-            items={menu}
-            buttonClass="np-btn np-btn--ghost np-btn--sm"
-            align="end"
-            onClose={() => view.focus()}
-          >
+              label={hasTransforms(codec, target) ? "变换" : "包进"}
+              items={menu}
+              buttonClass="np-btn np-btn--ghost np-btn--sm"
+              align="end"
+              onClose={() => view.focus()}
+            >
               {hasTransforms(codec, target) ? "变换" : "包进"}
               <Icon name="chevron-down" size={14} />
             </DropMenu>

@@ -40,7 +40,10 @@ export async function searchTerms(
   context: MountContext,
   taxonomy: string,
   search: string,
-  options: { readonly signal?: AbortSignal | undefined; readonly pageSize?: number | undefined } = {},
+  options: {
+    readonly signal?: AbortSignal | undefined;
+    readonly pageSize?: number | undefined;
+  } = {},
 ): Promise<readonly Term[]> {
   const query = `?search=${encodeURIComponent(search)}&pageSize=${options.pageSize ?? 20}`;
   const body = await apiFetch<PageJson>(context, `${base(context, taxonomy)}${query}`, {

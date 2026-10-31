@@ -35,7 +35,7 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
   };
   const shift = (delta: number) => {
     const raw = view.month - 1 + delta;
-    setView({ year: view.year + Math.floor(raw / 12), month: ((raw % 12) + 12) % 12 + 1 });
+    setView({ year: view.year + Math.floor(raw / 12), month: (((raw % 12) + 12) % 12) + 1 });
   };
   const hours12 = value.hours % 12 === 0 ? 12 : value.hours % 12;
   const meridiem = value.hours < 12 ? "am" : "pm";

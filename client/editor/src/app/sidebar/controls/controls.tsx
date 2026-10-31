@@ -390,7 +390,9 @@ export function ToggleGroupControl({
     if (!option) return;
     onChange(option.value);
     const group = event.currentTarget as HTMLElement;
-    queueMicrotask(() => group.querySelector<HTMLElement>(`[data-value="${option.value}"]`)?.focus());
+    queueMicrotask(() =>
+      group.querySelector<HTMLElement>(`[data-value="${option.value}"]`)?.focus(),
+    );
   };
   const hasSelection = options.some((option) => option.value === value);
   return (

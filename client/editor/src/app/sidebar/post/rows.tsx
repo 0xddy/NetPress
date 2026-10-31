@@ -8,7 +8,7 @@ import { useRef, useState } from "preact/hooks";
 import { WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import { Popover } from "../../components/Popover";
-import { useApp, type AppServices } from "../../services";
+import { useApp, usePost, type AppServices } from "../../services";
 import {
   CheckboxControl,
   PopoverHeader,
@@ -102,6 +102,7 @@ const DAY = 86400000;
 /** 状态与可见性。 */
 export function StatusRow() {
   const app = useApp();
+  usePost(app.post);
   const post = app.post.current();
   const info = STATUS_INFO[post.status];
   const canPublish = app.data.can.publish;
@@ -163,7 +164,10 @@ export function StatusRow() {
                 onChange={(checked) =>
                   app.post.edit(
                     checked
-                      ? { password: "", ...(post.status === "private" ? { status: "published" } : {}) }
+                      ? {
+                          password: "",
+                          ...(post.status === "private" ? { status: "published" } : {}),
+                        }
                       : { password: null },
                   )
                 }
@@ -198,12 +202,10 @@ export function StatusRow() {
 /** 发布时间。 */
 export function ScheduleRow() {
   const app = useApp();
+  usePost(app.post);
   const post = app.post.current();
   const zone = safeZone(app.data.site.timeZone);
-  const parts = zonedParts(
-    post.publishedAt ? new Date(post.publishedAt) : new Date(),
-    zone,
-  );
+  const parts = zonedParts(post.publishedAt ? new Date(post.publishedAt) : new Date(), zone);
   return (
     <PostRow
       label="发布"
@@ -211,7 +213,11 @@ export function ScheduleRow() {
       title="发布"
       actions={() =>
         post.publishedAt !== null && (
-          <Button variant="tertiary" size="small" onClick={() => app.post.edit({ publishedAt: null })}>
+          <Button
+            variant="tertiary"
+            size="small"
+            onClick={() => app.post.edit({ publishedAt: null })}
+          >
             现在
           </Button>
         )
@@ -222,9 +228,7 @@ export function ScheduleRow() {
           value={parts}
           weekStart={app.data.site.weekStart}
           twelveHour={is12Hour(app.data.site.timeFormat)}
-          onChange={(next) =>
-            app.post.edit({ publishedAt: fromZoned(next, zone).toISOString() })
-          }
+          onChange={(next) => app.post.edit({ publishedAt: fromZoned(next, zone).toISOString() })}
         />
       )}
     </PostRow>
@@ -234,6 +238,7 @@ export function ScheduleRow() {
 /** 别名（固定链接的最后一段）。 */
 export function SlugRow() {
   const app = useApp();
+  usePost(app.post);
   const post = app.post.current();
   const slug = decodeSlug(post.slug) || cleanForSlug(post.title) || "";
   const link = permalinkPreview(app.data.permalink, slug);
@@ -267,6 +272,7 @@ export function SlugRow() {
 /** 作者。 */
 export function AuthorRow() {
   const app = useApp();
+  usePost(app.post);
   const post = app.post.current();
   const authors = app.data.authors;
   const current = authors.find((author) => author.id === post.authorId);
@@ -288,6 +294,7 @@ export function AuthorRow() {
 /** 模板。 */
 export function TemplateRow() {
   const app = useApp();
+  usePost(app.post);
   const post = app.post.current();
   const templates = app.data.templates;
   const value = post.template ?? "default";
@@ -313,6 +320,7 @@ export function TemplateRow() {
 /** 讨论（评论开不开）。 */
 export function DiscussionRow() {
   const app = useApp();
+  usePost(app.post);
   const post = app.post.current();
   return (
     <PostRow label="讨论" value={post.commentsOpen ? "开放" : "已关闭"} title="讨论">
@@ -336,6 +344,7 @@ export function DiscussionRow() {
 /** 父级（层级类型）。 */
 export function ParentRow() {
   const app = useApp();
+  usePost(app.post);
   const post = app.post.current();
   const parents = app.data.parents ?? [];
   const current = parents.find((parent) => parent.id === post.parentId);
@@ -363,6 +372,7 @@ export function ParentRow() {
 /** 排序。 */
 export function OrderRow() {
   const app = useApp();
+  usePost(app.post);
   const post = app.post.current();
   return (
     <PostRow label="排序" value={String(post.sortOrder)} title="排序" width={248}>
@@ -405,8 +415,10 @@ export function PostRows({ app }: { readonly app: AppServices }) {
  */
 export function VisibilityControl() {
   const app = useApp();
+  usePost(app.post);
   const post = app.post.current();
-  const value = post.status === "private" ? "private" : post.password !== null ? "password" : "public";
+  const value =
+    post.status === "private" ? "private" : post.password !== null ? "password" : "public";
   const pick = (next: string) => {
     if (next === "private") {
       app.post.edit({ status: "private", password: null });

@@ -185,7 +185,10 @@ function PrePublish() {
             >
               <VisibilityControl />
             </PanelBody>
-            <PanelBody initialOpen={false} title={`发布：${scheduleLabel(record.publishedAt, zone)}`}>
+            <PanelBody
+              initialOpen={false}
+              title={`发布：${scheduleLabel(record.publishedAt, zone)}`}
+            >
               <DateTimePicker
                 value={zonedParts(
                   record.publishedAt ? new Date(record.publishedAt) : new Date(),
