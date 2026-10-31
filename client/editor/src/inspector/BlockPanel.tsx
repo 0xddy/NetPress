@@ -1,8 +1,12 @@
 /**
- * 检查器的「区块」标签（E5）：头部（图标、类型、第几个区块 / 来自哪个插件、「变换」）+ 属性一组 + supports 几组。
+ * 区块的设置（E5 的检查器「区块」标签，43 起也是新外壳设置栏的「区块」标签）：
+ * 头部（图标、名称、说明 / 第几个区块、「变换」）+ 属性一组 + supports 几组 + 外壳追加的面板（「插件」）。
  * 没选中给空态；多选给提示；未知区块（插件没启用）只说明不编辑。改属性走 setBlockAttr，不抢画布焦点。
+ * `variant` 决定头部与空态的样子：`inspector` 是旧检查器那套类，`sidebar` 是照 WordPress 的区块卡。
  */
+import type { ComponentChildren } from "preact";
 import type { Node } from "prosemirror-model";
+import { WpIcon } from "@netpress/editor-sdk";
 import {
   blockRange,
   blockTarget,
@@ -22,16 +26,56 @@ import { attributeSaid } from "./announce";
 import { AttributeControls, editableAttributes } from "./attributes";
 import { Box, SupportsPanels } from "./supports";
 
+/** 头部与空态的样子。 */
+export type BlockPanelVariant = "inspector" | "sidebar";
+
 export interface BlockPanelProps {
   readonly store: EditorStore;
   readonly announce: (text: string) => void;
+  /** 缺省是旧检查器的样子；设置栏给 `sidebar`（WordPress 的区块卡）。 */
+  readonly variant?: BlockPanelVariant | undefined;
+  /** 跟在属性与 supports 后面的面板（设置栏的「插件」面板）。 */
+  readonly footer?: ((target: BlockTarget) => ComponentChildren) | undefined;
 }
 
-function Empty(props: { readonly title: string; readonly text?: string | undefined }) {
+function Empty(props: {
+  readonly title: string;
+  readonly text?: string | undefined;
+  readonly variant: BlockPanelVariant;
+}) {
+  if (props.variant === "sidebar") {
+    return (
+      <div class="npe-block-empty">
+        <p class="npe-block-empty__title">{props.title}</p>
+        {props.text && <p class="npe-block-empty__text">{props.text}</p>}
+      </div>
+    );
+  }
   return (
     <div class="np-empty np-empty--compact npe-insp__empty">
       <div class="np-empty__title">{props.title}</div>
       {props.text && <p class="np-empty__text">{props.text}</p>}
+    </div>
+  );
+}
+
+/** 区块卡（照 WordPress 的 block-editor-block-card）：图标 + 名称 + 说明 + 在哪儿。 */
+function BlockCard(props: {
+  readonly icon: string;
+  readonly title: string;
+  readonly description?: string | null | undefined;
+  readonly where?: string | undefined;
+}) {
+  return (
+    <div class="npe-block-card">
+      <span class="npe-block-card__icon" aria-hidden="true">
+        <WpIcon name={props.icon} />
+      </span>
+      <div class="npe-block-card__content">
+        <h2 class="npe-block-card__title">{props.title}</h2>
+        {props.description && <p class="npe-block-card__description">{props.description}</p>}
+        {props.where && <p class="npe-block-card__where">{props.where}</p>}
+      </div>
     </div>
   );
 }
@@ -47,17 +91,38 @@ export function describeTarget(store: EditorStore, target: BlockTarget): string 
 }
 
 /** 区块标签。 */
-export function BlockPanel({ store, announce }: BlockPanelProps) {
+export function BlockPanel({ store, announce, variant = "inspector", footer }: BlockPanelProps) {
   const state = useEditorState(store);
   const { view, codec } = store.canvas;
+  const sidebar = variant === "sidebar";
   const range = blockRange(state);
-  if (range) return <Empty title={`已选 ${range.count} 个区块`} text="一次改一个区块的设置。" />;
+  if (range)
+    return (
+      <Empty title={`已选 ${range.count} 个区块`} text="一次改一个区块的设置。" variant={variant} />
+    );
   const target = blockTarget(state);
-  if (!target) return <Empty title="没有选中的区块" text="点画布里的区块，这里显示它的设置。" />;
+  if (!target)
+    return (
+      <Empty
+        title="没有选中的区块"
+        text="点画布里的区块，这里显示它的设置。"
+        variant={variant}
+      />
+    );
 
   const node: Node = target.node;
   if (node.type.name === UNKNOWN) {
     const type = String(node.attrs.type ?? "");
+    const name = type.slice(type.indexOf("/") + 1) || "未知区块";
+    if (sidebar) {
+      return (
+        <BlockCard
+          icon="code"
+          title={name}
+          description="该插件没有启用，这里不能编辑，保存时原样保留。"
+        />
+      );
+    }
     return (
       <div class="npe-insp__body">
         <div class="npe-insp__head">
@@ -74,7 +139,7 @@ export function BlockPanel({ store, announce }: BlockPanelProps) {
     );
   }
   const definition = definitionOf(codec, node.type);
-  if (!definition) return <Empty title="没有选中的区块" />;
+  if (!definition) return <Empty title="没有选中的区块" variant={variant} />;
 
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
   const plugins = store.canvas.plugins;
@@ -107,7 +172,15 @@ export function BlockPanel({ store, announce }: BlockPanelProps) {
 
   return (
     <div class="npe-insp__body">
-      <div class="npe-insp__head">
+      {sidebar ? (
+        <BlockCard
+          icon={definition.icon}
+          title={definition.title}
+          description={definition.description}
+          where={describeTarget(store, target)}
+        />
+      ) : (
+        <div class="npe-insp__head">
         <span class="npe-insp__icon">
           <Icon name={definition.icon} size={18} />
         </span>
@@ -116,19 +189,20 @@ export function BlockPanel({ store, announce }: BlockPanelProps) {
           <span>{describeTarget(store, target)}</span>
         </div>
         <span class="np-spacer" />
-        {menu.length > 0 && (
-          <DropMenu
+          {menu.length > 0 && (
+            <DropMenu
             label={hasTransforms(codec, target) ? "变换" : "包进"}
             items={menu}
             buttonClass="np-btn np-btn--ghost np-btn--sm"
             align="end"
             onClose={() => view.focus()}
           >
-            {hasTransforms(codec, target) ? "变换" : "包进"}
-            <Icon name="chevron-down" size={14} />
-          </DropMenu>
-        )}
-      </div>
+              {hasTransforms(codec, target) ? "变换" : "包进"}
+              <Icon name="chevron-down" size={14} />
+            </DropMenu>
+          )}
+        </div>
+      )}
       {autoInspector && attributes.length > 0 && (
         <Box title={definition.title}>
           <AttributeControls
@@ -165,6 +239,7 @@ export function BlockPanel({ store, announce }: BlockPanelProps) {
         prefix={prefix}
         onChange={(name, value) => setAttrs({ [name]: value })}
       />
+      {footer?.(target)}
     </div>
   );
 }

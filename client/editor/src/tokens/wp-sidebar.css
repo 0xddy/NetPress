@@ -1,0 +1,44 @@
+/*
+ * 设置侧栏（文章 / 区块两个标签、各弹出层、发布面板）在 tokens/wp.css 之外还要的几个值：取自 WordPress 7.1 的
+ * components / editor / block-editor 样式表与实测的计算样式（单选 / 复选 / 开关、标记输入、日期选择、特色图片、颜色项）。
+ * 侧栏的样式表只用变量，原始值只在这里出现。
+ */
+:root {
+  /* 颜色 */
+  --npa-wp-sb-control-border: #1e1e1e;
+  --npa-wp-sb-input-border: #949494;
+  --npa-wp-sb-input-border-soft: #8d8d8d;
+  --npa-wp-sb-featured-border: #ccc;
+  --npa-wp-sb-token-bg: #ddd;
+  --npa-wp-sb-quiet: #707070;
+  --npa-wp-sb-checker: #e0e0e0;
+  --npa-wp-sb-frosted: rgb(255 255 255 / 75%);
+  --npa-wp-sb-disabled-bg: #f0f0f0;
+  --npa-wp-sb-swatch-none: #ddd;
+
+  /* 字号 */
+  --npa-wp-sb-fs-site: 14px;
+
+  /* 圆角 */
+  --npa-wp-sb-r-token: 1px;
+  --npa-wp-sb-r-round: 50%;
+  --npa-wp-sb-r-track: 8px;
+
+  /* 描边与阴影 */
+  --npa-wp-sb-ring-input-focus: 0 0 0 0.5px #3858e9;
+  --npa-wp-sb-ring-check-focus: 0 0 0 1.5px #fff, 0 0 0 3px #3858e9;
+  --npa-wp-sb-ring-radio-dot: inset 0 0 0 3px #fff;
+  --npa-wp-sb-ring-radio-dot-focus: inset 0 0 0 3px #fff, 0 0 0 1.5px #fff, 0 0 0 3px #3858e9;
+  --npa-wp-sb-ring-selected: inset 0 0 0 1px #1e1e1e;
+  --npa-wp-sb-ring-item: inset 0 0 0 1px #ddd;
+  --npa-wp-sb-ring-swatch: inset 0 0 0 1px rgb(0 0 0 / 20%);
+  --npa-wp-sb-ring-swatch-selected: inset 0 0 0 4px #fff, 0 0 0 2px #1e1e1e;
+  --npa-wp-sb-shadow-thumb:
+    0 1px 1px rgb(0 0 0 / 3%), 0 1px 2px rgb(0 0 0 / 2%), 0 3px 3px rgb(0 0 0 / 2%),
+    0 4px 4px rgb(0 0 0 / 1%);
+  --npa-wp-sb-shadow-suggestions: inset 0 1px 0 0 #949494;
+  --npa-wp-sb-checkerboard:
+    repeating-linear-gradient(45deg, #e0e0e0 25%, transparent 25%, transparent 75%, #e0e0e0 75%, #e0e0e0),
+    repeating-linear-gradient(45deg, #e0e0e0 25%, transparent 25%, transparent 75%, #e0e0e0 75%, #e0e0e0);
+  --npa-wp-sb-swatch-slash: linear-gradient(-45deg, transparent 48%, #ddd 48%, #ddd 52%, transparent 52%);
+}
