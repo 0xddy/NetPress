@@ -45,6 +45,9 @@ public interface IShellBuilder
     /// <summary>能力注册表。</summary>
     ICapabilityRegistry Capabilities { get; }
 
+    /// <summary>可调用操作的注册表，供自动化客户端发现与执行。</summary>
+    Abilities.IAbilityRegistry Abilities { get; }
+
     /// <summary>图片尺寸注册表。</summary>
     IImageSizeRegistry ImageSizes { get; }
 

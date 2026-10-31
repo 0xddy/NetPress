@@ -30,6 +30,8 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
 
     public ICapabilityRegistry Capabilities => registries.Get<ICapabilityRegistry>(plugin);
 
+    public NetPress.Abilities.IAbilityRegistry Abilities => registries.Get<NetPress.Abilities.IAbilityRegistry>(plugin);
+
     public IImageSizeRegistry ImageSizes => registries.Get<IImageSizeRegistry>(plugin);
 
     public IJobRegistry Jobs => registries.Get<IJobRegistry>(plugin);

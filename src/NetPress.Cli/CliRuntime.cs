@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging;
 using NetPress.Api;
 using NetPress.Blocks;
@@ -17,6 +19,7 @@ using NetPress.Media;
 using NetPress.Modules.Audit;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
+using NetPress.Modules.Mcp;
 using NetPress.Modules.Menus;
 using NetPress.Modules.Notifications;
 using NetPress.Modules.Posts;
@@ -41,10 +44,13 @@ internal sealed record CliSettings(string? DataDirectory, string? Database, stri
 internal sealed class CliRuntime : IAsyncDisposable
 {
     private readonly ServiceProvider _services;
+    private readonly ApplicationLifetime _lifetime;
 
     private CliRuntime(ServiceProvider services, string dataDirectory, string database, TextWriter output, TextWriter error)
     {
         _services = services;
+        _lifetime = (ApplicationLifetime)services.GetRequiredService<IHostApplicationLifetime>();
+        _lifetime.NotifyStarted();
         DataDirectory = dataDirectory;
         Database = database;
         Output = output;
@@ -112,6 +118,7 @@ internal sealed class CliRuntime : IAsyncDisposable
         var connectionString = settings.ConnectionString ?? configuration.GetConnectionString("netpress") ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
 
         var services = new ServiceCollection();
+        services.AddSingleton<IHostApplicationLifetime, ApplicationLifetime>();
         services.AddLogging(logging =>
         {
             logging.SetMinimumLevel(settings.Verbose ? LogLevel.Information : LogLevel.Warning);
@@ -129,6 +136,7 @@ internal sealed class CliRuntime : IAsyncDisposable
                     typeof(SitemapsPlugin).Assembly,
                     typeof(SearchPlugin).Assembly,
                     typeof(WebhooksPlugin).Assembly,
+                    typeof(McpPlugin).Assembly,
                     typeof(AuditPlugin).Assembly,
                     typeof(NotificationsPlugin).Assembly)
                 .ConfigurePlugins(plugins =>
@@ -232,7 +240,18 @@ internal sealed class CliRuntime : IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => _services.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        _lifetime.StopApplication();
+        try
+        {
+            await _services.DisposeAsync();
+        }
+        finally
+        {
+            _lifetime.NotifyStopped();
+        }
+    }
 
     /// <summary>随部署的主题根：内容根往上找几级的 <c>themes/</c>，里面要有 <c>theme.json</c>；主题安装根不算（在数据目录里运行时它也叫 themes）。</summary>
     private static string? FindThemes(string contentRoot, string? installDirectory)

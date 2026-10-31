@@ -15,8 +15,8 @@
 <h1>注册表参考</h1>
 <p class="lead">插件 <code>Configure</code> 里能用的全部核心注册表：每个注册表的成员与说明（来自 XML 注释）。由 <code>netpress docs reference</code> 从 SDK 生成。</p>
 
-<p>插件在 <code>Configure(IShellBuilder shell)</code> 里经这些注册表登记扩展；Shell 冻结之后注册表只读，运行期在 Shell 容器里注入同一个接口就能查。共 21 个。插件自己开放的注册表用 <code>shell.AddRegistry</code> / <code>shell.Registry&lt;T&gt;()</code>，不在这里。</p>
-<p><a href="#shell.Hooks">shell.Hooks</a> · <a href="#shell.ContentTypes">shell.ContentTypes</a> · <a href="#shell.FieldTypes">shell.FieldTypes</a> · <a href="#shell.ContentStatuses">shell.ContentStatuses</a> · <a href="#shell.Taxonomies">shell.Taxonomies</a> · <a href="#shell.Capabilities">shell.Capabilities</a> · <a href="#shell.ImageSizes">shell.ImageSizes</a> · <a href="#shell.Jobs">shell.Jobs</a> · <a href="#shell.Api">shell.Api</a> · <a href="#shell.Forms">shell.Forms</a> · <a href="#shell.Assets">shell.Assets</a> · <a href="#shell.Liquid">shell.Liquid</a> · <a href="#shell.Blocks">shell.Blocks</a> · <a href="#shell.Patterns">shell.Patterns</a> · <a href="#shell.Bindings">shell.Bindings</a> · <a href="#shell.Admin.Menu">shell.Admin.Menu</a> · <a href="#shell.Admin.Commands">shell.Admin.Commands</a> · <a href="#shell.Admin.Lists">shell.Admin.Lists</a> · <a href="#shell.Admin.FieldEditors">shell.Admin.FieldEditors</a> · <a href="#shell.Admin.Settings">shell.Admin.Settings</a> · <a href="#shell.Admin.Pages">shell.Admin.Pages</a></p>
+<p>插件在 <code>Configure(IShellBuilder shell)</code> 里经这些注册表登记扩展；Shell 冻结之后注册表只读，运行期在 Shell 容器里注入同一个接口就能查。共 22 个。插件自己开放的注册表用 <code>shell.AddRegistry</code> / <code>shell.Registry&lt;T&gt;()</code>，不在这里。</p>
+<p><a href="#shell.Hooks">shell.Hooks</a> · <a href="#shell.ContentTypes">shell.ContentTypes</a> · <a href="#shell.FieldTypes">shell.FieldTypes</a> · <a href="#shell.ContentStatuses">shell.ContentStatuses</a> · <a href="#shell.Taxonomies">shell.Taxonomies</a> · <a href="#shell.Capabilities">shell.Capabilities</a> · <a href="#shell.Abilities">shell.Abilities</a> · <a href="#shell.ImageSizes">shell.ImageSizes</a> · <a href="#shell.Jobs">shell.Jobs</a> · <a href="#shell.Api">shell.Api</a> · <a href="#shell.Forms">shell.Forms</a> · <a href="#shell.Assets">shell.Assets</a> · <a href="#shell.Liquid">shell.Liquid</a> · <a href="#shell.Blocks">shell.Blocks</a> · <a href="#shell.Patterns">shell.Patterns</a> · <a href="#shell.Bindings">shell.Bindings</a> · <a href="#shell.Admin.Menu">shell.Admin.Menu</a> · <a href="#shell.Admin.Commands">shell.Admin.Commands</a> · <a href="#shell.Admin.Lists">shell.Admin.Lists</a> · <a href="#shell.Admin.FieldEditors">shell.Admin.FieldEditors</a> · <a href="#shell.Admin.Settings">shell.Admin.Settings</a> · <a href="#shell.Admin.Pages">shell.Admin.Pages</a></p>
 
 <h2 id="shell.Hooks"><code>shell.Hooks</code> · <code>IHookRegistrar</code></h2>
 <p>钩子注册器。</p>
@@ -82,6 +82,16 @@
   <tr><td><code>bool Contains(string name)</code></td><td>是否已登记。</td></tr>
   <tr><td><code>IReadOnlyList&lt;string&gt; ForContentType(string capabilityType)</code></td><td>某个内容类型的全部内容能力名（共用能力组的类型给出共用的那组）。</td></tr>
   <tr><td><code>IReadOnlyList&lt;CapabilityDefinition&gt; All { get; }</code></td><td>全部能力。</td></tr>
+</table></div>
+
+<h2 id="shell.Abilities"><code>shell.Abilities</code> · <code>IAbilityRegistry</code></h2>
+<p>可调用操作的注册表，供自动化客户端发现与执行。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>成员</th><th>说明</th></tr>
+  <tr><td><code>AbilityDefinition? Find(string name)</code></td><td>按名称查找。</td></tr>
+  <tr><td><code>void Add(AbilityDefinition definition)</code></td><td>登记操作。同名冲突或无效 schema 会导致构建失败。</td></tr>
+  <tr><td><code>bool Remove(string name)</code></td><td>移除操作。</td></tr>
+  <tr><td><code>IReadOnlyList&lt;AbilityDefinition&gt; All { get; }</code></td><td>全部定义，按登记顺序。</td></tr>
 </table></div>
 
 <h2 id="shell.ImageSizes"><code>shell.ImageSizes</code> · <code>IImageSizeRegistry</code></h2>

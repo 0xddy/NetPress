@@ -45,6 +45,7 @@
     <Project Path="modules/NetPress.Modules.Sitemaps/NetPress.Modules.Sitemaps.csproj" />
     <Project Path="modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
     <Project Path="modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
+    <Project Path="modules/NetPress.Modules.Mcp/NetPress.Modules.Mcp.csproj" />
     <Project Path="modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
     <Project Path="modules/NetPress.Modules.Notifications/NetPress.Modules.Notifications.csproj" />
   </Folder>

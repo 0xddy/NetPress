@@ -6,6 +6,7 @@ using NetPress.Kernel.Hooks;
 using NetPress.Modules.Audit;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
+using NetPress.Modules.Mcp;
 using NetPress.Modules.Menus;
 using NetPress.Modules.Notifications;
 using NetPress.Modules.Posts;
@@ -31,6 +32,7 @@ internal static class DocsCommands
         typeof(SitemapsPlugin).Assembly,
         typeof(SearchPlugin).Assembly,
         typeof(WebhooksPlugin).Assembly,
+        typeof(McpPlugin).Assembly,
         typeof(AuditPlugin).Assembly,
         typeof(NotificationsPlugin).Assembly,
     ];

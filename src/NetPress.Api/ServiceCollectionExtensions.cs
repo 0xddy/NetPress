@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using NetPress.Abilities;
+using NetPress.Api.Abilities;
 using NetPress.Api.Endpoints;
 using NetPress.Api.Models;
 using NetPress.Api.OpenApi;
@@ -66,6 +68,8 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<AccountThrottle>();
             shell.ConfigureHttpJsonOptions(static json => json.SerializerOptions.TypeInfoResolverChain.Insert(0, ApiJsonContext.Default));
             shell.AddScoped<ContentJson>();
+            shell.AddSingleton(static sp => (AbilityRegistry)sp.GetRequiredService<IAbilityRegistry>());
+            shell.AddScoped<IAbilityService, AbilityService>();
             if (settings.Docs)
             {
                 shell.AddEndpointsApiExplorer();
@@ -78,8 +82,13 @@ public static class ServiceCollectionExtensions
 
     private sealed class ApiRegistryContributor : IShellRegistryContributor
     {
-        public void AddRegistries(RegistrySet registries, ShellBuildContext context) =>
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
             registries.Add(typeof(IApiRegistry), new ApiRegistry(), RegistrySet.CorePluginId);
+            var abilities = new AbilityRegistry();
+            CoreAbilities.Register(abilities);
+            registries.Add(typeof(IAbilityRegistry), abilities, RegistrySet.CorePluginId);
+        }
     }
 
     /// <summary>路由 → 授权 → 防伪 → 端点；没匹配的请求继续往后走到前端控制器。其他子系统的端点（后台页面）经 <see cref="IShellEndpointContributor"/> 映射进同一张端点表。</summary>
@@ -106,6 +115,7 @@ public static class ServiceCollectionExtensions
                 UserEndpoints.Map(api);
                 RoleEndpoints.Map(api);
                 TypeEndpoints.Map(api);
+                AbilityEndpoints.Map(api);
                 MenuEndpoints.Map(api);
                 SiteEndpoints.Map(api);
                 PatternEndpoints.Map(api);

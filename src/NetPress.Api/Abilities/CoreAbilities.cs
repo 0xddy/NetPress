@@ -1,0 +1,173 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Abilities;
+using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Sites;
+using NetPress.Users;
+
+namespace NetPress.Api.Abilities;
+
+/// <summary>核心自动化操作，沿用内容存储、授权和保存钩子。</summary>
+internal static class CoreAbilities
+{
+    private static readonly JsonElement PostOutput = Schema("""
+        {"type":"object","properties":{
+          "id":{"type":"integer"},"title":{"type":"string"},"status":{"type":"string"},
+          "slug":{"type":"string"},"excerpt":{"type":["string","null"]},
+          "version":{"type":"integer"},"authorId":{"type":["integer","null"]},"body":{"type":"object"}
+        },"required":["id","title","status","slug","excerpt","version","authorId","body"],"additionalProperties":false}
+        """);
+
+    internal static void Register(IAbilityRegistry registry)
+    {
+        registry.Add(new AbilityDefinition
+        {
+            Name = "core.site.get",
+            Title = "获取站点信息",
+            Description = "读取站点名称、描述、地址、语言和时区。",
+            ReadOnly = true,
+            Idempotent = true,
+            InputSchema = Schema("""{"type":"object","additionalProperties":false}"""),
+            OutputSchema = Schema("""
+                {"type":"object","properties":{
+                  "name":{"type":"string"},"description":{"type":["string","null"]},
+                  "url":{"type":"string"},"locale":{"type":"string"},"timeZone":{"type":"string"}
+                },"required":["name","description","url","locale","timeZone"],"additionalProperties":false}
+                """),
+            Execute = static context => ValueTask.FromResult(JsonSerializer.SerializeToElement(
+                context.Services.GetRequiredService<ISiteInfo>().Current, CoreAbilityJsonContext.Default.SiteInfo)),
+        });
+        registry.Add(new AbilityDefinition
+        {
+            Name = "core.post.create-draft",
+            Title = "创建文章草稿",
+            Description = "用标题、纯文本正文和可选摘要创建文章草稿，作者为当前用户。",
+            RequiredCapabilities = [Capabilities.Content("post", Capabilities.Create)],
+            InputSchema = Schema("""
+                {"type":"object","properties":{
+                  "title":{"type":"string","minLength":1},"text":{"type":"string"},"excerpt":{"type":"string"}
+                },"required":["title"],"additionalProperties":false}
+                """),
+            OutputSchema = PostOutput,
+            Execute = CreateDraftAsync,
+        });
+        registry.Add(new AbilityDefinition
+        {
+            Name = "core.post.get",
+            Title = "读取文章",
+            Description = "读取有编辑权限的文章，返回正文、作者和当前版本号。",
+            RequiredCapabilities = [Capabilities.Content("post", Capabilities.Edit)],
+            ReadOnly = true,
+            Idempotent = true,
+            InputSchema = Schema("""
+                {"type":"object","properties":{"id":{"type":"integer","minimum":1,"maximum":9223372036854775807}},
+                 "required":["id"],"additionalProperties":false}
+                """),
+            OutputSchema = PostOutput,
+            Execute = static async context => Write(await ReadEditableAsync(context)),
+        });
+        registry.Add(new AbilityDefinition
+        {
+            Name = "core.post.update-draft",
+            Title = "修改文章草稿",
+            Description = "凭文章 ID 和当前版本号修改草稿的标题、纯文本正文或摘要。",
+            RequiredCapabilities = [Capabilities.Content("post", Capabilities.Edit)],
+            InputSchema = Schema("""
+                {"type":"object","properties":{
+                  "id":{"type":"integer","minimum":1,"maximum":9223372036854775807},
+                  "version":{"type":"integer","minimum":0,"maximum":2147483647},
+                  "title":{"type":"string","minLength":1},"text":{"type":"string"},"excerpt":{"type":"string"}
+                },"required":["id","version"],"additionalProperties":false}
+                """),
+            OutputSchema = PostOutput,
+            Execute = UpdateDraftAsync,
+        });
+    }
+
+    private static async ValueTask<JsonElement> CreateDraftAsync(AbilityExecutionContext context)
+    {
+        var authorizer = context.Services.GetRequiredService<IContentAuthorizer>();
+        if (!await authorizer.CanCreateAsync(context.User, "post", context.CancellationToken))
+        {
+            throw new AbilityException("forbidden", "没有创建文章的权限");
+        }
+
+        var draft = new ContentDraft("post")
+        {
+            Title = context.Input.GetProperty("title").GetString()!,
+            Body = BlockTree.FromText(Text(context.Input, "text") ?? ""),
+            Excerpt = Text(context.Input, "excerpt"),
+            AuthorId = context.User.GetUserId(),
+        };
+        return await SaveAsync(context, draft);
+    }
+
+    private static async ValueTask<JsonElement> UpdateDraftAsync(AbilityExecutionContext context)
+    {
+        var content = await ReadEditableAsync(context);
+        if (content.Status != ContentStatus.Draft)
+        {
+            throw new AbilityException("invalid_input", "此操作只修改草稿");
+        }
+
+        var draft = content.ToDraft() with
+        {
+            Version = decimal.ToInt32(context.Input.GetProperty("version").GetDecimal()),
+            Title = Text(context.Input, "title") ?? content.Title,
+            Body = Text(context.Input, "text") is { } text ? BlockTree.FromText(text) : content.Body,
+            Excerpt = Text(context.Input, "excerpt") ?? content.Excerpt,
+        };
+        return await SaveAsync(context, draft);
+    }
+
+    private static async ValueTask<Content> ReadEditableAsync(AbilityExecutionContext context)
+    {
+        // JSON Schema 的 integer 也接受 1.0、1e0 这类整数表示。
+        var id = decimal.ToInt64(context.Input.GetProperty("id").GetDecimal());
+        var content = await context.Services.GetRequiredService<IContentStore>().GetAsync(id, context.CancellationToken);
+        if (content is null || content.Type != "post")
+        {
+            throw new AbilityException("not_found", "文章不存在");
+        }
+
+        if (!await context.Services.GetRequiredService<IContentAuthorizer>().CanAsync(context.User, ContentOperation.Edit, content, context.CancellationToken))
+        {
+            throw new AbilityException("forbidden", "没有编辑这篇文章的权限");
+        }
+
+        return content;
+    }
+
+    private static async ValueTask<JsonElement> SaveAsync(AbilityExecutionContext context, ContentDraft draft)
+    {
+        var result = await context.Services.GetRequiredService<IContentStore>().SaveAsync(draft, context.CancellationToken);
+        if (result.Vetoed)
+        {
+            throw new AbilityException("rejected", string.Join("；", result.Messages));
+        }
+
+        return Write(result.Content!);
+    }
+
+    private static JsonElement Write(Content content) => JsonSerializer.SerializeToElement(
+        new CorePostResult(content.Id, content.Title, content.Status, content.Slug, content.Excerpt,
+            content.Version, content.AuthorId, JsonSerializer.SerializeToElement(content.Body, BlockTreeJsonContext.Default.BlockTree)),
+        CoreAbilityJsonContext.Default.CorePostResult);
+
+    private static string? Text(JsonElement input, string name) => input.TryGetProperty(name, out var value) ? value.GetString() : null;
+
+    private static JsonElement Schema(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+}
+
+internal sealed record CorePostResult(long Id, string Title, string Status, string Slug, string? Excerpt, int Version, long? AuthorId, JsonElement Body);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(CorePostResult))]
+[JsonSerializable(typeof(SiteInfo))]
+internal sealed partial class CoreAbilityJsonContext : JsonSerializerContext;

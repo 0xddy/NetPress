@@ -10,7 +10,7 @@ namespace NetPress.Identity;
 
 /// <summary>
 /// <see cref="ICapabilityChecker"/> 的实现：用户的角色与角色的能力每次从库里读（cookie 里的声明可能过时），只算注册表里有的能力；
-/// 管理员与系统身份拥有全部已注册的能力；最后过 <c>Auth.UserCapabilities</c>。请求内按身份实例缓存（钩子可能看别的声明）。
+/// 管理员与系统身份拥有全部已注册的能力；经过 <c>Auth.UserCapabilities</c> 后再按令牌范围收窄。请求内按身份实例缓存。
 /// </summary>
 public sealed class CapabilityChecker : ICapabilityChecker
 {
@@ -69,14 +69,14 @@ public sealed class CapabilityChecker : ICapabilityChecker
             }
         }
 
-        // 个人访问令牌限定了范围：只保留范围内的
+        var filtered = _hooks.Apply(AuthHooks.UserCapabilities, (ISet<string>)set, principal);
+        var result = new HashSet<string>(filtered, StringComparer.Ordinal);
+        // 令牌范围是调用方授权的上限，插件动态授予的能力也受此限制。
         if (principal.FindFirst(NetPressClaims.TokenScopes)?.Value is { } scopes)
         {
-            set.IntersectWith(scopes.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            result.IntersectWith(scopes.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
 
-        var filtered = _hooks.Apply(AuthHooks.UserCapabilities, (ISet<string>)set, principal);
-        IReadOnlySet<string> result = filtered as IReadOnlySet<string> ?? new HashSet<string>(filtered, StringComparer.Ordinal);
         _cache[principal] = result;
         return result;
     }

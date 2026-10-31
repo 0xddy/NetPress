@@ -13,6 +13,7 @@
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="JsonSchema.Net" />
   </ItemGroup>
 
 </Project>

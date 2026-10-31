@@ -16,6 +16,7 @@ using NetPress.Media;
 using NetPress.Modules.Audit;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
+using NetPress.Modules.Mcp;
 using NetPress.Modules.Menus;
 using NetPress.Modules.Notifications;
 using NetPress.Modules.Posts;
@@ -55,6 +56,7 @@ builder.Services
             typeof(SitemapsPlugin).Assembly,
             typeof(SearchPlugin).Assembly,
             typeof(WebhooksPlugin).Assembly,
+            typeof(McpPlugin).Assembly,
             typeof(AuditPlugin).Assembly,
             typeof(NotificationsPlugin).Assembly)
         // 开发环境里处理器的异常直接抛出，生产环境隔离并计熔断

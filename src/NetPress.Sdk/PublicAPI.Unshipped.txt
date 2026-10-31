@@ -2239,3 +2239,62 @@ static readonly NetPress.Blocks.BlockHooks.Hooked -> NetPress.Hooks.FilterHook<S
 ~NetPress.Blocks.BlockTreeJsonContext.IReadOnlyListString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<string>>
 ~override NetPress.Blocks.BlockHookedArgs.Equals(object obj) -> bool
 ~override NetPress.Blocks.BlockHookedArgs.ToString() -> string
+NetPress.Abilities.AbilityDefinition
+NetPress.Abilities.AbilityDefinition.<Clone>$() -> NetPress.Abilities.AbilityDefinition!
+NetPress.Abilities.AbilityDefinition.AbilityDefinition() -> void
+NetPress.Abilities.AbilityDefinition.Description.get -> string!
+NetPress.Abilities.AbilityDefinition.Description.init -> void
+NetPress.Abilities.AbilityDefinition.Equals(NetPress.Abilities.AbilityDefinition? other) -> bool
+NetPress.Abilities.AbilityDefinition.Execute.get -> System.Func<NetPress.Abilities.AbilityExecutionContext!, System.Threading.Tasks.ValueTask<System.Text.Json.JsonElement>>!
+NetPress.Abilities.AbilityDefinition.Execute.init -> void
+NetPress.Abilities.AbilityDefinition.Idempotent.get -> bool
+NetPress.Abilities.AbilityDefinition.Idempotent.init -> void
+NetPress.Abilities.AbilityDefinition.InputSchema.get -> System.Text.Json.JsonElement
+NetPress.Abilities.AbilityDefinition.InputSchema.init -> void
+NetPress.Abilities.AbilityDefinition.Name.get -> string!
+NetPress.Abilities.AbilityDefinition.Name.init -> void
+NetPress.Abilities.AbilityDefinition.OutputSchema.get -> System.Text.Json.JsonElement
+NetPress.Abilities.AbilityDefinition.OutputSchema.init -> void
+NetPress.Abilities.AbilityDefinition.PluginId.get -> string!
+NetPress.Abilities.AbilityDefinition.PluginId.init -> void
+NetPress.Abilities.AbilityDefinition.ReadOnly.get -> bool
+NetPress.Abilities.AbilityDefinition.ReadOnly.init -> void
+NetPress.Abilities.AbilityDefinition.RequiredCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Abilities.AbilityDefinition.RequiredCapabilities.init -> void
+NetPress.Abilities.AbilityDefinition.Title.get -> string!
+NetPress.Abilities.AbilityDefinition.Title.init -> void
+NetPress.Abilities.AbilityException
+NetPress.Abilities.AbilityException.AbilityException(string! code, string! message) -> void
+NetPress.Abilities.AbilityException.Code.get -> string!
+NetPress.Abilities.AbilityExecutionContext
+NetPress.Abilities.AbilityExecutionContext.<Clone>$() -> NetPress.Abilities.AbilityExecutionContext!
+NetPress.Abilities.AbilityExecutionContext.AbilityExecutionContext(System.Security.Claims.ClaimsPrincipal! User, System.Text.Json.JsonElement Input, System.IServiceProvider! Services, System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Abilities.AbilityExecutionContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Abilities.AbilityExecutionContext.CancellationToken.init -> void
+NetPress.Abilities.AbilityExecutionContext.Deconstruct(out System.Security.Claims.ClaimsPrincipal! User, out System.Text.Json.JsonElement Input, out System.IServiceProvider! Services, out System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Abilities.AbilityExecutionContext.Equals(NetPress.Abilities.AbilityExecutionContext? other) -> bool
+NetPress.Abilities.AbilityExecutionContext.Input.get -> System.Text.Json.JsonElement
+NetPress.Abilities.AbilityExecutionContext.Input.init -> void
+NetPress.Abilities.AbilityExecutionContext.Services.get -> System.IServiceProvider!
+NetPress.Abilities.AbilityExecutionContext.Services.init -> void
+NetPress.Abilities.AbilityExecutionContext.User.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Abilities.AbilityExecutionContext.User.init -> void
+NetPress.Abilities.IAbilityRegistry
+NetPress.Abilities.IAbilityRegistry.Add(NetPress.Abilities.AbilityDefinition! definition) -> void
+NetPress.Abilities.IAbilityRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityDefinition!>!
+NetPress.Abilities.IAbilityRegistry.Find(string! name) -> NetPress.Abilities.AbilityDefinition?
+NetPress.Abilities.IAbilityRegistry.Remove(string! name) -> bool
+NetPress.Abilities.IAbilityService
+NetPress.Abilities.IAbilityService.ExecuteAsync(string! name, System.Text.Json.JsonElement input, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Text.Json.JsonElement>
+NetPress.Abilities.IAbilityService.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityDefinition!>!>
+NetPress.IShellBuilder.Abilities.get -> NetPress.Abilities.IAbilityRegistry!
+override NetPress.Abilities.AbilityDefinition.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityDefinition.GetHashCode() -> int
+override NetPress.Abilities.AbilityDefinition.ToString() -> string!
+override NetPress.Abilities.AbilityExecutionContext.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityExecutionContext.GetHashCode() -> int
+override NetPress.Abilities.AbilityExecutionContext.ToString() -> string!
+static NetPress.Abilities.AbilityDefinition.operator !=(NetPress.Abilities.AbilityDefinition? left, NetPress.Abilities.AbilityDefinition? right) -> bool
+static NetPress.Abilities.AbilityDefinition.operator ==(NetPress.Abilities.AbilityDefinition? left, NetPress.Abilities.AbilityDefinition? right) -> bool
+static NetPress.Abilities.AbilityExecutionContext.operator !=(NetPress.Abilities.AbilityExecutionContext? left, NetPress.Abilities.AbilityExecutionContext? right) -> bool
+static NetPress.Abilities.AbilityExecutionContext.operator ==(NetPress.Abilities.AbilityExecutionContext? left, NetPress.Abilities.AbilityExecutionContext? right) -> bool

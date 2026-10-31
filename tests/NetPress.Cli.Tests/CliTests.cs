@@ -195,19 +195,20 @@ public sealed class CliTests : IDisposable
 
         var list = await RunAsync("plugin", "list");
         Assert.Equal(0, list.ExitCode);
-        Assert.Contains("描述版本 1，主题 aurora，插件 10 个", list.Output, StringComparison.Ordinal);
+        Assert.Contains("描述版本 1，主题 aurora，插件 11 个", list.Output, StringComparison.Ordinal);
         Assert.Contains("[启用] netpress.seo", list.Output, StringComparison.Ordinal);
+        Assert.Contains("[启用] netpress.mcp", list.Output, StringComparison.Ordinal);
 
         var disable = await RunAsync("plugin", "disable", "netpress.seo");
         Assert.Equal(0, disable.ExitCode);
-        Assert.Contains("已停用 netpress.seo；描述版本 2，主题 aurora，插件 9 个", disable.Output, StringComparison.Ordinal);
+        Assert.Contains("已停用 netpress.seo；描述版本 2，主题 aurora，插件 10 个", disable.Output, StringComparison.Ordinal);
 
         // 评论模块依赖文章模块：停用前就拦下来（不加 --with-dependents 连候选 Shell 都不构建），描述不动
         var dependency = await RunAsync("plugin", "disable", "netpress.posts");
         Assert.Equal(1, dependency.ExitCode);
         Assert.Contains("停用 netpress.posts 会让依赖它的插件启动失败：netpress.comments", dependency.Error, StringComparison.Ordinal);
         Assert.Contains("加 --with-dependents 一并停用", dependency.Error, StringComparison.Ordinal);
-        Assert.Contains("描述版本 2，主题 aurora，插件 9 个", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains("描述版本 2，主题 aurora，插件 10 个", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
 
         var unknown = await RunAsync("plugin", "enable", "acme.missing");
         Assert.Equal(1, unknown.ExitCode);
