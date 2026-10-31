@@ -92,14 +92,18 @@ describe("装饰", () => {
     expect(classes).toContain(PLACEHOLDER);
   });
 
-  it("多块时只有光标所在的空段落有占位", () => {
+  it("每个空段落都带占位（同 WordPress），有字的块不带", () => {
     const state = stateOf(
       `{ "v": 1, "blocks": [ { "id": "p", "type": "core/paragraph", "attrs": { "text": "一段" } }, { "id": "e", "type": "core/paragraph" } ] }`,
     );
-    const first = classesOf(decorationsKey.getState(state)!.find());
-    // 光标缺省在第一块：第一块选中、空段落没占位
-    expect(first).toContain("npe-selected");
-    expect(first).not.toContain("npe-empty");
+    // 光标缺省在第一块：第一块选中；空段落不管光标在不在都有占位
+    const found = decorationsKey.getState(state)!.find();
+    expect(classesOf(found)).toContain("npe-selected");
+    expect(classesOf(found)).toContain("npe-empty");
+    expect(classesOf(found)).toContain(PLACEHOLDER);
+    // 有字的那一块上没有占位
+    const first = found.find((decoration) => decoration.from === 0)!;
+    expect(classesOf([first])).not.toContain("npe-empty");
     const end = state.apply(
       state.tr.setSelection(TextSelection.create(state.doc, state.doc.content.size - 1)),
     );

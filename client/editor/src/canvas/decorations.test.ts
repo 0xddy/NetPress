@@ -43,17 +43,19 @@ describe("占位提示", () => {
     expect(button.classList.contains("npe-empty")).toBe(true);
   });
 
-  it("有字的块不提示；空段落只在光标处或唯一一块时提示", () => {
+  it("有字的块不提示；空段落不管光标在不在都提示（同 WordPress）", () => {
     const view = setup([
       { id: "h", type: "core/heading", attrs: { text: "有字", level: 2 } },
       { id: "p", type: "core/paragraph" },
     ]);
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
     expect(view.dom.querySelector("h2")!.hasAttribute("data-placeholder")).toBe(false);
-    expect(view.dom.querySelector("p")!.hasAttribute("data-placeholder")).toBe(false);
+    expect(view.dom.querySelector("p")!.getAttribute("data-placeholder")).toBe(
+      "输入 / 来选择一个区块",
+    );
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5)));
     expect(view.dom.querySelector("p")!.getAttribute("data-placeholder")).toBe(
-      "输入文字，或按 / 插入区块",
+      "输入 / 来选择一个区块",
     );
   });
 

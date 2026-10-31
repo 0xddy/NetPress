@@ -26,13 +26,12 @@ import type { Schema } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
 import {
   EditorState,
-  NodeSelection,
   Plugin,
   TextSelection,
   type Command,
   type Transaction,
 } from "prosemirror-state";
-import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import { EditorView } from "prosemirror-view";
 import { nullMediaService, type MediaService } from "../media/service";
 import { nullPatternService, type PatternService } from "../patterns/service";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
@@ -44,18 +43,27 @@ import {
   duplicateBlocks,
   extendBlockSelection,
   insertParagraph,
-  moveBlocks,
+  removeBlocks,
 } from "./blocks";
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
-import { clearFormats } from "./marks";
-import { decorationsPlugin } from "./decorations";
+import { clearFormats, removeLink } from "./marks";
+import { blockMarksPlugin, decorationsPlugin } from "./decorations";
 import { filesPlugin } from "./files";
+import { moveBlocksAnimated } from "./move";
+import {
+  enterNavigationMode,
+  exitNavigationMode,
+  navigationPlugin,
+  removeSelectedBlock,
+  selectFirstChildBlock,
+  selectParentBlock,
+  selectSiblingBlock,
+} from "./navigation";
 import { tableKeymap } from "./table";
 import { createNodeViews, type PluginSupport } from "./views";
 import { createPastePlugin } from "../paste";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
-import { iconSvg } from "../ui/icon";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
@@ -97,45 +105,6 @@ export interface Canvas {
   /** 换一棵树（撤销历史清空）。 */
   setTree(tree: BlockTree | null): void;
   destroy(): void;
-}
-
-/** 块级抓手：每个顶层区块前放一个可拖的把手，按下即把该区块选成节点选区，浏览器原生拖拽随之移动它。 */
-function handlesPlugin(): Plugin {
-  return new Plugin({
-    props: {
-      decorations(state) {
-        const decorations: Decoration[] = [];
-        state.doc.forEach((node, offset) => {
-          // 原子（分隔线、图片、插件区块）没有内容位置可放把手，它们本身就是 draggable，直接拖
-          if (node.isLeaf) return;
-          decorations.push(
-            Decoration.widget(
-              offset + 1,
-              (view) => {
-                const handle = document.createElement("span");
-                handle.className = "npe-handle";
-                handle.setAttribute("contenteditable", "false");
-                handle.setAttribute("draggable", "true");
-                handle.setAttribute("aria-hidden", "true");
-                handle.title = "拖动";
-                handle.appendChild(iconSvg("grip"));
-                // 按下把手：把区块选成节点选区；不 preventDefault，否则浏览器不会从把手开始原生拖拽；
-                // dragstart 时 ProseMirror 用当前的节点选区作为被拖的内容
-                handle.addEventListener("mousedown", () => {
-                  const pos = view.posAtDOM(handle, 0) - 1;
-                  const selection = NodeSelection.create(view.state.doc, pos);
-                  view.dispatch(view.state.tr.setSelection(selection));
-                });
-                return handle;
-              },
-              { side: -1, key: `handle-${node.attrs.id ?? offset}`, ignoreSelection: true },
-            ),
-          );
-        });
-        return DecorationSet.create(state.doc, decorations);
-      },
-    },
-  });
 }
 
 /** 新插入的区块没有 id：每个事务后给缺 id 的节点补上（复制粘贴出来的重复 id 也换掉）。 */
@@ -215,20 +184,38 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
     "Mod-e": toggleMark(schema.marks.code!),
     "Mod-\\": clearFormats,
     "Shift-Mod-0": setBlockType(paragraph),
-    Backspace: chainCommands(joinBackward, selectNodeBackward),
+    Backspace: chainCommands(removeSelectedBlock, joinBackward, selectNodeBackward),
   };
-  bindings.Escape = toggleTopLevelBlockSelection();
-  bindings.Enter = chainCommands(exitCaption(schema), splitHeadingToParagraph(schema));
-  // 区块级（E7）：移动、重复、前后插入、整块多选
-  bindings["Ctrl-Alt-ArrowUp"] = said(moveBlocks(-1), "已上移");
-  bindings["Ctrl-Alt-ArrowDown"] = said(moveBlocks(1), "已下移");
-  bindings["Shift-Mod-d"] = said(duplicateBlocks, "已重复一份");
+  // Esc：进导航模式（整块选中）；再按一次回到编辑（同 WordPress）
+  bindings.Escape = chainCommands(enterNavigationMode, toggleTopLevelBlockSelection());
+  bindings.Enter = chainCommands(
+    exitNavigationMode,
+    exitCaption(schema),
+    splitHeadingToParagraph(schema),
+  );
+  // 导航模式里的方向键：同级前后、父级、第一个子区块；删掉整块
+  bindings.ArrowUp = selectSiblingBlock(-1);
+  bindings.ArrowDown = selectSiblingBlock(1);
+  bindings.ArrowLeft = selectParentBlock;
+  bindings.ArrowRight = selectFirstChildBlock;
+  bindings.Delete = removeSelectedBlock;
+  // 区块级（同 WP 的「区块快捷键」一节）：移动、副本、前后插入、删除、整块多选
+  bindings["Ctrl-Alt-ArrowUp"] = said(moveBlocksAnimated(-1), "已上移");
+  bindings["Ctrl-Alt-ArrowDown"] = said(moveBlocksAnimated(1), "已下移");
+  bindings["Shift-Ctrl-Alt-t"] = said(moveBlocksAnimated(-1), "已上移");
+  bindings["Shift-Ctrl-Alt-y"] = said(moveBlocksAnimated(1), "已下移");
+  bindings["Shift-Mod-d"] = said(duplicateBlocks, "已创建副本");
   bindings["Ctrl-Alt-t"] = said(insertParagraph("before"), "已插入段落");
   bindings["Ctrl-Alt-y"] = said(insertParagraph("after"), "已插入段落");
+  bindings["Shift-Alt-z"] = said(removeBlocks, "已删除区块");
   bindings["Shift-ArrowUp"] = extendBlockSelection(-1);
   bindings["Shift-ArrowDown"] = extendBlockSelection(1);
+  // 文字格式（同 WP）：删除线、去掉链接
+  if (schema.marks.strike) bindings["Shift-Mod-x"] = toggleMark(schema.marks.strike);
+  bindings["Shift-Mod-k"] = removeLink;
   if (listItem) {
     bindings.Enter = chainCommands(
+      exitNavigationMode,
       exitCaption(schema),
       splitListItem(listItem),
       splitHeadingToParagraph(schema),
@@ -310,6 +297,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const plugins = () => [
     // 斜杠菜单先于键位：开着菜单时回车 / 方向键归它
     slashPlugin(slash),
+    // 导航模式先于通用键位：这时方向键在区块之间走、打字不替换整块
+    navigationPlugin(),
     buildInputRules(schema),
     // 表格里的 Tab / Enter 先于通用键位
     tableKeymap(),
@@ -318,9 +307,9 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     history({ newGroupDelay: 500 }),
     dropCursor({ class: "npe-dropcursor", width: 2 }),
     gapCursor(),
-    handlesPlugin(),
     idsPlugin(),
     decorationsPlugin(),
+    blockMarksPlugin(),
     // 文件先于文本粘贴：剪贴板里有图就上传
     filesPlugin({ media, announce }),
     createPastePlugin(codec, announce),

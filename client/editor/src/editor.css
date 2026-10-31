@@ -23,34 +23,7 @@
   margin-bottom: 0;
 }
 
-/* 把手（E1 的 np-grip）：悬停 / 选中时出现在区块左侧 */
-.npe-handle {
-  position: absolute;
-  top: 2px;
-  left: calc(-1 * var(--npa-sp-8) + 2px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 28px;
-  border-radius: var(--npa-r-xs);
-  color: var(--npa-text-subtle);
-  opacity: 0;
-  cursor: grab;
-  user-select: none;
-}
-
-.npe-handle:hover {
-  background: var(--npa-surface-muted);
-  color: var(--npa-text-2);
-}
-
-.npe-doc > *:hover > .npe-handle,
-.npe-doc > .npe-selected > .npe-handle,
-.npe-doc > .npe-multi > .npe-handle,
-.npe-doc > .ProseMirror-selectednode > .npe-handle {
-  opacity: 1;
-}
+/* 区块左侧不再挂抓手：拖动从区块工具栏的把手开始（同 WordPress） */
 
 .npe-doc .ProseMirror-selectednode {
   outline: 2px solid var(--npa-focus);
