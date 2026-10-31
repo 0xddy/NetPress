@@ -86,6 +86,9 @@ public abstract partial class E2EFlow(HostFixture host)
     protected static async Task SaveDraftAsync(IPage page)
     {
         await page.ClickAsync(".npe-header__save-draft");
+        // 上一次保存的提示条可能仍在，等本次保存结束再允许重载页面。
+        await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync(
+            "已保存", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
         await ExpectSnackbarAsync(page, "草稿已保存");
     }
 

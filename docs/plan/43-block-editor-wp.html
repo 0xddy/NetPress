@@ -238,8 +238,19 @@
   <li>普通外壳、按钮和文章设置行采用参考站含 <code>BlinkMacSystemFont</code> 的字体栈，复用已有后台字体令牌。页签、文章卡标题、单选与复选控件分别采用参考站含 <code>system-ui</code> 的组件字体栈。</li>
   <li>当前 Chrome 复核结果一致，发布按钮使用 <code>Noto-Sans-SC-Bold</code>，状态标签使用 <code>Noto-Sans-SC</code>，文章卡标题使用 <code>MicrosoftYaHeiUI-Bold</code>，页签使用 <code>MicrosoftYaHeiUI</code>。实测数据和截图保存在 <code>artifacts/wp-parity2/fonts-current-chrome.json</code> 及同目录的 <code>*-fonts-current-chrome.png</code>。</li>
   <li>用户继续指出发布按钮文字偏白。参考站的 <code>--wp-components-color-accent-inverted</code> 实测为 <code>#eff0f2</code>，蓝底为 <code>#3858e9</code>。主按钮文字改用对应的独立令牌，补入字色与底色的浏览器断言。</li>
-  <li>发布按钮的字体、字重、字色、底色及文字边界坐标已一致。无损截图中的细微栅格化差异仍待定位，切换 <code>font-smoothing</code>、语言标记和定位方式的临时试验没有消除差异，试验样式均已撤回。</li>
+  <li>发布按钮的字体、字重、字色、底色及文字边界坐标已一致。当时尚未定位的栅格化差异在 §九解决。此前切换 <code>font-smoothing</code>、语言标记和定位方式的临时试验均未生效，也未保留。</li>
 </ul>
+
+<h2>九、2026-11-01 · 文字抗锯齿与区块侧栏</h2>
+<p>继续使用用户当前 Chrome 核对本机 WordPress 7.1.4 参考页，保存完整计算样式、原始 PNG 截图和区块侧栏尺寸，证据位于 <code>artifacts/wp-parity3/</code>。</p>
+<ul>
+  <li>发布按钮原有的锐度差异来自固定外壳的背景。参考站外壳透明，由顶栏、侧栏、画布和页脚分别铺底；NetPress 外壳重复铺白底，使当前 Chromium 使用带 RGB 色边的子像素抗锯齿。去掉这层背景后，文字改用与参考站一致的灰度抗锯齿，无须添加字体平滑或强制合成样式。</li>
+  <li>同一位置的 52×32 无损按钮截图，差异从 231 像素降到 2 像素，文字区域完全一致。剩下的两点位于左上与左下圆角，只有红通道相差 1，保留为已知细微差异。</li>
+  <li>专注模式按参考站去掉隐藏页脚留下的 33px 底部占位，使画布延伸到视口底部。常态各区域继续独立绘制背景。</li>
+  <li>设置栏页签行按实测从 48px 校正为 47px，区块卡内容起点与参考站一致。保留参考站同样的整栏滚动及页签吸顶结构。</li>
+  <li>区块说明、字段标签、输入框和帮助文字采用参考站的组件字体栈。去掉字段标签继承的上下内边距，帮助文字行高改为 18px，输入边框改为 <code>#8d8d8d</code>。折叠标题采用参考站的 24px 箭头、53px 标题行及面板顶部分隔线。</li>
+</ul>
+<p>本次继续只校正已有功能的外观，未增加参考站独有功能的占位控件。门禁结果见 <a href="32-progress.html">实施日志</a>。</p>
 
 </article></main>
 </body>

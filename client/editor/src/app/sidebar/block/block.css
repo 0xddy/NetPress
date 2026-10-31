@@ -8,7 +8,6 @@
   align-items: flex-start;
   gap: 8px 12px;
   padding: 16px;
-  border-bottom: 1px solid var(--npa-wp-border);
 }
 
 .npe-block-card__icon {
@@ -25,6 +24,7 @@
 .npe-block-card__title {
   margin: 0;
   padding: 3px 0;
+  color: var(--npa-wp-text);
   font-size: var(--npa-wp-fs-md);
   font-weight: 600;
   line-height: 1.4;
@@ -34,6 +34,7 @@
   grid-column: 1 / -1;
   margin: 0;
   color: var(--npa-wp-text);
+  font-family: var(--npa-wp-font-components);
   font-size: var(--npa-wp-fs-md);
   line-height: 20px;
 }
@@ -79,7 +80,7 @@
 .npe-block-tab .npe-insp__box {
   margin: 0;
   border: 0;
-  border-bottom: 1px solid var(--npa-wp-border);
+  border-top: 1px solid var(--npa-wp-border);
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -88,17 +89,18 @@
 .npe-block-tab .npe-insp__box > summary {
   position: relative;
   box-sizing: border-box;
-  min-height: 51px;
+  min-height: 53px;
   padding: 16px 48px 16px 16px;
+  border: 1px solid transparent;
   color: var(--npa-wp-text);
   font-size: var(--npa-wp-fs-md);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: normal;
   transition: background 0.1s ease-in-out;
 }
 
 .npe-block-tab .npe-insp__box[open] > summary {
-  border-bottom: 0;
+  border-bottom: 1px solid transparent;
 }
 
 /* 箭头贴右并垂直居中，保留展开态既有的旋转。 */
@@ -107,8 +109,10 @@
   top: 0;
   right: 16px;
   bottom: 0;
-  height: fit-content;
+  width: 24px;
+  height: 24px;
   margin-block: auto;
+  color: var(--npa-wp-text);
 }
 
 .npe-block-tab .npe-insp__box > summary:hover {
@@ -119,7 +123,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 0 16px 16px;
+  padding: 5px 16px 16px;
 }
 
 .npe-block-tab .npe-insp__module {
@@ -132,10 +136,13 @@
   flex-direction: column;
   gap: 8px;
   margin: 0;
+  font-family: var(--npa-wp-font-components);
 }
 
 .npe-block-tab .np-label {
+  padding: 0;
   color: var(--npa-wp-text);
+  font-family: var(--npa-wp-font-components);
   font-size: var(--npa-wp-fs-xs);
   font-weight: 600;
   line-height: 1.4;
@@ -144,8 +151,9 @@
 
 .npe-block-tab .np-help {
   color: var(--npa-wp-text-muted);
+  font-family: var(--npa-wp-font-components);
   font-size: var(--npa-wp-fs-sm);
-  line-height: 1.4;
+  line-height: 18px;
 }
 
 .npe-block-tab .np-input,
@@ -157,7 +165,7 @@
   border-radius: var(--npa-wp-r-xs);
   background: var(--npa-wp-surface);
   color: var(--npa-wp-text);
-  font-family: inherit;
+  font-family: var(--npa-wp-font-components);
   font-size: var(--npa-wp-fs-md);
 }
 
@@ -165,6 +173,12 @@
 .npe-block-tab .np-select {
   height: 40px;
   padding: 0 12px;
+}
+
+.npe-block-tab .np-input {
+  padding: 6px 12px;
+  border-color: var(--npa-wp-border-control);
+  line-height: normal;
 }
 
 .npe-block-tab .np-textarea {

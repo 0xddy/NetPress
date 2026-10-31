@@ -32,7 +32,7 @@ html:has(.npe-app) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--npa-wp-surface);
+  /* 同 WP，固定外壳透明，各区域自行铺底，保持文字的合成与抗锯齿一致。 */
   color: var(--npa-wp-text);
   font-family: var(--npa-font);
   font-size: var(--npa-wp-fs-md);
@@ -140,6 +140,10 @@ html:has(.npe-app) {
 .npe-app.is-distraction-free {
   top: 0;
   left: 0;
+}
+
+.npe-app.is-distraction-free .npe-app__body {
+  padding-bottom: 0;
 }
 
 .npe-app.is-distraction-free > .npe-app__header {
@@ -357,9 +361,9 @@ html:has(.npe-app) {
   z-index: var(--npa-wp-z-raised);
   display: flex;
   align-items: center;
-  height: 48px;
+  height: 47px;
   padding-right: 8px;
-  border-bottom: 1px solid var(--npa-wp-border);
+  border-bottom: 1px solid var(--npa-wp-border-disabled);
   background: var(--npa-wp-surface);
 }
 

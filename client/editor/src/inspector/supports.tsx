@@ -3,6 +3,7 @@
  * 内外边距（取主题间距预设）、锚点、自定义类。只画定义声明了的。
  */
 import type { Node } from "prosemirror-model";
+import { WpIcon } from "@netpress/editor-sdk";
 import type { BlockDefinition } from "../schema/definitions";
 import { isAnchor, supportsClassName } from "../schema/supports";
 import { Icon } from "../ui/icon";
@@ -28,6 +29,7 @@ function text(node: Node, name: string): string {
 export function Box(props: {
   readonly title: string;
   readonly open?: boolean | undefined;
+  readonly sidebar?: boolean | undefined;
   readonly children: preact.ComponentChildren;
 }) {
   return (
@@ -36,7 +38,7 @@ export function Box(props: {
         {props.title}
         <span class="np-spacer" />
         <span class="np-box__chev">
-          <Icon name="chevron-down" />
+          {props.sidebar ? <WpIcon name="chevron-down" size={24} /> : <Icon name="chevron-down" />}
         </span>
       </summary>
       <div class="np-box__body">{props.children}</div>
@@ -116,7 +118,7 @@ export function SupportsPanels({
   return (
     <>
       {(hasStyles || aligns) && (
-        <Box title="样式">
+        <Box title="样式" sidebar={sidebar}>
           {hasStyles && (
             <StylePicker
               definition={definition}
@@ -138,7 +140,7 @@ export function SupportsPanels({
         </Box>
       )}
       {hasColor && (
-        <Box title="颜色">
+        <Box title="颜色" sidebar={sidebar}>
           {supports?.backgroundColor && (
             <ColorControl
               id={`${prefix}-bg`}
@@ -160,7 +162,7 @@ export function SupportsPanels({
         </Box>
       )}
       {hasSpacing && (
-        <Box title="间距">
+        <Box title="间距" sidebar={sidebar}>
           {supports?.padding && (
             <SelectControl
               id={`${prefix}-padding`}
@@ -194,7 +196,7 @@ export function SupportsPanels({
         </Box>
       )}
       {hasAdvanced && (
-        <Box title="高级" open={false}>
+        <Box title="高级" open={false} sidebar={sidebar}>
           {supports?.anchor && (
             <TextControl
               id={`${prefix}-anchor`}

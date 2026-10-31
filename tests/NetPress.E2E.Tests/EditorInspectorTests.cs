@@ -50,9 +50,9 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(paragraphPanel).ToHaveAttributeAsync("open", "");
         await Assertions.Expect(summary).ToHaveTextAsync("排版");
         await ExpectVisibleAsync(paragraphPanel.Locator(".np-box__body > .np-field").First);
-        await Assertions.Expect(summary).ToHaveCSSAsync("border-bottom-width", "0px");
+        await Assertions.Expect(summary).ToHaveCSSAsync("border-bottom-color", "rgba(0, 0, 0, 0)");
         await Assertions.Expect(summary).ToHaveCSSAsync("padding-bottom", "16px");
-        await Assertions.Expect(paragraphPanel).ToHaveCSSAsync("border-bottom-width", "1px");
+        await Assertions.Expect(paragraphPanel).ToHaveCSSAsync("border-top-width", "1px");
         var layout = await paragraphPanel.EvaluateAsync<JsonElement>("""
             panel => {
                 const summary = panel.querySelector('summary');
@@ -73,9 +73,10 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
                 };
             }
             """);
-        Assert.InRange(layout.GetProperty("chevronRightInset").GetDouble(), 15.5, 16.5);
+        // WP 标题按钮包含 1px 透明边框，内容在 16px 内边距以内。
+        Assert.InRange(layout.GetProperty("chevronRightInset").GetDouble(), 16.5, 17.5);
         Assert.InRange(layout.GetProperty("chevronCenterOffset").GetDouble(), -0.5, 0.5);
-        Assert.InRange(layout.GetProperty("titleLeftInset").GetDouble(), 15.5, 16.5);
+        Assert.InRange(layout.GetProperty("titleLeftInset").GetDouble(), 16.5, 17.5);
         // 文本矩形受字体度量影响，允许行框内的少量差异。
         Assert.InRange(layout.GetProperty("titleToControlGap").GetDouble(), 15, 24);
         Assert.InRange(layout.GetProperty("chevronToControlGap").GetDouble(), 15, 24);
