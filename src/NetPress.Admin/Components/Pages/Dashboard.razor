@@ -256,7 +256,7 @@
                 var pending = comment.Status == global::NetPress.Comments.CommentStatus.Pending;
                 var id = N(comment.Id);
                 <li class="@NpClasses.Join("pg-dash__comment", pending ? "is-pending" : "is-approved")" id="@("np-dash-comment-" + id)" data-np-dash-comment="@id">
-                  <NpAvatar Name="@comment.AuthorName" Size="NpSize.Lg" class="pg-dash__avatar" />
+                  <NpAvatar Name="@comment.AuthorName" Size="NpSize.Lg" class="np-avatar--square pg-dash__avatar" />
                   <div class="pg-dash__comment-wrap">
                     <p class="pg-dash__comment-meta">
                       由 <cite class="pg-dash__comment-author">@comment.AuthorName</cite> 发表在《@if (item.ContentUrl is not null)
@@ -266,12 +266,14 @@
                       else
                       {
                         @item.ContentTitle
-                      }》<span class="pg-dash__pending">[待审]</span>
+                      }》<span class="pg-dash__pending"><svg aria-hidden="true" focusable="false" viewBox="0 0 20 20"><path fill="currentColor" d="M3 3h2v14H3zm3 1c4-2 7 2 11 0v8c-4 2-7-2-11 0z" /></svg>[待审]</span>
                     </p>
                     <blockquote><p>@item.Excerpt</p></blockquote>
                     <p class="np-row-actions">
                       <span class="pg-dash__act-approve"><button type="submit" form="np-dash-comment-actions" name="action" value="@("approve:" + id)" class="is-success" data-np-dash-act="approve" aria-label="批准此评论">批准</button></span>
                       <span class="pg-dash__act-unapprove"><button type="submit" form="np-dash-comment-actions" name="action" value="@("pending:" + id)" class="is-warning" data-np-dash-act="pending" aria-label="驳回此评论">驳回</button></span>
+                      <span><a href="@($"/admin/comments?content={N(comment.ContentId)}&reply={id}#np-reply-{id}")" aria-label="回复此评论">回复</a></span>
+                      <span><a href="@AdminPaths.CommentEdit(comment.Id)" aria-label="编辑此评论">编辑</a></span>
                       <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("spam:" + id)" class="is-danger" data-np-dash-act="spam" aria-label="将此评论标记为垃圾">标记为垃圾</button></span>
                       <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("trash:" + id)" class="is-danger" data-np-dash-act="trash" aria-label="将此评论移至回收站">移至回收站</button></span>
                     </p>

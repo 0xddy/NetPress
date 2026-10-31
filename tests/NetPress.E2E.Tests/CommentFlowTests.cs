@@ -41,6 +41,17 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(guest.Page.Locator("#comments")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         await Assertions.Expect(guest.Page.Locator("#comments")).Not.ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
 
+        // 仪表盘：待审行使用方形头像和紧凑的正文，行操作能打开这条评论的回复框
+        await page.GotoAsync("/admin");
+        var recent = page.Locator(".pg-dash__comment.is-pending").Filter(new LocatorFilterOptions { HasTextString = title });
+        await Assertions.Expect(recent.Locator(".np-avatar")).ToHaveCSSAsync("border-radius", "0px");
+        await Assertions.Expect(recent.Locator("blockquote")).ToHaveCSSAsync("margin-top", "0px");
+        await Assertions.Expect(recent.Locator(".pg-dash__pending svg")).ToBeVisibleAsync();
+        await recent.HoverAsync();
+        await Assertions.Expect(recent.GetByLabel("编辑此评论")).ToBeVisibleAsync();
+        await recent.GetByLabel("回复此评论").ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Textbox, new PageGetByRoleOptions { Name = "回复 E2E 访客" })).ToBeVisibleAsync();
+
         // 后台：待审计数 +1，待审列表里有这条
         await page.GotoAsync("/admin/comments?status=pending");
         await Assertions.Expect(page.Locator("ul.np-views a:has-text('待审')").First).ToContainTextAsync("（" + (before + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "）", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
