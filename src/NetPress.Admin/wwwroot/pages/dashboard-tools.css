@@ -24,6 +24,8 @@
 .pg-dash__sortables { position: relative; display: flow-root; min-height: 1px; margin: 0 8px 20px; }
 .pg-dash__sortables:not(:empty) { margin-bottom: 16px; }
 .pg-dash__box { margin-bottom: 20px; }
+.pg-dash__box .np-postbox__btn { width: 24px; height: 24px; }
+.pg-dash__box .np-postbox__btn:not([aria-disabled="true"], :hover, :focus) { color: var(--npa-text-2); }
 .np-js .pg-dash__handle { cursor: move; }
 /* 空列（.empty-container）：虚线框 250 高，中间一行「拖动模块至此」；窄于 800 时不画 */
 .pg-dash__sortables.is-empty { height: 250px; margin: 4px; outline: 2px dashed var(--npa-drop-outline); outline-offset: -2px; border-radius: var(--npa-r-lg); }
@@ -42,7 +44,7 @@
 @media (max-width: 799px) {
   .np-is-dragging-boxes .pg-dash__sortables { min-height: 100px; }
 }
-.pg-dash__inside { line-height: 1.4; }
+.pg-dash__inside { margin-bottom: 0; line-height: 1.4; }
 .pg-dash__inside--activity { margin: 0; padding: 0 12px; }
 .pg-dash__inside--flush { margin: 0; padding: 0; }
 .pg-dash__inside p { margin: 0; line-height: 1.5; }
@@ -51,6 +53,7 @@
 /* 站点健康状态：左 1 份圆环 + 总评，右 2 份说明 */
 .pg-dash__health { display: grid; grid-template-columns: 1fr 2fr; grid-auto-rows: minmax(64px, auto); column-gap: 16px; align-items: center; }
 .pg-dash__health-title { text-align: center; }
+.pg-dash__health-title .pg-health-ring { display: block; margin: 0 auto 4px; }
 .pg-dash__health-title .pg-health-label { margin-left: 0; }
 .pg-dash__health-details { padding-left: 16px; }
 .pg-dash__health-details p + p { margin-top: 13px; }
