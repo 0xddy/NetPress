@@ -122,13 +122,17 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const mediaCategoryList = mediaTabs(context, contentId ?? null);
   const mediaCats = mediaCategoryTabs(mediaCategoryList);
 
-  // 换页签：清掉搜索词、选中的分类与悬停预览，焦点进搜索框
+  // 换页签：清掉搜索词、选中的分类与悬停预览（焦点留在页签上，←→ 才能接着换）
   useLayoutEffect(() => {
     setQuery("");
     setCategory(null);
     setHovered(null);
-    search.current?.focus();
   }, [tab]);
+
+  // 打开就把焦点放进搜索框
+  useLayoutEffect(() => {
+    search.current?.focus();
+  }, []);
 
   useEffect(() => {
     onPanel?.(panelOn);
@@ -162,7 +166,9 @@ export function InserterLibrary(props: InserterLibraryProps) {
       announce(`这里放不下样板「${pattern.title}」`);
       return;
     }
-    announce(pattern.synced ? `已插入同步样板「${pattern.title}」` : `已插入样板「${pattern.title}」`);
+    announce(
+      pattern.synced ? `已插入同步样板「${pattern.title}」` : `已插入样板「${pattern.title}」`,
+    );
     onInserted?.();
   };
 
@@ -289,9 +295,11 @@ export function InserterLibrary(props: InserterLibraryProps) {
               groups.map((group) =>
                 group.items.length === 0 ? null : (
                   <div class="npe-ins__group" key={group.key}>
-                    <div class="npe-ins__panel-header">
-                      <h2 class="npe-ins__panel-title">{group.label}</h2>
-                    </div>
+                    {group.key !== "results" && (
+                      <div class="npe-ins__panel-header">
+                        <h2 class="npe-ins__panel-title">{group.label}</h2>
+                      </div>
+                    )}
                     <BlockTypesList
                       items={group.items}
                       label={group.label}

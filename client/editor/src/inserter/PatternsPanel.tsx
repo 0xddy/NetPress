@@ -84,7 +84,10 @@ export interface PatternFilter {
 export const NO_FILTER: PatternFilter = { source: "all", sync: "all" };
 
 /** 按筛选留样板。 */
-export function filterPatterns(items: readonly PatternInfo[], filter: PatternFilter): PatternInfo[] {
+export function filterPatterns(
+  items: readonly PatternInfo[],
+  filter: PatternFilter,
+): PatternInfo[] {
   return items.filter((item) => {
     if (filter.source === "user" && item.source !== "user") return false;
     if (filter.source === "theme" && item.source === "user") return false;
@@ -288,7 +291,14 @@ export interface PatternGridProps {
 }
 
 /** 一列 / 两列样板。 */
-export function PatternGrid({ patterns, service, codec, onInsert, label, columns }: PatternGridProps) {
+export function PatternGrid({
+  patterns,
+  service,
+  codec,
+  onInsert,
+  label,
+  columns,
+}: PatternGridProps) {
   return (
     <div
       class={`npe-ins-patterns is-columns-${columns}`}

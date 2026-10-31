@@ -122,7 +122,11 @@ export function MediaCategoryPanel({
         </div>
       ) : state.items.length === 0 ? (
         <div class="npe-ins-empty">
-          <p>{query === "" ? `还没有${category.label}。` : `没有匹配「${query}」的${category.label}。`}</p>
+          <p>
+            {query === ""
+              ? `还没有${category.label}。`
+              : `没有匹配「${query}」的${category.label}。`}
+          </p>
         </div>
       ) : (
         <div class="npe-ins-media" role="listbox" aria-label={category.label} data-ins-list="">

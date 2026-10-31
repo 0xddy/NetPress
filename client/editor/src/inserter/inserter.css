@@ -137,8 +137,11 @@
   color: var(--npa-wpi-placeholder);
 }
 
-.npe-ins-search__input:focus {
+/* 后台的全局焦点环（.np-app :focus-visible）在这里不要：框自己画描边 */
+.npe-ins-search__input:focus,
+.npe-ins-search__input:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 .npe-ins-search__input::-webkit-search-cancel-button {
@@ -240,9 +243,15 @@
   color: var(--npa-wpi-synced);
 }
 
-.npe-ins-item:focus-visible {
+.npe-ins-types .npe-ins-item:focus-visible {
   outline: none;
   box-shadow: var(--npa-wp-ring-focus);
+}
+
+.npe-ins-search__reset.npe-c-button {
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
 }
 
 .npe-ins-item__icon {

@@ -77,7 +77,13 @@ export function QuickInserter({
   };
 
   return (
-    <Popover anchor={anchor} placement="bottom" onClose={onClose} label="快速插入区块" class="npe-quick">
+    <Popover
+      anchor={anchor}
+      placement="bottom"
+      onClose={onClose}
+      label="快速插入区块"
+      class="npe-quick"
+    >
       <div
         class="npe-quick__inner"
         onKeyDown={(event) => gridKeyDown(event, results.current, search.current)}

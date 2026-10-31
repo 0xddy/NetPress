@@ -27,7 +27,13 @@ export interface CategoryTabsProps {
 }
 
 /** 竖排分类列表。 */
-export function CategoryTabs({ categories, selected, onSelect, label, idPrefix }: CategoryTabsProps) {
+export function CategoryTabs({
+  categories,
+  selected,
+  onSelect,
+  label,
+  idPrefix,
+}: CategoryTabsProps) {
   const list = useRef<HTMLDivElement>(null);
   const [indicator, setIndicator] = useState<{ top: number; height: number } | null>(null);
   useLayoutEffect(() => {
