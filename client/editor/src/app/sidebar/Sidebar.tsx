@@ -14,6 +14,7 @@ import { useUi, type SidebarTab } from "../ui";
 import { BlockTab } from "./BlockTab";
 import { PostTab } from "./PostTab";
 import { PublishPanel } from "./PublishPanel";
+import "../../tokens/wp-sidebar.css";
 import "./sidebar.css";
 
 const TABS: readonly { readonly id: SidebarTab; readonly label: string }[] = [

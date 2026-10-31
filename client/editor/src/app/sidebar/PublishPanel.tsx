@@ -25,6 +25,17 @@ import { VisibilityControl } from "./post/rows";
 import { HierarchicalTerms } from "./post/Taxonomies";
 import { prePublishEnabled, setPrePublishEnabled } from "./publish";
 
+/** 完整的、能看懂的地址：相对路径补上站点地址，%xx 解回来；没有地址给 null。 */
+export function absoluteUrl(siteUrl: string, url: string | null): string | null {
+  if (!url) return null;
+  const full = /^https?:\/\//.test(url) ? url : `${siteUrl.replace(/\/$/, "")}${url}`;
+  try {
+    return decodeURI(full);
+  } catch {
+    return full;
+  }
+}
+
 /** 发布面板。 */
 export function PublishPanel() {
   const ui = useUi(useApp().ui);
@@ -39,12 +50,14 @@ function PostPublish() {
   const label = app.data.type.label;
   const zone = safeZone(app.data.site.timeZone);
   const scheduled = record.status === "scheduled";
+  // 地址做成完整的（REST 给的是路径）并把 %xx 解回来，复制的也是这一份（同 WP 的 safeDecodeURIComponent）
+  const link = absoluteUrl(app.data.site.url, record.url);
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const copy = () => {
-    if (!record.url) return;
-    void navigator.clipboard?.writeText(record.url);
+    if (!link) return;
+    void navigator.clipboard?.writeText(link);
     setCopied(true);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setCopied(false), 4000);
@@ -61,8 +74,8 @@ function PostPublish() {
         />
       </div>
       <div class="npe-publish-panel__published">
-        {record.url ? (
-          <a href={record.url} target="_blank" rel="noopener">
+        {link ? (
+          <a href={link} target="_blank" rel="noopener">
             {record.title.trim() || "（无标题）"}
           </a>
         ) : (
@@ -76,11 +89,11 @@ function PostPublish() {
         <p class="npe-publish-panel__lead">
           <strong>下一步是什么？</strong>
         </p>
-        {record.url && (
+        {link && (
           <div class="npe-publish-panel__address">
             <TextControl
               label={`${label}地址`}
-              value={record.url}
+              value={link}
               readOnly
               onFocus={(event) => (event.currentTarget as HTMLInputElement).select()}
             />
@@ -90,8 +103,8 @@ function PostPublish() {
           </div>
         )}
         <div class="npe-publish-panel__buttons">
-          {!scheduled && record.url && (
-            <Button variant="primary" href={record.url} target="_blank">
+          {!scheduled && link && (
+            <Button variant="primary" href={link} target="_blank">
               查看{label}
               <WpIcon name="external" size={20} />
             </Button>
@@ -167,7 +180,7 @@ function PrePublish() {
           <p>{body}</p>
           <div class="npe-site-card">
             <span class="npe-site-card__icon" aria-hidden="true">
-              <WpIcon name="wordpress" size={36} />
+              <WpIcon name="globe" size={36} />
             </span>
             <span class="npe-site-card__info">
               <span class="npe-site-card__name">{app.data.site.name || "（无标题）"}</span>

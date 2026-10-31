@@ -211,17 +211,16 @@ export function ScheduleRow() {
       label="发布"
       value={scheduleLabel(post.publishedAt, zone)}
       title="发布"
-      actions={() =>
-        post.publishedAt !== null && (
-          <Button
-            variant="tertiary"
-            size="small"
-            onClick={() => app.post.edit({ publishedAt: null })}
-          >
-            现在
-          </Button>
-        )
-      }
+      actions={() => (
+        <Button
+          variant="tertiary"
+          size="small"
+          disabled={post.publishedAt === null}
+          onClick={() => app.post.edit({ publishedAt: null })}
+        >
+          现在
+        </Button>
+      )}
     >
       {() => (
         <DateTimePicker

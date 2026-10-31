@@ -241,7 +241,11 @@ describe("设置栏的「文章」标签", () => {
   });
 
   it("「发布之后」面板：标题是链接，给出地址、复制与「添加新文章」", async () => {
-    const { app, ui } = await setup({ status: "published", url: "http://np.test/研究用文章/" });
+    // REST 给的是路径、而且是编码过的：面板上要补成完整地址并解回中文
+    const { app, ui } = await setup({
+      status: "published",
+      url: "/%E7%A0%94%E7%A9%B6%E7%94%A8%E6%96%87%E7%AB%A0/",
+    });
     app.ui.set({ publishPanel: "post" });
     await flush();
     expect(ui.querySelector(".npe-publish-panel__header-title")?.textContent).toBe("已发布");
