@@ -4,6 +4,7 @@
  * 每个列表框里只有第一项进 Tab 顺序，方向键在格子之间走（见 gridKeyDown），跨分类接着走。
  */
 import { WpIcon } from "@netpress/editor-sdk";
+import { useRef } from "preact/hooks";
 import { blockIcon, type CatalogItem } from "./catalog";
 
 /** 一行几格。 */
@@ -14,6 +15,9 @@ export interface BlockTypesListProps {
   /** 列表框的名字（分类名、「区块」）。 */
   readonly label: string;
   readonly onSelect: (item: CatalogItem) => void;
+  /** 从网格拖出一个新区块，由画布接管放置。 */
+  readonly onDragStart?: ((item: CatalogItem, event: DragEvent) => void) | undefined;
+  readonly onDragEnd?: (() => void) | undefined;
   /** 鼠标移进 / 移出一项（悬停预览与插入线）。 */
   readonly onHover?: ((item: CatalogItem | null) => void) | undefined;
   /** 同步样板的引用块之类用紫色画。 */
@@ -34,10 +38,13 @@ export function BlockTypesList({
   items,
   label,
   onSelect,
+  onDragStart,
+  onDragEnd,
   onHover,
   isSynced,
   isDisabled,
 }: BlockTypesListProps) {
+  const dragged = useRef(false);
   return (
     <div
       class="npe-ins-types"
@@ -62,7 +69,30 @@ export function BlockTypesList({
                   data-ins-item=""
                   data-key={item.key}
                   tabIndex={r === 0 && c === 0 ? 0 : -1}
-                  onClick={off ? undefined : () => onSelect(item)}
+                  draggable={!!onDragStart && !off}
+                  onPointerDown={() => {
+                    dragged.current = false;
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") dragged.current = false;
+                  }}
+                  onClick={(event) => {
+                    // 拖拽结束后的 click 不能再插一次，下次主动点击或键盘激活才恢复。
+                    if (off || dragged.current) {
+                      event.preventDefault();
+                      return;
+                    }
+                    onSelect(item);
+                  }}
+                  onDragStart={
+                    onDragStart && !off
+                      ? (event) => {
+                          dragged.current = true;
+                          onDragStart(item, event);
+                        }
+                      : undefined
+                  }
+                  onDragEnd={onDragStart ? onDragEnd : undefined}
                   onMouseEnter={onHover && !off ? () => onHover(item) : undefined}
                 >
                   <span class="npe-ins-item__icon" aria-hidden="true">

@@ -145,6 +145,13 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await prePublish.Locator(".npe-publish-panel__header-cancel button").ClickAsync();
         await ExpectCountAsync(prePublish, 0);
 
+        await page.Locator(".npe-document-bar__command").ClickAsync();
+        await ExpectVisibleAsync(page.Locator(".npe-commands"));
+        await Assertions.Expect(page.Locator(".npe-commands")).ToHaveCSSAsync("opacity", "1");
+        await ScanAsync(page, "编辑页（命令面板）");
+        await page.Keyboard.PressAsync("Escape");
+        await ExpectCountAsync(page.Locator(".npe-commands"), 0);
+
         // —— 步骤：修订对比页：存两稿，列表才有东西比；右栏的正文是异步取的，等第一行出来再扫 ——
         await SaveDraftAsync(page);
         var id = ContentIdOf(page.Url).ToString(CultureInfo.InvariantCulture);

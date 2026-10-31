@@ -45,9 +45,9 @@ const BAR_GAP = 8;
 /** 对齐 / 宽度的名字与图标（同 WP 的「更改对齐方式」菜单）。 */
 const ALIGNS: Readonly<Record<string, { readonly label: string; readonly icon: string }>> = {
   none: { label: "不对齐", icon: "align-none" },
-  left: { label: "左对齐", icon: "align-left" },
-  center: { label: "居中对齐", icon: "align-center" },
-  right: { label: "右对齐", icon: "align-right" },
+  left: { label: "左对齐", icon: "position-left" },
+  center: { label: "居中对齐", icon: "position-center" },
+  right: { label: "右对齐", icon: "position-right" },
   wide: { label: "宽幅", icon: "stretch-wide" },
   full: { label: "全宽", icon: "stretch-full-width" },
 };
@@ -55,16 +55,26 @@ const ALIGNS: Readonly<Record<string, { readonly label: string; readonly icon: s
 const PLACEMENTS: readonly string[] = ["none", "left", "center", "right"];
 const WIDTHS: readonly string[] = ["wide", "full"];
 
+/** 段落与标题的 align 是文本对齐，独立于其他区块的版式宽度。 */
+const TEXT_ALIGNS: typeof ALIGNS = {
+  left: { label: "文本左对齐", icon: "align-left" },
+  center: { label: "文本居中对齐", icon: "align-center" },
+  right: { label: "文本右对齐", icon: "align-right" },
+};
+
 export interface BlockToolsProps {
   readonly store: EditorStore;
   /** 定位用的容器（position: relative 的那一层）。 */
   readonly container: HTMLElement | null;
+  /** 顶部工具栏模式，由外壳放进顶栏。 */
+  readonly fixed?: boolean | undefined;
   readonly announce: (text: string) => void;
   /** 打开「创建样板」（工具栏会随焦点进出卸掉，对话框挂在外壳里）。 */
   readonly onCreatePattern?:
     ((span: { readonly from: number; readonly to: number }) => void) | undefined;
-  /** 外面按了 Ctrl K：每按一次加一。 */
-  readonly linkRequest?: number | undefined;
+  /** 外壳保留 Ctrl K 的打开请求，直到链接浮层关闭。 */
+  readonly linkRequested?: boolean | undefined;
+  readonly onLinkClose?: (() => void) | undefined;
 }
 
 interface Placement {
@@ -76,7 +86,7 @@ interface Placement {
 
 /** 区块工具栏。 */
 export function BlockTools(props: BlockToolsProps) {
-  const { store, container, announce } = props;
+  const { store, container, announce, fixed = false } = props;
   const state = useEditorState(store);
   const { view, codec } = store.canvas;
   const range = blockRange(state);
@@ -88,11 +98,12 @@ export function BlockTools(props: BlockToolsProps) {
 
   // 画布的滚动容器（工具栏贴顶要知道可见区在哪）
   const scroller = useMemo(
-    () => container?.closest<HTMLElement>(".npe-app__canvas") ?? null,
-    [container],
+    () => (fixed ? null : (container?.closest<HTMLElement>(".npe-app__canvas") ?? null)),
+    [container, fixed],
   );
 
   useLayoutEffect(() => {
+    if (fixed) return;
     if (anchorPos === undefined || !container) {
       setPlacement(null);
       return;
@@ -126,7 +137,7 @@ export function BlockTools(props: BlockToolsProps) {
       scroller?.removeEventListener("scroll", measure);
       observer?.disconnect();
     };
-  }, [state, anchorPos, container, view, scroller]);
+  }, [state, anchorPos, container, view, scroller, fixed]);
 
   // 每次重画后让工具栏里有一个按钮能用 Tab 停进来
   useLayoutEffect(() => {
@@ -145,7 +156,7 @@ export function BlockTools(props: BlockToolsProps) {
     return () => container.removeEventListener("keydown", onKey);
   }, [container, roving]);
 
-  if (!placement) return null;
+  if (anchorPos === undefined || (!fixed && !placement)) return null;
 
   const run = (command: Command, said?: string) => {
     if (!command(view.state, view.dispatch, view)) return;
@@ -267,13 +278,13 @@ export function BlockTools(props: BlockToolsProps) {
   );
 
   // 嵌套区块：左边挂一个父级选择器（点它选中父区块）
-  const parent = target && target.depth > 1 ? parentOf(store, target) : null;
+  const parent = !fixed && target && target.depth > 1 ? parentOf(store, target) : null;
   const label = range ? `已选 ${range.count} 个区块` : "区块工具";
 
   return (
     <div
-      class={`npe-wbt-wrap ${placement.sticky ? "is-sticky" : ""}`}
-      style={{ top: px(placement.top), left: px(placement.left) }}
+      class={`npe-wbt-wrap ${fixed ? "is-fixed" : placement?.sticky ? "is-sticky" : ""}`}
+      style={!fixed && placement ? { top: px(placement.top), left: px(placement.left) } : undefined}
     >
       {parent && (
         <div class="npe-wbt__parent">
@@ -287,6 +298,7 @@ export function BlockTools(props: BlockToolsProps) {
       <div
         class={`npe-wbt ${parent ? "has-parent" : ""}`}
         role="toolbar"
+        aria-orientation="horizontal"
         aria-label={label}
         ref={root}
         onKeyDown={roving.onKeyDown}
@@ -327,7 +339,8 @@ export function BlockTools(props: BlockToolsProps) {
                 can={can}
                 announce={announce}
                 optionGroups={optionGroups}
-                linkRequest={props.linkRequest}
+                linkRequested={props.linkRequested}
+                onLinkClose={props.onLinkClose}
               />
             )
           )}
@@ -361,7 +374,8 @@ interface SingleProps {
   readonly can: (command: Command) => boolean;
   readonly announce: (text: string) => void;
   readonly optionGroups: (title: string) => readonly MenuGroup[];
-  readonly linkRequest?: number | undefined;
+  readonly linkRequested?: boolean | undefined;
+  readonly onLinkClose?: (() => void) | undefined;
 }
 
 /** 单个区块的几组控件。 */
@@ -408,16 +422,21 @@ function SingleBlockTools(props: SingleProps) {
   ];
   const switchable = switcherGroups.some((group) => group.items.length > 0);
 
-  // 对齐 / 宽度：定义里有 align 属性才有
+  // 文本对齐与版式宽度共用既有 align 属性，按区块定义区分语义。
   const align: AttributeSchema | undefined = definition?.attributes.align;
-  const values = (align?.values ?? []).filter((value) => value in ALIGNS);
-  const current = String(target.node.attrs.align ?? align?.default ?? "none") || "none";
+  const textAlign = definition?.name === "core/paragraph" || definition?.name === "core/heading";
+  const aligns = textAlign ? TEXT_ALIGNS : ALIGNS;
+  const values = (align?.values ?? []).filter((value) => value in aligns);
+  const defaultAlign = textAlign ? "left" : "none";
+  const current = String(target.node.attrs.align ?? align?.default ?? defaultAlign) || defaultAlign;
   const alignItem = (value: string) => ({
     id: `align:${value}`,
-    label: ALIGNS[value]!.label,
+    label: aligns[value]!.label,
+    icon: aligns[value]!.icon,
+    iconPosition: "leading" as const,
     radio: true,
     checked: current === value,
-    onSelect: () => run(setBlockAttr("align", value), `对齐：${ALIGNS[value]!.label}`),
+    onSelect: () => run(setBlockAttr("align", value), aligns[value]!.label),
   });
   const alignGroups: readonly MenuGroup[] = [
     { items: values.filter((value) => PLACEMENTS.includes(value)).map(alignItem) },
@@ -450,8 +469,8 @@ function SingleBlockTools(props: SingleProps) {
       <ToolbarGroup class="npe-wbt__group--controls">
         {hasAlign && (
           <ToolbarMenu
-            label="更改对齐方式"
-            icon={ALIGNS[current]?.icon ?? "align-none"}
+            label={textAlign ? "对齐文本" : "更改对齐方式"}
+            icon={aligns[current]?.icon ?? aligns[defaultAlign]!.icon}
             groups={alignGroups}
             onClose={focus}
           />
@@ -487,7 +506,8 @@ function SingleBlockTools(props: SingleProps) {
         <BlockFormats
           store={store}
           state={props.state}
-          linkRequest={props.linkRequest}
+          linkRequested={props.linkRequested}
+          onLinkClose={props.onLinkClose}
           announce={announce}
         />
       )}

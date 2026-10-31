@@ -1,9 +1,9 @@
 /**
  * 区块工具栏里的「文字格式」那一组（照 WordPress：把原来单独浮着的行内工具栏并进区块工具栏）：
  * 加粗、斜体、链接，再一个「更多」⌄ 收起下划线、行内代码、删除线、高亮、上标、下标、清除格式。
- * 链接按钮与 Ctrl K（linkRequest 加一）都开链接浮层。
+ * 链接按钮与 Ctrl K 都开链接浮层，快捷键请求由外壳保留到关闭。
  */
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { toggleMark } from "prosemirror-commands";
 import type { EditorState } from "prosemirror-state";
 import { canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
@@ -15,8 +15,8 @@ import { WpLinkPopover } from "./WpLinkPopover";
 export interface BlockFormatsProps {
   readonly store: EditorStore;
   readonly state: EditorState;
-  /** 外面要求开链接浮层：每按一次 Ctrl K 加一。 */
-  readonly linkRequest?: number | undefined;
+  readonly linkRequested?: boolean | undefined;
+  readonly onLinkClose?: (() => void) | undefined;
   readonly announce: (text: string) => void;
 }
 
@@ -35,28 +35,34 @@ const MORE_FORMATS: readonly {
 ];
 
 /** 文字格式组；这个区块不是富文本就不画。 */
-export function BlockFormats({ store, state, linkRequest, announce }: BlockFormatsProps) {
+export function BlockFormats({
+  store,
+  state,
+  linkRequested,
+  onLinkClose,
+  announce,
+}: BlockFormatsProps) {
   const { view } = store.canvas;
   const [linkOpen, setLinkOpen] = useState(false);
-  const linkButton = useRef<HTMLDivElement>(null);
-  const seen = useRef(linkRequest ?? 0);
+  const [linkButton, setLinkButton] = useState<HTMLDivElement | null>(null);
 
   const formattable = canFormat(state);
   const link = linkAt(state);
   const hasLink = link !== null;
 
-  // Ctrl K：有选中的文字、或光标就在链接里才开
-  useEffect(() => {
-    if (linkRequest === undefined || linkRequest === seen.current) return;
-    seen.current = linkRequest;
-    if (!canFormat(store.state) && linkAt(store.state) === null) return;
-    setLinkOpen(true);
-  }, [linkRequest, store]);
-
   // 选区挪到不能加格式、也不在链接里的地方：浮层跟着关
   useEffect(() => {
-    if (!formattable && !hasLink) setLinkOpen(false);
-  }, [formattable, hasLink]);
+    if (!formattable && !hasLink) {
+      setLinkOpen(false);
+      if (linkRequested) onLinkClose?.();
+    }
+  }, [formattable, hasLink, linkRequested, onLinkClose]);
+
+  const closeLink = () => {
+    setLinkOpen(false);
+    onLinkClose?.();
+  };
+  const showLink = linkOpen || linkRequested;
 
   const active = (name: string) => {
     const type = state.schema.marks[name];
@@ -119,7 +125,7 @@ export function BlockFormats({ store, state, linkRequest, announce }: BlockForma
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => toggle("em")}
       />
-      <div class="npe-wbt__menu" ref={linkButton}>
+      <div class="npe-wbt__menu" ref={setLinkButton}>
         <ToolbarButton
           label="链接"
           shortcut="Ctrl+K"
@@ -127,17 +133,17 @@ export function BlockFormats({ store, state, linkRequest, announce }: BlockForma
           pressed={hasLink}
           disabled={!formattable && !hasLink}
           aria-haspopup="dialog"
-          aria-expanded={linkOpen}
+          aria-expanded={Boolean(showLink)}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => setLinkOpen((open) => !open)}
+          onClick={() => (showLink ? closeLink() : setLinkOpen(true))}
         />
-        {linkOpen && (
+        {showLink && (
           <WpLinkPopover
             key={link ? `${link.from}-${link.to}` : "new"}
             store={store}
-            anchor={linkButton.current?.querySelector("button") ?? null}
+            anchor={linkButton?.querySelector("button") ?? null}
             announce={announce}
-            onClose={() => setLinkOpen(false)}
+            onClose={closeLink}
           />
         )}
       </div>

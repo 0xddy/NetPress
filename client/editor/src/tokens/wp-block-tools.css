@@ -14,11 +14,22 @@
   --npa-wp-bt-disabled: #949494;
   --npa-wp-bt-focus: inset 0 0 0 1px #fff, 0 0 0 2px #3858e9;
   --npa-wp-bt-shadow: 0 0 0 1px #1e1e1e;
+  --npa-wp-bt-height: 48px;
+  --npa-wp-bt-button-width: 36px;
+  --npa-wp-bt-button-face-height: 32px;
+  --npa-wp-bt-group-padding: 6px;
+  --npa-wp-bt-drag-width: 24px;
+  --npa-wp-bt-mover-height: 20px;
+  --npa-wp-bt-parent-offset: 57px;
+  --npa-wp-bt-fixed-divider: #ddd;
+  --npa-wp-bt-fixed-divider-height: 24px;
 
   /* 区块外框：选中的原子区块 / 整块选中、父级高亮（2px 主题色，内侧一圈 70% 白） */
   --npa-wp-block-outline: #3858e9;
   --npa-wp-block-outline-width: 2px;
   --npa-wp-block-outline-inner: inset 0 0 0 2.5px rgb(255 255 255 / 70%);
+  --npa-wp-separator-width: 2px;
+  --npa-wp-separator-margin: 24px;
 
   /* 多选：区块上盖一层主题色、40% 不透明，100ms 淡入 */
   --npa-wp-multi-overlay: #3858e9;

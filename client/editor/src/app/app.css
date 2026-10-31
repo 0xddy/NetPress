@@ -112,6 +112,59 @@ html:has(.npe-app) {
   min-width: 0;
 }
 
+.npe-header__block-tools {
+  display: flex;
+  grid-column: 3 / 4;
+  align-items: center;
+  min-width: 0;
+  margin-left: 16px;
+}
+
+/* 焦点模式只淡化未选中的区块，容器内有选区时保留整个分支。 */
+.npe-app.is-spotlight
+  .npe-doc
+  > :not(.npe-selected):not(.npe-multi):not(:has(.npe-selected, .npe-multi)) {
+  opacity: 0.2;
+}
+
+/* 专注模式保持原面板状态，退出后恢复。顶栏在鼠标靠近或键盘聚焦时出现。 */
+.np-app:has(.npe-app.is-distraction-free) .np-adminbar,
+.np-app:has(.npe-app.is-distraction-free) .np-menu,
+.np-app:has(.npe-app.is-distraction-free) .np-menu-back {
+  display: none;
+}
+
+.npe-app.is-distraction-free {
+  top: 0;
+  left: 0;
+}
+
+.npe-app.is-distraction-free > .npe-app__header {
+  position: absolute;
+  inset: 0 0 auto;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+.npe-app.is-distraction-free > .npe-app__header:hover,
+.npe-app.is-distraction-free > .npe-app__header:focus-within,
+.npe-app.is-distraction-free:has(.npe-more-menu [aria-expanded="true"]) > .npe-app__header {
+  opacity: 1;
+}
+
+.npe-app.is-distraction-free .npe-app__secondary,
+.npe-app.is-distraction-free .npe-app__sidebar,
+.npe-app.is-distraction-free .npe-app__footer,
+.npe-app.is-distraction-free .npe-meta-boxes,
+.npe-app.is-distraction-free .npe-header__inserter-toggle,
+.npe-app.is-distraction-free .npe-header__overview-toggle,
+.npe-app.is-distraction-free .npe-header__sidebar-toggle,
+.npe-app.is-distraction-free .npe-preview-dropdown,
+.npe-app.is-distraction-free .npe-appender,
+.npe-app.is-distraction-free .npe-gap {
+  display: none;
+}
+
 .npe-header__settings {
   display: inline-flex;
   flex-wrap: nowrap;

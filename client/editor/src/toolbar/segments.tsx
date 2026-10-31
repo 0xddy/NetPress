@@ -4,10 +4,11 @@
  * - 表格：「表格」菜单（表头、加删行列）；多列：「布局」预设；列表：有序 / 无序、缩进；
  * - 按钮：链接、加按钮；按钮组：加按钮；代码：语言；
  * - 同步样板（core/pattern-ref）：编辑原样板（新标签页开后台的编辑页）、脱离同步（换成原样板区块的副本）。
- * 对齐 / 宽度与「更多」在 BlockToolbar 里，这里只放中间那一段。
+ * 对齐 / 宽度与「选项」由外层工具栏提供，这里复用统一的按钮与菜单。
  */
 import type { Command } from "prosemirror-state";
 import { useState } from "preact/hooks";
+import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
 import { setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { addButton } from "../canvas/buttons";
 import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset } from "../canvas/columns";
@@ -20,10 +21,9 @@ import { blockEditProps } from "../plugins/props";
 import { useModule } from "../plugins/useModule";
 import type { BlockDefinition } from "../schema/definitions";
 import { clampColumns } from "../schema/schema";
-import { Icon } from "../ui/icon";
-import { DropMenu, SEPARATOR, menuLabel, valueLabel, type MenuItem } from "../ui/menu";
 import type { EditorStore } from "../ui/store";
 import { IconButton, Sep, TextButton } from "./parts";
+import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
 
 /** 打开属性模式的链接浮层。 */
 export interface LinkEdit {
@@ -172,24 +172,23 @@ function GallerySegment(props: SegmentProps) {
     if (ids.length === 0) return;
     patch(props, { items: [...items, ...ids] }, `已添加 ${ids.length} 张`);
   };
-  const columnItems: MenuItem[] = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
+  const columnItems: MenuEntry[] = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
     id: `columns:${n}`,
     label: `${n} 列`,
     checked: n === columns,
+    radio: true,
     onSelect: () => patch(props, { columns: n }, `${n} 列`),
   }));
   return (
     <>
       <Sep />
       {media.canPick && <TextButton label="添加" onClick={() => void add()} />}
-      <DropMenu
-        label={valueLabel("列数", `${columns} 列`)}
-        items={columnItems}
-        buttonClass="np-btn np-btn--ghost np-btn--sm"
+      <ToolbarMenu
+        label={`列数：${columns} 列`}
+        text={`${columns} 列`}
+        groups={[{ items: columnItems }]}
         onClose={() => props.store.canvas.view.focus()}
-      >
-        {columns} 列<Icon name="chevron-down" size={14} />
-      </DropMenu>
+      />
     </>
   );
 }
@@ -241,66 +240,71 @@ function TableSegment(props: SegmentProps) {
   const location = tableAt(props.store.state);
   const inCell = location?.row !== null && location?.row !== undefined;
   const hasHeader = props.target.node.attrs.hasHeader === true;
-  const items: MenuItem[] = [
+  const groups: MenuGroup[] = [
     {
-      id: "header",
-      label: "第一行是表头",
-      checked: hasHeader,
-      onSelect: () => run(toggleHeader, hasHeader ? "已取消表头" : "已设为表头"),
-    },
-    SEPARATOR,
-    menuLabel("行"),
-    {
-      id: "row-above",
-      label: "上面加一行",
-      disabled: !can(addRow(-1)),
-      onSelect: () => run(addRow(-1), "已加一行"),
+      items: [
+        {
+          id: "header",
+          label: "第一行是表头",
+          checked: hasHeader,
+          onSelect: () => run(toggleHeader, hasHeader ? "已取消表头" : "已设为表头"),
+        },
+      ],
     },
     {
-      id: "row-below",
-      label: "下面加一行",
-      disabled: !can(addRow(1)),
-      onSelect: () => run(addRow(1), "已加一行"),
+      items: [
+        {
+          id: "row-above",
+          label: "在上方插入行",
+          disabled: !can(addRow(-1)),
+          onSelect: () => run(addRow(-1), "已加一行"),
+        },
+        {
+          id: "row-below",
+          label: "在下方插入行",
+          disabled: !can(addRow(1)),
+          onSelect: () => run(addRow(1), "已加一行"),
+        },
+        {
+          id: "row-remove",
+          label: "删除行",
+          disabled: !inCell || !can(removeRow),
+          onSelect: () => run(removeRow, "已删一行"),
+        },
+      ],
     },
     {
-      id: "row-remove",
-      label: "删除这一行",
-      disabled: !inCell || !can(removeRow),
-      onSelect: () => run(removeRow, "已删一行"),
-    },
-    SEPARATOR,
-    menuLabel("列"),
-    {
-      id: "col-left",
-      label: "左边加一列",
-      disabled: !can(addColumn(-1)),
-      onSelect: () => run(addColumn(-1), "已加一列"),
-    },
-    {
-      id: "col-right",
-      label: "右边加一列",
-      disabled: !can(addColumn(1)),
-      onSelect: () => run(addColumn(1), "已加一列"),
-    },
-    {
-      id: "col-remove",
-      label: "删除这一列",
-      disabled: !inCell || !can(removeColumn),
-      onSelect: () => run(removeColumn, "已删一列"),
+      items: [
+        {
+          id: "col-left",
+          label: "在左侧插入列",
+          disabled: !can(addColumn(-1)),
+          onSelect: () => run(addColumn(-1), "已加一列"),
+        },
+        {
+          id: "col-right",
+          label: "在右侧插入列",
+          disabled: !can(addColumn(1)),
+          onSelect: () => run(addColumn(1), "已加一列"),
+        },
+        {
+          id: "col-remove",
+          label: "删除列",
+          disabled: !inCell || !can(removeColumn),
+          onSelect: () => run(removeColumn, "已删一列"),
+        },
+      ],
     },
   ];
   return (
     <>
       <Sep />
-      <DropMenu
+      <ToolbarMenu
         label="表格"
-        items={items}
-        buttonClass="np-btn np-btn--ghost np-btn--sm"
+        icon="table"
+        groups={groups}
         onClose={() => props.store.canvas.view.focus()}
-      >
-        表格
-        <Icon name="chevron-down" size={14} />
-      </DropMenu>
+      />
     </>
   );
 }
@@ -308,25 +312,23 @@ function TableSegment(props: SegmentProps) {
 function ColumnsSegment(props: SegmentProps) {
   const { codec, view } = props.store.canvas;
   const current = currentPreset(props.target.node);
-  const items: MenuItem[] = COLUMNS_PRESETS.map((preset) => ({
+  const items: MenuEntry[] = COLUMNS_PRESETS.map((preset) => ({
     id: preset.id,
     label: preset.label,
     checked: current?.id === preset.id,
+    radio: true,
     onSelect: () => props.run(applyColumnsPreset(codec, preset), `布局：${preset.label}`),
   }));
   const shown = current?.label ?? `${props.target.node.childCount} 栏`;
   return (
     <>
       <Sep />
-      <DropMenu
-        label={valueLabel("布局", shown)}
-        items={items}
-        buttonClass="np-btn np-btn--ghost np-btn--sm"
+      <ToolbarMenu
+        label={`布局：${shown}`}
+        text={shown}
+        groups={[{ items }]}
         onClose={() => view.focus()}
-      >
-        {shown}
-        <Icon name="chevron-down" size={14} />
-      </DropMenu>
+      />
     </>
   );
 }
@@ -339,26 +341,26 @@ function ListSegment(props: SegmentProps) {
       <Sep />
       <IconButton
         label="无序列表"
-        icon="list"
+        icon="format-list-bullets"
         pressed={!ordered}
         onClick={() => props.run(setListOrdered(codec, false), "已变成无序列表")}
       />
       <IconButton
         label="有序列表"
-        icon="sort"
+        icon="format-list-numbered"
         pressed={ordered}
         onClick={() => props.run(setListOrdered(codec, true), "已变成有序列表")}
       />
       <Sep />
       <IconButton
         label="减少缩进"
-        icon="chevron-left"
+        icon="format-outdent"
         disabled={!props.can(outdentListItem(codec))}
         onClick={() => props.run(outdentListItem(codec), "已减少缩进")}
       />
       <IconButton
         label="缩进"
-        icon="chevron-right"
+        icon="format-indent"
         disabled={!props.can(indentListItem(codec))}
         onClick={() => props.run(indentListItem(codec), "已缩进")}
       />
@@ -440,15 +442,9 @@ function PatternRefSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      <a
-        class="np-btn np-btn--ghost np-btn--sm"
-        href={patternEditUrl(ref)}
-        target="_blank"
-        rel="noopener noreferrer"
-        onMouseDown={(event) => event.preventDefault()}
-      >
+      <ToolbarButton label="编辑原样板" href={patternEditUrl(ref)} target="_blank">
         编辑原样板
-      </a>
+      </ToolbarButton>
       <TextButton
         label="脱离同步"
         disabled={busy || !patterns.available}
@@ -462,10 +458,11 @@ function CodeSegment(props: SegmentProps) {
   const language =
     typeof props.target.node.attrs.language === "string" ? props.target.node.attrs.language : "";
   const known = CODE_LANGUAGES.find((item) => item.id === language);
-  const items: MenuItem[] = CODE_LANGUAGES.map((item) => ({
+  const items: MenuEntry[] = CODE_LANGUAGES.map((item) => ({
     id: `lang:${item.id || "none"}`,
     label: item.label,
     checked: item.id === language,
+    radio: true,
     onSelect: () =>
       patch(props, { language: item.id }, item.id ? `语言：${item.label}` : "已清除语言"),
   }));
@@ -473,15 +470,12 @@ function CodeSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      <DropMenu
-        label={valueLabel("语言", shown)}
-        items={items}
-        buttonClass="np-btn np-btn--ghost np-btn--sm"
+      <ToolbarMenu
+        label={`语言：${shown}`}
+        text={shown}
+        groups={[{ items }]}
         onClose={() => props.store.canvas.view.focus()}
-      >
-        {shown}
-        <Icon name="chevron-down" size={14} />
-      </DropMenu>
+      />
     </>
   );
 }

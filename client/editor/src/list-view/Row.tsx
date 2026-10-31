@@ -5,6 +5,7 @@
  */
 import { WpIcon } from "@netpress/editor-sdk";
 import { DropdownMenu, type MenuGroup } from "../app/components/DropdownMenu";
+import { isPatternRef } from "../patterns/commands";
 import { INDENT, ROW_HEIGHT } from "./drag";
 import type { TreeRow } from "./tree";
 
@@ -35,6 +36,8 @@ export interface RowActions {
   readonly toggle: (row: TreeRow) => void;
   /** 行菜单。 */
   readonly menu: (row: TreeRow) => readonly MenuGroup[];
+  /** 悬停时高亮画布里的区块，离开时清空。 */
+  readonly hover: (pos: number | null) => void;
   readonly dragStart: (index: number, event: DragEvent) => void;
   readonly dragEnd: () => void;
 }
@@ -55,6 +58,7 @@ function keepFocus(event: MouseEvent): void {
 export function Row({ row, index, flags, actions }: RowProps) {
   const classes = [
     "npe-lv__leaf",
+    isPatternRef(row.node) ? "is-synced" : "",
     flags.selected ? "is-selected" : "",
     flags.branch && !flags.selected ? "is-branch" : "",
     flags.first ? "is-first" : "",
@@ -80,6 +84,8 @@ export function Row({ row, index, flags, actions }: RowProps) {
         flags.displace === 0 ? undefined : `transform: translateY(${flags.displace * ROW_HEIGHT}px)`
       }
       draggable={true}
+      onMouseEnter={() => actions.hover(row.pos)}
+      onMouseLeave={() => actions.hover(null)}
       onDragStart={(event) => actions.dragStart(index, event)}
       onDragEnd={actions.dragEnd}
     >

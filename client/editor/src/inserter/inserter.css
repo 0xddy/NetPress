@@ -167,13 +167,6 @@
   margin-top: var(--npa-wpi-pad);
 }
 
-.npe-ins__help {
-  display: block;
-  margin-top: 8px;
-  color: var(--npa-wp-text-muted);
-  font-size: var(--npa-wp-fs-sm);
-}
-
 /* —— 区块网格（block-editor-block-types-list） —— */
 .npe-ins-types__row {
   display: flex;

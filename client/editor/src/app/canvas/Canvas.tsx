@@ -12,6 +12,7 @@ import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
 import { BlockTools } from "../../toolbar/BlockTools";
 import { DefaultAppender } from "../../toolbar/DefaultAppender";
 import { isTypingTransaction } from "../../ui/typing";
+import { canFormat, linkAt } from "../../canvas/marks";
 import { useApp } from "../services";
 import { useUi } from "../ui";
 import { CodeEditor } from "./CodeEditor";
@@ -31,11 +32,12 @@ export function Canvas({ canvasHost }: CanvasProps) {
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const [active, setActive] = useState(false);
   const [typing, setTyping] = useState(false);
-  const [linkRequest, setLinkRequest] = useState(0);
+  const [linkRequested, setLinkRequested] = useState(false);
   const [creating, setCreating] = useState<{ readonly from: number; readonly to: number } | null>(
     null,
   );
   const hasTitle = app.data.type.supports.includes("title");
+  const toolbarDock = ui.fixedToolbar ? document.getElementById("npe-toolbar-dock") : null;
 
   // 标题挂在画布根里、文档前面（主题的 h1 样式在 .npe-canvas 作用域里才管得到）
   const titleHost = useMemo(() => {
@@ -99,15 +101,27 @@ export function Canvas({ canvasHost }: CanvasProps) {
       ) {
         event.preventDefault();
         event.stopPropagation();
-        setLinkRequest((n) => n + 1);
+        if (canFormat(view.state) || linkAt(view.state)) setLinkRequested(true);
         return;
       }
       if (event.key === "Escape") setTyping(false);
     };
-    body.addEventListener("keydown", onKey, true);
-    return () => body.removeEventListener("keydown", onKey, true);
+    // 先让 ProseMirror 处理画布按键，再拦住后台的命令面板快捷键。
+    body.addEventListener("keydown", onKey);
+    return () => body.removeEventListener("keydown", onKey);
   }, [body, view]);
 
+  const tools = (
+    <BlockTools
+      store={store}
+      container={body}
+      announce={announce}
+      fixed={ui.fixedToolbar}
+      onCreatePattern={setCreating}
+      linkRequested={linkRequested}
+      onLinkClose={() => setLinkRequested(false)}
+    />
+  );
   return (
     <div class={`npe-app__canvas is-device-${ui.device}`} role="region" aria-label="编辑器画布">
       {ui.mode === "code" && <CodeEditor />}
@@ -117,15 +131,11 @@ export function Canvas({ canvasHost }: CanvasProps) {
         hidden={ui.mode === "code"}
       >
         {hasTitle && createPortal(<PostTitle />, titleHost)}
-        {active && !typing && (
-          <BlockTools
-            store={store}
-            container={body}
-            announce={announce}
-            onCreatePattern={setCreating}
-            linkRequest={linkRequest}
-          />
-        )}
+        {ui.fixedToolbar && toolbarDock
+          ? createPortal(tools, toolbarDock)
+          : linkRequested || (active && !typing && !ui.distractionFree)
+            ? tools
+            : null}
         {creating && (
           <CreatePatternDialog
             store={store}

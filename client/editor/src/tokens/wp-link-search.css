@@ -1,0 +1,7 @@
+/* 链接搜索尺寸取自 artifacts/wp-study/s2/27-link.png，颜色复用 WP 公共令牌。 */
+:root {
+  --npa-wp-link-search-width: 350px;
+  --npa-wp-link-search-padding: 16px;
+  --npa-wp-link-search-row: 48px;
+  --npa-wp-link-search-max-height: 240px;
+}

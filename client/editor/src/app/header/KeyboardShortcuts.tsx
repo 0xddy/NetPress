@@ -26,6 +26,7 @@ const SECTIONS: readonly Section[] = [
       { description: "打开列表视图。", keys: ["Shift", "Alt", "O"] },
       { description: "在可视化编辑器和代码编辑器之间切换。", keys: ["Ctrl", "Shift", "Alt", "M"] },
       { description: "打开或关闭全屏模式。", keys: ["Ctrl", "Shift", "Alt", "F"] },
+      { description: "打开或关闭专注模式。", keys: ["Ctrl", "Shift", "\\"] },
       { description: "显示这些键盘快捷键。", keys: ["Shift", "Alt", "H"] },
     ],
   },

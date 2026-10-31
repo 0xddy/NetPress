@@ -208,7 +208,7 @@ describe("设置栏的「文章」标签", () => {
     app.ui.set({ sidebarTab: "block" });
     await flush();
     expect(ui.querySelector(".npe-block-card__title")?.textContent).toBe("段落");
-    expect(ui.querySelector(".npe-block-card__where")?.textContent).toBe("第 1 个区块");
+    expect(ui.querySelector(".npe-block-card__where")).toBeNull();
   });
 
   it("「发布前检查」的偏好决定顶栏按钮是开面板还是直接发", async () => {

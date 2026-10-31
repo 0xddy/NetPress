@@ -17,6 +17,28 @@ export function MoreMenu() {
       label: "视图",
       items: [
         {
+          id: "fixed-toolbar",
+          label: "顶部工具栏",
+          info: "在一个位置访问所有的区块和文档工具",
+          checked: ui.fixedToolbar,
+          onSelect: () => app.ui.set({ fixedToolbar: !ui.fixedToolbar }),
+        },
+        {
+          id: "distraction-free",
+          label: "专注模式",
+          info: "冷静书写",
+          shortcut: "Ctrl+Shift+\\",
+          checked: ui.distractionFree,
+          onSelect: () => app.ui.set({ distractionFree: !ui.distractionFree }),
+        },
+        {
+          id: "spotlight",
+          label: "焦点模式",
+          info: "集中注意力在一个区块上",
+          checked: ui.spotlight,
+          onSelect: () => app.ui.set({ spotlight: !ui.spotlight }),
+        },
+        {
           id: "fullscreen",
           label: "全屏模式",
           info: "显示和隐藏管理用户界面",

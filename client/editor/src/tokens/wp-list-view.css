@@ -13,6 +13,7 @@
   --npa-wp-lv-anchor-max: min(110px, 40%);
 
   /* 颜色 */
+  --npa-wp-lv-synced: #7a00df;
   --npa-wp-lv-branch: color-mix(in srgb, #3858e9 4%, transparent);
   --npa-wp-lv-drop-preview: color-mix(in srgb, #3858e9 9%, transparent);
   --npa-wp-lv-anchor-bg: #f0f0f0;

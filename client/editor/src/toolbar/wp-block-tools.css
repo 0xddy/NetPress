@@ -15,10 +15,20 @@
   border-radius: 0;
 }
 
+/* 分隔线本身就是内容边框，不能随选中态外框一起清掉。 */
+.npe-app .npe-doc > hr {
+  border-top: var(--npa-wp-separator-width) solid currentcolor;
+  margin-block: var(--npa-wp-separator-margin);
+}
+
+/* 名称已在列表和区块卡里显示，画布去掉旧外壳贴在正文上的小标。 */
+.npe-app .npe-plugin__tag {
+  display: none;
+}
+
 .npe-app .npe-doc > *:hover,
 .npe-app .npe-doc > .npe-multi,
 .npe-app .npe-doc .npe-selected {
-  border-color: transparent;
   background: none;
   box-shadow: none;
 }
@@ -115,10 +125,16 @@
   z-index: var(--npa-wp-z-block-tools);
 }
 
+.npe-wbt-wrap.is-fixed {
+  position: static;
+  display: flex;
+  height: var(--npa-wp-bt-height);
+}
+
 .npe-wbt {
   display: inline-flex;
   box-sizing: border-box;
-  height: 48px;
+  height: var(--npa-wp-bt-height);
   border: 1px solid var(--npa-wp-bt-border);
   border-radius: var(--npa-wp-r-xs);
   background: var(--npa-wp-bt-surface);
@@ -127,7 +143,7 @@
 
 /* 有父级选择器时工具栏往右让出 48 + 8 + 1（同 WP），父级那个小方框正好落在区块左边缘 */
 .npe-wbt.has-parent {
-  margin-left: 57px;
+  margin-left: var(--npa-wp-bt-parent-offset);
 }
 
 .npe-wbt__bar {
@@ -139,8 +155,8 @@
 .npe-wbt__group {
   display: inline-flex;
   box-sizing: border-box;
-  min-height: 48px;
-  padding: 0 6px;
+  min-height: var(--npa-wp-bt-height);
+  padding: 0 var(--npa-wp-bt-group-padding);
   border-right: 1px solid var(--npa-wp-bt-group-line);
   flex-shrink: 0;
   line-height: 0;
@@ -148,6 +164,32 @@
 
 .npe-wbt__bar > .npe-wbt__group:last-child {
   border-right: none;
+}
+
+/* 顶部固定模式：48 高、无外框，组间只留居中的浅灰短线。 */
+.npe-wbt-wrap.is-fixed .npe-wbt {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.npe-wbt-wrap.is-fixed .npe-wbt__bar {
+  margin: 0;
+}
+
+.npe-wbt-wrap.is-fixed .npe-wbt__group {
+  position: relative;
+  border-right: 0;
+}
+
+.npe-wbt-wrap.is-fixed .npe-wbt__group:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc((var(--npa-wp-bt-height) - var(--npa-wp-bt-fixed-divider-height)) / 2);
+  right: 0;
+  width: 1px;
+  height: var(--npa-wp-bt-fixed-divider-height);
+  background: var(--npa-wp-bt-fixed-divider);
 }
 
 .npe-wbt__group--block {
@@ -168,7 +210,7 @@
 
 .npe-wbt__group--block > .npe-wbt__menu,
 .npe-wbt__group--block > .npe-wbt__switcher-static {
-  margin: 0 6px;
+  margin: 0 var(--npa-wp-bt-group-padding);
 }
 
 /* 工具栏按钮：高 48、最小宽 36，底块（::before）在按下时变黑、聚焦时描一圈 */
@@ -176,9 +218,9 @@
   position: relative;
   z-index: var(--npa-wp-z-block-mark);
   box-sizing: border-box;
-  height: 48px;
-  min-width: 36px;
-  padding: 0 6px;
+  height: var(--npa-wp-bt-height);
+  min-width: var(--npa-wp-bt-button-width);
+  padding: 0 var(--npa-wp-bt-group-padding);
   border: 1px solid transparent;
   border-radius: var(--npa-wp-r-xs);
   justify-content: center;
@@ -192,7 +234,7 @@
   display: block;
   left: 2px;
   right: 2px;
-  height: 32px;
+  height: var(--npa-wp-bt-button-face-height);
   border-radius: var(--npa-wp-r-xs);
   z-index: var(--npa-wp-z-below);
   animation: npe-wbt-appear var(--npa-wp-dur-appear) ease forwards;
@@ -243,9 +285,9 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 24px;
-  min-width: 24px;
-  height: 48px;
+  width: var(--npa-wp-bt-drag-width);
+  min-width: var(--npa-wp-bt-drag-width);
+  height: var(--npa-wp-bt-height);
   padding: 0;
   border: 0;
   border-radius: var(--npa-wp-r-xs);
@@ -263,11 +305,11 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  width: 36px;
+  width: var(--npa-wp-bt-button-width);
 }
 
 .npe-wbt .npe-wbt__mover-btn {
-  height: 20px;
+  height: var(--npa-wp-bt-mover-height);
   min-width: 0;
   width: 100%;
   padding: 0;
@@ -296,7 +338,7 @@
   left: 0;
   display: inline-flex;
   box-sizing: border-box;
-  height: 48px;
+  height: var(--npa-wp-bt-height);
   border: 1px solid var(--npa-wp-bt-border);
   border-radius: var(--npa-wp-r-xs);
   background: var(--npa-wp-bt-surface);
@@ -306,9 +348,9 @@
   position: relative;
   z-index: var(--npa-wp-z-block-mark);
   box-sizing: border-box;
-  height: 46px;
-  min-width: 46px;
-  padding: 0 6px;
+  height: calc(var(--npa-wp-bt-height) - 2px);
+  min-width: calc(var(--npa-wp-bt-height) - 2px);
+  padding: 0 var(--npa-wp-bt-group-padding);
   border: 0;
   border-radius: var(--npa-wp-r-xs);
   justify-content: center;
@@ -331,39 +373,17 @@
   pointer-events: none;
 }
 
-/* 工具栏里按区块换的那一段还是老零件（np-btn / np-icon-btn）：按工具栏的几何压一下 */
-.npe-wbt__slot .np-btn,
-.npe-wbt__slot .np-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  height: 48px;
-  min-width: 36px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--npa-wp-r-xs);
-  background: none;
-  color: var(--npa-wp-text);
-  font-size: var(--npa-wp-fs-md);
-  font-weight: 600;
-  box-shadow: none;
+/* 专属控件沿用外层分组，内部只保留动作之间的分隔。 */
+.npe-wbt__slot > .npe-bt__sep:first-child {
+  display: none;
 }
 
-.npe-wbt__slot .np-btn:hover,
-.npe-wbt__slot .np-icon-btn:hover {
-  background: none;
-  color: var(--npa-wp-bt-hover);
-}
-
-.npe-wbt__slot .np-icon-btn[aria-pressed="true"] {
-  background: var(--npa-wp-bt-pressed);
-  color: var(--npa-wp-bt-on-pressed);
-}
-
-.npe-wbt__slot .npe-menu-host {
-  display: inline-flex;
-  position: relative;
+.npe-wbt__slot > .npe-bt__sep {
+  align-self: center;
+  width: 1px;
+  height: var(--npa-wp-bt-fixed-divider-height);
+  margin: 0 var(--npa-wp-bt-group-padding);
+  background: var(--npa-wp-bt-group-line);
 }
 
 /* —— 区块之间的插入线（悬停在两块之间） —— */

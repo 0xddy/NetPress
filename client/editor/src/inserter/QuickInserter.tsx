@@ -8,6 +8,7 @@ import { useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
 import { insertBlockWith } from "../canvas/blocks";
+import { startInserterDrag } from "../canvas/inserter-drag";
 import type { EditorStore } from "../ui/store";
 import { BlockTypesList, gridKeyDown } from "./BlockTypesList";
 import {
@@ -76,6 +77,14 @@ export function QuickInserter({
     view.focus();
   };
 
+  const startDrag = (item: CatalogItem, event: DragEvent) => {
+    if (!startInserterDrag(view, codec, item.definition, item.variation?.attributes, event)) {
+      event.preventDefault();
+      return;
+    }
+    pushRecent(item.key);
+  };
+
   return (
     <Popover
       anchor={anchor}
@@ -95,7 +104,15 @@ export function QuickInserter({
           {items.length === 0 ? (
             <p class="npe-quick__none">没有叫「{trimmed}」的区块</p>
           ) : (
-            <BlockTypesList items={items} label="区块" onSelect={insert} />
+            <BlockTypesList
+              items={items}
+              label="区块"
+              onSelect={insert}
+              onDragStart={startDrag}
+              onDragEnd={() => {
+                view.dragging = null;
+              }}
+            />
           )}
         </div>
         <Button class="npe-quick__browse" onClick={onBrowseAll}>

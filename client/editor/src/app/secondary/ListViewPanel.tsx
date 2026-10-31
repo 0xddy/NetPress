@@ -5,6 +5,7 @@
 import { useState } from "preact/hooks";
 import { ListView } from "../../list-view/ListView";
 import { DocumentOutline } from "../../list-view/DocumentOutline";
+import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
 import { Button } from "../components/Button";
 import { TabPanel, Tabs } from "../components/Tabs";
 import { useApp } from "../services";
@@ -18,6 +19,7 @@ const TABS = [
 export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
   const app = useApp();
   const [tab, setTab] = useState("list");
+  const [creating, setCreating] = useState<{ from: number; to: number } | null>(null);
   return (
     <div class="npe-list-view-panel">
       <div class="npe-secondary__head">
@@ -25,9 +27,25 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
         <Button size="compact" icon="close-small" label="关闭" onClick={onClose} />
       </div>
       <TabPanel idPrefix="npe-lv-tab" id={tab} class="npe-list-view-panel__body">
-        {tab === "list" ? <ListView store={app.store} announce={app.announce} /> : null}
+        {tab === "list" && (
+          <ListView
+            store={app.store}
+            announce={app.announce}
+            onCreatePattern={setCreating}
+            onBrowseAll={(at) => app.ui.toggleSecondary("inserter", at)}
+          />
+        )}
         {tab === "outline" ? <DocumentOutline store={app.store} /> : null}
       </TabPanel>
+      {creating && (
+        <CreatePatternDialog
+          store={app.store}
+          from={creating.from}
+          to={creating.to}
+          onClose={() => setCreating(null)}
+          announce={app.announce}
+        />
+      )}
     </div>
   );
 }

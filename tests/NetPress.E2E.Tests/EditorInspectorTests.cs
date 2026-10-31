@@ -37,12 +37,12 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         // 换页时放行离开确认（上一篇还有没保存的字）
         session.Page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
 
-        // —— 步骤：空段落也是当前区块：区块卡是「段落 · 第 1 个区块」 ——
+        // —— 步骤：空段落也是当前区块，卡片只显示区块信息 ——
         var page = await OpenEditorAsync(session);
         await Assertions.Expect(page.Locator(".npe-sidebar__tabs [role=tab]")).ToHaveTextAsync(["文章", "区块"]);
         var block = await OpenBlockTabAsync(page);
         await Assertions.Expect(block.Locator(".npe-block-card__title")).ToHaveTextAsync("段落");
-        await Assertions.Expect(block.Locator(".npe-block-card__where")).ToHaveTextAsync("第 1 个区块");
+        await Assertions.Expect(block.Locator(".npe-block-card__where")).ToHaveCountAsync(0);
 
         // —— 步骤：展开面板的箭头贴右居中，标题与首个控件留白，面板外框保留分隔线 ——
         var paragraphPanel = block.Locator("details.npe-insp__box").First;

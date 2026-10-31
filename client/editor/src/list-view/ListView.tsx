@@ -16,6 +16,8 @@ import {
   removeBlocks,
   selectBlockAt,
 } from "../canvas/blocks";
+import { highlightBlock } from "../canvas/decorations";
+import { QuickInserter } from "../inserter/QuickInserter";
 import { copyBlocks } from "../toolbar/clipboard";
 import { scrollBehavior } from "../ui/motion";
 import { useEditorState, type EditorStore } from "../ui/store";
@@ -47,6 +49,10 @@ export interface ListViewProps {
   readonly onClose?: (() => void) | undefined;
   /** 说一句给读屏软件（选中、移动、删除之后）。 */
   readonly announce?: ((text: string) => void) | undefined;
+  /** 创建样板的范围交给外壳，对话框独立于列表选区。 */
+  readonly onCreatePattern?: ((span: { from: number; to: number }) => void) | undefined;
+  /** 追加器的「浏览全部」：保留末尾插入点，打开完整插入器。 */
+  readonly onBrowseAll?: ((at: number) => void) | undefined;
 }
 
 /** 透明的拖动影子：行自己画小片，不要浏览器那张截图。 */
@@ -66,11 +72,14 @@ export function ListView(props: ListViewProps) {
   const view = store.canvas.view;
   const state = useEditorState(store);
   const scroller = useRef<HTMLDivElement>(null);
+  const appender = useRef<HTMLButtonElement>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [cursor, setCursor] = useState(0);
   const [grabbed, setGrabbed] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
   const [source, setSource] = useState<DragSource | null>(null);
+  const dragTimer = useRef<number | undefined>(undefined);
   const [drop, setDrop] = useState<DropTarget | null>(null);
   const [chip, setChip] = useState<{ readonly x: number; readonly y: number } | null>(null);
 
@@ -79,6 +88,14 @@ export function ListView(props: ListViewProps) {
     [store.canvas.codec, state.doc, expanded],
   );
   const selection = selectedRows(rows, state);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(dragTimer.current);
+      highlightBlock(view, null);
+    },
+    [view],
+  );
 
   // 选中的区块藏在收起的容器里：把祖先展开
   const selectedPos = selection?.pos ?? -1;
@@ -291,6 +308,23 @@ export function ListView(props: ListViewProps) {
         },
       ],
     },
+    ...(props.onCreatePattern && store.canvas.patterns.available
+      ? [
+          {
+            items: [
+              {
+                id: "create-pattern",
+                label: "创建样板",
+                onSelect: () => {
+                  run(selectBlockAt(row.pos));
+                  const span = blockSpan(view.state);
+                  if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
+                },
+              },
+            ],
+          },
+        ]
+      : []),
     {
       items: [
         {
@@ -305,7 +339,8 @@ export function ListView(props: ListViewProps) {
 
   const dragStart = (index: number, event: DragEvent): void => {
     const picked = dragSource(rows, index, selection?.rows ?? []);
-    setSource(picked);
+    // 浏览器建立原生拖动后再隐藏源行，否则 dragstart 内的重画会取消拖动。
+    dragTimer.current = window.setTimeout(() => setSource(picked), 0);
     setDrop(null);
     event.dataTransfer?.setData("text/plain", rows[index]?.label ?? "");
     event.dataTransfer?.setDragImage(dragGhost(), 0, 0);
@@ -313,6 +348,7 @@ export function ListView(props: ListViewProps) {
   };
 
   const dragEnd = (): void => {
+    window.clearTimeout(dragTimer.current);
     setSource(null);
     setDrop(null);
     setChip(null);
@@ -412,7 +448,14 @@ export function ListView(props: ListViewProps) {
                     displace: source ? displacement(source, drop, index) : 0,
                     focused: index === cursor,
                   }}
-                  actions={{ select, toggle, menu, dragStart, dragEnd }}
+                  actions={{
+                    select,
+                    toggle,
+                    menu,
+                    hover: (pos) => highlightBlock(view, pos),
+                    dragStart,
+                    dragEnd,
+                  }}
                 />
               );
             })}
@@ -423,6 +466,35 @@ export function ListView(props: ListViewProps) {
             )}
           </tbody>
         </table>
+        {props.onBrowseAll && (
+          <div class="npe-lv__appender">
+            <button
+              ref={appender}
+              type="button"
+              class="npe-lv__append"
+              aria-label="添加区块"
+              aria-haspopup="dialog"
+              aria-expanded={quickOpen}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setQuickOpen((open) => !open)}
+            >
+              <WpIcon name="plus" size={24} />
+            </button>
+            {quickOpen && (
+              <QuickInserter
+                store={store}
+                at={state.doc.content.size}
+                anchor={appender.current}
+                onClose={() => setQuickOpen(false)}
+                onBrowseAll={() => {
+                  setQuickOpen(false);
+                  props.onBrowseAll?.(view.state.doc.content.size);
+                }}
+                announce={(text) => props.announce?.(text)}
+              />
+            )}
+          </div>
+        )}
         {slot >= 0 && drop && (
           <div
             class={`npe-lv__drop ${drop.nestIn >= 0 ? "is-preview" : ""}`}

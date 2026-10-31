@@ -1,5 +1,6 @@
 import type { BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
+import { NodeSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import type { MountContext } from "../context";
@@ -10,6 +11,9 @@ import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/d
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
 import { InserterLibrary } from "./InserterLibrary";
+import { BlockTypesList } from "./BlockTypesList";
+import { catalogItems } from "./catalog";
+import { QuickInserter } from "./QuickInserter";
 import type { InserterTab } from "../app/ui";
 
 /** 分组加一个「卡片」变体（本地镜像里没有变体）。 */
@@ -49,6 +53,7 @@ interface SetupOptions {
   readonly tab?: InserterTab | undefined;
   readonly context?: MountContext | null | undefined;
   readonly canPick?: boolean | undefined;
+  readonly quick?: boolean | undefined;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -69,19 +74,30 @@ function setup(options: SetupOptions = {}) {
   let tab: InserterTab = options.tab ?? "blocks";
   const draw = () =>
     render(
-      <InserterLibrary
-        store={store}
-        at={options.at}
-        tab={tab}
-        onTab={(next) => {
-          tab = next;
-          draw();
-        }}
-        onClose={() => closed++}
-        announce={(text) => said.push(text)}
-        contentId={7}
-        onInserted={() => inserted++}
-      />,
+      options.quick ? (
+        <QuickInserter
+          store={store}
+          at={options.at ?? 0}
+          anchor={host}
+          onClose={() => closed++}
+          onBrowseAll={vi.fn()}
+          announce={(text) => said.push(text)}
+        />
+      ) : (
+        <InserterLibrary
+          store={store}
+          at={options.at}
+          tab={tab}
+          onTab={(next) => {
+            tab = next;
+            draw();
+          }}
+          onClose={() => closed++}
+          announce={(text) => said.push(text)}
+          contentId={7}
+          onInserted={() => inserted++}
+        />
+      ),
       ui,
     );
   draw();
@@ -89,7 +105,10 @@ function setup(options: SetupOptions = {}) {
 }
 
 afterEach(() => {
-  for (const el of mounts) el.remove();
+  for (const el of mounts) {
+    render(null, el);
+    el.remove();
+  }
   mounts = [];
   localStorage.clear();
   vi.unstubAllGlobals();
@@ -110,6 +129,15 @@ function searchBox(ui: HTMLElement): HTMLInputElement {
 function type(input: HTMLInputElement, value: string) {
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** jsdom 没有原生 DataTransfer，保留真实 dragstart 事件分发与画布序列化。 */
+function dragStart(button: HTMLButtonElement) {
+  const event = new Event("dragstart", { bubbles: true, cancelable: true });
+  const dataTransfer = { setData: vi.fn(), effectAllowed: "none" };
+  Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+  button.dispatchEvent(event);
+  return { event, dataTransfer };
 }
 
 describe("区块库", () => {
@@ -189,8 +217,122 @@ describe("区块库", () => {
     const all = items(ui);
     expect(all[0]!.textContent).toBe("栏");
     expect(all[0]!.getAttribute("aria-disabled")).toBeNull();
+    expect(all[0]!.draggable).toBe(true);
     expect(all.slice(1).every((t) => t.getAttribute("aria-disabled") === "true")).toBe(true);
-    expect(ui.textContent).toContain("多列里只能放栏。");
+    expect(all.slice(1).every((t) => !t.draggable)).toBe(true);
+    const help = ui.querySelector(".npe-ins-hidden")!;
+    expect(help.textContent).toBe("多列里只能放栏。");
+    expect(ui.querySelector('[role="tabpanel"]')!.getAttribute("aria-describedby")).toBe(help.id);
+    expect(ui.querySelector(".npe-ins__help")).toBeNull();
+  });
+
+  it.each([false, true])(
+    "拖出变体保留属性与当前选区，结束清理且不重复插入（快速插入器 %s）",
+    async (quick) => {
+      const { ui, canvas, said, closed, inserted } = setup({
+        quick,
+        at: 0,
+        tree: {
+          v: 1,
+          blocks: [{ id: "p", type: "core/paragraph", attrs: { text: "原有内容" } }],
+        },
+      });
+      const scope = quick ? document.querySelector<HTMLElement>(".npe-quick")! : ui;
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+      );
+      type(searchBox(scope), "卡片");
+      await flush();
+      const button = items(scope)[0]!;
+      expect(button.draggable).toBe(true);
+      button.dispatchEvent(new MouseEvent("mouseenter"));
+      await flush();
+      if (!quick) expect(document.querySelector(".npe-ins-preview")).not.toBeNull();
+
+      const before = canvas.view.state;
+      const { event, dataTransfer } = dragStart(button);
+      await flush();
+      expect(event.defaultPrevented).toBe(false);
+      expect(dataTransfer.effectAllowed).toBe("copy");
+      expect(dataTransfer.setData).toHaveBeenCalledWith("text/html", expect.any(String));
+      expect(canvas.view.dragging?.move).toBe(false);
+      const draggedDoc = canvas.codec.schema.topNodeType.create(
+        null,
+        canvas.view.dragging!.slice.content,
+      );
+      expect(docToTree(canvas.codec, draggedDoc).blocks).toMatchObject([
+        { type: "core/group", attrs: { tagName: "section", backgroundColor: "primary" } },
+      ]);
+      expect(canvas.view.state).toBe(before);
+      expect(JSON.parse(localStorage.getItem("npe.inserter.recent")!)).toEqual(["core/group#card"]);
+      expect(document.querySelector(".npe-ins-preview")).toBeNull();
+      expect(document.querySelector(".npe-ins-indicator")).toBeNull();
+
+      button.dispatchEvent(new Event("dragend", { bubbles: true }));
+      expect(canvas.view.dragging).toBeNull();
+      button.click();
+      await flush();
+      expect(canvas.view.state).toBe(before);
+      expect(said).toEqual([]);
+      expect(closed()).toBe(0);
+      expect(inserted()).toBe(0);
+
+      // 新一次指针点击和键盘激活仍沿用正常插入入口。
+      button.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      button.click();
+      await flush();
+      expect(docToTree(canvas.codec, canvas.view.state.doc).blocks).toHaveLength(2);
+      dragStart(button);
+      button.dispatchEvent(new Event("dragend", { bubbles: true }));
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      button.click();
+      await flush();
+      expect(docToTree(canvas.codec, canvas.view.state.doc).blocks).toHaveLength(3);
+      expect(said).toEqual(["已插入卡片", "已插入卡片"]);
+    },
+  );
+
+  it.each([false, true])("无法开始拖拽时取消事件且不插入（快速插入器 %s）", async (quick) => {
+    const { ui, canvas, said } = setup({ quick });
+    const scope = quick ? document.querySelector<HTMLElement>(".npe-quick")! : ui;
+    const before = canvas.view.state;
+    const button = items(scope)[0]!;
+    const event = new Event("dragstart", { bubbles: true, cancelable: true });
+    button.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(canvas.view.dragging).toBeNull();
+    expect(localStorage.getItem("npe.inserter.recent")).toBeNull();
+    button.click();
+    await flush();
+    expect(canvas.view.state).toBe(before);
+    expect(said).toEqual([]);
+  });
+
+  it("没有拖拽回调时只支持点击；禁用项不响应拖拽或点击", () => {
+    const { ui } = setup();
+    const onSelect = vi.fn();
+    const onDragStart = vi.fn();
+    const entries = catalogItems(group);
+    render(<BlockTypesList items={entries} label="区块" onSelect={onSelect} />, ui);
+    expect(items(ui).every((button) => !button.draggable)).toBe(true);
+    items(ui)[0]!.click();
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(entries[0]);
+
+    render(
+      <BlockTypesList
+        items={entries}
+        label="区块"
+        onSelect={onSelect}
+        onDragStart={onDragStart}
+        isDisabled={() => true}
+      />,
+      ui,
+    );
+    expect(items(ui).every((button) => !button.draggable)).toBe(true);
+    dragStart(items(ui)[0]!);
+    items(ui)[0]!.click();
+    expect(onDragStart).not.toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
   it("↓ 从搜索框进第一格，→ 走下一格；Esc 先收分类面板", async () => {
@@ -266,6 +408,7 @@ describe("区块库", () => {
     const grid = again.ui.querySelector(".npe-ins-patterns.is-columns-2")!;
     const hits = [...grid.querySelectorAll<HTMLButtonElement>(".npe-ins-pattern")];
     expect(hits).toHaveLength(1);
+    expect(hits[0]!.draggable).toBe(false);
     hits[0]!.click();
     await flush();
     expect(docToTree(again.canvas.codec, again.canvas.view.state.doc).blocks).toMatchObject([

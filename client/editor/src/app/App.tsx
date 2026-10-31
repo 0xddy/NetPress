@@ -13,6 +13,7 @@ import { Snackbars } from "./components/Snackbars";
 import { Breadcrumb } from "./footer/Breadcrumb";
 import { Header } from "./header/Header";
 import { KeyboardShortcuts } from "./header/KeyboardShortcuts";
+import { CommandPalette } from "./header/CommandPalette";
 import { SecondarySidebar } from "./secondary/SecondarySidebar";
 import { AppContext, usePost, type AppServices } from "./services";
 import { PublishPanel } from "./sidebar/PublishPanel";
@@ -35,6 +36,23 @@ function useShortcuts(app: AppServices) {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const ui = app.ui.get();
+      if (
+        mod &&
+        !event.shiftKey &&
+        !event.altKey &&
+        key === "k" &&
+        !app.store.canvas.view.dom.contains(event.target as Node)
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        app.ui.set({ modal: ui.modal === "commands" ? null : "commands" });
+        return;
+      }
+      if (mod && event.shiftKey && !event.altKey && event.code === "Backslash") {
+        event.preventDefault();
+        app.ui.set({ distractionFree: !ui.distractionFree });
+        return;
+      }
       if (mod && !event.shiftKey && !event.altKey && key === "s") {
         event.preventDefault();
         if (app.post.get().saving) return;
@@ -68,8 +86,19 @@ function useShortcuts(app: AppServices) {
         app.ui.set({ modal: "keyboard-shortcuts" });
       }
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    const openCommands = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest("[data-np-cmdk-open]"))
+        return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      app.ui.set({ modal: "commands" });
+    };
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("click", openCommands, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("click", openCommands, true);
+    };
   }, [app]);
 }
 
@@ -100,6 +129,9 @@ export function App({ services, canvasHost }: AppProps) {
   const classes = [
     "npe-app",
     ui.fullscreen ? "is-fullscreen" : "",
+    ui.distractionFree ? "is-distraction-free" : "",
+    ui.spotlight ? "is-spotlight" : "",
+    ui.fixedToolbar ? "has-fixed-toolbar" : "",
     `is-mode-${ui.mode}`,
     ui.sidebarOpen ? "is-sidebar-opened" : "",
     services.data.metaBoxes ? "has-metaboxes" : "",
@@ -130,6 +162,9 @@ export function App({ services, canvasHost }: AppProps) {
         <div class="npe-app__popovers" />
         {ui.modal === "keyboard-shortcuts" && (
           <KeyboardShortcuts onClose={() => services.ui.set({ modal: null })} />
+        )}
+        {ui.modal === "commands" && (
+          <CommandPalette onClose={() => services.ui.set({ modal: null })} />
         )}
         <ConflictDialog />
       </div>

@@ -6,6 +6,7 @@ import { fakeMediaService, mediaInfo } from "../media/testing";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { createStore } from "../ui/store";
 import { BlockToolbar } from "./BlockToolbar";
+import { BlockTools } from "./BlockTools";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
@@ -50,7 +51,7 @@ function posOf(canvas: Canvas, id: string): number {
   return found;
 }
 
-async function setup(media = fakeMediaService()) {
+async function setupToolbar(Toolbar: typeof BlockTools, media = fakeMediaService()) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
@@ -72,13 +73,16 @@ async function setup(media = fakeMediaService()) {
     canvas.view.dispatch(canvas.view.state.tr.setSelection(sel));
     await flush();
   };
-  render(<BlockToolbar store={store} container={host} announce={(t) => said.push(t)} />, ui);
+  render(<Toolbar store={store} container={host} announce={(t) => said.push(t)} />, ui);
   await flush();
   return { canvas, store, ui, said, select };
 }
 
 afterEach(() => {
-  for (const el of mounts) el.remove();
+  for (const el of mounts) {
+    render(null, el);
+    el.remove();
+  }
   mounts = [];
 });
 
@@ -94,20 +98,27 @@ function clickText(root: ParentNode, text: string) {
   button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 }
 
-describe("工具栏按区块换的那一段", () => {
+describe.each([
+  ["WP", BlockTools],
+  ["spike", BlockToolbar],
+] as const)("%s 工具栏按区块换的那一段", (mode, Toolbar) => {
+  const setup = (media = fakeMediaService()) => setupToolbar(Toolbar, media);
+
   it("图片：更换、链接；链接浮层写进 link 属性", async () => {
     const { ui, canvas, select } = await setup();
     await select("img");
-    expect(labels(ui)).toEqual(expect.arrayContaining(["更换", "链接", "对齐", "宽度：正文宽"]));
+    expect(labels(ui)).toEqual(expect.arrayContaining(["更换", "链接"]));
     ui.querySelector<HTMLElement>('[aria-label="链接"]')!.click();
     await flush();
-    const dialog = ui.querySelector<HTMLElement>('[role="dialog"]')!;
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog.getAttribute("aria-label")).toBe("图片链接");
     const input = dialog.querySelector("input")!;
     input.value = "https://example.com/go";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await flush();
-    clickText(dialog, "应用");
+    const apply = dialog.querySelector<HTMLElement>('[aria-label="应用"]');
+    if (apply) apply.click();
+    else clickText(dialog, "应用");
     await flush();
     expect(canvas.view.state.doc.child(0).attrs.link).toBe("https://example.com/go");
     expect(ui.querySelector('[role="dialog"]')).toBeNull();
@@ -145,17 +156,27 @@ describe("工具栏按区块换的那一段", () => {
     expect(button).toBeDefined();
     button.click();
     await flush();
+    expect(document.body.querySelector(".npe-c-menu")).not.toBeNull();
+    expect(document.body.querySelector(".npe-menu")).toBeNull();
     clickText(document.body, "三栏均分");
     await flush();
     expect(canvas.view.state.doc.child(2).childCount).toBe(3);
   });
 
   it("代码：语言菜单显示当前语言", async () => {
-    const { ui, select } = await setup();
+    const { ui, canvas, select } = await setup();
     await select("code", true);
     expect(labels(ui)).toContain("语言：C#");
     const button = ui.querySelector<HTMLElement>('[aria-label="语言：C#"]')!;
     expect(button.textContent).toContain("C#");
+    button.click();
+    await flush();
+    expect(
+      document.body.querySelector('[role="menuitemradio"][aria-checked="true"]')!.textContent,
+    ).toBe("C#");
+    clickText(document.body.querySelector(".npe-c-menu")!, "TypeScript");
+    await flush();
+    expect(canvas.view.state.doc.child(3).attrs.language).toBe("typescript");
   });
 
   it("按钮：链接（已设置）与加一个按钮", async () => {
@@ -181,6 +202,39 @@ describe("工具栏按区块换的那一段", () => {
 
     await select("t");
     expect(labels(ui)).toContain("表格");
+    ui.querySelector<HTMLElement>('button[aria-label="表格"]')!.click();
+    await flush();
+    const menu = document.body.querySelector(".npe-c-menu")!;
+    expect(menu.querySelectorAll(".npe-c-menu__group")).toHaveLength(3);
+    expect(menu.querySelector('[role="menuitemcheckbox"]')!.getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    clickText(menu, "第一行是表头");
+    await flush();
+    expect(canvas.view.state.doc.child(6).attrs.hasHeader).toBe(true);
+    ui.querySelector<HTMLElement>('button[aria-label="表格"]')!.click();
+    await flush();
+    clickText(document.body.querySelector(".npe-c-menu")!, "在下方插入行");
+    await flush();
+    expect(canvas.view.state.doc.child(6).childCount).toBe(2);
+  });
+
+  it("图片的版式宽度沿用 align，专属按钮使用统一零件", async () => {
+    const { ui, canvas, select } = await setup();
+    await select("img");
+    expect(ui.querySelector('[aria-label="对齐文本"]')).toBeNull();
+    const label = mode === "WP" ? "更改对齐方式" : "宽度：正文宽";
+    ui.querySelector<HTMLElement>(`[aria-label="${label}"]`)!.click();
+    await flush();
+    clickText(document.body.querySelector('[role="menu"]')!, mode === "WP" ? "宽幅" : "宽");
+    await flush();
+    expect(canvas.view.state.doc.child(0).attrs.align).toBe("wide");
+    expect(ui.querySelector('[aria-label="链接"]')!.classList.contains("npe-wbt__btn")).toBe(true);
+    if (mode === "WP") {
+      expect(ui.querySelector(".np-btn, .np-icon-btn, .npe-menu-host")).toBeNull();
+      const items = [...ui.querySelectorAll<HTMLElement>("[data-npe-tb-item]")];
+      expect(items.filter((item) => item.tabIndex === 0)).toHaveLength(1);
+    }
   });
 
   it("写着当前值的按钮，名字里含看得见的那几个字", async () => {

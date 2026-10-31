@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { TextSelection } from "prosemirror-state";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
@@ -23,9 +23,10 @@ const THREE = {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
 
-async function setup(select: (canvas: Canvas) => void) {
+async function setup(select: (canvas: Canvas) => void, fixed = false) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
+  host.className = "npe-app__canvas";
   document.body.append(host, ui);
   mounts.push(host, ui);
   const said: string[] = [];
@@ -39,15 +40,31 @@ async function setup(select: (canvas: Canvas) => void) {
   });
   select(canvas);
   store.notify();
-  render(<BlockTools store={store} container={host} announce={(text) => said.push(text)} />, ui);
+  const renderTools = (isFixed: boolean, linkRequested = false, onLinkClose?: () => void) =>
+    render(
+      <BlockTools
+        store={store}
+        container={host}
+        fixed={isFixed}
+        linkRequested={linkRequested}
+        onLinkClose={onLinkClose}
+        announce={(text) => said.push(text)}
+      />,
+      ui,
+    );
+  renderTools(fixed);
   await flush();
-  return { canvas, store, ui, said };
+  return { canvas, store, ui, said, host, renderTools };
 }
 
 afterEach(() => {
-  for (const element of mounts) element.remove();
+  for (const element of mounts) {
+    render(null, element);
+    element.remove();
+  }
   mounts = [];
   document.body.querySelectorAll(".npe-c-popover").forEach((node) => node.remove());
+  vi.restoreAllMocks();
 });
 
 function button(root: ParentNode, label: string): HTMLButtonElement {
@@ -61,6 +78,105 @@ function click(root: ParentNode, label: string): void {
 }
 
 describe("区块工具栏（WordPress 式）", () => {
+  it("挂载后立即改变选区，格式按钮同步可用状态", async () => {
+    const { canvas, ui } = await setup(
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1))),
+      true,
+    );
+    expect(button(ui, "加粗").disabled).toBe(true);
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, 1, 2)),
+    );
+    await flush();
+    expect(button(ui, "加粗").disabled).toBe(false);
+  });
+
+  it("重新挂载时仍响应 Ctrl K 请求，关闭后再次挂载不会重开", async () => {
+    const { ui, renderTools } = await setup((c) =>
+      c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1, 2))),
+    );
+    render(null, ui);
+    const close = vi.fn(() => renderTools(false));
+    renderTools(false, true, close);
+    await flush();
+    const input = document.body.querySelector<HTMLInputElement>(".npe-wlink__input")!;
+    expect(input).not.toBeNull();
+    expect(input.closest(".npe-c-popover")?.classList.contains("is-positioned")).toBe(true);
+    expect(document.activeElement).toBe(input);
+    // Popover 的键盘监听在 effect 中安装。
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush();
+    expect(close).toHaveBeenCalledOnce();
+    expect(document.body.querySelector(".npe-wlink")).toBeNull();
+    render(null, ui);
+    renderTools(false);
+    await flush();
+    expect(document.body.querySelector(".npe-wlink")).toBeNull();
+  });
+
+  it("固定模式跳过测量，切回浮动后恢复定位与滚动监听", async () => {
+    const addListener = vi.spyOn(HTMLElement.prototype, "addEventListener");
+    const { ui, host, canvas, renderTools } = await setup((c) => {
+      c.view.dispatch(
+        c.view.state.tr.setSelection(
+          TextSelection.create(c.view.state.doc, c.view.state.doc.content.size - 3),
+        ),
+      );
+      vi.spyOn(c.view, "nodeDOM");
+    }, true);
+    expect(canvas.view.nodeDOM).not.toHaveBeenCalled();
+    expect(addListener.mock.calls.filter(([type]) => type === "scroll")).toHaveLength(0);
+    const wrap = ui.querySelector<HTMLElement>(".npe-wbt-wrap")!;
+    expect(wrap.classList.contains("is-fixed")).toBe(true);
+    expect(wrap.style.top).toBe("");
+    expect(wrap.style.left).toBe("");
+    expect(ui.querySelector(".npe-wbt__parent")).toBeNull();
+
+    renderTools(false);
+    await flush();
+    expect(canvas.view.nodeDOM).toHaveBeenCalled();
+    expect(ui.querySelector(".npe-wbt__parent")).not.toBeNull();
+    const removeListener = vi.spyOn(host, "removeEventListener");
+    const nodeDOM = vi.mocked(canvas.view.nodeDOM);
+    nodeDOM.mockClear();
+    renderTools(true);
+    await flush();
+    expect(removeListener).toHaveBeenCalledWith("scroll", expect.any(Function));
+    host.dispatchEvent(new Event("scroll"));
+    expect(nodeDOM).not.toHaveBeenCalled();
+    expect(ui.querySelector(".npe-wbt__parent")).toBeNull();
+    expect(ui.querySelector<HTMLElement>(".npe-wbt-wrap")!.style.top).toBe("");
+  });
+
+  it.each([1, 4])("文本对齐写入既有 align，更新菜单和图标（位置 %i）", async (pos) => {
+    const { ui, canvas } = await setup((c) =>
+      c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, pos))),
+    );
+    expect(ui.querySelector('[aria-label="更改对齐方式"]')).toBeNull();
+    const before = button(ui, "对齐文本").querySelector("svg")!.innerHTML;
+    click(ui, "对齐文本");
+    await flush();
+    const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    expect(items.map((item) => item.textContent)).toEqual([
+      "文本左对齐",
+      "文本居中对齐",
+      "文本右对齐",
+    ]);
+    expect(items[0]!.getAttribute("aria-checked")).toBe("true");
+    expect(items.every((item) => item.querySelector("svg"))).toBe(true);
+    items[1]!.click();
+    await flush();
+    expect(canvas.view.state.doc.nodeAt(pos - 1)!.attrs.align).toBe("center");
+    expect(button(ui, "对齐文本").querySelector("svg")!.innerHTML).not.toBe(before);
+    click(ui, "对齐文本");
+    await flush();
+    expect(
+      document.body.querySelector('[role="menuitemradio"][aria-checked="true"]')!.textContent,
+    ).toBe("文本居中对齐");
+  });
+
   it("分组：切换器、拖动把手、上移下移、文字格式、选项", async () => {
     const { ui, canvas, said } = await setup((c) =>
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4))),

@@ -5,6 +5,7 @@
  */
 import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
+import { WpIcon } from "@netpress/editor-sdk";
 import { Button, type ButtonProps } from "../app/components/Button";
 import { MenuContent, type MenuGroup } from "../app/components/DropdownMenu";
 import { Popover, type Placement } from "../app/components/Popover";
@@ -40,7 +41,7 @@ export function ToolbarButton(props: ToolbarButtonProps) {
 
 export interface ToolbarMenuProps {
   readonly label: string;
-  readonly icon: string;
+  readonly icon?: string | undefined;
   /** 按钮上的文字（「宽」「两栏均分」这种带当前值的）。 */
   readonly text?: ComponentChildren;
   readonly groups: readonly MenuGroup[] | (() => readonly MenuGroup[]);
@@ -67,11 +68,16 @@ export function ToolbarMenu(props: ToolbarMenuProps) {
         icon={props.icon}
         disabled={props.disabled}
         pressed={props.pressed}
-        aria-haspopup="true"
+        aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        {props.text}
+        {props.text && (
+          <>
+            {props.text}
+            <WpIcon name="chevron-down" />
+          </>
+        )}
       </ToolbarButton>
       {open && (
         <Popover

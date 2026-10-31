@@ -1,7 +1,14 @@
 import { options, render } from "preact";
+import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { ListViewPanel } from "../app/secondary/ListViewPanel";
+import { AppContext, type AppServices } from "../app/services";
+import { createUiStore } from "../app/ui";
 import { createCanvas, type Canvas } from "../canvas/create";
+import { blockMarksKey } from "../canvas/decorations";
+import type { PatternService } from "../patterns/service";
+import { fakePatternService, PATTERN_REF_DEFINITION } from "../patterns/testing";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { createStore, type EditorStore } from "../ui/store";
 import { DocumentOutline } from "./DocumentOutline";
@@ -41,13 +48,14 @@ interface Harness {
 
 let open: Harness | null = null;
 
-function mount(tree: unknown = SAMPLE, outline = false): Harness {
+function mount(tree: unknown = SAMPLE, outline = false, patterns?: PatternService): Harness {
   const host = document.createElement("div");
   const panel = document.createElement("div");
   document.body.append(host, panel);
   let notify = (): void => {};
   const canvas = createCanvas(host, {
-    definitions: CORE_BLOCKS,
+    definitions: [...CORE_BLOCKS, PATTERN_REF_DEFINITION],
+    patterns,
     tree: tree as never,
     onTransaction: () => notify(),
   });
@@ -125,6 +133,81 @@ describe("列表视图", () => {
     expect(group.getAttribute("aria-level")).toBe("1");
     expect(group.getAttribute("aria-posinset")).toBe("4");
     expect(group.getAttribute("aria-setsize")).toBe("4");
+    expect(h.panel.querySelector('[aria-label="添加区块"]')).toBeNull();
+  });
+
+  it("新外壳串起悬停高亮、创建同步样板与末尾快速插入", async () => {
+    const patterns = fakePatternService();
+    const h = mount(SAMPLE, false, patterns);
+    const ui = createUiStore({ secondary: "listView" });
+    const app = {
+      store: h.store,
+      ui,
+      announce: (text: string) => {
+        h.said.push(text);
+      },
+    } as AppServices;
+    render(
+      <AppContext.Provider value={app}>
+        <ListViewPanel onClose={() => h.closed.push("close")} />
+      </AppContext.Provider>,
+      h.panel,
+    );
+    const view = h.canvas.view;
+    const original = view.state;
+    const row = rows(h)[1]!;
+    row.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(blockMarksKey.getState(view.state)?.highlight).toBe(original.doc.child(0).nodeSize);
+    expect(view.dom.querySelector(".npe-highlighted")?.textContent).toBe("第一段");
+    expect(view.state.selection.eq(original.selection)).toBe(true);
+    expect(view.state.doc).toBe(original.doc);
+    row.dispatchEvent(new MouseEvent("mouseleave"));
+    expect(blockMarksKey.getState(view.state)?.highlight).toBeNull();
+
+    click(row.querySelector('[aria-haspopup="true"]')!);
+    const create = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === "创建样板",
+    )!;
+    click(create);
+    const dialog = h.panel.querySelector("dialog")!;
+    const name = dialog.querySelector("input")!;
+    name.value = "列表样板";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    view.dispatch(view.state.tr.setSelection(TextSelection.atStart(view.state.doc)));
+    const tabs = [...h.panel.querySelectorAll<HTMLElement>('[role="tab"]')];
+    row.dispatchEvent(new MouseEvent("mouseenter"));
+    click(tabs.find((tab) => tab.textContent === "大纲")!);
+    expect(blockMarksKey.getState(view.state)?.highlight).toBeNull();
+    expect(h.panel.querySelector("dialog")).toBe(dialog);
+    expect(name.value).toBe("列表样板");
+    dialog
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(patterns.created[0]?.blocks[0]?.attrs?.text).toBe("第一段");
+    expect(h.panel.querySelector("dialog")).toBeNull();
+    click(tabs.find((tab) => tab.textContent === "列表显示")!);
+    expect(rows(h)[1]!.classList.contains("is-synced")).toBe(true);
+
+    const append = h.panel.querySelector<HTMLElement>('[aria-label="添加区块"]')!;
+    const beforeInsert = view.state.doc;
+    click(append);
+    expect(view.state.doc).toBe(beforeInsert);
+    expect(append.getAttribute("aria-expanded")).toBe("true");
+    click(document.querySelector('.npe-quick [data-key="core/paragraph"]')!);
+    expect(view.state.doc.childCount).toBe(beforeInsert.childCount + 1);
+    expect(h.canvas.getTree().blocks.at(-1)?.type).toBe("core/paragraph");
+    expect(document.querySelector(".npe-quick")).toBeNull();
+
+    await act(() => click(append));
+    press(document.querySelector(".npe-quick input")!, "Escape");
+    expect(document.querySelector(".npe-quick")).toBeNull();
+    expect(document.activeElement).toBe(append);
+    click(append);
+    click(document.querySelector(".npe-quick__browse")!);
+    expect(ui.get().secondary).toBe("inserter");
+    expect(ui.get().insertAt).toBe(view.state.doc.content.size);
+    expect(document.querySelector(".npe-quick")).toBeNull();
   });
 
   it("点展开箭头列出孩子，再点收起", () => {

@@ -20,6 +20,7 @@ import {
   insertionPoint,
   type InsertionPoint,
 } from "../canvas/blocks";
+import { startInserterDrag } from "../canvas/inserter-drag";
 import type { MountContext } from "../context";
 import type { MediaInfo } from "../media/service";
 import { insertPattern } from "../patterns/commands";
@@ -174,6 +175,15 @@ export function InserterLibrary(props: InserterLibraryProps) {
     onInserted?.();
   };
 
+  const startDrag = (item: CatalogItem, event: DragEvent) => {
+    if (!startInserterDrag(view, codec, item.definition, item.variation?.attributes, event)) {
+      event.preventDefault();
+      return;
+    }
+    setHovered(null);
+    pushRecent(item.key);
+  };
+
   const insertFromPatterns = (pattern: PatternInfo) => {
     if (!pattern.synced && pattern.content.blocks.length === 0) {
       announce(`样板「${pattern.title}」是空的`);
@@ -293,12 +303,18 @@ export function InserterLibrary(props: InserterLibraryProps) {
           id={`${uid}-tab-${tab}-panel`}
           role="tabpanel"
           aria-labelledby={`${uid}-tab-${tab}`}
+          aria-describedby={tab === "blocks" && help !== null ? `${uid}-help` : undefined}
           onScroll={(event) => setScrolled((event.currentTarget as HTMLElement).scrollTop > 0)}
         >
           {tab !== "media" && (
             <div class="npe-ins__search">
               <SearchControl value={query} onChange={setQuery} label="搜索" inputRef={search} />
             </div>
+          )}
+          {tab === "blocks" && help !== null && (
+            <span class="npe-ins-hidden" id={`${uid}-help`}>
+              {help}
+            </span>
           )}
           {tab === "blocks" &&
             (noBlocks ? (
@@ -321,10 +337,13 @@ export function InserterLibrary(props: InserterLibraryProps) {
                       items={group.items}
                       label={group.label}
                       onSelect={insert}
+                      onDragStart={startDrag}
+                      onDragEnd={() => {
+                        view.dragging = null;
+                      }}
                       onHover={setHovered}
                       isDisabled={(item) => !fits(item.definition)}
                     />
-                    {help !== null && <span class="npe-ins__help">{help}</span>}
                   </div>
                 ),
               )

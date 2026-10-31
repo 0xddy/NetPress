@@ -92,7 +92,7 @@ function DocumentBar() {
         <Button
           class="npe-document-bar__command"
           size="compact"
-          data-np-cmdk-open=""
+          onClick={() => app.ui.set({ modal: "commands" })}
           aria-label={`${title || "无标题"} · ${app.data.type.label}。打开命令面板（Ctrl+K）`}
         >
           <span class="npe-document-bar__title">
@@ -121,7 +121,11 @@ export function Header() {
         />
       </div>
       <DocumentTools />
-      <DocumentBar />
+      {ui.fixedToolbar ? (
+        <div id="npe-toolbar-dock" class="npe-header__block-tools" />
+      ) : (
+        <DocumentBar />
+      )}
       <div class="npe-header__settings">
         <SavedState />
         <PreviewDropdown />

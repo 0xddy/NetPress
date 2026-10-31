@@ -29,6 +29,9 @@ export interface UiState {
   readonly sidebarTab: SidebarTab;
   readonly publishPanel: PublishPanel;
   readonly fullscreen: boolean;
+  readonly fixedToolbar: boolean;
+  readonly distractionFree: boolean;
+  readonly spotlight: boolean;
   readonly device: DeviceType;
   readonly mode: "visual" | "code";
   /** 打开的对话框（「keyboard-shortcuts」等）。 */
@@ -49,6 +52,9 @@ const PREFS_KEY = "npe.preferences";
 interface Prefs {
   sidebarOpen?: boolean;
   fullscreen?: boolean;
+  fixedToolbar?: boolean;
+  distractionFree?: boolean;
+  spotlight?: boolean;
 }
 
 function readPrefs(): Prefs {
@@ -79,6 +85,9 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
     sidebarTab: "post",
     publishPanel: null,
     fullscreen: prefs.fullscreen ?? true,
+    fixedToolbar: prefs.fixedToolbar ?? false,
+    distractionFree: prefs.distractionFree ?? false,
+    spotlight: prefs.spotlight ?? false,
     device: "desktop",
     mode: "visual",
     modal: null,
@@ -89,8 +98,20 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
     get: () => state,
     set(patch) {
       const next = { ...state, ...patch };
-      if (patch.sidebarOpen !== undefined || patch.fullscreen !== undefined)
-        writePrefs({ sidebarOpen: next.sidebarOpen, fullscreen: next.fullscreen });
+      if (
+        patch.sidebarOpen !== undefined ||
+        patch.fullscreen !== undefined ||
+        patch.fixedToolbar !== undefined ||
+        patch.distractionFree !== undefined ||
+        patch.spotlight !== undefined
+      )
+        writePrefs({
+          sidebarOpen: next.sidebarOpen,
+          fullscreen: next.fullscreen,
+          fixedToolbar: next.fixedToolbar,
+          distractionFree: next.distractionFree,
+          spotlight: next.spotlight,
+        });
       state = next;
       for (const listener of listeners) listener();
     },

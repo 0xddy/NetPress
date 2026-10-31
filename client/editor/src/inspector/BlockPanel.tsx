@@ -64,7 +64,6 @@ function BlockCard(props: {
   readonly icon: string;
   readonly title: string;
   readonly description?: string | null | undefined;
-  readonly where?: string | undefined;
 }) {
   return (
     <div class="npe-block-card">
@@ -74,7 +73,6 @@ function BlockCard(props: {
       <div class="npe-block-card__content">
         <h2 class="npe-block-card__title">{props.title}</h2>
         {props.description && <p class="npe-block-card__description">{props.description}</p>}
-        {props.where && <p class="npe-block-card__where">{props.where}</p>}
       </div>
     </div>
   );
@@ -173,7 +171,6 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           icon={definition.icon}
           title={definition.title}
           description={definition.description}
-          where={describeTarget(store, target)}
         />
       ) : (
         <div class="npe-insp__head">

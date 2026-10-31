@@ -49,6 +49,7 @@ import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./command
 import { clearFormats, removeLink } from "./marks";
 import { blockMarksPlugin, decorationsPlugin } from "./decorations";
 import { filesPlugin } from "./files";
+import { dragCopies } from "./inserter-drag";
 import { moveBlocksAnimated } from "./move";
 import {
   enterNavigationMode,
@@ -319,6 +320,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   element.classList.add("npe-canvas");
   const view = new EditorView(element, {
     state,
+    dragCopies,
     nodeViews: createNodeViews(
       { media, announce, events, plugins: options.plugins, patterns },
       codec,

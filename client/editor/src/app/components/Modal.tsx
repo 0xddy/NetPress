@@ -14,12 +14,20 @@ export interface ModalProps {
   readonly size?: "small" | "medium" | "large" | "fill" | undefined;
   readonly class?: string | undefined;
   readonly children?: ComponentChildren;
+  readonly showHeader?: boolean | undefined;
 }
 
 const OUT_MS = 200;
 
 /** 对话框。 */
-export function Modal({ title, onClose, size, class: className, children }: ModalProps) {
+export function Modal({
+  title,
+  onClose,
+  size,
+  class: className,
+  children,
+  showHeader = true,
+}: ModalProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   const opener = useRef<Element | null>(null);
@@ -52,7 +60,7 @@ export function Modal({ title, onClose, size, class: className, children }: Moda
         ...frame.current.querySelectorAll<HTMLElement>(
           "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
         ),
-      ].filter((el) => !el.hasAttribute("disabled"));
+      ].filter((el) => !el.hasAttribute("disabled") && el.tabIndex >= 0);
       if (focusable.length === 0) return;
       const first = focusable[0]!;
       const last = focusable[focusable.length - 1]!;
@@ -82,10 +90,12 @@ export function Modal({ title, onClose, size, class: className, children }: Moda
         aria-label={title}
         tabIndex={-1}
       >
-        <div class="npe-c-modal__header">
-          <h1 class="npe-c-modal__title">{title}</h1>
-          <Button icon="close" label="关闭" onClick={close} />
-        </div>
+        {showHeader && (
+          <div class="npe-c-modal__header">
+            <h1 class="npe-c-modal__title">{title}</h1>
+            <Button icon="close" label="关闭" onClick={close} />
+          </div>
+        )}
         <div class="npe-c-modal__content">{children}</div>
       </div>
     </div>,

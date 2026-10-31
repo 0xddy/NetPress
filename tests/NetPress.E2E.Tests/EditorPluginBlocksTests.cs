@@ -63,6 +63,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         var card = page.Locator($".npe-plugin[data-block='{EventsPluginPackage.EventCardBlock}']");
         await Assertions.Expect(card).ToHaveAttributeAsync("data-state", "preview");
         await Assertions.Expect(card.Locator(".npe-plugin__tag")).ToHaveTextAsync("活动卡片 · 插件");
+        await Assertions.Expect(card.Locator(".npe-plugin__tag")).ToBeHiddenAsync();
 
         // 没选活动 → 渲染器什么都不输出 → 预览框的空态提示
         await Assertions.Expect(card.Locator(".npe-preview--empty")).ToContainTextAsync("活动卡片还没有内容");

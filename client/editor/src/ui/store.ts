@@ -3,7 +3,7 @@
  * 画布之外的界面状态（插入器开没开、列表视图开没开）各组件自己拿着，不进这里。
  */
 import type { EditorState, Transaction } from "prosemirror-state";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { Canvas } from "../canvas/create";
 import type { MountContext } from "../context";
 import { EMPTY_PALETTE, type ThemePalette } from "../inspector/controls/types";
@@ -63,6 +63,6 @@ export function createStore(
 /** 订阅文档状态：每个事务之后重画。 */
 export function useEditorState(store: EditorStore): EditorState {
   const [, setTick] = useState(0);
-  useEffect(() => store.subscribe(() => setTick((t) => t + 1)), [store]);
+  useLayoutEffect(() => store.subscribe(() => setTick((t) => t + 1)), [store]);
   return store.state;
 }

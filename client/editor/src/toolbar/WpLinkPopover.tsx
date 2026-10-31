@@ -1,16 +1,20 @@
 /**
  * 链接浮层（照 WordPress 的 LinkControl）：
- * - 还没有链接 / 点了「编辑」：一行「搜索或输入网址」输入框 + 右边的「应用」箭头按钮，下面一个「在新标签页中打开」开关；
+ * - 输入网址或搜索站内内容，方向键选择建议、回车应用，保留「在新标签页中打开」开关；
  * - 已有链接：先是预览行（图标 + 地址，右边「编辑」「取消链接」两个按钮），点「编辑」才进输入态。
  * 回车应用、Esc 关掉；地址不合法就在输入下面挂一条错误，不关浮层。
  * 用在行内链接（link 标记）与属性链接（图片的链接、按钮的地址）两处：给了 onApply 就只把值交出去。
  */
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WpIcon } from "@netpress/editor-sdk";
 import { linkAt, normalizeHref, removeLink, setLink } from "../canvas/marks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
 import type { EditorStore } from "../ui/store";
+import { useContentSearch } from "../content-search";
+import "./link-search.css";
+
+const CONTENT_TYPES: Readonly<Record<string, string>> = { post: "文章", page: "页面" };
 
 export interface WpLinkPopoverProps {
   readonly store: EditorStore;
@@ -38,6 +42,10 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const [href, setHref] = useState(current);
   const [newTab, setNewTab] = useState(props.newTab ?? false);
   const [bad, setBad] = useState(false);
+  const hits = useContentSearch(props.store.context, editing ? href.trim() : "");
+  const [active, setActive] = useState(-1);
+  const listId = useId();
+  const list = useRef<HTMLDivElement>(null);
 
   // 进输入态就把焦点放进地址框，紧接着的打字不会落进画布
   useLayoutEffect(() => {
@@ -46,13 +54,19 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
     input.current?.select();
   }, [editing]);
 
+  useLayoutEffect(() => {
+    list.current
+      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active, hits]);
+
   const close = () => {
     props.onClose();
     view.focus();
   };
 
-  const apply = () => {
-    const value = normalizeHref(href);
+  const apply = (url = href) => {
+    const value = normalizeHref(url);
     if (!value) {
       setBad(true);
       input.current?.focus();
@@ -78,24 +92,13 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       onClose={close}
       label={props.label ?? "链接"}
       role="dialog"
-      class="npe-wlink"
+      class="npe-wlink npe-wlink-search"
       focusOnMount={false}
     >
-      <div
-        class="npe-wlink__body"
-        onKeyDown={(event) => {
-          if (event.key !== "Enter") return;
-          event.preventDefault();
-          event.stopPropagation();
-          if (editing) apply();
-        }}
-      >
+      <div class="npe-wlink__body">
         {editing ? (
           <>
             <div class="npe-wlink__field">
-              <span class="npe-wlink__search" aria-hidden="true">
-                <WpIcon name="search" size={24} />
-              </span>
               <input
                 ref={input}
                 class="npe-wlink__input"
@@ -103,10 +106,30 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 placeholder="搜索或输入网址"
                 aria-label="网址"
                 aria-invalid={bad ? "true" : undefined}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={hits.length > 0}
+                aria-controls={hits.length > 0 ? listId : undefined}
+                aria-activedescendant={hits[active] ? `${listId}-${active}` : undefined}
+                autoComplete="off"
                 value={href}
                 onInput={(event) => {
                   setHref(event.currentTarget.value);
                   setBad(false);
+                  setActive(-1);
+                }}
+                onKeyDown={(event) => {
+                  if (event.isComposing) return;
+                  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && hits.length > 0) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const next = event.key === "ArrowDown" ? active + 1 : active - 1;
+                    setActive(next < 0 ? hits.length - 1 : next % hits.length);
+                  } else if (event.key === "Enter") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    apply(hits[active]?.url ?? href);
+                  }
                 }}
               />
               <Button
@@ -115,13 +138,47 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 label="应用"
                 size="compact"
                 disabled={href.trim() === ""}
-                onClick={apply}
+                onClick={() => apply()}
               />
             </div>
             {bad && (
               <p class="npe-wlink__error" role="alert">
                 这不是一个能用的网址
               </p>
+            )}
+            {hits.length > 0 && (
+              <div
+                ref={list}
+                id={listId}
+                class="npe-wlink-search__list"
+                role="listbox"
+                aria-label="站内内容"
+              >
+                {hits.map((hit, index) => (
+                  <button
+                    key={hit.url}
+                    id={`${listId}-${index}`}
+                    class="npe-wlink-search__item"
+                    type="button"
+                    role="option"
+                    aria-selected={active === index}
+                    tabIndex={-1}
+                    // 建议项不夺走输入焦点，画布中的 ProseMirror 选区保持原样。
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => apply(hit.url)}
+                  >
+                    <WpIcon name="page" size={24} />
+                    <span class="npe-wlink-search__text">
+                      <span class="npe-wlink-search__title">{hit.title}</span>
+                      <span class="npe-wlink-search__url">{hit.url}</span>
+                    </span>
+                    <span class="npe-wlink-search__type">
+                      {CONTENT_TYPES[hit.type] ?? hit.type}
+                    </span>
+                  </button>
+                ))}
+              </div>
             )}
             <label class="npe-wlink__toggle">
               <input

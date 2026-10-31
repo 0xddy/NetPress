@@ -90,6 +90,23 @@
   background: var(--npa-wp-lv-branch);
 }
 
+/* 同步样板的图标、选中底色与焦点框同 WP 用紫色。 */
+.npe-lv__leaf.is-synced {
+  --npa-wp-lv-ring-focus: inset 0 0 0 1.5px var(--npa-wp-lv-synced);
+  --npa-wp-lv-ring-focus-selected:
+    inset 0 0 0 1px var(--npa-wp-on-dark), 0 0 0 1.5px var(--npa-wp-lv-synced);
+}
+
+.npe-lv__leaf.is-selected.is-synced > td {
+  background: var(--npa-wp-lv-synced);
+}
+
+.npe-lv__leaf.is-synced:not(.is-selected) .npe-lv__icon,
+.npe-lv__leaf.is-synced:not(.is-selected) .npe-lv__button:hover,
+.npe-lv__leaf.is-synced:not(.is-selected) .npe-lv__button:focus {
+  color: var(--npa-wp-lv-synced);
+}
+
 .npe-lv__leaf.is-first > td:first-child {
   border-top-left-radius: var(--npa-wp-r-xs);
 }
@@ -285,6 +302,35 @@
   white-space: nowrap;
   opacity: 0.8;
   pointer-events: none;
+}
+
+/* —— 末尾追加器（WP：24px 黑底加号，左侧与区块图标对齐） —— */
+.npe-lv__appender {
+  margin: 8px 0 0 var(--npa-wp-lv-expander);
+}
+
+.npe-lv__append {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--npa-wp-lv-expander);
+  height: var(--npa-wp-lv-expander);
+  padding: 0;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-text);
+  color: var(--npa-wp-on-dark);
+  cursor: pointer;
+}
+
+.npe-lv__append:hover,
+.npe-lv__append:focus {
+  background: var(--npa-wp-accent);
+}
+
+.npe-lv__append:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--npa-wp-ring-focus);
 }
 
 .npe-lv__empty {
