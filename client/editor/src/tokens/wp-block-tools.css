@@ -7,9 +7,13 @@
   /* 区块工具栏：1px 深色边、组间竖线、按钮底块（按下黑底、聚焦白内圈 + 主题色外圈） */
   --npa-wp-bt-border: #1e1e1e;
   --npa-wp-bt-surface: #fff;
+  --npa-wp-bt-group-line: #1e1e1e;
   --npa-wp-bt-pressed: #1e1e1e;
   --npa-wp-bt-on-pressed: #fff;
+  --npa-wp-bt-hover: #3858e9;
+  --npa-wp-bt-disabled: #949494;
   --npa-wp-bt-focus: inset 0 0 0 1px #fff, 0 0 0 2px #3858e9;
+  --npa-wp-bt-shadow: 0 0 0 1px #1e1e1e;
 
   /* 区块外框：选中的原子区块 / 整块选中、父级高亮（2px 主题色，内侧一圈 70% 白） */
   --npa-wp-block-outline: #3858e9;
@@ -49,13 +53,21 @@
   --npa-wp-input-border: #949494;
   --npa-wp-input-focus: 0 0 0 0.5px #3858e9;
 
-  /* 层级：工具栏压在区块与插入线上面（WP 的 contextual toolbar 是 31） */
+  /* 圆角：圆形（「+」与开关的小圆点） */
+  --npa-wp-r-round: 50%;
+
+  /* 层级：按钮底块压在按钮下面，区块外框与多选遮罩在 1，插入线 30，工具栏 31（同 WP 的 contextual toolbar） */
+  --npa-wp-z-below: -1;
+  --npa-wp-z-block-mark: 1;
   --npa-wp-z-insertion: 30;
   --npa-wp-z-block-tools: 31;
 
   /* 动画：插入线（framer 的 tween：300ms easeInOut）、「+」转 45°、按钮底块出现 */
   --npa-wp-ease-tween: cubic-bezier(0.42, 0, 0.58, 1);
+  --npa-wp-ease-rotate-45: cubic-bezier(0.165, 0.84, 0.44, 1);
   --npa-wp-dur-tween: 300ms;
+  --npa-wp-dur-appear: 100ms;
+  --npa-wp-dur-rotate: 200ms;
   --npa-wp-delay-line: 500ms;
   --npa-wp-delay-inserter: 400ms;
 }

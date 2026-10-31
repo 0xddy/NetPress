@@ -15,6 +15,7 @@ import {
   type EditorState,
   type Transaction,
 } from "prosemirror-state";
+import { nodeName } from "../schema/schema";
 import { blockRange, blockTarget, isFreeContainer, removeBlocks } from "./blocks";
 
 export const navigationKey = new PluginKey<boolean>("npe-navigation");
@@ -28,8 +29,8 @@ export function isNavigationMode(state: EditorState): boolean {
 function isBlockParent(node: Node): boolean {
   return (
     isFreeContainer(node.type) ||
-    node.type.name === "core_columns" ||
-    node.type.name === "core_buttons"
+    node.type.name === nodeName("core/columns") ||
+    node.type.name === nodeName("core/buttons")
   );
 }
 
@@ -139,10 +140,8 @@ export function navigationPlugin(): Plugin<boolean> {
       apply(tr, value, _old, next) {
         const meta = tr.getMeta(navigationKey) as boolean | undefined;
         if (meta !== undefined) return meta && next.selection instanceof NodeSelection;
-        if (!value) return false;
-        // 别处改了选区（点了别的地方）或者选区不再是整块：退出
-        if (tr.selectionSet || tr.docChanged) return next.selection instanceof NodeSelection && !tr.docChanged;
-        return true;
+        // 选区不再是整块（点进了文字、按了方向键）就退出；删掉整块后新选区还是整块，继续留在导航模式
+        return value && next.selection instanceof NodeSelection;
       },
     },
     props: {

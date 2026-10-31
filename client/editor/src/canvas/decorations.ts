@@ -46,18 +46,15 @@ function placeholderFor(node: Node, isTarget: boolean): string | null {
 }
 
 /**
- * 空段落的占位（同 WP：每个空段落都提示，紧跟在另一个空段落后面的不提示，免得一串空行糊成一片）。
+ * 空段落的占位：同 WordPress——每个空段落都提示（它那边的占位是 RichText 画的，不看选中不选中）。
  * 只走自由容器（文档、分组、栏）：列表项、引用里的段落不算，光标在里面时另有占位。
  */
 function emptyParagraphs(doc: Node, visit: (node: Node, pos: number) => void): void {
   const walk = (parent: Node, start: number) => {
-    let previousEmpty = false;
     parent.forEach((child, offset) => {
       const pos = start + offset;
-      const empty = isEmptyParagraph(child);
-      if (empty && !previousEmpty) visit(child, pos);
-      previousEmpty = empty;
-      if (isFreeContainer(child.type) || child.type.name === nodeName("core/columns"))
+      if (isEmptyParagraph(child)) visit(child, pos);
+      else if (isFreeContainer(child.type) || child.type.name === nodeName("core/columns"))
         walk(child, pos + 1);
     });
   };
@@ -188,7 +185,9 @@ export function blockMarksPlugin(): Plugin<BlockMarks> {
 export function highlightBlock(view: EditorView, pos: number | null): void {
   const current = blockMarksKey.getState(view.state);
   if (!current || current.highlight === pos) return;
-  view.dispatch(view.state.tr.setMeta(blockMarksKey, { highlight: pos }).setMeta("addToHistory", false));
+  view.dispatch(
+    view.state.tr.setMeta(blockMarksKey, { highlight: pos }).setMeta("addToHistory", false),
+  );
 }
 
 /** 标上 / 取消正在拖动的范围。 */

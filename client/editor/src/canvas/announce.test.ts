@@ -59,7 +59,7 @@ describe("画布的播报", () => {
     expect(said).toContain("已重做");
   });
 
-  it("键盘的上移 / 下移 / 重复一份 / 前后插入", () => {
+  it("键盘的上移 / 下移 / 创建副本 / 前后插入", () => {
     const { canvas, said } = setup();
     const { view } = canvas;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, inside(1))));
@@ -67,7 +67,7 @@ describe("画布的播报", () => {
     key(canvas, { key: "ArrowDown", ctrlKey: true, altKey: true });
     key(canvas, { key: "d", ctrlKey: true, shiftKey: true });
     key(canvas, { key: "t", ctrlKey: true, altKey: true });
-    expect(said).toEqual(["已上移", "已下移", "已重复一份", "已插入段落"]);
+    expect(said).toEqual(["已上移", "已下移", "已创建副本", "已插入段落"]);
   });
 
   it("顶层多选报块数；回到光标与打字都不报", () => {

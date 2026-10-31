@@ -1,7 +1,7 @@
 /**
  * 画布区（照 WordPress 的 editor-visual-editor）：白底、可滚动；设备预览为平板 / 手机时画布收窄居中、四周灰底。
- * 画布根 .npe-canvas（主题样式表的作用域）里先是标题、再是 ProseMirror 文档；浮层（区块工具栏、行内格式工具栏、
- * 区块间插入点、斜杠菜单、创建样板对话框）定位在 .npe-body 里，随画布一起滚。
+ * 画布根 .npe-canvas（主题样式表的作用域）里先是标题、再是 ProseMirror 文档；浮层（区块工具栏、区块间插入点、
+ * 缺省追加器、斜杠菜单、创建样板对话框）定位在 .npe-body 里，随画布一起滚。正在打字时给 .npe-body 挂 is-typing。
  * 代码编辑器模式下画布藏起来（不卸载，撤销历史还在），换成代码编辑器。
  */
 import { createPortal } from "preact";
@@ -9,8 +9,8 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { GapInserter } from "../../inserter/GapInserter";
 import { SlashMenu } from "../../inserter/SlashMenu";
 import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
-import { BlockToolbar } from "../../toolbar/BlockToolbar";
-import { InlineToolbar } from "../../toolbar/InlineToolbar";
+import { BlockTools } from "../../toolbar/BlockTools";
+import { DefaultAppender } from "../../toolbar/DefaultAppender";
 import { isTypingTransaction } from "../../ui/typing";
 import { useApp } from "../services";
 import { useUi } from "../ui";
@@ -103,14 +103,19 @@ export function Canvas({ canvasHost }: CanvasProps) {
   return (
     <div class={`npe-app__canvas is-device-${ui.device}`} role="region" aria-label="编辑器画布">
       {ui.mode === "code" && <CodeEditor />}
-      <div class="npe-app__frame npe-body" ref={setBody} hidden={ui.mode === "code"}>
+      <div
+        class={`npe-app__frame npe-body ${typing ? "is-typing" : ""}`}
+        ref={setBody}
+        hidden={ui.mode === "code"}
+      >
         {hasTitle && createPortal(<PostTitle />, titleHost)}
         {active && !typing && (
-          <BlockToolbar
+          <BlockTools
             store={store}
             container={body}
             announce={announce}
             onCreatePattern={setCreating}
+            linkRequest={linkRequest}
           />
         )}
         {creating && (
@@ -122,18 +127,17 @@ export function Canvas({ canvasHost }: CanvasProps) {
             announce={announce}
           />
         )}
-        {active && (
-          <InlineToolbar
-            store={store}
-            container={body}
-            linkRequest={linkRequest}
-            announce={announce}
-          />
-        )}
         <GapInserter
           store={store}
           container={body}
-          onOpen={(at) => app.ui.set({ secondary: "inserter", insertAt: at })}
+          announce={announce}
+          onBrowseAll={(at) => app.ui.set({ secondary: "inserter", insertAt: at })}
+        />
+        <DefaultAppender
+          store={store}
+          container={body}
+          announce={announce}
+          onBrowseAll={(at) => app.ui.set({ secondary: "inserter", insertAt: at })}
         />
         <SlashMenu
           store={store}
