@@ -5,6 +5,7 @@
 //   刷新时不再出「设置已保存。」），保留 # 后面的部分。
 
 let installed = false;
+const previewRequests = new WeakMap<HTMLFieldSetElement, AbortController>();
 
 /** 管理栏站点名最多显示几个字（同 WordPress）。 */
 export const TITLE_MAX = 40;
@@ -14,6 +15,8 @@ export function init(): void {
   if (!installed) {
     installed = true;
     document.addEventListener("input", onInput);
+    document.addEventListener("input", onFormatEdit);
+    document.addEventListener("change", onFormatChoice);
   }
 
   const canonical = document.querySelector<HTMLElement>("[data-np-canonical]")?.dataset["npCanonical"];
@@ -44,5 +47,72 @@ function onInput(event: Event): void {
   const label = document.querySelector(".np-ab__site");
   if (label !== null) {
     label.textContent = barTitle(field.value, field.dataset["npSiteTitle"] ?? "");
+  }
+}
+
+function onFormatEdit(event: Event): void {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !input.hasAttribute("data-np-custom-format")) {
+    return;
+  }
+
+  const group = input.closest<HTMLFieldSetElement>("fieldset[data-np-format-preview]");
+  const custom = group?.querySelector<HTMLInputElement>('input[type="radio"][value="custom"]');
+  if (group && custom) {
+    custom.checked = true;
+    void previewCustom(group, input.value);
+  }
+}
+
+function onFormatChoice(event: Event): void {
+  const choice = event.target;
+  if (!(choice instanceof HTMLInputElement) || choice.type !== "radio" || !choice.checked) {
+    return;
+  }
+
+  const group = choice.closest<HTMLFieldSetElement>("fieldset[data-np-format-preview]");
+  const input = group?.querySelector<HTMLInputElement>("input[data-np-custom-format]");
+  if (!group || !input) {
+    return;
+  }
+  if (choice.value === "custom") {
+    void previewCustom(group, input.value);
+    return;
+  }
+
+  previewRequests.get(group)?.abort();
+  input.value = choice.value;
+  const output = group.querySelector("[data-np-format-output]");
+  if (output) {
+    output.textContent = choice.closest("label")?.querySelector(".np-check__text")?.textContent ?? "";
+  }
+}
+
+/** 使用站点的时区和语言在服务端预览，只更新本组最近一次请求的结果。 */
+async function previewCustom(group: HTMLFieldSetElement, format: string): Promise<void> {
+  const endpoint = group.dataset["npFormatPreview"];
+  const output = group.querySelector("[data-np-format-output]");
+  if (!endpoint || !output) {
+    return;
+  }
+
+  previewRequests.get(group)?.abort();
+  const request = new AbortController();
+  previewRequests.set(group, request);
+  const url = new URL(endpoint, location.href);
+  url.searchParams.set("format", format);
+  let preview = "暂时无法预览。";
+  try {
+    const response = await fetch(url, { signal: request.signal, headers: { Accept: "text/plain" } });
+    if (response.ok) {
+      preview = await response.text();
+    } else if (response.status === 400) {
+      preview = "格式无效。";
+    }
+  } catch {
+    // 网络错误沿用上面的提示；被后续操作取消的请求无需更新界面。
+  }
+  if (!request.signal.aborted) {
+    output.textContent = preview;
   }
 }

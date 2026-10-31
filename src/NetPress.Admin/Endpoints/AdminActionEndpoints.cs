@@ -24,6 +24,9 @@ public static class AdminActionEndpoints
     /// <summary>仪表盘「快速草稿」的地址（照 WordPress index.php 的 quick-press）：字段 <c>type</c>、<c>title</c>、<c>content</c>、防伪令牌，存成当前用户的草稿后回仪表盘。</summary>
     public const string QuickDraftPath = "/admin/_actions/quick-draft";
 
+    /// <summary>常规设置中自定义日期与时间格式的只读预览。</summary>
+    public const string FormatPreviewPath = "/admin/settings/format-preview";
+
     /// <summary>映射。</summary>
     /// <param name="endpoints">Shell 的端点。</param>
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -31,6 +34,26 @@ public static class AdminActionEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapPost(ContentPath, ContentAsync).DisableAntiforgery().ExcludeFromDescription();
         endpoints.MapPost(QuickDraftPath, QuickDraftAsync).DisableAntiforgery().ExcludeFromDescription();
+        endpoints.MapGet(FormatPreviewPath, FormatPreviewAsync).ExcludeFromDescription();
+    }
+
+    private static async Task<IResult> FormatPreviewAsync(HttpContext http, ICapabilityChecker checker, AdminClock clock, CancellationToken cancellationToken)
+    {
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!await checker.HasAsync(http.User, Capabilities.SiteSettings, cancellationToken))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        http.Response.Headers.CacheControl = "no-store";
+        var format = http.Request.Query["format"].ToString().Trim();
+        return format.Length <= 100 && AdminClock.IsValidFormat(format)
+            ? Results.Text(clock.Write(clock.Now, format), "text/plain")
+            : Results.BadRequest();
     }
 
     private static async Task ContentAsync(

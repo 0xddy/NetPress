@@ -304,10 +304,16 @@ html.np-modal-open { overflow: hidden; }
 /* ── 常规选项（options-general.php）与声明式设置页（options-*.php）：标题下直接是 .form-table，没有卡片 ── */
 .pg-site__time { margin: 8px 0 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-site__now { padding: 3px 5px 2px; background: var(--npa-code-bg); font-family: var(--npa-font-mono); font-size: var(--npa-fs-md); }
-/* 日期 / 时间格式的「自定义」一行：输入框 +「预览」按钮 + 预览文字 */
-.pg-site__format { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
-.pg-site__format .np-input { width: 15em; }
-.pg-site__preview { color: var(--npa-text-body); font-size: var(--npa-fs-md); }
+/* 常规选项的格式单选：示例占 10em，代码和自定义输入框共用第二列。 */
+.pg-site__formats { --format-column: 164px; max-width: 100%; }
+.pg-site__formats .pg-site__choice { display: grid; grid-template-columns: 16px calc(var(--format-column) - 32px) auto; align-items: center; justify-content: start; gap: 8px; min-height: 32px; margin: 0; }
+.pg-site__choice > input { margin: 0; }
+.pg-site__choice code { padding: 2px 5px; background: var(--npa-code-bg); font: 13px/16px var(--npa-font-mono); }
+.pg-site__custom { display: grid; grid-template-columns: var(--format-column) minmax(0, 1fr); align-items: start; }
+.pg-site__custom .pg-site__choice { grid-template-columns: 16px auto; }
+.pg-site__custom .np-input { width: 56px; max-width: 100%; }
+.pg-site__preview, .pg-site__format-help { margin: 4px 0 0; font-size: var(--npa-fs-lg); line-height: 1.4; }
+.pg-site__format-help { margin-top: 14px; }
 /* ── 阅读 / 讨论 / 媒体 / 隐私（options-reading / discussion / media / privacy.php）：句子里嵌着小数字框与下拉的那些行 ── */
 .pg-options__note { margin: 1em 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-options__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }

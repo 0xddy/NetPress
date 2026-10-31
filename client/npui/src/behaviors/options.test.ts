@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const { barTitle, init } = await import("./options");
 const { speak } = await import("./speak");
@@ -18,6 +18,62 @@ describe("常规选项：管理栏站点名", () => {
     field.value = "新站点";
     field.dispatchEvent(new Event("input", { bubbles: true }));
     expect(document.querySelector(".np-ab__site")!.textContent).toBe("新站点");
+  });
+});
+
+describe("常规选项：日期和时间格式", () => {
+  it("两组可独立预览自定义输入，切回预设后保留所选示例", async () => {
+    function formatGroup(name: string, format: string, example: string): string {
+      return `<fieldset id="${name}" data-np-format-preview="/admin/settings/format-preview">
+        <label><input type="radio" name="${name}" value="${format}" checked /><span class="np-check__text">${example}</span></label>
+        <input type="radio" name="${name}" value="custom" />
+        <input data-np-custom-format value="${format}" /><span data-np-format-output>${example}</span>
+      </fieldset>`;
+    }
+    document.body.innerHTML = formatGroup("date", "yyyy", "2026") + formatGroup("time", "HH", "08");
+    const date = document.querySelector<HTMLInputElement>("#date [data-np-custom-format]")!;
+    const time = document.querySelector<HTMLInputElement>("#time [data-np-custom-format]")!;
+    const datePreview = document.querySelector("#date [data-np-format-output]")!;
+    const timePreview = document.querySelector("#time [data-np-format-output]")!;
+    const dateCustom = document.querySelector<HTMLInputElement>('#date [value="custom"]')!;
+    const requests: { url: URL; signal: AbortSignal; respond: (value: Response) => void }[] = [];
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url, init) =>
+      new Promise<Response>((respond) => requests.push({ url: new URL(String(url)), signal: init!.signal!, respond })));
+    try {
+      init();
+      date.focus();
+      date.value = "yyyy' & 'MM";
+      date.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(dateCustom.checked).toBe(true);
+      expect(document.activeElement).toBe(date);
+      expect(requests[0]!.url.pathname).toBe("/admin/settings/format-preview");
+      expect(requests[0]!.url.searchParams.get("format")).toBe(date.value);
+
+      time.value = "HH:mm";
+      time.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(requests[0]!.signal.aborted).toBe(false);
+      requests[1]!.respond(new Response("08:05"));
+      await vi.waitFor(() => expect(timePreview.textContent).toBe("08:05"));
+
+      date.value = "%";
+      date.dispatchEvent(new Event("input", { bubbles: true }));
+      requests[2]!.respond(new Response(null, { status: 400 }));
+      await vi.waitFor(() => expect(datePreview.textContent).toBe("格式无效。"));
+      document.querySelector<HTMLInputElement>('#date input[type="radio"][value="yyyy"]')!.click();
+      expect(date.value).toBe("yyyy");
+      expect(datePreview.textContent).toBe("2026");
+      requests[0]!.respond(new Response("过期结果"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(datePreview.textContent).toBe("2026");
+
+      dateCustom.click();
+      expect(requests[3]!.url.searchParams.get("format")).toBe("yyyy");
+      requests[3]!.respond(new Response("2027"));
+      await vi.waitFor(() => expect(datePreview.textContent).toBe("2027"));
+      expect(timePreview.textContent).toBe("08:05");
+    } finally {
+      fetch.mockRestore();
+    }
   });
 });
 

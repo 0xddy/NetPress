@@ -28,10 +28,10 @@ public sealed record GeneralSettings
     public DayOfWeek WeekStart { get; init; } = DayOfWeek.Monday;
 
     /// <summary>日期格式的预设（显示名在界面里算）。</summary>
-    public static readonly IReadOnlyList<string> DateFormats = ["yyyy年M月d日", "yyyy-MM-dd", "MM/dd/yyyy", "dd/MM/yyyy"];
+    public static readonly IReadOnlyList<string> DateFormats = ["yyyy年M月d日", "yyyy-MM-dd", "MM/dd/yyyy", "dd/MM/yyyy", "dd.MM.yyyy"];
 
     /// <summary>时间格式的预设。</summary>
-    public static readonly IReadOnlyList<string> TimeFormats = ["tth:mm", "HH:mm", "h:mm tt"];
+    public static readonly IReadOnlyList<string> TimeFormats = ["tth:mm", "h:mm tt", "HH:mm"];
 
     /// <summary>格式串能不能用来写时间（空白不行；.NET 不认的字符会抛 <see cref="FormatException"/>）。后台页面与 REST 校验都用它。</summary>
     /// <param name="format">格式串。</param>
