@@ -7,8 +7,9 @@ import { createStore } from "../../ui/store";
 import { createNotices } from "../components/Snackbars";
 import type { EditorPageData } from "../data";
 import { createPostStore, emptyPost, type PostRecord } from "../post";
-import { AppContext, createAutosaveHub, type AppServices } from "../services";
-import { createUiStore } from "../ui";
+import { AppContext, createAutosaveHub, useApp, type AppServices } from "../services";
+import { createUiStore, useUi } from "../ui";
+import { PublishPanel } from "./PublishPanel";
 import { Sidebar } from "./Sidebar";
 import { openPublish, prePublishEnabled, setPrePublishEnabled } from "./publish";
 
@@ -85,6 +86,13 @@ const data: EditorPageData = {
   metaBoxes: null,
 };
 
+/** 发布面板在外壳里是盖在右边的覆盖层（App.tsx 的 .npe-app__actions），这里照样挂一个。 */
+function Actions() {
+  const app = useApp();
+  const ui = useUi(app.ui);
+  return ui.publishPanel !== null ? <PublishPanel /> : null;
+}
+
 async function setup(record: Partial<PostRecord> = {}) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
@@ -115,6 +123,7 @@ async function setup(record: Partial<PostRecord> = {}) {
   render(
     <AppContext.Provider value={app}>
       <Sidebar />
+      <Actions />
     </AppContext.Provider>,
     ui,
   );
@@ -230,7 +239,7 @@ describe("设置栏的「文章」标签", () => {
       "您准备好发布了吗？",
     );
     expect(ui.querySelector(".npe-site-card__name")?.textContent).toBe("测试站");
-    expect(texts(ui, ".npe-c-panel__toggle")).toEqual([
+    expect(texts(ui, ".npe-publish-panel .npe-c-panel__toggle")).toEqual([
       "可见性：公开",
       "发布：立即",
       "建议：指派一个分类",

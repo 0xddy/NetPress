@@ -1,6 +1,7 @@
 /**
  * 区块编辑器外壳（照 WordPress 的 EditorInterface / InterfaceSkeleton）：
  * 顶栏 | 左侧次栏（插入器 / 文档概览）+ 内容（画布 + 元框 + 提示条）+ 右侧设置栏 | 贴底面包屑；
+ * 「发布前检查」「发布之后」是盖在右边、从顶到底的覆盖层（同 WP 的 interface-interface-skeleton__actions）；
  * 弹出层落在最外层的 .npe-app__popovers。外壳级的快捷键、离开页面前的提醒、冲突时先自动保存也在这里。
  */
 import { useEffect } from "preact/hooks";
@@ -14,6 +15,7 @@ import { Header } from "./header/Header";
 import { KeyboardShortcuts } from "./header/KeyboardShortcuts";
 import { SecondarySidebar } from "./secondary/SecondarySidebar";
 import { AppContext, usePost, type AppServices } from "./services";
+import { PublishPanel } from "./sidebar/PublishPanel";
 import { Sidebar } from "./sidebar/Sidebar";
 import { useUi } from "./ui";
 import "../tokens/wp.css";
@@ -120,6 +122,11 @@ export function App({ services, canvasHost }: AppProps) {
         <div class="npe-app__footer" role="region" aria-label="编辑器页脚" tabIndex={-1}>
           <Breadcrumb />
         </div>
+        {ui.publishPanel !== null && (
+          <div class="npe-app__actions" role="region" aria-label="发布" tabIndex={-1}>
+            <PublishPanel />
+          </div>
+        )}
         <div class="npe-app__popovers" />
         {ui.modal === "keyboard-shortcuts" && (
           <KeyboardShortcuts onClose={() => services.ui.set({ modal: null })} />

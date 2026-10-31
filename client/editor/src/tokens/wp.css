@@ -81,6 +81,7 @@
   --npa-wp-z-sidebar: 20;
   --npa-wp-z-header: 30;
   --npa-wp-z-footer: 90;
+  --npa-wp-z-actions: 100000;
   --npa-wp-z-modal: 100000;
   --npa-wp-z-snackbar: 100000;
   --npa-wp-z-popover: 1000000;

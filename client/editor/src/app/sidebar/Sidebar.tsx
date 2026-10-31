@@ -2,7 +2,7 @@
  * 右侧设置栏（照 WordPress 的 editor-sidebar / interface-complementary-area）：顶上「文章 | 区块」两个标签 + ×，
  * 下面各自的面板。开合时外层宽度 0 ↔ 280 过渡（.3s cubic-bezier(.6,0,.4,1)），里层固定 280；收起过渡完才卸载。
  * 选中区块时切到「区块」，点标题 / 画布空白处切回「文章」（同 WP 的 useAutoSwitchEditorSidebars）。
- * 「发布前检查」「发布之后」面板开着时占住整个侧栏（同 WP 的 PostPublishPanel 盖在侧栏上）。
+ * 「发布前检查」「发布之后」不在这里：它们是外壳级的覆盖层（App.tsx 的 .npe-app__actions），盖在侧栏与顶栏右侧之上。
  */
 import { useEffect } from "preact/hooks";
 import { blockTarget } from "../../canvas/blocks";
@@ -13,7 +13,6 @@ import { useApp } from "../services";
 import { useUi, type SidebarTab } from "../ui";
 import { BlockTab } from "./BlockTab";
 import { PostTab } from "./PostTab";
-import { PublishPanel } from "./PublishPanel";
 import "../../tokens/wp-sidebar.css";
 import "./sidebar.css";
 
@@ -26,7 +25,7 @@ const TABS: readonly { readonly id: SidebarTab; readonly label: string }[] = [
 export function Sidebar() {
   const app = useApp();
   const ui = useUi(app.ui);
-  const open = ui.sidebarOpen || ui.publishPanel !== null;
+  const open = ui.sidebarOpen;
   const { mounted, stage } = usePresence(open, 300);
 
   // 选中区块就切到「区块」标签；没有选中的区块回「文章」
@@ -50,34 +49,28 @@ export function Sidebar() {
     <div
       class={`npe-app__sidebar ${stage === "open" ? "is-open" : ""}`}
       role="region"
-      aria-label={ui.publishPanel ? "发布" : "编辑器设置"}
+      aria-label="编辑器设置"
       tabIndex={-1}
     >
       <div class="npe-app__sidebar-inner">
-        {ui.publishPanel ? (
-          <PublishPanel />
-        ) : (
-          <>
-            <div class="npe-sidebar__tabs">
-              <Tabs
-                tabs={tabs}
-                selected={ui.sidebarTab}
-                onSelect={(id) => app.ui.set({ sidebarTab: id as SidebarTab })}
-                label="设置"
-                idPrefix="npe-sidebar"
-              />
-              <Button
-                size="compact"
-                icon="close-small"
-                label="关闭设置"
-                onClick={() => app.ui.set({ sidebarOpen: false })}
-              />
-            </div>
-            <TabPanel idPrefix="npe-sidebar" id={ui.sidebarTab} class="npe-sidebar__panel">
-              {ui.sidebarTab === "post" ? <PostTab /> : <BlockTab />}
-            </TabPanel>
-          </>
-        )}
+        <div class="npe-sidebar__tabs">
+          <Tabs
+            tabs={tabs}
+            selected={ui.sidebarTab}
+            onSelect={(id) => app.ui.set({ sidebarTab: id as SidebarTab })}
+            label="设置"
+            idPrefix="npe-sidebar"
+          />
+          <Button
+            size="compact"
+            icon="close-small"
+            label="关闭设置"
+            onClick={() => app.ui.set({ sidebarOpen: false })}
+          />
+        </div>
+        <TabPanel idPrefix="npe-sidebar" id={ui.sidebarTab} class="npe-sidebar__panel">
+          {ui.sidebarTab === "post" ? <PostTab /> : <BlockTab />}
+        </TabPanel>
       </div>
     </div>
   );

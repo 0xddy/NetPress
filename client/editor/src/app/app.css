@@ -260,6 +260,20 @@ html:has(.npe-app) {
   width: 630px;
 }
 
+/* 「发布前检查」「发布之后」（同 WP 的 interface-interface-skeleton__actions）：从管理栏下面一直到底，盖在顶栏右侧与侧栏上 */
+.npe-app__actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--npa-wp-z-actions);
+  width: 280px;
+  box-shadow: var(--npa-wp-shadow-right-edge);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  outline: 1px solid transparent;
+}
+
 .npe-app__sidebar {
   z-index: var(--npa-wp-z-sidebar);
   box-shadow: var(--npa-wp-shadow-right-edge);
@@ -381,12 +395,15 @@ html:has(.npe-app) {
   padding: 0;
 }
 
-/* 内容宽度（主题 layout.contentSize / wideSize → 画布样式表里的 --np-layout-content / --np-layout-wide，同 is-layout-constrained） */
-:where(.npe-app) .npe-doc > :where(*),
+/* 内容宽度（主题 layout.contentSize / wideSize → 画布样式表里的 --np-layout-content / --np-layout-wide，同 is-layout-constrained）。
+   画布套着当前主题的样式表（运行时插进 head，比这里晚、也更具体），主题常给 p / h2 写死外边距，
+   所以居中的 auto 外边距要像 WordPress 的 is-layout-constrained 一样加 !important。 */
+/* stylelint-disable declaration-no-important -- 要盖住运行时插进来的主题样式表 */
+:where(.npe-app) .npe-doc > :where(:not(.alignleft):not(.alignright):not(.alignfull)),
 .npe-post-title {
   max-width: var(--np-layout-content, 645px);
-  margin-right: auto;
-  margin-left: auto;
+  margin-right: auto !important;
+  margin-left: auto !important;
 }
 
 :where(.npe-app) .npe-doc > :where(.alignwide) {
@@ -395,9 +412,10 @@ html:has(.npe-app) {
 
 :where(.npe-app) .npe-doc > :where(.alignfull) {
   max-width: none;
-  margin-right: calc(-1 * var(--npe-root-padding, 50px));
-  margin-left: calc(-1 * var(--npe-root-padding, 50px));
+  margin-right: calc(-1 * var(--npe-root-padding, 50px)) !important;
+  margin-left: calc(-1 * var(--npe-root-padding, 50px)) !important;
 }
+/* stylelint-enable declaration-no-important */
 
 /* 标题（同 editor-visual-editor__post-title-wrapper：上 4rem，样式跟主题的 h1） */
 .npe-post-title-wrapper {
