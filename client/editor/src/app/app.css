@@ -254,6 +254,12 @@ html:has(.npe-app) {
   transform: translateX(0);
 }
 
+/* 插入器挂着分类面板时次栏变宽（同 WP 的 inserter__menu.show-panel：350 → 630） */
+.npe-app__secondary.is-open:has(.npe-ins.has-panel),
+.npe-app__secondary:has(.npe-ins.has-panel) .npe-app__secondary-inner {
+  width: 630px;
+}
+
 .npe-app__sidebar {
   z-index: var(--npa-wp-z-sidebar);
   box-shadow: var(--npa-wp-shadow-right-edge);
