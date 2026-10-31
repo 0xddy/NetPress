@@ -1,81 +1,239 @@
 /**
- * 发布面板（照 WordPress 的 PostPublishPanel）：点顶栏「发布」先出「发布前检查」——顶上「发布」「取消」两个按钮，
- * 下面「准备好发布了吗？」与可见性、发布时间等摘要；发出去之后换成「发布之后」——「{标题} 已上线。」+ 地址 + 查看文章。
- * 盖住整个设置栏，从右侧滑入（.1s）。外壳阶段先放按钮与标题，摘要各项随后补齐。
+ * 发布面板（照 WordPress 的 PostPublishPanel），盖住整个设置栏、从右边滑入（.1s）：
+ * 「发布前检查」——顶上「取消」「发布」两个按钮，下面「您准备好发布了吗？」、站点卡片、可见性与发布两个可折叠摘要、
+ * （还没分类时）「建议：指派一个分类」，底下「总是显示发布前检查。」；
+ * 「发布之后」——「{标题} 现已上线。」、文章地址加「复制」、「查看文章」「添加新文章」。
  */
+import { useEffect, useRef, useState } from "preact/hooks";
+import { WpIcon } from "@netpress/editor-sdk";
 import { isFuture, publish } from "../actions";
 import { Button } from "../components/Button";
+import { PanelBody } from "../components/PanelBody";
 import { useApp, usePost } from "../services";
 import { useUi } from "../ui";
+import { CheckboxControl, TextControl } from "./controls/controls";
+import { DateTimePicker } from "./post/DateTimePicker";
+import {
+  fromZoned,
+  is12Hour,
+  safeZone,
+  scheduleLabel,
+  visibilityLabel,
+  zonedParts,
+} from "./post/format";
+import { VisibilityControl } from "./post/rows";
+import { HierarchicalTerms } from "./post/Taxonomies";
+import { prePublishEnabled, setPrePublishEnabled } from "./publish";
+
+/** 完整的、能看懂的地址：相对路径补上站点地址，%xx 解回来；没有地址给 null。 */
+export function absoluteUrl(siteUrl: string, url: string | null): string | null {
+  if (!url) return null;
+  const full = /^https?:\/\//.test(url) ? url : `${siteUrl.replace(/\/$/, "")}${url}`;
+  try {
+    return decodeURI(full);
+  } catch {
+    return full;
+  }
+}
 
 /** 发布面板。 */
 export function PublishPanel() {
+  const ui = useUi(useApp().ui);
+  return ui.publishPanel === "post" ? <PostPublish /> : <PrePublish />;
+}
+
+/** 「{标题} 现已上线。」 */
+function PostPublish() {
   const app = useApp();
-  const ui = useUi(app.ui);
   const post = usePost(app.post);
-  const close = () => app.ui.set({ publishPanel: null });
-  if (ui.publishPanel === "post") {
-    const record = post.record;
-    const label = app.data.type.label;
-    return (
-      <div class="npe-publish-panel is-post">
-        <div class="npe-publish-panel__header">
-          <h2 class="npe-publish-panel__header-title">
-            {record.status === "scheduled" ? "已计划" : "已发布"}
-          </h2>
-          <Button size="compact" icon="close-small" label="关闭面板" onClick={close} />
-        </div>
-        <div class="npe-publish-panel__content">
-          <p class="npe-publish-panel__lead">
-            <a href={record.url ?? "#"}>{record.title.trim() || "（无标题）"}</a>{" "}
-            {record.status === "scheduled" ? "已计划发布。" : "已上线。"}
-          </p>
-          {record.url && (
-            <div class="npe-publish-panel__actions">
-              <Button variant="primary" href={record.url}>
-                查看{label}
-              </Button>
-            </div>
+  const record = post.record;
+  const label = app.data.type.label;
+  const zone = safeZone(app.data.site.timeZone);
+  const scheduled = record.status === "scheduled";
+  // 地址做成完整的（REST 给的是路径）并把 %xx 解回来，复制的也是这一份（同 WP 的 safeDecodeURIComponent）
+  const link = absoluteUrl(app.data.site.url, record.url);
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const copy = () => {
+    if (!link) return;
+    void navigator.clipboard?.writeText(link);
+    setCopied(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(false), 4000);
+  };
+  return (
+    <div class="npe-publish-panel is-post">
+      <div class="npe-publish-panel__header">
+        <h2 class="npe-publish-panel__header-title">{scheduled ? "已计划" : "已发布"}</h2>
+        <Button
+          size="compact"
+          icon="close-small"
+          label="关闭面板"
+          onClick={() => app.ui.set({ publishPanel: null })}
+        />
+      </div>
+      <div class="npe-publish-panel__published">
+        {link ? (
+          <a href={link} target="_blank" rel="noopener">
+            {record.title.trim() || "（无标题）"}
+          </a>
+        ) : (
+          <strong>{record.title.trim() || "（无标题）"}</strong>
+        )}{" "}
+        {scheduled
+          ? `已计划。将在 ${scheduleLabel(record.publishedAt, zone)} 上线。`
+          : "现已上线。"}
+      </div>
+      <div class="npe-publish-panel__content">
+        <p class="npe-publish-panel__lead">
+          <strong>下一步是什么？</strong>
+        </p>
+        {link && (
+          <div class="npe-publish-panel__address">
+            <TextControl
+              label={`${label}地址`}
+              value={link}
+              readOnly
+              onFocus={(event) => (event.currentTarget as HTMLInputElement).select()}
+            />
+            <Button variant="secondary" onClick={copy}>
+              {copied ? "已复制！" : "复制"}
+            </Button>
+          </div>
+        )}
+        <div class="npe-publish-panel__buttons">
+          {!scheduled && link && (
+            <Button variant="primary" href={link} target="_blank">
+              查看{label}
+              <WpIcon name="external" size={20} />
+            </Button>
           )}
+          <Button variant={scheduled ? "primary" : "secondary"} href={app.data.urls.new}>
+            添加新{label}
+          </Button>
         </div>
       </div>
-    );
-  }
-  const busy = post.saving === "publish";
+    </div>
+  );
+}
+
+/** 「您准备好发布了吗？」 */
+function PrePublish() {
+  const app = useApp();
+  const post = usePost(app.post);
+  const record = app.post.current();
+  const zone = safeZone(app.data.site.timeZone);
+  const label = app.data.type.label;
   const can = app.data.can.publish;
-  const label = !can ? "提交审核" : isFuture(app.post.current().publishedAt) ? "计划" : "发布";
+  const scheduling = isFuture(record.publishedAt);
+  const busy = post.saving === "publish";
+  const [always, setAlways] = useState(prePublishEnabled());
+  const action = !can ? "提交审核" : scheduling ? "计划" : "发布";
+  const title = !can
+    ? "您准备好提交审核了吗？"
+    : scheduling
+      ? "您准备好计划了吗？"
+      : "您准备好发布了吗？";
+  const body = !can
+    ? "您的内容将被审核，通过后发布。"
+    : scheduling
+      ? `您的${label}会在指定的日期与时间发布。`
+      : "请在发布前再次检查您的设置。";
+  // 只有一个分类法、而且一个都没选时给「指派一个分类」的建议（同 WP 的 MaybeCategoryPanel）
+  const suggestion = app.data.taxonomies.find(
+    (taxonomy) =>
+      taxonomy.hierarchical &&
+      (taxonomy.terms?.length ?? 0) > 0 &&
+      (record.terms[taxonomy.name]?.length ?? 0) === 0,
+  );
   return (
     <div class="npe-publish-panel is-pre">
       <div class="npe-publish-panel__header">
+        <div class="npe-publish-panel__header-cancel">
+          <Button
+            variant="secondary"
+            disabled={busy}
+            accessibleWhenDisabled
+            onClick={() => app.ui.set({ publishPanel: null })}
+          >
+            取消
+          </Button>
+        </div>
         <div class="npe-publish-panel__header-publish">
           <Button
             variant="primary"
-            size="compact"
             busy={busy}
             disabled={busy}
             accessibleWhenDisabled
             onClick={() => void publish(app)}
           >
-            {busy ? (can ? "正在发布…" : "正在提交…") : label}
-          </Button>
-        </div>
-        <div class="npe-publish-panel__header-cancel">
-          <Button
-            variant="secondary"
-            size="compact"
-            disabled={busy}
-            accessibleWhenDisabled
-            onClick={close}
-          >
-            取消
+            {busy ? "正在保存…" : action}
           </Button>
         </div>
       </div>
       <div class="npe-publish-panel__content">
-        <p class="npe-publish-panel__lead">
-          <strong>{can ? "准备好发布了吗？" : "准备好提交审核了吗？"}</strong>{" "}
-          {can ? "发布前请仔细检查设置。" : "提交后由编辑审核发布。"}
-        </p>
+        <div class="npe-publish-panel__prepublish">
+          <div>
+            <strong>{title}</strong>
+          </div>
+          <p>{body}</p>
+          <div class="npe-site-card">
+            <span class="npe-site-card__icon" aria-hidden="true">
+              <WpIcon name="globe" size={36} />
+            </span>
+            <span class="npe-site-card__info">
+              <span class="npe-site-card__name">{app.data.site.name || "（无标题）"}</span>
+              <span class="npe-site-card__home">
+                {app.data.site.url.replace(/^https?:\/\//, "")}
+              </span>
+            </span>
+          </div>
+        </div>
+        {can && (
+          <>
+            <PanelBody
+              initialOpen={false}
+              title={`可见性：${visibilityLabel(record.status, record.password)}`}
+            >
+              <VisibilityControl />
+            </PanelBody>
+            <PanelBody
+              initialOpen={false}
+              title={`发布：${scheduleLabel(record.publishedAt, zone)}`}
+            >
+              <DateTimePicker
+                value={zonedParts(
+                  record.publishedAt ? new Date(record.publishedAt) : new Date(),
+                  zone,
+                )}
+                weekStart={app.data.site.weekStart}
+                twelveHour={is12Hour(app.data.site.timeFormat)}
+                onChange={(next) =>
+                  app.post.edit({ publishedAt: fromZoned(next, zone).toISOString() })
+                }
+              />
+            </PanelBody>
+          </>
+        )}
+        {suggestion && (
+          <PanelBody initialOpen={false} title={`建议：指派一个${suggestion.itemLabel}`}>
+            <p class="npe-sb-help">
+              {suggestion.label}把相关的内容归在一起，也让读者一眼看出这篇讲什么。
+            </p>
+            <HierarchicalTerms taxonomy={suggestion} />
+          </PanelBody>
+        )}
+      </div>
+      <div class="npe-publish-panel__footer">
+        <CheckboxControl
+          label="总是显示发布前检查。"
+          checked={always}
+          onChange={(checked) => {
+            setAlways(checked);
+            setPrePublishEnabled(checked);
+          }}
+        />
       </div>
     </div>
   );

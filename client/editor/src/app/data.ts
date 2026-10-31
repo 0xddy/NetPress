@@ -14,6 +14,24 @@ export interface TaxonomyInfo {
   readonly hierarchical: boolean;
   /** 当前用户能不能在这里新建术语。 */
   readonly canCreate: boolean;
+  /** 分层分类法的全部术语（勾选列表用；平铺的不给，按需 REST 搜索）。 */
+  readonly terms?: readonly TermOption[] | undefined;
+  /** 分类法声明的默认术语（「发布前检查」的「指派一个分类」建议用）；没有为 null。 */
+  readonly defaultTermId?: number | null | undefined;
+}
+
+/** 一个术语（勾选列表的一项）。 */
+export interface TermOption {
+  readonly id: number;
+  readonly name: string;
+  readonly parentId: number | null;
+}
+
+/** 父级下拉的一项（按树排好，depth 是缩进层数）。 */
+export interface ParentOption {
+  readonly id: number;
+  readonly title: string;
+  readonly depth: number;
 }
 
 /** 模板下拉的一项。 */
@@ -50,6 +68,13 @@ export interface EditorPageData {
   readonly templates: readonly TemplateOption[];
   /** 能改作者时给候选；不能改时空。 */
   readonly authors: readonly AuthorOption[];
+  /** 父级的候选（类型支持层级时；自己与自己的子孙不在里面）。 */
+  readonly parents?: readonly ParentOption[] | undefined;
+  /**
+   * 固定链接里别名前后的部分（「别名」一行的预览：前缀 + 别名 + 后缀）；
+   * 类型不公开或结构里没有别名（「朴素」）时为 null，不出「别名」一行。
+   */
+  readonly permalink?: { readonly prefix: string; readonly suffix: string } | null | undefined;
   readonly site: {
     readonly name: string;
     readonly url: string;

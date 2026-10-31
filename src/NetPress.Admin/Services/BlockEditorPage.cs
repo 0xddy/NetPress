@@ -81,14 +81,23 @@ public static class BlockEditorPage
         var taxonomies = new JsonArray();
         foreach (var panel in m.Taxonomies)
         {
-            taxonomies.Add(new JsonObject
+            var taxonomy = new JsonObject
             {
                 ["name"] = panel.Taxonomy.Name,
                 ["label"] = TermListService.Label(panel.Taxonomy),
                 ["itemLabel"] = TermListService.Item(panel.Taxonomy),
                 ["hierarchical"] = panel.Taxonomy.Hierarchical,
                 ["canCreate"] = panel.CanManage,
-            });
+            };
+            if (panel.Taxonomy.Hierarchical)
+            {
+                taxonomy["terms"] = Terms(panel);
+                taxonomy["defaultTermId"] = panel.Taxonomy.DefaultTerm is { } fallback
+                    ? panel.Tree.FirstOrDefault(t => string.Equals(t.Term.Slug, fallback.Slug, StringComparison.Ordinal)).Term?.Id
+                    : null;
+            }
+
+            taxonomies.Add(taxonomy);
         }
 
         var templates = new JsonArray();
@@ -136,13 +145,17 @@ public static class BlockEditorPage
             ["taxonomies"] = taxonomies,
             ["templates"] = templates,
             ["authors"] = authors,
+            ["parents"] = type.Has(ContentFeature.Hierarchy) ? Parents(m) : null,
+            ["permalink"] = m.PermalinkPrefix is { } prefix
+                ? new JsonObject { ["prefix"] = prefix, ["suffix"] = m.PermalinkSuffix }
+                : null,
             ["site"] = new JsonObject
             {
                 ["name"] = input.Site.Name,
                 ["url"] = input.Site.Url,
                 ["dateFormat"] = input.Formats.DateFormat,
                 ["timeFormat"] = input.Formats.TimeFormat,
-                ["timeZone"] = input.TimeZone,
+                ["timeZone"] = IanaZone(input.TimeZone),
                 ["weekStart"] = (int)input.Formats.WeekStart,
             },
             ["urls"] = new JsonObject
@@ -226,5 +239,46 @@ public static class BlockEditorPage
             },
         };
         return data.ToJsonString();
+    }
+
+    /// <summary>浏览器认的时区名：Windows 时区名换成 IANA（<c>China Standard Time</c> → <c>Asia/Shanghai</c>），本来就是 IANA 的原样。</summary>
+    /// <param name="id">时区。</param>
+    /// <returns>IANA 时区名。</returns>
+    public static string IanaZone(string id) =>
+        TimeZoneInfo.TryConvertWindowsIdToIanaId(id, out var iana) ? iana : id;
+
+    /// <summary>分层分类法的全部术语（勾选列表）。</summary>
+    private static JsonArray Terms(ContentEditTaxonomy panel)
+    {
+        var terms = new JsonArray();
+        foreach (var (term, _) in panel.Tree)
+        {
+            terms.Add(new JsonObject { ["id"] = term.Id, ["name"] = term.Name, ["parentId"] = term.ParentId });
+        }
+
+        return terms;
+    }
+
+    /// <summary>父级候选：编辑页的父级下拉（已按树排好，文字前面用空格缩进）拆成 ID、标题、层数。</summary>
+    private static JsonArray Parents(ContentEditModel model)
+    {
+        var parents = new JsonArray();
+        foreach (var option in model.Parents)
+        {
+            if (!long.TryParse(option.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parentId))
+            {
+                continue;
+            }
+
+            var title = option.Label.TrimStart(' ');
+            parents.Add(new JsonObject
+            {
+                ["id"] = parentId,
+                ["title"] = title,
+                ["depth"] = (option.Label.Length - title.Length) / 3,
+            });
+        }
+
+        return parents;
     }
 }

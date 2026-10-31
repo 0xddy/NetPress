@@ -1,0 +1,237 @@
+/*
+ * 「区块」标签（照 WordPress 的 block-editor-block-card 与 block-inspector）：上面区块卡，下面一组组面板。
+ * 面板里的控件还是检查器那一套（np-* 类，插件的编辑模块也用），这里只在侧栏范围内把它们的样子改成 WP 的。
+ */
+.npe-block-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+
+.npe-block-card__icon {
+  display: flex;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+}
+
+.npe-block-card__content {
+  min-width: 0;
+}
+
+.npe-block-card__title {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.npe-block-card__description,
+.npe-block-card__where {
+  margin: 4px 0 0;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.4;
+}
+
+.npe-block-card__where {
+  font-size: var(--npa-wp-fs-sm);
+}
+
+.npe-block-empty {
+  padding: 32px 16px;
+  color: var(--npa-wp-text-muted);
+  text-align: center;
+}
+
+.npe-block-empty__title {
+  margin: 0;
+  color: var(--npa-wp-text);
+  font-weight: 600;
+}
+
+.npe-block-empty__text {
+  margin: 8px 0 0;
+  line-height: 1.4;
+}
+
+.npe-plugins-panel__help {
+  margin: 0 0 16px;
+}
+
+.npe-plugins-panel__group + .npe-plugins-panel__group {
+  margin-top: 16px;
+}
+
+.npe-plugins-panel__title {
+  margin: 0 0 8px;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.npe-plugins-panel__group .npe-sb-toggle + .npe-sb-toggle {
+  margin-top: 12px;
+}
+
+/* —— 侧栏里的检查器控件：改成 WP 的样子 —— */
+.npe-block-tab .npe-insp__box {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--npa-wp-border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.npe-block-tab .npe-insp__box > summary {
+  box-sizing: border-box;
+  min-height: 51px;
+  padding: 16px 48px 16px 16px;
+  color: var(--npa-wp-text);
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+  line-height: 1.4;
+  transition: background 0.1s ease-in-out;
+}
+
+.npe-block-tab .npe-insp__box > summary:hover {
+  background: var(--npa-wp-surface-subtle);
+}
+
+.npe-block-tab .npe-insp__box > .np-box__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 16px 16px;
+}
+
+.npe-block-tab .npe-insp__module {
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+
+.npe-block-tab .np-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.npe-block-tab .np-label {
+  color: var(--npa-wp-text);
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.npe-block-tab .np-help {
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+  line-height: 1.4;
+}
+
+.npe-block-tab .np-input,
+.npe-block-tab .np-select,
+.npe-block-tab .np-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+}
+
+.npe-block-tab .np-input,
+.npe-block-tab .np-select {
+  height: 40px;
+  padding: 0 12px;
+}
+
+.npe-block-tab .np-textarea {
+  padding: 12px;
+}
+
+.npe-block-tab .np-input:focus,
+.npe-block-tab .np-select:focus,
+.npe-block-tab .np-textarea:focus {
+  border-color: var(--npa-wp-accent);
+  box-shadow: var(--npa-wp-sb-ring-input-focus);
+  outline: 2px solid transparent;
+}
+
+.npe-block-tab .np-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: none;
+  box-shadow: var(--npa-wp-ring-accent);
+  color: var(--npa-wp-accent);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.npe-block-tab .np-btn--ghost {
+  box-shadow: none;
+}
+
+.npe-block-tab .np-btn:hover {
+  background: var(--npa-wp-accent-tint);
+}
+
+/* 样式变体：两列，选中的一格黑底白字（同 WP 的 block-styles） */
+.npe-block-tab .npe-styles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.npe-block-tab .npe-style {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  box-shadow: var(--npa-wp-sb-ring-item);
+  color: var(--npa-wp-text);
+  font-size: var(--npa-wp-fs-md);
+  text-align: center;
+  cursor: pointer;
+}
+
+.npe-block-tab .npe-style__demo {
+  display: none;
+}
+
+.npe-block-tab .npe-style.is-current {
+  background: var(--npa-wp-pressed-bg);
+  box-shadow: none;
+  color: var(--npa-wp-pressed-text);
+  font-weight: 600;
+}
+
+/* 颜色圆点 */
+.npe-block-tab .npe-sw__dot {
+  box-shadow: var(--npa-wp-sb-ring-swatch);
+}
+
+.npe-block-tab .npe-sw__dot.is-current {
+  box-shadow: var(--npa-wp-sb-ring-swatch-selected);
+  outline: none;
+}

@@ -1,0 +1,242 @@
+/**
+ * 「文章」标签上半（照 WordPress 的 PostSummary）：文章卡（类型图标 + 标题 + ⋮）、特色图片、摘要、
+ * 「28 字，阅读时间 1 分钟。」「上次编辑 4 分钟 前。」，再是状态 / 发布 / 别名…… 那几行与「移至回收站」。
+ */
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { WpIcon } from "@netpress/editor-sdk";
+import { trash } from "../../actions";
+import { Button } from "../../components/Button";
+import { DropdownMenu, type MenuGroup } from "../../components/DropdownMenu";
+import { Popover } from "../../components/Popover";
+import { documentStats } from "../../../inspector/document/outline";
+import { useApp, usePost } from "../../services";
+import { useEditorState } from "../../../ui/store";
+import { PopoverHeader, TextControl } from "../controls/controls";
+import { contentInfoLabel, lastEditedLabel } from "./format";
+import { PostRows } from "./rows";
+
+/** NetPress 的类型图标名 → WordPress 的图标名。 */
+const TYPE_ICONS: Readonly<Record<string, string>> = {
+  posts: "post",
+  post: "post",
+  pages: "page",
+  page: "page",
+  patterns: "symbol",
+  pattern: "symbol",
+  media: "image",
+  comments: "comment",
+  menu: "list-view",
+  templates: "layout",
+};
+
+/** 类型图标（认不出来的用「文章」）。 */
+export function typeIcon(icon: string): string {
+  return TYPE_ICONS[icon] ?? "post";
+}
+
+/** 文章卡：图标 + 标题 + ⋮。 */
+function PostCard() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  const label = app.data.type.label;
+  const groups: readonly MenuGroup[] = [
+    {
+      items: [
+        ...(post.url
+          ? [
+              {
+                id: "view",
+                label: `查看${label}`,
+                href: post.url,
+                target: "_blank",
+                icon: "external",
+              },
+            ]
+          : []),
+        ...(app.data.urls.revisions && post.id !== null
+          ? [
+              {
+                id: "revisions",
+                label: "修订",
+                href: app.data.urls.revisions.replace("{id}", String(post.id)),
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      items: app.data.can.delete
+        ? [
+            {
+              id: "trash",
+              label: "移至回收站",
+              destructive: true,
+              onSelect: () => void trash(app),
+            },
+          ]
+        : [],
+    },
+  ];
+  const hasMenu = groups.some((group) => group.items.length > 0);
+  return (
+    <div class="npe-post-card">
+      <span class="npe-post-card__icon" aria-hidden="true">
+        <WpIcon name={typeIcon(app.data.type.icon)} />
+      </span>
+      <h2 class="npe-post-card__title">{post.title.trim() || "无标题"}</h2>
+      {hasMenu && <DropdownMenu icon="more-vertical" label="操作" groups={groups} />}
+    </div>
+  );
+}
+
+/** 特色图片：没有时一个 40 高的描边按钮，有了换成预览图加「替换 / 移除」。 */
+function FeaturedImage() {
+  const app = useApp();
+  usePost(app.post);
+  const id = app.post.current().featuredMediaId;
+  const [url, setUrl] = useState<string | null>(null);
+  const [alt, setAlt] = useState("");
+  useEffect(() => {
+    let alive = true;
+    if (id === null) {
+      setUrl(null);
+      return () => {
+        alive = false;
+      };
+    }
+    void app.store.media.get(id).then((info) => {
+      if (!alive) return;
+      setUrl(info?.url ?? null);
+      setAlt(info?.alt ?? "");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [app, id]);
+
+  const pick = () => {
+    void app.store.media
+      .pick({
+        mime: "image/",
+        title: "特色图片",
+        button: "设为特色图片",
+        ...(app.post.current().id !== null ? { attachedTo: app.post.current().id! } : {}),
+      })
+      .then((chosen) => {
+        const first = chosen?.[0];
+        if (first) app.post.edit({ featuredMediaId: first.id });
+      });
+  };
+
+  if (id === null) {
+    return (
+      <div class="npe-post-featured">
+        <Button variant="secondary" class="npe-post-featured__toggle" onClick={pick}>
+          设置特色图片
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div class="npe-post-featured">
+      <div class="npe-post-featured__preview">
+        {url && <img class="npe-post-featured__image" src={url} alt={alt} />}
+        <div class="npe-post-featured__actions">
+          <Button size="compact" class="npe-post-featured__action" onClick={pick}>
+            替换
+          </Button>
+          <Button
+            size="compact"
+            class="npe-post-featured__action"
+            onClick={() => app.post.edit({ featuredMediaId: null })}
+          >
+            移除
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 摘要：一个链接按钮，点开弹出层里的文本框。 */
+function Excerpt() {
+  const app = useApp();
+  usePost(app.post);
+  const excerpt = app.post.current().excerpt ?? "";
+  const [open, setOpen] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  return (
+    <div class="npe-post-excerpt" ref={host}>
+      <Button variant="link" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {excerpt.trim() || "添加摘要…"}
+      </Button>
+      {open && (
+        <Popover
+          anchor={host.current?.querySelector("button") ?? null}
+          placement="left-start"
+          offset={36}
+          width={320}
+          role="dialog"
+          label="摘要"
+          onClose={() => setOpen(false)}
+        >
+          <div class="npe-sb-popover-body">
+            <PopoverHeader title="摘要" onClose={() => setOpen(false)} />
+            <TextControl
+              label="摘要"
+              hideLabel
+              multiline
+              value={excerpt}
+              onChange={(value) => app.post.edit({ excerpt: value })}
+            />
+          </div>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+/** 字数与上次编辑。 */
+function ContentInfo() {
+  const app = useApp();
+  const post = usePost(app.post);
+  const state = useEditorState(app.store);
+  const stats = useMemo(
+    () => documentStats(state.doc, app.store.canvas.codec),
+    [state.doc, app.store.canvas.codec],
+  );
+  const words = contentInfoLabel(stats.words, stats.readingMinutes);
+  const updatedAt = post.savedAt ?? post.record.updatedAt;
+  return (
+    <div class="npe-post-info">
+      {words && <p class="npe-post-info__line">{words}</p>}
+      {updatedAt !== null && <p class="npe-post-info__line">{lastEditedLabel(updatedAt)}</p>}
+    </div>
+  );
+}
+
+/** 「文章」标签上半。 */
+export function PostSummary() {
+  const app = useApp();
+  const supports = app.data.type.supports;
+  return (
+    <div class="npe-post-summary">
+      <PostCard />
+      {supports.includes("featuredImage") && <FeaturedImage />}
+      {supports.includes("excerpt") && <Excerpt />}
+      <ContentInfo />
+      <PostRows app={app} />
+      {app.data.can.delete && app.post.current().id !== null && (
+        <Button
+          variant="secondary"
+          destructive
+          class="npe-post-trash"
+          onClick={() => void trash(app)}
+        >
+          移至回收站
+        </Button>
+      )}
+    </div>
+  );
+}
