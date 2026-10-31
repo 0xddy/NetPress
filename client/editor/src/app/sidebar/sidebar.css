@@ -30,6 +30,7 @@
   margin: 0;
   padding: 2px 0;
   overflow-wrap: anywhere;
+  font-family: var(--npa-wp-font-components);
   font-size: var(--npa-wp-fs-md);
   font-weight: 600;
   line-height: 20px;

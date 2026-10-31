@@ -22,6 +22,14 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         await page.EvaluateAsync("() => document.fonts.ready");
         var title = page.Locator(".npe-post-title");
         await title.FocusAsync();
+        // WP 画布独立于后台语言，中文回退与一般按钮、组件标签各自的字体栈分别核对。
+        await Assertions.Expect(page.Locator(".npe-canvas")).ToHaveAttributeAsync("lang", "");
+        await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveCSSAsync("font-family", new Regex("BlinkMacSystemFont"));
+        await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveCSSAsync("color", "rgb(239, 240, 242)");
+        await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveCSSAsync("background-color", "rgb(56, 88, 233)");
+        await Assertions.Expect(page.Locator(".npe-post-row__label").First).ToHaveCSSAsync("font-family", new Regex("BlinkMacSystemFont"));
+        await Assertions.Expect(page.Locator(".npe-post-card__title")).ToHaveCSSAsync("font-family", new Regex("system-ui"));
+        await Assertions.Expect(page.Locator(".npe-c-tabs__tab").First).ToHaveCSSAsync("font-family", new Regex("system-ui"));
         await Assertions.Expect(title).ToBeFocusedAsync();
         await Assertions.Expect(title).ToHaveCSSAsync("font-family", "Manrope, sans-serif");
         await Assertions.Expect(title).ToHaveCSSAsync("font-size", "48px");

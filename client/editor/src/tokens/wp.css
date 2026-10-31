@@ -7,10 +7,13 @@
   src: url("../assets/fonts/manrope/Manrope-VariableFont_wght.woff2") format("woff2");
   font-style: normal;
   font-weight: 200 800;
-  font-display: swap;
+  font-display: fallback;
 }
 
 :root {
+  --npa-wp-font-components:
+    -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue",
+    sans-serif;
   /* 参考站 Twenty Twenty-Five 的画布排版，Manrope 授权见 fonts/manrope-OFL.txt。 */
   --npa-wp-canvas-font: Manrope, sans-serif;
   --npa-wp-canvas-text: #111;
@@ -38,6 +41,7 @@
   --npa-wp-text-disabled: #949494;
   --npa-wp-on-dark: #fff;
   --npa-wp-on-dark-muted: #ccc;
+  --npa-wp-on-accent: #eff0f2;
   --npa-wp-on-accent-disabled: rgb(255 255 255 / 40%);
   --npa-wp-pressed-bg: #1e1e1e;
   --npa-wp-pressed-text: #fcfcfc;

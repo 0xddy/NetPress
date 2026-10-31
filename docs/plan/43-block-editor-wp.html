@@ -230,6 +230,17 @@
 </ul>
 <p>本次门禁结果见 <a href="32-progress.html">实施日志</a>。宿主占用默认输出目录时，验证使用仓库一级的独立目录 <code>artifacts-wp-parity2/</code>，保持测试定位仓库文件所需的目录层级。构建与使用同一输出目录的截图宿主顺序执行。</p>
 
+<h2>八、2026-11-01 · 当前浏览器的字体实测</h2>
+<p>用户反馈字体仍有差异后，改用用户正在使用的 Chrome，通过 CDP 读取实际渲染字体。此前的独立测试浏览器与用户浏览器采用不同的本机字体回退，单凭相同的 <code>font-family</code> 和字号不足以验收。</p>
+<ul>
+  <li>Manrope 已直接取自参考站的 <code>Manrope-VariableFont_wght.woff2</code>。两份文件的 SHA-256 均为 <code>ce340d48531930f3f2c8b7c47d149f82c9f4413548dd216e0f4d9af94a87c374</code>，字体加载策略也按参考站采用 <code>font-display: fallback</code>。</li>
+  <li>参考站画布 iframe 的根元素未声明语言，NetPress 原画布继承后台的 <code>zh-CN</code>。在本次用户浏览器中，相同中文标题分别命中微软正黑体和 Noto Sans SC。画布显式设置空 <code>lang</code> 后，两站均命中 <code>MicrosoftJhengHeiRegular</code>。</li>
+  <li>普通外壳、按钮和文章设置行采用参考站含 <code>BlinkMacSystemFont</code> 的字体栈，复用已有后台字体令牌。页签、文章卡标题、单选与复选控件分别采用参考站含 <code>system-ui</code> 的组件字体栈。</li>
+  <li>当前 Chrome 复核结果一致，发布按钮使用 <code>Noto-Sans-SC-Bold</code>，状态标签使用 <code>Noto-Sans-SC</code>，文章卡标题使用 <code>MicrosoftYaHeiUI-Bold</code>，页签使用 <code>MicrosoftYaHeiUI</code>。实测数据和截图保存在 <code>artifacts/wp-parity2/fonts-current-chrome.json</code> 及同目录的 <code>*-fonts-current-chrome.png</code>。</li>
+  <li>用户继续指出发布按钮文字偏白。参考站的 <code>--wp-components-color-accent-inverted</code> 实测为 <code>#eff0f2</code>，蓝底为 <code>#3858e9</code>。主按钮文字改用对应的独立令牌，补入字色与底色的浏览器断言。</li>
+  <li>发布按钮的字体、字重、字色、底色及文字边界坐标已一致。无损截图中的细微栅格化差异仍待定位，切换 <code>font-smoothing</code>、语言标记和定位方式的临时试验没有消除差异，试验样式均已撤回。</li>
+</ul>
+
 </article></main>
 </body>
 </html>

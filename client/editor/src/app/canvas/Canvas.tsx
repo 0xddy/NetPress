@@ -47,6 +47,8 @@ export function Canvas({ canvasHost }: CanvasProps) {
   }, []);
   useLayoutEffect(() => {
     if (!body) return;
+    // WP 的画布 iframe 未声明语言，隔开后台语言对中文字体回退的影响。
+    canvasHost.lang = "";
     if (!body.contains(canvasHost)) body.insertBefore(canvasHost, body.firstChild);
     if (hasTitle && !canvasHost.contains(titleHost))
       canvasHost.insertBefore(titleHost, canvasHost.firstChild);

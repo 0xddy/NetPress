@@ -78,7 +78,7 @@
 
 .npe-c-button.is-primary {
   background: var(--npa-wp-accent);
-  color: var(--npa-wp-on-dark);
+  color: var(--npa-wp-on-accent);
   white-space: nowrap;
 }
 
@@ -263,7 +263,7 @@
   border: 0;
   background: none;
   color: var(--npa-wp-text);
-  font-family: inherit;
+  font-family: var(--npa-wp-font-components);
   font-size: var(--npa-wp-fs-md);
   font-weight: 400;
   line-height: 1.2;

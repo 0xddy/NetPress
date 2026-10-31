@@ -66,6 +66,11 @@
 }
 
 /* —— 单选 —— */
+.npe-sb-radio,
+.npe-sb-checkbox {
+  font-family: var(--npa-wp-font-components);
+}
+
 .npe-sb-radio {
   margin: 0;
   padding: 0;
