@@ -1,11 +1,33 @@
 /* 列表与用户：内容列表（edit.php）、分类目录 / 标签（edit-tags.php）、评论（edit-comments.php）、用户（users.php / user-edit.php / profile.php）、角色。页面专用版式（pg-*）；只属于这一组页面，别的页面不要依赖。 */
 
 /* ── P04 内容列表（也给 P07 / P08 / P12 的列表复用） ── */
-.pg-list__table { min-width: 900px; }
 .pg-list__state { font-weight: var(--npa-fw-semibold); color: var(--npa-text-2); }
-.pg-list__col-author { width: 110px; }
-.pg-list__col-tax { width: 140px; }
-.pg-list__col-date { width: 170px; }
+/* WordPress 按表格可用宽度分列。作者、分类和标签的百分比只算内容宽度，左右内边距另计；标题占余宽。 */
+.pg-list__col-author { box-sizing: content-box; width: 10%; }
+.pg-list__col-tax:is([data-np-col="category"], [data-np-col="tag"]) { box-sizing: content-box; width: 15%; }
+.pg-list__col-date { width: 14%; }
+.pg-list__col-comments { width: 5.5em; }
+.pg-list__col-comments > svg { display: block; }
+.pg-list__row-toggle { display: none; }
+.pg-list .np-bulk select { min-width: 118px; }
+@media (min-width: 783px) {
+  .pg-list { margin-top: calc(1px - var(--npa-sp-2)); }
+  .pg-list .np-list-head + .np-toolbar { margin-top: 0; margin-bottom: 5px; }
+  .pg-list .np-bulk:not(:empty) { padding-right: 16px; }
+}
+@media (max-width: 782px) {
+  .pg-list__table tr:not([hidden]) { display: flex; flex-wrap: wrap; }
+  .pg-list__table .np-col-check { flex: 0 0 2.5em; }
+  .pg-list__table .pg-list__col-title { position: relative; flex: 1; min-width: 0; }
+  .pg-list__table :is(thead, tfoot) [data-np-col] { display: none; }
+  .pg-list__table td[colspan] { width: 100%; }
+  .pg-list__table tbody td[data-np-col] { box-sizing: border-box; position: relative; width: 100%; padding: 3px 8px 3px 35%; }
+  .pg-list__table td[data-np-column-label]::before { content: attr(data-np-column-label); position: absolute; left: 10px; width: 30%; font-weight: var(--npa-fw-semibold); }
+  .np-js .pg-list__table [data-np-col-primary] { padding-right: 42px; }
+  .np-js .pg-list__table tr:has([data-np-row-toggle][aria-expanded="false"]) :is(td[data-np-col], .np-row-actions) { display: none; }
+  .np-js .pg-list__row-toggle { display: inline-grid; place-items: center; position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--npa-text-2); cursor: pointer; }
+  .pg-list__row-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+}
 
 /* ── 用户（users.php：角色 15%；用户名列 32 方头像左浮） ── */
 .pg-users__table { min-width: 640px; }

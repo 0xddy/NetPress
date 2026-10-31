@@ -82,7 +82,7 @@
   @BulkEditTemplate(quick)
 }
 
-<form method="get" action="@_model.Query.Path" id="np-filters">
+<form method="get" action="@_model.Query.Path" id="np-filters" class="pg-list">
   <section class="np-dataview" aria-label="@(_definition.Label + "列表")">
     @foreach (var hidden in _model.Query.Hidden())
     {
@@ -313,6 +313,10 @@
             if (column.SortUrl is not null)
             {
               <NpSortHeader Label="@column.Label" Url="@column.SortUrl" Sorted="@column.Sorted" class="@ContentRowView.ColumnClass(column)" data-np-col="@column.Id" hidden="@hidden" />
+            }
+            else if (column.Kind == ContentColumnKind.Comments)
+            {
+              <th scope="col" class="@ContentRowView.ColumnClass(column)" data-np-col="@column.Id" hidden="@hidden"><NpIcon Name="comments" Size="20" Filled /><span class="np-sr">@column.Label</span></th>
             }
             else
             {

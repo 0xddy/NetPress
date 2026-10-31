@@ -10,6 +10,7 @@ const ROW = (id: number, title: string, data: object) => `
 <tr data-np-row="${id}" id="post-${id}">
   <th class="np-col-check"><input type="checkbox" name="ids" value="${id}" form="np-actions"></th>
   <td><strong><a class="np-cell-title">${title}</a></strong>
+    <button type="button" data-np-row-toggle aria-expanded="false"><span>详情</span></button>
     <div hidden data-np-inline='${JSON.stringify(data)}'></div>
     <div class="np-row-actions"><span><button type="button" data-np-quick-edit aria-expanded="false">快速编辑</button></span></div>
   </td>
@@ -192,8 +193,11 @@ describe("快速编辑（inline-edit-post.js）", () => {
     mount();
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify({ row: `<tr data-np-row="1" id="post-1"><td><a class="np-cell-title">苹果（改）</a><button type="button" data-np-quick-edit aria-expanded="false">快速编辑</button></td></tr>` })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ row: ROW(1, "苹果（改）", { version: 4 }) })))
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: "别人改过这一项" })));
+    click(document.querySelector("#post-1 [data-np-row-toggle] span")!);
+    expect(document.querySelector("#post-1 [data-np-row-toggle]")!.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector("#post-2 [data-np-row-toggle]")!.getAttribute("aria-expanded")).toBe("false");
     click(document.querySelector("tr[data-np-row='1'] [data-np-quick-edit]")!);
     const title = document.querySelector<HTMLInputElement>("[data-np-inline-field=title]")!;
     title.value = "苹果（改）";
@@ -206,6 +210,10 @@ describe("快速编辑（inline-edit-post.js）", () => {
     expect(body.get("__RequestVerificationToken")).toBe("tok");
     expect(document.querySelectorAll("tr[data-np-row='1']").length).toBe(1);
     expect(document.querySelector("tr[data-np-row='1'] .np-cell-title")!.textContent).toBe("苹果（改）");
+    const toggle = document.querySelector("#post-1 [data-np-row-toggle]")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(document.querySelector("[data-np-inline-spacer]")).toBeNull();
 
     click(document.querySelector("tr[data-np-row='2'] [data-np-quick-edit]")!);

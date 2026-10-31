@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Routing;
@@ -57,6 +58,9 @@ public enum ContentColumnKind
 
     /// <summary>计算列。</summary>
     Computed,
+
+    /// <summary>已批准评论数。</summary>
+    Comments,
 }
 
 /// <summary>表格的一行。</summary>
@@ -71,6 +75,12 @@ public sealed record ContentListRow
     /// <summary>作者筛选地址。</summary>
     public string? AuthorUrl { get; init; }
 
+    /// <summary>已批准评论数。</summary>
+    public int CommentCount { get; init; }
+
+    /// <summary>能否打开评论审核页。</summary>
+    public bool CanModerateComments { get; init; }
+
     /// <summary>每个分类法挂的术语。</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<Term>> Terms { get; init; } = new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal);
 
@@ -80,7 +90,7 @@ public sealed record ContentListRow
     /// <summary>标题后面的标注（同 WordPress get_post_states 的顺序）：密码保护、状态（草稿 / 待审 / 定时 / 私密）、置顶。</summary>
     public IReadOnlyList<string> States { get; init; } = [];
 
-    /// <summary>日期列：说明（已发布 / 定于 / 提交于 / 上次修改）与时间。</summary>
+    /// <summary>日期列：说明（已发布 / 定于 / 提交于 / 最后修改）与时间。</summary>
     public (string Label, DateTimeOffset Time) Date { get; init; }
 
     /// <summary>能否编辑。</summary>
@@ -218,7 +228,8 @@ public sealed class ContentListService(
     IContentAuthorizer authorizer,
     IPermalinkRouter permalinks,
     AdminClock clock,
-    IServiceProvider services)
+    IServiceProvider services,
+    ICommentStore? comments = null)
 {
     /// <summary>核心批量操作的 ID。</summary>
     public static class Actions
@@ -324,7 +335,7 @@ public sealed class ContentListService(
 
         // 行：术语、作者、地址、能力、单元格
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
-        var rows = await BuildRowsAsync(type, page.Items, columns, query, editOthers, cancellationToken);
+        var rows = await BuildRowsAsync(type, page.Items, columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), cancellationToken);
 
         // 芯片与分类法下拉
         var chips = new List<ContentListChip>();
@@ -444,13 +455,16 @@ public sealed class ContentListService(
         var attached = taxonomies.All.Where(t => t.AppliesTo(type)).ToList();
         var (_, _, sortKey, descending) = ParseOrder(query.Order, definition, type);
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
-        var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, cancellationToken);
+        var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), cancellationToken);
         return (columns, rows[0]);
     }
 
-    private async Task<List<ContentListRow>> BuildRowsAsync(ContentTypeDefinition type, IReadOnlyList<Content> items, IReadOnlyList<ContentListColumn> columns, ListQuery query, bool editOthers, CancellationToken cancellationToken)
+    private async Task<List<ContentListRow>> BuildRowsAsync(ContentTypeDefinition type, IReadOnlyList<Content> items, IReadOnlyList<ContentListColumn> columns, ListQuery query, bool editOthers, bool canModerateComments, CancellationToken cancellationToken)
     {
         var ids = items.Select(static c => c.Id).ToList();
+        var commentCounts = comments is not null && ids.Count > 0 && columns.Any(static c => c.Kind == ContentColumnKind.Comments)
+            ? await comments.CountsAsync(ids, cancellationToken)
+            : null;
         var termsByContent = ids.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await terms.ForContentsAsync(ids, cancellationToken);
         var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList();
         var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await users.ForIdsAsync(authorIds, cancellationToken);
@@ -476,6 +490,8 @@ public sealed class ContentListService(
             rows.Add(new ContentListRow
             {
                 Content = content,
+                CommentCount = commentCounts?.GetValueOrDefault(content.Id) ?? 0,
+                CanModerateComments = canModerateComments,
                 AuthorName = author?.DisplayName,
                 AuthorUrl = author is null || !editOthers ? null : query.With("author", author.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 Terms = rowTerms,
@@ -617,7 +633,7 @@ public sealed class ContentListService(
         };
     }
 
-    private static List<ContentListColumn> BuildColumns(ContentTypeDefinition type, List<TaxonomyDefinition> attached, AdminListDefinition? definition, ListQuery query, string? sortKey, bool descending)
+    private List<ContentListColumn> BuildColumns(ContentTypeDefinition type, List<TaxonomyDefinition> attached, AdminListDefinition? definition, ListQuery query, string? sortKey, bool descending)
     {
         var hidden = definition?.HiddenColumns ?? new HashSet<string>(StringComparer.Ordinal);
         var columns = new List<ContentListColumn>();
@@ -641,6 +657,12 @@ public sealed class ContentListService(
                 var key = column.Field is { } field && column.Sortable && type.Field(field)?.Indexed == true ? "field:" + field : null;
                 columns.Add(new ContentListColumn(column.Id, column.Label, column.Align, key, SortUrl(query, key, sortKey, descending), Sorted(key, sortKey, descending), column.Field is null ? ContentColumnKind.Computed : ContentColumnKind.Field, Column: column));
             }
+        }
+
+        if (comments is not null && type.Has(ContentFeature.Comments) && !hidden.Contains("comments")
+            && definition?.Columns.Any(static c => c.Id == "comments") != true && !columns.Any(static c => c.Id == "comments"))
+        {
+            columns.Add(new ContentListColumn("comments", "评论", AdminAlign.Start, null, null, null, ContentColumnKind.Comments));
         }
 
         if (!hidden.Contains("date"))
@@ -761,7 +783,7 @@ public sealed class ContentListService(
         ContentStatus.Published when content.PublishedAt is { } at => ("已发布", at),
         ContentStatus.Scheduled when content.PublishedAt is { } at => ("定于", at),
         ContentStatus.Pending => ("提交于", content.UpdatedAt),
-        _ => ("上次修改", content.UpdatedAt),
+        _ => ("最后修改", content.UpdatedAt),
     };
 
     private static string Label(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : taxonomy.Label;

@@ -25,6 +25,10 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         await page.GotoAsync("/admin/content/post?q=" + Uri.EscapeDataString(title));
         var row = page.Locator("tr[data-np-row]", new PageLocatorOptions { HasText = title });
         await Assertions.Expect(row).ToHaveCountAsync(1);
+        var table = page.Locator("[data-np-list-table]");
+        var innerWidth = await table.EvaluateAsync<int>("t => t.clientWidth");
+        var categoryWidth = await table.Locator("thead [data-np-col=category]").EvaluateAsync<double>("c => c.getBoundingClientRect().width");
+        Assert.InRange(categoryWidth, (innerWidth * 0.15) + 19, (innerWidth * 0.15) + 21);
 
         // —— 步骤：快速编辑：行藏起来、编辑行出现、焦点在标题框；回车保存，新的一行淡入，焦点回到它的「快速编辑」 ——
         await row.HoverAsync();
@@ -65,6 +69,15 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         await Assertions.Expect(author).ToBeVisibleAsync();
         await author.UncheckAsync();
         await Assertions.Expect(page.Locator("thead [data-np-col=author]")).ToBeHiddenAsync();
+        // 手机上仅展示标题，展开本行后按「显示选项」列出详情。
+        await page.SetViewportSizeAsync(390, 844);
+        var details = updated.Locator("[data-np-row-toggle]");
+        await Assertions.Expect(updated.Locator("[data-np-col=date]")).ToBeHiddenAsync();
+        await details.ClickAsync();
+        await Assertions.Expect(updated.Locator("[data-np-col=date]")).ToBeVisibleAsync();
+        await Assertions.Expect(updated.Locator("[data-np-col=author]")).ToBeHiddenAsync();
+        await details.ClickAsync();
+        await page.SetViewportSizeAsync(1440, 900);
         await author.CheckAsync();
         await Assertions.Expect(page.Locator("thead [data-np-col=author]")).ToBeVisibleAsync();
         await page.ClickAsync(".np-screen-meta-toggle");

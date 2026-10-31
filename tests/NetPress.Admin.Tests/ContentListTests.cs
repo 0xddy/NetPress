@@ -1,8 +1,10 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Users;
 
@@ -154,12 +156,19 @@ public sealed partial class ContentListTests
     [Fact]
     public async Task 标题后面的标注与不支持的类型不出控件()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
         var admin = site.Admin.GetUserId()!.Value;
+        long published;
         await using (var scope = site.Site.CreateScope())
         {
             var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            await Save(contents, new ContentDraft("post") { Title = "置顶的公告", Status = ContentStatus.Published, AuthorId = admin, Sticky = true });
+            published = await Save(contents, new ContentDraft("post") { Title = "置顶的公告", Status = ContentStatus.Published, AuthorId = site.Author.GetUserId(), Sticky = true });
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+            foreach (var status in new[] { CommentStatus.Approved, CommentStatus.Approved, CommentStatus.Pending })
+            {
+                var result = await comments.SaveAsync(new CommentDraft(published) { UserId = admin, Body = "读者留言", Status = status }, Ct);
+                Assert.False(result.Vetoed, string.Join("；", result.Messages));
+            }
             await Save(contents, new ContentDraft("post") { Title = "带密码的稿", Status = ContentStatus.Published, AuthorId = admin, Password = "秋天" });
             await Save(contents, new ContentDraft("post") { Title = "密码又置顶的草稿", Status = ContentStatus.Draft, AuthorId = admin, Password = "秋天", Sticky = true });
             await Save(contents, new ContentDraft("post") { Title = "只给自己看", Status = ContentStatus.Private, AuthorId = admin });
@@ -169,9 +178,17 @@ public sealed partial class ContentListTests
         // 页面不支持评论与置顶：快速 / 批量编辑里不出这些控件
         var pages = (await site.GetAsync("/admin/content/page", site.Admin, Ct)).Body;
         Assert.DoesNotContain("允许评论", pages, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-col=\"comments\"", pages, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-inline-sticky", pages, StringComparison.Ordinal);
 
         var html = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;
+        var commentsUrl = $"href=\"/admin/comments?content={published}&amp;status=approved\"";
+        Assert.Contains(commentsUrl, html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"2 条已批准的评论\"><span class=\"np-comment-count__num\">2</span></a>", html, StringComparison.Ordinal);
+        Assert.Contains("没有已批准的评论", html, StringComparison.Ordinal);
+        var author = (await site.GetAsync("/admin/content/post", site.Author, Ct)).Body;
+        Assert.DoesNotContain(commentsUrl, author, StringComparison.Ordinal);
+        Assert.Matches("data-np-col=\"comments\"[^>]*>\\s*2\\s*</td>", author);
         // 照 WordPress _post_states()：密码保护 → 状态 → 置顶，逗号分隔；已发布的不标
         Assert.Contains("置顶的公告</a><span class=\"np-cell-state\"> — 置顶</span>", html, StringComparison.Ordinal);
         Assert.Contains("带密码的稿</a><span class=\"np-cell-state\"> — 密码保护</span>", html, StringComparison.Ordinal);

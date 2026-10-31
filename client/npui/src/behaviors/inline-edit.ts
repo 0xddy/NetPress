@@ -362,7 +362,13 @@ async function save(): Promise<void> {
     template.innerHTML = result.row.trim();
     const fresh = template.content.querySelector("tr");
     if (fresh !== null) {
-      document.querySelector(`tr[data-np-row='${CSS.escape(id)}']`)?.remove();
+      const oldRow = document.querySelector(`tr[data-np-row='${CSS.escape(id)}']`);
+      const expanded = oldRow?.querySelector("button[data-np-row-toggle]")?.getAttribute("aria-expanded");
+      if (expanded === "true" || expanded === "false") {
+        fresh.querySelector("button[data-np-row-toggle]")?.setAttribute("aria-expanded", expanded);
+      }
+
+      oldRow?.remove();
       if (editRow.previousElementSibling?.hasAttribute(SPACER) === true) {
         editRow.previousElementSibling.remove();
       }

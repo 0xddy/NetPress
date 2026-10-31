@@ -173,8 +173,13 @@ function bulkNotice(id: string, text: string): void {
 }
 
 function onClick(event: MouseEvent): void {
-  const control = closestFrom(event.target, "[data-np-confirm], [data-np-bulk-apply]");
+  const control = closestFrom(event.target, "[data-np-confirm], [data-np-bulk-apply], button[data-np-row-toggle]");
   if (control === null) {
+    return;
+  }
+
+  if (control.hasAttribute("data-np-row-toggle")) {
+    control.setAttribute("aria-expanded", String(control.getAttribute("aria-expanded") !== "true"));
     return;
   }
 

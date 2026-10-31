@@ -61,10 +61,11 @@
         }
       }
     </div>
+    <button type="button" class="pg-list__row-toggle" data-np-row-toggle aria-expanded="false" aria-label="@($"显示或隐藏「{Title}」的详情")"><NpIcon Name="caret-down" Size="20" Filled /></button>
   </td>
   @foreach (var column in Columns)
   {
-    <td class="@ColumnClass(column)" data-np-col="@column.Id" hidden="@Hidden.Contains(column.Id)">
+    <td class="@ColumnClass(column)" data-np-col="@column.Id" data-np-column-label="@column.Label" hidden="@Hidden.Contains(column.Id)">
       @switch (column.Kind)
       {
         case ContentColumnKind.Author:
@@ -101,6 +102,20 @@
             }
             break;
           }
+        case ContentColumnKind.Comments:
+          if (Row.CommentCount == 0)
+          {
+            <span aria-hidden="true">—</span><span class="np-sr">没有已批准的评论</span>
+          }
+          else if (Row.CanModerateComments)
+          {
+            <a class="np-comment-count" href="@($"/admin/comments?content={Content.Id.ToString(CultureInfo.InvariantCulture)}&status=approved")" aria-label="@($"{Row.CommentCount} 条已批准的评论")"><span class="np-comment-count__num">@Row.CommentCount</span></a>
+          }
+          else
+          {
+            @Row.CommentCount
+          }
+          break;
         case ContentColumnKind.Date:
           @Row.Date.Label<br /><time datetime="@Row.Date.Time.ToString("O")" title="@Clock.Full(Row.Date.Time)">@Clock.Listed(Row.Date.Time)</time>
           break;
@@ -164,6 +179,13 @@
         ArgumentNullException.ThrowIfNull(column);
         return NpClasses.Join(
             column.Align == AdminAlign.End ? "np-col-num" : null,
-            column.Kind == ContentColumnKind.Author ? "pg-list__col-author" : column.Kind == ContentColumnKind.Date ? "pg-list__col-date" : column.Kind == ContentColumnKind.Taxonomy ? "pg-list__col-tax" : null) is { Length: > 0 } value ? value : null;
+            column.Kind switch
+            {
+                ContentColumnKind.Author => "pg-list__col-author",
+                ContentColumnKind.Date => "pg-list__col-date",
+                ContentColumnKind.Taxonomy => "pg-list__col-tax",
+                ContentColumnKind.Comments => "pg-list__col-comments",
+                _ => null,
+            }) is { Length: > 0 } value ? value : null;
     }
 }
