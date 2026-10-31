@@ -717,6 +717,11 @@
   margin-left: 8px;
 }
 
+.npe-c-menu__icon.is-leading {
+  margin-right: 8px;
+  margin-left: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .npe-c-popover.is-positioned,
   .npe-c-modal,

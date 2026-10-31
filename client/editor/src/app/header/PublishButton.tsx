@@ -1,13 +1,15 @@
 /**
  * 主按钮（照 WordPress 的 PostPublishButtonOrToggle）：
  * - 已发布 / 计划 / 私密：「保存」，没改动时看得见不能点；点了直接保存。
- * - 未发布、能发布：「发布」（发布时间在将来叫「计划…」），点了打开右侧的「发布前检查」面板，面板里再点一次才发；
+ * - 未发布、能发布：「发布」（发布时间在将来叫「计划…」），点了打开右侧的「发布前检查」面板，面板里再点一次才发
+ *   （偏好「总是显示发布前检查」关了就直接发，见 sidebar/publish.ts）；
  * - 不能发布：「提交审核」，同样先开面板。
  * 正在发 / 存的时候按钮带条纹（is-busy）、文字换成「正在发布…」「正在保存…」。
  */
 import { isFuture, isPublished, update } from "../actions";
 import { Button } from "../components/Button";
 import { useApp, usePost } from "../services";
+import { openPublish } from "../sidebar/publish";
 import { useUi } from "../ui";
 
 /** 主按钮。 */
@@ -55,7 +57,9 @@ export function PublishButton() {
       accessibleWhenDisabled
       aria-expanded={ui.publishPanel === "pre"}
       aria-haspopup="true"
-      onClick={() => app.ui.set({ publishPanel: ui.publishPanel === "pre" ? null : "pre" })}
+      onClick={() =>
+        ui.publishPanel === "pre" ? app.ui.set({ publishPanel: null }) : openPublish(app)
+      }
     >
       {label}
     </Button>

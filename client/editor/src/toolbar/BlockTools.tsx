@@ -390,6 +390,8 @@ function SingleBlockTools(props: SingleProps) {
       items: transforms.map((option) => ({
         id: option.name,
         label: option.title,
+        icon: option.icon,
+        iconPosition: "leading" as const,
         radio: true,
         checked: option.name === definition?.name,
         onSelect: () => run(transformBlock(codec, option.name), `已变成${option.title}`),

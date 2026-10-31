@@ -17,8 +17,9 @@ export interface MenuEntry {
   /** 第二行灰字说明。 */
   readonly info?: string | undefined;
   readonly shortcut?: string | undefined;
-  /** 右边的图标（外链 ↗ 之类）。 */
+  /** 图标：缺省在右边（外链 ↗ 之类）；`iconPosition: "leading"` 放在文字左边（区块切换器那样的「图标 + 名字」）。 */
   readonly icon?: string | undefined;
+  readonly iconPosition?: "leading" | "trailing" | undefined;
   /** 单选 / 多选项：勾不勾。 */
   readonly checked?: boolean | undefined;
   /** 选项是单选组里的（role menuitemradio）。 */
@@ -90,8 +91,14 @@ function MenuItemView({
 }) {
   const role =
     item.checked === undefined ? "menuitem" : item.radio ? "menuitemradio" : "menuitemcheckbox";
+  const leading = item.icon !== undefined && item.iconPosition === "leading";
   const body = (
     <Fragment>
+      {leading && (
+        <span class="npe-c-menu__icon is-leading" aria-hidden="true">
+          <WpIcon name={item.icon!} />
+        </span>
+      )}
       <span class="npe-c-menu__text">
         <span>{item.label}</span>
         {item.info && <span class="npe-c-menu__info">{item.info}</span>}
@@ -102,7 +109,7 @@ function MenuItemView({
           <WpIcon name="check" />
         </span>
       )}
-      {item.icon && !item.checked && (
+      {item.icon && !leading && !item.checked && (
         <span class="npe-c-menu__icon" aria-hidden="true">
           <WpIcon name={item.icon} />
         </span>
