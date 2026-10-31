@@ -6,6 +6,7 @@ namespace NetPress.E2E.Tests;
 /// <summary>
 /// 核心区块体验（38 第 7 周），登录一次连着走：用编辑器排一个落地页——上传图片并写说明、三栏预设、表格（Tab 走格、表头）、
 /// 按钮链接、分隔线——发布后前台按核心基础样式渲染；再新开一篇：嵌入填地址出预览、图集上传出格子，发布后前台是 iframe 与网格。
+/// 43 起外壳照 WordPress 重做：插入器在左次栏（<c>.npe-ins</c>），区块工具栏是 <c>.npe-wbt</c>，区块自己的那段控件在 <c>.npe-wbt__slot</c> 里。
 /// </summary>
 public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 {
@@ -13,23 +14,28 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
     {
         var page = session.Page;
         page.SetDefaultTimeout(Timeout);
-        await page.GotoAsync("/admin/content/post/new?editor=block");
-        var canvas = page.Locator(".npe-doc[contenteditable=true]");
-        await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await canvas.ClickAsync();
+        await OpenBlockEditorAsync(page);
+        await page.Locator(".npe-doc[contenteditable=true]").ClickAsync();
         return page;
     }
 
-    /// <summary>从工具条的「插入」搜一个区块并插进去（当前区块后面；当前是空段落就替换掉）。</summary>
+    /// <summary>从顶栏的插入器搜一个区块并插进去（当前区块后面；当前是空段落就替换掉），插完关掉面板把焦点还给画布。</summary>
     private static async Task InsertAsync(IPage page, string name)
     {
-        await page.ClickAsync(".npe-bar button:has-text('插入')");
-        var panel = page.Locator(".npe-ins[role=dialog]");
-        await Assertions.Expect(panel.Locator("input[aria-label=搜索区块]")).ToBeFocusedAsync();
-        await page.Keyboard.TypeAsync(name);
-        await panel.Locator(".npe-tile", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
+        await page.ClickAsync(".npe-header__inserter-toggle");
+        var panel = page.Locator(".npe-ins");
+        await ExpectVisibleAsync(panel);
+        await Assertions.Expect(panel.Locator(".npe-ins-search__input")).ToBeFocusedAsync();
+        // 搜索框是受控输入：一次填进去（同输入法一次上字），别一个字一个字敲
+        await panel.Locator(".npe-ins-search__input").FillAsync(name);
+        await panel.Locator(".npe-ins-item", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
+        await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
         await Assertions.Expect(panel).ToHaveCountAsync(0);
     }
+
+    /// <summary>区块工具栏左边的「区块类型」按钮：可变换时是切换器，不可变换时是静态图标。</summary>
+    private static ILocator Switcher(IPage page) =>
+        page.Locator(".npe-wbt__switcher button, button.npe-wbt__switcher-static");
 
     private static FilePayload Png(string name, (byte R, byte G, byte B) color) =>
         new() { Name = name, MimeType = "image/png", Buffer = TestImage.Png(320, 200, color) };
@@ -40,11 +46,14 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         Ready();
         var title = "E2E 落地页 " + Guid.NewGuid().ToString("N")[..6];
         await using var session = await SignInAsync();
+        session.Page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
         var page = await OpenEditorAsync(session);
-        await page.FillAsync("#np-edit-title", title);
+        await FillTitleAsync(page, title);
         await page.Locator(".npe-doc[contenteditable=true]").ClickAsync();
         await page.Keyboard.TypeAsync("开头一段");
-        var toolbar = page.Locator(".npe-bt[role=toolbar]");
+
+        // 区块自己的那段控件：挂在区块工具栏的 .npe-wbt__slot 里
+        var slot = page.Locator(".npe-wbt__slot");
 
         // —— 步骤：图片：空态 → 上传 → 正常态（媒体库地址）→ 说明就地编辑 → 回车到后面的新段落 ——
         await InsertAsync(page, "图片");
@@ -60,11 +69,12 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("图下一段");
 
-        // —— 步骤：三栏：插进来光标在第一栏，Esc 选中整个多列，布局菜单换三栏均分，再回第一栏写字 ——
+        // —— 步骤：三栏：插进来光标在第一栏，Esc 选中那一段、再从贴底面包屑点到「多列」，布局菜单换三栏均分，再回第一栏写字 ——
         await InsertAsync(page, "多列");
         await page.Keyboard.PressAsync("Escape");
-        await Assertions.Expect(toolbar).ToHaveAttributeAsync("aria-label", "多列");
-        await toolbar.Locator("button[aria-label^=布局]").ClickAsync();
+        await page.Locator(".npe-breadcrumb__button", new PageLocatorOptions { HasText = "多列" }).ClickAsync();
+        await Assertions.Expect(Switcher(page)).ToHaveAttributeAsync("aria-label", new Regex("^多列"));
+        await slot.Locator("button[aria-label^=布局]").ClickAsync();
         await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "三栏均分" }).ClickAsync();
         var columns = page.Locator(".npe-doc > .npe-columns");
         await Assertions.Expect(columns.Locator(":scope > .npe-column")).ToHaveCountAsync(3);
@@ -84,7 +94,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 
         await Assertions.Expect(table.Locator("tr")).ToHaveCountAsync(3);
         await table.HoverAsync();
-        await toolbar.Locator("button[aria-label=表格]").ClickAsync();
+        await slot.Locator("button[aria-label=表格]").ClickAsync();
         await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "第一行是表头" }).ClickAsync();
         await Assertions.Expect(table).ToHaveAttributeAsync("data-header", "");
         await page.Keyboard.PressAsync("Escape");
@@ -93,26 +103,25 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await InsertAsync(page, "按钮组");
         await page.Keyboard.TypeAsync("看全部照片");
         await page.Locator(".npe-doc .npe-button").HoverAsync();
-        await Assertions.Expect(toolbar).ToHaveAttributeAsync("aria-label", "按钮");
-        await toolbar.Locator("button[aria-label=链接]").ClickAsync();
-        var popover = page.Locator(".npe-link[role=dialog]");
-        await Assertions.Expect(popover.Locator("input[type=text]")).ToBeFocusedAsync();
+        await Assertions.Expect(Switcher(page)).ToHaveAttributeAsync("aria-label", new Regex("^按钮"));
+        await slot.Locator("button[aria-label^=链接]").ClickAsync();
+        var popover = page.Locator(".npe-wlink[role=dialog]");
+        await Assertions.Expect(popover.Locator(".npe-wlink__input")).ToBeFocusedAsync();
         await page.Keyboard.TypeAsync("https://example.com/photos");
         await page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(popover).ToHaveCountAsync(0);
+        // 按钮组里只放得下按钮：先从面包屑回到顶层的「按钮组」，分隔线才插得进去
         await page.Keyboard.PressAsync("Escape");
+        await page.Locator(".npe-breadcrumb__button", new PageLocatorOptions { HasText = "按钮组" }).ClickAsync();
         await InsertAsync(page, "分隔线");
 
         // —— 步骤：发布 → 前台：核心区块按基础样式渲染 ——
-        await page.ClickAsync("button[name=action][value=publish]");
-        var view = page.Locator("a.np-btn:text-is('查看')").First;
-        await Assertions.Expect(view).ToBeVisibleAsync();
-        var permalink = await view.GetAttributeAsync("href");
-        Assert.False(string.IsNullOrEmpty(permalink), "发布后没有拿到固定链接。");
+        await PublishAsync(page);
+        var permalink = await PermalinkAsync(page, ContentIdOf(page.Url));
 
         var front = await page.Context.NewPageAsync();
         front.SetDefaultTimeout(Timeout);
-        await front.GotoAsync(permalink!);
+        await front.GotoAsync(permalink);
         await Assertions.Expect(front.Locator("h1").First).ToContainTextAsync(title);
         var main = front.Locator("main");
         await Assertions.Expect(main.Locator("figure.np-image img")).ToHaveAttributeAsync("src", new Regex("^/media/"));
@@ -161,13 +170,12 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(gallery.Locator(".npe-gallery__item img")).ToHaveCountAsync(2);
         await Assertions.Expect(gallery).ToHaveAttributeAsync("data-state", "ready");
 
-        await page.FillAsync("#np-edit-title", "E2E 嵌入与图集 " + Guid.NewGuid().ToString("N")[..6]);
-        await page.ClickAsync("button[name=action][value=publish]");
-        view = page.Locator("a.np-btn:text-is('查看')").First;
-        await Assertions.Expect(view).ToBeVisibleAsync();
+        await FillTitleAsync(page, "E2E 嵌入与图集 " + Guid.NewGuid().ToString("N")[..6]);
+        await PublishAsync(page);
+        var galleryLink = await PermalinkAsync(page, ContentIdOf(page.Url));
         front = await page.Context.NewPageAsync();
         front.SetDefaultTimeout(Timeout);
-        await front.GotoAsync((await view.GetAttributeAsync("href"))!);
+        await front.GotoAsync(galleryLink);
         main = front.Locator("main");
         await Assertions.Expect(main.Locator("figure.np-embed iframe")).ToHaveAttributeAsync("src", new Regex("player\\.bilibili\\.com"));
         await Assertions.Expect(main.Locator("figure.np-gallery img")).ToHaveCountAsync(2);

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -5,6 +6,7 @@ namespace NetPress.E2E.Tests;
 /// <summary>
 /// 画布交互（38 第 5 周，按 E1–E4）：登录一次，连着走斜杠菜单、区块工具栏（变换 / 移动）、插入器；再一条走列表视图、
 /// 行内格式与链接、多选——键盘全流程。每一段都新开一篇文章，换页时上一段没保存的字由离开确认放行。
+/// 43 起外壳照 WordPress 重做：区块工具栏与行内格式并成一条 <c>.npe-wbt</c>，插入器与列表视图在左次栏。
 /// </summary>
 public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 {
@@ -13,10 +15,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         var page = session.Page;
         // 点击 / 输入默认不限时：元素不可点就会永远等；统一给个上限，让卡住变成带原因的失败
         page.SetDefaultTimeout(Timeout);
-        await page.GotoAsync("/admin/content/post/new?editor=block");
-        var canvas = page.Locator(".npe-doc[contenteditable=true]");
-        await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await canvas.ClickAsync();
+        await OpenBlockEditorAsync(page);
+        await page.Locator(".npe-doc[contenteditable=true]").ClickAsync();
         return page;
     }
 
@@ -35,8 +35,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         await page.Keyboard.TypeAsync("/");
         var menu = page.Locator(".npe-slash[role=listbox]");
-        await Assertions.Expect(menu).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await Assertions.Expect(menu.Locator("[role=option]")).ToHaveCountAsync(8);
+        await ExpectVisibleAsync(menu);
+        await Assertions.Expect(menu.Locator("[role=option]")).ToHaveCountAsync(9);
         await page.Keyboard.TypeAsync("引");
         await Assertions.Expect(menu.Locator("[role=option]")).ToHaveCountAsync(1);
         await page.Keyboard.PressAsync("Enter");
@@ -48,7 +48,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("/x");
-        await Assertions.Expect(menu).ToBeVisibleAsync();
+        await ExpectVisibleAsync(menu);
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(menu).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".npe-doc > p").Last).ToHaveTextAsync("/x");
@@ -60,19 +60,21 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.TypeAsync("第二段");
         await page.Keyboard.PressAsync("ArrowUp");
 
-        var toolbar = page.Locator(".npe-bt[role=toolbar]");
-        await Assertions.Expect(toolbar).ToHaveAttributeAsync("aria-label", "段落");
-        await toolbar.Locator("[aria-label='段落，变换为']").ClickAsync();
+        var toolbar = page.Locator(".npe-wbt[role=toolbar]");
+        await ExpectVisibleAsync(toolbar);
+        var switcher = toolbar.Locator(".npe-wbt__switcher button");
+        await Assertions.Expect(switcher).ToHaveAttributeAsync("aria-label", "段落：更改区块类型或样式");
+        await switcher.ClickAsync();
         var items = page.Locator("[role=menu] [role=menuitemradio]");
         await Assertions.Expect(items).ToHaveTextAsync(["段落", "标题", "列表", "引用", "代码"]);
         await items.Filter(new LocatorFilterOptions { HasText = "标题" }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveTextAsync("第一段");
         await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已变成标题");
 
-        await Assertions.Expect(toolbar).ToHaveAttributeAsync("aria-label", "标题");
-        await toolbar.Locator("[aria-label=下移]").ClickAsync();
+        await Assertions.Expect(switcher).ToHaveAttributeAsync("aria-label", "标题：更改区块类型或样式");
+        await toolbar.Locator(".npe-wbt__mover-btn[aria-label=下移]").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > *").First).ToHaveTextAsync("第二段");
-        await Assertions.Expect(toolbar.Locator("[aria-label=下移]")).ToBeDisabledAsync();
+        await Assertions.Expect(toolbar.Locator(".npe-wbt__mover-btn[aria-label=下移]")).ToBeDisabledAsync();
 
         // 键盘：Ctrl Alt ↑ 上移回去，Ctrl Shift D 重复一份
         await page.Keyboard.PressAsync("Control+Alt+ArrowUp");
@@ -84,25 +86,32 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("一段");
 
-        await page.ClickAsync(".npe-bar button:has-text('插入')");
-        var panel = page.Locator(".npe-ins[role=dialog]");
-        await Assertions.Expect(panel).ToBeVisibleAsync();
-        await Assertions.Expect(panel.Locator("input[aria-label=搜索区块]")).ToBeFocusedAsync();
-        await Assertions.Expect(panel.Locator(".npe-ins__gt")).ToContainTextAsync(["文本", "媒体", "设计"]);
-        await page.Keyboard.TypeAsync("分隔");
-        await Assertions.Expect(panel.Locator(".npe-tile")).ToHaveCountAsync(1);
-        await panel.Locator(".npe-tile").ClickAsync();
-        await Assertions.Expect(panel).ToHaveCountAsync(0);
+        await page.ClickAsync(".npe-header__inserter-toggle");
+        var panel = page.Locator(".npe-ins");
+        await ExpectVisibleAsync(panel);
+        await Assertions.Expect(panel.Locator(".npe-ins-search__input")).ToBeFocusedAsync();
+        foreach (var group in new[] { "文字", "媒体", "设计" })
+        {
+            await Assertions.Expect(panel.Locator(".npe-ins__panel-title", new LocatorLocatorOptions { HasText = group }))
+                .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        }
+
+        // 搜索框是受控输入：一次填进去（同输入法一次上字），别一个字一个字敲
+        await panel.Locator(".npe-ins-search__input").FillAsync("分隔");
+        await Assertions.Expect(panel.Locator(".npe-ins-item")).ToHaveCountAsync(1);
+        await panel.Locator(".npe-ins-item").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > hr")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已插入分隔线");
 
-        // 再开一次：最近使用排最前；搜不到给「找插件」
-        await page.ClickAsync(".npe-bar button:has-text('插入')");
-        await Assertions.Expect(panel.Locator(".npe-ins__gt").First).ToHaveTextAsync("最近使用");
-        await page.Keyboard.TypeAsync("轮播");
-        await Assertions.Expect(panel).ToContainTextAsync("没有叫「轮播」的区块");
+        // 插完面板不关（同 WordPress，可以接着插）：清掉搜索词，最近使用排最前
+        await panel.Locator("button[aria-label=重置搜索]").ClickAsync();
+        await Assertions.Expect(panel.Locator(".npe-ins__panel-title").First).ToHaveTextAsync("最近使用");
+
+        // 搜不到给「找插件」
+        await panel.Locator(".npe-ins-search__input").FillAsync("轮播");
+        await Assertions.Expect(panel.Locator(".npe-ins-empty__title")).ToHaveTextAsync("没有叫「轮播」的区块");
         await Assertions.Expect(panel.Locator("a[href='/admin/plugins/add']")).ToHaveTextAsync("找插件");
-        await page.Keyboard.PressAsync("Escape");
+        await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
         await Assertions.Expect(panel).ToHaveCountAsync(0);
     }
 
@@ -113,55 +122,57 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await using var session = await SignInAsync();
         AcceptDialogs(session.Page);
 
-        // —— 步骤：列表视图点行选中、键盘走 ——
+        // —— 步骤：文档概览的列表视图：点行选中、关掉把焦点还给画布 ——
         var page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("## 标题一");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("正文");
 
         await page.Keyboard.PressAsync("Shift+Alt+o");
-        var list = page.Locator(".npe-lv[role=dialog]");
-        await Assertions.Expect(list).ToBeVisibleAsync();
-        var rows = list.Locator("[role=treeitem]");
+        var list = page.Locator(".npe-lv");
+        await ExpectVisibleAsync(list);
+        await Assertions.Expect(list.Locator("table[role=treegrid]")).ToHaveAttributeAsync("aria-label", "区块导航结构");
+        var rows = list.Locator("tr[role=row]");
         await Assertions.Expect(rows).ToHaveCountAsync(2);
-        await Assertions.Expect(rows.First).ToContainTextAsync("标题 2");
-        await Assertions.Expect(rows.First).ToContainTextAsync("标题一");
-        await Assertions.Expect(rows.Nth(1)).ToContainTextAsync("段落");
-        await Assertions.Expect(list.Locator(".np-badge")).ToHaveCountAsync(0);
+        await Assertions.Expect(rows.Locator(".npe-lv__title")).ToHaveTextAsync(["标题一", "段落"]);
+        await Assertions.Expect(rows.First).ToHaveAttributeAsync("aria-level", "1");
 
-        await rows.First.ClickAsync();
-        await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("ProseMirror-selectednode"));
-        await Assertions.Expect(page.Locator(".npe-bt[role=toolbar]")).ToHaveAttributeAsync("aria-label", "标题");
+        await rows.First.Locator(".npe-lv__button").ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveClassAsync(new Regex("ProseMirror-selectednode"));
 
-        await list.Locator("[aria-label=关闭]").ClickAsync();
+        // 关掉概览：焦点回画布，区块工具栏跟着出来，指着刚选中的那个标题
+        await page.Locator(".npe-list-view-panel button[aria-label=关闭]").ClickAsync();
         await Assertions.Expect(list).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".npe-doc")).ToBeFocusedAsync();
+        await Assertions.Expect(page.Locator(".npe-wbt__switcher button")).ToHaveAttributeAsync("aria-label", "标题：更改区块类型或样式");
 
-        // —— 步骤：行内格式与链接 ——
+        // —— 步骤：行内格式与链接（并进区块工具栏的「文字格式」一组） ——
         page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("加粗这段");
         await page.Keyboard.PressAsync("Shift+Home");
+        // 正在打字时工具栏收起（同 WordPress）：鼠标动一下它就回来
+        await page.Locator(".npe-doc > p").First.HoverAsync();
 
-        var bar = page.Locator(".npe-it[role=toolbar]");
-        await Assertions.Expect(bar).ToBeVisibleAsync();
-        await bar.Locator("[aria-label=加粗]").ClickAsync();
+        var formats = page.Locator(".npe-wbt__group--formats");
+        await ExpectVisibleAsync(formats);
+        await formats.Locator("button[aria-label=加粗]").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc strong")).ToHaveTextAsync("加粗这段");
-        await Assertions.Expect(bar.Locator("[aria-label=加粗]")).ToHaveAttributeAsync("aria-pressed", "true");
+        await Assertions.Expect(formats.Locator("button[aria-label=加粗]")).ToHaveAttributeAsync("aria-pressed", "true");
 
         await page.Keyboard.PressAsync("Control+k");
-        var popover = page.Locator(".npe-link[role=dialog]");
-        await Assertions.Expect(popover).ToBeVisibleAsync();
+        var popover = page.Locator(".npe-wlink[role=dialog]");
+        await ExpectVisibleAsync(popover);
         // 后台的命令面板不该被同一个 Ctrl K 打开；地址框拿到焦点再打字
         await Assertions.Expect(page.Locator(".np-cmdk-q")).ToHaveCountAsync(0);
-        await Assertions.Expect(popover.Locator("input.np-input")).ToBeFocusedAsync();
+        await Assertions.Expect(popover.Locator(".npe-wlink__input")).ToBeFocusedAsync();
         await page.Keyboard.TypeAsync("example.com/a");
         await page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(popover).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".npe-doc a")).ToHaveAttributeAsync("href", "https://example.com/a");
         await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已加链接");
 
-        var body = await page.Locator("#np-edit-body").InputValueAsync();
-        Assert.Contains("https://example.com/a", body, StringComparison.Ordinal);
+        await SaveDraftAsync(page);
+        Assert.Contains("https://example.com/a", await FetchBodyAsync(page, ContentIdOf(page.Url)), StringComparison.Ordinal);
 
         // —— 步骤：多选：Esc 选中整块，Shift ↑ 向上多选，包进分组 ——
         page = await OpenEditorAsync(session);
@@ -174,9 +185,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Escape");
         await page.Keyboard.PressAsync("Shift+ArrowUp");
         await Assertions.Expect(page.Locator(".npe-doc > .npe-multi")).ToHaveCountAsync(2);
-        var multi = page.Locator(".npe-bt--multi[role=toolbar]");
+        var multi = page.Locator(".npe-wbt[role=toolbar]");
         await Assertions.Expect(multi).ToHaveAttributeAsync("aria-label", "已选 2 个区块");
-        await multi.Locator("[aria-label=包进分组]").ClickAsync();
+        await Assertions.Expect(multi.Locator(".npe-wbt__count")).ToHaveTextAsync("2 个区块");
+        await multi.Locator("button[aria-label=组合]").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group > p")).ToHaveCountAsync(2);
     }

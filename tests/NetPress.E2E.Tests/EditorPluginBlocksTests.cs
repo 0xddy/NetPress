@@ -12,6 +12,7 @@ namespace NetPress.E2E.Tests;
 /// <remarks>
 /// 一条用例从头走到尾（装一次插件要重建两回站点运行时，拆成两条不值）。它改了全局状态（内容类型、后台菜单、区块表），
 /// 所以结尾 try/finally 里停用再卸载，断言中途失败也照样恢复。
+/// 43 起检查器在右侧设置栏的「区块」标签里，区块工具栏是 <c>.npe-wbt</c>；正文没有隐藏字段了，属性落地改从 REST 看。
 /// </remarks>
 /// <param name="host">夹具。</param>
 public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
@@ -38,16 +39,13 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         await InstallEventsAsync(page);
         try
         {
-            await page.GotoAsync("/admin/content/post/new?editor=block");
-            var canvas = page.Locator(".npe-doc[contenteditable=true]");
-            await Assertions.Expect(canvas).ToBeVisibleAsync();
-            await canvas.ClickAsync();
-            var inspector = page.Locator("#np-edit-inspector .npe-insp");
-            var toolbar = page.Locator(".npe-bt[role=toolbar]");
-            var body = page.Locator("#np-edit-body");
+            await OpenBlockEditorAsync(page);
+            await page.Locator(".npe-doc[contenteditable=true]").ClickAsync();
+            var inspector = page.Locator(".npe-block-tab");
+            var toolbar = page.Locator(".npe-wbt[role=toolbar]");
 
-            await InsertEventCardAsync(page, inspector, body);
-            await InsertUpcomingAsync(page, inspector, toolbar, body);
+            await InsertEventCardAsync(page, inspector);
+            await InsertUpcomingAsync(page, inspector, toolbar);
             await PublishAndCheckFrontAsync(page);
         }
         finally
@@ -57,7 +55,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
     }
 
     /// <summary>零 JS 的「活动卡片」：插件视图 + 服务端预览的空态 + 自动生成的 ref / 开关控件。</summary>
-    private static async Task InsertEventCardAsync(IPage page, ILocator inspector, ILocator body)
+    private static async Task InsertEventCardAsync(IPage page, ILocator inspector)
     {
         await InsertAsync(page, "活动卡片");
 
@@ -69,8 +67,9 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         // 没选活动 → 渲染器什么都不输出 → 预览框的空态提示
         await Assertions.Expect(card.Locator(".npe-preview--empty")).ToContainTextAsync("活动卡片还没有内容");
 
-        // 检查器：属性 schema 自动生成的两个控件（ref「活动」与 boolean「显示地图」），不写一行 JS
-        await Assertions.Expect(inspector.Locator(".npe-insp__title strong")).ToHaveTextAsync("活动卡片");
+        // 设置栏「区块」：属性 schema 自动生成的两个控件（ref「活动」与 boolean「显示地图」），不写一行 JS
+        await OpenBlockTabAsync(page);
+        await Assertions.Expect(inspector.Locator(".npe-block-card__title")).ToHaveTextAsync("活动卡片");
         await Assertions.Expect(inspector.Locator("span.np-label:text-is('活动')")).ToHaveCountAsync(1);
         var pick = inspector.Locator(".npe-pick");
         await Assertions.Expect(pick.Locator(".npe-pick__name")).ToHaveTextAsync("没有选");
@@ -88,11 +87,11 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         // 开关的 input 是盖在轨道下面的透明方块（np-switch），点轨道才是用户的点法
         await showMap.Locator(".np-switch__track").ClickAsync();
         await Assertions.Expect(showMap.Locator("input")).ToBeCheckedAsync();
-        await ExpectBodyAsync(body, "\"showMap\":true");
+        await ExpectBodyAsync(page, "\"showMap\":true");
     }
 
     /// <summary>带 JS 编辑模块的「近期活动」：loading → module、模块自己画的 edit / toolbar / inspector。</summary>
-    private static async Task InsertUpcomingAsync(IPage page, ILocator inspector, ILocator toolbar, ILocator body)
+    private static async Task InsertUpcomingAsync(IPage page, ILocator inspector, ILocator toolbar)
     {
         // 把模块的请求压慢一点，loading 态才看得见（不拦就可能一帧之内已经是 module）
         await page.RouteAsync(EditorModuleGlob, async route =>
@@ -116,18 +115,19 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
 
         // 模块的 edit()：自己的外框与标题小字，里面嵌服务端预览
         var shell = upcoming.Locator(".ev-up");
-        await Assertions.Expect(shell).ToBeVisibleAsync();
+        await ExpectVisibleAsync(shell);
         await Assertions.Expect(shell.Locator(".ev-up__title")).ToHaveTextAsync("近期活动");
 
-        // 模块的 toolbar()：一个按下态跟着属性走的开关（showVenue 缺省为真）
-        await Assertions.Expect(toolbar).ToHaveAttributeAsync("aria-label", "近期活动");
-        var venue = toolbar.Locator("button[aria-label=显示地点]");
+        // 模块的 toolbar()：挂在区块工具栏「区块自己那一段」里，一个按下态跟着属性走的开关（showVenue 缺省为真）
+        await Assertions.Expect(page.Locator(".npe-wbt__switcher button, button.npe-wbt__switcher-static"))
+            .ToHaveAttributeAsync("aria-label", new Regex("^近期活动"));
+        var venue = toolbar.Locator(".npe-wbt__slot button[aria-label=显示地点]");
         await Assertions.Expect(venue).ToHaveAttributeAsync("aria-pressed", "true");
         await venue.ClickAsync();
         await Assertions.Expect(venue).ToHaveAttributeAsync("aria-pressed", "false");
-        await ExpectBodyAsync(body, "\"showVenue\":false");
 
         // 模块的 inspector()：整组自己画（autoInspector 关掉），一个面板三个控件
+        await OpenBlockTabAsync(page);
         var module = inspector.Locator(".npe-insp__module");
         await Assertions.Expect(module.Locator("summary")).ToContainTextAsync("近期活动");
         await Assertions.Expect(module.Locator(".np-field")).ToHaveCountAsync(3);
@@ -138,21 +138,19 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         await heading.FillAsync("本月活动");
         await heading.DispatchEventAsync("input");
         await Assertions.Expect(shell.Locator(".ev-up__title")).ToHaveTextAsync("本月活动");
+        await ExpectBodyAsync(page, "\"showVenue\":false");
     }
 
     /// <summary>发布 → 前台由插件的 C# 渲染器输出。</summary>
     private static async Task PublishAndCheckFrontAsync(IPage page)
     {
-        await page.FillAsync("#np-edit-title", "E2E 插件区块 " + Guid.NewGuid().ToString("N")[..6]);
-        await page.ClickAsync("button[name=action][value=publish]");
-        var view = page.Locator("a.np-btn:text-is('查看')").First;
-        await Assertions.Expect(view).ToBeVisibleAsync();
-        var permalink = await view.GetAttributeAsync("href");
-        Assert.False(string.IsNullOrEmpty(permalink), "发布后没有拿到固定链接。");
+        await FillTitleAsync(page, "E2E 插件区块 " + Guid.NewGuid().ToString("N")[..6]);
+        await PublishAsync(page);
+        var permalink = await PermalinkAsync(page, ContentIdOf(page.Url));
 
         var front = await page.Context.NewPageAsync();
         front.SetDefaultTimeout(Timeout);
-        await front.GotoAsync(permalink!);
+        await front.GotoAsync(permalink);
         var main = front.Locator("main");
 
         // 站里没有活动：「近期活动」输出空态那一段（有活动时才是 .ev-upcoming 的列表）
@@ -163,29 +161,42 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         await front.CloseAsync();
     }
 
-    /// <summary>从工具条的「插入」搜一个区块并插进去（照 EditorBlocksTests 的写法）。</summary>
+    /// <summary>右侧设置栏的「区块」标签。</summary>
+    private static async Task<ILocator> OpenBlockTabAsync(IPage page)
+    {
+        await page.Locator(".npe-sidebar__tabs [role=tab]", new PageLocatorOptions { HasText = "区块" }).ClickAsync();
+        var panel = page.Locator(".npe-block-tab");
+        await ExpectVisibleAsync(panel);
+        return panel;
+    }
+
+    /// <summary>从顶栏的插入器搜一个区块并插进去，插完关掉面板把焦点还给画布。</summary>
     private static async Task InsertAsync(IPage page, string name)
     {
-        await page.ClickAsync(".npe-bar button:has-text('插入')");
-        var panel = page.Locator(".npe-ins[role=dialog]");
-        await Assertions.Expect(panel.Locator("input[aria-label=搜索区块]")).ToBeFocusedAsync();
-        await page.Keyboard.TypeAsync(name);
-        await panel.Locator(".npe-tile", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
+        await page.ClickAsync(".npe-header__inserter-toggle");
+        var panel = page.Locator(".npe-ins");
+        await Assertions.Expect(panel.Locator(".npe-ins-search__input")).ToBeFocusedAsync();
+        // 搜索框是受控输入：一次填进去（同输入法一次上字），别一个字一个字敲
+        await panel.Locator(".npe-ins-search__input").FillAsync(name);
+        await panel.Locator(".npe-ins-item", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
+        // 关掉面板：焦点回画布，区块工具栏跟着出来（它只在焦点在画布里时画）
+        await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
         await Assertions.Expect(panel).ToHaveCountAsync(0);
     }
 
-    /// <summary>正文隐藏域（区块树 JSON）里出现某一段（属性是边改边同步的）。</summary>
-    private static Task ExpectBodyAsync(ILocator body, string fragment) =>
-        Assertions.Expect(body).ToHaveValueAsync(
-            new Regex(Regex.Escape(fragment)),
-            new LocatorAssertionsToHaveValueOptions { Timeout = Timeout });
+    /// <summary>保存一次草稿，再从 REST 读回正文（新外壳没有隐藏字段），里面应有这一段。</summary>
+    private static async Task ExpectBodyAsync(IPage page, string fragment)
+    {
+        await SaveDraftAsync(page);
+        Assert.Contains(fragment, await FetchBodyAsync(page, ContentIdOf(page.Url)), StringComparison.Ordinal);
+    }
 
     /// <summary>上传 Events 的包、装完即启用（迁移在启用时跑，建插件自己的表）。</summary>
     private static async Task InstallEventsAsync(IPage page)
     {
         await page.GotoAsync("/admin/plugins/add?tab=upload");
         var form = page.Locator("#np-install-upload");
-        await Assertions.Expect(form).ToBeVisibleAsync();
+        await ExpectVisibleAsync(form);
         await page.SetInputFilesAsync("#np-install-file", new FilePayload
         {
             Name = $"{EventsPluginPackage.Id}.{EventsPluginPackage.Version}.nupkg",
@@ -199,7 +210,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         await form.Locator("button[type=submit]").ClickAsync();
 
         var done = page.Locator("#np-install-done");
-        await Assertions.Expect(done).ToBeVisibleAsync();
+        await ExpectVisibleAsync(done);
         await Assertions.Expect(done).ToContainTextAsync("已安装");
         await Assertions.Expect(done).ToContainTextAsync(EventsPluginPackage.Id);
         await Assertions.Expect(done).ToContainTextAsync("已生效");
@@ -210,7 +221,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
     {
         await page.GotoAsync("/admin/plugins");
         var row = page.Locator($"tbody tr[data-plugin='{EventsPluginPackage.Id}']").First;
-        await Assertions.Expect(row).ToBeVisibleAsync();
+        await ExpectVisibleAsync(row);
         var disable = row.Locator($"button[value='disable:{EventsPluginPackage.Id}']");
         if (await disable.CountAsync() > 0)
         {
@@ -220,7 +231,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
 
         await page.GotoAsync($"/admin/plugins?uninstall={EventsPluginPackage.Id}");
         var dialog = page.Locator("#np-plugin-uninstall");
-        await Assertions.Expect(dialog).ToBeVisibleAsync();
+        await ExpectVisibleAsync(dialog);
         await dialog.Locator("input[name=deleteData]").CheckAsync();
         await dialog.Locator("input[name=confirm]").CheckAsync();
         await dialog.Locator("button[type=submit]").ClickAsync();
