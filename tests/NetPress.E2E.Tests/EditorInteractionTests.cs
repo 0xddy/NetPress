@@ -96,8 +96,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
         }
 
-        // 搜索框是受控输入：一次填进去（同输入法一次上字），别一个字一个字敲
-        await panel.Locator(".npe-ins-search__input").FillAsync("分隔");
+        // 快速逐字输入中文也要保持字序与光标位置（回归：曾把「分隔」输成「隔分」）。
+        await page.Keyboard.TypeAsync("分隔");
+        await Assertions.Expect(panel.Locator(".npe-ins-search__input")).ToHaveValueAsync("分隔");
+        Assert.Equal(2, await panel.Locator(".npe-ins-search__input").EvaluateAsync<int>("element => element.selectionStart"));
         await Assertions.Expect(panel.Locator(".npe-ins-item")).ToHaveCountAsync(1);
         await panel.Locator(".npe-ins-item").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > hr")).ToHaveCountAsync(1);
@@ -105,6 +107,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         // 插完面板不关（同 WordPress，可以接着插）：清掉搜索词，最近使用排最前
         await panel.Locator("button[aria-label=重置搜索]").ClickAsync();
+        await Assertions.Expect(panel.Locator(".npe-ins-search__input")).ToHaveValueAsync("");
         await Assertions.Expect(panel.Locator(".npe-ins__panel-title").First).ToHaveTextAsync("最近使用");
 
         // 搜不到给「找插件」

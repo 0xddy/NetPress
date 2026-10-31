@@ -88,6 +88,7 @@
 }
 
 .npe-block-tab .npe-insp__box > summary {
+  position: relative;
   box-sizing: border-box;
   min-height: 51px;
   padding: 16px 48px 16px 16px;
@@ -96,6 +97,20 @@
   font-weight: 600;
   line-height: 1.4;
   transition: background 0.1s ease-in-out;
+}
+
+.npe-block-tab .npe-insp__box[open] > summary {
+  border-bottom: 0;
+}
+
+/* 箭头贴右并垂直居中，保留展开态既有的旋转。 */
+.npe-block-tab .npe-insp__box > summary .np-box__chev {
+  position: absolute;
+  top: 0;
+  right: 16px;
+  bottom: 0;
+  height: fit-content;
+  margin-block: auto;
 }
 
 .npe-block-tab .npe-insp__box > summary:hover {

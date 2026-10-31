@@ -129,9 +129,26 @@ export function InserterLibrary(props: InserterLibraryProps) {
     setHovered(null);
   }, [tab]);
 
-  // 打开就把焦点放进搜索框
+  // 零宽次栏里的输入框提前聚焦会让 Chromium 的中文输入选区停在开头。
+  // 等搜索框完全可见再聚焦；用户已经点到别处时不夺回焦点。
   useLayoutEffect(() => {
-    search.current?.focus();
+    const input = search.current;
+    if (!input) return;
+    if (typeof IntersectionObserver === "undefined") {
+      input.focus();
+      return;
+    }
+    const previousFocus = document.activeElement;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting && entry.intersectionRatio === 1)) return;
+        observer.disconnect();
+        if (document.activeElement === previousFocus) input.focus({ preventScroll: true });
+      },
+      { threshold: 1 },
+    );
+    observer.observe(input);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {

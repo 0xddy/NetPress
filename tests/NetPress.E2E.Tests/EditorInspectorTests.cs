@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -42,6 +43,44 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         var block = await OpenBlockTabAsync(page);
         await Assertions.Expect(block.Locator(".npe-block-card__title")).ToHaveTextAsync("段落");
         await Assertions.Expect(block.Locator(".npe-block-card__where")).ToHaveTextAsync("第 1 个区块");
+
+        // —— 步骤：展开面板的箭头贴右居中，标题与首个控件留白，面板外框保留分隔线 ——
+        var paragraphPanel = block.Locator("details.npe-insp__box").First;
+        var summary = paragraphPanel.Locator("summary");
+        await Assertions.Expect(paragraphPanel).ToHaveAttributeAsync("open", "");
+        await Assertions.Expect(summary).ToHaveTextAsync("段落");
+        await ExpectVisibleAsync(paragraphPanel.Locator(".np-box__body > .np-field").First);
+        await Assertions.Expect(summary).ToHaveCSSAsync("border-bottom-width", "0px");
+        await Assertions.Expect(summary).ToHaveCSSAsync("padding-bottom", "16px");
+        await Assertions.Expect(paragraphPanel).ToHaveCSSAsync("border-bottom-width", "1px");
+        var layout = await paragraphPanel.EvaluateAsync<JsonElement>("""
+            panel => {
+                const summary = panel.querySelector('summary');
+                const summaryRect = summary.getBoundingClientRect();
+                const chevronRect = summary.querySelector('.np-box__chev').getBoundingClientRect();
+                const titleRange = document.createRange();
+                titleRange.selectNodeContents(summary.firstChild);
+                const titleRect = titleRange.getBoundingClientRect();
+                const controlRect = panel.querySelector('.np-box__body > .np-field').getBoundingClientRect();
+                return {
+                    chevronRightInset: summaryRect.right - chevronRect.right,
+                    chevronCenterOffset: chevronRect.top + chevronRect.height / 2 - (summaryRect.top + summaryRect.height / 2),
+                    titleLeftInset: titleRect.left - summaryRect.left,
+                    titleToControlGap: controlRect.top - titleRect.bottom,
+                    chevronToControlGap: controlRect.top - chevronRect.bottom,
+                    controlLeftInset: controlRect.left - summaryRect.left,
+                    controlRightInset: summaryRect.right - controlRect.right
+                };
+            }
+            """);
+        Assert.InRange(layout.GetProperty("chevronRightInset").GetDouble(), 15.5, 16.5);
+        Assert.InRange(layout.GetProperty("chevronCenterOffset").GetDouble(), -0.5, 0.5);
+        Assert.InRange(layout.GetProperty("titleLeftInset").GetDouble(), 15.5, 16.5);
+        // 文本矩形受字体度量影响，允许行框内的少量差异。
+        Assert.InRange(layout.GetProperty("titleToControlGap").GetDouble(), 15, 24);
+        Assert.InRange(layout.GetProperty("chevronToControlGap").GetDouble(), 15, 24);
+        Assert.InRange(layout.GetProperty("controlLeftInset").GetDouble(), 15.5, 16.5);
+        Assert.InRange(layout.GetProperty("controlRightInset").GetDouble(), 15.5, 16.5);
 
         // —— 步骤：变成标题（区块工具栏的切换器）：区块一组里出现「级别」，改成 3 画布变 h3 ——
         await page.Keyboard.TypeAsync("一节");
