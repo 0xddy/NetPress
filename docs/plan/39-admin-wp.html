@@ -83,7 +83,7 @@
 <ol>
   <li>开工前：<code>node tools/wp-compare/shot.cjs wp out/wp /wp-admin/对应页面</code>（加 <code>HTML=1 STYLES=1</code> 存结构与计算样式）；交互看 <code>artifacts/wp-source</code> 里的 CSS / JS。</li>
   <li>改页面：只用 NP/UI 组件与令牌；页面专用版式写进 <code>NetPress.Admin/wwwroot/pages/</code> 对应分组的 css。文案照 WordPress 中文版的说法（「移至回收站」「未找到文章。」「搜索文章」）。</li>
-  <li>验收：同宽（1440）截两边，<code>tools/wp-compare/compose.cjs</code> 拼一张上下对照图逐块看：位置、尺寸、颜色、字重、间距、对齐；悬停与弹出用 Playwright 逐帧截。</li>
+  <li>验收：对照图按「图 1 为 WordPress 参考，图 2 为 NetPress 现状」阅读。同宽（1440）截两边，<code>tools/wp-compare/compose.cjs</code> 拼一张上下对照图逐块看：位置、尺寸、颜色、字重、间距、对齐；悬停与弹出用 Playwright 逐帧截。</li>
   <li>门禁：Release 零警告、后台测试与 NP/UI 快照更新后全过、npui 的 stylelint / tsc / eslint / vitest、E2E（含 axe）。</li>
 </ol>
 
@@ -94,6 +94,7 @@
   <li>菜单项与页面是 NetPress 自己的功能（任务队列、诊断、审计日志、角色、模板），没有 WordPress 对应页面的，按同类 WordPress 页面的范式画、给同样的交互。</li>
   <li>NetPress 没有的功能不画空控件：（可见性里的「密码保护」「置顶」41 第 2 周已做；安装 / 删除 / 更新主题 41 第 5 周已做）登录页的语言切换（「忘记密码？」41 第 1 周已做）；媒体的相册（日期筛选、「上传至」、编辑图片、附件显示设置 41 第 4 周已做；三档派生尺寸第 3 周已做）；菜单的实时预览（「管理位置」与高级属性 41 第 5 周已做）；评论类型（IP 搜索已做）；发邮件（重置密码链接、新用户通知——41 第 1 周已做，这一条不再成立）；仪表盘的欢迎面板与新闻；列表的视图模式与日期筛选；编辑锁与心跳（版本冲突对话框代替）。</li>
   <li>常规设置的日期和时间按 WordPress 排列预设、格式代码和自定义输入框。NetPress 使用 .NET 格式串，预览按站点时区和语言生成；关闭脚本时可点「预览」。</li>
+  <li>阅读设置：主页与文章页下拉框随「最新文章 / 静态页面」切换；停用时保留已选页面，Feed 条数和内容类型显示站点实际保存值。</li>
   <li>仍是整页提交的：分类目录 / 标签页的添加与删除（WordPress 是 Ajax）；特色图片随表单一起存（WordPress 选完就存，NetPress 那样会和页面自己的保存冲突版本）。</li>
   <li>简化：密码强度用简化估算而不是 zxcvbn；模板编辑器没有 CodeMirror（Liquid 错误由服务端带行号返回）；颜色选择用原生控件而不是 Iris；经典编辑器不随内容撑高、不能拖动改高；窄屏列表的「显示详情」开关还没做；声明式设置页的字段没有依赖关系（阅读 / 讨论页里随单选启用的控件，要改 SDK 1.0）。</li>
   <li>不照抄的 WordPress 毛病：快捷添加子分类时父项重复出现、同名分类静默不加、批准评论在本机太快时闪色被截断、删插件失败后链接卡在「删除中…」——这些按 WordPress 源码本来的意图做。</li>

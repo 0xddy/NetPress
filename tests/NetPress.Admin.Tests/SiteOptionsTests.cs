@@ -55,14 +55,15 @@ public sealed partial class SiteOptionsTests
         Assert.Contains("<h1 class=\"np-h1\">阅读设置</h1>", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"frontPage\" value=\"posts\" checked", page.Body, StringComparison.Ordinal);
         Assert.Contains("您的最新文章", page.Body, StringComparison.Ordinal);
-        Assert.Contains("一个静态页面（选择如下）", page.Body, StringComparison.Ordinal);
+        Assert.Matches(@"<a\b[^>]*href=""[^""]+""[^>]*>静态页面</a>", page.Body);
+        Assert.Contains("（在下方选择）", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"frontPageId\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"postsPageId\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"postsPerPage\" value=\"10\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"feedItems\" value=\"20\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"feedContent\" value=\"excerpt\" checked", page.Body, StringComparison.Ordinal);
         Assert.Contains("建议搜索引擎不索引本站点", page.Body, StringComparison.Ordinal);
-        Assert.Contains("由搜索引擎自行决定是否遵守这个请求。", page.Body, StringComparison.Ordinal);
+        Assert.Contains("并不是所有搜索引擎都会遵守这类请求。", page.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"discourageSearch\" checked", page.Body, StringComparison.Ordinal);
         // 下拉里是已发布的页面
         Assert.Contains($"<option value=\"{home}\">首页</option>", page.Body, StringComparison.Ordinal);
@@ -106,6 +107,21 @@ public sealed partial class SiteOptionsTests
         Assert.Contains("每页篇数要在 1 到 200 之间。", tooMany.Body, StringComparison.Ordinal);
         Assert.Contains("Feed 条数要在 1 到 100 之间。", tooMany.Body, StringComparison.Ordinal);
         Assert.Equal(5, (await ReadingAsync(site)).PostsPerPage);
+
+        // 切回最新文章后，即使下拉未提交，或无脚本时提交了其他选择，原先的两个页面也应保留。
+        var latest = await PostAsync(site, Reading, "reading", ("frontPage", "posts"), ("postsPerPage", "5"), ("feedItems", "30"));
+        Assert.Equal(StatusCodes.Status302Found, latest.StatusCode);
+        reading = await ReadingAsync(site);
+        Assert.Equal(FrontPageMode.Posts, reading.FrontPage);
+        Assert.Equal(home, reading.FrontPageId);
+        Assert.Equal(blog, reading.PostsPageId);
+
+        var withoutScript = await PostAsync(site, Reading, "reading", ("frontPage", "posts"),
+            ("frontPageId", blog.ToString(Culture)), ("postsPageId", home.ToString(Culture)), ("postsPerPage", "5"), ("feedItems", "30"));
+        Assert.Equal(StatusCodes.Status302Found, withoutScript.StatusCode);
+        reading = await ReadingAsync(site);
+        Assert.Equal(home, reading.FrontPageId);
+        Assert.Equal(blog, reading.PostsPageId);
 
         // —— 步骤：讨论页的当前值、保存与校验 ——
         var discussionPage = await site.GetAsync(Discussion, site.Admin, Ct);

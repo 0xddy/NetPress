@@ -30,7 +30,7 @@
   <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="设置已保存。" data-np-canonical="@AdminPaths.ReadingSettings" />
 }
 
-<form method="post" @formname="reading" @onsubmit="SubmitAsync" class="pg-options">
+<form method="post" @formname="reading" @onsubmit="SubmitAsync" class="pg-options pg-reading">
   <AntiforgeryToken />
   @if (_errors.Count > 0)
   {
@@ -39,7 +39,7 @@
 
   <NpSettings>
     <NpSettingsRow Label="您的主页显示">
-      <fieldset class="np-fieldset">
+      <fieldset class="np-fieldset" data-np-reading-home>
         <legend class="np-sr">您的主页显示</legend>
         <div class="np-choice-list">
           <label class="np-check">
@@ -48,38 +48,32 @@
           </label>
           <label class="np-check">
             <input type="radio" name="frontPage" value="page" checked="@isPage" />
-            <span class="np-check__text">一个静态页面（选择如下）</span>
+            <span>一个<a href="@AdminPaths.ContentList(SiteOptionsService.PageType)">静态页面</a>（在下方选择）</span>
           </label>
         </div>
         <div class="pg-options__sub">
-          <p class="pg-options__line">
+          <div class="pg-options__line">
             <label for="np-front-page">主页：</label>
             <NpSelect Id="np-front-page" Name="frontPageId" Value="@SiteOptionsService.Selected(input.FrontPageId)" Options="_pages" Error="@Error("frontPageId")" />
-          </p>
-          <p class="pg-options__line">
+          </div>
+          <div class="pg-options__line">
             <label for="np-posts-page">文章页：</label>
             <NpSelect Id="np-posts-page" Name="postsPageId" Value="@SiteOptionsService.Selected(input.PostsPageId)" Options="_pages" Error="@Error("postsPageId")" />
-          </p>
+          </div>
         </div>
       </fieldset>
     </NpSettingsRow>
-    <NpSettingsRow For="np-posts-per-page" Label="博客页面至多显示">
-      <p class="pg-options__line">
-        <input class="np-input np-input--sm pg-options__num" type="number" id="np-posts-per-page" name="postsPerPage" value="@SiteOptionsService.Str(input.PostsPerPage)" min="1" max="200" step="1" />
-        <span>篇文章</span>
-      </p>
+    <NpSettingsRow For="np-posts-per-page" Label="归档页面中显示的最近文章数量">
+      <input class="np-input pg-reading__number" type="number" id="np-posts-per-page" name="postsPerPage" value="@SiteOptionsService.Str(input.PostsPerPage)" min="1" max="200" step="1" />
       @Issue("postsPerPage")
     </NpSettingsRow>
-    <NpSettingsRow For="np-feed-items" Label="Feed 中显示最近">
-      <p class="pg-options__line">
-        <input class="np-input np-input--sm pg-options__num" type="number" id="np-feed-items" name="feedItems" value="@SiteOptionsService.Str(input.FeedItems)" min="1" max="100" step="1" />
-        <span>项</span>
-      </p>
+    <NpSettingsRow For="np-feed-items" Label="Feed 中显示的最近项目数量">
+      <input class="np-input pg-reading__number" type="number" id="np-feed-items" name="feedItems" value="@SiteOptionsService.Str(input.FeedItems)" min="1" max="100" step="1" />
       @Issue("feedItems")
     </NpSettingsRow>
-    <NpSettingsRow Label="Feed 中的每篇文章包含">
+    <NpSettingsRow Label="对于 Feed 中的每篇文章，包含">
       <fieldset class="np-fieldset">
-        <legend class="np-sr">Feed 中的每篇文章包含</legend>
+        <legend class="np-sr">对于 Feed 中的每篇文章，包含</legend>
         <div class="np-choice-list">
           <label class="np-check">
             <input type="radio" name="feedContent" value="full" checked="@input.FeedFullText" />
@@ -90,10 +84,15 @@
             <span class="np-check__text">摘要</span>
           </label>
         </div>
+        <p class="pg-reading__help">您的主题决定浏览器如何显示内容。<a href="https://developer.wordpress.org/advanced-administration/wordpress/feeds/">了解关于 Feeds 的信息</a>。</p>
       </fieldset>
     </NpSettingsRow>
     <NpSettingsRow Label="对搜索引擎的可见性">
-      <NpCheckbox Name="discourageSearch" Value="@(!input.SearchEngineVisible)" Text="建议搜索引擎不索引本站点" Help="由搜索引擎自行决定是否遵守这个请求。" />
+      <label class="np-check">
+        <input type="checkbox" name="discourageSearch" checked="@(!input.SearchEngineVisible)" aria-describedby="np-visibility-help" />
+        <span>建议搜索引擎不索引本站点</span>
+      </label>
+      <p class="pg-reading__help" id="np-visibility-help">搜索引擎将本着自觉自愿的原则对待 NetPress 提出的请求。并不是所有搜索引擎都会遵守这类请求。</p>
     </NpSettingsRow>
   </NpSettings>
 

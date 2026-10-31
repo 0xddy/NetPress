@@ -76,16 +76,17 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
 
     /// <summary>读「阅读」的表单。</summary>
     /// <param name="form">表单。</param>
-    /// <param name="current">当前值（读不出数字时兜底）。</param>
+    /// <param name="current">当前设置，用于保留未启用的页面选择和读不出的数字。</param>
     /// <returns>用户填的值。</returns>
     public static ReadingInput ReadReading(IFormCollection form, ReadingInput current)
     {
         ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(current);
+        var usePages = Text(form, "frontPage") == "page";
         return new ReadingInput(
-            Text(form, "frontPage") == "page" ? FrontPageMode.Page : FrontPageMode.Posts,
-            Id(form, "frontPageId"),
-            Id(form, "postsPageId"),
+            usePages ? FrontPageMode.Page : FrontPageMode.Posts,
+            usePages ? Id(form, "frontPageId") : current.FrontPageId,
+            usePages ? Id(form, "postsPageId") : current.PostsPageId,
             Number(form, "postsPerPage", current.PostsPerPage),
             Number(form, "feedItems", current.FeedItems),
             Text(form, "feedContent") == "full",
@@ -138,17 +139,17 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
             {
                 errors["frontPageId"] = "选的页面不在了或还没发布。";
             }
-        }
 
-        if (input.PostsPageId is { } postsPage)
-        {
-            if (!await IsPageAsync(postsPage, draftsToo: false, cancellationToken))
+            if (input.PostsPageId is { } postsPage)
             {
-                errors["postsPageId"] = "选的页面不在了或还没发布。";
-            }
-            else if (postsPage == input.FrontPageId)
-            {
-                errors["postsPageId"] = "主页和文章页不能是同一个页面。";
+                if (!await IsPageAsync(postsPage, draftsToo: false, cancellationToken))
+                {
+                    errors["postsPageId"] = "选的页面不在了或还没发布。";
+                }
+                else if (postsPage == input.FrontPageId)
+                {
+                    errors["postsPageId"] = "主页和文章页不能是同一个页面。";
+                }
             }
         }
 

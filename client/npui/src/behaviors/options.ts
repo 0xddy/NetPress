@@ -17,6 +17,11 @@ export function init(): void {
     document.addEventListener("input", onInput);
     document.addEventListener("input", onFormatEdit);
     document.addEventListener("change", onFormatChoice);
+    document.addEventListener("change", onReadingHomeChange);
+  }
+
+  for (const group of document.querySelectorAll("fieldset[data-np-reading-home]")) {
+    syncReadingHome(group);
   }
 
   const canonical = document.querySelector<HTMLElement>("[data-np-canonical]")?.dataset["npCanonical"];
@@ -36,6 +41,23 @@ export function barTitle(value: string, home: string): string {
   }
 
   return title;
+}
+
+function onReadingHomeChange(event: Event): void {
+  const choice = event.target;
+  if (choice instanceof HTMLInputElement && choice.name === "frontPage" && choice.checked) {
+    const group = choice.closest("fieldset[data-np-reading-home]");
+    if (group) {
+      syncReadingHome(group);
+    }
+  }
+}
+
+function syncReadingHome(group: Element): void {
+  const pageMode = group.querySelector('input[name="frontPage"][value="page"]:checked') !== null;
+  for (const select of group.querySelectorAll("select")) {
+    select.disabled = !pageMode;
+  }
 }
 
 function onInput(event: Event): void {

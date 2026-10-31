@@ -319,7 +319,18 @@ html.np-modal-open { overflow: hidden; }
 .pg-options__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
 .pg-options__num { width: 5.5em; }
 /* 「一个静态页面」下面缩进的两个下拉（同 WordPress 的 #front-static-pages ul） */
-.pg-options__sub { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0 24px; }
+:is(.np-main, .np-wrap):has(> .pg-reading) { row-gap: 0; }
+.pg-options__sub { display: flex; flex-direction: column; align-items: start; gap: 18px; margin: 17px 0 21px 18px; }
+.pg-reading .pg-options__line { gap: 1px; max-width: 100%; }
+.pg-reading .pg-options__line .np-field { max-width: 100%; }
+.pg-reading .pg-options__line .np-select { min-width: 148px; width: auto; max-width: 100%; }
+.pg-reading .np-settings__control > .pg-reading__number { width: 65px; margin-left: 1px; padding: 0 8px; }
+.pg-reading .np-check { gap: 8px; }
+.pg-reading .np-fieldset:not([data-np-reading-home]) .np-check { margin-bottom: 3px; }
+.pg-reading .np-settings__control:has(> .pg-reading__help) { gap: 0; }
+.pg-reading__help { margin: 4px 0 0; color: var(--npa-text-3); font-size: var(--npa-fs-lg); line-height: 20px; }
+.np-fieldset > .pg-reading__help { margin-top: 6px; }
+.pg-reading .np-savebar { margin-top: 10px; }
 .pg-options__links { display: flex; gap: 12px; margin: 4px 0 0; font-size: var(--npa-fs-md); }
 .np-check__text .pg-options__num { margin: 0 4px; }
 

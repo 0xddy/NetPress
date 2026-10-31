@@ -21,6 +21,31 @@ describe("常规选项：管理栏站点名", () => {
   });
 });
 
+describe("阅读设置：主页显示", () => {
+  it("选择静态主页时启用两个下拉框，切换显示方式后保留选项", () => {
+    document.body.innerHTML = `<fieldset data-np-reading-home>
+      <input type="radio" name="frontPage" value="posts" checked />
+      <input type="radio" name="frontPage" value="page" />
+      <select><option value=""></option><option value="11">首页</option></select>
+      <select><option value=""></option><option value="12">博客</option></select>
+    </fieldset>`;
+    const selects = [...document.querySelectorAll("select")];
+    const page = document.querySelector<HTMLInputElement>('[value="page"]')!;
+    const posts = document.querySelector<HTMLInputElement>('[value="posts"]')!;
+
+    init();
+    expect(selects.map(select => select.disabled)).toEqual([true, true]);
+    page.click();
+    expect(selects.map(select => select.disabled)).toEqual([false, false]);
+    selects[0]!.value = "11";
+    selects[1]!.value = "12";
+    posts.click();
+    expect(selects.map(select => select.disabled)).toEqual([true, true]);
+    page.click();
+    expect(selects.map(select => select.value)).toEqual(["11", "12"]);
+  });
+});
+
 describe("常规选项：日期和时间格式", () => {
   it("两组可独立预览自定义输入，切回预设后保留所选示例", async () => {
     function formatGroup(name: string, format: string, example: string): string {
