@@ -1,0 +1,94 @@
+/**
+ * 对话框（照 WordPress 的 Modal）：遮罩 rgba(0,0,0,.35) 淡入 100ms；框白底圆角 8、多层阴影，从 0.9 缩放到 1、透明度 0→1，
+ * 200ms cubic-bezier(.25,0,0,1)；关闭时反过来播完再卸掉。头部 padding 24、标题 20px 600、右上 ×。
+ * Esc 与点遮罩关；焦点关在框里（Tab 循环），关掉后回到打开前的元素。
+ */
+import type { ComponentChildren } from "preact";
+import { createPortal } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Button } from "./Button";
+
+export interface ModalProps {
+  readonly title: string;
+  readonly onClose: () => void;
+  readonly size?: "small" | "medium" | "large" | "fill" | undefined;
+  readonly class?: string | undefined;
+  readonly children?: ComponentChildren;
+}
+
+const OUT_MS = 200;
+
+/** 对话框。 */
+export function Modal({ title, onClose, size, class: className, children }: ModalProps) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [leaving, setLeaving] = useState(false);
+  const opener = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    opener.current = document.activeElement;
+    frame.current?.focus();
+    return () => {
+      if (opener.current instanceof HTMLElement) opener.current.focus();
+    };
+  }, []);
+  const close = () => {
+    if (leaving) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      onClose();
+      return;
+    }
+    setLeaving(true);
+    window.setTimeout(onClose, OUT_MS);
+  };
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        close();
+        return;
+      }
+      if (event.key !== "Tab" || !frame.current) return;
+      const focusable = [
+        ...frame.current.querySelectorAll<HTMLElement>(
+          "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
+        ),
+      ].filter((el) => !el.hasAttribute("disabled"));
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", key, true);
+    return () => document.removeEventListener("keydown", key, true);
+  });
+  return createPortal(
+    <div
+      class={`npe-c-modal ${leaving ? "is-animating-out" : ""}`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
+    >
+      <div
+        ref={frame}
+        class={`npe-c-modal__frame ${size ? `has-size-${size}` : ""} ${className ?? ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+      >
+        <div class="npe-c-modal__header">
+          <h1 class="npe-c-modal__title">{title}</h1>
+          <Button icon="close" label="关闭" onClick={close} />
+        </div>
+        <div class="npe-c-modal__content">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

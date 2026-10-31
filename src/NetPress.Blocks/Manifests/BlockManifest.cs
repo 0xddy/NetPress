@@ -56,6 +56,9 @@ public sealed class BlockManifest
     /// <summary>向子区块提供的上下文键。</summary>
     public List<string>? ProvidesContext { get; set; }
 
+    /// <summary>区块钩子：锚点区块名 → 位置（<c>before</c> / <c>after</c> / <c>firstChild</c> / <c>lastChild</c>；也认 WordPress 的 <c>first_child</c> / <c>last_child</c>）。</summary>
+    public Dictionary<string, string>? BlockHooks { get; set; }
+
     /// <summary>缓存声明。</summary>
     public BlockManifestCache? Cache { get; set; }
 

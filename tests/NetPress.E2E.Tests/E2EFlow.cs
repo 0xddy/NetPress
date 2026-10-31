@@ -1,14 +1,17 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
 
 /// <summary>
-/// 流程用例的共同部分：门控（没设 <c>NETPRESS_E2E=1</c> 就跳过）、登录一个后台会话、发一篇文章。
+/// 流程用例的共同部分：门控（没设 <c>NETPRESS_E2E=1</c> 就跳过）、登录一个后台会话、发一篇文章，
+/// 以及区块编辑器新外壳（照 WordPress 的 <c>.npe-app</c>）的几个常用步骤（打开、写标题、保存草稿、发布、取固定链接）。
 /// 每条用例开一个独立的浏览器上下文，互不共享 cookie；集合内串行，所以站点状态在用例之间是干净的
 /// （改了全局状态的用例——换主题、装插件——自己在结尾恢复）。
 /// </summary>
 [Collection(E2ESuite.Name)]
-public abstract class E2EFlow(HostFixture host)
+public abstract partial class E2EFlow(HostFixture host)
 {
     /// <summary>断言的统一超时（毫秒）：宿主第一次编译 Razor、重建 Shell 会慢一点。</summary>
     protected const float Timeout = 30_000;
@@ -46,31 +49,147 @@ public abstract class E2EFlow(HostFixture host)
         return new GuestSession(context, page);
     }
 
-    /// <summary>在编辑页写一篇文章并发布：标题 + 区块编辑器里一段正文 → 发布。</summary>
+    /// <summary>编辑页地址的匹配式（末尾是内容 ID）。</summary>
+    /// <returns>匹配式。</returns>
+    [GeneratedRegex(@"/admin/content/[a-z0-9-]+/(\d+)(?:$|[?#])")]
+    protected static partial Regex EditUrl();
+
+    /// <summary>打开新建的区块编辑页，等外壳与画布都挂好。</summary>
+    /// <param name="page">已登录的页面。</param>
+    /// <param name="type">内容类型（缺省 <c>post</c>）。</param>
+    protected static async Task OpenBlockEditorAsync(IPage page, string type = "post")
+    {
+        await page.GotoAsync($"/admin/content/{type}/new?editor=block");
+        await ExpectVisibleAsync(page.Locator(".npe-app"));
+        await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
+    }
+
+    /// <summary>在画布里的标题（contenteditable 的 h1）上写字：点一下，有旧字先全选掉再打。</summary>
+    /// <param name="page">编辑页。</param>
+    /// <param name="title">标题。</param>
+    protected static async Task FillTitleAsync(IPage page, string title)
+    {
+        var heading = page.Locator(".npe-post-title");
+        await ExpectVisibleAsync(heading);
+        await heading.ClickAsync();
+        if (!string.IsNullOrEmpty(await heading.TextContentAsync()))
+        {
+            await page.Keyboard.PressAsync("Control+a");
+        }
+
+        await page.Keyboard.TypeAsync(title);
+        await Assertions.Expect(heading).ToHaveTextAsync(title, new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
+    }
+
+    /// <summary>顶栏「保存草稿」→ 提示条「草稿已保存。」。</summary>
+    /// <param name="page">编辑页。</param>
+    protected static async Task SaveDraftAsync(IPage page)
+    {
+        await page.ClickAsync(".npe-header__save-draft");
+        await ExpectSnackbarAsync(page, "草稿已保存");
+    }
+
+    /// <summary>顶栏「发布」→ 右栏「发布前检查」里再点一次「发布」→「发布之后」面板。</summary>
+    /// <param name="page">编辑页。</param>
+    protected static async Task PublishAsync(IPage page)
+    {
+        await page.ClickAsync(".npe-header__publish");
+        await ExpectVisibleAsync(page.Locator(".npe-publish-panel.is-pre"));
+        await page.ClickAsync(".npe-publish-panel__header-publish button");
+        await ExpectVisibleAsync(page.Locator(".npe-publish-panel.is-post"));
+    }
+
+    /// <summary>已发布内容的顶栏主按钮（文字是「保存」）→ 提示条「…已更新。」。</summary>
+    /// <param name="page">编辑页。</param>
+    protected static async Task UpdateAsync(IPage page)
+    {
+        await page.ClickAsync(".npe-header__publish");
+        await ExpectSnackbarAsync(page, "已更新");
+    }
+
+    /// <summary>最近一条提示条里有这几个字。</summary>
+    /// <param name="page">编辑页。</param>
+    /// <param name="text">要出现的字。</param>
+    protected static Task ExpectSnackbarAsync(IPage page, string text) =>
+        Assertions.Expect(page.Locator(".npe-c-snackbar").Last).ToContainTextAsync(
+            text, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+
+    /// <summary>从编辑页地址里取内容 ID。</summary>
+    /// <param name="url">当前地址。</param>
+    /// <returns>内容 ID。</returns>
+    protected static long ContentIdOf(string url)
+    {
+        var match = EditUrl().Match(url);
+        Assert.True(match.Success, $"地址里没有内容 ID：{url}");
+        return long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>REST 取一条内容（新外壳没有隐藏字段，正文与固定链接都从这里看）。</summary>
+    /// <param name="page">已登录的页面（带 cookie）。</param>
+    /// <param name="id">内容 ID。</param>
+    /// <param name="type">内容类型。</param>
+    /// <returns>响应 JSON 的原文。</returns>
+    protected static async Task<string> FetchContentAsync(IPage page, long id, string type = "post") =>
+        await page.EvaluateAsync<string>(
+            """
+            async (path) => {
+              const response = await fetch(path, { headers: { Accept: 'application/json' } });
+              if (!response.ok) throw new Error('GET ' + path + ' → ' + response.status);
+              return await response.text();
+            }
+            """,
+            $"/api/v1/content/{type}/{id.ToString(CultureInfo.InvariantCulture)}");
+
+    /// <summary>REST 取一条内容的正文（区块树 JSON）。</summary>
+    /// <param name="page">已登录的页面。</param>
+    /// <param name="id">内容 ID。</param>
+    /// <param name="type">内容类型。</param>
+    /// <returns>区块树的 JSON。</returns>
+    protected static async Task<string> FetchBodyAsync(IPage page, long id, string type = "post")
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(await FetchContentAsync(page, id, type));
+        return document.RootElement.GetProperty("body").GetRawText();
+    }
+
+    /// <summary>REST 取一条内容的固定链接。</summary>
+    /// <param name="page">已登录的页面。</param>
+    /// <param name="id">内容 ID。</param>
+    /// <param name="type">内容类型。</param>
+    /// <returns>前台地址。</returns>
+    protected static async Task<string> PermalinkAsync(IPage page, long id, string type = "post")
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(await FetchContentAsync(page, id, type));
+        var url = document.RootElement.TryGetProperty("url", out var value) ? value.GetString() : null;
+        Assert.False(string.IsNullOrEmpty(url), "REST 没有给固定链接。");
+        return url!;
+    }
+
+    /// <summary>在区块编辑页写一篇文章并发布：标题 + 一段正文 → 发布。</summary>
     /// <param name="page">已登录的页面。</param>
     /// <param name="title">标题。</param>
     /// <param name="body">正文（一段）。</param>
     /// <returns>发布后前台的固定链接。</returns>
     protected static async Task<string> PublishPostAsync(IPage page, string title, string body)
     {
-        await page.GotoAsync("/admin/content/post/new?editor=block");
-        await page.FillAsync("#np-edit-title", title);
+        await OpenBlockEditorAsync(page);
+        await FillTitleAsync(page, title);
 
-        // 区块编辑器（@netpress/editor）由 npui.js 以 JS 应用页模块挂上：画布出现了才算挂好；新文档是一个带占位的空段落
-        var canvas = page.Locator(".npe-doc[contenteditable=true]");
-        await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await canvas.ClickAsync();
+        // 标题里按回车进正文第一个区块（同 WordPress）
+        await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync(body);
+        await Assertions.Expect(page.Locator(".npe-doc > p", new PageLocatorOptions { HasText = body }))
+            .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
 
-        await page.ClickAsync("button[name=action][value=publish]");
-
-        // 发布后 302 到编辑页（新建 → /{id}），页头多出「查看」链接
-        var view = page.Locator("a.np-btn:has-text('查看')").First;
-        await Assertions.Expect(view).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        var permalink = await view.GetAttributeAsync("href");
-        Assert.False(string.IsNullOrEmpty(permalink), "发布后没有拿到固定链接。");
-        return permalink!;
+        await PublishAsync(page);
+        await Assertions.Expect(page).ToHaveURLAsync(EditUrl(), new PageAssertionsToHaveURLOptions { Timeout = Timeout });
+        return await PermalinkAsync(page, ContentIdOf(page.Url));
     }
+
+    /// <summary>可见性断言（统一超时）。</summary>
+    /// <param name="locator">定位器。</param>
+    /// <returns>任务。</returns>
+    protected static Task ExpectVisibleAsync(ILocator locator) =>
+        Assertions.Expect(locator).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
 }
 
 /// <summary>一个登录了后台的浏览器上下文。</summary>

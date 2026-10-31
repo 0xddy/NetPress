@@ -15,7 +15,7 @@ import {
   type TableRowData,
 } from "../schema/canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "../schema/definitions";
-import { BINDINGS_ATTR, UNKNOWN, nodeName } from "../schema/schema";
+import { BINDINGS_ATTR, IGNORED_HOOKS_ATTR, UNKNOWN, nodeName } from "../schema/schema";
 import { supportAttributes } from "../schema/supports";
 import { isId, newId } from "./ids";
 import { parseInline, serializeInline } from "./inline";
@@ -40,15 +40,25 @@ export function treeToDoc(codec: Codec, tree: BlockTree | null | undefined): Nod
     .map((block) => blockToNode(codec, block))
     .filter((node): node is Node => node !== null);
   const doc = codec.schema.nodes.doc!;
-  if (blocks.length === 0) return doc.createAndFill()!;
-  return doc.create(null, blocks);
+  const ignored = stringList(tree?.ignoredHookedBlocks);
+  const attrs = ignored ? { [IGNORED_HOOKS_ATTR]: ignored } : null;
+  if (blocks.length === 0) return doc.createAndFill(attrs)!;
+  return doc.create(attrs, blocks);
 }
 
 /** 文档 → 区块树。缺 id 的节点在这里拿到 id（与服务端保存时补 id 的行为一致）。 */
 export function docToTree(codec: Codec, doc: Node): BlockTree {
   const blocks: Block[] = [];
   doc.forEach((node) => blocks.push(nodeToBlock(codec, node)));
-  return { v: 1, blocks };
+  const ignored = stringList(doc.attrs[IGNORED_HOOKS_ATTR]);
+  return ignored ? { v: 1, blocks, ignoredHookedBlocks: ignored } : { v: 1, blocks };
+}
+
+/** 非空的字符串数组（钩子忽略表）；别的都当没有。 */
+function stringList(value: unknown): readonly string[] | null {
+  if (!Array.isArray(value)) return null;
+  const list = value.filter((item): item is string => typeof item === "string" && item !== "");
+  return list.length > 0 ? list : null;
 }
 
 function typeOf(codec: Codec, name: string): NodeType | undefined {
@@ -70,6 +80,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     id: isId(block.id) ? block.id : null,
     v: typeof block.v === "number" ? block.v : null,
     [BINDINGS_ATTR]: block.bindings && typeof block.bindings === "object" ? block.bindings : null,
+    [IGNORED_HOOKS_ATTR]: stringList(block.ignoredHookedBlocks),
   };
   const content = definition.content;
   const textAttribute = contentAttribute(content);
@@ -204,6 +215,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     attrs?: Record<string, unknown>;
     children?: Block[];
     bindings?: NonNullable<Block["bindings"]>;
+    ignoredHookedBlocks?: readonly string[];
   } = {
     id: isId(node.attrs.id) ? node.attrs.id : newId(),
     type: definition.name,
@@ -222,6 +234,8 @@ function nodeToBlock(codec: Codec, node: Node): Block {
   const bindings: unknown = node.attrs[BINDINGS_ATTR];
   if (bindings && typeof bindings === "object")
     block.bindings = bindings as NonNullable<Block["bindings"]>;
+  const ignored = stringList(node.attrs[IGNORED_HOOKS_ATTR]);
+  if (ignored) block.ignoredHookedBlocks = ignored;
   return block;
 }
 

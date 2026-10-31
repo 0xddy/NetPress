@@ -93,6 +93,17 @@ public static class AdminPaths
     /// <returns>路径。</returns>
     public static string ThemeTemplates(string id) => $"/admin/themes/{id}/templates";
 
+    /// <summary>「外观 → 区域」：主题声明的区域列表（<c>current</c> 是当前启用的主题）。</summary>
+    /// <param name="id">主题 ID。</param>
+    /// <returns>地址。</returns>
+    public static string Regions(string id) => $"/admin/themes/{id}/regions";
+
+    /// <summary>区域编辑页（区块编辑器外壳）。</summary>
+    /// <param name="id">主题 ID。</param>
+    /// <param name="region">区域名。</param>
+    /// <returns>地址。</returns>
+    public static string RegionEdit(string id, string region) => $"/admin/themes/{id}/regions/{Uri.EscapeDataString(region)}";
+
     /// <summary>新建用户页。</summary>
     public const string UserNew = "/admin/users/new";
 

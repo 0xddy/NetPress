@@ -361,13 +361,33 @@ public sealed class ContentEditService(
     public Task<ContentEditModel> RebuildAsync(ContentTypeDefinition type, Content? existing, ContentEditInput input, ClaimsPrincipal user, ContentEditOutcome outcome, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(outcome);
+        var rebuilt = ForRebuild(input);
         return outcome switch
         {
-            ContentEditOutcome.Invalid invalid => BuildAsync(type, existing, input, user, invalid.Errors, invalid.FieldErrors, null, null, cancellationToken),
-            ContentEditOutcome.Conflicted conflicted => BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), conflicted.Conflict, null, cancellationToken),
-            ContentEditOutcome.Denied denied => BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied.Required, cancellationToken),
-            _ => BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, null, cancellationToken),
+            ContentEditOutcome.Invalid invalid => BuildAsync(type, existing, rebuilt, user, invalid.Errors, invalid.FieldErrors, null, null, cancellationToken),
+            ContentEditOutcome.Conflicted conflicted => BuildAsync(type, existing, rebuilt, user, [], new Dictionary<string, string>(StringComparer.Ordinal), conflicted.Conflict, null, cancellationToken),
+            ContentEditOutcome.Denied denied => BuildAsync(type, existing, rebuilt, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied.Required, cancellationToken),
+            _ => BuildAsync(type, existing, rebuilt, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, null, cancellationToken),
         };
+    }
+
+    /// <summary>
+    /// 保存没通过要重组页面时：纯文本模式（表单直接提交的 <c>mode=text</c>，区块编辑页改成前端应用后没有自己的表单了）
+    /// 按「每行一段」转成 HTML 回到经典编辑器，用户填的字不丢；区块模式仍回区块编辑页（文章走 REST，表单只是兜底）。
+    /// </summary>
+    private static ContentEditInput ForRebuild(ContentEditInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (input.Mode != Modes.Text)
+        {
+            return input;
+        }
+
+        var paragraphs = input.Text.Split('\n')
+            .Select(static line => line.Trim())
+            .Where(static line => line.Length > 0)
+            .Select(static line => "<p>" + System.Net.WebUtility.HtmlEncode(line) + "</p>");
+        return input with { Mode = Modes.Classic, Content = string.Join("\n", paragraphs) };
     }
 
     /// <summary>解析表单。</summary>

@@ -24,6 +24,11 @@ export interface AutosaveOptions {
   readonly delay?: number | undefined;
   readonly fetcher?: typeof fetch | undefined;
   readonly now?: (() => Date) | undefined;
+  /** 标题与摘要从哪取（区块编辑页没有表单，由外壳给）；不给就读表单里的输入框。 */
+  readonly getFields?:
+    (() => { readonly title?: string; readonly excerpt?: string | null }) | undefined;
+  /** 开始发 / 发完（外壳的「正在保存…」）。 */
+  readonly onState?: ((saving: boolean, ok: boolean) => void) | undefined;
 }
 
 export interface Autosave {
@@ -87,11 +92,16 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     else delete form.dataset[AUTOSAVE_SELECTORS.owner];
   };
 
-  const payload = () => ({
-    title: field(AUTOSAVE_SELECTORS.title)?.value ?? undefined,
-    excerpt: field(AUTOSAVE_SELECTORS.excerpt)?.value ?? undefined,
-    body: options.getTree(),
-  });
+  const payload = () => {
+    const given = options.getFields?.();
+    return {
+      title: given ? given.title : (field(AUTOSAVE_SELECTORS.title)?.value ?? undefined),
+      excerpt: given
+        ? (given.excerpt ?? undefined)
+        : (field(AUTOSAVE_SELECTORS.excerpt)?.value ?? undefined),
+      body: options.getTree(),
+    };
+  };
 
   const save = (): Promise<boolean> => {
     if (inflight) return inflight;
@@ -101,6 +111,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     dirty = false;
     if (key === lastSaved) return Promise.resolve(false);
     inflight = (async () => {
+      options.onState?.(true, true);
       try {
         const response = await fetcher(
           `${context.apiBase}/content/${content.type}/${content.id}/autosave`,
@@ -118,11 +129,13 @@ export function createAutosave(options: AutosaveOptions): Autosave {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         lastSaved = key;
         say(`已自动保存 ${hhmm(now())}`);
+        options.onState?.(false, true);
         return true;
       } catch (error) {
         console.warn("[editor] 自动保存失败", error);
         say("自动保存失败，稍后再试");
         dirty = true;
+        options.onState?.(false, false);
         return false;
       } finally {
         inflight = null;

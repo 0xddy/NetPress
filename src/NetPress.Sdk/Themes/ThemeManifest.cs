@@ -59,6 +59,9 @@ public sealed record ThemeManifest
     /// <summary>区域：区域名 → 显示名。</summary>
     public IReadOnlyDictionary<string, string> Regions { get; set; } = ReadOnlyDictionary<string, string>.Empty;
 
+    /// <summary>区域的缺省内容：区域名 → 主题样板名（<c>patterns/</c> 下的）；区域还没在后台存过内容时前台与编辑器用它（同 WordPress 主题的 <c>parts/*.html</c>）。</summary>
+    public IReadOnlyDictionary<string, string> RegionDefaults { get; set; } = ReadOnlyDictionary<string, string>.Empty;
+
     /// <summary>模板声明：<c>custom</c> 是内容可选的自定义模板（16「theme.json」；同 WordPress 的页面模板）。</summary>
     public ThemeTemplates Templates { get; set; } = new();
 
@@ -155,6 +158,19 @@ public sealed record ThemeManifest
             else if (!templateNames.Add(template.Name))
             {
                 errors.Add($"templates.custom 里的模板名「{template.Name}」重复。");
+            }
+        }
+
+        foreach (var (region, pattern) in RegionDefaults)
+        {
+            // 子主题可以给父主题声明的区域写缺省，这里只查没有父主题的
+            if (Parent is null && !Regions.ContainsKey(region))
+            {
+                errors.Add($"regionDefaults 里的「{region}」不是 regions 里声明的区域。");
+            }
+            else if (string.IsNullOrWhiteSpace(pattern))
+            {
+                errors.Add($"regionDefaults 里「{region}」的样板名不能为空。");
             }
         }
 

@@ -15,6 +15,12 @@ public sealed record BlockRenderOptions
     /// <summary>编辑器预览：不走区块缓存、不排队资源。</summary>
     public bool Preview { get; init; }
 
+    /// <summary>
+    /// 这棵树是哪个区块的内容（区块钩子用）：渲染文章正文时是 <see cref="BlockHookAnchors.PostContent"/>，钩在它上面的区块插到树的开头或末尾；
+    /// <see langword="null"/> 表示树的根不是任何锚点（区域、样板、单块预览）。
+    /// </summary>
+    public string? HookAnchor { get; init; }
+
     /// <summary>宿主页面的上下文（主题子系统渲染页面时放进来，模板渲染器用它接 <c>{% asset %}</c> / <c>{% csrf %}</c>）；区块渲染器与插件别读它。</summary>
     public object? Page { get; init; }
 }

@@ -29,6 +29,13 @@ public sealed class Block
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, BlockBinding>? Bindings { get; set; }
 
+    /// <summary>
+    /// 以这个区块为锚点时不再自动插的钩子区块（见 <see cref="BlockDefinition.BlockHooks"/>）：编辑器把钩子区块实体化进内容、
+    /// 或用户在「插件」面板关掉它之后记在这里。相当于 WordPress 的 <c>metadata.ignoredHookedBlocks</c>。没有为 <see langword="null"/>。
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? IgnoredHookedBlocks { get; set; }
+
     /// <summary>读一个字符串属性。</summary>
     /// <param name="name">属性名。</param>
     /// <returns>值；没有或不是字符串时为 <see langword="null"/>。</returns>
@@ -68,6 +75,13 @@ public sealed class BlockTree : IEquatable<BlockTree>
 
     /// <summary>顶层区块。</summary>
     public IReadOnlyList<Block> Blocks { get; set; } = [];
+
+    /// <summary>
+    /// 整篇正文作为锚点（<see cref="BlockHookAnchors.PostContent"/>）时不再自动插的钩子区块；同 <see cref="Block.IgnoredHookedBlocks"/>，
+    /// 相当于 WordPress 存在文章元数据 <c>_wp_ignored_hooked_blocks</c> 里的那份。没有为 <see langword="null"/>。
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? IgnoredHookedBlocks { get; set; }
 
     /// <summary>是否没有任何区块。</summary>
     [JsonIgnore]

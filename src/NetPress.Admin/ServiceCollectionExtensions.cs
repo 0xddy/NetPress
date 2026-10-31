@@ -87,6 +87,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<MenuEditorService>();
             shell.AddScoped<TemplateEditorService>();
             shell.AddScoped<ThemeSettingsService>();
+            shell.AddScoped<RegionAdminService>();
             shell.AddScoped<ThemeListService>();
             shell.AddScoped<ThemeInstallService>();
             shell.AddScoped<TransferService>();
@@ -155,7 +156,7 @@ public static class ServiceCollectionExtensions
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes", Label = "主题", Url = "/admin/themes", Order = 10 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:settings", Label = "主题设置", Url = "/admin/themes/current/settings", Order = 20 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:templates", Label = "模板", Url = "/admin/themes/current/templates", Order = 40 });
-            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = "区域", Url = "/admin/themes/current/settings?tab=" + ThemeSettingsTabs.Regions, Order = 50 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = "区域", Url = AdminPaths.Regions("current"), Order = 50 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Plugins, Label = "插件", Icon = "plugins", Group = AdminMenuGroups.Appearance, Order = 20, Capabilities = [Capabilities.SitePlugins] });
             menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:installed", Label = "已安装插件", Url = "/admin/plugins", Order = 10 });

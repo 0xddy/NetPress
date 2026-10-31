@@ -119,6 +119,8 @@ export interface BlockDefinition {
   readonly editorStyle?: string | null;
   readonly render?: "none" | "liquid" | "renderer";
   readonly pluginId?: string;
+  /** 区块钩子：锚点区块名 → 位置（`core/post-content` 是整篇正文）。 */
+  readonly blockHooks?: Readonly<Record<string, "before" | "after" | "firstChild" | "lastChild">>;
 }
 
 const richtext = (title: string): AttributeSchema => ({ type: "richtext", title, default: "" });

@@ -20,6 +20,9 @@ import { createAnnouncer } from "./ui/announce";
 import { EditorShell } from "./ui/EditorShell";
 import { createStore, type EditorStore } from "./ui/store";
 import "./editor.css";
+// 外壳的样式要排在画布老样式后面（同优先级时后面的赢）
+import { readPageData } from "./app/data";
+import { mountApp } from "./app/mount";
 
 export type { MountContext } from "./context";
 
@@ -198,6 +201,17 @@ function ensureStylesheet(href: string): () => void {
 
 /** 挂载编辑器；返回卸载函数。定义是异步取的，卸载早于取回时画布不再创建。 */
 export default function mount(element: HTMLElement, context: MountContext): () => void {
+  // 区块编辑页（WordPress 式外壳，文章走 REST）：页面上带 script#np-editor-data
+  const page = readPageData();
+  if (page) {
+    const canvasStyle = element.dataset.npCanvasStyle ?? "";
+    const removeStylesheet = canvasStyle ? ensureStylesheet(canvasStyle) : () => {};
+    const unmount = mountApp(element, context, page, loadDefinitions);
+    return () => {
+      unmount();
+      removeStylesheet();
+    };
+  }
   const selector = element.dataset.npBody ?? "";
   const textarea = selector ? document.querySelector<HTMLTextAreaElement>(selector) : null;
   const inspectorSelector = element.dataset.npInspector ?? "";

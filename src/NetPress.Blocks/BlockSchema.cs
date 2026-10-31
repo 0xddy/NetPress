@@ -128,6 +128,7 @@ public static partial class BlockSchema
             Version = definition.Version,
             Children = block.Children,
             Bindings = block.Bindings,
+            IgnoredHookedBlocks = block.IgnoredHookedBlocks,
         };
     }
 

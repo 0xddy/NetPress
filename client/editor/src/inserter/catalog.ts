@@ -56,17 +56,34 @@ export function catalogItems(definition: BlockDefinition): CatalogItem[] {
   return items;
 }
 
-/** 分类的显示名；没列的分类按原名显示。 */
+/** 分类的显示名（同 WordPress 中文版的区块分类名）；没列的分类按原名显示。 */
 export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
-  text: "文本",
+  text: "文字",
   media: "媒体",
   design: "设计",
-  embed: "嵌入",
+  widgets: "小工具",
   theme: "主题",
-  widgets: "小部件",
+  embed: "嵌入",
 };
 
-const CATEGORY_ORDER = ["text", "media", "design", "theme", "embed", "widgets"];
+/** 核心分类的顺序（同 WP 插入器：文字、媒体、设计、小工具、主题、嵌入）。 */
+const CATEGORY_ORDER = ["text", "media", "design", "widgets", "theme", "embed"];
+
+/**
+ * 区块图标名 → @wordpress/icons 里对应的图标（插入器、预览卡、斜杠菜单画 WP 的线条图标）。
+ * 区块定义沿用规范图标的名字（media、divider……），WP 图标里叫法不同的在这里对上；对不上的由 WpIcon 退回规范图标。
+ */
+const WP_BLOCK_ICONS: Readonly<Record<string, string>> = {
+  media: "image",
+  divider: "separator",
+  package: "group",
+  embed: "globe",
+};
+
+/** 区块图标在插入器里用的名字。 */
+export function blockIcon(icon: string): string {
+  return WP_BLOCK_ICONS[icon] ?? icon;
+}
 
 /** 分类显示名。 */
 export function categoryLabel(category: string): string {

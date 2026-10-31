@@ -78,11 +78,12 @@ public sealed partial class ContentRevisionsTests
         var path = $"/admin/content/post/{linked}";
         await SaveAgainAsync(site, linked, "改过一次");
 
-        // 区块编辑器的版式：侧栏「修订」里的「对比与恢复」；经典编辑器：「发布」框里「修订版本：N 浏览」
+        // 区块编辑页：修订页地址在页面数据里（前端「文章」标签的「修订」行用它）；经典编辑器：「发布」框里「修订版本：N 浏览」
         var edit = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, edit.StatusCode);
-        Assert.Contains($"href=\"/admin/content/post/{linked}/revisions\"", edit.Body, StringComparison.Ordinal);
-        Assert.Contains("对比与恢复", edit.Body, StringComparison.Ordinal);
+        var editorData = JsonDocument.Parse(EditorDataPattern().Match(edit.Body).Groups[1].Value).RootElement;
+        Assert.Equal("/admin/content/post/{id}/revisions", editorData.GetProperty("urls").GetProperty("revisions").GetString());
+        Assert.Equal(linked, editorData.GetProperty("contentId").GetInt64());
         var classic = await site.GetAsync(path + "?editor=classic", site.Admin, Ct);
         Assert.Matches($"修订版本：<strong>[0-9]+</strong></span>\\s*<a href=\"/admin/content/post/{linked}/revisions\">浏览</a>", classic.Body);
         // 编辑器拿到内容类型与 ID（自动保存与服务端预览的上下文）
@@ -166,6 +167,9 @@ public sealed partial class ContentRevisionsTests
 
     [GeneratedRegex("name=\"_handler\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex HandlerPattern();
+
+    [GeneratedRegex("<script type=\"application/json\" id=\"np-editor-data\"[^>]*>(.*?)</script>", RegexOptions.Singleline)]
+    private static partial Regex EditorDataPattern();
 
     [GeneratedRegex("name=\"version\"[^>]*value=\"([0-9]+)\"")]
     private static partial Regex VersionPattern();

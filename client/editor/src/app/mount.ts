@@ -1,0 +1,178 @@
+/**
+ * 区块编辑页（WordPress 式外壳）的挂载：页面上有 script#np-editor-data 时 main.ts 走这里。
+ * 取区块定义与文章（REST），起画布、各状态源、自动保存，再把外壳渲染进挂载点。
+ * 文章新建时是一条空记录，第一次保存后才有 id：那时改地址栏、开自动保存。
+ */
+import { h, render } from "preact";
+import { createAutosave } from "../autosave/autosave";
+import { createCanvas } from "../canvas/create";
+import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
+import type { MountContext } from "../context";
+import { loadPalette } from "../inspector/palette";
+import { createMediaService } from "../media/service";
+import { createPatternService } from "../patterns/service";
+import type { BlockDefinition } from "../schema/definitions";
+import { createAnnouncer } from "../ui/announce";
+import { createStore, type EditorStore } from "../ui/store";
+import { createPluginSupport } from "../main";
+import { App } from "./App";
+import { createNotices } from "./components/Snackbars";
+import type { EditorPageData } from "./data";
+import { createPostStore, emptyPost, loadPost, type PostRecord } from "./post";
+import { createRegionStore, loadRegion } from "./region";
+import { createAutosaveHub, type AppServices } from "./services";
+import { createUiStore } from "./ui";
+
+/** 起好的外壳（测试用）。 */
+export interface MountedApp {
+  readonly services: AppServices;
+  destroy(): void;
+}
+
+/** 用已经取回的定义与文章起外壳（入口与测试共用）。 */
+export function startApp(
+  element: HTMLElement,
+  context: MountContext,
+  data: EditorPageData,
+  definitions: readonly BlockDefinition[],
+  record: PostRecord,
+): MountedApp {
+  // 钩子区块实体化进内容（同 WP 编辑器拿到的内容已插好钩子区块）；正文的根是 core/post-content，区域的根不是锚点
+  const known = new Map(definitions.map((definition) => [definition.name, definition]));
+  record = {
+    ...record,
+    body: materializeHooks(known, record.body, data.region ? null : POST_CONTENT),
+  };
+  const canvasHost = document.createElement("div");
+  const announcer = createAnnouncer(element);
+  const content = { id: record.id, type: data.type.name };
+  const media = createMediaService(context, undefined, record.id);
+  const plugins = createPluginSupport(context, content);
+  const patterns = createPatternService(context, {
+    contentId: record.id,
+    contentType: data.type.name,
+  });
+  const autosave = createAutosaveHub();
+  let store: EditorStore | null = null;
+  let post: AppServices["post"] | null = null;
+  const canvas = createCanvas(canvasHost, {
+    definitions,
+    tree: record.body,
+    media,
+    plugins,
+    patterns,
+    announce: announcer.announce,
+    onTransaction(transaction) {
+      store?.notify(transaction);
+      if (transaction.docChanged) {
+        post?.markBodyChanged();
+        autosave.current?.markChanged();
+      }
+    },
+  });
+  store = createStore(canvas, context, media);
+  const startAutosave = (id: number) => {
+    autosave.current?.destroy();
+    autosave.current = createAutosave({
+      context,
+      content: { id, type: data.type.name },
+      getTree: () => canvas.getTree(),
+      getFields: () => {
+        const current = post!.current();
+        return { title: current.title, excerpt: current.excerpt };
+      },
+      announce: announcer.announce,
+      onState: (saving, ok) =>
+        autosave.set(
+          saving
+            ? { saving: true }
+            : { saving: false, savedAt: ok ? Date.now() : autosave.get().savedAt },
+        ),
+    });
+  };
+  post = data.region
+    ? createRegionStore({
+        context,
+        region: data.region,
+        initial: record,
+        getBody: () => canvas.getTree(),
+      })
+    : createPostStore({
+        context,
+        data,
+        initial: record,
+        getBody: () => canvas.getTree(),
+        onCreated: (created) => {
+          if (created.id !== null) startAutosave(created.id);
+        },
+      });
+  if (record.id !== null && !data.region) startAutosave(record.id);
+  const ui = createUiStore();
+  const services: AppServices = {
+    store,
+    ui,
+    post,
+    data,
+    context,
+    notices: createNotices(),
+    announce: announcer.announce,
+    autosave,
+  };
+  // 外壳渲染进自己的容器：直接渲染进挂载点会让 Preact 认领挂载点里现成的元素（播报区）当根
+  const root = document.createElement("div");
+  root.className = "npe-app-root";
+  element.appendChild(root);
+  render(h(App, { services, canvasHost }), root);
+  void loadPalette(context.apiBase).then((palette) => store?.setPalette(palette));
+  if (record.id === null && data.type.supports.includes("title")) {
+    queueMicrotask(() => element.querySelector<HTMLElement>(".npe-post-title")?.focus());
+  }
+  return {
+    services,
+    destroy() {
+      autosave.current?.destroy();
+      render(null, root);
+      root.remove();
+      canvas.destroy();
+      announcer.destroy();
+    },
+  };
+}
+
+/** 入口：取定义与文章再起外壳；返回卸载函数。 */
+export function mountApp(
+  element: HTMLElement,
+  context: MountContext,
+  data: EditorPageData,
+  loadDefinitions: (apiBase: string) => Promise<readonly BlockDefinition[]>,
+): () => void {
+  let app: MountedApp | null = null;
+  let disposed = false;
+  void (async () => {
+    try {
+      const [definitions, record] = await Promise.all([
+        loadDefinitions(context.apiBase),
+        data.region
+          ? loadRegion(context, data.region)
+          : data.contentId === null
+            ? Promise.resolve(emptyPost(data.type.name))
+            : loadPost(context, data.type.name, data.contentId),
+      ]);
+      if (disposed) return;
+      app = startApp(element, context, data, definitions, record);
+    } catch (error) {
+      if (disposed) return;
+      console.error("[editor] 打开编辑器失败", error);
+      const note = document.createElement("p");
+      note.className = "np-banner np-banner--danger npe-app-error";
+      note.setAttribute("role", "alert");
+      note.textContent = `编辑器没能打开：${error instanceof Error ? error.message : String(error)}`;
+      element.replaceChildren(note);
+    }
+  })();
+  return () => {
+    disposed = true;
+    app?.destroy();
+    app = null;
+  };
+}

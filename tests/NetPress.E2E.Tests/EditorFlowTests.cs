@@ -5,7 +5,8 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 编辑器接进 P05（38 第 4 周），登录一次连着走：在真正的内容编辑页里打字（含中文输入法合成）、保存草稿、重新打开还在；
-/// 再新开一篇，Markdown 粘贴成区块。
+/// 再新开一篇，Markdown 粘贴成区块。43 起外壳照 WordPress 重做：标题是画布里的 contenteditable、
+/// 保存走 REST（不刷新页面），正文的区块树从 REST 与「代码编辑器」看。
 /// </summary>
 public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
 {
@@ -15,13 +16,15 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         Ready();
         await using var session = await SignInAsync();
         var page = session.Page;
-        await page.GotoAsync("/admin/content/post/new?editor=block");
-        await page.FillAsync("#np-edit-title", "编辑器往返");
+        page.SetDefaultTimeout(Timeout);
+        page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
 
-        // —— 步骤：空文档：唯一的空段落带占位；打字、输入法合成「nihao」后落字「你好」，工具条的计数跟着变 ——
+        await OpenBlockEditorAsync(page);
+        await FillTitleAsync(page, "编辑器往返");
+
+        // —— 步骤：空文档：唯一的空段落带占位；打字、输入法合成「nihao」后落字「你好」，文档概览的区块数跟着变 ——
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
-        await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await Assertions.Expect(page.Locator(".npe-doc > .npe-empty")).ToHaveAttributeAsync("data-placeholder", "输入文字，或按 / 插入区块");
+        await Assertions.Expect(page.Locator(".npe-doc > .npe-empty")).ToHaveAttributeAsync("data-placeholder", "输入 / 来选择一个区块");
 
         await canvas.ClickAsync();
         await page.Keyboard.TypeAsync("## 第一节");
@@ -32,19 +35,24 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await cdp.SendAsync("Input.imeSetComposition", new Dictionary<string, object> { ["text"] = "nihao", ["selectionStart"] = 5, ["selectionEnd"] = 5 });
         await cdp.SendAsync("Input.insertText", new Dictionary<string, object> { ["text"] = "你好" });
 
-        await Assertions.Expect(page.Locator(".npe-bar__stats")).ToContainTextAsync("2 个区块", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        // 区块数搬到了左次栏的「文档概览」（列表视图一行一个顶层区块）
+        await page.ClickAsync(".npe-header__overview-toggle");
+        await ExpectVisibleAsync(page.Locator(".npe-lv table[role=treegrid]"));
+        await Assertions.Expect(page.Locator(".npe-lv tr[role=row]")).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        await page.ClickAsync(".npe-header__overview-toggle");
 
         // —— 步骤：保存草稿 ——
-        await page.ClickAsync("button[name=action][value=save]");
-        await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已保存", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await SaveDraftAsync(page);
         Assert.Matches(@"/admin/content/post/\d+$", page.Url);
+        var id = ContentIdOf(page.Url);
 
-        // —— 步骤：重新打开：标题与段落都在，输入法的字在；隐藏字段里是服务端序列化的区块树（非 ASCII 转成 \uXXXX），按 JSON 读 ——
+        // —— 步骤：重新打开：标题与段落都在，输入法的字在；REST 取回来的是服务端存下的区块树 ——
         await page.ReloadAsync();
-        await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await ExpectVisibleAsync(canvas);
+        await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("编辑器往返");
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveTextAsync("第一节");
         await Assertions.Expect(page.Locator(".npe-doc > p").First).ToHaveTextAsync("正文第一段。你好");
-        using (var body = System.Text.Json.JsonDocument.Parse(await page.Locator("#np-edit-body").InputValueAsync()))
+        using (var body = System.Text.Json.JsonDocument.Parse(await FetchBodyAsync(page, id)))
         {
             var blocks = body.RootElement.GetProperty("blocks");
             Assert.Equal("core/heading", blocks[0].GetProperty("type").GetString());
@@ -53,8 +61,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         }
 
         // —— 步骤：新开一篇，往画布派一个带 text/plain 的粘贴事件（无头浏览器没有系统剪贴板）：Markdown 变成区块 ——
-        await page.GotoAsync("/admin/content/post/new?editor=block");
-        await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await OpenBlockEditorAsync(page);
         await canvas.ClickAsync();
 
         await page.EvaluateAsync("""
@@ -69,7 +76,12 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveTextAsync("标题", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
         await Assertions.Expect(page.Locator(".npe-doc > ul > li")).ToHaveCountAsync(2);
         await Assertions.Expect(page.Locator(".npe-doc > blockquote")).ToContainTextAsync("引用");
-        var pasted = await page.Locator("#np-edit-body").InputValueAsync();
-        Assert.Matches(new Regex("\"type\":\"core/list\""), pasted);
+
+        // 还没保存：从「⋮ → 代码编辑器」看编辑器手头的那棵树（新外壳里没有隐藏字段了）
+        await page.ClickAsync(".npe-more-menu button");
+        await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "代码编辑器" }).ClickAsync();
+        var code = page.Locator(".npe-code-editor__body");
+        await ExpectVisibleAsync(code);
+        Assert.Matches(new Regex("\"type\": \"core/list\""), await code.InputValueAsync());
     }
 }

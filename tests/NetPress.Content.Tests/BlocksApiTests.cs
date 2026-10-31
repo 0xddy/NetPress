@@ -67,7 +67,7 @@ public sealed class BlocksApiTests
             new[]
             {
                 "name", "title", "description", "category", "icon", "keywords", "version", "attributes", "content", "supports",
-                "parent", "providesContext", "usesContext", "render", "editor", "editorStyle", "style", "viewModule", "styles", "variations", "pluginId",
+                "parent", "providesContext", "usesContext", "render", "editor", "editorStyle", "style", "viewModule", "styles", "variations", "pluginId", "blockHooks",
             },
             card.EnumerateObject().Select(static p => p.Name));
         Assert.Equal(["event", "showMap"], card.GetProperty("attributes").EnumerateObject().Select(static p => p.Name));
@@ -129,7 +129,8 @@ public sealed class BlocksApiTests
               "viewModule": null,
               "styles": [ { "name": "wide", "label": "宽卡" } ],
               "variations": [],
-              "pluginId": "netpress.tests.acme-plugin"
+              "pluginId": "netpress.tests.acme-plugin",
+              "blockHooks": {}
             }
             """;
         Assert.Equal(Compact(JsonDocument.Parse(expected).RootElement), Compact(card));

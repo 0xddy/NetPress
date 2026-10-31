@@ -1,0 +1,561 @@
+/**
+ * 区块工具栏（照 WordPress 7.1 的 block-editor-block-contextual-toolbar）：浮在当前区块左上方，
+ * 画布往下滚时贴在画布顶上。白底、1px 深色边、圆角 2、高 48，组之间一条 1px 竖线。
+ * 从左到右：（嵌套时左边另挂一个父级选择器）区块图标（点开「变换为 / 包进」）、拖动把手、上移下移（两个 36×20 叠放）
+ * ｜ 这个区块自己的控件（对齐 / 宽度 + 按区块换的那一段）｜ 文字格式（加粗、斜体、链接、更多）｜ 选项 ⋮。
+ * 多选时换成：数量 + 把手 + 移动 ｜ 组合 ｜ 选项。
+ * 键盘：Alt F10 把焦点放进工具栏，← → 在按钮之间走。
+ */
+import type { ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Command, EditorState } from "prosemirror-state";
+import { WpIcon } from "@netpress/editor-sdk";
+import {
+  blockRange,
+  blockSpan,
+  blockTarget,
+  definitionOf,
+  duplicateBlocks,
+  insertParagraph,
+  removeBlocks,
+  selectBlockAt,
+  setBlockAttr,
+  transformBlock,
+  transformOptions,
+  wrapBlocks,
+  type BlockTarget,
+} from "../canvas/blocks";
+import { markDragging } from "../canvas/decorations";
+import { moveBlocksAnimated } from "../canvas/move";
+import type { MenuGroup } from "../app/components/DropdownMenu";
+import type { AttributeSchema } from "../schema/definitions";
+import { px, relativeRect } from "../ui/position";
+import { useEditorState, type EditorStore } from "../ui/store";
+import { BlockFormats } from "./BlockFormats";
+import { copyBlocks, copyBlocksHtml } from "./clipboard";
+import { BlockSegment, type LinkEdit } from "./segments";
+import { ToolbarButton, ToolbarGroup, ToolbarMenu, useToolbarRoving } from "./ToolbarParts";
+import { WpLinkPopover } from "./WpLinkPopover";
+import "./wp-block-tools.css";
+
+/** 工具栏高度与它离区块的距离（同 WP：48 高、margin 8）。 */
+const BAR_HEIGHT = 48;
+const BAR_GAP = 8;
+
+/** 对齐 / 宽度的名字与图标（同 WP 的「更改对齐方式」菜单）。 */
+const ALIGNS: Readonly<Record<string, { readonly label: string; readonly icon: string }>> = {
+  none: { label: "不对齐", icon: "align-none" },
+  left: { label: "左对齐", icon: "align-left" },
+  center: { label: "居中对齐", icon: "align-center" },
+  right: { label: "右对齐", icon: "align-right" },
+  wide: { label: "宽幅", icon: "stretch-wide" },
+  full: { label: "全宽", icon: "stretch-full-width" },
+};
+
+const PLACEMENTS: readonly string[] = ["none", "left", "center", "right"];
+const WIDTHS: readonly string[] = ["wide", "full"];
+
+export interface BlockToolsProps {
+  readonly store: EditorStore;
+  /** 定位用的容器（position: relative 的那一层）。 */
+  readonly container: HTMLElement | null;
+  readonly announce: (text: string) => void;
+  /** 打开「创建样板」（工具栏会随焦点进出卸掉，对话框挂在外壳里）。 */
+  readonly onCreatePattern?:
+    ((span: { readonly from: number; readonly to: number }) => void) | undefined;
+  /** 外面按了 Ctrl K：每按一次加一。 */
+  readonly linkRequest?: number | undefined;
+}
+
+interface Placement {
+  readonly top: number;
+  readonly left: number;
+  /** 贴在画布顶上（区块上方的位置已经滚出去了）。 */
+  readonly sticky: boolean;
+}
+
+/** 区块工具栏。 */
+export function BlockTools(props: BlockToolsProps) {
+  const { store, container, announce } = props;
+  const state = useEditorState(store);
+  const { view, codec } = store.canvas;
+  const range = blockRange(state);
+  const target = range ? null : blockTarget(state);
+  const anchorPos = range ? range.from : target?.pos;
+  const [placement, setPlacement] = useState<Placement | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const roving = useToolbarRoving(root);
+
+  // 画布的滚动容器（工具栏贴顶要知道可见区在哪）
+  const scroller = useMemo(
+    () => container?.closest<HTMLElement>(".npe-app__canvas") ?? null,
+    [container],
+  );
+
+  useLayoutEffect(() => {
+    if (anchorPos === undefined || !container) {
+      setPlacement(null);
+      return;
+    }
+    const measure = () => {
+      const dom = view.nodeDOM(anchorPos);
+      if (!(dom instanceof HTMLElement)) {
+        setPlacement(null);
+        return;
+      }
+      const rect = relativeRect(dom, container);
+      const visibleTop = scroller ? relativeRect(scroller, container).top : 0;
+      const wanted = rect.top - BAR_HEIGHT - BAR_GAP;
+      const sticky = wanted < visibleTop;
+      const next: Placement = { top: sticky ? visibleTop : wanted, left: rect.left, sticky };
+      setPlacement((current) =>
+        current &&
+        current.top === next.top &&
+        current.left === next.left &&
+        current.sticky === next.sticky
+          ? current
+          : next,
+      );
+    };
+    measure();
+    // 滚动时贴顶；侧栏开合、设备预览换宽度时重新量
+    scroller?.addEventListener("scroll", measure);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(container);
+    return () => {
+      scroller?.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
+  }, [state, anchorPos, container, view, scroller]);
+
+  // 每次重画后让工具栏里有一个按钮能用 Tab 停进来
+  useLayoutEffect(() => {
+    roving.sync();
+  });
+
+  // Alt F10：把焦点放进工具栏（同 WP 的「导航到最近的工具栏」）
+  useEffect(() => {
+    if (!container) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.altKey || event.key !== "F10") return;
+      event.preventDefault();
+      roving.focusFirst();
+    };
+    container.addEventListener("keydown", onKey);
+    return () => container.removeEventListener("keydown", onKey);
+  }, [container, roving]);
+
+  if (!placement) return null;
+
+  const run = (command: Command, said?: string) => {
+    if (!command(view.state, view.dispatch, view)) return;
+    view.focus();
+    if (said) announce(said);
+  };
+  const can = (command: Command) => command(view.state);
+  const focus = () => view.focus();
+  const openCreate =
+    store.canvas.patterns.available && props.onCreatePattern
+      ? () => {
+          const span = blockSpan(view.state);
+          if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
+        }
+      : undefined;
+  const copy = async () => {
+    const span = blockSpan(view.state);
+    if (!span) return;
+    announce((await copyBlocks(view, span)) ? "已复制" : "复制不了，请用 Ctrl C");
+    view.focus();
+  };
+  const cut = async () => {
+    const span = blockSpan(view.state);
+    if (!span) return;
+    if (!(await copyBlocks(view, span))) {
+      announce("复制不了，请用 Ctrl X");
+      return;
+    }
+    run(removeBlocks, "已剪切");
+  };
+  const copyHtml = async () => {
+    const span = blockSpan(view.state);
+    if (!span) return;
+    announce((await copyBlocksHtml(store, span)) ? "已复制 HTML" : "复制不了");
+    view.focus();
+  };
+
+  /** 「选项」⋮ 菜单（同 WP 的区块设置菜单，只列我们支持的）。 */
+  const optionGroups = (title: string): readonly MenuGroup[] => [
+    {
+      items: [
+        { id: "copy", label: "复制", shortcut: "Ctrl+C", onSelect: () => void copy() },
+        { id: "cut", label: "剪切", shortcut: "Ctrl+X", onSelect: () => void cut() },
+        {
+          id: "duplicate",
+          label: "创建副本",
+          shortcut: "Ctrl+Shift+D",
+          disabled: !can(duplicateBlocks),
+          onSelect: () => run(duplicateBlocks, "已创建副本"),
+        },
+        {
+          id: "before",
+          label: "在之前添加",
+          shortcut: "Ctrl+Alt+T",
+          disabled: !can(insertParagraph("before")),
+          onSelect: () => run(insertParagraph("before"), "已在前面插入段落"),
+        },
+        {
+          id: "after",
+          label: "在之后添加",
+          shortcut: "Ctrl+Alt+Y",
+          disabled: !can(insertParagraph("after")),
+          onSelect: () => run(insertParagraph("after"), "已在后面插入段落"),
+        },
+      ],
+    },
+    {
+      items: [
+        ...(can(wrapBlocks(codec, "core/group"))
+          ? [
+              {
+                id: "group",
+                label: "组合",
+                onSelect: () => run(wrapBlocks(codec, "core/group"), "已组合"),
+              },
+            ]
+          : []),
+        ...(openCreate ? [{ id: "pattern", label: "创建新样板", onSelect: openCreate }] : []),
+        ...(store.context
+          ? [{ id: "html", label: "复制 HTML", onSelect: () => void copyHtml() }]
+          : []),
+      ],
+    },
+    {
+      items: [
+        {
+          id: "remove",
+          label: "删除",
+          shortcut: "Shift+Alt+Z",
+          destructive: true,
+          onSelect: () => run(removeBlocks, `已删除${title}`),
+        },
+      ],
+    },
+  ];
+
+  const movers = (
+    <div class="npe-wbt__mover-group">
+      <DragHandle store={store} announce={announce} />
+      <div class="npe-wbt__mover">
+        <ToolbarButton
+          label="上移"
+          icon="chevron-up"
+          class="npe-wbt__mover-btn"
+          disabled={!can(moveBlocksAnimated(-1))}
+          accessibleWhenDisabled
+          onClick={() => run(moveBlocksAnimated(-1), "已上移")}
+        />
+        <ToolbarButton
+          label="下移"
+          icon="chevron-down"
+          class="npe-wbt__mover-btn"
+          disabled={!can(moveBlocksAnimated(1))}
+          accessibleWhenDisabled
+          onClick={() => run(moveBlocksAnimated(1), "已下移")}
+        />
+      </div>
+    </div>
+  );
+
+  // 嵌套区块：左边挂一个父级选择器（点它选中父区块）
+  const parent = target && target.depth > 1 ? parentOf(store, target) : null;
+  const label = range ? `已选 ${range.count} 个区块` : "区块工具";
+
+  return (
+    <div
+      class={`npe-wbt-wrap ${placement.sticky ? "is-sticky" : ""}`}
+      style={{ top: px(placement.top), left: px(placement.left) }}
+    >
+      {parent && (
+        <div class="npe-wbt__parent">
+          <ToolbarButton
+            label={`选择${parent.title}`}
+            icon={parent.icon}
+            onClick={() => run(selectBlockAt(parent.pos), `已选中${parent.title}`)}
+          />
+        </div>
+      )}
+      <div
+        class={`npe-wbt ${parent ? "has-parent" : ""}`}
+        role="toolbar"
+        aria-label={label}
+        ref={root}
+        onKeyDown={roving.onKeyDown}
+      >
+        <div class="npe-wbt__bar">
+          {range ? (
+            <>
+              <ToolbarGroup class="npe-wbt__group--block">
+                <span class="npe-wbt__count">{range.count} 个区块</span>
+                {movers}
+              </ToolbarGroup>
+              <ToolbarGroup>
+                <ToolbarButton
+                  label="组合"
+                  icon="group"
+                  disabled={!can(wrapBlocks(codec, "core/group"))}
+                  onClick={() => run(wrapBlocks(codec, "core/group"), "已组合")}
+                />
+              </ToolbarGroup>
+              <ToolbarGroup>
+                <ToolbarMenu
+                  label="选项"
+                  icon="more-vertical"
+                  placement="bottom-end"
+                  groups={() => optionGroups(`${range.count} 个区块`)}
+                  onClose={focus}
+                />
+              </ToolbarGroup>
+            </>
+          ) : (
+            target && (
+              <SingleBlockTools
+                store={store}
+                state={state}
+                target={target}
+                movers={movers}
+                run={run}
+                can={can}
+                announce={announce}
+                optionGroups={optionGroups}
+                linkRequest={props.linkRequest}
+              />
+            )
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 父区块（标题与图标，点了要选中的位置）。 */
+function parentOf(
+  store: EditorStore,
+  target: BlockTarget,
+): { readonly pos: number; readonly title: string; readonly icon: string } | null {
+  const { view, codec } = store.canvas;
+  const $pos = view.state.doc.resolve(target.pos);
+  if ($pos.depth === 0) return null;
+  const pos = $pos.before($pos.depth);
+  const node = view.state.doc.nodeAt(pos);
+  if (!node) return null;
+  const definition = definitionOf(codec, node.type);
+  return { pos, title: definition?.title ?? "父区块", icon: definition?.icon ?? "block-default" };
+}
+
+interface SingleProps {
+  readonly store: EditorStore;
+  readonly state: EditorState;
+  readonly target: BlockTarget;
+  readonly movers: ComponentChildren;
+  readonly run: (command: Command, said?: string) => void;
+  readonly can: (command: Command) => boolean;
+  readonly announce: (text: string) => void;
+  readonly optionGroups: (title: string) => readonly MenuGroup[];
+  readonly linkRequest?: number | undefined;
+}
+
+/** 单个区块的几组控件。 */
+function SingleBlockTools(props: SingleProps) {
+  const { store, target, run, can, announce } = props;
+  const { view, codec } = store.canvas;
+  const definition = definitionOf(codec, target.node.type);
+  const title = definition?.title ?? String(target.node.attrs.type ?? "区块");
+  const icon = definition?.icon ?? "block-default";
+  const focus = () => view.focus();
+
+  // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
+  const [linkEdit, setLinkEdit] = useState<LinkEdit | null>(null);
+  const linkHost = useRef<HTMLDivElement>(null);
+  const targetId = String(target.node.attrs.id ?? target.pos);
+  useEffect(() => setLinkEdit(null), [targetId]);
+
+  // 「变换为 / 包进」
+  const transforms = definition ? transformOptions(codec, target) : [];
+  const wraps = (["core/group", "core/columns"] as const)
+    .map((name) => ({ name, wrapper: codec.definitions.get(name) }))
+    .filter((item) => item.wrapper !== undefined && can(wrapBlocks(codec, item.name)));
+  const switcherGroups: readonly MenuGroup[] = [
+    {
+      label: transforms.length > 0 ? "变换为" : undefined,
+      items: transforms.map((option) => ({
+        id: option.name,
+        label: option.title,
+        icon: option.icon,
+        iconPosition: "leading" as const,
+        radio: true,
+        checked: option.name === definition?.name,
+        onSelect: () => run(transformBlock(codec, option.name), `已变成${option.title}`),
+      })),
+    },
+    {
+      label: wraps.length > 0 ? "包进" : undefined,
+      items: wraps.map((item) => ({
+        id: `wrap:${item.name}`,
+        label: item.wrapper!.title,
+        onSelect: () => run(wrapBlocks(codec, item.name), `已包进${item.wrapper!.title}`),
+      })),
+    },
+  ];
+  const switchable = switcherGroups.some((group) => group.items.length > 0);
+
+  // 对齐 / 宽度：定义里有 align 属性才有
+  const align: AttributeSchema | undefined = definition?.attributes.align;
+  const values = (align?.values ?? []).filter((value) => value in ALIGNS);
+  const current = String(target.node.attrs.align ?? align?.default ?? "none") || "none";
+  const alignItem = (value: string) => ({
+    id: `align:${value}`,
+    label: ALIGNS[value]!.label,
+    radio: true,
+    checked: current === value,
+    onSelect: () => run(setBlockAttr("align", value), `对齐：${ALIGNS[value]!.label}`),
+  });
+  const alignGroups: readonly MenuGroup[] = [
+    { items: values.filter((value) => PLACEMENTS.includes(value)).map(alignItem) },
+    { items: values.filter((value) => WIDTHS.includes(value)).map(alignItem) },
+  ];
+  const hasAlign = alignGroups.some((group) => group.items.length > 0);
+
+  return (
+    <>
+      <ToolbarGroup class="npe-wbt__group--block">
+        {switchable ? (
+          <ToolbarMenu
+            label={`${title}：更改区块类型或样式`}
+            icon={icon}
+            class="npe-wbt__switcher"
+            groups={switcherGroups}
+            onClose={focus}
+          />
+        ) : (
+          <ToolbarButton
+            label={title}
+            icon={icon}
+            class="npe-wbt__switcher-static"
+            disabled
+            accessibleWhenDisabled
+          />
+        )}
+        {props.movers}
+      </ToolbarGroup>
+      <ToolbarGroup class="npe-wbt__group--controls">
+        {hasAlign && (
+          <ToolbarMenu
+            label="更改对齐方式"
+            icon={ALIGNS[current]?.icon ?? "align-none"}
+            groups={alignGroups}
+            onClose={focus}
+          />
+        )}
+        <div class="npe-wbt__slot" ref={linkHost}>
+          {definition && (
+            <BlockSegment
+              store={store}
+              target={target}
+              definition={definition}
+              run={run}
+              can={can}
+              announce={announce}
+              openLink={setLinkEdit}
+            />
+          )}
+        </div>
+        {linkEdit && (
+          <WpLinkPopover
+            store={store}
+            anchor={linkHost.current}
+            label={linkEdit.label}
+            value={linkEdit.value}
+            newTab={linkEdit.newTab}
+            onApply={linkEdit.onApply}
+            onRemove={linkEdit.onRemove}
+            announce={announce}
+            onClose={() => setLinkEdit(null)}
+          />
+        )}
+      </ToolbarGroup>
+      {target.node.inlineContent && (
+        <BlockFormats
+          store={store}
+          state={props.state}
+          linkRequest={props.linkRequest}
+          announce={announce}
+        />
+      )}
+      <ToolbarGroup>
+        <ToolbarMenu
+          label="选项"
+          icon="more-vertical"
+          placement="bottom-end"
+          groups={() => props.optionGroups(title)}
+          onClose={focus}
+        />
+      </ToolbarGroup>
+    </>
+  );
+}
+
+/**
+ * 拖动把手（同 WP：拖动从工具栏的把手开始，区块左边不再挂抓手）。
+ * 自己起一次 HTML5 拖拽：把 ProseMirror 的 dragging 设成当前这一段、move 为真，落在画布里就是「移动」。
+ */
+function DragHandle({
+  store,
+  announce,
+}: {
+  readonly store: EditorStore;
+  readonly announce: (text: string) => void;
+}) {
+  const { view } = store.canvas;
+  const chip = useRef<HTMLElement | null>(null);
+
+  const clear = () => {
+    view.dragging = null;
+    markDragging(view, null);
+    chip.current?.remove();
+    chip.current = null;
+  };
+
+  return (
+    <button
+      type="button"
+      class="npe-wbt__btn npe-wbt__drag"
+      aria-label="拖动"
+      title="拖动"
+      draggable
+      tabIndex={-1}
+      data-npe-tb-item="1"
+      onDragStart={(event) => {
+        const span = blockSpan(view.state);
+        if (!span || !event.dataTransfer) {
+          event.preventDefault();
+          return;
+        }
+        view.dragging = { slice: view.state.doc.slice(span.from, span.to), move: true };
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", "");
+        // 跟着光标的小卡片（同 WP 的 draggable chip）
+        const node = document.createElement("div");
+        node.className = "npe-wbt__chip";
+        node.textContent = span.count > 1 ? `${span.count} 个区块` : "区块";
+        document.body.appendChild(node);
+        chip.current = node;
+        event.dataTransfer.setDragImage(node, 0, 0);
+        markDragging(view, { from: span.from, to: span.to });
+        announce("开始拖动");
+      }}
+      onDragEnd={clear}
+    >
+      <WpIcon name="drag-handle" size={24} />
+    </button>
+  );
+}

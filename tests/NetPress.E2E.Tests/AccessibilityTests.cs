@@ -1,14 +1,13 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
 
 /// <summary>
-/// 无障碍，登录一次连着扫：后台关键页面（仪表盘、内容列表、编辑页、媒体库、菜单、站点设置、主题设置、经典编辑页「发布」框展开）各跑一次 axe；
-/// 区块编辑器的几个状态（内容丰富的文章、检查器「区块」、列表视图、插入器）与修订对比页也各跑一次。
+/// 无障碍，登录一次连着扫：后台关键页面（仪表盘、内容列表、媒体库、菜单、站点设置、主题设置、经典编辑页「发布」框展开）各跑一次 axe；
+/// 区块编辑器的几个状态（已发布的一篇、内容丰富的文章、设置栏「区块」、文档概览的列表视图、插入器、发布前检查）与修订对比页也各跑一次。
 /// 判定线是 critical / serious 为 0；moderate / minor 只列进测试输出，不算失败。
 /// </summary>
 /// <param name="host">夹具。</param>
@@ -19,9 +18,6 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
 
     /// <summary>照 WordPress 后台本身就不满足、不当严重违例的规则。</summary>
     private static readonly HashSet<string> Waived = new(StringComparer.Ordinal) { "link-in-text-block" };
-
-    /// <summary>编辑页地址的匹配式（末尾是内容 ID）。</summary>
-    private const string EditUrlPattern = @"/admin/content/post/(\d+)(?:$|[?#])";
 
     /// <summary>每个状态一段的报告。</summary>
     private readonly StringBuilder _report = new();
@@ -35,6 +31,8 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         Ready();
         await using var session = await SignInAsync();
         var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+        page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
 
         // —— 步骤：编辑页要一条真内容：顺手发一篇；逐页扫 ——
         var title = "E2E 无障碍 " + Guid.NewGuid().ToString("N")[..6];
@@ -45,7 +43,6 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         [
             ("仪表盘", "/admin"),
             ("内容列表", "/admin/content/post"),
-            ("编辑页", editPath),
             ("经典编辑页（新建）", "/admin/content/post/new"),
             ("媒体库", "/admin/media"),
             ("菜单", "/admin/menus"),
@@ -62,6 +59,12 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
             await ScanAsync(page, $"{name}（{path}）");
         }
 
+        // —— 步骤：区块编辑页（刚发的那一篇）：新外壳是整页应用，没有后台页头，等外壳与画布挂好再扫 ——
+        await page.GotoAsync(editPath);
+        await ExpectVisibleAsync(page.Locator(".npe-app"));
+        await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
+        await ScanAsync(page, $"区块编辑页（{editPath}）");
+
         // —— 步骤：经典编辑页「发布」框三个编辑面板都展开（下拉、单选、年月日时分） ——
         await page.GotoAsync("/admin/content/post/new");
         foreach (var summary in await page.Locator("details[data-np-misc] > summary").AllAsync())
@@ -74,13 +77,11 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await ScanAsync(page, "经典编辑页（发布框展开）");
 
         // —— 步骤：内容丰富的文章：粘一段 Markdown（标题、两段、列表、引用、分隔线），再从插入器插表格、图片的空态、多列 ——
-        page.SetDefaultTimeout(Timeout);
         var canvas = page.Locator(".npe-doc[contenteditable=true]");
         var rich = "E2E 无障碍富内容 " + Guid.NewGuid().ToString("N")[..6];
 
-        await page.GotoAsync("/admin/content/post/new?editor=block");
-        await page.FillAsync("#np-edit-title", rich);
-        await ExpectVisibleAsync(canvas);
+        await OpenBlockEditorAsync(page);
+        await FillTitleAsync(page, rich);
         await canvas.ClickAsync();
 
         // 往画布派一个带 text/plain 的粘贴事件（无头浏览器没有系统剪贴板）：一次出标题、两段、列表、引用、分隔线
@@ -112,40 +113,48 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await page.Keyboard.PressAsync("Escape");
         await ScanAsync(page, "编辑页（内容丰富的文章）");
 
-        // —— 步骤：检查器「区块」：点一下段落就选中，右栏显示它的设置 ——
-        var inspector = page.Locator(".npe-insp");
+        // —— 步骤：设置栏的「区块」标签：点一下段落就选中，右栏显示它的设置 ——
         await page.Locator(".npe-doc > p").First.ClickAsync();
-        await ExpectVisibleAsync(inspector);
-        await ExpectTextAsync(inspector, "段落");
-        await ScanAsync(page, "编辑页（检查器「区块」）");
+        await page.Locator(".npe-sidebar__tabs [role=tab]", new PageLocatorOptions { HasText = "区块" }).ClickAsync();
+        var blockTab = page.Locator(".npe-block-tab");
+        await ExpectVisibleAsync(blockTab);
+        await ExpectTextAsync(blockTab, "段落");
+        await ScanAsync(page, "编辑页（设置栏「区块」）");
 
-        // —— 步骤：列表视图 ——
-        var listViewButton = page.Locator(".npe-bar button[aria-label=列表视图]");
-        await listViewButton.ClickAsync();
-        var listView = page.Locator(".npe-lv[role=dialog]");
+        // —— 步骤：文档概览的列表视图 ——
+        await page.ClickAsync(".npe-header__overview-toggle");
+        var listView = page.Locator(".npe-lv");
         await ExpectVisibleAsync(listView);
-        await ScanAsync(page, "编辑页（列表视图）");
-        await listViewButton.ClickAsync();
+        await ScanAsync(page, "编辑页（文档概览 · 列表视图）");
+        await page.ClickAsync(".npe-header__overview-toggle");
         await ExpectCountAsync(listView, 0);
 
         // —— 步骤：插入器面板 ——
-        await page.ClickAsync(".npe-bar button:has-text('插入')");
-        var panel = page.Locator(".npe-ins[role=dialog]");
+        await page.ClickAsync(".npe-header__inserter-toggle");
+        var panel = page.Locator(".npe-ins");
         await ExpectVisibleAsync(panel);
         await ScanAsync(page, "编辑页（插入器）");
-        await page.Keyboard.PressAsync("Escape");
+        await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
         await ExpectCountAsync(panel, 0);
 
+        // —— 步骤：发布前检查（盖住整个右侧设置栏的那个面板） ——
+        await page.ClickAsync(".npe-header__publish");
+        var prePublish = page.Locator(".npe-publish-panel.is-pre");
+        await ExpectVisibleAsync(prePublish);
+        await ScanAsync(page, "编辑页（发布前检查）");
+        await prePublish.Locator(".npe-publish-panel__header-cancel button").ClickAsync();
+        await ExpectCountAsync(prePublish, 0);
+
         // —— 步骤：修订对比页：存两稿，列表才有东西比；右栏的正文是异步取的，等第一行出来再扫 ——
-        await SaveAsync(page);
-        var id = IdFrom(page.Url).ToString(CultureInfo.InvariantCulture);
+        await SaveDraftAsync(page);
+        var id = ContentIdOf(page.Url).ToString(CultureInfo.InvariantCulture);
         await page.ReloadAsync();
         await ExpectVisibleAsync(canvas);
-        await page.FillAsync("#np-edit-title", rich + "（改）");
+        await FillTitleAsync(page, rich + "（改）");
         await page.Locator(".npe-doc > p").First.ClickAsync();
         await page.Keyboard.PressAsync("End");
         await page.Keyboard.TypeAsync("追加的几个字");
-        await SaveAsync(page);
+        await SaveDraftAsync(page);
 
         await page.GotoAsync($"/admin/content/post/{id}/revisions");
         await ExpectVisibleAsync(page.Locator(".npe-revs__table").First);
@@ -156,30 +165,17 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         Report();
     }
 
-    /// <summary>从工具条的「插入」搜一个区块并插进去。</summary>
+    /// <summary>从顶栏的插入器搜一个区块并插进去，插完关掉面板把焦点还给画布。</summary>
     private static async Task InsertAsync(IPage page, string name)
     {
-        await page.ClickAsync(".npe-bar button:has-text('插入')");
-        var panel = page.Locator(".npe-ins[role=dialog]");
-        await Assertions.Expect(panel.Locator("input[aria-label=搜索区块]")).ToBeFocusedAsync();
-        await page.Keyboard.TypeAsync(name);
-        await panel.Locator(".npe-tile", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
+        await page.ClickAsync(".npe-header__inserter-toggle");
+        var panel = page.Locator(".npe-ins");
+        await Assertions.Expect(panel.Locator(".npe-ins-search__input")).ToBeFocusedAsync();
+        // 搜索框是受控输入：一次填进去（同输入法一次上字），别一个字一个字敲
+        await panel.Locator(".npe-ins-search__input").FillAsync(name);
+        await panel.Locator(".npe-ins-item", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
+        await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
         await ExpectCountAsync(panel, 0);
-    }
-
-    /// <summary>点「保存」并等保存成功的吐司。</summary>
-    private static async Task SaveAsync(IPage page)
-    {
-        await page.ClickAsync("button[name=action][value=save]");
-        await ExpectTextAsync(page.Locator(".np-toast"), "已保存");
-    }
-
-    /// <summary>从编辑页地址里取内容 ID。</summary>
-    private static long IdFrom(string url)
-    {
-        var match = Regex.Match(url, EditUrlPattern);
-        Assert.True(match.Success, $"地址里没有内容 ID：{url}");
-        return long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
     }
 
     /// <summary>扫一个状态：跑一次 axe，全部违例记进报告，严重的攒进失败列表。</summary>
@@ -236,9 +232,6 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         output.WriteLine(_report.ToString());
         Assert.Empty(_failures);
     }
-
-    private static Task ExpectVisibleAsync(ILocator locator) =>
-        Assertions.Expect(locator).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
 
     private static Task ExpectTextAsync(ILocator locator, string text) =>
         Assertions.Expect(locator).ToContainTextAsync(text, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });

@@ -1,0 +1,320 @@
+import type { BlockTree } from "@netpress/editor-sdk";
+import { render } from "preact";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createCanvas, type Canvas } from "../canvas/create";
+import type { MountContext } from "../context";
+import { fakeMediaService } from "../media/testing";
+import type { PatternService } from "../patterns/service";
+import { PATTERN_REF_DEFINITION, fakePatternService, patternInfo } from "../patterns/testing";
+import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
+import { docToTree } from "../serialize/json";
+import { createStore } from "../ui/store";
+import { InserterLibrary } from "./InserterLibrary";
+import type { InserterTab } from "../app/ui";
+
+/** 分组加一个「卡片」变体（本地镜像里没有变体）。 */
+const group: BlockDefinition = {
+  ...indexDefinitions(CORE_BLOCKS).get("core/group")!,
+  variations: [
+    {
+      name: "card",
+      title: "卡片",
+      attributes: { tagName: "section", backgroundColor: "primary" },
+      description: "带底色的一块",
+    },
+  ],
+};
+const DEFINITIONS: readonly BlockDefinition[] = [
+  ...CORE_BLOCKS.map((d) => (d.name === "core/group" ? group : d)),
+  PATTERN_REF_DEFINITION,
+];
+
+const CONTEXT: MountContext = {
+  apiBase: "/api/v1",
+  csrf: { header: "X-CSRF", token: "t" },
+  user: { id: 1, name: "admin", capabilities: [] },
+  locale: "zh-CN",
+  page: { url: "/admin", title: "编辑", pluginId: "netpress" },
+};
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** 等进出场动画（usePresence 要等一两帧）。 */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+let mounts: HTMLElement[] = [];
+
+interface SetupOptions {
+  readonly tree?: BlockTree | undefined;
+  readonly at?: number | undefined;
+  readonly patterns?: PatternService | undefined;
+  readonly tab?: InserterTab | undefined;
+  readonly context?: MountContext | null | undefined;
+  readonly canPick?: boolean | undefined;
+}
+
+function setup(options: SetupOptions = {}) {
+  const host = document.createElement("div");
+  const ui = document.createElement("div");
+  document.body.append(host, ui);
+  mounts.push(host, ui);
+  const canvas: Canvas = createCanvas(host, {
+    definitions: DEFINITIONS,
+    tree: options.tree ?? { v: 1, blocks: [] },
+    ...(options.patterns ? { patterns: options.patterns } : {}),
+  });
+  const media = fakeMediaService({ canPick: options.canPick ?? false });
+  const store = createStore(canvas, options.context ?? null, media);
+  let closed = 0;
+  let inserted = 0;
+  const said: string[] = [];
+  let tab: InserterTab = options.tab ?? "blocks";
+  const draw = () =>
+    render(
+      <InserterLibrary
+        store={store}
+        at={options.at}
+        tab={tab}
+        onTab={(next) => {
+          tab = next;
+          draw();
+        }}
+        onClose={() => closed++}
+        announce={(text) => said.push(text)}
+        contentId={7}
+        onInserted={() => inserted++}
+      />,
+      ui,
+    );
+  draw();
+  return { canvas, store, media, ui, said, closed: () => closed, inserted: () => inserted, draw };
+}
+
+afterEach(() => {
+  for (const el of mounts) el.remove();
+  mounts = [];
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+function items(ui: HTMLElement): HTMLButtonElement[] {
+  return [...ui.querySelectorAll<HTMLButtonElement>(".npe-ins-item")];
+}
+
+function titles(ui: HTMLElement): (string | null)[] {
+  return [...ui.querySelectorAll(".npe-ins__panel-title")].map((t) => t.textContent);
+}
+
+function searchBox(ui: HTMLElement): HTMLInputElement {
+  return ui.querySelector<HTMLInputElement>(".npe-ins-search__input")!;
+}
+
+function type(input: HTMLInputElement, value: string) {
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+describe("区块库", () => {
+  it("三个页签、搜索框自动聚焦、按分类分组；点一项插入、记最近使用，面板不关", async () => {
+    const { ui, canvas, said, closed, inserted } = setup();
+    expect([...ui.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual([
+      "区块",
+      "区块样板",
+      "媒体",
+    ]);
+    expect(ui.querySelector('[aria-label="关闭区块插入器"]')).not.toBeNull();
+    expect(document.activeElement).toBe(searchBox(ui));
+    expect(titles(ui)).toEqual(["文字", "媒体", "设计", "嵌入"]);
+
+    type(searchBox(ui), "分隔");
+    await flush();
+    expect(items(ui).map((t) => t.textContent)).toEqual(["分隔线"]);
+    items(ui)[0]!.click();
+    await flush();
+    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks.map((b) => b.type)).toEqual([
+      "core/separator",
+    ]);
+    expect(said).toEqual(["已插入分隔线"]);
+    // 同 WordPress：插完插入器还开着，可以接着插
+    expect(closed()).toBe(0);
+    expect(inserted()).toBe(1);
+    expect(JSON.parse(localStorage.getItem("npe.inserter.recent")!)).toEqual(["core/separator"]);
+
+    const again = setup();
+    expect(titles(again.ui)[0]).toBe("最近使用");
+    type(searchBox(again.ui), "轮播");
+    await flush();
+    expect(again.ui.textContent).toContain("没有叫「轮播」的区块");
+    expect(again.ui.querySelector('a[href="/admin/plugins/add"]')!.textContent).toBe("找插件");
+  });
+
+  it("变体单独一格，插出来带变体属性；悬停出预览卡与画布里的插入线", async () => {
+    const { ui, canvas, said } = setup();
+    type(searchBox(ui), "卡片");
+    await flush();
+    const found = items(ui);
+    expect(found.map((t) => t.textContent)).toEqual(["卡片"]);
+
+    found[0]!.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+    await flush();
+    const card = document.querySelector(".npe-ins-preview")!;
+    expect(card.textContent).toContain("卡片");
+    expect(card.textContent).toContain("带底色的一块");
+    expect(document.querySelector(".npe-ins-indicator")).not.toBeNull();
+
+    found[0]!.click();
+    await flush();
+    const blocks = docToTree(canvas.codec, canvas.view.state.doc).blocks;
+    expect(blocks.map((b) => b.type)).toEqual(["core/group"]);
+    expect(blocks[0]!.attrs).toMatchObject({ tagName: "section", backgroundColor: "primary" });
+    expect(said).toEqual(["已插入卡片"]);
+    expect(document.querySelector(".npe-ins-preview")).toBeNull();
+  });
+
+  it("多列里只能放栏：栏排最前，别的画淡不能点", () => {
+    const { ui } = setup({
+      tree: {
+        v: 1,
+        blocks: [
+          {
+            id: "cs",
+            type: "core/columns",
+            children: [
+              { id: "c1", type: "core/column", children: [{ id: "p", type: "core/paragraph" }] },
+            ],
+          },
+        ],
+      },
+      at: 1,
+    });
+    expect(titles(ui)).toEqual(["在多列里"]);
+    const all = items(ui);
+    expect(all[0]!.textContent).toBe("栏");
+    expect(all[0]!.getAttribute("aria-disabled")).toBeNull();
+    expect(all.slice(1).every((t) => t.getAttribute("aria-disabled") === "true")).toBe(true);
+    expect(ui.textContent).toContain("多列里只能放栏。");
+  });
+
+  it("↓ 从搜索框进第一格，→ 走下一格；Esc 先收分类面板", async () => {
+    const { ui } = setup();
+    const search = searchBox(ui);
+    search.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(items(ui)[0]);
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    expect(document.activeElement).toBe(items(ui)[1]);
+  });
+
+  it("样板页签：分类列表滑出面板插样板；有搜索词时两列列结果", async () => {
+    const patterns = fakePatternService({
+      items: [
+        patternInfo({
+          name: "aurora/hero",
+          title: "首屏",
+          categories: ["featured"],
+          keywords: ["hero"],
+          content: {
+            v: 1,
+            blocks: [
+              {
+                id: "g",
+                type: "core/group",
+                children: [{ id: "h", type: "core/heading", attrs: { text: "欢迎" } }],
+              },
+              { id: "x", type: "acme/slider", attrs: { speed: 3 } },
+            ],
+          },
+        }),
+        patternInfo({ name: "user/12", title: "页脚", source: "user", synced: true, id: 12 }),
+      ],
+      categories: [{ name: "featured", label: "精选", termId: null }],
+    });
+    const { ui, canvas, said } = setup({ patterns, tab: "patterns" });
+    await flush();
+    expect(patterns.calls).toEqual(["list"]);
+    const cats = [...ui.querySelectorAll<HTMLButtonElement>(".npe-ins-cats__tab")];
+    expect(cats.map((c) => c.textContent)).toEqual(["全部", "我的样板", "精选"]);
+
+    cats[0]!.click();
+    await settle();
+    const panel = ui.querySelector(".npe-ins-panel")!;
+    expect(panel.textContent).toContain("全部");
+    expect(panel.textContent).toContain("2 项");
+    // jsdom 没有 IntersectionObserver：不发预览，列顶层区块名
+    expect(panel.querySelector(".npe-ins-pattern__outline")!.textContent).toBe(
+      "分组 · acme/slider",
+    );
+
+    panel.querySelector<HTMLButtonElement>(".npe-ins-pattern")!.click();
+    await flush();
+    const blocks = docToTree(canvas.codec, canvas.view.state.doc).blocks;
+    expect(blocks.map((b) => b.type)).toEqual(["core/group", "acme/slider"]);
+    expect(blocks[0]!.id).not.toBe("g");
+    expect(said).toEqual(["已插入样板「首屏」"]);
+
+    // Esc 收面板
+    ui.querySelector(".npe-ins")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await settle();
+    expect(ui.querySelector(".npe-ins-panel.is-open")).toBeNull();
+
+    // 搜索：两列结果；同步样板插的是一个引用块（列表已经取过，不再取）
+    const again = setup({ patterns, tab: "patterns" });
+    await flush();
+    type(searchBox(again.ui), "页脚");
+    await flush();
+    const grid = again.ui.querySelector(".npe-ins-patterns.is-columns-2")!;
+    const hits = [...grid.querySelectorAll<HTMLButtonElement>(".npe-ins-pattern")];
+    expect(hits).toHaveLength(1);
+    hits[0]!.click();
+    await flush();
+    expect(docToTree(again.canvas.codec, again.canvas.view.state.doc).blocks).toMatchObject([
+      { type: "core/pattern-ref", attrs: { ref: 12 } },
+    ]);
+    expect(again.said).toEqual(["已插入同步样板「页脚」"]);
+    expect(patterns.calls).toEqual(["list"]);
+  });
+
+  it("媒体页签：分类来自媒体库，点一张图插图片区块", async () => {
+    const fetched: string[] = [];
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+      fetched.push(String(input));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: 9,
+                url: "/media/9.png",
+                mimeType: "image/png",
+                title: "封面",
+                alt: "一张封面",
+                fileName: "9.png",
+                width: 800,
+                height: 600,
+                variants: {},
+              },
+            ],
+            total: 1,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+    });
+    const { ui, canvas, said } = setup({ tab: "media", context: CONTEXT });
+    const cats = [...ui.querySelectorAll<HTMLButtonElement>(".npe-ins-cats__tab")];
+    expect(cats.map((c) => c.textContent)).toEqual(["附加的图片", "图片", "视频", "音频"]);
+
+    cats[1]!.click();
+    await settle();
+    expect(fetched.some((url) => url.includes("mime=image%2F"))).toBe(true);
+    const thumb = ui.querySelector<HTMLButtonElement>(".npe-ins-media__item")!;
+    expect(thumb.querySelector("img")!.getAttribute("alt")).toBe("一张封面");
+    thumb.click();
+    await flush();
+    const blocks = docToTree(canvas.codec, canvas.view.state.doc).blocks;
+    expect(blocks.map((b) => b.type)).toEqual(["core/image"]);
+    expect(blocks[0]!.attrs).toMatchObject({ media: 9, src: "/media/9.png", alt: "一张封面" });
+    expect(said).toEqual(["已插入图片"]);
+  });
+});

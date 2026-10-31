@@ -1,0 +1,123 @@
+@* 「外观 → 区域」（42 第 4 周，照 WordPress 站点编辑器的「模板组件」列表）：当前主题（含父主题）声明的区域，一行一个——
+   名称（点开用区块编辑器外壳编辑）、状态（已自定义 N 个区块 / 主题缺省 / 空）、上次修改；行操作「编辑」「清空」（回到主题缺省）。
+   清空是一张 Blazor 命名表单（clear），确认后提交。 *@
+@page "/admin/themes/{Id}/regions"
+@inherits AdminPage
+@using System.Globalization
+@using NetPress.Themes
+@inject RegionAdminService Regions
+@inject IRegionStore Store
+@inject IThemeCatalog Catalog
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>区域 · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="区域" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_rows is null)
+{
+  return;
+}
+<NpPageHeader Title="区域" />
+<p class="pg-regions__intro">区域是主题版面里留给你放区块的位置（侧栏、页脚等）。还没改过的区域显示主题自带的缺省内容。正在编辑：<strong>@_themeName</strong></p>
+<form method="post" @formname="clear" @onsubmit="ClearAsync" id="np-regions-clear">
+  <AntiforgeryToken />
+</form>
+<NpTable Caption="区域" class="pg-regions__table">
+  <Header>
+    <tr>
+      <th scope="col" class="pg-regions__col-name">名称</th>
+      <th scope="col">内容</th>
+      <th scope="col" class="pg-regions__col-date">上次修改</th>
+    </tr>
+  </Header>
+  <ChildContent>
+    @if (_rows.Count == 0)
+    {
+      <NpTableEmpty Columns="3" Title="这个主题没有声明区域。" />
+    }
+    @foreach (var row in _rows)
+    {
+      var edit = AdminPaths.RegionEdit(Id, row.Name);
+      <tr>
+        <td class="pg-regions__col-name">
+          <strong><a href="@edit" data-enhance-nav="false">@row.Label</a></strong>
+          <code class="pg-regions__slug">@row.Name</code>
+          <div class="np-row-actions">
+            <span><a href="@edit" data-enhance-nav="false" aria-label="@("编辑「" + row.Label + "」")">编辑</a></span>
+            @if (row.Saved)
+            {
+              <span><button type="submit" form="np-regions-clear" name="region" value="@row.Name" class="is-danger" data-np-confirm="@("清空「" + row.Label + "」？" + (row.HasDefault ? "会回到主题自带的内容。" : "区域会变成空的。"))">@(row.HasDefault ? "恢复缺省" : "清空")</button></span>
+            }
+          </div>
+        </td>
+        <td>@Describe(row)</td>
+        <td class="pg-regions__col-date">
+          @if (row.UpdatedAt is { } at)
+          {
+            <time datetime="@at.ToString("O")" title="@Clock.Full(at)">@Clock.Brief(at)</time>
+          }
+          else
+          {
+            <span aria-label="没有修改过">—</span>
+          }
+        </td>
+      </tr>
+    }
+  </ChildContent>
+</NpTable>
+
+@code {
+    private IReadOnlyList<RegionRow>? _rows;
+    private string _themeId = "";
+    private string _themeName = "";
+
+    /// <summary>主题 ID；<c>current</c> 是当前启用的主题。</summary>
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+        {
+            return;
+        }
+
+        _themeId = string.Equals(Id, "current", StringComparison.Ordinal) ? Admin.Descriptor.Theme ?? Id : Id;
+        _themeName = Catalog.Find(_themeId)?.Name ?? _themeId;
+        _rows = await Regions.ListAsync(_themeId, Aborted);
+        if (_rows is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    private static string Describe(RegionRow row) => row switch
+    {
+        { Blocks: { } count } => "已自定义，" + count.ToString(CultureInfo.InvariantCulture) + " 个区块",
+        { HasDefault: true } => "主题缺省内容",
+        _ => "空",
+    };
+
+    private async Task ClearAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var region = HttpContext.Request.Form["region"].ToString();
+        if (Regions.Declared(_themeId).Any(r => r.Name == region))
+        {
+            await Store.DeleteAsync(_themeId, region, Aborted);
+            AdminFlash.Success(HttpContext.Response, "区域已恢复。");
+        }
+
+        Navigation.NavigateTo(AdminPaths.Regions(Id));
+    }
+}

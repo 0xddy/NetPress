@@ -25,6 +25,12 @@ internal static class TestPluginPackage
     /// <summary>JS 应用页的模块在包里的路径（装上后出成 <c>/_plugins/{id}/{version}/admin/hello.js</c>）。</summary>
     public const string ModuleEntry = "wwwroot/admin/hello.js";
 
+    /// <summary>钩子区块（42 第 4 周）：<see cref="Build(bool)"/> 要它时包里多一个 <c>blocks/like/block.json</c> 区块，声明钩在整篇正文之后，用 Liquid 渲染。</summary>
+    public const string HookedBlockName = Id + "/like";
+
+    /// <summary>钩子区块前台输出的类名。</summary>
+    public const string HookedBlockClass = "hh-like";
+
     /// <summary>包里的全部条目名（装包前看一眼包布局用）。</summary>
     /// <returns>条目名。</returns>
     public static IReadOnlyList<string> Entries()
@@ -34,9 +40,14 @@ internal static class TestPluginPackage
         return [.. zip.Entries.Select(static e => e.FullName)];
     }
 
-    /// <summary>包内容。</summary>
+    /// <summary>包内容（不带钩子区块）。</summary>
     /// <returns>nupkg 的字节。</returns>
-    public static byte[] Build()
+    public static byte[] Build() => Build(hookedBlock: false);
+
+    /// <summary>包内容。</summary>
+    /// <param name="hookedBlock">带上钩子区块 <see cref="HookedBlockName"/>。</param>
+    /// <returns>nupkg 的字节。</returns>
+    public static byte[] Build(bool hookedBlock)
     {
         var assembly = Path.Combine(RepoPaths.SampleBin, AssemblyFile);
         if (!File.Exists(assembly))
@@ -77,6 +88,21 @@ internal static class TestPluginPackage
             foreach (var (entry, file) in StaticFiles())
             {
                 Add(zip, entry, File.ReadAllBytes(file));
+            }
+
+            if (hookedBlock)
+            {
+                Add(zip, "blocks/like/block.json", Encoding.UTF8.GetBytes($$"""
+                    {
+                      "name": "{{HookedBlockName}}",
+                      "title": "点赞",
+                      "description": "钩在整篇正文之后的示例区块。",
+                      "category": "widgets",
+                      "blockHooks": { "core/post-content": "after" },
+                      "render": "render.liquid"
+                    }
+                    """));
+                Add(zip, "blocks/like/render.liquid", Encoding.UTF8.GetBytes($"<p class=\"{HookedBlockClass}\">点赞这篇</p>"));
             }
 
             Add(zip, Id + ".nuspec", Encoding.UTF8.GetBytes(nuspec));

@@ -15,6 +15,13 @@ public readonly record struct BlockHookArgs(Block Block, BlockDefinition Definit
 /// <param name="Options">这次渲染的选项。</param>
 public readonly record struct BlockUnknownArgs(Block Block, BlockRenderOptions Options);
 
+/// <summary>决定某个锚点上插哪些钩子区块时，<see cref="BlockHooks.Hooked"/> 收到的参数。</summary>
+/// <param name="Position">位置。</param>
+/// <param name="AnchorType">锚点区块名（整篇正文是 <see cref="BlockHookAnchors.PostContent"/>）。</param>
+/// <param name="Anchor">锚点区块；整篇正文为 <see langword="null"/>。</param>
+/// <param name="Options">这次渲染的选项（上下文里有当前内容）。</param>
+public readonly record struct BlockHookedArgs(BlockHookPosition Position, string AnchorType, Block? Anchor, BlockRenderOptions Options);
+
 /// <summary>
 /// 区块渲染管线的钩子（18「渲染管线」）：解析 → <see cref="Attributes"/> → 上下文 → 缓存 / <see cref="Takeover"/> → 渲染 → 包装 → <see cref="Rendered"/> → 资源。
 /// </summary>
@@ -36,6 +43,12 @@ public static class BlockHooks
 
     /// <summary>渲染后（按区块类型分键）：改这一块的 HTML（加包装、加追踪属性）。同步、热路径，别在这里做 I/O。相当于 WordPress 的 <c>render_block</c>。</summary>
     public static readonly KeyedFilterHook<Html, BlockHookArgs> Rendered = new("blocks.rendered");
+
+    /// <summary>
+    /// 钩子区块：某个锚点的某个位置上要自动插的区块名（来自各定义的 <see cref="BlockDefinition.BlockHooks"/>，已去掉锚点忽略表里的）；
+    /// 插件可以按上下文增删（只在某类内容里插、某些页面不插）。同步、热路径。相当于 WordPress 的 <c>hooked_block_types</c>。
+    /// </summary>
+    public static readonly FilterHook<IReadOnlyList<string>, BlockHookedArgs> Hooked = new("blocks.hooked");
 
     /// <summary>没有定义的区块类型：缺省前台什么都不输出；插件可以给占位或按旧格式渲染。</summary>
     public static readonly FilterHook<Html, BlockUnknownArgs> Unknown = new("blocks.unknown");

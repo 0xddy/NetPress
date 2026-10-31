@@ -65,6 +65,13 @@ internal static class BlockMappers
                 Description = v.Description,
             })],
             PluginId = definition.PluginId,
+            BlockHooks = definition.BlockHooks.ToDictionary(static h => h.Key, static h => h.Value switch
+            {
+                BlockHookPosition.Before => "before",
+                BlockHookPosition.After => "after",
+                BlockHookPosition.FirstChild => "firstChild",
+                _ => "lastChild",
+            }, StringComparer.Ordinal),
         };
     }
 

@@ -48,9 +48,9 @@ describe("sendToEditor", () => {
   });
 
   it("链接到自定义 URL：href 是填的那个", () => {
-    expect(sendToEditor({ ...IMAGE, link: "custom", linkUrl: "https://example.com/a?b=1&c=2" })).toContain(
-      '<a href="https://example.com/a?b=1&amp;c=2">',
-    );
+    expect(
+      sendToEditor({ ...IMAGE, link: "custom", linkUrl: "https://example.com/a?b=1&c=2" }),
+    ).toContain('<a href="https://example.com/a?b=1&amp;c=2">');
     // 附件页面（post）：地址在 linkUrl 里
     expect(sendToEditor({ ...IMAGE, link: "post", linkUrl: "/attachment/cover" })).toContain(
       '<a href="/attachment/cover"><img ',

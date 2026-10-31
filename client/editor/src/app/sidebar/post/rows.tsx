@@ -1,0 +1,466 @@
+/**
+ * 「文章」标签里的那一行行（照 WordPress 的 editor-post-panel__row）：左边 38% 宽的标签，右边一个主题色文字按钮，
+ * 点开一个停在侧栏左边（left-start，距 36）的弹出层——标题 + × 加各自的内容：
+ * 状态与可见性、发布时间、别名、作者、模板、讨论、父级、排序。改动都走 `app.post.edit(...)`，不立刻保存。
+ */
+import type { ComponentChildren } from "preact";
+import { useRef, useState } from "preact/hooks";
+import { WpIcon } from "@netpress/editor-sdk";
+import { Button } from "../../components/Button";
+import { Popover } from "../../components/Popover";
+import { useApp, usePost, type AppServices } from "../../services";
+import {
+  CheckboxControl,
+  PopoverHeader,
+  RadioControl,
+  SelectControl,
+  TextControl,
+  ToggleGroupControl,
+} from "../controls/controls";
+import { DateTimePicker } from "./DateTimePicker";
+import {
+  STATUS_INFO,
+  STATUS_ORDER,
+  cleanForSlug,
+  decodeSlug,
+  fromZoned,
+  is12Hour,
+  permalinkPreview,
+  safeZone,
+  scheduleLabel,
+  statusLabel,
+  zonedParts,
+} from "./format";
+
+/** 弹出层离侧栏的距离（同 WP 的 offset 36）。 */
+const OFFSET = 36;
+
+export interface PostRowProps {
+  readonly label: string;
+  /** 按钮上的文字。 */
+  readonly value: string;
+  /** 按钮文字前的小图标（状态那一行）。 */
+  readonly icon?: string | undefined;
+  /** 弹出层的标题。 */
+  readonly title: string;
+  /** 弹出层标题行右边的动作（发布那一行的「现在」）。 */
+  readonly actions?: ((close: () => void) => ComponentChildren) | undefined;
+  readonly width?: number | undefined;
+  readonly children: (close: () => void) => ComponentChildren;
+}
+
+/** 一行：标签 + 值按钮 + 弹出层。 */
+export function PostRow({
+  label,
+  value,
+  icon,
+  title,
+  actions,
+  width = 320,
+  children,
+}: PostRowProps) {
+  const [open, setOpen] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const close = () => setOpen(false);
+  return (
+    <div class="npe-post-row">
+      <span class="npe-post-row__label">{label}</span>
+      <div class="npe-post-row__control" ref={host}>
+        <Button
+          variant="tertiary"
+          icon={icon}
+          iconSize={20}
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {value}
+        </Button>
+        {open && (
+          <Popover
+            anchor={host.current?.querySelector("button") ?? null}
+            placement="left-start"
+            offset={OFFSET}
+            onClose={close}
+            width={width}
+            role="dialog"
+            label={title}
+          >
+            <div class="npe-sb-popover-body">
+              <PopoverHeader title={title} onClose={close} actions={actions?.(close)} />
+              {children(close)}
+            </div>
+          </Popover>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 一天的毫秒数。 */
+const DAY = 86400000;
+
+/** 状态与可见性。 */
+export function StatusRow() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  const info = STATUS_INFO[post.status];
+  const canPublish = app.data.can.publish;
+  const sticky = app.data.type.supports.includes("sticky");
+  const options = STATUS_ORDER.filter(
+    (status) => canPublish || status === "draft" || status === "pending",
+  ).map((status) => ({
+    value: status,
+    label: STATUS_INFO[status]?.label ?? status,
+    description: STATUS_INFO[status]?.description,
+  }));
+  /** 换状态：计划要有将来的时间，发布要把将来的时间清掉，私密与密码互斥。 */
+  const pick = (status: string) => {
+    if (status === "scheduled") {
+      const at = post.publishedAt ? Date.parse(post.publishedAt) : Number.NaN;
+      const future = Number.isFinite(at) && at > Date.now();
+      app.post.edit({
+        status,
+        ...(future ? {} : { publishedAt: new Date(Date.now() + DAY).toISOString() }),
+      });
+      return;
+    }
+    if (status === "published") {
+      const at = post.publishedAt ? Date.parse(post.publishedAt) : Number.NaN;
+      app.post.edit({
+        status,
+        ...(Number.isFinite(at) && at > Date.now() ? { publishedAt: null } : {}),
+      });
+      return;
+    }
+    if (status === "private") {
+      app.post.edit({ status, password: null });
+      return;
+    }
+    app.post.edit({ status });
+  };
+  return (
+    <PostRow
+      label="状态"
+      value={statusLabel(post.status)}
+      icon={info?.icon ?? "drafts"}
+      title="状态与可见性"
+    >
+      {() => (
+        <>
+          <RadioControl
+            label="状态"
+            options={options}
+            selected={post.status}
+            onChange={pick}
+            class="npe-post-status__options"
+          />
+          {canPublish && (
+            <div class="npe-post-status__section">
+              <CheckboxControl
+                label="密码保护"
+                help="仅对知道密码的人可见。"
+                checked={post.password !== null}
+                onChange={(checked) =>
+                  app.post.edit(
+                    checked
+                      ? {
+                          password: "",
+                          ...(post.status === "private" ? { status: "published" } : {}),
+                        }
+                      : { password: null },
+                  )
+                }
+              />
+              {post.password !== null && (
+                <TextControl
+                  class="npe-post-status__password"
+                  label="密码"
+                  value={post.password}
+                  placeholder="请使用安全的密码"
+                  onChange={(password) => app.post.edit({ password })}
+                />
+              )}
+            </div>
+          )}
+          {sticky && (
+            <div class="npe-post-status__section">
+              <CheckboxControl
+                label="置顶"
+                help="将此文章在博客中置顶。"
+                checked={post.sticky}
+                onChange={(checked) => app.post.edit({ sticky: checked })}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </PostRow>
+  );
+}
+
+/** 发布时间。 */
+export function ScheduleRow() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  const zone = safeZone(app.data.site.timeZone);
+  const parts = zonedParts(post.publishedAt ? new Date(post.publishedAt) : new Date(), zone);
+  return (
+    <PostRow
+      label="发布"
+      value={scheduleLabel(post.publishedAt, zone)}
+      title="发布"
+      actions={() => (
+        <Button
+          variant="tertiary"
+          size="small"
+          disabled={post.publishedAt === null}
+          onClick={() => app.post.edit({ publishedAt: null })}
+        >
+          现在
+        </Button>
+      )}
+    >
+      {() => (
+        <DateTimePicker
+          value={parts}
+          weekStart={app.data.site.weekStart}
+          twelveHour={is12Hour(app.data.site.timeFormat)}
+          onChange={(next) => app.post.edit({ publishedAt: fromZoned(next, zone).toISOString() })}
+        />
+      )}
+    </PostRow>
+  );
+}
+
+/** 别名（固定链接的最后一段）。 */
+export function SlugRow() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  const slug = decodeSlug(post.slug) || cleanForSlug(post.title) || "";
+  const link = permalinkPreview(app.data.permalink, slug);
+  return (
+    <PostRow label="别名" value={`/${slug}`} title="别名">
+      {() => (
+        <>
+          <p class="npe-sb-help npe-post-slug__help">自定义固定链接的最后部分。</p>
+          <TextControl
+            label="别名"
+            hideLabel
+            value={slug}
+            onChange={(value) => app.post.edit({ slug: value })}
+            onBlur={(value) => app.post.edit({ slug: cleanForSlug(value) })}
+          />
+          {link && (
+            <p class="npe-post-slug__link">
+              固定链接：
+              <br />
+              <a href={link} target="_blank" rel="noopener">
+                {link}
+              </a>
+            </p>
+          )}
+        </>
+      )}
+    </PostRow>
+  );
+}
+
+/** 作者。 */
+export function AuthorRow() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  const authors = app.data.authors;
+  const current = authors.find((author) => author.id === post.authorId);
+  return (
+    <PostRow label="作者" value={current?.name ?? "（未指定）"} title="作者">
+      {() => (
+        <SelectControl
+          label="作者"
+          hideLabel
+          value={post.authorId === null ? "" : String(post.authorId)}
+          options={authors.map((author) => ({ value: String(author.id), label: author.name }))}
+          onChange={(value) => app.post.edit({ authorId: value === "" ? null : Number(value) })}
+        />
+      )}
+    </PostRow>
+  );
+}
+
+/** 模板。 */
+export function TemplateRow() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  const templates = app.data.templates;
+  const value = post.template ?? "default";
+  const current = templates.find((template) => template.value === value);
+  return (
+    <PostRow label="模板" value={current?.label ?? value} title="模板">
+      {() => (
+        <SelectControl
+          label="模板"
+          hideLabel
+          value={value}
+          options={templates.map((template) => ({
+            value: template.value,
+            label: template.label,
+          }))}
+          onChange={(next) => app.post.edit({ template: next === "default" ? null : next })}
+        />
+      )}
+    </PostRow>
+  );
+}
+
+/** 讨论（评论开不开）。 */
+export function DiscussionRow() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  return (
+    <PostRow label="讨论" value={post.commentsOpen ? "开放" : "已关闭"} title="讨论">
+      {() => (
+        <ToggleGroupControl
+          label="评论"
+          hideLabel={false}
+          isBlock
+          value={post.commentsOpen ? "open" : "closed"}
+          options={[
+            { value: "open", label: "开放" },
+            { value: "closed", label: "已关闭" },
+          ]}
+          onChange={(value) => app.post.edit({ commentsOpen: value === "open" })}
+        />
+      )}
+    </PostRow>
+  );
+}
+
+/** 父级（层级类型）。 */
+export function ParentRow() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  const parents = app.data.parents ?? [];
+  const current = parents.find((parent) => parent.id === post.parentId);
+  return (
+    <PostRow label="父级" value={current?.title ?? "（无父级）"} title="父级">
+      {() => (
+        <SelectControl
+          label="父级"
+          hideLabel
+          value={post.parentId === null ? "" : String(post.parentId)}
+          options={[
+            { value: "", label: "（无父级）" },
+            ...parents.map((parent) => ({
+              value: String(parent.id),
+              label: `${" ".repeat(parent.depth * 3)}${parent.title}`,
+            })),
+          ]}
+          onChange={(value) => app.post.edit({ parentId: value === "" ? null : Number(value) })}
+        />
+      )}
+    </PostRow>
+  );
+}
+
+/** 排序。 */
+export function OrderRow() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  return (
+    <PostRow label="排序" value={String(post.sortOrder)} title="排序" width={248}>
+      {() => (
+        <TextControl
+          label="排序"
+          hideLabel
+          type="number"
+          value={String(post.sortOrder)}
+          onChange={(value) => app.post.edit({ sortOrder: Number(value) || 0 })}
+          help="数字小的排在前面。"
+        />
+      )}
+    </PostRow>
+  );
+}
+
+/** 这个类型支持的那几行（按 WP 的顺序）。 */
+export function PostRows({ app }: { readonly app: AppServices }) {
+  const supports = app.data.type.supports;
+  return (
+    <div class="npe-post-rows">
+      <StatusRow />
+      <ScheduleRow />
+      {app.data.permalink && <SlugRow />}
+      {supports.includes("author") && app.data.can.editOthers && app.data.authors.length > 0 && (
+        <AuthorRow />
+      )}
+      {app.data.templates.length > 0 && <TemplateRow />}
+      {supports.includes("comments") && <DiscussionRow />}
+      {supports.includes("hierarchy") && (app.data.parents?.length ?? 0) > 0 && <ParentRow />}
+      {supports.includes("ordering") && <OrderRow />}
+    </div>
+  );
+}
+
+/**
+ * 可见性（同 WP 的 PostVisibility：公开 / 私密 / 密码保护）：发布前检查里用。
+ * 映射到我们的状态与密码——私密 = status private，密码保护 = 有 password。
+ */
+export function VisibilityControl() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  const value =
+    post.status === "private" ? "private" : post.password !== null ? "password" : "public";
+  const pick = (next: string) => {
+    if (next === "private") {
+      app.post.edit({ status: "private", password: null });
+      return;
+    }
+    if (next === "password") {
+      app.post.edit({
+        password: post.password ?? "",
+        ...(post.status === "private" ? { status: "published" } : {}),
+      });
+      return;
+    }
+    app.post.edit({
+      password: null,
+      ...(post.status === "private" ? { status: "published" } : {}),
+    });
+  };
+  return (
+    <>
+      <RadioControl
+        label="可见性"
+        options={[
+          { value: "public", label: "公开", description: "所有人可见。" },
+          { value: "private", label: "私密", description: "只有站点管理员和编辑可见。" },
+          { value: "password", label: "密码保护", description: "仅对知道密码的人可见。" },
+        ]}
+        selected={value}
+        onChange={pick}
+      />
+      {value === "password" && (
+        <TextControl
+          class="npe-post-status__password"
+          label="密码"
+          value={post.password ?? ""}
+          placeholder="请使用安全的密码"
+          onChange={(password) => app.post.edit({ password })}
+        />
+      )}
+    </>
+  );
+}
+
+/** 状态那一行的小图标（发布面板的摘要也用）。 */
+export function StatusIcon({ status }: { readonly status: string }) {
+  return <WpIcon name={STATUS_INFO[status]?.icon ?? "drafts"} size={20} />;
+}

@@ -14,6 +14,37 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-31 · 阶段 8 第 4 周：区块钩子与区域编辑；区块编辑器照 WordPress 7.1 重做（43）</h2>
+<p>用户 2026-10-26：「做第四周，顺带把复刻 WordPress 的块编辑器重做了吧，需要先看 WP 是怎么做的……搞明白后才开始动手。」研究结论与方案写在 <a href="43-block-editor-wp.html">43</a>；当天主管做了外壳、基础部件与第 4 周服务端，四个执行者并行做四块，会话被周限额打断；2026-10-31 用户：「将之前这个未完成的任务继续完成」——认领现场（服务端未提交的改动、四个 worktree 里的半成品）续做到门禁与提交。</p>
+
+<h3>验收对照（42 §三 第 4 周、43 §四）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>结果</th></tr>
+  <tr><td>启用插件后每篇文章正文之后自动出它的区块，单篇里删掉后不再出</td><td>通过：E2E <code>BlockHooksRegionFlowTests</code> 装一个 block.json 里声明 <code>"blockHooks": { "core/post-content": "after" }</code> 的插件包，新建文章时画布末尾已经是它的服务端预览（实体化并记进忽略表），发布后前台正文之后只出一次；重开编辑页删掉再「保存」，前台不再出。服务端一条场景 <code>BlockHooksRegionTests</code>：标题前面的徽章、分组里第一个的注记、正文末尾的点赞按位置插进，忽略表里的不插，<code>blocks.hooked</code> 把页面上的点赞去掉，REST 往返带忽略表、定义带 <code>blockHooks</code>，<code>block.json</code> 也认 <code>first_child</code></td></tr>
+  <tr><td>页脚区域在后台改完前台即变</td><td>通过：同一条 E2E 在「外观 → 区域」点开页脚区块，同一个编辑器外壳里写一段、顶栏「保存」，前台页脚即变；列表里「已自定义，1 个区块」，恢复缺省后前台又没了。服务端：子主题给父主题的区域声明 <code>regionDefaults</code>，没存过出缺省样板，经 REST 存了换成存的，删了回到缺省</td></tr>
+  <tr><td>1440×900 逐状态对照参考站</td><td>各块执行者对照过自己那块，主管复核五个状态并修两处（正文居中、发布面板位置）；关键尺寸见 43 §五 2。动画按数值实现，没逐项录屏对照</td></tr>
+  <tr><td>保存 / 发布 / 更新不刷新页面，冲突对话框，自动保存</td><td>通过：文章走内容 REST（<code>app/post.ts</code>），E2E 的 EditorFlow / PublishFlow / EditorRevisions 改写到新外壳后全过</td></tr>
+</table></div>
+
+<h3>做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>块</th><th>内容</th></tr>
+  <tr><td>SDK</td><td><code>BlockDefinition.BlockHooks</code> 与 <code>BlockDefinitionBuilder.Hook</code>、<code>BlockHookPosition</code>、<code>BlockHookAnchors.PostContent</code>、<code>Block.IgnoredHookedBlocks</code> / <code>BlockTree.IgnoredHookedBlocks</code>、<code>BlockRenderOptions.HookAnchor</code>、<code>BlockHooks.Hooked</code> 与 <code>BlockHookedArgs</code>、<code>ThemeManifest.RegionDefaults</code>（docs/reference 重新生成：63 个钩子）</td></tr>
+  <tr><td>区块子系统</td><td><code>HookedBlocks</code>（索引 + 树变换，渲染前插、单块预览只展开子级）、<code>BlockManifest.BlockHooks</code> 的读取与校验、清洗与复制处带忽略表、REST 定义带 <code>blockHooks</code></td></tr>
+  <tr><td>主题子系统</td><td><code>ThemeRuntime.RegionContentAsync</code> / <code>RegionDefault</code>（沿主题链找存过的、再退到 <code>regionDefaults</code> 的样板）；清单校验允许子主题给父主题的区域写缺省；区域 REST 认父主题声明的区域；正文渲染以 <code>core/post-content</code> 为锚点</td></tr>
+  <tr><td>后台</td><td>「外观 → 区域」列表页（<code>RegionsPage</code>、<code>RegionAdminService</code>）与区域编辑页（<code>RegionEditorPage</code>，<code>BlockEditorPage.WriteRegion</code>）；菜单「区域」指过去，「主题设置 → 区域」多「用区块编辑器编辑」；内容编辑页只有区块模式走外壳，<code>mode=text</code> 提交失败回经典编辑器（<code>ContentEditService.ForRebuild</code>）</td></tr>
+  <tr><td>编辑器</td><td>照 WordPress 7.1 重做的外壳与四块（43 §五 1）；钩子区块实体化与「插件」面板；区域模式；editor-sdk 的 <code>Block</code> / <code>BlockTree</code> 多 <code>ignoredHookedBlocks</code>，编解码往返</td></tr>
+  <tr><td>测试</td><td>Content <code>BlockHooksRegionTests</code>；Admin 的内容编辑 / 修订 / 主题设置测试改成断言页面数据（<code>script#np-editor-data</code>）与经典编辑器，主题设置多「外观 → 区域」一步；E2E 新增 <code>BlockHooksRegionFlowTests</code>，编辑器相关用例改写到新外壳；editor vitest 从 463 到 487</td></tr>
+  <tr><td>坑</td><td>区块编辑页改成前端应用后，表单 POST 失败时纯文本模式没有页面可回——按「每行一段」转成 HTML 回经典编辑器；画布套着主题样式表，主题给 p / h2 写死的外边距会盖掉居中的 auto 外边距，要像 WordPress 的 is-layout-constrained 一样加 !important；子主题继承父主题的区域：清单校验与区域 REST 都得沿主题链走；WordPress 式列表的行操作悬停才出，Playwright 要先 Hover；会话被周限额打断时 worktree 里未提交的半成品会丢在原地——续做先 <code>git status</code> 认领，执行者要勤提交 WIP</td></tr>
+</table></div>
+
+<p>收尾补了两项浏览器回归。区块侧栏的展开箭头改为距右侧 16px 并垂直居中，移除旧折叠组件压在控件上方的标题下边框，保留面板分隔线与内容留白。插入器搜索框等进入可见区域后再自动聚焦，解决零宽侧栏提前聚焦时 Chromium 快速中文输入字序颠倒的问题，恢复普通受控输入。E2E 直接逐字输入「分隔」，检查字序、光标位置和清空操作。</p>
+
+<p>门禁通过。Release 构建 0 警告、0 错误，Debug 与 Release 各 683 项测试中 648 项通过、35 项按环境开关跳过（E2E 32 项、基准 3 项）。设置 <code>NETPRESS_E2E=1</code> 后正式 E2E 32/32 通过，包含命令行安装临时站点、真实宿主、无障碍扫描、区块钩子、区域编辑、侧栏布局和快速中文搜索。临时截图用例已移除。<code>dotnet format --verify-no-changes</code> 通过，CLI 帮助命令冒烟通过。客户端 editor 487/487、npui 230/230 通过，TypeScript、ESLint、Stylelint 与编辑器 Prettier 检查通过。日志和修正后的侧栏截图保存在 <code>artifacts/week4-final/</code>。</p>
+
+<h3>下一步</h3>
+<p>42 第 5 周继续做 OAuth、能力描述、MCP。编辑器与 WordPress 的剩余差异记录在 43 §五 3，留到后续打磨。第 6 周 i18n 已在 main 的 95d0df7 单独完成，采用中文源语言。本次交付位于 week4-editor，后续合并时需同步新增编辑器文案的翻译。</p>
+
 <h2>2026-10-26 · 阶段 8 第 3 周：区块上下文、查询循环与绑定</h2>
 <p>用户：「你说的区块上下文这些是区块编辑器吗？如果不是就继续做，因为区块编辑器后面需要按照 WordPress 的样子重新改（架构上可能没问题，只是后台样式交互需要改）。」答：大头不在编辑器里——上下文怎么往下传、查询循环怎么在前台渲染、绑定的数据源注册表都是服务端的事；编辑器侧只要能插、能配属性，现成的「属性 schema 自动出控件」加服务端预览就够。于是这一周服务端做全，编辑器只做最小改动，把「编辑器以后照 WordPress 重做、这几周不打磨编辑器界面」记进 <a href="42-ecosystem-phase8.html">42</a> §二。</p>
 

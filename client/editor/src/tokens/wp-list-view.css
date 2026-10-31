@@ -1,0 +1,45 @@
+/*
+ * 文档概览（列表视图 / 大纲）的令牌：取 WordPress 7.1 的 block-editor-list-view-*、block-draggable-chip、
+ * document-outline 与 editor-list-view-sidebar 的数值（wp-includes/css/dist/block-editor|editor/style.css 与实测，
+ * 见 docs/plan/43-block-editor-wp.html 第 6 节）。只放列表视图自己的；通用的颜色、圆角、层级在 wp.css。
+ */
+:root {
+  /* 尺寸 */
+  --npa-wp-lv-row: 32px;
+  --npa-wp-lv-expander: 24px;
+  --npa-wp-lv-menu-cell: 28px;
+  --npa-wp-lv-gutter: 4px;
+  --npa-wp-lv-image: 18px;
+  --npa-wp-lv-anchor-max: min(110px, 40%);
+
+  /* 颜色 */
+  --npa-wp-lv-branch: color-mix(in srgb, #3858e9 4%, transparent);
+  --npa-wp-lv-drop-preview: color-mix(in srgb, #3858e9 9%, transparent);
+  --npa-wp-lv-anchor-bg: #f0f0f0;
+  --npa-wp-lv-anchor-text: #2f2f2f;
+  --npa-wp-lv-anchor-bg-selected: rgb(0 0 0 / 30%);
+  --npa-wp-lv-chip-bg: #1e1e1e;
+
+  /* 描边与阴影 */
+  --npa-wp-lv-ring-focus: inset 0 0 0 1.5px #3858e9;
+  --npa-wp-lv-ring-focus-selected: inset 0 0 0 1px #fff, 0 0 0 1.5px #3858e9;
+  --npa-wp-lv-chip-shadow:
+    0 1px 2px rgb(0 0 0 / 5%), 0 2px 3px rgb(0 0 0 / 4%), 0 6px 6px rgb(0 0 0 / 3%),
+    0 8px 8px rgb(0 0 0 / 2%);
+
+  /* 圆角 */
+  --npa-wp-lv-r-image: 1px;
+
+  /* 动画：行出现淡入、展开箭头旋转、拖动时让位、焦点框 */
+  --npa-wp-lv-fade: 80ms;
+  --npa-wp-lv-expand: 0.2s;
+  --npa-wp-lv-displace: 0.2s;
+  --npa-wp-lv-focus-ring: 0.1s;
+
+  /* 大纲 */
+  --npa-wp-outline-level-bg: #ddd;
+  --npa-wp-outline-level-invalid: #f0b849;
+  --npa-wp-outline-emdash: #ddd;
+  --npa-wp-outline-r-level: 3px;
+  --npa-wp-outline-stat-label: 90px;
+}

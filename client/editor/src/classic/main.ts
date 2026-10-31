@@ -163,7 +163,9 @@ class ClassicEditor {
           Tab: indent,
           "Shift-Tab": outdent,
           "Shift-Enter": (state, dispatch) => {
-            dispatch?.(state.tr.replaceSelectionWith(schema.nodes["hard_break"]!.create()).scrollIntoView());
+            dispatch?.(
+              state.tr.replaceSelectionWith(schema.nodes["hard_break"]!.create()).scrollIntoView(),
+            );
             return true;
           },
         }),
@@ -172,7 +174,12 @@ class ClassicEditor {
     });
     return new EditorView(this.surface, {
       state,
-      attributes: { class: "npc-content", role: "textbox", "aria-multiline": "true", "aria-label": "正文" },
+      attributes: {
+        class: "npc-content",
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": "正文",
+      },
       transformPastedHTML: (html) => (this.pastePlain ? escapeText(stripTags(html)) : html),
       dispatchTransaction: (tr) => {
         const view = this.view;
@@ -312,23 +319,40 @@ class ClassicEditor {
 
   private onCommand(name: string): void {
     switch (name) {
-      case "bold": return this.run(mark("strong"));
-      case "italic": return this.run(mark("em"));
-      case "strike": return this.run(mark("del"));
-      case "ul": return this.run(toggleList("bullet_list"));
-      case "ol": return this.run(toggleList("ordered_list"));
-      case "quote": return this.run(toggleQuote);
-      case "alignleft": return this.run(setAlign("left"));
-      case "aligncenter": return this.run(setAlign("center"));
-      case "alignright": return this.run(setAlign("right"));
-      case "more": return this.run(insertBlock("more"));
-      case "hr": return this.run(insertBlock("horizontal_rule"));
-      case "clear": return this.run(clearFormatting);
-      case "outdent": return this.run(outdent);
-      case "indent": return this.run(indent);
-      case "undo": return this.run(undo);
-      case "redo": return this.run(redo);
-      case "link": return this.editLink();
+      case "bold":
+        return this.run(mark("strong"));
+      case "italic":
+        return this.run(mark("em"));
+      case "strike":
+        return this.run(mark("del"));
+      case "ul":
+        return this.run(toggleList("bullet_list"));
+      case "ol":
+        return this.run(toggleList("ordered_list"));
+      case "quote":
+        return this.run(toggleQuote);
+      case "alignleft":
+        return this.run(setAlign("left"));
+      case "aligncenter":
+        return this.run(setAlign("center"));
+      case "alignright":
+        return this.run(setAlign("right"));
+      case "more":
+        return this.run(insertBlock("more"));
+      case "hr":
+        return this.run(insertBlock("horizontal_rule"));
+      case "clear":
+        return this.run(clearFormatting);
+      case "outdent":
+        return this.run(outdent);
+      case "indent":
+        return this.run(indent);
+      case "undo":
+        return this.run(undo);
+      case "redo":
+        return this.run(redo);
+      case "link":
+        return this.editLink();
       case "pastetext":
         this.pastePlain = !this.pastePlain;
         return this.updateToolbar();
@@ -338,7 +362,10 @@ class ClassicEditor {
       }
       case "dfw":
         this.wrap.classList.toggle("is-dfw");
-        document.documentElement.classList.toggle("npc-dfw-open", this.wrap.classList.contains("is-dfw"));
+        document.documentElement.classList.toggle(
+          "npc-dfw-open",
+          this.wrap.classList.contains("is-dfw"),
+        );
         this.updateToolbar();
         return this.view?.focus();
     }
@@ -473,7 +500,10 @@ class ClassicEditor {
     const end = area.selectionEnd;
     const selected = area.value.slice(start, end);
     if (b.dataset["qtCloseAll"] !== undefined) {
-      const closing = this.openTags.reverse().map((t) => t.dataset["qtClose"] ?? "").join("");
+      const closing = this.openTags
+        .reverse()
+        .map((t) => t.dataset["qtClose"] ?? "")
+        .join("");
       for (const t of this.openTags) {
         t.value = t.value.replace(/^\//, "");
       }
@@ -591,7 +621,12 @@ class ClassicEditor {
     view.focus();
   }
 
-  private on(target: EventTarget, type: string, listener: (event: Event) => void, capture = false): void {
+  private on(
+    target: EventTarget,
+    type: string,
+    listener: (event: Event) => void,
+    capture = false,
+  ): void {
     target.addEventListener(type, listener, capture);
     this.cleanup.push(() => target.removeEventListener(type, listener, capture));
   }
@@ -613,14 +648,16 @@ function wrapIn(className: string, child: HTMLElement): HTMLElement {
 
 function svg(name: string): string {
   const dashicon = DASHICON_PATHS[name];
-  const path = dashicon !== undefined ? `<path d="${dashicon}"></path>` : `<path fill-rule="evenodd" d="${FILLED_ICON_PATHS[name] ?? ""}"></path>`;
+  const path =
+    dashicon !== undefined
+      ? `<path d="${dashicon}"></path>`
+      : `<path fill-rule="evenodd" d="${FILLED_ICON_PATHS[name] ?? ""}"></path>`;
   return `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">${path}</svg>`;
 }
 
 function icon(name: string): string {
   return svg(name);
 }
-
 
 function button(cmd: string, label: string, content: string, extra = ""): HTMLButtonElement {
   const b = document.createElement("button");
@@ -655,7 +692,11 @@ export function sendToEditor(media: MediaChoice): string {
   const align = media.align ?? "none";
   const caption = media.caption ?? "";
   // 有说明时对齐挪到 figure 上
-  const classes = [...(caption ? [] : [`align${align}`]), `size-${size}`, `wp-image-${String(media.id)}`];
+  const classes = [
+    ...(caption ? [] : [`align${align}`]),
+    `size-${size}`,
+    `wp-image-${String(media.id)}`,
+  ];
   let html =
     `<img src="${attr(src)}" alt="${attr(media.alt ?? "")}"` +
     (width ? ` width="${String(width)}"` : "") +

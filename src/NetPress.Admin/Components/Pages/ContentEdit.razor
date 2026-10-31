@@ -16,6 +16,7 @@
 @inject NavigationManager Navigation
 @inject AdminNonce Nonce
 @inject AdminModuleContextFactory ModuleContext
+@inject ICapabilityChecker Capabilities
 @if (_definition is null)
 {
   return;
@@ -36,6 +37,11 @@
   var input = m.Input;
   var locked = m.InTrash;
 }
+@if (input.Mode == ContentEditService.Modes.Blocks)
+{
+  @BlockApp(m)
+  return;
+}
 <form method="post" @formname="edit" @onsubmit="SubmitAsync" id="np-edit" class="pg-edit-form" data-np-editor data-np-confirm-leave="离开这个页面，您所做的更改将丢失。" data-np-autosave="@(m.Existing is null ? null : Endpoints.ContentEditEndpoints.AutosavePath)">
   <AntiforgeryToken />
   <input type="hidden" name="type" value="@_definition.Name" />
@@ -49,14 +55,7 @@
     <input type="hidden" name="lastAction" value="@_lastAction" />
   }
 
-  @if (input.Mode == ContentEditService.Modes.Classic)
-  {
-    @ClassicScreen(m)
-  }
-  else
-  {
-    @BlockScreen(m)
-  }
+  @ClassicScreen(m)
 
   @if (m.Conflict is { } conflict)
   {
@@ -78,12 +77,12 @@
 @code {
     private ContentTypeDefinition? _definition;
     private string _editorContext = "{}";
+    private string _editorData = "{}";
     private string _nonce = "";
     private Content? _existing;
     private ContentEditModel? _model;
     private string _title = "";
     private string? _lastAction;
-    private bool _allRevisions;
 
     /// <summary>内容类型。</summary>
     [Parameter]
@@ -121,7 +120,6 @@
 
         _title = Id is null ? (_definition.NewLabel ?? "新建" + _definition.Label) : "编辑" + _definition.Label;
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
-        _allRevisions = Navigation.Uri.Contains("revisions=1", StringComparison.Ordinal);
         if (Id is { } id)
         {
             _existing = await Contents.GetAsync(id, cancellationToken);
@@ -155,8 +153,24 @@
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
         _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
 
+        if (model.Input.Mode == ContentEditService.Modes.Blocks)
+        {
+            _editorData = await EditorDataAsync(model, cancellationToken);
+        }
+
         _model = model;
     }
+
+    /// <summary>区块编辑页的页面数据（script#np-editor-data）。</summary>
+    private async Task<string> EditorDataAsync(ContentEditModel model, CancellationToken cancellationToken) =>
+        BlockEditorPage.Write(new BlockEditorPage.Input(
+            model,
+            Admin.Site,
+            Clock.Formats,
+            Clock.Zone.Id,
+            await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken),
+            NewerAutosave(model)?.Revision.Id,
+            Types.Find(NetPress.Blocks.PatternContent.Type) is { } patterns && await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.Content(patterns.CapabilityType ?? patterns.Name, NetPress.Users.Capabilities.Edit), cancellationToken)));
 
     private async Task SubmitAsync()
     {
@@ -660,296 +674,44 @@
     </text>
     };
 
-    /// <summary>区块编辑器的版式。</summary>
-    private RenderFragment BlockScreen(ContentEditModel m) => __builder =>
+    /// <summary>
+    /// 区块编辑器（照 WordPress 的块编辑器外壳，43 号计划）：页面只给挂载点、上下文与页面数据（script#np-editor-data），
+    /// 外壳与文章读写都在前端（@netpress/editor，走 REST）；内容类型声明的字段用 Blazor 渲染成元框表单，由外壳搬进画布下面。
+    /// 留一张空的 edit 表单：没有脚本时（与测试里）照旧可以整表单提交。回收站里的不能编辑（同 WordPress），先恢复。
+    /// </summary>
+    private RenderFragment BlockApp(ContentEditModel m) => __builder =>
     {
-        var input = m.Input;
-        var locked = m.InTrash;
       <text>
-      <NpPageHeader Title="@_title" BackUrl="@AdminPaths.ContentList(_definition!.Name)" BackLabel="@_definition.Label" class="pg-edit__head">
-        <Actions>
-          <span class="np-row np-text-sm np-muted pg-edit__autosave" data-np-autosave-status hidden></span>
-          @if (m.ViewUrl is not null)
-          {
-            <a class="np-btn np-btn--ghost" href="@m.ViewUrl" target="_blank" rel="noopener" data-enhance-nav="false"><NpIcon Name="external" Size="16" />查看</a>
-          }
-          else if (m.PreviewUrl is not null)
-          {
-            <a class="np-btn np-btn--ghost" href="@m.PreviewUrl" target="_blank" rel="noopener" data-enhance-nav="false"><NpIcon Name="eye" Size="16" />预览</a>
-          }
-          @if (!locked)
-          {
-            <NpButton Type="submit" name="action" value="@ContentEditService.Actions.Save">@SaveLabel</NpButton>
-            <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@(m.CanPublish ? ContentEditService.Actions.Publish : ContentEditService.Actions.Submit)">@PrimaryLabel</NpButton>
-          }
-        </Actions>
-      </NpPageHeader>
-
-      @if (locked)
+      <form method="post" @formname="edit" @onsubmit="SubmitAsync" id="np-edit" hidden>
+        <AntiforgeryToken />
+        <input type="hidden" name="type" value="@_definition!.Name" />
+        <input type="hidden" name="version" value="@m.Input.Version" />
+      </form>
+      @if (m.InTrash)
       {
-        <NpBanner Tone="NpTone.Warning" Icon="trash">在回收站中。保存会把它恢复为草稿。</NpBanner>
+        <NpPageHeader Title="@_title" BackUrl="@AdminPaths.ContentList(_definition.Name)" BackLabel="@_definition.Label" />
+        <NpBanner Tone="NpTone.Warning" Icon="trash">您不能编辑此项目，因为它在回收站中。请先恢复。 <a href="@(AdminPaths.ContentList(_definition.Name) + "?status=" + ContentStatus.Trashed)">前往回收站</a></NpBanner>
+        return;
       }
-      @if (m.Errors.Count > 0 || m.FieldErrors.Count > 0)
-      {
-        <NpErrorSummary Errors="@([.. m.Errors, .. m.FieldErrors.Values])" />
-      }
-      @if (NewerAutosave(m) is { } newerBlock)
-      {
-        <NpBanner Tone="NpTone.Warning">此文章存在比以下修订版本更新的自动保存。 <a href="@(AdminPaths.ContentRevisions(_definition.Name, m.Existing!.Id) + "?revision=" + newerBlock.Revision.Id.ToString(CultureInfo.InvariantCulture))">查看自动保存</a></NpBanner>
-      }
-
-      <div class="pg-edit">
-        <div class="np-stack">
-          <NpCard>
-            <div class="np-stack">
-              @if (_definition.Supports.HasFlag(ContentFeature.Title))
-              {
-                <div class="np-field">
-                  <label class="np-sr" for="np-edit-title">标题</label>
-                  <input class="np-input np-input--title" id="np-edit-title" name="title" value="@input.Title" placeholder="标题" maxlength="200" autofocus="@(m.IsNew)" />
-                  @if (m.PermalinkPrefix is not null)
-                  {
-                    @* WordPress 式行内编辑：显示态是链接 +「编辑」，编辑态把别名那一段换成输入框 +「确定 / 取消」（npui.js，editor.ts）。
-                       别名输入框一直在表单里，保存时随表单提交。已发布的链到前台，草稿链到预览。 *@
-                    var slugUrl = string.IsNullOrEmpty(input.Slug) ? null : m.ViewUrl ?? m.PreviewUrl;
-                    <div class="np-text-sm pg-edit__slug" data-np-slug>
-                      <span class="pg-edit__slug-label">永久链接</span>
-                      <span class="pg-edit__slug-view" data-np-slug-view>
-                        @if (slugUrl is not null)
-                        {
-                          <a class="pg-edit__slug-url" href="@slugUrl" target="_blank" rel="noopener" data-enhance-nav="false">@m.PermalinkPrefix<strong data-np-slug-text data-np-slug-empty="按标题生成">@input.Slug</strong>@m.PermalinkSuffix</a>
-                        }
-                        else
-                        {
-                          <span class="pg-edit__slug-url">@m.PermalinkPrefix<strong data-np-slug-text data-np-slug-empty="按标题生成">@(string.IsNullOrEmpty(input.Slug) ? "按标题生成" : input.Slug)</strong>@m.PermalinkSuffix</span>
-                        }
-                        <button type="button" class="np-btn np-btn--sm" data-np-slug-edit aria-label="编辑永久链接">编辑</button>
-                      </span>
-                      <span class="pg-edit__slug-field" data-np-slug-field hidden>
-                        <span class="pg-edit__slug-url">@m.PermalinkPrefix</span>
-                        <input class="np-input np-input--sm np-input--mono pg-edit__slug-input" id="np-edit-slug" name="slug" value="@input.Slug" maxlength="200" placeholder="按标题生成" aria-label="别名" />
-                        @if (m.PermalinkSuffix.Length > 0)
-                        {
-                          <span class="pg-edit__slug-url">@m.PermalinkSuffix</span>
-                        }
-                        <button type="button" class="np-btn np-btn--sm" data-np-slug-ok>确定</button>
-                        <button type="button" class="np-btn np-btn--link np-btn--sm" data-np-slug-cancel>取消</button>
-                        @if (m.ViewUrl is not null)
-                        {
-                          <span class="np-help pg-edit__slug-help">改了别名，旧地址会自动跳到新地址。</span>
-                        }
-                      </span>
-                    </div>
-                  }
-                </div>
-              }
-              @if (_definition.Supports.HasFlag(ContentFeature.Body))
-              {
-                <div class="np-field pg-edit__body">
-                  <div class="np-row pg-edit__body-head">
-                    <span class="np-label">正文</span>
-                    <div class="np-seg" role="radiogroup" aria-label="编辑方式">
-                      <label><input type="radio" name="mode" value="blocks" checked="@(input.Mode != "text")" /><span class="np-seg__item">区块</span></label>
-                      <label><input type="radio" name="mode" value="text" checked="@(input.Mode == "text")" /><span class="np-seg__item">纯文本</span></label>
-                    </div>
-                  </div>
-                  <div class="pg-edit__blocks">
-                    @* 区块编辑器是一个 JS 应用页模块（@netpress/editor，经 import map 解析）：npui.js 挂载它，它读写下面的隐藏字段 *@
-                    <div class="pg-edit__canvas" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-body="#np-edit-body" data-np-canvas-style="@AdminImportMap.CanvasStyle" data-np-inspector="#np-edit-inspector" data-np-content-type="@_definition.Name" data-np-content-id="@_existing?.Id" data-enhance-nav="false">
-                      <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_editorContext)</script>
-                    </div>
-                    <textarea id="np-edit-body" name="body" hidden>@input.BodyJson</textarea>
-                    <p class="np-help pg-edit__nojs">区块编辑器需要脚本。先切到「纯文本」也能写。</p>
-                  </div>
-                  <div class="pg-edit__text">
-                    <NpTextarea Id="np-edit-text" Name="text" Value="@input.Text" Rows="12" Placeholder="一段一行。" Help="纯文本保存时每一行变成一个段落，原来的标题、列表等结构会丢。" />
-                  </div>
-                </div>
-              }
-              @if (_definition.Supports.HasFlag(ContentFeature.Excerpt))
-              {
-                <NpTextarea Id="np-edit-excerpt" Name="excerpt" Label="摘要" Value="@input.Excerpt" Rows="2" Help="留空取正文第一段。" MaxLength="500" />
-              }
-            </div>
-          </NpCard>
-          @if (_definition.Fields.Count > 0)
-          {
-            <NpCard Title="字段">
-              <FieldPanel Fields="_definition.Fields" Values="input.Fields" Errors="m.FieldErrors" Disabled="@locked" />
-            </NpCard>
-          }
-        </div>
-
-        <div class="np-stack">
-          <div id="np-edit-inspector" class="pg-edit__inspector"></div>
-          @if (!_definition.BlockEditorOnly)
-          {
-            <NpCollapse Id="np-edit-editor" Title="编辑器" Open>
-              <a href="@EditorSwitchUrl("classic")" data-enhance-nav="false">切换到经典编辑器</a>
-            </NpCollapse>
-          }
-          <NpCollapse Id="np-edit-publish" Title="发布" Open>
-            <ChildContent>
-              @* 状态与可见性分两件事（同经典版式与 WordPress）：私密不在状态下拉里，由「可见性」定 *@
-              <NpSelect Id="np-edit-status" Name="status" Label="状态" Value="@(m.CanPublish && input.Status == ContentStatus.Private ? ContentStatus.Published : input.Status)" Options="@BlockStatusOptions(m)" />
-              @if (m.CanPublish)
-              {
-                var visibility = Visibility(m);
-                <div class="np-field pg-edit__visibility">
-                  <span class="np-label" id="np-edit-visibility">可见性</span>
-                  <div class="np-choice-list" role="radiogroup" aria-labelledby="np-edit-visibility">
-                    <label class="np-check"><input type="radio" name="visibility" value="public" checked="@(visibility == "public")" /><span class="np-check__text">公开</span></label>
-                    @if (_definition.Supports.HasFlag(ContentFeature.Sticky))
-                    {
-                      <label class="np-check pg-edit__sticky"><input type="checkbox" name="sticky" value="sticky" checked="@input.Sticky" data-np-sticky /><span class="np-check__text">@("将此" + _definition.Label + "置于首页顶端")</span></label>
-                    }
-                    @if (_definition.IsPublic)
-                    {
-                      <label class="np-check"><input type="radio" name="visibility" value="password" checked="@(visibility == "password")" /><span class="np-check__text">密码保护</span></label>
-                    }
-                    <label class="np-check"><input type="radio" name="visibility" value="private" checked="@(visibility == "private")" /><span class="np-check__text">私密</span></label>
-                  </div>
-                  @if (_definition.IsPublic)
-                  {
-                    <NpInput Id="np-edit-password" Name="password" Label="密码" Value="@input.Password" MaxLength="@ContentPassword.MaxLength" />
-                  }
-                </div>
-              }
-              @if (_definition.Supports.HasFlag(ContentFeature.Comments))
-              {
-                @* 同经典版式的「讨论」框 *@
-                <div class="np-field">
-                  <input type="hidden" name="commentsPresent" value="1" />
-                  <label class="np-check"><input type="checkbox" name="commentsOpen" value="open" checked="@(input.CommentsOpen == true)" /><span class="np-check__text">允许评论</span></label>
-                </div>
-              }
-              <div class="np-field pg-edit__when">
-                <span class="np-label" id="np-edit-when">发布时间</span>
-                <div class="np-choice-list" role="radiogroup" aria-labelledby="np-edit-when">
-                  <label class="np-check"><input type="radio" name="when" value="now" checked="@(!input.Later)" /><span class="np-check__text">立即</span></label>
-                  <label class="np-check"><input type="radio" name="when" value="later" checked="@input.Later" /><span class="np-check__text">定时</span></label>
-                </div>
-                <div class="pg-edit__at">
-                  <NpInput Id="np-edit-at" Name="publishedAt" Label="发布于" Value="@input.PublishedAtLocal" Type="datetime-local" Help="@("站点时区 " + Clock.Zone.Id)" />
-                </div>
-              </div>
-              <dl class="np-dl">
-                <dt>作者</dt><dd>@(m.AuthorName ?? "—")</dd>
-                <dt>语言</dt><dd>@m.Locale</dd>
-                @if (m.SavedAt is { } saved)
-                {
-                  <dt>上次保存</dt><dd><time datetime="@saved.ToString("O")" title="@Clock.Full(saved)">@Clock.Brief(saved)</time></dd>
-                }
-              </dl>
-            </ChildContent>
-            <Footer>
-              @if (m.CanDelete && !locked)
-              {
-                <button type="submit" name="action" value="@ContentEditService.Actions.Trash" class="np-btn np-btn--link np-btn--link-danger np-btn--sm" data-np-confirm="移到回收站？">移到回收站</button>
-              }
-              <span class="np-spacer"></span>
-              @if (!locked)
-              {
-                <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@(m.CanPublish ? ContentEditService.Actions.Publish : ContentEditService.Actions.Submit)">@PrimaryLabel</NpButton>
-              }
-            </Footer>
-          </NpCollapse>
-
-          @foreach (var panel in m.Taxonomies)
-          {
-            var label = TermListService.Label(panel.Taxonomy);
-            var item = TermListService.Item(panel.Taxonomy);
-            <NpCollapse Id="@("np-edit-tax-" + panel.Taxonomy.Name)" Title="@label" Open>
-              @if (panel.Taxonomy.Hierarchical)
-              {
-                <input type="hidden" name="@("terms." + panel.Taxonomy.Name + ".present")" value="1" />
-                @if (panel.Tree.Count == 0)
-                {
-                  <span class="np-text-sm np-muted">@("还没有" + item + "。")</span>
-                }
-                else
-                {
-                  <div class="pg-edit__tree" role="group" aria-label="@label">
-                    @foreach (var (term, depth) in panel.Tree)
-                    {
-                      <label class="np-check" style="@(depth > 0 ? $"--pg-indent: {depth * 24}px" : null)">
-                        <input type="checkbox" name="@("terms." + panel.Taxonomy.Name)" value="@term.Id" checked="@panel.Selected.Contains(term.Id)" disabled="@(!panel.CanAssign)" />
-                        <span class="np-check__text">@term.Name</span>
-                      </label>
-                    }
-                  </div>
-                }
-                @if (panel.CanManage)
-                {
-                  <a class="np-btn np-btn--link np-btn--sm" href="@(AdminPaths.Terms(panel.Taxonomy.Name) + "?type=" + _definition.Name)">@("+ 添加" + item)</a>
-                }
-              }
-              else
-              {
-                <NpInput Id="@("np-edit-terms-" + panel.Taxonomy.Name)" Name="@("terms." + panel.Taxonomy.Name + ".names")" Label="@label" Value="@panel.Names" Placeholder="@("添加" + label)" Help="@(panel.CanManage ? "用逗号分隔；没有的会新建。" : "用逗号分隔；只能用已有的。")" Disabled="@(!panel.CanAssign)" />
-              }
-            </NpCollapse>
-          }
-
-          @if (_definition.Supports.HasFlag(ContentFeature.FeaturedImage))
-          {
-            <NpCollapse Id="np-edit-featured" Title="特色图" Open>
-              <NpMediaField Name="featuredMediaId" Id="np-edit-featured-id" Value="@input.FeaturedMediaId" Url="@m.Featured?.Url" FileName="@m.Featured?.Name" Wide Disabled="@locked" data-np-media-title="特色图片" data-np-media-button="设置特色图片" />
-            </NpCollapse>
-          }
-
-          @if (m.TemplateOptions.Count > 0 || m.CanChangeAuthor || _definition.Supports.HasFlag(ContentFeature.Hierarchy) || _definition.Supports.HasFlag(ContentFeature.Ordering))
-          {
-            <NpCollapse Id="np-edit-more" Title="模板与作者">
-              @if (m.TemplateOptions.Count > 0)
-              {
-                <NpSelect Id="np-edit-template" Name="template" Label="模板" Value="@TemplateValue(input)" Options="m.TemplateOptions" />
-              }
-              @if (m.CanChangeAuthor)
-              {
-                <NpSelect Id="np-edit-author" Name="authorId" Label="作者" Value="@(input.AuthorId?.ToString(CultureInfo.InvariantCulture))" Options="m.Authors" />
-              }
-              @if (_definition.Supports.HasFlag(ContentFeature.Hierarchy))
-              {
-                <NpSelect Id="np-edit-parent" Name="parentId" Label="父级" Value="@(input.ParentId?.ToString(CultureInfo.InvariantCulture))" Options="m.Parents" />
-              }
-              @if (_definition.Supports.HasFlag(ContentFeature.Ordering))
-              {
-                <NpNumberInput Id="np-edit-order" Name="sortOrder" Label="排序" Value="@input.SortOrder" Step="1" Help="小的在前。" />
-              }
-            </NpCollapse>
-          }
-
-          @if (m.Existing is not null && _definition.Supports.HasFlag(ContentFeature.Revisions) && m.RevisionCount > 0)
-          {
-            <NpCollapse Id="np-edit-revisions" Title="修订" Open class="pg-edit__revisions">
-              <ul class="np-list">
-                @foreach (var revision in m.Revisions.Take(_allRevisions ? int.MaxValue : 5))
-                {
-                  <li class="np-list__item">
-                    <span class="np-list__main">
-                      <span class="np-text-sm">@revision.KindLabel · @revision.AuthorName</span>
-                      <span class="np-list__meta"><time datetime="@revision.Revision.CreatedAt.ToString("O")" title="@Clock.Full(revision.Revision.CreatedAt)">@Clock.Brief(revision.Revision.CreatedAt)</time></span>
-                    </span>
-                    @if (!locked)
-                    {
-                      <button type="submit" name="action" value="@(ContentEditService.Actions.Restore + ":" + revision.Revision.Id)" class="np-btn np-btn--link np-btn--sm" data-np-confirm="恢复到这个版本？现在的内容会先存成一条修订。">恢复</button>
-                    }
-                  </li>
-                }
-              </ul>
-              <div class="np-row" style="gap: var(--npa-sp-2); flex-wrap: wrap;">
-                <a class="np-btn np-btn--sm" href="@AdminPaths.ContentRevisions(_definition.Name, m.Existing.Id)"><NpIcon Name="history" Size="16" />对比与恢复</a>
-                @if (m.RevisionCount > 5 && !_allRevisions)
-                {
-                  <a class="np-btn np-btn--sm np-btn--ghost" href="@(Navigation.Uri.Contains('?') ? Navigation.Uri + "&revisions=1" : "?revisions=1")">全部 @m.RevisionCount 条</a>
-                }
-              </div>
-            </NpCollapse>
-          }
-        </div>
+      <div class="pg-block-editor" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-canvas-style="@AdminImportMap.CanvasStyle" data-np-content-type="@_definition.Name" data-np-content-id="@_existing?.Id" data-enhance-nav="false">
+        <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_editorContext)</script>
+        <noscript>
+          <NpBanner Tone="NpTone.Warning">区块编辑器需要脚本。@if (!_definition.BlockEditorOnly) { <a href="@EditorSwitchUrl("classic")">切换到经典编辑器</a> }</NpBanner>
+        </noscript>
       </div>
-
+      <script type="application/json" id="@BlockEditorPage.DataId" nonce="@_nonce">@((MarkupString)_editorData)</script>
+      @if (_definition.Fields.Count > 0)
+      {
+        <form id="@BlockEditorPage.MetaBoxesId" class="pg-meta-boxes" method="post" action="@Endpoints.ContentEditEndpoints.FieldsPath" hidden data-enhance="false">
+          <AntiforgeryToken />
+          <input type="hidden" name="type" value="@_definition.Name" />
+          @if (_existing is not null)
+          {
+            <input type="hidden" name="id" value="@_existing.Id" />
+          }
+          <FieldPanel Fields="_definition.Fields" Values="m.Input.Fields" Errors="m.FieldErrors" />
+        </form>
+      }
       </text>
     };
 
@@ -1037,9 +799,6 @@
     private static string TemplateValue(ContentEditInput input) =>
         input.Template is { Length: > 0 } name ? name : ContentEditService.DefaultTemplate;
 
-    /// <summary>区块版式的状态下拉：去掉「私密」（它由可见性定；没有发布能力时没有可见性那一组，就留着）。</summary>
-    private static IReadOnlyList<NpOption> BlockStatusOptions(ContentEditModel m) =>
-        m.CanPublish ? [.. m.StatusOptions.Where(static o => o.Value != ContentStatus.Private)] : m.StatusOptions;
 
     /// <summary>可见性那一行的文字（同 WordPress post.js 的 visibilityLabel）：公开 / 公开，置顶 / 密码保护 / 私密。</summary>
     private static string VisibilityLabel(ContentEditModel m) => Visibility(m) switch

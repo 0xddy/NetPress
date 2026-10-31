@@ -23,7 +23,26 @@ function alignClass(align: unknown): Record<string, string> {
 }
 
 /** 收进 raw 节点的块级元素（除了 schema 自己认识的那些）。 */
-export const RAW_TAGS = ["table", "div", "figure", "iframe", "video", "audio", "dl", "details", "section", "article", "aside", "header", "footer", "nav", "address", "form", "object", "embed"];
+export const RAW_TAGS = [
+  "table",
+  "div",
+  "figure",
+  "iframe",
+  "video",
+  "audio",
+  "dl",
+  "details",
+  "section",
+  "article",
+  "aside",
+  "header",
+  "footer",
+  "nav",
+  "address",
+  "form",
+  "object",
+  "embed",
+];
 
 export const schema = new Schema({
   nodes: {
@@ -40,8 +59,15 @@ export const schema = new Schema({
       content: "inline*",
       defining: true,
       attrs: { level: { default: 2 }, align: { default: null } },
-      parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, getAttrs: (dom: HTMLElement) => ({ level, align: alignOf(dom) }) })),
-      toDOM: (node): DOMOutputSpec => [`h${node.attrs["level"]}`, alignClass(node.attrs["align"]), 0],
+      parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({
+        tag: `h${level}`,
+        getAttrs: (dom: HTMLElement) => ({ level, align: alignOf(dom) }),
+      })),
+      toDOM: (node): DOMOutputSpec => [
+        `h${node.attrs["level"]}`,
+        alignClass(node.attrs["align"]),
+        0,
+      ],
     },
     blockquote: {
       group: "block",
@@ -69,8 +95,21 @@ export const schema = new Schema({
       group: "block",
       content: "list_item+",
       attrs: { start: { default: 1 } },
-      parseDOM: [{ tag: "ol", getAttrs: (dom) => ({ start: (dom as HTMLElement).hasAttribute("start") ? Number((dom as HTMLElement).getAttribute("start")) || 1 : 1 }) }],
-      toDOM: (node): DOMOutputSpec => ["ol", node.attrs["start"] === 1 ? {} : { start: String(node.attrs["start"]) }, 0],
+      parseDOM: [
+        {
+          tag: "ol",
+          getAttrs: (dom) => ({
+            start: (dom as HTMLElement).hasAttribute("start")
+              ? Number((dom as HTMLElement).getAttribute("start")) || 1
+              : 1,
+          }),
+        },
+      ],
+      toDOM: (node): DOMOutputSpec => [
+        "ol",
+        node.attrs["start"] === 1 ? {} : { start: String(node.attrs["start"]) },
+        0,
+      ],
     },
     list_item: {
       content: "paragraph block*",
@@ -88,14 +127,24 @@ export const schema = new Schema({
       atom: true,
       selectable: true,
       parseDOM: [{ tag: "hr[data-np-more]", priority: 60 }],
-      toDOM: (): DOMOutputSpec => ["div", { class: "npc-more", "data-np-more": "", contenteditable: "false" }, ["span", "更多"]],
+      toDOM: (): DOMOutputSpec => [
+        "div",
+        { class: "npc-more", "data-np-more": "", contenteditable: "false" },
+        ["span", "更多"],
+      ],
     },
     raw: {
       group: "block",
       atom: true,
       selectable: true,
       attrs: { html: { default: "" } },
-      parseDOM: [{ tag: RAW_TAGS.join(","), priority: 40, getAttrs: (dom) => ({ html: (dom as HTMLElement).outerHTML }) }],
+      parseDOM: [
+        {
+          tag: RAW_TAGS.join(","),
+          priority: 40,
+          getAttrs: (dom) => ({ html: (dom as HTMLElement).outerHTML }),
+        },
+      ],
       toDOM: (node): DOMOutputSpec => {
         const box = document.createElement("div");
         box.className = "npc-raw";
@@ -114,7 +163,14 @@ export const schema = new Schema({
       group: "inline",
       inline: true,
       draggable: true,
-      attrs: { src: {}, alt: { default: null }, title: { default: null }, width: { default: null }, height: { default: null }, class: { default: null } },
+      attrs: {
+        src: {},
+        alt: { default: null },
+        title: { default: null },
+        width: { default: null },
+        height: { default: null },
+        class: { default: null },
+      },
       parseDOM: [
         {
           tag: "img[src]",
@@ -155,7 +211,16 @@ export const schema = new Schema({
     link: {
       attrs: { href: {}, target: { default: null }, title: { default: null } },
       inclusive: false,
-      parseDOM: [{ tag: "a[href]", getAttrs: (dom) => ({ href: (dom as HTMLElement).getAttribute("href"), target: (dom as HTMLElement).getAttribute("target"), title: (dom as HTMLElement).getAttribute("title") }) }],
+      parseDOM: [
+        {
+          tag: "a[href]",
+          getAttrs: (dom) => ({
+            href: (dom as HTMLElement).getAttribute("href"),
+            target: (dom as HTMLElement).getAttribute("target"),
+            title: (dom as HTMLElement).getAttribute("title"),
+          }),
+        },
+      ],
       toDOM: (mark: Mark): DOMOutputSpec => {
         const attrs: Record<string, string> = { href: String(mark.attrs["href"]) };
         if (mark.attrs["target"]) {
@@ -171,7 +236,14 @@ export const schema = new Schema({
       },
     },
     strong: {
-      parseDOM: [{ tag: "strong" }, { tag: "b", getAttrs: (dom) => ((dom as HTMLElement).style.fontWeight !== "normal" ? null : false) }, { style: "font-weight=bold" }],
+      parseDOM: [
+        { tag: "strong" },
+        {
+          tag: "b",
+          getAttrs: (dom) => ((dom as HTMLElement).style.fontWeight !== "normal" ? null : false),
+        },
+        { style: "font-weight=bold" },
+      ],
       toDOM: (): DOMOutputSpec => ["strong", 0],
     },
     em: {
@@ -179,7 +251,12 @@ export const schema = new Schema({
       toDOM: (): DOMOutputSpec => ["em", 0],
     },
     del: {
-      parseDOM: [{ tag: "del" }, { tag: "s" }, { tag: "strike" }, { style: "text-decoration=line-through" }],
+      parseDOM: [
+        { tag: "del" },
+        { tag: "s" },
+        { tag: "strike" },
+        { style: "text-decoration=line-through" },
+      ],
       toDOM: (): DOMOutputSpec => ["del", 0],
     },
     ins: { parseDOM: [{ tag: "ins" }], toDOM: (): DOMOutputSpec => ["ins", 0] },

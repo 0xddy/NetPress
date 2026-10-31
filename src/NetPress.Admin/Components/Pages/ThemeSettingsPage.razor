@@ -172,6 +172,7 @@
               }
               <textarea class="np-textarea" id="@textId" name="@(ThemeSettingsService.RegionTextPrefix + region.Name)" rows="4" aria-label="@(region.Label + "的纯文本内容")"></textarea>
               <span class="pg-ts__region-actions">
+                <NpButton Href="@AdminPaths.RegionEdit(_themeId, region.Name)" Size="NpSize.Sm" Variant="NpVariant.Primary" data-enhance-nav="false">用区块编辑器编辑</NpButton>
                 <NpButton Type="submit" Size="NpSize.Sm" name="@ThemeSettingsService.RegionOpField" value="@("save:" + region.Name)">填入</NpButton>
                 <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.DangerQuiet" Disabled="@(region.Count == 0)"
                           name="@ThemeSettingsService.RegionOpField" value="@("clear:" + region.Name)"

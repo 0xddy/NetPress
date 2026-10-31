@@ -877,6 +877,9 @@ public sealed class BlockDefinitionResponse
 
     /// <summary>登记它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; set; } = "";
+
+    /// <summary>区块钩子：锚点区块名 → <c>before</c> / <c>after</c> / <c>firstChild</c> / <c>lastChild</c>（同 <c>block.json</c> 的 <c>blockHooks</c>）；没有为空对象。</summary>
+    public Dictionary<string, string> BlockHooks { get; set; } = [];
 }
 
 /// <summary>一个属性的 schema。</summary>

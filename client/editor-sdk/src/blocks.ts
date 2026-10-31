@@ -21,12 +21,16 @@ export interface Block<TAttrs extends BlockAttributes = BlockAttributes> {
   readonly children?: readonly Block[];
   /** 属性名 → 数据源；编辑器原样带着走（选数据源的界面以后照 WordPress 做）。 */
   readonly bindings?: Readonly<Record<string, BlockBinding>>;
+  /** 以这个区块为锚点时不再自动插的钩子区块（区块钩子；WordPress 的 `metadata.ignoredHookedBlocks`）。 */
+  readonly ignoredHookedBlocks?: readonly string[];
 }
 
 /** 区块树根：版本号 + 顶层区块。 */
 export interface BlockTree {
   readonly v: 1;
   readonly blocks: readonly Block[];
+  /** 整篇正文作为锚点（`core/post-content`）时不再自动插的钩子区块。 */
+  readonly ignoredHookedBlocks?: readonly string[];
 }
 
 /** 生成区块 id：短、URL 安全、足够唯一（修订对比与锚点用）。 */
