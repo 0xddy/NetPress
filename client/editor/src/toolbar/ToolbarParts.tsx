@@ -24,12 +24,13 @@ export interface ToolbarButtonProps extends Omit<ButtonProps, "size" | "variant"
   readonly label: string;
 }
 
-/** 工具栏按钮。 */
+/** 工具栏按钮；按下不抢画布焦点，否则多选与光标位置会先没掉，命令就作用错了。 */
 export function ToolbarButton(props: ToolbarButtonProps) {
-  const { class: className, ...rest } = props;
+  const { class: className, onMouseDown, ...rest } = props;
   return (
     <Button
       {...rest}
+      onMouseDown={onMouseDown ?? ((event: MouseEvent) => event.preventDefault())}
       class={`npe-wbt__btn ${typeof className === "string" ? className : ""}`}
       tabIndex={-1}
       data-npe-tb-item="1"

@@ -56,11 +56,18 @@ export function Canvas({ canvasHost }: CanvasProps) {
     if (!body) return;
     const update = () => {
       const focused = document.activeElement;
-      setActive(focused !== null && body.contains(focused) && !titleHost.contains(focused));
+      if (focused === null || titleHost.contains(focused)) {
+        setActive(false);
+        return;
+      }
+      // 工具栏自己开的菜单与浮层画在外壳最外层的 .npe-app__popovers 里：焦点进去了也还算在画布上
+      const inPopover = focused.closest(".npe-app__popovers") !== null;
+      setActive(body.contains(focused) || inPopover);
     };
     const onFocusOut = () => queueMicrotask(update);
     body.addEventListener("focusin", update);
     body.addEventListener("focusout", onFocusOut);
+    document.addEventListener("focusin", update);
     const onMove = () => setTyping(false);
     body.addEventListener("mousemove", onMove);
     const unsubscribe = store.subscribe((transaction) => {
@@ -72,6 +79,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
     return () => {
       body.removeEventListener("focusin", update);
       body.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("focusin", update);
       body.removeEventListener("mousemove", onMove);
       unsubscribe();
     };

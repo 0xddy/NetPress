@@ -118,9 +118,14 @@ export function BlockTools(props: BlockToolsProps) {
       );
     };
     measure();
-    if (!scroller) return;
-    scroller.addEventListener("scroll", measure);
-    return () => scroller.removeEventListener("scroll", measure);
+    // 滚动时贴顶；侧栏开合、设备预览换宽度时重新量
+    scroller?.addEventListener("scroll", measure);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(container);
+    return () => {
+      scroller?.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
   }, [state, anchorPos, container, view, scroller]);
 
   // 每次重画后让工具栏里有一个按钮能用 Tab 停进来

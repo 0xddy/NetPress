@@ -77,39 +77,46 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
       setSpot(null);
       return;
     }
-    const doc = state.doc;
-    const last = doc.lastChild;
-    if (!last || doc.childCount === 0) {
-      setSpot(null);
-      return;
-    }
-    const lastPos = doc.content.size - last.nodeSize;
-    const dom = view.nodeDOM(lastPos);
-    if (!(dom instanceof HTMLElement)) {
-      setSpot(null);
-      return;
-    }
-    const rect = relativeRect(dom, container);
-    const inline = isEmptyParagraph(last);
-    const firstLine = dom.getClientRects()[0]?.height ?? rect.height;
-    const next: Spot = {
-      at: inline ? lastPos : doc.content.size,
-      inline,
-      top: inline ? rect.top : rect.top + rect.height,
-      left: rect.left,
-      width: rect.width,
-      lineHeight: Math.max(firstLine, TOGGLE),
+    const measure = () => {
+      const doc = view.state.doc;
+      const last = doc.lastChild;
+      if (!last || doc.childCount === 0) {
+        setSpot(null);
+        return;
+      }
+      const lastPos = doc.content.size - last.nodeSize;
+      const dom = view.nodeDOM(lastPos);
+      if (!(dom instanceof HTMLElement)) {
+        setSpot(null);
+        return;
+      }
+      const rect = relativeRect(dom, container);
+      const inline = isEmptyParagraph(last);
+      const firstLine = dom.getClientRects()[0]?.height ?? rect.height;
+      const next: Spot = {
+        at: inline ? lastPos : doc.content.size,
+        inline,
+        top: inline ? rect.top : rect.top + rect.height,
+        left: rect.left,
+        width: rect.width,
+        lineHeight: Math.max(firstLine, TOGGLE),
+      };
+      setSpot((current) =>
+        current &&
+        current.at === next.at &&
+        current.inline === next.inline &&
+        current.top === next.top &&
+        current.left === next.left &&
+        current.width === next.width
+          ? current
+          : next,
+      );
     };
-    setSpot((current) =>
-      current &&
-      current.at === next.at &&
-      current.inline === next.inline &&
-      current.top === next.top &&
-      current.left === next.left &&
-      current.width === next.width
-        ? current
-        : next,
-    );
+    measure();
+    // 画布刚挂上去、或者宽度变了（侧栏开合、设备预览）时量到的还是旧坐标：盯着容器再量一次
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(container);
+    return () => observer?.disconnect();
   }, [state, container, view]);
 
   if (!spot) return null;

@@ -23,6 +23,19 @@
   box-shadow: none;
 }
 
+/* 画布本身不画聚焦环（WP 的正文区也没有；后台的全局 :focus 样式会套上来） */
+.npe-app .npe-doc:focus,
+.npe-app .npe-doc:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* 整块选中时不要再把文字也涂蓝（同 WP：只有一圈外框） */
+.npe-app .npe-doc.ProseMirror-hideselection ::selection,
+.npe-app .npe-doc.ProseMirror-hideselection::selection {
+  background: transparent;
+}
+
 /* 占位提示：同 WP 的 data-rich-text-placeholder，当前文字色的 62% */
 .npe-app .npe-doc .npe-empty::before {
   color: inherit;
@@ -110,6 +123,11 @@
   border-radius: var(--npa-wp-r-xs);
   background: var(--npa-wp-bt-surface);
   flex-shrink: 0;
+}
+
+/* 有父级选择器时工具栏往右让出 48 + 8 + 1（同 WP），父级那个小方框正好落在区块左边缘 */
+.npe-wbt.has-parent {
+  margin-left: 57px;
 }
 
 .npe-wbt__bar {
@@ -271,11 +289,11 @@
   line-height: 1.4;
 }
 
-/* 父级选择器：工具栏左边另一个 48 见方的小框（同 WP 的 -48 - 8 - 1） */
+/* 父级选择器：工具栏左边另一个 48 见方的小框，正好落在区块左边缘（工具栏那边让出 48 + 8 + 1） */
 .npe-wbt__parent {
   position: absolute;
   top: 0;
-  left: -57px;
+  left: 0;
   display: inline-flex;
   box-sizing: border-box;
   height: 48px;
