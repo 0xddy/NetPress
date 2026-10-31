@@ -60,13 +60,13 @@ describe("斜杠菜单", () => {
     const view = viewOf();
     type(view, "/");
     const all = slashItems(options, view.state);
-    expect(all.items.length).toBe(8);
-    expect(all.total).toBeGreaterThan(8);
+    expect(all.items.length).toBe(9);
+    expect(all.total).toBeGreaterThan(9);
     expect(key(view, "ArrowDown")).toBe(true);
     expect(slashKey.getState(view.state)?.index).toBe(1);
     expect(key(view, "ArrowUp")).toBe(true);
     expect(key(view, "ArrowUp")).toBe(true);
-    expect(slashKey.getState(view.state)?.index).toBe(7);
+    expect(slashKey.getState(view.state)?.index).toBe(8);
     type(view, "引");
     expect(key(view, "Enter")).toBe(true);
     const blocks = docToTree(codec, view.state.doc).blocks;
