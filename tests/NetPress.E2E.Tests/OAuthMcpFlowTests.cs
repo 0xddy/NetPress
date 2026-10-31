@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Web;
+using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -167,6 +168,8 @@ public sealed class OAuthMcpFlowTests(HostFixture host) : E2EFlow(host)
         var allow = page.Locator("button[name='decision'][value='allow']");
         await ExpectVisibleAsync(allow);
         await ScreenshotAsync(page, "authorize.png");
+        var accessibility = await page.RunAxe();
+        Assert.DoesNotContain(accessibility.Violations, static violation => violation.Impact is "critical" or "serious");
         var consent = await page.RunAndWaitForResponseAsync(() => allow.ClickAsync(),
             result => result.Request.Method == "POST" && new Uri(result.Url).AbsolutePath == "/connect/authorize");
         Assert.True(consent.Status == 302,

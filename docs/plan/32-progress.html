@@ -17,6 +17,7 @@
 <h2>2026-11-01 · OAuth 应用的命令行管理</h2>
 <p>补齐 <code>netpress oauth create / list / delete</code>，与后台和 REST 共用 <code>IOAuthApplicationService</code>。创建支持重复的回调和能力参数，并独立输出客户端 ID。原有 CLI 站点场景扩充跨运行时的持久化、错误输入无残留、删除与重复删除验证，保持同一站点完成整条工作流。</p>
 <p>最终复验通过。Release 构建零警告，Debug / Release 各 693 项中通过 654、门控跳过 39，完整 E2E 36/36。新增命令帮助和格式检查通过，日志位于 <code>artifacts/oauth-cli-*.log</code>。</p>
+<p>收尾将应用页加入现有 axe 页面扫描，并在真实 OAuth 同意流程中检查严重无障碍问题。再次完整运行 E2E 36/36 通过，格式检查通过，日志位于 <code>artifacts/oauth-accessibility-*.log</code>。</p>
 
 <h2>2026-11-01 · 阶段 8 第 5 周，OAuth 应用授权</h2>
 <p>接入 OpenIddict 的授权码与 S256 PKCE，增加 SQLite 和 PostgreSQL 的应用、授权、范围、令牌四张表。授权与资源发现采用站点的规范地址，MCP 的认证挑战返回资源元数据地址。公共客户端在「用户 → 应用」登记，管理员指定回调与能力，用户通过现有账户模板同意访问。</p>
