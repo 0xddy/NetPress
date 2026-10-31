@@ -235,6 +235,18 @@ public sealed class BlockDefinitionBuilder
         return this;
     }
 
+    /// <summary>区块钩子：渲染时自动插到 <paramref name="anchor"/> 区块的某个位置（见 <see cref="BlockDefinition.BlockHooks"/>）。</summary>
+    /// <param name="anchor">锚点区块名；整篇正文用 <see cref="BlockHookAnchors.PostContent"/>。</param>
+    /// <param name="position">位置。</param>
+    /// <returns>构建器。</returns>
+    public BlockDefinitionBuilder Hook(string anchor, BlockHookPosition position)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(anchor);
+        var hooks = new Dictionary<string, BlockHookPosition>(_definition.BlockHooks, StringComparer.Ordinal) { [anchor] = position };
+        _definition = _definition with { BlockHooks = hooks };
+        return this;
+    }
+
     /// <summary>属性迁移。</summary>
     /// <param name="migrate">迁移函数（属性对象、存储里的版本 → 升级后的属性对象）。</param>
     /// <returns>构建器。</returns>

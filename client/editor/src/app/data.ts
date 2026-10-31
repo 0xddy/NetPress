@@ -3,6 +3,7 @@
  * `<script type="application/json" id="np-editor-data">`——内容类型、能力、作者、模板、分类法、站点设置、几个地址。
  * 文章本身照 WordPress 的做法走 REST 读写（app/post.ts）。
  */
+import type { BlockTree } from "@netpress/editor-sdk";
 
 /** 分类法（文章标签「分类目录」「标签」这类面板）。 */
 export interface TaxonomyInfo {
@@ -85,6 +86,21 @@ export interface EditorPageData {
     readonly selector: string;
     readonly parseUrl: string;
   } | null;
+  /** 区域编辑页（42 第 4 周）才有：编辑的是主题的一个区域，保存走区域的 REST（apiPath 接在 apiBase 后面）。 */
+  readonly region?: RegionInfo | null;
+}
+
+/** 区域编辑页的区域。 */
+export interface RegionInfo {
+  readonly theme: string;
+  readonly themeName: string;
+  readonly name: string;
+  readonly label: string;
+  readonly apiPath: string;
+  /** 后台存过（没存过时打开的是主题的缺省内容）。 */
+  readonly saved: boolean;
+  /** 主题给的缺省内容（没存过时才有）。 */
+  readonly defaultBody: BlockTree | null;
 }
 
 /** 读页面数据；没有（测试、验证页）给 null。 */

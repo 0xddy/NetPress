@@ -6,6 +6,7 @@
 import { h, render } from "preact";
 import { createAutosave } from "../autosave/autosave";
 import { createCanvas } from "../canvas/create";
+import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
 import type { MountContext } from "../context";
 import { loadPalette } from "../inspector/palette";
 import { createMediaService } from "../media/service";
@@ -18,6 +19,7 @@ import { App } from "./App";
 import { createNotices } from "./components/Snackbars";
 import type { EditorPageData } from "./data";
 import { createPostStore, emptyPost, loadPost, type PostRecord } from "./post";
+import { createRegionStore, loadRegion } from "./region";
 import { createAutosaveHub, type AppServices } from "./services";
 import { createUiStore } from "./ui";
 
@@ -35,6 +37,12 @@ export function startApp(
   definitions: readonly BlockDefinition[],
   record: PostRecord,
 ): MountedApp {
+  // 钩子区块实体化进内容（同 WP 编辑器拿到的内容已插好钩子区块）；正文的根是 core/post-content，区域的根不是锚点
+  const known = new Map(definitions.map((definition) => [definition.name, definition]));
+  record = {
+    ...record,
+    body: materializeHooks(known, record.body, data.region ? null : POST_CONTENT),
+  };
   const canvasHost = document.createElement("div");
   const announcer = createAnnouncer(element);
   const content = { id: record.id, type: data.type.name };
@@ -82,16 +90,23 @@ export function startApp(
         ),
     });
   };
-  post = createPostStore({
-    context,
-    data,
-    initial: record,
-    getBody: () => canvas.getTree(),
-    onCreated: (created) => {
-      if (created.id !== null) startAutosave(created.id);
-    },
-  });
-  if (record.id !== null) startAutosave(record.id);
+  post = data.region
+    ? createRegionStore({
+        context,
+        region: data.region,
+        initial: record,
+        getBody: () => canvas.getTree(),
+      })
+    : createPostStore({
+        context,
+        data,
+        initial: record,
+        getBody: () => canvas.getTree(),
+        onCreated: (created) => {
+          if (created.id !== null) startAutosave(created.id);
+        },
+      });
+  if (record.id !== null && !data.region) startAutosave(record.id);
   const ui = createUiStore();
   const services: AppServices = {
     store,
@@ -137,9 +152,11 @@ export function mountApp(
     try {
       const [definitions, record] = await Promise.all([
         loadDefinitions(context.apiBase),
-        data.contentId === null
-          ? Promise.resolve(emptyPost(data.type.name))
-          : loadPost(context, data.type.name, data.contentId),
+        data.region
+          ? loadRegion(context, data.region)
+          : data.contentId === null
+            ? Promise.resolve(emptyPost(data.type.name))
+            : loadPost(context, data.type.name, data.contentId),
       ]);
       if (disposed) return;
       app = startApp(element, context, data, definitions, record);

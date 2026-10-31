@@ -558,9 +558,17 @@ public static class AdminEndpoints
             return Problems.NotFound($"主题 {id} 不存在");
         }
 
-        if (!manifest.Regions.ContainsKey(region))
+        // 区域可以是父主题声明的（子主题继承）
+        var declared = new List<string>();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        for (var level = manifest; level is not null && visited.Add(level.Id); level = level.Parent is { } parent ? themes.Find(parent) : null)
         {
-            return Problems.BadRequest($"主题 {id} 没有声明区域 {region}，可选：{string.Join("、", manifest.Regions.Keys)}");
+            declared.AddRange(level.Regions.Keys);
+        }
+
+        if (!declared.Contains(region, StringComparer.Ordinal))
+        {
+            return Problems.BadRequest($"主题 {id} 没有声明区域 {region}，可选：{string.Join("、", declared.Distinct(StringComparer.Ordinal))}");
         }
 
         var tree = body.Body ?? (body.Text is { } text ? Blocks.BlockTree.FromText(text) : null);

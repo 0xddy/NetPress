@@ -459,6 +459,43 @@ public sealed partial class ThemeRuntime : IDisposable
         return reader.ReadToEnd();
     }
 
+    /// <summary>
+    /// 区域的内容：沿主题链找后台存过的；都没存过就用主题清单 <c>regionDefaults</c> 声明的样板（子主题优先）。都没有为 <see langword="null"/>。
+    /// </summary>
+    /// <param name="regions">区域存储。</param>
+    /// <param name="region">区域名。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>区块树。</returns>
+    public async ValueTask<Blocks.BlockTree?> RegionContentAsync(RegionStore regions, string region, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(regions);
+        foreach (var theme in Chain)
+        {
+            if (await regions.GetCachedAsync(theme.Id, region, cancellationToken).ConfigureAwait(false) is { } content)
+            {
+                return content.Body;
+            }
+        }
+
+        return RegionDefault(region);
+    }
+
+    /// <summary>主题清单给区域声明的缺省内容（<c>regionDefaults</c> 指的样板，子主题优先）；没有为 <see langword="null"/>。</summary>
+    /// <param name="region">区域名。</param>
+    /// <returns>区块树。</returns>
+    public Blocks.BlockTree? RegionDefault(string region)
+    {
+        foreach (var theme in Chain)
+        {
+            if (theme.Manifest.RegionDefaults.TryGetValue(region, out var pattern) && FindPattern(pattern) is { } tree)
+            {
+                return tree;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>读样板（<c>patterns/{name}.json</c>），按名字缓存，<see cref="Invalidate"/> 时清。</summary>
     /// <param name="name">样板名（可带 <c>patterns/</c> 前缀与 <c>.json</c> 后缀）。</param>
     /// <returns>区块树；没有为 <see langword="null"/>。</returns>
@@ -933,13 +970,10 @@ public sealed partial class ThemeRuntime : IDisposable
                 var declared = runtime.CreateThemeView().Regions.ContainsKey(name);
                 if (declared && services.GetService(typeof(RegionStore)) is RegionStore regions && services.GetService(typeof(Blocks.IBlockRenderer)) is Blocks.IBlockRenderer blocks)
                 {
-                    foreach (var theme in runtime.Chain)
+                    var tree = await runtime.RegionContentAsync(regions, name, page.CancellationToken).ConfigureAwait(false);
+                    if (tree is not null)
                     {
-                        if (await regions.GetCachedAsync(theme.Id, name, page.CancellationToken) is { } content)
-                        {
-                            html = await blocks.RenderAsync(content.Body, BlockContexts.For(null, page), page.CancellationToken).ConfigureAwait(false);
-                            break;
-                        }
+                        html = await blocks.RenderAsync(tree, BlockContexts.For(null, page), page.CancellationToken).ConfigureAwait(false);
                     }
                 }
 

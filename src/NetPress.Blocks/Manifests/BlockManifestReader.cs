@@ -180,6 +180,31 @@ public static class BlockManifestReader
             builder.ProvidesContext([.. provides]);
         }
 
+        if (manifest.BlockHooks is { Count: > 0 } hooks)
+        {
+            foreach (var (anchor, position) in hooks)
+            {
+                if (!BlockRegistry.IsValidName(anchor))
+                {
+                    throw new BlockManifestException($"区块「{name}」的 blockHooks 里的锚点「{anchor}」不是合法的区块名", path);
+                }
+
+                if (anchor == name)
+                {
+                    throw new BlockManifestException($"区块「{name}」不能钩在自己上", path);
+                }
+
+                builder.Hook(anchor, position switch
+                {
+                    "before" => BlockHookPosition.Before,
+                    "after" => BlockHookPosition.After,
+                    "firstChild" or "first_child" => BlockHookPosition.FirstChild,
+                    "lastChild" or "last_child" => BlockHookPosition.LastChild,
+                    _ => throw new BlockManifestException($"区块「{name}」钩在「{anchor}」上的位置「{position}」不认识：只能是 before / after / firstChild / lastChild", path),
+                });
+            }
+        }
+
         if (manifest.Cache is { } cache)
         {
             builder.Cache(new BlockCache

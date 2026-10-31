@@ -4,6 +4,8 @@
    底部 60 高的工具条，左边已选数量，右边主按钮。上传：居中的「拖文件至此可上传 / 或 / 选择文件」。 */
 dialog.np-picker { position: fixed; inset: 30px; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--npa-surface); box-shadow: var(--npa-shadow-4); color: var(--npa-text-body); font-size: var(--npa-fs-sm); line-height: 1.4; }
 dialog.np-picker[open] { display: flex; flex-direction: column; }
+/* 日期选择器（datetime.css）也叫 .np-picker，它的 display: inline-flex 会压过浏览器的 dialog:not([open]) { display: none }，关上后弹窗还留在页面上 */
+dialog.np-picker:not([open]) { display: none; }
 dialog.np-picker::backdrop { background: var(--npa-scrim-media); }
 .np-picker__head { flex: none; position: relative; height: 50px; }
 .np-picker__title { margin: 0; padding: 0 66px 0 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--npa-text-heading); font-size: calc(var(--npa-fs-2xl) + 2px); line-height: 50px; font-weight: var(--npa-fw-semibold); }

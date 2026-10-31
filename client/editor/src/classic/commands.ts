@@ -112,7 +112,10 @@ export function inQuote(state: EditorState): boolean {
 }
 
 /** 引用开关。 */
-export const toggleQuote: Command = (state, dispatch, view) => (inQuote(state) ? lift(state, dispatch, view) : wrapIn(nodes["blockquote"]!)(state, dispatch, view));
+export const toggleQuote: Command = (state, dispatch, view) =>
+  inQuote(state)
+    ? lift(state, dispatch, view)
+    : wrapIn(nodes["blockquote"]!)(state, dispatch, view);
 
 /** 选区里文本块的对齐（第一个块为准）：没设是空串，不在文本块里是 null。 */
 export function currentAlign(state: EditorState): string | null {
@@ -155,7 +158,8 @@ export function setAlign(value: "left" | "center" | "right"): Command {
 export function currentLink(state: EditorState): string | null {
   const type = marks["link"]!;
   const { $from, from, to } = state.selection;
-  const found = type.isInSet($from.marks()) ?? (from !== to ? findMark(state, from, to, type) : undefined);
+  const found =
+    type.isInSet($from.marks()) ?? (from !== to ? findMark(state, from, to, type) : undefined);
   return found ? String(found.attrs["href"]) : null;
 }
 
@@ -207,7 +211,11 @@ export function setLink(href: string, newTab: boolean): Command {
 }
 
 /** 光标所在的那一段同一个链接的范围。 */
-function markRange(pos: number, state: EditorState, type: MarkType): { from: number; to: number } | null {
+function markRange(
+  pos: number,
+  state: EditorState,
+  type: MarkType,
+): { from: number; to: number } | null {
   const $pos = state.doc.resolve(pos);
   const parent = $pos.parent;
   const start = $pos.parentOffset;

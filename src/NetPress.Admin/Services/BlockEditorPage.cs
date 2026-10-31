@@ -172,4 +172,59 @@ public static class BlockEditorPage
         };
         return data.ToJsonString();
     }
+
+    /// <summary>区域编辑页（42 第 4 周）的页面数据：同一个外壳，文档栏「区域名 · 区域」，右上「保存」走区域的 REST。</summary>
+    /// <param name="model">区域编辑页数据。</param>
+    /// <param name="site">站点。</param>
+    /// <param name="formats">常规设置。</param>
+    /// <param name="timeZone">站点时区。</param>
+    /// <param name="canUnfilteredHtml">能写不过滤的 HTML。</param>
+    /// <returns>JSON 文本。</returns>
+    public static string WriteRegion(RegionEditModel model, SiteInfo site, GeneralSettings formats, string timeZone, bool canUnfilteredHtml)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(site);
+        ArgumentNullException.ThrowIfNull(formats);
+        var list = AdminPaths.Regions(model.ThemeId);
+        var data = new JsonObject
+        {
+            ["type"] = new JsonObject { ["name"] = "region", ["label"] = "区域", ["icon"] = "layout", ["supports"] = new JsonArray() },
+            ["contentId"] = null,
+            ["can"] = new JsonObject { ["publish"] = true, ["delete"] = false, ["editOthers"] = false, ["unfilteredHtml"] = canUnfilteredHtml },
+            ["taxonomies"] = new JsonArray(),
+            ["templates"] = new JsonArray(),
+            ["authors"] = new JsonArray(),
+            ["site"] = new JsonObject
+            {
+                ["name"] = site.Name,
+                ["url"] = site.Url,
+                ["dateFormat"] = formats.DateFormat,
+                ["timeFormat"] = formats.TimeFormat,
+                ["timeZone"] = timeZone,
+                ["weekStart"] = (int)formats.WeekStart,
+            },
+            ["urls"] = new JsonObject
+            {
+                ["list"] = list,
+                ["new"] = list,
+                ["edit"] = AdminPaths.RegionEdit(model.ThemeId, model.Region),
+                ["classic"] = null,
+                ["revisions"] = null,
+                ["patterns"] = null,
+            },
+            ["newerAutosave"] = null,
+            ["metaBoxes"] = null,
+            ["region"] = new JsonObject
+            {
+                ["theme"] = model.ThemeId,
+                ["themeName"] = model.ThemeName,
+                ["name"] = model.Region,
+                ["label"] = model.Label,
+                ["apiPath"] = $"/admin/themes/{Uri.EscapeDataString(model.ThemeId)}/regions/{Uri.EscapeDataString(model.Region)}",
+                ["saved"] = model.Saved is not null,
+                ["defaultBody"] = model.Saved is null && model.Default is { } fallback ? JsonNode.Parse(fallback.ToJson()) : null,
+            },
+        };
+        return data.ToJsonString();
+    }
 }

@@ -117,7 +117,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
             blocks.Add(SanitizeBlock(block, context, ref changed));
         }
 
-        return changed ? new BlockTree { Version = tree.Version, Blocks = blocks } : tree;
+        return changed ? new BlockTree { Version = tree.Version, Blocks = blocks, IgnoredHookedBlocks = tree.IgnoredHookedBlocks } : tree;
     }
 
     private Block SanitizeBlock(Block block, SanitizeContext context, ref bool changed)
@@ -185,6 +185,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
             Version = block.Version,
             Children = children ?? block.Children,
             Bindings = block.Bindings,
+            IgnoredHookedBlocks = block.IgnoredHookedBlocks,
         };
     }
 

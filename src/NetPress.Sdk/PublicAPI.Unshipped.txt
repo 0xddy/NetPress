@@ -2200,3 +2200,42 @@ static NetPress.Blocks.BlockBindingValue.operator !=(NetPress.Blocks.BlockBindin
 static NetPress.Blocks.BlockBindingValue.operator ==(NetPress.Blocks.BlockBindingValue? left, NetPress.Blocks.BlockBindingValue? right) -> bool
 ~NetPress.Blocks.BlockTreeJsonContext.BlockBinding.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<NetPress.Blocks.BlockBinding>
 ~NetPress.Blocks.BlockTreeJsonContext.IReadOnlyDictionaryStringBlockBinding.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyDictionary<string, NetPress.Blocks.BlockBinding>>
+
+NetPress.Blocks.Block.IgnoredHookedBlocks.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Blocks.Block.IgnoredHookedBlocks.set -> void
+NetPress.Blocks.BlockDefinition.BlockHooks.get -> System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Blocks.BlockHookPosition>!
+NetPress.Blocks.BlockDefinition.BlockHooks.init -> void
+NetPress.Blocks.BlockDefinitionBuilder.Hook(string! anchor, NetPress.Blocks.BlockHookPosition position) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockHookAnchors
+NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookPosition.After = 1 -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookPosition.Before = 0 -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookPosition.FirstChild = 2 -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookPosition.LastChild = 3 -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookedArgs
+NetPress.Blocks.BlockHookedArgs.Anchor.get -> NetPress.Blocks.Block?
+NetPress.Blocks.BlockHookedArgs.Anchor.init -> void
+NetPress.Blocks.BlockHookedArgs.AnchorType.get -> string!
+NetPress.Blocks.BlockHookedArgs.AnchorType.init -> void
+NetPress.Blocks.BlockHookedArgs.BlockHookedArgs() -> void
+NetPress.Blocks.BlockHookedArgs.BlockHookedArgs(NetPress.Blocks.BlockHookPosition Position, string! AnchorType, NetPress.Blocks.Block? Anchor, NetPress.Blocks.BlockRenderOptions! Options) -> void
+NetPress.Blocks.BlockHookedArgs.Deconstruct(out NetPress.Blocks.BlockHookPosition Position, out string! AnchorType, out NetPress.Blocks.Block? Anchor, out NetPress.Blocks.BlockRenderOptions! Options) -> void
+NetPress.Blocks.BlockHookedArgs.Equals(NetPress.Blocks.BlockHookedArgs other) -> bool
+NetPress.Blocks.BlockHookedArgs.Options.get -> NetPress.Blocks.BlockRenderOptions!
+NetPress.Blocks.BlockHookedArgs.Options.init -> void
+NetPress.Blocks.BlockHookedArgs.Position.get -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookedArgs.Position.init -> void
+NetPress.Blocks.BlockRenderOptions.HookAnchor.get -> string?
+NetPress.Blocks.BlockRenderOptions.HookAnchor.init -> void
+NetPress.Blocks.BlockTree.IgnoredHookedBlocks.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Blocks.BlockTree.IgnoredHookedBlocks.set -> void
+NetPress.Themes.ThemeManifest.RegionDefaults.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Themes.ThemeManifest.RegionDefaults.set -> void
+const NetPress.Blocks.BlockHookAnchors.PostContent = "core/post-content" -> string!
+override NetPress.Blocks.BlockHookedArgs.GetHashCode() -> int
+static NetPress.Blocks.BlockHookedArgs.operator !=(NetPress.Blocks.BlockHookedArgs left, NetPress.Blocks.BlockHookedArgs right) -> bool
+static NetPress.Blocks.BlockHookedArgs.operator ==(NetPress.Blocks.BlockHookedArgs left, NetPress.Blocks.BlockHookedArgs right) -> bool
+static readonly NetPress.Blocks.BlockHooks.Hooked -> NetPress.Hooks.FilterHook<System.Collections.Generic.IReadOnlyList<string!>!, NetPress.Blocks.BlockHookedArgs>!
+~NetPress.Blocks.BlockTreeJsonContext.IReadOnlyListString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<string>>
+~override NetPress.Blocks.BlockHookedArgs.Equals(object obj) -> bool
+~override NetPress.Blocks.BlockHookedArgs.ToString() -> string

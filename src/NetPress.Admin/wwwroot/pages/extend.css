@@ -409,3 +409,9 @@
   .pg-ftable__row .np-field > .np-label, .pg-ftable__row .np-field > :not(.np-label) { grid-column: 1; grid-row: auto; }
   .pg-ftable__row .np-fields > .np-check, .pg-ftable__hint { margin-left: 0; }
 }
+
+/* 外观 → 区域（42 第 4 周，照 WordPress 站点编辑器的「模板组件」列表） */
+.pg-regions__intro { margin: 0 0 12px; color: var(--npa-text-subtle); }
+.pg-regions__col-name { width: 40%; }
+.pg-regions__col-date { width: 12em; }
+.pg-regions__slug { margin-left: 8px; color: var(--npa-text-subtle); font-size: var(--npa-fs-sm); }

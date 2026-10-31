@@ -106,6 +106,21 @@
       ]
     },
     {
+      "name": "blocks.hooked",
+      "kind": "filter",
+      "keyed": false,
+      "value": "IReadOnlyList<string>",
+      "args": "BlockHookedArgs",
+      "owner": "BlockHooks",
+      "namespace": "NetPress.Blocks",
+      "field": "Hooked",
+      "assembly": "NetPress.Sdk",
+      "summary": "钩子区块：某个锚点的某个位置上要自动插的区块名（来自各定义的 `BlockDefinition.BlockHooks`，已去掉锚点忽略表里的）； 插件可以按上下文增删（只在某类内容里插、某些页面不插）。同步、热路径。相当于 WordPress 的 `hooked_block_types`。",
+      "wordPress": [
+        "hooked_block_types"
+      ]
+    },
+    {
       "name": "blocks.rendered",
       "kind": "filter",
       "keyed": true,

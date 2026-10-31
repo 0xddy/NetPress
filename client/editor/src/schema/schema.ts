@@ -21,6 +21,9 @@ export const UNKNOWN = "np_unknown";
 /** 节点上放区块属性绑定（区块树的 `bindings`）的属性名；不和区块属性重名。 */
 export const BINDINGS_ATTR = "npBindings";
 
+/** 节点（与文档根）上放钩子忽略表（区块树的 `ignoredHookedBlocks`）的属性名。 */
+export const IGNORED_HOOKS_ATTR = "npIgnoredHooked";
+
 /**
  * 区块类型 → 节点名（内容表达式里只能用字母数字下划线）：`core/list-item` → `core_list_item`，
  * 命名空间里的点（插件 ID）→ 双下划线：`netpress.samples.events/event-card` → `netpress__samples__events_event_card`。
@@ -287,6 +290,8 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
     v: { default: null },
     // 属性绑定（服务端渲染时按数据源换值）：编辑器不改它，只原样带着走
     [BINDINGS_ATTR]: { default: null },
+    // 区块钩子的忽略表（42 第 4 周）：钩子区块实体化后、或在「插件」面板关掉后记在锚点上
+    [IGNORED_HOOKS_ATTR]: { default: null },
   };
   const content = contentAttribute(definition.content);
   const consumed = consumedAttribute(definition);
@@ -325,7 +330,7 @@ const MARKS: Record<string, MarkSpec> = {
 /** 由区块定义生成 schema。 */
 export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
   const nodes: Record<string, NodeSpec> = {
-    doc: { content: "block+" },
+    doc: { content: "block+", attrs: { [IGNORED_HOOKS_ATTR]: { default: null } } },
     text: { group: "inline" },
     hard_break: {
       inline: true,

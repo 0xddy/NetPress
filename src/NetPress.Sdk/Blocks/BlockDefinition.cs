@@ -82,6 +82,12 @@ public sealed record BlockDefinition
     /// <summary>登记它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; init; } = "";
 
+    /// <summary>
+    /// 区块钩子：锚点区块名 → 位置。渲染时这个区块自动插到每个锚点的前 / 后 / 第一个子 / 最后一个子（锚点上记着忽略的不插），
+    /// 锚点 <see cref="BlockHookAnchors.PostContent"/> 表示整篇正文的开头或末尾。相当于 WordPress <c>block.json</c> 的 <c>blockHooks</c>。
+    /// </summary>
+    public IReadOnlyDictionary<string, BlockHookPosition> BlockHooks { get; init; } = new Dictionary<string, BlockHookPosition>(StringComparer.Ordinal);
+
     /// <summary>按名字找属性。</summary>
     /// <param name="name">属性名。</param>
     /// <returns>属性；没有为 <see langword="null"/>。</returns>
@@ -97,6 +103,29 @@ public sealed record BlockDefinition
 
         return null;
     }
+}
+
+/// <summary>区块钩子的位置（相对锚点区块）。</summary>
+public enum BlockHookPosition
+{
+    /// <summary>锚点前面（同级）。</summary>
+    Before,
+
+    /// <summary>锚点后面（同级）。</summary>
+    After,
+
+    /// <summary>锚点里的第一个子区块（锚点要能放子区块）。</summary>
+    FirstChild,
+
+    /// <summary>锚点里的最后一个子区块。</summary>
+    LastChild,
+}
+
+/// <summary>区块钩子约定的锚点。</summary>
+public static class BlockHookAnchors
+{
+    /// <summary>整篇正文（相当于 WordPress 的 <c>core/post-content</c>）：<see cref="BlockHookPosition.Before"/> / <see cref="BlockHookPosition.FirstChild"/> 在正文开头，<see cref="BlockHookPosition.After"/> / <see cref="BlockHookPosition.LastChild"/> 在正文末尾。</summary>
+    public const string PostContent = "core/post-content";
 }
 
 /// <summary>插入器里的核心分类。</summary>

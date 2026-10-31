@@ -37,7 +37,7 @@
   var input = m.Input;
   var locked = m.InTrash;
 }
-@if (input.Mode != ContentEditService.Modes.Classic)
+@if (input.Mode == ContentEditService.Modes.Blocks)
 {
   @BlockApp(m)
   return;
@@ -153,7 +153,7 @@
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
         _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
 
-        if (model.Input.Mode != ContentEditService.Modes.Classic)
+        if (model.Input.Mode == ContentEditService.Modes.Blocks)
         {
             _editorData = await EditorDataAsync(model, cancellationToken);
         }

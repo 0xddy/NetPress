@@ -72,12 +72,18 @@ public sealed class CoreBlockRenderer : IBlockRenderer
     public async ValueTask<Html> RenderAsync(BlockTree tree, BlockRenderOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        if (tree.IsEmpty)
+        if (tree.IsEmpty && options?.HookAnchor is null)
         {
             return Html.Empty;
         }
 
         await using var run = new Run(this, options ?? BlockRenderOptions.Default, cancellationToken);
+        tree = run.Expand(tree);
+        if (tree.IsEmpty)
+        {
+            return Html.Empty;
+        }
+
         var builder = new StringBuilder(1024);
         foreach (var block in tree.Blocks)
         {
@@ -92,9 +98,28 @@ public sealed class CoreBlockRenderer : IBlockRenderer
     {
         ArgumentNullException.ThrowIfNull(block);
         await using var run = new Run(this, options ?? BlockRenderOptions.Default, cancellationToken);
-        var html = await run.RenderAsync(block, run.Options.Context).ConfigureAwait(false);
+        var html = await run.RenderAsync(run.Expand(block), run.Options.Context).ConfigureAwait(false);
         return new BlockRenderResult(html, [.. run.Tags.Order(StringComparer.Ordinal)]);
     }
+
+    /// <summary>区块钩子的索引：登记表变了（插件启用、Shell 重建前的登记阶段）就重建。</summary>
+    private HookIndexCache? _hookIndex;
+
+    private HookIndex HookIndex()
+    {
+        var all = _registry.All;
+        var cached = _hookIndex;
+        if (cached is not null && ReferenceEquals(cached.Source, all) && cached.Count == all.Count)
+        {
+            return cached.Index;
+        }
+
+        var built = new HookIndexCache(all, all.Count, Blocks.HookIndex.Build(all));
+        _hookIndex = built;
+        return built.Index;
+    }
+
+    private sealed record HookIndexCache(IReadOnlyList<BlockDefinition> Source, int Count, HookIndex Index);
 
     /// <summary>一次渲染：请求作用域（没有请求就自己开一个作用域）、钩子、缓存、这次用到的渲染器实例、收集到的缓存标签。</summary>
     private sealed class Run : IAsyncDisposable
@@ -156,6 +181,12 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
         public ValueTask DisposeAsync() => _scope?.DisposeAsync() ?? default;
 
+        /// <summary>插钩子区块（见 <see cref="HookedBlocks"/>）。</summary>
+        public BlockTree Expand(BlockTree tree) => HookedBlocks.Expand(tree, _owner.HookIndex(), _owner._registry, _hooks, Options);
+
+        /// <summary>插钩子区块（单块）。</summary>
+        public Block Expand(Block block) => HookedBlocks.ExpandBlock(block, _owner.HookIndex(), _owner._registry, _hooks, Options);
+
         public async ValueTask<Html> RenderAsync(Block block, IReadOnlyDictionary<string, object?> context)
         {
             // 1. 解析：没有定义的类型交给 Blocks.Unknown
@@ -180,7 +211,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 attrs = JsonSerializer.SerializeToElement(filtered, BlockRenderer.JsonOptions);
             }
 
-            var ready = new Block { Id = migrated.Id, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings };
+            var ready = new Block { Id = migrated.Id, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings, IgnoredHookedBlocks = migrated.IgnoredHookedBlocks };
             args = new BlockHookArgs(ready, definition, context, Options);
 
             // 3. 上下文：按 providesContext 把属性下传给子区块

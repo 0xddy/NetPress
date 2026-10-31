@@ -88,7 +88,10 @@ function closeOf(text: string, name: string, from: number): number {
 /** 经典 HTML → 可视化文档。 */
 export function parseHtml(html: string): PmNode {
   const prepared = autop(html.replace(/<!--\s*more\s*-->/gi, '<hr data-np-more="">'));
-  const dom = new window.DOMParser().parseFromString(`<!doctype html><body>${prepared}</body>`, "text/html");
+  const dom = new window.DOMParser().parseFromString(
+    `<!doctype html><body>${prepared}</body>`,
+    "text/html",
+  );
   return PmDOMParser.fromSchema(schema).parse(dom.body);
 }
 
