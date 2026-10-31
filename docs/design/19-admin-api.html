@@ -139,12 +139,16 @@ hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&
 <p>发现列表按权限过滤，直接调用时再次检查。文章读取和修改还要通过对象级编辑授权。输入无效返回 400，未认证为 401，缺权限为 403，未知操作为 404，版本冲突为 409，保存被否决为 422，输出不符 schema 为 500。核心写操作沿用内容校验、钩子、修订与审计管线。</p>
 
 <h3>MCP 适配</h3>
-<p>内置模块 <code>netpress.mcp</code> 启用后，客户端连接 <code>/api/netpress.mcp/v1/mcp</code>，使用 Streamable HTTP 和 Bearer 认证。当前可用个人访问令牌，权限范围仍与用户权限取交集。仅携带登录 Cookie 的请求返回 403，匿名请求返回 401。</p>
+<p>内置模块 <code>netpress.mcp</code> 启用后，客户端连接 <code>/api/netpress.mcp/v1/mcp</code>，使用 Streamable HTTP 和 Bearer 认证。个人访问令牌与 OAuth 访问令牌的范围均与用户权限取交集。仅携带登录 Cookie 的请求返回 403，匿名请求返回 401。</p>
 <p>适配器使用官方 C# SDK，按请求建立无状态服务。<code>tools/list</code> 将当前可见操作按名称排序，沿用同一份输入输出 schema。<code>tools/call</code> 通过 <code>IAbilityService</code> 执行，成功同时返回结构化结果和 JSON 文本，业务失败返回 <code>isError</code>。每次请求都重新认证和检查权限，撤销令牌立即生效。令牌范围在用户能力钩子之后应用，插件动态授予的权限也受此约束。</p>
-<p>新站点随内置模块启用 MCP，已有站点可在插件页启用。模块随宿主和 CLI 分发，也遵守 SDK 依赖边界。MCP 接受个人访问令牌与 OAuth 访问令牌。</p>
+<p>新站点随内置模块启用 MCP，已有站点可在插件页启用。模块随宿主和 CLI 分发，也遵守 SDK 依赖边界。</p>
 
 <h3>OAuth 应用授权</h3>
 <p>OpenIddict 7.7.2 提供授权码与 S256 PKCE。管理员在「用户 → 应用」登记公共客户端，指定完整回调地址和允许申请的能力。回调使用 HTTPS，环回地址可使用 HTTP。用户登录后在同意页确认应用名称与权限，普通用户也可在应用页撤销本人授权。</p>
+<p>命令行通过同一 SDK 服务登记和管理应用。<code>--redirect-uri</code> 与 <code>--scope</code> 可以重复。创建结果包含独立一行的客户端 ID，列表列出名称、回调和允许的能力。</p>
+<pre data-title="OAuth 应用命令"><code class="sh">netpress oauth create --name "MCP 客户端" --redirect-uri "http://127.0.0.1:8765/callback" --scope content:post:create
+netpress oauth list
+netpress oauth delete &lt;clientId&gt;</code></pre>
 <div class="tbl-wrap"><table>
   <tr><th>端点</th><th>用途</th></tr>
   <tr><td><code>/.well-known/oauth-authorization-server</code></td><td>授权服务器发现，列出授权、令牌、撤销端点与 S256 支持</td></tr>

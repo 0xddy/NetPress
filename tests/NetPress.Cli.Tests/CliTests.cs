@@ -185,6 +185,64 @@ public sealed class CliTests : IDisposable
         Assert.Contains("已吊销令牌 #1", (await RunAsync("token", "revoke", "1")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("token", "revoke", "1")).ExitCode);
 
+        // 每次调用各建一个 runtime，验证应用持久化及重复参数经 SDK 服务生效。
+        var oauth = await RunAsync("oauth", "create", "--name", "编辑器", "--redirect-uri", "https://editor.example/callback", "--redirect-uri", "http://127.0.0.1:8123/callback", "--scope", "content:post:create", "--scope", "content:post:edit");
+        Assert.Equal(0, oauth.ExitCode);
+        Assert.Empty(oauth.Error);
+        var oauthLines = oauth.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, oauthLines.Length);
+        Assert.Equal("已创建 OAuth 应用「编辑器」", oauthLines[0]);
+        var clientId = oauthLines[1];
+        Assert.Matches("^[0-9a-f]{32}$", clientId);
+
+        var noScopes = await RunAsync("oauth", "create", "--name", "无能力应用", "--redirect-uri", "https://viewer.example/callback");
+        Assert.Equal(0, noScopes.ExitCode);
+        Assert.Empty(noScopes.Error);
+        var noScopesId = noScopes.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)[1];
+        Assert.Matches("^[0-9a-f]{32}$", noScopesId);
+        Assert.NotEqual(clientId, noScopesId);
+
+        var oauthList = await RunAsync("oauth", "list");
+        Assert.Equal(0, oauthList.ExitCode);
+        Assert.Empty(oauthList.Error);
+        Assert.Contains("OAuth 应用 2 个", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains($"  {clientId}「编辑器」", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("https://editor.example/callback", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("http://127.0.0.1:8123/callback", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("允许能力 content:post:create、content:post:edit", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains($"  {noScopesId}「无能力应用」", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("回调地址 https://viewer.example/callback", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("允许能力 （无）", oauthList.Output, StringComparison.Ordinal);
+
+        var badScope = await RunAsync("oauth", "create", "--name", "坏能力", "--redirect-uri", "https://editor.example/callback", "--scope", "content:post:create", "--scope", "acme:nope");
+        Assert.Equal(1, badScope.ExitCode);
+        Assert.Empty(badScope.Output);
+        Assert.Contains("能力 acme:nope 不存在", badScope.Error, StringComparison.Ordinal);
+        var badRedirect = await RunAsync("oauth", "create", "--name", "坏回调", "--redirect-uri", "https://editor.example/callback", "--redirect-uri", "http://editor.example/callback");
+        Assert.Equal(1, badRedirect.ExitCode);
+        Assert.Empty(badRedirect.Output);
+        Assert.Contains("回调地址须使用 HTTPS", badRedirect.Error, StringComparison.Ordinal);
+        var afterInvalidOAuth = await RunAsync("oauth", "list");
+        Assert.Equal(0, afterInvalidOAuth.ExitCode);
+        Assert.Empty(afterInvalidOAuth.Error);
+        Assert.Equal(oauthList.Output, afterInvalidOAuth.Output);
+
+        var deletedOAuth = await RunAsync("oauth", "delete", clientId);
+        Assert.Equal(0, deletedOAuth.ExitCode);
+        Assert.Empty(deletedOAuth.Error);
+        Assert.Contains($"已删除 OAuth 应用 {clientId}", deletedOAuth.Output, StringComparison.Ordinal);
+        var remainingOAuth = await RunAsync("oauth", "list");
+        Assert.Equal(0, remainingOAuth.ExitCode);
+        Assert.Contains("OAuth 应用 1 个", remainingOAuth.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(clientId, remainingOAuth.Output, StringComparison.Ordinal);
+        Assert.Contains(noScopesId, remainingOAuth.Output, StringComparison.Ordinal);
+        var missingOAuth = await RunAsync("oauth", "delete", clientId);
+        Assert.Equal(1, missingOAuth.ExitCode);
+        Assert.Empty(missingOAuth.Output);
+        Assert.Contains($"OAuth 应用 {clientId} 不存在", missingOAuth.Error, StringComparison.Ordinal);
+        Assert.Equal(0, (await RunAsync("oauth", "delete", noScopesId)).ExitCode);
+        Assert.Contains("OAuth 应用 0 个", (await RunAsync("oauth", "list")).Output, StringComparison.Ordinal);
+
         var terms = await RunAsync("term", "list", "--taxonomy", "category");
         Assert.Equal(0, terms.ExitCode);
         Assert.Contains("category（分类目录，分层，3 个）", terms.Output, StringComparison.Ordinal);
