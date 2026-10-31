@@ -10,6 +10,8 @@
 .pg-list__col-comments > svg { display: block; }
 .pg-list__row-toggle { display: none; }
 .pg-list .np-bulk select { min-width: 118px; }
+.pg-list .np-toolbar .np-select { max-width: 200px; background-position: right 8px top 55%; }
+.pg-list .np-toolbar > .np-select { min-width: 124px; }
 @media (min-width: 783px) {
   .pg-list { margin-top: calc(1px - var(--npa-sp-2)); }
   .pg-list .np-list-head + .np-toolbar { margin-top: 0; margin-bottom: 5px; }
