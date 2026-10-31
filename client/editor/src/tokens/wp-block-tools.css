@@ -1,0 +1,70 @@
+/*
+ * 画布里区块工具的令牌（照 WordPress 7.1 区块编辑器：block-editor 的 style.css / content.css、components 的工具栏与占位，
+ * 加上参考站实测的计算样式，见 docs/plan/43-block-editor-wp.html）：区块工具栏、父级选择器、选中 / 多选 / 高亮外框、
+ * 区块之间的插入线、追加器的「+」、拖动的小卡片、链接浮层、媒体占位框。原始值只在这里出现，样式表只用变量。
+ */
+:root {
+  /* 区块工具栏：1px 深色边、组间竖线、按钮底块（按下黑底、聚焦白内圈 + 主题色外圈） */
+  --npa-wp-bt-border: #1e1e1e;
+  --npa-wp-bt-surface: #fff;
+  --npa-wp-bt-pressed: #1e1e1e;
+  --npa-wp-bt-on-pressed: #fff;
+  --npa-wp-bt-focus: inset 0 0 0 1px #fff, 0 0 0 2px #3858e9;
+
+  /* 区块外框：选中的原子区块 / 整块选中、父级高亮（2px 主题色，内侧一圈 70% 白） */
+  --npa-wp-block-outline: #3858e9;
+  --npa-wp-block-outline-width: 2px;
+  --npa-wp-block-outline-inner: inset 0 0 0 2.5px rgb(255 255 255 / 70%);
+
+  /* 多选：区块上盖一层主题色、40% 不透明，100ms 淡入 */
+  --npa-wp-multi-overlay: #3858e9;
+  --npa-wp-multi-opacity: 0.4;
+
+  /* 区块之间的插入线与「+」、追加器的「+」 */
+  --npa-wp-insertion-line: #3858e9;
+  --npa-wp-inserter-toggle: #1e1e1e;
+  --npa-wp-inserter-toggle-hover: #3858e9;
+  --npa-wp-inserter-toggle-icon: #fff;
+
+  /* 拖动时的小卡片 */
+  --npa-wp-drag-chip: #1e1e1e;
+  --npa-wp-drag-chip-text: #fff;
+  --npa-wp-drag-chip-shadow:
+    0 1px 2px rgb(0 0 0 / 5%), 0 2px 3px rgb(0 0 0 / 4%), 0 6px 6px rgb(0 0 0 / 3%),
+    0 8px 8px rgb(0 0 0 / 2%);
+  --npa-wp-dragging-opacity: 0.1;
+
+  /* 媒体占位框：白底、内侧 1px 深色线、圆角 2 */
+  --npa-wp-placeholder-ring: inset 0 0 0 1px #1e1e1e;
+  --npa-wp-placeholder-surface: #fff;
+  --npa-wp-placeholder-text: #1e1e1e;
+
+  /* 占位提示（「输入 / 来选择一个区块」）：当前文字色的 62% */
+  --npa-wp-placeholder-opacity: 0.62;
+
+  /* 链接浮层：预览图标底、建议项选中底、说明灰字 */
+  --npa-wp-link-icon-bg: #f0f0f0;
+  --npa-wp-link-selected-bg: #f0f0f0;
+  --npa-wp-link-info: #757575;
+  --npa-wp-input-border: #949494;
+  --npa-wp-input-focus: 0 0 0 0.5px #3858e9;
+
+  /* 层级：工具栏压在区块与插入线上面（WP 的 contextual toolbar 是 31） */
+  --npa-wp-z-insertion: 30;
+  --npa-wp-z-block-tools: 31;
+
+  /* 动画：插入线（framer 的 tween：300ms easeInOut）、「+」转 45°、按钮底块出现 */
+  --npa-wp-ease-tween: cubic-bezier(0.42, 0, 0.58, 1);
+  --npa-wp-dur-tween: 300ms;
+  --npa-wp-delay-line: 500ms;
+  --npa-wp-delay-inserter: 400ms;
+}
+
+/* 高分屏上 WP 的焦点线是 1.5px（--wp-admin-border-width-focus） */
+@media (min-resolution: 192dpi) {
+  :root {
+    --npa-wp-block-outline-width: 1.5px;
+    --npa-wp-bt-focus: inset 0 0 0 1px #fff, 0 0 0 1.5px #3858e9;
+    --npa-wp-block-outline-inner: inset 0 0 0 2px rgb(255 255 255 / 70%);
+  }
+}
