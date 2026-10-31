@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using NetPress.Data;
+using NetPress.Localization;
 using NetPress.UI;
 
 namespace NetPress.Admin.Services;
@@ -98,11 +99,13 @@ public sealed class SetupService(SiteInstaller installer, SiteSettingsService se
     }
 
     /// <summary>校验某一步：第 2 步查站点信息，第 3 步查管理员（含两次密码一致），别的步没有要填的。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="input">用户填的值。</param>
     /// <param name="step">第几步（1–4）。</param>
     /// <returns>按字段名的错误整句；空表示这一步可以往下走。</returns>
-    public static IReadOnlyDictionary<string, string> Validate(SetupInput input, int step)
+    public static IReadOnlyDictionary<string, string> Validate(ITranslator translator, SetupInput input, int step)
     {
+        ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(input);
         if (step is not (2 or 3))
         {
@@ -121,7 +124,7 @@ public sealed class SetupService(SiteInstaller installer, SiteSettingsService se
 
         if (step == 3 && !errors.ContainsKey("password") && input.Password != input.PasswordConfirm)
         {
-            errors["passwordConfirm"] = "两次输入不一致。";
+            errors["passwordConfirm"] = translator["两次输入不一致。"];
         }
 
         return errors;
@@ -138,14 +141,16 @@ public sealed class SetupService(SiteInstaller installer, SiteSettingsService se
     }
 
     /// <summary>密码强度：与我的账户页（P15）同一把尺子。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="password">密码。</param>
     /// <returns>强度；没填为 <see langword="null"/>。</returns>
-    public static AccountStrength? Strength(string? password) => AccountService.Measure(password);
+    public static AccountStrength? Strength(ITranslator translator, string? password) => AccountService.Measure(translator, password);
 
     /// <summary>语言下拉的选项。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="current">当前值。</param>
     /// <returns>选项。</returns>
-    public static IReadOnlyList<NpOption> Locales(string current) => SiteSettingsService.Locales(current);
+    public static IReadOnlyList<NpOption> Locales(ITranslator translator, string current) => SiteSettingsService.Locales(translator, current);
 
     /// <summary>时区下拉的选项。</summary>
     /// <param name="current">当前值。</param>

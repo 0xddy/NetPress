@@ -1,7 +1,7 @@
 @* 单行文本类字段（text / email / url / color）的编辑器：NpInput，输入类型按字段类型。 *@
 @using NetPress.Contents.Fields
-<FieldRow For="@Field.Id" Label="@Field.Field.Label" Required="@Field.Field.Required" Context="stacked">
-  <NpInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Field.Field.Label : null)" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Type="@InputType" MaxLength="@MaxLength" />
+<FieldRow For="@Field.Id" Label="@T[Field.Field.Label]" Required="@Field.Field.Required" Context="stacked">
+  <NpInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? T[Field.Field.Label] : null)" Help="@(Field.Field.Description is { } help ? T[help] : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Type="@InputType" MaxLength="@MaxLength" />
 </FieldRow>
 
 @code {

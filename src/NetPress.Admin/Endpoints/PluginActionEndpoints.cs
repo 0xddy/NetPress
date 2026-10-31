@@ -9,6 +9,7 @@ using NetPress.Admin.Services;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
+using NetPress.Localization;
 using NetPress.Shells;
 using NetPress.Users;
 using NuGet.Versioning;
@@ -50,6 +51,7 @@ public static class PluginActionEndpoints
         IPluginCatalog catalog,
         PluginInstallService install,
         AdminClock clock,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -67,13 +69,13 @@ public static class PluginActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            await FailAsync(http, ajax, returnUrl, "表单已过期，请重试。", StatusCodes.Status400BadRequest, cancellationToken);
+            await FailAsync(http, ajax, returnUrl, translator["表单已过期，请重试。"], StatusCodes.Status400BadRequest, cancellationToken);
             return;
         }
 
         if (!await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken))
         {
-            await FailAsync(http, ajax, returnUrl, "没有权限管理插件。", StatusCodes.Status403Forbidden, cancellationToken);
+            await FailAsync(http, ajax, returnUrl, translator["没有权限管理插件。"], StatusCodes.Status403Forbidden, cancellationToken);
             return;
         }
 
@@ -83,14 +85,14 @@ public static class PluginActionEndpoints
         var id = colon > 0 ? raw[(colon + 1)..] : "";
         if (colon < 0 && action.StartsWith(BulkPrefix, StringComparison.Ordinal))
         {
-            await BulkAsync(http, action[BulkPrefix.Length..], [.. form["ids"].Where(static v => !string.IsNullOrWhiteSpace(v)).Select(static v => v!.Trim()).Distinct(StringComparer.Ordinal)], changes, context, catalog, updater, installer);
+            await BulkAsync(http, action[BulkPrefix.Length..], [.. form["ids"].Where(static v => !string.IsNullOrWhiteSpace(v)).Select(static v => v!.Trim()).Distinct(StringComparer.Ordinal)], changes, context, catalog, updater, installer, translator);
             http.Response.Redirect(returnUrl);
             return;
         }
 
         if (action != "check-updates" && string.IsNullOrWhiteSpace(id))
         {
-            await FailAsync(http, ajax, returnUrl, "不认识的操作。", StatusCodes.Status400BadRequest, cancellationToken);
+            await FailAsync(http, ajax, returnUrl, translator["不认识的操作。"], StatusCodes.Status400BadRequest, cancellationToken);
             return;
         }
 
@@ -121,7 +123,7 @@ public static class PluginActionEndpoints
                 var version = form["version"].ToString().Trim();
                 if (version.Length > 0 && !SemanticVersion.TryParse(version, out _))
                 {
-                    await FailAsync(http, ajax, returnUrl, $"版本号不对：{version}。", StatusCodes.Status200OK, cancellationToken, new PluginActionResponse(false) { Plugin = id, PluginName = name });
+                    await FailAsync(http, ajax, returnUrl, translator["版本号不对：{0}。", version], StatusCodes.Status200OK, cancellationToken, new PluginActionResponse(false) { Plugin = id, PluginName = name });
                     return;
                 }
 
@@ -130,7 +132,7 @@ public static class PluginActionEndpoints
                 {
                     var observation = updater.Observations.FirstOrDefault(o => o.Id == id);
                     var until = observation is null ? null : clock.Local(observation.Until).ToString("HH:mm", CultureInfo.InvariantCulture);
-                    var text = until is null ? $"已更新到 {result.To}。" : $"已更新到 {result.To}；观察期至 {until}，出错会自动回滚。";
+                    var text = until is null ? translator["已更新到 {0}。", result.To] : translator["已更新到 {0}；观察期至 {1}，出错会自动回滚。", result.To, until];
                     if (ajax)
                     {
                         await ReplyAsync(http, new PluginActionResponse(true, text)
@@ -150,11 +152,11 @@ public static class PluginActionEndpoints
                 {
                     if (ajax)
                     {
-                        await ReplyAsync(http, new PluginActionResponse(false, Error: result.Message ?? "没有更新成。") { Plugin = id, PluginName = name }, cancellationToken);
+                        await ReplyAsync(http, new PluginActionResponse(false, Error: result.Message ?? translator["没有更新成。"]) { Plugin = id, PluginName = name }, cancellationToken);
                         return;
                     }
 
-                    AdminFlash.Error(http.Response, result.Message ?? "没有更新成。");
+                    AdminFlash.Error(http.Response, result.Message ?? translator["没有更新成。"]);
                 }
 
                 break;
@@ -163,14 +165,14 @@ public static class PluginActionEndpoints
             case "rollback":
             {
                 var result = await updater.RollbackAsync(id, CancellationToken.None);
-                Report(http, result.Succeeded, $"已回滚到 {result.To}。", result.Message);
+                Report(http, result.Succeeded, translator["已回滚到 {0}。", result.To], result.Message, translator);
                 break;
             }
 
             case "resume":
             {
                 var result = await breaker.ResumeAsync(id, CancellationToken.None);
-                Report(http, result.Succeeded, "已恢复。", result.Message);
+                Report(http, result.Succeeded, translator["已恢复。"], result.Message, translator);
                 break;
             }
 
@@ -179,12 +181,12 @@ public static class PluginActionEndpoints
                 var reason = form["reason"].ToString().Trim();
                 if (reason.Length == 0)
                 {
-                    AdminFlash.Error(http.Response, "写一句停用的原因。");
+                    AdminFlash.Error(http.Response, translator["写一句停用的原因。"]);
                     break;
                 }
 
                 var result = await breaker.SuspendAsync(id, reason, CancellationToken.None);
-                Report(http, result.Succeeded, "已停用并标记。", result.Message);
+                Report(http, result.Succeeded, translator["已停用并标记。"], result.Message, translator);
                 break;
             }
 
@@ -195,18 +197,18 @@ public static class PluginActionEndpoints
                 if (ajax)
                 {
                     await ReplyAsync(http, set
-                        ? new PluginActionResponse(true, enabled ? "自动更新已启用" : "自动更新已禁用") { Plugin = id, PluginName = name, AutoUpdate = enabled }
-                        : new PluginActionResponse(false, Error: "启用过一次才能设自动更新。") { Plugin = id, PluginName = name }, cancellationToken);
+                        ? new PluginActionResponse(true, enabled ? translator["自动更新已启用"] : translator["自动更新已禁用"]) { Plugin = id, PluginName = name, AutoUpdate = enabled }
+                        : new PluginActionResponse(false, Error: translator["启用过一次才能设自动更新。"]) { Plugin = id, PluginName = name }, cancellationToken);
                     return;
                 }
 
                 if (set)
                 {
-                    AdminFlash.Success(http.Response, enabled ? "已开启自动更新。" : "已关闭自动更新。");
+                    AdminFlash.Success(http.Response, enabled ? translator["已开启自动更新。"] : translator["已关闭自动更新。"]);
                 }
                 else
                 {
-                    AdminFlash.Error(http.Response, "启用过一次才能设自动更新。");
+                    AdminFlash.Error(http.Response, translator["启用过一次才能设自动更新。"]);
                 }
 
                 break;
@@ -219,17 +221,17 @@ public static class PluginActionEndpoints
                 var versionText = form["version"].ToString().Trim();
                 if (!Checked(form["confirm"]))
                 {
-                    failure = "请勾选确认。";
+                    failure = translator["请勾选确认。"];
                 }
                 else if (versionText.Length > 0 && versionText != "all" && !SemanticVersion.TryParse(versionText, out version))
                 {
-                    failure = $"版本号不对：{versionText}。";
+                    failure = translator["版本号不对：{0}。", versionText];
                 }
 
                 if (failure is null)
                 {
                     var result = await installer.UninstallAsync(id, version, Checked(form["deleteData"]), CancellationToken.None);
-                    failure = result.Succeeded ? null : result.Code == "enabled" ? "先停用再卸载。" : result.Message ?? "没有做成。";
+                    failure = result.Succeeded ? null : result.Code == "enabled" ? translator["先停用再卸载。"] : result.Message ?? translator["没有做成。"];
                     if (result.Succeeded)
                     {
                         await http.RequestServices.GetRequiredService<AdminAuditTrail>().WriteAsync(PluginAudit.Uninstalled(id, name, version?.ToNormalizedString(), Checked(form["deleteData"])), CancellationToken.None);
@@ -239,12 +241,12 @@ public static class PluginActionEndpoints
                 if (ajax)
                 {
                     await ReplyAsync(http, failure is null
-                        ? new PluginActionResponse(true, $"{name} 被成功删除。") { Plugin = id, PluginName = name }
+                        ? new PluginActionResponse(true, translator["{0} 被成功删除。", name]) { Plugin = id, PluginName = name }
                         : new PluginActionResponse(false, Error: failure) { Plugin = id, PluginName = name }, cancellationToken);
                     return;
                 }
 
-                Report(http, failure is null, "已卸载。", failure);
+                Report(http, failure is null, translator["已卸载。"], failure, translator);
                 if (failure is null)
                 {
                     returnUrl = ListQuery.Parse(returnUrl).With("uninstall", null, resetPage: false);
@@ -259,16 +261,16 @@ public static class PluginActionEndpoints
                 input.Id = id;
                 var outcome = await install.InstallFromSourceAsync(input, CancellationToken.None);
                 var installedName = NameOf(catalog, outcome.Id ?? id);
-                var error = outcome.Succeeded ? null : outcome.Error ?? FirstError(outcome) ?? "包没有装上。";
+                var error = outcome.Succeeded ? null : outcome.Error ?? FirstError(outcome) ?? translator["包没有装上。"];
                 if (ajax)
                 {
                     await ReplyAsync(http, outcome.Succeeded
-                        ? new PluginActionResponse(true, "安装成功完成。") { Plugin = outcome.Id ?? id, PluginName = installedName, NewVersion = outcome.Version }
+                        ? new PluginActionResponse(true, translator["安装成功完成。"]) { Plugin = outcome.Id ?? id, PluginName = installedName, NewVersion = outcome.Version }
                         : new PluginActionResponse(false, Error: error) { Plugin = id, PluginName = installedName, CanForce = outcome.CanForce }, cancellationToken);
                     return;
                 }
 
-                Report(http, outcome.Succeeded, $"已安装 {installedName} {outcome.Version}。", error);
+                Report(http, outcome.Succeeded, translator["已安装 {0} {1}。", installedName, outcome.Version], error, translator);
                 break;
             }
 
@@ -281,12 +283,12 @@ public static class PluginActionEndpoints
                     found += (await themes.CheckAsync(cancellationToken)).Count;
                 }
 
-                AdminFlash.Success(http.Response, found > 0 ? $"检查到 {found} 个可用更新。" : "都是最新的。");
+                AdminFlash.Success(http.Response, found > 0 ? translator["检查到 {0} 个可用更新。", found] : translator["都是最新的。"]);
                 break;
             }
 
             default:
-                await FailAsync(http, ajax, returnUrl, "不认识的操作。", StatusCodes.Status400BadRequest, cancellationToken);
+                await FailAsync(http, ajax, returnUrl, translator["不认识的操作。"], StatusCodes.Status400BadRequest, cancellationToken);
                 return;
         }
 
@@ -326,9 +328,9 @@ public static class PluginActionEndpoints
     }
 
     private static void Flash(HttpContext http, ShellChangeResult result) =>
-        AdminFlash.Set(http.Response, ShellChangeFlash.Tone(result), ShellChangeFlash.Describe(result));
+        AdminFlash.Set(http.Response, ShellChangeFlash.Tone(result), ShellChangeFlash.Describe(http.RequestServices.GetRequiredService<ITranslator>(), result));
 
-    private static void Report(HttpContext http, bool succeeded, string success, string? failure)
+    private static void Report(HttpContext http, bool succeeded, string success, string? failure, ITranslator translator)
     {
         if (succeeded)
         {
@@ -336,7 +338,7 @@ public static class PluginActionEndpoints
         }
         else
         {
-            AdminFlash.Error(http.Response, failure ?? "没有做成。");
+            AdminFlash.Error(http.Response, failure ?? translator["没有做成。"]);
         }
     }
 
@@ -345,11 +347,11 @@ public static class PluginActionEndpoints
     /// 勾选的插件 ID 在 <c>ids</c> 里。启用 / 停用合成一份新描述只重建一次 Shell（逐个调 <see cref="ShellChanges"/> 会拿着旧 Shell 的描述互相覆盖）；
     /// 停用时还有没勾上的已启用插件依赖它们就整批挡住。更新与删除是没有脚本时的退路：有脚本时页面照 WordPress 把勾选的逐个排进 Ajax 队列。
     /// </summary>
-    private static async Task BulkAsync(HttpContext http, string bulk, IReadOnlyList<string> ids, ShellChanges changes, ShellBuildContext context, IPluginCatalog catalog, IPluginUpdater updater, IPluginInstaller installer)
+    private static async Task BulkAsync(HttpContext http, string bulk, IReadOnlyList<string> ids, ShellChanges changes, ShellBuildContext context, IPluginCatalog catalog, IPluginUpdater updater, IPluginInstaller installer, ITranslator translator)
     {
         if (ids.Count == 0)
         {
-            AdminFlash.Error(http.Response, "先勾选要处理的插件。");
+            AdminFlash.Error(http.Response, translator["先勾选要处理的插件。"]);
             return;
         }
 
@@ -376,14 +378,14 @@ public static class PluginActionEndpoints
                     // 当前主题链要的插件不能停用（同单个停用的 ShellChanges.DisablePluginAsync）：先换主题
                     if (changes.BlockedByTheme(ids) is { } required)
                     {
-                        AdminFlash.Error(http.Response, $"没有停用：{required.Message}。");
+                        AdminFlash.Error(http.Response, translator["没有停用：{0}。", required.Message]);
                         return;
                     }
 
                     var blocked = ids.SelectMany(changes.DependentsOf).Where(d => !ids.Contains(d, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
                     if (blocked.Count > 0)
                     {
-                        AdminFlash.Error(http.Response, $"没有停用：{string.Join("、", blocked)} 依赖勾选的插件，一并勾上再停用。");
+                        AdminFlash.Error(http.Response, translator["没有停用：{0} 依赖勾选的插件，一并勾上再停用。", string.Join(translator["、"], blocked)]);
                         return;
                     }
 
@@ -392,7 +394,7 @@ public static class PluginActionEndpoints
 
                 if (plugins.Count == descriptor.Plugins.Count && plugins.All(p => descriptor.Plugins.Contains(p)))
                 {
-                    AdminFlash.Success(http.Response, "没有变化。");
+                    AdminFlash.Success(http.Response, translator["没有变化。"]);
                     return;
                 }
 
@@ -413,11 +415,14 @@ public static class PluginActionEndpoints
                     }
                     else
                     {
-                        failed.Add($"{NameOf(catalog, pluginId)}：{result.Message}");
+                        failed.Add(translator["{0}：{1}", NameOf(catalog, pluginId), result.Message]);
                     }
                 }
 
-                AdminFlash.Set(http.Response, failed.Count == 0 ? "success" : "error", BulkText(done, "个插件已成功更新。", failed, "个更新失败"));
+                AdminFlash.Set(
+                    http.Response,
+                    failed.Count == 0 ? "success" : "error",
+                    BulkText(done, translator["{0} 个插件已成功更新。", done], failed, translator["{0} 个更新失败：{1}。", failed.Count, string.Join(translator["；"], failed)]));
                 return;
             }
 
@@ -435,11 +440,14 @@ public static class PluginActionEndpoints
                     }
                     else
                     {
-                        failed.Add($"{NameOf(catalog, pluginId)}：{(result.Code == "enabled" ? "先停用再删除" : result.Message)}");
+                        failed.Add(translator["{0}：{1}", NameOf(catalog, pluginId), result.Code == "enabled" ? translator["先停用再删除"] : result.Message]);
                     }
                 }
 
-                AdminFlash.Set(http.Response, failed.Count == 0 ? "success" : "error", BulkText(done, "个插件已删除。", failed, "个没有删除"));
+                AdminFlash.Set(
+                    http.Response,
+                    failed.Count == 0 ? "success" : "error",
+                    BulkText(done, translator["{0} 个插件已删除。", done], failed, translator["{0} 个没有删除：{1}。", failed.Count, string.Join(translator["；"], failed)]));
                 return;
             }
 
@@ -457,21 +465,26 @@ public static class PluginActionEndpoints
                 }
 
                 var skipped = ids.Count - done;
-                var text = "已为 " + done.ToString(CultureInfo.InvariantCulture) + (enabled ? " 个插件开启自动更新。" : " 个插件关闭自动更新。")
-                    + (skipped > 0 ? $"{skipped} 个没有启用过，设不了。" : "");
+                var text = (enabled ? translator["已为 {0} 个插件开启自动更新。", done] : translator["已为 {0} 个插件关闭自动更新。", done])
+                    + (skipped > 0 ? translator["{0} 个没有启用过，设不了。", skipped] : "");
                 AdminFlash.Set(http.Response, done > 0 ? "success" : "error", text);
                 return;
             }
 
             default:
-                AdminFlash.Error(http.Response, "不认识的操作。");
+                AdminFlash.Error(http.Response, translator["不认识的操作。"]);
                 return;
         }
     }
 
+    /// <summary>批量操作做完那一句：成功与失败各自是一条完整的句子，按条数拼起来。</summary>
+    /// <param name="done">成功的条数。</param>
+    /// <param name="doneText">成功那一句（已翻译）。</param>
+    /// <param name="failed">失败的说明。</param>
+    /// <param name="failedText">失败那一句（已翻译）。</param>
+    /// <returns>提示文字。</returns>
     private static string BulkText(int done, string doneText, List<string> failed, string failedText) =>
-        (done > 0 ? done.ToString(CultureInfo.InvariantCulture) + " " + doneText : "")
-        + (failed.Count > 0 ? failed.Count.ToString(CultureInfo.InvariantCulture) + " " + failedText + "：" + string.Join("；", failed) + "。" : "");
+        (done > 0 ? doneText : "") + (failed.Count > 0 ? failedText : "");
 
     private const string BulkPrefix = "bulk-";
 

@@ -7,8 +7,8 @@
 @inherits AdminPage
 @inject AdminOptions Options
 @inject NavigationManager Navigation
-<PageTitle>NP/UI 规范 · @Admin.Site.Name</PageTitle>
-<NpPageHeader Title="NP/UI 规范" />
+<PageTitle>@T["NP/UI 规范"] · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="@T["NP/UI 规范"]" />
 
 @if (Forbidden)
 {
@@ -17,22 +17,22 @@
 else
 {
   <div class="pg-ui">
-    <nav class="pg-ui__nav" aria-label="规范目录">
+    <nav class="pg-ui__nav" aria-label="@T["规范目录"]">
       @foreach (var group in UiToc.Groups)
       {
         <div class="pg-ui__nav-group">
-          <p class="pg-ui__nav-title">@group.Label</p>
+          <p class="pg-ui__nav-title">@T[group.Label]</p>
           @foreach (var part in group.Parts)
           {
             <div class="pg-ui__nav-sect">
               @if (part.Label is not null)
               {
-                <p class="pg-ui__nav-part">@part.Label</p>
+                <p class="pg-ui__nav-part">@T[part.Label]</p>
               }
               <ul class="pg-ui__nav-list">
                 @foreach (var entry in part.Entries)
                 {
-                  <li><a href="@("#" + entry.Anchor)">@entry.Label</a></li>
+                  <li><a href="@("#" + entry.Anchor)">@T[entry.Label]</a></li>
                 }
               </ul>
             </div>

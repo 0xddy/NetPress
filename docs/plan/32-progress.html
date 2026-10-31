@@ -14,6 +14,37 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-10-31 · 阶段 8 第 6 周：i18n——后台与核心模板走翻译、提取工具、英文翻译表</h2>
+<p>用户：「完成第六周功能的开发」。按 <a href="42-ecosystem-phase8.html">42</a> §三第 6 周与 <a href="../design/20-crosscutting.html">20</a>「界面翻译」做；§四的源语言问题按缺省 A 定：代码里的简体中文就是原文，提取成 POT，另出英文。第 4、5 周的编辑器重做与 OAuth 还没做，这周独立在主线上完成（分支 <code>week4-editor</code> 的半成品不动）。做法照 <a href="33-collaboration.html">33</a> / <code>agent.md</code>：Sonnet 探查现状，主管定契约、做翻译子系统与接线，两位施工员并行做 PO 读写与源码提取器，五位施工员各在工作树里把后台页面 / 服务 / 端点、组件库、核心模板、REST、区块、内置模块的写死中文包进翻译调用，再由四位译者分片填英文 PO。</p>
+
+<h3>验收对照（42 §三 第 6 周）</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>项</th><th>结果</th></tr>
+  <tr><td>切换站点语言后后台与前台核心模板整页换语言</td><td>通过：Admin <code>LocalizationTests</code> 一个站点先中文后英文——改站点语言后下一请求后台整页（<code>&lt;html lang&gt;</code>、菜单、仪表盘）与前台核心模板（找回密码页）都是英文，主题自己的 <code>locales/en.json</code> 仍优先（Aurora 的「登录」→ Sign in）；切回中文即刻生效；宿主冒烟同样看到。</td></tr>
+  <tr><td>提取出的 POT 覆盖全部界面字符串（测试扫一遍没有漏网的写死字符串）</td><td>通过：Architecture <code>LocalizationTests</code> 扫 <code>src/NetPress.Admin</code>、<code>NetPress.UI</code>、<code>NetPress.Api</code>、<code>NetPress.Blocks</code>、<code>modules/</code>、核心 Liquid 模板与 <code>AccountMail</code> 的源码，不在翻译调用 / 注释 / 日志 / <code>i18n: ignore</code> 行里的中文为零（开工时 4208 行）；Cli <code>I18nExtractTests</code> 重新提取与仓库里的 <code>netpress.pot</code>（2296 条）逐字一致，<code>netpress-en-US.po</code> 覆盖每一条且占位符齐全。出入：范围是后台、组件库、REST、核心区块、内置模块、核心模板与账户邮件；内核 / 内容 / 身份 / 媒体 / 导入导出 / 主题子系统的 C# 里给用户看的消息、命令行输出、编辑器与 npui 的脚本文案还是中文（见下一步）。</td></tr>
+  <tr><td>站点语言切换后台语言</td><td>通过：后台与前台都按站点语言；钩子 <code>localization.locale</code> 可按用户或路径改。20 说的「界面语言按用户设置」（个人资料里选语言）没做。</td></tr>
+  <tr><td><code>netpress i18n extract</code>（C# / Razor / Liquid / TS → POT）</td><td>通过：<code>--root</code> / <code>--domain</code> / <code>--output</code>，输出确定；插件目录直接用。</td></tr>
+</table></div>
+
+<h3>做了什么</h3>
+<div class="tbl-wrap"><table>
+  <tr><th>块</th><th>内容</th></tr>
+  <tr><td>SDK</td><td><code>NetPress.Localization</code>：<code>ITranslator</code>（索引器 <code>T["原文"]</code> / <code>T["{0} 项", n]</code>、<code>Translate</code> / <code>TranslateContext</code> / <code>TranslatePlural</code> / <code>TranslatePluralContext</code>、<code>ForDomain</code>）、<code>I18n.Mark</code>（登记时标记、显示时翻译）、<code>TextDomains.Core</code>、<code>IClientTranslations</code>、<code>LocalizationHooks.Locale</code>（相当于 <code>determine_locale</code>）与 <code>LocaleResolving</code>；<code>AccountMail</code> 三封邮件加翻译器参数。</td></tr>
+  <tr><td>翻译子系统 <code>src/NetPress.Localization</code></td><td>PO / POT 读写（<code>PoParser</code> / <code>PoWriter</code> / <code>PluralRule</code>：gettext 的复数表达式）；<code>TranslationCatalogs</code>（数据目录 <code>languages/{域}-{语言}.po</code> → 插件目录 <code>languages/</code> → 程序集自带，完整语言再语言部分，文件改了几秒内重载）；<code>Translator</code>（请求语言 → 站点语言 → 源语言；核心域找不到再查插件域）；<code>LocalePipeline</code>（认证之后设环境语言与 <code>CultureInfo</code>）；<code>ClientTranslations</code>（出处在 <code>client/</code> 的条目成 JSON）；提取器（<code>SourceScanner</code>：C# / Razor / Liquid / TS 的翻译调用、译者注释、注释剥离；<code>UntranslatedText</code>：写死中文扫描；<code>PotExtractor</code>：确定输出的 POT）；随程序集附带 <code>Languages/netpress.pot</code> 与 <code>netpress-en-US.po</code>。</td></tr>
+  <tr><td>后台</td><td><code>_Imports.razor</code> 统一注入 <code>ITranslator T</code>；82 个页面 / 布局 / 外壳 / 共享组件 / 字段编辑器、31 个服务、16 个动作端点与启动登记全部走 <code>T[…]</code> / <code>_translator[…]</code> / <code>I18n.Mark</code>（登记的内容类型名、菜单项、列定义等显示时再翻）；<code>NpText</code> 经 <code>NpTextLocalizer</code> 接到翻译器；<code>&lt;html lang&gt;</code> 跟请求语言；页面带 <code>&lt;script type="application/json" id="np-i18n"&gt;</code>；站点自己的翻译表放数据目录 <code>languages/</code>。</td></tr>
+  <tr><td>主题子系统</td><td><code>ThemeRuntime.Translate</code>（<code>| t</code>）按请求语言取主题表（按语言缓存）、主题没有的落到核心翻译器，不再在构造时定死；核心模板的 <code>| t</code> 字符串进核心 POT；Liquid 参考更新。</td></tr>
+  <tr><td>REST / 区块 / 内置模块</td><td>Problem Details 的 title / detail、账户页面文案按请求语言；<code>GET /api/v1/blocks</code> 的标题 / 说明 / 关键词 / 样式 / 变体名翻过再出；区块定义、样板、绑定源、嵌入提供者的标签 <code>I18n.Mark</code>，渲染时文案经 <code>BlockRenderContext.Services</code> 取翻译器（脱离 Shell 用源语言兜底）；模块登记标签 Mark，审计摘要按写入时的语言存，通知与账户邮件按翻译器出。</td></tr>
+  <tr><td>组件库 / 客户端 / 命令行</td><td><code>NpText</code> 缺省值标记提取、补三个键，组件里残留中文改经 <code>NpText</code>；editor-sdk 的 <code>__</code> / <code>_x</code> / <code>_n</code> / <code>_nx</code> / <code>sprintf</code> / <code>currentLocale</code> / <code>setTranslations</code>（读 <code>#np-i18n</code>，vitest）；<code>netpress i18n extract</code>。</td></tr>
+  <tr><td>文档</td><td>指南 <a href="../guide/translating.html">怎么翻译界面文案</a>；42 §四 记下源语言决定；README 的提取命令；<code>docs/reference</code> 重新生成（新钩子）。</td></tr>
+  <tr><td>测试</td><td>Kernel <code>PoTests</code> / <code>PotExtractorTests</code> / <code>TranslatorTests</code>（层叠、回退、复数、上下文、文件改动重载、客户端 JSON）；Architecture <code>LocalizationTests</code>；Cli <code>I18nExtractTests</code>；Admin <code>LocalizationTests</code>；既有 UI / Admin / Content 用例不变（源语言输出逐字一致）。</td></tr>
+  <tr><td>坑</td><td>Razor 里 <code>&amp;larr; @T[…]</code> 实体跟在翻译调用前会按文本（←）输出，测试改成两种都认；<code>_Imports.razor</code> 的 <code>@inject</code> 对目录下全部组件生效，一次注入全后台可用；Razor 的 <code>@code</code> 行注释要在扫描时剥掉，否则中文注释全算命中；static 辅助方法拿不到翻译器——要么加参数、要么从 <code>post.Services</code> / <code>http.RequestServices</code> 取；Shell 启动时登记的标签不能当场翻（那时没有请求语言），显示时翻；施工员工作目录默认落在主管的工作树，任务卡要写绝对路径；Git Bash 的 heredoc 会折反斜杠，补丁脚本一律写成文件再跑。</td></tr>
+</table></div>
+
+<p>门禁：<code>dotnet format</code> 干净；Release 构建 0 警告 0 错误；Debug 与 Release 各 697 个用例全过（663 过、34 个门控跳过：E2E 31、基准 3）；E2E（<code>NETPRESS_E2E=1</code>）31 个：29 过，2 个在整轮里被前面用例留下的「旧的站点运行时还没回收」横幅与时序干扰，单独重跑都过（与 41 第 5 周记的现象相同）；宿主冒烟：新装站点选 en-US，登录页 / 仪表盘 / 常规设置整页英文、前台找回密码页英文，在常规设置里切回简体中文后下一页即中文。</p>
+
+<h3>下一步</h3>
+<p>42 第 4 周（区块钩子与区域编辑，与 43 的编辑器重做一起，在 <code>week4-editor</code> 上继续）与第 5 周（OAuth、能力描述、MCP）。i18n 留着的：按用户设置界面语言（个人资料选语言 + <code>localization.locale</code>）；内核 / 内容 / 身份 / 媒体 / 导入导出 / 主题子系统 C# 里给用户看的消息；命令行输出；编辑器与 npui 的脚本文案（重做时直接用 <code>__()</code>，页面已给翻译表）；主题翻译表仍是 JSON（可加 PO）；Liquid 与客户端的复数只有单形；REST 的 <code>_locale</code> 参数。</p>
+
 <h2>2026-10-26 · 阶段 8 第 3 周：区块上下文、查询循环与绑定</h2>
 <p>用户：「你说的区块上下文这些是区块编辑器吗？如果不是就继续做，因为区块编辑器后面需要按照 WordPress 的样子重新改（架构上可能没问题，只是后台样式交互需要改）。」答：大头不在编辑器里——上下文怎么往下传、查询循环怎么在前台渲染、绑定的数据源注册表都是服务端的事；编辑器侧只要能插、能配属性，现成的「属性 schema 自动出控件」加服务端预览就够。于是这一周服务端做全，编辑器只做最小改动，把「编辑器以后照 WordPress 重做、这几周不打磨编辑器界面」记进 <a href="42-ecosystem-phase8.html">42</a> §二。</p>
 

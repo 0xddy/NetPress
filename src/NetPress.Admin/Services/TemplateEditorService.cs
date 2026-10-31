@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using NetPress.Localization;
 using NetPress.Themes;
 
 namespace NetPress.Admin.Services;
@@ -62,7 +63,8 @@ public sealed record TemplateEditorModel
 /// <param name="themes">主题目录。</param>
 /// <param name="files">主题文件清单。</param>
 /// <param name="overrides">模板覆盖的存储。</param>
-public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFileCatalog files, ITemplateOverrideStore overrides)
+/// <param name="translator">翻译器。</param>
+public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFileCatalog files, ITemplateOverrideStore overrides, ITranslator translator)
 {
     /// <summary>打开页面：读已有的覆盖、候选文件与选中路径的内容。</summary>
     /// <param name="themeId">主题 ID。</param>
@@ -150,9 +152,9 @@ public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFi
     /// <returns>两三个字。</returns>
     public static string LayerLabel(ThemeFileLayer layer) => layer switch
     {
-        ThemeFileLayer.Parent => "父主题",
-        ThemeFileLayer.Core => "核心",
-        _ => "主题",
+        ThemeFileLayer.Parent => I18n.Mark("父主题"),
+        ThemeFileLayer.Core => I18n.Mark("核心"),
+        _ => I18n.Mark("主题"),
     };
 
     /// <summary>把校验文字变成带行号的条目：认出 Fluid 报的位置（<c>(行:列)</c> 或 <c>line 3</c>）就单独列出行号。</summary>
@@ -164,7 +166,7 @@ public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFi
         return [.. messages.Select(static m => new TemplateIssue(LineOf(m), m))];
     }
 
-    private const string PathHelp = "路径只能是 templates/、parts/、layouts/、blocks/ 下的 .liquid，或 patterns/ 下的 .json。";
+    private string PathHelp => translator["路径只能是 templates/、parts/、layouts/、blocks/ 下的 .liquid，或 patterns/ 下的 .json。"];
 
     private static int? LineOf(string message)
     {
@@ -206,7 +208,7 @@ public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFi
     [GeneratedRegex(@"\((?<line>[0-9]+):[0-9]+\)", RegexOptions.CultureInvariant)]
     private static partial Regex ParenPosition();
 
-    [GeneratedRegex(@"(?:line|行)[^0-9]{0,4}(?<line>[0-9]+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:line|行)[^0-9]{0,4}(?<line>[0-9]+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)] // i18n: ignore（匹配校验器文字的模式，不是界面文案）
     private static partial Regex NamedPosition();
 
     // 与 ITemplateOverrideStore 允许的范围一致（校验器里的 AllowedPaths，不跨项目引用）

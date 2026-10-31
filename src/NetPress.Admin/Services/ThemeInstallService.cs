@@ -8,6 +8,7 @@ using NetPress.Kernel;
 using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Themes;
+using NetPress.Localization;
 using NetPress.Plugins;
 using NetPress.Themes;
 using NetPress.UI;
@@ -81,6 +82,9 @@ public sealed record ThemeComparisonRow(string Label, string Installed, string U
 /// <summary>一次安装（上传、从源、替换）的结果页要的东西（照 update.php 的升级器输出）。</summary>
 public sealed class ThemeInstallView
 {
+    /// <summary>翻译器（服务组装时给；结果页的几处文案经它取）。</summary>
+    public ITranslator Translator { get; init; } = null!;
+
     /// <summary>从哪来。</summary>
     public ThemeInstallSource Source { get; init; }
 
@@ -122,9 +126,9 @@ public sealed class ThemeInstallView
     /// <summary>结果页的标题（WordPress 升级器皮肤的 h1）；从地址安装同从源装（「正在安装主题：」），读不出清单时用地址的最后一段。</summary>
     public string Heading => Source switch
     {
-        ThemeInstallSource.Source => "正在安装主题：" + Join(Result?.Uploaded?.Name ?? Input.Id, Result?.Uploaded?.Version ?? Input.Version),
-        ThemeInstallSource.Url => "正在安装主题：" + Join(Result?.Uploaded?.Name ?? FileName, Result?.Uploaded?.Version),
-        _ => "正在安装您上传的主题：" + FileName,
+        ThemeInstallSource.Source => Translator["正在安装主题：{0}", Join(Result?.Uploaded?.Name ?? Input.Id, Result?.Uploaded?.Version ?? Input.Version)],
+        ThemeInstallSource.Url => Translator["正在安装主题：{0}", Join(Result?.Uploaded?.Name ?? FileName, Result?.Uploaded?.Version)],
+        _ => Translator["正在安装您上传的主题：{0}", FileName],
     };
 
     /// <summary>错误级的发现（「已存在」那条不算：它由比较表表达）。</summary>
@@ -142,26 +146,26 @@ public sealed class ThemeInstallView
 
             var rows = new List<ThemeComparisonRow>
             {
-                Row("主题名称", current.Name, uploaded.Name),
-                new("版本", Dash(current.Version), Dash(uploaded.Version), Downgrade),
-                Row("作者", current.Author, uploaded.Author),
-                Row("所需的 NetPress 版本", current.RequiresNetPress, uploaded.RequiresNetPress),
+                Row(Translator["主题名称"], current.Name, uploaded.Name),
+                new(Translator["版本"], Dash(current.Version), Dash(uploaded.Version), Downgrade),
+                Row(Translator["作者"], current.Author, uploaded.Author),
+                Row(Translator["所需的 NetPress 版本"], current.RequiresNetPress, uploaded.RequiresNetPress),
             };
 
             if (current.Parent is { Length: > 0 } || uploaded.Parent is { Length: > 0 })
             {
                 // 上传的父主题不在：值后面加「（未找到）」并标红（WordPress 的 $is_invalid_parent）
                 var parentMissing = Result.Findings.Any(static f => f.Code == "parent-missing");
-                var value = Dash(uploaded.Parent) + (parentMissing && uploaded.Parent is { Length: > 0 } ? " （未找到）" : "");
-                rows.Add(new ThemeComparisonRow("父主题", Dash(current.Parent), value, parentMissing || !string.Equals(current.Parent, uploaded.Parent, StringComparison.Ordinal)));
+                var value = parentMissing && uploaded.Parent is { Length: > 0 } ? Translator["{0} （未找到）", Dash(uploaded.Parent)] : Dash(uploaded.Parent);
+                rows.Add(new ThemeComparisonRow(Translator["父主题"], Dash(current.Parent), value, parentMissing || !string.Equals(current.Parent, uploaded.Parent, StringComparison.Ordinal)));
             }
 
             if (current.RequiresPlugins.Count > 0 || uploaded.RequiresPlugins.Count > 0)
             {
-                rows.Add(Row("必需插件", Plugins(current.RequiresPlugins), Plugins(uploaded.RequiresPlugins)));
+                rows.Add(Row(Translator["必需插件"], Plugins(current.RequiresPlugins, Translator), Plugins(uploaded.RequiresPlugins, Translator)));
             }
 
-            rows.Add(Row("程序集", current.HasAssembly ? "有" : null, uploaded.HasAssembly ? "有" : null));
+            rows.Add(Row(Translator["程序集"], current.HasAssembly ? Translator["有"] : null, uploaded.HasAssembly ? Translator["有"] : null));
             return rows;
         }
     }
@@ -180,7 +184,7 @@ public sealed class ThemeInstallView
             var required = Result.Uploaded?.RequiresNetPress;
             if (required is { Length: > 0 } && VersionConstraint.TryParse(required, out var range) && !VersionConstraint.Satisfies(range, NetPressVersion.Current))
             {
-                reasons.Add($"当前 NetPress 版本为 {NetPressVersion.Current.ToNormalizedString()}，但是该上传主题要求版本为 {required}。");
+                reasons.Add(Translator["当前 NetPress 版本为 {0}，但是该上传主题要求版本为 {1}。", NetPressVersion.Current.ToNormalizedString(), required]);
             }
 
             reasons.AddRange(Errors.Where(static f => f.Code != "host-version").Select(static f => f.Message));
@@ -199,8 +203,8 @@ public sealed class ThemeInstallView
 
     private static string Join(string? name, string? version) => string.Join(' ', new[] { name, version }.Where(static s => !string.IsNullOrEmpty(s)));
 
-    private static string? Plugins(IReadOnlyDictionary<string, string> plugins) =>
-        plugins.Count == 0 ? null : string.Join("、", plugins.OrderBy(static p => p.Key, StringComparer.Ordinal).Select(static p => p.Value is { Length: > 0 } and not "*" ? $"{p.Key}（{p.Value}）" : p.Key));
+    private static string? Plugins(IReadOnlyDictionary<string, string> plugins, ITranslator translator) =>
+        plugins.Count == 0 ? null : string.Join(translator.TranslateContext("列表分隔符", "、"), plugins.OrderBy(static p => p.Key, StringComparer.Ordinal).Select(p => p.Value is { Length: > 0 } and not "*" ? translator["{0}（{1}）", p.Key, p.Value] : p.Key));
 }
 
 /// <summary>
@@ -213,7 +217,8 @@ public sealed class ThemeInstallView
 /// <param name="options">插件选项（主题源、不可变部署与插件共用）。</param>
 /// <param name="admin">后台上下文。</param>
 /// <param name="audit">审计记录。</param>
-public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog themes, IOptions<PluginOptions> options, AdminContext admin, AdminAuditTrail audit)
+/// <param name="translator">翻译器。</param>
+public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog themes, IOptions<PluginOptions> options, AdminContext admin, AdminAuditTrail audit, ITranslator translator)
 {
     /// <summary>暂存的包在页面上多久后算过期（WordPress common.js 在 119 分钟后藏起替换按钮；安装器两小时后删掉暂存）。</summary>
     public static readonly TimeSpan PendingShownFor = TimeSpan.FromMinutes(119);
@@ -230,7 +235,7 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
     /// <summary>筛选条左边的源：「全部源」加每个源。</summary>
     /// <returns>选项。</returns>
     public IReadOnlyList<NpOption> Sources() =>
-        [new NpOption("", "全部源"), .. options.Value.Sources.Select(static s => new NpOption(s.Name, s.Name))];
+        [new NpOption("", translator["全部源"]), .. options.Value.Sources.Select(static s => new NpOption(s.Name, s.Name))];
 
     /// <summary>在主题源里搜（只出主题包）；给了源名只留这个源的。</summary>
     /// <param name="query">关键词。</param>
@@ -267,19 +272,19 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
         var fileName = file is null ? "" : Path.GetFileName(file.FileName);
         if (!installer.CanInstall)
         {
-            return new ThemeInstallView { Source = ThemeInstallSource.Upload, FileName = fileName, Input = input, Blocked = true };
+            return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Upload, FileName = fileName, Input = input, Blocked = true };
         }
 
         if (file is null || file.Length == 0)
         {
-            return new ThemeInstallView { Source = ThemeInstallSource.Upload, FileName = fileName, Input = input, Error = "请选择一个文件" };
+            return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Upload, FileName = fileName, Input = input, Error = translator["请选择一个文件"] };
         }
 
         var extension = Path.GetExtension(fileName);
         if (!string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase) && !string.Equals(extension, ".nupkg", StringComparison.OrdinalIgnoreCase))
         {
             // WordPress：「只能上传 .zip 压缩文件。」；NetPress 也收 .nupkg
-            return new ThemeInstallView { Source = ThemeInstallSource.Upload, FileName = fileName, Input = input, Error = "只能上传 .zip 或 .nupkg 压缩文件。" };
+            return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Upload, FileName = fileName, Input = input, Error = translator["只能上传 .zip 或 .nupkg 压缩文件。"] };
         }
 
         var install = await OptionsAsync(input, cancellationToken);
@@ -289,8 +294,8 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
             result = await installer.InstallAsync(stream, install, CancellationToken.None);
         }
 
-        await AuditAsync(result, "上传 " + fileName);
-        return Complete(new ThemeInstallView { Source = ThemeInstallSource.Upload, FileName = fileName, Input = input, Result = result });
+        await AuditAsync(result, "上传 " + fileName); // i18n: ignore（写进审计表的来源，按写入时的原文存）
+        return Complete(new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Upload, FileName = fileName, Input = input, Result = result });
     }
 
     /// <summary>从主题源按包 ID（= 主题 ID）装。</summary>
@@ -302,18 +307,18 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
         ArgumentNullException.ThrowIfNull(input);
         if (!installer.CanInstall)
         {
-            return new ThemeInstallView { Source = ThemeInstallSource.Source, Input = input, Blocked = true };
+            return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Source, Input = input, Blocked = true };
         }
 
         if (input.Id.Length == 0)
         {
-            return new ThemeInstallView { Source = ThemeInstallSource.Source, Input = input, Error = "未指定主题。" };
+            return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Source, Input = input, Error = translator["未指定主题。"] };
         }
 
         var install = await OptionsAsync(input, cancellationToken);
         var result = await installer.InstallAsync(input.Id, Trimmed(input.Version), install, CancellationToken.None);
-        await AuditAsync(result, input.Source.Length > 0 ? "主题源 " + input.Source : "主题源");
-        return Complete(new ThemeInstallView { Source = ThemeInstallSource.Source, Input = input, Result = result });
+        await AuditAsync(result, input.Source.Length > 0 ? "主题源 " + input.Source : "主题源"); // i18n: ignore（写进审计表的来源，按写入时的原文存）
+        return Complete(new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Source, Input = input, Result = result });
     }
 
     /// <summary>从地址安装（地址指向一个 zip / nupkg 静态文件，由服务器下载；缺省不从本机与内网地址下载）。</summary>
@@ -325,17 +330,17 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
         ArgumentNullException.ThrowIfNull(input);
         if (!installer.CanInstall)
         {
-            return new ThemeInstallView { Source = ThemeInstallSource.Url, Input = input, Blocked = true };
+            return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Url, Input = input, Blocked = true };
         }
 
         if (input.Url.Length == 0)
         {
-            return new ThemeInstallView { Source = ThemeInstallSource.Url, Input = input, Error = "请填写主题包的地址。" };
+            return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Url, Input = input, Error = translator["请填写主题包的地址。"] };
         }
 
         if (!Uri.TryCreate(input.Url, UriKind.Absolute, out var url))
         {
-            return new ThemeInstallView { Source = ThemeInstallSource.Url, Input = input, Error = "地址不合法：只支持 http:// 或 https:// 开头的完整地址。" };
+            return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Url, Input = input, Error = translator["地址不合法：只支持 http:// 或 https:// 开头的完整地址。"] };
         }
 
         // 页面与审计里只出去掉用户信息的地址
@@ -343,8 +348,8 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
         var fileName = Path.GetFileName(url.AbsolutePath) is { Length: > 0 } last ? Uri.UnescapeDataString(last) : input.Url;
         var install = await OptionsAsync(input, cancellationToken);
         var result = await installer.InstallFromUrlAsync(url, install, CancellationToken.None);
-        await AuditAsync(result, "地址 " + input.Url);
-        return Complete(new ThemeInstallView { Source = ThemeInstallSource.Url, FileName = fileName, Input = input, Result = result });
+        await AuditAsync(result, "地址 " + input.Url); // i18n: ignore（写进审计表的来源，按写入时的原文存）
+        return Complete(new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Url, FileName = fileName, Input = input, Result = result });
     }
 
     /// <summary>用暂存的包替换已装的同 ID 主题（「使用上传的版本替换已安装版本」）。</summary>
@@ -355,14 +360,14 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
     {
         if (!installer.CanInstall)
         {
-            return new ThemeInstallView { Source = ThemeInstallSource.Replace, FileName = fileName, Blocked = true };
+            return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Replace, FileName = fileName, Blocked = true };
         }
 
         var result = string.IsNullOrWhiteSpace(pendingId)
-            ? new ThemeInstallResult(false, ThemeInstallOutcome.Failed, null, null, null, null, null, [new PluginAuditFinding(PluginAuditSeverity.Error, "pending-expired", "原上传文件已过期。请返回并重新上传该文件。")])
+            ? new ThemeInstallResult(false, ThemeInstallOutcome.Failed, null, null, null, null, null, [new PluginAuditFinding(PluginAuditSeverity.Error, "pending-expired", translator["原上传文件已过期。请返回并重新上传该文件。"])])
             : await installer.ReplaceAsync(pendingId.Trim(), CancellationToken.None);
-        await AuditAsync(result, "上传 " + fileName);
-        return Complete(new ThemeInstallView { Source = ThemeInstallSource.Replace, FileName = fileName, Result = result });
+        await AuditAsync(result, "上传 " + fileName); // i18n: ignore（写进审计表的来源，按写入时的原文存）
+        return Complete(new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Replace, FileName = fileName, Result = result });
     }
 
     /// <summary>丢掉暂存的包（「取消并返回」）。</summary>
@@ -388,7 +393,7 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
                 ObjectType = AuditObjectTypes.Theme,
                 ObjectId = id,
                 ObjectTitle = name,
-                Summary = deleteData ? "删除主题（连同设置、模板覆盖与区域）" : "删除主题",
+                Summary = deleteData ? "删除主题（连同设置、模板覆盖与区域）" : "删除主题", // i18n: ignore（写进审计表的记录，按写入时的原文存）
             });
         }
 
@@ -403,42 +408,46 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         var options = new ThemeInstallOptions { AllowAssembly = await admin.HasAsync(Capabilities.SitePlugins, CancellationToken.None) };
         var result = await installer.UpdateAsync(id, null, options, CancellationToken.None);
-        await AuditAsync(result, "主题源");
+        await AuditAsync(result, "主题源"); // i18n: ignore（写进审计表的来源，按写入时的原文存）
         return result;
     }
 
     /// <summary>删除失败的说法（WordPress 的原句优先）。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="result">结果。</param>
     /// <returns>一句话。</returns>
-    public static string DeleteFailure(PluginUninstallResult result)
+    public static string DeleteFailure(ITranslator translator, PluginUninstallResult result)
     {
+        ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(result);
         return result.Code switch
         {
-            "immutable" => "抱歉，您不能在此站点上删除主题。",
-            "not-installed" => "请求的主题不存在。",
-            "parent-of-active" => "您不能删除有已启用子主题的主题。",
-            _ => Sentence(result.Message ?? "主题未能被删除。"),
+            "immutable" => translator["抱歉，您不能在此站点上删除主题。"],
+            "not-installed" => translator["请求的主题不存在。"],
+            "parent-of-active" => translator["您不能删除有已启用子主题的主题。"],
+            _ => Sentence(translator, result.Message ?? translator["主题未能被删除。"]),
         };
     }
 
     /// <summary>更新失败的说法：已是最新、不能在运行时更新，否则第一条错误。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="result">结果。</param>
     /// <returns>一句话；成功为 <see langword="null"/>。</returns>
-    public static string? UpdateFailure(ThemeInstallResult result)
+    public static string? UpdateFailure(ITranslator translator, ThemeInstallResult result)
     {
+        ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(result);
         if (result.Succeeded)
         {
-            return result.Outcome == ThemeInstallOutcome.Reinstalled ? "主题已是最新版。" : null;
+            return result.Outcome == ThemeInstallOutcome.Reinstalled ? translator["主题已是最新版。"] : null;
         }
 
         if (result.Findings.Any(static f => f.Code is "runtime-install-disabled" or "install-directory"))
         {
-            return "抱歉，您不能在此站点上升级主题。";
+            return translator["抱歉，您不能在此站点上升级主题。"];
         }
 
-        return result.Errors.LastOrDefault() is { } error ? Sentence(error.Message) : "主题升级失败。";
+        return result.Errors.LastOrDefault() is { } error ? Sentence(translator, error.Message) : translator["主题升级失败。"];
     }
 
     /// <summary>「强制安装」越不过的错误：签名、哈希、保留 ID、已存在、带程序集但没有插件权限（安装器的 NotForceable），以及包结构、取包（含从地址下载）、换上这些根本没走到审计的。</summary>
@@ -460,23 +469,26 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
     public static string ForceLabel(PluginAuditFinding finding)
     {
         ArgumentNullException.ThrowIfNull(finding);
-        return finding.Severity != PluginAuditSeverity.Error ? "不拦安装" : IsForceable(finding.Code) ? "可强制" : "不能越过";
+        return finding.Severity != PluginAuditSeverity.Error ? I18n.Mark("不拦安装") : IsForceable(finding.Code) ? I18n.Mark("可强制") : I18n.Mark("不能越过");
     }
 
     /// <summary>补句号（安装器有的说法不带标点）。</summary>
+    /// <param name="translator">翻译器（句号按语言出）。</param>
     /// <param name="text">一句话。</param>
     /// <returns>带句末标点的。</returns>
-    public static string Sentence(string text)
+    public static string Sentence(ITranslator translator, string text)
     {
+        ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(text);
         var trimmed = text.TrimEnd();
-        return trimmed.Length == 0 || "。！？.!?）)".Contains(trimmed[^1], StringComparison.Ordinal) ? trimmed : trimmed + "。";
+        const string Terminators = "。！？.!?）)"; // i18n: ignore（句末标点表，不是文案）
+        return trimmed.Length == 0 || Terminators.Contains(trimmed[^1], StringComparison.Ordinal) ? trimmed : trimmed + translator["。"];
     }
 
     /// <summary>不能在运行时装（安装器的前置检查挡住了）的结果。</summary>
     private static ThemeInstallView Complete(ThemeInstallView view) =>
         view.Result?.Findings.Any(static f => f.Code is "runtime-install-disabled" or "install-directory") == true
-            ? new ThemeInstallView { Source = view.Source, FileName = view.FileName, Input = view.Input, Blocked = true }
+            ? new ThemeInstallView { Translator = view.Translator, Source = view.Source, FileName = view.FileName, Input = view.Input, Blocked = true }
             : view;
 
     private async Task<ThemeInstallOptions> OptionsAsync(ThemeInstallInput input, CancellationToken cancellationToken) => new()
@@ -500,9 +512,9 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
         var from = result.Current?.Version;
         var (action, summary) = result.Outcome switch
         {
-            ThemeInstallOutcome.Updated => (AuditActions.Update, $"升级：{from} → {version}（{origin}）"),
-            ThemeInstallOutcome.Downgraded => (AuditActions.Update, $"降级：{from} → {version}（{origin}）"),
-            _ => (AuditActions.Install, $"安装 {version}（{origin}）"),
+            ThemeInstallOutcome.Updated => (AuditActions.Update, $"升级：{from} → {version}（{origin}）"), // i18n: ignore（写进审计表的记录，按写入时的原文存）
+            ThemeInstallOutcome.Downgraded => (AuditActions.Update, $"降级：{from} → {version}（{origin}）"), // i18n: ignore（同上）
+            _ => (AuditActions.Install, $"安装 {version}（{origin}）"), // i18n: ignore（同上）
         };
         var details = new JsonObject
         {
@@ -541,10 +553,10 @@ internal static class PluginAudit
         using var document = JsonDocument.Parse(details.ToJsonString());
         var origin = source switch
         {
-            PackagePipeline.UploadSource => "上传",
-            null => "插件源",
-            _ when PackagePipeline.IsUrlSource(source) => "地址 " + source,
-            _ => "插件源 " + source,
+            PackagePipeline.UploadSource => "上传", // i18n: ignore（写进审计表的来源，按写入时的原文存）
+            null => "插件源", // i18n: ignore（同上）
+            _ when PackagePipeline.IsUrlSource(source) => "地址 " + source, // i18n: ignore（同上）
+            _ => "插件源 " + source, // i18n: ignore（同上）
         };
         return new AuditEntryDraft
         {
@@ -552,7 +564,7 @@ internal static class PluginAudit
             ObjectType = AuditObjectTypes.Plugin,
             ObjectId = id,
             ObjectTitle = id,
-            Summary = string.Create(CultureInfo.InvariantCulture, $"安装 {version}（{origin}）"),
+            Summary = string.Create(CultureInfo.InvariantCulture, $"安装 {version}（{origin}）"), // i18n: ignore（写进审计表的记录，按写入时的原文存）
             Details = document.RootElement.Clone(),
         };
     }
@@ -569,6 +581,6 @@ internal static class PluginAudit
         ObjectType = AuditObjectTypes.Plugin,
         ObjectId = id,
         ObjectTitle = name,
-        Summary = (version is null ? "卸载全部版本" : "卸载 " + version) + (deleteData ? "，连同数据" : ""),
+        Summary = (version is null ? "卸载全部版本" : "卸载 " + version) + (deleteData ? "，连同数据" : ""), // i18n: ignore（写进审计表的记录，按写入时的原文存）
     };
 }

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Api.Models;
 using NetPress.Data;
+using NetPress.Localization;
 
 namespace NetPress.Api.Endpoints;
 
@@ -17,16 +18,16 @@ public static class SetupEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        var setup = api.MapGroup("/setup").WithTags("安装");
-        setup.MapGet("/", CheckAsync).WithName("GetSetup").WithSummary("未安装时给出安装前检查（数据库、目录可写、检测到的时区与语言）；已安装 404");
-        setup.MapPost("/", InstallAsync).WithName("Install").WithSummary("未安装时执行安装，201 给出各步结果；已安装 409；填的内容不对 422");
+        var setup = api.MapGroup("/setup").WithTags("安装");  // i18n: ignore
+        setup.MapGet("/", CheckAsync).WithName("GetSetup").WithSummary("未安装时给出安装前检查（数据库、目录可写、检测到的时区与语言）；已安装 404");  // i18n: ignore
+        setup.MapPost("/", InstallAsync).WithName("Install").WithSummary("未安装时执行安装，201 给出各步结果；已安装 409；填的内容不对 422");  // i18n: ignore
     }
 
-    private static async Task<IResult> CheckAsync(SiteInstaller installer, CancellationToken cancellationToken)
+    private static async Task<IResult> CheckAsync(SiteInstaller installer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (await installer.IsInstalledAsync(cancellationToken))
         {
-            return Problems.NotFound("站点已经装好了，安装接口已关闭");
+            return Problems.NotFound(translator, translator["站点已经装好了，安装接口已关闭"]);
         }
 
         var check = await installer.CheckAsync(cancellationToken);
@@ -41,11 +42,11 @@ public static class SetupEndpoints
             [.. check.Items.Select(static item => new SetupCheckItemResponse(item.Key, item.Label, item.Detail, item.Ok, item.Required))]));
     }
 
-    private static async Task<IResult> InstallAsync(SetupRequest body, SiteInstaller installer, CancellationToken cancellationToken)
+    private static async Task<IResult> InstallAsync(SetupRequest body, SiteInstaller installer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (await installer.IsInstalledAsync(cancellationToken))
         {
-            return Problems.Conflict("站点已经装好了，不能再装一次");
+            return Problems.Conflict(translator, translator["站点已经装好了，不能再装一次"]);
         }
 
         var result = await installer.InstallAsync(new SiteInstallRequest
@@ -63,8 +64,8 @@ public static class SetupEndpoints
         return result.Outcome switch
         {
             SiteInstallOutcome.Installed => Results.Created("/api/v1/settings/site", Response(result)),
-            SiteInstallOutcome.AlreadyInstalled => Problems.Conflict("站点已经装好了，不能再装一次"),
-            SiteInstallOutcome.Invalid => Problems.Rejected([.. result.FieldErrors.Values]),
+            SiteInstallOutcome.AlreadyInstalled => Problems.Conflict(translator, translator["站点已经装好了，不能再装一次"]),
+            SiteInstallOutcome.Invalid => Problems.Rejected(translator, [.. result.FieldErrors.Values]),
             _ => Results.Json(Response(result), statusCode: StatusCodes.Status500InternalServerError),
         };
     }

@@ -1,4 +1,5 @@
 using NetPress.Admin;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Modules.Menus;
@@ -16,6 +17,6 @@ public sealed class MenusPlugin : Plugin
     public override void Configure(IShellBuilder shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
-        shell.Admin.Menu.AddChild(AdminMenuIds.Appearance, "menus", "菜单", AdminPath, order: 30, capability: Capabilities.SiteSettings);
+        shell.Admin.Menu.AddChild(AdminMenuIds.Appearance, "menus", I18n.Mark("菜单"), AdminPath, order: 30, capability: Capabilities.SiteSettings);
     }
 }

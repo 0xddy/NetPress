@@ -11,6 +11,7 @@ using NetPress.Jobs;
 using NetPress.Kernel;
 using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Modules.Audit;
@@ -91,6 +92,15 @@ builder.Services
         }
     })
     .AddNetPressTransfer(transfer => builder.Configuration.GetSection(TransferOptions.SectionName).Bind(transfer))
+    // 站点管理员自己的翻译表放数据目录的 languages/（{域}-{语言}.po），盖过程序集与插件自带的
+    .AddNetPressLocalization(localization =>
+    {
+        builder.Configuration.GetSection(LocalizationOptions.SectionName).Bind(localization);
+        if (string.IsNullOrWhiteSpace(localization.LanguagesDirectory))
+        {
+            localization.LanguagesDirectory = Path.Combine(dataDirectory, "languages");
+        }
+    })
     .AddNetPressApi()
     .AddNetPressAdmin();
 

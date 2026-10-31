@@ -9,7 +9,7 @@
 @attribute [AllowAnonymous]
 @inject SetupService Setup
 @inject NavigationManager Navigation
-<PageTitle>安装 NetPress</PageTitle>
+<PageTitle>@T["安装 NetPress"]</PageTitle>
 @if (_input is null)
 {
   return;
@@ -28,22 +28,22 @@
   {
     @if (result.Succeeded)
     {
-      <h1>成功！</h1>
-      <p>NetPress 安装完成。谢谢！</p>
+      <h1>@T["成功！"]</h1>
+      <p>@T["NetPress 安装完成。谢谢！"]</p>
       <NpSettings class="pg-setup__table pg-setup__table--success">
-        <NpSettingsRow Label="站点">@(result.Site?.Name) · @(result.Site?.PrimaryUrl)</NpSettingsRow>
-        <NpSettingsRow Label="用户名">@(result.Admin is { } admin ? admin.UserName : "（没建）")</NpSettingsRow>
-        <NpSettingsRow Label="密码"><em>您选择的密码。</em></NpSettingsRow>
-        <NpSettingsRow Label="数据库">@DatabaseLine(result)</NpSettingsRow>
-        <NpSettingsRow Label="主题">@(result.Descriptor?.Theme ?? "（无）")</NpSettingsRow>
-        <NpSettingsRow Label="用时">@Seconds(result.Elapsed)</NpSettingsRow>
+        <NpSettingsRow Label="@T["站点"]">@(result.Site?.Name) · @(result.Site?.PrimaryUrl)</NpSettingsRow>
+        <NpSettingsRow Label="@T["用户名"]">@(result.Admin is { } admin ? admin.UserName : T["（没建）"])</NpSettingsRow>
+        <NpSettingsRow Label="@T["密码"]"><em>@T["您选择的密码。"]</em></NpSettingsRow>
+        <NpSettingsRow Label="@T["数据库"]">@DatabaseLine(result)</NpSettingsRow>
+        <NpSettingsRow Label="@T["主题"]">@(result.Descriptor?.Theme ?? T["（无）"])</NpSettingsRow>
+        <NpSettingsRow Label="@T["用时"]">@Seconds(result.Elapsed)</NpSettingsRow>
       </NpSettings>
-      <p class="pg-setup__step"><a class="np-btn np-btn--lg" href="@AdminPaths.Login" data-enhance-nav="false">登录</a></p>
+      <p class="pg-setup__step"><a class="np-btn np-btn--lg" href="@AdminPaths.Login" data-enhance-nav="false">@T["登录"]</a></p>
     }
     else
     {
-      <h1>安装没有完成</h1>
-      <NpBanner Tone="NpTone.Danger" Alert Title="@(Failure(result) ?? "安装没有完成。")">改一改再试一次。已经写进去的部分不会重做。</NpBanner>
+      <h1>@T["安装没有完成"]</h1>
+      <NpBanner Tone="NpTone.Danger" Alert Title="@(Failure(result) ?? T["安装没有完成。"])">@T["改一改再试一次。已经写进去的部分不会重做。"]</NpBanner>
       @Steps(result)
       <form method="post" @formname="setup" @onsubmit="SubmitAsync">
         <AntiforgeryToken />
@@ -55,7 +55,7 @@
         <input type="hidden" name="timeZone" value="@input.TimeZone" />
         <input type="hidden" name="userName" value="@input.UserName" />
         <input type="hidden" name="email" value="@input.Email" />
-        <p class="pg-setup__step"><button type="submit" name="go" value="back" class="np-btn np-btn--lg">回到上一步</button></p>
+        <p class="pg-setup__step"><button type="submit" name="go" value="back" class="np-btn np-btn--lg">@T["回到上一步"]</button></p>
       </form>
     }
   }
@@ -81,50 +81,50 @@
 
       @if (_step == 1)
       {
-        <h1>欢迎</h1>
-        <p>欢迎使用 NetPress 安装程序。装之前先看一眼数据库和几个目录；全部通过后，再填站点信息与管理员账户就能用了。</p>
-        <h2>检查环境</h2>
+        <h1>@T["欢迎"]</h1>
+        <p>@T["欢迎使用 NetPress 安装程序。装之前先看一眼数据库和几个目录；全部通过后，再填站点信息与管理员账户就能用了。"]</p>
+        <h2>@T["检查环境"]</h2>
         @if (_check is { } check)
         {
           <NpSettings class="pg-setup__table">
             @foreach (var item in check.Items)
             {
-              <NpSettingsRow Label="@item.Label" class="@(item.Ok ? "is-done" : "is-failed")">
+              <NpSettingsRow Label="@T[item.Label]" class="@(item.Ok ? "is-done" : "is-failed")">
                 <span class="pg-setup__check"><NpIcon Name="@(item.Ok ? "check" : "close")" Size="18" />@item.Detail</span>
               </NpSettingsRow>
             }
           </NpSettings>
           @if (!check.CanInstall)
           {
-            <NpBanner Tone="NpTone.Danger" Alert Title="有一项过不去，装不了。">按上面的提示改好，再刷新这一页。</NpBanner>
+            <NpBanner Tone="NpTone.Danger" Alert Title="@T["有一项过不去，装不了。"]">@T["按上面的提示改好，再刷新这一页。"]</NpBanner>
           }
         }
-        <p class="pg-setup__step"><button type="submit" name="go" value="next" class="np-btn np-btn--lg" disabled="@(_check is { CanInstall: false })">下一步</button></p>
+        <p class="pg-setup__step"><button type="submit" name="go" value="next" class="np-btn np-btn--lg" disabled="@(_check is { CanInstall: false })">@T["下一步"]</button></p>
       }
       else if (_step == 2)
       {
-        <h1>站点信息</h1>
-        <p>您需要填写一些基本信息。无需担心填错，这些信息以后可以在「设置 › 常规」里修改。</p>
+        <h1>@T["站点信息"]</h1>
+        <p>@T["您需要填写一些基本信息。无需担心填错，这些信息以后可以在「设置 › 常规」里修改。"]</p>
         @Errors()
         <NpSettings class="pg-setup__table">
-          <NpSettingsRow For="np-setup-name" Label="站点标题" Error="@Error("name")">
+          <NpSettingsRow For="np-setup-name" Label="@T["站点标题"]" Error="@Error("name")">
             <input class="np-input" id="np-setup-name" name="name" value="@input.Name" maxlength="200" required autofocus aria-invalid="@Invalid("name")" />
           </NpSettingsRow>
-          <NpSettingsRow For="np-setup-description" Label="副标题">
+          <NpSettingsRow For="np-setup-description" Label="@T["副标题"]">
             <input class="np-input" id="np-setup-description" name="description" value="@input.Description" maxlength="200" />
           </NpSettingsRow>
-          <NpSettingsRow For="np-setup-url" Label="站点地址" Help="带 https:// 的完整地址。" Error="@Error("url")">
+          <NpSettingsRow For="np-setup-url" Label="@T["站点地址"]" Help="@T["带 https:// 的完整地址。"]" Error="@Error("url")">
             <input class="np-input" id="np-setup-url" name="url" value="@input.Url" type="url" maxlength="300" required aria-invalid="@Invalid("url")" />
           </NpSettingsRow>
-          <NpSettingsRow For="np-setup-locale" Label="语言" Error="@Error("locale")">
+          <NpSettingsRow For="np-setup-locale" Label="@T["语言"]" Error="@Error("locale")">
             <select class="np-select" id="np-setup-locale" name="locale">
-              @foreach (var option in SetupService.Locales(input.Locale))
+              @foreach (var option in SetupService.Locales(T, input.Locale))
               {
                 <option value="@option.Value" lang="@option.Lang" selected="@(option.Value == input.Locale)">@option.Label</option>
               }
             </select>
           </NpSettingsRow>
-          <NpSettingsRow For="np-setup-timezone" Label="时区" Help="@("现在是 " + Setup.Now(input.TimeZone))" Error="@Error("timeZone")">
+          <NpSettingsRow For="np-setup-timezone" Label="@T["时区"]" Help="@(T["现在是 {0}", Setup.Now(input.TimeZone)])" Error="@Error("timeZone")">
             <select class="np-select" id="np-setup-timezone" name="timeZone">
               @foreach (var option in Setup.TimeZones(input.TimeZone))
               {
@@ -134,20 +134,20 @@
           </NpSettingsRow>
         </NpSettings>
         <p class="pg-setup__step">
-          <button type="submit" name="go" value="back" class="np-btn np-btn--lg" formnovalidate>上一步</button>
-          <button type="submit" name="go" value="next" class="np-btn np-btn--lg">下一步</button>
+          <button type="submit" name="go" value="back" class="np-btn np-btn--lg" formnovalidate>@T["上一步"]</button>
+          <button type="submit" name="go" value="next" class="np-btn np-btn--lg">@T["下一步"]</button>
         </p>
       }
       else
       {
-        <h1>管理员</h1>
-        <p>第一个账户，什么都能改。请牢记用户名与密码。</p>
+        <h1>@T["管理员"]</h1>
+        <p>@T["第一个账户，什么都能改。请牢记用户名与密码。"]</p>
         @Errors()
         <NpSettings class="pg-setup__table">
-          <NpSettingsRow For="np-setup-user" Label="用户名" Error="@Error("userName")">
+          <NpSettingsRow For="np-setup-user" Label="@T["用户名"]" Error="@Error("userName")">
             <input class="np-input" id="np-setup-user" name="userName" value="@input.UserName" maxlength="100" required autofocus autocapitalize="off" spellcheck="false" aria-invalid="@Invalid("userName")" />
           </NpSettingsRow>
-          <NpSettingsRow For="np-setup-password" Label="密码" Error="@Error("password")">
+          <NpSettingsRow For="np-setup-password" Label="@T["密码"]" Error="@Error("password")">
             @* 照 install.php 的 .wp-pwd：有脚本时先填一个 18 位的随机密码并明文显示，右边「隐藏」按钮，下面实时强度；没有脚本时就是两个空的密码框 *@
             <div class="pg-setup__pwd" data-np-caps-host>
               <div class="pg-setup__pwd-input">
@@ -155,25 +155,25 @@
                        data-np-caps data-np-pw-strength="np-setup-pass-strength" data-np-pw-generate="@(PostedPassword ? null : "")" />
                 <div class="np-pw-strength np-hide-if-no-js" id="np-setup-pass-strength" aria-live="polite"></div>
               </div>
-              <button type="button" class="np-btn pg-setup__hide-pw np-hide-if-no-js" aria-label="显示密码" aria-pressed="false" aria-controls="np-setup-password" data-np-reveal="np-setup-password"><NpIcon Name="visibility" Size="20" Filled class="np-reveal__on" /><NpIcon Name="hidden" Size="20" Filled class="np-reveal__off" /><span data-np-reveal-text>显示</span></button>
+              <button type="button" class="np-btn pg-setup__hide-pw np-hide-if-no-js" aria-label="@T["显示密码"]" aria-pressed="false" aria-controls="np-setup-password" data-np-reveal="np-setup-password"><NpIcon Name="visibility" Size="20" Filled class="np-reveal__on" /><NpIcon Name="hidden" Size="20" Filled class="np-reveal__off" /><span data-np-reveal-text>@T["显示"]</span></button>
             </div>
-            <p class="pg-setup__pass-desc np-hide-if-no-js" id="np-setup-pass-desc"><strong>重要：</strong>您将需要此密码来登录，请将其保存在安全的位置。</p>
+            <p class="pg-setup__pass-desc np-hide-if-no-js" id="np-setup-pass-desc"><strong>@T["重要："]</strong>@T["您将需要此密码来登录，请将其保存在安全的位置。"]</p>
           </NpSettingsRow>
           @* 「重复密码」：有脚本时整行藏起来，提交前把上面的密码抄过来（install.php 的 user-pass2-wrap hide-if-js） *@
-          <NpSettingsRow For="np-setup-password-again" Label="重复密码" Error="@Error("passwordConfirm")" class="np-hide-if-js">
+          <NpSettingsRow For="np-setup-password-again" Label="@T["重复密码"]" Error="@Error("passwordConfirm")" class="np-hide-if-js">
             <input class="np-input" id="np-setup-password-again" name="passwordConfirm" type="password" required autocomplete="new-password" spellcheck="false" aria-invalid="@Invalid("passwordConfirm")" data-np-pw-sync="np-setup-password" />
           </NpSettingsRow>
           @* 密码非常弱 / 弱时出现，没勾上之前「安装 NetPress」不能点（install.php 的 pw-weak） *@
-          <NpSettingsRow Label="确认密码" class="pg-setup__weak" hidden data-np-pw-weak>
-            <label class="np-check"><input type="checkbox" name="pwWeak" value="1" /><span class="np-check__text">确认使用弱密码</span></label>
+          <NpSettingsRow Label="@T["确认密码"]" class="pg-setup__weak" hidden data-np-pw-weak>
+            <label class="np-check"><input type="checkbox" name="pwWeak" value="1" /><span class="np-check__text">@T["确认使用弱密码"]</span></label>
           </NpSettingsRow>
-          <NpSettingsRow For="np-setup-email" Label="您的电子邮箱" Help="请仔细检查电子邮箱地址后再继续。" Error="@Error("email")">
+          <NpSettingsRow For="np-setup-email" Label="@T["您的电子邮箱"]" Help="@T["请仔细检查电子邮箱地址后再继续。"]" Error="@Error("email")">
             <input class="np-input" id="np-setup-email" name="email" value="@input.Email" type="email" maxlength="256" required spellcheck="false" aria-invalid="@Invalid("email")" />
           </NpSettingsRow>
         </NpSettings>
         <p class="pg-setup__step">
-          <button type="submit" name="go" value="back" class="np-btn np-btn--lg" formnovalidate>上一步</button>
-          <button type="submit" name="go" value="next" class="np-btn np-btn--lg" data-np-pw-submit>安装 NetPress</button>
+          <button type="submit" name="go" value="back" class="np-btn np-btn--lg" formnovalidate>@T["上一步"]</button>
+          <button type="submit" name="go" value="next" class="np-btn np-btn--lg" data-np-pw-submit>@T["安装 NetPress"]</button>
         </p>
       }
     </form>
@@ -238,7 +238,7 @@
             return;
         }
 
-        var errors = SetupService.Validate(input, current);
+        var errors = SetupService.Validate(T, input, current);
         if (errors.Count > 0)
         {
             _errors = errors;
@@ -283,13 +283,13 @@
     };
 
     /// <summary>安装各步的结果（失败时摊开，看卡在哪一步）。</summary>
-    private static RenderFragment Steps(SiteInstallResult result) => __builder =>
+    private RenderFragment Steps(SiteInstallResult result) => __builder =>
     {
         <NpSettings class="pg-setup__table">
           @foreach (var step in result.Steps)
           {
-            <NpSettingsRow Label="@step.Label" class="@(step.Ok ? "is-done" : "is-failed")">
-              <span class="pg-setup__check"><NpIcon Name="@(step.Ok ? "check" : "close")" Size="18" />@(step.Error ?? step.Detail)（@Seconds(step.Elapsed)）</span>
+            <NpSettingsRow Label="@T[step.Label]" class="@(step.Ok ? "is-done" : "is-failed")">
+              <span class="pg-setup__check"><NpIcon Name="@(step.Ok ? "check" : "close")" Size="18" />@T["{0}（{1}）", step.Error ?? step.Detail, Seconds(step.Elapsed)]</span>
             </NpSettingsRow>
           }
         </NpSettings>
@@ -311,10 +311,10 @@
 
     private static string Seconds(TimeSpan elapsed) => elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
 
-    private static string? Failure(SiteInstallResult result) =>
-        result.Steps.FirstOrDefault(static step => !step.Ok) is { } failed ? $"{failed.Label}：{failed.Error}" : null;
+    private string? Failure(SiteInstallResult result) =>
+        result.Steps.FirstOrDefault(static step => !step.Ok) is { } failed ? T["{0}：{1}", T[failed.Label], failed.Error] : null;
 
-    private static string DatabaseLine(SiteInstallResult result) =>
+    private string DatabaseLine(SiteInstallResult result) =>
         result.Steps.FirstOrDefault(static step => step.Key == "database")?.Detail
-        + (result.Migrations.Count == 0 ? "" : $" · {result.Migrations.Count} 项迁移");
+        + (result.Migrations.Count == 0 ? "" : T[" · {0} 项迁移", result.Migrations.Count]);
 }

@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <!-- 依赖冲突共存测试：测试时现编两个带不同版本同名私有依赖的插件 -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
@@ -14,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
+    <ProjectReference Include="../../src/NetPress.Localization/NetPress.Localization.csproj" />
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
   </ItemGroup>
 

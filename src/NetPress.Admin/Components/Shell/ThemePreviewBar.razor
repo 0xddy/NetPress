@@ -12,15 +12,19 @@
     <AntiforgeryToken />
     <input type="hidden" name="returnUrl" value="@_returnUrl" />
     <p class="pg-previewbar__text">
-      正在预览主题 <strong>@_themeName</strong>（只有您自己能看到）@if (_minutesLeft is { } minutes)
+      @if (_minutesLeft is { } minutes)
       {
-        <text>，剩余 @minutes 分钟</text>
-      }。
-      <a href="/" target="_blank" rel="noopener">在新标签打开前台</a>
+        @((MarkupString)T["正在预览主题 <strong>{0}</strong>（只有您自己能看到），剩余 {1} 分钟。", WebUtility.HtmlEncode(_themeName), minutes])
+      }
+      else
+      {
+        @((MarkupString)T["正在预览主题 <strong>{0}</strong>（只有您自己能看到）。", WebUtility.HtmlEncode(_themeName)])
+      }
+      <a href="/" target="_blank" rel="noopener">@T["在新标签打开前台"]</a>
     </p>
     <span class="pg-previewbar__actions">
-      <button type="submit" name="action" value="@("activate:" + _themeId)" class="np-btn np-btn--sm np-btn--primary" data-np-long="正在重建站点运行时…">启用</button>
-      <button type="submit" name="action" value="stop-preview" class="np-btn np-btn--sm">结束预览</button>
+      <button type="submit" name="action" value="@("activate:" + _themeId)" class="np-btn np-btn--sm np-btn--primary" data-np-long="@T["正在重建站点运行时…"]">@T["启用"]</button>
+      <button type="submit" name="action" value="stop-preview" class="np-btn np-btn--sm">@T["结束预览"]</button>
     </span>
   </form>
 }

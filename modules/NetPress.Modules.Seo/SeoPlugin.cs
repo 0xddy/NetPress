@@ -1,3 +1,4 @@
+using NetPress.Localization;
 using NetPress.Rendering;
 
 namespace NetPress.Modules.Seo;
@@ -13,15 +14,15 @@ public sealed class SeoPlugin : Plugin
 
         // 后台设置页（35 P23）：字段名 = SeoSettings 的 camelCase JSON 属性名，值存通用设置存储的同一行
         shell.Admin.Settings.Add(SeoSettings.Key, page => page
-            .Title("搜索引擎")
-            .Description("分享卡片、结构化数据与收录规则。")
+            .Title(I18n.Mark("搜索引擎"))
+            .Description(I18n.Mark("分享卡片、结构化数据与收录规则。"))
             .Order(10)
             .Fields(f => f
-                .Boolean("openGraph", "输出 Open Graph 与 Twitter 卡片", defaultValue: true)
-                .Boolean("structuredData", "输出 JSON-LD 结构化数据", defaultValue: true)
-                .Text("twitterSite", "站点的 X 账号", maxLength: 50)
-                .Text("defaultImage", "默认分享图", maxLength: 500)
-                .Boolean("noIndexSearch", "搜索结果页不收录", defaultValue: true)
-                .Boolean("noIndexPaged", "第 2 页起的列表页不收录")));
+                .Boolean("openGraph", I18n.Mark("输出 Open Graph 与 Twitter 卡片"), defaultValue: true)
+                .Boolean("structuredData", I18n.Mark("输出 JSON-LD 结构化数据"), defaultValue: true)
+                .Text("twitterSite", I18n.Mark("站点的 X 账号"), maxLength: 50)
+                .Text("defaultImage", I18n.Mark("默认分享图"), maxLength: 500)
+                .Boolean("noIndexSearch", I18n.Mark("搜索结果页不收录"), defaultValue: true)
+                .Boolean("noIndexPaged", I18n.Mark("第 2 页起的列表页不收录"))));
     }
 }

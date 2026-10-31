@@ -14,10 +14,10 @@
 @inject IThemeCatalog Catalog
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>编辑模板 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["编辑模板"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="编辑模板" />
+  <NpPageHeader Title="@T["编辑模板"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -30,9 +30,9 @@
   var selected = m.Path;
   var editing = selected is not null && m.PathError is null;
 }
-<NpPageHeader Title="编辑模板" />
+<NpPageHeader Title="@T["编辑模板"]" />
 
-<NpBanner Tone="NpTone.Info" Title="您知道吗？">模板用 Liquid 写，Liquid 是沙箱化的，这里写不了程序代码。保存后立即用在前台。</NpBanner>
+<NpBanner Tone="NpTone.Info" Title="@T["您知道吗？"]">@T["模板用 Liquid 写，Liquid 是沙箱化的，这里写不了程序代码。保存后立即用在前台。"]</NpBanner>
 
 @* 第一次来时的警告（WordPress #file-editor-warning，.hide-if-no-js）：脚本把它挪到页面最上层显示，点「我明白」后这台浏览器不再弹 *@
 <div class="pg-fe-warning" data-np-file-warning="template-editor-warning" hidden>
@@ -40,13 +40,13 @@
   <div class="pg-fe-warning__dialog" role="dialog" aria-modal="true" aria-labelledby="pg-fe-warning-title">
     <div class="pg-fe-warning__content">
       <div data-np-file-warning-message>
-        <h1 id="pg-fe-warning-title">小心！</h1>
-        <p>此操作可在仪表盘中直接编辑您的主题模板。不推荐！直接编辑模板可能会破坏您的站点。</p>
-        <p>如果您仍要直接进行修改：保存的是一份覆盖，主题自带的文件不动，出了问题可以还原到主题自带的版本。</p>
+        <h1 id="pg-fe-warning-title">@T["小心！"]</h1>
+        <p>@T["此操作可在仪表盘中直接编辑您的主题模板。不推荐！直接编辑模板可能会破坏您的站点。"]</p>
+        <p>@T["如果您仍要直接进行修改：保存的是一份覆盖，主题自带的文件不动，出了问题可以还原到主题自带的版本。"]</p>
       </div>
       <p class="pg-fe-warning__actions">
-        <a class="np-btn" href="@AdminPaths.Themes" data-np-file-warning-back>返回</a>
-        <button type="button" class="np-btn np-btn--primary" data-np-file-warning-dismiss>我明白</button>
+        <a class="np-btn" href="@AdminPaths.Themes" data-np-file-warning-back>@T["返回"]</a>
+        <button type="button" class="np-btn np-btn--primary" data-np-file-warning-dismiss>@T["我明白"]</button>
       </p>
     </div>
   </div>
@@ -54,27 +54,28 @@
 
 <div class="pg-templates__sub">
   <div class="pg-templates__sub-start">
-    <h2>正在编辑 <strong>@m.ThemeName</strong>@(_themeId == Admin.Descriptor.Theme ? "（已启用）" : "（未启用）")</h2>
+    @* 整句交给翻译器，<strong> 包着的主题名当参数传进去（同 WordPress 的 printf） *@
+    <h2>@((MarkupString)T["正在编辑 {0}{1}", Strong(m.ThemeName), WebUtility.HtmlEncode(_themeId == Admin.Descriptor.Theme ? T["（已启用）"] : T["（未启用）"])])</h2>
     @if (editing)
     {
-      <span><strong>文件：@selected</strong>@(m.Current is not null ? "（覆盖中）" : "（" + TemplateEditorService.LayerLabel(m.Source?.Layer ?? ThemeFileLayer.Theme) + "文件）")</span>
+      <span><strong>@T["文件：{0}", selected]</strong>@(m.Current is not null ? T["（覆盖中）"] : T["（{0}文件）", T[TemplateEditorService.LayerLabel(m.Source?.Layer ?? ThemeFileLayer.Theme)]])</span>
     }
   </div>
   <form method="get" action="@PagePath" class="pg-templates__pick">
-    <label for="np-tpl-theme">选择要编辑的主题：</label>
+    <label for="np-tpl-theme">@T["选择要编辑的主题："]</label>
     <select class="np-select np-select--auto" id="np-tpl-theme" name="theme">
       @foreach (var theme in Catalog.List().OrderBy(static t => t.Name, StringComparer.Ordinal))
       {
         <option value="@theme.Id" selected="@(theme.Id == _themeId)">@theme.Name</option>
       }
     </select>
-    <button type="submit" class="np-btn">选择</button>
+    <button type="submit" class="np-btn">@T["选择"]</button>
   </form>
 </div>
 
 <div class="pg-templates">
   <div class="pg-templates__side">
-    <h2 id="pg-templates-files">主题文件</h2>
+    <h2 id="pg-templates-files">@T["主题文件"]</h2>
     <div class="pg-templates__tree" data-np-tree-scroll>
       @for (var i = 0; i < _tree.Count; i++)
       {
@@ -89,9 +90,9 @@
         </ul>
       }
     </div>
-    <p class="pg-templates__count">@(m.Overrides.Count == 0 ? "还没有覆盖。" : $"已覆盖 {m.Overrides.Count} 个模板。")</p>
+    <p class="pg-templates__count">@(m.Overrides.Count == 0 ? T["还没有覆盖。"] : T["已覆盖 {0} 个模板。", m.Overrides.Count])</p>
     <form method="get" action="@PagePath" class="pg-templates__new">
-      <label for="np-tpl-path">新建覆盖</label>
+      <label for="np-tpl-path">@T["新建覆盖"]</label>
       <input class="np-input np-mono" id="np-tpl-path" type="text" name="path" placeholder="templates/page.liquid" aria-describedby="@(m.PathError is null ? "np-tpl-path-help" : "np-tpl-path-error")" aria-invalid="@(m.PathError is null ? null : "true")" />
       @if (m.PathError is { } pathError)
       {
@@ -99,26 +100,26 @@
       }
       else
       {
-        <span class="pg-templates__help" id="np-tpl-path-help">相对主题根目录。</span>
+        <span class="pg-templates__help" id="np-tpl-path-help">@T["相对主题根目录。"]</span>
       }
-      <button type="submit" class="np-btn np-btn--sm">创建</button>
+      <button type="submit" class="np-btn np-btn--sm">@T["创建"]</button>
     </form>
   </div>
 
   <div class="pg-templates__main">
     @if (editing)
     {
-      <form method="post" @formname="template" @onsubmit="SaveAsync" data-np-confirm-leave data-np-leave-message="离开这个页面，您所做的更改将丢失。"
+      <form method="post" @formname="template" @onsubmit="SaveAsync" data-np-confirm-leave data-np-leave-message="@T["离开这个页面，您所做的更改将丢失。"]"
             data-np-file-editor data-np-save-url="@Endpoints.TemplateActionEndpoints.SavePath" data-np-refresh=".pg-templates__sub-start|.pg-templates__tree|.pg-templates__count|.pg-templates__meta">
         <AntiforgeryToken />
         <input type="hidden" name="path" value="@selected" />
         <input type="hidden" name="theme" value="@_themeId" />
         @if (m.Saved)
         {
-          <NpBanner Tone="NpTone.Success" Alert>已保存。</NpBanner>
+          <NpBanner Tone="NpTone.Success" Alert>@T["已保存。"]</NpBanner>
         }
-        <label for="np-tpl-content" class="pg-templates__label">选择的文件内容：</label>
-        <div class="pg-templates__code" role="group" aria-label="@("模板内容 " + selected)">
+        <label for="np-tpl-content" class="pg-templates__label">@T["选择的文件内容："]</label>
+        <div class="pg-templates__code" role="group" aria-label="@(T["模板内容 {0}", selected])">
           <div class="pg-templates__gutter" aria-hidden="true"><pre data-np-gutter>@Gutter(m.LineCount)</pre></div>
           <textarea class="pg-templates__area" id="np-tpl-content" name="content" rows="@Rows(m.LineCount)" spellcheck="false">@m.Content</textarea>
         </div>
@@ -126,13 +127,13 @@
         {
           @if (m.Errors.Count > 0)
           {
-            <NpBanner Tone="NpTone.Danger" Alert>@($"有 {m.Errors.Count} 处错误，没有保存。")</NpBanner>
+            <NpBanner Tone="NpTone.Danger" Alert>@T["有 {0} 处错误，没有保存。", m.Errors.Count]</NpBanner>
           }
-          <ul class="pg-templates__issues" aria-label="校验结果">
+          <ul class="pg-templates__issues" aria-label="@T["校验结果"]">
             @foreach (var issue in m.Errors)
             {
               <li class="pg-templates__issue">
-                <span class="pg-templates__level is-error">错误</span>
+                <span class="pg-templates__level is-error">@T["错误"]</span>
                 <span class="pg-templates__line">@Line(issue)</span>
                 <span>@issue.Message</span>
               </li>
@@ -140,7 +141,7 @@
             @foreach (var issue in m.Warnings)
             {
               <li class="pg-templates__issue">
-                <span class="pg-templates__level is-warning">警告</span>
+                <span class="pg-templates__level is-warning">@T["警告"]</span>
                 <span class="pg-templates__line">@Line(issue)</span>
                 <span>@issue.Message</span>
               </li>
@@ -150,13 +151,13 @@
         @* 脚本保存的结果出在这里（WordPress .editor-notices：代码框与「更新文件」之间） *@
         <div class="pg-templates__notices" data-np-file-notices></div>
         <p class="pg-templates__submit">
-          <NpButton Type="submit" Variant="NpVariant.Primary">更新文件</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary">@T["更新文件"]</NpButton>
           <span class="np-spinner pg-templates__spinner" data-np-file-spinner aria-hidden="true"></span>
           <span class="pg-templates__meta">
             @if (m.Current is { } saved)
             {
-              <a class="pg-templates__restore" href="@(PathUrl(selected!) + "&restore=1")">还原到主题文件</a>
-              <span class="pg-templates__saved">上次保存 @Clock.Brief(saved.UpdatedAt) · 第 @saved.Version 版</span>
+              <a class="pg-templates__restore" href="@(PathUrl(selected!) + "&restore=1")">@T["还原到主题文件"]</a>
+              <span class="pg-templates__saved">@T["上次保存 {0} · 第 {1} 版", Clock.Brief(saved.UpdatedAt), saved.Version]</span>
             }
           </span>
         </p>
@@ -164,9 +165,9 @@
     }
     else
     {
-      <p class="pg-templates__label">选择的文件内容：</p>
+      <p class="pg-templates__label">@T["选择的文件内容："]</p>
       <div class="pg-templates__blank">
-        <p>选一个模板：点右边「主题文件」里的文件，或填一个路径新建覆盖。</p>
+        <p>@T["选一个模板：点右边「主题文件」里的文件，或填一个路径新建覆盖。"]</p>
       </div>
     }
   </div>
@@ -178,13 +179,13 @@
     <AntiforgeryToken />
     <input type="hidden" name="path" value="@selected" />
     <div class="pg-scrim">
-      <NpDialog Id="np-tpl-restore" Open Danger Title="还原到主题文件？" Sub="@selected">
+      <NpDialog Id="np-tpl-restore" Open Danger Title="@T["还原到主题文件？"]" Sub="@selected">
         <ChildContent>
-          <p>这份覆盖会被删掉，前台改回主题自带的模板。</p>
+          <p>@T["这份覆盖会被删掉，前台改回主题自带的模板。"]</p>
         </ChildContent>
         <Footer>
-          <NpButton Href="@PathUrl(selected)">取消</NpButton>
-          <NpButton Type="submit" Variant="NpVariant.Danger">还原</NpButton>
+          <NpButton Href="@PathUrl(selected)">@T["取消"]</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Danger">@T["还原"]</NpButton>
         </Footer>
       </NpDialog>
     </div>
@@ -249,7 +250,7 @@
         // 警告要跟着成功的那次响应显示出来，所以有警告时留在页面上；没有警告就闪存 + 跳回这个模板
         if (!result.Vetoed && result.Warnings.Count == 0)
         {
-            AdminFlash.Success(HttpContext.Response, "已保存。");
+            AdminFlash.Success(HttpContext.Response, T["已保存。"]);
             Navigation.NavigateTo(PathUrl(path));
             return;
         }
@@ -271,11 +272,11 @@
         var path = HttpContext.Request.Form["path"].ToString();
         if (await Editor.RestoreAsync(_themeId, path, cancellationToken))
         {
-            AdminFlash.Success(HttpContext.Response, "已还原到主题文件。");
+            AdminFlash.Success(HttpContext.Response, T["已还原到主题文件。"]);
         }
         else
         {
-            AdminFlash.Error(HttpContext.Response, "这个模板已经没有覆盖了。");
+            AdminFlash.Error(HttpContext.Response, T["这个模板已经没有覆盖了。"]);
         }
 
         Navigation.NavigateTo(PathUrl(path));
@@ -292,7 +293,7 @@
         _tree = [.. entries
             .GroupBy(static e => e.Item2)
             .OrderBy(static g => g.Key)
-            .Select(g => (TemplateEditorService.LayerLabel(g.Key), Folder.Build(g.Select(static e => (e.Path, e.Overridden)))))];
+            .Select(g => (T[TemplateEditorService.LayerLabel(g.Key)], Folder.Build(g.Select(static e => (e.Path, e.Overridden)))))];
     }
 
     private string PathUrl(string path) => PagePath + "?path=" + Uri.EscapeDataString(path);
@@ -303,8 +304,13 @@
     private static string Gutter(int lines) =>
         string.Join('\n', Enumerable.Range(1, Math.Min(lines, 60)).Select(static n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
-    private static string Line(TemplateIssue issue) =>
-        issue.Line is { } line ? "第 " + line.ToString(System.Globalization.CultureInfo.CurrentCulture) + " 行" : "—";
+    private string Line(TemplateIssue issue) =>
+        issue.Line is { } line ? T["第 {0} 行", line.ToString(System.Globalization.CultureInfo.CurrentCulture)] : "—";
+
+    /// <summary>把一段文字包进 <c>&lt;strong&gt;</c>（整句交给翻译器时当参数传进去）。</summary>
+    /// <param name="text">文字。</param>
+    /// <returns>转义好的 HTML。</returns>
+    private static string Strong(string text) => "<strong>" + WebUtility.HtmlEncode(text) + "</strong>";
 
     /// <summary>文件树的一层目录（WordPress #templateside 的 tree-folder）。</summary>
     private sealed class Folder
@@ -347,7 +353,7 @@
         @foreach (var (name, child) in folder.Folders)
         {
           <li role="treeitem" aria-expanded="true" tabindex="-1">
-            <span class="pg-tree__label">@name<span class="np-sr">文件夹</span><span class="pg-tree__icon" aria-hidden="true"></span></span>
+            <span class="pg-tree__label">@name<span class="np-sr">@T["文件夹"]</span><span class="pg-tree__icon" aria-hidden="true"></span></span>
             <ul role="group" class="pg-tree__group">
               @Tree(child, selected)
             </ul>
@@ -358,7 +364,7 @@
           var current = string.Equals(file.Path, selected, StringComparison.Ordinal);
           <li role="none" class="@(current ? "is-current" : null)">
             <a role="treeitem" tabindex="@(current ? "0" : "-1")" href="@PathUrl(file.Path)" aria-current="@(current ? "true" : null)">@file.Name@if (file.Overridden)
-              {<span class="pg-templates__mark">（已覆盖）</span>}</a>
+              {<span class="pg-templates__mark">@T["（已覆盖）"]</span>}</a>
           </li>
         }
     };

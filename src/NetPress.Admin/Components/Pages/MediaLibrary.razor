@@ -16,10 +16,10 @@
 @inject MediaListService Lists
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>@(_model?.Uploading == true ? "上传媒体" : "媒体库") · @Admin.Site.Name</PageTitle>
+<PageTitle>@(_model?.Uploading == true ? T["上传媒体"] : T["媒体库"]) · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="媒体库" />
+  <NpPageHeader Title="@T["媒体库"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -36,29 +36,29 @@
 @if (_model.Uploading)
 {
   @* media-new.php：标题「上传媒体」+ 上传区；上传完回媒体库（JS 增强时留在本页、逐个显示结果） *@
-  <NpPageHeader Title="上传媒体" />
+  <NpPageHeader Title="@T["上传媒体"]" />
   <form method="post" action="@Endpoints.MediaActionEndpoints.MediaPath" enctype="multipart/form-data" class="pg-media__upload" data-np-media-upload>
     <AntiforgeryToken />
     <input type="hidden" name="action" value="upload" />
     <input type="hidden" name="returnUrl" value="@listUrl" />
     <div class="np-dropzone" data-np-dropzone>
-      <p class="np-dropzone__title">拖文件至此可上传</p>
-      <p class="np-dropzone__or">或</p>
+      <p class="np-dropzone__title">@T["拖文件至此可上传"]</p>
+      <p class="np-dropzone__or">@T["或"]</p>
       <input class="np-sr np-dropzone__input" id="np-media-file" type="file" name="file" multiple required />
-      <label class="np-btn np-btn--lg" for="np-media-file">选择文件</label>
-      <noscript><button type="submit" class="np-btn np-btn--sm np-dropzone__submit">上传</button></noscript>
+      <label class="np-btn np-btn--lg" for="np-media-file">@T["选择文件"]</label>
+      <noscript><button type="submit" class="np-btn np-btn--sm np-dropzone__submit">@T["上传"]</button></noscript>
     </div>
     <ul class="np-upload-list" data-np-upload-list hidden></ul>
   </form>
   return;
 }
 
-<NpPageHeader Title="媒体库">
+<NpPageHeader Title="@T["媒体库"]">
   <Actions>
     @if (_model.CanUpload)
     {
       @* 网格模式下有脚本时不跳页，在下面展开上传区（WordPress 的 .page-title-action 切换 .uploader-inline） *@
-      <NpButton Href="@uploadUrl" Size="NpSize.Sm" data-np-media-add="@(list ? null : "np-media-uploader")">添加媒体文件</NpButton>
+      <NpButton Href="@uploadUrl" Size="NpSize.Sm" data-np-media-add="@(list ? null : "np-media-uploader")">@T["添加媒体文件"]</NpButton>
     }
   </Actions>
 </NpPageHeader>
@@ -67,17 +67,17 @@
 {
   @* 网格上方的上传区（.uploader-inline）：有脚本时由「添加媒体文件」开合，右上角关闭；拖进来或选了文件就逐个上传，进度显示在网格最前面 *@
   <div class="pg-media__uploader" id="np-media-uploader" hidden data-np-media-uploader>
-    <button type="button" class="pg-media__uploader-close" data-np-media-uploader-close><span class="np-sr">关闭上传器</span><NpIcon Name="close" Size="24" /></button>
+    <button type="button" class="pg-media__uploader-close" data-np-media-uploader-close><span class="np-sr">@T["关闭上传器"]</span><NpIcon Name="close" Size="24" /></button>
     <div class="np-dropzone np-dropzone--inline" data-np-dropzone>
-      <p class="np-dropzone__title">拖文件至此可上传</p>
-      <p class="np-dropzone__or">或</p>
+      <p class="np-dropzone__title">@T["拖文件至此可上传"]</p>
+      <p class="np-dropzone__or">@T["或"]</p>
       <input class="np-sr np-dropzone__input" id="np-media-inline-file" type="file" multiple data-np-media-files />
-      <label class="np-btn np-btn--lg" for="np-media-inline-file">选择文件</label>
+      <label class="np-btn np-btn--lg" for="np-media-inline-file">@T["选择文件"]</label>
     </div>
   </div>
   @* 文件拖进窗口时整屏淡入的蒙层（.uploader-window：主题色 90%，白色虚线框，250ms 淡入淡出） *@
   <div class="np-drop-overlay" hidden aria-hidden="true" data-np-media-drop>
-    <div class="np-drop-overlay__frame"><div class="np-drop-overlay__title">拖文件至此可上传</div></div>
+    <div class="np-drop-overlay__frame"><div class="np-drop-overlay__title">@T["拖文件至此可上传"]</div></div>
   </div>
 }
 
@@ -103,14 +103,14 @@
   {
     <input type="hidden" name="select" value="1" />
   }
-  <section class="np-dataview pg-media" aria-label="媒体文件">
+  <section class="np-dataview pg-media" aria-label="@T["媒体文件"]">
     @* 筛选条（WordPress .media-toolbar.wp-filter）：白底细边，左边视图切换与筛选，右边搜索 *@
     <div class="pg-media__toolbar">
       @if (_model.Selecting && !list)
       {
         <div class="pg-media__filters">
-          <button type="submit" class="np-btn np-btn--sm np-btn--primary" form="np-media-bulk" name="action" value="delete" data-np-confirm="@WarnBulkDelete">永久删除</button>
-          <a class="np-btn np-btn--sm" href="@listUrl">取消</a>
+          <button type="submit" class="np-btn np-btn--sm np-btn--primary" form="np-media-bulk" name="action" value="delete" data-np-confirm="@WarnBulkDelete">@T["永久删除"]</button>
+          <a class="np-btn np-btn--sm" href="@listUrl">@T["取消"]</a>
         </div>
       }
       else
@@ -118,27 +118,27 @@
         <div class="pg-media__filters">
           <div class="pg-media__views">
             <a class="@NpClasses.Join("pg-media__view", list ? "is-current" : null)" href="@query.With("mode", "list", resetPage: false)" aria-current="@(list ? "page" : null)">
-              <span class="np-sr">列表视图</span>
+              <span class="np-sr">@T["列表视图"]</span>
               <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 3h3v3H2zM7 3h11v3H7zM2 8.5h3v3H2zM7 8.5h11v3H7zM2 14h3v3H2zM7 14h11v3H7z"></path></svg>
             </a>
             <a class="@NpClasses.Join("pg-media__view", list ? null : "is-current")" href="@query.With("mode", null, resetPage: false)" aria-current="@(list ? null : "page")">
-              <span class="np-sr">网格视图</span>
+              <span class="np-sr">@T["网格视图"]</span>
               <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 2h16v16H2zM3.5 3.5v5.75h5.75V3.5zM10.75 3.5v5.75h5.75V3.5zM3.5 10.75v5.75h5.75v-5.75zM10.75 10.75v5.75h5.75v-5.75z" fill-rule="evenodd"></path></svg>
             </a>
           </div>
-          <label class="np-sr" for="np-filter-mime">按类型筛选</label>
+          <label class="np-sr" for="np-filter-mime">@T["按类型筛选"]</label>
           <select class="np-select" id="np-filter-mime" name="mime" data-np-autosubmit="@(list ? null : "")">
             @foreach (var type in _model.Types)
             {
-              <option value="@type.Key" selected="@(type.Key == _model.Type)">@type.Label</option>
+              <option value="@type.Key" selected="@(type.Key == _model.Type)">@T[type.Label]</option>
             }
           </select>
           @if (_model.Months.Count > 0)
           {
             @* 「全部日期」下拉（列表模式 months_dropdown 的 select[name=m]；网格模式是 media-attachment-date-filters，放在类型下拉旁边） *@
-            <label class="np-sr" for="np-filter-date">按日期筛选</label>
+            <label class="np-sr" for="np-filter-date">@T["按日期筛选"]</label>
             <select class="np-select" id="np-filter-date" name="m" data-np-autosubmit="@(list ? null : "")">
-              <option value="0" selected="@(_model.Month.Length == 0)">全部日期</option>
+              <option value="0" selected="@(_model.Month.Length == 0)">@T["全部日期"]</option>
               @foreach (var month in _model.Months)
               {
                 <option value="@month.Key" selected="@(month.Key == _model.Month)">@month.Label</option>
@@ -147,26 +147,26 @@
           }
           @if (list)
           {
-            <button type="submit" class="np-btn np-btn--sm">筛选</button>
+            <button type="submit" class="np-btn np-btn--sm">@T["筛选"]</button>
           }
           else
           {
             @* 有脚本时「批量选择」就地切换：这个「永久删除」（选了才可点）出现，别的筛选藏起来，按钮字变「取消」 *@
-            <button type="button" class="np-btn np-btn--sm np-btn--primary" disabled hidden data-np-confirm="@WarnBulkDelete" data-np-media-delete-selected>永久删除</button>
-            <a class="np-btn np-btn--sm" href="@query.With("select", "1", resetPage: false)" data-np-media-bulk>批量选择</a>
+            <button type="button" class="np-btn np-btn--sm np-btn--primary" disabled hidden data-np-confirm="@WarnBulkDelete" data-np-media-delete-selected>@T["永久删除"]</button>
+            <a class="np-btn np-btn--sm" href="@query.With("select", "1", resetPage: false)" data-np-media-bulk>@T["批量选择"]</a>
             <span class="np-spinner" hidden data-np-media-spinner></span>
           }
         </div>
         <div class="pg-media__search">
           @if (list)
           {
-            <label class="np-sr" for="np-filter-q">搜索媒体</label>
+            <label class="np-sr" for="np-filter-q">@T["搜索媒体"]</label>
             <input class="np-input" id="np-filter-q" type="search" name="q" value="@query.Search" />
-            <button type="submit" class="np-btn np-btn--sm">搜索媒体</button>
+            <button type="submit" class="np-btn np-btn--sm">@T["搜索媒体"]</button>
           }
           else
           {
-            <label class="pg-media__search-label" for="np-filter-q">搜索媒体</label>
+            <label class="pg-media__search-label" for="np-filter-q">@T["搜索媒体"]</label>
             <input class="np-input" id="np-filter-q" type="search" name="q" value="@query.Search" />
           }
         </div>
@@ -179,17 +179,17 @@
         <Bulk>
           @if (_model.Rows.Count > 0)
           {
-            <label class="np-sr" for="np-bulk-action">选择批量操作</label>
+            <label class="np-sr" for="np-bulk-action">@T["选择批量操作"]</label>
             <select class="np-select" id="np-bulk-action" name="action" form="np-media-bulk">
-              <option value="">批量操作</option>
-              <option value="delete" data-np-danger="@WarnBulkDelete">永久删除</option>
+              <option value="">@T["批量操作"]</option>
+              <option value="delete" data-np-danger="@WarnBulkDelete">@T["永久删除"]</option>
               @if (_model.CanAttach)
               {
                 @* WordPress 的 bulk attach：选了媒体点「应用」打开查找浮层（没有脚本时先 302 回来把浮层打开） *@
-                <option value="attach">现在附加到文章或页面</option>
+                <option value="attach">@T["现在附加到文章或页面"]</option>
               }
             </select>
-            <button type="submit" class="np-btn" form="np-media-bulk" data-np-bulk-apply>应用</button>
+            <button type="submit" class="np-btn" form="np-media-bulk" data-np-bulk-apply>@T["应用"]</button>
           }
         </Bulk>
         <End>
@@ -197,12 +197,12 @@
         </End>
       </NpToolbar>
 
-      <NpTable Caption="媒体文件" class="np-table--fixed pg-media__table">
+      <NpTable Caption="@T["媒体文件"]" class="np-table--fixed pg-media__table">
         <Header>@HeaderRow("np-check-all-top")</Header>
         <ChildContent>
           @if (_model.Rows.Count == 0)
           {
-            <NpTableEmpty Columns="5" Title="未找到媒体文件。" />
+            <NpTableEmpty Columns="5" Title="@T["未找到媒体文件。"]" />
           }
           @foreach (var row in _model.Rows)
           {
@@ -210,10 +210,10 @@
             var id = Str(item.Id);
             var title = Title(row);
             <tr>
-              <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@id" form="np-media-bulk" aria-label="@("选择" + title)" /></th>
+              <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@id" form="np-media-bulk" aria-label="@T["选择{0}", title]" /></th>
               <td class="pg-media__col-file">
                 <strong class="pg-media__file">
-                  <a href="@row.OpenUrl" aria-label="@("“" + title + "”（编辑）")">
+                  <a href="@row.OpenUrl" aria-label="@T["“{0}”（编辑）", title]">
                     <span class="pg-media__icon">
                       @if (row.ThumbnailUrl is { } thumb)
                       {
@@ -227,14 +227,14 @@
                     @title
                   </a>
                 </strong>
-                <p class="pg-media__filename"><span class="np-sr">文件名：</span>@item.FileName</p>
+                <p class="pg-media__filename"><span class="np-sr">@T["文件名："]</span>@item.FileName</p>
                 <div class="np-row-actions pg-media__row-actions">
-                  <span><a href="@row.OpenUrl">编辑</a></span>
-                  <span><button type="submit" form="np-media-bulk" name="action" value="@("delete:" + id)" class="is-danger" data-np-confirm="@WarnBulkDelete">永久删除</button></span>
-                  <span><a href="@item.Url" target="_blank" rel="noopener" data-enhance-nav="false">查看</a></span>
+                  <span><a href="@row.OpenUrl">@T["编辑"]</a></span>
+                  <span><button type="submit" form="np-media-bulk" name="action" value="@("delete:" + id)" class="is-danger" data-np-confirm="@WarnBulkDelete">@T["永久删除"]</button></span>
+                  <span><a href="@item.Url" target="_blank" rel="noopener" data-enhance-nav="false">@T["查看"]</a></span>
                   @* 复制后同一处出现「已复制！」3 秒（media.js 的 copyAttachmentURLClipboard），不弹提示 *@
-                  <span class="np-copy"><button type="button" data-np-copy="@item.Url" data-np-copy-speak="文件 URL 已复制至剪贴板">复制 URL</button><span class="np-copy__success" hidden aria-hidden="true">已复制！</span></span>
-                  <span><a href="@item.Url" download="@item.FileName" data-enhance-nav="false">下载文件</a></span>
+                  <span class="np-copy"><button type="button" data-np-copy="@item.Url" data-np-copy-speak="@T["文件 URL 已复制至剪贴板"]">@T["复制 URL"]</button><span class="np-copy__success" hidden aria-hidden="true">@T["已复制！"]</span></span>
+                  <span><a href="@item.Url" download="@item.FileName" data-enhance-nav="false">@T["下载文件"]</a></span>
                 </div>
               </td>
               <td class="pg-media__col-author">
@@ -257,7 +257,7 @@
                 {
                   if (!parent.Readable)
                   {
-                    <text>（私密文章）</text>
+                    <text>@T["（私密文章）"]</text>
                   }
                   else if (parent.EditUrl is { } editUrl)
                   {
@@ -271,16 +271,16 @@
                   if (row.CanEdit)
                   {
                     <br />
-                    <button type="submit" class="pg-media__detach" form="np-media-bulk" name="action" value="@("detach:" + id)" aria-label="@("从「" + parent.Title + "」分离")">分离</button>
+                    <button type="submit" class="pg-media__detach" form="np-media-bulk" name="action" value="@("detach:" + id)" aria-label="@T["从「{0}」分离", parent.Title]">@T["分离"]</button>
                   }
                 }
                 else
                 {
-                  <text>（尚未附加）</text>
+                  <text>@T["（尚未附加）"]</text>
                   if (row.CanEdit)
                   {
                     <br />
-                    <a class="pg-media__attach" href="@query.With("attach", id, resetPage: false)" aria-label="@("附加「" + title + "」到已有内容")" data-np-media-attach="@id">现在附加到文章或页面</a>
+                    <a class="pg-media__attach" href="@query.With("attach", id, resetPage: false)" aria-label="@T["附加「{0}」到已有内容", title]" data-np-media-attach="@id">@T["现在附加到文章或页面"]</a>
                   }
                 }
               </td>
@@ -295,16 +295,16 @@
         <Bulk>
           @if (_model.Rows.Count > 0)
           {
-            <label class="np-sr" for="np-bulk-action-bottom">选择批量操作</label>
+            <label class="np-sr" for="np-bulk-action-bottom">@T["选择批量操作"]</label>
             <select class="np-select" id="np-bulk-action-bottom" data-np-bulk-mirror="np-bulk-action">
-              <option value="">批量操作</option>
-              <option value="delete">永久删除</option>
+              <option value="">@T["批量操作"]</option>
+              <option value="delete">@T["永久删除"]</option>
               @if (_model.CanAttach)
               {
-                <option value="attach">现在附加到文章或页面</option>
+                <option value="attach">@T["现在附加到文章或页面"]</option>
               }
             </select>
-            <button type="submit" class="np-btn" form="np-media-bulk" data-np-bulk-apply>应用</button>
+            <button type="submit" class="np-btn" form="np-media-bulk" data-np-bulk-apply>@T["应用"]</button>
           }
         </Bulk>
         <End>
@@ -316,9 +316,9 @@
     {
       @* 网格：data-np-media-* 记着这一页的位置，脚本往下滚动时照这个地址取下一页接在后面（WordPress 7.1 缺省的无限滚动） *@
       <div class="pg-media__browser" data-np-media-grid="@(_model.Selecting ? null : "")" data-np-media-page="@Str(_model.Page.Page)" data-np-media-pages="@Str(_model.Page.TotalPages)" data-np-media-total="@Str(_model.Page.Total)">
-        <h2 class="np-sr">媒体列表</h2>
-        <p class="pg-media__none" hidden="@(_model.Rows.Count > 0)" data-np-media-none>未找到媒体项目。</p>
-        <ul class="np-media-grid pg-media__grid" aria-label="媒体列表" hidden="@(_model.Rows.Count == 0)" data-np-media-tiles>
+        <h2 class="np-sr">@T["媒体列表"]</h2>
+        <p class="pg-media__none" hidden="@(_model.Rows.Count > 0)" data-np-media-none>@T["未找到媒体项目。"]</p>
+        <ul class="np-media-grid pg-media__grid" aria-label="@T["媒体列表"]" hidden="@(_model.Rows.Count == 0)" data-np-media-tiles>
           @foreach (var row in _model.Rows)
           {
             var title = Title(row);
@@ -360,14 +360,14 @@
     <a class="pg-media__find-overlay" href="@listUrl" tabindex="-1" aria-hidden="true" data-np-media-find-close></a>
     <div class="pg-media__find-box" role="dialog" aria-modal="true" aria-labelledby="np-media-find-title">
       <div class="pg-media__find-head">
-        <h2 class="pg-media__find-title" id="np-media-find-title">附加到已有内容</h2>
-        <a class="pg-media__find-close" href="@listUrl" data-np-media-find-close><span class="np-sr">关闭媒体附件面板</span><NpIcon Name="close" Size="20" /></a>
+        <h2 class="pg-media__find-title" id="np-media-find-title">@T["附加到已有内容"]</h2>
+        <a class="pg-media__find-close" href="@listUrl" data-np-media-find-close><span class="np-sr">@T["关闭媒体附件面板"]</span><NpIcon Name="close" Size="20" /></a>
       </div>
       <div class="pg-media__find-inside">
         <div class="pg-media__find-search">
-          <label class="np-sr" for="np-media-find-input">搜索</label>
+          <label class="np-sr" for="np-media-find-input">@T["搜索"]</label>
           <input class="np-input" id="np-media-find-input" type="search" name="ps" value="@_model.FindSearch" form="np-media-find-form" />
-          <button type="submit" class="np-btn np-btn--sm" form="np-media-find-form" data-np-media-find-search>搜索</button>
+          <button type="submit" class="np-btn np-btn--sm" form="np-media-find-form" data-np-media-find-search>@T["搜索"]</button>
           <span class="np-spinner" hidden data-np-media-find-spinner></span>
         </div>
         <div class="pg-media__find-results" data-np-media-find-results>
@@ -375,7 +375,7 @@
         </div>
       </div>
       <div class="pg-media__find-buttons">
-        <button type="submit" class="np-btn np-btn--primary" form="np-media-attach" data-np-media-find-submit>选择</button>
+        <button type="submit" class="np-btn np-btn--primary" form="np-media-attach" data-np-media-find-submit>@T["选择"]</button>
       </div>
     </div>
   </div>
@@ -434,11 +434,11 @@
     <a class="pg-media__backdrop" href="@listUrl" tabindex="-1" aria-hidden="true"></a>
     <div class="pg-media__frame" role="dialog" aria-modal="true" aria-labelledby="np-media-detail-title">
       <div class="pg-media__head">
-        <h1 class="pg-media__title" id="np-media-detail-title">附件详情</h1>
+        <h1 class="pg-media__title" id="np-media-detail-title">@T["附件详情"]</h1>
         <div class="pg-media__nav">
-          @NavLink(prev, "编辑上一媒体项目", "chevron-left", "prev")
-          @NavLink(next, "编辑下一媒体项目", "chevron-right", "next")
-          <a class="pg-media__navbtn" href="@listUrl" data-np-media-close><span class="np-sr">关闭对话框</span><NpIcon Name="close" Size="24" /></a>
+          @NavLink(prev, T["编辑上一媒体项目"], "chevron-left", "prev")
+          @NavLink(next, T["编辑下一媒体项目"], "chevron-right", "next")
+          <a class="pg-media__navbtn" href="@listUrl" data-np-media-close><span class="np-sr">@T["关闭对话框"]</span><NpIcon Name="close" Size="24" /></a>
         </div>
       </div>
       <div class="pg-media__body">
@@ -457,15 +457,15 @@
         </div>
         <div class="pg-media__info">
           @* 字段改了就存时的状态（.settings-save-status）：转圈，存好显示「已保存。」2 秒 *@
-          <span class="pg-media__status" role="status" data-np-media-status><span class="np-spinner" hidden></span><span class="pg-media__saved" hidden>已保存。</span></span>
+          <span class="pg-media__status" role="status" data-np-media-status><span class="np-spinner" hidden></span><span class="pg-media__saved" hidden>@T["已保存。"]</span></span>
           <div class="pg-media__facts">
-            <div><strong>上传于：</strong>@Clock.Local(item.CreatedAt).ToString("yyyy年M月d日", System.Globalization.CultureInfo.InvariantCulture)</div>
-            <div><strong>上传者：</strong>@(detail.AuthorName ?? "—")</div>
+            <div><strong>@T["上传于："]</strong>@Clock.Local(item.CreatedAt).ToString(T["yyyy年M月d日"], System.Globalization.CultureInfo.InvariantCulture)</div>
+            <div><strong>@T["上传者："]</strong>@(detail.AuthorName ?? "—")</div>
             @if (detail.Parent is { } parent)
             {
               @* 「上传至：」（media-template.php 的 uploaded-to）：没挂就不出这一行；详情里没有附加按钮，同 WordPress *@
               <div>
-                <strong>上传至：</strong>
+                <strong>@T["上传至："]</strong>
                 @if (parent.EditUrl is { } parentUrl)
                 {
                   <a href="@parentUrl">@parent.Title</a>
@@ -476,12 +476,12 @@
                 }
               </div>
             }
-            <div><strong>文件名：</strong>@item.FileName</div>
-            <div><strong>文件类型：</strong>@item.MimeType</div>
-            <div><strong>文件大小：</strong>@detail.Size</div>
+            <div><strong>@T["文件名："]</strong>@item.FileName</div>
+            <div><strong>@T["文件类型："]</strong>@item.MimeType</div>
+            <div><strong>@T["文件大小："]</strong>@detail.Size</div>
             @if (item is { Width: { } width, Height: { } height })
             {
-              <div><strong>分辨率：</strong>@(Str(width) + "×" + Str(height) + " 像素")</div>
+              <div><strong>@T["分辨率："]</strong>@T["{0}×{1} 像素", Str(width), Str(height)]</div>
             }
           </div>
           <div class="pg-media__settings">
@@ -490,37 +490,37 @@
               @if (image)
               {
                 <div class="pg-media__setting">
-                  <label class="pg-media__name" for="np-media-alt">替代文本</label>
+                  <label class="pg-media__name" for="np-media-alt">@T["替代文本"]</label>
                   <textarea class="np-textarea pg-media__alt" id="np-media-alt" name="alt" form="np-media-update" aria-describedby="np-media-alt-desc" data-np-media-field="alt">@item.Alt</textarea>
                 </div>
-                <p class="pg-media__desc" id="np-media-alt-desc">描述此图片的用途。如此图片仅作装饰用，请留空。</p>
+                <p class="pg-media__desc" id="np-media-alt-desc">@T["描述此图片的用途。如此图片仅作装饰用，请留空。"]</p>
               }
               <div class="pg-media__setting">
-                <label class="pg-media__name" for="np-media-title">标题</label>
+                <label class="pg-media__name" for="np-media-title">@T["标题"]</label>
                 <input class="np-input" id="np-media-title" name="title" value="@item.Title" required form="np-media-update" data-np-media-field="title" />
               </div>
               <div class="pg-media__setting">
-                <label class="pg-media__name" for="np-media-caption">@(image ? "图片说明" : "说明")</label>
+                <label class="pg-media__name" for="np-media-caption">@(image ? T["图片说明"] : T["说明"])</label>
                 <textarea class="np-textarea" id="np-media-caption" name="caption" form="np-media-update" data-np-media-field="caption">@item.Caption</textarea>
               </div>
             }
             else
             {
               <div class="pg-media__setting">
-                <span class="pg-media__name">标题</span>
+                <span class="pg-media__name">@T["标题"]</span>
                 <span class="pg-media__value">@item.Title</span>
               </div>
             }
             <div class="pg-media__setting">
-              <label class="pg-media__name" for="np-media-url">文件 URL：</label>
+              <label class="pg-media__name" for="np-media-url">@T["文件 URL："]</label>
               <input class="np-input" id="np-media-url" readonly value="@detail.Url" />
             </div>
             <div class="pg-media__copy np-copy">
-              <button type="button" class="np-btn np-btn--xs" data-np-copy="@detail.Url" data-np-copy-speak="文件 URL 已复制至剪贴板">复制网址至剪贴板</button>
-              <span class="np-copy__success" hidden aria-hidden="true">已复制！</span>
+              <button type="button" class="np-btn np-btn--xs" data-np-copy="@detail.Url" data-np-copy-speak="@T["文件 URL 已复制至剪贴板"]">@T["复制网址至剪贴板"]</button>
+              <span class="np-copy__success" hidden aria-hidden="true">@T["已复制！"]</span>
               @if (detail.CanEdit)
               {
-                <button type="submit" class="np-btn np-btn--xs np-btn--primary" form="np-media-update" data-np-media-save>保存更改</button>
+                <button type="submit" class="np-btn np-btn--xs np-btn--primary" form="np-media-update" data-np-media-save>@T["保存更改"]</button>
               }
             </div>
           </div>
@@ -528,16 +528,16 @@
             @if (detail.CanEdit && item.IsImage)
             {
               @* 同 WordPress 附件详情的「编辑图片」：NetPress 的编辑器在单独一页（image-edit.php 的裁剪 / 旋转 / 翻转 / 缩放 / 还原） *@
-              <a href="@($"/admin/media/{item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/edit-image")">编辑图片</a>
+              <a href="@($"/admin/media/{item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/edit-image")">@T["编辑图片"]</a>
               <span aria-hidden="true">|</span>
             }
-            <a href="@detail.Url" target="_blank" rel="noopener" data-enhance-nav="false">查看媒体文件</a>
+            <a href="@detail.Url" target="_blank" rel="noopener" data-enhance-nav="false">@T["查看媒体文件"]</a>
             <span aria-hidden="true">|</span>
-            <a href="@detail.Url" download="@item.FileName" data-enhance-nav="false">下载文件</a>
+            <a href="@detail.Url" download="@item.FileName" data-enhance-nav="false">@T["下载文件"]</a>
             @if (detail.CanDelete)
             {
               <span aria-hidden="true">|</span>
-              <button type="submit" class="pg-media__delete" form="np-media-delete" data-np-confirm="@WarnDelete" data-np-media-delete>永久删除</button>
+              <button type="submit" class="pg-media__delete" form="np-media-delete" data-np-confirm="@WarnDelete" data-np-media-delete>@T["永久删除"]</button>
             }
           </div>
         </div>
@@ -549,10 +549,10 @@
 
 @code {
     /// <summary>WordPress 删一项前的确认（媒体窗口的 l10n.warnDelete）。</summary>
-    private const string WarnDelete = "您即将从您的站点永久删除这个项目。\n此操作无法撤消。\n按「取消」可取消，按「确定」可确认删除。";
+    private string WarnDelete => T["您即将从您的站点永久删除这个项目。\n此操作无法撤消。\n按「取消」可取消，按「确定」可确认删除。"];
 
     /// <summary>WordPress 批量删除、列表行内删除前的确认（l10n.warnBulkDelete / showNotice.warn）。</summary>
-    private const string WarnBulkDelete = "您即将从您的站点永久删除这些项目。\n此操作无法撤消。\n按「取消」可取消，按「确定」可确认删除。";
+    private string WarnBulkDelete => T["您即将从您的站点永久删除这些项目。\n此操作无法撤消。\n按「取消」可取消，按「确定」可确认删除。"];
 
     private MediaListModel? _model;
 
@@ -603,10 +603,10 @@
             span = TimeSpan.Zero;
         }
 
-        return span.TotalSeconds < 60 ? Str((int)span.TotalSeconds) + " 秒 前"
-            : span.TotalMinutes < 60 ? Str((int)span.TotalMinutes) + " 分 前"
-            : span.TotalHours < 24 ? Str((int)span.TotalHours) + " 小时 前"
-            : Clock.Local(value).ToString("yyyy年M月d日", System.Globalization.CultureInfo.InvariantCulture);
+        return span.TotalSeconds < 60 ? T["{0} 秒 前", Str((int)span.TotalSeconds)]
+            : span.TotalMinutes < 60 ? T["{0} 分 前", Str((int)span.TotalMinutes)]
+            : span.TotalHours < 24 ? T["{0} 小时 前", Str((int)span.TotalHours)]
+            : Clock.Local(value).ToString(T["yyyy年M月d日"], System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -641,22 +641,22 @@
     };
 
     /// <summary>查找浮层里的结果表（照 wp_ajax_find_posts 回的那张表）：每行一个 radio，挂在附加表单上；点整行就选中（脚本做）。</summary>
-    private static RenderFragment FoundTable(IReadOnlyList<MediaFindRow> rows) => __builder =>
+    private RenderFragment FoundTable(IReadOnlyList<MediaFindRow> rows) => __builder =>
     {
         <table class="np-table pg-media__find-table">
           <thead>
             <tr>
-              <th scope="col" class="pg-media__found-radio"><span class="np-sr">选择</span></th>
-              <th scope="col">标题</th>
-              <th scope="col">类型</th>
-              <th scope="col">日期</th>
-              <th scope="col">状态</th>
+              <th scope="col" class="pg-media__found-radio"><span class="np-sr">@T["选择"]</span></th>
+              <th scope="col">@T["标题"]</th>
+              <th scope="col">@T["类型"]</th>
+              <th scope="col">@T["日期"]</th>
+              <th scope="col">@T["状态"]</th>
             </tr>
           </thead>
           <tbody>
             @if (rows.Count == 0)
             {
-              <tr><td colspan="5">找不到条目。</td></tr>
+              <tr><td colspan="5">@T["找不到条目。"]</td></tr>
             }
             @foreach (var found in rows)
             {
@@ -664,9 +664,9 @@
               <tr data-np-media-found>
                 <td class="pg-media__found-radio"><input type="radio" id="@id" name="found_post_id" value="@Str(found.Id)" form="np-media-attach" /></td>
                 <td><label for="@id">@found.Title</label></td>
-                <td>@found.TypeLabel</td>
+                <td>@T[found.TypeLabel]</td>
                 <td>@found.Date</td>
-                <td>@found.Status</td>
+                <td>@T[found.Status]</td>
               </tr>
             }
           </tbody>
@@ -674,14 +674,14 @@
     };
 
     /// <summary>列表的表头一行（thead 与 tfoot 各一份）。</summary>
-    private static RenderFragment HeaderRow(string checkId) => __builder =>
+    private RenderFragment HeaderRow(string checkId) => __builder =>
     {
         <tr>
-          <td class="np-col-check"><label class="np-sr" for="@checkId">全选</label><input type="checkbox" id="@checkId" data-np-check-all="np-media-bulk" /></td>
-          <th scope="col" class="pg-media__col-file">文件</th>
-          <th scope="col" class="pg-media__col-author">作者</th>
-          <th scope="col" class="pg-media__col-parent">上传至</th>
-          <th scope="col" class="pg-media__col-date">日期</th>
+          <td class="np-col-check"><label class="np-sr" for="@checkId">@T["全选"]</label><input type="checkbox" id="@checkId" data-np-check-all="np-media-bulk" /></td>
+          <th scope="col" class="pg-media__col-file">@T["文件"]</th>
+          <th scope="col" class="pg-media__col-author">@T["作者"]</th>
+          <th scope="col" class="pg-media__col-parent">@T["上传至"]</th>
+          <th scope="col" class="pg-media__col-date">@T["日期"]</th>
         </tr>
     };
 }

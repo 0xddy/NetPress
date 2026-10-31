@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using NetPress.Audit;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Transfer;
 using NetPress.UI;
@@ -25,10 +26,10 @@ public sealed record ExportPageView(IReadOnlyList<NpOption> Categories, IReadOnl
 /// 后台「工具 → 导入 / 导出」页的组装（照 WordPress 导入器 wordpress-importer 的三步与 export.php）：上传的 WXR 先暂存在临时目录（随机令牌命名，两小时后过期），
 /// 第一步看一眼作者让人分配，第二步按分配跑 <see cref="IWxrImporter"/>，结果与问题列回页面；导出页只列筛选项，下载本身走 REST。请求作用域。
 /// </summary>
-public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, ITermStore terms, IContentTypeRegistry types, AdminContext admin, AdminAuditTrail audit, TimeProvider time, ILogger<TransferService> logger, IGeneralSettings? general = null, IWxrImporter? importer = null)
+public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, ITermStore terms, IContentTypeRegistry types, AdminContext admin, AdminAuditTrail audit, TimeProvider time, ILogger<TransferService> logger, ITranslator translator, IGeneralSettings? general = null, IWxrImporter? importer = null)
 {
     /// <summary>「站点没有装导入导出子系统」。</summary>
-    private const string NotInstalled = "站点没有装导入导出子系统，不能导入。";
+    private string NotInstalled => translator["站点没有装导入导出子系统，不能导入。"];
 
     /// <summary>暂存的 WXR 保留多久（WordPress 的附件也是导入完就删，这里给没走完的两小时）。</summary>
     public static readonly TimeSpan PendingFor = TimeSpan.FromHours(2);
@@ -57,7 +58,7 @@ public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, 
 
         if (file is null || file.Length == 0)
         {
-            return (null, "请选择一个 WXR (.xml) 文件再上传。");
+            return (null, translator["请选择一个 WXR (.xml) 文件再上传。"]);
         }
 
         Cleanup();
@@ -78,7 +79,7 @@ public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, 
         catch (WxrFormatException ex)
         {
             TryDelete(path);
-            return (null, "文件不是合法的 WXR 文件：" + ex.Message);
+            return (null, translator["文件不是合法的 WXR 文件：{0}", ex.Message]);
         }
 
         var defaultRole = general is null ? CoreRoles.Subscriber : (await general.GetAsync(cancellationToken)).DefaultRole;
@@ -101,7 +102,7 @@ public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, 
         var token = form[TokenField].ToString();
         if (token.Length != 32 || !token.All(char.IsAsciiHexDigitLower) || !File.Exists(PathFor(token)))
         {
-            return (null, "上传的文件已过期，请返回重新上传。");
+            return (null, translator["上传的文件已过期，请返回重新上传。"]);
         }
 
         var path = PathFor(token);
@@ -136,7 +137,7 @@ public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, 
         catch (WxrFormatException ex)
         {
             TryDelete(path);
-            return (null, "文件不是合法的 WXR 文件：" + ex.Message);
+            return (null, translator["文件不是合法的 WXR 文件：{0}", ex.Message]);
         }
 
         TryDelete(path);
@@ -145,7 +146,7 @@ public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, 
             Action = AuditActions.Import,
             ObjectType = AuditObjectTypes.Site,
             ObjectTitle = admin.Site.Name,
-            Summary = $"导入 WXR：内容 {report.Contents}、媒体 {report.Media}、评论 {report.Comments}、术语 {report.Terms}、用户 {report.Users}，跳过 {report.Skipped}，问题 {report.Problems.Count} 条",
+            Summary = $"导入 WXR：内容 {report.Contents}、媒体 {report.Media}、评论 {report.Comments}、术语 {report.Terms}、用户 {report.Users}，跳过 {report.Skipped}，问题 {report.Problems.Count} 条", // i18n: ignore（写进审计表的记录，按写入时的原文存）
         }, CancellationToken.None);
         return (new ImportRunView(report), null);
     }
@@ -155,13 +156,13 @@ public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, 
     /// <returns>视图。</returns>
     public async Task<ExportPageView> ExportViewAsync(CancellationToken cancellationToken = default)
     {
-        var categories = new List<NpOption> { new("", "全部") };
+        var categories = new List<NpOption> { new("", translator["全部"]) };
         if (await terms.QueryAsync(new TermQuery { Taxonomy = "category", PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken) is { } page)
         {
             categories.AddRange(page.Items.Select(static t => new NpOption(t.Slug, t.Name)));
         }
 
-        var authors = new List<NpOption> { new("", "全部") };
+        var authors = new List<NpOption> { new("", translator["全部"]) };
         authors.AddRange((await users.QueryAsync(new UserQuery { PageSize = UserQuery.MaxPageSize, Order = UserOrder.DisplayName }, cancellationToken)).Items.Select(static u => new NpOption(u.Id.ToString(CultureInfo.InvariantCulture), u.DisplayName)));
         var custom = types.All.Where(static t => (t.IsPublic || t.ShowInAdmin) && t.Name is not ("post" or "page" or "media")).ToList();
         return new ExportPageView(categories, authors, custom, types.Find("post") is not null, types.Find("page") is not null, types.Find("media") is not null);
@@ -170,8 +171,8 @@ public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, 
     /// <summary>「将文章分配给已有用户」下拉：全部用户（最多 200 个）。</summary>
     private async Task<IReadOnlyList<NpOption>> UserOptionsAsync(CancellationToken cancellationToken)
     {
-        var options = new List<NpOption> { new("0", "— 选择 —") };
-        options.AddRange((await users.QueryAsync(new UserQuery { PageSize = UserQuery.MaxPageSize, Order = UserOrder.DisplayName }, cancellationToken)).Items.Select(static u => new NpOption(u.Id.ToString(CultureInfo.InvariantCulture), $"{u.DisplayName}（{u.UserName}）")));
+        var options = new List<NpOption> { new("0", translator["— 选择 —"]) };
+        options.AddRange((await users.QueryAsync(new UserQuery { PageSize = UserQuery.MaxPageSize, Order = UserOrder.DisplayName }, cancellationToken)).Items.Select(u => new NpOption(u.Id.ToString(CultureInfo.InvariantCulture), translator["{0}（{1}）", u.DisplayName, u.UserName])));
         return options;
     }
 

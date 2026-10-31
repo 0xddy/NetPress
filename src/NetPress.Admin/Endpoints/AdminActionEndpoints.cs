@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Admin.Services;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -42,6 +43,7 @@ public static class AdminActionEndpoints
         ICapabilityChecker checker,
         IAdminListRegistry lists,
         ContentEditService edit,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -59,7 +61,7 @@ public static class AdminActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, "表单已过期，请重试。");
+            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -75,7 +77,7 @@ public static class AdminActionEndpoints
         var action = actions.LastOrDefault(static v => v.Contains(':', StringComparison.Ordinal) && !v.StartsWith("bulk:", StringComparison.Ordinal)) ?? actions.LastOrDefault() ?? "";
         if (action == ContentListService.Actions.EmptyTrash)
         {
-            await EmptyTrashAsync(http, type, returnUrl, contents, authorizer, cancellationToken);
+            await EmptyTrashAsync(http, type, returnUrl, contents, authorizer, translator, cancellationToken);
             return;
         }
 
@@ -104,14 +106,14 @@ public static class AdminActionEndpoints
 
         if (ids.Count == 0)
         {
-            AdminFlash.Error(http.Response, "没有选中任何项。");
+            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
             http.Response.Redirect(returnUrl);
             return;
         }
 
         if (action.StartsWith("bulk:", StringComparison.Ordinal))
         {
-            await RunPluginBulkAsync(http, type, action["bulk:".Length..], ids, lists, checker, cancellationToken);
+            await RunPluginBulkAsync(http, type, action["bulk:".Length..], ids, lists, checker, translator, cancellationToken);
         }
         else if (action == ContentListService.Actions.Edit)
         {
@@ -119,14 +121,14 @@ public static class AdminActionEndpoints
             var (succeeded, failed) = await edit.BulkEditAsync(type, ids, form, http.User, cancellationToken);
             if (failed > 0)
             {
-                AdminFlash.Set(http.Response, succeeded == 0 ? "error" : "warning", succeeded == 0 ? "没有更新任何一项（没有权限或已不存在）。" : $"{failed} 项没有更新（没有权限或已不存在）。");
+                AdminFlash.Set(http.Response, succeeded == 0 ? "error" : "warning", succeeded == 0 ? translator["没有更新任何一项（没有权限或已不存在）。"] : translator["{0} 项没有更新（没有权限或已不存在）。", failed]);
             }
 
             returnUrl = WithNotice(returnUrl, ("updated", succeeded), null);
         }
         else
         {
-            returnUrl = await RunCoreAsync(http, type, action, ids, returnUrl, contents, authorizer, cancellationToken);
+            returnUrl = await RunCoreAsync(http, type, action, ids, returnUrl, contents, authorizer, translator, cancellationToken);
         }
 
         http.Response.Redirect(returnUrl);
@@ -150,7 +152,7 @@ public static class AdminActionEndpoints
     }
 
     /// <summary>清空回收站（WordPress 的 delete_all）：本类型回收站里当前用户能删的全部永久删除，回来带 deleted=N。</summary>
-    private static async Task EmptyTrashAsync(HttpContext http, ContentTypeDefinition type, string returnUrl, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    private static async Task EmptyTrashAsync(HttpContext http, ContentTypeDefinition type, string returnUrl, IContentStore contents, IContentAuthorizer authorizer, ITranslator translator, CancellationToken cancellationToken)
     {
         var deleted = 0;
         var failed = 0;
@@ -187,7 +189,7 @@ public static class AdminActionEndpoints
 
         if (deleted == 0)
         {
-            AdminFlash.Error(http.Response, failed > 0 ? "回收站里的项目你都没有权限删除。" : "回收站已经是空的。");
+            AdminFlash.Error(http.Response, failed > 0 ? translator["回收站里的项目你都没有权限删除。"] : translator["回收站已经是空的。"]);
         }
 
         http.Response.Redirect(WithNotice(ListQuery.Parse(returnUrl).Without(["page"]), ("deleted", deleted), null));
@@ -200,6 +202,7 @@ public static class AdminActionEndpoints
         IContentStore contents,
         ICapabilityChecker checker,
         DashboardService dashboard,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -211,7 +214,7 @@ public static class AdminActionEndpoints
         var form = await http.Request.ReadFormAsync(cancellationToken);
         // 脚本提交（WordPress dashboard.js 的 quickPressLoad）：不整页回来，回 JSON 让小工具就地换掉提示与「您最近的草稿」
         var ajax = form["ajax"].ToString() == "1";
-        var (ok, message, type) = await SaveQuickDraftAsync(http, form, antiforgery, types, contents, checker, cancellationToken);
+        var (ok, message, type) = await SaveQuickDraftAsync(http, form, antiforgery, types, contents, checker, translator, cancellationToken);
         if (ajax)
         {
             IReadOnlyList<DashboardDraft> drafts = type is null ? [] : await dashboard.DraftsAsync(type.Name, cancellationToken);
@@ -235,6 +238,7 @@ public static class AdminActionEndpoints
         IContentTypeRegistry types,
         IContentStore contents,
         ICapabilityChecker checker,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         try
@@ -243,20 +247,20 @@ public static class AdminActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            return (false, "无法提交此表单，请刷新并重试。", null);
+            return (false, translator["无法提交此表单，请刷新并重试。"], null);
         }
 
         if (types.Find(form["type"].ToString()) is not { ShowInAdmin: true } type
             || !await checker.HasAsync(http.User, Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Create), cancellationToken))
         {
-            return (false, "没有权限新建草稿。", null);
+            return (false, translator["没有权限新建草稿。"], null);
         }
 
         var title = form["title"].ToString().Trim();
         var text = form["content"].ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
         if (title.Length == 0 && string.IsNullOrWhiteSpace(text))
         {
-            return (false, "无法创建标题和内容为空的草稿文章。", type);
+            return (false, translator["无法创建标题和内容为空的草稿文章。"], type);
         }
 
         try
@@ -265,8 +269,8 @@ public static class AdminActionEndpoints
                 new ContentDraft(type.Name) { Title = title, Body = NetPress.Blocks.BlockTree.FromText(text), Status = ContentStatus.Draft, AuthorId = http.User.GetUserId() },
                 cancellationToken);
             return result.Vetoed
-                ? (false, result.Messages.Count > 0 ? string.Join("；", result.Messages) : "草稿没有保存。", type)
-                : (true, "草稿创建成功。", type);
+                ? (false, result.Messages.Count > 0 ? string.Join(translator["；"], result.Messages) : translator["草稿没有保存。"], type)
+                : (true, translator["草稿创建成功。"], type);
         }
         catch (ContentException exception)
         {
@@ -275,19 +279,19 @@ public static class AdminActionEndpoints
     }
 
     /// <summary>核心动作；成功的条数写进回列表的地址（标题下出提示），有失败的另用闪存说。</summary>
-    private static async Task<string> RunCoreAsync(HttpContext http, ContentTypeDefinition type, string action, List<long> ids, string returnUrl, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    private static async Task<string> RunCoreAsync(HttpContext http, ContentTypeDefinition type, string action, List<long> ids, string returnUrl, IContentStore contents, IContentAuthorizer authorizer, ITranslator translator, CancellationToken cancellationToken)
     {
         var (operation, status, verb, notice) = action switch
         {
-            ContentListService.Actions.Trash => (ContentOperation.Delete, ContentStatus.Trashed, "移到回收站", "trashed"),
-            ContentListService.Actions.Restore => (ContentOperation.Edit, ContentStatus.Draft, "恢复", "untrashed"),
-            ContentListService.Actions.Publish => (ContentOperation.Publish, ContentStatus.Published, "发布", "updated"),
-            ContentListService.Actions.Delete => (ContentOperation.Delete, (string?)null, "彻底删除", "deleted"),
+            ContentListService.Actions.Trash => (ContentOperation.Delete, ContentStatus.Trashed, translator["移到回收站"], "trashed"),
+            ContentListService.Actions.Restore => (ContentOperation.Edit, ContentStatus.Draft, translator["恢复"], "untrashed"),
+            ContentListService.Actions.Publish => (ContentOperation.Publish, ContentStatus.Published, translator["发布"], "updated"),
+            ContentListService.Actions.Delete => (ContentOperation.Delete, (string?)null, translator["彻底删除"], "deleted"),
             _ => (ContentOperation.Edit, (string?)"?", "?", ""),
         };
         if (verb == "?")
         {
-            AdminFlash.Error(http.Response, "不认识的操作。");
+            AdminFlash.Error(http.Response, translator["不认识的操作。"]);
             return returnUrl;
         }
 
@@ -345,24 +349,24 @@ public static class AdminActionEndpoints
 
         if (failed > 0)
         {
-            Report(http, verb, succeeded, failed);
+            Report(http, verb, succeeded, failed, translator);
         }
 
         return WithNotice(returnUrl, (notice, succeeded), status == ContentStatus.Trashed ? done : null);
     }
 
-    private static async Task RunPluginBulkAsync(HttpContext http, ContentTypeDefinition type, string actionId, List<long> ids, IAdminListRegistry lists, ICapabilityChecker checker, CancellationToken cancellationToken)
+    private static async Task RunPluginBulkAsync(HttpContext http, ContentTypeDefinition type, string actionId, List<long> ids, IAdminListRegistry lists, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
     {
         var action = lists.Find(type.Name)?.BulkActions.FirstOrDefault(a => a.Id == actionId);
         if (action is null)
         {
-            AdminFlash.Error(http.Response, "不认识的操作。");
+            AdminFlash.Error(http.Response, translator["不认识的操作。"]);
             return;
         }
 
         if (action.Capability is { } capability && !await checker.HasAsync(http.User, capability, cancellationToken))
         {
-            AdminFlash.Error(http.Response, "没有权限执行这个操作。");
+            AdminFlash.Error(http.Response, translator["没有权限执行这个操作。"]);
             return;
         }
 
@@ -373,23 +377,23 @@ public static class AdminActionEndpoints
         }
         else
         {
-            Report(http, action.Label, result.Succeeded, result.Failed);
+            Report(http, translator[action.Label], result.Succeeded, result.Failed, translator);
         }
     }
 
-    private static void Report(HttpContext http, string verb, int succeeded, int failed)
+    private static void Report(HttpContext http, string verb, int succeeded, int failed, ITranslator translator)
     {
         if (succeeded == 0)
         {
-            AdminFlash.Error(http.Response, failed == 1 ? $"没有权限{verb}这一项。" : $"{failed} 项都没有{verb}（没有权限或已不存在）。");
+            AdminFlash.Error(http.Response, failed == 1 ? translator["没有权限{0}这一项。", verb] : translator["{0} 项都没有{1}（没有权限或已不存在）。", failed, verb]);
         }
         else if (failed == 0)
         {
-            AdminFlash.Success(http.Response, succeeded == 1 ? $"已{verb}。" : $"已{verb} {succeeded} 项。");
+            AdminFlash.Success(http.Response, succeeded == 1 ? translator["已{0}。", verb] : translator["已{0} {1} 项。", verb, succeeded]);
         }
         else
         {
-            AdminFlash.Set(http.Response, "warning", $"已{verb} {succeeded} 项，{failed} 项没有权限或失败。");
+            AdminFlash.Set(http.Response, "warning", translator["已{0} {1} 项，{2} 项没有权限或失败。", verb, succeeded, failed]);
         }
     }
 }

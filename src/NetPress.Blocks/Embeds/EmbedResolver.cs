@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using NetPress.Localization;
 
 namespace NetPress.Blocks;
 
@@ -41,7 +42,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
         new EmbedProvider
         {
             Name = "bilibili",
-            Title = "哔哩哔哩视频",
+            Title = I18n.Mark("哔哩哔哩视频"),
             Match = static url => Capture(Bilibili(), url),
             Player = static id => $"https://player.bilibili.com/player.html?bvid={id}&autoplay=0",
             Canonical = static id => $"https://www.bilibili.com/video/{id}",
@@ -49,7 +50,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
         new EmbedProvider
         {
             Name = "youtube",
-            Title = "YouTube 视频",
+            Title = I18n.Mark("YouTube 视频"),
             Match = static url => Capture(YouTube(), url),
             Player = static id => $"https://www.youtube-nocookie.com/embed/{id}",
             Canonical = static id => $"https://www.youtube.com/watch?v={id}",
@@ -57,7 +58,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
         new EmbedProvider
         {
             Name = "vimeo",
-            Title = "Vimeo 视频",
+            Title = I18n.Mark("Vimeo 视频"),
             Match = static url => Capture(Vimeo(), url),
             Player = static id => $"https://player.vimeo.com/video/{id}",
             Canonical = static id => $"https://vimeo.com/{id}",

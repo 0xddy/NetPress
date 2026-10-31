@@ -5,6 +5,7 @@ using NetPress.Api.Models;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -20,12 +21,12 @@ public static class TypeEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        var types = api.MapGroup("/types").WithTags("注册表 · 内容类型").RequireAuthorization();
-        types.MapGet("/", ListTypes).WithName("ListContentTypes").WithSummary("内容类型注册表：缺省只给在后台出现的类型，all=true 给全部；响应里另带全部内容状态与字段类型");
-        types.MapGet("/{type}", GetTypeDefinition).WithName("GetContentType").WithSummary("单个内容类型的注册信息");
+        var types = api.MapGroup("/types").WithTags("注册表 · 内容类型").RequireAuthorization();  // i18n: ignore
+        types.MapGet("/", ListTypes).WithName("ListContentTypes").WithSummary("内容类型注册表：缺省只给在后台出现的类型，all=true 给全部；响应里另带全部内容状态与字段类型");  // i18n: ignore
+        types.MapGet("/{type}", GetTypeDefinition).WithName("GetContentType").WithSummary("单个内容类型的注册信息");  // i18n: ignore
 
-        var taxonomies = api.MapGroup("/taxonomies").WithTags("注册表 · 分类法").RequireAuthorization();
-        taxonomies.MapGet("/", ListTaxonomies).WithName("ListTaxonomies").WithSummary("分类法注册表：每项带挂接的内容类型（两边声明取并集）");
+        var taxonomies = api.MapGroup("/taxonomies").WithTags("注册表 · 分类法").RequireAuthorization();  // i18n: ignore
+        taxonomies.MapGet("/", ListTaxonomies).WithName("ListTaxonomies").WithSummary("分类法注册表：每项带挂接的内容类型（两边声明取并集）");  // i18n: ignore
     }
 
     private static IResult ListTypes(
@@ -34,12 +35,13 @@ public static class TypeEndpoints
         ITaxonomyRegistry taxonomies,
         ICapabilityRegistry capabilities,
         IContentStatusRegistry statuses,
-        IFieldTypeRegistry fieldTypes)
+        IFieldTypeRegistry fieldTypes,
+        ITranslator translator)
     {
         var all = string.Equals(ContentEndpoints.Value(http.Request.Query["all"]), "true", StringComparison.OrdinalIgnoreCase);
         var items = types.All
             .Where(t => all || t.ShowInAdmin)
-            .Select(t => ToResponse(t, taxonomies, capabilities))
+            .Select(t => ToResponse(t, taxonomies, capabilities, translator))
             .ToArray();
         return Results.Ok(new ContentTypesResponse(items, [.. statuses.All.Select(ToResponse)], [.. fieldTypes.All.Select(static f => new FieldTypeDefinitionResponse(f.Name, f.IndexKind != FieldIndexKind.None))]));
     }
@@ -48,10 +50,10 @@ public static class TypeEndpoints
         string type,
         IContentTypeRegistry types,
         ITaxonomyRegistry taxonomies,
-        ICapabilityRegistry capabilities) =>
+        ICapabilityRegistry capabilities, ITranslator translator) =>
         types.Find(type) is { } definition
-            ? Results.Ok(ToResponse(definition, taxonomies, capabilities))
-            : Problems.NotFound($"内容类型 {type} 没有注册");
+            ? Results.Ok(ToResponse(definition, taxonomies, capabilities, translator))
+            : Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
 
     private static IResult ListTaxonomies(IContentTypeRegistry types, ITaxonomyRegistry taxonomies) =>
         Results.Ok(taxonomies.All.Select(t => ToResponse(t, ContentTypesOf(t, types))).ToArray());
@@ -63,11 +65,11 @@ public static class TypeEndpoints
     private static IReadOnlyList<string> ContentTypesOf(TaxonomyDefinition taxonomy, IContentTypeRegistry types) =>
         [.. taxonomy.ContentTypes.Union(types.All.Where(taxonomy.AppliesTo).Select(static t => t.Name), StringComparer.Ordinal)];
 
-    private static ContentTypeDefinitionResponse ToResponse(ContentTypeDefinition type, ITaxonomyRegistry taxonomies, ICapabilityRegistry capabilities) =>
+    private static ContentTypeDefinitionResponse ToResponse(ContentTypeDefinition type, ITaxonomyRegistry taxonomies, ICapabilityRegistry capabilities, ITranslator translator) =>
         new(
             type.Name,
             type.Label,
-            type.NewLabel ?? $"新建{type.Label}",
+            type.NewLabel ?? translator["新建{0}", type.Label],
             type.Icon,
             type.MenuOrder,
             Supports(type),

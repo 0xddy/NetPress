@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 
 namespace NetPress.Blocks.Patterns;
 
@@ -54,13 +55,13 @@ public sealed partial class BlockPatternRegistry : IBlockPatternRegistry, IFreez
         EnsureWritable();
         if (!CategoryName().IsMatch(category.Name ?? ""))
         {
-            throw new ArgumentException($"样板分类名「{category.Name}」不合法：小写字母开头，只能含小写字母、数字、连字符", nameof(category));
+            throw new ArgumentException($"样板分类名「{category.Name}」不合法：小写字母开头，只能含小写字母、数字、连字符", nameof(category));  // i18n: ignore
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(category.Label);
         if (_categories.Exists(c => c.Name == category.Name))
         {
-            throw new InvalidOperationException($"样板分类 {category.Name} 已登记");
+            throw new InvalidOperationException($"样板分类 {category.Name} 已登记");  // i18n: ignore
         }
 
         _categories.Add(category);
@@ -90,13 +91,13 @@ public sealed partial class BlockPatternRegistry : IBlockPatternRegistry, IFreez
         EnsureWritable();
         if (!IsValidName(pattern.Name) || pattern.Name.StartsWith(PatternContent.UserNamespace + "/", StringComparison.Ordinal))
         {
-            throw new ArgumentException($"样板名「{pattern.Name}」不合法：命名空间/名字，小写字母开头，只能含小写字母、数字、连字符（user/ 留给用户样板）", nameof(pattern));
+            throw new ArgumentException($"样板名「{pattern.Name}」不合法：命名空间/名字，小写字母开头，只能含小写字母、数字、连字符（user/ 留给用户样板）", nameof(pattern));  // i18n: ignore
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(pattern.Title);
         if (_patterns.Find(p => p.Name == pattern.Name) is { } existing)
         {
-            throw new InvalidOperationException($"样板 {pattern.Name} 已由 {existing.Owner} 登记");
+            throw new InvalidOperationException($"样板 {pattern.Name} 已由 {existing.Owner} 登记");  // i18n: ignore
         }
 
         // 插件登记的样板只能是副本：同步是用户样板的事
@@ -107,7 +108,7 @@ public sealed partial class BlockPatternRegistry : IBlockPatternRegistry, IFreez
     {
         if (IsFrozen)
         {
-            throw new InvalidOperationException("样板注册表已冻结，只能在 Shell 构建期（Plugin.Configure）登记或移除");
+            throw new InvalidOperationException("样板注册表已冻结，只能在 Shell 构建期（Plugin.Configure）登记或移除");  // i18n: ignore
         }
     }
 
@@ -149,17 +150,17 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
     /// <summary>核心样板分类。</summary>
     internal static IReadOnlyList<BlockPatternCategory> CoreCategories { get; } =
     [
-        new("featured", "精选"),
-        new("text", "文本"),
-        new("banner", "横幅"),
-        new("call-to-action", "行动号召"),
-        new("columns", "分栏"),
-        new("gallery", "图库"),
-        new("header", "页眉"),
-        new("footer", "页脚"),
-        new("about", "关于"),
-        new("contact", "联系"),
-        new("posts", "文章"),
+        new("featured", I18n.Mark("精选")),
+        new("text", I18n.Mark("文本")),
+        new("banner", I18n.Mark("横幅")),
+        new("call-to-action", I18n.Mark("行动号召")),
+        new("columns", I18n.Mark("分栏")),
+        new("gallery", I18n.Mark("图库")),
+        new("header", I18n.Mark("页眉")),
+        new("footer", I18n.Mark("页脚")),
+        new("about", I18n.Mark("关于")),
+        new("contact", I18n.Mark("联系")),
+        new("posts", I18n.Mark("文章")),
     ];
 
     /// <summary>
@@ -171,10 +172,10 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
         new()
         {
             Name = "core/query-posts",
-            Title = "文章列表：标题、日期与摘要",
-            Description = "最新的几篇文章，每篇一个链到正文的标题、发布日期与摘要。",
+            Title = I18n.Mark("文章列表：标题、日期与摘要"),
+            Description = I18n.Mark("最新的几篇文章，每篇一个链到正文的标题、发布日期与摘要。"),
             Categories = ["posts"],
-            Keywords = ["查询循环", "最新文章", "query"],
+            Keywords = [I18n.Mark("查询循环"), I18n.Mark("最新文章"), "query"],
             Content = BlockTree.Parse("""
                 { "v": 1, "blocks": [ { "type": "core/query", "attrs": { "perPage": 5 }, "children": [
                   { "type": "core/post-template", "children": [
@@ -188,10 +189,10 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
         new()
         {
             Name = "core/query-grid",
-            Title = "文章列表：特色图与标题",
-            Description = "最新的几篇文章，每篇一张特色图加标题。",
+            Title = I18n.Mark("文章列表：特色图与标题"),
+            Description = I18n.Mark("最新的几篇文章，每篇一张特色图加标题。"),
             Categories = ["posts"],
-            Keywords = ["查询循环", "图文", "query"],
+            Keywords = [I18n.Mark("查询循环"), I18n.Mark("图文"), "query"],
             Content = BlockTree.Parse("""
                 { "v": 1, "blocks": [ { "type": "core/query", "attrs": { "perPage": 6 }, "children": [
                   { "type": "core/post-template", "attrs": { "className": "is-grid" }, "children": [

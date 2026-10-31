@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.UI;
 using NetPress.Users;
@@ -174,7 +175,8 @@ public sealed class AccountService(
     IRoleDirectory roles,
     ICapabilityRegistry capabilities,
     IMediaLibrary media,
-    AdminClock clock)
+    AdminClock clock,
+    ITranslator translator)
 {
     /// <summary>页面上三个命名表单的名字。</summary>
     public static class Forms
@@ -340,7 +342,7 @@ public sealed class AccountService(
         ArgumentNullException.ThrowIfNull(input);
         if (await admin.GetUserAsync(cancellationToken) is not { } user)
         {
-            return new AccountOutcome.Invalid(["请重新登录。"]);
+            return new AccountOutcome.Invalid([translator["请重新登录。"]]);
         }
 
         var draft = user.ToDraft() with
@@ -365,7 +367,7 @@ public sealed class AccountService(
             return new AccountOutcome.Invalid([ex.Message]);
         }
 
-        return result.Vetoed ? new AccountOutcome.Invalid(result.Messages) : new AccountOutcome.Saved("已保存。");
+        return result.Vetoed ? new AccountOutcome.Invalid(result.Messages) : new AccountOutcome.Saved(translator["已保存。"]);
     }
 
     /// <summary>改密码：先核对当前密码，再按 Identity 的规则设新密码。</summary>
@@ -377,31 +379,31 @@ public sealed class AccountService(
         ArgumentNullException.ThrowIfNull(input);
         if (await admin.GetUserAsync(cancellationToken) is not { } user)
         {
-            return new AccountOutcome.Invalid(["请重新登录。"]);
+            return new AccountOutcome.Invalid([translator["请重新登录。"]]);
         }
 
         if (input.Current.Length == 0)
         {
-            return new AccountOutcome.Invalid(["填当前密码。"], Fields.Current);
+            return new AccountOutcome.Invalid([translator["填当前密码。"]], Fields.Current);
         }
 
         if (await users.CheckPasswordAsync(user.UserName, input.Current, cancellationToken) is null)
         {
-            return new AccountOutcome.Invalid(["当前密码不对。"], Fields.Current);
+            return new AccountOutcome.Invalid([translator["当前密码不对。"]], Fields.Current);
         }
 
         if (input.Fresh.Length < MinPasswordLength)
         {
-            return new AccountOutcome.Invalid([$"新密码至少 {MinPasswordLength.ToString(CultureInfo.CurrentCulture)} 位。"]);
+            return new AccountOutcome.Invalid([translator["新密码至少 {0} 位。", MinPasswordLength]]);
         }
 
         if (!string.Equals(input.Fresh, input.Confirm, StringComparison.Ordinal))
         {
-            return new AccountOutcome.Invalid(["两次密码不一致。"], Fields.Confirm);
+            return new AccountOutcome.Invalid([translator["两次密码不一致。"]], Fields.Confirm);
         }
 
         var result = await users.SetPasswordAsync(user.Id, input.Fresh, cancellationToken);
-        return result.Vetoed ? new AccountOutcome.Invalid(result.Messages) : new AccountOutcome.Saved("已改密码。");
+        return result.Vetoed ? new AccountOutcome.Invalid(result.Messages) : new AccountOutcome.Saved(translator["已改密码。"]);
     }
 
     /// <summary>建令牌：范围取本人能力的交集，过期按选择算；明文只在返回值里出现这一次。</summary>
@@ -413,17 +415,17 @@ public sealed class AccountService(
         ArgumentNullException.ThrowIfNull(input);
         if (admin.UserId is not { } userId)
         {
-            return new AccountOutcome.Invalid(["请重新登录。"]);
+            return new AccountOutcome.Invalid([translator["请重新登录。"]]);
         }
 
         if (admin.Principal.HasClaim(static c => c.Type == NetPressClaims.TokenId))
         {
-            return new AccountOutcome.Invalid(["用令牌登录时不能建令牌。"]);
+            return new AccountOutcome.Invalid([translator["用令牌登录时不能建令牌。"]]);
         }
 
         if (input.Name.Length == 0)
         {
-            return new AccountOutcome.Invalid(["令牌要有名字。"], Fields.Name);
+            return new AccountOutcome.Invalid([translator["令牌要有名字。"]], Fields.Name);
         }
 
         IReadOnlyList<string>? scopes = null;
@@ -433,7 +435,7 @@ public sealed class AccountService(
             scopes = [.. input.Capabilities.Where(owned.Contains).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
             if (scopes.Count == 0)
             {
-                return new AccountOutcome.Invalid(["选至少一个能力。"]);
+                return new AccountOutcome.Invalid([translator["选至少一个能力。"]]);
             }
         }
 
@@ -446,13 +448,13 @@ public sealed class AccountService(
             case Expiries.Custom:
                 if (!DateOnly.TryParseExact(input.ExpiresAt, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
                 {
-                    return new AccountOutcome.Invalid(["填过期日期。"]);
+                    return new AccountOutcome.Invalid([translator["填过期日期。"]]);
                 }
 
                 expiresAt = EndOfDay(date);
                 if (expiresAt <= clock.Now)
                 {
-                    return new AccountOutcome.Invalid(["过期日期要在今天之后。"]);
+                    return new AccountOutcome.Invalid([translator["过期日期要在今天之后。"]]);
                 }
 
                 break;
@@ -466,10 +468,12 @@ public sealed class AccountService(
     }
 
     /// <summary>算密码强度：长度、大小写、数字、符号各占一分，满分 4。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="password">密码。</param>
     /// <returns>强度；空密码为 <see langword="null"/>。</returns>
-    public static AccountStrength? Measure(string? password)
+    public static AccountStrength? Measure(ITranslator translator, string? password)
     {
+        ArgumentNullException.ThrowIfNull(translator);
         if (string.IsNullOrEmpty(password))
         {
             return null;
@@ -496,7 +500,7 @@ public sealed class AccountService(
             score++;
         }
 
-        return new AccountStrength(score, score switch { <= 1 => "弱", >= 4 => "强", _ => "中" });
+        return new AccountStrength(score, score switch { <= 1 => translator["弱"], >= 4 => translator["强"], _ => translator["中"] });
     }
 
     /// <summary>当前用户没吊销的令牌（表格行，新的在前）；就地新建令牌后端点用它画那一行。</summary>
@@ -522,8 +526,8 @@ public sealed class AccountService(
 
             var expired = token.ExpiresAt is { } at && at <= now;
             var label = token.ExpiresAt is { } when
-                ? clock.Local(when).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + (expired ? " 已过期" : "")
-                : "永不过期";
+                ? clock.Local(when).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + (expired ? " " + translator["已过期"] : "")
+                : translator["永不过期"];
             rows.Add(new AccountTokenRow(token, expired, token.Scopes ?? [], label));
         }
 

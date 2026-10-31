@@ -28,6 +28,7 @@
     <Project Path="src/NetPress.Jobs/NetPress.Jobs.csproj" />
     <Project Path="src/NetPress.Mail/NetPress.Mail.csproj" />
     <Project Path="src/NetPress.Transfer/NetPress.Transfer.csproj" />
+    <Project Path="src/NetPress.Localization/NetPress.Localization.csproj" />
     <Project Path="src/NetPress.Api/NetPress.Api.csproj" />
     <Project Path="src/NetPress.UI/NetPress.UI.csproj" />
     <Project Path="src/NetPress.Admin/NetPress.Admin.csproj" />

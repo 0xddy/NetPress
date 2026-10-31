@@ -3,3 +3,5 @@
 NetPress.Testing.TestSiteOptions.Install.get -> bool
 NetPress.Testing.TestSiteOptions.Install.set -> void
 NetPress.Testing.TestSite.MailDirectory.get -> string?
+
+NetPress.Testing.TestSite.LanguagesDirectory.get -> string?

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NetPress.Api.Endpoints;
 using NetPress.Api.Models;
@@ -11,6 +12,7 @@ using NetPress.Api.OpenApi;
 using NetPress.Data;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using Scalar.AspNetCore;
 
 namespace NetPress.Api;
@@ -39,6 +41,8 @@ public static class ServiceCollectionExtensions
         {
             var settings = host.GetRequiredService<ApiOptions>();
             shell.AddSingleton(settings);
+            // 没接翻译子系统的宿主：端点与 Problem Details 用源语言翻译器兜底（接了的话 AddNetPressLocalization 已经登记）
+            shell.TryAddSingleton(I18n.Source);
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddSingleton(host.GetRequiredService<IShellDescriptorStore>());
             shell.AddSingleton(host.GetRequiredService<IPluginCatalog>());
@@ -164,6 +168,7 @@ public sealed class CookieCsrfFilter : IEndpointFilter
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
         var http = context.HttpContext;
+        var translator = http.RequestServices.GetRequiredService<ITranslator>();
         var method = http.Request.Method;
         if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method) && IsCookieAuthenticated(http))
         {
@@ -173,7 +178,7 @@ public sealed class CookieCsrfFilter : IEndpointFilter
             }
             catch (AntiforgeryValidationException ex)
             {
-                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "缺少或无效的防伪令牌", detail: ex.Message);
+                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["缺少或无效的防伪令牌"], detail: ex.Message);
             }
         }
 

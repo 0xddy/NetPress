@@ -13,6 +13,7 @@ using NetPress.Jobs;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Modules.Audit;
 using NetPress.Modules.Comments;
@@ -147,6 +148,14 @@ internal sealed class CliRuntime : IAsyncDisposable
             // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
             .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
             .AddNetPressTransfer(transfer => configuration.GetSection(TransferOptions.SectionName).Bind(transfer))
+            .AddNetPressLocalization(localization =>
+            {
+                configuration.GetSection(LocalizationOptions.SectionName).Bind(localization);
+                if (string.IsNullOrWhiteSpace(localization.LanguagesDirectory))
+                {
+                    localization.LanguagesDirectory = Path.Combine(dataDirectory, "languages");
+                }
+            })
             // 端点不会被请求到，但注册表与 Shell 管线要和宿主一致（插件的 shell.Api 才能用）
             .AddNetPressApi(api => api.Docs = false);
         services.Configure<ThemingOptions>(options =>

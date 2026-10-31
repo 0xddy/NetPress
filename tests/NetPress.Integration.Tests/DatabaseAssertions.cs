@@ -9,6 +9,7 @@ using NetPress.Data.Entities;
 using NetPress.Identity;
 using NetPress.Jobs;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
@@ -30,7 +31,7 @@ internal static class DatabaseAssertions
         await using var fixture = new ShellFixture();
         await using var site = await fixture.CreateSiteAsync(
             plugins: [typeof(PostsPlugin)],
-            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia(),
+            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia(),
             cancellationToken: cancellationToken);
         var slug = $"roundtrip-{Guid.NewGuid():N}";
         await using (var scope = site.CreateScope())
@@ -71,7 +72,7 @@ internal static class DatabaseAssertions
         await using var fixture = new ShellFixture();
         await using var site = await fixture.CreateSiteAsync(
             plugins: [typeof(EventsPlugin)],
-            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressJobs().AddNetPressMedia().AddNetPressApi(),
+            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressJobs().AddNetPressMedia().AddNetPressApi(),
             cancellationToken: cancellationToken);
 
         await using var scope = site.CreateScope();

@@ -6,6 +6,7 @@ using NetPress.Api.Models;
 using NetPress.Contents;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
+using NetPress.Localization;
 using NetPress.Menus;
 using NetPress.Themes;
 using NetPress.Users;
@@ -23,12 +24,12 @@ public static class MenuEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        var group = api.MapGroup("/menus").WithTags("菜单");
+        var group = api.MapGroup("/menus").WithTags("菜单");  // i18n: ignore
         group.MapGet("/", ListAsync).WithName("ListMenus");
         group.MapGet("/{id:long}", GetAsync).WithName("GetMenu");
-        group.MapGet("/location/{location}", LocationAsync).WithName("MenuAtLocation").WithSummary("某个位置解析好的菜单项（未发布内容的项不出现）");
-        group.MapGet("/locations", ListLocationsAsync).WithName("ListMenuLocations").WithSummary("当前主题（连同父主题链）声明的菜单位置与各自挂着的菜单；换主题后仍被占用的旧位置也列出（declared=false）").RequireCapability(Capabilities.SiteSettings);
-        group.MapPut("/locations", AssignLocationsAsync).WithName("AssignMenuLocations").WithSummary("按位置改挂菜单（「管理位置」）：请求体 {\"primary\": 3, \"footer\": null}，只改给了的位置，null 或 0 摘下；返回与 GET 同形").RequireCapability(Capabilities.SiteSettings);
+        group.MapGet("/location/{location}", LocationAsync).WithName("MenuAtLocation").WithSummary("某个位置解析好的菜单项（未发布内容的项不出现）");  // i18n: ignore
+        group.MapGet("/locations", ListLocationsAsync).WithName("ListMenuLocations").WithSummary("当前主题（连同父主题链）声明的菜单位置与各自挂着的菜单；换主题后仍被占用的旧位置也列出（declared=false）").RequireCapability(Capabilities.SiteSettings);  // i18n: ignore
+        group.MapPut("/locations", AssignLocationsAsync).WithName("AssignMenuLocations").WithSummary("按位置改挂菜单（「管理位置」）：请求体 {\"primary\": 3, \"footer\": null}，只改给了的位置，null 或 0 摘下；返回与 GET 同形").RequireCapability(Capabilities.SiteSettings);  // i18n: ignore
         group.MapPost("/", CreateAsync).WithName("CreateMenu").RequireCapability(Capabilities.SiteSettings);
         group.MapPut("/{id:long}", UpdateAsync).WithName("UpdateMenu").RequireCapability(Capabilities.SiteSettings);
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteMenu").RequireCapability(Capabilities.SiteSettings);
@@ -37,12 +38,12 @@ public static class MenuEndpoints
     private static async Task<IResult> ListAsync(IMenuStore menus, CancellationToken cancellationToken) =>
         Results.Ok((await menus.AllAsync(cancellationToken)).Select(Mappers.ToResponse).ToArray());
 
-    private static async Task<IResult> GetAsync(HttpContext http, long id, IMenuStore menus, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, long id, IMenuStore menus, ITranslator translator, CancellationToken cancellationToken)
     {
         var menu = await menus.GetAsync(id, cancellationToken);
         if (menu is null)
         {
-            return Problems.NotFound($"菜单 {id} 不存在");
+            return Problems.NotFound(translator, translator["菜单 {0} 不存在", id]);
         }
 
         Etags.Write(http, menu.Version);
@@ -56,7 +57,7 @@ public static class MenuEndpoints
         Results.Ok(await DescribeLocationsAsync(menus, themes, context, cancellationToken));
 
     /// <summary>「管理位置」：合并语义改挂菜单（WordPress 把提交的 <c>menu-locations</c> array_merge 进已有的指派）。</summary>
-    private static async Task<IResult> AssignLocationsAsync(Dictionary<string, long?> body, IMenuStore menus, IThemeCatalog themes, ShellBuildContext context, CancellationToken cancellationToken)
+    private static async Task<IResult> AssignLocationsAsync(Dictionary<string, long?> body, IMenuStore menus, IThemeCatalog themes, ShellBuildContext context, ITranslator translator, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
         var assignments = new Dictionary<string, long?>(StringComparer.Ordinal);
@@ -64,7 +65,7 @@ public static class MenuEndpoints
         {
             if (!ContentTypeNames.IsValidSegment(location))
             {
-                errors.Add($"位置名「{location}」不合法：小写字母开头，只能含小写字母、数字、连字符");
+                errors.Add(translator["位置名「{0}」不合法：小写字母开头，只能含小写字母、数字、连字符", location]);
                 continue;
             }
 
@@ -75,12 +76,12 @@ public static class MenuEndpoints
         var existing = (await menus.AllAsync(cancellationToken)).Select(static m => m.Id).ToHashSet();
         foreach (var missing in assignments.Values.OfType<long>().Distinct().Where(id => !existing.Contains(id)))
         {
-            errors.Add($"菜单 {missing.ToString(CultureInfo.InvariantCulture)} 不存在");
+            errors.Add(translator["菜单 {0} 不存在", missing.ToString(CultureInfo.InvariantCulture)]);
         }
 
         if (errors.Count > 0)
         {
-            return Problems.Rejected(errors);
+            return Problems.Rejected(translator, errors);
         }
 
         try
@@ -90,7 +91,7 @@ public static class MenuEndpoints
         catch (ContentNotFoundException exception)
         {
             // 校验之后才被删掉的菜单
-            return Problems.Rejected([exception.Message]);
+            return Problems.Rejected(translator, [exception.Message]);
         }
 
         return Results.Ok(await DescribeLocationsAsync(menus, themes, context, cancellationToken));
@@ -128,35 +129,35 @@ public static class MenuEndpoints
                 : new MenuLocationResponse(key, label, declared, null, null);
     }
 
-    private static async Task<IResult> CreateAsync(MenuWriteRequest body, IMenuStore menus, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateAsync(MenuWriteRequest body, IMenuStore menus, ITranslator translator, CancellationToken cancellationToken)
     {
         var result = await menus.SaveAsync(Mappers.Apply(new MenuDraft(), body), cancellationToken);
-        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.Created($"/api/v1/menus/{result.Menu!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Menu));
+        return result.Vetoed ? Problems.Rejected(translator, result.Messages) : Results.Created($"/api/v1/menus/{result.Menu!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Menu));
     }
 
-    private static async Task<IResult> UpdateAsync(HttpContext http, long id, MenuWriteRequest body, IMenuStore menus, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(HttpContext http, long id, MenuWriteRequest body, IMenuStore menus, ITranslator translator, CancellationToken cancellationToken)
     {
         var existing = await menus.GetAsync(id, cancellationToken);
         if (existing is null)
         {
-            return Problems.NotFound($"菜单 {id} 不存在");
+            return Problems.NotFound(translator, translator["菜单 {0} 不存在", id]);
         }
 
         if (Etags.PreconditionFails(http, existing.Version))
         {
-            return Problems.PreconditionFailed();
+            return Problems.PreconditionFailed(translator);
         }
 
         var result = await menus.SaveAsync(Mappers.Apply(existing.ToDraft(), body) with { Version = body.Version ?? existing.Version }, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(result.Messages);
+            return Problems.Rejected(translator, result.Messages);
         }
 
         Etags.Write(http, result.Menu!.Version);
         return Results.Ok(Mappers.ToResponse(result.Menu));
     }
 
-    private static async Task<IResult> DeleteAsync(long id, IMenuStore menus, CancellationToken cancellationToken) =>
-        await menus.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound($"菜单 {id} 不存在");
+    private static async Task<IResult> DeleteAsync(long id, IMenuStore menus, ITranslator translator, CancellationToken cancellationToken) =>
+        await menus.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["菜单 {0} 不存在", id]);
 }

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>怎么翻译界面文案 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="guide/translating.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">四、指南 · 给插件与主题作者</p>
+<h1>怎么翻译界面文案</h1>
+<p class="lead">NetPress 的界面文案照 gettext 的路子：代码里写源语言（简体中文）的原文，<code>netpress i18n extract</code> 从源码提取成 POT，译者填成 PO，运行时按站点语言换。核心、每个插件、每个主题各是一个文本域。</p>
+
+<h2>一、源语言与文本域</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>文本域</th><th>翻译表放哪</th><th>谁来翻</th></tr>
+  <tr><td>核心 <code>netpress</code>（后台、核心模板、核心区块、内置模块、REST 文案）</td><td>随程序集：<code>src/NetPress.Localization/Languages/netpress.pot</code> 与 <code>netpress-en-US.po</code></td><td>NetPress</td></tr>
+  <tr><td>插件（域名缺省等于插件 ID）</td><td>插件目录 <code>languages/{插件 ID}-{语言}.po</code></td><td>插件作者</td></tr>
+  <tr><td>主题</td><td>主题目录 <code>locales/{语言}.json</code>（原文 → 译文），主题没有的词落到核心翻译表</td><td>主题作者</td></tr>
+  <tr><td>站点自己改译文</td><td>数据目录 <code>languages/{域}-{语言}.po</code>，同域同语言时盖过上面两种；文件改了几秒内生效</td><td>站点管理员</td></tr>
+</table></div>
+<p>语言按完整代码再按语言部分找：<code>en-US</code> 先找 <code>netpress-en-US.po</code>，没有的词再找 <code>netpress-en.po</code>。请求的语言等于源语言（<code>zh-CN</code>）时不查表、直接出原文。</p>
+
+<h2>二、在代码里怎么写</h2>
+<p>原文必须是普通字符串字面量——提取器靠扫源码认，拼接、内插、常量都提取不到。带参数的句子用 <code>{0}</code> 占位。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>在哪</th><th>写法</th><th>说明</th></tr>
+  <tr><td>Blazor 组件（后台页面）</td><td><code>@T["保存"]</code>、<code>title="@T["保存"]"</code>、<code>@T["已删除 {0} 项", count]</code></td><td>后台的 <code>_Imports.razor</code> 已注入 <code>ITranslator T</code>；插件的 Razor 页面自己 <code>@inject ITranslator T</code></td></tr>
+  <tr><td>C# 服务、端点</td><td>注入 <code>ITranslator translator</code>，<code>translator["新密码至少 {0} 位。", min]</code></td><td>字段叫 <code>_translator</code>；<code>TranslateContext("动词", "发布")</code> 区分同词不同译，<code>TranslatePlural(单数, 复数, n)</code> 按翻译表的复数规则选形</td></tr>
+  <tr><td>Shell 启动时登记的标签</td><td><code>.Label(I18n.Mark("活动"))</code>、<code>Description = I18n.Mark("…")</code></td><td>登记时没有请求语言，只标记不翻译；后台显示时用 <code>T[definition.Label]</code> 翻。核心翻译器在自己的表里找不到时会再查各插件的表，所以插件的标签放在插件自己的 PO 里就行</td></tr>
+  <tr><td>插件自己的文案</td><td><code>translator.ForDomain("acme.events")["报名"]</code></td><td>核心翻译器换到插件的文本域</td></tr>
+  <tr><td>Liquid 模板</td><td><code>{{ '还没有评论。' | t }}</code></td><td>先查主题的 <code>locales/{语言}.json</code>，再查核心翻译表</td></tr>
+  <tr><td>浏览器端脚本</td><td><code>import { __, _x, _n, sprintf } from "@netpress/editor-sdk";</code> → <code>__("保存")</code>、<code>sprintf(__("{0} 项"), n)</code></td><td>后台页面把当前语言与出处在 <code>client/</code> 的译文写进 <code>&lt;script type="application/json" id="np-i18n"&gt;</code>；源语言时是空表。页面给的表只有单形译文，<code>_n</code> 按数量选单复数原文各自翻</td></tr>
+</table></div>
+<pre data-title="给译者留说明"><code class="csharp">// translators: 这里的「发布」是按钮上的动词
+var label = T["发布"];</code></pre>
+<p>紧挨着上一行的 <code>translators:</code> 注释会作为 <code>#.</code> 提取注释进 POT。</p>
+
+<h2>三、提取与翻译</h2>
+<pre data-title="插件目录里"><code class="bash">netpress i18n extract --root . --domain acme.events --output languages/acme.events.pot
+msginit --input languages/acme.events.pot --locale en_US --output languages/acme.events-en-US.po   # 或任何 PO 编辑器</code></pre>
+<p>提取器扫 <code>.cs</code> / <code>.razor</code> / <code>.liquid</code> / <code>.ts</code> / <code>.tsx</code>（跳过 <code>bin</code>、<code>obj</code>、<code>node_modules</code>、<code>wwwroot</code>、迁移、测试与生成文件），同一原文合成一条、<code>#:</code> 记出处，含 <code>{0}</code> 的标 <code>csharp-format</code>，输出确定——重新提取没改动就一字不差。PO 的 <code>msgctxt</code> / <code>msgid_plural</code> / <code>Plural-Forms</code> 都认；标了 <code>fuzzy</code> 的译文不用。</p>
+<p>核心的 POT 与英文 PO 有测试把关：架构测试扫源码不许有不在翻译调用里的中文；<code>netpress.pot</code> 要与源码一致；<code>netpress-en-US.po</code> 里每条都要有译文。改了核心文案就重新提取并补译文。</p>
+
+<h2>四、哪个语言生效</h2>
+<ul>
+  <li>后台与前台都用站点语言（设置 → 常规 → 站点语言）；改了设置下一请求即生效，不重建 Shell。</li>
+  <li>钩子 <code>LocalizationHooks.Locale</code>（相当于 WordPress 的 <code>determine_locale</code>）能按用户或路径换语言：参数里有站点语言、当前用户与请求路径。</li>
+  <li>语言中间件同时把线程的 <code>CultureInfo</code> 设成这个语言，数字与日期的格式跟着走；作业里没有请求，用站点语言。</li>
+  <li>REST 的错误文案（Problem Details 的 <code>title</code> / <code>detail</code>）同样按这个语言出。</li>
+</ul>
+
+<h2>五、常见问题</h2>
+<ul>
+  <li><strong>提取不到我的字符串</strong>：原文是 <code>$""</code> 内插、<code>@""</code> 逐字、常量或拼接——改成普通字面量 + <code>{0}</code> 占位；翻译器变量要叫 <code>T</code>、<code>translator</code> 或 <code>_translator</code>。</li>
+  <li><strong>日志要不要翻</strong>：不翻。日志、异常给开发者看，保持源语言；只给开发者看的字符串那一行加 <code>// i18n: ignore</code>，架构测试就不管它。</li>
+  <li><strong>同一个词两种译法</strong>：用 <code>TranslateContext("上下文", "原文")</code>，PO 里是 <code>msgctxt</code>。</li>
+  <li><strong>想在后台用英文、前台用中文</strong>：挂 <code>LocalizationHooks.Locale</code>，按路径是否以 <code>/admin</code> 开头返回不同语言。</li>
+</ul>
+
+<h2>相关</h2>
+<ul>
+  <li><a href="../design/20-crosscutting.html">20 横切关注点</a>——国际化一节的原始设计（PO、文本域、提取工具、界面语言与内容多语言的边界）。</li>
+  <li><a href="../reference/hooks.html">钩子参考</a>——<code>localization.locale</code>。</li>
+  <li><a href="../reference/liquid.html">Liquid 参考</a>——<code>| t</code> 过滤器。</li>
+</ul>
+
+</article></main>
+</body>
+</html>

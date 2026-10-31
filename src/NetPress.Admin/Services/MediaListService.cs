@@ -1,5 +1,6 @@
 using System.Globalization;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Users;
 
@@ -174,7 +175,8 @@ public sealed class MediaListService(
     IContentTypeRegistry types,
     IContentStatusRegistry statuses,
     IUserDirectory users,
-    AdminClock clock)
+    AdminClock clock,
+    ITranslator translator)
 {
     /// <summary>附件详情、上传页、批量选择与查找浮层的开关：只在地址里，不跟着筛选、翻页与回跳走。</summary>
     public static readonly string[] PanelKeys = ["media", "upload", "select", "attach", "ps"];
@@ -183,7 +185,7 @@ public sealed class MediaListService(
     private static readonly string[] FilterKeys = ["q", "mime", "author", "m"];
 
     /// <summary>空标题的写法（WordPress 的 <c>_draft_or_post_title</c>）。</summary>
-    private const string Untitled = "（无标题）";
+    private string Untitled => translator["（无标题）"];
 
     /// <summary>查找浮层一次列几条（同 wp_ajax_find_posts 的 <c>posts_per_page</c>）。</summary>
     public const int FindPageSize = 50;
@@ -199,15 +201,15 @@ public sealed class MediaListService(
 
     /// <summary>类型筛选（顺序与说法照 WordPress 的「所有多媒体项目」下拉）：<c>MediaQuery</c> 只认一个 MIME 前缀，
     /// 所以「文档」映射成 <c>application/</c>（核心允许的非图片 / 视频 / 音频类型都在这个前缀下）。</summary>
-    private static readonly MediaTypeFilter[] TypeFilters =
+    private MediaTypeFilter[] TypeFilters =>
     [
-        new("", "所有多媒体项目", null),
-        new("image", "图片", "image/"),
-        new("audio", "音频", "audio/"),
-        new("video", "视频", "video/"),
-        new("doc", "文档", "application/"),
-        new(DetachedKey, "孤立", null),
-        new(MineKey, "我的", null),
+        new("", translator["所有多媒体项目"], null),
+        new("image", translator["图片"], "image/"),
+        new("audio", translator["音频"], "audio/"),
+        new("video", translator["视频"], "video/"),
+        new("doc", translator["文档"], "application/"),
+        new(DetachedKey, translator["孤立"], null),
+        new(MineKey, translator["我的"], null),
     ];
 
     /// <summary>组装。</summary>
@@ -276,12 +278,12 @@ public sealed class MediaListService(
         var chips = new List<ContentListChip>();
         if (listQuery.Search is { } search)
         {
-            chips.Add(new ContentListChip("搜索", search, listQuery.With("q", null)));
+            chips.Add(new ContentListChip(translator["搜索"], search, listQuery.With("q", null)));
         }
 
         if (type.Length > 0)
         {
-            chips.Add(new ContentListChip("类型", selected.Label, listQuery.With("mime", null)));
+            chips.Add(new ContentListChip(translator["类型"], selected.Label, listQuery.With("mime", null)));
         }
 
         if (editOthers && listQuery.Author is { } picked)
@@ -289,13 +291,13 @@ public sealed class MediaListService(
             var name = authorsById.TryGetValue(picked, out var user)
                 ? user.DisplayName
                 : authorOptions.FirstOrDefault(u => u.Id == picked)?.DisplayName ?? picked.ToString(CultureInfo.InvariantCulture);
-            chips.Add(new ContentListChip("上传者", name, listQuery.With("author", null)));
+            chips.Add(new ContentListChip(translator["上传者"], name, listQuery.With("author", null)));
         }
 
-        var months = (await media.MonthsAsync(cancellationToken)).Select(static m => new MediaMonthFilter(MonthKey(m.Year, m.Month), MonthLabel(m.Year, m.Month), m.Count)).ToList();
+        var months = (await media.MonthsAsync(cancellationToken)).Select(m => new MediaMonthFilter(MonthKey(m.Year, m.Month), MonthLabel(translator, m.Year, m.Month), m.Count)).ToList();
         if (month is { } pickedMonth)
         {
-            chips.Add(new ContentListChip("日期", MonthLabel(pickedMonth.Year, pickedMonth.Month), listQuery.With("m", null)));
+            chips.Add(new ContentListChip(translator["日期"], MonthLabel(translator, pickedMonth.Year, pickedMonth.Month), listQuery.With("m", null)));
         }
 
         // 查找浮层：地址里带 attach={逗号分隔的媒体 ID} 时开着（行里的「现在附加到文章或页面」、批量「附加」都跳到这个地址，没有脚本也能用）
@@ -356,7 +358,7 @@ public sealed class MediaListService(
             content.Title.Length > 0 ? content.Title : Untitled,
             types.Find(content.Type)?.Label ?? content.Type,
             clock.Date(content.PublishedAt ?? content.CreatedAt),
-            statuses.Find(content.Status)?.Label ?? content.Status))];
+            statuses.Find(content.Status)?.Label is { } statusLabel ? translator[statusLabel] : content.Status))];
     }
 
     /// <summary>「全部日期」下拉的值与查询串 <c>m</c> 用的键：<c>yyyymm</c>。</summary>
@@ -366,11 +368,15 @@ public sealed class MediaListService(
     public static string MonthKey(int year, int month) => ((year * 100) + month).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>「全部日期」下拉的显示名：zh_CN 的「%2$d 年 %1$s」配月名「10 月」，合起来「2026 年 10 月」。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="year">年。</param>
     /// <param name="month">月。</param>
     /// <returns>显示名。</returns>
-    public static string MonthLabel(int year, int month) =>
-        year.ToString(CultureInfo.InvariantCulture) + " 年 " + month.ToString(CultureInfo.InvariantCulture) + " 月";
+    public static string MonthLabel(ITranslator translator, int year, int month)
+    {
+        ArgumentNullException.ThrowIfNull(translator);
+        return translator["{0} 年 {1} 月", year, month];
+    }
 
     /// <summary>查询串 <c>attach</c>：逗号分隔的媒体 ID（批量附加时好几个）。</summary>
     /// <param name="raw">原文。</param>

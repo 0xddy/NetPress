@@ -25,6 +25,7 @@
     <ProjectReference Include="../NetPress.Jobs/NetPress.Jobs.csproj" />
     <ProjectReference Include="../NetPress.Mail/NetPress.Mail.csproj" />
     <ProjectReference Include="../NetPress.Transfer/NetPress.Transfer.csproj" />
+    <ProjectReference Include="../NetPress.Localization/NetPress.Localization.csproj" />
     <ProjectReference Include="../NetPress.Api/NetPress.Api.csproj" />
     <ProjectReference Include="../NetPress.Admin/NetPress.Admin.csproj" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />

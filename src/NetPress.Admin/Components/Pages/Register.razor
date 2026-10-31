@@ -7,28 +7,28 @@
 @attribute [AllowAnonymous]
 @inject AdminContext Admin
 @inject NetPress.Settings.IGeneralSettings Settings
-<PageTitle>注册 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["注册"] · @Admin.Site.Name</PageTitle>
 <div class="pg-auth__login">
   <h1 class="pg-auth__logo" id="login-title">
     <a href="/" data-enhance-nav="false">
       <svg class="pg-auth__mark" width="84" height="84" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect class="pg-auth__mark-box" width="28" height="28" rx="14"></rect><path class="pg-auth__mark-n" d="M9.5 19V9l9 10V9"></path></svg>
-      <span class="np-sr">注册</span>
+      <span class="np-sr">@T["注册"]</span>
     </a>
   </h1>
 
   @if (!Open)
   {
-    <NpBanner Tone="NpTone.Danger" Alert Title="错误：" class="pg-auth__notice">用户注册当前未开放。</NpBanner>
+    <NpBanner Tone="NpTone.Danger" Alert Title="@T["错误："]" class="pg-auth__notice">@T["用户注册当前未开放。"]</NpBanner>
   }
   else
   {
     @if (Registered)
     {
-      <NpBanner Tone="NpTone.Success" class="pg-auth__notice">注册完成，请查收电子邮件设置密码。</NpBanner>
+      <NpBanner Tone="NpTone.Success" class="pg-auth__notice">@T["注册完成，请查收电子邮件设置密码。"]</NpBanner>
     }
     else if (!string.IsNullOrEmpty(Error))
     {
-      <NpBanner Tone="NpTone.Danger" Alert Title="错误：" class="pg-auth__notice">@Error</NpBanner>
+      <NpBanner Tone="NpTone.Danger" Alert Title="@T["错误："]" class="pg-auth__notice">@Error</NpBanner>
     }
 
     <form method="post" action="/account/register" class="@NpClasses.Join("pg-auth__form", string.IsNullOrEmpty(Error) ? null : "is-shake")">
@@ -37,26 +37,26 @@
       <input type="hidden" name="doneUrl" value="/admin/register" />
       <input type="hidden" name="failureUrl" value="/admin/register" />
       <p class="pg-auth__field">
-        <label for="user-login">用户名</label>
+        <label for="user-login">@T["用户名"]</label>
         <input class="np-input pg-auth__input" id="user-login" name="userName" value="@UserName" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="100" required data-np-focus-delay />
       </p>
       <p class="pg-auth__field">
-        <label for="user-email">电子邮箱</label>
+        <label for="user-email">@T["电子邮箱"]</label>
         <input class="np-input pg-auth__input" id="user-email" name="email" type="email" value="@Email" autocomplete="email" spellcheck="false" maxlength="256" required />
       </p>
-      <p class="pg-auth__hint">注册确认将会通过电子邮件发送给您。</p>
+      <p class="pg-auth__hint">@T["注册确认将会通过电子邮件发送给您。"]</p>
       <div class="pg-auth__submit pg-auth__submit--end">
-        <button type="submit" class="np-btn np-btn--primary">注册</button>
+        <button type="submit" class="np-btn np-btn--primary">@T["注册"]</button>
       </div>
     </form>
   }
 
   <p class="pg-auth__nav">
-    <a href="@AdminPaths.Login">登录</a>
+    <a href="@AdminPaths.Login">@T["登录"]</a>
     <span class="pg-auth__nav-sep" aria-hidden="true">|</span>
-    <a href="/admin/lost-password">忘记密码？</a>
+    <a href="/admin/lost-password">@T["忘记密码？"]</a>
   </p>
-  <p class="pg-auth__back"><a href="/" data-enhance-nav="false">&larr; 返回到 @Admin.Site.Name</a></p>
+  <p class="pg-auth__back"><a href="/" data-enhance-nav="false">&larr; @T["返回到 {0}", Admin.Site.Name]</a></p>
 </div>
 
 @code {

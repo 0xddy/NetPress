@@ -390,6 +390,21 @@
       ]
     },
     {
+      "name": "localization.locale",
+      "kind": "filter",
+      "keyed": false,
+      "value": "string",
+      "args": "LocaleResolving",
+      "owner": "LocalizationHooks",
+      "namespace": "NetPress.Localization",
+      "field": "Locale",
+      "assembly": "NetPress.Sdk",
+      "summary": "决定本次请求的界面语言：值是语言代码（缺省站点语言），参数带站点语言、当前用户与请求路径；按用户或路径换语言的插件改它。相当于 WordPress 的 `determine_locale`。",
+      "wordPress": [
+        "determine_locale"
+      ]
+    },
+    {
       "name": "mail.failed",
       "kind": "action",
       "keyed": false,

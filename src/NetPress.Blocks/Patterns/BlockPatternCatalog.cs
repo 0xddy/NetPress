@@ -1,6 +1,7 @@
 using System.Globalization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Localization;
 
 namespace NetPress.Blocks.Patterns;
 
@@ -13,10 +14,13 @@ namespace NetPress.Blocks.Patterns;
 /// <param name="types">内容类型注册表。</param>
 /// <param name="store">内容存储；没有内容子系统时为 <see langword="null"/>。</param>
 /// <param name="terms">术语存储；没有时为 <see langword="null"/>。</param>
-internal sealed class BlockPatternCatalog(IBlockPatternRegistry registry, IEnumerable<IBlockPatternSource> sources, IContentTypeRegistry types, IContentStore? store = null, ITermStore? terms = null) : IBlockPatterns
+/// <param name="translator">翻译器；没接翻译子系统时为 <see langword="null"/>。</param>
+internal sealed class BlockPatternCatalog(IBlockPatternRegistry registry, IEnumerable<IBlockPatternSource> sources, IContentTypeRegistry types, IContentStore? store = null, ITermStore? terms = null, ITranslator? translator = null) : IBlockPatterns
 {
     /// <summary>一次最多列多少个用户样板。</summary>
     private const int UserLimit = ContentQuery.MaxPageSize;
+
+    private readonly ITranslator _translator = translator ?? I18n.Source;
 
     /// <inheritdoc />
     public async ValueTask<IReadOnlyList<BlockPattern>> ListAsync(string? contentType = null, CancellationToken cancellationToken = default)
@@ -79,7 +83,7 @@ internal sealed class BlockPatternCatalog(IBlockPatternRegistry registry, IEnume
         return [.. items.Select(c => new BlockPattern
         {
             Name = PatternContent.UserNamespace + "/" + c.Id.ToString(CultureInfo.InvariantCulture),
-            Title = string.IsNullOrWhiteSpace(c.Title) ? "（无标题）" : c.Title,
+            Title = string.IsNullOrWhiteSpace(c.Title) ? _translator["（无标题）"] : c.Title,
             Description = string.IsNullOrWhiteSpace(c.Excerpt) ? null : c.Excerpt,
             Categories = c.Terms.TryGetValue(PatternContent.CategoryTaxonomy, out var list) ? [.. list.Where(slugs.ContainsKey).Select(id => slugs[id])] : [],
             Content = c.Body,

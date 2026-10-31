@@ -9,14 +9,14 @@
 @using System.Globalization
 @using NetPress.Transfer
 @inject TransferService Transfer
-<PageTitle>导入 WordPress · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["导入 WordPress"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="导入 WordPress" />
+  <NpPageHeader Title="@T["导入 WordPress"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
-<NpPageHeader Title="导入 WordPress" />
+<NpPageHeader Title="@T["导入 WordPress"]" />
 <div class="pg-import pg-import--wordpress">
   @if (_error is { } error)
   {
@@ -31,18 +31,18 @@
       {
         <p class="pg-import__problem">@problem</p>
       }
-      <p class="pg-import__summary">已导入 @report.Contents 条内容、@report.Media 个媒体、@report.Comments 条评论、@report.Terms 个术语，新建 @report.Users 个用户@(report.Skipped > 0 ? $"，跳过 {report.Skipped} 条已存在的内容" : "")。</p>
-      <p>导入完毕。<a href="/">玩得开心！</a></p>
+      <p class="pg-import__summary">@(report.Skipped > 0 ? T["已导入 {0} 条内容、{1} 个媒体、{2} 条评论、{3} 个术语，新建 {4} 个用户，跳过 {5} 条已存在的内容。", report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped] : T["已导入 {0} 条内容、{1} 个媒体、{2} 条评论、{3} 个术语，新建 {4} 个用户。", report.Contents, report.Media, report.Comments, report.Terms, report.Users])</p>
+      <p>@T["导入完毕。"]<a href="/">@T["玩得开心！"]</a></p>
       @if (report.Users > 0)
       {
-        <p>记得更新您所导入用户的密码和角色。</p>
+        <p>@T["记得更新您所导入用户的密码和角色。"]</p>
       }
     </div>
   }
   else if (_upload is null)
   {
-    <p>您好！请上传您的 WordPress eXtended RSS (WXR) 文件，我们会把其中的文章、页面、评论、自定义字段、分类目录和标签导入到本站。</p>
-    <p>请选择一个 WXR (.xml) 文件上传，然后点击「上传文件并导入」。</p>
+    <p>@T["您好！请上传您的 WordPress eXtended RSS (WXR) 文件，我们会把其中的文章、页面、评论、自定义字段、分类目录和标签导入到本站。"]</p>
+    <p>@T["请选择一个 WXR (.xml) 文件上传，然后点击「上传文件并导入」。"]</p>
   }
 
   @* 分配作者（第 1 步）：命名表单要一直在，提交回来时 Blazor 才找得到它派发；只在这一步露出来 *@
@@ -51,28 +51,28 @@
     @if (_upload is { } upload)
     {
       <input type="hidden" name="@TransferService.TokenField" value="@upload.Token" />
-      <p class="np-help">文件 <span class="np-mono">@upload.FileName</span>：来自 @(upload.Inspection.SiteTitle ?? "（未命名站点）")，@upload.Inspection.Posts 篇文章、@upload.Inspection.Pages 个页面、@upload.Inspection.Attachments 个附件、@upload.Inspection.Comments 条评论、@upload.Inspection.Terms 个术语。</p>
-      <h2>分配作者</h2>
-      <p>为了方便编辑和保存导入的内容，您可以把文件里的作者重新分配给本站的现有用户。例如，您可能希望把所有导入的内容都归于一位用户。</p>
-      <p>若由 NetPress 创建新用户，密码会随机生成，角色为「常规」设置里的新用户默认角色；之后请手动修改这些用户的资料。</p>
+      <p class="np-help">@T["文件"] <span class="np-mono">@upload.FileName</span>@T["：来自 {0}，{1} 篇文章、{2} 个页面、{3} 个附件、{4} 条评论、{5} 个术语。", upload.Inspection.SiteTitle ?? T["（未命名站点）"], upload.Inspection.Posts, upload.Inspection.Pages, upload.Inspection.Attachments, upload.Inspection.Comments, upload.Inspection.Terms]</p>
+      <h2>@T["分配作者"]</h2>
+      <p>@T["为了方便编辑和保存导入的内容，您可以把文件里的作者重新分配给本站的现有用户。例如，您可能希望把所有导入的内容都归于一位用户。"]</p>
+      <p>@T["若由 NetPress 创建新用户，密码会随机生成，角色为「常规」设置里的新用户默认角色；之后请手动修改这些用户的资料。"]</p>
       <ol class="pg-import__authors">
         @for (var i = 0; i < upload.Inspection.Authors.Count; i++)
         {
           var author = upload.Inspection.Authors[i];
           var index = i.ToString(CultureInfo.InvariantCulture);
           <li>
-            <span class="pg-import__author">导入作者：<strong>@author.DisplayName (@author.Login)</strong></span>
+            <span class="pg-import__author">@T["导入作者："]<strong>@author.DisplayName (@author.Login)</strong></span>
             <input type="hidden" name="imported_authors[@index]" value="@author.Login" />
-            <label class="pg-import__choice" for="np-import-new-@index">或创建新用户，用户名为：</label>
+            <label class="pg-import__choice" for="np-import-new-@index">@T["或创建新用户，用户名为："]</label>
             <input class="np-input" id="np-import-new-@index" type="text" name="user_new[@index]" value="@author.Login" />
-            <label class="pg-import__choice" for="np-import-map-@index">或将文章分配给已有用户：</label>
+            <label class="pg-import__choice" for="np-import-map-@index">@T["或将文章分配给已有用户："]</label>
             <NpSelect Id="@("np-import-map-" + index)" Name="@("user_map[" + index + "]")" Value="0" Options="upload.Users" />
           </li>
         }
       </ol>
-      <h2>导入附件</h2>
-      <p><NpCheckbox Id="import-attachments" Name="@TransferService.FetchField" SubmitValue="1" Text="下载并导入文件附件" /></p>
-      <p class="pg-import__submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-long="正在导入…">提交</NpButton></p>
+      <h2>@T["导入附件"]</h2>
+      <p><NpCheckbox Id="import-attachments" Name="@TransferService.FetchField" SubmitValue="1" Text="@T["下载并导入文件附件"]" /></p>
+      <p class="pg-import__submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-long="@T["正在导入…"]">@T["提交"]</NpButton></p>
     }
   </form>
 
@@ -80,11 +80,11 @@
   <form method="post" @formname="upload" @onsubmit="UploadAsync" enctype="multipart/form-data" class="pg-import__upload" hidden="@(_upload is not null || _result is not null)">
     <AntiforgeryToken />
     <p>
-      <label for="np-import-file">从您的计算机中选择文件：</label>
-      <span class="np-help">（最大上传文件大小：@MaxSize）</span>
+      <label for="np-import-file">@T["从您的计算机中选择文件："]</label>
+      <span class="np-help">@T["（最大上传文件大小：{0}）", MaxSize]</span>
       <input id="np-import-file" type="file" name="@TransferService.FileField" accept=".xml,text/xml,application/xml" />
     </p>
-    <p class="pg-import__submit"><NpButton Type="submit" data-np-long="正在上传…">上传文件并导入</NpButton></p>
+    <p class="pg-import__submit"><NpButton Type="submit" data-np-long="@T["正在上传…"]">@T["上传文件并导入"]</NpButton></p>
   </form>
 </div>
 

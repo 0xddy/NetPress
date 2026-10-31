@@ -5,6 +5,7 @@ using System.Text.Json;
 using NetPress.Audit;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Localization;
 using NetPress.UI;
 
 namespace NetPress.Admin.Services;
@@ -108,7 +109,7 @@ public sealed record AuditListModel
 /// 组装审计日志页（35 P26）：时间范围按站点时区折算成 UTC 查询、用户 / 对象类型 / 动作下拉、按天分组、
 /// 详情里把 <c>{字段: {before, after}}</c> 摊成改动表，「导出 CSV」指向 REST 的 <c>/api/v1/admin/audit.csv</c>。请求作用域。
 /// </summary>
-public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContentTypeRegistry types, ITaxonomyRegistry taxonomies)
+public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, ITranslator translator)
 {
     /// <summary>REST 的导出地址。</summary>
     public const string ExportPath = "/api/v1/admin/audit.csv";
@@ -118,23 +119,24 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
 
     /// <summary>某个动作的文字与色调。</summary>
     /// <param name="action">动作名。</param>
+    /// <param name="translator">翻译器。</param>
     /// <returns>文字与色调。</returns>
-    public static (string Label, NpTone Tone) Describe(string action) => action switch
+    public static (string Label, NpTone Tone) Describe(string action, ITranslator translator) => action switch
     {
-        AuditActions.Create => ("创建", NpTone.Success),
-        AuditActions.Update => ("更新", NpTone.Info),
-        AuditActions.Delete => ("删除", NpTone.Danger),
-        AuditActions.Status => ("状态", NpTone.Neutral),
-        AuditActions.Publish => ("发布", NpTone.Success),
-        AuditActions.Restore => ("恢复", NpTone.Info),
-        AuditActions.Enable => ("启用", NpTone.Success),
-        AuditActions.Disable => ("停用", NpTone.Warning),
-        AuditActions.Install => ("安装", NpTone.Info),
-        AuditActions.Uninstall => ("卸载", NpTone.Danger),
-        AuditActions.Theme => ("主题", NpTone.Info),
-        AuditActions.Settings => ("设置", NpTone.Info),
-        AuditActions.Roles => ("角色", NpTone.Info),
-        AuditActions.Login => ("登录", NpTone.Neutral),
+        AuditActions.Create => (translator["创建"], NpTone.Success),
+        AuditActions.Update => (translator["更新"], NpTone.Info),
+        AuditActions.Delete => (translator["删除"], NpTone.Danger),
+        AuditActions.Status => (translator["状态"], NpTone.Neutral),
+        AuditActions.Publish => (translator["发布"], NpTone.Success),
+        AuditActions.Restore => (translator["恢复"], NpTone.Info),
+        AuditActions.Enable => (translator["启用"], NpTone.Success),
+        AuditActions.Disable => (translator["停用"], NpTone.Warning),
+        AuditActions.Install => (translator["安装"], NpTone.Info),
+        AuditActions.Uninstall => (translator["卸载"], NpTone.Danger),
+        AuditActions.Theme => (translator["主题"], NpTone.Info),
+        AuditActions.Settings => (translator["设置"], NpTone.Info),
+        AuditActions.Roles => (translator["角色"], NpTone.Info),
+        AuditActions.Login => (translator["登录"], NpTone.Neutral),
         _ => (action, NpTone.Neutral),
     };
 
@@ -172,22 +174,22 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
         var chips = new List<AuditChip>(4);
         if (from is not null || to is not null)
         {
-            chips.Add(new AuditChip("时间", $"{from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "最早"} 至 {to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "现在"}", query.Without(["from", "to"])));
+            chips.Add(new AuditChip(translator["时间"], translator["{0} 至 {1}", from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? translator["最早"], to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? translator["现在"]], query.Without(["from", "to"])));
         }
 
         if (user is { } selected)
         {
-            chips.Add(new AuditChip("用户", UserLabel(actors, selected), query.With("user", null)));
+            chips.Add(new AuditChip(translator["用户"], UserLabel(actors, selected, translator), query.With("user", null)));
         }
 
         if (objectType is not null)
         {
-            chips.Add(new AuditChip("对象", TypeLabel(objectType), query.With("objectType", null)));
+            chips.Add(new AuditChip(translator["对象"], TypeLabel(objectType), query.With("objectType", null)));
         }
 
         if (action is not null)
         {
-            chips.Add(new AuditChip("动作", Describe(action).Label, query.With("action", null)));
+            chips.Add(new AuditChip(translator["动作"], Describe(action, translator).Label, query.With("action", null)));
         }
 
         return new AuditListModel
@@ -197,9 +199,9 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
             Page = page,
             From = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             To = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            Users = UserOptions(actors),
+            Users = UserOptions(actors, translator),
             Types = TypeOptions(),
-            Actions = [.. AuditActions.All.Select(a => new NpOption(a, Describe(a).Label))],
+            Actions = [.. AuditActions.All.Select(a => new NpOption(a, Describe(a, translator).Label))],
             Chips = chips,
             ClearUrl = query.Without(FilterKeys),
             ExportUrl = ExportUrl(filters),
@@ -233,14 +235,14 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
 
     private AuditListRow Row(AuditEntry entry)
     {
-        var diff = Diff(entry);
+        var diff = Diff(entry, translator);
         return new AuditListRow
         {
             Entry = entry,
             Time = clock.Local(entry.At).ToString("HH:mm", CultureInfo.InvariantCulture),
             FullTime = clock.Full(entry.At),
             UserName = string.IsNullOrEmpty(entry.UserName) ? null : entry.UserName,
-            Action = Describe(entry.Action),
+            Action = Describe(entry.Action, translator),
             TypeLabel = TypeLabel(entry.ObjectType),
             ObjectLabel = entry.ObjectTitle is { Length: > 0 } title ? title : entry.ObjectId is { Length: > 0 } id ? "#" + id : "—",
             ObjectUrl = ObjectUrl(entry),
@@ -275,15 +277,15 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
         var subtype = AuditObjectTypes.Subtype(objectType);
         return AuditObjectTypes.Group(objectType) switch
         {
-            "content" when subtype is not null => types.Find(subtype)?.Label ?? subtype,
-            "term" when subtype is not null => taxonomies.Find(subtype)?.Label ?? subtype,
-            AuditObjectTypes.User => "用户",
-            AuditObjectTypes.Media => "媒体",
-            AuditObjectTypes.Comment => "评论",
-            AuditObjectTypes.Plugin => "插件",
-            AuditObjectTypes.Theme => "主题",
-            AuditObjectTypes.Settings => "设置",
-            AuditObjectTypes.Role => "角色",
+            "content" when subtype is not null => types.Find(subtype)?.Label is { } typeLabel ? translator[typeLabel] : subtype,
+            "term" when subtype is not null => taxonomies.Find(subtype)?.Label is { } termLabel ? translator[termLabel] : subtype,
+            AuditObjectTypes.User => translator["用户"],
+            AuditObjectTypes.Media => translator["媒体"],
+            AuditObjectTypes.Comment => translator["评论"],
+            AuditObjectTypes.Plugin => translator["插件"],
+            AuditObjectTypes.Theme => translator["主题"],
+            AuditObjectTypes.Settings => translator["设置"],
+            AuditObjectTypes.Role => translator["角色"],
             _ => objectType,
         };
     }
@@ -293,34 +295,34 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
         var options = new List<NpOption>();
         foreach (var type in types.All.Where(static t => t.ShowInAdmin))
         {
-            options.Add(new NpOption(AuditObjectTypes.Content(type.Name), type.Label));
+            options.Add(new NpOption(AuditObjectTypes.Content(type.Name), translator[type.Label]));
         }
 
         foreach (var taxonomy in taxonomies.All)
         {
-            options.Add(new NpOption(AuditObjectTypes.Term(taxonomy.Name), taxonomy.Label));
+            options.Add(new NpOption(AuditObjectTypes.Term(taxonomy.Name), translator[taxonomy.Label]));
         }
 
-        options.Add(new NpOption(AuditObjectTypes.Comment, "评论"));
-        options.Add(new NpOption(AuditObjectTypes.Media, "媒体"));
-        options.Add(new NpOption(AuditObjectTypes.User, "用户"));
-        options.Add(new NpOption(AuditObjectTypes.Role, "角色"));
-        options.Add(new NpOption(AuditObjectTypes.Theme, "主题"));
-        options.Add(new NpOption(AuditObjectTypes.Plugin, "插件"));
-        options.Add(new NpOption(AuditObjectTypes.Settings, "设置"));
+        options.Add(new NpOption(AuditObjectTypes.Comment, translator["评论"]));
+        options.Add(new NpOption(AuditObjectTypes.Media, translator["媒体"]));
+        options.Add(new NpOption(AuditObjectTypes.User, translator["用户"]));
+        options.Add(new NpOption(AuditObjectTypes.Role, translator["角色"]));
+        options.Add(new NpOption(AuditObjectTypes.Theme, translator["主题"]));
+        options.Add(new NpOption(AuditObjectTypes.Plugin, translator["插件"]));
+        options.Add(new NpOption(AuditObjectTypes.Settings, translator["设置"]));
         return options;
     }
 
-    private static IReadOnlyList<NpOption> UserOptions(IReadOnlyList<AuditActor> actors) =>
-        [.. actors.Select(static a => new NpOption((a.UserId ?? 0).ToString(CultureInfo.InvariantCulture), a.UserId is null ? "系统" : a.UserName))];
+    private static IReadOnlyList<NpOption> UserOptions(IReadOnlyList<AuditActor> actors, ITranslator translator) =>
+        [.. actors.Select(a => new NpOption((a.UserId ?? 0).ToString(CultureInfo.InvariantCulture), a.UserId is null ? translator["系统"] : a.UserName))];
 
-    private static string UserLabel(IReadOnlyList<AuditActor> actors, long userId) =>
+    private static string UserLabel(IReadOnlyList<AuditActor> actors, long userId, ITranslator translator) =>
         userId == 0
-            ? "系统"
+            ? translator["系统"]
             : actors.FirstOrDefault(a => a.UserId == userId)?.UserName ?? userId.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>详情里形如 <c>{字段: {before, after}}</c> 的部分摊成改动表；其它形状只在原始 JSON 里看。</summary>
-    private static List<AuditDiffRow> Diff(AuditEntry entry)
+    private static List<AuditDiffRow> Diff(AuditEntry entry, ITranslator translator)
     {
         if (entry.Details is not { ValueKind: JsonValueKind.Object } details)
         {
@@ -337,7 +339,7 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
                 continue;
             }
 
-            rows.Add(new AuditDiffRow(property.Name, FieldLabel(property.Name), Scalar(before), Scalar(after)));
+            rows.Add(new AuditDiffRow(property.Name, FieldLabel(property.Name, translator), Scalar(before), Scalar(after)));
         }
 
         return rows;
@@ -350,29 +352,29 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
         _ => value.GetRawText(),
     };
 
-    private static string FieldLabel(string field) => field switch
+    private static string FieldLabel(string field, ITranslator translator) => field switch
     {
-        "title" => "标题",
-        "slug" => "固定链接",
-        "excerpt" => "摘要",
-        "body" => "正文",
-        "status" => "状态",
-        "template" => "模板",
-        "locale" => "语言",
-        "authorId" => "作者",
-        "parentId" => "父级",
-        "featuredMediaId" => "特色图",
-        "sortOrder" => "排序",
-        "name" => "名称",
-        "description" => "说明",
-        "userName" => "登录名",
-        "email" => "邮箱",
-        "displayName" => "显示名",
-        "bio" => "简介",
-        "avatarMediaId" => "头像",
-        "isLockedOut" => "锁定",
-        "authorName" => "作者名",
-        "theme" => "主题",
+        "title" => translator["标题"],
+        "slug" => translator["固定链接"],
+        "excerpt" => translator["摘要"],
+        "body" => translator["正文"],
+        "status" => translator["状态"],
+        "template" => translator["模板"],
+        "locale" => translator["语言"],
+        "authorId" => translator["作者"],
+        "parentId" => translator["父级"],
+        "featuredMediaId" => translator["特色图"],
+        "sortOrder" => translator["排序"],
+        "name" => translator["名称"],
+        "description" => translator["说明"],
+        "userName" => translator["登录名"],
+        "email" => translator["邮箱"],
+        "displayName" => translator["显示名"],
+        "bio" => translator["简介"],
+        "avatarMediaId" => translator["头像"],
+        "isLockedOut" => translator["锁定"],
+        "authorName" => translator["作者名"],
+        "theme" => translator["主题"],
         _ => field,
     };
 
@@ -396,13 +398,13 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
     {
         var today = clock.Now.Date;
         var days = (today - day).Days;
-        var date = day.ToString("M 月 d 日", CultureInfo.InvariantCulture);
+        var date = day.ToString(translator["M 月 d 日"], CultureInfo.InvariantCulture);
         return days switch
         {
-            0 => "今天 · " + date,
-            1 => "昨天 · " + date,
+            0 => translator["今天 · {0}", date],
+            1 => translator["昨天 · {0}", date],
             _ when day.Year == today.Year => date,
-            _ => day.ToString("yyyy 年 M 月 d 日", CultureInfo.InvariantCulture),
+            _ => day.ToString(translator["yyyy 年 M 月 d 日"], CultureInfo.InvariantCulture),
         };
     }
 

@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NetPress.Admin.Components.Shared;
 using NetPress.Admin.Services;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -56,6 +57,7 @@ public static class AccountActionEndpoints
         ICapabilityChecker checker,
         IUserDirectory users,
         AccountService account,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true || current.Id is not { } userId)
@@ -73,7 +75,7 @@ public static class AccountActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            await DoneAsync(http, ajax, returnUrl, Fail("表单已过期，请刷新页面。"), cancellationToken);
+            await DoneAsync(http, ajax, returnUrl, Fail(translator["表单已过期，请刷新页面。"]), translator, cancellationToken);
             return;
         }
 
@@ -82,8 +84,8 @@ public static class AccountActionEndpoints
         if (action.StartsWith(Revoke, StringComparison.Ordinal))
         {
             result = long.TryParse(action[Revoke.Length..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0
-                ? await tokens.RevokeAsync(id, userId, cancellationToken) ? Ok("已吊销令牌。") : Fail("这个令牌已不存在。")
-                : Fail("没有选中任何项。");
+                ? await tokens.RevokeAsync(id, userId, cancellationToken) ? Ok(translator["已吊销令牌。"]) : Fail(translator["这个令牌已不存在。"])
+                : Fail(translator["没有选中任何项。"]);
         }
         else if (action == RevokeAll)
         {
@@ -96,49 +98,49 @@ public static class AccountActionEndpoints
                 }
             }
 
-            result = count > 0 ? Ok("已吊销全部令牌。") : Fail("没有可吊销的令牌。");
+            result = count > 0 ? Ok(translator["已吊销全部令牌。"]) : Fail(translator["没有可吊销的令牌。"]);
         }
         else if (action == DestroySessions)
         {
-            result = await SessionsAsync(http, form, checker, users, userId, cancellationToken);
+            result = await SessionsAsync(http, form, checker, users, userId, translator, cancellationToken);
         }
         else if (action == CreateToken && ajax)
         {
-            result = await CreateAsync(http, form, account, cancellationToken);
+            result = await CreateAsync(http, form, account, translator, cancellationToken);
         }
         else
         {
-            result = Fail("不认识的操作。");
+            result = Fail(translator["不认识的操作。"]);
         }
 
-        await DoneAsync(http, ajax, returnUrl, result, cancellationToken);
+        await DoneAsync(http, ajax, returnUrl, result, translator, cancellationToken);
     }
 
     /// <summary>注销登录：自己——换安全戳、保留当前浏览器（「您已成功注销除此之外的所有会话。」）；别人——要 <c>users:edit</c>（「已成功注销 某某 的会话。」）。</summary>
-    private static async Task<AccountActionResponse> SessionsAsync(HttpContext http, IFormCollection form, ICapabilityChecker checker, IUserDirectory users, long userId, CancellationToken cancellationToken)
+    private static async Task<AccountActionResponse> SessionsAsync(HttpContext http, IFormCollection form, ICapabilityChecker checker, IUserDirectory users, long userId, ITranslator translator, CancellationToken cancellationToken)
     {
         var target = long.TryParse(form["userId"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var other) && other > 0 ? other : userId;
         if (target != userId && !await checker.HasAsync(http.User, Capabilities.UsersEdit, cancellationToken))
         {
-            return Fail("没有权限。");
+            return Fail(translator["没有权限。"]);
         }
 
         var user = await users.GetAsync(target, cancellationToken);
         if (user is null || !await AdminSessions.DestroyAsync(http, target))
         {
-            return Fail("这个用户已不存在。");
+            return Fail(translator["这个用户已不存在。"]);
         }
 
-        return Ok(target == userId ? "您已成功注销除此之外的所有会话。" : $"已成功注销 {user.DisplayName} 的会话。");
+        return Ok(target == userId ? translator["您已成功注销除此之外的所有会话。"] : translator["已成功注销 {0} 的会话。", user.DisplayName]);
     }
 
     /// <summary>就地新建令牌：校验同页面表单；成了回明文与画好的那一行。</summary>
-    private static async Task<AccountActionResponse> CreateAsync(HttpContext http, IFormCollection form, AccountService account, CancellationToken cancellationToken)
+    private static async Task<AccountActionResponse> CreateAsync(HttpContext http, IFormCollection form, AccountService account, ITranslator translator, CancellationToken cancellationToken)
     {
         var outcome = await account.CreateTokenAsync(AccountService.ParseToken(form), cancellationToken);
         if (outcome is not AccountOutcome.TokenCreated created)
         {
-            return Fail(outcome is AccountOutcome.Invalid { Errors.Count: > 0 } invalid ? invalid.Errors[0] : "没有建成。");
+            return Fail(outcome is AccountOutcome.Invalid { Errors.Count: > 0 } invalid ? invalid.Errors[0] : translator["没有建成。"]);
         }
 
         var row = (await account.TokenRowsAsync(cancellationToken)).FirstOrDefault(r => r.Token.Id == created.Created.Token.Id);
@@ -153,7 +155,7 @@ public static class AccountActionEndpoints
         return new AccountActionResponse { Ok = true, Name = created.Created.Token.Name, Secret = created.Created.Secret, Row = html };
     }
 
-    private static async Task DoneAsync(HttpContext http, bool ajax, string returnUrl, AccountActionResponse result, CancellationToken cancellationToken)
+    private static async Task DoneAsync(HttpContext http, bool ajax, string returnUrl, AccountActionResponse result, ITranslator translator, CancellationToken cancellationToken)
     {
         if (ajax)
         {
@@ -166,11 +168,11 @@ public static class AccountActionEndpoints
 
         if (result.Ok)
         {
-            AdminFlash.Success(http.Response, result.Message ?? "已完成。");
+            AdminFlash.Success(http.Response, result.Message ?? translator["已完成。"]);
         }
         else
         {
-            AdminFlash.Error(http.Response, result.Error ?? "没有做成。");
+            AdminFlash.Error(http.Response, result.Error ?? translator["没有做成。"]);
         }
 
         http.Response.Redirect(returnUrl);

@@ -1,10 +1,10 @@
 @* 「显示选项」（WordPress #screen-meta）：从管理栏下沿垂下来的标签，点开是一块白底面板（列的开关、每页条数…）。
    放进外壳的页头插槽里（后台用 SectionContent 填 AdminSections.ScreenMeta）。没有 JS 时面板默认收着、标签不起作用。渲染方式：增强。 *@
-<div class="np-screen-meta" id="@Id" hidden aria-label="@Label" data-np-slide>
+<div class="np-screen-meta" id="@Id" hidden aria-label="@LabelText" data-np-slide>
   @ChildContent
 </div>
 <div class="np-screen-meta-links">
-  <button type="button" class="np-screen-meta-toggle" data-np-toggle="@Id" data-np-toggle-group="np-screen-meta" aria-controls="@Id" aria-expanded="false">@Label<NpIcon Name="caret-down" Size="20" Filled /></button>
+  <button type="button" class="np-screen-meta-toggle" data-np-toggle="@Id" data-np-toggle-group="np-screen-meta" aria-controls="@Id" aria-expanded="false">@LabelText<NpIcon Name="caret-down" Size="20" Filled /></button>
 </div>
 
 @code {
@@ -12,11 +12,16 @@
     [Parameter]
     public string Id { get; set; } = "np-screen-options";
 
-    /// <summary>标签文字。</summary>
+    /// <summary>标签文字；留空取组件库自带的文案。</summary>
     [Parameter]
-    public string Label { get; set; } = "显示选项";
+    public string Label { get; set; } = "";
 
     /// <summary>面板内容（通常是一张 GET 或 POST 表单）。</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
+
+    private string LabelText => string.IsNullOrEmpty(Label) ? Text["screenOptions"] : Label;
 }

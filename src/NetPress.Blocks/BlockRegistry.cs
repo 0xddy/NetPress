@@ -81,35 +81,35 @@ public sealed partial class BlockRegistry : IBlockRegistry, IFreezableRegistry, 
         EnsureOpen();
         if (!IsValidName(definition.Name))
         {
-            throw new ArgumentException($"区块名「{definition.Name}」不合法：要写成「命名空间/名字」，小写字母开头；命名空间可含点与连字符（插件 ID 可直接用），名字只能含小写字母、数字、连字符", nameof(definition));
+            throw new ArgumentException($"区块名「{definition.Name}」不合法：要写成「命名空间/名字」，小写字母开头；命名空间可含点与连字符（插件 ID 可直接用），名字只能含小写字母、数字、连字符", nameof(definition));  // i18n: ignore
         }
 
         if (string.IsNullOrWhiteSpace(definition.Title))
         {
-            throw new ArgumentException($"区块「{definition.Name}」没有标题", nameof(definition));
+            throw new ArgumentException($"区块「{definition.Name}」没有标题", nameof(definition));  // i18n: ignore
         }
 
         if (definition.Version < 1)
         {
-            throw new ArgumentException($"区块「{definition.Name}」的版本要 ≥ 1", nameof(definition));
+            throw new ArgumentException($"区块「{definition.Name}」的版本要 ≥ 1", nameof(definition));  // i18n: ignore
         }
 
         var duplicateAttribute = definition.Attributes.GroupBy(static a => a.Name, StringComparer.Ordinal).FirstOrDefault(static g => g.Count() > 1);
         if (duplicateAttribute is not null)
         {
-            throw new ArgumentException($"区块「{definition.Name}」的属性「{duplicateAttribute.Key}」声明了两次", nameof(definition));
+            throw new ArgumentException($"区块「{definition.Name}」的属性「{duplicateAttribute.Key}」声明了两次", nameof(definition));  // i18n: ignore
         }
 
         foreach (var attribute in definition.Attributes)
         {
             if (!AttributePattern().IsMatch(attribute.Name))
             {
-                throw new ArgumentException($"区块「{definition.Name}」的属性名「{attribute.Name}」不合法：小写字母开头，只能含字母、数字、下划线", nameof(definition));
+                throw new ArgumentException($"区块「{definition.Name}」的属性名「{attribute.Name}」不合法：小写字母开头，只能含字母、数字、下划线", nameof(definition));  // i18n: ignore
             }
 
             if (attribute.Type == BlockAttributeType.Enum && attribute.Values.Count == 0)
             {
-                throw new ArgumentException($"区块「{definition.Name}」的枚举属性「{attribute.Name}」没有取值", nameof(definition));
+                throw new ArgumentException($"区块「{definition.Name}」的枚举属性「{attribute.Name}」没有取值", nameof(definition));  // i18n: ignore
             }
         }
 
@@ -118,18 +118,18 @@ public sealed partial class BlockRegistry : IBlockRegistry, IFreezableRegistry, 
             var content = definition.Content.Attribute is { } attributeName ? definition.Attribute(attributeName) : null;
             if (content is null || content.Type != BlockAttributeType.RichText)
             {
-                throw new ArgumentException($"区块「{definition.Name}」的内容属性「{definition.Content.Attribute}」必须是一个已声明的 richtext 属性", nameof(definition));
+                throw new ArgumentException($"区块「{definition.Name}」的内容属性「{definition.Content.Attribute}」必须是一个已声明的 richtext 属性", nameof(definition));  // i18n: ignore
             }
         }
 
         if (definition.Render.Kind == BlockRenderKind.Renderer && definition.Render.RendererType is not { } type)
         {
-            throw new ArgumentException($"区块「{definition.Name}」声明了 C# 渲染器但没有给类型", nameof(definition));
+            throw new ArgumentException($"区块「{definition.Name}」声明了 C# 渲染器但没有给类型", nameof(definition));  // i18n: ignore
         }
 
         if (_byName.TryGetValue(definition.Name, out var existing))
         {
-            throw new InvalidOperationException($"区块「{definition.Name}」已由 {existing.PluginId} 登记");
+            throw new InvalidOperationException($"区块「{definition.Name}」已由 {existing.PluginId} 登记");  // i18n: ignore
         }
 
         var stored = definition with { PluginId = pluginId };
@@ -141,7 +141,7 @@ public sealed partial class BlockRegistry : IBlockRegistry, IFreezableRegistry, 
     {
         if (IsFrozen)
         {
-            throw new InvalidOperationException("区块注册表已冻结，只能在 Shell 构建期（Plugin.Configure）登记或移除");
+            throw new InvalidOperationException("区块注册表已冻结，只能在 Shell 构建期（Plugin.Configure）登记或移除");  // i18n: ignore
         }
     }
 

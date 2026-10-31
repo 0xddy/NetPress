@@ -8,13 +8,18 @@
   var comment = Row.Comment;
   var id = comment.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
   var post = comment.ContentId.ToString(System.Globalization.CultureInfo.InvariantCulture);
-  var name = Row.AuthorName ?? "（未填名字）";
+  var name = Row.AuthorName ?? T["（未填名字）"];
+  var replyTo = Row.ReplyToName is null
+    ? null
+    : Row.ReplyToUrl is { } parentUrl
+      ? "<a href=\"" + WebUtility.HtmlEncode(parentUrl) + "\">" + WebUtility.HtmlEncode(Row.ReplyToName) + "</a>"
+      : WebUtility.HtmlEncode(Row.ReplyToName);
   var pending = comment.Status == global::NetPress.Comments.CommentStatus.Pending;
   var lead = Row.Actions.Where(static a => a.Key is "approve" or "unapprove").ToList();
   var rest = Row.Actions.Where(static a => a.Key is not "approve" and not "unapprove").ToList();
 }
 <tr id="@("comment-" + id)" class="@(pending ? "is-warn is-unapproved" : null)" data-np-comment="@id" data-np-post="@post" data-np-status="@comment.Status">
-  <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@comment.Id" form="np-actions" aria-label="@("选择" + name + "的评论")" /></th>
+  <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@comment.Id" form="np-actions" aria-label="@T["选择{0}的评论", name]" /></th>
   <td class="pg-comments__col-author">
     <NpAvatar Name="@Row.AuthorName" class="np-avatar--square pg-comments__avatar" />
     <strong class="pg-comments__name">@name</strong><br />
@@ -32,16 +37,9 @@
     }
   </td>
   <td class="pg-comments__col-comment">
-    @if (Row.ReplyToName is not null)
+    @if (replyTo is not null)
     {
-      <div class="pg-comments__to">@("回复给 ")@if (Row.ReplyToUrl is { } parentUrl)
-        {
-          <a href="@parentUrl">@Row.ReplyToName</a>
-        }
-        else
-        {
-          @Row.ReplyToName
-        }。</div>
+      <div class="pg-comments__to">@((MarkupString)T["回复给 {0}。", replyTo])</div>
     }
     <div class="pg-comments__text">@((MarkupString)Paragraphs(comment.Body))</div>
     @if (Row.Inline)
@@ -55,9 +53,9 @@
       }
       @if (Row.Inline)
       {
-        <span class="pg-comments__act pg-comments__act--reply"><a href="@Row.ReplyUrl" data-np-comment-inline="replyto" aria-expanded="false" aria-label="回复此评论">回复</a></span>
-        <span class="pg-comments__act pg-comments__act--quickedit np-hide-if-no-js"><button type="button" data-np-comment-inline="edit" aria-expanded="false" aria-label="快速编辑此评论">快速编辑</button></span>
-        <span class="pg-comments__act pg-comments__act--edit"><a href="@Row.EditUrl" aria-label="编辑此评论">编辑</a></span>
+        <span class="pg-comments__act pg-comments__act--reply"><a href="@Row.ReplyUrl" data-np-comment-inline="replyto" aria-expanded="false" aria-label="@T["回复此评论"]">@T["回复"]</a></span>
+        <span class="pg-comments__act pg-comments__act--quickedit np-hide-if-no-js"><button type="button" data-np-comment-inline="edit" aria-expanded="false" aria-label="@T["快速编辑此评论"]">@T["快速编辑"]</button></span>
+        <span class="pg-comments__act pg-comments__act--edit"><a href="@Row.EditUrl" aria-label="@T["编辑此评论"]">@T["编辑"]</a></span>
       }
       @foreach (var action in rest)
       {
@@ -83,11 +81,11 @@
         }
         @if (Row.ContentUrl is not null)
         {
-          <a class="pg-comments__post-view" href="@Row.ContentUrl" target="_blank" rel="noopener" data-enhance-nav="false">查看文章</a>
+          <a class="pg-comments__post-view" href="@Row.ContentUrl" target="_blank" rel="noopener" data-enhance-nav="false">@T["查看文章"]</a>
         }
         <span class="pg-comments__count" data-np-post-count="@post">
-          <a class="np-comment-count" href="@Row.ContentFilterUrl"><span class="np-comment-count__num" aria-hidden="true" data-np-count="approved">@Row.ContentApproved</span><span class="np-sr" data-np-count-sr="approved">@(Row.ContentApproved + " 条已批准的评论")</span></a>
-          <a class="np-comment-count__pending" href="@Row.ContentPendingUrl" hidden="@(Row.ContentPending == 0)"><span aria-hidden="true" data-np-count="pending">@Row.ContentPending</span><span class="np-sr" data-np-count-sr="pending">@(Row.ContentPending + " 条待审评论")</span></a>
+          <a class="np-comment-count" href="@Row.ContentFilterUrl"><span class="np-comment-count__num" aria-hidden="true" data-np-count="approved">@Row.ContentApproved</span><span class="np-sr" data-np-count-sr="approved">@T["{0} 条已批准的评论", Row.ContentApproved]</span></a>
+          <a class="np-comment-count__pending" href="@Row.ContentPendingUrl" hidden="@(Row.ContentPending == 0)"><span aria-hidden="true" data-np-count="pending">@Row.ContentPending</span><span class="np-sr" data-np-count-sr="pending">@T["{0} 条待审评论", Row.ContentPending]</span></a>
         </span>
       </div>
     }

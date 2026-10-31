@@ -14,6 +14,7 @@ using NetPress.Jobs;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Menus;
@@ -79,6 +80,8 @@ public sealed partial class ShellFixture
         var mail = Path.Combine(temporary ?? Path.Combine(Path.GetTempPath(), "netpress-tests"), "mail-" + Guid.NewGuid().ToString("N"));
         // 主题包的安装根同样每个站点一个临时目录（装主题不会写进仓库的 themes/），用完删掉
         var themeInstalls = Path.Combine(temporary ?? Path.Combine(Path.GetTempPath(), "netpress-tests"), "themes-" + Guid.NewGuid().ToString("N"));
+        // 站点自己的翻译表目录（{域}-{语言}.po）同样每个站点一个，测试往里放文件就能盖过程序集自带的译文
+        var languages = Path.Combine(temporary ?? Path.Combine(Path.GetTempPath(), "netpress-tests"), "languages-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
         var connectionString = $"Data Source={databasePath}";
 
@@ -121,6 +124,7 @@ public sealed partial class ShellFixture
                     .AddNetPressMail(m => m.PickupDirectory = mail)
                     // 测试里的附件下载允许指向本机（E2E 的宿主就在 127.0.0.1）
                     .AddNetPressTransfer(t => t.AllowPrivateAddresses = true)
+                    .AddNetPressLocalization(l => l.LanguagesDirectory = languages)
                     .AddNetPressApi()
                     .AddNetPressAdmin();
                 if (options.ThemesPath is { } themes)
@@ -142,6 +146,7 @@ public sealed partial class ShellFixture
         site.TemporaryDirectory = temporary;
         site.ThemeInstallDirectory = themeInstalls;
         site.MailDirectory = mail;
+        site.LanguagesDirectory = languages;
         site.DatabasePath = databasePath;
         return site;
     }
@@ -202,6 +207,9 @@ public sealed partial class TestSite
     /// <summary>邮件投递目录：站点里发的每封邮件都写成这里的一个 .eml 文件（测试据此断言收到了什么）。</summary>
     public string? MailDirectory { get; internal set; }
 
+    /// <summary>站点自己的翻译表目录（<c>{域}-{语言}.po</c>，盖过程序集与插件自带的）；用完删掉。</summary>
+    public string? LanguagesDirectory { get; internal set; }
+
     private void DisposeStack()
     {
         _scope?.Dispose();
@@ -216,6 +224,18 @@ public sealed partial class TestSite
             try
             {
                 Directory.Delete(mailDirectory, recursive: true);
+            }
+            catch (IOException)
+            {
+                // 留着也无妨
+            }
+        }
+
+        if (LanguagesDirectory is { } languages && Directory.Exists(languages))
+        {
+            try
+            {
+                Directory.Delete(languages, recursive: true);
             }
             catch (IOException)
             {

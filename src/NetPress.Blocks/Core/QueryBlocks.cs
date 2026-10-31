@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
@@ -78,7 +79,7 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         });
         if (attrs.Taxonomy is { Length: > 0 } taxonomy && attrs.Terms is { Length: > 0 } terms)
         {
-            var slugs = terms.Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var slugs = terms.Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);  // i18n: ignore
             if (slugs.Length > 0)
             {
                 query = query.InTerms(taxonomy.Trim(), slugs);
@@ -233,7 +234,7 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
             return Html.Empty;
         }
 
-        var text = PostData.Excerpt(content, Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000));
+        var text = PostData.Excerpt(content, Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000), PostData.Translator(context.Services));
         if (text.Length == 0)
         {
             return Html.Empty;
@@ -333,8 +334,10 @@ internal static partial class PostData
     /// <summary>上下文里放查询循环当前那篇（<see cref="Content"/>）的键，免得每个区块再查一次。</summary>
     internal const string ContentKey = "netpress.content";
 
-    /// <summary>受密码保护的内容不给摘要（照 WordPress 中文版的说法）。</summary>
-    internal const string ProtectedExcerpt = "无法提供摘要。这是一篇受保护的文章。";
+    /// <summary>取翻译器：容器里没有翻译子系统（脱离 Shell 渲染）时用原文翻译器兜底。</summary>
+    /// <param name="services">服务。</param>
+    /// <returns>翻译器。</returns>
+    internal static ITranslator Translator(IServiceProvider services) => services.GetService<ITranslator>() ?? I18n.Source;
 
     /// <summary>查询循环里每一篇的上下文。</summary>
     internal static Dictionary<string, object?> ContextFor(Content content) => new(StringComparer.Ordinal)
@@ -437,11 +440,16 @@ internal static partial class PostData
     }
 
     /// <summary>摘要：写了用写的；没写从正文的文字截 <paramref name="length"/> 个字；受密码保护的给一句说明。</summary>
-    internal static string Excerpt(Content content, int length)
+    /// <param name="content">内容。</param>
+    /// <param name="length">截多少字。</param>
+    /// <param name="translator">翻译器。</param>
+    /// <returns>摘要。</returns>
+    internal static string Excerpt(Content content, int length, ITranslator translator)
     {
         if (!string.IsNullOrEmpty(content.Password))
         {
-            return ProtectedExcerpt;
+            // 受密码保护的内容不给摘要（照 WordPress 中文版的说法）
+            return translator["无法提供摘要。这是一篇受保护的文章。"];
         }
 
         if (!string.IsNullOrWhiteSpace(content.Excerpt))

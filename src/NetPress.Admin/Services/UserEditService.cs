@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
+using NetPress.Localization;
 using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Routing;
@@ -124,6 +125,7 @@ public abstract record UserEditOutcome
 /// <param name="site">站点信息。</param>
 /// <param name="mailer">发信（新用户的「你的账户」邮件）。</param>
 /// <param name="general">常规选项（新用户默认角色）。</param>
+/// <param name="translator">翻译器。</param>
 public sealed class UserEditService(
     IUserDirectory users,
     IRoleDirectory roles,
@@ -132,7 +134,8 @@ public sealed class UserEditService(
     IPermalinkRouter permalinks,
     ISiteInfo site,
     IMailer mailer,
-    IGeneralSettings general)
+    IGeneralSettings general,
+    ITranslator translator)
 {
     private GeneralSettings? _general;
 
@@ -235,12 +238,12 @@ public sealed class UserEditService(
         var fieldErrors = new Dictionary<string, string>(StringComparer.Ordinal);
         if (existing is null && input.UserName.Length == 0)
         {
-            fieldErrors["userName"] = "填登录名。";
+            fieldErrors["userName"] = translator["填登录名。"];
         }
 
         if (input.Email.Length == 0)
         {
-            fieldErrors["email"] = "填邮箱。";
+            fieldErrors["email"] = translator["填邮箱。"];
         }
 
         string? password = null;
@@ -250,11 +253,11 @@ public sealed class UserEditService(
             var confirm = Text(form, "passwordConfirm");
             if (password is null)
             {
-                fieldErrors["password"] = "设一个密码。";
+                fieldErrors["password"] = translator["设一个密码。"];
             }
             else if (password != confirm)
             {
-                fieldErrors["passwordConfirm"] = "两次输入不一致。";
+                fieldErrors["passwordConfirm"] = translator["两次输入不一致。"];
             }
         }
 
@@ -285,7 +288,7 @@ public sealed class UserEditService(
             var result = await users.SaveAsync(draft, password, cancellationToken);
             if (result.Vetoed || result.User is null)
             {
-                return new UserEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : ["没有保存。"], fieldErrors);
+                return new UserEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["没有保存。"]], fieldErrors);
             }
 
             var saved = result.User;
@@ -294,7 +297,7 @@ public sealed class UserEditService(
                 var changed = await users.SetRolesAsync(saved.Id, wanted, cancellationToken);
                 if (changed.Vetoed || changed.User is null)
                 {
-                    return new UserEditOutcome.Invalid(changed.Messages.Count > 0 ? changed.Messages : ["没有改成这些角色。"], fieldErrors);
+                    return new UserEditOutcome.Invalid(changed.Messages.Count > 0 ? changed.Messages : [translator["没有改成这些角色。"]], fieldErrors);
                 }
 
                 saved = changed.User;
@@ -305,15 +308,15 @@ public sealed class UserEditService(
                 await NotifyNewUserAsync(saved, cancellationToken);
             }
 
-            return new UserEditOutcome.Saved(saved, existing is null ? "已添加。" : "已保存。");
+            return new UserEditOutcome.Saved(saved, existing is null ? translator["已添加。"] : translator["已保存。"]);
         }
         catch (UserConflictException)
         {
-            return new UserEditOutcome.Invalid(["这个用户刚被人改过，重新打开再试。"], fieldErrors);
+            return new UserEditOutcome.Invalid([translator["这个用户刚被人改过，重新打开再试。"]], fieldErrors);
         }
         catch (UserNotFoundException)
         {
-            return new UserEditOutcome.Invalid(["这个用户已不存在。"], fieldErrors);
+            return new UserEditOutcome.Invalid([translator["这个用户已不存在。"]], fieldErrors);
         }
         catch (UserException exception)
         {
@@ -339,18 +342,18 @@ public sealed class UserEditService(
 
         if (principal.GetUserId() == existing.Id)
         {
-            return new UserEditOutcome.Invalid(["改自己的密码在「我的账户」里。"], Empty);
+            return new UserEditOutcome.Invalid([translator["改自己的密码在「我的账户」里。"]], Empty);
         }
 
         var fieldErrors = new Dictionary<string, string>(StringComparer.Ordinal);
         var password = Text(form, "newPassword");
         if (password is null)
         {
-            fieldErrors["newPassword"] = "填新密码。";
+            fieldErrors["newPassword"] = translator["填新密码。"];
         }
         else if (password != Text(form, "newPasswordConfirm"))
         {
-            fieldErrors["newPasswordConfirm"] = "两次输入不一致。";
+            fieldErrors["newPasswordConfirm"] = translator["两次输入不一致。"];
         }
 
         if (fieldErrors.Count > 0)
@@ -360,8 +363,8 @@ public sealed class UserEditService(
 
         var result = await users.SetPasswordAsync(existing.Id, password!, cancellationToken);
         return result.Vetoed || result.User is null
-            ? new UserEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : ["没有改密码。"], fieldErrors)
-            : new UserEditOutcome.Saved(result.User, "已重置密码。");
+            ? new UserEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["没有改密码。"]], fieldErrors)
+            : new UserEditOutcome.Saved(result.User, translator["已重置密码。"]);
     }
 
     /// <summary>解锁：要 <c>users:edit</c>。</summary>
@@ -380,10 +383,10 @@ public sealed class UserEditService(
 
         if (!await users.UnlockAsync(existing.Id, cancellationToken))
         {
-            return new UserEditOutcome.Invalid(["这个用户已不存在。"], Empty);
+            return new UserEditOutcome.Invalid([translator["这个用户已不存在。"]], Empty);
         }
 
-        return new UserEditOutcome.Saved(await users.GetAsync(existing.Id, cancellationToken) ?? existing, "已解锁。");
+        return new UserEditOutcome.Saved(await users.GetAsync(existing.Id, cancellationToken) ?? existing, translator["已解锁。"]);
     }
 
     /// <summary>
@@ -400,7 +403,7 @@ public sealed class UserEditService(
 
         var current = site.Current;
         var link = current.Absolute($"/admin/reset-password?uid={user.Id.ToString(CultureInfo.InvariantCulture)}&token={Uri.EscapeDataString(token)}");
-        await mailer.SendAsync(AccountMail.NewUser(current, user, link), cancellationToken);
+        await mailer.SendAsync(AccountMail.NewUser(translator, current, user, link), cancellationToken);
     }
 
     /// <summary>常规选项（一次请求读一遍就够）。</summary>

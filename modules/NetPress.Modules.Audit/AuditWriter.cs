@@ -10,6 +10,7 @@ using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Documents;
 using NetPress.Hooks;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Settings;
 using NetPress.Shells;
@@ -41,6 +42,7 @@ internal static class AuditWriter
             return ValueTask.CompletedTask;
         }
 
+        var translator = Translator(context);
         var content = e.Content;
         var before = e.Before;
         var changes = new JsonObject();
@@ -74,7 +76,7 @@ internal static class AuditWriter
                 ObjectType = AuditObjectTypes.Content(content.Type),
                 ObjectId = Text(content.Id),
                 ObjectTitle = Title(content.Title),
-                Summary = "状态：" + StatusLabel(content.Status),
+                Summary = translator["状态：{0}", StatusLabel(content.Status, translator)],
                 Details = Json(changes),
             });
         }
@@ -91,7 +93,7 @@ internal static class AuditWriter
             ObjectType = AuditObjectTypes.Content(content.Type),
             ObjectId = Text(content.Id),
             ObjectTitle = Title(content.Title),
-            Summary = changes.Count == 0 ? "保存" : "改了：" + Labels(changes),
+            Summary = changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Labels(changes, translator)],
             Details = Json(changes),
         });
     }
@@ -104,13 +106,14 @@ internal static class AuditWriter
             return ValueTask.CompletedTask;
         }
 
+        var translator = Translator(context);
         return WriteAsync(context, new AuditEntryDraft
         {
             Action = AuditActions.Status,
             ObjectType = AuditObjectTypes.Content(e.Content.Type),
             ObjectId = Text(e.Content.Id),
             ObjectTitle = Title(e.Content.Title),
-            Summary = $"状态：{StatusLabel(e.From)} → {StatusLabel(e.To)}",
+            Summary = translator["状态：{0} → {1}", StatusLabel(e.From, translator), StatusLabel(e.To, translator)],
             Details = Json(new JsonObject { ["status"] = Pair(e.From, e.To) }),
         });
     }
@@ -122,45 +125,56 @@ internal static class AuditWriter
             return ValueTask.CompletedTask;
         }
 
+        var translator = Translator(context);
         return WriteAsync(context, new AuditEntryDraft
         {
             Action = AuditActions.Publish,
             ObjectType = AuditObjectTypes.Content(e.Content.Type),
             ObjectId = Text(e.Content.Id),
             ObjectTitle = Title(e.Content.Title),
-            Summary = "已发布",
+            Summary = translator["已发布"],
             Details = Json(new JsonObject { ["publishedAt"] = JsonValue.Create(e.Content.PublishedAt?.ToString("O", CultureInfo.InvariantCulture)) }),
         });
     }
 
-    public static ValueTask ContentDeletedAsync(ContentRef e, HookContext context) =>
-        e.Type == MediaContentType.Name
-            ? ValueTask.CompletedTask
-            : WriteAsync(context, new AuditEntryDraft
-            {
-                Action = AuditActions.Delete,
-                ObjectType = AuditObjectTypes.Content(e.Type),
-                ObjectId = Text(e.Id),
-                Summary = "已彻底删除",
-            });
+    public static ValueTask ContentDeletedAsync(ContentRef e, HookContext context)
+    {
+        if (e.Type == MediaContentType.Name)
+        {
+            return ValueTask.CompletedTask;
+        }
 
-    public static ValueTask ContentRestoredAsync(ContentRestored e, HookContext context) =>
-        WriteAsync(context, new AuditEntryDraft
+        var translator = Translator(context);
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Delete,
+            ObjectType = AuditObjectTypes.Content(e.Type),
+            ObjectId = Text(e.Id),
+            Summary = translator["已彻底删除"],
+        });
+    }
+
+    public static ValueTask ContentRestoredAsync(ContentRestored e, HookContext context)
+    {
+        var translator = Translator(context);
+        return WriteAsync(context, new AuditEntryDraft
         {
             Action = AuditActions.Restore,
             ObjectType = AuditObjectTypes.Content(e.Content.Type),
             ObjectId = Text(e.Content.Id),
             ObjectTitle = Title(e.Content.Title),
-            Summary = "恢复自修订 " + e.Revision.Id.ToString(CultureInfo.InvariantCulture),
+            Summary = translator["恢复自修订 {0}", e.Revision.Id.ToString(CultureInfo.InvariantCulture)],
             Details = Json(new JsonObject
             {
                 ["revisionId"] = JsonValue.Create(e.Revision.Id),
                 ["revisionCreatedAt"] = JsonValue.Create(e.Revision.CreatedAt.ToString("O", CultureInfo.InvariantCulture)),
             }),
         });
+    }
 
     public static ValueTask TermSavedAsync(TermSaved e, HookContext context)
     {
+        var translator = Translator(context);
         var changes = new JsonObject();
         Change(changes, "name", e.Before?.Name, e.Term.Name);
         Change(changes, "slug", e.Before?.Slug, e.Term.Slug);
@@ -172,22 +186,26 @@ internal static class AuditWriter
             ObjectType = AuditObjectTypes.Term(e.Term.Taxonomy),
             ObjectId = Text(e.Term.Id),
             ObjectTitle = e.Term.Name,
-            Summary = e.IsNew ? "新建术语 " + e.Term.Slug : changes.Count == 0 ? "保存" : "改了：" + Labels(changes),
+            Summary = e.IsNew ? translator["新建术语 {0}", e.Term.Slug] : changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Labels(changes, translator)],
             Details = Json(changes),
         });
     }
 
-    public static ValueTask TermDeletedAsync(TermRef e, HookContext context) =>
-        WriteAsync(context, new AuditEntryDraft
+    public static ValueTask TermDeletedAsync(TermRef e, HookContext context)
+    {
+        var translator = Translator(context);
+        return WriteAsync(context, new AuditEntryDraft
         {
             Action = AuditActions.Delete,
             ObjectType = AuditObjectTypes.Term(e.Taxonomy),
             ObjectId = Text(e.Id),
-            Summary = "已删除",
+            Summary = translator["已删除"],
         });
+    }
 
     public static ValueTask UserSavedAsync(UserSaved e, HookContext context)
     {
+        var translator = Translator(context);
         var changes = new JsonObject();
         Change(changes, "userName", e.Before?.UserName, e.User.UserName);
         Change(changes, "email", e.Before?.Email, e.User.Email);
@@ -201,27 +219,28 @@ internal static class AuditWriter
             Action = e.IsNew ? AuditActions.Create : AuditActions.Update,
             ObjectType = AuditObjectTypes.User,
             ObjectId = Text(e.User.Id),
-            ObjectTitle = $"{e.User.DisplayName}（{e.User.UserName}）",
+            ObjectTitle = translator["{0}（{1}）", e.User.DisplayName, e.User.UserName],
             Summary = e.IsNew
-                ? "角色：" + (e.User.Roles.Count == 0 ? "无" : string.Join("、", e.User.Roles))
-                : changes.Count == 0 ? "保存" : "改了：" + Labels(changes),
+                ? translator["角色：{0}", e.User.Roles.Count == 0 ? translator["无"] : Join(e.User.Roles)]
+                : changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Labels(changes, translator)],
             Details = Json(changes),
         });
     }
 
     public static ValueTask UserRolesAsync(UserRolesChanged e, HookContext context)
     {
+        var translator = Translator(context);
         var added = e.User.Roles.Except(e.Before, StringComparer.Ordinal).ToList();
         var removed = e.Before.Except(e.User.Roles, StringComparer.Ordinal).ToList();
         var parts = new List<string>(2);
         if (added.Count > 0)
         {
-            parts.Add("加 " + string.Join("、", added));
+            parts.Add(translator["加 {0}", Join(added)]);
         }
 
         if (removed.Count > 0)
         {
-            parts.Add("去 " + string.Join("、", removed));
+            parts.Add(translator["去 {0}", Join(removed)]);
         }
 
         return WriteAsync(context, new AuditEntryDraft
@@ -229,8 +248,8 @@ internal static class AuditWriter
             Action = AuditActions.Roles,
             ObjectType = AuditObjectTypes.User,
             ObjectId = Text(e.User.Id),
-            ObjectTitle = $"{e.User.DisplayName}（{e.User.UserName}）",
-            Summary = parts.Count == 0 ? "角色未变" : "角色：" + string.Join("，", parts),
+            ObjectTitle = translator["{0}（{1}）", e.User.DisplayName, e.User.UserName],
+            Summary = parts.Count == 0 ? translator["角色未变"] : translator["角色：{0}", JoinComma(parts)],
             Details = Json(new JsonObject
             {
                 ["before"] = new JsonArray([.. e.Before.Select(static r => (JsonNode?)JsonValue.Create(r))]),
@@ -239,30 +258,36 @@ internal static class AuditWriter
         });
     }
 
-    public static ValueTask UserDeletedAsync(UserDeleted e, HookContext context) =>
-        WriteAsync(context, new AuditEntryDraft
+    public static ValueTask UserDeletedAsync(UserDeleted e, HookContext context)
+    {
+        var translator = Translator(context);
+        return WriteAsync(context, new AuditEntryDraft
         {
             Action = AuditActions.Delete,
             ObjectType = AuditObjectTypes.User,
             ObjectId = Text(e.User.Id),
-            ObjectTitle = $"{e.User.DisplayName}（{e.User.UserName}）",
-            Summary = e.ReassignedTo is { } to ? "内容转给用户 " + to.ToString(CultureInfo.InvariantCulture) : "内容一并删除",
+            ObjectTitle = translator["{0}（{1}）", e.User.DisplayName, e.User.UserName],
+            Summary = e.ReassignedTo is { } to ? translator["内容转给用户 {0}", to.ToString(CultureInfo.InvariantCulture)] : translator["内容一并删除"],
         });
+    }
 
-    public static ValueTask SignedInAsync(UserSignedIn e, HookContext context) =>
-        WriteAsync(context, new AuditEntryDraft
+    public static ValueTask SignedInAsync(UserSignedIn e, HookContext context)
+    {
+        var translator = Translator(context);
+        return WriteAsync(context, new AuditEntryDraft
         {
             Action = AuditActions.Login,
             ObjectType = AuditObjectTypes.User,
             ObjectId = Text(e.UserId),
             ObjectTitle = e.UserName,
-            Summary = MethodLabel(e.Method) + "登录",
+            Summary = translator["{0}登录", MethodLabel(e.Method, translator)],
             Details = Json(new JsonObject { ["method"] = JsonValue.Create(e.Method) }),
             // 登录那一刻票据刚签发，当前请求的身份还是匿名，所以动作人直接取钩子参数
             UserId = e.UserId,
             UserName = e.UserName,
             Ip = e.Ip,
         });
+    }
 
     public static ValueTask MediaUploadedAsync(MediaUploaded e, HookContext context) =>
         WriteAsync(context, new AuditEntryDraft
@@ -292,6 +317,7 @@ internal static class AuditWriter
 
     public static ValueTask CommentSavedAsync(CommentSaved e, HookContext context)
     {
+        var translator = Translator(context);
         var changes = new JsonObject();
         Change(changes, "body", e.Before?.Body, e.Comment.Body);
         Change(changes, "authorName", e.Before?.AuthorName, e.Comment.AuthorName);
@@ -302,36 +328,46 @@ internal static class AuditWriter
             ObjectId = Text(e.Comment.Id),
             ObjectTitle = e.Comment.AuthorName,
             Summary = e.IsNew
-                ? $"内容 {e.Comment.ContentId.ToString(CultureInfo.InvariantCulture)} 上的新评论"
-                : changes.Count == 0 ? "保存" : "改了：" + Labels(changes),
+                ? translator["内容 {0} 上的新评论", e.Comment.ContentId.ToString(CultureInfo.InvariantCulture)]
+                : changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Labels(changes, translator)],
             Details = Json(changes),
         });
     }
 
-    public static ValueTask CommentStatusAsync(CommentStatusChanged e, HookContext context) =>
-        e.From is null
-            ? ValueTask.CompletedTask
-            : WriteAsync(context, new AuditEntryDraft
-            {
-                Action = AuditActions.Status,
-                ObjectType = AuditObjectTypes.Comment,
-                ObjectId = Text(e.Comment.Id),
-                ObjectTitle = e.Comment.AuthorName,
-                Summary = $"状态：{e.From} → {e.To}",
-                Details = Json(new JsonObject { ["status"] = Pair(e.From, e.To) }),
-            });
+    public static ValueTask CommentStatusAsync(CommentStatusChanged e, HookContext context)
+    {
+        if (e.From is null)
+        {
+            return ValueTask.CompletedTask;
+        }
 
-    public static ValueTask CommentDeletedAsync(CommentRef e, HookContext context) =>
-        WriteAsync(context, new AuditEntryDraft
+        var translator = Translator(context);
+        return WriteAsync(context, new AuditEntryDraft
+        {
+            Action = AuditActions.Status,
+            ObjectType = AuditObjectTypes.Comment,
+            ObjectId = Text(e.Comment.Id),
+            ObjectTitle = e.Comment.AuthorName,
+            Summary = translator["状态：{0} → {1}", e.From, e.To],
+            Details = Json(new JsonObject { ["status"] = Pair(e.From, e.To) }),
+        });
+    }
+
+    public static ValueTask CommentDeletedAsync(CommentRef e, HookContext context)
+    {
+        var translator = Translator(context);
+        return WriteAsync(context, new AuditEntryDraft
         {
             Action = AuditActions.Delete,
             ObjectType = AuditObjectTypes.Comment,
             ObjectId = Text(e.Id),
-            Summary = "已彻底删除",
+            Summary = translator["已彻底删除"],
         });
+    }
 
     public static ValueTask SettingsChangedAsync(SettingChanged e, HookContext context)
     {
+        var translator = Translator(context);
         var changes = new JsonObject();
         foreach (var name in Names(e.Before).Union(Names(e.After), StringComparer.Ordinal).OrderBy(static n => n, StringComparer.Ordinal))
         {
@@ -342,12 +378,12 @@ internal static class AuditWriter
                 continue;
             }
 
-            changes[name] = IsSecret(name) ? Pair("（已隐去）", "（已改动）") : Pair(before, after);
+            changes[name] = IsSecret(name) ? Pair(translator["（已隐去）"], translator["（已改动）"]) : Pair(before, after);
         }
 
         var summary = e.After is null
-            ? "已删除"
-            : changes.Count == 0 ? "保存" : "改了：" + string.Join("、", changes.Select(static c => c.Key));
+            ? translator["已删除"]
+            : changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Join(changes.Select(static c => c.Key))];
         return WriteAsync(context, new AuditEntryDraft
         {
             Action = AuditActions.Settings,
@@ -364,6 +400,7 @@ internal static class AuditWriter
     {
         try
         {
+            var translator = Translator(context);
             var documents = context.Services.GetService<IDocumentStore<AuditShellSnapshot>>();
             if (documents is null)
             {
@@ -391,7 +428,7 @@ internal static class AuditWriter
                     ObjectType = AuditObjectTypes.Plugin,
                     ObjectId = id,
                     ObjectTitle = id,
-                    Summary = "运行时重建：" + Versions(previous.Version, e.Descriptor.Version),
+                    Summary = translator["运行时重建：{0}", Versions(previous.Version, e.Descriptor.Version)],
                 });
             }
 
@@ -403,7 +440,7 @@ internal static class AuditWriter
                     ObjectType = AuditObjectTypes.Plugin,
                     ObjectId = id,
                     ObjectTitle = id,
-                    Summary = "运行时重建：" + Versions(previous.Version, e.Descriptor.Version),
+                    Summary = translator["运行时重建：{0}", Versions(previous.Version, e.Descriptor.Version)],
                 });
             }
 
@@ -414,8 +451,8 @@ internal static class AuditWriter
                     Action = AuditActions.Theme,
                     ObjectType = AuditObjectTypes.Theme,
                     ObjectId = e.Descriptor.Theme,
-                    ObjectTitle = e.Descriptor.Theme ?? "无主题",
-                    Summary = $"主题：{previous.Theme ?? "无"} → {e.Descriptor.Theme ?? "无"}",
+                    ObjectTitle = e.Descriptor.Theme ?? translator["无主题"],
+                    Summary = translator["主题：{0} → {1}", previous.Theme ?? translator["无"], e.Descriptor.Theme ?? translator["无"]],
                     Details = Json(new JsonObject { ["theme"] = Pair(previous.Theme, e.Descriptor.Theme) }),
                 });
             }
@@ -464,9 +501,18 @@ internal static class AuditWriter
         context.Services.GetService<IHttpContextAccessor>()?.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     private static void Log(HookContext context, Exception exception) =>
-        context.Services.GetService<ILoggerFactory>()?.CreateLogger("NetPress.Audit").LogWarning(exception, "审计日志写入失败：{Message}", exception.Message);
+        context.Services.GetService<ILoggerFactory>()?.CreateLogger("NetPress.Audit").LogWarning(exception, "审计日志写入失败：{Message}", exception.Message);  // i18n: ignore
 
     private static AuditTrail? Trail(HookContext context) => context.Services.GetService<AuditTrail>();
+
+    /// <summary>本次请求的翻译器：记下的那句话按写入时的语言存。</summary>
+    private static ITranslator Translator(HookContext context) => context.Services.GetRequiredService<ITranslator>();
+
+    /// <summary>用顿号把几项连起来（分隔符，不是文案）。</summary>
+    private static string Join(IEnumerable<string> parts) => string.Join("、", parts);  // i18n: ignore
+
+    /// <summary>用逗号把几段连起来（分隔符，不是文案）。</summary>
+    private static string JoinComma(IEnumerable<string> parts) => string.Join("，", parts);  // i18n: ignore
 
     private static void Change(JsonObject into, string field, string? before, string? after)
     {
@@ -495,51 +541,51 @@ internal static class AuditWriter
         return document.RootElement.Clone();
     }
 
-    private static string Labels(JsonObject changes) =>
-        string.Join("、", changes.Select(static c => FieldLabel(c.Key)).Distinct(StringComparer.Ordinal).Take(8));
+    private static string Labels(JsonObject changes, ITranslator translator) =>
+        Join(changes.Select(c => FieldLabel(c.Key, translator)).Distinct(StringComparer.Ordinal).Take(8));
 
-    private static string FieldLabel(string field) => field switch
+    private static string FieldLabel(string field, ITranslator translator) => field switch
     {
-        "title" => "标题",
-        "slug" => "固定链接",
-        "excerpt" => "摘要",
-        "body" => "正文",
-        "status" => "状态",
-        "template" => "模板",
-        "locale" => "语言",
-        "authorId" => "作者",
-        "parentId" => "父级",
-        "featuredMediaId" => "特色图",
-        "sortOrder" => "排序",
-        "name" => "名称",
-        "description" => "说明",
-        "userName" => "登录名",
-        "email" => "邮箱",
-        "displayName" => "显示名",
-        "bio" => "简介",
-        "avatarMediaId" => "头像",
-        "isLockedOut" => "锁定",
-        "authorName" => "作者名",
-        _ when field.StartsWith("terms.", StringComparison.Ordinal) => "分类",
-        _ when field.StartsWith("fields.", StringComparison.Ordinal) => "字段",
+        "title" => translator["标题"],
+        "slug" => translator["固定链接"],
+        "excerpt" => translator["摘要"],
+        "body" => translator["正文"],
+        "status" => translator["状态"],
+        "template" => translator["模板"],
+        "locale" => translator["语言"],
+        "authorId" => translator["作者"],
+        "parentId" => translator["父级"],
+        "featuredMediaId" => translator["特色图"],
+        "sortOrder" => translator["排序"],
+        "name" => translator["名称"],
+        "description" => translator["说明"],
+        "userName" => translator["登录名"],
+        "email" => translator["邮箱"],
+        "displayName" => translator["显示名"],
+        "bio" => translator["简介"],
+        "avatarMediaId" => translator["头像"],
+        "isLockedOut" => translator["锁定"],
+        "authorName" => translator["作者名"],
+        _ when field.StartsWith("terms.", StringComparison.Ordinal) => translator["分类"],
+        _ when field.StartsWith("fields.", StringComparison.Ordinal) => translator["字段"],
         _ => field,
     };
 
-    private static string StatusLabel(string status) => status switch
+    private static string StatusLabel(string status, ITranslator translator) => status switch
     {
-        ContentStatus.Draft => "草稿",
-        ContentStatus.Pending => "待审核",
-        ContentStatus.Scheduled => "定时发布",
-        ContentStatus.Published => "已发布",
-        ContentStatus.Private => "私密",
-        ContentStatus.Trashed => "回收站",
+        ContentStatus.Draft => translator["草稿"],
+        ContentStatus.Pending => translator["待审核"],
+        ContentStatus.Scheduled => translator["定时发布"],
+        ContentStatus.Published => translator["已发布"],
+        ContentStatus.Private => translator["私密"],
+        ContentStatus.Trashed => translator["回收站"],
         _ => status,
     };
 
-    private static string MethodLabel(string method) => method switch
+    private static string MethodLabel(string method, ITranslator translator) => method switch
     {
         SignInMethods.Cookie => "cookie ",
-        SignInMethods.Token => "令牌",
+        SignInMethods.Token => translator["令牌"],
         _ => method + " ",
     };
 

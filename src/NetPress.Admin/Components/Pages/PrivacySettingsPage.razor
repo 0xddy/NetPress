@@ -7,10 +7,10 @@
 @using NetPress.Settings
 @inject SiteOptionsService Options
 @inject NavigationManager Navigation
-<PageTitle>隐私设置 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["隐私设置"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="隐私设置" />
+  <NpPageHeader Title="@T["隐私设置"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -18,13 +18,13 @@
 {
   return;
 }
-<NpPageHeader Title="隐私设置" />
+<NpPageHeader Title="@T["隐私设置"]" />
 @if (Updated && _error is null)
 {
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="设置已保存。" data-np-canonical="@AdminPaths.PrivacySettings" />
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["设置已保存。"]" data-np-canonical="@AdminPaths.PrivacySettings" />
 }
 
-<p class="pg-options__note">选一个页面做本站点的隐私政策，或新建一个。页面的内容由你自己写，发布后才对访客可见。</p>
+<p class="pg-options__note">@T["选一个页面做本站点的隐私政策，或新建一个。页面的内容由你自己写，发布后才对访客可见。"]</p>
 
 <form method="post" @formname="privacy" @onsubmit="SubmitAsync" class="pg-options">
   <AntiforgeryToken />
@@ -34,26 +34,26 @@
   }
 
   <NpSettings>
-    <NpSettingsRow For="np-policy-page" Label="选择隐私政策页面">
+    <NpSettingsRow For="np-policy-page" Label="@T["选择隐私政策页面"]">
       <p class="pg-options__line">
         <NpSelect Id="np-policy-page" Name="policyPageId" Value="@SiteOptionsService.Selected(_policyPageId)" Options="_pages" Error="@_error" />
-        <NpButton Type="submit" name="action" value="@Use">使用此页面</NpButton>
+        <NpButton Type="submit" name="action" value="@Use">@T["使用此页面"]</NpButton>
       </p>
       @if (_policy is { } policy)
       {
         <p class="pg-options__links">
-          <a href="@AdminPaths.ContentEdit(SiteOptionsService.PageType, policy.Id)">编辑</a>
+          <a href="@AdminPaths.ContentEdit(SiteOptionsService.PageType, policy.Id)">@T["编辑"]</a>
           @if (policy.Status == ContentStatus.Published && _url is { Length: > 0 } url)
           {
-            <a href="@url">查看</a>
+            <a href="@url">@T["查看"]</a>
           }
         </p>
       }
     </NpSettingsRow>
-    <NpSettingsRow Label="创建新的隐私政策页面">
+    <NpSettingsRow Label="@T["创建新的隐私政策页面"]">
       <p class="pg-options__line">
-        <NpButton Type="submit" name="action" value="@Create">创建</NpButton>
-        <span class="np-help">建一个草稿页「隐私政策」，带一份初稿，建好就打开它。</span>
+        <NpButton Type="submit" name="action" value="@Create">@T["创建"]</NpButton>
+        <span class="np-help">@T["建一个草稿页「隐私政策」，带一份初稿，建好就打开它。"]</span>
       </p>
     </NpSettingsRow>
   </NpSettings>
@@ -104,7 +104,7 @@
         {
             if (await Options.CreatePolicyPageAsync(cancellationToken) is not { } created)
             {
-                _error = "没有建成，站点上没有「页面」这个内容类型。";
+                _error = T["没有建成，站点上没有「页面」这个内容类型。"];
                 return;
             }
 

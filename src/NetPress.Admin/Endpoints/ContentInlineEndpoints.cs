@@ -9,6 +9,7 @@ using NetPress.Admin.Components.Shared;
 using NetPress.Admin.Services;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -32,6 +33,7 @@ internal static class ContentInlineEndpoints
         ContentEditService edit,
         ContentListService lists,
         ILoggerFactory loggerFactory,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -47,7 +49,7 @@ internal static class ContentInlineEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, new InlineResponse(null, "表单已过期，请刷新页面。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, new InlineResponse(null, translator["表单已过期，请刷新页面。"]), cancellationToken);
             return;
         }
 
@@ -56,7 +58,7 @@ internal static class ContentInlineEndpoints
             || await contents.GetAsync(id, cancellationToken) is not { } existing
             || existing.Type != type.Name)
         {
-            await WriteAsync(http, StatusCodes.Status404NotFound, new InlineResponse(null, "内容不存在。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status404NotFound, new InlineResponse(null, translator["内容不存在。"]), cancellationToken);
             return;
         }
 
@@ -65,19 +67,19 @@ internal static class ContentInlineEndpoints
         {
             var message = outcome switch
             {
-                ContentEditOutcome.Invalid invalid => string.Join("；", invalid.Errors.Concat(invalid.FieldErrors.Values)),
-                ContentEditOutcome.Conflicted conflicted => $"{conflicted.Conflict.Who} 在你打开列表后改过这一项，刷新后再改。",
-                ContentEditOutcome.Denied => "抱歉，您不能编辑这个项目。",
-                _ => "保存更改时发生错误。",
+                ContentEditOutcome.Invalid invalid => string.Join(translator["；"], invalid.Errors.Concat(invalid.FieldErrors.Values)),
+                ContentEditOutcome.Conflicted conflicted => translator["{0} 在你打开列表后改过这一项，刷新后再改。", conflicted.Conflict.Who],
+                ContentEditOutcome.Denied => translator["抱歉，您不能编辑这个项目。"],
+                _ => translator["保存更改时发生错误。"],
             };
-            await WriteAsync(http, StatusCodes.Status200OK, new InlineResponse(null, message.Length > 0 ? message : "保存更改时发生错误。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status200OK, new InlineResponse(null, message.Length > 0 ? message : translator["保存更改时发生错误。"]), cancellationToken);
             return;
         }
 
         var query = ListQuery.Parse(AdminPaths.Local(form["returnUrl"].ToString()) ?? AdminPaths.ContentList(type.Name));
         if (await lists.LoadRowAsync(type, query, saved.Content, cancellationToken) is not { } loaded)
         {
-            await WriteAsync(http, StatusCodes.Status403Forbidden, new InlineResponse(null, "抱歉，您不能编辑这个项目。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status403Forbidden, new InlineResponse(null, translator["抱歉，您不能编辑这个项目。"]), cancellationToken);
             return;
         }
 

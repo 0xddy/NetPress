@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
+using NetPress.Localization;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -20,6 +21,7 @@ namespace NetPress.Admin.Services;
 /// <param name="admin">后台上下文。</param>
 /// <param name="plugins">插件目录（核对主题要求）。</param>
 /// <param name="pluginOptions">插件选项（主题源与插件源是同一组）。</param>
+/// <param name="translator">翻译器。</param>
 /// <param name="installer">主题安装器；没有主题子系统的宿主为 <see langword="null"/>（当成不能装）。</param>
 public sealed class ThemeListService(
     IThemeCatalog catalog,
@@ -28,6 +30,7 @@ public sealed class ThemeListService(
     AdminContext admin,
     IPluginCatalog plugins,
     IOptions<PluginOptions> pluginOptions,
+    ITranslator translator,
     IThemeInstaller? installer = null)
 {
     /// <summary>读一页。</summary>
@@ -72,7 +75,7 @@ public sealed class ThemeListService(
                 continue;
             }
 
-            var incompatible = problem is null ? Incompatible(ThemeRequirementResolver.Resolve(admin.Descriptor, theme.Id, catalog, plugins, enablePlugins)) : null;
+            var incompatible = problem is null ? Incompatible(ThemeRequirementResolver.Resolve(admin.Descriptor, theme.Id, catalog, plugins, enablePlugins), translator) : null;
 
             rows.Add(new ThemeRow(
                 theme.Id,
@@ -99,7 +102,7 @@ public sealed class ThemeListService(
         // 装进安装根、清单却读不出来的（install.json 在、theme.json 缺失或不合法）：目录里没有它，只能从安装记录里认出来
         foreach (var info in installed.Where(i => !ids.Contains(i.Id)))
         {
-            broken.Add(new BrokenThemeRow(info.Id, info.Id, "主题清单 theme.json 缺失或不合法。", canInstall && !chain.Contains(info.Id), null));
+            broken.Add(new BrokenThemeRow(info.Id, info.Id, translator["主题清单 theme.json 缺失或不合法。"], canInstall && !chain.Contains(info.Id), null));
         }
 
         var ordered = rows
@@ -119,15 +122,15 @@ public sealed class ThemeListService(
     /// 卡片与浮层上的不兼容提示（WordPress themes.php 的 notice-error，「此主题未适配您当前的 WordPress 版本。」）：
     /// NetPress 版本不够、必需插件缺失或没启用（没有 <c>site:plugins</c> 时装着没启用的也算）；父主题的问题另走「损坏的主题」。都满足为 <see langword="null"/>。
     /// </summary>
-    private static string? Incompatible(ThemeRequirementResolution resolution)
+    private static string? Incompatible(ThemeRequirementResolution resolution, ITranslator translator)
     {
         var host = resolution.Missing.Any(static m => m.Code == "host-version");
         var plugin = resolution.Missing.Any(static m => m.Code is "plugin-missing" or "plugin-version" or "plugin-inactive");
         return (host, plugin) switch
         {
-            (true, true) => "此主题未适配您当前的 NetPress 版本，而且缺少所需的插件或插件未启用。",
-            (true, false) => "此主题未适配您当前的 NetPress 版本。",
-            (false, true) => "由于缺少所需的插件或插件未启用，因此无法启用此主题。",
+            (true, true) => translator["此主题未适配您当前的 NetPress 版本，而且缺少所需的插件或插件未启用。"],
+            (true, false) => translator["此主题未适配您当前的 NetPress 版本。"],
+            (false, true) => translator["由于缺少所需的插件或插件未启用，因此无法启用此主题。"],
             _ => null,
         };
     }
@@ -156,14 +159,14 @@ public sealed class ThemeListService(
             if (!seen.Add(parent))
             {
                 return parent == theme.Id && path.Count == 1
-                    ? ("此主题指定自己为自己的父主题。请检查 theme.json 的 parent。", null)
-                    : ($"父主题链成环：{string.Join(" → ", path)} → {parent}。", null);
+                    ? (translator["此主题指定自己为自己的父主题。请检查 theme.json 的 parent。"], null)
+                    : (translator["父主题链成环：{0} → {1}。", string.Join(" → ", path), parent], null);
             }
 
             path.Add(parent);
             if (catalog.Find(parent) is not { } found)
             {
-                return ($"缺失父级主题。请安装「{parent}」父级主题。", parent);
+                return (translator["缺失父级主题。请安装「{0}」父级主题。", parent], parent);
             }
 
             parent = found.Parent;

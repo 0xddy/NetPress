@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using NetPress.Admin;
 using NetPress.Api.Models;
 using NetPress.Contents.Fields;
+using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Users;
 
@@ -22,15 +23,15 @@ public static class SettingsPageEndpoints
     public static void Map(RouteGroupBuilder settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        settings.MapGet("/{key}", GetAsync).WithName("GetSettingsPage").WithSummary("某个声明式设置页：标题、说明、字段声明与当前值（要页面声明的能力，缺省 site:settings）");
-        settings.MapPut("/{key}", PutAsync).WithName("UpdateSettingsPage").WithSummary("保存某个声明式设置页：请求体是「字段名 → 值」的对象，按字段类型校验；没声明的属性原样保留");
+        settings.MapGet("/{key}", GetAsync).WithName("GetSettingsPage").WithSummary("某个声明式设置页：标题、说明、字段声明与当前值（要页面声明的能力，缺省 site:settings）");  // i18n: ignore
+        settings.MapPut("/{key}", PutAsync).WithName("UpdateSettingsPage").WithSummary("保存某个声明式设置页：请求体是「字段名 → 值」的对象，按字段类型校验；没声明的属性原样保留");  // i18n: ignore
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, string key, IAdminSettingsRegistry pages, ISettingStore store, ICapabilityChecker checker, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, string key, IAdminSettingsRegistry pages, ISettingStore store, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
     {
         if (pages.Find(key) is not { } page)
         {
-            return Problems.NotFound($"没有「{key}」这个设置页");
+            return Problems.NotFound(translator, translator["没有「{0}」这个设置页", key]);
         }
 
         if (await DeniedAsync(http, page, checker, cancellationToken) is { } denied)
@@ -41,11 +42,11 @@ public static class SettingsPageEndpoints
         return Results.Ok(await DescribeAsync(page, store, cancellationToken));
     }
 
-    private static async Task<IResult> PutAsync(HttpContext http, string key, JsonElement body, IAdminSettingsRegistry pages, ISettingStore store, ICapabilityChecker checker, IFieldTypeRegistry fieldTypes, CancellationToken cancellationToken)
+    private static async Task<IResult> PutAsync(HttpContext http, string key, JsonElement body, IAdminSettingsRegistry pages, ISettingStore store, ICapabilityChecker checker, IFieldTypeRegistry fieldTypes, ITranslator translator, CancellationToken cancellationToken)
     {
         if (pages.Find(key) is not { } page)
         {
-            return Problems.NotFound($"没有「{key}」这个设置页");
+            return Problems.NotFound(translator, translator["没有「{0}」这个设置页", key]);
         }
 
         if (await DeniedAsync(http, page, checker, cancellationToken) is { } denied)
@@ -55,7 +56,7 @@ public static class SettingsPageEndpoints
 
         if (body.ValueKind != JsonValueKind.Object)
         {
-            return Problems.Rejected(["请求体要是「字段名 → 值」的对象"]);
+            return Problems.Rejected(translator, [translator["请求体要是「字段名 → 值」的对象"]]);
         }
 
         var errors = new List<string>();
@@ -72,7 +73,7 @@ public static class SettingsPageEndpoints
             {
                 if (field.Required)
                 {
-                    errors.Add($"「{field.Label}」必填");
+                    errors.Add(translator["「{0}」必填", field.Label]);
                 }
 
                 merged.Remove(field.Name);
@@ -85,7 +86,7 @@ public static class SettingsPageEndpoints
 
         if (errors.Count > 0)
         {
-            return Problems.Rejected(errors);
+            return Problems.Rejected(translator, errors);
         }
 
         using (var document = JsonDocument.Parse(merged.ToJsonString()))

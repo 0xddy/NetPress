@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
 using NetPress.Comments;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Modules.Comments;
@@ -57,12 +58,13 @@ public sealed class CommentsPlugin : Plugin
             var depth = Math.Max((await moderation.SettingsAsync(context.CancellationToken)).ThreadDepth, 1);
             if (await moderation.DepthOfAsync(saving.Draft.ParentId, context.CancellationToken) > depth)
             {
-                saving.Veto("回复太深");
+                var translator = context.Services.GetRequiredService<ITranslator>();
+                saving.Veto(translator["回复太深"]);
             }
         }, id: "thread-depth");
 
         // 侧栏「内容」组的「评论」：只给能审核的人；角标是待审数（Admin.Menu 钩子在组装后挂上）
-        shell.Admin.Menu.Add(AdminMenuIds.Comments, "评论", AdminPath, icon: "comments", group: AdminMenuGroups.Content, order: 600, capability: Capabilities.CommentsModerate);
+        shell.Admin.Menu.Add(AdminMenuIds.Comments, I18n.Mark("评论"), AdminPath, icon: "comments", group: AdminMenuGroups.Content, order: 600, capability: Capabilities.CommentsModerate);
         shell.Hooks.FilterAsync(AdminHooks.Menu, static async (menu, args, context) =>
         {
             if (!args.Capabilities.Contains(Capabilities.CommentsModerate) || AdminMenuEntry.Find(menu, AdminMenuIds.Comments) is not { } entry)

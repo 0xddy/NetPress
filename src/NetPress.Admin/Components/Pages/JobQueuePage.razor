@@ -8,10 +8,10 @@
 @inject JobListService Lists
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>任务队列 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["任务队列"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="任务队列" />
+  <NpPageHeader Title="@T["任务队列"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -19,15 +19,15 @@
 {
   return;
 }
-<NpPageHeader Title="任务队列">
+<NpPageHeader Title="@T["任务队列"]">
   <Actions>
     <form method="post" action="@Endpoints.JobActionEndpoints.JobsPath" class="np-sr" id="np-jobs-run">
       <AntiforgeryToken />
       <input type="hidden" name="action" value="run" />
       <input type="hidden" name="returnUrl" value="@_model.Query.ToString()" />
     </form>
-    <NpButton Href="@_model.Query.With("enqueue", "1", resetPage: false)" Size="NpSize.Sm">入队</NpButton>
-    <NpButton Type="submit" form="np-jobs-run" Size="NpSize.Sm">手动跑一轮</NpButton>
+    <NpButton Href="@_model.Query.With("enqueue", "1", resetPage: false)" Size="NpSize.Sm">@T["入队"]</NpButton>
+    <NpButton Type="submit" form="np-jobs-run" Size="NpSize.Sm">@T["手动跑一轮"]</NpButton>
   </Actions>
 </NpPageHeader>
 
@@ -40,7 +40,7 @@
 </form>
 
 <form method="get" action="@_model.Query.Path" id="np-filters">
-  <section class="np-dataview" aria-label="任务列表">
+  <section class="np-dataview" aria-label="@T["任务列表"]">
     @foreach (var hidden in _model.Query.Hidden())
     {
       if (hidden.Key is not "type")
@@ -49,50 +49,50 @@
       }
     }
     <div class="np-list-head">
-      <NpViews Label="按状态筛选" Items="@Views" />
+      <NpViews Label="@T["按状态筛选"]" Items="@Views" />
     </div>
 
     <NpToolbar>
       <Bulk>
         @if (_model.Rows.Count > 0)
         {
-          <label class="np-sr" for="np-bulk-action">选择批量操作</label>
+          <label class="np-sr" for="np-bulk-action">@T["选择批量操作"]</label>
           <select class="np-select" id="np-bulk-action" name="action" form="np-jobs-actions">
-            <option value="">批量操作</option>
-            <option value="retry">重试</option>
-            <option value="delete" data-np-danger="删除后不可恢复。">删除</option>
+            <option value="">@T["批量操作"]</option>
+            <option value="retry">@T["重试"]</option>
+            <option value="delete" data-np-danger="@T["删除后不可恢复。"]">@T["删除"]</option>
           </select>
-          <button type="submit" class="np-btn" form="np-jobs-actions" data-np-bulk-apply>应用</button>
+          <button type="submit" class="np-btn" form="np-jobs-actions" data-np-bulk-apply>@T["应用"]</button>
         }
       </Bulk>
       <ChildContent>
-        <label class="np-sr" for="np-filter-type">按类型筛选</label>
+        <label class="np-sr" for="np-filter-type">@T["按类型筛选"]</label>
         <select class="np-select" id="np-filter-type" name="type">
           @foreach (var option in _model.TypeFilterOptions)
           {
-            <option value="@option.Value" selected="@(option.Value == (_model.SelectedType ?? ""))">@option.Label</option>
+            <option value="@option.Value" selected="@(option.Value == (_model.SelectedType ?? ""))">@T[option.Label]</option>
           }
         </select>
-        <button type="submit" class="np-btn">筛选</button>
+        <button type="submit" class="np-btn">@T["筛选"]</button>
       </ChildContent>
       <End>
         <NpPagination Id="np-pager-top" Page="@_model.Page.Page" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
       </End>
     </NpToolbar>
 
-    <NpTable Caption="任务列表" class="np-table--fixed pg-jobs__table">
+    <NpTable Caption="@T["任务列表"]" class="np-table--fixed pg-jobs__table">
       <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_model.Rows.Count == 0)
         {
-          <NpTableEmpty Columns="@(2 + _visible.Count)" Title="@(_model.IsFiltered ? "没有找到匹配的任务。" : "还没有任务。")" />
+          <NpTableEmpty Columns="@(2 + _visible.Count)" Title="@(_model.IsFiltered ? T["没有找到匹配的任务。"] : T["还没有任务。"])" />
         }
         @foreach (var row in _model.Rows)
         {
           var job = row.Job;
           var idText = Str(job.Id);
           <tr>
-            <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@idText" form="np-jobs-actions" aria-label="@("选择任务 " + idText)" /></th>
+            <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@idText" form="np-jobs-actions" aria-label="@T["选择任务 {0}", idText]" /></th>
             @if (Shows("id"))
             {
               <td class="np-num np-soft">@idText</td>
@@ -100,14 +100,14 @@
             <td class="pg-jobs__col-type">
               <strong><a class="np-cell-title pg-jobs__type" href="@row.DetailUrl">@job.Type</a></strong>
               <div class="np-row-actions">
-                <span><a href="@row.DetailUrl">详情</a></span>
+                <span><a href="@row.DetailUrl">@T["详情"]</a></span>
                 @if (row.CanRetry)
                 {
-                  <span><button type="submit" form="np-jobs-actions" name="action" value="@("retry:" + idText)">重试</button></span>
+                  <span><button type="submit" form="np-jobs-actions" name="action" value="@("retry:" + idText)">@T["重试"]</button></span>
                 }
                 @if (row.CanDelete)
                 {
-                  <span><button type="submit" form="np-jobs-actions" name="action" value="@("delete:" + idText)" class="is-danger" data-np-confirm="删除后不可恢复。">删除</button></span>
+                  <span><button type="submit" form="np-jobs-actions" name="action" value="@("delete:" + idText)" class="is-danger" data-np-confirm="@T["删除后不可恢复。"]">@T["删除"]</button></span>
                 }
               </div>
             </td>
@@ -126,7 +126,7 @@
             }
             @if (Shows("status"))
             {
-              <td class="@("pg-jobs__status pg-jobs__status--" + job.Status)">@row.StatusLabel</td>
+              <td class="@("pg-jobs__status pg-jobs__status--" + job.Status)">@T[row.StatusLabel]</td>
             }
             @if (Shows("runAt"))
             {
@@ -167,13 +167,13 @@
       <Bulk>
         @if (_model.Rows.Count > 0)
         {
-          <label class="np-sr" for="np-bulk-action-bottom">选择批量操作</label>
+          <label class="np-sr" for="np-bulk-action-bottom">@T["选择批量操作"]</label>
           <select class="np-select" id="np-bulk-action-bottom" data-np-bulk-mirror="np-bulk-action">
-            <option value="">批量操作</option>
-            <option value="retry">重试</option>
-            <option value="delete">删除</option>
+            <option value="">@T["批量操作"]</option>
+            <option value="retry">@T["重试"]</option>
+            <option value="delete">@T["删除"]</option>
           </select>
-          <button type="submit" class="np-btn" form="np-jobs-actions" data-np-bulk-apply>应用</button>
+          <button type="submit" class="np-btn" form="np-jobs-actions" data-np-bulk-apply>@T["应用"]</button>
         }
       </Bulk>
       <End>
@@ -205,16 +205,16 @@
     </form>
   }
   <div class="pg-jobs__overlay">
-    <a class="np-scrim np-scrim--light pg-jobs__scrim" href="@listUrl" aria-label="关闭任务详情"></a>
+    <a class="np-scrim np-scrim--light pg-jobs__scrim" href="@listUrl" aria-label="@T["关闭任务详情"]"></a>
     <aside class="np-drawer np-drawer--lg pg-jobs__drawer" role="dialog" aria-modal="true" aria-labelledby="np-job-detail-title">
       <div class="np-drawer__head">
-        <div class="pg-jobs__drawer-title"><h2 class="np-drawer__title" id="np-job-detail-title">任务 @detailId</h2><NpBadge Tone="@detail.StatusTone">@detail.StatusLabel</NpBadge></div>
-        <NpIconButton Icon="close" Label="关闭" Size="NpSize.Sm" Href="@listUrl" data-np-esc />
+        <div class="pg-jobs__drawer-title"><h2 class="np-drawer__title" id="np-job-detail-title">@T["任务 {0}", detailId]</h2><NpBadge Tone="@detail.StatusTone">@T[detail.StatusLabel]</NpBadge></div>
+        <NpIconButton Icon="close" Label="@T["关闭"]" Size="NpSize.Sm" Href="@listUrl" data-np-esc />
       </div>
       <div class="np-drawer__body">
         <NpDescriptions Wide>
-          <NpDescription Term="类型"><span class="np-mono">@detailJob.Type</span></NpDescription>
-          <NpDescription Term="插件">
+          <NpDescription Term="@T["类型"]"><span class="np-mono">@detailJob.Type</span></NpDescription>
+          <NpDescription Term="@T["插件"]">
             @if (detail.PluginUrl is not null)
             {
               <a href="@detail.PluginUrl">@detail.PluginLabel</a>
@@ -226,18 +226,18 @@
           </NpDescription>
           @if (!string.IsNullOrEmpty(detailJob.UniqueKey))
           {
-            <NpDescription Term="去重键"><span class="np-mono">@detailJob.UniqueKey</span></NpDescription>
+            <NpDescription Term="@T["去重键"]"><span class="np-mono">@detailJob.UniqueKey</span></NpDescription>
           }
-          <NpDescription Term="创建时间"><time datetime="@detailJob.CreatedAt.ToString("O")">@Clock.Full(detailJob.CreatedAt)</time></NpDescription>
-          <NpDescription Term="计划时间"><time datetime="@detailJob.RunAt.ToString("O")">@Clock.Full(detailJob.RunAt)</time></NpDescription>
-          <NpDescription Term="尝试">
+          <NpDescription Term="@T["创建时间"]"><time datetime="@detailJob.CreatedAt.ToString("O")">@Clock.Full(detailJob.CreatedAt)</time></NpDescription>
+          <NpDescription Term="@T["计划时间"]"><time datetime="@detailJob.RunAt.ToString("O")">@Clock.Full(detailJob.RunAt)</time></NpDescription>
+          <NpDescription Term="@T["尝试"]">
             <span class="@(detailJob.Status == global::NetPress.Jobs.JobStatus.Dead ? "np-danger-text" : null)">@detailJob.Attempts / @detailJob.MaxAttempts</span>
             @if (detailJob.Status == global::NetPress.Jobs.JobStatus.Dead)
             {
-              <text> · 不再自动重试</text>
+              <text> · @T["不再自动重试"]</text>
             }
           </NpDescription>
-          <NpDescription Term="租约到期">
+          <NpDescription Term="@T["租约到期"]">
             @if (detailJob.LeaseUntil is { } lease)
             {
               <time datetime="@lease.ToString("O")">@Clock.Full(lease)</time>
@@ -247,7 +247,7 @@
               <text>—</text>
             }
           </NpDescription>
-          <NpDescription Term="完成时间">
+          <NpDescription Term="@T["完成时间"]">
             @if (detailJob.CompletedAt is { } completed)
             {
               <time datetime="@completed.ToString("O")">@Clock.Full(completed)</time>
@@ -259,13 +259,13 @@
           </NpDescription>
         </NpDescriptions>
         <div class="np-field">
-          <span class="np-label">负载</span>
+          <span class="np-label">@T["负载"]</span>
           <NpCode Text="@detail.PayloadJson" class="pg-jobs__code" />
         </div>
         @if (!string.IsNullOrEmpty(detailJob.LastError))
         {
           <div class="np-field">
-            <span class="np-label">最后错误</span>
+            <span class="np-label">@T["最后错误"]</span>
             <NpCode Text="@detailJob.LastError" class="pg-jobs__code" />
           </div>
         }
@@ -273,12 +273,12 @@
       <div class="np-drawer__foot">
         @if (detail.CanDelete)
         {
-          <NpButton Type="submit" Variant="NpVariant.DangerQuiet" Icon="trash" form="np-job-delete" data-np-confirm="删除后不可恢复。">删除</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.DangerQuiet" Icon="trash" form="np-job-delete" data-np-confirm="@T["删除后不可恢复。"]">@T["删除"]</NpButton>
         }
         <span class="np-spacer"></span>
         @if (detail.CanRetry)
         {
-          <NpButton Type="submit" Variant="NpVariant.Primary" Icon="refresh" form="np-job-retry">重试</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary" Icon="refresh" form="np-job-retry">@T["重试"]</NpButton>
         }
       </div>
     </aside>
@@ -293,21 +293,21 @@
     <input type="hidden" name="action" value="enqueue" />
     <input type="hidden" name="returnUrl" value="@listUrl" />
     <div class="pg-jobs__dialog">
-      <NpDialog Id="np-jobs-enqueue" Open Icon="plus" Title="入队">
+      <NpDialog Id="np-jobs-enqueue" Open Icon="plus" Title="@T["入队"]">
         <ChildContent>
           @if (enqueue.Errors.Count > 0)
           {
             <NpErrorSummary Errors="enqueue.Errors" class="pg-jobs__errors" />
           }
-          <NpSelect Id="np-jobs-type" Name="type" Label="类型" Value="@enqueue.SelectedType" Options="enqueue.Types" />
-          <NpInput Id="np-jobs-custom-type" Name="customType" Label="自定义类型名" Value="@enqueue.CustomType" Help="类型选「其它…」时，在这里填任务类型名。" Mono />
-          <NpTextarea Id="np-jobs-payload" Name="payload" Label="负载 JSON" Value="@enqueue.Payload" Rows="6" Mono AutoSize />
-          <NpInput Id="np-jobs-run-at" Name="runAt" Label="计划时间" Value="@enqueue.RunAtLocal" Type="datetime-local" Help="@("留空立即执行；站点时区 " + Clock.Zone.Id)" />
-          <NpInput Id="np-jobs-unique-key" Name="uniqueKey" Label="去重键" Value="@enqueue.UniqueKey" Help="留空不去重。" Mono />
+          <NpSelect Id="np-jobs-type" Name="type" Label="@T["类型"]" Value="@enqueue.SelectedType" Options="enqueue.Types" />
+          <NpInput Id="np-jobs-custom-type" Name="customType" Label="@T["自定义类型名"]" Value="@enqueue.CustomType" Help="@T["类型选「其它…」时，在这里填任务类型名。"]" Mono />
+          <NpTextarea Id="np-jobs-payload" Name="payload" Label="@T["负载 JSON"]" Value="@enqueue.Payload" Rows="6" Mono AutoSize />
+          <NpInput Id="np-jobs-run-at" Name="runAt" Label="@T["计划时间"]" Value="@enqueue.RunAtLocal" Type="datetime-local" Help="@T["留空立即执行；站点时区 {0}", Clock.Zone.Id]" />
+          <NpInput Id="np-jobs-unique-key" Name="uniqueKey" Label="@T["去重键"]" Value="@enqueue.UniqueKey" Help="@T["留空不去重。"]" Mono />
         </ChildContent>
         <Footer>
-          <NpButton Href="@listUrl">取消</NpButton>
-          <NpButton Type="submit" Variant="NpVariant.Primary">入队</NpButton>
+          <NpButton Href="@listUrl">@T["取消"]</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary">@T["入队"]</NpButton>
         </Footer>
       </NpDialog>
     </div>
@@ -318,7 +318,7 @@
     /// <summary>可开关的列（「类型」是主列，总是显示）。</summary>
     private static readonly (string Id, string Label)[] Columns =
     [
-        ("id", "ID"), ("plugin", "插件"), ("status", "状态"), ("runAt", "计划时间"), ("attempts", "尝试"), ("lease", "租约到期"), ("error", "最后错误"), ("completed", "完成时间"),
+        ("id", "ID"), ("plugin", I18n.Mark("插件")), ("status", I18n.Mark("状态")), ("runAt", I18n.Mark("计划时间")), ("attempts", I18n.Mark("尝试")), ("lease", I18n.Mark("租约到期")), ("error", I18n.Mark("最后错误")), ("completed", I18n.Mark("完成时间")),
     ];
 
     private const string ScreenKey = "jobs";
@@ -340,12 +340,12 @@
         _model = await Lists.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
     }
 
-    private static IReadOnlyList<(string Id, string Label)> ToggleColumns => Columns;
+    private IReadOnlyList<(string Id, string Label)> ToggleColumns => [.. Columns.Select(c => (c.Id, Label: (string)T[c.Label]))];
 
     private bool Shows(string column) => _visible.Contains(column);
 
     /// <summary>视图链接：「全部」总是在；其余状态没有任务就不列（同 WordPress）。</summary>
-    private IReadOnlyList<NpViewLink> Views => _model is null ? [] : [.. _model.Tabs.Where(static (t, i) => i == 0 || t.Count > 0 || t.IsCurrent).Select(static t => new NpViewLink(t.Label, t.Url, t.Count, t.IsCurrent))];
+    private IReadOnlyList<NpViewLink> Views => _model is null ? [] : [.. _model.Tabs.Where(static (t, i) => i == 0 || t.Count > 0 || t.IsCurrent).Select(t => new NpViewLink(T[t.Label], t.Url, t.Count, t.IsCurrent))];
 
     private string PageUrl(int page) => _model!.Query.With("page", Str(page), resetPage: false);
 
@@ -353,17 +353,17 @@
     private RenderFragment HeaderRow(string checkId) => __builder =>
     {
         <tr>
-          <td class="np-col-check"><label class="np-sr" for="@checkId">全选</label><input type="checkbox" id="@checkId" data-np-check-all="np-jobs-actions" /></td>
+          <td class="np-col-check"><label class="np-sr" for="@checkId">@T["全选"]</label><input type="checkbox" id="@checkId" data-np-check-all="np-jobs-actions" /></td>
           @if (Shows("id"))
           {
             <th scope="col" class="np-col-num pg-jobs__col-id">ID</th>
           }
-          <th scope="col" class="pg-jobs__col-type">类型</th>
+          <th scope="col" class="pg-jobs__col-type">@T["类型"]</th>
           @foreach (var (id, label) in Columns.Skip(1))
           {
             if (Shows(id))
             {
-              <th scope="col" class="@ColumnClass(id)">@label</th>
+              <th scope="col" class="@ColumnClass(id)">@T[label]</th>
             }
           }
         </tr>

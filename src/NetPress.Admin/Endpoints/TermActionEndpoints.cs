@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Routing;
 using NetPress.Admin.Services;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -42,6 +43,7 @@ public static class TermActionEndpoints
         ITermStore terms,
         ICapabilityChecker checker,
         IAdminFieldEditorRegistry editors,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -59,7 +61,7 @@ public static class TermActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, "表单已过期，请重试。");
+            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -72,7 +74,7 @@ public static class TermActionEndpoints
 
         if (!await checker.HasAsync(http.User, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken))
         {
-            AdminFlash.Error(http.Response, "没有权限管理这些术语。");
+            AdminFlash.Error(http.Response, translator["没有权限管理这些术语。"]);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -82,33 +84,33 @@ public static class TermActionEndpoints
         if (action == "delete")
         {
             // 列表底下的批量删除（同 WordPress edit-tags.php 的「批量操作 → 删除」）：勾选的 ids
-            await DeleteManyAsync(http, taxonomy, terms, form["ids"], item, cancellationToken);
+            await DeleteManyAsync(http, taxonomy, terms, form["ids"], item, translator, cancellationToken);
             http.Response.Redirect(Done(returnUrl));
             return;
         }
 
         if (action.StartsWith("delete:", StringComparison.Ordinal))
         {
-            await DeleteAsync(http, terms, action["delete:".Length..], item, cancellationToken);
+            await DeleteAsync(http, terms, action["delete:".Length..], item, translator, cancellationToken);
             http.Response.Redirect(Done(returnUrl));
             return;
         }
 
         if (action != "save")
         {
-            AdminFlash.Error(http.Response, "不认识的操作。");
+            AdminFlash.Error(http.Response, translator["不认识的操作。"]);
             http.Response.Redirect(returnUrl);
             return;
         }
 
-        http.Response.Redirect(await SaveAsync(http, taxonomy, terms, editors, form, returnUrl, item, cancellationToken));
+        http.Response.Redirect(await SaveAsync(http, taxonomy, terms, editors, form, returnUrl, item, translator, cancellationToken));
     }
 
-    private static async Task DeleteAsync(HttpContext http, ITermStore terms, string raw, string item, CancellationToken cancellationToken)
+    private static async Task DeleteAsync(HttpContext http, ITermStore terms, string raw, string item, ITranslator translator, CancellationToken cancellationToken)
     {
         if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
         {
-            AdminFlash.Error(http.Response, "没有选中任何项。");
+            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
             return;
         }
 
@@ -116,11 +118,11 @@ public static class TermActionEndpoints
         {
             if (await terms.DeleteAsync(id, cancellationToken))
             {
-                AdminFlash.Success(http.Response, item + "已删除。");
+                AdminFlash.Success(http.Response, translator["{0}已删除。", item]);
             }
             else
             {
-                AdminFlash.Error(http.Response, "这一项已经不在了。");
+                AdminFlash.Error(http.Response, translator["这一项已经不在了。"]);
             }
         }
         catch (ContentException exception)
@@ -129,7 +131,7 @@ public static class TermActionEndpoints
         }
     }
 
-    private static async Task DeleteManyAsync(HttpContext http, TaxonomyDefinition taxonomy, ITermStore terms, Microsoft.Extensions.Primitives.StringValues raw, string item, CancellationToken cancellationToken)
+    private static async Task DeleteManyAsync(HttpContext http, TaxonomyDefinition taxonomy, ITermStore terms, Microsoft.Extensions.Primitives.StringValues raw, string item, ITranslator translator, CancellationToken cancellationToken)
     {
         var ids = raw
             .Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0)
@@ -145,7 +147,7 @@ public static class TermActionEndpoints
 
         if (ids.Count == 0)
         {
-            AdminFlash.Error(http.Response, "没有选中任何项。");
+            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
             return;
         }
 
@@ -162,7 +164,7 @@ public static class TermActionEndpoints
             return;
         }
 
-        AdminFlash.Success(http.Response, item + "已被删除。");
+        AdminFlash.Success(http.Response, translator["{0}已被删除。", item]);
     }
 
     private static async Task<string> SaveAsync(
@@ -173,13 +175,14 @@ public static class TermActionEndpoints
         IFormCollection form,
         string returnUrl,
         string item,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         var errors = new List<string>();
         var termName = form["name"].ToString().Trim();
         if (termName.Length == 0)
         {
-            errors.Add("名称不能为空。");
+            errors.Add(translator["名称不能为空。"]);
         }
 
         // 自定义字段经编辑器注册表读（与内容编辑页、设置页同一套）
@@ -208,15 +211,15 @@ public static class TermActionEndpoints
             var result = await terms.SaveAsync(draft, cancellationToken);
             if (result.Vetoed)
             {
-                return Failed(returnUrl, result.Messages.Count > 0 ? result.Messages : [item + "未被添加。"]);
+                return Failed(returnUrl, result.Messages.Count > 0 ? result.Messages : [translator["{0}未被添加。", item]]);
             }
 
-            AdminFlash.Success(http.Response, item + (id is null ? "已添加。" : "已更新。"));
+            AdminFlash.Success(http.Response, id is null ? translator["{0}已添加。", item] : translator["{0}已更新。", item]);
             return Done(returnUrl);
         }
         catch (ContentConflictException)
         {
-            return Failed(returnUrl, ["这一项刚被人改过，重新打开再试。"]);
+            return Failed(returnUrl, [translator["这一项刚被人改过，重新打开再试。"]]);
         }
         catch (ContentException exception)
         {
@@ -246,11 +249,12 @@ public static class TermActionEndpoints
         ITaxonomyRegistry taxonomies,
         ITermStore terms,
         ICapabilityChecker checker,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
         {
-            await WriteAsync(http, StatusCodes.Status401Unauthorized, TermQuickAddResponse.Failure("请先登录。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status401Unauthorized, TermQuickAddResponse.Failure(translator["请先登录。"]), cancellationToken);
             return;
         }
 
@@ -261,20 +265,20 @@ public static class TermActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure("表单已过期，请刷新页面。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure(translator["表单已过期，请刷新页面。"]), cancellationToken);
             return;
         }
 
         if (taxonomies.Find(form["taxonomy"].ToString()) is not { Hierarchical: true } taxonomy)
         {
-            await WriteAsync(http, StatusCodes.Status404NotFound, TermQuickAddResponse.Failure("没有这个分类法。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status404NotFound, TermQuickAddResponse.Failure(translator["没有这个分类法。"]), cancellationToken);
             return;
         }
 
         var item = TermListService.Item(taxonomy);
         if (!await checker.HasAsync(http.User, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken))
         {
-            await WriteAsync(http, StatusCodes.Status403Forbidden, TermQuickAddResponse.Failure("没有权限添加" + item + "。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status403Forbidden, TermQuickAddResponse.Failure(translator["没有权限添加{0}。", item]), cancellationToken);
             return;
         }
 
@@ -282,12 +286,13 @@ public static class TermActionEndpoints
         long? parentId = long.TryParse(form["parentId"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedParent) && parsedParent > 0 ? parsedParent : null;
         if (parentId is { } requested && all.All(t => t.Id != requested))
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure("父级" + item + "不存在。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure(translator["父级{0}不存在。", item]), cancellationToken);
             return;
         }
 
+        // 半角与全角逗号都认（全角的写成码位 \uFF0C）：这是拆分用户填的名字，不是界面文案
         var names = form["name"].ToString()
-            .Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Split([',', '\uFF0C'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.Ordinal)
             .ToList();
         var added = new List<long>();
@@ -297,7 +302,7 @@ public static class TermActionEndpoints
             // 同 WordPress wp_insert_term：同一父级下已有同名的不建
             if (all.Any(t => t.ParentId == parentId && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
-                error ??= "父项目中已存在同名项目。";
+                error ??= translator["父项目中已存在同名项目。"];
                 continue;
             }
 
@@ -311,7 +316,7 @@ public static class TermActionEndpoints
                 }
                 else
                 {
-                    error ??= saved.Messages.Count > 0 ? saved.Messages[0] : item + "未被添加。";
+                    error ??= saved.Messages.Count > 0 ? saved.Messages[0] : translator["{0}未被添加。", item];
                 }
             }
             catch (ContentException exception)

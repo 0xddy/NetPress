@@ -11,7 +11,7 @@
       @if (Columns.Count > 0)
       {
         <fieldset class="np-fieldset">
-          <legend class="np-screen-meta__legend">栏目</legend>
+          <legend class="np-screen-meta__legend">@T["栏目"]</legend>
           <div class="np-screen-meta__row">
             @foreach (var (id, label) in Columns)
             {
@@ -22,13 +22,13 @@
         </fieldset>
       }
       <fieldset class="np-fieldset">
-        <legend class="np-screen-meta__legend">分页</legend>
+        <legend class="np-screen-meta__legend">@T["分页"]</legend>
         <div class="np-screen-meta__row">
-          <label for="np-screen-per-page">每页的项目数：</label>
+          <label for="np-screen-per-page">@T["每页的项目数："]</label>
           <input class="np-input np-input--sm np-screen-meta__number" type="number" id="np-screen-per-page" name="perPage" min="1" max="@AdminScreenOptions.MaxPerPage" step="1" value="@PerPage" />
         </div>
       </fieldset>
-      <p class="np-screen-meta__submit"><NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Sm">应用</NpButton></p>
+      <p class="np-screen-meta__submit"><NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Sm">@T["应用"]</NpButton></p>
     </form>
   </NpScreenMeta>
 </SectionContent>

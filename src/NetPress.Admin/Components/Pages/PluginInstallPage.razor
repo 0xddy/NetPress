@@ -11,32 +11,32 @@
 @inherits AdminPage
 @using NetPress.Kernel.Plugins
 @inject PluginInstallService Install
-<PageTitle>安装插件 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["安装插件"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="安装插件" />
+  <NpPageHeader Title="@T["安装插件"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
-<NpPageHeader Title="安装插件">
+<NpPageHeader Title="@T["安装插件"]">
   <Actions>
     @if (!_immutable)
     {
       @* 照 WordPress .upload-view-toggle：在「浏览」时它是开关按钮（就地显示上传区），在 ?tab=upload 页上就是去「浏览插件」的链接 *@
       @if (_tab == "upload")
       {
-        <NpButton Href="@TabUrl("source")" Size="NpSize.Sm">浏览插件</NpButton>
+        <NpButton Href="@TabUrl("source")" Size="NpSize.Sm">@T["浏览插件"]</NpButton>
       }
       else
       {
-        <NpButton Href="@TabUrl("upload")" Size="NpSize.Sm" data-np-upload-toggle="np-upload">上传插件</NpButton>
+        <NpButton Href="@TabUrl("upload")" Size="NpSize.Sm" data-np-upload-toggle="np-upload">@T["上传插件"]</NpButton>
       }
     }
   </Actions>
 </NpPageHeader>
 @if (_immutable)
 {
-  <NpBanner Tone="NpTone.Warning" Title="不可变部署模式。">这里不能安装插件，改动随部署一起发布。</NpBanner>
+  <NpBanner Tone="NpTone.Warning" Title="@T["不可变部署模式。"]">@T["这里不能安装插件，改动随部署一起发布。"]</NpBanner>
   @* 三张空表单：POST 也要有处理器可派发，判定仍是 403 *@
   <form method="post" @formname="source" @onsubmit="SourceAsync" class="np-sr"><AntiforgeryToken /></form>
   <form method="post" @formname="upload" @onsubmit="UploadAsync" class="np-sr"><AntiforgeryToken /></form>
@@ -46,39 +46,39 @@
 
 @* 上传区总要渲染出来（POST 时 Blazor 按 @formname 找表单派发）；不在「上传」时藏起来，同 WordPress 的 .upload-plugin-wrap *@
 <div class="pg-upload" id="np-upload" hidden="@(_tab != "upload")">
-  <p class="pg-upload__help">如果您有 .nupkg 格式的插件包，可以在这里通过上传安装它。</p>
+  <p class="pg-upload__help">@T["如果您有 .nupkg 格式的插件包，可以在这里通过上传安装它。"]</p>
   <form method="post" @formname="upload" @onsubmit="UploadAsync" id="np-install-upload" enctype="multipart/form-data" class="pg-upload__form" data-np-upload-form>
     <AntiforgeryToken />
     <div class="pg-upload__row">
-      <label class="np-sr" for="np-install-file">插件包文件</label>
+      <label class="np-sr" for="np-install-file">@T["插件包文件"]</label>
       <input id="np-install-file" type="file" name="file" accept=".nupkg" required />
-      <NpButton Type="submit" Size="NpSize.Sm" data-np-long="正在安装并重建站点运行时…">立即安装</NpButton>
+      <NpButton Type="submit" Size="NpSize.Sm" data-np-long="@T["正在安装并重建站点运行时…"]">@T["立即安装"]</NpButton>
     </div>
     <div class="pg-upload__opts">
-      <NpCheckbox Name="enable" SubmitValue="1" Value="true" Text="装完启用" />
-      <NpCheckbox Name="audit" SubmitValue="1" Value="true" Text="查漏洞库" />
-      <NpCheckbox Name="force" SubmitValue="1" Value="@_forced" Text="强制安装" title="越过审计里的错误；签名与哈希不能越过。" />
+      <NpCheckbox Name="enable" SubmitValue="1" Value="true" Text="@T["装完启用"]" />
+      <NpCheckbox Name="audit" SubmitValue="1" Value="true" Text="@T["查漏洞库"]" />
+      <NpCheckbox Name="force" SubmitValue="1" Value="@_forced" Text="@T["强制安装"]" title="@T["越过审计里的错误；签名与哈希不能越过。"]" />
       <span class="pg-upload__sha">
-        <label for="np-install-upload-sha">期望 SHA-256</label>
-        <input class="np-input np-mono" id="np-install-upload-sha" type="text" name="sha256" placeholder="可留空" />
+        <label for="np-install-upload-sha">@T["期望 SHA-256"]</label>
+        <input class="np-input np-mono" id="np-install-upload-sha" type="text" name="sha256" placeholder="@T["可留空"]" />
       </span>
     </div>
   </form>
-  <p class="pg-upload__help">也可以填 .nupkg 插件包的地址，从地址安装（由服务器下载）。</p>
+  <p class="pg-upload__help">@T["也可以填 .nupkg 插件包的地址，从地址安装（由服务器下载）。"]</p>
   <form method="post" @formname="url" @onsubmit="UrlAsync" id="np-install-url" class="pg-upload__form">
     <AntiforgeryToken />
     <div class="pg-upload__row">
-      <label class="np-sr" for="np-install-url-input">插件包地址</label>
+      <label class="np-sr" for="np-install-url-input">@T["插件包地址"]</label>
       <input class="np-input np-mono pg-upload__url" id="np-install-url-input" type="url" name="url" placeholder="https://example.com/packages/MyPlugin.1.0.0.nupkg" />
-      <NpButton Type="submit" Size="NpSize.Sm" data-np-long="正在下载、安装并重建站点运行时…">立即安装</NpButton>
+      <NpButton Type="submit" Size="NpSize.Sm" data-np-long="@T["正在下载、安装并重建站点运行时…"]">@T["立即安装"]</NpButton>
     </div>
     <div class="pg-upload__opts">
-      <NpCheckbox Id="np-install-url-enable" Name="enable" SubmitValue="1" Value="true" Text="装完启用" />
-      <NpCheckbox Id="np-install-url-audit" Name="audit" SubmitValue="1" Value="true" Text="查漏洞库" />
-      <NpCheckbox Id="np-install-url-force" Name="force" SubmitValue="1" Value="@_forced" Text="强制安装" title="越过审计里的错误；签名与哈希不能越过。" />
+      <NpCheckbox Id="np-install-url-enable" Name="enable" SubmitValue="1" Value="true" Text="@T["装完启用"]" />
+      <NpCheckbox Id="np-install-url-audit" Name="audit" SubmitValue="1" Value="true" Text="@T["查漏洞库"]" />
+      <NpCheckbox Id="np-install-url-force" Name="force" SubmitValue="1" Value="@_forced" Text="@T["强制安装"]" title="@T["越过审计里的错误；签名与哈希不能越过。"]" />
       <span class="pg-upload__sha">
-        <label for="np-install-url-sha">期望 SHA-256</label>
-        <input class="np-input np-mono" id="np-install-url-sha" type="text" name="sha256" placeholder="可留空" />
+        <label for="np-install-url-sha">@T["期望 SHA-256"]</label>
+        <input class="np-input np-mono" id="np-install-url-sha" type="text" name="sha256" placeholder="@T["可留空"]" />
       </span>
     </div>
   </form>
@@ -92,14 +92,14 @@
   </form>
   @if (!_searched)
   {
-    <p class="pg-install__intro">插件可以扩展 NetPress 的功能。可以在这里从插件源安装插件，或者点顶部的按钮上传 .nupkg 格式的插件包、从地址安装。</p>
+    <p class="pg-install__intro">@T["插件可以扩展 NetPress 的功能。可以在这里从插件源安装插件，或者点顶部的按钮上传 .nupkg 格式的插件包、从地址安装。"]</p>
   }
   <div class="pg-filter">
-    <ul class="pg-filter__links" aria-label="插件源">
+    <ul class="pg-filter__links" aria-label="@T["插件源"]">
       @foreach (var option in Install.Sources())
       {
         var current = option.Value == _source;
-        <li><a href="@SourceUrl(option.Value)" class="@(current ? "is-current" : null)" aria-current="@(current ? "page" : null)">@option.Label</a></li>
+        <li><a href="@SourceUrl(option.Value)" class="@(current ? "is-current" : null)" aria-current="@(current ? "page" : null)">@T[option.Label]</a></li>
       }
     </ul>
     <form method="get" action="@AdminPaths.PluginsAdd" class="pg-filter__search">
@@ -108,12 +108,12 @@
       {
         <input type="hidden" name="source" value="@_source" />
       }
-      <label for="np-install-q">搜索插件</label>
+      <label for="np-install-q">@T["搜索插件"]</label>
       <input class="np-input" id="np-install-q" type="search" name="q" value="@_query"
              data-np-live-search data-np-live-delay="1000" data-np-live-min="2"
              data-np-live-target=".pg-install__intro|.pg-filter__links|.pg-install__results" data-np-live-loading=".pg-install__results"
-             data-np-live-found="找到的插件数：%d" data-np-live-none="您现在还没有任何插件。" />
-      <button type="submit" class="np-btn np-btn--sm">搜索插件</button>
+             data-np-live-found="@T["找到的插件数：%d"]" data-np-live-none="@T["您现在还没有任何插件。"]" />
+      <button type="submit" class="np-btn np-btn--sm">@T["搜索插件"]</button>
     </form>
   </div>
 
@@ -122,15 +122,15 @@
   <span class="np-spinner np-spinner--lg pg-install__spinner" aria-hidden="true"></span>
   @if (!Install.HasSources)
   {
-    <p class="pg-install__none">没有配置插件源。也可以<a href="@TabUrl("upload")">上传 .nupkg 插件包或从地址安装</a>。</p>
+    <p class="pg-install__none">@((MarkupString)T["没有配置插件源。也可以<a href=\"{0}\">上传 .nupkg 插件包或从地址安装</a>。", WebUtility.HtmlEncode(TabUrl("upload"))])</p>
   }
   else if (_searched && _results.Count == 0)
   {
-    <p class="pg-install__none">没有匹配的插件。请尝试其他搜索。</p>
+    <p class="pg-install__none">@T["没有匹配的插件。请尝试其他搜索。"]</p>
   }
   else if (_results.Count > 0)
   {
-    <h2 class="np-sr">插件列表</h2>
+    <h2 class="np-sr">@T["插件列表"]</h2>
     <div class="pg-cards">
       @foreach (var package in _results)
       {
@@ -155,19 +155,19 @@
               @if (installed is null)
               {
                 @* 照 WordPress .install-now：有脚本时 Ajax 装（缺省选项），装完换成下面藏着的「启用」；没有脚本时去带选项的安装对话框 *@
-                <li><a class="np-btn np-btn--sm pg-card__btn" href="@InstallUrl(package.Id)" role="button" aria-label="@("立即安装「" + nameVersion + "」")"
-                       data-np-plugin-install="@package.Id" data-name="@nameVersion" data-np-source="@package.Source"><span class="pg-card__btn-icon" aria-hidden="true"><NpIcon Name="refresh" Size="16" Filled class="pg-card__icon-update" /><NpIcon Name="check" Size="16" class="pg-card__icon-done" /></span><span data-np-button-text>立即安装</span></a></li>
-                <li hidden="@true" data-np-plugin-activate-item><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + package.Id)" class="np-btn np-btn--sm np-btn--primary" aria-label="@("启用 " + title)" data-np-long="正在重建站点运行时…" data-np-plugin-activate>启用</button></li>
+                <li><a class="np-btn np-btn--sm pg-card__btn" href="@InstallUrl(package.Id)" role="button" aria-label="@T["立即安装「{0}」", nameVersion]"
+                       data-np-plugin-install="@package.Id" data-name="@nameVersion" data-np-source="@package.Source"><span class="pg-card__btn-icon" aria-hidden="true"><NpIcon Name="refresh" Size="16" Filled class="pg-card__icon-update" /><NpIcon Name="check" Size="16" class="pg-card__icon-done" /></span><span data-np-button-text>@T["立即安装"]</span></a></li>
+                <li hidden="@true" data-np-plugin-activate-item><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + package.Id)" class="np-btn np-btn--sm np-btn--primary" aria-label="@T["启用 {0}", title]" data-np-long="@T["正在重建站点运行时…"]" data-np-plugin-activate>@T["启用"]</button></li>
               }
               else if (enabled)
               {
-                <li><span class="np-btn np-btn--sm pg-card__installed" aria-disabled="true">已启用</span></li>
-                <li><a href="@AdminPaths.PluginDetail(package.Id)" aria-label="@("关于 " + nameVersion + " 的更多信息")" data-np-plugin-modal data-title="@title">更多详情</a></li>
+                <li><span class="np-btn np-btn--sm pg-card__installed" aria-disabled="true">@T["已启用"]</span></li>
+                <li><a href="@AdminPaths.PluginDetail(package.Id)" aria-label="@T["关于 {0} 的更多信息", nameVersion]" data-np-plugin-modal data-title="@title">@T["更多详情"]</a></li>
               }
               else
               {
-                <li><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + package.Id)" class="np-btn np-btn--sm np-btn--primary" aria-label="@("启用 " + title)" data-np-long="正在重建站点运行时…">启用</button></li>
-                <li><a href="@AdminPaths.PluginDetail(package.Id)" aria-label="@("关于 " + nameVersion + " 的更多信息")" data-np-plugin-modal data-title="@title">更多详情</a></li>
+                <li><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + package.Id)" class="np-btn np-btn--sm np-btn--primary" aria-label="@T["启用 {0}", title]" data-np-long="@T["正在重建站点运行时…"]">@T["启用"]</button></li>
+                <li><a href="@AdminPaths.PluginDetail(package.Id)" aria-label="@T["关于 {0} 的更多信息", nameVersion]" data-np-plugin-modal data-title="@title">@T["更多详情"]</a></li>
               }
             </ul>
             <div class="pg-card__desc">
@@ -177,18 +177,18 @@
               }
               @if (package.Authors is { Length: > 0 } authors)
               {
-                <p class="pg-card__authors"><cite>作者：@authors</cite></p>
+                <p class="pg-card__authors"><cite>@T["作者：{0}", authors]</cite></p>
               }
             </div>
           </div>
           <div class="pg-card__bottom">
-            <div class="pg-card__version"><strong>版本：</strong>@package.Version</div>
-            <div class="pg-card__source"><strong>插件源：</strong>@package.Source</div>
+            <div class="pg-card__version"><strong>@T["版本："]</strong>@package.Version</div>
+            <div class="pg-card__source"><strong>@T["插件源："]</strong>@package.Source</div>
             <div class="pg-card__id"><code>@package.Id</code></div>
             <div class="pg-card__state">
               @if (installed is not null)
               {
-                <span class="pg-card__ok">已安装 @installed 版本</span>
+                <span class="pg-card__ok">@T["已安装 {0} 版本", installed]</span>
               }
             </div>
           </div>
@@ -203,23 +203,24 @@
   <AntiforgeryToken />
   @if (_outcome is null && _installing is { } picked)
   {
+    var pickedName = picked.Title is { Length: > 0 } name ? name : picked.Id;
     <div class="pg-scrim">
-      <NpDialog Id="np-install-pick" Open Title="@("安装「" + (picked.Title is { Length: > 0 } name ? name : picked.Id) + "」")" Sub="@(picked.Id + " · " + picked.Source)">
+      <NpDialog Id="np-install-pick" Open Title="@T["安装「{0}」", pickedName]" Sub="@(picked.Id + " · " + picked.Source)">
         <ChildContent>
           <input type="hidden" name="id" value="@picked.Id" />
           <input type="hidden" name="source" value="@_source" />
           <input type="hidden" name="q" value="@_query" />
-          <NpInput Id="np-install-version" Name="version" Label="版本" Value="@picked.Version" Mono Help="留空装最新稳定版。" />
-          <NpInput Id="np-install-sha" Name="sha256" Label="期望 SHA-256" Mono Placeholder="可留空" />
+          <NpInput Id="np-install-version" Name="version" Label="@T["版本"]" Value="@picked.Version" Mono Help="@T["留空装最新稳定版。"]" />
+          <NpInput Id="np-install-sha" Name="sha256" Label="@T["期望 SHA-256"]" Mono Placeholder="@T["可留空"]" />
           <div class="np-choice-list">
-            <NpCheckbox Name="enable" SubmitValue="1" Value="true" Text="装完启用" />
-            <NpCheckbox Name="audit" SubmitValue="1" Value="true" Text="查漏洞库" />
-            <NpCheckbox Name="force" SubmitValue="1" Text="强制安装" Help="越过审计里的错误；签名与哈希不能越过。" />
+            <NpCheckbox Name="enable" SubmitValue="1" Value="true" Text="@T["装完启用"]" />
+            <NpCheckbox Name="audit" SubmitValue="1" Value="true" Text="@T["查漏洞库"]" />
+            <NpCheckbox Name="force" SubmitValue="1" Text="@T["强制安装"]" Help="@T["越过审计里的错误；签名与哈希不能越过。"]" />
           </div>
         </ChildContent>
         <Footer>
-          <NpButton Href="@SearchUrl">取消</NpButton>
-          <NpButton Type="submit" Variant="NpVariant.Primary" data-np-long="正在安装并重建站点运行时…">立即安装</NpButton>
+          <NpButton Href="@SearchUrl">@T["取消"]</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary" data-np-long="@T["正在安装并重建站点运行时…"]">@T["立即安装"]</NpButton>
         </Footer>
       </NpDialog>
     </div>
@@ -232,44 +233,44 @@
   <div class="pg-scrim">
     @if (outcome.Succeeded)
     {
-      <NpDialog Id="np-install-done" Open Tone="NpTone.Success" Icon="success" Size="NpDialog.DialogSize.Lg" Title="@("已安装「" + packageId + "」")" Sub="@(outcome.Replaced ? "替换了同版本。" : null)">
+      <NpDialog Id="np-install-done" Open Tone="NpTone.Success" Icon="success" Size="NpDialog.DialogSize.Lg" Title="@T["已安装「{0}」", packageId]" Sub="@(outcome.Replaced ? T["替换了同版本。"] : null)">
         <ChildContent>
           <NpDescriptions>
-            <NpDescription Term="插件"><span class="np-mono">@packageId</span> <span class="np-num">@outcome.Version</span></NpDescription>
+            <NpDescription Term="@T["插件"]"><span class="np-mono">@packageId</span> <span class="np-num">@outcome.Version</span></NpDescription>
             <NpDescription Term="SHA-256" class="np-mono">@outcome.Sha256</NpDescription>
-            <NpDescription Term="签名">
+            <NpDescription Term="@T["签名"]">
               @if (outcome.Signature is { } signature)
               {
-                @signature.Subject<text> · 指纹 </text><span class="np-mono">@signature.Fingerprint</span><text> · </text>
+                @signature.Subject<text> · @T["指纹"] </text><span class="np-mono">@signature.Fingerprint</span><text> · </text>
                 @if (signature.Trusted)
                 {
-                  <span>受信</span>
+                  <span>@T["受信"]</span>
                 }
                 else
                 {
-                  <span class="np-danger-text">不受信</span>
+                  <span class="np-danger-text">@T["不受信"]</span>
                 }
               }
               else
               {
-                <span class="np-soft">未签名</span>
+                <span class="np-soft">@T["未签名"]</span>
               }
             </NpDescription>
-            <NpDescription Term="启用">
+            <NpDescription Term="@T["启用"]">
               @if (outcome.Enabled is { } enabled)
               {
                 @if (enabled.Succeeded)
                 {
-                  <span>@ShellChangeFlash.Describe(enabled)</span>
+                  <span>@ShellChangeFlash.Describe(T, enabled)</span>
                 }
                 else
                 {
-                  <span class="np-danger-text">没有启用：@ShellChangeFlash.Describe(enabled)</span>
+                  <span class="np-danger-text">@T["没有启用：{0}", ShellChangeFlash.Describe(T, enabled)]</span>
                 }
               }
               else
               {
-                <span class="np-soft">未启用</span>
+                <span class="np-soft">@T["未启用"]</span>
               }
             </NpDescription>
           </NpDescriptions>
@@ -281,15 +282,15 @@
         <Footer>
           @if (outcome.Enabled is null || !outcome.Enabled.Succeeded)
           {
-            <NpButton Href="@AdminPaths.PluginDetail(packageId)">去启用</NpButton>
+            <NpButton Href="@AdminPaths.PluginDetail(packageId)">@T["去启用"]</NpButton>
           }
-          <NpButton Href="@AdminPaths.Plugins" Variant="NpVariant.Primary">完成</NpButton>
+          <NpButton Href="@AdminPaths.Plugins" Variant="NpVariant.Primary">@T["完成"]</NpButton>
         </Footer>
       </NpDialog>
     }
     else
     {
-      <NpDialog Id="np-install-failed" Open Danger Size="NpDialog.DialogSize.Lg" Title="@("没有安装「" + packageId + "」")" Sub="@FailureSummary(outcome)">
+      <NpDialog Id="np-install-failed" Open Danger Size="NpDialog.DialogSize.Lg" Title="@T["没有安装「{0}」", packageId]" Sub="@FailureSummary(outcome)">
         <ChildContent>
           @if (outcome.Error is { } error)
           {
@@ -322,26 +323,26 @@
               {
                 <input type="hidden" name="audit" value="1" form="np-install-source" />
               }
-              <NpCheckbox Id="np-install-retry-force" Name="force" SubmitValue="1" Text="强制安装" Help="越过上面可强制的错误。" form="np-install-source" />
+              <NpCheckbox Id="np-install-retry-force" Name="force" SubmitValue="1" Text="@T["强制安装"]" Help="@T["越过上面可强制的错误。"]" form="np-install-source" />
             }
             else
             {
-              <p>@(_posted == "url" ? "勾选「强制安装」后重新填地址再装。" : "勾选「强制安装」后重新选文件再装。")</p>
+              <p>@(_posted == "url" ? T["勾选「强制安装」后重新填地址再装。"] : T["勾选「强制安装」后重新选文件再装。"])</p>
             }
           }
         </ChildContent>
         <Footer>
           @if (_posted == "source")
           {
-            <NpButton Href="@SearchUrl">取消</NpButton>
+            <NpButton Href="@SearchUrl">@T["取消"]</NpButton>
             @if (outcome.CanForce)
             {
-              <NpButton Type="submit" Variant="NpVariant.Primary" form="np-install-source" data-np-long="正在安装并重建站点运行时…">重试</NpButton>
+              <NpButton Type="submit" Variant="NpVariant.Primary" form="np-install-source" data-np-long="@T["正在安装并重建站点运行时…"]">@T["重试"]</NpButton>
             }
           }
           else
           {
-            <NpButton Href="@TabUrl("upload", force: outcome.CanForce)" Variant="NpVariant.Primary">返回上传</NpButton>
+            <NpButton Href="@TabUrl("upload", force: outcome.CanForce)" Variant="NpVariant.Primary">@T["返回上传"]</NpButton>
           }
         </Footer>
       </NpDialog>
@@ -394,7 +395,7 @@
         if (Pick(null, query, "install") is { Length: > 0 } wanted)
         {
             _installing = _results.Find(p => string.Equals(p.Id, wanted, StringComparison.OrdinalIgnoreCase))
-                ?? new PluginPackageInfo(wanted, "", null, null, null, _source.Length > 0 ? _source : "插件源");
+                ?? new PluginPackageInfo(wanted, "", null, null, null, _source.Length > 0 ? _source : T["插件源"]);
         }
     }
 
@@ -470,10 +471,10 @@
         return query?[name].ToString() is { Length: > 0 } value ? value.Trim() : "";
     }
 
-    private static string FailureSummary(PluginInstallOutcome outcome)
+    private string FailureSummary(PluginInstallOutcome outcome)
     {
         var errors = outcome.Findings.Count(static f => f.Severity == PluginAuditSeverity.Error);
-        return errors > 0 ? $"审计发现 {errors} 个错误。" : "包没有装上。";
+        return errors > 0 ? T["审计发现 {0} 个错误。", errors] : T["包没有装上。"];
     }
 
     private string TabUrl(string tab, bool force = false)
@@ -514,23 +515,23 @@
     /// <summary>审计发现表：级别、代码、消息、能否强制。</summary>
     private RenderFragment<PluginInstallOutcome> FindingsTable => outcome =>
       @<div class="pg-install__findings">
-         <NpTable Caption="审计发现" Compact Middle>
+         <NpTable Caption="@T["审计发现"]" Compact Middle>
            <Header>
              <tr>
-               <th class="pg-install__col-level">级别</th>
-               <th class="pg-install__col-code">代码</th>
-               <th>消息</th>
-               <th class="pg-install__col-force">能否强制</th>
+               <th class="pg-install__col-level">@T["级别"]</th>
+               <th class="pg-install__col-code">@T["代码"]</th>
+               <th>@T["消息"]</th>
+               <th class="pg-install__col-force">@T["能否强制"]</th>
              </tr>
            </Header>
            <ChildContent>
              @foreach (var finding in outcome.Findings)
              {
                <tr>
-                 <td><NpBadge Tone="PluginInstallService.LevelTone(finding)">@PluginInstallService.LevelLabel(finding)</NpBadge></td>
+                 <td><NpBadge Tone="PluginInstallService.LevelTone(finding)">@T[PluginInstallService.LevelLabel(finding)]</NpBadge></td>
                  <td class="np-mono">@finding.Code</td>
                  <td>@finding.Message</td>
-                 <td class="np-text-sm np-soft">@PluginInstallService.ForceLabel(finding)</td>
+                 <td class="np-text-sm np-soft">@T[PluginInstallService.ForceLabel(finding)]</td>
                </tr>
              }
            </ChildContent>

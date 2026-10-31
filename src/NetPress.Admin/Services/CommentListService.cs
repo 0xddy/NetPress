@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using NetPress.Comments;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Routing;
 using NetPress.UI;
 using NetPress.Users;
@@ -190,7 +191,7 @@ public sealed record CommentListModel
     public string DateSortUrl { get; init; } = "";
 
     /// <summary>空表时的一句（照 WordPress：回收站「回收站中没有评论。」、待审「尚无评论待审。」、其余「无评论。」）。</summary>
-    public string EmptyText { get; init; } = "无评论。";
+    public string EmptyText { get; init; } = "";
 
     /// <summary>批量操作做完的提示；没有为 <see langword="null"/>。</summary>
     public CommentNotice? Notice { get; init; }
@@ -206,7 +207,7 @@ public sealed record CommentListModel
 /// 组装评论审核页：状态标签页计数（每个状态各取一次总数）、按内容与关键词筛选、作者（登录用户 / 访客）、所属内容标题与前台地址、
 /// 按视图与状态给出 WordPress 那样的行操作与批量操作。动作端点就地完成时也用它算计数、重画一行。请求作用域。
 /// </summary>
-public sealed partial class CommentListService(ICommentStore comments, IContentStore contents, IContentTypeRegistry types, IUserDirectory users, IPermalinkRouter permalinks)
+public sealed partial class CommentListService(ICommentStore comments, IContentStore contents, IContentTypeRegistry types, IUserDirectory users, IPermalinkRouter permalinks, ITranslator translator)
 {
     /// <summary>正文超过这么多字符就折叠成两行。</summary>
     private const int ClampLength = 140;
@@ -249,17 +250,18 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
     }
 
     /// <summary>永久删除前的确认话术（NetPress 删评论会连回复一起删，WordPress 是把回复挂到上一层）。</summary>
-    public const string DeleteConfirm = "回复会一起删除。";
+    public string DeleteConfirm => translator["回复会一起删除。"];
 
     /// <summary>某个状态对应的标签文字与色调。</summary>
     /// <param name="status">状态。</param>
+    /// <param name="translator">翻译器。</param>
     /// <returns>文字、色调与图标。</returns>
-    public static (string Label, NpTone Tone, string? Icon) Describe(string status) => status switch
+    public static (string Label, NpTone Tone, string? Icon) Describe(string status, ITranslator translator) => status switch
     {
-        CommentStatus.Approved => ("已批准", NpTone.Success, null),
-        CommentStatus.Pending => ("待审", NpTone.Warning, null),
-        CommentStatus.Spam => ("垃圾", NpTone.Danger, null),
-        CommentStatus.Trashed => ("回收站", NpTone.Neutral, "trash"),
+        CommentStatus.Approved => (translator["已批准"], NpTone.Success, null),
+        CommentStatus.Pending => (translator["待审"], NpTone.Warning, null),
+        CommentStatus.Spam => (translator["垃圾"], NpTone.Danger, null),
+        CommentStatus.Trashed => (translator["回收站"], NpTone.Neutral, "trash"),
         _ => (status, NpTone.Neutral, null),
     };
 
@@ -277,7 +279,7 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
         Actions.Spam => CommentStatus.Spam,
         Actions.Trash => CommentStatus.Trashed,
         Actions.Delete => null,
-        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "不认识的评论动作"),
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "不认识的评论动作"), // i18n: ignore（只给开发者看的异常）
     };
 
     /// <summary>
@@ -323,9 +325,9 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
     public async Task<CommentListModel> LoadAsync(ListQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var notice = Notice(query);
+        var notice = Notice(query, translator);
         var same = query.Number("same") is { } sameId && sameId > 0 && await comments.GetAsync(sameId, cancellationToken) is { } sameComment
-            ? Same(sameComment, query.Path)
+            ? Same(sameComment, query.Path, translator)
             : null;
         foreach (var key in NoticeKeys)
         {
@@ -342,11 +344,11 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
         var current = View(query);
         var tabs = new List<CommentStatusTab>
         {
-            new(null, "全部", counts.All, query.With("status", null), current is null, false),
-            new(CommentStatus.Pending, "待审", counts.Pending, query.With("status", CommentStatus.Pending), current == CommentStatus.Pending, counts.Pending > 0),
-            new(CommentStatus.Approved, "已批准", counts.Approved, query.With("status", CommentStatus.Approved), current == CommentStatus.Approved, false),
-            new(CommentStatus.Spam, "垃圾", counts.Spam, query.With("status", CommentStatus.Spam), current == CommentStatus.Spam, false),
-            new(CommentStatus.Trashed, "回收站", counts.Trashed, query.With("status", CommentStatus.Trashed), current == CommentStatus.Trashed, false),
+            new(null, translator["全部"], counts.All, query.With("status", null), current is null, false),
+            new(CommentStatus.Pending, translator["待审"], counts.Pending, query.With("status", CommentStatus.Pending), current == CommentStatus.Pending, counts.Pending > 0),
+            new(CommentStatus.Approved, translator["已批准"], counts.Approved, query.With("status", CommentStatus.Approved), current == CommentStatus.Approved, false),
+            new(CommentStatus.Spam, translator["垃圾"], counts.Spam, query.With("status", CommentStatus.Spam), current == CommentStatus.Spam, false),
+            new(CommentStatus.Trashed, translator["回收站"], counts.Trashed, query.With("status", CommentStatus.Trashed), current == CommentStatus.Trashed, false),
         };
         var inTrash = current == CommentStatus.Trashed;
 
@@ -364,7 +366,7 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
             var content = await contents.GetAsync(filtered, cancellationToken);
             contentLabel = content is null
                 ? filtered.ToString(CultureInfo.InvariantCulture)
-                : string.IsNullOrEmpty(content.Title) ? "(无标题)" : content.Title;
+                : string.IsNullOrEmpty(content.Title) ? translator["(无标题)"] : content.Title;
         }
 
         return new CommentListModel
@@ -374,7 +376,7 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
             Tabs = tabs,
             Rows = rows,
             Page = page,
-            BulkActions = BulkActions(current),
+            BulkActions = BulkActions(current, translator),
             InTrash = inTrash,
             ContentFilterLabel = contentLabel,
             ContentFilterRemoveUrl = contentId is null ? null : query.With("content", null),
@@ -383,9 +385,9 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
             DateSortUrl = query.With("order", oldestFirst ? null : DateOrder),
             EmptyText = current switch
             {
-                CommentStatus.Trashed => "回收站中没有评论。",
-                CommentStatus.Pending => "尚无评论待审。",
-                _ => "无评论。",
+                CommentStatus.Trashed => translator["回收站中没有评论。"],
+                CommentStatus.Pending => translator["尚无评论待审。"],
+                _ => translator["无评论。"],
             },
             Notice = notice,
             Same = same,
@@ -453,36 +455,36 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
     }
 
     /// <summary>批量操作（照 WordPress get_bulk_actions：全部 / 已批准有驳回，全部 / 待审有批准，回收站有恢复、垃圾有不是垃圾评论，回收站 / 垃圾是永久删除、其余移动至回收站）。</summary>
-    private static List<CommentRowAction> BulkActions(string? view)
+    private static List<CommentRowAction> BulkActions(string? view, ITranslator translator)
     {
         var actions = new List<CommentRowAction>();
         if (view is null or CommentStatus.Approved)
         {
-            actions.Add(new CommentRowAction(Actions.Pending, "驳回"));
+            actions.Add(new CommentRowAction(Actions.Pending, translator["驳回"]));
         }
 
         if (view is null or CommentStatus.Pending)
         {
-            actions.Add(new CommentRowAction(Actions.Approve, "批准"));
+            actions.Add(new CommentRowAction(Actions.Approve, translator["批准"]));
         }
 
         if (view is not CommentStatus.Spam)
         {
-            actions.Add(new CommentRowAction(Actions.Spam, "标记为垃圾评论"));
+            actions.Add(new CommentRowAction(Actions.Spam, translator["标记为垃圾评论"]));
         }
 
         if (view == CommentStatus.Trashed)
         {
-            actions.Add(new CommentRowAction(Actions.Untrash, "恢复"));
+            actions.Add(new CommentRowAction(Actions.Untrash, translator["恢复"]));
         }
         else if (view == CommentStatus.Spam)
         {
-            actions.Add(new CommentRowAction(Actions.Unspam, "不是垃圾评论"));
+            actions.Add(new CommentRowAction(Actions.Unspam, translator["不是垃圾评论"]));
         }
 
         actions.Add(view is CommentStatus.Trashed or CommentStatus.Spam
-            ? new CommentRowAction(Actions.Delete, "永久删除", "is-danger", DeleteConfirm)
-            : new CommentRowAction(Actions.Trash, "移动至回收站"));
+            ? new CommentRowAction(Actions.Delete, translator["永久删除"], "is-danger", translator["回复会一起删除。"])
+            : new CommentRowAction(Actions.Trash, translator["移动至回收站"]));
         return actions;
     }
 
@@ -524,7 +526,7 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
     }
 
     /// <summary>地址里批量操作做完的参数 → 提示（照 WordPress edit-comments.php 的消息与「撤销」）。</summary>
-    private static CommentNotice? Notice(ListQuery query)
+    private static CommentNotice? Notice(ListQuery query, ITranslator translator)
     {
         var lines = new List<(string, string?)>();
         void Add(string key, string format, string? undo = null)
@@ -535,22 +537,22 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
             }
         }
 
-        Add("approved", "已批准 {0} 条评论。");
-        Add("unapproved", "已驳回 {0} 条评论。");
-        Add("spammed", "已标记 {0} 条评论为垃圾评论。", Actions.Unspam);
-        Add("unspammed", "已从垃圾评论中恢复 {0} 条评论。");
-        Add("trashed", "已移动 {0} 条评论到回收站。", Actions.Untrash);
-        Add("untrashed", "{0} 条评论已从回收站中恢复。");
-        Add("deleted", "已永久删除 {0} 条评论。");
+        Add("approved", translator["已批准 {0} 条评论。"]);
+        Add("unapproved", translator["已驳回 {0} 条评论。"]);
+        Add("spammed", translator["已标记 {0} 条评论为垃圾评论。"], Actions.Unspam);
+        Add("unspammed", translator["已从垃圾评论中恢复 {0} 条评论。"]);
+        Add("trashed", translator["已移动 {0} 条评论到回收站。"], Actions.Untrash);
+        Add("untrashed", translator["{0} 条评论已从回收站中恢复。"]);
+        Add("deleted", translator["已永久删除 {0} 条评论。"]);
         return lines.Count == 0 ? null : new CommentNotice(lines, query.Text("ids"));
     }
 
     /// <summary>?same=ID 的那一句（照 edit-comments.php）：已批准 / 垃圾的给「编辑评论」，回收站里的给「查看回收站」；待审的不会来这里。</summary>
-    private static CommentSameNotice? Same(Comment comment, string path) => comment.Status switch
+    private static CommentSameNotice? Same(Comment comment, string path, ITranslator translator) => comment.Status switch
     {
-        CommentStatus.Approved => new CommentSameNotice("此条评论已获准过了。", "编辑评论", AdminPaths.CommentEdit(comment.Id)),
-        CommentStatus.Trashed => new CommentSameNotice("此条评论已在回收站中。", "查看回收站", path + "?status=" + CommentStatus.Trashed),
-        CommentStatus.Spam => new CommentSameNotice("此条评论已被标记为垃圾评论。", "编辑评论", AdminPaths.CommentEdit(comment.Id)),
+        CommentStatus.Approved => new CommentSameNotice(translator["此条评论已获准过了。"], translator["编辑评论"], AdminPaths.CommentEdit(comment.Id)),
+        CommentStatus.Trashed => new CommentSameNotice(translator["此条评论已在回收站中。"], translator["查看回收站"], path + "?status=" + CommentStatus.Trashed),
+        CommentStatus.Spam => new CommentSameNotice(translator["此条评论已被标记为垃圾评论。"], translator["编辑评论"], AdminPaths.CommentEdit(comment.Id)),
         _ => null,
     };
 
@@ -617,7 +619,7 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
                 ReplyToName = parent?.AuthorName,
                 ReplyToUrl = parent is not null && contentUrl is not null ? contentUrl + "#comment-" + parent.Id.ToString(CultureInfo.InvariantCulture) : null,
                 EditUrl = inline ? AdminPaths.CommentEdit(comment.Id) : null,
-                ContentTitle = content is null ? null : string.IsNullOrEmpty(content.Title) ? "(无标题)" : content.Title,
+                ContentTitle = content is null ? null : string.IsNullOrEmpty(content.Title) ? translator["(无标题)"] : content.Title,
                 ContentEditUrl = content is null || type is null || !type.ShowInAdmin ? null : AdminPaths.ContentEdit(content.Type, content.Id),
                 ContentUrl = contentUrl,
                 ContentFilterUrl = query.With("content", comment.ContentId.ToString(CultureInfo.InvariantCulture)),
@@ -628,8 +630,8 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
                 CancelUrl = query.With("reply", null, resetPage: false),
                 Inline = inline,
                 IsGuest = comment.UserId is null,
-                Status = Describe(comment.Status),
-                Actions = RowActions(comment, key, view),
+                Status = Describe(comment.Status, translator),
+                Actions = RowActions(comment, key, view, translator),
             });
         }
 
@@ -642,41 +644,41 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
     /// 不是垃圾的都有「标记为垃圾」；回收站给「恢复」、垃圾给「不是垃圾评论」；回收站与垃圾里是「永久删除」，其余是「移至回收站」。
     /// 「回复」「快速编辑」在第一组之后由页面单独画（垃圾、回收站里没有）。
     /// </summary>
-    private static List<CommentRowAction> RowActions(Comment comment, string key, string? view)
+    private static List<CommentRowAction> RowActions(Comment comment, string key, string? view, ITranslator translator)
     {
         var status = comment.Status;
         var actions = new List<CommentRowAction>();
         if (view is null)
         {
-            actions.Add(new CommentRowAction(Actions.Approve + ":" + key, "批准", "is-success") { Key = "approve", Kind = "dim", Flash = "dim", AriaLabel = "批准此评论" });
-            actions.Add(new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning") { Key = "unapprove", Kind = "dim", Flash = "dim", AriaLabel = "驳回此评论" });
+            actions.Add(new CommentRowAction(Actions.Approve + ":" + key, translator["批准"], "is-success") { Key = "approve", Kind = "dim", Flash = "dim", AriaLabel = translator["批准此评论"] });
+            actions.Add(new CommentRowAction(Actions.Pending + ":" + key, translator["驳回"], "is-warning") { Key = "unapprove", Kind = "dim", Flash = "dim", AriaLabel = translator["驳回此评论"] });
         }
         else if (status == CommentStatus.Approved)
         {
-            actions.Add(new CommentRowAction(Actions.Pending + ":" + key, "驳回", "is-warning") { Key = "unapprove", Flash = "dim", AriaLabel = "驳回此评论" });
+            actions.Add(new CommentRowAction(Actions.Pending + ":" + key, translator["驳回"], "is-warning") { Key = "unapprove", Flash = "dim", AriaLabel = translator["驳回此评论"] });
         }
         else if (status == CommentStatus.Pending)
         {
-            actions.Add(new CommentRowAction(Actions.Approve + ":" + key, "批准", "is-success") { Key = "approve", Flash = "dim", AriaLabel = "批准此评论" });
+            actions.Add(new CommentRowAction(Actions.Approve + ":" + key, translator["批准"], "is-success") { Key = "approve", Flash = "dim", AriaLabel = translator["批准此评论"] });
         }
 
         if (status != CommentStatus.Spam)
         {
-            actions.Add(new CommentRowAction(Actions.Spam + ":" + key, "标记为垃圾", "is-danger") { Key = "spam", Undo = "spam", AriaLabel = "将此评论标记为垃圾" });
+            actions.Add(new CommentRowAction(Actions.Spam + ":" + key, translator["标记为垃圾"], "is-danger") { Key = "spam", Undo = "spam", AriaLabel = translator["将此评论标记为垃圾"] });
         }
         else
         {
-            actions.Add(new CommentRowAction(Actions.Unspam + ":" + key, "不是垃圾评论", "is-success") { Key = "unspam", Flash = "restore", AriaLabel = "从垃圾评论中恢复此评论" });
+            actions.Add(new CommentRowAction(Actions.Unspam + ":" + key, translator["不是垃圾评论"], "is-success") { Key = "unspam", Flash = "restore", AriaLabel = translator["从垃圾评论中恢复此评论"] });
         }
 
         if (status == CommentStatus.Trashed)
         {
-            actions.Add(new CommentRowAction(Actions.Untrash + ":" + key, "恢复", "is-success") { Key = "untrash", Flash = "restore", AriaLabel = "从回收站中恢复此评论" });
+            actions.Add(new CommentRowAction(Actions.Untrash + ":" + key, translator["恢复"], "is-success") { Key = "untrash", Flash = "restore", AriaLabel = translator["从回收站中恢复此评论"] });
         }
 
         actions.Add(status is CommentStatus.Spam or CommentStatus.Trashed
-            ? new CommentRowAction(Actions.Delete + ":" + key, "永久删除", "is-danger", DeleteConfirm) { Key = "delete", AriaLabel = "永久删除此评论" }
-            : new CommentRowAction(Actions.Trash + ":" + key, "移至回收站", "is-danger") { Key = "trash", Undo = "trash", AriaLabel = "将此评论移至回收站" });
+            ? new CommentRowAction(Actions.Delete + ":" + key, translator["永久删除"], "is-danger", translator["回复会一起删除。"]) { Key = "delete", AriaLabel = translator["永久删除此评论"] }
+            : new CommentRowAction(Actions.Trash + ":" + key, translator["移至回收站"], "is-danger") { Key = "trash", Undo = "trash", AriaLabel = translator["将此评论移至回收站"] });
         return actions;
     }
 }

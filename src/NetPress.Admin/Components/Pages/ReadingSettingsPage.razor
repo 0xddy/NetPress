@@ -9,10 +9,10 @@
 @using NetPress.Settings
 @inject SiteOptionsService Options
 @inject NavigationManager Navigation
-<PageTitle>阅读设置 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["阅读设置"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="阅读设置" />
+  <NpPageHeader Title="@T["阅读设置"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -24,10 +24,10 @@
   var input = _input;
   var isPage = input.FrontPage == FrontPageMode.Page;
 }
-<NpPageHeader Title="阅读设置" />
+<NpPageHeader Title="@T["阅读设置"]" />
 @if (Updated && _errors.Count == 0)
 {
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="设置已保存。" data-np-canonical="@AdminPaths.ReadingSettings" />
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["设置已保存。"]" data-np-canonical="@AdminPaths.ReadingSettings" />
 }
 
 <form method="post" @formname="reading" @onsubmit="SubmitAsync" class="pg-options">
@@ -38,66 +38,66 @@
   }
 
   <NpSettings>
-    <NpSettingsRow Label="您的主页显示">
+    <NpSettingsRow Label="@T["您的主页显示"]">
       <fieldset class="np-fieldset">
-        <legend class="np-sr">您的主页显示</legend>
+        <legend class="np-sr">@T["您的主页显示"]</legend>
         <div class="np-choice-list">
           <label class="np-check">
             <input type="radio" name="frontPage" value="posts" checked="@(!isPage)" />
-            <span class="np-check__text">您的最新文章</span>
+            <span class="np-check__text">@T["您的最新文章"]</span>
           </label>
           <label class="np-check">
             <input type="radio" name="frontPage" value="page" checked="@isPage" />
-            <span class="np-check__text">一个静态页面（选择如下）</span>
+            <span class="np-check__text">@T["一个静态页面（选择如下）"]</span>
           </label>
         </div>
         <div class="pg-options__sub">
           <p class="pg-options__line">
-            <label for="np-front-page">主页：</label>
+            <label for="np-front-page">@T["主页："]</label>
             <NpSelect Id="np-front-page" Name="frontPageId" Value="@SiteOptionsService.Selected(input.FrontPageId)" Options="_pages" Error="@Error("frontPageId")" />
           </p>
           <p class="pg-options__line">
-            <label for="np-posts-page">文章页：</label>
+            <label for="np-posts-page">@T["文章页："]</label>
             <NpSelect Id="np-posts-page" Name="postsPageId" Value="@SiteOptionsService.Selected(input.PostsPageId)" Options="_pages" Error="@Error("postsPageId")" />
           </p>
         </div>
       </fieldset>
     </NpSettingsRow>
-    <NpSettingsRow For="np-posts-per-page" Label="博客页面至多显示">
+    <NpSettingsRow For="np-posts-per-page" Label="@T["博客页面至多显示"]">
       <p class="pg-options__line">
         <input class="np-input np-input--sm pg-options__num" type="number" id="np-posts-per-page" name="postsPerPage" value="@SiteOptionsService.Str(input.PostsPerPage)" min="1" max="200" step="1" />
-        <span>篇文章</span>
+        <span>@T["篇文章"]</span>
       </p>
       @Issue("postsPerPage")
     </NpSettingsRow>
-    <NpSettingsRow For="np-feed-items" Label="Feed 中显示最近">
+    <NpSettingsRow For="np-feed-items" Label="@T["Feed 中显示最近"]">
       <p class="pg-options__line">
         <input class="np-input np-input--sm pg-options__num" type="number" id="np-feed-items" name="feedItems" value="@SiteOptionsService.Str(input.FeedItems)" min="1" max="100" step="1" />
-        <span>项</span>
+        <span>@T["项"]</span>
       </p>
       @Issue("feedItems")
     </NpSettingsRow>
-    <NpSettingsRow Label="Feed 中的每篇文章包含">
+    <NpSettingsRow Label="@T["Feed 中的每篇文章包含"]">
       <fieldset class="np-fieldset">
-        <legend class="np-sr">Feed 中的每篇文章包含</legend>
+        <legend class="np-sr">@T["Feed 中的每篇文章包含"]</legend>
         <div class="np-choice-list">
           <label class="np-check">
             <input type="radio" name="feedContent" value="full" checked="@input.FeedFullText" />
-            <span class="np-check__text">全文</span>
+            <span class="np-check__text">@T["全文"]</span>
           </label>
           <label class="np-check">
             <input type="radio" name="feedContent" value="excerpt" checked="@(!input.FeedFullText)" />
-            <span class="np-check__text">摘要</span>
+            <span class="np-check__text">@T["摘要"]</span>
           </label>
         </div>
       </fieldset>
     </NpSettingsRow>
-    <NpSettingsRow Label="对搜索引擎的可见性">
-      <NpCheckbox Name="discourageSearch" Value="@(!input.SearchEngineVisible)" Text="建议搜索引擎不索引本站点" Help="由搜索引擎自行决定是否遵守这个请求。" />
+    <NpSettingsRow Label="@T["对搜索引擎的可见性"]">
+      <NpCheckbox Name="discourageSearch" Value="@(!input.SearchEngineVisible)" Text="@T["建议搜索引擎不索引本站点"]" Help="@T["由搜索引擎自行决定是否遵守这个请求。"]" />
     </NpSettingsRow>
   </NpSettings>
 
-  <NpSaveBar Static SaveLabel="保存更改" />
+  <NpSaveBar Static SaveLabel="@T["保存更改"]" />
 </form>
 
 @code {

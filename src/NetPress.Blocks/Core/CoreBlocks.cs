@@ -1,3 +1,5 @@
+using NetPress.Localization;
+
 namespace NetPress.Blocks;
 
 /// <summary>
@@ -51,40 +53,40 @@ internal static class CoreBlocks
         // 图标名取自设计规范的图标集（client/npui/icons/icons.json，单一来源），
         // 用法见设计板 E2 插入器。
         registry.Add("core/paragraph", b => b
-            .Title("段落").Category(BlockCategories.Text).Icon("paragraph")
-            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
-            .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, "对齐", "left"))
-            .Attribute(BlockAttributeDefinition.Boolean("dropCap", "首字下沉"))
+            .Title(I18n.Mark("段落")).Category(BlockCategories.Text).Icon("paragraph")
+            .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("文字")))
+            .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("对齐"), "left"))
+            .Attribute(BlockAttributeDefinition.Boolean("dropCap", I18n.Mark("首字下沉")))
             .Content(BlockContent.Inline("text"))
             .RenderWith<ParagraphBlock>());
 
         registry.Add("core/heading", b => b
-            .Title("标题").Category(BlockCategories.Text).Icon("heading")
-            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
-            .Attribute(BlockAttributeDefinition.WholeNumber("level", "级别", 2, 1, 6))
-            .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, "对齐", "left"))
+            .Title(I18n.Mark("标题")).Category(BlockCategories.Text).Icon("heading")
+            .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("文字")))
+            .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("级别"), 2, 1, 6))
+            .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("对齐"), "left"))
             .Content(BlockContent.Inline("text"))
             .Supports(new BlockSupports { Anchor = true })
             .RenderWith<HeadingBlock>());
 
         registry.Add("core/list", b => b
-            .Title("列表").Category(BlockCategories.Text).Icon("list")
-            .Attribute(BlockAttributeDefinition.Boolean("ordered", "有序"))
-            .Attribute(BlockAttributeDefinition.WholeNumber("start", "起始", 1, 0))
+            .Title(I18n.Mark("列表")).Category(BlockCategories.Text).Icon("list")
+            .Attribute(BlockAttributeDefinition.Boolean("ordered", I18n.Mark("有序")))
+            .Attribute(BlockAttributeDefinition.WholeNumber("start", I18n.Mark("起始"), 1, 0))
             .Content(BlockContent.Blocks("core/list-item"))
             .RenderWith<ListBlock>());
 
         registry.Add("core/list-item", b => b
-            .Title("列表项").Category(BlockCategories.Text).Icon("list")
-            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
+            .Title(I18n.Mark("列表项")).Category(BlockCategories.Text).Icon("list")
+            .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("文字")))
             .Content(BlockContent.TextBlocks("text", "core/list"))
             .Parent("core/list")
             .RenderWith<ListItemBlock>());
 
         registry.Add("core/quote", b => b
-            .Title("引用").Category(BlockCategories.Text).Icon("quote")
-            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
-            .Attribute(BlockAttributeDefinition.RichText("citation", "出处"))
+            .Title(I18n.Mark("引用")).Category(BlockCategories.Text).Icon("quote")
+            .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("文字")))
+            .Attribute(BlockAttributeDefinition.RichText("citation", I18n.Mark("出处")))
             .Content(BlockContent.TextBlocks("text", "core/paragraph", "core/list"))
             .Supports(new BlockSupports { Align = AllAligns })
             .RenderWith<QuoteBlock>());
@@ -92,93 +94,93 @@ internal static class CoreBlocks
         // 代码的 text 在编辑器镜像里是 string；服务端声明成 richtext 才满足「内容属性必须是 richtext」这条注册表规则，
         // 但它既不清洗也不原样输出——用 PlainText 声明（Plain = true），保存时不按白名单清洗、渲染时整段 HTML 编码（见 CodeBlock）。
         registry.Add("core/code", b => b
-            .Title("代码").Category(BlockCategories.Text).Icon("code")
-            .Attribute(BlockAttributeDefinition.PlainText("text", "代码"))
-            .Attribute(BlockAttributeDefinition.Text("language", "语言"))
+            .Title(I18n.Mark("代码")).Category(BlockCategories.Text).Icon("code")
+            .Attribute(BlockAttributeDefinition.PlainText("text", I18n.Mark("代码")))
+            .Attribute(BlockAttributeDefinition.Text("language", I18n.Mark("语言")))
             .Content(BlockContent.Inline("text"))
             .RenderWith<CodeBlock>());
 
         registry.Add("core/image", b => b
-            .Title("图片").Category(BlockCategories.Media).Icon("media")
-            .Attribute(BlockAttributeDefinition.Media("media", "媒体"))
-            .Attribute(BlockAttributeDefinition.Url("src", "地址"))
-            .Attribute(BlockAttributeDefinition.Text("alt", "替代文本"))
-            .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
-            .Attribute(BlockAttributeDefinition.WholeNumber("width", "宽"))
-            .Attribute(BlockAttributeDefinition.WholeNumber("height", "高"))
-            .Attribute(BlockAttributeDefinition.Enum("align", ImageAligns, "对齐", "none"))
-            .Attribute(BlockAttributeDefinition.Url("link", "链接"))
-            .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, "尺寸", "full"))
+            .Title(I18n.Mark("图片")).Category(BlockCategories.Media).Icon("media")
+            .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("媒体")))
+            .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("地址")))
+            .Attribute(BlockAttributeDefinition.Text("alt", I18n.Mark("替代文本")))
+            .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("说明")))
+            .Attribute(BlockAttributeDefinition.WholeNumber("width", I18n.Mark("宽")))
+            .Attribute(BlockAttributeDefinition.WholeNumber("height", I18n.Mark("高")))
+            .Attribute(BlockAttributeDefinition.Enum("align", ImageAligns, I18n.Mark("对齐"), "none"))
+            .Attribute(BlockAttributeDefinition.Url("link", I18n.Mark("链接")))
+            .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, I18n.Mark("尺寸"), "full"))
             .Content(BlockContent.None)
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true })
             .RenderWith<ImageBlock>());
 
         registry.Add("core/gallery", b => b
-            .Title("图集").Category(BlockCategories.Media).Icon("gallery")
-            .Attribute(BlockAttributeDefinition.List("items", BlockAttributeType.Media, "媒体"))
-            .Attribute(BlockAttributeDefinition.WholeNumber("columns", "列数", 3, 1, 8))
-            .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
+            .Title(I18n.Mark("图集")).Category(BlockCategories.Media).Icon("gallery")
+            .Attribute(BlockAttributeDefinition.List("items", BlockAttributeType.Media, I18n.Mark("媒体")))
+            .Attribute(BlockAttributeDefinition.WholeNumber("columns", I18n.Mark("列数"), 3, 1, 8))
+            .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("说明")))
             .Content(BlockContent.None)
             .RenderWith<GalleryBlock>());
 
         registry.Add("core/video", b => b
-            .Title("视频").Category(BlockCategories.Media).Icon("video")
-            .Attribute(BlockAttributeDefinition.Media("media", "媒体"))
-            .Attribute(BlockAttributeDefinition.Url("src", "地址"))
-            .Attribute(BlockAttributeDefinition.Url("poster", "封面"))
-            .Attribute(BlockAttributeDefinition.Boolean("autoplay", "自动播放"))
-            .Attribute(BlockAttributeDefinition.Boolean("loop", "循环"))
-            .Attribute(BlockAttributeDefinition.Boolean("muted", "静音"))
-            .Attribute(BlockAttributeDefinition.Boolean("controls", "显示控件", defaultValue: true))
+            .Title(I18n.Mark("视频")).Category(BlockCategories.Media).Icon("video")
+            .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("媒体")))
+            .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("地址")))
+            .Attribute(BlockAttributeDefinition.Url("poster", I18n.Mark("封面")))
+            .Attribute(BlockAttributeDefinition.Boolean("autoplay", I18n.Mark("自动播放")))
+            .Attribute(BlockAttributeDefinition.Boolean("loop", I18n.Mark("循环")))
+            .Attribute(BlockAttributeDefinition.Boolean("muted", I18n.Mark("静音")))
+            .Attribute(BlockAttributeDefinition.Boolean("controls", I18n.Mark("显示控件"), defaultValue: true))
             .Content(BlockContent.None)
             .RenderWith<VideoBlock>());
 
         // 存储里只留地址与提供者名：嵌入的 HTML 每次按 IEmbedResolver 的白名单重新生成，
         // 所以没有「嵌入代码」属性——存下来的 HTML 既不可信，也会随提供者改版过期
         registry.Add("core/embed", b => b
-            .Title("嵌入").Category(BlockCategories.Embed).Icon("embed")
-            .Attribute(BlockAttributeDefinition.Url("url", "地址"))
-            .Attribute(BlockAttributeDefinition.Text("provider", "来源"))
+            .Title(I18n.Mark("嵌入")).Category(BlockCategories.Embed).Icon("embed")
+            .Attribute(BlockAttributeDefinition.Url("url", I18n.Mark("地址")))
+            .Attribute(BlockAttributeDefinition.Text("provider", I18n.Mark("来源")))
             .Content(BlockContent.None)
             .RenderWith<EmbedBlock>());
 
         registry.Add("core/separator", b => b
-            .Title("分隔线").Category(BlockCategories.Design).Icon("divider")
+            .Title(I18n.Mark("分隔线")).Category(BlockCategories.Design).Icon("divider")
             .Content(BlockContent.None)
             .RenderWith<SeparatorBlock>());
 
         registry.Add("core/buttons", b => b
-            .Title("按钮组").Category(BlockCategories.Design).Icon("button")
+            .Title(I18n.Mark("按钮组")).Category(BlockCategories.Design).Icon("button")
             .Content(BlockContent.Blocks("core/button"))
             .RenderWith<ButtonsBlock>());
 
         registry.Add("core/button", b => b
-            .Title("按钮").Category(BlockCategories.Design).Icon("button")
-            .Attribute(BlockAttributeDefinition.RichText("text", "文字"))
-            .Attribute(BlockAttributeDefinition.Url("url", "地址"))
-            .Attribute(BlockAttributeDefinition.Enum("target", ["_self", "_blank"], "打开方式", "_self"))
-            .Attribute(BlockAttributeDefinition.Text("style", "样式"))
+            .Title(I18n.Mark("按钮")).Category(BlockCategories.Design).Icon("button")
+            .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("文字")))
+            .Attribute(BlockAttributeDefinition.Url("url", I18n.Mark("地址")))
+            .Attribute(BlockAttributeDefinition.Enum("target", ["_self", "_blank"], I18n.Mark("打开方式"), "_self"))
+            .Attribute(BlockAttributeDefinition.Text("style", I18n.Mark("样式")))
             .Content(BlockContent.Inline("text"))
             .Parent("core/buttons")
             .RenderWith<ButtonBlock>());
 
         registry.Add("core/columns", b => b
-            .Title("多列").Category(BlockCategories.Design).Icon("columns")
-            .Attribute(BlockAttributeDefinition.Enum("verticalAlign", ["top", "center", "bottom"], "垂直对齐", "top"))
+            .Title(I18n.Mark("多列")).Category(BlockCategories.Design).Icon("columns")
+            .Attribute(BlockAttributeDefinition.Enum("verticalAlign", ["top", "center", "bottom"], I18n.Mark("垂直对齐"), "top"))
             .Content(BlockContent.Blocks("core/column"))
             .Supports(new BlockSupports { Align = WideAligns })
             .RenderWith<ColumnsBlock>());
 
         registry.Add("core/column", b => b
-            .Title("栏").Category(BlockCategories.Design).Icon("columns")
-            .Attribute(BlockAttributeDefinition.Text("width", "宽度"))
+            .Title(I18n.Mark("栏")).Category(BlockCategories.Design).Icon("columns")
+            .Attribute(BlockAttributeDefinition.Text("width", I18n.Mark("宽度")))
             .Content(BlockContent.Blocks())
             .Parent("core/columns")
             .RenderWith<ColumnBlock>());
 
         registry.Add("core/group", b => b
-            .Title("分组").Category(BlockCategories.Design).Icon("package")
-            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "aside", "header", "footer"], "标签", "div"))
+            .Title(I18n.Mark("分组")).Category(BlockCategories.Design).Icon("package")
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "aside", "header", "footer"], I18n.Mark("标签"), "div"))
             .Content(BlockContent.Blocks())
             .Supports(new BlockSupports
             {
@@ -194,10 +196,10 @@ internal static class CoreBlocks
         // 表达不了「数组的数组」，所以用这个约定代替嵌套类型——BlockSanitizer 按「数组 + 对象元素」认出表格型属性，
         // 清洗每格的行内富文本（见 TableBlock 的注释）
         registry.Add("core/table", b => b
-            .Title("表格").Category(BlockCategories.Text).Icon("table")
-            .Attribute(BlockAttributeDefinition.List("rows", BlockAttributeType.Record, "行"))
-            .Attribute(BlockAttributeDefinition.Boolean("hasHeader", "有表头"))
-            .Attribute(BlockAttributeDefinition.RichText("caption", "说明"))
+            .Title(I18n.Mark("表格")).Category(BlockCategories.Text).Icon("table")
+            .Attribute(BlockAttributeDefinition.List("rows", BlockAttributeType.Record, I18n.Mark("行")))
+            .Attribute(BlockAttributeDefinition.Boolean("hasHeader", I18n.Mark("有表头")))
+            .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("说明")))
             .Content(BlockContent.None)
             .RenderWith<TableBlock>());
 
@@ -209,7 +211,7 @@ internal static class CoreBlocks
 
         // 经典：经典编辑器（默认的编辑方式，照 WordPress）存下的整段 HTML；渲染时自动分段
         registry.Add("core/freeform", b => b
-            .Title("经典").Category(BlockCategories.Text).Icon("posts")
+            .Title(I18n.Mark("经典")).Category(BlockCategories.Text).Icon("posts")
             .Attribute(BlockAttributeDefinition.Text("html", "HTML"))
             .Content(BlockContent.None)
             .RenderWith<FreeformBlock>());
@@ -217,32 +219,32 @@ internal static class CoreBlocks
         // 同步样板的引用（WordPress 的 core/block）：只由插入器的「样板」页签与「创建样板」插入，所以不进区块列表；
         // 属性只有样板的内容 ID，渲染时现读样板，改一处处处变
         registry.Add(PatternContent.RefBlock, b => b
-            .Title("同步样板").Category(BlockCategories.Design).Icon("layout")
-            .Description("引用一个同步样板：样板改了，用到它的地方一起变。")
-            .Keywords("样板", "同步", "pattern")
-            .Attribute(BlockAttributeDefinition.WholeNumber("ref", "样板", min: 1))
+            .Title(I18n.Mark("同步样板")).Category(BlockCategories.Design).Icon("layout")
+            .Description(I18n.Mark("引用一个同步样板：样板改了，用到它的地方一起变。"))
+            .Keywords(I18n.Mark("样板"), I18n.Mark("同步"), "pattern")
+            .Attribute(BlockAttributeDefinition.WholeNumber("ref", I18n.Mark("样板"), min: 1))
             .Content(BlockContent.None)
             .Supports(new BlockSupports { ClassName = false, Inserter = false })
             .RenderWith<PatternRefBlock>());
 
         // 查询循环（WordPress 的 core/query）：查询条件摊平成属性；自己渲染子区块，把组好的查询作为上下文 query 交下去
         registry.Add("core/query", b => b
-            .Title("查询循环").Category(BlockCategories.Theme).Icon("list")
-            .Description("按条件列出一组内容：里面放文章模板，模板里放标题、日期、摘要这些区块。")
-            .Keywords("查询", "循环", "文章列表", "query")
-            .Attribute(BlockAttributeDefinition.Text("postType", "内容类型", "post"))
-            .Attribute(BlockAttributeDefinition.WholeNumber("perPage", "每页几篇", 10, 1, 100))
-            .Attribute(BlockAttributeDefinition.WholeNumber("offset", "跳过几篇", 0, 0, 100))
-            .Attribute(BlockAttributeDefinition.Text("taxonomy", "按分类法筛"))
-            .Attribute(BlockAttributeDefinition.Text("terms", "术语（slug，逗号分隔）"))
-            .Attribute(BlockAttributeDefinition.WholeNumber("author", "作者 ID", min: 1))
-            .Attribute(BlockAttributeDefinition.Text("search", "搜索词"))
-            .Attribute(BlockAttributeDefinition.Enum("orderBy", QueryOrderBy, "排序", "date"))
-            .Attribute(BlockAttributeDefinition.Enum("order", ["desc", "asc"], "方向", "desc"))
-            .Attribute(BlockAttributeDefinition.Enum("sticky", ["", "exclude", "only"], "置顶", ""))
-            .Attribute(BlockAttributeDefinition.Boolean("inherit", "沿用页面的主查询"))
-            .Attribute(BlockAttributeDefinition.Boolean("excludeCurrent", "不列当前内容"))
-            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "main", "aside"], "标签", "div"))
+            .Title(I18n.Mark("查询循环")).Category(BlockCategories.Theme).Icon("list")
+            .Description(I18n.Mark("按条件列出一组内容：里面放文章模板，模板里放标题、日期、摘要这些区块。"))
+            .Keywords(I18n.Mark("查询"), I18n.Mark("循环"), I18n.Mark("文章列表"), "query")
+            .Attribute(BlockAttributeDefinition.Text("postType", I18n.Mark("内容类型"), "post"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("perPage", I18n.Mark("每页几篇"), 10, 1, 100))
+            .Attribute(BlockAttributeDefinition.WholeNumber("offset", I18n.Mark("跳过几篇"), 0, 0, 100))
+            .Attribute(BlockAttributeDefinition.Text("taxonomy", I18n.Mark("按分类法筛")))
+            .Attribute(BlockAttributeDefinition.Text("terms", I18n.Mark("术语（slug，逗号分隔）")))
+            .Attribute(BlockAttributeDefinition.WholeNumber("author", I18n.Mark("作者 ID"), min: 1))
+            .Attribute(BlockAttributeDefinition.Text("search", I18n.Mark("搜索词")))
+            .Attribute(BlockAttributeDefinition.Enum("orderBy", QueryOrderBy, I18n.Mark("排序"), "date"))
+            .Attribute(BlockAttributeDefinition.Enum("order", ["desc", "asc"], I18n.Mark("方向"), "desc"))
+            .Attribute(BlockAttributeDefinition.Enum("sticky", ["", "exclude", "only"], I18n.Mark("置顶"), ""))
+            .Attribute(BlockAttributeDefinition.Boolean("inherit", I18n.Mark("沿用页面的主查询")))
+            .Attribute(BlockAttributeDefinition.Boolean("excludeCurrent", I18n.Mark("不列当前内容")))
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "main", "aside"], I18n.Mark("标签"), "div"))
             .Content(BlockContent.Blocks())
             .ProvidesContext(BlockContextKeys.Query)
             .Supports(new BlockSupports { Align = WideAligns, Anchor = true })
@@ -250,8 +252,8 @@ internal static class CoreBlocks
             .RenderWith<QueryBlock>());
 
         registry.Add("core/post-template", b => b
-            .Title("文章模板").Category(BlockCategories.Theme).Icon("posts")
-            .Description("查询出来的每一篇按这里的区块排一遍。")
+            .Title(I18n.Mark("文章模板")).Category(BlockCategories.Theme).Icon("posts")
+            .Description(I18n.Mark("查询出来的每一篇按这里的区块排一遍。"))
             .Content(BlockContent.Blocks())
             .Parent("core/query")
             .UsesContext(BlockContextKeys.Query)
@@ -260,44 +262,44 @@ internal static class CoreBlocks
             .RenderWith<PostTemplateBlock>());
 
         registry.Add("core/post-title", b => b
-            .Title("文章标题").Category(BlockCategories.Theme).Icon("heading")
-            .Attribute(BlockAttributeDefinition.WholeNumber("level", "级别", 2, 0, 6))
-            .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到这篇"))
+            .Title(I18n.Mark("文章标题")).Category(BlockCategories.Theme).Icon("heading")
+            .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("级别"), 2, 0, 6))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("链到这篇")))
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .Supports(new BlockSupports { TextColor = true, Anchor = true })
             .RenderWith<PostTitleBlock>());
 
         registry.Add("core/post-date", b => b
-            .Title("文章日期").Category(BlockCategories.Theme).Icon("calendar")
-            .Attribute(BlockAttributeDefinition.Text("format", "日期格式（空为站点设置）"))
-            .Attribute(BlockAttributeDefinition.Enum("displayType", ["date", "modified"], "显示", "date"))
-            .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到这篇"))
+            .Title(I18n.Mark("文章日期")).Category(BlockCategories.Theme).Icon("calendar")
+            .Attribute(BlockAttributeDefinition.Text("format", I18n.Mark("日期格式（空为站点设置）")))
+            .Attribute(BlockAttributeDefinition.Enum("displayType", ["date", "modified"], I18n.Mark("显示"), "date"))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("链到这篇")))
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .RenderWith<PostDateBlock>());
 
         registry.Add("core/post-excerpt", b => b
-            .Title("文章摘要").Category(BlockCategories.Theme).Icon("paragraph")
-            .Attribute(BlockAttributeDefinition.WholeNumber("length", "截取字数", 120, 1, 1000))
-            .Attribute(BlockAttributeDefinition.Text("moreText", "「阅读更多」文字"))
+            .Title(I18n.Mark("文章摘要")).Category(BlockCategories.Theme).Icon("paragraph")
+            .Attribute(BlockAttributeDefinition.WholeNumber("length", I18n.Mark("截取字数"), 120, 1, 1000))
+            .Attribute(BlockAttributeDefinition.Text("moreText", I18n.Mark("「阅读更多」文字")))
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .RenderWith<PostExcerptBlock>());
 
         registry.Add("core/post-featured-image", b => b
-            .Title("特色图").Category(BlockCategories.Theme).Icon("media")
-            .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, "尺寸", "large"))
-            .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到这篇"))
+            .Title(I18n.Mark("特色图")).Category(BlockCategories.Theme).Icon("media")
+            .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, I18n.Mark("尺寸"), "large"))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("链到这篇")))
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .Supports(new BlockSupports { Align = WideAligns })
             .RenderWith<PostFeaturedImageBlock>());
 
         registry.Add("core/post-author", b => b
-            .Title("作者").Category(BlockCategories.Theme).Icon("user")
-            .Attribute(BlockAttributeDefinition.Text("prefix", "前缀"))
-            .Attribute(BlockAttributeDefinition.Boolean("isLink", "链到作者归档"))
+            .Title(I18n.Mark("作者")).Category(BlockCategories.Theme).Icon("user")
+            .Attribute(BlockAttributeDefinition.Text("prefix", I18n.Mark("前缀")))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("链到作者归档")))
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .RenderWith<PostAuthorBlock>());

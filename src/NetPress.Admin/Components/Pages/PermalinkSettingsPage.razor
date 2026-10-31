@@ -6,11 +6,11 @@
 @inject PermalinkSettingsService Permalinks
 @inject NavigationManager Navigation
 
-<PageTitle>固定链接设置 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["固定链接设置"] · @Admin.Site.Name</PageTitle>
 
 @if (Forbidden)
 {
-  <NpPageHeader Title="固定链接设置" />
+  <NpPageHeader Title="@T["固定链接设置"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -24,7 +24,7 @@
   var input = _input;
   var custom = input.Selection == PermalinkSettingsService.Custom;
 }
-<NpPageHeader Title="固定链接设置" />
+<NpPageHeader Title="@T["固定链接设置"]" />
 
 <form method="post" @formname="permalinks" @onsubmit="SubmitAsync" class="pg-permalinks" data-np-confirm-leave data-np-permalinks>
   <AntiforgeryToken />
@@ -33,23 +33,23 @@
     <NpErrorSummary Errors="@([.. _errors.Values])" Anchors="@(["permalink_structure"])" />
   }
 
-  <p class="pg-permalinks__intro">NetPress 让您能够为您的固定链接和归档建立自定义 URL 结构。自定义 URL 结构可以为您的链接提高美感、可用性和前向兼容性。这里有一些可用的标签，以及一些入门范例。</p>
+  <p class="pg-permalinks__intro">@T["NetPress 让您能够为您的固定链接和归档建立自定义 URL 结构。自定义 URL 结构可以为您的链接提高美感、可用性和前向兼容性。这里有一些可用的标签，以及一些入门范例。"]</p>
 
-  <h2 class="np-settings__title">常用设置</h2>
-  <p class="pg-permalinks__intro">选择您的站点所要使用的固定链接结构。纳入 <code>%postname%</code> 标签能让链接更容易理解，也能帮助您的文章在搜索引擎中有更好的排名。</p>
+  <h2 class="np-settings__title">@T["常用设置"]</h2>
+  <p class="pg-permalinks__intro">@((MarkupString)T["选择您的站点所要使用的固定链接结构。纳入 <code>%postname%</code> 标签能让链接更容易理解，也能帮助您的文章在搜索引擎中有更好的排名。"])</p>
 
   <div class="np-settings pg-permalinks__structure">
     <div class="np-settings__row">
-      <span class="np-settings__label">固定链接结构</span>
+      <span class="np-settings__label">@T["固定链接结构"]</span>
       <div class="np-settings__control">
         <fieldset class="pg-permalinks__selection">
-          <legend class="np-sr">固定链接结构</legend>
+          <legend class="np-sr">@T["固定链接结构"]</legend>
           @foreach (var choice in Permalinks.Choices())
           {
             <div class="np-check pg-permalinks__row">
               <input id="@("permalink-input-" + choice.Id)" name="selection" type="radio" value="@choice.Value" aria-describedby="@("permalink-" + choice.Id)" checked="@(input.Selection == choice.Value)" data-np-permalink-choice />
               <div>
-                <label for="@("permalink-input-" + choice.Id)">@choice.Label</label>
+                <label for="@("permalink-input-" + choice.Id)">@T[choice.Label]</label>
                 <p><code id="@("permalink-" + choice.Id)">@choice.Sample</code></p>
               </div>
             </div>
@@ -57,9 +57,9 @@
           <div class="np-check pg-permalinks__row">
             <input id="custom_selection" name="selection" type="radio" value="@PermalinkSettingsService.Custom" checked="@custom" />
             <div>
-              <label for="custom_selection">自定义结构</label>
+              <label for="custom_selection">@T["自定义结构"]</label>
               <p>
-                <label for="permalink_structure" class="np-sr">选择可用标签来自定义固定链接结构</label>
+                <label for="permalink_structure" class="np-sr">@T["选择可用标签来自定义固定链接结构"]</label>
                 <span class="pg-permalinks__code">
                   <code id="permalink-custom">@Permalinks.SiteUrl</code>
                   <input class="np-input np-mono pg-permalinks__input" name="permalink_structure" id="permalink_structure" type="text" value="@input.Structure" aria-describedby="permalink-custom" aria-invalid="@(_errors.ContainsKey("permalink_structure") ? "true" : null)" autocomplete="off" />
@@ -72,13 +72,17 @@
               <div class="pg-permalinks__tags np-hide-if-no-js">
                 <div id="custom_selection_updated" aria-live="assertive" class="np-sr"></div>
                 <fieldset>
-                  <legend>可用标签：</legend>
+                  <legend>@T["可用标签："]</legend>
                   <ul role="list">
                     @foreach (var (tag, help) in TagHelp)
                     {
                       var name = tag.Trim('%');
+                      var label = T["{0}（{1}）", name, T[help]];
+                      var added = T["{0} 已加入固定链接结构", name];
+                      var removed = T["{0} 已经从固定链接结构中删除", name];
+                      var used = T["{0}（已在固定链接结构中使用）", name];
                       <li>
-                        <button type="button" class="np-btn" aria-label="@(name + "（" + help + "）")" data-added="@(name + " 已加入固定链接结构")" data-removed="@(name + " 已经从固定链接结构中删除")" data-used="@(name + "（已在固定链接结构中使用）")" data-np-permalink-tag>@tag</button>
+                        <button type="button" class="np-btn" aria-label="@label" data-added="@added" data-removed="@removed" data-used="@used" data-np-permalink-tag>@tag</button>
                       </li>
                     }
                   </ul>
@@ -91,35 +95,35 @@
     </div>
   </div>
 
-  <h2 class="np-settings__title">可选</h2>
-  <p class="pg-permalinks__intro">如果您喜欢，您可以在此给您的分类和标签自定义 URL。比如，使用<code>topics</code>作为您的分类基础将会使您的分类链接变成<code>@(Permalinks.SiteUrl + "/topics/uncategorized/")</code>。如果您留空此处，将使用默认值。</p>
+  <h2 class="np-settings__title">@T["可选"]</h2>
+  <p class="pg-permalinks__intro">@((MarkupString)T["如果您喜欢，您可以在此给您的分类和标签自定义 URL。比如，使用<code>topics</code>作为您的分类基础将会使您的分类链接变成<code>{0}</code>。如果您留空此处，将使用默认值。", WebUtility.HtmlEncode(Permalinks.SiteUrl + "/topics/uncategorized/")])</p>
 
   <NpSettings>
-    <NpSettingsRow For="category_base" Label="分类前缀">
+    <NpSettingsRow For="category_base" Label="@T["分类前缀"]">
       <input class="np-input np-mono" name="category_base" id="category_base" type="text" value="@input.CategoryBase" autocomplete="off" />
     </NpSettingsRow>
-    <NpSettingsRow For="tag_base" Label="标签前缀">
+    <NpSettingsRow For="tag_base" Label="@T["标签前缀"]">
       <input class="np-input np-mono" name="tag_base" id="tag_base" type="text" value="@input.TagBase" autocomplete="off" />
     </NpSettingsRow>
   </NpSettings>
 
-  <p class="pg-permalinks__submit"><button type="submit" class="np-btn np-btn--primary">保存更改</button></p>
+  <p class="pg-permalinks__submit"><button type="submit" class="np-btn np-btn--primary">@T["保存更改"]</button></p>
 </form>
 
 @code {
     /// <summary>结构标签与说明（WordPress 简体中文的原话）。</summary>
     private static readonly (string Tag, string Help)[] TagHelp =
     [
-        ("%year%", "文章的年份，四位数字，形如 2004。"),
-        ("%monthnum%", "月份，形如 05。"),
-        ("%day%", "日期，形如 28。"),
-        ("%hour%", "小时，形如 15。"),
-        ("%minute%", "分钟，形如 43。"),
-        ("%second%", "秒数，形如 33。"),
-        ("%post_id%", "文章的唯一 ID，形如 423。"),
-        ("%postname%", "处理过的文章标题（别名）。"),
-        ("%category%", "分类别名，嵌套的子分类在 URL 中会显示为嵌套的文件夹。"),
-        ("%author%", "处理过的作者名。"),
+        ("%year%", I18n.Mark("文章的年份，四位数字，形如 2004。")),
+        ("%monthnum%", I18n.Mark("月份，形如 05。")),
+        ("%day%", I18n.Mark("日期，形如 28。")),
+        ("%hour%", I18n.Mark("小时，形如 15。")),
+        ("%minute%", I18n.Mark("分钟，形如 43。")),
+        ("%second%", I18n.Mark("秒数，形如 33。")),
+        ("%post_id%", I18n.Mark("文章的唯一 ID，形如 423。")),
+        ("%postname%", I18n.Mark("处理过的文章标题（别名）。")),
+        ("%category%", I18n.Mark("分类别名，嵌套的子分类在 URL 中会显示为嵌套的文件夹。")),
+        ("%author%", I18n.Mark("处理过的作者名。")),
     ];
 
     private static readonly IReadOnlyDictionary<string, string> NoErrors = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -149,7 +153,7 @@
         var errors = await Permalinks.SaveAsync(input, HttpContext.RequestAborted);
         if (errors.Count == 0)
         {
-            AdminFlash.Success(HttpContext.Response, "固定链接结构已更新。");
+            AdminFlash.Success(HttpContext.Response, T["固定链接结构已更新。"]);
             Navigation.NavigateTo(AdminPaths.PermalinkSettings);
             return;
         }

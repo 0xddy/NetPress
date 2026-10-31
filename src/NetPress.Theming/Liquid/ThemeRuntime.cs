@@ -39,11 +39,14 @@ public sealed partial class ThemeRuntime : IDisposable
     private ThemeStyleSet _styles;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
     private readonly IReadOnlyList<string> _patternDirectories;
+    private readonly NetPress.Localization.ITranslator? _translator;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _translationTables = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<Blocks.BlockPattern>? _inserterPatterns;
 
-    internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger, NetPress.Liquid.ILiquidRegistry? liquid = null, IReadOnlyList<string>? patternDirectories = null)
+    internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger, NetPress.Liquid.ILiquidRegistry? liquid = null, IReadOnlyList<string>? patternDirectories = null, NetPress.Localization.ITranslator? translator = null)
     {
         _logger = logger;
+        _translator = translator;
         _patternDirectories = patternDirectories ?? [];
         Chain = chain;
         Theme = chain.Count > 0 ? chain[0] : null;
@@ -120,7 +123,7 @@ public sealed partial class ThemeRuntime : IDisposable
         templateOptions.TemplateCache = new ThemeTemplateCache();
         Renderer = new FluidViewRenderer(Options);
         Resolver = new TemplateResolver(Files);
-        Translations = LoadTranslations(layers, templateOptions.CultureInfo);
+        Translations = TranslationsFor(templateOptions.CultureInfo);
         Variations = LoadVariations(chain);
         Declarations = MergeDeclarations(chain);
         _styles = Compute(ThemeSettings.Empty);
@@ -318,6 +321,10 @@ public sealed partial class ThemeRuntime : IDisposable
     /// <summary>按站点区域性合并后的翻译表（子主题 → 父主题 → 核心）。</summary>
     public IReadOnlyDictionary<string, string> Translations { get; }
 
+    /// <summary>某个语言的主题翻译表（<c>locales/{语言}.json</c> 逐层合并），按语言缓存。</summary>
+    /// <param name="culture">区域性。</param>
+    private IReadOnlyDictionary<string, string> TranslationsFor(CultureInfo culture) => _translationTables.GetOrAdd(culture.Name, _ => LoadTranslations(_layers, culture));
+
     /// <summary>核心兜底模板。</summary>
     public EmbeddedTemplateProvider Core { get; }
 
@@ -380,15 +387,27 @@ public sealed partial class ThemeRuntime : IDisposable
         Files.Invalidate();
         Resolver.Invalidate();
         _patterns.Clear();
+        _translationTables.Clear();
         _inserterPatterns = null;
         Options.TemplateOptions.TemplateCache = new ThemeTemplateCache();   // 片段缓存整体换掉（见 ThemeTemplateCache）
         Renderer = new FluidViewRenderer(Options);
     }
 
-    /// <summary>翻译：主题翻译表里有就用，没有原样返回。</summary>
+    /// <summary>
+    /// 翻译（<c>| t</c>）：先查主题翻译表（按本次请求的语言，没有翻译器就按站点语言），主题没有的交给核心翻译器（核心模板的文案在核心翻译表里），再没有原样返回。
+    /// </summary>
     /// <param name="key">原文。</param>
     /// <returns>译文或原文。</returns>
-    public string Translate(string key) => Translations.TryGetValue(key, out var translated) ? translated : key;
+    public string Translate(string key)
+    {
+        var table = _translator is null ? Translations : TranslationsFor(ResolveCulture(_translator.Locale));
+        if (table.TryGetValue(key, out var translated))
+        {
+            return translated;
+        }
+
+        return _translator?.Translate(key) ?? key;
+    }
 
     /// <summary>
     /// 插入器「样板」页签里的主题样板：主题程序集登记的样板目录、子主题、父主题的 <c>patterns/**/*.json</c>（同一相对路径先找到的算），
@@ -509,7 +528,7 @@ public sealed partial class ThemeRuntime : IDisposable
         });
     }
 
-    private static Dictionary<string, string> LoadTranslations(List<IFileProvider> layers, CultureInfo culture)
+    private static Dictionary<string, string> LoadTranslations(IReadOnlyList<IFileProvider> layers, CultureInfo culture)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         var names = new List<string> { culture.TwoLetterISOLanguageName, culture.Name };
