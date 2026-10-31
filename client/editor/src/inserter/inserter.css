@@ -1,259 +1,915 @@
-/* 插入器面板（E2） */
+/*
+ * 插入器的样式（照 WordPress 7.1 的 block-editor 插入器）：左侧次栏里的区块库、悬停预览卡、样板 / 媒体分类面板、
+ * 快速插入器、斜杠菜单、插入线。数值都来自 tokens/wp-inserter.css 与 tokens/wp.css，这里不出现原始值。
+ */
+@import "../tokens/wp-inserter.css";
+
+/* —— 插入器本体（editor-inserter-sidebar + block-editor-inserter__menu） —— */
 .npe-ins {
-  position: absolute;
+  position: relative;
   display: flex;
   flex-direction: column;
-  width: 400px;
-  z-index: var(--npa-z-popover);
+  width: var(--npa-wpi-width);
+  height: 100%;
+  overflow: visible;
+  color: var(--npa-wp-text);
 }
 
+/* 次栏的通用外壳会裁剪与滚动，插入器自己管滚动（分类面板要伸出去） */
+.npe-inserter-panel.npe-secondary__fill {
+  overflow: visible;
+}
+
+/* 挂着分类面板时次栏变宽（同 WP 的 inserter__menu.show-panel：350 → 630） */
+.npe-app__secondary.is-open:has(.npe-ins.has-panel) {
+  width: var(--npa-wpi-wide);
+}
+
+.npe-app__secondary:has(.npe-ins.has-panel) .npe-app__secondary-inner {
+  width: var(--npa-wpi-wide);
+}
+
+/* 页签行：「区块 / 区块样板 / 媒体」+ 关闭 × */
 .npe-ins__head {
-  padding: var(--npa-sp-3) var(--npa-sp-3);
-}
-
-.npe-ins__search {
-  width: 100%;
-  gap: var(--npa-sp-2);
-}
-
-.npe-ins__search > .np-icon {
+  display: flex;
   flex: none;
-  color: var(--npa-text-3);
-}
-
-.npe-ins__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--npa-sp-4);
-  padding: var(--npa-sp-3);
-  max-height: 520px;
-  overflow: auto;
-}
-
-.npe-ins__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--npa-sp-2);
-}
-
-.npe-ins__gt {
-  color: var(--npa-text-2);
-  font-size: var(--npa-fs-xs);
-  font-weight: var(--npa-fw-medium);
-  letter-spacing: 0.02em;
-}
-
-.npe-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--npa-sp-2);
-}
-
-.npe-recent {
-  display: flex;
-  gap: var(--npa-sp-2);
-}
-
-.npe-recent .npe-tile {
-  flex: 1 1 0;
-  padding: var(--npa-sp-2) var(--npa-sp-1);
-}
-
-.npe-tile {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--npa-sp-2);
-  padding: var(--npa-sp-3) var(--npa-sp-2) var(--npa-sp-2);
-  border: 1px solid transparent;
-  border-radius: var(--npa-r-md);
+  height: var(--npa-wpi-head-height);
+  padding-right: 8px;
+  border-bottom: 1px solid var(--npa-wp-border);
+  background: var(--npa-wp-surface);
+}
+
+.npe-ins__head .npe-c-tabs {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.npe-ins__head .npe-c-button.has-icon {
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.npe-ins__main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  width: var(--npa-wpi-width);
+}
+
+.npe-ins__content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* —— 搜索框（block-editor-inserter__search + components-search-control） —— */
+.npe-ins__search {
+  position: sticky;
+  top: 0;
+  z-index: var(--npa-wpi-z-search);
+  flex: none;
+  padding: var(--npa-wpi-pad);
+  border-bottom: 1px solid transparent;
+  background: var(--npa-wp-surface);
+  transition: border-bottom-color 0.1s linear;
+}
+
+.npe-ins__content.is-scrolled .npe-ins__search {
+  border-bottom-color: var(--npa-wp-border);
+}
+
+.npe-ins-search__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.npe-ins-search__box {
+  display: flex;
+  align-items: center;
+  height: var(--npa-wpi-search-height);
+  padding: 0 4px 0 8px;
+  border-radius: var(--npa-wp-r-xs);
+  box-shadow: var(--npa-wpi-ring-input);
+  background: var(--npa-wp-surface);
+}
+
+.npe-ins-search__box:focus-within {
+  box-shadow: var(--npa-wpi-ring-input-focus-all);
+}
+
+.npe-ins-search__icon {
+  display: flex;
+  flex: none;
+  color: var(--npa-wp-text);
+  /* WP 把放大镜水平翻过来画 */
+  transform: scaleX(-1);
+}
+
+.npe-ins-search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
   background: transparent;
-  color: var(--npa-text);
-  font: inherit;
-  font-size: var(--npa-fs-sm);
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1;
+}
+
+.npe-ins-search__input::placeholder {
+  color: var(--npa-wpi-placeholder);
+}
+
+.npe-ins-search__input:focus {
+  outline: none;
+}
+
+.npe-ins-search__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.npe-ins-search__suffix {
+  display: flex;
+  flex: none;
+}
+
+/* —— 分类标题与分组（inserter__panel-header / panel-title） —— */
+.npe-ins__group {
+  padding: 0 var(--npa-wpi-pad) var(--npa-wpi-pad);
+}
+
+.npe-ins__panel-header {
+  display: flex;
+  align-items: center;
+  min-height: 18px;
+}
+
+.npe-ins__panel-title {
+  margin: 0 12px 0 0;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.npe-ins__group .npe-ins-types {
+  margin-top: var(--npa-wpi-pad);
+}
+
+.npe-ins__help {
+  display: block;
+  margin-top: 8px;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+}
+
+/* —— 区块网格（block-editor-block-types-list） —— */
+.npe-ins-types__row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.npe-ins-types__cell {
+  display: block;
+  width: 33.33%;
+  min-width: 0;
+}
+
+.npe-ins-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  height: var(--npa-wpi-item-height);
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--npa-wp-r-xs);
+  background: transparent;
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+  word-break: break-word;
+  cursor: pointer;
+  transition: all var(--npa-wpi-item-duration) ease-in-out;
+}
+
+.npe-ins-item[disabled],
+.npe-ins-item[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.npe-ins-item:not([disabled], [aria-disabled="true"]):hover {
+  color: var(--npa-wp-accent);
+}
+
+.npe-ins-item:not([disabled], [aria-disabled="true"]):hover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-accent-tint);
+  pointer-events: none;
+}
+
+.npe-ins-item.is-synced:not([disabled], [aria-disabled="true"]):hover {
+  color: var(--npa-wpi-synced);
+}
+
+.npe-ins-item.is-synced .npe-ins-item__icon {
+  color: var(--npa-wpi-synced);
+}
+
+.npe-ins-item:focus-visible {
+  outline: none;
+  box-shadow: var(--npa-wp-ring-focus);
+}
+
+.npe-ins-item__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: var(--npa-wpi-icon-pad);
+  color: inherit;
+  transition: all var(--npa-wpi-item-duration) ease-in-out;
+}
+
+.npe-ins-item__title {
+  display: block;
+  padding: 4px 2px 8px;
+  overflow: hidden;
+  font-size: var(--npa-wp-fs-sm);
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* 空结果（inserter__no-results） */
+.npe-ins-empty {
+  padding: 32px;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-md);
+  text-align: center;
+}
+
+.npe-ins-empty p {
+  margin: 0 0 8px;
+}
+
+.npe-ins-empty__title {
+  color: var(--npa-wp-text);
+  font-weight: 600;
+}
+
+.npe-ins-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* —— 竖排分类列表（样板 / 媒体页签） —— */
+.npe-ins-cats {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--npa-wpi-pad) var(--npa-wpi-pad);
+}
+
+.npe-ins-cats__indicator {
+  position: absolute;
+  top: 0;
+  right: var(--npa-wpi-pad);
+  left: var(--npa-wpi-pad);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface-subtle);
+  transition: transform 0.2s ease-out;
+  pointer-events: none;
+}
+
+.npe-ins-cats__tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--npa-wpi-row-height);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: transparent;
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  text-align: left;
   cursor: pointer;
 }
 
-.npe-tile:hover {
-  border-color: var(--npa-border);
-  background: var(--npa-surface-subtle);
+.npe-ins-cats__tab:hover {
+  background: var(--npa-wp-accent-tint-strong);
 }
 
-.npe-tile:focus-visible {
-  outline: none;
-  border-color: var(--npa-focus);
-  box-shadow: var(--npa-focus-shadow);
-}
-
-.npe-tile[disabled] {
-  color: var(--npa-text-3);
-  cursor: not-allowed;
-}
-
-.npe-tile[disabled]:hover {
-  border-color: transparent;
+.npe-ins-cats__tab.is-selected:hover {
   background: transparent;
 }
 
-.npe-tile .np-badge {
-  font-size: var(--npa-fs-xs);
+.npe-ins-cats__tab:focus-visible {
+  outline: none;
+  box-shadow: var(--npa-wp-ring-focus);
 }
 
+.npe-ins-cats__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-ins-cats__chevron {
+  display: flex;
+  flex: none;
+  color: var(--npa-wp-text);
+  opacity: 0;
+}
+
+.npe-ins-cats__tab:hover .npe-ins-cats__chevron,
+.npe-ins-cats__tab:focus-visible .npe-ins-cats__chevron,
+.npe-ins-cats__tab.is-selected .npe-ins-cats__chevron {
+  opacity: 1;
+}
+
+/* 页签底部的按钮（媒体页签的「打开媒体库」） */
 .npe-ins__foot {
-  padding: var(--npa-sp-2) var(--npa-sp-3);
+  flex: none;
+  padding: var(--npa-wpi-pad);
 }
 
-/* 区块之间的插入点 */
+.npe-ins__foot .npe-c-button {
+  justify-content: center;
+  width: 100%;
+}
+
+/* —— 分类面板（inserter__category-panel）：从插入器右边滑出 —— */
+.npe-ins-panel {
+  position: absolute;
+  top: -1px;
+  left: var(--npa-wpi-width);
+  z-index: var(--npa-wpi-z-panel);
+  display: flex;
+  flex-direction: column;
+  width: var(--npa-wpi-panel-width);
+  height: calc(100% + 1px);
+  border-top: 1px solid var(--npa-wp-border);
+  border-left: 1px solid var(--npa-wp-border);
+  background: var(--npa-wp-surface-subtle);
+  transform: translateX(-100%);
+  transition: transform var(--npa-wpi-panel-duration) var(--npa-wp-ease-panel);
+}
+
+.npe-ins-panel.is-open {
+  transform: translateX(0);
+}
+
+.npe-ins-panel__inner {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.npe-ins-panel__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px var(--npa-wpi-panel-pad);
+}
+
+.npe-ins-panel__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-ins-panel__help {
+  flex: none;
+  margin: 0;
+  padding: 0 var(--npa-wpi-panel-pad) var(--npa-wpi-pad);
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-md);
+}
+
+.npe-ins-panel__search {
+  flex: none;
+  padding: var(--npa-wpi-pad) var(--npa-wpi-panel-pad) 8px;
+}
+
+.npe-ins-panel__count {
+  flex: none;
+  padding: 0 var(--npa-wpi-panel-pad) var(--npa-wpi-pad);
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+}
+
+.npe-ins-panel__foot {
+  flex: none;
+  padding: var(--npa-wpi-pad) var(--npa-wpi-panel-pad);
+}
+
+.npe-ins-panel__foot .npe-c-button {
+  justify-content: center;
+  width: 100%;
+}
+
+/* —— 样板列表（block-editor-block-patterns-list） —— */
+.npe-ins-patterns {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 var(--npa-wpi-panel-pad) var(--npa-wpi-pad);
+  overflow-y: auto;
+}
+
+.npe-ins-patterns.is-columns-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 var(--npa-wpi-pad) var(--npa-wpi-pad);
+}
+
+.npe-ins-pattern-item {
+  position: relative;
+  margin-bottom: var(--npa-wpi-pad);
+}
+
+.npe-ins-patterns.is-columns-2 .npe-ins-pattern-item {
+  margin-bottom: 0;
+}
+
+.npe-ins-pattern {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-ins-pattern__preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  overflow: hidden;
+  border-radius: var(--npa-wp-r-sm);
+  background: var(--npa-wp-surface);
+}
+
+.npe-ins-pattern__preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--npa-wp-r-sm);
+  outline: 1px solid var(--npa-wpi-outline-soft);
+  outline-offset: -1px;
+  transition: outline 0.1s linear;
+  pointer-events: none;
+}
+
+.npe-ins-pattern:hover .npe-ins-pattern__preview::after {
+  outline-color: var(--npa-wpi-outline-hover);
+}
+
+.npe-ins-pattern:focus-visible {
+  outline: none;
+}
+
+.npe-ins-pattern:focus-visible .npe-ins-pattern__preview::after {
+  outline: var(--npa-wp-focus-width) solid var(--npa-wp-accent);
+  outline-offset: calc(-1 * var(--npa-wp-focus-width));
+}
+
+.npe-ins-pattern__outline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+  text-align: center;
+}
+
+.npe-ins-pattern__details {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-bottom: 4px;
+}
+
+.npe-ins-pattern__synced {
+  display: flex;
+  flex: none;
+  color: var(--npa-wpi-synced);
+}
+
+.npe-ins-pattern__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* —— 媒体网格（inserter__media-list） —— */
+.npe-ins-media {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 var(--npa-wpi-panel-pad) var(--npa-wpi-pad);
+  overflow-y: auto;
+}
+
+.npe-ins-media__item {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-bottom: var(--npa-wpi-pad);
+  padding: 0;
+  border: 0;
+  border-radius: var(--npa-wp-r-sm);
+  background: var(--npa-wp-surface);
+  cursor: pointer;
+}
+
+.npe-ins-media__item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--npa-wp-r-sm);
+  outline: 1px solid var(--npa-wpi-outline-soft);
+  outline-offset: -1px;
+  transition: outline 0.1s linear;
+  pointer-events: none;
+}
+
+.npe-ins-media__item:hover::after {
+  outline-color: var(--npa-wpi-outline-hover);
+}
+
+.npe-ins-media__item:focus-visible {
+  outline: none;
+}
+
+.npe-ins-media__item:focus-visible::after {
+  outline: var(--npa-wp-focus-width) solid var(--npa-wp-accent);
+  outline-offset: calc(-1 * var(--npa-wp-focus-width));
+}
+
+.npe-ins-media__thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--npa-wp-r-sm);
+  object-fit: cover;
+}
+
+.npe-ins-media__blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 72px;
+  padding: 12px;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+  text-align: left;
+}
+
+/* —— 悬停预览卡（inserter__preview-container） —— */
+.npe-ins-preview {
+  position: fixed;
+  z-index: var(--npa-wp-z-popover);
+  width: var(--npa-wpi-preview-width);
+  padding: var(--npa-wpi-pad);
+  border-radius: var(--npa-wp-r-sm);
+  box-shadow: var(--npa-wp-shadow-popover);
+  background: var(--npa-wp-surface);
+  pointer-events: none;
+}
+
+.npe-ins-preview__area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--npa-wpi-preview-height);
+  overflow: hidden;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface-subtle);
+}
+
+.npe-ins-preview__frame {
+  width: 100%;
+  background: var(--npa-wp-surface);
+}
+
+.npe-ins-preview__missing {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--npa-wpi-preview-height);
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-md);
+}
+
+/* 区块卡片（block-editor-block-card） */
+.npe-ins-card {
+  margin-top: var(--npa-wpi-pad);
+  padding-top: var(--npa-wpi-pad);
+  border-top: 1px solid var(--npa-wp-separator);
+  color: var(--npa-wp-text);
+}
+
+.npe-ins-card__head {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.npe-ins-card__icon {
+  display: flex;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+}
+
+.npe-ins-card__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.npe-ins-card__badge {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--npa-wp-border-strong);
+  border-radius: var(--npa-wp-r-xs);
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-xs);
+  line-height: 18px;
+}
+
+.npe-ins-card__description {
+  display: block;
+  margin-top: 8px;
+  color: var(--npa-wp-text);
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.4;
+}
+
+/* 缩放预览的壳：内容按排版宽排好再整体缩放 */
+.npe-ins-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.npe-ins-frame__content {
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* —— 画布里的插入线（block-list__insertion-point-indicator） —— */
+.npe-ins-indicator {
+  position: absolute;
+  z-index: var(--npa-wpi-z-indicator);
+  height: var(--npa-wpi-indicator-height);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-accent);
+  transform-origin: center;
+  animation: npe-ins-indicator-in var(--npa-wpi-indicator-duration) ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes npe-ins-indicator-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+/* —— 快速插入器（inserter__quick-inserter）：区块之间的「+」与追加器点开的小面板 —— */
+.npe-quick.npe-c-popover .npe-c-popover__content {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: var(--npa-wpi-shadow-quick);
+}
+
+.npe-quick__inner {
+  display: flex;
+  flex-direction: column;
+  width: var(--npa-wpi-quick-width);
+  max-width: 100%;
+}
+
+.npe-quick__inner > * {
+  border-right: 1px solid var(--npa-wp-border-strong);
+  border-left: 1px solid var(--npa-wp-border-strong);
+  background: var(--npa-wp-surface);
+}
+
+.npe-quick__inner > :first-child {
+  border-top: 1px solid var(--npa-wp-border-strong);
+  border-radius: var(--npa-wp-r-sm) var(--npa-wp-r-sm) 0 0;
+}
+
+.npe-quick__inner > :last-child {
+  border-bottom: 1px solid var(--npa-wp-border-strong);
+  border-radius: 0 0 var(--npa-wp-r-sm) var(--npa-wp-r-sm);
+}
+
+.npe-quick__search {
+  padding: var(--npa-wpi-pad);
+}
+
+.npe-quick__results {
+  max-height: var(--npa-wpi-quick-max-height);
+  padding: var(--npa-wpi-pad);
+  overflow-y: auto;
+}
+
+.npe-quick__none {
+  padding: var(--npa-wpi-pad);
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-md);
+  text-align: center;
+}
+
+.npe-quick__browse.npe-c-button {
+  display: block;
+  width: 100%;
+  height: var(--npa-wpi-row-height);
+  border: 1px solid var(--npa-wp-pressed-bg);
+  border-radius: 0 0 var(--npa-wp-r-sm) var(--npa-wp-r-sm);
+  background: var(--npa-wp-pressed-bg);
+  color: var(--npa-wp-on-dark);
+  text-align: center;
+}
+
+.npe-quick__browse.npe-c-button:hover {
+  background: var(--npa-wp-pressed-bg);
+  color: var(--npa-wp-on-dark);
+}
+
+.npe-quick__browse.npe-c-button:active {
+  color: var(--npa-wp-on-dark-muted);
+}
+
+/* —— 斜杠菜单（components-autocomplete + block-editor-autocompleters__block） —— */
+.npe-slash {
+  position: absolute;
+  z-index: var(--npa-wp-z-popover);
+  min-width: var(--npa-wpi-slash-width);
+  padding: 8px;
+  border-radius: var(--npa-wp-r-sm);
+  box-shadow: var(--npa-wp-shadow-popover);
+  background: var(--npa-wp-surface);
+}
+
+.npe-slash__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--npa-wpi-slash-item-height);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: transparent;
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.npe-slash__item:hover {
+  background: var(--npa-wp-surface-subtle);
+}
+
+.npe-slash__item.is-current {
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+}
+
+.npe-slash__icon {
+  display: flex;
+  flex: none;
+  color: inherit;
+}
+
+.npe-slash__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.npe-slash__none {
+  padding: 6px 12px;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-md);
+  white-space: nowrap;
+}
+
+/* —— 区块之间的插入点（GapInserter，另由画布部分负责） —— */
 .npe-gap {
   position: absolute;
+  z-index: var(--npa-wp-z-raised);
   height: 0;
-  z-index: var(--npa-z-raise);
 }
 
 .npe-gap::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
   top: 0;
+  right: 0;
+  left: 0;
   height: 1px;
-  background: var(--npa-border-strong);
+  background: var(--npa-wp-accent);
 }
 
 .npe-gap__btn {
   position: absolute;
+  top: 0;
   left: 50%;
-  top: 0;
-  transform: translate(-50%, -50%);
-  border: 1px solid var(--npa-border-strong);
-  border-radius: var(--npa-r-full);
-  background: var(--npa-surface);
-}
-
-/* 斜杠菜单 */
-.npe-slash {
-  position: absolute;
-  z-index: var(--npa-z-popover);
-}
-
-.npe-slash .np-dropdown__item {
-  cursor: pointer;
-}
-
-.npe-slash .np-dropdown__item .np-kbd {
-  margin-left: auto;
-}
-
-.npe-slash__none {
-  margin: 0;
-  padding: var(--npa-sp-2) var(--npa-sp-3);
-}
-
-.npe-slash__foot {
-  display: flex;
-  gap: var(--npa-sp-3);
-  margin: var(--npa-sp-1) calc(-1 * var(--npa-sp-2)) calc(-1 * var(--npa-sp-2));
-  padding: var(--npa-sp-2) var(--npa-sp-3);
-  border-top: 1px solid var(--npa-border);
-  color: var(--npa-text-3);
-  font-size: var(--npa-fs-xs);
-}
-
-/* 页签：「区块」「样板」（np-tabs），贴着搜索框下面 */
-.npe-ins__tabs {
-  padding: 0 var(--npa-sp-3);
-}
-
-/* 「样板」页签：分类筛选 + 一列样板，每项是缩略预览 + 名称 */
-.npe-pats {
-  display: flex;
-  flex-direction: column;
-  gap: var(--npa-sp-3);
-}
-
-.npe-pats__cat {
-  align-self: flex-start;
-}
-
-.npe-pats__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--npa-sp-3);
-}
-
-.npe-pattern {
-  display: flex;
-  flex-direction: column;
-  gap: var(--npa-sp-2);
-  padding: var(--npa-sp-2);
-  border: 1px solid transparent;
-  border-radius: var(--npa-r-md);
-  background: transparent;
-  color: var(--npa-text);
-  font: inherit;
-  font-size: var(--npa-fs-sm);
-  text-align: left;
-  cursor: pointer;
-}
-
-.npe-pattern:hover {
-  border-color: var(--npa-border);
-  background: var(--npa-surface-subtle);
-}
-
-.npe-pattern:focus-visible {
-  outline: none;
-  border-color: var(--npa-focus);
-  box-shadow: var(--npa-focus-shadow);
-}
-
-/* 缩略预览：服务端渲染的 HTML 按三倍宽排版再缩到三分之一，只看不点 */
-.npe-pattern__preview {
-  position: relative;
-  display: block;
-  height: 120px;
-  overflow: hidden;
-  border: 1px solid var(--npa-border);
-  border-radius: var(--npa-r-sm);
-  background: var(--npa-surface);
-  pointer-events: none;
-}
-
-.npe-pattern__frame {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: block;
-  width: 300%;
-  padding: var(--npa-sp-4);
-  transform: scale(0.3333);
-  transform-origin: 0 0;
-  white-space: normal;
-}
-
-.npe-pattern__outline {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
-  padding: var(--npa-sp-2) var(--npa-sp-3);
-  color: var(--npa-text-3);
-  font-size: var(--npa-fs-xs);
-  text-align: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
 }
 
-.npe-pattern__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--npa-sp-2);
-}
+@media (prefers-reduced-motion: reduce) {
+  .npe-ins-panel,
+  .npe-ins-cats__indicator,
+  .npe-ins-item,
+  .npe-ins-item__icon,
+  .npe-ins-pattern__preview::after,
+  .npe-ins-media__item::after,
+  .npe-ins__search {
+    transition: none;
+  }
 
-.npe-pattern__title {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.npe-pattern .np-badge {
-  font-size: var(--npa-fs-xs);
+  .npe-ins-indicator {
+    animation: none;
+  }
 }

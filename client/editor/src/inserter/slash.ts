@@ -25,8 +25,8 @@ export interface SlashState {
 
 export const slashKey = new PluginKey<SlashState>("npe-slash");
 
-/** 菜单最多列几项。 */
-export const SLASH_LIMIT = 8;
+/** 菜单最多列几项（同 WordPress 的 SHOWN_BLOCK_TYPES）。 */
+export const SLASH_LIMIT = 9;
 
 /** 插件参数。 */
 export interface SlashOptions {

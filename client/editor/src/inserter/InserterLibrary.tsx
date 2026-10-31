@@ -1,0 +1,399 @@
+/**
+ * 区块库（照 WordPress 的 editor-inserter-sidebar）：左侧次栏里的插入器本体——
+ * 页签「区块 / 区块样板 / 媒体」+ 关闭 ×，下面搜索框与内容，右边按需滑出分类面板。
+ * - 区块：最近使用排最前，再按分类分组（分类名 11px 灰）；变体各占一格；插件区块一起列；
+ *   所在容器限定子类型时（多列里只能放栏）放得下的排最前，别的画淡不能点；
+ *   悬停一项：插入器右边出预览卡，画布里要插的地方出一条主题色的线。
+ * - 区块样板：分类列表，点一个从右边滑出 280 宽的灰底面板（PatternsPanel.tsx）；有搜索词时直接两列列结果。
+ * - 媒体：分类列表（附加的图片 / 图片 / 视频 / 音频），面板里搜索 + 缩略图（MediaPanel.tsx）。
+ * 点一项插到插入点（`at`，没有就按当前区块算）；插完不关面板（同 WP，可以接着插）。
+ * Esc：分类面板开着先收面板，否则交给次栏关掉插入器并把焦点还给画布。
+ */
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { Button } from "../app/components/Button";
+import { Tabs } from "../app/components/Tabs";
+import type { InserterTab } from "../app/ui";
+import {
+  canInsert,
+  definitionOf,
+  insertBlockWith,
+  insertionPoint,
+  type InsertionPoint,
+} from "../canvas/blocks";
+import type { MountContext } from "../context";
+import type { MediaInfo } from "../media/service";
+import { insertPattern } from "../patterns/commands";
+import type { PatternInfo } from "../patterns/service";
+import type { BlockDefinition } from "../schema/definitions";
+import { nodeName } from "../schema/schema";
+import { useEditorState, type EditorStore } from "../ui/store";
+import { BlockTypesList, gridKeyDown } from "./BlockTypesList";
+import {
+  buildCatalog,
+  catalogItems,
+  groupCatalog,
+  inInserter,
+  loadRecent,
+  pushRecent,
+  recentItems,
+  searchCatalog,
+  type CatalogGroup,
+  type CatalogItem,
+} from "./catalog";
+import { CategoryPanel, CategoryTabs, type CategoryTab } from "./CategoryTabs";
+import { InserterPreview } from "./InserterPreview";
+import { InsertionIndicator } from "./InsertionIndicator";
+import { categoryForMime, mediaAttrs, type MediaCategory } from "./media";
+import { MediaCategoryPanel, mediaCategoryTabs, mediaTabs } from "./MediaPanel";
+import {
+  ALL_PATTERNS,
+  PatternCategoryPanel,
+  PatternGrid,
+  PatternListStatus,
+  patternTabs,
+  searchPatterns,
+  usePatternList,
+} from "./PatternsPanel";
+import { SearchControl } from "./SearchControl";
+import "./inserter.css";
+
+/** 插入器宽度（WP：350）。 */
+export const INSERTER_WIDTH = 350;
+
+/** 预览卡离插入器右边与顶上的距离（WP：16）。 */
+const PREVIEW_GAP = 16;
+
+const TABS: readonly { readonly id: InserterTab; readonly label: string }[] = [
+  { id: "blocks", label: "区块" },
+  { id: "patterns", label: "区块样板" },
+  { id: "media", label: "媒体" },
+];
+
+export interface InserterLibraryProps {
+  readonly store: EditorStore;
+  /** 插在这个文档位置（区块之间的「+」、追加器）；没有就按当前区块算。 */
+  readonly at?: number | undefined;
+  readonly tab: InserterTab;
+  readonly onTab: (tab: InserterTab) => void;
+  readonly onClose: () => void;
+  readonly announce: (text: string) => void;
+  /** 当前内容的 ID（媒体页签的「附加的图片」按它筛）。 */
+  readonly contentId?: number | null | undefined;
+  /** 插进去了一个（外壳据此清掉插入点）。 */
+  readonly onInserted?: (() => void) | undefined;
+  /** 分类面板挂没挂着（外壳据此收起右侧栏）。 */
+  readonly onPanel?: ((mounted: boolean) => void) | undefined;
+}
+
+/** 区块库。 */
+export function InserterLibrary(props: InserterLibraryProps) {
+  const { store, at, tab, onTab, onClose, announce, contentId, onInserted, onPanel } = props;
+  const state = useEditorState(store);
+  const { view, codec, patterns } = store.canvas;
+  const context: MountContext | null = store.context;
+
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<CatalogItem | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [panelOn, setPanelOn] = useState(false);
+  const [origin, setOrigin] = useState<{ top: number; left: number } | null>(null);
+
+  const root = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const uid = useId();
+
+  const catalog = useMemo(() => buildCatalog([...codec.definitions.values()]), [codec]);
+  const point: InsertionPoint = insertionPoint(state, at);
+  const parentDefinition = definitionOf(codec, point.parent.type);
+  const restricted = parentDefinition?.content.allowed ?? [];
+  const allowedDefinitions: BlockDefinition[] = restricted
+    .map((name) => codec.definitions.get(name))
+    .filter((d): d is BlockDefinition => d !== undefined && inInserter(d));
+  const allowedItems: CatalogItem[] = allowedDefinitions.flatMap((d) => catalogItems(d));
+
+  const fits = (definition: BlockDefinition): boolean => {
+    const type = codec.schema.nodes[nodeName(definition.name)];
+    return type !== undefined && canInsert(point, type);
+  };
+
+  // 媒体页签的分类（没有宿主时是空的）
+  const mediaCategoryList = mediaTabs(context, contentId ?? null);
+  const mediaCats = mediaCategoryTabs(mediaCategoryList);
+
+  // 换页签：清掉搜索词、选中的分类与悬停预览，焦点进搜索框
+  useLayoutEffect(() => {
+    setQuery("");
+    setCategory(null);
+    setHovered(null);
+    search.current?.focus();
+  }, [tab]);
+
+  useEffect(() => {
+    onPanel?.(panelOn);
+  }, [panelOn, onPanel]);
+
+  // 预览卡贴着插入器右边、顶上往下 16（WP 的 preview-container__popover）
+  useLayoutEffect(() => {
+    if (!hovered) return;
+    const box = root.current?.getBoundingClientRect();
+    if (box) setOrigin({ top: box.top + PREVIEW_GAP, left: box.right + PREVIEW_GAP });
+  }, [hovered]);
+
+  const insert = (item: CatalogItem) => {
+    const attrs = item.variation?.attributes;
+    if (!insertBlockWith(codec, item.definition, attrs, at)(view.state, view.dispatch)) {
+      announce(`这里放不下${item.title}`);
+      return;
+    }
+    pushRecent(item.key);
+    setHovered(null);
+    announce(`已插入${item.title}`);
+    onInserted?.();
+  };
+
+  const insertFromPatterns = (pattern: PatternInfo) => {
+    if (!pattern.synced && pattern.content.blocks.length === 0) {
+      announce(`样板「${pattern.title}」是空的`);
+      return;
+    }
+    if (!insertPattern(codec, pattern, at)(view.state, view.dispatch)) {
+      announce(`这里放不下样板「${pattern.title}」`);
+      return;
+    }
+    announce(pattern.synced ? `已插入同步样板「${pattern.title}」` : `已插入样板「${pattern.title}」`);
+    onInserted?.();
+  };
+
+  const insertMedia = (mediaCategory: MediaCategory, media: MediaInfo) => {
+    const definition = codec.definitions.get(mediaCategory.block);
+    if (!definition) {
+      announce(`这个站点没有${mediaCategory.label}区块`);
+      return;
+    }
+    const attrs = mediaAttrs(mediaCategory.block, media);
+    if (!insertBlockWith(codec, definition, attrs, at)(view.state, view.dispatch)) {
+      announce(`这里放不下${definition.title}`);
+      return;
+    }
+    announce(`已插入${definition.title}`);
+    onInserted?.();
+  };
+
+  const openLibrary = () => {
+    if (!store.media.canPick) return;
+    void store.media.pick({ multiple: false }).then((chosen) => {
+      const media = chosen?.[0];
+      if (!media) return;
+      const target = categoryForMime(media.mimeType);
+      if (target) insertMedia(target, media);
+      else announce("这个文件没有对应的区块");
+    });
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      if (category === null) return; // 交给次栏关掉插入器
+      event.preventDefault();
+      event.stopPropagation();
+      const tabs = root.current?.querySelectorAll<HTMLElement>(".npe-ins-cats__tab");
+      const current = [...(tabs ?? [])].find((element) => element.dataset.cat === category);
+      setCategory(null);
+      current?.focus();
+      return;
+    }
+    gridKeyDown(event, content.current, search.current);
+  };
+
+  // —— 区块页签 ——
+  const trimmed = query.trim();
+  let groups: CatalogGroup[] = [];
+  let help: string | null = null;
+  if (restricted.length > 0 && parentDefinition) {
+    const rest = catalog.filter((item) => !restricted.includes(item.definition.name));
+    groups = [
+      {
+        key: "allowed",
+        label: `在${parentDefinition.title}里`,
+        items: [...searchCatalog(allowedItems, trimmed), ...searchCatalog(rest, trimmed)],
+      },
+    ];
+    help = `${parentDefinition.title}里只能放${allowedDefinitions.map((d) => d.title).join("、")}。`;
+  } else if (trimmed !== "") {
+    groups = [{ key: "results", label: "搜索结果", items: searchCatalog(catalog, trimmed) }];
+  } else {
+    const recents = recentItems(catalog, loadRecent());
+    groups = [
+      ...(recents.length > 0 ? [{ key: "recent", label: "最近使用", items: recents }] : []),
+      ...groupCatalog(catalog),
+    ];
+  }
+  const noBlocks = groups.every((group) => group.items.length === 0);
+
+  // —— 样板页签 ——
+  const patternState = usePatternList(patterns, tab === "patterns");
+  const patternList = patternState.list;
+  const patternCats: CategoryTab[] = patternList ? patternTabs(patternList) : [];
+  const patternHits = patternList ? searchPatterns(patternList.items, trimmed, ALL_PATTERNS) : [];
+
+  // —— 选中的分类 ——
+  const mediaCategory = mediaCategoryList.find((c) => c.key === category);
+  const patternCategory = patternCats.find((c) => c.key === category);
+
+  const panelOpen =
+    (tab === "patterns" && patternCategory !== undefined) ||
+    (tab === "media" && mediaCategory !== undefined);
+
+  return (
+    <div
+      ref={root}
+      class={`npe-ins ${panelOn ? "has-panel" : ""}`}
+      role="region"
+      aria-label="区块插入器"
+      onKeyDown={onKeyDown}
+    >
+      <div class="npe-ins__head">
+        <Tabs
+          tabs={TABS}
+          selected={tab}
+          onSelect={(id) => onTab(id as InserterTab)}
+          label="插入什么"
+          idPrefix={`${uid}-tab`}
+        />
+        <Button size="compact" icon="close-small" label="关闭区块插入器" onClick={onClose} />
+      </div>
+      <div class="npe-ins__main">
+        <div
+          ref={content}
+          class={`npe-ins__content ${scrolled ? "is-scrolled" : ""}`}
+          id={`${uid}-tab-${tab}-panel`}
+          role="tabpanel"
+          aria-labelledby={`${uid}-tab-${tab}`}
+          onScroll={(event) => setScrolled((event.currentTarget as HTMLElement).scrollTop > 0)}
+        >
+          {tab !== "media" && (
+            <div class="npe-ins__search">
+              <SearchControl value={query} onChange={setQuery} label="搜索" inputRef={search} />
+            </div>
+          )}
+          {tab === "blocks" &&
+            (noBlocks ? (
+              <div class="npe-ins-empty">
+                <p class="npe-ins-empty__title">没有叫「{trimmed}」的区块</p>
+                <p>
+                  <a href="/admin/plugins/add">找插件</a>
+                </p>
+              </div>
+            ) : (
+              groups.map((group) =>
+                group.items.length === 0 ? null : (
+                  <div class="npe-ins__group" key={group.key}>
+                    <div class="npe-ins__panel-header">
+                      <h2 class="npe-ins__panel-title">{group.label}</h2>
+                    </div>
+                    <BlockTypesList
+                      items={group.items}
+                      label={group.label}
+                      onSelect={insert}
+                      onHover={setHovered}
+                      isDisabled={(item) => !fits(item.definition)}
+                    />
+                    {help !== null && <span class="npe-ins__help">{help}</span>}
+                  </div>
+                ),
+              )
+            ))}
+          {tab === "patterns" &&
+            (patternList === null ? (
+              <PatternListStatus service={patterns} state={patternState} />
+            ) : trimmed !== "" ? (
+              patternHits.length === 0 ? (
+                <div class="npe-ins-empty">
+                  <p>没有叫「{trimmed}」的样板</p>
+                </div>
+              ) : (
+                <PatternGrid
+                  patterns={patternHits}
+                  service={patterns}
+                  codec={codec}
+                  onInsert={insertFromPatterns}
+                  label="搜到的区块样板"
+                  columns={2}
+                />
+              )
+            ) : patternCats.length === 0 ? (
+              <PatternListStatus service={patterns} state={patternState} />
+            ) : (
+              <CategoryTabs
+                categories={patternCats}
+                selected={category}
+                onSelect={setCategory}
+                label="区块样板分类"
+                idPrefix={`${uid}-pat`}
+              />
+            ))}
+          {tab === "media" &&
+            (mediaCats.length === 0 ? (
+              <div class="npe-ins-empty">
+                <p>这里连不上媒体库。</p>
+              </div>
+            ) : (
+              <CategoryTabs
+                categories={mediaCats}
+                selected={category}
+                onSelect={setCategory}
+                label="媒体分类"
+                idPrefix={`${uid}-media`}
+              />
+            ))}
+        </div>
+        {tab === "media" && store.media.canPick && (
+          <div class="npe-ins__foot">
+            <Button variant="secondary" onClick={openLibrary}>
+              打开媒体库
+            </Button>
+          </div>
+        )}
+      </div>
+      <CategoryPanel
+        open={panelOpen}
+        id={`${uid}-cat-panel`}
+        labelledBy={
+          category === null
+            ? undefined
+            : `${uid}-${tab === "media" ? "media" : "pat"}-${category || "all"}`
+        }
+        onMounted={setPanelOn}
+      >
+        {patternCategory && tab === "patterns" && (
+          <PatternCategoryPanel
+            service={patterns}
+            codec={codec}
+            category={patternCategory}
+            onInsert={insertFromPatterns}
+          />
+        )}
+        {mediaCategory && tab === "media" && (
+          <MediaCategoryPanel
+            context={context}
+            category={mediaCategory}
+            contentId={contentId ?? null}
+            onInsert={insertMedia}
+            onLibrary={store.media.canPick ? openLibrary : undefined}
+          />
+        )}
+      </CategoryPanel>
+      {hovered && origin && (
+        <InserterPreview
+          item={hovered}
+          codec={codec}
+          service={patterns}
+          top={origin.top}
+          left={origin.left}
+        />
+      )}
+      {hovered && <InsertionIndicator store={store} at={at} />}
+    </div>
+  );
+}
