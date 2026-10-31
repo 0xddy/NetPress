@@ -1,0 +1,142 @@
+/**
+ * 列表视图的一行（照 WordPress 的 block-editor-list-view-leaf）：一个表格行，
+ * 内容格里是「展开箭头（按层缩进）+ 区块图标 + 名字 + 锚点 / 缩略图」，右边 28 宽的菜单格放 ⋮ 选项。
+ * 行本身可拖动；选中、分支选中、拖动中、要放进去（is-nesting）各有样式。
+ */
+import { WpIcon } from "@netpress/editor-sdk";
+import { DropdownMenu, type MenuGroup } from "../app/components/DropdownMenu";
+import { INDENT, ROW_HEIGHT } from "./drag";
+import type { TreeRow } from "./tree";
+
+/** 一行的状态。 */
+export interface RowFlags {
+  /** 选中的区块。 */
+  readonly selected: boolean;
+  /** 选中的区块的祖先或子孙（淡色底）。 */
+  readonly branch: boolean;
+  /** 这一段选中的头一行 / 末一行（圆角）。 */
+  readonly first: boolean;
+  readonly last: boolean;
+  /** 正被拖着（藏起来）。 */
+  readonly dragging: boolean;
+  /** 东西要放进这一行（描焦点框）。 */
+  readonly nesting: boolean;
+  /** 拖动时让位几行。 */
+  readonly displace: number;
+  /** 键盘焦点停在这一行（roving tabindex）。 */
+  readonly focused: boolean;
+}
+
+/** 行上要用到的动作。 */
+export interface RowActions {
+  /** 点一行：选中画布里的区块（按住 Shift 连选）。 */
+  readonly select: (index: number, event: MouseEvent) => void;
+  /** 展开 / 收起。 */
+  readonly toggle: (row: TreeRow) => void;
+  /** 行菜单。 */
+  readonly menu: (row: TreeRow) => readonly MenuGroup[];
+  readonly dragStart: (index: number, event: DragEvent) => void;
+  readonly dragEnd: () => void;
+}
+
+export interface RowProps {
+  readonly row: TreeRow;
+  readonly index: number;
+  readonly flags: RowFlags;
+  readonly actions: RowActions;
+}
+
+/** 别让按钮把焦点从树上抢走。 */
+function keepFocus(event: MouseEvent): void {
+  event.preventDefault();
+}
+
+/** 列表视图的一行。 */
+export function Row({ row, index, flags, actions }: RowProps) {
+  const classes = [
+    "npe-lv__leaf",
+    flags.selected ? "is-selected" : "",
+    flags.branch && !flags.selected ? "is-branch" : "",
+    flags.first ? "is-first" : "",
+    flags.last ? "is-last" : "",
+    flags.dragging ? "is-dragging" : "",
+    flags.nesting ? "is-nesting" : "",
+    flags.displace !== 0 ? "is-displaced" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <tr
+      class={classes}
+      role="row"
+      data-row={index}
+      aria-level={row.depth + 1}
+      aria-posinset={row.posInSet}
+      aria-setsize={row.setSize}
+      aria-selected={flags.selected}
+      aria-expanded={row.expandable ? row.expanded : undefined}
+      data-expanded={row.expandable ? String(row.expanded) : undefined}
+      style={
+        flags.displace === 0 ? undefined : `transform: translateY(${flags.displace * ROW_HEIGHT}px)`
+      }
+      draggable={true}
+      onDragStart={(event) => actions.dragStart(index, event)}
+      onDragEnd={actions.dragEnd}
+    >
+      <td class="npe-lv__cell" role="gridcell">
+        <div class="npe-lv__contents">
+          {row.expandable ? (
+            <button
+              type="button"
+              class="npe-lv__expander"
+              tabIndex={-1}
+              aria-hidden="true"
+              style={`margin-left: ${row.depth * INDENT}px`}
+              onMouseDown={keepFocus}
+              onClick={(event) => {
+                event.stopPropagation();
+                actions.toggle(row);
+              }}
+            >
+              <WpIcon name="chevron-right-small" />
+            </button>
+          ) : (
+            <span
+              class="npe-lv__expander npe-lv__expander--leaf"
+              aria-hidden="true"
+              style={`margin-left: ${row.depth * INDENT}px`}
+            />
+          )}
+          <button
+            type="button"
+            class="npe-lv__button"
+            tabIndex={flags.focused ? 0 : -1}
+            onClick={(event) => actions.select(index, event)}
+          >
+            <span class="npe-lv__icon" aria-hidden="true">
+              <WpIcon name={row.icon} />
+            </span>
+            <span class="npe-lv__title">{row.label}</span>
+            {row.anchor !== "" && <span class="npe-lv__anchor">{row.anchor}</span>}
+            {row.image !== "" && (
+              <span
+                class="npe-lv__image"
+                aria-hidden="true"
+                style={`background-image: url("${encodeURI(row.image)}")`}
+              />
+            )}
+          </button>
+        </div>
+      </td>
+      <td class="npe-lv__menu-cell" role="gridcell">
+        <DropdownMenu
+          icon="more-vertical"
+          label={`${row.title}的选项`}
+          groups={() => actions.menu(row)}
+          placement="bottom-end"
+          toggleProps={{ size: "small", tabIndex: -1, onMouseDown: keepFocus }}
+        />
+      </td>
+    </tr>
+  );
+}

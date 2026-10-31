@@ -58,6 +58,12 @@ export function outlineEntries(doc: Node): OutlineEntry[] {
     const incorrectLevel = item.level > previous + 1;
     const multipleH1 = item.level === 1 && h1 > 1;
     previous = item.level;
-    return { ...item, empty, incorrectLevel, multipleH1, valid: !empty && !incorrectLevel && !multipleH1 };
+    return {
+      ...item,
+      empty,
+      incorrectLevel,
+      multipleH1,
+      valid: !empty && !incorrectLevel && !multipleH1,
+    };
   });
 }

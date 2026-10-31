@@ -8,7 +8,12 @@
  * 行高固定（--npa-wp-lv-row），所以不量每一行，按下标算位置。
  */
 import { Fragment, type Node } from "prosemirror-model";
-import { NodeSelection, TextSelection, type EditorState, type Transaction } from "prosemirror-state";
+import {
+  NodeSelection,
+  TextSelection,
+  type EditorState,
+  type Transaction,
+} from "prosemirror-state";
 import { subtreeEnd, type TreeRow } from "./tree";
 
 /** 行高。 */
@@ -134,11 +139,7 @@ export function gapSlot(source: DragSource, target: DropTarget): number {
 }
 
 /** 第 i 行拖动时往下挪几行（负的往上）：被拖的行收起、落点处让出一行。 */
-export function displacement(
-  source: DragSource,
-  target: DropTarget | null,
-  index: number,
-): number {
+export function displacement(source: DragSource, target: DropTarget | null, index: number): number {
   if (source.rows.has(index)) return 0;
   const shift = target !== null && index >= target.gapBefore ? 1 : 0;
   return shift - draggedBefore(source, index);
