@@ -19394,3 +19394,23 @@ msgstr "更新所选主题"
 #: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:28
 msgid "ThemeBatch.UpdateUnavailable"
 msgstr "无法更新主题"
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:30
+msgid "Webhooks.Title"
+msgstr "Webhook 通知"
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:31
+msgid "Webhooks.Description"
+msgstr "选择要通知接收方的事件。启用投递前，请在部署配置中设置 Webhooks:Endpoint 和 Webhooks:SigningKey。"
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:32
+msgid "Webhooks.Published"
+msgstr "发布内容"
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:33
+msgid "Webhooks.Deleted"
+msgstr "永久删除内容"
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:34
+msgid "Webhooks.Comment"
+msgstr "新增评论"

@@ -19394,3 +19394,23 @@ msgstr "Update selected themes"
 #: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:28
 msgid "ThemeBatch.UpdateUnavailable"
 msgstr "Theme updates unavailable"
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:30
+msgid "Webhooks.Title"
+msgstr "Webhook notifications"
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:31
+msgid "Webhooks.Description"
+msgstr "Select which events to send. Configure Webhooks:Endpoint and Webhooks:SigningKey in the deployment before enabling delivery."
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:32
+msgid "Webhooks.Published"
+msgstr "Content published"
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:33
+msgid "Webhooks.Deleted"
+msgstr "Content permanently deleted"
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:34
+msgid "Webhooks.Comment"
+msgstr "New comment"

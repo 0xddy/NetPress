@@ -16025,6 +16025,26 @@ msgstr ""
 msgid "Video.VideoDeleted"
 msgstr ""
 
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:34
+msgid "Webhooks.Comment"
+msgstr ""
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:33
+msgid "Webhooks.Deleted"
+msgstr ""
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:31
+msgid "Webhooks.Description"
+msgstr ""
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:32
+msgid "Webhooks.Published"
+msgstr ""
+
+#: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:30
+msgid "Webhooks.Title"
+msgstr ""
+
 #: client/editor/src/toolbar/WpLinkPopover.tsx:91
 msgid "WpLinkPopover.LinkRemoved"
 msgstr ""

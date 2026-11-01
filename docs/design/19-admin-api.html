@@ -127,6 +127,10 @@ hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&
   <li><strong>能力描述</strong>：插件通过 SDK 的 <code>shell.Abilities.Add(AbilityDefinition)</code> 登记操作名称、说明、JSON Schema、所需权限与执行器。注册表记录插件归属，构建期编译 schema，Shell 冻结后只读。<code>IAbilityService</code> 统一完成发现过滤、权限检查、输入校验、执行和输出校验，REST 与后续 MCP 适配共用此入口。JSON Schema 使用 2020-12，输入输出根类型均为对象，引用解析使用独立的本地注册表。</li>
 </ul>
 
+<h3>Webhook 投递</h3>
+<p>启用 <code>netpress.webhooks</code> 后，在“设置 → Webhook 通知”勾选发布内容、永久删除内容或新增评论。三个开关默认关闭。部署方为宿主和 CLI 提供相同的 <code>Webhooks__Endpoint</code> 和 <code>Webhooks__SigningKey</code> 环境变量。每个部署使用一个固定接收地址，支持 HTTPS，本机调试可用回环 HTTP。发送端不跟随重定向。密钥放在部署环境的机密配置中。</p>
+<p>每条 POST 的 JSON 包含 <code>deliveryId</code>、<code>name</code>、<code>occurredAt</code>、<code>objectType</code>、<code>objectId</code>，评论另带所属内容的 <code>contentId</code>。事件名分别为 <code>content.published</code>、<code>content.deleted</code> 和 <code>comment.created</code>。接收方以密钥的 UTF-8 字节对原始请求正文计算 HMAC-SHA256，用固定时间比较校验 <code>X-NetPress-Signature</code> 中 <code>sha256=</code> 后的小写十六进制值，并按 <code>deliveryId</code> 去重。接收成功返回 2xx。网络错误和其他 HTTP 状态由 <code>webhook.deliver</code> 队列退避重试，最多尝试五次。重试沿用原正文和投递 ID；取消订阅或更换地址后，不再投递原任务。</p>
+
 <h3>可调用操作</h3>
 <p>这些端点要求认证，支持现有 Cookie 与个人访问令牌。Cookie 写请求仍需防伪头。<code>GET /api/v1/abilities</code> 返回 <code>{"items":[…]}</code>，定义中包含 <code>name</code>、<code>title</code>、<code>description</code>、<code>inputSchema</code>、<code>outputSchema</code>、<code>requiredCapabilities</code>、<code>readOnly</code>、<code>idempotent</code> 和 <code>pluginId</code>。调用时向 <code>POST /api/v1/abilities/{name}/run</code> 直接提交参数对象，响应为输出对象。</p>
 <div class="tbl-wrap"><table>

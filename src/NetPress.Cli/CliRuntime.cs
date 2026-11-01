@@ -119,6 +119,7 @@ internal sealed class CliRuntime : IAsyncDisposable
         var connectionString = settings.ConnectionString ?? configuration.GetConnectionString("netpress") ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
 
         var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(_ => configuration);
         services.AddSingleton<IHostApplicationLifetime, ApplicationLifetime>();
         services.AddLogging(logging =>
         {
